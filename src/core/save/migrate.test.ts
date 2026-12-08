@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Sfc32 } from '../rng/sfc32';
 import { migrate } from './migrate';
-import { validateV1 } from './schema';
-import { newEmptyState } from './v1';
+import { validateV2 } from './schema';
+import { newEmptyState } from './v2';
 import v0_ch2 from '@fixtures/legacy/saves/v0-ch2.json';
 import v0_ch3 from '@fixtures/legacy/saves/v0-ch3.json';
 import v0_ch4 from '@fixtures/legacy/saves/v0-ch4.json';
@@ -40,8 +40,8 @@ describe('save migration', () => {
       const r = migrate(unwrap(raw));
       expect(r.ok).toBe(true);
       if (!r.ok) return;
-      expect(r.value.schemaVersion).toBe(1);
-      expect(validateV1(r.value).ok).toBe(true);
+      expect(r.value.schemaVersion).toBe(2);
+      expect(validateV2(r.value).ok).toBe(true);
       expect(migrate(r.value)).toEqual(r);
       expect(migrate(JSON.parse(JSON.stringify(r.value)))).toEqual(r);
     });
@@ -107,7 +107,7 @@ describe('save migration', () => {
   });
 
   it('rejects a future version with a typed error', () => {
-    expect(migrate({ schemaVersion: 2 })).toEqual({ ok: false, error: { kind: 'future-version', version: 2 } });
+    expect(migrate({ schemaVersion: 3 })).toEqual({ ok: false, error: { kind: "future-version", version: 3 } });
   });
 
   it('rejects an invalid v1', () => {

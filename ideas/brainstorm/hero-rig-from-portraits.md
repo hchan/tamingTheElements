@@ -24,7 +24,7 @@ Next:
 - True back views for N and NE (today the painting is mirrored and offset).
 - Pass 3: retire the superseded `rig-gen` scripts for converted heroes, then move this idea to done.
 
-Related: [bigger-hero-sprites](bigger-hero-sprites.md), [portraits-from-baked-sheets](portraits-from-baked-sheets.md),
+Related: [bigger-hero-sprites](../done/bigger-hero-sprites.md), [portraits-from-baked-sheets](../done/portraits-from-baked-sheets.md),
 [hero-rigs](../brainstorm/hero-rigs.md), [qa-hero-scale-small](../done/qa-hero-scale-small.md).
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27

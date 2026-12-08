@@ -19,10 +19,25 @@ describe('guide screen (DOM)', () => {
     expect(root.querySelectorAll('.guideCommon')).toHaveLength(9);
     expect(root.querySelectorAll('.guideElemental')).toHaveLength(4);
     expect(root.querySelectorAll('.guideWeather')).toHaveLength(5);
+    // Moved from tests/e2e/guide.spec.ts (pyramid slice 2): section heading and the damage multiplier text.
+    expect([...root.querySelectorAll('h2')].map((h) => h.textContent)).toContain('Element wheel');
+    expect(root.querySelector('g.guideArrow')?.textContent).toContain('x1.25');
     expect(root.querySelector('a.guideBack')?.getAttribute('href')).toBe('#help');
     expect(root.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
     s.unmount();
     expect(root.children).toHaveLength(0);
+  });
+
+  it('lists what each element plants on the Trap card, in element order', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const s = guideContent();
+    s.mount(root);
+    const rows = [...root.querySelectorAll('[data-id="trap"] .guideVariant')];
+    expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual(['Fire Bomb', 'Puddle', 'Spike', 'Gust']);
+    expect(rows.map((r) => (r as HTMLElement).dataset.element)).toEqual(['fire', 'water', 'earth', 'air']);
+    expect(rows[1]?.textContent).toContain('slows a foe');
+    s.unmount();
   });
 
   it('is linked from Help', () => {

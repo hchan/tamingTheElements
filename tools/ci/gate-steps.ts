@@ -1,6 +1,10 @@
 /** Step runners for the gate (sync, async, concurrent); split out of gate.ts, which re-exports the public names. */
 import { spawn, spawnSync } from 'node:child_process';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
+import { join } from 'node:path';
+import { clockStepLine } from './clock-step';
+import { rerunCandidates } from './gate-rerun';
 
 /**
  * Vitest worker cap under machine load: when load1 is above the core count, step children get `VITEST_MAX_WORKERS` (a quarter
@@ -12,11 +16,30 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env, load1: number = lo
   return { ...env, VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(cores / 4))) };
 }
 
-export const runStep = (cwd: string, step: string, quiet: boolean): { code: number; sec: number; tail: string } => {
-  const t0 = Date.now();
+/**
+ * Lone-red rerun: when the vitest step failed in 1-2 test files, run just those files once more. Returns the files when they
+ * pass on rerun (the caller then treats the step as green; FLAKY is logged), otherwise null (fail as before).
+ */
+export function rerunLoneRed(cwd: string, step: string, code: number, out: string, log: (s: string) => void): string[] | null {
+  const files = rerunCandidates(step, code, out);
+  if (!files.length) return null;
+  log(`gate:commit: ${step} red in ${files.join(', ')}; rerunning once ...`);
+  const r = spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', '--project', 'core', '--project', 'repo', ...files], { cwd, encoding: 'utf8', maxBuffer: 1 << 28, env: loadEnv() });
+  if (r.status !== 0) return null;
+  for (const f of files) log(`FLAKY (passed on rerun): ${f}`);
+  try {
+    mkdirSync(join(cwd, '.scratch'), { recursive: true });
+    appendFileSync(join(cwd, '.scratch', 'gate-flaky.log'), files.map((f) => `${new Date().toISOString()} ${f}\n`).join(''));
+  } catch { /* evidence only */ }
+  return files;
+}
+
+export const runStep = (cwd: string, step: string, quiet: boolean): { code: number; sec: number; tail: string; clock: string | null } => {
+  const t0 = performance.now();
+  const w0 = Date.now();
   const r = spawnSync('corepack', ['pnpm', 'run', step], { cwd, encoding: 'utf8', stdio: quiet ? 'pipe' : 'inherit', maxBuffer: 1 << 28, env: loadEnv() });
   const tail = quiet ? `${r.stdout}${r.stderr}`.trim().split('\n').slice(-30).join('\n') : '';
-  return { code: r.status ?? 1, sec: Math.round((Date.now() - t0) / 100) / 10, tail };
+  return { code: r.status ?? 1, sec: Math.round((performance.now() - t0) / 100) / 10, tail, clock: clockStepLine(Date.now() - w0, performance.now() - t0, step) };
 };
 
 export interface StepResult {
@@ -24,18 +47,26 @@ export interface StepResult {
   sec: number;
   tail: string;
   out: string;
+  /** `clock stepped back|forward N s during <stage>` when the wall clock moved against the monotonic one. */
+  clock: string | null;
 }
 export const PNPM_RUN = ['corepack', 'pnpm', 'run'];
 export const CONCURRENT = ['lint', 'test'] as const;
 
 /** Async step runner: output is buffered (so concurrent steps never interleave). */
-export function runStepAsync(cwd: string, step: string, run: readonly string[] = PNPM_RUN, argv?: readonly string[]): { done: Promise<StepResult>; kill: () => void } {
-  const t0 = Date.now();
+export function runStepAsync(cwd: string, step: string, run: readonly string[] = PNPM_RUN, argv?: readonly string[], onChunk?: (chunk: string) => void): { done: Promise<StepResult>; kill: () => void } {
+  const t0 = performance.now();
+  const w0 = Date.now();
   const cmd = argv ?? [...run, step];
   const child = spawn(cmd[0] as string, cmd.slice(1), { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: loadEnv() });
   const chunks: Buffer[] = [];
-  child.stdout.on('data', (d: Buffer) => chunks.push(d));
-  child.stderr.on('data', (d: Buffer) => chunks.push(d));
+  const take = (d: Buffer): void => {
+    chunks.push(d);
+    // Live tee (job log, per-step log file): a run killed mid-step still leaves its output behind.
+    try { onChunk?.(d.toString('utf8')); } catch { /* streaming is evidence only */ }
+  };
+  child.stdout.on('data', take);
+  child.stderr.on('data', take);
   let killed = false;
   const kill = (): void => {
     killed = true;
@@ -49,7 +80,7 @@ export function runStepAsync(cwd: string, step: string, run: readonly string[] =
     const fin = (code: number | null): void => {
       const out = Buffer.concat(chunks).toString('utf8');
       const tail = out.trim().split('\n').slice(-30).join('\n');
-      resolveDone({ code: killed ? 143 : (code ?? 1), sec: Math.round((Date.now() - t0) / 100) / 10, tail, out });
+      resolveDone({ code: killed ? 143 : (code ?? 1), sec: Math.round((performance.now() - t0) / 100) / 10, tail, out, clock: clockStepLine(Date.now() - w0, performance.now() - t0, step) });
     };
     child.on('error', () => fin(1));
     child.on('close', fin);
@@ -68,8 +99,9 @@ export async function runConcurrent(
   emit: (step: string, r: StepResult) => void,
   run: readonly string[] = PNPM_RUN,
   overrides: Readonly<Record<string, readonly string[]>> = {},
+  onChunk?: (step: string, chunk: string) => void,
 ): Promise<{ name: string; sec: number; code: number; tail: string }[]> {
-  const jobs = steps.map((s) => runStepAsync(cwd, s, run, overrides[s]));
+  const jobs = steps.map((s) => runStepAsync(cwd, s, run, overrides[s], onChunk ? (c) => onChunk(s, c) : undefined));
   let failFast = false;
   const settled = jobs.map((j) =>
     j.done.then((r) => {

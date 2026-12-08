@@ -1,5 +1,7 @@
+import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { embers, gradeRgba, hash01, mute } from './grim-fx';
+import { embers, glowPair, gradeRgba, hash01, mute, softFill, toPts } from './grim-fx';
+import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
 describe('grim fx helpers', () => {
   it('mute desaturates and darkens, keeping the colour channels ordered', () => {
@@ -32,5 +34,48 @@ describe('grim fx helpers', () => {
     expect(spread(0)).toBeLessThan(255 - 10);
     expect(spread(0)).toBeLessThan(150);
     expect(a[0] ?? 0).toBeLessThan(255);
+  });
+
+  describe('toPts, glowPair, softFill', () => {
+    const fake = (): { g: Phaser.GameObjects.Graphics; calls: GfxCall[] } => {
+      const { gfx, calls } = recordGfx();
+      return { g: gfx, calls };
+    };
+
+    it('toPts pairs numbers and drops a trailing odd value', () => {
+      expect(toPts([1, 2, 3, 4])).toEqual([{ x: 1, y: 2 }, { x: 3, y: 4 }]);
+      expect(toPts([1, 2, 3])).toEqual([{ x: 1, y: 2 }]);
+      expect(toPts([5])).toEqual([]);
+      expect(toPts([])).toEqual([]);
+    });
+    it('glowPair sets additive blend on the glow only and returns both', () => {
+      const u = fake();
+      const w = fake();
+      const r = glowPair(u.g, w.g);
+      expect(r.under).toBe(u.g);
+      expect(r.glow).toBe(w.g);
+      expect(w.calls).toEqual([{ fn: 'setBlendMode', args: [1] }]);
+      expect(u.calls).toEqual([]);
+    });
+    it('softFill stacks 4 closed layers, the last at 0.34 scale with alpha 0.07 x alpha', () => {
+      const { g, calls } = fake();
+      softFill(g, [0, 0, 10, 0, 10, 10, 0, 10], 0xabcdef, 0.5);
+      const styles = calls.filter((c) => c.fn === 'fillStyle');
+      const fills = calls.filter((c) => c.fn === 'fillPoints');
+      expect(fills).toHaveLength(4);
+      expect(styles).toHaveLength(4);
+      for (const s of styles) {
+        expect(s.args[0]).toBe(0xabcdef);
+        expect(s.args[1]).toBeCloseTo(0.035, 10);
+      }
+      for (const f of fills) expect(f.args[1]).toBe(true);
+      // centre (5,5); scale 1 keeps the corners, 0.34 pulls them to 5 +- 1.7
+      expect((fills[0]?.args[0] as { x: number; y: number }[])[0]).toEqual({ x: 0, y: 0 });
+      const last = fills[3]?.args[0] as { x: number; y: number }[];
+      expect(last).toHaveLength(4);
+      expect(last[0]?.x).toBeCloseTo(3.3, 10);
+      expect(last[0]?.y).toBeCloseTo(3.3, 10);
+      expect(last[2]?.x).toBeCloseTo(6.7, 10);
+    });
   });
 });

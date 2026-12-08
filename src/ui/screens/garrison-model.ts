@@ -6,7 +6,7 @@ import {
   practiceOpponent,
   sortGarrison,
 } from '@core/menu-index';
-import type { GarrisonEntry, GarrisonMemberV1, Opponent, SaveV1, Sfc32 } from '@core/menu-index';
+import type { GarrisonEntry, GarrisonMemberV1, Opponent, SaveV2, Sfc32 } from '@core/menu-index';
 
 export type MatchMode = 'battle' | 'practice' | 'portal';
 
@@ -17,13 +17,13 @@ export interface MatchSetup {
   readonly opponents: readonly Opponent[];
 }
 
-export interface ButtonState {
+interface ButtonState {
   readonly enabled: boolean;
   /** Legacy alert text shown when the button is clicked while not ready. */
   readonly message: string | null;
 }
 
-export interface ButtonStates {
+interface ButtonStates {
   readonly battle: ButtonState;
   readonly practice: ButtonState;
   readonly portal: ButtonState;
@@ -82,7 +82,7 @@ export function buttonStates(chapter: number, selectedCount: number, testerTeam 
  * Display order: applies save.garrisonSortOrder. Legacy stored the setting but never applied it
  * (KNOWN-BUG garrison-sort-ignored); the new screen applies it by request.
  */
-export function displayOrder(save: Pick<SaveV1, 'garrisonSortOrder' | 'garrison'>): GarrisonEntry[] {
+export function displayOrder(save: Pick<SaveV2, 'garrisonSortOrder' | 'garrison'>): GarrisonEntry[] {
   const sorted = sortGarrison(save.garrison as readonly GarrisonEntry[], save.garrisonSortOrder);
   // The practice Dummy is not a real hero: it always sits at the bottom, whatever the sort order.
   const isDummy = (g: GarrisonEntry): boolean => g.characterName === 'Dummy';
@@ -114,7 +114,7 @@ export function rowView(entry: GarrisonEntry): RowView {
 /** Builds the MatchSetup for a mode; heroes follow battle order. Returns null when not ready. */
 export function buildMatchSetup(
   mode: MatchMode,
-  save: Pick<SaveV1, 'chapter' | 'garrison'>,
+  save: Pick<SaveV2, 'chapter' | 'garrison'>,
   sel: Selection,
   meta: Sfc32,
   testerTeam = false,

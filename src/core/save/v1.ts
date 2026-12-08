@@ -4,8 +4,6 @@ import {
   DEFAULT_GARRISON_SORT_ORDER,
 } from '../data/settings';
 
-export const SAVE_SCHEMA_VERSION = 1;
-
 export interface GarrisonMemberV1 {
   id: string;
   experience: number;
@@ -15,9 +13,8 @@ export interface GarrisonMemberV1 {
   [extra: string]: unknown;
 }
 
-/** v1 is a v0 superset: same top-level fields, normalised, plus `schemaVersion` and `savedAt`. Unknown fields are kept. */
-export interface SaveV1 {
-  schemaVersion: 1;
+/** Historic v1 shape (migration input; the live type is SaveV2). v1 is a v0 superset: same top-level fields, normalised, plus `schemaVersion` and `savedAt`. Unknown fields are kept. */
+export interface SaveBaseV1 {
   /** Epoch ms of the last write; taken from v0 `lastModifiedTime` on migration (core never reads a clock). */
   savedAt: number;
   chapter: number;
@@ -37,7 +34,12 @@ export interface SaveV1 {
   [extra: string]: unknown;
 }
 
-export function newEmptyState(): SaveV1 {
+export interface SaveV1 extends SaveBaseV1 {
+  schemaVersion: 1;
+}
+
+/** The v1 empty state; v0-to-v1 takes its defaults from here. Current code uses newEmptyState (v2). */
+export function newEmptyStateV1(): SaveV1 {
   return {
     schemaVersion: 1,
     savedAt: 0,

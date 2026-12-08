@@ -10,7 +10,7 @@ import { computeDamage } from '../../rules/damage';
 import { allocEntity, freeEntity } from '../alloc';
 import { Cmd, hasCmd, type Command } from '../commands';
 import { SimEventKind, type EventSink } from '../events';
-import { cooldownIdx, countIdx, EntityFlag, EntityKind, MAX_ENTITIES, TEAM_COUNT } from '../state';
+import { ARCADE_WORLD_BASE, ArcadeW, cooldownIdx, countIdx, EntityFlag, EntityKind, MAX_ENTITIES, TEAM_COUNT } from '../state';
 import type { SimWorld } from '../world';
 import { onProjectileHit } from './debuffs';
 import { damageDecreasePct } from './status';
@@ -26,7 +26,7 @@ import { castDir } from './arcade/aim';
 import { shotBlocked } from './arcade/terrain';
 import { freeRoot } from './arcade/snag';
 import { douseTraps } from './arcade/trap';
-import { SNAG_FIRE_ABILITIES } from '../../data/arcade';
+import { SANDSTORM_SHOT_SPEED_PM, SNAG_FIRE_ABILITIES, Weather } from '../../data/arcade';
 
 /** Ability index used for SimState.defId (set A then set B). */
 export const ABILITY_DEFS: readonly AbilityDef[] = ALL_ABILITIES;
@@ -64,7 +64,9 @@ export function spawnBulletId(world: SimWorld, charId: number, defIdx: number, d
   const h = def.kind === 'debuff' ? (def.h ?? 0) : (def.h ?? 0) * CHARACTER_HEIGHT;
   const x = (s.x[charId] ?? 0) + ((s.w[charId] ?? 0) - w) / 2;
   const y = (s.y[charId] ?? 0) + ((s.h[charId] ?? 0) - h) / 2;
-  const speed = def.speed ?? 0;
+  let speed = def.speed ?? 0;
+  // Sandstorm (Arcade): a shot spawned under it flies slower; the speed is exact (float, like damagePm).
+  if (isArcade(s) && (s.arcade[ARCADE_WORLD_BASE + ArcadeW.weather] ?? 0) === Weather.sandstorm) speed = (speed * SANDSTORM_SHOT_SPEED_PM) / 1000;
   s.kind[id] = EntityKind.projectile;
   s.defId[id] = defIdx;
   s.team[id] = s.team[charId] ?? 0;

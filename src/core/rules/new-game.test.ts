@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seedSfc32 } from '../rng/seed';
-import { validateV1 } from '../save/schema';
+import { validateV2 } from '../save/schema';
 import { newGame } from './new-game';
 
 const clock = { now: () => 1234 };
@@ -15,7 +15,7 @@ describe('newGame', () => {
     expect(s.garrison).toHaveLength(1);
     expect(s.garrison[0]).toMatchObject({ experience: 1, createdTime: 1234, lastModifiedTime: 1234 });
     expect(s.createdTime).toBe(1234);
-    expect(validateV1(s).ok).toBe(true);
+    expect(validateV2(s).ok).toBe(true);
   });
 
   it('is deterministic for a seed and varies across seeds', () => {

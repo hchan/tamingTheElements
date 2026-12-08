@@ -9,10 +9,30 @@ import type { HudCharacter } from './bars';
 import { chipBar, chipRect, slimPortrait } from './slim-hud';
 import type { HudFlags } from './hud-ctx';
 import type { HudBarPainter } from './hud-bar-painter';
+import { layoutMarkerGlyphs } from './bench-marker-shapes';
+import { BENCH_LABEL_PX, benchMarkers, markerLabelSlot, type BenchSupportEvent, type SupportMarker } from './bench-support-markers';
+import { toBenchSupportEvents, type RawBenchSupport } from './bench-support-events';
+import { HUD_TEXT } from './hud-depths';
 import { PORTRAIT, PORTRAIT_Y, benchPortraitRect, fitPortrait, portraitX } from './hud-math';
 
 const PORTRAIT_FRAME = 'portrait';
 const TEAMS = [0, 1] as const;
+const PORTRAIT_BACK = 0x070a12;
+const PORTRAIT_BACK_CSS = '#070a12';
+/** Portrait image depth: sits under the HUD text. */
+const PORTRAIT_DEPTH = 99;
+/** Saturation and lightness the element colour is muted to for portrait rings. */
+export const RING_MUTE_SAT = 0.55;
+export const RING_MUTE_LIGHT = 0.72;
+/** Alpha of the portrait rings. */
+export const RING_ALPHA = 0.9;
+/** Alpha of the active portrait ring when the swap is not ready (no pulse). */
+export const READY_PULSE_ALPHA = 0.95;
+
+/** The muted element colour of a portrait ring. */
+function ringTint(element: HudCharacter['element']): number {
+  return mute(ELEMENT_COLORS[element], RING_MUTE_SAT, RING_MUTE_LIGHT);
+}
 
 /** The pooled portrait images (active heroes, then bench chips) and their frames, marks and crosses. */
 export class HudPortraits {
@@ -26,13 +46,42 @@ export class HudPortraits {
     private readonly back: () => Phaser.GameObjects.Graphics | undefined,
   ) {}
 
+  /** Support markers per bench slot of each team (set by the scene from `benchMarkers`; empty until the sim emits support events). */
+  readonly benchMarkers: SupportMarker[][][] = [[[], [], [], []], [[], [], [], []]];
+
+  private supportEvents: BenchSupportEvent[] = [];
+  /** Pooled number texts, one per marker row of each bench slot (key `team.slot.row`). */
+  private readonly labels = new Map<string, Phaser.GameObjects.Text>();
+
+  /** Replaces the support events the chips show (the `__TTE__.benchSupport` test hook; the sim emits none yet). */
+  setSupportEvents(raw: readonly RawBenchSupport[]): void {
+    this.supportEvents = toBenchSupportEvents(raw);
+  }
+
+  /** Once per frame before drawing: rebuilds `benchMarkers` for `tick` and hides last frame's numbers. */
+  refreshMarkers(tick: number): void {
+    for (const t of this.labels.values()) t.setVisible(false);
+    for (const team of TEAMS) for (let slot = 0; slot < 4; slot++) {
+      const row = this.benchMarkers[team];
+      if (row) row[slot] = this.supportEvents.length ? benchMarkers(this.supportEvents, team, slot, tick, this.flags.reduceMotion) : [];
+    }
+  }
+
+  /** The text of the visible number labels (test probe). */
+  labelTexts(): string[] {
+    return [...this.labels.values()].filter((t) => t.visible).map((t) => t.text);
+  }
+
   create(): void {
-    this.images = [...TEAMS, ...TEAMS.flatMap((t) => [t, t, t, t])].map(() => this.scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setDepth(99).setVisible(false));
+    this.images = [...TEAMS, ...TEAMS.flatMap((t) => [t, t, t, t])].map(() => this.scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setDepth(PORTRAIT_DEPTH).setVisible(false));
   }
 
   destroy(): void {
     for (const im of this.images) im.destroy();
     this.images = [];
+    for (const t of this.labels.values()) t.destroy();
+    this.labels.clear();
+    this.supportEvents = [];
   }
 
   /** A side with no active hero: its portrait and bench pictures go. */
@@ -43,14 +92,14 @@ export class HudPortraits {
   /** Arcade bench chip: a 68 px portrait with its element mark, a life bar under it, and a gold pulsing frame when a tag would work now (dimmed with a cross when down). */
   drawChip(gfx: Phaser.GameObjects.Graphics, view: RenderView | undefined, team: number, i: number, c: HudCharacter): void {
     const r = chipRect(team, i);
-    this.back()?.fillStyle(0x070a12, 0.85).fillRect(r.x - 2, r.y - 2, r.size + 4, r.size + 4);
+    this.back()?.fillStyle(PORTRAIT_BACK, 0.85).fillRect(r.x - 2, r.y - 2, r.size + 4, r.size + 4);
     const im = this.images[TEAMS.length + team * 4 + i];
     this.placePortrait(im, c, r.x, r.y, r.size, team === 1);
     im?.setAlpha(c.dead ? 0.35 : 1);
     const bar = view?.actionBar(team);
     const ready = !c.dead && !!bar && bar.swapReadyTick <= bar.tick;
     const pulse = ready && !this.flags.reduceMotion ? 0.6 + 0.4 * Math.abs(((this.flags.frame % 60) - 30) / 30) : 1;
-    gfx.lineStyle(this.flags.highContrast || ready ? 3 : 2, c.dead ? 0x777777 : this.flags.highContrast ? 0xffffff : ready ? 0xb39653 : mute(ELEMENT_COLORS[c.element], 0.55, 0.72), ready ? pulse : 0.95);
+    gfx.lineStyle(this.flags.highContrast || ready ? 3 : 2, c.dead ? 0x777777 : this.flags.highContrast ? 0xffffff : ready ? 0xb39653 : ringTint(c.element), ready ? pulse : READY_PULSE_ALPHA);
     gfx.strokeRect(r.x - 2, r.y - 2, r.size + 4, r.size + 4);
     this.drawMark(gfx, c.element, r.x + 8, r.y + r.size - 8, 4);
     if (c.dead) {
@@ -58,25 +107,49 @@ export class HudPortraits {
       gfx.lineBetween(r.x + 4, r.y + 4, r.x + r.size - 4, r.y + r.size - 4);
       gfx.lineBetween(r.x + 4, r.y + r.size - 4, r.x + r.size - 4, r.y + 4);
     }
+    this.drawMarkers(gfx, team, i, r);
     const cb = chipBar(team, i);
     this.bars.drawBar(gfx, cb, c, false);
     // The same lost-life ghost as the main bar (a hero hit just before it tagged out keeps its trail on the bench chip).
     this.bars.drawTrail(gfx, cb, c);
   }
 
+  /** Heart, arrow or drop glyphs on a bench chip (shape-coded; the reduced-motion variant is already static in the markers). */
+  private drawMarkers(gfx: Phaser.GameObjects.Graphics, team: number, slot: number, chip: { x: number; y: number; size: number }): void {
+    const markers = this.benchMarkers[team]?.[slot];
+    if (!markers?.length) return;
+    for (const g of layoutMarkerGlyphs(markers, chip, 6)) {
+      const pts: Phaser.Math.Vector2[] = [];
+      for (let k = 0; k + 1 < g.points.length; k += 2) pts.push(new Phaser.Math.Vector2(g.points[k], g.points[k + 1]));
+      gfx.fillStyle(PORTRAIT_BACK, g.alpha * 0.85).fillCircle(pts.reduce((a, p) => a + p.x, 0) / pts.length, pts.reduce((a, p) => a + p.y, 0) / pts.length, 8);
+      gfx.fillStyle(0xffffff, g.alpha).fillPoints(pts, true);
+    }
+    // The number is the second half of the cue (shape plus number): a right-hand column on the chip, one row per marker.
+    markers.forEach((m, i) => {
+      const key = `${String(team)}.${String(slot)}.${String(i)}`;
+      let t = this.labels.get(key);
+      if (!t) {
+        t = this.scene.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: `${String(BENCH_LABEL_PX)}px`, color: '#ffffff', stroke: PORTRAIT_BACK_CSS, strokeThickness: 3 }).setOrigin(1, 0).setDepth(HUD_TEXT);
+        this.labels.set(key, t);
+      }
+      const at = markerLabelSlot(chip, i);
+      t.setText(m.label).setPosition(at.x, at.y).setAlpha(m.alpha).setVisible(true);
+    });
+  }
+
   /** Arcade: the active hero's picture at the end of its health bar (`arcadeAvatar`), in an element-coloured frame. */
   drawArcadeAvatar(gfx: Phaser.GameObjects.Graphics, team: number, c: HudCharacter): void {
     const a = slimPortrait(team);
-    this.back()?.fillStyle(0x070a12, 0.78).fillRoundedRect(a.x - 2, a.y - 2, a.size + 4, a.size + 4, 4);
+    this.back()?.fillStyle(PORTRAIT_BACK, 0.78).fillRoundedRect(a.x - 2, a.y - 2, a.size + 4, a.size + 4, 4);
     this.placePortrait(this.images[team], c, a.x, a.y, a.size, team === 1);
-    gfx.lineStyle(this.flags.highContrast ? 3 : 2, this.flags.highContrast ? 0xffffff : mute(ELEMENT_COLORS[c.element], 0.55, 0.72), 0.9);
+    gfx.lineStyle(this.flags.highContrast ? 3 : 2, this.flags.highContrast ? 0xffffff : ringTint(c.element), RING_ALPHA);
     gfx.strokeRoundedRect(a.x - 2, a.y - 2, a.size + 4, a.size + 4, 4);
     this.drawMark(gfx, c.element, a.x + 8, a.y + 8, 6);
   }
 
   /** Element silhouette (white on a dark chip) so identity is never the frame colour alone: see `elementMark`. */
   private drawMark(gfx: Phaser.GameObjects.Graphics, element: HudCharacter['element'], x: number, y: number, r: number): void {
-    gfx.fillStyle(0x070a12, 0.9).fillCircle(x, y, r + 3);
+    gfx.fillStyle(PORTRAIT_BACK, 0.9).fillCircle(x, y, r + 3);
     gfx.lineStyle(2, 0xffffff, 1).fillStyle(0xffffff, 1);
     const m = elementMark(element, r);
     const at = (flat: readonly number[]): Phaser.Math.Vector2[] => {
@@ -87,7 +160,7 @@ export class HudPortraits {
     if (m.kind === 'circle') gfx.fillCircle(x, y, m.r);
     else if (m.kind === 'poly') {
       gfx.fillPoints(at(m.pts), true);
-      if (m.hole) gfx.fillStyle(0x070a12, 1).fillPoints(at(m.hole), true);
+      if (m.hole) gfx.fillStyle(PORTRAIT_BACK, 1).fillPoints(at(m.hole), true);
     }
     else for (const run of m.runs) gfx.strokePoints(at(run), false);
   }
@@ -96,10 +169,10 @@ export class HudPortraits {
   drawPortrait(gfx: Phaser.GameObjects.Graphics, team: number, c: HudCharacter, bench: readonly HudCharacter[]): void {
     const x = portraitX(team);
     const back = this.back();
-    back?.fillStyle(0x070a12, 0.78);
+    back?.fillStyle(PORTRAIT_BACK, 0.78);
     back?.fillRoundedRect(x - 3, PORTRAIT_Y - 3, PORTRAIT + 6, PORTRAIT + 6, 6);
     this.placePortrait(this.images[team], c, x, PORTRAIT_Y, PORTRAIT, team === 1);
-    gfx.lineStyle(2, this.flags.highContrast ? 0xffffff : mute(ELEMENT_COLORS[c.element], 0.55, 0.72), 0.9);
+    gfx.lineStyle(2, this.flags.highContrast ? 0xffffff : ringTint(c.element), RING_ALPHA);
     gfx.strokeRoundedRect(x - 3, PORTRAIT_Y - 3, PORTRAIT + 6, PORTRAIT + 6, 6);
     this.drawMark(gfx, c.element, x + 10, PORTRAIT_Y + 10, 8);
     // Benched teammates: their picture sits in the slot just left of their own bar.
@@ -111,13 +184,14 @@ export class HudPortraits {
         continue;
       }
       const { x: bx, y: by, size: s } = benchPortraitRect(team, i);
-      back?.fillStyle(0x070a12, 0.78);
+      back?.fillStyle(PORTRAIT_BACK, 0.78);
       back?.fillRoundedRect(bx - 2, by - 2, s + 4, s + 4, 4);
       this.placePortrait(im, b, bx, by, s, team === 1);
       im?.setAlpha(b.dead ? 0.35 : 1);
-      gfx.lineStyle(2, b.dead ? 0x777777 : this.flags.highContrast ? ELEMENT_COLORS[b.element] : mute(ELEMENT_COLORS[b.element], 0.55, 0.72), 0.9);
+      gfx.lineStyle(2, b.dead ? 0x777777 : this.flags.highContrast ? ELEMENT_COLORS[b.element] : ringTint(b.element), RING_ALPHA);
       gfx.strokeRoundedRect(bx - 2, by - 2, s + 4, s + 4, 4);
       this.drawMark(gfx, b.element, bx + 6, by + s - 6, 5);
+      this.drawMarkers(gfx, team, i, { x: bx, y: by, size: s });
       if (b.dead) {
         gfx.lineStyle(2, 0xff5a4a, 1);
         gfx.lineBetween(bx + 3, by + 3, bx + s - 3, by + s - 3);

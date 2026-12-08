@@ -1,6 +1,6 @@
 // Nightly fix loop, final state, names and the morning report. Pure move out of nightly-fix-logic.ts (which re-exports it); no fs, git, clock or claude here.
 import type { PushStatus } from './nightly-push';
-import { describeStatus, type NightlyStatus } from './nightly-status';
+import { describeStatus, otherErrorsNote, prepReasonLines, type NightlyStatus, type TouchedSince } from './nightly-status';
 import { redact } from './redact';
 import { specPath } from './nightly-fix-logic-paths';
 import type { FailureResult, FixState, FixStatus } from './nightly-fix-logic-types';
@@ -46,6 +46,8 @@ export interface MorningInput {
   readonly fix: FixStatus | undefined;
   readonly push: PushStatus | undefined;
   readonly nowMs: number;
+  /** Optional: marks unrecorded reds whose spec changed on main since the nightly sha. */
+  readonly touchedSince?: TouchedSince;
 }
 /** The one-screen morning report (report file and `nightly:status` print the same text): PUSHED/NOT PUSHED, red table, Do next, gate tail, untested-local count. */
 export function morningReport(i: MorningInput): string[] {
@@ -57,16 +59,21 @@ export function morningReport(i: MorningInput): string[] {
   if (push?.pushed) head = `PUSHED ${push.sha.slice(0, 7)} to origin/main`;
   else if (fix?.pushed || fix?.pushedSha) head = `PUSHED ${(fix.pushedSha ?? fix.sha).slice(0, 7)} to origin/main`;
   else {
-    const why = push?.blockers[0] ?? fix?.blockers[0] ?? (fix ? `fix loop ended ${fix.state}` : status ? (status.state === 'red' ? 'red night, nothing classified yet' : `nightly e2e is ${status.state}`) : 'no nightly status recorded');
+    const why = push?.blockers[0] ?? push?.reason ?? fix?.blockers[0] ?? (fix ? `fix loop ended ${fix.state}` : status ? (status.state === 'red' ? 'red night, nothing classified yet' : `nightly e2e is ${status.state}`) : 'no nightly status recorded');
     head = `NOT PUSHED: ${why}`;
   }
-  const out = [head, ...describeStatus(status, i.nowMs)];
+  const out = [head];
+  // The claude auth preflight blocker leads the report even when an earlier blocker (a push blocker) supplied the headline.
+  const auth = [...(push?.blockers ?? []), ...(fix?.blockers ?? [])].find((b) => b.startsWith('claude not authenticated'));
+  if (auth && head !== `NOT PUSHED: ${auth}`) out.push(`PREFLIGHT BLOCKER: ${auth}`);
+  out.push(...describeStatus(status, i.nowMs, i.touchedSince));
+  out.push(...prepReasonLines(fix?.blockers ?? []));
   const f = describeFix(fix);
   if (f.length) out.push(...f);
   else if (status?.state === 'red' && status.unrecorded.length) {
     out.push('', ...TABLE_HEAD);
     for (const t of status.unrecorded) out.push(`| ${cell(specPath(t.file))} | ${cell(t.title)} | ? | unclassified | 0 | none | - |`);
-    out.push('', 'Do next:', ...status.unrecorded.map((t) => `  - ${t.title}: corepack pnpm e2e -- ${specPath(t.file)}`));
+    out.push('', 'Do next:', ...status.unrecorded.map((t) => `  - ${t.title}${t.line || t.error ? ` (${specPath(t.file)}${t.line ? `:${String(t.line)}` : ''}${t.error ? `, first error: ${t.error}${otherErrorsNote(t)}` : ''})` : ''}: corepack pnpm e2e -- ${specPath(t.file)}`));
   }
   const gt = push?.gateTail ?? [];
   if (gt.length) out.push('', `gate:commit red, last ${String(gt.length)} lines:`, ...gt.map((l) => `  | ${l}`));

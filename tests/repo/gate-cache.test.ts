@@ -46,7 +46,7 @@ describe('gate-cache pure logic', () => {
 describe('gate-cache pins', () => {
   it('only gate-fast.ts and check-builder.ts import gate-cache (gate:commit, PC gate and nightly never read these stamps)', () => {
     const users = globSync(['tools/**/*.ts', 'tests/**/*.ts']).filter((f) => /from '\.{1,2}\/(.*\/)?gate-cache'/.test(readFileSync(f, 'utf8')));
-    expect(users.filter((f) => f.startsWith('tools/')).sort()).toEqual(['tools/ci/check-builder.ts', 'tools/ci/gate-fast.ts']);
+    expect(users.filter((f) => f.startsWith('tools/')).sort()).toEqual(['tools/ci/check-builder.ts', 'tools/ci/gate-fast-dedupe.ts', 'tools/ci/gate-fast.ts']);
   });
 });
 
@@ -75,7 +75,7 @@ describe('gate-cache with a real git repo', () => {
     writeFileSync(join(dir, 'a.txt'), '2\n');
     expect(lookup(ctxFor('main'), 'fast')).toBeUndefined();
     writeFileSync(join(dir, 'a.txt'), '1\n');
-    expect(lookup(ctxFor('main'), 'fast')).toBeDefined();
+    expect(lookup(ctxFor('main'), 'fast')).toMatchObject({ kind: 'fast' });
   });
   it('a builder stamp does not satisfy fast; a commit stamp does', () => {
     sh('checkout', '-q', '-b', 'other');

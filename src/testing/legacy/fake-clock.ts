@@ -7,7 +7,7 @@ interface Timer {
 }
 
 /** Crafty ran EnterFrame at ~50 fps. */
-export const FRAME_MS = 20;
+const FRAME_MS = 20;
 
 export class FakeClock {
   now: number;

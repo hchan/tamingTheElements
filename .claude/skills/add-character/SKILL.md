@@ -13,7 +13,7 @@ Add: $ARGUMENTS
 ## Rules
 
 - A new character is a gameplay change: confirm the user approved the design first, else stop and ask.
-- Stay inside `src/core` determinism rules (`docs/DETERMINISM.md`). Never commit or push. Scratch in the worktree `.scratch/`.
+- Stay inside `src/core` determinism rules (`docs/DETERMINISM.md`). Builders make one local commit in the worktree; never push or tag. Scratch in the worktree `.scratch/`.
 
 ## Procedure
 
@@ -25,4 +25,4 @@ Add: $ARGUMENTS
 6. Gameplay data changed: bump `SIM_VERSION` in `src/core/version.ts`, run `corepack pnpm golden:record`, review the diff of `tests/fixtures/replays/`.
 7. Balance: run `corepack pnpm balance:compare`; the new race changes the tournament, so a baseline re-record is a user decision (`docs/BALANCE.md`).
 8. Docs: `corepack pnpm docs:gen` for the tables in `docs/GAME-DESIGN.md`; add a `CHANGELOG.md` line; update `docs/PARITY.md` if the character is a legacy behaviour.
-9. Run lint, typecheck, depcruise and test, then the `full-review` skill. Leave changes uncommitted.
+9. Run lint, typecheck, depcruise and test, then the `full-review` workflow. Commit once locally (never push).

@@ -8,9 +8,6 @@
   display: flex;
   align-items: center;
 }
-.menuGroup {
-  margin-top: 0.6em;
-}
 .mainMenuList li button {
   display: block;
   flex: 1 1 auto;
@@ -97,7 +94,7 @@ a.menuLink {
   min-height: 44px;
   padding: 0 10px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   color: #fff;
   background: rgba(20, 20, 40, 0.7);
   border: 2px solid rgba(255, 255, 255, 0.8);
@@ -205,14 +202,18 @@ a.menuLink {
   font-family: inherit;
   background: transparent;
   color: #b3b3b3;
-  margin-block: 0.25em;
-  display: inline-block;
+  margin-block: 0.5em;
+  display: block;
   margin-inline: auto;
   font-size: 1.375em;
   text-align: center;
+  white-space: nowrap;
+  padding-inline: 1em;
   border: 2px solid;
   border-radius: 25px;
-  width: min(300px, 90%);
+  min-width: min(300px, 90%);
+  width: fit-content;
+  max-width: 100%;
   cursor: pointer;
   position: relative;
 }
@@ -234,7 +235,10 @@ a.menuLink {
   cursor: pointer;
 }
 .garrisonRow:hover {
-  box-shadow: 1px 1px 1px 1px #fff;
+  box-shadow: 0 0 0 3px #fff;
+}
+.garrisonRow:not(.selectedGarrisonRow):hover {
+  background-color: #3c3c64;
 }
 .selectedGarrisonRow {
   background-color: #000080;

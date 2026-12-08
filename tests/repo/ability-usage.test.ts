@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEAD_PER_MIN, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, report, type SlotUsage } from '../../tools/sim/ability-usage';
+import { DEAD_PER_MIN, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, report, type SlotUsage } from '../../tools/sim/ability-usage';
 import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { RACES } from '../../tools/sim/run-match';
 
@@ -67,5 +67,16 @@ describe('non-slot move usage', () => {
     const sum = (f: 'dashes' | 'parries' | 'guards' | 'weather' | 'charges'): number => [...moves.values()].reduce((n, m) => n + m[f], 0);
     expect(sum('dashes')).toBeGreaterThan(0);
     expect([...moves.values()].every((m) => m.matches === RACES.length - 1 && m.ticks > 0)).toBe(true);
+  });
+});
+
+describe('ability usage --seeds', () => {
+  it('accepts a positive integer and defaults to 4', () => {
+    expect(parseSeeds('3')).toBe(3);
+    expect(parseSeeds(undefined)).toBe(4);
+  });
+
+  it.each(['abc', 'NaN', '0', '-2', '', '1.5'])('rejects %j with a clear error', (raw) => {
+    expect(() => parseSeeds(raw)).toThrow(/--seeds must be a positive integer/);
   });
 });

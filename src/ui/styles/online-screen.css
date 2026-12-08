@@ -18,7 +18,7 @@
 }
 #menu .onlineScreen button.onlineBig::after {
   content: attr(data-sub);
-  font-size: 0.72em;
+  font-size: max(14px, 0.72em);
   font-weight: normal;
   opacity: 0.9;
 }
@@ -91,6 +91,58 @@
   border-radius: 6px;
   font: inherit;
 }
+/* The Chat setting sits under the picker: same dark card and select as the picker, not the browser default serif. */
+#menu .onlineQuick #quickChatSetting {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin: 0.6em 0;
+  padding: 0.4em 1em;
+  border: 1px solid #666;
+  border-radius: 8px;
+  background: rgba(20, 20, 40, 0.88);
+  color: #eee;
+  font-family: inherit;
+}
+#menu .onlineQuick #quickChatSetting select {
+  box-sizing: border-box;
+  min-height: 44px;
+  background: #1b1b34;
+  color: #eee;
+  border: 1px solid #666;
+  border-radius: 6px;
+  font: inherit;
+}
+/* The Your-name row matches the Chat row: dark card, label left, dark input. */
+#menu .onlineQuick > label.display-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em;
+  margin: 0.6em 0;
+  padding: 0.4em 1em;
+  border: 1px solid #666;
+  border-radius: 8px;
+  background: rgba(20, 20, 40, 0.88);
+  color: #eee;
+  font-family: inherit;
+}
+#menu .onlineQuick > label.display-name input {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 0.7em;
+  background: #1b1b34;
+  color: #eee;
+  border: 1px solid #666;
+  border-radius: 6px;
+  font: inherit;
+}
+/* In a match the arena fills the viewport: the heading, intro and chat setting must not take layout space above #game. */
+#menu .onlineQuick.menuPage.onlineLive > h1,
+#menu .onlineQuick.menuPage.onlineLive > p.onlineIntro,
+#menu .onlineQuick.menuPage.onlineLive #quickChatSetting {
+  display: none;
+}
 #menu .onlineQuick button.onlineBig {
   width: 100%;
   margin: 0.4em 0;
@@ -103,21 +155,6 @@
 #menu .onlineLive.onlineScreen button.onlineBig::after {
   content: none;
 }
-
-/* Friend link: the two role buttons are a gold pair; main.css keeps its 52 px !important minimum. */
-/* main.css's rule for #onlineSetup buttons has three ids (via :has), so the role buttons repeat that to lay label over subline. */
-#menu .onlineP2p:has(#onlineStatus) #onlineSetup button.onlineBig.onlineRole {
-  display: flex;
-  margin: 0;
-}
-#menu .onlineP2p:has(#onlineStatus) #onlineSetup button.onlineBig.onlineRole[hidden] {
-  display: none;
-}
-#menu .onlineP2p #onlineSetup button.onlineBig.onlineRole.onlineDone {
-  background: #1f5a2e;
-  border-color: #6fd08a;
-}
-
 
 /* Phone landscape: no intro, small title, no sublines (still read aloud), selects in a row. */
 @media (orientation: landscape) and (max-height: 500px) {

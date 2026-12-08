@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  ARENA_READY,
   START,
   collectErrors,
   leaveBattle,
   newGameToGarrison,
   startBattle,
 } from './parity/helpers';
+import { pickResolution } from '../../src/game/boot/viewport';
+import { waitFor, waitForArena } from './support/wait';
 
 interface Vp {
   readonly name: string;
@@ -49,13 +50,13 @@ interface Scroll {
 
 /**
  * Phaser re-fits and re-centres on its next scale refresh (after boot, a resize or a scene start), and under load that
- * refresh can land after the page is "ready". Retry the whole geometry check until it settles instead of sampling once.
+ * refresh can land after the page is "ready". Retry the whole geometry check until it settles instead of sampling once. The 30 s budget covers a loaded full-lane run (10 s went red once, 2026-11-29).
  */
 async function expectCanvasFits(page: Page): Promise<Rect> {
   let last: Rect | undefined;
   await expect(async () => {
     last = await checkCanvasFits(page);
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout: 30_000, intervals: [100, 250, 500, 1000] });
   return last as Rect;
 }
 
@@ -83,24 +84,28 @@ for (const vp of VIEWPORTS) {
     });
 
     // @smoke at the smallest (800x600) and the reference (1280x720) desktop viewports, replacing the retired phone smoke tests.
-    test('canvas fits with 16:9, crisp backing store, no scrollbars, same sim hash', { tag: vp.w === 800 || vp.w === 1280 ? '@smoke' : [] }, async ({
-      page,
-    }, info) => {
-      const errors = collectErrors(page);
-      await page.goto('/?ff=arenaDemo&manual=1');
-      await page.locator('#game canvas').waitFor();
-      await page.waitForFunction(ARENA_READY);
-      const r = await expectCanvasFits(page);
-      const res = vp.dsf <= 1.5 ? 1.5 : Math.min(2, Math.ceil(vp.dsf));
-      expect(r.bw).toBe(1280 * res);
-      expect(r.bh).toBe(720 * res);
-      // Device pixels covered by the canvas never exceed the backing store by more than the capped ratio.
-      expect(r.bw / (r.w * vp.dsf)).toBeGreaterThanOrEqual(0.5);
-      await page.evaluate(`window.__TTE__.arena.step(50, [0, 0])`);
-      expect(await page.evaluate<number>(`window.__TTE__.arena.hash()`)).toBe(HASH_AFTER_50);
-      await page.screenshot({ path: info.outputPath('arena.png') });
-      expect(errors).toEqual([]);
-    });
+    // docs/PARITY.md U05 cites it; its resolver wants the title on one line with the call: test('canvas fits with 16:9, crisp backing store, no scrollbars, same sim hash')
+    test(
+      'canvas fits with 16:9, crisp backing store, no scrollbars, same sim hash',
+      { tag: vp.w === 800 || vp.w === 1280 ? '@smoke' : [] },
+      async ({ page }, info) => {
+        const errors = collectErrors(page);
+        await page.goto('/?ff=arenaDemo&manual=1');
+        await page.locator('#game canvas').waitFor();
+        await waitForArena(page);
+        const r = await expectCanvasFits(page);
+        // Same rule as the game (a 1x 1440p window renders at 2, support-1440p-display).
+        const res = pickResolution(vp.dsf, vp.w, vp.h);
+        expect(r.bw).toBe(1280 * res);
+        expect(r.bh).toBe(720 * res);
+        // Device pixels covered by the canvas never exceed the backing store by more than the capped ratio.
+        expect(r.bw / (r.w * vp.dsf)).toBeGreaterThanOrEqual(0.5);
+        await page.evaluate(`window.__TTE__.arena.step(50, [0, 0])`);
+        expect(await page.evaluate<number>(`window.__TTE__.arena.hash()`)).toBe(HASH_AFTER_50);
+        await page.screenshot({ path: info.outputPath('arena.png') });
+        expect(errors).toEqual([]);
+      },
+    );
 
     // One boot for menu, help, garrison and battle (they were four boots); the steps keep the old case names.
     test('menu, help, garrison and battle fit the viewport', async ({ page }, info) => {
@@ -110,20 +115,41 @@ for (const vp of VIEWPORTS) {
       await test.step('menu, settings and garrison have no horizontal overflow', async () => {
         for (const route of ['#main', '#settings', '#about']) {
           await page.evaluate(`window.location.hash = '${route}'`);
-          await page.waitForFunction(`window.__TTE__.state().mountedRoute === '${route}'`);
+          await waitFor(
+            page,
+            `route ${route} is mounted`,
+            `window.__TTE__.state().mountedRoute === '${route}'`,
+          );
           const s = await page.evaluate<Scroll>(SCROLL);
           expect(s.sw, `${route} scrollWidth`).toBeLessThanOrEqual(s.iw);
         }
       });
       await test.step('help page links stay compact (QA r87 P3) and inside the viewport', async () => {
         await page.evaluate(`window.location.hash = '#help'`);
-        await page.waitForFunction(`window.__TTE__.state().mountedRoute === '#help'`);
+        await waitFor(
+          page,
+          'route #help is mounted',
+          `window.__TTE__.state().mountedRoute === '#help'`,
+        );
         const s = await page.evaluate<Scroll>(SCROLL);
         expect(s.sw, '#help scrollWidth').toBeLessThanOrEqual(s.iw);
         const links = await page.evaluate<{ x: number; y: number; w: number; h: number }[]>(
           `[...document.querySelectorAll('.helpLinks a')].map((a) => { const r = a.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })`,
         );
-        expect(links.length).toBe(6); // HELP_LINKS in src/ui/screens/help.ts
+        const routes = await page.evaluate<string[]>(
+          `[...document.querySelectorAll('.helpLinks li')].map((li) => li.dataset.route)`,
+        );
+        // Mirrors the routes of HELP_LINKS in src/ui/screens/help.ts (7 since Training was added); a new chip fails here by name.
+        expect(routes).toEqual([
+          'keyBindings',
+          'guide',
+          'tutorial',
+          'training',
+          'wiki',
+          'storyMode',
+          'about',
+        ]);
+        expect(links.length).toBe(routes.length);
         for (const l of links) {
           expect(l.h).toBeGreaterThanOrEqual(44);
           expect(l.x).toBeGreaterThanOrEqual(0);
@@ -139,7 +165,11 @@ for (const vp of VIEWPORTS) {
       });
       await test.step('battle: action bar clicks map through the scaling, chrome stays visible', async () => {
         await startBattle(page, 'enterPracticeContainer');
-        await page.waitForFunction(`window.__TTE__.arena.actionSlots().length > 0`);
+        await waitFor(
+          page,
+          'battle action slots are drawn',
+          `window.__TTE__.arena.actionSlots().length > 0`,
+        );
         const r = await expectCanvasFits(page);
         const slots = await page.evaluate<{ x: number; y: number; size: number; cmd: number }[]>(
           `window.__TTE__.arena.actionSlots()`,
@@ -162,7 +192,9 @@ for (const vp of VIEWPORTS) {
           await page.mouse.click(cx, cy);
           expected.push(s.cmd);
           await expect
-            .poll(() => page.evaluate<number[]>(`window.__TTE__.arena.clicks()`))
+            .poll(() => page.evaluate<number[]>(`window.__TTE__.arena.clicks()`), {
+              message: 'action bar click reaches the arena',
+            })
             .toEqual(expected);
         }
         await page.screenshot({ path: info.outputPath('battle.png') });
@@ -191,18 +223,25 @@ test('a window resize mid-battle keeps the match state and leaks no listeners', 
     [900, 900],
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
-    await expect.poll(async () => (await page.evaluate<Rect>(RECT)).w).not.toBe(before.w);
     await expect
-      .poll(async () => {
-        const r = await page.evaluate<Rect>(RECT);
-        // Phaser re-fits and re-centres on its next scale refresh after the resize.
-        return (
-          r.x + r.w <= w + 0.5 &&
-          r.y + r.h <= h + 0.5 &&
-          Math.abs(r.x + r.w / 2 - w / 2) <= 1 &&
-          Math.abs(r.y + r.h / 2 - h / 2) <= 1
-        );
+      .poll(async () => (await page.evaluate<Rect>(RECT)).w, {
+        message: 'canvas width changes after the resize',
       })
+      .not.toBe(before.w);
+    await expect
+      .poll(
+        async () => {
+          const r = await page.evaluate<Rect>(RECT);
+          // Phaser re-fits and re-centres on its next scale refresh after the resize.
+          return (
+            r.x + r.w <= w + 0.5 &&
+            r.y + r.h <= h + 0.5 &&
+            Math.abs(r.x + r.w / 2 - w / 2) <= 1 &&
+            Math.abs(r.y + r.h / 2 - h / 2) <= 1
+          );
+        },
+        { message: 'canvas re-fits and re-centres in the resized viewport' },
+      )
       .toBe(true);
     await expectCanvasFits(page);
     expect(await page.evaluate<number>(`window.__TTE__.arena.hash()`)).toBe(hash);
@@ -214,10 +253,18 @@ test('a window resize mid-battle keeps the match state and leaks no listeners', 
 
 test('the F key and the button toggle fullscreen where the browser allows it', async ({ page }) => {
   await page.goto('/?ff=arenaDemo&manual=1');
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await expect(page.locator('#fullscreenToggle')).toBeVisible();
   await page.keyboard.press('KeyF');
-  await expect.poll(() => page.evaluate<boolean>(`document.fullscreenElement !== null`)).toBe(true);
+  await expect
+    .poll(() => page.evaluate<boolean>(`document.fullscreenElement !== null`), {
+      message: 'F enters fullscreen',
+    })
+    .toBe(true);
   await page.keyboard.press('KeyF');
-  await expect.poll(() => page.evaluate<boolean>(`document.fullscreenElement === null`)).toBe(true);
+  await expect
+    .poll(() => page.evaluate<boolean>(`document.fullscreenElement === null`), {
+      message: 'F leaves fullscreen',
+    })
+    .toBe(true);
 });

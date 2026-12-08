@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { collect, main, readStatus, status, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
+import { COLLECT_CORRUPT_STATUS, collect, main, readStatus, status, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'b'.repeat(40);
+const SHA = fakeSha('b');
 let dir: string;
 let calls: { cmd: string; args: string[]; env: Record<string, string | undefined> }[];
 let out: string;
@@ -50,7 +51,7 @@ const submitRun = (routerCode = 0) => (cmd: string, args: readonly string[]): Ru
 describe('nightly-e2e submit', () => {
   it('queues the full suite on the PC and records pending', () => {
     expect(submit(deps(submitRun()))).toBe(0);
-    const router = calls.find((c) => c.cmd === 'corepack');
+    const router = calls.find((c) => c.args.includes('--full'));
     expect(router?.args).toEqual(expect.arrayContaining(['run', '--full', '--pc-detach']));
     expect(router?.env['TTE_E2E_VIA_QUEUE']).toBe('1');
     expect(router?.args.join(' ')).not.toMatch(/--local/);
@@ -73,7 +74,7 @@ describe('nightly-e2e submit', () => {
   });
 });
 
-describe('nightly-e2e submit precheck (gate:commit at 23:00)', () => {
+describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)', () => {
   const gateRun = (gateCode: number, thrown = false) => (cmd: string, args: readonly string[]): RunResult => {
     if (cmd === 'corepack' && args.includes('gate:commit')) {
       if (thrown) throw new Error('spawn blew up');
@@ -82,9 +83,9 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00)', () => {
     return submitRun()(cmd, args);
   };
   const order = (): string[] => calls.filter((c) => c.cmd === 'corepack').map((c) => (c.args.includes('gate:commit') ? 'gate' : c.args.includes('install') ? 'install' : 'router'));
-  it('runs gate:commit after the e2e is queued, without credentials, and records pass', () => {
+  it('runs gate:commit before the e2e is queued, without credentials, and records pass', () => {
     expect(submit(deps(gateRun(0), { GITHUB_TOKEN: 'x', PATH: '/bin' }))).toBe(0);
-    expect(order()).toEqual(['router', 'install', 'gate']);
+    expect(order()).toEqual(['install', 'gate', 'router']);
     const g = calls.find((c) => c.args.includes('gate:commit'));
     expect(g?.env['GITHUB_TOKEN']).toBeUndefined();
     expect(g?.env['GIT_CONFIG_KEY_0']).toBe('remote.origin.pushurl');
@@ -95,9 +96,14 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00)', () => {
     status(deps(() => ok()));
     expect(out).toContain('precheck gate:commit at bbbbbbb: pass');
   });
-  it('a red gate still exits 0, keeps the queued status and records the last 30 lines', () => {
+  it('a red gate exits 0, does not submit, records not-run with the reason and the last 30 lines', () => {
     expect(submit(deps(gateRun(1)))).toBe(0);
-    expect(readStatus(join(dir, 'gate'))?.state).toBe('pending');
+    expect(order()).toEqual(['install', 'gate']);
+    const st = readStatus(join(dir, 'gate'));
+    expect(st?.state).toBe('not-run');
+    expect(JSON.stringify(st)).toContain('precheck failed at bbbbbbb; not submitted');
+    expect(err).toContain('precheck failed at bbbbbbb; not submitted');
+    expect(out).toContain('precheck gate:commit at bbbbbbb: FAIL');
     const p = JSON.parse(readFileSync(join(dir, 'gate', 'nightly-precheck.json'), 'utf8')) as { pass: boolean; tail: string[] };
     expect(p.pass).toBe(false);
     expect(p.tail).toHaveLength(30);
@@ -107,19 +113,59 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00)', () => {
     expect(out).toContain('precheck gate:commit at bbbbbbb: FAIL');
     expect(out).toContain('| lint error');
   });
-  it('a thrown gate run does not fail the submit', () => {
+  it('a red gate on a sha main has since left is retested once on the new tip, and submits when that passes', () => {
+    const NEW = 'c'.repeat(40);
+    let revs = 0;
+    let gates = 0;
+    const run = (cmd: string, args: readonly string[]): RunResult => {
+      if (cmd === 'git' && args[0] === 'rev-parse') return ok(`${revs++ === 0 ? SHA : NEW}\n`);
+      if (cmd === 'corepack' && args.includes('gate:commit')) return { code: gates++ === 0 ? 1 : 0, stdout: '', stderr: 'FAIL x\n' };
+      return submitRun()(cmd, args);
+    };
+    expect(submit(deps(run))).toBe(0);
+    expect(order()).toEqual(['install', 'gate', 'install', 'gate', 'router']);
+    expect(readStatus(join(dir, 'gate'))).toMatchObject({ state: 'pending', sha: NEW });
+    expect(calls.some((c) => c.cmd === 'git' && c.args.join(' ') === `checkout --detach --force ${NEW}`)).toBe(true);
+  });
+  it('a red gate on an unchanged tip is not retested', () => {
+    expect(submit(deps(gateRun(1)))).toBe(0);
+    expect(order()).toEqual(['install', 'gate']);
+  });
+  it('a thrown gate run does not fail or block the submit', () => {
     expect(submit(deps(gateRun(0, true)))).toBe(0);
     expect(err).toContain('precheck');
+    expect(readStatus(join(dir, 'gate'))?.state).toBe('pending');
   });
-  it('runs no gate when the e2e could not be queued', () => {
-    expect(submit(deps(submitRun(94)))).toBe(0);
-    expect(order()).toEqual(['router']);
+  it('a passing gate still records not-run when the router cannot queue the e2e', () => {
+    const run = (cmd: string, args: readonly string[]): RunResult =>
+      cmd === 'corepack' && args.includes('--full') ? { code: 94, stdout: '', stderr: 'PC unreachable\n' } : gateRun(0)(cmd, args);
+    expect(submit(deps(run))).toBe(0);
+    expect(order()).toEqual(['install', 'gate', 'router']);
+    expect(readStatus(join(dir, 'gate'))?.state).toBe('not-run');
   });
 });
 
 describe('nightly-e2e collect', () => {
+  it('a corrupt status file gives a stderr line, exit 5 and unchanged bytes', () => {
+    mkdirSync(join(dir, 'gate'), { recursive: true });
+    const p = join(dir, 'gate', 'nightly-status.json');
+    writeFileSync(p, '{"schema":1,"state":"pend');
+    const before = readFileSync(p);
+    expect(collect(deps(() => ok()))).toBe(COLLECT_CORRUPT_STATUS);
+    expect(COLLECT_CORRUPT_STATUS).toBe(5);
+    expect(err).toContain(p);
+    expect(err).toContain('corrupt status');
+    expect(out).not.toContain('nothing to collect');
+    expect(readFileSync(p).equals(before)).toBe(true);
+    expect(calls).toEqual([]);
+  });
+  it('a missing status file is still nothing to collect, exit 0', () => {
+    expect(collect(deps(() => ok()))).toBe(0);
+    expect(out).toContain('nothing to collect (no status)');
+    expect(err).toBe('');
+  });
   const seedPending = (): void => {
-    submit(deps(submitRun()));
+    submit(deps(submitRun(), { TTE_NIGHTLY_TARGET: 'tip' })); // opt-out: a repeat submit of one sha must not be skipped as an unchanged night
     calls = [];
   };
   const attachRun = (code: number, results?: unknown) => (cmd: string, args: readonly string[]): RunResult => {
@@ -139,6 +185,48 @@ describe('nightly-e2e collect', () => {
     expect(s?.ranOn).toContain('PC');
     expect(readFileSync(join(dir, 'gate', 'nightly-history.jsonl'), 'utf8').split('\n').filter(Boolean)).toHaveLength(2);
   });
+  it('counts preview EXITED and gave up lines from the fetched server logs into previewExited', () => {
+    seedPending();
+    const raw = readStatus(join(dir, 'gate'))?.rawId ?? '';
+    const ld = join(dir, 'repo', '.scratch', 'nightly-wt', '.scratch', 'remote-e2e', raw);
+    mkdirSync(ld, { recursive: true });
+    writeFileSync(join(ld, 'e2e-server.log'), '[t] preview EXITED unexpectedly after 3.0 s: code 1\nok line\n[t] preview EXITED unexpectedly after 9.0 s: signal\n');
+    collect(deps(attachRun(0, { suites: [{ file: 'a', specs: [{ title: 't', file: 'a', tests: [{ status: 'expected' }] }] }] })));
+    expect(readStatus(join(dir, 'gate'))?.previewExited).toBe(2);
+    out = '';
+    status(deps(() => ok()));
+    expect(out).toContain('preview server exits: 2');
+  });
+  it('writes previewExited 0 on a clean night', () => {
+    seedPending();
+    collect(deps(attachRun(0, { suites: [{ file: 'a', specs: [{ title: 't', file: 'a', tests: [{ status: 'expected' }] }] }] })));
+    expect(readStatus(join(dir, 'gate'))?.previewExited).toBe(0);
+  });
+  describe('known-red close proposal', () => {
+    const seedKnownRed = (): string => {
+      const f = join(dir, 'repo', 'tools', 'ci', 'known-red.json');
+      mkdirSync(join(dir, 'repo', 'tools', 'ci'), { recursive: true });
+      writeFileSync(f, JSON.stringify({ entries: [{ file: 'a.spec.ts', titleIncludes: 'boom', firstSeen: '2026-11-01' }] }));
+      return f;
+    };
+    const closable = join('gate', 'known-red-closable.json');
+    it('a green run writes known-red-closable.json and leaves the tracked file alone', () => {
+      const f = seedKnownRed();
+      const before = readFileSync(f, 'utf8');
+      seedPending();
+      collect(deps(attachRun(0, { suites: [{ file: 'a.spec.ts', specs: [{ title: 'boom', file: 'a.spec.ts', tests: [{ status: 'expected' }] }] }] })));
+      const p = JSON.parse(readFileSync(join(dir, closable), 'utf8')) as { closable: unknown };
+      expect(p.closable).toEqual([{ file: 'a.spec.ts', titleIncludes: 'boom' }]);
+      expect(readFileSync(f, 'utf8')).toBe(before);
+    });
+    it('a red run does not write known-red-closable.json', () => {
+      seedKnownRed();
+      seedPending();
+      collect(deps(attachRun(1, { suites: [{ file: 'a.spec.ts', specs: [{ title: 'boom', file: 'a.spec.ts', tests: [{ status: 'unexpected' }] }] }] })));
+      expect(readStatus(join(dir, 'gate'))?.state).toBe('red');
+      expect(existsSync(join(dir, closable))).toBe(false);
+    });
+  });
   it('records pass on exit 0 with results, not-run without', () => {
     seedPending();
     collect(deps(attachRun(0, { suites: [{ file: 'a', specs: [{ title: 't', file: 'a', tests: [{ status: 'expected' }] }] }] })));
@@ -148,6 +236,28 @@ describe('nightly-e2e collect', () => {
     const s = readStatus(join(dir, 'gate'));
     expect(s?.state).toBe('not-run');
     expect(s?.reason).toBe('PC unreachable');
+  });
+  it('a failed collect keeps the last 12 stderr lines, redacted, and status prints them', () => {
+    seedPending();
+    const noise = Array.from({ length: 20 }, (_, i) => `line ${String(i + 1)}`).join('\n');
+    collect(deps((cmd) => (cmd === 'corepack' ? { code: 94, stdout: '', stderr: `${noise}\nssh henry@gpu.lan failed to 10.1.2.3 in /Users/henry/x\n` } : ok())));
+    const s = readStatus(join(dir, 'gate'));
+    expect(s?.state).toBe('not-run');
+    expect(s?.collectTail).toHaveLength(12);
+    expect(s?.collectTail?.[0]).toBe('line 10');
+    const raw = readFileSync(join(dir, 'gate', 'nightly-status.json'), 'utf8');
+    expect(raw).not.toMatch(/10\.1\.2\.3|henry@|gpu\.lan|\/Users\/henry/);
+    out = '';
+    status(deps(() => ok()));
+    expect(out.split('\n').filter((l) => l.trim() === 'line 20')).toHaveLength(1);
+  });
+  it('a status file without collectTail validates; a malformed collectTail does not', () => {
+    seedPending();
+    const p = join(dir, 'gate', 'nightly-status.json');
+    expect(readStatus(join(dir, 'gate'))?.state).toBe('pending');
+    const o = JSON.parse(readFileSync(p, 'utf8')) as Record<string, unknown>;
+    writeFileSync(p, JSON.stringify({ ...o, collectTail: [1] }));
+    expect(readStatus(join(dir, 'gate'))).toBeUndefined();
   });
   it('does nothing without a pending job; status never fails', () => {
     expect(collect(deps(() => ok()))).toBe(0);

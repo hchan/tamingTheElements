@@ -257,7 +257,7 @@ describe('nightly-fix-land with real git (bare origin, clone, fix worktree, merg
     calls = [];
     const p = pushMerged(deps(), m, START.getTime(), GREEN);
     expect(p.pushed).toBe(false);
-    expect(p.blockers.join(' ')).toMatch(/diverged.*never forced/);
+    expect(p.blockers.join(' ')).toMatch(/not an ancestor.*fast-forward/);
     expect(originMain()).toBe(x);
     expect(pushes()).toHaveLength(0);
     expect(calls.some((c) => c.cmd === 'gh')).toBe(false);
@@ -268,7 +268,7 @@ describe('nightly-fix-land with real git (bare origin, clone, fix worktree, merg
     expect(integrateMain(deps(), m, git(clone, 'rev-parse', 'HEAD'), DATE, START.getTime()).how).toBe('ff');
     git(clone, 'push', '-q', 'origin', `${m}:main`);
     const p1 = pushMerged(deps(), m, START.getTime(), GREEN);
-    expect(p1).toMatchObject({ pushed: false, alreadyOnOrigin: true, blockers: [] });
+    expect(p1).toMatchObject({ pushed: true, alreadyOnOrigin: true, blockers: [] });
     expect(pushes()).toHaveLength(0);
 
     git(origin, 'update-ref', 'refs/heads/main', git(clone, 'rev-parse', `${m}^1`)); // rewind origin to T (setup)
@@ -284,7 +284,7 @@ describe('nightly-fix-land with real git (bare origin, clone, fix worktree, merg
     calls = [];
     const p2 = pushMerged(deps(), m, START.getTime(), GREEN);
     expect(pushes()).toHaveLength(1);
-    expect(p2).toMatchObject({ pushed: false, alreadyOnOrigin: true, blockers: [], dispatched: false });
+    expect(p2).toMatchObject({ pushed: true, alreadyOnOrigin: true, blockers: [], dispatched: false });
     expect(() => git(origin, 'merge-base', '--is-ancestor', m, 'refs/heads/main')).not.toThrow();
     expect(originMain()).not.toBe(m);
   });

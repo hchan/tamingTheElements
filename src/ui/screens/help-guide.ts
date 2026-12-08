@@ -1,11 +1,18 @@
+import { TICK_MS } from '@core/menu-index';
+import { CC_DR_RESET_TICKS } from '../../game/platform/cc-dr-window';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
 /** The short "how to fight" lessons, the numbered action bar and the hero picker steps, as words (Help page). */
 
-export interface HelpLesson {
+interface HelpLesson {
   readonly title: string;
   readonly text: string;
 }
+
+/** Sim ticks per second (from TICK_MS); the repeat-stun reset is shown in seconds. */
+const TICKS_PER_SECOND = 1000 / TICK_MS;
+/** Seconds until a stun chain forgets itself, from the tracker's constant so the copy cannot drift. */
+const REPEAT_STUN_RESET_SECONDS = CC_DR_RESET_TICKS / TICKS_PER_SECOND;
 
 /** The core loop in the order a new fighter needs it; each lesson is one or two plain sentences. */
 export const LESSONS: readonly HelpLesson[] = [
@@ -16,14 +23,22 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Charge', text: 'Melee heroes lunge at the foe. Ranged heroes have none.' },
   { title: 'Run', text: 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.' },
   { title: 'Weather', text: 'Fills as you fight. Spend it to turn the sky on your enemy.' },
+  { title: 'Sky', text: 'A SKY badge names the weather of the stage. Your Weather cast takes the badge over.' },
+  { title: 'Changing sky', text: 'The sky can change during a fight. Watch the SKY badge for the new weather.' },
   { title: 'Super', text: 'Fills as you hit and get hit. At full, one blow turns the fight.' },
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
   { title: 'Trap and Element', text: "Trap: let the enemy walk into it. Element: your hero's own power." },
+  {
+    title: 'Repeat stuns',
+    text: `Same stun again: half as long (HALF), then blocked (IMMUNE). Resets in about ${String(REPEAT_STUN_RESET_SECONDS)} s.`,
+  },
   { title: 'Cleanse', text: 'Shake off roots and slows. About ten seconds to be ready again.' },
 ];
 
-export interface BarKey {
+interface BarKey {
   readonly key: string;
+  /** The action's other (first-listed) key when the box wears a different digit, e.g. H for Charge 5. */
+  readonly alt?: string;
   readonly name: string;
 }
 
@@ -49,7 +64,9 @@ export function actionBarKeys(b: Bindings): readonly BarKey[] {
   return BAR.map(([name, action, code]) => {
     const keys = b[action];
     const use = keys.includes(code) ? code : keys[0];
-    return { name, key: use === undefined ? 'unbound' : codeLabel(use) };
+    const first = keys[0];
+    const alt = use !== undefined && first !== undefined && first !== use ? codeLabel(first) : undefined;
+    return { name, key: use === undefined ? 'unbound' : codeLabel(use), ...(alt === undefined ? {} : { alt }) };
   });
 }
 
@@ -82,6 +99,11 @@ export const MODES_COPY: readonly string[] = [
   'Online: play a friend on another device. One hosts, the other joins.',
   'Teams: in 2v2 and 3v3 one hero per side fights; Tag swaps in a rested one.',
 ];
+
+/** Practice (Help > Practice, route `tutorial`): lessons over a real fight with an idle foe. The page links it by name. */
+export const PRACTICE_COPY = 'Practice: learn the moves against an idle foe that never hits back.';
+/** Under the action bar: the pad has no numbered boxes, so point at its table. */
+export const GAMEPAD_NOTE = 'On a gamepad: A attacks, right bumper dashes. The Gamepad table in Controls has the rest.';
 
 /** The "Reading the arena" section: shapes, floor patches, badges, weather and meters. */
 export const ARENA_SHAPES = 'Fire is a triangle, water a circle, earth a square, air a diamond, the Eternal Void a star.';

@@ -1,4 +1,4 @@
-import type { SaveV1 } from '@core/menu-index';
+import type { SaveV2 } from '@core/menu-index';
 
 /** What the player chose and saved. `undefined` means "follow the operating system". */
 export interface SavedA11y {
@@ -38,8 +38,8 @@ export function resolvePrefs(saved: SavedA11y, os: OsA11y): A11yPrefs {
  * Pure: a new save with the chosen prefs applied. A choice equal to the OS preference is stored as "absent"
  * so the game keeps following the OS; a differing choice is stored explicitly. Other fields are kept.
  */
-export function applyPrefsToSave(save: SaveV1, chosen: A11yPrefs, os: OsA11y): SaveV1 {
-  const rest: SaveV1 = { ...save };
+export function applyPrefsToSave(save: SaveV2, chosen: A11yPrefs, os: OsA11y): SaveV2 {
+  const rest: SaveV2 = { ...save };
   delete rest.reduceMotion;
   delete rest.highContrast;
   return {

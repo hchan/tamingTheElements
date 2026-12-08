@@ -1,0 +1,64 @@
+/**
+ * Gem outlines per element (G4 prep, docs/design/element-gems.md "Readability"). The shape differs per element, not only the
+ * colour: fire = triangle, air = arrowhead, earth = square, water = octagon (round stand-in, no trig). Procedural Graphics
+ * only; the draw is duck-typed so a test can record it. Not mounted until G1 (the sim gem block) lands.
+ */
+export type GemElement = 'fire' | 'air' | 'earth' | 'water';
+
+export const GEM_ELEMENTS: readonly GemElement[] = ['fire', 'air', 'earth', 'water'];
+
+export interface GemPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Unit-radius outlines as fixed literals (no trig, engine-independent). */
+const OUTLINES: Readonly<Record<GemElement, readonly GemPoint[]>> = {
+  fire: [{ x: 0, y: -1 }, { x: 0.87, y: 0.5 }, { x: -0.87, y: 0.5 }],
+  air: [{ x: 0, y: -1 }, { x: 1, y: 0.6 }, { x: 0, y: 0.1 }, { x: -1, y: 0.6 }],
+  earth: [{ x: -0.8, y: -0.8 }, { x: 0.8, y: -0.8 }, { x: 0.8, y: 0.8 }, { x: -0.8, y: 0.8 }],
+  water: [
+    { x: 0, y: -1 }, { x: 0.71, y: -0.71 }, { x: 1, y: 0 }, { x: 0.71, y: 0.71 },
+    { x: 0, y: 1 }, { x: -0.71, y: 0.71 }, { x: -1, y: 0 }, { x: -0.71, y: -0.71 },
+  ],
+};
+
+export const GEM_COLORS: Readonly<Record<GemElement, number>> = { fire: 0xff6a2a, air: 0xcfe9f5, earth: 0x9a7a4a, water: 0x3aa0ff };
+
+/** The closed outline (first vertex not repeated) scaled to `radius` and centred on (cx, cy). */
+export function gemOutline(element: GemElement, cx: number, cy: number, radius: number): GemPoint[] {
+  return OUTLINES[element].map((p) => ({ x: cx + p.x * radius, y: cy + p.y * radius }));
+}
+
+/** Glow alpha: a 120-tick triangle wave between 0.35 and 0.85; reduced motion holds a steady value. */
+export const GEM_GLOW_STEADY = 0.6;
+export function gemGlowAlpha(tick: number, reducedMotion: boolean): number {
+  if (reducedMotion) return GEM_GLOW_STEADY;
+  const phase = ((tick % 120) + 120) % 120;
+  const tri = phase < 60 ? phase : 120 - phase;
+  return 0.35 + (tri / 60) * 0.5;
+}
+
+export interface GemGraphicsLike {
+  fillStyle(color: number, alpha?: number): unknown;
+  lineStyle(width: number, color: number, alpha?: number): unknown;
+  beginPath(): unknown;
+  moveTo(x: number, y: number): unknown;
+  lineTo(x: number, y: number): unknown;
+  closePath(): unknown;
+  fillPath(): unknown;
+  strokePath(): unknown;
+}
+
+/** Draw one gem (glow fill plus a solid outline) onto a Graphics-like object. */
+export function drawGem(g: GemGraphicsLike, element: GemElement, cx: number, cy: number, radius: number, tick: number, reducedMotion: boolean): void {
+  const pts = gemOutline(element, cx, cy, radius);
+  const color = GEM_COLORS[element];
+  g.fillStyle(color, gemGlowAlpha(tick, reducedMotion));
+  g.beginPath();
+  pts.forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
+  g.closePath();
+  g.fillPath();
+  g.lineStyle(2, color, 1);
+  g.strokePath();
+}

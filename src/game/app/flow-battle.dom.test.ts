@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SaveV1 } from '@core/menu-index';
+import type { SaveV2 } from '@core/menu-index';
 import { createLocalSaveStore } from '../platform/storage/local-save-store';
 import { createMemoryStorage, type Result, type SaveStore } from '../platform/storage/save-store';
 import type { ArenaLaunch } from '../scenes/launch';
+import { DOWNLOAD_REPLAY_ID } from '@ui/screens/arcade-versus-results';
+import { REPLAY_PROMPT, REPLAY_STATUS_ID } from './replay-viewer';
 import { clock, createRigs, fakeGame, flush, FAKE_REPLAY, WIN, launchOf as launchOfKit, newSession, started as startedKit } from './flow-kit';
 
 const m = vi.hoisted(() => ({
@@ -76,7 +78,7 @@ describe('battle screen', () => {
     const launch = launchOf();
     expect(launch.recorder).toBeUndefined();
     expect(launch.tester).toBeUndefined();
-    expect(launch.enemy).toBeDefined();
+    expect(typeof launch.enemy?.observe).toBe('function');
     expect(launch.setup.seed).toBe(5);
     launch.onEnd?.(WIN);
     await flush();
@@ -92,17 +94,41 @@ describe('battle screen', () => {
     r.screens.loading(null).mount(r.host);
     await started();
     const launch = launchOf();
-    expect(launch.recorder).toBeDefined();
+    expect(typeof launch.recorder?.finish).toBe('function');
     if (launch.recorder) vi.spyOn(launch.recorder, 'finish').mockReturnValue(FAKE_REPLAY);
     launch.onEnd?.(WIN);
     await flush();
     expect(r.replays.add).toHaveBeenCalledTimes(1);
     const page = document.createElement('div');
     r.screens.victory(null).mount(page);
-    const dl = page.querySelector<HTMLButtonElement>('#downloadReplay');
+    const dl = page.querySelector<HTMLButtonElement>(`#${DOWNLOAD_REPLAY_ID}`);
     expect(dl).not.toBeNull();
     dl?.click();
     expect(m.download).toHaveBeenCalledTimes(1);
+  });
+
+  it('Watch replay on the results screen opens the viewer on the match just played, once', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig({ record: true });
+    r.screens.loading(null).mount(r.host);
+    await started();
+    const launch = launchOf();
+    if (launch.recorder) vi.spyOn(launch.recorder, 'finish').mockReturnValue(FAKE_REPLAY);
+    launch.onEnd?.(WIN);
+    await flush();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    page.querySelector<HTMLButtonElement>('#watchReplay')?.click();
+    expect(r.navigate).toHaveBeenLastCalledWith('replay');
+    const viewer = document.createElement('div');
+    r.screens.replay(null).mount(viewer);
+    await flush();
+    // The fake replay fails validation, which proves the viewer was handed it.
+    expect(viewer.querySelector(`#${REPLAY_STATUS_ID}`)?.textContent).not.toBe(REPLAY_PROMPT);
+    const again = document.createElement('div');
+    r.screens.replay(null).mount(again);
+    await flush();
+    expect(again.querySelector(`#${REPLAY_STATUS_ID}`)?.textContent).toBe(REPLAY_PROMPT);
   });
 
   it('a failing replay store does not break the flow', async () => {
@@ -147,7 +173,7 @@ describe('battle screen', () => {
 
   it('a store that reports an error shows the load error', async () => {
     const real = createLocalSaveStore(createMemoryStorage(), clock);
-    const store: SaveStore = { ...real, load: () => Promise.resolve({ ok: false, error: { kind: 'corrupt', message: 'bad json' } } as Result<SaveV1>) };
+    const store: SaveStore = { ...real, load: () => Promise.resolve({ ok: false, error: { kind: 'corrupt', message: 'bad json' } } as Result<SaveV2>) };
     const r = await pendingRig({}, { store });
     r.screens.loading(null).mount(r.host);
     await flush();
@@ -192,7 +218,7 @@ describe('battle screen', () => {
     let calls = 0;
     const flaky: SaveStore = {
       ...real,
-      load: () => (++calls === 1 ? real.load() : Promise.resolve({ ok: false, error: { kind: 'storage', message: 'gone' } } as Result<SaveV1>)),
+      load: () => (++calls === 1 ? real.load() : Promise.resolve({ ok: false, error: { kind: 'storage', message: 'gone' } } as Result<SaveV2>)),
     };
     const r = await pendingRig({}, { store: flaky });
     await real.save(r.save);

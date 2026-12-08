@@ -30,8 +30,12 @@
 .heroTile[aria-disabled='true']::after {
   content: 'Locked';
   position: absolute;
-  right: 4px;
-  top: 3px;
+  /* Centred over the lower face, between the top-right weapon icon / pick flags and the name (it used to cover the weapon icon). */
+  left: 50%;
+  top: 21px;
+  line-height: 1.1;
+  transform: translateX(-50%);
+  white-space: nowrap;
   padding: 0 0.5em;
   border-radius: 999px;
   background: rgba(255, 224, 140, 0.92);
@@ -117,12 +121,12 @@
 }
 .heroTile .heroStyle {
   position: absolute;
-  top: 2px;
+  top: 1px;
   right: 2px;
   padding: 1px;
   border-radius: 3px;
   background: rgba(14, 12, 24, 0.82);
-  font-size: 13px;
+  font-size: max(14px, 13px);
 }
 .heroKind .heroStyle {
   margin-left: 0.4em;
@@ -143,286 +147,8 @@
   line-height: 1.1;
   font-size: 0.85em;
 }
-.heroTile.heroPicked {
-  background: #2a2819;
-}
-.heroTile.heroCursor,
 .heroTile:focus-visible {
   border-color: #d9c27a;
   box-shadow: 0 0 0 2px #d9c27a;
   outline: 0;
-}
-.heroFlag {
-  position: absolute;
-  left: 0;
-  top: 0;
-  border-top-left-radius: 0;
-  padding: 0 0.4em;
-  border-radius: 999px;
-  background: #d9c27a;
-  color: #000;
-  font-size: 0.6em;
-  font-weight: bold;
-  white-space: nowrap;
-}
-.heroPanel {
-  grid-area: hero;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: 0.6em;
-  border: 2px solid #555;
-  border-radius: 6px;
-  background: #20203a;
-  text-align: left;
-  color: #d8d4ca;
-}
-.heroPanel[data-element='water'] { border-color: #5f94cc; }
-.heroPanel[data-element='air'] { border-color: #b4c6d4; }
-.heroPanel[data-element='fire'] { border-color: #d0603f; }
-.heroPanel[data-element='earth'] { border-color: #6ea872; }
-.heroTop {
-  display: flex;
-  gap: 0.7em;
-  align-items: flex-start;
-}
-.heroPortrait {
-  width: 96px;
-  height: 96px;
-  border: 2px solid #333;
-  background-color: #1a1a2c;
-}
-.heroName {
-  margin: 0;
-  font-size: 1.3em;
-}
-.heroKind {
-  margin: 0.1em 0;
-  text-transform: capitalize;
-  font-size: 0.9em;
-  opacity: 0.9;
-}
-.heroBlurb {
-  margin: 0.2em 0 0;
-  font-size: 0.8em;
-  opacity: 0.85;
-}
-.heroStats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3em 1em;
-  margin: 0.5em 0;
-  font-size: 0.9em;
-}
-.heroStats > div {
-  display: flex;
-  gap: 0.4em;
-}
-.heroStats dt,
-.heroStats dd {
-  margin: 0;
-}
-.heroStats dt {
-  opacity: 0.75;
-}
-.heroStats dd {
-  font-weight: bold;
-  text-transform: capitalize;
-}
-.heroStatHint {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 0.8em;
-  opacity: 0.7;
-}
-.heroAbilitiesTitle {
-  margin: 0.4em 0 0.2em;
-  font-size: 0.85em;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  opacity: 0.8;
-}
-.heroAbilities {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4em;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.heroAbility {
-  display: flex;
-  gap: 0.6em;
-  align-items: flex-start;
-}
-.heroAbilityIcon {
-  position: relative;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid #444;
-  background: #1a1a2c;
-  overflow: hidden;
-}
-.heroAbilityIcon img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  image-rendering: pixelated;
-  filter: saturate(0.6) brightness(0.9);
-}
-.heroAbilityIcon img.heroIconStrip {
-  object-fit: cover;
-  object-position: left;
-}
-.heroAbilityText {
-  min-width: 0;
-}
-.heroAbilityName,
-.heroAbilityDesc {
-  margin: 0;
-}
-.heroAbilityName {
-  font-size: 0.9em;
-}
-.heroAbilityDesc {
-  font-size: 0.8em;
-  opacity: 0.85;
-}
-.heroKey {
-  display: inline-block;
-  padding: 0 0.4em;
-  border: 1px solid #888;
-  border-radius: 3px;
-  font-family: monospace;
-  font-size: 0.85em;
-}
-.heroSlots {
-  display: flex;
-  gap: 6px;
-  margin: 0 0 0.5em;
-  padding: 0;
-  list-style: none;
-}
-.heroSlots li {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-}
-.heroSlot {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  width: 100%;
-  min-height: 48px;
-  margin: 0;
-  padding: 0.2em 0.4em;
-  text-align: left;
-  border-width: 2px;
-}
-.heroSlot.heroActive {
-  border-color: #d9c27a;
-  box-shadow: 0 0 0 2px #d9c27a;
-}
-.heroSlotFace {
-  width: 40px;
-  height: 40px;
-}
-.heroSlotLabel {
-  display: block;
-  font-size: 0.7em;
-  opacity: 0.8;
-}
-.heroSlotName {
-  display: block;
-}
-.heroStage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: 'grid hero';
-  gap: 0.75em;
-  align-items: start;
-}
-.heroActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5em;
-  margin-top: 0.75em;
-}
-.heroSelect button:focus-visible,
-.heroSelect a:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.heroLesson {
-  margin: 0.6em 0 0;
-  border-top: 1px solid #3a3a58;
-  padding-top: 0.4em;
-  font-size: 0.85em;
-}
-.heroLessonTitle {
-  cursor: pointer;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  opacity: 0.85;
-}
-.heroLessonTitle:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.heroLessonList {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5em;
-  margin: 0.4em 0 0;
-  padding: 0;
-  list-style: none;
-}
-.heroLessonRow {
-  padding-left: 0.5em;
-  border-left: 2px solid #3a3a58;
-}
-.heroLessonRow p {
-  margin: 0.1em 0;
-}
-.heroLessonName b {
-  color: #d9c27a;
-}
-.heroLessonLine {
-  opacity: 0.9;
-}
-.heroLessonTip {
-  font-size: 0.95em;
-  opacity: 0.75;
-  font-style: italic;
-}
-.heroLessonDone {
-  display: inline-block;
-  margin-left: 0.4em;
-  padding: 0 0.5em;
-  border: 1px solid #6f9a6f;
-  border-radius: 0.8em;
-  color: #9fd49f;
-  font-size: 0.8em;
-  letter-spacing: 0.05em;
-}
-.heroLessonDone[hidden] {
-  display: none;
-}
-.heroTileDone {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  padding: 0 0.4em;
-  border: 1px solid #6f9a6f;
-  border-radius: 0.8em;
-  background: rgba(20, 30, 20, 0.85);
-  color: #9fd49f;
-  font-size: 0.65em;
-  letter-spacing: 0.05em;
-  pointer-events: none;
 }

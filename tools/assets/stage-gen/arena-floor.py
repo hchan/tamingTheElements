@@ -144,21 +144,22 @@ def fire():
     gap, sv, slab, broad, fine, lit = stones(1101, 230, 150, 70, 10.0)
     grain = fbm(1104, 7, 2)
     rock = np.clip(0.34 + 0.34 * (sv - 0.5) + 0.22 * (broad - 0.5) + 0.12 * (fine - 0.5) + 0.05 * (grain - 0.5) + 0.42 * lit, 0, 1)
-    img = tint(rock, [(0, (14, 11, 15)), (0.4, (50, 42, 48)), (0.75, (92, 82, 84)), (1, (138, 124, 118))])
+    img = tint(rock, [(0, (10, 8, 11)), (0.4, (34, 29, 34)), (0.75, (64, 57, 59)), (1, (98, 88, 84))])
     img = img * (0.35 + 0.65 * slab)[..., None]  # joints sink into shadow
-    seam = 1 - smooth(gap, 0.0, 3.4)
-    live = smooth(fbm(1106, 300, 3), 0.56, 0.66)
+    seam = 1 - smooth(gap, 0.0, 2.2)
+    live = smooth(fbm(1106, 300, 3), 0.62, 0.70)
     hot = seam * live
-    glow = np.clip(blur(hot, 5) * 2.2 + blur(hot, 24) * 1.6, 0, 1)
+    glow = np.clip(blur(hot, 5) * 1.65 + blur(hot, 24) * 1.2, 0, 1)
     core = np.clip(blur(hot, 0.9) * 1.8, 0, 1)
     img = img * (1 - 0.6 * core[..., None])
-    em = glow[..., None] * np.asarray([(150, 46, 14)], np.float32) + core[..., None] * np.asarray([(235, 120, 36)], np.float32)
+    calm = 1 - 0.75 * np.exp(-(((SY / FH) - 0.5) / 0.2) ** 2)  # dim the glow at mid height, where the fight is
+    em = glow[..., None] * np.asarray([(110, 34, 12)], np.float32) + core[..., None] * np.asarray([(190, 100, 34)], np.float32)
     ash = smooth(fbm(1107, 120, 4, 2.4), 0.62, 0.86) * slab
     img = img * (1 - 0.3 * ash[..., None]) + ash[..., None] * 0.3 * np.asarray([(128, 116, 112)], np.float32)
     scorch = smooth(fbm(1108, 220, 3), 0.6, 0.78)
     img = img * (1 - 0.4 * scorch)[..., None]
     img = persp(img)
-    img = stage_light((210, 90, 40), 1.0, (66, 32, 34), img) + persp(em) * (1 - 0.6 * np.exp(-SY / 30.0))[..., None]  # embers glow on their own
+    img = stage_light((120, 60, 40), 1.0, (40, 24, 26), img) + persp(em) * calm[..., None] * (1 - 0.6 * np.exp(-SY / 30.0))[..., None]  # embers glow on their own
     return finish(img, 1109, 0.12)
 
 

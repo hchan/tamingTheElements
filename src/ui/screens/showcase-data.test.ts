@@ -9,10 +9,19 @@ describe('showcase data', () => {
     const all: readonly { element: string; sprite: string }[] = CHARACTERS;
     for (const s of SHOWCASE_HEROES) {
       const c = all.find((x) => x.sprite === s.sprite);
-      expect(c, s.sprite).toBeDefined();
+      expect(c?.sprite, s.sprite).toBe(s.sprite);
       expect(s.element).toBe(c?.element);
     }
-    expect(SHOWCASE_HEROES).toHaveLength(13);
+    expect(SHOWCASE_HEROES).toHaveLength(25);
+  });
+  it('includes the 12 released roster24 heroes with an existing large portrait', async () => {
+    const fsSpecifier = 'node:fs';
+    const { existsSync } = (await import(/* @vite-ignore */ fsSpecifier)) as { existsSync: (path: string) => boolean };
+    const r24 = ['kindrel', 'brazgor', 'ouroth', 'nykra', 'glimmaw', 'abyssor', 'quarrak', 'durrok', 'umbrel', 'hyalia', 'zephra', 'vortigal'];
+    for (const id of r24) {
+      expect(SHOWCASE_HEROES.map((x) => x.sprite), id).toContain(id);
+      expect(existsSync(`public/assets/img/map/${id}Large.png`), id).toBe(true);
+    }
   });
   it('Wispera is the smallest and dragons are the largest', () => {
     const scale = (sprite: string): number => SIZE_SCALE[SHOWCASE_HEROES.find((x) => x.sprite === sprite)?.size ?? 'large'];
@@ -35,10 +44,10 @@ describe('pickShowcase', () => {
       expect(p[2]?.hero.size).not.toBe('dragon');
     }
   });
-  it('reaches all 13 heroes over seeds 0 to 999', () => {
+  it('reaches all 25 heroes over seeds 0 to 999', () => {
     const seen = new Set<string>();
     for (let seed = 0; seed < 1000; seed++) for (const x of pickShowcase(seed, GROUND3)) seen.add(x.hero.sprite);
-    expect(seen.size).toBe(13);
+    expect(seen.size).toBe(25);
   });
   it('points right-facing heroes toward the buttons', () => {
     for (let seed = 0; seed < 200; seed++) {

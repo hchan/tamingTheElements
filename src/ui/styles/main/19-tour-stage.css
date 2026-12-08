@@ -17,11 +17,11 @@
   font-weight: 700;
 }
 #tourStage .tourFactLabel {
-  font-size: 0.62em;
+  font-size: max(14px, 0.62em);
   font-weight: 400;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  opacity: 0.8;
+  opacity: 0.9;
 }
 #tourStage .tourFact[data-fact='opponent'] { grid-column: 1 / -1; }
 #tourStage .tourFact .tsPips { margin: 0.2em 0 0; }
@@ -35,3 +35,13 @@
   #tourStage #tourFight { min-height: 44px; font-size: 1em; width: min(100%, 16em); }
 }
 
+
+/* Bonus Stage (after every third tour win): a wrap of themed smash targets. */
+#bonusStage .bonusField { display: flex; flex-wrap: wrap; gap: 0.5em; justify-content: center; margin: 0.75em 0; }
+#bonusStage .bonusTarget { min-height: 44px; width: auto; }
+#bonusStage .bonusTarget.crystal { border-radius: 40% 40% 12% 12%; }
+#bonusStage .bonusTarget:disabled { opacity: 0.35; text-decoration: line-through; }
+#bonusStage[data-element='ice'] .bonusTarget { border-color: #8fd3ff; }
+#bonusStage[data-element='earth'] .bonusTarget { border-color: #b08a4a; }
+#bonusStage[data-element='fire'] .bonusTarget { border-color: #ff7a3a; }
+#bonusStage[data-element='air'] .bonusTarget { border-color: #cfe9d8; }

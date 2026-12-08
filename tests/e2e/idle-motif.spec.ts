@@ -54,8 +54,20 @@ test('a walking hero has no motif', async ({ page }) => {
   await start(page, 'treenoc');
   expect(await peak(page, 'motifRot', 1600)).toBeGreaterThan(0.1); // the round intro holds it; it stands and sways
   await page.keyboard.down('KeyD');
-  // the walk eases in over a few hundred ms; the motif fades out with it
-  expect(await peak(page, 'motifRot', 1000, 400)).toBeLessThan(0.5);
+  // The motif fades out within about 60 ms of walking (MOVE_IN_TAU_MS, pinned in idle-motif.test.ts), but the walk starts a
+  // variable time after the key press under SwiftShader, so a fixed 400 ms skip sometimes still caught the standing sway
+  // (0.507 seen). Wait until the sway has stayed gone for 200 ms (longer than a zero crossing of the sway), then sample.
+  await page.evaluate(`(async () => {
+    const end = performance.now() + 5000;
+    let calm = 0;
+    while (performance.now() < end) {
+      const s = await window.__TTE__.arena.sheets();
+      const c = s && s.characters[0];
+      if (c && Math.abs(c.motifRot) < 0.05) { calm = calm || performance.now(); if (performance.now() - calm >= 200) return; } else calm = 0;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+  })()`);
+  expect(await peak(page, 'motifRot', 1000)).toBeLessThan(0.5);
   await page.keyboard.up('KeyD');
 });
 

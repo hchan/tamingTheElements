@@ -1,0 +1,132 @@
+import { getCharacter, type CharacterId } from '@core/index';
+import { raceLabel } from '@ui/screens/arcade-versus';
+import { TOUR_AGAIN_ID, tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
+import { elementGlyph, mapLayout, tourMapView } from '@ui/screens/tour-map';
+import { getBindings } from '../platform/input/bindings';
+import { getPrefs } from '../platform/a11y/prefs';
+import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
+import { anySnag, firstRunSeen } from './first-run-hint';
+import { tourKeysDesktop } from './tour-controls';
+import { locationName } from './tour-match';
+import { TOUR_CONTINUES, TOUR_STAGES, buildTour, type TourRun, type TourStage } from './tour-model';
+import { tourHour } from './tour-hour';
+import { bonusTierLabel, type bonusTier } from './bonus-stage-model';
+import { bonusResultLines } from './bonus-stage-view';
+import { runSummary } from './tour-summary';
+
+/** The Tour's pure card and view builders (split from `tour.ts`: no timers, storage or Phaser). */
+
+const ELEMENT_WORD = (e: string): string => (e[0] ?? '').toUpperCase() + e.slice(1);
+
+/** The stage card for a run in progress: map, facts and the Fight action (`onFight`). */
+export function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () => void): HTMLElement {
+  const foe = stage.opponents.map(raceLabel).join(', ');
+  const leftStage = r.continues === 0 ? 'None, a defeat ends the tour' : `${String(r.continues)} of ${String(TOUR_CONTINUES)}`;
+  const hour = tourHour(stage.index, stage.location);
+  const card = tourCardView({
+    id: 'tourStage',
+    heading: n,
+    extra: tourMapView(
+      mapLayout(buildTour(r.hero, r.seed).map((s) => s.location), r.stage, false),
+      getPrefs().reduceMotion,
+    ),
+    lines: [],
+    facts: [
+      { key: 'location', label: 'Location', value: locationName(stage) },
+      { key: 'opponent', label: 'Opponent', value: foe.replace(/ \([^)]*\)/g, '') },
+      { key: 'hour', label: 'Hour', value: hour.hint },
+      { key: 'difficulty', label: 'Difficulty', value: ELEMENT_WORD(stage.aiLevel) },
+      { key: 'continues', label: 'Continues', value: leftStage },
+      // Last, so enhanceStage's index fallbacks still match. The Tour has no in-fight card: the keys are named here, once.
+      ...(firstRunSeen()
+        ? []
+        : [{ key: 'controls', label: 'Controls', rows: tourKeysDesktop(getBindings(), r.hero[0], anySnag(r.hero)) }]),
+    ],
+    actions: [{ id: 'tourFight', label: 'Fight', onClick: onFight }],
+  });
+  card.dataset['hour'] = hour.label.toLowerCase().replace(/ /g, '-');
+  card.style.setProperty('--hourTint', hour.tint);
+  return card;
+}
+
+/** The versus splash view for a stage (pure view; the timer and keys stay in `showSplash`). */
+export function splashView(r: TourRun, stage: TourStage): HTMLElement {
+  const member = (id: CharacterId): SplashMember => ({ name: raceLabel(id), element: getCharacter(id).element, id });
+  const lead = (ids: readonly CharacterId[], who: string): SplashSide => {
+    const id = ids[0] as CharacterId;
+    return { ...member(id), who, bench: ids.slice(1).map(member) };
+  };
+  return tourSplashView(
+    `Stage ${String(stage.index + 1)} of ${String(TOUR_STAGES)}`,
+    lead(r.hero, 'You'),
+    lead(stage.opponents, 'Opponent'),
+    (e) => elementGlyph(e, 32),
+    stage.location === 'void' ? locationName(stage) : `${locationName(stage)} arena`,
+  );
+}
+
+/** Card for a finished (won) tour: heroes, a two-line summary and Play again. */
+export function victoryCard(r: TourRun, onAgain: () => void): HTMLElement {
+  const sum = runSummary(r, raceLabel);
+  return tourVictoryView({
+    heroes: r.hero.map((id) => ({ id, name: raceLabel(id) })),
+    lines: sum.lines.slice(0, 2),
+    onAgain,
+  });
+}
+
+export function overCard(r: TourRun, n: string, onAgain: () => void): HTMLElement {
+  const sum = runSummary(r, raceLabel);
+  return tourCardView({
+    id: 'tourOver',
+    heading: 'Game over',
+    lines: [`The tour ended at ${n}: no continues were left or you gave up.`, ...sum.lines],
+    actions: [{ id: TOUR_AGAIN_ID, label: 'Play again', onClick: onAgain }],
+  });
+}
+
+export function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp: () => void): HTMLElement {
+  const left = `${String(r.continues)} of ${String(TOUR_CONTINUES)} continues left`;
+  return tourCardView({
+    id: 'tourLost',
+    heading: `Defeat at ${n}`,
+    lines: [`${left}.${r.continues === 0 ? ' None left: the tour is over.' : ''}`],
+    actions: [
+      { id: 'tourContinue', label: `Continue (${String(r.continues)} left)`, disabled: r.continues === 0, onClick: onContinue },
+      { id: 'tourGiveUp', label: 'Give up', onClick: onGiveUp },
+    ],
+  });
+}
+
+export function resumeCard(saved: TourRun, onResume: () => void, onNew: () => void): HTMLElement {
+  const stage = String(saved.stage + 1);
+  return tourCardView({
+    id: 'tourResume',
+    heading: 'World Tour',
+    lines: [
+      `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${String(saved.continues)} continues left, team ${saved.hero.map(raceLabel).join(', ')}.`,
+    ],
+    actions: [
+      { id: 'tourResumeRun', label: 'Resume', onClick: onResume },
+      { id: 'tourNew', label: 'New tour', onClick: onNew },
+    ],
+  });
+}
+
+export function bonusResultCard(final: Parameters<typeof bonusResultLines>[0], tier: ReturnType<typeof bonusTier>, onContinue: () => void): HTMLElement {
+  return tourCardView({
+    id: 'bonusResult',
+    heading: `Bonus Stage: ${bonusTierLabel(tier)}`,
+    lines: bonusResultLines(final),
+    actions: [{ id: 'bonusContinue', label: 'Continue', onClick: onContinue }],
+    menu: false,
+  });
+}
+
+export function pickCard(onStart: Parameters<typeof tourPickView>[0]['onStart']): HTMLElement {
+  return tourPickView({
+    races: ARCADE_RACES,
+    current: [DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player), partner2For(DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player))],
+    onStart,
+  });
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASCII_MAX, gatewayNotice, inboundBytes, inboundText, NOTICE_SCAN_MAX, NOTICE_TEXT_MAX } from './inbound';
+import { ASCII_MAX, gatewayEvent, gatewayNotice, inboundBytes, inboundText, NOTICE_SCAN_MAX, NOTICE_TEXT_MAX } from './inbound';
 import { encodeText } from './text-codec';
 
 const ascii = (s: string): Uint8Array => Uint8Array.from(s, (c) => c.charCodeAt(0));
@@ -72,5 +72,20 @@ describe('gateway notice classifier', () => {
     expect(gatewayNotice(Uint8Array.of(0xff, 0x20, 0x41))).toBeUndefined();
     expect(gatewayNotice(new Blob(['a b']))).toBeUndefined();
     expect(gatewayNotice(null)).toBeUndefined();
+  });
+});
+
+describe('gateway event wrapper', () => {
+  it('a notice becomes a gateway-notice event with the cut text', () => {
+    expect(gatewayEvent('Internal server error')).toEqual({ t: 'gateway-notice', text: 'Internal server error' });
+    expect(gatewayEvent(JSON.stringify({ message: 'Too Many Requests' }))).toEqual({ t: 'gateway-notice', text: 'Too Many Requests' });
+    expect(gatewayEvent(`a ${'b'.repeat(NOTICE_TEXT_MAX * 2)}`)?.text).toHaveLength(NOTICE_TEXT_MAX);
+  });
+
+  it('a frame, malformed text, odd JSON or non-text gives undefined', () => {
+    expect(gatewayEvent(B64)).toBeUndefined();
+    expect(gatewayEvent('{not json')).toBeUndefined();
+    expect(gatewayEvent(JSON.stringify({ message: 5 }))).toBeUndefined();
+    expect(gatewayEvent(null)).toBeUndefined();
   });
 });

@@ -1,0 +1,63 @@
+/**
+ * `tsx tools/ci/mq-runner.ts [queue-file]`: single serial merge runner (was ~/claudetmp/mq-runner.sh). Queue lines are
+ * `branch<TAB>subject` (default ~/claudetmp/mq.queue). Each pass dedupes the queue by branch, skips branches with nothing
+ * ahead of main, runs `pnpm merge:queue`, and on rc 4, 5, 7, 8 or 10 (rc 6 and 13 keep the row and wait; a third field `--fix` makes the row run `merge:queue --fix`) appends a resolve-and-requeue brief to ready.md.
+ */
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mqDir } from './mq-dir';
+import { join, resolve } from 'node:path';
+import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
+import { isFrozen } from './merge-queue-pure';
+import { coordDir, readCoord } from './coord-state';
+import { EXIT_STALE_BASE, RUNNER_LOG, dedupeQueue, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, resolveBrief } from './mq-runner-pure';
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+async function main(): Promise<void> {
+  const q = process.argv[2] ?? join(mqDir(), 'mq.queue');
+  if (!existsSync(q)) writeFileSync(q, '');
+  const common = resolve(spawnSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).stdout.trim());
+  for (;;) {
+    const raw = readFileSync(q, 'utf8').split('\n');
+    const lines = dedupeQueue(raw);
+    if (lines.length !== raw.filter(Boolean).length) writeFileSync(q, lines.map((l) => `${l}\n`).join(''));
+    const line = nextRow(lines, isFrozen(common));
+    if (!line) {
+      await sleep(15000);
+      continue;
+    }
+    const branch = queueBranch(line);
+    const row = parseQueueLine(line);
+    const subject = row.subject;
+    const drop = (): void => writeFileSync(q, lines.filter((l) => l !== line).map((l) => `${l}\n`).join(''));
+    const ahead = spawnSync('git', ['rev-list', '--count', `main..${branch}`], { encoding: 'utf8' });
+    if (ahead.status !== 0 || ahead.stdout.trim() === '0') {
+      console.log(skipLine(branch));
+      appendFileSync(join(mqDir(), RUNNER_LOG), `${skipLine(branch)}\n`);
+      drop();
+      continue;
+    }
+    const stale = isStaleBase(spawnSync('git', staleBaseArgs(branch)).status);
+    if (stale) console.log(`mq: refuse ${branch}: stale base`);
+    const mergeRc = stale ? EXIT_STALE_BASE : (spawnSync('corepack', mergeQueueArgs(row), { stdio: 'inherit' }).status ?? 1);
+    if (keepsRow(mergeRc)) {
+      await sleep(30000);
+      continue;
+    }
+    const scan = scanMarkers();
+    const rc = rcWithMarkers(mergeRc, scan);
+    const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}`;
+    console.log(done);
+    appendFileSync(join(mqDir(), RUNNER_LOG), `${done}\n`);
+    const dir = coordDir(common);
+    const brief = resolveBrief(branch, subject, rc, readCoord(dir, 'ready.md'), scan.first);
+    if (brief) {
+      mkdirSync(dir, { recursive: true });
+      appendFileSync(join(dir, 'ready.md'), brief);
+    }
+    drop();
+  }
+}
+
+if (process.argv[1]?.endsWith('mq-runner.ts')) void main();

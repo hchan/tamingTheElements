@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSpec, limitsOf, newId, pickLane, policyOf, redact, repeatOf, route, serverTrouble, summarize, UsageError } from '../../tools/ci/e2e-route';
+import { LINE_FILTER_EXIT, LineFilterError, main, buildSpec, limitsOf, newId, pickLane, policyOf, redact, repeatOf, route, serverTrouble, summarize, UsageError } from '../../tools/ci/e2e-route';
 import { renderJob } from '../../tools/ci/pc-job';
 import { P } from './e2e-route-testkit';
 
@@ -20,17 +20,65 @@ describe('parseArgs', () => {
   });
 });
 
+describe('spec :LINE filters', () => {
+  it('parseArgs rejects x.spec.ts:12 and x.spec.ts:12:3 but not plain paths or -g titles', () => {
+    expect(() => P('run', '--', 'tests/e2e/a.spec.ts:12')).toThrow(LineFilterError);
+    expect(() => P('run', 'tests/e2e/a.spec.ts:12:3')).toThrow(/:LINE suffix/);
+    expect(P('run', 'tests/e2e/a.spec.ts', '-g', 'x:12').rest).toEqual(['tests/e2e/a.spec.ts', '-g', 'x:12']);
+  });
+  it('main exits with its own code before any routing', async () => {
+    expect(LINE_FILTER_EXIT).toBe(98);
+    expect(await main(['run', '--', 'tests/e2e/a.spec.ts:12'], {}, '.')).toBe(LINE_FILTER_EXIT);
+  });
+});
+
+describe('parseArgs: more branches', () => {
+  it('--pc-lane accepts short and full only', () => {
+    expect(P('run', '--pc-lane', 'full').lane).toBe('full');
+    expect(P('run', '--pc-lane', 'short').lane).toBe('short');
+    expect(() => P('run', '--pc-lane', 'unit')).toThrow(UsageError);
+    expect(() => P('run', '--pc-lane')).toThrow(UsageError);
+  });
+  it('--workers rejects 0, negatives and non-numbers; accepts a positive integer', () => {
+    expect(() => P('run', '--workers', '0')).toThrow(UsageError);
+    expect(() => P('run', '--workers', '-1')).toThrow(UsageError);
+    expect(() => P('run', '--workers', 'abc')).toThrow(UsageError);
+    expect(() => P('run', '--workers', '2.5')).toThrow(UsageError);
+    expect(() => P('run', '--workers', '3abc')).toThrow(UsageError);
+    expect(P('run', '--workers', '2').workers).toBe(2);
+    expect(() => P('run', '--workers')).toThrow(UsageError);
+    expect(P('run', '--workers', '3').workers).toBe(3);
+  });
+  it('--pc-include and --pc-fetch accumulate in order', () => {
+    const p = P('run', '--pc-include', 'a', '--pc-include', 'b', '--pc-fetch', 'x', '--pc-fetch', 'y');
+    expect(p.include).toEqual(['a', 'b']);
+    expect(p.fetch).toEqual(['x', 'y']);
+    expect(() => P('run', '--pc-fetch')).toThrow(UsageError);
+    expect(() => P('run', '--pc-include', '--pc-detach')).toThrow(UsageError);
+  });
+  it('--pc-attach and --pc-cancel take an id and stay out of rest', () => {
+    expect(P('run', '--pc-attach', 'job-1')).toMatchObject({ attach: 'job-1', rest: [] });
+    expect(P('run', '--pc-cancel', 'job-2')).toMatchObject({ cancel: 'job-2', rest: [] });
+    expect(() => P('run', '--pc-cancel')).toThrow(UsageError);
+  });
+});
+
 describe('fallback policy and limits', () => {
+  it('parses --pc-only', () => {
+    expect(P('run', '--pc-only').pcOnly).toBe(true);
+    expect(P('run').pcOnly).toBeUndefined();
+  });
+
   it('parses --pc-fallback; the flag beats TTE_E2E_FALLBACK; bad values throw', () => {
     expect(P('run', '--pc-fallback', 'wait').fallback).toBe('wait');
     expect(() => P('run', '--pc-fallback', 'x')).toThrow(UsageError);
-    expect(policyOf(P('run'), {})).toBe('mac');
+    expect(policyOf(P('run'), {})).toBe('wait');
     expect(policyOf(P('run'), { TTE_E2E_FALLBACK: 'fail' })).toBe('fail');
     expect(policyOf(P('run', '--pc-fallback', 'wait'), { TTE_E2E_FALLBACK: 'fail' })).toBe('wait');
     expect(() => policyOf(P('run'), { TTE_E2E_FALLBACK: 'bogus' })).toThrow(UsageError);
   });
   it('reads the limit env vars', () => {
-    expect(limitsOf({})).toMatchObject({ macLoadMax: 14, macLoadWaitSec: 900, pcBusyWaitSec: 600, pcWaitMaxSec: 1800 });
+    expect(limitsOf({})).toMatchObject({ macLoadMax: 14, macLoadWaitSec: 900, pcBusyWaitSec: 600 });
     expect(limitsOf({ TTE_MAC_LOAD_MAX: '8', TTE_PC_BUSY_WAIT_SEC: 'x' })).toMatchObject({ macLoadMax: 8, pcBusyWaitSec: 600 });
   });
 });
@@ -46,9 +94,19 @@ describe('route table', () => {
     expect(route(P('run', '--pc'), {}, undefined).where).toBe('refuse');
   });
   it('CI, TTE_E2E_LOCAL and --list stay local', () => {
-    expect(route(P('run'), { CI: 'true' }, ALIAS)).toEqual({ where: 'local' });
+    expect(route(P('run'), { CI: 'true' }, undefined)).toEqual({ where: 'local' });
+    expect(route(P('run'), { CI: 'true', TTE_ALLOW_MAC_E2E: '1' }, ALIAS)).toEqual({ where: 'local' });
     expect(route(P('run'), { TTE_E2E_LOCAL: '1' }, undefined)).toEqual({ where: 'local' });
     expect(route(P('run', '--', '--list'), {}, ALIAS)).toEqual({ where: 'local' });
+  });
+  it('CI with a remote is refused unless TTE_ALLOW_MAC_E2E=1; --list stays local', () => {
+    expect(route(P('run'), { CI: '1' }, ALIAS).where).toBe('refuse');
+    expect(route(P('smoke'), { CI: 'true' }, ALIAS).where).toBe('refuse');
+    expect(route(P('run', '--', '--list'), { CI: '1' }, ALIAS)).toEqual({ where: 'local' });
+  });
+  it('only a truthy CI counts: CI=false, 0 and empty are not CI', () => {
+    for (const v of ['false', 'FALSE', '0', '', ' ']) expect(route(P('run'), { CI: v }, ALIAS)).toEqual({ where: 'remote' });
+    expect(route(P('run'), { CI: 'false' }, undefined)).toEqual({ where: 'local' });
   });
   it('--local is refused with a remote unless TTE_ALLOW_MAC_E2E=1; free without one', () => {
     expect(route(P('run', '--local'), {}, ALIAS).where).toBe('refuse');

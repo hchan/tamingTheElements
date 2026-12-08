@@ -1,3 +1,4 @@
+import { getPrefs } from '../platform/a11y/prefs';
 import { cutinFlagOn, heroReleased } from './cutin-gate';
 
 /**
@@ -32,7 +33,7 @@ export function applyKoStill(root: HTMLElement, hero: string, side: 'main' | 'si
     img.dataset['hero'] = hero;
     img.style.cssText = `${RESULT_STILL_SIZE};filter:drop-shadow(0 6px 10px rgba(0,0,0,0.6))`;
     face.replaceWith(img);
-    if (typeof img.animate === 'function') img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease-out' });
+    if (!getPrefs().reduceMotion && typeof img.animate === 'function') img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease-out' });
   };
   img.src = url;
 }

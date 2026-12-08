@@ -49,7 +49,7 @@ function superChain(caster: string, victim: string): { longestGame: number; maxT
 
 describe('a three-super chain (SIM_VERSION 119)', () => {
   it('the super cap sits above the plain cap', () => {
-    expect(SUPER_COMBO_STUN_CAP_TICKS).toBe(80);
+    expect(SUPER_COMBO_STUN_CAP_TICKS).toBe(66);
     expect(SUPER_COMBO_STUN_CAP_TICKS).toBeGreaterThan(COMBO_STUN_CAP_TICKS);
   });
 

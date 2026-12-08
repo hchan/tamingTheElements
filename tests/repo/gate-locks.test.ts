@@ -1,13 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Clock, Owner } from '../../tools/ci/browser-slot';
 import { acquireLock, lockHolder, lockPath, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
+import { scratchDir } from './helpers/scratch-root';
 
 let root: string;
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'gate-locks-'));
+  root = scratchDir('gate-locks-');
 });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
@@ -43,6 +45,28 @@ describe('gate-locks', () => {
     expect(lockHolder(old, 'm')?.pid).toBe(222);
   });
 
+  it('keeps a fresh lock that appears between the stale read and the reclaim', () => {
+    const dir = lockPath(root, 'race');
+    let swapped = false;
+    const clock: Clock = {
+      now: () => T0 + 1000,
+      isAlive: (pid) => {
+        if (pid === 111 && !swapped) {
+          swapped = true; // another claimer reclaims and takes the lock right after our stale read
+          rmSync(dir, { recursive: true, force: true });
+          mkdirSync(dir);
+          writeFileSync(join(dir, 'owner.json'), JSON.stringify(owner(333, T0 + 1000)));
+        }
+        return pid !== 111;
+      },
+    };
+    const opts = { root, clock };
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'owner.json'), JSON.stringify(owner(111)));
+    expect(acquireLock(opts, 'race', owner(222, T0 + 1000))).toBe(false);
+    expect(lockHolder(opts, 'race')?.pid).toBe(333);
+  });
+
   it('keeps names independent and rejects path-like names', () => {
     const opts = { root, clock: clockAt(T0) };
     expect(acquireLock(opts, 'a', owner(1))).toBe(true);
@@ -54,6 +78,29 @@ describe('gate-locks', () => {
     mkdirSync(lockPath(root, 'x'));
     expect(acquireLock({ root }, 'x', makeOwner('t'))).toBe(false);
     writeFileSync(join(root, 'unrelated'), '');
+  });
+
+  it('is backed by a lease file that blocks while the dir mirror is absent, and is removed on release', () => {
+    const opts = { root, clock: clockAt(T0) };
+    expect(acquireLock(opts, 'lz', owner(111))).toBe(true);
+    const leaseFile = join(root, 'lz.lease');
+    expect(JSON.parse(readFileSync(leaseFile, 'utf8')) as { pid: number }).toMatchObject({ pid: 111, name: 'lz' });
+    rmSync(lockPath(root, 'lz'), { recursive: true }); // mirror gone, lease still live
+    expect(acquireLock(opts, 'lz', owner(222))).toBe(false);
+    mkdirSync(lockPath(root, 'lz'));
+    writeFileSync(join(lockPath(root, 'lz'), 'owner.json'), JSON.stringify(owner(111)));
+    releaseLock(opts, 'lz', 111);
+    expect(existsSync(leaseFile)).toBe(false);
+    expect(acquireLock(opts, 'lz', owner(222))).toBe(true);
+  });
+
+  it('logs the lease reclaim of a dead holder', () => {
+    const lines: string[] = [];
+    const opts = { root, clock: clockAt(T0, (pid) => pid !== 111), log: (l: string) => lines.push(l) };
+    expect(acquireLock({ root, clock: clockAt(T0) }, 'lg', owner(111))).toBe(true);
+    rmSync(lockPath(root, 'lg'), { recursive: true });
+    expect(acquireLock(opts, 'lg', owner(222))).toBe(true);
+    expect(lines.join('\n')).toContain('pid 111 is dead');
   });
 
   it('works with the real clock and this process as owner', () => {

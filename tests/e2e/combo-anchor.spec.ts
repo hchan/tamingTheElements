@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // COMBO-ANCHOR-1: on desktop the Arcade combo counter rides over the victim's head, clamped like damage numbers (inside the frame, under the
 // HUD ceiling, clear of pops, call-outs, the number lane and the other counter) and settles instead of jumping. Long gate: visual, two
@@ -82,7 +83,7 @@ async function openDemo(page: Page, view: { width: number; height: number }, red
   await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
   await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   return page.evaluate<number>(`(() => {
     const a = window.__TTE__.arena;
     a.step(${String(INTRO)});
@@ -312,7 +313,7 @@ test.describe('combo anchor, two counters and 2v2', () => {
     await page.getByLabel('Your partner (2v2)').selectOption('pax');
     await page.getByLabel('AI race').selectOption('fiara');
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await run(page, `window.__TTE__.arena.step(${String(INTRO)})`);
     const all = await chars(page);
     const me = all.find((c) => c.team === 0);
@@ -337,7 +338,13 @@ test.describe('combo anchor, two counters and 2v2', () => {
     })()`);
     expect(started, '[1280x720] case 4: no combo counter appeared for team 0 within 300 ticks in 2v2').toBe(true);
     await settleCamera(page);
-    const s = await settled(page);
+    // The bench chips publish their rects on a HUD frame of their own; under load the first settled read can predate them (nightly flake), so
+    // poll (bounded) for the raised ceiling before asserting on it.
+    let s = await settled(page);
+    for (let i = 0; i < 90 && s.ceil <= 120; i++) {
+      await raf2(page);
+      s = await settled(page);
+    }
     expect(s.ceil, `[1280x720] case 4: the HUD ceiling (${String(s.ceil)}) is not above 120, so the bench chips did not raise it`).toBeGreaterThan(120);
     expect(s.base.y - s.h, `[1280x720] case 4: the counter's natural top (${String(s.base.y - s.h)}) is not above the ceiling (${String(s.ceil)}), so the clamp was not exercised`).toBeLessThan(s.ceil);
     expect(s.y, `[1280x720] case 4: the counter's top (${String(s.y)}) is above the HUD ceiling (${String(s.ceil)}); ${fmt(s)}`).toBeGreaterThanOrEqual(s.ceil - 1);

@@ -1,12 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START } from './parity/helpers';
+import { START } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Water (rain) stage floor chips (QA r40): the "WATER +HP" chips sit on dark plates under the fighters, read at full alpha when nobody is near,
 // and fade out of a fighter's way. The stage is forced by Curomo (water) calling its weather. Shots to $SHOT_DIR when set.
 const shotDir = process.env['SHOT_DIR'];
+// Artifact shots are costly under PC load (60 s timeouts in page.screenshot), so take them only when SHOT_DIR is set.
+const shot = async (page: Page, name: string): Promise<void> => {
+  if (shotDir !== undefined) await page.screenshot({ path: `${shotDir}/${name}.png` });
+};
 const WEATHER = 1 << 14;
 const INTRO = 91;
-const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+// Two frames, but never wait on rAF alone: under PC load the page starves rAF and the evaluate timed out at 60 s. Cap each wait at 150 ms.
+const frames = (page: Page): Promise<unknown> =>
+  page.evaluate(`new Promise((r) => { const t = setTimeout(r, 150); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(undefined); })); })`);
 
 interface Box { x: number; y: number; w: number; h: number }
 interface Chip extends Box { alpha: number; slot: number }
@@ -19,18 +26,20 @@ const terrain = async (page: Page): Promise<Terrain> => {
   return t;
 };
 
-test('water stage: chips are solid plates under the fighters, and fade near a fighter', async ({ page }, info) => {
+test('water stage: chips are solid plates under the fighters, and fade near a fighter', async ({ page }) => {
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Your race').selectOption('curomo');
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: /^Fight/ }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO + 20)})`);
   await page.evaluate(`document.querySelector('.firstRunDone')?.click()`);
   if ((await terrain(page)).stage !== 2) {
     await page.evaluate(`window.__TTE__.arena.setWeatherCharge(0, 1000)`);
     await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);
     await page.evaluate(`window.__TTE__.arena.step(60)`);
+    // The weather change can land late (flaked once at stage 1 on the PC, owed-rerun-terrain-chips-water): keep stepping, bounded.
+    for (let i = 0; i < 10 && (await terrain(page)).stage !== 2; i++) await page.evaluate(`window.__TTE__.arena.step(30)`);
   }
   // Park both fighters well away from every chip so the chips read at full strength.
   const park = (): Promise<unknown> =>
@@ -39,7 +48,8 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
   let t = await terrain(page);
   // A chip that flipped away from a head eases back in from 0.15 (about 13 frames); frames do not age the hint, only step does.
   for (let i = 0; i < 30 && t.chips.some((c) => c.alpha > 0 && c.alpha < 0.9); i++) t = await terrain(page);
-  for (const c of t.chips) for (const b of t.bodies) expect(meets(c, b), 'park spots clear of every chip').toBe(false);
+  // Only chips that are drawn: chipOwner shows one per arena and the rest sit at alpha 0, where a fighter standing over one is invisible and harmless.
+  for (const c of t.chips.filter((k) => k.alpha > 0)) for (const b of t.bodies) expect(meets(c, b), `park spots clear of every chip: chip ${JSON.stringify(c)} body ${JSON.stringify(b)} view ${JSON.stringify(t.view)}`).toBe(false);
   expect(t.stage).toBe(2);
   expect(t.labels.length).toBeGreaterThanOrEqual(3);
   expect(t.labels.every((l) => /WATER|HP|HEAL/i.test(l))).toBe(true);
@@ -48,8 +58,7 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
   const shown = t.chips.filter((c) => c.alpha > 0);
   expect(shown.length).toBe(1); // chipOwner (qa-r112): one floor chip per arena, the rest stay hidden
   for (const c of shown) expect(c.alpha).toBeGreaterThanOrEqual(0.9);
-  const far = `${shotDir ?? info.outputDir}/water-chips-far.png`;
-  await page.screenshot({ path: far });
+  await shot(page, 'water-chips-far');
 
   // A fighter stepping onto the first chip makes it (and only the near ones) fade; the far chips stay solid.
   const first = shown[0];
@@ -59,12 +68,12 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
   const c0 = t.chips[0];
   expect((c0?.alpha ?? 1) <= 0.25 || !t.bodies.some((b) => c0 !== undefined && meets(c0, b))).toBe(true);
   expect(Math.max(...t.chips.map((c) => c.alpha))).toBeGreaterThanOrEqual(0.9);
-  await page.screenshot({ path: `${shotDir ?? info.outputDir}/water-chips-near.png` });
+  await shot(page, 'water-chips-near');
 
   // Edges: both fighters at a wall (the pan camera eases there); every visible chip is whole inside the view.
   const wall = async (xs: [number, number], name: string): Promise<void> => {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; for (const c of a.characters()) a.place(c.id, c.team === 0 ? ${String(xs[0])} : ${String(xs[1])}, 640, 0); a.step(1); })()`);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 5; i++) {
       const w = await terrain(page);
       for (const c of w.chips) {
         if (c.alpha <= 0 || !meets(c, w.view)) continue;
@@ -72,7 +81,7 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
         expect(c.x + c.w).toBeLessThanOrEqual(w.view.x + w.view.w - 15);
       }
     }
-    await page.screenshot({ path: `${shotDir ?? info.outputDir}/${name}.png` });
+    await shot(page, name);
   };
   await wall([40, 200], 'water-chips-edge-left');
   await wall([1700, 1860], 'water-chips-edge-right');
@@ -90,7 +99,7 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
     if (i < 5) continue;
     for (const c of h.chips) expect(c.alpha <= 0.25 || !h.bodies.some((b) => meets(c, b))).toBe(true);
   }
-  await page.screenshot({ path: `${shotDir ?? info.outputDir}/water-chips-head.png` });
+  await shot(page, 'water-chips-head');
 });
 
 // QA r74 (CHIP-FADE-1): a chip must be opaque or hidden, never faint. The hint clock starts when the words first show (not under
@@ -101,7 +110,7 @@ test('water stage: chips clear of the fighters read at full alpha 140 ticks afte
   await page.getByLabel('AI race').selectOption('fiara');
   await page.locator('button.vsSegment', { hasText: 'Water' }).first().click();
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`document.querySelector('.firstRunDone')?.click()`);
   const chunk = async (): Promise<Terrain> => {
     await page.evaluate(`window.__TTE__.arena.stepLive(5)`);

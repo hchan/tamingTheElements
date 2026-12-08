@@ -5,7 +5,7 @@ added: 2026-11-17
 
 # Roster-24 redo: concept candidates, round GPU-1 (2026-11-17)
 
-Gate G0 is still open: nothing here is approved, rigged or released. Candidates only; no src, assets, sim data or RELEASED_CHARACTERS touched. Related: [roster24-art-redo](roster24-art-redo.md), [hero-rigs](hero-rigs.md).
+Gate G0 is still open: nothing here is approved, rigged or released. Candidates only; no src, assets, sim data or RELEASED_CHARACTERS touched. Related: [roster24-art-redo](../done/roster24-art-redo.md), [hero-rigs](hero-rigs.md).
 
 ## Method
 

@@ -1,10 +1,12 @@
 import type Phaser from 'phaser';
-import type { RenderProjectile } from '@core/index';
+import { TICK_MS, type RenderProjectile } from '@core/index';
 import manifest from '../assets/manifest.generated.json';
 import { lerp } from './character-view';
-import { FX_DRAW_TWEAKS, applyFxTweak } from './fx-draw-tweaks';
+import { TINT_FILL, TINT_MULTIPLY } from './character-view-parts';
+import { BLEND_ADD } from '../fx/blend';
+import { FX_DRAW_TWEAKS, applyFxTweak, headingOffset } from './fx-draw-tweaks';
 import { hidesSporeSprite } from '../fx/spore-specks';
-import { SMOOTH_KIND, hurricaneSpin, meleeFadeOut, meleeGrowIn, pulseBump } from '../fx/ability-smooth';
+import { PROCEDURAL_MELEE, SMOOTH_KIND, hurricaneSpin, meleeFadeOut, meleeGrowIn, pulseBump } from '../fx/ability-smooth';
 
 interface Entry {
   readonly coords: readonly number[];
@@ -14,11 +16,6 @@ const MAP_SPRITES = manifest.mapSprites as Readonly<Record<string, Entry>>;
 
 /** Legacy Tornado is created with `shouldNotRotateBullet`; every other bullet rotates to its direction. */
 const FRAME = 'proj';
-/** Phaser.BlendModes.ADD (a type-only Phaser import keeps this module unit-testable without the engine). */
-const BLEND_ADD = 1;
-/** Phaser.TintModes values (type-only Phaser import here). */
-const TINT_MULTIPLY = 0;
-const TINT_FILL = 1;
 /** Phaser.BlendModes.NORMAL. */
 const BLEND_NORMAL = 0;
 
@@ -45,7 +42,7 @@ export const MIN_BOLT_LONG_SIDE = 44;
  * View-only contrast boosts for the sprites the ability audit found weak (docs/ABILITY-AUDIT.md): a larger minimum long side, a
  * brighter and wider halo, and a halo tint that sets the art off from the arena floor. Hit boxes are untouched.
  */
-export interface SpriteBoost { readonly minLong: number; readonly glowAlpha: number; readonly glowScale: number; readonly glowTint: number;
+interface SpriteBoost { readonly minLong: number; readonly glowAlpha: number; readonly glowScale: number; readonly glowTint: number;
   /** Draw the halo as a dark normal-blend outline instead of an additive glow (pale sprites on bright floors, e.g. the Stick dart on the fire floor). */
   readonly dark?: boolean }
 export const SPRITE_BOOST: Readonly<Record<string, SpriteBoost>> = {
@@ -103,10 +100,9 @@ export function lookup(sprite: string): { key: string; entry: Entry } | undefine
 }
 
 /** Render clock for age-based easing: the sim tick and the interpolation fraction. `remainingMs` (optional) is the melee box's time left, for the fade-out. */
-export interface ProjectileClock { readonly tick: number; readonly alpha: number; readonly remainingMs?: number }
+interface ProjectileClock { readonly tick: number; readonly alpha: number; readonly remainingMs?: number }
 /** Pixels to add to a melee box's drawn position so it follows the smoothly drawn caster (drawn body minus its sim position). */
-export interface ProjectileShift { readonly dx: number; readonly dy: number }
-const TICK_MS = 20;
+interface ProjectileShift { readonly dx: number; readonly dy: number }
 
 /** One pooled projectile sprite, drawn about its centre so rotation pivots like legacy `origin("center")`. */
 export class ProjectileView {
@@ -133,6 +129,10 @@ export class ProjectileView {
    * scale, spin and pulse (shock boxes then only fade in).
    */
   apply(p: RenderProjectile, alpha: number, melee = false, casterElement?: string, clock?: ProjectileClock, shift?: ProjectileShift, reduced = false): void {
+    if (melee && PROCEDURAL_MELEE.has(p.sprite)) {
+      this.hide();
+      return;
+    }
     if (p.id !== this.id) {
       this.id = p.id;
       this.born = clock ? clock.tick + clock.alpha : undefined;
@@ -141,36 +141,7 @@ export class ProjectileView {
     const ageMs = clock && this.born !== undefined ? Math.max(0, (clock.tick + clock.alpha - this.born) * TICK_MS) : 0;
     const kind = melee ? SMOOTH_KIND[p.sprite] : undefined;
     const art = snagSpriteFor(p.sprite, casterElement);
-    if (art !== this.key) {
-      this.key = art;
-      this.artW = 0;
-      this.artH = 0;
-      this.loopFrames = 0;
-      const found = lookup(art);
-      if (found) {
-        const tex = this.scene.textures.get(found.key);
-        const [fx = 0, fy = 0, fw = 80, fh = 80] = found.entry.coords;
-        if (!tex.has(FRAME)) tex.add(FRAME, 0, fx, fy, fw, fh);
-        this.artW = fw;
-        this.artH = fh;
-        this.image.setTexture(found.key, FRAME);
-        this.glow.setTexture(found.key, FRAME);
-        // Painted looping strip (tools/assets/fx-gen/batch-i-loops-impacts.py), drawn at the static art's size.
-        const loop = SPRITES[`${art}Loop`];
-        const lkey = `sprite:${art}Loop`;
-        if (loop && this.scene.textures.exists(lkey)) {
-          const lt = this.scene.textures.get(lkey);
-          const [, , lw = 0, lh = 0] = loop.coords;
-          const n = lw > 0 ? Math.floor(lt.getSourceImage().width / lw) : 0;
-          if (n > 1) {
-            for (let i = 0; i < n; i++) if (!lt.has(`loop${String(i)}`)) lt.add(`loop${String(i)}`, 0, i * lw, 0, lw, lh);
-            this.loopFrames = n;
-            this.image.setTexture(lkey, 'loop0');
-            this.glow.setTexture(lkey, 'loop0');
-          }
-        }
-      }
-    }
+    if (art !== this.key) this.loadArt(art);
     if (this.loopFrames > 0) {
       const f = `loop${String(loopFrameAt(reduced ? 0 : this.scene.time.now, this.loopFrames))}`;
       this.image.setFrame(f);
@@ -197,6 +168,8 @@ export class ProjectileView {
     if (grown > 0) { look.w += grown; look.h += grown; }
     look.w *= scale;
     look.h *= scale;
+    const tweak = FX_DRAW_TWEAKS[p.sprite];
+    if (tweak?.headingRotate) { look.angle = rotationForDir(p.dir, p.sprite); look.flip = false; }
     const tw = applyFxTweak(p.sprite, look.w, look.h, fade);
     look.w = tw.w;
     look.h = tw.h;
@@ -206,11 +179,50 @@ export class ProjectileView {
     // the caller's `shift` (drawn caster minus sim caster) keeps the art on the smoothly drawn body.
     const a = melee ? 1 : alpha;
     const follow = kind === 'lunge' || kind === 'spin' ? shift : undefined;
-    this.image.setPosition(lerp(p.px, p.x, a) + p.w / 2 + (follow?.dx ?? 0), lerp(p.py, p.y, a) + p.h / 2 + (follow?.dy ?? 0));
+    const fwd = tweak?.forwardPx ? headingOffset(p.dir, tweak.forwardPx) : undefined;
+    this.image.setPosition(lerp(p.px, p.x, a) + p.w / 2 + (follow?.dx ?? 0) + (fwd?.dx ?? 0), lerp(p.py, p.y, a) + p.h / 2 + (follow?.dy ?? 0) + (fwd?.dy ?? 0));
     if (clock && kind === 'spin') look.angle += (hurricaneSpin(ageMs, reduced) * 180) / Math.PI;
     this.image.setAngle(look.angle);
     const dz = FX_DRAW_TWEAKS[p.sprite]?.depth;
     if (dz !== undefined) this.image.setDepth(dz);
+    this.drawGlow(p, look, fade, melee);
+  }
+
+  /** Switch to new art: resolve the sprite, cache its frame and any painted looping strip. */
+  private loadArt(art: string): void {
+    this.key = art;
+    this.artW = 0;
+    this.artH = 0;
+    this.loopFrames = 0;
+    const found = lookup(art);
+    if (found) {
+      const tex = this.scene.textures.get(found.key);
+      const [fx = 0, fy = 0, fw = 80, fh = 80] = found.entry.coords;
+      if (!tex.has(FRAME)) tex.add(FRAME, 0, fx, fy, fw, fh);
+      this.artW = fw;
+      this.artH = fh;
+      this.image.setTexture(found.key, FRAME);
+      this.glow.setTexture(found.key, FRAME);
+      // Painted looping strip (tools/assets/fx-gen/batch-i-loops-impacts.py), drawn at the static art's size.
+      const loop = SPRITES[`${art}Loop`];
+      const lkey = `sprite:${art}Loop`;
+      if (loop && this.scene.textures.exists(lkey)) {
+        const lt = this.scene.textures.get(lkey);
+        const [, , lw = 0, lh = 0] = loop.coords;
+        const n = lw > 0 ? Math.floor(lt.getSourceImage().width / lw) : 0;
+        if (n > 1) {
+          for (let i = 0; i < n; i++) if (!lt.has(`loop${String(i)}`)) lt.add(`loop${String(i)}`, 0, i * lw, 0, lw, lh);
+          this.loopFrames = n;
+          this.image.setTexture(lkey, 'loop0');
+          this.glow.setTexture(lkey, 'loop0');
+        }
+      }
+    }
+  }
+
+  /** The additive halo behind the sprite; thin bolts get a proportionally larger one. */
+  private drawGlow(p: RenderProjectile, look: { angle: number; w: number; h: number; flip: boolean }, fade: number, melee: boolean): void {
+    const boost = SPRITE_BOOST[this.key];
     // Thin bolts get a proportionally larger halo; both grow around the same centre; the pose layer turns the halo with the sprite.
     this.glow
       .setVisible(true)

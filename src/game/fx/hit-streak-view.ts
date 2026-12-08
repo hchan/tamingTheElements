@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import type { Element } from '@core/index';
 import { STREAKS_BY_STRENGTH, STREAK_FAN, STREAK_MS, STREAK_POOL, coreFrame, streakFrame, tintTowardsWhite } from './hit-feel';
+import { registerFxProbe } from './fx-probe';
+import { BLEND_ADD } from './blend';
 import { EARTH_DUST, MARK_CAP, STILL_POSE, gravityDrop, markAlpha, markRimWidth, markStyleFor, stillAlpha, type MarkStyle } from './hit-mark';
 
 /**
@@ -18,7 +20,6 @@ export interface StreakLayer {
   still(x: number, y: number, dirX: number, color: number, element?: Element): void;
 }
 
-const ADD = 1;
 /** Paused (manual stepping, hit-stop view hold): a new fan starts this far in, so the held frame shows lines, not zero-length ones. */
 const HELD_START_MS = 50;
 const FALLBACK_RIM = 0x0a0806;
@@ -135,6 +136,7 @@ export function createStreakLayer(scene: Phaser.Scene, paused: () => boolean, hi
   let gfx: Phaser.GameObjects.Graphics | undefined;
   let rim: Phaser.GameObjects.Graphics | undefined;
   let attached = false;
+  registerFxProbe(scene, 'streaks', () => ({ count: streaks.length, age: streaks.length === 0 ? 0 : Math.min(...streaks.map((s) => s.age)) }));
   const detach = (): void => {
     if (!attached) return;
     attached = false;
@@ -188,7 +190,7 @@ export function createStreakLayer(scene: Phaser.Scene, paused: () => boolean, hi
 
 
   function ensure(): void {
-    gfx ??= scene.add.graphics().setName('hit-mark').setDepth(12).setBlendMode(ADD);
+    gfx ??= scene.add.graphics().setName('hit-mark').setDepth(12).setBlendMode(BLEND_ADD);
     rim ??= scene.add.graphics().setName('hit-mark-rim').setDepth(11.9);
     if (!attached) {
       attached = true;

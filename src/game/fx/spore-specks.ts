@@ -1,4 +1,5 @@
 import { hash01 } from './grim-fx';
+import { lerp } from '../views/character-view-parts';
 import { SPORE_BOX, SPORE_SPEED } from './umbrel-fx';
 
 /**
@@ -45,11 +46,10 @@ export const SPECK_BIRTH_SPREAD = 28;
 /** Ticks the view keeps drawing after the cast (latest birth plus longest life). */
 export const SPORE_VIEW_TICKS = SPECK_BIRTH_SPREAD + SPECK_LIFE.max;
 export const PUFF_ALPHA = 0.22;
-export const PUFF_R = 14;
+const PUFF_R = 14;
 
-export interface Speck { readonly x: number; readonly y: number; readonly r: number; readonly a: number; readonly color: number }
+interface Speck { readonly x: number; readonly y: number; readonly r: number; readonly a: number; readonly color: number }
 
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Eight unit vectors (no trig: the repo keeps to LUTs); a per-speck skew below makes the fan irregular. */
 const DIRS: readonly (readonly [number, number])[] = [[1, 0], [0.924, 0.383], [0.707, 0.707], [0.383, 0.924], [0, 1], [-0.383, 0.924], [-0.707, 0.707], [-0.924, 0.383]];
 

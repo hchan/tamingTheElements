@@ -2,21 +2,37 @@
  * Nightly full e2e on the GPU PC, in two phases so a sleeping Mac cannot lose a run:
  *   submit   fetch origin (so the bundle base is current), check out the tip of LOCAL main (pushed or not: the router bundles unpushed commits), in a detached worktree (.scratch/nightly-wt) and queue the full suite on the PC via the
  *            router (`--pc-detach`); records `pending` with the raw job id.
- *   collect  follow the pending job (`--pc-attach`), read its results.json and record pass | red | not-run.
+ *   collect  follow the pending job (`--pc-attach`), read its results.json and record pass | red | not-run. Exit 5 (COLLECT_CORRUPT_STATUS): the status file exists but is unparseable; left untouched.
  *   status   print the recorded status (exit 0 always: stale or not-run only warns).
  * Status: `<git common dir>/tte-gate/nightly-status.json` (+ nightly-history.jsonl). The PC is never bypassed: no Mac fallback.
  * After queuing, submit also runs `gate:commit` on that tip (nightly-precheck.ts; result in tte-gate/nightly-precheck.json, shown by status; never affects the exit code).
+ * Submit also starts the detached result watcher (nightly-watch.ts: collect when the PC job ends; 15 min launchd backstop).
  * launchd runs submit at 23:00 and collect at 02:00 (tools/ci/nightly-install.ts). Pure logic: nightly-status.ts.
  */
-import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { freemem } from 'node:os';
 import { join, resolve } from 'node:path';
-import { loadKnownRed } from './known-red';
-import { readPushStatus } from './nightly-push';
-import { describePrecheck, makePrecheck, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
-import { noPushEnv } from './nightly-fix-logic';
+import { diedBeforeReport } from './e2e-failure-detail';
+import { addNotice } from './red-notices';
+import { fromNightly, fromNightlySkip } from './pc-run';
+import { chooseTarget, TARGET_ENV } from './nightly-target';
+import { LEDGER_FILE, readLedger, upsert } from './pc-run-ledger';
+import { newestGreen } from './pc-greens';
+import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
+import { osLocalMinutes } from './os-local-clock';
+import { osOffsetMin } from './pc-gate-logic';
+import { redact } from './redact';
+import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
+import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
+import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
+import { lastCleanRun, readPushStatus } from './nightly-push';
+import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
+import { decidePrecheckRetry, readRetryState, writeRetryState } from './nightly-precheck-retry';
+import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
-import { appendHistory, describeStatus, finishStatus, notRunStatus, parseRawId, parseResults, pendingStatus, prevTotalFromHistory, validateStatus, type NightlyStatus } from './nightly-status';
+import { restAlarmLine, restDeps } from './nightly-rest';
+import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tierOf, NIGHTLY_TIERS, type NightlyTier, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export interface RunResult {
@@ -34,6 +50,12 @@ export interface Deps {
   run: (cmd: string, args: readonly string[], cwd: string, env: Env, timeoutMs?: number) => RunResult;
   out: (s: string) => void;
   err: (s: string) => void;
+  /** Start a long-lived child that outlives this process (the result watcher). Optional so older fakes keep working. */
+  spawnDetached?: (cmd: string, args: readonly string[], cwd: string, env: Env) => void;
+  /** Writes an immediate RED line for the coordinator Monitor (nightly-alarm.ts). Optional: fakes write nothing. */
+  alarm?: AlarmWriter;
+  /** OS-minus-Node local clock shift in minutes (`osOffsetMin`); the retry quiet hours read local hours. Absent in fakes: 0. */
+  localOffsetMin?: () => number;
 }
 
 export const WT_REL = join('.scratch', 'nightly-wt');
@@ -44,15 +66,37 @@ export const historyPath = (dir: string): string => join(dir, 'nightly-history.j
 
 export function readStatus(dir: string): NightlyStatus | undefined {
   try {
-    return validateStatus(JSON.parse(readFileSync(statusPath(dir), 'utf8')) as unknown);
+    const st = validateStatus(JSON.parse(readFileSync(statusPath(dir), 'utf8')) as unknown);
+    if (!st) return undefined;
+    let results;
+    try {
+      results = parseResults(JSON.parse(readFileSync(join(dir, 'nightly-results.json'), 'utf8')) as unknown);
+    } catch {
+      results = undefined;
+    }
+    return reconcileStatus(st, results);
   } catch {
     return undefined;
   }
 }
 
+/** Exit code of `collect` when nightly-status.json exists but cannot be parsed or fails validation (distinct from 0 = nothing to collect and 2 = usage; a pending PC run may be lost). */
+export const COLLECT_CORRUPT_STATUS = 5;
+
+/** Why the status file is unusable ('' when it is missing or fine). A missing file is "no status", not corruption. */
+export function statusProblem(dir: string): string {
+  const p = statusPath(dir);
+  if (!existsSync(p)) return '';
+  try {
+    return validateStatus(JSON.parse(readFileSync(p, 'utf8')) as unknown) ? '' : 'not a valid nightly status';
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
 function writeStatus(dir: string, s: NightlyStatus): void {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(statusPath(dir), `${JSON.stringify(s, null, 2)}\n`);
+  writeFileSync(statusPath(dir), redact(`${JSON.stringify(s, null, 2)}\n`));
   const hp = historyPath(dir);
   const old = existsSync(hp) ? readFileSync(hp, 'utf8').split('\n').filter(Boolean) : [];
   writeFileSync(hp, `${appendHistory(old, s).join('\n')}\n`);
@@ -67,7 +111,15 @@ function ranOnLine(text: string): string {
   return (lines[lines.length - 1] ?? '').slice('e2e ran on:'.length).trim();
 }
 
-export function submit(d: Deps): number {
+/** Spec paths of a tier for the router; undefined for the full suite. */
+export function tierSpecs(tier: NightlyTier): string[] | undefined {
+  if (tier === 'full') return undefined;
+  const i = loadInputs();
+  return (tier === 'important' ? importantFiles(i) : restFiles(i)).map((f) => `tests/e2e/${f}`);
+}
+
+export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
+  const d = tier === 'rest' ? restDeps(d0) : d0; // a rest run never touches the nightly status or starts its watcher
   for (const k of BLOCKING_ENV) {
     if (d.env[k]) {
       d.err(`nightly: refusing to run with ${k} set (the nightly is PC only)\n`);
@@ -77,43 +129,183 @@ export function submit(d: Deps): number {
   const started = d.now().toISOString();
   const git = (...a: string[]): RunResult => d.run('git', a, d.repo, d.env);
   const fail = (sha: string, exit: number | null, reason: string): number => {
-    writeStatus(d.statusDir, notRunStatus(sha, started, d.now().toISOString(), exit, reason));
+    const ended = d.now().toISOString();
+    writeStatus(d.statusDir, notRunStatus(sha, started, ended, exit, reason, '', tier === 'full' ? undefined : tier));
+    e2eNotRun(d.statusDir, sha, started, ended, exit, reason);
     d.err(`nightly: not-run (${reason})\n`);
     return 0;
   };
   const f = git('fetch', 'origin', 'main');
   if (f.code !== 0) return fail('', f.code, 'git fetch failed');
-  const sha = git('rev-parse', 'main').stdout.trim();
+  const tip = git('rev-parse', 'main').stdout.trim();
+  const target = chooseTarget(targetInput(d, tip, tier));
+  let sha = target.sha;
+  if (target.skip) {
+    const prev = readStatus(d.statusDir);
+    d.out(`nightly: skip, ${sha.slice(0, 7)} already tested ${prev?.finishedAt.slice(0, 10) ?? '?'} (${prev?.state ?? '?'})\n`);
+    if (prev) try { upsert(join(d.statusDir, LEDGER_FILE), fromNightlySkip(prev, started)); } catch { /* the ledger is advisory */ }
+    return 0;
+  }
+  d.out(`nightly: target ${sha.slice(0, 7)} (${target.source}: ${target.reason})\n`);
   const wt = resolve(d.repo, WT_REL);
   const prep = existsSync(wt)
     ? d.run('git', ['checkout', '--detach', '--force', sha], wt, d.env)
     : git('worktree', 'add', '--detach', wt, sha);
   if (prep.code !== 0) return fail(sha, prep.code, 'could not prepare the nightly worktree');
-  const r = routerCmd(d, wt, ['--full', '--pc-detach'], {});
+  // The PC gate already ran gate:commit on a last-green target: the Mac precheck is redundant for it.
+  if (target.precheck && precheck(d, wt, sha) === 'fail') {
+    // A red gate on a sha main has since left (a fix merged during the 10+ min gate) is stale: retest the new tip once.
+    const now = git('rev-parse', 'main').stdout.trim();
+    const moved = now !== '' && now !== sha && d.run('git', ['checkout', '--detach', '--force', now], wt, d.env).code === 0;
+    if (moved) sha = now;
+    if (!moved || precheck(d, wt, sha) === 'fail') {
+      d.alarm?.(notRunAlarm(d.now(), `precheck failed at ${sha.slice(0, 7)}; not submitted`));
+      return fail(sha, null, `precheck failed at ${sha.slice(0, 7)}; not submitted`);
+    }
+  }
+  // A tier hands the router explicit spec files: --full keeps the full lane (hardSec 7 h), the files narrow the Playwright run.
+  const r = routerCmd(d, wt, ['--full', '--pc-detach', ...(tierSpecs(tier) ?? [])], {});
   const rawId = parseRawId(`${r.stdout}\n${r.stderr}`);
   if (r.code !== 0 || !rawId) return fail(sha, r.code === 0 ? null : r.code, rawId ? 'submit failed' : 'no job id from the router');
-  writeStatus(d.statusDir, pendingStatus(sha, rawId, started));
-  d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
-  precheck(d, wt, sha);
+  writeStatus(d.statusDir, pendingStatus(sha, rawId, started, undefined, tier === 'full' ? undefined : tier));
+  e2eStart(d.statusDir, sha, rawId, started);
+  d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}${tier === 'full' ? '' : ` (tier ${tier})`}\n`);
+  startWatcher(d);
   return 0;
 }
 
-/** After the e2e is queued: gate:commit on the checked-out tip (no credentials, pushes disabled); the result goes to nightly-precheck.json. Never throws, never changes the submit exit code. */
-export function precheck(d: Deps, wt: string, sha: string): void {
+/**
+ * `submit-retry` (launchd 00:15 and 01:15): when the 23:00 precheck failed, run the normal submit again if local main moved since the failed sha
+ * (cap and 02:00 stop in nightly-precheck-retry.ts). One log line per decision. Never throws.
+ */
+export function submitRetry(d: Deps, tier?: NightlyTier): number {
+  if (tier === 'rest') return submitRetryOn(restDeps(d), tier);
+  return submitRetryOn(d, tier);
+}
+
+function submitRetryOn(d: Deps, tier?: NightlyTier): number {
+  const prev = readStatus(d.statusDir);
+  const st = readRetryState(d.statusDir);
+  const same = st && prev && st.failedSha === prev.sha;
+  const mainSha = d.run('git', ['rev-parse', 'main'], d.repo, d.env).stdout.trim();
+  const dec = decidePrecheckRetry({ status: prev, mainSha, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, retriesDone: same ? st.count : 0, ...(same ? { lastStartMs: st.lastStartMs } : {}) });
+  d.out(`nightly: ${dec.line}\n`);
+  if (dec.action !== 'retry' || !prev) return 0;
+  mkdirSync(d.statusDir, { recursive: true });
+  // Keyed by the failed sha the retry started from; a failed retry records a new sha, so the count is carried over.
+  writeRetryState(d.statusDir, { failedSha: mainSha, count: (same ? st.count : 0) + 1, lastStartMs: d.now().getTime() });
+  const code = submit(d, tier ?? tierOf(prev)); // no explicit --tier: inherit the failed row's tier, never silently the full suite
+  const after = readStatus(d.statusDir);
+  const ok = after?.state === 'pending';
+  d.out(`nightly: precheck retry at ${mainSha.slice(0, 7)}: ${ok ? 'pass' : 'FAIL'}\n`);
+  if (!ok && after) {
+    const cur = readRetryState(d.statusDir);
+    if (cur) writeRetryState(d.statusDir, { ...cur, failedSha: after.sha });
+  }
+  return code;
+}
+
+/** Facts for chooseTarget: PC-gate lastGreenSha (pc-gate-status.json, read only), its age, distance and ancestry, and the previous finished night's sha. A failed lookup leaves the field out (falls back to tip). */
+function targetInput(d: Deps, tip: string, tier: NightlyTier = 'full'): Parameters<typeof chooseTarget>[0] {
+  const out: Parameters<typeof chooseTarget>[0] = { tip, tier, ...(d.env[TARGET_ENV] ? { mode: d.env[TARGET_ENV] } : {}) };
+  const prev = readStatus(d.statusDir);
+  if (prev && (prev.state === 'pass' || prev.state === 'red') && SHA_RE.test(prev.sha)) { out.prevNightSha = prev.sha; out.prevNightTier = tierOf(prev); }
   try {
-    const env = noPushEnv(d.env);
+    // A red PC gate: chooseTarget prefers the last PC green over the red tip (both lookups below leave it set).
+    const g = JSON.parse(readFileSync(join(d.statusDir, 'pc-gate-status.json'), 'utf8')) as { state?: string | null; sha?: string | null };
+    if (g.state === 'red' && g.sha && SHA_RE.test(g.sha)) out.gateRedSha = g.sha;
+  } catch { /* no PC-gate status: no red fact */ }
+  try {
+    // The run ledger (the pc:greens table) first: it keeps rows the status history rotates out. Ledger rows are PC runs only (PcRun.machine is always 'pc').
+    const row = newestGreen(d.now(), readLedger(join(d.statusDir, LEDGER_FILE)));
+    if (row && SHA_RE.test(row.sha)) {
+      out.lastGreen = row.sha;
+      out.isAncestor = d.run('git', ['merge-base', '--is-ancestor', row.sha, tip], d.repo, d.env).code === 0;
+      const c = Number.parseInt(d.run('git', ['rev-list', '--count', `${row.sha}..${tip}`], d.repo, d.env).stdout.trim(), 10);
+      if (Number.isFinite(c)) out.commitsBehind = c;
+      const t = Date.parse(row.finishedAt);
+      if (Number.isFinite(t)) out.lastGreenAgeMs = d.now().getTime() - t;
+      return out;
+    }
+  } catch { /* unreadable ledger: old lookup */ }
+  try {
+    const st = JSON.parse(readFileSync(join(d.statusDir, 'pc-gate-status.json'), 'utf8')) as { lastGreenSha?: string | null; sha?: string | null; state?: string | null; updatedAt?: string };
+    const g = st.lastGreenSha;
+    if (!g || !SHA_RE.test(g)) return out;
+    out.lastGreen = g;
+    out.isAncestor = d.run('git', ['merge-base', '--is-ancestor', g, tip], d.repo, d.env).code === 0;
+    const n = Number.parseInt(d.run('git', ['rev-list', '--count', `${g}..${tip}`], d.repo, d.env).stdout.trim(), 10);
+    if (Number.isFinite(n)) out.commitsBehind = n;
+    // When the gate passed it: the status record if it is that sha, else the newest passing history row for it.
+    let at = st.state === 'pass' && st.sha === g ? st.updatedAt : undefined;
+    if (!at) {
+      for (const l of readFileSync(join(d.statusDir, 'pc-gate-history.jsonl'), 'utf8').split('\n').reverse()) {
+        try { const h = JSON.parse(l) as { sha?: string; state?: string; updatedAt?: string }; if (h.sha === g && h.state === 'pass') { at = h.updatedAt; break; } } catch { /* torn line */ }
+      }
+    }
+    const ms = at ? Date.parse(at) : Number.NaN;
+    if (Number.isFinite(ms)) out.lastGreenAgeMs = d.now().getTime() - ms;
+  } catch { /* no PC-gate status: tip */ }
+  return out;
+}
+
+/** Collect when the PC job ends (nightly-watch.ts), not only at 02:00; started before the long precheck. Never throws. */
+function startWatcher(d: Deps): void {
+  try {
+    d.spawnDetached?.('corepack', ['pnpm', 'exec', 'tsx', join(d.repo, 'tools/ci/nightly-watch.ts'), 'watch'], d.repo, d.env);
+  } catch (e) {
+    d.err(`nightly: watcher not started (${e instanceof Error ? e.message : String(e)}); the 02:00 collect still runs\n`);
+  }
+}
+
+/** Before the e2e is queued: gate:commit on the checked-out tip (no credentials, pushes disabled); the result goes to nightly-precheck.json. 'fail' means the caller must not submit. Never throws. */
+export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'error' {
+  const pStart = d.now().toISOString();
+  precheckRow(d.statusDir, 'start', sha, pStart);
+  try {
+    const o = d.run('git', ['remote', 'get-url', 'origin'], d.repo, d.env);
+    const env = noPushEnv(d.env, originUrl(o));
     const inst = d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wt, env, PRECHECK_TIMEOUT_MS);
     const g = inst.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit'], wt, env, PRECHECK_TIMEOUT_MS) : inst;
     const s = makePrecheck(sha, g.code === 0, d.now().toISOString(), g);
+    mkdirSync(d.statusDir, { recursive: true });
     writePrecheck(d.statusDir, s);
+    recordEvidence(d.statusDir, { sha, check: 'gate-commit', verdict: s.pass ? 'ok' : 'red', coverage: 'full', ranOn: 'mac-nightly', at: s.finishedAt, logRef: 'nightly-precheck.json' }, () => treeOf(d, sha));
+    precheckRow(d.statusDir, 'end', sha, pStart, { endedAt: s.finishedAt, pass: s.pass, code: g.code, ...(s.pass ? {} : { reason: 'gate:commit failed' }) });
     for (const l of describePrecheck(s).slice(0, 1)) d.out(`nightly: ${l}\n`);
+    return s.pass ? 'pass' : 'fail';
   } catch (e) {
     d.err(`nightly: precheck gate:commit not recorded (${e instanceof Error ? e.message : String(e)})\n`);
+    precheckRow(d.statusDir, 'end', sha, pStart, { endedAt: d.now().toISOString(), pass: false, reason: 'precheck error' });
+    return 'error';
+  }
+}
+
+/** `git rev-parse <sha>^{tree}`; '' on any failure (the evidence writer then skips the row). */
+function treeOf(d: Deps, sha: string): string {
+  const r = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env);
+  return r.code === 0 ? r.stdout.trim() : '';
+}
+
+/** Free RAM (MB) and disk (GB) of the repo's volume; the disk field is left out when unreadable. */
+function freeResources(repo: string): { freeRamMb: number; freeDiskGb?: number } {
+  const freeRamMb = freemem() / 1048576;
+  try {
+    const f = statfsSync(repo);
+    return { freeRamMb, freeDiskGb: (f.bavail * f.bsize) / 1073741824 };
+  } catch {
+    return { freeRamMb };
   }
 }
 
 export function collect(d: Deps): number {
   const prev = readStatus(d.statusDir);
+  const bad = prev ? '' : statusProblem(d.statusDir);
+  if (bad) {
+    // Never overwrite the file: it may be the only record of a pending PC job.
+    d.err(`nightly: corrupt status ${statusPath(d.statusDir)}: ${bad.slice(0, 200)}; not collecting (exit ${String(COLLECT_CORRUPT_STATUS)})\n`);
+    return COLLECT_CORRUPT_STATUS;
+  }
   if (!prev || prev.state !== 'pending') {
     d.out(`nightly: nothing to collect (${prev ? prev.state : 'no status'})\n`);
     return 0;
@@ -130,12 +322,70 @@ export function collect(d: Deps): number {
       results = undefined;
     }
   }
+  const logDir = join(existsSync(wt) ? wt : d.repo, '.scratch', 'remote-e2e', prev.rawId);
+  const logs = existsSync(logDir) ? readdirSync(logDir).filter((f) => /^e2e-server.*\.log$/.test(f)).map((f) => readFileSync(join(logDir, f), 'utf8')) : [];
   const hp = historyPath(d.statusDir);
   const hist = existsSync(hp) ? readFileSync(hp, 'utf8').split('\n').filter(Boolean) : [];
-  const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist));
+  const res = freeResources(d.repo);
+  const died = results ? [] : diedBeforeReport({ exit: r.code, logText: `${r.stdout}\n${r.stderr}`, ...res, scrub: redact });
+  if (died.length > 0) d.alarm?.(lostAlarm(d.now(), r.code, `no report; free RAM ${String(Math.round(res.freeRamMb))} MB`));
+  const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist, tierOf(prev)), countPreviewExited(logs), results ? undefined : tailLines(r.stderr, redact), died);
   writeStatus(d.statusDir, next);
+  if (next.state !== 'pending') {
+    const knownRed = next.state === 'red' && next.failed.length > 0 && next.unrecorded.length === 0;
+    recordEvidence(d.statusDir, { sha: next.sha, check: 'e2e-full', verdict: next.state === 'pass' ? 'ok' : next.state === 'red' ? 'red' : 'not-run', coverage: tierOf(next), ranOn: next.ranOn !== '' ? next.ranOn : 'pc', at: next.finishedAt, logRef: 'nightly-results.json', ...(knownRed ? { knownRed: true } : {}) }, () => treeOf(d, next.sha));
+  }
+  e2eEnd(d.statusDir, next);
+  if (next.state !== 'pending') {
+    // One ledger row per collected run (upsert by raw job id, so a re-collect is a no-op). e2eEnd above owns the runs.jsonl end row, so no mirror. Never breaks collect.
+    try { upsert(join(d.statusDir, LEDGER_FILE), fromNightly(next), undefined, { noMirror: true }); } catch { /* the ledger is advisory */ }
+  }
+  if (next.state === 'pass') {
+    // A full green run makes known-red entries closable. The tracked file is NOT edited here (a dirty main checkout can block the push): the proposal goes to the status dir. Never breaks collect, no effect on red.
+    try {
+      const closed = proposeClose(d.repo, d.statusDir, { sha: next.sha, finishedAt: next.finishedAt }, gitIsAfter(d.repo), tierSpecs(tierOf(next)));
+      if (closed.length > 0) d.out(`known-red: ${String(closed.length)} entries closable after the green run; in a worktree run 'tsx tools/ci/known-red.ts close' and commit\n`);
+    } catch { /* no known-red file or unreadable: nothing to close */ }
+  }
+  if (died.length > 0) {
+    try { addNotice(d.statusDir, { at: d.now(), sha: prev.sha, failed: ['nightly e2e died before report'], redmain: false, detail: died.slice(0, 11) }); } catch { /* a notice must never break collect */ }
+  }
   for (const l of describeStatus(next, d.now().getTime())) d.out(`${l}\n`);
   return 0;
+}
+
+/** Collect the weekly rest run from its own status dir; an unrecorded red or a not-run files a red notice and a Monitor line. Never pushes. */
+export function collectRest(d: Deps): number {
+  const rd = restDeps(d);
+  const before = readStatus(rd.statusDir);
+  const code = collect(rd);
+  const st = readStatus(rd.statusDir);
+  if (st && before?.state === 'pending' && st.state !== 'pending') {
+    const line = restAlarmLine(d.now(), st);
+    if (line) {
+      d.alarm?.(line);
+      const failed = st.state === 'red' ? st.unrecorded.map((t) => `rest: ${t.title}`) : [`rest e2e not-run: ${st.reason}`];
+      try { addNotice(d.statusDir, { at: d.now(), sha: st.sha, failed, redmain: false }); } catch { /* a notice must never break collect */ }
+    }
+  }
+  return code;
+}
+
+function verdictLineOf(d: Deps): string {
+  const git = (...a: string[]): RunResult => {
+    try { return d.run('git', a, d.repo, d.env); } catch { return { code: 1, stdout: '', stderr: '' }; } // a fake or broken runner only drops the git facts
+  };
+  let lines: string[] = [];
+  try { lines = readFileSync(historyPath(d.statusDir), 'utf8').split('\n').filter(Boolean); } catch { /* no history yet */ }
+  const green = lastCleanRun(lines, '')?.sha;
+  const ahead = git('rev-list', '--count', 'origin/main..main');
+  const n = Number(ahead.stdout.trim());
+  const originIso = git('log', '-1', '--format=%cI', 'origin/main');
+  return verdictLine({
+    ...(green ? { greenSha: green, originIsAncestor: git('merge-base', '--is-ancestor', 'origin/main', green).code === 0, greenInOrigin: git('merge-base', '--is-ancestor', green, 'origin/main').code === 0 } : {}),
+    ...(ahead.code === 0 && Number.isInteger(n) ? { ahead: n } : {}),
+    ...(originIso.code === 0 && originIso.stdout.trim() ? { originCommitIso: originIso.stdout.trim(), nowMs: d.now().getTime() } : {}),
+  });
 }
 
 export function status(d: Deps): number {
@@ -147,17 +397,41 @@ export function status(d: Deps): number {
     /* no fix report yet */
   }
   // The same one-screen text as nightly-morning-report.md.
-  for (const l of morningReport({ status: readStatus(d.statusDir), fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime() })) d.out(`${l}\n`);
-  for (const l of describePrecheck(readPrecheck(d.statusDir))) d.out(`${l}\n`);
+  const st = readStatus(d.statusDir);
+  const touchedSince = st && SHA_RE.test(st.sha) ? makeTouchedSince((args) => { const r = d.run('git', args, d.repo, d.env); if (r.code !== 0) throw new Error(r.stderr); return r.stdout; }, st.sha) : undefined;
+  d.out(`${verdictLineOf(d)}\n`);
+  for (const l of morningReport({ status: st, fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime(), touchedSince })) d.out(`${l}\n`);
+  const pre = readPrecheck(d.statusDir);
+  for (const l of describePrecheck(pre)) d.out(`${l}\n`);
+  if (pre && !pre.pass && SHA_RE.test(pre.sha)) {
+    const r = d.run('git', ['rev-list', '--count', `${pre.sha}..main`], d.repo, d.env);
+    const n = r.code === 0 ? Number.parseInt(r.stdout.trim(), 10) : Number.NaN;
+    const note = staleRedNote(pre.sha, pre.finishedAt, Number.isFinite(n) ? n : undefined, d.now().getTime());
+    if (note) d.out(`${note}\n`);
+    const head = d.run('git', ['rev-parse', 'main'], d.repo, d.env);
+    const rerun = (f: readonly string[]): boolean => d.run('corepack', ['pnpm', 'exec', 'vitest', 'run', ...f], d.repo, d.env, 10 * 60_000).code === 0;
+    const line = head.code === 0 ? precheckRerunLine(pre.sha, head.stdout.trim(), precheckTestFiles(pre.failing), rerun) : undefined;
+    if (line) d.out(`${line}\n`);
+  }
   return 0;
 }
 
 export function main(argv: readonly string[], d: Deps): number {
-  const cmd = argv.filter((a) => a !== '--')[0];
-  if (cmd === 'submit') return submit(d);
-  if (cmd === 'collect') return collect(d);
+  const args = argv.filter((a) => a !== '--');
+  const cmd = args[0];
+  const ti = args.findIndex((a) => a === '--tier' || a.startsWith('--tier='));
+  const raw = ti < 0 ? 'full' : (args[ti] as string).startsWith('--tier=') ? (args[ti] as string).slice(7) : args[ti + 1];
+  if (!NIGHTLY_TIERS.includes(raw as NightlyTier)) {
+    d.err('nightly: --tier is full, important or rest\n');
+    return 2;
+  }
+  const tier = raw as NightlyTier;
+  // The rest tier keeps its own status dir (nightly-rest.ts): it must not overwrite or feed the nightly's status and push decision.
+  if (cmd === 'submit') return submit(tier === 'rest' ? restDeps(d) : d, tier);
+  if (cmd === 'submit-retry') return submitRetry(d, ti < 0 ? undefined : tier);
+  if (cmd === 'collect') return tier === 'rest' ? collectRest(d) : collect(d);
   if (cmd === 'status') return status(d);
-  d.err('usage: nightly-e2e.ts <submit|collect|status>\n');
+  d.err('usage: nightly-e2e.ts <submit|submit-retry|collect|status> [--tier full|important|rest]\n');
   return 2;
 }
 
@@ -173,7 +447,13 @@ function realDeps(): Deps {
     repo,
     statusDir: join(common, 'tte-gate'),
     now: () => new Date(),
+    localOffsetMin: () => osOffsetMin(osLocalMinutes(), new Date()),
     run,
+    alarm: fileAlarmWriter(process.env),
+    spawnDetached: (cmd, args, cwd, env) => {
+      const log = openSync(join(common, 'tte-gate', 'nightly-watch.log'), 'a');
+      spawn(cmd, [...args], { cwd, env: env as NodeJS.ProcessEnv, detached: true, stdio: ['ignore', log, log] }).unref();
+    },
     out: (s) => process.stdout.write(s),
     err: (s) => process.stderr.write(s),
   };
@@ -185,7 +465,7 @@ if (process.argv[1]?.endsWith('nightly-e2e.ts')) {
   mkdirSync(d.statusDir, { recursive: true });
   const tee = (w: (s: string) => void) => (s: string): void => {
     w(s);
-    appendFileSync(log, s);
+    appendFileSync(log, redact(s));
   };
   process.exit(main(process.argv.slice(2), { ...d, out: tee(d.out), err: tee(d.err) }));
 }

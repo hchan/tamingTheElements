@@ -35,6 +35,19 @@ describe('E2eReporter', () => {
     expect(readFileSync(join(dir, 'report.md'), 'utf8')).toMatch(/^VERDICT: /);
   });
 
+  it('lists multi-line errors and screenshot artifacts in report.md', () => {
+    mkdirSync(dir, { recursive: true });
+    process.env['TTE_REPORT_DIR'] = dir;
+    const rep = new E2eReporter();
+    const r = { ...(result('failed', 0, 'first\nsecond line') as object), attachments: [{ name: 'screenshot', path: join(dir, 's.png') }] } as never;
+    const t = test([r], 'unexpected');
+    rep.onBegin({ workers: 1, projects: [{ retries: 0 }] } as never, { allTests: () => [t] } as never);
+    rep.onEnd({ status: 'failed', duration: 1 } as never);
+    const md = readFileSync(join(dir, 'report.md'), 'utf8');
+    expect(md).toContain('  second line');
+    expect(md).toContain('- artifacts: s.png');
+  });
+
   it('tolerates a minimal TestCase without location, tags or results, and warns nothing', () => {
     mkdirSync(dir, { recursive: true });
     process.env['TTE_REPORT_DIR'] = dir;

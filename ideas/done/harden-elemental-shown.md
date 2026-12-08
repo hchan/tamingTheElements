@@ -1,6 +1,7 @@
 ---
 status: done
 added: 2026-11-28
+sim: no (src/game/platform) | size: small | blocked-by: none
 ---
 
 # Harden elementalShown against inherited keys

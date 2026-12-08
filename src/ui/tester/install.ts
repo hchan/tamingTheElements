@@ -4,7 +4,7 @@ import { mountBenchPanel } from './bench-panel';
 import { advanceKonami, KONAMI } from './code';
 import { openTesterPanel } from './panel';
 
-export interface TesterUiDeps {
+interface TesterUiDeps {
   readonly session: TesterSession;
   readonly store: TesterAwareStore;
   readonly now: () => number;

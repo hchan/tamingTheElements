@@ -1,3 +1,4 @@
+import { getPrefs } from '../platform/a11y/prefs';
 import { cutinFlagOn, heroReleased } from './cutin-gate';
 import { type KoParticleKind, koParticles, particleEl } from './ko-collapse-particles';
 
@@ -84,7 +85,7 @@ function ellipseEl(e: KoEllipse): HTMLElement {
 }
 
 /** Swaps the loser card's face for the collapsing portrait once it has loaded. `side` 'main' = `.matchEndMain`, 'side' = `.matchEndSide`. */
-export function applyKoCollapse(root: HTMLElement, hero: string, side: 'main' | 'side', spec: KoCollapseSpec, url: string, reduced: boolean): void {
+function applyKoCollapse(root: HTMLElement, hero: string, side: 'main' | 'side', spec: KoCollapseSpec, url: string, reduced: boolean): void {
   const img = new Image();
   img.onload = () => {
     const face = root.querySelector<HTMLElement>(`.${side === 'main' ? 'matchEndMain' : 'matchEndSide'} .matchEndFace`);
@@ -119,5 +120,5 @@ export function applyKoCollapse(root: HTMLElement, hero: string, side: 'main' | 
 /** Entry for the result screen: does nothing unless the gate passes. */
 export function showKoCollapse(root: HTMLElement, hero: string, side: 'main' | 'side', lost: boolean, search: string, devBuild: boolean, base: string): void {
   const spec = koCollapseFor(hero, lost, search, devBuild);
-  if (spec) applyKoCollapse(root, hero, side, spec, koCollapseUrl(base, hero), window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (spec) applyKoCollapse(root, hero, side, spec, koCollapseUrl(base, hero), getPrefs().reduceMotion);
 }

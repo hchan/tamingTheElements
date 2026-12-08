@@ -1,0 +1,59 @@
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { EXIT_BY_KIND, EXIT_NOT_CLEAN_MAIN, EXIT_USAGE, parseArgs, runCli } from '../../tools/ci/push-main';
+import type { PusherDeps } from '../../tools/ci/pusher';
+import { fakeSha } from './helpers/fake-sha';
+
+const SHA = fakeSha('b');
+const ok = { code: 0, stdout: '', stderr: '' };
+const scratch = (): string => {
+  mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+  return mkdtempSync(join(process.cwd(), '.scratch', 'push-main-'));
+};
+const deps = (branch: string, porcelain: string, calls: string[][]): PusherDeps => ({
+  env: {}, repo: '.', leaseDir: scratch(), now: () => 1_000_000, sleep: () => Promise.resolve(), hardStopMs: 1_000_000, pidAlive: () => true,
+  run: (_c, args) => {
+    calls.push([...args]);
+    if (args[0] === 'symbolic-ref') return { ...ok, stdout: `${branch}\n` };
+    if (args[0] === 'status') return { ...ok, stdout: porcelain };
+    if (args[0] === 'merge-base') return args[3] === 'origin/main' ? { ...ok, code: 1 } : ok;
+    return ok;
+  },
+});
+
+describe('push:main CLI', () => {
+  it('requires exactly one full hex sha', () => {
+    expect(parseArgs([]).error).toMatch(/^usage: push:main/);
+    expect(parseArgs(['HEAD']).error).toBe('refusing "HEAD": not a full hex sha');
+    expect(parseArgs(['abc123']).error).toBe('refusing "abc123": not a full hex sha');
+    expect(parseArgs([SHA, SHA]).error).toMatch(/^usage: push:main/);
+    expect(parseArgs([SHA]).sha).toBe(SHA);
+  });
+  it('maps every outcome kind to an exit code; only pushed and already-on-origin are 0', () => {
+    expect(EXIT_BY_KIND).toEqual({ pushed: 0, 'already-on-origin': 0, blocked: 4, 'lease-held': 5, 'push-failed': 6 });
+  });
+  it('refuses a non-main checkout and a dirty tree without touching origin', async () => {
+    const c1: string[][] = [];
+    expect((await runCli([SHA], deps('feature', '', c1))).code).toBe(EXIT_NOT_CLEAN_MAIN);
+    const c2: string[][] = [];
+    expect((await runCli([SHA], deps('main', ' M x.ts\n', c2))).code).toBe(EXIT_NOT_CLEAN_MAIN);
+    expect([...c1, ...c2].some((a) => a[0] === 'push' || a[0] === 'fetch')).toBe(false);
+    expect((await runCli(['nope'], deps('main', '', []))).code).toBe(EXIT_USAGE);
+  });
+  it('pushes the given sha as a plain fast-forward on a clean main', async () => {
+    const calls: string[][] = [];
+    const r = await runCli([SHA], deps('main', '', calls));
+    expect(r.code).toBe(0);
+    expect(r.line).toMatch(/^push:main pushed lease=\w+: .*manual push:main/);
+    expect(calls).toContainEqual(['push', 'origin', `${SHA}:main`]);
+    expect(calls.flat()).not.toContain('--force');
+  });
+  it('is wired: package.json script and skill step 3 use it', () => {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+    expect(pkg.scripts['push:main']).toBe('tsx tools/ci/push-main.ts');
+    const skill = readFileSync('.claude/skills/push-to-main-and-deploy-if-green/SKILL.md', 'utf8');
+    expect(skill).toContain('pnpm push:main');
+    expect(skill).not.toContain('`git push origin T:main`');
+  });
+});

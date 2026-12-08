@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Depth step on supers (P3D-1, Arcade): the caster drops, dollies in (unboxed rigs only, ADR-0020) and the shadow follows.
 // SHOT_DIR=<dir> saves headless screenshots. Manual stepping, polled, no timeouts.
@@ -23,7 +23,7 @@ async function shot(page: Page, name: string): Promise<void> {
 async function setup(page: Page, query: string): Promise<void> {
   await page.goto(`/?ff=arenaDemo,arcade&manual=1&seed=7${query}`);
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`(() => {
     const a = window.__TTE__.arena;
     a.step(${String(INTRO)});
@@ -32,7 +32,7 @@ async function setup(page: Page, query: string): Promise<void> {
     a.place(foe.id, 900, 360, 4);
     a.setMeter(0, 1000);
   })()`);
-  await expect.poll(async () => (await mine(page))?.bodyHeight ?? 0).toBeGreaterThan(0);
+  await expect.poll(async () => (await mine(page))?.bodyHeight ?? 0, { message: 'character body has height' }).toBeGreaterThan(0);
 }
 const press = (page: Page): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(1, [${String(SUPER)}, 0])`);
 const stepOne = async (page: Page): Promise<void> => {
@@ -44,7 +44,7 @@ test('Fiara super: drops, dollies in, then releases', async ({ page }) => {
   await setup(page, '&p1=fiara');
   const before = (await mine(page))?.bodyHeight ?? 0;
   await press(page);
-  await expect.poll(async () => { await frames(page); return (await mine(page))?.depth ?? 0; }).toBeGreaterThanOrEqual(0.9);
+  await expect.poll(async () => { await frames(page); return (await mine(page))?.depth ?? 0; }, { message: 'depth reaches full' }).toBeGreaterThanOrEqual(0.9);
   const peak = await mine(page);
   expect(peak?.dolly).toBeGreaterThan(1.04);
   expect(peak?.bodyHeight).toBeGreaterThan(before);
@@ -55,14 +55,14 @@ test('Fiara super: drops, dollies in, then releases', async ({ page }) => {
     if (((await mine(page))?.depth ?? 0) < 0.05) break;
     if (i % 3 === 0) await shot(page, `super-release-${String(n++).padStart(2, '0')}`);
   }
-  await expect.poll(async () => { await stepOne(page); return (await mine(page))?.depth ?? 1; }).toBeLessThan(0.05);
+  await expect.poll(async () => { await stepOne(page); return (await mine(page))?.depth ?? 1; }, { message: 'depth falls to near zero' }).toBeLessThan(0.05);
 });
 
 test('Curomo (boxed) super: drops but never scales', async ({ page }) => {
   await setup(page, '');
   const before = (await mine(page))?.bodyHeight ?? 0;
   await press(page);
-  await expect.poll(async () => { await frames(page); return (await mine(page))?.depth ?? 0; }).toBeGreaterThanOrEqual(0.9);
+  await expect.poll(async () => { await frames(page); return (await mine(page))?.depth ?? 0; }, { message: 'depth reaches full' }).toBeGreaterThanOrEqual(0.9);
   const peak = await mine(page);
   expect(peak?.dolly).toBe(1);
   expect(Math.abs((peak?.bodyHeight ?? 0) - before)).toBeLessThanOrEqual(1);

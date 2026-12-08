@@ -1,19 +1,13 @@
 import {
   DEFAULT_SIM_FLAGS,
-  SIM_VERSION,
   applyMatchResult,
-  characterId,
   newGame,
   objectivesMet,
   seedSfc32,
-  type Agent,
-  type ChapterNumber,
-  type MatchOutcome,
   type MatchReport,
   type MatchSetup as CoreSetup,
   type ReplayFile,
-  type SaveV1,
-  type SimFlags,
+  type SaveV2,
 } from '@core/menu-index';
 import { el } from '@ui/dom';
 import { defaultScreens, type ScreenTable } from '@ui/router';
@@ -25,6 +19,8 @@ import { avatarCss, garrisonScreen } from '@ui/screens/garrison';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import { loadSave } from '@ui/screens/main-menu';
 import type { Screen } from '@ui/screens/screen';
+import { WIN_QUOTE_CLASS } from '@ui/screens/results';
+import { winQuote } from '@ui/screens/win-quotes';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import type { UiFlags } from '../platform/flags';
@@ -37,58 +33,18 @@ import { NEW_GAME_SCRIPT } from '../cinematics/chain';
 import type { Result, SaveStore } from '../platform/storage/save-store';
 import { describeError } from '../platform/storage/export-import';
 import type { ArenaLaunch, MatchEnd } from '../scenes/launch';
-import { downloadReplay } from './download';
+import { replayButtons } from './results-replay';
 import { destroyGame, type GameHandle } from './game-handle';
 import { replayViewerScreen } from './replay-viewer';
 
-/** Legacy character names map to slugs the same way the garrison rows do. */
-export function slugOf(name: string): string {
-  return name.toLowerCase().replace(/ /g, '-');
-}
+import { enemyAgent, toCoreSetup, toOutcome } from './flow-helpers';
+export { slugOf, toCoreSetup, toOutcome, enemyAgent } from './flow-helpers';
 
-/** Garrison selection -> sim setup: heroes in battle order (team 0) against the drawn opponents (team 1). */
-export function toCoreSetup(
-  ui: UiSetup,
-  save: Pick<SaveV1, 'chapter' | 'difficulty'>,
-  seed: number,
-  flags: SimFlags = DEFAULT_SIM_FLAGS,
-): CoreSetup {
-  const roster = (xs: readonly { characterName: string; experience: number }[]): CoreSetup['p1'] =>
-    xs.map((x) => ({ character: characterId(slugOf(x.characterName)), xp: x.experience }));
-  return {
-    simVersion: SIM_VERSION,
-    seed,
-    flags,
-    chapter: Math.min(5, Math.max(1, save.chapter)) as ChapterNumber,
-    difficulty: save.difficulty,
-    p1: roster(ui.heroes),
-    p2: roster(ui.opponents),
-  };
-}
+/** DOM id of the "Retry saving" button on the results screen. */
+export const RETRY_SAVE_ID = 'retrySave';
 
-/** Arena's end report -> rules input. `activeIndex` is a garrison index, not a battle-order index. */
-export function toOutcome(ui: UiSetup, save: Pick<SaveV1, 'garrison'>, end: MatchEnd): MatchOutcome {
-  const hero = ui.heroes[end.activeSlot];
-  return {
-    winner: end.winner,
-    practice: ui.mode === 'practice',
-    activeIndex: save.garrison.findIndex((g) => g.id === hero?.id),
-    capturedIndices: end.capturedIndices,
-  };
-}
-
-/**
- * Enemy agent: the scripted AI (medium level), profiled for the enemy lead against the player's lead. It was a RandomBot
- * that stood still, which made Classic campaign fights nearly harmless. A deliberate difficulty change, view side only:
- * the agent only chooses commands, so sim hashes and goldens are untouched.
- */
-export async function enemyAgent(setup: Pick<CoreSetup, 'p1' | 'p2'>): Promise<Agent> {
-  const { ScriptedAI, scriptedProfileFor, getCharacter, RandomBot } = await import('@core/lazy-index');
-  const self = setup.p2[0];
-  const foe = setup.p1[0];
-  if (!self || !foe) return new RandomBot('p2');
-  return new ScriptedAI(scriptedProfileFor(getCharacter(self.character), getCharacter(foe.character)), { id: 'campaign-ai', level: 1 });
-}
+/** DOM id of the story-mode cinematic mount node. */
+export const CINEMATIC_ID = 'cinematic';
 
 export interface FlowDeps {
   readonly store: SaveStore;
@@ -110,9 +66,13 @@ interface Pending {
 export class AppFlow {
   private pending: Pending | undefined;
   private report: MatchReport | undefined;
+  /** Display name of the opponent lead (keys of OPPONENT_QUOTES), for the victory quote. */
+  private opponentName: string | undefined;
   private lastReplay: ReplayFile | undefined;
+  /** Filled by the results screen's "Watch replay"; the viewer pops it once on mount. */
+  private readonly watching: ReplayFile[] = [];
   /** A finished match whose save failed; the results screen offers a retry. */
-  private unsaved: SaveV1 | undefined;
+  private unsaved: SaveV2 | undefined;
   private saveError = '';
   /** Chapter whose objectives the last result met (so the results screen can point at Current Objectives), or undefined. */
   private objectivesChapter: number | undefined;
@@ -166,7 +126,7 @@ export class AppFlow {
       loading: () => this.battleScreen(),
       victory: () => this.resultsScreen(),
       replay: () =>
-        replayViewerScreen({ replays: this.recording() ? this.deps.replays : undefined, forceNoWebgl: this.deps.flags.forceNoWebgl }),
+        replayViewerScreen({ replays: this.recording() ? this.deps.replays : undefined, forceNoWebgl: this.deps.flags.forceNoWebgl, initial: () => this.watching.pop() }),
     };
   }
 
@@ -189,9 +149,9 @@ export class AppFlow {
       mount: (container) => {
         const mountNode = el('div');
         node = mountNode;
-        mountNode.id = 'cinematic';
+        mountNode.id = CINEMATIC_ID;
         container.append(mountNode);
-        if (!detectWebgl(this.deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
+        if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
           showWebglError(mountNode);
           return;
         }
@@ -247,7 +207,7 @@ export class AppFlow {
         node = mountNode;
         mountNode.id = 'battle';
         container.append(mountNode);
-        if (!detectWebgl(this.deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
+        if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
           showWebglError(mountNode);
           return;
         }
@@ -279,7 +239,7 @@ export class AppFlow {
   ): Promise<void> {
     const { flags } = this.deps;
     try {
-      const r: Result<SaveV1> = flags.failLoad
+      const r: Result<SaveV2> = flags.failLoad
         ? { ok: false, error: { kind: 'storage', message: 'injected load failure' } }
         : await this.deps.store.load();
       if (life.isDisposed()) return;
@@ -348,6 +308,7 @@ export class AppFlow {
         { now: this.deps.now },
       );
       this.report = report;
+      this.opponentName = pending.ui.opponents[0]?.characterName;
       this.objectivesChapter = report.victory && objectivesMet(save) ? save.chapter : undefined;
       this.pending = undefined;
       const saved = await this.persist(save);
@@ -356,6 +317,7 @@ export class AppFlow {
     } catch (e) {
       // Without a result there is nothing to show: report and go back rather than leaving the arena frozen.
       this.report = undefined;
+      this.opponentName = undefined;
       this.saveError = `Could not apply the match result: ${e instanceof Error ? e.message : String(e)}`;
     }
     // The player may have left while the save was in flight; the result is stored but not navigated to.
@@ -363,7 +325,7 @@ export class AppFlow {
   }
 
   /** Writes to the store; false (never a throw) when it failed. */
-  private async persist(save: SaveV1): Promise<boolean> {
+  private async persist(save: SaveV2): Promise<boolean> {
     if (this.deps.flags.failSave && !this.failedOnce) {
       this.failedOnce = true;
       this.saveError = 'injected save failure';
@@ -432,7 +394,7 @@ export class AppFlow {
       warn.setAttribute('role', 'alert');
       const retry = el('button', 'menuButton', 'Retry saving');
       retry.type = 'button';
-      retry.id = 'retrySave';
+      retry.id = RETRY_SAVE_ID;
       retry.addEventListener('click', () => {
         void this.persist(unsaved).then((ok) => {
           if (ok) {
@@ -454,7 +416,7 @@ export class AppFlow {
       const lvl = r.xp.leveledUp ? ` Level up! ${String(r.xp.levelBefore)} to ${String(r.xp.levelAfter)}.` : '';
       page.append(el('p', undefined, `${r.xp.characterName} gained ${String(r.xp.gained)} XP.${lvl}`));
     }
-    for (const c of r.captured) page.append(el('p', undefined, `Captured ${c.characterName}!`));
+    for (const c of r.captured) page.append(el('p', undefined, `Snagged ${c.characterName}!`));
     if (r.victory && this.objectivesChapter !== undefined) {
       const note = el(
         'p',
@@ -466,17 +428,13 @@ export class AppFlow {
       note.id = 'objectivesMet';
       page.append(note);
     }
+    if (r.victory) {
+      const q = el('p', WIN_QUOTE_CLASS, `“${winQuote(r.xp?.characterName ?? null, r.xp?.after ?? 0, this.opponentName)}”`);
+      page.append(q);
+    }
     if (r.gameCompleted) page.append(el('p', undefined, 'You completed the game!'));
     const replay = this.lastReplay;
-    if (replay) {
-      const dl = el('button', 'menuButton', 'Download replay');
-      dl.type = 'button';
-      dl.id = 'downloadReplay';
-      dl.addEventListener('click', () => {
-        void downloadReplay(replay);
-      });
-      page.append(dl);
-    }
+    if (replay) page.append(...replayButtons(replay, () => { this.watching.push(replay); this.deps.navigate('replay'); }));
   }
 }
 

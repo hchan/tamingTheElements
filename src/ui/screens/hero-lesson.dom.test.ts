@@ -5,8 +5,9 @@ import type { CharacterId } from '@core/menu-index';
 import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { lessonsFor } from './ability-lessons';
 import { DEFAULT_BINDINGS, rebind, setBindings } from '../../game/platform/input/bindings';
-import { heroLessonBlock } from './hero-lesson';
+import { HERO_TILE_DONE_CLASS, heroLessonBlock } from './hero-lesson';
 import { heroGrid, heroPanel } from './hero-panel';
+import { heroProfile } from './hero-info';
 
 beforeEach(() => {
   localStorage.clear();
@@ -63,14 +64,23 @@ describe('heroLessonBlock', () => {
     const g = heroGrid({ races: [FIARA] });
     document.body.append(g.grid);
     const tile = g.tiles[0] as HTMLElement;
-    expect(tile.querySelector('.heroTileDone')).toBeNull();
+    expect(tile.querySelector(`.${HERO_TILE_DONE_CLASS}`)).toBeNull();
     const b = heroLessonBlock(FIARA) as HTMLDetailsElement;
     document.body.append(b);
     b.open = true;
     b.dispatchEvent(new Event('toggle'));
-    expect(tile.querySelector('.heroTileDone')?.textContent).toBe('Done');
+    expect(tile.querySelector(`.${HERO_TILE_DONE_CLASS}`)?.textContent).toBe('Done');
     document.body.replaceChildren();
     const g2 = heroGrid({ races: [FIARA] });
-    expect(g2.tiles[0]?.querySelector('.heroTileDone')?.textContent).toBe('Done');
+    expect(g2.tiles[0]?.querySelector(`.${HERO_TILE_DONE_CLASS}`)?.textContent).toBe('Done');
+  });
+  it('the Practise button opens the hero drill route', () => {
+    const b = heroLessonBlock(FIARA) as HTMLDetailsElement;
+    document.body.append(b);
+    const btn = b.querySelector<HTMLButtonElement>('.heroPractise');
+    expect(btn?.textContent).toBe('Practise');
+    expect(btn?.getAttribute('aria-label')).toBe(`Practise ${heroProfile(FIARA).name}`);
+    btn?.click();
+    expect(window.location.hash).toBe(`#tutorial?hero=${FIARA}`);
   });
 });

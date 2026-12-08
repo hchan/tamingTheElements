@@ -4,11 +4,23 @@
  * gate:commit stamp: the full `gate:commit` (all tests, legacy, build, size) runs nightly before the 02:00 push job, which keeps its own
  * `gate:commit` on main. Docs/TESTING.md "Fast gate".
  */
+import { registerBgjob } from './e2e-bgjob';
+import { changedFiles, parseBase as parseBaseShared } from './changed-files';
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { cpus, loadavg } from 'node:os';
-import { realPcDeps, repoRoot, runOnPc, wantPc } from './gate-pc';
+import { checkPcDown, realDownDeps } from './gate-pc-down';
+import { isLinkedWorktree, realPcDeps, remoteConfigured, repoRoot, runOnPc, wantPc } from './gate-pc';
+import { noLaptopGatesOn } from './merge-queue-pure';
 import { execFileSync } from 'node:child_process';
+import { redBlock } from './gate-red';
+import { writeStamp } from './gate-git';
+import { buildGateSummary } from './gate-pure';
+import { writeGateResult } from './gate-result';
+import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
+import { DOCS_ONLY_ENV, DOCS_ONLY_TESTS } from './gate-docs-only';
+import { GATE_FAST_LOG, gateFastLogText } from './gate-fast-log';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -23,15 +35,33 @@ export function repoNeedsFull(changed: readonly string[]): boolean {
   return changed.some((p) => !p.startsWith('src/'));
 }
 
+/** Pin tests of the ideas/ tree; run first (and by name) whenever a file under ideas/ changed, so a dangling link or a bad status line fails fast. */
+export const IDEAS_TESTS = ['tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts'] as const;
+export function ideasChanged(changed: readonly string[]): boolean {
+  return changed.some((p) => p.startsWith('ideas/'));
+}
+
+/** Tree-wide pin tests that read the whole tree (REPO-MAP, size budgets, banned words, team-block alias, ideas queue). `--changed` cannot trace them, so a src-only change would skip them; the full repo project takes about 349 s (measured 2026-12-01), so these always run by name (efficiency-2026-11-23 item 3). */
+export const PIN_TESTS = [
+  'tests/repo/repo-map.test.ts',
+  'tests/repo/file-size.test.ts',
+  'tests/repo/test-file-size.test.ts',
+  'tests/repo/css-size.test.ts',
+  'tests/repo/no-banned-words.test.ts',
+  'tests/repo/no-team-block-alias.test.ts',
+  'tests/repo/no-dom-imports-in-tests.test.ts',
+  'tests/repo/no-host-literals.test.ts',
+  'tests/repo/no-stray-backup-files.test.ts',
+  'tests/repo/lint-targets.test.ts',
+  ...IDEAS_TESTS,
+] as const;
+
 /** Child env of gate:fast: vitest workers always capped at max(2, cores/4) (not only under load, so five builders finishing together stay under the load cap); an explicit VITEST_MAX_WORKERS wins. */
 export function fastEnv(env: NodeJS.ProcessEnv = process.env, cores: number = cpus().length): NodeJS.ProcessEnv {
   return env['VITEST_MAX_WORKERS'] ? env : { ...env, VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(cores / 4))) };
 }
 
-export function parseBase(argv: readonly string[]): string {
-  const i = argv.indexOf('--base');
-  return i >= 0 ? (argv[i + 1] ?? 'HEAD~1') : 'HEAD~1';
-}
+export const parseBase = (argv: readonly string[]): string => parseBaseShared(argv, 'HEAD~1');
 
 export interface FastStep {
   name: string;
@@ -51,27 +81,45 @@ export function planSteps(changed: readonly string[], base = 'HEAD~1', lint: str
   else if (lint.length) parallel.push({ name: 'lint', args: ['exec', 'eslint', '--cache', '--cache-strategy', 'content', '--cache-location', '.scratch/eslintcache', ...lint] });
   parallel.push({ name: 'typecheck', args: ['typecheck'] }, { name: 'depcruise', args: ['depcruise'] });
   const chain: FastStep[] = [{ name: 'test:dom', args: ['exec', 'vitest', 'run', '--project', 'dom'] }];
+  if (ideasChanged(changed)) chain.push({ name: 'test:ideas', args: ['exec', 'vitest', 'run', '--project', 'repo', ...IDEAS_TESTS] });
   if (repoNeedsFull(changed)) {
     chain.push(
       { name: 'test:core', args: ['exec', 'vitest', 'run', '--project', 'core', '--changed', base, '--passWithNoTests'] },
       { name: 'test:repo', args: ['exec', 'vitest', 'run', '--project', 'repo'] },
     );
-  } else chain.push({ name: 'test:changed', args: ['exec', 'vitest', 'run', '--project', 'core', '--project', 'repo', '--changed', base, '--passWithNoTests'] });
+  } else {
+    chain.push({ name: 'test:pins', args: ['exec', 'vitest', 'run', '--project', 'repo', ...PIN_TESTS] });
+    chain.push({ name: 'test:changed', args: ['exec', 'vitest', 'run', '--project', 'core', '--project', 'repo', '--changed', base, '--passWithNoTests'] });
+  }
   return { parallel, chain };
 }
 
 type Result = { name: string; code: number; sec: number; out: string };
 const run = (step: FastStep, env: NodeJS.ProcessEnv): Promise<Result> =>
   new Promise((res) => {
-    const t0 = Date.now();
+    const t0 = performance.now();
     const c = spawn('corepack', ['pnpm', ...step.args], { stdio: ['ignore', 'pipe', 'pipe'], env });
     const chunks: Buffer[] = [];
     c.stdout.on('data', (d: Buffer) => chunks.push(d));
     c.stderr.on('data', (d: Buffer) => chunks.push(d));
-    c.on('close', (code) => res({ name: step.name, code: code ?? 1, sec: Math.round((Date.now() - t0) / 1000), out: Buffer.concat(chunks).toString() }));
+    c.on('close', (code) => res({ name: step.name, code: code ?? 1, sec: Math.round((performance.now() - t0) / 1000), out: Buffer.concat(chunks).toString() }));
   });
 
+/** Exit code of a skipped gate:fast: nothing was checked, so it is neither pass (0) nor fail (1). */
+export const EXIT_NOT_VERIFIED = 3;
+/** Pure: what a builder-worktree skip (no-laptop-gates) prints and exits with; a skip must never look green. */
+export const skipVerdict = (): { line: string; code: number } => ({
+  line: 'NOT VERIFIED: gate:fast skipped in a builder worktree (no-laptop-gates on); merge:queue runs the cheap check',
+  code: EXIT_NOT_VERIFIED,
+});
+
+/** Set when a builder-worktree run is skipped (no-laptop-gates): no gate result is written for it. */
+let skipped = false;
+
 async function main(): Promise<number> {
+  const stale = checkStaleBase(process.cwd());
+  if (stale.message) console.log(stale.message);
+  if (stale.refuse) return EXIT_GATE_STALE_BASE;
   const base = parseBase(process.argv.slice(2));
   const ctx = cacheDisabled(process.argv.slice(2), process.env) ? undefined : makeCtx(process.cwd(), base);
   const hit = ctx && lookup(ctx, 'fast');
@@ -79,12 +127,27 @@ async function main(): Promise<number> {
     console.log(hitLine('gate:fast', hit));
     return 0;
   }
-  if (wantPc(process.argv.slice(2), process.env, loadavg()[0] ?? 0, cpus().length)) {
+  const linked = isLinkedWorktree(repoRoot());
+  if (linked && noLaptopGatesOn(dirname(resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim())))) {
+    const v = skipVerdict();
+    console.log(v.line);
+    skipped = true;
+    return v.code;
+  }
+  if (wantPc(process.argv.slice(2), process.env, loadavg()[0] ?? 0, cpus().length, remoteConfigured(repoRoot()), { linked })) {
+    const dd = realDownDeps(repoRoot());
+    const down = dd ? await checkPcDown(dd) : undefined;
+    if (down) {
+      console.log(down.line);
+      return down.code;
+    }
     const rc = await runOnPc(realPcDeps(repoRoot()));
     if (rc !== undefined) return rc;
   }
-  const changed = execFileSync('git', ['diff', '--no-renames', '--name-only', base], { encoding: 'utf8' }).split('\n').filter(Boolean);
-  const plan = planSteps(changed, base);
+  const changed = changedFiles(base);
+  const plan: FastPlan = process.env[DOCS_ONLY_ENV] === '1'
+    ? { parallel: [], chain: [{ name: 'test:docs', args: ['exec', 'vitest', 'run', '--project', 'repo', ...DOCS_ONLY_TESTS] }] }
+    : planSteps(changed, base);
   const nocap = process.env['TTE_GATE_FAST_NOCAP'] === '1';
   const env = nocap ? process.env : fastEnv();
   const serial = async (): Promise<Result[]> => {
@@ -98,6 +161,7 @@ async function main(): Promise<number> {
   ]);
   const results = [...par, ...chain];
   let bad = 0;
+  process.stdout.write(redBlock(results.filter((r) => r.code !== 0)));
   for (const r of results) {
     if (r.code !== 0) {
       bad++;
@@ -106,8 +170,35 @@ async function main(): Promise<number> {
     console.log(`  ${r.code === 0 ? 'ok  ' : 'FAIL'} ${r.name.padEnd(13)} ${r.sec} s`);
   }
   if (ctx && !bad) record(ctx, 'fast');
+  try {
+    // per-file evidence for the PC hourly job (pc-gate collects it); never changes the result
+    const tails: Record<string, string> = {};
+    for (const r of results) tails[r.name] = r.out.split('\n').slice(-400).join('\n');
+    writeStamp(process.cwd(), 'gate-summary.json', buildGateSummary({ results, tails, totalSec: 0, head: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), finishedAt: new Date().toISOString() }));
+  } catch { /* evidence only */ }
   console.log(`gate:fast (changed vs ${base}): ${bad ? 'FAIL' : 'pass'}; full gate:commit runs nightly`);
   return bad ? 1 : 0;
 }
 
-if (process.argv[1]?.endsWith('gate-fast.ts')) void main().then((c) => process.exit(c));
+if (process.argv[1]?.endsWith('gate-fast.ts')) {
+  // A builder waiting on its gate counts as running for the stop hook (stop-agent-pool.sh).
+  process.on('exit', registerBgjob(process.cwd(), process.pid, process.env, 'gate'));
+}
+if (process.argv[1]?.endsWith('gate-fast.ts')) {
+  const startedMs = Date.now();
+  // tee stdout into .scratch/gate-fast.log (overwritten per run, final line has the exit code)
+  let captured = '';
+  const realWrite = process.stdout.write.bind(process.stdout) as (...a: unknown[]) => boolean;
+  process.stdout.write = ((chunk: unknown, ...rest: unknown[]): boolean => {
+    captured += typeof chunk === 'string' ? chunk : Buffer.from(chunk as Uint8Array).toString();
+    return realWrite(chunk, ...rest);
+  }) as typeof process.stdout.write;
+  void main().then((c) => {
+    try {
+      mkdirSync(resolve(process.cwd(), '.scratch'), { recursive: true });
+      writeFileSync(resolve(process.cwd(), GATE_FAST_LOG), gateFastLogText(captured, c));
+    } catch { /* evidence only */ }
+    if (!skipped) writeGateResult(process.cwd(), 'fast', c, startedMs);
+    process.exit(c);
+  });
+}

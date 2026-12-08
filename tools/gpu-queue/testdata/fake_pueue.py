@@ -75,5 +75,10 @@ elif cmd == "start" and "--group" in argv:
     s["groups"][argv[argv.index("--group") + 1]]["paused"] = False
 elif cmd == "switch":
     a, b = argv[1], argv[2]
+    s["switches"] = s.get("switches", 0) + 1
+    if str(s["switches"]) == os.environ.get("FAKE_SWITCH_FAIL_AT"):  # tests: pueue refuses (e.g. the task just started)
+        save(s)
+        sys.stderr.write("cannot switch a running task\n")
+        sys.exit(1)
     s["tasks"][a], s["tasks"][b] = s["tasks"][b], s["tasks"][a]
 save(s)

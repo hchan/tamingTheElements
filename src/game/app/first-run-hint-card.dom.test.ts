@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FIRST_RUN_KEY, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, anySnag, firstRunHint, firstRunLines, firstRunSeen, firstRunShortLine, markFirstRunSeen } from './first-run-hint';
+import { FIRST_RUN_HINT_ID, FIRST_RUN_KEY, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, anySnag, firstRunHint, firstRunLines, firstRunSeen, firstRunShortLine, markFirstRunSeen } from './first-run-hint';
 import { labelsFromBindings } from '../hud/action-bar';
 import { DEFAULT_BINDINGS, actionKeyLabel } from '../platform/input/bindings';
 import { memory } from './first-run-hint-kit';
@@ -28,7 +28,7 @@ describe('firstRunHint', () => {
     expect(card?.textContent).toContain('First blood');
     expect(card?.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
     card?.querySelector('button')?.click();
-    expect(document.getElementById('firstRunHint')).toBeNull();
+    expect(document.getElementById(FIRST_RUN_HINT_ID)).toBeNull();
     expect(store.data.get(FIRST_RUN_KEY)).toBe('1');
     expect(firstRunSeen(store)).toBe(true);
     expect(firstRunHint(store)).toBeNull();
@@ -65,8 +65,8 @@ describe('firstRunHint', () => {
     window.dispatchEvent(new Event(ROUND_OVER_EVENT));
     expect(card?.classList.contains('firstRunFade')).toBe(true);
     expect(firstRunSeen(store)).toBe(true);
-    expect(firstRunLines(DEFAULT_BINDINGS, false, true, undefined, true).join(' ')).toContain('Tag with 3');
-    expect(firstRunLines(DEFAULT_BINDINGS, true, true, undefined, false).join(' ')).not.toMatch(/Tag/);
+    expect(firstRunLines(DEFAULT_BINDINGS, true, undefined, true).join(' ')).toContain('Tag with 3');
+    expect(firstRunLines(DEFAULT_BINDINGS, true, undefined, false).join(' ')).not.toMatch(/Tag/);
   });
 
   it('leaves at once when a super cut-in starts', () => {
@@ -145,7 +145,7 @@ describe('firstRunHint', () => {
     const text = firstRunLines(DEFAULT_BINDINGS).join(' ');
     expect(text).toContain('Attack with 1 or Space.');
     expect(text).toContain('Second attack with 2 or Enter.');
-    const named = firstRunLines(DEFAULT_BINDINGS, false, true, undefined, true, ['Blast', 'Flame']).join(' ');
+    const named = firstRunLines(DEFAULT_BINDINGS, true, undefined, true, ['Blast', 'Flame']).join(' ');
     expect(named).toContain('Blast with 1 or Space. Flame with 2 or Enter.');
     expect(named).not.toMatch(/Strike|Special/);
     expect(text).toContain('Snag with C');
@@ -154,54 +154,32 @@ describe('firstRunHint', () => {
     expect(text).toContain('press 9.');
     expect(text).toContain('Tag with 3 ');
     expect(text).toContain('press = to Cleanse');
-    for (const a of ['slot1', 'dash', 'guard', 'super', 'slot3', 'cleanse'] as const) expect(actionKeyLabel(DEFAULT_BINDINGS, a)).toBeDefined();
+    for (const a of ['slot1', 'dash', 'guard', 'super', 'slot3', 'cleanse'] as const) expect(actionKeyLabel(DEFAULT_BINDINGS, a)).toMatch(/\S/);
     expect(Object.values(labelsFromBindings(DEFAULT_BINDINGS))).toEqual(expect.arrayContaining(['7', '8', '9', '=']));
   });
 
-  it('describes the touch controls on a touch device and the live keys otherwise', () => {
-    const touch = firstRunLines(DEFAULT_BINDINGS, true).join(' ');
-    expect(touch).toMatch(/stick/i);
-    expect(touch).not.toMatch(/WASD|arrows|press /i);
+  it('describes the live keys and uses no banned word', () => {
     const keys = firstRunLines(DEFAULT_BINDINGS).join(' ');
     expect(keys).toContain('Up/W');
     expect(keys).not.toMatch(/stick|tap/i);
-    expect(keys + touch).not.toMatch(/classic|arcade|ruleset|capture/i);
+    expect(keys).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 
   it('names Snag only for a side that has it (Treenoc, Wispera, Curomo, Echo)', () => {
     expect(anySnag(['sindarosa', 'pax'])).toBe(false);
     expect(anySnag(['sindarosa', 'treenoc'])).toBe(true);
-    expect(firstRunLines(DEFAULT_BINDINGS, false, false).join(' ')).not.toMatch(/snag/i);
-    expect(firstRunLines(DEFAULT_BINDINGS, true, false).join(' ')).not.toMatch(/snag/i);
-    expect(firstRunLines(DEFAULT_BINDINGS, true, true).join(' ')).toMatch(/snag/i);
+    expect(firstRunLines(DEFAULT_BINDINGS, false).join(' ')).not.toMatch(/snag/i);
+    expect(firstRunLines(DEFAULT_BINDINGS, true).join(' ')).toMatch(/snag/i);
   });
 
   it('names the key of the own Snag box as Snag, so the card and the bar agree (Echo: 1 is Snag)', () => {
-    const echo = firstRunLines(DEFAULT_BINDINGS, false, true, 0).join(' ');
+    const echo = firstRunLines(DEFAULT_BINDINGS, true, 0).join(' ');
     expect(echo).toContain('Snag with C or 1');
     expect(echo).not.toContain('Attack with 1');
     expect(echo).toContain('Attack with 2 or Enter');
-    const curomo = firstRunLines(DEFAULT_BINDINGS, false, true, 1).join(' ');
+    const curomo = firstRunLines(DEFAULT_BINDINGS, true, 1).join(' ');
     expect(curomo).toContain('Snag with C or 2');
     expect(curomo).toContain('Attack with 1 or Space');
-    expect(firstRunLines(DEFAULT_BINDINGS, true, true).join(' ')).toMatch(/Snag box/);
-  });
-
-  it('stays unfaded while the rotate overlay is up', () => {
-    vi.useFakeTimers();
-    const overlay = document.createElement('div');
-    overlay.id = 'rotateOverlay';
-    document.body.append(overlay);
-    const card = firstRunHint(memory(), 100) as HTMLElement;
-    document.body.append(card);
-    vi.advanceTimersByTime(1000);
-    expect(card.classList.contains('firstRunFade')).toBe(false);
-    overlay.hidden = true;
-    vi.advanceTimersByTime(1000);
-    expect(card.classList.contains('firstRunFade')).toBe(true);
-    overlay.remove();
-    card.remove();
-    vi.useRealTimers();
   });
 });
 

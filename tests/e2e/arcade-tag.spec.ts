@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, characters, collectErrors } from './parity/helpers';
+import { START, characters, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Arcade 2v2 tag team view and UI (WP-arcade-tag-view, FUN-DESIGN 2.6 and section 3): the picker's team size and partner
 // (keyboard order, the partner disabled in 1v1), a 2v2 Arcade Versus match with the team HUD (who is in, the bench with
@@ -31,6 +32,13 @@ const tag = async (page: Page): Promise<Tag | undefined> => {
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)})`);
 const live = (page: Page): Promise<string> =>
   page.evaluate<string>(`[document.getElementById('liveRegion'), document.getElementById('liveRegionAssertive')].map((n) => n ? n.textContent : '').join(' | ')`);
+/** Every text the live regions held from now on (a later "Healed." replaces the KO line within a few frames, so a poll of the current text can miss it). */
+const recordLive = (page: Page): Promise<unknown> =>
+  page.evaluate(`(() => { const log = (window.__liveLog = []); for (const id of ['liveRegion', 'liveRegionAssertive']) { const n = document.getElementById(id); if (n) new MutationObserver(() => { if (n.textContent) log.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); } })()`);
+const liveLog = async (page: Page): Promise<string> => {
+  await frames(page); // the announcer releases a queued line (1.5 s gap) on a rendered frame
+  return page.evaluate<string>(`(window.__liveLog || []).join(' | ')`);
+};
 const focusedId = (page: Page): Promise<string> => page.evaluate<string>(`document.activeElement ? document.activeElement.id : ''`);
 
 /** The picker in 2v2: Sindarosa and Pax against the AI's Fiara (its partner from seed 7); the arena after the intro. */
@@ -41,7 +49,7 @@ async function fight2v2(page: Page): Promise<void> {
   await page.getByLabel('Your partner (2v2)').selectOption('pax');
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await step(page, INTRO);
 }
 
@@ -54,13 +62,13 @@ test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab o
   // Heroes are chosen on the roster (slot buttons and a tile grid); the hero pulldowns stay in the form but are out of the Tab order.
   await page.getByLabel('Team').focus();
   const order: string[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     order.push(await focusedId(page));
     await page.keyboard.press('Tab');
   }
-  // The Level, Arena and next pulldowns are segmented controls (one unnamed tab stop per group) over hidden selects.
-  // DOM order is screen order: slot 1, then the grid tiles (unnamed ids), then the computer's stack; the hidden partner row is skipped.
-  expect(order).toEqual(['arcadeSize', '', '', '', 'roster-player', '']);
+  // The "Jump to Fight" chip (678212b17) is the first stop after Team, then the segmented groups (one unnamed stop each: opponent,
+  // team, Level, Handicap (6f553a02c), Arena) over hidden selects, then slot 1 on the roster; the hidden partner row and the hero pulldowns are skipped.
+  expect(order).toEqual(['arcadeSize', '', '', '', '', '', '', 'roster-player']);
   await expect(page.locator('#roster-partner')).toBeHidden();
   await page.getByLabel('Team').selectOption('2');
   await expect(partner).toBeEnabled();
@@ -73,7 +81,7 @@ test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab o
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('Your partner (2v2)').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   expect(await characters(page)).toHaveLength(2); // the benched heroes are not listed
   const t = await tag(page);
   expect(t?.lines[0]?.[0]).toBe('IN Pax');
@@ -81,7 +89,7 @@ test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab o
   expect(errors).toEqual([]);
 });
 
-test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results with both heroes; 0 listeners after', async ({ page }) => {
+test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance', async ({ page }) => {
   const errors = collectErrors(page);
   await fight2v2(page);
   await expect(page.locator('#arcadeTag')).toBeVisible();
@@ -108,7 +116,7 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results wit
   expect(tagged?.lines[0]?.[0]).toBe('IN Pax');
   expect(tagged?.lines[0]?.[1]).toMatch(/^BENCH Sindarosa [▲≈■●◆] 4\d% \+\d+% red$/);
   expect(tagged?.lines[0]?.[2]).toMatch(/^TAG \d\.\ds$/);
-  await expect.poll(() => live(page), { timeout: 5000 }).toContain('Tag! Pax is in, Sindarosa rests.');
+  await expect.poll(() => live(page), { timeout: 5000, message: 'live region announces the tag-in' }).toContain('Tag! Pax is in, Sindarosa rests.');
   // Past the short banner wait the call is still up (its 60 ticks start when it is released).
   await step(page, 20);
   expect(await tag(page)).toMatchObject({ call: 'TAG!' });
@@ -125,6 +133,7 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results wit
   expect((await tag(page))?.lines[0]?.[0]).toBe('IN Sindarosa');
   // KO entrance: the active hero is KO'd, the partner comes in at once (gold flash, "PAX IN!").
   const [active] = await characters(page, 0);
+  await recordLive(page);
   await page.evaluate(`window.__TTE__.arena.setHp(${String(active?.id)}, 0)`);
   await step(page, 1);
   const ko = await tag(page);
@@ -132,7 +141,14 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results wit
   expect(ko?.callSpan[0]).toBeGreaterThanOrEqual(0);
   expect(ko?.callSpan[1]).toBeLessThanOrEqual(1280);
   expect(ko?.lines[0]).toEqual(['IN Pax', expect.stringMatching(/^BENCH Sindarosa [▲≈■●◆] K\.O\.$/), 'NO TAG']);
-  await expect.poll(() => live(page), { timeout: 5000 }).toContain('Sindarosa is down. Pax steps in.');
+  await expect.poll(() => liveLog(page), { timeout: 10000, message: 'live region announces the KO swap' }).toContain('Sindarosa is down. Pax steps in.');
+  expect(errors).toEqual([]);
+});
+
+// Split from the test above (each half about 10-15 s on an idle PC; one test of 25-37 s hit the 60 s timeout at PC load1 above 40).
+test('2v2: two rounds won, results with both heroes; 0 listeners after', async ({ page }) => {
+  const errors = collectErrors(page);
+  await fight2v2(page);
   // Both AI heroes down twice: 2-0 and the results name every hero.
   for (let round = 0; round < 2; round++) {
     for (let k = 0; k < 2; k++) {
@@ -181,7 +197,7 @@ test('3v3: the third hero only in 3v3, a BENCH line each, Tag 2 on the 4 key, th
   await third.selectOption('curomo');
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await step(page, INTRO);
   await expect(page.locator('#arcadeTag')).toBeVisible();
   await expect(page.locator('#arcadeTag2')).toBeVisible();
@@ -234,7 +250,7 @@ test('reduced motion keeps the call at full size; 1v1 builds no tag view and no 
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Team').selectOption('1');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await step(page, INTRO);
   await expect(page.locator('#arcadeWeather')).toBeVisible();
   await expect(page.locator('#arcadeTag')).toHaveCount(0);
@@ -289,7 +305,7 @@ for (const [w, h] of [[1280, 720]] as const) {
     await page.getByLabel('Your partner (2v2)').selectOption('sindarosa');
     await page.getByLabel('AI race').selectOption('fiara');
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await step(page, INTRO);
     const [active] = await characters(page, 0);
     await page.evaluate(`window.__TTE__.arena.setHp(${String(active?.id)}, 0)`);
@@ -339,6 +355,7 @@ for (const [w, h] of [[1280, 720]] as const) {
 // WP-HF2 (HF2-2): the swap flash on the incoming hero's life bar is a rim and a sweeping glint, never a wash: the bar outside the
 // stripe is as bright as at idle (a wash made a light bar look dimmed, QA r69), and the stripe is clearly brighter than idle.
 test('swap flash: a glint stripe on the bar, the rest of the bar not dimmed', async ({ page }, info) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
   const errors = collectErrors(page);
   await fight2v2(page);
   await step(page, 1);

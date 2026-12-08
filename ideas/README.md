@@ -9,6 +9,15 @@ Three folders say where an idea stands:
 - `in-progress/`: being built (`status: in-progress`).
 - `done/`: shipped (`status: done`); kept for history.
 
+**Status words are exact.** A file in `brainstorm/` uses `status: idea` (or `planned`), never `status: brainstorm` and never `status: done`. `brainstorm`, `idea` and `done` are not interchangeable: the folder name is not a status. New idea files start as:
+
+```
+---
+status: idea
+added: YYYY-MM-DD
+---
+```
+
 Move a file with `git mv` when its stage changes and update `status:` to match. Each file starts with front matter:
 
 ```
@@ -17,6 +26,8 @@ status: idea | planned | in-progress | done
 added: YYYY-MM-DD
 ---
 ```
+
+Part-done ideas: record slices in `## Progress` as `- DONE slice: <what>` and `- OPEN slice: <what>` (a slice letter or note before the colon is fine, e.g. `- OPEN slice B (sim yes): ...`, and the bullet may sit under any heading); `pool:check --next` hides an idea with DONE lines and no OPEN line.
 
 There is **no cap**: record every idea and todo, however many, including ones the assistant thinks of itself (owner decision 2026-11-12). `tests/repo/ideas-queue.test.ts` only checks that each status matches its folder. Detailed designs still belong in `docs/FUN-DESIGN.md`; an idea file links to its row.
 

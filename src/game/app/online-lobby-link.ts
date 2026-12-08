@@ -1,0 +1,105 @@
+import { CHARACTERS, SIM_VERSION, type CharacterId } from '@core/index';
+import { el } from '@ui/dom';
+import { PROTOCOL_VERSION, type OnlineClient, type OnlineEvent } from '../net/ws/online-client';
+import { pingHintFromRtt } from './lobby-ping';
+import { mountLobby, type LobbyDeps, type LobbyLink, type MountedLobby } from './online-lobby';
+
+/** Wire order of the element byte (src/core/data/elements.ts ELEMENTS; core is only imported through the index). */
+const WIRE_ELEMENTS: readonly string[] = ['fire', 'air', 'earth', 'water', 'void'];
+
+/** Element byte for the wire; 4 (void) for an unknown hero. */
+export function heroElementByte(race: CharacterId): number {
+  const e = CHARACTERS.find((c) => c.id === race)?.element;
+  const i = e === undefined ? -1 : WIRE_ELEMENTS.indexOf(e);
+  return i < 0 ? 4 : i;
+}
+
+/** The lobby's view of a live client: frames out, every inbound frame in (WELCOME is replayed, the handshake ate it). */
+export type LobbyClient = Pick<OnlineClient, 'sendFrame' | 'onFrame' | 'welcomeFrame'>;
+
+export function clientLobbyLink(c: LobbyClient): LobbyLink {
+  return {
+    send(frame) { c.sendFrame(frame); },
+    onFrame(fn) {
+      const off = c.onFrame(fn);
+      const w = c.welcomeFrame();
+      if (w) fn(w);
+      return off;
+    },
+  };
+}
+
+interface QuickLobbyOptions {
+  /** A fresh, unconnected client. */
+  readonly client: () => OnlineClient;
+  readonly now: () => number;
+  readonly after: LobbyDeps['after'];
+  readonly name: () => string;
+  /** Hero element byte of the current pick. */
+  readonly element: () => number;
+  /** The relay announced a match to the lobby's socket: the screen takes the client over and runs the usual pick and play. */
+  readonly adopt: (c: OnlineClient, e: Extract<OnlineEvent, { t: 'match' }>) => void;
+  readonly onFail: () => void;
+  /** The lobby's client once connected (the chat dock attaches to it) and each lobby state change. */
+  readonly onConnected?: (c: OnlineClient) => void;
+  readonly onState?: LobbyDeps['onState'];
+}
+
+export interface QuickLobby {
+  readonly holder: HTMLElement;
+  /** Ends the list; closes its socket unless a match took it over. */
+  readonly stop: () => void;
+}
+
+/**
+ * Open games on their own socket: connect, then mount the list over the client's raw frames. A match on that socket is handed to
+ * `adopt` (the lobby reducer's own `onMatch` is not used: the client already turned MATCH_START into the event the screen runs on).
+ */
+export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
+  const holder = document.createElement('div');
+  const c = o.client();
+  let mounted: MountedLobby | undefined;
+  let over = false;
+  let taken = false;
+  c.onEvent = (e) => {
+    if (over || taken || e.t !== 'match') return;
+    taken = true;
+    mounted?.stop(); // after a match the lobby leaves nothing open to close
+    mounted = undefined;
+    holder.remove();
+    o.adopt(c, e);
+  };
+  void c.connect().then((r) => {
+    if (over) return;
+    if (!r.ok) { o.onFail(); return; }
+    o.onConnected?.(c);
+    mounted = mountLobby(holder, {
+      link: clientLobbyLink(c), cfg: { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 }, now: o.now, after: o.after,
+      name: o.name, element: o.element, pingHint: () => pingHintFromRtt(c.rttMs()), onState: o.onState,
+    });
+  });
+  return {
+    holder,
+    stop() {
+      over = true;
+      mounted?.stop();
+      mounted = undefined;
+      holder.remove();
+      if (!taken) c.close();
+    },
+  };
+}
+
+/** DOM id of the "Show open games" button. */
+export const LOBBY_SHOW_ID = 'lobbyShow';
+
+/** The "Show open games" ask: no socket opens until the player presses it (lobby-10c). */
+export function showListButton(onClick: () => void): HTMLElement {
+  const ask = el('div');
+  const btn = el('button', 'menuButton onlineBig onlineQuiet', 'Show open games');
+  btn.type = 'button';
+  btn.id = LOBBY_SHOW_ID;
+  btn.addEventListener('click', onClick);
+  ask.append(btn);
+  return ask;
+}

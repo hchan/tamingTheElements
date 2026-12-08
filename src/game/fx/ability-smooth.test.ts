@@ -5,6 +5,7 @@ import {
   SMOOTH_KIND,
   columnEnvelope,
   hurricaneSpin,
+  isRakeDef,
   lungeStretch,
   meleeFadeOut,
   meleeGrowIn,
@@ -25,12 +26,32 @@ describe('SMOOTH_KIND', () => {
       expect(smoothKindForDef(idx)).toBe(SMOOTH_KIND[key]);
     }
   });
+  it('smooths every roster24 stationary melee ability as a shock (grow-in and fade only)', () => {
+    for (const key of ['emberBite', 'hoofCrash', 'kelpLash', 'forgeGore', 'abyssFlash', 'bristleStomp', 'scorchBreath', 'tentacleLash', 'talonRake']) {
+      const idx = ALL_ABILITIES.findIndex((d) => d.sprite === key);
+      expect(ALL_ABILITIES[idx]?.kind, key).toBe('melee');
+      expect(smoothKindForDef(idx), key).toBe('shock');
+    }
+  });
   it('returns undefined for unmapped or invalid indices', () => {
     expect(smoothKindForDef(-1)).toBeUndefined();
     expect(smoothKindForDef(Number.NaN)).toBeUndefined();
     expect(smoothKindForDef(99999)).toBeUndefined();
     const plain = ALL_ABILITIES.findIndex((d) => !(d.sprite in SMOOTH_KIND));
     expect(smoothKindForDef(plain)).toBeUndefined();
+  });
+});
+
+describe('isRakeDef', () => {
+  it('is true only for the talonRake def', () => {
+    const rake = ALL_ABILITIES.findIndex((d) => d.sprite === 'talonRake');
+    expect(rake).toBeGreaterThanOrEqual(0);
+    expect(isRakeDef(rake)).toBe(true);
+    const other = ALL_ABILITIES.findIndex((d) => d.sprite !== 'talonRake');
+    expect(isRakeDef(other)).toBe(false);
+  });
+  it('is false for invalid indices', () => {
+    for (const i of [-1, 1.5, Number.NaN, 99999]) expect(isRakeDef(i), String(i)).toBe(false);
   });
 });
 
@@ -43,6 +64,10 @@ describe('melee', () => {
     expect(z.scale).toBeCloseTo(1);
     expect(z.alpha).toBe(1);
     for (let t = 0; t <= 80; t += 1) expect(meleeGrowIn(t, false).scale).toBeGreaterThanOrEqual(0.8);
+  });
+  it('is already past 0.8 scale at half the grow time and close to 1 at full grow time (40 ms)', () => {
+    expect(meleeGrowIn(20, false).scale).toBeGreaterThan(0.8);
+    expect(meleeGrowIn(40, false).scale).toBeCloseTo(1, 6);
   });
   it('reduced: no scale change, short alpha fade only', () => {
     expect(meleeGrowIn(0, true).scale).toBe(1);

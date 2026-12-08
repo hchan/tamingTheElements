@@ -10,11 +10,12 @@
 @import './main/05-action-bar.css';
 @import './main/06-versus-picker.css';
 @import './main/07-hero-grid.css';
-@import './main/08-picker-dnd.css';
-@import './main/09-help-first-run.css';
-@import './main/10-picker-layout.css';
-@import './main/11-tour-splash.css';
-@import './main/12-short-window-help.css';
+@import './main/08-hero-panel.css';
+@import './main/09-picker-dnd.css';
+@import './main/10-help-first-run.css';
+@import './main/11-picker-layout.css';
+@import './main/12-tour-splash.css';
+@import './main/13-short-window-help.css';
 @import './main/14-online.css';
 @import './main/15-picker-720p.css';
 @import './main/16-settings-sections.css';
@@ -22,3 +23,4 @@
 @import './main/18-touch-targets.css';
 @import './main/19-tour-stage.css';
 @import './main/22-online-live.css';
+@import './main/23-help-polish.css';

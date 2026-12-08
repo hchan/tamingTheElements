@@ -1,0 +1,167 @@
+// One-command coordinator tick (coordinator-loop.md rule 1): runs the fixed steps and prints a short summary.
+// Exit codes: 0 ok; 23 = pool STARVED (`pool:check --next` shows <= 2 candidates; run rule 8). Distinct from nightly:diagnose 20-22 and slo:check 30-32.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { agentBranchLines, collectAgentBranches, type AgentBranch, type AgentBranchError } from './coord-tick-branches';
+
+export interface StepResult {
+  code: number;
+  out: string;
+  /** True when the step was killed by its time limit (shell() sets it); code is then 1. */
+  timedOut?: boolean;
+}
+/** Merge count since the last tick, or the stamp sha that could not be read. */
+export type MergeCount = number | { unknown: string };
+export type Runner = (cmd: string) => StepResult;
+export interface TickDeps {
+  run: Runner;
+  load1: () => number;
+  mergesSinceLastTick: () => MergeCount;
+  /** Optional: worktree-agent-* branches for the nothing-to-merge / ready-to-merge lines. */
+  agentBranches?: () => AgentBranch[] | AgentBranchError;
+}
+
+export const STEPS = {
+  disk: 'sh tools/ci/disk-guard-tick.sh',
+  probe: 'corepack pnpm -s pc:probe',
+  gate: 'corepack pnpm -s pc:gate tick',
+  show: 'corepack pnpm -s coord:show',
+  ledger: 'corepack pnpm exec tsx tools/ci/pc-run-ledger.ts unseen --ack',
+  diagnose: 'corepack pnpm -s nightly:diagnose',
+  slo: 'corepack pnpm -s slo:check --diagnose-exit',
+  next: 'corepack pnpm -s pool:check --next',
+  install: 'corepack pnpm -s nightly:install --check',
+} as const;
+
+export const STEP_TIMEOUT_MS = 600000;
+
+/** One RED detail line; a timed-out step is labelled TIMEOUT with its name and limit, not exit 1. */
+export function redLine(name: string, s: StepResult): string | undefined {
+  if (s.timedOut) return `RED ${name} TIMEOUT after ${String(STEP_TIMEOUT_MS / 1000)} s (killed)`;
+  return s.code !== 0 ? `RED ${name} (exit ${String(s.code)}): ${last(s.out)}` : undefined;
+}
+
+export const STARVED_EXIT = 23;
+export const STARVED_MAX = 2;
+
+/** Counts `candidate` lines of `pool:check --next` output; `none` is 0. Other output (a bare ready.md slug) is not a starvation signal (null). */
+export function countCandidates(out: string): number | null {
+  const lines = out.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !/^(stale-ideas|held-done) \d+:/.test(l));
+  const n = lines.filter((l) => /^candidate\s/.test(l)).length;
+  if (n > 0) return n;
+  return lines.length === 1 && lines[0] === 'none' ? 0 : null;
+}
+
+/** The one summary line when launchable candidates are at most STARVED_MAX, else undefined. */
+export function starvedLine(nextOut: string): string | undefined {
+  const n = countCandidates(nextOut);
+  if (n === null || n > STARVED_MAX) return undefined;
+  return `pool STARVED: ${String(n)} candidates; run rule 8 (scout: nightly Do next, known-red, follow-ups, split sim-held ideas)`;
+}
+
+export function mergesLine(m: MergeCount): string {
+  return typeof m === 'number' ? `merges since last tick: ${String(m)}` : `merges: unknown (stamp ${m.unknown} unreadable)`;
+}
+
+/** Merge commits in prev..main; unknown when the stamp is not a sha or rev-list fails (gc, rewritten history). */
+export function countMerges(run: Runner, prev: string): MergeCount {
+  if (!/^[0-9a-f]{4,40}$/.test(prev)) return { unknown: prev === '' ? '(empty)' : prev };
+  const res = run(`git rev-list --count --merges ${prev}..main`);
+  const t = res.out.trim();
+  return res.code === 0 && /^\d+$/.test(t) ? Number(t) : { unknown: prev };
+}
+
+const STALE_RE = /^stale-ideas \d+:/;
+/** The `stale-ideas N: ...` line `pool:check --next` prints first, if any. */
+export const staleIdeasOf = (nextOut: string): string | undefined => nextOut.split('\n').map((l) => l.trim()).find((l) => STALE_RE.test(l));
+const HELD_RE = /^held-done \d+:/;
+/** The `held-done N: <slug> (<branch>), ...` line `pool:check --next` prints after the stale-ideas line, if any. */
+export const heldDoneOf = (nextOut: string): string | undefined => nextOut.split('\n').map((l) => l.trim()).find((l) => HELD_RE.test(l));
+const first = (s: string): string => s.split('\n').find((l) => l.trim() !== '')?.trim() ?? '(no output)';
+const last = (s: string): string =>
+  s
+    .trim()
+    .split('\n')
+    .filter((l) => l.trim() !== '')
+    .pop()
+    ?.trim() ?? '(no output)';
+
+const DIAGNOSE: Record<number, string> = {
+  0: 'fine',
+  20: 'NOT PUSHED: file the idea, claim, launch the brief, then run nightly:diagnose --mark',
+  21: 'NOT PUSHED, already launched (marker set): launch nothing again',
+  22: 'UNAVAILABLE (state unknown): report it, launch nothing on it',
+};
+
+export function tick(deps: TickDeps): string[] {
+  const r = (k: keyof typeof STEPS): StepResult => deps.run(STEPS[k]);
+  const disk = r('disk');
+  const probe = r('probe');
+  const gate = r('gate');
+  const show = r('show');
+  const ledger = r('ledger');
+  const diag = r('diagnose');
+  const slo = deps.run(`${STEPS.slo} ${String(diag.code)}`);
+  const next = r('next');
+  const install = r('install');
+  const details: string[] = [];
+  const red = (name: string, s: StepResult): void => {
+    const l = redLine(name, s);
+    if (l) details.push(l);
+  };
+  red('disk-guard', disk);
+  red('pc:probe', probe);
+  red('pc:gate tick', gate);
+  red('coord:show', show);
+  red('pc-run ledger', ledger);
+  red('pool:check --next', next);
+  // Exit 3 = a defined launchd job is not loaded or stale (a merged schedule never installed): one line per job, same tick.
+  const installRed = install.out.split('\n').filter((x) => /^RED nightly-install: /.test(x.trim()));
+  if (install.code === 3 && installRed.length > 0) for (const l of installRed) details.push(l.trim());
+  else red('nightly:install --check', install);
+  const verdict = DIAGNOSE[diag.code] ?? `unknown exit ${String(diag.code)}`;
+  if (diag.timedOut) details.push(`RED nightly:diagnose TIMEOUT after ${String(STEP_TIMEOUT_MS / 1000)} s (killed)`);
+  else if (diag.code !== 0) details.push(`ACTION nightly:diagnose exit ${String(diag.code)}: ${first(diag.out)}`);
+  const sloBad = slo.out.split('\n').filter((l) => /^SLO /.test(l.trim()) && !/ \(acked\)/.test(l));
+  for (const l of sloBad) details.push(`ACTION ${l.trim()}`);
+  if (slo.timedOut) red('slo:check', slo);
+  else if (slo.code !== 0 && sloBad.length === 0) details.push(`ACTION SLO exit ${String(slo.code)}: ${last(slo.out)}`);
+  const sloWord = slo.code === 0 ? 'SLO ok' : slo.code === 30 ? `SLO warn ${String(Math.max(sloBad.length, 1))}` : `SLO BREACH ${String(Math.max(sloBad.length, 1))}`;
+  const overdue = show.out.split('\n').find((l) => /OVERDUE/.test(l));
+  if (overdue) details.push(`ACTION ${overdue.trim()}`);
+  const l1 = deps.load1();
+  const summary = [
+    `load1 ${l1.toFixed(1)}${l1 >= 28 ? ' (>= 28: launch nothing)' : ''}`,
+    `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)} | ${sloWord}`,
+    mergesLine(deps.mergesSinceLastTick()),
+    `nightly:diagnose exit ${String(diag.code)}: ${verdict}`,
+    `launchable (pool:check --next): ${first(next.out.split('\n').filter((l) => !STALE_RE.test(l.trim()) && !HELD_RE.test(l.trim())).join('\n'))}`,
+  ];
+  const starved = starvedLine(next.out);
+  const agents = deps.agentBranches ? agentBranchLines(deps.agentBranches()) : [];
+  return [...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...details];
+}
+
+function shell(cmd: string): StepResult {
+  const p = spawnSync('sh', ['-c', cmd], { encoding: 'utf8', timeout: STEP_TIMEOUT_MS });
+  const timedOut = p.status === null && (p.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT';
+  return { code: p.status ?? 1, out: `${p.stdout}${p.stderr}`, ...(timedOut ? { timedOut } : {}) };
+}
+
+function realMerges(): MergeCount {
+  const stamp = '.scratch/coord-tick-last-sha';
+  const head = shell('git rev-parse main').out.trim();
+  let n: MergeCount = 0;
+  if (existsSync(stamp)) n = countMerges(shell, readFileSync(stamp, 'utf8').trim());
+  mkdirSync('.scratch', { recursive: true });
+  writeFileSync(stamp, head + '\n');
+  return n;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches });
+  for (const line of lines) console.log(line);
+  if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
+}

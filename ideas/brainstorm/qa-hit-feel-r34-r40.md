@@ -1,6 +1,6 @@
 ---
 status: idea
-triaged: real (large, subjective feel; most items done, 3 small leftovers, needs human real-time look)
+triaged: owner-look (renderer side done and verified against main 2026-11-29; only a human real-time look remains)
 added: 2026-11-14
 ---
 
@@ -104,3 +104,40 @@ Screenshots: ~/claudetmp/qa-r40/s/hit-{2,4,6,8,13}.png (Pax vs Rokcore on lava),
 - Done per Progress notes: streaks, hit-stop, recoil, lunge, shake, pop merge, ghost bar, chip depth. Open: (a) attacker-displacement assertion in tests/e2e/hit-feel-capture.spec.ts (no lunge check there yet), (b) FIGHT! text under the super effect, (c) ember/shard hit layer (art/feel).
 - (a) is small, a builder task (e2e via the router); (b) and (c) need a real-time look and art-director sign-off.
 - Keep in brainstorm until a human confirms real-time feel; split (a) into its own idea if wanted.
+
+## Verification against src (2026-11-28, hit-feel-check agent)
+
+Already met, no code change needed:
+- Plain-hit number size: plain hits show only the fx pop (`POP_SIZE` in hit-feel.ts = 38/44/52 px by strength, punching in at 1.6x); the 38 px HUD number (`hud-numbers.ts`, 28 px when scaled) only shows for supers, scaled hits and reduced motion. The "still 38 px" note is the HUD number; a plain light hit is at least 38 px and pinned by `hit-feel.test.ts` (`popSize(0) >= 38`).
+- r37 melee-range placement: `tests/e2e/hit-feel-capture.spec.ts` places both fighters at $GAP (default 160, fallbacks 120/90/70/55) without overlap, fires one strike and captures ticks 0,1,2,4,8,16.
+- r40 attacker-displacement assertion: the same spec already asserts the attacker's drawn x lunges toward the foe over `LUNGE_TICKS` (at least 4 px, never backwards) and that the defender recoils at least 10 px monotonically. So triage item (a) is done.
+- r39 items 4-6 (smaller tinted core, attacker lunge, light-hit camera nudge): present in src per the 2026-11-14 progress notes and the unit tests.
+Still open: FIGHT! text under the super effect, ember/shard hit layer, human real-time look.
+
+## Screenshot check (2026-11-28, headless real game)
+
+Setup: dev server on port 5417, headless Chromium via `.scratch/fight-text/shot.mjs`, `?hero=fiara&foe=rokcore&manual=1&seed=7`,
+`__TTE__.arena.setMeter(0, 1000)`, stepped to tick 90, then `step(1, [1<<13, 0])` (the super command bit) and one screenshot per
+tick 88-101 (`.scratch/fight-text/t88.png` .. `t101.png`; the sim is stepped one tick per frame, so the numbers are +1 vs the plan).
+
+Result: FIGHT! is NOT covered or drawn under the super effect. Ticks 88-91 show FIGHT! clean (t91 is the cast tick, the burst has
+not drawn yet). From t92 FIGHT! is gone and the PHOENIX RISE cut-in band (y 120-260) plus the burst shows alone, and no FIGHT!
+text appears again through t101. That is the designed behaviour: `fightYields` (qa-r43) drops the FIGHT! banner when a super cuts in,
+pinned by `src/game/hud/banner-lanes.test.ts`. The "FIGHT! text under the super effect" item is therefore closed; no code change.
+Still open here: ember/shard hit layer, human real-time look.
+
+### Progress (2026-11-29, defender debris)
+
+Ember/shard hit layer done (presentation only): on every non-reduced hit the VICTIM sheds 2/4/6/8 pieces of its own element (fire embers rise, water droplets fall, earth rock chips drop, air wisps hang, void violet shards) thrown along the blow, under the attacker's contact mark. Pure maths `src/game/fx/hit-debris.ts` (fixed direction table, no RNG), Graphics layer `hit-debris-view.ts`, `FxSink.debris` called from `EventFx` with the victim's element; none under reduced motion; held while paused. Unit tests `hit-debris.test.ts`. Shot via `headless-fixed-tick-shots.spec.ts` (moved from the deleted hit-burst spec; its light-hit case, 140 px gap too far, was dropped, not carried over) (lavax vs fiara, `.scratch/hit-debris/`). Still open: (a) attacker-displacement assertion in hit-feel-capture, (b) FIGHT! under the super effect, human real-time look. Stays in brainstorm.
+
+## Open list (2026-11-29, owner-look)
+
+Renderer side is done: streaks, hit-stop, recoil, lunge, shake, pop merge, ghost bar, chip depth, ember/shard debris, FIGHT! yielding to supers, and the attacker-displacement assertion (`tests/e2e/hit-feel-capture.spec.ts`). The old "attacker does not move / attacker-displacement" item is stale and dropped (lunge is implemented and asserted).
+
+Only open item: an owner look at real-time plain-hit feel in a live headless-free session (SwiftShader frame times hide the 40-120 ms hold, so stills cannot judge it). Kept here as owner-look; close it when the owner signs off.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: owner look at real-time plain-hit feel (renderer side is done).

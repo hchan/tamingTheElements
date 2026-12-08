@@ -3,7 +3,7 @@ import { SimEventKind, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import {
   BLOCKED_LINE, BUFF_WORDS, MAX_PARTICLES, PARTICLES_PER_PATCH, REDUCED_TELEGRAPH_ALPHA, STAGE_NAMES, SWAP_FLOOR, SWAP_TICKS, TerrainFx,
-  badgeText, changedLine, enteredLine, glowAlpha, chipCentreX, chipOwner, inPatch, nextBackdropAlpha, particle, patchAlpha, progress, swapLine, type Particle, type TerrainSink,
+  badgeText, changedLine, enteredLine, glowAlpha, chipLayout, CHIP_ICON, chipCentreX, chipOwner, inPatch, nextBackdropAlpha, particle, patchAlpha, progress, swapLine, type Particle, type TerrainSink,
 } from './terrain-fx';
 
 let seq = 0;
@@ -232,5 +232,19 @@ describe('chipOwner (qa-r112)', () => {
     expect(chipOwner(r, 3, 1200)).toBe(2);
     expect(chipOwner([0, 0, 100, 10, 1180, 0, 100, 10], 2, 640)).toBe(0);
     expect(chipOwner(r, 0, 640)).toBe(-1);
+  });
+});
+
+describe('chipLayout (chip element icon)', () => {
+  it('grows the plate by the icon slot and keeps the icon left of the label', () => {
+    const l = chipLayout(80, 30);
+    expect(l.w).toBe(80 + CHIP_ICON + 8);
+    expect(l.iconDx + CHIP_ICON / 2).toBeLessThanOrEqual(l.textDx - 80 / 2);
+    expect(l.iconDx - CHIP_ICON / 2).toBeGreaterThan(-l.w / 2);
+    expect(l.textDx + 80 / 2).toBe(l.w / 2);
+  });
+  it('is as tall as the label, or the icon plus 4 when the label is shorter', () => {
+    expect(chipLayout(60, 40)).toMatchObject({ h: 40, textLift: 0 });
+    expect(chipLayout(60, 20)).toMatchObject({ h: CHIP_ICON + 4, textLift: (CHIP_ICON + 4 - 20) / 2 });
   });
 });

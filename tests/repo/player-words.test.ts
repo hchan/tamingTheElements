@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Read as text (like the other repo tests): the UI modules need the DOM lib, which the node project does not have.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const read = (f: string): string => readFileSync(resolve(root, f), 'utf8');
 const FORBIDDEN = /classic|arcade|ruleset|capture/i;
 
@@ -40,5 +40,15 @@ describe('words a first-time player must not see', () => {
   it('key binding labels', () => {
     const labels = block(read('src/game/platform/input/bindings.ts'), 'export const ACTION_LABELS', '};');
     expect(strings(labels).filter((l) => FORBIDDEN.test(l))).toEqual([]);
+  });
+
+  it('tester panel option labels and heading', () => {
+    const src = read('src/ui/tester/panel-options.ts');
+    const defs = block(src, 'export const ARCADE_OPTION_DEFS', '];');
+    const labels = [...defs.matchAll(/label: '([^']*)'/g)].map((m) => m[1] as string);
+    expect(labels).toHaveLength(2);
+    expect(labels.filter((l) => FORBIDDEN.test(l))).toEqual([]);
+    const heading = [...src.matchAll(/el\('legend', 'heading', '([^']*)'\)/g)].map((m) => m[1] as string);
+    expect(heading.filter((l) => FORBIDDEN.test(l))).toEqual([]);
   });
 });

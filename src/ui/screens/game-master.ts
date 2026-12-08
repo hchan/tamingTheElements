@@ -12,13 +12,14 @@ import {
   DEFAULT_GARRISON_SORT_ORDER,
   metaIdSource,
   migrate,
+  newLadderRecord,
   seedSfc32,
   type Sfc32,
-  type SaveV1,
+  type SaveV2,
 } from '@core/menu-index';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import type { SaveStore } from '../../game/platform/storage/save-store';
-import { el } from '../dom';
+import { el, menuButton, statusEl } from '../dom';
 import type { Screen } from './screen';
 
 export type Preset = 2 | 3 | 4 | 'complete';
@@ -33,24 +34,24 @@ function nameOf(id: CharacterId): string {
 }
 
 /** Pure: builds a v1 save like legacy chapterHelper (5 random characters at cap-1) or chapterComplete (all at cap). */
-export function buildPreset(preset: Preset, meta: Sfc32, now: number): SaveV1 {
+export function buildPreset(preset: Preset, meta: Sfc32, now: number): SaveV2 {
   const ids = metaIdSource(meta);
   const chapter = preset === 'complete' ? 4 : preset;
-  const entry = (characterName: string, experience: number): SaveV1['garrison'][number] => ({
+  const entry = (characterName: string, experience: number): SaveV2['garrison'][number] => ({
     id: ids.next(),
     experience,
     characterName,
     createdTime: now,
     lastModifiedTime: now,
   });
-  const garrison: SaveV1['garrison'] = [];
+  const garrison: SaveV2['garrison'] = [];
   if (preset === 'complete') {
     for (const c of LEGACY_CHARACTERS) garrison.push(entry(nameOf(c.id), maxXp(4)));
   } else {
     for (let i = 0; i < 5; i++) garrison.push(entry(nameOf(meta.pick(LEGACY_CHARACTERS).id), maxXp(chapter) - 1));
   }
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     savedAt: now,
     chapter,
     garrisonSortOrder: DEFAULT_GARRISON_SORT_ORDER,
@@ -58,12 +59,14 @@ export function buildPreset(preset: Preset, meta: Sfc32, now: number): SaveV1 {
     displaySettings: DEFAULT_DISPLAY_SCALE,
     garrison,
     createdTime: now,
+    ladder: newLadderRecord(),
+    tourClears: 0,
     lastModifiedTime: now,
   };
 }
 
 /** Pure: parses and validates editor text; empty text means "clear the save". */
-export function parseEditorText(text: string): { ok: true; save: SaveV1 | null } | { ok: false; message: string } {
+export function parseEditorText(text: string): { ok: true; save: SaveV2 | null } | { ok: false; message: string } {
   const trimmed = text.trim();
   if (trimmed === '') return { ok: true, save: null };
   let raw: unknown;
@@ -84,6 +87,91 @@ async function readStored(store: SaveStore): Promise<string> {
   return r.ok ? r.value : '';
 }
 
+interface Editor {
+  area: HTMLTextAreaElement;
+  status: HTMLElement;
+  /** Marks the editor text as edited or replaced, so a slow first read (IndexedDB) cannot overwrite it. */
+  touch(): void;
+}
+
+function buildEditor(store: SaveStore): Editor {
+  const area = el('textarea');
+  area.id = 'gameMasterTextArea';
+  area.setAttribute('aria-label', 'Save JSON');
+  area.rows = 24;
+  area.cols = 80;
+  /** Set once the editor text is edited or replaced, so a slow first read (IndexedDB) cannot overwrite it. */
+  let touched = false;
+  area.addEventListener('input', () => {
+    touched = true;
+  });
+  // fill() focuses before inserting; a read resolving in between would move the caret to the end.
+  area.addEventListener('focus', () => {
+    touched = true;
+  });
+  void readStored(store).then((t) => {
+    if (!touched) area.value = t;
+  });
+  const status = statusEl('div', 'settingsStatus');
+  return {
+    area,
+    status,
+    touch() {
+      touched = true;
+    },
+  };
+}
+
+/** Resolves once stored; the status line is set only after the write, so tests can wait on it. */
+async function writeSave(store: SaveStore, status: HTMLElement, save: SaveV2 | null, done: string): Promise<void> {
+  if (save === null) {
+    await store.clear();
+    status.textContent = done;
+    return;
+  }
+  const r = await store.save(save);
+  status.textContent = r.ok ? done : `Could not write the save: ${JSON.stringify(r.error)}`;
+}
+
+function buildButtons(store: SaveStore, ed: Editor): HTMLElement[] {
+  const { area, status } = ed;
+  const write = (save: SaveV2 | null, done: string): Promise<void> => writeSave(store, status, save, done);
+  const buttons: HTMLElement[] = [
+    menuButton('Apply JSON', () => {
+      const r = parseEditorText(area.value);
+      if (!r.ok) {
+        status.textContent = r.message;
+        return;
+      }
+      void write(r.save, r.save === null ? 'Save cleared.' : 'Save written.');
+    }),
+    menuButton('Reload', () => {
+      void readStored(store).then((t) => {
+        area.value = t;
+        status.textContent = 'Reloaded.';
+      });
+    }),
+    menuButton('Clear', () => {
+      ed.touch();
+      area.value = '';
+      void write(null, 'Save cleared.');
+    }),
+  ];
+  for (const p of PRESETS) {
+    const label = p === 'complete' ? 'Chapter complete' : `Chapter ${String(p)}`;
+    buttons.push(
+      menuButton(label, () => {
+        const now = Date.now();
+        const save = buildPreset(p, seedSfc32(now >>> 0, 'meta'), now);
+        ed.touch();
+        area.value = JSON.stringify(save, undefined, 2);
+        void write(save, `${label} preset written.`);
+      }),
+    );
+  }
+  return buttons;
+}
+
 /** Writes go through the SaveStore, so IndexedDB (the source of truth) and the localStorage mirror both change. */
 export function gameMasterScreen(store: SaveStore = createSaveStore(() => Date.now())): Screen {
   let node: HTMLElement | null = null;
@@ -91,75 +179,10 @@ export function gameMasterScreen(store: SaveStore = createSaveStore(() => Date.n
     mount(container) {
       node = el('div', 'menuPage');
       node.append(el('h1', 'heading', 'Game Master'));
-      const area = el('textarea');
-      area.id = 'gameMasterTextArea';
-      area.setAttribute('aria-label', 'Save JSON');
-      area.rows = 24;
-      area.cols = 80;
-      /** Set once the editor text is edited or replaced, so a slow first read (IndexedDB) cannot overwrite it. */
-      let touched = false;
-      area.addEventListener('input', () => {
-        touched = true;
-      });
-      void readStored(store).then((t) => {
-        if (!touched) area.value = t;
-      });
-      const status = el('div', 'settingsStatus');
-      status.setAttribute('role', 'status');
-
-      /** Resolves once stored; the status line is set only after the write, so tests can wait on it. */
-      const write = async (save: SaveV1 | null, done: string): Promise<void> => {
-        if (save === null) {
-          await store.clear();
-          status.textContent = done;
-          return;
-        }
-        const r = await store.save(save);
-        status.textContent = r.ok ? done : `Could not write the save: ${JSON.stringify(r.error)}`;
-      };
-      const button = (label: string, onClick: () => void): HTMLButtonElement => {
-        const b = el('button', 'menuButton', label);
-        b.type = 'button';
-        b.addEventListener('click', onClick);
-        return b;
-      };
-
-      const buttons: HTMLElement[] = [
-        button('Apply JSON', () => {
-          const r = parseEditorText(area.value);
-          if (!r.ok) {
-            status.textContent = r.message;
-            return;
-          }
-          void write(r.save, r.save === null ? 'Save cleared.' : 'Save written.');
-        }),
-        button('Reload', () => {
-          void readStored(store).then((t) => {
-            area.value = t;
-            status.textContent = 'Reloaded.';
-          });
-        }),
-        button('Clear', () => {
-          touched = true;
-          area.value = '';
-          void write(null, 'Save cleared.');
-        }),
-      ];
-      for (const p of PRESETS) {
-        const label = p === 'complete' ? 'Chapter complete' : `Chapter ${String(p)}`;
-        buttons.push(
-          button(label, () => {
-            const now = Date.now();
-            const save = buildPreset(p, seedSfc32(now >>> 0, 'meta'), now);
-            touched = true;
-            area.value = JSON.stringify(save, undefined, 2);
-            void write(save, `${label} preset written.`);
-          }),
-        );
-      }
+      const ed = buildEditor(store);
       const back = el('a', 'menuButton', 'Back');
       back.href = '#main';
-      node.append(area, el('div'), ...buttons, back, status);
+      node.append(ed.area, el('div'), ...buildButtons(store, ed), back, ed.status);
       container.append(node);
     },
     unmount() {

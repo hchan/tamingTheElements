@@ -1,3 +1,4 @@
+import { TICK_MS } from '@core/index';
 import { lungeStretch, settlePose } from '../fx/ability-smooth';
 import type { Pose } from './pose-math';
 
@@ -6,8 +7,10 @@ const SQUEEZE_MS = 260;
 const SQUEEZE_SX = 0.12;
 const SQUEEZE_SY = 0.06;
 const SQUEEZE_PULL_PX = 4;
-/** The sim tick length used to turn drawn px per frame into px per tick. */
-const TICK_MS = 20;
+/** Attacker nudge on a landed plain hit (qa-r39 item 5): a short forward push with a slight stretch (estimate). */
+export const STRIKE_MS = 120;
+export const STRIKE_PUSH_PX = 4;
+const STRIKE_SX = 0.06;
 
 /** One character's ability-smoothing inputs (reused by the caller; times on the VFX clock `fxMs`). */
 export interface MotionInput {
@@ -17,6 +20,9 @@ export interface MotionInput {
   lunging: boolean;
   squeezeAt: number;
   squeezeDir: number;
+  /** VFX-clock ms of the attacker's last landed hit and the side it faces (+1 right, -1 left). */
+  strikeAt: number;
+  strikeDir: number;
 }
 
 /**
@@ -50,6 +56,12 @@ export function abilityMotion(p: Pose, m: MotionInput, ddx: number, ddy: number,
     p.sx *= 1 - SQUEEZE_SX * bell;
     p.sy *= 1 + SQUEEZE_SY * bell;
     p.ox += m.squeezeDir * SQUEEZE_PULL_PX * bell;
+  }
+  const hAge = m.fxMs - m.strikeAt;
+  if (hAge >= 0 && hAge < STRIKE_MS && !m.reduced) {
+    const bell = Math.sin((Math.PI * hAge) / STRIKE_MS);
+    p.sx *= 1 + STRIKE_SX * bell;
+    p.ox += m.strikeDir * STRIKE_PUSH_PX * bell;
   }
   return trail;
 }

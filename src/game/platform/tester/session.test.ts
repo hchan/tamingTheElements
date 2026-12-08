@@ -3,7 +3,7 @@ import { DEFAULT_SIM_FLAGS } from '@core/index';
 import { SAVE_KEY, createMemoryStorage, type SaveStore } from '../storage/save-store';
 import { DEFAULT_TESTER_OPTIONS, FULL_CHEAT_OPTIONS, TESTER_STORAGE_KEY, TesterSession, createTesterStore, parsePersisted } from './session';
 
-const emptySave = { schemaVersion: 1 as const, savedAt: 1, chapter: 1, garrisonSortOrder: 1, difficulty: 1, displaySettings: 1, garrison: [] };
+const emptySave = { schemaVersion: 2 as const, savedAt: 1, chapter: 1, garrisonSortOrder: 1, difficulty: 1, displaySettings: 1, garrison: [], ladder: { season: "", rating: 1500, wins: 0, losses: 0 }, tourClears: 0 };
 
 const mk = (): { session: TesterSession; real: ReturnType<typeof createMemoryStorage>; tab: ReturnType<typeof createMemoryStorage> } => {
   const real = createMemoryStorage({ [SAVE_KEY]: JSON.stringify(emptySave) });
@@ -93,7 +93,7 @@ describe('TesterSession', () => {
     });
     session.enable();
     const off = session.attachArena({ cheat: () => undefined, bench: () => [] });
-    expect(session.arena).toBeDefined();
+    expect(session.arena?.bench()).toEqual([]);
     off();
     expect(session.arena).toBeUndefined();
     expect(n).toBeGreaterThanOrEqual(3);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LIMITS, decide, macEligible, type Ask, type History, type LastRun, type PcView, type Step } from '../../tools/ci/pc-decide';
+import { DEFAULT_LIMITS, PC_SHORT_HOLD_MAX_SEC, decide, macEligible, type Ask, type History, type LastRun, type PcView, type Step } from '../../tools/ci/pc-decide';
 
 const L = DEFAULT_LIMITS;
 const ask = (o: Partial<Ask> = {}): Ask => ({ kind: 'smoke', tests: 20, lane: 'short', laneForced: false, pc: false, detach: false, policy: 'mac', allowMac: false, ...o });
@@ -17,18 +17,23 @@ describe('probe-state table', () => {
   it.each<[string, Ask, PcView, number, number, string]>([
     ['up -> pc short', ask(), live(), 0, 0, 'pc short'],
     ['up, full ask -> pc full', ask({ kind: 'run', lane: 'full', tests: 300 }), live(), 0, 0, 'pc full'],
-    ['down, short -> mac', ask(), down, 1, 0, 'mac'],
+    ['down, short -> fail 94', ask(), down, 1, 0, 'fail 94'],
     ['down, full suite -> fail 94', ask({ kind: 'run', lane: 'full', tests: 300 }), down, 1, 0, 'fail 94'],
     ['down, flake -> fail 94', ask({ kind: 'flake' }), down, 1, 0, 'fail 94'],
     ['down, --pc -> fail 94', ask({ pc: true }), down, 1, 0, 'fail 94'],
     ['down, --pc-detach -> fail 94', ask({ detach: true }), down, 1, 0, 'fail 94'],
     ['down, 151 tests -> fail 94', ask({ tests: 151 }), down, 1, 0, 'fail 94'],
-    ['down, 150 tests -> mac', ask({ tests: 150 }), down, 1, 0, 'mac'],
+    ['down, 150 tests -> fail 94', ask({ tests: 150 }), down, 1, 0, 'fail 94'],
     ['down, unknown count -> fail 94', ask({ tests: undefined }), down, 1, 0, 'fail 94'],
     ['down, policy fail -> fail 94', ask({ policy: 'fail' }), down, 1, 0, 'fail 94'],
     ['down, policy wait -> wait', ask({ policy: 'wait' }), down, 1, 0, 'wait'],
     ['down, policy wait, cap reached -> fail 94', ask({ policy: 'wait' }), down, 1, 1800, 'fail 94'],
     ['down, allowMac lifts limit -> mac', ask({ kind: 'flake', allowMac: true }), down, 1, 0, 'mac'],
+    ['down, pcOnly short -> wait, never mac', ask({ pcOnly: true }), down, 1, 0, 'wait'],
+    ['down, pcOnly, wait cap reached -> fail 94', ask({ pcOnly: true }), down, 1, 1800, 'fail 94'],
+    ['down, pcOnly beats allowMac -> wait', ask({ pcOnly: true, allowMac: true, kind: 'flake' }), down, 1, 0, 'wait'],
+    ['frames stall, pcOnly short -> fail 96', ask({ pcOnly: true }), frames, 1, 0, 'fail 96'],
+    ['busy over 10 min, pcOnly -> pc queue, no mac', ask({ pcOnly: true }), busy, 1, 600, 'pc short'],
     ['busy under 10 min -> wait', ask(), busy, 1, 599, 'wait'],
     ['busy over 10 min, short -> mac', ask(), busy, 1, 600, 'mac'],
     ['busy, full suite queues on the PC', ask({ kind: 'run', lane: 'full', tests: 300 }), busy, 1, 900, 'pc full'],
@@ -46,7 +51,9 @@ describe('probe-state table', () => {
     const spill = live({ lanes: { short: 'busy', full: 'idle', unit: 'idle' } });
     expect(kind(decide(ask(), spill, none, 1, 0))).toBe('pc full');
     expect(kind(decide(ask(), live({ lanes: { short: 'busy', full: 'idle', unit: 'idle' }, gpuJobs: 1 }), none, 1, 0))).toBe('pc short');
-    expect(kind(decide(ask(), live({ lanes: { short: 'busy', full: 'busy', unit: 'idle' } }), none, 1, 0))).toBe('pc short');
+    const both = live({ lanes: { short: 'busy', full: 'busy', unit: 'idle' } });
+    expect(kind(decide(ask(), both, none, 1, 0))).toBe('wait'); // router-hold-short-lane-at-high-load: a full run holds the PC
+    expect(kind(decide(ask(), both, none, 1, PC_SHORT_HOLD_MAX_SEC))).toBe('pc short');
     expect(kind(decide(ask({ laneForced: true }), spill, none, 1, 0))).toBe('pc short');
   });
 
@@ -57,17 +64,17 @@ describe('probe-state table', () => {
 
 describe('Mac load guard', () => {
   it('runs at load 14, waits above it, polls every 2 minutes', () => {
-    expect(kind(decide(ask(), down, none, 14, 0))).toBe('mac');
-    const w = decide(ask(), down, none, 14.1, 0);
+    expect(kind(decide(ask({ allowMac: true }), down, none, 14, 0))).toBe('mac');
+    const w = decide(ask({ allowMac: true }), down, none, 14.1, 0);
     expect(w).toMatchObject({ do: 'wait', sec: 120 });
   });
   it('gives up with exit 89 after 900 s', () => {
-    expect(decide(ask(), down, none, 20, 800)).toMatchObject({ do: 'wait', sec: 100 });
-    expect(decide(ask(), down, none, 20, 900)).toMatchObject({ do: 'fail', code: 89 });
+    expect(decide(ask({ allowMac: true }), down, none, 20, 800)).toMatchObject({ do: 'wait', sec: 100 });
+    expect(decide(ask({ allowMac: true }), down, none, 20, 900)).toMatchObject({ do: 'fail', code: 89 });
   });
   it('the guard also applies after a PC exit', () => {
-    expect(kind(decide(ask(), down, after(pcExit(94)), 20, 0))).toBe('wait');
-    expect(kind(decide(ask(), down, after(pcExit(94)), 3, 0))).toBe('mac');
+    expect(kind(decide(ask({ allowMac: true }), down, after(pcExit(94)), 20, 0))).toBe('wait');
+    expect(kind(decide(ask({ allowMac: true }), down, after(pcExit(94)), 3, 0))).toBe('mac');
   });
   it('a busy PC fallback counts the guard wait from the end of the busy wait', () => {
     expect(kind(decide(ask(), busy, none, 20, 600))).toBe('wait');
@@ -86,7 +93,7 @@ describe('after-PC-exit table', () => {
     ['93 lost, PC down -> mac', pcExit(93), down, 'mac'],
     ['93 memory guard final', pcExit(93, { stage: 'memory' }), live(), 'fail 93'],
     ['255 -> attach', pcExit(255), live(), 'attach'],
-    ['94 -> mac', pcExit(94), down, 'mac'],
+    ['94 -> fail 94 (no Mac)', pcExit(94), down, 'fail 94'],
     ['95 -> mac', pcExit(95), busy, 'mac'],
     ['96 -> mac', pcExit(96), frames, 'mac'],
     ['92 -> retry pc', pcExit(92), live(), 'pc short'],

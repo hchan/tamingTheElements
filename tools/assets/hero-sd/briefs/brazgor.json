@@ -1,0 +1,1672 @@
+{
+ "hero": "brazgor",
+ "version": 3,
+ "canvas": [
+  1024,
+  1024
+ ],
+ "bg": "#808080",
+ "feet_y": 932,
+ "seedBase": 7200,
+ "initBlur": 5,
+ "layers": [
+  {
+   "name": "tail",
+   "kind": "taper",
+   "pts": [
+    [
+     222,
+     402
+    ],
+    [
+     184,
+     418
+    ],
+    [
+     150,
+     462
+    ],
+    [
+     128,
+     530
+    ],
+    [
+     122,
+     600
+    ],
+    [
+     130,
+     650
+    ]
+   ],
+   "w0": 30,
+   "w1": 14,
+   "color": "#2a2a2e",
+   "z": 100,
+   "bulge": 20
+  },
+  {
+   "name": "tail",
+   "kind": "ellipse",
+   "c": [
+    128,
+    690
+   ],
+   "rx": 24,
+   "ry": 46,
+   "rot": -8,
+   "color": "#2a2320",
+   "z": 100,
+   "bulge": 20,
+   "lineLevel": 120
+  },
+  {
+   "name": "leg_hind_far",
+   "kind": "poly",
+   "smooth": 2,
+   "pts": [
+    [
+     350,
+     620
+    ],
+    [
+     420,
+     630
+    ],
+    [
+     430,
+     700
+    ],
+    [
+     418,
+     760
+    ],
+    [
+     412,
+     800
+    ],
+    [
+     414,
+     840
+    ],
+    [
+     422,
+     866
+    ],
+    [
+     368,
+     868
+    ],
+    [
+     372,
+     842
+    ],
+    [
+     370,
+     806
+    ],
+    [
+     360,
+     780
+    ],
+    [
+     350,
+     756
+    ],
+    [
+     346,
+     700
+    ]
+   ],
+   "color": "#202024",
+   "z": 95,
+   "bulge": 25
+  },
+  {
+   "name": "leg_hind_far",
+   "kind": "poly",
+   "smooth": 1,
+   "pts": [
+    [
+     366,
+     856
+    ],
+    [
+     422,
+     854
+    ],
+    [
+     428,
+     872
+    ],
+    [
+     430,
+     886
+    ],
+    [
+     362,
+     888
+    ],
+    [
+     360,
+     872
+    ]
+   ],
+   "color": "#121214",
+   "z": 96,
+   "bulge": 10,
+   "lineLevel": 150
+  },
+  {
+   "name": "leg_fore_far",
+   "kind": "poly",
+   "smooth": 2,
+   "pts": [
+    [
+     668,
+     640
+    ],
+    [
+     744,
+     640
+    ],
+    [
+     748,
+     720
+    ],
+    [
+     740,
+     800
+    ],
+    [
+     742,
+     832
+    ],
+    [
+     734,
+     872
+    ],
+    [
+     744,
+     890
+    ],
+    [
+     686,
+     890
+    ],
+    [
+     688,
+     860
+    ],
+    [
+     684,
+     830
+    ],
+    [
+     678,
+     800
+    ],
+    [
+     670,
+     720
+    ]
+   ],
+   "color": "#202024",
+   "z": 95,
+   "bulge": 25
+  },
+  {
+   "name": "leg_fore_far",
+   "kind": "poly",
+   "smooth": 1,
+   "pts": [
+    [
+     684,
+     880
+    ],
+    [
+     744,
+     878
+    ],
+    [
+     752,
+     898
+    ],
+    [
+     754,
+     914
+    ],
+    [
+     680,
+     916
+    ],
+    [
+     678,
+     898
+    ]
+   ],
+   "color": "#121214",
+   "z": 96,
+   "bulge": 10,
+   "lineLevel": 150
+  },
+  {
+   "name": "horn_far",
+   "kind": "taper",
+   "pts": [
+    [
+     876,
+     470
+    ],
+    [
+     910,
+     452
+    ],
+    [
+     938,
+     425
+    ],
+    [
+     952,
+     390
+    ],
+    [
+     954,
+     352
+    ]
+   ],
+   "w0": 46,
+   "w1": 14,
+   "bands": [
+    0.3,
+    0.62
+   ],
+   "color": "#3e3e45",
+   "z": 110,
+   "bulge": 20
+  },
+  {
+   "name": "torso",
+   "kind": "poly",
+   "smooth": 3,
+   "pts": [
+    [
+     232,
+     398
+    ],
+    [
+     254,
+     370
+    ],
+    [
+     292,
+     356
+    ],
+    [
+     340,
+     352
+    ],
+    [
+     400,
+     308
+    ],
+    [
+     456,
+     252
+    ],
+    [
+     520,
+     212
+    ],
+    [
+     608,
+     232
+    ],
+    [
+     682,
+     298
+    ],
+    [
+     722,
+     398
+    ],
+    [
+     738,
+     520
+    ],
+    [
+     728,
+     640
+    ],
+    [
+     694,
+     722
+    ],
+    [
+     600,
+     744
+    ],
+    [
+     480,
+     734
+    ],
+    [
+     378,
+     708
+    ],
+    [
+     298,
+     690
+    ],
+    [
+     244,
+     640
+    ],
+    [
+     205,
+     560
+    ],
+    [
+     196,
+     470
+    ]
+   ],
+   "color": "#3a3a40",
+   "z": 150,
+   "bulge": 70
+  },
+  {
+   "name": "leg_hind_near",
+   "kind": "poly",
+   "smooth": 2,
+   "pts": [
+    [
+     205,
+     468
+    ],
+    [
+     275,
+     448
+    ],
+    [
+     326,
+     492
+    ],
+    [
+     346,
+     580
+    ],
+    [
+     338,
+     650
+    ],
+    [
+     316,
+     712
+    ],
+    [
+     302,
+     752
+    ],
+    [
+     300,
+     800
+    ],
+    [
+     304,
+     836
+    ],
+    [
+     314,
+     866
+    ],
+    [
+     250,
+     870
+    ],
+    [
+     246,
+     850
+    ],
+    [
+     238,
+     826
+    ],
+    [
+     236,
+     790
+    ],
+    [
+     226,
+     760
+    ],
+    [
+     212,
+     744
+    ],
+    [
+     214,
+     712
+    ],
+    [
+     204,
+     660
+    ],
+    [
+     196,
+     600
+    ],
+    [
+     196,
+     520
+    ]
+   ],
+   "color": "#34343a",
+   "z": 175,
+   "bulge": 45,
+   "lineLevel": 60
+  },
+  {
+   "name": "leg_hind_near",
+   "kind": "poly",
+   "smooth": 1,
+   "pts": [
+    [
+     248,
+     862
+    ],
+    [
+     318,
+     860
+    ],
+    [
+     328,
+     882
+    ],
+    [
+     330,
+     898
+    ],
+    [
+     242,
+     900
+    ],
+    [
+     240,
+     880
+    ]
+   ],
+   "color": "#151517",
+   "z": 176,
+   "bulge": 10,
+   "lineLevel": 160
+  },
+  {
+   "name": "bellows",
+   "kind": "poly",
+   "smooth": 2,
+   "pts": [
+    [
+     372,
+     470
+    ],
+    [
+     410,
+     462
+    ],
+    [
+     452,
+     476
+    ],
+    [
+     484,
+     500
+    ],
+    [
+     496,
+     520
+    ],
+    [
+     484,
+     540
+    ],
+    [
+     452,
+     562
+    ],
+    [
+     410,
+     576
+    ],
+    [
+     372,
+     570
+    ],
+    [
+     352,
+     545
+    ],
+    [
+     348,
+     505
+    ],
+    [
+     358,
+     482
+    ]
+   ],
+   "color": "#3b261c",
+   "z": 178,
+   "bulge": 25,
+   "lineLevel": 70
+  },
+  {
+   "name": "neck",
+   "kind": "poly",
+   "smooth": 3,
+   "pts": [
+    [
+     560,
+     235
+    ],
+    [
+     650,
+     262
+    ],
+    [
+     732,
+     325
+    ],
+    [
+     790,
+     405
+    ],
+    [
+     820,
+     470
+    ],
+    [
+     800,
+     560
+    ],
+    [
+     785,
+     650
+    ],
+    [
+     758,
+     722
+    ],
+    [
+     712,
+     762
+    ],
+    [
+     668,
+     742
+    ],
+    [
+     640,
+     680
+    ],
+    [
+     612,
+     560
+    ],
+    [
+     582,
+     420
+    ]
+   ],
+   "color": "#3a3a40",
+   "z": 182,
+   "bulge": 50,
+   "lineLevel": 50
+  },
+  {
+   "name": "grate",
+   "kind": "poly",
+   "smooth": 2,
+   "pts": [
+    [
+     640,
+     640
+    ],
+    [
+     652,
+     606
+    ],
+    [
+     690,
+     588
+    ],
+    [
+     728,
+     606
+    ],
+    [
+     742,
+     640
+    ],
+    [
+     742,
+     736
+    ],
+    [
+     640,
+     738
+    ]
+   ],
+   "color": "#ff7a18",
+   "z": 176,
+   "bulge": 5,
+   "lineLevel": 220
+  },
+  {
+   "name": "leg_fore_near",
+   "kind": "poly",
+   "smooth": 2,
+   "pts": [
+    [
+     500,
+     470
+    ],
+    [
+     590,
+     440
+    ],
+    [
+     652,
+     498
+    ],
+    [
+     664,
+     560
+    ],
+    [
+     652,
+     640
+    ],
+    [
+     640,
+     700
+    ],
+    [
+     630,
+     744
+    ],
+    [
+     634,
+     772
+    ],
+    [
+     624,
+     800
+    ],
+    [
+     624,
+     840
+    ],
+    [
+     630,
+     868
+    ],
+    [
+     622,
+     884
+    ],
+    [
+     548,
+     886
+    ],
+    [
+     546,
+     866
+    ],
+    [
+     540,
+     846
+    ],
+    [
+     544,
+     812
+    ],
+    [
+     540,
+     786
+    ],
+    [
+     532,
+     764
+    ],
+    [
+     528,
+     730
+    ],
+    [
+     516,
+     700
+    ],
+    [
+     500,
+     660
+    ],
+    [
+     494,
+     600
+    ],
+    [
+     492,
+     530
+    ]
+   ],
+   "color": "#34343a",
+   "z": 195,
+   "bulge": 45,
+   "lineLevel": 60
+  },
+  {
+   "name": "leg_fore_near",
+   "kind": "poly",
+   "smooth": 1,
+   "pts": [
+    [
+     540,
+     874
+    ],
+    [
+     616,
+     872
+    ],
+    [
+     628,
+     904
+    ],
+    [
+     630,
+     930
+    ],
+    [
+     532,
+     934
+    ],
+    [
+     530,
+     904
+    ]
+   ],
+   "color": "#151517",
+   "z": 196,
+   "bulge": 10,
+   "lineLevel": 160
+  },
+  {
+   "name": "ear_near",
+   "kind": "taper",
+   "pts": [
+    [
+     786,
+     540
+    ],
+    [
+     748,
+     548
+    ],
+    [
+     714,
+     566
+    ]
+   ],
+   "w0": 36,
+   "w1": 14,
+   "color": "#2e2e33",
+   "z": 212,
+   "bulge": 10
+  },
+  {
+   "name": "head",
+   "kind": "poly",
+   "smooth": 3,
+   "pts": [
+    [
+     776,
+     470
+    ],
+    [
+     840,
+     456
+    ],
+    [
+     902,
+     462
+    ],
+    [
+     934,
+     516
+    ],
+    [
+     950,
+     590
+    ],
+    [
+     958,
+     670
+    ],
+    [
+     954,
+     730
+    ],
+    [
+     930,
+     768
+    ],
+    [
+     884,
+     780
+    ],
+    [
+     836,
+     772
+    ],
+    [
+     808,
+     742
+    ],
+    [
+     790,
+     690
+    ],
+    [
+     772,
+     620
+    ],
+    [
+     766,
+     546
+    ]
+   ],
+   "color": "#3a3a40",
+   "z": 220,
+   "bulge": 40,
+   "lineLevel": 150
+  },
+  {
+   "name": "face_plate",
+   "kind": "poly",
+   "smooth": 2,
+   "pts": [
+    [
+     792,
+     486
+    ],
+    [
+     890,
+     478
+    ],
+    [
+     912,
+     530
+    ],
+    [
+     900,
+     590
+    ],
+    [
+     860,
+     606
+    ],
+    [
+     818,
+     600
+    ],
+    [
+     796,
+     560
+    ]
+   ],
+   "color": "#2a2a2e",
+   "z": 226,
+   "bulge": 15,
+   "lineLevel": 70
+  },
+  {
+   "name": "yoke",
+   "kind": "taper",
+   "pts": [
+    [
+     780,
+     484
+    ],
+    [
+     830,
+     470
+    ],
+    [
+     880,
+     476
+    ]
+   ],
+   "w0": 40,
+   "w1": 36,
+   "smooth": 2,
+   "color": "#1c1c1f",
+   "z": 230,
+   "bulge": 15,
+   "lineLevel": 170
+  },
+  {
+   "name": "horn_near",
+   "kind": "taper",
+   "pts": [
+    [
+     785,
+     480
+    ],
+    [
+     735,
+     470
+    ],
+    [
+     698,
+     438
+    ],
+    [
+     690,
+     392
+    ],
+    [
+     712,
+     356
+    ],
+    [
+     752,
+     336
+    ]
+   ],
+   "w0": 58,
+   "w1": 16,
+   "bands": [
+    0.28,
+    0.58
+   ],
+   "color": "#4a4a52",
+   "z": 232,
+   "bulge": 20
+  },
+  {
+   "name": "nose_ring",
+   "kind": "ring",
+   "c": [
+    888,
+    790
+   ],
+   "rx": 22,
+   "ry": 26,
+   "width": 9,
+   "color": "#8a6a2a",
+   "z": 240,
+   "bulge": 5,
+   "lineLevel": 200
+  }
+ ],
+ "lines": [
+  {
+   "layer": "grate",
+   "pts": [
+    [
+     657,
+     600
+    ],
+    [
+     657,
+     736
+    ]
+   ],
+   "smooth": 0,
+   "level": 230,
+   "width": 5,
+   "initColor": "#1c1c1f",
+   "initWidth": 8,
+   "initAlpha": 0.9
+  },
+  {
+   "layer": "grate",
+   "pts": [
+    [
+     674,
+     592
+    ],
+    [
+     674,
+     736
+    ]
+   ],
+   "smooth": 0,
+   "level": 230,
+   "width": 5,
+   "initColor": "#1c1c1f",
+   "initWidth": 8,
+   "initAlpha": 0.9
+  },
+  {
+   "layer": "grate",
+   "pts": [
+    [
+     691,
+     588
+    ],
+    [
+     691,
+     736
+    ]
+   ],
+   "smooth": 0,
+   "level": 230,
+   "width": 5,
+   "initColor": "#1c1c1f",
+   "initWidth": 8,
+   "initAlpha": 0.9
+  },
+  {
+   "layer": "grate",
+   "pts": [
+    [
+     708,
+     592
+    ],
+    [
+     708,
+     736
+    ]
+   ],
+   "smooth": 0,
+   "level": 230,
+   "width": 5,
+   "initColor": "#1c1c1f",
+   "initWidth": 8,
+   "initAlpha": 0.9
+  },
+  {
+   "layer": "grate",
+   "pts": [
+    [
+     725,
+     600
+    ],
+    [
+     725,
+     736
+    ]
+   ],
+   "smooth": 0,
+   "level": 230,
+   "width": 5,
+   "initColor": "#1c1c1f",
+   "initWidth": 8,
+   "initAlpha": 0.9
+  },
+  {
+   "layer": "bellows",
+   "pts": [
+    [
+     482,
+     512
+    ],
+    [
+     424,
+     484
+    ],
+    [
+     366,
+     482
+    ]
+   ],
+   "level": 110,
+   "width": 3,
+   "initColor": "#24160f",
+   "initWidth": 4,
+   "initAlpha": 0.7
+  },
+  {
+   "layer": "bellows",
+   "pts": [
+    [
+     486,
+     520
+    ],
+    [
+     420,
+     520
+    ],
+    [
+     352,
+     522
+    ]
+   ],
+   "level": 110,
+   "width": 3,
+   "initColor": "#24160f",
+   "initWidth": 4,
+   "initAlpha": 0.7
+  },
+  {
+   "layer": "bellows",
+   "pts": [
+    [
+     482,
+     528
+    ],
+    [
+     424,
+     554
+    ],
+    [
+     366,
+     560
+    ]
+   ],
+   "level": 110,
+   "width": 3,
+   "initColor": "#24160f",
+   "initWidth": 4,
+   "initAlpha": 0.7
+  },
+  {
+   "layer": "torso",
+   "pts": [
+    [
+     300,
+     420
+    ],
+    [
+     400,
+     330
+    ],
+    [
+     520,
+     280
+    ],
+    [
+     630,
+     310
+    ]
+   ],
+   "level": 90,
+   "width": 3,
+   "initColor": "#1c1c1f",
+   "initWidth": 4,
+   "initAlpha": 0.5
+  },
+  {
+   "layer": [
+    "torso",
+    "neck"
+   ],
+   "pts": [
+    [
+     470,
+     300
+    ],
+    [
+     560,
+     262
+    ],
+    [
+     650,
+     300
+    ],
+    [
+     700,
+     360
+    ]
+   ],
+   "level": 90,
+   "width": 3,
+   "initColor": "#1c1c1f",
+   "initWidth": 4,
+   "initAlpha": 0.5
+  },
+  {
+   "layer": "torso",
+   "pts": [
+    [
+     260,
+     520
+    ],
+    [
+     300,
+     600
+    ],
+    [
+     330,
+     660
+    ]
+   ],
+   "level": 100,
+   "width": 3,
+   "initColor": "#1c1c1f",
+   "initWidth": 4,
+   "initAlpha": 0.5
+  },
+  {
+   "layer": [
+    "face_plate",
+    "head"
+   ],
+   "pts": [
+    [
+     786,
+     556
+    ],
+    [
+     810,
+     563
+    ]
+   ],
+   "smooth": 0,
+   "level": 200,
+   "width": 5
+  },
+  {
+   "layer": [
+    "face_plate",
+    "head"
+   ],
+   "pts": [
+    [
+     898,
+     557
+    ],
+    [
+     918,
+     550
+    ]
+   ],
+   "smooth": 0,
+   "level": 200,
+   "width": 5
+  },
+  {
+   "layer": "head",
+   "kind": "ellipse",
+   "c": [
+    860,
+    748
+   ],
+   "rx": 9,
+   "ry": 6,
+   "level": 180,
+   "width": 3,
+   "initColor": "#0c0c0e",
+   "initWidth": 5,
+   "initAlpha": 0.8
+  },
+  {
+   "layer": "head",
+   "kind": "ellipse",
+   "c": [
+    918,
+    744
+   ],
+   "rx": 8,
+   "ry": 6,
+   "level": 180,
+   "width": 3,
+   "initColor": "#0c0c0e",
+   "initWidth": 5,
+   "initAlpha": 0.8
+  },
+  {
+   "layer": "head",
+   "pts": [
+    [
+     780,
+     600
+    ],
+    [
+     800,
+     660
+    ],
+    [
+     830,
+     700
+    ]
+   ],
+   "level": 100,
+   "width": 3,
+   "initColor": "#1c1c1f",
+   "initWidth": 4,
+   "initAlpha": 0.5
+  },
+  {
+   "layer": "yoke",
+   "kind": "ellipse",
+   "c": [
+    800,
+    478
+   ],
+   "rx": 5,
+   "ry": 5,
+   "level": 180,
+   "width": 3
+  },
+  {
+   "layer": "yoke",
+   "kind": "ellipse",
+   "c": [
+    830,
+    472
+   ],
+   "rx": 5,
+   "ry": 5,
+   "level": 180,
+   "width": 3
+  },
+  {
+   "layer": "yoke",
+   "kind": "ellipse",
+   "c": [
+    860,
+    474
+   ],
+   "rx": 5,
+   "ry": 5,
+   "level": 180,
+   "width": 3
+  },
+  {
+   "layer": "leg_fore_near",
+   "pts": [
+    [
+     582,
+     880
+    ],
+    [
+     580,
+     932
+    ]
+   ],
+   "smooth": 0,
+   "level": 120,
+   "width": 3,
+   "initColor": "#0c0c0e",
+   "initWidth": 3,
+   "initAlpha": 0.8
+  },
+  {
+   "layer": "leg_hind_near",
+   "pts": [
+    [
+     288,
+     866
+    ],
+    [
+     286,
+     899
+    ]
+   ],
+   "smooth": 0,
+   "level": 120,
+   "width": 3,
+   "initColor": "#0c0c0e",
+   "initWidth": 3,
+   "initAlpha": 0.8
+  }
+ ],
+ "lights": [
+  {
+   "c": [
+    691,
+    668
+   ],
+   "r": 85,
+   "color": "#ffe7a3",
+   "strength": 0.95
+  },
+  {
+   "c": [
+    691,
+    680
+   ],
+   "r": 140,
+   "color": "#ff7a18",
+   "strength": 0.45
+  },
+  {
+   "c": [
+    800,
+    560
+   ],
+   "r": 16,
+   "color": "#ff7a18",
+   "strength": 0.9
+  },
+  {
+   "c": [
+    908,
+    554
+   ],
+   "r": 14,
+   "color": "#ff7a18",
+   "strength": 0.9
+  },
+  {
+   "c": [
+    860,
+    748
+   ],
+   "r": 12,
+   "color": "#ff7a18",
+   "strength": 0.6
+  },
+  {
+   "c": [
+    918,
+    744
+   ],
+   "r": 10,
+   "color": "#ff7a18",
+   "strength": 0.6
+  }
+ ],
+ "pivots": {
+  "root": [
+   489,
+   932
+  ],
+  "torso": [
+   480,
+   720
+  ],
+  "tail_root": [
+   222,
+   402
+  ],
+  "tail_mid": [
+   126,
+   560
+  ],
+  "hip_near": [
+   262,
+   490
+  ],
+  "hip_far": [
+   385,
+   640
+  ],
+  "shoulder_near": [
+   572,
+   478
+  ],
+  "shoulder_far": [
+   708,
+   650
+  ],
+  "neck_base": [
+   600,
+   330
+  ],
+  "head_hinge": [
+   800,
+   500
+  ],
+  "grate": [
+   691,
+   668
+  ],
+  "nose": [
+   888,
+   790
+  ],
+  "eye_near": [
+   800,
+   560
+  ],
+  "eye_far": [
+   908,
+   554
+  ],
+  "nostrils": [
+   889,
+   746
+  ],
+  "hoof_fore_near": [
+   581,
+   932
+  ],
+  "hoof_fore_far": [
+   716,
+   914
+  ],
+  "hoof_hind_near": [
+   286,
+   899
+  ],
+  "hoof_hind_far": [
+   395,
+   887
+  ]
+ },
+ "variants": {
+  "R": {
+   "remove": [
+    "yoke",
+    "ear_near"
+   ],
+   "layers": [
+    {
+     "name": "horn_far",
+     "kind": "taper",
+     "pts": [
+      [
+       874,
+       468
+      ],
+      [
+       912,
+       448
+      ],
+      [
+       946,
+       462
+      ],
+      [
+       960,
+       500
+      ],
+      [
+       948,
+       538
+      ],
+      [
+       922,
+       548
+      ]
+     ],
+     "w0": 46,
+     "w1": 14,
+     "bands": [
+      0.25,
+      0.55
+     ],
+     "color": "#3e3e45",
+     "z": 110,
+     "bulge": 20
+    },
+    {
+     "name": "horn_near",
+     "kind": "taper",
+     "pts": [
+      [
+       788,
+       478
+      ],
+      [
+       748,
+       452
+      ],
+      [
+       706,
+       452
+      ],
+      [
+       680,
+       482
+      ],
+      [
+       678,
+       525
+      ],
+      [
+       700,
+       560
+      ],
+      [
+       738,
+       572
+      ],
+      [
+       768,
+       556
+      ]
+     ],
+     "w0": 62,
+     "w1": 18,
+     "bands": [
+      0.22,
+      0.5
+     ],
+     "color": "#4a4a52",
+     "z": 232,
+     "bulge": 20
+    }
+   ],
+   "prompt": "colossal bull of black iron, side view, facing right, huge shoulder hump, head held low, heavy curled ram horns of bolted iron, glowing furnace grate in its chest, brass nose ring, thick hooved legs, tufted tail, grim medieval fantasy oil painting, full body, plain grey background",
+   "negative_2": "robot, mech, boxy, blocky, human, rider, minotaur, standing upright, golem, lava, molten rock, wool fleece, udder, spotted hide, oversaturated, neon, glossy, cute"
+  }
+ },
+ "prompt": "colossal bull of black iron, side view, facing right, huge shoulder hump, head held low, massive bull horns sheathed in bolted iron bands, bolted iron brow plate, glowing furnace grate in its chest, brass nose ring, thick hooved legs, tufted tail, grim medieval fantasy oil painting, full body, plain grey background",
+ "prompt_2": "desaturated iron grey and burnt umber palette, warm orange furnace glow, textured oil brushwork, thin dark edges, subtle rim light, leather forge bellows strapped to its flank, faint smoke from the nostrils, medieval bestiary illustration, weathered pitted metal",
+ "negative": "robot, mech, machine, vehicle, locomotive, stove, boxy, blocky, cubes, geometric panels, pipes, hoses, cartoon, chibi, anime, cel shading, vector art, flat colours, 3d render, plastic, toy, extra legs, extra heads, multiple creatures, text, watermark, frame, cropped, blurry",
+ "negative_2": "robot, mech, boxy, blocky, human, rider, minotaur, standing upright, golem, lava, molten rock, sheep, wool fleece, goat, udder, spotted hide, oversaturated, neon, glossy, cute",
+ "refine_prompt": "colossal black iron forge bull, side view, glowing chest furnace grate, grim medieval fantasy oil painting, desaturated, textured brushwork, thin dark edges, rim light, plain grey background",
+ "paint": {
+  "strengths": "0.70,0.80,0.88",
+  "seeds": 4,
+  "steps": 32,
+  "cfg": 5.5,
+  "modes": "3,1",
+  "lineart": 0.5,
+  "depth": 0.4,
+  "cn_start": "0,0",
+  "cn_end": "0.60,0.80"
+ },
+ "title": "Brazgor, the Forge Bull",
+ "element": "fire",
+ "size": 160,
+ "box": "square",
+ "variant_notes": {
+  "B": "bull horns sheathed in bolted iron plus a brow yoke (base, no overrides)",
+  "R": "literal curled ram horns, no yoke or ear"
+ }
+}

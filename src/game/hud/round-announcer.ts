@@ -1,5 +1,6 @@
-import { ROUND_INTRO_TICKS, ROUNDS_TO_WIN, RoundPhase, SimEventKind, type RenderArcade, type SimEvent } from '@core/index';
+import { METER_BAR, ROUND_INTRO_TICKS, ROUNDS_TO_WIN, RoundPhase, SimEventKind, TICK_MS, type RenderArcade, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { ceilSecs } from './stun-secs';
 
 /**
  * Pure Arcade round announcer (FUN-DESIGN 2.10 and section 3, WP-arcade-announcer-view; no Phaser): turns the round
@@ -21,10 +22,10 @@ export const FIGHT_BANNER_TICKS = 30;
 /** A first hit during FIGHT! shortens it to end this many ticks later (0.12 s, the banner's fade-out), so it never sits over the action. */
 export const FIGHT_CUT_TICKS = 6;
 export const HOLD = Number.MAX_SAFE_INTEGER;
-export const TICK_MS = 20;
+export { TICK_MS };
 /** Scale-in of a new banner: from 1 + BANNER_IN_SCALE down to 1 over BANNER_IN_MS (ease-out); none with reduced motion. */
 export const BANNER_IN_MS = 600;
-export const BANNER_IN_SCALE = 1;
+const BANNER_IN_SCALE = 1;
 /** The timer turns to its warning style from this many game ticks left (10 s). */
 export const TIMER_LOW_TICKS = 500;
 
@@ -48,6 +49,7 @@ export class RoundAnnouncer {
   private main = '';
   private from = 0;
   private fightUntil = 0;
+  private finalKey = '';
 
   /** `sudden` reads the sim's sudden-death slot (RenderArcade.sudden); it is set before `roundStarted` is emitted. */
   constructor(
@@ -65,6 +67,18 @@ export class RoundAnnouncer {
     if (a.phase !== RoundPhase.intro) return;
     this.won = [a.roundsWon[0], a.roundsWon[1]];
     this.intro(Math.max(1, a.round), tick, false, a.sudden === true);
+  }
+
+  /**
+   * Once per round, the first frame the fight timer is in its final seconds: a live-region line, with "Super ready" when
+   * the player's team (0) holds a full bar. View-only; the sim has no event for it.
+   */
+  finalSeconds(a: Pick<RenderArcade, 'round' | 'phase' | 'timer' | 'meter'>): void {
+    if (!finalSecondsActive(a.timer, a.phase, a.round)) return;
+    const key = `final${String(a.round)}`;
+    if (this.finalKey === key) return;
+    this.finalKey = key;
+    this.sink.say({ key, text: finalSecondsLine(a.meter[0] >= METER_BAR), important: false });
   }
 
   consume(events: readonly SimEvent[]): void {
@@ -156,14 +170,14 @@ export function bannerScale(ageMs: number, reduced: boolean): number {
 
 /** Whole seconds left on the round timer (rounded up), two digits: 4500 ticks is "90". */
 export function timerLabel(ticks: number): string {
-  return String(Math.ceil(Math.max(0, ticks) / (1000 / TICK_MS))).padStart(2, '0');
+  return String(ceilSecs(ticks)).padStart(2, '0');
 }
 
 /** The sudden-death round's timer: a word (not only a colour) in front of the seconds, a smaller size and its own colour. */
-export const SUDDEN_TIMER_COLOR = '#c07ab0';
+const SUDDEN_TIMER_COLOR = '#c07ab0';
 export const TIMER_COLOR = '#e0dacb';
 export const LOW_TIMER_COLOR = '#d98a78';
-export const SUDDEN_TIMER_PX = 32;
+const SUDDEN_TIMER_PX = 32;
 
 /** Text, colour and font size of the round timer: `SUDDEN 59` in magenta in the sudden-death round, red under 10 s otherwise. */
 export function timerStyle(ticks: number, sudden: boolean): { text: string; color: string; px: number } {
@@ -205,4 +219,28 @@ export function pips(won: readonly [number, number]): Pip[] {
     }
   }
   return out;
+}
+
+/** The cue shown next to the timer in the final seconds. */
+export const FINAL_SECONDS_CUE = 'FINAL SECONDS';
+/** One pulse of the timer lasts this many view ticks (1 s); it grows by up to FINAL_PULSE_SCALE. */
+const FINAL_PULSE_TICKS = 50;
+export const FINAL_PULSE_SCALE = 0.15;
+
+/** True while a fight (normal or sudden-death round) has TIMER_LOW_TICKS or fewer game ticks left. */
+export function finalSecondsActive(ticks: number, phase: number, round: number): boolean {
+  return round > 0 && phase === RoundPhase.fight && ticks <= TIMER_LOW_TICKS;
+}
+
+/** Timer scale at view tick `tick`: a 1 s triangle pulse in the final seconds; 1 when not active or with reduced motion. */
+export function timerPulse(tick: number, active: boolean, reduced: boolean): number {
+  if (!active || reduced) return 1;
+  const phase = ((tick % FINAL_PULSE_TICKS) + FINAL_PULSE_TICKS) % FINAL_PULSE_TICKS;
+  const half = FINAL_PULSE_TICKS / 2;
+  return 1 + FINAL_PULSE_SCALE * (1 - Math.abs(phase - half) / half);
+}
+
+/** The screen-reader line for the final seconds. */
+export function finalSecondsLine(superReady: boolean): string {
+  return superReady ? 'Final seconds. Super ready.' : 'Final seconds.';
 }

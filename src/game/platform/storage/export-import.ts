@@ -1,13 +1,13 @@
-import { migrate, type SaveError, type SaveV1 } from '@core/menu-index';
-import type { SaveStore, StoreError } from './save-store';
+import { migrate, type SaveError, type SaveV2 } from '@core/menu-index';
+import { isRecord, type SaveStore, type StoreError } from './save-store';
 
-export const EXPORT_FORMAT = 'tte-save';
+const EXPORT_FORMAT = 'tte-save';
 
 export interface ExportEnvelope {
   format: typeof EXPORT_FORMAT;
   schemaVersion: number;
   savedAt: number;
-  data: SaveV1;
+  data: SaveV2;
 }
 
 export interface ExportFile {
@@ -16,20 +16,16 @@ export interface ExportFile {
 }
 
 export type ImportOutcome =
-  | { status: 'imported'; save: SaveV1 }
+  | { status: 'imported'; save: SaveV2 }
   | { status: 'cancelled' }
   | { status: 'error'; message: string };
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
 
 export function exportFilename(savedAt: number): string {
   return `tte-save-${String(Math.trunc(savedAt))}.json`;
 }
 
 /** Pure: wraps a save in the download envelope. */
-export function buildExport(save: SaveV1): ExportFile {
+export function buildExport(save: SaveV2): ExportFile {
   const envelope: ExportEnvelope = {
     format: EXPORT_FORMAT,
     schemaVersion: save.schemaVersion,
@@ -60,7 +56,7 @@ export function describeError(error: StoreError | SaveError): string {
  * Pure: parses import text (an envelope or a bare legacy/v1 save), validates and migrates it.
  * Does not persist anything.
  */
-export function parseImport(text: string): { ok: true; value: SaveV1 } | { ok: false; message: string } {
+export function parseImport(text: string): { ok: true; value: SaveV2 } | { ok: false; message: string } {
   let raw: unknown;
   try {
     raw = JSON.parse(text);

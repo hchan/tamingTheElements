@@ -12,3 +12,7 @@ Fix options: fix the staleness gate, or exempt the wall hold from it. Needs the 
 ## 2026-11-27 live check
 
 Status stays `idea`. A live-opponent check (13 to 55 wall hits per match, 14 of 16 KO) showed the earlier hit as a probe artefact of the idle P1. It was not measured per stale tick. Fiara seeds 1 and 2 are unchecked.
+
+## Builder note 2026-12-01
+
+Checked, not moved. The fix needs a sim change: SIM_VERSION is already 124, and the stale checks sit in `arcade-movement.ts` and `arcade.ts`. The 2026-11-27 live-opponent check suggests an idle-P1 artefact. Fiara seeds 1 and 2 are still unchecked. Status stays idea.

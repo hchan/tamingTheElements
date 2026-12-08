@@ -1,0 +1,163 @@
+/**
+ * Nightly-push history helpers (split out of nightly-push.ts, T8 A; no behaviour change): readers of the newest-last JSONL
+ * run history (nightly-history.jsonl) that pick which sha the push second chance may push (`lastCleanRun`, `lastPushableRun`,
+ * `carriedOverRed`, `unrelatedRed`, `tonightNotRun`) and `secondChancePick`, the pick chain of `pushLastGreen`.
+ * Git is a structural type (`HistoryGit`), so this module does not import nightly-push.ts back. Tests: tests/repo/nightly-push-history.test.ts.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { redsAreUnrelated } from './nightly-red-unrelated';
+import { validateStatus, type NightlyStatus } from './nightly-status';
+
+/** Structural subset of PushDeps: just what the git probes need. */
+export interface HistoryGit {
+  env: Readonly<Record<string, string | undefined>>;
+  repo: string;
+  run: (cmd: string, args: readonly string[], cwd: string, env: Readonly<Record<string, string | undefined>>, timeoutMs?: number) => { code: number; stdout: string; stderr: string };
+}
+
+export type NightVerdict = 'green' | 'known-red' | 'new-red' | 'not-run';
+
+/** What the collected full run says: pass, red with every failure known-red, red with a new failure, or nothing learned. */
+export function nightVerdict(s: NightlyStatus | undefined): NightVerdict {
+  if (s?.state === 'pass') return 'green';
+  if (s?.state === 'red') return s.unrecorded.length === 0 ? 'known-red' : 'new-red';
+  return 'not-run';
+}
+
+/**
+ * The newest recorded full run (history is newest-last JSONL, nightly-history.jsonl) with no new reds (pass, or red with only
+ * known-red tests), skipping `exceptSha` (tonight's red run). That sha is the `lastGreenSha` of the push second chance. Corrupt lines are skipped.
+ */
+export function lastCleanRun(lines: readonly string[], exceptSha: string, accept: (run: NightlyStatus) => boolean = () => true): NightlyStatus | undefined {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let v: NightlyStatus | undefined;
+    try {
+      v = validateStatus(JSON.parse(lines[i] ?? '') as unknown);
+    } catch {
+      continue;
+    }
+    if (v && v.sha !== exceptSha && /^[0-9a-f]{40}$/.test(v.sha) && ['green', 'known-red'].includes(nightVerdict(v)) && accept(v)) return v;
+  }
+  return undefined;
+}
+
+/** Newest recorded clean run (excluding `exceptSha`) that can still be pushed: origin/main is its ancestor (plain fast-forward), or it is contained in origin/main (tip fallback). Side-branch runs are skipped. */
+export function lastPushableRun(d: HistoryGit, lines: readonly string[], exceptSha: string): NightlyStatus | undefined {
+  const anc = (a: string, b: string): boolean => d.run('git', ['merge-base', '--is-ancestor', a, b], d.repo, d.env).code === 0;
+  return lastCleanRun(lines, exceptSha, (r) => anc('origin/main', r.sha) || anc(r.sha, 'origin/main'));
+}
+
+/** Tonight's red run when every unrecorded red was already failing in the previous run (another sha): nothing new broke since. Compared by file and title. */
+export function carriedOverRed(lines: readonly string[], tonightSha: string): NightlyStatus | undefined {
+  const all: NightlyStatus[] = [];
+  for (const l of lines) {
+    try {
+      const v = validateStatus(JSON.parse(l) as unknown);
+      if (v) all.push(v);
+    } catch {
+      /* skip corrupt line */
+    }
+  }
+  const ti = all.map((s) => s.sha === tonightSha && s.state === 'red').lastIndexOf(true);
+  const tonight = all[ti];
+  if (!tonight || !/^[0-9a-f]{40}$/.test(tonight.sha)) return undefined;
+  const prev = all.slice(0, ti).reverse().find((s) => s.sha !== tonightSha && (s.state === 'red' || s.state === 'pass'));
+  if (!prev) return undefined;
+  const key = (t: { file: string; title: string }): string => `${t.file}\u0000${t.title}`;
+  const had = new Set(prev.failed.map(key));
+  return tonight.unrecorded.every((t) => had.has(key(t))) ? tonight : undefined;
+}
+
+/** Import specifiers (`from '..'`, `import('..')`, `import '..'`) of a repo file; undefined when unreadable. One level only. */
+export function readImportsFrom(repo: string): (file: string) => string[] | undefined {
+  return (file) => {
+    try {
+      const src = readFileSync(join(repo, file), 'utf8');
+      return [...src.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)].map((m) => m[1] ?? '');
+    } catch {
+      return undefined;
+    }
+  };
+}
+
+/** Tonight's newest red run, when every unrecorded red spec is unrelated to the files changed since `baseSha` (`redsAreUnrelated`; unknown is related). */
+export function unrelatedRed(d: HistoryGit, lines: readonly string[], tonightSha: string, baseSha: string): NightlyStatus | undefined {
+  let tonight: NightlyStatus | undefined;
+  for (const l of lines) {
+    try {
+      const v = validateStatus(JSON.parse(l) as unknown);
+      if (v && v.sha === tonightSha && v.state === 'red') tonight = v;
+    } catch {
+      /* skip corrupt line */
+    }
+  }
+  if (!tonight || !/^[0-9a-f]{40}$/.test(tonight.sha) || tonight.unrecorded.length === 0) return undefined;
+  const diff = d.run('git', ['diff', '--name-only', `${baseSha}..${tonight.sha}`], d.repo, d.env);
+  if (diff.code !== 0) return undefined;
+  const changed = diff.stdout.split('\n').map((f) => f.trim()).filter(Boolean);
+  const specs = [...new Set(tonight.unrecorded.map((t) => t.file))];
+  return redsAreUnrelated(changed, specs, readImportsFrom(d.repo)) ? tonight : undefined;
+}
+
+/** True when tonight's newest recorded run at `sha` is not-run or pending (no results). */
+export function tonightNotRun(lines: readonly string[], sha: string): boolean {
+  let state: string | undefined;
+  for (const l of lines) {
+    try {
+      const v = validateStatus(JSON.parse(l) as unknown);
+      if (v && v.sha === sha) state = v.state;
+    } catch {
+      /* skip corrupt line */
+    }
+  }
+  return state === 'not-run' || state === 'pending';
+}
+
+export type SecondChanceKind = 'not-run' | 'unrelated' | 'last-green' | 'carried' | 'stale' | 'none';
+export interface SecondChancePick {
+  readonly kind: SecondChanceKind;
+  /** The sha to push (tonight's for not-run, unrelated, carried; the last green run's for last-green; the skipped run's for stale; '' for none). */
+  readonly sha: string;
+  /** The chosen run (undefined for not-run and none). */
+  readonly run?: NightlyStatus;
+  /** Set when the newest green run was skipped for a newer-descending one (the "push rule" line). */
+  readonly rule?: string;
+  /** For 'stale': the run is already contained in origin/main (true) or diverged from it (false). */
+  readonly staleBehind?: boolean;
+}
+
+/**
+ * The pick chain of the push second chance (`pushLastGreen`), without pushing: tonight did not run, tonight's reds are unrelated to
+ * the diff since the last green run, the last green run that origin/main can fast-forward to, tonight's carried-over reds, a stale
+ * green run (needs a fresh run), or nothing. Runs git probes (a fetch, merge-base, diff) only through `git`.
+ */
+export function secondChancePick(lines: readonly string[], tonightSha: string, git: HistoryGit): SecondChancePick {
+  if (tonightNotRun(lines, tonightSha)) return { kind: 'not-run', sha: tonightSha };
+  const newest = lastCleanRun(lines, tonightSha);
+  // Prefer the newest clean run that origin/main can fast-forward to: a green sha on a side branch (forked before origin/main) is skipped.
+  let last = lastPushableRun(git, lines, tonightSha) ?? newest;
+  const rule = last && newest && last.sha !== newest.sha ? `push rule: newest green ${newest.sha.slice(0, 7)} is not a descendant of origin/main; using ${last.sha.slice(0, 7)} (newest green that descends it)\n` : undefined;
+  const ruleOnly = rule === undefined ? {} : { rule };
+  let stale: NightlyStatus | undefined;
+  let staleBehind = false;
+  // Tonight's reds share nothing with the diff since the last green run: tonight's own sha is pushed (tested; reds unrelated).
+  const unrelated = last ? unrelatedRed(git, lines, tonightSha, last.sha) : undefined;
+  if (unrelated) return { kind: 'unrelated', sha: unrelated.sha, run: unrelated, ...ruleOnly };
+  if (last) {
+    git.run('git', ['fetch', 'origin', 'main'], git.repo, git.env);
+    // A last green run that origin/main does not descend from can never fast-forward: skip it and say a fresh run is needed.
+    // A run already contained in origin/main (staleBehind) is not a target either: pushing it moves nothing, and pushCleanNight would then
+    // report that old sha as tonight's tested commit (2026-12-02: 396f450 named while tonight's red run was 2d88847). Both cases end as 'stale'.
+    if (git.run('git', ['merge-base', '--is-ancestor', 'origin/main', last.sha], git.repo, git.env).code !== 0) {
+      staleBehind = git.run('git', ['merge-base', '--is-ancestor', last.sha, 'origin/main'], git.repo, git.env).code === 0;
+      stale = last;
+      last = undefined;
+    }
+  }
+  if (last) return { kind: 'last-green', sha: last.sha, run: last, ...ruleOnly };
+  const carried = carriedOverRed(lines, tonightSha);
+  if (carried) return { kind: 'carried', sha: carried.sha, run: carried, ...ruleOnly };
+  if (stale) return { kind: 'stale', sha: stale.sha, run: stale, staleBehind, ...ruleOnly };
+  return { kind: 'none', sha: '', ...ruleOnly };
+}

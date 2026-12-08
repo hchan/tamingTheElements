@@ -19,3 +19,31 @@ export function playSceneWipe(cam: FadeCam, reducedMotion: boolean): boolean {
   cam.fadeIn(ms, 0, 0, 0);
   return true;
 }
+
+/** World Tour stage fade: a longer black fade-out when a stage ends and fade-in when the next starts (about 300-400 ms). */
+export const STAGE_FADE_MS = 350;
+
+/** Duration of the Tour stage fade in ms; 0 under reduced motion (an instant cut). */
+export function stageFadeDuration(reducedMotion: boolean): number {
+  return reducedMotion ? 0 : STAGE_FADE_MS;
+}
+
+interface FadeOutCam {
+  fadeOut(duration: number, r: number, g: number, b: number): unknown;
+}
+
+/** Fades the Tour stage out to black; false (nothing started) under reduced motion. */
+export function playStageFadeOut(cam: FadeOutCam, reducedMotion: boolean): boolean {
+  const ms = stageFadeDuration(reducedMotion);
+  if (ms === 0) return false;
+  cam.fadeOut(ms, 0, 0, 0);
+  return true;
+}
+
+/** Fades the Tour stage in from black; false under reduced motion. */
+export function playStageFadeIn(cam: FadeCam, reducedMotion: boolean): boolean {
+  const ms = stageFadeDuration(reducedMotion);
+  if (ms === 0) return false;
+  cam.fadeIn(ms, 0, 0, 0);
+  return true;
+}

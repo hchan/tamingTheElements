@@ -1,5 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { acquireLease } from '../../tools/ci/lease';
+import { PUSH_LEASE, PUSH_LEASE_HEARTBEAT_MS, PUSH_LEASE_TTL_MS } from '../../tools/ci/pusher';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { integrateMain, keepMerged, pushMerged, type LandDeps } from '../../tools/ci/nightly-fix-land';
 import { DISPATCH_PAGES_ARGS, pushArgsFor } from '../../tools/ci/nightly-push';
@@ -80,7 +82,10 @@ function deps(w: World, env: Record<string, string | undefined> = {}, now: Date 
         if ((a.at(-1) ?? '').startsWith('refs/heads/nightly-fix-merged')) return w.branches?.has((a.at(-1) ?? '').slice('refs/heads/'.length)) ? ok(`${M}\n`) : ok('', 1);
         if (a[1]?.endsWith('^{tree}')) return ok(a[1].startsWith(N) || a[1].startsWith(P) ? 'tree1\n' : 'tree2\n');
         return ok();
-      case 'merge-base': return ok('', w.anc.has(`${a[2] ?? ''}>${a[3] ?? ''}`) ? 0 : 1);
+      case 'merge-base': {
+        const ref = (x = ''): string => (x === 'origin/main' ? 'refs/remotes/origin/main' : x);
+        return ok('', w.anc.has(`${ref(a[2])}>${ref(a[3])}`) ? 0 : 1);
+      }
       case 'merge-tree': return w.mergeTree ? ok(w.mergeTree.stdout, w.mergeTree.code) : ok(`${P}\n`);
       case 'grep': return ok('', a[3] === N || a[3] === P ? (w.grep ?? 1) : 1);
       case 'diff': return ok(w.diff ?? 'src/a.ts\0');
@@ -258,15 +263,14 @@ describe('pushMerged', () => {
     const w = base();
     w.anc.add(`${M}>refs/remotes/origin/main`);
     const r = pushMerged(deps(w), M, START, greens);
-    expect(r).toMatchObject({ pushed: false, alreadyOnOrigin: true });
+    expect(r).toMatchObject({ pushed: true, alreadyOnOrigin: true });
     expect(call(w, 'push')).toHaveLength(0);
   });
 
   it('each blocker stops the push', () => {
     const cases: [string, (w: World) => void, Record<string, string>, Partial<typeof greens>, RegExp][] = [
       ['not integrated', (w) => w.anc.delete(`${M}>refs/heads/main`), {}, {}, /not in local main/],
-      ['origin diverged', (w) => w.anc.delete(`refs/remotes/origin/main>${M}`), {}, {}, /never forced/],
-      ['no commits', (w) => (w.origin = { count: '0' }), {}, {}, /nothing to push/],
+      ['origin diverged', (w) => w.anc.delete(`refs/remotes/origin/main>${M}`), {}, {}, /not an ancestor of bbbbbbb/],
       ['env override', () => undefined, { CI: '1' }, {}, /CI, TTE_E2E_LOCAL/],
       ['same specs red', () => undefined, {}, { sameSpecsGreen: false }, /same-spec/],
       ['gate red', () => undefined, {}, { gateCommitOk: false }, /gate:commit/],
@@ -297,7 +301,7 @@ describe('pushMerged', () => {
     const d = deps(w);
     const r1 = pushMerged(d, M, START, greens);
     expect(r1).toMatchObject({ pushed: false, alreadyOnOrigin: false });
-    expect(r1.blockers).toEqual(['git push failed (not forced)']);
+    expect(r1.blockers).toEqual(['git push failed (not forced): ']);
     const w2 = base();
     w2.origin = { pushCode: 1 };
     let fetches = 0;
@@ -307,7 +311,7 @@ describe('pushMerged', () => {
       if (a[0] === 'fetch' && ++fetches === 2) w2.anc.add(`${M}>refs/remotes/origin/main`);
       return inner(c, a, cwd, e, t);
     };
-    expect(pushMerged({ ...d2, run }, M, START, greens)).toMatchObject({ pushed: false, alreadyOnOrigin: true });
+    expect(pushMerged({ ...d2, run }, M, START, greens)).toMatchObject({ pushed: true, alreadyOnOrigin: true });
   });
 
   it('env, deadline and green blockers are decided before any fetch; a failed fetch blocks', () => {
@@ -324,7 +328,7 @@ describe('pushMerged', () => {
     const w = base();
     w.fail = new Set(['fetch']);
     const r = pushMerged(deps(w), M, START, greens);
-    expect(r.blockers).toEqual(['fetch failed; not pushed']);
+    expect(r.blockers).toEqual(['git fetch origin main failed']);
     expect(call(w, 'push')).toHaveLength(0);
   });
 
@@ -342,6 +346,35 @@ describe('pushMerged', () => {
       expect(s.prompt).toBe('0');
       expect(s.timeout).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('pushMerged push-main lease', () => {
+  it('a held push-main lease gives pushed:false with the reason, zero git push calls and no Pages dispatch', () => {
+    const w = world();
+    w.anc.add(`${M}>${N}`).add(`${O}>${M}`).add(`${M}>refs/heads/main`).add(`refs/remotes/origin/main>${M}`);
+    let nowMs = new Date(START).getTime() + 6 * 3_600_000 - 40_000;
+    const d = { ...deps(w), now: () => new Date(nowMs), sleepSync: (ms: number): void => { nowMs += ms; } };
+    acquireLease(join(root, '.git', 'tte-locks'), PUSH_LEASE, { ttlHard: PUSH_LEASE_TTL_MS, heartbeatMs: PUSH_LEASE_HEARTBEAT_MS, now: () => nowMs, pid: 1, pidAlive: () => true });
+    const r = pushMerged({ ...d, pid: 2, pidAlive: () => true }, M, START, { sameSpecsGreen: true, gateCommitOk: true, collateralOk: true, mergeOk: true });
+    expect(r).toMatchObject({ pushed: false, alreadyOnOrigin: false, dispatched: false });
+    expect(r.blockers.join(' ')).toMatch(/another live pusher holds push-main/);
+    expect(call(w, 'push')).toHaveLength(0);
+    expect(w.calls.filter((c) => c[0] === 'gh')).toHaveLength(0);
+  });
+});
+
+describe('pushMerged hard stop cap', () => {
+  it('stops waiting for the lease at start + MAX_RUN_MS even when the 07:00 deadline is later', () => {
+    const w = world();
+    w.anc.add(`${M}>${N}`).add(`${O}>${M}`).add(`${M}>refs/heads/main`).add(`refs/remotes/origin/main>${M}`);
+    const start = new Date(2026, 10, 25, 0, 0, 0).getTime();
+    let nowMs = start + 6 * 3_600_000 - 40_000;
+    const d = { ...deps(w), now: () => new Date(nowMs), sleepSync: (ms: number): void => { nowMs += ms; } };
+    acquireLease(join(root, '.git', 'tte-locks'), PUSH_LEASE, { ttlHard: PUSH_LEASE_TTL_MS, heartbeatMs: PUSH_LEASE_HEARTBEAT_MS, now: () => nowMs, pid: 1, pidAlive: () => true });
+    const r = pushMerged({ ...d, pid: 2, pidAlive: () => true }, M, start, { sameSpecsGreen: true, gateCommitOk: true, collateralOk: true, mergeOk: true });
+    expect(r.pushed).toBe(false);
+    expect(nowMs).toBeLessThanOrEqual(start + 6 * 3_600_000 + 5_000);
   });
 });
 

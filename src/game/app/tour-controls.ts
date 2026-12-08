@@ -1,11 +1,10 @@
 import type { TourKeyChip } from '@ui/screens/tour';
 import { ARCADE_SNAG_SLOT } from '@core/index';
 import { leadAbilityNames } from './lead-names';
-import { actionKeyLabel, codeLabel, type Bindings, type GameAction } from '../platform/input/bindings';
+import { actionKeyOrUnbound as key, codeLabel, type Bindings } from '../platform/input/bindings';
 
 /** The Tour stage card's first-run Controls row (QA r66); the in-fight card keeps first-run-hint's lines. */
 
-const key = (b: Bindings, a: GameAction): string => actionKeyLabel(b, a) ?? 'unbound';
 
 const DIRS = ['up', 'left', 'down', 'right'] as const;
 const ARROW_CODE = { up: 'ArrowUp', left: 'ArrowLeft', down: 'ArrowDown', right: 'ArrowRight' } as const;
@@ -45,25 +44,6 @@ export function tourKeysDesktop(b: Bindings, lead: string | undefined, snag: boo
       { keys: [key(b, 'super')], action: 'Super' },
       { keys: [key(b, 'run'), 'Tab'], action: 'Run' },
       { keys: [key(b, 'slot3'), key(b, 'slot4')], action: 'Tag' },
-    ],
-  ];
-}
-
-/** Two rows for a touch-first device: the stick and the bar buttons. */
-export function tourKeysTouch(snag: boolean): readonly (readonly TourKeyChip[])[] {
-  return [
-    [
-      { keys: ['Stick'], action: 'Move' },
-      { keys: ['1', '2'], action: 'Attack' },
-    ],
-    [
-      { keys: [], action: 'Bar:' },
-      { keys: ['Dash'], action: '' },
-      { keys: ['Guard'], action: '' },
-      { keys: ['Super'], action: '' },
-      { keys: ['Run'], action: '' },
-      { keys: ['Tag'], action: '' },
-      ...(snag ? [{ keys: ['Snag'], action: '' }] : []),
     ],
   ];
 }

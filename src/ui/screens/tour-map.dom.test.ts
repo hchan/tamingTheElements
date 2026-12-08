@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { elementGlyph, mapLayout, mapSummary, tourMapView } from './tour-map';
+import { LOC } from './tour-testkit';
+import { TOUR_PINS_ID, elementGlyph, mapLayout, mapSummary, tourMapView } from './tour-map';
 
-const LOC = ['fire', 'earth', 'water', 'air', 'fire', 'earth', 'water', 'air', 'void'];
 
 describe('tourMapView', () => {
   const pins = mapLayout(LOC, 3, false);
@@ -11,7 +11,7 @@ describe('tourMapView', () => {
   it('draws one pin group per stage and a text list of the same length', () => {
     expect(view.id).toBe('tourMap');
     expect(view.querySelectorAll('svg g[data-pin]')).toHaveLength(9);
-    expect(view.querySelectorAll('#tourPins li')).toHaveLength(9);
+    expect(view.querySelectorAll(`#${TOUR_PINS_ID} li`)).toHaveLength(9);
   });
   it('gives the picture an accessible name equal to the summary', () => {
     const svg = view.querySelector('svg');
@@ -19,7 +19,7 @@ describe('tourMapView', () => {
     expect(svg?.getAttribute('aria-label')).toBe(mapSummary(pins));
   });
   it('makes only the current pin focusable and aria-current', () => {
-    const items = [...view.querySelectorAll<HTMLElement>('#tourPins li')];
+    const items = [...view.querySelectorAll<HTMLElement>(`#${TOUR_PINS_ID} li`)];
     const focusable = items.filter((li) => li.tabIndex === 0);
     expect(focusable).toHaveLength(1);
     expect(focusable[0]?.dataset['state']).toBe('current');
@@ -32,11 +32,11 @@ describe('tourMapView', () => {
     expect(labels.filter((t) => t.includes('(Locked)'))).toHaveLength(5);
   });
   it('keeps the comma phrase as the accessible name, not visible text', () => {
-    const li = view.querySelector('#tourPins li[data-pin="1"]');
+    const li = view.querySelector(`#${TOUR_PINS_ID} li[data-pin="1"]`);
     expect(li?.getAttribute('aria-label')).toBe('Stage 1: Fire, Cleared');
     expect(li?.textContent).toBe('Stage 1  Fire');
     expect(li?.getAttribute('title')).toBe('Stage 1: Fire, Cleared');
-    for (const l of view.querySelectorAll('#tourPins li')) expect(l.textContent).not.toMatch(/[,:]/);
+    for (const l of view.querySelectorAll(`#${TOUR_PINS_ID} li`)) expect(l.textContent).not.toMatch(/[,:]/);
   });
   it('animates the current ring only when motion is allowed', () => {
     expect(view.querySelectorAll('animate')).toHaveLength(1);
@@ -54,5 +54,29 @@ describe('elementGlyph', () => {
   it('falls back to a circle for water and unknown elements', () => {
     expect(elementGlyph('water').querySelector('circle')).not.toBeNull();
     expect(elementGlyph('nonsense').querySelector('circle')).not.toBeNull();
+  });
+});
+
+describe('tourMapView regions', () => {
+  const view = tourMapView(mapLayout(LOC, 4, false), true);
+  const regions = [...view.querySelectorAll<HTMLElement>('#tourRegions li')];
+  it('lists the five element regions in visit order with the boss last', () => {
+    expect(regions.map((r) => r.dataset['region'])).toEqual(['fire', 'earth', 'water', 'air', 'void']);
+    expect(regions[4]?.textContent).toContain('(Boss)');
+  });
+  it('states each status in words and keeps one keyboard stop', () => {
+    expect(regions.map((r) => r.dataset['status'])).toEqual(['current', 'partial', 'partial', 'partial', 'locked']);
+    expect(regions[0]?.textContent).toBe('Fire: 1 of 2 cleared, Next');
+    expect(regions[4]?.textContent).toBe('Void (Boss): 0 of 1 cleared, Locked');
+    expect(regions.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    expect(view.querySelectorAll('[aria-current]')).toHaveLength(1);
+  });
+  it('says how far the boss is', () => {
+    expect(view.querySelector('.tsPathToBoss')?.textContent).toBe('4 stages to the boss.');
+  });
+  it('shows a finished tour as cleared', () => {
+    const won = tourMapView(mapLayout(['fire', 'void'], 2, true), true);
+    expect(won.querySelector('.tsPathToBoss')?.textContent).toBe('The Void is beaten. Tour complete.');
+    expect([...won.querySelectorAll<HTMLElement>('#tourRegions li')].every((r) => r.dataset['status'] === 'cleared')).toBe(true);
   });
 });

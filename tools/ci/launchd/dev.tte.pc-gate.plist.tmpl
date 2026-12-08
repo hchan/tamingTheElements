@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Template with double-brace placeholders (NOT installed by any script yet; copy, fill, and `launchctl load` by hand after the coordinator canary). Runs `pc-gate.ts tick` every 300 s (event-driven: decide() skips unless main moved and no job is pending). Never commit a rendered copy. -->
+<!-- Template with double-brace placeholders (installed by `pnpm nightly:install` as dev.tte.pc-gate-tick). Runs `pc-gate.ts tick` every INTERVAL s (300) (event-driven: decide() skips unless main moved and no job is pending). Never commit a rendered copy. -->
 <plist version="1.0">
 <dict>
   <key>Label</key>
   <string>{{LABEL}}</string>
   <key>ProgramArguments</key>
   <array>
+    <string>/bin/sh</string>
+    <string>{{REPO}}/tools/ci/launchd/tte-run.sh</string>
+    <string>--label</string>
+    <string>{{LABEL}}</string>
+    <string>--timeout</string>
+    <string>{{TIMEOUT}}</string>
+    <string>--</string>
     <string>{{COREPACK}}</string>
     <string>pnpm</string>
     <string>exec</string>
@@ -24,7 +31,7 @@
     <string>{{HOME}}</string>
   </dict>
   <key>StartInterval</key>
-  <integer>300</integer>
+  <integer>{{INTERVAL}}</integer>
   <key>StandardOutPath</key>
   <string>{{LOG}}</string>
   <key>StandardErrorPath</key>

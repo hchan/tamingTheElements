@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const css = readFileSync(resolve(root, 'src/ui/styles/picker-min-text.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 function rule(selector: string): string {
@@ -16,7 +16,7 @@ describe('Versus stack ability chips wrap instead of overflowing or clipping', (
     const chip = rule('#menu #arcadePick .teamStack .vsAbility');
     expect(chip).toMatch(/white-space:\s*normal/);
     expect(chip).toMatch(/overflow:\s*visible/);
-    expect(chip).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(chip).toMatch(/overflow-wrap:\s*break-word/);
     const group = rule('#menu #arcadePick .teamStack .vsAbilities');
     expect(group).toMatch(/flex-wrap:\s*wrap/);
     expect(group).toMatch(/max-width:\s*100%/);

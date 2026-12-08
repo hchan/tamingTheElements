@@ -3,6 +3,7 @@ import { Cmd, SwapBlock, type Command } from '@core/index';
 import { elementalShown } from '../platform/cleanse-info';
 import { resolutionOf } from '../boot/viewport';
 import { styleCombatText } from './combat-text';
+import { HUD_NOTICE } from './hud-depths';
 
 /**
  * View-only feedback for a swap press the sim will refuse (FUN-DESIGN 2.6): a line of text above the action bar, never
@@ -41,7 +42,7 @@ export const SWAP_BUSY_TICKS = 3;
 export const busySwapDue = (pending: number, gameTick: number, grace: number): boolean => pending >= 0 && gameTick - pending > grace;
 
 /** What the view knows about a pressed Charge (FUN-DESIGN 2.17). `chargeIn` is the view's: ticks left, 0 ready, -1 a ranged hero. */
-export interface ChargeState {
+interface ChargeState {
   readonly fighting: boolean;
   readonly chargeIn: number;
   /** Frozen, stunned, rooted or guarding: the sim starts no charge then. */
@@ -91,7 +92,7 @@ export class SwapNotice {
     // The same engraved bone serif and thin dark outline as the other HUD call-outs (QA r36: it was a plain yellow sans).
     this.text = styleCombatText(scene.add.text(NOTICE_INSET_X, 604, '', { fontSize: '24px', fontStyle: 'bold', resolution: resolutionOf(scene) }), 'number')
       .setOrigin(0, 1)
-      .setDepth(103)
+      .setDepth(HUD_NOTICE)
       .setVisible(false);
   }
 

@@ -1,4 +1,4 @@
-import { ARCADE_SNAG_SLOT, SNAG_DESCRIPTION, getCharacter, type CharacterId } from '@core/index';
+import { ARCADE_SNAG_SLOT, SNAG_DESCRIPTION, getCharacter, type CharacterId } from '@core/menu-index';
 import { actionKeyLabel, type Bindings } from '../../game/platform/input/bindings';
 import { padButtonFor, padButtonLabel, type PadOverrides } from '../../game/platform/input/pad-bindings';
 
@@ -14,9 +14,12 @@ export interface AbilityLesson {
   readonly line: string;
   /** What to try. */
   readonly tip: string;
+  /** Optional: the one counter to watch for (how a foe answers it). Data only, not shown in the drill yet. */
+  readonly counter?: string;
 }
 
-const L = (abilityId: string, line: string, tip: string): AbilityLesson => ({ abilityId, line, tip });
+const L = (abilityId: string, line: string, tip: string, counter?: string): AbilityLesson =>
+  counter === undefined ? { abilityId, line, tip } : { abilityId, line, tip, counter };
 
 const LESSON_LIST: readonly AbilityLesson[] = [
   // Water
@@ -35,7 +38,7 @@ const LESSON_LIST: readonly AbilityLesson[] = [
   L('wyrm-coil', 'A close grab that beats Guard, then holds the foe and throws them.', 'Use it on a foe who is blocking, up close.'),
   L('scorch-breath', 'A short, tall gout of flame that leaves the foe burning.', 'Breathe it at close range and keep up the pressure.'),
   // Fire
-  L('fireball', 'A fireball that flies straight at the foe.', 'Line up your aim, then fire from mid range.'),
+  L('fireball', 'A fireball that flies straight at the foe.', 'Line up your aim, then fire from mid range.', 'Watch for a foe who sidesteps or fades; a straight shot is easy to dodge.'),
   L('fire-heal', 'Heals you a little. It takes a long time to be ready again.', 'Save it for a quiet moment, not the middle of a trade.'),
   L('crimson-fire', 'A wide gout of fire that covers a lot of ground.', 'Fire it down a lane the foe is about to step into.'),
   L('fire-dance', 'A burst of speed for a few seconds.', 'Press it, then dash around the foe to set up a shot.'),
@@ -45,7 +48,7 @@ const LESSON_LIST: readonly AbilityLesson[] = [
   L('cinder-spray', 'A close ring of embers bursts out all round you.', 'Fire it when the foe closes in from any side.'),
   L('wyrm-coil', 'A close grab that holds the foe and throws them; Guard does not stop it.', 'Use it on a foe who is guarding, then follow up; it takes a while to be ready again.'),
   L('scorch-breath', 'A short, tall gout of flame that hurts and leaves the foe burning.', 'Breathe it at close range, then back off while the burn ticks.'),
-  L('forge-gore', 'A slow overhead anvil blow that hits very hard.', 'Wait for the foe to step in, then bring it down; it leaves you open after.'),
+  L('forge-gore', 'A slow overhead anvil blow that hits very hard.', 'Wait for the foe to step in, then bring it down; it leaves you open after.', 'A foe who steps back out of reach makes you wait it out.'),
   L('molten-hide', 'Molten armour that cuts the harm you take and burns anyone who hits you up close.', 'Press it as the foe closes in for a melee trade.'),
   // Earth
   L('tusk-gore', 'A lunging gore that hits hard and carries you forward. It takes a while to be ready again.', 'Wait for the foe to be a few steps away, then lunge in; you are open if it misses.'),

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   PUNCH_SCALE, PUNCH_TICKS, bannerFrame,
-  CARD_CLEAR_TICKS, CARD_IN_TICKS, CARD_SLIDE_PX, bannerBandFor, bannerColorFor, bannerSizeFor, blendOver, contrastRatio, type BandStrip, cardColorFor, cardFrame, haloFor, isIntroBanner, type CardFrame,
+  BANNER_BONE, CARD_CLEAR_TICKS, CARD_IN_TICKS, CARD_SLIDE_PX, bannerBandFor, bannerColorFor, bannerSizeFor, blendOver, contrastRatio, type BandStrip, cardColorFor, cardFrame, haloFor, isIntroBanner, roundBackingFor, roundPlateKey, type CardFrame,
 } from './round-cards';
+import { HUD_INK } from './hud-math';
 
 const out = (): CardFrame => ({ alpha: 0, offset: 0 });
 
@@ -105,7 +106,9 @@ describe('small banners on a dark band (WP-HF1)', () => {
     expect(contrastRatio(0x777777, 0x777777)).toBeCloseTo(1, 5);
   });
   it('colours: bone for small banners, white in high contrast, the big calls unchanged', () => {
-    expect(bannerColorFor('ROUND 2')).toBe('#ece2c8');
+    expect(bannerColorFor('ROUND 1')).toBe(BANNER_BONE);
+    expect(bannerColorFor('ROUND 1', true)).toBe('#ffffff');
+    expect(bannerColorFor('ROUND 2')).toBe(BANNER_BONE);
     expect(bannerColorFor('TIME', true)).toBe('#ffffff');
     expect(bannerColorFor('K.O.', true)).toBe('#fff1c8');
     expect(bannerColorFor('FIGHT!')).toBe('#ffe9b0');
@@ -127,8 +130,8 @@ describe('small banners on a dark band (WP-HF1)', () => {
   });
   it('keeps the text above 4.5:1 over the band on white and black, and 7:1 in high contrast', () => {
     for (const bg of [0xffffff, 0x000000]) {
-      expect(contrastRatio(hex(bannerColorFor('ROUND 2')), blendOver(0x0a0806, 0.65, bg))).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(hex(bannerColorFor('ROUND 2', true)), blendOver(0x0a0806, 0.8, bg))).toBeGreaterThanOrEqual(7);
+      expect(contrastRatio(hex(bannerColorFor('ROUND 2')), blendOver(HUD_INK, 0.65, bg))).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(hex(bannerColorFor('ROUND 2', true)), blendOver(HUD_INK, 0.8, bg))).toBeGreaterThanOrEqual(7);
     }
   });
   it('stays within the play area', () => {
@@ -137,5 +140,21 @@ describe('small banners on a dark band (WP-HF1)', () => {
       expect(at(i).y).toBeGreaterThanOrEqual(100);
       expect(at(i).y + at(i).h).toBeLessThanOrEqual(632);
     }
+  });
+});
+
+describe('round plate choice (splash S6)', () => {
+  it('uses the plate for intro banners only when its texture is loaded', () => {
+    for (const m of ['ROUND 1', 'FINAL ROUND', 'SUDDEN DEATH']) {
+      expect(roundBackingFor(m, true)).toBe('plate');
+      expect(roundBackingFor(m, false)).toBe('band');
+    }
+  });
+  it('keeps the band for small non-intro banners and nothing for big calls or no banner', () => {
+    expect(roundBackingFor('TIME', true)).toBe('band');
+    for (const m of ['FIGHT!', 'K.O.', 'DOUBLE K.O.', '']) expect(roundBackingFor(m, true)).toBe('none');
+  });
+  it('keys the texture by stage element', () => {
+    expect(roundPlateKey('fire')).toBe('splash:plate-fire');
   });
 });

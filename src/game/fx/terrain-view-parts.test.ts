@@ -144,6 +144,16 @@ describe('terrain view (fake scenes)', () => {
     expect((h.hud.scene.registry.get(HUD_AVOID_KEY) as unknown[][] | undefined)?.[0] ?? []).toEqual([]);
   });
 
+  it('reports the noise backdrop in the probe state', () => {
+    const m = mount();
+    m.frame();
+    const n = m.state().noise;
+    expect(n).toBeTypeOf('object');
+    expect(typeof n.made).toBe('boolean');
+    expect(typeof n.visible).toBe('boolean');
+    expect(typeof n.alpha).toBe('number');
+  });
+
   it('waits for the Hud, skips a missing backdrop texture, and tears everything down with no listeners left', () => {
     const m = mount();
     m.hud.setActive(false);

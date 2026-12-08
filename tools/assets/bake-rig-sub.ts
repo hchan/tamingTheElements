@@ -3,7 +3,7 @@ import type { Action } from './sheet-spec';
 import type { Channel, LightChannel, RigAction } from './bake-rig-types';
 
 /** Actions whose row loops at runtime (FRAME_TIMING in src/game/assets/sheet-frames.ts); the others hold their last key. */
-export const LOOPING: ReadonlySet<Action> = new Set<Action>(['idle', 'walk', 'victory']);
+export const LOOPING: ReadonlySet<Action> = new Set<Action>(['idle', 'walk', 'walkBack', 'victory']);
 
 /** Where output frame f sits: between key j and key j1, r / k of the way (k sub-frames per key). */
 export interface Samp {

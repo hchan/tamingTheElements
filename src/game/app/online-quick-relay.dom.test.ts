@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArenaLaunch } from '../scenes/launch';
-import { resultAck, type TestWs } from '../../testing/net/fake-online-service';
+import { peerStatus, resultAck, type TestWs } from '../../testing/net/fake-online-service';
 import { attachRelayCore } from '../../testing/net/relay-core-service';
 import { ACK_STATUS, HASH_REPORT_MS, type ReportSession } from '../net/ws/match-report';
 import { CONNECTION_LOST_TEXT, RESULT_DISAGREE_TEXT, resetRestMemory } from './online-quick-model';
 import { click, frames, play, rig, run, say, sessionWith, shown, type Rig } from './online-quick-kit';
+import { QUICK_BACK_ID, QUICK_FAILURE_ID } from './online-quick-view';
 
 const h$ = vi.hoisted(() => ({
   created: [] as Array<{ host: HTMLElement; launch: ArenaLaunch; destroyed: boolean }>,
@@ -138,6 +139,28 @@ describe('online end line after a timeout', () => {
     await r.h.flush();
     expect(say(a)).toBe(CONNECTION_LOST_TEXT);
     expect(shown(a, 'quickReport')).toBe(false);
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  it('a socket close after the forfeit and a peer-gone frame gives up quietly: no failure banner, Back shown, no new queue frame', async () => {
+    const r = relayRig();
+    const [a] = await play(r);
+    statusOf(0, sessionWith(111));
+    endOf(0, -1); // the arena ends the match: the screen is 'ended'
+    h$.created[0]?.launch.net?.onStatus?.('forfeit', { ...sessionWith(111, { forfeitReason: 'timeout' }), status: 'forfeit', setPeerAway: () => undefined } as never);
+    expect(say(a)).toBe(CONNECTION_LOST_TEXT);
+    const ws = r.h.svc.sockets[0] as TestWs;
+    const q0 = count(r, 0, 0x10);
+    ws.serve(peerStatus(1, 2)); // gone
+    await r.h.flush();
+    r.h.svc.refuseSockets = 99; // the relay is gone for good: every redial is refused, so the client gives up and reports 'closed'
+    ws.close(1006);
+    await run(r, 300_000);
+    expect(say(a)).toBe(CONNECTION_LOST_TEXT); // redial notes must not overwrite the end line
+    expect(say(a)).not.toMatch(/keeps dropping/);
+    expect(shown(a, QUICK_FAILURE_ID)).toBe(false);
+    expect(shown(a, QUICK_BACK_ID)).toBe(true);
+    expect(count(r, 0, 0x10)).toBe(q0);
     r.unmounts.forEach((u) => { u(); });
   });
 });

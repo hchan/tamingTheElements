@@ -2,14 +2,15 @@
 // spread, who stalls most, and whether Classic moved. Usage: pnpm ai:summary <dir> [<other dir>]  (two dirs: before / after)
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-interface Pair { a: string; b: string; endReasons: { ko: number; timeout: number; stalemate: number }; meanTicks: number; matches: number }
-interface Rank { race: string; winRate: number }
-interface Tournament { matches: number; ranking: Rank[]; pairs: Pair[] }
+export interface Pair { a: string; b: string; endReasons: { ko: number; timeout: number; stalemate: number }; meanTicks: number; matches: number }
+export interface Rank { race: string; winRate: number }
+export interface Tournament { matches: number; ranking: Rank[]; pairs: Pair[] }
 
 const FILES = ['arcade-hard-full', 'arcade-normal-full', 'arcade-easy-full', '2v2-hard'] as const;
 
-function load(dir: string, name: string): Tournament | undefined {
+export function load(dir: string, name: string): Tournament | undefined {
   try {
     const j = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { tournament?: Tournament } & Tournament;
     return j.tournament ?? j;
@@ -18,7 +19,7 @@ function load(dir: string, name: string): Tournament | undefined {
   }
 }
 
-function describe(t: Tournament): string {
+export function describe(t: Tournament): string {
   const stale = t.pairs.reduce((n, p) => n + p.endReasons.stalemate, 0);
   const timeout = t.pairs.reduce((n, p) => n + p.endReasons.timeout, 0);
   const rates = t.ranking.map((r) => r.winRate * 100);
@@ -41,19 +42,23 @@ function classicSig(dir: string): string {
   return out.join('|');
 }
 
-const dirs = process.argv.slice(2);
-if (dirs.length === 0) {
-  console.error('usage: ai:summary <dir> [<other dir>]');
-  process.exit(2);
-}
-for (const dir of dirs) {
-  console.log(`== ${dir}`);
-  for (const f of FILES) {
-    const t = load(dir, f);
-    console.log(`${f.padEnd(20)} ${t === undefined ? 'missing' : describe(t)}`);
+function main(): void {
+  const dirs = process.argv.slice(2);
+  if (dirs.length === 0) {
+    console.error('usage: ai:summary <dir> [<other dir>]');
+    process.exit(2);
+  }
+  for (const dir of dirs) {
+    console.log(`== ${dir}`);
+    for (const f of FILES) {
+      const t = load(dir, f);
+      console.log(`${f.padEnd(20)} ${t === undefined ? 'missing' : describe(t)}`);
+    }
+  }
+  if (dirs.length === 2) {
+    const [x, y] = dirs as [string, string];
+    console.log(`Classic (s2 + s6) identical between the two: ${String(classicSig(x) === classicSig(y))}`);
   }
 }
-if (dirs.length === 2) {
-  const [x, y] = dirs as [string, string];
-  console.log(`Classic (s2 + s6) identical between the two: ${String(classicSig(x) === classicSig(y))}`);
-}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) main();

@@ -36,9 +36,9 @@ describe('roster24 approval records', () => {
   });
 });
 
-describe('hidden roster24 art stays off the menu showcase', () => {
-  it('the showcase hero list (menu-showcase.ts loads <sprite>Large.png from it) holds no roster24 hero', () => {
+describe('released roster24 art is on the menu showcase', () => {
+  it('the showcase hero list (menu-showcase.ts loads <sprite>Large.png from it) holds every released roster24 hero (2026-11-29)', () => {
     const sprites = SHOWCASE_HEROES.map((x) => x.sprite);
-    for (const id of R24) expect(sprites).not.toContain(id);
+    for (const id of R24) expect(sprites).toContain(id);
   });
 });

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
-import { tourKeysDesktop, tourKeysTouch } from './tour-controls';
+import { tourKeysDesktop } from './tour-controls';
+import { FORBIDDEN_WORDS_SUBSTRING_RE as BANNED } from '@ui/forbidden-words-testkit';
 
 const caps = (rows: ReturnType<typeof tourKeysDesktop>): string[] => rows.flat().flatMap((c) => c.keys);
 const actions = (rows: ReturnType<typeof tourKeysDesktop>): string[] => rows.flat().map((c) => c.action);
-const BANNED = /classic|arcade|ruleset|capture/i;
 
 describe('tourKeysDesktop', () => {
   it('default bindings: two rows, the numbered action keys, arrows noted', () => {
@@ -48,20 +48,5 @@ describe('tourKeysDesktop', () => {
       expect(text).not.toMatch(BANNED);
       expect(text).not.toMatch(/Strike|Special/);
     }
-  });
-});
-
-describe('tourKeysTouch', () => {
-  it('names the stick, the attack buttons and the bar', () => {
-    const rows = tourKeysTouch(true);
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toEqual([{ keys: ['Stick'], action: 'Move' }, { keys: ['1', '2'], action: 'Attack' }]);
-    expect(rows[1]?.flatMap((c) => c.keys)).toEqual(['Dash', 'Guard', 'Super', 'Run', 'Tag', 'Snag']);
-  });
-
-  it('leaves Snag out without a Snag hero, and uses no banned word', () => {
-    expect(tourKeysTouch(false)[1]?.flatMap((c) => c.keys)).toEqual(['Dash', 'Guard', 'Super', 'Run', 'Tag']);
-    const text = tourKeysTouch(true).flat().map((c) => [...c.keys, c.action].join(' ')).join(' ');
-    expect(text).not.toMatch(BANNED);
   });
 });

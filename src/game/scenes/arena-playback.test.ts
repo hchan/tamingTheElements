@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SimEvent } from '@core/index';
 import type { FixedStepDriver } from '../loop/fixed-step-driver';
 import type { ReplayCursor } from '../replay/cursor';
+// The pipeline module pulls in the Phaser-importing feeds; the playback control never calls them here.
+vi.mock('./arena-feeds', () => ({}));
 import { ArenaPlayback } from './arena-playback';
 import type { PlaybackControls, PlaybackStatus } from './launch';
 
@@ -48,7 +50,7 @@ function setup(opts: { frames?: number; divergeAt?: number } = {}) {
     cur as unknown as ReplayCursor,
     driver as unknown as FixedStepDriver,
     { replay: {} as never, onStatus: (s) => statuses.push(s), attach: (c) => (controls = c) },
-    () => fed.push(tick),
+    { consume: () => { fed.push(tick); } },
   );
   pb.attach();
   return { pb, controls: (): PlaybackControls => {

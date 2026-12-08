@@ -6,7 +6,7 @@ export const DUMMY_MODES = ['stand', 'guard', 'guardAfterHit', 'counter', 'dashA
 export type DummyMode = (typeof DUMMY_MODES)[number];
 
 /** The most ticks a recorded clip may hold (30 s at 50 Hz). */
-export const MAX_CLIP_TICKS = 1500;
+const MAX_CLIP_TICKS = 1500;
 
 /** Records the practice player's commands, one per tick, up to `limit` ticks; `clip()` is a copy to feed `loadClip`. */
 export class ClipRecorder {
@@ -14,6 +14,9 @@ export class ClipRecorder {
   constructor(readonly limit: number = MAX_CLIP_TICKS) {}
   get full(): boolean {
     return this.cmds.length >= this.limit;
+  }
+  get length(): number {
+    return this.cmds.length;
   }
   push(cmd: Command): void {
     if (!this.full) this.cmds.push(cmd);
@@ -43,6 +46,7 @@ export class TrainingDummy implements Agent {
   private lastHp = -1;
   private clip: readonly Command[] = [];
   private clipStart = 0;
+  private ghost: Agent | undefined;
 
   constructor(mode: DummyMode = 'stand') {
     this.mode = mode;
@@ -66,6 +70,15 @@ export class TrainingDummy implements Agent {
     this.clipStart = -1;
   }
 
+  /**
+   * While set, the commands come from this agent (a replay ghost), tick-exact and unmirrored; once its recording ends it
+   * returns NO_COMMAND, so the dummy idles. `undefined` returns to the current mode. Not part of `save()`: like the
+   * clip it is set by the app before the match, and a stateless ReplayAgent needs no memory.
+   */
+  setGhost(agent: Agent | undefined): void {
+    this.ghost = agent;
+  }
+
   observe(view: ObservationView, tick: number): Command {
     const stun = view.arcade?.selfStun ?? 0;
     const hp = view.self?.hp ?? 0;
@@ -76,6 +89,7 @@ export class TrainingDummy implements Agent {
     const recovered = this.wasStunned && free;
     this.wasStunned = !free;
     if (view.self === undefined) return NO_COMMAND;
+    if (this.ghost !== undefined) return this.ghost.observe(view, tick);
     switch (this.mode) {
       case 'stand':
         return NO_COMMAND;

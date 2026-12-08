@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DISPATCH_PAGES_ARGS, NIGHTLY_WT_REL, pushArgsFor, pushCleanNight, readPushStatus, type PushDeps } from '../../tools/ci/nightly-push';
+import { DISPATCH_PAGES_ARGS, NIGHTLY_WT_REL, pushArgsFor, pushCleanNight, pushLastGreen, readPushStatus, type PushDeps } from '../../tools/ci/nightly-push';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
 
 const IDENT = ['-c', 'user.name=Rehearsal', '-c', 'user.email=rehearsal@example.invalid', '-c', 'commit.gpgsign=false'];
@@ -114,6 +114,38 @@ describe('pushCleanNight with real git (bare origin, clone, detached nightly wor
     expect(readPushStatus(statusDir)?.untestedLocal).toBe(1);
   });
 
+  it('side-branch green (forked before origin/main): pushes the newest recorded green that descends origin/main and says which rule applied', () => {
+    git(clone, 'checkout', '-q', '-b', 'side');
+    const side = commit(clone, 'side.txt');
+    git(clone, 'checkout', '-q', 'main');
+    const other = join(root, 'other');
+    git(root, 'clone', '-q', origin, other);
+    git(other, 'checkout', '-q', 'main');
+    commit(other, 'elsewhere.txt');
+    git(other, 'push', '-q', 'origin', 'main');
+    git(clone, 'pull', '-q', '--no-rebase', 'origin', 'main');
+    git(clone, 'merge', '-q', '--no-ff', '-m', 'merge side', 'side');
+    const good = commit(clone, 'good.txt');
+    commit(clone, 'tip.txt');
+    mkdirSync(statusDir, { recursive: true });
+    writeFileSync(join(statusDir, 'nightly-history.jsonl'), `${JSON.stringify(night(good))}\n${JSON.stringify(night(side))}\n`);
+    pushCleanNight(deps(), night(side), START.getTime());
+    expect(originMain()).toBe(good);
+    expect(readPushStatus(statusDir)?.pushed).toBe(true);
+    expect(out).toMatch(/push rule: tested [0-9a-f]{7} is not a descendant of origin\/main; using [0-9a-f]{7}/);
+  });
+
+  it('tested run already inside origin/main (older than it, origin/main behind main): pushes the gated tip of main, never says diverged', () => {
+    const t = commit(clone, 'tested.txt');
+    git(clone, 'push', '-q', 'origin', 'main');
+    const tip = commit(clone, 'tip.txt');
+    pushCleanNight(deps(), night(t), START.getTime());
+    expect(originMain()).toBe(tip);
+    expect(readPushStatus(statusDir)?.pushed).toBe(true);
+    expect(out).not.toMatch(/diverged/);
+    expect(pushes()[0]?.args.join(' ')).not.toMatch(/--force|-f\b|--force-with-lease|\+/);
+  });
+
   it('2. origin diverged (has a commit not in T): refused, origin unchanged, no push or dispatch run', () => {
     const t = commit(clone, 'tested.txt');
     const other = join(root, 'other');
@@ -141,17 +173,66 @@ describe('pushCleanNight with real git (bare origin, clone, detached nightly wor
     expect(pushes()).toHaveLength(0);
   });
 
-  it('3b. dirty nightly worktree (gate:commit red on the tree): refused, origin unchanged', () => {
+  it('3b. dirty nightly worktree at the tested sha is reset and cleaned before the full forced gate (same-sha and moved paths)', () => {
     const t = commit(clone, 'tested.txt');
-    git(clone, 'worktree', 'remove', '--force', join(clone, NIGHTLY_WT_REL));
-    git(clone, 'worktree', 'add', '-q', '--detach', join(clone, NIGHTLY_WT_REL), t);
-    writeFileSync(join(clone, NIGHTLY_WT_REL, 'tested.txt'), 'dirty\n');
+    const wt = join(clone, NIGHTLY_WT_REL);
+    git(clone, 'worktree', 'remove', '--force', wt);
+    git(clone, 'worktree', 'add', '-q', '--detach', wt, t); // same-sha path: HEAD already is t
+    writeFileSync(join(wt, 'tested.txt'), 'dirty\n');
+    writeFileSync(join(wt, 'stray.txt'), 'untracked\n');
+    pushCleanNight(deps(), night(t), START.getTime());
+    expect(git(wt, 'status', '--porcelain')).toBe('');
+    expect(originMain()).toBe(t);
+    const gate = calls.find((c) => c.args.includes('gate:commit'));
+    expect(gate?.args).toEqual(['pnpm', 'gate:commit', '--full', '--force']);
+    // moved path: the worktree sits elsewhere and is dirty
+    const t2 = commit(clone, 'tested2.txt');
+    writeFileSync(join(wt, 'stray2.txt'), 'untracked\n');
+    pushCleanNight(deps(), night(t2), START.getTime());
+    expect(git(wt, 'status', '--porcelain')).toBe('');
+    expect(git(wt, 'rev-parse', 'HEAD')).toBe(t2);
+    expect(originMain()).toBe(t2);
+  });
+
+  it('nightly-wt is a plain directory, main checkout dirty, HEAD == tested sha: refuses, main keeps its edit, nothing pushed', () => {
+    const t = commit(clone, 'tested.txt');
+    const wt = join(clone, NIGHTLY_WT_REL);
+    git(clone, 'worktree', 'remove', '--force', wt);
+    git(clone, 'worktree', 'prune');
+    mkdirSync(wt, { recursive: true }); // plain directory: git here resolves to the main checkout
+    writeFileSync(join(clone, 'tested.txt'), 'uncommitted edit in main\n');
     const before = originMain();
     pushCleanNight(deps(), night(t), START.getTime());
+    expect(readFileSync(join(clone, 'tested.txt'), 'utf8')).toBe('uncommitted edit in main\n');
     expect(originMain()).toBe(before);
-    const st = readPushStatus(statusDir);
-    expect(st?.pushed).toBe(false);
-    expect(st?.blockers.join(' ')).toMatch(/gate:commit failed/);
+    expect(pushes()).toHaveLength(0);
+    expect(readPushStatus(statusDir)?.blockers.join(' ')).toMatch(/not a linked git worktree/);
+    expect(calls.some((c) => c.cmd === 'git' && (c.args[0] === 'reset' || c.args[0] === 'clean'))).toBe(false);
+  });
+
+  it('second chance, tonight new red at T, last green L, tip after T: pushes L, never the tip or a descendant of T', () => {
+    const l = commit(clone, 'l.txt');
+    const tRed = commit(clone, 'a.spec.ts');
+    commit(clone, 'tip.txt');
+    const tip = git(clone, 'rev-parse', 'main');
+    const red = finishStatus(pendingStatus(tRed, 'raw-2', START.toISOString()), 1, { passed: 1, failed: [{ file: 'a.spec.ts', title: 'x' }], flaky: [] }, [], START.toISOString(), 'PC');
+    mkdirSync(statusDir, { recursive: true });
+    writeFileSync(join(statusDir, 'nightly-history.jsonl'), `${JSON.stringify(night(l))}\n${JSON.stringify(red)}\n`);
+    expect(pushLastGreen(deps(), tRed, START.getTime())).toBe(true);
+    expect(originMain()).toBe(l);
+    for (const c of pushes()) expect(c.args.join(' ')).not.toMatch(new RegExp(`${tip}|${tRed}`));
+    expect(git(clone, 'rev-list', '--count', `${tRed}..${originMain()}`)).toBe('0');
+  });
+
+  it('second chance, tonight not-run: nothing pushed (no e2e evidence), even with a green older run', () => {
+    const l = commit(clone, 'l.txt');
+    const tNo = commit(clone, 'n.txt');
+    const notRun = { ...night(tNo), state: 'not-run' as const };
+    mkdirSync(statusDir, { recursive: true });
+    writeFileSync(join(statusDir, 'nightly-history.jsonl'), `${JSON.stringify(night(l))}\n${JSON.stringify(notRun)}\n`);
+    const before = originMain();
+    expect(pushLastGreen(deps(), tNo, START.getTime())).toBe(false);
+    expect(originMain()).toBe(before);
     expect(pushes()).toHaveLength(0);
   });
 

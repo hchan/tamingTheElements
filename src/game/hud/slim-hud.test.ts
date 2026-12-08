@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
-  PILL_W, SLIM_H, TRAIL_HOLD_MS, chipBar, lifeFill, chipRect, compactLabel, shortName, mirrorX, pillFontPx, pillWord, slimBar, slimPortrait, stepTrail, tagPill,
+  PILL_W, SLIM_H, TRAIL_HOLD_MS, chipBar, lifeFill, chipRect, compactLabel, getChipDrop, setChipDrop, shortName, mirrorX, pillFontPx, pillWord, slimBar, slimPortrait, stepTrail, tagPill,
 } from './slim-hud';
 import { PIP_R, pips } from './round-announcer';
 
@@ -22,15 +22,15 @@ describe('slim HUD geometry', () => {
       for (const i of [0, 1, 2]) {
         const r = chipRect(team, i);
         expect(r.y + r.size).toBeLessThanOrEqual(chipBar(team, i).y);
-        // The bench portraits are 68 px and hang under the band into the crowd strip (qa-r5-bench-portraits-small).
-        expect(r.size).toBeGreaterThanOrEqual(68);
+        // The bench portraits are 60 px and hang under the band into the crowd strip (qa-r5-bench-portraits-small).
+        expect(r.size).toBeGreaterThanOrEqual(60);
         expect(r.y).toBeGreaterThan(slimBar(team).y + slimBar(team).lineMax / 2);
       }
     }
     expect(slimBar(0).maxX - slimBar(0).minX).toBe(slimBar(1).maxX - slimBar(1).minX);
     expect(slimBar(0).minX + slimBar(1).maxX).toBe(1280);
     expect(mirrorX(1, 346, 36)).toBe(898);
-    expect(chipRect(1, 0).x + 68 + chipRect(0, 0).x).toBe(1280);
+    expect(chipRect(1, 0).x + 60 + chipRect(0, 0).x).toBe(1280);
   });
   it('leaves a gap between the portrait and the bar, and the right portrait clear of the fullscreen corner', () => {
     expect(slimPortrait(0).x + slimPortrait(0).size).toBeLessThan(slimBar(0).minX);
@@ -39,10 +39,10 @@ describe('slim HUD geometry', () => {
   it('lays chips and the tag pill side by side without overlap', () => {
     for (const team of [0, 1]) {
       const xs = [0, 1].map((i) => chipRect(team, i).x);
-      expect(Math.abs((xs[1] ?? 0) - (xs[0] ?? 0))).toBeGreaterThanOrEqual(68);
+      expect(Math.abs((xs[1] ?? 0) - (xs[0] ?? 0))).toBeGreaterThanOrEqual(60);
       const pill = tagPill(team);
       const first = chipRect(team, 0).x;
-      const apart = team === 0 ? pill.x - (first + 68) : first - (pill.x + PILL_W);
+      const apart = team === 0 ? pill.x - (first + 60) : first - (pill.x + PILL_W);
       expect(apart).toBeGreaterThanOrEqual(0);
     }
   });
@@ -124,5 +124,30 @@ describe('pillFontPx (idea-b86)', () => {
     expect(pillFontPx('2.4s')).toBeGreaterThan(pillFontPx('TAG'));
     expect(pillFontPx('NO TAG')).toBe(pillFontPx('TAG'));
     expect(pillFontPx('2.4s', 1.5)).toBe(Math.round(17 * 1.5));
+  });
+});
+
+describe('chip drop', () => {
+  afterEach(() => {
+    setChipDrop(0);
+  });
+
+  it('clamps negatives to 0 and rounds to whole px', () => {
+    setChipDrop(-5);
+    expect(getChipDrop()).toBe(0);
+    setChipDrop(3.6);
+    expect(getChipDrop()).toBe(4);
+  });
+
+  it('moves the chips and the tag pill down by exactly the drop', () => {
+    for (const team of [0, 1]) {
+      setChipDrop(0);
+      const chip0 = chipRect(team, 1).y;
+      const pill0 = tagPill(team);
+      setChipDrop(10);
+      expect(chipRect(team, 1).y).toBe(chip0 + 10);
+      expect(tagPill(team).wordY).toBe(pill0.wordY + 10);
+      expect(tagPill(team).barY).toBe(pill0.barY + 10);
+    }
   });
 });

@@ -1,0 +1,88 @@
+import type Phaser from 'phaser';
+import { resolutionOf } from '../boot/viewport';
+import { POP_RECTS_KEY, viewOfCamera } from '../hud/arcade-hud';
+import { cutNumberFadeOf } from '../hud/cut-numbers';
+import { popFrame } from './hit-feel';
+import { collectRects, mergePop, mergeSuper, popY, startPop, startSuper, stepNums, stepPops } from './shock-parts';
+import type { Cursor, Num, Pop, Rect } from './shock-parts';
+
+/** The shock layer's gold super numbers and damage pops: pools, HUD rect publishing and the cut-in fade (shock-view.ts owns the rest). */
+interface NumberPool {
+  readonly nums: readonly Num[];
+  readonly pops: readonly Pop[];
+  /** Publishes every visible pop and gold number as a WORLD rect (one reused array), so the HUD's grey numbers move clear of them. */
+  publish(): void;
+  /** Ages both pools by `delta`; returns whether any number is still live. */
+  step(delta: number): boolean;
+  /** A held sim under the super cut-in still shows the plain-pop fade. */
+  holdFade(): void;
+  /** 'merged' into a young number, 'started' a new one, or 'none' when there was no slot. */
+  superHit(x: number, y: number, amount: number, fraction: number, reduced: boolean): 'merged' | 'started' | 'none';
+  pop(x: number, y: number, amount: number, size: number): 'merged' | 'started' | 'none';
+  seek(ms: number): void;
+  /** Forgets every number (the scene is going away). */
+  drop(): void;
+  /** Removes the published rects from the registry. */
+  release(): void;
+}
+
+export function createNumberPool(scene: Phaser.Scene): NumberPool {
+  const nums: Num[] = [];
+  const pops: Pop[] = [];
+  const numCursor: Cursor = { next: 0 };
+  const popCursor: Cursor = { next: 0 };
+  let popRects: Rect[] | undefined;
+  const camView = { x: 0, y: 0, w: 0, h: 0 };
+  /** qa-r119 #3: a plain-hit number over the super cut-in band fades (band rows are HUD units; the camera maps world y to the screen). */
+  const popCutFade = (p: Pop): number => {
+    const cam = scene.cameras.main;
+    const k = cam.zoom / resolutionOf(scene); // the camera also scales by the render resolution
+    const sy = (popY(p) - viewOfCamera(cam, camView).y) * k;
+    const half = (p.text.displayHeight / 2) * k;
+    return cutNumberFadeOf(scene.registry, sy - half, sy + half);
+  };
+  const publish = (): void => {
+    const registry = (scene as { registry?: Phaser.Data.DataManager }).registry;
+    if (!registry) return;
+    if (!popRects) registry.set(POP_RECTS_KEY, (popRects = []));
+    collectRects(pops, nums, popRects);
+  };
+  return {
+    nums,
+    pops,
+    publish,
+    step(delta): boolean {
+      const numsLive = stepNums(nums, delta);
+      const popsLive = stepPops(pops, delta, popCutFade);
+      publish();
+      return numsLive || popsLive;
+    },
+    holdFade(): void {
+      for (const p of pops) if (p.live) p.text.setAlpha((popFrame(p.age)?.alpha ?? 0) * popCutFade(p));
+    },
+    superHit(x, y, amount, fraction, reduced) {
+      if (mergeSuper(nums, x, y, amount, fraction)) {
+        publish();
+        return 'merged';
+      }
+      return startSuper(scene, nums, numCursor, x, y, amount, fraction, reduced) ? 'started' : 'none';
+    },
+    pop(x, y, amount, size) {
+      if (mergePop(pops, x, y, amount, size)) return 'merged';
+      return startPop(scene, pops, popCursor, x, y, amount, size) ? 'started' : 'none';
+    },
+    seek(ms): void {
+      for (const n of nums) if (n.live) n.age = ms;
+      for (const p of pops) if (p.live) p.age = ms;
+    },
+    drop(): void {
+      nums.length = 0;
+      pops.length = 0;
+      if (popRects) popRects.length = 0;
+    },
+    release(): void {
+      if (popRects) scene.registry.remove(POP_RECTS_KEY);
+      popRects = undefined;
+    },
+  };
+}

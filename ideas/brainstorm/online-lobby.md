@@ -26,4 +26,4 @@ Online play is WebSocket only (the WebRTC path was retired, see `docs/WEBRTC-PLA
 Related: the Online join-flow redesign (planned 2026-11-17) should be lobby-ready: one Host/Join choice that a lobby list can later plug into.
 
 ## Sub-ideas (2026-11-28, high priority)
-lobby-01 to lobby-09, chat-lobby-01, chat-lobby-02, chat-wire-report-button, chat-screenshot-verify in ideas/brainstorm/.
+lobby-01 to lobby-09, chat-lobby-01, chat-lobby-02 (ask drafted, reply pending, in done/), chat-screenshot-verify in ideas/brainstorm/, chat-wire-report-button in ideas/done/.

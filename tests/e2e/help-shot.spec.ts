@@ -9,6 +9,6 @@ test('Help screen shot at 1280x720', async ({ page }, info) => {
   await page.goto('/?seed=7#help');
   await waitForRoute(page, '#help');
   await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
-  await info.attach('help-1280x720', { body: await page.screenshot(), contentType: 'image/png' });
+  await info.attach('help-1280x720-full', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   if (errors.length > 0) throw new Error(errors.join('\n'));
 });

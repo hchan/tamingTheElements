@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { benchRects, popCeil } from '../../src/game/fx/pop-lanes';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // CALLOUT-POP-1: an Arcade call-out (ROOTED, CHARGE! ...) keeps clear of the white damage pop over the same fighter, at every age of the
 // pop, stays under the dark scrim and the status chips, and slides sideways before it would hide under them. Manual stepping holds view
@@ -67,7 +68,7 @@ async function openDemo(page: Page, ys: [number, number] = [380, 380]): Promise<
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   return page.evaluate<number>(`(() => {
     const a = window.__TTE__.arena;
     a.step(${String(INTRO)});
@@ -93,7 +94,7 @@ async function rootedWithPop(page: Page, reduced: boolean): Promise<void> {
   await page.getByLabel('Your race').selectOption('treenoc');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   const card = page.getByRole('button', { name: 'Got it' });
   if (await card.isVisible()) await card.click();
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
@@ -184,6 +185,7 @@ for (const v of VIEWS) {
     });
 
     test('S5a: a call-out over a back-row fighter stays under the scrim and the chips', async ({ page }, info) => {
+      test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
       const errors = collectErrors(page);
       const foe = await openDemo(page, [200, 200]);
       await hit(page, foe, CHARGE);

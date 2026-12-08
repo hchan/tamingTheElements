@@ -1,7 +1,4 @@
-/* Online, connected and in a match: no title, no Back, one compact strip (link chip, status, Leave) above an arena that fills the rest of the viewport, no scrolling. */
-.onlineStrip {
-  display: contents;
-}
+/* Online, connected and in a match: no title, no Back, an arena that fills the rest of the viewport, no scrolling. */
 #menu:has(.onlineLive) {
   padding: 0;
 }
@@ -11,41 +8,9 @@
   padding: 0;
 }
 .onlineLive > h1,
-.onlineLive > a.menuLink,
-.onlineLive > #onlineSetup {
+.onlineLive > p.onlineIntro,
+.onlineLive > a.menuLink {
   display: none;
-}
-.onlineLive .onlineStrip {
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  box-sizing: border-box;
-  height: 44px;
-  padding: 0 max(0.6em, env(safe-area-inset-right)) 0 max(0.6em, env(safe-area-inset-left));
-  background: rgba(10, 10, 24, 0.9);
-}
-.onlineLive .onlineStrip > #onlineLink.onlineChip {
-  position: static;
-  flex: none;
-  font-size: 0.75em;
-  white-space: nowrap;
-}
-.onlineLive .onlineStrip > #onlineStatus {
-  flex: 1 1 0;
-  min-width: 0;
-  margin: 0;
-  font-size: 0.75em;
-  line-height: 1.2;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.onlineLive .onlineStrip > button {
-  flex: none;
-  margin: 0;
-  min-height: 44px;
-  padding: 0 0.9em;
 }
 .onlineLive #game {
   --view-h: calc(100dvh - var(--safe-y) - 44px);
@@ -58,8 +23,22 @@
   /* The panel sits under the top HUD (about 11.5% of the viewport height, an estimate read off 1280x720 and 1920x1080 shots), not over the names. */
   --panel-drop: max(46px, 12vh);
 }
+/* The intro line and the Chat setting row belong to the lobby; in a match they sat above the arena and under the menu icon (screenshot 2026-11-28).
+   The Your-name field (a lobby control, 32 px, found by the online-result spec's sibling dump 2026-11-29) is hidden for the same reason. The Chat picker row sits between the hero picker and the buttons and is not a hidden-by-state control; in a match it would push the arena down 32 px. */
+#menu .menuPage.onlineQuick.onlineLive > .onlineIntro,
+#menu .menuPage.onlineQuick.onlineLive > #quickChatSetting,
+#menu .menuPage.onlineQuick.onlineLive > label.display-name {
+  display: none;
+}
 #menu .menuPage.onlineQuick.onlineLive #game {
   --view-h: calc(100dvh - var(--safe-y));
+}
+/* The lobby extras (name field, open games list or its Show button) are not state-hidden controls; in a match they pushed the arena down 32 px (PC e2e 2026-11-29). */
+#menu .menuPage.onlineQuick.onlineLive > .display-name,
+#menu .menuPage.onlineQuick.onlineLive > #lobby,
+#menu .menuPage.onlineQuick.onlineLive > div:has(> #lobby),
+#menu .menuPage.onlineQuick.onlineLive > div:has(> #lobbyShow) {
+  display: none;
 }
 #menu .menuPage.onlineQuick.onlineLive > #quickMenu {
   position: absolute;
@@ -122,3 +101,20 @@ button.touchBtn#arcadeRun[aria-label$=', on'] {
   outline-offset: -3px;
 }
 
+
+/* A storage notice ("Your save was changed in another tab", shown after a result saves in the other page) is a block above #menu; in a match or on the finished arena it
+   pushed the arena down 39 px (PC e2e 2026-12-02, online-result spec sibling dump: DIV#storeNotice height 39 above #menu). Pin it over the bottom edge there instead; it stays dismissible. */
+body:has(#menu .menuPage.onlineQuick.onlineLive) #storeNotice,
+body:has(#menu .menuPage.onlineQuick.onlineEnded > #game:not(:empty)) #storeNotice {
+  position: fixed;
+  left: 0;
+  right: auto;
+  bottom: 84px;
+  width: 270px;
+  max-width: 40vw;
+  box-sizing: border-box;
+  font-size: max(14px, 12px);
+  z-index: 60;
+}
+/* A full-width strip covered the action bar and the chat toggle (storenotice-bottom-pin-shot, PC e2e 2026-12-02: 11 action tiles and #chatToggle under it), so it is a
+   narrow card at the left edge, lifted 84 px above the canvas action bar (its first tiles start at x 140 of 1280; a card at bottom 0 hid tiles 1 and 2). */

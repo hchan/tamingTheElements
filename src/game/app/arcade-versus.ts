@@ -2,12 +2,12 @@ import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { installTabWrap } from '@ui/tab-wrap';
 import { arcadePickView, arcadeResultsView, raceLabel } from '@ui/screens/arcade-versus';
+import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import type { Screen } from '@ui/screens/screen';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags, type UiFlags } from '../platform/flags';
-import { controlsHint, P2_BINDINGS } from '../input/local-two';
-import { getBindings } from '../platform/input/bindings';
+import { keysHint } from './arcade-keys-hint';
 import { afterArenaCreate, firstRunHint, firstRunPickArgs } from './first-run-hint';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
 import { getRecordSetting } from '../platform/record-setting';
@@ -21,6 +21,7 @@ import type { ArcadeHero, ArcadeResult } from './arcade-setup';
 import { downloadReplay } from './download';
 import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
+import { canJoinIn, joinedPick, mountJoinIn } from './join-in-screen';
 
 /**
  * The `#arcade` route (FUN-DESIGN WP 11), loaded as its own chunk: picker -> battle -> results, all inside this one screen,
@@ -44,25 +45,6 @@ let lastPick: ArcadePick = DEFAULT_PICK;
 const DEV_BUILD = import.meta.env.DEV || import.meta.env.MODE === 'test';
 /** `?hero=` / `?foe=` (dev and test builds) start the real Versus fight once per page load, on the hero's own stage. */
 let flagStarted = false;
-
-/** How long the battle key hint stays before it fades out (the keys stay on the pause screen and Help). */
-export const KEYS_HINT_MS = 8000;
-
-/**
- * Both players' keys as words, along the bottom-left of a local two-player battle, just above the action bar (the bar is 80 of
- * the 720 logical px high, so a percentage keeps it clear at any size). Fades out after `KEYS_HINT_MS`.
- */
-export function keysHint(fadeMs = KEYS_HINT_MS): HTMLElement {
-  const p = el('p', undefined, `${controlsHint('Player 1', getBindings())}. ${controlsHint('Player 2', P2_BINDINGS)}.`);
-  p.id = 'arcadeKeysHint';
-  p.style.cssText =
-    'position:absolute;left:4px;bottom:34%;right:40%;margin:0;z-index:4;font-size:11px;line-height:1.2;pointer-events:none;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000;transition:opacity 1s';
-  // Harmless if the battle view has gone by then (the timer only touches this detached node).
-  window.setTimeout(() => {
-    p.style.opacity = '0';
-  }, fadeMs);
-  return p;
-}
 
 /** "Sindarosa (fire) 45% left, Pax (earth) knocked out": one team's heroes at the end of a 2v2 or 3v3 match. */
 const team = (heroes: readonly ArcadeHero[], t: number): string =>
@@ -123,6 +105,151 @@ function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
   }
 }
 
+/** The picker view, wired to the last pick; `onStart` receives the raw form values. */
+function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void): HTMLElement {
+  return arcadePickView({
+    races: arcadeRacesFor(window.location.search),
+    levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
+    current: pickCurrent(lastPick),
+    onStart,
+  });
+}
+
+/** The match-end view: headline, summary, hero portraits and the Rematch / Change / Download actions. */
+function resultsScreenView(r: ArcadeResult, onRematch: () => void, onChange: () => void): HTMLElement {
+  const replay = r.replay;
+  return arcadeResultsView({
+    heading: r.pick.local ? LOCAL_HEADINGS[r.outcome] : OUTCOME_HEADINGS[r.outcome],
+    summary: resultSummary(r),
+    ...heroesOf(r),
+    ...(r.pick.local && r.outcome !== 'draw' ? { player: r.outcome === 'win' ? (1 as const) : (2 as const) } : {}),
+    tone: r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'loss',
+    stats: r.rounds ? [`Rounds ${String(r.rounds[0])}-${String(r.rounds[1])}`] : [],
+    onRematch,
+    onChange,
+    ...(replay ? { onDownload: () => { void downloadReplay(replay); } } : {}),
+  });
+}
+
+/** The arena launch for one battle (tester bridge included when the tester is on). */
+function battleLaunch(
+  arcadeLaunch: typeof import('./arcade-setup').arcadeLaunch,
+  deps: ArcadeVersusDeps,
+  pick: ArcadePick,
+  matchSeed: number,
+  buttons: ReturnType<typeof touchButtons>,
+  hooks: { readonly onRestart: () => void; readonly onResult: (r: ArcadeResult) => void },
+): ArenaLaunch {
+  const base: ArenaLaunch = arcadeLaunch(pick, matchSeed, {
+    onView: (v) => { watchTouch(buttons, v); },
+    cheats: tester.enabled,
+    cc: deps.flags.cc,
+    record: deps.flags.record || getRecordSetting(),
+    replays: deps.replays,
+    onRestart: hooks.onRestart,
+    onResult: hooks.onResult,
+  });
+  // Tester mode: the Arena registers its cheat bridge, so the panel's Arcade toggles work in this battle.
+  return tester.enabled ? { ...base, tester: { session: tester, openPanel: requestOpenTesterPanel } } : base;
+}
+
+/** First-run hint and touch buttons on top of a freshly created battle host. */
+function appendBattleExtras(host: HTMLElement, game: GameHandle, pick: ArcadePick, buttons: ReturnType<typeof touchButtons>): void {
+  const hint = firstRunPickArgs(pick.player, pick.partner, pick.partner2);
+  const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names);
+  if (firstRun) host.append(firstRun);
+  host.append(...inVisualOrder(buttons));
+}
+
+/** The pick for a `?hero=` / `?foe=` start (dev and test builds), with fallback warnings. */
+function flagPick(hero: string | null, foe: string | null): ArcadePick {
+  for (const w of flagFallbackWarnings(hero, foe, DEV_BUILD)) console.warn(w);
+  const player = hero ?? DEFAULT_PICK.player;
+  const stage = ARCADE_RACES.includes(player as CharacterId) ? getCharacter(player as CharacterId).element : '';
+  const pick = parsePick({ player, enemy: foe ?? DEFAULT_PICK.enemy, level: DEFAULT_PICK.level, stage });
+  return DEV_BUILD && foe === VOID_BOSS ? { ...pick, enemy: VOID_BOSS } : pick;
+}
+
+/** Escape leaves for the main menu (the route's backHash is null because the battle lives here too); a select keeps it. */
+function escapeToMenu(e: KeyboardEvent, navigate: (route: string) => void): void {
+  if (e.key === 'Escape' && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement)) {
+    e.preventDefault();
+    navigate('main');
+  }
+}
+
+function blockActionRepeat(e: KeyboardEvent): void {
+  if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+}
+
+interface BattleHooks {
+  readonly onRestart: () => void;
+  readonly onResult: (r: ArcadeResult) => void;
+  /** The game exists (so a later throw can still destroy it). */
+  readonly onGame: (g: GameHandle) => void;
+  /** Mount the join-in prompt (only called when the pick allows it and this is not itself a join-in restart). */
+  readonly onHost: (host: HTMLElement, matchSeed: number) => void;
+}
+
+/** Create the arena for one battle inside `battle` (host, keys hint, join-in, first-run hint, touch buttons). */
+function buildBattle(
+  arcadeLaunch: typeof import('./arcade-setup').arcadeLaunch,
+  createGame: typeof import('../boot/phaser-config').createGame,
+  deps: ArcadeVersusDeps,
+  battle: HTMLElement,
+  pick: ArcadePick,
+  seed: number | undefined,
+  hooks: BattleHooks,
+): void {
+  // Inside the chain so a throwing clock reaches the error screen.
+  const matchSeed = seed ?? (pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0);
+  const buttons = touchButtons(pick.partner2 ? 3 : pick.partner ? 2 : 1, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
+  const launch = battleLaunch(arcadeLaunch, deps, pick, matchSeed, buttons, hooks);
+  const host = el('div');
+  host.id = 'game';
+  battle.replaceChildren(host);
+  const game = createGame(host, launch);
+  hooks.onGame(game);
+  if (pick.local) host.append(keysHint());
+  if (canJoinIn(pick) && seed === undefined) hooks.onHost(host, matchSeed);
+  appendBattleExtras(host, game, pick, buttons);
+}
+
+/** Escape returns to the menu and Tab wraps inside `getView()`; returns the remover. */
+function listenEscapeAndTab(navigate: ArcadeVersusDeps['navigate'], getView: () => HTMLElement | null, extra?: (e: KeyboardEvent) => void): () => void {
+  const onKey = (e: KeyboardEvent): void => {
+    escapeToMenu(e, navigate);
+    extra?.(e);
+  };
+  document.addEventListener('keydown', onKey);
+  const offTab = installTabWrap(getView);
+  return () => {
+    document.removeEventListener('keydown', onKey);
+    offTab();
+  };
+}
+
+/** Fill `battle` with the Loading heading, or the WebGL error (false) when the browser has no WebGL. */
+function showLoadingOrWebglError(battle: HTMLElement, forceNoWebgl: boolean): boolean {
+  if (!detectWebgl(forceNoWebgl)) {
+    showWebglError(battle);
+    return false;
+  }
+  battle.append(el('h1', 'heading', 'Loading...'));
+  focusHeading(battle);
+  return true;
+}
+
+/** The match builder (`arcade-setup`, WP-arcade-tag-view) is its own chunk, loaded with Phaser. */
+async function loadBattleModules(): Promise<{
+  arcadeLaunch: typeof import('./arcade-setup').arcadeLaunch;
+  createGame: typeof import('../boot/phaser-config').createGame;
+}> {
+  const { arcadeLaunch } = await import('./arcade-setup');
+  const { createGame } = await import('../boot/phaser-config');
+  return { arcadeLaunch, createGame };
+}
+
 export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   let container: HTMLElement | undefined;
   let view: HTMLElement | undefined;
@@ -130,11 +257,14 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   /** Bumped on every view change, so a late Phaser import or match end from an old battle is ignored. */
   let epoch = 0;
   let offKeys: (() => void) | undefined;
+  let offJoin: (() => void) | undefined;
 
   const show = (next: HTMLElement): void => {
     epoch++;
     offKeys?.();
     offKeys = undefined;
+    offJoin?.();
+    offJoin = undefined;
     // Phaser removes its canvas a frame later; destroyGame drops the old battle node once it has.
     if (game) destroyGame(game, view);
     else view?.remove();
@@ -144,105 +274,59 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     focusHeading(next);
   };
 
-  /** Escape leaves for the main menu (the route's backHash is null because the battle lives here too); a select keeps it. */
-  const escapeToMenu = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement)) {
-      e.preventDefault();
-      deps.navigate('main');
-    }
-  };
   const listenEscape = (extra?: (e: KeyboardEvent) => void): void => {
-    const onKey = (e: KeyboardEvent): void => {
-      escapeToMenu(e);
-      extra?.(e);
-    };
-    document.addEventListener('keydown', onKey);
-    const offTab = installTabWrap(() => view ?? null);
-    offKeys = () => {
-      document.removeEventListener('keydown', onKey);
-      offTab();
-    };
+    offKeys = listenEscapeAndTab(deps.navigate, () => view ?? null, extra);
   };
 
   const showPick = (): void => {
     show(
-      arcadePickView({
-        races: arcadeRacesFor(window.location.search),
-        levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
-        current: pickCurrent(lastPick),
-        onStart: (v) => {
-          if (!isCompletePick(v)) return;
-          lastPick = parsePick(v);
-          startBattle();
-        },
+      pickScreenView((v) => {
+        if (!isCompletePick(v)) return;
+        lastPick = parsePick(v);
+        startBattle();
       }),
     );
     listenEscape();
   };
 
-  const showResults = (r: ArcadeResult): void => {
-    const replay = r.replay;
-    show(
-      arcadeResultsView({
-        heading: r.pick.local ? LOCAL_HEADINGS[r.outcome] : OUTCOME_HEADINGS[r.outcome],
-        summary: resultSummary(r),
-        ...heroesOf(r),
-        ...(r.pick.local && r.outcome !== 'draw' ? { player: r.outcome === 'win' ? (1 as const) : (2 as const) } : {}),
-        tone: r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'loss',
-        stats: r.rounds ? [`Rounds ${String(r.rounds[0])}-${String(r.rounds[1])}`] : [],
-        onRematch: startBattle,
-        onChange: showPick,
-        ...(replay ? { onDownload: () => { void downloadReplay(replay); } } : {}),
-      }),
-    );
-    if (view) loadResultFx(view, r);
-    // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
-    view?.querySelector<HTMLElement>('#arcadeRematch')?.focus({ preventScroll: true });
-    listenEscape((e) => {
-      if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+  /** Join-in: a second player picks a hero and the match restarts (on `matchSeed` when given) with them on the AI's side. */
+  const joinIn = (parent: HTMLElement, mine: number, base: ArcadePick, matchSeed?: number): (() => void) =>
+    mountJoinIn(parent, ARCADE_RACES, raceLabel, (hero) => {
+      if (epoch !== mine) return;
+      lastPick = joinedPick(base, hero);
+      startBattle(matchSeed);
     });
+
+  const showResults = (r: ArcadeResult): void => {
+    show(resultsScreenView(r, startBattle, showPick));
+    if (view) loadResultFx(view, r);
+    // Join-in from the results: a second player presses J, picks a hero, and the rematch starts with them on the AI's side.
+    if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick);
+    // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
+    view?.querySelector<HTMLElement>(`#${ARCADE_REMATCH_ID}`)?.focus({ preventScroll: true });
+    listenEscape(blockActionRepeat);
   };
 
-  function startBattle(): void {
+  /** `seed` is set only by join-in: the match restarts on the same seed with the human on the AI's side. */
+  function startBattle(seed?: number): void {
     const battle = el('div');
     battle.id = 'battle';
     show(battle);
     const mine = epoch;
-    if (!detectWebgl(deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
-      showWebglError(battle);
-      return;
-    }
-    battle.append(el('h1', 'heading', 'Loading...'));
-    focusHeading(battle);
+    if (!showLoadingOrWebglError(battle, deps.flags.forceNoWebgl)) return;
     const pick = lastPick;
-    // The match builder (`arcade-setup`, WP-arcade-tag-view) is its own chunk, loaded with Phaser.
-    import('./arcade-setup')
-      .then(({ arcadeLaunch }) => import('../boot/phaser-config').then(({ createGame }) => {
+    loadBattleModules()
+      .then(({ arcadeLaunch, createGame }) => {
         if (epoch !== mine) return;
-        const buttons = touchButtons(pick.partner2 ? 3 : pick.partner ? 2 : 1, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
-        const base: ArenaLaunch = arcadeLaunch(pick, pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0, {
-          onView: (v) => { watchTouch(buttons, v); },
-          cheats: tester.enabled,
-          cc: deps.flags.cc,
-          record: deps.flags.record || getRecordSetting(),
-          replays: deps.replays,
+        buildBattle(arcadeLaunch, createGame, deps, battle, pick, seed, {
           onRestart: () => { if (epoch === mine) startBattle(); },
           onResult: (r) => {
             if (epoch === mine) showResults(r);
           },
+          onGame: (g) => { game = g; },
+          onHost: (host, matchSeed) => { offJoin = joinIn(host, mine, pick, matchSeed); },
         });
-        // Tester mode: the Arena registers its cheat bridge, so the panel's Arcade toggles work in this battle.
-        const launch: ArenaLaunch = tester.enabled ? { ...base, tester: { session: tester, openPanel: requestOpenTesterPanel } } : base;
-        const host = el('div');
-        host.id = 'game';
-        battle.replaceChildren(host);
-        game = createGame(host, launch);
-        if (pick.local) host.append(keysHint());
-        const hint = firstRunPickArgs(pick.player, pick.partner, pick.partner2);
-        const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names);
-        if (firstRun) host.append(firstRun);
-        host.append(...inVisualOrder(buttons));
-      }))
+      })
       .catch((e: unknown) => {
         if (epoch !== mine) return;
         if (game) destroyGame(game, undefined);
@@ -256,15 +340,10 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   return {
     mount: (c) => {
       container = c;
-      const { hero, foe } = deps.flags;
-      if (!flagStarted && (hero !== null || foe !== null)) {
+      if (!flagStarted && (deps.flags.hero !== null || deps.flags.foe !== null)) {
         flagStarted = true;
         flagMount = true;
-        for (const w of flagFallbackWarnings(hero, foe, DEV_BUILD)) console.warn(w);
-        const player = hero ?? DEFAULT_PICK.player;
-        const stage = ARCADE_RACES.includes(player as CharacterId) ? getCharacter(player as CharacterId).element : '';
-        lastPick = parsePick({ player, enemy: foe ?? DEFAULT_PICK.enemy, level: DEFAULT_PICK.level, stage });
-        if (DEV_BUILD && foe === VOID_BOSS) lastPick = { ...lastPick, enemy: VOID_BOSS };
+        lastPick = flagPick(deps.flags.hero, deps.flags.foe);
         startBattle();
         return;
       }

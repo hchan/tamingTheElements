@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   FLAP_LIFT_PX, FLAP_MS, KNEE_DIP_PX, STEP_PX, WALK_FRAMES, applyBackGait, applyLocomotion, backGaitOf, backingAway, facesToward, flapPhase,
-  kneeBend, locomotionOf, walkFrameBack, walkTimeBack,
+  SETTLE_PX_PER_MS, kneeBend, locomotionOf, settlePhase, walkFrameBack, walkTimeBack, walkTimeFor,
 } from './locomotion';
 import { ACTIONS } from '../assets/sheet-spec';
 import { frameIndex } from '../assets/sheet-frames';
-import { resetPose, type Pose } from './pose-math';
+import { STRIDE_PX, type Pose } from './pose-math';
+import { freshPose as fresh } from './pose-math-kit';
 
-const fresh = (): Pose => resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
 const WINGS = { wings: true, legs: false };
 const LEGS = { wings: false, legs: true };
 
@@ -18,6 +18,21 @@ describe('locomotion flags', () => {
     expect(locomotionOf('treenoc').legs).toBe(true);
     expect(locomotionOf('echo')).toEqual({ wings: false, legs: false });
     expect(locomotionOf('nope')).toEqual({ wings: false, legs: false });
+  });
+});
+
+describe('roster24 locomotion flags', () => {
+  const legged = ['kindrel', 'brazgor', 'nykra', 'glimmaw', 'abyssor', 'quarrak', 'durrok', 'umbrel'];
+  it.each(legged)('%s walks on legs without wings', (id) => {
+    expect(locomotionOf(id)).toEqual(LEGS);
+  });
+  it('flags hyalia and zephra with wings and legs, vortigal with wings only', () => {
+    expect(locomotionOf('hyalia')).toEqual({ wings: true, legs: true });
+    expect(locomotionOf('zephra')).toEqual({ wings: true, legs: true });
+    expect(locomotionOf('vortigal')).toEqual(WINGS);
+  });
+  it('leaves the limbless serpent ouroth unflagged', () => {
+    expect(locomotionOf('ouroth')).toEqual({ wings: false, legs: false });
   });
 });
 
@@ -58,6 +73,26 @@ describe('knee bend', () => {
     applyLocomotion(q, LEGS, 1, STEP_PX / 2, 0, false);
     expect(q.oy).toBeCloseTo(0, 9);
     expect(q.sy).toBeCloseTo(1, 9);
+  });
+});
+
+describe('settlePhase eases a stop to the nearest cycle start', () => {
+  const cycle = WALK_FRAMES * 30;
+  it('moves a mid-stride phase toward the nearest cycle start instead of snapping to 0', () => {
+    const next = settlePhase(cycle + 20, 20, false);
+    expect(next).toBeLessThan(cycle + 20);
+    expect(next).toBeGreaterThan(cycle);
+    expect(settlePhase(cycle - 20, 20, false)).toBeGreaterThan(cycle - 20);
+  });
+  it('arrives exactly on the boundary and stays there', () => {
+    let p = 50;
+    for (let k = 0; k < 40; k++) p = settlePhase(p, 20, false);
+    expect(p).toBe(0);
+    expect(settlePhase(cycle, 20, false)).toBe(cycle);
+    expect(settlePhase(70, 1, false)).toBeCloseTo(70 + SETTLE_PX_PER_MS, 6);
+  });
+  it('snaps at once under reduced motion', () => {
+    expect(settlePhase(cycle + 20, 20, true)).toBe(0);
   });
 });
 
@@ -124,6 +159,34 @@ describe('reversed walk cycle', () => {
   });
 });
 
+describe('walkTimeFor', () => {
+  it('walking forward is distance-driven at STRIDE_PX for every hero', () => {
+    for (const name of ['pax', 'fiara', 'wispera', 'eternalVoid', 'dummyTarget', 'nope']) {
+      expect(walkTimeFor(name, 0, false)).toBe(0);
+      expect(walkTimeFor(name, STRIDE_PX, false)).toBeCloseTo(125, 9);
+      expect(walkTimeFor(name, 3 * STRIDE_PX, false)).toBeCloseTo(375, 9);
+    }
+  });
+  it('backing away plays the reversed row at the hero gait stride (every shipped gait reverses)', () => {
+    for (const name of ['pax', 'sindarosa', 'morblass', 'wispera', 'zephra', 'eternalVoid']) {
+      const g = backGaitOf(name);
+      expect(g.reverse).toBe(true);
+      for (const phase of [0, 10, g.stridePx, 2.5 * g.stridePx, 7 * g.stridePx]) {
+        expect(walkTimeFor(name, phase, true)).toBe(walkTimeBack(phase, g.stridePx));
+      }
+      expect(frameIndex('walk', walkTimeFor(name, 0, true))).toBe(WALK_FRAMES - 1);
+      expect(frameIndex('walk', walkTimeFor(name, g.stridePx, true))).toBe(WALK_FRAMES - 2);
+    }
+  });
+  it('a hero without a gait entry (and the dummy) still reverses at the default stride', () => {
+    for (const name of ['dummyTarget', 'nope']) {
+      expect(walkTimeFor(name, 0, true)).toBe(walkTimeBack(0, STRIDE_PX));
+      expect(walkTimeFor(name, STRIDE_PX, true)).toBe(walkTimeBack(STRIDE_PX, STRIDE_PX));
+      expect(walkTimeFor(name, STRIDE_PX, true)).not.toBe(walkTimeFor(name, STRIDE_PX, false));
+    }
+  });
+});
+
 describe('backward gait per hero', () => {
   const STYLES: Record<string, string> = {
     pax: 'brace', treenoc: 'brace', lavax: 'brace', rokcore: 'brace', sindarosa: 'backflap', curomo: 'backflap',
@@ -173,4 +236,29 @@ describe('backward gait per hero', () => {
       }
     });
   }
+});
+
+describe('backward gait roster coverage', () => {
+  /** Sprite ids come from the roster (core CHARACTERS), never from BACK_GAIT; only the training dummy is exempt (no transform by design). */
+  const NO_GAIT_EXEMPT = new Set(['dummyTarget']);
+  it('every roster sprite has a BACK_GAIT entry (the dummy is exempt)', async () => {
+    const { CHARACTERS } = await import('@core/index');
+    const { BACK_GAIT } = await import('./locomotion');
+    const sprites = CHARACTERS.map((c) => c.sprite).filter((s) => !NO_GAIT_EXEMPT.has(s));
+    expect(sprites.length).toBeGreaterThanOrEqual(25);
+    const missing = sprites.filter((s) => !Object.hasOwn(BACK_GAIT, s));
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('foot-slide check', () => {
+  it('has no gait whose cycle steps much faster or slower than the ground covered', async () => {
+    const { BACK_GAIT, gaitSlideRatio, SLIDE_RATIO_MAX, SLIDE_RATIO_MIN } = await import('./locomotion');
+    expect(gaitSlideRatio('nope')).toBe(1);
+    for (const sprite of Object.keys(BACK_GAIT)) {
+      const r = gaitSlideRatio(sprite);
+      expect(r, sprite).toBeGreaterThanOrEqual(SLIDE_RATIO_MIN);
+      expect(r, sprite).toBeLessThanOrEqual(SLIDE_RATIO_MAX);
+    }
+  });
 });

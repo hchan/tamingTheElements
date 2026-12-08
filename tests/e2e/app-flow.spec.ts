@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors, newGameToGarrison } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
 const ARENA_READY = `window.__TTE__ && window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena`;
@@ -28,12 +29,12 @@ test('new game -> garrison -> battle renders the arena, pause works, exit leaves
   await page.locator('#enterPracticeContainer').click();
 
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitFor(page, 'arena scene is up', ARENA_READY);
   expect(await page.evaluate<string>(`window.__TTE__.state().route`)).toBe('#loading');
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBeGreaterThan(0);
 
   await page.keyboard.press('Shift+P');
-  await page.waitForFunction(`window.__TTE__.state().paused === true`);
+  await waitFor(page, 'sim is paused', `window.__TTE__.state().paused === true`);
   const tick = await page.evaluate<number>(`window.__TTE__.state().tick`);
   await page.evaluate(`window.__TTE__.step(25)`);
   expect(await page.evaluate<number>(`window.__TTE__.state().tick`)).toBe(tick + 25);

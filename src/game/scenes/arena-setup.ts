@@ -6,8 +6,7 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 import { counted } from '../platform/test-hook';
 import { Backdrop } from '../views/backdrop';
 import { createStageAmbient, type StageAmbient } from '../fx/stage-ambient-view';
-import { BLOCKED_EVENT } from '../boot/presentation';
-import type { FixedStepDriver } from '../loop/fixed-step-driver';
+import { createStageMusic, type StageMusic } from '../audio/stage-music-hook';
 
 /** The stage layers behind the fighters (view only); each is undefined when the match has none. */
 export interface ArenaStage {
@@ -59,13 +58,9 @@ export function cameraArenaView(scene: Phaser.Scene): { x: number; y: number; w:
   return { x: c.scrollX + c.width / 2 - w / 2, y: c.scrollY + c.height / 2 - h / 2, w, h };
 }
 
-/** A full-screen DOM overlay (rotate hint) blocks play: hold the sim until it is dismissed. */
-export function mountBlockedPause(scene: Phaser.Scene, driver: FixedStepDriver, cleanups: (() => void)[]): void {
-  const onBlocked = (blocked: boolean): void => {
-    if (blocked) driver.pause('overlay');
-    else driver.resume('overlay');
-  };
-  scene.game.events.on(BLOCKED_EVENT, onBlocked);
-  cleanups.push(() => { scene.game.events.off(BLOCKED_EVENT, onBlocked); });
-  if (scene.game.registry.get(BLOCKED_EVENT) === true) driver.pause('overlay');
+/** Starts the stage score on the audio manager's music bus (mute and volume apply); disposed with the scene. */
+export function mountStageMusic(audio: ArenaAudio | undefined, view: RenderView, cleanups: (() => void)[]): StageMusic | undefined {
+  const music = createStageMusic(audio?.audio as never, view.heroElement());
+  if (music) cleanups.push(() => { music.dispose(); });
+  return music;
 }

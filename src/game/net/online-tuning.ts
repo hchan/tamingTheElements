@@ -26,3 +26,16 @@ export const CORRECTION_DECAY = 0.8;
 export const CORRECTION_MIN_PX = 3;
 /** Corrections larger than this many px are teleports (respawn, swap) and snap. */
 export const CORRECTION_MAX_PX = 160;
+
+/**
+ * Wall-time cap per rendered frame and ticks run per frame for an ONLINE match. The offline driver caps a frame at 250 ms and 5 ticks
+ * (a stalled tab is forgiven). Online that cap makes the sim render-rate bound: a starved page at 1.5 fps (measured 2026-11-26, two
+ * software-rendered pages) ran at most 5 ticks per frame, about 7 ticks/s against 50 needed, so a 300-tick match took 22 to 58 s, and the
+ * peer, waiting on our inputs beyond its rollback window, stalled and gave up ("Connection lost"). Online we repay up to 1 s (50 ticks).
+ */
+const ONLINE_MAX_FRAME_MS = 1000;
+const ONLINE_MAX_STEPS_PER_FRAME = 50;
+
+/** Driver limits for a match: no fields keep the driver defaults (offline). */
+export const driverLimits = (online: boolean): { maxFrameMs?: number; maxStepsPerFrame?: number } =>
+  online ? { maxFrameMs: ONLINE_MAX_FRAME_MS, maxStepsPerFrame: ONLINE_MAX_STEPS_PER_FRAME } : {};

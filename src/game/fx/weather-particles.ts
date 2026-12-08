@@ -5,6 +5,7 @@
  * Eclipse keeps its old motes). Every colour is a desaturated mid-to-dark tone: smoke, ash, grit and mist, never glow.
  * Reduced motion gets no layers at all (the sky tint, badge and called line carry the information).
  */
+import { clamp01 } from '../views/pose-math';
 
 export type WeatherTex = 'smoke' | 'speck' | 'streak' | 'leaf';
 export const WEATHER_TEXTURES: readonly WeatherTex[] = ['smoke', 'speck', 'streak', 'leaf'];
@@ -85,6 +86,31 @@ export const LAYERS: readonly (readonly WeatherLayer[])[] = [
   ],
 ];
 
+/**
+ * Extra layers for the ambient (stage-driven) sky states (ambient-overlays.ts); additive, the cast weather above is
+ * untouched. Same muted palette and textures: cold fog banks, heavier storm rain, a low rising heat shimmer.
+ */
+export const AMBIENT_LAYERS: Readonly<Record<'fogBank' | 'fogDrift' | 'stormRain' | 'heatShimmer' | 'ashFlakes' | 'ashPall' | 'dustMotes' | 'dustVeil', WeatherLayer>> = {
+  fogBank: { id: 'fogBank', tex: 'smoke', depth: 'back', x: r(-0.1, 1.1), y: r(0.3, 1.0), lifespan: r(7000, 10000), speedX: r(6, 18), speedY: r(-3, 3),
+    scale: { start: r(2.6, 3.6), end: r(3.8, 4.8) }, alpha: { start: 0.7, end: 0 }, tint: [0x7b878d, 0x6a767c, 0x8a9499], rotate: r(-3, 3), quantity: 1, frequency: 420, advance: 9000 },
+  fogDrift: { id: 'fogDrift', tex: 'smoke', depth: 'front', x: r(-0.1, 1.1), y: r(0.6, 1.05), lifespan: r(6000, 8000), speedX: r(-14, -4), speedY: r(-2, 2),
+    scale: { start: r(1.8, 2.6), end: r(2.8, 3.6) }, alpha: { start: 0.45, end: 0 }, tint: [0x8a959a, 0x77828a], rotate: r(-3, 3), quantity: 1, frequency: 800, advance: 7000 },
+  stormRain: { id: 'stormRain', tex: 'streak', depth: 'front', x: r(-0.1, 1.2), y: r(-0.05, 0.5), lifespan: r(600, 850), speedX: r(-190, -140), speedY: r(780, 920), angle: 108,
+    scale: { start: r(0.6, 1.1), end: r(0.5, 0.9) }, alpha: { start: 0.65, end: 0.2 }, tint: [0x5a6b78, 0x46586a], quantity: 2, frequency: 55, advance: 850 },
+  heatShimmer: { id: 'heatShimmer', tex: 'smoke', depth: 'back', x: r(0, 1), y: r(0.7, 1.05), lifespan: r(2400, 3600), speedX: r(-6, 6), speedY: r(-34, -16),
+    scale: { start: r(1.2, 1.8), end: r(2.0, 2.8) }, alpha: { start: 0.3, end: 0 }, tint: [0x7a5a3c, 0x694c33, 0x8a6a44], rotate: r(-8, 8), quantity: 1, frequency: 380, advance: 3600 },
+  // Ash fall: thick grey-black flakes sinking fast over a dark soot pall (heavier and darker than the cast Sun's ash).
+  ashFlakes: { id: 'ashFlakes', tex: 'speck', depth: 'front', x: r(-0.05, 1.05), y: r(-0.1, 0.15), lifespan: r(3800, 5800), speedX: r(-16, 18), speedY: r(40, 82),
+    scale: { start: r(0.8, 1.7), end: r(0.5, 1.0) }, alpha: { start: 0.85, end: 0.1 }, tint: [0x3a3835, 0x4c4944, 0x2c2b29, 0x66615a], rotate: r(-120, 120), quantity: 2, frequency: 120, advance: 5800 },
+  ashPall: { id: 'ashPall', tex: 'smoke', depth: 'back', x: r(-0.1, 1.1), y: r(0, 0.7), lifespan: r(6000, 8000), speedX: r(-8, 8), speedY: r(4, 14),
+    scale: { start: r(2.4, 3.4), end: r(3.4, 4.4) }, alpha: { start: 0.3, end: 0 }, tint: [0x2e2c2a, 0x3b3835, 0x25231f], rotate: r(-4, 4), quantity: 1, frequency: 600, advance: 8000 },
+  // Dust: a few slow pale motes hanging in a warm ochre veil, calm next to the sandstorm's skidding grit.
+  dustMotes: { id: 'dustMotes', tex: 'speck', depth: 'front', x: r(0, 1), y: r(0.15, 1.0), lifespan: r(3500, 5500), speedX: r(6, 22), speedY: r(-8, 6),
+    scale: { start: r(0.35, 0.8), end: r(0.2, 0.45) }, alpha: { start: 0.6, end: 0 }, tint: [0xb09a72, 0x9a8760, 0xc2ad82], rotate: r(-40, 40), quantity: 1, frequency: 110, advance: 5500 },
+  dustVeil: { id: 'dustVeil', tex: 'smoke', depth: 'back', x: r(-0.1, 1.1), y: r(0.3, 1.05), lifespan: r(6000, 8000), speedX: r(10, 30), speedY: r(-6, 4),
+    scale: { start: r(2.0, 3.0), end: r(3.0, 4.0) }, alpha: { start: 0.38, end: 0 }, tint: [0x9a8156, 0x86704a, 0xa88f60], rotate: r(-5, 5), quantity: 1, frequency: 450, advance: 8000 },
+};
+
 /** Layers to run for weather `kind`: none for no weather, Eclipse, or reduced motion. */
 export function activeLayers(kind: number, reduced: boolean): readonly WeatherLayer[] {
   return reduced ? [] : (LAYERS[kind - 1] ?? []);
@@ -102,7 +128,7 @@ export function kindBudget(kind: number): number {
 
 /** Emitter alpha for the weather's fade: the sky tint's progress (0..1) so particles ride its fade in and out. */
 export function emitterFade(tint: number, base: number): number {
-  return base > 0 ? Math.min(1, Math.max(0, tint / base)) : 0;
+  return base > 0 ? clamp01(tint / base) : 0;
 }
 
 /**
@@ -111,6 +137,21 @@ export function emitterFade(tint: number, base: number): number {
  */
 export function emittersFrozen(stalledMs: number, tickMs: number): boolean {
   return stalledMs >= tickMs - 1;
+}
+
+/** The part of the playfield the camera shows, in world px: where it starts and how wide it is. */
+export interface CameraWindow { readonly scrollX: number; readonly viewW: number }
+
+/**
+ * Spawn band of `l` along x in world px. A layer's `x` fractions span the visible window, not the whole playfield, so on the
+ * narrow-view pan camera (view much narrower than the world) the particles stay on screen and follow the camera scroll
+ * instead of thinning out across the full world width. With no window, or one as wide as the playfield, it is the old
+ * `fraction * playfieldW` band. The window is clamped into the playfield.
+ */
+export function spawnBandX(l: WeatherLayer, playfieldW: number, cam?: CameraWindow): Range {
+  const viewW = cam ? Math.min(Math.max(cam.viewW, 1), playfieldW) : playfieldW;
+  const scrollX = cam ? Math.min(Math.max(cam.scrollX, 0), playfieldW - viewW) : 0;
+  return { min: scrollX + l.x.min * viewW, max: scrollX + l.x.max * viewW };
 }
 
 /** Cheap deterministic hash noise in 0..1 from integer coordinates and a seed (texture grain only). */
@@ -172,7 +213,7 @@ export function texturePixels(id: WeatherTex): Uint8ClampedArray {
       px[o] = g;
       px[o + 1] = g;
       px[o + 2] = g;
-      px[o + 3] = Math.round(Math.min(1, Math.max(0, a)) * 255);
+      px[o + 3] = Math.round(clamp01(a) * 255);
     }
   }
   return px;

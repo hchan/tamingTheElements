@@ -17,7 +17,7 @@ describe('stun and knockback tables (FUN-DESIGN 2.3)', () => {
   it('has the design numbers', () => {
     expect(HIT_STUN_TICKS).toEqual([12, 16, 20, 26]);
     expect([JUGGLE_STUN_STEP, MIN_HIT_STUN_TICKS, JUGGLE_LIMIT]).toEqual([4, 6, 3]);
-    expect([COMBO_STUN_CAP_TICKS, RECOVERY_INVULN_TICKS, FREEZE_STUN_TICKS]).toEqual([72, 20, 45]);
+    expect([COMBO_STUN_CAP_TICKS, RECOVERY_INVULN_TICKS, FREEZE_STUN_TICKS]).toEqual([60, 20, 45]);
     expect(STUN_IMMUNE_TICKS).toBe(30);
     expect(KNOCKBACK_Q4).toEqual([96, 144, 224, 256]);
     expect(KNOCKBACK_DECAY_Q4).toBe(16);
@@ -107,7 +107,7 @@ describe('hit-stun', () => {
     expect(isInvulnerable(s, 1)).toBe(false);
   });
 
-  it('stun cap: the hit that would push the chain past COMBO_STUN_CAP_TICKS (72) ends the stun instead (reason 2)', () => {
+  it('stun cap: the hit that would push the chain past COMBO_STUN_CAP_TICKS (60) ends the stun instead (reason 2)', () => {
     const world = duel('sindarosa', 'pax');
     const s = world.state;
     const sink = new EventSink(0);
@@ -115,9 +115,9 @@ describe('hit-stun', () => {
       s.arcade[GAME_TICK] = g;
       applyStun(world, sink, 0, 1, 60);
     };
-    hit(0); // base 60 on a 72 cap: 60
+    hit(0); // base 60 on a 60 cap: 60
     expect([s.arcade[E(1, ArcadeE.stunUntil)], s.arcade[E(1, ArcadeE.comboStunTotal)]]).toEqual([60, 60]);
-    hit(30); // juggle 1: 30 + 56 = 86 adds 26: total 86 > 72
+    hit(30); // juggle 1: 30 + 56 = 86 adds 26: total 86 > 60
     expect(sink.events.map((e) => [e['id'], e['reason']])).toEqual([[1, RecoveredReason.stunCap]]);
     expect([s.arcade[E(1, ArcadeE.stunUntil)], s.arcade[E(1, ArcadeE.invulnUntil)], isStunned(s, 1)]).toEqual([
       30, 50, false,

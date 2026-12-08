@@ -8,14 +8,14 @@ import type Phaser from 'phaser';
  * - Air (r30: the floor is near white, so pale fighters vanish): one soft indigo wash over the whole floor.
  * A fixed pool of images, one generated texture and one rectangle; nothing allocates per frame.
  */
-export const SHADE_DEPTH = -0.65;
+const SHADE_DEPTH = -0.65;
 /** Dark umber (never pure black, so the floor stays warm) and its peak alpha at the pool's centre. */
-export const SHADE_TINT = 0x1a0b07;
+const SHADE_TINT = 0x1a0b07;
 export const SHADE_ALPHA = 0.85;
-export const MAX_SHADES = 8;
+const MAX_SHADES = 8;
 const KEY = 'fire-lane-shade';
 
-export interface ShadeRect {
+interface ShadeRect {
   readonly cx: number;
   readonly cy: number;
   readonly w: number;

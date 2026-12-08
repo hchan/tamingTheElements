@@ -2,7 +2,7 @@ import '../styles/team-stack.css';
 
 /** One numbered team stack ("1 Starter / 2 Tag / 3 Tag"), rendered from plain props. No pick-model import. */
 
-export interface StackHero {
+interface StackHero {
   id: string;
   name: string;
   /** Short text such as "Melee, 120 life"; optional. */
@@ -13,7 +13,7 @@ export interface StackHero {
   abilitiesTitle?: string;
 }
 
-export type StackRowState = 'mine' | 'suggested' | 'empty';
+type StackRowState = 'mine' | 'suggested' | 'empty';
 
 export interface StackRow {
   state: StackRowState;
@@ -105,7 +105,11 @@ function fillDetail(d: HTMLElement, row: StackRow): void {
   }
   d.append(el('span', 'tsName', hero.name));
   if (row.state === 'suggested') d.append(el('span', 'tsTag', 'Suggested'));
-  if (hero.stats) d.append(el('span', 'tsStats', hero.stats));
+  if (hero.stats) {
+    const stats = el('span', 'tsStats', hero.stats);
+    stats.title = hero.stats;
+    d.append(stats);
+  }
   if (hero.abilities && hero.abilities.length > 0) {
     const abil = el('span', 'vsAbilities');
     if (hero.abilitiesTitle) abil.title = hero.abilitiesTitle;

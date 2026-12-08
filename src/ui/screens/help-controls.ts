@@ -1,12 +1,13 @@
+import { getPadOverrides, padButtonFor, padButtonLabel, type PadOverrides } from '../../game/platform/input/pad-bindings';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
-export interface ControlRow {
+interface ControlRow {
   readonly action: string;
   readonly keys: string;
   /** Single keys shown as chips in the table (the text in `keys` stays the plain-words form). */
   readonly chips?: readonly string[];
 }
-export interface ControlSection {
+interface ControlSection {
   readonly title: string;
   readonly rows: readonly ControlRow[];
 }
@@ -59,22 +60,64 @@ export function player1Rows(b: Bindings): readonly ControlRow[] {
   return [{ action: 'Move (up, left, down, right)', keys: move }, ...rows];
 }
 
-export const GAMEPAD_ROWS: readonly ControlRow[] = [
-  { action: 'Move', keys: 'Left stick or d-pad' },
-  { action: 'Attack', keys: 'A' },
-  { action: 'Second attack', keys: 'B' },
-  { action: 'Dash', keys: 'Right bumper' },
-  { action: 'Guard (hold)', keys: 'Left trigger' },
-  { action: 'Weather', keys: 'X' },
-  { action: 'Charge', keys: 'Press the right stick' },
-  { action: 'Super', keys: 'Right trigger' },
-  { action: 'Trap', keys: 'Y' },
-  { action: 'Element', keys: 'Press the left stick' },
-  { action: 'Cleanse', keys: 'Back' },
-  { action: 'Tag', keys: 'Left bumper' },
-  { action: 'Run Away / Run Towards', keys: 'Home (the guide button)' },
-  { action: 'Pause', keys: 'Start' },
+/** Player-facing words for a standard-mapping button (the Settings names are short codes such as LB or L3). */
+const PAD_WORDS: Readonly<Record<number, string>> = {
+  4: 'Left bumper',
+  5: 'Right bumper',
+  6: 'Left trigger',
+  7: 'Right trigger',
+  8: 'Back',
+  10: 'Press the left stick',
+  11: 'Press the right stick',
+  16: 'Home (the guide button)',
+};
+const padWords = (i: number): string => PAD_WORDS[i] ?? padButtonLabel(i);
+
+/**
+ * Snag and Trap share one button, and Tag 2 and Dash share another, on purpose: each pair is one pad button that does
+ * one job in a one-hero match and the other with a partner (ROW_CMDS in src/game/input/gamepad.ts). Help says so.
+ */
+export const PAD_SHARED_NOTES: Readonly<Record<string, string>> = {
+  'Snag (some heroes)': 'with a partner this button is Trap',
+  Trap: 'the same button as Snag; Snag is for one-hero matches',
+  Dash: 'the same button as Tag 2; Tag 2 is for one-hero matches',
+  'Tag 2': 'with a partner this button is Dash',
+};
+
+/** Help action to the Settings pad row that drives it. */
+const PAD_HELP_ROWS: readonly (readonly [string, string])[] = [
+  ['Attack', 'primary'],
+  ['Second attack', 'secondary'],
+  ['Snag (some heroes)', 'capture'],
+  ['Dash', 'swap2'],
+  ['Guard (hold)', 'swap3'],
+  ['Weather', 'weather'],
+  ['Charge', 'charge'],
+  ['Super', 'swap4'],
+  ['Trap', 'capture'],
+  ['Element', 'elemental'],
+  ['Cleanse', 'cleanse'],
+  ['Tag', 'swap1'],
+  ['Tag 2', 'swap2'],
+  ['Run Away / Run Towards', 'run'],
+  ['Pause', 'pause'],
 ];
+
+/** The gamepad controls, read from the live pad overrides so rebinds in Settings show. */
+export function gamepadRows(o: PadOverrides = getPadOverrides()): readonly ControlRow[] {
+  const dirs = ['up', 'down', 'left', 'right'].map((id) => padButtonFor(o, id));
+  const moved = dirs.some((b, i) => b !== 12 + i);
+  const move = moved ? `Left stick or ${dirs.map(padButtonLabel).join(', ')}` : 'Left stick or d-pad';
+  return [
+    { action: 'Move', keys: move },
+    ...PAD_HELP_ROWS.map(([action, id]) => ({
+      action,
+      keys: padWords(padButtonFor(o, id)) + (PAD_SHARED_NOTES[action] !== undefined ? ` (${PAD_SHARED_NOTES[action]})` : ''),
+    })),
+  ];
+}
+
+export const GAMEPAD_ROWS: readonly ControlRow[] = gamepadRows({});
 
 export const SYSTEM_ROWS: readonly ControlRow[] = [
   { action: 'Pause', keys: 'Shift-P' },
@@ -87,7 +130,7 @@ export function controlSections(b: Bindings): readonly ControlSection[] {
   return [
     { title: 'Keyboard, Player 1', rows: player1Rows(b) },
     { title: 'Keyboard, Player 2 (two players on one keyboard)', rows: P2_KEYS },
-    { title: 'Gamepad', rows: GAMEPAD_ROWS },
+    { title: 'Gamepad', rows: gamepadRows() },
     { title: 'Anywhere', rows: SYSTEM_ROWS },
   ];
 }

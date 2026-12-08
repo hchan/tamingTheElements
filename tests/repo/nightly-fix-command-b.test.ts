@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { fix, main, readSpent, report } from '../../tools/ci/nightly-fix';
 import { localDay, NIGHT_SPEND_CAP_USD, PER_FAILURE_SPEND_CAP_USD, ROUND_BUDGET_USD } from '../../tools/ci/nightly-fix-logic';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
-import { calls, classifies, claudeCalls, clock, deps, dir, envs, fullRunCalls, go, kept, lockSeen, out, pushes, setClock, sleeps, status, timeoutEnds, writeRed, useHarness, SHA, NOON } from './nightly-fix-harness';
+import { calls, classifies, claudeCalls, clock, deps, dir, envs, fullRunCalls, go, kept, lockSeen, out, pushes, resetCalls, setClock, sleeps, status, timeoutEnds, writeRed, useHarness, SHA, NOON } from './nightly-fix-harness';
 
 describe('nightly-fix command (fake runner)', () => {
   useHarness();
@@ -248,6 +248,23 @@ describe('nightly-fix command (fake runner)', () => {
     expect(out).toContain('already handled');
     expect(calls).toEqual([]);
   });
+  it('run --resume-night takes up tonight\'s unpushed sha instead of calling it handled (05:00 slot)', () => {
+    writeRed();
+    writeFileSync(join(dir, 'gate', 'nightly-fix-status.json'), JSON.stringify({ schema: 1, state: 'red-unfixed', sha: SHA, finishedAt: new Date(2026, 10, 20, 11, 0, 0).toISOString(), pushed: false, results: [{ file: 'tests/e2e/menu.spec.ts', title: 't', outcome: 'unfixed', rounds: 1, reason: 'r' }], blockers: ['hard stop'] }));
+    main(['run', '--resume-night'], deps());
+    expect(out).not.toContain('already handled');
+    expect(calls.some((c) => c.startsWith('git worktree add'))).toBe(true);
+    resetCalls();
+    main(['run'], deps());
+    expect(out).toContain('already handled');
+  });
+  it('retries a sha whose earlier run only failed to prepare the worktree', () => {
+    writeRed();
+    writeFileSync(join(dir, 'gate', 'nightly-fix-status.json'), JSON.stringify({ schema: 1, state: 'red-unfixed', sha: SHA, finishedAt: 'x', pushed: false, results: [], blockers: ['could not prepare the fix worktree: pnpm install exit 1'] }));
+    fix(deps(), false);
+    expect(out).not.toContain('already handled');
+    expect(calls.some((c) => c.startsWith('git worktree add'))).toBe(true);
+  });
   it('skips a status that this run did not collect', () => {
     writeRed();
     expect(fix(deps(), false, { notBefore: new Date(2026, 10, 20, 7, 0, 0).toISOString() })).toBe(0);
@@ -334,6 +351,18 @@ describe('nightly-fix command (fake runner)', () => {
       expect(md).toContain('RED');
       expect(md).toContain('may still be running');
       expect(calls).toEqual([]);
+    });
+    it('a corrupt or wrong-schema fix status is named in the report, never silent', () => {
+      writeRed();
+      for (const body of ['{not json', JSON.stringify({ schema: 2 })]) {
+        writeFileSync(join(dir, 'gate', 'nightly-fix-status.json'), body);
+        const lines: string[] = [];
+        expect(report({ ...deps(), out: (l: string) => { lines.push(l); } })).toBe(0);
+        const md = readFileSync(join(dir, 'gate', 'nightly-morning-report.md'), 'utf8');
+        expect(md).toContain('FIX STATUS UNREADABLE');
+        expect(md).toContain('nightly-fix-status.json');
+        expect(lines.join('')).toContain('FIX STATUS UNREADABLE');
+      }
     });
     it('exists even with no status at all', () => {
       expect(main(['report'], deps())).toBe(0);

@@ -4,8 +4,8 @@ import { BAR_Y, SLOT_SIDE, slotX } from './action-bar';
 import { barFill, dashSegments, sideOffset } from './bars';
 import { chipBar, slimBar } from './slim-hud';
 import {
-  CALL_HEAD_GAP, CALL_TICKS, GLINT_TICKS, GLINT_W, CALL_TOP_MIN, FLASH_TICKS, TAG_BAR_H, TAG_BAR_W, activeLabel, barFlashPose, barFlashRect, benchBarOf, benchLabel, callFit, callPose, callText, CALL_KO_MAX_W, dashes, flashPose,
-  heroName, mainBarOf, placeCall, redPct, redSpan, tagLayout, tagLine, tagReadout, teamX, type TagHero,
+  CALL_HEAD_GAP, CALL_TICKS, GLINT_TICKS, GLINT_W, CALL_TOP_MIN, FLASH_TICKS, TAG_BAR_H, TAG_BAR_W, activeLabel, barFlashPose, barFlashRect, benchBarOf, benchLabel, benchLeftX, callFit, callPose, callText, CALL_KO_MAX_W, dashes, flashPose,
+  CENTRE_X, heroName, mainBarOf, placeCall, redPct, redSpan, tagLayout, tagLine, tagReadout, teamX, type TagHero,
 } from './tag-fx';
 import { viewOfCamera } from './arcade-hud';
 import { TAG_SLOT_X, TAG_SLOT_Y } from './tag-view';
@@ -56,7 +56,7 @@ describe('tag view rules: geometry and motion', () => {
     for (const team of [0, 1]) {
       expect(teamX(team)).toBe(sideOffset(team));
       const m = slimBar(team);
-      expect(mainBarOf(team)).toEqual({ minX: m.minX, maxX: m.maxX, y: m.y, line: m.line });
+      expect(mainBarOf(team)).toEqual({ minX: m.minX, maxX: m.maxX, y: m.y, line: m.line, ...(m.mirror ? { mirror: true } : {}) });
       for (const i of [0, 1]) {
         const b = chipBar(team, i);
         expect(benchBarOf(team, i)).toEqual({ minX: b.minX, maxX: b.maxX, y: b.y, line: b.line });
@@ -66,6 +66,7 @@ describe('tag view rules: geometry and motion', () => {
         expect(redSpan(benchBarOf(team, 0), h)).toEqual([f.curX, f.restX]);
       }
     }
+    expect([0, 1, 2].map(benchLeftX)).toEqual([442, 378, 314]);
     expect(dashes(10, 40, [6, 4])).toEqual(dashSegments(10, 40, [6, 4]));
     expect(dashes(10, 10, [6, 4])).toEqual([]);
   });
@@ -186,6 +187,9 @@ describe('the swap flash on the life bar (WP-HF1)', () => {
 
 describe('the TAG! call placement (WP-HF1)', () => {
   const out = { x: 0, y: 0 };
+  it('centres on the 640 px HUD middle by default', () => {
+    expect(CENTRE_X).toBe(640);
+  });
   it('hangs a fixed gap over the drawn head', () => {
     expect(placeCall(600, 500, 90, 46, [], out)).toEqual({ x: 600, y: 500 - CALL_HEAD_GAP });
   });
@@ -206,6 +210,15 @@ describe('the TAG! call placement (WP-HF1)', () => {
   });
   it('leaves a combo that is not in its way alone', () => {
     expect(placeCall(600, 500, 90, 46, [{ x: 24, y: 110, w: 200, h: 60 }], out).x).toBe(600);
+  });
+});
+
+describe('redSpan on the mirrored P2 main bar', () => {
+  it('lies left of the anchor, lower x first', () => {
+    const b = { minX: 700, maxX: 1160, y: 20, line: 16, mirror: true };
+    const [x0, x1] = redSpan(b, hero({ hp: 100, maxHp: 400, restCap: 300 }));
+    expect(x0).toBe(1160 - 345);
+    expect(x1).toBe(1160 - 115);
   });
 });
 

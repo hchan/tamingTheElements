@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OnlineClient } from '../net/ws/online-client';
+import { chatEmoteButtons } from './chat-emote-buttons-model';
+import { createChatEmoteRow } from './chat-emote-row';
 import { mountOnlineChat, type OnlineChat } from './online-chat';
 
 class FakeClient {
@@ -33,7 +35,7 @@ describe('chat emote row', () => {
   it('renders labelled, focusable buttons in the chat panel', () => {
     expect(btns().map((b) => b.textContent)).toEqual(['GG', 'Nice!', 'Rematch?', 'Well played']);
     for (const b of btns()) {
-      expect(b.getAttribute('aria-label')).toBeTruthy();
+      expect(b.getAttribute('aria-label')).toBe(`Say ${b.textContent}`);
       expect(b.tabIndex).toBeGreaterThanOrEqual(0);
       expect(b.type).toBe('button');
     }
@@ -48,5 +50,36 @@ describe('chat emote row', () => {
     expect(btns().every((b) => b.disabled)).toBe(true);
     chat.reconnected();
     expect(btns().every((b) => !b.disabled)).toBe(true);
+  });
+});
+
+describe('createChatEmoteRow (standalone)', () => {
+  it('is a labelled group with one Say button per emote', () => {
+    const { root } = createChatEmoteRow(() => undefined);
+    expect(root.getAttribute('role')).toBe('group');
+    expect(root.getAttribute('aria-label')).toBe('Quick chat');
+    const model = chatEmoteButtons();
+    const buttons = [...root.querySelectorAll('button')];
+    expect(buttons).toHaveLength(model.length);
+    model.forEach((m, i) => {
+      expect(buttons[i]?.getAttribute('aria-label')).toBe(`Say ${m.text}`);
+      expect(buttons[i]?.textContent).toBe(m.label);
+    });
+  });
+
+  it('click calls onPick with the emote text', () => {
+    const onPick = vi.fn();
+    const { root } = createChatEmoteRow(onPick);
+    root.querySelector('button')?.click();
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(chatEmoteButtons()[0]?.text);
+  });
+
+  it('setEnabled(false) disables every button, true re-enables', () => {
+    const row = createChatEmoteRow(() => undefined);
+    const buttons = [...row.root.querySelectorAll('button')];
+    row.setEnabled(false);
+    expect(buttons.every((b) => b.disabled)).toBe(true);
+    row.setEnabled(true);
+    expect(buttons.every((b) => !b.disabled)).toBe(true);
   });
 });

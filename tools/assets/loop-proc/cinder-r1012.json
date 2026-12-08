@@ -1,0 +1,19 @@
+{
+ "note": "AI-generated in-project still r1012 (art-director approved 2026-11-29), CPU-keyed and jittered; no third-party licence.",
+ "source": "tools/assets/loop-proc/sources/cinder-r1012-101021.png",
+ "sourceSha256": "5338c785986fb22c198f43e92b7d55adc9180c2299d8797552d48c860170dd3a",
+ "output": "public/assets/img/fx/loop/cinderSprayLoop.png",
+ "outputSha256": "8cbdef1328e558a702a0b924b2555f911d02dda015676109bb06bca33536925e",
+ "frames": 8,
+ "frame": 160,
+ "frameSha256": [
+  "876abaa753a990fa73facd19076edf8b3e90e0199fe7171e8dd9b94e64ec3fd7",
+  "048163f94503ca38c04e6cbca6b334fa3a5f16b3ee320211b18b79bfe0c2b9c9",
+  "0f9293b512799f2cfb38f8f2cc56876bd7828a11960d744f4994663228fc5978",
+  "dd401a35a411071c85664e6f67705d71ba86abe8de235d09f581b468646a6d6e",
+  "3c133ff6aa97130fe5fb6317697a519fd4292909f1a95d185ada5cac9d95e1a8",
+  "3c0a9d0dfb54fffed939e7e8907e2a31b3dec35acba9485c75cca241627f9913",
+  "ddf0bdee42d82c6ea4f199eee60b11b36d48f419d0e23af5903b89a1c9e044b0",
+  "96cd3adee02828994ed1e426bad6c7f9d92ee04ec24d850e8208905ea3a3d584"
+ ]
+}

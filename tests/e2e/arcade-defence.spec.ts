@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, characters, collectErrors } from './parity/helpers';
+import { START, characters, collectErrors } from './parity/helpers';
+import { waitFor, waitForArena } from './support/wait';
 
 // Arcade defence view (WP-arcade-defence-view, FUN-DESIGN 2.7, 2.8 and section 3): the guard shield and guard bar, chip
 // sparks, the parry flash, ping and PARRY pop, dash afterimages and projectile trails (VISUAL-QA V10); reduced motion
@@ -43,7 +44,7 @@ const live = (page: Page): Promise<string> =>
 async function demo(page: Page, ff: string, foeX = 180): Promise<void> {
   await page.goto(`/?ff=${ff}&manual=1&seed=7`);
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`(() => {
     const a = window.__TTE__.arena;
     a.step(${String(INTRO)});
@@ -98,7 +99,7 @@ async function trails(page: Page): Promise<number> {
   await page.getByLabel('Your race').selectOption('sindarosa');
   await page.getByLabel('AI race').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(${String(INTRO)}); const [me, foe] = a.characters(); a.place(me.id, 300, 360, 0); a.place(foe.id, 1100, 360, 4); })()`);
   await step(page, 1, [PRIMARY, 0]);
   await step(page, 4);
@@ -110,7 +111,7 @@ async function trails(page: Page): Promise<number> {
 test('Arcade: the guard shield and bar, chip sparks, a parry with its flash, ping and pop, a dash and trails', async ({ page }) => {
   const errors = collectErrors(page);
   await demo(page, 'arenaDemo,arcade');
-  await expect.poll(async () => defence(page)).toMatchObject({ shields: 0, bars: [] });
+  await expect.poll(async () => defence(page), { message: 'shields and bars are cleared' }).toMatchObject({ shields: 0, bars: [] });
   await step(page, 2, [0, GUARD]);
   expect(await defence(page)).toMatchObject({ shields: 1 });
   await guardedHit(page);
@@ -162,7 +163,7 @@ test('Arcade Versus: Q guards and E dashes, the touch Guard and Dash buttons too
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await step(page, INTRO);
   await expect(page.locator('#arcadeGuard')).toBeVisible();
   await expect(page.locator('#arcadeDash')).toBeVisible();
@@ -208,13 +209,13 @@ test('Arcade Versus: Q guards and E dashes, the touch Guard and Dash buttons too
     return false;
   })()`);
   expect(broke).toBe(true);
-  await expect.poll(() => live(page), { timeout: 5000 }).toContain('Your guard broke.');
+  await expect.poll(() => live(page), { message: 'live region announces the guard break', timeout: 5000 }).toContain('Your guard broke.');
 
   await page.keyboard.press('Shift+P');
-  await page.waitForFunction(`window.__TTE__.arena.paused === false`);
+  await waitFor(page, 'arena unpaused', `window.__TTE__.arena.paused === false`);
   await page.keyboard.press('Shift+P');
   await page.getByRole('link', { name: 'Quit to menu' }).click();
-  await page.waitForFunction(`window.location.hash === '#main'`);
+  await waitFor(page, 'return to the main menu', `window.location.hash === '#main'`);
   await page.evaluate(`window.__TTE__.settled()`);
   await expect(page.locator('#game canvas')).toHaveCount(0);
   await expect(page.locator('#arcadeGuard')).toHaveCount(0);

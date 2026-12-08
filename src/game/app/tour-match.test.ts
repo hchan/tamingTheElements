@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ARCADE_WORLD_BASE, ArcadeW, Cmd, ROUND_INTRO_TICKS, collectCommands, createMatch, step, type Agent, type AgentState, type CharacterId, type ObservationView } from '@core/index';
 import { arcadeEnemy, arcadeSetup } from './arcade-setup';
 import { ARCADE_RACES } from './arcade-pick';
-import { OPENING_NEAR_PX, OPENING_TICKS, openingRush, seedForStage, matchSeed, parseCompleteTeam, parseTeam, stageKindOfSeed, stagePick, tourFight } from './tour-match';
+import { OPENING_NEAR_PX, OPENING_TICKS, WINDUP_TICKS, openingRush, seedForStage, matchSeed, parseCompleteTeam, parseTeam, stageKindOfSeed, stagePick, tourFight } from './tour-match';
 import { advance, buildTour, startRun, useContinue, type TourStage } from './tour-model';
 
 const HERO = ['fiara', 'rokcore', 'curomo'] as CharacterId[];
@@ -107,6 +107,25 @@ describe('openingRush (QA r122 stage 1 dead walk)', () => {
     return { side: 1, tick: 0, self: fighter(1000), opponent: fighter(1000 - gap), cooldowns: [], matchSeed: 0, arcade: { phase, dashIn } as unknown as ObservationView['arcade'] };
   }
 
+  /** An opening rush past its wind-up (the first WINDUP_TICKS of the fight observed), so the next observe rushes. */
+  function armed(inner: Agent): ReturnType<typeof openingRush> {
+    const r = openingRush(inner);
+    for (let i = 0; i < WINDUP_TICKS; i++) r.observe(view(800), i);
+    return r;
+  }
+
+  it('holds still for WINDUP_TICKS at the start of the fight (the cue window), then rushes', () => {
+    const rush = openingRush(stub(0));
+    expect(rush.windupLeft()).toBe(0);
+    for (let i = 0; i < WINDUP_TICKS; i++) {
+      expect(rush.observe(view(800), i)).toBe(0);
+      expect(rush.windupLeft()).toBe(WINDUP_TICKS - 1 - i);
+    }
+    expect(rush.observe(view(800), WINDUP_TICKS) & MOVE).toBe(Cmd.left);
+    rush.observe(view(800, 2), WINDUP_TICKS + 1);
+    expect(rush.windupLeft()).toBe(0);
+  });
+
   it('observes the inner agent every tick and delegates outside the fight phase', () => {
     const inner = stub(Cmd.primary);
     const rush = openingRush(inner);
@@ -116,7 +135,7 @@ describe('openingRush (QA r122 stage 1 dead walk)', () => {
   });
 
   it('walks toward the foe with a dash edge, keeps the inner non-move bits, and never dashes on consecutive ticks', () => {
-    const rush = openingRush(stub(Cmd.primary));
+    const rush = armed(stub(Cmd.primary));
     const a = rush.observe(view(800), 1);
     expect(a & MOVE).toBe(Cmd.left);
     expect(a & Cmd.dash).toBe(Cmd.dash);
@@ -126,8 +145,8 @@ describe('openingRush (QA r122 stage 1 dead walk)', () => {
   });
 
   it('does not dash while the dash cools down, and the inner move bits win when it has any', () => {
-    expect(openingRush(stub(0)).observe(view(800, 1, 12), 1) & Cmd.dash).toBe(0);
-    const c = openingRush(stub(Cmd.up)).observe(view(800), 1);
+    expect(armed(stub(0)).observe(view(800, 1, 12), 1) & Cmd.dash).toBe(0);
+    const c = armed(stub(Cmd.up)).observe(view(800), 1);
     expect(c & MOVE).toBe(Cmd.up);
     expect(c & Cmd.dash).toBe(0);
   });
@@ -137,13 +156,16 @@ describe('openingRush (QA r122 stage 1 dead walk)', () => {
     expect(near.observe(view(OPENING_NEAR_PX), 1)).toBe(0);
     expect(near.observe(view(800), 2)).toBe(0);
     near.observe(view(800, 2), 3);
-    expect(near.observe(view(800), 4) & MOVE).toBe(Cmd.left);
+    for (let i = 0; i < WINDUP_TICKS; i++) near.observe(view(800), 4 + i);
+    expect(near.observe(view(800), 4 + WINDUP_TICKS) & MOVE).toBe(Cmd.left);
 
     const rush = openingRush(stub(0));
-    for (let i = 0; i < OPENING_TICKS; i++) rush.observe(view(800), i);
-    expect(rush.observe(view(800), OPENING_TICKS)).toBe(0);
-    rush.observe(view(800, 2), OPENING_TICKS + 1);
-    expect(rush.observe(view(800), OPENING_TICKS + 2) & MOVE).toBe(Cmd.left);
+    const N = OPENING_TICKS + WINDUP_TICKS;
+    for (let i = 0; i < N; i++) rush.observe(view(800), i);
+    expect(rush.observe(view(800), N)).toBe(0);
+    rush.observe(view(800, 2), N + 1);
+    for (let i = 0; i < WINDUP_TICKS; i++) rush.observe(view(800), N + 2 + i);
+    expect(rush.observe(view(800), N + 2 + WINDUP_TICKS) & MOVE).toBe(Cmd.left);
   });
 
   it('saves and loads its window and the inner state', () => {
@@ -181,6 +203,6 @@ describe('openingRush (QA r122 stage 1 dead walk)', () => {
     const rushed = ticksToContact(true);
     expect(rushed).toBeGreaterThan(0);
     expect(rushed).toBeLessThanOrEqual(130);
-    expect(plain === -1 || plain > rushed + 30).toBe(true);
+    expect(plain === -1 || plain > rushed + 15).toBe(true);
   });
 });

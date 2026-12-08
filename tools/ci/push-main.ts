@@ -1,0 +1,73 @@
+/**
+ * Manual push CLI (re-architecture slice 5e): `pnpm push:main <tested-sha>` puts one tested commit on origin/main through the single
+ * pusher `pushToMain` (tools/ci/pusher.ts: shared `push-main` lease, ancestor re-check, plain fast-forward, never forced).
+ * It refuses a checkout that is not a clean `main`, takes the sha explicitly (full hex; no default, so untested HEAD is never pushed
+ * by accident), prints one outcome line `push:main <kind> lease=<held|bypassed|none>: <reason>` and exits per kind:
+ *   0 pushed or already-on-origin, 2 usage or bad sha, 3 not a clean main checkout, 4 blocked, 5 lease-held, 6 push-failed.
+ * Tags and the Pages dispatch stay with the caller (skill push-to-main-and-deploy-if-green). Tests: tests/repo/push-main.test.ts.
+ */
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { pushLeaseDirFor, pushToMain, type PushKind, type PusherDeps } from './pusher';
+
+export const EXIT_BY_KIND: Readonly<Record<PushKind, number>> = { pushed: 0, 'already-on-origin': 0, blocked: 4, 'lease-held': 5, 'push-failed': 6 };
+export const EXIT_USAGE = 2;
+export const EXIT_NOT_CLEAN_MAIN = 3;
+export const MANUAL_WHY = 'manual push:main';
+/** The pusher waits for the lease at most 12 min itself; this is only the outer ceiling. */
+export const MANUAL_HARD_STOP_MS = 15 * 60_000;
+
+export interface Parsed { sha?: string; error?: string }
+
+/** Exactly one argument, a full 40 or 64 hex sha. */
+export function parseArgs(argv: readonly string[]): Parsed {
+  if (argv.length !== 1) return { error: 'usage: push:main <tested-sha> (full 40 or 64 hex sha)' };
+  const sha = argv[0] ?? '';
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) return { error: `refusing "${sha}": not a full hex sha` };
+  return { sha };
+}
+
+type Run = PusherDeps['run'];
+
+/** Returns a refusal reason, or undefined when the checkout is a clean `main`. */
+export function checkoutProblem(run: Run, repo: string, env: PusherDeps['env']): string | undefined {
+  const br = run('git', ['symbolic-ref', '--short', 'HEAD'], repo, env);
+  if (br.code !== 0 || br.stdout.trim() !== 'main') return `not on main (on "${br.stdout.trim() || 'detached HEAD'}")`;
+  const st = run('git', ['status', '--porcelain'], repo, env);
+  if (st.code !== 0) return 'git status failed';
+  if (st.stdout.trim() !== '') return 'working tree is dirty';
+  return undefined;
+}
+
+export interface CliResult { code: number; line: string }
+
+export async function runCli(argv: readonly string[], d: PusherDeps): Promise<CliResult> {
+  const p = parseArgs(argv);
+  if (p.error || !p.sha) return { code: EXIT_USAGE, line: `push:main: ${p.error ?? 'usage'}` };
+  const bad = checkoutProblem(d.run, d.repo, d.env);
+  if (bad) return { code: EXIT_NOT_CLEAN_MAIN, line: `push:main refused: ${bad}` };
+  const o = await pushToMain(d, p.sha, MANUAL_WHY);
+  return { code: EXIT_BY_KIND[o.kind], line: `push:main ${o.kind} lease=${o.lease}: ${o.reason}` };
+}
+
+function realDeps(): PusherDeps {
+  const run: Run = (cmd, args, cwd, env, timeoutMs) => {
+    const r = spawnSync(cmd, [...args], { cwd, env: env as NodeJS.ProcessEnv, encoding: 'utf8', timeout: timeoutMs });
+    return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
+  };
+  const repo = process.cwd();
+  const common = run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], repo, process.env).stdout.trim();
+  const now = (): number => Date.now();
+  return {
+    env: process.env, repo, leaseDir: pushLeaseDirFor(common, join(repo, '.git')), run, now,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)), hardStopMs: now() + MANUAL_HARD_STOP_MS,
+    out: (s) => process.stdout.write(s),
+  };
+}
+
+if (process.argv[1]?.endsWith('push-main.ts')) {
+  void runCli(process.argv.slice(2), realDeps()).then((r) => {
+    console.log(r.line);
+    process.exit(r.code);
+  });
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ARCADE_HERO_MAX_H, ARCADE_HERO_MIN_SCALE, ARCADE_HERO_SCALE, arcadeHeroScale, boxSpanX, clampSpanX, drawnBox, setFrameBox, visualBox, wallTuck, type BoxedImage, type Box } from './hero-scale';
+import { CAMERA_ZOOM_MIN, idealFraming } from '../fx/arena-camera';
+import { ARCADE_HERO_MAX_H, ARCADE_HERO_MIN_SCALE, ARCADE_HERO_SCALE, arcadeHeroScale, bodyAnchor, boxSpanX, clampSpanX, drawnBox, setFrameBox, visualBox, wallTuck, type BoxedImage, type Box } from './hero-scale';
 
 describe('hero-scale', () => {
   it('scales a normal hero 2x and caps giants', () => {
@@ -84,5 +85,31 @@ describe('clampSpanX (WALL-3a)', () => {
   });
   it('does nothing for a span wider than the room', () => {
     expect(clampSpanX(-5, 2000, 0, 1920)).toBe(0);
+  });
+});
+
+describe('bodyAnchor (hit-spark anchors)', () => {
+  const out = { x: 0, y: 0, size: 0, top: 0 };
+  it('is the sim box centre at k = 1', () => {
+    bodyAnchor(100, 200, 40, 80, 1, out);
+    expect(out).toEqual({ x: 120, y: 240, size: 40, top: 200 });
+  });
+  it('grows about the feet centre at 2x: centre rises, size and head top follow the drawn body', () => {
+    bodyAnchor(100, 200, 40, 80, 2, out);
+    expect(out).toEqual({ x: 120, y: 200, size: 80, top: 120 });
+  });
+});
+
+describe('hero size on screen (moved from the hero-scale e2e)', () => {
+  const view = { worldWidth: 1920, viewWidth: 1280 };
+  it('a normal hero fills at least 18% of the picture height at the framing of two close fighters', () => {
+    const zoom = idealFraming({ ...view, x1: 820, x2: 1020 }).zoom;
+    expect((80 * arcadeHeroScale(80) * zoom) / 720).toBeGreaterThanOrEqual(0.18);
+  });
+  it('still reads at the widest framing (both walls), above 14%', () => {
+    expect((80 * arcadeHeroScale(80) * CAMERA_ZOOM_MIN) / 720).toBeGreaterThanOrEqual(0.14);
+  });
+  it('pins the scale constants', () => {
+    expect([ARCADE_HERO_SCALE, ARCADE_HERO_MAX_H, ARCADE_HERO_MIN_SCALE]).toEqual([2, 200, 1.25]);
   });
 });

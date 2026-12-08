@@ -1,4 +1,4 @@
-// Analysis harness (ideas/brainstorm/control-streak-8s-investigation.md); read-only, no sim change.
+// Analysis harness (ideas/done/control-streak-8s-investigation.md); read-only, no sim change.
 // usage (repo root): tsx tools/sim/control-streaks.mts <seeds=4> <minWallTicks=180> <topN=6> [--level=3] [--naive] [--wallpx=40]
 // --level=N: scripted AI level of the opponent side (1-2 Easy, 3 Normal, 4-5 Hard; both sides in the default round robin).
 // --naive: qa-r120 setup, one side is a naive bot (walks toward the foe and holds primary, never guards or dashes) against the scripted AI

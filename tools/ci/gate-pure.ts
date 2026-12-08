@@ -1,10 +1,18 @@
 /** Pure gate helpers (args, refusal, fingerprints, stamps pruning); split out of gate.ts, which re-exports them. */
 import { createHash } from 'node:crypto';
 import { grepFor, isE2eRelevant, type Rules, type Selection } from './touched-specs';
+import { currentPlatform } from './platform';
 
 export type Env = Readonly<Record<string, string | undefined>>;
 
 export const T1_STEPS = ['lint', 'typecheck', 'depcruise', 'test', 'test:dom', 'test:legacy', 'build', 'size:check'] as const;
+/** Exit code recorded for a stage that did not run because a stage it needs failed (size:check needs build). */
+export const SKIPPED_EXIT = 90;
+export const SKIP_BUILD_FAILED = 'skipped: build failed';
+/** Why a stage must not run given the results so far: size:check measures the build output, so a red build skips it; null otherwise. */
+export function skipReason(step: string, results: readonly { name: string; code: number }[]): string | null {
+  return step === 'size:check' && results.some((r) => r.name === 'build' && r.code !== 0) ? SKIP_BUILD_FAILED : null;
+}
 export const NEUTRAL = ['tools/ci/long-gate-status.json', 'tools/ci/e2e-durations.json', 'ideas/brainstorm/long-gate-*.md', '.claude/agent-memory'];
 const KEEP = 200;
 export const WARN_SEC = 300;
@@ -169,8 +177,31 @@ export type GateSummary = {
   totalSec: number;
   head: string;
   finishedAt: string;
-  steps: { name: string; ok: boolean; sec: number; failingFiles: string[] }[];
+  node: string;
+  platform: string;
+  arch: string;
+  steps: { name: string; ok: boolean; exit: number; sec: number; failingFiles: string[]; firstError: string }[];
+  /** False while the run is in progress (a summary left like this means the run died before finishing). */
+  complete: boolean;
+  /** Steps started but not finished when this was written. */
+  running: string[];
+  /** Free RAM (MB) and disk (GB) when written; -1 when unknown. */
+  freeRamMb: number;
+  freeDiskGb: number;
 };
+
+/** First line of a step's output tail that looks like a cause (error, FAIL, assertion), trimmed; '' when none. */
+export function firstErrorLine(tail: string): string {
+  const lines = tail.split('\n');
+  for (const [i, raw] of lines.entries()) {
+    const l = raw.trim();
+    if (!/\b(?:error|FAIL|FAILED|AssertionError|ERR_|Cannot find)\b/.test(l)) continue;
+    // a bare `<step> FAILED:` header (size:check) carries its cause on the next line
+    const next = l.endsWith('FAILED:') ? (lines.slice(i + 1).find((x) => x.trim() !== '') ?? '').trim() : '';
+    return (next ? `${l} ${next}` : l).slice(0, 200);
+  }
+  return '';
+}
 
 /** Machine-readable per-step result of a gate:commit run (pure; the caller writes it to the tte-gate dir). */
 export function buildGateSummary(o: {
@@ -179,12 +210,23 @@ export function buildGateSummary(o: {
   totalSec: number;
   head: string;
   finishedAt: string;
+  node?: string;
+  platform?: string;
+  arch?: string;
+  complete?: boolean;
+  running?: readonly string[];
+  freeRamMb?: number;
+  freeDiskGb?: number;
 }): GateSummary {
   const steps = o.results.map((r) => ({
     name: r.name,
     ok: r.code === 0,
+    exit: r.code,
     sec: r.sec,
     failingFiles: r.code === 0 ? [] : failingFiles(o.tails?.[r.name] ?? ''),
+    firstError: r.code === 0 ? '' : firstErrorLine(o.tails?.[r.name] ?? ''),
   }));
-  return { schema: 1, pass: steps.every((s) => s.ok), totalSec: o.totalSec, head: o.head, finishedAt: o.finishedAt, steps };
+  return { schema: 1, pass: (o.complete ?? true) && steps.every((s) => s.ok), totalSec: o.totalSec, head: o.head, finishedAt: o.finishedAt,
+    node: o.node ?? process.version, platform: o.platform ?? currentPlatform(), arch: o.arch ?? process.arch, steps,
+    complete: o.complete ?? true, running: [...(o.running ?? [])], freeRamMb: o.freeRamMb ?? -1, freeDiskGb: o.freeDiskGb ?? -1 };
 }

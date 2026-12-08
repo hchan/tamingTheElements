@@ -64,6 +64,29 @@ describe('runPc against the fake ssh', () => {
     expect(out2.text()).toContain('hello');
   });
 
+  it('attach compares the job sha with the submitted sha, not a placeholder: no mismatch, exit 0', async () => {
+    const out = sink();
+    expect(await runPc(P('run', '--pc', '--pc-detach'), {}, root, deps(`sleep 0.3\n${okBody}`, out))).toBe(0);
+    const id = /--pc-attach (\S+)/.exec(out.text())?.[1] ?? '';
+    const out2 = sink();
+    const err2 = sink();
+    const note: { shaMismatch?: string } = {};
+    expect(await runPc(P('run', '--pc-attach', id), {}, root, deps('', out2, err2), undefined, { note })).toBe(0);
+    expect(out2.text()).toMatch(/e2e sha: requested abcdef0, ran abcdef0\n/);
+    expect(err2.text()).not.toMatch(/sha mismatch/);
+    expect(note.shaMismatch).toBeUndefined();
+  });
+
+  it('attach with no local submit record and a job that reports no sha is still red (noSha)', async () => {
+    const out = sink();
+    expect(await runPc(P('run', '--pc', '--pc-detach'), {}, root, deps(`sleep 0.3\n${okBody.replace(/"sha":"[0-9a-f]+",/, '')}`, out))).toBe(0);
+    const id = /--pc-attach (\S+)/.exec(out.text())?.[1] ?? '';
+    rmSync(join(root, '.scratch', 'remote-e2e', id, 'job'), { recursive: true, force: true });
+    const note: { noSha?: boolean } = {};
+    await runPc(P('run', '--pc-attach', id), {}, root, deps('', sink()), undefined, { note });
+    expect(note.noSha).toBe(true);
+  });
+
   it('aborting cancels the PC job and returns 130', async () => {
     const out = sink();
     const ctl = new AbortController();

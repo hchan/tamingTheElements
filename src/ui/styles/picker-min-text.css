@@ -10,7 +10,9 @@
 #menu :is(#arcadePick, #tourPick) .heroGroup,
 #menu :is(#arcadePick, #tourPick) .heroGrid .vsChip,
 #menu :is(#arcadePick, #tourPick) .teamStack .tsNext,
-#menu :is(#arcadePick, #tourPick) .teamStack .vsAbility {
+#menu :is(#arcadePick, #tourPick) .teamStack .vsAbility,
+#menu :is(#arcadePick, #tourPick) .heroGrid .heroTile[aria-disabled='true']::after,
+#menu :is(#arcadePick, #tourPick) .heroGrid .heroTileDone {
   font-size: max(14px, var(--pmt-em, 0.85em));
 }
 #menu :is(#arcadePick, #tourPick) .heroKey { --pmt-em: 0.85em; }
@@ -20,6 +22,8 @@
 #menu :is(#arcadePick, #tourPick) .heroGrid .vsChip { --pmt-em: 0.8em; }
 #menu :is(#arcadePick, #tourPick) .teamStack .tsNext,
 #menu :is(#arcadePick, #tourPick) .teamStack .vsAbility { --pmt-em: 0.75em; }
+#menu :is(#arcadePick, #tourPick) .heroGrid .heroTile[aria-disabled='true']::after,
+#menu :is(#arcadePick, #tourPick) .heroGrid .heroTileDone { --pmt-em: 0.65em; }
 /* Versus tile names were 0.85em (13.6 px) below the wide-window rule (qa-r46 keeps 16-18 px there, so that case is left alone). */
 @media not ((min-width: 1600px) and (min-height: 900px) and (pointer: fine)) {
   #menu #arcadePick .heroGrid[data-cols] .heroTileName.heroTileName {
@@ -52,7 +56,10 @@
   overflow: visible;
   white-space: normal;
   text-overflow: clip;
-  overflow-wrap: anywhere;
+  /* Break only at spaces; the row's 0.05em letter-spacing and 0.3em side padding left "Translucent" 10 px short of the 81 px chip. */
+  overflow-wrap: break-word;
+  padding-inline: 0.15em;
+  letter-spacing: 0;
 }
 /* qa-menu-fold-and-tiles: with six tiles per row at 1280x720 a 14-16 px name ("Sindarosa", "Cyclonius") overran its 58-73 px tile (the 5 px element
    stripe and 2 px padding ate the room). Slimmer stripe and side padding, tighter gap, so names never clip while the 14 px floor stays. */

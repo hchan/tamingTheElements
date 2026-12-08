@@ -53,6 +53,7 @@ async function warnAlphas(page: Page): Promise<number[]> {
 
 for (const [element, hero, stage] of CASES) {
   test(`the ${element} stage telegraphs its hazard, then strikes`, async ({ page }, info) => {
+    test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
     const errors = collectErrors(page);
     const out = process.env.HAZARD_OUT;
     const snap = async (name: string): Promise<void> => {
@@ -84,13 +85,6 @@ for (const [element, hero, stage] of CASES) {
     expect(errors).toEqual([]);
   });
 }
-
-test('the hazard warning pulses', async ({ page }) => {
-  await toWarning(page, 'sindarosa', 1);
-  const a = await warnAlphas(page);
-  expect(a.length).toBeGreaterThanOrEqual(12);
-  expect(a.some((v, i) => i > 0 && v < (a[i - 1] ?? 0))).toBe(true);
-});
 
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });

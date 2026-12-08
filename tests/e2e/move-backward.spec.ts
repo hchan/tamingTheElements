@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, collectErrors } from './parity/helpers';
+import { collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Backward walk (idea backward-walk-animation, Phase 1): backing away from the foe plays the walk row reversed and adds a
 // per-hero lean/hover cue; walking toward the foe is unchanged. A real-time Arcade match against a still dummy, the hero
@@ -17,7 +18,7 @@ const probe = (page: Page): Promise<Probe | undefined> => page.evaluate<Probe | 
 async function open(page: Page, hero: string): Promise<{ id: number; away: string; toward: string }> {
   await page.goto(`/?ff=arenaDemo,arcade&seed=7&hero=${hero}&foe=dummy`);
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`new Promise((r) => { let n = 0; const f = () => (++n > 150 ? r(true) : requestAnimationFrame(f)); f(); })`);
   const chars = await page.evaluate<{ id: number; team: number; x: number }[]>('window.__TTE__.arena.characters()');
   const me = chars.find((c) => c.team === 0);
@@ -78,7 +79,7 @@ for (const hero of ['pax', 'sindarosa', 'ishimi', 'wispera']) {
     const { id, away, toward } = await open(page, hero);
 
     await page.keyboard.down(away);
-    await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 0, { timeout: 8000 }).toBeGreaterThan(0.9);
+    await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 0, { timeout: 8000, message: 'back-walk blend rises above 0.9' }).toBeGreaterThan(0.9);
     const back = await sample(page, id, 60);
     await shots(page, `back-${hero}`, 8);
     await page.keyboard.up(away);
@@ -87,7 +88,7 @@ for (const hero of ['pax', 'sindarosa', 'ishimi', 'wispera']) {
     if (hero === 'pax') expect(Math.max(...back.filter((s) => s.back > 0.9).map((s) => s.rotation))).toBeLessThan(0);
 
     await page.keyboard.down(toward);
-    await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 1, { timeout: 8000 }).toBeLessThan(0.05);
+    await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 1, { timeout: 8000, message: 'back-walk blend falls below 0.05' }).toBeLessThan(0.05);
     const fwd = await sample(page, id, 60);
     await shots(page, `fwd-${hero}`, 8);
     await page.keyboard.up(toward);
@@ -102,7 +103,7 @@ test.describe('reduced motion', () => {
     const errors = collectErrors(page);
     const { id, away } = await open(page, 'pax');
     await page.keyboard.down(away);
-    await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 0, { timeout: 8000 }).toBeGreaterThan(0.9);
+    await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 0, { timeout: 8000, message: 'back-walk blend rises above 0.9' }).toBeGreaterThan(0.9);
     const back = await sample(page, id, 60);
     await page.keyboard.up(away);
     expect(steps(walkOrder(back.filter((s) => s.back > 0.9)), -1), JSON.stringify(walkOrder(back.filter((s) => s.back > 0.9)))).toBe(true);

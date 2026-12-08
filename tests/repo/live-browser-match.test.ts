@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseArgs, rateLines, summarizeRuns, summaryLine } from '../../tools/live-browser-match-lib';
+import { parseArgs, rateLines, tickLine, summarizeRuns, summaryLine, fpsVerdict, framesPerSec, mirrored } from '../../tools/live-browser-match-lib';
 import { LIVE_BROWSER_MAX_RUNS } from '../../tools/live-browser-match-constants';
 import { GRANT_FRAMES_PER_SEC } from '../../tools/live-match-constants';
 import type { RateSummary } from '../../tools/live-rate';
@@ -7,6 +7,16 @@ import type { RateSummary } from '../../tools/live-rate';
 const r = (total: number, mean: number, peak: number): RateSummary => ({ total, seconds: 1, peakPerSec: peak, meanPerSec: mean });
 
 describe('live browser match helpers', () => {
+  it('mirrored: end lines must describe one outcome from both sides', () => {
+    expect(mirrored('It was a draw', 'It was a draw')).toBe(true);
+    expect(mirrored('It was a draw', 'You won')).toBe(false);
+    expect(mirrored('You won', 'It was a draw')).toBe(false);
+    expect(mirrored('You won', 'The opponent won')).toBe(true);
+    expect(mirrored('The opponent won', 'You won')).toBe(true);
+    expect(mirrored('You won', 'You won')).toBe(false);
+    expect(mirrored('The opponent won', 'The opponent won')).toBe(false);
+  });
+
   it('parses --runs, defaulting to 1 and ignoring other flags', () => {
     expect(parseArgs([])).toEqual({ runs: 1 });
     expect(parseArgs(['--mode', 'test'])).toEqual({ runs: 1 });
@@ -31,5 +41,21 @@ describe('live browser match helpers', () => {
     expect(mean.at(-1)).toMatch(/^WARN: .*150\/s grant/);
     const peak = rateLines(r(1, 1, 1), r(1, 1, 1), r(2, 100, GRANT_FRAMES_PER_SEC + 1));
     expect(peak.at(-1)).toContain('WARN');
+  });
+  it('formats a per-second session line with ticks stepped and never an address', () => {
+    expect(tickLine('A', { status: 'running', simTick: 150 }, { status: 'running', simTick: 100 }, 1000)).toBe('A session running: tick 150, stepped 50 in 1000 ms (50/s) (measurement)');
+    expect(tickLine('B', { status: 'waiting', simTick: 7 }, null, 0)).toContain('stepped 7');
+    expect(tickLine('B', null, null, 1000)).toBe('B session: none (measurement)');
+    expect(tickLine('A', { status: 's', simTick: 1 }, null, 1000)).not.toMatch(/https?:|wss?:|\./);
+  });
+  it('computes fps and calls the rig too slow when either page is under 12 fps', () => {
+    expect(framesPerSec(300, 10_000)).toBe(30);
+    expect(framesPerSec(5, 0)).toBe(0);
+    expect(fpsVerdict(30, 25).slow).toBe(false);
+    expect(fpsVerdict(12, 60).slow).toBe(false);
+    const slow = fpsVerdict(60, 8.5);
+    expect(slow.slow).toBe(true);
+    expect(slow.message).toBe('rig too slow, not a transport failure');
+    expect(slow.lines.join('\n')).toContain('A 60, B 8.5');
   });
 });

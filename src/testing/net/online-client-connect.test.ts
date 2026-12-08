@@ -62,7 +62,7 @@ describe('OnlineClient', () => {
     const ws = h.svc.sockets[0] as TestWs;
     await h.step(2000);
     const ping = ws.sent.map((m) => decodeFrame(m)).find((f) => f?.t === 'ping');
-    expect(ping).toBeDefined();
+    expect(ping).toMatchObject({ t: 'ping' });
     h.clock.ms += 30;
     ws.serve(encodeFrame({ t: 'pong', nonce: ping?.t === 'ping' ? ping.nonce : -1 }));
     expect(c.rttMs()).toBe(30);
@@ -94,6 +94,17 @@ describe('OnlineClient', () => {
     expect(r.ok).toBe(true);
     expect(h.svc.fetched).toEqual(['/session', '/ticket', '/ticket']);
     expect(h.svc.sockets.map((s) => s.url.split('=')[1])).toEqual(['t1', 't2']);
+  });
+
+  it('a cached session within the skew margin of its expiry is minted again, an earlier one is reused', async () => {
+    for (const [advance, sessions] of [[86_400_000 - 30_000, 2], [86_400_000 - 120_000, 1]] as const) {
+      const h = new Harness();
+      const { c } = h.client();
+      await Promise.all([c.connect(), h.flush()]);
+      h.clock.ms += advance;
+      await Promise.all([c.connect(), h.flush()]);
+      expect(h.svc.fetched.filter((p) => p === '/session').length, String(advance)).toBe(sessions);
+    }
   });
 
   it('two refused tickets fail with a typed result', async () => {
@@ -186,6 +197,21 @@ describe('OnlineClient', () => {
     const { c } = h.client();
     await Promise.all([c.connect(), h.flush()]);
     expect((h.svc.sockets[0] as TestWs & { binaryType?: string }).binaryType).toBe('arraybuffer'); // the contract value, not the constant
+  });
+
+  it('has binaryType arraybuffer on the socket before the first message is handled', async () => {
+    const h = new Harness();
+    const seen: unknown[] = [];
+    const deps = h.deps(true, { WebSocket: ctor((url) => {
+      const ws = h.svc.makeSocket(url) as TestWs & { binaryType?: string };
+      const emit = ws.emit.bind(ws);
+      ws.emit = (type, ev): void => { if (type === 'message') seen.push(ws.binaryType); emit(type, ev); };
+      return ws;
+    }) });
+    const [r] = await Promise.all([new OnlineClient(deps).connect(), h.flush()]);
+    expect(r.ok).toBe(true);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((b) => b === 'arraybuffer')).toBe(true);
   });
 
   it('an expired ticket (older than 60 s) is refused by the service', async () => {

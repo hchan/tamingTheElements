@@ -12,7 +12,7 @@
     <string>exec</string>
     <string>tsx</string>
     <string>{{SCRIPT}}</string>
-    <string>{{SUBCOMMAND}}</string>
+    <string>{{SUBCOMMAND}}</string>{{ARGS_XML}}
   </array>
   <key>WorkingDirectory</key>
   <string>{{REPO}}</string>
@@ -28,8 +28,10 @@
     <key>Hour</key>
     <integer>{{HOUR}}</integer>
     <key>Minute</key>
-    <integer>{{MINUTE}}</integer>
+    <integer>{{MINUTE}}</integer>{{WEEKDAY_XML}}
   </dict>
+  <key>AbandonProcessGroup</key>
+  <true/>
   <key>StandardOutPath</key>
   <string>{{LOG}}</string>
   <key>StandardErrorPath</key>

@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { levelFromXp, newEmptyState, scaledMaxHealth, type SaveV1 } from '@core/menu-index';
+import { levelFromXp, newEmptyState, scaledMaxHealth, type SaveV2 } from '@core/menu-index';
 import { characterDetails, characterDetailsScreen } from './character-details';
 import type { Screen } from './screen';
 
-const save = (chapter: number, names: string[]): SaveV1 => ({
+const save = (chapter: number, names: string[]): SaveV2 => ({
   ...newEmptyState(),
   chapter,
   garrison: names.map((characterName, i) => ({
@@ -21,7 +21,7 @@ afterEach(() => {
   current = null;
 });
 
-function mount(s: SaveV1 | null, param: string | null): HTMLElement {
+function mount(s: SaveV2 | null, param: string | null): HTMLElement {
   const host = document.createElement('div');
   document.body.append(host);
   const screen = characterDetailsScreen({ load: () => s })(param);
@@ -81,7 +81,7 @@ describe('character details screen in the DOM', () => {
   });
 
   it('says "Unknown character" with a Back link for a missing id, a missing save, no id or an unknown name', () => {
-    const cases: [SaveV1 | null, string | null][] = [
+    const cases: [SaveV2 | null, string | null][] = [
       [save(1, ['Fiara']), 'nope'],
       [null, 'h0'],
       [save(1, ['Fiara']), null],

@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START, collectErrors } from './parity/helpers';
 
-// Buff/debuff animation (ideas/in-progress/buff-debuff-animation.md): every status gets an apply burst, a loop and an expiry fade on
+// Buff/debuff animation (ideas/done/buff-debuff-animation.md): every status gets an apply burst, a loop and an expiry fade on
 // the hero, and a chip with a shape icon on the HUD. SHOT_DIR=<dir> saves screenshots (headless; never needed to pass).
 
 interface FxProbe {
@@ -15,9 +15,9 @@ const SHOT_DIR = process.env['SHOT_DIR'];
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const probe = (page: Page): Promise<FxProbe | undefined> => page.evaluate<FxProbe | undefined>(`window.__TTE__.arena.statusFx()`);
 
-async function start(page: Page): Promise<number> {
+async function start(page: Page, race = 'fiara'): Promise<number> {
   await page.goto(`${START}&ff=arcade#arcade`);
-  await page.getByLabel('Your race').selectOption('fiara');
+  await page.getByLabel('Your race').selectOption(race);
   await page.getByLabel('AI race').selectOption('rokcore');
   await page.getByRole('button', { name: 'Fight!' }).click();
   await page.waitForFunction(ARENA_READY);
@@ -81,5 +81,21 @@ test('reduced motion keeps the cues', async ({ page }) => {
   await frames(page);
   expect((await probe(page))?.loops.map((l) => l.status)).toEqual([5]);
   await shot(page, 'reduced-freeze');
+  expect(errors).toEqual([]);
+});
+
+test('a veiled Echo shimmers, and flashes when the veil ends', async ({ page }) => {
+  const errors = collectErrors(page);
+  const id = await start(page, 'echo');
+  await page.evaluate(`window.__TTE__.arena.grantStatus(${String(id)}, 4, 60)`);
+  await page.evaluate(`window.__TTE__.arena.step(10)`);
+  await frames(page);
+  await shot(page, 'echo-veiled-a');
+  await page.evaluate(`window.__TTE__.arena.step(25)`);
+  await frames(page);
+  await shot(page, 'echo-veiled-b');
+  await page.evaluate(`window.__TTE__.arena.step(30)`);
+  await frames(page);
+  await shot(page, 'echo-unveiled');
   expect(errors).toEqual([]);
 });

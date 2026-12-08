@@ -1,0 +1,8 @@
+
+/work/repo/tests/repo/zz-bad.test.ts
+  5:9  error  'unused' is assigned a value but never used                                  @typescript-eslint/no-unused-vars
+  6:3  error  void operator is useless here; it should only discard a call's return value  @typescript-eslint/no-meaningless-void-operator
+
+✖ 2 problems (2 errors, 0 warnings)
+  1 error and 0 warnings potentially fixable with the `--fix` option.
+

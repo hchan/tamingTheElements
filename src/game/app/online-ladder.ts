@@ -1,0 +1,53 @@
+/**
+ * Ladder wiring for Online matches: after a match ends, load the ladder record from the save, apply `recordMatch`
+ * and save it back. No opponent rating is known online yet, so the opponent counts as RATING_START.
+ * Step 2 of ideas/done/ladder-rating-persist-for-titles.md. Never throws: a failed load or save skips the update.
+ */
+import { RESULTS_RANK_TITLE_ID, resultsRankRow } from '@ui/screens/results-title';
+import type { SaveStore } from '../platform/storage/save-store';
+import { RATING_START, recordMatch, seasonId, type MatchResult } from './rating-elo';
+
+/** The match result from `side`'s view; a winner that is not a team index (-1, null) is a draw (timeout with no winner). */
+export function ladderResult(winner: number | null, side: 0 | 1): MatchResult {
+  if (winner !== 0 && winner !== 1) return 'draw';
+  return winner === side ? 'win' : 'loss';
+}
+
+export type Ladder = { readonly season: string; readonly rating: number };
+
+/** Resolves to the ladder saved for this match (the same one on a repeat call), or null when nothing was saved. */
+type LadderRecorder = (matchId: number, side: 0 | 1, winner: number | null) => Promise<Ladder | null>;
+
+/** Shows the rank title row on `root` from the ladder saved after the match; replaces an earlier row, adds none without a title. */
+export function showRankRow(root: HTMLElement, ladder: Ladder | null): void {
+  root.querySelector(`#${RESULTS_RANK_TITLE_ID}`)?.remove();
+  const row = ladder === null ? null : resultsRankRow(ladder);
+  if (row) root.append(row);
+}
+
+/** One recorder per screen; each match id counts once (a forfeit status and an end can both fire). */
+export function createLadderRecorder(store: () => SaveStore, wallNow: () => number): LadderRecorder {
+  const done = new Map<number, Promise<Ladder | null>>();
+  return (matchId, side, winner) => {
+    const seen = done.get(matchId);
+    if (seen) return seen;
+    const run = record(side, winner);
+    done.set(matchId, run);
+    return run;
+  };
+  async function record(side: 0 | 1, winner: number | null): Promise<Ladder | null> {
+    try {
+      const season = seasonId(new Date(wallNow()).toISOString());
+      if (season === null) return null;
+      const s = store();
+      const loaded = await s.load();
+      if (!loaded.ok) return null;
+      const ladder = recordMatch(loaded.value.ladder, season, RATING_START, ladderResult(winner, side));
+      const saved = await s.save({ ...loaded.value, ladder });
+      return saved.ok ? { season: ladder.season, rating: ladder.rating } : null;
+    } catch {
+      // The rating is a nicety: never break the match end screen.
+      return null;
+    }
+  }
+}

@@ -16,6 +16,11 @@ describe('tutorial setup', () => {
     expect(p.stage).toBe(s.stage);
     expect(p.level).toBe('easy');
   });
+  it('a hero drill scene object picks that hero, foe and stage', () => {
+    const p = tutorialPick({ hero: 'curomo', foe: 'fiara', stage: 'water' });
+    expect([p.player, p.enemy, p.stage]).toEqual(['curomo', 'fiara', 'water']);
+    expect(tutorialLaunch(1, { hero: 'curomo', foe: 'fiara', stage: 'water' }, { onResult: () => undefined }).enemy).toBe(IDLE_AGENT);
+  });
   it('the default pick is the fire scene', () => {
     expect(TUTORIAL_PICK).toEqual(tutorialPick('fire'));
   });

@@ -34,7 +34,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       if (typeof raw !== 'string' || !Number.isFinite(v) || v < 0) throw new Error(`bad --${k}`);
       return v;
     };
-    const base = PROFILES[values.profile];
+    const base = (PROFILES as Readonly<Record<string, LinkProfile | undefined>>)[values.profile];
     if (base === undefined) throw new Error(`unknown --profile ${values.profile} (${Object.keys(PROFILES).join(', ')})`);
     const profile: LinkProfile = {
       latencyMs: num('latency', base.latencyMs),

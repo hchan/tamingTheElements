@@ -177,7 +177,7 @@ Classic baseline are unchanged (+0.0pp every race); the Arcade goldens were re-r
 
 ## Current Arcade state (SIM_VERSION 38 tables; sim is at 41)
 
-SIM_VERSION 60 retuned two 2v2 life factors from the 32-seed random-partner run (`partners 2 32`): `ARCADE_2V2_LIFE_PM` curomo 768 (was 800), sindarosa 812 (was 773); team win rate over every roster curomo 59.2 to 57.2, sindarosa 42.6 to 46.4 (ideas/brainstorm/balance-2v2-echo-pax-r37.md).
+SIM_VERSION 60 retuned two 2v2 life factors from the 32-seed random-partner run (`partners 2 32`): `ARCADE_2V2_LIFE_PM` curomo 768 (was 800), sindarosa 812 (was 773); team win rate over every roster curomo 59.2 to 57.2, sindarosa 42.6 to 46.4 (ideas/done/balance-2v2-echo-pax-r37.md).
 
 SIM_VERSION 61 (step 2) retuned two more: `ARCADE_2V2_LIFE_PM` pax 594 (was 612), ishimi 671 (was 633); `partners 2 32` team win rate over every roster pax 59.4 to 54.7, ishimi 39.2 to 41.6 (others moved at most 2.7 pp).
 
@@ -415,7 +415,7 @@ Re-record: arcade and classic goldens (Classic changes only the simVersion heade
 
 ## Arcade 2v2 hidden-hero life retune (SIM_VERSION 102)
 
-After SIM_VERSION 101 the full-roster 2v2 tournament (`run-match.ts --tournament --roster full --ruleset arcade --team-size 2 --ai-level 3 --seeds 16`, 4416 matches, plan `~/claudetmp/plans/small/2v2-life-retune-v101.md`) showed every team as one fixed legacy + hidden pair (legacy hero at index i, hidden hero at i + 12), with pair means .364-.677. Released races are held (their random-partner rates are in band at v101). Data-only change to eight hidden-hero `ARCADE_2V2_LIFE_PM` rows (1v1 untouched): kindrel 725 -> 755, nykra 740 -> 655, quarrak 725 -> 675, brazgor 460 -> 490, durrok 590 -> 625, zephra 760 -> 830, abyssor 430 -> 475, vortigal 740 -> 650. Held: hyalia, glimmaw, ouroth, umbrel.
+After SIM_VERSION 101 the full-roster 2v2 tournament (`run-match.ts --tournament --roster full --ruleset arcade --team-size 2 --ai-level 3 --seeds 16`, 4416 matches, plan was a disposable scratch file, not kept in the repo) showed every team as one fixed legacy + hidden pair (legacy hero at index i, hidden hero at i + 12), with pair means .364-.677. Released races are held (their random-partner rates are in band at v101). Data-only change to eight hidden-hero `ARCADE_2V2_LIFE_PM` rows (1v1 untouched): kindrel 725 -> 755, nykra 740 -> 655, quarrak 725 -> 675, brazgor 460 -> 490, durrok 590 -> 625, zephra 760 -> 830, abyssor 430 -> 475, vortigal 740 -> 650. Held: hyalia, glimmaw, ouroth, umbrel.
 
 Method (measurements, `TTE_MODS` life mods, one sim process, no repo edit until accepted; SE about 2.6 pp per team, 1.8 pp per pair mean). Round 1 used the plan's set A (zephra 865, vortigal 610, nykra 630): zephra pair .571, treenoc/vortigal .420 and nykra pair .461 were more than 3 pp off (slopes measured 1.5, 1.46 and 1.24 pp per 1% of life, higher than the plan's 1.0). Round 2 refit those three (zephra 830, vortigal 650, nykra 655); cap of 2 rounds reached.
 
@@ -692,7 +692,7 @@ Unchanged: morblass 3600/842 (a -8% life try moved it only -0.8 pp in M1, so it 
 
 Measurement (MEASUREMENT, M1 = seed 1, `tools/sim/balance.ts --ruleset arcade` with the plan's what-if hp mods, which include treenoc 6083 and morblass 3313, not the final rows; load1 13.5, exit 1 as expected): stalemates 3 (v119: 4), timeouts 0, melee-vs-ranged cross .473 (v119 .402). Win rate v119 -> M1: abyssor .543 -> .492, brazgor .462 -> .467, curomo .454 -> .454, cyclonius .603 -> .489, durrok .399 -> .500, echo .465 -> .486, fiara .514 -> .462, glimmaw .567 -> .534, hyalia .586 -> .507, ishimi .462 -> .473, kindrel .410 -> .516, lavax .567 -> .527, morblass .614 -> .606, nykra .440 -> .484, ouroth .425 -> .473, pax .372 -> .503, quarrak .440 -> .470, rokcore .582 -> .519, sindarosa .573 -> .516, treenoc .590 -> .427, umbrel .552 -> .538, vortigal .442 -> .526, wispera .386 -> .505, zephra .553 -> .526. The slope is not measurable from one block (field effect confounds); ESTIMATE for treenoc 2.3 pp per 1% life, which is why treenoc was eased to 6282.
 
-TODO (re-record agent): M1b (final rows, seed 1) and M2 (seed-41 hold-out) are PENDING. The 03:37 job writes `~/claudetmp/v120/measure2.md` (it did not exist when this section was written); fill in the final-row tables here, check the accept rule (mean of both blocks .45-.55 per hero, each block .40-.60, cross >= .45, stalemates <= 8, timeouts 0), and run `balance:compare --ruleset arcade --team-size 2` (must print 0.0 pp), stun-lock and `fun:gates`.
+TODO (re-record agent): M1b (final rows, seed 1) and M2 (seed-41 hold-out) are PENDING. The 03:37 job was to write its output to a disposable scratch file (measured 2026-11-2x, output not kept; the final-row tables below are the record); fill in the final-row tables here, check the accept rule (mean of both blocks .45-.55 per hero, each block .40-.60, cross >= .45, stalemates <= 8, timeouts 0), and run `balance:compare --ruleset arcade --team-size 2` (must print 0.0 pp), stun-lock and `fun:gates`.
 
 ## Arcade Hard AI wall hold (SIM_VERSION 121)
 
@@ -728,6 +728,12 @@ Lever: `ARCADE_SUPER_PM` morblass 800 (Arcade only; Classic bit-identical). Morb
 | 900 | .592 | .552 | .572 | .429 |
 | 800 (final) | .576 | .500 | .538 | .424 |
 
-All cells are MEASUREMENT (~/claudetmp/morblass/measure.md). At 800 no other hero is outside .40-.60, cross seed 1 is .480, stalemates 5 (900: 3).
+All cells are MEASUREMENT (measured 2026-11-2x with `tools/sim/balance.ts`, output file not kept). At 800 no other hero is outside .40-.60, cross seed 1 is .480, stalemates 5 (900: 3).
 
 2v2 note: at 800 `balance:compare --team-size 2` flagged durrok 56.5 -> 43.5 (-13 pp; the re-recorded baseline reads durrok .565 -> .435). This is not run-to-run noise: the sim is deterministic (a self-compare against the new baseline is +0.0 pp for every hero). It is a real change in the deterministic outcome of the fixed 2v2 sample (8 seeds per pairing): the morblass change altered RNG consumption and timelines in matches involving morblass, and on a small fixed sample that shifts outcomes chaotically (a butterfly effect), not as a causal durrok nerf. Durrok .435 is inside the 35-65 band; fiara +3.8 pp and hyalia +3.2 pp moved the same way in 2v2. Watch durrok in 2v2; if a durrok change is ever wanted, first take a larger-seed 2v2 measurement (a larger `--seeds` value) before touching it. The baselines were re-recorded after this note.
+
+## Weather side effects (SIM_VERSION 123)
+
+Levers: `SANDSTORM_SHOT_SPEED_PM` 900 (shots spawned under Sandstorm) and `GALE_KNOCKBACK_PM` 1100 (every knockback set under Gale, before the size weight). Arcade only, both teams; Classic bit-identical.
+
+MEASUREMENT (`balance:compare --ruleset arcade`, 1v1): largest deltas ouroth -2.5 pp, pax +1.4, wispera +1.4, cyclonius -1.1, sindarosa +1.1; stalemates 3 -> 3. 2v2 (`--team-size 2`, small fixed sample, chaotic as noted under v122): kindrel +4.4, pax +4.4, echo -4.3, sindarosa -3.9, vortigal +3.3; stalemates 1 -> 1. Baselines re-recorded.

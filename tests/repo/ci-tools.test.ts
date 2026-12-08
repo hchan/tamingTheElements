@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertCleanTree, assertPagesBranch, assertPushed, commitMessage, localBuildArgs, parseCliArgs as parseDeploy, pushArgs } from '../../tools/ci/deploy-pages';
+import { assertCleanTree, assertPagesBranch, assertPushed, commitMessage, localBuildArgs, parseCliArgs as parseDeploy, pushArgs, scratchDir } from '../../tools/ci/deploy-pages';
 import { loadReport, summarize } from '../../tools/ci/e2e-flake';
 import { exitCodeFor, formatSummary, parseCliArgs as parseCi, planSteps } from '../../tools/ci/local-ci';
 
@@ -34,6 +34,11 @@ describe('ci:local', () => {
 });
 
 describe('deploy:pages', () => {
+  it('scratchDir defaults to ~/claudetmp and honours TTE_DEPLOY_SCRATCH', () => {
+    expect(scratchDir({}, '/home/u')).toBe('/home/u/claudetmp');
+    expect(scratchDir({ TTE_DEPLOY_SCRATCH: '' }, '/home/u')).toBe('/home/u/claudetmp');
+    expect(scratchDir({ TTE_DEPLOY_SCRATCH: '/w/.scratch' }, '/home/u')).toBe('/w/.scratch');
+  });
   it('parses --dry-run', () => {
     expect(parseDeploy([])).toEqual({ dryRun: false, branch: 'gh-pages' });
     expect(parseDeploy(['--dry-run']).dryRun).toBe(true);
@@ -103,6 +108,10 @@ describe('e2e:flake report loading', () => {
   });
   it('falls back to the JSON the reporter wrote to stdout when the file is missing', () => {
     expect(loadReport(missing, 'r.json', rep)).toEqual({ suites: [] });
+  });
+  it('finds the JSON after list-reporter lines (PC router stdout)', () => {
+    const mixed = `Running 2 tests using 1 worker\n  ok 1 a.spec.ts:3:1 > t (1.0s)\n${JSON.stringify({ suites: [] }, null, 2)}\n`;
+    expect(loadReport(missing, 'r.json', mixed)).toEqual({ suites: [] });
   });
   it('throws with both causes when neither has a report', () => {
     expect(() => loadReport(missing, 'r.json', 'build error')).toThrow(/no JSON report produced \(ENOENT; .*JSON/);

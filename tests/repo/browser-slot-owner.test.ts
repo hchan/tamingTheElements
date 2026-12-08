@@ -1,13 +1,13 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pidAlive, readOwner } from '../../tools/ci/browser-slot';
 import { gitDirOf } from '../../tools/ci/e2e-port';
 
 const dirs: string[] = [];
 const tmp = (): string => {
-  const d = mkdtempSync(join(tmpdir(), 'tte-slot-'));
+  mkdirSync(resolve('.scratch'), { recursive: true });
+  const d = mkdtempSync(join(resolve('.scratch'), 'tte-slot-'));
   dirs.push(d);
   return d;
 };
@@ -42,6 +42,15 @@ describe('readOwner', () => {
 
 describe('gitDirOf', () => {
   it('is undefined outside a git checkout', () => {
-    expect(gitDirOf(tmp())).toBeUndefined();
+    // .scratch sits inside the parent checkout: stop git's upward search at the fixture's parent
+    const d = tmp();
+    const prev = process.env.GIT_CEILING_DIRECTORIES;
+    process.env.GIT_CEILING_DIRECTORIES = dirname(d);
+    try {
+      expect(gitDirOf(d)).toBeUndefined();
+    } finally {
+      if (prev === undefined) delete process.env.GIT_CEILING_DIRECTORIES;
+      else process.env.GIT_CEILING_DIRECTORIES = prev;
+    }
   });
 });

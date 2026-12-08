@@ -28,6 +28,12 @@ describe('claude env file', () => {
     readClaudeEnvFile({ HOME: '/h' }, (p) => ((seen = p), ''));
     expect(seen).toBe('/h/.config/tte/claude-env');
   });
+  it('takes AZURE_CONFIG_DIR (the az login location for Foundry) from the file, but no other Azure key', () => {
+    const e = claudeEnv({ HOME: '/h' }, reader('AZURE_CONFIG_DIR=/h/.az\nAZURE_CLIENT_SECRET=nope\nCLAUDE_CODE_USE_FOUNDRY=1\n'));
+    expect(e['AZURE_CONFIG_DIR']).toBe('/h/.az');
+    expect(e['CLAUDE_CODE_USE_FOUNDRY']).toBe('1');
+    expect(e).not.toHaveProperty('AZURE_CLIENT_SECRET');
+  });
   it('keeps CLAUDE_CODE_USE_* from the process env', () => {
     expect(claudeEnv({ CLAUDE_CODE_USE_BEDROCK: '1' }, reader(''))['CLAUDE_CODE_USE_BEDROCK']).toBe('1');
   });
@@ -57,5 +63,11 @@ describe('nightly-fix preflight in the loop', () => {
     const text = `${out}\n${JSON.stringify(status())}`;
     expect(text).toContain('claude not authenticated in the nightly env');
     expect(text).not.toContain('sk-secret-value-123');
+  });
+  it('a failing preflight writes a redacted stderr tail to the status file', () => {
+    go({ preflight: { code: 1, stdout: '', stderr: 'line1\nconnect 10.1.2.3 from /Users/someone/.claude/x\nline3' } });
+    const tail = (status() as { preflightTail?: string[] }).preflightTail ?? [];
+    expect(tail).toContain('line1');
+    expect(tail.join('\n')).not.toMatch(/10\.1\.2\.3|someone/);
   });
 });

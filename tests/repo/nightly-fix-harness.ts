@@ -80,6 +80,8 @@ export interface Scenario {
 export let dir: string;
 export let out: string;
 export let calls: string[];
+export let routeEnvs: Record<string, string | undefined>[] = [];
+export let routeLog: { line: string; env: Record<string, string | undefined> }[] = [];
 export let envs: Record<string, Record<string, string | undefined>>;
 export let sleeps: number[];
 export let clock: Date;
@@ -107,6 +109,8 @@ export function useHarness(): void {
     calls = [];
     classifies = [];
     envs = {};
+    routeEnvs = [];
+    routeLog = [];
   });
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -122,7 +126,7 @@ export const writeRed = (n = 1): void => {
 export const status = (): { state: string; pushed: boolean; blockers: string[]; results: { outcome: string; reason: string }[]; integrated?: boolean; mergeSha?: string; pushedSha?: string; mergedBranch?: string; keptBranch?: string } =>
   JSON.parse(readFileSync(join(dir, 'gate', 'nightly-fix-status.json'), 'utf8')) as ReturnType<typeof status>;
 export const pushes = (): string[] => calls.filter((c) => /^git (?:-C \S+ )?push( |$)/.test(c));
-export const claudeCalls = (): string[] => calls.filter((c) => c.startsWith('claude ') && !c.includes('reply ok'));
+export const claudeCalls = (): string[] => calls.filter((c) => c.startsWith('claude ') && !c.includes('reply ok') && !c.includes('--version'));
 
 export const deps = (sc: Scenario = {}): FixDeps => {
   let originCalls = 0;
@@ -143,6 +147,8 @@ export const deps = (sc: Scenario = {}): FixDeps => {
     run: (cmd, args, cwd, env, timeout) => {
       const line = [cmd, ...args].join(' ');
       calls.push(line);
+      if (line.includes('e2e-route.ts')) { routeEnvs.push(env); routeLog.push({ line, env }); }
+      if (cmd === 'claude' && args.includes('--version')) return { code: 0, stdout: '2.1.0 (Claude Code)', stderr: '' };
       if (cmd === 'claude' && args.includes('reply ok')) return { code: 0, stdout: 'ok', stderr: '', ...sc.preflight };
       if (timeout !== undefined && (cmd === 'claude' || line.includes('e2e-route.ts'))) timeoutEnds.push(clock.getTime() + timeout);
       const ok = (stdout = '', code = 0): FixRun => ({ code, stdout, stderr: '' });
@@ -218,6 +224,7 @@ export const deps = (sc: Scenario = {}): FixDeps => {
       const git = args[0] === '--no-optional-locks' ? args.slice(1) : args;
       switch (git[0]) {
         case 'rev-parse':
+          if (git[1] === '--path-format=absolute') return ok(); // nightly-wt linked-worktree check (fake: no answer)
           if (git[1] === '--git-path') return ok(`.git/${git[2] ?? ''}\n`);
           if (git.some((a) => a.endsWith('^{tree}'))) return ok(`${TREE}\n`);
           if (git.includes('refs/heads/main')) return ok(`${mainAt}\n`);
@@ -233,12 +240,17 @@ export const deps = (sc: Scenario = {}): FixDeps => {
           return ok(sc.dirtyMain && !cwd.includes('nightly-fix-merge') ? ' M src/x.ts\n' : '');
         case 'merge-tree':
           return ok(`${TREE}\n`);
-        case 'merge-base':
+        case 'merge-base': {
+          // The pusher names the ref `origin/main`; the checks below use the full ref name.
+          const ref = (x = ''): string => (x === 'origin/main' ? 'refs/remotes/origin/main' : x);
+          const [g2, g3] = [ref(git[2]), ref(git[3])];
           // M is not yet in main or origin; main is in M; origin/main is in M unless it moved.
-          if (git[2] === MERGED && git[3] === BASE) return ok('', 1);
-          if (git[2] === MERGED && git[3] === 'refs/remotes/origin/main') return ok('', 1);
-          if (git[2] === 'refs/remotes/origin/main' && git[3] === MERGED && sc.originMoves) return ok('', 1);
+          if (g2 === MERGED && g3 === BASE) return ok('', 1);
+          if (g2 === SHA && g3 === 'refs/remotes/origin/main') return ok('', 1); // the tested sha is not yet on origin (the pusher checks)
+          if (g2 === MERGED && g3 === 'refs/remotes/origin/main') return ok('', 1);
+          if (g2 === 'refs/remotes/origin/main' && g3 === MERGED && sc.originMoves) return ok('', 1);
           return ok();
+        }
         case 'merge':
           if (git.includes('--ff-only')) mainAt = MERGED;
           return ok();

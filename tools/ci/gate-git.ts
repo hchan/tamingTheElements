@@ -49,8 +49,9 @@ export function treeKey(cwd: string, mode: 'worktree' | 'head'): string {
 
 export function dirtyPaths(cwd: string): string[] {
   const out = [
-    ...git(cwd, ['diff', '--no-renames', '--name-only', 'HEAD']).split('\n'),
-    ...git(cwd, ['ls-files', '--others', '--exclude-standard']).split('\n'),
+    // -z: without it git quotes non-ASCII paths ("a\303\251.ts") and they match nothing
+    ...git(cwd, ['diff', '-z', '--no-renames', '--name-only', 'HEAD']).split('\0'),
+    ...git(cwd, ['ls-files', '-z', '--others', '--exclude-standard']).split('\0'),
   ];
   return [...new Set(out.filter(Boolean))].sort();
 }
@@ -63,27 +64,54 @@ export function readStamp(cwd: string, name: string): Stamp | undefined {
   const p = join(stampDir(cwd), name);
   if (!existsSync(p)) return undefined;
   try {
-    return JSON.parse(readFileSync(p, 'utf8')) as Stamp;
+    const v: unknown = JSON.parse(readFileSync(p, 'utf8'));
+    return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Stamp) : undefined;
   } catch {
     return undefined;
   }
 }
-const newestFirst = (dir: string, kind: string): string[] =>
+const gone = (e: unknown): boolean => (e as NodeJS.ErrnoException)?.code === 'ENOENT';
+/** Stamp names newest first. Another gate may prune a file between readdir and stat: a vanished name is skipped. */
+export const newestFirst = (dir: string, kind: string, stat: (p: string) => { mtimeMs: number } = statSync): string[] =>
   readdirSync(dir)
     .filter((n) => n.startsWith(`${kind}-`) && n.endsWith('.json'))
-    .map((n) => ({ n, t: statSync(join(dir, n)).mtimeMs }))
+    .flatMap((n) => {
+      try {
+        return [{ n, t: stat(join(dir, n)).mtimeMs }];
+      } catch (e) {
+        if (gone(e)) return [];
+        throw e;
+      }
+    })
     .sort((a, b) => b.t - a.t)
     .map((x) => x.n);
+/** Best-effort prune: a file already removed by a concurrent gate (or a vanished dir) never fails the gate. */
+export function pruneStamps(dir: string, kind: string, stat?: (p: string) => { mtimeMs: number }, unlink: (p: string) => void = unlinkSync): void {
+  for (const n of pruneList(newestFirst(dir, kind, stat))) {
+    try {
+      unlink(join(dir, n));
+    } catch (e) {
+      if (!gone(e)) throw e;
+    }
+  }
+}
 export function writeStamp(cwd: string, name: string, data: Stamp): void {
   const dir = stampDir(cwd);
   const tmp = join(dir, `${name}.${process.pid}.tmp`);
   writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
   renameSync(tmp, join(dir, name));
-  for (const n of pruneList(newestFirst(dir, name.split('-')[0] as string))) unlinkSync(join(dir, n));
+  pruneStamps(dir, name.split('-')[0] as string);
 }
 export const recentCommitStamps = (cwd: string): { totalSec: number }[] => {
   const dir = stampDir(cwd);
   return newestFirst(dir, 'commit')
     .slice(0, 3)
-    .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as { totalSec: number });
+    .flatMap((n) => {
+      try {
+        return [JSON.parse(readFileSync(join(dir, n), 'utf8')) as { totalSec: number }];
+      } catch (e) {
+        if (gone(e)) return [];
+        throw e;
+      }
+    });
 };

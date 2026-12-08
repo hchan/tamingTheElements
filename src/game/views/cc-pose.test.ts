@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from '@core/index';
 import { CC_PRIORITY, RELEASE_MS, REDUCED_RELEASE_MS, type CcRelease } from '../fx/cc-fx';
 import {
-  CC_ALPHA_MIN, CC_OFFSET_MAX, CC_ROT_MAX, CC_STYLE, applyCcPose, applyCcRelease, ccFamilyOf, ccStyleOf, type CcFamily,
+  CC_ALPHA_MIN, CC_DOWNED_OY, CC_DOWNED_ROT, CC_OFFSET_MAX, CC_ROT_MAX, CC_STYLE, applyCcPose, applyCcRelease, ccFamilyOf, ccStyleOf, type CcFamily,
 } from './cc-pose';
-import { resetPose, type Pose } from './pose-math';
+import { freshPose as fresh } from './pose-math-kit';
 
 const FAMILIES: CcFamily[] = ['legged', 'winged', 'column', 'mass', 'flame', 'stone', 'void'];
 const RELEASES = Object.keys(RELEASE_MS) as Exclude<CcRelease, 'none'>[];
-const fresh = (): Pose => resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
 const loud = { amp: 3, period: 0.5, extra: 3 };
 
 describe('ccFamilyOf', () => {
@@ -35,6 +34,42 @@ describe('ccFamilyOf', () => {
   });
 });
 
+describe('roster24 stun styles', () => {
+  const HEAVY = ['brazgor', 'quarrak', 'abyssor', 'durrok', 'ouroth'];
+  const LIGHT = ['kindrel', 'nykra', 'glimmaw', 'umbrel', 'hyalia', 'zephra', 'vortigal'];
+  it('heavy heroes sway less and slower than light ones, all inside the bounds', () => {
+    for (const h of HEAVY) {
+      expect(ccStyleOf(h).amp).toBeLessThan(1);
+      expect(ccStyleOf(h).period).toBeGreaterThan(1);
+    }
+    for (const l of LIGHT) {
+      expect(ccStyleOf(l).amp).toBeGreaterThan(1);
+      expect(ccStyleOf(l).period).toBeLessThan(1);
+    }
+    for (const h of [...HEAVY, ...LIGHT]) {
+      for (const family of FAMILIES) {
+        for (let ms = 0; ms < 2000; ms += 41) {
+          const p = fresh();
+          applyCcPose(p, 'dazed', family, ccStyleOf(h), 1, ms, 1, 0, false);
+          expect(Math.abs(p.rot)).toBeLessThanOrEqual(CC_ROT_MAX);
+        }
+      }
+    }
+  });
+  it('a heavy hero tips less than a light one in a legged stagger', () => {
+    const peak = (sprite: string): number => {
+      let m = 0;
+      for (let ms = 0; ms < 2000; ms += 10) {
+        const p = fresh();
+        applyCcPose(p, 'stagger', 'legged', ccStyleOf(sprite), 1, ms, 1, 0, false);
+        m = Math.max(m, Math.abs(p.oy));
+      }
+      return m;
+    };
+    expect(peak('brazgor')).toBeLessThan(peak('kindrel'));
+  });
+});
+
 describe('applyCcPose bounds', () => {
   it('stays inside the bounds, never touches sx/sy, for every kind, family and age', () => {
     for (const style of [ccStyleOf('x'), loud]) {
@@ -45,9 +80,10 @@ describe('applyCcPose bounds', () => {
               for (const side of [-1, 1]) {
                 const p = fresh();
                 applyCcPose(p, kind, family, style, 1, ms, side, 1, reduced);
-                expect(Math.abs(p.rot)).toBeLessThanOrEqual(CC_ROT_MAX);
+                // Downed is the one kind allowed past the generic clamp (it has its own bounds, below).
+                expect(Math.abs(p.rot)).toBeLessThanOrEqual(kind === 'downed' ? CC_DOWNED_ROT : CC_ROT_MAX);
                 expect(Math.abs(p.ox)).toBeLessThanOrEqual(CC_OFFSET_MAX);
-                expect(Math.abs(p.oy)).toBeLessThanOrEqual(CC_OFFSET_MAX);
+                expect(Math.abs(p.oy)).toBeLessThanOrEqual(kind === 'downed' ? CC_DOWNED_OY : CC_OFFSET_MAX);
                 expect(p.alpha).toBeGreaterThanOrEqual(CC_ALPHA_MIN);
                 expect(p.alpha).toBeLessThanOrEqual(1);
                 expect(p.sx).toBe(1);
@@ -58,6 +94,18 @@ describe('applyCcPose bounds', () => {
         }
       }
     }
+  });
+  it('downed tips past the generic clamp, eases in with the hold, and is thrown by side', () => {
+    const a = fresh();
+    const half = fresh();
+    const l = fresh();
+    applyCcPose(a, 'downed', 'legged', ccStyleOf('x'), 1, 0, 1, 0, false);
+    applyCcPose(half, 'downed', 'legged', ccStyleOf('x'), 0.5, 0, 1, 0, false);
+    applyCcPose(l, 'downed', 'legged', ccStyleOf('x'), 1, 0, -1, 0, false);
+    expect(a.rot).toBeGreaterThan(CC_ROT_MAX * 4);
+    expect(a.oy).toBeGreaterThan(CC_OFFSET_MAX);
+    expect(half.rot).toBeCloseTo(a.rot / 2);
+    expect(l.rot).toBe(-a.rot);
   });
   it('reduced motion ignores the age', () => {
     for (const kind of CC_PRIORITY) {
@@ -113,9 +161,11 @@ describe('applyCcRelease', () => {
           for (let ms = -10; ms <= len + 40; ms += 5) {
             const p = fresh();
             applyCcRelease(p, rel, family, loud, ms, -1, reduced);
-            expect(Math.abs(p.rot)).toBeLessThanOrEqual(CC_ROT_MAX);
+            // The rise beat eases from the downed tip, so it is bounded by that instead.
+            const free = rel === 'rise' && !reduced;
+            expect(Math.abs(p.rot)).toBeLessThanOrEqual(free ? CC_DOWNED_ROT : CC_ROT_MAX);
             expect(Math.abs(p.ox)).toBeLessThanOrEqual(CC_OFFSET_MAX);
-            expect(Math.abs(p.oy)).toBeLessThanOrEqual(CC_OFFSET_MAX);
+            expect(Math.abs(p.oy)).toBeLessThanOrEqual(free ? CC_DOWNED_OY : CC_OFFSET_MAX);
             expect(p.alpha).toBeGreaterThanOrEqual(CC_ALPHA_MIN);
             expect(p.sx).toBe(1);
             expect(p.sy).toBe(1);
@@ -137,6 +187,31 @@ describe('applyCcRelease', () => {
       expect(p.oy).toBe(0);
       expect(p.alpha).toBeLessThan(1);
     }
+  });
+  it('rise eases from the downed tip down to upright and is 0 after the beat', () => {
+    const len = RELEASE_MS['rise'];
+    let prevRot = Infinity;
+    let prevOy = Infinity;
+    for (let ms = 0; ms < len; ms += 5) {
+      const p = fresh();
+      applyCcRelease(p, 'rise', 'legged', ccStyleOf('x'), ms, 1, false);
+      expect(p.rot).toBeLessThanOrEqual(prevRot);
+      expect(p.oy).toBeLessThanOrEqual(prevOy);
+      prevRot = p.rot;
+      prevOy = p.oy;
+    }
+    const start = fresh();
+    applyCcRelease(start, 'rise', 'legged', ccStyleOf('x'), 0, 1, false);
+    expect(start.rot).toBeCloseTo(CC_DOWNED_ROT, 5);
+    expect(start.oy).toBeCloseTo(CC_DOWNED_OY, 5);
+    const mid = fresh();
+    applyCcRelease(mid, 'rise', 'legged', ccStyleOf('x'), len / 2, 1, false);
+    expect(mid.rot).toBeGreaterThan(0);
+    expect(mid.rot).toBeLessThan(CC_DOWNED_ROT);
+    const end = fresh();
+    applyCcRelease(end, 'rise', 'legged', ccStyleOf('x'), len, 1, false);
+    expect(end).toEqual(fresh());
+    expect(prevRot).toBeGreaterThan(0);
   });
   it('shake-off wobbles sideways and flames flare up on release', () => {
     let maxOx = 0;

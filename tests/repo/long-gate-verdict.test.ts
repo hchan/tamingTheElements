@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { validateStatus, verdict } from '../../tools/ci/long-gate-status';
-import { annotation, ignoreFlag, outputLines, parseCliArgs, STATUS_PATH, summaryMarkdown } from '../../tools/ci/long-gate-verdict';
+import { annotation, ignoreFlag, outputLines, parseCliArgs, readStatus, STATUS_PATH, summaryMarkdown } from '../../tools/ci/long-gate-verdict';
 
 const HEAD = 'a'.repeat(40);
 
@@ -38,6 +38,19 @@ describe('long-gate-verdict', () => {
     mkdirSync('.scratch', { recursive: true });
     const dir = mkdtempSync(join('.scratch', 'verdict-'));
     afterAll(() => { rmSync(dir, { recursive: true, force: true }); });
+    it('a torn status file is red (error, fail), a missing one stays a warning', () => {
+      const torn = join(dir, 'torn.json');
+      writeFileSync(torn, '{"schema": 1, "enf');
+      const st = readStatus(torn);
+      expect(st.corrupt).toMatch(/\S/);
+      const input = { now: new Date(), maxAgeHours: 36, ignore: false, headSha: HEAD, isAncestor: () => true };
+      const v = verdict(st.raw, { ...input, ...(st.corrupt === undefined ? {} : { corrupt: st.corrupt }) });
+      expect(v).toMatchObject({ deploy: false, level: 'error', fail: true });
+      expect(v.reason).toContain('long-gate-status.json');
+      const miss = readStatus(join(dir, 'absent.json'));
+      expect(miss.corrupt).toBeUndefined();
+      expect(verdict(miss.raw, input)).toMatchObject({ deploy: false, level: 'warning', fail: false });
+    });
     const runCli = (env: Record<string, string>) =>
       spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/long-gate-verdict.ts', '--github-output'], { env: { ...process.env, ...env }, encoding: 'utf8' });
 

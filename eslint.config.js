@@ -146,7 +146,9 @@ const bannedImports = {
 export default tseslint.config(
   {
     ignores: [
-      '.claude/**',
+      '.claude/worktrees/**', // other agents' worktrees; .claude/hooks/*.mjs is linted (tools block below)
+      '.claude/workflows/**',
+      '.claude/hooks/*.d.mts',
       '.scratch/**',
       '**/dist/**',
       'dist-pages/**',
@@ -177,7 +179,7 @@ export default tseslint.config(
   },
   {
     // tools/: untyped-lint (no type info; tools are outside tsconfig) with noisy rules relaxed.
-    files: ['tools/**/*.ts', 'tools/**/*.mts', 'tools/**/*.mjs', 'tools/**/*.cjs'],
+    files: ['tools/**/*.ts', 'tools/**/*.mts', 'tools/**/*.mjs', 'tools/**/*.cjs', '.claude/hooks/**/*.mjs'],
     languageOptions: {
       ...tseslint.configs.disableTypeChecked.languageOptions,
       globals: { ...globals.node, ...globals.browser },
@@ -214,10 +216,8 @@ export default tseslint.config(
       'max-lines-per-function': ['error', { max: 120, skipBlankLines: true, skipComments: true }],
     },
   },
-  {
-    files: longFunctionFiles,
-    rules: { 'max-lines-per-function': 'off' },
-  },
+  // Flat config rejects an empty `files` array, so the grandfather block exists only while the list has entries.
+  ...(longFunctionFiles.length > 0 ? [{ files: longFunctionFiles, rules: { 'max-lines-per-function': 'off' } }] : []),
   {
     files: ['src/core/**/*.ts', 'tests/lint/fixtures/*.core.ts'],
     rules: {

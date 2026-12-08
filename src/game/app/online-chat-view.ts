@@ -1,8 +1,9 @@
-// DOM chat dock for online matches. No network knowledge: the glue feeds lines and state in and
-// takes sends, mute and filter changes out. Text goes in with textContent only.
+// DOM chat dock for online matches. No network knowledge beyond reading the wire byte limit: the glue
+// feeds lines and state in and takes sends, mute and filter changes out. Text goes in with textContent only.
 import '@ui/styles/online-chat.css';
+import { CHAT_MAX_BYTES } from '../net/ws/chat-rules';
 
-export const CHAT_MAX_BYTES = 120;
+export { CHAT_MAX_BYTES };
 export const CHAT_LOG_CAP = 100;
 
 export type ChatSide = 'you' | 'opponent';
@@ -81,6 +82,8 @@ function buildDock() {
   input.type = 'text';
   input.autocomplete = 'off';
   input.setAttribute('enterkeyhint', 'send');
+  input.setAttribute('aria-describedby', 'chatCount');
+  input.setAttribute('aria-invalid', 'false');
   label.htmlFor = 'chatInput';
   const send = el('button', 'chatSend', 'chat-send', 'Send');
   send.type = 'button';
@@ -94,6 +97,77 @@ function buildDock() {
   return { dock, toggle, unreadBadge, panel, filter, mute, log, input, send, count, note };
 }
 
+function bindEnterSend(input: HTMLInputElement, doSend: () => void): void {
+  input.addEventListener('keydown', (e) => {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- IME composition reports keyCode 229
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === IME_KEYCODE) return;
+    e.preventDefault();
+    doSend();
+  });
+}
+
+/** Typing must never reach the keyboard agent, fullscreen, pause or menu keys (they listen on window). */
+function isolateDockKeys(dock: HTMLElement, buttons: HTMLElement[], onEscape: () => void): void {
+  const stop = (e: Event): void => {
+    e.stopPropagation();
+  };
+  dock.addEventListener('keydown', (e) => {
+    stop(e);
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onEscape();
+    }
+  });
+  dock.addEventListener('keypress', stop);
+  for (const b of buttons) b.addEventListener('mousedown', (e) => { e.preventDefault(); });
+}
+
+function appendChatLine(log: HTMLElement, side: 'you' | 'opponent', text: string): HTMLElement {
+  const line = el('div', undefined, `chat-line chat-${side}`);
+  line.append(el('span', undefined, 'chat-who', side === 'you' ? 'You:' : 'Opponent:'), ' ');
+  const body = el('span', undefined, 'chat-text', text);
+  body.dir = 'auto';
+  line.append(body);
+  log.append(line);
+  return line;
+}
+
+/** Unread badge text (capped at 9+) and the toggle's aria label. */
+export function unreadLook(n: number): { badge: string; label: string } {
+  return {
+    badge: n <= 0 ? '' : n > 9 ? '9+' : String(n),
+    label: n > 0 ? `Chat, ${String(n)} unread` : 'Chat',
+  };
+}
+
+/** Byte counter text, over-limit flag and whether Send is disabled for the typed text. */
+export function countLook(
+  value: string,
+  enabled: boolean,
+): { text: string; over: boolean; sendDisabled: boolean } {
+  const n = bytesOf(value);
+  const over = n > CHAT_MAX_BYTES;
+  return {
+    text: `${String(n)}/${String(CHAT_MAX_BYTES)}`,
+    over,
+    sendDisabled: !enabled || over || value.trim() === '',
+  };
+}
+
+function writeUnread(badge: HTMLElement, toggle: HTMLElement, n: number): void {
+  const look = unreadLook(n);
+  badge.textContent = look.badge;
+  toggle.setAttribute('aria-label', look.label);
+}
+
+function writeCount(els: { count: HTMLElement; input: HTMLInputElement; send: HTMLButtonElement }, enabled: boolean): void {
+  const look = countLook(els.input.value, enabled);
+  els.count.textContent = look.text;
+  els.count.classList.toggle('over', look.over);
+  els.input.setAttribute('aria-invalid', String(look.over));
+  els.send.disabled = look.sendDisabled;
+}
+
 export function createChatView(): ChatView {
   const { dock, toggle, unreadBadge, panel, filter, mute, log, input, send, count, note } = buildDock();
   let unread = 0;
@@ -103,16 +177,8 @@ export function createChatView(): ChatView {
   let muteCb: (muted: boolean) => void = () => undefined;
   let filterCb: (on: boolean) => void = () => undefined;
 
-  const renderUnread = (): void => {
-    unreadBadge.textContent = unread <= 0 ? '' : unread > 9 ? '9+' : String(unread);
-    toggle.setAttribute('aria-label', unread > 0 ? `Chat, ${String(unread)} unread` : 'Chat');
-  };
-  const renderCount = (): void => {
-    const n = bytesOf(input.value);
-    count.textContent = `${String(n)}/${String(CHAT_MAX_BYTES)}`;
-    count.classList.toggle('over', n > CHAT_MAX_BYTES);
-    send.disabled = !enabled || n > CHAT_MAX_BYTES || input.value.trim() === '';
-  };
+  const renderUnread = (): void => { writeUnread(unreadBadge, toggle, unread); };
+  const renderCount = (): void => { writeCount({ count, input, send }, enabled); };
   const setOpen = (next: boolean): void => {
     open = next;
     panel.hidden = !open;
@@ -140,25 +206,8 @@ export function createChatView(): ChatView {
   });
   filter.addEventListener('change', () => { filterCb(filter.checked); });
   // jsdom-style click() on a checkbox fires change; keep a click fallback out of the way.
-  input.addEventListener('keydown', (e) => {
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- IME composition reports keyCode 229
-    if (e.key !== 'Enter' || e.isComposing || e.keyCode === IME_KEYCODE) return;
-    e.preventDefault();
-    doSend();
-  });
-  // Typing must never reach the keyboard agent, fullscreen, pause or menu keys (they listen on window).
-  const stop = (e: Event): void => {
-    e.stopPropagation();
-  };
-  dock.addEventListener('keydown', (e) => {
-    stop(e);
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      setOpen(false);
-    }
-  });
-  dock.addEventListener('keypress', stop);
-  for (const b of [toggle, send, mute, filter]) b.addEventListener('mousedown', (e) => { e.preventDefault(); });
+  bindEnterSend(input, doSend);
+  isolateDockKeys(dock, [toggle, send, mute, filter], () => { setOpen(false); });
 
   return {
     root: dock,
@@ -168,12 +217,7 @@ export function createChatView(): ChatView {
     setOpen,
     focusInput: () => { input.focus(); },
     addLine(side, text) {
-      const line = el('div', undefined, `chat-line chat-${side}`);
-      line.append(el('span', undefined, 'chat-who', side === 'you' ? 'You:' : 'Opponent:'), ' ');
-      const body = el('span', undefined, 'chat-text', text);
-      body.dir = 'auto';
-      line.append(body);
-      log.append(line);
+      const line = appendChatLine(log, side, text);
       while (log.children.length > CHAT_LOG_CAP) log.firstElementChild?.remove();
       if (open) log.scrollTop = log.scrollHeight;
       else if (side === 'opponent') {

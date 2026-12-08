@@ -2,13 +2,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main, type FixDeps } from '../../tools/ci/nightly-fix';
-import { lastCleanRun, pushLastGreen, type PushDeps } from '../../tools/ci/nightly-push';
-import { cleanPushBlockers, describePush, dispatchPages, DISPATCH_PAGES_ARGS, pushArgsFor, nightVerdict, type CleanPushInput, type PushStatus } from '../../tools/ci/nightly-push';
+import { recordEarlyExit } from '../../tools/ci/nightly-push';
+import { cleanPushBlockers, describePush, GATE_TAIL_LINES, nightVerdict, type CleanPushInput, type PushStatus } from '../../tools/ci/nightly-push';
 import { status as nightlyStatus, type Deps as E2eDeps } from '../../tools/ci/nightly-e2e';
-import { GATE_TAIL_LINES } from '../../tools/ci/nightly-push';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 const OTHER = 'e'.repeat(40);
 
 describe('clean-night push decision (pure)', () => {
@@ -37,6 +37,11 @@ describe('clean-night push decision (pure)', () => {
   it('diverged (origin/main not an ancestor) blocks, never forced', () => {
     expect(cleanPushBlockers({ ...ok, originIsAncestor: false }).join(' ')).toMatch(/diverged.*never forced/);
   });
+  it('a tested commit already contained in origin/main is called older, not diverged', () => {
+    const b = cleanPushBlockers({ ...ok, originIsAncestor: false, testedBehindOrigin: true }).join(' ');
+    expect(b).toMatch(/older than origin\/main.*fresh green full run/);
+    expect(b).not.toMatch(/diverged/);
+  });
   it('gate:commit fail, a tested sha that is not an ancestor, nothing to push and a Mac-lane env override each block', () => {
     for (const k of ['gateCommitOk', 'testedIsAncestor', 'hasCommits', 'noEnvOverride'] as const) expect(cleanPushBlockers({ ...ok, [k]: false })).toHaveLength(1);
   });
@@ -62,6 +67,9 @@ interface Night {
   /** main is 3 commits past the tested sha (tested is an ancestor of main). */
   moved?: boolean;
   ahead?: string;
+  /** The tested sha is already inside origin/main; main's tip (OTHER) is `tipAhead` commits past origin/main. */
+  contained?: boolean;
+  tipAhead?: string;
   /** HEAD of the nightly worktree (default: the tested sha). */
   wtHead?: string;
   /** nightly-precheck.json contents. */
@@ -118,11 +126,15 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
         }
         if (line === 'git rev-parse HEAD') return ok(`${n.wtHead ?? SHA}\n`);
         if (line === `git merge-base --is-ancestor origin/main ${SHA}`) return ok('', n.diverged ? 1 : 0);
+        if (line === `git merge-base --is-ancestor ${SHA} origin/main`) return ok('', n.contained ? 0 : 1);
+        if (line === `git merge-base --is-ancestor ${OTHER} origin/main`) return ok('', 1);
+        if (line === 'git rev-parse main') return ok(`${OTHER}\n`);
+        if (line === `git rev-list --count origin/main..${OTHER}`) return ok(`${n.tipAhead ?? '5'}\n`);
         if (line === `git merge-base --is-ancestor ${SHA} main`) return ok('', n.head === undefined || n.moved ? 0 : 1);
         if (line === `git rev-list --count origin/main..${SHA}`) return ok(`${n.ahead ?? '2'}\n`);
         if (line === `git rev-list --count ${SHA}..main`) return ok(n.moved ? '3\n' : '0\n');
         if (line.startsWith('git worktree')) return ok();
-        if (line === 'corepack pnpm gate:commit') {
+        if (line === 'corepack pnpm gate:commit --full --force') {
           expect(env['GIT_CONFIG_VALUE_0']).toBe('disabled:');
           return { code: n.gate ?? 0, stdout: n.gate ? (n.gateOut ?? 'x\nFAIL tests/repo/pin.test.ts\n') : '', stderr: '' };
         }
@@ -139,13 +151,14 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     expect(main(['collect-and-fix'], deps({}))).toBe(0);
     expect(gates()).toHaveLength(1);
     expect(pushes()).toEqual([`git push origin ${SHA}:main`]);
-    expect(calls.join('\n')).not.toMatch(/--force|-f\b|\+HEAD/);
-    expect(pushStatus()).toMatchObject({ verdict: 'green', pushed: true, blockers: [] });
+    expect(calls.filter((c) => c.startsWith('git push')).join('\n')).not.toMatch(/--force|-f\b|\+HEAD/);
+    expect(pushStatus()).toMatchObject({ verdict: 'green', pushed: true, blockers: [], reason: 'pushed' });
     expect(out).toContain('pushed main to origin/main');
     expect(calls.filter((c) => c.startsWith('gh '))).toEqual(['gh workflow run ci.yml --ref main']);
   });
   it('a red gate:commit keeps the output tail in the status and the report', () => {
     main(['collect-and-fix'], deps({ gate: 1 }));
+    expect(pushStatus().reason).toBe('gate:commit failed on the tested commit'); // the clean-night status is never replaced by the early-exit one
     expect(pushStatus().gateTail).toContain('FAIL tests/repo/pin.test.ts');
     expect(out).toContain('| FAIL tests/repo/pin.test.ts');
   });
@@ -162,7 +175,8 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     const lines: string[] = [];
     nightlyStatus({ statusDir: join(dir, 'gate'), now: () => new Date(2026, 10, 20, 3, 0, 0), out: (t: string) => lines.push(t) } as unknown as E2eDeps);
     const text = lines.join('');
-    expect(text.split('\n')[0]).toMatch(/^NOT PUSHED: /);
+    expect(text.split('\n')[0]).toMatch(/^verdict: /); // the verdict line comes first (nightly-status-verdict-line)
+    expect(text.split('\n')[1]).toMatch(/^NOT PUSHED: /);
     expect(text).toContain('gate:commit failed on the tested commit');
     expect(text).toContain('| FAIL tests/repo/pin.test.ts');
   });
@@ -188,9 +202,25 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     expect(pushes()).toEqual([`git push origin ${SHA}:main`]);
     expect(calls.some((c) => c.startsWith('git status') || c.startsWith('git symbolic-ref'))).toBe(false);
   });
+  it('the tested run is already inside origin/main: gate the tip of main and push exactly it (plain fast-forward)', () => {
+    expect(main(['collect-and-fix'], deps({ contained: true, ahead: '0' }))).toBe(0);
+    expect(gates()).toHaveLength(1);
+    expect(calls).toContain(`git checkout --detach --force ${OTHER}`);
+    expect(pushes()).toEqual([`git push origin ${OTHER}:main`]);
+    expect(pushStatus()).toMatchObject({ pushed: true, untestedLocal: 0 });
+  });
+  it('the tested run is inside origin/main and main has nothing newer: nothing pushed', () => {
+    main(['collect-and-fix'], deps({ contained: true, ahead: '0', tipAhead: '0' }));
+    expect(pushes()).toEqual([]);
+    expect(pushStatus().pushed).toBe(false);
+  });
+  it('the tip of main is not pushed when its gate:commit fails', () => {
+    main(['collect-and-fix'], deps({ contained: true, ahead: '0', gate: 1 }));
+    expect(pushes()).toEqual([]);
+  });
   it('gate:commit runs in the nightly worktree, not the main checkout', () => {
     main(['collect-and-fix'], deps({}));
-    expect(cwds.filter((c) => c.startsWith('corepack pnpm gate:commit'))).toEqual([`corepack pnpm gate:commit @ ${join(dir, '.scratch', 'nightly-wt')}`]);
+    expect(cwds.filter((c) => c.startsWith('corepack pnpm gate:commit --full --force'))).toEqual([`corepack pnpm gate:commit --full --force @ ${join(dir, '.scratch', 'nightly-wt')}`]);
   });
   it('the nightly worktree on another sha is moved to the tested sha and installed first', () => {
     main(['collect-and-fix'], deps({ wtHead: OTHER }));
@@ -205,6 +235,22 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     expect(pushes()).toEqual([]);
     expect(pushStatus().gateTail).toEqual(['FAIL tests/repo/pin.test.ts']);
     expect(pushStatus().blockers.join(' ')).toMatch(/precheck/);
+  });
+  it('PC gate note: clean night + PC red on T pushes and is labelled pc-only-red, with no host or URL', () => {
+    writeFileSync(join(dir, 'gate', 'pc-gate-status.json'), JSON.stringify({ sha: SHA, state: 'red', failed: ['tests/e2e/a.spec.ts'], firstRedSha: SHA, freeze: { on: false, reason: '' }, updatedAt: new Date(2026, 10, 20, 1, 0, 0).toISOString(), failure: { stage: 'e2e' } }));
+    main(['collect-and-fix'], deps({}));
+    expect([pushes(), pushStatus().pcGate]).toMatchObject([[`git push origin ${SHA}:main`], { label: 'pc-only-red', shaMatch: 'exact', stage: 'e2e', failing: ['tests/e2e/a.spec.ts'] }]);
+    expect(JSON.stringify([out, pushStatus().pcGate])).not.toMatch(/https?:|@|\b\d+\.\d+\.\d+\.\d+\b/);
+  });
+  it('PC gate note: gate red + PC green does not push and is labelled mac-only-red', () => {
+    writeFileSync(join(dir, 'gate', 'pc-gate-status.json'), JSON.stringify({ sha: SHA, state: 'pass', failed: [], freeze: { on: false, reason: '' } }));
+    main(['collect-and-fix'], deps({ gate: 1 }));
+    expect([pushes(), pushStatus().pcGate?.label]).toEqual([[], 'mac-only-red']);
+  });
+  it('PC gate note: an early exit status carries pcGate', () => {
+    writeFileSync(join(dir, 'gate', 'pc-gate-status.json'), JSON.stringify({ sha: SHA, state: 'pass', failed: [] }));
+    recordEarlyExit({ statusDir: join(dir, 'gate'), now: () => new Date(2026, 10, 20, 2), out: () => undefined }, SHA, 'no run', '2000-01-01');
+    expect(pushStatus().pcGate).toMatchObject({ view: 'pc-green', shaMatch: 'exact', label: 'no-mac-verdict' });
   });
   it('a precheck failure for another sha is ignored', () => {
     main(['collect-and-fix'], deps({ precheck: { sha: OTHER, pass: false } }));
@@ -244,66 +290,5 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     expect(main(['report'], deps({}))).toBe(0);
     expect(readFileSync(join(dir, 'gate', 'nightly-morning-report.md'), 'utf8')).toMatch(/^# .*\n\nPUSHED [0-9a-f]{7} to origin\/main\n/);
     expect(readFileSync(join(dir, 'gate', 'nightly-morning-report.md'), 'utf8')).toContain('untested local commits on main: 0');
-  });
-});
-
-describe('pushArgsFor hex guard and dispatchPages', () => {
-  it('accepts a 40 or 64 hex sha and builds the plain sha:main push', () => {
-    expect(pushArgsFor(SHA)).toEqual(['push', 'origin', `${SHA}:main`]);
-    expect(pushArgsFor('d'.repeat(64))).toEqual(['push', 'origin', `${'d'.repeat(64)}:main`]);
-  });
-  it.each(['', 'main', 'HEAD', 'abc123', 'C'.repeat(40), `${SHA} `, `${'c'.repeat(39)}g`, 'c'.repeat(41)])('throws for %j (an empty sha would delete origin main)', (s) => {
-    expect(() => pushArgsFor(s)).toThrow(/hex/);
-  });
-  it('dispatchPages runs gh without GITHUB_TOKEN and reports success or the cron fallback', () => {
-    const calls: { cmd: string; args: readonly string[]; env: Record<string, string | undefined> }[] = [];
-    const out: string[] = [];
-    const mk = (code: number) => ({
-      env: { GITHUB_TOKEN: 'x', PATH: '/bin' },
-      repo: '/r',
-      out: (s: string) => out.push(s),
-      run: (cmd: string, args: readonly string[], _cwd: string, env: Record<string, string | undefined>) => {
-        calls.push({ cmd, args, env });
-        return { code, stdout: '', stderr: '' };
-      },
-    });
-    expect(dispatchPages(mk(0))).toBe(true);
-    expect(calls[0]).toMatchObject({ cmd: 'gh', args: DISPATCH_PAGES_ARGS });
-    expect(calls[0]?.env).not.toHaveProperty('GITHUB_TOKEN');
-    expect(dispatchPages(mk(1))).toBe(false);
-    expect(out).toEqual(['Pages build dispatched\n', 'Pages dispatch failed (the daily cron will deploy)\n']);
-  });
-});
-
-describe('push second chance: the last sha whose full run had no new reds', () => {
-  const A = 'a'.repeat(40);
-  const B = 'b'.repeat(40);
-  const green = (sha: string): string => JSON.stringify(finishStatus(pendingStatus(sha, 'raw-1', 's'), 0, { passed: 3, failed: [], flaky: [] }, [], 'f', 'PC'));
-  const newRed = (sha: string): string => JSON.stringify(finishStatus(pendingStatus(sha, 'raw-1', 's'), 1, { passed: 1, failed: [{ file: 'a.spec.ts', title: 'x' }], flaky: [] }, [], 'f', 'PC'));
-  it('picks the newest clean run, skipping tonight, new-red nights and corrupt lines', () => {
-    expect(lastCleanRun([green(A), 'junk', newRed(B), green(SHA)], SHA)?.sha).toBe(A);
-    expect(lastCleanRun([green(A), newRed(B)], B)?.sha).toBe(A);
-    expect(lastCleanRun([newRed(A)], B)).toBeUndefined();
-    expect(lastCleanRun([], B)).toBeUndefined();
-  });
-  it('pushes exactly that sha (plain fast-forward), never HEAD or main; false without a clean run', () => {
-    const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-second-'));
-    mkdirSync(resolve('.scratch'), { recursive: true });
-    try {
-      const calls: string[] = [];
-      const d: PushDeps = { env: {}, repo: dir, statusDir: dir, now: () => new Date(2026, 10, 20, 2, 0, 0), out: () => undefined, run: (cmd, args) => {
-        calls.push(`${cmd} ${args.join(' ')}`);
-        const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
-        if (args[0] === 'rev-list') return ok('2\n');
-        if (args.join(' ') === 'rev-parse HEAD') return ok(`${A}\n`);
-        return ok();
-      } };
-      expect(pushLastGreen(d, B, Date.now())).toBe(false);
-      writeFileSync(join(dir, 'nightly-history.jsonl'), `${green(A)}\n${newRed(B)}\n`);
-      expect(pushLastGreen(d, B, Date.now())).toBe(true);
-      expect(calls.filter((c) => c.startsWith('git push'))).toEqual([`git push origin ${A}:main`]);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });

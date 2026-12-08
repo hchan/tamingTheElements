@@ -12,6 +12,7 @@ import {
   pickPort,
   portHolders,
   portFree,
+  positiveMs,
   release,
   STALE_AGE_MS,
   tryAcquire,
@@ -159,6 +160,17 @@ describe('browser-slot', () => {
     expect(r.stderr).toMatch(/held by pid/);
   });
 
+  it('a NaN, empty or non-positive env value falls back to the default, and the wait returns at a valid timeout', async () => {
+    for (const bad of ['abc', '', '  ', '0', '-5', 'Infinity']) expect(positiveMs(bad, 777)).toBe(777);
+    expect(positiveMs(undefined, 777)).toBe(777);
+    expect(positiveMs('300', 777)).toBe(300);
+    const slot = join(root, 'tte-locks', 'browser-slot-1');
+    mkdirSync(join(root, 'tte-locks'));
+    expect(tryAcquire(slot, owner(process.pid), clock(Date.now(), () => true))).toBe(true);
+    const got = await acquireAny([slot], owner(process.pid + 1), { timeoutMs: positiveMs('abc', 200), pollMs: positiveMs('abc', 20) });
+    expect(got).toBeUndefined();
+  });
+
   it('nested calls skip locking and run the child', async () => {
     const out = join(root, 'out.txt');
     const code = await main(['--', process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(out)}, 'ran')`], baseEnv({ TTE_BROWSER_SLOT_HELD: '1' }));
@@ -199,7 +211,8 @@ describe('browser-slot', () => {
         if (d.toString().includes('up')) res();
       }),
     );
-    expect(readdirSync(join(root, 'tte-locks'))).toHaveLength(1);
+    // One slot dir plus its lease file.
+    expect(readdirSync(join(root, 'tte-locks')).filter((n) => !n.endsWith('.lease'))).toHaveLength(1);
     child.kill('SIGTERM');
     await new Promise<void>((res) => child.on('close', () => { res(); }));
     // Belt and braces: poll for the release (generous, the process runs at nice 19) instead of reading the directory at once.
@@ -210,4 +223,32 @@ describe('browser-slot', () => {
     expect(readdirSync(join(root, 'tte-locks'))).toEqual([]);
     expect(existsSync(join(root, 'tte-e2e.lock'))).toBe(false);
   }, 60_000);
+});
+
+describe('browser-slot lease', () => {
+  it('keeps a lease file next to the lock dir and removes it on release', () => {
+    const d = join(root, 'lease-a');
+    expect(tryAcquire(d, owner(process.pid))).toBe(true);
+    expect(existsSync(`${d}.lease`)).toBe(true);
+    release(d);
+    expect(existsSync(`${d}.lease`)).toBe(false);
+    expect(existsSync(d)).toBe(false);
+  });
+
+  it('a live lease blocks a second taker even when the lock dir is missing', () => {
+    const d = join(root, 'lease-b');
+    const live = clock(Date.now(), () => true);
+    expect(tryAcquire(d, owner(111), live)).toBe(true);
+    rmSync(d, { recursive: true, force: true });
+    expect(tryAcquire(d, owner(222), live)).toBe(false);
+  });
+
+  it('reclaims a dead holder lease and logs the reason', () => {
+    const d = join(root, 'lease-c');
+    expect(tryAcquire(d, owner(111), clock(Date.now(), () => true))).toBe(true);
+    const lines: string[] = [];
+    expect(tryAcquire(d, owner(222), clock(Date.now(), (p) => p !== 111), (l) => lines.push(l))).toBe(true);
+    expect(readdirSync(root).filter((n) => n.includes('.reclaim-'))).toEqual([]);
+    expect(lines.join('\n')).toContain('pid 111');
+  });
 });

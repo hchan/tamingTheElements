@@ -1,12 +1,14 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { describePrecheck, makePrecheck, precheckPath, readPrecheck, tailLines, writePrecheck } from '../../tools/ci/nightly-precheck';
+import { describePrecheck, failureLines, makePrecheck, precheckPath, readPrecheck, tailLines, writePrecheck } from '../../tools/ci/nightly-precheck';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const dirs: string[] = [];
 const tmp = (): string => {
-  const d = mkdtempSync(join(tmpdir(), 'precheck-'));
+  const d = mkdtempSync(join(scratchRoot(), 'precheck-'));
   dirs.push(d);
   return d;
 };
@@ -23,6 +25,14 @@ describe('nightly-precheck pure helpers', () => {
     expect(makePrecheck('abc', true, 't', { stdout: 'x', stderr: '' })).toEqual({ schema: 1, sha: 'abc', pass: true, finishedAt: 't' });
     expect(makePrecheck('abc', false, 't')).not.toHaveProperty('tail');
     expect(makePrecheck('abc', false, 't', { stdout: 'x', stderr: 'y' }).tail).toEqual(['x', 'y']);
+  });
+
+  it('a failed gate keeps the failure lines, not a column of green passes, and strips colour codes', () => {
+    const pass = Array.from({ length: 40 }, (_, i) => ` \u001b[32m✓\u001b[39m core src/a${String(i)}.test.ts (3 tests) 4ms`);
+    const out = { stdout: [...pass, ' FAIL  core src/b.test.ts > x', 'AssertionError: expected 1 to be 2', ...pass].join('\n'), stderr: '' };
+    expect(failureLines(out)).toEqual([' FAIL  core src/b.test.ts > x', 'AssertionError: expected 1 to be 2']);
+    expect(makePrecheck('abc', false, 't', out).tail).toEqual(failureLines(out));
+    expect(failureLines({ stdout: 'a\nb', stderr: '' })).toEqual(['a', 'b']);
   });
 
   it('write then read round-trips under precheckPath', () => {

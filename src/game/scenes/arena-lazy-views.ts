@@ -54,13 +54,21 @@ export function mountLazyViews(d: LazyViewDeps): void {
     void import('../views/void-stage').then((m) => {
       if (d.hudCurrent()) m.mountVoidStage(scene, view, d.frameAlpha, reduced, d.framePos);
     });
+    // The ambient sky weather (weather-d1-crossfade-view, its own lazy chunk).
+    void import('../fx/ambient-weather-view').then((m) => {
+      if (d.hudCurrent()) m.mountAmbientWeatherView(scene, view, d.seed, reduced);
+    });
     // The trap markers (WP 39b, its own lazy chunk).
     void import('../fx/trap-view').then((m) => {
-      if (d.hudCurrent()) m.mountTrapView(scene, view, reduced);
+      if (d.hudCurrent()) m.mountTrapView(scene, view, reduced, hudScene);
     });
     // The stage hazard telegraph (stage-selection-hazards, its own lazy chunk).
     void import('../fx/hazard-view').then((m) => {
       if (d.hudCurrent()) m.mountHazardView(scene, view, reduced);
+    });
+    // The ambient sky overlays (weather-d2-overlays-view, its own lazy chunk); idle until the D1 view or a test sets a state.
+    void import('../fx/ambient-overlays-view').then((m) => {
+      if (d.hudCurrent()) m.mountAmbientOverlays(scene, view, d.seed, reduced);
     });
     // Own-element patch effects (own-element-tile-effects WP 1, its own lazy chunk).
     void import('../fx/own-element-view').then((m) => {
@@ -80,7 +88,7 @@ export function mountLazyViews(d: LazyViewDeps): void {
     if (!d.viewCurrent()) return;
     const smoother = new m.MotionSmoother({ positionOf: d.simPositionOf, reduced });
     d.setMotion(smoother);
-    m.mountAbilityMotionView(scene, view, smoother, reduced);
+    m.mountAbilityMotionView(scene, view, smoother, reduced, d.framePos);
   });
   // Idle element auras around every active hero (idle-element-auras, its own lazy chunk).
   void import('../fx/idle-aura-view').then((m) => {

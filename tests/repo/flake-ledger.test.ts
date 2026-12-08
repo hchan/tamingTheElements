@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { pickSlice, rank, refusal } from '../../tools/ci/flake-hunt';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fallbackRows, pickSlice, rank, refusal, runAndRecord } from '../../tools/ci/flake-hunt';
 import { mergeSummary, rollUp, specOf } from '../../tools/ci/flake-ledger';
 
 describe('flake-ledger', () => {
@@ -50,9 +52,61 @@ describe('flake-hunt slice picker', () => {
     expect(pickSlice(all, l, 1000, 1)).toHaveLength(4);
   });
   it('refuses CI, the Mac and a missing remote', () => {
-    expect(refusal({ CI: '1' }, true)).toBeDefined();
-    expect(refusal({ TTE_E2E_LOCAL: '1' }, true)).toBeDefined();
-    expect(refusal({}, false)).toBeDefined();
+    expect(refusal({ CI: '1' }, true)).toMatch(/CI is set/);
+    expect(refusal({ TTE_E2E_LOCAL: '1' }, true)).toMatch(/Mac is not allowed/);
+    expect(refusal({}, false)).toMatch(/no PC remote/);
     expect(refusal({}, true)).toBeUndefined();
+  });
+});
+
+describe('flake-hunt auto-record', () => {
+  const scratch = (): string => {
+    mkdirSync('.scratch', { recursive: true });
+    return mkdtempSync(join('.scratch', 'fh-'));
+  };
+  type Row = { runs: number; passes: number; lastRun: string; p90Ms: number };
+  it('records one ledger entry per spec when the router wrote no summary', () => {
+    const dir = scratch();
+    try {
+      const ledgerPath = join(dir, 'ledger.json');
+      let t = 0;
+      const code = runAndRecord(['a.spec.ts', 'b.spec.ts'], 5, {
+        run: () => ({ status: 1 }),
+        summaryPath: join(dir, 'missing.json'),
+        ledgerPath,
+        now: () => 'NOW',
+        clock: () => (t += 100_000),
+      });
+      expect(code).toBe(1);
+      const l = JSON.parse(readFileSync(ledgerPath, 'utf8')) as Record<string, Row>;
+      expect(Object.keys(l)).toEqual(['a.spec.ts', 'b.spec.ts']);
+      expect(l['a.spec.ts']).toEqual({ runs: 5, passes: 0, lastRun: 'NOW', p90Ms: 10000 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it('still records when the run throws, and prefers the router summary when present', () => {
+    const dir = scratch();
+    try {
+      const ledgerPath = join(dir, 'ledger.json');
+      const base = { summaryPath: join(dir, 's.json'), ledgerPath, now: () => 'N', clock: () => 0 };
+      expect(() =>
+        runAndRecord(['a.spec.ts'], 2, {
+          ...base,
+          run: () => {
+            throw new Error('interrupted');
+          },
+        }),
+      ).toThrow('interrupted');
+      expect((JSON.parse(readFileSync(ledgerPath, 'utf8')) as Record<string, Row>)['a.spec.ts']?.passes).toBe(0);
+      expect(fallbackRows(['a.spec.ts'], 2, 0, 0)[0]?.passes).toBe(2);
+      writeFileSync(base.summaryPath, JSON.stringify([{ key: 'c.spec.ts: t', runs: 3, passes: 3, p90Ms: 5 }]));
+      runAndRecord(['a.spec.ts'], 2, { ...base, run: () => ({ status: 0 }) });
+      const l = JSON.parse(readFileSync(ledgerPath, 'utf8')) as Record<string, Row>;
+      expect(l['c.spec.ts: t']?.runs).toBe(3);
+      expect(l['a.spec.ts']?.runs).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

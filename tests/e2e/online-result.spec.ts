@@ -1,9 +1,11 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
 import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type RelayEvent, type RelayOptions, type Sender } from '../../src/core/relay';
 import { DISCONNECT_GRACE_MS } from '../../src/core/relay/constants';
 import { InMemoryStore } from '../../src/core/relay/testing';
+import { fixtureText } from './parity/helpers';
+import { freePort } from './support/free-port';
+import { waitUp } from './support/wait-up';
 
 // ONLINE-RESULT-E2E (tests/e2e/online-quick.spec.ts is the setup-handshake sibling): two pages play a short online match to the end
 // against the in-repo RelayCore (behind a Playwright interception of a placeholder host, nothing leaves the machine). The game
@@ -24,29 +26,6 @@ let preview: ChildProcess | undefined;
 let origin = '';
 const opened: BrowserContext[] = [];
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = createServer();
-    s.once('error', reject);
-    s.listen(0, '127.0.0.1', () => {
-      const addr = s.address();
-      const port = typeof addr === 'object' && addr !== null ? addr.port : 0;
-      s.close(() => { resolve(port); });
-    });
-  });
-}
-
-async function waitUp(url: string): Promise<void> {
-  for (let i = 0; i < 100; i++) {
-    try {
-      if ((await fetch(url)).ok) return;
-    } catch {
-      /* not yet */
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error(`preview did not come up at ${url}`);
-}
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);
@@ -141,6 +120,13 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
   return { rig, a, b };
 }
 
+/** Waits until the page's sim has advanced `n` ticks past now (polls `__TTE__.state().tick`, no fixed sleep). */
+async function runTicks(p: Page, n: number): Promise<void> {
+  const tick = (): Promise<number> => p.evaluate<number>(`window.__TTE__.state().tick`);
+  const start = await tick();
+  await expect.poll(tick, { timeout: 30_000, message: `sim advanced ${String(n)} ticks` }).toBeGreaterThanOrEqual(start + n);
+}
+
 async function pickAndReady(pages: Page[]): Promise<void> {
   for (const p of pages) {
     await expect(p.locator('#quickStatus')).toContainText('Opponent found', { timeout: 20_000 });
@@ -153,8 +139,13 @@ async function pickAndReady(pages: Page[]): Promise<void> {
     await expect(p.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
     // Layout (user report: too much black margin): in a match the arena fills the viewport as in Play; the controls are folded into the round menu icon.
     const top = await p.evaluate<number>(`document.querySelector('#game')?.getBoundingClientRect().top ?? -1`);
-    expect(top, 'arena starts at the top of the screen').toBeGreaterThanOrEqual(0);
-    expect(top, 'arena starts at the top of the screen').toBeLessThanOrEqual(2);
+    // On failure, name what sits above #game (tag, id, class, rect height, display) so a layout regression points at its cause instead of a bare number.
+    const above = await p.evaluate<string>(`JSON.stringify([...(document.querySelector('#game')?.parentElement?.children ?? [])].filter((e) => e.id !== 'game').map((e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return [e.tagName, e.id, String(e.className), Math.round(r.top), Math.round(r.height), c.display, c.position]; }))`);
+    // Also name the page box, its classes, the menu padding and the scroll offset, so a shifted page is told apart from a stray sibling.
+    const box = await p.evaluate<string>(`(() => { const g = document.querySelector('#game'); const pg = g?.parentElement; const m = document.querySelector('#menu'); if (!g || !pg || !m) return 'none'; const pr = pg.getBoundingClientRect(); const gc = getComputedStyle(g); const mc = getComputedStyle(m); return JSON.stringify({ pageClass: String(pg.className), pageTop: Math.round(pr.top), pagePad: getComputedStyle(pg).paddingTop, pageMargin: getComputedStyle(pg).marginTop, menuTop: Math.round(m.getBoundingClientRect().top), menuPad: mc.paddingTop, gameMargin: gc.marginTop, gameH: gc.height, scrollY: window.scrollY, gameChildren: g.children.length, aboveMenu: [document.body, document.querySelector('#app')].flatMap((c) => [...(c?.children ?? [])]).filter((e) => e !== m && e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().top < m.getBoundingClientRect().top + 1).map((e) => [e.tagName, e.id, Math.round(e.getBoundingClientRect().height), (e.textContent ?? '').slice(0, 60)]) }); })()`);
+    const why = `arena starts at the top of the screen (top ${String(top)}; box ${box}; siblings tag,id,class,top,height,display,position: ${above})`;
+    expect(top, why).toBeGreaterThanOrEqual(0);
+    expect(top, why).toBeLessThanOrEqual(2);
     await expect(p.locator('#quickLeave')).toBeHidden();
     await p.locator('#quickMenu').click();
     await expect(p.locator('#quickLeave')).toBeVisible();
@@ -222,7 +213,7 @@ test('a dropped socket mid-match resumes the same match, with no second game', a
   const { rig, a, b } = await startMatch(browser);
 
   // Cut a's socket (close code 1006 on the page side) a moment into the match; the client redials by itself and resumes.
-  await new Promise((r) => setTimeout(r, 1500)); // let the match run before the drop
+  await runTicks(a, 75); // let the match run before the drop
   const route = rig.sender.routes.get('a');
   expect(route).toBeDefined();
   await route?.close({ code: 1006 });
@@ -254,9 +245,9 @@ test('a tab hidden for a few seconds mid-match still ends agreed on both pages',
   const { rig, a, b } = await startMatch(browser);
   const setHidden = (hidden: boolean): Promise<unknown> =>
     b.evaluate(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${String(hidden)} }); document.dispatchEvent(new Event('visibilitychange'))`);
-  await new Promise((r) => setTimeout(r, 1000));
+  await runTicks(a, 50);
   await setHidden(true);
-  await new Promise((r) => setTimeout(r, 3000)); // estimate: well under the stall timeout
+  await runTicks(a, 75); // a stalls about 108 ticks after b hides (lockstep waits for b), so 150 is never reached (measured 2026-11-30: stuck at 300 from start 192); well under the stall timeout
   await setHidden(false);
   for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
   await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBeGreaterThan(0);
@@ -274,7 +265,7 @@ test('a tab hidden for a few seconds mid-match still ends agreed on both pages',
 test('Opponent gone after the stall timeout: the remaining page stays ended on the no-winner line', async ({ browser }) => {
   test.setTimeout(240_000);
   const { rig, a, b } = await startMatch(browser);
-  await new Promise((r) => setTimeout(r, 1500)); // let the match run before the drop
+  await runTicks(a, 75); // let the match run before the drop
   await a.close();
   // Playwright may not report a page close to the route's onClose; tell the relay the socket closed (a repeat is a no-op, the record is already 'closed').
   await rig.core.handleClose('a', rig.ctx);
@@ -358,6 +349,19 @@ test('chat: lines both ways, unread badge, rate note, counts-only events, and ch
   expect(JSON.stringify(rig.events)).not.toContain('gg from');
   await testInfo.attach('result-a', { body: await a.screenshot(), contentType: 'image/png' });
   await testInfo.attach('result-b', { body: await b.screenshot(), contentType: 'image/png' });
+  // The finished arena sits BELOW the controls row and inside the viewport: Play again and Back never cover it, and the final frame is not pushed off screen.
+  for (const p of [a, b]) {
+    const vh = p.viewportSize()?.height ?? 0;
+    await expect(async () => {
+      const again = await p.locator('#quickAgain').boundingBox();
+      const back = await p.locator('#quickBack').boundingBox();
+      const game = await p.locator('#game canvas').boundingBox();
+      expect(again && back && game, 'controls and arena boxes').toBeTruthy();
+      const controlsBottom = Math.max((again?.y ?? 0) + (again?.height ?? 0), (back?.y ?? 0) + (back?.height ?? 0));
+      expect(game?.y ?? 0, 'arena starts below the controls').toBeGreaterThanOrEqual(controlsBottom - 1);
+      expect((game?.y ?? 0) + (game?.height ?? 0), `arena ends inside the viewport ${JSON.stringify({ again, back, game, vh })}`).toBeLessThanOrEqual(vh + 1);
+    }).toPass();
+  }
 });
 
 // Long gate (two pages, about 1 min, estimate; two browsers). With relay chat off (default, like relay 1.0.0) there is no dock at all, and the match still finishes
@@ -369,4 +373,62 @@ test('chat: with relay chat off the dock is hidden and the match still finishes'
   await expect.poll(() => results(rig).length, { timeout: 120_000, message: 'relay result events' }).toBeGreaterThan(0);
   expect(results(rig).every((r) => r.agreed)).toBe(true);
   for (const p of [a, b]) await expect(p.locator('#chatDock')).toBeHidden();
+});
+
+/** Another tab of the same browser saves, which raises the storage notice on `p` (the game master writes through the SaveStore; tests/e2e/storage-guards.spec.ts is the plain sibling). */
+async function saveFromOtherTab(p: Page): Promise<void> {
+  const other = await p.context().newPage();
+  await other.goto(`${origin}/?manual=1&seed=7#gameMaster`);
+  await other.locator('#gameMasterTextArea').fill(fixtureText('v0-ch2'));
+  await other.getByText('Apply JSON', { exact: true }).click();
+  await expect(other.getByRole('status')).toHaveText('Save written.',{ timeout: 15_000 });
+  await other.close();
+  await expect(p.locator('#storeNotice')).toBeVisible({ timeout: 15_000 });
+}
+
+/** The pinned banner sits inside the viewport and its box meets no visible interactive control (buttons, inputs, links), nor does it move the arena. */
+async function expectBannerClear(p: Page, label: string, shot: string, testInfo: import('@playwright/test').TestInfo): Promise<void> {
+  const gameTop = (): Promise<number> => p.evaluate<number>(`document.querySelector('#game')?.getBoundingClientRect().top ?? -1`);
+  const top = await gameTop();
+  const found = await p.evaluate<{ banner: number[]; hits: string[]; vh: number }>(`(() => {
+    const b = document.querySelector('#storeNotice');
+    const r = b.getBoundingClientRect();
+    const hits = [];
+    for (const e of document.querySelectorAll('button, input, textarea, select, a[href], [role=button]')) {
+      if (b.contains(e)) continue;
+      const q = e.getBoundingClientRect();
+      const cs = getComputedStyle(e);
+      if (q.width === 0 || q.height === 0 || cs.visibility === 'hidden' || cs.display === 'none') continue;
+      if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) hits.push((e.id || e.tagName) + ' ' + JSON.stringify([q.left, q.top, q.width, q.height].map(Math.round)));
+    }
+    return { banner: [r.left, r.top, r.width, r.height].map(Math.round), hits, vh: innerHeight };
+  })()`);
+  await p.screenshot({ path: shot });
+  await testInfo.attach(label, { path: shot, contentType: 'image/png' });
+  expect(found.hits, `${label}: banner ${JSON.stringify(found.banner)} (viewport height ${String(found.vh)}) covers controls`).toEqual([]);
+  expect((found.banner[1] ?? 0) + (found.banner[3] ?? 0), `${label}: banner inside the viewport`).toBeLessThanOrEqual(found.vh + 1);
+  expect(await gameTop(), `${label}: arena did not shift`).toBe(top);
+}
+
+// Long gate (two pages, about 60 s, estimate; two browsers). The storage notice (a save changed in another tab) is pinned over the bottom edge in a live online match and on the
+// finished arena (22-online-live.css). Screenshots of both states go to .scratch/storenotice-bottom-pin-shot; the banner must cover no interactive control and stay dismissible.
+test('the pinned storage notice covers no control in a live match or on the result screen', async ({ browser }, testInfo) => {
+  test.setTimeout(300_000);
+  const { a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 1500 });
+  const dir = process.env['SHOT_DIR'] ?? '.scratch/storenotice-bottom-pin-shot'; // the router copies SHOT_DIR PNGs back from the PC
+  await expect(a.locator('#chatDock')).toBeVisible();
+
+  // Live match: notice up, controls clear of it, dismissible.
+  await saveFromOtherTab(a);
+  await expectBannerClear(a, 'live', `${dir}/live.png`, testInfo);
+  await a.locator('#storeNotice button').click();
+  await expect(a.locator('#storeNotice')).toBeHidden();
+
+  // Finished arena: notice again, with the chat dock open and Play again / Back shown.
+  for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 120_000 });
+  await openDock(a);
+  await saveFromOtherTab(a);
+  await expectBannerClear(a, 'result', `${dir}/result.png`, testInfo);
+  await a.locator('#storeNotice button').click();
+  await expect(a.locator('#storeNotice')).toBeHidden();
 });

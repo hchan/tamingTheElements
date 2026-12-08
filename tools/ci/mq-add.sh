@@ -1,0 +1,58 @@
+#!/bin/sh
+# usage: mq-add.sh <branch> ["<subject>"]
+#        mq-add.sh --status <branch>                 prints queued | rc=N | unknown (exit 0)
+#        mq-add.sh --wait <branch> [--timeout SEC]   waits (wait-until.sh) for rc=N; exit 0 if rc=0, 1 if rc!=0, 124 on timeout
+# Appends "<branch><TAB><subject>" to the merge queue ($MQ_QUEUE_FILE, else $TTE_MQ_DIR/mq.queue, default dir ~/claudetmp).
+# Without a subject it uses "Merge <subject of the branch tip commit>".
+# Refuses (exit 69, same as the mq-add.ts MQ_ADD_NO_COMMITS code) a branch with no commits ahead of main.
+# --status reads the queue file and the runner log (mq-runner.log in the same dir). A row stays queued until the
+# runner finishes it (the runner drops the row after writing the result line), so there is no separate "running" state.
+mqdir="${TTE_MQ_DIR:-$HOME/claudetmp}"
+queue="${MQ_QUEUE_FILE:-$mqdir/mq.queue}"
+runlog="$mqdir/mq-runner.log"
+
+mq_status() {
+  b="$1"
+  if [ -f "$queue" ] && cut -f1 "$queue" | grep -qxF -- "$b"; then echo queued; return; fi
+  if [ -f "$runlog" ]; then
+    r=$(awk -v b="$b" '$1 == "mq:" && $2 == b && $3 ~ /^rc=[0-9]+$/ { last = $3 } $1 == "mq:" && $2 == "skip" && $3 == b { last = "rc=3" } END { if (last != "") print last }' "$runlog")
+    if [ -n "$r" ]; then echo "$r"; return; fi
+  fi
+  echo unknown
+}
+
+case "$1" in
+  --status)
+    if [ -z "$2" ]; then echo "usage: mq-add.sh --status <branch>" >&2; exit 64; fi
+    mq_status "$2"
+    exit 0 ;;
+  --wait)
+    if [ -z "$2" ]; then echo "usage: mq-add.sh --wait <branch> [--timeout SEC]" >&2; exit 64; fi
+    wb="$2"
+    wt=900
+    if [ "$3" = "--timeout" ]; then
+      if [ -z "$4" ]; then echo "mq-add: --timeout needs SEC" >&2; exit 64; fi
+      wt="$4"
+    fi
+    sh "$(dirname "$0")/wait-until.sh" --timeout "$wt" --interval 5 -- sh -c 'case "$(sh "$0" --status "$1")" in rc=*) exit 0 ;; *) exit 1 ;; esac' "$0" "$wb"
+    rc=$?
+    [ "$rc" = 0 ] || exit "$rc"
+    res=$(mq_status "$wb")
+    echo "mq: $wb $res"
+    [ "$res" = rc=0 ] && exit 0
+    exit 1 ;;
+esac
+
+branch="$1"
+subject="$2"
+if [ -z "$branch" ]; then echo "usage: mq-add.sh <branch> [subject]" >&2; exit 64; fi
+ahead=$(git rev-list --count "main..$branch" -- 2>/dev/null || echo 0)
+if [ "$ahead" = 0 ]; then
+  echo "mq-add: $branch is 0 commits ahead of main (or missing); commit first" >&2
+  exit 69
+fi
+if [ -z "$subject" ]; then
+  tip=$(git log -1 --format=%s "$branch" --) || exit 1
+  subject="Merge $tip"
+fi
+printf '%s\t%s\n' "$branch" "$subject" >> "$queue"

@@ -33,7 +33,6 @@ blob-report/
 user.properties
 
 # Claude Code local state
-.claude/settings.local.json
 .claude/worktrees/
 .claude/*.lock
 
@@ -46,6 +45,16 @@ __pycache__/
 
 # per-worktree scratch (agents)
 .scratch/
+# stray builder files at the worktree root (log files, node_modules symlink)
+/.scratch-*.log
+/node_modules
 .claude/agent-pool.on
+.claude/agent-pool.target
 .claude/flake-nightly.on
 .claude/*.on
+
+# Hero art redo scratch (blockin, candidates, refined); only masters and gen.json are committed
+/imgWorkArea/hero-sd/*/blockin*/
+/imgWorkArea/hero-sd/*/cand*/
+/imgWorkArea/hero-sd/*/refined/
+/imgWorkArea/hero-sd/*/smoke-*

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { hash01, toPts } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * Quarrak cast FX (roster24, earth ranged), view only: Hurl Rock shows a heavy rock leaving the hands on a short arc with chips
@@ -10,6 +11,9 @@ import { hash01, toPts } from './grim-fx';
 export const HURL_SPRITE = 'hurlRock';
 export const ROLL_SPRITE = 'boulderRoll';
 export const HURL_TICKS = 18;
+/** Thrown rock radius in px (it read as a pebble at 26 next to a 200 px hero) and trail puff count. */
+export const HURL_ROCK_R = 40;
+export const HURL_TRAIL = 5;
 export const ROLL_TICKS = 40;
 export const ROCK_COLOR = 0x7a6a58;
 export const ROCK_DARK = 0x3b3128;
@@ -32,7 +36,7 @@ function rockPoly(cx: number, cy: number, r: number, spin: number, seed: number)
   const pts: number[] = [];
   const n = 8;
   for (let i = 0; i < n; i++) {
-    const ang = (i / n) * Math.PI * 2 + spin;
+    const ang = (i / n) * TAU + spin;
     const rr = r * (0.78 + 0.3 * hash01(i, seed));
     pts.push(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr * 0.9);
   }
@@ -46,15 +50,22 @@ export function hurlRock(x: number, y: number, dir: number, age: number, reduced
   const side = dir >= 3 && dir <= 5 ? -1 : 1;
   const cx = x + side * (70 + 160 * t);
   const cy = y - 10 - 26 * Math.sin(Math.PI * t) * 1 + 14 * t;
-  const rock = rockPoly(cx, cy, 26, reduced ? 0 : t * 5 * side, 71);
+  const rock = rockPoly(cx, cy, HURL_ROCK_R, reduced ? 0 : t * 5 * side, 71);
   const chips: Blob[] = [];
   for (let i = 0; i < 7; i++) {
     const lag = 0.08 + hash01(i, 72) * 0.3;
     const tt = Math.max(0, t - lag);
     chips.push({ x: x + side * (70 + 160 * tt) + (hash01(i, 73) - 0.5) * 14, y: y - 4 + 40 * tt * tt * 3 * hash01(i, 74) + (hash01(i, 75) - 0.5) * 14, r: 2.6 + hash01(i, 76) * 2.4, a: 1 - t * 0.6 });
   }
-  const facet = [cx - 8, cy - 9, cx + 4, cy - 12, cx + 2, cy - 2, cx - 9, cy];
-  return { rock, facet, chips, dust: [], alpha: reduced ? 0.9 : 1 - t * t * 0.7 };
+  const k = HURL_ROCK_R / 26;
+  const facet = [cx - 8 * k, cy - 9 * k, cx + 4 * k, cy - 12 * k, cx + 2 * k, cy - 2 * k, cx - 9 * k, cy];
+  // Dust puffs hang along the path behind the rock, so the throw reads as a streak rather than a lone pebble.
+  const dust: Blob[] = [];
+  for (let i = 1; i <= HURL_TRAIL; i++) {
+    const tt = Math.max(0, t - i * 0.06);
+    dust.push({ x: x + side * (70 + 160 * tt), y: y - 10 - 26 * Math.sin(Math.PI * tt) + 14 * tt + (hash01(i, 77) - 0.5) * 10, r: HURL_ROCK_R * (0.6 - i * 0.06), a: reduced ? 0.5 : 0.8 * (1 - i / (HURL_TRAIL + 1)) });
+  }
+  return { rock, facet, chips, dust, alpha: reduced ? 0.9 : 1 - t * t * 0.7 };
 }
 
 /** The roller `age` view ticks after the cast: a large boulder on the ground line, dust puffs hanging behind it. */
@@ -88,7 +99,7 @@ export function paintRock(gfx: Phaser.GameObjects.Graphics, glow: Phaser.GameObj
   const pts = toPts(f.rock);
   gfx.fillStyle(0x000000, 0.25 * f.alpha).fillPoints(toPts(f.rock.map((v, i) => v + (i % 2 === 0 ? 3 : 4))), true);
   gfx.fillStyle(ROCK_COLOR, 0.95 * f.alpha).fillPoints(pts, true);
-  gfx.lineStyle(3, ROCK_DARK, 0.9 * f.alpha).strokePoints(pts, true);
+  gfx.lineStyle(4, ROCK_DARK, 0.95 * f.alpha).strokePoints(pts, true);
   gfx.fillStyle(0xb7a88f, 0.55 * f.alpha).fillPoints(toPts(f.facet), true);
   for (const c of f.chips) gfx.fillStyle(ROCK_COLOR, c.a).fillCircle(c.x, c.y, c.r).lineStyle(1, ROCK_DARK, c.a).strokeCircle(c.x, c.y, c.r);
 }

@@ -1,16 +1,19 @@
 import Phaser from 'phaser';
 import type { RenderView } from '@core/index';
 import { mute } from '../fx/grim-fx';
+import { TAU } from '../fx/tau';
 import { ROOT_ICON, STATUS_LOOKS, StatusTracker, chipBlink, chipFlash, chipPop } from '../fx/status-fx';
 import { crisp, phoneBoost } from '../boot/viewport';
 import { BUFF_SLOT, collectBuffs } from './buffs';
-import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_FONT, CHIP_MAX, CHIP_Y, collectStatusChips } from './status-icons';
+import { CC_BUCKETS, type CcDrState, type CcDrTracker } from './cc-dr-tracker';
+import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_FONT, CHIP_MAX, CHIP_Y, collectStatusChips, fitChipFont } from './status-icons';
 import { CHIP_RECTS_KEY, type HudRect } from './arcade-hud';
 import { dashSegments, type HudCharacter } from './bars';
 import { CHIP_BOTTOM, SLIM_H, getChipDrop } from './slim-hud';
 import { HUD_FONT, type HudFlags } from './hud-ctx';
 import { chipRowTop } from './hud-math';
 import { chipHiddenByCut } from './combo-cut';
+import { HUD_LABEL } from './hud-depths';
 
 
 /** Where a status chip was and its colour, kept so the expire flash can outline it after it ends. */
@@ -23,9 +26,11 @@ interface ChipLook {
 }
 
 /** What the chips read from the scene (never the scene itself). */
-export interface HudStatusChipsDeps {
+interface HudStatusChipsDeps {
   /** The name/life label of a side (the chips sit under its measured height). */
   readonly label: (team: number) => Phaser.GameObjects.Text | undefined;
+  /** The crowd-control DR tracker (Arcade; absent: no DR chips). */
+  readonly dr?: () => CcDrTracker | undefined;
 }
 
 /** Arcade status chips (pooled words, published rects) and the Classic buff squares. */
@@ -86,7 +91,7 @@ export class HudStatusChips {
     // The first stunLeft seen after a calm tick is the stun's length (it drains from there); a re-stun that outlasts it raises it.
     const stunLeft = view.arcade()?.stunLeft(c.id) ?? 0;
     this.stunTotals[team] = stunLeft > 0 ? Math.max(this.stunTotals[team] ?? 0, stunLeft) : 0;
-    const chips = collectStatusChips(view, team, c.id, c.element, x, this.flags.highContrast, { scale: px / CHIP_FONT, top }, this.stunTotals[team]);
+    const chips = collectStatusChips(view, team, c.id, c.element, x, this.flags.highContrast, { scale: px / CHIP_FONT, top }, this.stunTotals[team], this.drStates(c.id, view.tick));
     const now = view.tick;
     const reduced = this.flags.reduceMotion;
     const tracker = (this.chipTrackers[team] ??= new StatusTracker<ChipLook>(12));
@@ -100,7 +105,7 @@ export class HudStatusChips {
       const slot = team * CHIP_MAX + i;
       const t = (this.chipTexts[slot] ??= scene.add
         .text(0, 0, '', crisp(scene, { fontFamily: HUD_FONT, fontSize: `${String(px)}px`, color: '#d8d2c4', fontStyle: 'normal', stroke: '#0a0806', strokeThickness: 2 }))
-        .setDepth(102));
+        .setDepth(HUD_LABEL));
       // The super cut-in band covers the chip row: skip the chip (its rect stays published) instead of half-drawing it (qa-r124 6).
       if (chipHiddenByCut(scene.registry, chip.y, chip.h)) {
         t.setVisible(false);
@@ -115,7 +120,10 @@ export class HudStatusChips {
       const y = chip.y - (h - chip.h) / 2;
       const low = chip.secs !== null && chip.secs <= 1;
       const shown = !low || chipBlink(now % 49, reduced);
-      t.setFontSize(px).setText(chip.text).setPosition(chip.x + 4, chip.y + Math.round((chip.h - t.height) / 2)).setVisible(true).setAlpha(shown ? 1 : 0.45);
+      // A long label (DAZE IMMUNE) shrinks to the chip: its box starts 4 px in and must end at the chip's right edge.
+      t.setFontSize(px).setText(chip.text);
+      t.setFontSize(fitChipFont(px, t.width, chip.w - 4));
+      t.setPosition(chip.x + 4, chip.y + Math.round((chip.h - t.height) / 2)).setVisible(true).setAlpha(shown ? 1 : 0.45);
       gfx.fillStyle(0x0d0b09, CHIP_FILL_ALPHA).fillRect(x, y, w, h);
       const flash = chipFlash(age, reduced);
       if (flash > 0) gfx.fillStyle(mute(chip.color, 0.5, 1.3), flash * 0.5).fillRect(x, y, w, h);
@@ -129,7 +137,7 @@ export class HudStatusChips {
         const cx = chip.x + chip.w - r - 4;
         const cy = chip.y + chip.h / 2;
         gfx.lineStyle(1, chip.color, 0.3).strokeCircle(cx, cy, r);
-        gfx.lineStyle(2, chip.color, shown ? 0.9 : 0.4).beginPath().arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * chip.remaining, false).strokePath();
+        gfx.lineStyle(2, chip.color, shown ? 0.9 : 0.4).beginPath().arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + TAU * chip.remaining, false).strokePath();
         gfx.lineStyle(1.5, chip.color, 0.95);
         for (let k = 0; k + 3 < icon.length; k += 2) gfx.lineBetween(cx + (icon[k] ?? 0) * r * 0.55, cy + (icon[k + 1] ?? 0) * r * 0.55, cx + (icon[k + 2] ?? 0) * r * 0.55, cy + (icon[k + 3] ?? 0) * r * 0.55);
       }
@@ -146,6 +154,12 @@ export class HudStatusChips {
     });
     // An ended chip leaves nothing behind (an empty outlined box read as clutter: qa-r3-label-clutter).
     this.hideChips(team, chips.length);
+  }
+
+  /** DR state per bucket for hero `id`, or undefined when no tracker is wired. */
+  private drStates(id: number, tick: number): CcDrState[] | undefined {
+    const t = this.deps.dr?.();
+    return t ? Array.from({ length: CC_BUCKETS }, (_, b) => t.state(id, b, tick)) : undefined;
   }
 
   /** The team's published chip rects (one array per team under CHIP_RECTS_KEY, reused every frame). */

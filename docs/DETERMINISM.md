@@ -54,6 +54,7 @@ is `ai.arcade.p1, ai.arcade.p2`. Each stream is seeded by `seedSfc32` (`src/core
 ([ADR 0003](adr/0003-sfc32-rng-streams.md)). `Sfc32.int(n)` is exact because `u32 * n < 2^53` for `n <= 2^21`.
 
 - Sim code draws only from the stream that names its purpose; adding a draw to a stream changes every later draw in it.
+- `tests/repo/sim-feed-no-wallclock.test.ts` bans `Math.random(`, `Date.now(` and `new Date(` in the modules that feed the sim input stream (`src/game/net`, `loop`, `replay`, `input`, `platform/input`); ESLint covers `src/core` only.
 - Cosmetic code (fx, shake, particles) must never draw from a sim stream. `src/game/fx/event-fx.ts` uses its own private
   generator for that reason.
 - The sim stream words live in `SimState.rng`, so they are part of the snapshot and the hash. The agent streams do not
@@ -259,6 +260,8 @@ SIM_VERSION 120 (Arcade only; Classic bit-identical): data-only 1v1 life retune.
 SIM_VERSION 121 (Arcade only; Classic bit-identical): the Hard AI melee wall hold adds a per-hero drawn-overhang allowance (`CHARACTER_DRAWN_EXTRA_PX` in `src/core/data/size.ts`, 12 melee rows; the observation carries the sum of both fighters' allowances). Only the Hard AI (level 4) in Arcade reads it; Normal-level baselines are unchanged (`balance:compare` +0.0 pp for all 24 races). Goldens change only in the simVersion header. Details: docs/BALANCE.md "Arcade Hard AI wall hold (SIM_VERSION 121)".
 
 SIM_VERSION 122 (Arcade only; Classic bit-identical): morblass-only super damage scale, `ARCADE_SUPER_PM` morblass 800 (`src/core/sim/arcade-numbers.ts`; Hailstorm wave damage x0.8, every other hero keeps 1000, `damagePm` and life untouched). Goldens that include a morblass super and the Arcade 1v1/full-roster/2v2 baselines are re-recorded because Arcade behaviour changed on purpose; Classic goldens change only in the simVersion header. Details: docs/BALANCE.md "Morblass super scale (SIM_VERSION 122)".
+
+SIM_VERSION 123 (Arcade only; Classic bit-identical): weather side effects. A projectile spawned while the cast weather is Sandstorm gets `speed * SANDSTORM_SHOT_SPEED_PM / 1000` (900; `spawnBulletId`, spawn time only, exact float like `damagePm`, `vx`/`vy` follow the scaled speed). `setKnockback` under Gale uses `Math.trunc(speedQ4 * GALE_KNOCKBACK_PM / 1000)` (1100) before the size weight; `setLunge` is untouched. Both teams. The unread weather effects table and its switch are removed. Goldens `arcade-weather` and `arcade-roster24-b2` change; every other golden changes only in the simVersion header; the three Arcade baselines are re-recorded. Details: docs/BALANCE.md "Weather side effects (SIM_VERSION 123)".
 
 ## Changing the contract or data
 

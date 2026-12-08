@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUFFER_TICKS, COMBO_SCALE_PM, METER_CAST, METER_WEATHER, WEATHER_COOLDOWN_TICKS, WEATHER_EFFECTS, WEATHER_EFFECTS_ON, WEATHER_ELEMENTS, WEATHER_PM, WEATHER_RECOVERY_TICKS, WEATHER_TICKS, Weather } from '../../../data/arcade';
+import { BUFFER_TICKS, COMBO_SCALE_PM, METER_CAST, METER_WEATHER, WEATHER_COOLDOWN_TICKS, GALE_KNOCKBACK_PM, SANDSTORM_SHOT_SPEED_PM, WEATHER_ELEMENTS, WEATHER_PM, WEATHER_RECOVERY_TICKS, WEATHER_TICKS, Weather } from '../../../data/arcade';
 import type { Element } from '../../../data/elements';
 import { computeDamage } from '../../../rules/damage';
 import { now } from '../../clock';
@@ -20,11 +20,8 @@ describe('weather table (FUN-DESIGN 2.14)', () => {
     expect(WEATHER_ELEMENTS).toEqual([['fire', 'water'], ['water', 'fire'], ['earth', 'air'], ['air', 'earth'], ['void', null]]);
   });
 
-  it('keeps the secondary effects as data rows, switched off', () => {
-    expect(WEATHER_EFFECTS_ON).toBe(false);
-    expect(WEATHER_EFFECTS.map((r) => [r.effect, r.value])).toEqual([
-      ['meltFreezeTicks', 10], ['extinguishBurn', 1], ['projectileSpeedPm', 900], ['knockbackPm', 1100], ['none', 0],
-    ]);
+  it('pins the secondary effect numbers (v123)', () => {
+    expect([SANDSTORM_SHOT_SPEED_PM, GALE_KNOCKBACK_PM]).toEqual([900, 1100]);
   });
 
   it('Cmd.weather is bit 14, Arcade only', () => {

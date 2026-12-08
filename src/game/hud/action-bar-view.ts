@@ -3,13 +3,19 @@ import type { Command, RenderView } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W, coreDisplayWidth, crisp, phoneBoost, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { HUD_WIDTH } from './bars';
 import { PANEL_W, PANEL_X } from './hud-chrome';
+import { HUD_EDGE_DIM, HUD_INK } from './hud-math';
+import { HUD_FONT } from './hud-ctx';
+import { HUD_LABEL, HUD_NOTICE } from './hud-depths';
 import { readyGlow } from './arcade-hud';
+import { stunLine } from './stun-line';
 import { mute } from '../fx/grim-fx';
 import { getPrefs } from '../platform/a11y/prefs';
 import { syncTouchOverlays } from './touch-overlay';
 import { cleanseClockOf } from './cleanse-clock';
 import { tagSlot } from './tag-slot';
-import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type GroupedBar, type KeyLabels } from './action-bar';
+import { HINT_STYLE } from './hint-style';
+import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type GroupedBar, type KeyLabels } from './action-bar';
+import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
 export type { ScreenBox };
 
@@ -20,6 +26,7 @@ export class ActionBarView extends ActionBarSlotArt {
   private readonly back: Phaser.GameObjects.Graphics;
   private slots: ActionSlot[] = [];
   private hint: Phaser.GameObjects.Text | undefined;
+  private stunText: Phaser.GameObjects.Text | undefined;
   /** Last progress and ready-flash start (ms) per box, so any kind that comes back ready flashes the same way. */
   private readonly lastProgress = new Map<string, number>();
   private readonly flashStart = new Map<string, number>();
@@ -119,13 +126,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.box = this.place?.() ?? IDENTITY;
     this.gfx.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
     this.back.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
-    if (this.frame++ % 30 === 0) {
-      try {
-        this.reduced = getPrefs().reduceMotion;
-      } catch {
-        this.reduced = false;
-      }
-    }
+    if (this.frame++ % 30 === 0) this.refreshReduced();
     const bar = this.view.actionBar(this.team);
     const ar = this.view.arcade();
     const k = coreDisplayWidth(this.scene) / LOGICAL_W;
@@ -142,77 +143,16 @@ export class ActionBarView extends ActionBarSlotArt {
     const g = this.gfx;
     g.clear();
     this.back.clear();
-    if (this.mirror) {
-      // No panel: each slot keeps its own plate.
-    } else if (this.slots.length > 0 && this.styled) {
-      this.back.fillStyle(0x0b0a09, 0.86);
-      this.back.fillRect(PANEL_X, top, PANEL_W, LOGICAL_HEIGHT - top);
-      this.back.fillStyle(0xd8cdb8, 0.05);
-      this.back.fillRect(PANEL_X, top, PANEL_W, 3);
-      g.lineStyle(1, 0x6b6558, 0.8);
-      g.lineBetween(PANEL_X, top + 1, PANEL_X + PANEL_W, top + 1);
-    } else if (this.slots.length > 0) {
-      g.lineStyle(TOP_BORDER, 0x111111, 1);
-      g.lineBetween(0, top + TOP_BORDER, HUD_WIDTH, top + TOP_BORDER);
-    }
+    this.drawPanel(g, top);
     const now = performance.now();
     this.slots.forEach((s, i) => {
-      if (this.styled) {
-        this.back.fillStyle(s.sprite === '' ? 0x070605 : 0x1d1e1f, 0.95);
-        this.back.fillRoundedRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2, 2);
-      }
-      if (this.dressed()) {
-        // Label strip: a darker band under the icon so the words never sit on art.
-        const p = slotParts(s.x, s.y, s.size, s.label.length);
-        this.back.fillStyle(0x090807, 0.92);
-        this.back.fillRect(p.strip.x, p.strip.y, p.strip.w, p.strip.h);
-      }
-      if (s.sprite !== '' && !this.mirror) {
-        // A hero's own attack art is dark: a lit stone plate with a soft pale core keeps it from vanishing (same lift as the sheet's tiles).
-        this.back.fillStyle(0x3a352c, 1);
-        this.back.fillRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2);
-        this.back.fillStyle(0x6b6254, 0.55);
-        this.back.fillRect(s.x + s.size * 0.15, s.y + s.size * 0.25, s.size * 0.7, s.size * 0.6);
-      }
+      this.drawSlotBack(s);
       this.drawIcon(i, s);
-      const key = `${s.kind}:${String(s.cmd)}:${String(i)}`;
-      const prev = this.lastProgress.get(key);
-      if (prev !== undefined && prev < 1 && s.progress >= 1 && !s.disabled) this.flashStart.set(key, now);
-      if (!this.mirror && prev !== undefined && prev >= 1 && s.progress < 1 && !s.disabled && s.kind === 'super') this.superQuietUntil = now + TIP_SUPER_QUIET_MS;
-      this.lastProgress.set(key, s.progress);
-      const started = this.flashStart.get(key);
-      const look = cooldownLook(s.progress, s.disabled, s.x, s.y, s.size, started === undefined ? -1 : now - started, this.reduced);
-      if (this.styled) {
-        const ready = s.progress >= 1 && !s.disabled;
-        const edge = this.dressed() ? mute(s.element !== undefined ? (ELEMENT_TINT[s.element] ?? 0xffffff) : KIND_TINT[s.kind], 0.5, 0.75) : readyEdge(s.element);
-        g.lineStyle(s.highlight ? 3 : this.dressed() ? 2 : 1, s.highlight ? CAPTURE_READY_COLOR : ready ? edge : 0x2e2c29, 1);
-        g.strokeRoundedRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2, 2);
-      } else {
-        g.lineStyle(s.highlight ? 3 : 1, s.highlight ? CAPTURE_READY_COLOR : 0x000000, 1);
-        g.strokeRect(s.x, s.y, s.size, s.size);
-      }
+      const look = this.trackLook(s, i, now);
+      this.drawSlotFrame(g, s);
       this.drawCooldown(look, s);
-      // r31: a full Super breathes a gold glow round its box (steady with reduced motion), so ready reads next to Dash and Guard.
-      if (s.kind === 'super' && s.progress >= 1 && !s.disabled) {
-        const br = readyGlow(now, this.reduced);
-        // qa-r32: a steady, solid gold rim (always on, so it reads in any still) under the breathing halo, plus a stronger wash.
-        for (const [grow, a] of [[8, 0.14], [5, 0.26], [3, 0.4]] as const) {
-          g.lineStyle(2, 0xffe28a, a * br).strokeRect(s.x - grow, s.y - grow, s.size + grow * 2, s.size + grow * 2);
-        }
-        g.lineStyle(3, 0xffd966, 0.95).strokeRect(s.x - 1, s.y - 1, s.size + 2, s.size + 2);
-        g.fillStyle(0xffe28a, 0.2 * br).fillRect(s.x, s.y, s.size, s.size);
-      }
-      if (this.dressed() && s.label !== '') {
-        const b = slotParts(s.x, s.y, s.size, s.label.length).badge;
-        g.fillStyle(0x0a0806, 0.9);
-        g.fillRoundedRect(b.x, b.y, b.w, b.h, 3);
-        g.lineStyle(1, 0x6b6558, 0.9);
-        g.strokeRoundedRect(b.x, b.y, b.w, b.h, 3);
-      } else if (!this.mirror && s.label !== '') {
-        // A dark badge under the key so the number reads on any icon.
-        g.fillStyle(0x0a0806, 0.82);
-        g.fillRect(s.x + 2, s.y + 2, Math.max(18, s.label.length * 11 + 8), 20);
-      }
+      this.drawSuperGlow(g, s, now);
+      this.drawBadge(g, s);
       this.text(i, s);
     });
     if (!this.mirror && this.team === 0) {
@@ -225,6 +165,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.drawHeaders(g, grouped?.headers ?? []);
     if (!this.mirror) {
       this.drawHint(bar?.tick ?? 0);
+      this.drawStun(extras, this.slots.some((s) => s.kind === 'swap'));
       this.drawTip(now);
       if (extras && this.frame % 5 === 1) syncTouchOverlays(this.screenSlots().map((r, i) => ({ ...r, touch: this.slots[i]?.touch ?? '' })), this.scene.game.canvas);
     }
@@ -232,6 +173,100 @@ export class ActionBarView extends ActionBarSlotArt {
       this.icons[i]?.setVisible(false);
       this.texts[i]?.setVisible(false);
       this.notes[i]?.setVisible(false);
+    }
+  }
+
+  private refreshReduced(): void {
+    try {
+      this.reduced = getPrefs().reduceMotion;
+    } catch {
+      this.reduced = false;
+    }
+  }
+
+  private drawPanel(g: Phaser.GameObjects.Graphics, top: number): void {
+  if (this.mirror) {
+    // No panel: each slot keeps its own plate.
+  } else if (this.slots.length > 0 && this.styled) {
+    this.back.fillStyle(0x0b0a09, 0.86);
+    this.back.fillRect(PANEL_X, top, PANEL_W, LOGICAL_HEIGHT - top);
+    this.back.fillStyle(0xd8cdb8, 0.05);
+    this.back.fillRect(PANEL_X, top, PANEL_W, 3);
+    g.lineStyle(1, HUD_EDGE_DIM, 0.8);
+    g.lineBetween(PANEL_X, top + 1, PANEL_X + PANEL_W, top + 1);
+  } else if (this.slots.length > 0) {
+    g.lineStyle(TOP_BORDER, 0x111111, 1);
+    g.lineBetween(0, top + TOP_BORDER, HUD_WIDTH, top + TOP_BORDER);
+  }
+  }
+
+  private drawSlotBack(s: ActionSlot): void {
+    if (this.styled) {
+      this.back.fillStyle(s.sprite === '' ? 0x070605 : 0x1d1e1f, 0.95);
+      this.back.fillRoundedRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2, 2);
+    }
+    if (this.dressed()) {
+      // Label strip: a darker band under the icon so the words never sit on art.
+      const p = slotParts(s.x, s.y, s.size, s.label.length);
+      this.back.fillStyle(0x090807, 0.92);
+      this.back.fillRect(p.strip.x, p.strip.y, p.strip.w, p.strip.h);
+    }
+    if (s.sprite !== '' && !this.mirror) {
+      // A hero's own attack art is dark: a lit stone plate with a soft pale core keeps it from vanishing (same lift as the sheet's tiles).
+      this.back.fillStyle(0x3a352c, 1);
+      this.back.fillRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2);
+      this.back.fillStyle(0x6b6254, 0.55);
+      this.back.fillRect(s.x + s.size * 0.15, s.y + s.size * 0.25, s.size * 0.7, s.size * 0.6);
+    }
+  }
+
+  /** Tracks ready flashes and the super-quiet window for one slot; returns its cooldown look. */
+  private trackLook(s: ActionSlot, i: number, now: number): ReturnType<typeof cooldownLook> {
+    const key = `${s.kind}:${String(s.cmd)}:${String(i)}`;
+    const prev = this.lastProgress.get(key);
+    if (prev !== undefined && prev < 1 && s.progress >= 1 && !s.disabled) this.flashStart.set(key, now);
+    if (!this.mirror && prev !== undefined && prev >= 1 && s.progress < 1 && !s.disabled && s.kind === 'super') this.superQuietUntil = now + TIP_SUPER_QUIET_MS;
+    this.lastProgress.set(key, s.progress);
+    const started = this.flashStart.get(key);
+    return cooldownLook(s.progress, s.disabled, { x: s.x, y: s.y, size: s.size }, started === undefined ? -1 : now - started, this.reduced);
+  }
+
+  private drawSlotFrame(g: Phaser.GameObjects.Graphics, s: ActionSlot): void {
+    if (this.styled) {
+      const ready = s.progress >= 1 && !s.disabled;
+      const edge = this.dressed() ? mute(s.element !== undefined ? (ELEMENT_TINT[s.element] ?? 0xffffff) : KIND_TINT[s.kind], 0.5, 0.75) : readyEdge(s.element);
+      g.lineStyle(s.highlight ? 3 : this.dressed() ? 2 : 1, s.highlight ? CAPTURE_READY_COLOR : ready ? edge : 0x2e2c29, 1);
+      g.strokeRoundedRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2, 2);
+    } else {
+      g.lineStyle(s.highlight ? 3 : 1, s.highlight ? CAPTURE_READY_COLOR : 0x000000, 1);
+      g.strokeRect(s.x, s.y, s.size, s.size);
+    }
+  }
+
+  private drawSuperGlow(g: Phaser.GameObjects.Graphics, s: ActionSlot, now: number): void {
+    // r31: a full Super breathes a gold glow round its box (steady with reduced motion), so ready reads next to Dash and Guard.
+    if (s.kind === 'super' && s.progress >= 1 && !s.disabled) {
+      const br = readyGlow(now, this.reduced);
+      // qa-r32: a steady, solid gold rim (always on, so it reads in any still) under the breathing halo, plus a stronger wash.
+      for (const [grow, a] of [[8, 0.14], [5, 0.26], [3, 0.4]] as const) {
+        g.lineStyle(2, 0xffe28a, a * br).strokeRect(s.x - grow, s.y - grow, s.size + grow * 2, s.size + grow * 2);
+      }
+      g.lineStyle(3, 0xffd966, 0.95).strokeRect(s.x - 1, s.y - 1, s.size + 2, s.size + 2);
+      g.fillStyle(0xffe28a, 0.2 * br).fillRect(s.x, s.y, s.size, s.size);
+    }
+  }
+
+  private drawBadge(g: Phaser.GameObjects.Graphics, s: ActionSlot): void {
+    if (this.dressed() && s.label !== '') {
+      const b = slotParts(s.x, s.y, s.size, s.label.length).badge;
+      g.fillStyle(HUD_INK, 0.9);
+      g.fillRoundedRect(b.x, b.y, b.w, b.h, 3);
+      g.lineStyle(1, HUD_EDGE_DIM, 0.9);
+      g.strokeRoundedRect(b.x, b.y, b.w, b.h, 3);
+    } else if (!this.mirror && s.label !== '') {
+      // A dark badge under the key so the number reads on any icon.
+      g.fillStyle(HUD_INK, 0.82);
+      g.fillRect(s.x + 2, s.y + 2, Math.max(18, s.label.length * 11 + 8), 20);
     }
   }
 
@@ -248,6 +283,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.gfx.destroy();
     this.back.destroy();
     this.hint?.destroy();
+    this.stunText?.destroy();
     this.icons.forEach((o) => { o.destroy(); });
     this.texts.forEach((o) => { o.destroy(); });
     this.notes.forEach((o) => { o.destroy(); });
@@ -314,16 +350,31 @@ export class ActionBarView extends ActionBarSlotArt {
     this.tipText ??= this.scene.add.text(
       0, 0, '',
       crisp(this.scene, {
-        fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(Math.round(16 * Math.min(1.8, phoneBoost(this.scene))))}px`, color: '#e8dfc8',
+        fontFamily: HUD_FONT, fontSize: `${String(Math.round(16 * phoneBoost(this.scene, SLOT_LABEL_BOOST_MAX)))}px`, color: '#e8dfc8',
         backgroundColor: '#0b0a09f0', padding: { x: 10, y: 6 }, wordWrap: { width: 420 }, lineSpacing: 3,
       }),
-    ).setDepth(103);
+    ).setDepth(HUD_NOTICE);
     const line = `${tip.title}\n${tip.text}`;
     if (this.tipText.text !== line) this.tipText.setText(line);
     const sc = this.box.scale;
     const w = this.tipText.width;
     const at = tipPlacement(s, w, this.tipText.height);
     this.tipText.setVisible(true).setPosition(this.wx(at.x), this.wy(at.y)).setScale(sc);
+  }
+
+  /** Big "why can't I act" line centred above the bar while the active hero is stunned or rooted (QA r119). */
+  private drawStun(extras: ArcadeBar | undefined, hasTag: boolean): void {
+    const line = stunLine(extras, hasTag);
+    if (line === undefined) {
+      this.stunText?.setVisible(false);
+      return;
+    }
+    this.stunText ??= this.scene.add.text(
+      0, 0, '',
+      crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(Math.round(26 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#ffe08a', backgroundColor: '#3a0d0dee', padding: { x: 14, y: 5 } }),
+    ).setDepth(104).setOrigin(0.5, 1);
+    this.stunText.setVisible(true).setPosition(this.wx(LOGICAL_W / 2), this.wy(this.panelTop - 6)).setScale(this.box.scale);
+    if (this.stunText.text !== line) this.stunText.setText(line);
   }
 
   private drawHint(tick: number): void {
@@ -334,8 +385,8 @@ export class ActionBarView extends ActionBarSlotArt {
     }
     this.hint ??= this.scene.add.text(
       0, 0, '',
-      crisp(this.scene, { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(Math.round(17 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#d8c89a', backgroundColor: '#0b0a09e0', padding: { x: 8, y: 3 } }),
-    ).setDepth(102);
+      crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(Math.round(17 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', ...HINT_STYLE, padding: { x: 8, y: 3 } }),
+    ).setDepth(HUD_LABEL);
     this.hint.setVisible(true).setPosition(this.wx(h.x), this.wy(h.y)).setScale(this.box.scale);
     if (this.hint.text !== h.text) this.hint.setText(h.text);
   }

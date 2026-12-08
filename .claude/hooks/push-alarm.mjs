@@ -1,9 +1,9 @@
-// NOT PUSHED line for the coordinator hooks (stop-agent-pool.sh at 0 builders, prompt-push-alarm.sh at each turn start). One line
+// NOT PUSHED line for the coordinator hooks (stop-agent-pool.sh at 0 builders). One line
 // when main is ahead of origin/main and the newest tte-gate/nightly-{fix,push}-status.json says pushed:false (< 30 h old, origin/main
-// not moved since), or origin/main has not moved since the last local 02:00 and that was >= 6 h ago. Read-only, never fetches, prints
+// not moved since), or origin/main has not moved since the last local 02:00 and that was >= 6 h ago. Read-only apart from tte-gate/push-alarm-seen.json (repeat-blocker memory), never fetches, prints
 // nothing on any error, exit 0. Inputs: CLAUDE_PROJECT_DIR, TTE_NOW_MS, TZ. Tests: tests/repo/push-alarm-hook.test.ts.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const H = 3600_000;
@@ -16,7 +16,7 @@ export function lastSlot(now) {
   return d.getTime();
 }
 /** Pure: the alarm line or ''. `status` is the newest fix/push status, `movedMs` the last origin/main move. */
-export function alarmLine({ now, ahead, movedMs, status, file, descends, tip, nightly }) {
+export function alarmLine({ now, ahead, movedMs, status, file, descends, tip, nightly, repeat }) {
   if (!(ahead > 0)) return '';
   const fin = Date.parse(status?.finishedAt ?? '');
   if (status?.pushed === false && now - fin < 30 * H && (movedMs >= fin || descends)) {
@@ -26,7 +26,16 @@ export function alarmLine({ now, ahead, movedMs, status, file, descends, tip, ni
   const slot = lastSlot(now);
   if (!failed && !(movedMs < slot && now - slot >= 6 * H)) return '';
   const why = failed ? `${file} at ${status.finishedAt}: ${(status.blockers ?? []).slice(0, 2).join(' | ').slice(0, 200) || 'no blocker text'}` : 'no push since the 02:00 slot';
-  return `NOT PUSHED: main is ${ahead} ahead of origin/main, which last moved ${Math.round((now - movedMs) / H)} h ago; ${why}. Unless its fix is already merged or in flight, in THIS turn: tail -n 80 ${LOG}, pnpm nightly:status, name the cause, start the fix (worktree + merge:queue, or idea + builder). Never push by hand.`;
+  return `NOT PUSHED: main is ${ahead} ahead of origin/main, which last moved ${Math.round((now - movedMs) / H)} h ago; ${why}. Unless its fix is already merged or in flight, in THIS turn: tail -n 80 ${LOG}, pnpm nightly:status, name the cause, start the fix (worktree + merge:queue, or idea + builder). Never push by hand.${repeat ? ` REPEAT: the same blocker text ("${repeat.blocker.slice(0, 120)}") failed the nights of ${repeat.firstSeen} and ${status.finishedAt}; also in THIS turn file ideas/brainstorm/process-<cause>.md (slug the cause) with those measured facts (both finish times, the blocker text, whether a fix merged in between) and give it the first free builder.` : ''}`;
+}
+/** Pure: update the seen-blocker record. Returns { rec, repeat } (repeat when the same blocker text outlived one night). */
+export function trackRepeat(prev, status) {
+  const blocker = (status?.blockers ?? []).slice(0, 2).join(' | ').slice(0, 200);
+  if (status?.pushed !== false || !blocker) return { rec: undefined, repeat: undefined };
+  const same = prev?.blocker === blocker && typeof prev.firstSeen === 'string';
+  const firstSeen = same ? prev.firstSeen : status.finishedAt;
+  const rec = { blocker, firstSeen, finishedAt: status.finishedAt };
+  return { rec, repeat: same && Date.parse(status.finishedAt) - Date.parse(firstSeen) >= 12 * H ? rec : undefined };
 }
 function main() {
   const dir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
@@ -50,7 +59,12 @@ function main() {
     if (typeof sha === 'string' && sha) { try { git('merge-base', '--is-ancestor', sha, tip); descends = true; } catch { /* not an ancestor */ } }
   } catch { /* no origin/main */ }
   const night = read('nightly-status.json')?.s?.state;
-  const line = alarmLine({ now, ahead, movedMs, status: newest?.s, file: newest?.file ?? '', descends, tip, nightly: night });
+  const seenPath = join(common, 'tte-gate', 'push-alarm-seen.json');
+  let prev;
+  try { prev = JSON.parse(readFileSync(seenPath, 'utf8')); } catch { /* none yet */ }
+  const { rec, repeat } = trackRepeat(prev, newest?.s);
+  if (rec && JSON.stringify(rec) !== JSON.stringify(prev)) { try { writeFileSync(seenPath, JSON.stringify(rec)); } catch { /* best effort */ } }
+  const line = alarmLine({ now, ahead, movedMs, status: newest?.s, file: newest?.file ?? '', descends, tip, nightly: night, repeat });
   if (line) process.stdout.write(`${line}\n`);
 }
 if (process.argv[1]?.endsWith('push-alarm.mjs')) {

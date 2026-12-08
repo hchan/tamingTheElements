@@ -1,10 +1,10 @@
-import type { CharacterId } from '@core/menu-index';
+import { CHARACTERS, getCharacter, type CharacterId } from '@core/menu-index';
 import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { el } from '../dom';
 import { ELEMENT_MARKS } from '../element-marks';
 import { iconSvg } from './guide-icons';
 import { heroLessonBlock, tileDoneChip } from './hero-lesson';
-import { ELEMENT_ORDER, STYLE_WORDS, heroColumns, heroProfile, heroesByElement, heroesPerElement, type HeroStyle } from './hero-info';
+import { ELEMENT_ORDER, STYLE_WORDS, heroColumns, heroProfile, heroesByElement, heroesPerElement, lifeSpreadHint, type HeroStyle } from './hero-info';
 
 /**
  * DOM of the hero select (Marvel vs. Capcom style): the element-grouped portrait grid and the focused-hero panel (large portrait,
@@ -38,6 +38,17 @@ export const ALIGNMENT_HINT = 'Alignment is story only: it does not change Life 
 
 const RUN_WORDS:Readonly<Record<HeroStyle, string>> = { melee: '(Run Towards)', ranged: '(Run Away)' };
 
+/** Short per-ability quirks (a chip each), keyed by ability id; shown so players learn them. Kept to data the menu barrel exports. */
+const ABILITY_QUIRKS: Readonly<Record<string, string>> = {
+  'fire-blast': 'Shots fade with distance',
+  'steal-health': 'Drains health on hit',
+};
+
+/** The quirk chips of a hero, in ability order; empty when its kit has none. */
+export function heroQuirks(id: CharacterId): string[] {
+  return getCharacter(id).abilities.flatMap((a) => ABILITY_QUIRKS[a] ?? []);
+}
+
 export interface HeroPanel {
   readonly node: HTMLElement;
   show: (id: CharacterId) => void;
@@ -66,9 +77,48 @@ function abilityIcon(mark: string, sprite: string | undefined): HTMLElement {
   return box;
 }
 
+type HeroProfileData = ReturnType<typeof heroProfile>;
+
+/** The `<dl class="heroStats">`: one row per stat, the Life row with its spread hint and the Alignment row with its title. */
+export function heroStatsList(stats: HeroProfileData['stats'], rosterLives: readonly number[]): HTMLElement {
+  const dl = el('dl', 'heroStats');
+  for (const [label, value] of stats) {
+    const row = el('div');
+    row.append(el('dt', undefined, label), el('dd', undefined, value));
+    if (label === 'Life') {
+      const hint = lifeSpreadHint(Number(value), rosterLives);
+      const h = el('dd', 'heroLifeHint', hint);
+      h.dataset['hint'] = hint;
+      row.append(h);
+    }
+    if (label === 'Alignment') row.title = ALIGNMENT_HINT;
+    dl.append(row);
+  }
+  return dl;
+}
+
+/** The `<ul class="heroAbilities">`: one item per ability (icon, name, kind, key with the Player 2 key as title, description). */
+export function heroAbilityList(abilities: HeroProfileData['abilities']): HTMLElement {
+  const ul = el('ul', 'heroAbilities');
+  for (const a of abilities) {
+    const li = el('li', 'heroAbility');
+    const key = el('span', 'heroKey', a.key);
+    key.title = `Player 2: ${a.keyP2}`;
+    const text = el('div', 'heroAbilityText');
+    const title = el('p', 'heroAbilityName');
+    title.append(el('b', undefined, a.name), ` (${a.kind}) `, key);
+    text.append(title, el('p', 'heroAbilityDesc', a.description));
+    li.append(abilityIcon(a.mark, a.sprite), text);
+    ul.append(li);
+  }
+  return ul;
+}
+
 /** The focused-hero panel. `show` rebuilds it for a hero (cheap: a handful of nodes); `onAdd` adds the "Add to team" button. */
 /** `lifeOf` gives the life a hero starts a match with (the HUD number); without it the raw data value shows. */
-export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => number): HeroPanel {
+export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => number, roster?: readonly CharacterId[]): HeroPanel {
+  const rosterIds = roster ?? CHARACTERS.filter((c) => ELEMENT_ORDER.includes(c.element)).map((c) => c.id);
+  const rosterLives = (): number[] => rosterIds.map((r) => lifeOf?.(r) ?? getCharacter(r).maxHealth);
   const node = el('section', 'heroPanel');
   node.setAttribute('aria-label', 'Hero details');
   // "Add to team": assigns the shown hero (the mouse alternative to a second click).
@@ -77,6 +127,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
   add.addEventListener('click', () => {
     onAdd?.();
   });
+  let detailsOpen = false; // the "Details" disclosure is closed until the player opens it, and stays as they left it for the next hero
   const show = (id: CharacterId): void => {
     const p = heroProfile(id, lifeOf?.(id));
     node.textContent = '';
@@ -91,30 +142,27 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
     const badge = styleBadge(p.style, true);
     badge.title = RUN_WORDS[p.style].slice(1, -1); // the Run hint lives in a tooltip, not on the panel (MENU-B trim)
     head.querySelector('.heroKind')?.append(mark, ` ${p.element} `, badge);
-    const stats = el('dl', 'heroStats');
-    for (const [label, value] of p.stats) {
-      const row = el('div');
-      row.append(el('dt', undefined, label), el('dd', undefined, value));
-      if (label === 'Alignment') row.title = ALIGNMENT_HINT;
-      stats.append(row);
-    }
+    const stats = heroStatsList(p.stats, rosterLives());
     const statHint = p.stats.some(([label]) => label === 'Alignment') ? [el('p', 'heroStatHint', ALIGNMENT_HINT)] : []; // outside the <dl>: a <p> inside it fails the axe definition-list rule
-    const abil = el('ul', 'heroAbilities');
-    for (const a of p.abilities) {
-      const li = el('li', 'heroAbility');
-      const key = el('span', 'heroKey', a.key);
-      key.title = `Player 2: ${a.keyP2}`;
-      const text = el('div', 'heroAbilityText');
-      const title = el('p', 'heroAbilityName');
-      title.append(el('b', undefined, a.name), ` (${a.kind}) `, key);
-      text.append(title, el('p', 'heroAbilityDesc', a.description));
-      li.append(abilityIcon(a.mark, a.sprite), text);
-      abil.append(li);
+    const quirks = heroQuirks(id);
+    const quirkRow = quirks.length > 0 ? [el('ul', 'heroQuirks')] : [];
+    const quirkList = quirkRow[0];
+    if (quirkList) {
+      quirkList.setAttribute('aria-label', 'Quirks');
+      for (const q of quirks) quirkList.append(el('li', 'heroQuirk', q));
     }
+    const abil = heroAbilityList(p.abilities);
     const lesson = heroLessonBlock(id);
     const top = el('div', 'heroTop');
     top.append(face, head);
-    node.append(top, ...(onAdd ? [add] : []), stats, ...statHint, el('h4', 'heroAbilitiesTitle', 'Abilities'), abil, ...(lesson ? [lesson] : []));
+    // MENU-B: stats stay in view; abilities and the lesson sit behind a "Details" disclosure so the picker stays the main thing.
+    const details = el('details', 'heroDetails');
+    details.open = detailsOpen;
+    details.addEventListener('toggle', () => {
+      detailsOpen = details.open;
+    });
+    details.append(el('summary', 'heroDetailsTitle', 'Details'), el('h4', 'heroAbilitiesTitle', 'Abilities'), abil, ...(lesson ? [lesson] : []));
+    node.append(top, ...(onAdd ? [add] : []), stats, ...statHint, ...quirkRow, details);
   };
   const setAction = (label: string): void => {
     add.textContent = label;

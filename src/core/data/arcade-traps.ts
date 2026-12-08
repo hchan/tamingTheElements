@@ -18,6 +18,8 @@ export const SNAG_RANGE_PX = 240;
 export const SNAG_WIDTH_PX = 40;
 export const SNAG_COOLDOWN_TICKS = 400;
 export const SNAG_ROOT_TICKS = 60;
+/** SIM_VERSION 124: a Snag lands no root on a fighter whose combo stun budget (`comboStunTotal`, live or just expired) is above this many game ticks (half COMBO_STUN_CAP_TICKS): stun then root cannot chain into a 130-tick control streak. */
+export const SNAG_REFUSE_STUN_TICKS = 36;
 /** WP-snag-tune: the throw also hurts, base damage before the thrower's `damagePm` (the Classic vines deal 0). */
 export const SNAG_DAMAGE = 30;
 

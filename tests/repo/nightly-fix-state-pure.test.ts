@@ -1,12 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { hhmm, readSpent, rerunArgs, TRAILER, visualTouched, writeSpent } from '../../tools/ci/nightly-fix-state';
+import { acquireLock, hhmm, lockPath, readSpent, rerunArgs, TRAILER, visualTouched, writeSpent } from '../../tools/ci/nightly-fix-state';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const dirs: string[] = [];
 const tmp = (): string => {
-  const d = mkdtempSync(join(tmpdir(), 'tte-fix-state-'));
+  const d = mkdtempSync(join(scratchRoot(), 'tte-fix-state-'));
   dirs.push(d);
   return d;
 };
@@ -52,5 +54,24 @@ describe('nightly-fix-state pure helpers', () => {
     expect(readSpent(d, '2026-11-27').failClosed).toContain('wrong shape');
     writeFileSync(join(d, 'nightly-fix-spend.json'), 'nope');
     expect(readSpent(d, '2026-11-27').failClosed).toContain('unreadable');
+  });
+});
+
+describe('nightly lock holds the pid and a dead one is taken over', () => {
+  const deps = (dir: string, now: Date): Parameters<typeof acquireLock>[0] => ({ statusDir: dir, now: () => now }) as unknown as Parameters<typeof acquireLock>[0];
+  it('acquireLock writes the pid; a second acquire while that pid lives is refused', () => {
+    const dir = tmp();
+    const now = new Date(2026, 10, 30, 3, 0, 0);
+    expect(acquireLock(deps(dir, now))).toBe(true);
+    expect(readFileSync(lockPath(dir), 'utf8')).toContain(`pid ${String(process.pid)}`);
+    expect(acquireLock(deps(dir, new Date(2026, 10, 30, 3, 5, 0)))).toBe(false);
+  });
+  it('a lock whose pid is gone is taken over at once', () => {
+    const dir = tmp();
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(lockPath(dir), `2026-11-30T02:00:00.000Z\npid ${String(2 ** 22 + 54321)}\n`);
+    expect(acquireLock(deps(dir, new Date()))).toBe(true);
+    expect(existsSync(lockPath(dir))).toBe(true);
+    expect(readFileSync(lockPath(dir), 'utf8')).toContain(`pid ${String(process.pid)}`);
   });
 });

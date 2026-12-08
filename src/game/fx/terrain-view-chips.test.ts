@@ -161,7 +161,8 @@ describe('terrain view (fake scenes)', () => {
       expect((m.state().chips[1]?.x ?? 0) + (m.state().chips[1]?.w ?? 0) / 2).toBe(1740);
       const plain = mount({ patches: WALLS, y: 600, x: 900 });
       plain.frame();
-      expect((plain.state().chips[1]?.x ?? 0) + 50).toBe(1740);
+      // The chip is centred on its patch whatever its width (the element icon widened it past 100).
+      expect((plain.state().chips[1]?.x ?? 0) + (plain.state().chips[1]?.w ?? 0) / 2).toBe(1740);
       expect(plain.state().view).toMatchObject({ x: 0, w: 1920 });
     });
 

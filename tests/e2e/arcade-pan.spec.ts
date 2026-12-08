@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
+import { START, collectErrors } from './parity/helpers';
 
 // The panning Arcade camera in the browser (WP 38f; camera rules in FUN-DESIGN 2.1). The sim is paused (`manual=1`), so
 // the fighters stay where `place` puts them and the view eases on real frames; waits are on the camera hook, never a timer.
@@ -39,7 +40,7 @@ async function placeAndSettle(page: Page, x1: number, x2: number): Promise<Cam> 
     .poll(async () => {
       const c = await camera(page);
       return Math.abs(c.centerX - centerX) < 1 && Math.abs(c.zoom - zoom) < 0.004 && Math.abs(c.camZoom - zoom) < 0.004; // tighter than the callers' toBeCloseTo(.., 2) (0.005); 0.01 flaked 1 in 5
-    }, { timeout: 10_000 })
+    }, { message: 'camera settles on the framing target', timeout: 10_000 })
     .toBe(true);
   return camera(page);
 }
@@ -51,7 +52,7 @@ const span = (c: Cam): [number, number] => [c.centerX - VIEW / c.zoom / 2, c.cen
 async function openArcade(page: Page): Promise<void> {
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(91)`);
 }
 
@@ -106,7 +107,7 @@ test('Classic: the camera never pans or zooms, wherever the fighters stand', asy
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arenaDemo`);
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 100, 380, 0); a.place(foe.id, 1100, 380, 4); a.step(30); })()`);
   await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
   const c = await camera(page);
@@ -159,7 +160,7 @@ test('the ?ff=arenaDemo,arcade hook mounts the pan camera too', async ({ page })
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arenaDemo,arcade`);
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(91)`);
   const c = await placeAndSettle(page, 100, 1800);
   expect(c.zoom).toBeCloseTo(ZOOM_MIN, 2);
@@ -173,7 +174,7 @@ test('Arcade: the KO punches the camera in past the pan framing, then eases back
   const before = await placeAndSettle(page, 760, 960);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [, foe] = a.characters(); a.setHp(foe.id, 0); a.step(1); })()`);
   // The punch-in is a ~700 ms bell on real frames (slow under SwiftShader), so poll until it clears the pan zoom by a visible margin.
-  await expect.poll(async () => (await camera(page)).camZoom, { timeout: 15_000 }).toBeGreaterThan(before.camZoom * 1.08);
-  await expect.poll(async () => (await camera(page)).camZoom, { timeout: 15_000 }).toBeCloseTo(before.camZoom, 2);
+  await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zooms in past 1.08x', timeout: 15_000 }).toBeGreaterThan(before.camZoom * 1.08);
+  await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zoom returns to the start value', timeout: 15_000 }).toBeCloseTo(before.camZoom, 2);
   expect(errors).toEqual([]);
 });

@@ -13,3 +13,13 @@ export function onlineRoute(): ScreenFactory {
     (a) => { a.unmountQuickMatch(); },
   );
 }
+
+/** `?lobbyDemo=1` (dev and test builds only, main.ts): the Online route shows the open-games panel with canned rows and no network. */
+export function lobbyDemoRoute(): ScreenFactory {
+  return lazyScreen(
+    () => import('./online-lobby-demo'),
+    'Online',
+    (a, c) => { a.mountLobbyDemo(c); },
+    (a) => { a.unmountLobbyDemo(); },
+  );
+}

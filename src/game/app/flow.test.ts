@@ -36,6 +36,13 @@ describe('app flow mapping', () => {
     const o = toOutcome(ui, { garrison }, { winner: 0, activeSlot: 1, capturedIndices: [0] });
     expect(o).toEqual({ winner: 0, practice: true, activeIndex: 0, capturedIndices: [0] });
   });
+
+  it('gives a drawn tour battle to the CPU but keeps a drawn practice match', () => {
+    const garrison = [hero('a', 'Curomo', 9), hero('b', 'Eternal Void', 5)];
+    const draw = { winner: -1, activeSlot: 0, capturedIndices: [] };
+    expect(toOutcome({ ...ui, mode: 'battle' }, { garrison }, draw).winner).toBe(1);
+    expect(toOutcome({ ...ui, mode: 'practice' }, { garrison }, draw).winner).toBe(-1);
+  });
 });
 
 describe('listener counting', () => {

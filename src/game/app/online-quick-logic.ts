@@ -1,3 +1,4 @@
+import { ERR_BUSY } from '../net/ws/relay-errors';
 import type { MatchSetup } from '@core/index';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { MatchReporter } from '../net/ws/match-report';
@@ -17,9 +18,9 @@ export type MatchEvent = Extract<OnlineEvent, { t: 'match' }>;
 export const TICK_MS = 50;
 export const LINK_MS = 1000;
 
-export type PeerEvent = Extract<OnlineEvent, { t: 'peer' }>;
-export type ReconnectedEvent = Extract<OnlineEvent, { t: 'reconnected' }>;
-export type ErrorEvent = Extract<OnlineEvent, { t: 'error' }>;
+type PeerEvent = Extract<OnlineEvent, { t: 'peer' }>;
+type ReconnectedEvent = Extract<OnlineEvent, { t: 'reconnected' }>;
+type ErrorEvent = Extract<OnlineEvent, { t: 'error' }>;
 
 /** What a `peer` frame does to the screen: nothing, the opponent is away, is back, or has left for good. */
 export function peerAction(e: PeerEvent, current: MatchEvent | undefined, state: QuickState, stoppedMatch: number): 'ignore' | 'away' | 'back' | 'left' {
@@ -38,7 +39,7 @@ export function reconnectAction(e: ReconnectedEvent, state: QuickState, hasMatch
 
 /** Whether an `error` frame is surfaced: a duplicate-queue answer after the queue was confirmed, or any error mid-match, is not. */
 export function errorShown(e: ErrorEvent, state: QuickState, queueConfirmed: boolean): boolean {
-  if (e.failure.kind === 'server' && e.failure.code === 5 && queueConfirmed) return false;
+  if (e.failure.kind === 'server' && e.failure.code === ERR_BUSY && queueConfirmed) return false;
   return state !== 'playing';
 }
 

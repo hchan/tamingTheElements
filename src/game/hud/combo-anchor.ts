@@ -1,5 +1,6 @@
 import { COMBO_POP_SCALE, NUMBER_FAN, NUMBER_MARGIN, NUMBER_RISE_PX, NUMBER_TOP, clampNumber, type HudRect } from './arcade-hud';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
+import { lerp } from '../views/character-view-parts';
 import { drop, easeToward, lift, overlap, overlapsAny, slide } from './avoid-rects';
 
 export { drop, lift, overlap, overlapsAny, slide };
@@ -24,13 +25,13 @@ const COMBO_SLIDE_EXTRA = 40;
 /** Damage-number lane: horizontal and upward fan reach (from NUMBER_FAN, in HUD px at s = 1) and half the width of one number. */
 export const COMBO_FAN_X = Math.max(...NUMBER_FAN.map(([x]) => Math.abs(x)));
 export const COMBO_FAN_UP = Math.max(...NUMBER_FAN.map(([, y]) => Math.abs(y)));
-export const NUMBER_HALF_W = 35;
+const NUMBER_HALF_W = 35;
 /** The tallest number is at least this high (the 38 px hit size). */
 export const NUMBER_H_MIN = 38;
 /** Gap (px) kept under a status chip or label. */
-export const COMBO_CEIL_PAD = 4;
-export const COMBO_SETTLE_PX = 0.5;
-export const COMBO_EASE_TAU_MS = 35;
+const COMBO_CEIL_PAD = 4;
+const COMBO_SETTLE_PX = 0.5;
+const COMBO_EASE_TAU_MS = 35;
 export const COMBO_POP_MAX = 1 + COMBO_POP_SCALE;
 /** Lowest a counter's bottom may sit above the frame bottom (the action bar), as `clampNumber` has it. */
 const BOTTOM_INSET = 88;
@@ -39,13 +40,11 @@ const BOTTOM_INSET = 88;
 export const comboMode = (anchored: boolean): 'anchored' | 'band' =>
   anchored ? 'anchored' : 'band';
 
-export interface VictimAnchor {
+interface VictimAnchor {
   headX: number;
   headY: number;
   laneX: number;
 }
-
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /**
  * The victim's drawn head in WORLD px: `headX`/`headY` are the top centre of the visual box (the same box `character-view` draws),
@@ -225,13 +224,14 @@ export function placeCombo(st: PlaceState, i: PlaceInput, lane: HudRect, out: Pl
     found = true;
     return true;
   };
-  const withCeil = (cx: number, b: number): number => Math.max(b, ceilAt(cx) + h);
+  // A counter pushed down to the ceiling keeps room for the milestone pop (scaled about its bottom), or popMax would sit at 1.
+  const withCeil = (cx: number, b: number): number => Math.max(b, ceilAt(cx) + h * COMBO_POP_MAX);
   const keep = !fresh && (i.reduced ? take(i.headX + st.dx, i.b0 + st.dy) : false);
   if (!keep && !((natural && (fresh || st.clearMs >= COMBO_CLEAR_MS)) && take(i.headX, i.b0)) && !(!fresh && take(i.headX + st.tx, i.b0 + st.ty))) {
     // Lift above what it overlaps, then keep under the ceiling.
     const lifted = withCeil(i.headX, lift(i.headX, i.b0, halfW, h, i.obstacles, i.count, COMBO_GAP));
     if (!take(i.headX, lifted)) {
-      const slid = slide(i.headX, withCeil(i.headX, i.b0), halfW, h, i.obstacles, i.count, COMBO_GAP, xLo, xHi, maxSlide, centre, i.headX);
+      const slid = slide(i.headX, withCeil(i.headX, i.b0), halfW * COMBO_POP_MAX /* clear by the popped half-width, or obstacleCap drops popMax to 1 */, h, i.obstacles, i.count, COMBO_GAP, xLo, xHi, maxSlide, centre, i.headX);
       const sb = withCeil(slid, lift(slid, withCeil(slid, i.b0), halfW, h, i.obstacles, i.count, COMBO_GAP));
       if (!take(slid, sb)) {
         const dropped = drop(i.headX, i.b0, halfW, h, i.obstacles, i.count, COMBO_GAP, i.b0);

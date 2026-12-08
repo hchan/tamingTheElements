@@ -14,7 +14,6 @@ import {
   characterId,
   collectCommands,
   createMatch,
-  createRenderView,
   decodeFlags,
   playReplay,
   step,
@@ -22,8 +21,8 @@ import {
   type ReplayFile,
 } from '@core/index';
 import { ARCADE_RACES, DEFAULT_PICK, parsePick, type ArcadePick } from './arcade-pick';
-import { heroLife } from '../../ui/screens/arcade-versus';
-import { arcadeEnemy, arcadeLaunch, arcadeSetup, enemyPartner, enemyPartners, heroesOf, type ArcadeResult } from './arcade-setup';
+import { heroLife } from '@ui/screens/arcade-versus';
+import { arcadeEnemy, arcadeLaunch, arcadeSetup, type ArcadeResult } from './arcade-setup';
 
 const pick: ArcadePick = { player: characterId('sindarosa'), enemy: characterId('pax'), level: 'normal' };
 
@@ -31,6 +30,20 @@ describe('Arcade setup crowd-control flag', () => {
   it('is off by default and on when asked, always Arcade', () => {
     expect(arcadeSetup(pick, 1).flags).toMatchObject({ rulesetArcade: true, withCrowdControl: false });
     expect(arcadeSetup(pick, 1, true).flags).toMatchObject({ rulesetArcade: true, withCrowdControl: true });
+  });
+});
+
+describe('Arcade Versus handicap', () => {
+  it('maps the pick to setup.difficulty and scales Player 1 life in the sim', () => {
+    expect(arcadeSetup(pick, 1).difficulty).toBe(1);
+    expect(parsePick({ player: 'sindarosa', enemy: 'pax', level: 'normal', handicap: 'bogus' }).handicap).toBeUndefined();
+    const up = parsePick({ player: 'sindarosa', enemy: 'pax', level: 'normal', handicap: 'player-up' });
+    const down = parsePick({ player: 'sindarosa', enemy: 'pax', level: 'normal', handicap: 'enemy-up' });
+    expect(arcadeSetup(up, 1).difficulty).toBeLessThan(1);
+    expect(arcadeSetup(down, 1).difficulty).toBeGreaterThan(1);
+    const hp = (p: ArcadePick): number => createMatch(arcadeSetup(p, 1)).state.hp[0] ?? 0;
+    expect(hp(up)).toBeGreaterThan(hp(pick));
+    expect(hp(down)).toBeLessThan(hp(pick));
   });
 });
 
@@ -188,136 +201,6 @@ describe('Arcade launch: the result and the only thing it may store', () => {
     run(true);
     run(false);
     expect(touched).toEqual([]);
-  });
-});
-
-describe('Arcade 2v2 tag team (WP-arcade-tag-view)', () => {
-  const duo: ArcadePick = { ...pick, partner: characterId('fiara'), enemy: characterId('lavax') };
-
-  it('parses the team size and a partner distinct from the lead (1v1 when the size is not 2)', () => {
-    const base = { player: 'echo', enemy: 'lavax', level: 'easy' };
-    expect(parsePick({ ...base, size: '2', partner: 'pax' })).toEqual({ ...base, partner: 'pax' });
-    expect(parsePick({ ...base, size: '1', partner: 'pax' })).toEqual(base);
-    expect(parsePick(base)).toEqual(base);
-    // Unknown or equal to the lead: Pax, or the first other race when the lead is Pax.
-    expect(parsePick({ ...base, size: '2', partner: 'nope' }).partner).toBe('pax');
-    expect(parsePick({ ...base, size: '2', partner: 'echo' }).partner).toBe('pax');
-    const pax = parsePick({ ...base, player: 'pax', size: '2', partner: 'pax' });
-    expect(pax.partner).toBe(ARCADE_RACES.find((r) => r !== 'pax'));
-  });
-
-  it('builds two heroes a side; the AI partner comes from the seed and never repeats a picked race', () => {
-    const s = arcadeSetup(duo, 7);
-    expect(s.p1).toEqual([{ character: 'sindarosa', xp: 0 }, { character: 'fiara', xp: 0 }]);
-    expect(s.p2[0]).toEqual({ character: 'lavax', xp: 0 });
-    expect(s.p2[1]).toEqual({ character: enemyPartner(duo, 7), xp: 0 });
-    const partners = new Set<string>();
-    for (let seed = 0; seed < 40; seed++) {
-      const p = enemyPartner(duo, seed);
-      expect(['sindarosa', 'fiara', 'lavax']).not.toContain(p);
-      expect(ARCADE_RACES).toContain(p);
-      expect(enemyPartner(duo, seed)).toBe(p);
-      partners.add(p);
-    }
-    expect(partners.size).toBe(ARCADE_RACES.length - 3);
-    expect(arcadeSetup(pick, 7).p2).toHaveLength(1);
-  });
-
-  it('the AI plays whichever of its heroes is in: a 2v2 match runs to its end, with tags or KO entrances on the way', () => {
-    const setup = arcadeSetup(duo, 11);
-    const world = createMatch(setup);
-    const agents: [Agent, Agent] = [new RandomBot('p1'), arcadeEnemy(duo, setup)];
-    const tagIns: number[] = [];
-    let after = 0;
-    let ended = false;
-    for (let t = 0; t < 40_000 && !ended; t++) {
-      const c = collectCommands(world, agents);
-      if (tagIns.includes(1) && c[1] !== 0) after++;
-      for (const e of step(world, c)) {
-        if (e.kind === SimEventKind.tagIn) tagIns.push(e['team'] ?? -1);
-        if (e.kind === SimEventKind.matchEnded) ended = true;
-      }
-    }
-    expect(ended).toBe(true);
-    expect(tagIns.length).toBeGreaterThan(0);
-    if (tagIns.includes(1)) expect(after).toBeGreaterThan(0);
-  });
-
-  it("saves and loads both heroes' AI memory (the team agent round-trips)", () => {
-    const setup = arcadeSetup(duo, 3);
-    const a = arcadeEnemy(duo, setup);
-    const saved = a.save();
-    expect(Array.isArray(saved)).toBe(true);
-    const b = arcadeEnemy(duo, setup);
-    b.load(saved);
-    expect(b.save()).toEqual(saved);
-  });
-
-  it("reads every hero's HP per cent (0 when knocked out) off the render view, in roster order", () => {
-    const setup = arcadeSetup(duo, 5);
-    const world = createMatch(setup);
-    const s = world.state;
-    const max = s.maxHp[1] ?? 1;
-    const hp = Math.round(max * 0.42);
-    s.hp[1] = hp;
-    s.hp[3] = 0;
-    expect(heroesOf(createRenderView(world), setup)).toEqual([
-      { team: 0, race: 'sindarosa', pct: 100 },
-      { team: 0, race: 'fiara', pct: Math.ceil((hp * 100) / max) },
-      { team: 1, race: 'lavax', pct: 100 },
-      { team: 1, race: enemyPartner(duo, 5), pct: 0 },
-    ]);
-  });
-});
-
-describe('Arcade 3v3 tag team (WP-arcade-3v3)', () => {
-  const trio: ArcadePick = { ...pick, partner: characterId('fiara'), partner2: characterId('curomo'), enemy: characterId('lavax') };
-
-  it('parses size 3 into two partners, distinct from each other and from the lead', () => {
-    const base = { player: 'echo', enemy: 'lavax', level: 'easy' };
-    expect(parsePick({ ...base, size: '3', partner: 'pax', partner2: 'fiara' })).toEqual({ ...base, partner: 'pax', partner2: 'fiara' });
-    expect(parsePick({ ...base, size: '2', partner: 'pax', partner2: 'fiara' })).toEqual({ ...base, partner: 'pax' });
-    // Unknown, or already on the team: Curomo, or the first race not yet on it.
-    expect(parsePick({ ...base, size: '3', partner: 'pax', partner2: 'nope' }).partner2).toBe('curomo');
-    expect(parsePick({ ...base, size: '3', partner: 'pax', partner2: 'pax' }).partner2).toBe('curomo');
-    const taken = parsePick({ ...base, player: 'curomo', size: '3', partner: 'pax', partner2: 'curomo' });
-    expect(taken.partner2).toBe(ARCADE_RACES.find((r) => r !== 'curomo' && r !== 'pax'));
-  });
-
-  it('builds three heroes a side; the AI partners come from the seed, distinct, never a picked race; 2v2 is unchanged', () => {
-    const s = arcadeSetup(trio, 7);
-    expect(s.p1.map((m) => m.character)).toEqual(['sindarosa', 'fiara', 'curomo']);
-    expect(s.p2.map((m) => m.character)).toEqual(['lavax', ...enemyPartners(trio, 7)]);
-    const seen = new Set<string>();
-    for (let seed = 0; seed < 4000; seed += 37) {
-      const [a, b] = enemyPartners(trio, seed);
-      expect(a).not.toBe(b);
-      for (const r of [a, b]) {
-        expect(['sindarosa', 'fiara', 'curomo', 'lavax']).not.toContain(r);
-        expect(ARCADE_RACES).toContain(r);
-      }
-      seen.add(`${String(a)}/${String(b)}`);
-    }
-    expect(seen.size).toBeGreaterThan(10);
-    const duo: ArcadePick = { ...pick, partner: characterId('fiara') };
-    expect(enemyPartners(duo, 9)).toEqual([enemyPartner(duo, 9)]);
-    expect(enemyPartners(pick, 9)).toEqual([]);
-  });
-
-  it('a 3v3 match against the AI runs to its end', () => {
-    const setup = arcadeSetup(trio, 11);
-    const world = createMatch(setup);
-    const agents: [Agent, Agent] = [new RandomBot('p1'), arcadeEnemy(trio, setup)];
-    const tagIns: number[] = [];
-    let ended = false;
-    for (let t = 0; t < 60_000 && !ended; t++) {
-      for (const e of step(world, collectCommands(world, agents))) {
-        if (e.kind === SimEventKind.tagIn) tagIns.push(e['to'] ?? -1);
-        if (e.kind === SimEventKind.matchEnded) ended = true;
-      }
-    }
-    expect(ended).toBe(true);
-    expect(tagIns.length).toBeGreaterThan(0);
   });
 });
 

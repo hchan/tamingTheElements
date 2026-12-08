@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ARCADE_SNAG_SLOT, CHARACTERS, ROSTER_24_CHARACTERS, characterId, isLegacyCharacter, isReleased } from '@core/index';
 import { DEFAULT_BINDINGS, rebind } from '../../game/platform/input/bindings';
+import { FORBIDDEN_WORDS_RE as BANNED } from '../forbidden-words-testkit';
 import { ABILITY_LESSONS, SNAG_LESSON, lessonsFor, promptFor } from './ability-lessons';
 
 /** The legacy 14 plus RELEASED_ROSTER24 (src/core/data/release.ts). */
 const RELEASED = CHARACTERS.filter((c) => isLegacyCharacter(c.id) || isReleased(c.id));
-const BANNED = /\b(classic|arcade|ruleset|capture)\b/i;
 
 describe('ability lessons', () => {
   it('covers every ability of every released hero', () => {
@@ -14,7 +14,7 @@ describe('ability lessons', () => {
       const lessons = lessonsFor(c.id);
       expect(lessons).toHaveLength(c.abilities.length);
       for (const l of lessons) {
-        expect(l, c.id).toBeDefined();
+        expect(typeof l?.line, c.id).toBe('string');
         expect(l?.line.length, c.id).toBeGreaterThan(0);
         expect(l?.tip.length, c.id).toBeGreaterThan(0);
       }
@@ -97,8 +97,15 @@ describe('ability lessons', () => {
     for (const c of ROSTER_24_CHARACTERS) for (const a of c.abilities) expect(ABILITY_LESSONS.has(a), `${c.id} ${a}`).toBe(true);
   });
 
+  it('carries an optional counter on some lessons, never empty', () => {
+    const withCounter = [...ABILITY_LESSONS.values()].filter((l) => l.counter !== undefined);
+    expect(withCounter.map((l) => l.abilityId)).toEqual(expect.arrayContaining(['fireball', 'forge-gore']));
+    for (const l of withCounter) expect(l.counter?.length ?? 0).toBeGreaterThan(10);
+    expect(ABILITY_LESSONS.get('ice-shock')).not.toHaveProperty('counter');
+  });
+
   it('never uses the retired words', () => {
-    for (const l of [...ABILITY_LESSONS.values(), SNAG_LESSON]) expect(`${l.line} ${l.tip}`).not.toMatch(BANNED);
+    for (const l of [...ABILITY_LESSONS.values(), SNAG_LESSON]) expect(`${l.line} ${l.tip} ${l.counter ?? ''}`).not.toMatch(BANNED);
   });
 });
 

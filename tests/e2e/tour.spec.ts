@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, characters, collectErrors } from './parity/helpers';
+import { START, characters, collectErrors } from './parity/helpers';
+import { waitFor, waitForArena } from './support/wait';
 
 // World Tour shell (WP-tour-shell, FUN-DESIGN 2.18): pick three heroes, the "Stage 1 of 9" card, a best-of-3 Arcade fight won by
 // knocking out the foes twice (manual stepping, no waiting), then the Stage 2 card; the run is saved in its own key and offered
@@ -38,14 +39,14 @@ test('World Tour: pick a team, fight stage 1 to a win, land on the stage 2 card,
   await expect(page.locator('#tourPins li[data-state="locked"]')).toHaveCount(8);
   await expect(page.locator('#tourPins li[data-state="locked"]').first()).toHaveAttribute('aria-label', /Locked/);
   // One cue per locked tile: the word (a CSS badge since QA r39), not also a padlock icon (qa-r16). The stylesheet is a lazy chunk, so poll.
-  await expect.poll(() => page.evaluate(`getComputedStyle(document.querySelector('#tourPins li[data-state="locked"]'), '::after').content`)).toMatch(/^"Locked"/);
+  await expect.poll(() => page.evaluate(`getComputedStyle(document.querySelector('#tourPins li[data-state="locked"]'), '::after').content`), { message: 'locked pin shows the Locked badge' }).toMatch(/^"Locked"/);
   expect(await page.evaluate<string | null>(`localStorage.getItem('${KEY}')`)).toContain('"stage":0');
 
   await page.getByRole('button', { name: 'Fight' }).click();
   // The versus splash shows first; this run lets it auto-advance (1.2 s) into the match.
   // One atomic read: the splash is gone after 1.2 s, so separate polling assertions could straddle its removal under load.
-  await page.waitForFunction(`(() => { const t = document.querySelector('#tourSplash')?.textContent ?? ''; return t.includes('Stage 1 of 9') && t.includes('You: Fiara (fire)') && t.includes('Opponent:'); })()`, undefined, { timeout: 1_000 });
-  await page.waitForFunction(ARENA_READY);
+  await waitFor(page, 'versus splash names stage 1, Fiara and an opponent', `(() => { const t = document.querySelector('#tourSplash')?.textContent ?? ''; return t.includes('Stage 1 of 9') && t.includes('You: Fiara (fire)') && t.includes('Opponent:'); })()`, { timeout: 1_000 });
+  await waitForArena(page);
   await expect(page.locator('#tourSplash')).toHaveCount(0);
   await step(page, INTRO);
   await winRound(page);
@@ -76,7 +77,7 @@ test('World Tour: the versus splash is skipped by Enter and by a click', async (
   await page.getByRole('button', { name: 'Fight' }).click();
   await expect(page.locator('#tourSplash svg')).toHaveCount(2);
   await page.keyboard.press('Enter');
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await expect(page.locator('#tourSplash')).toHaveCount(0);
 
   // Leaving mid-splash never starts a battle; a click skips it.
@@ -85,7 +86,7 @@ test('World Tour: the versus splash is skipped by Enter and by a click', async (
   await page.getByRole('button', { name: 'Resume' }).click();
   await page.getByRole('button', { name: 'Fight' }).click();
   await page.locator('#tourSplash').click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.settled()`);
   expect(errors).toEqual([]);
 });
@@ -105,7 +106,7 @@ test('World Tour: Controls on the stage card once, a team splash, no first-run c
   expect(new Set(rendering)).toEqual(new Set(['auto']));
   await expect(page.locator('#tourSplash svg')).toHaveCount(2);
   await page.keyboard.press('Enter');
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await expect(page.locator('#tourHudStage')).toHaveText(/Stage 1 of 9\s*3 continues left/);
   await step(page, 400);
   await expect(page.locator('#firstRunHint')).toHaveCount(0);
@@ -126,7 +127,7 @@ test('World Tour: reduced motion skips the splash', async ({ page }) => {
   await page.getByRole('button', { name: 'Fight' }).click();
   // The splash never shows under reduced motion; arena load time under SwiftShader varies, so the wait is generous.
   await expect(page.locator('#tourSplash')).toHaveCount(0);
-  await page.waitForFunction(ARENA_READY, undefined, { timeout: 10_000 });
+  await waitForArena(page, { timeout: 10_000 });
   await expect(page.locator('#tourSplash')).toHaveCount(0);
 });
 

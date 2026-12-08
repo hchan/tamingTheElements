@@ -1,3 +1,4 @@
+import { clamp01 } from '../views/pose-math';
 import type { RenderView } from '@core/index';
 import { StatusId } from '@core/index';
 import { HUD_HEIGHT, mainBar } from './bars';
@@ -11,9 +12,9 @@ export const HC_FRIENDLY_COLOR = 0x56b4e9;
 export const HC_HOSTILE_COLOR = 0xd55e00;
 
 /** Friendly buffs draw a plus, hostile debuffs a cross, so the two differ by shape and not only by colour. */
-export type BuffGlyph = 'plus' | 'cross';
+type BuffGlyph = 'plus' | 'cross';
 
-export interface BuffSlot {
+interface BuffSlot {
   readonly statusId: number;
   /** 0..1 of the status duration already elapsed (legacy `percentFinishedCD`). */
   readonly elapsed: number;
@@ -29,18 +30,21 @@ export function buffColor(hostile: boolean, highContrast: boolean): number {
   return hostile ? HOSTILE_COLOR : FRIENDLY_COLOR;
 }
 
-/** Tornado, Ice Blast and the tidal slow debuffs are hostile (red), the self buffs friendly (green). */
+/** Hostile statuses (red chips): the debuffs and damage over time; the self buffs are friendly (green). */
+export const HOSTILE_STATUS: ReadonlySet<number> = new Set([
+  StatusId.tornado, StatusId.iceBlast, StatusId.superSlow, StatusId.dazed, StatusId.iced, StatusId.downed, StatusId.silenced,
+  StatusId.burning, StatusId.venom, StatusId.wound,
+]);
+
 export function isHostile(statusId: number): boolean {
-  return statusId === StatusId.tornado || statusId === StatusId.iceBlast || statusId === StatusId.superSlow ||
-    statusId === StatusId.dazed || statusId === StatusId.iced || statusId === StatusId.downed || statusId === StatusId.silenced ||
-    statusId === StatusId.burning || statusId === StatusId.venom;
+  return HOSTILE_STATUS.has(statusId);
 }
 
 /** Remaining-time fraction state for one status; tick-based so pause freezes it. */
 export function elapsedFraction(tick: number, startTick: number, expireTick: number): number {
   const duration = expireTick - startTick;
   if (duration <= 0) return 1;
-  return Math.min(1, Math.max(0, (tick - startTick) / duration));
+  return clamp01((tick - startTick) / duration);
 }
 
 /** Buff slots left to right below the health bar, one per active status. */

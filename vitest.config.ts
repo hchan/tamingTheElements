@@ -65,7 +65,7 @@ export default defineConfig({
       {
         // DOM unit tests for src/ui and src/game (menus, pause dialog, touch controls): happy-dom, `*.dom.test.ts` next to the code.
         resolve: { alias },
-        test: { name: 'dom', environment: 'happy-dom', testTimeout: TEST_TIMEOUT_MS, hookTimeout: TEST_TIMEOUT_MS, include: ['src/**/*.dom.test.ts'] },
+        test: { name: 'dom', environment: 'happy-dom', setupFiles: ['tests/setup/dom-no-network.ts'], testTimeout: TEST_TIMEOUT_MS, hookTimeout: TEST_TIMEOUT_MS, include: ['src/**/*.dom.test.ts'] },
       },
       {
         resolve: { alias },
@@ -85,7 +85,7 @@ export default defineConfig({
       },
       {
         resolve: { alias },
-        test: { name: 'repo', environment: 'node', testTimeout: TEST_TIMEOUT_MS, hookTimeout: TEST_TIMEOUT_MS, include: ['tests/{repo,lint}/**/*.test.ts'] },
+        test: { name: 'repo', environment: 'node', setupFiles: ['tests/setup/clean-git-env.ts'], globalSetup: ['tests/setup/global-tracked-guard.ts'], testTimeout: TEST_TIMEOUT_MS, hookTimeout: TEST_TIMEOUT_MS, include: ['tests/{repo,lint,sim}/**/*.test.ts'] },
       },
       {
         resolve: { alias },

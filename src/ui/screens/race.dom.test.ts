@@ -6,7 +6,7 @@ import { findRace, raceRows, raceScreen } from './race';
 describe('findRace', () => {
   it('finds a race by id and returns undefined for null or an unknown slug', () => {
     const first = CHARACTERS[0];
-    expect(first).toBeDefined();
+    expect(first?.id).toEqual(expect.any(String));
     expect(findRace(first?.id ?? null)).toBe(first);
     expect(findRace(null)).toBeUndefined();
     expect(findRace('nope')).toBeUndefined();
@@ -63,5 +63,14 @@ describe('raceScreen', () => {
     expect(ths).toHaveLength(raceRows(ch).length);
     s.unmount();
     expect(host.children).toHaveLength(0);
+  });
+
+  it('the race page and its Back link carry the race element (confirm sound follows it)', () => {
+    for (const ch of CHARACTERS) {
+      const host = document.createElement('div');
+      raceScreen(ch.id).mount(host);
+      expect(host.querySelector('.menuPage')?.getAttribute('data-element')).toBe(ch.element);
+      expect(host.querySelector('a.menuLink')?.getAttribute('data-element')).toBe(ch.element);
+    }
   });
 });

@@ -174,6 +174,17 @@ describe('pc-remote', () => {
     expect(st).toMatchObject({ state: 'done', rc: 0, result: 'ok' });
   });
 
+  it('foreground run appends to output.log (tee must not truncate lines the job already wrote)', async () => {
+    process.env['FAKE_PID1_AGE'] = '30';
+    const dir = makeJob(LINES(2, '{"state":"done","rc":0,"result":"ok"}', 0));
+    await submit(remote, 'id-6b', dir);
+    const log = join(home, 'tte-offload/jobs/id-6b/out/output.log');
+    mkdirSync(join(home, 'tte-offload/jobs/id-6b/out'), { recursive: true });
+    writeFileSync(log, 'early\n'); // a job write that lands before tee opens the file
+    await follow(remote, 'id-6b', sink(), quiet);
+    expect(readFileSync(log, 'utf8')).toBe('early\n' + expected(2));
+  });
+
   it('maps unreachable hosts: ping false, submit 94, follow gives up with 255', async () => {
     expect(await ping(remote)).toBe(true);
     await jobs(remote); // primes the uploaded-helper cache

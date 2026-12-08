@@ -1,14 +1,16 @@
-import { migrate, newEmptyState, type SaveV1 } from '@core/menu-index';
+import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import {
   BACKUP_KEY,
   SAVE_KEY,
+  errorMessage,
+  isRecord,
   type Result,
   type SaveStore,
   type StorageAdapter,
 } from './save-store';
 
-/** Browser localStorage as an adapter, or undefined when unavailable (e.g. blocked by privacy settings). */
-export function browserStorage(): StorageAdapter | undefined {
+/** globalThis.localStorage, or undefined when reading it throws (blocked storage, private mode). The one copy of this guard. */
+export function safeLocalStorage(): Storage | undefined {
   try {
     return globalThis.localStorage;
   } catch {
@@ -16,15 +18,27 @@ export function browserStorage(): StorageAdapter | undefined {
   }
 }
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+/** Parsed JSON under `key`, or undefined when there is no store, no key, getItem throws or the text is not JSON (a stored `null` stays null). */
+export function readStoredJson(store: Pick<Storage, 'getItem'> | undefined, key: string): unknown {
+  try {
+    const raw = store?.getItem(key);
+    if (raw === null || raw === undefined) return undefined;
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Browser localStorage as an adapter, or undefined when unavailable (e.g. blocked by privacy settings). */
+export function browserStorage(): StorageAdapter | undefined {
+  return safeLocalStorage();
 }
 
 function parse(text: string): Result<unknown> {
   try {
     return { ok: true, value: JSON.parse(text) as unknown };
   } catch (e) {
-    return { ok: false, error: { kind: 'corrupt', message: message(e) } };
+    return { ok: false, error: { kind: 'corrupt', message: errorMessage(e) } };
   }
 }
 
@@ -32,23 +46,23 @@ function guarded<T>(fn: () => Result<T>): Promise<Result<T>> {
   try {
     return Promise.resolve(fn());
   } catch (e) {
-    return Promise.resolve({ ok: false, error: { kind: 'storage', message: message(e) } });
+    return Promise.resolve({ ok: false, error: { kind: 'storage', message: errorMessage(e) } });
   }
 }
 
 function isLegacy(raw: unknown): boolean {
-  return typeof raw === 'object' && raw !== null && !Array.isArray(raw) && !('schemaVersion' in raw);
+  return isRecord(raw) && !('schemaVersion' in raw);
 }
 
 export function createLocalSaveStore(storage: StorageAdapter, now: () => number): SaveStore {
-  const write = (state: SaveV1): SaveV1 => {
+  const write = (state: SaveV2): SaveV2 => {
     const stamped = { ...state, savedAt: now() };
     storage.setItem(SAVE_KEY, JSON.stringify(stamped));
     return stamped;
   };
 
   /** Migrate raw JSON text and write v1 back; a legacy (v0) save is first backed up once. */
-  const ingest = (text: string, backup: boolean): Result<SaveV1> => {
+  const ingest = (text: string, backup: boolean): Result<SaveV2> => {
     const parsed = parse(text);
     if (!parsed.ok) return parsed;
     const m = migrate(parsed.value);
@@ -60,7 +74,7 @@ export function createLocalSaveStore(storage: StorageAdapter, now: () => number)
   };
 
   /** Current stored save migrated in memory (no writes). */
-  const peek = (): Result<SaveV1> => {
+  const peek = (): Result<SaveV2> => {
     const text = storage.getItem(SAVE_KEY);
     if (text === null) return { ok: true, value: newEmptyState() };
     const parsed = parse(text);

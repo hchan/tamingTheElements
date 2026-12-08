@@ -1,4 +1,4 @@
-import type { SaveError, SaveV1 } from '@core/menu-index';
+import type { SaveError, SaveV2 } from '@core/menu-index';
 
 export const SAVE_KEY = 'Taming the Elements';
 export const BACKUP_KEY = 'Taming the Elements.v0.bak';
@@ -16,14 +16,24 @@ export interface StorageAdapter {
 
 export interface SaveStore {
   /** Reads, migrates (backing up raw v0 once) and writes back v1. No save gives a fresh empty state. */
-  load(): Promise<Result<SaveV1>>;
+  load(): Promise<Result<SaveV2>>;
   /** Stamps `savedAt` from the injected clock and persists. */
-  save(state: SaveV1): Promise<Result<SaveV1>>;
+  save(state: SaveV2): Promise<Result<SaveV2>>;
   clear(): Promise<void>;
   /** The current save as pretty JSON, for download. */
   exportJson(): Promise<Result<string>>;
   /** Parses, migrates and persists a save from JSON text. */
-  importJson(text: string): Promise<Result<SaveV1>>;
+  importJson(text: string): Promise<Result<SaveV2>>;
+}
+
+/** True for a plain object (not null, not an array). */
+export function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** The message of an Error, else the value as a string. */
+export function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
 }
 
 /** In-memory adapter for tests and non-browser contexts. */

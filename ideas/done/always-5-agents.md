@@ -1,6 +1,7 @@
 ---
 status: done
 added: 2026-11-27
+sim: no (tools/ci, .claude) | size: small | blocked-by: S11 canary PC setup
 ---
 
 # Always 5 agents: optimistic CI, PC gate, red-main fixer

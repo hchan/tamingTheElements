@@ -1,0 +1,91 @@
+/* Help screen polish (help-screen-visual-defects, 2026-11-29). Last in the cascade so it beats help.css and the partials at equal specificity. */
+@media (min-width: 521px) and (min-height: 501px) {
+  #menu .helpHead {
+    margin-bottom: 0.8em;
+  }
+  #menu .helpIntro {
+    margin: 0.6em 0 1em;
+    line-height: 1.4;
+  }
+  #menu .helpJump {
+    row-gap: 0.5em;
+    margin-bottom: 1.2em;
+  }
+  #menu .helpJumpLabel {
+    margin-bottom: 0.1em;
+  }
+  /* Even grid (help-jump-chips-grid): the label takes its own full row, the six chips sit in 3 equal columns x 2 rows at every desktop width. */
+  #menu .helpJump.helpJumpGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #menu .helpJump.helpJumpGrid > .helpJumpLabel {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  /* The jump row holds six chips and the page-link row seven (Back-to-top aside): seven equal columns on the links row ends the lone "About" third row. */
+  #menu ul.helpLinks {
+    grid-template-columns: repeat(7, 1fr);
+  }
+  #menu .helpLessons .helpSteps {
+    column-gap: 3em;
+  }
+}
+/* Seven nowrap chips do not fit one row at 800 px (a chip overflowed 3 px left of the viewport): 4 + 3 below 1000 px. */
+@media (min-width: 521px) and (max-width: 999px) and (min-height: 501px) {
+  #menu ul.helpLinks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+#menu a.helpBackTop {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0.4em 1.1em;
+  color: #f4f0ff;
+  background: #3a3470;
+  border: 1px solid #cfc6f0;
+  border-radius: 999px;
+  text-decoration: none;
+}
+#menu a.helpBackTop:hover,
+#menu a.helpBackTop:focus-visible {
+  background: #4a42a0;
+  outline: 2px solid #ffd678;
+  outline-offset: 2px;
+}
+/* Opaque enough that the art never shows through the text. */
+#menu .helpPanel,
+#menu .helpControls {
+  background: rgba(26, 22, 66, 0.96);
+}
+/* Theme font on every body list, and aligned columns (first item sat 4 px high; items never split across columns). */
+#menu .helpPanel,
+#menu .helpControls,
+#menu .helpPanel li,
+#menu .helpPanel p {
+  font-family: var(--default-font);
+}
+#menu .helpLessons .helpSteps {
+  margin-top: 0;
+}
+#menu .helpLessons .helpSteps li,
+#menu .helpLessons .helpSteps li:first-child,
+#menu .helpLessons .helpSteps li:nth-child(n) {
+  break-inside: avoid;
+  margin: 0 0 0.3em;
+  padding: 0;
+}
+/* Label for the page-link chips (help-more-help-chip-label); the slim short-window layout drops it. */
+#menu .helpMoreLabel {
+  margin: 0 0 0.4em;
+  text-align: left;
+  color: #fff;
+  font-size: 0.9em;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #menu .helpMoreLabel {
+    display: none;
+  }
+}

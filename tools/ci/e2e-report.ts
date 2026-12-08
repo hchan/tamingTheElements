@@ -22,6 +22,10 @@ export interface RunRow {
   readonly error: string;
   readonly trace: string;
   readonly consoleErrors: readonly string[];
+  /** Up to 5 lines of the first error; falls back to `error` when absent. */
+  readonly errorLines?: readonly string[];
+  /** Screenshot and video paths next to the trace. */
+  readonly artifacts?: readonly string[];
 }
 
 export interface KnownEntry {
@@ -113,6 +117,13 @@ export function stressCommand(row: RunRow): string {
 
 const dur = (ms: number): string => (ms >= 60000 ? `${String(Math.floor(ms / 60000))}m ${String(Math.round((ms % 60000) / 1000))}s` : `${(ms / 1000).toFixed(1)}s`);
 
+const isSmoke = (tags: readonly string[], title: string): boolean => title.includes('@smoke') || tags.some((t) => t.replace(/^@/, '') === 'smoke');
+
+/** One `skipped @smoke: <spec> > <title>` line per skipped test tagged @smoke; skipped non-smoke tests give none. */
+export function skippedSmokeLines(rows: readonly RunRow[]): string[] {
+  return rows.filter((r) => r.outcome === 'skipped' && isSmoke(r.tags, r.title)).map((r) => `skipped @smoke: ${base(r.file)} > ${redact(r.title)}`);
+}
+
 export function renderMarkdown(rows: readonly Classified[], info: RunInfo, v: Verdict): string {
   const out: string[] = [`VERDICT: ${v.line}`, '', '# E2E report', ''];
   out.push('## Run details', '');
@@ -134,12 +145,126 @@ export function renderMarkdown(rows: readonly Classified[], info: RunInfo, v: Ve
     out.push(`- file: ${r.file}${r.line === undefined ? '' : `:${String(r.line)}`}`);
     out.push(`- status: ${c.status}${c.status === 'known' ? ` (${c.matchedIn})` : ''}${c.repeating ? ', failed on every attempt' : ''}${c.unconfirmed ? ', failed once, no retry' : ''} (attempts: ${String(r.attempts)})`);
     out.push(`- last step: ${redact(r.lastStep) || 'none recorded'}`);
-    out.push(`- error: ${redact(stripAnsi(r.error)) || 'none recorded'}`);
+    if (r.errorLines && r.errorLines.length > 1) out.push('- error:', ...r.errorLines.slice(0, 5).map((l) => `  ${redact(stripAnsi(l))}`));
+    else out.push(`- error: ${redact(stripAnsi(r.error)) || 'none recorded'}`);
+    if (r.artifacts && r.artifacts.length > 0) out.push(`- artifacts: ${r.artifacts.map((a) => redact(a)).join(', ')}`);
     out.push(`- trace: ${r.trace ? `${r.trace} (may be missing if the fetch size cap was hit)` : 'none'}`);
     if (r.consoleErrors.length > 0) out.push('- console/page errors:', ...r.consoleErrors.slice(0, 10).map((l) => `  - ${redact(stripAnsi(l))}`));
     out.push(`- stress it: \`${stressCommand(r)}\``);
     out.push(`- what this means: ${meaning(c)}`, '');
   }
+  const skippedSmoke = skippedSmokeLines(rows.map((c) => c.row));
+  if (skippedSmoke.length > 0) out.push(`## Skipped @smoke (${String(skippedSmoke.length)})`, '', ...skippedSmoke, '');
   out.push('"new" means not listed in tools/ci/known-red.json and not named in an open ideas/ file.', '');
+  return out.join('\n');
+}
+
+/** One failed or flaky test, as the end-of-run summary prints it. */
+export interface FailureDetail {
+  readonly file: string;
+  readonly line: number;
+  readonly title: string;
+  /** Up to 5 lines of the first error (ANSI stripped, not yet redacted). */
+  readonly errorLines: readonly string[];
+  readonly consoleErrors: readonly string[];
+  readonly pageErrors: readonly string[];
+  readonly attempts: number;
+  readonly passedOnRetry: boolean;
+  /** Paths of trace, screenshot and video files. */
+  readonly artifacts: readonly string[];
+}
+
+interface JsonAttachment { name?: string; path?: string; body?: string }
+interface JsonResult { status?: string; error?: { message?: string }; attachments?: JsonAttachment[]; stderr?: { text?: string }[] }
+interface JsonTest { status?: string; results?: JsonResult[] }
+interface JsonSpec { title?: string; file?: string; line?: number; tests?: JsonTest[] }
+interface JsonSuite { file?: string; suites?: JsonSuite[]; specs?: JsonSpec[] }
+
+export const ERROR_LINES_MAX = 5;
+const ARTIFACT_NAMES = new Set(['trace', 'screenshot', 'video']);
+
+export const errorLinesOf = (message: string | undefined): string[] =>
+  stripAnsi(message ?? '').split('\n').filter((l) => l.trim() !== '').slice(0, ERROR_LINES_MAX);
+
+/** Pure: failed and flaky tests of a Playwright JSON report (`--reporter=json`). */
+export function failuresFromJson(report: { suites?: JsonSuite[] }): FailureDetail[] {
+  const out: FailureDetail[] = [];
+  const walk = (s: JsonSuite): void => {
+    for (const spec of s.specs ?? []) {
+      for (const t of spec.tests ?? []) {
+        if (t.status !== 'unexpected' && t.status !== 'flaky') continue;
+        const results = t.results ?? [];
+        const bad = results.find((r) => r.status !== 'passed' && r.status !== 'skipped') ?? results[0];
+        const atts = bad?.attachments ?? [];
+        const body = (re: RegExp): string[] =>
+          atts.filter((a) => re.test(a.name ?? '') && a.body).flatMap((a) => (a.body ?? '').split('\n').filter(Boolean));
+        const pageErrors = body(/pageerror/i);
+        const consoleErrors = body(/^console/i);
+        if (consoleErrors.length === 0 && pageErrors.length === 0) {
+          consoleErrors.push(...(bad?.stderr ?? []).map((x) => x.text ?? '').join('').split('\n').filter(Boolean).slice(-10));
+        }
+        out.push({
+          file: spec.file ?? s.file ?? '',
+          line: spec.line ?? 0,
+          title: spec.title ?? '',
+          errorLines: errorLinesOf(bad?.error?.message),
+          consoleErrors,
+          pageErrors,
+          attempts: results.length,
+          passedOnRetry: t.status === 'flaky',
+          artifacts: atts.filter((a) => ARTIFACT_NAMES.has(a.name ?? '') && a.path).map((a) => a.path ?? ''),
+        });
+      }
+    }
+    for (const c of s.suites ?? []) walk(c);
+  };
+  for (const s of report.suites ?? []) walk(s);
+  return out;
+}
+
+/** Pure: `skipped @smoke: <spec> > <title>` lines for skipped tests tagged @smoke in a Playwright JSON report. */
+export function skippedSmokeFromJson(report: { suites?: JsonSuite[] }): string[] {
+  const out: string[] = [];
+  const walk = (s: JsonSuite): void => {
+    for (const spec of s.specs ?? []) {
+      const tags = (spec as { tags?: string[] }).tags ?? [];
+      if (!isSmoke(tags, spec.title ?? '')) continue;
+      for (const t of spec.tests ?? []) {
+        if (t.status === 'skipped') out.push(`skipped @smoke: ${base(spec.file ?? s.file ?? '')} > ${redact(spec.title ?? '')}`);
+      }
+    }
+    for (const c of s.suites ?? []) walk(c);
+  };
+  for (const s of report.suites ?? []) walk(s);
+  return out;
+}
+
+/**
+ * Pure: the end-of-run failure summary. `ranOn` is the router's `e2e ran on:` line; `finished` false means the run ended with no
+ * reporter summary, which is reported as its own cause together with `logTail`.
+ */
+export function renderFailureSummary(
+  details: readonly FailureDetail[],
+  opts: { readonly ranOn?: string; readonly finished?: boolean; readonly logTail?: string; readonly skippedSmoke?: readonly string[] } = {},
+): string {
+  const out: string[] = [];
+  if (opts.finished === false) {
+    out.push('RUN ENDED WITHOUT A REPORTER SUMMARY: the run crashed, timed out or was killed before the reporter finished.');
+    const tail = redact(stripAnsi(opts.logTail ?? '')).trim();
+    out.push(tail ? `log tail:\n${tail.split('\n').slice(-20).map((l) => `  ${l}`).join('\n')}` : 'log tail: none');
+  }
+  const skippedSmoke = opts.skippedSmoke ?? [];
+  out.push(`e2e failures: ${String(details.length + skippedSmoke.length)}${skippedSmoke.length ? ` (${String(skippedSmoke.length)} skipped @smoke)` : ''}`);
+  out.push(...skippedSmoke);
+  for (const d of details) {
+    out.push('', `${d.passedOnRetry ? 'FLAKY' : 'FAILED'} ${d.file}:${String(d.line)} ${redact(d.title)}`);
+    out.push(`  attempts: ${String(d.attempts)}${d.passedOnRetry ? ' (passed on retry)' : d.attempts > 1 ? ' (failed on every attempt)' : ' (no retry)'}`);
+    out.push('  error:', ...(d.errorLines.length ? d.errorLines.slice(0, ERROR_LINES_MAX).map((l) => `    ${redact(stripAnsi(l))}`) : ['    none recorded']));
+    if (d.pageErrors.length) out.push('  page errors:', ...d.pageErrors.slice(0, 10).map((l) => `    ${redact(stripAnsi(l))}`));
+    if (d.consoleErrors.length) out.push('  console errors:', ...d.consoleErrors.slice(0, 10).map((l) => `    ${redact(stripAnsi(l))}`));
+    out.push(`  artifacts: ${d.artifacts.length ? d.artifacts.map((a) => redact(a)).join(', ') : 'none'}`);
+    out.push(`  rerun: pnpm e2e -- --grep '${d.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, `'\\''`)}' ${d.file}`);
+  }
+  if (opts.ranOn) out.push('', opts.ranOn);
   return out.join('\n');
 }

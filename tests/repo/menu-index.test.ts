@@ -19,4 +19,12 @@ describe('core menu barrel', () => {
     // main.ts is the menu entry: it and the screens it mounts import core through `@core/menu-index` only.
     expect(readFileSync(new URL('../../src/game/app/main.ts', import.meta.url), 'utf8')).not.toContain("'@core/index'");
   });
+
+  it('keeps the Help screen modules off the full barrel (ability-lessons pulled the sim into the entry chunk once)', () => {
+    for (const f of ['ability-lessons', 'help-hero-moves', 'help-moves']) {
+      const text = readFileSync(new URL(`../../src/ui/screens/${f}.ts`, import.meta.url), 'utf8');
+      const valueImports = text.split('\n').filter((l) => /^import\s+(?!type\b)[^;]*from '@core\/index'/.test(l));
+      expect(valueImports, f).toEqual([]);
+    }
+  });
 });

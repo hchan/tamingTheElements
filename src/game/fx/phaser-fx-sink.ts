@@ -1,13 +1,15 @@
 import type Phaser from 'phaser';
 import type { Element } from '@core/index';
-import type { FxSink } from './event-fx';
+import type { FxSink } from './fx-sink';
 import { sparkStyleFor } from './hit-feel';
 import { FlashGate } from './flash-gate';
 import { createImpactLayer } from './impact-view';
 import { createStreakLayer } from './hit-streak-view';
+import { createDebrisLayer } from './hit-debris-view';
 import { createFrostLayer } from './frost-view';
 import { createSignatureLayer } from './signature-view';
 import { createShockLayer } from './shock-view';
+import { SPARK_POOL, createSparkPool } from './spark-pool';
 import { koPunch } from './arena-pan';
 import { superCutFx } from './super-cut';
 import { arcadeHeroScale } from '../views/hero-scale';
@@ -19,11 +21,8 @@ const BURST_DISTANCE = 24;
 function awayFrom(attacker: FxPoint | undefined, victim: FxPoint): number {
   return attacker && attacker.x > victim.x ? -1 : 1;
 }
-/** Particles start a quarter of the way out, so a burst reads as a ring even on its first (or a paused) frame. */
-const BURST_START = 0.25;
 const SPARK_MS = 100;
-/** Pool size of spark dots: at most this many in flight; extra particles are dropped. */
-export const SPARK_POOL = 64;
+export { SPARK_POOL };
 
 /** What the Phaser sink needs from the arena's character views (the image and element feed the super cut-in). */
 export interface FxTarget {
@@ -60,85 +59,17 @@ export function createPhaserFxSink(
   highContrast: () => boolean = () => false,
   heroOf: (id: number) => string | undefined = () => undefined,
 ): FxSink {
-  // Pooled dots (at most SPARK_POOL): dots[0..live) are in flight, advanced by one scene update listener that only
-  // exists while dots are in flight. Finished dots are swapped behind `live`, so nothing allocates after warm-up.
-  interface Dot {
-    circle: Phaser.GameObjects.Arc;
-    x0: number;
-    y0: number;
-    dx: number;
-    dy: number;
-    age: number;
-    life: number;
-  }
-  const dots: Dot[] = [];
-  let live = 0;
-  let attached = false;
-  const detach = (): void => {
-    if (!attached) return;
-    attached = false;
-    scene.events.off('update', tick);
-    scene.events.off('shutdown', drop);
-    scene.events.off('destroy', drop);
-  };
-  /** Scene is going away: Phaser destroys the circles with it, so just forget them. */
-  const drop = (): void => {
-    dots.length = 0;
-    live = 0;
-    detach();
-  };
-  function tick(_time: number, delta: number): void {
-    if (paused()) return;
-    for (let i = live - 1; i >= 0; i--) {
-      const d = dots[i];
-      if (!d) continue;
-      d.age += delta;
-      const t = d.age / d.life;
-      if (t >= 1) {
-        d.circle.setVisible(false);
-        live--;
-        dots[i] = dots[live] ?? d;
-        dots[live] = d;
-        continue;
-      }
-      const k = BURST_START + (1 - BURST_START) * t;
-      d.circle.setPosition(d.x0 + d.dx * k, d.y0 + d.dy * k).setAlpha(1 - t);
-    }
-    if (live === 0) detach();
-  }
-  const attach = (): void => {
-    if (attached) return;
-    attached = true;
-    scene.events.on('update', tick);
-    scene.events.once('shutdown', drop);
-    scene.events.once('destroy', drop);
-  };
   const centre = at;
   // Top of the drawn head: Arcade sprites are the sim box grown about the feet, so the sim top is mid-body (WP-HC1).
   const headTop = (p: { y: number; h: number }): number => p.y - p.h / 2 - (numberAt ? p.h * (arcadeHeroScale(p.h) - 1) : 0);
   const gate = new FlashGate();
   const impacts = createImpactLayer(scene, paused);
   const streakLayer = createStreakLayer(scene, paused, highContrast);
+  const debrisLayer = createDebrisLayer(scene, paused);
   const shock = createShockLayer(scene, paused);
   const frost = createFrostLayer(scene, paused);
   const signature = createSignatureLayer(scene, paused);
-  const spawn = (x: number, y: number, dx: number, dy: number, color: number, radius: number, life: number): void => {
-    if (live >= SPARK_POOL) return;
-    let d = dots[live];
-    if (!d) {
-      d = { circle: scene.add.circle(0, 0, radius, color).setDepth(10), x0: 0, y0: 0, dx: 0, dy: 0, age: 0, life };
-      dots.push(d);
-    }
-    d.circle.setRadius(radius).setFillStyle(color).setPosition(x + dx * BURST_START, y + dy * BURST_START).setAlpha(1).setVisible(true);
-    d.x0 = x;
-    d.y0 = y;
-    d.dx = dx;
-    d.dy = dy;
-    d.age = 0;
-    d.life = life;
-    live++;
-    attach();
-  };
+  const spawn = createSparkPool(scene, paused);
   return {
     flash(target, tint, holdFrames = 0): void {
       if (gate.allow(target, viewTick())) viewOf(target)?.flash(tint, holdFrames);
@@ -193,6 +124,10 @@ export function createPhaserFxSink(
     streaks(attacker, target, color, strength, element): void {
       const p = centre(target);
       if (p) streakLayer.spawn(p.x, p.y, awayFrom(centre(attacker), p), color, strength, element);
+    },
+    debris(attacker, target, element, strength): void {
+      const p = centre(target);
+      if (p) debrisLayer.spawn(p.x, p.y, awayFrom(centre(attacker), p), element, strength);
     },
     recoil(attacker, target, strength): void {
       const p = centre(target);

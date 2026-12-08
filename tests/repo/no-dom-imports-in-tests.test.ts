@@ -1,0 +1,39 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+// tests/** is typechecked by tsconfig.node.json (lib ES2023, no DOM). A tests/ file that imports src/game or src/ui code
+// that touches DOM globals pulls that code into the node project and yields hundreds of "Cannot find name 'Document'"
+// errors (merge:queue rc=7). A test that needs DOM-dependent code belongs under src/ (see src/game/app/flow-reexports.test.ts).
+// Adding a module here means you checked it is DOM-free, transitively.
+import { repoRoot as root } from './helpers/repo-root';
+const SAFE = new Set([
+  'src/game/app/tour-model', 'src/game/app/tour-store', 'src/game/assets/manifest.generated.json', 'src/game/assets/native-facing', 'src/game/fx/gem-burst', 'src/game/fx/hazard-look', 'src/game/assets/sheet-frames',
+  'src/game/assets/sheet-spec', 'src/game/audio/arcade-cues', 'src/game/audio/arena-audio', 'src/game/audio/sample-sfx',
+  'src/game/cinematics/scripts/call-of-the-tamer', 'src/game/cinematics/scripts/disturbance', 'src/game/cinematics/scripts/pria',
+  'src/game/cinematics/scripts/restoring-balance', 'src/game/fx/status-ring-art', 'src/game/hud/ability-icon-art',
+  'src/game/hud/bars', 'src/game/hud/bench-support-markers', 'src/game/hud/cancel-window', 'src/game/hud/cc-dr-tracker', 'src/game/hud/slim-hud', 'src/game/input/gamepad', 'src/game/input/local-two', 'src/game/net/relay', 'src/game/net/ws/chat-rules',
+  'src/game/net/ws/fake-lobby-relay', 'src/game/net/ws/text-codec', 'src/game/platform/input/bindings', 'src/game/platform/splash-art',
+  'src/game/platform/storage/save-store', 'src/game/platform/tester/session', 'src/game/scenes/scene-wipe', 'src/game/views/hero-scale',
+  'src/game/views/opaque-span', 'src/ui/element-marks', 'src/ui/menu', 'src/ui/screens/help-controls', 'src/ui/screens/help-guide',
+  'src/ui/screens/showcase-data',
+]);
+const SKIP = /^tests\/(e2e|e2e-itch|e2e-pages|visual|browser|oracle|lint\/fixtures)\//;
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)'((?:\.\.\/)+src\/(?:game|ui)\/[^']+)'/g;
+
+describe('tests/** stay DOM-free', () => {
+  it('imports only allowlisted pure src/game and src/ui modules', () => {
+    const files = execFileSync('git', ['ls-files', 'tests'], { cwd: root, encoding: 'utf8' })
+      .split('\n')
+      .filter((f) => f.endsWith('.ts') && !SKIP.test(f) && !f.endsWith('no-dom-imports-in-tests.test.ts'));
+    const offenders: string[] = [];
+    for (const f of files) {
+      for (const m of readFileSync(resolve(root, f), 'utf8').matchAll(IMPORT)) {
+        const target = (m[1] ?? '').replace(/^(\.\.\/)+/, '');
+        if (!SAFE.has(target)) offenders.push(`${f} imports ${target}`);
+      }
+    }
+    expect(offenders, 'move the test under src/ or add the module to SAFE after checking it is DOM-free').toEqual([]);
+  });
+});

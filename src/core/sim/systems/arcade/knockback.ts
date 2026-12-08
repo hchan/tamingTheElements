@@ -1,7 +1,7 @@
-import { CORNER_PUSH_PM, KNOCKBACK_DECAY_Q4, Q4_ONE } from '../../../data/arcade';
+import { CORNER_PUSH_PM, GALE_KNOCKBACK_PM, KNOCKBACK_DECAY_Q4, Q4_ONE, Weather } from '../../../data/arcade';
 import { SIZE_ONE, sizeOfDef, sizeWeightPm } from '../../../data/size';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../../math/dir8';
-import { ARCADE_E, ArcadeE, EntityKind, type SimState } from '../../state';
+import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW, EntityKind, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
 
 /**
@@ -20,6 +20,8 @@ export function knockbackDir(s: SimState, source: number, victim: number, dir: n
 /** Sets the victim's knockback to `speedQ4` along dir8 `dir` (replacing any knockback left). */
 export function setKnockback(s: SimState, victim: number, speedQ4: number, dir: number): void {
   const e = victim * ARCADE_E;
+  // Gale: every knockback is 10 percent stronger, before the size weight (integer, truncated toward 0).
+  if ((s.arcade[ARCADE_WORLD_BASE + ArcadeW.weather] ?? 0) === Weather.gale) speedQ4 = Math.trunc((speedQ4 * GALE_KNOCKBACK_PM) / 1000);
   // Giants weigh more (data/size.ts): the same hit shoves them less (integer, truncated toward 0).
   const size = sizeOfDef(s.defId[victim] ?? 0);
   if (size !== SIZE_ONE) speedQ4 = Math.trunc((speedQ4 * 1000) / sizeWeightPm(size));

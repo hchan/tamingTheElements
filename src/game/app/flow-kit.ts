@@ -1,5 +1,5 @@
-import { expect, vi } from 'vitest';
-import { newGame, seedSfc32, type ReplayFile, type SaveV1 } from '@core/menu-index';
+import { expect, vi, type Mock } from 'vitest';
+import { newGame, seedSfc32, type ReplayFile, type SaveV2 } from '@core/menu-index';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import type { ArenaLaunch, MatchEnd } from '../scenes/launch';
 import { DEFAULT_UI_FLAGS, type UiFlags } from '../platform/flags';
@@ -41,14 +41,14 @@ export function fakeGame(): FakeGame {
 export const clock = (): number => 1_700_000_000_000;
 export const WIN: MatchEnd = { winner: 0, activeSlot: 0, capturedIndices: [] };
 export const FAKE_REPLAY = { fake: true } as unknown as ReplayFile;
-export const memTesterStore = { getItem: () => null };
+const memTesterStore = { getItem: () => null };
 export const newSession = (): TesterSession => new TesterSession(undefined, memTesterStore);
 
-export function freshSave(): SaveV1 {
+export function freshSave(): SaveV2 {
   return newGame(seedSfc32(1, 'meta'), { now: clock });
 }
 
-export function uiFor(save: SaveV1, mode: UiSetup['mode'] = 'battle'): UiSetup {
+export function uiFor(save: SaveV2, mode: UiSetup['mode'] = 'battle'): UiSetup {
   const hero = save.garrison[0];
   if (!hero) throw new Error('new game has a garrison');
   return {
@@ -63,9 +63,9 @@ export interface Rig {
   flow: Flow;
   store: SaveStore;
   navigate: ReturnType<typeof vi.fn>;
-  replays: { add: ReturnType<typeof vi.fn>; list: ReturnType<typeof vi.fn> };
+  replays: { add: Mock<ReplayStore['add']>; list: Mock<ReplayStore['list']> };
   host: HTMLElement;
-  save: SaveV1;
+  save: SaveV2;
   screens: ReturnType<Flow['screens']>;
 }
 export interface Over {
@@ -84,13 +84,16 @@ export function createRigs(FlowClass: typeof AppFlow): {
     await real.save(save);
     const store = over.store ?? real;
     const navigate = vi.fn();
-    const replays = { add: vi.fn(() => Promise.resolve()), list: vi.fn(() => Promise.resolve([])) };
+    const replays = {
+      add: vi.fn<ReplayStore['add']>(() => Promise.resolve()),
+      list: vi.fn<ReplayStore['list']>(() => Promise.resolve([])),
+    };
     const flow = new FlowClass({
       store,
       flags: { ...DEFAULT_UI_FLAGS, seed: 5, ...flags },
       now: clock,
       navigate,
-      replays: replays as unknown as ReplayStore, // eslint-disable-line @typescript-eslint/no-unnecessary-type-assertion
+      replays,
       ...(over.tester ? { tester: over.tester } : {}),
     });
     const host = document.createElement('div');

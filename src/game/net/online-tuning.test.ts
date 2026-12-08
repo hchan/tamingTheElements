@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CORRECTION_DECAY, CORRECTION_MAX_PX, CORRECTION_MIN_PX, ONLINE_MAX_BATCH_EVERY, ONLINE_MAX_START_INPUT_DELAY, clientBatchEvery, startInputDelay } from './online-tuning';
+import { FixedStepDriver } from '../loop/fixed-step-driver';
+import { driverLimits, CORRECTION_DECAY, CORRECTION_MAX_PX, CORRECTION_MIN_PX, ONLINE_MAX_BATCH_EVERY, ONLINE_MAX_START_INPUT_DELAY, clientBatchEvery, startInputDelay } from './online-tuning';
 
 describe('online-tuning', () => {
   it('clientBatchEvery passes through suggestions at or below the cap', () => {
@@ -16,6 +17,17 @@ describe('online-tuning', () => {
     expect(startInputDelay(2)).toBe(2);
     expect(startInputDelay(ONLINE_MAX_START_INPUT_DELAY)).toBe(ONLINE_MAX_START_INPUT_DELAY);
     expect(startInputDelay(4)).toBe(ONLINE_MAX_START_INPUT_DELAY);
+  });
+
+  it('a starved online page (600 ms frame) repays the whole frame; offline keeps the 5-tick cap', () => {
+    const run = (online: boolean): number => {
+      let n = 0;
+      const d = new FixedStepDriver({ tick: () => n++, now: () => 0, speed: 1, ...driverLimits(online) });
+      d.frame(600);
+      return n;
+    };
+    expect(run(true)).toBe(30);
+    expect(run(false)).toBe(5);
   });
 
   it('correction smoothing constants are consistent', () => {

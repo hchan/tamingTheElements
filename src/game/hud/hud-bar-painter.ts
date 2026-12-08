@@ -1,9 +1,9 @@
 import type Phaser from 'phaser';
 import { ELEMENT_COLORS } from '../fx/element-colors';
 import { mute } from '../fx/grim-fx';
-import { barGrain } from './hud-math';
+import { HUD_INK, barGrain } from './hud-math';
 import { lifeTicks, readyGlow, superRimLayers } from './arcade-hud';
-import { MAX_COLOR, REST_COLOR, barFill, criticalPulse, dashSegments, grimHealthColor, healthCue, shade, type BarGeometry, type HudCharacter } from './bars';
+import { MAX_COLOR, REST_COLOR, barFill, criticalPulse, dashSegments, grimHealthColor, healthCue, shade, fillSegments, type BarGeometry, type HudCharacter } from './bars';
 import { LOW_FLASH_AT, TRAIL_COLOR, lifeFill, stepTrail, type Trail } from './slim-hud';
 import type { HudFlags } from './hud-ctx';
 
@@ -32,9 +32,10 @@ export class HudBarPainter {
     const v = stepTrail(t, c.hp, c.maxHp, this.flags.reduceMotion, this.flags.frameMs);
     if (c.dead || v <= c.hp || c.maxHp <= 0) return;
     const w = g.maxX - g.minX;
-    const x0 = g.minX + Math.ceil(w * Math.max(0, c.hp) / c.maxHp);
+    const l0 = Math.ceil(w * Math.max(0, c.hp) / c.maxHp);
     // At least 3 px, so a light chip (7 on a 571 bar) still reads.
-    const x1 = Math.max(x0 + 3, g.minX + Math.ceil(w * Math.min(1, v / c.maxHp)));
+    const l1 = Math.max(l0 + 3, Math.ceil(w * Math.min(1, v / c.maxHp)));
+    const [x0, x1] = g.mirror ? [g.maxX - l1, g.maxX - l0] : [g.minX + l0, g.minX + l1];
     gfx.lineStyle(g.line, TRAIL_COLOR, 0.95).lineBetween(x0, g.y, x1, g.y);
     gfx.lineStyle(Math.max(2, Math.round(g.line / 3)), 0xfff3c4, 0.9).lineBetween(x0, g.y - g.line / 4, x1, g.y - g.line / 4);
   }
@@ -54,9 +55,9 @@ export class HudBarPainter {
       this.drawClassicBar(gfx, g, c, main);
       return;
     }
-    const stroke = (width: number, color: number, toX: number, alpha = 1): void => {
+    const stroke = (width: number, color: number, toX: number, alpha = 1, fromX = g.minX): void => {
       gfx.lineStyle(width, color, alpha);
-      gfx.lineBetween(g.minX, g.y, toX, g.y);
+      gfx.lineBetween(fromX, g.y, toX, g.y);
     };
     stroke(g.lineMax, this.flags.highContrast ? 0xffffff : TRACK_COLOR, g.maxX);
     if (this.flags.highContrast) stroke(g.lineMax - 2, MAX_COLOR, g.maxX);
@@ -69,12 +70,12 @@ export class HudBarPainter {
     const frac = c.maxHp > 0 ? c.hp / c.maxHp : 0;
     // Slim (Arcade) bars wear the hero's element colour and flash red when critical; the Classic high-contrast bar keeps its ramp.
     const color = this.flags.highContrast ? fill.color : this.flags.arcade ? lifeFill(mute(ELEMENT_COLORS[c.element], 0.7, 0.8), frac, frac <= LOW_FLASH_AT ? criticalPulse(this.scene.time.now, this.flags.reduceMotion) : 0) : grimHealthColor(frac);
-    stroke(g.line, REST_COLOR, fill.restX, this.flags.highContrast ? 1 : 0.4);
+    stroke(g.line, REST_COLOR, fill.restX, this.flags.highContrast ? 1 : 0.4, fill.startX);
     if (c.hp > 0) {
       // Pattern cue: solid when healthy, long dashes when hurt, short dashes when critical.
       const cue = healthCue(c.hp / Math.max(1, c.maxHp));
       gfx.lineStyle(g.line, color, 1);
-      const segs = dashSegments(g.minX, fill.curX, cue.dash);
+      const segs = fillSegments(g, fill, cue.dash);
       for (const [x0, x1] of segs) gfx.lineBetween(x0, g.y, x1, g.y);
       if (!this.flags.highContrast) {
         // A lit top edge and a shaded foot give the fill depth, so a pale element (air, Cyclonius) is not one flat stripe.
@@ -94,8 +95,8 @@ export class HudBarPainter {
   private drawTicks(gfx: Phaser.GameObjects.Graphics, g: BarGeometry, maxHp: number, main: boolean): void {
     if (!this.flags.arcade || !main) return;
     const w = g.lineMax < 8 ? 1 : 2;
-    gfx.lineStyle(w, 0x0a0806, this.flags.highContrast ? 0.8 : 0.45);
-    for (const x of lifeTicks(maxHp, g.minX, g.maxX)) gfx.lineBetween(x, g.y - g.lineMax / 2, x, g.y + g.lineMax / 2);
+    gfx.lineStyle(w, HUD_INK, this.flags.highContrast ? 0.8 : 0.45);
+    for (const x of g.mirror ? lifeTicks(maxHp, g.maxX, g.minX) : lifeTicks(maxHp, g.minX, g.maxX)) gfx.lineBetween(x, g.y - g.lineMax / 2, x, g.y + g.lineMax / 2);
   }
 
   /** An empty track with its notches: the main bar of a side with no active hero. */

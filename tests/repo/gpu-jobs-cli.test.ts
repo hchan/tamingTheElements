@@ -1,8 +1,6 @@
-import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { queueClient, type Env, type QueueClient } from '../../tools/gpu-queue/client';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CtlError, ownerId, parseArgs, run, UsageError } from '../../tools/gpu-queue/jobs';
 
 // End to end through the real ctl.py: fake ssh runs the remote command locally in a temp HOME, fake pueue/nvidia-smi stand in for the PC.
@@ -79,13 +77,30 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+// A real `setup` costs several python+ssh spawns, so run it once into a template and copy that tree per test.
+let template: { home: string; cfg: string; pueue: string | null; admin: string } | null = null;
 const setup = async (): Promise<string> => {
-  const r = await gpu(['setup']);
-  expect(r.code, r.err + r.out).toBe(0);
-  // The real gpu-queue.py needs a GPU venv; swap in a fake that only answers --dry-run.
-  writeFileSync(join(home, 'tte-jobs', 'bin', 'gpu-queue.py'), FAKE_GQ);
-  return /ADMIN TOKEN[^:]*: (\w+)/.exec(r.out)?.[1] ?? '';
+  if (!template) {
+    const r = await gpu(['setup']);
+    expect(r.code, r.err + r.out).toBe(0);
+    // The real gpu-queue.py needs a GPU venv; swap in a fake that only answers --dry-run.
+    writeFileSync(join(home, 'tte-jobs', 'bin', 'gpu-queue.py'), FAKE_GQ);
+    const keep = resolve(mkdtempSync(join('.scratch', 'gjc-tpl-')));
+    cpSync(home, join(keep, 'home'), { recursive: true });
+    cpSync(join(root, 'cfg'), join(keep, 'cfg'), { recursive: true });
+    const ps = join(root, 'pueue-state.json');
+    if (existsSync(ps)) copyFileSync(ps, join(keep, 'pueue-state.json'));
+    template = { home: join(keep, 'home'), cfg: join(keep, 'cfg'), pueue: existsSync(ps) ? join(keep, 'pueue-state.json') : null, admin: /ADMIN TOKEN[^:]*: (\w+)/.exec(r.out)?.[1] ?? '' };
+    return template.admin;
+  }
+  cpSync(template.home, home, { recursive: true });
+  cpSync(template.cfg, join(root, 'cfg'), { recursive: true });
+  if (template.pueue) copyFileSync(template.pueue, join(root, 'pueue-state.json'));
+  return template.admin;
 };
+afterAll(() => {
+  if (template) rmSync(resolve(template.home, '..'), { recursive: true, force: true });
+});
 
 describe('pure helpers', () => {
   it('parses flags and rejects unknown ones', () => {
@@ -153,6 +168,14 @@ describe('gpu CLI against the fake PC', () => {
     expect(JSON.parse(ok.out)).toMatchObject({ start: 'now', proto: 1 });
     expect((await gpu(['admin', 'pause'], { TTE_JOBS_ADMIN_TOKEN: adm })).out).toContain('pause');
     expect((await gpu(['admin', 'resume'], { TTE_JOBS_ADMIN_TOKEN: adm })).code).toBe(0);
+  });
+
+  it('gpu:admin cancel needs the admin token and cancels with it', async () => {
+    const adm = await setup();
+    const id = (await gpu(['submit', queueFile('c.json', true), '--json'])).out.match(/"id":\s*"([^"]+)"/)?.[1] ?? '';
+    expect((await gpu(['admin', 'cancel', id])).code).toBe(77);
+    const ok = await gpu(['admin', 'cancel', id], { TTE_JOBS_ADMIN_TOKEN: adm });
+    expect([ok.code, ok.out]).toEqual([0, `${id}: cancelled\n`]);
   });
 
   it('a bulk job outside the art window is delayed to 23:00', async () => {
@@ -224,89 +247,43 @@ describe('gpu CLI against the fake PC', () => {
     expect(r.out + r.err).not.toContain(alias);
   });
 
+  it('wait keeps retrying a long unreachable spell and resumes when the PC is back', async () => {
+    await setup();
+    const s = await gpu(['submit', queueFile()]);
+    const id = /queued (\S+):/.exec(s.out)?.[1] as string;
+    const jd = join(jobsDir(), id);
+    const meta = JSON.parse(readFileSync(join(jd, 'meta.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(jd, 'meta.json'), JSON.stringify({ ...meta, state: 'done', rc: 0 }));
+    const st = JSON.parse(readFileSync(join(root, 'pueue-state.json'), 'utf8')) as { tasks: Record<string, { status: unknown }> };
+    const task = st.tasks[String(meta['tid'])];
+    if (task) task.status = { Done: 'Success' };
+    writeFileSync(join(root, 'pueue-state.json'), JSON.stringify(st));
+    const calls = join(root, 'calls.log');
+    writeFileSync(calls, '');
+    process.env['FAKE_SSH_DOWN'] = '1';
+    process.env['FAKE_SSH_CALLS'] = calls;
+    const timer = setInterval(() => {
+      if (readFileSync(calls, 'utf8').split('\n').length > 16) delete process.env['FAKE_SSH_DOWN']; // over the old 10-poll cap
+    }, 2);
+    try {
+      expect((await gpu(['wait', id], { TTE_JOBS_UNREACHABLE_MS: '60000' })).code).toBe(0);
+    } finally {
+      clearInterval(timer);
+    }
+  });
+
+  it('wait exits 94 once the outage passes TTE_JOBS_UNREACHABLE_MS', async () => {
+    await setup();
+    const t0 = Date.now();
+    const r = await gpu(['wait', 'job-1'], { FAKE_SSH_DOWN: '1', TTE_JOBS_UNREACHABLE_MS: '150' });
+    expect(r.code).toBe(94);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(150);
+  });
+
   it('sends the token on stdin, never in the command line', async () => {
     await setup();
     await gpu(['status']);
     const tok = readFileSync(join(root, 'cfg', 'token'), 'utf8').trim();
     expect(readFileSync(join(root, 'ssh.log'), 'utf8')).not.toContain(tok);
-  });
-});
-
-describe('raw-job queue client', () => {
-  const mkClient = (): { q: QueueClient; err: ReturnType<typeof sink> } => {
-    const err = sink();
-    const env: Env = { ...process.env };
-    return { q: queueClient({ alias: process.env['TTE_REMOTE'] as string, distro: 'Ubuntu', ssh: FAKE_SSH }, env, process.cwd(), err as never), err };
-  };
-  const jobDir = (script: string): string => {
-    const d = join(root, `jobsrc-${String(n++)}`);
-    mkdirSync(d);
-    writeFileSync(join(d, 'job.sh'), script);
-    return d;
-  };
-  const rawMetaPath = (id: string): string => join(jobsDir(), `raw-${id}`, 'meta.json');
-  const runRaw = (id: string): void => {
-    const r = spawnSync('python3', [join(home, 'tte-jobs', 'bin', 'ctl.py'), 'run-raw', id], { env: { ...process.env, TTE_JOBS_GRACE: '0' }, encoding: 'utf8' });
-    expect(r.error).toBeUndefined();
-  };
-
-  it('submitRaw streams the dir, keeps the token off the command line, and returns raw-<id>', async () => {
-    await setup();
-    const { q } = mkClient();
-    expect(await q.caps()).toBe(true);
-    const id = 'r1';
-    expect(await q.submitRaw('cpu-full', id, jobDir('echo hi\n'))).toBe(`raw-${id}`);
-    expect(existsSync(join(home, 'tte-offload', 'jobs', id, 'job.sh'))).toBe(true);
-    const tok = readFileSync(join(root, 'cfg', 'token'), 'utf8').trim();
-    expect(readFileSync(join(root, 'ssh.log'), 'utf8')).not.toContain(tok);
-    await expect(q.submitRaw('cpu-full', id, jobDir('x\n'))).rejects.toMatchObject({ code: 2 });
-  });
-
-  it('waitRaw returns the job rc, 93 for lost, 130 for cancelled, and redacts output', async () => {
-    await setup();
-    const { q, err } = mkClient();
-    const alias = process.env['TTE_REMOTE'] as string;
-    await q.submitRaw('cpu-full', 'r2', jobDir(`echo "at /home/someone/p/x ${alias} 10.1.2.3"; exit 95\n`));
-    runRaw('r2');
-    expect(await q.waitRaw('raw-r2')).toBe(95);
-    expect(err.text()).toContain('~/p/x');
-    expect(err.text()).not.toMatch(/home\/someone|10\.1\.2\.3/);
-    expect(err.text()).not.toContain(alias);
-
-    await q.submitRaw('cpu-full', 'r3', jobDir('exit 0\n'));
-    runRaw('r3');
-    expect(await q.waitRaw('raw-r3')).toBe(0);
-
-    await q.submitRaw('cpu-full', 'r4', jobDir('exit 0\n'));
-    const meta = JSON.parse(readFileSync(rawMetaPath('r4'), 'utf8')) as Record<string, unknown>;
-    writeFileSync(rawMetaPath('r4'), JSON.stringify({ ...meta, state: 'lost' }));
-    expect(await q.waitRaw('raw-r4')).toBe(93);
-
-    await q.submitRaw('cpu-full', 'r5', jobDir('exit 0\n'));
-    await q.cancelRaw('raw-r5');
-    expect(await q.waitRaw('raw-r5')).toBe(130);
-  });
-
-  it('fetchRaw unpacks results and status', async () => {
-    await setup();
-    const { q } = mkClient();
-    await q.submitRaw('cpu-full', 'r6', jobDir('echo {} > out/results.json\necho \'{"rc":0}\' > status.json\n'));
-    runRaw('r6');
-    expect(await q.waitRaw('raw-r6')).toBe(0);
-    const dest = join(root, 'fetched');
-    await q.fetchRaw('raw-r6', dest);
-    expect(existsSync(join(dest, 'results.json'))).toBe(true);
-    expect(readFileSync(join(dest, 'status.json'), 'utf8')).toContain('"rc"');
-  });
-
-  it('caps is false without raw-e2e; an unreachable PC gives 94 and hides the alias', async () => {
-    await setup();
-    const { q, err } = mkClient();
-    writeFileSync(join(home, 'tte-jobs', 'bin', 'ctl.py'), 'print(\'{"proto": 1}\')\n');
-    expect(await q.caps()).toBe(false);
-    process.env['FAKE_SSH_DOWN'] = '1';
-    await expect(q.submitRaw('cpu-full', 'r7', jobDir('exit 0\n'))).rejects.toMatchObject({ code: 94 });
-    expect(await q.caps()).toBe(false);
-    expect(err.text()).not.toContain(process.env['TTE_REMOTE'] as string);
   });
 });

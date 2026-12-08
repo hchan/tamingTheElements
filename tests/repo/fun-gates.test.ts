@@ -34,6 +34,11 @@ describe('nightly fun gates (tools/ci/fun-gates.ts)', () => {
     expect(latencyMark(100, 0)).toBeNaN();
     expect(parseTeamSizes('1,2')).toEqual([1, 2]);
     expect(() => parseTeamSizes('4')).toThrow(/bad team size/);
+    expect(parseTeamSizes('2')).toEqual([2]);
+    expect(parseTeamSizes('1,3')).toEqual([1, 3]);
+    for (const bad of ['0x2', '1e0', '', ' 2', '2 ', '1,,2', '1,0x2']) {
+      expect(() => parseTeamSizes(bad), JSON.stringify(bad)).toThrow(/--team-sizes.*bad team size/);
+    }
     const ok = { metric: 'a', min: 0, max: 1, value: 0, ok: true };
     expect(gatesPass([{ teamSize: 1, results: [ok], msPerSimSecond: 1, latencyOk: true }])).toBe(true);
     expect(gatesPass([{ teamSize: 1, results: [ok], msPerSimSecond: 99, latencyOk: false }])).toBe(false);
@@ -56,10 +61,34 @@ describe('nightly fun gates (tools/ci/fun-gates.ts)', () => {
 
   it('the committed fun-gates.json has the same metrics for every team size and sane bands', () => {
     const cfg = loadGateConfig();
-    const names = (t: 1 | 2) => tightGates(t, cfg).map((g) => g.metric).sort();
+    const names = (t: 1 | 2 | 3) => tightGates(t, cfg).map((g) => g.metric).sort();
     expect(names(1)).toEqual(names(2));
-    for (const t of [1, 2] as const) for (const g of tightGates(t, cfg)) expect(g.min).toBeLessThanOrEqual(g.max);
+    expect(names(3)).toEqual(names(2));
+    for (const t of [1, 2, 3] as const) for (const g of tightGates(t, cfg)) expect(g.min).toBeLessThanOrEqual(g.max);
     expect(cfg.latencyCeilingMsPerSimSecond).toBeGreaterThan(0);
-    expect(() => tightGates(3, cfg)).toThrow(/no fun-gate bands/);
+    expect(() => tightGates(4 as 3, cfg)).toThrow(/no fun-gate bands/);
+    // 3v3 round clock: measured median 65.6 to 67.7 s and 2.4 to 3.6% time-overs sit inside the bands.
+    const three = tightGates(3, cfg);
+    const band = (m: string) => three.find((g) => g.metric === m);
+    expect(band('round median s')?.min).toBeLessThanOrEqual(65.6);
+    expect(band('round median s')?.max).toBeGreaterThanOrEqual(67.7);
+    expect(band('time-over rate')?.max).toBeGreaterThanOrEqual(0.036);
+    // Measured 3v3 (2026-11-30, 8 seeds, seeds 1 and 9): the bands must hold the numbers and be tighter than the old 2v2 copies.
+    const within = (m: string, lo: number, hi: number): void => {
+      expect(band(m)?.min, m).toBeLessThanOrEqual(lo);
+      expect(band(m)?.max, m).toBeGreaterThanOrEqual(hi);
+    };
+    within('first hit median s', 1.74, 1.82);
+    within('combo median hits', 1, 1);
+    within('combo p90 hits', 3, 3);
+    within('hits per minute', 86.788, 89.674);
+    within('comeback rate', 0.856, 0.856);
+    within('multi-hit combo share', 0.185, 0.186);
+    within('worst race win rate', 0.216, 0.261);
+    within('best race win rate', 0, 0.818);
+    expect(band('first hit median s')?.max).toBeLessThan(3);
+    expect(band('hits per minute')?.min).toBeGreaterThan(60);
+    expect(band('multi-hit combo share')?.max).toBeLessThan(0.5);
+    expect(band('comeback rate')?.min).toBeGreaterThan(0.6);
   });
 });

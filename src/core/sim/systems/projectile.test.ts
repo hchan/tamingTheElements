@@ -5,6 +5,7 @@ import { allocEntity } from '../alloc';
 import { Cmd } from '../commands';
 import { SimEventKind } from '../events';
 import { step } from '../step';
+import { now } from '../clock';
 import { cooldownIdx, countIdx, EntityFlag, EntityKind, MAX_ENTITIES, World as W } from '../state';
 import { createWorld, type SimWorld } from '../world';
 import { createMatch } from '../match';
@@ -12,6 +13,7 @@ import { characterId } from '../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../flags';
 import { ABILITY_DEFS } from './projectile';
 import { skipIntro } from './arcade/round-testkit';
+import { Weather } from '../../data/arcade';
 import { fireBlastFadePm, FIRE_BLAST_FLOOR_PM } from '../arcade-numbers';
 import { ARCADE_WORLD_BASE, ArcadeW } from '../state';
 
@@ -350,5 +352,46 @@ describe('per-character ability info (legacy abilitiesInfo is deep-copied per ch
       // to -1; a character without Fire Blast (Pax) throws in the try/catch and nothing changes.
       expect([s.abil[countIdx(0, 0)], s.abil[countIdx(holder, 0)]]).toEqual([1, holder === 1 ? -1 : 0]);
     }
+  });
+});
+
+describe('Sandstorm slows shots at spawn (SIM_VERSION 123)', () => {
+  function shot(arcade: boolean, weather: number, secondShotWeather?: number): { speed: number; vx: number; vy: number; second?: number } {
+    const world = createMatch({
+      simVersion: 123, seed: 5, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: arcade }, chapter: 1, difficulty: 1,
+      p1: [{ character: characterId('sindarosa'), xp: 1 }], p2: [{ character: characterId('pax'), xp: 1 }],
+    });
+    if (arcade) skipIntro(world);
+    const s = world.state;
+    s.x[0] = 100; s.y[0] = 400; s.x[1] = 5000; s.y[1] = 400;
+    if (arcade) { s.arcade[ARCADE_WORLD_BASE + ArcadeW.weather] = weather; s.arcade[ARCADE_WORLD_BASE + ArcadeW.weatherUntil] = weather === 0 ? 0 : now(s) + 100; }
+    step(world, [Cmd.primary, 0]);
+    const id = bulletIds(world)[0] as number;
+    const out = { speed: s.speed[id] ?? 0, vx: s.vx[id] ?? 0, vy: s.vy[id] ?? 0 } as { speed: number; vx: number; vy: number; second?: number };
+    if (secondShotWeather !== undefined) {
+      s.arcade[ARCADE_WORLD_BASE + ArcadeW.weather] = secondShotWeather;
+      step(world, [0, 0]);
+      out.second = s.speed[id];
+    }
+    return out;
+  }
+  const base = shot(true, Weather.none);
+
+  it('scales speed, vx and vy exactly to 900 pm under Sandstorm', () => {
+    const r = shot(true, Weather.sandstorm);
+    expect(r.speed).toBe((base.speed * 900) / 1000);
+    expect(r.vx).toBe((base.vx * 900) / 1000);
+    expect(r.vy).toBe(base.vy);
+    expect(r.speed).toBeLessThan(base.speed);
+  });
+
+  it('leaves every other weather and Classic unchanged', () => {
+    for (const w of [Weather.sun, Weather.rain, Weather.gale, Weather.eclipse]) expect(shot(true, w)).toEqual(base);
+    expect(shot(false, Weather.sandstorm).speed).toBe(base.speed);
+  });
+
+  it('a shot already in flight keeps its speed when the weather ends', () => {
+    const r = shot(true, Weather.sandstorm, Weather.none);
+    expect(r.second).toBe(r.speed);
   });
 });

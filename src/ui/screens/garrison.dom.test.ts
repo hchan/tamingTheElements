@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { newEmptyState, type SaveV1 } from '@core/menu-index';
+import { newEmptyState, type SaveV2 } from '@core/menu-index';
 import { garrisonScreen, avatarCss, type GarrisonDeps } from './garrison';
 import type { MatchSetup } from './garrison-model';
 import type { Screen } from './screen';
 
-const heroes = (n: number): SaveV1['garrison'] =>
+const heroes = (n: number): SaveV2['garrison'] =>
   ['Fiara', 'Aqua', 'Terra', 'Zephyr']
     .slice(0, n)
     .map((characterName, i) => ({ id: `h${String(i)}`, experience: 10 * i, characterName }));
-const save = (chapter: number, n: number): SaveV1 => ({
+const save = (chapter: number, n: number): SaveV2 => ({
   ...newEmptyState(),
   chapter,
   garrison: heroes(n),
@@ -30,7 +30,7 @@ afterEach(() => {
   current = null;
 });
 
-function mount(s: SaveV1 | null, extra: Partial<GarrisonDeps> = {}): Harness {
+function mount(s: SaveV2 | null, extra: Partial<GarrisonDeps> = {}): Harness {
   const alert = vi.fn<(m: string) => void>();
   const navigate = vi.fn<(r: string) => void>();
   const onMatch = vi.fn<(s: MatchSetup) => void>();

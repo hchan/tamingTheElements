@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@core/index';
 import {
-  AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, FIRST_CLEAR_MIN_TICKS, MAX_NON_CLEAR_RUN, ambientAt,
+  AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, FIRST_CLEAR_MAX_TICKS, FIRST_CLEAR_MIN_TICKS, MAX_NON_CLEAR_RUN,
+  STATE_MAX_TICKS, STATE_MIN_TICKS, ambientAt,
 } from './ambient-weather';
 
 const STAGES: readonly Element[] = ['fire', 'water', 'earth', 'air'];
@@ -61,5 +62,43 @@ describe('ambientAt', () => {
 
   it('void has no ambient weather', () => {
     expect(ambientAt('void', 1, 5000).state).toBe('clear');
+  });
+
+  it('keeps every state spell inside its length bounds', () => {
+    for (const st of STAGES) for (let seed = 0; seed < 5; seed++) {
+      const starts: number[] = [0];
+      let prev = ambientAt(st, seed, 0).state;
+      for (let t = 1; t < 40000; t++) {
+        const s = ambientAt(st, seed, t);
+        // A change of state (not of blend) marks a boundary; state is the new one from the first tick of a segment.
+        if (s.state !== prev) { starts.push(t); prev = s.state; }
+      }
+      const first = starts[1] as number;
+      expect(first).toBeGreaterThanOrEqual(FIRST_CLEAR_MIN_TICKS);
+      expect(first).toBeLessThanOrEqual(FIRST_CLEAR_MAX_TICKS);
+      for (let i = 2; i < starts.length; i++) {
+        const len = (starts[i] as number) - (starts[i - 1] as number);
+        expect(len).toBeGreaterThanOrEqual(STATE_MIN_TICKS);
+        expect(len).toBeLessThanOrEqual(STATE_MAX_TICKS);
+      }
+    }
+  });
+
+  it('blend never decreases within a spell and a crossfading sample always names a different prev', () => {
+    for (const st of STAGES) {
+      let last = BLEND_FULL;
+      let lastState = ambientAt(st, 11, 0).state;
+      for (let t = 0; t < 20000; t++) {
+        const s = ambientAt(st, 11, t);
+        if (s.state === lastState) expect(s.blend).toBeGreaterThanOrEqual(last);
+        if (s.blend < BLEND_FULL) expect(s.prev).not.toBe(s.state);
+        last = s.blend;
+        lastState = s.state;
+      }
+    }
+  });
+
+  it('negative ticks read as settled clear', () => {
+    expect(ambientAt('air', 5, -1)).toEqual({ state: 'clear', prev: 'clear', blend: BLEND_FULL });
   });
 });

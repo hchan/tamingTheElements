@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, SAVE_KEY, START, characters, collectErrors, fixture, goToHash, seedViaGameMaster, waitForRoute } from './parity/helpers';
+import { SAVE_KEY, START, characters, collectErrors, fixture, goToHash, seedViaGameMaster, waitForRoute } from './parity/helpers';
+import { waitFor, waitForArena } from './support/wait';
 
 // Arcade Versus (FUN-DESIGN WP 11): the Settings opt-in (the live site's way in; `?ff=` only works in dev and test
 // builds), the picker, a real Arcade match against the Arcade AI (a hit, a super from the X key or the touch button, the
@@ -26,7 +27,7 @@ test('desktop 1280x720: the Arcade touch buttons stay clickable but never overla
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByLabel('Team').selectOption(size);
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await expect(page.locator('#arcadeTag')).toBeVisible();
     expect(await page.locator('#game button[id^="arcade"]').count()).toBe(buttons);
     expect(await overlapsArena(page)).toEqual([]);
@@ -62,7 +63,7 @@ async function fight(page: Page, player: string, enemy: string, level = 'normal'
   await page.getByLabel('AI race').selectOption(enemy);
   await page.getByLabel('AI level').selectOption(level);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
 }
 
@@ -86,7 +87,7 @@ async function primeSuper(page: Page, foe: number): Promise<void> {
  * KOs the foe again, and after that round end the results (2-0) replace the arena.
  */
 async function finishOnResults(page: Page): Promise<void> {
-  await expect.poll(() => superName(page)).toMatch(/^(HELLFIRE LANCE|PHOENIX RISE)$/);
+  await expect.poll(() => superName(page), { message: 'super name is a fire super' }).toMatch(/^(HELLFIRE LANCE|PHOENIX RISE)$/);
   const [full] = await characters(page, 1);
   await page.evaluate(`window.__TTE__.arena.step(${String(90 + KO_TO_ROUND_END + INTRO)})`);
   await expect(page.getByRole('heading', { level: 1, name: 'Victory!' })).toHaveCount(0);
@@ -148,11 +149,11 @@ test('Arcade Versus from the menu: a hit, a super with X, KO, round 2, results 2
 
   // Rematch starts a fresh arena with the same fighters; the pause dialog leads back to the menu.
   await page.getByRole('button', { name: 'Rematch' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   expect((await characters(page, 1))[0]?.hp).toBe(full?.hp);
   // `manual=1` holds the arena with the user pause reason, so the first Shift+P resumes it and the second opens the dialog.
   await page.keyboard.press('Shift+P');
-  await page.waitForFunction(`window.__TTE__.arena.paused === false`);
+  await waitFor(page, 'arena resumed after the first Shift+P', `window.__TTE__.arena.paused === false`);
   await page.keyboard.press('Shift+P');
   await page.getByRole('link', { name: 'Quit to menu' }).click();
   await waitForRoute(page, '#main');

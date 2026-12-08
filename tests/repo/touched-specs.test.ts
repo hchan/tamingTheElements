@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { diffDurations, renderDurations, summarize, type PwResults } from '../../tools/ci/e2e-durations';
-import { buildImporters, globToRegExp, grepFor, listSpecs, loadDurations, loadRules, orphanSpecs, selectSpecs, type Durations, type Rules } from '../../tools/ci/touched-specs';
+import { redBlock } from '../../tools/ci/gate-red';
+import { diffDurations, renderDurations, staleSrcTests, summarize, type PwResults } from '../../tools/ci/e2e-durations';
+import { buildImporters, buildTestsIn, globToRegExp, grepFor, listSpecs, loadDurations, loadRules, maxOrphans, orphanMessage, parsePositive, orphanSpecs, selectSpecs, type Durations, type Rules } from '../../tools/ci/touched-specs';
 
 const rules = loadRules();
 const durations = loadDurations();
@@ -230,7 +231,23 @@ describe('touched-specs.json', () => {
   });
   it('has few orphans', () => {
     const src = tracked.filter((f) => f.startsWith('src/'));
-    expect(orphanSpecs(allSpecs, rules, src).length).toBeLessThanOrEqual(5);
+    const orphans = orphanSpecs(allSpecs, rules, src);
+    expect(orphans.length, orphanMessage(orphans, maxOrphans) || 'ok').toBeLessThanOrEqual(maxOrphans);
+  });
+  it('names the orphan specs and the file to map them in when over the limit', () => {
+    const msg = orphanMessage(['a.spec.ts', 'b/c.spec.ts', 'd.spec.ts'], 2);
+    expect(msg).toContain('a.spec.ts');
+    expect(msg).toContain('b/c.spec.ts');
+    expect(msg).toContain('d.spec.ts');
+    expect(msg).toContain('tools/ci/touched-specs.json');
+    expect(orphanMessage(['a.spec.ts'], 2)).toBe('');
+  });
+  it('gate red block surfaces the orphan line', () => {
+    const line = orphanMessage(['a.spec.ts', 'b.spec.ts'], 1);
+    const out = ` FAIL  tests/repo/touched-specs.test.ts > touched-specs.json > has few orphans\nAssertionError: ${line}: expected 2 to be less than or equal to 1\n`;
+    const red = redBlock([{ name: 'tests', out }]);
+    expect(red).toContain('tests/repo/touched-specs.test.ts');
+    expect(red).toContain('Orphan e2e specs (2 > max 1): a.spec.ts, b.spec.ts. Map them in tools/ci/touched-specs.json');
   });
 });
 
@@ -246,6 +263,11 @@ describe('e2e-durations.json', () => {
   });
   it('is rendered in the canonical form (sorted keys, one spec per line)', () => {
     expect(readFileSync('tools/ci/e2e-durations.json', 'utf8')).toBe(renderDurations(durations));
+  });
+  it('records each spec test( count as it is in the tree (refresh: pnpm e2e:durations -- --sync-src --write)', () => {
+    const stale = staleSrcTests(durations, buildTestsIn());
+    const msg = stale.map((r) => `${r.spec}: recorded srcTests ${String(r.recorded ?? 'none')}, tree has ${String(r.actual)}`).join('; ');
+    expect(msg, 'stale e2e-durations.json counts; refresh with: corepack pnpm e2e:durations -- --sync-src --write').toBe('');
   });
   it('marks the specs that were sped up after the seed run as upper bounds', () => {
     for (const s of ['super-band.spec.ts']) expect(durations.specs[s]?.upperBound).toBe(true);
@@ -293,5 +315,18 @@ describe('buildImporters', () => {
     expect(imp('parity/helpers.ts').length).toBeGreaterThan(20);
     expect(imp('parity/helpers.ts')).toContain('arcade.spec.ts');
     expect(imp('does-not-exist.ts')).toEqual([]);
+  });
+});
+
+describe('parsePositive', () => {
+  it('accepts digit-only positive integers', () => {
+    expect(parsePositive('--budget', '600')).toBe(600);
+    expect(parsePositive('--max-tests', 40)).toBe(40);
+  });
+  it.each(['abc', '-1', '0', '1.5', '', '1e3', ' 5', '0x10'])('rejects %j naming the flag', (raw) => {
+    expect(() => parsePositive('--budget', raw)).toThrow(/--budget/);
+  });
+  it('rejects a missing value', () => {
+    expect(() => parsePositive('--max-tests', undefined)).toThrow(/--max-tests/);
   });
 });

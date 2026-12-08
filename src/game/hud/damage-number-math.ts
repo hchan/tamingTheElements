@@ -1,0 +1,203 @@
+/** Pure damage-number and combo-readout math of the Arcade HUD (no Phaser, no DOM); arcade-hud.ts re-exports it. */
+
+export const NUMBER_SLOTS = 16;
+export const NUMBER_MS = 560;
+/** Longest a damage number waits while the TAG! call shows (about the call's 0.4 s), so both stay readable. */
+export const NUMBER_CALL_HOLD_MS = 400;
+export const NUMBER_RISE_PX = 24;
+/** Offsets (px) of consecutive numbers, cycled by slot. */
+export const NUMBER_FAN: readonly (readonly [number, number])[] = [[0, 0], [-46, -14], [46, -14], [0, -30]];
+/** Hits landing within this many ms of a number's spawn, within NUMBER_MERGE_PX of its spot, add into it instead of spawning another. */
+export const NUMBER_MERGE_MS = 140;
+export const NUMBER_MERGE_PX = 70;
+/** At most this many numbers stay live around one fighter; past that the oldest of them is reused. */
+export const NUMBERS_PER_FIGHTER = 4;
+/** Opacity factor of the damage numbers while a round banner (K.O., PERFECT, ...) is up: they stay readable but the caption wins. */
+export const NUMBER_BANNER_ALPHA = 0.4;
+/** Combos show from this many hits; the last count stays up this long after the combo ends. */
+export const COMBO_MIN_HITS = 2;
+export const COMBO_HOLD_MS = 1000;
+export const COMBO_POP_MS = 200;
+/** Peak pop (estimate from feel, not measured; was 0.4). With the 1 - t^2 settle the scale-time integral stays 0.2 (the old linear 0.4 gave 0.4 * 1/2): same dwell, 25% lower peak, fewer collisions. */
+export const COMBO_POP_SCALE = 0.3;
+export const COMBO_MILESTONES: readonly number[] = [3, 5, 8];
+
+export interface DamageNumber {
+  live: boolean;
+  /** Bumped on every spawn, so the view re-renders the text only when the slot was reused. */
+  serial: number;
+  x: number;
+  y: number;
+  amount: number;
+  /** Combo-scaled (greyed and smaller). */
+  scaled: boolean;
+  counter: boolean;
+  age: number;
+  /** Ms this number has been held back (age frozen, drawn hidden) while the TAG! call showed; at most NUMBER_CALL_HOLD_MS. */
+  held: number;
+  /** Spawn spot before the fan offset (clusters hits per fighter). */
+  ox: number;
+  oy: number;
+}
+
+export interface ComboShown {
+  /** Hits shown (0 = hidden). */
+  hits: number;
+  damage: number;
+  /** Ms left before a finished combo disappears. */
+  hold: number;
+  /** Ms since the last milestone pop. */
+  pop: number;
+  /** The combo is still running this update (false during the fade-out hold). */
+  live: boolean;
+  /** Bumped when a combo restarts or its victim changes, so the view can jump instead of easing from the old spot. */
+  serial: number;
+  /** Entity id of the victim the anchor follows (-1 = none yet). */
+  victim: number;
+  /** Victim head (x, y) and number lane centre x in Arcade px; only meaningful while `anchored`. */
+  ax: number;
+  ay: number;
+  laneX: number;
+  /** An anchor was fed this frame or earlier in this combo; frozen during the fade-out hold and after a KO. */
+  anchored: boolean;
+}
+
+/** Upward offset of a number at `age` ms; reduced motion fades it in place. */
+export function numberRise(age: number, reduced: boolean): number {
+  return reduced ? 0 : -NUMBER_RISE_PX * Math.min(1, age / NUMBER_MS);
+}
+
+/** Opacity of a number: full for the first half, then a fade. */
+export function numberAlpha(age: number): number {
+  const half = NUMBER_MS / 2;
+  return age <= half ? 1 : Math.max(0, 1 - (age - half) / half);
+}
+
+/** Whole points, at least 1 for any real damage; a counter hit says so in words. */
+export function numberLabel(amount: number, counter: boolean): string {
+  const v = amount > 0 ? Math.max(1, Math.round(amount)) : 0;
+  return counter ? `${String(v)} COUNTER` : String(v);
+}
+
+export function comboLabel(hits: number, damage: number): string {
+  return `${String(hits)} HITS\n${String(Math.round(damage))} DMG`;
+}
+
+/** Scale of the combo text: a pop at the 3/5/8 milestones that settles over COMBO_POP_MS; none with reduced motion. */
+export function comboScale(c: ComboShown, reduced: boolean): number {
+  if (reduced || c.pop >= COMBO_POP_MS) return 1;
+  const t = c.pop / COMBO_POP_MS;
+  return 1 + COMBO_POP_SCALE * (1 - t * t);
+}
+
+/** Opacity of the combo text: fades over the last 300 ms of the hold after the combo ends. */
+export function comboAlpha(c: ComboShown): number {
+  return Math.min(1, c.hold / 300);
+}
+
+export interface HudRect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/**
+ * Maps a world point to HUD (screen) space: both cameras cover the whole canvas, so the map is linear. `from` is the Arena
+ * camera's world view (built from scroll and zoom, not the lagging `worldView`), `to` the HUD frame (1280x720). `out` is filled.
+ */
+export function projectToHud(x: number, y: number, from: HudRect, to: HudRect, out: { x: number; y: number }): { x: number; y: number } {
+  out.x = to.x + ((x - from.x) / from.w) * to.w;
+  out.y = to.y + ((y - from.y) / from.h) * to.h;
+  return out;
+}
+
+/** Margin (px) a damage number keeps from the frame sides. */
+export const NUMBER_MARGIN = 16;
+/** Lowest y of the top HUD band (bars, chips, pips; the combo only on touch screens, where it keeps its top slot) and highest y of the action bar a number may use. */
+export const NUMBER_TOP = 120;
+const NUMBER_BOTTOM = 632;
+/** A number slides sideways at most this far to clear a rect; further, it drops under the rect. */
+export const NUMBER_MAX_SLIDE = 120;
+
+/**
+ * Keeps a damage number (centre `cx`, bottom `bottomY`, `halfW` x `h`) on screen: inside the frame sides, below the HUD band,
+ * above the action bar, and clear of any `avoid` rect (the combo readout) by sliding towards the screen centre.
+ */
+export function clampNumber(cx: number, bottomY: number, halfW: number, h: number, frame: HudRect, avoid: readonly HudRect[]): { x: number; y: number } {
+  const lo = frame.x + NUMBER_MARGIN + halfW;
+  const hi = frame.x + frame.w - NUMBER_MARGIN - halfW;
+  const clampX = (v: number): number => (lo > hi ? frame.x + frame.w / 2 : Math.min(hi, Math.max(lo, v)));
+  let y = Math.min(frame.y + frame.h - 88, Math.max(NUMBER_TOP + h, bottomY));
+  let x = clampX(cx);
+  const centre = frame.x + frame.w / 2;
+  for (const r of avoid) {
+    const hit = (): boolean => x + halfW > r.x && x - halfW < r.x + r.w && y > r.y && y - h < r.y + r.h;
+    if (!hit()) continue;
+    const want = x < centre ? r.x + r.w + halfW : r.x - halfW;
+    if (Math.abs(want - x) > NUMBER_MAX_SLIDE) {
+      // Too far to slide: drop the number under the rect instead (still above the action bar).
+      y = Math.min(NUMBER_BOTTOM, r.y + r.h + h);
+      continue;
+    }
+    x = clampX(want);
+  }
+  return { x, y };
+}
+
+/** True while a damage number is held back for the TAG! call (see ArcadeHudModel.callUp): it is not drawn yet. */
+export function numberHeld(n: { age: number; held: number }, callUp: boolean): boolean {
+  return callUp && n.age === 0 && n.held < NUMBER_CALL_HOLD_MS;
+}
+
+/** Gap (px) a damage number keeps from a pop, a call-out or another number. */
+export const NUMBER_POP_GAP = 8;
+
+/**
+ * Moves a damage number (centre x, bottom y, half width, height; HUD px) off every obstacle (a live pop, a call-out, or a number
+ * already placed this frame) to the nearer free side, a tie going toward the frame centre; if neither side fits in the frame,
+ * above the obstacle. At most 3 passes over the first `count` obstacles, then any obstacle still overlapped is cleared by lifting above it. Pure; writes and returns `out`.
+ */
+export function clearOfPops(cx: number, bottomY: number, halfW: number, h: number, frame: HudRect, obstacles: readonly HudRect[], count: number, out: { x: number; y: number }): { x: number; y: number } {
+  const lo = frame.x + NUMBER_MARGIN + halfW;
+  const hi = frame.x + frame.w - NUMBER_MARGIN - halfW;
+  const centre = frame.x + frame.w / 2;
+  let x = cx;
+  let y = bottomY;
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false;
+    for (let i = 0; i < count; i++) {
+      const r = obstacles[i];
+      if (!r || !(x + halfW + NUMBER_POP_GAP > r.x && x - halfW - NUMBER_POP_GAP < r.x + r.w && y + NUMBER_POP_GAP > r.y && y - h - NUMBER_POP_GAP < r.y + r.h)) continue;
+      const left = r.x - NUMBER_POP_GAP - halfW;
+      const right = r.x + r.w + NUMBER_POP_GAP + halfW;
+      const dl = x - left;
+      const dr = right - x;
+      const preferLeft = dl === dr ? x > centre : dl < dr;
+      const first = preferLeft ? left : right;
+      const second = preferLeft ? right : left;
+      if (first >= lo && first <= hi) x = first;
+      else if (second >= lo && second <= hi) x = second;
+      else y = r.y - NUMBER_POP_GAP;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  // Ping-pong guard: if the passes ran out while still on an obstacle (a gap narrower than the number), lift above it. Each lift only
+  // moves up, so `count` rounds are enough to clear every obstacle.
+  for (let round = 0; round < count; round++) {
+    let lifted = false;
+    for (let i = 0; i < count; i++) {
+      const r = obstacles[i];
+      if (r && x + halfW + NUMBER_POP_GAP > r.x && x - halfW - NUMBER_POP_GAP < r.x + r.w && y + NUMBER_POP_GAP > r.y && y - h - NUMBER_POP_GAP < r.y + r.h) {
+        y = r.y - NUMBER_POP_GAP;
+        lifted = true;
+      }
+    }
+    if (!lifted) break;
+  }
+  // Stay inside the frame: a tall stack of obstacles may not push the number above the HUD band (overlap beats leaving the frame).
+  out.x = x;
+  out.y = Math.max(y, NUMBER_TOP + h);
+  return out;
+}

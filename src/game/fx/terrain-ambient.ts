@@ -1,5 +1,7 @@
 import type Phaser from 'phaser';
+import { rgbaCss } from './color-css';
 import { hash01 } from './grim-fx';
+import { mountCloudShadows } from './terrain-clouds';
 
 /**
  * Atmosphere of the Arcade arena (view only): per-element ambient motes and mist drifting over the floor, plus a vignette
@@ -78,8 +80,8 @@ export function mote(stage: number, i: number, t: number, out: Mote): void {
     // Wind wisps race across; thin streaks, some faint motes.
     out.x = frac(bx / WORLD_W + t * (0.03 + hash01(i, s + 6) * 0.05)) * WORLD_W;
     out.y = by + Math.sin(t * 0.8 + i) * 6;
-    out.len = i % 3 === 0 ? 0 : 26 + hash01(i, s + 7) * 50;
-    out.a = fade * 0.28;
+    out.len = i % 3 === 0 ? 0 : WIND_STREAK_MIN + hash01(i, s + 7) * WIND_STREAK_SPAN;
+    out.a = fade * WIND_STREAK_ALPHA;
   }
 }
 
@@ -97,15 +99,76 @@ export function mist(stage: number, k: number, t: number, still: boolean): { x: 
   };
 }
 
+export type WaterProp =
+  | { kind: 'floe'; x: number; y: number; w: number; h: number }
+  | { kind: 'puddle'; x: number; y: number; w: number; h: number }
+  | { kind: 'reeds'; x: number; y: number; w: number; h: number; blades: number };
+
+export const WATER_FLOES = 5;
+export const WATER_PUDDLES = 7;
+export const WATER_REEDS = 6;
+/** Puddle ellipse and sheen opacity (arena-decor-nits-2: 20 % fainter than 0.5 / 0.22). */
+export const PUDDLE_ALPHA = 0.4;
+export const PUDDLE_SHEEN_ALPHA = 0.176;
+/** Air wind streaks: length min + span in px and peak alpha (arena-decor-nits-2: were 26 + 50 and 0.28, so they crossed the plates). */
+export const WIND_STREAK_MIN = 14;
+export const WIND_STREAK_SPAN = 26;
+export const WIND_STREAK_ALPHA = 0.18;
+/** Depth of the water props: over the lift wash, under the patches (-0.7) and the heroes. */
+export const PROP_DEPTH = -0.76;
+
+/** The water stage's natural terrain (view only, pure and deterministic): flat ice floes, shallow puddles, reed clumps, all on the floor band. */
+export function waterProps(): WaterProp[] {
+  const out: WaterProp[] = [];
+  for (let k = 0; k < WATER_FLOES; k++) {
+    const w = 150 + hash01(k, 601) * 110;
+    out.push({ kind: 'floe', x: ((k + 0.3 + hash01(k, 602) * 0.4) / WATER_FLOES) * WORLD_W, y: 330 + hash01(k, 603) * 330, w, h: w * 0.26 });
+  }
+  for (let k = 0; k < WATER_PUDDLES; k++) {
+    const w = 90 + hash01(k, 611) * 120;
+    out.push({ kind: 'puddle', x: ((k + 0.2 + hash01(k, 612) * 0.6) / WATER_PUDDLES) * WORLD_W, y: 300 + hash01(k, 613) * 380, w, h: w * 0.22 });
+  }
+  for (let k = 0; k < WATER_REEDS; k++) {
+    const w = 40 + hash01(k, 621) * 30;
+    out.push({ kind: 'reeds', x: ((k + 0.15 + hash01(k, 622) * 0.7) / WATER_REEDS) * WORLD_W, y: 260 + hash01(k, 623) * 400, w, h: 34 + hash01(k, 624) * 26, blades: 5 + Math.floor(hash01(k, 625) * 4) });
+  }
+  return out;
+}
+
+/** Paints `props` with muted, desaturated greys and blue-greens (grim): no allocation beyond the Graphics calls. */
+function paintWaterProps(g: Gfx, props: readonly WaterProp[]): void {
+  g.clear();
+  for (const p of props) {
+    if (p.kind === 'floe') {
+      g.fillStyle(0x0a141c, 0.35).fillEllipse(p.x, p.y + p.h * 0.25, p.w * 1.08, p.h);
+      g.fillStyle(0x7f93a0, 0.55).fillEllipse(p.x, p.y, p.w, p.h);
+      g.fillStyle(0xaebfc8, 0.4).fillEllipse(p.x - p.w * 0.08, p.y - p.h * 0.12, p.w * 0.7, p.h * 0.55);
+      g.lineStyle(1, 0x4a6272, 0.6).strokeEllipse(p.x, p.y, p.w, p.h);
+    } else if (p.kind === 'puddle') {
+      g.fillStyle(0x1c3a4c, PUDDLE_ALPHA).fillEllipse(p.x, p.y, p.w, p.h);
+      g.fillStyle(0x6f93a8, PUDDLE_SHEEN_ALPHA).fillEllipse(p.x - p.w * 0.1, p.y - p.h * 0.12, p.w * 0.55, p.h * 0.4);
+    } else {
+      g.fillStyle(0x0a141c, 0.3).fillEllipse(p.x, p.y, p.w, 8);
+      for (let b = 0; b < p.blades; b++) {
+        const bx = p.x + ((b + 0.5) / p.blades - 0.5) * p.w;
+        const lean = (hash01(b, 631) - 0.5) * 10;
+        const hh = p.h * (0.6 + hash01(b, 632) * 0.4);
+        g.lineStyle(2, b % 2 === 0 ? 0x4a5a44 : 0x5f6f58, 0.75).lineBetween(bx, p.y, bx + lean, p.y - hh);
+      }
+    }
+  }
+}
+
 export interface Ambient {
   /** Draws the stage's motes and mist (0 none: clears). `t` is view time in seconds, `still` reduced motion, `alpha` the fade. */
   update(stage: number, t: number, still: boolean, alpha: number): void;
   /** The vignette's current stage (0 none; test probe). */
   readonly vignette: number;
+  /** Number of water props currently drawn (0 off the water stage; test probe). */
+  readonly propCount: number;
   destroy(): void;
 }
 
-const hexA = (c: number, a: number): string => `rgba(${String((c >> 16) & 255)},${String((c >> 8) & 255)},${String(c & 255)},${String(a)})`;
 
 /** Repaints the vignette canvas: clear centre, the stage's tint warming the middle ring, a dark edge, a darker top. */
 function paintVignette(ctx: CanvasRenderingContext2D, stage: number): void {
@@ -113,14 +176,14 @@ function paintVignette(ctx: CanvasRenderingContext2D, stage: number): void {
   ctx.clearRect(0, 0, VIG_W, VIG_H);
   if (!look) return;
   const r = ctx.createRadialGradient(VIG_W / 2, VIG_H * 0.58, VIG_H * 0.22, VIG_W / 2, VIG_H * 0.58, VIG_W * 0.62);
-  r.addColorStop(0, hexA(look.edge, 0));
-  r.addColorStop(0.55, hexA(look.edge, look.edgeA * 0.2));
-  r.addColorStop(1, hexA(look.edge, look.edgeA));
+  r.addColorStop(0, rgbaCss(look.edge, 0));
+  r.addColorStop(0.55, rgbaCss(look.edge, look.edgeA * 0.2));
+  r.addColorStop(1, rgbaCss(look.edge, look.edgeA));
   ctx.fillStyle = r;
   ctx.fillRect(0, 0, VIG_W, VIG_H);
   const top = ctx.createLinearGradient(0, 0, 0, VIG_H * 0.35);
-  top.addColorStop(0, hexA(look.edge, 0.18));
-  top.addColorStop(1, hexA(look.edge, 0));
+  top.addColorStop(0, rgbaCss(look.edge, 0.18));
+  top.addColorStop(1, rgbaCss(look.edge, 0));
   ctx.fillStyle = top;
   ctx.fillRect(0, 0, VIG_W, VIG_H * 0.35);
 }
@@ -132,6 +195,9 @@ export function mountAmbient(arena: Phaser.Scene, hud: Phaser.Scene, depth: numb
   // Light lift (additive, over the floor, under the heroes): a tinted wash and a few soft pools of magic light, repainted per stage.
   const lift: Gfx = arena.add.graphics().setDepth(LIFT_DEPTH).setBlendMode('ADD');
   let liftStage = 0;
+  const propG: Gfx = arena.add.graphics().setDepth(PROP_DEPTH);
+  let propsDrawn = 0;
+  const clouds = mountCloudShadows(arena);
   let vig: Phaser.GameObjects.Image | undefined;
   let canvas: Phaser.Textures.CanvasTexture | undefined;
   let drawnVig = 0;
@@ -178,7 +244,17 @@ export function mountAmbient(arena: Phaser.Scene, hud: Phaser.Scene, depth: numb
     update(stage, t, still, alpha): void {
       showVignette(stage);
       paintLift(stage);
+      if (stage === 2 && propsDrawn === 0) {
+        const props = waterProps();
+        paintWaterProps(propG, props);
+        propsDrawn = props.length;
+      } else if (stage !== 2 && propsDrawn > 0) {
+        propG.clear();
+        propsDrawn = 0;
+      }
+      propG.setAlpha(alpha).setVisible(stage === 2);
       lift.setAlpha(alpha).setVisible(stage > 0);
+      clouds.update(stage, t, still, alpha);
       g.clear();
       const look = LOOK[stage - 1];
       if (!look || alpha <= 0) return;
@@ -204,9 +280,14 @@ export function mountAmbient(arena: Phaser.Scene, hud: Phaser.Scene, depth: numb
     get vignette(): number {
       return drawnVig;
     },
+    get propCount(): number {
+      return propsDrawn;
+    },
     destroy(): void {
       g.destroy();
+      propG.destroy();
       lift.destroy();
+      clouds.destroy();
       unrefit?.();
       unrefit = undefined;
       vig?.destroy();

@@ -18,6 +18,21 @@ describe('redact', () => {
   });
 });
 
+describe('redact api keys', () => {
+  // Built at runtime so no key-shaped literal is committed.
+  const fake = ['sk', 'ant', 'api03', 'FAKE_abc-123_XYZ'].join('-');
+
+  it('hides sk-ant keys in logs and JSON', () => {
+    expect(redact(`auth ${fake} failed`)).toBe('auth <api-key> failed');
+    expect(redact(JSON.stringify({ k: fake }))).toBe('{"k":"<api-key>"}');
+    expect(redact(`a=${fake}\nb=${fake}`)).not.toContain('sk-ant');
+  });
+
+  it('leaves non-key text alone', () => {
+    expect(redact('sk-ant is a prefix')).toBe('sk-ant is a prefix');
+  });
+});
+
 describe('remoteAlias', () => {
   it('prefers a trimmed TTE_REMOTE over git config', () => {
     expect(remoteAlias({ TTE_REMOTE: '  pc  ' })).toBe('pc');

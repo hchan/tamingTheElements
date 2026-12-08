@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { START } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 // WP M1: the main menu's decorative hero showcase. Seeded by ?seed= in test builds, so the same URL shows the same heroes.
 async function layerReady(page: Page): Promise<void> {
   await page.locator('#menuShowcase img').first().waitFor({ state: 'attached' });
-  await page.waitForFunction(`[...document.querySelectorAll('#menuShowcase img')].every((i) => i.complete && i.naturalWidth > 0)`);
+  await waitFor(page, 'every menu showcase image loaded', `[...document.querySelectorAll('#menuShowcase img')].every((i) => i.complete && i.naturalWidth > 0)`);
 }
 
 const HEROES = `[...document.querySelectorAll('.scSlot')].map((x) => x.dataset.hero)`;
@@ -55,7 +56,7 @@ test('reduced motion (OS and in-app): nothing in the showcase animates', async (
   await page.evaluate(`location.hash = '#settings'`);
   await page.getByLabel('Reduce motion').check();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.waitForFunction(`window.__TTE__.state().mountedRoute === '#main'`);
+  await waitFor(page, 'the menu remounted at #main after Save', `window.__TTE__.state().mountedRoute === '#main'`);
   await layerReady(page);
   const running = await page.evaluate<number>(RUNNING);
   expect(running).toBeLessThanOrEqual(0);

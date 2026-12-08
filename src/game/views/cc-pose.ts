@@ -15,8 +15,11 @@ export type CcFamily = 'legged' | 'winged' | 'column' | 'mass' | 'flame' | 'ston
 export const CC_ROT_MAX = 8;
 export const CC_OFFSET_MAX = 6;
 export const CC_ALPHA_MIN = 0.7;
+/** Downed only: tipped over about the feet (deg) and sunk (px). Bypasses the generic clamp so the hero reads as lying down. */
+export const CC_DOWNED_ROT = 75;
+export const CC_DOWNED_OY = 10;
 
-export interface CcStyle {
+interface CcStyle {
   /** Multiplies the family amplitude. */
   readonly amp: number;
   /** Multiplies the wave periods. */
@@ -34,6 +37,20 @@ export const CC_STYLE: Readonly<Record<string, Partial<CcStyle>>> = {
   ishimi: { extra: 1.5 },
   wispera: { extra: 1.3 },
   echo: { extra: 1.2 },
+  // Roster24 by baked body and hitbox (size.ts) and hp: heavy = big hitbox, 120+ hp, slow or armoured (short, slow sway);
+  // light = small or airy bodies (wide, quick sway). Nykra (kelpie), Kindrel (cub) and Glimmaw (anglerfish) are light-footed.
+  brazgor: { amp: 0.6, period: 1.3 },
+  quarrak: { amp: 0.6, period: 1.4 },
+  abyssor: { amp: 0.65, period: 1.3 },
+  durrok: { amp: 0.7, period: 1.2 },
+  ouroth: { amp: 0.75, period: 1.2 },
+  kindrel: { amp: 1.2, period: 0.85 },
+  nykra: { amp: 1.1, period: 0.9 },
+  glimmaw: { amp: 1.1, period: 0.9 },
+  umbrel: { amp: 1.1, period: 0.9, extra: 1.2 },
+  hyalia: { amp: 1.2, period: 0.85, extra: 1.3 },
+  zephra: { amp: 1.3, period: 0.75 },
+  vortigal: { amp: 1.2, period: 0.8 },
 };
 
 export function ccStyleOf(sprite: string): CcStyle {
@@ -84,11 +101,12 @@ function sway(kind: CcKindOrNone): { deg: number; ms: number } {
     case 'gust': return { deg: 5, ms: 600 };
     case 'snared': return { deg: 1.5, ms: 125 };
     case 'flung': return { deg: 4, ms: 1000 };
+    case 'dazed': return { deg: 6, ms: 1100 };
     default: return { deg: 0, ms: 1000 };
   }
 }
 /** Static tilt (deg) of the reduced-motion hold. */
-const REDUCED_TILT: Readonly<Record<string, number>> = { reel: 3, stagger: 6, recoil: 3, gust: 4, snared: 2, flung: 3 };
+const REDUCED_TILT: Readonly<Record<string, number>> = { reel: 3, stagger: 6, recoil: 3, gust: 4, snared: 2, flung: 3, dazed: 4 };
 
 /**
  * Add the hold of `kind` to `p`. `hold` is the eased-in strength 0..1, `ageMs` the time since it began, `side` is
@@ -110,8 +128,14 @@ export function applyCcPose(p: Pose, kind: CcKindOrNone, family: CcFamily, style
     commit(p, d);
     return;
   }
-  if (kind === 'locked') {
+  if (kind === 'locked' || kind === 'iced' || kind === 'silenced') {
     commit(p, d);
+    return;
+  }
+  if (kind === 'downed') {
+    // Down on the ground: tipped well past the generic clamp and sunk, held still (the hold eases in with h).
+    p.oy += CC_DOWNED_OY * h;
+    p.rot += CC_DOWNED_ROT * s * h;
     return;
   }
   const sw = sway(kind);
@@ -201,6 +225,13 @@ export function applyCcRelease(p: Pose, release: CcRelease, family: CcFamily, st
     case 'glob':
       d.oy = 0.8 * fade;
       break;
+    case 'rise': {
+      // Getting up from downed: ease from the downed tip back to upright, past the generic clamp (like the hold).
+      const e = fade * fade * (3 - 2 * fade);
+      p.oy += CC_DOWNED_OY * e;
+      p.rot += CC_DOWNED_ROT * s * e;
+      break;
+    }
     default:
       break;
   }

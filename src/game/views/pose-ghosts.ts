@@ -3,6 +3,7 @@ import { COLUMN_FADE_MS, columnEnvelope } from '../fx/ability-smooth';
 import { REDUCED_FADE_MS } from '../fx/motion';
 import type { SheetBook } from './pose-sheets';
 import { fitToBox } from './hero-scale';
+import { looksWest } from '../assets/native-facing';
 import { easeOutCubic, koFall, resetPose, type Pose } from './pose-math';
 import { SLOTS, posePivot, type PoseClock } from './pose-layer-types';
 
@@ -74,7 +75,7 @@ export class GhostPool {
     g.team = team;
     g.from = this.clk.animMs;
     g.ms = KO_MS;
-    g.dir = img.flipX ? 1 : -1;
+    g.dir = looksWest(sprite, img.flipX) ? 1 : -1;
     // The visual box (not the drawn frame, which may carry overscan): the fall pivots on the feet.
     const o = (id & (SLOTS - 1)) * 4;
     g.w = base[o + 2] ?? img.displayWidth;

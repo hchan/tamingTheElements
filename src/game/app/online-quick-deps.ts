@@ -1,7 +1,10 @@
 import { SIM_VERSION } from '@core/index';
 import { guestTokenStore } from '../platform/guest-token-store';
 import { onlineConfig } from '../net/ws/config';
+import type { LobbyDeps } from './online-lobby';
+import { ensureDisplayName, type NameStorage } from './display-name';
 import { OnlineClient } from '../net/ws/online-client';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 
 export interface QuickDeps {
   readonly client: () => OnlineClient;
@@ -13,6 +16,12 @@ export interface QuickDeps {
   /** One-shot timer; returns its canceller. */
   readonly after: (ms: number, fn: () => void) => () => void;
   readonly storage: Storage | undefined;
+  /** Open games list. Absent in the browser build until the service offers the lobby (lobby-08-backend-request). */
+  readonly lobby?: LobbyDeps;
+  /** Open games over a socket of their own (online-lobby-link.ts); the saved display name goes on the game I host. */
+  readonly liveLobby?: { readonly name: () => string };
+  /** Where the editable display name is saved; absent = no name field on the screen. */
+  readonly nameStorage?: NameStorage;
 }
 
 export function browserDeps(): QuickDeps {
@@ -39,13 +48,10 @@ export function browserDeps(): QuickDeps {
       return () => { clearTimeout(id); };
     },
     storage: safeStorage(),
+    nameStorage: safeStorage(),
+    liveLobby: { name: () => ensureDisplayName(safeStorage(), (n) => Math.floor(Math.random() * n)) },
   };
 }
 
-export function safeStorage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
+/** Alias kept for existing importers; see safeLocalStorage. */
+export const safeStorage = safeLocalStorage;

@@ -22,6 +22,11 @@ describe('banner-clear', () => {
     expect(k).toBe(1);
     expect(easeClear(1, true)).toBeLessThan(1);
   });
+  it('a NaN or infinite multiplier recovers to the target', () => {
+    expect(easeClear(NaN, false)).toBe(1);
+    expect(easeClear(NaN, true)).toBe(BANNER_CLEAR_ALPHA);
+    expect(easeClear(Infinity, false)).toBe(1);
+  });
   it('FIGHT! and intro calls dim; K.O. stays loud', () => {
     expect(bannerDims('FIGHT!', false)).toBe(true);
     expect(bannerDims('ROUND 2', true)).toBe(true);

@@ -1,4 +1,5 @@
 import { mountShakeScroll } from '../fx/camera-shake';
+import { mountGpuLayerProbe } from './gpu-layer-probe';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
 import { lingerSession } from '../net/linger';
 import { PlayOnce } from '../net/play-once';
@@ -24,40 +25,46 @@ import {
   type SimWorld,
   ROLLBACK_WINDOW,
 } from '@core/index';
-import { CastDetector } from '../audio/cast-sounds';
 import type { ArenaAudio } from '../audio/arena-audio';
 import type { EventFx } from '../fx/event-fx';
 import type { KeyboardAgent } from '../input/keyboard-agent';
+import { driverLimits } from '../net/online-tuning';
 import { FixedStepDriver, battleSpeed, pauseOnHidden } from '../loop/fixed-step-driver';
 import { counted } from '../platform/test-hook';
 import { getUiFlags } from '../platform/flags';
+import { CcDrTracker } from '../hud/cc-dr-tracker';
 import { ArcadeHudModel } from '../hud/arcade-hud'; import { foeChips } from '../hud/foe-tray';
 import { getPrefs } from '../platform/a11y/prefs';
 import { fitScene } from '../boot/viewport';
 
 import { type Announcer, LowHealthWatch } from '../a11y/announcer';
+import { togglePause } from './arena-pause';
 import type { PauseDialog } from '../a11y/pause-dialog';
 import { SwapFeedback } from './swap-feedback';
 import { mountArenaInput } from './arena-input';
 import type { ActionBarView } from '../hud/action-bar-view';
 import type { Backdrop } from '../views/backdrop';
 import type { StageAmbient } from '../fx/stage-ambient-view';
-import { CLASSIC_SPRITE_SCALE, CharacterView, setBrightFloor } from '../views/character-view';
+import { CLASSIC_SPRITE_SCALE, CharacterView, setBrightFloor, setFloorElement } from '../views/character-view';
 import { EntityViewPool } from '../views/entity-view-pool';
 import { ProjectileView } from '../views/projectile-view';
 import type { MotionSmoother } from '../fx/ability-motion-view';
 import { ReplayCursor } from '../replay/cursor';
-import { DEMO_SETUP, buildMatchEnd, demoMatch, effectsHeld, syncArcadeBg } from './arena-logic';
+import { DEMO_SETUP, buildMatchEnd, firstBackdropElement, demoMatch, effectsHeld, syncArcadeBg } from './arena-logic';
 import { HUD_SCENE, type HudData } from './Hud';
+import { destroyArenaParts, removeProbeHook } from './arena-teardown';
+import { stepOnline } from './arena-online-step';
 import { createArenaProbe } from './arena-probe';
 import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
-import { cameraArenaView, createSceneAudio, limitTextureBatch, mountBlockedPause, mountStage } from './arena-setup';
-import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts, pollLowHealth } from './arena-feeds';
+import type { StageMusic } from '../audio/stage-music-hook';
+import { cameraArenaView, createSceneAudio, limitTextureBatch, mountStage, mountStageMusic } from './arena-setup';
+import { announceEarlyTag, pollLowHealth } from './arena-feeds';
+import { LIVE_TICK, TickPipeline } from './arena-tick-pipeline';
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
-import { playSceneWipe } from './scene-wipe';
+import { playSceneWipe, playStageFadeIn, playStageFadeOut, STAGE_FADE_MS } from './scene-wipe';
 
 export const ARENA_SCENE = 'Arena';
 
@@ -89,6 +96,8 @@ export class Arena extends Phaser.Scene {
   private rounds: ((events: readonly SimEvent[]) => void) | undefined;
   private terrain: ((events: readonly SimEvent[]) => void) | undefined;
   private poses: ((events: readonly SimEvent[]) => void) | undefined;
+  /** Arcade: DR levels folded from the cc events, read by the HUD's status chips. */
+  private ccDr: CcDrTracker | undefined;
   private ccFeed: ((events: readonly SimEvent[]) => void) | undefined;
   /** Throw/pull motion smoother (lazy chunk; undefined until it loads). Fed each sim step, read each frame. */
   private motion: MotionSmoother | undefined;
@@ -134,10 +143,16 @@ export class Arena extends Phaser.Scene {
     this.ended = false;
   }
 
+  /** One reduced-motion decision (the resolved pref: Settings choice, else the OS) for every scene wipe and stage fade. */
+  private wipeIsReduced(): boolean {
+    return getPrefs().reduceMotion;
+  }
+
   create(): void {
     fitScene(this);
     limitTextureBatch(this);
-    playSceneWipe(this.cameras.main, getPrefs().reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (this.launch?.stageFade) playStageFadeIn(this.cameras.main, this.wipeIsReduced());
+    else playSceneWipe(this.cameras.main, this.wipeIsReduced());
     const playback = this.launch?.playback;
     const cursor = playback ? new ReplayCursor(playback.replay) : undefined;
     // `?ff=` flags exist only in dev and test builds; the static test drops this branch from production bundles.
@@ -162,7 +177,7 @@ export class Arena extends Phaser.Scene {
     this.driver = new FixedStepDriver({ tick: () => {
       this.advance([undefined, undefined]);
       if (this.session && !this.pacing) this.catchUp.repay(this.lastStepped, () => { this.advance([undefined, undefined]); return this.lastStepped; });
-    }, now: () => performance.now(), speed: battleSpeed(net !== undefined, playback !== undefined) });
+    }, now: () => performance.now(), speed: battleSpeed({ online: net !== undefined, replay: playback !== undefined }), ...driverLimits(net !== undefined && !playback) });
     const driver = this.driver;
     const arcadeMatch = this.view.arcade() !== undefined;
     this.draw.arcadeMatch = arcadeMatch;
@@ -177,59 +192,20 @@ export class Arena extends Phaser.Scene {
     this.arcadeHud = hud;
     this.fx = createArenaFx({ scene: this, world, view, pool, hud, arcade, held: () => effectsHeld(driver.isPaused, this.fxAges, this.ended) });
 
-    if (this.launch && !playback) {
-      const input = mountArenaInput({
-        scene: this, launch: this.launch, world, view, arcade,
-        online: this.session !== undefined || this.launch.net !== undefined,
-        swapNotice: () => this.swapNotice,
-        audio: () => this.audio,
-        togglePause: () => { this.togglePause(); },
-        cheat: (c) => { this.arenaCheat(c); },
-        clicks: this.clicks,
-        cleanups: this.cleanups,
-      });
-      this.keyboard = input.keyboard;
-      this.second = input.second;
-      this.pauseDialog = input.pauseDialog;
-      this.announcer = input.announcer;
-      this.agents = [this.launch.net?.agent ?? input.keyboard, input.second ?? this.launch.enemy ?? (this.session ? undefined : new RandomBot('p2'))];
-      this.actionBar = input.actionBar;
-      this.actionBar2 = input.actionBar2;
-    }
-    if (this.session) {
-      const session = this.session;
-      const onVis = (): void => { session.setHidden(document.hidden); };
-      document.addEventListener('visibilitychange', onVis);
-      this.cleanups.push(() => { document.removeEventListener('visibilitychange', onVis); });
-    } else this.cleanups.push(pauseOnHidden(counted(document), driver));
-    const audio = createSceneAudio(this);
-    this.audio = audio;
-    if (audio) this.cleanups.push(() => { audio.dispose(); this.audio = undefined; });
-    if (arcade && this.launch && !playback) {
-      const notice = new SwapFeedback({
-        scene: this,
-        view: () => this.view,
-        audio: () => this.audio,
-        announcer: () => this.announcer,
-        inputDelay: () => this.session?.inputDelay ?? 0,
-      });
-      this.swapNotice = notice;
-      this.cleanups.push(() => { notice.destroy(); this.swapNotice = undefined; });
-    }
+    this.mountInputAndAudio(world, view, arcade, driver, playback !== undefined);
 
     const stage = mountStage(this, view, arcade);
     this.backdrop = stage.backdrop;
     this.arcadeBg = stage.arcadeBg;
     this.ambient = stage.ambient;
 
-    mountBlockedPause(this, driver, this.cleanups);
-
     if (playback && cursor) {
-      this.playbackCtl = new ArenaPlayback(cursor, driver, playback, (events) => { this.feedPlaybackTick(events); });
+      this.playbackCtl = new ArenaPlayback(cursor, driver, playback, this.pipeline);
       this.playbackCtl.attach();
     }
     this.installProbe(world, driver);
-    const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, arenaView: () => cameraArenaView(this) } : {}) };
+    this.ccDr = hud ? new CcDrTracker() : undefined;
+    const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), arenaView: () => cameraArenaView(this) } : {}) };
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
       scene: this, view, hud, pool, projPool, seed: setup.seed,
@@ -260,6 +236,54 @@ export class Arena extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, this.shutdownHandler);
   }
 
+  private localSide(): 0 | 1 { return this.session?.side === 1 || this.launch?.net?.side === 1 ? 1 : 0; } // the lockstep side online, else 0
+
+  /** Mounts keyboard/pause input, visibility handling, audio and the swap notice (the part of `create` that depends on how the match was launched). */
+  private mountInputAndAudio(world: SimWorld, view: RenderView, arcade: boolean, driver: FixedStepDriver, isPlayback: boolean): void {
+    if (this.launch && !isPlayback) {
+      const input = mountArenaInput({
+        scene: this, launch: this.launch, world, view, arcade,
+        online: this.session !== undefined || this.launch.net !== undefined,
+        side: this.localSide(),
+        swapNotice: () => this.swapNotice,
+        audio: () => this.audio,
+        togglePause: () => { this.togglePause(); },
+        cheat: (c) => { this.arenaCheat(c); },
+        clicks: this.clicks,
+        cleanups: this.cleanups,
+      });
+      this.keyboard = input.keyboard;
+      this.second = input.second;
+      this.pauseDialog = input.pauseDialog;
+      this.announcer = input.announcer;
+      this.agents = [this.launch.net?.agent ?? input.keyboard, input.second ?? this.launch.enemy ?? (this.session ? undefined : new RandomBot('p2'))];
+      this.actionBar = input.actionBar;
+      this.actionBar2 = input.actionBar2;
+    }
+    if (this.session) {
+      const session = this.session;
+      const onVis = (): void => { session.setHidden(document.hidden); };
+      document.addEventListener('visibilitychange', onVis);
+      this.cleanups.push(() => { document.removeEventListener('visibilitychange', onVis); });
+    } else this.cleanups.push(pauseOnHidden(counted(document), driver));
+    const audio = createSceneAudio(this);
+    this.audio = audio;
+    if (audio) this.cleanups.push(() => { audio.dispose(); this.audio = undefined; });
+    this.music = mountStageMusic(audio, view, this.cleanups);
+    if (arcade && this.launch && !isPlayback) {
+      const notice = new SwapFeedback({
+        scene: this,
+        view: () => this.view,
+        audio: () => this.audio,
+        announcer: () => this.announcer,
+        inputDelay: () => this.session?.inputDelay ?? 0,
+        side: () => this.localSide(),
+      });
+      this.swapNotice = notice;
+      this.cleanups.push(() => { notice.destroy(); this.swapNotice = undefined; });
+    }
+  }
+
   /** Test-build-only hook (statically removed from production builds). */
   private installProbe(world: SimWorld, driver: FixedStepDriver): void {
     if (!(import.meta.env.DEV || import.meta.env.MODE === 'test')) return;
@@ -269,6 +293,7 @@ export class Arena extends Phaser.Scene {
     // `&manual=1` starts paused so e2e controls every tick (no real-time ticks before the first step).
     if (new URLSearchParams(window.location.search).has('manual')) driver.pause();
     hook.scene = ARENA_SCENE;
+    hook.gpuLayer = (count) => mountGpuLayerProbe(this, count);
     hook.arena = createArenaProbe({
       scene: this, world, view, driver,
       launch: () => this.launch,
@@ -290,7 +315,12 @@ export class Arena extends Phaser.Scene {
     });
   }
 
-  private readonly casts = new CastDetector();
+  /** The per-tick event fan-out (arena-tick-pipeline.ts). */
+  private readonly pipeline = new TickPipeline({
+    view: () => this.view, world: () => this.world, fx: () => this.fx, cleanseFx: () => this.cleanseFx, swapNotice: () => this.swapNotice,
+    audio: () => this.audio, announcer: () => this.announcer, rounds: () => this.rounds, terrain: () => this.terrain, poses: () => this.poses,
+    ccFeed: () => this.ccFeed, ccDr: () => this.ccDr, motion: () => this.motion,
+  });
   /** Per-frame sampling and draw callbacks (arena-draw.ts). */
   private readonly draw = new ArenaDraw({
     session: () => this.session, view: () => this.view, pool: () => this.pool, projPool: () => this.projPool, motion: () => this.motion, arcadeHud: () => this.arcadeHud,
@@ -306,25 +336,10 @@ export class Arena extends Phaser.Scene {
     }
     let events: readonly SimEvent[];
     if (this.session) {
-      // Online: only our own side is read locally; the session swaps commands with the peer and steps the shared sim itself,
-      // or reports a stall (no step this call) while the peer's command is late.
-      const side = this.session.side;
-      const mine = collectCommands(world, side === 0 ? [this.agents[0], undefined] : [undefined, this.agents[0]])[side];
-      // Frame-advantage pacing (lockstep only: with rollback the advantage is the prediction lead, not a stall signal): a peer that runs ahead of its own best case skips an update now and then (the sim is unaffected).
-      if (this.pacing && this.pacer.shouldSkip(this.session.frameAdvantage())) return;
-      this.lastStepped = false;
-      const r = this.session.update(mine);
-      this.lastStepped = r.stepped;
-      this.launch?.net?.onStatus?.(r.status, this.session);
-      if (!r.stepped) {
-        if (r.status === 'desync' || r.status === 'forfeit') this.driver?.pause('ended');
-        // Rollback: the match end is only confirmed once the peer's last inputs arrive, which can happen on an update that steps
-        // nothing (found by the WP 11 soak under `?netsim=`): fall through to the end check below instead of never ending.
-        if (r.status !== 'ended') return;
-        events = [];
-      } else {
-        events = this.playOnce ? this.playOnce.fresh(r.events) : r.events;
-      }
+      const r = stepOnline({ world, session: this.session, agent: this.agents[0], pacer: this.pacer, pacing: this.pacing, playOnce: this.playOnce, launch: this.launch, pause: (why) => { this.driver?.pause(why); } });
+      if (r.stepped !== undefined) this.lastStepped = r.stepped;
+      if (!r.events) return;
+      events = r.events;
     } else {
       // Agents are consulted only when a side has no forced command. Consulting them never changes the sim
       // state (step alone mutates it), so forced and live ticks with the same commands hash the same.
@@ -332,26 +347,19 @@ export class Arena extends Phaser.Scene {
       const c = f0 === undefined || f1 === undefined ? collectCommands(world, this.agents) : [0, 0];
       const final: [number, number] = [f0 ?? c[0] ?? 0, f1 ?? c[1] ?? 0];
       this.launch?.recorder?.record(world, final);
-      announceEarlyTag(this.announcer, this.view, final[0]);
+      const side = this.localSide();
+      announceEarlyTag(this.announcer, this.view, final[side], side);
       const tester = this.launch?.tester?.session;
       if (tester) applyTickCheats(world, tester.tickCheats());
       events = step(world, final);
     }
-    this.fx?.consume(events);
-    feedCleanse(this.view, events, true, this.cleanseFx, this.swapNotice);
-    this.audio?.audio.consume(events);
-    playCasts(this.casts, this.audio, this.view);
-    announceEvents(this.announcer, this.world, events);
-    this.rounds?.(events);
-    this.terrain?.(events);
-    this.poses?.(events);
-    this.ccFeed?.(events);
-    feedMotion(this.motion, events);
+    this.pipeline.consume(events, LIVE_TICK);
     const over = events.find((e) => e.kind === SimEventKind.matchEnded);
     // Online only: the session's tick limit stops the match without a sim `matchEnded` (a draw, or the session's winner).
     const timedOut = !over && this.session !== undefined && this.session.status === 'ended';
     if (!over && !timedOut) return;
     this.ended = true;
+    this.music?.dispose();
     this.driver?.pause('ended');
     if (this.session) this.cleanups.push(lingerSession(this.session, this.launch?.net?.batchEvery));
     const s = world.state;
@@ -360,6 +368,11 @@ export class Arena extends Phaser.Scene {
     // clock runs several times slower than real time and the results could take many seconds to arrive.
     const t = setTimeout(() => { this.launch?.onEnd?.(end); }, END_DELAY_MS);
     this.cleanups.push(() => { clearTimeout(t); });
+    if (this.launch?.stageFade) {
+      // World Tour: fade to black so the last STAGE_FADE_MS of the end delay lead into the next card, not a hard cut.
+      const f = setTimeout(() => { playStageFadeOut(this.cameras.main, this.wipeIsReduced()); }, END_DELAY_MS - STAGE_FADE_MS);
+      this.cleanups.push(() => { clearTimeout(f); });
+    }
   }
 
   /** Tester mode only: a one-shot cheat on the running match (a state edit outside `step`; the replay is flagged `cheats`). */
@@ -369,28 +382,9 @@ export class Arena extends Phaser.Scene {
     applyArenaCheat(world, cheat);
   }
 
-  /** Replay mode: one verified tick's events to the effects (no sound, no announcer). */
-  private feedPlaybackTick(events: readonly SimEvent[]): void {
-    this.fx?.consume(events);
-    feedCleanse(this.view, events, false, this.cleanseFx, this.swapNotice);
-    this.rounds?.(events);
-    this.terrain?.(events);
-    this.poses?.(events);
-    this.ccFeed?.(events);
-    feedMotion(this.motion, events);
-  }
-
   private togglePause(): void {
-    const driver = this.driver;
     // A shared online match cannot be paused by one side.
-    if (!driver || this.ended || this.session) return;
-    if (driver.isPausedFor('user')) driver.resume('user');
-    else driver.pause('user');
-    // A key held across the dialog must not replay on resume.
-    this.keyboard?.releaseAll();
-    this.second?.releaseAll();
-    if (driver.isPausedFor('user')) this.pauseDialog?.open();
-    else this.pauseDialog?.close();
+    togglePause({ driver: this.driver, ended: this.ended, online: !!this.session, keyboard: this.keyboard, second: this.second, dialog: this.pauseDialog });
   }
 
   override update(): void {
@@ -409,7 +403,7 @@ export class Arena extends Phaser.Scene {
     // test hook's ageFx lets them age; the fx sink's pause check above uses the same rule.
     const live = !effectsHeld(driver.isPaused, this.fxAges, this.ended);
     const arcade = this.arcadeHud && view.arcade();
-    if (arcade) this.arcadeHud?.update(live ? this.game.loop.delta : 0, arcade.comboHits, arcade.comboDamage, arcade.meter, foeChips(view.actionBar(1), arcade));
+    if (arcade) this.arcadeHud?.update(live ? this.game.loop.delta : 0, arcade.comboHits, arcade.comboDamage, arcade.meter, foeChips(view.actionBar(1 - this.localSide()), arcade, 1 - this.localSide()));
     // Who each combo's victim is this frame (indexed by the victim's team), so drawCharacter can feed the anchor.
     for (let t = 0; t < 2; t++) {
       const combo = arcade ? this.arcadeHud?.combos[t] : undefined;
@@ -419,12 +413,16 @@ export class Arena extends Phaser.Scene {
     this.actionBar2?.update();
     this.swapNotice?.checkBusySwap(view.arcade()?.gameTick);
     this.swapNotice?.update(this.time.now);
+    this.music?.tick();
     this.backdrop?.update(live ? this.game.loop.delta : 0, getPrefs().reduceMotion);
     this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures);
     this.playbackCtl?.report();
     this.draw.frameTick = tick; this.draw.frameAlpha = alpha; this.draw.frameLive = live;
     if (this.session) this.draw.smooth.begin(this.session.stats.rollbacks, this.session.simTick);
     setBrightFloor(arcade ? arcade.stage === 4 : false);
+    let voidFight = false;
+    view.forEachCharacter((c) => { if (c.element === 'void') voidFight = true; });
+    setFloorElement(arcade && arcade.stage > 0 ? firstBackdropElement(arcade.stage, view.heroElement(), voidFight) : undefined);
     this.motion?.advance(view.tick);
     pool.begin();
     view.forEachCharacter(this.draw.drawCharacter);
@@ -438,6 +436,7 @@ export class Arena extends Phaser.Scene {
 
   /** Test hook: let frame-timed view effects (hit flash, HUD numbers, white pops, rings, sparks, streaks, KO wash) age on real frames while the sim stays paused. */
   private fxAges = false;
+  private music: StageMusic | undefined;
 
   private readonly shutdownHandler = (): void => {
     this.onShutdown();
@@ -446,39 +445,20 @@ export class Arena extends Phaser.Scene {
   private onShutdown(): void {
     for (const off of this.cleanups.splice(0)) off();
     this.draw.reset();
-    if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-      const hook = window.__TTE__;
-      if (hook) {
-        delete hook.arena;
-        delete hook.scene;
-      }
-    }
+    removeProbeHook();
     // Remove only our own handler: removeAllListeners would also drop Phaser's internal scene hooks.
     this.events.off(Phaser.Scenes.Events.SHUTDOWN, this.shutdownHandler);
     this.events.off(Phaser.Scenes.Events.DESTROY, this.shutdownHandler);
-    this.actionBar?.destroy();
-    this.actionBar = undefined;
-    this.actionBar2?.destroy();
-    this.actionBar2 = undefined;
-    this.lowLife = undefined;
-    this.backdrop?.destroy();
-    this.backdrop = undefined;
-    this.ambient?.destroy();
-    this.ambient = undefined;
-    this.pool?.forEachView((v) => { v.destroy(); });
-    this.pool?.clear();
-    this.projPool?.forEachView((v) => { v.destroy(); });
-    this.projPool?.clear();
-    this.pool = undefined;
-    this.projPool = undefined;
-    this.motion?.clear();
-    this.motion = undefined;
-    this.fx = undefined;
+    destroyArenaParts({ actionBars: [this.actionBar, this.actionBar2], backdrop: this.backdrop, ambient: this.ambient, pool: this.pool, projPool: this.projPool, motion: this.motion });
+    this.actionBar = this.actionBar2 = undefined;
+    this.lowLife = this.backdrop = this.ambient = this.pool = this.projPool = undefined;
+    this.motion = this.fx = undefined;
     this.arcadeHud = undefined;
     this.rounds = undefined;
     this.terrain = undefined;
     this.poses = undefined;
     this.ccFeed = undefined;
+    this.ccDr = undefined;
     this.playbackCtl = undefined;
     this.driver = undefined;
     this.keyboard = undefined;

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Crowd-control overlay (idea crowd-control-animations, CA4): a Puddle gives the mired look, a stun of 40+ ticks gives motes,
 // a Classic Tornado release cracks, reduced motion paints equal parts across two steps. SHOT_DIR=<dir> saves screenshots
@@ -37,7 +38,7 @@ async function arcade(page: Page, me: string, foe: string, flags = "arcade,cc"):
   await page.getByLabel('Your race').selectOption(me);
   await page.getByLabel('AI race').selectOption(foe);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   const card = page.getByRole('button', { name: 'Got it' });
   if (await card.isVisible()) await card.click();
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
@@ -82,10 +83,28 @@ test('a stun of 40 or more ticks gives a look (Tornado: gust bands)', async ({ p
   await page.evaluate(`window.__TTE__.settled()`);
 });
 
+test('a Tornado hit with the cc flag gives the dazed body look (motes, not the generic reel)', async ({ page }) => {
+  const errors = collectErrors(page);
+  await arcade(page, 'cyclonius', 'pax');
+  await place(page, 300, 520);
+  await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
+  let dazed = 0;
+  for (let i = 0; i < 90 && dazed === 0; i++) {
+    await page.evaluate(`window.__TTE__.arena.step(1)`);
+    const p = await probe(page);
+    dazed = p.heroes.filter((h) => h.kind === 'dazed' && h.parts > 0).length;
+  }
+  expect(dazed).toBeGreaterThan(0);
+  await shot(page, 'dazed');
+  expect(errors).toEqual([]);
+  await page.evaluate(`window.__TTE__.settled()`);
+});
+
 test('a Classic Tornado hit cracks when the freeze lets go', async ({ page }) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
   const errors = collectErrors(page);
   await page.goto('/?ff=arenaDemo&manual=1&seed=7&p1=cyclonius');
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await place(page, 100, 520);
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
   let cracked = 0;

@@ -1,8 +1,9 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
-// Own-element patch effects (ideas/in-progress/own-element-tile-effects.md, WP 1): a hero standing on a stage patch of its own
+// Own-element patch effects (ideas/done/own-element-tile-effects.md, WP 1): a hero standing on a stage patch of its own
 // element shows that element's looping animation (water motes plus a plus pulse on each heal, fire flames, air wind swirls,
 // earth plates and dust); it starts on entering, stops on leaving, covers both teams, and reduced motion draws a static glow.
 // The stage is forced with the race's weather call. SHOT_DIR=<dir> saves a screenshot per element (headless).
@@ -35,14 +36,14 @@ async function setup(page: Page, race: string, kind: number, both: boolean): Pro
   await page.getByLabel('Your race').selectOption(race);
   await page.getByLabel('AI race').selectOption(race);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await step(page, INTRO);
   await page.evaluate(`window.__TTE__.arena.setWeatherCharge(0, 1000)`);
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);
   await step(page, 60);
   await frames(page);
   const read = (): Promise<{ stage: number; rects: number[] } | undefined> => page.evaluate(`window.__TTE__.arena.terrain()`);
-  await expect.poll(async () => (await read())?.stage).toBe(kind);
+  await expect.poll(async () => (await read())?.stage, { message: 'the forced weather sets the stage kind' }).toBe(kind);
   const t = await read();
   await placeAt(page, t?.rects ?? [], both);
 }

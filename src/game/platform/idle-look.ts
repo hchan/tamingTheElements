@@ -48,13 +48,27 @@ export const IDLE_LOOKS: Readonly<Record<string, IdleLook>> = {
   cyclonius: { element: 'air', signature: 'baseDust', motif: 'none', amount: 1 },
   echo: { element: 'air', signature: 'afterimage', motif: 'none', amount: 0.8 },
   wispera: { element: 'air', signature: 'sonarPing', motif: 'pulse', amount: 0.8 },
+  kindrel: { element: 'fire', signature: 'emberCrown', motif: 'sway', amount: 0.9 },
+  brazgor: { element: 'fire', signature: 'moltenSeams', motif: 'pulse', amount: 0.8 },
+  ouroth: { element: 'fire', signature: 'smokeBreath', motif: 'sway', amount: 0.9, mouth: [0.8, 0.3] },
+  nykra: { element: 'water', signature: 'slimeBubbles', motif: 'sway', amount: 0.9 },
+  glimmaw: { element: 'water', signature: 'sonarPing', motif: 'pulse', amount: 0.8 },
+  abyssor: { element: 'water', signature: 'frostBreath', motif: 'heave', amount: 0.9, mouth: [0.8, 0.3] },
+  quarrak: { element: 'earth', signature: 'hoverPebbles', motif: 'pulse', amount: 1 },
+  durrok: { element: 'earth', signature: 'baseDust', motif: 'heave', amount: 1 },
+  umbrel: { element: 'earth', signature: 'fallingLeaves', motif: 'wobble', amount: 0.9 },
+  hyalia: { element: 'air', signature: 'afterimage', motif: 'wingFlex', amount: 0.8 },
+  zephra: { element: 'air', signature: 'baseDust', motif: 'wingFlex', amount: 1 },
+  vortigal: { element: 'air', signature: 'sonarPing', motif: 'hover', amount: 0.8 },
   eternalVoid: { element: 'void', signature: 'inwardMotes', motif: 'none', amount: 0.8 },
   dummyTarget: NONE,
 };
 
 /** The row for `sprite`, else the default of `element`, else nothing. */
 export function idleLookOf(sprite: string, element: string): IdleLook {
-  const row = IDLE_LOOKS[sprite];
-  if (row) return row;
-  return (ELEMENT_IDLE_DEFAULTS as Readonly<Record<string, IdleLook | undefined>>)[element] ?? NONE;
+  const own = Object.hasOwn(IDLE_LOOKS, sprite) ? IDLE_LOOKS[sprite] : undefined;
+  if (own) return own;
+  const defaults: Readonly<Record<string, IdleLook>> = ELEMENT_IDLE_DEFAULTS;
+  const el = Object.hasOwn(defaults, element) ? defaults[element] : undefined;
+  return el ?? NONE;
 }

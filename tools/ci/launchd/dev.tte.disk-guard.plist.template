@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template: replace {{REPO}} (repo dir) and {{HOME}}, save as ~/Library/LaunchAgents/dev.tte.disk-guard.plist. Not installed by any script. Every 30 min runs tools/ci/disk-guard-90pct.sh (starts at 80% used, stops under 78%). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>dev.tte.disk-guard</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>{{REPO}}/tools/ci/launchd/tte-run.sh</string>
+    <string>--label</string>
+    <string>dev.tte.disk-guard</string>
+    <string>--timeout</string>
+    <string>{{TIMEOUT}}</string>
+    <string>--</string>
+    <string>/bin/sh</string>
+    <string>{{REPO}}/tools/ci/disk-guard-90pct.sh</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>{{REPO}}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>HOME</key>
+    <string>{{HOME}}</string>
+  </dict>
+  <key>StartInterval</key>
+  <integer>1800</integer>
+  <key>StandardOutPath</key>
+  <string>{{HOME}}/Library/Logs/dev.tte.disk-guard-90pct.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{HOME}}/Library/Logs/dev.tte.disk-guard-90pct.log</string>
+</dict>
+</plist>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CARD_WAIT_CAP_POLLS, CARD_WAIT_KEYS, IDLE_POLL_MS, anySnag, arenaBusy, bannerUp, isTouchFirst, whenIdle } from './first-run-hint';
+import { CARD_WAIT_CAP_POLLS, CARD_WAIT_KEYS, IDLE_POLL_MS, anySnag, arenaBusy, arenaCreatePending, bannerUp, whenIdle } from './first-run-hint';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -9,23 +9,15 @@ afterEach(() => {
 const reg = (o: Record<string, unknown>): { get(key: string): unknown } => ({ get: (k) => o[k] });
 
 describe('first-run-hint pure helpers', () => {
-  it('isTouchFirst is false without a window and follows the coarse-pointer media query', () => {
-    vi.stubGlobal('window', undefined);
-    expect(isTouchFirst()).toBe(false);
-    vi.stubGlobal('window', { matchMedia: (q: string) => ({ matches: q === '(pointer: coarse)' }) });
-    expect(isTouchFirst()).toBe(true);
-    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
-    expect(isTouchFirst()).toBe(false);
-  });
-
-  it('isTouchFirst swallows a throwing matchMedia', () => {
-    vi.stubGlobal('window', { matchMedia: () => { throw new Error('no'); } });
-    expect(isTouchFirst()).toBe(false);
-  });
-
   it('anySnag is false for an empty list and for an unknown hero', () => {
     expect(anySnag([])).toBe(false);
     expect(anySnag(['not-a-hero'])).toBe(false);
+  });
+
+  it('arenaCreatePending is true before CREATING (0-3) and false from CREATING (4) and RUNNING (5)', () => {
+    for (const s of [0, 1, 2, 3]) expect(arenaCreatePending(s)).toBe(true);
+    expect(arenaCreatePending(4)).toBe(false);
+    expect(arenaCreatePending(5)).toBe(false);
   });
 
   it('arenaBusy and bannerUp read the registry flags', () => {

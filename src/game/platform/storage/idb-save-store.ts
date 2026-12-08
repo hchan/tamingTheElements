@@ -1,10 +1,10 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from 'idb';
-import { migrate, newEmptyState, type SaveV1 } from '@core/menu-index';
+import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import { createLocalSaveStore } from './local-save-store';
 import { notify } from './notices';
-import { SAVE_KEY, type Result, type SaveStore, type StorageAdapter } from './save-store';
+import { SAVE_KEY, errorMessage, type Result, type SaveStore, type StorageAdapter } from './save-store';
 
-export const CHANNEL_NAME = 'tte-save';
+const CHANNEL_NAME = 'tte-save';
 
 /** The slice of BroadcastChannel the store uses, so tests can inject a fake. */
 export interface ChannelLike {
@@ -28,9 +28,9 @@ function defaultChannel(): ChannelLike | null {
 }
 
 export const DB_NAME = 'tte';
-export const DB_VERSION = 1;
+const DB_VERSION = 1;
 export const SLOT = 'main';
-export const MAX_BACKUPS = 5;
+const MAX_BACKUPS = 5;
 
 interface TteDb extends DBSchema {
   saves: { key: string; value: unknown };
@@ -39,10 +39,6 @@ interface TteDb extends DBSchema {
 }
 
 type Db = IDBPDatabase<TteDb>;
-
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
 
 /** Upgrade steps, one case per old version; fall through so a fresh DB runs every step. */
 function upgrade(db: Db, oldVersion: number): void {
@@ -84,7 +80,7 @@ async function trimBackups(backups: IDBPObjectStore<TteDb, ['saves', 'backups'],
 }
 
 /** Newest backup that still migrates, or undefined. */
-async function findNewestGoodBackup(d: Db): Promise<SaveV1 | undefined> {
+async function findNewestGoodBackup(d: Db): Promise<SaveV2 | undefined> {
   let cursor = await d.transaction('backups').store.openCursor(null, 'prev');
   while (cursor) {
     const m = migrate(cursor.value);
@@ -132,12 +128,12 @@ export function createIdbSaveStore(
     try {
       return await fn();
     } catch (e) {
-      return { ok: false, error: { kind: 'storage', message: message(e) } };
+      return { ok: false, error: { kind: 'storage', message: errorMessage(e) } };
     }
   };
 
   /** Atomic: the new record goes into `backups` (trimmed to the last 5) and `saves` in one transaction. */
-  const persist = async (state: SaveV1): Promise<SaveV1> => {
+  const persist = async (state: SaveV2): Promise<SaveV2> => {
     const stamped = { ...state, savedAt: now() };
     const d = await db();
     const tx = d.transaction(['saves', 'backups'], 'readwrite');
@@ -160,11 +156,11 @@ export function createIdbSaveStore(
   };
 
   /** Newest backup that still migrates (the last 5 saves are kept), or undefined. */
-  const newestGoodBackup = async (): Promise<SaveV1 | undefined> => {
+  const newestGoodBackup = async (): Promise<SaveV2 | undefined> => {
     return findNewestGoodBackup(await db());
   };
 
-  const current = async (): Promise<Result<SaveV1> | undefined> => {
+  const current = async (): Promise<Result<SaveV2> | undefined> => {
     const d = await db();
     const raw = await d.get('saves', SLOT);
     if (raw === undefined) return undefined;
@@ -179,7 +175,7 @@ export function createIdbSaveStore(
   };
 
   /** First run: import whatever localStorage holds (migrating v0, backing it up raw). */
-  const importFromMirror = async (): Promise<Result<SaveV1>> => {
+  const importFromMirror = async (): Promise<Result<SaveV2>> => {
     if (!local || mirror?.getItem(SAVE_KEY) == null) return { ok: true, value: newEmptyState() };
     const r = await local.load();
     if (!r.ok) return r;
@@ -215,7 +211,7 @@ export function createIdbSaveStore(
         try {
           raw = JSON.parse(text);
         } catch (e) {
-          return { ok: false, error: { kind: 'corrupt', message: message(e) } };
+          return { ok: false, error: { kind: 'corrupt', message: errorMessage(e) } };
         }
         const m = migrate(raw);
         if (!m.ok) return m;

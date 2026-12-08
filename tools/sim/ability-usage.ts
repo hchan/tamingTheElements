@@ -9,6 +9,7 @@ import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { collectCommands } from '../../src/core/agents/agent';
+import { ARCADE_SNAG_SLOT, SNAG_ABILITY } from '../../src/core/data/arcade';
 import { CHARACTERS, getCharacter } from '../../src/core/data/characters';
 import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
@@ -68,17 +69,21 @@ export const DEAD_PER_MIN = 0.3;
 export const RARE_PER_MIN = 2;
 export const OVERUSED_SHARE = 0.85;
 
-export function emptyUsage(races: readonly string[] = RACES): Map<string, SlotUsage[]> {
+/** `arcade`: Snag (entangling-vines) replaces the hero's data ability on its ARCADE_SNAG_SLOT slot (systems/ability-info.ts slotAbility). */
+export function emptyUsage(races: readonly string[] = RACES, arcade = false): Map<string, SlotUsage[]> {
   const out = new Map<string, SlotUsage[]>();
   for (const r of races) {
     out.set(
       r,
       getCharacter(characterId(r))
         .abilities.slice(0, SLOTS)
-        .map((id, slot) => ({
+        .map((dataId, slot) => {
+          const id = arcade && ARCADE_SNAG_SLOT[r] === slot ? SNAG_ABILITY : dataId;
+          return {
           race: r, slot, ability: id, kind: ABILITY_DEFS.find((d) => d.id === id)?.kind ?? 'other',
           matches: 0, ticks: 0, casts: 0, activeTicks: 0, hits: 0, damage: 0,
-        })),
+          };
+        }),
     );
   }
   return out;
@@ -127,8 +132,8 @@ export function countMoveEvent(e: SimEvent, raceOf: (id: number) => MoveUsage | 
 const CHARACTER_IDS: readonly string[] = CHARACTERS.map((c) => c.id);
 
 export function measure(ruleset: UsageRuleset, seeds: number, seed: number, aiLevel: number, races: readonly string[] = RACES, moves?: Map<string, MoveUsage>): Map<string, SlotUsage[]> {
-  const out = emptyUsage(races);
   const arcade = ruleset === 'arcade';
+  const out = emptyUsage(races, arcade);
   const maxTicks = arcade ? ARCADE_MAX_TICKS : DEFAULT_MAX_TICKS;
   races.forEach((a, i) => {
     for (const b of races.slice(i + 1)) {
@@ -202,10 +207,24 @@ export function perMinute(m: MoveUsage, n: number): number {
   return m.ticks === 0 ? 0 : (n / m.ticks) * TICKS_PER_MINUTE;
 }
 
+/** Parse `--seeds`: a positive integer, else throw a clear error (NaN used to run zero matches silently). */
+export function parseSeeds(raw: string | undefined): number {
+  if (raw === undefined) return 4;
+  const n = Number(raw);
+  if (raw.trim() === '' || !Number.isInteger(n) || n <= 0) throw new Error(`--seeds must be a positive integer, got "${raw}"`);
+  return n;
+}
+
 function main(): void {
   const { values } = parseArgs({ options: { ruleset: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' } } });
   const ruleset: UsageRuleset = values.ruleset === 'classic' ? 'classic' : 'arcade';
-  const seeds = Number(values.seeds ?? 4);
+  let seeds: number;
+  try {
+    seeds = parseSeeds(values.seeds);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(2);
+  }
   const races = values.roster === 'full' ? FULL_RACES : values.roster === 'released' ? RELEASED_RACES : RACES;
   const moves = emptyMoves(races);
   const res = measure(ruleset, seeds, Number(values.seed ?? 1), Number(values['ai-level'] ?? 3), races, moves);

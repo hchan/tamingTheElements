@@ -7,7 +7,7 @@ import { arcadeSetup } from './arcade-setup';
  * heroes it chose (a lead and up to two more) (and the host a match seed), then both derive the identical MatchSetup (host = team 0, joiner = team 1),
  * which the handshake double-checks. The peer is untrusted: anything malformed or an unknown race decodes to undefined.
  */
-export const MSG_PICK = 10;
+const MSG_PICK = 10;
 
 export interface OnlinePick {
   /** The lead hero. */

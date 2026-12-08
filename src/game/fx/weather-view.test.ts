@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { SimEventKind, WEATHER_CHARGE_FULL, WEATHER_TICKS, Weather, type RenderArcade, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { BAND_KEY } from '../hud/banner-lanes';
 import { CALL_TICKS, PARTICLE_COUNTS, SKY_TINTS, TINT_RAMP_TICKS } from './weather-fx';
 import { mountWeatherView, weatherState } from './weather-view';
 
@@ -42,17 +43,19 @@ interface Fake {
   destroyed: boolean;
   calls: string[];
   alpha: number;
+  pos: [number, number];
 }
 
 /** A game object whose every setter chains; graphics record their draw calls (cleared by `clear`). */
 function fakeObject(kind: string, made: Fake[]): Fake {
-  const o: Fake = { kind, visible: true, text: '', width: 0, height: 34, scale: 1, destroyed: false, calls: [], alpha: 1 };
+  const o: Fake = { kind, visible: true, text: '', width: 0, height: 34, scale: 1, destroyed: false, calls: [], alpha: 1, pos: [0, 0] };
   const record: Record<string, (...a: never[]) => void> = {
     setVisible: (v: boolean) => { o.visible = v; },
     setText: (t: string) => { o.text = t; o.width = t.length * 17; },
     setScale: (s: number) => { o.scale = s; },
     clear: () => { o.calls = []; },
     setAlpha: (a: number) => { o.alpha = a; },
+    setPosition: (x: number, y: number) => { o.pos = [x, y]; },
   };
   const proxy: Fake = new Proxy(o, {
     get(target, key: string) {
@@ -78,6 +81,7 @@ function fakeScene(): { scene: Phaser.Scene; events: Emitter; made: Fake[] } {
     events,
     registry: { get: (k: string) => reg.get(k), set: (k: string, v: unknown) => void reg.set(k, v) },
     scale: { width: 1280, displaySize: { width: 1280 } },
+    cameras: { main: { worldView: { x: 0, width: 1280 } } },
     sys: { isActive: () => true },
     textures: { exists: () => true },
     // Particle emitters are not counted with the Graphics and Texts (see weather-particles.test.ts for their rules).
@@ -169,12 +173,12 @@ describe('weather charge chip (WP-arcade-weather-charge)', () => {
 });
 
 describe('weather view: objects, badge, tint and particles', () => {
-  it('makes two Arena Graphics and, in the Hud, two Graphics and three Texts on the first frame (the charge chip), then reuses them', () => {
+  it('makes two Arena Graphics and, in the Hud, three Graphics and four Texts on the first frame (the charge chip and the idle ambient sky badge), then reuses them', () => {
     const m = mount();
     expect(m.arena.made.length + m.hud.made.length).toBe(0);
     m.frame();
     expect(m.arena.made.map((o) => o.kind)).toEqual(['graphics', 'graphics']);
-    expect(m.hud.made.map((o) => o.kind)).toEqual(['graphics', 'text', 'text', 'graphics', 'text']);
+    expect(m.hud.made.map((o) => o.kind)).toEqual(['graphics', 'text', 'text', 'graphics', 'text', 'graphics', 'text']);
     expect(m.state()).toMatchObject({ kind: 0, label: '', fill: 0, tint: 0, particles: 0, call: '' });
     m.cast(100, Weather.rain);
     m.frame();
@@ -186,7 +190,7 @@ describe('weather view: objects, badge, tint and particles', () => {
       m.frame();
       expect(m.state()).toMatchObject({ kind, particles: PARTICLE_COUNTS[kind - 1] });
     }
-    expect(m.arena.made.length + m.hud.made.length).toBe(7);
+    expect(m.arena.made.length + m.hud.made.length).toBe(9);
   });
   it('fades the tint in after the cast, counts the badge down with its bar, and fades out near the end', () => {
     const m = mount();
@@ -240,6 +244,20 @@ describe('weather view: objects, badge, tint and particles', () => {
     m.feed(100 + CALL_TICKS);
     m.frame();
     expect(m.state()).toMatchObject({ call: '', kind: Weather.gale, label: 'GALE 10' });
+  });
+  it('the called line sits under the weather badge, not mid-arena (qa-r110 #8)', () => {
+    const m = mount();
+    m.cast(100, Weather.gale);
+    m.frame();
+    m.feed(130);
+    m.frame();
+    const call = m.hud.made.find((o) => o.text === 'Gale!');
+    const box = ((reg.get('tte.chipRects') as { x: number; y: number; w: number; h: number }[][])[2] ?? []).find((b) => b.w > 0 && b.x > 640);
+    expect(call?.text).toBe('Gale!');
+    expect(box?.w).toBeGreaterThan(0);
+    expect(call?.pos[0]).toBeCloseTo((box?.x ?? 0) + (box?.w ?? 0) / 2, 0);
+    expect(call?.pos[1]).toBeGreaterThan((box?.y ?? 0) + (box?.h ?? 0));
+    expect(call?.pos[1]).toBeLessThan((box?.y ?? 0) + (box?.h ?? 0) + 60);
   });
   it('a weather that ends clears the tint, particles and badge, and the line says so', () => {
     const m = mount();
@@ -326,14 +344,16 @@ describe('weather view: teardown', () => {
 describe('super banner overlap', () => {
   it('hides the badge, chip and called line while the high super band is up, then shows them again', () => {
     const m = mount({ weather: 2 });
-    const alphas = (): number[] => m.hud.made.map((f) => f.alpha);
+    // Hud objects 3 and 4 are the idle sky badge pair (never drawn here), so check only the cast badge, label, called line, bar and chip.
+    const alphas = (): number[] => m.hud.made.filter((_, i) => i !== 3 && i !== 4).map((f) => f.alpha);
     m.arcade.weatherCharge[0] = 600; // an empty charge draws no chip (QA r77), so give it some
     m.frame();
     expect(m.hud.made.length).toBeGreaterThan(0);
-    reg.set('tte.band', true);
+    expect(BAND_KEY).toBe('tte.band');
+    reg.set(BAND_KEY, true);
     m.frame();
     expect(alphas().filter((a) => a !== 0)).toEqual([]);
-    reg.set('tte.band', false);
+    reg.set(BAND_KEY, false);
     m.frame();
     expect(alphas()).toContain(1);
     expect(alphas().filter((a) => a === 0)).toEqual([]);

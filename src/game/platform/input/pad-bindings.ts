@@ -34,16 +34,18 @@ export const PAD_ROWS: readonly PadRow[] = [
 /** Row id to the button index the player chose; absent rows keep their default. */
 export type PadOverrides = Readonly<Record<string, number>>;
 
-export const PAD_MAX_BUTTON = 31;
+const PAD_MAX_BUTTON = 31;
 const NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L3', 'R3', 'D-pad Up', 'D-pad Down', 'D-pad Left', 'D-pad Right', 'Home'];
 
-/** Words for a standard-mapping button index (`Button 17` beyond the standard set). */
+/** Words for a standard-mapping button index (`Button 17` beyond the standard set, `Button ?` for a non-index). */
 export function padButtonLabel(index: number): string {
+  if (!Number.isInteger(index) || index < 0) return 'Button ?';
   return NAMES[index] ?? `Button ${String(index)}`;
 }
 
 export function padButtonFor(o: PadOverrides, id: string): number {
-  return o[id] ?? PAD_ROWS.find((r) => r.id === id)?.def ?? 0;
+  const own = Object.hasOwn(o, id) ? o[id] : undefined;
+  return own ?? PAD_ROWS.find((r) => r.id === id)?.def ?? 0;
 }
 
 function rowLabel(id: string): string {
@@ -103,7 +105,8 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 function defaultStore(): Store | undefined {
   try {
-    return typeof window === 'undefined' ? undefined : window.localStorage;
+    // globalThis, not window: tests/ (a no-DOM project) type-check this module through src/ui/screens/help-controls.
+    return (globalThis as { localStorage?: Store }).localStorage;
   } catch {
     return undefined;
   }

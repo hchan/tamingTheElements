@@ -1,6 +1,7 @@
 import { FIRE_BLAST_FALLOFF, FIRE_BLAST_NAME, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
 import { el } from '../dom';
 import { installTabWrap } from '../tab-wrap';
+import { getPrefs } from '../../game/platform/a11y/prefs';
 import { getTutorialDone } from '../../game/platform/tutorial-setting';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
 import { controlSections } from './help-controls';
@@ -11,7 +12,9 @@ import {
   ARENA_SHAPES,
   KEY_WORDS,
   LESSONS,
+  GAMEPAD_NOTE,
   MODES_COPY,
+  PRACTICE_COPY,
   PICKER_STEPS,
   actionBarKeys,
 } from './help-guide';
@@ -31,13 +34,39 @@ export const HELP_LINKS: readonly HelpLink[] = [
   { label: 'Key Bindings', route: 'keyBindings' },
   { label: 'Guide', route: 'guide' },
   { label: 'Practice', route: 'tutorial' },
+  { label: 'Training', route: 'training' },
   { label: 'Wiki', route: 'wiki' },
   { label: 'Watch the story', route: 'storyMode' },
   { label: 'About', route: 'about' },
 ];
 
+/** Small label above the page-link chips, so they read as a second group apart from the Jump to chips. */
+const HELP_MORE_LABEL = 'More help';
+
 /** One plain line under the heading: what is here and how to read it. */
 export const HELP_INTRO = 'How to fight, the keys and the arena, one short idea at a time. Open a section to read it.';
+
+/** The page-link chips; `done` is the Practice-finished flag, passed in so this stays pure. */
+export function helpLinkList(done: boolean): HTMLUListElement {
+  const list = el('ul', 'helpLinks');
+  for (const l of HELP_LINKS) {
+    const li = el('li');
+    li.dataset.route = l.route;
+    const a = el('a', 'menuButton clickable', l.label);
+    a.setAttribute('href', `#${l.route}`);
+    li.append(a);
+    // A finished Practice keeps a Done chip (the flag lives in localStorage, so it survives a reload).
+    if (l.route === 'tutorial') {
+      const chip = el('span', 'helpDoneChip', done ? 'Done' : 'Start here');
+      chip.setAttribute('data-testid', done ? 'practiceDone' : 'practiceStart');
+      // Done stays inside the link (existing layout); the nudge sits beside it so the link text stays "Practice".
+      if (done) a.append(' ', chip);
+      else li.append(chip);
+    }
+    list.append(li);
+  }
+  return list;
+}
 
 export function helpScreen(): Screen {
   let node: HTMLElement | null = null;
@@ -55,22 +84,8 @@ export function helpScreen(): Screen {
       head.append(backTop, title);
       helpBackdrop(head);
       node.append(head);
-      const list = el('ul', 'helpLinks');
-      for (const l of HELP_LINKS) {
-        const li = el('li');
-        li.dataset.route = l.route;
-        const a = el('a', 'menuButton clickable', l.label);
-        a.setAttribute('href', `#${l.route}`);
-        li.append(a);
-        // A finished Practice keeps a Done chip (the flag lives in localStorage, so it survives a reload).
-        if (l.route === 'tutorial' && getTutorialDone()) {
-          const chip = el('span', 'helpDoneChip', 'Done');
-          chip.setAttribute('data-testid', 'practiceDone');
-          a.append(' ', chip);
-        }
-        list.append(li);
-      }
-      node.append(el('p', 'helpIntro', HELP_INTRO), jumpNav(), list);
+      const list = helpLinkList(getTutorialDone());
+      node.append(el('p', 'helpIntro', HELP_INTRO), jumpNav(), el('p', 'helpMoreLabel', HELP_MORE_LABEL), list);
       // Order: fight first, then the keys, then the team, then the extras. Two columns on wide screens (CSS), one on phones.
       const cols = el('div', 'helpColumns');
       cols.append(howToFight(), controlsSection(), pickerSection(), movesSection(), modesSection(), arenaSection());
@@ -91,9 +106,10 @@ export function helpScreen(): Screen {
 }
 
 /** In-page jump targets. Buttons, not `#id` anchors: the hash router owns location.hash, so an anchor would leave the page. */
-export const HELP_SECTIONS: readonly { readonly label: string; readonly id: string }[] = [
+export const HELP_CONTROLS_HEADING_ID = 'helpControlsHeading';
+const HELP_SECTIONS: readonly { readonly label: string; readonly id: string }[] = [
   { label: 'How to fight', id: 'helpLessonsHeading' },
-  { label: 'Controls', id: 'helpControlsHeading' },
+  { label: 'Controls', id: HELP_CONTROLS_HEADING_ID },
   { label: 'Choosing your heroes', id: 'helpPickerHeading' },
   { label: 'Moves', id: 'helpMovesHeading' },
   { label: 'Ways to play', id: 'helpModesHeading' },
@@ -101,14 +117,14 @@ export const HELP_SECTIONS: readonly { readonly label: string; readonly id: stri
 ];
 
 function focusHeading(t: HTMLElement): void {
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = getPrefs().reduceMotion;
   t.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   t.setAttribute('tabindex', '-1');
   t.focus({ preventScroll: true });
 }
 
 function jumpNav(): HTMLElement {
-  const nav = el('nav', 'helpJump');
+  const nav = el('nav', 'helpJump helpJumpGrid');
   nav.setAttribute('aria-label', 'On this page');
   nav.append(el('span', 'helpJumpLabel', 'Jump to'));
   for (const s of HELP_SECTIONS) {
@@ -172,19 +188,25 @@ function howToFight(b: Bindings = getBindings()): HTMLElement {
   const bar = el('ul', 'helpBar');
   for (const k of actionBarKeys(b)) {
     const li = el('li');
+    if (k.alt !== undefined) li.append(keyChip(k.alt), ' / ');
     li.append(keyChip(k.key));
     const w = KEY_WORDS[k.key];
     if (w) li.append(el('span', 'srOnly', ` (${w})`));
     li.append(` ${k.name}`);
     bar.append(li);
   }
-  body.push(bar);
+  body.push(bar, el('p', 'helpGamepadNote', GAMEPAD_NOTE));
   return collapsible('helpPanel helpLessons', 'helpLessonsHeading', 'How to fight', true, body);
 }
 
 /** The menu entries in words, plus teams and the Snag rope. */
 function modesSection(): HTMLElement {
   const body: Node[] = MODES_COPY.map((t) => el('p', undefined, t));
+  const practice = el('p', 'helpPracticeLink');
+  const pa = el('a', 'clickable', 'Practice');
+  pa.setAttribute('href', '#tutorial');
+  practice.append(pa, PRACTICE_COPY.slice('Practice'.length));
+  body.push(practice);
   body.push(el('p', undefined, `${SNAG_NAME} (some heroes): ${SNAG_DESCRIPTION}`));
   body.push(el('p', undefined, `${FIRE_BLAST_NAME} (Sindarosa): ${FIRE_BLAST_FALLOFF}`));
   return collapsible('helpPanel helpModes', 'helpModesHeading', 'Ways to play', false, body);
@@ -244,5 +266,5 @@ function controlsSection(b: Bindings = getBindings()): HTMLElement {
     table.append(thead, tbody);
     body.push(table);
   }
-  return collapsible('helpControls', 'helpControlsHeading', 'Controls', false, body);
+  return collapsible('helpControls', HELP_CONTROLS_HEADING_ID, 'Controls', false, body);
 }

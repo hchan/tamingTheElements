@@ -19,7 +19,7 @@ import { mountArenaPan } from '../fx/arena-pan';
 import { getPrefs } from '../platform/a11y/prefs';
 import { PlaytestRecorder } from '../replay/playtest-recorder';
 import type { ArenaLaunch } from '../scenes/launch';
-import { ARCADE_AI_LEVELS, ARCADE_RACES, DEFAULT_PICK, type ArcadePick } from './arcade-pick';
+import { ARCADE_AI_LEVELS, type ArcadeHandicap, ARCADE_RACES, DEFAULT_PICK, type ArcadePick } from './arcade-pick';
 
 /**
  * Arcade Versus (FUN-DESIGN WP 11, 2v2 in WP 20), the Phaser-free match builder: the sim setup, the Arcade AI and the
@@ -49,7 +49,13 @@ export function enemyPartners(pick: ArcadePick, seed: number): CharacterId[] {
   return [first, free[((seed >>> 0) >>> 8) % free.length] ?? pick.enemy];
 }
 
-/** Arcade on, `difficulty: 1` (Arcade never scales stats by difficulty), chapter 1 (no Capture), 0 XP; 1, 2 or 3 heroes a side. */
+/**
+ * The sim divides Player 1's life, damage and heal by `difficulty` (`combatantStats`): 1 is even, 0.8 gives Player 1 +25 %,
+ * 1.25 gives the other side +25 % (Player 1 at 80 %).
+ */
+const HANDICAP_DIFFICULTY: Readonly<Record<ArcadeHandicap, number>> = { even: 1, 'player-up': 0.8, 'enemy-up': 1.25 };
+
+/** Arcade on, `difficulty` 1 unless a Versus handicap is picked (`HANDICAP_DIFFICULTY`), chapter 1 (no Capture), 0 XP; 1, 2 or 3 heroes a side. */
 export function arcadeSetup(pick: ArcadePick, seed: number, cc = false): MatchSetup {
   const hero = (character: CharacterId): { character: CharacterId; xp: number } => ({ character, xp: 0 });
   return {
@@ -57,7 +63,7 @@ export function arcadeSetup(pick: ArcadePick, seed: number, cc = false): MatchSe
     seed: seed >>> 0,
     flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, ...(cc ? { withCrowdControl: true } : {}) },
     chapter: 1,
-    difficulty: 1,
+    difficulty: HANDICAP_DIFFICULTY[pick.handicap ?? 'even'],
     p1: [pick.player, ...(pick.partner ? [pick.partner] : []), ...(pick.partner && pick.partner2 ? [pick.partner2] : [])].map(hero),
     p2: [pick.enemy, ...(pick.enemyBench ?? enemyPartners(pick, seed))].map(hero),
   };
@@ -107,7 +113,7 @@ function teamAgent(team: readonly CharacterId[], opponentLead: CharacterId, firs
   };
 }
 
-export type ArcadeOutcome = 'win' | 'lose' | 'draw';
+type ArcadeOutcome = 'win' | 'lose' | 'draw';
 
 /** One hero at the end of the match (the last round): its team, race, and HP per cent (0 when K.O.). */
 export interface ArcadeHero {
@@ -188,6 +194,8 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
       void import('../audio/arcade-audio').then((m) => { m.mountArcadeAudio(arena, held, () => v.arcade()?.sudden === true, () => activeLife(v)); });
     },
     ...(o.onRestart ? { onRestart: o.onRestart } : {}),
+    // Give up: a loss for Player 1 with no sim winner invented, so no replay is attached (a forfeit is never a recorded win).
+    onConcede: () => { o.onResult({ outcome: 'lose', pick }); },
     onEnd: (end) => {
       const replay = recorder?.finish();
       if (replay) void o.replays.add(replay).catch(() => undefined);

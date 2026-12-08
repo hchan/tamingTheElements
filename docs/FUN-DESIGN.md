@@ -72,6 +72,37 @@ These are not bugs for Classic: most are legacy behaviour that parity requires. 
     `SUDDEN_HP_PM` (10%) of max life, a `SUDDEN_TIMER_TICKS` (30 s) timer, `ArcadeW.sudden = 1`. Its winner takes the
     match; a draw there stands. Players see a "SUDDEN DEATH" banner and a screen-reader line (the view reads
     `RenderArcade.sudden`; `round-announcer.ts`).
+  - **Apocalypse (design note, not built; idea `archon-apocalypse`, flag `withApocalypse`, default off).** A late-round
+    draw-breaker that converts a full hyper meter into a screen-clearing attack. Numbers fixed here so the sim slice has a
+    spec (constants live in `src/core/data/arcade.ts`, tests import them; all values are design estimates until
+    balance runs):
+    - **Window:** the fight-phase round timer is at or under `APOCALYPSE_WINDOW_TICKS` = 500 game ticks (the last 10 s
+      of the 4500-tick round; the timer pauses in freezes, so the window does too). Normal rounds only: it is off in
+      the sudden-death round (everyone is already at 10% life and the timer is 30 s).
+    - **Cost:** the whole meter and nothing less: needs `meter == METER_MAX` (3 bars, 3000) and `canAct`; the meter
+      drops to 0. A partial meter cannot trigger it, so the normal Super (1 bar) stays the cheaper choice earlier.
+      Once per team per round (a one-bit flag in the team block, cleared at the round reset); the meter still carries
+      over between rounds as in 2.5.
+    - **Input:** a new `Cmd` bit, or the Super input held for 30 ticks while the window is open and the meter is full
+      (the sim slice picks one; the hold avoids a new key).
+    - **Hit rule:** after the same 16-tick cinematic freeze as a Super (caster invulnerable), one unblockable,
+      unparryable hit lands on every living enemy on screen (the whole arena, no band or range), including a benched
+      one. Translucent or invulnerable victims are missed, as for the Super.
+    - **Damage share:** `APOCALYPSE_DAMAGE_PM` = 350, i.e. 35% of the victim's max life per hit, level-independent (not
+      scaled by `dmgMult`), so it is about one Super (28-36%, 2.5) on every enemy at once, never a full wipe.
+    - **KO rule:** it cannot KO. Damage is clamped to leave 1 HP (the DoT floor), so the round is decided by the time-over
+      compare (2.10), not by the attack. It is a draw-breaker that shifts the life sum by up to 35% per enemy, not an
+      instant kill. It gives the victim's team no meter and the caster's team none (the meter is spent).
+    - **Events and view:** one `apocalypse {caster}` event after the freeze (view and audio read it; the word
+      "Apocalypse" is not shown to players until it ships, and the final-seconds cue only says "Super ready" before).
+    - **AI use:** the Arcade AI (2.11, 2.21) fires it when the window is open, the meter is full and its team's life sum
+      is not already ahead of the enemy's after the hit it would take (it would lose the time-over compare), or when the
+      enemy's sum is within 35% of its own and a hit would flip the result. Easy never uses it, Normal uses it in the
+      last 3 s, Hard from the window start with the reaction delay of its difficulty. The observation view needs the
+      window flag and both teams' life sums; no new randomness (the existing sfc32 stream only).
+    - **Tests for the sim slice:** flag off leaves every golden and baseline unchanged; unit cases at 501 and 500 ticks,
+      2999 and 3000 meter, second use in one round, sudden-death round, KO clamp to 1 HP, benched enemy; a determinism
+      property test; SIM_VERSION bump with the flag on only.
 - **Game clock.** `W.tick` stays the replay and event index and always advances. Arcade adds `gameTick`, which does
   not advance during hit-stop or super freeze and advances every second tick during KO slow-motion (WP 13). Built in WP 1:
   `advanceGameClock` advances it at the end of every unfrozen `step`, so with no freeze set `gameTick == W.tick`. Systems read
@@ -629,8 +660,8 @@ matchup becomes something to play around instead of a fixed loss.
   air down; Gale air up / earth down; Eclipse void up and every other element x1.0 (void stays neutral, it only
   rewards the void side). Side effects as built: the Sun cast frees every Snag rope (2.20) and, with flag
   withCrowdControl, no hero can be Iced under Sun and the Sun thaws Iced (in place of the planned faster melt); the
-  Rain cast puts out burning with flag withOverTime. Sandstorm slowing projectiles by 10 percent and Gale pushing
-  knockback 10 percent further are still unread `WEATHER_EFFECTS` rows (idea weather-secondary-effects).
+  Rain cast puts out burning with flag withOverTime. Sandstorm slows projectiles spawned under it to 900 pm of their speed and Gale
+  makes every knockback 1100 pm (before the size weight) from SIM_VERSION 123 (`SANDSTORM_SHOT_SPEED_PM`, `GALE_KNOCKBACK_PM`).
 - **Fairness:** both teams feel the weather; the favoured side is whoever matches it, so counter-weather is a real
   answer (the weak side can swap weather with its own cast once off cooldown). Weather never changes who wins a
   mirror match.
@@ -653,9 +684,9 @@ matchup becomes something to play around instead of a fixed loss.
   attacker's element (favoured `* 1200 / 1000`, counter `* 1000 / 1200`, which is exactly /1.2 up to one IEEE rounding,
   not an 833 pm approximation; anything else untouched), then the combo or chip scale; it covers every Arcade hit
   (projectiles, melee, supers, guarded chip), not damage over time or heals. The round reset ends the weather
-  (`weatherEnded` before `roundStarted`) and clears every weather cooldown (the entity block reset). Secondary effects
-  are `WEATHER_EFFECTS` rows with `WEATHER_EFFECTS_ON = false`: no system reads them yet (2026-11-17: the Sun and
-  Rain extras were built in other systems instead, see the Effect bullet above).
+  (`weatherEnded` before `roundStarted`) and clears every weather cooldown (the entity block reset). Secondary effects:
+  the Sun and Rain extras live in other systems (Effect bullet above); Sandstorm (spawn-time shot speed 900 pm,
+  `projectile.ts`) and Gale (`setKnockback` 1100 pm, `knockback.ts`) are read from the cast weather slot (v123).
 - Measured (scratch run of `funReport --all`, 8 seeds, 528 Arcade matches, scripted vs scripted, the AI wrapped to
   press weather whenever it can): with no weather the per-race win-rate spread is 82.9 pp (Ishimi 10.2%, Pax 8.0%,
   Sindarosa 90.9%); with both sides casting it is 85.2 pp (4.4 casts per match, median match 29.4 s vs 29.7 s). With
@@ -1178,7 +1209,7 @@ from 149 to 71 (1v1) and from 84 to 54 (2v2) over those three seeds, through the
 `pnpm fun:report` prints traps placed / triggered on a foe / timed out / doused (`trapPlaced`, `trapTriggered` reasons).
 
 **Trap numbers after WP 39e** (`SIM_VERSION` 34, `src/core/data/arcade.ts`, findings in
-`ideas/brainstorm/trap-balance-findings.md`). These are the lives after arming (`TRAP_LIFE_TICKS`): Fire Bomb 120 ticks (was 150),
+`ideas/done/trap-balance-findings.md`). These are the lives after arming (`TRAP_LIFE_TICKS`): Fire Bomb 120 ticks (was 150),
 Puddle 250 (300), Spike 160 (200) and Gust 150 (200). A Puddle slows to 500 pm (was 600) and lingers 60 ticks (40). A Gust
 shoves at 288 Q4 (224), about 171 px. A Fire Bomb (22) or Spike (18) hit is its base times the owner race's Arcade
 `damagePm`, floored at `TRAP_HIT_FLOOR` 20 before the element chart. Before this, Sindarosa's and Rokcore's traps hit
@@ -1229,7 +1260,7 @@ One more button for every hero, picked by the hero's element and always there: n
 
 ### 2.26 Cleanse (Arcade, sim, SIM_VERSION 47)
 
-A common button for all 12 heroes, the same whatever the element (idea file `ideas/in-progress/elemental-cleanse.md`):
+A common button for all 12 heroes, the same whatever the element (idea file `ideas/brainstorm/elemental-cleanse.md`):
 `Cmd.cleanse` (bit 9, the third swap's bit, which a 3-hero Arcade team never uses; buffered as Press 9) ends the caster's
 own debuffs at once, on a 500-tick (10 s) cooldown. Cast in `src/core/sim/systems/arcade/cleanse.ts`, number in `data/arcade.ts`.
 
@@ -1509,7 +1540,7 @@ How each is measured with existing tools, and what is new:
 - `pnpm sim:match` / `tools/sim/run-match.ts`: add `--ruleset arcade`, `--team-size 2`, `--ai-level`; pass the flag
   through `MatchSetup.flags`. Arcade's `hitConfirmed.ability` removes the approximate `melee-or-status` bucket.
 - New `tools/sim/fun-metrics.ts`: a pure reducer `(events per tick, final state) -> FunMetrics`, used by `run-match`,
-  by a new `pnpm fun:report` (writes `out/fun-report.json`) (a planned `pnpm fun:compare` against
+  by a new `pnpm fun:report` (writes `out/fun-report.json`) (a planned `fun:compare` script against
   `tests/fixtures/balance/arcade-baseline.json` with bands is not built yet).
 - `pnpm balance:compare` stays Classic-only; a new `tests/fixtures/balance/arcade-baseline.json` and
   `balance.ts --ruleset arcade` track Arcade win rates separately.
@@ -1531,7 +1562,7 @@ How each is measured with existing tools, and what is new:
 
 Each package is one branch from `main`, at most about 400 LOC including tests, behind `rulesetArcade` (sim) or `?ff=arcade`
 (UI), merged with `Merge <what> (WP-arcade-<id>)`. "Sim" packages touch `src/core` and run the determinism-reviewer;
-"view" packages touch `src/game` and run the phaser-code-reviewer. Every sim package bumps `SIM_VERSION` (section 6).
+"view" packages touch `src/game` and run the code-reviewer. Every sim package bumps `SIM_VERSION` (section 6).
 
 ### MVP: the first fun slice
 
@@ -1727,3 +1758,47 @@ Update (SIM_VERSION 78): the 2v2 round median had slipped to 44.3 s at v77 (nigh
 `Cmd.run` (bit 16, `CMD_MAX` 0x1ffff) is reserved for the Run key. This round only widens the command, the press buffer (`Press` bits move so
 `pressUsed` bit 10 is Run's) and adds `ArcadeT.dirRise`; there is no Run behaviour yet and no key is bound. Classic goldens change only in the header.
 Plan: `ideas/done/run-away-run-towards.md`.
+
+### 2.30 Strategic board: paper prototype (design only, no code; idea `archon-board-paper-prototype`)
+
+Rules sheet for the Archon II style board that sits above the fights (ideas `archon-board-layer`, `archon-board-ai`). Player-facing text uses
+only World Tour / Versus / Online wording: the board is a Versus option, never a named mode. Numbers below are a first draft to be
+changed by playtest; the simulation numbers are measurements of a throwaway script, not of the real fight sim.
+
+- **Board:** 9 by 9 squares in five concentric bands from the edge in: Earth (32 squares), Water (24), Air (16), Fire (8), and a single
+  Void square in the centre, the Nexus. A square's band is the arena stage of any fight there (section 2.15: the stage picks the
+  element patches); a Nexus fight uses the plain Void backdrop with no patches (section 2.15: void and the plain backdrops have no patches).
+- **Pieces:** each side drafts 8 of the 24 heroes, alternating picks, at most 2 per element (the roster has exactly 6 heroes per
+  element). Pieces start on the near row, 4 on each side of the empty centre column. Board health is the hero's `maxHealth` and carries
+  between fights.
+- **Turns:** sides alternate; on your turn you move ONE piece. Reach is by speed: speed 7 or more moves up to 3 squares, speed 4 or less
+  1, otherwise 2, in any of the 8 directions, no jumping over pieces (every hero walks; no fliers in the first slice).
+- **Contest:** moving onto an enemy piece starts a fight in the arena of that square's band (section 2.15 rules apply from the
+  fight start; weather can still change the stage mid-fight). The winner keeps the square and loses half of the loser's maximum
+  health from its board health, never below 1; the loser leaves the board. A drawn fight (time over) is decided by remaining
+  health, as in a normal round.
+- **Healing:** at the start of your turn each of your pieces standing on a square of its own element recovers 10% of its max health.
+- **Win:** remove all enemy pieces, or keep a piece on the Nexus for 3 of your own consecutive turns. After 60 rounds the side with
+  more total board health wins (equal is a tie).
+- **Out of the first slice:** light and dark cycle, spells, summons, wraith, Apocalypse (the `archon-*` ideas), Snag on the board
+  (a snagged monster is a fight reward only, not a board piece), online play, board AI.
+
+Paper simulation: `tools/sim/board-paper.ts` (greedy mover: takes a fight at 55% or better, else steps toward the Nexus; a fight is a
+coin weighted by health, +40 for fighting on the hero's own element, +/-30 for the element chart). 2000 games, seeds 1 to 2000:
+
+| Measure | Result |
+|---|---|
+| Side to move first wins | 52.5% (second 47.3%, tie 0.3%) |
+| Ends by wipe-out / Nexus hold / 60-round cap | 38.4% / 42.9% / 18.7% |
+| Rounds per game | mean 25.0, median 23, p90 60 (the cap) |
+| Fights per game | 9.0 |
+| Fight win rate by element | fire 53.2%, earth 53.0%, water 49.4%, air 44.5% |
+
+Reading: the first-move edge is small (2.5 points), games average 25 rounds and 9 fights, no element dominates. Weaknesses: 18.7% of
+games run to the cap (the greedy mover shuffles; a human or better AI would close more), and Air heroes trail a little because the
+Air band is the third ring.
+
+**Verdict: GO for `archon-board-layer` as a design-first slice, with the cap cut to 40 rounds and a re-run of this script as the
+acceptance of the rules. GO for `archon-board-ai` only after the layer exists (the greedy mover here is not an AI to ship).**
+Not verified: that real fights honour the weighted coin used here (a 50 Hz measurement is a later step), and whether people enjoy the
+board turns at all (needs a human paper game).

@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { ARCADE_P1_START_X, ARCADE_P2_START_X } from '@core/index';
-import { drawRock, overlapsSpawn } from './terrain-props';
+import { drawRock, overlapsSpawn, propKind } from './terrain-props';
 
 /** A graphics stand-in: every call chains and is recorded by name. */
 function recorder(): { g: Phaser.GameObjects.Graphics; calls: string[] } {
@@ -30,5 +30,17 @@ describe('earth props stay out of the spawn zones (qa r38)', () => {
     const field = recorder();
     drawRock(field.g, 900, 380, 110, 110, 0, false);
     expect(field.calls).toContain('fillPoints');
+  });
+});
+
+describe('propKind', () => {
+  it('tall gives a pillar, wide a boulder, square alternates crystal and boulder by index', () => {
+    expect(propKind(40, 100, 0)).toBe('pillar');
+    expect(propKind(40, 50, 1)).toBe('pillar');
+    expect(propKind(100, 40, 0)).toBe('boulder');
+    expect(propKind(50, 40, 1)).toBe('boulder');
+    expect(propKind(50, 50, 0)).toBe('crystal');
+    expect(propKind(50, 50, 1)).toBe('boulder');
+    expect(propKind(50, 50, 2)).toBe('crystal');
   });
 });

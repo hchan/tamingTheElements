@@ -49,35 +49,35 @@ describe('stun is a flinch, not a lock (SIM_VERSION 117)', () => {
     const world = duel('sindarosa', 'pax');
     const s = world.state;
     const sink = new EventSink(0);
-    // [game tick, base]: totals 26, 42, 58, 70 (stuns 26, 22, 18, 14 after the juggle step), then the last hit adds `lastBase - 12 - 2`.
-    for (const [tick, base] of [[0, 26], [20, 26], [40, 26], [56, 26], [68, lastBase]] as const) {
+    // [game tick, base]: totals 26, 42, 58 (stuns 26, 22, 18 after the juggle step), then the last hit adds `lastBase - 14`; room left is cap - 58.
+    for (const [tick, base] of [[0, 26], [20, 26], [40, 26], [56, lastBase]] as const) {
       s.arcade[GAME_TICK] = tick;
       applyStun(world, sink, 0, 1, base, true);
     }
     return { sink, total: s.arcade[E(1, ArcadeE.comboStunTotal)] ?? 0, until: s.arcade[E(1, ArcadeE.stunUntil)] ?? 0 };
   };
 
-  it('a super chain that ends at exactly SUPER_COMBO_STUN_CAP_TICKS (80) is allowed', () => {
-    const { sink, total, until } = superChainEnding(24);
+  it('a super chain that ends at exactly SUPER_COMBO_STUN_CAP_TICKS (66) is allowed', () => {
+    const { sink, total, until } = superChainEnding(22);
     expect(sink.events).toEqual([]);
     expect(total).toBe(SUPER_COMBO_STUN_CAP_TICKS);
-    expect(until).toBe(80);
+    expect(until).toBe(SUPER_COMBO_STUN_CAP_TICKS);
   });
 
-  it('a super chain that would end at 81 is clamped to 80 (no recovery), and one more super at 80 recovers (stunCap)', () => {
-    const { sink, total, until } = superChainEnding(25);
+  it('a super chain that would end at 67 is clamped to 66 (no recovery), and one more super at 66 recovers (stunCap)', () => {
+    const { sink, total, until } = superChainEnding(23);
     expect(sink.events).toEqual([]);
     expect(total).toBe(SUPER_COMBO_STUN_CAP_TICKS);
-    expect(until).toBe(80);
+    expect(until).toBe(SUPER_COMBO_STUN_CAP_TICKS);
     const world = duel('sindarosa', 'pax');
     const s = world.state;
     const sink2 = new EventSink(0);
     s.arcade[E(1, ArcadeE.comboStunTotal)] = SUPER_COMBO_STUN_CAP_TICKS;
-    s.arcade[E(1, ArcadeE.stunUntil)] = 80;
-    s.arcade[GAME_TICK] = 70;
+    s.arcade[E(1, ArcadeE.stunUntil)] = SUPER_COMBO_STUN_CAP_TICKS;
+    s.arcade[GAME_TICK] = SUPER_COMBO_STUN_CAP_TICKS - 10;
     applyStun(world, sink2, 0, 1, 26, true);
     expect(sink2.events.map((e) => [e.kind, e['reason']])).toEqual([[SimEventKind.recovered, RecoveredReason.stunCap]]);
-    expect(s.arcade[E(1, ArcadeE.stunUntil)]).toBe(70);
+    expect(s.arcade[E(1, ArcadeE.stunUntil)]).toBe(SUPER_COMBO_STUN_CAP_TICKS - 10);
   });
 
   it('a super root right after the same super hit recovered the victim does not restart a stun (SIM_VERSION 119)', () => {
@@ -85,8 +85,8 @@ describe('stun is a flinch, not a lock (SIM_VERSION 117)', () => {
     const s = world.state;
     const sink = new EventSink(0);
     s.arcade[E(1, ArcadeE.comboStunTotal)] = SUPER_COMBO_STUN_CAP_TICKS;
-    s.arcade[E(1, ArcadeE.stunUntil)] = 80;
-    s.arcade[GAME_TICK] = 70;
+    s.arcade[E(1, ArcadeE.stunUntil)] = SUPER_COMBO_STUN_CAP_TICKS;
+    s.arcade[GAME_TICK] = SUPER_COMBO_STUN_CAP_TICKS - 10;
     applyStun(world, sink, 0, 1, 26, true); // room 0: recovers
     applyStun(world, sink, 0, 1, 40, true); // the root of the same super, same tick
     expect(sink.events.map((e) => e['reason'])).toEqual([RecoveredReason.stunCap]);
@@ -94,18 +94,18 @@ describe('stun is a flinch, not a lock (SIM_VERSION 117)', () => {
     expect(s.arcade[E(1, ArcadeE.comboStunTotal)]).toBe(0);
   });
 
-  it('a normal combo near COMBO_STUN_CAP_TICKS counts toward the super cap: a super hit past 80 is clamped to 80 (SIM_VERSION 119)', () => {
+  it('a normal combo near COMBO_STUN_CAP_TICKS counts toward the super cap: a super hit past the cap is clamped to it (SIM_VERSION 119)', () => {
     const world = duel('sindarosa', 'pax');
     const s = world.state;
     const sink = new EventSink(0);
-    applyStun(world, sink, 0, 1, 70); // a plain chain of 70, under the plain cap of 72
-    expect(s.arcade[E(1, ArcadeE.comboStunTotal)]).toBe(70);
+    applyStun(world, sink, 0, 1, 58); // a plain chain of 58, under the plain cap of 60
+    expect(s.arcade[E(1, ArcadeE.comboStunTotal)]).toBe(58);
     expect(sink.events).toEqual([]);
-    s.arcade[GAME_TICK] = 60;
-    applyStun(world, sink, 0, 1, 26, true); // juggle 1: 22 ticks, until 82, adds 12 -> room is 10 -> clamped
+    s.arcade[GAME_TICK] = 50;
+    applyStun(world, sink, 0, 1, 26, true); // juggle 1: 22 ticks, until 72, adds 14 -> room is 8 -> clamped
     expect(sink.events).toEqual([]);
     expect(s.arcade[E(1, ArcadeE.comboStunTotal)]).toBe(SUPER_COMBO_STUN_CAP_TICKS);
-    expect(s.arcade[E(1, ArcadeE.stunUntil)]).toBe(80);
+    expect(s.arcade[E(1, ArcadeE.stunUntil)]).toBe(SUPER_COMBO_STUN_CAP_TICKS);
     expect(s.arcade[E(1, ArcadeE.invulnUntil)] ?? 0).toBe(0);
   });
 

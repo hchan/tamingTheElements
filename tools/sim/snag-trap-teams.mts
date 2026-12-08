@@ -1,4 +1,4 @@
-// Analysis harness (ideas/brainstorm/snag-trap-and-team-modes-findings.md); read-only, no sim change.
+// Analysis harness (ideas/done/snag-trap-and-team-modes-findings.md); read-only, no sim change.
 // usage (repo root): tsx tools/sim/snag-trap-teams.mts snag <seeds> <out.json>
 //                    tsx tools/sim/snag-trap-teams.mts teams <2|3> <seeds> <out.json>
 //                    tsx tools/sim/snag-trap-teams.mts partners <2|3> <seeds> <out.json>
@@ -7,6 +7,7 @@
 //   leads are the pairing, the partners are distinct random races not on either roster. Reports per-race effect (team win rate over every
 //   roster the race is on, as lead or partner), lead-only rate, and a same-team pair table. Deterministic: same args, same output.
 // teams: 2v2 / 3v3 Arcade round robin via runMatch; win rate per race, endReason, tags, stalemates.
+import { parseIntArg } from './cli-int.mts';
 import { writeFileSync } from 'node:fs';
 const R = process.cwd() + '/';
 const rm = await import(R + 'tools/sim/run-match.ts');
@@ -32,7 +33,7 @@ const RACES: string[] = rosterArg === 'released' ? rm.RELEASED_RACES : rosterArg
 const inc = (o: any, k: string, v = 1) => { o[k] = (o[k] ?? 0) + v; };
 
 if (mode === 'snag') {
-  const seeds = Number(process.argv[3] ?? 24);
+  const seeds = parseIntArg(process.argv[3], 'seeds', { min: 1, fallback: 24 });
   const out: any = { matches: 0, ticks: 0, snagRooted: 0, snagGuarded: 0, snagFreed: 0, snagExpired: 0, snagsByRace: {}, rootedThenTrapHit: 0, trapHitWithin2s: 0,
     trapHitsTotal: 0, trapPlaced: 0, trapOverlapEvents: 0, dmgTotal: 0, dmgInRoot: 0, dmgTrapInRoot: 0, dmgTrapTotal: 0, matchesWithSnag: 0, matchesWithSnagTrap: 0,
     snagTeamWon: 0, snagTeamsTotal: 0, snagTrapTeamWon: 0, snagTrapTeams: 0, maxControlStreak: 0, controlStreaks: [] as number[], controlTicks: 0, fighterTicks: 0,
@@ -92,7 +93,7 @@ if (mode === 'snag') {
   out.controlStreakCount = cs.length; out.controlStreakP50 = cs[Math.floor(cs.length / 2)]; out.controlStreakP99 = cs[Math.floor(cs.length * 0.99)]; delete out.controlStreaks;
   writeFileSync(process.argv[4] ?? 'snag.json', JSON.stringify(out, null, 1));
 } else if (mode === 'teams') {
-  const size = Number(process.argv[3]) as 2 | 3, seeds = Number(process.argv[4] ?? 24);
+  const size = parseIntArg(process.argv[3], 'size', { min: 2, max: 3 }) as 2 | 3, seeds = parseIntArg(process.argv[4], 'seeds', { min: 1, fallback: 24 });
   const rows: Record<string, any> = Object.fromEntries(RACES.map((r) => [r, { g: 0, w: 0, d: 0 }]));
   const tot: any = { n: 0, ko: 0, timeout: 0, stalemate: 0, draws: 0, ticks: 0, tags: 0, noTag: 0, maxTicks: 0, timeOvers: 0, hits: 0, secs: [] as number[] };
   for (let i = 0; i < RACES.length; i++) for (let j = i + 1; j < RACES.length; j++) for (let k = 0; k < seeds; k++) {
@@ -107,7 +108,7 @@ if (mode === 'snag') {
   writeFileSync(process.argv[5] ?? 'teams.json', JSON.stringify({ size, rows, tot }, null, 1));
 }
 else if (mode === 'partners') {
-  const size = Number(process.argv[3]) as 2 | 3, seeds = Number(process.argv[4] ?? 24);
+  const size = parseIntArg(process.argv[3], 'size', { min: 2, max: 3 }) as 2 | 3, seeds = parseIntArg(process.argv[4], 'seeds', { min: 1, fallback: 24 });
   const rows: Record<string, any> = Object.fromEntries(RACES.map((r) => [r, { lead: 0, leadW: 0, any: 0, anyW: 0, draws: 0 }]));
   const pairs: Record<string, { g: number; w: number }> = {};
   const tot: any = { n: 0, ko: 0, timeout: 0, stalemate: 0, draws: 0, tags: 0, timeOvers: 0, secs: [] as number[], seeds, size };

@@ -15,7 +15,7 @@ Super moves, banners, KO punch-in, slot-3 signature specials and per-hero kits.
 Member ideas, in suggested priority order (work them as separate small work packages):
 
 - [qa-r24-some-supers-did-not-fire](../done/qa-r24-some-supers-did-not-fire.md): QA r24: Curomo, Fiara, Ishimi and Treenoc showed no super effect (low confidence). After setMeter(0,3000) and KeyX, superFx() was null for these four, while Pax, Rokcore, Lavax, Morblass, Wispera and others fired.
-- [qa-r71-rokcore-super-whiffs](../brainstorm/qa-r71-rokcore-super-whiffs.md): QA r71: Rokcore's super whiffs at range. Rokcore's super can miss a foe standing at range, so the full meter is spent for nothing.
+- [qa-r71-rokcore-super-whiffs](../done/qa-r71-rokcore-super-whiffs.md): QA r71: Rokcore's super whiffs at range. Rokcore's super can miss a foe standing at range, so the full meter is spent for nothing.
 - [qa-r3-super-cinematic-hides-action](../done/qa-r3-super-cinematic-hides-action.md): Super cinematic dims the stage, hides the foe and shows the wrong portrait. Fix: dim less, keep both fighters lit, use the caster's portrait, SF-style freeze and zoom on the pair.
 - [qa-r26-super-banner-portrait-box](../done/qa-r26-super-banner-portrait-box.md): QA r26: super banner shows hero portrait in a hard black square; payoff reads small. Repro: hero=fiara&foe=rokcore, place heroes, step(1,1<<13,0), stepLive 6 and 20.
 - [qa-r33-super-glow-subtle](../done/qa-r33-super-glow-subtle.md): SUPER-ready slot glow works but is subtle. The gold border on slot 9 is visible beside the dimmed Charge and Weather slots, a clear improvement.
@@ -26,7 +26,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [signature-slot3-fiara](../brainstorm/signature-slot3-fiara.md): Fiara slot 3: Ember Moth (minion, fire). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md): Treenoc slot 3: Gnarlroot (minion, earth). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-cyclonius](../brainstorm/signature-slot3-cyclonius.md): Cyclonius slot 3: Dust Devil (minion, air). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
-- [signature-slot3-wispera](../brainstorm/signature-slot3-wispera.md): Wispera slot 3: Mote Swarm (minion, air). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
+- [signature-slot3-wispera](../done/signature-slot3-wispera.md): Wispera slot 3: Mote Swarm (minion, air). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-lavax](../brainstorm/signature-slot3-lavax.md): Lavax slot 3: Magma Vent (trap, fire). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-pax](../brainstorm/signature-slot3-pax.md): Pax slot 3: Grave Tusks (trap, earth). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-echo](../brainstorm/signature-slot3-echo.md): Echo slot 3: Resonance Chime (trap, air). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
@@ -57,7 +57,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SC-2 Super reliability and air super
 
-- Members: [qa-r24-some-supers-did-not-fire](../done/qa-r24-some-supers-did-not-fire.md), [qa-r71-rokcore-super-whiffs](../brainstorm/qa-r71-rokcore-super-whiffs.md), [super-air-1](../done/super-air-1.md)
+- Members: [qa-r24-some-supers-did-not-fire](../done/qa-r24-some-supers-did-not-fire.md), [qa-r71-rokcore-super-whiffs](../done/qa-r71-rokcore-super-whiffs.md), [super-air-1](../done/super-air-1.md)
 - Size: M
 - Shared files: src/core/sim/* (super), src/core/data/*
 - Flags: SIM, PC
@@ -65,7 +65,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SC-3 Signature slot 3, batch A
 
-- Members: [signature-slot3-fiara](../brainstorm/signature-slot3-fiara.md), [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md), [signature-slot3-cyclonius](../brainstorm/signature-slot3-cyclonius.md), [signature-slot3-wispera](../brainstorm/signature-slot3-wispera.md)
+- Members: [signature-slot3-fiara](../brainstorm/signature-slot3-fiara.md), [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md), [signature-slot3-cyclonius](../brainstorm/signature-slot3-cyclonius.md), [signature-slot3-wispera](../done/signature-slot3-wispera.md)
 - Size: L
 - Shared files: src/core/data/*, abilities sim, action-bar.ts, signature-view.ts, goldens
 - Flags: SIM (Opus plan, one hero per merge, balance:compare each), PC

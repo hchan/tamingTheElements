@@ -1,7 +1,12 @@
 import type Phaser from 'phaser';
 import { arcadePlayfield } from '@core/index';
+import { rgbCsv } from './color-css';
 import { PAINT_TEXTURE, PAINT_URL, WALL_Y } from './terrain-stage-layout';
-import { TILE_COLUMNS, TILE_SIZE, TILE_TEXTURE, TILE_URL, tileGrid } from './terrain-tiles';
+import { PATCH_COLORS } from './terrain-fx';
+import {
+  BORDER_CORNER_BASE, BORDER_E, BORDER_FADE, BORDER_STRENGTH, BORDER_N, BORDER_S, BORDER_TILES, BORDER_W, TILE_COLUMNS, TILE_SIZE, TILE_TEXTURE, TILE_URL,
+  DECOR_KEEPOUT, DECOR_KINDS, borderGrid, decorAlpha, decorGrid, floorVeilAlpha, paintDecorAtlas, patchCover, tileDetailAlpha, tileGrid, type TerrainTune,
+} from './terrain-tiles';
 
 /**
  * The arena floor of the Arcade terrain view (WP-tile-floor, painted 2026-11-13, view only), under the patches, in two layers:
@@ -34,20 +39,93 @@ export const EDGE_EXTRA_H = 400;
 export const EDGE_COLORS: readonly number[] = [0x211716, 0x2d4952, 0x383123, 0x3b425a];
 export const edgeColor = (stage: number): number => EDGE_COLORS[stage - 1] ?? 0x211716;
 
+/** Runtime atlas of the patch border tiles: one row per stage, BORDER_TILES columns (see borderGrid), in the patch colour. */
+const BORDER_TEXTURE = 'tileborder';
+
+/** Paints the border atlas on a canvas (no asset file): a soft gradient off each covered side, a radial one in an outer corner. */
+function paintBorderAtlas(scene: Phaser.Scene): void {
+  const tex = scene.textures.createCanvas(BORDER_TEXTURE, BORDER_TILES * TILE_SIZE, 4 * TILE_SIZE);
+  const ctx = tex?.getContext();
+  if (!tex || !ctx) return;
+  const T = TILE_SIZE;
+  PATCH_COLORS.forEach((color, row) => {
+    const rgb = rgbCsv(color);
+    const ramp = (x0: number, y0: number, x1: number, y1: number): CanvasGradient => {
+      const gr = ctx.createLinearGradient(x0, y0, x1, y1);
+      gr.addColorStop(0, `rgba(${rgb},${String(BORDER_STRENGTH)})`);
+      gr.addColorStop(1, `rgba(${rgb},0)`);
+      return gr;
+    };
+    for (let i = 0; i < BORDER_TILES; i++) {
+      const x = i * T;
+      const y = row * T;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, T, T);
+      ctx.clip();
+      if (i < BORDER_CORNER_BASE) {
+        const mask = i + 1;
+        const sides: readonly [number, number, number, number, number][] = [
+          [BORDER_N, x, y, x, y + BORDER_FADE], [BORDER_S, x, y + T, x, y + T - BORDER_FADE],
+          [BORDER_W, x, y, x + BORDER_FADE, y], [BORDER_E, x + T, y, x + T - BORDER_FADE, y],
+        ];
+        for (const [bit, x0, y0, x1, y1] of sides) {
+          if (!(mask & bit)) continue;
+          ctx.fillStyle = ramp(x0, y0, x1, y1);
+          ctx.fillRect(x, y, T, T);
+        }
+      } else {
+        const k = i - BORDER_CORNER_BASE;
+        const cx = x + (k === 0 || k === 1 ? T : 0);
+        const cy = y + (k === 1 || k === 2 ? T : 0);
+        const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, BORDER_FADE);
+        gr.addColorStop(0, `rgba(${rgb},${String(BORDER_STRENGTH)})`);
+        gr.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.fillStyle = gr;
+        ctx.fillRect(x, y, T, T);
+      }
+      ctx.restore();
+    }
+  });
+  tex.refresh();
+}
+
+const DECOR_TEXTURE = 'tiledecor';
+
+/** Paints the decoration atlas on a canvas the first time it is needed (no asset file). */
+function ensureDecorAtlas(scene: Phaser.Scene): boolean {
+  if (scene.textures.exists(DECOR_TEXTURE)) return true;
+  const tex = scene.textures.createCanvas(DECOR_TEXTURE, DECOR_KINDS * TILE_SIZE, 4 * TILE_SIZE);
+  const ctx = tex?.getContext();
+  if (!tex || !ctx) return false;
+  paintDecorAtlas(ctx, TILE_SIZE);
+  tex.refresh();
+  return true;
+}
+
 export interface TileFloor {
   /** Draws the floor of `stage` (0 none) at `alpha`; builds it the first frame the atlas is loaded. */
-  update(stage: number, alpha: number): void;
+  update(stage: number, alpha: number, patches?: readonly number[], count?: number): void;
   /** The stage whose tiles are on the layer (0 before the atlas loads; test probe). */
   readonly stage: number;
   destroy(): void;
 }
 
+const tune = (): TerrainTune | undefined => ((import.meta.env.DEV || import.meta.env.MODE === 'test') && typeof window !== 'undefined' ? (window as { __TTE_TERRAIN_TUNE__?: TerrainTune }).__TTE_TERRAIN_TUNE__ : undefined);
+
 /** `base` is Vite's BASE_URL; `seed` the match seed. */
 export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, depth: number): TileFloor {
   let layer: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer | undefined;
   let map: Phaser.Tilemaps.Tilemap | undefined;
+  let borderLayer: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer | undefined;
+  let borderMap: Phaser.Tilemaps.Tilemap | undefined;
+  let borderKey = '';
+  let decorLayer: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer | undefined;
+  let decorMap: Phaser.Tilemaps.Tilemap | undefined;
+  let decorKey = '';
   let paint: Phaser.GameObjects.Image | undefined;
   let edge: Phaser.GameObjects.Rectangle | undefined;
+  let veil: Phaser.GameObjects.Rectangle | undefined;
   let painted = 0;
   let built = 0;
   const root = `${base.endsWith('/') ? base : `${base}/`}assets/`;
@@ -72,35 +150,90 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
     built = stage;
   };
 
+  /** Rebuilds the border ring when the stage or the patch rects changed (not per frame). */
+  const buildBorder = (stage: number, patches: readonly number[], count: number): void => {
+    const key = `${String(stage)}:${patches.slice(0, count * 4).join(',')}`;
+    if (key === borderKey) return;
+    if (!scene.textures.exists(BORDER_TEXTURE)) paintBorderAtlas(scene);
+    if (!scene.textures.exists(BORDER_TEXTURE)) return;
+    const w = BORDER_TILES;
+    const oy = ORIGIN_Y + BAND_ROWS * TILE_SIZE;
+    const flat = borderGrid(patchCover(patches, count, COLS, ROWS - BAND_ROWS, oy, TILE_SIZE), COLS, ROWS - BAND_ROWS);
+    const data = Array.from({ length: ROWS - BAND_ROWS }, (_, y) => flat.slice(y * COLS, (y + 1) * COLS).map((k) => (k < 0 ? -1 : (stage - 1) * w + k)));
+    if (!borderLayer) {
+      borderMap = scene.make.tilemap({ data, tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
+      const tileset = borderMap.addTilesetImage(BORDER_TEXTURE, BORDER_TEXTURE, TILE_SIZE, TILE_SIZE, 0, 0, 0);
+      borderLayer = (tileset && borderMap.createLayer(0, tileset, 0, oy)) || undefined;
+      borderLayer?.setDepth(depth + 0.001);
+    } else borderLayer.putTilesAt(data, 0, 0);
+    borderKey = key;
+  };
+
+  /** Rebuilds the decoration layer when the stage or the patch rects changed (not per frame). */
+  const buildDecor = (stage: number, patches: readonly number[], count: number): void => {
+    const key = `${String(stage)}:${patches.slice(0, count * 4).join(',')}`;
+    if (key === decorKey || !ensureDecorAtlas(scene)) return;
+    const oy = ORIGIN_Y + BAND_ROWS * TILE_SIZE;
+    const flat = decorGrid(stage, seed, COLS, ROWS, patchCover(patches, count, COLS, ROWS, ORIGIN_Y, TILE_SIZE, DECOR_KEEPOUT)).slice(BAND_ROWS * COLS);
+    const data = Array.from({ length: ROWS - BAND_ROWS }, (_, y) => flat.slice(y * COLS, (y + 1) * COLS).map((k) => (k < 0 ? -1 : (stage - 1) * DECOR_KINDS + k)));
+    if (!decorLayer) {
+      decorMap = scene.make.tilemap({ data, tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
+      const tileset = decorMap.addTilesetImage(DECOR_TEXTURE, DECOR_TEXTURE, TILE_SIZE, TILE_SIZE, 0, 0, 0);
+      decorLayer = (tileset && decorMap.createLayer(0, tileset, 0, oy)) || undefined;
+      decorLayer?.setDepth(depth + 0.0005);
+    } else decorLayer.putTilesAt(data, 0, 0);
+    decorKey = key;
+  };
+
   const buildPaint = (): void => {
     const tex = scene.textures.get(PAINT_TEXTURE);
     for (let k = 1; k <= 4; k++) if (!tex.has(paintFrame(k))) tex.add(paintFrame(k), 0, 0, (k - 1) * PAINT_H, arcadePlayfield().w, PAINT_H);
     edge = scene.add.rectangle(0, 720, arcadePlayfield().w, EDGE_EXTRA_H, edgeColor(1)).setOrigin(0, 0).setDepth(depth - 0.006);
     paint = scene.add.image(0, WALL_Y, PAINT_TEXTURE, paintFrame(1)).setOrigin(0, 0).setDepth(depth - 0.005);
+    veil = scene.add.rectangle(0, WALL_Y, arcadePlayfield().w, PAINT_H, edgeColor(1)).setOrigin(0, 0).setDepth(depth - 0.004);
     painted = 1;
   };
 
   return {
-    update(stage, alpha): void {
+    update(stage, alpha, patches, count): void {
       if (stage > 0 && stage !== built && scene.textures.exists(TILE_TEXTURE)) build(stage);
       if (stage > 0 && !paint && scene.textures.exists(PAINT_TEXTURE)) buildPaint();
-      layer?.setAlpha(alpha * FLOOR_ALPHA).setVisible(stage > 0);
+      if (stage > 0 && patches && count !== undefined) buildBorder(stage, patches, count);
+      if (stage > 0 && patches && count !== undefined) buildDecor(stage, patches, count);
+      decorLayer?.setAlpha(alpha * decorAlpha(stage)).setVisible(stage > 0);
+      borderLayer?.setAlpha(alpha).setVisible(stage > 0 && tune()?.border !== false);
+      layer?.setAlpha(alpha * FLOOR_ALPHA * tileDetailAlpha(stage)).setVisible(stage > 0);
       if (paint && stage > 0 && stage !== painted) {
         paint.setFrame(paintFrame(stage));
         edge?.setFillStyle(edgeColor(stage));
+        veil?.setFillStyle(edgeColor(stage));
         painted = stage;
       }
       paint?.setAlpha(alpha * FLOOR_ALPHA).setVisible(stage > 0);
       edge?.setAlpha(alpha * FLOOR_ALPHA).setVisible(stage > 0);
+      const vv = tune()?.veil ?? floorVeilAlpha(stage);
+      veil?.setAlpha(alpha * vv).setVisible(stage > 0 && vv > 0);
     },
     get stage(): number {
       return built;
     },
     destroy(): void {
+      borderLayer?.destroy();
+      borderMap?.destroy();
+      borderLayer = undefined;
+      borderMap = undefined;
+      borderKey = '';
+      if (scene.textures.exists(BORDER_TEXTURE)) scene.textures.remove(BORDER_TEXTURE);
+      decorLayer?.destroy();
+      decorMap?.destroy();
+      [decorLayer, decorMap, decorKey] = [undefined, undefined, ''];
+      if (scene.textures.exists(DECOR_TEXTURE)) scene.textures.remove(DECOR_TEXTURE);
       layer?.destroy();
       map?.destroy();
       paint?.destroy();
       edge?.destroy();
+      veil?.destroy();
+      veil = undefined;
       paint = undefined;
       edge = undefined;
       layer = undefined;

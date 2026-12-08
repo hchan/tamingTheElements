@@ -32,7 +32,7 @@ function pct(x: number): string {
   return `${(x * 100).toFixed(1)}%`;
 }
 
-export function formatPairing(p: PairingSummary): string {
+function formatPairing(p: PairingSummary): string {
   const lines = [
     `${p.a} (${p.agents[0]}) vs ${p.b} (${p.agents[1]}): ${String(p.matches)} matches`,
     `  ${p.a} wins ${String(p.winsA)}, ${p.b} wins ${String(p.winsB)}, draws ${String(p.draws)}`,
@@ -46,7 +46,7 @@ export function formatPairing(p: PairingSummary): string {
   return lines.join('\n');
 }
 
-export function formatTournament(t: TournamentSummary): string {
+function formatTournament(t: TournamentSummary): string {
   const w = 8;
   const head = ['row vs col'.padEnd(12), ...t.matrix.elements.map((e) => e.padStart(w))].join('');
   const rows = t.matrix.elements.map((e, i) =>

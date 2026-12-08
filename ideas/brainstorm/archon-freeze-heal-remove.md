@@ -6,3 +6,34 @@ added: 2026-11-12
 # Freeze, heal, remove spells
 
 Source of the idea: Archon II. Archon II's utility spells: freeze an enemy (shifts upkeep to the caster), heal an ally, remove a summoned piece. Heroes get one utility spell each, balanced as cooldown abilities.
+
+## Progress
+
+Gap audit 2026-11-29 (read-only, non-sim slice; main `2f143c912`). Player-facing words: this is "Freeze / Heal / Remove" only as spell names, never Classic/Arcade.
+
+| Piece | State | Evidence | Layer |
+| --- | --- | --- | --- |
+| Self heal ability | exists | `kind: 'heal'` in `src/core/data/abilities-b.ts:118` (fire-heal) and `abilities-c.ts:32` (mycelium-mend); cast in `src/core/sim/systems/abilities.ts:33-38`; AI use `scripted-ai/arcade-kit.ts:38` | sim (done) |
+| Heal an ally (bench partner) | missing; designed | `ideas/brainstorm/support-bench-heal.md` (slice B, SIM_VERSION bump), parent `backline-support-abilities.md`, needs `hot-dot-abilities.md` | sim |
+| Freeze / immobilise the enemy | partial | Snag root exists (`rootUntil`, `src/core/sim/state.ts:59,69`; clear in `systems/arcade/cleanse.ts:29,48`); stun in `systems/arcade/cc.ts:101`; `EntityFlag.frozen` is hit-stop and recovery, not a spell (`arcade/combo.ts:51`). No cooldown ability applies a timed freeze to the foe (`'debuff'` only on projectile ice-blast, `abilities-b.ts:110`) | sim |
+| Archon "upkeep shifts to caster" | missing, and out of scope: no upkeep concept in the sim | n/a | drop |
+| Remove a summoned piece | missing | no summon entities in the sim (`git grep summon src/core/sim` has no hit); only super `effect` boxes (`arcade/super.ts:223`) | sim, blocked on summons/traps |
+| Presentation of root | exists | rope draw `src/game/fx/defence-draw.ts:314`, fx/word `defence-fx.ts:144-153`, refusal line `hud/action-bar-view.ts:360` | presentation |
+| Presentation of freeze (ice tint, cue) | missing | no freeze/ice status draw in `src/game/fx` | presentation |
+| Presentation of heal (green pulse, cue) | partial | no heal-specific draw found in `src/game/fx`; only announcer `LOW_HEALTH` (`a11y/announcer.ts:144`) | presentation |
+| Describe text for the heal kind | exists | `src/core/rules/describe.ts:45` | sim data text |
+
+Summary: only self heal ships. Targeted ally heal, enemy freeze and remove are all sim work; remove has no target to remove until summons or traps exist.
+
+### Follow-up slices
+
+- DONE slice A (2026-11-29, branch heal-freeze-fx-a; heal pulse + chime + "Healed." line via `fx/heal-fx.ts`, ice rim while rooted or stunned; the HEAL word stays the ability cast's own pop; the `iced` look and ccIce cue already existed in cc-fx; `tests/e2e/heal-fx.spec.ts`) (sim: no): Heal and freeze presentation, reuse existing events.
+  - Goal: a visible and audible heal cue (green rising pulse on the healed fighter, a soft chime, announcer line "Healed.") and a frozen-look tint plus a hold cue while `ArcadeE.rootUntil`/stun is active, using existing sim reads only (no new events, no sim edit). Respect reduced-motion and high-contrast like `drawRoot`.
+  - Files: new `src/game/fx/heal-fx.ts` (+ `heal-fx.test.ts`), wire in `src/game/fx/defence-view.ts`, cue in `src/game/audio/arcade-cues.ts`.
+  - Tests: pure model test that a rise in hp on a fighter with no damage event triggers one cue; reduced-motion path draws no particles.
+  - Acceptance: `gate:fast`; `pnpm e2e -- <touched spec>`; real-game screenshot of a Mycelium Mend cast.
+- OPEN slice B (sim: yes, blocked by the sim hold): Timed enemy freeze ability, one data row plus a cc.ts hook.
+  - Goal: a cooldown ability that roots/stuns the foe for a short window (about 40 ticks, estimate), a different pool from Snag (its own immunity so it never chains). Needs a SIM_VERSION bump, goldens and baselines re-recorded with a stated reason, tournament balance check.
+  - Files: `src/core/data/abilities-*.ts`, `src/core/sim/systems/arcade/cc.ts`, `rules/describe.ts`.
+- OPEN slice C (sim: yes, blocked): Ally heal is `support-bench-heal.md`; take that idea, do not duplicate. Remove stays parked until a summon or trap entity exists; file it then.
+

@@ -1,25 +1,33 @@
 import type { MatchSetup } from '@core/index';
 import { navigateHash } from '@ui/dom';
-import { installTabWrap } from '@ui/tab-wrap';
 import type { Screen } from '@ui/screens/screen';
 import { buildDesyncReport } from '../net/desync-report';
-import { linkLine } from '../net/link-quality';
-import { ACK_STATUS, MatchReporter } from '../net/ws/match-report';
-import { END_DETAIL, type MatchEndRecord } from '../net/match-end';
-import { friendlyMessage, restingSec, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
+import { MatchReporter } from '../net/ws/match-report';
+import { type MatchEndRecord } from '../net/match-end';
+import { restingSec, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 import { downloadReport } from './download';
+import { createLadderRecorder, showRankRow } from './online-ladder';
+import { createSaveStore } from '../platform/storage/create-save-store';
 import { destroyGame } from './game-handle';
-import { launchOnlineArena, type OnlineArena } from './online-arena';
+import { ONLINE_LIVE_CLASS, type OnlineArena } from './online-arena';
 import {
-  checkMatch, CHECKING_TEXT, GATEWAY_NOTICE_TEXT, CONNECTING_TEXT, endText, failureView, IDLE_TEXT, MATCHED_TEXT, OPPONENT_AWAY_TEXT,
-  OPPONENT_LEFT_TEXT, GENERIC_TEXT, reconnectText, RESULT_DISAGREE_TEXT, rejectText, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
+  checkMatch, CHECKING_TEXT, CONNECTING_TEXT, IDLE_TEXT, MATCHED_TEXT,
+  GENERIC_TEXT, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
 } from './online-quick-model';
 import { browserDeps, type QuickDeps } from './online-quick-deps';
 import {
-  applyArenaStatus, arenaOptions, errorShown, peerAction, reconnectAction, startLinkRefresh, TICK_MS, type MatchEvent, type Session,
+  TICK_MS, type MatchEvent, type Session,
 } from './online-quick-logic';
+import { failurePlan, rejectState, restText } from './online-quick-fail';
 import { QuickSetup } from './online-quick-setup';
-import { mountOnlineChat, type OnlineChat } from './online-chat';
+import { createQuickRematch } from './online-quick-rematch';
+import type { OnlineChat } from './online-chat';
+import type { LobbyChatDock } from './lobby-chat-dock';
+import type { MountedLobby } from './online-lobby';
+import { handleQuickEvent, startQuickArena, type QuickHost } from './online-quick-flow';
+import { mountQuickExtras } from './online-quick-mount';
+import type { QuickLobby } from './online-lobby-link';
+import { openQuickLive } from './online-quick-live';
 import { createQuickView, type QuickView } from './online-quick-view';
 
 /**
@@ -29,393 +37,313 @@ import { createQuickView, type QuickView } from './online-quick-view';
  */
 export type { QuickDeps };
 
-export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
-  let gen = 0;
-  let view: QuickView | undefined;
-  let state: QuickState = 'idle';
-  let stoppedMatch = -1; // the match id the lockstep session stopped (forfeit or desync): its end line is already on screen
-  let client: OnlineClient | undefined;
-  /** The socket is open (connect() succeeded and no final close yet). */
-  let connected = false;
-  let queueConfirmed = false;
+class QuickScreen implements Screen, QuickHost {
+  gen = 0;
+  view: QuickView | undefined;
+  private lobby: MountedLobby | undefined;
+  private live: QuickLobby | undefined;
+  private liveWanted = false;
+  state: QuickState = 'idle';
+  stoppedMatch = -1; // the match id the lockstep session stopped (forfeit or desync): its end line is already on screen
+  client: OnlineClient | undefined;
+  connected = false;
+  queueConfirmed = false;
   /** The text the state shows; overlays (reconnecting, opponent away) put it back when they clear. */
-  let base = IDLE_TEXT;
-  let ticker: (() => void) | undefined;
-  let linkTimer: (() => void) | undefined;
-  let restTimer: (() => void) | undefined;
-  let qs: QuickSetup | undefined;
-  let current: MatchEvent | undefined;
-  let setup: MatchSetup | undefined;
-  let side: 0 | 1 = 0;
-  let arena: OnlineArena | undefined;
-  let session: Session | undefined;
+  base = IDLE_TEXT;
+  private ticker: (() => void) | undefined;
+  linkTimer: (() => void) | undefined;
+  private restTimer: (() => void) | undefined;
+  private qs: QuickSetup | undefined;
+  current: MatchEvent | undefined;
+  setup: MatchSetup | undefined;
+  side: 0 | 1 = 0;
+  arena: OnlineArena | undefined;
+  session: Session | undefined;
   /** The relay said the peer is disconnected; applied to the session (now, or on its first status if the arena is not up yet). */
-  let peerAway = false;
-  let reporter: MatchReporter | undefined;
+  peerAway = false;
+  reporter: MatchReporter | undefined;
   /** How the last match ended; survives dropMatch (which clears the live reporter). */
-  let lastEnd: MatchEndRecord | undefined;
+  lastEnd: MatchEndRecord | undefined;
   /** A resting notice that arrived during a match: shown when it ends. */
-  let restAfter = false;
-  let onPageHide: (() => void) | undefined;
-  let chat: OnlineChat | undefined;
-  let offTab: (() => void) | undefined;
-  const store = restStore(deps.storage);
+  restAfter = false;
+  private readonly ladder = createLadderRecorder(() => createSaveStore(() => this.deps.wallNow()), () => this.deps.wallNow());
+  /** Records the match, then (read back from what was saved) shows the new rank title if this match is still the one on screen. */
+  rank(g: number, m: MatchEvent, winner: number | null): void {
+    void this.ladder(m.matchId, this.side, winner).then((l) => { if (g === this.gen && this.current === m) showRankRow(this.view?.root ?? document.body, l); });
+  }
+  private onPageHide: (() => void) | undefined;
+  chat: OnlineChat | undefined;
+  private dock: LobbyChatDock | undefined;
+  private myName: string | undefined;
+  private readonly nameNow = (): string => this.myName ?? this.deps.liveLobby?.name() ?? this.deps.lobby?.name() ?? '';
+  private offTab: (() => void) | undefined;
+  readonly store: ReturnType<typeof restStore>;
 
-  const set = (s: QuickState, text?: string): void => {
-    state = s;
-    if (text !== undefined) base = text;
-    view?.say(base);
-    view?.show(s);
-    chat?.show(s);
+  readonly set = (s: QuickState, text?: string): void => {
+    this.state = s;
+    if (text !== undefined) this.base = text;
+    this.view?.say(this.base);
+    this.view?.show(s);
+    this.chat?.show(s);
   };
-  const stopTicker = (): void => {
-    ticker?.();
-    ticker = undefined;
-  };
-  const stopArena = (): void => {
-    linkTimer?.();
-    linkTimer = undefined;
-    if (arena) destroyGame(arena.game, arena.holder);
-    arena = undefined;
-    session = undefined;
-    peerAway = false;
-    view?.root.classList.remove('onlineLive');
-    view?.reportButton(false);
+  readonly rematch: ReturnType<typeof createQuickRematch>;
+  private readonly stopTicker = (): void => { this.ticker?.(); this.ticker = undefined; };
+  private readonly stopArena = (): void => {
+    this.linkTimer?.();
+    this.linkTimer = undefined;
+    if (this.arena) destroyGame(this.arena.game, this.arena.holder);
+    this.arena = undefined;
+    this.session = undefined;
+    this.peerAway = false;
+    this.view?.root.classList.remove(ONLINE_LIVE_CLASS);
+    this.view?.reportButton(false);
   };
   /** Play again was asked: the arena lingers (hidden) until the queue frame is actually out, so RESULT can still be ACKed (see ResultPoll.defer). */
-  let dropPending = false;
-  const dropMatch = (): void => {
-    dropPending = false;
-    lastEnd = reporter?.end ?? lastEnd;
-    reporter = undefined;
-    stopTicker();
-    stopArena();
-    qs = undefined;
-    setup = undefined;
-    current = undefined;
+  dropPending = false;
+  readonly dropMatch = (): void => {
+    this.dropPending = false;
+    this.rematch.disarm();
+    this.lastEnd = this.reporter?.end ?? this.lastEnd;
+    this.reporter = undefined;
+    this.stopTicker();
+    this.stopArena();
+    this.qs = undefined;
+    this.setup = undefined;
+    this.current = undefined;
   };
-  const closeClient = (): void => {
-    const c = client;
-    client = undefined;
-    connected = false;
-    queueConfirmed = false;
+  private readonly closeClient = (): void => {
+    const c = this.client;
+    this.client = undefined;
+    this.connected = false;
+    this.queueConfirmed = false;
     c?.close();
   };
 
-  const showRest = (): void => {
-    const left = store.remainingMs(deps.wallNow());
-    dropMatch();
-    closeClient();
-    restTimer?.();
-    restTimer = undefined;
-    const text = friendlyMessage({ kind: 'resting', retryAfterSec: Math.max(1, Math.ceil(left / 1000)) });
-    view?.fail('');
-    set('resting', text);
-    const g = gen;
-    restTimer = deps.after(left, () => {
-      if (g === gen && state === 'resting') set('idle', IDLE_TEXT);
+  readonly showRest = (): void => {
+    const left = this.store.remainingMs(this.deps.wallNow());
+    this.dropMatch();
+    this.closeClient();
+    this.restTimer?.();
+    this.restTimer = undefined;
+    const text = restText(left);
+    this.view?.fail('');
+    this.set('resting', text);
+    const g = this.gen;
+    this.restTimer = this.deps.after(left, () => {
+      if (g === this.gen && this.state === 'resting') this.set('idle', IDLE_TEXT);
     });
   };
-  const failWith = (f: OnlineFailure): void => {
+  readonly failWith = (f: OnlineFailure): void => {
     if (f.kind === 'resting') {
-      store.rest(f, deps.wallNow());
-      showRest();
+      this.store.rest(f, this.deps.wallNow());
+      this.showRest();
       return;
     }
-    const v = failureView(f);
-    dropMatch();
-    if (v.state === 'update' || f.kind === 'network' || f.kind === 'bad-response' || f.kind === 'not-configured') closeClient();
-    view?.fail(v.text);
-    set(v.state === 'resting' ? 'failed' : v.state, v.text);
+    const plan = failurePlan(f);
+    this.dropMatch();
+    if (plan.closeClient) this.closeClient();
+    this.view?.fail(plan.text);
+    this.set(plan.state, plan.text);
   };
 
-  const tickOnce = (g: number): void => {
-    if (g !== gen || client === undefined || qs === undefined) return;
-    client.transport.tick();
-    const r = qs.poll();
+  private readonly tickOnce = (g: number): void => {
+    if (g !== this.gen || this.client === undefined || this.qs === undefined) return;
+    this.client.transport.tick();
+    const r = this.qs.poll();
     if (r === 'waiting') {
-      if (state === 'waiting-pick' && qs.opponentPicked) set('checking', CHECKING_TEXT);
+      if (this.state === 'waiting-pick' && this.qs.opponentPicked) this.set('checking', CHECKING_TEXT);
       return;
     }
-    stopTicker();
+    this.stopTicker();
     if (r.t === 'rejected') {
-      closeClient();
-      dropMatch();
-      view?.fail(rejectText(r.reason));
-      set(r.reason === 'simVersion' ? 'update' : 'failed', rejectText(r.reason));
+      this.closeClient();
+      this.dropMatch();
+      const rej = rejectState(r.reason);
+      this.view?.fail(rej.text);
+      this.set(rej.state, rej.text);
       return;
     }
-    void startArena(g, r.setup);
+    void this.startArena(g, r.setup);
   };
 
-  const startArena = async (g: number, s: MatchSetup | undefined): Promise<void> => {
-    const c = client;
-    const m = current;
-    const ok = m === undefined ? undefined : checkMatch(m, deps.simVersion);
-    if (s === undefined || c === undefined || m === undefined || ok === undefined || !ok.ok) return;
-    setup = s;
-    side = ok.slot;
-    const rep = new MatchReporter(c.transport, m.matchId, deps.now);
-    reporter = rep;
-    lastEnd = undefined;
-    set('playing', '');
-    view?.fail('');
-    const a = await launchOnlineArena(arenaOptions({
-      node: view?.root ?? document.body,
-      setup: s,
-      slot: ok.slot,
-      matchId: m.matchId,
-      input: c.transport,
-      inputDelay: ok.inputDelay,
-      batchEvery: ok.batchEvery,
-      onEnd: (end) => {
-        if (g !== gen || current !== m) return;
-        if (session !== undefined) rep.finish(session, end.winner);
-        // The finished arena stays up (its session keeps answering the opponent) until the next match or the screen closes.
-        if (restAfter) {
-          restAfter = false;
-          showRest();
-          return;
-        }
-        set('ended', endText(end.winner, side, end.rounds));
-      },
-      onStatus: (st, sess) => {
-        if (g !== gen || current !== m) return;
-        const first = session === undefined;
-        session = sess;
-        if (first && peerAway) sess.setPeerAway(true);
-        rep.update(sess);
-        if (applyArenaStatus({ st, sess, rep, matchId: m.matchId, view, set }).stopped) stoppedMatch = m.matchId;
-      },
-    }));
-    if (g !== gen || current !== m) {
-      destroyGame(a.game, a.holder);
-      return;
-    }
-    arena = a;
-    startLinkRefresh({
-      after: deps.after,
-      alive: () => g === gen && arena === a,
-      paint: () => { view?.link(linkLine(c.rttMs(), session?.stats)); },
-      keep: (cancel) => { linkTimer = cancel; },
-    });
-  };
+  private readonly startArena = (g: number, s: MatchSetup | undefined): Promise<void> => startQuickArena(this, g, s);
 
-  const onMatch = (e: MatchEvent, g: number): void => {
-    if (e.resumed || (current !== undefined && current.matchId === e.matchId)) {
+  readonly onMatch = (e: MatchEvent, g: number): void => {
+    if (e.resumed || (this.current !== undefined && this.current.matchId === e.matchId)) {
       // The same match again after a reconnect: only the note goes away.
-      if (current !== undefined) view?.say(base);
+      if (this.current !== undefined) this.view?.say(this.base);
       return;
     }
     // A new match: whatever was running (pick or play) is over.
-    dropMatch();
-    const ok = checkMatch(e, deps.simVersion);
+    this.dropMatch();
+    const ok = checkMatch(e, this.deps.simVersion);
     if (!ok.ok) {
-      failWith(ok.failure);
+      this.failWith(ok.failure);
       return;
     }
-    if (client === undefined) return;
-    current = e;
-    chat?.newMatch();
-    side = ok.slot;
-    qs = new QuickSetup(client.transport.control, ok.slot, e.seed);
-    queueConfirmed = false;
-    set('matched', MATCHED_TEXT);
-    view?.lockPick(false);
-    ticker = deps.after(TICK_MS, function again() {
-      tickOnce(g);
-      if (g === gen && qs !== undefined && ticker !== undefined) ticker = deps.after(TICK_MS, again);
+    if (this.client === undefined) return;
+    this.current = e;
+    this.chat?.newMatch(e.matchId);
+    this.side = ok.slot;
+    this.qs = new QuickSetup(this.client.transport.control, ok.slot, e.seed);
+    this.queueConfirmed = false;
+    this.set('matched', MATCHED_TEXT);
+    this.view?.lockPick(false);
+    const again = (): void => {
+      this.tickOnce(g);
+      if (g === this.gen && this.qs !== undefined && this.ticker !== undefined) this.ticker = this.deps.after(TICK_MS, again);
+    };
+    this.ticker = this.deps.after(TICK_MS, again);
+  };
+
+  private readonly onEvent = (e: OnlineEvent, c: OnlineClient, g: number): void => { handleQuickEvent(this, e, c, g); };
+
+  private readonly stopLive = (): void => { this.live?.stop(); this.live = undefined; };
+  /** Open games on their own socket; a match there makes that socket this screen's client. */
+  private readonly startLive = (): void => {
+    if (!this.deps.liveLobby || !this.view) return;
+    this.stopLive();
+    const g = this.gen;
+    this.live = openQuickLive({
+      deps: this.deps,
+      view: this.view,
+      wanted: this.liveWanted,
+      onAsk: () => { this.liveWanted = true; this.startLive(); },
+      name: this.nameNow,
+      dock: () => this.dock,
+      adopt: (c, e) => {
+        if (g !== this.gen) { c.close(); return; }
+        this.live = undefined;
+        this.closeClient();
+        this.client = c;
+        this.connected = true;
+        c.onEvent = (ev) => { this.onEvent(ev, c, g); };
+        this.chat?.attach(c);
+        this.onEvent(e, c, g);
+      },
     });
   };
 
-  const onEvent = (e: OnlineEvent, c: OnlineClient, g: number): void => {
-    if (g !== gen || c !== client) return;
-    switch (e.t) {
-      case 'queue':
-        queueConfirmed = true;
-        if (dropPending) dropMatch(); // The deferred queue frame went out: the old match is over.
-        if (state === 'queued') set('queued', waitText(e.waitingSec));
-        break;
-      case 'match':
-        onMatch(e, g);
-        break;
-      case 'peer': {
-        const act = peerAction(e, current, state, stoppedMatch);
-        if (act === 'ignore') break;
-        chat?.peerAway(e.status !== 'back');
-        if (act === 'away') {
-          peerAway = true;
-          session?.setPeerAway(true);
-          view?.say(OPPONENT_AWAY_TEXT);
-        } else if (act === 'back') {
-          peerAway = false;
-          session?.setPeerAway(false);
-          view?.say(base);
-        } else {
-          reporter?.left(session?.simTick ?? 0);
-          dropMatch();
-          set('ended', OPPONENT_LEFT_TEXT);
-        }
-        break;
-      }
-      case 'result-ack':
-        // The relay compared both RESULTs (or the hashes): 0 agreed, 2 the games disagree; 1 (waiting) changes nothing.
-        if (current === undefined || e.matchId !== current.matchId || dropPending) break; // A stale answer (the match was dropped or left) must not touch this screen.
-        // After a timeout or forfeit the peer never sent a RESULT (a gone peer is answered "disagreed"): nothing differed, so the end line stays.
-        if (e.status === ACK_STATUS.disagreed && session?.status !== 'forfeit') {
-          view?.say(RESULT_DISAGREE_TEXT);
-          view?.reportButton(true);
-        }
-        break;
-      case 'gateway-notice':
-        if (state === 'ended') break; // a throttle notice after the end must not replace the end line
-        view?.say(GATEWAY_NOTICE_TEXT);
-        break;
-      case 'reconnecting':
-        chat?.reconnecting();
-        view?.say(reconnectText(e.attempt));
-        break;
-      case 'reconnected':
-        chat?.reconnected();
-        switch (reconnectAction(e, state, current !== undefined)) {
-          case 'note':
-            view?.say(base);
-            break;
-          case 'rejoin':
-            queueConfirmed = false;
-            c.joinQueue();
-            view?.say(base);
-            break;
-          case 'lost':
-            failWith({ kind: 'network' });
-            break;
-          default:
-            break;
-        }
-        break;
-      case 'resting':
-        store.rest(e.failure.kind === 'resting' ? e.failure : { retryAfterSec: 0 }, deps.wallNow());
-        if (state === 'playing') restAfter = true;
-        else showRest();
-        break;
-      case 'error':
-        if (errorShown(e, state, queueConfirmed)) failWith(e.failure);
-        break;
-      case 'closed':
-        connected = false;
-        if (state === 'playing') reporter?.noteLink(END_DETAIL.relayClosed);
-        if (state === 'playing' || state === 'ended' || state === 'idle') break;
-        failWith(e.failure ?? { kind: 'network' });
-        break;
-      default:
-        break;
-    }
-  };
-
-  const find = (): void => {
-    if (store.remainingMs(deps.wallNow()) > 0) {
-      showRest();
+  private readonly find = (): void => {
+    this.stopLive();
+    if (this.store.remainingMs(this.deps.wallNow()) > 0) {
+      this.showRest();
       return;
     }
-    const g = ++gen;
-    dropMatch();
-    closeClient();
-    view?.fail('');
-    set('connecting', CONNECTING_TEXT);
-    const c = deps.client();
-    client = c;
-    c.onEvent = (e) => { onEvent(e, c, g); };
-    chat?.attach(c);
+    const g = ++this.gen;
+    this.dropMatch();
+    this.closeClient();
+    this.view?.fail('');
+    this.set('connecting', CONNECTING_TEXT);
+    const c = this.deps.client();
+    this.client = c;
+    c.onEvent = (e) => { this.onEvent(e, c, g); };
+    this.chat?.attach(c);
     void c.connect().then((r) => {
-      if (g !== gen || c !== client) return;
+      if (g !== this.gen || c !== this.client) return;
       if (!r.ok) {
-        failWith(r.failure);
+        this.failWith(r.failure);
         return;
       }
-      connected = true;
-      set('queued', waitText(0));
+      this.connected = true;
+      this.set('queued', waitText(0));
       c.joinQueue();
     });
   };
 
   /** Try again: on a live socket just ask the queue again, else start over. */
-  const retry = (): void => {
-    if (connected && client !== undefined && state === 'busy') {
-      view?.fail('');
-      queueConfirmed = false;
-      set('queued', waitText(0));
-      client.joinQueue();
+  private readonly retry = (): void => {
+    if (this.connected && this.client !== undefined && this.state === 'busy') {
+      this.view?.fail('');
+      this.queueConfirmed = false;
+      this.set('queued', waitText(0));
+      this.client.joinQueue();
       return;
     }
-    find();
+    this.find();
   };
-  const cancel = (): void => {
-    if (state === 'queued') client?.leaveQueue();
-    gen++;
-    closeClient();
-    set('idle', IDLE_TEXT);
+  private readonly cancel = (): void => {
+    if (this.state === 'queued') this.client?.leaveQueue();
+    this.gen++;
+    this.closeClient();
+    this.set('idle', IDLE_TEXT);
+    this.startLive();
   };
-  const again = (): void => {
-    if (connected && client !== undefined) {
-      dropPending = current !== undefined; // Keep the arena alive (hidden by the queued state) until the deferred join is sent.
-      queueConfirmed = false;
-      set('queued', waitText(0));
-      client.joinQueue();
+  private readonly requeue = (): void => {
+    if (this.connected && this.client !== undefined) {
+      this.dropPending = this.current !== undefined; // Keep the arena alive (hidden by the queued state) until the deferred join is sent.
+      this.queueConfirmed = false;
+      this.set('queued', waitText(0));
+      this.client.joinQueue();
     } else {
-      dropMatch();
-      find();
+      this.dropMatch();
+      this.find();
     }
   };
-  const leave = (): void => {
-    teardown();
-    navigateHash('main');
+  /** Same opponent first when the relay offers it (caps bit 2); else, and when that gives up, the normal queue. */
+  private readonly again = (): void => { if (!this.rematch.again()) this.requeue(); };
+  private readonly leave = (): void => { this.teardown(); navigateHash('main'); };
+  private readonly ready = (): void => {
+    if (this.qs === undefined || this.view === undefined || this.state !== 'matched') return;
+    this.qs.ready(this.view.pick());
+    this.view.lockPick(true);
+    this.set('waiting-pick', WAITING_PICK_TEXT);
   };
-  const ready = (): void => {
-    if (qs === undefined || view === undefined || state !== 'matched') return;
-    qs.ready(view.pick());
-    view.lockPick(true);
-    set('waiting-pick', WAITING_PICK_TEXT);
-  };
-  const saveReport = (): void => {
-    if (setup !== undefined && session !== undefined) downloadReport(buildDesyncReport(setup, session, reporter?.end ?? lastEnd));
-  };
-
-  const teardown = (): void => {
-    gen++;
-    if (onPageHide) window.removeEventListener('pagehide', onPageHide);
-    onPageHide = undefined;
-    if (state === 'queued') client?.leaveQueue();
-    restTimer?.();
-    restTimer = undefined;
-    dropMatch();
-    closeClient();
-    offTab?.();
-    offTab = undefined;
-    chat?.destroy();
-    chat = undefined;
-    view?.root.remove();
-    view = undefined;
+  private readonly saveReport = (): void => {
+    if (this.setup !== undefined && this.session !== undefined) downloadReport(buildDesyncReport(this.setup, this.session, this.reporter?.end ?? this.lastEnd));
   };
 
-  return {
-    mount(container) {
-      gen++;
-      state = 'idle';
-      restAfter = false;
-      view = createQuickView({ find, cancel, ready, retry, reload: () => { window.location.reload(); }, again, leave, report: saveReport });
-      container.append(view.root);
-      offTab = installTabWrap(() => view?.root ?? null);
-      chat = mountOnlineChat(view.root, deps.now);
-      set('idle', IDLE_TEXT);
-      if (store.remainingMs(deps.wallNow()) > 0) showRest();
-      onPageHide = () => {
-        if (state === 'queued') client?.leaveQueue();
-        client?.close();
-      };
-      window.addEventListener('pagehide', onPageHide);
-    },
-    unmount: teardown,
+  private readonly teardown = (): void => {
+    this.gen++;
+    if (this.onPageHide) window.removeEventListener('pagehide', this.onPageHide);
+    this.onPageHide = undefined;
+    if (this.state === 'queued') this.client?.leaveQueue();
+    this.restTimer?.(); this.restTimer = undefined;
+    this.dropMatch();
+    this.closeClient();
+    this.offTab?.(); this.offTab = undefined;
+    this.chat?.destroy(); this.chat = undefined; this.dock = undefined; this.myName = undefined;
+    this.lobby?.stop(); this.lobby = undefined;
+    this.stopLive();
+    this.view?.root.remove();
+    this.view = undefined;
   };
+
+  constructor(readonly deps: QuickDeps) {
+    this.store = restStore(deps.storage);
+    this.rematch = createQuickRematch({
+      now: deps.now, after: (ms, fn) => deps.after(ms, fn), requeue: () => { this.requeue(); },
+      say: (t) => { if (this.state === 'ended') this.set('ended', t); },
+    });
+  }
+
+  mount(container: HTMLElement): void {
+    this.gen++;
+    this.state = 'idle';
+    this.restAfter = false;
+    this.liveWanted = false;
+    this.view = createQuickView({ find: this.find, cancel: this.cancel, ready: this.ready, retry: this.retry, reload: () => { window.location.reload(); }, again: this.again, leave: this.leave, report: this.saveReport });
+    container.append(this.view.root);
+    const x = mountQuickExtras({ view: this.view, deps: this.deps, nameNow: this.nameNow, setName: (n) => { this.myName = n; } });
+    this.offTab = x.offTab;
+    this.dock = x.dock;
+    this.chat = x.chat;
+    this.lobby = x.lobby;
+    if (!x.lobby) this.startLive();
+    this.set('idle', IDLE_TEXT);
+    if (this.store.remainingMs(this.deps.wallNow()) > 0) this.showRest();
+    this.onPageHide = () => {
+      if (this.state === 'queued') this.client?.leaveQueue();
+      this.client?.close();
+    };
+    window.addEventListener('pagehide', this.onPageHide);
+  }
+
+  unmount(): void { this.teardown(); }
+}
+
+export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
+  return new QuickScreen(deps);
 }
 
 let active: Screen | undefined;

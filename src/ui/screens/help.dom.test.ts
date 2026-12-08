@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
+import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { setBindings, DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
 import { FIRE_BLAST_FALLOFF, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
-import { HELP_INTRO, HELP_LINKS, helpScreen } from './help';
+import { HELP_CONTROLS_HEADING_ID, HELP_INTRO, HELP_LINKS, helpScreen } from './help';
 import { setTutorialDone } from '../../game/platform/tutorial-setting';
 import { expectTabWraps } from '../tab-wrap-kit';
 
@@ -10,9 +11,28 @@ afterEach(() => {
   localStorage.clear();
   document.body.replaceChildren();
   setBindings(DEFAULT_BINDINGS);
+  setSavedPrefs({});
 });
 
 describe('helpScreen (DOM)', () => {
+  it('lays the Jump to chips out as an even grid with the label on its own row', async () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const nav = root.querySelector('nav.helpJump');
+    expect(nav?.classList.contains('helpJumpGrid')).toBe(true);
+    expect(nav?.querySelectorAll('button.helpJumpBtn')).toHaveLength(6);
+    // Dom tests run under Node; the specifier is a variable so the browser tsconfig never needs @types/node.
+    // The partial path is joined so no TS file names a main.css partial directly (tests/repo/main-css-partials).
+    const fsSpecifier = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsSpecifier)) as {
+      readFileSync: (path: string, encoding: 'utf8') => string;
+    };
+    const css = readFileSync(['src/ui/styles', 'main', '23-help-polish.css'].join('/'), 'utf8');
+    expect(css).toMatch(/\.helpJump\.helpJumpGrid \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
+    expect(css).toMatch(/\.helpJumpGrid > \.helpJumpLabel \{\s*grid-column: 1 \/ -1;/);
+  });
+
   it('shows a Done chip on Practice only after the lessons were finished', () => {
     const mountHelp = (): HTMLElement => {
       const root = document.createElement('div');
@@ -20,12 +40,26 @@ describe('helpScreen (DOM)', () => {
       helpScreen().mount(root);
       return root;
     };
-    expect(mountHelp().querySelector('[data-testid="practiceDone"]')).toBeNull();
+    const fresh = mountHelp();
+    expect(fresh.querySelector('[data-testid="practiceDone"]')).toBeNull();
+    expect(fresh.querySelector('li[data-route="tutorial"] [data-testid="practiceStart"]')?.textContent).toBe('Start here');
+    document.body.replaceChildren();
     setTutorialDone(true);
     const root = mountHelp();
     const chips = root.querySelectorAll('[data-testid="practiceDone"]');
     expect(chips).toHaveLength(1);
     expect(root.querySelector('li[data-route="tutorial"] a')?.contains(chips[0] ?? null)).toBe(true);
+    expect(root.querySelector('[data-testid="practiceStart"]')).toBeNull();
+  });
+
+  it('Ways to play links Practice, and How to fight points gamepad players at the pad table', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const link = root.querySelector('section.helpModes p.helpPracticeLink a');
+    expect(link?.getAttribute('href')).toBe('#tutorial');
+    expect(root.querySelector('section.helpModes p.helpPracticeLink')?.textContent).toMatch(/idle foe/);
+    expect(root.querySelector('section.helpLessons p.helpGamepadNote')?.textContent).toMatch(/gamepad.*right bumper.*Gamepad table/i);
   });
 
   it('Tab wraps inside the page', () => {
@@ -51,8 +85,8 @@ describe('helpScreen (DOM)', () => {
     }
     expect(root.querySelector('a.menuLink')?.getAttribute('href')).toBe('#main');
     const sec = root.querySelector('section.helpControls');
-    expect(sec?.getAttribute('aria-labelledby')).toBe('helpControlsHeading');
-    expect(document.getElementById('helpControlsHeading')?.textContent).toBe('Controls');
+    expect(sec?.getAttribute('aria-labelledby')).toBe(HELP_CONTROLS_HEADING_ID);
+    expect(document.getElementById(HELP_CONTROLS_HEADING_ID)?.textContent).toBe('Controls');
   });
 
   it('puts a Back link to #main right after the title as well as at the foot (QA r30)', () => {
@@ -82,7 +116,7 @@ describe('helpScreen (DOM)', () => {
       'Ways to play',
       'Reading the arena',
     ]);
-    const target = document.getElementById('helpControlsHeading') as HTMLElement;
+    const target = document.getElementById(HELP_CONTROLS_HEADING_ID) as HTMLElement;
     let scrolled = 0;
     target.scrollIntoView = () => {
       scrolled++;
@@ -96,13 +130,56 @@ describe('helpScreen (DOM)', () => {
     expect(root.querySelector('nav.helpJump a')).toBeNull();
   });
 
+  it('Back to top from the Controls section moves focus to the help title (moved from help-controls e2e)', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const title = document.getElementById('helpTitle') as HTMLElement;
+    title.scrollIntoView = () => undefined;
+    const top = root.querySelector<HTMLButtonElement>('section.helpControls button.helpTop');
+    expect(top).not.toBeNull();
+    top?.click();
+    expect(document.activeElement).toBe(title);
+  });
+
+  it('jump chips scroll instantly when the saved Reduce motion setting is on, smoothly otherwise', () => {
+    const behaviours: (ScrollBehavior | undefined)[] = [];
+    const jump = (): void => {
+      const root = document.createElement('div');
+      document.body.append(root);
+      helpScreen().mount(root);
+      const target = document.getElementById(HELP_CONTROLS_HEADING_ID) as HTMLElement;
+      target.scrollIntoView = ((o: ScrollIntoViewOptions) => { behaviours.push(o.behavior); });
+      root.querySelectorAll<HTMLButtonElement>('nav.helpJump button')[1]?.click();
+    };
+    setSavedPrefs({ reduceMotion: true });
+    jump();
+    setSavedPrefs({ reduceMotion: false });
+    jump();
+    expect(behaviours).toEqual(['auto', 'smooth']);
+  });
+
+  it('labels the page-link chips "More help", between the jump row and the links', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const label = root.querySelector('p.helpMoreLabel');
+    expect(label?.textContent).toBe('More help');
+    expect(label?.previousElementSibling?.classList.contains('helpJump')).toBe(true);
+    expect(label?.nextElementSibling?.classList.contains('helpLinks')).toBe(true);
+  });
+
   it('has How to fight, the numbered action bar and the hero picker steps', () => {
     const root = document.createElement('div');
     helpScreen().mount(root);
     expect(root.querySelector('#helpLessonsHeading')?.textContent).toBe('How to fight');
     expect(root.querySelector('#helpPickerHeading')?.textContent).toBe('Choosing your heroes');
     const keys = [...root.querySelectorAll('.helpBar kbd')].map((k) => k.textContent);
-    expect(keys).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', '`']);
+    expect(keys).toEqual(['1', '2', '3', '4', 'H', '5', 'R', '6', 'E', '7', 'Q', '8', 'X', '9', 'Z', '0', 'V', '-', '=', '`']);
+    const rows = [...root.querySelectorAll('.helpBar li')].map((li) => li.textContent);
+    expect(rows).toContain('H / 5 Charge');
+    expect(rows).toContain('X / 9 Super');
+    expect(rows).toContain('E / 7 Dash');
     expect(root.querySelector('.helpPicker')?.textContent).toMatch(/x button/);
   });
 
@@ -147,7 +224,7 @@ describe('helpScreen (DOM)', () => {
     helpScreen().mount(root);
     const secs = [...root.querySelectorAll('section')];
     expect(secs.map((s) => s.querySelector('details')?.hasAttribute('open'))).toEqual([true, false, false, false, false, false]);
-    for (const id of ['helpLessonsHeading', 'helpModesHeading', 'helpArenaHeading', 'helpPickerHeading', 'helpControlsHeading', 'helpMovesHeading']) {
+    for (const id of ['helpLessonsHeading', 'helpModesHeading', 'helpArenaHeading', 'helpPickerHeading', HELP_CONTROLS_HEADING_ID, 'helpMovesHeading']) {
       const h = document.getElementById(id);
       expect(h?.tagName).toBe('H2');
       expect(h?.closest('section')?.getAttribute('aria-labelledby')).toBe(id);
@@ -208,5 +285,15 @@ describe('helpScreen (DOM)', () => {
     s.unmount();
     expect(root.children).toHaveLength(0);
     s.unmount();
+  });
+
+  it('lists the Sky lesson in the rendered how-to list, without banned words', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const sky = [...root.querySelectorAll('.helpSteps li')].find((li) => /^Sky\./.test(li.textContent));
+    expect(sky?.textContent).toMatch(/^Sky\./);
+    expect(sky?.textContent).toContain('SKY badge');
+    expect(sky?.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 });

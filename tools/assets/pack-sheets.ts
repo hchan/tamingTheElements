@@ -21,10 +21,10 @@ import {
   type SheetRow,
   type SheetsManifest,
 } from './sheet-spec';
+import { repoRoot as root } from '../repo-root';
 
 export type { SheetEntry, SheetsManifest };
 
-const root = resolve(import.meta.dirname, '../..');
 export const SHEETS_MANIFEST_PATH = resolve(root, 'src/game/assets/sheets.generated.json');
 
 /** Source files keyed by path relative to SOURCE_DIR, e.g. `fiara/cast/E/00.png`, `fiara/license.txt`. */
@@ -50,7 +50,7 @@ interface Collected {
 }
 
 /** Sorts the source files into frames (sprite -> row key -> frame index -> bytes), licences and box.json rects; bad paths go to `errors`. */
-function collectSources(files: SourceFiles, known: ReadonlySet<string>, errors: string[]): Collected {
+export function collectSources(files: SourceFiles, known: ReadonlySet<string>, errors: string[]): Collected {
   const actionNames = new Set<string>(ACTIONS.map(([a]) => a));
   const dirNames = new Set<string>(DIRS);
   // sprite -> row key -> frame index -> bytes
@@ -100,7 +100,7 @@ interface PackRow {
   images: Image[];
 }
 
-function decodeRows(sprite: string, rows: Map<string, Map<number, Uint8Array>> | undefined, errors: string[]): { good: PackRow[]; frame: number } {
+export function decodeRows(sprite: string, rows: Map<string, Map<number, Uint8Array>> | undefined, errors: string[]): { good: PackRow[]; frame: number } {
   // Validated rows in canonical order, frames decoded and checked. Every frame of a sprite has one square size (the first one's).
   const good: PackRow[] = [];
   let frame = 0;

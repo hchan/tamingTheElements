@@ -21,11 +21,11 @@ Each idea carries one of three flags:
 - **coordinator**: git housekeeping or process, with no build.
 
 Related ideas:
-- [run-unit-gate-on-pc](run-unit-gate-on-pc.md)
+- [run-unit-gate-on-pc](../done/run-unit-gate-on-pc.md)
 - [short-and-long-gate](../done/short-and-long-gate.md)
-- [nightly-fix-loop](../in-progress/nightly-fix-loop.md)
-- [test-pyramid-shift-e2e-down](test-pyramid-shift-e2e-down.md)
-- [flake-hunt-load-testing](flake-hunt-load-testing.md)
+- [nightly-fix-loop](../done/nightly-fix-loop.md)
+- [test-pyramid-shift-e2e-down](../brainstorm/test-pyramid-shift-e2e-down.md)
+- [flake-hunt-load-testing](../brainstorm/flake-hunt-load-testing.md)
 
 The multiplayer session wrote its own review, in `.scratch/efficiency-2026-11-22.md` of the main checkout.
 
@@ -264,7 +264,7 @@ The jump came with merge bd4d5060 of eabe3e4d ("30 s lost grace"), at 11-20 04:4
 
 **Flag:** report-only (test selection and coverage). Size L, medium risk.
 
-This continues [test-pyramid-shift-e2e-down](test-pyramid-shift-e2e-down.md); S1 (bc5e3e39), S2 (2c0a7810) and the S moves (9faef481) are done.
+This continues [test-pyramid-shift-e2e-down](../brainstorm/test-pyramid-shift-e2e-down.md); S1 (bc5e3e39), S2 (2c0a7810) and the S moves (9faef481) are done.
 
 **Change:** start with combo-anchor (440 s), stage-hazards (256 s) and idle-aura (255 s) (m). Move their pure logic and layout assertions into core or dom tests, and keep one smoke path per spec.
 
@@ -305,3 +305,13 @@ This continues [test-pyramid-shift-e2e-down](test-pyramid-shift-e2e-down.md); S1
 
 - depcruise prints a `missing-tsc-transpiler` warning on every run (m). Check once whether it weakens any rule; a config change would be report-only.
 - known-red.json has one open entry: perf.spec.ts (P2).
+- Progress 2026-11-28 (depcruise-transpiler): the warning did weaken rules (tsPreCompilationDeps was silently inactive, so type-only imports were unseen). Fixed in .dependency-cruiser.cjs: parser swc, no tsPreCompilationDeps; no-circular ignores type-only edges (event-fx <-> phaser-fx-sink). Test: tests/repo/depcruise-transpiler.test.ts.
+- Progress 2026-11-29 (ideas-close-stale-verified-1130): closed three stale verified ideas (lobby-chat-dock-dom-test-red, training-dom-tests-red-on-main, hero-facing-all-1129); dom and native-facing tests green on main.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: ideas in this review not yet built or recorded as done (see its numbered sections and Progress lines).
+
+**Item 11 bake-rig result (bake-rig-test-sleeps, 2026-12-01):** no fixed sleeps or polls exist in tests/repo/bake-rig-*.test.ts. Six of seven files run in under 300 ms. All the time (44-54 s) is one test, "the shipped rigs are up to date", which runs `runBake({check:true})`, a real CPU bake of all shipped rigs (18 MB under imgWorkArea/rigs). Cutting it needs a faster renderer (tools/assets/bake-rig.ts, pack-sheets, png-lite) or a per-rig content-hash cache; both are outside the test files. Follow-up: bake-rig-check-cache.

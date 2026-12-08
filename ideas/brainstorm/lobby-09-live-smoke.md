@@ -11,3 +11,19 @@ parent: online-lobby
 # Live lobby smoke through the scripted runner
 
 Goal: tools/live-match.ts path for host and join via the lobby, 150 frames/s cap, address from env only. 12-run pass is the bar. Blocked on lobby-08.
+
+## Progress (2026-11-28)
+
+Offline part done: `tools/live-lobby-smoke.ts` (`pnpm online:live-match --lobby`, 12 runs, address from env, only counts printed) with tests against FakeLobbyRelay in `tests/repo/live-lobby-smoke.test.ts`. Remaining: live acceptance (12-run pass) once lobby-08 turns the lobby flag ON; ROOM_JOIN to a match is not covered (the fake relay has no join).
+
+## Progress (2026-11-29)
+
+Join slice done offline: `runLobbyJoinSmoke` in `tools/live-lobby-smoke.ts` (host opens, guest ROOM_JOIN, both get MATCH_START with slots 0/1 and one match id; 2 frames per run), tested against FakeLobbyRelay with `matchOnJoin` in `tests/repo/live-lobby-smoke.test.ts` (plus a failing case when no MATCH_START arrives). Nothing was run against the live relay.
+
+Owner-only live steps left: (1) wire a `--lobby-join` flag in `tools/live-match.ts` (same `linkOf`; kept out to leave the live runner untouched), (2) the 12-run live pass for `--lobby` and the join variant once lobby-08 turns the lobby flag ON, one live runner at a time, address from env.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: the live run against the backend (blocked-by backend-session); only the offline part is done.

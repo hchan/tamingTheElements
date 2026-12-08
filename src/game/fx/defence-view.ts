@@ -1,17 +1,15 @@
 import type Phaser from 'phaser';
-import { arcadeHeroScale, drawnBox, fitToBox, visualBox } from '../views/hero-scale';
-import { EntityFlag, arcadePlayfield, GUARD_MAX, SimEventKind, type RenderArcade, type RenderCharacter, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
+import { drawnBox } from '../views/hero-scale';
+import { SimEventKind, type RenderArcade, type RenderCharacter, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { createPopBoard } from './defence-pops';
+import { TRAIL_SLOTS, createDefenceTrail } from './defence-trail';
 import { mountEchoAfterimage } from './echo-afterimage';
 import { mountClashView } from './clash-view';
 import { ELEMENT_COLORS } from './element-colors';
-import { halfPoint, revealSegs, ropeGrow } from './rope-arcs';
-import { hidesSporeSprite } from './spore-specks';
-import {
-  AFTERIMAGE_ALPHA, AFTERIMAGE_GAP, BREAK_COLOR, DefenceFx, FLASH_TICKS, GUARD_COLOR, GUARD_LOW_PM,
-  RING_TICKS, ROPE_COLOR, SPARK_TICKS, TICK_MS, ghostAlpha, guardFill, progress, ringRadius, type DefenceSink,
-} from './defence-fx';
+import { BENCHED_OR_DEAD, DashGhosts, drawGuardCues, resetDrawn, type Drawn, RingPool, SparkPool, createLocator, drawRoot, drawnBars, drawTrailDots } from './defence-draw';
+import { HealWatch, announceHeal, drawHealLayer } from './heal-fx';
+import { DefenceFx, GUARD_COLOR, TICK_MS, type DefenceSink } from './defence-fx';
 
 /**
  * Phaser side of the Arcade defence view (WP-arcade-defence-view): dash afterimages, projectile trails (VISUAL-QA V10),
@@ -31,24 +29,10 @@ const GHOST_DEPTH = -0.25;
 const OVER_DEPTH = 3;
 /** Far half of a Snag wrap: behind the fighter (0), over the trails and afterimages. */
 const ROPE_BACK_DEPTH = -0.2;
-/** LOGICAL_HEIGHT (boot/viewport.ts), kept here so the phaser-config chunk need not export it. */
-const ARENA_H = 720;
-const BAR_W = 64;
-const BAR_H = 7;
-/** Pool sizes: sparks in flight, rings and flashes, pops, dashes with afterimages at once. */
+/** Pool size: sparks in flight. */
 export const SPARK_POOL = 64;
-const RING_POOL = 8;
-const DASH_POOL = 2;
-/**
- * Projectile entity slots (MAX_ENTITIES) and trail positions kept per projectile, one per tick (the newest is under the
- * sprite); the dots are drawn AFTERIMAGE_GAP ticks apart, so they clear the sprite and each other.
- */
-const SLOTS = 64;
-const TRAIL = AFTERIMAGE_ALPHA.length * AFTERIMAGE_GAP + 1;
-const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
-/** Snag root loops: [lift, colour, line width], dark under-rims first. */
-const ROPE_LOOPS: readonly (readonly [number, number, number])[] = [[0, 0x2a1a08, 6], [1, 0x2a1a08, 6], [0, ROPE_COLOR, 3], [1, ROPE_COLOR, 3]];
-const HIDDEN = Number.NEGATIVE_INFINITY;
+/** Entity slots (MAX_ENTITIES); the projectile trail data lives in defence-trail. */
+const SLOTS = TRAIL_SLOTS;
 
 /** The Arena's character views by entity id (its `EntityViewPool`): each has the sprite drawn this frame. */
 export interface Fighters {
@@ -77,6 +61,10 @@ export interface DefenceState {
   readonly sparks: number;
   readonly rings: number;
   readonly pops: readonly string[];
+  /** Heal pulses, their motes and the ice rims on held fighters drawn on the last frame. */
+  readonly heals: number;
+  readonly healMotes: number;
+  readonly frozenRims: number;
 }
 
 const states = new WeakMap<Phaser.Scene, () => DefenceState>();
@@ -103,134 +91,30 @@ export function mountDefenceView(
   const under = scene.add.graphics().setDepth(TRAIL_DEPTH);
   const over = scene.add.graphics().setDepth(OVER_DEPTH);
   const ropeBack = scene.add.graphics().setDepth(ROPE_BACK_DEPTH);
-  const ghostImgs: Phaser.GameObjects.Image[] = [];
 
-  // View time: the view tick plus the frame time since it changed (capped below one tick, so it holds while paused).
+  // View time: view tick plus frame time since it changed (capped below one tick, so it holds while paused).
   let tick = view.tick;
   let drawnTick = tick;
   let sub = 0;
   const now = (): number => tick + sub / TICK_MS;
 
-  // Sparks: x, y, dx, dy, from, ticks, color, shard (1) per slot; `live` slots first, swapped down when done.
-  const SP = 8;
-  const sparks = new Float64Array(SPARK_POOL * SP);
-  let liveSparks = 0;
-  // Rings and flashes: x, y, size, from, ticks, color, reduced, flash.
-  const RG = 8;
-  const rings = new Float64Array(RING_POOL * RG);
-  let liveRings = 0;
-  // Dashes: id, from, until, colour per slot, and three afterimages each (newest first).
-  const DS = 4;
-  const dashes = new Float64Array(DASH_POOL * DS).fill(-1);
-  for (let i = 0; i < DASH_POOL; i++) dashes[i * DS + 2] = HIDDEN;
-  // Trails: TRAIL centres per projectile slot (newest first), how many are valid and the tick of the newest.
-  const trail = new Float32Array(SLOTS * TRAIL * 2);
-  const trailN = new Uint8Array(SLOTS);
-  const trailTick = new Int32Array(SLOTS).fill(-2);
+  const sparks = new SparkPool(SPARK_POOL);
+  const rings = new RingPool();
+  const dash = new DashGhosts(scene, GHOST_DEPTH);
+  const trails = createDefenceTrail();
   const teamColor = [GUARD_COLOR, GUARD_COLOR];
-  const drawn = { ghosts: 0, trails: 0, shields: 0, roots: 0, bars: [0, 0], nBars: 0, projectiles: 0, rootBack: 0, rootFront: 0 };
-  const pt = { x: 0, y: 0, size: 0, top: 0 };
-
-  /**
-   * Centre and half size of entity `id` (a fighter in play or a live projectile) this tick into `pt`; false when gone.
-   * The sim position, not the sprite's: the sprite is only placed on the next render (several ticks later when stepped).
-   */
-  let seek = -1;
-  let found = 0;
-  const findBox = (e: RenderCharacter | RenderProjectile): void => {
-    if (e.id !== seek || ('flags' in e && (e.flags & BENCHED_OR_DEAD) !== 0)) return;
-    found++;
-    pt.x = e.x + e.w / 2;
-    pt.y = e.y + e.h / 2;
-    pt.size = Math.max(e.w, e.h) / 2;
-    // The drawn head top: Arcade draws heroes bigger than their sim box, scaled about the feet (the same as event-fx headTop).
-    pt.top = 'flags' in e ? Math.min(pt.y - pt.size, e.y - e.h * ((view.arcade() ? arcadeHeroScale(e.h) : 1) - 1)) : pt.y - pt.size;
-  };
-  const at = (id: number): boolean => {
-    seek = id;
-    found = 0;
-    view.forEachCharacter(findBox);
-    if (found === 0) view.forEachProjectile(findBox);
-    return found > 0;
-  };
-  let teamSeek = -1;
-  let teamFound = -1;
-  const findTeam = (c: RenderCharacter): void => {
-    if (c.id === teamSeek) teamFound = c.team;
-  };
-  const teamOf = (id: number): number => {
-    teamSeek = id;
-    teamFound = -1;
-    view.forEachCharacter(findTeam);
-    return teamFound;
-  };
+  const drawn: Drawn = { ghosts: 0, trails: 0, shields: 0, roots: 0, bars: [0, 0], nBars: 0, projectiles: 0, rootBack: 0, rootFront: 0 };
+  // Centre and half size of entity `id` (a fighter in play or a live projectile) this tick into `pt`; false when gone.
+  const { pt, at, teamOf } = createLocator(view);
 
   const pops = createPopBoard(scene, view, () => reduced);
   const sink: DefenceSink = {
-    ghosts(id, from, until): void {
-      // The same fighter's slot, else a free one, else the one that ends first.
-      let slot = 0;
-      for (let i = 0; i < DASH_POOL; i++) {
-        if (dashes[i * DS] === id) {
-          slot = i;
-          break;
-        }
-        if ((dashes[i * DS + 2] ?? 0) < (dashes[slot * DS + 2] ?? 0)) slot = i;
-      }
-      const o = slot * DS;
-      dashes[o] = id;
-      dashes[o + 1] = from;
-      dashes[o + 2] = until;
-      dashes[o + 3] = teamColor[teamOf(id)] ?? GUARD_COLOR;
-      for (let k = 0; k < AFTERIMAGE_ALPHA.length; k++) ghost(slot, k).setVisible(false);
-    },
-    sparks(id, count, color, ticks, flat): void {
-      if (!at(id)) return;
-      const shard = ticks > SPARK_TICKS;
-      const reach = pt.size * (shard ? 1.3 : 0.8);
-      for (let i = 0; i < count && liveSparks < SPARK_POOL; i++) {
-        const a = ((i + 0.5) / count) * 2 * Math.PI + (i % 2) * 0.35;
-        const o = liveSparks++ * SP;
-        sparks[o] = pt.x;
-        sparks[o + 1] = pt.y;
-        sparks[o + 2] = flat ? 0 : Math.cos(a) * reach;
-        sparks[o + 3] = flat ? 0 : Math.sin(a) * reach;
-        sparks[o + 4] = now();
-        sparks[o + 5] = ticks;
-        sparks[o + 6] = color;
-        sparks[o + 7] = shard ? 1 : 0;
-      }
-    },
-    ring(id, color, flat): void {
-      addRing(id, color, flat, false);
-    },
-    flash(id): void {
-      addRing(id, 0xffffff, true, true);
-    },
-    pop(id, word, color, flat): void {
-      if (!at(id)) return;
-      pops.spawn(pt.x, pt.top, word, color, flat, now());
-    },
+    ghosts(id, from, until): void { dash.start(id, from, until, teamColor[teamOf(id)] ?? GUARD_COLOR); },
+    sparks(id, count, color, ticks, flat): void { if (at(id)) sparks.spawn(pt, count, color, ticks, flat, now()); },
+    ring(id, color, flat): void { if (at(id)) rings.add(pt, color, flat, false, now()); },
+    flash(id): void { if (at(id)) rings.add(pt, 0xffffff, true, true, now()); },
+    pop(id, word, color, flat): void { if (at(id)) pops.spawn(pt.x, pt.top, word, color, flat, now()); },
     say,
-  };
-
-  const addRing = (id: number, color: number, flat: boolean, flash: boolean): void => {
-    if (!at(id)) return;
-    let slot = liveRings;
-    if (slot >= RING_POOL) {
-      // Full: the oldest gives way.
-      slot = 0;
-      for (let i = 1; i < RING_POOL; i++) if ((rings[i * RG + 3] ?? 0) < (rings[slot * RG + 3] ?? 0)) slot = i;
-    } else liveRings++;
-    const o = slot * RG;
-    rings[o] = pt.x;
-    rings[o + 1] = pt.y;
-    rings[o + 2] = pt.size;
-    rings[o + 3] = now();
-    rings[o + 4] = flash ? FLASH_TICKS : RING_TICKS;
-    rings[o + 5] = color;
-    rings[o + 6] = flat ? 1 : 0;
-    rings[o + 7] = flash ? 1 : 0;
   };
 
   // The clash burst (WP-arcade-clash), its own chunk: projectile effects come with the defence view.
@@ -239,204 +123,47 @@ export function mountDefenceView(
   // Prefs are read on defence events (and once a second for the trails and the shield rim), never per frame.
   const fx = new DefenceFx(sink, { reducedMotion: () => prefs().reduceMotion, teamOf });
 
-  function ghost(slot: number, k: number): Phaser.GameObjects.Image {
-    const i = slot * AFTERIMAGE_ALPHA.length + k;
-    let g = ghostImgs[i];
-    if (!g) {
-      g = scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setDepth(GHOST_DEPTH).setVisible(false);
-      ghostImgs[i] = g;
-    }
-    return g;
-  }
-
-  /**
-   * On a sampling tick of a dash, the newest afterimage takes the dasher's pose (its sim position this tick, its sprite's
-   * frame); the older ones move down a place and the oldest image is reused.
-   */
-  const sampleDasher = (c: RenderCharacter): void => {
-    for (let slot = 0; slot < DASH_POOL; slot++) {
-      const o = slot * DS;
-      if (dashes[o] !== c.id || tick > (dashes[o + 2] ?? 0) || (tick - (dashes[o + 1] ?? 0)) % AFTERIMAGE_GAP !== 0) continue;
-      const src = fighters.peek(c.id)?.image;
-      if (!src?.visible) continue;
-      const vb = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeHeroScale(c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
-      const n = AFTERIMAGE_ALPHA.length;
-      const oldest = ghost(slot, n - 1);
-      for (let k = n - 1; k > 0; k--) ghostImgs[slot * n + k] = ghost(slot, k - 1);
-      ghostImgs[slot * n] = oldest;
-      oldest
-        .setTexture(src.texture.key, src.frame.name)
-        .setFlipX(src.flipX)
-        .setTint(dashes[o + 3] ?? GUARD_COLOR)
-        .setVisible(true);
-      // A big-frame (portrait rig) sheet: its box, not the whole frame, lands on the visual box.
-      fitToBox(oldest, vb.x, vb.y, vb.w, vb.h);
-    }
-  };
-
   const sampleProjectile = (p: RenderProjectile): void => {
-    const id = p.id;
-    if (id >= SLOTS) return;
-    const o = id * TRAIL * 2;
-    let n = trailN[id] ?? 0;
-    if (trailTick[id] !== tick - 1) n = 0;
-    trail.copyWithin(o + 2, o, o + (TRAIL - 1) * 2);
-    trail[o] = p.x + p.w / 2;
-    trail[o + 1] = p.y + p.h / 2;
-    trailN[id] = Math.min(TRAIL, n + 1);
-    trailTick[id] = tick;
+    if (p.id >= SLOTS) return;
+    trails.sample(p.id, p.x + p.w / 2, p.y + p.h / 2, tick);
     drawn.projectiles++;
   };
 
   const drawProjectile = (p: RenderProjectile): void => {
-    const id = p.id;
-    if (id >= SLOTS || trailTick[id] !== tick || hidesSporeSprite(p.sprite, false)) return;
-    const n = trailN[id] ?? 0, o = id * TRAIL * 2;
-    const r = Math.max(6, (p.w + p.h) / 4 + 2);
-    const color = teamColor[p.team] ?? GUARD_COLOR;
-    for (let j = 1; j * AFTERIMAGE_GAP < n; j++) {
-      const k = j * AFTERIMAGE_GAP;
-      const x = trail[o + k * 2] ?? 0;
-      const y = trail[o + k * 2 + 1] ?? 0;
-      const a = AFTERIMAGE_ALPHA[j - 1] ?? 0;
-      // The team's element colour with a white core, so the dots read on light and dark arenas alike.
-      under.fillStyle(color, a).fillCircle(x, y, r * (1 - 0.15 * j));
-      under.fillStyle(0xffffff, a).fillCircle(x, y, r * (1 - 0.15 * j) * 0.45);
-      drawn.trails++;
-    }
+    drawn.trails += drawTrailDots(under, trails, p, teamColor[p.team] ?? GUARD_COLOR, tick);
   };
 
+  const heal = new HealWatch(); // heal pulse and frozen rim (fx/heal-fx.ts)
   const rootSince = new Float64Array(SLOTS).fill(-1);
-  const ropePt: [number, number] = [0, 0];
   let ar: RenderArcade | undefined;
   const fighterBox = { x: 0, y: 0, w: 0, h: 0 };
   const drawFighter = (c: RenderCharacter): void => {
     if ((c.flags & BENCHED_OR_DEAD) !== 0) {
       rootSince[c.id & (SLOTS - 1)] = -1;
+      heal.forget(c.id);
       return;
     }
+    if (heal.read(c.id, c.hp, tick) > 0) announceHeal(scene, c.team === 0, say);
     if (c.team < 2) teamColor[c.team] = ELEMENT_COLORS[c.element];
     const img = fighters.peek(c.id)?.image;
     if (!ar || !img?.visible) return;
     const { x: bx, y: by, w, h } = drawnBox(img, fighterBox);
     const cx = bx + w / 2;
     const slot = c.id & (SLOTS - 1);
-    if (ar.rooted(c.id)) {
-      // Snag (FUN-DESIGN 2.20): two rope loops round the feet, a dark rim under the rope colour (a shape cue). Pseudo-3D (P3D-3):
-      // the far half of each loop is behind the body, the near half over it, and the loops close in over a few view ticks.
-      if ((rootSince[slot] ?? -1) < 0) rootSince[slot] = tick;
-      const grow = ropeGrow(tick - (rootSince[slot] ?? tick), reduced);
-      const fy = by + h * 0.88;
-      for (const [k, color, lw] of ROPE_LOOPS) {
-        const n = revealSegs(grow, k);
-        if (n <= 0) continue;
-        const rx = (w * (0.9 - k * 0.15)) / 2;
-        const ry = (h * 0.22) / 2;
-        const ey = fy - k * h * 0.12;
-        const lineW = highContrast ? lw + 2 : lw;
-        for (let f = 0; f < 2; f++) {
-          const far = f === 0;
-          const g = far ? ropeBack : over;
-          g.lineStyle(lineW, color, 1).beginPath();
-          for (let i = 0; i <= n; i++) {
-            halfPoint(far, i, ropePt);
-            if (i === 0) g.moveTo(cx + rx * ropePt[0], ey + ry * ropePt[1]);
-            else g.lineTo(cx + rx * ropePt[0], ey + ry * ropePt[1]);
-          }
-          g.strokePath();
-        }
-        if (color === ROPE_COLOR) {
-          drawn.rootBack += n;
-          drawn.rootFront += n;
-        }
-      }
-      drawn.roots++;
-    } else rootSince[slot] = -1;
-    const guarding = ar.guarding(c.id);
-    if (guarding) {
-      // A bubble with a white rim: a shape cue, not only a colour.
-      const r = Math.max(w, h) * 0.62;
-      over.fillStyle(GUARD_COLOR, 0.22).fillCircle(cx, by + h / 2, r);
-      over.lineStyle(highContrast ? 5 : 3, 0xffffff, highContrast ? 1 : 0.85).strokeCircle(cx, by + h / 2, r);
-      drawn.shields++;
-    }
-    const meter = ar.guard(c.id);
-    if (!guarding && meter >= GUARD_MAX) return;
-    const x = cx - BAR_W / 2;
-    const y = Math.min(by + h + 4, ARENA_H - BAR_H - 2);
-    over.fillStyle(0x000000, 0.7).fillRect(x - 2, y - 2, BAR_W + 4, BAR_H + 4);
-    over.fillStyle(meter <= (GUARD_MAX * GUARD_LOW_PM) / 1000 ? BREAK_COLOR : GUARD_COLOR, 1).fillRect(x, y, guardFill(meter, GUARD_MAX, BAR_W), BAR_H);
-    // Quarter notches: the bar reads by its length and pattern, not only its colour.
-    over.lineStyle(1, 0x000000, 0.9);
-    for (let q = 1; q < 4; q++) over.lineBetween(x + (q * BAR_W) / 4, y, x + (q * BAR_W) / 4, y + BAR_H);
-    if (drawn.nBars < 2) drawn.bars[drawn.nBars] = meter;
-    drawn.nBars++;
+    drawRoot(ropeBack, over, rootSince, slot, ar.rooted(c.id), tick, { cx, by, w, h }, reduced, highContrast, drawn);
+    drawHealLayer(over, heal, c.id, now(), ar.rooted(c.id) || ar.stunned(c.id), { cx, by, w, h }, reduced, highContrast);
+    drawGuardCues(over, ar, c.id, cx, by, w, h, highContrast, drawn);
   };
 
   /** Every sim tick (from the event feed, so manual steps sample too): trail and afterimage positions, and the prefs. */
   const onTick = (): void => {
     drawn.projectiles = 0;
     view.forEachProjectile(sampleProjectile);
-    view.forEachCharacter(sampleDasher);
+    view.forEachCharacter((c) => { dash.sample(c, tick, view, (id) => fighters.peek(id)?.image); });
     if (tick % 50 === 0) {
       const p = prefs();
       reduced = p.reduceMotion;
       highContrast = p.highContrast;
-    }
-  };
-  const drawGhosts = (clock: number): void => {
-    drawn.ghosts = 0;
-    for (let i = 0; i < DASH_POOL; i++) {
-      const until = dashes[i * DS + 2] ?? HIDDEN;
-      for (let k = 0; k < AFTERIMAGE_ALPHA.length; k++) {
-        const g = ghostImgs[i * AFTERIMAGE_ALPHA.length + k];
-        if (!g?.visible) continue;
-        const a = ghostAlpha(k, clock, until);
-        g.setAlpha(a);
-        if (a <= 0) g.setVisible(false);
-        else drawn.ghosts++;
-      }
-    }
-  };
-  const drawSparks = (clock: number): void => {
-    for (let i = liveSparks - 1; i >= 0; i--) {
-      const o = i * SP;
-      const p = progress(clock, sparks[o + 4] ?? 0, sparks[o + 5] ?? 1);
-      if (p >= 1) {
-        liveSparks--;
-        sparks.copyWithin(o, liveSparks * SP, liveSparks * SP + SP);
-        continue;
-      }
-      const dx = sparks[o + 2] ?? 0;
-      const dy = sparks[o + 3] ?? 0;
-      const still = dx === 0 && dy === 0;
-      const k = 0.25 + 0.75 * p;
-      const x = (sparks[o] ?? 0) + dx * k;
-      const y = (sparks[o + 1] ?? 0) + dy * k;
-      over.fillStyle(sparks[o + 6] ?? 0, still ? 1 : 1 - p);
-      if (still) over.fillCircle(x, y, 8);
-      else if (sparks[o + 7] === 1) over.fillTriangle(x, y - 6, x + 5, y + 4, x - 5, y + 4);
-      else over.fillCircle(x, y, 3);
-    }
-  };
-  const drawRings = (clock: number): void => {
-    for (let i = liveRings - 1; i >= 0; i--) {
-      const o = i * RG;
-      const p = progress(clock, rings[o + 3] ?? 0, rings[o + 4] ?? 1);
-      if (p >= 1) {
-        liveRings--;
-        rings.copyWithin(o, liveRings * RG, liveRings * RG + RG);
-        continue;
-      }
-      const x = rings[o] ?? 0;
-      const y = rings[o + 1] ?? 0;
-      const size = rings[o + 2] ?? 0;
-      const color = rings[o + 5] ?? 0;
-      if (rings[o + 7] === 1) over.fillStyle(color, 0.8 * (1 - p) * clash.dim(clock)).fillCircle(x, y, size);
-      else {
-        const flat = rings[o + 6] === 1;
-        over.lineStyle(flat ? 4 : 5, color, (flat ? 1 : 1 - p) * clash.dim(clock)).strokeCircle(x, y, ringRadius(p, size, flat));
-      }
     }
   };
   function draw(_time: number, delta: number): void {
@@ -447,37 +174,31 @@ export function mountDefenceView(
     under.clear();
     ropeBack.clear();
     over.clear();
-    drawn.trails = 0;
-    drawn.shields = 0;
-    drawn.roots = 0;
-    drawn.rootBack = 0;
-    drawn.rootFront = 0;
-    drawn.nBars = 0;
+    resetDrawn(drawn);
+    heal.startFrame();
     ar = view.arcade();
     view.forEachCharacter(drawFighter);
     echo.frame();
     // Trails (FUN-DESIGN section 3, V10): motion only, so none with reduced motion (the projectile glow stays).
     if (!reduced) view.forEachProjectile(drawProjectile);
-    drawGhosts(clock);
-    drawSparks(clock);
-    drawRings(clock);
+    drawn.ghosts = dash.draw(clock);
+    sparks.draw(over, clock);
+    rings.draw(over, clock, (c) => clash.dim(c));
     pops.place(clock, delta);
     pops.publish();
   }
 
-  const state = (): DefenceState => {
-    return {
-      ghosts: drawn.ghosts, trails: drawn.trails, shields: drawn.shields, roots: drawn.roots, rootBack: drawn.rootBack, rootFront: drawn.rootFront, bars: drawn.bars.slice(0, Math.min(2, drawn.nBars)),
-      projectiles: drawn.projectiles,
-      sparks: liveSparks, rings: liveRings, pops: pops.words(),
-    };
-  };
+  const state = (): DefenceState => ({
+    ghosts: drawn.ghosts, trails: drawn.trails, shields: drawn.shields, roots: drawn.roots, rootBack: drawn.rootBack, rootFront: drawn.rootFront,
+    bars: drawnBars(drawn), projectiles: drawn.projectiles, sparks: sparks.live, rings: rings.live, pops: pops.words(),
+    heals: heal.drawn.pulses, healMotes: heal.drawn.motes, frozenRims: heal.drawn.rims,
+  });
 
   const off = (): void => {
     scene.events.off('postupdate', draw).off('shutdown', off).off('destroy', off);
     states.delete(scene);
-    for (const o of [under, over, ropeBack, ...ghostImgs]) o.destroy();
-    ghostImgs.length = 0;
+    for (const o of [under, over, ropeBack, ...dash.images]) o.destroy();
+    dash.images.length = 0;
     echo.destroy();
     pops.destroy();
   };
@@ -488,8 +209,8 @@ export function mountDefenceView(
     tick = view.tick;
     sub = 0;
     // A new round starts clean: no pop from the last one rides under the ROUND / FIGHT! banners.
-    if (events.some((e) => e.kind === SimEventKind.roundStarted)) pops.reset();
-    if (events.some((e) => e.kind === SimEventKind.roundStarted)) pops.publish();
+    if (events.some((e) => e.kind === SimEventKind.roundStarted)) { pops.reset(); pops.publish(); }
+    heal.consume(events);
     fx.consume(events);
     clash(events);
     onTick();

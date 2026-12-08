@@ -1,6 +1,6 @@
 import type { IdleMotifKind } from '../platform/idle-look';
 import { tri } from './pose-anim';
-import type { Pose } from './pose-math';
+import { clamp01, type Pose } from './pose-math';
 
 /**
  * Per-hero idle body motif (idea idle-element-auras): a tiny whole-body move while a hero stands, so each one reads as alive
@@ -29,7 +29,7 @@ export function wave(t: number): number {
  */
 export function applyIdleMotif(p: Pose, kind: IdleMotifKind, ms: number, stand: number, reduced: boolean, boxed: boolean, amount = 1): void {
   if (reduced || stand <= 0 || kind === 'none') return;
-  const k = Math.min(1, stand) * Math.min(1, Math.max(0, amount));
+  const k = Math.min(1, stand) * clamp01(amount);
   const w = wave(ms / MOTIF_MS[kind]);
   switch (kind) {
     case 'hover':
@@ -58,4 +58,16 @@ export function applyIdleMotif(p: Pose, kind: IdleMotifKind, ms: number, stand: 
       p.alpha *= 1 - (1 - MOTIF_MIN_ALPHA) * (w * 0.5 + 0.5) * k;
       break;
   }
+}
+
+/** Echo's idle afterimage: about every ECHO_GHOST_PERIOD ticks a window of ECHO_GHOST_SPAN ticks opens at a hashed offset (the FlashGate allows one ghost per window). */
+export const ECHO_GHOST_PERIOD = 125;
+export const ECHO_GHOST_JITTER = 40;
+export const ECHO_GHOST_SPAN = 3;
+export function echoGhostDue(tick: number, salt: number): boolean {
+  if (tick < 0) return false;
+  const n = Math.floor(tick / ECHO_GHOST_PERIOD);
+  const h = Math.imul(Math.imul(n + 1, 0x9e3779b1) ^ Math.imul(salt + 1, 0x85ebca6b), 0xc2b2ae35) >>> 0;
+  const at = n * ECHO_GHOST_PERIOD + ((h >>> 8) % ECHO_GHOST_JITTER);
+  return tick >= at && tick < at + ECHO_GHOST_SPAN;
 }

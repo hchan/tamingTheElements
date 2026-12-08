@@ -14,6 +14,19 @@ describe('neutral hashes', () => {
 });
 
 describe('resolveRoute', () => {
+  it('keeps the per-hero drill query on the tutorial route', () => {
+    expect(resolveRoute('#tutorial?hero=fiara')).toEqual({ name: 'tutorial', param: null });
+    expect(resolveRoute('#help?hero=fiara').name).toBe('main');
+  });
+  it('keeps a replay query on the replay route', () => {
+    expect(resolveRoute('#replay?id=abc')).toEqual({ name: 'replay', param: null });
+    expect(resolveRoute('#replay')).toEqual({ name: 'replay', param: null });
+  });
+  it('sends unknown hashes and other queries to the menu', () => {
+    expect(resolveRoute('#nonsense')).toEqual({ name: 'main', param: null });
+    expect(resolveRoute('#replays?id=abc').name).toBe('main');
+    expect(resolveRoute('#help?x=1').name).toBe('main');
+  });
   it('maps empty hash to main', () => {
     expect(resolveRoute('')).toEqual({ name: 'main', param: null });
     expect(resolveRoute('#')).toEqual({ name: 'main', param: null });

@@ -1,0 +1,9 @@
+---
+status: done
+size: S
+added: 2026-11-30
+---
+
+# e2e raw waits: a11y-features and tester-mode
+
+Same migration as commit 48f878c0b (sprite-sheets) for tests/e2e/a11y-features.spec.ts (7) and tester-mode.spec.ts (6): add { message } to unlabelled expect.poll, swap page.waitForFunction(ARENA_READY) for waitForArena, lower the entries in tests/repo/fixtures/e2e-raw-waits.json. Run the specs through the e2e router.

@@ -2,9 +2,14 @@ import { levelFromXp } from '@core/menu-index';
 import type { MatchReport } from '@core/menu-index';
 import { el } from '../dom';
 import { installTabWrap } from '../tab-wrap';
+import { resultsRankRow, resultsTitleRow } from './results-title';
 import type { Screen } from './screen';
 import { lossQuote, winQuote } from './win-quotes';
 import '../styles/win-quotes.css';
+
+export const WIN_QUOTE_CLASS = 'winQuote';
+export const RESULT_XP_CLASS = 'resultXp';
+export const RESULT_BANNER_CLASS = 'resultBanner';
 
 export interface ResultsContext {
   readonly report: MatchReport;
@@ -12,6 +17,10 @@ export interface ResultsContext {
   readonly chapter: number;
   /** Whether the chapter objectives are met after the match was applied. */
   readonly objectivesMet: boolean;
+  /** Display name of the losing side's lead hero (e.g. `Curomo`); selects an opponent-keyed win quote when one exists. */
+  readonly opponent?: string | null;
+  /** Ladder record after the match; the rank title is hidden while `season` is "". */
+  readonly ladder?: { readonly season: string; readonly rating: number };
 }
 
 export interface ResultsView {
@@ -55,7 +64,7 @@ export function resultsView(ctx: ResultsContext): ResultsView {
   if (ctx.objectivesMet) {
     banner =
       ctx.chapter < 4
-        ? `Your objectives have been met for this chapter. Click on Current Objectives under the Main Menu to begin the next chapter${ctx.chapter === 1 ? ' (Capture is unlocked in chapter 2)' : ''}`
+        ? `Your objectives have been met for this chapter. Click on Current Objectives under the Main Menu to begin the next chapter${ctx.chapter === 1 ? ' (Snag is unlocked in chapter 2)' : ''}`
         : 'Congratulations, you have have finished this game.  Thanks for playing!';
   }
   return {
@@ -67,7 +76,7 @@ export function resultsView(ctx: ResultsContext): ResultsView {
       text: `${c.characterName} Level : ${String(levelFromXp(c.experience))}`,
     })),
     banner,
-    quote: winQuote(xp?.characterName ?? null, xp?.after ?? 0),
+    quote: winQuote(xp?.characterName ?? null, xp?.after ?? 0, ctx.opponent),
     continueHref: ctx.objectivesMet ? '#main' : '#garrison',
   };
 }
@@ -79,23 +88,27 @@ export function setPendingResult(ctx: ResultsContext | null): void {
   pending = ctx;
 }
 
-function renderView(page: HTMLElement, view: ResultsView, victory: boolean): void {
+function renderView(page: HTMLElement, view: ResultsView, victory: boolean, chapter: number | null, ladder?: ResultsContext['ladder']): void {
   page.setAttribute('role', 'region');
   page.setAttribute('aria-label', view.heading);
   page.append(el('h1', victory ? 'heading victory' : 'heading defeat', view.heading));
+  const titleRow = chapter === null ? null : resultsTitleRow(chapter);
+  if (titleRow) page.append(titleRow);
+  const rankRow = ladder === undefined ? null : resultsRankRow(ladder);
+  if (rankRow) page.append(rankRow);
   if (view.avatarName !== null) {
     const avatar = el('div', 'resultAvatar', view.avatarName);
     avatar.dataset['character'] = view.avatarName;
     page.append(avatar);
   }
-  if (view.quote !== '') page.append(el('p', 'winQuote', `“${view.quote}”`));
-  for (const line of view.xpLines) page.append(el('p', 'resultXp', line));
+  if (view.quote !== '') page.append(el('p', WIN_QUOTE_CLASS, `“${view.quote}”`));
+  for (const line of view.xpLines) page.append(el('p', RESULT_XP_CLASS, line));
   if (view.captured.length > 0) {
-    page.append(el('p', 'resultCapturedHeading', 'Captured:'));
+    page.append(el('p', 'resultCapturedHeading', 'Snagged:'));
     for (const c of view.captured) page.append(el('p', 'resultCaptured', c.text));
   }
   if (view.banner !== null) {
-    const banner = el('p', 'resultBanner', view.banner);
+    const banner = el('p', RESULT_BANNER_CLASS, view.banner);
     banner.setAttribute('role', 'status');
     page.append(banner);
   }
@@ -114,7 +127,7 @@ function resultsScreen(victory: boolean): Screen {
       const ctx = pending;
       pending = null;
       const view = !victory ? DEFEAT : ctx !== null ? resultsView(ctx) : { ...DEFEAT, heading: 'Victory!', quote: winQuote(null, 0) };
-      renderView(page, view, victory);
+      renderView(page, view, victory, ctx?.chapter ?? null, ctx?.ladder);
       container.append(page);
       offTab = installTabWrap(() => node);
     },

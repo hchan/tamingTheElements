@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', () => ({ default: {} }));
 
-import { HURL_TICKS, ROLL_TICKS, boulderRoll, hurlRock, paintRock } from './quarrak-fx';
+import { HURL_ROCK_R, HURL_TICKS, HURL_TRAIL, ROLL_TICKS, boulderRoll, hurlRock, paintRock } from './quarrak-fx';
 
 describe('quarrak-fx', () => {
   it('hurlRock returns nothing outside its lifetime', () => {
     expect(hurlRock(0, 0, 0, -1, false)).toBeUndefined();
     expect(hurlRock(0, 0, 0, HURL_TICKS + 1, false)).toBeUndefined();
-    expect(hurlRock(0, 0, 0, HURL_TICKS, false)).toBeDefined();
+    expect(hurlRock(0, 0, 0, HURL_TICKS, false)?.alpha).toBeCloseTo(0.3);
   });
 
   it('hurlRock travels away from the caster and mirrors for west-facing dirs', () => {
@@ -17,7 +17,15 @@ describe('quarrak-fx', () => {
     expect(east?.rock[0]).toBeGreaterThan(100);
     expect(west?.rock[0]).toBeLessThan(100);
     expect(east?.chips).toHaveLength(7);
-    expect(east?.dust).toHaveLength(0);
+    expect(east?.dust).toHaveLength(HURL_TRAIL);
+  });
+
+  it('the thrown rock is big enough to read and trails dust behind it', () => {
+    const f = hurlRock(100, 100, 0, 9, false);
+    const xs = (f?.rock ?? []).filter((_, i) => i % 2 === 0);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(HURL_ROCK_R);
+    expect((f?.dust ?? []).every((d) => d.x < (f?.rock[0] ?? 0) + HURL_ROCK_R)).toBe(true);
+    expect(Math.min(...(f?.dust ?? []).map((d) => d.r))).toBeGreaterThan(8);
   });
 
   it('reduced motion holds the mid-life pose regardless of age', () => {
@@ -42,10 +50,11 @@ describe('quarrak-fx', () => {
       return g;
     };
     const f = hurlRock(0, 0, 0, 5, false);
-    expect(f).toBeDefined();
+    expect(f?.rock).toHaveLength(16);
+    expect(f?.chips).toHaveLength(7);
     if (!f) return;
     paintRock(mk() as never, mk() as never, f);
-    expect(calls.filter((c) => c === 'fillCircle')).toHaveLength(f.chips.length);
+    expect(calls.filter((c) => c === 'fillCircle')).toHaveLength(f.chips.length + 2 * f.dust.length);
     expect(calls).toContain('strokePoints');
   });
 });

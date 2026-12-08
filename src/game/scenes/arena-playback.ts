@@ -2,6 +2,7 @@ import type { SimEvent } from '@core/index';
 import type { FixedStepDriver } from '../loop/fixed-step-driver';
 import type { ReplayCursor } from '../replay/cursor';
 import { playbackFrame } from './arena-logic';
+import { REPLAY_TICK, type TickOptions } from './arena-tick-pipeline';
 import type { ArenaLaunch, PlaybackSpeed } from './launch';
 
 /** Replay-mode control: speed, 0.5x frame parity, and the status line pushed to the replay viewer. View only. */
@@ -14,8 +15,8 @@ export class ArenaPlayback {
     private readonly cursor: ReplayCursor,
     private readonly driver: FixedStepDriver,
     private readonly playback: NonNullable<ArenaLaunch['playback']>,
-    /** Feeds one verified tick's events to the effects (the Arena's replay feed). */
-    private readonly feed: (events: readonly SimEvent[]) => void,
+    /** The Arena's tick pipeline; each verified tick goes in with the replay options (no sound, no announcer). */
+    private readonly pipeline: { consume(events: readonly SimEvent[], opts: TickOptions): void },
   ) {}
 
   /** One verified tick per call (two at 2x); a finished or diverged replay holds the driver. */
@@ -26,7 +27,7 @@ export class ArenaPlayback {
     for (let k = 0; k < frame.ticks; k++) {
       const events = cursor.next();
       if (!events) break;
-      this.feed(events);
+      this.pipeline.consume(events, REPLAY_TICK);
     }
     if (cursor.state !== 'playing') this.driver.pause('ended');
   }

@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { RenderCharacter, RenderView } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import { MAX_CC_PARTS_TOTAL, MAX_CC_SEGS_TOTAL } from './cc-fx';
-import { mountCcView } from './cc-view';
+import { ccFxState, mountCcView } from './cc-view';
 import { FLASH_MIN_GAP_TICKS, FlashGate } from './flash-gate';
 
 /** Chainable stand-in for an Image or Graphics: every method returns itself, `frame.name` and `depth` are plain fields. */
@@ -37,8 +37,11 @@ function fakeScene(): Fake {
       off: () => scene.events,
     },
   };
-  return { scene: scene as unknown as Phaser.Scene, draw: () => { draw(); }, images: () => images };
+  return { scene: asScene(scene), draw: () => { draw(); }, images: () => images };
 }
+
+/** The one cast for fake scenes: keeps the fake's own members (such as draw) typed. */
+const asScene = <T extends object>(s: T): Phaser.Scene & T => s as unknown as Phaser.Scene & T;
 
 const hero = (id: number): RenderCharacter =>
   ({ id, team: id & 1, flags: 0, x: 400 + id * 600, y: 500, px: 400 + id * 600, py: 500, w: 80, h: 160 }) as unknown as RenderCharacter;
@@ -77,8 +80,34 @@ describe('cc view frame path', () => {
   });
 });
 
+describe('cc view hard-CC statuses', () => {
+  it('reads statuses 10-13 into kinds and fires one release each', () => {
+    const ids = [11, 12, 13, 10];
+    const want = ['iced', 'downed', 'silenced', 'dazed'];
+    const rel = ['crack', 'rise', 'dissolve', 'shake'];
+    ids.forEach((sid, n) => {
+      const f = fakeScene();
+      const st = { tick: 100 };
+      let on = true;
+      const view = fakeView(st);
+      Object.assign(view, {
+        arcade: () => undefined,
+        forEachStatus: (id: number, fn: (s: unknown) => void) => { if (on && id === 0) fn({ id: sid, expireTick: st.tick + 30 }); },
+      });
+      mountCcView(f.scene, view, () => 0.5, () => false, () => false);
+      const scene = f.scene;
+      st.tick++; f.draw();
+      const hero = ccFxState(scene)?.heroes.find((h) => h.id === 0);
+      expect(hero?.kind).toBe(want[n]);
+      on = false;
+      st.tick++; f.draw();
+      expect(ccFxState(scene)?.heroes.find((h) => h.id === 0)?.release).toBe(rel[n]);
+    });
+  });
+});
+
 /** A scene whose Images and Graphics log every coordinate they are given (setPosition, lineBetween). */
-function recordingScene(log: number[]): Phaser.Scene {
+function recordingScene(log: number[]): ReturnType<typeof asScene<{ draw: () => void }>> {
   const rec = (): Record<string, unknown> => {
     const o: Record<string, unknown> = { frame: { name: '' }, depth: 0 };
     const self: Record<string, unknown> = new Proxy(o, {
@@ -97,7 +126,7 @@ function recordingScene(log: number[]): Phaser.Scene {
     events: { on: (_n: string, f: () => void) => { draw = f; return scene.events; }, once: () => scene.events, off: () => scene.events },
     draw: () => { draw(); },
   };
-  return scene as unknown as Phaser.Scene;
+  return asScene(scene);
 }
 
 describe('cc view position fraction', () => {
@@ -109,7 +138,7 @@ describe('cc view position fraction', () => {
     view.forEachCharacter((c) => { c.px = c.x - 40; });
     if (pos === undefined) mountCcView(scene, view, () => alpha, () => false, () => false);
     else mountCcView(scene, view, () => alpha, () => false, () => false, () => pos);
-    (scene as unknown as { draw: () => void }).draw();
+    scene.draw();
     return log;
   };
   it('anchors on pos, not alpha, so a held clock keeps the overlay still', () => {

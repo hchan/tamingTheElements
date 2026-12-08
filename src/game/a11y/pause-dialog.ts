@@ -5,7 +5,11 @@ export function nextFocusIndex(count: number, current: number, backwards: boolea
   return backwards ? (current - 1 + count) % count : (current + 1) % count;
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/** DOM ids of the pause overlay and its give-up button (e2e selectors and CSS key on them). */
+export const PAUSE_OVERLAY_ID = 'pauseOverlay';
+export const PAUSE_GIVE_UP_ID = 'pauseGiveUp';
+
+const FOCUSABLE ='a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** The pause hint: the keyboard line. */
 export function pauseHint(): string {
@@ -20,6 +24,8 @@ export interface PauseDialogOptions {
   readonly onPause?: () => void;
   /** Local fights: adds a "Restart" button that starts the same fight again. */
   readonly onRestart?: () => void;
+  /** Local fights: adds a "Give up" button that ends the match as a loss (the results screen follows, unlike Quit to menu). */
+  readonly onConcede?: () => void;
   /** Where the dialog is mounted; defaults to `document.body`. */
   readonly host?: HTMLElement;
 }
@@ -33,14 +39,48 @@ export interface PauseDialog {
   destroy(): void;
 }
 
-/**
- * Modal pause overlay: `role="dialog"` with `aria-modal`, focus moves in on open and back on close,
- * Tab and Shift+Tab cycle inside it, and Escape resumes.
- */
-export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
-  const host = opts.host ?? document.body;
+function menuButton(id: string, text: string, onClick?: () => void): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.id = id;
+  b.className = 'menuButton';
+  b.textContent = text;
+  if (onClick) b.addEventListener('click', onClick);
+  return b;
+}
+
+const GIVE_UP_LABEL = 'Give up';
+const GIVE_UP_CONFIRM_LABEL = 'Really give up?';
+
+const GIVE_UP_CONFIRM_ANNOUNCEMENT = 'Press Give up again to confirm.';
+
+/** Two-step Give up: the first click arms it (label asks), the second concedes; `reset` (open or close) disarms. */
+function giveUpButton(onConcede: () => void, status: HTMLElement): HTMLButtonElement {
+  const b = menuButton(PAUSE_GIVE_UP_ID, GIVE_UP_LABEL);
+  b.addEventListener('click', () => {
+    if (b.dataset.armed === '1') {
+      onConcede();
+      return;
+    }
+    b.dataset.armed = '1';
+    b.textContent = GIVE_UP_CONFIRM_LABEL;
+    status.textContent = GIVE_UP_CONFIRM_ANNOUNCEMENT;
+  });
+  return b;
+}
+
+function disarmGiveUp(box: HTMLElement): void {
+  const b = box.querySelector<HTMLButtonElement>('#pauseGiveUp');
+  if (!b) return;
+  delete b.dataset.armed;
+  b.textContent = GIVE_UP_LABEL;
+  const status = box.querySelector<HTMLElement>('#pauseStatus');
+  if (status) status.textContent = '';
+}
+
+function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box: HTMLElement; resume: HTMLButtonElement } {
   const backdrop = document.createElement('div');
-  backdrop.id = 'pauseOverlay';
+  backdrop.id = PAUSE_OVERLAY_ID;
   backdrop.className = 'pauseBackdrop';
   backdrop.hidden = true;
 
@@ -57,53 +97,55 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
   const hint = document.createElement('p');
   hint.id = 'pauseHint';
   hint.textContent = pauseHint();
-  const resume = document.createElement('button');
-  resume.type = 'button';
-  resume.id = 'pauseResume';
-  resume.className = 'menuButton';
-  resume.textContent = 'Resume';
+  const resume = menuButton('pauseResume', 'Resume');
   const exit = document.createElement('a');
   exit.id = 'pauseExit';
   exit.className = 'menuButton';
   exit.href = '#main';
   exit.textContent = 'Quit to menu';
   box.append(title, hint, resume);
-  if (opts.onRestart) {
-    const restart = document.createElement('button');
-    restart.type = 'button';
-    restart.id = 'pauseRestart';
-    restart.className = 'menuButton';
-    restart.textContent = 'Restart';
-    restart.addEventListener('click', opts.onRestart);
-    box.append(restart);
+  if (opts.onRestart) box.append(menuButton('pauseRestart', 'Restart', opts.onRestart));
+  if (opts.onConcede) {
+    // Polite live region (visually hidden) so screen readers hear the confirm step; the button text swap alone is silent.
+    const status = document.createElement('div');
+    status.id = 'pauseStatus';
+    status.className = 'srOnly';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    box.append(giveUpButton(opts.onConcede, status), status);
   }
-  if (opts.onTester) {
-    const tester = document.createElement('button');
-    tester.type = 'button';
-    tester.id = 'pauseTester';
-    tester.className = 'menuButton';
-    tester.textContent = 'Tester options';
-    tester.addEventListener('click', opts.onTester);
-    box.append(tester);
-  }
+  if (opts.onTester) box.append(menuButton('pauseTester', 'Tester options', opts.onTester));
   box.append(exit);
   backdrop.append(box);
+  return { backdrop, box, resume };
+}
+
+function buildPauseButton(onPause: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'pauseButton';
+  button.className = 'pauseButton';
+  button.textContent = 'Pause';
+  button.setAttribute('aria-label', 'Pause');
+  button.addEventListener('click', onPause);
+  return button;
+}
+
+/**
+ * Modal pause overlay: `role="dialog"` with `aria-modal`, focus moves in on open and back on close,
+ * Tab and Shift+Tab cycle inside it, and Escape resumes.
+ */
+export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
+  const host = opts.host ?? document.body;
+  const { backdrop, box, resume } = buildDialogDom(opts);
   host.append(backdrop);
 
   let open = false;
   let returnTo: Element | null = null;
 
-  let button: HTMLButtonElement | null = null;
-  if (opts.onPause) {
-    button = document.createElement('button');
-    button.type = 'button';
-    button.id = 'pauseButton';
-    button.className = 'pauseButton';
-    button.textContent = 'Pause';
-    button.setAttribute('aria-label', 'Pause');
-    button.addEventListener('click', opts.onPause);
-    host.append(button);
-  }
+  const button = opts.onPause ? buildPauseButton(opts.onPause) : null;
+  if (button) host.append(button);
+
 
   const onKey = (e: KeyboardEvent): void => {
     if (!open) {
@@ -141,6 +183,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       if (open) return;
       open = true;
       returnTo = document.activeElement;
+      disarmGiveUp(box);
       backdrop.hidden = false;
       resume.focus();
     },
@@ -148,6 +191,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       if (!open) return;
       open = false;
       backdrop.hidden = true;
+      disarmGiveUp(box);
       if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
       returnTo = null;
     },

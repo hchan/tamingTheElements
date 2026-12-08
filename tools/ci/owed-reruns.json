@@ -1,0 +1,11 @@
+{
+  "entries": [
+    {
+      "spec": "waitUp online specs",
+      "reason": "waitUp change unverified; rerun the online specs that use it",
+      "addedBy": "coordinator",
+      "added": "2026-11-30",
+      "status": "owed"
+    }
+  ]
+}

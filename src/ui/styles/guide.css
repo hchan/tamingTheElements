@@ -226,7 +226,10 @@
 
 /* The OS reduced-motion preference freezes the weather previews too (the Settings switch is handled globally). */
 @media (prefers-reduced-motion: reduce) {
-  .guidePreview i {
+  .guidePreview i,
+  .preview-sun i,
+  .preview-sandstorm i,
+  .preview-gale i {
     animation: none;
   }
 }

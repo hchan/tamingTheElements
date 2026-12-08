@@ -1,9 +1,11 @@
+import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { TRAP_BOX_PX, TRAP_VIEW_STRIDE, arcadePlayfield, type RenderView } from '@core/index';
 import { clampSpanX } from '../views/hero-scale';
 import { resolutionOf } from '../boot/viewport';
 import { mute } from './grim-fx';
 import { TRAP_DECAL_R, paintTrap } from './trap-paint';
+import { mountTrapLifePips } from './trap-life-pips';
 import { TRAP_COLORS, TRAP_DECAL_HALF_PX, labelX, trapAlpha, trapLabel, trapPhase, trapRangeDashes } from './trap-fx';
 
 /**
@@ -34,7 +36,8 @@ export function trapState(arena: Phaser.Scene): readonly TrapMarker[] | undefine
   return states.get(arena)?.();
 }
 
-export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean): void {
+export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean, hud?: Phaser.Scene): void {
+  if (hud) mountTrapLifePips(arena, hud, view, reduceMotion);
   let parts: { g: Phaser.GameObjects.Graphics; glow: Phaser.GameObjects.Graphics; labels: Phaser.GameObjects.Text[] } | undefined;
   let markers: TrapMarker[] = [];
 
@@ -42,7 +45,7 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
     const made = parts?.labels[i];
     if (made) return made;
     const t = arena.add
-      .text(0, 0, '', { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(LABEL_PX)}px`, fontStyle: 'normal', color: '#b9b09c', stroke: '#0a0806', strokeThickness: 2, resolution: resolutionOf(arena) })
+      .text(0, 0, '', { fontFamily: SERIF_FONT, fontSize: `${String(LABEL_PX)}px`, fontStyle: 'normal', color: '#b9b09c', stroke: '#0a0806', strokeThickness: 2, resolution: resolutionOf(arena) })
       .setOrigin(0.5, 1)
       .setDepth(DEPTH + 0.05);
     if (parts) parts.labels[i] = t;

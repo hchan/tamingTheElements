@@ -1,0 +1,51 @@
+/* Training page layout (#training): arena on the left, panel and held-keys display beside it, so all fit at 1280x720. */
+@media (min-width: 900px) {
+  #menu .trainingPage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: 20px;
+    row-gap: 10px;
+    align-items: start;
+    justify-items: stretch;
+    box-sizing: border-box;
+    max-height: 100vh;
+    padding: 8px 16px;
+  }
+  #menu .trainingPage > .heading,
+  #menu .trainingPage > .trainingHint {
+    grid-column: 1 / -1;
+    margin: 0;
+    text-align: center;
+  }
+  #menu .trainingPage > .trainingHint { grid-row: 2; }
+  #menu .trainingPage > .trainingArena {
+    grid-column: 1;
+    grid-row: 3 / 6;
+    min-width: 0;
+  }
+  /* #game defaults to the whole viewport (01-base.css); here it fills the arena column at 16:9 so Phaser FIT scales into it. */
+  #menu .trainingPage > .trainingArena #game,
+  #menu .trainingPage > .trainingArena #game:not(:empty) {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    max-height: calc(100vh - 130px);
+    margin: 0;
+  }
+  #menu .trainingPage > #trainingPanel {
+    grid-column: 2;
+    grid-row: 3;
+    width: auto;
+  }
+  #menu .trainingPage > #trainingInput {
+    grid-column: 2;
+    grid-row: 4;
+    width: auto;
+  }
+  #menu .trainingPage > .menuLink {
+    grid-column: 2;
+    grid-row: 5;
+    justify-self: center;
+  }
+}

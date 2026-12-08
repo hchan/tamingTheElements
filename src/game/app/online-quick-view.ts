@@ -3,9 +3,19 @@ import { el } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { withSub } from '@ui/subline';
 import '@ui/styles/online-screen.css';
+import '@ui/styles/online-ended.css';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
+import { ONLINE_LIVE_CLASS } from './online-arena';
 import { controlsFor, ONLINE_INTRO, type ControlId, type QuickState } from './online-quick-model';
+
+/** Id of the failure notice box. */
+export const QUICK_FAILURE_ID = 'quickFailure';
+
+/** Id of the status line. */
+export const QUICK_STATUS_ID = 'quickStatus';
+/** Id of the back button. */
+export const QUICK_BACK_ID = 'quickBack';
 
 /**
  * DOM of the Online quick-match screen. No logic of its own beyond which controls show in which state (`controlsFor`); the
@@ -47,20 +57,9 @@ function button(id: string, label: string, onClick: () => void, weight: Weight =
   return b;
 }
 
-export function createQuickView(h: QuickHandlers): QuickView {
-  const root = el('div', 'menuPage onlineScreen onlineQuick');
-  const heading = el('h1', 'heading', 'Online');
-  const intro = el('p', 'onlineIntro', ONLINE_INTRO);
-  const status = el('p');
-  status.id = 'quickStatus';
-  status.setAttribute('role', 'status');
-  const failBox = el('p', 'onlineFail');
-  failBox.id = 'quickFailure';
-  failBox.setAttribute('role', 'alert');
-  failBox.hidden = true;
-  const link = el('p', 'onlineChip');
-  link.id = 'quickLink';
+type ButtonId = Exclude<ControlId, 'quickPick' | 'quickLink' | 'quickBack'>;
 
+function buildPicker(): { picker: HTMLElement; sels: HTMLSelectElement[] } {
   const picker = el('div');
   picker.id = 'quickPick';
   const sels = ['Your hero 1', 'Your hero 2', 'Your hero 3'].map((text, i) => {
@@ -79,8 +78,11 @@ export function createQuickView(h: QuickHandlers): QuickView {
     picker.append(row);
     return sel;
   });
+  return { picker, sels };
+}
 
-  const buttons: Record<Exclude<ControlId, 'quickPick' | 'quickLink' | 'quickBack'>, HTMLButtonElement> = {
+function buildButtons(h: QuickHandlers): Record<ButtonId, HTMLButtonElement> {
+  return {
     quickFind: button('quickFind', 'Find an opponent', h.find, 'onlinePrimary'),
     quickCancel: button('quickCancel', 'Cancel', h.cancel, 'onlineQuiet'),
     quickReady: button('quickReady', 'Ready', h.ready, 'onlinePrimary'),
@@ -89,14 +91,11 @@ export function createQuickView(h: QuickHandlers): QuickView {
     quickAgain: button('quickAgain', 'Play again', h.again, 'onlinePrimary'),
     quickLeave: button('quickLeave', 'Leave', h.leave, 'onlineQuiet'),
   };
-  const report = button('quickReport', 'Save report', h.report);
-  report.hidden = true;
-  const back = el('a', 'menuLink', 'Back');
-  back.setAttribute('href', '#main');
-  back.id = 'quickBack';
+}
 
-  // In a match the controls fold into this icon (like the chat dock): the arena fills the screen as in Play; the icon opens or closes the panel.
-  const menu = el('button', 'onlineMenuToggle', '\u2261');
+/** In a match the controls fold into this icon (like the chat dock): the arena fills the screen as in Play; the icon opens or closes the panel. */
+function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel: (open: boolean) => void } {
+  const menu = el('button', 'onlineMenuToggle', '≡');
   menu.type = 'button';
   menu.id = 'quickMenu';
   menu.setAttribute('aria-label', 'Match menu');
@@ -107,6 +106,46 @@ export function createQuickView(h: QuickHandlers): QuickView {
     menu.setAttribute('aria-expanded', String(open));
   };
   menu.addEventListener('click', () => { setPanel(!root.classList.contains('panelOpen')); });
+  return { menu, setPanel };
+}
+
+function byControl(id: ControlId, picker: HTMLElement, link: HTMLElement, back: HTMLElement, buttons: Record<ButtonId, HTMLButtonElement>): HTMLElement {
+  if (id === 'quickPick') return picker;
+  if (id === 'quickLink') return link;
+  if (id === QUICK_BACK_ID) return back;
+  return buttons[id];
+}
+
+function buildNotices(): { heading: HTMLElement; intro: HTMLElement; status: HTMLElement; failBox: HTMLElement; link: HTMLElement } {
+  const heading = el('h1', 'heading', 'Online');
+  const intro = el('p', 'onlineIntro', ONLINE_INTRO);
+  const status = el('p');
+  status.id = QUICK_STATUS_ID;
+  status.setAttribute('role', 'status');
+  const failBox = el('p', 'onlineFail');
+  failBox.id = QUICK_FAILURE_ID;
+  failBox.setAttribute('role', 'alert');
+  failBox.hidden = true;
+  const link = el('p', 'onlineChip');
+  link.id = 'quickLink';
+  return { heading, intro, status, failBox, link };
+}
+
+const ALL_CONTROLS: ControlId[] = ['quickFind', 'quickCancel', 'quickPick', 'quickReady', 'quickRetry', 'quickReload', 'quickAgain', 'quickLeave', 'quickBack', 'quickLink'];
+
+export function createQuickView(h: QuickHandlers): QuickView {
+  const root = el('div', 'menuPage onlineScreen onlineQuick');
+  const { heading, intro, status, failBox, link } = buildNotices();
+
+  const { picker, sels } = buildPicker();
+  const buttons = buildButtons(h);
+  const report = button('quickReport', 'Save report', h.report);
+  report.hidden = true;
+  const back = el('a', 'menuLink', 'Back');
+  back.setAttribute('href', '#main');
+  back.id = QUICK_BACK_ID;
+
+  const { menu, setPanel } = matchMenuToggle(root);
 
   const subs = [
     withSub(buttons.quickFind, 'quickFind', 'Find an opponent', 'Starts the search'),
@@ -114,27 +153,24 @@ export function createQuickView(h: QuickHandlers): QuickView {
     withSub(buttons.quickAgain, 'quickAgain', 'Play again', 'Another match'),
   ];
 
-  const byControl = (id: ControlId): HTMLElement => {
-    if (id === 'quickPick') return picker;
-    if (id === 'quickLink') return link;
-    if (id === 'quickBack') return back;
-    return buttons[id];
-  };
-  const all: ControlId[] = ['quickFind', 'quickCancel', 'quickPick', 'quickReady', 'quickRetry', 'quickReload', 'quickAgain', 'quickLeave', 'quickBack', 'quickLink'];
+  const control = (id: ControlId): HTMLElement => byControl(id, picker, link, back, buttons);
+  const all = ALL_CONTROLS;
 
   root.append(menu, heading, intro, status, failBox, link, picker, report, buttons.quickFind, buttons.quickCancel, buttons.quickReady, buttons.quickRetry, buttons.quickReload, buttons.quickAgain, buttons.quickLeave, back, ...subs);
-  for (const id of all) byControl(id).hidden = true;
+  for (const id of all) control(id).hidden = true;
   let first = true;
 
   return {
     root,
     show(state) {
       const on = controlsFor(state);
-      for (const id of all) byControl(id).hidden = !on.includes(id);
+      for (const id of all) control(id).hidden = !on.includes(id);
       const live = state === 'playing';
-      if (live !== root.classList.contains('onlineLive')) setPanel(false);
-      root.classList.toggle('onlineLive', live);
+      if (live !== root.classList.contains(ONLINE_LIVE_CLASS)) setPanel(false);
+      root.classList.toggle(ONLINE_LIVE_CLASS, live);
+      root.classList.toggle('onlineEnded', state === 'ended');
       menu.hidden = !live;
+      intro.hidden = live; // the intro line would push the arena down in a match
       if (state === 'matched') for (const s of sels) s.disabled = false;
       buttons.quickReady.disabled = false;
       const lead = on[0];
@@ -142,18 +178,19 @@ export function createQuickView(h: QuickHandlers): QuickView {
         first = false;
         focusHeading(root);
       } else if (lead !== undefined && !root.querySelector('[data-keep-focus]:focus-within')) {
-        const target = state === 'matched' ? sels[0] : byControl(lead);
+        const target = state === 'matched' ? sels[0] : control(lead);
         target?.focus();
       }
     },
     say(text) {
       status.textContent = text;
-      if (text !== '' && root.classList.contains('onlineLive')) setPanel(true); // a message in a match (opponent gone, link lost) must not hide in the folded panel
+      status.hidden = text === '' || !failBox.hidden; // an empty status line is a blank box; the alert already says its own text
+      if (text !== '' && root.classList.contains(ONLINE_LIVE_CLASS)) setPanel(true); // a message in a match (opponent gone, link lost) must not hide in the folded panel
     },
     fail(text) {
       failBox.textContent = text;
       failBox.hidden = text === '';
-      status.hidden = text !== ''; // the alert already says it; the status line would print the same text twice
+      status.hidden = text !== '' || status.textContent === ''; // the alert already says it; the status line would print the same text twice
     },
     link(text) {
       link.textContent = text;

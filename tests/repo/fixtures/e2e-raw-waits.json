@@ -1,19 +1,19 @@
 {
   "a11y-features.spec.ts": {
-    "poll": 4,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 39
+    "expects": 37
   },
   "a11y-trap.spec.ts": {
-    "poll": 2,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 7
   },
   "ability-fx.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 18
   },
@@ -25,49 +25,49 @@
   },
   "app-flow.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 12
   },
   "arcade-audio.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 13
   },
   "arcade-charge.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 18
   },
   "arcade-defence.spec.ts": {
-    "poll": 2,
-    "waitForFunction": 5,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 37
   },
   "arcade-juice.spec.ts": {
     "poll": 0,
-    "waitForFunction": 3,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 29
   },
   "arcade-local.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 37
   },
   "arcade-pan.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 43
   },
   "arcade-rounds.spec.ts": {
-    "poll": 10,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 45
   },
@@ -78,38 +78,38 @@
     "expects": 4
   },
   "arcade-super.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 25
   },
   "arcade-tag.spec.ts": {
-    "poll": 2,
-    "waitForFunction": 6,
+    "poll": 0,
+    "waitForFunction": 1,
     "waitForTimeout": 0,
     "expects": 83
   },
   "arcade-terrain.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 4,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 21
   },
   "arcade-trap.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 11
   },
   "arcade-weather.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 36
   },
   "arcade.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 4,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 39
   },
@@ -121,13 +121,13 @@
   },
   "audio-mute.spec.ts": {
     "poll": 0,
-    "waitForFunction": 4,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 5
   },
   "battle-failures.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 9
   },
@@ -139,7 +139,7 @@
   },
   "callout-pop-lanes.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 23
   },
@@ -151,31 +151,31 @@
   },
   "cc-fx.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 12
   },
   "cinematic-keys.spec.ts": {
     "poll": 0,
-    "waitForFunction": 4,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 1
   },
   "cinematic-teardown.spec.ts": {
     "poll": 0,
-    "waitForFunction": 3,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 7
   },
   "cleanse-fx.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 5
   },
   "combo-anchor.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 52
   },
@@ -187,13 +187,13 @@
   },
   "display-size.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 4
   },
   "effect-sprites-shot.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 4
   },
@@ -222,10 +222,10 @@
     "expects": 2
   },
   "first-run-hint.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 4,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 19
+    "expects": 10
   },
   "floor-backgrounds.spec.ts": {
     "poll": 0,
@@ -235,31 +235,31 @@
   },
   "fx-map-sprites.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
   "ghost-bar-shot.spec.ts": {
-    "poll": 2,
-    "waitForFunction": 2,
-    "waitForTimeout": 0,
-    "expects": 8
-  },
-  "help-controls.spec.ts": {
-    "poll": 2,
+    "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 8
   },
+  "help-controls.spec.ts": {
+    "poll": 0,
+    "waitForFunction": 0,
+    "waitForTimeout": 0,
+    "expects": 5
+  },
   "hero-portrait-shot.spec.ts": {
-    "poll": 2,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 11
   },
   "hero-scale.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 8
   },
@@ -276,14 +276,14 @@
     "expects": 3
   },
   "hit-mark-element.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
   "hud-labels-sf.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 1
   },
@@ -295,13 +295,13 @@
   },
   "hud-text-clear.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 4
   },
   "ice-shock-fx.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 3
   },
@@ -309,7 +309,7 @@
     "poll": 0,
     "waitForFunction": 1,
     "waitForTimeout": 0,
-    "expects": 22
+    "expects": 20
   },
   "idle-motif.spec.ts": {
     "poll": 0,
@@ -319,79 +319,79 @@
   },
   "keyboard.spec.ts": {
     "poll": 0,
-    "waitForFunction": 3,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 32
   },
   "ko-fx-shot.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 17
   },
   "life-readout.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 10
   },
   "manual-fx-age.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
   "match-end.spec.ts": {
     "poll": 0,
-    "waitForFunction": 3,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 19
   },
   "menu-showcase.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 9
   },
   "move-backward.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 11
   },
   "move-wings-knees.spec.ts": {
-    "poll": 2,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 5
   },
   "own-element-fx.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 14
   },
   "parity/golden-paths.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 4,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 74
   },
   "pause-menu.spec.ts": {
     "poll": 0,
-    "waitForFunction": 7,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 9
   },
   "pause-reasons.spec.ts": {
     "poll": 0,
-    "waitForFunction": 6,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 4
   },
   "perf.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 8
   },
@@ -402,8 +402,8 @@
     "expects": 8
   },
   "pseudo3d-depth.spec.ts": {
-    "poll": 4,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 9
   },
@@ -415,19 +415,19 @@
   },
   "pseudo3d-rope.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 13
   },
   "replay-input-display.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 8
   },
   "responsive.spec.ts": {
-    "poll": 5,
-    "waitForFunction": 5,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 38
   },
@@ -450,32 +450,32 @@
     "expects": 3
   },
   "round-result.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 14
   },
   "settings-save.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 12
   },
   "sf-juice-shot.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 7
   },
   "sfx-wiring.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 3
   },
   "signature-fx.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 2
   },
@@ -487,25 +487,25 @@
   },
   "smoke.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 3
   },
   "smooth-movement.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
   "sprite-sheets.spec.ts": {
-    "poll": 11,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 25
   },
   "stage-ambient.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 5
   },
@@ -513,7 +513,7 @@
     "poll": 0,
     "waitForFunction": 1,
     "waitForTimeout": 0,
-    "expects": 14
+    "expects": 13
   },
   "status-fx.spec.ts": {
     "poll": 0,
@@ -523,13 +523,13 @@
   },
   "storage-guards.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
   "super-band.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 22
   },
@@ -541,43 +541,43 @@
   },
   "terrain-chips-water.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 16
   },
   "tester-mode.spec.ts": {
-    "poll": 5,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 80
+    "expects": 78
   },
   "tour-fight-match.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
   "tour.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 6,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 46
   },
   "trap-art.spec.ts": {
     "poll": 0,
-    "waitForFunction": 3,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 14
   },
   "versus-hero-pick.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 14
   },
   "versus-stage-pick.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 7
   },

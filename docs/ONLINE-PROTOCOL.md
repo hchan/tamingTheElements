@@ -91,8 +91,12 @@ and the socket is closed. Match-phase frames (`0x40`-`0x5F`) carry `seq` right a
 | `0x21` | ROOM_CREATED | S to C | `code 6 x ASCII`, `ttlSec u16` | 9 |
 | `0x22` | ROOM_JOIN | C to S | `code 6 x ASCII` (case-insensitive, server upper-cases) | 7 |
 | `0x23` | ROOM_PEER | S to C | `event u8` (0 = peer joined, 1 = peer left) | 2 |
+| `0x24` | LOBBY_LIST | C to S | `filter u8` (0 = all, others reserved and answered as 0), `flags u16` | 4 |
+| `0x25` | LOBBY_ROWS | S to C | `n u8` (0 to 20), then `n` rows: `code 6 x ASCII`, `element u8`, `pingHint u8`, `ageSec u16`, `nameLen u8`, `name` (UTF-8) | 2 to 542 |
+| `0x26` | ROOM_OPEN | C to S | `element u8`, `flags u16`, `pingHint u8`, `nameLen u8` (1 to 16), `name` | 6 + `nameLen` (max 22) |
+| `0x27` | ROOM_LEAVE | C to S | none | 1 |
 | `0x30` | MATCH_START | S to C | `matchId u8` (relay-assigned, from 1, see section 2), `slot u8` (0 or 1), `seed u32`, `inputDelay u8`, `simVersion u16`, `batchEvery u8` (ticks between batches) | 11 |
-| `0x31` | SETUP | both | `seq u32`, `ctlSeq u8`, `ackCtl u8`, `n u16`, `n` bytes: ONE control message of the existing setup handshake (a type byte for HELLO, READY, REJECT or REMATCH, then its blob; HELLO carries the `encodeHello` rosters and flags) | 5 + 2 + 2 + 401 = 410 |
+| `0x31` | SETUP | both | `seq u32`, `ctlSeq u8`, `ackCtl u8`, `n u16`, `n` bytes: ONE control message of the existing setup handshake (a type byte for HELLO, READY or REJECT, then its blob; HELLO carries the `encodeHello` rosters and flags) | 5 + 2 + 2 + 401 = 410 |
 | `0x40` | BATCH | both | `seq u32`, then **exactly one `Packet`** as `encodePacket` writes it | 1 + 4 + 300 = 305 |
 | `0x41` | HASH | C to S | `seq u32` (always 0), `matchId u8`, `tick u32`, `hash u32` | 14 |
 | `0x42` | DESYNC | C to S | `seq u32` (always 0), `matchId u8`, `tick u32` (first divergent), `localHash u32`, `remoteHash u32` | 18 |
@@ -119,7 +123,7 @@ Details:
 - **Result submission.** Both clients send RESULT after the sim reports the end. Agreement (same `winner`, `ticks`, `finalHash`) gives RESULT_ACK `0`;
   a disagreement gives `2`, and the server stores neither as a win. A hash divergence found by the relay arrives as an **unsolicited** RESULT_ACK `2` with the real `matchId` and no preceding RESULT; a RESULT whose peer is gone or swept also gets RESULT_ACK `2`. The client treats every RESULT_ACK of the current match alike: it stops the RESULT retry, leaves the in-match state and emits it, so the app reads `status 2` as the end of the match. The server does no simulation; a replay upload for verification with
   `tools/replay-verify.ts` logic (`parseReplay` + `playReplay`, hash per 50 ticks plus `finalHash`) is a later option [fact for the verifier, design for the upload].
-- **Room code.** 6 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no 0, O, 1, I) [fact: `rooms.ts` `CODE_ALPHABET`, `CODE_LENGTH`]. Room life 10 min
+- **Room code.** 6 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no 0, O, 1, I) [fact: `rooms-rules.ts` `CODE_ALPHABET`, `CODE_LENGTH`]. Room life 10 min
   [fact: `ROOM_TTL_MS`], a room holds host and one guest, at most 2000 rooms [fact: `MAX_ROOMS`; the hosted backend sets its own cap, estimate]. The relay core keeps its own copy of these rules (`src/core/relay/rooms-rules.ts`, held equal to the browser client's copy in `src/game/net/relay.ts` by `tests/repo/room-code-rules-drift.test.ts`).
 - **MATCH_START** fixes everything both sides must agree on: the shared `seed`, slot (0 = host/first joiner = side 0), `inputDelay` (2 by default, adaptive
   up to 4 in the session [fact]) and `batchEvery`. Rosters still go through SETUP (the existing handshake, `MatchSetup` equality check [fact]) before tick 0.
@@ -150,6 +154,27 @@ Layout (both directions): `0x70 | matchId u8 | chatSeq u8 | n u8 | n bytes`, `n`
 - **Fallbacks** if a host cannot add the new codes: `0x000D` becomes `0x0009` with `retryAfterSec` 3600 (a client shows the limit text when `retryAfterSec` is 600 or more); `0x000E` becomes a silent drop.
 - **Logging is counts only.** A relay or host records outcome counts (`sent`, `rate`, `bad`, `cap`, `away`, `stale`) per match and slot, never the text or its length.
 
+### 4b. Online lobby (`0x24`-`0x27`)
+
+Client codec: `src/game/net/ws/lobby-protocol.ts` (layouts match the relay codec at tag `relay-v1.2.0`). Capability-gated: WELCOME `caps` bit 1 (value 2) is set only when the relay's lobby is on; `PROTOCOL_VERSION` stays 3. With the lobby off, `0x24`-`0x27` are `0x0001` bad-frame and the socket closes (4001).
+
+- **Open.** `ROOM_OPEN` makes a public room and is answered by `ROOM_CREATED` as `0x20` is; the host is slot 0. A frame length other than `6 + nameLen`, or `nameLen` outside 1 to 16, closes with 4001. A bad name text (empty, all blank, bad UTF-8, controls) is a tagged `0x0001` ERROR, `detail 0x2600`, link stays up. About 200 public rooms at once; over it `0x0008`.
+- **List.** `LOBBY_LIST` is answered by `LOBBY_ROWS` (same `simVersion` and `flags`, newest first, at most 20, no paging). Limited to 1 per 2 s per connection: `0x0009` rate-limited with `retryAfterSec`, no close. Clients poll no faster than every 5 s.
+- **Join.** `ROOM_JOIN` with a row's code, unchanged.
+- **Leave.** `ROOM_LEAVE` by the host closes its open room (no reply); with no open room the answer is `0x0006` no-room, link stays up.
+- **Chat** is the existing `0x70` (4a).
+
+### 4c. Rematch (`0x28`-`0x29`)
+
+Client codec: `src/game/net/ws/rematch-protocol.ts`; wiring: `RematchWire` in `src/game/app/online-rematch.ts`. Capability-gated: WELCOME `caps` bit 2 (value 4); `PROTOCOL_VERSION` stays 3. Cap clear means the feature is off in the client; with it off the relay closes 4001 on `0x28`, so a client never sends it then.
+
+- **`0x28` REMATCH_OFFER** (client to server, 2 bytes): `type`, `offer u8` (1 offer, 0 withdraw). Any other value is a bad-frame close 4001.
+- **`0x29` REMATCH_NOTICE** (server to client, 2 bytes): `type`, `event u8`: 0 peer offered, 1 peer withdrew, 2 peer left. There is no notice 3: the client's own 15 s offer and 5 s pairing timeouts end an offer client-side.
+- **`0x000F` no-rematch**: untagged ERROR (detail 0, link stays up): the connection is not paired with an ended match any more (never played, over 60 s since the match ended, or someone left the pair). A late offer gets it; the client ends the offer and queues normally.
+- **Pair lifetime.** Under 60 s after the match ends; a socket close ends it at once (the peer gets notice 2), no grace.
+- **Start.** When both offers stand the relay starts the match immediately: a new `matchId`, MATCH_START to both (handled as a normal match start), slot 0 is whoever offered first. Nothing else is sent. If an accepted offer races the peer queueing, the rematch wins and the peer's queue frame gets `0x0005` busy. Chat lines carrying the old `matchId` after both rematched are dropped silently.
+- **Limit.** 1 REMATCH_OFFER per second per connection (`0x0009`, link stays up); a withdraw inside that second is refused too.
+
 ## 5. Error codes (`0x7F` and the HTTP body)
 
 | Code | Name | Meaning / client action |
@@ -158,16 +183,17 @@ Layout (both directions): `0x70 | matchId u8 | chatSeq u8 | n u8 | n bytes`, `n`
 | `0x0002` | too-big | Over the frame's max (CHAT: over 124 bytes or `n` over 120). Close. |
 | `0x0003` | version-mismatch | Protocol version differs; `detail` = server version. "Reload to update", no retry. |
 | `0x0004` | ticket-invalid | Ticket unknown, used or older than 60 s. **HTTP only** (for example a 401 from `/ticket` or `/session`); never sent in answer to a handshake (a denied connect shows the browser only 1006). The client's rule is the retry-once above. |
-| `0x0005` | busy | Already queued or in a room (as `rooms.ts` `busy` [fact]), or the queue is full (cap 2000 [choice]). The client emits an `error` event and the link stays up. |
+| `0x0005` | busy | Already queued or in a room (as `constants.ts` `busy` [fact]), or the queue is full (cap 2000 [choice]). The client emits an `error` event and the link stays up. |
 | `0x0006` | no-room | Code unknown or expired. |
 | `0x0007` | full | Room already has two players. |
-| `0x0008` | full-house | Server at its room cap (`full-house` in `rooms.ts` [fact]). Retry later. |
+| `0x0008` | full-house | Server at its room cap (`fullHouse` in `constants.ts` [fact]). Retry later. |
 | `0x0009` | rate-limited | Too many connects or frames; `retryAfterSec` set. Tagged (`detail` `0x70xx`): too many chat lines, no close. |
 | `0x000A` | sim-mismatch | The two clients run different `SIM_VERSION`. |
 | `0x000B` | resting | **Kill switch.** The game's online service is switched off ("the game is resting"). `retryAfterSec` is when to look again (0 = unknown, use 1 hour). The client shows a friendly message, hides Quick match and Rooms until then, and never retries sooner. At connect time it is announced **only** as HTTP 503 from `/session` and `/ticket` (so no socket is opened), never as a handshake answer. As a frame it appears only if the switch flips while connected (the server then closes after the current match ends or after 60 s [choice]; the host may override the 60 s with an immediate cut, which is not a wire change). On that frame the client stops and does not reconnect. |
 | `0x000C` | internal | Server fault. Retry with backoff (1 s, 2 s, 4 s, max 30 s [choice]). |
 | `0x000D` | chat-limit | Tagged chat ERROR only (`detail` `0x70xx`): the sender's 100-line cap for this match is used up. No close. [choice] |
 | `0x000E` | chat-undelivered | Tagged chat ERROR only: the peer is away (grace, gone, left or rematched), the line was not delivered. No close. [choice] |
+| `0x000F` | no-rematch | Untagged ERROR (detail 0, no close): the connection is not paired with an ended match any more (section 4c). The client ends the rematch offer and queues normally. [choice] |
 
 **The ERROR frame is the authority; the close code after it is advisory.** The relay sends close code 4000 + the low byte of the error code (for example 4003, 4011) when it can, but API Gateway's DeleteConnection takes no close code, so a host cannot always send it. A client acts on the ERROR frame it received and must not depend on a particular close code (or any code) following it. The close code is only a fallback hint when the socket ended with no ERROR frame. Normal end: 1000. **Exception:** an ERROR whose `detail` high byte is `0x70` (a chat line refused, section 4a) never closes the socket.
 
@@ -263,7 +289,7 @@ Each input is a 4-byte u32 (section 4), so `batchEvery = 3` still fits 64 inputs
 9. **Kill switch scope.** `resting` stops new sessions immediately; whether in-progress matches are allowed to finish is a policy choice (above: after the match or 60 s).
 10. **Region and CORS.** Cross-origin HTTPS from the Pages origin and the itch.io origin; both origins must be allowed, and the itch build needs the same base URL baked in.
 11. **WebRTC removal.** Done: WebRTC is removed and the `Transport` seam (`send`/`receive`) has one adapter, `WebSocketTransport`, which wraps and unwraps the
-    `0x40` frame (adding and checking `seq`); the control side (`SETUP`, rematch) carries setup and rematch.
+    `0x40` frame (adding and checking `seq`); the control side (`SETUP`) carries the setup handshake; rematch has its own frames (4c).
 
 
 ## Relay decisions the client follows (WP-ONLINE-FIX-CLIENT)

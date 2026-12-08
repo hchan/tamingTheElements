@@ -2,6 +2,7 @@
 // generous (SwiftShader is software rendering, CI machines are shared) so these catch only order-of-magnitude regressions.
 import { expect, test } from '@playwright/test';
 import { bestWindow } from './support/frame-stats';
+import { waitFor } from './support/wait';
 
 const READY = 'window.__TTE__ && window.__TTE__.ready === true';
 const ARENA_READY = `window.__TTE__ && window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena`;
@@ -41,7 +42,7 @@ const FRAME_PROBE = (frames: number, budgetMs: number): string => `new Promise((
         avgMs: deltas.length ? deltas.reduce((a, b) => a + b, 0) / deltas.length : ${String(budgetMs)},
         p95Ms: sorted[Math.floor(sorted.length * 0.95)] ?? ${String(budgetMs)},
         maxMs: sorted[sorted.length - 1] ?? ${String(budgetMs)},
-        longFrames: deltas.filter((d) => d > 100).length,
+        longFrames: deltas.filter((d) => d > 250).length,
         longTasks,
       });
     }
@@ -52,7 +53,7 @@ const FRAME_PROBE = (frames: number, budgetMs: number): string => `new Promise((
 test('stepped battle frame time under SwiftShader stays within a very generous bound', async ({ page }, testInfo) => {
   await page.goto('/?ff=arenaDemo&manual=1');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitFor(page, 'demo arena scene is up', ARENA_READY);
   // Warm up shader compilation and texture upload so they do not count as frame time.
   await page.evaluate(`window.__TTE__.arena.step(30)`);
 
@@ -70,6 +71,9 @@ test('stepped battle frame time under SwiftShader stays within a very generous b
 
   // A healthy software-rendered window is ~17-20 ms per frame. The best window failing means frames take ~a quarter second
   // on average in every window, bursts or not (the renderer or sim is broken), not ordinary CI slowness.
+  // A long frame is one over 250 ms (the bound above). The cutoff was 100 ms, but a loaded PC (load ~20) makes ordinary SwiftShader
+  // frames ~80-120 ms (measured 2026-11-29: best windows avg 80-121 ms, 22-48 of 67-98 frames over 100 ms), so half the frames
+  // were "long" without anything being broken.
   expect(stats.avgMs).toBeLessThan(250);
   expect(stats.frames).toBeGreaterThan(0);
   expect(stats.longFrames).toBeLessThan(stats.frames / 2);
@@ -80,7 +84,7 @@ test('menu loads without Phaser: time to interactive and transferred bytes', asy
   page.on('response', (r) => urls.push(r.url()));
 
   await page.goto('/');
-  await page.waitForFunction(READY);
+  await waitFor(page, 'test hook ready', READY);
   await page.locator('#menu').waitFor({ state: 'visible' });
 
   const timing = await page.evaluate<{ tti: number; transferred: number; resources: string[] }>(`(() => {

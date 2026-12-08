@@ -73,7 +73,7 @@ export const ELEMENT_HITS = 2;
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   { id: 'attack', scene: 'fire', title: 'Lesson 1: Attack', prompt: 'Hit the training foe with the highlighted attack: face it and press the key or button.', target: { kind: 'ability', which: 'secondary' } },
   { id: 'ability', scene: 'fire', title: 'Lesson 2: Abilities', prompt: 'Use a different attack and land it too. Walk up close to the foe and use Melee (H); the ring shows how far it reaches.', target: null, reachRing: { kind: 'melee', radiusPx: MELEE_REACH_PX } },
-  { id: 'super', scene: 'fire', title: 'Lesson 3: Super', prompt: 'Landing hits fills the Super bar. When the Super slot lights up, press it.', target: { kind: 'super' } },
+  { id: 'super', scene: 'fire', title: 'Lesson 3: Super', prompt: 'Landing hits fill the Super bar. When the Super slot lights up, press it.', target: { kind: 'super' } },
   { id: 'element', scene: 'fire', title: 'Lesson 4: Elements', prompt: `Your hero is fire and the foe is air. ${ELEMENT_LINE} Land two hits.`, target: null },
   { id: 'weather', scene: 'fire', title: 'Lesson 5: Weather', prompt: 'Casting attacks fills the Weather bar. When the Weather slot lights up, press it: the sky changes for a while and favours one element.', target: { kind: 'weather' } },
   { id: 'cleanse', scene: 'fire', title: 'Lesson 6: Cleanse', prompt: 'Cleanse removes slows, roots and other debuffs from you, and it has its own cooldown. Press the highlighted Cleanse slot.', target: { kind: 'cleanse' } },

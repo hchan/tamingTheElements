@@ -1,6 +1,6 @@
 import { LEGACY_CHARACTERS } from '../data/characters';
 import { GARRISON_MAX_SIZE } from '../data/chapters';
-import type { SaveV1 } from './v1';
+import type { SaveV2 } from './v2';
 
 /** Bounds for values a hand-edited or hostile save file could otherwise use to hang or break the game. */
 export const SAVE_LIMITS = {
@@ -39,7 +39,7 @@ export type SaveCheck = { ok: true } | { ok: false; issues: string[] };
  * Semantic checks on a schema-valid save: known characters, value ranges, array lengths. Never throws
  * for a schema-valid save; it does not change the on-disk format.
  */
-export function checkSave(save: SaveV1): SaveCheck {
+export function checkSave(save: SaveV2): SaveCheck {
   const issues: string[] = [];
   const range = (name: string, v: number, lo: number, hi: number): void => {
     if (!(v >= lo && v <= hi)) issues.push(`${name} ${String(v)} is outside ${String(lo)} to ${String(hi)}`);

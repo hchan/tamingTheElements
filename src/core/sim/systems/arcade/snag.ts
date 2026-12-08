@@ -1,10 +1,10 @@
-import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, SnagEvent } from '../../../data/arcade';
+import { SNAG_IMMUNE_TICKS, SNAG_REFUSE_STUN_TICKS, SNAG_ROOT_TICKS, SnagEvent } from '../../../data/arcade';
 import { SIZE_ONE, sizeOfDef, sizeRootPm } from '../../../data/size';
 import { isArcade, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
 import { ARCADE_E, ArcadeE, EntityFlag, EntityKind, MAX_ENTITIES, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
-import { isGuarding } from './stun';
+import { isGuarding, isStunned, stunImmune } from './stun';
 
 /**
  * Snag (FUN-DESIGN 2.20, WP-snag): the rope throw's root. `rootUntil` is the game tick the root ends (0: none) and
@@ -18,7 +18,8 @@ export function isRooted(s: SimState, id: number): boolean {
 }
 
 /**
- * A Snag box touched `victim` (once per throw): a guarding victim wastes it (`snag` guarded), a rooted or immune one
+ * A Snag box touched `victim` (once per throw): a guarding victim wastes it (`snag` guarded), so does one whose combo stun budget is
+ * above SNAG_REFUSE_STUN_TICKS while stunned or in the STUN_IMMUNE_TICKS after (SIM_VERSION 124), a rooted or immune one
  * ignores it (no chaining, no refresh), else it is rooted SNAG_ROOT_TICKS (`snag` rooted), scaled down by the victim's size (data/size.ts).
  */
 export function snagHit(world: SimWorld, sink: EventSink, source: number, victim: number): void {
@@ -26,6 +27,10 @@ export function snagHit(world: SimWorld, sink: EventSink, source: number, victim
   const e = victim * ARCADE_E;
   const g = now(s);
   if (isGuarding(s, victim)) {
+    sink.emit(source, SimEventKind.snag, { id: victim, reason: SnagEvent.guarded });
+    return;
+  }
+  if ((isStunned(s, victim) || stunImmune(s, victim)) && Math.abs(s.arcade[e + ArcadeE.comboStunTotal] ?? 0) > SNAG_REFUSE_STUN_TICKS) {
     sink.emit(source, SimEventKind.snag, { id: victim, reason: SnagEvent.guarded });
     return;
   }

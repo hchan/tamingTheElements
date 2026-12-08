@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import type Phaser from 'phaser';
+import { HudNumbers } from './hud-numbers';
+import { ArcadeHudModel, NUMBER_MERGE_MS, NUMBER_MS, NUMBER_SLOTS, POP_RECTS_KEY, type HudRect } from './arcade-hud';
+import type { HudFlags } from './hud-ctx';
+
+const FRAME: HudRect = { x: 0, y: 0, w: 1280, h: 720 };
+const NO_HITS = [0, 0];
+
+/** A text stub: setters return the stub; the box size follows the font size and the label length. */
+function fakeText() {
+  const t = {
+    x: 0, y: 0, alpha: 1, visible: true, originX: 0, originY: 0, text: '', size: 24, restyled: 0,
+    get displayWidth() { return Math.max(1, t.text.length) * t.size * 0.6; },
+    get displayHeight() { return t.size * 1.2; },
+    setDepth() { return t; },
+    setFontFamily() { return t; },
+    setColor() { return t; },
+    setStroke() { return t; },
+    setShadow() { return t; },
+    setFontSize(s: number) { t.size = s; return t; },
+    setText(s: string) { t.text = s; t.restyled++; return t; },
+    setOrigin(x: number, y: number = x) { t.originX = x; t.originY = y; return t; },
+    setPosition(x: number, y: number) { t.x = x; t.y = y; return t; },
+    setAlpha(a: number) { t.alpha = a; return t; },
+    setVisible(v: boolean) { t.visible = v; return t; },
+    destroy() { /* no-op */ },
+  };
+  return t;
+}
+
+function setup() {
+  const made: ReturnType<typeof fakeText>[] = [];
+  const store = new Map<string, unknown>();
+  const scene = {
+    add: { text: () => { const t = fakeText(); made.push(t); return t; } },
+    registry: { get: (k: string) => store.get(k), set: (k: string, v: unknown) => store.set(k, v) },
+    scale: { width: 1280, height: 720 },
+  } as unknown as Phaser.Scene;
+  const flags = { highContrast: false, reduceMotion: false } as HudFlags;
+  return { made, store, hud: new HudNumbers(scene, flags), model: new ArcadeHudModel() };
+}
+
+const frame = (h: HudNumbers, m: ArcadeHudModel): void => {
+  h.collectObstacles(undefined, FRAME);
+  h.draw(m, undefined, FRAME, 1, []);
+};
+
+const overlaps = (p: HudRect, q: HudRect): boolean => p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
+
+describe('HudNumbers pops', () => {
+  it('draws exactly one text per hit event', () => {
+    const { hud, model, made } = setup();
+    model.spawn(600, 300, 7, false, false);
+    frame(hud, model);
+    expect(made).toHaveLength(1);
+    expect(made[0]?.text).toBe('7');
+    expect(hud.boxes()).toHaveLength(1);
+  });
+
+  it('does not restyle or add a second pop while the same hit lives on', () => {
+    const { hud, model, made } = setup();
+    model.spawn(600, 300, 7, false, false);
+    frame(hud, model);
+    for (let i = 0; i < 10; i++) {
+      model.update(20, NO_HITS, NO_HITS);
+      frame(hud, model);
+    }
+    expect(made).toHaveLength(1);
+    expect(made[0]?.restyled).toBe(1);
+    expect(hud.boxes()).toHaveLength(1);
+  });
+
+  it('leaves no stale pop after the number expires', () => {
+    const { hud, model, made } = setup();
+    model.spawn(600, 300, 7, false, false);
+    frame(hud, model);
+    model.update(NUMBER_MS + 1, NO_HITS, NO_HITS);
+    frame(hud, model);
+    expect(hud.boxes()).toHaveLength(0);
+    expect(made.filter((t) => t.visible)).toHaveLength(0);
+  });
+
+  it('merges a same-spot hit inside the merge window into one pop with the summed label', () => {
+    const { hud, model, made } = setup();
+    model.spawn(600, 300, 3, false, false);
+    frame(hud, model);
+    model.update(NUMBER_MERGE_MS / 2, NO_HITS, NO_HITS);
+    model.spawn(610, 295, 4, false, false);
+    frame(hud, model);
+    expect(hud.boxes()).toHaveLength(1);
+    expect(made.filter((t) => t.visible).map((t) => t.text)).toEqual(['7']);
+  });
+
+  it('restyles a pooled text when a later hit takes its slot (new serial, new label)', () => {
+    const { hud, model, made } = setup();
+    model.spawn(600, 300, 3, false, false);
+    frame(hud, model);
+    model.update(NUMBER_MS + 1, NO_HITS, NO_HITS);
+    frame(hud, model);
+    for (let i = 0; i < NUMBER_SLOTS; i++) {
+      model.spawn(40 + i * 75, 300, 9, false, false);
+      model.update(1, NO_HITS, NO_HITS);
+    }
+    frame(hud, model);
+    expect(made.every((t) => !t.visible || t.text === '9')).toBe(true);
+  });
+
+  // clearOfPops used to ping-pong between two obstacles whose gap is narrower than the number; it now lifts above them.
+  it('keeps simultaneous multi-hit pops from overlapping each other', () => {
+    const { hud, model } = setup();
+    // Same spot, different kinds (plain, scaled, counter): none merge, so all are placed clear of each other.
+    model.spawn(640, 360, 3, false, false);
+    model.spawn(640, 360, 38, true, false);
+    model.spawn(640, 360, 8, false, true);
+    model.update(NUMBER_MERGE_MS + 20, NO_HITS, NO_HITS);
+    model.spawn(640, 360, 5, false, false);
+    frame(hud, model);
+    const boxes = hud.boxes();
+    expect(boxes.length).toBe(4);
+    for (let a = 0; a < boxes.length; a++) {
+      for (let b = a + 1; b < boxes.length; b++) {
+        const p = boxes[a];
+        const q = boxes[b];
+        if (p && q) expect(overlaps(p, q), `pop ${String(a)} vs ${String(b)}`).toBe(false);
+      }
+    }
+  });
+
+  it('keeps a number clear of a live white pop', () => {
+    const { hud, model, store } = setup();
+    model.spawn(640, 360, 7, false, false);
+    const pop: HudRect = { x: 560, y: 280, w: 160, h: 100 };
+    store.set(POP_RECTS_KEY, [pop]);
+    hud.collectObstacles(FRAME, FRAME);
+    hud.draw(model, FRAME, FRAME, 1, []);
+    expect(hud.popBoxes()).toHaveLength(1);
+    const b = hud.boxes()[0];
+    expect(b?.w).toBeGreaterThan(0);
+    if (b) expect(overlaps(b, pop)).toBe(false);
+  });
+
+  it('keeps a lifted number inside the HUD frame when pops stack to the top', () => {
+    const { hud, model, store } = setup();
+    model.spawn(640, 300, 7, false, false);
+    // A full-width wall of pops from the top of the frame to near the bottom: no side fits, so the number is lifted.
+    const wall: HudRect[] = [];
+    for (let y = 0; y < 700; y += 60) wall.push({ x: 0, y, w: 1280, h: 50 });
+    store.set(POP_RECTS_KEY, wall);
+    for (let i = 0; i < 3; i++) {
+      hud.collectObstacles(FRAME, FRAME);
+      hud.draw(model, FRAME, FRAME, 1, []);
+    }
+    const b = hud.boxes()[0];
+    expect(b?.h).toBeGreaterThan(0);
+    if (b) {
+      expect(b.y).toBeGreaterThanOrEqual(FRAME.y);
+      expect(b.y + b.h).toBeLessThanOrEqual(FRAME.y + FRAME.h);
+    }
+  });
+});

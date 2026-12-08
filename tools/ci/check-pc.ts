@@ -1,0 +1,147 @@
+/**
+ * `pnpm check:pc [--base <ref>]`: the builder check burst on the PC unit lane, so ten builders do not load the Mac.
+ * Changed files (vs base, default main, plus untracked) -> `tsc -b`, eslint of the changed files, `vitest related --run`,
+ * all run on the PC as one job through the existing job server client (pc-gate.ts realQueue, `cpu-unit` lane); the
+ * working tree is snapshotted (committed or not) by pc-snapshot.ts. Prints the first failing file:line from the job log.
+ * No Mac fallback: a PC that cannot run it exits 94/95 (not a verdict); a red is exit 1. Never reads or prints a host or key.
+ */
+import { changedFiles, parseBase } from './changed-files';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { newId } from './e2e-route-remote';
+import { classifyInfraFailure, infraFailureLine } from './infra-failure';
+import { realQueue, type GateQueue } from './pc-gate';
+import { NOT_RUN_RCS } from './pc-gate-logic';
+import { renderJob, shellQuote, type JobSpec } from './pc-job';
+import { planSource } from './pc-snapshot';
+import { remoteConfigured, repoRoot, PC_WAIT_MS, UNIT_LANE } from './gate-pc';
+import { isDocsOnly } from './gate-docs-only';
+import { redact } from './redact';
+
+const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
+const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+
+/** Pure: the one bash line the PC job runs. Every step runs (so one log shows all reds); the exit is 1 if any failed. */
+export function buildCheckCommand(changed: readonly string[], exists: (p: string) => boolean = existsSync): string {
+  const live = changed.filter((p) => exists(p));
+  const q = (xs: readonly string[]): string => xs.map(shellQuote).join(' ');
+  const pnpm = 'corepack pnpm exec';
+  const steps = ['corepack pnpm typecheck']; // the command merge:queue runs
+  const lint = live.filter((p) => LINTABLE.test(p));
+  if (lint.length) steps.push(`${pnpm} eslint ${q(lint)}`);
+  const tests = live.filter((p) => TESTABLE.test(p));
+  if (tests.length) steps.push(`${pnpm} vitest related --run --passWithNoTests ${q(tests)}`);
+  const script = ['rc=0', ...steps.map((s) => `${s} || rc=1`), 'exit $rc'].join('; ');
+  return `env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 bash -c ${shellQuote(script)}`;
+}
+
+/** Pure: first failing `file:line` in tsc, eslint (stylish) or vitest output; a failing test file without a line is returned bare. */
+export function firstFailure(log: string): string | null {
+  const lines = log.split('\n').map((l) => l.replace(ANSI, ''));
+  let eslintFile: string | null = null;
+  let bare: string | null = null;
+  for (const l of lines) {
+    const ts = /^(\S[^()]*)\((\d+),(\d+)\): error TS\d+/.exec(l);
+    if (ts) return `${ts[1] as string}:${ts[2] as string}`;
+    if (/^\/?[\w./@-]+\.(?:[cm]?[jt]sx?)$/.test(l.trim()) && !l.startsWith(' ')) { eslintFile = l.trim(); continue; }
+    const es = /^\s+(\d+):\d+\s+error\s/.exec(l);
+    if (es && eslintFile) return `${eslintFile}:${es[1] as string}`;
+    const at = /(?:❯|at)\s+(?:.*\()?((?:src|tests|tools)\/[\w./-]+\.[cm]?[jt]sx?):(\d+):\d+/.exec(l);
+    if (at) return `${at[1] as string}:${at[2] as string}`;
+    const fail = /^\s*(?:FAIL|×)\s+(?:\|[^|]+\|\s+)?((?:src|tests|tools)\/\S+\.[cm]?[jt]sx?)/.exec(l);
+    if (fail && !bare) bare = fail[1] as string;
+  }
+  return bare;
+}
+
+export interface CheckDeps {
+  queue: GateQueue;
+  /** Writes job.sh, start.sh and meta.json for the snapshot into jobDir. */
+  prepare: (id: string, jobDir: string, command: string) => void;
+  changed: () => string[];
+  dir: string;
+  newId: () => string;
+  out: (s: string) => void;
+  now?: () => number;
+}
+
+/** 0 green, 1 red (first failure printed), 94 PC not usable or job not run. */
+export async function runCheckPc(d: CheckDeps): Promise<number> {
+  const out = (s: string): void => d.out(`${s}\n`);
+  const changed = d.changed();
+  if (isDocsOnly(changed)) { out('check:pc: docs-only diff; nothing to run on the PC'); return 0; }
+  const command = buildCheckCommand(changed);
+  if (!(await d.queue.ready())) { out('check:pc: PC or job server not usable (not a verdict; no Mac fallback)'); return 94; }
+  const id = d.newId();
+  const jobDir = join(d.dir, 'check-pc', id, 'job');
+  mkdirSync(jobDir, { recursive: true });
+  let rawId: string;
+  try {
+    d.prepare(id, jobDir, command);
+    rawId = await d.queue.submit(id, jobDir);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    out(`check:pc: submit failed: ${redact(msg)}`);
+    const sigSubmit = classifyInfraFailure(msg);
+    if (sigSubmit) out(infraFailureLine(sigSubmit));
+    return 94;
+  } finally {
+    rmSync(jobDir, { recursive: true, force: true });
+  }
+  out(`check:pc: submitted ${rawId} (tsc, eslint of changed files, vitest related; working tree snapshot)`);
+  const now = d.now ?? Date.now;
+  const t0 = now();
+  for (;;) {
+    let rc: number | undefined;
+    try { rc = await d.queue.poll(rawId); } catch (e) { out(`check:pc: lost the PC: ${redact(e instanceof Error ? e.message : String(e))}`); return 94; }
+    if (rc !== undefined) {
+      if (NOT_RUN_RCS.includes(rc) || rc === 95) { out(`check:pc ran on: nowhere (PC job not run, exit ${String(rc)})`); return 94; }
+      const dest = join(d.dir, 'check-pc', id, 'out');
+      let log = '';
+      try {
+        await d.queue.fetch(rawId, dest);
+        const lg = join(dest, 'output.log');
+        if (existsSync(lg)) log = readFileSync(lg, 'utf8');
+      } catch (e) { out(`check:pc: could not fetch the log: ${redact(e instanceof Error ? e.message : String(e))}`); }
+      out(`check:pc ran on: PC (job ${rawId}, cpu-unit lane) -> exit ${String(rc)}`);
+      if (rc === 0) return 0;
+      const sig = classifyInfraFailure(log);
+      if (sig) out(infraFailureLine(sig));
+      const first = firstFailure(log);
+      out(first ? `check:pc FIRST FAILURE: ${first}` : 'check:pc FAIL: no file:line found; see the log tail below');
+      if (!first) out(redact(log.split('\n').slice(-40).join('\n')));
+      return 1;
+    }
+    if (now() - t0 > PC_WAIT_MS) { await d.queue.cancel(rawId).catch(() => undefined); out('check:pc: PC job over 60 min, cancelled'); return 94; }
+  }
+}
+
+export { changedFiles, parseBase };
+
+async function main(): Promise<number> {
+  const repo = repoRoot();
+  if (!remoteConfigured(repo)) { process.stdout.write('check:pc: no PC remote configured (git config tte.remote); use check:builder\n'); return 94; }
+  const base = parseBase(process.argv.slice(2));
+  const deps: CheckDeps = {
+    queue: realQueue(process.env, repo, UNIT_LANE),
+    changed: () => changedFiles(base),
+    dir: join(repo, '.scratch'),
+    newId: () => newId('unit'),
+    out: (s) => process.stdout.write(redact(s)),
+    prepare: (id, jobDir, command) => {
+      const source = planSource(repo, id, { outDir: jobDir });
+      const spec: JobSpec = {
+        id, lane: 'unit', kind: 'gate', ...(source.tree ? { tree: source.tree } : {}), checkCommand: command, command: [], env: {}, fetch: [], preflight: false,
+        source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
+      };
+      const { jobSh, startSh } = renderJob(spec);
+      writeFileSync(join(jobDir, 'job.sh'), jobSh, { mode: 0o755 });
+      writeFileSync(join(jobDir, 'start.sh'), startSh, { mode: 0o755 });
+      writeFileSync(join(jobDir, 'meta.json'), `${JSON.stringify({ id, lane: 'unit', sha: source.sha, bytes: source.bytes, kind: 'gate' })}\n`);
+    },
+  };
+  return runCheckPc(deps);
+}
+
+if (process.argv[1]?.endsWith('check-pc.ts')) void main().then((c) => process.exit(c));

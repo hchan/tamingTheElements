@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LEGACY_CHARACTERS, migrate, type SaveV1 } from '@core/menu-index';
+import { LEGACY_CHARACTERS, migrate, type SaveV2 } from '@core/menu-index';
 import { SAVE_KEY, createMemoryStorage } from '../../game/platform/storage/save-store';
 import { createLocalSaveStore } from '../../game/platform/storage/local-save-store';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { gameMasterScreen } from './game-master';
 import type { Screen } from './screen';
 
-const SAVE: SaveV1 = {
-  schemaVersion: 1,
+const SAVE: SaveV2 = {
+  schemaVersion: 2,
   savedAt: 1,
   chapter: 1,
   garrisonSortOrder: 1,
@@ -17,6 +17,8 @@ const SAVE: SaveV1 = {
   garrison: [
     { id: 'g1', experience: 3, characterName: 'Fiara', createdTime: 1, lastModifiedTime: 1 },
   ],
+  ladder: { season: "", rating: 1500, wins: 0, losses: 0 },
+  tourClears: 0,
 };
 
 let current: { screen: Screen; host: HTMLElement } | null = null;
@@ -26,7 +28,7 @@ afterEach(() => {
   current = null;
 });
 
-function mount(initial: SaveV1 | null, wrap?: (s: SaveStore) => SaveStore) {
+function mount(initial: SaveV2 | null, wrap?: (s: SaveStore) => SaveStore) {
   const storage = createMemoryStorage(
     initial === null ? {} : { [SAVE_KEY]: JSON.stringify(initial) },
   );
@@ -46,9 +48,9 @@ function mount(initial: SaveV1 | null, wrap?: (s: SaveStore) => SaveStore) {
     if (b === undefined) throw new Error(`no button ${label}`);
     return b;
   };
-  const stored = (): SaveV1 | null => {
+  const stored = (): SaveV2 | null => {
     const t = storage.getItem(SAVE_KEY);
-    return t === null ? null : (JSON.parse(t) as SaveV1);
+    return t === null ? null : (JSON.parse(t) as SaveV2);
   };
   return { host, area, status, button, stored, storage };
 }
@@ -59,7 +61,7 @@ describe('game master screen in the DOM', () => {
     await vi.waitFor(() => {
       expect(m.area.value).not.toBe('');
     });
-    expect((JSON.parse(m.area.value) as SaveV1).garrison[0]?.characterName).toBe('Fiara');
+    expect((JSON.parse(m.area.value) as SaveV2).garrison[0]?.characterName).toBe('Fiara');
     expect(m.area.getAttribute('aria-label')).toBe('Save JSON');
     expect(m.host.querySelector('h1')?.textContent).toBe('Game Master');
     expect(m.host.querySelector('a.menuButton')?.getAttribute('href')).toBe('#main');
@@ -71,7 +73,7 @@ describe('game master screen in the DOM', () => {
     await vi.waitFor(() => {
       expect(m.area.value).not.toBe('');
     });
-    const shown = JSON.parse(m.area.value) as SaveV1;
+    const shown = JSON.parse(m.area.value) as SaveV2;
     expect([shown.chapter, shown.garrison]).toEqual([0, []]);
   });
 
@@ -89,7 +91,7 @@ describe('game master screen in the DOM', () => {
     }));
     m.button('Chapter 3').click();
     const preset = m.area.value;
-    expect((JSON.parse(preset) as SaveV1).chapter).toBe(3);
+    expect((JSON.parse(preset) as SaveV2).chapter).toBe(3);
     release();
     await vi.waitFor(() => {
       expect(m.status.textContent).toBe('Chapter 3 preset written.');
@@ -178,7 +180,7 @@ describe('game master screen in the DOM', () => {
       const written = m.stored();
       expect(written?.chapter).toBe(chapter);
       expect(migrate(JSON.parse(m.area.value)).ok).toBe(true);
-      expect((JSON.parse(m.area.value) as SaveV1).chapter).toBe(chapter);
+      expect((JSON.parse(m.area.value) as SaveV2).chapter).toBe(chapter);
       m.status.textContent = '';
     }
     expect(m.stored()?.garrison).toHaveLength(LEGACY_CHARACTERS.length);
@@ -205,5 +207,28 @@ describe('game master screen in the DOM', () => {
     expect(m.area.value).toBe('');
     current?.screen.unmount();
     expect(m.host.querySelector('.menuPage')).toBeNull();
+  });
+});
+
+describe('game master editor focus race', () => {
+  it('a first read that resolves after focus and before input does not overwrite the editor', async () => {
+    let release: (() => void) | null = null;
+    const m = mount(SAVE, (s) => ({
+      ...s,
+      exportJson: async () => {
+        await new Promise<void>((r) => {
+          release = r;
+        });
+        return s.exportJson();
+      },
+    }));
+    // Like Playwright fill(): focus, then (after the read lands) insert.
+    m.area.dispatchEvent(new Event('focus'));
+    (release as (() => void) | null)?.();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(m.area.value).toBe('');
+    m.area.value = '{"typed":1}';
+    m.area.dispatchEvent(new Event('input'));
+    expect(m.area.value).toBe('{"typed":1}');
   });
 });

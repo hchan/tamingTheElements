@@ -1,0 +1,92 @@
+/* Open games list under Online: a dark card like the hero picker, one row per game. */
+#menu .onlineLobby {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0.8em 0;
+  padding: 0.6em 1em;
+  border-radius: 8px;
+  background: rgba(10, 10, 30, 0.82);
+  color: #fff;
+}
+#menu .onlineLobby .onlineLobbyHeading {
+  margin: 0 0 0.4em;
+  font-size: 1.1em;
+}
+#menu .onlineLobby .onlineLobbyList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 55vh;
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+}
+#menu .onlineLobby .onlineLobbyRow {
+  scroll-snap-align: start;
+}
+#menu .onlineLobby .onlineLobbyRow + .onlineLobbyRow {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+#menu .onlineLobby .onlineLobbyJoining {
+  background: rgba(255, 255, 255, 0.08);
+}
+#menu .onlineLobby .onlineLobbyJoin:disabled {
+  opacity: 0.5;
+}
+#menu .onlineLobby .onlineLobbyRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.2em 0.8em;
+  min-height: 44px;
+  padding: 0.2em 0;
+}
+#menu .onlineLobby .onlineLobbyName {
+  flex: 1 1 8em;
+  min-width: 0;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+/* Narrow container: Join stays on the right of whichever line it lands on, never squeezed below the tap size. */
+#menu .onlineLobby .onlineLobbyJoin {
+  flex: 0 0 auto;
+  margin-left: auto;
+  max-width: 100%;
+}
+#menu .onlineLobby .onlineLobbyMeta,
+#menu .onlineLobby .onlineLobbyEmpty {
+  color: #ccc;
+}
+/* Aging row: faded, plus an "Old" label so the cue does not rest on colour alone. */
+#menu .onlineLobby .onlineLobbyOld .onlineLobbyName,
+#menu .onlineLobby .onlineLobbyOld .onlineLobbyMeta {
+  opacity: 0.55;
+}
+#menu .onlineLobby .onlineLobbyAge {
+  padding: 0 0.5em;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+  font-size: 0.8em;
+  color: #ccc;
+}
+#menu .onlineLobby .onlineLobbyNote {
+  margin: 0 0 0.4em;
+}
+#menu .onlineLobby [hidden] {
+  display: none;
+}
+/* A long list on a short window: drop the Find an opponent subline so the list and both buttons stay in view. */
+@media (max-height: 800px) {
+  #menu .onlineScreen:has(.onlineLobbyLong) button#quickFind::after {
+    content: none;
+  }
+}
+
+/* Share code of my own private game. */
+#menu .onlineLobby .onlineLobbyCode {
+  margin: 4px 0;
+  font-size: 1.4em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: left;
+}

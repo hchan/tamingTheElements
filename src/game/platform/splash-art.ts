@@ -8,9 +8,11 @@ export type SplashIndex = Readonly<Partial<Record<SplashSlot, Readonly<Partial<R
 export interface BackdropNode { readonly style: { setProperty(name: string, value: string): void }; readonly dataset: Record<string, string | undefined> }
 export type FetchLike = (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
-export const SPLASH_INDEX_PATH = 'assets/img/splash/splash.json';
+const SPLASH_INDEX_PATH = 'assets/img/splash/splash.json';
 export const TITLE_PATH = 'img/arena-art/splash.webp';
-const ELEMENTS: readonly string[] = ['fire', 'water', 'earth', 'air'];
+/** The four stage elements in fixed UI order; shared by Help, Versus and the guide (ui may import game/platform only). */
+export const STAGE_ELEMENT_LIST: readonly SplashElement[] = ['fire', 'water', 'earth', 'air'];
+const ELEMENTS: readonly string[] = STAGE_ELEMENT_LIST;
 
 export const arenaPath = (element: SplashElement): string => `img/arena-art/arena-${element}.webp`;
 

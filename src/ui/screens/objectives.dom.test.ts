@@ -1,44 +1,34 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { levelFromXp, newEmptyState, type SaveV1 } from '@core/menu-index';
-import type { Result, SaveStore } from '../../game/platform/storage/save-store';
-import { objectivesScreen, type ObjectivesDeps } from './objectives';
+import { levelFromXp, newEmptyState, type SaveV2 } from '@core/menu-index';
+import type { Result } from '../../game/platform/storage/save-store';
+import { CAPTURE_NOTICE_ID, objectivesScreen, type ObjectivesDeps } from './objectives';
+import { fakeStore, type FakeStore } from './settings-kit';
 
-const member = (xp: number): SaveV1['garrison'][number] => ({
+const member = (xp: number): SaveV2['garrison'][number] => ({
   id: 'a',
   experience: xp,
   characterName: 'Fiara',
 });
-const save = (chapter: number, xp: number): SaveV1 => ({
+const save = (chapter: number, xp: number): SaveV2 => ({
   ...newEmptyState(),
   chapter,
   garrison: [member(xp)],
 });
 
 /** A chapter-2 save whose three heroes sit at exactly level 10 (the chapter 2 objective). */
-function chapter2Met(): SaveV1 {
+function chapter2Met(): SaveV2 {
   let xp = 0;
   while (levelFromXp(xp) < 10) xp += 1;
   const garrison = ['a', 'b', 'c'].map((id) => ({ id, experience: xp, characterName: 'Fiara' }));
   return { ...newEmptyState(), chapter: 2, garrison };
 }
 
-function store(
-  initial: Result<SaveV1>,
-  saveResult: Result<SaveV1> | null = null,
-): SaveStore & { saved: SaveV1[] } {
-  const saved: SaveV1[] = [];
-  return {
-    saved,
-    load: () => Promise.resolve(initial),
-    save: (s) => {
-      saved.push(s);
-      return Promise.resolve(saveResult ?? { ok: true as const, value: s });
-    },
-    clear: () => Promise.resolve(),
-    exportJson: () => Promise.resolve({ ok: true as const, value: '{}' }),
-    importJson: () => Promise.reject(new Error('unused')),
-  };
+function store(initial: Result<SaveV2>, saveResult: Result<SaveV2> | null = null): FakeStore {
+  const s = fakeStore();
+  s.loadResult = initial;
+  s.saveResult = saveResult;
+  return s;
 }
 
 let host: HTMLElement | null = null;
@@ -79,7 +69,7 @@ describe('objectives screen in the DOM', () => {
       store: store({
         ok: false,
         error: { kind: 'storage', message: 'boom' },
-      } as unknown as Result<SaveV1>),
+      } as unknown as Result<SaveV2>),
       navigate: () => undefined,
       captureKey: () => 'C',
     });
@@ -103,11 +93,11 @@ describe('objectives screen in the DOM', () => {
     const h = await mount({ store: s, navigate, captureKey: () => 'Q' });
     advance(h)?.click();
     await vi.waitFor(() => {
-      expect(h.querySelector('#captureNotice')).not.toBeNull();
+      expect(h.querySelector(`#${CAPTURE_NOTICE_ID}`)).not.toBeNull();
     });
     expect(s.saved.map((x) => x.chapter)).toEqual([2]);
-    expect(h.querySelector('#captureNotice')?.textContent).toContain('Snag unlocked!');
-    expect(h.querySelector('#captureNotice')?.textContent).toContain('Press Q');
+    expect(h.querySelector(`#${CAPTURE_NOTICE_ID}`)?.textContent).toContain('Snag unlocked!');
+    expect(h.querySelector(`#${CAPTURE_NOTICE_ID}`)?.textContent).toContain('Press Q');
     expect(h.querySelector('#continueToGarrison')?.getAttribute('href')).toBe('#garrison');
     expect(h.querySelector('h1')?.textContent).toBe('Chapter 2 Objectives');
     expect(navigate).not.toHaveBeenCalled();
@@ -132,7 +122,7 @@ describe('objectives screen in the DOM', () => {
     const s = store({ ok: true, value: chapter2Met() }, {
       ok: false,
       error: { kind: 'storage', message: 'full' },
-    } as unknown as Result<SaveV1>);
+    } as unknown as Result<SaveV2>);
     const navigate = vi.fn();
     const h = await mount({ store: s, navigate, captureKey: () => 'C' });
     const btn = advance(h);
@@ -157,5 +147,21 @@ describe('objectives screen in the DOM', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(host.children).toHaveLength(0);
+  });
+
+  it('shows the cosmetic title earned from the chapter, and none before a game starts', async () => {
+    const h = await mount({
+      store: store({ ok: true, value: save(3, 0) }),
+      navigate: () => undefined,
+      captureKey: () => 'C',
+    });
+    expect(h.querySelector('#playerTitle')?.textContent).toBe('Title: Tide Caller');
+    h.remove();
+    const h2 = await mount({
+      store: store({ ok: true, value: newEmptyState() }),
+      navigate: () => undefined,
+      captureKey: () => 'C',
+    });
+    expect(h2.querySelector('#playerTitle')).toBeNull();
   });
 });

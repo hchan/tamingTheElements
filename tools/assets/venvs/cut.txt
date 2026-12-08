@@ -1,0 +1,4 @@
+-r base.txt
+opencv-python-headless==5.1.0.95
+rembg==2.0.88
+onnxruntime==1.32.0

@@ -11,7 +11,7 @@ import {
   renderAbilityDescription,
   scaledMaxHealth,
 } from '@core/menu-index';
-import type { AbilityDef, AbilityDefB, ChapterNumber, Element, GarrisonEntry, SaveV1 } from '@core/menu-index';
+import type { AbilityDef, AbilityDefB, ChapterNumber, Element, GarrisonEntry, SaveV2 } from '@core/menu-index';
 import { activeSaveStorage } from '../../game/platform/tester/session';
 import { el } from '../dom';
 import { avatarCss } from './garrison';
@@ -104,7 +104,7 @@ export function characterDetails(entry: Member, chapter: ChapterNumber): Charact
 }
 
 export interface CharacterDetailsDeps {
-  readonly load: () => SaveV1 | null;
+  readonly load: () => SaveV2 | null;
 }
 
 export function characterDetailsScreen(deps?: CharacterDetailsDeps): ScreenFactory {

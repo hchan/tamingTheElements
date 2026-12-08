@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { Script } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const claude = resolve(root, '.claude');
 
 const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
@@ -11,7 +11,7 @@ const PNPM_BUILTINS = new Set(['install', 'exec', 'run', 'add', 'pkg', 'dlx', 'i
 const MODELS = new Set(['opus', 'sonnet', 'haiku']);
 const READ_ONLY_TOOLS = new Set(['Read', 'Grep', 'Glob', 'Bash']);
 /** Agents that legitimately write files. */
-const WRITERS = new Set(['wp-implementer', 'hero-artist']);
+const WRITERS = new Set(['wp-implementer']);
 const PATH_ROOTS = [
   '.claude/', '.github/', 'src/', 'tests/', 'tools/', 'docs/', 'public/', 'war/', 'imgWorkArea/',
   'playwright.', 'vite.config', 'vitest.config', 'tsconfig', 'package.json', 'CLAUDE.md', 'README.md', 'CHANGELOG.md', 'index.html',
@@ -63,7 +63,7 @@ describe('.claude agents', () => {
   it('has the expected agents', () => {
     const names = agents.map((a) => a.split('/').pop()?.replace(/\.md$/, ''));
     for (const n of [
-      'phaser-code-reviewer', 'test-reviewer', 'netcode-reviewer', 'perf-budget-reviewer', 'a11y-ux-reviewer',
+      'code-reviewer', 'test-reviewer', 'netcode-reviewer', 'perf-budget-reviewer', 'a11y-ux-reviewer',
       'asset-pipeline-reviewer', 'parity-verifier', 'gameplay-balance-analyst', 'repo-score',
     ]) {
       expect(names).toContain(n);
@@ -75,7 +75,6 @@ describe('.claude agents', () => {
     const fm = frontmatter(text);
     const name = file.replace(/\.md$/, '');
     expect(fm.name).toBe(name);
-    expect(fm.description, 'description').toBeTruthy();
     expect(fm.description).toMatch(/\bUse\b/);
     expect(fm.description).toMatch(/\bNOT\b/);
     expect(MODELS.has(fm.model ?? ''), `model ${fm.model ?? 'missing'}`).toBe(true);
@@ -90,7 +89,7 @@ describe('.claude skills', () => {
   it('has the expected skills', () => {
     const names = skills.map((s) => s.split('/').slice(-2)[0]);
     for (const n of [
-      'sim-run', 'balance-report', 'replay', 'e2e-test', 'parity-check', 'add-character', 'add-ability', 'mermaid', 'status',
+      'e2e-test', 'add-character', 'add-ability', 'mermaid', 'status',
     ]) {
       expect(names).toContain(n);
     }
@@ -99,7 +98,7 @@ describe('.claude skills', () => {
   it.each(skills.map((s) => [s.split('/').slice(-2)[0] as string, s]))('%s has valid frontmatter', (dir, path) => {
     const fm = frontmatter(readFileSync(path, 'utf8'));
     expect(fm.name).toBe(dir);
-    expect(fm.description, 'description').toBeTruthy();
+    expect(fm.description, 'description').toMatch(/\S/);
     if ('allowed-tools' in fm) expect(fm['allowed-tools']).not.toBe('');
     if ('disable-model-invocation' in fm) expect(['true', 'false']).toContain(fm['disable-model-invocation']);
   });

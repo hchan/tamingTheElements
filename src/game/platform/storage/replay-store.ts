@@ -1,7 +1,7 @@
 import { openDB, type DBSchema } from 'idb';
 import type { ReplayFile } from '@core/menu-index';
 
-export const REPLAY_DB = 'tte-replays';
+const REPLAY_DB = 'tte-replays';
 export const MAX_REPLAYS = 5;
 
 interface StoredReplay {

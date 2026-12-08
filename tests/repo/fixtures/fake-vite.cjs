@@ -3,6 +3,8 @@
 // Stand-in for vite's CLI, used by tests/repo/e2e-server.test.ts through TTE_E2E_SERVER_VITE_BIN.
 //   build   writes <outDir>/index.html, exits with FAKE_BUILD_EXIT (default 0)
 //   preview answers 200 on localhost:<port>; EADDRINUSE on stderr + exit 1 when the port is taken;
+//           FAKE_MODE=slow-first: the first instance (counted in FAKE_STATE_DIR) waits FAKE_SLOW_MS before it listens, like a
+//           preview start on a starved machine
 //           FAKE_MODE=hang-first: the first instance (counted in FAKE_STATE_DIR) accepts connections and never answers
 const fs = require('node:fs');
 const http = require('node:http');
@@ -25,11 +27,15 @@ if (cmd === 'preview') {
   // Like vite, exit 143 on SIGTERM.
   process.on('SIGTERM', () => process.exit(143));
   let hang = false;
-  if (process.env.FAKE_MODE === 'hang-first' && process.env.FAKE_STATE_DIR) {
+  let slowMs = 0;
+  if ((process.env.FAKE_MODE === 'hang-first' || process.env.FAKE_MODE === 'slow-first') && process.env.FAKE_STATE_DIR) {
     const counter = path.join(process.env.FAKE_STATE_DIR, 'count');
     const n = fs.existsSync(counter) ? Number(fs.readFileSync(counter, 'utf8')) : 0;
     fs.writeFileSync(counter, String(n + 1));
-    hang = n === 0;
+    if (n === 0) {
+      if (process.env.FAKE_MODE === 'hang-first') hang = true;
+      else slowMs = Number(process.env.FAKE_SLOW_MS ?? 0);
+    }
   }
   const server = http.createServer((req, res) => {
     if (hang) return; // accept, never answer
@@ -40,7 +46,7 @@ if (cmd === 'preview') {
     process.stderr.write(`Error: listen ${e.code}: address already in use localhost:${flag('--port')}\n`);
     process.exit(1);
   });
-  server.listen(Number(flag('--port')), 'localhost');
+  setTimeout(() => server.listen(Number(flag('--port')), 'localhost'), slowMs);
 } else if (cmd !== 'build') {
   process.stderr.write(`fake-vite: unknown command ${String(cmd)}\n`);
   process.exit(2);

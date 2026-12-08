@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { RING_ART, createRingArt, plateStyle, ringPath } from './status-ring-art';
-import { ringFrame } from './status-ring';
+import { SLOW_PLATE, SLOW_WATER, ringFrame, saturation } from './status-ring';
 
 type Fn = (...a: unknown[]) => void;
 
@@ -82,10 +82,69 @@ describe('ring art path choice', () => {
   });
 });
 
+describe('slow plate extras', () => {
+  const body = { x: 100, y: 100, w: 80, h: 160 };
+  const base = { element: 'water', id: 1, body, now: 10, alpha: 1, fraction: 0.5, scale: 1, reduced: false, highContrast: false, plate: true } as const;
+  it('slow plate adds frosted fill, rim, ticks and a glyph in cold desaturated colours; other plates stay timer-only', () => {
+    const slow = ringFrame({ ...base, status: 6 });
+    expect(slow.segs.some((s) => s.fill && s.color === SLOW_PLATE.fill && s.far)).toBe(true);
+    expect(slow.segs.length).toBeGreaterThan(8);
+    expect(slow.motes.length).toBeGreaterThan(0);
+    for (const s of slow.segs) expect(saturation(s.color)).toBeLessThan(0.6);
+    expect(ringFrame({ ...base, status: 5 }).segs.length).toBe(1);
+  });
+});
+
+describe('slow plate on water', () => {
+  const body = { x: 100, y: 100, w: 80, h: 160 };
+  const base = { status: 6, element: 'water', id: 1, body, now: 10, alpha: 1, fraction: 0.5, scale: 1, reduced: false, highContrast: false, plate: true } as const;
+  it('has a double-width deep teal edge on a navy underlay, a pale highlight, a teal fill and ripples', () => {
+    const dry = ringFrame(base);
+    const wet = ringFrame({ ...base, water: true });
+    const widest = (f: typeof wet): number => Math.max(...f.segs.map((s) => s.width));
+    expect(widest(wet)).toBeGreaterThanOrEqual(widest(dry));
+    expect(wet.segs.some((s) => s.color === SLOW_WATER.edge && s.under === SLOW_WATER.under)).toBe(true);
+    expect(wet.segs.some((s) => s.color === SLOW_WATER.hi)).toBe(true);
+    expect(wet.segs.some((s) => s.fill && s.color === SLOW_WATER.fill)).toBe(true);
+    expect(wet.segs.filter((s) => s.color === SLOW_WATER.ripple).length).toBe(3);
+    const ticks = wet.segs.filter((s) => s.color === SLOW_WATER.tick);
+    expect(ticks.length).toBe(12);
+    for (const t of ticks) {
+      expect(t.width).toBeGreaterThanOrEqual(2);
+      const n = t.pts.length;
+      expect(Math.hypot((t.pts[n - 2] ?? 0) - (t.pts[0] ?? 0), (t.pts[n - 1] ?? 0) - (t.pts[1] ?? 0))).toBeGreaterThanOrEqual(6);
+    }
+    expect(wet.segs.some((s) => s.color === SLOW_WATER.edge && s.width >= 3)).toBe(true);
+    const calm = ringFrame({ ...base, water: true, reduced: true }).segs.filter((s) => s.color === SLOW_WATER.tick);
+    expect(new Set(calm.map((s) => s.alpha)).size).toBe(1);
+    expect(new Set(ticks.map((s) => s.alpha)).size).toBeGreaterThan(1);
+    expect(dry.segs.some((s) => s.color === SLOW_WATER.tick)).toBe(false);
+    for (const s of wet.segs) expect(saturation(s.color)).toBeLessThan(0.6);
+  });
+});
+
 describe('plate style', () => {
-  it('draws slow amber with a dark outline on a water floor only', () => {
-    expect(plateStyle(6, 2)).toEqual({ tint: 0xd8a15a, alpha: 0.95, outlineAlpha: 0.6, outlineScale: 1.04 });
-    for (const stage of [0, 1, 3, 4]) expect(plateStyle(6, stage).tint).toBeUndefined();
+  it('draws slow desaturated amber (warm, not teal) with a dark outline on a water floor, pale teal on fire and earth', () => {
+    expect(plateStyle(6, 2)).toEqual({ tint: 0xb4b08c, alpha: 0.5, outlineAlpha: 0.6, outlineScale: 1.04 });
+    const tint = plateStyle(6, 2).tint ?? 0;
+    expect(tint >> 16).toBeGreaterThan(tint & 255); // warm: red above blue
+    expect(saturation(tint)).toBeLessThan(0.4);
+    // Hue at least 15 degrees from the earth ring brown (0xc89650, about 34 degrees).
+    const hue = (c: number): number => {
+      const r = c >> 16, g = (c >> 8) & 255, b = c & 255;
+      return (60 * (g - b)) / (Math.max(r, g, b) - Math.min(r, g, b));
+    };
+    expect(Math.abs(hue(tint) - hue(0xc89650))).toBeGreaterThanOrEqual(15);
+    // And clearly lighter than the earth brown (relative luminance, 0-255).
+    const lum = (c: number): number => 0.2126 * (c >> 16) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255);
+    expect(lum(tint) - lum(0xc89650)).toBeGreaterThanOrEqual(15);
+    for (const stage of [0, 4]) expect(plateStyle(6, stage).tint).toBeUndefined();
+    // Fire and earth floors: pale frosted teal with a dark outline copy (the blue-grey plate sank into them).
+    for (const stage of [1, 3]) {
+      const st = plateStyle(6, stage);
+      expect(st).toEqual({ tint: 0xc4d6da, alpha: 0.6, outlineAlpha: 0.55, outlineScale: 1.04 });
+      expect(saturation(st.tint ?? 0)).toBeLessThan(0.6);
+    }
     for (const st of [5, 7, 9, 10]) expect(plateStyle(st, 2)).toEqual({ tint: undefined, alpha: 0.85, outlineAlpha: undefined, outlineScale: 1 });
   });
 });

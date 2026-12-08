@@ -67,15 +67,15 @@ export const JUGGLE_STUN_STEP = 4;
 export const MIN_HIT_STUN_TICKS = 6;
 /** At `juggle >= JUGGLE_LIMIT` the next hit deals damage but no stun and the victim recovers. */
 export const JUGGLE_LIMIT = 3;
-/** A combo's stun chain never exceeds this many game ticks (1.44 s, SIM_VERSION 117; was 2.4 s): the hit that would pass it ends the stun instead. */
-export const COMBO_STUN_CAP_TICKS = 72;
+/** A combo's stun chain never exceeds this many game ticks (1.2 s, SIM_VERSION 124; 72 at 117-123): the hit that would pass it ends the stun instead. */
+export const COMBO_STUN_CAP_TICKS = 60;
 /**
  * SIM_VERSION 118: a super combo's stun chain never exceeds this many game ticks. It sits above the longest single-super
  * chain measured (comboStunTotal max 78, P95 59 over 2,571 runs), so a lone super is rarely cut short, but a second or third
  * super cannot extend the chain (v117 let supers skip the cap: chains of 113-135 game ticks). The stun of a normal combo that
  * a super lands on counts toward the 80 too; since SIM_VERSION 119 a super hit past the 80 is clamped to the room left (stunCap recovery only at room 0).
  */
-export const SUPER_COMBO_STUN_CAP_TICKS = 80;
+export const SUPER_COMBO_STUN_CAP_TICKS = 66;
 /** Invulnerability after either cap ends a combo (`recovered` reason 1 or 2), so a capped combo cannot restart at once. */
 export const RECOVERY_INVULN_TICKS = 20;
 /** Game ticks after any stun ends in which a plain hit still lands (damage, knockback) but starts no new stun (SIM_VERSION 98). */
@@ -322,17 +322,14 @@ export const WEATHER_RANGED_KINDS: readonly string[] = ['range', 'omni'];
 export const WEATHER_RECOVERY_TICKS = 16;
 export const METER_WEATHER = 50;
 /**
- * Secondary effects by weather kind - 1 (FUN-DESIGN 2.14). No system reads these rows (WEATHER_EFFECTS_ON is false);
- * weather-rules.test.ts pins them. Sun and Rain are covered elsewhere: the Sun cast frees every Snag rope (snag.ts
- * freeAllRoots) and, with withCrowdControl, blocks and thaws Iced (cc.ts) instead of a faster melt; the Rain cast
- * douses burning with withOverTime (over-time.ts douseAllBurn). Sandstorm (projectiles 900 pm) and Gale (knockback
- * 1100 pm) are not wired: idea weather-secondary-effects. Eclipse has none.
+ * Secondary effects by weather kind (FUN-DESIGN 2.14). Sun and Rain act elsewhere: the Sun cast frees every Snag rope
+ * (snag.ts freeAllRoots) and, with withCrowdControl, blocks and thaws Iced (cc.ts); the Rain cast douses burning with
+ * withOverTime (over-time.ts douseAllBurn). Sandstorm: a projectile spawned while it is up flies at this share of its
+ * speed (per mille; shots already in flight keep theirs). Gale: every knockback set while it is up is this share
+ * stronger (per mille, applied before the size weight). Both teams, Arcade only (SIM_VERSION 123). Eclipse has none.
  */
-export const WEATHER_EFFECTS_ON = false;
-export const WEATHER_EFFECTS = [
-  { effect: 'meltFreezeTicks', value: 10 }, { effect: 'extinguishBurn', value: 1 },
-  { effect: 'projectileSpeedPm', value: 900 }, { effect: 'knockbackPm', value: 1100 }, { effect: 'none', value: 0 },
-] as const;
+export const SANDSTORM_SHOT_SPEED_PM = 900;
+export const GALE_KNOCKBACK_PM = 1100;
 
 /**
  * Tag team (FUN-DESIGN 2.6, WP 19), in game ticks. A tag (the swap keys) needs the active character free (`isFree`, and

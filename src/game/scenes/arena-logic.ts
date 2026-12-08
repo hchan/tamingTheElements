@@ -1,6 +1,9 @@
 import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
 import { chargeNotice } from '../hud/swap-notice';
+import { TICKS_PER_SEC } from '../hud/stun-secs';
+import { STAGE_ELEMENTS } from '../fx/element-colors';
 import type { MatchEnd } from './launch';
+
 
 /**
  * The pure decisions of the Arena scene (no Phaser, no DOM), pulled out so they can be unit-tested: which hero is active, why an
@@ -25,11 +28,11 @@ export const DEMO_SETUP: MatchSetup = {
   ],
 };
 
-/** The first living, un-benched hero of team 0 in view order (the one the player controls), or undefined with none. */
-export function activeHeroOf(view: Pick<RenderView, 'forEachCharacter'>): { id: number; flags: number } | undefined {
+/** The first living, un-benched hero of `side` (the local team; 0 offline) in view order (the one the player controls), or undefined with none. */
+export function activeHeroOf(view: Pick<RenderView, 'forEachCharacter'>, side: 0 | 1 = 0): { id: number; flags: number } | undefined {
   let found: { id: number; flags: number } | undefined;
   view.forEachCharacter((c) => {
-    if (c.team === 0 && (c.flags & (EntityFlag.dead | EntityFlag.benched)) === 0 && !found) found = { id: c.id, flags: c.flags };
+    if (c.team === side && (c.flags & (EntityFlag.dead | EntityFlag.benched)) === 0 && !found) found = { id: c.id, flags: c.flags };
   });
   return found;
 }
@@ -44,22 +47,22 @@ export function chargeBlockedBy(flags: number, a: { stunned: boolean; rooted: bo
 }
 
 /** The refusal line for a Charge press from the view (no living active hero: no line). */
-export function chargeLineFor(view: Pick<RenderView, 'forEachCharacter'>, arcade: RenderArcade): string | undefined {
-  const hero = activeHeroOf(view);
+export function chargeLineFor(view: Pick<RenderView, 'forEachCharacter'>, arcade: RenderArcade, side: 0 | 1 = 0): string | undefined {
+  const hero = activeHeroOf(view, side);
   if (!hero) return undefined;
   const blocked = chargeBlockedBy(hero.flags, { stunned: arcade.stunned(hero.id), rooted: arcade.rooted(hero.id), guarding: arcade.guarding(hero.id) });
   return chargeNotice({ fighting: arcade.phase === RoundPhase.fight, chargeIn: arcade.chargeIn(hero.id), blocked });
 }
 
 /** The refusal line for a Run press: nothing while a run is on (a second press stops it), else stunned, else rooted, else the seconds left ("Run Away in 3 s"). */
-export function runLineFor(view: Pick<RenderView, 'forEachCharacter' | 'actionBar'>, arcade: RenderArcade): string | undefined {
-  const hero = activeHeroOf(view);
-  const run = view.actionBar(0)?.run;
+export function runLineFor(view: Pick<RenderView, 'forEachCharacter' | 'actionBar'>, arcade: RenderArcade, side: 0 | 1 = 0): string | undefined {
+  const hero = activeHeroOf(view, side);
+  const run = view.actionBar(side)?.run;
   if (!hero || !run || arcade.running(hero.id)) return undefined;
   if (arcade.stunned(hero.id)) return "Can't run while stunned";
   if (arcade.rooted(hero.id)) return "Can't run while rooted";
   const left = arcade.runIn(hero.id);
-  return left > 0 ? `${run.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME} in ${String(Math.ceil(left / 50))} s` : undefined;
+  return left > 0 ? `${run.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME} in ${String(Math.ceil(left / TICKS_PER_SEC))} s` : undefined;
 }
 
 /**
@@ -129,11 +132,13 @@ export function effectsHeld(paused: boolean, ageing: boolean, ended = false): bo
  * The element whose backdrop the Arcade floor shows from its first frame: the sim's stage (1 fire .. 4 air), else the hero's element.
  * The terrain view (a lazy chunk) paints the stage backdrop over it a frame or two later; until then this one is all that shows, so
  * it must already be the stage's (qa r126: a Tour fight on an Air stage flashed the hero's dark Fire floor for one frame).
- * The Void boss keeps its own arena, so it keeps the hero's element too.
+ * The Void boss keeps its own arena, so it keeps the hero's element too; `voidFight` (any void character in the match, as the
+ * terrain view decides it) is the Void arena even when the hero is not void (Nykra against the Void boss).
  */
-export function firstBackdropElement(stage: number, heroElement: string | undefined): string | undefined {
+export function firstBackdropElement(stage: number, heroElement: string | undefined, voidFight = false): string | undefined {
+  if (voidFight) return 'void';
   if (heroElement === 'void') return heroElement;
-  return ['fire', 'water', 'earth', 'air'][stage - 1] ?? heroElement;
+  return STAGE_ELEMENTS[stage - 1] ?? heroElement;
 }
 
 /** The Arcade floor image the Arena adds under the terrain view: duck-typed so the pure logic needs no Phaser. */

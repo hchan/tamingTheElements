@@ -4,18 +4,25 @@
  * `<git common dir>/tte-gate/` (shared by every worktree) and are keyed by tree id, so a stamp is convenience evidence,
  * not proof. Pure helpers are exported for tests/repo/gate.test.ts; the I/O sits below them.
  */
+import { registerBgjob } from './e2e-bgjob';
+import { withGateResult } from './gate-result';
+import { recordGateEvidence } from './gate-evidence';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, statfsSync } from 'node:fs';
+import { freemem } from 'node:os';
 import { join } from 'node:path';
 import { lintPlan } from './lint-targets';
 import { remoteAlias } from './redact';
 import { buildImporters, buildTestsIn, changedFiles, isE2eRelevant, listSpecs, loadDurations, loadRules, selectSpecs, type Selection } from './touched-specs';
 import {
-  buildGateSummary, childEnv, e2eFingerprint, hookMayRunT1, isT1Neutral, parseArgs, parseRanOn, pushVerify, refusal, routerArgv, summaryLine, T1_STEPS, UsageError, WARN_SEC,
+  buildGateSummary, childEnv, SKIPPED_EXIT, skipReason, e2eFingerprint, hookMayRunT1, isT1Neutral, parseArgs, parseRanOn, pushVerify, refusal, routerArgv, summaryLine, T1_STEPS, UsageError, WARN_SEC,
   type Args, type Env,
 } from './gate-pure';
-import { dirtyPaths, git, gitOk, readStamp, recentCommitStamps, treeKey, writeStamp } from './gate-git';
-import { CONCURRENT, PNPM_RUN, runConcurrent, runStep } from './gate-steps';
+import { dirtyPaths, git, gitOk, readStamp, recentCommitStamps, stampDir, treeKey, writeStamp } from './gate-git';
+import { recordMacRun } from './pc-run-ledger';
+import { redBlock } from './gate-red';
+import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
+import { CONCURRENT, PNPM_RUN, rerunLoneRed, runConcurrent, runStep } from './gate-steps';
 
 export { T1_STEPS, NEUTRAL, UsageError, parseArgs, refusal, childEnv, routerArgv, parseRanOn, isT1Neutral, e2eFingerprint, pushVerify, hookMayRunT1, pruneList, summaryLine } from './gate-pure';
 export type { Args, RanOn } from './gate-pure';
@@ -52,14 +59,50 @@ function lintOverride(a: Args, cwd: string, log: (s: string) => void): Record<st
 type StepRow = { name: string; sec: number; code: number };
 
 /** Runs the concurrent pair, then the remaining T1 steps; fail-fast unless `--keep-going`. */
-async function runT1Steps(a: Args, cwd: string, log: (s: string) => void): Promise<{ results: StepRow[]; tails: Record<string, string>; failedTail: string }> {
+/** Per-stage full logs live in `<tte-gate>/gate-logs/<step>.log` (fetched with the job); appended as output arrives, so a killed run keeps them. */
+export const GATE_LOGS_DIR = 'gate-logs';
+function stepLogger(cwd: string, live: boolean): (step: string, chunk: string) => void {
+  let dir = '';
+  try { dir = join(stampDir(cwd), GATE_LOGS_DIR); mkdirSync(dir, { recursive: true }); } catch { dir = ''; }
+  const partial: Record<string, string> = {};
+  return (step, chunk) => {
+    if (dir) try { appendFileSync(join(dir, `${step}.log`), chunk); } catch { /* evidence only */ }
+    if (!live) return;
+    const lines = `${partial[step] ?? ''}${chunk}`.split('\n');
+    partial[step] = lines.pop() ?? '';
+    if (lines.length) process.stdout.write(`${lines.map((l) => `[${step}] ${l}`).join('\n')}\n`);
+  };
+}
+
+type Progress = (results: readonly StepRow[], tails: Readonly<Record<string, string>>, running: readonly string[]) => void;
+
+async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progress: Progress = () => undefined): Promise<{ results: StepRow[]; tails: Record<string, string>; failedTail: string }> {
   const results: StepRow[] = [];
   let failedTail = '';
   const tails: Record<string, string> = {};
   log(`gate:commit: ${CONCURRENT.join(' + ')} (concurrent) ...`);
+  const shown: { name: string; out: string; code: number }[] = [];
+  const live = !a.hook && !a.json;
+  progress(results, tails, [...CONCURRENT]);
   const pair = await runConcurrent(cwd, CONCURRENT, a.keepGoing, (step, r) => {
-    if (!a.hook && !a.json) process.stdout.write(`--- ${step} ---\n${r.out}`);
-  }, PNPM_RUN, a.hook ? {} : lintOverride(a, cwd, log));
+    shown.push({ name: step, out: r.out, code: r.code });
+    if (r.clock) log(r.clock);
+  }, PNPM_RUN, a.hook ? {} : lintOverride(a, cwd, log), stepLogger(cwd, live));
+  for (const r of pair) {
+    const s = shown.find((x) => x.name === r.name);
+    if (s && rerunLoneRed(cwd, r.name, r.code, s.out, log)) { r.code = 0; s.code = 0; }
+  }
+  // fail-fast killed a sibling (143) because of the red that the rerun just cleared: run it for real now
+  if (!pair.some((r) => r.code !== 0 && r.code !== 143)) {
+    for (const r of pair.filter((x) => x.code === 143)) {
+      log(`gate:commit: ${r.name} was killed by the cleared red; rerunning ...`);
+      const rr = runStep(cwd, r.name, true);
+      r.code = rr.code; r.sec = rr.sec; r.tail = rr.tail;
+      const s = shown.find((x) => x.name === r.name);
+      if (s) { s.code = rr.code; s.out = rr.tail; }
+    }
+  }
+  if (live) process.stdout.write(redBlock(shown.filter((r) => r.code !== 0)));
   const pairFail = pair.find((r) => r.code !== 0 && r.code !== 143) ?? pair.find((r) => r.code !== 0);
   // a step killed by fail-fast is not a result of its own
   for (const r of pair) if (!(r.code === 143 && pairFail && pairFail !== r)) {
@@ -70,8 +113,17 @@ async function runT1Steps(a: Args, cwd: string, log: (s: string) => void): Promi
   if (!pairFail || a.keepGoing) {
     for (const s of T1_STEPS) {
       if ((CONCURRENT as readonly string[]).includes(s)) continue;
+      const skip = skipReason(s, results);
+      if (skip) {
+        log(`gate:commit: ${s} ${skip}`);
+        results.push({ name: s, sec: 0, code: SKIPPED_EXIT });
+        tails[s] = skip;
+        continue;
+      }
       log(`gate:commit: ${s} ...`);
+      progress(results, tails, [s]);
       const r = runStep(cwd, s, a.hook);
+      if (r.clock) log(r.clock);
       results.push({ name: s, sec: r.sec, code: r.code });
       tails[s] = r.tail;
       if (r.code !== 0) {
@@ -107,7 +159,7 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
     return 0;
   }
   const dirty = dirtyPaths(cwd).filter((p) => !isT1Neutral(p));
-  const wall0 = Date.now();
+  const wall0 = performance.now();
   if (a.hook) {
     if (dirty.length > 0) {
       console.error(`no gate:commit stamp for HEAD and the tree is dirty (${dirty.slice(0, 5).join(', ')}); commit or stash these first`);
@@ -118,18 +170,26 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
       return 2;
     }
   }
-  const { results, tails, failedTail } = await runT1Steps(a, cwd, log);
+  const head = gitOk(cwd, ['rev-parse', 'HEAD']) ?? '';
+  const freeDisk = (): number => { try { const f = statfsSync(cwd); return Math.round((f.bavail * f.bsize) / 2 ** 30); } catch { return -1; } };
+  const sys = (): { freeRamMb: number; freeDiskGb: number } => ({ freeRamMb: Math.round(freemem() / 2 ** 20), freeDiskGb: freeDisk() });
+  // An in-progress summary is written before every stage: a run killed mid-stage leaves it (complete:false) so the report says where it died.
+  const progress: Progress = (res, tl, running) => {
+    try { writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results: res, tails: tl, totalSec: Math.round((performance.now() - wall0) / 1000), head, finishedAt: new Date().toISOString(), complete: false, running, ...sys() })); } catch { /* evidence only */ }
+  };
+  const { results, tails, failedTail } = await runT1Steps(a, cwd, log, progress);
   results.sort((x, y) => (T1_STEPS as readonly string[]).indexOf(x.name) - (T1_STEPS as readonly string[]).indexOf(y.name));
   const failed = results.filter((r) => r.code !== 0);
-  const totalSec = Math.round((Date.now() - wall0) / 1000);
+  const totalSec = Math.round((performance.now() - wall0) / 1000);
   try {
-    writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results, tails, totalSec, head: gitOk(cwd, ['rev-parse', 'HEAD']) ?? '', finishedAt: new Date().toISOString() }));
+    writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results, tails, totalSec, head, finishedAt: new Date().toISOString(), ...sys() }));
   } catch {
     // the summary is evidence only; never change the gate result
   }
   printCommitReport(a, { results, failed, totalSec, key: key0, dirty });
+  if (!a.hook && process.platform === 'darwin') recordMacRun(cwd, { kind: 'gate', verdict: failed.length ? 'red' : 'ok', code: failed.length ? 1 : 0, ...(failed[0] ? { stage: failed[0].name } : {}) });
   if (failed.length) {
-    if (a.hook && failedTail) console.error(`${(failed[0] as { name: string }).name} failed, last lines:\n${failedTail}`);
+    if (failedTail && (a.hook || (failed[0] as { name: string }).name === 'size:check')) console.error(`${(failed[0] as { name: string }).name} failed, last lines:\n${failedTail}`);
     return a.hook ? 2 : 1;
   }
   if (a.noStamp) return 0;
@@ -294,7 +354,18 @@ export async function main(argv: string[], env: Env = process.env, cwd = process
     }
     throw e;
   }
-  return a.kind === 'commit' ? await runCommit(a, cwd) : runPush(a, cwd, env);
+  if (a.kind === 'commit' || (!a.verify && !a.dryRun)) {
+    const stale = checkStaleBase(cwd, env, a.kind === 'commit' ? 'gate:commit' : 'gate:push');
+    if (stale.message) console.log(stale.message);
+    if (stale.refuse) return EXIT_GATE_STALE_BASE;
+  }
+  const code = a.kind === 'commit' ? await withGateResult(cwd, 'commit', () => runCommit(a, cwd)) : await runPush(a, cwd, env);
+  if (!a.dryRun && !a.verify) recordGateEvidence(cwd, a.kind === 'commit' ? 'gate-commit' : 'e2e-specs', code);
+  return code;
 }
 
+if (process.argv[1]?.endsWith('gate.ts')) {
+  // A builder waiting on its gate counts as running for the stop hook (stop-agent-pool.sh).
+  process.on('exit', registerBgjob(process.cwd(), process.pid, process.env, 'gate'));
+}
 if (process.argv[1]?.endsWith('gate.ts')) void main(process.argv.slice(2)).then((c) => process.exit(c));

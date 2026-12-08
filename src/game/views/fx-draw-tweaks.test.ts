@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { abyssalPull } from '../fx/hyalia-zephra-abyssor-fx';
-import { FX_DRAW_TWEAKS, PULL_TENDRIL_START_PX, applyFxTweak } from './fx-draw-tweaks';
+import { FX_DRAW_TWEAKS, PULL_TENDRIL_START_PX, applyFxTweak, headingOffset } from './fx-draw-tweaks';
 
 describe('fx draw tweaks (view only)', () => {
   it('pins the table; emberBite is parked and stays as shipped', () => {
@@ -25,5 +25,15 @@ describe('fx draw tweaks (view only)', () => {
     expect(t?.tendril[0]).toBeGreaterThanOrEqual(PULL_TENDRIL_START_PX);
     expect(abyssalPull(0, 0, 4, 10, false)?.tendril[0]).toBeLessThanOrEqual(-PULL_TENDRIL_START_PX);
     expect(t?.tip.x).toBe(abyssalPull(0, 0, 0, 10, false)?.tip.x);
+  });
+
+  it('forgeGore turns to the heading, sits 20 px ahead and is drawn 15% smaller', () => {
+    expect(FX_DRAW_TWEAKS.forgeGore).toMatchObject({ scale: 0.85, headingRotate: true, forwardPx: 20 });
+    expect(applyFxTweak('forgeGore', 70, 80, 1)).toMatchObject({ w: 59.5, h: 68 });
+    expect(headingOffset(0, 20)).toEqual({ dx: 20, dy: 0 });
+    expect(headingOffset(4, 20)).toEqual({ dx: -20, dy: 0 });
+    expect(headingOffset(2, 20).dy).toBe(-20);
+    expect(headingOffset(7, 20).dx).toBeCloseTo(14.14, 1);
+    expect(headingOffset(7, 20).dy).toBeCloseTo(14.14, 1);
   });
 });

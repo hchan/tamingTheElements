@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SPARK_STYLE, KO_PUNCH_MS, KO_PUNCH_ZOOM, SPARK_STYLE, koPunchZoom, sparkStyleFor, KO_WASH_MS, KO_WASH_PEAK, koWashStrength, KO_SPLIT_MS, KO_SPLIT_PEAK, koSplitAmount, RING_MS, ringFrame, ringReach, SUPER_FLASH_MS, SUPER_FLASH_PEAK, SUPER_FRACTION_FALLBACK, SUPER_NUMBER_MS, lifeFraction, superFlashAlpha, superNumberFrame, superNumberSize, STREAKS_BY_STRENGTH, STREAK_MS, streakFrame, RECOIL_TICKS, NO_RECOIL, CORE_MS, coreFrame, POP_MS, popFrame, popSize, recoilPose, POSE_HOLD_MS, SHAKE_BOOST, poseHoldMs, shakeBoost, LUNGE_TICKS, lungeOffset, popMerges, tintTowardsWhite } from './hit-feel';
+import { DEFAULT_SPARK_STYLE, KO_PUNCH_MS, KO_PUNCH_ZOOM, SPARK_STYLE, koPunchZoom, sparkStyleFor, KO_WASH_MS, KO_WASH_PEAK, KO_WASH_RISE_MS, koWashStrength, KO_SPLIT_MS, KO_SPLIT_PEAK, koSplitAmount, RING_MS, ringFrame, ringReach, SUPER_FLASH_MS, SUPER_FLASH_PEAK, SUPER_FRACTION_FALLBACK, SUPER_NUMBER_MS, lifeFraction, superFlashAlpha, superNumberFrame, superNumberSize, STREAKS_BY_STRENGTH, STREAK_MS, streakFrame, RECOIL_TICKS, NO_RECOIL, CORE_MS, coreFrame, POP_MS, popFrame, popSize, recoilPose, POSE_HOLD_MS, SHAKE_BOOST, poseHoldMs, shakeBoost, LUNGE_TICKS, lungeOffset, popMerges, popNear, popStaggerY, POP_STAGGER_PX, POP_STAGGER_MAX, tintTowardsWhite } from './hit-feel';
 
 describe('sparkStyleFor', () => {
   it('has a distinct style per element and a default', () => {
@@ -33,7 +33,8 @@ describe('koWashStrength', () => {
     expect(koWashStrength(KO_WASH_MS, false)).toBe(0);
     expect(koWashStrength(Number.NaN, false)).toBe(0);
     expect(koWashStrength(300, true)).toBe(0);
-    expect(koWashStrength(120, false)).toBeCloseTo(KO_WASH_PEAK, 6);
+    expect(koWashStrength(KO_WASH_RISE_MS, false)).toBeCloseTo(KO_WASH_PEAK, 6);
+    expect(koWashStrength(KO_WASH_RISE_MS / 2, false)).toBeCloseTo(KO_WASH_PEAK / 2, 6);
     expect(koWashStrength(500, false)).toBeLessThan(KO_WASH_PEAK);
     expect(koWashStrength(500, false)).toBeGreaterThan(koWashStrength(900, false));
   });
@@ -193,5 +194,33 @@ describe('hit weight (QA r38)', () => {
     expect(tintTowardsWhite(0xff0000, 0)).toBe(0xff0000);
     expect(tintTowardsWhite(0xff0000, 1)).toBe(0xffffff);
     expect(tintTowardsWhite(0xff0000, 0.5)).toBe(0xff8080);
+  });
+});
+
+describe('pop stagger (QA r39 item 3)', () => {
+  it('stacks N overlapping pops at distinct, non-overlapping heights', () => {
+    const ys: number[] = [];
+    for (let n = 0; n <= POP_STAGGER_MAX; n++) ys.push(popStaggerY(n));
+    expect(new Set(ys).size).toBe(ys.length);
+    for (let i = 1; i < ys.length; i++) expect((ys[i - 1] ?? 0) - (ys[i] ?? 0)).toBeGreaterThanOrEqual(POP_STAGGER_PX);
+  });
+  it('caps the stack and never goes below the spawn spot', () => {
+    expect(popStaggerY(0) + 0).toBe(0);
+    expect(popStaggerY(99)).toBe(-POP_STAGGER_PX * POP_STAGGER_MAX);
+    expect(popStaggerY(-2) + 0).toBe(0);
+  });
+  it('treats a pop outside the merge window but at the same spot as near', () => {
+    expect(popMerges(500, 10, 10)).toBe(false);
+    expect(popNear(10, 10)).toBe(true);
+    expect(popNear(300, 0)).toBe(false);
+  });
+});
+
+describe('contact core stays small (QA r39 item 4)', () => {
+  it('keeps the core radius under 45 px and fans more shards out as strength grows', () => {
+    for (let s = 0; s <= 3; s++) expect(coreFrame(0, s)?.radius ?? 99).toBeLessThanOrEqual(44);
+    expect(coreFrame(0, 0)?.radius ?? 99).toBeLessThanOrEqual(20);
+    expect(STREAKS_BY_STRENGTH[0]).toBeGreaterThanOrEqual(4);
+    expect(STREAKS_BY_STRENGTH[3]).toBeGreaterThan(STREAKS_BY_STRENGTH[0]);
   });
 });

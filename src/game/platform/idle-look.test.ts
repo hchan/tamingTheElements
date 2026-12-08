@@ -38,4 +38,12 @@ describe('idle looks', () => {
       }
     }
   });
+
+  it('falls back to the default for prototype keys', () => {
+    for (const key of ['constructor', 'toString', '__proto__']) {
+      expect(idleLookOf(key, 'fire')).toBe(ELEMENT_IDLE_DEFAULTS.fire);
+      expect(idleLookOf('treenoc', key)).toBe(idleLookOf('treenoc', key));
+      expect(idleLookOf('nobody', key)).toEqual(idleLookOf('nobody', 'nothing'));
+    }
+  });
 });

@@ -9,4 +9,4 @@ throw Snag; or lay a trap under a rooted foe (the root lasts 1.2 s). Measure wit
 and check it does not make the Snag races (curomo, echo, treenoc, wispera) too strong (they win 52.4% of matches where they snag).
 An AI change needs a SIM_VERSION bump and Arcade baseline re-record with a stated reason.
 
-Source: [snag-trap-and-team-modes-findings.md](snag-trap-and-team-modes-findings.md).
+Source: [snag-trap-and-team-modes-findings.md](../done/snag-trap-and-team-modes-findings.md).

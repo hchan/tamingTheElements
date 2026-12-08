@@ -1,6 +1,19 @@
 import type Phaser from 'phaser';
 import { shouldCutin } from './cutin-gate';
 
+/** Phaser.Scenes SHUTDOWN (a literal: this module must not evaluate Phaser). */
+const SCENE_SHUTDOWN = 8;
+
+/**
+ * False once the scene was shut down or destroyed. A lazy chunk can resolve after the match ended and the game tore down
+ * (flaky pageerror "Cannot read properties of null (reading 'add')": the destroyed scene's display list is null).
+ */
+export function sceneLive(scene: Phaser.Scene): boolean {
+  const sys = (scene as { sys?: { settings?: { status?: number }; displayList?: unknown } }).sys;
+  if (!sys) return true;
+  return (sys.settings?.status ?? 0) < SCENE_SHUTDOWN && sys.displayList !== null;
+}
+
 /**
  * What a super freeze draws: the first-run card event, the super band (super-view, lazy) and, for a roster24 hero on
  * `?ff=roster24` in dev/test builds, the cut-in composite (cutin-view, lazy). Split out of event-fx.ts to keep it under its size cap.
@@ -13,8 +26,8 @@ export function superCutFx(
   const host = globalThis as { dispatchEvent?: (e: unknown) => boolean; Event?: new (t: string) => unknown; location?: { search: string } };
   if (host.dispatchEvent && host.Event) host.dispatchEvent(new host.Event('tte:super-cut'));
   if (!view) return;
-  void import('./super-view').then((m) => { m.superCut(scene, view as never, fromTick, untilTick, reduced, viewTick, paused, superId); });
+  void import('./super-view').then((m) => { if (sceneLive(scene)) m.superCut(scene, view as never, fromTick, untilTick, reduced, viewTick, paused, superId); });
   if (!shouldCutin(hero, host.location?.search ?? '', import.meta.env.DEV || import.meta.env.MODE === 'test')) return;
   const side = (casterX ?? 640) < 640 ? -1 : 1;
-  void import('./cutin-view').then((m) => { m.showCutin(scene, hero as string, fromTick, reduced, side, viewTick, paused, import.meta.env.BASE_URL); });
+  void import('./cutin-view').then((m) => { if (sceneLive(scene)) m.showCutin(scene, hero as string, fromTick, reduced, side, viewTick, paused, import.meta.env.BASE_URL); });
 }

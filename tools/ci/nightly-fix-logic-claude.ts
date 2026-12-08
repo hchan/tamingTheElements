@@ -71,13 +71,20 @@ export const BLOCKING_ENV: readonly string[] = ['CI', 'TTE_E2E_LOCAL', 'TTE_ALLO
 export const PUSH_ARGS: readonly string[] = ['push', 'origin', 'HEAD:main'];
 
 const ENV_KEEP = /^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_[A-Z]+|TERM|TMPDIR|XDG_[A-Z_]+|ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+|CLAUDE_CODE_OAUTH_TOKEN|NODE_OPTIONS)$/;
-/** Env for the re-run and gate:push children: no credentials, pushes disabled. Only the final push gets the real env. */
-export function noPushEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
+/** Env for the re-run and gate:push children: no credentials, pushes disabled, and TTE_CPU_SLOT_SKIP=1 so an unattended gate:commit never exits 75 behind builders (cpu-slot.ts). Only the final push gets the real env. */
+export function noPushEnv(env: Readonly<Record<string, string | undefined>>, originUrl?: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) if (v !== undefined && !/^(SSH_AUTH_SOCK|GITHUB_TOKEN|GH_TOKEN|GIT_.*)$/.test(k)) out[k] = v;
-  return { ...out, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'remote.origin.pushurl', GIT_CONFIG_VALUE_0: 'disabled:' };
+  // A blanket remote.origin.pushurl leaks into every temp repo a gate test creates (their `git push origin main` then fails; precheck 2026-11-30,
+  // on a tree older than the test-side strip). With the real origin URL known, rewrite only pushes to THAT url; the blanket form is the fallback.
+  const url = originUrl?.trim();
+  const block = url
+    ? { GIT_CONFIG_KEY_0: 'url.file:///tte-nightly-push-blocked/.pushInsteadOf', GIT_CONFIG_VALUE_0: url }
+    : { GIT_CONFIG_KEY_0: 'remote.origin.pushurl', GIT_CONFIG_VALUE_0: 'disabled:' };
+  return { ...out, GIT_CONFIG_COUNT: '1', ...block, TTE_CPU_SLOT_SKIP: '1' };
 }
-const FILE_KEY = /^(ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+)$/;
+// AZURE_CONFIG_DIR is a directory path, not a secret: Foundry sign-in reads the az login from it, and launchd has no such variable (a bare launchd env looks in ~/.azure, which holds no login).
+const FILE_KEY = /^(ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+|AZURE_CONFIG_DIR)$/;
 /** Provider settings launchd does not have: an optional KEY=VALUE file (TTE_CLAUDE_ENV_FILE, else ~/.config/tte/claude-env, outside the repo). Only provider keys are taken; missing or unreadable means none. Values are never logged. */
 export function readClaudeEnvFile(env: Readonly<Record<string, string | undefined>>, read: (p: string) => string = (p) => readFileSync(p, 'utf8')): Record<string, string> {
   const path = env['TTE_CLAUDE_ENV_FILE'] ?? (env['HOME'] ? `${env['HOME']}/.config/tte/claude-env` : '');
@@ -116,16 +123,38 @@ export function preflightBlocker(r: { code: number; stdout: string; stderr: stri
   return `claude not authenticated in the nightly env (see ~/.config/tte/claude-env): ${scrub(text.replace(/\s+/g, ' ').trim()).slice(0, 160)}`;
 }
 
-export function buildPrompt(f: Failure, round: number, previous: string): string {
+// ---- a failed claude call explains itself ----
+const DENY_NOISE = /^Permission deny rule /;
+/** The args without the prompt (the value after -p), for logs. */
+const argsNoPrompt = (args: readonly string[]): string => args.filter((_, i) => !(i > 0 && args[i - 1] === '-p')).join(' ');
+type FailedCall = { code: number; signal?: string | undefined; timedOut?: boolean | undefined; stdout: string; stderr: string };
+/** One-line reason for a failed claude call: the last 2 non-empty output lines (CLI deny-rule warnings skipped), else the facts (exit, empty streams, args, binary path). Redacted. */
+export function claudeFailureWhy(r: FailedCall, args: readonly string[], whichClaude: string): string {
+  const lines = `${r.stderr}\n${r.stdout}`.split('\n').map((l) => l.trim()).filter((l) => l && !DENY_NOISE.test(l));
+  if (lines.length) return redact(lines.slice(-2).join(' | ')).slice(0, 160);
+  const flags = argsNoPrompt(args).replace(/--settings \{.*?\} /, '');
+  return redact(`no output (stdout ${r.stdout.trim() ? 'not ' : ''}empty, stderr ${r.stderr.trim() ? 'only CLI warnings' : 'empty'}; args ${flags}; claude at ${whichClaude || 'not found on PATH'}; full text in nightly-fix-claude-fail-*.txt)`).slice(0, 500);
+}
+/** Full text of a failed call for the file next to the status json: facts, then stderr and stdout, redacted and path-scrubbed. The prompt is left out. */
+export function claudeFailureFile(r: FailedCall, args: readonly string[], whichClaude: string, attempt: number): string {
+  return `${[
+    `attempt: ${String(attempt)}`, `exit: ${String(r.code)}`, `signal: ${r.signal ?? 'none'}`, `timedOut: ${String(Boolean(r.timedOut))}`,
+    `claude: ${whichClaude || 'not found on PATH'}`, `args (prompt omitted): ${argsNoPrompt(args)}`, '--- stderr ---', scrub(r.stderr), '--- stdout ---', scrub(r.stdout),
+  ].join('\n')}\n`;
+}
+
+export function buildPrompt(f: Failure, round: number, previous: string, gateNote = ''): string {
   return [
     `You are fixing one red nightly e2e test of tamingTheElements (Phaser 4 + TypeScript). Round ${String(round)} (the harness stops a failure that repeats an earlier attempt: take a different approach each round).`,
     `Spec: ${specPath(f.file)}`,
     `Title: ${f.title}`,
     `Error:\n${f.message}`,
     f.tracePath ? `Playwright trace (on the PC run, may not be readable here): ${f.tracePath}` : '',
+    gateNote ? `Also red at this commit: ${gateNote}. Fix it too when it is in your allowed area; otherwise say needs-human.` : '',
     previous ? `Your previous attempt did not turn it green. Router output of the re-run:\n${previous}` : '',
     'Find the cause (test timing or a missing wait, an app race, or a real regression) and make the smallest fix in the test or in src/ outside src/core.',
     'Hard stops: never edit src/core, tests/fixtures (goldens, baselines), SIM_VERSION, tools/**, tests/repo/**, eslint/tsconfig/playwright/vitest/depcruise config, docs/REPO-MAP.md, the asset manifest, package.json, lockfiles, .claude, .github or anything credential-like. If the fix needs one of those, change nothing and answer needs-human.',
+    'Verify protocol (docs/TESTING.md "Verifying a red e2e fix"): state a one-line root cause before editing, and remove the cause (no waitForTimeout, no raw sleeps); the harness does the re-runs.',
     'You have file tools only (no shell). Do not edit known-red.json or add .skip/.fixme/.only/test.fail/retries; the harness commits, runs the checks and re-runs the spec on the PC.',
     'If you judge it a one-off environment flake (no code change is justified), change nothing and say so.',
     'End your answer with exactly one line: TRIAGE: {"verdict":"fixed|flaky|needs-human","reason":"<one sentence>"}',
@@ -163,4 +192,9 @@ export function triage(i: RoundInput): { outcome: Outcome | 'retry'; reason: str
   if (i.rerunExit === 0) return i.diffEmpty ? { outcome: 'flaky', reason: 'green on re-run with no code change (candidate known-red; the coordinator acks it)' } : { outcome: 'fixed', reason: 'green on re-run after the fix' };
   if (i.noProgress) return { outcome: 'needs-human', reason: `no progress: round ${String(i.round)} left the same diff or the same first error as the round before` };
   return { outcome: 'retry', reason: 'still red' };
+}
+
+/** The origin URL from a `git remote get-url origin` result, or undefined when it failed or printed nothing. */
+export function originUrl(r: { code: number | null; stdout: string }): string | undefined {
+  return r.code === 0 && r.stdout.trim() ? r.stdout.trim() : undefined;
 }

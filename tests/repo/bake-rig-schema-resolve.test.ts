@@ -4,7 +4,7 @@ import { MAX_FRAME, MAX_STEP, MAX_SUB, parseRig } from '../../tools/assets/bake-
 import { resolveRig } from '../../tools/assets/bake-rig-resolve';
 import type { RigJson } from '../../tools/assets/bake-rig-types';
 
-const rig = (o: Record<string, unknown>): RigJson => o as unknown as RigJson;
+const rig = (o: Record<string, unknown>): RigJson => o;
 
 describe('parseRig', () => {
   it('exposes the documented limits', () => {

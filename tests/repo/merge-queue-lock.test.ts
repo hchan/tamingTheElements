@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
-import { lockedMessage, lockRootFor, MERGE_LOCK, riskLaneLine, withMergeLock } from '../../tools/ci/merge-queue-pure';
+import { acquireLock, DEFAULT_MAX_AGE_MS, makeOwner } from '../../tools/ci/gate-locks';
+import { lockedMessage, lockRootFor, MERGE_LOCK, MERGE_LOCK_MAX_AGE_MS, riskLaneLine, withMergeLock } from '../../tools/ci/merge-queue-pure';
 
 const dirs: string[] = [];
 const root = (): string => {
@@ -36,6 +36,17 @@ describe('merge lock', () => {
     const o2 = { root: root() };
     expect(acquireLock(o2, MERGE_LOCK, { ...makeOwner('dead'), pid: 2 ** 22 + 12345 })).toBe(true);
     expect(withMergeLock(o2, 'new', () => 1).locked).toBe(false);
+  });
+  it('does not reclaim a live-pid lock aged 45 min (a live merge can run longer than 30 min) but does after 4 h', () => {
+    const o = root();
+    const t0 = 1_000_000;
+    expect(acquireLock({ root: o, clock: { now: () => t0, isAlive: () => true } }, MERGE_LOCK, makeOwner('live', t0))).toBe(true);
+    const at = (min: number) => ({ root: o, clock: { now: () => t0 + min * 60_000, isAlive: () => true } });
+    expect(withMergeLock(at(45), 'second', () => 1).locked).toBe(true);
+    expect(withMergeLock(at(MERGE_LOCK_MAX_AGE_MS / 60_000 + 1), 'third', () => 1).locked).toBe(false);
+  });
+  it('keeps the shared default at 30 min for cpu-slot and friends', () => {
+    expect(DEFAULT_MAX_AGE_MS).toBe(30 * 60_000);
   });
   it('words the refusal without a holder', () => {
     expect(lockedMessage(undefined)).toContain('another process');

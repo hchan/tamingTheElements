@@ -10,6 +10,8 @@ import tseslint from 'typescript-eslint';
  *    `waitFor` / `waitForArena` / labelled polls lowers its count; lower the JSON afterwards (never raise it).
  *  - `expects` is a floor: the number of `expect(...)` / `expect.poll(...)` / `expect.soft(...)` calls in a listed file may not
  *    drop below it, so a migration cannot silently drop an assertion.
+ *  - `new Promise(... setTimeout ...)` sleeps are counted per file by `countSleeps` and may not exceed SLEEP_ALLOW below (a file not
+ *    listed must have none; Playwright's `test.setTimeout` is not a sleep). Lower the allow-list after a migration, never raise it.
  * Regenerate with TTE_UPDATE_FIXTURES=1 (states the new counts; say why in the commit).
  */
 
@@ -78,6 +80,29 @@ export function countSource(source: string): Counts {
   return c;
 }
 
+/** Sleeps in the spec's own (Node) code: `new Promise(...)` whose body calls `setTimeout` (bare or as a member, e.g. `globalThis.setTimeout`). */
+export function countSleeps(source: string): number {
+  const parser = tseslint.parser as unknown as { parseForESLint: (code: string, opts: object) => { ast: unknown } };
+  const { ast } = parser.parseForESLint(source, { sourceType: 'module' });
+  let sleeps = 0;
+  walk(ast as Node, (n) => {
+    if (n.type !== 'NewExpression' || name(n.callee) !== 'Promise') return;
+    const calls: string[] = [];
+    for (const a of n.arguments as unknown[]) {
+      if (!isNode(a)) continue;
+      walk(a, (c) => {
+        if (c.type !== 'CallExpression') return;
+        if (name(c.callee) === 'setTimeout' || member(c.callee)?.property === 'setTimeout') calls.push('setTimeout');
+      });
+    }
+    if (calls.length > 0) sleeps++;
+  });
+  return sleeps;
+}
+
+/** Grandfathered `new Promise(... setTimeout ...)` sleeps per spec (relative to tests/e2e). Lower after a migration, never raise. */
+const SLEEP_ALLOW: Record<string, number> = {};
+
 function listTs(dir: string): string[] {
   const out: string[] = [];
   for (const e of readdirSync(dir)) {
@@ -113,6 +138,17 @@ describe('e2e raw waits (ratchet)', () => {
       for (const k of ['poll', 'waitForFunction', 'waitForTimeout'] as const) {
         if (c[k] > g[k]) over.push(`${file}: ${k} ${String(c[k])} > allowed ${String(g[k])}`);
       }
+    }
+    expect(over).toEqual([]);
+  });
+
+  it('no spec has more setTimeout sleeps than allowed (use waitFor/waitForArena from tests/e2e/support/wait.ts)', () => {
+    const over: string[] = [];
+    for (const f of listTs(ROOT)) {
+      const file = relative(ROOT, f);
+      const n = countSleeps(readFileSync(f, 'utf8'));
+      const allowed = SLEEP_ALLOW[file] ?? 0;
+      if (n > allowed) over.push(`${file}: sleep ${String(n)} > allowed ${String(allowed)}`);
     }
     expect(over).toEqual([]);
   });
@@ -166,5 +202,13 @@ describe('e2e raw waits (counter)', () => {
       await waitForArena(page);
     `);
     expect(c).toEqual({ poll: 0, waitForFunction: 0, waitForTimeout: 0, expects: 0 });
+  });
+});
+
+describe('e2e raw waits (sleep counter)', () => {
+  it('counts new Promise setTimeout sleeps but not test.setTimeout or other promises', () => {
+    expect(countSleeps('await new Promise((r) => setTimeout(r, 100));')).toBe(1);
+    expect(countSleeps('await new Promise((r) => globalThis.setTimeout(r, 100));')).toBe(1);
+    expect(countSleeps('test.setTimeout(60000); const p = new Promise((r) => r(1));')).toBe(0);
   });
 });

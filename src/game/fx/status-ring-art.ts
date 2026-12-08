@@ -15,6 +15,8 @@ export const RING_ART: Readonly<Record<number, { readonly key: string; readonly 
 
 /** Arena stage kind of a water floor (RenderView.arcade().stage: 1 fire, 2 water, 3 earth, 4 air). */
 export const WATER_STAGE = 2;
+export const FIRE_STAGE = 1;
+export const EARTH_STAGE = 3;
 export const SLOW_STATUS = 6;
 
 export interface PlateStyle {
@@ -26,9 +28,11 @@ export interface PlateStyle {
   readonly outlineScale: number;
 }
 
-/** Slow's blue-grey plate vanishes on the blue water floor: there it is drawn amber with a dark outline copy behind it. */
+/** Slow's blue-grey plate vanishes on the blue water floor: there it is drawn a pale cool brass, lighter than the earth floor brown (contrasts with blue water) with a darker, wider outline copy behind it. */
 export function plateStyle(status: number, stage: number): PlateStyle {
-  if (status === SLOW_STATUS && stage === WATER_STAGE) return { tint: 0xd8a15a, alpha: 0.95, outlineAlpha: 0.6, outlineScale: 1.04 };
+  if (status === SLOW_STATUS && stage === WATER_STAGE) return { tint: 0xb4b08c, alpha: 0.5, outlineAlpha: 0.6, outlineScale: 1.04 };
+  // Fire (1) and earth (3) floors are warm and dark: the plain blue-grey plate sank into them, so it is drawn pale frosted teal with a dark outline copy.
+  if (status === SLOW_STATUS && (stage === FIRE_STAGE || stage === EARTH_STAGE)) return { tint: 0xc4d6da, alpha: 0.6, outlineAlpha: 0.55, outlineScale: 1.04 };
   return { tint: undefined, alpha: 0.85, outlineAlpha: undefined, outlineScale: 1 };
 }
 

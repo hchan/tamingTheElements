@@ -2,7 +2,9 @@ import type Phaser from 'phaser';
 import type { SimEvent } from '@core/index';
 import type { ArenaAudio } from './arena-audio';
 import type { AudioManager } from './audio-manager';
-import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, NOISE, heartbeatGap, Voices, WAVES, pickCues, type CueName, type Layer } from './arcade-cues';
+import { whiteNoise } from './white-noise';
+import { onSceneEnd } from '../views/scene-end';
+import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, Voices, WAVES, pickCues, type CueName, type Layer } from './arcade-cues';
 
 /**
  * Web Audio side of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): short synthesised cues
@@ -47,7 +49,7 @@ const QUIET = 0.0001;
 let liveNodes = 0;
 
 /** The refusal cue the layers hang on the manager while mounted (the Arena reads it without importing this chunk). */
-export type RefusalAudio = AudioManager & { refuse?: () => void; /** Ability ready chime for `team` (pitch by team). */ abilityReady?: (team: number) => void };
+export type RefusalAudio = AudioManager & { refuse?: () => void; /** Ability ready chime for `team` (pitch by team). */ abilityReady?: (team: number) => void; /** Heal chime (the view saw a heal); `mine` is the player's side (full gain), else quieter. */ healed?: (mine: boolean) => void };
 
 export interface ArcadeAudioState {
   readonly mounted: boolean;
@@ -120,6 +122,11 @@ function installRefusals(audio: AudioManager, synth: SynthContext, stamp: () => 
     stamp();
     if (!audio.muted && audio.isUnlocked && !hidden()) play('readyAbility', READY_PITCH[team] ?? 1, 1);
   };
+
+  (audio as RefusalAudio).healed = (mine: boolean): void => {
+    stamp();
+    if (!audio.muted && audio.isUnlocked && !hidden()) play('heal', mine ? 1 : 0.8, mine ? 1 : 0.5);
+  };
 }
 
 /** Adds the layers to `audio` and returns their teardown. `hidden` reads whether the tab is hidden. */
@@ -174,6 +181,8 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
         cutUntil = ms + KO_CUT_MS;
         audio.duckUntil = Math.max(audio.duckUntil, ms + KO_DUCK_MS);
       }
+      // The cut-in freezes the sim longer than the manager's own duck lasts: hold the dip through it.
+      if (e.kind === SUPER_STARTED) audio.duckUntil = Math.max(audio.duckUntil, ms + SUPER_DUCK_MS);
       if (e.kind === ELEMENTAL_CAST && e['team'] === READY_TEAM) reload.arm(e['element'] ?? 0, ms);
       else if (e.kind === ROUND_STARTED) reload.reset();
       if (on) pickCues(e, play, sudden);
@@ -185,7 +194,11 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     if (gap > 0 && ms >= nextBeat) {
       play('heartbeat', 1, 1);
       nextBeat = ms + gap;
+      // The music dips under each beat and returns before the next.
+      audio.duckUntil = Math.max(audio.duckUntil, ms + BEAT_DUCK_MS);
     }
+    // Apply the extended windows (volume slider included); the KO cut below overrides.
+    audio.updateDuck();
     // After the manager's own duck update: the music stays cut through the KO window.
     if (ms < cutUntil) audio.buses.music.gain.value = 0;
   };
@@ -200,6 +213,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     audio.consume = base;
     delete (audio as RefusalAudio).refuse;
     delete (audio as RefusalAudio).abilityReady;
+    delete (audio as RefusalAudio).healed;
     states.delete(audio);
     voices.clear();
     out.disconnect();
@@ -207,17 +221,6 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     cutUntil = 0;
     audio.updateDuck();
   };
-}
-
-/**
- * Half a second of white noise, made once per battle and shared by every noise voice. View-only and never observed by a
- * test or the sim, so `Math.random` is fine here (the hit pitch, which a test pins, uses a fixed cycle).
- */
-function whiteNoise(ctx: SynthContext): unknown {
-  const buf = ctx.createBuffer(1, ctx.sampleRate >> 1, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  return buf;
 }
 
 /**
@@ -231,5 +234,5 @@ export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaA
     arena.events.off('shutdown', off).off('destroy', off);
     dispose();
   };
-  arena.events.once('shutdown', off).once('destroy', off);
+  onSceneEnd(arena, off);
 }

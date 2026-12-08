@@ -6,6 +6,8 @@ import { ARCADE_RACES } from './arcade-pick';
 import { TOUR_KEY, loadRun } from './tour-store';
 import { serializeRun, startRun, type TourRun } from './tour-model';
 import { tourScreen, type TourDeps } from './tour';
+import { TOUR_AGAIN_ID, TOUR_ENDING_ID } from '@ui/screens/tour';
+import { setSavedPrefs } from '../platform/a11y/prefs';
 
 const [A, B, C] = ARCADE_RACES;
 if (!A || !B || !C) throw new Error('need three arcade races');
@@ -34,6 +36,7 @@ afterEach(() => {
   for (const s of rigs.splice(0)) s.unmount();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  setSavedPrefs({});
   document.body.replaceChildren();
 });
 
@@ -140,9 +143,9 @@ describe('resume', () => {
   it('a saved won run reopens the victory screen, not the picker (qa-r25)', () => {
     const host = mount({ ...mid, stage: 8, status: 'won' }).host;
     expect(host.querySelector('#tourPick')).toBeNull();
-    expect(host.querySelector('#tourEnding h1')?.textContent).toBe('The tour is complete!');
-    expect(host.querySelectorAll('#tourEnding .tourVictoryTeam li')).toHaveLength(3);
-    expect(host.querySelector('#tourAgain')).not.toBeNull();
+    expect(host.querySelector(`#${TOUR_ENDING_ID} h1`)?.textContent).toBe('The tour is complete!');
+    expect(host.querySelectorAll(`#${TOUR_ENDING_ID} .tourVictoryTeam li`)).toHaveLength(3);
+    expect(host.querySelector(`#${TOUR_AGAIN_ID}`)).not.toBeNull();
   });
 
   it('ignores a corrupt save', () => {
@@ -194,7 +197,7 @@ describe('defeat flow', () => {
     expect(saved(r)?.status).toBe('over');
     expect(r.host.querySelector('#tourOver')).not.toBeNull();
     expect(heading(r.host)).toBe('Game over');
-    $('tourAgain').click();
+    $(TOUR_AGAIN_ID).click();
     expect(r.storage.data.has(TOUR_KEY)).toBe(false);
     expect(r.host.querySelector('#tourPick')).not.toBeNull();
   });
@@ -211,16 +214,6 @@ describe('stage card controls fact', () => {
     expect(facts.at(-1)?.getAttribute('data-fact')).toBe('controls');
     expect(facts.at(-1)?.classList.contains('tourKeys')).toBe(true);
     expect(kbds(r.host)).toEqual(expect.arrayContaining(['W', 'A', 'S', 'D', '1', '2', '7', '8', '9', '3']));
-  });
-  it('names the touch controls on a coarse pointer', () => {
-    vi.useFakeTimers();
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (q: string) => ({ matches: q.includes('coarse'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList,
-    );
-    const r = mount(playing);
-    $('tourResumeRun').click();
-    expect(kbds(r.host)).toContain('Stick');
-    expect(kbds(r.host)).not.toContain('W');
   });
   it('names the controls once, until Fight is pressed', () => {
     vi.useFakeTimers();
@@ -301,6 +294,24 @@ describe('versus splash and battle start', () => {
     $('tourFight').click();
     expect(r.host.querySelector('#tourSplash')).toBeNull();
     expect(r.host.querySelector('#battle')).not.toBeNull();
+  });
+
+  it('saved Reduce motion (OS query off) skips the splash', () => {
+    setSavedPrefs({ reduceMotion: true });
+    const r = toStage();
+    $('tourFight').click();
+    expect(r.host.querySelector('#tourSplash')).toBeNull();
+    expect(r.host.querySelector('#battle')).not.toBeNull();
+  });
+
+  it('saved Reduce motion (OS query off) drops the map pin pulse', () => {
+    const pulses = (): number => toStage().host.querySelectorAll('animate').length;
+    const on = pulses();
+    expect(on).toBeGreaterThan(0);
+    for (const s of rigs.splice(0)) s.unmount();
+    document.body.replaceChildren();
+    setSavedPrefs({ reduceMotion: true });
+    expect(pulses()).toBe(0);
   });
 
   it('without WebGL the battle area shows the WebGL error instead of loading', () => {

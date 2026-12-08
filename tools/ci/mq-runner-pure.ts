@@ -1,0 +1,77 @@
+/**
+ * Pure helpers for the serial merge runner (tools/ci/mq-runner.ts): queue lines are `branch<TAB>subject[<TAB>--fix]`; duplicates by
+ * branch are dropped (first wins), and a merge that exits 4 (conflict abort), 5 (conflict markers), 7 (reverted new red) or 10 (invalid JSON), or a stale base (8), yields a
+ * "resolve and requeue" row for `ready.md` so the coordinator can refill from it.
+ */
+import { EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_MERGE_LOCKED, EXIT_PC_FROZEN, EXIT_STALE_FORK, RC_TABLE } from './mq-rc';
+
+export { EXIT_CONFLICT };
+/** Pseudo exit code for a branch the runner refused before merging because its base is stale. */
+export const EXIT_STALE_BASE = EXIT_STALE_FORK;
+/** A branch whose base is more than this many first-parent commits behind main is refused (estimate, not measured). */
+export const MAX_BASE_BEHIND = 100;
+
+/** Git args for the stale check: exit 0 when `main~MAX` is an ancestor of the branch (base fresh enough), 1 when stale. */
+export const staleBaseArgs = (branch: string, max: number = MAX_BASE_BEHIND): string[] => ['merge-base', '--is-ancestor', `main~${String(max)}`, branch];
+
+/** `git merge-base --is-ancestor` status: 0 fresh, 1 stale; any other status (e.g. main shorter than max) is treated as fresh. */
+export const isStaleBase = (status: number | null): boolean => status === 1;
+
+export const queueBranch = (line: string): string => line.split('\t')[0] as string;
+
+/** Optional third tab field marking a `--fix` row: `branch<TAB>subject<TAB>--fix`; two-field lines (mq-add.sh) still parse as non-fix. */
+export const FIX_FIELD = '--fix';
+export function parseQueueLine(line: string): { branch: string; subject: string; fix: boolean } {
+  const f = line.split('\t');
+  const fix = f.length >= 3 && f[f.length - 1] === FIX_FIELD;
+  return { branch: f[0] as string, subject: f.slice(1, fix ? -1 : undefined).join('\t'), fix };
+}
+export const queueLine = (branch: string, subject: string, fix: boolean): string => `${branch}\t${subject}${fix ? `\t${FIX_FIELD}` : ''}\n`;
+/** Next row to run: the head when not frozen; while the PC gate is frozen only a `--fix` row can land, so the first fix row (undefined when none, the runner then sleeps). */
+export function nextRow(lines: readonly string[], frozen: boolean): string | undefined {
+  return frozen ? lines.find((l) => parseQueueLine(l).fix) : lines[0];
+}
+/** Queue lines with the branch's row rewritten in place as a `--fix` row; undefined when the branch is not queued or already a fix row. */
+export function upgradeToFix(lines: readonly string[], branch: string, subject: string): string[] | undefined {
+  const i = lines.findIndex((l) => queueBranch(l) === branch);
+  if (i < 0 || parseQueueLine(lines[i] as string).fix) return undefined;
+  return lines.map((l, k) => (k === i ? queueLine(branch, subject, true).trimEnd() : l));
+}
+/** merge:queue argv for a queue row. */
+export const mergeQueueArgs = (r: { branch: string; subject: string; fix: boolean }): string[] => ['pnpm', 'merge:queue', ...(r.fix ? [FIX_FIELD] : []), r.branch, r.subject];
+/** rc 6 (merge lock held), rc 13 (PC gate frozen, non-fix row) and rc 17 (main checkout dirty: global, not the branch's fault) keep the row queued and wait; every other rc drops it. */
+export const keepsRow = (rc: number): boolean => rc === EXIT_MERGE_LOCKED || rc === EXIT_PC_FROZEN || rc === EXIT_DIRTY_MAIN;
+
+/** Drops blank lines and later lines for a branch already queued (first wins). */
+export function dedupeQueue(lines: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const l of lines) {
+    if (!l.trim()) continue;
+    const b = queueBranch(l);
+    if (seen.has(b)) continue;
+    seen.add(b);
+    out.push(l);
+  }
+  return out;
+}
+
+export const briefSlug = (branch: string): string => `resolve-${branch.replace(/[^A-Za-z0-9._-]/g, '-')}`;
+
+const WHY: Record<number, string> = { ...Object.fromEntries(RC_TABLE.filter((e) => e.why).map((e) => [e.code, e.why as string])), [EXIT_STALE_BASE]: `base is more than ${String(MAX_BASE_BEHIND)} commits behind main` };
+
+/**
+ * ready.md text to append for a failed merge (rc 4, 5, 7, 8 or 10), or '' when rc needs no brief or the slug is already listed.
+ * The second line is a non-row note (parseReady skips it).
+ */
+export function resolveBrief(branch: string, subject: string, rc: number, existingReady: string, markerAt = ''): string {
+  const why = WHY[rc];
+  if (!why) return '';
+  const slug = briefSlug(branch);
+  if (existingReady.split('\n').some((l) => l.startsWith(`- ${slug} |`))) return '';
+  return `- ${slug} | size:S | files: | shared: | sim:no | probe:\n  note: rc ${String(rc)} ${why}${markerAt ? ` (first at ${markerAt})` : ''}; resolve against current main and requeue branch ${branch} ("${subject}")\n`;
+}
+
+/** Runner log file name (inside ~/claudetmp); the skip line is appended here as well as printed. */
+export const RUNNER_LOG = 'mq-runner.log';
+export const skipLine = (branch: string): string => `mq: skip ${branch} (0 ahead or missing)`;

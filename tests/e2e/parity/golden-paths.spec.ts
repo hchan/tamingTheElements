@@ -17,6 +17,8 @@ import {
   storedSave,
   waitForRoute,
 } from './helpers';
+import { waitFor } from '../support/wait';
+import { SAVE_SCHEMA_VERSION } from '../../../src/core/save/v2';
 
 const BATTLE = 'enterBattlegroundContainer';
 const PRACTICE = 'enterPracticeContainer';
@@ -42,7 +44,7 @@ test.describe('parity golden paths', () => {
     const errors = collectErrors(page);
     await page.goto(START);
     await page.evaluate(`window.location.hash = '#newGame'`);
-    await page.waitForFunction(CINEMATIC_READY);
+    await waitFor(page, 'the intro cinematic to be ready', CINEMATIC_READY);
     expect(await page.evaluate<string>(`window.__TTE__.state().route`)).toBe('#newGame');
     // Legacy writes the save when the story ends, so nothing is stored while it plays.
     expect(await page.evaluate<string | null>(`window.localStorage.getItem('Taming the Elements')`)).toBeNull();
@@ -97,7 +99,8 @@ test.describe('parity golden paths', () => {
       alert = d.message();
       void d.dismiss();
     });
-    await page.locator('#' + PORTAL).click();
+    // The not-ready button is aria-disabled (a11y7) but stays clickable to explain why; Playwright treats aria-disabled as not enabled.
+    await page.locator('#' + PORTAL).click({ force: true });
     expect(alert).toContain('You must select 3 heroes');
     expect(await page.evaluate<string>(`window.__TTE__.state().route`)).toBe('#garrison');
 
@@ -153,7 +156,7 @@ test.describe('parity golden paths', () => {
     await expect(page.locator('#captureNotice')).toContainText('Snag unlocked!');
     await page.locator('#continueToGarrison').click();
     await waitForRoute(page, '#garrison');
-    await expect.poll(async () => (await storedSave(page)).chapter).toBe(2);
+    await expect.poll(async () => (await storedSave(page)).chapter, { message: 'stored save reaches chapter 2' }).toBe(2);
 
     await startBattle(page, BATTLE);
     expect(await page.evaluate<boolean>(`window.__TTE__.arena.captureGranted()`)).toBe(true);
@@ -232,7 +235,7 @@ test.describe('parity golden paths', () => {
     ['v0-with-params', 0.66],
     ['v0-settings-strings', 1.12],
   ] as const) {
-    test(`7. legacy ${name} loads, migrates to v1 and leaves a raw v0 backup`, async ({ page }) => {
+    test(`7. legacy ${name} loads, migrates to the current schema and leaves a raw v0 backup`, async ({ page }) => {
       const errors = collectErrors(page);
       const raw = fixtureText(name);
       await page.goto(START);
@@ -243,7 +246,7 @@ test.describe('parity golden paths', () => {
       // Starting a battle makes the app load (and so migrate) the stored save.
       await startBattle(page, PRACTICE);
       const save = await storedSave(page);
-      expect(save.schemaVersion).toBe(1);
+      expect(save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
       expect(save.difficulty).toBe(difficulty);
       // Unknown fields (the legacy battle `params`) are preserved by design (docs/SAVE-FORMAT.md) and ignored by the app.
       expect(save.garrison[0]?.characterName).toBe('Fiara');
@@ -261,10 +264,10 @@ test.describe('parity golden paths', () => {
     await expect(page.locator('#garrisonTable .garrisonRow')).toHaveCount(1);
     await page.locator('#garrisonTable .garrisonRow').first().click();
     await page.locator(`#${PRACTICE}`).click();
-    await page.waitForFunction(`window.__TTE__.scene === 'Arena' && window.__TTE__.state().tick > 0`);
+    await waitFor(page, 'the practice arena to be running (tick > 0)', `window.__TTE__.scene === 'Arena' && window.__TTE__.state().tick > 0`);
 
     await page.keyboard.press('Shift+P');
-    await page.waitForFunction(`window.__TTE__.state().paused === true`);
+    await waitFor(page, 'the battle to pause', `window.__TTE__.state().paused === true`);
     // Ten rendered frames pass with the tick unchanged.
     const frozen = await page.evaluate<boolean>(`(async () => {
       const t = window.__TTE__.state().tick;
@@ -275,7 +278,7 @@ test.describe('parity golden paths', () => {
 
     const t = await page.evaluate<number>(`window.__TTE__.state().tick`);
     await page.keyboard.press('Shift+P');
-    await page.waitForFunction(`window.__TTE__.state().paused === false && window.__TTE__.state().tick > ${String(t)}`);
+    await waitFor(page, 'the battle to resume and the tick to advance', `window.__TTE__.state().paused === false && window.__TTE__.state().tick > ${String(t)}`);
     expect(errors).toEqual([]);
   });
 

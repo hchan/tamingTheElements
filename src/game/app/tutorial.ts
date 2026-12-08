@@ -1,3 +1,4 @@
+import type { CharacterId } from '@core/index';
 import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { leaveOnEscape, ringBox, tutorialOverlay, type TutorialOverlay } from '@ui/screens/tutorial-overlay';
@@ -5,15 +6,19 @@ import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getPrefs } from '../platform/a11y/prefs';
 import { getUiFlags } from '../platform/flags';
+import { markHeroLessonDone } from '../platform/hero-lesson-done';
 import { setTutorialDone } from '../platform/tutorial-setting';
 import type { ActionSlot } from '../hud/action-bar';
 import { destroyGame, type GameHandle } from './game-handle';
+import { advanceDrill, drillHeroFromHash, heroDrillScene, heroDrillSteps } from './hero-drill-steps';
+import { publishCardAvoid } from './tutorial-avoid';
 import { ABILITY_CMD, tutorialLaunch } from './tutorial-setup';
-import { advance, currentStep, initialProgress, isFinished, TUTORIAL_STEPS, type TutorialEvent, type TutorialProgress, type TutorialTarget } from './tutorial-steps';
+import { advance, initialProgress, TUTORIAL_STEPS, type TutorialEvent, type TutorialProgress, type TutorialStep, type TutorialTarget } from './tutorial-steps';
 
 /**
  * The `#tutorial` route (Help > Practice), its own chunk: the real fight against an idle foe, with the lesson card, a ring over
- * the slot to use and a Skip button laid over it. No save store, no recording. If the match ends before the lessons are done
+ * the slot to use and a Skip button laid over it. `#tutorial?hero=<slug>` runs that hero's drill (hero-drill-steps.ts) instead: its own
+ * hero against a fixed foe, one step per ability box, then Super; Skip and the end go back to Versus. No save store, no recording. If the match ends before the lessons are done
  * (the foe is knocked out for good), the fight restarts and the lesson progress is kept.
  */
 export const SIM_EVENT = 'tte:sim-event';
@@ -33,30 +38,117 @@ export function slotIndex(slots: readonly Pick<ActionSlot, 'kind' | 'cmd'>[], ta
   return slots.findIndex((s) => s.kind === target.kind);
 }
 
+/** The end of the lessons: the plain ones set the how-to-play flag, a hero drill sets that hero's "Done" chip and goes back to Versus. */
+function finish(hero: CharacterId | undefined, overlay: TutorialOverlay | undefined): void {
+  if (hero) markHeroLessonDone(hero);
+  else setTutorialDone(true);
+  const done = hero ? 'Drill done. Pick this hero in Versus and try it for real.' : 'You know the basics: attack, abilities, the Super, elements, Weather, Cleanse, Guard and the four terrain patches. Pick a hero in Versus to try them for real.';
+  overlay?.showDone(done, hero ? 'Back to Versus' : undefined);
+}
+
+/** A sim DOM event as a lesson event, or undefined when the lessons ignore it. */
+function parseSimEvent(e: Event): TutorialEvent | undefined {
+  const d = (e as CustomEvent<{ kind: string; ability?: number }>).detail;
+  if (d.kind === 'hit') return { kind: 'hit', ability: d.ability ?? -1 };
+  return EVENT_KINDS.has(d.kind) ? ({ kind: d.kind } as TutorialEvent) : undefined;
+}
+
+type Registry = { get(key: string): unknown; set(key: string, v: unknown): unknown };
+
+/** The launch options with the arena's action bar and registry captured after each view update. */
+function withBarProbe<L extends { arcadeView?: (arena: never, v: never, alpha: never) => void }>(launch: L, capture: (bar: BarProbe | undefined, registry: Registry | undefined) => void): L {
+  return {
+    ...launch,
+    arcadeView: (arena: never, v: never, alpha: never) => {
+      launch.arcadeView?.(arena, v, alpha);
+      const a = arena as unknown as { actionBar?: BarProbe; registry?: Registry };
+      capture(a.actionBar, a.registry);
+    },
+  };
+}
+
+/** A fresh `#battle` node appended to the container. */
+function newBattleNode(container: HTMLElement): HTMLElement {
+  const node = el('div');
+  node.id = 'battle';
+  container.append(node);
+  return node;
+}
+
+/** The ring box over the slot a lesson points at, or null when the bar has no such slot. */
+function ringForTarget(bar: BarProbe, target: TutorialTarget, canvas: HTMLCanvasElement, canvasHost: HTMLElement | undefined): ReturnType<typeof ringBox> | null {
+  const slots = bar.screenSlots();
+  const i = slotIndex(bar.currentSlots, target);
+  const slot = slots[i];
+  if (!slot || i < 0) return null;
+  const c = canvas.getBoundingClientRect();
+  const p = canvasHost?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  return ringBox(slot, { left: c.left, top: c.top, width: c.width, height: c.height }, p);
+}
+
+/** A fresh `#game` host replaces the node's content. */
+function newGameHost(node: HTMLElement): HTMLElement {
+  const host = el('div');
+  host.id = 'game';
+  node.replaceChildren(host);
+  return host;
+}
+
+type Launch = ReturnType<typeof tutorialLaunch>;
+
+/** The scene a drill or the current lesson fights on (the fire arena when neither says). */
+function launchScene(drill: CharacterId | undefined, step: TutorialStep | undefined): Parameters<typeof tutorialLaunch>[1] {
+  return (drill ? heroDrillScene(drill) : undefined) ?? step?.scene ?? 'fire';
+}
+
+/** A fresh game host in the node with the game and the lesson overlay on it. */
+function bootGame(
+  node: HTMLElement,
+  createGame: typeof import('../boot/phaser-config').createGame,
+  launch: Launch,
+  capture: (bar: BarProbe | undefined, registry: Registry | undefined) => void,
+  onSkip: () => void,
+  reducedMotion: boolean,
+): { game: GameHandle; host: HTMLElement; overlay: TutorialOverlay } {
+  const host = newGameHost(node);
+  const game = createGame(host, withBarProbe(launch, capture));
+  const overlay = tutorialOverlay({ onSkip, reducedMotion });
+  host.append(overlay.root);
+  return { game, host, overlay };
+}
+
+/** The start failed: drop any half-built game and show the error screen. The caller forgets the game. */
+function failStart(node: HTMLElement, game: GameHandle | undefined, err: unknown): void {
+  if (game) destroyGame(game, undefined);
+  showErrorScreen(node, 'Practice could not start', err instanceof Error ? err.message : String(err));
+}
+
 let stop: (() => void) | undefined;
 
 export function mountTutorial(container: HTMLElement): void {
   stop?.();
   const flags = getUiFlags(window.location.search);
   let epoch = 0;
+  const drill = drillHeroFromHash(window.location.hash);
+  const steps: readonly TutorialStep[] = drill ? heroDrillSteps(drill) : TUTORIAL_STEPS;
+  const currentStep = (p: TutorialProgress): TutorialStep | undefined => steps[p.index];
+  const isFinished = (p: TutorialProgress): boolean => p.index >= steps.length;
   let progress: TutorialProgress = initialProgress();
   let game: GameHandle | undefined;
   let battle: HTMLElement | undefined;
   let overlay: TutorialOverlay | undefined;
-  let bar: BarProbe | undefined;
-  let timer: number | undefined;
-  let canvasHost: HTMLElement | undefined;
+  let bar: BarProbe | undefined, registry: Registry | undefined;
+  let timer: number | undefined, canvasHost: HTMLElement | undefined;
 
-  const reduced = (): boolean => getPrefs().reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = (): boolean => getPrefs().reduceMotion;
 
   const refresh = (): void => {
-    const step = currentStep(progress);
-    overlay?.setLesson(step ?? null, progress.index, TUTORIAL_STEPS.length);
-    if (isFinished(progress)) setTutorialDone(true);
-    if (isFinished(progress)) overlay?.showDone('You know the basics: attack, abilities, the Super, elements, Weather, Cleanse, Guard and the four terrain patches. Pick a hero in Versus to try them for real.');
+    overlay?.setLesson(currentStep(progress) ?? null, progress.index, steps.length);
+    if (isFinished(progress)) finish(drill, overlay);
   };
 
   const place = (): void => {
+    publishCardAvoid(registry, overlay?.root, canvasHost);
     const step = currentStep(progress);
     const canvas = canvasHost?.querySelector('canvas');
     if (!overlay || !bar || !canvas || !step?.target) {
@@ -67,48 +159,30 @@ export function mountTutorial(container: HTMLElement): void {
       feed({ kind: 'guard' });
       return;
     }
-    const slots = bar.screenSlots();
-    const i = slotIndex(bar.currentSlots, step.target);
-    const slot = slots[i];
-    if (!slot || i < 0) {
-      overlay.setRing(null);
-      return;
-    }
-    const c = canvas.getBoundingClientRect();
-    const p = canvasHost?.getBoundingClientRect() ?? { left: 0, top: 0 };
-    overlay.setRing(ringBox(slot, { left: c.left, top: c.top, width: c.width, height: c.height }, p));
+    overlay.setRing(ringForTarget(bar, step.target, canvas, canvasHost));
   };
 
   /** One more event for the lessons; a lesson on another scene restarts the fight there (the progress is kept). */
   const feed = (ev: TutorialEvent): void => {
     const before = currentStep(progress)?.scene;
-    progress = advance(progress, ev);
+    progress = drill ? advanceDrill(progress, drill, steps, ev) : advance(progress, ev);
     refresh();
     place();
     const after = currentStep(progress)?.scene;
     if (after !== undefined && after !== before) startBattle();
   };
 
-  const onSim = (e: Event): void => {
-    const d = (e as CustomEvent<{ kind: string; ability?: number }>).detail;
-    const ev: TutorialEvent | undefined = d.kind === 'hit' ? { kind: 'hit', ability: d.ability ?? -1 } : EVENT_KINDS.has(d.kind) ? ({ kind: d.kind } as TutorialEvent) : undefined;
-    if (ev) feed(ev);
-  };
+  const onSim = (e: Event): void => { const ev = parseSimEvent(e); if (ev) feed(ev); };
 
-  const leave = (): void => {
-    navigateHash('help');
-  };
+  const leave = (): void => { navigateHash(drill ? 'versus' : 'help'); };
 
   const startBattle = (): void => {
     const mine = ++epoch;
     if (game) destroyGame(game, battle);
     else battle?.remove();
-    game = undefined;
-    bar = undefined;
-    battle = el('div');
-    battle.id = 'battle';
-    container.append(battle);
-    if (!detectWebgl(flags.forceNoWebgl, () => document.createElement('canvas'))) {
+    game = bar = registry = undefined;
+    battle = newBattleNode(container);
+    if (!detectWebgl(flags.forceNoWebgl)) {
       showWebglError(battle);
       return;
     }
@@ -118,32 +192,18 @@ export function mountTutorial(container: HTMLElement): void {
     void import('../boot/phaser-config')
       .then(({ createGame }) => {
         if (epoch !== mine) return;
-        const launch = tutorialLaunch(flags.seed ?? (Date.now() >>> 0), currentStep(progress)?.scene ?? 'fire', {
+        const launch = tutorialLaunch(flags.seed ?? (Date.now() >>> 0), launchScene(drill, currentStep(progress)), {
           onRestart: () => { if (epoch === mine) startBattle(); },
           // The foe never fights back, so a finished match only means the lessons are not done yet: go again, progress kept.
           onResult: () => { if (epoch === mine && !isFinished(progress)) startBattle(); },
         });
-        const withBar: typeof launch = {
-          ...launch,
-          arcadeView: (arena, v, alpha) => {
-            launch.arcadeView?.(arena, v, alpha);
-            bar = (arena as unknown as { actionBar?: BarProbe }).actionBar;
-          },
-        };
-        const host = el('div');
-        host.id = 'game';
-        node.replaceChildren(host);
-        canvasHost = host;
-        game = createGame(host, withBar);
-        overlay = tutorialOverlay({ onSkip: leave, reducedMotion: reduced() });
-        host.append(overlay.root);
+        ({ game, host: canvasHost, overlay } = bootGame(node, createGame, launch, (b, r) => { bar = b; registry = r; }, leave, reduced()));
         refresh();
       })
       .catch((err: unknown) => {
         if (epoch !== mine) return;
-        if (game) destroyGame(game, undefined);
+        failStart(node, game, err);
         game = undefined;
-        showErrorScreen(node, 'Practice could not start', err instanceof Error ? err.message : String(err));
       });
   };
 
@@ -156,13 +216,10 @@ export function mountTutorial(container: HTMLElement): void {
     epoch++;
     offEscape();
     window.removeEventListener(SIM_EVENT, onSim);
-    if (timer !== undefined) window.clearInterval(timer);
-    timer = undefined;
+    window.clearInterval(timer); timer = undefined;
+    publishCardAvoid(registry, undefined, undefined);
     destroyGame(game, battle);
-    game = undefined;
-    battle = undefined;
-    overlay = undefined;
-    bar = undefined;
+    game = battle = overlay = bar = registry = undefined;
     stop = undefined;
   };
 }

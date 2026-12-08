@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Feet rings for freeze (5), slow (6), speed (7), tide (9) and daze (10) (painted plates, procedural until loaded) (ideas/brainstorm/status-effect-ring-art.md).
+// Feet rings for freeze (5), slow (6), speed (7), tide (9) and daze (10) (painted plates, procedural until loaded) (ideas/done/status-effect-ring-art.md).
 // SHOT_DIR=<dir> saves screenshots (headless; never needed to pass).
 
 interface Ring {
@@ -80,8 +80,8 @@ for (const reduced of [false, true]) {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
     const [left, right] = await start(page);
-    test.setTimeout(150_000);
-    const mode = reduced ? 'reduced' : 'loop';
+    // State only, no screenshots (the pixel tiles are a separate test); the budget stays 300 s for a loaded PC.
+    test.setTimeout(300_000);
     for (const [id, status] of [[left, 10], [left, 5], [right, 7], [right, 9]] as const) await grant(page, id, status, 140);
     await frames(page);
     await page.evaluate(`window.__TTE__.arena.step(2)`);
@@ -96,25 +96,49 @@ for (const reduced of [false, true]) {
     await page.evaluate(`window.__TTE__.arena.step(200)`);
     await frames(page);
     expect(await rings(page)).toEqual([]);
+    // Stack: slow and tide on the same hero (state only; the pixel tiles are the next test).
+    for (const st of [6, 9]) await grant(page, right, st, 100);
+    await frames(page);
+    await page.evaluate(`window.__TTE__.arena.step(14)`);
+    await frames(page);
+    await expect.poll(async () => (await rings(page))?.filter((r) => r.id === right).map((r) => r.status).sort((a, b) => a - b), { message: 'slow and tide stack' }).toEqual([6, 9]);
+    expect(errors).toEqual([]);
+  });
+
+  // Same arena set-up, pixel half: the screenshot tiles. Split from the state test (2026-12-02): both halves in one test took 4.6 min on the PC (276 s of a 300 s budget; the nightly hit the limit), about 27 screenshots and 12 pixel diffs. The pixel half alone was still 4.4 min, so it is split again: left (freeze, slow, daze), right (speed, stack) and tide (the idle-noise sweep and five motion windows).
+  for (const side of ['left', 'right', 'tide'] as const) test(`status ring tiles differ from no-status crops, ${side}${reduced ? ' (reduced motion)' : ''}`, async ({ page }) => {
+    if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const [left, right] = await start(page);
+    test.setTimeout(300_000);
+    const mode = reduced ? 'reduced' : 'loop';
     await page.evaluate(`window.__TTE__.arena.step(40)`);
     await frames(page);
-    const none = new Map<number, Buffer>([[left, await shot(page, `none-${mode}`, left)], [right, await shot(page, `none-right-${mode}`, right)]]);
+    const none = new Map<number, Buffer>();
+    if (side === 'left') none.set(left, await shot(page, `none-${mode}`, left));
+    else none.set(right, await shot(page, `none-right-${mode}`, right));
+    let worstNoise = 0;
+    if (side === 'tide') {
     // Sprite idle motion with no status, over the same 5 ticks used for the speed ring below.
     await page.evaluate(`window.__TTE__.arena.step(5)`);
     await frames(page);
     const noise = await pixelDiff(page, none.get(right) ?? Buffer.alloc(0), await shot(page, `none-later-${mode}`, right));
     // The sprite's own idle animation is not part of the ring, and one 5-tick window can land on a still stretch of it (idle-noise 0 on the PC in reduced motion) while the tide window lands on a frame change. So the reduced-motion bound uses the worst 5-tick window over a short sweep.
+    // Only the reduced-motion bound reads worstNoise, so the normal-motion variant skips the 10-shot sweep (about 2 min on the PC) and keeps the single window.
     const sweep: Buffer[] = [];
-    for (let k = 0; k < 10; k++) {
+    for (let k = 0; k < (reduced ? 10 : 0); k++) {
       await page.evaluate(`window.__TTE__.arena.step(1)`);
       await frames(page);
       sweep.push(await shot(page, `none-sweep${String(k)}-${mode}`, right));
     }
-    let worstNoise = noise;
+    worstNoise = noise;
     for (let k = 5; k < sweep.length; k++) worstNoise = Math.max(worstNoise, await pixelDiff(page, sweep[k - 5] ?? Buffer.alloc(0), sweep[k] ?? Buffer.alloc(0)));
     test.info().annotations.push({ type: 'idle-noise-px', description: `${String(noise)} (worst ${String(worstNoise)})` });
+    }
     // One tile per status (a tight crop on the hero) plus a no-ring control.
-    for (const [id, status, name] of [[left, 5, 'freeze'], [left, 6, 'slow'], [right, 7, 'speed'], [right, 9, 'tide'], [left, 10, 'daze']] as const) {
+    const tiles = [[left, 5, 'freeze'], [left, 6, 'slow'], [right, 7, 'speed'], [right, 9, 'tide'], [left, 10, 'daze']] as const;
+    for (const [id, status, name] of tiles.filter(([id, st]) => (side === 'tide' ? st === 9 : st !== 9 && id === (side === 'left' ? left : right)))) {
       await grant(page, id, status, 100);
       await frames(page);
       await page.evaluate(`window.__TTE__.arena.step(14)`);
@@ -133,11 +157,12 @@ for (const reduced of [false, true]) {
         const moved = await pixelDiff(page, settled, await shot(page, `${name}-later-${mode}`, id));
         // One 5-tick window can land on a quiet ripple phase (bimodal: 5.4k vs 21k px), so with motion on take the largest of three consecutive windows.
         // Reduced motion: the sprite's idle frame change can land in one window (16k px seen once), so a held ring is judged by the smallest of three windows; a moving ring would be large in all of them.
+        // Cause (diagnosed from the code, not measured): the ring is drawn from view.tick, which only changes on arena.step, so the ring itself is deterministic; the flake is the hero sprite's idle frame landing inside one window (16k px) or none (0 px). Only fixed-tick stepping is used here; five consecutive windows make a "held" verdict need a quiet window with more chances to avoid the sprite frame change.
         let largest = moved;
         let smallest = moved;
         {
           let prev = await shot(page, `${name}-w1-${mode}`, id);
-          for (let w = 2; w <= 3; w++) {
+          for (let w = 2; w <= 5; w++) {
             await page.evaluate(`window.__TTE__.arena.step(5)`);
             await frames(page);
             const next = await shot(page, `${name}-w${String(w)}-${mode}`, id);
@@ -158,12 +183,14 @@ for (const reduced of [false, true]) {
       await frames(page);
     }
     // Stack tile: slow and tide on the same hero.
-    for (const st of [6, 9]) await grant(page, right, st, 100);
-    await frames(page);
-    await page.evaluate(`window.__TTE__.arena.step(14)`);
-    await frames(page);
-    await expect.poll(async () => (await rings(page))?.filter((r) => r.id === right).map((r) => r.status).sort((a, b) => a - b), { message: 'slow and tide stack' }).toEqual([6, 9]);
-    await shot(page, `stack-${mode}`, right);
+    if (side === 'right') {
+      for (const st of [6, 9]) await grant(page, right, st, 100);
+      await frames(page);
+      await page.evaluate(`window.__TTE__.arena.step(14)`);
+      await frames(page);
+      await expect.poll(async () => (await rings(page))?.filter((r) => r.id === right).map((r) => r.status).sort((a, b) => a - b), { message: 'slow and tide stack' }).toEqual([6, 9]);
+      await shot(page, `stack-${mode}`, right);
+    }
     expect(errors).toEqual([]);
   });
 }
@@ -188,5 +215,44 @@ test('freeze and daze plates load lazily and the rings keep drawing', async ({ p
   await frames(page);
   expect((await rings(page))?.filter((r) => r.id === left).map((r) => r.status).sort((a, b) => a - b)).toEqual([5, 10]);
   await shot(page, 'plates-freeze-daze', left);
+  expect(errors).toEqual([]);
+});
+
+// Long gate: slow (6) on the Arcade water floor. There is no separate water plate; plateStyle() tints slow.png amber with a dark outline, so this shoots that look for the art-director.
+// Both frames (no status, slow) replay the same seeded run to the same tick with the same positions; only the status differs (art-director 2026-11-29).
+async function waterFrame(page: Page, withSlow: boolean): Promise<Buffer> {
+  if (withSlow) await page.goto('about:blank'); // the second frame must be a fresh load (a hash-only goto would keep the old arena)
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.getByLabel('Your race').selectOption('curomo');
+  await page.getByLabel('AI race').selectOption('pax');
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  const card = page.getByRole('button', { name: 'Got it' });
+  if (await card.isVisible()) await card.click();
+  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
+  // Curomo's weather swaps the stage to water after the telegraph (as arcade-stage-floors.spec.ts).
+  await page.evaluate(`window.__TTE__.arena.setWeatherCharge(0, 1000)`);
+  await page.evaluate(`window.__TTE__.arena.step(1, [${String(1 << 14)}, 0])`);
+  await page.evaluate(`window.__TTE__.arena.step(60, [0, 0])`);
+  await frames(page);
+  expect(await page.evaluate<{ stage: number; backdrop: string } | undefined>('window.__TTE__.arena.terrain()')).toMatchObject({ stage: 2, backdrop: 'water' });
+  const me = await page.evaluate<number>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 600, 360, 0); a.place(f.id, 1500, 360, 4); return m.id; })()`);
+  await page.evaluate(`window.__TTE__.arena.step(60, [0, 0])`);
+  await frames(page);
+  if (withSlow) await grant(page, me, 6, 100);
+  await frames(page);
+  await page.evaluate(`window.__TTE__.arena.step(14, [0, 0])`);
+  await frames(page);
+  if (withSlow) await expect.poll(async () => (await rings(page))?.some((r) => r.id === me && r.status === 6), { message: 'slow ring' }).toBe(true);
+  return shot(page, withSlow ? 'water-slow' : 'water-none', me);
+}
+
+test('slow ring on the water floor draws (shot)', async ({ page }) => {
+  const errors = collectErrors(page);
+  test.setTimeout(240_000);
+  const bare = await waterFrame(page, false);
+  const tile = await waterFrame(page, true);
+  expect(tile.equals(bare), 'slow ring changes the crop on water').toBe(false);
   expect(errors).toEqual([]);
 });

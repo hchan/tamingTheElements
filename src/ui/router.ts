@@ -1,4 +1,5 @@
 import { el, navigateHash } from './dom';
+import { installTabWrap } from './tab-wrap';
 import { focusHeading, installMenuKeys } from './keyboard';
 import { settingsScreen } from './screens/settings';
 import { mainMenuScreen } from './screens/main-menu';
@@ -39,6 +40,7 @@ export const ROUTE_NAMES = [
   'help',
   'guide',
   'tutorial',
+  'training',
 ] as const;
 export type RouteName = (typeof ROUTE_NAMES)[number];
 
@@ -83,13 +85,17 @@ export function resolveRoute(hash: string): ResolvedRoute {
     return RACE_ID.test(id) ? { name: 'character', param: id } : MAIN;
   }
   const name = hash.startsWith('#') ? hash.slice(1) : hash;
+  // `#tutorial?hero=<slug>` is the per-hero drill: the screen reads the query itself.
+  if (name.startsWith('tutorial?')) return { name: 'tutorial', param: null };
+  // `#replay?...` carries a parameter the replay screen reads from the fragment itself.
+  if (name.startsWith('replay?')) return { name: 'replay', param: null };
   if (Object.hasOwn(HASH_ALIASES, name)) return { name: HASH_ALIASES[name] as RouteName, param: null };
   if (PLAIN_ROUTES.has(name)) return { name: name as RouteName, param: null };
   return MAIN;
 }
 
 /** Placeholder screen until each menu is ported. */
-export function placeholderScreen(title: string): ScreenFactory {
+function placeholderScreen(title: string): ScreenFactory {
   return (param) => {
     let node: HTMLElement | null = null;
     return {
@@ -133,6 +139,7 @@ const ROUTE_TITLES: Readonly<Record<RouteName, string>> = {
   help: 'Help',
   guide: 'Guide',
   tutorial: 'Practice',
+  training: 'Training',
 };
 
 /** Document title for a route, so each screen is named in the tab and to screen readers. */
@@ -174,6 +181,8 @@ export function defaultScreens(): ScreenTable {
     guide: guideScreen,
     // The app wires the lazy how-to-play screen (src/game/app/tutorial.ts).
     tutorial: placeholderScreen('Practice'),
+    // The app wires the lazy training page (src/game/app/training.ts).
+    training: placeholderScreen('Training'),
   };
 }
 
@@ -204,10 +213,13 @@ export function startRouter(
   };
   window.addEventListener('hashchange', show);
   const removeKeys = installMenuKeys(document, () => current, navigateHash);
+  // Backstop for every route (About, Guide, Garrison, Wiki, Key Bindings, ...): Tab wraps inside the screen and never falls to the BODY stop.
+  const removeTab = installTabWrap(() => container);
   show();
   return () => {
     window.removeEventListener('hashchange', show);
     removeKeys();
+    removeTab();
     active?.unmount();
     active = null;
   };

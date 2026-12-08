@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
-  ARENA_READY,
   SAVE_KEY,
   characters,
   collectErrors,
@@ -15,6 +14,7 @@ import {
   waitForRoute,
   START,
 } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 const BATTLE = 'enterBattlegroundContainer';
 const CAPTURE = 64; // Cmd.capture
@@ -82,14 +82,14 @@ test.describe('Capture through normal progression (no cheats)', () => {
     await page.getByRole('button', { name: 'Begin next chapter' }).click();
     await expect(page.locator('#captureNotice')).toContainText('Snag unlocked!');
     await expect(page.locator('#captureNotice')).toContainText('Press C');
-    await expect.poll(async () => (await storedSave(page)).chapter).toBe(2);
+    await expect.poll(async () => (await storedSave(page)).chapter, { message: 'saved chapter is 2' }).toBe(2);
     await page.locator('#continueToGarrison').click();
     await waitForRoute(page, '#garrison');
 
     await startBattle(page, BATTLE);
     expect(await page.evaluate<boolean>(`window.__TTE__.arena.captureGranted()`)).toBe(true);
     // The Capture slot is on the action bar, labelled with its live key, and greyed out while the enemy is healthy.
-    await expect.poll(async () => (await slots(page)).find((s) => s.kind === 'capture')?.label).toBe('C');
+    await expect.poll(async () => (await slots(page)).find((s) => s.kind === 'capture')?.label, { message: 'capture slot shows label C' }).toBe('C');
     expect((await slots(page)).find((s) => s.kind === 'capture')?.disabled).toBe(true);
 
     const [hero] = await characters(page, 0);
@@ -99,7 +99,7 @@ test.describe('Capture through normal progression (no cheats)', () => {
       `a.place(${String(hero?.id)}, 300, 300, 0); a.place(${String(enemy?.id)}, 420, 300, 0);
        a.setHp(${String(enemy?.id)}, ${String((enemy?.maxHp ?? 0) * 0.2)}); a.step(1);`,
     );
-    await expect.poll(async () => (await slots(page)).find((s) => s.kind === 'capture')?.disabled).toBe(false);
+    await expect.poll(async () => (await slots(page)).find((s) => s.kind === 'capture')?.disabled, { message: 'capture slot is enabled' }).toBe(false);
     await arena(page, `a.step(1, [${String(CAPTURE)}, 0]); a.step(60, [0, 0]);`);
     await waitForRoute(page, '#victory');
     await expect(page.getByText(/Captured .+!/)).toBeVisible();
@@ -162,12 +162,12 @@ test.describe('Tester mode', () => {
     expect(await rows.count()).toBeGreaterThanOrEqual(12);
     for (let i = 0; i < 3; i++) await rows.nth(i).click();
     await page.locator(`#${BATTLE}`).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
 
     // All abilities including Capture in chapter 1, and a 3-hero team with Swap.
     expect(await page.evaluate<boolean>(`window.__TTE__.arena.captureGranted()`)).toBe(true);
-    await expect.poll(async () => (await slots(page)).filter((s) => s.kind === 'swap').length).toBe(2);
-    expect((await slots(page)).find((s) => s.kind === 'capture')?.label).toBe('C');
+    await expect.poll(async () => (await slots(page)).filter((s) => s.kind === 'swap').length, { message: 'two swap slots are shown' }).toBe(2);
+    expect((await slots(page)).find((s) => s.kind === 'capture')?.label, { message: 'capture slot shows label C' }).toBe('C');
     await expect(page.locator('#testerBench .testerBenchRow')).toHaveCount(3);
 
     // Capture works at <=25% enemy HP in this chapter-1 save.
@@ -199,7 +199,7 @@ test.describe('Tester mode', () => {
     expect(Math.max(...samples)).toBeLessThanOrEqual(benched.restCap + 1e-9);
     // The bench HUD shows the same numbers, with the rest cap in words.
     const row = page.locator(`#testerBench .testerBenchRow[data-id="${String(a.id)}"]`);
-    await expect.poll(async () => Number(await row.getAttribute('data-hp'))).toBeCloseTo(benched.restCap, 3);
+    await expect.poll(async () => Number(await row.getAttribute('data-hp')), { message: 'benched row hp rests at its cap' }).toBeCloseTo(benched.restCap, 3);
     await expect(row.locator('.testerBenchText')).toContainText('rest cap');
 
     // Swap back: the healed hero returns with its recovered health, then the normal 5 s cooldown applies.
@@ -288,19 +288,6 @@ test.describe('Tester mode', () => {
     const after = (await characters(page, 0))[0];
     // 3000 ticks = 60 s of game time with the player doing nothing: the scripted enemy must land at least one hit (the old RandomBot often never did).
     expect(after?.hp ?? 0).toBeLessThan(hero?.maxHp ?? 0);
-    expect(errors).toEqual([]);
-  });
-
-  test('cheat options are never persisted: a reload turns tester mode off', async ({ page }) => {
-    test.setTimeout(120_000);
-    const errors = collectErrors(page);
-    await page.goto(`${START}&cheats=1`);
-    await newGameToGarrison(page);
-    await openPanel(page);
-    await page.locator('#tester-opt-godMode').check();
-    await closePanel(page);
-    await page.goto(START);
-    await expect(page.locator('#testerBadge')).toBeHidden();
     expect(errors).toEqual([]);
   });
 

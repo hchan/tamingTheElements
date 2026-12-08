@@ -3,22 +3,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, 
 import { dirname, join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-const NEXT = resolve(import.meta.dirname, '../../.claude/hooks/subagent-stop-next-idea.sh');
 const PUSH = resolve(import.meta.dirname, '../../.claude/hooks/pre-push-local-ci.sh');
 const SCRATCH = resolve(import.meta.dirname, '../../.scratch');
-
-describe('subagent-stop-next-idea.sh', () => {
-  const run = (payload: string) => spawnSync('bash', [NEXT], { input: payload, encoding: 'utf8' });
-  it.each(['small-planner', 'code-reviewer', 'new-thing-reviewer', 'parity-verifier', 'gameplay-balance-analyst', 'Plan', 'Explore', 'repo-score'])('silent for %s', (t) => {
-    const r = run(JSON.stringify({ agent_type: t }));
-    expect([r.status, r.stdout]).toEqual([0, '']);
-  });
-  it.each(['wp-implementer', 'hero-artist', ''])('nudges for builder type "%s"', (t) => {
-    const r = run(JSON.stringify({ agent_type: t }));
-    expect(r.status).toBe(0);
-    expect(r.stdout).toContain('REFILL NOW');
-  });
-});
 
 const cleanEnv = (): NodeJS.ProcessEnv => {
   return Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));

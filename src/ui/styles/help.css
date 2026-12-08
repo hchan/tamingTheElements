@@ -210,6 +210,13 @@
   #menu .helpLinks a.menuButton {
     padding-inline: 0.55em;
   }
+  /* The six nowrap chips (~900 px of min-content) cannot share one row here; the 6-column grid overflowed both edges at 800x600 (help-jump-chips-clipped-800x600). Three columns, two rows, shrinkable cells. */
+  #menu .helpJump {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #menu .helpJumpBtn {
+    min-width: 0;
+  }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   /* Short phone (QA r31): the jump row stays, as one slim line that scrolls sideways, so the sections are reachable and the sticky tab row stays high. */
@@ -310,7 +317,7 @@
   padding: 0 0.5em;
   border: 1px solid currentColor;
   border-radius: 999px;
-  font-size: 0.75em;
+  font-size: max(14px, 0.75em);
 }
 #menu .helpPanel .helpMoveList {
   margin: 0.2em 0 0.4em;

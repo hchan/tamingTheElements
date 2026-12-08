@@ -223,6 +223,8 @@ export const HELP = [
   '  --rematch      RESULT both, queue again on the same sockets: a new matchId, batches flow again',
   '  --disagree     differing HASH, DESYNC and RESULT hashes: reports the relay\'s reaction (observation, fails only if the link dies)',
   '  --chat         both clients: paced chat lines, one over-rate burst (refused in part, socket stays open), RESULT agreed; skipped if the relay has chat off',
+  '  --lobby        (lobby-09, needs the lobby flag ON) host opens a public room, guest lists it, host leaves, guest sees it gone; 12 runs, stops at the first failure; only counts are printed',
+  '  --lobby-join   (needs the lobby flag ON and a relay that starts matches on ROOM_JOIN) host opens a room, guest joins it, both must get MATCH_START (slots 0 and 1, one match id); one run, 2 frames',
   '  --bad-version  one client announces an unknown sim version: reports how the relay reacts',
   '  --malformed    non-frame text, unknown type, truncated BATCH, wrong matchId: the link must survive and carry later batches',
   `Each scenario sends at most ${String(SCENARIO_FRAMES_PER_SIDE)} frames per side, paced at one per ${String(BATCH_GAP_MS)} ms (live grant: 150 client-sent frames/s total, GRANT_FRAMES_PER_SEC). Constants: tools/live-match-constants.ts.`,

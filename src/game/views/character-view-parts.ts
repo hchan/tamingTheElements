@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { StatusId, type RenderView } from '@core/index';
 import manifest from '../assets/manifest.generated.json';
+import { SHADOW_ALPHA_CAP } from './pose-depth';
 /** Classic draws sprites this much larger than their hitbox, anchored at the feet centre (display only; the box is unchanged). */
 export const CLASSIC_SPRITE_SCALE = 1.4;
 export const FROZEN_TINT = 0x88ccff;
@@ -20,6 +21,7 @@ export const FLASH_TAIL_ALPHA = 0.12;
 export const JITTER_PX = 2;
 /** Phaser.TintModes values (a type-only Phaser import keeps this module loadable in Node tests). */
 export const TINT_MULTIPLY = 0;
+export const TINT_FILL = 1;
 
 export type TintStage = 'wash' | 'hit' | 'frozen' | 'none';
 
@@ -111,7 +113,7 @@ export const GLOW_SPRITES: ReadonlySet<string> = new Set(['wispera', 'echo', 'la
 /** Lavax is near-black basalt: its light is a warm molten gold, so it reads as lit from within on the fire and earth floors. */
 export const GLOW_TINT_BY_SPRITE: Readonly<Record<string, number>> = { lavax: 0xffa850 };
 export const GLOW_KEY = 'hero-glow';
-export const SOFT_GLOW_KEY = 'hero-glow-soft';
+const SOFT_GLOW_KEY = 'hero-glow-soft';
 /** Lavax rim alphas: lower than the pale heroes because additive gold piles up on the bright air floor. */
 export const LAVAX_GLOW_ALPHA = 0.5;
 export const LAVAX_HALO_ALPHA = 0.5;
@@ -121,9 +123,29 @@ export const HALO_ALPHA = 0.4;
 /** Normal-blend deep-indigo aura behind every hero: a pale or stony body keeps a dark edge on the bright air floor (display only). */
 export const AURA_TINT = 0x120c28;
 export const AURA_ALPHA = 0.42;
+/** Foe-side aura and ground shadow (presentation only): a dark crimson so a mirror matchup tells the two bodies apart. */
+export const FOE_AURA_TINT = 0x8a1020;
+export const FOE_AURA_BOOST = 1.6;
+export const FOE_SHADOW_TINT = 0x4a0508;
+/** Foe-only mirror cue (element-neutral, presentation only): a normal-blend crimson rim glow (additive washed out on the bright floors) behind the body plus a bright pip above the head. */
+export const FOE_RIM_TINT = 0xff2a38;
+export const FOE_RIM_ALPHA = 0.95;
+/** Rim glow size as a multiple of the drawn body (w, h): wider than the 1.3 x 1.22 dark aura so a red edge shows around the silhouette. */
+export const FOE_RIM_SCALE_W = 1.9;
+export const FOE_RIM_SCALE_H = 1.65;
+export const FOE_PIP_TINT = 0xe01828;
+export const FOE_PIP_ALPHA = 1;
+/** Pip diameter in logical px and its gap above the body top. */
+export const FOE_PIP_SIZE = 76;
+export const FOE_PIP_GAP = 14;
+/** Flat crimson floor ring under the foe's feet (mirror-foe-cue-faint-shot-evidence): a hard-edged ellipse wider than the body, independent of the sprite's palette. */
+export const FOE_FLOOR_TINT = 0xff2a38;
+export const FOE_FLOOR_ALPHA = 1;
+export const FOE_FLOOR_SCALE_W = 1.6;
+export const FOE_FLOOR_H = 34;
 /** On the bright air floor the pale beings (Echo, Wispera) lose their additive light (it washes out) and get a deeper, wider aura instead. */
 export const BRIGHT_AURA_ALPHA = 0.7;
-export const BRIGHT_PALE: ReadonlySet<string> = new Set(['wispera', 'echo']);
+export const BRIGHT_PALE: ReadonlySet<string> = new Set(['wispera', 'echo', 'zephra']);
 
 /** The shared soft radial glow texture (64x64, white to transparent); undefined where no canvas is available (Node tests). */
 export function glowTexture(scene: Phaser.Scene): string | undefined {
@@ -142,6 +164,35 @@ export function glowTexture(scene: Phaser.Scene): string | undefined {
     return GLOW_KEY;
   } catch {
     return undefined;
+  }
+}
+
+export const FOE_RING_KEY = 'foe-ring';
+export const FOE_MARK_KEY = 'foe-mark';
+/** Crisp foe textures (white, tinted crimson in the view): a hard-edged ring so the rim has an outline, and a down-chevron above the head. */
+export function foeCueTextures(scene: Phaser.Scene): boolean {
+  try {
+    if (scene.textures.exists(FOE_RING_KEY) && scene.textures.exists(FOE_MARK_KEY)) return true;
+    const ring = scene.textures.createCanvas(FOE_RING_KEY, 128, 128);
+    const mark = scene.textures.createCanvas(FOE_MARK_KEY, 64, 64);
+    const rc = ring?.getContext(), mc = mark?.getContext();
+    if (!ring || !mark || !rc || !mc) return false;
+    const g = rc.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [at, a] of [[0, 0.35], [0.72, 0.6], [0.8, 1], [0.9, 1], [0.93, 0.25], [1, 0]] as const) g.addColorStop(at, `rgba(255,255,255,${String(a)})`);
+    rc.fillStyle = g;
+    rc.fillRect(0, 0, 128, 128);
+    mc.beginPath();
+    mc.moveTo(4, 8);
+    mc.lineTo(60, 8);
+    mc.lineTo(32, 58);
+    mc.closePath();
+    mc.fillStyle = '#ffffff';
+    mc.fill();
+    ring.refresh();
+    mark.refresh();
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -165,4 +216,22 @@ export function softGlowTexture(scene: Phaser.Scene): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Ground shadow boost on the pale floors (display only): water and air blend with pale fighters (Echo, Curomo), so the shadow is darker and wider there; fire and earth keep 1. */
+const GROUND_SHADOW_BOOST: Readonly<Record<string, { readonly alpha: number; readonly width: number }>> = {
+  water: { alpha: 1.3, width: 1.15 },
+  air: { alpha: 1.5, width: 1.2 },
+};
+
+/** Base ground-shadow alpha times the floor boost, clamped to the shared SHADOW_ALPHA_CAP (the per-pose clamp in character-view.ts, so the boost shows). `floor` is the floor element, or 'air' on the bright air stage. Pure. */
+export function groundShadowAlpha(base: number, floor: string | undefined): number {
+  const b = floor === undefined ? undefined : GROUND_SHADOW_BOOST[floor];
+  return b ? Math.min(SHADOW_ALPHA_CAP, base * b.alpha) : base;
+}
+
+/** Ground-shadow width multiplier for the floor (1 off water and air). Pure. */
+export function groundShadowWidth(floor: string | undefined): number {
+  const b = floor === undefined ? undefined : GROUND_SHADOW_BOOST[floor];
+  return b ? b.width : 1;
 }

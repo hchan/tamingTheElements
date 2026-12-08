@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { gitInit } from './helpers/git-fixture';
 
 const HOOK = resolve('.claude/hooks/pre-push-local-ci.sh');
 const MATCH = resolve('.claude/hooks/push-match.mjs');
@@ -100,7 +101,7 @@ describe('pre-push-local-ci.sh', () => {
     other = join(base, 'other');
     bin = join(base, 'bin');
     for (const d of [repo, other, bin]) mkdirSync(d, { recursive: true });
-    for (const d of [repo, other]) spawnSync('git', ['init', '-q'], { cwd: d });
+    for (const d of [repo, other]) gitInit(d);
     mkdirSync(join(repo, 'tools/ci'), { recursive: true });
     writeFileSync(join(repo, 'tools/ci/gate.ts'), '');
     writeFileSync(

@@ -24,7 +24,19 @@ describe('nightly-fix command (fake runner)', () => {
     expect(out).toContain('(no force)');
     expect(out).toContain('FULL e2e');
     expect(out).toContain('--restricted');
-    expect(calls).toEqual([]);
+    expect(calls.filter((c) => !c.startsWith('claude ') || !c.includes('reply ok'))).toEqual([]);
+  });
+  it('dry run prints auth: ok when the probe passes', () => {
+    writeRed();
+    expect(main(['--dry-run'], deps())).toBe(0);
+    expect(out).toContain('auth: ok');
+    expect(calls.filter((c) => c.includes('reply ok'))).toHaveLength(1);
+  });
+  it('dry run prints auth: FAILED when the probe fails, without leaking its output', () => {
+    writeRed();
+    expect(main(['--dry-run'], deps({ env: { ANTHROPIC_API_KEY: 'sk-secret-value-123' }, preflight: { code: 1, stdout: 'Not logged in sk-secret-value-123', stderr: '' } }))).toBe(0);
+    expect(out).toContain('auth: FAILED (re-authenticate claude)');
+    expect(out).not.toContain('sk-secret-value-123');
   });
   it('refuses with a Mac override in the environment', () => {
     writeRed();
@@ -73,10 +85,10 @@ describe('nightly-fix command (fake runner)', () => {
     expect(pushes()).toEqual([]);
     expect(status().state).toBe('needs-human');
   });
-  it('reset cleans ignored files but keeps node_modules; the fix worktree and branch are removed afterwards', () => {
+  it('reset cleans ignored files but keeps node_modules; the fix worktree is kept (detached) and its branch removed afterwards', () => {
     go({ written: './.npmrc\n' });
     expect(calls).toContain('git clean -ffdx -e node_modules');
-    expect(calls.filter((c) => c.startsWith('git worktree remove')).length).toBeGreaterThan(1);
+    expect(calls.some((c) => c.startsWith('git checkout -f --detach'))).toBe(true);
     expect(calls.some((c) => c.startsWith('git branch -D nightly-fix/2026-11-20'))).toBe(true);
   });
   it('gate:commit red: no push, needs-human with a gate tail, the fixes stay on the kept branch', () => {
@@ -105,7 +117,7 @@ describe('nightly-fix command (fake runner)', () => {
   it('the full run goes through the queue without credentials, never forcing the Mac', () => {
     go({ mergedNames: WIDE, env: { SSH_AUTH_SOCK: '/s', GITHUB_TOKEN: 't' } });
     for (const k of ['detach', 'attach']) {
-      expect(envs[k]).toBeDefined();
+      expect(envs[k]).toMatchObject({ TTE_E2E_VIA_QUEUE: '1' });
       for (const bad of ['SSH_AUTH_SOCK', 'GITHUB_TOKEN', 'TTE_ALLOW_MAC_E2E', 'TTE_E2E_LOCAL', 'CI']) expect(envs[k]).not.toHaveProperty(bad);
       expect(envs[k]?.['TTE_E2E_VIA_QUEUE']).toBe('1');
     }
@@ -138,7 +150,7 @@ describe('nightly-fix command (fake runner)', () => {
     expect(status().blockers.join(' ')).toContain('did not finish');
   });
   it.each([
-    ['fewer specs than the pre-fix nightly', { preSpecs: 3 }, 'specs ran'],
+    ['fewer specs than the pre-fix nightly', { preSpecs: 3, env: { TTE_NIGHTLY_FIX_FULL: '1' } }, 'specs ran'], // whole-suite count; the important-set count is in nightly-fix-full-run-incomplete.test.ts
     ['an interrupted run', { fullStats: { interrupted: 1 } }, 'interrupted'],
     ['a surge of skipped tests', { fullStats: { skipped: 40 } }, 'skipped'],
   ])('an incomplete full run (%s) is not verified: no push, needs-human, branch kept', (_n, sc, why) => {
@@ -179,7 +191,7 @@ describe('nightly-fix command (fake runner)', () => {
     const d = deps();
     writeRed();
     const run: FixDeps['run'] = (cmd, args, cwd, env) => {
-      if (cmd === 'git' && args[0] === 'merge-base' && args[2] === MERGED && args[3] === 'refs/remotes/origin/main') return { code: 0, stdout: '', stderr: '' };
+      if (cmd === 'git' && args[0] === 'merge-base' && args[2] === MERGED && (args[3] === 'refs/remotes/origin/main' || args[3] === 'origin/main')) return { code: 0, stdout: '', stderr: '' };
       return d.run(cmd, args, cwd, env);
     };
     expect(fix({ ...d, run }, false)).toBe(0);

@@ -3,12 +3,13 @@
 // One browser, two contexts, one match (`?matchticks=N`, bots drive both sides with `?ff=netbot`). Traffic is the game's own, paced by the relay's MATCH frame.
 // Not part of the e2e suite or the PC router (the address lives only on the machine that has the env file). Exit: 0 ok, 1 a step failed, 2 bad config.
 import { RateCounter } from './live-rate';
+import { sleep } from './sleep';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import { parseOnlineUrl } from '../src/game/net/ws/config';
-import { type FrameSample, jumpStats, parseArgs, rateLines, summarizeRuns, summaryLine } from './live-browser-match-lib';
+import { type FrameSample, type NetSample, jumpStats, fpsVerdict, framesPerSec, tickLine, parseArgs, rateLines, summarizeRuns, summaryLine, mirrored } from './live-browser-match-lib';
 import { LIVE_BROWSER_RUN_GAP_MS, LIVE_BROWSER_MATCH_TICKS, LIVE_BROWSER_STEP_MS, LIVE_BROWSER_END_MS, LIVE_BROWSER_PAGE_ORIGIN } from './live-browser-match-constants';
 
 const OUT_DIR = '.scratch/live-browser-build';
@@ -29,15 +30,9 @@ function freePort(): Promise<number> {
 async function waitUp(url: string): Promise<boolean> {
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(url)).ok) return true; } catch { /* not yet */ }
-    await new Promise((r) => setTimeout(r, 300));
+    await sleep(300);
   }
   return false;
-}
-
-/** The two end lines describe one outcome from both sides. */
-export function mirrored(x: string, y: string): boolean {
-  if (x.includes('draw')) return y.includes('draw');
-  return x.includes('You won') ? y.includes('opponent won') : y.includes('You won');
 }
 
 /** One match. Frame counts come from Playwright websocket events, so they do not depend on the sockets closing first. */
@@ -105,9 +100,33 @@ export async function runOnce(env: Readonly<Record<string, string | undefined>>,
     for (const p of pages) if (!(await wait(p, '#quickLink', LIVE_BROWSER_STEP_MS, 'attached'))) { out(`arena did not start: ${redact(await status(p))}`); return 1; }
     step('arenas running');
     // Per animation frame, record each character's raw sim x and drawn x (test probe), to count on-screen snaps in the real renderer.
-    const SAMPLER = 'window.__frames = []; (function loop() { const xs = window.__TTE__ && window.__TTE__.arena && window.__TTE__.arena.drawnXs && window.__TTE__.arena.drawnXs(); if (xs) window.__frames.push(xs.map(function (x) { return [x.id, x.simX, x.drawnX]; })); requestAnimationFrame(loop); })();';
+    const SAMPLER = 'window.__frames = []; window.__raf = 0; window.__rafT0 = performance.now(); (function loop() { window.__raf++; const xs = window.__TTE__ && window.__TTE__.arena && window.__TTE__.arena.drawnXs && window.__TTE__.arena.drawnXs(); if (xs) window.__frames.push(xs.map(function (x) { return [x.id, x.simX, x.drawnX]; })); requestAnimationFrame(loop); })();';
     for (const p of pages) await p.evaluate(SAMPLER);
-    for (const p of pages) if (!(await wait(p, '#quickAgain', LIVE_BROWSER_END_MS))) { out(`match did not end: ${redact(await status(p))}`); step(`at failure: ${recvLine()} (measurement)`); return 1; }
+    // Once a second per page: session status and ticks stepped (host-free), to tell a slow page from a slow relay.
+    const prevNet: NetSample[] = [null, null]; let prevAt = performance.now();
+    const probe = setInterval(() => {
+      const nowAt = performance.now(); const dt = nowAt - prevAt; prevAt = nowAt;
+      pages.forEach((p, i) => {
+        p.evaluate<NetSample>('(function () { var n = window.__TTE__ && window.__TTE__.net && window.__TTE__.net(); return n ? { status: String(n.status), simTick: n.simTick } : null; })()').then((s) => {
+          step(tickLine(i === 0 ? 'A' : 'B', s, prevNet[i] ?? null, dt)); prevNet[i] = s;
+        }, () => { /* page closing */ });
+      });
+    }, 1000);
+    // Frames per second per page since the sampler started; a page under LIVE_BROWSER_MIN_FPS turns any failure into "rig too slow" (exit 3).
+    const fpsOf = async (p: Page): Promise<number> => {
+      const s = await p.evaluate<{ raf: number; ms: number }>('({ raf: window.__raf || 0, ms: performance.now() - (window.__rafT0 || 0) })').catch(() => ({ raf: 0, ms: 0 }));
+      return framesPerSec(s.raf, s.ms);
+    };
+    // Reports fps, and returns the exit code to use on a failure: 3 when the rig was too slow, else 1.
+    const failCode = async (): Promise<number> => {
+      const v = fpsVerdict(await fpsOf(a), await fpsOf(b));
+      for (const l of v.lines) out(l);
+      if (v.slow) out(v.message);
+      return v.slow ? 3 : 1;
+    };
+    try {
+    for (const p of pages) if (!(await wait(p, '#quickAgain', LIVE_BROWSER_END_MS))) { out(`match did not end: ${redact(await status(p))}`); step(`at failure: ${recvLine()} (measurement)`); return failCode(); }
+    } finally { clearInterval(probe); }
     for (const [name, p] of [['A', a], ['B', b]] as const) {
       const frames = await p.evaluate<FrameSample[][]>('window.__frames || []');
       const j = jumpStats(frames, 30);
@@ -116,8 +135,9 @@ export async function runOnce(env: Readonly<Record<string, string | undefined>>,
     const [ta, tb] = [await status(a), await status(b)];
     step(`ended: ${ta} | ${tb}`);
     const failed = (await Promise.all(pages.map((p) => p.locator('#quickFailure').isVisible()))).some(Boolean);
-    if (failed) { out('a failure banner is showing'); return 1; }
-    if (!mirrored(ta, tb)) { out('end lines do not mirror'); return 1; }
+    if (failed) { out('a failure banner is showing'); return failCode(); }
+    if (!mirrored(ta, tb)) { out('end lines do not mirror'); return failCode(); }
+    for (const l of fpsVerdict(await fpsOf(a), await fpsOf(b)).lines) out(l);
     for (const l of rateLines(sentA.summary(), sentB.summary(), sentAll.summary())) out(l);
     step(`ok: ${recvLine()}`);
     return 0;
@@ -140,9 +160,10 @@ export async function main(env: Readonly<Record<string, string | undefined>>, ou
     const s = Math.round((performance.now() - t) / 100) / 10;
     out(`== run ${String(i)} exit ${String(rc)} ${String(s)}s`);
     if (rc === 2) return 2;
+    if (rc === 3) { failures++; seconds.push(s); out('STOP: rig too slow'); break; }
     seconds.push(s);
     if (rc !== 0) { failures++; out('STOP on failure'); break; }
-    if (i < args.runs) await new Promise((r) => setTimeout(r, LIVE_BROWSER_RUN_GAP_MS));
+    if (i < args.runs) await sleep(LIVE_BROWSER_RUN_GAP_MS);
   }
   out(summaryLine(summarizeRuns(seconds, failures)));
   return rc;

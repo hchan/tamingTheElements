@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, collectErrors, fixture, seedViaGameMaster, waitForRoute } from './parity/helpers';
+import { collectErrors, fixture, seedViaGameMaster, waitForRoute } from './parity/helpers';
+import { waitFor, waitForArena } from './support/wait';
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
 const ACTIVE_TEXT = `(() => {
@@ -15,10 +16,11 @@ async function activeText(page: Page): Promise<string> {
 }
 
 /** Tabs until the focused control's text starts with `text`; fails rather than looping forever. */
-async function tabTo(page: Page, text: string, max = 40): Promise<void> {
+async function tabTo(page: Page, text: string, max = 40, exact = false): Promise<void> {
   for (let i = 0; i < max; i++) {
     await page.keyboard.press('Tab');
-    if ((await activeText(page)).startsWith(text)) return;
+    const now = await activeText(page);
+    if (exact ? now === text : now.startsWith(text)) return;
   }
   throw new Error(`Tab never reached "${text}" in ${String(max)} presses (last: "${await activeText(page)}")`);
 }
@@ -97,7 +99,8 @@ test.describe('keyboard-only menu navigation', () => {
       const stops = await page.locator(
         '#menu :is(a[href],button:not([disabled]),input:not([disabled]),select,textarea,summary,[tabindex]:not([tabindex="-1"]))',
       ).count();
-      await tabTo(page, 'Back', stops + 2); // +2: the BODY stop and one spare; a real trap never reaches Back
+      // Exact match: the Help sections each carry a "Back to top, from ..." button that startsWith('Back') also matched; Enter on it scrolls and never leaves (the 2026-11-29 nightly red).
+      await tabTo(page, 'Back', stops + 2, true); // +2: the BODY stop and one spare; a real trap never reaches Back
       await page.keyboard.press('Enter');
       await waitForRoute(page, '#main');
     });
@@ -185,8 +188,8 @@ test.describe('keyboard-only menu navigation', () => {
 
     await tabTo(page, 'Practice');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(ARENA_READY);
-    await page.waitForFunction(`window.__TTE__.state().tick > 0`);
+    await waitForArena(page);
+    await waitFor(page, 'the sim has ticked', `window.__TTE__.state().tick > 0`);
 
     // Match start is announced in the (assertive) live region.
     await expect(page.locator('#liveRegionAssertive')).toContainText('Match started');
@@ -206,7 +209,7 @@ test.describe('keyboard-only menu navigation', () => {
     // Escape resumes and the sim runs again.
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await page.waitForFunction(`window.__TTE__.state().paused === false`);
+    await waitFor(page, 'the sim is running again after Escape', `window.__TTE__.state().paused === false`);
 
     // Pause again and leave through the dialog's link.
     await page.keyboard.press('Shift+P');

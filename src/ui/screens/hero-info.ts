@@ -13,6 +13,8 @@ import {
   sizeOfSlug,
 } from '@core/menu-index';
 import type { AbilityDef, AbilityDefB, CharacterId, HeroStyle } from '@core/menu-index';
+import { cap } from '../../game/platform/text';
+import { KIND_MARKS, KIND_WORDS } from './hero-abilities';
 
 /**
  * What the hero select shows about a hero, generated from the character and ability data in `src/core/data` (never typed by hand),
@@ -68,22 +70,13 @@ export function heroesByElement(races: readonly CharacterId[]): CharacterId[] {
     .map((r) => r.id);
 }
 
-/** Player-facing word for each ability kind (text, so the panel never leans on colour or an icon alone). */
-const KIND_WORDS: Readonly<Record<AbilityDef['kind'], string>> = {
-  range: 'Ranged', omni: 'All round', melee: 'Melee', buff: 'Buff', debuff: 'Debuff', heal: 'Heal', capture: 'Snag',
-};
-/** A decorative mark per kind, the fallback icon. */
-const KIND_MARKS: Readonly<Record<AbilityDef['kind'], string>> = {
-  range: '➤', omni: '✺', melee: '⚔', buff: '▲', debuff: '▼', heal: '✚', capture: '⌇',
-};
-
 /** Keys of the two ability slots on the keyboard (Player 1's defaults, Player 2's fixed keys; `src/game/input`). */
 const SLOT_KEYS: readonly (readonly [p1: string, p2: string])[] = [['Space', 'U'], ['Enter', 'O']];
 
 const DEFS: ReadonlyMap<string, AbilityDef | AbilityDefB> = new Map(ALL_ABILITIES.map((a) => [a.id as string, a]));
 
 /** Milliseconds as a short word: 0.6 s, 15 s. */
-const secs = (ms: number): string => `${String(Math.round(ms / 100) / 10)} s`;
+const secsFromMs = (ms: number): string => `${String(Math.round(ms / 100) / 10)} s`;
 
 /** One plain line saying what an ability does, from its data: damage, duration, cooldown and the data's own effect note. */
 export function describeAbilityLine(def: AbilityDef | AbilityDefB): string {
@@ -117,16 +110,16 @@ export function describeAbilityLine(def: AbilityDef | AbilityDefB): string {
     parts.push(x.speedDelta < 0 ? `foe moves ${String(-x.speedDelta)} slower` : `speed +${String(x.speedDelta)}`);
   }
   if (x.damageDecreasePercentage !== undefined) parts.push(`${String(x.damageDecreasePercentage)}% less damage taken`);
-  if (def.durationMs !== undefined) parts.push(`lasts ${secs(def.durationMs)}`);
+  if (def.durationMs !== undefined) parts.push(`lasts ${secsFromMs(def.durationMs)}`);
   let line = parts.join(', ');
   const note = d.additional;
-  if (note !== undefined && note !== '') line += `. ${note.charAt(0).toUpperCase()}${note.slice(1)}`;
+  if (note !== undefined && note !== '') line += `. ${cap(note)}`;
   line = line.replace(/\.?$/, '.');
   const falloff = String(def.id) === 'fire-blast' ? ` ${FIRE_BLAST_FALLOFF}` : '';
-  return `${line}${falloff} Cooldown ${secs(def.cooldownMs)}.`;
+  return `${line}${falloff} Cooldown ${secsFromMs(def.cooldownMs)}.`;
 }
 
-export interface AbilityInfo {
+interface AbilityInfo {
   readonly name: string;
   /** Keyboard key labels for Player 1 and Player 2. */
   readonly key: string;
@@ -138,7 +131,7 @@ export interface AbilityInfo {
   readonly description: string;
 }
 
-export interface HeroProfile {
+interface HeroProfile {
   readonly id: CharacterId;
   readonly name: string;
   readonly element: string;
@@ -160,6 +153,21 @@ function firstSentence(text: string): string {
 /** Body size as a multiplier word (`1x`, `1.5x`, `0.7x`); bigger heroes have more life and hit harder but walk slower. */
 export function sizeWord(size: number): string {
   return `${String(size / SIZE_ONE)}x`;
+}
+
+/**
+ * Relative Life word ("high", "average", "low") for `life` against the Life values of the visible roster: the lower and upper
+ * terciles of the sorted values are the cut points. Equal values (or a roster under three) read "average".
+ */
+export function lifeSpreadHint(life: number, rosterLives: readonly number[]): 'high' | 'average' | 'low' {
+  if (rosterLives.length < 3) return 'average';
+  const sorted = [...rosterLives].sort((a, b) => a - b);
+  const lo = sorted[Math.floor(sorted.length / 3)] ?? life;
+  const hi = sorted[Math.floor((sorted.length * 2) / 3)] ?? life;
+  if (lo === hi) return 'average';
+  if (life >= hi) return 'high';
+  if (life < lo) return 'low';
+  return 'average';
 }
 
 export function heroProfile(id: CharacterId, life?: number): HeroProfile {

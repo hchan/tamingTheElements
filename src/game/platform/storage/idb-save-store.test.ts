@@ -2,9 +2,9 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import v0Fixture from '@fixtures/legacy/saves/v0-ch3.json';
 import { openDB } from 'idb';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newEmptyState } from '@core/index';
-import { DB_NAME, createIdbSaveStore, requestPersistence, resetPersistenceRequest } from './idb-save-store';
+import { DB_NAME, createIdbSaveStore, idbAvailable, requestPersistence, resetPersistenceRequest } from './idb-save-store';
 import { SAVE_KEY, createMemoryStorage } from './save-store';
 
 beforeEach(() => {
@@ -16,7 +16,7 @@ beforeEach(() => {
 describe('idb save store', () => {
   it('empty when nothing saved', async () => {
     const r = await createIdbSaveStore(createMemoryStorage(), () => 1).load();
-    expect(r.ok && r.value.schemaVersion).toBe(1);
+    expect(r.ok && r.value.schemaVersion).toBe(2);
   });
 
   it('imports legacy localStorage once and keeps the mirror', async () => {
@@ -65,5 +65,38 @@ describe('requestPersistence', () => {
     expect(await requestPersistence(st)).toBe(true);
     expect(await requestPersistence(st)).toBe(false);
     expect(persist).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('idbAvailable', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  afterEach(() => {
+    if (original) Object.defineProperty(globalThis, 'indexedDB', original);
+    else delete (globalThis as Record<string, unknown>).indexedDB;
+  });
+
+  it('is available when indexedDB is present', () => {
+    Object.defineProperty(globalThis, 'indexedDB', { value: new IDBFactory(), configurable: true, writable: true });
+    expect(idbAvailable()).toBe(true);
+  });
+
+  it('is unavailable when indexedDB is null', () => {
+    Object.defineProperty(globalThis, 'indexedDB', { value: null, configurable: true, writable: true });
+    expect(idbAvailable()).toBe(false);
+  });
+
+  it('is unavailable when indexedDB is undefined', () => {
+    Object.defineProperty(globalThis, 'indexedDB', { value: undefined, configurable: true, writable: true });
+    expect(idbAvailable()).toBe(false);
+  });
+
+  it('is unavailable when accessing indexedDB throws', () => {
+    Object.defineProperty(globalThis, 'indexedDB', {
+      get: () => {
+        throw new Error('SecurityError');
+      },
+      configurable: true,
+    });
+    expect(idbAvailable()).toBe(false);
   });
 });

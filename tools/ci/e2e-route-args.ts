@@ -17,12 +17,17 @@ export interface Parsed {
   jobs: boolean;
   status: boolean;
   fallback?: Policy;
+  pcOnly?: boolean;
   rest: string[];
 }
 export type Env = Readonly<Record<string, string | undefined>>;
 
 const KINDS: readonly Kind[] = ['run', 'smoke', 'pages', 'itch', 'flake'];
 export class UsageError extends Error {}
+/** A `file.spec.ts:LINE` filter: the router cannot count it, so it is refused up front (exit LINE_FILTER_EXIT). */
+export class LineFilterError extends UsageError {}
+export const LINE_FILTER_EXIT = 98;
+const LINE_FILTER = /\.(spec|test)\.[cm]?[jt]sx?:\d+(:\d+)?$/;
 
 /** Parse router flags (exact tokens); everything else, minus bare `--`, belongs to Playwright. */
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -43,6 +48,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
       p.mode = mode;
     } else if (a === '--smoke') p.kind = 'smoke';
     else if (a === '--full') p.full = true;
+    else if (a === '--pc-only') p.pcOnly = true;
     else if (a === '--pc-detach') p.detach = true;
     else if (a === '--pc-jobs') p.jobs = true;
     else if (a === '--pc-status') p.status = true;
@@ -59,12 +65,22 @@ export function parseArgs(argv: readonly string[]): Parsed {
     } else if (a === '--pc-attach') p.attach = val(i++, a);
     else if (a === '--pc-cancel') p.cancel = val(i++, a);
     else if (a === '--workers' && p.kind !== 'flake') {
-      const n = Number.parseInt(val(i++, a), 10);
-      if (!Number.isInteger(n) || n < 1) throw new UsageError('--workers needs a positive integer');
+      const raw = val(i++, a);
+      const n = /^\d+$/.test(raw) ? Number(raw) : 0;
+      if (n < 1) throw new UsageError('--workers needs a positive integer');
       p.workers = n;
-    } else p.rest.push(a);
+    } else {
+      if (LINE_FILTER.test(a)) throw new LineFilterError(`spec path ${a} has a :LINE suffix, which the router cannot count; pass the whole spec file or use -g <title> (exit ${String(LINE_FILTER_EXIT)})`);
+      p.rest.push(a);
+    }
   }
   return p;
+}
+
+/** A truthy CI: unset, empty, `0` and `false` do not count. */
+export function ciSet(env: Env): boolean {
+  const v = env['CI']?.trim().toLowerCase();
+  return v !== undefined && v !== '' && v !== '0' && v !== 'false';
 }
 
 export type Route = { where: 'local' } | { where: 'remote' } | { where: 'refuse'; why: string };
@@ -72,7 +88,12 @@ export type Route = { where: 'local' } | { where: 'remote' } | { where: 'refuse'
 export function route(p: Parsed, env: Env, alias: string | undefined): Route {
   const admin = p.attach !== undefined || p.cancel !== undefined || p.jobs || p.status;
   if (admin) return alias ? { where: 'remote' } : { where: 'refuse', why: 'no PC configured (git config tte.remote <ssh alias> or TTE_REMOTE)' };
-  if (env['CI'] || p.rest.includes('--list')) return { where: 'local' };
+  if (p.rest.includes('--list')) return { where: 'local' };
+  if (ciSet(env)) {
+    // CI with a PC configured would silently run browsers on the Mac; GitHub Actions has no remote and stays local.
+    if (alias && env['TTE_ALLOW_MAC_E2E'] !== '1') return { where: 'refuse', why: 'CI is set and a PC is configured (tte.remote): refusing a silent Mac e2e run; unset CI, or the coordinator sets TTE_ALLOW_MAC_E2E=1' };
+    return { where: 'local' };
+  }
   if (p.mode === 'local' || env['TTE_E2E_LOCAL'] === '1') {
     if (alias && env['TTE_ALLOW_MAC_E2E'] !== '1') return { where: 'refuse', why: 'browser e2e runs on the GPU PC (pnpm e2e); a Mac run needs the coordinator: TTE_ALLOW_MAC_E2E=1' };
     return { where: 'local' };

@@ -55,7 +55,7 @@ export function createSfx(deps: SfxDeps): Sfx {
     if (!ctx) return;
     loading = true;
     detach();
-    void Promise.resolve(ctx.resume?.()).catch(() => undefined);
+    try { void Promise.resolve(ctx.resume?.()).catch(() => undefined); } catch { /* a throwing resume must not stop the synth load */ }
     deps.loadSynth().then((m) => { if (!disposed) synth = m.createSynth(ctx); }).catch(() => undefined);
     deps.loadSamples?.(ctx).then((s) => { if (!disposed) sampler = s; }).catch(() => undefined);
   }

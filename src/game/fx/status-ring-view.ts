@@ -1,9 +1,9 @@
 import type Phaser from 'phaser';
-import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
+import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { arcadeHeroScale, visualBox } from '../views/hero-scale';
 import { mute, toPts } from './grim-fx';
 import { StatusTracker, expireLook, loopAlpha, ringFraction } from './status-fx';
-import { RING_ART, createRingArt, plateStyle } from './status-ring-art';
+import { RING_ART, WATER_STAGE, createRingArt, plateStyle } from './status-ring-art';
 import { RING_STATUSES, ringFrame, stackRings, type RingArgs, type RingBody, type RingFrame } from './status-ring';
 
 /**
@@ -12,7 +12,7 @@ import { RING_STATUSES, ringFrame, stackRings, type RingArgs, type RingBody, typ
  */
 const BACK_DEPTH = -0.2;
 const FRONT_DEPTH = 6.15;
-const BENCHED_OR_DEAD = 16 | 32;
+const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 
 export interface StatusRingProbe {
   readonly rings: readonly { id: number; status: number; scale: number }[];
@@ -105,6 +105,7 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
 
   const draw = (): void => {
     const reduced = reduceMotion();
+    const stage = view.arcade()?.stage ?? 0;
     const hc = highContrast();
     const now = view.tick;
     back.clear();
@@ -137,7 +138,7 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
         lastScale.set(`${String(id)}:${String(status)}`, scale);
         const key = `${String(id)}:${String(status)}`;
         const textured = art.path(status) === 'texture';
-        const frame = ringFrame({ status, element: t.payload.element, id, body: t.payload, now, alpha, fraction: ringFraction(now, t.start, t.expire), scale, reduced, highContrast: hc, plate: textured });
+        const frame = ringFrame({ status, element: t.payload.element, id, body: t.payload, now, alpha, fraction: ringFraction(now, t.start, t.expire), scale, reduced, highContrast: hc, plate: textured, water: status === 6 && stage === WATER_STAGE });
         if (textured) plate(key, status, frame, alpha);
         paint(frame);
       }
@@ -154,7 +155,7 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
       const base = lastScale.get(key);
       if (base === undefined) continue;
       const textured = art.path(p.status) === 'texture';
-      const args: RingArgs = { status: p.status, element: p.element, id: p.id, body: p, now, alpha: fade.alpha, fraction: 0, scale: base * (1 - (reduced ? 0 : 0.25 * ((now - gone.at) / 20))), reduced, highContrast: hc, plate: textured };
+      const args: RingArgs = { status: p.status, element: p.element, id: p.id, body: p, now, alpha: fade.alpha, fraction: 0, scale: base * (1 - (reduced ? 0 : 0.25 * ((now - gone.at) / 20))), reduced, highContrast: hc, plate: textured, water: p.status === 6 && stage === WATER_STAGE };
       const frame = ringFrame(args);
       if (textured) plate(key, p.status, frame, fade.alpha);
       paint(frame);

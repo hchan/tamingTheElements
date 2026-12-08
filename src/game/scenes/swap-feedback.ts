@@ -13,6 +13,8 @@ export interface SwapFeedbackContext {
   readonly audio: () => { audio: unknown } | undefined;
   readonly announcer: () => Announcer | undefined;
   readonly inputDelay: () => number;
+  /** The team the local player controls (1 for the online guest); 0 when omitted. */
+  readonly side?: () => 0 | 1;
 }
 
 /** Arcade: the refusal lines for swap, Super and Weather presses (hud/swap-notice.ts), with the pending-swap state. */
@@ -38,6 +40,8 @@ export class SwapFeedback {
     this.pendingSwap = -1;
   }
 
+  private side(): 0 | 1 { return this.ctx.side?.() ?? 0; }
+
   private refuseSound(): void {
     (this.ctx.audio()?.audio as { refuse?: () => void } | undefined)?.refuse?.();
   }
@@ -46,11 +50,16 @@ export class SwapFeedback {
   noteSwap(swaps: number): void {
     const view = this.ctx.view();
     const arcade = view?.arcade();
-    const bar = view?.actionBar(0);
+    const side = this.side();
+    const bar = view?.actionBar(side);
     if (!view || !arcade || !bar) return;
-    // A hit-stop skips the swap on this tick but the press is sent again, so it is not a refusal.
-    if (arcade.frozen) return;
-    const line = swapRefusalLine(arcade.swapBlock(0, swapSlotOf(swaps)), bar.swapReadyTick - bar.tick);
+    // A hit-stop skips the swap on this tick but the press is sent again (without another noteSwap), so it is not a refusal
+    // yet; arm the busy line anyway (the game tick stands still, so the grace only runs once play resumes).
+    if (arcade.frozen) {
+      if (this.pendingSwap < 0) this.pendingSwap = arcade.gameTick;
+      return;
+    }
+    const line = swapRefusalLine(arcade.swapBlock(side, swapSlotOf(swaps)), bar.swapReadyTick - bar.tick);
     if (line !== undefined) {
       this.notice.show(line, this.ctx.scene.time.now);
       this.refuseSound();
@@ -73,16 +82,17 @@ export class SwapFeedback {
   noteAction(bits: number): void {
     const view = this.ctx.view();
     const arcade = view?.arcade();
+    const side = this.side();
     if (!arcade || arcade.phase !== RoundPhase.fight || arcade.frozen) return;
     const line = actionRefusal(
       bits,
-      { phase: arcade.phase, frozen: arcade.frozen, meter0: arcade.meter[0], weatherCharge0: arcade.weatherCharge[0] },
+      { phase: arcade.phase, frozen: arcade.frozen, meter0: arcade.meter[side], weatherCharge0: arcade.weatherCharge[side] },
       () => this.chargeLine(arcade),
       () => {
-        const bar = this.ctx.view()?.actionBar(0);
+        const bar = this.ctx.view()?.actionBar(side);
         return bar ? elementalNotice(true, bar.tick, bar.elemental) : undefined;
       },
-      () => { const v = this.ctx.view(); return v ? runLineFor(v, arcade) : undefined; },
+      () => { const v = this.ctx.view(); return v ? runLineFor(v, arcade, side) : undefined; },
     );
     if (line === undefined) return;
     this.notice.show(line, this.ctx.scene.time.now);
@@ -93,6 +103,6 @@ export class SwapFeedback {
   /** Arcade: the reason a Charge press does nothing (ranged hero, cooldown, stun, root, guard), or undefined. View only. */
   private chargeLine(arcade: RenderArcade): string | undefined {
     const view = this.ctx.view();
-    return view ? chargeLineFor(view, arcade) : undefined;
+    return view ? chargeLineFor(view, arcade, this.side()) : undefined;
   }
 }

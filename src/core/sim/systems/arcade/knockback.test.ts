@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { CORNER_PUSH_RANGE_PX, HitStrength } from '../../../data/arcade';
+import { CORNER_PUSH_RANGE_PX, HitStrength, Weather } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
 import { isFrozen, now } from '../../clock';
 import { Cmd } from '../../commands';
 import { EventSink, SimEventKind } from '../../events';
 import { createMatch, type MatchSetup } from '../../match';
-import { ARCADE_E, ArcadeE, EntityFlag } from '../../state';
+import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW, EntityFlag } from '../../state';
 import { step } from '../../step';
 import type { SimWorld } from '../../world';
 import { CHARGE_DEF, HIT_STRENGTH, SUPER_DEF, TRAP_BOMB_DEF, TRAP_SPIKE_DEF, applyArcadeHit } from './hit';
 import { skipIntro } from './round-testkit';
+import { setKnockback, setLunge } from './knockback';
+import { sizeOfDef, sizeWeightPm } from '../../../data/size';
 
 const KB = (id: number): number => id * ARCADE_E + ArcadeE.kbVx;
 /** The first ability def index of a hit strength tier. */
@@ -161,5 +163,53 @@ describe('hit-stop holds the victim (QA r117 finding 6)', () => {
     step(w, [0, 0]);
     step(w, [0, 0]);
     expect(s.x[1]).not.toBe(x0);
+  });
+});
+
+describe('Gale strengthens knockback (SIM_VERSION 123)', () => {
+  const setW = (w: SimWorld, kind: number): void => { w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.weather] = kind; };
+  const kb = (w: SimWorld): number => w.state.arcade[KB(1)] ?? 0;
+
+  it('1100 pm on a normal-size victim, exact Int32 truncation', () => {
+    const w = duel('pax');
+    setW(w, Weather.gale);
+    setKnockback(w.state, 1, 77, 4);
+    expect(kb(w)).toBe(-Math.trunc((77 * 1100) / 1000));
+    setKnockback(w.state, 1, 160, 0);
+    expect(kb(w)).toBe(176);
+  });
+
+  it('applies before the size weight on a giant', () => {
+    const w = duel('rokcore');
+    setW(w, Weather.gale);
+    const wt = sizeWeightPm(sizeOfDef(w.state.defId[1] ?? 0));
+    setKnockback(w.state, 1, 77, 0);
+    expect(kb(w)).toBe(Math.trunc((Math.trunc((77 * 1100) / 1000) * 1000) / wt));
+    setW(w, Weather.none);
+    setKnockback(w.state, 1, 77, 0);
+    expect(kb(w)).toBe(Math.trunc((77 * 1000) / wt));
+  });
+
+  it('no weather and other weathers are unchanged; setLunge is not scaled', () => {
+    const w = duel('pax');
+    for (const k of [Weather.none, Weather.sun, Weather.rain, Weather.sandstorm, Weather.eclipse]) {
+      setW(w, k);
+      setKnockback(w.state, 1, 77, 0);
+      expect(kb(w)).toBe(77);
+    }
+    setW(w, Weather.gale);
+    setLunge(w.state, 0, 10, 0);
+    setW(w, Weather.none);
+    const calm = w.state.arcade[KB(0)];
+    setLunge(w.state, 0, 10, 0);
+    expect(w.state.arcade[KB(0)]).toBe(calm);
+  });
+
+  it('a Gale hit knocks farther than the same hit without weather', () => {
+    const a = duel(); const b = duel();
+    for (const x of [a, b]) place(x, 400, 60);
+    setW(b, Weather.gale);
+    hit(a, HEAVY); hit(b, HEAVY);
+    expect(Math.abs(kb(b))).toBe(Math.trunc((Math.abs(kb(a)) * 1100) / 1000));
   });
 });

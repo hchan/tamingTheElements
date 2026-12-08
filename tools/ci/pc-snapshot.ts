@@ -32,12 +32,27 @@ export interface SourcePlan {
   /** Bundle size in bytes; 0 in sha mode. */
   bytes: number;
   sha256?: string;
+  /** git tree of the source (snapshot write-tree, or `<sha>^{tree}` in sha mode). */
+  tree?: string;
+}
+
+/** Repo-selecting variables a git hook or wrapper exports; they would point every call at the wrong repo or index. */
+export const AMBIENT_GIT_VARS = [
+  'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX', 'GIT_COMMON_DIR',
+  'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_NAMESPACE',
+  'GIT_CONFIG_PARAMETERS', 'GIT_QUARANTINE_PATH', 'GIT_REPLACE_REF_BASE',
+] as const;
+
+export function cleanGitEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const k of AMBIENT_GIT_VARS) delete env[k];
+  return { ...env, ...extra };
 }
 
 function git(cwd: string, args: readonly string[], env: NodeJS.ProcessEnv = {}): string {
   return execFileSync('git', [...args], {
     cwd,
-    env: { ...process.env, ...env },
+    env: cleanGitEnv(env),
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 64 * 1024 * 1024,
@@ -66,16 +81,20 @@ export function biggestUntracked(cwd: string, n = 5): { path: string; bytes: num
   return sized.sort((a, b) => b.bytes - a.bytes).slice(0, n);
 }
 
+/** Stale shot sets (.scratch/pc-shots) must never ride along in a snapshot or come back in a fetch: they mix old shots into new jobs and eat disk. */
+export const isStaleShots = (p: string): boolean => /^(\.\/)?\.scratch\/pc-shots(\/|$)/.test(p);
+export const dropStaleShots = (paths: readonly string[]): string[] => paths.filter((p) => !isStaleShots(p));
+
 export function planSource(cwdIn: string, id: string, opts: PlanOptions = {}): SourcePlan {
   if (!JOB_ID_RE.test(id)) throw new Error(`bad job id: ${id}`);
   const cwd = resolve(cwdIn);
-  const include = opts.include ?? [];
+  const include = dropStaleShots(opts.include ?? []);
   const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
   const head = git(cwd, ['rev-parse', 'HEAD']).trim();
   const hasOrigin = gitOk(cwd, ['rev-parse', '--verify', '-q', 'origin/main']);
   const clean = git(cwd, ['status', '--porcelain', '--', '.', ':(exclude).scratch']).trim() === '';
   if (clean && include.length === 0 && hasOrigin && gitOk(cwd, ['merge-base', '--is-ancestor', 'HEAD', 'origin/main'])) {
-    return { sha: head, bytes: 0 };
+    return { sha: head, bytes: 0, tree: git(cwd, ['rev-parse', `${head}^{tree}`]).trim() };
   }
 
   const gitDir = resolve(cwd, git(cwd, ['rev-parse', '--git-dir']).trim());
@@ -109,7 +128,7 @@ export function planSource(cwdIn: string, id: string, opts: PlanOptions = {}): S
       throw new Error(`snapshot bundle is ${bytes} bytes, over the ${maxBytes} cap. Biggest untracked files:\n${big || '  (none)'}`);
     }
     const sha256 = createHash('sha256').update(readFileSync(bundle)).digest('hex');
-    return { sha: commit, bundle, ref, bytes, sha256 };
+    return { sha: commit, bundle, ref, bytes, sha256, tree };
   } finally {
     if (refMade) gitOk(cwd, ['update-ref', '-d', ref]);
     rmSync(index, { force: true });

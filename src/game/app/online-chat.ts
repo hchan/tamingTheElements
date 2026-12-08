@@ -3,12 +3,17 @@
 import { ChatChannel, type ChatLine } from '../net/ws/chat-channel';
 import type { ChatIn, ChatRefused, OnlineClient } from '../net/ws/online-client';
 import { actionForCode, getBindings } from '../platform/input/bindings';
+import { loadChatPrefs, saveChatPrefs, type ChatPrefs, type PrefsStorage } from '../net/ws/chat-prefs';
+import type { ChatReportStorage } from '../net/ws/chat-report';
+import { reportPeerLines } from './online-chat-report';
 import { createChatEmoteRow } from './chat-emote-row';
 import { createChatView, type ChatView } from './online-chat-view';
 import { chatKeyOpens, chatVisibleIn } from './online-chat-model';
 import type { QuickState } from './online-quick-model';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
+import { el } from '@ui/dom';
 
-export const CHAT_TEXT = {
+const CHAT_TEXT = {
   unsupported: 'Chat is not available right now',
   reconnecting: 'Reconnecting...',
   away: 'Opponent is away',
@@ -17,6 +22,9 @@ export const CHAT_TEXT = {
   notSent: 'Not sent',
   tooFast: 'Not sent (too fast)',
   undelivered: 'Opponent is away; not delivered',
+  reported: 'Reported',
+  nothingToReport: 'Nothing to report',
+  emotesOnly: 'Emotes only',
   wait: (s: number): string => `Wait ${String(s)} s`,
 } as const;
 
@@ -26,7 +34,10 @@ export interface OnlineChat {
   /** Dock visible in 'playing' and 'ended' only. */
   show(state: QuickState): void;
   /** A new match (not a resume): log, seen-set, mute and the limit start over. */
-  newMatch(): void;
+  newMatch(matchId?: number): void;
+  /** Saves and applies chat on/off and emotes-only. */
+  setPrefs(p: ChatPrefs): void;
+  prefs(): ChatPrefs;
   peerAway(away: boolean): void;
   reconnecting(): void;
   reconnected(): void;
@@ -41,10 +52,7 @@ function paintLine(line: ChatLine, e: HTMLElement): void {
   if (body && body.textContent !== line.text) body.textContent = line.text;
   e.querySelector('.chat-fail')?.remove();
   if (line.failure !== undefined) {
-    const f = document.createElement('span');
-    f.className = 'chat-fail';
-    f.textContent = ` (${CHAT_TEXT.notSent})`;
-    e.append(f);
+    e.append(el('span', 'chat-fail', ` (${CHAT_TEXT.notSent})`));
   }
 }
 
@@ -81,7 +89,74 @@ function createLogRenderer(view: ChatView, channel: ChatChannel): { opened(): vo
   return { opened: () => { unread = 0; } };
 }
 
-export function mountOnlineChat(parent: HTMLElement, now: () => number, view: ChatView = createChatView()): OnlineChat {
+/** The button files via `report` (true when something was filed) and shows the outcome in the note. */
+function mountReportButton(view: ChatView, report: () => boolean): void {
+  const b = el('button', 'chat-mute', 'Report');
+  b.id = 'chatReport';
+  b.type = 'button';
+  b.setAttribute('aria-label', 'Report opponent chat');
+  b.setAttribute('aria-describedby', 'chatNote');
+  b.addEventListener('click', () => { view.setNote(report() ? CHAT_TEXT.reported : CHAT_TEXT.nothingToReport); });
+  view.root.querySelector('.chat-head')?.append(b);
+}
+
+export interface OnlineChatOpts {
+  /** Device-local store for prefs and reports; defaults to localStorage when usable. */
+  readonly storage?: PrefsStorage & ChatReportStorage;
+}
+
+const defaultStorage = (): (PrefsStorage & ChatReportStorage) | undefined => {
+  return safeLocalStorage();
+};
+
+function sendFromView(view: ChatView, channel: ChatChannel, state: () => QuickState, updateInput: () => void, text: string): boolean {
+  const r = channel.send(text);
+  switch (r.kind) {
+    case 'sent':
+      view.setNote('');
+      if (state() === 'playing') (document.activeElement as HTMLElement | null)?.blur();
+      return true;
+    case 'wait': view.setNote(CHAT_TEXT.wait(r.seconds)); return false;
+    case 'tooLong': view.setNote(CHAT_TEXT.tooLong); return false;
+    case 'limit': updateInput(); return false;
+    case 'unavailable': view.setNote(CHAT_TEXT.notSent); return false;
+    default: return false;
+  }
+}
+
+function handleRefusal(view: ChatView, channel: ChatChannel, e: ChatRefused, updateInput: () => void): void {
+  const r = channel.refuse(e);
+  if (r === undefined) return;
+  updateInput();
+  if (r.reason === 'limit') return;
+  view.setNote(r.reason === 'tooFast' ? CHAT_TEXT.tooFast : r.reason === 'away' ? CHAT_TEXT.undelivered : CHAT_TEXT.notSent);
+  const el = view.root.querySelector<HTMLInputElement>('#chatInput');
+  if (r.reason === 'tooFast' && el !== null && el.value === '') view.setInputText(r.text);
+}
+
+/** Dock Enter-to-leave and the document key that opens the dock; returns the unbinder. */
+function bindChatKeys(view: ChatView, getState: () => QuickState, open: () => void): () => void {
+  const input = (): HTMLInputElement | null => view.root.querySelector<HTMLInputElement>('#chatInput');
+  const onDockKey = (e: KeyboardEvent): void => {
+    const el = input();
+    if (e.key === 'Enter' && getState() === 'playing' && el !== null && e.target === el && el.value.trim() === '' && !e.isComposing) el.blur();
+  };
+  const onDocKey = (e: KeyboardEvent): void => {
+    if (view.root.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isTextTarget(e.target)) return;
+    if (!chatKeyOpens(getState(), e)) return;
+    if (actionForCode(getBindings(), e.code) !== undefined) return;
+    e.preventDefault();
+    open();
+    view.focusInput();
+  };
+  view.root.addEventListener('keydown', onDockKey);
+  document.addEventListener('keydown', onDocKey);
+  return () => { document.removeEventListener('keydown', onDocKey); };
+}
+
+export function mountOnlineChat(parent: HTMLElement, now: () => number, view: ChatView = createChatView(), opts: OnlineChatOpts = {}): OnlineChat {
+  const storage = opts.storage ?? defaultStorage();
+  let prefs = loadChatPrefs(storage), matchId = 0;
   let client: OnlineClient | undefined;
   let state: QuickState = 'idle';
   let away = false;
@@ -90,8 +165,6 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   parent.append(view.root);
   const emotes = createChatEmoteRow((t) => { sendText(t); });
   view.root.querySelector('#chatPanel')?.append(emotes.root);
-  const input = (): HTMLInputElement | null => view.root.querySelector<HTMLInputElement>('#chatInput');
-
   const updateInput = (): void => {
     const off =
       client === undefined || !client.chatSupported() ? CHAT_TEXT.unsupported
@@ -99,66 +172,34 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
           : channel.limitReached() ? CHAT_TEXT.limit
             : away ? CHAT_TEXT.away
               : undefined;
-    view.setInputEnabled(off === undefined, off);
+    view.setInputEnabled(off === undefined && !prefs.emotesOnly, off ?? (prefs.emotesOnly ? CHAT_TEXT.emotesOnly : undefined));
     emotes.setEnabled(off === undefined);
   };
   // Friends-first: a relay without chat (WELCOME caps bit0 = 0, e.g. 1.0.0) gets no dock at all, so the Online screens look unchanged.
   const refreshDock = (): void => {
-    if (chatVisibleIn(state) && client?.chatSupported() === true) view.show();
+    if (prefs.chatOn && chatVisibleIn(state) && client?.chatSupported() === true) view.show();
     else view.hide();
   };
+  mountReportButton(view, () => reportPeerLines(channel.lines(), matchId, now(), 'chat', storage) !== undefined);
   const log = createLogRenderer(view, channel);
   const open = (): void => {
     view.setOpen(true);
     log.opened();
   };
   view.root.querySelector('#chatToggle')?.addEventListener('click', () => { if (view.isOpen()) log.opened(); });
-  const sendText = (text: string): boolean => {
-    const r = channel.send(text);
-    switch (r.kind) {
-      case 'sent':
-        view.setNote('');
-        if (state === 'playing') (document.activeElement as HTMLElement | null)?.blur();
-        return true;
-      case 'wait': view.setNote(CHAT_TEXT.wait(r.seconds)); return false;
-      case 'tooLong': view.setNote(CHAT_TEXT.tooLong); return false;
-      case 'limit': updateInput(); return false;
-      case 'unavailable': view.setNote(CHAT_TEXT.notSent); return false;
-      default: return false;
-    }
-  };
+  const sendText = (text: string): boolean => sendFromView(view, channel, () => state, updateInput, text);
   view.onSend(sendText);
   view.onMute((m) => { channel.setMuted(m); });
   view.onFilter((on) => { channel.setFilter(on); });
 
-  const onDockKey = (e: KeyboardEvent): void => {
-    const el = input();
-    if (e.key === 'Enter' && state === 'playing' && el !== null && e.target === el && el.value.trim() === '' && !e.isComposing) el.blur();
-  };
-  const onDocKey = (e: KeyboardEvent): void => {
-    if (view.root.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isTextTarget(e.target)) return;
-    if (!chatKeyOpens(state, e)) return;
-    if (actionForCode(getBindings(), e.code) !== undefined) return;
-    e.preventDefault();
-    open();
-    view.focusInput();
-  };
-  view.root.addEventListener('keydown', onDockKey);
-  document.addEventListener('keydown', onDocKey);
+  const unbindKeys = bindChatKeys(view, () => state, open);
 
   return {
     attach(c) {
       client = c;
       c.onChat = (m: ChatIn) => { if (client === c) channel.receive(m); };
       c.onChatError = (e: ChatRefused) => {
-        if (client !== c) return;
-        const r = channel.refuse(e);
-        if (r === undefined) return;
-        updateInput();
-        if (r.reason === 'limit') return;
-        view.setNote(r.reason === 'tooFast' ? CHAT_TEXT.tooFast : r.reason === 'away' ? CHAT_TEXT.undelivered : CHAT_TEXT.notSent);
-        const el = input();
-        if (r.reason === 'tooFast' && el !== null && el.value === '') view.setInputText(r.text);
+        if (client === c) handleRefusal(view, channel, e, updateInput);
       };
       updateInput();
     },
@@ -167,12 +208,15 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
       updateInput();
       refreshDock();
     },
-    newMatch() {
+    newMatch(id) {
+      if (id !== undefined) matchId = id;
       away = false;
       channel.reset();
       view.setMuted(false);
       updateInput();
     },
+    setPrefs(p) { prefs = p; saveChatPrefs(storage, p); updateInput(); refreshDock(); },
+    prefs: () => prefs,
     peerAway(a) {
       away = a;
       updateInput();
@@ -187,7 +231,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
       refreshDock();
     },
     destroy() {
-      document.removeEventListener('keydown', onDocKey);
+      unbindKeys();
       if (client) {
         client.onChat = () => undefined;
         client.onChatError = () => undefined;

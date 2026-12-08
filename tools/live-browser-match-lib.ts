@@ -1,6 +1,6 @@
 // Pure helpers for tools/live-browser-match.ts (argument parsing, run summary, frame-rate report); no browser, no network, tested in tests/repo.
 import { GRANT_FRAMES_PER_SEC } from './live-match-constants';
-import { LIVE_BROWSER_DEFAULT_RUNS, LIVE_BROWSER_MAX_RUNS } from './live-browser-match-constants';
+import { LIVE_BROWSER_DEFAULT_RUNS, LIVE_BROWSER_MAX_RUNS, LIVE_BROWSER_MIN_FPS } from './live-browser-match-constants';
 import type { RateSummary } from './live-rate';
 
 export interface BrowserArgs { readonly runs: number }
@@ -65,4 +65,39 @@ export function jumpStats(frames: readonly (readonly FrameSample[])[], overPx: n
     }
   }
   return { frames: frames.length, rawMax, drawnMax, rawOver, drawnOver };
+}
+
+/** One once-a-second look at a page: the session status and sim tick from `__TTE__.net()` (null when there is no online session yet). */
+export type NetSample = { readonly status: string; readonly simTick: number } | null;
+
+/**
+ * One progress line per page per second: session status, the tick, and ticks stepped since the last sample, so a page that is slow to render
+ * (few ticks stepped while frames arrive) reads differently from a relay that sends nothing (status waiting, zero ticks). Never contains an address.
+ */
+export function tickLine(name: string, now: NetSample, prev: NetSample, dtMs: number): string {
+  if (now === null) return `${name} session: none (measurement)`;
+  const stepped = prev === null ? now.simTick : now.simTick - prev.simTick;
+  const perSec = dtMs > 0 ? Math.round((stepped * 1000) / dtMs) : 0;
+  return `${name} session ${now.status}: tick ${String(now.simTick)}, stepped ${String(stepped)} in ${String(Math.round(dtMs))} ms (${String(perSec)}/s) (measurement)`;
+}
+
+/** Animation frames per second, one decimal; 0 when no time has passed. */
+export const framesPerSec = (frames: number, ms: number): number => (ms > 0 ? Math.round((frames * 10000) / ms) / 10 : 0);
+
+/** The two end lines describe one outcome from both sides. */
+export function mirrored(x: string, y: string): boolean {
+  if (x.includes('draw')) return y.includes('draw');
+  return x.includes('You won') ? y.includes('opponent won') : y.includes('You won');
+}
+
+export interface FpsVerdict { readonly slow: boolean; readonly lines: string[]; readonly message: string }
+
+/** fps per page, and whether either is under `minFps`: the sim runs at most 5 ticks per frame, so such a page cannot hold 50 ticks/s and the relay times it out. */
+export function fpsVerdict(fpsA: number, fpsB: number, minFps: number = LIVE_BROWSER_MIN_FPS): FpsVerdict {
+  const slow = fpsA < minFps || fpsB < minFps;
+  return {
+    slow,
+    lines: [`  fps: A ${String(fpsA)}, B ${String(fpsB)} (measurement; verdict threshold ${String(minFps)}, estimate)`],
+    message: slow ? 'rig too slow, not a transport failure' : '',
+  };
 }

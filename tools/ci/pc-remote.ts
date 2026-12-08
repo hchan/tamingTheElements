@@ -14,7 +14,9 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { Readable } from 'node:stream';
+import { sleep } from '../sleep';
 import { JOB_ID_RE } from './pc-job';
+import { launchWithRetry, type Ran } from './ssh-retry';
 
 export type Remote = { alias: string; distro: string; ssh: string };
 export type JobStatus = {
@@ -59,14 +61,39 @@ const checkId = (id: string): void => {
 };
 const ctlCmd = (sub: string, ...args: (string | number)[]): string[] => ['bash', 'tte-offload/ctl.sh', sub, ...args.map(String)];
 
-type Ran = { code: number; stdout: string };
-const run = (r: Remote, cmd: string[], input?: string | Readable): Promise<Ran> =>
+/** Hard bound on one upload over ssh (owner 2026-12-01: a hung transfer held the PC gate tick lock for hours). Env override for tests. */
+export const UPLOAD_TIMEOUT_MS = 5 * 60_000;
+const uploadTimeoutMs = (): number => {
+  const v = Number(process.env['TTE_PC_UPLOAD_TIMEOUT_MS']);
+  return Number.isFinite(v) && v > 0 ? v : UPLOAD_TIMEOUT_MS;
+};
+
+/** `timeoutMs`: past it the ssh child is SIGKILLed and the result is EXIT.ssh with `timedOut` set (callers never hang). */
+const run = (r: Remote, cmd: string[], input?: string | Readable, timeoutMs?: number): Promise<Ran & { timedOut?: boolean }> =>
   new Promise((resolve) => {
-    const p = spawn(r.ssh, sshArgs(r, cmd), { stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'inherit'] });
+    const p = spawn(r.ssh, sshArgs(r, cmd), { stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
     let stdout = '';
+    let stderr = '';
+    let timedOut = false;
+    const timer =
+      timeoutMs === undefined
+        ? undefined
+        : setTimeout(() => {
+            timedOut = true;
+            p.kill('SIGKILL');
+          }, timeoutMs);
+    const done = (code: number): void => {
+      if (timer) clearTimeout(timer);
+      resolve(timedOut ? { code: EXIT.ssh, stdout, stderr, timedOut } : { code, stdout, stderr });
+    };
+    p.stderr?.on('data', (d: Buffer) => {
+      stderr += d.toString('utf8');
+      process.stderr.write(d);
+    });
     p.stdout?.on('data', (d: Buffer) => (stdout += d.toString('utf8')));
-    p.on('error', () => resolve({ code: EXIT.ssh, stdout }));
-    p.on('close', (code) => resolve({ code: code ?? EXIT.ssh, stdout }));
+    p.on('error', () => done(EXIT.ssh));
+    p.on('close', (code) => done(code ?? EXIT.ssh));
+    p.stdin?.on('error', () => undefined);
     if (typeof input === 'string') p.stdin?.end(input);
     else if (input) input.pipe(p.stdin!);
   });
@@ -80,7 +107,7 @@ jget() { [ -f "$1" ] && sed -n 's/.*"'"$2"'" *: *"\{0,1\}\([A-Za-z0-9._-]*\)"\{0
 is_final() { s=$(jget "$d/status.json" state); case "$s" in ''|queued|running|syncing) return 1 ;; esac; return 0; }
 case "$cmd" in
   age) ps -o etimes= -p 1 | tr -d ' ' ;;
-  fg) need_id; cd "$d" && mkdir -p out && set -o pipefail && bash job.sh 2>&1 | tee out/output.log; exit $? ;;
+  fg) need_id; cd "$d" && mkdir -p out && set -o pipefail && bash job.sh 2>&1 | tee -a out/output.log; exit $? ;;
   status) need_id; if [ -f "$d/status.json" ]; then cat "$d/status.json"; else echo '{"state":"unknown","rc":1}'; fi ;;
   follow)
     need_id; off=$3; hb=$4; [ -n "$hb" ] || hb=60; lp=$TTE_LOST_POLLS; [ -n "$lp" ] || lp=100; log=$d/out/output.log; idle=0; dead=0; nopid=0
@@ -155,7 +182,8 @@ async function ensureCtl(r: Remote, extraDirs: string[] = []): Promise<void> {
   const mk = await run(r, ['mkdir', '-p', 'tte-offload/jobs', ...extraDirs]);
   if (mk.code === EXIT.ssh) throw new PcError('PC unreachable (ssh failed)', EXIT.unreachable);
   if (mk.code !== 0) throw new PcError(`remote mkdir failed (${mk.code})`, EXIT.upload);
-  const up = await run(r, ['tee', 'tte-offload/ctl.sh'], CTL);
+  const up = await run(r, ['tee', 'tte-offload/ctl.sh'], CTL, uploadTimeoutMs());
+  if (up.timedOut) throw new PcError(`ctl upload timed out after ${String(uploadTimeoutMs())} ms`, EXIT.upload);
   if (up.code !== 0) throw new PcError(`ctl upload failed (${up.code})`, EXIT.upload);
   ctlReady.add(key);
 }
@@ -178,11 +206,13 @@ export async function submit(r: Remote, id: string, dir: string): Promise<{ deta
   const detached = Number.isFinite(age) && age > PID1_MIN_AGE_SEC;
   const tar = spawn('tar', ['-cf', '-', '-C', dir, '.'], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, COPYFILE_DISABLE: '1' } });
   const tarDone = once(tar, 'close');
-  const up = await run(r, ['tar', '-C', `tte-offload/jobs/${id}`, '-xf', '-'], tar.stdout);
+  const up = await run(r, ['tar', '-C', `tte-offload/jobs/${id}`, '-xf', '-'], tar.stdout, uploadTimeoutMs());
+  if (up.timedOut) tar.kill('SIGKILL');
   const [tarCode] = (await tarDone) as [number | null];
+  if (up.timedOut) throw new PcError(`upload timed out after ${String(uploadTimeoutMs())} ms (ssh killed)`, EXIT.upload);
   if (up.code !== 0 || tarCode !== 0) throw new PcError(`upload failed (ssh ${up.code}, tar ${tarCode})`, EXIT.upload);
   if (detached) {
-    const st = await run(r, ['bash', `tte-offload/jobs/${id}/start.sh`]);
+    const st = await launchWithRetry(() => run(r, ['bash', `tte-offload/jobs/${id}/start.sh`]), { onRetry: (n, max) => process.stderr.write(`launch failed with ssh 255 (handshake reset); retry ${n}/${max}\n`) });
     if (st.code !== 0) throw new PcError(`start.sh failed (${st.code})`, EXIT.upload);
   } else process.stderr.write('warning: WSL instance is young (idle timeout not off?): running in the foreground of the ssh session\n');
   detachedById.set(id, detached);
@@ -224,7 +254,6 @@ export function exitCodeOf(s: JobStatus): number {
   return s.rc;
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
 
 /** Stream the job's log to `out` (default stdout), reconnecting from the byte offset after ssh drops; resolves with the final status. */
 export async function follow(r: Remote, id: string, out: Sink = process.stdout, opts: FollowOpts = {}): Promise<JobStatus> {

@@ -9,28 +9,28 @@ Race and team balance findings, trap and Snag AI, tuning.
 
 Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as one theme, in separate small work packages):
 
-- [balance-outliers](../brainstorm/balance-outliers.md)
-- [lavax-morblass-and-team-findings](../brainstorm/lavax-morblass-and-team-findings.md)
-- [lavax-team-weakness](../brainstorm/lavax-team-weakness.md)
+- [balance-outliers](../done/balance-outliers.md)
+- [lavax-morblass-and-team-findings](../done/lavax-morblass-and-team-findings.md)
+- [lavax-team-weakness](../done/lavax-team-weakness.md)
 - [wispera-team-dominance](../done/wispera-team-dominance.md)
-- [team-pair-synergy-more-seeds](../brainstorm/team-pair-synergy-more-seeds.md)
+- [team-pair-synergy-more-seeds](../done/team-pair-synergy-more-seeds.md)
 - [team-harness-random-partners](../done/team-harness-random-partners.md)
-- [trap-balance-findings](../brainstorm/trap-balance-findings.md)
+- [trap-balance-findings](../done/trap-balance-findings.md)
 - [snag-trap-ai-combo](../brainstorm/snag-trap-ai-combo.md)
-- [snag-trap-and-team-modes-findings](../brainstorm/snag-trap-and-team-modes-findings.md)
+- [snag-trap-and-team-modes-findings](../done/snag-trap-and-team-modes-findings.md)
 - [ai-trap-use](../done/ai-trap-use.md)
-- [ai-tuning-more](../brainstorm/ai-tuning-more.md)
+- [ai-tuning-more](../done/ai-tuning-more.md)
 - [tornado-combo-ai](../brainstorm/tornado-combo-ai.md)
 - [arcade-low-races-analysis](../done/arcade-low-races-analysis.md)
 - [arcade-stalemate-lavax-ishimi](../done/arcade-stalemate-lavax-ishimi.md)
-- [classic-sindarosa-ishimi-gap](../brainstorm/classic-sindarosa-ishimi-gap.md)
+- [classic-sindarosa-ishimi-gap](../done/classic-sindarosa-ishimi-gap.md)
 - [super-damage-share](../brainstorm/super-damage-share.md)
-- [ability-audit](../in-progress/ability-audit.md)
+- [ability-audit](../done/ability-audit.md)
 - [ability-usage-metrics](../done/ability-usage-metrics.md)
 - [dead-ability-cleanup](../done/dead-ability-cleanup.md)
 - [ice-blast-rework](../brainstorm/ice-blast-rework.md)
-- [fire-heal-buff](../brainstorm/fire-heal-buff.md)
-- [control-streak-8s-investigation](../brainstorm/control-streak-8s-investigation.md)
+- [fire-heal-buff](../done/fire-heal-buff.md)
+- [control-streak-8s-investigation](../done/control-streak-8s-investigation.md)
 
 ## Bundles (2026-11-17)
 
@@ -38,7 +38,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### BA-1 Team synergy harness and findings
 
-- Members: [team-pair-synergy-more-seeds](../brainstorm/team-pair-synergy-more-seeds.md), [team-harness-random-partners](../done/team-harness-random-partners.md), [lavax-morblass-and-team-findings](../brainstorm/lavax-morblass-and-team-findings.md), [lavax-team-weakness](../brainstorm/lavax-team-weakness.md)
+- Members: [team-pair-synergy-more-seeds](../done/team-pair-synergy-more-seeds.md), [team-harness-random-partners](../done/team-harness-random-partners.md), [lavax-morblass-and-team-findings](../done/lavax-morblass-and-team-findings.md), [lavax-team-weakness](../done/lavax-team-weakness.md)
 - Size: M
 - Shared files: tools/sim/*, tests/ (harness only)
 - Flags: PC-offloadable; not sim-changing until a data tweak follows (that tweak is a separate SIM bundle)
@@ -46,7 +46,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### BA-2 Trap, snag and tornado AI
 
-- Members: [trap-balance-findings](../brainstorm/trap-balance-findings.md), [snag-trap-ai-combo](../brainstorm/snag-trap-ai-combo.md), [snag-trap-and-team-modes-findings](../brainstorm/snag-trap-and-team-modes-findings.md), [tornado-combo-ai](../brainstorm/tornado-combo-ai.md), [ai-tuning-more](../brainstorm/ai-tuning-more.md)
+- Members: [trap-balance-findings](../done/trap-balance-findings.md), [snag-trap-ai-combo](../brainstorm/snag-trap-ai-combo.md), [snag-trap-and-team-modes-findings](../done/snag-trap-and-team-modes-findings.md), [tornado-combo-ai](../brainstorm/tornado-combo-ai.md), [ai-tuning-more](../done/ai-tuning-more.md)
 - Size: M
 - Shared files: src/core/agents/*
 - Flags: SIM, PC
@@ -54,7 +54,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### BA-3 Race outliers and super damage share
 
-- Members: [balance-outliers](../brainstorm/balance-outliers.md), [arcade-low-races-analysis](../done/arcade-low-races-analysis.md), [classic-sindarosa-ishimi-gap](../brainstorm/classic-sindarosa-ishimi-gap.md), [super-damage-share](../brainstorm/super-damage-share.md)
+- Members: [balance-outliers](../done/balance-outliers.md), [arcade-low-races-analysis](../done/arcade-low-races-analysis.md), [classic-sindarosa-ishimi-gap](../done/classic-sindarosa-ishimi-gap.md), [super-damage-share](../brainstorm/super-damage-share.md)
 - Size: M
 - Shared files: src/core/sim/*, src/core/data/*, goldens, tests/fixtures/balance/baseline.json
 - Flags: SIM, PC
@@ -62,8 +62,15 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### BA-4 Ability rework candidates
 
-- Members: [ice-blast-rework](../brainstorm/ice-blast-rework.md), [fire-heal-buff](../brainstorm/fire-heal-buff.md), [ability-audit](../in-progress/ability-audit.md), [control-streak-8s-investigation](../brainstorm/control-streak-8s-investigation.md)
+- Members: [ice-blast-rework](../brainstorm/ice-blast-rework.md), [fire-heal-buff](../done/fire-heal-buff.md), [ability-audit](../done/ability-audit.md), [control-streak-8s-investigation](../done/control-streak-8s-investigation.md)
 - Size: M
 - Shared files: src/core/data/abilities*, src/core/sim/*
 - Flags: SIM, PC. The control-streak investigation is read-only first
 - Parallel: Serial with every SIM bundle.
+- [lavax-team-weakness](../done/lavax-team-weakness.md)
+- [trap-balance-findings](../done/trap-balance-findings.md)
+- [ability-audit](../done/ability-audit.md)
+- [fire-heal-buff](../done/fire-heal-buff.md)
+- Members: [team-pair-synergy-more-seeds](../done/team-pair-synergy-more-seeds.md), [team-harness-random-partners](../done/team-harness-random-partners.md), [lavax-morblass-and-team-findings](../done/lavax-morblass-and-team-findings.md), [lavax-team-weakness](../done/lavax-team-weakness.md)
+- Members: [trap-balance-findings](../done/trap-balance-findings.md), [snag-trap-ai-combo](../brainstorm/snag-trap-ai-combo.md), [snag-trap-and-team-modes-findings](../done/snag-trap-and-team-modes-findings.md), [tornado-combo-ai](../brainstorm/tornado-combo-ai.md), [ai-tuning-more](../done/ai-tuning-more.md)
+- Members: [ice-blast-rework](../brainstorm/ice-blast-rework.md), [fire-heal-buff](../done/fire-heal-buff.md), [ability-audit](../done/ability-audit.md), [control-streak-8s-investigation](../done/control-streak-8s-investigation.md)

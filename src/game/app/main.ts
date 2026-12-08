@@ -1,5 +1,5 @@
 import { SIM_VERSION } from '@core/menu-index';
-import { navigateHash } from '@ui/dom';
+import { el, navigateHash } from '@ui/dom';
 import { startRouter } from '@ui/router';
 import '@ui/styles/main.css';
 import '@ui/styles/menu-motion.css';
@@ -22,7 +22,7 @@ import { installUiSfx } from '../audio/ui-sfx';
 import { AppFlow } from './flow';
 import { mountNoticeBanner } from './notice-banner';
 import { lazyScreen } from './lazy-screen';
-import { onlineRoute } from './online-route';
+import { lobbyDemoRoute, onlineRoute } from './online-route';
 
 const root = document.getElementById('app');
 const flags = getUiFlags(window.location.search);
@@ -32,13 +32,13 @@ const realStore = createSaveStore(() => Date.now());
 const store = createTesterStore(realStore, tester, () => Date.now());
 
 async function enterPlay(app: HTMLElement): Promise<void> {
-  if (!detectWebgl(flags.forceNoWebgl, () => document.createElement('canvas'))) {
+  if (!detectWebgl(flags.forceNoWebgl)) {
     showWebglError(app);
     return;
   }
   applyUiScale(loadSave().displaySettings);
   app.replaceChildren();
-  const game = document.createElement('div');
+  const game = el('div');
   game.id = 'game';
   app.append(game);
   // Phaser is loaded lazily so it stays in its own chunk and out of the menu path.
@@ -64,6 +64,11 @@ function initAccessibility(): void {
   });
 }
 
+/** Longest the browser may defer the sim prefetch before `requestIdleCallback` runs it anyway. */
+export const SIM_PREFETCH_IDLE_TIMEOUT_MS = 4000;
+/** Delay before the sim prefetch when `requestIdleCallback` is unavailable. */
+export const SIM_PREFETCH_FALLBACK_MS = 1000;
+
 /**
  * The deterministic sim lives in its own `sim` chunk (kept out of the menu entry; see docs/PERFORMANCE.md). Fetch it once the
  * menu is interactive and the browser is idle so starting a match does not wait on it. A failure is ignored: the real
@@ -74,8 +79,8 @@ function prefetchSimWhenIdle(): void {
     void import('@core/lazy-index').catch(() => undefined);
   };
   const run = (): void => {
-    if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 4000 });
-    else setTimeout(go, 1000);
+    if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: SIM_PREFETCH_IDLE_TIMEOUT_MS });
+    else setTimeout(go, SIM_PREFETCH_FALLBACK_MS);
   };
   if (document.readyState === 'complete') run();
   else window.addEventListener('load', run, { once: true });
@@ -91,7 +96,7 @@ if (root) {
   if (flags.play || flags.arenaDemo || flags.cinematicDemo || flags.forceNoWebgl) {
     void enterPlay(root);
   } else {
-    const menu = document.createElement('main');
+    const menu = el('main');
     menu.id = 'menu';
     menu.dataset.simVersion = String(SIM_VERSION);
     root.replaceChildren(menu);
@@ -109,7 +114,8 @@ if (root) {
       arcade: lazyScreen(() => import('./arcade-versus'), 'Versus', (a, c) => { a.mountArcade(c); }, (a) => { a.unmountArcade(); }),
       // How to play (Help > Practice): lessons over a real fight with an idle foe, its own chunk.
       tutorial: lazyScreen(() => import('./tutorial'), 'Practice', (a, c) => { a.mountTutorial(c); }, (a) => { a.unmountTutorial(); }),
-      online: onlineRoute(),
+      training: lazyScreen(() => import('./training'), 'Training', (a, c) => { a.mountTraining(c); }, (a) => { a.unmountTraining(); }),
+      online: flags.lobbyDemo ? lobbyDemoRoute() : onlineRoute(),
       // World Tour (preview, FUN-DESIGN 2.18): its own chunk like Arcade; same failed-load handling.
       tour: lazyScreen(() => import('./tour'), 'World Tour', (a, c) => { a.mountTour(c); }, (a) => { a.unmountTour(); }),
     });

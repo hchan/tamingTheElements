@@ -4,9 +4,12 @@ import { gradedHeroTexture } from '../fx/hero-grade';
 import { LUNGE_TICKS, RECOIL_TICKS, lungeOffset, recoilPose } from '../fx/hit-feel';
 import { HERO_IMAGE_NAME, arcadeHeroScale, boxSpanX, clampSpanX, visualBox, type Box, type SpanX } from './hero-scale';
 import { displayScaleOf } from './display-scale';
+import { getPrefs } from '../platform/a11y/prefs';
+import { ghostAlpha, shimmerEndFlash } from './shimmer';
 import { SHADOW_ALPHA_CAP } from './pose-depth';
+import { floorRim } from './floor-rim';
 import {
-  AURA_ALPHA, AURA_TINT, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
+  AURA_ALPHA, AURA_TINT, FOE_MARK_KEY, FOE_RING_KEY, foeCueTextures, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_GAP, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_FLOOR_ALPHA, FOE_FLOOR_H, FOE_FLOOR_SCALE_W, FOE_FLOOR_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, groundShadowAlpha, groundShadowWidth, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
   GLOW_TINT_BY_SPRITE, HALO_ALPHA, JITTER_PX, LAVAX_GLOW_ALPHA, LAVAX_HALO_ALPHA, MAP_SPRITES, MAX_HOLD_FRAMES, TINT_MULTIPLY, ensureFrames, flashWashAlpha,
   frameName, glowTexture, lerp, liftToWhite, softGlowTexture, tintStage, type MapSprite,
 } from './character-view-parts';
@@ -14,13 +17,8 @@ export {
   CLASSIC_SPRITE_SCALE, FLASH_FILL_FRAMES, FLASH_TAIL_ALPHA, FLASH_TINT_FRAMES, FLASH_WASH_ALPHA, FROZEN_TINT, GLOW_SPRITES, JITTER_PX, MAP_SPRITES, MAX_HOLD_FRAMES,
   flashWashAlpha, flipForDir, frameName, frameSetFor, framesOf, frozenTintOf, lerp, liftToWhite, tintStage, type FrameSet, type MapSprite, type TintStage,
 } from './character-view-parts';
-
-let brightFloor = false;
-/** The Arena says whether the floor this frame is the bright air stage (display only; one view per scene, so a module flag is enough). */
-export function setBrightFloor(on: boolean): void {
-  brightFloor = on;
-}
-
+import { brightFloorNow, floorElementNow, setBrightFloor, setFloorElement } from './floor-state';
+export { floorElementNow, setBrightFloor, setFloorElement };
 
 /** One pooled character sprite; `apply` is the only thing that touches Phaser state each frame. */
 export class CharacterView {
@@ -28,6 +26,10 @@ export class CharacterView {
   private glow: Phaser.GameObjects.Image | undefined;
   private halo: Phaser.GameObjects.Image | undefined;
   private aura: Phaser.GameObjects.Image | undefined;
+  /** Foe-only crimson rim glow and head pip (mirror readability). */
+  private foeRim: Phaser.GameObjects.Image | undefined;
+  private foePip: Phaser.GameObjects.Image | undefined;
+  private foeFloor: Phaser.GameObjects.Image | undefined;
   /** Soft elliptical ground shadow under the feet (Arcade, `fit`). */
   private shadow: Phaser.GameObjects.Image | undefined;
   /** The shadow as `placeShadow` last set it (the depth step offsets from these). */
@@ -36,6 +38,8 @@ export class CharacterView {
   private shadowW = 0;
   private shadowA = 0;
   private spriteName = '';
+  /** The character is on the opposing team: its aura and shadow take the foe tint so a same-silhouette mirror stays readable. */
+  private foe = false;
   private sprite: MapSprite | undefined;
   /** Element of the character shown (hit colour of its attacks). */
   element: Element = 'void';
@@ -63,6 +67,9 @@ export class CharacterView {
   private lungeStrength = 0;
   private lungeDir = 1;
   private lastTick = 0;
+  /** Wraith shimmer: whether the last live apply saw the translucent flag, and the view tick it dropped at (-1 none). */
+  private wasGhost = false;
+  private ghostEndAt = -1;
   private lastAlpha = 0;
   /** True once this frame's recoil has been applied after the pose layer (it must not compound while paused). */
   private recoilDone = false;
@@ -119,12 +126,16 @@ export class CharacterView {
 
   apply(c: RenderCharacter, tick: number, alpha: number, live = true, frozenTint = (c.flags & EntityFlag.frozen) !== 0, pos = alpha, shift?: { readonly dx: number; readonly dy: number }): void {
     this.element = c.element;
+    this.foe = c.team !== 0;
     const hidden = (c.flags & (EntityFlag.benched | EntityFlag.dead)) !== 0;
     this.image.setVisible(!hidden);
     if (hidden) {
       this.glow?.setVisible(false);
       this.halo?.setVisible(false);
       this.aura?.setVisible(false);
+      this.foeRim?.setVisible(false);
+      this.foePip?.setVisible(false);
+      this.foeFloor?.setVisible(false);
       this.shadow?.setVisible(false);
       this.flashLeft = 0;
       this.holdLeft = 0;
@@ -157,15 +168,21 @@ export class CharacterView {
     // `shift` (throw/pull smoothing, MotionSmoother.shiftFor) moves the drawn body only; attachments, hit boxes and the sim stay put.
     this.image.setPosition(vb.x + (shift?.dx ?? 0), vb.y + (shift?.dy ?? 0));
     this.image.setDisplaySize(vb.w, vb.h);
-    this.image.setAlpha((c.flags & EntityFlag.translucent) !== 0 ? 0.5 : 1);
+    const ghost = (c.flags & EntityFlag.translucent) !== 0;
+    if (live) {
+      if (this.wasGhost && !ghost) this.ghostEndAt = tick;
+      this.wasGhost = ghost;
+    }
+    this.image.setAlpha(ghost ? ghostAlpha(tick, getPrefs().reduceMotion, (c.flags & EntityFlag.frozen) !== 0) : 1);
     const ax = this.fit ? vb.x : x;
     const ay = this.fit ? vb.y : y; // Arcade: attachments follow the drawn body in x and y
     this.placeGlow(c.sprite, ax, ay, c.w * k, c.h * k);
     this.placeAura(ax, ay, c.w * k, c.h * k, (c.flags & EntityFlag.translucent) !== 0);
+    this.placeFoeCue(ax, ay, c.w * k, c.h * k, (c.flags & EntityFlag.translucent) !== 0);
     this.placeShadow(this.fit ? vb.x + vb.w / 2 : x + c.w / 2, y + c.h, c.w, k, (c.flags & EntityFlag.translucent) !== 0);
     if (this.fit) this.ensureHook();
     const stage = tintStage(this.flashLeft, frozenTint);
-    this.washAlpha = flashWashAlpha(this.flashLeft);
+    this.washAlpha = Math.max(flashWashAlpha(this.flashLeft), ghost ? 0 : shimmerEndFlash(this.ghostEndAt < 0 ? -1 : tick - this.ghostEndAt));
     if (live && this.flashLeft > 0) {
       if (this.holdLeft > 0) this.holdLeft--;
       else this.flashLeft--;
@@ -264,9 +281,16 @@ export class CharacterView {
       .setVisible(true);
   }
 
+  /** Test probe: the sprite and the halo as last placed (the floor rim shows as the halo's tint and alpha). */
+  haloState(): { sprite: string; visible: boolean; tint: number; alpha: number } {
+    const h = this.halo;
+    return { sprite: this.spriteName, visible: !!h?.visible, tint: h?.tintTopLeft ?? 0, alpha: h?.alpha ?? 0 };
+  }
+
   /** A soft ellipse of pale light under the feet for `GLOW_SPRITES`, so they read on dark floors. */
   private placeGlow(sprite: string, x: number, y: number, w: number, h: number): void {
-    if (!GLOW_SPRITES.has(sprite) || (brightFloor && BRIGHT_PALE.has(sprite))) {
+    const rim = floorRim(sprite, floorElementNow());
+    if ((!GLOW_SPRITES.has(sprite) && !rim) || (brightFloorNow() && BRIGHT_PALE.has(sprite))) {
       this.glow?.setVisible(false);
       this.halo?.setVisible(false);
       return;
@@ -276,15 +300,15 @@ export class CharacterView {
       if (!key) return;
       this.glow = this.scene.add.image(0, 0, key).setTint(GLOW_TINT).setAlpha(GLOW_ALPHA).setBlendMode(1);
     }
-    const tint = GLOW_TINT_BY_SPRITE[sprite] ?? GLOW_TINT;
+    const tint = rim?.tint ?? GLOW_TINT_BY_SPRITE[sprite] ?? GLOW_TINT;
     const lavax = sprite === 'lavax';
     const softKey = lavax ? softGlowTexture(this.scene) : undefined;
-    this.glow.setTexture(softKey ?? GLOW_KEY).setTint(tint).setAlpha(lavax ? LAVAX_GLOW_ALPHA : GLOW_ALPHA);
+    this.glow.setTexture(softKey ?? GLOW_KEY).setTint(tint).setAlpha(rim ? rim.alpha : lavax ? LAVAX_GLOW_ALPHA : GLOW_ALPHA);
     this.glow.setVisible(true).setDepth(this.image.depth - 0.5);
     this.glow.setPosition(x + w / 2, y + h * 0.66).setDisplaySize(w * 1.15, h * 0.62);
     // A pale rim of light around the body (a soft halo just behind the sprite) so a dark or translucent hero keeps its outline on a dark floor.
     this.halo ??= this.scene.add.image(0, 0, this.glow.texture.key).setTint(GLOW_TINT).setAlpha(HALO_ALPHA).setBlendMode(1);
-    this.halo.setTexture(softKey ?? GLOW_KEY).setTint(tint).setAlpha(lavax ? LAVAX_HALO_ALPHA : HALO_ALPHA).setVisible(true).setDepth(this.image.depth - 0.4);
+    this.halo.setTexture(softKey ?? GLOW_KEY).setTint(tint).setAlpha(rim ? rim.alpha : lavax ? LAVAX_HALO_ALPHA : HALO_ALPHA).setVisible(true).setDepth(this.image.depth - 0.4);
     this.halo.setPosition(x + w / 2, y + h * 0.5).setDisplaySize(w * (sprite === 'lavax' ? 1.75 : 1.5), h * (sprite === 'lavax' ? 1.5 : 1.35));
   }
 
@@ -293,17 +317,52 @@ export class CharacterView {
     if (!this.aura) {
       const key = glowTexture(this.scene);
       if (!key) return;
-      this.aura = this.scene.add.image(0, 0, key).setTint(AURA_TINT);
+      this.aura = this.scene.add.image(0, 0, key);
     }
-    const pale = brightFloor && BRIGHT_PALE.has(this.spriteName);
+    this.aura.setTint(this.foe ? FOE_AURA_TINT : AURA_TINT);
+    const pale = brightFloorNow() && BRIGHT_PALE.has(this.spriteName);
     // Wispera is a small translucent mist: a wider, denser dark pool so it holds a silhouette on the pale ice (QA r22); Echo, a near-white tornado, gets a milder version (QA r129).
     const wisp = pale && this.spriteName === 'wispera';
     this.aura
       .setVisible(true)
       .setDepth(this.image.depth - 0.3)
-      .setAlpha(pale ? Math.min(1, BRIGHT_AURA_ALPHA * (wisp ? 1.4 : 1.25)) * (ghost ? 0.8 : 1) : ghost ? AURA_ALPHA * 0.5 : AURA_ALPHA)
+      .setAlpha(pale ? Math.min(1, BRIGHT_AURA_ALPHA * (wisp ? 1.4 : 1.25)) * (ghost ? 0.8 : 1) : ghost ? AURA_ALPHA * 0.5 : AURA_ALPHA * (this.foe ? FOE_AURA_BOOST : 1))
       .setPosition(x + w / 2, y + h * 0.52)
       .setDisplaySize(w * (pale ? (wisp ? 1.7 : 1.6) : 1.3), h * (pale ? (wisp ? 1.55 : 1.45) : 1.22));
+  }
+
+  /** Foe only: a crimson additive rim behind the body and a pip above the head, so a same-hero mirror is readable at a glance. */
+  private placeFoeCue(x: number, y: number, w: number, h: number, ghost: boolean): void {
+    if (!this.foe) {
+      this.foeRim?.setVisible(false);
+      this.foePip?.setVisible(false);
+      this.foeFloor?.setVisible(false);
+      return;
+    }
+    if (!foeCueTextures(this.scene)) return;
+    const k = ghost ? 0.5 : 1;
+    this.foeRim ??= this.scene.add.image(0, 0, FOE_RING_KEY).setTint(FOE_RIM_TINT);
+    this.foeRim
+      .setVisible(true)
+      .setDepth(this.image.depth - 0.35)
+      .setAlpha(FOE_RIM_ALPHA * k)
+      .setPosition(x + w / 2, y + h * 0.52)
+      .setDisplaySize(w * FOE_RIM_SCALE_W, h * FOE_RIM_SCALE_H);
+    this.foePip ??= this.scene.add.image(0, 0, FOE_MARK_KEY).setTint(FOE_PIP_TINT);
+    this.foePip
+      .setVisible(true)
+      .setDepth(this.image.depth + 0.5)
+      .setAlpha(FOE_PIP_ALPHA * k)
+      .setPosition(x + w / 2, y - FOE_PIP_GAP)
+      .setDisplaySize(FOE_PIP_SIZE, FOE_PIP_SIZE);
+    // A flat crimson ring on the floor under the feet: the body-independent mark that still reads when both heroes share a sprite and palette.
+    this.foeFloor ??= this.scene.add.image(0, 0, FOE_RING_KEY).setTint(FOE_FLOOR_TINT);
+    this.foeFloor
+      .setVisible(true)
+      .setDepth(this.image.depth - 0.2)
+      .setAlpha(FOE_FLOOR_ALPHA * k)
+      .setPosition(x + w / 2, y + h - 4)
+      .setDisplaySize(w * FOE_FLOOR_SCALE_W, FOE_FLOOR_H);
   }
 
   /**
@@ -315,13 +374,15 @@ export class CharacterView {
     if (!this.shadow) {
       const key = glowTexture(this.scene);
       if (!key) return;
-      this.shadow = this.scene.add.image(0, 0, key).setTint(0x000000);
+      this.shadow = this.scene.add.image(0, 0, key);
     }
-    const sw = w * k * 0.95;
+    this.shadow.setTint(this.foe ? FOE_SHADOW_TINT : 0x000000);
+    const floor = brightFloorNow() ? 'air' : floorElementNow();
+    const sw = w * k * 0.95 * (this.foe ? 1.25 : 1) * groundShadowWidth(floor);
     this.shadowX = cx;
     this.shadowY = feetY - 2;
     this.shadowW = sw;
-    this.shadowA = ghost ? 0.25 : 0.55;
+    this.shadowA = groundShadowAlpha(ghost ? 0.25 : this.foe ? 0.95 : 0.55, floor);
     this.shadow
       .setVisible(true)
       .setDepth(this.image.depth - 0.6)
@@ -345,6 +406,9 @@ export class CharacterView {
     this.glow?.setVisible(false);
     this.halo?.setVisible(false);
     this.aura?.setVisible(false);
+    this.foeRim?.setVisible(false);
+    this.foePip?.setVisible(false);
+    this.foeFloor?.setVisible(false);
     this.shadow?.setVisible(false);
     this.image.setVisible(false);
     this.flashLeft = 0;
@@ -362,6 +426,9 @@ export class CharacterView {
     this.glow?.destroy();
     this.halo?.destroy();
     this.aura?.destroy();
+    this.foeRim?.destroy();
+    this.foePip?.destroy();
+    this.foeFloor?.destroy();
     this.shadow?.destroy();
     this.image.destroy();
   }

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, collectErrors } from './parity/helpers';
+import { collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Manual stepping holds frame-timed view effects (white pops, rings, sparks, wash) until the test hook's ageFx(true) lets them
 // age on real frames. Page-side code is passed as strings because tsconfig.node has no DOM lib.
@@ -11,7 +12,7 @@ const INTRO = 91;
 async function openDemo(page: Page, ff: string): Promise<number> {
   await page.goto(`/?ff=${ff}&manual=1&seed=7`);
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   return page.evaluate<number>(`(() => {
     const a = window.__TTE__.arena;
     a.step(${String(INTRO)});
@@ -50,7 +51,7 @@ test('manual stepping: a white damage pop holds its frame until ageFx(true) ages
     .poll(async () => {
       const s = await shock(page);
       return s ? s.pops + s.rings : 0;
-    }, { timeout: 40_000 })
+    }, { timeout: 40_000, message: 'the held pop and ring age out once ageFx(true) is on' })
     .toBe(0);
   const shot = await page.locator('#game canvas').screenshot({ path: info.outputPath('pop-aged-out.png') });
   expect(shot.length).toBeGreaterThan(2000);

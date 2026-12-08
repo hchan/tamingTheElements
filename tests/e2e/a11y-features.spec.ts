@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  ARENA_READY,
   characters,
   collectErrors,
   fixture,
@@ -11,6 +10,7 @@ import {
   startBattle,
   storedSave,
 } from './parity/helpers';
+import { waitFor, waitForArena } from './support/wait';
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
 const REDUCE = `document.documentElement.dataset.reduceMotion`;
@@ -21,7 +21,7 @@ const CAPTURE = 64;
 
 async function saveSettings(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.waitForFunction(`window.__TTE__.state().mountedRoute === '#main'`);
+  await waitFor(page, 'main menu mounted', `window.__TTE__.state().mountedRoute === '#main'`);
 }
 
 test.describe('reduce motion follows the OS by default', () => {
@@ -43,13 +43,7 @@ test.describe('reduce motion follows the OS by default', () => {
     await expect(page.getByLabel('Reduce motion')).not.toBeChecked();
   });
 
-  test('leaving the box as the OS default stores nothing', async ({ page }) => {
-    await page.goto(START);
-    await goToHash(page, '#settings');
-    await saveSettings(page);
-    expect('reduceMotion' in (await storedSave(page))).toBe(false);
-    expect(await page.evaluate<string>(REDUCE)).toBe('true');
-  });
+  // "Leaving the box as the OS default stores nothing" and the checkbox defaults: src/ui/screens/settings-os-prefs.dom.test.ts.
 });
 
 test.describe('reduce motion opt-in without an OS preference', () => {
@@ -131,7 +125,7 @@ test.describe('key rebinding', () => {
     await page.keyboard.press('KeyG');
     await expect(page.locator('#bind-slot4-0')).toHaveText('G');
     await expect(status).toContainText('Tag 2 is now G');
-    await expect.poll(async () => (await storedSave(page)).keyBindings?.['slot4']).toEqual(['KeyG']);
+    await expect.poll(async () => (await storedSave(page)).keyBindings?.['slot4'], { message: 'slot 4 binding is saved as KeyG' }).toEqual(['KeyG']);
 
     // A key owned by another action is a conflict: nothing changes until the player confirms.
     await page.locator('#bind-slot4-1').click();
@@ -141,7 +135,7 @@ test.describe('key rebinding', () => {
     await page.getByRole('button', { name: 'Move W to Tag 2' }).click();
     await expect(page.locator('#bind-slot4-1')).toHaveText('W');
     await expect
-      .poll(async () => (await storedSave(page)).keyBindings)
+      .poll(async () => (await storedSave(page)).keyBindings, { message: 'both key bindings are saved' })
       .toMatchObject({ slot4: ['KeyG', 'KeyW'], up: ['ArrowUp'] });
 
     // Reserved keys are refused, Escape cancels.
@@ -151,7 +145,7 @@ test.describe('key rebinding', () => {
     await page.locator('#bind-slot3-0').click();
     await page.keyboard.press('Escape');
     await expect(page.locator('#bind-slot3-0')).toHaveText('3');
-    await page.waitForFunction(`window.__TTE__.state().mountedRoute === '#keyBindings'`);
+    await waitFor(page, 'key bindings screen mounted', `window.__TTE__.state().mountedRoute === '#keyBindings'`);
 
     // The battle uses the saved bindings.
     await page.goto('/?seed=7');
@@ -165,14 +159,14 @@ test.describe('key rebinding', () => {
     await goToHash(page, '#keyBindings');
     await page.locator('#resetBindings').click();
     await expect(page.locator('#bind-slot4-0')).toHaveText('4');
-    await expect.poll(async () => 'keyBindings' in (await storedSave(page))).toBe(false);
+    await expect.poll(async () => 'keyBindings' in (await storedSave(page)), { message: 'saved key bindings are cleared' }).toBe(false);
   });
 
   async function startBattleFromMenu(page: Page): Promise<void> {
     await page.evaluate(`window.location.hash = '#garrison'`);
     await page.locator('#garrisonTable .garrisonRow').first().click();
     await page.locator('#enterPracticeContainer').click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
   }
 });
 
@@ -243,6 +237,7 @@ test.describe('screen reader announcements', () => {
         page.evaluate<string>(
           `document.getElementById('liveRegion').textContent + document.getElementById('liveRegionAssertive').textContent`,
         ),
+        { message: 'live region announces the snag' },
       )
       .toContain('Snagged the opponent');
   });
