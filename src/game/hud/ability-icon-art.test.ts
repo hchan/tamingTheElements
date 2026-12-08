@@ -33,8 +33,7 @@ describe('aiIconKeyOfSprite', () => {
   it('is undefined for an unknown sprite', () => {
     expect(aiIconKeyOfSprite('noSuchSprite')).toBeUndefined();
   });
-  // Known gap: BY_SPRITE is a plain object, so an inherited name returns Object.prototype.toString and a bogus key. Source not fixed here.
-  it.fails('is undefined for an inherited Object.prototype name', () => {
+  it('is undefined for an inherited Object.prototype name', () => {
     expect(aiIconKeyOfSprite('toString')).toBeUndefined();
   });
 });
