@@ -76,6 +76,13 @@ export function atCap(depth: number): boolean {
   return depth >= QUEUE_DEPTH_CAP;
 }
 
+/** Pure: the `--want` value of argv. 0 when absent; null when it is not a non-negative integer (the CLI then exits 2). */
+export function parseWant(argv: readonly string[]): number | null {
+  if (!argv.includes('--want') && !argv.some((a) => a.startsWith('--want='))) return 0;
+  const v = flagValue(argv, '--want');
+  return v !== undefined && /^\d+$/.test(v) ? Number(v) : null;
+}
+
 if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('--at-cap')) {
   let d = 0;
   try { d = queueDepth(lockRoot()); } catch { /* no git: depth 0 */ }
@@ -83,8 +90,13 @@ if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('-
 } else if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('--target')) {
   process.stdout.write(`${String(resolvePoolTarget(slotCount(process.env), process.env['TTE_POOL_TARGET'], readTargetFile()))}\n`);
 } else if (process.argv[1]?.endsWith('pool-queue-depth.ts')) {
-  const want = process.argv.includes('--want') ? Number(flagValue(process.argv, '--want')) : 0;
-  let depth = 0;
-  try { depth = queueDepth(lockRoot()); } catch { /* no git: depth 0 */ }
-  process.stdout.write(`${JSON.stringify({ depth, cap: QUEUE_DEPTH_CAP, maxLaunch: launchCap(want, depth) })}\n`);
+  const want = parseWant(process.argv);
+  if (want === null) {
+    process.stderr.write('usage: pool-queue-depth.ts [--want N] (N a non-negative integer) | --target | --at-cap\n');
+    process.exitCode = 2;
+  } else {
+    let depth = 0;
+    try { depth = queueDepth(lockRoot()); } catch { /* no git: depth 0 */ }
+    process.stdout.write(`${JSON.stringify({ depth, cap: QUEUE_DEPTH_CAP, maxLaunch: launchCap(want, depth) })}\n`);
+  }
 }
