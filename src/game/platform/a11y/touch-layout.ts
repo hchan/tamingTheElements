@@ -57,7 +57,9 @@ export function resolveTouchSize(size: TouchSize, anyCoarse: boolean): 'large' |
 export function applyTouchLayout(
   layout: TouchLayout = readTouchLayout(),
   root: HTMLElement = document.documentElement,
-  matchMedia: MatchMedia | undefined = typeof window === 'undefined' ? undefined : window.matchMedia.bind(window),
+  matchMedia: MatchMedia | undefined = typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+      ? undefined
+      : window.matchMedia.bind(window),
 ): void {
   const anyCoarse = matchMedia?.('(any-pointer: coarse)').matches ?? false;
   root.dataset['touchSize'] = resolveTouchSize(layout.size, anyCoarse);
