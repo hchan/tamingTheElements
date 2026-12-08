@@ -31,6 +31,8 @@ describe('mmss', () => {
     [60, '1:00'],
     [65, '1:05'],
     [720, '12:00'],
+    [NaN, '0:00'],
+    [Infinity, '0:00'],
   ])('mmss(%f) = %j', (secs, out) => {
     expect(mmss(secs)).toBe(out);
   });
@@ -41,6 +43,7 @@ describe('percentWords', () => {
     [40, '40 percent'],
     [12.6, '13 percent'],
     [0, '0 percent'],
+    [NaN, '0 percent'],
   ])('percentWords(%d) = %j', (n, out) => {
     expect(percentWords(n)).toBe(out);
   });
