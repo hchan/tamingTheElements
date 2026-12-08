@@ -1,15 +1,14 @@
 // @vitest-environment happy-dom
 import type { CharacterId } from '@core/index';
 import { describe, expect, it } from 'vitest';
+import { allowDisabledFileLoads } from './splash-backdrop-testkit';
 import { LOC } from './tour-testkit';
 import { enhanceStage } from './tour-select';
 import { tourCardView } from './tour';
 import { mapLayout, tourMapView } from './tour-map';
 
 // happy-dom cannot load stylesheets; treat the disabled load as a success so it stays quiet.
-(
-  window as unknown as { happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: boolean } } }
-).happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
+allowDisabledFileLoads();
 
 
 const card = (): HTMLElement =>
