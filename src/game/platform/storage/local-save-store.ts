@@ -2,6 +2,7 @@ import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import {
   BACKUP_KEY,
   SAVE_KEY,
+  errorMessage,
   isRecord,
   type Result,
   type SaveStore,
@@ -22,15 +23,11 @@ export function browserStorage(): StorageAdapter | undefined {
   return safeLocalStorage();
 }
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 function parse(text: string): Result<unknown> {
   try {
     return { ok: true, value: JSON.parse(text) as unknown };
   } catch (e) {
-    return { ok: false, error: { kind: 'corrupt', message: message(e) } };
+    return { ok: false, error: { kind: 'corrupt', message: errorMessage(e) } };
   }
 }
 
@@ -38,7 +35,7 @@ function guarded<T>(fn: () => Result<T>): Promise<Result<T>> {
   try {
     return Promise.resolve(fn());
   } catch (e) {
-    return Promise.resolve({ ok: false, error: { kind: 'storage', message: message(e) } });
+    return Promise.resolve({ ok: false, error: { kind: 'storage', message: errorMessage(e) } });
   }
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BACKUP_KEY, SAVE_KEY, createMemoryStorage, isRecord } from './save-store';
+import { BACKUP_KEY, SAVE_KEY, createMemoryStorage, errorMessage, isRecord } from './save-store';
 
 describe('createMemoryStorage', () => {
   it('returns null for a missing key', () => {
@@ -39,5 +39,14 @@ describe('isRecord', () => {
     expect(isRecord(null)).toBe(false);
     expect(isRecord([])).toBe(false);
     expect(isRecord('x')).toBe(false);
+  });
+});
+
+describe('errorMessage', () => {
+  it('returns the message of an Error', () => {
+    expect(errorMessage(new Error('x'))).toBe('x');
+  });
+  it('stringifies a non-Error', () => {
+    expect(errorMessage(42)).toBe('42');
   });
 });
