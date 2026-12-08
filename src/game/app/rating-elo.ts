@@ -1,7 +1,7 @@
 /**
  * Ladder rating (Elo) for Online play. Pure: no clock, no storage, no network.
  * The caller passes the date; nothing here reads the time. See
- * ideas/brainstorm/wow-arena-ladder-seasons.md.
+ * ideas/done/wow-arena-ladder-seasons.md.
  */
 
 export const RATING_START = 1500;

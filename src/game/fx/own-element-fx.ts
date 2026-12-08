@@ -3,7 +3,7 @@ import { hash01 } from './grim-fx';
 import { TAU } from './tau';
 
 /**
- * Own-element patch effects (ideas/in-progress/own-element-tile-effects.md, WP 1, view only): a hero standing on a stage patch
+ * Own-element patch effects (ideas/done/own-element-tile-effects.md, WP 1, view only): a hero standing on a stage patch
  * of its own element gets a looping animation of that element: water rising motes, a ripple and a plus pulse on each heal;
  * fire flames licking up; air wind swirls and leaves; earth stone plates and dust. Pure rules (no Phaser, no sim state): the
  * decision (which hero, which element) and the shapes, written into a fixed pool of parts that the Phaser side
