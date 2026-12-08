@@ -146,7 +146,7 @@ export function releaseTouch(b: HTMLButtonElement): void {
 }
 
 /** Shortest time a keyboard activation holds the action (about five sim ticks), so a quick tap is never a one-frame press. */
-const MIN_KEY_HOLD_MS = 100;
+export const MIN_KEY_HOLD_MS = 100;
 
 /**
  * Button over the arena for touch: it holds the first key bound to its action (the arena's keyboard agent

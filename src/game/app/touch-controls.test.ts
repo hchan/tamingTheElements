@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHARACTERS, HERO_STYLE, characterId, type RenderView } from '@core/index';
 import { setBindings, DEFAULT_BINDINGS, getBindings } from '../platform/input/bindings';
 import { RANGED } from '../../core';
-import { TOUCH, isMeleeRace, setTouchText, touchButton, touchButtons, touchKeyLabel, touchStatus } from './touch-controls';
+import { MIN_KEY_HOLD_MS, TOUCH, isMeleeRace, setTouchText, touchButton, touchButtons, touchKeyLabel, touchStatus } from './touch-controls';
 
 type Listener = (e: { pointerId: number; preventDefault: () => void; key?: string; repeat?: boolean; stopPropagation?: () => void }) => void;
 
@@ -98,9 +98,11 @@ describe('keyboard activation', () => {
       expect(e.preventDefault).toHaveBeenCalled();
       expect(e.stopPropagation).toHaveBeenCalled();
       b.listeners.get('keyup')?.(key(k));
-      // A quick tap is held for at least 100 ms, so the sim sees the key down for a few ticks.
+      // A quick tap is held for at least MIN_KEY_HOLD_MS, so the sim sees the key down for a few ticks.
       expect(sent).toEqual([`keydown:${String(getBindings().dash[0])}`]);
-      vi.advanceTimersByTime(100);
+      vi.advanceTimersByTime(MIN_KEY_HOLD_MS - 1);
+      expect(sent).toEqual([`keydown:${String(getBindings().dash[0])}`]);
+      vi.advanceTimersByTime(1);
       expect(sent).toEqual([`keydown:${String(getBindings().dash[0])}`, `keyup:${String(getBindings().dash[0])}`]);
     }
   });
