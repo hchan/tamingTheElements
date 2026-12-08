@@ -119,7 +119,7 @@ describe('misc', () => {
   it('parses a raw id and validates status files', () => {
     expect(parseRawId('queued raw-20261119-230000-full-ab12 in cpu-full')).toBe('raw-20261119-230000-full-ab12');
     expect(parseRawId('nothing')).toBeUndefined();
-    expect(validateStatus(pendingStatus(SHA, 'raw-1', 's'))).toBeDefined();
+    expect(validateStatus(pendingStatus(SHA, 'raw-1', 's'))).toMatchObject({ schema: 1, state: 'pending' });
     expect(validateStatus({ schema: 1 })).toBeUndefined();
     expect(validateStatus('x')).toBeUndefined();
   });
@@ -185,7 +185,7 @@ describe('duration and counts', () => {
     expect(prevTotalFromHistory([])).toBeUndefined();
   });
   it('stays backward compatible: schema 1 without the new fields validates; bad types do not', () => {
-    expect(validateStatus(prev)).toBeDefined();
+    expect(validateStatus(prev)).toMatchObject({ schema: 1, state: prev.state });
     expect(validateStatus({ ...prev, durationMs: 'x' })).toBeUndefined();
     expect(validateStatus({ ...prev, counts: { total: 1 } })).toBeUndefined();
     expect(summaryLine(prev)).toBeUndefined();
