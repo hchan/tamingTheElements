@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { inFight, now } from '../../src/core/sim/clock';
 import { EntityFlag, EntityKind, MAX_ENTITIES } from '../../src/core/sim/state';
 import { isStunned } from '../../src/core/sim/systems/arcade/stun';
+import { parseIntFlag } from './cli-flags';
 import { matchSeed, RACES, RELEASED_RACES, runMatch } from './run-match';
 import { StunRunCounter } from './stun-run';
 
@@ -85,14 +86,6 @@ function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: readonly str
     hitsPerCombo: Math.round((hits / Math.max(1, combos)) * 100) / 100,
     supersPerMatch: Math.round((supers / matches) * 1000) / 1000,
   };
-}
-
-/** Strict integer flag: digits only, within [min, max]. Throws a message naming the flag. */
-export function parseIntFlag(flag: string, raw: string | undefined, def: number, min: number, max: number): number {
-  if (raw === undefined) return def;
-  const n = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
-  if (!Number.isSafeInteger(n) || n < min || n > max) throw new Error(`--${flag}: expected an integer in ${String(min)}..${String(max)}, got "${raw}"`);
-  return n;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

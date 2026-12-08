@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { arcadePlayfield, type RenderView } from '@core/index';
+import { arcadePlayfield, TICK_MS, type RenderView } from '@core/index';
 import { LOGICAL_HEIGHT } from '../boot/viewport';
 import type { AmbientState } from './ambient-weather';
 import { Lightning, overlayLayers } from './ambient-overlays';
@@ -17,7 +17,6 @@ import { applyWindow, emitterConfig, ensureWeatherTextures, softenHaze, weatherT
 const BACK_DEPTH = -0.6;
 const FRONT_DEPTH = 2.2;
 const FLASH_DEPTH = 2.3;
-const TICK_MS = 20;
 
 export interface AmbientOverlayState {
   state: AmbientState;
