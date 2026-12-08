@@ -5,7 +5,7 @@
  * `gate:commit` on main. Docs/TESTING.md "Fast gate".
  */
 import { registerBgjob } from './e2e-bgjob';
-import { parseBase as parseBaseShared } from './changed-files';
+import { changedFiles, parseBase as parseBaseShared } from './changed-files';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -144,7 +144,7 @@ async function main(): Promise<number> {
     const rc = await runOnPc(realPcDeps(repoRoot()));
     if (rc !== undefined) return rc;
   }
-  const changed = execFileSync('git', ['diff', '--no-renames', '--name-only', base], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  const changed = changedFiles(base);
   const plan: FastPlan = process.env[DOCS_ONLY_ENV] === '1'
     ? { parallel: [], chain: [{ name: 'test:docs', args: ['exec', 'vitest', 'run', '--project', 'repo', ...DOCS_ONLY_TESTS] }] }
     : planSteps(changed, base);
