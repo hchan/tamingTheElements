@@ -87,13 +87,14 @@ export function overCard(r: TourRun, n: string, onAgain: () => void): HTMLElemen
 }
 
 export function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp: () => void): HTMLElement {
-  const left = `${String(r.continues)} of ${String(TOUR_CONTINUES)} continues left`;
+  const none = r.continues === 0;
+  const left = none ? 'No continues left: the tour is over.' : `${String(r.continues)} of ${String(TOUR_CONTINUES)} continues left.`;
   return tourCardView({
     id: 'tourLost',
     heading: `Defeat at ${n}`,
-    lines: [`${left}.${r.continues === 0 ? ' None left: the tour is over.' : ''}`],
+    lines: [left],
     actions: [
-      { id: 'tourContinue', label: `Continue (${String(r.continues)} left)`, disabled: r.continues === 0, onClick: onContinue },
+      { id: 'tourContinue', label: none ? 'Continue' : `Continue (${String(r.continues)} left)`, disabled: none, onClick: onContinue },
       { id: 'tourGiveUp', label: 'Give up', onClick: onGiveUp },
     ],
   });
