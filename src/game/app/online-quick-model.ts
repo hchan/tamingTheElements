@@ -51,6 +51,7 @@ export const CHECKING_TEXT = 'Checking that both games match...';
 export const UPDATE_TEXT = 'Update needed, reload the page.';
 export const BUSY_TEXT = 'The online service is busy. Try again in a minute.';
 export const GENERIC_TEXT = 'Something went wrong online. Try again.';
+export const ARENA_START_FAIL_TEXT = 'Could not start the match. Reload the page and try again.';
 export const RECONNECTING_PREFIX = 'Connection lost. Reconnecting';
 export const OPPONENT_AWAY_TEXT = "Your opponent's connection dropped. Waiting for them...";
 export const RESULT_DISAGREE_TEXT = 'The two games ended differently. You can save a report.';
