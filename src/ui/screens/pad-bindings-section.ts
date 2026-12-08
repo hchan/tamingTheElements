@@ -82,6 +82,8 @@ function deadzoneBox(status: HTMLElement): HTMLElement {
     undefined,
     'A higher deadzone ignores small stick movements (drift); a lower one reacts sooner.',
   );
+  dzHelp.id = 'padDeadzone-hint';
+  dz.setAttribute('aria-describedby', dzHelp.id);
   const dzReset = el('button', 'menuButton', 'Reset stick deadzone');
   dzReset.type = 'button';
   dzReset.id = 'resetPadDeadzone';
