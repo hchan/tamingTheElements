@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { EntityFlag, type RenderCharacter } from '@core/index';
 import { CharacterView, setFloorElement } from './character-view';
 import { FLOOR_RIM_PAIRS, floorRim } from './floor-rim';
+import { char } from './pose-layer-test-kit';
 import { BRIGHT_PALE, GLOW_SPRITES } from './character-view-parts';
 
 type Fake = Record<string, unknown> & { vis: boolean; tint: number };
@@ -19,9 +20,7 @@ function sceneWith(made: Fake[]): Phaser.Scene {
   return { add: { image: mk }, textures: { exists: () => true, get: () => ({ has: () => true, add: () => undefined }) } } as unknown as Phaser.Scene;
 }
 
-const char = (sprite: string): RenderCharacter => ({
-  id: 1, team: 0, sprite, dir: 0, flags: EntityFlag.alive, x: 100, y: 50, px: 100, py: 50, w: 80, h: 80, hp: 1, maxHp: 1, restCap: 1, element: 'fire',
-});
+const aliveAt = (sprite: string): RenderCharacter => char({ sprite, flags: EntityFlag.alive, y: 50, py: 50 });
 
 describe('floor rim light (QA r57)', () => {
   it('only Kindrel on fire and Nykra on void get a rim', () => {
@@ -66,10 +65,10 @@ describe('floor rim light (QA r57)', () => {
     const made: Fake[] = [];
     const view = new CharacterView(sceneWith(made));
     setFloorElement('fire');
-    view.apply(char('kindrel'), 0, 1);
+    view.apply(aliveAt('kindrel'), 0, 1);
     expect(made.some((o) => o.tint === rimTint && o.vis)).toBe(true);
     setFloorElement('water');
-    view.apply(char('kindrel'), 0, 1);
+    view.apply(aliveAt('kindrel'), 0, 1);
     expect(made.some((o) => o.tint === rimTint && o.vis)).toBe(false);
     setFloorElement(undefined);
   });

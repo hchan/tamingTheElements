@@ -13,6 +13,7 @@ import {
   type PadOverrides,
 } from '../../game/platform/input/pad-bindings';
 import { el } from '../dom';
+import { bindingTable } from './binding-table';
 
 export interface PadSection {
   readonly node: HTMLElement;
@@ -39,20 +40,9 @@ function heldButtons(): Set<number> {
 }
 
 function buildTable(): { table: HTMLElement; body: HTMLElement } {
-  const table = el('table', 'keyBindingTable');
-  const caption = el('caption', undefined, 'Gamepad controls');
-  caption.className = 'srOnly';
-  table.append(caption);
-  const head = el('tr');
-  for (const h of ['Action', 'Button']) {
-    const th = el('th', undefined, h);
-    th.scope = 'col';
-    head.append(th);
-  }
-  const thead = el('thead');
-  thead.append(head);
+  const table = bindingTable('Gamepad controls', ['Action', 'Button']);
   const body = el('tbody');
-  table.append(thead, body);
+  table.append(body);
   return { table, body };
 }
 
