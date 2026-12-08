@@ -10,6 +10,7 @@ import {
   setBindings,
 } from '../../game/platform/input/bindings';
 import { SAVE_KEY as STORAGE_KEY } from '../../game/platform/storage/save-store';
+import { buttonById as btn, keydownOnWindow as press } from '../dom-nav-kit';
 import { keyBindingsScreen } from './key-bindings';
 import type { Screen } from './screen';
 import { fakeStore } from './settings-kit';
@@ -29,16 +30,6 @@ afterEach(() => {
   setBindings(DEFAULT_BINDINGS);
 });
 
-const press = (code: string, repeat = false): KeyboardEvent => {
-  const e = new KeyboardEvent('keydown', { code, repeat, cancelable: true, bubbles: true });
-  window.dispatchEvent(e);
-  return e;
-};
-const btn = (id: string): HTMLButtonElement => {
-  const b = document.getElementById(id);
-  if (!(b instanceof HTMLButtonElement)) throw new Error(`no button ${id}`);
-  return b;
-};
 const status = (): string => root.querySelector('[role="status"]')?.textContent ?? '';
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
