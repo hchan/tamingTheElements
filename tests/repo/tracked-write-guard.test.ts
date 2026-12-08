@@ -1,10 +1,10 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { changedBetween } from '../setup/tracked-write-guard';
+import { repoRoot } from './helpers/repo-root';
 
-const repoRoot = resolve(__dirname, '../..');
 const scratch = join(repoRoot, '.scratch');
 const dirs: string[] = [];
 afterEach(() => {
