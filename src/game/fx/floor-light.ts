@@ -121,7 +121,8 @@ export function mountFloorLight(scene: Phaser.Scene, w: number, h: number): Floo
         try {
           build(host, stage);
           kind = stage;
-        } catch {
+        } catch (err) {
+          console.debug('floor light unavailable', err);
           sheet = undefined;
           broken = true;
           visible = false;
