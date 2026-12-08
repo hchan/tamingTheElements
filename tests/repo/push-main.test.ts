@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT_BY_KIND, EXIT_NOT_CLEAN_MAIN, EXIT_USAGE, parseArgs, runCli } from '../../tools/ci/push-main';
 import type { PusherDeps } from '../../tools/ci/pusher';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'b'.repeat(40);
+const SHA = fakeSha('b');
 const ok = { code: 0, stdout: '', stderr: '' };
 const scratch = (): string => {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });

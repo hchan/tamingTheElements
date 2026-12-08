@@ -4,13 +4,14 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { main } from '../../tools/ci/run-ledger-verify';
 
 import { repoRoot as ROOT } from './helpers/repo-root';
+import { fakeSha } from './helpers/fake-sha';
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
 const scratch = mkdtempSync(join(ROOT, '.scratch/run-ledger-verify-'));
 afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });
 });
 let n = 0;
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const lines = (rows: object[]): string => rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '');
 
 /** A dir with a gate run g1 (ok), an e2e night n1 (red) in the ledger; the old files match unless `oldVerdict` differs. */

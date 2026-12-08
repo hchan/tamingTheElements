@@ -6,8 +6,9 @@ import { recordEarlyExit } from '../../tools/ci/nightly-push';
 import { cleanPushBlockers, describePush, GATE_TAIL_LINES, nightVerdict, type CleanPushInput, type PushStatus } from '../../tools/ci/nightly-push';
 import { status as nightlyStatus, type Deps as E2eDeps } from '../../tools/ci/nightly-e2e';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 const OTHER = 'e'.repeat(40);
 
 describe('clean-night push decision (pure)', () => {

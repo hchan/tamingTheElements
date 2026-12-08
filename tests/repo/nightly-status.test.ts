@@ -30,8 +30,9 @@ import {
 } from '../../tools/ci/nightly-status';
 
 import { morningReport, type FixStatus } from '../../tools/ci/nightly-fix-logic';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const spec = (file: string, title: string, ...statuses: string[]) => ({ title, file, tests: statuses.map((status) => ({ status })) });
 const json = (specs: ReturnType<typeof spec>[]) => ({ suites: [{ title: 'x.spec.ts', file: 'x.spec.ts', specs: specs.slice(0, 1), suites: [{ title: 'inner', specs: specs.slice(1) }] }] });
 
