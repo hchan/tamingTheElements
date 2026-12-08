@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayFile } from '@core/menu-index';
+import { DOWNLOAD_REPLAY_ID } from '@ui/screens/arcade-versus-results';
 
 const downloadReplay = vi.fn<(r: ReplayFile) => void>();
 vi.mock('./download', () => ({ downloadReplay: (r: ReplayFile): void => { downloadReplay(r); } }));
@@ -13,7 +14,7 @@ describe('replayButtons', () => {
   it('returns watch and download buttons with their ids', () => {
     const [watch, dl] = replayButtons({} as ReplayFile, () => {});
     expect(watch?.id).toBe('watchReplay');
-    expect(dl?.id).toBe('downloadReplay');
+    expect(dl?.id).toBe(DOWNLOAD_REPLAY_ID);
   });
 
   it('watch click calls watch only', () => {

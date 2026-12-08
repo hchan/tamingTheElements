@@ -6,6 +6,7 @@ import { createLocalSaveStore } from '../platform/storage/local-save-store';
 import { createMemoryStorage, type Result, type SaveStore } from '../platform/storage/save-store';
 import type { ArenaLaunch } from '../scenes/launch';
 import { FORBIDDEN_WORDS_RE } from '@ui/forbidden-words-testkit';
+import { DOWNLOAD_REPLAY_ID } from '@ui/screens/arcade-versus-results';
 import { clock, createRigs, fakeGame, flush, freshSave, launchOf as launchOfKit, newSession, started as startedKit, uiFor, WIN, type Over, type Rig } from './flow-kit';
 
 const m = vi.hoisted(() => ({
@@ -77,7 +78,7 @@ describe('results screen', () => {
     expect(page.textContent).toContain('XP');
     expect(page.querySelectorAll('a.menuLink').length).toBe(3);
     expect(page.querySelector(`#${RETRY_SAVE_ID}`)).toBeNull();
-    expect(page.querySelector('#downloadReplay')).toBeNull();
+    expect(page.querySelector(`#${DOWNLOAD_REPLAY_ID}`)).toBeNull();
     s.unmount();
     expect(page.querySelector('.menuPage')).toBeNull();
   });

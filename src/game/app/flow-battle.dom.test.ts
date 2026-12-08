@@ -4,6 +4,7 @@ import type { SaveV2 } from '@core/menu-index';
 import { createLocalSaveStore } from '../platform/storage/local-save-store';
 import { createMemoryStorage, type Result, type SaveStore } from '../platform/storage/save-store';
 import type { ArenaLaunch } from '../scenes/launch';
+import { DOWNLOAD_REPLAY_ID } from '@ui/screens/arcade-versus-results';
 import { REPLAY_PROMPT, REPLAY_STATUS_ID } from './replay-viewer';
 import { clock, createRigs, fakeGame, flush, FAKE_REPLAY, WIN, launchOf as launchOfKit, newSession, started as startedKit } from './flow-kit';
 
@@ -100,7 +101,7 @@ describe('battle screen', () => {
     expect(r.replays.add).toHaveBeenCalledTimes(1);
     const page = document.createElement('div');
     r.screens.victory(null).mount(page);
-    const dl = page.querySelector<HTMLButtonElement>('#downloadReplay');
+    const dl = page.querySelector<HTMLButtonElement>(`#${DOWNLOAD_REPLAY_ID}`);
     expect(dl).not.toBeNull();
     dl?.click();
     expect(m.download).toHaveBeenCalledTimes(1);
