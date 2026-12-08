@@ -1,4 +1,5 @@
 import { ALL_ABILITIES } from '@core/index';
+import { easeOutBack } from '../views/pose-math';
 import { REDUCED_FADE_MS } from './motion';
 
 /**
@@ -48,14 +49,6 @@ const smoothstep = (t: number): number => {
   const x = clamp01(t);
   return x * x * (3 - 2 * x);
 };
-
-/** Standard easeOutBack; t is clamped to 0..1, result in 0..~1.1. */
-export function easeOutBack(t: number): number {
-  const x = clamp01(t);
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  return 1 + c3 * (x - 1) ** 3 + c1 * (x - 1) ** 2;
-}
 
 /** Melee grow-in length (estimate, tuning value). */
 const MELEE_GROW_MS = 40;
