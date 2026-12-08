@@ -107,6 +107,17 @@ describe('keyBindingsScreen (DOM)', () => {
     expect(status()).toContain('this session only');
   });
 
+  it('says the change applies this session only when the SaveStore save rejects', async () => {
+    const store = { ...fakeStore(), save: () => Promise.reject(new Error('boom')) };
+    screen = keyBindingsScreen(store);
+    screen.mount(root);
+    btn('bind-dash-0').click();
+    press('KeyG');
+    await flush();
+    expect(getBindings().dash[0]).toBe('KeyG');
+    expect(status()).toContain('this session only');
+  });
+
   it('Escape cancels without changing anything; key repeat is ignored', () => {
     screen = keyBindingsScreen();
     screen.mount(root);
