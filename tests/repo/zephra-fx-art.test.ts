@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { HEROES, verify } from '../../tools/assets/integrate-roster24-fx-art';
 import { decodePng } from '../../tools/assets/png-lite';
 
-const sha = (p: string): string => createHash('sha256').update(readFileSync(p)).digest('hex');
+import { sha256File as sha } from './helpers/sha256-file';
 
 describe('Zephra cast sprites (tools/assets/integrate-roster24-fx-art.ts)', () => {
   it('the committed approval and sources verify, and the shipped files are the approved ones', () => {
