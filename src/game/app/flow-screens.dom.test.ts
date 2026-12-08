@@ -53,17 +53,31 @@ describe('AppFlow.screens', () => {
     expect(() => {
       s.unmount();
     }).not.toThrow();
+    expect(r.host.children).toHaveLength(0);
   });
 
   it('mounts and unmounts the objectives, settings, key-binding and replay screens', async () => {
     const r = await rig();
-    for (const k of ['currentObjectives', 'settings', 'keyBindings', 'replay'] as const) {
+    const expected = [
+      ['currentObjectives', 'Objectives'],
+      ['settings', 'Settings'],
+      ['keyBindings', 'Key Bindings'],
+      ['replay', 'Replay viewer'],
+    ] as const;
+    const seen = new Set<string>();
+    for (const [k, text] of expected) {
+      expect(r.host.children).toHaveLength(0);
       const s = r.screens[k](null);
       expect(() => {
         s.mount(r.host);
       }).not.toThrow();
+      expect(r.host.children.length).toBeGreaterThan(0);
+      expect(r.host.textContent).toContain(text);
+      seen.add(r.host.innerHTML);
       s.unmount();
+      expect(r.host.children).toHaveLength(0);
     }
+    expect(seen.size).toBe(expected.length);
   });
 
   it('the recording flag hands the replay screen the store', async () => {
