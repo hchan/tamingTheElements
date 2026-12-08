@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 // (non-test files). Identifiers, comments, import paths, object keys, comparisons, switch cases and single-token strings
 // (ids, CSS classes, data keys such as 'arcade') are not player-visible and are ignored. A visible string is one that
 // has a space or starts with a capital letter, e.g. 'Classic mode' or 'Capture'.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const BANNED = /\b(classic|arcade|rulesets?|capture[ds]?|capturing)\b/i;
 const files = execFileSync('git', ['ls-files', 'src/ui', 'src/game/hud'], { cwd: root, encoding: 'utf8' })
   .split('\n')
