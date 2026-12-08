@@ -14,6 +14,8 @@ export const QUICK_FAILURE_ID = 'quickFailure';
 
 /** Id of the status line. */
 export const QUICK_STATUS_ID = 'quickStatus';
+/** Id of the back button. */
+export const QUICK_BACK_ID = 'quickBack';
 
 /**
  * DOM of the Online quick-match screen. No logic of its own beyond which controls show in which state (`controlsFor`); the
@@ -110,7 +112,7 @@ function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel
 function byControl(id: ControlId, picker: HTMLElement, link: HTMLElement, back: HTMLElement, buttons: Record<ButtonId, HTMLButtonElement>): HTMLElement {
   if (id === 'quickPick') return picker;
   if (id === 'quickLink') return link;
-  if (id === 'quickBack') return back;
+  if (id === QUICK_BACK_ID) return back;
   return buttons[id];
 }
 
@@ -141,7 +143,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
   report.hidden = true;
   const back = el('a', 'menuLink', 'Back');
   back.setAttribute('href', '#main');
-  back.id = 'quickBack';
+  back.id = QUICK_BACK_ID;
 
   const { menu, setPanel } = matchMenuToggle(root);
 
