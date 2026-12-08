@@ -2,7 +2,7 @@
  * Maps changed files to the tests/repo guard tests that read them (idea rebase-builders-run-src-guards), so a rebase fixer
  * resolving a conflict in src/ runs the source guards too. `tsx tools/ci/guards-for-files.ts [base=main]` prints one test file per line.
  */
-import { execFileSync } from 'node:child_process';
+import { changedFiles } from './changed-files';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,11 +23,6 @@ export function guardsForFiles(changed: readonly string[], tests: Readonly<Recor
     .sort();
 }
 
-export function changedFiles(base: string): string[] {
-  const out = execFileSync('git', ['diff', '--name-only', `${base}...HEAD`], { encoding: 'utf8' });
-  return out.split('\n').filter(Boolean);
-}
-
 export function readRepoTests(root: string): Record<string, string> {
   const dir = join(root, 'tests', 'repo');
   const tests: Record<string, string> = {};
@@ -38,6 +33,6 @@ export function readRepoTests(root: string): Record<string, string> {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const base = process.argv[2] ?? 'main';
   const root = join(fileURLToPath(import.meta.url), '..', '..', '..');
-  const files = process.argv.length > 3 ? process.argv.slice(3) : changedFiles(base);
+  const files = process.argv.length > 3 ? process.argv.slice(3) : changedFiles(base, { committedOnly: true });
   for (const t of guardsForFiles(files, readRepoTests(root))) console.log(t);
 }

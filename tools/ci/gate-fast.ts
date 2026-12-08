@@ -5,6 +5,7 @@
  * `gate:commit` on main. Docs/TESTING.md "Fast gate".
  */
 import { registerBgjob } from './e2e-bgjob';
+import { parseBase as parseBaseShared } from './changed-files';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -60,10 +61,7 @@ export function fastEnv(env: NodeJS.ProcessEnv = process.env, cores: number = cp
   return env['VITEST_MAX_WORKERS'] ? env : { ...env, VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(cores / 4))) };
 }
 
-export function parseBase(argv: readonly string[]): string {
-  const i = argv.indexOf('--base');
-  return i >= 0 ? (argv[i + 1] ?? 'HEAD~1') : 'HEAD~1';
-}
+export const parseBase = (argv: readonly string[]): string => parseBaseShared(argv, 'HEAD~1');
 
 export interface FastStep {
   name: string;
