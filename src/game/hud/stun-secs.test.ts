@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TICK_MS } from '@core/menu-index';
-import { stunSecs, stunWord } from './stun-secs';
+import { ceilSecs, stunSecs, stunWord, TICKS_PER_SEC } from './stun-secs';
 
 describe('stunSecs / stunWord', () => {
   it('shows tenths of a second, rounded up', () => {
@@ -20,5 +20,18 @@ describe('stunSecs / stunWord', () => {
     expect(stunSecs(-5)).toBe('0.0s');
     expect(stunSecs(Number.NaN)).toBe('0.0s');
     expect(stunWord('STUN', Number.NaN)).toBe('STUN');
+  });
+});
+
+describe('ceilSecs / TICKS_PER_SEC', () => {
+  it('rounds whole seconds up and clamps at 0', () => {
+    expect(ceilSecs(0)).toBe(0);
+    expect(ceilSecs(1)).toBe(1);
+    expect(ceilSecs(TICKS_PER_SEC)).toBe(1);
+    expect(ceilSecs(TICKS_PER_SEC + 1)).toBe(2);
+    expect(ceilSecs(-5)).toBe(0);
+  });
+  it('is derived from TICK_MS', () => {
+    expect(TICKS_PER_SEC).toBe(1000 / TICK_MS);
   });
 });
