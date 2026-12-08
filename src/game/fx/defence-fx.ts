@@ -1,5 +1,6 @@
 import { CHARGE_TICKS, DASH_TICKS, SimEventKind, SnagEvent, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { clamp01 } from '../views/pose-math';
 
 /**
  * Pure rules of the Arcade defence view (FUN-DESIGN 2.7, 2.8 and section 3, WP-arcade-defence-view): which effect each
@@ -161,7 +162,7 @@ export class DefenceFx {
 
 /** 0..1 progress of an effect started at view time `from` (ticks, fractional) lasting `ticks`, at time `t`. */
 export function progress(t: number, from: number, ticks: number): number {
-  return Math.min(1, Math.max(0, (t - from) / ticks));
+  return clamp01((t - from) / ticks);
 }
 
 /** Ring radius in px at progress `p` (0..1) for a fighter of size `size`: grows 0.5x..1.4x, or holds 1x when reduced. */
