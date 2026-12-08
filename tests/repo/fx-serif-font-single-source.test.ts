@@ -1,8 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SERIF_FONT } from '../../src/game/fx/fx-font';
-import { HUD_FONT } from '../../src/game/hud/hud-ctx';
 import { repoRoot } from './helpers/repo-root';
 
 const FX_DIR = join(repoRoot, 'src/game/fx');
@@ -25,6 +23,6 @@ describe('fx serif font stack', () => {
   });
 
   it('HUD_FONT is the same stack as SERIF_FONT', () => {
-    expect(HUD_FONT).toBe(SERIF_FONT);
+    expect(readFileSync(join(HUD_DIR, 'hud-ctx.ts'), 'utf8')).toMatch(/export const HUD_FONT = SERIF_FONT;/);
   });
 });

@@ -12,7 +12,7 @@ function mdIn(dir: string): string[] {
         : [],
   );
 }
-// .claude/agent-memory and ideas/{brainstorm,done,in-progress,epics} are left out (the ideas-links tests cover ideas).
+// the .claude memory folder and ideas/{brainstorm,done,in-progress,epics} are left out (the ideas-links tests cover ideas).
 const skillMds = readdirSync(resolve(root, '.claude/skills'), { withFileTypes: true })
   .filter((e) => e.isDirectory() && existsSync(resolve(root, `.claude/skills/${e.name}/SKILL.md`)))
   .map((e) => `.claude/skills/${e.name}/SKILL.md`);
