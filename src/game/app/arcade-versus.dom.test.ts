@@ -289,11 +289,26 @@ describe('arcade versus screen', () => {
   it('the key hint is revealed by FIGHT_OVER_EVENT and the listener is then removed', () => {
     vi.useFakeTimers();
     try {
+      const removeSpy = vi.spyOn(window, 'removeEventListener');
       const p = keysHint(5000);
+      // Before the event: the 7 s fallback timer is pending.
+      expect(vi.getTimerCount()).toBe(1);
       window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
       expect(p.style.visibility).toBe('');
+      expect(removeSpy.mock.calls.filter(([type]) => type === FIGHT_OVER_EVENT)).toHaveLength(1);
+      // The fallback was cleared; only the fade timer is left.
+      expect(vi.getTimerCount()).toBe(1);
+      // The listener is gone: a second event does not reveal a re-hidden hint.
+      p.style.visibility = 'hidden';
+      window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
+      expect(p.style.visibility).toBe('hidden');
       vi.advanceTimersByTime(5000);
       expect(p.style.opacity).toBe('0');
+      expect(vi.getTimerCount()).toBe(0);
+      // Past the old 7 s fallback nothing re-reveals it.
+      vi.advanceTimersByTime(10000);
+      expect(p.style.visibility).toBe('hidden');
+      removeSpy.mockRestore();
     } finally {
       vi.useRealTimers();
     }

@@ -185,4 +185,19 @@ describe('AudioManager', () => {
     expect(rates[2]).toBeLessThan(rates[0] as number);
     expect(rates[3]).toBe(1);
   });
+
+  it('is silent after dispose and dispose stays idempotent', () => {
+    const { ctx } = fakeCtx('running');
+    const create = vi.spyOn(ctx, 'createBufferSource');
+    const a = new AudioManager({ ctx, buffers });
+    void a.unlock();
+    a.dispose();
+    a.consume([ev(SimEventKind.damage)]);
+    a.playSfx('damage', true);
+    a.updateDuck();
+    expect(create).not.toHaveBeenCalled();
+    expect(() => {
+      a.dispose();
+    }).not.toThrow();
+  });
 });
