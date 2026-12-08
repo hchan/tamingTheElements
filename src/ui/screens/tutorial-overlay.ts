@@ -19,7 +19,7 @@ export interface Box {
 const LOGICAL_W = 1280;
 const LOGICAL_H = 720;
 /** Breathing room around the slot, in CSS px. */
-const RING_PAD = 4;
+export const RING_PAD = 4;
 
 /**
  * Where to draw the ring for a slot given in logical px (1280x720, as `ActionBarView.screenSlots` reports): the 1280x720 box is
