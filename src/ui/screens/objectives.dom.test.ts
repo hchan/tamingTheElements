@@ -135,6 +135,31 @@ describe('objectives screen in the DOM', () => {
     expect(document.querySelector('#saveStatus[role=status]')?.textContent).toContain('Could not save');
   });
 
+  it('unmounting while the advance save is pending does not navigate', async () => {
+    const s = store({ ok: true, value: chapter2Met() });
+    let resolveSave: (r: Result<SaveV2>) => void = () => undefined;
+    s.save = (st) =>
+      new Promise<Result<SaveV2>>((res) => {
+        resolveSave = (r) => {
+          res(r.ok ? { ok: true, value: st } : r);
+        };
+      });
+    const navigate = vi.fn();
+    host = document.createElement('div');
+    document.body.append(host);
+    const screen = objectivesScreen({ store: s, navigate, captureKey: () => 'C' });
+    screen.mount(host);
+    await vi.waitFor(() => {
+      expect(advance(host as HTMLElement)).not.toBeNull();
+    });
+    advance(host)?.click();
+    screen.unmount();
+    resolveSave({ ok: true, value: chapter2Met() });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('unmounting before the load resolves renders nothing', async () => {
     host = document.createElement('div');
     document.body.append(host);

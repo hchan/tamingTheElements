@@ -133,6 +133,8 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
             saveStatus.textContent = '';
             const next = advancedSave(save);
             void d.store.save(next).then((s) => {
+              // Unmounted while the save was pending: nothing to update or navigate from.
+              if (node !== page) return;
               if (!s.ok) {
                 btn.disabled = false;
                 saveStatus.textContent = 'Could not save. Try again.';
