@@ -56,4 +56,15 @@ describe('installTabWrap', () => {
     expect(pressTab(false)).toBe(false);
     off();
   });
+
+  it('leaves Tab to the browser when a non-stop inside the root has focus', () => {
+    const root = page('<button id="a">a</button><h2 id="h" tabindex="-1">h</h2><button id="b">b</button>');
+    const off = installTabWrap(() => root);
+    root.querySelector<HTMLElement>('#h')?.focus();
+    expect(document.activeElement?.id).toBe('h');
+    expect(pressTab(false)).toBe(false);
+    expect(pressTab(true)).toBe(false);
+    expect(document.activeElement?.id).toBe('h');
+    off();
+  });
 });
