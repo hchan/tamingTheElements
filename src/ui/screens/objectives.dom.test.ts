@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { levelFromXp, newEmptyState, type SaveV2 } from '@core/menu-index';
 import type { Result } from '../../game/platform/storage/save-store';
-import { objectivesScreen, type ObjectivesDeps } from './objectives';
+import { CAPTURE_NOTICE_ID, objectivesScreen, type ObjectivesDeps } from './objectives';
 import { fakeStore, type FakeStore } from './settings-kit';
 
 const member = (xp: number): SaveV2['garrison'][number] => ({
@@ -93,11 +93,11 @@ describe('objectives screen in the DOM', () => {
     const h = await mount({ store: s, navigate, captureKey: () => 'Q' });
     advance(h)?.click();
     await vi.waitFor(() => {
-      expect(h.querySelector('#captureNotice')).not.toBeNull();
+      expect(h.querySelector(`#${CAPTURE_NOTICE_ID}`)).not.toBeNull();
     });
     expect(s.saved.map((x) => x.chapter)).toEqual([2]);
-    expect(h.querySelector('#captureNotice')?.textContent).toContain('Snag unlocked!');
-    expect(h.querySelector('#captureNotice')?.textContent).toContain('Press Q');
+    expect(h.querySelector(`#${CAPTURE_NOTICE_ID}`)?.textContent).toContain('Snag unlocked!');
+    expect(h.querySelector(`#${CAPTURE_NOTICE_ID}`)?.textContent).toContain('Press Q');
     expect(h.querySelector('#continueToGarrison')?.getAttribute('href')).toBe('#garrison');
     expect(h.querySelector('h1')?.textContent).toBe('Chapter 2 Objectives');
     expect(navigate).not.toHaveBeenCalled();
