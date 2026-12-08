@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isPauseDialogOpen, PAUSE_OVERLAY_ID } from '../../game/a11y/pause-dialog';
-import { leaveOnEscape } from './tutorial-overlay';
+import { isPauseDialogOpen, PAUSE_OVERLAY_ID } from '../a11y/pause-dialog';
+import { leaveOnEscape } from '@ui/screens/tutorial-overlay';
 
 let off: (() => void) | undefined;
 afterEach(() => {
