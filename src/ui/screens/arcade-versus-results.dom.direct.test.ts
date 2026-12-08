@@ -2,7 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CharacterId } from '@core/index';
 import { resetSplashIndexCache } from '../../game/platform/splash-art';
-import { ARCADE_CHANGE_ID, ARCADE_REMATCH_ID, DOWNLOAD_REPLAY_ID, arcadeResultsView } from './arcade-versus-results';
+import {
+  ARCADE_CHANGE_ID,
+  ARCADE_REMATCH_ID,
+  DOWNLOAD_REPLAY_ID,
+  MATCH_END_RIBBON_CLASS,
+  arcadeResultsView,
+} from './arcade-versus-results';
 import { faceUrl } from './hero-panel';
 
 const base = { heading: 'Heading', summary: 'Summary', onRematch: vi.fn(), onChange: vi.fn() };
@@ -32,8 +38,8 @@ describe('arcadeResultsView (direct import)', () => {
 
   it('puts the ribbon first and uses the loss ribbon text and icon', () => {
     const page = arcadeResultsView({ ...base, tone: 'loss' });
-    expect(page.firstElementChild?.className).toBe('matchEndRibbon');
-    expect(page.querySelector('.matchEndRibbon')?.textContent).toBe('✖You lost');
+    expect(page.firstElementChild?.className).toBe(MATCH_END_RIBBON_CLASS);
+    expect(page.querySelector(`.${MATCH_END_RIBBON_CLASS}`)?.textContent).toBe('✖You lost');
     const icon = page.querySelector('.matchEndIcon');
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
     expect(icon?.textContent).toBe('✖');
@@ -45,7 +51,7 @@ describe('arcadeResultsView (direct import)', () => {
       expect(page.dataset['player']).toBeUndefined();
       expect(page.dataset['tone']).toBe(tone);
     }
-    expect(arcadeResultsView({ ...base, player: 1 }).querySelector('.matchEndRibbon')).toBeNull();
+    expect(arcadeResultsView({ ...base, player: 1 }).querySelector(`.${MATCH_END_RIBBON_CLASS}`)).toBeNull();
   });
 
   it('renders one list item per stat chip, in order, and an empty list without stats', () => {

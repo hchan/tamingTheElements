@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSplashIndexCache } from '../../game/platform/splash-art';
 import { arcadeResultsView } from './arcade-versus';
 import { mount } from './arcade-versus-kit';
-import { ARCADE_CHANGE_ID, DOWNLOAD_REPLAY_ID } from './arcade-versus-results';
+import { ARCADE_CHANGE_ID, DOWNLOAD_REPLAY_ID, MATCH_END_RIBBON_CLASS } from './arcade-versus-results';
 import type { CharacterId } from '@core/index';
 
 // resultBackdrop fetches the splash index; never touch the network (it printed ECONNREFUSED ::1:3000)
@@ -82,12 +82,12 @@ describe('arcadeResultsView (DOM)', () => {
   it('names the winning player in local play and gives a draw its own neutral ribbon', () => {
     const base = { heading: 'h', summary: 's', onRematch: vi.fn(), onChange: vi.fn() };
     const p2 = arcadeResultsView({ ...base, tone: 'win', player: 2 });
-    expect(p2.querySelector('.matchEndRibbon')?.textContent).toBe('◆P2 Winner');
+    expect(p2.querySelector(`.${MATCH_END_RIBBON_CLASS}`)?.textContent).toBe('◆P2 Winner');
     expect(p2.dataset['player']).toBe('2');
-    expect(arcadeResultsView({ ...base, tone: 'win', player: 1 }).querySelector('.matchEndRibbon')?.textContent).toBe('★P1 Winner');
-    expect(arcadeResultsView({ ...base, tone: 'win' }).querySelector('.matchEndRibbon')?.textContent).toBe('★Winner');
+    expect(arcadeResultsView({ ...base, tone: 'win', player: 1 }).querySelector(`.${MATCH_END_RIBBON_CLASS}`)?.textContent).toBe('★P1 Winner');
+    expect(arcadeResultsView({ ...base, tone: 'win' }).querySelector(`.${MATCH_END_RIBBON_CLASS}`)?.textContent).toBe('★Winner');
     const draw = arcadeResultsView({ ...base, tone: 'draw' });
-    expect(draw.querySelector('.matchEndRibbon')?.textContent).toBe('≡No winner');
+    expect(draw.querySelector(`.${MATCH_END_RIBBON_CLASS}`)?.textContent).toBe('≡No winner');
     expect(draw.dataset['player']).toBeUndefined();
   });
 });
