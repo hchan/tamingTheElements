@@ -5,11 +5,12 @@ vi.mock('phaser', () => ({ default: { Math: { Vector2: class { constructor(publi
 import type { HudCharacter } from './bars';
 import { newHudFlags } from './hud-ctx';
 import { HUD_TEXT } from './hud-depths';
-import { HudPortraits, RING_ALPHA, RING_MUTE_LIGHT, RING_MUTE_SAT } from './hud-portraits';
+import { HudPortraits, READY_PULSE_ALPHA, RING_ALPHA, RING_MUTE_LIGHT, RING_MUTE_SAT } from './hud-portraits';
 
 describe('ring tint consts', () => {
   it('pins the ring mute and alpha values', () => {
     expect([RING_MUTE_SAT, RING_MUTE_LIGHT, RING_ALPHA]).toEqual([0.55, 0.72, 0.9]);
+    expect(READY_PULSE_ALPHA).toBe(0.95);
   });
 });
 
