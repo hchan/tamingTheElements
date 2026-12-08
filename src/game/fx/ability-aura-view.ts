@@ -1,3 +1,4 @@
+import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { LaneWait, centreBusy } from '../hud/banner-lanes';
 import { arcadeHeroScale, visualBox } from '../views/hero-scale';
@@ -227,7 +228,7 @@ function updatePop(arena: Phaser.Scene, st: AuraState, p: Pop, anchor: Anchors, 
   // SNAG is a pale parchment with a thick dark outline (it was a dim tan that read grey over the lava floor, QA r77).
   const style = popWordStyle(p.word);
   p.text ??= arena.add
-    .text(p.x, p.y, style.label, { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '20px', fontStyle: 'bold', color: style.color, stroke: style.stroke, strokeThickness: style.strokeThickness })
+    .text(p.x, p.y, style.label, { fontFamily: SERIF_FONT, fontSize: '20px', fontStyle: 'bold', color: style.color, stroke: style.stroke, strokeThickness: style.strokeThickness })
     .setOrigin(0.5, 1)
     .setDepth(DEPTH + 1);
   const head = anchor.get(p.team);

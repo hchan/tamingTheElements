@@ -1,3 +1,4 @@
+import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, resolutionOf } from '../boot/viewport';
 import type { ChromaticSplit } from './chromatic-filter-impl';
@@ -153,7 +154,7 @@ export function stepPops(pops: readonly Pop[], delta: number, cutFade: (p: Pop) 
 
 const numberText = (scene: Phaser.Scene, color: string, thickness: number): Phaser.GameObjects.Text =>
   scene.add
-    .text(0, 0, '', { fontFamily: 'Georgia, "Times New Roman", serif', fontStyle: 'bold', color, stroke: '#0a0806', strokeThickness: thickness, resolution: resolutionOf(scene) })
+    .text(0, 0, '', { fontFamily: SERIF_FONT, fontStyle: 'bold', color, stroke: '#0a0806', strokeThickness: thickness, resolution: resolutionOf(scene) })
     .setOrigin(0.5)
     .setDepth(13);
 

@@ -1,3 +1,4 @@
+import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { SUPER_NAMES, type Element } from '@core/index';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, resolutionOf, viewHeight } from '../boot/viewport';
@@ -61,7 +62,7 @@ export type RunnerParts = ReturnType<typeof createParts>;
 export function createParts(scene: Phaser.Scene) {
   const text = (size: number): Phaser.GameObjects.Text =>
     scene.add
-      .text(0, 0, '', { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(size)}px`, fontStyle: 'bold', color: '#d8d2c4', stroke: '#0a0806', strokeThickness: 5, resolution: resolutionOf(scene) })
+      .text(0, 0, '', { fontFamily: SERIF_FONT, fontSize: `${String(size)}px`, fontStyle: 'bold', color: '#d8d2c4', stroke: '#0a0806', strokeThickness: 5, resolution: resolutionOf(scene) })
       .setOrigin(0.5)
       .setDepth(DIM_DEPTH + 3);
   return {
