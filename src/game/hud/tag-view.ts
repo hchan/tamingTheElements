@@ -12,6 +12,7 @@ import { CALL_MARGIN, HUD_DEPTH, cloneOf, clampCall, drawActiveFrame, drawBarFla
 import { styleCombatText } from './combat-text';
 import { COMBO_RECTS_KEY, TAG_CALL_KEY, hudFrame, viewOfCamera } from './arcade-hud';
 import { arcadeHeroScale } from '../views/hero-scale';
+import { TAG_CALL_EVENT } from '../platform/battle-window-events';
 
 /**
  * Phaser side of the Arcade tag-team view (WP-arcade-tag-view, FUN-DESIGN 2.6 and section 3). The weather view mounts it
@@ -343,7 +344,7 @@ export function mountTagView(
       for (const old of flashes.splice(0, flashes.length - 4)) old.out?.img.destroy();
       callFrom = view.tick;
       // QA r41: the first-run card leaves the action bar clear while a tag call plays.
-      if (typeof window !== 'undefined') window.dispatchEvent(new Event('tte:tag-call'));
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event(TAG_CALL_EVENT));
       wait.reset();
       ctx.barFlash[team === 1 ? 1 : 0] = view.tick;
       callReduced = ctx.reduced;

@@ -44,6 +44,7 @@ vi.mock('./download', () => ({
 
 import { expectTabWraps } from '@ui/tab-wrap-kit';
 import { keysHint } from './arcade-keys-hint';
+import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
 import { arcadeVersusScreen, mountArcade, unmountArcade, type ArcadeVersusDeps } from './arcade-versus';
 
 const flush = async (): Promise<void> => {
@@ -232,12 +233,25 @@ describe('arcade versus screen', () => {
       expect(p.style.visibility).toBe('hidden');
       vi.advanceTimersByTime(6000);
       expect(p.style.visibility).toBe('hidden'); // fallback is later than that
-      window.dispatchEvent(new Event('tte:fight-over'));
+      window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
       expect(p.style.visibility).toBe('');
       expect(p.style.opacity).toBe('');
       vi.advanceTimersByTime(4999);
       expect(p.style.opacity).toBe('');
       vi.advanceTimersByTime(1);
+      expect(p.style.opacity).toBe('0');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the key hint is revealed by FIGHT_OVER_EVENT and the listener is then removed', () => {
+    vi.useFakeTimers();
+    try {
+      const p = keysHint(5000);
+      window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
+      expect(p.style.visibility).toBe('');
+      vi.advanceTimersByTime(5000);
       expect(p.style.opacity).toBe('0');
     } finally {
       vi.useRealTimers();
