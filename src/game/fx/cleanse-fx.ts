@@ -1,6 +1,8 @@
 import type { Element } from '@core/index';
 import { hash01, mute } from './grim-fx';
+import { easeOut } from './signature-view';
 import { TAU } from './tau';
+import { clamp01 } from '../views/pose-math';
 
 /**
  * Pure model of the Cleanse animation on the casting hero (view only; the sim just says "this hero cleansed" with an element).
@@ -72,8 +74,7 @@ function add(shape: number, x: number, y: number, x2: number, y2: number, s: num
   used++;
 }
 
-const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
-const ease = (t: number): number => 1 - (1 - clamp01(t)) * (1 - clamp01(t));
+const ease = (t: number): number => easeOut(clamp01(t));
 
 /** Whole-scene alpha: quick fade in, longer fade out; in reduced motion the still frame holds, then fades. */
 export function cleanseFade(age: number, reduced: boolean): number {
