@@ -3,6 +3,7 @@ status: idea
 added: 2026-12-02
 sim: no
 size: S
+priority: medium
 ---
 
 # Batch claim command so simultaneous launches record every claim

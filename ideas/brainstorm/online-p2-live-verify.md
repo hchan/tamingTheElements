@@ -1,5 +1,6 @@
 ---
 status: idea
+priority: medium
 ---
 # Online P2 live two-client check
 

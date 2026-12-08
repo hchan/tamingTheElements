@@ -4,6 +4,7 @@ added: 2026-12-08
 sim: no
 size: M
 blocked-by: pool-check* freeze lift
+priority: medium
 ---
 
 # Split tools/ci/pool-check.ts (661 lines)

@@ -3,6 +3,7 @@ status: idea
 added: 2026-12-02
 sim: no
 size: S
+priority: medium
 ---
 
 # Arena: "Press to join in (J)" line is thin and low-contrast on fire and earth stages

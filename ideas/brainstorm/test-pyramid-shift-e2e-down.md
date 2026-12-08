@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-22
+priority: medium
 ---
 
 # Shift checks down from e2e to unit/dom/integration

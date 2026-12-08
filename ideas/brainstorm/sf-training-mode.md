@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+priority: medium
 ---
 
 Status (2026-11-27 triage): dummy and trainingLaunch wiring merged (train-a2, 0c2a284c); remaining: input display, frame data, hitbox viewer, combo trainer.

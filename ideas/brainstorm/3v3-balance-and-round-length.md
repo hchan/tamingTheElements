@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-15
+priority: medium
 ---
 
 # 3v3 balance and round length

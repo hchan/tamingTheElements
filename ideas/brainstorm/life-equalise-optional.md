@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-28
 source: ideas/brainstorm/life-asymmetry-confirm.md
+priority: medium
 ---
 
 # Optionally narrow the hero life spread (needs SIM_VERSION bump)

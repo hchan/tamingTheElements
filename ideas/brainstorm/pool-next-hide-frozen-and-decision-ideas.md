@@ -3,6 +3,7 @@ status: idea
 added: 2026-12-07
 sim: no
 size: S
+priority: medium
 ---
 
 # pool:check --next: hide frozen-file and owner-decision ideas

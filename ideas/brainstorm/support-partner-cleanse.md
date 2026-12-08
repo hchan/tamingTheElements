@@ -2,6 +2,7 @@
 status: idea
 sim: yes
 added: 2026-11-28
+priority: medium
 ---
 
 # Support slice D: partner cleanse (sim)

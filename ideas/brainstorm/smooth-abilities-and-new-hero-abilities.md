@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-18
+priority: medium
 ---
 
 # Smoother abilities for existing heroes, and new abilities for new heroes

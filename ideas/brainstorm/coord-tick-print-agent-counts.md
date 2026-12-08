@@ -3,6 +3,7 @@ status: idea
 sim: no
 size: S
 added: 2026-12-08
+priority: medium
 ---
 
 # coord:tick prints builder and scout counts

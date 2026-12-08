@@ -3,6 +3,7 @@ status: idea
 sim: no
 size: S
 added: 2026-12-08
+priority: medium
 ---
 
 # pool:check --next prints a blocker word per candidate
