@@ -45,5 +45,6 @@ export function readShareLink(hash: string): ShareDecode | undefined {
   if (!m) return undefined;
   const value = new URLSearchParams(m[1]).get(LINK_PARAM);
   if (value === null) return undefined;
-  return decodeShareText(value);
+  // URLSearchParams reads a literal + as a space; base64 has no spaces, so restore it.
+  return decodeShareText(value.replace(/ /g, '+'));
 }
