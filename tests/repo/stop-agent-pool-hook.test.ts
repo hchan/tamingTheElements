@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
@@ -433,4 +433,25 @@ describe('stop-agent-pool hook: SLO gate (T5)', () => {
     const text = readFileSync(join(root, 'handoff/h.md'), 'utf8');
     expect(text.match(/SLO ESCALATE gate:3/g)?.length).toBe(1);
   });
+  it('stays under the 10 s hook timeout and still blocks when every tsx call hangs', () => {
+    const proj = mkdtempSync(join(resolve('.scratch'), 'tte-pool-hang-'));
+    dirs.push(proj);
+    mkdirSync(join(proj, '.claude/hooks'), { recursive: true });
+    mkdirSync(join(proj, 'node_modules/.bin'), { recursive: true });
+    copyFileSync(hook, join(proj, '.claude/hooks/stop-agent-pool.sh'));
+    writeFileSync(join(proj, 'node_modules/.bin/tsx'), '#!/bin/sh\nexec sleep 30\n', { mode: 0o755 });
+    const d = join(proj, 'out', 'proj', 's1', 'tasks');
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'agent-a.output'), 'x');
+    const t0 = Date.now();
+    const r = spawnSync('bash', [join(proj, '.claude/hooks/stop-agent-pool.sh')], {
+      input: '{"session_id":"s1"}',
+      env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: proj, TTE_AGENT_OUTPUT_ROOT: join(proj, 'out'), TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_SLO_DIR: join(proj, 'no-slo'), TTE_LOCK_ROOT: join(proj, 'no-locks') },
+      encoding: 'utf8',
+      timeout: 25000,
+    });
+    expect(Date.now() - t0).toBeLessThan(9000);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('Agent pool low');
+  }, 30000);
 });
