@@ -1,3 +1,4 @@
+import { cap } from '../platform/text';
 import { TOUR_STAGES, type TourStage } from './tour-model';
 
 /**
@@ -12,7 +13,6 @@ export interface TourTitleCard {
   readonly boss: boolean;
 }
 
-const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function tourTitleCard(stage: TourStage): TourTitleCard {
   const boss = stage.index >= TOUR_STAGES - 1;

@@ -1,4 +1,5 @@
 import { getBindings } from '../../game/platform/input/bindings';
+import { cap } from '../../game/platform/text';
 import { el } from '../dom';
 import { focusHeading } from '../keyboard';
 import { ELEMENT_MARKS } from '../element-marks';
@@ -16,7 +17,6 @@ import type { Screen } from './screen';
 import '../styles/guide.css';
 
 const NS = 'http://www.w3.org/2000/svg';
-const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Node centres on a 400 x 400 wheel, clockwise from the top (the same order as WHEEL_ORDER). */
 const NODES: readonly (readonly [number, number])[] = [
