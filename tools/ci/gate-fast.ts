@@ -19,7 +19,7 @@ import { writeStamp } from './gate-git';
 import { buildGateSummary } from './gate-pure';
 import { redDetailFromReport, writeGateResult } from './gate-result';
 import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
-import { DOCS_ONLY_ENV, DOCS_ONLY_TESTS } from './gate-docs-only';
+import { DOCS_ONLY_ENV, DOCS_ONLY_TESTS, IDEAS_PIN_TESTS } from './gate-docs-only';
 import { GATE_FAST_LOG, gateFastLogText } from './gate-fast-log';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 
@@ -36,7 +36,7 @@ export function repoNeedsFull(changed: readonly string[]): boolean {
 }
 
 /** Pin tests of the ideas/ tree; run first (and by name) whenever a file under ideas/ changed, so a dangling link or a bad status line fails fast. */
-export const IDEAS_TESTS = ['tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts'] as const;
+export const IDEAS_TESTS = IDEAS_PIN_TESTS;
 export function ideasChanged(changed: readonly string[]): boolean {
   return changed.some((p) => p.startsWith('ideas/'));
 }
