@@ -136,7 +136,7 @@ describe('cinematic screens', () => {
 
   it('shows an error screen when createGame throws a non-Error', async () => {
     m.createGame.mockImplementation(() => {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- test rejects with a non-Error value on purpose
       throw 'boom';
     });
     const r = await rig();

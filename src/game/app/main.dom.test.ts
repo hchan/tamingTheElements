@@ -8,7 +8,7 @@ type Table = Record<string, () => { mount: (c: HTMLElement) => void; unmount: ()
 
 const m = vi.hoisted(() => ({
   webgl: true,
-  flags: {} as Record<string, unknown>, // eslint-disable-line @typescript-eslint/no-unnecessary-type-assertion
+  flags: {} as Record<string, unknown>, // eslint-disable-line @typescript-eslint/no-unnecessary-type-assertion -- the hoisted mock needs the wide record type
   startRouter: vi.fn(),
   createGame: vi.fn(),
   installTestHook: vi.fn(),
