@@ -10,6 +10,7 @@ import { requestOpenTesterPanel } from '../tester/install';
 import { percentWords } from '../../game/platform/text';
 import { canvasFraction } from '../display-scale';
 import type { SaveStore } from '../../game/platform/storage/save-store';
+import { safeLocalStorage } from '../../game/platform/storage/local-save-store';
 import { el, statusEl } from '../dom';
 
 export const TESTER_CODE_STATUS_ID = 'testerCodeStatus';
@@ -98,7 +99,7 @@ const VOLUME_LABELS: Readonly<Record<VolumeBus, string>> = { music: 'Music volum
 export function audioControls(): HTMLElement {
   const box = el('fieldset', 'settingsGroup');
   box.append(el('legend', 'heading', 'Audio'));
-  const vols = readVolumes(window.localStorage);
+  const vols = readVolumes(safeLocalStorage());
   for (const bus of VOLUME_BUSES) {
     const row = el('div', 'settingsOption');
     const id = `volume-${bus}`;
@@ -120,7 +121,7 @@ export function audioControls(): HTMLElement {
     input.addEventListener('input', speak);
     input.addEventListener('change', () => {
       speak();
-      writeVolume(bus, Number(input.value) / 100, window.localStorage);
+      writeVolume(bus, Number(input.value) / 100, safeLocalStorage());
     });
     row.append(lab, ' ', input);
     box.append(row);

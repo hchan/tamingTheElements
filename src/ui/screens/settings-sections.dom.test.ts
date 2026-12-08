@@ -68,3 +68,28 @@ describe('rendered Settings screen sections', () => {
     expect(root.querySelector('#settingsAdvanced')?.contains(root.querySelector(`#${sections.UNLOCK_GARRISON_ID}`))).toBe(true);
   });
 });
+
+describe('audioControls() with blocked storage', () => {
+  it('builds the sliders at 100 and a change does not throw when window.localStorage throws', () => {
+    const desc = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+    try {
+      const box = sections.audioControls();
+      expect(box.tagName).toBe('FIELDSET');
+      const sliders = box.querySelectorAll('input[type=range]');
+      expect(sliders.length).toBeGreaterThan(0);
+      for (const s of sliders) {
+        expect((s as HTMLInputElement).value).toBe('100');
+        expect(() => s.dispatchEvent(new Event('change'))).not.toThrow();
+      }
+    } finally {
+      if (desc) Object.defineProperty(window, 'localStorage', desc);
+      else Reflect.deleteProperty(window, 'localStorage');
+    }
+  });
+});
