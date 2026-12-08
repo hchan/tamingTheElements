@@ -43,6 +43,7 @@
     "gpu:ram-summary": "tsx tools/gpu-queue/jobs.ts ram-summary",
     "gpu:list": "tsx tools/gpu-queue/jobs.ts list",
     "gpu:cancel": "tsx tools/gpu-queue/jobs.ts cancel",
+    "gpu:remove": "tsx tools/gpu-queue/jobs.ts remove",
     "gpu:log": "tsx tools/gpu-queue/jobs.ts log",
     "gpu:fetch": "tsx tools/gpu-queue/jobs.ts fetch",
     "gpu:wait": "tsx tools/gpu-queue/jobs.ts wait",

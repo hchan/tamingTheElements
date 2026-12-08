@@ -12,5 +12,5 @@ Skill: `.claude/skills/careful-cleanup-of-4060-files/SKILL.md` (dry run default,
 ## Progress
 
 - DONE slice: the skill file.
-- OPEN slice: owner-scoped `gpu:remove <id>` verb, filed as [gpu-remove-owner-scoped-verb](../brainstorm/gpu-remove-owner-scoped-verb.md).
+- OPEN slice: owner-scoped `gpu:remove <id>` verb, filed as [gpu-remove-owner-scoped-verb](gpu-remove-owner-scoped-verb.md).
 - OPEN note: docs/REPO-MAP.md already lists `.claude/skills/` generally; no row needed (no test pins the skill list).
