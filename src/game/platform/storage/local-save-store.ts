@@ -92,7 +92,11 @@ export function createLocalSaveStore(storage: StorageAdapter, now: () => number)
       }),
     save: (state) => guarded(() => ({ ok: true, value: write(state) })),
     clear: () => {
-      storage.removeItem(SAVE_KEY);
+      try {
+        storage.removeItem(SAVE_KEY);
+      } catch {
+        // storage unavailable (SecurityError): nothing to clear
+      }
       return Promise.resolve();
     },
     exportJson: () =>

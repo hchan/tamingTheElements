@@ -12,6 +12,7 @@ import { ComboTracker } from './training-combo';
 import { LastCastTracker } from './training-frame-data';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
+import { showErrorScreen } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags } from '../platform/flags';
 import type { ArenaLaunch } from '../scenes/launch';
@@ -34,6 +35,11 @@ export interface TrainingPage {
 /** Returns the function that mounts each launch into `host`, replacing the previous match. */
 export type TrainingRunner = (host: HTMLElement) => { run: (l: ArenaLaunch) => void; stop: () => void };
 
+/** A lazy chunk failed to load: say so instead of leaving the page without a fight (as Practice does). */
+function failStart(node: HTMLElement, err: unknown): void {
+  showErrorScreen(node, 'Training could not start', err instanceof Error ? err.message : String(err));
+}
+
 const phaserRunner: TrainingRunner = (host) => {
   let game: GameHandle | undefined;
   let node: HTMLElement | undefined;
@@ -48,6 +54,9 @@ const phaserRunner: TrainingRunner = (host) => {
         node.id = 'game';
         host.append(node);
         game = createGame(node, launch);
+      }, (err: unknown) => {
+        // Only while this run is still current (stop() bumps the epoch on dispose).
+        if (epoch === mine) failStart(host, err);
       });
     },
     stop: () => {
@@ -190,6 +199,8 @@ export function createTrainingPage(
       session.setMode(clips.mode(panel.state().dummyMode));
       if (ghost !== 'off') applyGhost();
       session.start();
+    }, (err: unknown) => {
+      if (!disposed) failStart(root, err);
     });
   }
   return {

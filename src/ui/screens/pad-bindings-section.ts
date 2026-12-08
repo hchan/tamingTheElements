@@ -24,6 +24,10 @@ export interface PadSection {
 
 /** DOM id of the stick deadzone slider (its hint is `${PAD_DEADZONE_ID}-hint`); not the storage key. */
 export const PAD_DEADZONE_ID = 'padDeadzone';
+/** DOM id of the section heading; the section's `aria-labelledby` points at it. */
+export const PAD_BINDINGS_HEADING_ID = 'padBindingsHeading';
+/** DOM id of the "reset to defaults" button. */
+export const RESET_PAD_BINDINGS_ID = 'resetPadBindings';
 
 const POLL_MS = 50;
 
@@ -41,6 +45,18 @@ function heldButtons(): Set<number> {
   for (const p of pads())
     p?.buttons.forEach((b, i) => (b.pressed || b.value > 0.5 ? held.add(i) : undefined));
   return held;
+}
+
+/**
+ * One poll of a capture in progress. `ignore` holds the buttons that were already down when capture began; a button leaves
+ * it once released, and the first held button not in it is the fresh hit. Pure: returns the next `ignore` set.
+ */
+export function freshPadHit(
+  ignore: ReadonlySet<number>,
+  held: ReadonlySet<number>,
+): { hit: number | undefined; ignore: Set<number> } {
+  const next = new Set([...ignore].filter((i) => held.has(i)));
+  return { hit: [...held].find((i) => !next.has(i)), ignore: next };
 }
 
 function buildTable(): { table: HTMLElement; body: HTMLElement } {
@@ -133,9 +149,9 @@ export function padBindingsSection(): PadSection {
   let overrides: PadOverrides = getPadOverrides();
   let stop: (() => void) | null = null;
   const node = el('section', 'padBindings');
-  node.setAttribute('aria-labelledby', 'padBindingsHeading');
+  node.setAttribute('aria-labelledby', PAD_BINDINGS_HEADING_ID);
   const heading = el('h2', undefined, 'Gamepad buttons');
-  heading.id = 'padBindingsHeading';
+  heading.id = PAD_BINDINGS_HEADING_ID;
   const help = el(
     'p',
     undefined,
@@ -179,10 +195,10 @@ export function padBindingsSection(): PadSection {
     btn.classList.add('keyCapturing');
     status.textContent = captureStatus(label);
     // Buttons already down when capture starts (the one that was just used to confirm) never count.
-    const ignore = heldButtons();
+    let ignore: ReadonlySet<number> = heldButtons();
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === 'Tab') {
-        finish(null);
+        finish(btn.id);
         return;
       }
       e.preventDefault();
@@ -192,9 +208,9 @@ export function padBindingsSection(): PadSection {
       finish(btn.id);
     };
     const timer = setInterval(() => {
-      const held = heldButtons();
-      for (const i of [...ignore]) if (!held.has(i)) ignore.delete(i);
-      const hit = [...held].find((i) => !ignore.has(i));
+      const polled = freshPadHit(ignore, heldButtons());
+      ignore = polled.ignore;
+      const hit = polled.hit;
       if (hit === undefined) return;
       const r = padBind(overrides, id, hit);
       save(r.overrides);
@@ -211,7 +227,7 @@ export function padBindingsSection(): PadSection {
 
   const reset = el('button', 'menuButton', 'Reset gamepad buttons');
   reset.type = 'button';
-  reset.id = 'resetPadBindings';
+  reset.id = RESET_PAD_BINDINGS_ID;
   reset.addEventListener('click', () => {
     save({});
     status.textContent = 'Gamepad buttons reset to defaults.';

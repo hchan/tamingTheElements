@@ -47,7 +47,7 @@ const P1_ROWS: readonly (readonly [string, GameAction])[] = [
   ['Tag 2', 'slot4'],
 ];
 
-const keysOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' or ');
+const keysOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' or ') || 'unbound';
 
 /** Player 1's keyboard controls, read from the live bindings so rebinds show. */
 export function player1Rows(b: Bindings): readonly ControlRow[] {
@@ -120,8 +120,8 @@ export function gamepadRows(o: PadOverrides = getPadOverrides()): readonly Contr
 export const GAMEPAD_ROWS: readonly ControlRow[] = gamepadRows({});
 
 export const SYSTEM_ROWS: readonly ControlRow[] = [
-  { action: 'Pause', keys: 'Shift-P' },
-  { action: 'Mute', keys: 'Ctrl-M' },
+  { action: 'Pause (in a fight)', keys: 'Shift-P' },
+  { action: 'Mute (in a fight)', keys: 'Ctrl-M' },
   { action: 'Fullscreen', keys: 'F' },
   { action: 'Back (menus)', keys: 'Escape' },
 ];
@@ -131,6 +131,6 @@ export function controlSections(b: Bindings): readonly ControlSection[] {
     { title: 'Keyboard, Player 1', rows: player1Rows(b) },
     { title: 'Keyboard, Player 2 (two players on one keyboard)', rows: P2_KEYS },
     { title: 'Gamepad', rows: gamepadRows() },
-    { title: 'Anywhere', rows: SYSTEM_ROWS },
+    { title: 'Shortcuts', rows: SYSTEM_ROWS },
   ];
 }

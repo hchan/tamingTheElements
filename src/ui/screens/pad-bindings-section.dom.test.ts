@@ -10,7 +10,12 @@ import {
 } from '../../game/platform/input/pad-bindings';
 import { buttonById as btn, keydownOnWindow as press } from '../dom-nav-kit';
 import { keyBindingsScreen } from './key-bindings';
-import { PAD_DEADZONE_ID, padBindingsSection } from './pad-bindings-section';
+import {
+  PAD_BINDINGS_HEADING_ID,
+  PAD_DEADZONE_ID,
+  RESET_PAD_BINDINGS_ID,
+  padBindingsSection,
+} from './pad-bindings-section';
 import type { Screen } from './screen';
 
 let screen: Screen | undefined;
@@ -114,11 +119,17 @@ describe('gamepad bindings section', () => {
     expect(btn('pad-primary').textContent).toBe('A');
   });
 
+  it('Tab out of capture keeps focus on the rebuilt button', () => {
+    btn('pad-primary').click();
+    press('Tab');
+    expect(document.activeElement?.id).toBe('pad-primary');
+  });
+
   it('resets to the defaults', () => {
     btn('pad-primary').click();
     down = [18];
     tick();
-    btn('resetPadBindings').click();
+    btn(RESET_PAD_BINDINGS_ID).click();
     expect(status()).toBe('Gamepad buttons reset to defaults.');
     expect(btn('pad-primary').textContent).toBe('A');
     expect(getPadOverrides()).toEqual({});
@@ -168,6 +179,14 @@ describe('gamepad bindings section', () => {
     tick();
     expect(getPadOverrides()).toEqual({});
     expect(own?.textContent).toBe('Press a button...');
+  });
+
+  it('the section is labelled by its heading', () => {
+    const section = padBindingsSection();
+    document.body.append(section.node);
+    expect(section.node.getAttribute('aria-labelledby')).toBe(PAD_BINDINGS_HEADING_ID);
+    expect(document.getElementById(PAD_BINDINGS_HEADING_ID)).not.toBeNull();
+    section.dispose();
   });
 
   it('the deadzone slider is described by its help paragraph', () => {

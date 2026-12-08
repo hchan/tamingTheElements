@@ -11,7 +11,7 @@ const status = (t: string): string => /^status: (\S+)$/m.exec(t)?.[1] ?? '';
 describe('idea:move keeps front matter valid for ideas-queue.test.ts', () => {
   it('adds a minimal front matter block when the file has none', () => {
     const out = planMove({ 'brainstorm/a.md': '# A\n\nbody\n' }, 'a', 'done').files['done/a.md'] ?? '';
-    expect(out).toMatch(/^---\nstatus: done\nadded: \d{4}-\d{2}-\d{2}\nsim: no\nsize: S\n---\n/);
+    expect(out).toMatch(/^---\nstatus: done\nadded: \d{4}-\d{2}-\d{2}\nsim: no\nsize: S\npriority: low\n---\n/);
     expect(out).toContain('# A');
   });
   it('rewrites status: idea to the folder status', () => {
@@ -22,6 +22,12 @@ describe('idea:move keeps front matter valid for ideas-queue.test.ts', () => {
   });
   it('inserts status when the front matter lacks one', () => {
     expect(withStatus('---\nadded: 2026-01-01\n---\nx', 'done', '2026-12-07')).toMatch(/^---\nstatus: done\nadded: 2026-01-01\n---/);
+  });
+  it('empty front matter keeps the status inside the block', () => {
+    expect(withStatus('---\n\n---\nx', 'done', '2026-12-08')).toMatch(/^---\nstatus: done\n/);
+  });
+  it('no front matter also gets priority: low', () => {
+    expect(withStatus('# A\n', 'done', '2026-12-08')).toMatch(/^---\nstatus: done\nadded: 2026-12-08\nsim: no\nsize: S\npriority: low\n---/);
   });
   it('CLI on a temp ideas dir leaves status matching the folder', () => {
     const tmp = join(root, '.scratch', 'idea-move-fm-test');

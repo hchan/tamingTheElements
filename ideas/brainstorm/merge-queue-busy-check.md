@@ -3,6 +3,7 @@ status: idea
 added: 2026-12-01
 sim: no
 size: S
+priority: medium
 ---
 
 # merge:queue --busy replaces pgrep in coordinator ticks

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-30
+priority: medium
 ---
 
 # Evidence ledger and single pusher (re-architecture slice 5)

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-28
+priority: medium
 ---
 # Snag roots end "freed" 65% of the time at SIM_VERSION 122 (was 0.9% at v36)
 

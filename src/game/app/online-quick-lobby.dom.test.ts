@@ -8,6 +8,8 @@ import type { LobbyDeps } from './online-lobby';
 import { DISPLAY_NAME_ID, DISPLAY_NAME_MSG_CLASS } from './display-name-control';
 import { relayLink, welcomeFrame } from './lobby-link-testkit';
 import { click, frames, memoryStorage, q, rig } from './online-quick-kit';
+import { LOBBY_HOST_ID } from './online-lobby-view';
+import { QUICK_BACK_ID } from './online-quick-view';
 import type { TestWs } from '../../testing/net/fake-online-service';
 
 function lobbyDeps(): { deps: LobbyDeps; relay: FakeLobbyRelay; welcome: () => void } {
@@ -34,7 +36,7 @@ describe('quick match screen with the open games list', () => {
     const r = rig(lobbyDeps().deps);
     const n = r.mount();
     const list = q(n, 'lobby');
-    expect(list.nextElementSibling).toBe(q(n, 'quickBack'));
+    expect(list.nextElementSibling).toBe(q(n, QUICK_BACK_ID));
     expectTabWraps(n);
     r.unmounts.forEach((u) => { u(); });
   });
@@ -61,7 +63,7 @@ describe('quick match screen with the open games list', () => {
     const r = rig(deps);
     const n = r.mount();
     welcome();
-    q(n, 'lobbyHost').click();
+    q(n, LOBBY_HOST_ID).click();
     expect(relay.roomCount).toBe(1);
     r.unmounts.forEach((u) => { u(); });
     expect(relay.roomCount).toBe(0);
@@ -89,7 +91,7 @@ describe('quick match screen with the open games list', () => {
     input.value = 'Ash Kid';
     input.dispatchEvent(new Event('change'));
     expect(store.getItem('tte.displayName')).toBe('Ash Kid');
-    q(n, 'lobbyHost').click();
+    q(n, LOBBY_HOST_ID).click();
     expect(openName(sent)).toBe('Ash Kid');
     r.unmounts.forEach((u) => { u(); });
   });
@@ -106,7 +108,7 @@ describe('quick match screen with the open games list', () => {
     input.dispatchEvent(new Event('change'));
     expect(n.querySelector(`.${DISPLAY_NAME_MSG_CLASS}`)?.textContent).not.toBe('');
     expect(store.getItem('tte.displayName')).toBeNull();
-    q(n, 'lobbyHost').click();
+    q(n, LOBBY_HOST_ID).click();
     expect(openName(sent)).toBe('Wren');
     r.unmounts.forEach((u) => { u(); });
   });

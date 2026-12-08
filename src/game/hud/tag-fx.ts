@@ -1,10 +1,11 @@
 import type { Element } from '@core/index';
 import { CHARACTERS, CHARACTER_TEXT, TAG_COOLDOWN_TICKS } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { LOGICAL_WIDTH } from '../boot/viewport';
 import { clamp01 } from '../views/pose-math';
 import { elementGlyph } from './bars';
-import { PILL_BAR_H, PILL_W, tagPill } from './slim-hud';
-import { TICKS_PER_SEC } from './stun-secs';
+import { PILL_BAR_H, PILL_W, PILL_X0, tagPill } from './slim-hud';
+import { stunSecs } from './stun-secs';
 
 /**
  * Pure rules of the Arcade tag-team view (FUN-DESIGN 2.6 and section 3, WP-arcade-tag-view): the words, timing and shapes
@@ -37,13 +38,20 @@ export interface Bar {
   readonly mirror?: boolean;
 }
 
+/** The HUD's horizontal centre (640 px). */
+export const CENTRE_X = LOGICAL_WIDTH / 2;
 /** A side's block: team 0 on the left half of the 1280 px HUD, team 1 on the right. */
-export const teamX = (team: number): number => team * 640;
+export const teamX = (team: number): number => team * CENTRE_X;
 /** The slim HUD's bars (`slim-hud.ts` `slimBar` and `chipBar`; a test pins the numbers). */
 export const mainBarOf = (team: number): Bar => ({ minX: team === 0 ? 120 : 700, maxX: team === 0 ? 580 : 1160, y: 20, line: 16, ...(team === 0 ? {} : { mirror: true }) });
+const BENCH_BAR_W = 60;
+const BENCH_STEP = 64;
+const BENCH_GAP = 4;
+/** Left edge of team 0's bench bar `i` (left of the pill, `BENCH_STEP` apart); team 1 mirrors it. */
+export const benchLeftX = (i: number): number => PILL_X0 - BENCH_GAP - BENCH_BAR_W - i * BENCH_STEP;
 export const benchBarOf = (team: number, i: number): Bar => {
-  const x = team === 0 ? 506 - 4 - 60 - i * 64 : 1280 - (506 - 4 - 60 - i * 64) - 60;
-  return { minX: x, maxX: x + 60, y: 123, line: 6 };
+  const x = team === 0 ? benchLeftX(i) : LOGICAL_WIDTH - benchLeftX(i) - BENCH_BAR_W;
+  return { minX: x, maxX: x + BENCH_BAR_W, y: 123, line: 6 };
 };
 
 /** The tag-cooldown bar's size. */
@@ -113,13 +121,13 @@ export function benchLabel(h: TagHero): string {
 export const activeLabel = (sprite: string): string => `IN ${heroName(sprite)}`;
 
 /**
- * Tag readiness from the game ticks left on the tag cooldown: the label ("TAG READY", "TAG 2.4s", "NO TAG" when every
+ * Tag readiness from the game ticks left on the tag cooldown: the label ("TAG READY", "TAG 2.5s", "NO TAG" when every
  * bench hero is down) and the elapsed fraction (0..1) the cooldown bar fills to.
  */
 export function tagReadout(left: number, partnerDown: boolean): { readonly label: string; readonly fill: number } {
   if (partnerDown) return { label: 'NO TAG', fill: 0 };
   if (left <= 0) return { label: 'TAG READY', fill: 1 };
-  return { label: `TAG ${(left / TICKS_PER_SEC).toFixed(1)}s`, fill: Math.max(0, 1 - left / TAG_COOLDOWN_TICKS) };
+  return { label: `TAG ${stunSecs(left)}`, fill: Math.max(0, 1 - left / TAG_COOLDOWN_TICKS) };
 }
 
 /**
@@ -250,7 +258,7 @@ export const CALL_TOP_MIN = 144;
  * Where the call text (centre) goes: over the drawn head (`headX`, `headY` = top of the head in HUD px), never under the top
  * bar and chips, kept clear of the `avoid` rects (the combo readouts) by sliding towards the screen centre (`centreX`, the HUD frame's centre; wider than 1280 on a wide view).
  */
-export function placeCall(headX: number, headY: number, halfW: number, h: number, avoid: readonly { x: number; y: number; w: number; h: number }[], out: { x: number; y: number }, centreX = 640): { x: number; y: number } {
+export function placeCall(headX: number, headY: number, halfW: number, h: number, avoid: readonly { x: number; y: number; w: number; h: number }[], out: { x: number; y: number }, centreX = CENTRE_X): { x: number; y: number } {
   const y = Math.max(CALL_TOP_MIN, headY - CALL_HEAD_GAP);
   let x = headX;
   for (const r of avoid) {

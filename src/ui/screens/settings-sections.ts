@@ -40,14 +40,18 @@ export function transferControls(store: SaveStore, onImported: (save: SaveV2) =>
   const exportBtn = el('button', 'menuButton', 'Export save');
   exportBtn.type = 'button';
   exportBtn.addEventListener('click', () => {
-    void prepareExport(store).then((r) => {
-      if (r.ok) {
-        download(r.value);
-        status.textContent = `Exported ${r.value.filename}`;
-      } else {
-        status.textContent = r.message;
-      }
-    });
+    void prepareExport(store)
+      .then((r) => {
+        if (r.ok) {
+          download(r.value);
+          status.textContent = `Exported ${r.value.filename}`;
+        } else {
+          status.textContent = r.message;
+        }
+      })
+      .catch((e: unknown) => {
+        status.textContent = `Export failed: ${e instanceof Error ? e.message : String(e)}`;
+      });
   });
 
   const fileInput = el('input');
@@ -161,10 +165,23 @@ export function testerControls(store: SaveStore): HTMLElement {
     tester.enable();
     tester.applyFullCheat();
     const now = Date.now();
-    void store.load().then(async (r) => {
-      if (!r.ok) return;
-      await store.save(fullGarrison(r.value, now, metaIdSource(seedSfc32(now >>> 0, 'meta'))));
+    const fail = (what: string): void => {
+      status.textContent = `Could not ${what} the save; the full garrison was not unlocked.`;
+    };
+    void (async () => {
+      const r = await store.load();
+      if (!r.ok) {
+        fail('load');
+        return;
+      }
+      const saved = await store.save(fullGarrison(r.value, now, metaIdSource(seedSfc32(now >>> 0, 'meta'))));
+      if (!saved.ok) {
+        fail('write');
+        return;
+      }
       status.textContent = 'Full garrison unlocked (tester mode: progress is not saved). Turn it off from the TESTER MODE badge or here.';
+    })().catch(() => {
+      fail('write');
     });
   });
   row.append(input, ' Unlock full garrison (tester mode, progress not saved)');

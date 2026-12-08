@@ -120,10 +120,18 @@ export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
   };
 }
 
-/** Escape leaves the lesson (same as Skip). Returns the remover. */
-export function leaveOnEscape(target: Pick<Document, 'addEventListener' | 'removeEventListener'>, onLeave: () => void): () => void {
+/**
+ * Escape leaves the lesson (same as Skip). Ignored for a handled event, a key repeat, or while `blocked()` is true (the pause
+ * dialog is open: Escape resumes there). Returns the remover.
+ */
+export function leaveOnEscape(
+  target: Pick<Document, 'addEventListener' | 'removeEventListener'>,
+  onLeave: () => void,
+  blocked: () => boolean = () => false,
+): () => void {
   const h = (e: Event): void => {
-    if ((e as KeyboardEvent).key === 'Escape') onLeave();
+    const k = e as KeyboardEvent;
+    if (k.key === 'Escape' && !k.defaultPrevented && !k.repeat && !blocked()) onLeave();
   };
   target.addEventListener('keydown', h);
   return () => {

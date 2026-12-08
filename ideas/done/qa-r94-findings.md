@@ -41,5 +41,5 @@ Test notes: draw was not re-shot this round (needs a double KO in sudden death);
 
 ## Triage 2026-11-21 (code-checked)
 
-Fixed (this round): Help chips, Versus Options strip, Play label, Rounds text. Dropped (phone/portrait/touch): rotate overlay, Options strip overlay and aria-expanded (r97 verified), Play tile at 390, 2v2 phone HUD, first-run card on phone, sky band. Design, tracked: match-end polish (`ideas/done/qa-r107-findings.md`) and super cut-in banner (`ideas/brainstorm/sf-super-cinematics.md`).
+Fixed (this round): Help chips, Versus Options strip, Play label, Rounds text. Dropped (phone/portrait/touch): rotate overlay, Options strip overlay and aria-expanded (r97 verified), Play tile at 390, 2v2 phone HUD, first-run card on phone, sky band. Design, tracked: match-end polish (`ideas/done/qa-r107-findings.md`) and super cut-in banner (`ideas/done/sf-super-cinematics.md`).
 Open: none.

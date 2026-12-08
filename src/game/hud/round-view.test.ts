@@ -5,7 +5,8 @@ import type { Announcement } from '../a11y/announcer';
 import { defenceState } from '../fx/defence-view';
 import { weatherState } from '../fx/weather-view';
 import { Emitter } from '../fx/terrain-view-testkit';
-import { FIGHT_BANNER_TICKS } from './round-announcer';
+import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT } from '../platform/battle-window-events';
+import { FIGHT_BANNER_TICKS, LOW_TIMER_COLOR } from './round-announcer';
 import { FIGHT_SETTLED_TICKS, mountRoundView, roundState } from './round-view';
 
 interface FakeObject {
@@ -77,7 +78,7 @@ describe('round view (Phaser side, fake scenes)', () => {
     expect(roundState(hud.scene)).toMatchObject({ timer: 'SUDDEN 02', timerColor: '#c07ab0' });
     v.arcade.sudden = false;
     hud.events.emit('update');
-    expect(roundState(hud.scene)).toMatchObject({ timer: '02', timerColor: '#d98a78' });
+    expect(roundState(hud.scene)).toMatchObject({ timer: '02', timerColor: LOW_TIMER_COLOR });
   });
 
   it('writes a WINS caption under each side pair, centred on it', () => {
@@ -111,7 +112,7 @@ describe('round view (Phaser side, fake scenes)', () => {
     v.arcade.timer = 450;
     hud.events.emit('update');
     expect(roundState(hud.scene)).toMatchObject({ main: 'FIGHT!', visible: true, timer: '09' });
-    expect(hud.made[2]?.color).toBe('#d98a78');
+    expect(hud.made[2]?.color).toBe(LOW_TIMER_COLOR);
     v.setTick(91 + FIGHT_BANNER_TICKS - 1);
     hud.events.emit('update');
     expect(roundState(hud.scene)?.visible).toBe(true);
@@ -143,7 +144,7 @@ describe('round view (Phaser side, fake scenes)', () => {
   it('sends tte:fight-settled once, FIGHT_SETTLED_TICKS after the FIGHT! banner ends (fight time, PHONE-2)', () => {
     const seen: string[] = [];
     const target = new EventTarget();
-    for (const n of ['tte:fight-over', 'tte:fight-settled']) target.addEventListener(n, () => seen.push(n));
+    for (const n of [FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT]) target.addEventListener(n, () => seen.push(n));
     vi.stubGlobal('window', target);
     try {
       const arena = fakeScene(true);
@@ -162,16 +163,16 @@ describe('round view (Phaser side, fake scenes)', () => {
       expect(seen).toEqual([]);
       v.setTick(over);
       hud.events.emit('update');
-      expect(seen).toEqual(['tte:fight-over']);
+      expect(seen).toEqual([FIGHT_OVER_EVENT]);
       v.setTick(over + FIGHT_SETTLED_TICKS - 1);
       hud.events.emit('update');
-      expect(seen).toEqual(['tte:fight-over']);
+      expect(seen).toEqual([FIGHT_OVER_EVENT]);
       v.setTick(over + FIGHT_SETTLED_TICKS);
       hud.events.emit('update');
-      expect(seen).toEqual(['tte:fight-over', 'tte:fight-settled']);
+      expect(seen).toEqual([FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT]);
       v.setTick(over + FIGHT_SETTLED_TICKS + 50);
       hud.events.emit('update');
-      expect(seen).toEqual(['tte:fight-over', 'tte:fight-settled']);
+      expect(seen).toEqual([FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT]);
       expect(FIGHT_SETTLED_TICKS * 20).toBe(2500);
     } finally {
       vi.unstubAllGlobals();

@@ -3,6 +3,7 @@ status: idea
 added: 2026-12-02
 sim: no
 size: S
+priority: medium
 ---
 
 # Arena floor art round 2 minors (air Echo rim, gale telegraph, super-air shot, gale border screenshot)
@@ -18,3 +19,8 @@ Give the super-air shot an art pass in the roster style, checked against a real-
 ## Test
 
 A screenshot of the super-air shot in the builder report; tests/repo/arena-floor-contrast.test.ts stays green.
+
+## Progress
+
+- DONE slice: items 1, 2 and 4 (already on main, see Problem).
+- OPEN slice: item 3, super-air shot art pass; art plus real-game screenshot only (no Node-testable code change), owed to an e2e/screenshot builder.

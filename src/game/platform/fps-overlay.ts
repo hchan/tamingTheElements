@@ -29,7 +29,9 @@ export function installFpsOverlay(): () => void {
       if (frames % 10 === 0) {
         const sum = deltas.reduce((a, b) => a + b, 0);
         const worst = Math.max(...deltas);
-        box.textContent = `${(1000 / (sum / deltas.length)).toFixed(0)} fps\n${(sum / deltas.length).toFixed(1)} ms avg\n${worst.toFixed(1)} ms worst`;
+        const avg = sum / deltas.length;
+        const fps = avg > 0 ? (1000 / avg).toFixed(0) : '--';
+        box.textContent = `${fps} fps\n${avg.toFixed(1)} ms avg\n${worst.toFixed(1)} ms worst`;
       }
     }
     last = now;

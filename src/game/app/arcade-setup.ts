@@ -191,7 +191,7 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
       // The hook's fraction is the Arena's hold-aware `pos` (HoldLerp), so the camera does not sawtooth in hit-stop.
       mountArenaPan(arena, v, alpha, () => getPrefs().reduceMotion, alpha);
       const held = arena.audio;
-      void import('../audio/arcade-audio').then((m) => { m.mountArcadeAudio(arena, held, () => v.arcade()?.sudden === true, () => activeLife(v)); });
+      void import('../audio/arcade-audio').then((m) => { m.mountArcadeAudio(arena, held, () => v.arcade()?.sudden === true, () => activeLife(v), v); });
     },
     ...(o.onRestart ? { onRestart: o.onRestart } : {}),
     // Give up: a loss for Player 1 with no sim winner invented, so no replay is attached (a forfeit is never a recorded win).

@@ -62,4 +62,10 @@ describe('hidden MMR', () => {
     expect(canPair(1500, 1700, 20, 0)).toBe(true);
     expect(canPair(1500, 1700, 0, 20)).toBe(true);
   });
+
+  it('treats a non-finite wait as 0', () => {
+    expect(pairingWindow(NaN)).toBe(PAIR_BASE_WINDOW);
+    expect(pairingWindow(Infinity)).toBe(PAIR_BASE_WINDOW);
+    expect(canPair(1500, 1500, NaN, 0)).toBe(true);
+  });
 });

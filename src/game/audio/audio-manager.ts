@@ -56,6 +56,7 @@ export class AudioManager {
   /** Audio-clock ms until which the music is ducked; the Arcade layers extend it on a KO. */
   duckUntil = 0;
   private unlocked = false;
+  private pendingUnlock: Promise<void> | undefined;
   private hits = 0;
 
   constructor(private readonly opts: AudioOptions) {
@@ -86,6 +87,8 @@ export class AudioManager {
   }
 
   setBusVolume(bus: Bus, v: number): void {
+    // A bad saved setting (NaN/Infinity) keeps the last good volume instead of poisoning the gain.
+    if (!Number.isFinite(v)) return;
     this.volumes[bus] = clamp01(v);
     this.updateDuck();
     if (bus !== 'music') this.buses[bus].gain.value = this.volumes[bus];
@@ -96,10 +99,28 @@ export class AudioManager {
   }
 
   /** Call from the first user gesture (pointerdown/keydown); resumes a suspended context once. */
-  unlock(): void {
-    if (this.unlocked) return;
+  unlock(): Promise<void> {
+    if (this.pendingUnlock) return this.pendingUnlock;
+    if (this.unlocked) return Promise.resolve();
     this.unlocked = true;
-    if (this.ctx.state !== 'running') void this.ctx.resume();
+    if (this.ctx.state === 'running') return Promise.resolve();
+    let resumed: Promise<void>;
+    try {
+      resumed = Promise.resolve(this.ctx.resume());
+    } catch {
+      this.unlocked = false;
+      return Promise.resolve();
+    }
+    const pending: Promise<void> = resumed
+      .catch(() => {
+        // Closed context or a gesture without user activation: stay locked so the next gesture retries.
+        this.unlocked = false;
+      })
+      .finally(() => {
+        if (this.pendingUnlock === pending) this.pendingUnlock = undefined;
+      });
+    this.pendingUnlock = pending;
+    return pending;
   }
 
   /** Plays each new event's cue once; repeats of an event id are ignored. */

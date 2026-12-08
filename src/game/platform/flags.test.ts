@@ -21,6 +21,8 @@ describe('ui flags', () => {
   });
   it('parses ?seed only in dev and test', () => {
     expect(parseUiFlags('?seed=42', { DEV: false, MODE: 'test' }).seed).toBe(42);
+    expect(parseUiFlags('?seed=4294967295', { DEV: false, MODE: 'test' }).seed).toBe(4294967295);
+    expect(parseUiFlags('?seed=4294967296', { DEV: false, MODE: 'test' }).seed).toBeNull();
     expect(parseUiFlags('?seed=abc', { DEV: true, MODE: 'development' }).seed).toBeNull();
     expect(parseUiFlags('?seed=42', { DEV: false, MODE: 'production' }).seed).toBeNull();
   });

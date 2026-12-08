@@ -1,0 +1,26 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetSplashIndexCache } from '../../game/platform/splash-art';
+import { HELP_SPLASH_COUNTER_KEY, helpBackdrop } from './help-backdrop';
+
+import { allowDisabledFileLoads, flushMicrotasks, stubIndexFetch } from './splash-backdrop-testkit';
+
+allowDisabledFileLoads();
+
+beforeEach(() => { sessionStorage.clear(); resetSplashIndexCache(); });
+afterEach(() => { document.body.replaceChildren(); vi.unstubAllGlobals(); });
+
+describe('Help header rotation counter recovery', () => {
+  it.each([
+    ['abc', '1'],
+    ['-3', '1'],
+    ['2.7', '3'],
+    ['Infinity', '1'],
+  ])('stored %j leaves %j after one visit', async (stored, next) => {
+    stubIndexFetch({});
+    sessionStorage.setItem(HELP_SPLASH_COUNTER_KEY, stored);
+    helpBackdrop(document.createElement('header'));
+    await flushMicrotasks(8);
+    expect(sessionStorage.getItem(HELP_SPLASH_COUNTER_KEY)).toBe(next);
+  });
+});

@@ -4,8 +4,8 @@ import { BAR_Y, SLOT_SIDE, slotX } from './action-bar';
 import { barFill, dashSegments, sideOffset } from './bars';
 import { chipBar, slimBar } from './slim-hud';
 import {
-  CALL_HEAD_GAP, CALL_TICKS, GLINT_TICKS, GLINT_W, CALL_TOP_MIN, FLASH_TICKS, TAG_BAR_H, TAG_BAR_W, activeLabel, barFlashPose, barFlashRect, benchBarOf, benchLabel, callFit, callPose, callText, CALL_KO_MAX_W, dashes, flashPose,
-  heroName, mainBarOf, placeCall, redPct, redSpan, tagLayout, tagLine, tagReadout, teamX, type TagHero,
+  CALL_HEAD_GAP, CALL_TICKS, GLINT_TICKS, GLINT_W, CALL_TOP_MIN, FLASH_TICKS, TAG_BAR_H, TAG_BAR_W, activeLabel, barFlashPose, barFlashRect, benchBarOf, benchLabel, benchLeftX, callFit, callPose, callText, CALL_KO_MAX_W, dashes, flashPose,
+  CENTRE_X, heroName, mainBarOf, placeCall, redPct, redSpan, tagLayout, tagLine, tagReadout, teamX, type TagHero,
 } from './tag-fx';
 import { viewOfCamera } from './arcade-hud';
 import { TAG_SLOT_X, TAG_SLOT_Y } from './tag-view';
@@ -39,6 +39,8 @@ describe('tag view rules: words', () => {
     expect(tagReadout(TAG_COOLDOWN_TICKS, false)).toEqual({ label: 'TAG 3.0s', fill: 0 });
     expect(tagReadout(30, false)).toEqual({ label: 'TAG 0.6s', fill: 0.8 });
     expect(tagReadout(0, true)).toEqual({ label: 'NO TAG', fill: 0 });
+    expect(tagReadout(2, false).label).toBe('TAG 0.1s');
+    expect(tagReadout(121, false).label).toBe('TAG 2.5s');
   });
 
   it('calls TAG! for a tag and the name for a KO entrance; live lines per side and kind', () => {
@@ -66,6 +68,7 @@ describe('tag view rules: geometry and motion', () => {
         expect(redSpan(benchBarOf(team, 0), h)).toEqual([f.curX, f.restX]);
       }
     }
+    expect([0, 1, 2].map(benchLeftX)).toEqual([442, 378, 314]);
     expect(dashes(10, 40, [6, 4])).toEqual(dashSegments(10, 40, [6, 4]));
     expect(dashes(10, 10, [6, 4])).toEqual([]);
   });
@@ -186,6 +189,9 @@ describe('the swap flash on the life bar (WP-HF1)', () => {
 
 describe('the TAG! call placement (WP-HF1)', () => {
   const out = { x: 0, y: 0 };
+  it('centres on the 640 px HUD middle by default', () => {
+    expect(CENTRE_X).toBe(640);
+  });
   it('hangs a fixed gap over the drawn head', () => {
     expect(placeCall(600, 500, 90, 46, [], out)).toEqual({ x: 600, y: 500 - CALL_HEAD_GAP });
   });

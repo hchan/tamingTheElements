@@ -61,16 +61,20 @@ function readLocal(): SaveV2 {
   }
 }
 
-async function persist(store: SaveStore | undefined, bindings: Bindings): Promise<void> {
+export const NOT_SAVED_NOTE = ' Not saved: it applies this session only.';
+
+/** True when the bindings were written; false when storage failed (they still apply this session). */
+async function persist(store: SaveStore | undefined, bindings: Bindings): Promise<boolean> {
   if (store) {
     const r = await store.load();
-    if (r.ok) await store.save(saveWithBindings(r.value, bindings));
-    return;
+    if (!r.ok) return false;
+    return (await store.save(saveWithBindings(r.value, bindings))).ok;
   }
   try {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(saveWithBindings(readLocal(), bindings)));
+    return true;
   } catch {
-    /* storage unavailable: the bindings still apply for this session */
+    return false;
   }
 }
 
@@ -168,7 +172,7 @@ function offerMove(s: Session, e: KeyboardEvent, withAction: GameAction, id: str
 function captureKey(s: Session, e: KeyboardEvent, id: string): void {
   // Tab leaves capture mode and moves focus on as usual, so the capture is never a keyboard trap.
   if (e.code === 'Tab') {
-    s.finish(null);
+    s.finish(id);
     return;
   }
   // Capture phase: nothing else (router Escape, game keys) may react while a key is being chosen.
@@ -263,7 +267,9 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
         status,
         save: () => {
           setBindings(s.bindings);
-          void persist(store, s.bindings);
+          void persist(store, s.bindings).then((ok) => {
+            if (!ok) status.append(NOT_SAVED_NOTE);
+          });
         },
         finish: (focusId) => {
           stopCapture?.();
@@ -276,8 +282,13 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       setBindings(s.bindings);
 
       const begin = (action: GameAction, slot: number, btn: HTMLElement): void => {
-        stopCapture?.();
-        startCapture(s, btn, action, slot, (stop) => {
+        let target = btn;
+        if (stopCapture !== null) {
+          // Switching from another capture: finish it with a re-render so its button reads its real label again.
+          s.finish(null);
+          target = document.getElementById(btn.id) ?? btn;
+        }
+        startCapture(s, target, action, slot, (stop) => {
           stopCapture = stop;
         });
       };

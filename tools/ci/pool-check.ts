@@ -2,6 +2,7 @@
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait] [--launched]] [--force] [--locks]`
  * `--launched` (with `--claim`): the builder is already running, so launch pacing is skipped (warning printed) and the claim is always recorded; 11/12/23 refusals still hold.
  * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out and returns 19 at once): on exit 19 (launch pacing) sleeps until the printed retry time (cap 10 min in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
+ * `--claim-batch slug1,slug2,...`: coordinator claim before launching N builders (pool-claim-batch.ts): launch pacing once for the batch (exit 19 claims nothing), then every slug is claimed on its own (`--claim --no-wait --launched`), so a refused slug (11/12/13...) never drops the others; one JSON line per slug plus a summary line; exit 0 only when all were recorded, else the first refusal's code; empty list is a no-op.
  * `--scaffold-idea "<title>"` (with `--claim`): when exit 13 would follow, writes ideas/brainstorm/<slug>.md (status: idea; never overwrites; pool-scaffold-idea.ts), prints its path to stderr and claims on.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
  * `--release-abandoned [--yes]`: dry run (apply with --yes) of coord:show's abandoned claims that are 60+ min old and whose idea is done or worktree idle (pool-release-abandoned.ts).
@@ -19,7 +20,8 @@
  * (or a sim brief) while the sim hold is on, 20 the idea's `blocked-by` names an idea not yet done on main (pool-check-deps.ts), 19 `--claim` refused by launch pacing (another builder's claim under 5 min old, or two other claims already in the last 10 min; at load1 under 20: 30 s and 5 claims; see pacingVerdict), 16 `--sim no --claim` whose `--files` are under src/core, goldens, baselines or sim fixtures, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { parseBatchSlugs, runClaimBatch } from './pool-claim-batch';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -462,6 +464,22 @@ function main(seams: PoolCheckSeams = {}): number {
     console.log(JSON.stringify({ noop: true, reason: `${POOL_FLAG} missing` }));
     return 0;
   }
+  if (process.argv[2] === '--claim-batch') {
+    // Coordinator claim before launching N builders: pacing once for the batch, then one `--claim --no-wait --launched` per slug (pool-claim-batch.ts).
+    const out = runClaimBatch(parseBatchSlugs(process.argv[3]), (slug) => {
+      const r = spawnSync(process.execPath, [...process.execArgv, process.argv[1] as string, slug, '--claim', '--no-wait', '--launched', ...process.argv.slice(4)], { encoding: 'utf8' });
+      const line = r.stdout.trim().split('\n').pop() ?? '';
+      let reason: string | undefined;
+      try { reason = (JSON.parse(line) as { reason?: string }).reason; } catch { reason = r.stderr.trim().split('\n').pop(); }
+      return { code: r.status ?? 1, reason };
+    }, () => {
+      const pv = pacingVerdict('', readClaims(lockRootFor(common), Date.now()), Date.now(), loadavg()[0]);
+      return { code: pv.code === EXIT_PACING ? EXIT_PACING : 0, reason: pv.busy };
+    });
+    for (const r of out.results) console.log(JSON.stringify(r));
+    console.log(JSON.stringify({ batch: out.results.length, recorded: out.results.filter((r) => r.code === 0).length, code: out.code }));
+    return out.code;
+  }
   if (process.argv[2] === '--locks') {
     console.log(JSON.stringify([...readClaims(lockRootFor(common), Date.now()).values()]));
     return 0;
@@ -503,7 +521,7 @@ function main(seams: PoolCheckSeams = {}): number {
     const claims = readClaims(lockRootFor(common), Date.now());
     const topEarly = resolve(git(['rev-parse', '--show-toplevel']).trim());
     const readTopEarly = (rel: string): string | undefined => (existsSync(join(topEarly, rel)) ? readFileSync(join(topEarly, rel), 'utf8') : undefined);
-    const queuedEarly = queuedDoneChecker(git(['branch', '--show-current']).trim(), git);
+    const queuedEarly = queuedDoneChecker(git(['branch', '--show-current']).trim(), git, undefined, true); // launch pick: UNKNOWN refuses
     const mainFiles = new Set(git(['ls-tree', '-r', '--name-only', 'main', 'ideas/']).split('\n')); // one call; exists/read below hit git only for a listed file
     const existsMain = (rel: string): boolean => mainFiles.has(rel);
     const readMain = (rel: string): string | undefined => (mainFiles.has(rel) ? readOnMain(rel) : undefined);
@@ -602,7 +620,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const split = splitShipped(shippedOrGated);
   const gatedWhy = split.gated;
   const ownBranch = git(['branch', '--show-current']).trim();
-  const doneRaw = p.force ? undefined : claimDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done, queuedDoneChecker(ownBranch, git)); // plain form too: it vets briefs, so it must match --claim's exit 10
+  const doneRaw = p.force ? undefined : claimDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done, queuedDoneChecker(ownBranch, git, undefined, true)); // plain form too: it vets briefs, so it must match --claim's exit 10
   const own = firstReader(readOnHead, readInTree);
   const done = doneRaw && p.claim && ownBranchDone(p.brief.slug, readOnMain, own) ? undefined : doneRaw;
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];

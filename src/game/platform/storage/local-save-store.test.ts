@@ -26,6 +26,18 @@ describe('local save store', () => {
     expect(mem.getItem(BACKUP_KEY)).toBe('first');
   });
 
+  it('clear resolves and swallows a throwing removeItem', async () => {
+    const throwing = {
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => {
+        throw new DOMException('denied', 'SecurityError');
+      },
+    };
+    const s = createLocalSaveStore(throwing, () => 1);
+    await expect(s.clear()).resolves.toBeUndefined();
+  });
+
   it('save stamps savedAt; clear removes', async () => {
     const mem = createMemoryStorage();
     const s = createLocalSaveStore(mem, () => 7);

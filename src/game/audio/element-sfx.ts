@@ -2,7 +2,7 @@ import type { Element } from '@core/index';
 import { NOISE, WAVES, whiteNoise } from './white-noise';
 
 /**
- * The elemental sound vocabulary (ideas/brainstorm/audio-and-music.md): every element has its own short synthesised
+ * The elemental sound vocabulary (ideas/done/audio-and-music.md): every element has its own short synthesised
  * voice for each `SfxKind`, played by oscillators and band-passed noise (no audio files, zero asset weight). This is the
  * lazy `element-sfx` chunk behind `sfx.ts`; it imports only types plus the tiny shared `white-noise` module, so it needs no preload list. View-only: the sim never
  * reads it, so `Math.random` for the noise buffer is fine.
@@ -85,18 +85,25 @@ export interface SfxContext {
 export const MAX_SFX_VOICES = 12;
 const QUIET = 0.0001;
 
+/** Per-hero bend of a voice (hero-voice.ts): pitch scales every frequency, filter the oscillator low-pass, decay the layer length. */
+export interface Tune {
+  readonly pitch: number;
+  readonly filter: number;
+  readonly decay: number;
+}
+
 export interface Synth {
-  /** Plays `kind` in `element`'s voice at `gain` (0..1); false when dropped (voice limit, zero gain or unknown). */
-  play(kind: SfxKind, element: Element, gain: number): boolean;
+  /** Plays `kind` in `element`'s voice at `gain` (0..1), optionally bent by `tune`; false when dropped (voice limit, zero gain or unknown). */
+  play(kind: SfxKind, element: Element, gain: number, tune?: Tune): boolean;
   /** Layers still sounding. */
   active(): number;
 }
 
-/** A synth that plays into `ctx.destination`. */
-export function createSynth(ctx: SfxContext): Synth {
+/** A synth that plays into `dest` (default `ctx.destination`; the arcade layer passes its sfx-bus node). */
+export function createSynth(ctx: SfxContext, dest: unknown = ctx.destination): Synth {
   const out = ctx.createGain();
   out.gain.value = 0.5;
-  out.connect(ctx.destination);
+  out.connect(dest);
   let ends: number[] = [];
   let noise: unknown;
   const ramp = (p: Param, from: number, to: number, t: number, end: number): void => {
@@ -110,12 +117,17 @@ export function createSynth(ctx: SfxContext): Synth {
   };
   return {
     active,
-    play(kind, element, gain) {
+    play(kind, element, gain, tune) {
       const cue = (VOICES as Partial<Record<string, Voice>>)[element]?.[kind];
       if (!cue || !(gain > 0) || active() + cue.length > MAX_SFX_VOICES) return false;
-      for (const [wave, f0, f1, ms, g, delay = 0] of cue) {
+      const pitch = tune?.pitch ?? 1;
+      const lowpass = tune?.filter ?? 1;
+      const decay = tune?.decay ?? 1;
+      for (const [wave, base0, base1, baseMs, g, delay = 0] of cue) {
+        const f0 = base0 * pitch;
+        const f1 = base1 * pitch;
         const t = ctx.currentTime + delay / 1000;
-        const end = t + ms / 1000;
+        const end = t + (baseMs * decay) / 1000;
         const f = ctx.createBiquadFilter();
         const env = ctx.createGain();
         let src: Source;
@@ -130,7 +142,7 @@ export function createSynth(ctx: SfxContext): Synth {
           const o = ctx.createOscillator();
           o.type = WAVES[wave] as string;
           ramp(o.frequency, f0, f1, t, end);
-          ramp(f.frequency, f0 * 4, f1 * 4, t, end);
+          ramp(f.frequency, f0 * 4 * lowpass, f1 * 4 * lowpass, t, end);
           src = o;
         }
         ramp(env.gain, g * Math.min(1, gain), QUIET, t, end);

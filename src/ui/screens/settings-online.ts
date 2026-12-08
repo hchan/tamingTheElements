@@ -10,8 +10,7 @@ export function onlineGuestControls(storage: Pick<Storage, 'removeItem'> | undef
   btn.id = 'forgetOnlineGuest';
   const note = statusEl('span');
   btn.addEventListener('click', () => {
-    clearGuestToken(storage);
-    note.textContent = ' Online guest forgotten.';
+    note.textContent = clearGuestToken(storage) ? ' Online guest forgotten.' : ' Could not forget the online guest on this device.';
   });
   box.append(btn, note);
   return box;

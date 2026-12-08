@@ -4,6 +4,7 @@ import { ARCADE_PAD, DEFAULT_PAD, commandFromPad, padButtonsFor, padConfigFor, p
 import {
   PAD_BINDINGS_KEY,
   PAD_DEADZONE_DEFAULT,
+  PAD_MAX_BUTTON,
   PAD_ROWS,
   isDefaultPad,
   padBind,
@@ -166,5 +167,21 @@ describe('padConfigFor', () => {
     expect(padButtonFor({}, 'constructor')).toBe(unknown);
     expect(padButtonFor({}, '__proto__')).toBe(unknown);
     expect(padButtonFor({}, 'toString')).toBe(unknown);
+  });
+});
+
+describe('padBind range check', () => {
+  it('leaves overrides unchanged for out-of-range or non-integer buttons', () => {
+    for (const bad of [PAD_MAX_BUTTON + 1, 40, -1, 2.5, Number.NaN]) {
+      const r = padBind({}, 'charge', bad);
+      expect(r.overrides).toEqual({});
+      expect(r.swappedWith).toBeUndefined();
+    }
+  });
+
+  it('still binds the highest valid button and round-trips', () => {
+    const r = padBind({}, 'charge', PAD_MAX_BUTTON);
+    expect(padButtonFor(r.overrides, 'charge')).toBe(PAD_MAX_BUTTON);
+    expect(parsePadOverrides(JSON.parse(JSON.stringify(r.overrides)))).toEqual(r.overrides);
   });
 });

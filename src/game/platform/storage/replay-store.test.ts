@@ -20,6 +20,24 @@ describe('replay store', () => {
     expect(kept).toHaveLength(MAX_REPLAYS);
     expect(kept).toEqual(Array.from({ length: MAX_REPLAYS }, (_, k) => total - k));
   });
+
+  it('recovers after a failed open instead of caching the rejection', async () => {
+    const blocker = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open('rs-x', 2);
+      r.onsuccess = () => { resolve(r.result); };
+      r.onerror = () => { reject(r.error ?? new Error('open failed')); };
+    });
+    blocker.close();
+    const store = createReplayStore(() => 1, 5, 'rs-x');
+    await expect(store.add(fake(1))).rejects.toThrow();
+    await new Promise<void>((resolve, reject) => {
+      const r = indexedDB.deleteDatabase('rs-x');
+      r.onsuccess = () => { resolve(); };
+      r.onerror = () => { reject(r.error ?? new Error('delete failed')); };
+    });
+    await store.add(fake(2));
+    expect(await store.list()).toHaveLength(1);
+  });
 });
 
 describe('record setting', () => {

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-27
+priority: medium
 ---
 
 # Ouroth Wyrm Coil whiffs when the foe overlaps the 200 px body

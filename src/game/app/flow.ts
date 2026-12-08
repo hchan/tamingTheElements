@@ -19,6 +19,7 @@ import { avatarCss, garrisonScreen } from '@ui/screens/garrison';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import { loadSave } from '@ui/screens/main-menu';
 import type { Screen } from '@ui/screens/screen';
+import { WIN_QUOTE_CLASS } from '@ui/screens/results';
 import { winQuote } from '@ui/screens/win-quotes';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
@@ -131,16 +132,26 @@ export class AppFlow {
 
   /** Legacy order: the intro chain plays first and the new save is written when it ends or is skipped. */
   private newGameScreen(): Screen {
-    return this.cinematicScreen(() => {
+    return this.cinematicScreen((life, node) => {
       const meta = seedSfc32(this.deps.now() >>> 0, 'meta');
-      void this.deps.store.save(newGame(meta, { now: this.deps.now })).then(() => {
-        this.deps.navigate('garrison');
-      });
+      const fail = (message: string): void => {
+        if (!life.disposed) showErrorScreen(node, 'Could not start a new game', message);
+      };
+      this.deps.store
+        .save(newGame(meta, { now: this.deps.now }))
+        .then((r) => {
+          if (life.disposed) return;
+          if (r.ok) this.deps.navigate('garrison');
+          else fail(describeError(r.error));
+        })
+        .catch((e: unknown) => {
+          fail(e instanceof Error ? e.message : String(e));
+        });
     });
   }
 
   /** Plays the story chain in a Phaser game that lives only as long as the screen; `onEnd` runs once. */
-  private cinematicScreen(onEnd: () => void): Screen {
+  private cinematicScreen(onEnd: (life: { disposed: boolean }, node: HTMLElement) => void): Screen {
     let node: HTMLElement | undefined;
     let game: GameHandle | undefined;
     const life = { disposed: false };
@@ -167,7 +178,7 @@ export class AppFlow {
               onEnd: () => {
                 if (ended || life.disposed) return;
                 ended = true;
-                onEnd();
+                onEnd(life, mountNode);
               },
             });
           })
@@ -428,7 +439,7 @@ export class AppFlow {
       page.append(note);
     }
     if (r.victory) {
-      const q = el('p', 'winQuote', `“${winQuote(r.xp?.characterName ?? null, r.xp?.after ?? 0, this.opponentName)}”`);
+      const q = el('p', WIN_QUOTE_CLASS, `“${winQuote(r.xp?.characterName ?? null, r.xp?.after ?? 0, this.opponentName)}”`);
       page.append(q);
     }
     if (r.gameCompleted) page.append(el('p', undefined, 'You completed the game!'));

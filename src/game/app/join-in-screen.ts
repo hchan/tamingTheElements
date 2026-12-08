@@ -1,6 +1,7 @@
 import { el } from '@ui/dom';
 import { LOGICAL_HEIGHT } from '../boot/viewport';
 import type { CharacterId } from '@core/index';
+import { HINT_CSS } from '../hud/hint-style';
 import { PIP_R, PIP_Y } from '../hud/round-announcer';
 import { VOID_BOSS, type ArcadePick } from './arcade-pick';
 import { JOIN_IN_START, joinInPrompt, joinInStep, joinedHero, type JoinInEvent, type JoinInState } from './join-in-model';
@@ -40,8 +41,10 @@ export function mountJoinIn(
   let state: JoinInState = JOIN_IN_START;
   const root = el('div');
   root.id = JOIN_IN_ID;
-  root.style.cssText = `position:absolute;top:${String(JOIN_IN_TOP_PCT)}%;left:50%;transform:translateX(-50%);z-index:5;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000;font-size:12px;text-align:center`;
+  root.style.cssText = `position:absolute;top:${String(JOIN_IN_TOP_PCT)}%;left:50%;transform:translateX(-50%);z-index:5;${HINT_CSS};font-size:13px;text-align:center`;
+  let returnFocus: Element | null = null;
   const render = (): void => {
+    const wasPicking = root.querySelector('button') !== null;
     const text = joinInPrompt(state);
     const kids: HTMLElement[] = [];
     if (state.phase === 'open') kids.push(el('p', undefined, `${text} (${JOIN_KEY.toUpperCase()})`));
@@ -58,6 +61,13 @@ export function mountJoinIn(
       }
     }
     root.replaceChildren(...kids);
+    if (state.phase === 'picking' && !wasPicking) {
+      returnFocus = document.activeElement;
+      root.querySelector('button')?.focus();
+    } else if (state.phase !== 'picking' && wasPicking) {
+      if (returnFocus instanceof HTMLElement && returnFocus.isConnected) returnFocus.focus();
+      returnFocus = null;
+    }
   };
   const step = (e: JoinInEvent): void => {
     state = joinInStep(state, e);

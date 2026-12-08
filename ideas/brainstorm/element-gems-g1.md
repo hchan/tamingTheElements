@@ -2,6 +2,7 @@
 status: idea
 sim: yes
 added: 2026-11-28
+priority: medium
 ---
 
 # Element gems g1: gem table, placement, pickup

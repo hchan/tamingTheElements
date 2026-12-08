@@ -1,15 +1,12 @@
+import { tri } from './pose-anim';
 import { voidHash } from './void-stage-paint';
+
+export { tri } from './pose-anim';
 
 /** Per-frame maths of the Eternal Void dressing (pure, Phaser-free; callers pass `out` so nothing is allocated per frame). */
 
 /** World y of the wall the band sits on. */
 export const VOID_WALL_Y = 184;
-
-/** Triangle wave 0..1..0 with period 1. */
-export function tri(t: number): number {
-  const f = t - Math.floor(t);
-  return f < 0.5 ? f * 2 : 2 - f * 2;
-}
 
 export interface VoidMoteOut {
   x: number;

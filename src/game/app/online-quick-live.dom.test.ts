@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { QuickDeps } from './online-quick-deps';
-import type { QuickView } from './online-quick-view';
+import { QUICK_BACK_ID, type QuickView } from './online-quick-view';
 
 const startQuickLobby = vi.hoisted(() => vi.fn());
 vi.mock('./online-lobby-link', async (orig) => ({
@@ -13,7 +13,7 @@ import { openQuickLive, type LiveOptions } from './online-quick-live';
 function setup(wanted: boolean) {
   const root = document.createElement('div');
   const back = document.createElement('button');
-  back.id = 'quickBack';
+  back.id = QUICK_BACK_ID;
   root.append(back);
   const onAsk = vi.fn();
   const opts: LiveOptions = {
@@ -29,7 +29,7 @@ function setup(wanted: boolean) {
 }
 
 describe('openQuickLive', () => {
-  it('wanted:false shows the list button before #quickBack; clicking asks and removes it', () => {
+  it('wanted:false shows the list button before the back button; clicking asks and removes it', () => {
     const { root, back, onAsk, opts } = setup(false);
     const live = openQuickLive(opts);
     expect(live.holder.nextElementSibling).toBe(back);
@@ -41,7 +41,7 @@ describe('openQuickLive', () => {
     expect(startQuickLobby).not.toHaveBeenCalled();
   });
 
-  it('wanted:true starts the quick lobby and places its holder before #quickBack', () => {
+  it('wanted:true starts the quick lobby and places its holder before the back button', () => {
     const holder = document.createElement('div');
     startQuickLobby.mockReturnValue({ holder, stop: vi.fn() });
     const { back, opts } = setup(true);

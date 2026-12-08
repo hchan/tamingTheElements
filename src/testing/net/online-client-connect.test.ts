@@ -271,4 +271,28 @@ describe('OnlineClient', () => {
     expect(batches).toEqual([0, 1, 2]);
     expect(events.filter((e) => e.t === 'match').map((e) => (e as { resumed: boolean }).resumed)).toEqual([false, true, true]);
   });
+
+  it('close() while connect() is still dialling: connect fails, no socket survives, one closed event', async () => {
+    const h = new Harness();
+    const { c, events } = h.client();
+    const r = c.connect();
+    c.close();
+    await h.flush();
+    expect((await r).ok).toBe(false);
+    expect(h.svc.sockets.every((s) => s.readyState === 3)).toBe(true);
+    expect(events.filter((e) => e.t === 'closed')).toEqual([{ t: 'closed', failure: undefined }]);
+  });
+
+  it('close() after the socket opens but before WELCOME: connect fails, the socket is closed, one closed event', async () => {
+    const h = new Harness();
+    const { c, events } = h.client();
+    const r = c.connect();
+    for (let i = 0; i < 200 && h.svc.sockets.length === 0; i++) await Promise.resolve();
+    expect(h.svc.sockets.length).toBe(1);
+    c.close();
+    await h.flush();
+    expect((await r).ok).toBe(false);
+    expect(h.svc.sockets.every((s) => s.readyState === 3)).toBe(true);
+    expect(events.filter((e) => e.t === 'closed').length).toBe(1);
+  });
 });

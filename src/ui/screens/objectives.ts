@@ -60,8 +60,14 @@ export interface ObjectivesDeps {
   readonly captureKey?: () => string;
 }
 
+/** Label for the Snag key: the first bound key, or wording for an unbound slot. */
+export function snagKeyLabel(codes: readonly string[]): string {
+  const first = codes[0];
+  return first === undefined ? 'the Snag key (unbound)' : codeLabel(first);
+}
+
 function liveCaptureKey(): string {
-  return codeLabel(getBindings().capture[0] ?? 'KeyC');
+  return snagKeyLabel(getBindings().capture);
 }
 
 function browserDeps(): ObjectivesDeps {
@@ -119,17 +125,26 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         if (view.canAdvance && save !== null) {
           const btn = el('button', 'clickable', view.advanceLabel);
           btn.type = 'button';
+          const saveStatus = el('p', 'saveStatus');
+          saveStatus.id = 'saveStatus';
+          saveStatus.setAttribute('role', 'status');
           btn.addEventListener('click', () => {
             btn.disabled = true;
+            saveStatus.textContent = '';
             const next = advancedSave(save);
             void d.store.save(next).then((s) => {
-              if (!s.ok) btn.disabled = false;
+              // Unmounted while the save was pending: nothing to update or navigate from.
+              if (node !== page) return;
+              if (!s.ok) {
+                btn.disabled = false;
+                saveStatus.textContent = 'Could not save. Try again.';
+              }
               // Chapter 2 is where Capture is gained: stay here so the notice is seen, then continue to the garrison.
               else if (next.chapter === 2) show(next, true);
               else d.navigate('battleground');
             });
           });
-          page.append(btn);
+          page.append(btn, saveStatus);
         }
         if (justAdvanced) {
           const go = el('a', 'menuLink', 'Continue to the Garrison');

@@ -5,6 +5,7 @@ source: coordinator c4
 sim: no
 size: S
 owner-decision: yes
+priority: medium
 ---
 
 # PC gate freeze holds all night

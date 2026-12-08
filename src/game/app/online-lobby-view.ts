@@ -4,6 +4,7 @@ import '@ui/styles/online-lobby.css';
 import { nameText } from '../net/ws/lobby-protocol';
 import { formatRoomCode } from '../net/ws/lobby-private';
 import { pingBucket } from './lobby-ping';
+import { CONNECTING_TEXT } from './online-quick-model';
 import { isAgingRow, openGames, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 
 /** DOM ids of the open-games list and the Host button. */
@@ -56,7 +57,7 @@ export function lobbyElementName(e: number): string {
 /** The status line under the heading: the first applicable problem wins, '' when all is well. */
 export function noteFor(s: LobbyState): string {
   if (s.mismatch) return 'This version cannot play against the other players. Reload the page.';
-  if (!s.connected) return 'Connecting...';
+  if (!s.connected) return CONNECTING_TEXT;
   if (!s.supported) return 'Open games are not available right now. Find an opponent still works.';
   if (s.joining) return 'Joining...';
   if (s.expired) return 'Your game timed out. Host it again to keep waiting.';

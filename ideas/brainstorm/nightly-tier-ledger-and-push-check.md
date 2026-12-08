@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-12-02
+priority: medium
 ---
 
 # Tier in run-history/ledger rows; nightly-push honouring important coverage
