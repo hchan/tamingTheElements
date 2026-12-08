@@ -46,6 +46,9 @@ export interface OverlayOptions {
   readonly reducedMotion: boolean;
 }
 
+/** DOM id of the prompt card (the game layer looks it up to keep the HUD clear of it). */
+export const TUTORIAL_CARD_ID = 'tutorialCard';
+
 const px = (v: number): string => `${String(Math.round(v * 10) / 10)}px`;
 
 export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
@@ -54,7 +57,7 @@ export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
   root.style.cssText = 'position:absolute;inset:0;z-index:6;pointer-events:none;font-family:inherit;color:#fff';
 
   const card = el('section');
-  card.id = 'tutorialCard';
+  card.id = TUTORIAL_CARD_ID;
   card.setAttribute('role', 'region');
   card.setAttribute('aria-label', 'How to play');
   card.style.cssText =
