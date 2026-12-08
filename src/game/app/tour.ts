@@ -122,11 +122,15 @@ class TourController {
 
   /** Saves the run after a transition and shows the card it lands on. */
   private readonly set = (next: TourRun): void => {
-    if (next.status === 'won' && this.run?.status !== 'won') this.clearCounted = recordTourClear();
+    this.countClear(next);
     this.run = next;
     saveRun(this.deps.storage, next);
     this.showRun();
   };
+  /** Adds one to the clear counter when `next` is the transition into 'won' (call before `this.run = next`), so a win counts once. */
+  private countClear(next: TourRun): void {
+    if (next.status === 'won' && this.run?.status !== 'won') this.clearCounted = recordTourClear();
+  }
   /** The pending clear-counter save, so the victory card reads the count after it lands. */
   private clearCounted: Promise<unknown> = Promise.resolve();
 
@@ -138,6 +142,7 @@ class TourController {
       this.set(next);
       return;
     }
+    this.countClear(next);
     this.run = next;
     saveRun(this.deps.storage, next);
     const stage = bonusStageView({
