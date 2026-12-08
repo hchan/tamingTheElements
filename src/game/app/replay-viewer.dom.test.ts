@@ -39,6 +39,7 @@ vi.mock('@core/lazy-index', () => ({
 import { REPLAY_PROMPT, REPLAY_STATUS_ID, replayViewerScreen, type ViewerDeps } from './replay-viewer';
 import { MAX_LINK_LENGTH, encodeShareText } from './replay-share';
 import { flush } from './flow-kit';
+import { INPUT_DISPLAY_ID } from './input-display';
 
 const replayOf = (simVersion: number = SIM_VERSION, tickCount = 100): { header: { simVersion: number; tickCount: number } } => ({ header: { simVersion, tickCount } });
 
@@ -166,9 +167,9 @@ describe('replay viewer screen', () => {
     toggle.click();
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(toggle.textContent).toBe('Inputs: off');
-    expect($('inputDisplay').hidden).toBe(true);
+    expect($(INPUT_DISPLAY_ID).hidden).toBe(true);
     toggle.click();
-    expect($('inputDisplay').hidden).toBe(false);
+    expect($(INPUT_DISPLAY_ID).hidden).toBe(false);
     expect($('inputList1').textContent).toBe('→ A×2·×2');
   });
 
