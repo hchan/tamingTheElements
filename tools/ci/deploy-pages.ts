@@ -1,4 +1,4 @@
-// `pnpm deploy:pages [--dry-run]`: publish the Pages build to the `gh-pages` branch without GitHub Actions.
+// `pnpm deploy:pages [--dry-run] [--ignore-long-gate]`: publish the Pages build to the `gh-pages` branch without GitHub Actions.
 // Force-push is allowed for this one branch only; the target is hard-coded and anything else is refused.
 // See docs/DEPLOYMENT.md "Deploying without GitHub Actions".
 import { spawnSync } from 'node:child_process';
@@ -26,7 +26,7 @@ export interface Options {
 
 export const STATUS_FILE = 'tools/ci/long-gate-status.json';
 
-/** Only `--dry-run` is meaningful; `--branch` exists so that any target other than gh-pages is refused loudly. */
+/** Flags: `--dry-run`, `--ignore-long-gate`; `--branch` (or `--branch=`) is meaningful only as `gh-pages`; `--branch` exists so that any target other than gh-pages is refused loudly. */
 export function parseCliArgs(argv: readonly string[]): Options {
   let dryRun = false;
   let branch = PAGES_BRANCH;
