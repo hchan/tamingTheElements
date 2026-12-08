@@ -16,7 +16,7 @@ describe('tools/ci/known-red.json idea links', () => {
     expect(existsSync(e.idea), `idea file missing: ${e.idea}`).toBe(true);
     expect(e.idea).toMatch(/^ideas\/(brainstorm|in-progress|done)\/[^/]+\.md$/);
     if (e.idea.startsWith('ideas/done/') && e.status === 'open') {
-      expect(e.note, `open entry points at a done idea: ${e.idea}`).toBeTruthy();
+      expect(e.note, `open entry points at a done idea: ${e.idea}`).toMatch(/\S/);
     }
   });
 
