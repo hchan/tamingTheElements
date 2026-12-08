@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cooldownProgress, fitIcon } from './action-bar-layout';
+import { SLOT_LABEL_BOOST_MAX, cooldownProgress, fitIcon } from './action-bar-layout';
+
+describe('SLOT_LABEL_BOOST_MAX', () => {
+  it('is pinned at 1.8', () => {
+    expect(SLOT_LABEL_BOOST_MAX).toBe(1.8);
+  });
+});
 
 describe('action-bar-layout', () => {
   it('fitIcon centres a wide frame in a square', () => {

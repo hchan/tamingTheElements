@@ -4,6 +4,7 @@ import { lookup } from '../views/projectile-view';
 import { wearAiIcon } from './ability-icon-art';
 import { HUD_FONT } from './hud-ctx';
 import { HUD_EDGE_DIM } from './hud-math';
+import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
 import { ACTION_SHEET, COOLDOWN_COLOR, ICON_FRAME, ICON_PAD, READY_FLASH_COLOR, SHEET_CELL, SHEET_COLS, SLOT_SIDE, fitIcon, fitTextScale, gradedTexture, slotParts, slotWord, type ActionSlot, type CooldownLook, type GroupHeader } from './action-bar';
 
 /** Where the 1280x720 screen sits in world px: top-left `x`,`y` and world px per logical px (`scale`). Identity for a fixed camera. */
@@ -129,7 +130,7 @@ export abstract class ActionBarSlotArt {
   /** Dressed bar: the key centred in its corner badge and the label centred in the strip, each shrunk (never past 1) to fit its own box. */
   protected dressedText(i: number, s: ActionSlot): void {
     const style = (px: number, color: string): Phaser.Types.GameObjects.Text.TextStyle => crisp(this.scene, {
-      fontFamily: HUD_FONT, fontSize: `${String(Math.round(px * Math.min(1.8, phoneBoost(this.scene))))}px`, fontStyle: 'bold', color, stroke: '#0a0806', strokeThickness: 2,
+      fontFamily: HUD_FONT, fontSize: `${String(Math.round(px * phoneBoost(this.scene, SLOT_LABEL_BOOST_MAX)))}px`, fontStyle: 'bold', color, stroke: '#0a0806', strokeThickness: 2,
     });
     let key = this.texts[i];
     if (!key) {
@@ -163,7 +164,7 @@ export abstract class ActionBarSlotArt {
     }
     let t = this.texts[i];
     if (!t) {
-      const size = `${String(Math.round((this.mirror ? 14 : 16) * Math.min(1.8, phoneBoost(this.scene))))}px`;
+      const size = `${String(Math.round((this.mirror ? 14 : 16) * phoneBoost(this.scene, SLOT_LABEL_BOOST_MAX)))}px`;
       t = this.scene.add.text(
         0, 0, '',
         crisp(this.scene, this.styled
