@@ -69,5 +69,7 @@ describe('guestTokenStore', () => {
     clearGuestToken(s);
     expect(m.size).toBe(0);
     expect(() => { clearGuestToken(undefined); }).not.toThrow();
+    expect(clearGuestToken(undefined)).toBe(false);
+    expect(clearGuestToken({ removeItem: () => { throw new Error('denied'); } })).toBe(false);
   });
 });
