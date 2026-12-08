@@ -58,7 +58,7 @@ describe('elementGlyph', () => {
 });
 
 describe('tourMapView regions', () => {
-  const view = tourMapView(mapLayout(['fire', 'earth', 'water', 'air', 'fire', 'earth', 'water', 'air', 'void'], 4, false), true);
+  const view = tourMapView(mapLayout(LOC, 4, false), true);
   const regions = [...view.querySelectorAll<HTMLElement>('#tourRegions li')];
   it('lists the five element regions in visit order with the boss last', () => {
     expect(regions.map((r) => r.dataset['region'])).toEqual(['fire', 'earth', 'water', 'air', 'void']);
