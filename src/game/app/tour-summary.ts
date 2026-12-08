@@ -11,7 +11,13 @@ export async function appendEarnedTitle(
   card: HTMLElement,
   load: () => Promise<number | null> = loadSavedChapter,
 ): Promise<void> {
-  const earned = titleForChapter((await load()) ?? 0);
+  let chapter: number | null;
+  try {
+    chapter = await load();
+  } catch {
+    return; // a failed save read leaves the card as it is (the caller does not await)
+  }
+  const earned = titleForChapter(chapter ?? 0);
   if (!earned) return;
   const row = el('p', 'playerTitle', `Title: ${earned}`);
   row.id = 'tourPlayerTitle';
