@@ -9,6 +9,7 @@ import {
 import { VOLUME_KEY } from '../../game/platform/volume-setting';
 import { expectTabWraps } from '../tab-wrap-kit';
 import { fakeStore, flush, useSettingsHarness } from './settings-kit';
+import { RECORD_PLAYTESTS_ID, UNLOCK_GARRISON_ID } from './settings-sections';
 
 const h = useSettingsHarness();
 
@@ -186,9 +187,9 @@ describe('settingsScreen (DOM)', () => {
   it('shows Cheats, the replay link and the record checkbox with its ids', async () => {
     await h.mountWith(fakeStore());
     expect(document.getElementById('cheatsMenu')?.textContent).toBe('Cheats');
-    expect(document.getElementById('recordPlaytests')).not.toBeNull();
+    expect(document.getElementById(RECORD_PLAYTESTS_ID)).not.toBeNull();
     expect(h.root.querySelector('a[href="#replay"]')).not.toBeNull();
-    expect(document.getElementById('unlockGarrison')).not.toBeNull();
+    expect(document.getElementById(UNLOCK_GARRISON_ID)).not.toBeNull();
     expect(h.root.querySelector('.settingsTransfer button')?.textContent).toBe('Export save');
   });
 });
@@ -202,7 +203,7 @@ describe('settings sections', () => {
     expect(open('settingsDisplay')).toBe(true);
     expect(open('settingsAdvanced')).toBe(false);
     const adv = document.getElementById('settingsAdvanced');
-    for (const id of ['cheatsMenu', 'recordPlaytests', 'unlockGarrison']) {
+    for (const id of ['cheatsMenu', RECORD_PLAYTESTS_ID, UNLOCK_GARRISON_ID]) {
       expect(adv?.querySelector(`#${id}`)).not.toBeNull();
     }
     expect(adv?.querySelector('.settingsTransfer')).not.toBeNull();

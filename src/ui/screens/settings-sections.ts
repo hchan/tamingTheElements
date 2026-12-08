@@ -13,6 +13,8 @@ import type { SaveStore } from '../../game/platform/storage/save-store';
 import { el, statusEl } from '../dom';
 
 export const TESTER_CODE_STATUS_ID = 'testerCodeStatus';
+export const RECORD_PLAYTESTS_ID = 'recordPlaytests';
+export const UNLOCK_GARRISON_ID = 'unlockGarrison';
 
 /** Makes the saved accessibility choices take effect now (document attributes and the fx/HUD readers). */
 export function applyA11y(save: SaveV2): void {
@@ -128,7 +130,7 @@ export function recordControls(): HTMLElement {
   const row = el('label', 'settingsOption');
   const input = el('input');
   input.type = 'checkbox';
-  input.id = 'recordPlaytests';
+  input.id = RECORD_PLAYTESTS_ID;
   input.checked = getRecordSetting();
   input.addEventListener('change', () => {
     setRecordSetting(input.checked);
@@ -146,7 +148,7 @@ export function testerControls(store: SaveStore): HTMLElement {
   const row = el('label', 'settingsOption');
   const input = el('input');
   input.type = 'checkbox';
-  input.id = 'unlockGarrison';
+  input.id = UNLOCK_GARRISON_ID;
   input.checked = tester.enabled;
   const status = statusEl('div', 'settingsStatus');
   status.id = TESTER_CODE_STATUS_ID;
