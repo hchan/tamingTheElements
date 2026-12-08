@@ -38,7 +38,7 @@ def wr(path, text):
 
 
 REAL_RUN = subprocess.run
-_FAKE_SRC = {n: compile(open(os.path.join(TD, f"fake_{n}.py")).read(), f"fake_{n}.py", "exec") for n in ("pueue", "pueued")}
+_FAKE_SRC = {n: compile(rd(os.path.join(TD, f"fake_{n}.py")), f"fake_{n}.py", "exec") for n in ("pueue", "pueued")}
 
 
 def _fake_run(cmd, *a, **kw):
@@ -282,10 +282,12 @@ class Remove(Base):
                 "sys.exit(ctl.main(['remove', '--owner', 'a', '--yes', '--referenced=', 'j1'], sys.stdin.buffer))\n")
         fd = os.open(os.path.join(self.home, "queue.lock"), os.O_CREAT | os.O_RDWR, 0o600)
         fcntl.flock(fd, fcntl.LOCK_EX)
-        proc = subprocess.Popen([sys.executable, "-c", code], cwd=HERE, env=dict(os.environ), stdin=subprocess.PIPE,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        tok = os.path.join(self.home, "stdin.tok")  # a file as stdin: no pipe to close, so communicate() cannot hit a closed file
+        wr(tok, "tok\n")
+        with open(tok, "rb") as stdin_f:
+            proc = subprocess.Popen([sys.executable, "-c", code], cwd=HERE, env=dict(os.environ), stdin=stdin_f,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
-            proc.stdin.write("tok\n"); proc.stdin.close()
             self.assertTrue(select.select([proc.stdout], [], [], 30)[0], "child never finished its first check")
             self.assertEqual(proc.stdout.readline().strip(), "CHECKED")
             self.assertIsNone(proc.poll())  # blocked on the lock, not finished
