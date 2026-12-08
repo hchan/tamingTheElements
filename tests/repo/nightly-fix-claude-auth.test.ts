@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claudeEnv, claudeEnvDiagnosis, preflightBlocker, PREFLIGHT_ARGS, readClaudeEnvFile } from '../../tools/ci/nightly-fix-logic';
+import { claudeArgs, claudeEnv, claudeEnvDiagnosis, claudeFailureFile, claudeFailureWhy, DENY_RULES, preflightArgs, preflightBlocker, PREFLIGHT_ARGS, readClaudeEnvFile, userAuthSettings } from '../../tools/ci/nightly-fix-logic';
 import { claudeCalls, go, out, status, useHarness } from './nightly-fix-harness';
 
 const FILE = 'ANTHROPIC_BASE_URL=https://secret.example/v1\nexport CLAUDE_CODE_USE_BEDROCK="1"\nANTHROPIC_API_KEY=filekey\nGITHUB_TOKEN=nope\nPATH=/evil\n# ANTHROPIC_X=c\n';
@@ -106,5 +106,56 @@ describe('nightly-fix preflight in the loop', () => {
     const tail = (status() as { preflightTail?: string[] }).preflightTail ?? [];
     expect(tail).toContain('line1');
     expect(tail.join('\n')).not.toMatch(/10\.1\.2\.3|someone/);
+  });
+});
+
+describe('user auth settings (--restricted ignores ~/.claude/settings.json)', () => {
+  const SETTINGS = JSON.stringify({
+    apiKeyHelper: '/stub/helper.sh', apiKeyHelperTTLMs: 3000,
+    env: { CLAUDE_CODE_USE_FOUNDRY: '1', ANTHROPIC_FOUNDRY_BASE_URL: 'https://stub-secret.example', AZURE_CONFIG_DIR: '/stub/az', AZURE_CLIENT_SECRET: 'stub-nope', GITHUB_TOKEN: 'stub-gh' },
+    hooks: { Stop: [{ command: 'stub-hook' }] }, enabledPlugins: { x: true }, permissions: { allow: ['Bash(*)'] }, model: 'opus',
+  });
+  const home = (t: string) => (p: string): string => {
+    expect(p).toBe('/h/.claude/settings.json');
+    return t;
+  };
+  const settingsOf = (a: readonly string[]): Record<string, unknown> => JSON.parse(a[a.indexOf('--settings') + 1] ?? '{}') as Record<string, unknown>;
+
+  it('copies only the auth fields', () => {
+    expect(userAuthSettings('/h', home(SETTINGS))).toEqual({
+      apiKeyHelper: '/stub/helper.sh', apiKeyHelperTTLMs: 3000,
+      env: { CLAUDE_CODE_USE_FOUNDRY: '1', ANTHROPIC_FOUNDRY_BASE_URL: 'https://stub-secret.example', AZURE_CONFIG_DIR: '/stub/az' },
+    });
+  });
+  it('claudeArgs and the preflight carry them, claudeArgs keeps the deny rules, --restricted stays', () => {
+    const a = claudeArgs('p', '/h', home(SETTINGS));
+    const s = settingsOf(a);
+    expect(s['apiKeyHelper']).toBe('/stub/helper.sh');
+    expect(s).toHaveProperty('permissions.deny');
+    expect(s).not.toHaveProperty('hooks');
+    expect(s).not.toHaveProperty('enabledPlugins');
+    expect(s).not.toHaveProperty('model');
+    expect((s['permissions'] as Record<string, unknown>)['allow']).toBeUndefined();
+    expect(a).toContain('--restricted');
+    const pf = preflightArgs('/h', home(SETTINGS));
+    expect(settingsOf(pf)['apiKeyHelper']).toBe('/stub/helper.sh');
+    expect(pf).toContain('--restricted');
+  });
+  it('a missing, unparsable or empty settings file adds nothing', () => {
+    const boom = (): string => {
+      throw new Error('ENOENT');
+    };
+    expect(userAuthSettings('/h', boom)).toEqual({});
+    expect(userAuthSettings('/h', () => 'not json')).toEqual({});
+    expect(userAuthSettings(undefined, boom)).toEqual({});
+    expect(preflightArgs('/h', boom)).toEqual([...PREFLIGHT_ARGS]);
+    expect(PREFLIGHT_ARGS).not.toContain('--settings');
+    expect(settingsOf(claudeArgs('p', '/h', boom))).toEqual({ permissions: { deny: DENY_RULES } });
+  });
+  it('no stub value appears in the failure log text', () => {
+    const args = claudeArgs('SECRET PROMPT', '/h', home(SETTINGS));
+    const r = { code: 1, stdout: '', stderr: '' };
+    const text = claudeFailureWhy(r, args, '/bin/claude') + claudeFailureFile(r, args, '/bin/claude', 1);
+    for (const v of ['stub-secret', '/stub/helper.sh', '/stub/az', 'SECRET PROMPT']) expect(text).not.toContain(v);
   });
 });

@@ -12,7 +12,7 @@ import { loadKnownRed } from './known-red';
 import { lockRootFor } from './merge-queue-pure';
 import { integrateMain, type LandDeps } from './nightly-fix-land';
 import {
-  canStartRound, capTimeout, childFailed, claudeEnv, localDay, noPushEnv, parseNulList, PREFLIGHT_ARGS, preflightBlocker, ROUND_TIMEOUT_MS, scrub, RERUN_TIMEOUT_MS, GATE_TIMEOUT_MS,
+  canStartRound, capTimeout, childFailed, claudeEnv, localDay, noPushEnv, parseNulList, preflightArgs, preflightBlocker, ROUND_TIMEOUT_MS, scrub, RERUN_TIMEOUT_MS, GATE_TIMEOUT_MS,
 } from './nightly-fix-logic';
 import { lockDead, parseLockPid } from './nightly-lock';
 import { osOffsetMin } from './pc-gate-logic';
@@ -160,7 +160,7 @@ function tickInner(d: RedmainDeps, o: { dryRun: boolean }, wrote: { v: boolean }
     if (stop) return save(rm.rounds >= MAX_ROUNDS ? 'needs-human' : 'stopped', stop);
     if (!canStartRound(startMs, now, off)) return save('stopped', 'too close to 22:00 to start a round');
     // Same auth preflight as the nightly fix job: fail once with a clear blocker before a round is counted or a worktree made.
-    const pf = d.run('claude', [...PREFLIGHT_ARGS], d.repo, claudeEnv(d.env), 120_000);
+    const pf = d.run('claude', preflightArgs(d.env['HOME']), d.repo, claudeEnv(d.env), 120_000);
     const blocker = preflightBlocker(pf);
     if (blocker) return save('stopped', blocker);
     return fixRound(d, { rm, T, fixable, startMs, wt, git, save, step: step.reason });
@@ -221,7 +221,7 @@ function fixRound(d: RedmainDeps, c: RoundCtx): TickResult {
     round, failures: before.map((b) => ({ file: b.file, error: b.tail })), previous: before.map((b) => b.tail).join('\n'),
     culprit: culprit ? { sha: culprit.sha, subject: culprit.subject, paths: culprit.paths, diff: cdiff } : null,
   });
-  const argv = redmainClaudeArgv(prompt);
+  const argv = redmainClaudeArgv(prompt, d.env['HOME']);
   const cr = d.run(argv[0] ?? 'claude', argv.slice(1), wt, claudeEnv(d.env), capTimeout(ROUND_TIMEOUT_MS, c.startMs, d.now(), offNow(d)));
   if (childFailed(cr)) return fin('stopped', `claude exited ${String(cr.code)}${cr.signal ? ` (${cr.signal})` : ''}${cr.timedOut ? ' (timeout)' : ''}`);
   const headMoved = git(wt, 'rev-parse', 'HEAD').stdout.trim() !== T;

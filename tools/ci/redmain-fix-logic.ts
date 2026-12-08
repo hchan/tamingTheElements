@@ -104,7 +104,7 @@ export function buildRedmainPrompt(i: PromptInput): string {
     'End your answer with exactly one line: TRIAGE: {"verdict":"fixed|flaky|needs-human","reason":"<one sentence>"}',
   ].filter(Boolean).join('\n\n');
 }
-export const redmainClaudeArgv = (prompt: string): string[] => ['claude', ...claudeArgs(prompt)];
+export const redmainClaudeArgv = (prompt: string, home?: string): string[] => ['claude', ...claudeArgs(prompt, home)];
 export { parseTriage };
 
 // ---- status ----
