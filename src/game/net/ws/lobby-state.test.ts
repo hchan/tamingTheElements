@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { SIM_VERSION } from '@core/menu-index';
 import { FakeLobbyRelay, fakeWelcome, type FakeLobbyConnection } from './fake-lobby-relay';
-import { LOBBY_POLL_MIN_MS, nameText } from './lobby-protocol';
+import { LOBBY_POLL_MIN_MS, ROOM_LIFE_SEC, nameText } from './lobby-protocol';
 import { LOBBY_AGING_SEC, initialLobbyState, isAgingRow, lobbyStep, openGames, type LobbyConfig, type LobbyEvent, type LobbyState } from './lobby-state';
 import { PROTOCOL_VERSION } from './online-client';
 import { ERR_BUSY, ERR_FULL, ERR_NO_ROOM, ERR_RATE_LIMITED, ERR_SIM_MISMATCH } from './relay-errors';
 import { encodeFrame } from './wire';
 
 const cfg: LobbyConfig = { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 };
+const LIFE_MS = ROOM_LIFE_SEC * 1000;
 const welcome = (ver: number, caps: number): Uint8Array => fakeWelcome(caps, ver);
 
 /** One client wired to a fake relay connection with an injected clock. */
@@ -51,8 +52,8 @@ describe('lobby state', () => {
     expect(h.state.rows).toHaveLength(1);
     expect(openGames(h.state)).toHaveLength(0);
     clock.t = 599_999; h.push({ t: 'tick', nowMs: clock.t });
-    expect(h.state.hosted?.expiresMs).toBe(600_000);
-    clock.t = 600_000; h.push({ t: 'tick', nowMs: clock.t });
+    expect(h.state.hosted?.expiresMs).toBe(LIFE_MS);
+    clock.t = LIFE_MS; h.push({ t: 'tick', nowMs: clock.t });
     expect(h.state.hosted).toBeUndefined();
     expect(h.state.expired).toBe(true);
     h.push({ t: 'host', nowMs: clock.t, name: 'again', element: 1, pingHint: 0 });
@@ -160,7 +161,7 @@ describe('lobby state', () => {
     expect(h.conn.sent).toHaveLength(0);
     h.push({ t: 'host', nowMs: 0, name: 'mine', element: 2, pingHint: 3 });
     h.push({ t: 'rehost', nowMs: 0 });
-    clock.t = 600_000; h.push({ t: 'tick', nowMs: clock.t });
+    clock.t = LIFE_MS; h.push({ t: 'tick', nowMs: clock.t });
     expect(h.state.expired).toBe(true);
     h.push({ t: 'rehost', nowMs: clock.t });
     expect(h.state.expired).toBe(false);
@@ -183,6 +184,10 @@ describe('lobby state', () => {
 });
 
 describe('isAgingRow', () => {
+  it('ages rows at three quarters of the room life', () => {
+    expect(LOBBY_AGING_SEC).toBe(ROOM_LIFE_SEC * 0.75);
+  });
+
   it('turns true at LOBBY_AGING_SEC of age, counting time since the list, before the row is stale', () => {
     const r = { code: 'AAAA', element: 0, pingHint: 0, ageSec: 10, name: new Uint8Array() };
     const s = { ...initialLobbyState(), rows: [r], rowsAtMs: 5000 };
