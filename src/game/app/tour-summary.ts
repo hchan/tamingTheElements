@@ -3,6 +3,7 @@ import { el } from '@ui/dom';
 import { titleForChapter } from '@ui/screens/titles';
 import { browserStorage, createLocalSaveStore } from '../platform/storage/local-save-store';
 import { createMemoryStorage } from '../platform/storage/save-store';
+import { plural } from '../platform/text';
 import { TOUR_CONTINUES, TOUR_STAGES, type TourRun } from './tour-model';
 
 /** Appends the earned title ("Title: X", as in Settings) to a results card once the save has loaded; nothing when untitled. */
@@ -37,7 +38,6 @@ export function runSummary(run: TourRun, label: (id: CharacterId) => string): Ru
   const cleared = run.status === 'won' ? TOUR_STAGES : run.stage;
   const continuesUsed = TOUR_CONTINUES - run.continues;
   const team = run.hero.map(label);
-  const plural = (n: number, w: string): string => `${String(n)} ${w}${n === 1 ? '' : 's'}`;
   return {
     cleared,
     total: TOUR_STAGES,
