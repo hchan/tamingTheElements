@@ -2,6 +2,7 @@ import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import {
   BACKUP_KEY,
   SAVE_KEY,
+  isRecord,
   type Result,
   type SaveStore,
   type StorageAdapter,
@@ -42,7 +43,7 @@ function guarded<T>(fn: () => Result<T>): Promise<Result<T>> {
 }
 
 function isLegacy(raw: unknown): boolean {
-  return typeof raw === 'object' && raw !== null && !Array.isArray(raw) && !('schemaVersion' in raw);
+  return isRecord(raw) && !('schemaVersion' in raw);
 }
 
 export function createLocalSaveStore(storage: StorageAdapter, now: () => number): SaveStore {

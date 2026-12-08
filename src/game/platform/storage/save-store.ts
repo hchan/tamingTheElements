@@ -26,6 +26,11 @@ export interface SaveStore {
   importJson(text: string): Promise<Result<SaveV2>>;
 }
 
+/** True for a plain object (not null, not an array). */
+export function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
 /** In-memory adapter for tests and non-browser contexts. */
 export function createMemoryStorage(initial: Record<string, string> = {}): StorageAdapter {
   const map = new Map(Object.entries(initial));
