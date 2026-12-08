@@ -13,6 +13,8 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 
 export { TICK_MS };
 
+const TICKS_PER_SEC = 1000 / TICK_MS;
+
 /** Names in live-region lines and the announcer-style called line ("Sunshine!"). */
 export const WEATHER_NAMES = ['Sunshine', 'Rain', 'Sandstorm', 'Gale', 'Eclipse'] as const;
 /** The HUD badge word (with the seconds left beside it): the badge reads by word and glyph, never by colour alone. */
@@ -132,7 +134,7 @@ export function tintAlpha(kind: number, since: number, left: number, reduced: bo
 
 /** HUD badge text: the weather word and the whole seconds left ("RAIN 10"). */
 export function badgeLabel(kind: number, left: number): string {
-  return `${BADGE_WORDS[kind - 1] ?? ''} ${String(Math.ceil(Math.max(0, left) / 50))}`;
+  return `${BADGE_WORDS[kind - 1] ?? ''} ${String(Math.ceil(Math.max(0, left) / TICKS_PER_SEC))}`;
 }
 
 /** Time-bar fill in px of a bar `w` px wide with `left` game ticks of WEATHER_TICKS to go. */
