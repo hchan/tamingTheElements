@@ -166,7 +166,7 @@ export function touchButton(label: TouchLabel): HTMLButtonElement {
 }
 
 /** Wires `b` to hold the first key bound to `action` while a finger or Enter/Space holds it (shared by the overlays and the strike buttons). */
-export function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLabel>[1]): void {
+function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLabel>[1]): void {
   let code: string | undefined;
   // Pointer and keyboard hold the action separately: the key goes up only when neither is still holding it.
   let byPointer = false;
