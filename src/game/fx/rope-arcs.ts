@@ -3,6 +3,8 @@
  * half (lower on screen, drawn over the body) and a far half (higher, drawn behind it). A half is HALF_SEGS segments from a unit
  * point table, and the loop grows in by revealing segments from each end. No Phaser; the table is built once.
  */
+import { clamp01 } from '../views/pose-math';
+
 export const HALF_SEGS = 16;
 /** View ticks the wraps take to close round the feet (reduced motion shows them closed at once). */
 export const ROPE_GROW_TICKS = 8;
@@ -28,11 +30,11 @@ export function halfPoint(far: boolean, i: number, out: [number, number]): void 
 /** Growth 0..1 from the ticks since the root began; reduced motion is always 1. */
 export function ropeGrow(age: number, reduced: boolean): number {
   if (reduced) return 1;
-  return Math.max(0, Math.min(1, age / ROPE_GROW_TICKS));
+  return clamp01(age / ROPE_GROW_TICKS);
 }
 
 /** Segments of each half shown for loop `k` (0 first, 1 second) at growth `grow`: the loops close one after the other. */
 export function revealSegs(grow: number, k: number): number {
-  const u = Math.max(0, Math.min(1, grow * 2 - k));
+  const u = clamp01(grow * 2 - k);
   return Math.ceil(HALF_SEGS * u);
 }
