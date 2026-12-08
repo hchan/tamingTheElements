@@ -11,7 +11,7 @@ const FIELD_SET: ReadonlySet<string> = new Set(FIELD_KEYS);
 
 export const HEADING_RE = /^##\s+`?([a-z0-9][a-z0-9-]*)`?\s*$/;
 const BULLET_RE = /^[-*]\s+`?([a-z0-9][a-z0-9-]*)`?/;
-export const FIELD_LINE_RE = /^\s*[-*]?\s*(files|goal|test|acceptance|sim|size|blocked-by):\s*(.*)$/;
+export const FIELD_LINE_RE = /^\s*[-*]?\s*(files|goal|test|acceptance|sim|size|blocked-by|priority):\s*(.*)$/;
 
 export interface ScoutBrief {
   slug: string;
