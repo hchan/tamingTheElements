@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { repoRoot as root } from './helpers/repo-root';
 const src = readFileSync(resolve(root, 'src/game/app/arcade-keys-hint.ts'), 'utf8');
-const style = /p\.id = 'arcadeKeysHint';\s*p\.style\.cssText =\s*'([^']*)'/.exec(src)?.[1] ?? '';
+const style = /p\.id = (?:'arcadeKeysHint'|ARCADE_KEYS_HINT_ID);\s*p\.style\.cssText =\s*'([^']*)'/.exec(src)?.[1] ?? '';
 
 describe('local Versus keys hint (#arcadeKeysHint) stays readable on desktop', () => {
   it('has an inline style to check', () => {
