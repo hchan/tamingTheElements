@@ -93,5 +93,11 @@ export function createArenaAudio(deps: ArenaAudioDeps): ArenaAudio | undefined {
   audio.setBusVolume('music', vol.music);
   audio.setBusVolume('sfx', vol.sfx);
   const off = unlockOnFirstGesture(audio, deps.gestures);
-  return { audio, dispose: off };
+  return {
+    audio,
+    dispose: () => {
+      off();
+      audio.dispose();
+    },
+  };
 }
