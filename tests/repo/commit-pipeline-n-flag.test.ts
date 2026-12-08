@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
+import { gitInit } from './helpers/git-fixture';
 import { main } from '../../tools/ci/commit-pipeline';
 import { parseWant } from '../../tools/ci/pool-queue-depth';
 
@@ -9,7 +10,7 @@ describe('commit-pipeline --n=', () => {
   it('honours --n=2 and --n=0 (usage, exit 2) the same as the spaced form', () => {
     mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
     const dir = mkdtempSync(join(process.cwd(), '.scratch', 'cp-n-'));
-    execFileSync('git', ['init', '-q'], { cwd: dir });
+    gitInit(dir);
     const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     try {
