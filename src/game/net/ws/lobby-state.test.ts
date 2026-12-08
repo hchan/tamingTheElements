@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SIM_VERSION } from '@core/menu-index';
-import { FakeLobbyRelay, type FakeLobbyConnection } from './fake-lobby-relay';
+import { FakeLobbyRelay, fakeWelcome, type FakeLobbyConnection } from './fake-lobby-relay';
 import { LOBBY_POLL_MIN_MS, nameText } from './lobby-protocol';
 import { LOBBY_AGING_SEC, initialLobbyState, isAgingRow, lobbyStep, openGames, type LobbyConfig, type LobbyEvent, type LobbyState } from './lobby-state';
 import { PROTOCOL_VERSION } from './online-client';
@@ -8,7 +8,7 @@ import { ERR_BUSY, ERR_FULL, ERR_NO_ROOM, ERR_RATE_LIMITED, ERR_SIM_MISMATCH } f
 import { encodeFrame } from './wire';
 
 const cfg: LobbyConfig = { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 };
-const welcome = (ver: number, caps: number): Uint8Array => Uint8Array.of(0x02, ver, 0, 0, 0, 1, 0, caps, 0);
+const welcome = (ver: number, caps: number): Uint8Array => fakeWelcome(caps, ver);
 
 /** One client wired to a fake relay connection with an injected clock. */
 function rig(relay: FakeLobbyRelay, clock: { t: number }) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SIM_VERSION } from '@core/menu-index';
+import { fakeWelcome } from './fake-lobby-relay';
 import { formatRoomCode, privateStep, ROOM_CREATE_TYPE } from './lobby-private';
 import { initialLobbyState, lobbyStep, type LobbyConfig, type LobbyState } from './lobby-state';
 import { PROTOCOL_VERSION } from './online-client';
@@ -7,7 +8,7 @@ import { encodeFrame } from './wire';
 import { ERR_NO_ROOM } from './relay-errors';
 
 const cfg: LobbyConfig = { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 };
-const welcome = (caps: number): Uint8Array => Uint8Array.of(0x02, PROTOCOL_VERSION, 0, 0, 0, 1, 0, caps, 0);
+const welcome = (caps: number): Uint8Array => fakeWelcome(caps, PROTOCOL_VERSION);
 const ready = (caps = 2): LobbyState => lobbyStep(initialLobbyState(), { t: 'frame', nowMs: 0, bytes: welcome(caps) }, cfg).state;
 
 describe('private room code in the lobby', () => {
