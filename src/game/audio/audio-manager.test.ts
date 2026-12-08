@@ -109,6 +109,19 @@ describe('AudioManager', () => {
     expect(gains[1]?.gain.value).toBe(DUCK_GAIN);
   });
 
+  it('keeps the last good bus volume when given NaN, Infinity or -Infinity', () => {
+    const { ctx, gains } = fakeCtx('running');
+    const a = new AudioManager({ ctx, buffers });
+    a.setBusVolume('sfx', 0.4);
+    a.setBusVolume('music', 0.6);
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      a.setBusVolume('sfx', bad);
+      a.setBusVolume('music', bad);
+      expect(gains[2]?.gain.value).toBe(0.4);
+      expect(gains[1]?.gain.value).toBe(0.6);
+    }
+  });
+
   it('varies the damage sample rate by hit size and sequence, and leaves other cues alone', () => {
     const rates: (number | undefined)[] = [];
     const { ctx } = fakeCtx('running');

@@ -76,6 +76,7 @@ export interface InputRun {
  * first. Adjacent RLE entries with the same value merge into one run.
  */
 export function recentRuns(rle: Rle, tick: number, limit: number): InputRun[] {
+  if (!Number.isFinite(limit) || limit <= 0) return [];
   const spans: { cmd: number; ticks: number }[] = [];
   let end = 0;
   for (let i = 0; i + 1 < rle.length && end < tick; i += 2) {
