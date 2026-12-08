@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { agentBranchLines, type AgentBranch } from '../../tools/ci/coord-tick-branches';
 import { countMerges, mergesLine, redLine, STARVED_EXIT, STEPS, starvedLine, tick, type Runner } from '../../tools/ci/coord-tick';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const read = (p: string): string => readFileSync(ROOT + p, 'utf8');
+import { repoRoot as ROOT } from './helpers/repo-root';
+const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
 
 const OK: Record<string, [number, string]> = {
   [STEPS.disk]: [0, 'disk ok'],
