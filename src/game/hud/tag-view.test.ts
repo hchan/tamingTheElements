@@ -2,36 +2,10 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { EntityFlag, SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { Emitter } from '../fx/terrain-view-testkit';
 import { CALL_TICKS, FLASH_TICKS, pillFrame } from './tag-fx';
 import { PILL_BAR_H, tagPill } from './slim-hud';
 import { mountTagView, tagState } from './tag-view';
-
-/** Minimal chainable emitter (on, once, off, emit) that counts its listeners. */
-class Emitter {
-  private readonly map = new Map<string, { fn: (...a: unknown[]) => void; once: boolean }[]>();
-  on(name: string, fn: (...a: unknown[]) => void): this {
-    this.map.set(name, [...(this.map.get(name) ?? []), { fn, once: false }]);
-    return this;
-  }
-  once(name: string, fn: (...a: unknown[]) => void): this {
-    this.map.set(name, [...(this.map.get(name) ?? []), { fn, once: true }]);
-    return this;
-  }
-  off(name: string, fn: (...a: unknown[]) => void): this {
-    this.map.set(name, (this.map.get(name) ?? []).filter((l) => l.fn !== fn));
-    return this;
-  }
-  emit(name: string, ...args: unknown[]): void {
-    const ls = this.map.get(name) ?? [];
-    this.map.set(name, ls.filter((l) => !l.once));
-    for (const l of ls) l.fn(...args);
-  }
-  get count(): number {
-    let n = 0;
-    for (const ls of this.map.values()) n += ls.length;
-    return n;
-  }
-}
 
 interface Fake {
   kind: string;
