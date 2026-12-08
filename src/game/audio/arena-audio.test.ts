@@ -41,10 +41,14 @@ describe('unlockOnFirstGesture', () => {
 
   it('the disposer removes the listeners if no gesture ever came, and is idempotent', () => {
     const target = fakeTarget();
+    const remove = vi.spyOn(target, 'removeEventListener');
     const off = unlockOnFirstGesture({ unlock: vi.fn() }, target);
+    expect(target.count()).toBe(3);
     off();
     off();
     expect(target.count()).toBe(0);
+    // Sets make a second removal harmless, so count the calls: the guard must stop the second pass.
+    expect(remove).toHaveBeenCalledTimes(3);
   });
 });
 
