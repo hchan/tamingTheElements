@@ -6,6 +6,7 @@ import '@ui/styles/online-screen.css';
 import '@ui/styles/online-ended.css';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
+import { ONLINE_LIVE_CLASS } from './online-arena';
 import { controlsFor, ONLINE_INTRO, type ControlId, type QuickState } from './online-quick-model';
 
 /**
@@ -143,8 +144,8 @@ export function createQuickView(h: QuickHandlers): QuickView {
       const on = controlsFor(state);
       for (const id of all) byControl(id).hidden = !on.includes(id);
       const live = state === 'playing';
-      if (live !== root.classList.contains('onlineLive')) setPanel(false);
-      root.classList.toggle('onlineLive', live);
+      if (live !== root.classList.contains(ONLINE_LIVE_CLASS)) setPanel(false);
+      root.classList.toggle(ONLINE_LIVE_CLASS, live);
       root.classList.toggle('onlineEnded', state === 'ended');
       menu.hidden = !live;
       intro.hidden = live; // the intro line would push the arena down in a match
@@ -162,7 +163,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
     say(text) {
       status.textContent = text;
       status.hidden = text === '' || !failBox.hidden; // an empty status line is a blank box; the alert already says its own text
-      if (text !== '' && root.classList.contains('onlineLive')) setPanel(true); // a message in a match (opponent gone, link lost) must not hide in the folded panel
+      if (text !== '' && root.classList.contains(ONLINE_LIVE_CLASS)) setPanel(true); // a message in a match (opponent gone, link lost) must not hide in the folded panel
     },
     fail(text) {
       failBox.textContent = text;
