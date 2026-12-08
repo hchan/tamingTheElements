@@ -45,6 +45,21 @@ export function withMergeLock<T>(o: GateLockOptions, cmd: string, fn: () => T): 
   }
 }
 
+/** True when a live merge holds the lock (owner pid alive and younger than the 4 h stale age). Read-only: never takes or reclaims the lock, never looks at process command lines (a `pgrep -f merge-queue` matches unrelated greps). */
+export function mergeLockBusy(o: GateLockOptions, now: number = Date.now(), isAlive: (pid: number) => boolean = pidAlive): boolean {
+  const h = lockHolder(o, MERGE_LOCK);
+  return h !== undefined && isAlive(h.pid) && now - h.startedAt <= (o.maxAgeMs ?? MERGE_LOCK_MAX_AGE_MS);
+}
+
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
 export async function withMergeLockAsync<T>(o: GateLockOptions, cmd: string, fn: () => Promise<T>): Promise<{ locked: false; value: T } | { locked: true; message: string }> {
   const opts = mergeLockOpts(o);
   mkdirSync(opts.root, { recursive: true });
