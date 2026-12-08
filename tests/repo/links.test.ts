@@ -12,9 +12,32 @@ function mdIn(dir: string): string[] {
         : [],
   );
 }
-const files = ['README.md', 'CONTRIBUTING.md', 'CLAUDE.md', ...mdIn('docs')];
+// .claude/agent-memory and ideas/{brainstorm,done,in-progress,epics} are left out (the ideas-links tests cover ideas).
+const skillMds = readdirSync(resolve(root, '.claude/skills'), { withFileTypes: true })
+  .filter((e) => e.isDirectory() && existsSync(resolve(root, `.claude/skills/${e.name}/SKILL.md`)))
+  .map((e) => `.claude/skills/${e.name}/SKILL.md`);
+const files = [
+  'README.md',
+  'CONTRIBUTING.md',
+  'CLAUDE.md',
+  'SECURITY.md',
+  'ideas/README.md',
+  ...mdIn('docs'),
+  ...mdIn('.claude/rules'),
+  ...mdIn('.claude/agents'),
+  ...skillMds,
+  ...mdIn('tools'),
+  ...mdIn('.github'),
+];
 
 const linkRe = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+
+describe('scanned file list', () => {
+  it('covers .claude and tools markdown', () => {
+    expect(files).toContain('.claude/rules/coordinator-loop.md');
+    expect(files).toContain('tools/assets/victory-warp/README.md');
+  });
+});
 
 describe('markdown links', () => {
   it.each(files)('%s: relative links resolve', (file) => {
@@ -100,7 +123,7 @@ function deadBacktickPaths(file: string, raw: string): string[] {
   const dead: string[] = [];
   for (const m of text.matchAll(pathRe)) {
     const p = m[1] ?? '';
-    if (/^\.claude\/[^/]*\.on$/.test(p) || deadAllowlist.has(`${file} ${p}`)) continue; // .on flags are gitignored
+    if (/^\.claude\/[^/]*\.(?:on|target)$/.test(p) || deadAllowlist.has(`${file} ${p}`)) continue; // .on and .target flags are gitignored
     const ok = p.startsWith('ideas/')
       ? ideaExists(p.split('/').pop() ?? '') || existsSync(resolve(root, p))
       : existsSync(resolve(root, p));
