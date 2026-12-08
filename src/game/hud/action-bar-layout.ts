@@ -4,9 +4,10 @@ import { ACTION_COMMAND } from '../input/key-map';
 import { actionKeyLabel, DEFAULT_BINDINGS, GAME_ACTIONS, type Bindings } from '../platform/input/bindings';
 import { mute } from '../fx/grim-fx';
 import type { SlotKind } from './action-bar-types';
+import { LOGICAL_HEIGHT } from '../boot/viewport';
 
 /** Phaser-free layout helpers of the action bar (split out of action-bar.ts, which re-exports them). */
-export const LOGICAL_HEIGHT = 720;
+export { LOGICAL_HEIGHT };
 export const ACTION_BAR_HEIGHT = 80;
 export const TOP_BORDER = 1;
 export const SLOT_BORDER = 2;
