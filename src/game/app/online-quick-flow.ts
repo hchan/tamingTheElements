@@ -7,7 +7,7 @@ import { destroyGame } from './game-handle';
 import { showRankRow } from './online-ladder';
 import { launchOnlineArena, type OnlineArena } from './online-arena';
 import {
-  checkMatch, endText, GATEWAY_NOTICE_TEXT, OPPONENT_AWAY_TEXT, OPPONENT_LEFT_TEXT, reconnectText, RESULT_DISAGREE_TEXT, waitText,
+  ARENA_START_FAIL_TEXT, checkMatch, endText, GATEWAY_NOTICE_TEXT, OPPONENT_AWAY_TEXT, OPPONENT_LEFT_TEXT, reconnectText, RESULT_DISAGREE_TEXT, waitText,
   type restStore, type QuickState,
 } from './online-quick-model';
 import type { QuickDeps } from './online-quick-deps';
@@ -63,7 +63,7 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
   h.set('playing', '');
   showRankRow(h.view?.root ?? document.body, null);
   h.view?.fail('');
-  const a = await launchOnlineArena(arenaOptions({
+  const opts = arenaOptions({
     node: h.view?.root ?? document.body,
     setup: s,
     slot: ok.slot,
@@ -93,7 +93,18 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
       if (st === 'forfeit') h.rank(g, m, sess.winner);
       if (applyArenaStatus({ st, sess, rep, matchId: m.matchId, view: h.view, set: h.set }).stopped) h.stoppedMatch = m.matchId;
     },
-  }));
+  });
+  let a: OnlineArena;
+  try {
+    a = await launchOnlineArena(opts);
+  } catch {
+    // The game chunk failed to load: without this the screen would sit on 'playing' with no message.
+    if (g !== h.gen || h.current !== m) return;
+    h.dropMatch();
+    h.view?.fail(ARENA_START_FAIL_TEXT);
+    h.set('failed', ARENA_START_FAIL_TEXT);
+    return;
+  }
   if (g !== h.gen || h.current !== m) {
     destroyGame(a.game, a.holder);
     return;
