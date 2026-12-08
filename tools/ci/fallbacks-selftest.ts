@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { FALLBACK_IDS, logFallback, readFallbacks, reportLines, type FallbackId } from './fallback-log';
 import { SUMMARY_FETCH, readStored, statusFile, status, tick, type Deps, type GateQueue } from './pc-gate';
 import { MIN_MS } from './time-units';
+import { repoRoot } from '../repo-root';
 
 export type Scenario = { id: FallbackId; fired: boolean; worked: boolean; logged: boolean; reported: boolean; detail: string };
 
@@ -83,7 +84,7 @@ export const allGood = (r: readonly Scenario[]): boolean => r.length === FALLBAC
 
 if (process.argv[1]?.endsWith('fallbacks-selftest.ts')) {
   const arg = process.argv.slice(2).find((a) => a !== '--');
-  const scratch = resolve(import.meta.dirname, '../..', '.scratch');
+  const scratch = resolve(repoRoot, '.scratch');
   mkdirSync(scratch, { recursive: true });
   const root = arg ? resolve(arg) : mkdtempSync(join(scratch, 'fallbacks-selftest-'));
   mkdirSync(root, { recursive: true });

@@ -7,6 +7,7 @@
  */
 import { SLOT_ENV } from './cpu-slot-release';
 import { currentPlatform } from './platform';
+import { sleep } from '../sleep';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
@@ -264,7 +265,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
     skipLoadWait: !loadWaitDefault(cmd, process.cwd(), env),
     loadTimeoutMs: Number(env['TTE_CPU_LOAD_TIMEOUT_MS'] ?? loadWaitMs(cmd, process.cwd(), env)),
-    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    sleep,
     log: (m) => process.stderr.write(m + '\n'),
     reclaimLog: (m) => reclaimLogger(root, m),
     cancel: env['TTE_CPU_SLOT_NO_CANCEL'] === '1' ? undefined : (await import('./cpu-slot-cancel')).makeCancelProbe(process.cwd(), env['TTE_CPU_SLOT_QUEUE'] === '1'),
