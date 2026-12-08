@@ -175,7 +175,7 @@ describe('main menu path', () => {
     delete (window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback;
     await boot();
     const loadCall = add.mock.calls.find(([t]) => t === 'load');
-    expect(loadCall).toBeDefined();
+    expect(loadCall?.[1]).toBeTypeOf('function');
     (loadCall?.[1] as () => void)();
     await vi.advanceTimersByTimeAsync(1100);
     vi.useRealTimers();

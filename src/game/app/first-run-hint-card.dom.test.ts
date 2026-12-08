@@ -154,7 +154,7 @@ describe('firstRunHint', () => {
     expect(text).toContain('press 9.');
     expect(text).toContain('Tag with 3 ');
     expect(text).toContain('press = to Cleanse');
-    for (const a of ['slot1', 'dash', 'guard', 'super', 'slot3', 'cleanse'] as const) expect(actionKeyLabel(DEFAULT_BINDINGS, a)).toBeDefined();
+    for (const a of ['slot1', 'dash', 'guard', 'super', 'slot3', 'cleanse'] as const) expect(actionKeyLabel(DEFAULT_BINDINGS, a)).toMatch(/\S/);
     expect(Object.values(labelsFromBindings(DEFAULT_BINDINGS))).toEqual(expect.arrayContaining(['7', '8', '9', '=']));
   });
 

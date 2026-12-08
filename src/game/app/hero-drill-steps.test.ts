@@ -53,9 +53,10 @@ describe('hero drill steps', () => {
         const box = s.id === 'attack' ? 0 : 1;
         expect(s.target, hero).toEqual({ kind: 'ability', which: box === 0 ? 'primary' : 'secondary' });
         const abilityId = snagSlot === box ? 'snag' : kit[box];
-        expect(abilityId, `${hero} box ${String(box)} in kit`).toBeTruthy();
+        if (snagSlot === box) expect(abilityId, hero).toBe('snag');
+        else expect(kit, `${hero} box ${String(box)} in kit`).toContain(abilityId);
         const lesson = snagSlot === box ? SNAG_LESSON : ABILITY_LESSONS.get(abilityId ?? '');
-        expect(lesson, `${hero} ${String(abilityId)} lesson`).toBeDefined();
+        expect(lesson, `${hero} ${String(abilityId)} lesson`).toMatchObject({ abilityId });
         expect(lesson?.abilityId, hero).toBe(abilityId);
         expect(s.prompt, hero).toBe(`${lesson?.line ?? ''} Try: ${lesson?.tip ?? ''}`);
         expect(s.title, hero).toBe(`Drill ${String(i + 1)}: ${snagSlot === box ? 'Snag' : titleCase(abilityId ?? '')}`);

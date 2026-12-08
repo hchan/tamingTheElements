@@ -76,7 +76,7 @@ describe('battle screen', () => {
     const launch = launchOf();
     expect(launch.recorder).toBeUndefined();
     expect(launch.tester).toBeUndefined();
-    expect(launch.enemy).toBeDefined();
+    expect(typeof launch.enemy?.observe).toBe('function');
     expect(launch.setup.seed).toBe(5);
     launch.onEnd?.(WIN);
     await flush();
@@ -92,7 +92,7 @@ describe('battle screen', () => {
     r.screens.loading(null).mount(r.host);
     await started();
     const launch = launchOf();
-    expect(launch.recorder).toBeDefined();
+    expect(typeof launch.recorder?.finish).toBe('function');
     if (launch.recorder) vi.spyOn(launch.recorder, 'finish').mockReturnValue(FAKE_REPLAY);
     launch.onEnd?.(WIN);
     await flush();

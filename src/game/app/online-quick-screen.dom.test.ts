@@ -327,7 +327,7 @@ describe('quick match screen', () => {
     expect(n.querySelector('.menuPage.onlineScreen')).not.toBeNull();
     const find = q(n, 'quickFind');
     expect(find.getAttribute('aria-label')).toBe('Find an opponent');
-    expect(find.dataset.sub).toBeTruthy();
+    expect(find.dataset.sub).toMatch(/\S/);
     const sub = n.querySelector(`#${find.getAttribute('aria-describedby') ?? 'none'}`);
     expect(sub?.textContent).toBe(find.dataset.sub);
     expect(find.classList.contains('onlinePrimary')).toBe(true);
