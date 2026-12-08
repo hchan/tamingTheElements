@@ -9,6 +9,7 @@ import { DISPLAY_NAME_ID, DISPLAY_NAME_MSG_CLASS } from './display-name-control'
 import { relayLink, welcomeFrame } from './lobby-link-testkit';
 import { click, frames, memoryStorage, q, rig } from './online-quick-kit';
 import { LOBBY_HOST_ID } from './online-lobby-view';
+import { QUICK_BACK_ID } from './online-quick-view';
 import type { TestWs } from '../../testing/net/fake-online-service';
 
 function lobbyDeps(): { deps: LobbyDeps; relay: FakeLobbyRelay; welcome: () => void } {
@@ -35,7 +36,7 @@ describe('quick match screen with the open games list', () => {
     const r = rig(lobbyDeps().deps);
     const n = r.mount();
     const list = q(n, 'lobby');
-    expect(list.nextElementSibling).toBe(q(n, 'quickBack'));
+    expect(list.nextElementSibling).toBe(q(n, QUICK_BACK_ID));
     expectTabWraps(n);
     r.unmounts.forEach((u) => { u(); });
   });
