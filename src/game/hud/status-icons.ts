@@ -1,6 +1,6 @@
 import { clamp01 } from '../views/pose-math';
 import type { Element, RenderView } from '@core/index';
-import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, StatusId, TRAP_PUDDLE_LINGER_TICKS, WEATHER_ELEMENTS, WEATHER_TICKS } from '@core/index';
+import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, StatusId, TICK_MS, TRAP_PUDDLE_LINGER_TICKS, WEATHER_ELEMENTS, WEATHER_TICKS } from '@core/index';
 import { buffColor, elapsedFraction, HOSTILE_STATUS } from './buffs';
 import { mainBar } from './bars';
 import { stunWord } from './stun-secs';
@@ -14,7 +14,7 @@ import { CC_DR_RESET_TICKS, type CcDrState } from './cc-dr-tracker';
  */
 
 /** Sim ticks per second (docs/DETERMINISM.md: a fixed 50 Hz step). */
-export const TICKS_PER_SEC = 50;
+export const TICKS_PER_SEC = 1000 / TICK_MS;
 export const CHIP_W = 96;
 const CHIP_H = 16;
 export const CHIP_GAP = 3;
