@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DIFFICULTY, newEmptyState } from '@core/menu-index';
 import { TOUCH_LAYOUT_KEY } from '../../game/platform/a11y/touch-layout';
+import { SAVE_KEY } from '../../game/platform/storage/save-store';
 import { applyUiScale, loadSave } from './settings';
 import { fakeStore, useSettingsHarness } from './settings-kit';
 
@@ -17,10 +18,10 @@ describe('applyUiScale / loadSave', () => {
 
   it('loadSave returns an empty state for missing or corrupt storage, and migrates a stored save', () => {
     expect(loadSave()).toEqual(newEmptyState());
-    localStorage.setItem('Taming the Elements', '{not json');
+    localStorage.setItem(SAVE_KEY, '{not json');
     expect(loadSave()).toEqual(newEmptyState());
     localStorage.setItem(
-      'Taming the Elements',
+      SAVE_KEY,
       JSON.stringify({ ...newEmptyState(), difficulty: DIFFICULTY.Hard }),
     );
     expect(loadSave().difficulty).toBe(DIFFICULTY.Hard);
