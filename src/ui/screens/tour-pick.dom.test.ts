@@ -63,7 +63,7 @@ describe('tourPickView', () => {
     expect(slotText(1)).toContain('Starter');
     expect(slotText(2)).toContain('Tag');
     expect(document.querySelectorAll('.heroTile')).toHaveLength(RACES.length);
-    expect(document.querySelector('.heroPanel .heroName')?.textContent).toBeTruthy();
+    expect(document.querySelector('.heroPanel .heroName')?.textContent).toBe('Sindarosa');
     expect(document.querySelectorAll('.heroAbility').length).toBeGreaterThan(0);
   });
 
