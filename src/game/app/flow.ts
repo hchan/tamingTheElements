@@ -42,6 +42,9 @@ export { slugOf, toCoreSetup, toOutcome, enemyAgent } from './flow-helpers';
 /** DOM id of the "Retry saving" button on the results screen. */
 export const RETRY_SAVE_ID = 'retrySave';
 
+/** DOM id of the story-mode cinematic mount node. */
+export const CINEMATIC_ID = 'cinematic';
+
 export interface FlowDeps {
   readonly store: SaveStore;
   readonly flags: UiFlags;
@@ -145,7 +148,7 @@ export class AppFlow {
       mount: (container) => {
         const mountNode = el('div');
         node = mountNode;
-        mountNode.id = 'cinematic';
+        mountNode.id = CINEMATIC_ID;
         container.append(mountNode);
         if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
           showWebglError(mountNode);
