@@ -1,10 +1,9 @@
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { main } from '../../tools/ci/run-ledger-verify';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+import { repoRoot as ROOT } from './helpers/repo-root';
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
 const scratch = mkdtempSync(join(ROOT, '.scratch/run-ledger-verify-'));
 afterAll(() => {

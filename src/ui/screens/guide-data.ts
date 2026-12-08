@@ -20,6 +20,7 @@ import {
   WEATHER_COOLDOWN_TICKS,
   WEATHER_PM,
 } from '@core/lazy-index';
+import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { COMMON_EFFECT, elementalEffect, secs } from '../../game/platform/ability-text';
 import type { Bindings, GameAction } from '../../game/platform/input/bindings';
 import { codeLabel } from '../../game/platform/input/bindings';
@@ -88,7 +89,7 @@ export function trapVariants(): readonly AbilityVariant[] {
 }
 
 /** Element of `TrapKind` 1..4. */
-const TRAP_ELEMENTS: readonly Element[] = ['fire', 'water', 'earth', 'air'];
+const TRAP_ELEMENTS: readonly Element[] = STAGE_ELEMENT_LIST;
 
 const keyOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' / ') || 'unbound';
 

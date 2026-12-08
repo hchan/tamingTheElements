@@ -1,13 +1,12 @@
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { diffLines, e2eLines, exemptShasFromRows, loadLedger, pcRows, readMode, type LedgerOk } from '../../tools/ci/nightly-push-source';
 import { validateStatus } from '../../tools/ci/nightly-status';
 import { appendRun, runsPath, type RunRow } from '../../tools/ci/run-ledger';
 import type { PcRun } from '../../tools/ci/pc-run';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+import { repoRoot as ROOT } from './helpers/repo-root';
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
 const scratch = mkdtempSync(join(ROOT, '.scratch/push-source-'));
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });

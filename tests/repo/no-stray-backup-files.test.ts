@@ -1,9 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // BSD `sed -i` leaves `<file>-E` backups and merges leave `.orig`/`.rej`; none may be tracked.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const STRAY = /(-E|\.orig|\.rej)$/;
 
 describe('no stray backup files', () => {

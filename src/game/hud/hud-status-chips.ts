@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { RenderView } from '@core/index';
 import { mute } from '../fx/grim-fx';
+import { TAU } from '../fx/tau';
 import { ROOT_ICON, STATUS_LOOKS, StatusTracker, chipBlink, chipFlash, chipPop } from '../fx/status-fx';
 import { crisp, phoneBoost } from '../boot/viewport';
 import { BUFF_SLOT, collectBuffs } from './buffs';
@@ -135,7 +136,7 @@ export class HudStatusChips {
         const cx = chip.x + chip.w - r - 4;
         const cy = chip.y + chip.h / 2;
         gfx.lineStyle(1, chip.color, 0.3).strokeCircle(cx, cy, r);
-        gfx.lineStyle(2, chip.color, shown ? 0.9 : 0.4).beginPath().arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * chip.remaining, false).strokePath();
+        gfx.lineStyle(2, chip.color, shown ? 0.9 : 0.4).beginPath().arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + TAU * chip.remaining, false).strokePath();
         gfx.lineStyle(1.5, chip.color, 0.95);
         for (let k = 0; k + 3 < icon.length; k += 2) gfx.lineBetween(cx + (icon[k] ?? 0) * r * 0.55, cy + (icon[k + 1] ?? 0) * r * 0.55, cx + (icon[k + 2] ?? 0) * r * 0.55, cy + (icon[k + 3] ?? 0) * r * 0.55);
       }

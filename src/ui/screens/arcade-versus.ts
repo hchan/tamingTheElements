@@ -1,5 +1,6 @@
 import { type CharacterId } from '@core/index';
 import { CHARACTERS } from '@core/menu-index';
+import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { el, jumpToFightChip, markMoreBelow } from '../dom';
 import { leadBackdrop } from './select-backdrop';
 import { heroLife, raceLabel, rosterView } from './roster-view';
@@ -182,7 +183,7 @@ function optionsStrip(o: PickViewOptions, refreshers: (() => void)[]): HTMLEleme
     return row;
   };
   const sizes = [{ value: '1', label: '1v1' }, { value: '2', label: '2v2 tag team' }, { value: '3', label: '3v3 tag team' }];
-  const arenas = ['fire', 'water', 'earth', 'air'].map((v) => ({ value: v, label: (v[0] ?? '').toUpperCase() + v.slice(1) }));
+  const arenas = STAGE_ELEMENT_LIST.map((v) => ({ value: v, label: (v[0] ?? '').toUpperCase() + v.slice(1) }));
   const strip = el('div', 'vsOptions');
   strip.id = 'arcadeOptsRow';
   strip.setAttribute('role', 'group');

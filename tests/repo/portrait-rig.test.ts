@@ -10,7 +10,7 @@ import { drawnBox, fitToBox, frameBox, setFrameBox, type BoxedImage } from '../.
 // QA metrics for the portrait rigs (ADR-0020, tools/assets/portrait-rig): every baked frame of every hero with a spec,
 // checked against the numbers in the plan (coverage, margin, steady feet, no halo, facing, painted detail kept).
 
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const SPEC_DIR = resolve(root, 'tools/assets/portrait-rig/spec');
 interface Spec {
   source: string;
