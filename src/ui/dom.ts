@@ -10,6 +10,20 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** Create an SVG element with attributes and optional text (textContent, never innerHTML). */
+export function svgEl(
+  tag: string,
+  attrs: Readonly<Record<string, string>>,
+  text?: string,
+): SVGElement {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
 /** A `menuButton`-styled `<button type="button">`; the id and click handler are optional. */
 export function menuButton(label: string, onClick?: () => void, id?: string): HTMLButtonElement {
   const b = el('button', 'menuButton', label);

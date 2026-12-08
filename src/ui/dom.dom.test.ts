@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { byId, el, ensureCss, markMoreBelow, menuButton } from './dom';
+import { byId, el, ensureCss, markMoreBelow, menuButton, svgEl } from './dom';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -23,6 +23,17 @@ describe('el', () => {
     const n = el('div', undefined, '<img src=x onerror=alert(1)>');
     expect(n.children).toHaveLength(0);
     expect(n.textContent).toBe('<img src=x onerror=alert(1)>');
+  });
+});
+
+describe('svgEl', () => {
+  it('creates a namespaced element with attributes and optional text', () => {
+    const t = svgEl('text', { x: '1', class: 'a' }, 'hi');
+    expect(t.namespaceURI).toBe('http://www.w3.org/2000/svg');
+    expect(t.getAttribute('x')).toBe('1');
+    expect(t.getAttribute('class')).toBe('a');
+    expect(t.textContent).toBe('hi');
+    expect(svgEl('g', {}).textContent).toBe('');
   });
 });
 
