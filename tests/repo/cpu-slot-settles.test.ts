@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
 
@@ -9,7 +9,7 @@ import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
  * Node exits 13 when the main promise is only waiting on an unref'd handle or a never-evaluated module; every path here must
  * exit with the child's code or the documented fallback/cancel code, never 13. Locks live under the worktree .scratch/.
  */
-const ROOT = resolve(__dirname, '../..');
+import { repoRoot as ROOT } from './helpers/repo-root';
 const SCRATCH = join(ROOT, '.scratch', 'cpu-slot-settles');
 mkdirSync(SCRATCH, { recursive: true });
 const base = mkdtempSync(join(SCRATCH, 'run-'));

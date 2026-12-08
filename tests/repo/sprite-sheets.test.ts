@@ -19,7 +19,7 @@ import {
   type SheetsManifest,
 } from '../../src/game/assets/sheet-spec';
 
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const solid = (w: number, h: number, rgba: [number, number, number, number]): Uint8Array => {
   const data = new Uint8Array(w * h * 4);
   for (let i = 0; i < w * h; i++) data.set(rgba, i * 4);
