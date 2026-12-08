@@ -38,8 +38,10 @@ export interface Bar {
   readonly mirror?: boolean;
 }
 
+/** The HUD's horizontal centre (640 px). */
+export const CENTRE_X = LOGICAL_WIDTH / 2;
 /** A side's block: team 0 on the left half of the 1280 px HUD, team 1 on the right. */
-export const teamX = (team: number): number => team * (LOGICAL_WIDTH / 2);
+export const teamX = (team: number): number => team * CENTRE_X;
 /** The slim HUD's bars (`slim-hud.ts` `slimBar` and `chipBar`; a test pins the numbers). */
 export const mainBarOf = (team: number): Bar => ({ minX: team === 0 ? 120 : 700, maxX: team === 0 ? 580 : 1160, y: 20, line: 16, ...(team === 0 ? {} : { mirror: true }) });
 const BENCH_BAR_W = 60;
@@ -256,7 +258,7 @@ export const CALL_TOP_MIN = 144;
  * Where the call text (centre) goes: over the drawn head (`headX`, `headY` = top of the head in HUD px), never under the top
  * bar and chips, kept clear of the `avoid` rects (the combo readouts) by sliding towards the screen centre (`centreX`, the HUD frame's centre; wider than 1280 on a wide view).
  */
-export function placeCall(headX: number, headY: number, halfW: number, h: number, avoid: readonly { x: number; y: number; w: number; h: number }[], out: { x: number; y: number }, centreX = 640): { x: number; y: number } {
+export function placeCall(headX: number, headY: number, halfW: number, h: number, avoid: readonly { x: number; y: number; w: number; h: number }[], out: { x: number; y: number }, centreX = CENTRE_X): { x: number; y: number } {
   const y = Math.max(CALL_TOP_MIN, headY - CALL_HEAD_GAP);
   let x = headX;
   for (const r of avoid) {
