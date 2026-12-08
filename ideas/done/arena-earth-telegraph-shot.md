@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no
 size: S
@@ -20,3 +20,7 @@ In `arcade-floor-contrast-shots.spec.ts`, after the `super` shot, add an `earth`
 ## Test
 
 The spec is the test: it fails if no trap is laid (`traps()` empty) and attaches the two new shots for the art-director review. Long gate (visual, no `@smoke`); run with `pnpm e2e -- tests/e2e/arcade-floor-contrast-shots.spec.ts`.
+
+## Result (2026-12-02)
+
+Earth-only branch added (trap arming and armed shots, asserts a trap is laid). Verdict on the sand floor: the armed trap decal is a small tan spike disc and reads weakly against the sand; the teal crystal and the red foe ring read clearly. Shots: trap-arming-earth.png, trap-armed-earth.png. Follow-up: a stronger trap decal outline on earth.
