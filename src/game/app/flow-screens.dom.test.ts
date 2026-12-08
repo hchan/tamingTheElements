@@ -171,4 +171,30 @@ describe('cinematic screens', () => {
     const loaded = await r.store.load();
     expect(loaded.ok && loaded.value.garrison.length).toBeGreaterThan(0);
   });
+  it('new game shows the error and stays put when the save fails', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await rig();
+    vi.spyOn(r.store, 'save').mockResolvedValue({ ok: false, error: { kind: 'storage', message: 'quota' } });
+    r.screens.newGame(null).mount(r.host);
+    await flush();
+    (m.createGame.mock.calls[0]?.[2] as { onEnd: () => void }).onEnd();
+    await flush();
+    expect(r.navigate).not.toHaveBeenCalledWith('garrison');
+    expect(r.host.textContent).toContain('quota');
+  });
+
+  it('new game does not navigate when unmounted before the save resolves', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await rig();
+    let done: (v: Awaited<ReturnType<typeof r.store.save>>) => void = () => undefined;
+    vi.spyOn(r.store, 'save').mockReturnValue(new Promise((res) => { done = res; }));
+    const s = r.screens.newGame(null);
+    s.mount(r.host);
+    await flush();
+    (m.createGame.mock.calls[0]?.[2] as { onEnd: () => void }).onEnd();
+    s.unmount();
+    done({ ok: false, error: { kind: 'storage', message: 'late' } });
+    await flush();
+    expect(r.navigate).not.toHaveBeenCalledWith('garrison');
+  });
 });
