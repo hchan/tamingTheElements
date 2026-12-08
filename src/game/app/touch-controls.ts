@@ -1,8 +1,12 @@
 import { el } from '@ui/dom';
-import { ALL_ABILITIES, CHARACTERS, GUARD_MAX, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, WEATHER_CHARGE_FULL, WEATHER_RANGED_KINDS, heroStyleOf, type CharacterId, type RenderView } from '@core/index';
+import { ALL_ABILITIES, CHARACTERS, GUARD_MAX, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, TICK_MS, WEATHER_CHARGE_FULL, WEATHER_RANGED_KINDS, heroStyleOf, type CharacterId, type RenderView } from '@core/index';
 import { touchHaptic } from '../platform/a11y/touch-layout';
 import { actionKeyLabel, getBindings } from '../platform/input/bindings';
 import { cleanseClockOf } from '../hud/cleanse-clock';
+
+const TICKS_PER_SEC = 1000 / TICK_MS;
+/** Cooldown text: whole seconds left, rounded up. */
+const cdText = (left: number): string => `${String(Math.ceil(left / TICKS_PER_SEC))}s`;
 
 /** Shared on-screen touch controls of the Arcade battle (Arcade Versus and the World Tour fight); DOM only, no Phaser. */
 
@@ -56,14 +60,14 @@ export function touchStatus(label: TouchLabel, view: RenderView): string {
     const bar = view.actionBar(0);
     if (!bar) return '';
     const left = Math.max(0, bar.swapReadyTick - bar.tick);
-    return left === 0 ? 'ready' : `${String(Math.ceil(left / 50))}s`;
+    return left === 0 ? 'ready' : cdText(left);
   }
   if (label === 'Dash' || label === 'Guard' || label === 'Charge') {
     const id = ar?.active(0) ?? -1;
     if (ar === undefined || id < 0) return '';
     if (label === 'Guard') return ar.guarding(id) ? 'guarding' : fill(ar.guard(id), GUARD_MAX);
     const left = label === 'Dash' ? ar.dashIn(id) : ar.chargeIn(id);
-    return left < 0 ? '' : left === 0 ? 'ready' : `${String(Math.ceil(left / 50))}s`;
+    return left < 0 ? '' : left === 0 ? 'ready' : cdText(left);
   }
   if (label === 'Element') {
     // 'on' while the buff runs, then seconds left or 'ready' (short: the square never overflows); '' for a hero with none.
@@ -71,14 +75,14 @@ export function touchStatus(label: TouchLabel, view: RenderView): string {
     const e = bar?.elemental;
     if (!bar || !e) return '';
     const left = Math.max(0, e.readyTick - bar.tick);
-    return bar.tick < e.activeUntil ? 'on' : left > 0 ? `${String(Math.ceil(left / 50))}s` : 'ready';
+    return bar.tick < e.activeUntil ? 'on' : left > 0 ? cdText(left) : 'ready';
   }
   if (label === 'Cleanse') {
     const bar = view.actionBar(0);
     const id = ar?.active(0) ?? -1;
     if (!bar || id < 0) return '';
     const left = cleanseClockOf(view).leftIn(id, bar.tick);
-    return left > 0 ? `${String(Math.ceil(left / 50))}s` : 'ready';
+    return left > 0 ? cdText(left) : 'ready';
   }
   if (label === 'Run') {
     // 'on' while the run lasts, then seconds left or 'ready' (short: the square never overflows).
@@ -86,13 +90,13 @@ export function touchStatus(label: TouchLabel, view: RenderView): string {
     const r = bar?.run;
     if (!bar || !r) return '';
     const left = Math.max(0, r.readyTick - bar.tick);
-    return bar.tick < r.activeUntil ? 'on' : left > 0 ? `${String(Math.ceil(left / 50))}s` : 'ready';
+    return bar.tick < r.activeUntil ? 'on' : left > 0 ? cdText(left) : 'ready';
   }
   // Trap
   const t = view.actionBar(0)?.trap;
   if (!t) return '';
   const left = Math.max(0, t.readyTick - (view.actionBar(0)?.tick ?? 0));
-  return left > 0 ? `${String(Math.ceil(left / 50))}s` : t.count >= t.max ? 'full' : 'ready';
+  return left > 0 ? cdText(left) : t.count >= t.max ? 'full' : 'ready';
 }
 
 function fill(v: number, full: number): string {
