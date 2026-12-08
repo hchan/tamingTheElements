@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { mountTagView, tagState, type TagFighters } from '../hud/tag-view';
+import { BAND_KEY } from '../hud/banner-lanes';
 import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
 import { mute } from './grim-fx';
 import { createWeatherParticles } from './weather-particles-view';
@@ -128,7 +129,7 @@ export function mountWeatherView(
     if (!p) return;
     const clock = now();
     // The super banner's high band covers the badge, chip and called line: hide them while it runs (alpha, so the draw caches hold).
-    const a = weatherAlpha(hud.registry.get('tte.band') === true, (tagState(arena)?.call ?? '') !== '');
+    const a = weatherAlpha(hud.registry.get(BAND_KEY) === true, (tagState(arena)?.call ?? '') !== '');
     drawn.alpha = a;
     for (const o of [p.badge, p.label, p.call]) o.setAlpha(a);
     const ar = view.arcade();

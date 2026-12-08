@@ -7,6 +7,7 @@ import { DOLLY_MAX, DROP_K } from '../views/pose-depth';
 import { viewBox } from './arena-pan';
 import { punchAnchor } from './arena-camera';
 import { ELEMENT_COLORS } from './element-colors';
+import { BAND_KEY } from '../hud/banner-lanes';
 import { setCutBand } from '../hud/cut-numbers';
 import { PUNCH_ZOOM, titleAlpha, type SuperFrame } from './super-cinematic';
 import {
@@ -217,6 +218,6 @@ export function showBand(scene: Phaser.Scene, parts: RunnerParts, portraitOn: bo
     parts.portrait.setVisible(false);
     parts.glow.setVisible(false);
   }
-  scene.registry.set('tte.band', bandHidesWeather(bandY, bandK));
+  scene.registry.set(BAND_KEY, bandHidesWeather(bandY, bandK));
   setCutBand(scene.registry, { top: bandY - bandExt(bandK), bottom: bandY + bandExt(bandK) });
 }
