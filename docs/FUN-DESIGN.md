@@ -244,6 +244,16 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
   recovery and casts at once; the dash cooldown is unchanged.
 - Classic keeps the instant walk. Probe: `pnpm exec tsx tools/sim/move-probe.ts`.
 
+### 2.3b Hero push-apart (sim, SIM_VERSION 126)
+
+- Arcade only (QA r3: heroes stacked on one spot in melee). At the end of the `movement` slot, when the two fighters' boxes
+  overlap (touching edges do not count), each slides `min(PUSH_APART_PX, ceil(overlap / 2))` px (`PUSH_APART_PX` 2) away
+  from the other along the axis with the smaller overlap (`pushApart` in `push-apart.ts`). Two fighters stacked 10 px
+  apart separate by 4 px a tick.
+- Equal centres: team 0 goes left or up, team 1 right or down. A fighter held by the arena wall or by a rock (`rockStop`,
+  earth stage) does not move and passes its share to the other. Skipped while either fighter dashes or charges. No event.
+- Classic keeps stacked heroes (bit-identical).
+
 ### 2.4 Combo counter and damage scaling (sim)
 
 - A hit on a victim with `stunUntil > gameTick` raises the attacker team's `comboHits`; any other hit resets it to 1.
