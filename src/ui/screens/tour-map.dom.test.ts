@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
+import { LOC } from './tour-testkit';
 import { elementGlyph, mapLayout, mapSummary, tourMapView } from './tour-map';
 
-const LOC = ['fire', 'earth', 'water', 'air', 'fire', 'earth', 'water', 'air', 'void'];
 
 describe('tourMapView', () => {
   const pins = mapLayout(LOC, 3, false);
