@@ -3,6 +3,7 @@ import { el } from '@ui/dom';
 import type { Screen } from '@ui/screens/screen';
 import { showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
+import { mmss } from '../platform/text';
 import type { ReplayStore } from '../platform/storage/replay-store';
 import { teardown } from '../platform/test-hook';
 import type { PlaybackControls, PlaybackStatus } from '../scenes/launch';
@@ -24,8 +25,7 @@ const REPLAY_TICKS_PER_SECOND = 1000 / TICK_MS;
 
 /** m:ss for a tick count at the sim tick rate (whole seconds, rounded down). */
 export function formatReplayClock(tick: number): string {
-  const secs = Math.floor(Math.max(0, tick) / REPLAY_TICKS_PER_SECOND);
-  return `${String(Math.floor(secs / 60))}:${String(secs % 60).padStart(2, '0')}`;
+  return mmss(Math.floor(Math.max(0, tick) / REPLAY_TICKS_PER_SECOND));
 }
 
 export function describeStatus(s: PlaybackStatus): string {
