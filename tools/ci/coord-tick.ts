@@ -110,6 +110,11 @@ export const staleFixSummaryOf = (nextOut: string): string | undefined => {
   const fix = lines.find((l) => /^fix: corepack pnpm -s idea:move /.test(l));
   return n && fix ? `stale-ideas: ${n} (${fix})` : undefined;
 };
+/** `stale-ideas-move: N (run: tsx tools/ci/idea-move-stale.ts in a worktree)`: the tick runs in the main checkout, which must not be written, so it only names the mover (idea-move-stale.ts); undefined when N is 0. */
+export const staleMoveLineOf = (nextOut: string): string | undefined => {
+  const n = /^stale-ideas (\d+):/.exec(staleIdeasOf(nextOut) ?? '')?.[1];
+  return n && n !== '0' ? `stale-ideas-move: ${n} (run: tsx tools/ci/idea-move-stale.ts in a worktree)` : undefined;
+};
 const HELD_RE = /^held-done \d+:/;
 /** The `held-done N: <slug> (<branch>), ...` line `pool:check --next` prints after the stale-ideas line, if any. */
 export const heldDoneOf = (nextOut: string): string | undefined => nextOut.split('\n').map((l) => l.trim()).find((l) => HELD_RE.test(l));
@@ -177,7 +182,7 @@ export function tick(deps: TickDeps): string[] {
   ];
   const starved = starvedLine(next.out);
   const agents = deps.agentBranches ? agentBranchLines(deps.agentBranches()) : [];
-  return [...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(staleFixSummaryOf(next.out) ? [staleFixSummaryOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...details];
+  return [...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(staleFixSummaryOf(next.out) ? [staleFixSummaryOf(next.out) as string] : []), ...(staleMoveLineOf(next.out) ? [staleMoveLineOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...details];
 }
 
 function shell(cmd: string): StepResult {
