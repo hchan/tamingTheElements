@@ -307,7 +307,7 @@ export function mountIdleAuraView(
   if (view.arcade()) {
     void import('./own-element-view').then((m) => {
       st.ownState = m.ownElementState;
-    });
+    }, () => undefined); // cosmetic: a failed chunk leaves ownState unset
   }
   // Pre-bound visitors (no closures in the per-frame loop).
   const onStatus = (s: { id: number }): void => {
