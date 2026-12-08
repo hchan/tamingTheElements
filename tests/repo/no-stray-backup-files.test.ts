@@ -10,4 +10,9 @@ describe('no stray backup files', () => {
     const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
     expect(tracked.filter((f) => STRAY.test(f))).toEqual([]);
   });
+
+  it('has no tracked *.tmp file under src', () => {
+    const tracked = execFileSync('git', ['ls-files', 'src'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+    expect(tracked.filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  });
 });
