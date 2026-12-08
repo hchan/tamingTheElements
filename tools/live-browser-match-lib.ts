@@ -84,6 +84,12 @@ export function tickLine(name: string, now: NetSample, prev: NetSample, dtMs: nu
 /** Animation frames per second, one decimal; 0 when no time has passed. */
 export const framesPerSec = (frames: number, ms: number): number => (ms > 0 ? Math.round((frames * 10000) / ms) / 10 : 0);
 
+/** The two end lines describe one outcome from both sides. */
+export function mirrored(x: string, y: string): boolean {
+  if (x.includes('draw')) return y.includes('draw');
+  return x.includes('You won') ? y.includes('opponent won') : y.includes('You won');
+}
+
 export interface FpsVerdict { readonly slow: boolean; readonly lines: string[]; readonly message: string }
 
 /** fps per page, and whether either is under `minFps`: the sim runs at most 5 ticks per frame, so such a page cannot hold 50 ticks/s and the relay times it out. */
