@@ -96,6 +96,14 @@ function wrapTabInside(root: HTMLElement): void {
   });
 }
 
+function actionButton(id: string, cls: string, text: string, onClick: () => void): HTMLButtonElement {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  b.id = id;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
 export function createLobbyView(h: LobbyHandlers): LobbyView {
   const root = el('section', 'onlineLobby');
   root.id = 'lobby';
@@ -107,16 +115,10 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
   note.setAttribute('role', 'status');
   const list = el('ul', 'onlineLobbyList');
   list.id = 'lobbyList';
-  const hostBtn = el('button', 'menuButton onlineBig', 'Host a game');
-  hostBtn.type = 'button';
-  hostBtn.id = 'lobbyHost';
-  hostBtn.addEventListener('click', h.host);
+  const hostBtn = actionButton('lobbyHost', 'menuButton onlineBig', 'Host a game', h.host);
   const mine = el('p', 'onlineChip');
   mine.id = 'lobbyMine';
-  const cancelBtn = el('button', 'menuButton onlineBig onlineQuiet', 'Cancel my game');
-  cancelBtn.type = 'button';
-  cancelBtn.id = 'lobbyCancel';
-  cancelBtn.addEventListener('click', h.cancel);
+  const cancelBtn = actionButton('lobbyCancel', 'menuButton onlineBig onlineQuiet', 'Cancel my game', h.cancel);
   const code = el('p', 'onlineLobbyCode');
   code.id = 'lobbyCode';
   root.append(heading, note, mine, code, hostBtn, cancelBtn, list);
