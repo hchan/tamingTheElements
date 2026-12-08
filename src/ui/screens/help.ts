@@ -41,7 +41,7 @@ export const HELP_LINKS: readonly HelpLink[] = [
 ];
 
 /** Small label above the page-link chips, so they read as a second group apart from the Jump to chips. */
-export const HELP_MORE_LABEL = 'More help';
+const HELP_MORE_LABEL = 'More help';
 
 /** One plain line under the heading: what is here and how to read it. */
 export const HELP_INTRO = 'How to fight, the keys and the arena, one short idea at a time. Open a section to read it.';
@@ -101,7 +101,7 @@ export function helpScreen(): Screen {
 }
 
 /** In-page jump targets. Buttons, not `#id` anchors: the hash router owns location.hash, so an anchor would leave the page. */
-export const HELP_SECTIONS: readonly { readonly label: string; readonly id: string }[] = [
+const HELP_SECTIONS: readonly { readonly label: string; readonly id: string }[] = [
   { label: 'How to fight', id: 'helpLessonsHeading' },
   { label: 'Controls', id: 'helpControlsHeading' },
   { label: 'Choosing your heroes', id: 'helpPickerHeading' },
