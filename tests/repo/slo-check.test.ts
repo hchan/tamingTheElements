@@ -50,6 +50,11 @@ describe('slo-check main exit codes', () => {
     expect(status().findings.find((f) => f.stage === 'detect')?.level).toBe('breach');
   });
   it('31 breach: drill', () => { expect(run('--drill')).toBe(31); });
+  it('a missing or non-numeric --diagnose-exit value is unknown (22), never ok', () => {
+    for (const argv of [['--diagnose-exit'], ['--diagnose-exit', 'abc'], ['--diagnose-exit', '--json'], ['--diagnose-exit', '256'], ['--diagnose-exit', '-1'], ['--diagnose-exit', '1.5']]) {
+      expect(run(...argv), argv.join(' ')).toBe(30);
+    }
+  });
   it('30 warn: diagnose exit 22 (unknown, as a timeout reports) is never ok', () => { expect(run('--diagnose-exit', '22')).toBe(30); });
   it('push stage is warn or worse when node_modules/.bin/tsx is missing (never fails open)', () => {
     expect(run()).toBeGreaterThanOrEqual(30);
