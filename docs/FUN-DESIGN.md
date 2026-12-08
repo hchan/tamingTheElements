@@ -1331,7 +1331,7 @@ are unchanged by construction. Phaser `timeScale` is never used for gameplay tim
 | Trails (fixes V10; built in WP 17) | projectiles, `dashed` | 3 afterimages at alpha 0.5/0.3/0.15 and an additive glow on projectiles | 60 | No afterimages; glow kept for readability |
 | Clash burst | `clash` | Two-colour ring, winner element on top | 30 | Static ring |
 | Announcer text | round events | Large centred text, 600 ms scale-in | 50 | No scale-in; live-region lines always |
-| Audio punch layers | strength events | Existing `damage` cue plus a synthesized low thump (WebAudio oscillator, 60 ms, gain by strength), plus or minus 5% pitch from the cosmetic RNG; parry "ping"; music duck on super and KO (`DUCK_MS`) | 90 | Every audio cue has a visual counterpart; mute (Ctrl-M) covers all layers |
+| Audio punch layers | strength events | Existing `damage` cue plus a synthesized low thump (WebAudio oscillator, 60 ms, gain by strength), plus or minus 5% pitch from the cosmetic RNG; parry "ping"; music duck on super and KO (`SUPER_DUCK_MS` 800 ms, `KO_DUCK_MS` 600 ms) | 90 | Every audio cue has a visual counterpart; mute (Ctrl-M) covers all layers |
 | Character motion (view only, no art) | idle, `cast`, `tagIn` | `pose-anim.ts` pure triangle-wave helpers inside the pose layer (2.16 step 1): idle bob (1.2 px, 1.8 s, fades with walking), 5 px cast lunge towards the facing on top of the squash-and-stretch, tag-in pop (up to 1.14x) on top of the slide; hurt tilt and flash and hit-stop jitter unchanged | 40, none | Off: `breathe` and `applyPose` are not reached for the bob and lunge, and a tag-in only fades |
 | Ability VFX (view only, WP-ability-vfx) | `superStarted`, `chargeStarted`, a projectile first seen, a projectile gone | `pose-vfx.ts` (pooled additive motes, 80, plus one glow per character; in the pose-layer chunk) with `pose-vfx-math.ts` (per-element table, LCG, glow envelope): a super's wind-up is a swelling element glow with motes converging on the caster through the hit-stop freeze (the VFX clock ignores `frozen`, only a real pause stops it), ending in a ring and radial burst; every cast gets a 150 ms release flare (the sim fires on the press tick, so a regular cast has no wind-up to show: the flare is the anticipation stand-in); projectile trails and the impact burst differ per element (fire rising embers, water sagging droplets, earth heavy falling chunks, air thin fast streaks, void inward-pulled motes); a projectile's element is its nearest same-team caster's; Arcade only | 330, pool of 80 | No particles or trails: each effect is one static glow fading in 150 ms |
 | Input feedback | own command | A 1-frame press flash on the action-bar slot even when the action is buffered | 20 | Kept |
@@ -1370,7 +1370,7 @@ the 390x844 phone canvas), placed under the fighters unless the caster is in tha
 and a camera punch-in to 1.15 about the caster over 100 ms and back over 200 ms (sized for the 16-tick freeze since
 SIM_VERSION 58). Reduced motion: no slide (the band fades
 in) and no punch-in; dim, band, name and element stay. The `superStarted` sound cue (`whoosh`) ducks the music for
-`DUCK_MS`. Input: the **Super (Arcade)** binding (plain X; Shift-X stays the tester cheat) and pad RT (`ARCADE_PAD`; Classic
+`SUPER_DUCK_MS` (800 ms, the 40-tick freeze). Input: the **Super (Arcade)** binding (plain X; Shift-X stays the tester cheat) and pad RT (`ARCADE_PAD`; Classic
 keeps RT as the fourth swap) send `Cmd.super` only when the `KeyboardAgent` runs an Arcade match. The band of the super's
 hitboxes is not drawn yet (its hits show as sparks); the race names come with WPs 21 and 22.
 
@@ -1469,7 +1469,7 @@ arpeggio, falling Rain drops, a Sandstorm hiss, a Gale gust, a low Eclipse drone
 `roundEnded` and `matchEnded` stingers (the match one lower after a loss or draw, over the sound map's victory or death
 sample). Silent on purpose, each with its reason in `SILENT` and a coverage test over every Arcade event kind:
 `hitStop`, `comboEnded`, `meterLevel`, `superEnded`, `timeOver` (its `roundEnded` comes on the same tick), `recovered`
-and `weatherEnded`. On a `ko` the music bus is cut to 0 for 300 ms, then ducked to the end of `DUCK_MS` (600 ms). The
+and `weatherEnded`. On a `ko` the music bus is cut to 0 for 300 ms, then ducked to the end of `KO_DUCK_MS` (600 ms). The
 layers wrap the battle `AudioManager`'s `consume` (so they hear each live tick once, after the sound map), play at half
 level into its `sfx` bus (bus volume, master and Ctrl-M mute apply; reduced motion does not silence them), stay silent
 before the first gesture unlocks audio, while muted and while the tab is hidden, and keep at most 10 synth voices (one per
