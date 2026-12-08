@@ -4,20 +4,13 @@ import { el } from '@ui/dom';
 import { ARCADE_SNAG_SLOT } from '@core/index';
 import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { leadAbilityNames } from './lead-names';
+import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT } from '../platform/battle-window-events';
 import { actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
+
+export { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT };
 
 /** First-run battle hint: a short, dismissible card shown in the first battle only (flag kept in localStorage, never the save). */
 
-/** Fired on `window` when a round ends (K.O. or time over): the card leaves at once instead of covering the result. */
-export const ROUND_OVER_EVENT = 'tte:round-over';
-/** Fired on `window` when a super cut-in starts: the card leaves at once (quickly, not on the slow fade) so it never sits on the cut-in band. */
-export const SUPER_CUT_EVENT = 'tte:super-cut';
-/** Fired on `window` when a tag call starts (from the tag view): the card leaves at once so it never sits on the action bar mid-swap. */
-export const TAG_CALL_EVENT = 'tte:tag-call';
-/** Fired on `window` once the FIGHT! banner has run out (tick based, from the round view): the card may then appear. */
-export const FIGHT_OVER_EVENT = 'tte:fight-over';
-/** Fired on `window` 125 fight ticks (2.5 s) after FIGHT_OVER_EVENT, from the round view: the card fades on fight time, not wall clock. */
-export const FIGHT_SETTLED_EVENT = 'tte:fight-settled';
 /** The faded card is removed from the DOM after this long (past the 1.5 s CSS fade), so no invisible Got it stays tappable. */
 export const FIRST_RUN_REMOVE_MS = 1600;
 export const FIRST_RUN_KEY = 'tte.firstRunHint';
