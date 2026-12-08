@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { Cmd } from '@core/index';
-import { INPUT_BUTTONS, createInputDisplay, describeCommand, pushLiveCmd, recentRuns, rleTicks } from './input-display';
+import { INPUT_BUTTONS, INPUT_DISPLAY_LABEL, createInputDisplay, describeCommand, pushLiveCmd, recentRuns, rleTicks } from './input-display';
 
 describe('pushLiveCmd and rleTicks', () => {
   it('extends the last run on a repeat and pushes a pair for a new command', () => {
@@ -79,7 +79,7 @@ describe('createInputDisplay', () => {
   it('is a labelled group with a list per player', () => {
     const d = createInputDisplay();
     expect(d.root.getAttribute('role')).toBe('group');
-    expect(d.root.getAttribute('aria-label')).toBe('Input display');
+    expect(d.root.getAttribute('aria-label')).toBe(INPUT_DISPLAY_LABEL);
     expect(d.root.querySelectorAll('ol[aria-label]')).toHaveLength(2);
   });
 
