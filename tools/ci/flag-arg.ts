@@ -13,3 +13,9 @@ export function flagValue(argv: readonly string[], name: string): string | undef
   const eq = argv.find((a) => a.startsWith(prefix));
   return eq === undefined ? undefined : eq.slice(prefix.length);
 }
+
+/** Integer value of `name` in `argv`: only plain decimal digits count (`1e1`, `0x10`, ` 5`, empty give NaN); NaN when absent. */
+export function intFlagValue(argv: readonly string[], name: string): number {
+  const v = flagValue(argv, name);
+  return v !== undefined && /^\d+$/.test(v) ? Number(v) : NaN;
+}
