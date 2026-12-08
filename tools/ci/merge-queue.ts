@@ -101,7 +101,7 @@ export function parseArgs(argv: readonly string[]): Args | undefined {
     else if (a === '--timeout') timeoutSec = Number(argv[++i]);
     else pos.push(a);
   }
-  if (pos.length !== 2 || !Number.isFinite(timeoutSec)) return undefined;
+  if (pos.length !== 2 || !(Number.isFinite(timeoutSec) && timeoutSec > 0)) return undefined;
   return { branch: pos[0] as string, subject: pos[1] as string, cleanup, keepWorktree, timeoutSec, fix, allowStale };
 }
 
