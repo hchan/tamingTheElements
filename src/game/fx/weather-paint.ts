@@ -76,7 +76,6 @@ export interface Box {
   h: number;
 }
 
-export const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 
 /** A Hud text in the grim serif style, hidden until used. */
 function weatherText(hud: Phaser.Scene, px: number, stroke: number): Phaser.GameObjects.Text {
