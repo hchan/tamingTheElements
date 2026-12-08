@@ -1,12 +1,13 @@
 import { el } from '@ui/dom';
-import { ALL_ABILITIES, CHARACTERS, GUARD_MAX, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, TICK_MS, WEATHER_CHARGE_FULL, WEATHER_RANGED_KINDS, heroStyleOf, type CharacterId, type RenderView } from '@core/index';
+import { ALL_ABILITIES, CHARACTERS, GUARD_MAX, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, WEATHER_CHARGE_FULL, WEATHER_RANGED_KINDS, heroStyleOf, type CharacterId, type RenderView } from '@core/index';
 import { touchHaptic } from '../platform/a11y/touch-layout';
 import { actionKeyLabel, getBindings } from '../platform/input/bindings';
 import { cleanseClockOf } from '../hud/cleanse-clock';
+import { fillPercent } from '../hud/meter-math';
+import { ceilSecs } from '../hud/stun-secs';
 
-const TICKS_PER_SEC = 1000 / TICK_MS;
 /** Cooldown text: whole seconds left, rounded up. */
-const cdText = (left: number): string => `${String(Math.ceil(left / TICKS_PER_SEC))}s`;
+const cdText = (left: number): string => `${String(ceilSecs(left))}s`;
 
 /** Shared on-screen touch controls of the Arcade battle (Arcade Versus and the World Tour fight); DOM only, no Phaser. */
 
@@ -100,7 +101,7 @@ export function touchStatus(label: TouchLabel, view: RenderView): string {
 }
 
 function fill(v: number, full: number): string {
-  return v >= full ? 'ready' : `${String(Math.floor((Math.min(v, full) * 100) / full))}%`;
+  return v >= full ? 'ready' : `${String(fillPercent(v, full))}%`;
 }
 
 /** Writes a button's text, one left-aligned line each: the key (the icon is CSS, before it), the name, then the state when there is one. */
