@@ -1,3 +1,4 @@
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 import { fitInBox } from '../fx/super-fit';
 import { BENCH_SPRITE, HUD_WIDTH, benchBar, sideOffset, type BarGeometry } from './bars';
 
@@ -63,8 +64,8 @@ export function barGrain(g: Pick<BarGeometry, 'y' | 'line'>, segs: readonly (rea
 
 /** The low-life edge grain: `count` dark flecks in a 1280x720 frame (integer hash, still), pushed toward the screen edge. */
 export function edgeGrainFlecks(count = 2600): Fleck[] {
-  const W = 1280;
-  const H = 720;
+  const W = LOGICAL_WIDTH;
+  const H = LOGICAL_HEIGHT;
   const out: Fleck[] = [];
   for (let i = 0; i < count; i++) {
     const hx = Math.imul(i + 1, 2654435761) >>> 0;
