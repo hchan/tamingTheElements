@@ -11,7 +11,7 @@ import {
   type TrainingPanelState,
 } from './training-panel-model';
 import { comboText, type ComboReadout } from './training-combo';
-import { el } from '../../ui/dom';
+import { el } from '@ui/dom';
 
 export interface TrainingPanelHandle {
   readonly root: HTMLElement;
