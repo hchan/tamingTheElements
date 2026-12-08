@@ -56,6 +56,8 @@ function fakeScene(preloaded: string[] = []) {
     cameras: { main: { worldView: { x: 0, y: 0, width: 1280, height: 720 } } },
     load: {
       once: (name: string, fn: Fn) => void loader.once(name, fn),
+      on: (name: string, fn: Fn) => void loader.on(name, fn),
+      off: (name: string, fn: Fn) => void loader.off(name, fn),
       image: (key: string, url: string) => void requested.push({ key, url }),
       isLoading: () => loading,
       start: () => { starts++; loading = true; },
@@ -82,6 +84,8 @@ function fakeScene(preloaded: string[] = []) {
     scene, events, images, requested,
     get starts() { return starts; },
     /** The loader finishing `key`: the texture now exists and the one-shot callback fires. */
+    fail: (key: string) => { loading = false; loader.emit('loaderror', { key }); },
+    loaderListeners: (name: string) => loader.listeners(name),
     finish: (key: string) => { have.add(key); loading = false; loader.emit(`filecomplete-image-${key}`); },
   };
 }
@@ -199,4 +203,34 @@ describe('showCutin lifecycle', () => {
       expect(t.s.events.listeners('update')).toBe(1);
     });
   }
+});
+
+describe('showCutin load failure', () => {
+  it('a failed load is not refetched and leaves no listeners', () => {
+    const t = setup();
+    t.show('nykra', 100);
+    expect(t.s.requested).toHaveLength(1);
+    t.s.fail(cutinKey('nykra'));
+    t.show('nykra', 100);
+    t.show('nykra', 100);
+    expect(t.s.requested).toHaveLength(1);
+    expect(t.s.loaderListeners(`filecomplete-image-${cutinKey('nykra')}`)).toBe(0);
+    expect(t.s.loaderListeners('loaderror')).toBe(0);
+  });
+
+  it('a second call while the load is pending adds no second listener or request', () => {
+    const t = setup();
+    t.show('nykra', 100);
+    t.show('nykra', 100);
+    expect(t.s.requested).toHaveLength(1);
+    expect(t.s.loaderListeners(`filecomplete-image-${cutinKey('nykra')}`)).toBe(1);
+  });
+
+  it('shutdown removes pending listeners', () => {
+    const t = setup();
+    t.show('nykra', 100);
+    t.s.events.emit('shutdown');
+    expect(t.s.loaderListeners(`filecomplete-image-${cutinKey('nykra')}`)).toBe(0);
+    expect(t.s.loaderListeners('loaderror')).toBe(0);
+  });
 });
