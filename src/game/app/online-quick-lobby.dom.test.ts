@@ -5,6 +5,7 @@ import { expectTabWraps } from '@ui/tab-wrap-kit';
 import { FakeLobbyRelay } from '../net/ws/fake-lobby-relay';
 import { PROTOCOL_VERSION } from '../net/ws/online-client';
 import type { LobbyDeps } from './online-lobby';
+import { relayLink, welcomeFrame } from './lobby-link-testkit';
 import { click, frames, memoryStorage, q, rig } from './online-quick-kit';
 import type { TestWs } from '../../testing/net/fake-online-service';
 
@@ -12,18 +13,16 @@ function lobbyDeps(): { deps: LobbyDeps; relay: FakeLobbyRelay; welcome: () => v
   const clock = { t: 10_000 };
   const relay = new FakeLobbyRelay({ now: () => clock.t, lobby: true });
   const conn = relay.connect();
-  let listener: ((b: Uint8Array) => void) | undefined;
-  let seen = 0;
-  const flush = (): void => { while (seen < conn.sent.length) listener?.(conn.sent[seen++] as Uint8Array); };
+  const { link, deliver } = relayLink(conn);
   const deps: LobbyDeps = {
-    link: { send: (f) => { conn.send(f); flush(); }, onFrame: (fn) => { listener = fn; return () => { listener = undefined; }; } },
+    link,
     cfg: { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 },
     now: () => clock.t,
     after: () => () => undefined,
     name: () => 'Wren',
     element: () => 1,
   };
-  const welcome = (): void => { listener?.(Uint8Array.of(0x02, PROTOCOL_VERSION, 0, 0, 0, 1, 0, relay.caps, 0)); };
+  const welcome = (): void => { deliver(welcomeFrame(relay.caps)); };
   return { deps, relay, welcome };
 }
 

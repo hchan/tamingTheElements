@@ -5,10 +5,9 @@ import { FakeLobbyRelay, type FakeLobbyConnection } from '../net/ws/fake-lobby-r
 import { nameBytes } from '../net/ws/lobby-protocol';
 import { encodeRoomOpen } from '../net/ws/lobby-protocol';
 import { PROTOCOL_VERSION } from '../net/ws/online-client';
-import { mountLobby, LOBBY_TICK_MS, type LobbyLink, type MountedLobby } from './online-lobby';
+import { mountLobby, LOBBY_TICK_MS, type MountedLobby } from './online-lobby';
+import { relayLink, welcomeFrame } from './lobby-link-testkit';
 import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from './forbidden-words-testkit';
-
-const welcome = (caps: number): Uint8Array => Uint8Array.of(0x02, PROTOCOL_VERSION, 0, 0, 0, 1, 0, caps, 0);
 
 interface Rig { relay: FakeLobbyRelay; conn: FakeLobbyConnection; clock: { t: number }; lobby: MountedLobby; root: HTMLElement; tick: () => void; matches: number[] }
 
@@ -21,13 +20,7 @@ function rig(o: { lobby?: boolean; seed?: string[]; welcomeVer?: boolean } = {})
     if (f) other.send(f);
   }
   const conn = relay.connect();
-  let listener: ((b: Uint8Array) => void) | undefined;
-  let seen = 0;
-  const flush = (): void => { while (seen < conn.sent.length) listener?.(conn.sent[seen++] as Uint8Array); };
-  const link: LobbyLink = {
-    send: (f) => { conn.send(f); flush(); },
-    onFrame: (fn) => { listener = fn; return () => { listener = undefined; }; },
-  };
+  const { link, deliver, flush } = relayLink(conn);
   const timers: Array<() => void> = [];
   const root = document.createElement('div');
   document.body.append(root);
@@ -38,7 +31,7 @@ function rig(o: { lobby?: boolean; seed?: string[]; welcomeVer?: boolean } = {})
     name: () => 'Wren', element: () => 1, onMatch: (m) => matches.push(m.matchId),
   });
   const tick = (): void => { clock.t += LOBBY_TICK_MS; timers.splice(0).forEach((f) => { f(); }); flush(); };
-  listener?.(welcome(relay.caps));
+  deliver(welcomeFrame(relay.caps));
   tick();
   return { relay, conn, clock, lobby, root, tick, matches };
 }
