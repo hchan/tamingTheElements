@@ -32,13 +32,14 @@ const FADE_OUT_TICKS = 12;
 const SLIDE_PX = 14;
 const HOLD = Number.MAX_SAFE_INTEGER;
 
+const BONE = '#ece2c8';
+
 /** Desaturated per tone: ash gold, dried blood, plain ash. */
 const ACCENT: Readonly<Record<Tone, { hex: number; css: string }>> = {
   win: { hex: 0xc9a455, css: '#f2dc93' },
   lose: { hex: 0x8c4237, css: '#ee9484' },
-  draw: { hex: 0x9a9588, css: '#ece2c8' },
+  draw: { hex: 0x9a9588, css: BONE },
 };
-const BONE = '#ece2c8';
 
 export interface ResultState {
   readonly visible: boolean;
