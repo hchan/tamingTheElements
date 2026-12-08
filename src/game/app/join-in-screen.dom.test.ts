@@ -31,6 +31,15 @@ describe('join-in screen', () => {
     off();
     expect(host.querySelector(`#${JOIN_IN_ID}`)).toBeNull();
   });
+  it('draws the prompt on the shared hint plate (plate, bone text, outline)', () => {
+    const host = document.createElement('div');
+    const off = mountJoinIn(host, [DEFAULT_PICK.player], (h) => h, vi.fn());
+    const css = host.querySelector<HTMLElement>('#joinIn')?.style.cssText ?? '';
+    expect(css).toContain('background');
+    expect(css).toContain('text-shadow');
+    expect(css).not.toMatch(/(^|;\s*)color:\s*(#fff|white|rgb\(255, 255, 255\))/);
+    off();
+  });
   it('sits below the round timer band, not over it', () => {
     const host = document.createElement('div');
     const off = mountJoinIn(host, [DEFAULT_PICK.player], (h) => h, vi.fn());
