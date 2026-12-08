@@ -218,11 +218,6 @@
   font-family: monospace;
   font-size: 0.85em;
 }
-.heroSlotLabel {
-  display: block;
-  font-size: max(14px, 0.7em);
-  opacity: 0.8;
-}
 .heroStage {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
