@@ -46,10 +46,7 @@ import { expectTabWraps } from '@ui/tab-wrap-kit';
 import { keysHint } from './arcade-keys-hint';
 import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
 import { arcadeVersusScreen, mountArcade, unmountArcade, type ArcadeVersusDeps } from './arcade-versus';
-
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
-};
+import { flush } from './flow-kit';
 
 let host: HTMLElement;
 let navigate: ReturnType<typeof vi.fn<(route: string) => void>>;
