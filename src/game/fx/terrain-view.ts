@@ -5,7 +5,8 @@ import type { Announcement } from '../a11y/announcer';
 import {
   addSpark, chipProbe, createHeroFinder, createSparkPool, destroyParts, drawBackdrops, drawSparks, hasVoidFighter, heroBadge, layoutChanged, makeTerrainParts, mountLayers, scanEvents, type EventClocks,
 } from './terrain-view-frame';
-import { LABEL_COLOR, hex, icon } from './terrain-chip-icons';
+import { hex } from './color-css';
+import { LABEL_COLOR, icon } from './terrain-chip-icons';
 import { createChipArrays, placeChipsIn, type ChipArrays } from './terrain-view-chips';
 import { drawBadgeArt, drawFloorArt, paintChip, type TerrainParts } from './terrain-view-draw';
 import { mountFloorLight } from './floor-light';

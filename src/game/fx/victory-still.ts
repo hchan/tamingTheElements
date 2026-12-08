@@ -1,5 +1,6 @@
 import { getPrefs } from '../platform/a11y/prefs';
 import { CHARACTERS, characterId, type Element } from '@core/index';
+import { hex } from './color-css';
 import { cutinFlagOn, heroReleased } from './cutin-gate';
 import { ELEMENT_COLORS } from './element-colors';
 import { RESULT_STILL_SIZE } from './ko-still';
@@ -51,11 +52,10 @@ export function flashElementOf(hero: string): Element {
   return CHARACTERS.find((c) => c.id === id)?.element ?? 'void';
 }
 
-const css = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 
 /** Keyframes for the winner portrait: a brief glow in the hero's element colour (ELEMENT_COLORS) that fades while the card pops to POP_SCALE and settles. */
 export function victoryFlashFrames(element: Element = 'void'): Keyframe[] {
-  const c = css(ELEMENT_COLORS[element]);
+  const c = hex(ELEMENT_COLORS[element]);
   return [
     { transform: 'scale(1)', filter: `brightness(1.9) drop-shadow(0 0 18px ${c})`, offset: 0 },
     { transform: `scale(${String(POP_SCALE)})`, filter: `brightness(1.35) drop-shadow(0 0 12px ${c})`, offset: 0.35 },
