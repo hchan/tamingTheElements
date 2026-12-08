@@ -1,5 +1,5 @@
 // Nightly fix loop, failure extraction, the headless claude call, prompt and per-round triage. Pure move out of nightly-fix-logic.ts (which re-exports it); no git, clock or claude here (the one fs read is the optional claude-env file).
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { redact } from './redact';
 import type { TestRef } from './nightly-status';
 import { specPath } from './nightly-fix-logic-paths';
@@ -114,13 +114,39 @@ export function claudeEnv(env: Readonly<Record<string, string | undefined>>, rea
 
 /** Cheap auth check before round 1 (one turn, no tools beyond Read). */
 export const PREFLIGHT_ARGS: readonly string[] = ['-p', 'reply ok', '--max-turns', '3', '--no-session-persistence', '--restricted', '--safe-mode', '--tools', 'Read'];
-/** '' when the preflight passed, else the blocker text with the first 160 chars of the (redacted, path-scrubbed) output. */
-export function preflightBlocker(r: { code: number; stdout: string; stderr: string; timedOut?: boolean | undefined }): string {
+/** What the claude-env file gave the child, as names and booleans only (never a value or a path). */
+export interface ClaudeEnvDiagnosis {
+  keys: readonly string[];
+  azureConfigDirSet: boolean;
+  azureConfigDirExists?: boolean | undefined;
+}
+export function claudeEnvDiagnosis(
+  env: Readonly<Record<string, string | undefined>>,
+  read?: (p: string) => string,
+  exists: (p: string) => boolean = (p) => existsSync(p),
+): ClaudeEnvDiagnosis {
+  const file = readClaudeEnvFile(env, read);
+  const dir = file['AZURE_CONFIG_DIR'];
+  return { keys: Object.keys(file).sort(), azureConfigDirSet: dir !== undefined, azureConfigDirExists: dir === undefined ? undefined : exists(dir) };
+}
+const diagnosisSuffix = (d: ClaudeEnvDiagnosis): string =>
+  ` [claude-env keys: ${d.keys.join(', ') || 'none'}; AZURE_CONFIG_DIR: ${d.azureConfigDirSet ? `set, dir exists: ${d.azureConfigDirExists ? 'yes' : 'no'}` : 'not set'}]`;
+/** azureADTokenProvider errors: the head plus the LAST credential-error clause (the one naming the real cause), about 300 chars. */
+function azureClause(flat: string): string {
+  const clauses = flat.match(/\b(?:CredentialUnavailableError|AuthenticationRequiredError|AuthenticationRequired)\b.*?(?=\b(?:CredentialUnavailableError|AuthenticationRequiredError)\b|$)/g);
+  const last = clauses?.[clauses.length - 1];
+  if (!last || flat.length <= 160) return flat.slice(0, 160);
+  return `${flat.slice(0, 110)} ... ${last.slice(0, 185)}`;
+}
+/** '' when the preflight passed, else the blocker text with the first 160 chars of the (redacted, path-scrubbed) output (azureADTokenProvider errors keep their last credential clause, cap about 300) and, when given, the claude-env diagnosis. */
+export function preflightBlocker(r: { code: number; stdout: string; stderr: string; timedOut?: boolean | undefined }, diagnosis?: ClaudeEnvDiagnosis): string {
   const text = `${r.stdout}\n${r.stderr}`;
   if (r.code === 0 && !r.timedOut && /\bok\b/i.test(r.stdout)) return '';
   // The CLI reached the model and spent its turns: it is logged in (a login failure never gets that far).
   if (!r.timedOut && /Reached max turns/i.test(text) && !/not logged in|\/login/i.test(text)) return '';
-  return `claude not authenticated in the nightly env (see ~/.config/tte/claude-env): ${scrub(text.replace(/\s+/g, ' ').trim()).slice(0, 160)}`;
+  const flat = scrub(text.replace(/\s+/g, ' ').trim());
+  const shown = /azureADTokenProvider/.test(flat) ? azureClause(flat) : flat.slice(0, 160);
+  return `claude not authenticated in the nightly env (see ~/.config/tte/claude-env): ${shown}${diagnosis ? diagnosisSuffix(diagnosis) : ''}`;
 }
 
 // ---- a failed claude call explains itself ----
