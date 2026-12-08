@@ -1,4 +1,5 @@
 import { effectiveGameSpeed, readGameSpeed } from '../platform/game-speed-setting';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 
 /** Fixed 50 Hz step driver: accumulates real time and runs whole ticks; the clock is injected. */
 export const STEP_MS = 20;
@@ -135,13 +136,7 @@ export class FixedStepDriver {
 
 /** The saved Settings game speed for a battle starting now (1 online and in replays). */
 export function battleSpeed(online: boolean, replay: boolean): number {
-  let store: Storage | undefined;
-  try {
-    store = window.localStorage;
-  } catch {
-    store = undefined;
-  }
-  return effectiveGameSpeed(readGameSpeed(store), { online, replay });
+  return effectiveGameSpeed(readGameSpeed(safeLocalStorage()), { online, replay });
 }
 
 /** Auto-pauses while the document is hidden; returns an unsubscribe function. */
