@@ -3,6 +3,7 @@ import { arcadePlayfield, type RenderView } from '@core/index';
 import { createArenaAudio, type ArenaAudio } from '../audio/arena-audio';
 import type { AudioContextLike } from '../audio/audio-manager';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { counted } from '../platform/test-hook';
 import { Backdrop } from '../views/backdrop';
 import { createStageAmbient, type StageAmbient } from '../fx/stage-ambient-view';
@@ -35,7 +36,7 @@ export function createSceneAudio(scene: Phaser.Scene): ArenaAudio | undefined {
     ctx: mgr.context,
     buffer: (id): unknown => scene.cache.audio.get(`snd:${id}`) as unknown,
     gestures: counted(window),
-    storage: window.localStorage,
+    storage: safeLocalStorage(),
   });
 }
 

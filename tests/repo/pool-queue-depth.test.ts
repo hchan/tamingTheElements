@@ -97,7 +97,8 @@ describe('Stop hook queue-depth spawn', () => {
   it('is bounded by an alarm so a hung tsx cannot stall the hook', () => {
     const hook = readFileSync(resolve(__dirname, '../../.claude/hooks/stop-agent-pool.sh'), 'utf8');
     const line = hook.split('\n').find((l) => l.includes('pool-queue-depth.ts --want')) ?? '';
-    expect(line).toMatch(/perl -e 'alarm \d+; exec @ARGV'/);
+    expect(line).toMatch(/\btl node_modules\/\.bin\/tsx/);
+    expect(hook).toMatch(/^tl\(\) \{.*perl -e 'alarm shift; exec @ARGV'/m);
   });
   it('the alarm wrapper kills a hanging command', () => {
     const t0 = Date.now();
