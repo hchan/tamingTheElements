@@ -91,11 +91,16 @@ async function submit(c: Ctx, f: Flags): Promise<number> {
   return f.wait ? await wait(c, { ...f, pos: [id] }) : 0;
 }
 
+/** Milliseconds from an env string: digits only, else the default (NaN would spin the poll or never end the outage budget). */
+function digitsMs(raw: string | undefined, dflt: number): number {
+  return raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : dflt;
+}
+
 async function wait(c: Ctx, f: Flags): Promise<number> {
   const id = needId(f.pos[0]);
-  const poll = Number(c.env['TTE_JOBS_POLL_MS'] ?? 5000);
+  const poll = digitsMs(c.env['TTE_JOBS_POLL_MS'], 5000);
   let offset = 0;
-  const budget = Number(c.env['TTE_JOBS_UNREACHABLE_MS'] ?? 15 * 60_000); // outage budget: covers a Mac wake and a PC reboot
+  const budget = digitsMs(c.env['TTE_JOBS_UNREACHABLE_MS'], 15 * 60_000); // outage budget: covers a Mac wake and a PC reboot
   let downSince = 0;
   for (;;) {
     let r: Reply;

@@ -1,6 +1,6 @@
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CtlError, ownerId, parseArgs, run, UsageError } from '../../tools/gpu-queue/jobs';
 
 // End to end through the real ctl.py: fake ssh runs the remote command locally in a temp HOME, fake pueue/nvidia-smi stand in for the PC.
@@ -279,6 +279,19 @@ describe('gpu CLI against the fake PC', () => {
     expect(r.code).toBe(94);
     expect(Date.now() - t0).toBeGreaterThanOrEqual(150);
   });
+
+  it.each(['abc', '', '12x', '-5'])('wait with non-numeric TTE_JOBS_UNREACHABLE_MS %j uses the default 15 min budget and gives up', async (bad) => {
+    await setup();
+    const real = Date.now.bind(Date);
+    let skew = 0;
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => (skew += 6 * 60_000) + real()); // each read jumps 6 min
+    try {
+      const r = await gpu(['wait', 'job-1'], { FAKE_SSH_DOWN: '1', TTE_JOBS_UNREACHABLE_MS: bad });
+      expect(r.code).toBe(94);
+    } finally {
+      spy.mockRestore();
+    }
+  }, 5000);
 
   it('sends the token on stdin, never in the command line', async () => {
     await setup();
