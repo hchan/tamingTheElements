@@ -1,7 +1,31 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { Cmd } from '@core/index';
-import { INPUT_BUTTONS, createInputDisplay, describeCommand, recentRuns } from './input-display';
+import { INPUT_BUTTONS, createInputDisplay, describeCommand, pushLiveCmd, recentRuns, rleTicks } from './input-display';
+
+describe('pushLiveCmd and rleTicks', () => {
+  it('extends the last run on a repeat and pushes a pair for a new command', () => {
+    const rle: number[] = [];
+    pushLiveCmd(rle, 8);
+    pushLiveCmd(rle, 8);
+    expect(rle).toEqual([8, 2]);
+    pushLiveCmd(rle, 4);
+    expect(rle).toEqual([8, 2, 4, 1]);
+  });
+
+  it('drops the oldest pair once over the run cap', () => {
+    const rle: number[] = [];
+    for (let c = 1; c <= 3; c++) pushLiveCmd(rle, c, 2);
+    expect(rle).toEqual([2, 1, 3, 1]);
+    pushLiveCmd(rle, 3, 2);
+    expect(rle).toEqual([2, 1, 3, 2]);
+  });
+
+  it('sums the counts of [cmd, count, ...] pairs', () => {
+    expect(rleTicks([5, 2, 0, 3])).toBe(5);
+    expect(rleTicks([])).toBe(0);
+  });
+});
 
 describe('describeCommand', () => {
   it('shows no input as a dot', () => {
