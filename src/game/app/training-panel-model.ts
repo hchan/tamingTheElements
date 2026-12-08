@@ -1,5 +1,8 @@
+import { TICK_MS } from '@core/menu-index';
 import { DUMMY_MODES, type DummyMode } from './training-dummy';
 import type { GhostChoice as ReplayChoice } from './training-ghost-pick';
+
+const TICKS_PER_SEC = 1000 / TICK_MS;
 
 /** The practice options the panel edits. Pure data: wiring to the sim and the menu lives elsewhere. */
 export interface TrainingPanelState {
@@ -235,7 +238,7 @@ export function clipSlotText(slot: ClipSlot): string {
     case 'recording':
       return 'Dummy clip: recording...';
     case 'ready':
-      return `Dummy clip: ${String(slot.ticks)}f (${(slot.ticks / 50).toFixed(1)}s)`;
+      return `Dummy clip: ${String(slot.ticks)}f (${(slot.ticks / TICKS_PER_SEC).toFixed(1)}s)`;
   }
 }
 
