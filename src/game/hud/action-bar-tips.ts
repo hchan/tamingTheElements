@@ -1,22 +1,22 @@
-import { Cmd, RUN_AWAY_DESCRIPTION, RUN_AWAY_NAME, RUN_TOWARDS_DESCRIPTION, RUN_TOWARDS_NAME, TICK_MS } from '@core/index';
+import { Cmd, RUN_AWAY_DESCRIPTION, RUN_AWAY_NAME, RUN_TOWARDS_DESCRIPTION, RUN_TOWARDS_NAME } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { COMMON_EFFECT, HERO_EFFECT, elementalEffect, elementalTitle } from '../platform/ability-text';
 import { abilityNameOfSprite, trapNameOfElement, trapTextOfElement } from './kit-names';
 import { SNAG_SPRITE, type ActionSlot } from './action-bar-types';
+import { ceilSecs } from './stun-secs';
 
-const TICKS_PER_SEC = 1000 / TICK_MS;
 const ELEMENT_BY_KIND = ['void', 'fire', 'water', 'earth', 'air'] as const;
 
 /** The Trap slot's words (never colour alone): whole seconds left while cooling, else the live count, or "full" at the cap. */
 export function trapNote(tick: number, t: { readyTick: number; count: number; max: number }, name = 'Trap'): string {
-  if (tick < t.readyTick) return `${name} ${String(Math.ceil((t.readyTick - tick) / TICKS_PER_SEC))}s`;
+  if (tick < t.readyTick) return `${name} ${String(ceilSecs(t.readyTick - tick))}s`;
   return t.count >= t.max ? `${name} full` : `${name} ${String(t.count)}/${String(t.max)}`;
 }
 
 /** The elemental slot's words (never colour alone): "<Name> on" while its buff runs, whole seconds left while cooling, else the name. */
 export function elementalNote(tick: number, e: { name: string; readyTick: number; activeUntil: number }): string {
   if (tick < e.activeUntil) return `${e.name} on`;
-  if (tick < e.readyTick) return `${e.name} ${String(Math.ceil((e.readyTick - tick) / TICKS_PER_SEC))}s`;
+  if (tick < e.readyTick) return `${e.name} ${String(ceilSecs(e.readyTick - tick))}s`;
   return e.name;
 }
 
