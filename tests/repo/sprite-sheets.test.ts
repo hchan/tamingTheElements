@@ -231,7 +231,7 @@ describe('committed sheet outputs', () => {
       // big-frame portrait rigs (ADR-0020) pack into the larger hero limit
       const max = (s.frame ?? FRAME) > FRAME ? ATLAS_MAX_HERO : m.spec.maxSize;
       expect(Math.max(img.width, img.height), s.sprite).toBeLessThanOrEqual(max);
-      expect(s.license, s.sprite).toBeTruthy();
+      expect(s.license?.trim().length, s.sprite).toBeGreaterThan(0);
     }
     expect(m.spec.maxSize).toBe(ATLAS_MAX);
     expect(existsSync(resolve(root, 'public/assets/img/sheets'))).toBe(m.sheets.some((s) => s.rows.length > 0));
