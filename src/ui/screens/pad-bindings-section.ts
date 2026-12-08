@@ -12,6 +12,7 @@ import {
   setPadOverrides,
   type PadOverrides,
 } from '../../game/platform/input/pad-bindings';
+import { percentWords } from '../../game/platform/text';
 import { el } from '../dom';
 import { bindingTable } from './binding-table';
 
@@ -47,8 +48,6 @@ function buildTable(): { table: HTMLElement; body: HTMLElement } {
 }
 
 /** The stick-deadzone slider, its help text and its reset button; announces the reset through `status`. */
-const percentText = (v: number): string => `${String(Math.round(v * 100))} percent`;
-
 function deadzoneBox(status: HTMLElement): HTMLElement {
   const dzLabel = el('label', 'settingsOption', 'Stick deadzone: ');
   const dz = el('input');
@@ -60,7 +59,7 @@ function deadzoneBox(status: HTMLElement): HTMLElement {
   const dzText = el('span');
   const showDz = (v: number): void => {
     dz.value = String(v);
-    const pct = percentText(v);
+    const pct = percentWords(v * 100);
     dz.setAttribute('aria-valuetext', pct);
     dzText.textContent = ` ${pct}`;
   };
@@ -82,7 +81,7 @@ function deadzoneBox(status: HTMLElement): HTMLElement {
   dzReset.addEventListener('click', () => {
     setPadDeadzone(PAD_DEADZONE_DEFAULT, true);
     showDz(getPadDeadzone());
-    status.textContent = `Stick deadzone reset to ${percentText(PAD_DEADZONE_DEFAULT)}.`;
+    status.textContent = `Stick deadzone reset to ${percentWords(PAD_DEADZONE_DEFAULT * 100)}.`;
   });
   dzLabel.append(dz, dzText);
   const dzBox = el('div');
