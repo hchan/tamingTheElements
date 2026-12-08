@@ -4,7 +4,7 @@ import {
   BUSY_TEXT, CHECKING_TEXT, CONNECTION_LOST_TEXT, endText, GATEWAY_NOTICE_TEXT, GENERIC_TEXT, IDLE_TEXT, MATCHED_TEXT, netStatusText,
   ONLINE_INTRO, ONLINE_LINE_MAX, OPPONENT_AWAY_TEXT, rejectText, RESULT_DISAGREE_TEXT, UPDATE_TEXT, WAITING_PICK_TEXT,
 } from './online-quick-model';
-import { createQuickView } from './online-quick-view';
+import { createQuickView, QUICK_STATUS_ID } from './online-quick-view';
 import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from '@ui/forbidden-words-testkit';
 
 const noop = (): void => undefined;
@@ -51,7 +51,7 @@ describe('Online screen copy and Back link', () => {
   it('shows one paragraph before the Find button, not an extra idle line', () => {
     const v = view();
     v.say(IDLE_TEXT);
-    const status = v.root.querySelector<HTMLElement>('#quickStatus');
+    const status = v.root.querySelector<HTMLElement>(`#${QUICK_STATUS_ID}`);
     expect(IDLE_TEXT).toBe('');
     expect(status?.hidden).toBe(true);
     v.say('Connecting...');
