@@ -39,7 +39,7 @@ export const ARCADE_FULL_PARAMS = { ...ARCADE_PARAMS, roster: 'full' } as const;
 export type BalanceParams = typeof FULL_PARAMS | typeof ARCADE_PARAMS | typeof ARCADE_2V2_PARAMS | typeof ARCADE_FULL_PARAMS;
 
 /** A race may move by at most this much (absolute, 0.05 = 5 percentage points) before the compare fails. */
-export const DEFAULT_TOLERANCE = 0.05;
+const DEFAULT_TOLERANCE = 0.05;
 
 export const BASELINE_PATH = 'tests/fixtures/balance/baseline.json';
 export const ARCADE_BASELINE_PATH = 'tests/fixtures/balance/arcade-baseline.json';
@@ -59,7 +59,7 @@ export interface BalanceReport {
   readonly styleSummary?: StyleSummary;
 }
 
-export function toReport(t: TournamentSummary, params: BalanceParams = FULL_PARAMS): BalanceReport {
+function toReport(t: TournamentSummary, params: BalanceParams = FULL_PARAMS): BalanceReport {
   const winRates = Object.fromEntries(
     [...t.ranking].sort((x, y) => x.race.localeCompare(y.race)).map((r) => [r.race, r.winRate]),
   );

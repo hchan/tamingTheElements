@@ -4,7 +4,7 @@
 import { Cmd } from '../../src/core/sim/commands';
 
 /** The bits wallHoldStep skips (dash, guard, super, charge, trap), in a fixed order. */
-export const WALL_HOLD_BYPASS_BITS = [
+const WALL_HOLD_BYPASS_BITS = [
   ['dash', Cmd.dash],
   ['guard', Cmd.guard],
   ['super', Cmd.super],
