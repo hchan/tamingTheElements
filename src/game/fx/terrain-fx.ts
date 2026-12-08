@@ -25,8 +25,6 @@ export const PATCH_WORDS = ['FIRE x2', 'WATER +HP', 'ROCK', 'AIR x2'] as const;
 export const BUFF_WORDS = ['FIRE x2', 'HEAL', 'ROCK PASS', 'AIR x2'] as const;
 /** Patch colour per stage: fire orange, water blue, earth tan, air pale cyan. */
 export const PATCH_COLORS = [0xff7a1a, 0x3aa0ff, 0xc89650, 0xc8f0ff] as const;
-/** A darker colour of the same family for pattern strokes. */
-export const PATCH_DARK = [0x8f2a00, 0x0b3f7a, 0x4a3016, 0x4a7f95] as const;
 
 /** The telegraph of a stage swap and the fade-in of the new layout, in view ticks (the sim's TERRAIN_TELEGRAPH_TICKS). */
 export const SWAP_TICKS = 30;
