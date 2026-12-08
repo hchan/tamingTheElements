@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   LINK_FAIR_RTT_MS,
+  LINK_FAIR_STALL_SHARE,
   LINK_POOR_RTT_MS,
+  LINK_POOR_STALL_SHARE,
   STALL_MIN_UPDATES,
   linkLine,
   linkQuality,
@@ -28,6 +30,16 @@ describe('link quality words', () => {
   it('the stall-rate floor starts at exactly STALL_MIN_UPDATES', () => {
     expect(linkQuality(30, { updates: STALL_MIN_UPDATES - 1, stalls: 25 })).toBe('good');
     expect(linkQuality(30, { updates: STALL_MIN_UPDATES, stalls: 25 })).toBe('poor');
+  });
+
+  it('the stall share grades at exactly LINK_FAIR_STALL_SHARE and LINK_POOR_STALL_SHARE', () => {
+    const updates = 1000;
+    const fair = Math.round(updates * LINK_FAIR_STALL_SHARE);
+    const poor = Math.round(updates * LINK_POOR_STALL_SHARE);
+    expect(linkQuality(30, { updates, stalls: fair })).toBe('fair');
+    expect(linkQuality(30, { updates, stalls: fair - 1 })).toBe('good');
+    expect(linkQuality(30, { updates, stalls: poor })).toBe('poor');
+    expect(linkQuality(30, { updates, stalls: poor - 1 })).toBe('fair');
   });
 
   it('the line has words and a rounded number, and a placeholder before the first pong', () => {
