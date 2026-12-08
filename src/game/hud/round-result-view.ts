@@ -126,8 +126,9 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
     }
     for (const o of Object.values(parts)) o.setVisible(on);
     if (!on) return;
-    const k = reduced ? 1 : Math.max(0, Math.min(1, (tick - from + 1) / FADE_IN_TICKS, (until - tick) / FADE_OUT_TICKS));
-    const slide = reduced ? 0 : Math.round((1 - Math.min(1, (tick - from + 1) / FADE_IN_TICKS)) * SLIDE_PX);
+    const fadeIn = Math.min(1, (tick - from + 1) / FADE_IN_TICKS);
+    const k = reduced ? 1 : Math.max(0, Math.min(fadeIn, (until - tick) / FADE_OUT_TICKS));
+    const slide = reduced ? 0 : Math.round((1 - fadeIn) * SLIDE_PX);
     for (const o of Object.values(parts)) o.setAlpha(k);
     const p = place();
     parts.bg.setY(p.y + slide);
