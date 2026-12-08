@@ -150,6 +150,9 @@ export function actionKeyLabel(bindings: Bindings, action: GameAction, arcade = 
   return code === undefined ? undefined : codeLabel(code);
 }
 
+/** `actionKeyLabel`, or the word `unbound` for hint text when the action has no key. */
+export const actionKeyOrUnbound = (b: Bindings, a: GameAction): string => actionKeyLabel(b, a) ?? 'unbound';
+
 
 /** The action a code is bound to, if any. */
 export function actionForCode(bindings: Bindings, code: string): GameAction | undefined {
