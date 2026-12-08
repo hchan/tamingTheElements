@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(resolve(import.meta.dirname, '../../src/ui/styles/online-screen.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+import { readCssNoComments } from './css-source';
+const css = readCssNoComments('src/ui/styles/online-screen.css');
 
 interface Rule { readonly selectors: string[]; readonly body: string }
 

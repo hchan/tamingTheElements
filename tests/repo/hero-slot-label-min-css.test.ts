@@ -1,9 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { repoRoot as root } from './helpers/repo-root';
-const read = (f: string): string => readFileSync(resolve(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+import { readCssNoComments as read } from './css-source';
 const fontSize = (css: string, selector: string): string | undefined => {
   const esc = selector.replace(/[.\\[\]()]/g, '\\$&');
   return new RegExp(`(?:^|\\})\\s*${esc}\\s*\\{([^}]*)\\}`, 'm').exec(css)?.[1]?.match(/font-size:\s*([^;]+);/)?.[1];
