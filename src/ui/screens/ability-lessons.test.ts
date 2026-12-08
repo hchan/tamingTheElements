@@ -14,7 +14,7 @@ describe('ability lessons', () => {
       const lessons = lessonsFor(c.id);
       expect(lessons).toHaveLength(c.abilities.length);
       for (const l of lessons) {
-        expect(l, c.id).toBeDefined();
+        expect(typeof l?.line, c.id).toBe('string');
         expect(l?.line.length, c.id).toBeGreaterThan(0);
         expect(l?.tip.length, c.id).toBeGreaterThan(0);
       }
