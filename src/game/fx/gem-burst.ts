@@ -1,6 +1,6 @@
 import { hash01 } from './grim-fx';
 import { lerp } from '../views/character-view-parts';
-import { gemOutline, type GemElement, type GemPoint } from './gem-shapes';
+import { debrisOutline, ELEMENT_DEBRIS, type DebrisShape, type GemElement, type GemPoint } from './gem-shapes';
 
 /**
  * Gem pickup and fizzle burst geometry per element (G4 prep, docs/design/element-gems.md; ideas/brainstorm/element-gems-g4.md). Pure
@@ -10,13 +10,13 @@ import { gemOutline, type GemElement, type GemPoint } from './gem-shapes';
  * that fall (fire ash, water drip, air wisp, earth crumble). Reduced motion holds one still, quiet frame.
  */
 export type BurstKind = 'pickup' | 'fizzle';
-/** Shard shapes: the element's own gem outline, plus further silhouettes that read as its debris. */
-export type ShardShape = GemElement;
+/** Shard shapes: debris silhouettes (shard, drop, wisp, grit), never the gem outlines. */
+export type ShardShape = DebrisShape;
 
 interface BurstSpec {
   readonly pickupCount: number;
   readonly fizzleCount: number;
-  /** Shapes cycled over the shards; differs per element (own gem shape first). */
+  /** Shapes cycled over the shards; differs per element (see ELEMENT_DEBRIS). */
   readonly shapes: readonly ShardShape[];
   /** Weighted palette (weights sum to 100). */
   readonly palette: readonly { readonly color: number; readonly weight: number }[];
@@ -30,22 +30,22 @@ interface BurstSpec {
 
 export const BURST_SPECS: Readonly<Record<GemElement, BurstSpec>> = {
   fire: {
-    pickupCount: 10, fizzleCount: 5, shapes: ['fire', 'air'],
+    pickupCount: 10, fizzleCount: 5, shapes: ELEMENT_DEBRIS.fire,
     palette: [{ color: 0x7a2a12, weight: 40 }, { color: 0xb5481c, weight: 30 }, { color: 0x2e2018, weight: 20 }, { color: 0xd9822e, weight: 10 }],
     throwMin: 24, throwMax: 56, radiusMin: 3, radiusMax: 7, gravity: 0.02,
   },
   water: {
-    pickupCount: 8, fizzleCount: 6, shapes: ['water'],
+    pickupCount: 8, fizzleCount: 6, shapes: ELEMENT_DEBRIS.water,
     palette: [{ color: 0x23506e, weight: 40 }, { color: 0x2f7aa8, weight: 30 }, { color: 0x1a2a36, weight: 20 }, { color: 0x6ea8c4, weight: 10 }],
     throwMin: 20, throwMax: 48, radiusMin: 3, radiusMax: 6, gravity: 0.06,
   },
   air: {
-    pickupCount: 7, fizzleCount: 4, shapes: ['air', 'earth'],
+    pickupCount: 7, fizzleCount: 4, shapes: ELEMENT_DEBRIS.air,
     palette: [{ color: 0x7c8a90, weight: 40 }, { color: 0x9fb2ba, weight: 30 }, { color: 0x4a555a, weight: 20 }, { color: 0xc5d6dc, weight: 10 }],
     throwMin: 28, throwMax: 64, radiusMin: 2, radiusMax: 5, gravity: -0.015,
   },
   earth: {
-    pickupCount: 12, fizzleCount: 7, shapes: ['earth', 'fire', 'water'],
+    pickupCount: 12, fizzleCount: 7, shapes: ELEMENT_DEBRIS.earth,
     palette: [{ color: 0x5c4a2c, weight: 40 }, { color: 0x7e6a42, weight: 30 }, { color: 0x2c2418, weight: 20 }, { color: 0x9a8458, weight: 10 }],
     throwMin: 16, throwMax: 40, radiusMin: 3, radiusMax: 8, gravity: 0.08,
   },
@@ -92,7 +92,7 @@ export function gemBurst(element: GemElement, kind: BurstKind, x: number, y: num
   const spec = BURST_SPECS[element];
   const life = BURST_LIFE[kind];
   if (age < 0 || age > life) return [];
-  if (reduced) return [{ x, y, r: BURST_STILL_RADIUS, a: BURST_STILL_ALPHA, color: spec.palette[0]?.color ?? 0, shape: spec.shapes[0] ?? element }];
+  if (reduced) return [{ x, y, r: BURST_STILL_RADIUS, a: BURST_STILL_ALPHA, color: spec.palette[0]?.color ?? 0, shape: spec.shapes[0] ?? 'shard' }];
   const salt = SALT[element] + (kind === 'fizzle' ? 50 : 0);
   const n = burstCount(element, kind);
   const u = age / life;
@@ -110,11 +110,11 @@ export function gemBurst(element: GemElement, kind: BurstKind, x: number, y: num
       r: lerp(spec.radiusMin, spec.radiusMax, hash01(k, salt + 4)),
       a: BURST_ALPHA * (1 - u * u * u),
       color: pickColor(spec, hash01(k, salt + 5)),
-      shape: spec.shapes[i % spec.shapes.length] ?? element,
+      shape: spec.shapes[i % spec.shapes.length] ?? 'shard',
     });
   }
   return out;
 }
 
-/** The closed outline of one shard (reuses gem-shapes), for a painter. */
-export const shardOutline = (s: BurstShard): GemPoint[] => gemOutline(s.shape, s.x, s.y, s.r);
+/** The closed outline of one shard (debrisOutline), for a painter. */
+export const shardOutline = (s: BurstShard): GemPoint[] => debrisOutline(s.shape, s.x, s.y, s.r);
