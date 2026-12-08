@@ -8,6 +8,7 @@ import {
   setPadDeadzone,
   setPadOverrides,
 } from '../../game/platform/input/pad-bindings';
+import { buttonById as btn, keydownOnWindow as press } from '../dom-nav-kit';
 import { keyBindingsScreen } from './key-bindings';
 import { padBindingsSection } from './pad-bindings-section';
 import type { Screen } from './screen';
@@ -42,17 +43,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const btn = (id: string): HTMLButtonElement => {
-  const b = document.getElementById(id);
-  if (!(b instanceof HTMLButtonElement)) throw new Error(`no button ${id}`);
-  return b;
-};
 const status = (): string => root.querySelector('.padBindings [role="status"]')?.textContent ?? '';
-const press = (code: string): KeyboardEvent => {
-  const e = new KeyboardEvent('keydown', { code, cancelable: true, bubbles: true });
-  window.dispatchEvent(e);
-  return e;
-};
 const tick = (): void => void vi.advanceTimersByTime(60);
 
 describe('gamepad bindings section', () => {
