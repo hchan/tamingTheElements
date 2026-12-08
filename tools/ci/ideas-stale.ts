@@ -4,8 +4,9 @@
  * Always exits 0. `--apply` (default off) `git mv`s the stale ones (not the duplicates) back to ideas/brainstorm.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { withStatus } from './idea-move';
 
 export const STALE_SECONDS = 6 * 3600;
 
@@ -25,7 +26,13 @@ export function duplicateIdeas(inProgress: string[], brainstorm: string[]): stri
 /** True when the file's `## Progress` section (to the next heading) mentions "Still open". */
 export function progressStillOpen(text: string): boolean {
   const m = /^#{1,6}\s*Progress\b[^\n]*\n([\s\S]*?)(?=^#{1,6}\s|(?![\s\S]))/im.exec(text);
-  return !!m && /still open/i.test(m[1]!);
+  return !!m && (/still open/i.test(m[1]!) || /^\s*[-*]\s*OPEN slice\b/m.test(m[1]!));
+}
+
+/** Text of an idea returned to brainstorm: `status: idea` (ideas-queue test) plus an optional trailing note line. */
+export function returnedToBrainstormText(text: string, note = ''): string {
+  const out = withStatus(text, 'idea');
+  return note ? `${out.replace(/\n*$/, '\n')}\n${note}\n` : out;
 }
 
 /** Why a bulk mover must leave this idea alone, or null when it may move. `done`/`inProgress` are slug lists. */
@@ -63,8 +70,11 @@ if (process.argv[1]?.endsWith('ideas-stale.ts')) {
     for (const s of stale.filter((x) => !dups.includes(x))) {
       const why = moveBlocker(s, readFileSync(join(root, `ideas/in-progress/${s}.md`), 'utf8'), done, prog, 'in-progress');
       if (why) { console.log(`skipped ${s}: ${why}`); continue; }
+      const src = join(root, `ideas/in-progress/${s}.md`);
+      const txt = returnedToBrainstormText(readFileSync(src, 'utf8'));
       git('mv', `ideas/in-progress/${s}.md`, `ideas/brainstorm/${s}.md`);
-      console.log(`moved ${s} to brainstorm (update its status: line to idea)`);
+      writeFileSync(join(root, `ideas/brainstorm/${s}.md`), txt);
+      console.log(`moved ${s} to brainstorm (status: idea)`);
     }
   }
 }
