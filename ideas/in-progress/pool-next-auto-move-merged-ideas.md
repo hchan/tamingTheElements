@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-12-02
 sim: no
 size: S
@@ -19,3 +19,8 @@ Add a coordinator tick step (tools/ci/coord-tick.ts) that, for each such slug, r
 ## Test
 
 tests/repo/pool-next-unmoved-move.test.ts: fixture repo with an implementing merge `(foo)` and ideas/brainstorm/foo.md; the new step moves it to ideas/done with `status: done`, and a second run is a no-op.
+
+## Progress
+
+- DONE: tools/ci/idea-move-stale.ts (`moveMergedIdeas(root)`, standalone `tsx tools/ci/idea-move-stale.ts [--dry-run]`) moves brainstorm ideas named by a `Merge <slug> (` subject on main to ideas/done with `status: done`, skipping dirty files; test tests/repo/pool-next-unmoved-move.test.ts.
+- OPEN: wire it into tools/ci/coord-tick.ts (once per tick, rename committed through merge:queue; skip claimed ideas, not yet checked by the script).
