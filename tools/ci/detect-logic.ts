@@ -2,6 +2,7 @@
 // No clock, no I/O: `now` is an input. Any verdict that is missing, skipped,
 // not-run, cancelled or 124 counts as "no verdict", and no verdict is red.
 import config from './detect.json';
+import { DAY_MS, MIN_MS } from './time-units';
 
 export type Span = readonly [string, string];
 export interface Beat { at: string; exit: number }
@@ -30,8 +31,8 @@ export interface DetectConfig {
   fixloopBy: string;
 }
 
-const MIN = 60_000;
-const DAY = 24 * 60 * MIN;
+const MIN = MIN_MS;
+const DAY = DAY_MS;
 const VERDICTS = new Set(['pass', 'red']);
 
 const ms = (iso: string): number => Date.parse(iso);
