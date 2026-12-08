@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { memoryStore } from './memory-store-kit';
 import { DEFAULT_GAME_SPEED, GAME_SPEED_KEY, type GameSpeedId, effectiveGameSpeed, readGameSpeed, speedMultiplier, writeGameSpeed } from './game-speed-setting';
 
 const store = (initial?: string) => {
-  const m = new Map<string, string>(initial === undefined ? [] : [[GAME_SPEED_KEY, initial]]);
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  const s = memoryStore();
+  if (initial !== undefined) s.data.set(GAME_SPEED_KEY, initial);
+  return s;
 };
 
 describe('game speed setting', () => {
