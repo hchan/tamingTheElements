@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { SimEvent } from '@core/index';
 import type { ArenaAudio } from './arena-audio';
 import type { AudioManager } from './audio-manager';
+import { whiteNoise } from './white-noise';
 import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, Voices, WAVES, pickCues, type CueName, type Layer } from './arcade-cues';
 
 /**
@@ -219,17 +220,6 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     cutUntil = 0;
     audio.updateDuck();
   };
-}
-
-/**
- * Half a second of white noise, made once per battle and shared by every noise voice. View-only and never observed by a
- * test or the sim, so `Math.random` is fine here (the hit pitch, which a test pins, uses a fixed cycle).
- */
-function whiteNoise(ctx: SynthContext): unknown {
-  const buf = ctx.createBuffer(1, ctx.sampleRate >> 1, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  return buf;
 }
 
 /**
