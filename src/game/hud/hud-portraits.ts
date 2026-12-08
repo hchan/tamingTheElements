@@ -16,6 +16,8 @@ import { PORTRAIT, PORTRAIT_Y, benchPortraitRect, fitPortrait, portraitX } from 
 
 const PORTRAIT_FRAME = 'portrait';
 const TEAMS = [0, 1] as const;
+const PORTRAIT_BACK = 0x070a12;
+const PORTRAIT_BACK_CSS = '#070a12';
 
 /** The pooled portrait images (active heroes, then bench chips) and their frames, marks and crosses. */
 export class HudPortraits {
@@ -75,7 +77,7 @@ export class HudPortraits {
   /** Arcade bench chip: a 68 px portrait with its element mark, a life bar under it, and a gold pulsing frame when a tag would work now (dimmed with a cross when down). */
   drawChip(gfx: Phaser.GameObjects.Graphics, view: RenderView | undefined, team: number, i: number, c: HudCharacter): void {
     const r = chipRect(team, i);
-    this.back()?.fillStyle(0x070a12, 0.85).fillRect(r.x - 2, r.y - 2, r.size + 4, r.size + 4);
+    this.back()?.fillStyle(PORTRAIT_BACK, 0.85).fillRect(r.x - 2, r.y - 2, r.size + 4, r.size + 4);
     const im = this.images[TEAMS.length + team * 4 + i];
     this.placePortrait(im, c, r.x, r.y, r.size, team === 1);
     im?.setAlpha(c.dead ? 0.35 : 1);
@@ -104,7 +106,7 @@ export class HudPortraits {
     for (const g of layoutMarkerGlyphs(markers, chip, 6)) {
       const pts: Phaser.Math.Vector2[] = [];
       for (let k = 0; k + 1 < g.points.length; k += 2) pts.push(new Phaser.Math.Vector2(g.points[k], g.points[k + 1]));
-      gfx.fillStyle(0x070a12, g.alpha * 0.85).fillCircle(pts.reduce((a, p) => a + p.x, 0) / pts.length, pts.reduce((a, p) => a + p.y, 0) / pts.length, 8);
+      gfx.fillStyle(PORTRAIT_BACK, g.alpha * 0.85).fillCircle(pts.reduce((a, p) => a + p.x, 0) / pts.length, pts.reduce((a, p) => a + p.y, 0) / pts.length, 8);
       gfx.fillStyle(0xffffff, g.alpha).fillPoints(pts, true);
     }
     // The number is the second half of the cue (shape plus number): a right-hand column on the chip, one row per marker.
@@ -112,7 +114,7 @@ export class HudPortraits {
       const key = `${String(team)}.${String(slot)}.${String(i)}`;
       let t = this.labels.get(key);
       if (!t) {
-        t = this.scene.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: `${String(BENCH_LABEL_PX)}px`, color: '#ffffff', stroke: '#070a12', strokeThickness: 3 }).setOrigin(1, 0).setDepth(101);
+        t = this.scene.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: `${String(BENCH_LABEL_PX)}px`, color: '#ffffff', stroke: PORTRAIT_BACK_CSS, strokeThickness: 3 }).setOrigin(1, 0).setDepth(101);
         this.labels.set(key, t);
       }
       const at = markerLabelSlot(chip, i);
@@ -123,7 +125,7 @@ export class HudPortraits {
   /** Arcade: the active hero's picture at the end of its health bar (`arcadeAvatar`), in an element-coloured frame. */
   drawArcadeAvatar(gfx: Phaser.GameObjects.Graphics, team: number, c: HudCharacter): void {
     const a = slimPortrait(team);
-    this.back()?.fillStyle(0x070a12, 0.78).fillRoundedRect(a.x - 2, a.y - 2, a.size + 4, a.size + 4, 4);
+    this.back()?.fillStyle(PORTRAIT_BACK, 0.78).fillRoundedRect(a.x - 2, a.y - 2, a.size + 4, a.size + 4, 4);
     this.placePortrait(this.images[team], c, a.x, a.y, a.size, team === 1);
     gfx.lineStyle(this.flags.highContrast ? 3 : 2, this.flags.highContrast ? 0xffffff : mute(ELEMENT_COLORS[c.element], 0.55, 0.72), 0.9);
     gfx.strokeRoundedRect(a.x - 2, a.y - 2, a.size + 4, a.size + 4, 4);
@@ -132,7 +134,7 @@ export class HudPortraits {
 
   /** Element silhouette (white on a dark chip) so identity is never the frame colour alone: see `elementMark`. */
   private drawMark(gfx: Phaser.GameObjects.Graphics, element: HudCharacter['element'], x: number, y: number, r: number): void {
-    gfx.fillStyle(0x070a12, 0.9).fillCircle(x, y, r + 3);
+    gfx.fillStyle(PORTRAIT_BACK, 0.9).fillCircle(x, y, r + 3);
     gfx.lineStyle(2, 0xffffff, 1).fillStyle(0xffffff, 1);
     const m = elementMark(element, r);
     const at = (flat: readonly number[]): Phaser.Math.Vector2[] => {
@@ -143,7 +145,7 @@ export class HudPortraits {
     if (m.kind === 'circle') gfx.fillCircle(x, y, m.r);
     else if (m.kind === 'poly') {
       gfx.fillPoints(at(m.pts), true);
-      if (m.hole) gfx.fillStyle(0x070a12, 1).fillPoints(at(m.hole), true);
+      if (m.hole) gfx.fillStyle(PORTRAIT_BACK, 1).fillPoints(at(m.hole), true);
     }
     else for (const run of m.runs) gfx.strokePoints(at(run), false);
   }
@@ -152,7 +154,7 @@ export class HudPortraits {
   drawPortrait(gfx: Phaser.GameObjects.Graphics, team: number, c: HudCharacter, bench: readonly HudCharacter[]): void {
     const x = portraitX(team);
     const back = this.back();
-    back?.fillStyle(0x070a12, 0.78);
+    back?.fillStyle(PORTRAIT_BACK, 0.78);
     back?.fillRoundedRect(x - 3, PORTRAIT_Y - 3, PORTRAIT + 6, PORTRAIT + 6, 6);
     this.placePortrait(this.images[team], c, x, PORTRAIT_Y, PORTRAIT, team === 1);
     gfx.lineStyle(2, this.flags.highContrast ? 0xffffff : mute(ELEMENT_COLORS[c.element], 0.55, 0.72), 0.9);
@@ -167,7 +169,7 @@ export class HudPortraits {
         continue;
       }
       const { x: bx, y: by, size: s } = benchPortraitRect(team, i);
-      back?.fillStyle(0x070a12, 0.78);
+      back?.fillStyle(PORTRAIT_BACK, 0.78);
       back?.fillRoundedRect(bx - 2, by - 2, s + 4, s + 4, 4);
       this.placePortrait(im, b, bx, by, s, team === 1);
       im?.setAlpha(b.dead ? 0.35 : 1);

@@ -1,4 +1,5 @@
 import { clamp01 } from '../views/pose-math';
+import { HUD_INK } from './hud-math';
 /**
  * Pure rules for the round-start name cards and the KO banner's weight (SF / MvC feel; no Phaser, view only). The cards
  * fill the sim's intro (ROUND_INTRO_TICKS) instead of leaving it as a dead wait: each side's hero name slides in from
@@ -100,7 +101,7 @@ export interface BandStrip {
   a: number;
 }
 /** Colour of the band behind a small banner (the stroke colour). */
-export const BANNER_BAND_COLOR = 0x0a0806;
+export const BANNER_BAND_COLOR = HUD_INK;
 export const BANNER_BAND_ALPHA = 0.75;
 export const BANNER_BAND_ALPHA_HC = 0.8;
 const BAND_STRIPS = 4;

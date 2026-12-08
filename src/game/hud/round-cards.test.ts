@@ -3,6 +3,7 @@ import {
   PUNCH_SCALE, PUNCH_TICKS, bannerFrame,
   CARD_CLEAR_TICKS, CARD_IN_TICKS, CARD_SLIDE_PX, bannerBandFor, bannerColorFor, bannerSizeFor, blendOver, contrastRatio, type BandStrip, cardColorFor, cardFrame, haloFor, isIntroBanner, roundBackingFor, roundPlateKey, type CardFrame,
 } from './round-cards';
+import { HUD_INK } from './hud-math';
 
 const out = (): CardFrame => ({ alpha: 0, offset: 0 });
 
@@ -127,8 +128,8 @@ describe('small banners on a dark band (WP-HF1)', () => {
   });
   it('keeps the text above 4.5:1 over the band on white and black, and 7:1 in high contrast', () => {
     for (const bg of [0xffffff, 0x000000]) {
-      expect(contrastRatio(hex(bannerColorFor('ROUND 2')), blendOver(0x0a0806, 0.65, bg))).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(hex(bannerColorFor('ROUND 2', true)), blendOver(0x0a0806, 0.8, bg))).toBeGreaterThanOrEqual(7);
+      expect(contrastRatio(hex(bannerColorFor('ROUND 2')), blendOver(HUD_INK, 0.65, bg))).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(hex(bannerColorFor('ROUND 2', true)), blendOver(HUD_INK, 0.8, bg))).toBeGreaterThanOrEqual(7);
     }
   });
   it('stays within the play area', () => {
