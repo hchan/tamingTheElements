@@ -1,4 +1,5 @@
 import { el } from '@ui/dom';
+import { LOGICAL_HEIGHT } from '../boot/viewport';
 import type { CharacterId } from '@core/index';
 import { PIP_R, PIP_Y } from '../hud/round-announcer';
 import { VOID_BOSS, type ArcadePick } from './arcade-pick';
@@ -10,11 +11,10 @@ import { JOIN_IN_START, joinInPrompt, joinInStep, joinedHero, type JoinInEvent, 
  */
 export const JOIN_KEY = 'j';
 
-/** The arena is 720 logical px high; the round timer, its win pips and their WINS captions (3 px under the pips, about 16 px tall) end at TIMER_BAND_BOTTOM. */
-const ARENA_H = 720;
+/** The arena is LOGICAL_HEIGHT logical px high; the round timer, its win pips and their WINS captions (3 px under the pips, about 16 px tall) end at TIMER_BAND_BOTTOM. */
 export const TIMER_BAND_BOTTOM = PIP_Y + PIP_R + 3 + 16;
 /** Top of the prompt in percent of the host: just below the timer band (timer, pips) with a 1 percent gap, so it never overlaps it. */
-export const JOIN_IN_TOP_PCT = Math.ceil((TIMER_BAND_BOTTOM * 100) / ARENA_H) + 1;
+export const JOIN_IN_TOP_PCT = Math.ceil((TIMER_BAND_BOTTOM * 100) / LOGICAL_HEIGHT) + 1;
 
 /** Only a 1v1 against a normal AI can be joined (benches and the boss fight are not offered). */
 export const canJoinIn = (pick: ArcadePick): boolean => !pick.local && !pick.partner && !pick.partner2 && pick.enemy !== VOID_BOSS;

@@ -1,3 +1,4 @@
+import { LOGICAL_HEIGHT } from '../boot/viewport';
 import { HUD_AVOID_KEY, hudFrame, type HudRect } from '../hud/arcade-hud';
 import { publishAvoidSlot } from '../fx/hazard-view';
 
@@ -9,7 +10,7 @@ type Box = { left: number; top: number; width: number; height: number };
 /** The prompt card's screen box as a HUD-px rect, for the anchored combo counter to stay clear of it. Pure; undefined when the canvas has no size. */
 export function cardAvoidRect(card: Box, canvas: Box): HudRect | undefined {
   if (canvas.width <= 0 || canvas.height <= 0) return undefined;
-  const frame = hudFrame(720 * (canvas.width / canvas.height));
+  const frame = hudFrame(LOGICAL_HEIGHT * (canvas.width / canvas.height));
   const k = frame.w / canvas.width;
   return { x: frame.x + (card.left - canvas.left) * k, y: (card.top - canvas.top) * k, w: card.width * k, h: card.height * k };
 }
