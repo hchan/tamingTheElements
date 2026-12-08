@@ -1,4 +1,4 @@
-import { safeLocalStorage } from '../storage/local-save-store';
+import { readStoredJson, safeLocalStorage } from '../storage/local-save-store';
 
 /**
  * On-screen action button layout: size (compact row or large column) and side (right or left-handed).
@@ -27,21 +27,17 @@ function defaultStore(): Store | undefined {
 
 /** Reads the stored layout; anything unrecognised falls back to the default for that field. */
 export function readTouchLayout(store: Store | undefined = defaultStore()): TouchLayout {
-  try {
-    const raw = store?.getItem(TOUCH_LAYOUT_KEY);
-    if (raw === null || raw === undefined) return DEFAULT_TOUCH_LAYOUT;
-    const o = JSON.parse(raw) as Record<string, unknown> | null;
-    const size = o?.['size'];
-    const side = o?.['side'];
-    const haptics = o?.['haptics'];
-    return {
-      size: size === 'large' || size === 'compact' || size === 'auto' ? size : 'auto',
-      side: side === 'left' || side === 'right' ? side : 'right',
-      haptics: typeof haptics === 'boolean' ? haptics : true,
-    };
-  } catch {
-    return DEFAULT_TOUCH_LAYOUT;
-  }
+  const parsed = readStoredJson(store, TOUCH_LAYOUT_KEY);
+  if (parsed === undefined) return DEFAULT_TOUCH_LAYOUT;
+  const o = parsed as Record<string, unknown> | null;
+  const size = o?.['size'];
+  const side = o?.['side'];
+  const haptics = o?.['haptics'];
+  return {
+    size: size === 'large' || size === 'compact' || size === 'auto' ? size : 'auto',
+    side: side === 'left' || side === 'right' ? side : 'right',
+    haptics: typeof haptics === 'boolean' ? haptics : true,
+  };
 }
 
 export function writeTouchLayout(layout: TouchLayout, store: Store | undefined = defaultStore()): void {

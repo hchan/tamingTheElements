@@ -9,7 +9,7 @@ import { createServer } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import { parseOnlineUrl } from '../src/game/net/ws/config';
-import { type FrameSample, type NetSample, jumpStats, fpsVerdict, framesPerSec, tickLine, parseArgs, rateLines, summarizeRuns, summaryLine } from './live-browser-match-lib';
+import { type FrameSample, type NetSample, jumpStats, fpsVerdict, framesPerSec, tickLine, parseArgs, rateLines, summarizeRuns, summaryLine, mirrored } from './live-browser-match-lib';
 import { LIVE_BROWSER_RUN_GAP_MS, LIVE_BROWSER_MATCH_TICKS, LIVE_BROWSER_STEP_MS, LIVE_BROWSER_END_MS, LIVE_BROWSER_PAGE_ORIGIN } from './live-browser-match-constants';
 
 const OUT_DIR = '.scratch/live-browser-build';
@@ -33,12 +33,6 @@ async function waitUp(url: string): Promise<boolean> {
     await sleep(300);
   }
   return false;
-}
-
-/** The two end lines describe one outcome from both sides. */
-export function mirrored(x: string, y: string): boolean {
-  if (x.includes('draw')) return y.includes('draw');
-  return x.includes('You won') ? y.includes('opponent won') : y.includes('You won');
 }
 
 /** One match. Frame counts come from Playwright websocket events, so they do not depend on the sockets closing first. */
