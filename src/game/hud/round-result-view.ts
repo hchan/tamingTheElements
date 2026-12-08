@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { LOGICAL_WIDTH, phoneBoost, resolutionOf } from '../boot/viewport';
 import { HUD_FONT } from './hud-ctx';
+import { HUD_INK_CSS } from './hud-math';
 import {
   RESULT_TICKS, ResultTally, healthPct, resultCard, type ResultCard, type Tone,
 } from './round-result';
@@ -84,7 +85,7 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
   const text = (size: number, style: string, color: string, spacing = 0): Phaser.GameObjects.Text =>
     hud.add
       .text(LOGICAL_WIDTH / 2, SLAB_Y, '', {
-        fontFamily: HUD_FONT, fontSize: `${String(size)}px`, fontStyle: style, color, stroke: '#0a0806',
+        fontFamily: HUD_FONT, fontSize: `${String(size)}px`, fontStyle: style, color, stroke: HUD_INK_CSS,
         strokeThickness: size > 30 ? 7 : 3, align: 'center', lineSpacing: spacing, resolution: resolutionOf(hud),
       })
       .setOrigin(0.5, 0)
