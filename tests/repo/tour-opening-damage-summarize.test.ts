@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarize } from '../../tools/sim/tour-opening-damage';
+import { summarize } from '../../tools/sim/tour-opening-damage-summarize';
 
 describe('summarize', () => {
   it('reports min, max and mean rounded to one decimal', () => {
