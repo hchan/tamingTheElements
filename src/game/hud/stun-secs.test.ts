@@ -14,4 +14,10 @@ describe('stunSecs / stunWord', () => {
     expect(stunWord('STUN', 0)).toBe('STUN');
     expect(stunWord('STUN', -4)).toBe('STUN');
   });
+  it('never prints NaN and clamps zero or negative time to 0.0s', () => {
+    expect(stunSecs(0)).toBe('0.0s');
+    expect(stunSecs(-5)).toBe('0.0s');
+    expect(stunSecs(Number.NaN)).toBe('0.0s');
+    expect(stunWord('STUN', Number.NaN)).toBe('STUN');
+  });
 });
