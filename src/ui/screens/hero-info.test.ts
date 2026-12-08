@@ -85,7 +85,7 @@ describe('heroProfile', () => {
 describe('describeAbilityLine', () => {
   it('states damage for a ranged ability', () => {
     const def = ABILITIES_A.find((d) => d.kind === 'range' && (d.damage ?? 0) > 0);
-    expect(def).toBeDefined();
+    expect(def?.kind).toBe('range');
     if (def) expect(describeAbilityLine(def)).toContain(`${String(def.damage)} damage`);
   });
 });
