@@ -37,8 +37,9 @@ export type PadOverrides = Readonly<Record<string, number>>;
 const PAD_MAX_BUTTON = 31;
 const NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L3', 'R3', 'D-pad Up', 'D-pad Down', 'D-pad Left', 'D-pad Right', 'Home'];
 
-/** Words for a standard-mapping button index (`Button 17` beyond the standard set). */
+/** Words for a standard-mapping button index (`Button 17` beyond the standard set, `Button ?` for a non-index). */
 export function padButtonLabel(index: number): string {
+  if (!Number.isInteger(index) || index < 0) return 'Button ?';
   return NAMES[index] ?? `Button ${String(index)}`;
 }
 
