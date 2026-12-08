@@ -3,6 +3,7 @@ import { FakeLobbyRelay } from './fake-lobby-relay';
 import {
   LOBBY_CAP_BIT, LOBBY_NAME_DETAIL, LOBBY_RATE_LIMITED, decodeLobbyRows, encodeLobbyList, encodeRoomLeave, encodeRoomJoin, encodeRoomOpen, lobbySupported, nameBytes, nameText,
 } from './lobby-protocol';
+import { ERR_BAD_FRAME, ERR_BUSY, ERR_FULL_HOUSE, ERR_NO_ROOM } from './relay-errors';
 
 const open = (name: string, flags = 1): Uint8Array => encodeRoomOpen({ element: 2, flags, pingHint: 3, name: nameBytes(name) }) as Uint8Array;
 const list = (flags = 1): Uint8Array => encodeLobbyList(flags) as Uint8Array;
@@ -79,7 +80,7 @@ describe('fake lobby relay', () => {
     const c = new FakeLobbyRelay().connect();
     c.send(open('   '));
     c.send(open('a\u0007b'));
-    expect(c.errors()).toEqual([{ code: 1, retryAfterSec: 0, detail: LOBBY_NAME_DETAIL }, { code: 1, retryAfterSec: 0, detail: LOBBY_NAME_DETAIL }]);
+    expect(c.errors()).toEqual([{ code: ERR_BAD_FRAME, retryAfterSec: 0, detail: LOBBY_NAME_DETAIL }, { code: ERR_BAD_FRAME, retryAfterSec: 0, detail: LOBBY_NAME_DETAIL }]);
     expect(c.closed).toBe(false);
   });
 
@@ -87,7 +88,7 @@ describe('fake lobby relay', () => {
     const r = new FakeLobbyRelay();
     const c = r.connect();
     c.send(encodeRoomLeave());
-    expect(c.errors()).toEqual([{ code: 6, retryAfterSec: 0, detail: 0 }]);
+    expect(c.errors()).toEqual([{ code: ERR_NO_ROOM, retryAfterSec: 0, detail: 0 }]);
     expect(c.closed).toBe(false);
     c.send(open('mine'));
     const n = c.sent.length;
@@ -100,7 +101,7 @@ describe('fake lobby relay', () => {
     const r = new FakeLobbyRelay();
     const c = r.connect();
     c.send(open('one')); c.send(open('two'));
-    expect(c.errors()).toEqual([{ code: 5, retryAfterSec: 0, detail: 0 }]);
+    expect(c.errors()).toEqual([{ code: ERR_BUSY, retryAfterSec: 0, detail: 0 }]);
     c.disconnect();
     expect(r.roomCount).toBe(0);
   });
@@ -111,7 +112,7 @@ describe('fake lobby relay', () => {
     expect(r.roomCount).toBe(200);
     const c = r.connect();
     c.send(open('late'));
-    expect(c.errors()).toEqual([{ code: 8, retryAfterSec: 0, detail: 0 }]);
+    expect(c.errors()).toEqual([{ code: ERR_FULL_HOUSE, retryAfterSec: 0, detail: 0 }]);
     expect(r.roomCount).toBe(200);
   });
 

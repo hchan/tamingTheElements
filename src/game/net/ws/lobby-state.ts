@@ -9,14 +9,10 @@ import {
   LOBBY_NAME_DETAIL, LOBBY_POLL_MIN_MS, LOBBY_RATE_LIMITED, ROOM_JOIN_TYPE, ROOM_LIFE_SEC, decodeLobbyRows, encodeLobbyList, encodeRoomJoin, encodeRoomLeave, encodeRoomOpen, lobbySupported, nameBytes,
   type LobbyRow,
 } from './lobby-protocol';
+import { ERR_BUSY, ERR_FULL, ERR_NO_ROOM, ERR_SIM_MISMATCH, ERR_VERSION_MISMATCH } from './relay-errors';
 import { decodeFrame } from './wire';
 
 export { ROOM_JOIN_TYPE };
-const ERR_BUSY = 5;
-const ERR_FULL = 7;
-const ERR_NO_ROOM = 6;
-const ERR_VERSION = 3;
-const ERR_SIM = 10;
 
 export interface LobbyConfig {
   /** Versions this client speaks; a different WELCOME version or MATCH simVersion is a mismatch. */
@@ -155,8 +151,8 @@ function onFrame(s: LobbyState, b: Uint8Array, nowMs: number, cfg: LobbyConfig):
 
 function onError(s: LobbyState, code: number, retryAfterSec: number, detail: number, nowMs: number): LobbyState {
   switch (code) {
-    case ERR_VERSION: return { ...s, mismatch: 'protocol' };
-    case ERR_SIM: return { ...s, mismatch: 'sim' };
+    case ERR_VERSION_MISMATCH: return { ...s, mismatch: 'protocol' };
+    case ERR_SIM_MISMATCH: return { ...s, mismatch: 'sim' };
     case LOBBY_RATE_LIMITED: return { ...s, issue: 'rate-limited', nextPollMs: nowMs + Math.max(retryAfterSec * 1000, LOBBY_POLL_MIN_MS) };
     case ERR_NO_ROOM:
       // Unknown or expired code: a failed join drops that row; with no join pending it was my own room that went.
