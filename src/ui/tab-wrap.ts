@@ -3,7 +3,7 @@ const STOPS = 'a[href], button, input:not([type="hidden"]), select, textarea, su
 
 function reachable(el: HTMLElement, root: HTMLElement): boolean {
   if (Number(el.getAttribute('tabindex') ?? 0) < 0 || el.closest('[hidden], [inert]') !== null) return false;
-  if ((el as HTMLButtonElement).disabled) return false;
+  if ((el as HTMLButtonElement).disabled || el.closest('fieldset[disabled]') !== null) return false;
   const closed = el.closest('details:not([open])');
   // A closed section only exposes its own summary.
   return closed === null || !root.contains(closed) || el.parentElement === closed && el.tagName === 'SUMMARY';
@@ -11,7 +11,16 @@ function reachable(el: HTMLElement, root: HTMLElement): boolean {
 
 /** The tab stops under `root`, in DOM order (`selector` narrows them). */
 export function tabStops(root: HTMLElement, selector: string = STOPS): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(selector)].filter((el) => reachable(el, root));
+  const found = [...root.querySelectorAll<HTMLElement>(selector)].filter((el) => reachable(el, root));
+  // Browsers stop on one radio per named group: the checked one, else the first.
+  const groups = new Map<string, HTMLInputElement>();
+  const key = (el: HTMLInputElement): string => `${el.form?.id ?? ''}\u0000${el.name}`;
+  for (const el of found) {
+    if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || el.name === '') continue;
+    const cur = groups.get(key(el));
+    if (cur === undefined || (el.checked && !cur.checked)) groups.set(key(el), el);
+  }
+  return found.filter((el) => !(el instanceof HTMLInputElement && el.type === 'radio' && el.name !== '') || groups.get(key(el)) === el);
 }
 
 /**
