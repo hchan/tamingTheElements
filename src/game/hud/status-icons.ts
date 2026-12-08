@@ -1,3 +1,4 @@
+import { clamp01 } from '../views/pose-math';
 import type { Element, RenderView } from '@core/index';
 import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, StatusId, TRAP_PUDDLE_LINGER_TICKS, WEATHER_ELEMENTS, WEATHER_TICKS } from '@core/index';
 import { buffColor, elapsedFraction, HOSTILE_STATUS } from './buffs';
@@ -131,7 +132,7 @@ export function ccDrRaws(dr: readonly CcDrState[]): Raw[] {
   dr.forEach((d, i) => {
     const word = DR_WORD[i];
     if (word === undefined || d.level === 0) return;
-    out.push({ key: `dr${String(i)}`, label: `${word} ${d.level === 1 ? 'HALF' : 'IMMUNE'}`, hostile: false, ticksLeft: d.ticksLeft, remaining: Math.min(1, Math.max(0, d.ticksLeft / CC_DR_RESET_TICKS)) });
+    out.push({ key: `dr${String(i)}`, label: `${word} ${d.level === 1 ? 'HALF' : 'IMMUNE'}`, hostile: false, ticksLeft: d.ticksLeft, remaining: clamp01(d.ticksLeft / CC_DR_RESET_TICKS) });
   });
   return out;
 }
@@ -185,7 +186,7 @@ export function collectStatusChips(view: RenderView, team: number, id: number, e
   });
   const ar = view.arcade();
   if (ar) {
-    const unit = (left: number, total: number): number => Math.min(1, Math.max(0, left / total));
+    const unit = (left: number, total: number): number => clamp01(left / total);
     if (ar.rooted(id)) {
       const left = ar.rootLeft(id);
       raw.push({ key: 'root', label: 'SNAGGED', hostile: true, ticksLeft: left, remaining: unit(left, SNAG_ROOT_TICKS) });

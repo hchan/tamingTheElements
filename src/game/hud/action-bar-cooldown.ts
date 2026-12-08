@@ -1,3 +1,4 @@
+import { clamp01 } from '../views/pose-math';
 export const COOLDOWN_ALPHA = 0.52;
 
 /**
@@ -5,7 +6,7 @@ export const COOLDOWN_ALPHA = 0.52;
  * and sweeping clockwise as `progress` grows 0..1.
  */
 export function cooldownSweep(progress: number, x: number, y: number, size: number): number[] {
-  const p = Math.min(1, Math.max(0, progress));
+  const p = clamp01(progress);
   const half = size / 2;
   const pts = [x + half, y, x + half, y + half];
   const right = x + size;

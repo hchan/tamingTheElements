@@ -1,3 +1,4 @@
+import { clamp01 } from '../views/pose-math';
 /**
  * Pure rules for the round-start name cards and the KO banner's weight (SF / MvC feel; no Phaser, view only). The cards
  * fill the sim's intro (ROUND_INTRO_TICKS) instead of leaving it as a dead wait: each side's hero name slides in from
@@ -29,8 +30,8 @@ export interface CardFrame {
  */
 export function cardFrame(age: number, total: number, reduced: boolean, out: CardFrame): CardFrame {
   const end = total - CARD_CLEAR_TICKS;
-  const inK = Math.min(1, Math.max(0, age / CARD_IN_TICKS));
-  const outK = Math.min(1, Math.max(0, (end - age) / CARD_OUT_TICKS));
+  const inK = clamp01(age / CARD_IN_TICKS);
+  const outK = clamp01((end - age) / CARD_OUT_TICKS);
   out.alpha = age < 0 || age >= end ? 0 : Math.min(inK, outK);
   out.offset = reduced ? 0 : CARD_SLIDE_PX * (1 - inK) * (1 - inK);
   return out;
