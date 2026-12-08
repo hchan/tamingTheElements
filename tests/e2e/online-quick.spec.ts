@@ -5,7 +5,7 @@ import { InMemoryStore } from '../../src/core/relay/testing';
 import { freePort } from './support/free-port';
 import { waitUp } from './support/wait-up';
 
-// ONLINE-QM-E2E (ideas/brainstorm/online-quick-e2e.md): two pages on the Online quick-match screen of a build whose VITE_ONLINE_URL
+// ONLINE-QM-E2E (ideas/done/online-quick-e2e.md): two pages on the Online quick-match screen of a build whose VITE_ONLINE_URL
 // is set (docs/ONLINE-CLIENT.md): Find on both, matched, hero pick, Ready on both, the arena starts. The online service is
 // the real RelayCore (src/core/relay) behind a Playwright interception of the placeholder host (HTTP /session and /ticket, and the
 // WebSocket), so nothing leaves the machine and no real address is involved. The spec builds its own bundle with the variable set
