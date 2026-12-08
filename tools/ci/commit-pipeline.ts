@@ -160,7 +160,8 @@ export function pushLineFromFile(path: string, source: string): PushLine | undef
 }
 
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
-  const n = argv.includes('--n') ? Number(flagValue(argv, '--n')) : DEFAULT_N;
+  const hasN = argv.includes('--n') || argv.some((a) => a.startsWith('--n='));
+  const n = hasN ? Number(flagValue(argv, '--n')) : DEFAULT_N;
   if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: commit-pipeline.ts [--n 24] [--json]\n'); return 2; }
   const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (common === null) { process.stderr.write('not a git checkout\n'); return 2; }
