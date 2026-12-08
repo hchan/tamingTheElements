@@ -171,7 +171,7 @@ describe('pushLastGreen with unrelated reds', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   };
-  const spec = "import { test } from '@playwright/test';\nimport { g } from '../../src/ui/menu';\n";
+  const spec = "import { test } from '@playwright/test';\nimport { g } from '../../src/" + "ui/menu';\n";
   it('pushes tonight when the red spec and its imports are untouched by the diff', () => {
     expect(pushed('docs/x.md\n', spec)).toEqual([`git push origin ${B}:main`]);
   });

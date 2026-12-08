@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -16,7 +16,7 @@ const SAFE = new Set([
   'src/game/hud/bars', 'src/game/hud/bench-support-markers', 'src/game/hud/cancel-window', 'src/game/hud/cc-dr-tracker', 'src/game/hud/round-result', 'src/game/net/match-end', 'src/game/hud/slim-hud', 'src/game/input/gamepad', 'src/game/input/local-two', 'src/game/net/relay', 'src/game/net/ws/chat-rules',
   'src/game/net/ws/fake-lobby-relay', 'src/game/net/ws/text-codec', 'src/game/platform/input/bindings', 'src/game/platform/splash-art',
   'src/game/platform/storage/save-store', 'src/game/platform/tester/session', 'src/game/scenes/scene-wipe', 'src/game/views/hero-scale',
-  'src/game/views/opaque-span', 'src/ui/element-marks', 'src/ui/menu', 'src/ui/screens/help-controls', 'src/ui/screens/help-guide',
+  'src/game/views/opaque-span', 'src/ui/element-marks', 'src/ui/screens/help-controls', 'src/ui/screens/help-guide',
   'src/ui/screens/showcase-data',
 ]);
 const SKIP = /^tests\/(e2e|e2e-itch|e2e-pages|visual|browser|oracle|lint\/fixtures)\//;
@@ -35,5 +35,12 @@ describe('tests/** stay DOM-free', () => {
       }
     }
     expect(offenders, 'move the test under src/ or add the module to SAFE after checking it is DOM-free').toEqual([]);
+  });
+
+  it('every SAFE entry resolves on disk', () => {
+    const missing = [...SAFE].filter(
+      (e) => ![`${e}.ts`, `${e}.json`, e].some((c) => existsSync(resolve(root, c))),
+    );
+    expect(missing, 'remove SAFE entries that do not exist').toEqual([]);
   });
 });
