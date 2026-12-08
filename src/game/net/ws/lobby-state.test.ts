@@ -5,6 +5,7 @@ import { LOBBY_POLL_MIN_MS, ROOM_LIFE_SEC, nameText } from './lobby-protocol';
 import { LOBBY_AGING_SEC, initialLobbyState, isAgingRow, lobbyStep, openGames, type LobbyConfig, type LobbyEvent, type LobbyState } from './lobby-state';
 import { PROTOCOL_VERSION } from './online-client';
 import { ERR_BUSY, ERR_FULL, ERR_NO_ROOM, ERR_RATE_LIMITED, ERR_SIM_MISMATCH } from './relay-errors';
+import { privateStep } from './lobby-private';
 import { encodeFrame } from './wire';
 
 const cfg: LobbyConfig = { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 };
@@ -240,5 +241,41 @@ describe('stale room-created after cancel', () => {
     expect(s.opening).toBe(true);
     expect(s.issue).toBeUndefined();
     expect(s.staleCreates).toBe(0);
+  });
+});
+
+describe('busy answer to an open', () => {
+  const frame = (s: LobbyState, bytes: Uint8Array): LobbyState => lobbyStep(s, { t: 'frame', nowMs: 5, bytes }, cfg).state;
+  const busy = encodeFrame({ t: 'error', code: ERR_BUSY, retryAfterSec: 0, detail: 0 });
+  const hostEv: LobbyEvent = { t: 'host', nowMs: 1, name: 'duel', element: 1, pingHint: 2 };
+  const connected = (): LobbyState => frame(initialLobbyState(), welcome(PROTOCOL_VERSION, 3));
+
+  it('clears opening and openingPrivate and reports already-open', () => {
+    const s = frame(lobbyStep(connected(), hostEv, cfg).state, busy);
+    expect(s.opening).toBe(false);
+    expect(s.openingPrivate).toBe(false);
+    expect(s.issue).toBe('already-open');
+  });
+
+  it('lets Host send ROOM_OPEN again afterwards', () => {
+    const s = frame(lobbyStep(connected(), hostEv, cfg).state, busy);
+    expect(lobbyStep(s, hostEv, cfg).send).toHaveLength(1);
+  });
+
+  it('lets Create private send again afterwards', () => {
+    let s = privateStep(connected(), { t: 'create', nowMs: 1 }, cfg).state;
+    expect(s.openingPrivate).toBe(true);
+    s = frame(s, busy);
+    expect(s.openingPrivate).toBe(false);
+    expect(privateStep(s, { t: 'create', nowMs: 2 }, cfg).send).toHaveLength(1);
+  });
+
+  it('a busy for a cancelled open uses up the stale count and leaves the issue alone', () => {
+    let s = lobbyStep(connected(), hostEv, cfg).state;
+    s = lobbyStep(s, { t: 'leave', nowMs: 2 }, cfg).state;
+    expect(s.staleCreates).toBe(1);
+    s = frame(s, busy);
+    expect(s.staleCreates).toBe(0);
+    expect(s.issue).toBeUndefined();
   });
 });
