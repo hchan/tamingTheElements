@@ -38,7 +38,7 @@ resimulate several ticks in one 16.6 ms frame.
   `scripted-ai/arcade-ai.ts`, outside the barrel, so they are inlined (that WP took `sim` from 19178 B to 19699 B of its
   19700 B budget and `arcade-versus` from 3249 B to 3175 B). Every function a lazy chunk imports from `index` is one more export there, and the
   renamed exports can move `phaser-config` by a few bytes, so keep those imports few. Dev and test-only code is behind a
-  static `import.meta.env.DEV || import.meta.env.MODE === 'test'` test (`getUiFlags`, `arcadeEnabled`, the Arena's
+  static `import.meta.env.DEV || import.meta.env.MODE === 'test'` test (`getUiFlags`, the Arena's
   `?ff=arcade` demo) so production bundles drop it. The Arcade round HUD (WP-arcade-announcer-view) is its own `round-view`
   chunk (2.0 KB gzip), imported by the Arena only in Arcade matches, so Classic never downloads it and `phaser-config`
   pays the import call and the event hand-off (about 250 B with the round score in the match-end line). The Arcade
