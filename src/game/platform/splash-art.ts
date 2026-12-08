@@ -8,7 +8,7 @@ export type SplashIndex = Readonly<Partial<Record<SplashSlot, Readonly<Partial<R
 export interface BackdropNode { readonly style: { setProperty(name: string, value: string): void }; readonly dataset: Record<string, string | undefined> }
 export type FetchLike = (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
-export const SPLASH_INDEX_PATH = 'assets/img/splash/splash.json';
+const SPLASH_INDEX_PATH = 'assets/img/splash/splash.json';
 export const TITLE_PATH = 'img/arena-art/splash.webp';
 const ELEMENTS: readonly string[] = ['fire', 'water', 'earth', 'air'];
 
