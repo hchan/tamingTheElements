@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { controlsFor } from './online-quick-model';
-import { createQuickView } from './online-quick-view';
+import { createQuickView, QUICK_STATUS_ID } from './online-quick-view';
 
 const noop = (): void => undefined;
 const view = () => createQuickView({ find: noop, cancel: noop, ready: noop, retry: noop, reload: noop, again: noop, leave: noop, report: noop });
@@ -41,7 +41,7 @@ describe('createQuickView behaviour', () => {
     const v = view();
     v.fail('bad');
     expect(v.root.querySelector<HTMLElement>('#quickFailure')?.hidden).toBe(false);
-    expect(v.root.querySelector<HTMLElement>('#quickStatus')?.hidden).toBe(true);
+    expect(v.root.querySelector<HTMLElement>(`#${QUICK_STATUS_ID}`)?.hidden).toBe(true);
     v.reportButton(true);
     expect(v.root.querySelector<HTMLElement>('#quickReport')?.hidden).toBe(false);
     expect(v.pick().bench).toHaveLength(2);
