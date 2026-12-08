@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { nameBytes } from '../net/ws/lobby-protocol';
 import { LOBBY_AGING_SEC, initialLobbyState, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 import { PING_FAIR_MAX, PING_NEAR_MAX } from './lobby-ping';
-import { createLobbyView, LOBBY_ELEMENTS, LOBBY_LONG_ROWS, lobbyElementName, pingWord } from './online-lobby-view';
+import { createLobbyView, LOBBY_ELEMENTS, LOBBY_LONG_ROWS, lobbyElementName, noteFor, pingWord } from './online-lobby-view';
 import { FORBIDDEN_WORDS_RE as FORBIDDEN } from '@ui/forbidden-words-testkit';
 
 
@@ -29,6 +29,19 @@ describe('lobbyElementName', () => {
     expect(LOBBY_ELEMENTS.map((_, i) => lobbyElementName(i))).toEqual(['Fire', 'Air', 'Earth', 'Water', 'Void']);
     expect(lobbyElementName(5)).toBe('Unknown');
     expect(lobbyElementName(-1)).toBe('Unknown');
+  });
+});
+
+describe('noteFor', () => {
+  it('picks the first applicable problem in priority order', () => {
+    const all = live({ mismatch: 'sim', connected: false, supported: false, joining: 'AB', expired: true, issue: 'full' });
+    expect(noteFor(all)).toBe('This version cannot play against the other players. Reload the page.');
+    expect(noteFor({ ...all, mismatch: undefined })).toBe('Connecting...');
+    expect(noteFor({ ...all, mismatch: undefined, connected: true })).toBe('Open games are not available right now. Find an opponent still works.');
+    expect(noteFor({ ...all, mismatch: undefined, connected: true, supported: true })).toBe('Joining...');
+    expect(noteFor({ ...all, mismatch: undefined, connected: true, supported: true, joining: undefined })).toBe('Your game timed out. Host it again to keep waiting.');
+    expect(noteFor(live({ issue: 'full' }))).toBe('No more open games can be listed right now.');
+    expect(noteFor(live())).toBe('');
   });
 });
 
