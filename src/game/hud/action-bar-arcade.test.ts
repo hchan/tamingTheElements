@@ -80,7 +80,7 @@ describe('cooldownLook (the one cooldown look)', () => {
   const look = (p: number, dis = false, age = -1, reduced = false) => cooldownLook(p, dis, 10, 20, 77, age, reduced);
   it('shades the not-ready part with one fixed alpha, nothing when ready', () => {
     expect(look(1).fill).toBeUndefined();
-    expect(look(0.4).fill).toBeDefined();
+    expect(look(0.4).fill?.length).toBeGreaterThan(0);
     expect(look(0.4).fillAlpha).toBe(look(0.8).fillAlpha);
   });
   it('flashes eased out over READY_FLASH_MS then stops', () => {

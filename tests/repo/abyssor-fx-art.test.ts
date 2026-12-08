@@ -8,7 +8,7 @@ const sha = (p: string): string => createHash('sha256').update(readFileSync(p)).
 describe('Abyssor tentacleLash and abyssalPull cast sprites (tools/assets/integrate-roster24-fx-art.ts)', () => {
   it('the committed approval and source verify, and the shipped fx file is the approved one', () => {
     const h = HEROES.abyssor;
-    expect(h).toBeDefined();
+    expect(Object.keys(h?.fx ?? {}).sort()).toEqual(['abyssalPull', 'tentacleLash']);
     if (!h) return;
     expect(verify('abyssor')).toEqual(['tentacleLash', 'abyssalPull']);
     for (const [name, pin] of Object.entries(h.fx)) {
