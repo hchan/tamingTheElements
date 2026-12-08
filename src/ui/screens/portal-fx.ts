@@ -54,7 +54,7 @@ const STOP_EVENTS = ['mouseleave', 'blur'] as const;
 const TWO_PI = 6.283185307179586;
 
 /** Effective reduce-motion: the Settings choice if saved, else the OS `prefers-reduced-motion`. */
-export function prefersReducedMotion(): boolean {
+function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && getPrefs().reduceMotion;
 }
 

@@ -12,6 +12,7 @@ import type { E2eResult } from './e2e-result';
 import { NO_GATE_LOG, defaultGateLog } from './gate-fast-log';
 import { staleSrcTests } from './e2e-durations';
 import { buildTestsIn } from './touched-specs';
+import { flagValue } from './flag-arg';
 
 export const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
 /** Sixth line, written since builder-result-clean-recheck; older five-line files still parse. */
@@ -237,8 +238,7 @@ function listProcesses(): string {
 }
 
 function arg(argv: string[], name: string): string | undefined {
-  const i = argv.indexOf(`--${name}`);
-  return i >= 0 ? argv[i + 1] : undefined;
+  return flagValue(argv, `--${name}`);
 }
 
 /** Pure: the usage error; names each missing or invalid required flag and shows a one-line example. */

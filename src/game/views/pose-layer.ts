@@ -25,6 +25,7 @@ import { PoseMelee } from './pose-melee';
 import { PoseDepthState } from './pose-depth-state';
 import { PoseCc } from './pose-cc';
 import { TurnFlip } from './turn-flip';
+import { onSceneEnd } from './scene-end';
 import { backingNow, sheetFrame, showFrame, type FrameCtx } from './pose-frames';
 import { arcadePose, nearestCasterSlot, trackWalk, type WalkStep } from './pose-layer-steps';
 import { confirmHit } from './pose-layer-hit-confirm';
@@ -344,6 +345,6 @@ export function mountPoseLayer(
     layer.destroy();
   };
   scene.events.on('postupdate', onFrame);
-  scene.events.once('shutdown', off).once('destroy', off);
+  onSceneEnd(scene, off);
   return (events) => { layer.consume(events); };
 }

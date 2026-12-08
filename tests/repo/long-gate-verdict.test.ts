@@ -42,7 +42,7 @@ describe('long-gate-verdict', () => {
       const torn = join(dir, 'torn.json');
       writeFileSync(torn, '{"schema": 1, "enf');
       const st = readStatus(torn);
-      expect(st.corrupt).toBeDefined();
+      expect(st.corrupt).toMatch(/\S/);
       const input = { now: new Date(), maxAgeHours: 36, ignore: false, headSha: HEAD, isAncestor: () => true };
       const v = verdict(st.raw, { ...input, ...(st.corrupt === undefined ? {} : { corrupt: st.corrupt }) });
       expect(v).toMatchObject({ deploy: false, level: 'error', fail: true });

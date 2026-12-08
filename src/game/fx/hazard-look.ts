@@ -1,5 +1,6 @@
 import { mute } from './grim-fx';
 import type { HudRect } from '../hud/arcade-hud';
+import { clamp01 } from '../views/pose-math';
 
 /** Constants and pure helpers of the Arcade stage hazard view (split from hazard-view.ts, which re-exports them). No Phaser. */
 /** The chip never rides higher than this screen y: the HUD's WEATHER meter and badge strip end near 195, and the HUD draws over the arena. */
@@ -44,7 +45,7 @@ interface Rect { readonly x: number; readonly y: number; readonly w: number; rea
 
 /** Warning outline alpha: firms from 0.35 to 0.8 as `warnLeft` runs down from `warnTotal`, blinking every 6 ticks unless `reduced`. */
 export function hazardWarnAlpha(warnLeft: number, warnTotal: number, tick: number, reduced: boolean): number {
-  const ramp = 0.35 + 0.45 * (1 - Math.min(1, Math.max(0, warnLeft / Math.max(1, warnTotal))));
+  const ramp = 0.35 + 0.45 * (1 - clamp01(warnLeft / Math.max(1, warnTotal)));
   if (reduced) return ramp;
   return Math.floor(tick / 6) % 2 === 0 ? ramp : ramp * 0.55;
 }
@@ -87,7 +88,7 @@ export function edgeCues(view: { x: number; y: number; width: number; height: nu
   return out;
 }
 /** Warning progress 0..1 as `warnLeft` runs down from `warnTotal` (the countdown the rockfall ring and the fire fill follow). */
-export const warnProgress = (warnLeft: number, warnTotal: number): number => 1 - Math.min(1, Math.max(0, warnLeft / Math.max(1, warnTotal)));
+export const warnProgress = (warnLeft: number, warnTotal: number): number => 1 - clamp01(warnLeft / Math.max(1, warnTotal));
 
 /** The slot of HUD_AVOID_KEY the warning chip publishes to (slot 0 is the terrain badge). */
 export const HAZARD_AVOID_SLOT = 1;

@@ -3,6 +3,7 @@ import {
   canPair,
   MMR_K_PROVISIONAL,
   MMR_K_SETTLED,
+  MMR_PROVISIONAL_GAMES,
   MMR_START,
   mmrK,
   newHiddenMmr,
@@ -20,8 +21,8 @@ describe('hidden MMR', () => {
 
   it('provisional K applies for the first games, then settles', () => {
     expect(mmrK(0)).toBe(MMR_K_PROVISIONAL);
-    expect(mmrK(9)).toBe(MMR_K_PROVISIONAL);
-    expect(mmrK(10)).toBe(MMR_K_SETTLED);
+    expect(mmrK(MMR_PROVISIONAL_GAMES - 1)).toBe(MMR_K_PROVISIONAL);
+    expect(mmrK(MMR_PROVISIONAL_GAMES)).toBe(MMR_K_SETTLED);
   });
 
   it('an even win moves half of K and counts a game', () => {

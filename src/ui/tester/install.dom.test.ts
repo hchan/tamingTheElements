@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAVE_KEY, createMemoryStorage } from '../../game/platform/storage/save-store';
 import { createLocalSaveStore } from '../../game/platform/storage/local-save-store';
 import { TesterSession, createTesterStore } from '../../game/platform/tester/session';
+import { TESTER_BADGE_ID } from './badge';
 import { closeTesterPanel, isTesterPanelOpen } from './panel';
 import { KONAMI } from './code';
 import { installTesterUi, onMainMenu, requestOpenTesterPanel } from './install';
@@ -60,11 +61,11 @@ describe('installTesterUi', () => {
   it('mounts a hidden badge and bench panel, and removes both on teardown', () => {
     const s = setup();
     expect(s.enabled).toBe(false);
-    expect(document.getElementById('testerBadge')?.hidden).toBe(true);
+    expect(document.getElementById(TESTER_BADGE_ID)?.hidden).toBe(true);
     expect(document.getElementById('testerBench')?.hidden).toBe(true);
     off?.();
     off = undefined;
-    expect(document.getElementById('testerBadge')).toBeNull();
+    expect(document.getElementById(TESTER_BADGE_ID)).toBeNull();
     expect(document.getElementById('testerBench')).toBeNull();
   });
 
@@ -74,8 +75,8 @@ describe('installTesterUi', () => {
     expect(s.enabled).toBe(false);
     press(KONAMI[KONAMI.length - 1] ?? '');
     expect(s.enabled).toBe(true);
-    expect(document.getElementById('testerBadge')?.hidden).toBe(false);
-    expect(document.getElementById('testerBadge')?.textContent).toContain('TESTER MODE');
+    expect(document.getElementById(TESTER_BADGE_ID)?.hidden).toBe(false);
+    expect(document.getElementById(TESTER_BADGE_ID)?.textContent).toContain('TESTER MODE');
     expect(hashChanges).toBe(1);
   });
 
@@ -125,7 +126,7 @@ describe('installTesterUi', () => {
   it('clicking the badge opens the tester panel', () => {
     const s = setup();
     s.enable();
-    (document.getElementById('testerBadge') as HTMLButtonElement).click();
+    (document.getElementById(TESTER_BADGE_ID) as HTMLButtonElement).click();
     expect(isTesterPanelOpen()).toBe(true);
     expect(document.getElementById('testerPanel')?.getAttribute('role')).toBe('dialog');
   });

@@ -7,6 +7,7 @@ import { createBurst, type SuperBurstState } from './super-burst-view';
 import { BAND_HIGH_Y, LANDSCAPE_WINDOW, type BandSlot, type BandWindow, type Rect, type Span } from './super-band';
 import { PORTRAIT_X, portraitRect } from './super-layout';
 import { superBandSlot } from './super-slot';
+import { BAND_KEY } from '../hud/banner-lanes';
 import { setCutBand } from '../hud/cut-numbers';
 
 /**
@@ -112,7 +113,7 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
     if (!running) return;
     running = false;
     scene.events.off('update', update);
-    if (scene.registry.get('tte.band') === true) scene.registry.set('tte.band', false);
+    if (scene.registry.get(BAND_KEY) === true) scene.registry.set(BAND_KEY, false);
     setCutBand(scene.registry, undefined); // releases the rings and numbers the shock layer held back (shock-view.ts)
     if (live) {
       lifted?.setDepth(0);

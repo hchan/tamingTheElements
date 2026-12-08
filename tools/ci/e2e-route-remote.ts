@@ -16,6 +16,7 @@ import { CtlError, userToken, type QueueClient } from '../gpu-queue/client';
 import { UsageError, type Env, type Parsed } from './e2e-route-args';
 import { ranShaOf, shaLine, shaMismatch, shaReasonOf } from './e2e-run-sha';
 import { dropFlags, kindArgs, pickLane, type Counter } from './e2e-route-lanes';
+import { sleep as sharedSleep } from '../sleep';
 import { SSH_RETRIES, SSH_RETRY_DELAY_MS } from './ssh-retry';
 import { resultLines, fetchPlan, freeBytesOf, pcShotDir, printServerTrouble, summarize, FLAKE_SUMMARY } from './e2e-route-summary';
 export * from './e2e-route-summary';
@@ -159,7 +160,7 @@ const isSsh255 = (e: unknown): boolean => /\(ssh 255\b/.test((e as Error).messag
 
 /** Run a result fetch; on ssh 255 retry a few times with a short delay before giving up (other errors throw at once). */
 async function fetchWithRetry(d: Deps, fetch: () => Promise<void>): Promise<void> {
-  const { retries = SSH_RETRIES, delayMs = SSH_RETRY_DELAY_MS, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) } = d.fetchRetry ?? {};
+  const { retries = SSH_RETRIES, delayMs = SSH_RETRY_DELAY_MS, sleep = sharedSleep } = d.fetchRetry ?? {};
   for (let n = 0; ; n++) {
     try {
       return await fetch();
@@ -325,7 +326,7 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
 async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawId: string, o: QueuedOpts, signal?: AbortSignal): Promise<void> {
   const q = d.queue as QueueClient;
   const poll = o.pollSec ?? 30;
-  const sleep = o.sleep ?? ((s: number) => new Promise<void>((r) => setTimeout(r, s * 1000)));
+  const sleep = o.sleep ?? ((s: number) => sharedSleep(s * 1000));
   let waited = 0;
   for (;;) {
     const n = await ahead(rawId).catch(() => 0);

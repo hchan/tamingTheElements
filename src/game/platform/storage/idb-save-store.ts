@@ -2,9 +2,9 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from '
 import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import { createLocalSaveStore } from './local-save-store';
 import { notify } from './notices';
-import { SAVE_KEY, type Result, type SaveStore, type StorageAdapter } from './save-store';
+import { SAVE_KEY, errorMessage, type Result, type SaveStore, type StorageAdapter } from './save-store';
 
-export const CHANNEL_NAME = 'tte-save';
+const CHANNEL_NAME = 'tte-save';
 
 /** The slice of BroadcastChannel the store uses, so tests can inject a fake. */
 export interface ChannelLike {
@@ -28,9 +28,9 @@ function defaultChannel(): ChannelLike | null {
 }
 
 export const DB_NAME = 'tte';
-export const DB_VERSION = 1;
+const DB_VERSION = 1;
 export const SLOT = 'main';
-export const MAX_BACKUPS = 5;
+const MAX_BACKUPS = 5;
 
 interface TteDb extends DBSchema {
   saves: { key: string; value: unknown };
@@ -39,10 +39,6 @@ interface TteDb extends DBSchema {
 }
 
 type Db = IDBPDatabase<TteDb>;
-
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
 
 /** Upgrade steps, one case per old version; fall through so a fresh DB runs every step. */
 function upgrade(db: Db, oldVersion: number): void {
@@ -132,7 +128,7 @@ export function createIdbSaveStore(
     try {
       return await fn();
     } catch (e) {
-      return { ok: false, error: { kind: 'storage', message: message(e) } };
+      return { ok: false, error: { kind: 'storage', message: errorMessage(e) } };
     }
   };
 
@@ -215,7 +211,7 @@ export function createIdbSaveStore(
         try {
           raw = JSON.parse(text);
         } catch (e) {
-          return { ok: false, error: { kind: 'corrupt', message: message(e) } };
+          return { ok: false, error: { kind: 'corrupt', message: errorMessage(e) } };
         }
         const m = migrate(raw);
         if (!m.ok) return m;

@@ -5,6 +5,13 @@ import { resultBackdrop } from './select-backdrop';
 import '../styles/match-end.css';
 import '../styles/match-end-backdrop.css';
 
+/** DOM id of the Rematch button on the Arcade results screen. */
+export const ARCADE_REMATCH_ID = 'arcadeRematch';
+export const ARCADE_CHANGE_ID = 'arcadeChange';
+export const DOWNLOAD_REPLAY_ID = 'downloadReplay';
+/** CSS class of the result ribbon (win, loss or draw banner). */
+export const MATCH_END_RIBBON_CLASS = 'matchEndRibbon';
+
 export interface ResultsViewOptions {
   readonly heading: string;
   readonly summary: string;
@@ -46,7 +53,7 @@ export function arcadeResultsView(o: ResultsViewOptions): HTMLElement {
   const ribbon =
     o.tone === 'win' ? (o.player ? `P${String(o.player)} Winner` : 'Winner') : o.tone === 'loss' ? 'You lost' : o.tone === 'draw' ? 'No winner' : null;
   if (ribbon !== null) {
-    const r = el('p', 'matchEndRibbon');
+    const r = el('p', MATCH_END_RIBBON_CLASS);
     const icon = o.tone === 'win' ? (o.player === 2 ? '\u25C6' : '\u2605') : o.tone === 'draw' ? '\u2261' : '\u2716';
     const i = el('span', 'matchEndIcon', icon);
     i.setAttribute('aria-hidden', 'true');
@@ -64,8 +71,8 @@ export function arcadeResultsView(o: ResultsViewOptions): HTMLElement {
   const actions = el('div', 'matchEndActions');
   actions.setAttribute('role', 'group');
   actions.setAttribute('aria-label', 'Match actions');
-  actions.append(button('arcadeRematch', 'Rematch', o.onRematch, 'menuButton matchEndCta'), button('arcadeChange', 'Change fighters', o.onChange));
-  if (o.onDownload) actions.append(button('downloadReplay', 'Download replay', o.onDownload));
+  actions.append(button(ARCADE_REMATCH_ID, 'Rematch', o.onRematch, 'menuButton matchEndCta'), button(ARCADE_CHANGE_ID, 'Change fighters', o.onChange));
+  if (o.onDownload) actions.append(button(DOWNLOAD_REPLAY_ID, 'Download replay', o.onDownload));
   const menu = el('a', 'menuButton', 'Main Menu');
   menu.href = '#main';
   actions.append(menu);

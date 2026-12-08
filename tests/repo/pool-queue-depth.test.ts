@@ -4,9 +4,9 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { showCoord } from '../../tools/ci/coord-state';
 import { atCap, depthLine, launchCap, poolTarget, queueDepth, resolvePoolTarget, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 const dirs: string[] = [];
 const tmp = (): string => { const d = mkdtempSync(join(scratchRoot(), 'tte-qd-')); dirs.push(d); return d; };

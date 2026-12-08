@@ -1,14 +1,9 @@
 // Anonymous display name: chosen once, kept in localStorage, screened with the chat wordlist. Storage and rng are injected.
 import { maskRude } from '../net/ws/chat-filter';
+import { NAME_MAX, NAME_MIN, NAME_STORAGE_KEY, type NameStorage } from '../net/ws/display-name';
 
-export interface NameStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-
-export const DISPLAY_NAME_KEY = 'tte.displayName';
-export const NAME_MIN = 2;
-export const NAME_MAX = 16;
+export { NAME_MAX, NAME_MIN, type NameStorage };
+export const DISPLAY_NAME_KEY = NAME_STORAGE_KEY;
 
 const ADJ = ['Brave', 'Swift', 'Quiet', 'Bright', 'Wild', 'Calm', 'Bold', 'Lucky'] as const;
 const NOUN = ['Ember', 'Tide', 'Gust', 'Stone', 'Spark', 'Wave', 'Breeze', 'Boulder'] as const;

@@ -1,4 +1,5 @@
 import { hash01 } from './grim-fx';
+import { lerp } from '../views/character-view-parts';
 import { gemOutline, type GemElement, type GemPoint } from './gem-shapes';
 
 /**
@@ -51,13 +52,12 @@ export const BURST_SPECS: Readonly<Record<GemElement, BurstSpec>> = {
 };
 
 export const BURST_LIFE = { pickup: 24, fizzle: 32 } as const;
-export const BURST_ALPHA = 0.9;
-export const BURST_RIM = { color: 0x1c1710, width: 1 } as const;
+const BURST_ALPHA = 0.9;
 /** Fizzle flecks only drift a short way before they fall. */
-export const FIZZLE_THROW_SCALE = 0.35;
+const FIZZLE_THROW_SCALE = 0.35;
 /** Reduced motion: one still shard, age-independent. */
 export const BURST_STILL_ALPHA = 0.5;
-export const BURST_STILL_RADIUS = 5;
+const BURST_STILL_RADIUS = 5;
 
 export interface BurstShard {
   readonly x: number;
@@ -71,7 +71,6 @@ export interface BurstShard {
 /** Eight unit vectors (no trig); a per-shard skew keeps the fan irregular. */
 const DIRS: readonly (readonly [number, number])[] = [[1, 0], [0.924, 0.383], [0.707, 0.707], [0.383, 0.924], [0, 1], [-0.383, 0.924], [-0.707, 0.707], [-0.924, 0.383]];
 const SALT: Readonly<Record<GemElement, number>> = { fire: 300, water: 400, air: 500, earth: 600 };
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 export const burstCount = (element: GemElement, kind: BurstKind): number => (kind === 'pickup' ? BURST_SPECS[element].pickupCount : BURST_SPECS[element].fizzleCount);
 export const burstLife = (kind: BurstKind): number => BURST_LIFE[kind];

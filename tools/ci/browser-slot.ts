@@ -12,6 +12,7 @@ import { pickPort, portFree, portHolders } from './browser-slot-port';
 import { headedFlag, parseCommand, positiveMs } from './browser-slot-args';
 import { basename, dirname, join, resolve } from 'node:path';
 import { type Lease, acquireLease, releaseLease } from './lease';
+import { sleep as realSleep } from '../sleep';
 import { defaultE2ePort } from './e2e-port';
 
 export { portFree, portHolders, pickPort, parseCommand, headedFlag, positiveMs };
@@ -143,7 +144,7 @@ export interface WaitOptions {
 /** Waits for one of `dirs` (tried in order). Returns the taken dir, or undefined on timeout. */
 export async function acquireAny(dirs: readonly string[], owner: Owner, opts: WaitOptions = {}): Promise<string | undefined> {
   const clock = opts.clock ?? realClock;
-  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const sleep = opts.sleep ?? realSleep;
   const pollMs = opts.pollMs ?? POLL_MS;
   const timeoutMs = opts.timeoutMs ?? WAIT_TIMEOUT_MS;
   const start = clock.now();

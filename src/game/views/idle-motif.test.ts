@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { IdleMotifKind } from '../platform/idle-look';
 import { ECHO_GHOST_JITTER, ECHO_GHOST_PERIOD, ECHO_GHOST_SPAN, echoGhostDue, MOTIF_MAX_OY_PX, MOTIF_MAX_ROT_DEG, MOTIF_MIN_ALPHA, MOTIF_MS, applyIdleMotif, wave } from './idle-motif';
-import { MOVE_IN_TAU_MS, follow, resetPose, type Pose } from './pose-math';
+import { MOVE_IN_TAU_MS, follow, type Pose } from './pose-math';
+import { freshPose as fresh } from './pose-math-kit';
 
 describe('idle motif fade when a walk starts', () => {
   // The pose layer eases the move cue in with MOVE_IN_TAU_MS and weights the motif by (1 - move); the e2e spec
@@ -11,7 +12,7 @@ describe('idle motif fade when a walk starts', () => {
       let m = 0;
       for (let t = 0; t < 400; t += dt) m += (1 - m) * follow(dt, MOVE_IN_TAU_MS);
       for (let ms = 0; ms < MOTIF_MS.sway; ms += 40) {
-        const p = resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
+        const p = fresh();
         applyIdleMotif(p, 'sway', ms, 1 - m, false, false);
         expect(Math.abs(p.rot)).toBeLessThan(0.02);
       }
@@ -20,7 +21,6 @@ describe('idle motif fade when a walk starts', () => {
 });
 
 const KINDS: IdleMotifKind[] = ['hover', 'heave', 'wingFlex', 'sway', 'wobble', 'pulse'];
-const fresh = (): Pose => resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
 
 describe('wave', () => {
   it('stays in -1..1 and is periodic', () => {

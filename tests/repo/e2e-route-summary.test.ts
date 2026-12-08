@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FETCH_SKIP_BELOW, FETCH_TRIM_BELOW, fetchPlan, resultLines, serverTrouble, summarize } from '../../tools/ci/e2e-route-summary';
+import { FETCH_SKIP_BELOW, FETCH_TRIM_BELOW, dur, fetchPlan, resultLines, serverTrouble, summarize } from '../../tools/ci/e2e-route-summary';
 import * as remote from '../../tools/ci/e2e-route-remote';
 
 describe('fetchPlan thresholds', () => {
@@ -14,6 +14,18 @@ describe('fetchPlan thresholds', () => {
   it('skips the fetch under the skip floor', () => {
     expect(fetchPlan(FETCH_SKIP_BELOW - 1)).toEqual({ skip: true });
     expect(fetchPlan(0)).toEqual({ skip: true });
+  });
+});
+
+describe('dur', () => {
+  it('prints whole seconds under a minute, rounding to the nearest second', () => {
+    expect(dur(0)).toBe('0s');
+    expect(dur(59_400)).toBe('59s');
+  });
+  it('switches to minutes with zero-padded seconds from 60 s', () => {
+    expect(dur(59_600)).toBe('1m00s');
+    expect(dur(125_000)).toBe('2m05s');
+    expect(dur(3_600_000)).toBe('60m00s');
   });
 });
 

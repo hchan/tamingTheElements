@@ -20,6 +20,7 @@ import { resolveRig } from './bake-rig-resolve';
 import { renderFrame } from './bake-rig-render';
 import { renderSmooth } from './bake-rig-smooth';
 import { expandAction, LOOPING, sampOf } from './bake-rig-sub';
+import { repoRoot as root } from '../repo-root';
 
 // The pieces live in bake-rig-*.ts (types, math, schema, resolve, render, smooth, sub); this file keeps the original public API.
 export { BAKE_DIRS, BAKE_VERSION, CHANNELS, LIGHT_CHANNELS, LOCK_NAME, RIGS_DIR } from './bake-rig-types';
@@ -29,7 +30,6 @@ export { sinQ16 } from './bake-rig-math';
 export { parseRig } from './bake-rig-schema';
 export { sampOf, subWeights, type Samp } from './bake-rig-sub';
 
-const root = resolve(import.meta.dirname, '../..');
 
 export interface BakeResult {
   /** Bytes by path relative to the sheets source dir, e.g. `fiara/idle/E/00.png`, `fiara/license.txt`. */

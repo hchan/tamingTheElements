@@ -4,6 +4,7 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { GALE_WARN, HAZARD_COLORS } from '../../src/game/fx/hazard-look';
 import { decodePng, floorStats, lum, ratio, spriteLum, type SheetInfo } from '../../tools/assets/hero-floor-contrast';
+import { repoRoot as ROOT } from './helpers/repo-root';
 
 /**
  * public/assets/img/arenafloor.png is a 1920 x 2144 8-bit palette atlas: one 1920 x 536 floor per stage, rows in stage order
@@ -90,7 +91,6 @@ describe('arena floor contrast', () => {
  */
 const MIN_ECHO_RATIO = 1.5; // tools/assets/hero-floor-args.ts DEFAULT_MIN, the tool's own flag threshold
 const MIN_GALE_FILL_RATIO = 1.2;
-const ROOT = resolve(import.meta.dirname, '../..');
 
 describe('air floor readability', () => {
   const floorPng = decodePng(readFileSync(resolve(ROOT, 'public/assets/img/arenafloor.png')));
@@ -99,7 +99,7 @@ describe('air floor readability', () => {
   it('Echo body and rim read against the air floor (flat-mean WCAG ratio)', () => {
     const sheets = JSON.parse(readFileSync(resolve(ROOT, 'src/game/assets/sheets.generated.json'), 'utf8')) as { sheets: SheetInfo[] };
     const sheet = sheets.sheets.find((s) => s.sprite === 'echo');
-    expect(sheet?.url).toBeTruthy();
+    expect(sheet?.url).toBe('img/sheets/echo.png');
     const sl = spriteLum(sheet as SheetInfo, decodePng(readFileSync(resolve(ROOT, 'public/assets', sheet?.url ?? ''))));
     expect(sl).not.toBeNull();
     expect(ratio(sl?.body ?? 0, airMean), 'Echo body vs air floor').toBeGreaterThanOrEqual(MIN_ECHO_RATIO);

@@ -204,7 +204,7 @@ describe('Arcade 2v2 balance baseline (WP-arcade-2v2-tune; compared nightly, rep
     expect(tag.matches).toBe((RELEASED_RACES.length * (RELEASED_RACES.length - 1) * ARCADE_2V2_PARAMS.seeds) / 2);
   });
 
-  it('recorded baselines stay inside the band', () => {
+  it('recorded baselines stay inside the band (2v2)', () => {
     expectInsideBand('arcade-2v2-baseline', tag, BAND_2V2);
   });
 });
