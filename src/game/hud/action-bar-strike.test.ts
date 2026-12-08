@@ -9,7 +9,7 @@ describe('strikeCues', () => {
     expect(cues).toHaveLength(2);
     expect(cues[0]).toEqual([abilityShortOfSprite('adrenaline'), abilityNameOfSprite('adrenaline')]);
     expect(cues[1]).toEqual([abilityShortOfSprite('iceBlast'), abilityNameOfSprite('iceBlast')]);
-    expect(cues[0]?.[0]).toBeTruthy();
+    expect(cues[0]?.[0]).toMatch(/^\S/);
     expect(cues[0]?.[0]).not.toBe(cues[1]?.[0]);
   });
 

@@ -103,6 +103,40 @@ describe('stop-agent-pool hook', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('~0 of 1');
   });
+  it('a general-purpose agent whose first prompt line names a hand-made worktree counts as a builder', () => {
+    const root = makeRoot([]);
+    const tasks = join(root, 'proj', 's1', 'tasks');
+    mkdirSync(tasks, { recursive: true });
+    const add = (id: string, prompt: string) => {
+      const jsonl = join(root, `agent-${id}.jsonl`);
+      writeFileSync(jsonl, `${JSON.stringify({ type: 'user', message: { content: prompt } })}\nsecond line\n`);
+      writeFileSync(join(root, `agent-${id}.meta.json`), JSON.stringify({ agentType: 'general-purpose' }));
+      symlinkSync(jsonl, join(tasks, `a${id}.output`));
+    };
+    add('w1', 'Work in the worktree .claude/worktrees/foo and build it');
+    const one = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '1' });
+    expect(one.status).toBe(0);
+    add('w2', 'Work in ~/claudetmp/wt-bar');
+    expect(runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '2' }).status).toBe(0);
+    add('w3', 'Just scout the repo');
+    const three = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '3' });
+    expect(three.status).toBe(2);
+    expect(three.stderr).toContain('~2 of 3');
+  });
+  it('no ESCALATE at 0 builders while a planner or scout runs', () => {
+    const root = makeRoot([]);
+    const tasks = join(root, 'proj', 's1', 'tasks');
+    mkdirSync(tasks, { recursive: true });
+    const jsonl = join(root, 'agent-e.jsonl');
+    writeFileSync(jsonl, 'x');
+    writeFileSync(join(root, 'agent-e.meta.json'), JSON.stringify({ agentType: 'Explore' }));
+    symlinkSync(jsonl, join(tasks, 'ae.output'));
+    for (let i = 0; i < 4; i++) {
+      const r = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '1' });
+      expect(r.status).toBe(2);
+      expect(r.stderr).not.toContain('ESCALATE');
+    }
+  });
   it('names how many planners and reviewers it excluded from the builder count', () => {
     const root = makeRoot([]);
     const tasks = join(root, 'proj', 's1', 'tasks');

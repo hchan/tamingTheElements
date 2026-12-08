@@ -1,12 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { classifyInfraFailure, infraFailureLine } from '../../tools/ci/infra-failure';
 import { runOnPc, type PcDeps } from '../../tools/ci/gate-pc';
 import type { GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 describe('classifyInfraFailure', () => {
   it('names each infra signature', () => {

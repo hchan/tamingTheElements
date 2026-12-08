@@ -1,5 +1,7 @@
 import { clientBatchEvery, startInputDelay } from '../net/online-tuning';
 import type { SessionStatus } from '@core/index';
+import { ERR_BUSY, ERR_FULL, ERR_FULL_HOUSE, ERR_NO_ROOM, ERR_SIM_MISMATCH } from '../net/ws/relay-errors';
+import { mmss } from '../platform/text';
 import { friendlyMessage, restingSec, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 
 /**
@@ -60,8 +62,7 @@ export const GATEWAY_NOTICE_TEXT = 'The online service is having trouble. Hang o
 
 /** "Looking for an opponent... 0:12" (m:ss). */
 export function waitText(waitingSec: number): string {
-  const s = Math.max(0, Math.floor(waitingSec));
-  return `Looking for an opponent... ${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, '0')}`;
+  return `Looking for an opponent... ${mmss(waitingSec)}`;
 }
 
 export function reconnectText(attempt: number): string {
@@ -100,9 +101,9 @@ export function failureView(f: OnlineFailure): FailureView {
   if (f.kind === 'update-needed') return { state: 'update', text: UPDATE_TEXT };
   if (f.kind === 'resting') return { state: 'resting', text: friendlyMessage(f) };
   if (f.kind === 'server') {
-    if (f.code === 5 || f.code === 8) return { state: 'busy', text: BUSY_TEXT };
-    if (f.code === 10) return { state: 'update', text: UPDATE_TEXT };
-    if (f.code === 6 || f.code === 7) return { state: 'failed', text: GENERIC_TEXT };
+    if (f.code === ERR_BUSY || f.code === ERR_FULL_HOUSE) return { state: 'busy', text: BUSY_TEXT };
+    if (f.code === ERR_SIM_MISMATCH) return { state: 'update', text: UPDATE_TEXT };
+    if (f.code === ERR_NO_ROOM || f.code === ERR_FULL) return { state: 'failed', text: GENERIC_TEXT };
   }
   if (f.kind === 'not-configured') return { state: 'unavailable', text: friendlyMessage(f) };
   return { state: 'failed', text: friendlyMessage(f) };

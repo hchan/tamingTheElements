@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { claudeCheckStep, fixDryRunStep, PRECHECK_PREFIX, recordPrecheckBlockers } from '../../tools/ci/nightly-collect-precheck';
 import { readFixStatus, writeFixStatus } from '../../tools/ci/nightly-fix-state';
 import type { FixDeps, FixRun } from '../../tools/ci/nightly-fix-types';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 const OLD = new Date(2026, 10, 20, 1, 0, 0);
 const FRESH = new Date(2026, 10, 20, 2, 30, 0);
 const NOT_BEFORE = new Date(2026, 10, 20, 2, 0, 0).toISOString();

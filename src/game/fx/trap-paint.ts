@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { TRAP_BOX_PX, TrapKind } from '@core/index';
 import { hash01, mute } from './grim-fx';
+import { TAU } from './tau';
 import type { TrapPhase } from './trap-fx';
 import { trapContrast } from './trap-contrast';
 
@@ -14,10 +15,9 @@ import { trapContrast } from './trap-contrast';
 type Gfx = Phaser.GameObjects.Graphics;
 
 const HALF = TRAP_BOX_PX / 2;
-const TAU = Math.PI * 2;
 /** Ground perspective: decals are ellipses this much flatter than they are wide. */
 const FLAT = 0.6;
-const SEGMENTS = 12;
+export const SPIKE_RING_SEGMENTS = 12;
 /** Decal radius (px, horizontal). */
 export const TRAP_DECAL_R = 31;
 const R = TRAP_DECAL_R;
@@ -58,15 +58,15 @@ function arcPts(cx: number, cy: number, rx: number, ry: number, a0: number, a1: 
 function runeRing(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, col: number, spin: number, kind: number): void {
   const ry = R * FLAT;
   const c = trapContrast(kind);
-  const lit = p.arm >= 1 ? SEGMENTS : Math.floor(p.arm * SEGMENTS);
+  const lit = p.arm >= 1 ? SPIKE_RING_SEGMENTS : Math.floor(p.arm * SPIKE_RING_SEGMENTS);
   const pulse = 0.65 + 0.35 * Math.sin(p.t * (3 + p.urgency * 12));
   under.fillStyle(0x000000, c.shadowAlpha * a).fillEllipse(cx, cy + 2, R * 2.2, ry * 2.3);
   under.fillStyle(0x0c0907, c.stainAlpha * a).fillEllipse(cx, cy, R * 2, ry * 2);
   under.lineStyle(c.outlineWidth, c.outlineColor, c.outlineAlpha * a).strokeEllipse(cx, cy, R * 2.1, ry * 2.1);
   under.lineStyle(2, tone(col, 0.35, 0.3), 0.7 * a).strokePoints(arcPts(cx, cy, R, ry, 0, TAU, 28), true);
   under.lineStyle(1, tone(col, 0.3, 0.22), 0.6 * a).strokePoints(arcPts(cx, cy, R * 0.62, ry * 0.62, 0, TAU, 20), true);
-  const seg = TAU / SEGMENTS;
-  for (let i = 0; i < SEGMENTS; i++) {
+  const seg = TAU / SPIKE_RING_SEGMENTS;
+  for (let i = 0; i < SPIKE_RING_SEGMENTS; i++) {
     const a0 = spin + i * seg + seg * 0.12;
     const pts = arcPts(cx, cy, R, ry, a0, a0 + seg * 0.62, 4);
     if (i >= lit) {

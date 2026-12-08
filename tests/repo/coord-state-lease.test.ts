@@ -1,12 +1,12 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, describe, expect, it } from 'vitest';
 import { COORD_LEASE, COORD_LEASE_TTL_MS, readCoord, writeCoord } from '../../tools/ci/coord-state';
 import { acquireLease, releaseLease } from '../../tools/ci/lease';
+import { scratchRoot } from './helpers/scratch-root';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });

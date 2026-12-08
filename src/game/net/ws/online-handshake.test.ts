@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NET, PROTOCOL_VERSION, RESTING_CODE, RelayHttp, SESSION_SKEW_MS, SocketHub, fail, hello, ok } from './online-handshake';
 import { decodeText } from './text-codec';
 import type { FetchLike, FetchResponseLike, OnlineDeps, WsLike } from './online-types';
+import { ERR_FULL } from './relay-errors';
 
 interface Call { url: string; method: string; headers: Record<string, string>; body?: string }
 
@@ -95,8 +96,8 @@ describe('RelayHttp.post', () => {
     expect(await http.post('/p', {})).toEqual(fail(NET));
   });
   it('maps non-2xx to a server failure with code and Retry-After header', async () => {
-    const { http } = setup([res(429, { code: 7 }, { 'Retry-After': '12' })]);
-    expect(await http.post('/p', {})).toEqual(fail({ kind: 'server', code: 7, retryAfterSec: 12, status: 429 }));
+    const { http } = setup([res(429, { code: ERR_FULL }, { 'Retry-After': '12' })]);
+    expect(await http.post('/p', {})).toEqual(fail({ kind: 'server', code: ERR_FULL, retryAfterSec: 12, status: 429 }));
   });
   it('prefers body retryAfterSec and tolerates a non-json body', async () => {
     const { http } = setup([res(500, { retryAfterSec: 3 }, { 'Retry-After': '99' }), res(502, undefined)]);

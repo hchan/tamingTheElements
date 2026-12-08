@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { planMove, withStatus } from '../../tools/ci/idea-move';
 import { gitInit } from './helpers/git-fixture';
 
-const root = resolve(__dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const status = (t: string): string => /^status: (\S+)$/m.exec(t)?.[1] ?? '';
 
 describe('idea:move keeps front matter valid for ideas-queue.test.ts', () => {

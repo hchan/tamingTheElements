@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { memoryStore } from './memory-store-kit';
 import { DEFAULT_VOLUMES, VOLUME_KEY, readVolumes, writeVolume } from './volume-setting';
 
 const store = (initial?: string) => {
-  const m = new Map<string, string>(initial === undefined ? [] : [[VOLUME_KEY, initial]]);
-  return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  const s = memoryStore();
+  if (initial !== undefined) s.data.set(VOLUME_KEY, initial);
+  return s;
 };
 
 describe('volume setting', () => {

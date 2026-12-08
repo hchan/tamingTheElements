@@ -41,7 +41,7 @@ export function hitboxRects(view: RenderView, alpha: number): BoxRect[] {
 const SCENE_SHUTDOWN = 8; // Phaser.Scenes.SHUTDOWN; DESTROYED is 9. Literal so this file stays a type-only Phaser import.
 
 /** False once the scene was shut down or destroyed (`scene.add` is nulled): the mount arrives from a dynamic import, so a match restart can win the race. */
-export function sceneIsLive(scene: Phaser.Scene): boolean {
+function sceneIsLive(scene: Phaser.Scene): boolean {
   const status = (scene as { sys?: { settings?: { status?: number } } }).sys?.settings?.status;
   return !!(scene as { add?: unknown }).add && (status === undefined || status < SCENE_SHUTDOWN);
 }

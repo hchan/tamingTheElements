@@ -35,7 +35,7 @@ describe('hero-sd model lock', () => {
   it('every pinned model is commercially licensed and pinned to a commit', () => {
     expect(modelProblems(lock)).toEqual([]);
     for (const key of ['sdxl-base', 'sdxl-refiner', 'sdxl-inpaint', 'controlnet-union', 'vae']) {
-      expect(lock.models[key], key).toBeDefined();
+      expect(lock.models[key]?.revision, key).toMatch(/^[0-9a-f]{40}$/);
     }
   });
 

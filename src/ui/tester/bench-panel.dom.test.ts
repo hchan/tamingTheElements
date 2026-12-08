@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BenchRow } from '@core/menu-index';
 import { createMemoryStorage } from '../../game/platform/storage/save-store';
 import { TesterSession, type ArenaBridge } from '../../game/platform/tester/session';
-import { mountBenchPanel } from './bench-panel';
+import { mountBenchPanel, POLL_MS } from './bench-panel';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -77,13 +77,13 @@ describe('mountBenchPanel rows', () => {
     expect(r[2]?.querySelector<HTMLElement>('.testerBenchHp')?.style.width).toBe('0.0%');
   });
 
-  it('polls every 200 ms and updates rows in place (same elements) when only health changes', () => {
+  it('polls every POLL_MS and updates rows in place (same elements) when only health changes', () => {
     const { session, data } = setup([row()]);
     mountBenchPanel(session);
     const before = rows()[0];
     data.rows = [row({ hp: 400 })];
     expect(rows()[0]?.getAttribute('data-hp')).toBe('200'); // nothing happens before the timer
-    vi.advanceTimersByTime(199);
+    vi.advanceTimersByTime(POLL_MS - 1);
     expect(rows()[0]?.getAttribute('data-hp')).toBe('200');
     vi.advanceTimersByTime(1);
     expect(rows()[0]).toBe(before);
@@ -97,7 +97,7 @@ describe('mountBenchPanel rows', () => {
     mountBenchPanel(session);
     expect(rows()).toHaveLength(1);
     data.rows = [row(), row({ id: 2, name: 'Lavax', active: false })];
-    vi.advanceTimersByTime(200);
+    vi.advanceTimersByTime(POLL_MS);
     expect(rows().map((x) => x.dataset['id'])).toEqual(['1', '2']);
   });
 
@@ -105,7 +105,7 @@ describe('mountBenchPanel rows', () => {
     const { session, data } = setup([row(), row({ id: 2, name: 'Lavax', active: false })]);
     mountBenchPanel(session);
     data.rows = [row({ active: false }), row({ id: 2, name: 'Lavax', active: true })];
-    vi.advanceTimersByTime(200);
+    vi.advanceTimersByTime(POLL_MS);
     expect(rows().map((x) => x.className)).toEqual(['testerBenchRow testerBench-bench', 'testerBenchRow testerBench-active']);
   });
 

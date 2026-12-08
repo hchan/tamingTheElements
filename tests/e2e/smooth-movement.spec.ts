@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 // Smooth movement through clock holds (smooth-wp2): hit-stop and the super freeze skip movement in the sim, so px/py go
 // stale; the view must not replay the last step every render frame. `sweepDrawn` renders 4 frames per tick at alpha
@@ -15,7 +16,7 @@ interface Sample { x: number; frozen: boolean }
 async function open(page: Page, me: number, foe: number): Promise<number> {
   await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitFor(page, `arena ready after open() with flags ff=arenaDemo,arcade&manual=1&seed=7`, ARENA_READY);
   return page.evaluate<number>(`(() => {
     const a = window.__TTE__.arena;
     a.step(${String(INTRO)});

@@ -5,10 +5,7 @@ import type { SaveStore } from '../../game/platform/storage/save-store';
 import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { settingsScreen } from './settings';
 import type { Screen } from './screen';
-
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-};
+import { flush } from './settings-kit';
 
 function fakeStore(imports: SaveV2[], base: SaveV2 = newEmptyState()): SaveStore {
   return {

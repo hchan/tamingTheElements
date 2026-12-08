@@ -1,5 +1,6 @@
 import type { SimEvent } from '@core/index';
 import { EventDeduper } from '../fx/event-fx';
+import { clamp01 } from '../views/clamp01';
 import { hitRate } from './hit-variety';
 import { cueFor, type Bus } from './sound-map';
 
@@ -85,7 +86,7 @@ export class AudioManager {
   }
 
   setBusVolume(bus: Bus, v: number): void {
-    this.volumes[bus] = Math.min(1, Math.max(0, v));
+    this.volumes[bus] = clamp01(v);
     this.updateDuck();
     if (bus !== 'music') this.buses[bus].gain.value = this.volumes[bus];
   }

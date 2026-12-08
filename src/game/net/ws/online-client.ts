@@ -1,4 +1,5 @@
 import { cleanRoomCode } from '../relay';
+import { ERR_VERSION_MISMATCH } from './relay-errors';
 import { NET, PROTOCOL_VERSION, RESTING_CODE, RelayHttp, SESSION_SKEW_MS, SocketHub, fail, ok } from './online-handshake';
 import { linkQuality, medianRtt, type LinkQuality } from '../link-quality';
 import { ABNORMAL_CLOSE, closeFailure, reconnectDelayMs } from './close-failure';
@@ -164,7 +165,7 @@ export class OnlineClient {
   }
 
   private errorFailure(code: number, retryAfterSec: number): OnlineFailure {
-    if (code === 0x0003) return { kind: 'update-needed' };
+    if (code === ERR_VERSION_MISMATCH) return { kind: 'update-needed' };
     if (code === RESTING_CODE) return this.http.rest(retryAfterSec);
     return { kind: 'server', code, retryAfterSec, status: 0 };
   }

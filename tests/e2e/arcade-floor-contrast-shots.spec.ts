@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Floor-contrast shots (ideas/brainstorm/floor-contrast-per-element-shots.md): the fixed-tick shots of headless-fixed-tick-shots.spec.ts
+// Floor-contrast shots (ideas/done/floor-contrast-per-element-shots.md): the fixed-tick shots of headless-fixed-tick-shots.spec.ts
 // go through the arcade stage pick, so each element's real tile floor is behind the hero. The hero calls its own weather to swap the
 // stage (as arcade-stage-floors.spec.ts), then banner-free idle and super shots are taken at exact ticks (manual=1 holds the sim).
 // Shots go to .scratch/floor-contrast/ (or $SHOT_DIR) and are attached. Long gate (visual, no @smoke).
@@ -67,7 +67,7 @@ for (const [element, hero, stage] of CASES) {
   });
 }
 
-// Border / veil tuning shots (ideas/brainstorm/terrain-border-and-veil-tuning-shots.md): the same idle tick per stage with the
+// Border / veil tuning shots (ideas/done/terrain-border-and-veil-tuning-shots.md): the same idle tick per stage with the
 // patch border on and off, and the air stage with the veil at 0 / 0.32 / 0.5 (dev/test-only window.__TTE_TERRAIN_TUNE__).
 const TUNE_DIR = process.env['SHOT_DIR'] ?? '.scratch/terrain-tuning';
 const VEILS = [0, 0.32, 0.5];

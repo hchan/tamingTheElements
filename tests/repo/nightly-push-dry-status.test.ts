@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FixDeps } from '../../tools/ci/nightly-fix-types';
 import { dryPushStatus } from '../../tools/ci/nightly-push-dry';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 const T = (h: number, m: number): Date => new Date(2026, 10, 30, h, m, 0);
 
 /** dryPushStatus must never claim "WOULD PUSH" (or return pushed:true) for a red, not-run, pending or missing status. */

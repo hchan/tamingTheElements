@@ -285,7 +285,7 @@ describe('cache', () => {
     expect(readdirSync(join(root, 'sub'))).toEqual(['c.json']);
     expect(readCache(f, 1000 + 59_000, 60)?.state).toBe('up');
     expect(readCache(f, 1000 + 61_000, 60)).toBeUndefined();
-    expect(readCache(f, 1000, 60, 'abc')).toBeDefined();
+    expect(readCache(f, 1000, 60, 'abc')).toMatchObject({ state: 'up', key: 'abc', at: 1000 });
     expect(readCache(f, 1000, 60, 'other')).toBeUndefined();
     writeFileSync(f, '{not json');
     expect(readCache(f, 1000, 60)).toBeUndefined();

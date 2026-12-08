@@ -1,14 +1,14 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { type Browser, type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type Sender } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
+import { freePort } from './support/free-port';
 import { waitUp } from './support/wait-up';
 
-// min-text-shots (ideas/brainstorm/min-text-shots.md): real-game screenshots and computed-style checks for the 14 px text floor on
+// min-text-shots (ideas/done/min-text-shots.md): real-game screenshots and computed-style checks for the 14 px text floor on
 // the main-menu sub-labels, the Online screen big-button sub-labels, the first-run hint in short landscape, and the chat unread badge.
 // Cases b and d need an online build (placeholder relay host, in-repo RelayCore behind a Playwright interception, as chat-screenshot.spec.ts).
 // Run: corepack pnpm e2e -- tests/e2e/min-text-shots.spec.ts --pc-fetch .scratch/min-text-shots
@@ -24,17 +24,6 @@ let preview: ChildProcess | undefined;
 let origin = '';
 const opened: BrowserContext[] = [];
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = createServer();
-    s.once('error', reject);
-    s.listen(0, '127.0.0.1', () => {
-      const addr = s.address();
-      const port = typeof addr === 'object' && addr !== null ? addr.port : 0;
-      s.close(() => { resolve(port); });
-    });
-  });
-}
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);

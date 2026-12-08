@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TICK_MS } from '@core/index';
 import { ELEMENTAL_NAMES } from '@core/lazy-index';
 import { elementalShown } from './cleanse-info';
 import { COMMON_EFFECT, elementalEffect, elementalTitle, secs } from './ability-text';
@@ -8,6 +9,7 @@ describe('ability text', () => {
     expect(secs(50)).toBe('1 s');
     expect(secs(75)).toBe('1.5 s');
     expect(secs(500)).toBe('10 s');
+    expect(secs(1000 / TICK_MS)).toBe('1 s');
     expect(secs(1)).toBe('0 s');
   });
 

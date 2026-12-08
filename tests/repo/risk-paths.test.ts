@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { classify } from '../../tools/ci/risk-paths';
+import { repoRoot } from './helpers/repo-root';
 
 const risky: Array<[string, string]> = [
   ['src/core/sim/step.ts', 'sim core'],
@@ -37,7 +38,7 @@ describe('classify', () => {
     expect(classify([]).risk).toBe('safe');
   });
   it('gitignores .claude/*.on', () => {
-    const gi = readFileSync(join(resolve(__dirname, '../..'), '.gitignore'), 'utf8');
+    const gi = readFileSync(join(repoRoot, '.gitignore'), 'utf8');
     expect(gi.split('\n')).toContain('.claude/*.on');
   });
 });

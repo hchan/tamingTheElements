@@ -48,7 +48,7 @@ describe('idle aura position fraction', () => {
   it('keeps the aura anchor on pos while alpha only drives timing', () => {
     const a = firstAnchor(0.2, 1);
     const b = firstAnchor(0.7, 1);
-    expect(a).toBeDefined();
+    expect(a).toHaveLength(2);
     expect(a).toEqual(b);
     expect(firstAnchor(0.5, 0)).not.toEqual(firstAnchor(0.5, 1));
   });

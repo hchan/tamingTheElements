@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { rgbaCss } from './color-css';
 import { hash01 } from './grim-fx';
 import { mountCloudShadows } from './terrain-clouds';
 
@@ -168,7 +169,6 @@ export interface Ambient {
   destroy(): void;
 }
 
-const hexA = (c: number, a: number): string => `rgba(${String((c >> 16) & 255)},${String((c >> 8) & 255)},${String(c & 255)},${String(a)})`;
 
 /** Repaints the vignette canvas: clear centre, the stage's tint warming the middle ring, a dark edge, a darker top. */
 function paintVignette(ctx: CanvasRenderingContext2D, stage: number): void {
@@ -176,14 +176,14 @@ function paintVignette(ctx: CanvasRenderingContext2D, stage: number): void {
   ctx.clearRect(0, 0, VIG_W, VIG_H);
   if (!look) return;
   const r = ctx.createRadialGradient(VIG_W / 2, VIG_H * 0.58, VIG_H * 0.22, VIG_W / 2, VIG_H * 0.58, VIG_W * 0.62);
-  r.addColorStop(0, hexA(look.edge, 0));
-  r.addColorStop(0.55, hexA(look.edge, look.edgeA * 0.2));
-  r.addColorStop(1, hexA(look.edge, look.edgeA));
+  r.addColorStop(0, rgbaCss(look.edge, 0));
+  r.addColorStop(0.55, rgbaCss(look.edge, look.edgeA * 0.2));
+  r.addColorStop(1, rgbaCss(look.edge, look.edgeA));
   ctx.fillStyle = r;
   ctx.fillRect(0, 0, VIG_W, VIG_H);
   const top = ctx.createLinearGradient(0, 0, 0, VIG_H * 0.35);
-  top.addColorStop(0, hexA(look.edge, 0.18));
-  top.addColorStop(1, hexA(look.edge, 0));
+  top.addColorStop(0, rgbaCss(look.edge, 0.18));
+  top.addColorStop(1, rgbaCss(look.edge, 0));
   ctx.fillStyle = top;
   ctx.fillRect(0, 0, VIG_W, VIG_H * 0.35);
 }
