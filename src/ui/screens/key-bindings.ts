@@ -19,6 +19,7 @@ import {
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { el } from '../dom';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
+import { bindingTable } from './binding-table';
 import { loadSave } from './main-menu';
 import type { PadSection } from './pad-bindings-section';
 import type { Screen } from './screen';
@@ -74,27 +75,11 @@ async function persist(store: SaveStore | undefined, bindings: Bindings): Promis
 }
 
 function bindingTableShell(): HTMLTableElement {
-  const table = el('table', 'keyBindingTable');
-  const caption = el('caption', undefined, 'Game controls');
-  caption.className = 'srOnly';
-  table.append(caption);
-  const head = el('tr');
-  for (const h of ['Action', 'Key', 'Alternate key']) {
-    const th = el('th', undefined, h);
-    th.scope = 'col';
-    head.append(th);
-  }
-  const thead = el('thead');
-  thead.append(head);
-  table.append(thead);
-  return table;
+  return bindingTable('Game controls', ['Action', 'Key', 'Alternate key']);
 }
 
 function fixedKeysTable(): HTMLTableElement {
-  const system = el('table', 'keyBindingTable');
-  const sysCaption = el('caption', undefined, 'Fixed keys');
-  sysCaption.className = 'srOnly';
-  system.append(sysCaption);
+  const system = bindingTable('Fixed keys');
   for (const b of KEY_BINDINGS) {
     const tr = el('tr');
     const th = el('th', undefined, b.action);
