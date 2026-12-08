@@ -378,7 +378,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       void deps.replays?.list().then((entries) => {
         if (life.disposed || entries.length === 0) return;
         bar.append(recentList(entries, (r) => { void open(r); }));
-      });
+      }, () => undefined);
     },
     unmount: () => {
       life.disposed = true;
