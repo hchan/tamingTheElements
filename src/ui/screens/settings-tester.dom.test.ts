@@ -1,31 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { newEmptyState, type SaveV2 } from '@core/menu-index';
-import type { SaveStore } from '../../game/platform/storage/save-store';
 import { FULL_CHEAT_OPTIONS, tester } from '../../game/platform/tester/session';
 import { cheatsButton, testerControls } from './settings-sections';
+import { fakeStore, flush } from './settings-kit';
 
 const opener = vi.hoisted(() => vi.fn());
 vi.mock('../tester/install', () => ({ requestOpenTesterPanel: opener }));
 
-function fakeStore(): SaveStore & { saved: SaveV2[] } {
-  const saved: SaveV2[] = [];
-  return {
-    saved,
-    load: () => Promise.resolve({ ok: true as const, value: newEmptyState() }),
-    save: (st) => {
-      saved.push(st);
-      return Promise.resolve({ ok: true as const, value: st });
-    },
-    clear: () => Promise.resolve(),
-    exportJson: () => Promise.resolve({ ok: true as const, value: '{}' }),
-    importJson: () => Promise.reject(new Error('unused')),
-  };
-}
-
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-};
 
 function checkbox(box: HTMLElement): HTMLInputElement {
   const input = box.querySelector<HTMLInputElement>('#unlockGarrison');
