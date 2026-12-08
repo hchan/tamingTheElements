@@ -10,8 +10,8 @@ import { parseArgs } from 'node:util';
 import { inflateSync } from 'node:zlib';
 import { CHARACTERS } from '../../src/core/data/characters';
 import { parseMin } from './hero-floor-args';
+import { repoRoot as ROOT } from '../repo-root';
 
-const ROOT = resolve(import.meta.dirname, '../..');
 const FLOOR_W = 1920;
 const FLOOR_H = 536;
 const STAGES = ['fire', 'water', 'earth', 'air'] as const;
