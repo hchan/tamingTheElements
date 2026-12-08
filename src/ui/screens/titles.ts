@@ -1,5 +1,3 @@
-import { LADDER_START_RATING } from '@core/index';
-
 /** Cosmetic titles earned from the saved chapter (cleared chapters = chapter - 1). Never affects play. */
 const TITLES: readonly string[] = [
   'Wanderer', // chapter 1: nothing cleared yet
@@ -17,9 +15,11 @@ export function titleForChapter(chapter: number): string | null {
   return TITLES[cleared] ?? null;
 }
 
+/** Starting ladder rating (mirrors RATING_START in game/app/rating-elo.ts; ui must not import it). */
+const RATING_BASE = 1500;
 /** Rating needed for each title above the base, lowest first. */
 const RATING_STEPS: ReadonlyArray<readonly [number, string]> = [
-  [LADDER_START_RATING + 1, 'Spark Tamer'],
+  [RATING_BASE + 1, 'Spark Tamer'],
   [1600, 'Tide Caller'],
   [1700, 'Gale Rider'],
   [1800, 'Stone Warden'],
