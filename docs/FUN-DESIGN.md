@@ -1260,7 +1260,7 @@ One more button for every hero, picked by the hero's element and always there: n
 
 ### 2.26 Cleanse (Arcade, sim, SIM_VERSION 47)
 
-A common button for all 12 heroes, the same whatever the element (idea file `ideas/brainstorm/elemental-cleanse.md`):
+A common button for all 12 heroes, the same whatever the element (idea file `ideas/done/elemental-cleanse.md`):
 `Cmd.cleanse` (bit 9, the third swap's bit, which a 3-hero Arcade team never uses; buffered as Press 9) ends the caster's
 own debuffs at once, on a 500-tick (10 s) cooldown. Cast in `src/core/sim/systems/arcade/cleanse.ts`, number in `data/arcade.ts`.
 
