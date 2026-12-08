@@ -15,7 +15,7 @@ export interface OpeningDamage {
   readonly damage: number;
 }
 
-export const DEFAULT_HERO: readonly CharacterId[] = ['fiara', 'rokcore', 'curomo'] as CharacterId[];
+const DEFAULT_HERO: readonly CharacterId[] = ['fiara', 'rokcore', 'curomo'] as CharacterId[];
 
 /** HP the player's team loses in the `seconds` after the round intro of stage 1 of a run seeded `runSeed`. */
 export function openingDamage(runSeed: number, player: PlayerKind, rush: boolean, seconds = 6, hero: readonly CharacterId[] = DEFAULT_HERO): OpeningDamage {
