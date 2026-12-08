@@ -8,6 +8,7 @@ import { dashSegments, mainBar, sideOffset, type HudCharacter } from './bars';
 import {
   CHIP_Y as BENCH_CHIP_Y, getChipDrop, setChipDrop, SLIM_BAR_Y, SLIM_LINE_MAX, slimBar, SLIM_ROW_B,
 } from './slim-hud';
+import { LOGICAL_WIDTH } from '../boot/viewport';
 import { fitLifeLabel } from './life-label-fit';
 import { HUD_FONT, hudText, type HudFlags } from './hud-ctx';
 
@@ -123,7 +124,7 @@ export class HudLifeRow {
   }
 
   private fitSlimLabel(label: Phaser.GameObjects.Text, team: number, name: string, c: HudCharacter, twoVTwo = false): boolean {
-    return fitLifeLabel(label, this.meterTexts[team], team, name, c, twoVTwo, coreDisplayWidth(this.scene) / 1280);
+    return fitLifeLabel(label, this.meterTexts[team], team, name, c, twoVTwo, coreDisplayWidth(this.scene) / LOGICAL_WIDTH);
   }
 
   /**

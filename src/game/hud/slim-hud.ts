@@ -1,3 +1,4 @@
+import { LOGICAL_WIDTH } from '../boot/viewport';
 import { elementCue, healthCue, lifeReadout, type HudCharacter } from './bars';
 
 /**
@@ -52,7 +53,7 @@ interface SlimBar {
 }
 
 /** Mirror a left-side x range for team 1 (the right side of the 1280 frame). */
-export const mirrorX = (team: number, x: number, w: number): number => (team === 0 ? x : 1280 - x - w);
+export const mirrorX = (team: number, x: number, w: number): number => (team === 0 ? x : LOGICAL_WIDTH - x - w);
 
 /** Team 0's bar spans 120..580, team 1's 700..1160 (team 0 fills from the left edge, team 1 from the right edge: both drain toward the outer edge), 120 px apart round the timer. */
 export function slimBar(team: number): SlimBar {
