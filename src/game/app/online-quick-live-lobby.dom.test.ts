@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { matchStart, type TestWs } from '../../testing/net/fake-online-service';
 import { click, frames, q, rig, run, shown } from './online-quick-kit';
 import { pingBucket, pingHintFromRtt } from './lobby-ping';
-import { heroElementByte } from './online-lobby-link';
+import { heroElementByte, LOBBY_SHOW_ID } from './online-lobby-link';
 
 const OPEN = 0x26;
 const rows = (name: string): Uint8Array => {
@@ -18,7 +18,7 @@ describe('live open games list on the Online screen', () => {
     const r = rig(undefined, { name: () => 'Wren' });
     r.h.svc.caps = 2;
     const n = r.mount();
-    click(n, 'lobbyShow');
+    click(n, LOBBY_SHOW_ID);
     await run(r, 1500);
     expect(r.clients).toHaveLength(1);
     const ws = r.h.svc.sockets[0] as TestWs;
@@ -45,7 +45,7 @@ describe('live open games list on the Online screen', () => {
     expect(r.clients).toHaveLength(0);
     expect(r.h.svc.sockets).toHaveLength(0);
     expect(n.querySelector('#lobbyList')).toBeNull();
-    click(n, 'lobbyShow');
+    click(n, LOBBY_SHOW_ID);
     await run(r, 500);
     expect(r.clients).toHaveLength(1);
     expect(n.querySelector('#lobbyShow')).toBeNull();
@@ -55,7 +55,7 @@ describe('live open games list on the Online screen', () => {
   it('Find an opponent closes the list socket and queues on a fresh one', async () => {
     const r = rig(undefined, { name: () => 'Wren' });
     const n = r.mount();
-    click(n, 'lobbyShow');
+    click(n, LOBBY_SHOW_ID);
     await run(r, 500);
     click(n, 'quickFind');
     await run(r, 200);
@@ -78,7 +78,7 @@ describe('live open games list on the Online screen', () => {
     r.h.svc.caps = 3;
     const n = r.mount();
     const dock = (): boolean => !q(n, 'chatDock').hidden;
-    click(n, 'lobbyShow');
+    click(n, LOBBY_SHOW_ID);
     await run(r, 1500);
     expect(dock()).toBe(false); // browsing
     const ws = r.h.svc.sockets[0] as TestWs;
