@@ -1,4 +1,4 @@
-import { SIM_VERSION, type ReplayFile } from '@core/menu-index';
+import { SIM_VERSION, TICK_MS, type ReplayFile } from '@core/menu-index';
 import { el } from '@ui/dom';
 import type { Screen } from '@ui/screens/screen';
 import { showWebglError } from '../boot/error-screen';
@@ -20,9 +20,9 @@ export interface ViewerDeps {
   readonly hash?: () => string;
 }
 
-const REPLAY_TICKS_PER_SECOND = 50;
+const REPLAY_TICKS_PER_SECOND = 1000 / TICK_MS;
 
-/** m:ss for a tick count at the fixed 50 Hz sim rate (whole seconds, rounded down). */
+/** m:ss for a tick count at the sim tick rate (whole seconds, rounded down). */
 export function formatReplayClock(tick: number): string {
   const secs = Math.floor(Math.max(0, tick) / REPLAY_TICKS_PER_SECOND);
   return `${String(Math.floor(secs / 60))}:${String(secs % 60).padStart(2, '0')}`;
