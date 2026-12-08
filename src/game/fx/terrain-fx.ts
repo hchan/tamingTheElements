@@ -1,4 +1,4 @@
-import { SimEventKind, type SimEvent } from '@core/index';
+import { TICK_MS, SimEventKind, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { progress } from './defence-fx';
 import { STAGE_ELEMENTS } from './element-colors';
@@ -12,8 +12,7 @@ import { STAGE_ELEMENTS } from './element-colors';
  * fades and the spark's growth).
  */
 
-/** View tick length in ms (50 Hz); effect lengths below are in view ticks, so they hold while the sim is paused. */
-export const TICK_MS = 20;
+export { TICK_MS };
 
 /** The stage's element: also the backdrop texture suffix (`bg:fire`). */
 export { STAGE_ELEMENTS };
