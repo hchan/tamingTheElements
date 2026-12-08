@@ -14,4 +14,11 @@ describe('e2e-flake parseArgs', () => {
     expect(parseArgs(['--repeat', '3', '--summary-json', 'o.json', 'a.spec.ts'])).toEqual({ repeat: 3, summaryJson: 'o.json', pass: ['a.spec.ts'] });
     expect(parseArgs(['a.spec.ts'])).toEqual({ repeat: 5, summaryJson: undefined, pass: ['a.spec.ts'] });
   });
+  it('rejects non-digit --repeat values', () => {
+    for (const v of ['1e3', '0x10', ' 3', '1.5']) expect(() => parseArgs(['--repeat', v])).toThrow(/--repeat needs a positive integer/);
+    expect(() => parseArgs(['--repeat=1e3'])).toThrow(/--repeat needs a positive integer/);
+  });
+  it('accepts --repeat=N and keeps it out of pass', () => {
+    expect(parseArgs(['--repeat=4', 'a.spec.ts'])).toEqual({ repeat: 4, summaryJson: undefined, pass: ['a.spec.ts'] });
+  });
 });

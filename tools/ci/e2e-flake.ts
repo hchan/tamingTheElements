@@ -135,6 +135,12 @@ export interface FlakeArgs {
   pass: string[];
 }
 
+function parseRepeat(v: string): number {
+  const n = /^\d+$/.test(v) ? Number(v) : 0;
+  if (!Number.isSafeInteger(n) || n < 1) throw new Error('--repeat needs a positive integer');
+  return n;
+}
+
 /** Parses argv (after the script name); throws when a value flag is missing its value or is followed by another `--flag`. */
 export function parseArgs(argv: readonly string[]): FlakeArgs {
   let repeat = 5;
@@ -142,14 +148,14 @@ export function parseArgs(argv: readonly string[]): FlakeArgs {
   let summaryJson: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
-    if (a === '--repeat' || a === '--summary-json') {
+    if (a.startsWith('--repeat=')) repeat = parseRepeat(a.slice('--repeat='.length));
+    else if (a === '--repeat' || a === '--summary-json') {
       const v = argv[++i];
       if (v === undefined || v.startsWith('--')) throw new Error(a === '--repeat' ? '--repeat needs a positive integer' : '--summary-json needs a file');
-      if (a === '--repeat') repeat = Number(v);
+      if (a === '--repeat') repeat = parseRepeat(v);
       else summaryJson = v;
     } else pass.push(a);
   }
-  if (!Number.isInteger(repeat) || repeat < 1) throw new Error('--repeat needs a positive integer');
   return { repeat, summaryJson, pass };
 }
 
