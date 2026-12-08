@@ -4,35 +4,9 @@ import { RoundPhase, SimEventKind, type RenderArcade, type RenderView, type SimE
 import type { Announcement } from '../a11y/announcer';
 import { defenceState } from '../fx/defence-view';
 import { weatherState } from '../fx/weather-view';
+import { Emitter } from '../fx/terrain-view-testkit';
 import { FIGHT_BANNER_TICKS } from './round-announcer';
 import { FIGHT_SETTLED_TICKS, mountRoundView, roundState } from './round-view';
-
-/** Minimal chainable emitter (on, once, off, emit) that counts its listeners. */
-class Emitter {
-  private readonly map = new Map<string, { fn: (...a: unknown[]) => void; once: boolean }[]>();
-  on(name: string, fn: (...a: unknown[]) => void): this {
-    this.map.set(name, [...(this.map.get(name) ?? []), { fn, once: false }]);
-    return this;
-  }
-  once(name: string, fn: (...a: unknown[]) => void): this {
-    this.map.set(name, [...(this.map.get(name) ?? []), { fn, once: true }]);
-    return this;
-  }
-  off(name: string, fn: (...a: unknown[]) => void): this {
-    this.map.set(name, (this.map.get(name) ?? []).filter((l) => l.fn !== fn));
-    return this;
-  }
-  emit(name: string, ...args: unknown[]): void {
-    const ls = this.map.get(name) ?? [];
-    this.map.set(name, ls.filter((l) => !l.once));
-    for (const l of ls) l.fn(...args);
-  }
-  get count(): number {
-    let n = 0;
-    for (const ls of this.map.values()) n += ls.length;
-    return n;
-  }
-}
 
 interface FakeObject {
   text: string;
