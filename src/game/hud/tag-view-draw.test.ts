@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CALL_TICKS, FLASH_TICKS, barFlashRect, callFit, callPose, pillFrame, type Bar } from './tag-fx';
 import { PILL_BAR_H, PILL_W, tagPill } from './slim-hud';
 import {
-  CALL_MARGIN, GOLD, clampCall, drawActiveFrame, drawBarFlash, drawChevron, drawFlashes, drawTagPill, poseCall, publishCallRect,
+  CALL_MARGIN, GOLD, clampCall, cloneOf, drawActiveFrame, drawBarFlash, drawChevron, drawFlashes, drawTagPill, poseCall, publishCallRect,
   type Flash, type HudBox,
 } from './tag-view-draw';
 
@@ -174,5 +174,26 @@ describe('tag-view-draw', () => {
     const over = fakeText(100);
     poseCall(over.t, CALL_TICKS, false, false, false);
     expect(over.s.visible).toBe(false);
+  });
+});
+
+describe('cloneOf', () => {
+  it('copies the source transform onto a hidden FILL-tinted image just behind it and returns its spot', () => {
+    const log: Call[] = [];
+    const img: unknown = new Proxy({}, { get: (_t, key: string) => (...a: unknown[]) => { log.push([key, ...a]); return img; } });
+    let added: unknown[] = [];
+    const scene = { add: { image: (...a: unknown[]) => { added = a; return img; } } } as unknown as Phaser.Scene;
+    const src = {
+      x: 300, y: 420, depth: 5, flipX: true, scaleX: 1.5, scaleY: 2, rotation: 0.25, originX: 0.5, originY: 1,
+      texture: { key: 'hero' }, frame: { name: 'idle_3' },
+    } as unknown as Phaser.GameObjects.Image;
+    const out = cloneOf(scene, src, 96);
+    expect(added).toEqual([300, 420, 'hero', 'idle_3']);
+    expect(log).toEqual([
+      ['setOrigin', 0.5, 1], ['setFlipX', true], ['setScale', 1.5, 2], ['setRotation', 0.25], ['setDepth', 4.9],
+      ['setTint', 0xcfe3ff], ['setTintMode', 1], ['setAlpha', 0],
+    ]);
+    expect(out.img).toBe(img);
+    expect([out.x, out.y, out.h]).toEqual([300, 420, 96]);
   });
 });
