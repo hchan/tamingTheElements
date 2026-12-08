@@ -32,7 +32,7 @@ const realStore = createSaveStore(() => Date.now());
 const store = createTesterStore(realStore, tester, () => Date.now());
 
 async function enterPlay(app: HTMLElement): Promise<void> {
-  if (!detectWebgl(flags.forceNoWebgl, () => document.createElement('canvas'))) {
+  if (!detectWebgl(flags.forceNoWebgl)) {
     showWebglError(app);
     return;
   }
