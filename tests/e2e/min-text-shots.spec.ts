@@ -8,7 +8,7 @@ import { waitForArena } from './support/wait';
 import { freePort } from './support/free-port';
 import { waitUp } from './support/wait-up';
 
-// min-text-shots (ideas/brainstorm/min-text-shots.md): real-game screenshots and computed-style checks for the 14 px text floor on
+// min-text-shots (ideas/done/min-text-shots.md): real-game screenshots and computed-style checks for the 14 px text floor on
 // the main-menu sub-labels, the Online screen big-button sub-labels, the first-run hint in short landscape, and the chat unread badge.
 // Cases b and d need an online build (placeholder relay host, in-repo RelayCore behind a Playwright interception, as chat-screenshot.spec.ts).
 // Run: corepack pnpm e2e -- tests/e2e/min-text-shots.spec.ts --pc-fetch .scratch/min-text-shots
