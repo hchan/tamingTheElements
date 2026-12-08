@@ -13,6 +13,7 @@ import { appendFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { parseCommand, pidAlive } from './browser-slot';
+import { positiveMs } from './browser-slot-args';
 import { GATE_CPU_FALLBACK_NOT_FULL } from './mq-rc';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from './gate-locks';
 
@@ -253,6 +254,15 @@ function reclaimLogger(root: string, line: string): void {
   try { appendFileSync(join(root, LEASE_LOG), `${new Date().toISOString()} ${line}\n`); } catch { /* log only */ }
 }
 
+/** Poll, slot-timeout and load-timeout ms from env; NaN, empty, zero or negative values fall back to the defaults. */
+export function slotWaitMs(env: Env, cmd: readonly string[], cwd: string): { pollMs: number; timeoutMs: number; loadTimeoutMs: number } {
+  return {
+    pollMs: positiveMs(env['TTE_CPU_SLOT_POLL_MS'], CPU_POLL_MS),
+    timeoutMs: positiveMs(env['TTE_CPU_SLOT_TIMEOUT_MS'], CPU_WAIT_TIMEOUT_MS),
+    loadTimeoutMs: positiveMs(env['TTE_CPU_LOAD_TIMEOUT_MS'], loadWaitMs(cmd, cwd, env)),
+  };
+}
+
 async function withSlot(cmd: readonly string[], env: Env, root: string): Promise<number> {
   let queued = true;
   const onTerm = (sig: NodeJS.Signals): void => { if (queued) { process.stderr.write(STILL_QUEUED_LINE + '\n'); process.exit(sig === 'SIGHUP' ? 129 : 143); } };
@@ -261,10 +271,8 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
   const cap = Number.isFinite(capEnv) && env['TTE_CPU_LOAD_CAP'] ? capEnv : 1.5 * cpus().length;
   const name = await acquireSlot({
     root, slots: slotCount(env, loadavg()[0]), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', priority: env['TTE_CPU_SLOT_PRIORITY'] === 'high' ? 'high' : undefined, load: () => loadavg()[0] ?? 0, now: Date.now,
-    pollMs: Number(env['TTE_CPU_SLOT_POLL_MS'] ?? CPU_POLL_MS),
-    timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
+    ...slotWaitMs(env, cmd, process.cwd()),
     skipLoadWait: !loadWaitDefault(cmd, process.cwd(), env),
-    loadTimeoutMs: Number(env['TTE_CPU_LOAD_TIMEOUT_MS'] ?? loadWaitMs(cmd, process.cwd(), env)),
     sleep,
     log: (m) => process.stderr.write(m + '\n'),
     reclaimLog: (m) => reclaimLogger(root, m),
