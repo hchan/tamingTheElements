@@ -132,6 +132,7 @@ describe('objectives screen in the DOM', () => {
       expect(btn?.disabled).toBe(false);
     });
     expect(navigate).not.toHaveBeenCalled();
+    expect(document.querySelector('#saveStatus[role=status]')?.textContent).toContain('Could not save');
   });
 
   it('unmounting before the load resolves renders nothing', async () => {

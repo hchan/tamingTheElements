@@ -93,6 +93,20 @@ describe('keyBindingsScreen (DOM)', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
+  it('says the change applies this session only when the SaveStore cannot save', async () => {
+    const store = fakeStore();
+    store.saveResult = { ok: false, error: { kind: 'storage', message: 'quota' } };
+    screen = keyBindingsScreen(store);
+    screen.mount(root);
+    btn('bind-dash-0').click();
+    press('KeyG');
+    expect(status()).toBe('Dash is now G.');
+    await flush();
+    expect(getBindings().dash[0]).toBe('KeyG');
+    expect(status()).toContain('is now G.');
+    expect(status()).toContain('this session only');
+  });
+
   it('Escape cancels without changing anything; key repeat is ignored', () => {
     screen = keyBindingsScreen();
     screen.mount(root);
