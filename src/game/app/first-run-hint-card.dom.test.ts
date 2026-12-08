@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FIRST_RUN_KEY, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, anySnag, firstRunHint, firstRunLines, firstRunSeen, firstRunShortLine, markFirstRunSeen } from './first-run-hint';
+import { FIRST_RUN_HINT_ID, FIRST_RUN_KEY, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, anySnag, firstRunHint, firstRunLines, firstRunSeen, firstRunShortLine, markFirstRunSeen } from './first-run-hint';
 import { labelsFromBindings } from '../hud/action-bar';
 import { DEFAULT_BINDINGS, actionKeyLabel } from '../platform/input/bindings';
 import { memory } from './first-run-hint-kit';
@@ -28,7 +28,7 @@ describe('firstRunHint', () => {
     expect(card?.textContent).toContain('First blood');
     expect(card?.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
     card?.querySelector('button')?.click();
-    expect(document.getElementById('firstRunHint')).toBeNull();
+    expect(document.getElementById(FIRST_RUN_HINT_ID)).toBeNull();
     expect(store.data.get(FIRST_RUN_KEY)).toBe('1');
     expect(firstRunSeen(store)).toBe(true);
     expect(firstRunHint(store)).toBeNull();

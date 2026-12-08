@@ -14,6 +14,8 @@ export { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVEN
 /** The faded card is removed from the DOM after this long (past the 1.5 s CSS fade), so no invisible Got it stays tappable. */
 export const FIRST_RUN_REMOVE_MS = 1600;
 export const FIRST_RUN_KEY = 'tte.firstRunHint';
+/** DOM id of the first-run hint card (CSS and e2e specs select on it). */
+export const FIRST_RUN_HINT_ID = 'firstRunHint';
 /** After this long the card fades and counts as seen; Got it marks it seen at once. */
 export const FIRST_RUN_MS = 2500;
 /** Windows this short or shorter get the compact card (smaller text, no footer line); matches the `max-height: 800px` media query checked by tests/repo/first-run-hint-css.test.ts. */
@@ -221,8 +223,8 @@ export function afterArenaCreate(game: object): (go: (busy?: () => boolean) => v
 
 /** The card element with its text and Got it button (listeners are wired by `firstRunHint`). */
 function buildCard(snag: boolean, snagSlot: number | undefined, partner: boolean, names: readonly [string, string] | undefined): { card: HTMLElement; done: HTMLElement } {
-  const card = el('div', 'firstRunHint');
-  card.id = 'firstRunHint';
+  const card = el('div', FIRST_RUN_HINT_ID);
+  card.id = FIRST_RUN_HINT_ID;
   card.setAttribute('role', 'note');
   card.append(el('h2', undefined, 'First blood'));
   // On a short window (1280x720) the card shrinks and drops its footer so it ends above the hero's wings instead of covering them.

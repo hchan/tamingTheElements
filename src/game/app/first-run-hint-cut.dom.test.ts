@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CARD_WAIT_CAP_POLLS, CARD_WAIT_KEYS, FIGHT_OVER_EVENT, IDLE_POLL_MS, afterArenaCreate, arenaBusy, bannerUp, whenIdle, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, firstRunHint, INTRO_FALLBACK_MS } from './first-run-hint';
+import { CARD_WAIT_CAP_POLLS, FIRST_RUN_HINT_ID, CARD_WAIT_KEYS, FIGHT_OVER_EVENT, IDLE_POLL_MS, afterArenaCreate, arenaBusy, bannerUp, whenIdle, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, firstRunHint, INTRO_FALLBACK_MS } from './first-run-hint';
 import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
 import { TICK_MS } from '@core/index';
 import { CUT_KEY } from '../hud/banner-lanes';
@@ -155,7 +155,7 @@ describe('HINT-CUT-1: the card waits for a live super cut or tag call', () => {
     f.events.emit(PRELOAD_READY);
     window.dispatchEvent(new Event(SUPER_CUT_EVENT));
     fightOver();
-    expect(document.getElementById('firstRunHint')).toBeNull();
+    expect(document.getElementById(FIRST_RUN_HINT_ID)).toBeNull();
   });
 
   it('a tag call before the reveal drops the card too', () => {
