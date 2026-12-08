@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSplashIndexCache } from '../../game/platform/splash-art';
 import { arcadeResultsView } from './arcade-versus';
 import { mount } from './arcade-versus-kit';
+import { ARCADE_CHANGE_ID, DOWNLOAD_REPLAY_ID } from './arcade-versus-results';
 import type { CharacterId } from '@core/index';
 
 // resultBackdrop fetches the splash index; never touch the network (it printed ECONNREFUSED ::1:3000)
@@ -29,9 +30,9 @@ describe('arcadeResultsView (DOM)', () => {
     expect(page.querySelector('h1')?.textContent).toBe('You win');
     expect(page.querySelector('p')?.textContent).toBe('Won in 30s');
     document.getElementById('arcadeRematch')?.click();
-    document.getElementById('arcadeChange')?.click();
+    document.getElementById(ARCADE_CHANGE_ID)?.click();
     expect(calls).toEqual(['r', 'c']);
-    expect(document.getElementById('downloadReplay')).toBeNull();
+    expect(document.getElementById(DOWNLOAD_REPLAY_ID)).toBeNull();
     expect(page.querySelector('a')?.getAttribute('href')).toBe('#main');
     const withDl = arcadeResultsView({
       heading: 'h',
@@ -41,7 +42,7 @@ describe('arcadeResultsView (DOM)', () => {
       onDownload: () => calls.push('d'),
     });
     document.body.append(withDl);
-    withDl.querySelector<HTMLElement>('#downloadReplay')?.click();
+    withDl.querySelector<HTMLElement>(`#${DOWNLOAD_REPLAY_ID}`)?.click();
     expect(calls.at(-1)).toBe('d');
   });
 
