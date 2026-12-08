@@ -53,7 +53,6 @@ export const BURST_SPECS: Readonly<Record<GemElement, BurstSpec>> = {
 
 export const BURST_LIFE = { pickup: 24, fizzle: 32 } as const;
 const BURST_ALPHA = 0.9;
-export const BURST_RIM = { color: 0x1c1710, width: 1 } as const;
 /** Fizzle flecks only drift a short way before they fall. */
 const FIZZLE_THROW_SCALE = 0.35;
 /** Reduced motion: one still shard, age-independent. */
