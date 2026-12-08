@@ -50,6 +50,9 @@ describe('pad rows', () => {
     expect(padButtonLabel(0)).toBe('A');
     expect(padButtonLabel(9)).toBe('Start');
     expect(padButtonLabel(20)).toBe('Button 20');
+    expect(padButtonLabel(Number.NaN)).toBe('Button ?');
+    expect(padButtonLabel(-1)).toBe('Button ?');
+    expect(padButtonLabel(1.5)).toBe('Button ?');
   });
 });
 
