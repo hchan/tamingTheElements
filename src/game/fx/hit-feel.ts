@@ -43,7 +43,7 @@ export function koPunchZoom(ageMs: number, reduced: boolean): number {
 /** KO desaturation wash: the picture drains toward grey on the final blow, then colour seeps back. */
 export const KO_WASH_MS = 1100;
 export const KO_WASH_PEAK = 0.7;
-const KO_WASH_RISE_MS = 120;
+export const KO_WASH_RISE_MS = 120;
 
 /** Desaturation 0..KO_WASH_PEAK `ageMs` after the KO: a fast drain, then a slow ease back; 0 outside the window or when reduced. */
 export function koWashStrength(ageMs: number, reduced: boolean): number {

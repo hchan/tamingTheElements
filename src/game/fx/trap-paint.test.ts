@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TRAP_BOX_PX, TrapKind } from '@core/index';
-import { TRAP_DECAL_R, TRAP_PAINTERS, paintTrap } from './trap-paint';
+import { SPIKE_RING_SEGMENTS as N, TRAP_DECAL_R, TRAP_PAINTERS, paintTrap } from './trap-paint';
 import type { TrapPhase } from './trap-fx';
 import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
@@ -71,16 +71,16 @@ describe('arming: lit rune segments', () => {
   const lit = (arm: number): number => count(run(TrapKind.spike, { arm, t: 0, urgency: 0 }).glow, 'lineStyle', 2.2);
   const dim = (arm: number): number => run(TrapKind.spike, { arm, t: 0, urgency: 0 }).under.filter((c) => c.fn === 'lineStyle' && c.args[0] === 2 && c.args[2] === 0.55).length;
 
-  it('lights none at arm 0, floor(arm * 12) mid-way and all 12 when armed', () => {
+  it('lights none at arm 0, floor(arm * N) mid-way and all N when armed', () => {
     expect(lit(0)).toBe(0);
-    expect(lit(0.25)).toBe(3);
-    expect(lit(0.5)).toBe(6);
-    expect(lit(0.99)).toBe(11);
-    expect(lit(1)).toBe(12);
+    expect(lit(0.25)).toBe(Math.floor(0.25 * N));
+    expect(lit(0.5)).toBe(Math.floor(0.5 * N));
+    expect(lit(0.99)).toBe(Math.floor(0.99 * N));
+    expect(lit(1)).toBe(N);
   });
 
-  it('keeps the unlit segments dim so lit plus dim is always 12', () => {
-    for (const arm of [0, 0.3, 0.5, 0.99, 1]) expect(lit(arm) + dim(arm)).toBe(12);
+  it('keeps the unlit segments dim so lit plus dim is always every segment', () => {
+    for (const arm of [0, 0.3, 0.5, 0.99, 1]) expect(lit(arm) + dim(arm)).toBe(N);
     expect(dim(1)).toBe(0);
   });
 });
