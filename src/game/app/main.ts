@@ -64,6 +64,11 @@ function initAccessibility(): void {
   });
 }
 
+/** Longest the browser may defer the sim prefetch before `requestIdleCallback` runs it anyway. */
+export const SIM_PREFETCH_IDLE_TIMEOUT_MS = 4000;
+/** Delay before the sim prefetch when `requestIdleCallback` is unavailable. */
+export const SIM_PREFETCH_FALLBACK_MS = 1000;
+
 /**
  * The deterministic sim lives in its own `sim` chunk (kept out of the menu entry; see docs/PERFORMANCE.md). Fetch it once the
  * menu is interactive and the browser is idle so starting a match does not wait on it. A failure is ignored: the real
@@ -74,8 +79,8 @@ function prefetchSimWhenIdle(): void {
     void import('@core/lazy-index').catch(() => undefined);
   };
   const run = (): void => {
-    if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 4000 });
-    else setTimeout(go, 1000);
+    if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: SIM_PREFETCH_IDLE_TIMEOUT_MS });
+    else setTimeout(go, SIM_PREFETCH_FALLBACK_MS);
   };
   if (document.readyState === 'complete') run();
   else window.addEventListener('load', run, { once: true });

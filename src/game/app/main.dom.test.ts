@@ -67,7 +67,7 @@ const baseFlags = {
   cheats: false,
 };
 
-async function boot(flags: Record<string, unknown> = {}, withRoot = true): Promise<void> {
+async function boot(flags: Record<string, unknown> = {}, withRoot = true): Promise<typeof import('./main')> {
   vi.resetModules();
   m.flags = { ...baseFlags, ...flags };
   document.body.replaceChildren();
@@ -76,7 +76,7 @@ async function boot(flags: Record<string, unknown> = {}, withRoot = true): Promi
     app.id = 'app';
     document.body.append(app);
   }
-  await import('./main');
+  return import('./main');
 }
 
 const table = (): Table => m.startRouter.mock.calls[0]?.[1] as Table;
@@ -163,8 +163,8 @@ describe('main menu path', () => {
       return 1;
     });
     vi.stubGlobal('requestIdleCallback', ric);
-    await boot();
-    expect(ric).toHaveBeenCalled();
+    const { SIM_PREFETCH_IDLE_TIMEOUT_MS } = await boot();
+    expect(ric).toHaveBeenCalledWith(expect.any(Function), { timeout: SIM_PREFETCH_IDLE_TIMEOUT_MS });
     delete (document as unknown as { readyState?: string }).readyState;
   });
 
@@ -173,16 +173,16 @@ describe('main menu path', () => {
     Object.defineProperty(document, 'readyState', { value: 'loading', configurable: true });
     const add = vi.spyOn(window, 'addEventListener');
     delete (window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback;
-    await boot();
+    const { SIM_PREFETCH_FALLBACK_MS } = await boot();
     const loadCall = add.mock.calls.find(([t]) => t === 'load');
     expect(loadCall?.[1]).toBeTypeOf('function');
     try {
       expect(loadCall?.[2]).toEqual({ once: true });
       const before = vi.getTimerCount();
       (loadCall?.[1] as () => void)();
-      // No requestIdleCallback: exactly one new timer, firing after 1000 ms (not before).
+      // No requestIdleCallback: exactly one new timer, firing after SIM_PREFETCH_FALLBACK_MS (not before).
       expect(vi.getTimerCount()).toBe(before + 1);
-      await vi.advanceTimersByTimeAsync(999);
+      await vi.advanceTimersByTimeAsync(SIM_PREFETCH_FALLBACK_MS - 1);
       expect(vi.getTimerCount()).toBe(before + 1);
       await vi.advanceTimersByTimeAsync(1);
       expect(vi.getTimerCount()).toBe(before);
