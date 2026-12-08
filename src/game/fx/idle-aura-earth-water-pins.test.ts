@@ -112,7 +112,7 @@ describe('part lift (idle-aura-readable)', () => {
       expect(l.size).toBeGreaterThanOrEqual(1);
       expect(l.alpha).toBeGreaterThanOrEqual(1);
     }
-    for (const f of ['grit', 'pebble', 'dust', 'drop', 'bubble', 'ember', 'flame']) expect(PART_LIFT[f], f).toBeDefined();
+    expect(Object.keys(PART_LIFT)).toEqual(expect.arrayContaining(['grit', 'pebble', 'dust', 'drop', 'bubble', 'ember', 'flame']));
   });
 });
 
