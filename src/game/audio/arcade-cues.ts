@@ -1,4 +1,5 @@
 import type { SimEvent, SimEventKind } from '@core/index';
+import { NOISE } from './white-noise';
 
 /**
  * Pure rules of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): which synthesised cue each
@@ -15,9 +16,7 @@ export const KO: Kinds['ko'] = 55;
 /** The super cut-in begins (pinned to `SimEventKind` by a test). */
 export const SUPER_STARTED: Kinds['superStarted'] = 50;
 
-/** Oscillator types by layer wave 0..3; wave 4 is band-passed white noise. */
-export const WAVES = ['sine', 'triangle', 'square', 'sawtooth'] as const;
-export const NOISE = 4;
+export { NOISE, WAVES } from './white-noise';
 
 /** One layer: wave, start and end frequency (Hz, exponential sweep), length (ms), gain (0..1), delay (ms, default 0). */
 export type Layer = readonly [wave: number, f0: number, f1: number, ms: number, gain: number, delay?: number];
