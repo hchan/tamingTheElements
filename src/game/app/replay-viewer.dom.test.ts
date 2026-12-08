@@ -100,11 +100,31 @@ describe('replay viewer screen', () => {
     expect(host.querySelector('a[href="#main"]')).not.toBeNull();
   });
 
-  it('control buttons do nothing before a replay plays', () => {
+  it('control buttons do nothing before a replay plays', async () => {
     mount();
-    expect(() => {
-      $('replayPause').click();
-    }).not.toThrow();
+    const errors: unknown[] = [];
+    const onError = (e: ErrorEvent): void => {
+      errors.push(e.error);
+    };
+    window.addEventListener('error', onError);
+    const progress = $('replayProgress').textContent;
+    const statusText = $(REPLAY_STATUS_ID).textContent;
+    const state = $(REPLAY_STATUS_ID).dataset['state'];
+    try {
+      for (const id of ['replayPause', 'replayPlay', 'replayHalf', 'replay1x', 'replay2x', 'replayStep']) $(id).click();
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(errors).toEqual([]);
+    expect(host.querySelector('#replayViewer > #game')).toBeNull();
+    expect(h.created).toHaveLength(0);
+    expect($('replayProgress').textContent).toBe(progress);
+    expect($(REPLAY_STATUS_ID).textContent).toBe(statusText);
+    expect($(REPLAY_STATUS_ID).dataset['state']).toBe(state);
+
+    await chooseFile(JSON.stringify(replayOf()));
+    expect(h.created).toHaveLength(1);
+    expect(host.querySelector('#replayViewer > #game')).not.toBeNull();
   });
 
   it('loads a file, starts the Arena and drives the playback controls', async () => {
