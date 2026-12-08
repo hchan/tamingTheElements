@@ -1,6 +1,7 @@
 // Shared changed-file listing and --base parsing for the check:* and gate tools.
 // Reads git with -z (NUL-separated, never C-quoted) so non-ASCII paths come back verbatim.
 import { execFileSync } from 'node:child_process';
+import { flagValue } from './flag-arg';
 
 const gitLines = (a: string[]): string[] => execFileSync('git', a, { encoding: 'utf8' }).split('\0').filter(Boolean);
 
@@ -17,6 +18,5 @@ export function changedFiles(base: string, opts: ChangedFilesOpts = {}): string[
 
 /** Value after `--base` in argv, else `def`. */
 export function parseBase(argv: readonly string[], def = 'main'): string {
-  const i = argv.indexOf('--base');
-  return i >= 0 ? (argv[i + 1] ?? def) : def;
+  return flagValue(argv, '--base') ?? def;
 }
