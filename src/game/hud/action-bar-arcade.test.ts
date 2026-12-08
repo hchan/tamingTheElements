@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Cmd, RoundPhase, SwapBlock } from '@core/index';
-import { centreRows, DEFAULT_KEY_LABELS, ACTION_ICON, arcadeBarOf, slotLayout, barTop, slotSide, MAX_SLOTS, MIN_TOUCH_PX, cooldownLook, READY_FLASH_MS, SLOT_SIDE, buildSlots, slotParts, slotTip, slotWord, type ActionSlot } from './action-bar';
+import { arcadeMeterSlots, centreRows, DEFAULT_KEY_LABELS, ACTION_ICON, arcadeBarOf, slotLayout, barTop, slotSide, MAX_SLOTS, MIN_TOUCH_PX, cooldownLook, READY_FLASH_MS, SLOT_SIDE, buildSlots, slotParts, slotTip, slotWord, type ActionSlot } from './action-bar';
 import { bar, arc } from './action-bar-testkit';
 
 describe('Arcade boxes (one consistent bar)', () => {
@@ -18,6 +18,10 @@ describe('Arcade boxes (one consistent bar)', () => {
     const xs = full.map((s) => s.x);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
     expect(Math.max(...full.map((s) => s.x + s.size))).toBeLessThanOrEqual(1280);
+  });
+  it('arcadeMeterSlots lists Charge, Weather, Dash, Guard, Super in that order', () => {
+    expect(arcadeMeterSlots(arc()).map(([s]) => s.kind)).toEqual(['charge', 'weather', 'dash', 'guard', 'super']);
+    expect(arcadeMeterSlots(arc()).map(([s]) => s.touch)).toEqual(['Charge', 'Weather', 'Dash', 'Guard', 'Super']);
   });
   it('shows no Arcade-only boxes without Arcade read-outs', () => {
     expect(buildSlots(bar()).map((s) => s.kind)).not.toEqual(expect.arrayContaining(['dash']));
