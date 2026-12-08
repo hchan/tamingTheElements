@@ -53,6 +53,16 @@ function callRect(registry: Phaser.Data.DataManager | undefined): HudBox {
 const callPos = { x: 0, y: 0 };
 const CALL_PX = 46;
 const LINE_PX = 16;
+const TAG_BOOST_MAX = 1.3;
+const TAG_BOOST_REF_W = 900;
+const TAG_ROW_PAD = 5;
+const PREFS_POLL_TICKS = 50;
+
+/** Text scale (1 to 1.3, up on narrow displays) and bench row height for a display width; width 0 counts as the reference. */
+export function tagScale(displayWidth: number): { boost: number; rowH: number } {
+  const boost = Math.min(TAG_BOOST_MAX, Math.max(1, TAG_BOOST_REF_W / (displayWidth || TAG_BOOST_REF_W)));
+  return { boost, rowH: Math.round(LINE_PX * boost) + TAG_ROW_PAD };
+}
 
 interface TagPrefs {
   readonly reduceMotion: boolean;
@@ -265,8 +275,7 @@ export function mountTagView(
   if (teams[0].length < 2 && teams[1].length < 2) return then;
 
   // Up to 1.3x on a phone, so the longest bench line still ends left of the round pips.
-  const boost = Math.min(1.3, Math.max(1, 900 / (coreDisplayWidth(hud) || 900)));
-  const rowH = Math.round(LINE_PX * boost) + 5;
+  const { boost, rowH } = tagScale(coreDisplayWidth(hud));
   const layouts = teams.map((t) => tagLayout(t.length, rowH, boost));
   const fx = arena.add.graphics().setDepth(FLASH_DEPTH);
   /** The Hud objects, made once the Hud scene runs (as the round view). */
@@ -330,7 +339,7 @@ export function mountTagView(
   }
 
   const consume = (events: readonly SimEvent[]): void => {
-    if (view.tick % 50 === 0) {
+    if (view.tick % PREFS_POLL_TICKS === 0) {
       const p = prefs();
       ctx.reduced = p.reduceMotion;
       ctx.highContrast = p.highContrast;
