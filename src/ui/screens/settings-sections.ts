@@ -10,7 +10,7 @@ import { requestOpenTesterPanel } from '../tester/install';
 import { percentWords } from '../../game/platform/text';
 import { canvasFraction } from '../display-scale';
 import type { SaveStore } from '../../game/platform/storage/save-store';
-import { el } from '../dom';
+import { el, statusEl } from '../dom';
 
 /** Makes the saved accessibility choices take effect now (document attributes and the fx/HUD readers). */
 export function applyA11y(save: SaveV2): void {
@@ -30,8 +30,7 @@ function download(file: { filename: string; text: string }): void {
 /** Export save / Import save buttons with a status line for validation errors. */
 export function transferControls(store: SaveStore, onImported: (save: SaveV2) => void, notice = ''): HTMLElement {
   const box = el('div', 'settingsTransfer');
-  const status = el('div', 'settingsStatus');
-  status.setAttribute('role', 'status');
+  const status = statusEl('div', 'settingsStatus');
   status.textContent = notice;
 
   const exportBtn = el('button', 'menuButton', 'Export save');
@@ -147,9 +146,8 @@ export function testerControls(store: SaveStore): HTMLElement {
   input.type = 'checkbox';
   input.id = 'unlockGarrison';
   input.checked = tester.enabled;
-  const status = el('div', 'settingsStatus');
+  const status = statusEl('div', 'settingsStatus');
   status.id = 'testerCodeStatus';
-  status.setAttribute('role', 'status');
   input.addEventListener('change', () => {
     if (!input.checked) {
       tester.disable();

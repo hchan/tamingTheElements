@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { backLink, byId, el, ensureCss, markMoreBelow, menuButton, svgEl } from './dom';
+import { backLink, byId, el, ensureCss, markMoreBelow, menuButton, statusEl, svgEl } from './dom';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -23,6 +23,13 @@ describe('el', () => {
     const n = el('div', undefined, '<img src=x onerror=alert(1)>');
     expect(n.children).toHaveLength(0);
     expect(n.textContent).toBe('<img src=x onerror=alert(1)>');
+  });
+});
+
+describe('statusEl', () => {
+  it('creates an element with class and role=status', () => {
+    const n = statusEl('p', 'x');
+    expect(n.outerHTML).toBe('<p class="x" role="status"></p>');
   });
 });
 
