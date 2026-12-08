@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CharacterId } from '@core/index';
 import { resetSplashIndexCache } from '../../game/platform/splash-art';
-import { arcadeResultsView } from './arcade-versus-results';
+import { ARCADE_CHANGE_ID, ARCADE_REMATCH_ID, DOWNLOAD_REPLAY_ID, arcadeResultsView } from './arcade-versus-results';
 import { faceUrl } from './hero-panel';
 
 const base = { heading: 'Heading', summary: 'Summary', onRematch: vi.fn(), onChange: vi.fn() };
@@ -83,13 +83,13 @@ describe('arcadeResultsView (direct import)', () => {
     const page = arcadeResultsView({ ...base, onRematch, onChange, onDownload });
     const actions = page.querySelector('.matchEndActions');
     expect([...(actions?.children ?? [])].map((c) => c.textContent)).toEqual(['Rematch', 'Change fighters', 'Download replay', 'Main Menu']);
-    expect([...(actions?.children ?? [])].map((c) => c.id)).toEqual(['arcadeRematch', 'arcadeChange', 'downloadReplay', '']);
+    expect([...(actions?.children ?? [])].map((c) => c.id)).toEqual([ARCADE_REMATCH_ID, ARCADE_CHANGE_ID, DOWNLOAD_REPLAY_ID, '']);
     expect(page.querySelector<HTMLButtonElement>('#arcadeRematch')?.type).toBe('button');
     expect(page.querySelector('#arcadeRematch')?.className).toBe('menuButton matchEndCta');
-    expect(page.querySelector('#arcadeChange')?.className).toBe('menuButton');
+    expect(page.querySelector(`#${ARCADE_CHANGE_ID}`)?.className).toBe('menuButton');
     page.querySelector<HTMLElement>('#arcadeRematch')?.click();
-    page.querySelector<HTMLElement>('#arcadeChange')?.click();
-    page.querySelector<HTMLElement>('#downloadReplay')?.click();
+    page.querySelector<HTMLElement>(`#${ARCADE_CHANGE_ID}`)?.click();
+    page.querySelector<HTMLElement>(`#${DOWNLOAD_REPLAY_ID}`)?.click();
     expect([onRematch.mock.calls.length, onChange.mock.calls.length, onDownload.mock.calls.length]).toEqual([1, 1, 1]);
     expect(page.querySelector('a.menuButton')?.getAttribute('href')).toBe('#main');
   });

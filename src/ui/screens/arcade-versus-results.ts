@@ -7,6 +7,8 @@ import '../styles/match-end-backdrop.css';
 
 /** DOM id of the Rematch button on the Arcade results screen. */
 export const ARCADE_REMATCH_ID = 'arcadeRematch';
+export const ARCADE_CHANGE_ID = 'arcadeChange';
+export const DOWNLOAD_REPLAY_ID = 'downloadReplay';
 
 export interface ResultsViewOptions {
   readonly heading: string;
@@ -67,8 +69,8 @@ export function arcadeResultsView(o: ResultsViewOptions): HTMLElement {
   const actions = el('div', 'matchEndActions');
   actions.setAttribute('role', 'group');
   actions.setAttribute('aria-label', 'Match actions');
-  actions.append(button(ARCADE_REMATCH_ID, 'Rematch', o.onRematch, 'menuButton matchEndCta'), button('arcadeChange', 'Change fighters', o.onChange));
-  if (o.onDownload) actions.append(button('downloadReplay', 'Download replay', o.onDownload));
+  actions.append(button(ARCADE_REMATCH_ID, 'Rematch', o.onRematch, 'menuButton matchEndCta'), button(ARCADE_CHANGE_ID, 'Change fighters', o.onChange));
+  if (o.onDownload) actions.append(button(DOWNLOAD_REPLAY_ID, 'Download replay', o.onDownload));
   const menu = el('a', 'menuButton', 'Main Menu');
   menu.href = '#main';
   actions.append(menu);
