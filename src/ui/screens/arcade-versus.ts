@@ -1,5 +1,6 @@
 import { type CharacterId } from '@core/index';
 import { CHARACTERS } from '@core/menu-index';
+import { cap } from '../../game/platform/text';
 import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { el, jumpToFightChip, markMoreBelow } from '../dom';
 import { leadBackdrop } from './select-backdrop';
@@ -58,7 +59,7 @@ export interface PickViewOptions {
 
 /** A labelled select with id `arcade<Name>`; `name` is the `PickValues` key it fills. */
 export function select(name: string, label: string, options: readonly { value: string; label: string }[], value = '', heroes = false): HTMLElement {
-  const id = `arcade${name[0]?.toUpperCase() ?? ''}${name.slice(1)}`;
+  const id = `arcade${cap(name)}`;
   const row = el('div', 'settingsOption');
   const lab = el('label', undefined, label);
   lab.htmlFor = id;
