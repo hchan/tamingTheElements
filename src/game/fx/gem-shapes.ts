@@ -25,6 +25,31 @@ const OUTLINES: Readonly<Record<GemElement, readonly GemPoint[]>> = {
 
 export const GEM_COLORS: Readonly<Record<GemElement, number>> = { fire: 0xff6a2a, air: 0xcfe9f5, earth: 0x9a7a4a, water: 0x3aa0ff };
 
+/** Debris silhouettes, distinct from the four gem outlines. */
+export type DebrisShape = 'shard' | 'drop' | 'wisp' | 'grit';
+
+export const DEBRIS_SHAPES: readonly DebrisShape[] = ['shard', 'drop', 'wisp', 'grit'];
+
+const DEBRIS_OUTLINES: Readonly<Record<DebrisShape, readonly GemPoint[]>> = {
+  shard: [{ x: -0.3, y: -1 }, { x: 0.6, y: -0.2 }, { x: 0.2, y: 1 }, { x: -0.7, y: 0.3 }, { x: -0.5, y: -0.5 }],
+  drop: [{ x: 0, y: -1 }, { x: 0.5, y: -0.1 }, { x: 0.6, y: 0.4 }, { x: 0.3, y: 0.85 }, { x: -0.3, y: 0.85 }, { x: -0.6, y: 0.4 }, { x: -0.5, y: -0.1 }],
+  wisp: [{ x: -1, y: 0.1 }, { x: -0.3, y: -0.35 }, { x: 0.6, y: -0.2 }, { x: 1, y: 0.15 }, { x: 0.2, y: 0.05 }, { x: -0.5, y: 0.3 }],
+  grit: [{ x: -0.6, y: -0.5 }, { x: 0.1, y: -0.75 }, { x: 0.7, y: -0.15 }, { x: 0.45, y: 0.6 }, { x: -0.3, y: 0.7 }, { x: -0.75, y: 0.15 }],
+};
+
+/** Per-element debris shapes (cycled over the shards of a burst). */
+export const ELEMENT_DEBRIS: Readonly<Record<GemElement, readonly DebrisShape[]>> = {
+  fire: ['shard', 'grit'],
+  water: ['drop'],
+  air: ['wisp', 'shard'],
+  earth: ['grit', 'shard', 'drop'],
+};
+
+/** The closed debris outline (first vertex not repeated) scaled to `radius` and centred on (cx, cy). */
+export function debrisOutline(shape: DebrisShape, cx: number, cy: number, radius: number): GemPoint[] {
+  return DEBRIS_OUTLINES[shape].map((p) => ({ x: cx + p.x * radius, y: cy + p.y * radius }));
+}
+
 /** The closed outline (first vertex not repeated) scaled to `radius` and centred on (cx, cy). */
 export function gemOutline(element: GemElement, cx: number, cy: number, radius: number): GemPoint[] {
   return OUTLINES[element].map((p) => ({ x: cx + p.x * radius, y: cy + p.y * radius }));

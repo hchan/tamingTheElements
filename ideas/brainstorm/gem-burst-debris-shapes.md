@@ -19,3 +19,8 @@ blocked-by: worktree-agent-ace9a2dc8c1649068 merging. Add distinct debris outlin
 ## Test
 
 Unit test: each debris outline is a closed polygon, differs from the four gem outlines, and every element maps to one. Real-game screenshot recorded in the report.
+
+## Progress
+
+- DONE: pure geometry slice. `debrisOutline`, `DEBRIS_SHAPES` and `ELEMENT_DEBRIS` in src/game/fx/gem-shapes.ts; `ShardShape` is now the debris type and `shardOutline` uses `debrisOutline`.
+- OPEN: Arena mount and screenshot (needs the sim gem block; real-game screenshot per the play-local skill).
