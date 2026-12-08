@@ -1,3 +1,4 @@
+import { el } from '@ui/dom';
 import { installTabWrap } from '@ui/tab-wrap';
 import type { OnlineChat } from './online-chat';
 import { mountLobbyChatDock, type LobbyChatDock } from './lobby-chat-dock';
@@ -33,7 +34,7 @@ export function mountQuickExtras(o: QuickExtrasOptions): QuickExtras {
   }
   let lobby: MountedLobby | undefined;
   if (deps.lobby) {
-    const holder = document.createElement('div');
+    const holder = el('div');
     lobby = mountLobby(holder, { ...deps.lobby, name: nameNow, onState: (s) => { dock.sync(s); } });
     view.root.querySelector('#quickBack')?.before(lobby.view.root);
   }
