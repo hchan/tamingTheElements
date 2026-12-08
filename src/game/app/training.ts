@@ -97,14 +97,21 @@ function attachViewProbes(
   void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
     if (!isDisposed()) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
   }, () => undefined); // optional decoration: carry on without the overlay if its chunk fails
-  arena.events.on('update', () => {
+  const onUpdate = (): void => {
+    if (isDisposed()) { stop(); return; }
     const fd = casts.poll(view);
     if (fd) panel.setFrameData(fd, 0);
     const foeFd = foeCasts.poll(view);
     if (foeFd) panel.setFrameData(foeFd, 1);
     const combo = combos.poll(view);
     if (combo) panel.setCombo(combo);
-  });
+  };
+  const stop = (): void => {
+    arena.events.off('update', onUpdate).off('shutdown', stop).off('destroy', stop);
+  };
+  arena.events.on('update', onUpdate);
+  arena.events.once('shutdown', stop);
+  arena.events.once('destroy', stop);
 }
 
 export function createTrainingPage(

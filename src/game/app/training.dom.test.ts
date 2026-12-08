@@ -109,7 +109,7 @@ describe('training page when the hitbox overlay chunk fails to load', () => {
     rejections.length = 0;
     proc.on('unhandledRejection', onReject);
     vi.resetModules();
-    const events = { on: vi.fn() };
+    const events = { on: vi.fn(), once: vi.fn() };
     vi.doMock('./training-setup', () => ({
       trainingSession: (_run: unknown, _seed: number, _o: unknown, onScene: (a: unknown, v: unknown, al: unknown) => void) => {
         onScene({ events }, {}, 1);
