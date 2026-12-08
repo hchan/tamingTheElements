@@ -111,7 +111,7 @@ export function mountCleanseView(arena: Phaser.Scene, view: RenderView, prefs: (
   const consume = (events: readonly SimEvent[]): void => {
     for (const e of events) {
       if (e.kind !== SimEventKind.cleanse) continue;
-      let element = elementOfCleanse((e as unknown as { element: number }).element);
+      let element = elementOfCleanse(e['element'] ?? 0);
       view.forEachCharacter((c: RenderCharacter) => {
         if (c.id === e.sourceId) element = c.element;
       });
