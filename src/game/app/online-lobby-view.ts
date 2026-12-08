@@ -6,6 +6,10 @@ import { formatRoomCode } from '../net/ws/lobby-private';
 import { pingBucket } from './lobby-ping';
 import { isAgingRow, openGames, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 
+/** DOM ids of the open-games list and the Host button. */
+export const LOBBY_LIST_ID = 'lobbyList';
+export const LOBBY_HOST_ID = 'lobbyHost';
+
 /**
  * DOM of the open-games list under Online: who is waiting, their hero element and a ping hint, a Join button per row, and
  * Host / Cancel for my own game. Pure render of a `LobbyState`; the controller (online-lobby.ts) owns the link and the clock.
@@ -114,8 +118,8 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
   note.id = 'lobbyNote';
   note.setAttribute('role', 'status');
   const list = el('ul', 'onlineLobbyList');
-  list.id = 'lobbyList';
-  const hostBtn = actionButton('lobbyHost', 'menuButton onlineBig', 'Host a game', h.host);
+  list.id = LOBBY_LIST_ID;
+  const hostBtn = actionButton(LOBBY_HOST_ID, 'menuButton onlineBig', 'Host a game', h.host);
   const mine = el('p', 'onlineChip');
   mine.id = 'lobbyMine';
   const cancelBtn = actionButton('lobbyCancel', 'menuButton onlineBig onlineQuiet', 'Cancel my game', h.cancel);
