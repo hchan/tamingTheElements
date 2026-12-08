@@ -16,8 +16,8 @@ export const FIRST_RUN_REMOVE_MS = 1600;
 export const FIRST_RUN_KEY = 'tte.firstRunHint';
 /** After this long the card fades and counts as seen; Got it marks it seen at once. */
 export const FIRST_RUN_MS = 2500;
-/** Windows this short or shorter get the compact card (smaller text, no footer line). */
-export const COMPACT_BELOW = 800;
+/** Windows this short or shorter get the compact card (smaller text, no footer line); matches the `max-height: 800px` media query checked by tests/repo/first-run-hint-css.test.ts. */
+const COMPACT_BELOW = 800;
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 

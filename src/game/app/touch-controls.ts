@@ -26,7 +26,7 @@ const TOUCH_KEY = {
  * 8 Guard, 9 Super, 0 Trap. The numbers are fixed, so hiding Charge for a team without a melee hero never renumbers the others.
  * Element wears the number-row key after 0 (Minus, shown as -) while it is bound, else its first key.
  */
-export const TOUCH_DIGIT = { Super: 9, Guard: 8, Dash: 7, Weather: 6, Charge: 5, Tag: 3, Tag2: 4, Trap: 0 } as const;
+const TOUCH_DIGIT = { Super: 9, Guard: 8, Dash: 7, Weather: 6, Charge: 5, Tag: 3, Tag2: 4, Trap: 0 } as const;
 
 /** The key shown on a button: the one name the action bar's box wears (`actionKeyLabel`), so a layout preset reads the same on the bar and here. */
 export function touchKeyLabel(label: TouchLabel): string {
