@@ -21,10 +21,6 @@ button.menuButton.heroSlotClear {
   line-height: 1;
   font-size: 1em;
 }
-/* Room in a filled Play slot for the corner x. */
-.heroSlots li:has(.heroSlotClear) .heroSlot {
-  padding-right: 34px;
-}
 .heroHint {
   align-self: center;
   margin: 0;
