@@ -226,7 +226,7 @@ export class ActionBarView extends ActionBarSlotArt {
     if (!this.mirror && prev !== undefined && prev >= 1 && s.progress < 1 && !s.disabled && s.kind === 'super') this.superQuietUntil = now + TIP_SUPER_QUIET_MS;
     this.lastProgress.set(key, s.progress);
     const started = this.flashStart.get(key);
-    return cooldownLook(s.progress, s.disabled, s.x, s.y, s.size, started === undefined ? -1 : now - started, this.reduced);
+    return cooldownLook(s.progress, s.disabled, { x: s.x, y: s.y, size: s.size }, started === undefined ? -1 : now - started, this.reduced);
   }
 
   private drawSlotFrame(g: Phaser.GameObjects.Graphics, s: ActionSlot): void {
