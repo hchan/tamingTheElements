@@ -77,10 +77,12 @@ function frameLine(fd: (FrameData & { readonly label?: string }) | undefined, ro
   return p;
 }
 
+export const TRAINING_PANEL_ID = 'trainingPanel';
+
 /** DOM view of the training panel model: one button per row, re-labelled after each press. */
 export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
   const root = el('div', 'trainingPanel');
-  root.id = 'trainingPanel';
+  root.id = TRAINING_PANEL_ID;
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', 'Training options');
   let state = o.initial;
