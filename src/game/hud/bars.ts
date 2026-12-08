@@ -28,7 +28,7 @@ export function getHealthColor(fraction: number): number {
 /** Grim ramp (not the legacy neon one): sickly green when whole, tallow ochre at half, ember red near death. Same three stops as the cues. */
 const GRIM_STOPS: readonly (readonly [number, number])[] = [[0, 0x8a2b1c], [0.5, 0x9b8738], [1, 0x66803a]];
 export function grimHealthColor(fraction: number): number {
-  const p = Number.isNaN(fraction) ? 1 : Math.min(1, Math.max(0, fraction));
+  const p = clampFraction(fraction);
   const hi = GRIM_STOPS.findIndex(([at]) => at >= p);
   const [x1, c1] = GRIM_STOPS[Math.max(1, hi)] ?? [1, 0x66803a];
   const [x0, c0] = GRIM_STOPS[Math.max(1, hi) - 1] as readonly [number, number];
@@ -77,11 +77,12 @@ const CUES: Readonly<Record<HealthState, Pick<HealthCue, 'label' | 'dash'>>> = {
 
 export function healthCue(fraction: number): HealthCue {
   const state = healthState(fraction);
-  const pct = Math.ceil(clamp01(fraction) * 100);
+  const pct = Math.ceil(clampFraction(fraction) * 100);
   return { state, ...CUES[state], text: `${String(pct)}% ${CUES[state].label}` };
 }
 
-function clamp01(f: number): number {
+/** A fill fraction: NaN counts as full (1), else clamped to 0..1. */
+export function clampFraction(f: number): number {
   return Number.isNaN(f) ? 1 : Math.min(1, Math.max(0, f));
 }
 
