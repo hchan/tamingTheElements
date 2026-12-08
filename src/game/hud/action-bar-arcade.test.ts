@@ -77,7 +77,7 @@ describe('layout never goes right and keeps a finger-sized box', () => {
 });
 
 describe('cooldownLook (the one cooldown look)', () => {
-  const look = (p: number, dis = false, age = -1, reduced = false) => cooldownLook(p, dis, 10, 20, 77, age, reduced);
+  const look = (p: number, dis = false, age = -1, reduced = false) => cooldownLook(p, dis, { x: 10, y: 20, size: 77 }, age, reduced);
   it('shades the not-ready part with one fixed alpha, nothing when ready', () => {
     expect(look(1).fill).toBeUndefined();
     expect(look(0.4).fill?.length).toBeGreaterThan(0);
