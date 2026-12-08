@@ -1,7 +1,7 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
-sim: no | size: S | blocked-by: merge of branch worktree-agent-a40e64cb9253420b8
+sim: no | size: S
 ---
 
 # About 50 done ideas still have bare TODO body lines
