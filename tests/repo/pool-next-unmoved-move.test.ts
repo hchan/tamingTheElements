@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { moveMergedIdeas } from '../../tools/ci/idea-move-stale';
 
@@ -12,7 +11,7 @@ const git = (...a: string[]): string =>
   execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' });
 
 function fixture(): void {
-  dir = mkdtempSync(join(tmpdir(), 'idea-move-stale-'));
+  dir = mkdtempSync(join(resolve('.scratch'), 'idea-move-stale-'));
   git('init', '-q', '-b', 'main');
   mkdirSync(join(dir, 'ideas/brainstorm'), { recursive: true });
   mkdirSync(join(dir, 'ideas/done'), { recursive: true });
