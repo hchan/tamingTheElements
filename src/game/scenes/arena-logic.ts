@@ -1,9 +1,9 @@
-import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, TICK_MS, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
+import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
 import { chargeNotice } from '../hud/swap-notice';
+import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { STAGE_ELEMENTS } from '../fx/element-colors';
 import type { MatchEnd } from './launch';
 
-const TICKS_PER_SEC = 1000 / TICK_MS;
 
 /**
  * The pure decisions of the Arena scene (no Phaser, no DOM), pulled out so they can be unit-tested: which hero is active, why an
