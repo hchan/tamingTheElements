@@ -4,6 +4,7 @@
  * an empty gradient. Pure numbers plus a 2D-canvas painter; no Phaser here.
  */
 import { rgbCsv } from './color-css';
+import { TAU } from './tau';
 
 /** Per stage (fire, water, earth, air): mote colour and horizon glow colour (the same family as terrain-ambient's LOOK table). */
 export const SKY_LOOK: Readonly<Record<string, { readonly mote: number; readonly glow: number }>> = {
@@ -53,11 +54,11 @@ export function paintSkyDust(ctx: CanvasRenderingContext2D, element: string): vo
     for (const x of reps) {
       ctx.fillStyle = `rgba(${rgb},${String(m.a * 0.22)})`;
       ctx.beginPath();
-      ctx.arc(x, m.y, m.r * 3, 0, Math.PI * 2);
+      ctx.arc(x, m.y, m.r * 3, 0, TAU);
       ctx.fill();
       ctx.fillStyle = `rgba(${rgb},${String(m.a)})`;
       ctx.beginPath();
-      ctx.arc(x, m.y, m.r, 0, Math.PI * 2);
+      ctx.arc(x, m.y, m.r, 0, TAU);
       ctx.fill();
     }
   }

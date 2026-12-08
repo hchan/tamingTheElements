@@ -3,6 +3,7 @@
 // One browser, two contexts, one match (`?matchticks=N`, bots drive both sides with `?ff=netbot`). Traffic is the game's own, paced by the relay's MATCH frame.
 // Not part of the e2e suite or the PC router (the address lives only on the machine that has the env file). Exit: 0 ok, 1 a step failed, 2 bad config.
 import { RateCounter } from './live-rate';
+import { sleep } from './sleep';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { pathToFileURL } from 'node:url';
@@ -29,7 +30,7 @@ function freePort(): Promise<number> {
 async function waitUp(url: string): Promise<boolean> {
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(url)).ok) return true; } catch { /* not yet */ }
-    await new Promise((r) => setTimeout(r, 300));
+    await sleep(300);
   }
   return false;
 }
@@ -168,7 +169,7 @@ export async function main(env: Readonly<Record<string, string | undefined>>, ou
     if (rc === 3) { failures++; seconds.push(s); out('STOP: rig too slow'); break; }
     seconds.push(s);
     if (rc !== 0) { failures++; out('STOP on failure'); break; }
-    if (i < args.runs) await new Promise((r) => setTimeout(r, LIVE_BROWSER_RUN_GAP_MS));
+    if (i < args.runs) await sleep(LIVE_BROWSER_RUN_GAP_MS);
   }
   out(summaryLine(summarizeRuns(seconds, failures)));
   return rc;
