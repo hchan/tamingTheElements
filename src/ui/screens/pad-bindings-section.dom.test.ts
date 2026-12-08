@@ -119,6 +119,12 @@ describe('gamepad bindings section', () => {
     expect(btn('pad-primary').textContent).toBe('A');
   });
 
+  it('Tab out of capture keeps focus on the rebuilt button', () => {
+    btn('pad-primary').click();
+    press('Tab');
+    expect(document.activeElement?.id).toBe('pad-primary');
+  });
+
   it('resets to the defaults', () => {
     btn('pad-primary').click();
     down = [18];
