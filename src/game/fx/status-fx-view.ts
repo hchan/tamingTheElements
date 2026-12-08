@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { arcadeHeroScale, visualBox } from '../views/hero-scale';
-import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
+import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { embers, glowPair, hash01, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
 import { getPrefs } from '../platform/a11y/prefs';
 import { DOT_LOOP_STATUSES, drawDotLoop } from './status-dot-view';
@@ -15,7 +15,7 @@ import { mountStatusRingView, statusRingDrawn, statusRingState } from './status-
  * holds while paused; reduced motion keeps each cue but drops the movement. Lazy chunk mounted by the Arena.
  */
 const DEPTH = 6.2;
-const BENCHED_OR_DEAD = 16 | 32;
+const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 /** Statuses whose loop is drawn by ability-aura-view. */
 const LOOP_ELSEWHERE = new Set([1, 2, 3]);
 /** Freeze, slow and tide read from the feet ring alone (art-director 2026-11-20) when it was drawn this frame (two-ring cap); the probe still lists their loops. */

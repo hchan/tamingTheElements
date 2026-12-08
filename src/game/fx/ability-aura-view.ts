@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { LaneWait, centreBusy } from '../hud/banner-lanes';
 import { arcadeHeroScale, visualBox } from '../views/hero-scale';
-import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
+import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { embers, glowPair, mute, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
 import { popWordStyle } from './pop-word-style';
 import { clearOfRectLists, popCeil, popLaneLift } from './pop-lanes';
@@ -20,7 +20,7 @@ import { AURAS, LASH_TICKS, SNAG_ROPE_COLOR, SNAG_SPRITE, auraPolys, POP_TICKS, 
  * the sim is paused. Fire Heal has no sim event, so a cast is a rise of the action-bar slot's `readyTick`. Removed with the scene.
  */
 const DEPTH = 6;
-const BENCHED_OR_DEAD = 16 | 32;
+const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 
 export interface AbilityFxProbe {
   readonly auras: readonly { id: number; kind: string; shape: string }[];
