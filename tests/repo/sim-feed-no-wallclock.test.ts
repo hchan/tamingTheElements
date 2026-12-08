@@ -8,17 +8,13 @@ import { repoRoot } from './helpers/repo-root';
 const DIRS = ['src/game/net', 'src/game/loop', 'src/game/replay', 'src/game/input', 'src/game/platform/input'];
 const BANNED = /\bMath\.random\s*\(|\bDate\.now\s*\(|\bnew Date\s*\(/;
 
-function walk(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory()
-      ? walk(join(dir, e.name))
-      : e.name.endsWith('.ts') && !/\.test\.ts$/.test(e.name) ? [join(dir, e.name)] : []);
-}
-
 describe('sim-feeding modules avoid wall-clock and unseeded randomness', () => {
   for (const dir of DIRS) {
     it(`${dir} has no Math.random(, Date.now( or new Date(`, () => {
-      const files = walk(join(repoRoot, dir));
+      const root = join(repoRoot, dir);
+      const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
+        .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+        .map((f) => join(root, f));
       expect(files.length, `${dir} has no non-test .ts files; update DIRS`).toBeGreaterThan(0);
       const bad = files
         .filter((f) => BANNED.test(readFileSync(f, 'utf8')))
