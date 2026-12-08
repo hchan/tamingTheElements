@@ -16,7 +16,7 @@ import { readHitFx } from '../fx/fx-probe';
 import { shockSeek, shockState } from '../fx/shock-view';
 import type { ArenaAudio } from '../audio/arena-audio';
 import type { FixedStepDriver } from '../loop/fixed-step-driver';
-import type { ArenaProbe, ComboProbe, ProbeCharacter } from '../platform/test-hook';
+import type { ArenaProbe, ProbeCharacter } from '../platform/test-hook';
 import { CALLOUT_RECTS_KEY, CHIP_RECTS_KEY, POP_RECTS_KEY, hudFrame, projectToHud, viewOfCamera, numberLabel, type ArcadeHudModel, type HudRect } from '../hud/arcade-hud';
 import { LOGICAL_HEIGHT, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { getBindings } from '../platform/input/bindings';
@@ -29,6 +29,7 @@ import type { KeyboardAgent } from '../input/keyboard-agent';
 import type { SwapFeedback } from './swap-feedback';
 import type { ArenaLaunch } from './launch';
 import { HUD_SCENE } from './Hud';
+import type { Hud } from './Hud';
 import { setterProbe } from './arena-probe-setters';
 
 /** What the test probe reads from the Arena: the scene, the sim, and getters for state that is created later (test builds only). */
@@ -112,6 +113,11 @@ function stateProbe(c: ArenaProbeContext): Pick<ArenaProbe, StateProbeKeys> {
   };
 }
 
+/** The HUD scene (type-only Hud import); undefined until it is launched. */
+function hudOf(scene: Phaser.Scene): Hud | undefined {
+  return scene.scene.get(HUD_SCENE) as Hud | undefined;
+}
+
 function fxProbe(c: ArenaProbeContext): ArenaProbe['fx'] {
   const { scene, view } = c;
   return () => {
@@ -125,9 +131,9 @@ function fxProbe(c: ArenaProbeContext): ArenaProbe['fx'] {
     return {
       tints,
       numbers: hud?.numbers.filter((n) => n.live).map((n) => numberLabel(n.amount, n.counter)) ?? [],
-      numberBoxes: (scene.scene.get(HUD_SCENE) as unknown as { numberBoxes?(): { x: number; y: number; w: number; h: number }[] }).numberBoxes?.() ?? [],
-      popBoxes: (scene.scene.get(HUD_SCENE) as unknown as { popBoxes?(): { x: number; y: number; w: number; h: number }[] }).popBoxes?.() ?? [],
-      comboBoxes: (scene.scene.get(HUD_SCENE) as unknown as { comboBoxes?(): ComboProbe[] }).comboBoxes?.() ?? [],
+      numberBoxes: hudOf(scene)?.numberBoxes() ?? [],
+      popBoxes: hudOf(scene)?.popBoxes() ?? [],
+      comboBoxes: hudOf(scene)?.comboBoxes() ?? [],
       combo: [hud?.combos[0].hits ?? 0, hud?.combos[1].hits ?? 0],
       meter: [hud?.meters[0].value ?? 0, hud?.meters[1].value ?? 0],
     };
@@ -197,8 +203,8 @@ function viewProbe(c: ArenaProbeContext): Pick<ArenaProbe, ViewProbeKeys> {
     traps: () => import('../fx/trap-view').then((m) => m.trapState(scene)),
     hazard: () => import('../fx/hazard-view').then((m) => m.hazardState(scene)),
     ownElement: () => import('../fx/own-element-view').then((m) => m.ownElementState(scene)),
-    hudTextSizes: () => (scene.scene.get(HUD_SCENE) as unknown as { textSizes(): ReturnType<ArenaProbe['hudTextSizes']> }).textSizes(),
-    heroLabels: () => (scene.scene.get(HUD_SCENE) as unknown as { heroLabels(): string[] }).heroLabels(),
+    hudTextSizes: () => (scene.scene.get(HUD_SCENE) as Hud).textSizes(),
+    heroLabels: () => (scene.scene.get(HUD_SCENE) as Hud).heroLabels(),
     hitMarkHide: (on: boolean) => {
       // Test only: hides the hit-mark layers so a test can diff the same frame with and without the mark.
       for (const n of ['hit-mark', 'hit-mark-rim']) (scene.children.getByName(n) as Phaser.GameObjects.Graphics | null)?.setVisible(!on);
