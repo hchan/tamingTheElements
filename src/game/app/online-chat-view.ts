@@ -1,8 +1,9 @@
-// DOM chat dock for online matches. No network knowledge: the glue feeds lines and state in and
-// takes sends, mute and filter changes out. Text goes in with textContent only.
+// DOM chat dock for online matches. No network knowledge beyond reading the wire byte limit: the glue
+// feeds lines and state in and takes sends, mute and filter changes out. Text goes in with textContent only.
 import '@ui/styles/online-chat.css';
+import { CHAT_MAX_BYTES } from '../net/ws/chat-rules';
 
-export const CHAT_MAX_BYTES = 120;
+export { CHAT_MAX_BYTES };
 export const CHAT_LOG_CAP = 100;
 
 export type ChatSide = 'you' | 'opponent';
