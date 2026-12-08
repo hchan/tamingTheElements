@@ -1,12 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { cleanEnv, needsCleanTree, vitestArgs, withCleanWorktree } from '../../tools/ci/clean-tree-test';
 import { appendRun, type RunRow } from '../../tools/ci/run-ledger';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+import { repoRoot as ROOT } from './helpers/repo-root';
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
 const scratch = mkdtempSync(join(ROOT, '.scratch/clean-tree-test-'));
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
