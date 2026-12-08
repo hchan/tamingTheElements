@@ -38,10 +38,7 @@ vi.mock('@core/lazy-index', () => ({
 
 import { replayViewerScreen, type ViewerDeps } from './replay-viewer';
 import { MAX_LINK_LENGTH, encodeShareText } from './replay-share';
-
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-};
+import { flush } from './flow-kit';
 
 const replayOf = (simVersion: number = SIM_VERSION, tickCount = 100): { header: { simVersion: number; tickCount: number } } => ({ header: { simVersion, tickCount } });
 
