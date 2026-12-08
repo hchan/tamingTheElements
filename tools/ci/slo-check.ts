@@ -154,7 +154,7 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
 }
 
 /** `osMinutes` (OS local minutes since midnight) is injectable so a fixed `now` does not mix with the real wall clock; so is `launchd` (the unloaded/stale job reader). */
-export function main(argv: readonly string[], repo: string = process.cwd(), now: Date = new Date(), osMinutes: number = osLocalMinutes(), launchd: (repo: string) => string[] | undefined = launchdReds): number {
+function run(argv: readonly string[], repo: string, now: Date, osMinutes: number, launchd: (repo: string) => string[] | undefined): number {
   const common = resolve(repo, git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']));
   const dir = join(common, 'tte-gate');
   const bad: string[] = [];
@@ -188,6 +188,13 @@ export function main(argv: readonly string[], repo: string = process.cwd(), now:
   if (argv.includes('--json')) console.log(JSON.stringify(status, null, 2));
   else for (const f of findings.filter((x) => x.level !== 'ok')) console.log(`SLO ${f.level.toUpperCase()} ${f.stage} x${String(f.missed)}${f.acked ? ' (acked)' : ''}: ${f.cause}; next: ${f.next}`);
   return exitCodeFor(findings);
+}
+
+/** Runs the check and prints `slo-check exit N` as the LAST stdout line (a pipe through tail hides the code in zsh); `--json` stays pure JSON. */
+export function main(argv: readonly string[], repo: string = process.cwd(), now: Date = new Date(), osMinutes: number = osLocalMinutes(), launchd: (repo: string) => string[] | undefined = launchdReds): number {
+  const code = run(argv, repo, now, osMinutes, launchd);
+  if (!argv.includes('--json')) console.log(`slo-check exit ${String(code)}`);
+  return code;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

@@ -16,6 +16,10 @@ describe('friendlyMessage', () => {
     expect(friendlyMessage({ kind: 'resting', retryAfterSec: 7200 })).toContain('about 2 h');
     expect(friendlyMessage({ kind: 'resting', retryAfterSec: 0 })).toBe(friendlyMessage({ kind: 'resting', retryAfterSec: DEFAULT_RESTING_SEC }));
   });
+  it('switches resting text from minutes to hours exactly at 3600 s', () => {
+    expect(friendlyMessage({ kind: 'resting', retryAfterSec: 3599 })).toContain('about 60 min');
+    expect(friendlyMessage({ kind: 'resting', retryAfterSec: 3600 })).toContain('about 1 h.');
+  });
   it('maps server codes, 429 and bare 403 distinctly', () => {
     const m = (status: number, code: number): string => friendlyMessage({ kind: 'server', status, code } as never);
     expect(m(404, 6)).toContain('room code was not found');

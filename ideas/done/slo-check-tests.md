@@ -7,12 +7,12 @@ added: 2026-12-01
 
 ## Problem
 
-TODO
+tools/ci/slo-check.ts main() had no tests.
 
 ## Proposed fix
 
-TODO
+Add tests for main(): exit codes, --ack and ack expiry.
 
 ## Test
 
-TODO
+Added tests/repo/slo-check.test.ts.

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   POSE_MS, PoseKind, clamp01, STRIDE_PX, TAG_IN_MIN_ALPHA, tagInAlpha, applyPose, breathe, easeOutBack, easeOutCubic, follow, headingOf, koFall, leanFor, lerpAngle,
-  resetPose, shortestArc, walkFrame, type Pose,
+  shortestArc, walkFrame,
 } from './pose-math';
+import { freshPose } from './pose-math-kit';
 
-const fresh = (): Pose => resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
 const ms = (kind: number): number => POSE_MS[kind] ?? 0;
 
 describe('clamp01', () => {
@@ -117,7 +117,7 @@ describe('poses', () => {
   it('every transient pose starts and ends at identity', () => {
     for (const kind of [PoseKind.cast, PoseKind.hurt, PoseKind.dash, PoseKind.victory]) {
       for (const age of [0, ms(kind)]) {
-        const p = fresh();
+        const p = freshPose();
         applyPose(p, kind, age, 1, 1, false);
         expect(p.sx).toBeCloseTo(1, 6);
         expect(p.sy).toBeCloseTo(1, 6);
@@ -129,45 +129,45 @@ describe('poses', () => {
   });
 
   it('cast winds up then stretches; dash stretches along the heading; hurt pushes away; victory hops', () => {
-    const wind = fresh();
+    const wind = freshPose();
     applyPose(wind, PoseKind.cast, ms(PoseKind.cast) * 0.3, 1, 1, false);
     expect(wind.sy).toBeLessThan(1);
-    const release = fresh();
+    const release = freshPose();
     applyPose(release, PoseKind.cast, ms(PoseKind.cast) * 0.5, 1, 1, false);
     expect(release.sy).toBeGreaterThan(1);
-    const dash = fresh();
+    const dash = freshPose();
     applyPose(dash, PoseKind.dash, ms(PoseKind.dash) / 2, 1, 1, false);
     expect(dash.sx).toBeGreaterThan(1);
     expect(dash.sy).toBeLessThan(1);
-    const hurt = fresh();
+    const hurt = freshPose();
     applyPose(hurt, PoseKind.hurt, 40, 1, 1, false);
     expect(hurt.rot).toBeLessThan(0);
     expect(hurt.ox).toBeLessThan(0);
-    const hop = fresh();
+    const hop = freshPose();
     applyPose(hop, PoseKind.victory, ms(PoseKind.victory) / 4, 1, 0, false);
     expect(hop.oy).toBeLessThan(-10);
   });
 
   it('reduced motion drops movement, scale and spin but keeps the tag-in as a fade', () => {
     for (const kind of [PoseKind.cast, PoseKind.hurt, PoseKind.dash, PoseKind.victory]) {
-      const p = fresh();
+      const p = freshPose();
       applyPose(p, kind, ms(kind) / 2, 1, 1, true);
-      expect(p).toEqual(fresh());
+      expect(p).toEqual(freshPose());
     }
-    const tag = fresh();
+    const tag = freshPose();
     applyPose(tag, PoseKind.tagIn, 40, 1, 1, true);
     expect(tag.ox).toBe(0);
     expect(tag.alpha).toBeLessThan(1);
-    const slide = fresh();
+    const slide = freshPose();
     applyPose(slide, PoseKind.tagIn, 40, 1, 1, false);
     expect(slide.ox).toBeLessThan(0);
   });
 
   it('the tag-in fade can run on its own clock while the pose age is held (hit-stop)', () => {
-    const held = fresh();
+    const held = freshPose();
     applyPose(held, PoseKind.tagIn, 0, 1, 1, false, ms(PoseKind.tagIn));
     expect(held.alpha).toBeCloseTo(1, 6);
-    const same = fresh();
+    const same = freshPose();
     applyPose(same, PoseKind.tagIn, 0, 1, 1, false);
     expect(same.alpha).toBeCloseTo(TAG_IN_MIN_ALPHA, 6);
   });
@@ -184,23 +184,23 @@ describe('poses', () => {
       prev = a;
     }
     for (const reduced of [true, false]) {
-      const p = fresh();
+      const p = freshPose();
       applyPose(p, PoseKind.tagIn, 0, 1, 1, reduced);
       expect(p.alpha).toBeGreaterThanOrEqual(TAG_IN_MIN_ALPHA);
-      const q = fresh();
+      const q = freshPose();
       applyPose(q, PoseKind.tagIn, 120, 1, 1, reduced);
       expect(q.alpha).toBeGreaterThan(0.6);
     }
   });
 
   it('the KO fall tips over and fades, or only fades when reduced', () => {
-    const a = fresh();
+    const a = freshPose();
     koFall(a, 0.5, 1, false);
     expect(a.rot).toBeGreaterThan(40);
-    const b = fresh();
+    const b = freshPose();
     koFall(b, 1, 1, false);
     expect(b.alpha).toBe(0);
-    const r = fresh();
+    const r = freshPose();
     koFall(r, 0.8, 1, true);
     expect(r.rot).toBe(0);
     expect(r.alpha).toBeLessThan(1);
@@ -210,7 +210,7 @@ describe('poses', () => {
     let min = 1;
     let max = 1;
     for (let t = 0; t < 2400; t += 10) {
-      const p = fresh();
+      const p = freshPose();
       breathe(p, t, 1);
       min = Math.min(min, p.sy);
       max = Math.max(max, p.sy);
@@ -218,7 +218,7 @@ describe('poses', () => {
     expect(max - 1).toBeLessThan(0.02);
     expect(1 - min).toBeLessThan(0.02);
     expect(max - 1).toBeGreaterThan(0.01);
-    const w = fresh();
+    const w = freshPose();
     breathe(w, 600, 0);
     expect(w.sy).toBe(1);
   });

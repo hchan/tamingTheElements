@@ -1,9 +1,11 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { freshSubmitHint, isStaleStatus } from '../../tools/ci/pc-gate-stale';
 import { main, statusFile, type Deps } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const MAIN = 'bbbbbbb1111111';
 const OLD = 'aaaaaaa1111111';
@@ -57,7 +59,7 @@ describe('pc-gate stale status (pure)', () => {
 
 describe('pc-gate status prints the fresh-submit hint', () => {
   const run = async (sha: string): Promise<string> => {
-    const dir = mkdtempSync(join(tmpdir(), 'pc-gate-stale-'));
+    const dir = mkdtempSync(join(scratchRoot(), 'pc-gate-stale-'));
     try {
       writeFileSync(statusFile(dir), JSON.stringify({ state: 'red', sha, failed: ['x'] }));
       const lines: string[] = [];

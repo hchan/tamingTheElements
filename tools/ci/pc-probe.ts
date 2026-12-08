@@ -20,6 +20,7 @@ import { PID1_MIN_AGE_SEC, sshArgs, type Remote } from './pc-remote';
 import { flagFileFor, writeFlag } from './pc-flag';
 import { formatQueue, readQueue, recordLaneState } from './pc-probe-queue';
 import { queueClient } from '../gpu-queue/client';
+import { sleep as realSleep } from '../sleep';
 
 export type Probe = PcView & {
   /** Epoch ms when measured. */
@@ -48,7 +49,7 @@ export interface ProbeOpts {
   tries?: number;
   /** Limit of the optional detail script (default detailBudgetMs()). */
   detailMs?: number;
-  /** Pause between tries (tests inject an instant one); default setTimeout. */
+  /** Pause between tries (tests inject an instant one); default the shared sleep. */
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -255,7 +256,7 @@ export async function probe(remote: Remote, opts: ProbeOpts = {}): Promise<Probe
   let res: Ran = { code: 255, stdout: '', stderr: '' };
   let used = 0;
   let throttled = true; // every failed try so far was an instant close/reset/banner drop (sshd MaxStartups), never refused/timeout
-  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const sleep = opts.sleep ?? realSleep;
   const offset = (i: number): number => PROBE_BACKOFF_MS[Math.min(i, PROBE_BACKOFF_MS.length - 1)] ?? 0;
   for (let i = 0; i < tries; i++) {
     const left = total - (Date.now() - t0);

@@ -7,13 +7,14 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
+import { repoRoot } from '../../repo-root';
 
 export const SPLASH_SLOTS = ['plate', 'team', 'vs', 'win', 'lose', 'hero', 'help'] as const;
 export const SPLASH_ELEMENTS = ['fire', 'water', 'earth', 'air'] as const;
 export type SplashIndex = Record<string, Record<string, string>>;
 export interface SplashJob { key: string; slot: string; element: string; src: string; url: string; width: number; height: number; options?: Record<string, unknown> }
 
-const root = resolve(import.meta.dirname, '../../..');
+const root = repoRoot;
 const OUT_URL_DIR = 'img/splash';
 
 /** Parse an approval.json (format: {"bd_<slot>_<element>": {approved, reviewer, beats_shipped}}) into conversion jobs; throws on anything unapproved or malformed. */

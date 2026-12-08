@@ -1,6 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { redmainText } from '../../tools/ci/coord-state';
 
@@ -8,7 +7,8 @@ const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 const NOW = Date.parse('2026-12-02T12:00:00Z');
 function common(content?: string): string {
-  const d = mkdtempSync(join(tmpdir(), 'tte-redmain-'));
+  mkdirSync(resolve('.scratch'), { recursive: true });
+  const d = mkdtempSync(join(resolve('.scratch'), 'tte-redmain-'));
   dirs.push(d);
   mkdirSync(join(d, 'tte-gate'));
   if (content !== undefined) writeFileSync(join(d, 'tte-gate', 'redmain-status.json'), content);

@@ -1,13 +1,15 @@
 import { mkdtempSync, existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CtlError } from '../../tools/gpu-queue/client';
 import { acquireLease, releaseLease } from '../../tools/ci/lease';
 import { failedFromSummary, historyFile, main, readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pc-gate-')); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'pc-gate-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 type Fake = GateQueue & { submitted: string[]; cancelled: string[]; pollRc: number | undefined | 'throw'; ready_: boolean; submitErr?: Error; summary?: string };

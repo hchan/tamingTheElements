@@ -9,12 +9,12 @@ Done: `parseMatchTicks` in src/game/app/online-arena-matchticks.ts accepts only 
 
 ## Problem
 
-TODO
+The online match-ticks value was parsed leniently.
 
 ## Proposed fix
 
-TODO
+Added `parseMatchTicks` in src/game/app/online-arena-matchticks.ts (only 1-9 digits, value above 0) and used it in src/game/app/online-arena.ts.
 
 ## Test
 
-TODO
+src/game/app/online-arena-matchticks.test.ts.

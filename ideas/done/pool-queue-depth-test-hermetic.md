@@ -7,12 +7,12 @@ added: 2026-12-02
 
 ## Problem
 
-TODO
+The pool-queue-depth `--target` test was influenced by the local target file.
 
 ## Proposed fix
 
-TODO
+A small edit to tests/repo/pool-queue-depth.test.ts (3 lines) makes the test hermetic.
 
 ## Test
 
-TODO
+tests/repo/pool-queue-depth.test.ts.

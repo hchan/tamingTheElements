@@ -13,6 +13,9 @@ describe('merge:queue', () => {
   });
   it('builds the merge message with the trailer', () => {
     expect(mergeMessage('x (wp)')).toBe('Merge x (wp)\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>');
+    expect(mergeMessage('Merge x (wp)')).toBe(mergeMessage('x (wp)'));
+    expect(mergeMessage('Merge Merge Merge x (wp)')).toBe(mergeMessage('x (wp)'));
+    expect(mergeMessage('Merger tool (s)').startsWith('Merge Merger tool (s)\n')).toBe(true);
   });
   it('keeps both sides of an additive hunk', () => {
     expect(resolveAdditive(hunk('', 'O\n', 'T\n'))).toBe('a\nO\nT\nz');

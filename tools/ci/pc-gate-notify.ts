@@ -44,7 +44,7 @@ const LOC = /(?:[\w@.-]+\/)*[\w.-]+\.(?:tsx?|m?js|json|css):\d+/g;
 
 /** `file:line (+N)` from the e2e failing list, else from the failure detail lines; null when no file:line is present. */
 export function failingLocations(s: NotifyInput['status']): string | null {
-  const locs = [...new Set([...(s.e2e?.failing ?? []), ...(s.failure?.detail ?? []).flatMap((l) => l.match(LOC) ?? [])])];
+  const locs = [...new Set([...(s.e2e?.failing ?? []), ...((s.failure?.detail ?? []) as unknown[]).flatMap((l) => (typeof l === 'string' ? l.match(LOC) ?? [] : []))])];
   const first = locs[0];
   return first === undefined ? null : `${first}${locs.length > 1 ? ` (+${String(locs.length - 1)})` : ''}`;
 }
@@ -126,6 +126,23 @@ export function stalledAlarms(i: StalledInput): { key: string; reason: string }[
   if (minute >= STALLED_SLOT_MINUTE && !tested && (s.lastSubmitAt ?? 0) < slot) out.push({ key: `${String(slot)}:nosubmit`, reason: `no gate submitted this slot by :${String(minute)}` });
   return out;
 }
+/** No fresh verdict on a newer main for this many hours (job running or never collected while lastGreenSha lags main) writes a `RED stage=stale-verdict` line (owner 2026-12-02: 9 red files sat undetected for hours). */
+export const STALE_VERDICT_HOURS = 3;
+/**
+ * Episode key (`main:lastGreen`) when the gate has had no verdict on main for STALE_VERDICT_HOURS, else null. The clock starts at the pending job's
+ * submit (else the last submit); a pass or red on main's own sha is a verdict and ends the episode. Empty in the nightly window (no hourly gate runs then).
+ */
+export function staleVerdict(i: StalledInput): { key: string; reason: string } | null {
+  const s = i.status;
+  if (inNightlyWindow(i.now, i.localOffsetMin) || !i.mainSha) return null;
+  if (s.lastGreenSha === i.mainSha || ((s.state === 'pass' || s.state === 'red') && s.sha === i.mainSha)) return null;
+  const since = s.pendingSince ?? s.lastSubmitAt ?? null;
+  if (since === null) return null;
+  const min = Math.floor((i.now.getTime() - since) / 60_000);
+  if (min < STALE_VERDICT_HOURS * 60) return null;
+  const last = (s.lastGreenSha ?? 'none').slice(0, 7);
+  return { key: `${i.mainSha}:${s.lastGreenSha ?? 'none'}`, reason: `no verdict on main ${i.mainSha.slice(0, 7)} for ${String(Math.floor(min / 60))} h (state ${s.state ?? 'never-run'}, last green ${last}); WATCHDOG stale` };
+}
 /** `RED stage=stalled <reason>` line. */
 export const stalledLine = (now: Date, mainSha: string | null, reason: string): string => `${now.toISOString()} pc-gate RED sha=${(mainSha ?? '?').slice(0, 7)} stage=stalled ${reason}`;
 /** `RED stage=watchdog` line for a tick that exited by the watchdog. */
@@ -151,7 +168,8 @@ export function statusProblem(text: string | null, readError: string | null): st
   if (text === null) return readError ?? 'unreadable';
   try {
     const j: unknown = JSON.parse(text);
-    return j !== null && typeof j === 'object' && !Array.isArray(j) ? null : 'not a JSON object';
+    if (j === null || typeof j !== 'object' || Array.isArray(j)) return 'not a JSON object';
+    return typeof (j as { state?: unknown }).state === 'string' ? null : 'missing state';
   } catch (e) { return e instanceof Error ? e.message : String(e); }
 }
 

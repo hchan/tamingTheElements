@@ -5,6 +5,7 @@
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { parseJsonl, warnTorn } from './jsonl-read';
 
 export const FALLBACK_LOG_ENV = 'TTE_GATE_FALLBACK_LOG';
 export const FALLBACK_IDS = ['red-classify', 'status-fallback'] as const;
@@ -32,22 +33,31 @@ export function logFallback(env: Env, e: Omit<FallbackEntry, 'ts'>, now: Date = 
   }
 }
 
+/** Parse jsonl text; malformed lines are skipped and counted in `torn`. */
+export function parseFallbacksCounted(text: string): { entries: FallbackEntry[]; torn: number } {
+  const { rows, torn } = parseJsonl<FallbackEntry>(text, (v) => {
+    const j = v as Partial<FallbackEntry> | null;
+    if (j && typeof j.id === 'string' && typeof j.ts === 'string') return { ts: j.ts, id: j.id as FallbackId, trigger: String(j.trigger ?? ''), outcome: String(j.outcome ?? '') };
+    return undefined;
+  });
+  return { entries: rows, torn };
+}
+
 /** Parse jsonl text; malformed lines are skipped. */
 export function parseFallbacks(text: string): FallbackEntry[] {
-  const out: FallbackEntry[] = [];
-  for (const l of text.split('\n')) {
-    if (!l.trim()) continue;
-    try {
-      const j = JSON.parse(l) as Partial<FallbackEntry>;
-      if (typeof j.id === 'string' && typeof j.ts === 'string') out.push({ ts: j.ts, id: j.id as FallbackId, trigger: String(j.trigger ?? ''), outcome: String(j.outcome ?? '') });
-    } catch { /* skip */ }
-  }
-  return out;
+  return parseFallbacksCounted(text).entries;
+}
+
+export function readFallbacksCounted(env: Env): { entries: FallbackEntry[]; torn: number } {
+  const file = fallbackLogFile(env);
+  if (!file || !existsSync(file)) return { entries: [], torn: 0 };
+  const r = parseFallbacksCounted(readFileSync(file, 'utf8'));
+  warnTorn(file, r.torn);
+  return r;
 }
 
 export function readFallbacks(env: Env): FallbackEntry[] {
-  const file = fallbackLogFile(env);
-  return file && existsSync(file) ? parseFallbacks(readFileSync(file, 'utf8')) : [];
+  return readFallbacksCounted(env).entries;
 }
 
 /** Report text: one line per known id (zero included) with count, last use and the commonest outcome, then unknown ids. */
@@ -64,5 +74,6 @@ export function reportLines(entries: readonly FallbackEntry[]): string[] {
 
 if (process.argv[1]?.endsWith('fallback-log.ts')) {
   const file = fallbackLogFile(process.env);
-  process.stdout.write(`gate fallbacks (${file ?? 'no log file'}):\n${reportLines(readFallbacks(process.env)).join('\n')}\n`);
+  const rc = readFallbacksCounted(process.env);
+  process.stdout.write(`gate fallbacks (${file ?? 'no log file'}):\n${reportLines(rc.entries).join('\n')}${rc.torn > 0 ? `\n${String(rc.torn)} torn line(s) skipped` : ''}\n`);
 }

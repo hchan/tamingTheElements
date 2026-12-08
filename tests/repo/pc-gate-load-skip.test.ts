@@ -1,11 +1,13 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LOAD_SKIP, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pc-gate-load-')); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'pc-gate-load-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 function mk(load1: number | undefined, calls: string[], lines: string[]): Deps {

@@ -49,6 +49,13 @@ describe('redSpecs (recorded reds that make a PC retry high priority)', () => {
     expect(redSpecs(root)).toEqual(['tests/e2e/k.spec.ts']);
     expect(redSpecs(repo('not json', 'not json'), () => undefined)).toEqual([]);
   });
+  it('warns visibly naming the file on a corrupt known-red file instead of silently returning none', () => {
+    const lines: string[] = [];
+    expect(redSpecs(repo('{"entries": [{"file": "a.spec.ts", "titleIncl'), (l) => lines.push(l))).toEqual([]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('RED');
+    expect(lines[0]).toContain('known-red.json');
+  });
   it('warns visibly naming the file on a corrupt or wrong-schema owed ledger', () => {
     for (const bad of ['{"entries": [', { entries: [{ spec: 'x' }] }, { nope: 1 }]) {
       const lines: string[] = [];

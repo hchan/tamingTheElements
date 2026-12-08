@@ -23,10 +23,10 @@
     { "job": "replay:verify", "placement": "mac" },
     { "job": "docs:gen", "placement": "mac" },
     { "job": "size:check", "placement": "mac" },
-    { "job": "balance:compare", "placement": "measure", "note": "pc if PC <= 1.2x Mac; auto if <= 2x; else mac; jobs under 60 s stay mac" },
-    { "job": "sim:match", "placement": "measure" },
-    { "job": "fun:*", "placement": "measure" },
-    { "job": "ability:*", "placement": "measure" },
-    { "job": "assets:bake", "placement": "measure" }
+    { "job": "balance:compare", "placement": "measure", "group": "cpu", "note": "pc if PC <= 1.2x Mac; auto if <= 2x; else mac; jobs under 60 s stay mac" },
+    { "job": "sim:match", "placement": "measure", "group": "cpu" },
+    { "job": "fun:*", "placement": "measure", "group": "cpu" },
+    { "job": "ability:*", "placement": "measure", "group": "cpu" },
+    { "job": "assets:bake", "placement": "measure", "group": "cpu" }
   ]
 }

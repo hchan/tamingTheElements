@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACKS_FILE, main, parseLaunchdReds, STATUS_FILE } from '../../tools/ci/slo-check';
+import { gitInit } from './helpers/git-fixture';
 
 /** main() of tools/ci/slo-check.ts against a throwaway git repo under .scratch; clock injected (local noon), diagnose probe overridden. */
 const NOW = new Date(2026, 11, 1, 12, 0);
@@ -17,7 +18,7 @@ beforeEach(() => {
   const scratch = resolve(import.meta.dirname, '../../.scratch');
   mkdirSync(scratch, { recursive: true });
   repo = mkdtempSync(join(scratch, 'slo-check-'));
-  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
+  gitInit(repo, ['-b', 'main']);
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
   gateDir = join(repo, '.git', 'tte-gate');
   // The weekly rest run (slot Sun 2026-11-29 10:00) is served, so the exit-code cases below are about the stage under test.

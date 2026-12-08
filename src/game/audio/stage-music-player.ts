@@ -38,7 +38,7 @@ export interface MusicHost {
 /** How far ahead (seconds of audio clock) notes are scheduled on each tick. */
 export const LOOKAHEAD_S = 0.5;
 /** Per-voice level on the music bus. */
-export const VOICE_LEVEL = { bass: 0.18, pad: 0.1 } as const;
+const VOICE_LEVEL = { bass: 0.18, pad: 0.1 } as const;
 const WAVE = { bass: 'triangle', pad: 'sine' } as const;
 const QUIET = 0.0001;
 const ATTACK_S = 0.01;

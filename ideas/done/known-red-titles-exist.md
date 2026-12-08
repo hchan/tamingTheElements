@@ -7,12 +7,12 @@ added: 2026-12-02
 
 ## Problem
 
-TODO
+Nothing checked that tools/ci/known-red.json entries name a real spec file and test title.
 
 ## Proposed fix
 
-TODO
+Added a repo test that checks each known-red entry against a real spec and title, with a fixture tests/repo/fixtures/known-red-title.fixture.txt.
 
 ## Test
 
-TODO
+tests/repo/known-red-titles-exist.test.ts.

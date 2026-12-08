@@ -1,3 +1,4 @@
+// Decides whether a lost nightly e2e run is automatically resubmitted (at most once per night, only when the PC is up). Pure logic.
 import { deadlineFor } from './nightly-fix-logic-schedule';
 import type { NightlyStatus } from './nightly-status';
 
@@ -5,6 +6,8 @@ import type { NightlyStatus } from './nightly-status';
 export const JOB_LOST_EXIT = 93;
 /** At most this many automatic resubmits per night. */
 export const MAX_RESUBMITS_PER_NIGHT = 1;
+/** Time a full e2e run needs; a resubmit that cannot finish this long before the hard stop is skipped. */
+export const FULL_RUN_MS = 2.5 * 3600_000;
 
 export interface ResubmitInput {
   /** Newest nightly status (the lost run), or undefined when none was readable. */
@@ -37,6 +40,7 @@ export function decideResubmit(i: ResubmitInput): ResubmitDecision {
   if (!Number.isFinite(start.getTime())) return no('skip resubmit: status has no valid startedAt');
   const stop = deadlineFor(start, i.localOffsetMin ?? 0);
   if (i.now.getTime() >= stop.getTime()) return no(`skip resubmit: past the hard stop ${stop.toISOString()}`);
+  if (i.now.getTime() + FULL_RUN_MS > stop.getTime()) return no(`skip resubmit: margin too small, a full run (~2.5 h) cannot finish before the hard stop ${stop.toISOString()}`);
   if (!i.probeUp) return no('skip resubmit: PC probe is down');
   return { resubmit: true, reason: `resubmit: PC job lost (exit ${String(s.exit)}), PC probe up, before hard stop ${stop.toISOString()}` };
 }

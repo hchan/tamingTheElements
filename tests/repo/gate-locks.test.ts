@@ -1,13 +1,15 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Clock, Owner } from '../../tools/ci/browser-slot';
 import { acquireLock, lockHolder, lockPath, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
+import { scratchDir } from './helpers/scratch-root';
 
 let root: string;
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'gate-locks-'));
+  root = scratchDir('gate-locks-');
 });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 

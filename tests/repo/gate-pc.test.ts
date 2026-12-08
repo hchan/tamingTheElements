@@ -1,13 +1,15 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { UNIT_LANE, PC_WAIT_MS, pcNotRunExit, runOnPc, wantPc, type PcDeps } from '../../tools/ci/gate-pc';
 import { EXIT_GATE_DIRTY_TREE, dirtyWatched } from '../../tools/ci/gate-dirty-tree';
 import type { GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'gate-pc-')); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'gate-pc-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 function mk(o: { ready?: boolean; rc?: number | undefined; polls?: (number | undefined)[]; submitErr?: Error } = {}): { d: PcDeps; lines: string[] } {

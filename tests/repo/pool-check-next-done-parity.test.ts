@@ -1,15 +1,17 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { claimDoneReason } from '../../tools/ci/pool-check';
 import { blockerLines } from '../../tools/ci/pool-check-next';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const TSX = resolve('node_modules/.bin/tsx');
 const SCRIPT = resolve('tools/ci/pool-check.ts');
 let repo: string;
-beforeEach(() => { repo = mkdtempSync(join(tmpdir(), 'pool-next-done-')); });
+beforeEach(() => { repo = mkdtempSync(join(scratchRoot(), 'pool-next-done-')); });
 afterEach(() => { rmSync(repo, { recursive: true, force: true }); });
 
 const g = (...a: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8' });

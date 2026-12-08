@@ -1,12 +1,14 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { acquireLock, hhmm, lockPath, readSpent, rerunArgs, TRAILER, visualTouched, writeSpent } from '../../tools/ci/nightly-fix-state';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const dirs: string[] = [];
 const tmp = (): string => {
-  const d = mkdtempSync(join(tmpdir(), 'tte-fix-state-'));
+  const d = mkdtempSync(join(scratchRoot(), 'tte-fix-state-'));
   dirs.push(d);
   return d;
 };

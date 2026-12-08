@@ -3,15 +3,16 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { flagValue } from './flag-arg';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 import type { PcRun } from './pc-run';
 import { osLocalMinutes } from './os-local-clock';
-import { ledgerVerdicts, missedGateSlots, normVerdict, readMainLog, type GateVerdict } from './gate-miss';
+import { HOUR_MS, pad2 } from './time-units';
+import { ledgerVerdicts, missedGateSlots, normVerdict, readMainLogChecked, type GateVerdict } from './gate-miss';
 import type { MainCommit } from './slo-logic';
 import { foldRuns, readRuns } from './run-ledger';
 
 export const DEFAULT_N = 24;
-const H = 3_600_000;
 
 export interface Green {
   sha: string;
@@ -33,7 +34,7 @@ export interface Green {
   failed: number | null;
 }
 
-export interface GreensReport { greens: Green[]; /** Every gate run (any verdict), newest first; greens only counts passes. */ runs: Green[]; missedHours: number; missedSlots: string[]; newestAgeH: number | null }
+export interface GreensReport { greens: Green[]; /** Every gate run (any verdict), newest first; greens only counts passes. */ runs: Green[]; /** null = unknown (git log of main failed; see missedUnknown), never zero */ missedHours: number | null; missedUnknown?: string; missedSlots: string[]; newestAgeH: number | null }
 
 /** Lookups that need IO; the caller supplies them so greensFrom stays pure. */
 export interface GreenCtx {
@@ -43,6 +44,8 @@ export interface GreenCtx {
   summarySec?: (runId: string) => number | null;
   /** First-parent log of main (what each slot owed); absent: nothing is owed and no slot is missed. */
   mainLog?: readonly MainCommit[];
+  /** Set when the main log could not be read: the miss count is then unknown, not zero. */
+  mainLogError?: string;
   /** Gate verdicts from outside the pc-run ledger (the run ledger), as slo:check also reads them. */
   extraVerdicts?: readonly GateVerdict[];
 }
@@ -99,9 +102,10 @@ export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<stri
   const cut = Math.max(0, n);
   const greens = gates.filter((r) => r.verdict === 'ok').slice(0, cut).map(toGreen);
   const runs = gates.slice(0, cut).map(toGreen);
-  const slots = missedSlots(rows, now, offsetMin, ctx.mainLog, ctx.extraVerdicts);
+  const unknown = ctx.mainLogError;
+  const slots = unknown === undefined ? missedSlots(rows, now, offsetMin, ctx.mainLog, ctx.extraVerdicts) : [];
   const newest = greens[0];
-  return { greens, runs, missedHours: slots.length, missedSlots: slots, newestAgeH: newest ? Math.round(((nowMs - Date.parse(newest.finishedAt)) / H) * 10) / 10 : null };
+  return { greens, runs, missedHours: unknown === undefined ? slots.length : null, ...(unknown === undefined ? {} : { missedUnknown: unknown }), missedSlots: slots, newestAgeH: newest ? Math.round(((nowMs - Date.parse(newest.finishedAt)) / HOUR_MS) * 10) / 10 : null };
 }
 
 /** The newest green gate run (full sha) at or before now, from the shared ledger; null when none. No output. */
@@ -120,10 +124,9 @@ function commonDir(cwd: string): string {
   return execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' }).trim();
 }
 
-const pad = (n: number): string => String(n).padStart(2, '0');
 /** OS-local `YYYY-MM-DD HH:MM`: Node's local time plus `offsetMin` (OS minus Node clock, `osOffsetMin`), since Node's tz data can lag the OS by an hour. */
-export const localStamp = (iso: string, offsetMin = 0): string => { const d = new Date(new Date(iso).getTime() + offsetMin * 60_000); return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-const dur = (s: number): string => `${String(Math.floor(s / 60))}m${pad(s % 60)}s`;
+export const localStamp = (iso: string, offsetMin = 0): string => { const d = new Date(new Date(iso).getTime() + offsetMin * 60_000); return `${String(d.getFullYear())}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const dur = (s: number): string => `${String(Math.floor(s / 60))}m${pad2(s % 60)}s`;
 
 /** pass/red/not-run/cancelled for the table; the ledger has no cancelled verdict, a cancelled or superseded job is a not-run row whose stage says so. */
 const verdictWord = (g: Pick<Green, 'verdict' | 'stage'>): string => (g.verdict === 'ok' ? 'pass' : g.verdict === 'not-run' && /cancel|supersed/i.test(g.stage ?? '') ? 'cancelled' : g.verdict);
@@ -133,7 +136,7 @@ export function tableText(rep: GreensReport, greensOnly = false, offsetMin = 0):
   const body = (greensOnly ? rep.greens : rep.runs).map((g, i) => [String(i + 1), verdictWord(g), `${g.sha} ${g.subject.length > 50 ? `${g.subject.slice(0, 49)}~` : g.subject}`, `${localStamp(g.startedAt, offsetMin)}${g.startedApprox ? '~' : ''}`, localStamp(g.finishedAt, offsetMin), `${g.startedApprox ? '~' : ''}${dur(g.durationSec)}`, g.machine, g.behind === null ? '?' : String(g.behind), g.nightly ? 'yes' : '', [g.stage ?? '', g.failed === null ? '' : `${String(g.failed)} failed`].filter((x) => x !== '').join(' ')]);
   const w = head.map((h, c) => Math.max(h.length, ...body.map((r) => (r[c] ?? '').length)));
   const line = (r: string[]): string => r.map((v, c) => v.padEnd(w[c] ?? 0)).join('  ').trimEnd();
-  const foot = `missed gate slots: ${String(rep.missedHours)}; newest green age: ${rep.newestAgeH === null ? 'none' : `${String(rep.newestAgeH)} h`} (~ = approximate, from the run id)`;
+  const foot = `missed gate slots: ${rep.missedHours === null ? `UNKNOWN (RED: git log of main failed: ${rep.missedUnknown ?? '?'})` : String(rep.missedHours)}; newest green age: ${rep.newestAgeH === null ? 'none' : `${String(rep.newestAgeH)} h`} (~ = approximate, from the run id)`;
   return [line(head), ...body.map(line), foot].join('\n');
 }
 
@@ -142,8 +145,7 @@ function git(cwd: string, args: string[]): string | null {
 }
 
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
-  const i = argv.indexOf('--n');
-  const n = i >= 0 ? Number(argv[i + 1]) : DEFAULT_N;
+  const n = argv.includes('--n') ? Number(flagValue(argv, '--n')) : DEFAULT_N;
   if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: pc-greens.ts [--n 24] [--json] [--all] [--greens-only]\n'); return 2; }
   const common = commonDir(cwd);
   const rows = readLedger(ledgerPath(common));
@@ -158,10 +160,11 @@ export function main(argv: readonly string[], cwd: string = process.cwd()): numb
     const cur = JSON.parse(readFileSync(join(common, 'tte-gate', 'nightly-status.json'), 'utf8')) as { sha?: unknown };
     if (typeof cur.sha === 'string') nightly.add(cur.sha);
   } catch { /* no status */ }
+  const log = readMainLogChecked(cwd);
   const rep = greensFrom(rows, nightly, new Date(), n, {
     subject: (sha) => git(cwd, ['log', '-1', '--format=%s', sha]) ?? '',
     behind: (sha) => { const c = git(cwd, ['rev-list', '--count', `${sha}..main`]); return c === null ? null : Number(c); },
-    mainLog: readMainLog(cwd),
+    ...(log.ok ? { mainLog: log.log } : { mainLogError: log.error }),
     extraVerdicts: foldRuns(readRuns(join(common, 'tte-gate'))).flatMap((r) => (r.kind === 'gate' && r.lane === 'commit' && r.endedAt && r.verdict ? [{ sha: r.sha, endedMs: Date.parse(r.endedAt), verdict: normVerdict(r.verdict) }] : [])),
     summarySec: (id) => {
       const f = join(common, 'tte-gate', 'pc-gate', id, 'out', 'fetch', '.git', 'tte-gate', 'gate-summary.json');

@@ -352,6 +352,18 @@ describe('nightly-fix command (fake runner)', () => {
       expect(md).toContain('may still be running');
       expect(calls).toEqual([]);
     });
+    it('a corrupt or wrong-schema fix status is named in the report, never silent', () => {
+      writeRed();
+      for (const body of ['{not json', JSON.stringify({ schema: 2 })]) {
+        writeFileSync(join(dir, 'gate', 'nightly-fix-status.json'), body);
+        const lines: string[] = [];
+        expect(report({ ...deps(), out: (l: string) => { lines.push(l); } })).toBe(0);
+        const md = readFileSync(join(dir, 'gate', 'nightly-morning-report.md'), 'utf8');
+        expect(md).toContain('FIX STATUS UNREADABLE');
+        expect(md).toContain('nightly-fix-status.json');
+        expect(lines.join('')).toContain('FIX STATUS UNREADABLE');
+      }
+    });
     it('exists even with no status at all', () => {
       expect(main(['report'], deps())).toBe(0);
       expect(readFileSync(join(dir, 'gate', 'nightly-morning-report.md'), 'utf8')).toContain('no status recorded');

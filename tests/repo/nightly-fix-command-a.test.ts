@@ -117,7 +117,7 @@ describe('nightly-fix command (fake runner)', () => {
   it('the full run goes through the queue without credentials, never forcing the Mac', () => {
     go({ mergedNames: WIDE, env: { SSH_AUTH_SOCK: '/s', GITHUB_TOKEN: 't' } });
     for (const k of ['detach', 'attach']) {
-      expect(envs[k]).toBeDefined();
+      expect(envs[k]).toMatchObject({ TTE_E2E_VIA_QUEUE: '1' });
       for (const bad of ['SSH_AUTH_SOCK', 'GITHUB_TOKEN', 'TTE_ALLOW_MAC_E2E', 'TTE_E2E_LOCAL', 'CI']) expect(envs[k]).not.toHaveProperty(bad);
       expect(envs[k]?.['TTE_E2E_VIA_QUEUE']).toBe('1');
     }

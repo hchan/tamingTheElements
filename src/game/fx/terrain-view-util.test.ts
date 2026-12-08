@@ -4,9 +4,11 @@ import { HUD_AVOID_KEY, type HudRect } from '../hud/arcade-hud';
 import { ARENA_W } from './terrain-view-consts';
 import { cameraSpan, publishAvoid } from './terrain-view-util';
 
-const sceneWith = (cam: object | undefined): Phaser.Scene => ({ cameras: { main: cam } }) as unknown as Phaser.Scene;
+const asScene = (stub: object): Phaser.Scene => stub as unknown as Phaser.Scene;
+const asRect = (stub: object): HudRect => stub as unknown as HudRect;
+const sceneWith = (cam: object | undefined): Phaser.Scene => asScene({ cameras: { main: cam } });
 const hudWith = (store: Map<string, unknown>): Phaser.Scene =>
-  ({ registry: { get: (k: string) => store.get(k), set: (k: string, v: unknown) => { store.set(k, v); } } }) as unknown as Phaser.Scene;
+  asScene({ registry: { get: (k: string) => store.get(k), set: (k: string, v: unknown) => { store.set(k, v); } } });
 
 describe('cameraSpan', () => {
   it('covers the whole arena when the camera reports no zoom', () => {
@@ -41,7 +43,7 @@ describe('cameraSpan', () => {
 });
 
 describe('publishAvoid', () => {
-  const box = { x: 1, y: 2, w: 3, h: 4 } as unknown as HudRect;
+  const box = asRect({ x: 1, y: 2, w: 3, h: 4 });
 
   it('creates the registry list and puts the box in slot 0', () => {
     const store = new Map<string, unknown>();
@@ -50,11 +52,11 @@ describe('publishAvoid', () => {
   });
 
   it('replaces the previous box in place and keeps other slots', () => {
-    const other = [{ x: 9 }] as unknown as HudRect[];
+    const other = [asRect({ x: 9 })];
     const slot0: HudRect[] = [box];
     const all = [slot0, other];
     const store = new Map<string, unknown>([[HUD_AVOID_KEY, all]]);
-    const next = { x: 7, y: 7, w: 1, h: 1 } as unknown as HudRect;
+    const next = asRect({ x: 7, y: 7, w: 1, h: 1 });
     publishAvoid(hudWith(store), next);
     expect(store.get(HUD_AVOID_KEY)).toBe(all);
     expect(all[0]).toBe(slot0);

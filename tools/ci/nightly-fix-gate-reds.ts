@@ -1,5 +1,5 @@
 // Nightly fix loop: daytime PC gate reds from the run ledger (pc-runs.jsonl) become work items, once per runId. Pure reads of the ledger plus one small taken-file next to it; no git, no clock.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LEDGER_FILE, readLedger } from './pc-run-ledger';
 import type { PcRun } from './pc-run';
@@ -41,20 +41,27 @@ function mergeLedgerReds(statusDir: string, legacy: readonly PcRun[], env: Reado
   return out;
 }
 
-export function readTaken(statusDir: string): GateRedItem[] {
+/** Reads the taken set. A torn or non-array file is reported on stderr and copied aside as `<file>.corrupt-<stamp>` before any rewrite; it then reads as empty. */
+export function readTaken(statusDir: string, stamp = 'unknown'): GateRedItem[] {
   const f = join(statusDir, GATE_REDS_FILE);
   if (!existsSync(f)) return [];
+  let why = '';
   try {
     const j = JSON.parse(readFileSync(f, 'utf8')) as unknown;
-    return Array.isArray(j) ? (j as GateRedItem[]).filter((i) => typeof i.runId === 'string') : [];
-  } catch {
-    return [];
+    if (Array.isArray(j)) return (j as GateRedItem[]).filter((i) => typeof i.runId === 'string');
+    why = 'not an array';
+  } catch (e) {
+    why = e instanceof Error ? e.message : 'unparseable';
   }
+  const aside = `${f}.corrupt-${stamp.replace(/[^0-9A-Za-z-]/g, '')}`;
+  try { copyFileSync(f, aside); } catch { /* best effort; the stderr line still names the file */ }
+  process.stderr.write(`taken file unreadable (${why}): ${f}; copied to ${aside}, reading as empty\n`);
+  return [];
 }
 
 /** The open gate reds not taken before (by runId); records them as taken, so a second call returns none. */
 export function takeGateReds(statusDir: string, nowIso: string, env: Readonly<Record<string, string | undefined>> = process.env): GateRedItem[] {
-  const taken = readTaken(statusDir);
+  const taken = readTaken(statusDir, nowIso);
   const seen = new Set(taken.map((i) => i.runId));
   const fresh: GateRedItem[] = [];
   const legacy = readLedger(join(statusDir, LEDGER_FILE));

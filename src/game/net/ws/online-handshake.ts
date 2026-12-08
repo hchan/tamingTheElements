@@ -1,12 +1,13 @@
 import type { SocketLike } from './transport';
 import type { FetchResponseLike, OnlineDeps, OnlineFailure, OnlineResult, WsLike } from './online-types';
 import { restingSec } from './failure-text';
+import { ERR_RESTING } from './relay-errors';
 import { encodeText } from './text-codec';
 
 /** Connect plumbing of `OnlineClient` (docs/ONLINE-PROTOCOL.md section 3, 5): HELLO bytes, the socket hub and the session/ticket HTTP calls. */
 export const PROTOCOL_VERSION = 3;
 /** Error code "relay resting" (`ErrorCode.resting` in src/core/relay/constants.ts; game code cannot import the relay package, a ws-int test pins the two equal). */
-export const RESTING_CODE = 0x000b;
+export const RESTING_CODE = ERR_RESTING;
 /** [choice] Clock-skew margin: a cached session counts as expired this long (at most half its life) before the server says so. */
 export const SESSION_SKEW_MS = 60_000;
 

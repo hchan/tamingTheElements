@@ -1,10 +1,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CtlError } from '../../tools/gpu-queue/client';
 import { readStored, statusFile, tick, status, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
 import { EMPTY_STATUS, decide, isUnreachableError, markUnreachable, probeLine, unreachableLine } from '../../tools/ci/pc-gate-logic';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const NOON = new Date(2026, 10, 27, 12, 0);
 const pending = { ...EMPTY_STATUS, sha: 'a'.repeat(40), state: 'pending' as const, pendingSince: NOON.getTime() - 90 * 60_000, notRunStreak: 1 };
@@ -39,7 +41,7 @@ describe('pc-gate unreachable (pure)', () => {
 });
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pc-gate-unr-')); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'pc-gate-unr-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 function mk(cancelErr: boolean, lines: string[]): Deps {

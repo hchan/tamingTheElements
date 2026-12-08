@@ -1,14 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { classedCandidates, nextOutput, doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
 import { orderNextLines, hasDoneTwin, blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, hasSimYes, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 let root: string;
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
+beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'pool-next-')); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 const T0 = 1_000_000_000;

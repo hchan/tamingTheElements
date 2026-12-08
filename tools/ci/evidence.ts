@@ -86,6 +86,12 @@ export function readEvidence(path: string): EvidenceRow[] {
   return rows;
 }
 
+/** Rows plus the count of unreadable lines (main's readEvidence already warns on stderr per line). */
+export function readEvidenceCounted(path: string): { rows: EvidenceRow[]; torn: number } {
+  const rows = readEvidence(path);
+  return { rows, torn: (rows as Evidence).unreadable?.length ?? 0 };
+}
+
 /**
  * Owner request 2026-12-01 (important-only nightly): an `important`-tier e2e run is push proof for e2e-full, like a full run.
  * A `rest`-only run is not. Every other check still needs `full`.

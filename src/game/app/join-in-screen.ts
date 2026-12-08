@@ -1,4 +1,5 @@
 import { el } from '@ui/dom';
+import { LOGICAL_HEIGHT } from '../boot/viewport';
 import type { CharacterId } from '@core/index';
 import { HINT_CSS } from '../hud/hint-style';
 import { PIP_R, PIP_Y } from '../hud/round-announcer';
@@ -10,12 +11,12 @@ import { JOIN_IN_START, joinInPrompt, joinInStep, joinedHero, type JoinInEvent, 
  * the match RESTARTS on the same seed with that player on the AI's side (`local`). No live swap, nothing in src/core.
  */
 export const JOIN_KEY = 'j';
+export const JOIN_IN_ID = 'joinIn';
 
-/** The arena is 720 logical px high; the round timer, its win pips and their WINS captions (3 px under the pips, about 16 px tall) end at TIMER_BAND_BOTTOM. */
-const ARENA_H = 720;
+/** The arena is LOGICAL_HEIGHT logical px high; the round timer, its win pips and their WINS captions (3 px under the pips, about 16 px tall) end at TIMER_BAND_BOTTOM. */
 export const TIMER_BAND_BOTTOM = PIP_Y + PIP_R + 3 + 16;
 /** Top of the prompt in percent of the host: just below the timer band (timer, pips) with a 1 percent gap, so it never overlaps it. */
-export const JOIN_IN_TOP_PCT = Math.ceil((TIMER_BAND_BOTTOM * 100) / ARENA_H) + 1;
+export const JOIN_IN_TOP_PCT = Math.ceil((TIMER_BAND_BOTTOM * 100) / LOGICAL_HEIGHT) + 1;
 
 /** Only a 1v1 against a normal AI can be joined (benches and the boss fight are not offered). */
 export const canJoinIn = (pick: ArcadePick): boolean => !pick.local && !pick.partner && !pick.partner2 && pick.enemy !== VOID_BOSS;
@@ -39,7 +40,7 @@ export function mountJoinIn(
 ): () => void {
   let state: JoinInState = JOIN_IN_START;
   const root = el('div');
-  root.id = 'joinIn';
+  root.id = JOIN_IN_ID;
   root.style.cssText = `position:absolute;top:${String(JOIN_IN_TOP_PCT)}%;left:50%;transform:translateX(-50%);z-index:5;${HINT_CSS};font-size:13px;text-align:center`;
   const render = (): void => {
     const text = joinInPrompt(state);

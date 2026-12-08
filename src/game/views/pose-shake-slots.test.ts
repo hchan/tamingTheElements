@@ -53,6 +53,7 @@ describe('ShakeDecay', () => {
     const { scene, set } = sceneWith(fx);
     const d = new ShakeDecay();
     d.update(scene);
+    expect(set()).toEqual([1, 1]);
     fx.isRunning = false;
     d.update(scene);
     fx.isRunning = true;
@@ -61,7 +62,6 @@ describe('ShakeDecay', () => {
     s2.scene.cameras.main.shakeEffect.intensity.set(0.6, 0.6);
     d.update(s2.scene);
     expect(s2.set()).toEqual([0.6, 0.6]);
-    expect(set()).toBeDefined();
   });
 });
 

@@ -18,16 +18,16 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { collect, readStatus, statusPath } from './nightly-e2e';
+import { COLLECT_CORRUPT_STATUS, collect, readStatus, statusPath } from './nightly-e2e';
 import { claudeCheckStep, fixDryRunStep, recordPrecheckBlockers } from './nightly-collect-precheck';
 import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT_MS, statusUsable, type FailureResult } from './nightly-fix-logic';
 import { ensureFixStatus, installExitGuard } from './nightly-fix-exit';
 import { fixInner } from './nightly-fix-loop';
-import { acquireLock, FIX_WT, lockPath, MERGE_WT, readFixStatus, releaseLock, writeFixStatus } from './nightly-fix-state';
+import { acquireLock, fixStatusProblem, FIX_WT, lockPath, MERGE_WT, readFixStatus, releaseLock, writeFixStatus } from './nightly-fix-state';
 import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
 import type { FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
-import { pushCleanNight, pushLastGreen, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
+import { pendingBlocker, pushCleanNight, pushLastGreen, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
 import { appendStages, collectResult, precheckResult, pushResult, stageLine } from './nightly-stage';
 import { pendingStatus, stillRunningStatus } from './nightly-status';
 import { redact } from './redact';
@@ -55,8 +55,8 @@ export function fix(d: FixDeps, dry: boolean, opts: FixOpts = {}): number {
   try {
     const rc = fixInner(d, false, opts, results, life);
     // Every return of the loop leaves a status; this catches an early return that forgot to write one.
-    ensureFixStatus(d, since, `fix loop returned ${String(rc)} without recording a status`);
-    return rc;
+    const ensured = ensureFixStatus(d, since, `fix loop returned ${String(rc)} without recording a status`);
+    return ensured === 'failed' && rc === 0 ? 1 : rc; // a lost fallback status is a failure, never a green exit
   } catch (e) {
     life.threw = true;
     const st = readStatus(d.statusDir);
@@ -102,7 +102,8 @@ export function fix(d: FixDeps, dry: boolean, opts: FixOpts = {}): number {
 function collectWithRetry(d: FixDeps, start: Date): void {
   for (;;) {
     const prev = readStatus(d.statusDir);
-    collect(d);
+    // A corrupt status is a failure, not "nothing to collect": throw so the job records an early exit and a needs-human fix status.
+    if (collect(d) === COLLECT_CORRUPT_STATUS) throw new Error('nightly-status.json is corrupt; collect refused');
     const now = readStatus(d.statusDir);
     // Only a collect that really attached (the status was pending) can be retried; a not-run status from a failed submit has no job to wait for.
     if (prev?.state !== 'pending' || !prev.rawId) return;
@@ -121,6 +122,8 @@ function collectWithRetry(d: FixDeps, start: Date): void {
 /** Read-only morning report (the 09:00 job): the nightly status plus the fix result, written to nightly-morning-report.md. */
 export function report(d: FixDeps): number {
   const lines = morningReport({ status: readStatus(d.statusDir), fix: readFixStatus(d.statusDir), push: readPushStatus(d.statusDir), nowMs: d.now().getTime() });
+  const bad = fixStatusProblem(d.statusDir);
+  if (bad) lines.splice(1, 0, `FIX STATUS UNREADABLE: ${bad}; the fix result is unknown, not "no run"`);
   if (existsSync(lockPath(d.statusDir))) lines.push('nightly fix loop: lock file present, the loop may still be running (or crashed; the lock goes stale after 12 h)');
   mkdirSync(d.statusDir, { recursive: true });
   writeFileSync(join(d.statusDir, 'nightly-morning-report.md'), `# Nightly morning report (${d.now().toISOString()})\n\n${lines.join('\n')}\n`);
@@ -168,7 +171,7 @@ export function main(argv: readonly string[], d: FixDeps): number {
       const fx = readFixStatus(d.statusDir);
       if (st && pushRoute({ st, usable: false, fx }) === 'second-chance') pushLastGreen(d, st.sha, start.getTime());
       const fxNow = fx && fx.finishedAt >= notBefore ? fx : undefined; // a fix status from an earlier night says nothing about tonight
-      if (!(fxNow?.pushed || fxNow?.pushedSha)) recordEarlyExit(d, st?.sha ?? '', fxNow?.blockers[0] ?? `fix loop ended ${fxNow?.state ?? 'without a status'} and no clean run could be pushed`, notBefore);
+      if (!(fxNow?.pushed || fxNow?.pushedSha)) recordEarlyExit(d, st?.sha ?? '', pendingBlocker(st) ?? fxNow?.blockers[0] ?? `fix loop ended ${fxNow?.state ?? 'without a status'} and no clean run could be pushed`, notBefore);
       recordPrecheckBlockers(d, st?.sha ?? '', pre, notBefore);
       return rc;
     } catch (e) {

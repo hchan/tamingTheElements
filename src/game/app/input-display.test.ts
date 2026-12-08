@@ -1,7 +1,45 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { Cmd } from '@core/index';
-import { INPUT_BUTTONS, createInputDisplay, describeCommand, recentRuns } from './input-display';
+import { INPUT_BUTTONS, INPUT_DISPLAY_LABEL, createInputDisplay, describeCommand, pushLiveCmd, recentRuns, rleTicks } from './input-display';
+import { DIR_ARROWS } from './training-input-model';
+
+describe('pushLiveCmd and rleTicks', () => {
+  it('extends the last run on a repeat and pushes a pair for a new command', () => {
+    const rle: number[] = [];
+    pushLiveCmd(rle, 8);
+    pushLiveCmd(rle, 8);
+    expect(rle).toEqual([8, 2]);
+    pushLiveCmd(rle, 4);
+    expect(rle).toEqual([8, 2, 4, 1]);
+  });
+
+  it('drops the oldest pair once over the run cap', () => {
+    const rle: number[] = [];
+    for (let c = 1; c <= 3; c++) pushLiveCmd(rle, c, 2);
+    expect(rle).toEqual([2, 1, 3, 1]);
+    pushLiveCmd(rle, 3, 2);
+    expect(rle).toEqual([2, 1, 3, 2]);
+  });
+
+  it('sums the counts of [cmd, count, ...] pairs', () => {
+    expect(rleTicks([5, 2, 0, 3])).toBe(5);
+    expect(rleTicks([])).toBe(0);
+  });
+});
+
+describe('direction glyphs', () => {
+  it('come from DIR_ARROWS for all nine axis pairs', () => {
+    const bits: Record<string, number> = { '-1': 4, '1': 8 };
+    const ybits: Record<string, number> = { '-1': 1, '1': 2 };
+    for (const key of Object.keys(DIR_ARROWS)) {
+      const [x, y] = key.split(',') as [string, string];
+      const cmd = (bits[x] ?? 0) | (ybits[y] ?? 0);
+      expect(describeCommand(cmd).text, key).toBe(DIR_ARROWS[key] === '' ? '·' : DIR_ARROWS[key]);
+    }
+    expect(Object.keys(DIR_ARROWS)).toHaveLength(9);
+  });
+});
 
 describe('describeCommand', () => {
   it('shows no input as a dot', () => {
@@ -55,7 +93,7 @@ describe('createInputDisplay', () => {
   it('is a labelled group with a list per player', () => {
     const d = createInputDisplay();
     expect(d.root.getAttribute('role')).toBe('group');
-    expect(d.root.getAttribute('aria-label')).toBe('Input display');
+    expect(d.root.getAttribute('aria-label')).toBe(INPUT_DISPLAY_LABEL);
     expect(d.root.querySelectorAll('ol[aria-label]')).toHaveLength(2);
   });
 
@@ -76,7 +114,7 @@ describe('createInputDisplay', () => {
     d.update(1);
     const key = (): string | undefined => d.root.querySelector<HTMLElement>('#inputList1')?.dataset['key'];
     const before = key();
-    expect(before).toBeDefined();
+    expect(before).toEqual(expect.any(String));
     d.update(1);
     expect(key()).toBe(before);
     d.update(31);

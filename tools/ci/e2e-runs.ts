@@ -3,11 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { flagValue } from './flag-arg';
 import { localStamp as osStamp, osOffsetMin } from './pc-greens';
 import { ledgerPath, readLedger } from './pc-run-ledger';
+import { HOUR_MS, pad2 } from './time-units';
 
 export const DEFAULT_N = 24;
-const H = 3_600_000;
 
 export interface E2eRun {
   sha: string;
@@ -36,6 +37,8 @@ export interface E2eReport {
   corrupt: number;
   /** 1-based history line numbers behind the `unreadable` rows. */
   badLines: number[];
+  /** set when the history file could not be read or a git command failed; the CLI then exits 1. */
+  error?: string;
 }
 
 export interface RunCtx {
@@ -107,7 +110,7 @@ export function runsFrom(lines: readonly string[], now: Date, n: number = DEFAUL
   const nr = all.find((r) => r.state === 'not-run');
   return {
     runs,
-    newestAgeH: newest && Number.isFinite(t(newest.startedAt)) ? Math.round(((now.getTime() - t(newest.startedAt)) / H) * 10) / 10 : null,
+    newestAgeH: newest && Number.isFinite(t(newest.startedAt)) ? Math.round(((now.getTime() - t(newest.startedAt)) / HOUR_MS) * 10) / 10 : null,
     consecutiveNonPass: consecutive,
     newestNotRunReason: nr ? nr.reason : null,
     corrupt: parsed.corrupt,
@@ -115,14 +118,13 @@ export function runsFrom(lines: readonly string[], now: Date, n: number = DEFAUL
   };
 }
 
-const pad = (n: number): string => String(n).padStart(2, '0');
 /** OS-local stamp (`offsetMin` = OS minus Node clock, `osOffsetMin`); '-' for an unparsable time. */
 export const localStamp = (iso: string, offsetMin = 0): string => (Number.isFinite(new Date(iso).getTime()) ? osStamp(iso, offsetMin) : '-');
 /** h:mm; a `~` prefix marks the fallback (collect time minus start), which is not the run time. */
 const dur = (s: number | null, recorded: boolean): string => {
   if (s === null) return '-';
   const m = Math.floor(s / 60);
-  return `${recorded ? '' : '~'}${String(Math.floor(m / 60))}:${pad(m % 60)}`;
+  return `${recorded ? '' : '~'}${String(Math.floor(m / 60))}:${pad2(m % 60)}`;
 };
 
 export function tableText(rep: E2eReport, offsetMin = 0): string {
@@ -144,24 +146,44 @@ function git(cwd: string, args: string[]): string | null {
   try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; }
 }
 
-export function main(argv: readonly string[], cwd: string = process.cwd()): number {
-  const i = argv.indexOf('--n');
-  const n = i >= 0 ? Number(argv[i + 1]) : DEFAULT_N;
+export interface MainIo {
+  git: (cwd: string, args: string[]) => string | null;
+  readFile: (path: string) => string;
+}
+const realIo: MainIo = { git, readFile: (p) => readFileSync(p, 'utf8') };
+
+/** Exit 0 ok, 1 when the history file is unreadable (not ENOENT) or a git command failed (warning on stderr, `error` in the JSON), 2 on usage. */
+export function main(argv: readonly string[], cwd: string = process.cwd(), io: MainIo = realIo): number {
+  const n = argv.includes('--n') ? Number(flagValue(argv, '--n')) : DEFAULT_N;
   if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: e2e-runs.ts [--n 24] [--json]\n'); return 2; }
-  const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  const common = io.git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (common === null) { process.stderr.write('not a git checkout\n'); return 2; }
+  const problems: string[] = [];
   let lines: string[] = [];
-  const histFile = join(common, 'tte-gate', 'nightly-history.jsonl');
-  try { lines = readFileSync(histFile, 'utf8').split('\n'); } catch (e) { process.stderr.write(`e2e-runs: cannot read ${histFile}: ${(e as NodeJS.ErrnoException).code ?? 'error'}; no history shown\n`); }
+  const histPath = join(common, 'tte-gate', 'nightly-history.jsonl');
+  try { lines = io.readFile(histPath).split('\n'); } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') problems.push(`cannot read ${histPath}: ${e instanceof Error ? e.message : String(e)}`);
+  }
   const pcGreens = new Set(readLedger(ledgerPath(common)).filter((r) => (r.kind === 'gate' || r.kind === 'gate-fast') && r.verdict === 'ok').map((r) => r.sha));
+  const failedCmds = new Set<string>();
+  const gitOrNote = (args: string[]): string | null => {
+    const out = io.git(cwd, args);
+    if (out === null) failedCmds.add(`git ${args[0] ?? ''}`);
+    return out;
+  };
   const rep = runsFrom(lines, new Date(), n, {
-    subject: (sha) => git(cwd, ['log', '-1', '--format=%s', sha]) ?? '',
-    behind: (sha) => { const c = git(cwd, ['rev-list', '--count', `${sha}..main`]); return c === null ? null : Number(c); },
+    subject: (sha) => gitOrNote(['log', '-1', '--format=%s', sha]) ?? '',
+    behind: (sha) => { const c = gitOrNote(['rev-list', '--count', `${sha}..main`]); return c === null ? null : Number(c); },
     pcGreens,
   });
-  for (const l of rep.badLines) process.stderr.write(`e2e-runs: ${histFile}: line ${String(l)} unreadable (shown as an unreadable row)\n`);
+  for (const l of rep.badLines) process.stderr.write(`e2e-runs: ${histPath}: line ${String(l)} unreadable (shown as an unreadable row)\n`);
+  for (const c of failedCmds) problems.push(`${c} failed for at least one run`);
+  if (problems.length > 0) {
+    rep.error = problems.join('; ');
+    process.stderr.write(`warning: ${rep.error}\n`);
+  }
   process.stdout.write(argv.includes('--json') ? `${JSON.stringify(rep, null, 2)}\n` : `${tableText(rep, osOffsetMin(new Date()))}\n`);
-  return 0;
+  return problems.length > 0 ? 1 : 0;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

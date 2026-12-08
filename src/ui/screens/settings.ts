@@ -171,6 +171,67 @@ function readForm(form: HTMLFormElement): SettingsForm {
   };
 }
 
+function advancedSection(
+  store: SaveStore,
+  save: SaveV2,
+  notice: string,
+  onImported: (imported: SaveV2) => void,
+): HTMLElement {
+  const advanced = section('Advanced', 'settingsAdvanced', notice !== '' || tester.enabled);
+  advanced.append(
+    el('h2', 'heading settingsSubheading', 'World Tour'),
+    radioGroup('difficulty', 'Difficulty', DIFFICULTY, save.difficulty, DEFAULT_DIFFICULTY),
+    radioGroup(
+      'garrisonSortOrder',
+      'Garrison Sort Order',
+      GARRISON_SORT_ORDER,
+      save.garrisonSortOrder,
+      DEFAULT_GARRISON_SORT_ORDER,
+    ),
+    el('h2', 'heading settingsSubheading', 'Other'),
+    recordControls(),
+    onlineGuestControls(),
+    testerControls(store),
+    cheatsButton(),
+    transferControls(store, onImported, notice),
+  );
+  return advanced;
+}
+
+function submitHandler(
+  store: SaveStore,
+  form: HTMLFormElement,
+  status: HTMLElement,
+  touchShown: boolean,
+  isAlive: () => boolean,
+): (e: Event) => void {
+  return (e) => {
+    e.preventDefault();
+    const values = readForm(form);
+    const touch = touchShown ? readTouchForm(form) : readTouchLayout();
+    // Apply onto the freshest stored save (an import or another tab may have changed it) and never
+    // write when it could not be read: that would replace real progress with an empty save.
+    void store.load().then(async (r) => {
+      if (!isAlive()) return;
+      if (!r.ok) {
+        status.textContent = `Could not load your save, so nothing was changed. ${describeError(r.error)}`;
+        return;
+      }
+      const next = applySettings(r.value, values);
+      const w = await store.save(next);
+      if (!isAlive()) return;
+      if (!w.ok) {
+        status.textContent = `Could not save settings. ${describeError(w.error)}`;
+        return;
+      }
+      applyUiScale(next.displaySettings);
+      applyA11y(next);
+      writeTouchLayout(touch);
+      applyTouchLayout(touch);
+      navigateHash('main');
+    });
+  };
+}
 
 /** `store` is the app's shared save store, so the battle (which loads from it) sees the same save. */
 export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now())): Screen {
@@ -196,30 +257,9 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     back.href = '#main';
     const bar = el('div', 'settingsBar');
     bar.append(back, saveBtn);
-    const advanced = section('Advanced', 'settingsAdvanced', notice !== '' || tester.enabled);
-    advanced.append(
-      el('h2', 'heading settingsSubheading', 'World Tour'),
-      radioGroup('difficulty', 'Difficulty', DIFFICULTY, save.difficulty, DEFAULT_DIFFICULTY),
-      radioGroup(
-        'garrisonSortOrder',
-        'Garrison Sort Order',
-        GARRISON_SORT_ORDER,
-        save.garrisonSortOrder,
-        DEFAULT_GARRISON_SORT_ORDER,
-      ),
-      el('h2', 'heading settingsSubheading', 'Other'),
-      recordControls(),
-      onlineGuestControls(),
-      testerControls(store),
-      cheatsButton(),
-      transferControls(
-        store,
-        (imported) => {
-          if (alive) renderForm(page, imported, 'Save imported.');
-        },
-        notice,
-      ),
-    );
+    const advanced = advancedSection(store, save, notice, (imported) => {
+      if (alive) renderForm(page, imported, 'Save imported.');
+    });
     const touchShown = hasTouchScreen();
     const controls = section('Controls', 'settingsControls');
     const keys = el('a', 'menuLink', 'Key bindings');
@@ -236,32 +276,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
       accessibilityGroup(save),
     );
     form.append(status, audio, controls, display, advanced, bar);
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const values = readForm(form);
-      const touch = touchShown ? readTouchForm(form) : readTouchLayout();
-      // Apply onto the freshest stored save (an import or another tab may have changed it) and never
-      // write when it could not be read: that would replace real progress with an empty save.
-      void store.load().then(async (r) => {
-        if (!alive) return;
-        if (!r.ok) {
-          status.textContent = `Could not load your save, so nothing was changed. ${describeError(r.error)}`;
-          return;
-        }
-        const next = applySettings(r.value, values);
-        const w = await store.save(next);
-        if (!isAlive()) return;
-        if (!w.ok) {
-          status.textContent = `Could not save settings. ${describeError(w.error)}`;
-          return;
-        }
-        applyUiScale(next.displaySettings);
-        applyA11y(next);
-        writeTouchLayout(touch);
-        applyTouchLayout(touch);
-        navigateHash('main');
-      });
-    });
+    form.addEventListener('submit', submitHandler(store, form, status, touchShown, isAlive));
     page.append(form);
   }
 

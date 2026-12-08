@@ -1,12 +1,14 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { describePrecheck, failureLines, makePrecheck, precheckPath, readPrecheck, tailLines, writePrecheck } from '../../tools/ci/nightly-precheck';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const dirs: string[] = [];
 const tmp = (): string => {
-  const d = mkdtempSync(join(tmpdir(), 'precheck-'));
+  const d = mkdtempSync(join(scratchRoot(), 'precheck-'));
   dirs.push(d);
   return d;
 };

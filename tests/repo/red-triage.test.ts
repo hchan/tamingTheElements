@@ -1,16 +1,24 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { KnownRedEntry } from '../../tools/ci/known-red';
 import { addTriageNotice, readNotices } from '../../tools/ci/red-notices';
-import { classify, filesIdea, rankSuspects, triage, type Suspect } from '../../tools/ci/red-triage';
+import { classify, filesIdea, overlapScore, rankSuspects, triage, type Suspect } from '../../tools/ci/red-triage';
 
 const sha = 'a'.repeat(40);
 const sus = (h: string, files: string[]): Suspect => ({ sha: h.repeat(40), subject: `Merge ${h}`, files });
 const base = { sha, failed: ['tests/repo/x.test.ts:12'], known: [] as KnownRedEntry[], suspects: [] as Suspect[] };
 
 describe('red triage (pure)', () => {
+  it('overlapScore counts a touched file once whether it matches by path or by stem', () => {
+    const failing = ['a/x.test.ts:12'];
+    expect(overlapScore(sus('1', ['b/x.ts', 'a/x.test.ts']), failing)).toBe(2);
+    expect(overlapScore(sus('1', ['a/x.test.ts']), failing)).toBe(1);
+    expect(overlapScore(sus('1', ['./a/x.test.ts', 'a/y.ts']), failing)).toBe(1);
+    expect(overlapScore(sus('1', ['a/y.ts']), failing)).toBe(0);
+    expect(overlapScore(sus('1', ['b\\x.spec.ts']), failing)).toBe(1);
+  });
+
   it('PC fail + Mac pass is env-only (was dismissed as flaky) and files an idea', () => {
     const r = triage({ ...base, macRepro: 'pass', pcRepro: 'fail' });
     expect(r.class).toBe('env-only');
@@ -40,7 +48,7 @@ describe('red triage (pure)', () => {
     expect(rankSuspects([a, b], ['x.test.ts'])).toEqual([a, b]);
   });
   it('red-notices gets one line per triage result', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'red-triage-'));
+    const dir = mkdtempSync(join(resolve('.scratch'), 'red-triage-'));
     try {
       const t = triage({ ...base, macRepro: 'pass', pcRepro: 'fail', suspects: [sus('c', ['tests/repo/x.ts'])] });
       addTriageNotice(dir, { at: new Date(2026, 11, 1), sha, failed: base.failed, triage: t });

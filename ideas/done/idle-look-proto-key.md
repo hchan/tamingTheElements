@@ -7,14 +7,14 @@ added: 2026-12-01
 
 ## Problem
 
-TODO
+idleLookOf returned the Object function for prototype keys.
 
 ## Proposed fix
 
-TODO
+src/game/platform/idle-look.ts guards both table lookups with Object.hasOwn so prototype keys fall back to the default; a follow-up commit dropped non-null assertions.
 
 ## Test
 
-TODO
+src/game/platform/idle-look.test.ts gained a prototype-key case.
 
 Done: idleLookOf guards both table lookups with Object.hasOwn; prototype keys fall back to the default.

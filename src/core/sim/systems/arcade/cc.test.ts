@@ -14,6 +14,7 @@ import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW, STATUS_SLOTS } from '../
 import { step } from '../../step';
 import { listStatuses, StatusId } from '../status';
 import type { SimWorld } from '../../world';
+import { createRenderView } from '../../view';
 import { applyCc, cleansableCc, ccOnHit, primeKindled, spendKindled } from './cc';
 import { ccHeld, ccLevel, isSilenced } from './cc-state';
 import { skipIntro } from './round-testkit';
@@ -223,6 +224,22 @@ describe('crowd control core (flag withCrowdControl)', () => {
     primeKindled(w.state, 0, now(w.state) + 100);
     expect(spendKindled(w.state, 0)).toBe(true);
     expect(spendKindled(w.state, 0)).toBe(false);
+  });
+
+  it('the render view yields kindled only on request, and not once it is spent', () => {
+    const w = duel(true, 'sindarosa', 'pax');
+    const view = createRenderView(w);
+    const ids = (withKindled?: boolean): number[] => {
+      const out: number[] = [];
+      view.forEachStatus(0, (st) => { out.push(st.id); }, withKindled);
+      return out;
+    };
+    primeKindled(w.state, 0, now(w.state) + 100);
+    expect(ids(true)).toContain(StatusId.kindled);
+    expect(ids()).not.toContain(StatusId.kindled);
+    expect(ids(false)).not.toContain(StatusId.kindled);
+    spendKindled(w.state, 0);
+    expect(ids(true)).not.toContain(StatusId.kindled);
   });
 
   it('Cleanse ends a silence', () => {

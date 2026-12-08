@@ -64,6 +64,7 @@ goal: five specs failed only in the 11-28 evening run (8057dd3); rerun at main H
 test: corepack pnpm e2e -- tests/e2e/a11y.spec.ts tests/e2e/arcade-tag.spec.ts tests/e2e/arena-smoke.spec.ts tests/e2e/battle-teardown.spec.ts tests/e2e/parity/golden-paths.spec.ts
 acceptance: all green on the PC or each red has a known-red record
 
+Progress 2026-12-01: still open: fix proposals 1-3 (precheck reason names failing files, resubmit on infra-lost, known-red records) and the four rerun briefs are not delivered (merge 55e4c600c is diagnosis only).
 Resolved by 55e4c600c.
 ## Progress (nightly-pc-job-lost-resubmit)
 - Proposal 2: decision helper built in tools/ci/nightly-resubmit.ts; call-site wiring in nightly-e2e.ts is blocked-by after 02:00 push (see ideas/brainstorm/nightly-pc-job-lost-resubmit.md).
