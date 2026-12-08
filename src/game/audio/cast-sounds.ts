@@ -85,7 +85,7 @@ export class CastDetector {
 }
 
 /** Shortest gap between two ready chimes of one slot, in ticks (50 Hz): 0.5 s. */
-const READY_GAP_TICKS = 25;
+export const READY_GAP_TICKS = 25;
 
 /**
  * Decides when a slot's "ready again" chime plays (presentational). The first sight of a slot is silent, a slot chimes once
