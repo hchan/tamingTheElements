@@ -1,5 +1,6 @@
 import { LOGICAL_WIDTH } from '../boot/viewport';
 import { clampFraction, elementCue, healthCue, lifeReadout, type HudCharacter } from './bars';
+import { NOMINAL_FRAME_MS } from './hud-ctx';
 
 /**
  * The slim Arcade top bar (Street Fighter / MvC style): a big life bar per side with the hero portrait at its outer end, a name
@@ -155,7 +156,7 @@ export interface Trail {
  * Steps a hero's ghost trail by `dtMs` (frame-rate independent): it jumps to any gain, holds TRAIL_HOLD_MS after a loss, then
  * drains to the current life. With reduced motion it holds and then vanishes (no gliding). Returns the lagging life to draw up to.
  */
-export function stepTrail(t: Trail, hp: number, maxHp: number, reduced: boolean, dtMs = 1000 / 60): number {
+export function stepTrail(t: Trail, hp: number, maxHp: number, reduced: boolean, dtMs = NOMINAL_FRAME_MS): number {
   if (hp >= t.v) {
     t.v = hp;
     t.hold = TRAIL_HOLD_MS;

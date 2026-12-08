@@ -15,7 +15,10 @@ export interface HudFlags {
   arcade: boolean;
 }
 
-export const newHudFlags = (): HudFlags => ({ highContrast: false, reduceMotion: false, frameMs: 1000 / 60, frame: 0, arcade: false });
+/** Nominal 60 fps frame length in ms. */
+export const NOMINAL_FRAME_MS = 1000 / 60;
+
+export const newHudFlags = (): HudFlags => ({ highContrast: false, reduceMotion: false, frameMs: NOMINAL_FRAME_MS, frame: 0, arcade: false });
 
 /** The same already-installed engraved serif the action bar, timer and banners use (no new font files). */
 export const HUD_FONT = 'Georgia, "Times New Roman", serif';
