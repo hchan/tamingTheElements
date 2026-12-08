@@ -150,7 +150,9 @@ export function diagnose(i: DiagInput): Diagnosis {
     } else if (unpushed) {
       cause = `a nightly status for ${night} has pushed:false with blockers or untested local commits`;
       for (const s of red) {
-        lines.push(...(s.blockers ?? []).map((b) => `blocker: ${redact(b)}`));
+        lines.push(...(s.blockers ?? []).map((b) => (b.startsWith('precheck:')
+          ? `blocker: ${redact(b)} (recorded ${s.finishedAt}; recheck now with: pnpm nightly:claude-check)`
+          : `blocker: ${redact(b)}`)));
         for (const r of (s.results ?? []).filter((x) => x.outcome !== 'fixed' && x.outcome !== 'flaky')) {
           lines.push(redact(`failing: ${r.file ?? '?'} ${r.title ?? ''} (${r.outcome ?? '?'}): ${r.reason ?? ''}`.trimEnd()));
           lines.push(...(r.errorTail ?? []).slice(-3).map((e) => `    ${redact(e)}`));

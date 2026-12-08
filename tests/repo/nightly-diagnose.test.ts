@@ -27,6 +27,15 @@ describe('nightly:diagnose', () => {
     expect(exitFor({ needsFix: true, alreadyMarked: false }, ['--mark'])).toBe(21);
   });
 
+  it('a precheck blocker carries its recorded time and a recheck hint; other blockers and the verdict are unchanged', () => {
+    const fix = { ...red(), blockers: ['precheck: claude-check failed: x', 'gate:commit red'] };
+    const d = diagnose({ ...base, fix });
+    expect(d.brief).toContain(`blocker: precheck: claude-check failed: x (recorded ${fix.finishedAt}; recheck now with: pnpm nightly:claude-check)`);
+    expect(d.brief).toContain('blocker: gate:commit red\n');
+    expect(d.brief).not.toContain('gate:commit red (recorded');
+    expect(d.needsFix).toBe(true);
+  });
+
   it('pushed:false with blockers yields a brief with reason, error tail, log path and slug', () => {
     const real: FailureResult[] = [
       { file: 'a.spec.ts', title: 't', outcome: 'unfixed', rounds: 1, reason: 'still red', errorTail: ['l1', 'l2', 'l3', 'l4'] },
