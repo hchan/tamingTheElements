@@ -193,7 +193,9 @@ describe('defeat flow', () => {
     expect(($('tourContinue') as HTMLButtonElement).disabled).toBe(true);
     $('tourContinue').click();
     expect(saved(r)).toMatchObject({ status: 'lost', continues: 0 });
-    expect(r.host.textContent).toContain('None left: the tour is over.');
+    expect(r.host.textContent).toContain('No continues left: the tour is over.');
+    expect(r.host.textContent).not.toContain('0 of 3');
+    expect($('tourContinue').textContent).toBe('Continue');
   });
 
   it('Give up ends the run on a Game over card and Play again clears it back to the picker', () => {
