@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { Element } from '@core/index';
 import { ELEMENT_COLORS } from '../fx/element-colors';
+import { MOTE_KEY, VIGNETTE_KEY } from './texture-keys';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 
 /**
@@ -15,8 +16,6 @@ const H = LOGICAL_HEIGHT;
 export const BACKDROP_TINT: Readonly<Record<Element, number>> = {
   fire: 0xa8715a, air: 0x7d8ea3, earth: 0x8f7a5a, water: 0x52708f, void: 0x75678f,
 };
-const VIGNETTE_KEY = 'tte:vignette';
-const MOTE_KEY = 'tte:mote';
 
 /** Drift per second (px) and size range per element; negative vy rises. */
 export const MOTE_DRIFT: Readonly<Record<Element, { vx: number; vy: number; size: number }>> = {
