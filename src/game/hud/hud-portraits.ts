@@ -12,12 +12,15 @@ import type { HudBarPainter } from './hud-bar-painter';
 import { layoutMarkerGlyphs } from './bench-marker-shapes';
 import { BENCH_LABEL_PX, benchMarkers, markerLabelSlot, type BenchSupportEvent, type SupportMarker } from './bench-support-markers';
 import { toBenchSupportEvents, type RawBenchSupport } from './bench-support-events';
+import { HUD_TEXT } from './hud-depths';
 import { PORTRAIT, PORTRAIT_Y, benchPortraitRect, fitPortrait, portraitX } from './hud-math';
 
 const PORTRAIT_FRAME = 'portrait';
 const TEAMS = [0, 1] as const;
 const PORTRAIT_BACK = 0x070a12;
 const PORTRAIT_BACK_CSS = '#070a12';
+/** Portrait image depth: sits under the HUD text. */
+const PORTRAIT_DEPTH = 99;
 
 /** The pooled portrait images (active heroes, then bench chips) and their frames, marks and crosses. */
 export class HudPortraits {
@@ -58,7 +61,7 @@ export class HudPortraits {
   }
 
   create(): void {
-    this.images = [...TEAMS, ...TEAMS.flatMap((t) => [t, t, t, t])].map(() => this.scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setDepth(99).setVisible(false));
+    this.images = [...TEAMS, ...TEAMS.flatMap((t) => [t, t, t, t])].map(() => this.scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setDepth(PORTRAIT_DEPTH).setVisible(false));
   }
 
   destroy(): void {
@@ -114,7 +117,7 @@ export class HudPortraits {
       const key = `${String(team)}.${String(slot)}.${String(i)}`;
       let t = this.labels.get(key);
       if (!t) {
-        t = this.scene.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: `${String(BENCH_LABEL_PX)}px`, color: '#ffffff', stroke: PORTRAIT_BACK_CSS, strokeThickness: 3 }).setOrigin(1, 0).setDepth(101);
+        t = this.scene.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: `${String(BENCH_LABEL_PX)}px`, color: '#ffffff', stroke: PORTRAIT_BACK_CSS, strokeThickness: 3 }).setOrigin(1, 0).setDepth(HUD_TEXT);
         this.labels.set(key, t);
       }
       const at = markerLabelSlot(chip, i);
