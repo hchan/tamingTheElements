@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import {
-  BUSY_TEXT, CHECKING_TEXT, CONNECTION_LOST_TEXT, endText, GATEWAY_NOTICE_TEXT, GENERIC_TEXT, IDLE_TEXT, MATCHED_TEXT, netStatusText,
+  BUSY_TEXT, CHECKING_TEXT, CONNECTING_TEXT, CONNECTION_LOST_TEXT, endText, GATEWAY_NOTICE_TEXT, GENERIC_TEXT, IDLE_TEXT, MATCHED_TEXT, netStatusText,
   ONLINE_INTRO, ONLINE_LINE_MAX, OPPONENT_AWAY_TEXT, rejectText, RESULT_DISAGREE_TEXT, UPDATE_TEXT, WAITING_PICK_TEXT,
 } from './online-quick-model';
 import { createQuickView, QUICK_STATUS_ID } from './online-quick-view';
@@ -54,7 +54,7 @@ describe('Online screen copy and Back link', () => {
     const status = v.root.querySelector<HTMLElement>(`#${QUICK_STATUS_ID}`);
     expect(IDLE_TEXT).toBe('');
     expect(status?.hidden).toBe(true);
-    v.say('Connecting...');
+    v.say(CONNECTING_TEXT);
     expect(status?.hidden).toBe(false);
   });
 });
