@@ -1,5 +1,6 @@
 import { STAGE_ELEMENTS, inPatch } from './terrain-fx';
 import { hash01 } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * Own-element patch effects (ideas/in-progress/own-element-tile-effects.md, WP 1, view only): a hero standing on a stage patch
@@ -132,7 +133,7 @@ export function fillParts(kind: number, b: Box, age: number, reduced: boolean, s
   } else if (kind === 3) {
     // Five stone plates orbiting the body in a slow ring (a shield), and dust drifting off the ground.
     for (let i = 0; i < 5; i++) {
-      const ang = (i * Math.PI * 2) / 5 + t * 0.025;
+      const ang = (i * TAU) / 5 + t * 0.025;
       put(Shape.plate, cx + Math.cos(ang) * b.w * 0.85, cy + Math.sin(ang) * b.h * 0.5, 9 + (i % 2) * 2, ang + Math.PI / 4, 0.9, color);
     }
     for (let i = 0; i < 7; i++) {
