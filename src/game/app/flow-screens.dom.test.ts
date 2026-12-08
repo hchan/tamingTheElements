@@ -15,7 +15,7 @@ vi.mock('../platform/storage/idb-save-store', () => ({ requestPersistence: m.per
 vi.mock('./download', () => ({ downloadReplay: m.download }));
 vi.mock('../platform/record-setting', () => ({ getRecordSetting: () => false }));
 
-const { AppFlow } = await import('./flow');
+const { AppFlow, CINEMATIC_ID } = await import('./flow');
 const { rig } = createRigs(AppFlow);
 
 // flow.ts lazy-loads these chunks with import(). The first import transforms the module in real time (slow under CPU
@@ -94,10 +94,10 @@ describe('cinematic screens', () => {
     const r = await rig();
     const s = r.screens.storyMode(null);
     s.mount(r.host);
-    expect(r.host.querySelector('#cinematic')).not.toBeNull();
+    expect(r.host.querySelector(`#${CINEMATIC_ID}`)).not.toBeNull();
     expect(m.createGame).not.toHaveBeenCalled();
     s.unmount();
-    expect(r.host.querySelector('#cinematic')).toBeNull();
+    expect(r.host.querySelector(`#${CINEMATIC_ID}`)).toBeNull();
   });
 
   it('story mode creates the game and navigates to main once when the chain ends', async () => {
@@ -107,7 +107,7 @@ describe('cinematic screens', () => {
     const s = r.screens.storyMode(null);
     s.mount(r.host);
     await flush();
-    expect(r.host.querySelector('#cinematic #game')).not.toBeNull();
+    expect(r.host.querySelector(`#${CINEMATIC_ID} #game`)).not.toBeNull();
     const opts = m.createGame.mock.calls[0]?.[2] as { onEnd: () => void };
     opts.onEnd();
     opts.onEnd();
@@ -116,7 +116,7 @@ describe('cinematic screens', () => {
     s.unmount();
     expect(g.destroy).toHaveBeenCalledWith(true);
     await flush();
-    expect(r.host.querySelector('#cinematic')).toBeNull();
+    expect(r.host.querySelector(`#${CINEMATIC_ID}`)).toBeNull();
   });
 
   it('ignores onEnd after unmount', async () => {
