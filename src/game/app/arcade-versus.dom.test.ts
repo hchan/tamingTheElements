@@ -43,7 +43,8 @@ vi.mock('./download', () => ({
 }));
 
 import { expectTabWraps } from '@ui/tab-wrap-kit';
-import { arcadeVersusScreen, keysHint, mountArcade, unmountArcade, type ArcadeVersusDeps } from './arcade-versus';
+import { keysHint } from './arcade-keys-hint';
+import { arcadeVersusScreen, mountArcade, unmountArcade, type ArcadeVersusDeps } from './arcade-versus';
 
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));

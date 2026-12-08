@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const root = resolve(import.meta.dirname, '../..');
-const src = readFileSync(resolve(root, 'src/game/app/arcade-versus.ts'), 'utf8');
+const src = readFileSync(resolve(root, 'src/game/app/arcade-keys-hint.ts'), 'utf8');
 const style = /p\.id = 'arcadeKeysHint';\s*p\.style\.cssText =\s*'([^']*)'/.exec(src)?.[1] ?? '';
 
 describe('local Versus keys hint (#arcadeKeysHint) stays readable on desktop', () => {
