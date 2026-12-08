@@ -124,8 +124,11 @@ describe('coord:tick stale-idea fix line', () => {
     const lines = tick(deps({ [STEPS.next]: [0, stale] }));
     expect(lines).toContain('stale-ideas: 2 (fix: corepack pnpm -s idea:move a done && corepack pnpm -s idea:move b done)');
   });
+  it('also names idea-move-stale.ts as the mover, without moving files itself', () => {
+    expect(tick(deps({ [STEPS.next]: [0, stale] }))).toContain('stale-ideas-move: 2 (run: tsx tools/ci/idea-move-stale.ts in a worktree)');
+  });
   it('prints nothing when N is 0', () => {
-    expect(tick(deps({ [STEPS.next]: [0, 'candidate idea-x [small]'] })).some((l) => l.startsWith('stale-ideas:'))).toBe(false);
+    expect(tick(deps({ [STEPS.next]: [0, 'candidate idea-x [small]'] })).some((l) => l.startsWith('stale-ideas'))).toBe(false);
   });
 });
 
