@@ -145,7 +145,8 @@ function git(cwd: string, args: string[]): string | null {
 }
 
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
-  const n = argv.includes('--n') ? Number(flagValue(argv, '--n')) : DEFAULT_N;
+  const rawN = flagValue(argv, '--n');
+  const n = rawN !== undefined ? Number(rawN) : argv.includes('--n') ? NaN : DEFAULT_N; // a bare trailing --n is a usage error, not the default
   if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: pc-greens.ts [--n 24] [--json] [--all] [--greens-only]\n'); return 2; }
   const common = commonDir(cwd);
   const rows = readLedger(ledgerPath(common));
