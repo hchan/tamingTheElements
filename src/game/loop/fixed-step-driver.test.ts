@@ -208,7 +208,7 @@ describe('FixedStepDriver game speed', () => {
       },
     });
     try {
-      expect(battleSpeed(false, false)).toBe(1);
+      expect(battleSpeed({ online: false, replay: false })).toBe(1);
     } finally {
       delete (globalThis as { localStorage?: unknown }).localStorage;
     }
