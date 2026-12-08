@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HUD_WIDTH, benchBar, mainBar, sideOffset } from './bars';
-import { BENCH_TOP, PORTRAIT, barGrain, benchPortraitRect, chipRowTop, comboKey, edgeGrainFlecks, hudOnPage, hudToDom, portraitX, regenAnchor } from './hud-math';
+import { BENCH_TOP, PORTRAIT, barGrain, benchPortraitRect, chipRowTop, comboKey, edgeGrainFlecks, HUD_INK, hudOnPage, hudToDom, portraitX, regenAnchor } from './hud-math';
 
 describe('portraitX', () => {
   it('sits at the left for the player and the right for the enemy, inside the HUD', () => {
@@ -70,7 +70,7 @@ describe('barGrain', () => {
     for (const f of barGrain(g, [[10, 80], [100, 130]])) {
       expect((f.x >= 10 && f.x < 80) || (f.x >= 100 && f.x < 130)).toBe(true);
       expect(Math.abs(f.y - g.y)).toBeLessThanOrEqual(g.line / 3 + 1);
-      expect([0x0a0806, 0xcfc4a8]).toContain(f.color);
+      expect([HUD_INK, 0xcfc4a8]).toContain(f.color);
     }
   });
   it('draws nothing for an empty or reversed segment', () => {
