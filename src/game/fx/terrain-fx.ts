@@ -1,6 +1,7 @@
 import { SimEventKind, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { progress } from './defence-fx';
+import { STAGE_ELEMENTS } from './element-colors';
 
 /**
  * Pure rules of the Arcade terrain view (FUN-DESIGN 2.15 and section 3, WP-arcade-terrain-view): what each terrain event
@@ -15,7 +16,7 @@ import { progress } from './defence-fx';
 export const TICK_MS = 20;
 
 /** The stage's element: also the backdrop texture suffix (`bg:fire`). */
-export const STAGE_ELEMENTS = ['fire', 'water', 'earth', 'air'] as const;
+export { STAGE_ELEMENTS };
 export const STAGE_NAMES = STAGE_ELEMENTS;
 /** The Void boss arena's backdrop tint (BACKDROP_TINT.void, darker): the swirl reads deep violet instead of the pale grey art. */
 export const VOID_BACKDROP_TINT = 0x5a4a78;

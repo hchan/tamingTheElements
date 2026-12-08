@@ -1,6 +1,6 @@
 import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
 import { chargeNotice } from '../hud/swap-notice';
-import { STAGE_ELEMENTS } from '../fx/terrain-fx';
+import { STAGE_ELEMENTS } from '../fx/element-colors';
 import type { MatchEnd } from './launch';
 
 /**
