@@ -25,6 +25,8 @@ describe('worktree-prune-parse', () => {
     expect(d.expireSalvage).toBeUndefined();
     expect(parseArgs(['--apply', '--salvage', '--classes', '--max', '3', '--min-age', '7'])).toMatchObject({ apply: true, salvage: true, classes: true, max: 3, minAge: 7 });
     expect(parseArgs(['--expire-salvage', '5']).expireSalvage).toBe(5);
+    expect(parseArgs(['--min-age', '7.5']).minAge).toBe(7.5);
+    for (const a of [['--min-age', ''], ['--min-age', ' '], ['--max', '0x10'], ['--expire-salvage', '1e3']]) expect(() => parseArgs(a), a.join(' ')).toThrow(/needs a number >= 0/);
     expect(parseArgs(['--expire-salvage', '--apply']).expireSalvage).toBe(14);
     expect(() => parseArgs(['--max'])).toThrow(/--max needs a number/);
     expect(() => parseArgs(['--min-age', '-1'])).toThrow(/>= 0/);
