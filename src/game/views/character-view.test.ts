@@ -9,6 +9,9 @@ import {
   tintStage, frozenTintOf, FLASH_WASH_ALPHA, FLASH_TAIL_ALPHA, flashWashAlpha, liftToWhite,
 } from './character-view';
 
+/** Fake scene typed as the real one; the single cast for every test scene stub. */
+const asScene = (fake: object): Phaser.Scene => fake as unknown as Phaser.Scene;
+
 /** Chainable fake of the Phaser Image calls CharacterView makes; records the tint and position. */
 interface FakeImage {
   tint: number;
@@ -37,7 +40,7 @@ describe('CharacterView hit flash and jitter (V6)', () => {
   });
   const make = (): { view: CharacterView; img: FakeImage } => {
     const img = fakeImage();
-    const scene = { add: { image: () => img } } as unknown as Phaser.Scene;
+    const scene = asScene({ add: { image: () => img } });
     return { view: new CharacterView(scene), img };
   };
   
@@ -164,7 +167,7 @@ describe('frozen tint (CA1): only a Classic Tornado victim, never a casting mele
   const viewWith = (ids: number[]): RenderView => ({ forEachStatus: (_id: number, v: (s: { id: number }) => void) => { for (const id of ids) v({ id }); } }) as unknown as RenderView;
   const img = (): { view: CharacterView; img: FakeImage } => {
     const i = fakeImage();
-    return { view: new CharacterView({ add: { image: () => i } } as unknown as Phaser.Scene), img: i };
+    return { view: new CharacterView(asScene({ add: { image: () => i } })), img: i };
   };
   const caster: RenderCharacter = { id: 1, team: 1, sprite: 'no-such-sprite', dir: 0, flags: EntityFlag.alive | EntityFlag.frozen, x: 0, y: 0, px: 0, py: 0, w: 80, h: 80, hp: 1, maxHp: 1, restCap: 1, element: 'fire' };
 
@@ -193,7 +196,7 @@ describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
   interface Fake { x: number; y: number; [m: string]: unknown }
   const make = (fit: boolean): { view: CharacterView; made: Fake[] } => {
     const made: Fake[] = [];
-    const scene = {
+    const scene = asScene({
       textures: { exists: (k: string) => /glow|foe-/i.test(k), get: () => ({ has: () => true, add: () => undefined }) },
       add: {
         image: (): Fake => {
@@ -204,7 +207,7 @@ describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
           return f;
         },
       },
-    } as unknown as Phaser.Scene;
+    });
     return { view: new CharacterView(scene, 1, fit), made };
   };
   const at = (x: number): RenderCharacter => ({
@@ -223,7 +226,7 @@ describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
   it('a foe (team 1) gets the foe tint on its aura and ground shadow, the player does not', () => {
     const tints = (team: number): number[] => {
       const seen: number[] = [];
-      const scene = {
+      const scene = asScene({
         textures: { exists: (k: string) => /glow|foe-/i.test(k), get: () => ({ has: () => true, add: () => undefined }) },
         add: {
           image: (): Fake => {
@@ -233,7 +236,7 @@ describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
             return f;
           },
         },
-      } as unknown as Phaser.Scene;
+      });
       new CharacterView(scene, 1, true).apply({ ...at(800), team }, 0, 1);
       return seen;
     };
