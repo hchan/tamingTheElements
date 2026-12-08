@@ -28,6 +28,22 @@ describe('display name control', () => {
     expect(t.saved).toEqual(['New Name']);
     expect(t.input.value).toBe('New Name');
   });
+  it('says the name is kept for this visit only when storage throws, and stays quiet on a normal save', () => {
+    const ok = setup();
+    ok.type('Fine Name');
+    expect(ok.msg.textContent).toBe('');
+    document.body.replaceChildren();
+    const saved: string[] = [];
+    const c = createDisplayNameControl({ getItem: () => null, setItem: () => { throw new Error('quota'); } }, 'Start', (n) => saved.push(n));
+    document.body.append(c.root);
+    const input = c.root.querySelector(`#${DISPLAY_NAME_ID}`) as HTMLInputElement;
+    const msg = c.root.querySelector(`.${DISPLAY_NAME_MSG_CLASS}`) as HTMLElement;
+    input.value = 'Other Name';
+    input.dispatchEvent(new Event('change'));
+    expect(msg.textContent).toMatch(/this visit only/);
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect(saved).toEqual(['Other Name']);
+  });
   it('refuses a rude name with a message and keeps storage untouched', () => {
     const t = setup();
     t.type(rot13(words[0] as string));
