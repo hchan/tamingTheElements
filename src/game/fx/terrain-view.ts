@@ -17,6 +17,7 @@ import {
   LABEL_DEPTH, labelHintAlpha, type TerrainPrefs, type TerrainState,
 } from './terrain-view-consts';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
+import { cutUp } from '../hud/banner-lanes';
 import {
   MAX_PATCHES, PATCH_COLORS, PATCH_WORDS, TICK_MS,
   TerrainFx, chipLayout, chipOwner, glowAlpha, patchAlpha, progress, type Particle,
@@ -277,7 +278,7 @@ export function mountTerrainView(
     cameraSpan(arena, viewRect);
     refreshChips(view, p, count, chipArrays, chipNear, bodyTrack, viewRect);
     layers.shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodyTrack.count()); floorLight.update(highContrast ? 0 : scenery, drawn.alpha, bodyBox, bodyTrack.count());
-    fadeChips({ p, count, stage, hint, ease, bannerUp, cut: hud.registry.get('tte.cut') === true, owner: chipOwnerIdx, alpha: drawn.alpha, near: chipNear, shown: chipShown, fade: chipFade, out: chipAlpha });
+    fadeChips({ p, count, stage, hint, ease, bannerUp, cut: cutUp(hud.registry), owner: chipOwnerIdx, alpha: drawn.alpha, near: chipNear, shown: chipShown, fade: chipFade, out: chipAlpha });
     // Particles (motion only) and sparks.
     const f = p.fx.clear();
     drawn.particles = paintParticles(f, stage, count, clock, ar.patches, drawn.alpha, reduced, highContrast, pt);
