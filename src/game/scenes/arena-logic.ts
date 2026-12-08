@@ -1,5 +1,6 @@
 import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
 import { chargeNotice } from '../hud/swap-notice';
+import { STAGE_ELEMENTS } from '../fx/terrain-fx';
 import type { MatchEnd } from './launch';
 
 /**
@@ -135,7 +136,7 @@ export function effectsHeld(paused: boolean, ageing: boolean, ended = false): bo
 export function firstBackdropElement(stage: number, heroElement: string | undefined, voidFight = false): string | undefined {
   if (voidFight) return 'void';
   if (heroElement === 'void') return heroElement;
-  return ['fire', 'water', 'earth', 'air'][stage - 1] ?? heroElement;
+  return STAGE_ELEMENTS[stage - 1] ?? heroElement;
 }
 
 /** The Arcade floor image the Arena adds under the terrain view: duck-typed so the pure logic needs no Phaser. */
