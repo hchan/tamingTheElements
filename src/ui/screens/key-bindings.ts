@@ -208,6 +208,41 @@ function actionButton(id: string, label: string, onClick: () => void): HTMLButto
   return btn;
 }
 
+export const RESET_STATUS = 'Key bindings reset to defaults.';
+export const PRESET_STATUS =
+  'Fighting-game layout applied: attacks on J K L and U I O, Tag on N M and Comma, Trap on P, Cleanse on Semicolon. Reset to defaults brings the number keys back.';
+
+/** Pure: the prompt shown (status line and aria-label) while a key is being captured. */
+export function capturePrompt(action: GameAction): string {
+  return `Press the new key for ${ACTION_LABELS[action]}. Escape cancels.`;
+}
+
+function startCapture(s: Session, btn: HTMLElement, action: GameAction, slot: number, setStop: (stop: () => void) => void): void {
+  s.capture = { action, slot };
+  btn.textContent = 'Press a key...';
+  btn.setAttribute('aria-label', capturePrompt(action));
+  btn.classList.add('keyCapturing');
+  s.status.textContent = capturePrompt(action);
+  const id = btn.id;
+  const onKey = (e: KeyboardEvent): void => {
+    captureKey(s, e, id);
+  };
+  window.addEventListener('keydown', onKey, true);
+  setStop(() => {
+    window.removeEventListener('keydown', onKey, true);
+  });
+}
+
+/** A button that replaces all bindings, saves, says `text` and leaves capture mode. */
+function presetButton(s: Session, id: string, label: string, text: string, next: () => Bindings): HTMLButtonElement {
+  return actionButton(id, label, () => {
+    s.bindings = next();
+    s.save();
+    s.status.textContent = text;
+    s.finish(null);
+  });
+}
+
 export function keyBindingsScreen(store?: SaveStore): Screen {
   let node: HTMLElement | null = null;
   let stopCapture: (() => void) | null = null;
@@ -240,40 +275,19 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       };
       setBindings(s.bindings);
 
+      const begin = (action: GameAction, slot: number, btn: HTMLElement): void => {
+        stopCapture?.();
+        startCapture(s, btn, action, slot, (stop) => {
+          stopCapture = stop;
+        });
+      };
       const render = (): void => {
         body.replaceChildren();
-        for (const action of GAME_ACTIONS) body.append(bindingRow(s.bindings, action, startCapture));
+        for (const action of GAME_ACTIONS) body.append(bindingRow(s.bindings, action, begin));
       };
 
-      const startCapture = (action: GameAction, slot: number, btn: HTMLElement): void => {
-        stopCapture?.();
-        s.capture = { action, slot };
-        btn.textContent = 'Press a key...';
-        btn.setAttribute('aria-label', `Press the new key for ${ACTION_LABELS[action]}. Escape cancels.`);
-        btn.classList.add('keyCapturing');
-        status.textContent = `Press the new key for ${ACTION_LABELS[action]}. Escape cancels.`;
-        const id = btn.id;
-        const onKey = (e: KeyboardEvent): void => {
-          captureKey(s, e, id);
-        };
-        window.addEventListener('keydown', onKey, true);
-        stopCapture = () => {
-          window.removeEventListener('keydown', onKey, true);
-        };
-      };
-
-      const reset = actionButton('resetBindings', 'Reset to defaults', () => {
-        s.bindings = resetBindings();
-        s.save();
-        status.textContent = 'Key bindings reset to defaults.';
-        s.finish(null);
-      });
-      const sf = actionButton('presetFighting', 'Fighting-game layout (J K L, U I O, N M)', () => {
-        s.bindings = SF_PRESET_BINDINGS;
-        s.save();
-        status.textContent = 'Fighting-game layout applied: attacks on J K L and U I O, Tag on N M and Comma, Trap on P, Cleanse on Semicolon. Reset to defaults brings the number keys back.';
-        s.finish(null);
-      });
+      const reset = presetButton(s, 'resetBindings', 'Reset to defaults', RESET_STATUS, resetBindings);
+      const sf = presetButton(s, 'presetFighting', 'Fighting-game layout (J K L, U I O, N M)', PRESET_STATUS, () => SF_PRESET_BINDINGS);
 
       const system = fixedKeysTable();
       // Lazy: the gamepad section is its own chunk, fetched when this screen opens (keeps the menu entry small).
