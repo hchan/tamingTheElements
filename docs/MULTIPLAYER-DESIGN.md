@@ -376,7 +376,7 @@ sequenceDiagram
     Note over C: show 'Update needed, reload the page', no retry
 ```
 
-Two separate checks (spec 2): `PROTOCOL_VERSION` (one byte, now 2, exact match, checked at HELLO) and `SIM_VERSION` (u16; the queue pairs only equal values,
+Two separate checks (spec 2): `PROTOCOL_VERSION` (one byte, now 3, see [ONLINE-PROTOCOL.md](ONLINE-PROTOCOL.md); exact match, checked at HELLO) and `SIM_VERSION` (u16; the queue pairs only equal values,
 a room join with another one is ERROR `sim-mismatch`). A wire-format change bumps the protocol byte and the package MAJOR version
 ([RELAY-PACKAGE.md](RELAY-PACKAGE.md)). Cheats and flags are refused by the setup handshake before tick 0.
 
