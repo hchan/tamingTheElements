@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { flagValue } from './flag-arg';
 import { parseHistory } from './e2e-runs';
 import { LAST_GREEN_MAX_AGE_MS } from './nightly-target';
 import { newestGreen } from './pc-greens';
@@ -159,8 +160,7 @@ export function pushLineFromFile(path: string, source: string): PushLine | undef
 }
 
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
-  const i = argv.indexOf('--n');
-  const n = i >= 0 ? Number(argv[i + 1]) : DEFAULT_N;
+  const n = argv.includes('--n') ? Number(flagValue(argv, '--n')) : DEFAULT_N;
   if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: commit-pipeline.ts [--n 24] [--json]\n'); return 2; }
   const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (common === null) { process.stderr.write('not a git checkout\n'); return 2; }

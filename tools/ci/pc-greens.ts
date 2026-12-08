@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { flagValue } from './flag-arg';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 import type { PcRun } from './pc-run';
 import { osLocalMinutes } from './os-local-clock';
@@ -145,8 +146,7 @@ function git(cwd: string, args: string[]): string | null {
 }
 
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
-  const i = argv.indexOf('--n');
-  const n = i >= 0 ? Number(argv[i + 1]) : DEFAULT_N;
+  const n = argv.includes('--n') ? Number(flagValue(argv, '--n')) : DEFAULT_N;
   if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: pc-greens.ts [--n 24] [--json] [--all] [--greens-only]\n'); return 2; }
   const common = commonDir(cwd);
   const rows = readLedger(ledgerPath(common));
