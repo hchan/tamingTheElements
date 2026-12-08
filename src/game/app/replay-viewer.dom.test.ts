@@ -117,7 +117,7 @@ describe('replay viewer screen', () => {
     expect(made?.host.id).toBe('game');
     expect(host.querySelector('#replayViewer > #game')).not.toBeNull();
     const pb = made?.launch.playback;
-    expect(pb).toBeDefined();
+    expect(typeof (pb?.replay.header as { tickCount: number }).tickCount).toBe('number');
     const calls: string[] = [];
     const controls: PlaybackControls = {
       setSpeed: (s) => calls.push(`speed${String(s)}`),
