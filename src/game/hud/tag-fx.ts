@@ -1,11 +1,10 @@
 import type { Element } from '@core/index';
-import { CHARACTERS, CHARACTER_TEXT, TAG_COOLDOWN_TICKS, TICK_MS } from '@core/index';
+import { CHARACTERS, CHARACTER_TEXT, TAG_COOLDOWN_TICKS } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { clamp01 } from '../views/pose-math';
 import { elementGlyph } from './bars';
 import { PILL_BAR_H, PILL_W, tagPill } from './slim-hud';
-
-const TICKS_PER_SEC = 1000 / TICK_MS;
+import { TICKS_PER_SEC } from './stun-secs';
 
 /**
  * Pure rules of the Arcade tag-team view (FUN-DESIGN 2.6 and section 3, WP-arcade-tag-view): the words, timing and shapes

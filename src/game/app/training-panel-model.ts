@@ -1,8 +1,6 @@
-import { TICK_MS } from '@core/menu-index';
+import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { DUMMY_MODES, type DummyMode } from './training-dummy';
 import type { GhostChoice as ReplayChoice } from './training-ghost-pick';
-
-const TICKS_PER_SEC = 1000 / TICK_MS;
 
 /** The practice options the panel edits. Pure data: wiring to the sim and the menu lives elsewhere. */
 export interface TrainingPanelState {
