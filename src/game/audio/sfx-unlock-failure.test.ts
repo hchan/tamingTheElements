@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { settle } from './audio-testkit';
 import { SFX_MUTE_KEY, createSfx, type SfxDeps } from './sfx';
 
 type Ctx = ReturnType<NonNullable<SfxDeps['makeContext']>>;
@@ -22,7 +23,6 @@ function setup(opts: {
   };
   return { sfx: createSfx(deps), listeners, plays };
 }
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 describe('sfx gesture unlock failure paths', () => {
   it('still loads and plays the synth when ctx.resume rejects', async () => {
