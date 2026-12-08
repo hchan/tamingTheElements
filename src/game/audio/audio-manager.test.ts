@@ -51,6 +51,31 @@ describe('legacy sound cues', () => {
   });
 });
 
+describe('AudioManager unlock failures', () => {
+  it('a rejected resume leaves it locked, raises no unhandled rejection, and a later unlock retries', async () => {
+    const { ctx, resume } = fakeCtx();
+    resume.mockImplementationOnce(() => Promise.reject(new Error('not allowed')));
+    const a = new AudioManager({ ctx, buffers });
+    await a.unlock();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(a.isUnlocked).toBe(false);
+    await a.unlock();
+    expect(a.isUnlocked).toBe(true);
+    expect(resume).toHaveBeenCalledTimes(2);
+  });
+
+  it('a synchronously throwing resume does not throw out of unlock', async () => {
+    const { ctx, resume } = fakeCtx();
+    resume.mockImplementation(() => {
+      throw new Error('closed');
+    });
+    const a = new AudioManager({ ctx, buffers });
+    expect(() => void a.unlock()).not.toThrow();
+    await Promise.resolve();
+    expect(a.isUnlocked).toBe(false);
+  });
+});
+
 describe('AudioManager', () => {
   it('resumes once on first gesture and stays silent before it', () => {
     const { ctx, started, resume } = fakeCtx();
