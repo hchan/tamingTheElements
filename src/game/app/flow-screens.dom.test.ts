@@ -6,7 +6,7 @@ const m = vi.hoisted(() => ({
   webgl: true,
   createGame: vi.fn(),
   persistence: vi.fn(),
-  download: vi.fn(),
+  download: vi.fn((): Promise<void> => Promise.resolve()),
 }));
 
 vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => m.webgl }));
