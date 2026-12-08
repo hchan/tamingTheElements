@@ -12,6 +12,9 @@ import { controlsFor, ONLINE_INTRO, type ControlId, type QuickState } from './on
 /** Id of the failure notice box. */
 export const QUICK_FAILURE_ID = 'quickFailure';
 
+/** Id of the status line. */
+export const QUICK_STATUS_ID = 'quickStatus';
+
 /**
  * DOM of the Online quick-match screen. No logic of its own beyond which controls show in which state (`controlsFor`); the
  * controller (online-quick.ts) owns the words and the network. Every control has a stable id for tests and e2e.
@@ -115,7 +118,7 @@ function buildNotices(): { heading: HTMLElement; intro: HTMLElement; status: HTM
   const heading = el('h1', 'heading', 'Online');
   const intro = el('p', 'onlineIntro', ONLINE_INTRO);
   const status = el('p');
-  status.id = 'quickStatus';
+  status.id = QUICK_STATUS_ID;
   status.setAttribute('role', 'status');
   const failBox = el('p', 'onlineFail');
   failBox.id = QUICK_FAILURE_ID;
