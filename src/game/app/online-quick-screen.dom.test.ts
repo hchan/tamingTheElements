@@ -30,6 +30,7 @@ vi.mock('../boot/phaser-config', () => ({
 
 import { expectTabWraps } from '@ui/tab-wrap-kit';
 import { resetRestMemory } from './online-quick-model';
+import { QUICK_FAILURE_ID } from './online-quick-view';
 
 beforeEach(() => {
   h$.created.length = 0;
@@ -207,12 +208,12 @@ describe('quick match screen', () => {
     const n = r.mount();
     click(n, 'quickFind');
     await r.h.flush();
-    expect(shown(n, 'quickFailure')).toBe(true);
-    expect(q(n, 'quickFailure').textContent).not.toBe('');
+    expect(shown(n, QUICK_FAILURE_ID)).toBe(true);
+    expect(q(n, QUICK_FAILURE_ID).textContent).not.toBe('');
     expect(shown(n, 'quickStatus')).toBe(false);
     click(n, 'quickRetry');
     await r.h.flush();
-    expect(shown(n, 'quickFailure')).toBe(false);
+    expect(shown(n, QUICK_FAILURE_ID)).toBe(false);
     expect(shown(n, 'quickStatus')).toBe(true);
     r.unmounts.forEach((u) => { u(); });
   });

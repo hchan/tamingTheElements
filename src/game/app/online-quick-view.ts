@@ -9,6 +9,9 @@ import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pi
 import { ONLINE_LIVE_CLASS } from './online-arena';
 import { controlsFor, ONLINE_INTRO, type ControlId, type QuickState } from './online-quick-model';
 
+/** Id of the failure notice box. */
+export const QUICK_FAILURE_ID = 'quickFailure';
+
 /**
  * DOM of the Online quick-match screen. No logic of its own beyond which controls show in which state (`controlsFor`); the
  * controller (online-quick.ts) owns the words and the network. Every control has a stable id for tests and e2e.
@@ -115,7 +118,7 @@ function buildNotices(): { heading: HTMLElement; intro: HTMLElement; status: HTM
   status.id = 'quickStatus';
   status.setAttribute('role', 'status');
   const failBox = el('p', 'onlineFail');
-  failBox.id = 'quickFailure';
+  failBox.id = QUICK_FAILURE_ID;
   failBox.setAttribute('role', 'alert');
   failBox.hidden = true;
   const link = el('p', 'onlineChip');

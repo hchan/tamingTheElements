@@ -190,10 +190,10 @@ function optionsStrip(o: PickViewOptions, refreshers: (() => void)[]): HTMLEleme
   strip.setAttribute('role', 'group');
   strip.setAttribute('aria-label', 'Options');
   strip.append(
-    choice(select('size', 'Team', sizes, o.current.size), 'arcadeTeamHint'),
+    choice(select('size', 'Team', sizes, o.current.size), ARCADE_TEAM_HINT_ID),
     choice(select('level', 'AI level', o.levels, o.current.level)),
     choice(select('handicap', 'Handicap', HANDICAPS, o.current.handicap ?? 'even')),
-    choice(select('stage', 'Arena', [{ value: '', label: 'Random' }, ...arenas], o.current.stage ?? ''), 'arcadeStageHint'),
+    choice(select('stage', 'Arena', [{ value: '', label: 'Random' }, ...arenas], o.current.stage ?? ''), ARCADE_STAGE_HINT_ID),
   );
   const mode = [{ value: 'ai', label: 'Computer' }, { value: 'local', label: 'Two players, same screen' }];
   // One two-column grid (Who plays | Team, AI level | Arena) with a shared label column; the strip dissolves into it (picker-compact.css).
@@ -256,6 +256,9 @@ function syncFields(form: HTMLElement, f: Fields): { local: boolean; size: strin
 }
 
 /** One-line Versus intros (menu-cleanup MENU-B density); other-computer play points to Online. */
+export const ARCADE_INTRO_ID = 'arcadeIntro';
+export const ARCADE_STAGE_HINT_ID = 'arcadeStageHint';
+export const ARCADE_TEAM_HINT_ID = 'arcadeTeamHint';
 export const VERSUS_INTRO_LOCAL = 'Two players, same screen. To play on another computer, use Online.';
 export const VERSUS_INTRO_AI = 'Fight the computer. To play on another computer, use Online.';
 
@@ -264,7 +267,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   page.id = 'arcadePick';
   page.append(el('h1', 'heading', 'Versus'));
   const intro = el('p', 'heroHint', '');
-  intro.id = 'arcadeIntro';
+  intro.id = ARCADE_INTRO_ID;
   page.append(intro);
   const form = el('form', 'settingsForm vsForm');
   const f = form.elements as unknown as Fields;
@@ -289,9 +292,9 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   });
   const stageBase = 'Starts here, then follows the Weather.';
   const stageHint = el('p', 'heroHint', stageBase);
-  stageHint.id = 'arcadeStageHint';
+  stageHint.id = ARCADE_STAGE_HINT_ID;
   const teamHint = el('p', 'heroHint', 'Tag team: partners share the fight. The bench heals.');
-  teamHint.id = 'arcadeTeamHint';
+  teamHint.id = ARCADE_TEAM_HINT_ID;
   const hints = el('div', 'vsHints');
   hints.append(stageHint, teamHint);
   const legend = el('legend', 'srOnly', 'Fighters');
