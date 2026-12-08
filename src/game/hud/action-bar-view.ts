@@ -3,6 +3,7 @@ import type { Command, RenderView } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W, coreDisplayWidth, crisp, phoneBoost, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { HUD_WIDTH } from './bars';
 import { PANEL_W, PANEL_X } from './hud-chrome';
+import { HUD_EDGE_DIM, HUD_INK } from './hud-math';
 import { HUD_FONT } from './hud-ctx';
 import { readyGlow } from './arcade-hud';
 import { stunLine } from './stun-line';
@@ -188,7 +189,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.back.fillRect(PANEL_X, top, PANEL_W, LOGICAL_HEIGHT - top);
     this.back.fillStyle(0xd8cdb8, 0.05);
     this.back.fillRect(PANEL_X, top, PANEL_W, 3);
-    g.lineStyle(1, 0x6b6558, 0.8);
+    g.lineStyle(1, HUD_EDGE_DIM, 0.8);
     g.lineBetween(PANEL_X, top + 1, PANEL_X + PANEL_W, top + 1);
   } else if (this.slots.length > 0) {
     g.lineStyle(TOP_BORDER, 0x111111, 1);
@@ -255,13 +256,13 @@ export class ActionBarView extends ActionBarSlotArt {
   private drawBadge(g: Phaser.GameObjects.Graphics, s: ActionSlot): void {
     if (this.dressed() && s.label !== '') {
       const b = slotParts(s.x, s.y, s.size, s.label.length).badge;
-      g.fillStyle(0x0a0806, 0.9);
+      g.fillStyle(HUD_INK, 0.9);
       g.fillRoundedRect(b.x, b.y, b.w, b.h, 3);
-      g.lineStyle(1, 0x6b6558, 0.9);
+      g.lineStyle(1, HUD_EDGE_DIM, 0.9);
       g.strokeRoundedRect(b.x, b.y, b.w, b.h, 3);
     } else if (!this.mirror && s.label !== '') {
       // A dark badge under the key so the number reads on any icon.
-      g.fillStyle(0x0a0806, 0.82);
+      g.fillStyle(HUD_INK, 0.82);
       g.fillRect(s.x + 2, s.y + 2, Math.max(18, s.label.length * 11 + 8), 20);
     }
   }

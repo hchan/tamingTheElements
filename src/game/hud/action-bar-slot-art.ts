@@ -3,6 +3,7 @@ import { crisp, phoneBoost } from '../boot/viewport';
 import { lookup } from '../views/projectile-view';
 import { wearAiIcon } from './ability-icon-art';
 import { HUD_FONT } from './hud-ctx';
+import { HUD_EDGE_DIM } from './hud-math';
 import { ACTION_SHEET, COOLDOWN_COLOR, ICON_FRAME, ICON_PAD, READY_FLASH_COLOR, SHEET_CELL, SHEET_COLS, SLOT_SIDE, fitIcon, fitTextScale, gradedTexture, slotParts, slotWord, type ActionSlot, type CooldownLook, type GroupHeader } from './action-bar';
 
 /** Where the 1280x720 screen sits in world px: top-left `x`,`y` and world px per logical px (`scale`). Identity for a fixed camera. */
@@ -48,7 +49,7 @@ export abstract class ActionBarSlotArt {
   /** Group titles and the rule under each (prototype only; nothing is drawn for the flat bar). */
   protected drawHeaders(g: Phaser.GameObjects.Graphics, headers: readonly GroupHeader[]): void {
     headers.forEach((h, i) => {
-      g.lineStyle(1, 0x6b6558, 0.9);
+      g.lineStyle(1, HUD_EDGE_DIM, 0.9);
       g.lineBetween(h.x, h.y + 14, h.x + h.w, h.y + 14);
       let t = this.headerTexts[i];
       if (!t) {
