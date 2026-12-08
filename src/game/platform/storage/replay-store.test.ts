@@ -3,7 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ReplayFile } from '@core/index';
 import { getRecordSetting, setRecordSetting } from '../record-setting';
-import { createReplayStore } from './replay-store';
+import { createReplayStore, MAX_REPLAYS } from './replay-store';
 
 const fake = (n: number): ReplayFile => ({ header: { tickCount: n } as ReplayFile['header'], inputs: [[], []], hashes: [], finalHash: n });
 
@@ -12,10 +12,13 @@ beforeEach(() => {
 });
 
 describe('replay store', () => {
-  it('keeps only the newest N, newest first', async () => {
-    const store = createReplayStore(() => 1, 5);
-    for (let i = 1; i <= 7; i++) await store.add(fake(i));
-    expect((await store.list()).map((e) => e.replay.finalHash)).toEqual([7, 6, 5, 4, 3]);
+  it('keeps only the newest MAX_REPLAYS by default, newest first', async () => {
+    const store = createReplayStore(() => 1);
+    const total = MAX_REPLAYS + 2;
+    for (let i = 1; i <= total; i++) await store.add(fake(i));
+    const kept = (await store.list()).map((e) => e.replay.finalHash);
+    expect(kept).toHaveLength(MAX_REPLAYS);
+    expect(kept).toEqual(Array.from({ length: MAX_REPLAYS }, (_, k) => total - k));
   });
 });
 

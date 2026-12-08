@@ -32,7 +32,7 @@ export function benchRowView(r: BenchRow): BenchRowView {
   };
 }
 
-const POLL_MS = 200;
+export const POLL_MS = 200;
 
 /**
  * "Bench" panel of tester mode: every hero on the player's team with current health, the max, and the rest ceiling that
