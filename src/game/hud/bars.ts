@@ -1,6 +1,7 @@
 import type { Element, RenderCharacter, RenderView } from '@core/index';
 import { EntityFlag } from '@core/index';
 import { cap } from '../platform/text';
+import { clamp01 } from '../views/clamp01';
 
 /**
  * Pure HUD geometry and data (no Phaser). Geometry is legacy `topHUD.js` at the 1280 logical width:
@@ -105,7 +106,7 @@ export function dashSegments(fromX: number, toX: number, dash: readonly [number,
 /** Health as a 0..1 fraction (0 when maxHp is not positive), clamped. */
 export function fraction(value: number, max: number): number {
   if (max <= 0) return 0;
-  return Math.min(1, Math.max(0, value / max));
+  return clamp01(value / max);
 }
 
 export interface BarGeometry {

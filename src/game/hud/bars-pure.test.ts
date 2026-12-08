@@ -6,6 +6,10 @@ describe('fraction', () => {
     expect(fraction(50, 200)).toBe(0.25);
     expect(fraction(300, 200)).toBe(1);
     expect(fraction(-5, 200)).toBe(0);
+    expect(fraction(150, 100)).toBe(1);
+    expect(fraction(-5, 100)).toBe(0);
+    expect(fraction(50, 100)).toBe(0.5);
+    expect(fraction(1, 0)).toBe(0);
   });
 
   it('is 0 when max is not positive', () => {
