@@ -1,4 +1,4 @@
-import { ALL_ABILITIES, ABILITY_NAMES, getCharacter, type AbilityDef, type CharacterId } from '@core/index';
+import { ALL_ABILITIES, ABILITY_NAMES, getCharacter, type AbilityDef, type CharacterId } from '@core/menu-index';
 
 /** Player-facing word for each ability kind (text, so the summary never leans on colour or an icon alone). */
 export const KIND_WORDS: Readonly<Record<AbilityDef['kind'], string>> = {
