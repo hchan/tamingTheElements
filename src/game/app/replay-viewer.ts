@@ -45,11 +45,15 @@ export function describeAnnouncement(s: PlaybackStatus): string {
   return `${s.paused ? 'Paused' : 'Playing'} ${String(s.speed)}x`;
 }
 
+function menuButton(label: string): HTMLButtonElement {
+  return el('button', 'menuButton', label);
+}
+
 function controlButton(
   controls: { current: PlaybackControls | undefined },
 ): (id: string, label: string, run: (c: PlaybackControls) => void) => HTMLButtonElement {
   return (id, label, run) => {
-    const b = el('button', 'menuButton', label);
+    const b = menuButton(label);
     b.type = 'button';
     b.id = id;
     b.addEventListener('click', () => {
@@ -60,7 +64,7 @@ function controlButton(
 }
 
 function inputsToggle(inputs: { current: InputDisplay | undefined }, view: { showInputs: boolean }): HTMLButtonElement {
-  const toggle = el('button', 'menuButton', 'Inputs: on');
+  const toggle = menuButton('Inputs: on');
   toggle.type = 'button';
   toggle.id = 'replayInputs';
   toggle.setAttribute('aria-pressed', 'true');
@@ -78,7 +82,7 @@ function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (
   const recent = el('span');
   recent.append('Recent: ');
   entries.forEach((entry, i) => {
-    const b = el('button', 'menuButton', `#${String(i + 1)} (${String(entry.replay.header.tickCount)} ticks)`);
+    const b = menuButton(`#${String(i + 1)} (${String(entry.replay.header.tickCount)} ticks)`);
     b.type = 'button';
     b.addEventListener('click', () => {
       open(entry.replay);
@@ -153,13 +157,13 @@ function buildShare(): ShareParts {
   paste.rows = 2;
   paste.setAttribute('aria-label', 'Replay text');
   paste.placeholder = 'Paste replay text here';
-  const loadBtn = el('button', 'menuButton', 'Load pasted text');
+  const loadBtn = menuButton('Load pasted text');
   loadBtn.id = 'replayLoadText';
   loadBtn.type = 'button';
-  const copyBtn = el('button', 'menuButton', 'Copy replay text');
+  const copyBtn = menuButton('Copy replay text');
   copyBtn.id = 'replayCopyText';
   copyBtn.type = 'button';
-  const linkBtn = el('button', 'menuButton', 'Copy replay link');
+  const linkBtn = menuButton('Copy replay link');
   linkBtn.id = 'replayCopyLink';
   linkBtn.type = 'button';
   share.append(paste, loadBtn, copyBtn, linkBtn);
