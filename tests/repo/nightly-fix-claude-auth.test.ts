@@ -68,7 +68,7 @@ describe('preflight azure diagnosis', () => {
     expect(b).toContain('ANTHROPIC_API_KEY');
     expect(b).toContain('AZURE_CONFIG_DIR: set, dir exists: yes');
     expect(b.indexOf('claude-env keys')).toBeGreaterThan(0);
-    expect(b.split(' [claude-env')[0]!.length).toBeLessThanOrEqual(300 + 80);
+    expect(b.slice(0, b.indexOf(' [claude-env')).length).toBeLessThanOrEqual(300 + 80);
   });
   it('cli-expired: the AuthenticationRequired clause survives and a missing dir is reported', () => {
     const err = `${HEAD} ${'x '.repeat(80)}AuthenticationRequiredError: AzureCliCredential: the az login session expired`;
