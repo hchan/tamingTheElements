@@ -114,6 +114,15 @@ describe('createInputDisplay', () => {
     expect(d.root.querySelector('#inputList1 li')?.classList.contains('inputNow')).toBe(true);
   });
 
+  it('says "1 tick" for a one-tick run and "N ticks" otherwise', () => {
+    const d = createInputDisplay();
+    d.setInputs([[0, 2, 24, 3], [8, 5]]);
+    d.update(3);
+    expect(d.root.querySelector('#inputList1 li.inputNow')?.getAttribute('aria-label')).toMatch(/, 1 tick$/);
+    d.update(5);
+    expect(d.root.querySelector('#inputList2 li.inputNow')?.getAttribute('aria-label')).toMatch(/, 5 ticks$/);
+  });
+
   it('changes its key as the tick advances, so stepping redraws the lists', () => {
     const d = createInputDisplay();
     d.setInputs([[0, 2, 24, 40], [8, 50]]);
