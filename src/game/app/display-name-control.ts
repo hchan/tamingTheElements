@@ -1,4 +1,5 @@
 // Small name field for a settings-style panel; the lobby mounts it. Saves on change when the name passes the check.
+import { el } from '@ui/dom';
 import { checkDisplayName, NAME_MAX, saveDisplayName, type NameStorage } from './display-name';
 
 export interface DisplayNameControl {
@@ -20,9 +21,7 @@ function freeId(base: string): string {
 }
 
 export function createDisplayNameControl(storage: NameStorage | undefined, current: string, onSaved: (name: string) => void): DisplayNameControl {
-  const root = document.createElement('label');
-  root.className = 'display-name';
-  root.textContent = 'Your name ';
+  const root = el('label', 'display-name', 'Your name ');
   const input = document.createElement('input');
   input.type = 'text';
   const id = freeId('displayName');
@@ -31,8 +30,7 @@ export function createDisplayNameControl(storage: NameStorage | undefined, curre
   input.setAttribute('aria-describedby', `${id}Msg`);
   input.maxLength = NAME_MAX;
   input.value = current;
-  const msg = document.createElement('span');
-  msg.className = 'display-name-msg';
+  const msg = el('span', 'display-name-msg');
   msg.id = `${id}Msg`;
   msg.setAttribute('role', 'status');
   input.addEventListener('change', () => {
