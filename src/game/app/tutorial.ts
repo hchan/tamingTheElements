@@ -182,7 +182,7 @@ export function mountTutorial(container: HTMLElement): void {
     else battle?.remove();
     game = bar = registry = undefined;
     battle = newBattleNode(container);
-    if (!detectWebgl(flags.forceNoWebgl, () => document.createElement('canvas'))) {
+    if (!detectWebgl(flags.forceNoWebgl)) {
       showWebglError(battle);
       return;
     }

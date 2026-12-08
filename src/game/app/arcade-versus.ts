@@ -230,7 +230,7 @@ function listenEscapeAndTab(navigate: ArcadeVersusDeps['navigate'], getView: () 
 
 /** Fill `battle` with the Loading heading, or the WebGL error (false) when the browser has no WebGL. */
 function showLoadingOrWebglError(battle: HTMLElement, forceNoWebgl: boolean): boolean {
-  if (!detectWebgl(forceNoWebgl, () => document.createElement('canvas'))) {
+  if (!detectWebgl(forceNoWebgl)) {
     showWebglError(battle);
     return false;
   }

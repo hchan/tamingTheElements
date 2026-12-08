@@ -249,7 +249,7 @@ class TourController {
     battle.id = 'battle';
     this.show(battle);
     const mine = this.epoch;
-    if (!detectWebgl(this.deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
+    if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
       showWebglError(battle);
       return;
     }

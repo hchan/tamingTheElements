@@ -320,7 +320,7 @@ async function openReplay(ctx: ViewerCtx, candidate: ReplayFile): Promise<void> 
     status.textContent = `Replay is for simVersion ${String(replay.header.simVersion)}; this build is ${String(SIM_VERSION)}.`;
     return;
   }
-  if (!detectWebgl(deps.forceNoWebgl, () => document.createElement('canvas'))) {
+  if (!detectWebgl(deps.forceNoWebgl)) {
     showWebglError(root);
     return;
   }

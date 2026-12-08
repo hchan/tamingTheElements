@@ -144,7 +144,7 @@ export class AppFlow {
         node = mountNode;
         mountNode.id = 'cinematic';
         container.append(mountNode);
-        if (!detectWebgl(this.deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
+        if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
           showWebglError(mountNode);
           return;
         }
@@ -200,7 +200,7 @@ export class AppFlow {
         node = mountNode;
         mountNode.id = 'battle';
         container.append(mountNode);
-        if (!detectWebgl(this.deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
+        if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
           showWebglError(mountNode);
           return;
         }
