@@ -210,6 +210,7 @@ function drawDust(g: Gfx, glow: Gfx, p: HazardDraw, dust: NonNullable<ReturnType
 export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean): void {
   let parts: { g: Gfx; glow: Gfx } | undefined;
   let markers: HazardMarker[] = [];
+  let chipProbe: HazardMarker['chip'];
   let warnTotal = 1;
   let announcedKind = 0;
   let strikeTick = -1000;
@@ -243,7 +244,7 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
       .setOrigin(0.5, 0.5)
       .setDepth(CHIP_DEPTH);
     text.setVisible(label !== '');
-    if (label === '') { avoid(undefined); return; }
+    if (label === '') { chipProbe = undefined; avoid(undefined); return; }
     const v = arena.cameras.main.worldView;
     text.setText(label).setAlpha(Math.max(0.85, alpha));
     const cx = Math.min(v.x + v.width - text.width / 2 - 8, Math.max(v.x + text.width / 2 + 8, x + w / 2));
@@ -255,6 +256,7 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     const cyFree = chipClearY(cx, cy, text.displayWidth, text.displayHeight, boxes, v.y + CHIP_MIN_SCREEN_Y / zoom, v.y + v.height - 24);
     const cxFree = chipClearX(cx, cyFree, text.displayWidth, text.displayHeight, boxes, v.x + text.width / 2 + 8, v.x + v.width - text.width / 2 - 8);
     text.setPosition(cxFree, cyFree);
+    chipProbe = { rect: { x: cxFree - text.displayWidth / 2, y: cyFree - text.displayHeight / 2, w: text.displayWidth, h: text.displayHeight }, foes: boxes };
     avoid(chipAvoidRect(cxFree, cyFree, text.displayWidth, text.displayHeight, viewOfCamera(arena.cameras.main, avoidFrom), hudFrame(viewWidth(arena), avoidTo, viewHeight(arena)), avoidRect));
   };
 
@@ -302,7 +304,7 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     if (kind === 3 && warnLeft <= 0 && tick === strikeTick && !reduced) arena.cameras.main.shake(140, 0.004);
     // The rockfall chip rides the stage-edge band like TIDE and GUST (the clamp), so it never covers the ground marks.
     chip(warnLeft > 0 ? hazardLabel(kind, warnLeft) : '', x, kind === 3 ? -1e6 : y, w, alpha);
-    markers.push({ kind, phase: warnLeft > 0 ? 'warn' : 'active', x, y, w, h, dir, alpha, chevrons: drawn, label: warnLeft > 0 ? hazardLabel(kind, warnLeft) : '' });
+    markers.push({ kind, phase: warnLeft > 0 ? 'warn' : 'active', x, y, w, h, dir, alpha, chevrons: drawn, label: warnLeft > 0 ? hazardLabel(kind, warnLeft) : '', chip: chipProbe });
   };
 
   const off = (): void => {

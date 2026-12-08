@@ -36,7 +36,11 @@ export interface HazardMarker {
   readonly chevrons: number;
   /** The warning chip text this frame (e.g. `LAVA 2s`), '' once it strikes. */
   readonly label: string;
+  /** Test probe: the chip rectangle and the padded foe boxes it was kept clear of this frame (world px); absent without a chip. */
+  readonly chip?: { readonly rect: Rect; readonly foes: readonly Rect[] };
 }
+
+interface Rect { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 
 /** Warning outline alpha: firms from 0.35 to 0.8 as `warnLeft` runs down from `warnTotal`, blinking every 6 ticks unless `reduced`. */
 export function hazardWarnAlpha(warnLeft: number, warnTotal: number, tick: number, reduced: boolean): number {
