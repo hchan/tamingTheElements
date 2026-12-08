@@ -2,10 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { repoRoot as ROOT } from './helpers/repo-root';
 
 // Every tools/ci/*.ts with a CLI entry must be reachable: named in package.json, docs/**/*.md, .claude/** or another non-test tools/ file.
 // Read-only scan over tracked files; writes nothing.
-const ROOT = join(__dirname, '..', '..');
 const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n').filter(Boolean);
 
 const CLI_ENTRY = /Usage:|tsx tools\/ci\/|pathToFileURL\(process\.argv\[1\]|import\.meta\.url/;
