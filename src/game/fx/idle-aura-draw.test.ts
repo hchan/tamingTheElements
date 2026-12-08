@@ -87,8 +87,8 @@ describe('drawLines', () => {
     drawLines(st);
     expect(callsOf(back.calls, 'clear')).toHaveLength(2);
     expect(callsOf(front.calls, 'clear')).toHaveLength(2);
-    expect(st.backG).toBeDefined();
-    expect(st.frontG).toBeDefined();
+    expect(st.backG).toBe(back.gfx);
+    expect(st.frontG).toBe(front.gfx);
   });
   it('draws a glow and a core stroke per visible segment: arcs in front, cracks behind', () => {
     const { st, back, front } = makeState();
