@@ -1,9 +1,11 @@
 import type { Element } from '@core/index';
-import { CHARACTERS, CHARACTER_TEXT, TAG_COOLDOWN_TICKS } from '@core/index';
+import { CHARACTERS, CHARACTER_TEXT, TAG_COOLDOWN_TICKS, TICK_MS } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { clamp01 } from '../views/pose-math';
 import { elementGlyph } from './bars';
 import { PILL_BAR_H, PILL_W, tagPill } from './slim-hud';
+
+const TICKS_PER_SEC = 1000 / TICK_MS;
 
 /**
  * Pure rules of the Arcade tag-team view (FUN-DESIGN 2.6 and section 3, WP-arcade-tag-view): the words, timing and shapes
@@ -118,7 +120,7 @@ export const activeLabel = (sprite: string): string => `IN ${heroName(sprite)}`;
 export function tagReadout(left: number, partnerDown: boolean): { readonly label: string; readonly fill: number } {
   if (partnerDown) return { label: 'NO TAG', fill: 0 };
   if (left <= 0) return { label: 'TAG READY', fill: 1 };
-  return { label: `TAG ${(left / 50).toFixed(1)}s`, fill: Math.max(0, 1 - left / TAG_COOLDOWN_TICKS) };
+  return { label: `TAG ${(left / TICKS_PER_SEC).toFixed(1)}s`, fill: Math.max(0, 1 - left / TAG_COOLDOWN_TICKS) };
 }
 
 /**
