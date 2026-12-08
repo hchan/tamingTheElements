@@ -20,7 +20,7 @@ export const RTT_WINDOW = 5;
 export function medianRtt(samples: readonly number[]): number | undefined {
   if (samples.length === 0) return undefined;
   const s = [...samples].sort((a, b) => a - b);
-  return s[s.length >> 1];
+  return s[(s.length - 1) >> 1]; // lower middle: with 2 samples the faster one wins
 }
 
 /** Share of updates that stalled for a missing input: the cost a player feels (rollbacks are normal and not counted). */
