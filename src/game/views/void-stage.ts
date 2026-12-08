@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { TAU } from '../fx/tau';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { arcadeHeroScale, visualBox, type Box } from './hero-scale';
 import { glowAt, monolith, poly, voidHash, watcher, type Ctx2D } from './void-stage-paint';
@@ -185,7 +186,7 @@ function ensureTextures(scene: Phaser.Scene, w: number, h: number): boolean {
         const r = 26 + t * (c - 34);
         g.fillStyle = `rgba(255,255,255,${String(0.55 * (1 - t) + 0.05)})`;
         g.beginPath();
-        g.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, 2.4 - t * 1.4, 0, Math.PI * 2);
+        g.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, 2.4 - t * 1.4, 0, TAU);
         g.fill();
       }
     }
