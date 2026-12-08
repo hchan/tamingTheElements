@@ -44,7 +44,7 @@ vi.mock('./download', () => ({
 }));
 
 import { expectTabWraps } from '@ui/tab-wrap-kit';
-import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
+import { ARCADE_CHANGE_ID, ARCADE_REMATCH_ID, DOWNLOAD_REPLAY_ID } from '@ui/screens/arcade-versus-results';
 import { ARCADE_KEYS_HINT_ID, keysHint } from './arcade-keys-hint';
 import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
 import { arcadeVersusScreen, mountArcade, unmountArcade, type ArcadeVersusDeps } from './arcade-versus';
@@ -136,7 +136,7 @@ describe('arcade versus screen', () => {
     expect(host.querySelector('#arcadeResults h1')?.textContent).toBe('Victory!');
     expect(host.textContent).toContain('AI Hard');
     expect(host.textContent).toContain('Rounds 2-1');
-    expect(host.querySelector('#downloadReplay')).toBeNull();
+    expect(host.querySelector(`#${DOWNLOAD_REPLAY_ID}`)).toBeNull();
     await flush();
     expect(h.created[0]?.destroyed).toBe(true);
   });
@@ -180,14 +180,14 @@ describe('arcade versus screen', () => {
     // QA r120 N1: the team summary stays short so the buttons fit 720 px.
     expect(host.textContent).toContain('AI (');
     expect(host.textContent).not.toContain("The AI's team");
-    (host.querySelector('#downloadReplay') as HTMLElement).click();
+    (host.querySelector(`#${DOWNLOAD_REPLAY_ID}`) as HTMLElement).click();
     expect(h.downloads).toEqual([replay]);
     expect(document.activeElement?.id).toBe(ARCADE_REMATCH_ID);
     (host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
     await flush();
     expect(h.launches).toHaveLength(2);
     lastOpts().onResult(result({ outcome: 'win' }));
-    (host.querySelector('#arcadeChange') as HTMLElement).click();
+    (host.querySelector(`#${ARCADE_CHANGE_ID}`) as HTMLElement).click();
     expect(host.querySelector('#arcadePick')).not.toBeNull();
     expect(host.querySelector('#arcadeResults')).toBeNull();
   });
@@ -303,7 +303,7 @@ describe('arcade versus screen', () => {
     // The picker re-reads the remembered pick on "Change fighters" (happy-dom does not honour option.selected, so
     // the restored select values are covered by the e2e specs, not here).
     lastOpts().onResult(result());
-    (host.querySelector('#arcadeChange') as HTMLElement).click();
+    (host.querySelector(`#${ARCADE_CHANGE_ID}`) as HTMLElement).click();
     expect(host.querySelector('#arcadePick')).not.toBeNull();
   });
 
