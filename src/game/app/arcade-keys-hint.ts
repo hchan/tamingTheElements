@@ -3,9 +3,9 @@ import { controlsHint, P2_BINDINGS } from '../input/local-two';
 import { getBindings } from '../platform/input/bindings';
 
 /** How long the battle key hint stays before it fades out (the keys stay on the pause screen and Help). */
-export const KEYS_HINT_MS = 8000;
+const KEYS_HINT_MS = 8000;
 /** Shows the hint anyway when no FIGHT! banner ever ends (a round that starts mid-way); same as the first-run card's fallback. */
-export const KEYS_HINT_FALLBACK_MS = 7000;
+const KEYS_HINT_FALLBACK_MS = 7000;
 
 /**
  * Both players' keys as words, along the bottom-left of a local two-player battle, just above the action bar (the bar is 80 of

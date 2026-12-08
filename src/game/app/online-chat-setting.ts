@@ -4,7 +4,7 @@ import type { OnlineChat } from './online-chat';
 
 export type ChatMode = 'everyone' | 'emotes' | 'off';
 
-export const CHAT_MODE_LABELS: Readonly<Record<ChatMode, string>> = {
+const CHAT_MODE_LABELS: Readonly<Record<ChatMode, string>> = {
   everyone: 'Everyone',
   emotes: 'Emotes only',
   off: 'Off',
