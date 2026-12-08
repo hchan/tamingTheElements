@@ -132,16 +132,26 @@ export class AppFlow {
 
   /** Legacy order: the intro chain plays first and the new save is written when it ends or is skipped. */
   private newGameScreen(): Screen {
-    return this.cinematicScreen(() => {
+    return this.cinematicScreen((life, node) => {
       const meta = seedSfc32(this.deps.now() >>> 0, 'meta');
-      void this.deps.store.save(newGame(meta, { now: this.deps.now })).then(() => {
-        this.deps.navigate('garrison');
-      });
+      const fail = (message: string): void => {
+        if (!life.disposed) showErrorScreen(node, 'Could not start a new game', message);
+      };
+      this.deps.store
+        .save(newGame(meta, { now: this.deps.now }))
+        .then((r) => {
+          if (life.disposed) return;
+          if (r.ok) this.deps.navigate('garrison');
+          else fail(describeError(r.error));
+        })
+        .catch((e: unknown) => {
+          fail(e instanceof Error ? e.message : String(e));
+        });
     });
   }
 
   /** Plays the story chain in a Phaser game that lives only as long as the screen; `onEnd` runs once. */
-  private cinematicScreen(onEnd: () => void): Screen {
+  private cinematicScreen(onEnd: (life: { disposed: boolean }, node: HTMLElement) => void): Screen {
     let node: HTMLElement | undefined;
     let game: GameHandle | undefined;
     const life = { disposed: false };
@@ -168,7 +178,7 @@ export class AppFlow {
               onEnd: () => {
                 if (ended || life.disposed) return;
                 ended = true;
-                onEnd();
+                onEnd(life, mountNode);
               },
             });
           })
