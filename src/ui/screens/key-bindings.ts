@@ -66,9 +66,13 @@ export const NOT_SAVED_NOTE = ' Not saved: it applies this session only.';
 /** True when the bindings were written; false when storage failed (they still apply this session). */
 async function persist(store: SaveStore | undefined, bindings: Bindings): Promise<boolean> {
   if (store) {
-    const r = await store.load();
-    if (!r.ok) return false;
-    return (await store.save(saveWithBindings(r.value, bindings))).ok;
+    try {
+      const r = await store.load();
+      if (!r.ok) return false;
+      return (await store.save(saveWithBindings(r.value, bindings))).ok;
+    } catch {
+      return false;
+    }
   }
   try {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(saveWithBindings(readLocal(), bindings)));
