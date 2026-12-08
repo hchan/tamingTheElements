@@ -205,40 +205,40 @@ describe('isAgingRow', () => {
     const host = lobbyStep(opened, { t: 'frame', nowMs: 5, bytes: created }, cfg).state;
     expect(host.hosted?.private).toBe(false);
   });
+});
 
-  describe('leave while the open is still unanswered', () => {
-    const frame = (s: LobbyState, bytes: Uint8Array): LobbyState => lobbyStep(s, { t: 'frame', nowMs: 5, bytes }, cfg).state;
-    const created = (code: string): Uint8Array => Uint8Array.of(0x21, ...Array.from(code, (c) => c.charCodeAt(0)), 0x01, 0x2c);
-    const hostEv: LobbyEvent = { t: 'host', nowMs: 1, name: 'duel', element: 1, pingHint: 2 };
-    const opening = (): LobbyState => {
-      let s = frame(initialLobbyState(), welcome(PROTOCOL_VERSION, 3));
-      s = lobbyStep(s, hostEv, cfg).state;
-      expect(s.opening).toBe(true);
-      return lobbyStep(s, { t: 'leave', nowMs: 2 }, cfg).state;
-    };
+describe('stale room-created after cancel', () => {
+  const frame = (s: LobbyState, bytes: Uint8Array): LobbyState => lobbyStep(s, { t: 'frame', nowMs: 5, bytes }, cfg).state;
+  const created = (code: string): Uint8Array => Uint8Array.of(0x21, ...Array.from(code, (c) => c.charCodeAt(0)), 0x01, 0x2c);
+  const hostEv: LobbyEvent = { t: 'host', nowMs: 1, name: 'duel', element: 1, pingHint: 2 };
+  const opening = (): LobbyState => {
+    let s = frame(initialLobbyState(), welcome(PROTOCOL_VERSION, 3));
+    s = lobbyStep(s, hostEv, cfg).state;
+    expect(s.opening).toBe(true);
+    return lobbyStep(s, { t: 'leave', nowMs: 2 }, cfg).state;
+  };
 
-    it('ignores the late ROOM_CREATED of an open I cancelled', () => {
-      const s = frame(opening(), created('ABC234'));
-      expect(s.hosted).toBeUndefined();
-      expect(s.opening).toBe(false);
-      expect(s.staleCreates).toBe(0);
-    });
+  it('ignores the late ROOM_CREATED of an open I cancelled', () => {
+    const s = frame(opening(), created('ABC234'));
+    expect(s.hosted).toBeUndefined();
+    expect(s.opening).toBe(false);
+    expect(s.staleCreates).toBe(0);
+  });
 
-    it('takes the second CREATED, not the stale one, after hosting again', () => {
-      let s = lobbyStep(opening(), hostEv, cfg).state;
-      s = frame(s, created('AAA222'));
-      expect(s.hosted).toBeUndefined();
-      expect(s.opening).toBe(true);
-      s = frame(s, created('BBB333'));
-      expect(s.hosted?.code).toBe('BBB333');
-    });
+  it('takes the second CREATED, not the stale one, after hosting again', () => {
+    let s = lobbyStep(opening(), hostEv, cfg).state;
+    s = frame(s, created('AAA222'));
+    expect(s.hosted).toBeUndefined();
+    expect(s.opening).toBe(true);
+    s = frame(s, created('BBB333'));
+    expect(s.hosted?.code).toBe('BBB333');
+  });
 
-    it('a stale ERROR 8 does not clear the new open', () => {
-      let s = lobbyStep(opening(), hostEv, cfg).state;
-      s = frame(s, encodeFrame({ t: 'error', code: 8, retryAfterSec: 0, detail: 0 }));
-      expect(s.opening).toBe(true);
-      expect(s.issue).toBeUndefined();
-      expect(s.staleCreates).toBe(0);
-    });
+  it('a stale ERROR 8 does not clear the new open', () => {
+    let s = lobbyStep(opening(), hostEv, cfg).state;
+    s = frame(s, encodeFrame({ t: 'error', code: 8, retryAfterSec: 0, detail: 0 }));
+    expect(s.opening).toBe(true);
+    expect(s.issue).toBeUndefined();
+    expect(s.staleCreates).toBe(0);
   });
 });
