@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 source: scout-c4-refill5 unread files
 ---
