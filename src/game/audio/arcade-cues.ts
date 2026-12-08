@@ -168,7 +168,7 @@ export const PITCH_VARY = [1, 1.04, 0.97, 1.02, 0.95, 1.05, 0.98, 1.03, 0.96, 1.
 export const comboPitch = (hits: number): number => 2 ** (Math.min(Math.max(hits - 2, 0), 12) / 12);
 
 /** Pitch of the match stinger after a loss or draw. */
-export const LOSS_PITCH = 0.75;
+const LOSS_PITCH = 0.75;
 
 /** The player's team (index 0, as `winner === 0` above); only its elemental reload chimes. */
 export const READY_TEAM = 0;

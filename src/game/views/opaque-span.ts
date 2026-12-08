@@ -5,7 +5,7 @@
  */
 
 /** customData key holding `[x0, x1]` in frame px: the first and one past the last column that has an opaque texel. */
-export const FRAME_OPAQUE_KEY = 'tteOpaqueX';
+const FRAME_OPAQUE_KEY = 'tteOpaqueX';
 /** A texel counts as opaque from this alpha (0-255), so a faint glow halo does not hold a hero off the wall. */
 export const OPAQUE_ALPHA_MIN = 32;
 
