@@ -7,13 +7,18 @@ import {
   type StorageAdapter,
 } from './save-store';
 
-/** Browser localStorage as an adapter, or undefined when unavailable (e.g. blocked by privacy settings). */
-export function browserStorage(): StorageAdapter | undefined {
+/** globalThis.localStorage, or undefined when reading it throws (blocked storage, private mode). The one copy of this guard. */
+export function safeLocalStorage(): Storage | undefined {
   try {
     return globalThis.localStorage;
   } catch {
     return undefined;
   }
+}
+
+/** Browser localStorage as an adapter, or undefined when unavailable (e.g. blocked by privacy settings). */
+export function browserStorage(): StorageAdapter | undefined {
+  return safeLocalStorage();
 }
 
 function message(e: unknown): string {

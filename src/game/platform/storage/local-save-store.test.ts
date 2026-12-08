@@ -1,7 +1,7 @@
 import v0Fixture from '@fixtures/legacy/saves/v0-ch3.json';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BACKUP_KEY, SAVE_KEY, createMemoryStorage } from './save-store';
-import { browserStorage, createLocalSaveStore } from './local-save-store';
+import { browserStorage, createLocalSaveStore, safeLocalStorage } from './local-save-store';
 
 const v0 = JSON.stringify(v0Fixture);
 
@@ -100,5 +100,28 @@ describe('browserStorage', () => {
       configurable: true,
     });
     expect(browserStorage()).toBeUndefined();
+  });
+});
+
+describe('safeLocalStorage', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  afterEach(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else delete (globalThis as Record<string, unknown>).localStorage;
+  });
+
+  it('returns localStorage when readable', () => {
+    Object.defineProperty(globalThis, 'localStorage', { value: createMemoryStorage(), configurable: true, writable: true });
+    expect(safeLocalStorage()).toBe(globalThis.localStorage);
+  });
+
+  it('is undefined when the getter throws', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      get: () => {
+        throw new Error('SecurityError');
+      },
+      configurable: true,
+    });
+    expect(safeLocalStorage()).toBeUndefined();
   });
 });
