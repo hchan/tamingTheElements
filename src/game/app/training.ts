@@ -58,6 +58,45 @@ const phaserRunner: TrainingRunner = (host) => {
   };
 };
 
+/** The read-only "Keys held" group: the container and the `output` its text is written to. */
+function buildKeysDisplay(): { display: HTMLElement; keys: HTMLElement } {
+  const display = el('div', 'trainingInput');
+  display.id = 'trainingInput';
+  display.setAttribute('role', 'group');
+  display.setAttribute('aria-label', 'Input display');
+  const keys = el('output', 'trainingInputKeys', '·');
+  keys.id = 'trainingInputKeys';
+  keys.dataset['empty'] = 'true';
+  display.append(el('div', 'trainingInputTitle', 'Keys held'), keys);
+  return { display, keys };
+}
+
+type SceneHook = NonNullable<ArenaLaunch['arcadeView']>;
+
+/** View-only: the panel's Hitboxes toggle, and the frame data of the last moves cast (polled per frame). */
+function attachViewProbes(
+  arena: Parameters<SceneHook>[0],
+  view: Parameters<SceneHook>[1],
+  alpha: Parameters<SceneHook>[2],
+  panel: ReturnType<typeof trainingPanel>,
+  isDisposed: () => boolean,
+): void {
+  const casts = new LastCastTracker();
+  const foeCasts = new LastCastTracker(1);
+  const combos = new ComboTracker();
+  void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
+    if (!isDisposed()) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
+  });
+  arena.events.on('update', () => {
+    const fd = casts.poll(view);
+    if (fd) panel.setFrameData(fd, 0);
+    const foeFd = foeCasts.poll(view);
+    if (foeFd) panel.setFrameData(foeFd, 1);
+    const combo = combos.poll(view);
+    if (combo) panel.setCombo(combo);
+  });
+}
+
 export function createTrainingPage(
   doc: Document = document,
   runner?: TrainingRunner,
@@ -100,14 +139,7 @@ export function createTrainingPage(
   const arena = el('div', 'trainingArena');
   arena.id = 'trainingArena';
 
-  const display = el('div', 'trainingInput');
-  display.id = 'trainingInput';
-  display.setAttribute('role', 'group');
-  display.setAttribute('aria-label', 'Input display');
-  const keys = el('output', 'trainingInputKeys', '·');
-  keys.id = 'trainingInputKeys';
-  keys.dataset['empty'] = 'true';
-  display.append(el('div', 'trainingInputTitle', 'Keys held'), keys);
+  const { display, keys } = buildKeysDisplay();
 
   // Recent-commands history of your fighter (left) beside the dummy (right, idle), sampled at the sim's 50 Hz.
   const history = createInputDisplay();
@@ -150,21 +182,7 @@ export function createTrainingPage(
     void import('./training-setup').then(({ trainingSession }) => {
       if (disposed) return;
       session = trainingSession(match.run, seed, undefined, (arena, view, alpha) => {
-        // View-only: the panel's Hitboxes toggle, and the frame data of the last move the player cast (polled per frame).
-        const casts = new LastCastTracker();
-        const foeCasts = new LastCastTracker(1);
-        const combos = new ComboTracker();
-        void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
-          if (!disposed) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
-        });
-        arena.events.on('update', () => {
-          const fd = casts.poll(view);
-          if (fd) panel.setFrameData(fd, 0);
-          const foeFd = foeCasts.poll(view);
-          if (foeFd) panel.setFrameData(foeFd, 1);
-          const combo = combos.poll(view);
-          if (combo) panel.setCombo(combo);
-        });
+        attachViewProbes(arena, view, alpha, panel, () => disposed);
       });
       // Hand over what the panel chose while the session was loading.
       clips.flush();
