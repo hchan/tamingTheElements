@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { HUD_FONT } from './hud-ctx';
 
 /**
  * One look for the in-fight call-outs (damage numbers, the hit counter, TAG!, CHARGE! and the other pops): a desaturated
@@ -15,7 +16,6 @@ interface CombatLook {
   readonly glowBlur: number;
 }
 
-const COMBAT_FONT = 'Georgia, "Times New Roman", serif';
 const COMBAT_OUTLINE = '#0a0806';
 
 export const COMBAT_LOOKS: Readonly<Record<CombatTone, CombatLook>> = {
@@ -42,7 +42,7 @@ export function isMutedLight(color: string): boolean {
 export function styleCombatText(t: Phaser.GameObjects.Text, tone: CombatTone, tint?: string): Phaser.GameObjects.Text {
   const l = COMBAT_LOOKS[tone];
   return t
-    .setFontFamily(COMBAT_FONT)
+    .setFontFamily(HUD_FONT)
     .setColor(tint ?? l.color)
     .setStroke(COMBAT_OUTLINE, l.outline)
     .setShadow(0, 0, l.glow, l.glowBlur, false, true);
