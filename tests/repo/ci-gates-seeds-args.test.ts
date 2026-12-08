@@ -1,6 +1,5 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { main as abilityMain } from '../../tools/ci/ability-usage-gates';
 import { main as funMain } from '../../tools/ci/fun-gates';
@@ -17,7 +16,7 @@ describe('CI gate scripts parse --seeds / --seed strictly', () => {
   let dir = '';
   let errors: string[] = [];
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'gates-seeds-'));
+    dir = mkdtempSync(join(resolve('.scratch'), 'gates-seeds-'));
     errors = [];
     vi.spyOn(console, 'error').mockImplementation((m: unknown) => void errors.push(String(m)));
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
