@@ -90,12 +90,15 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
   };
 }
 
+/** DOM id of the "Show open games" button. */
+export const LOBBY_SHOW_ID = 'lobbyShow';
+
 /** The "Show open games" ask: no socket opens until the player presses it (lobby-10c). */
 export function showListButton(onClick: () => void): HTMLElement {
   const ask = el('div');
   const btn = el('button', 'menuButton onlineBig onlineQuiet', 'Show open games');
   btn.type = 'button';
-  btn.id = 'lobbyShow';
+  btn.id = LOBBY_SHOW_ID;
   btn.addEventListener('click', onClick);
   ask.append(btn);
   return ask;
