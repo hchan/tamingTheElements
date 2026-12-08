@@ -73,7 +73,18 @@ const PAD_WORDS: Readonly<Record<number, string>> = {
 };
 const padWords = (i: number): string => PAD_WORDS[i] ?? padButtonLabel(i);
 
-/** Help action to the Settings pad row that drives it (Snag shares its button with Trap, Tag 2 with Dash, as in Settings). */
+/**
+ * Snag and Trap share one button, and Tag 2 and Dash share another, on purpose: each pair is one pad button that does
+ * one job in a one-hero match and the other with a partner (ROW_CMDS in src/game/input/gamepad.ts). Help says so.
+ */
+export const PAD_SHARED_NOTES: Readonly<Record<string, string>> = {
+  'Snag (some heroes)': 'with a partner this button is Trap',
+  Trap: 'the same button as Snag; Snag is for one-hero matches',
+  Dash: 'the same button as Tag 2; Tag 2 is for one-hero matches',
+  'Tag 2': 'with a partner this button is Dash',
+};
+
+/** Help action to the Settings pad row that drives it. */
 const PAD_HELP_ROWS: readonly (readonly [string, string])[] = [
   ['Attack', 'primary'],
   ['Second attack', 'secondary'],
@@ -99,7 +110,10 @@ export function gamepadRows(o: PadOverrides = getPadOverrides()): readonly Contr
   const move = moved ? `Left stick or ${dirs.map(padButtonLabel).join(', ')}` : 'Left stick or d-pad';
   return [
     { action: 'Move', keys: move },
-    ...PAD_HELP_ROWS.map(([action, id]) => ({ action, keys: padWords(padButtonFor(o, id)) })),
+    ...PAD_HELP_ROWS.map(([action, id]) => ({
+      action,
+      keys: padWords(padButtonFor(o, id)) + (PAD_SHARED_NOTES[action] !== undefined ? ` (${PAD_SHARED_NOTES[action]})` : ''),
+    })),
   ];
 }
 
