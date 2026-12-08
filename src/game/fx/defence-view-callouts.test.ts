@@ -64,7 +64,7 @@ describe('defence view: call-outs stay clear of the white pops', () => {
     m.reg.set(POP_RECTS_KEY, [{ x: 180, y: 110, w: 120, h: 60 }]);
     parry(m);
     const t = m.made.find((o) => o.kind === 'text' && o.text === PARRY_WORD);
-    expect(t).toBeDefined();
+    expect(t).toMatchObject({ kind: 'text', text: PARRY_WORD });
     expect(Math.abs((t?.x ?? 0) - 240)).toBeLessThanOrEqual(120);
     expect(t?.x ?? 0).toBeGreaterThanOrEqual(16 + 60);
   });
