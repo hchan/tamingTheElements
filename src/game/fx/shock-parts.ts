@@ -2,11 +2,7 @@ import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, resolutionOf } from '../boot/viewport';
 import type { ChromaticSplit } from './chromatic-filter-impl';
-import { KO_SPLIT_MS, KO_WASH_MS, POP_MS, POP_POOL, popMerges, popNear, popStaggerY, SUPER_NUMBER_COLOR, SUPER_NUMBER_POOL, koSplitAmount, koWashStrength, popFrame, ringFrame, superFlashAlpha, superNumberFrame, superNumberSize } from './hit-feel';
-
-/** A gold number landing within this many ms and px of a live one merges into it (one number per spot, r19). */
-const SUPER_NUMBER_MERGE_MS = 600;
-const SUPER_NUMBER_MERGE_PX = 140;
+import { KO_SPLIT_MS, KO_WASH_MS, POP_MS, POP_POOL, popMerges, popNear, popStaggerY, SUPER_NUMBER_COLOR, SUPER_NUMBER_MERGE_MS, SUPER_NUMBER_MERGE_PX, SUPER_NUMBER_POOL, koSplitAmount, koWashStrength, popFrame, ringFrame, superFlashAlpha, superNumberFrame, superNumberSize } from './hit-feel';
 
 /** Pieces of the shock layer (shock-view.ts): pooled item types, per-frame steppers and the number/pop spawn helpers. */
 
