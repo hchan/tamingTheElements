@@ -5,6 +5,7 @@ import { HELP_LINKS } from '@ui/screens/help';
 import { resolveRoute, routeTitle } from '@ui/router';
 import { heldInput } from './training-input-model';
 import { mountTraining, unmountTraining } from './training';
+import { TRAINING_PANEL_ID } from './training-panel-view';
 
 const key = (type: 'keydown' | 'keyup', code: string): void => {
   document.dispatchEvent(new KeyboardEvent(type, { code }));
@@ -37,7 +38,7 @@ describe('training page', () => {
 
   it('mounts the panel and a live input display, and unmounts cleanly', () => {
     mountTraining(document.body);
-    expect(document.querySelectorAll('#trainingPanel button')).toHaveLength(7);
+    expect(document.querySelectorAll(`#${TRAINING_PANEL_ID} button`)).toHaveLength(7);
     const out = document.getElementById('trainingInputKeys') as HTMLElement;
     expect(out.textContent).toBe('·');
     key('keydown', 'ArrowRight');
@@ -49,6 +50,6 @@ describe('training page', () => {
     unmountTraining();
     key('keydown', 'KeyE');
     expect(out.textContent).toBe('·');
-    expect(document.getElementById('trainingPanel')).toBeNull();
+    expect(document.getElementById(TRAINING_PANEL_ID)).toBeNull();
   });
 });
