@@ -1,9 +1,9 @@
 import { clamp01 } from '../views/pose-math';
 import type { Element, RenderView } from '@core/index';
-import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, StatusId, TICK_MS, TRAP_PUDDLE_LINGER_TICKS, WEATHER_ELEMENTS, WEATHER_TICKS } from '@core/index';
+import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, StatusId, TRAP_PUDDLE_LINGER_TICKS, WEATHER_ELEMENTS, WEATHER_TICKS } from '@core/index';
 import { buffColor, elapsedFraction, HOSTILE_STATUS } from './buffs';
 import { mainBar } from './bars';
-import { stunWord } from './stun-secs';
+import { ceilSecs, stunWord } from './stun-secs';
 import { CC_DR_RESET_TICKS, type CcDrState } from './cc-dr-tracker';
 
 /**
@@ -14,7 +14,7 @@ import { CC_DR_RESET_TICKS, type CcDrState } from './cc-dr-tracker';
  */
 
 /** Sim ticks per second (docs/DETERMINISM.md: a fixed 50 Hz step). */
-export const TICKS_PER_SEC = 1000 / TICK_MS;
+export { TICKS_PER_SEC } from './stun-secs';
 export const CHIP_W = 96;
 const CHIP_H = 16;
 export const CHIP_GAP = 3;
@@ -142,7 +142,7 @@ export const WEATHER_WORD: readonly string[] = ['SUN', 'RAIN', 'SAND', 'GALE', '
 
 /** Seconds left for `ticks` game ticks, rounded up so a running effect never shows 0s. */
 export function secsLeft(ticks: number): number {
-  return Math.max(0, Math.ceil(ticks / TICKS_PER_SEC));
+  return ceilSecs(ticks);
 }
 
 /** The chip text: `▲ ADREN 12s` for a buff, `▼ SLOW 3s` for a debuff, no time for a state without one. */

@@ -1,5 +1,6 @@
 // The Chat setting of the online screen: Everyone / Emotes only / Off, applied through OnlineChat.setPrefs.
 import type { ChatPrefs } from '../net/ws/chat-prefs';
+import { el } from '@ui/dom';
 import type { OnlineChat } from './online-chat';
 
 export type ChatMode = 'everyone' | 'emotes' | 'off';
@@ -20,18 +21,15 @@ export const prefsForMode = (p: ChatPrefs, m: ChatMode): ChatPrefs => ({
 
 /** A labelled select row (existing settingsOption class) bound to the chat prefs. */
 export function createChatSetting(chat: OnlineChat): HTMLElement {
-  const row = document.createElement('div');
-  row.className = 'settingsOption';
+  const row = el('div', 'settingsOption');
   row.id = 'quickChatSetting';
-  const lab = document.createElement('label');
-  lab.textContent = 'Chat';
-  const sel = document.createElement('select');
+  const lab = el('label', undefined, 'Chat');
+  const sel = el('select');
   sel.id = 'quickChatMode';
   lab.htmlFor = sel.id;
   for (const m of Object.keys(CHAT_MODE_LABELS) as ChatMode[]) {
-    const o = document.createElement('option');
+    const o = el('option', undefined, CHAT_MODE_LABELS[m]);
     o.value = m;
-    o.textContent = CHAT_MODE_LABELS[m];
     sel.append(o);
   }
   sel.value = chatModeOf(chat.prefs());
