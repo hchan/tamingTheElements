@@ -43,7 +43,7 @@ describe('main menu in the DOM', () => {
     const { host: h } = mount({ load: () => null, navigate: () => undefined });
     const buttons = [...h.querySelectorAll<HTMLButtonElement>('li button')];
     for (const b of buttons) {
-      expect(b.dataset.sub).toBeTruthy();
+      expect(b.dataset.sub).toBe(MENU_ITEMS.find((m) => m.label === b.textContent)?.sub);
       expect(b.getAttribute('aria-label')).toBe(b.textContent);
       const id = b.getAttribute('aria-describedby') ?? '';
       expect(h.querySelector(`#${id}`)?.textContent).toBe(b.dataset.sub);

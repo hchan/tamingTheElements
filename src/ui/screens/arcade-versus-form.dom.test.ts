@@ -53,7 +53,7 @@ describe('arcadePickView (DOM)', () => {
     const mode = sel('arcadeMode').closest('.vsControl') as HTMLElement;
     const opts = document.getElementById('arcadeOptsRow') as HTMLElement;
     const roster = document.querySelector('.rosterPick') as HTMLElement;
-    expect(mode.compareDocumentPosition(roster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mode.compareDocumentPosition(roster) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect([...opts.querySelectorAll('select')].map((s) => s.id)).toEqual(['arcadeSize', 'arcadeLevel', 'arcadeHandicap', 'arcadeStage']);
     expect(opts.contains(mode)).toBe(false);
     // One grid holds all four rows (Who plays first), so CSS can align them as two columns with one label width.

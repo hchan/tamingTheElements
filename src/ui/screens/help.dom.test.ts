@@ -292,7 +292,7 @@ describe('helpScreen (DOM)', () => {
     document.body.append(root);
     helpScreen().mount(root);
     const sky = [...root.querySelectorAll('.helpSteps li')].find((li) => /^Sky\./.test(li.textContent));
-    expect(sky).toBeDefined();
+    expect(sky?.textContent).toMatch(/^Sky\./);
     expect(sky?.textContent).toContain('SKY badge');
     expect(sky?.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
