@@ -172,6 +172,14 @@ describe('keyBindingsScreen (DOM)', () => {
     expect(press('KeyG').defaultPrevented).toBe(false);
   });
 
+  it('Tab out of capture keeps focus on the rebuilt button', () => {
+    screen = keyBindingsScreen();
+    screen.mount(root);
+    btn('bind-dash-0').click();
+    press('Tab');
+    expect(document.activeElement?.id).toBe('bind-dash-0');
+  });
+
   it('Backspace clears an alternate key but not a primary one', () => {
     setBindings({ ...DEFAULT_BINDINGS, dash: ['KeyE', 'KeyF'] });
     localStorage.setItem(
