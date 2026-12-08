@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { PULL_TENDRIL_START_PX } from '../views/fx-draw-tweaks';
 import { hash01, paintEmbers, toPts } from './grim-fx';
+import { clamp01 } from '../views/pose-math';
 
 /**
  * Cast FX for three roster24 slots that drew almost nothing, view only (no sim event: the view reads a rise of the action-bar
@@ -48,7 +49,7 @@ export function bellPulse(x: number, y: number, age: number, reduced: boolean): 
   const t = reduced ? 0.5 : age / BELL_TICKS;
   const rings: { r: number; a: number }[] = [];
   for (let k = 0; k < 3; k++) {
-    const u = Math.min(1, Math.max(0, t * 1.5 - k * 0.22));
+    const u = clamp01(t * 1.5 - k * 0.22);
     if (u > 0) rings.push({ r: 14 + u * 96, a: (1 - u) * (1 - k * 0.2) });
   }
   const motes: Mote[] = [];
