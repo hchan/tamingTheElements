@@ -1,4 +1,5 @@
 import { StatusId } from '@core/index';
+import { clamp01 } from '../views/pose-math';
 
 /**
  * Buff auras and the heal pop (ideas/done/ability-graphics-audit-defects): Rock Armour, Adrenaline and Fire Dance had no
@@ -72,7 +73,7 @@ export function auraPolys(a: AuraKind, b: AuraBox, age: number, reduced: boolean
 export const POP_TICKS = 60;
 /** Pop height gained and alpha left after `age` view ticks (reduced motion: no rise, still fades out). */
 export function popLook(age: number, reduced: boolean): { dy: number; alpha: number } {
-  const k = Math.min(1, Math.max(0, age / POP_TICKS));
+  const k = clamp01(age / POP_TICKS);
   return { dy: reduced ? 0 : -34 * k, alpha: k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4 };
 }
 
