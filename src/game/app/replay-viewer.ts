@@ -251,97 +251,122 @@ function wireCopyText(
 }
 
 
+interface ViewerCtx {
+  readonly deps: ViewerDeps;
+  readonly root: HTMLElement;
+  readonly status: HTMLElement;
+  readonly progress: HTMLElement;
+  readonly controls: { current: PlaybackControls | undefined };
+  readonly inputs: { current: InputDisplay | undefined };
+  readonly view: { showInputs: boolean };
+  readonly current: { replay: ReplayFile | undefined };
+  readonly life: { disposed: boolean; generation: number };
+  readonly session: { game: GameHandle | undefined; host: HTMLElement | undefined };
+}
+
+/** Lazily creates the input display (its own chunk); false when the screen was disposed meanwhile. */
+async function ensureInputDisplay(ctx: ViewerCtx): Promise<boolean> {
+  if (ctx.inputs.current) return true;
+  const { createInputDisplay } = await import('./input-display');
+  if (ctx.life.disposed) return false;
+  ctx.inputs.current ??= createInputDisplay();
+  ctx.inputs.current.setVisible(ctx.view.showInputs);
+  ctx.root.prepend(ctx.inputs.current.root);
+  return true;
+}
+
+function playbackOptions(ctx: ViewerCtx, replay: ReplayFile): { replay: ReplayFile; onStatus: (s: PlaybackStatus) => void; attach: (c: PlaybackControls) => void } {
+  const { status, progress, inputs, controls } = ctx;
+  return {
+    replay,
+    onStatus: (s) => {
+      progress.textContent = describeStatus(s);
+      inputs.current?.update(s.tick);
+      const text = describeAnnouncement(s);
+      if (status.textContent !== text) status.textContent = text;
+      status.dataset['state'] = s.state;
+    },
+    attach: (c) => {
+      controls.current = c;
+    },
+  };
+}
+
+async function openReplay(ctx: ViewerCtx, candidate: ReplayFile): Promise<void> {
+  const { root, status, life, session, deps } = ctx;
+  const { validateReplay, setupFromHeader } = await import('@core/lazy-index');
+  const checked = validateReplay(candidate);
+  if (!checked.ok) {
+    status.textContent = checked.message;
+    return;
+  }
+  const replay = checked.value;
+  ctx.current.replay = replay;
+  if (!(await ensureInputDisplay(ctx))) return;
+  ctx.inputs.current?.setInputs(Array.isArray(replay.inputs) ? replay.inputs : undefined);
+  const mine = ++life.generation;
+  const stale = (): boolean => life.disposed || mine !== life.generation;
+  ctx.controls.current = undefined;
+  destroyGame(session.game, session.host);
+  session.game = undefined;
+  session.host = undefined;
+  await teardown.settled;
+  if (stale()) return;
+  if (replay.header.simVersion !== SIM_VERSION) {
+    status.textContent = `Replay is for simVersion ${String(replay.header.simVersion)}; this build is ${String(SIM_VERSION)}.`;
+    return;
+  }
+  if (!detectWebgl(deps.forceNoWebgl, () => document.createElement('canvas'))) {
+    showWebglError(root);
+    return;
+  }
+  const { createGame } = await import('../boot/phaser-config');
+  if (stale()) return;
+  const mountPoint = el('div');
+  mountPoint.id = 'game';
+  root.prepend(mountPoint);
+  session.host = mountPoint;
+  session.game = createGame(mountPoint, { setup: setupFromHeader(replay.header), playback: playbackOptions(ctx, replay) });
+}
+
+function openInitial(ctx: ViewerCtx, open: Open): void {
+  const first = ctx.deps.initial?.();
+  if (first) {
+    void open(first);
+    return;
+  }
+  const linked = readShareLink(ctx.deps.hash?.() ?? location.hash);
+  if (linked && !linked.ok) ctx.status.textContent = linked.message;
+  else if (linked) loadJson(linked.json, ctx.status, open);
+}
+
 /** Loads a replay file (or a recent playtest) and plays it in the Arena, verifying the recorded hashes. */
 export function replayViewerScreen(deps: ViewerDeps): Screen {
   let node: HTMLElement | undefined;
-  let game: GameHandle | undefined;
-  let host: HTMLElement | undefined;
   const life = { disposed: false, generation: 0 };
+  const session: ViewerCtx['session'] = { game: undefined, host: undefined };
 
   return {
     mount: (container) => {
       const root = el('div');
       node = root;
       root.id = 'replayViewer';
-      const controls: { current: PlaybackControls | undefined } = { current: undefined };
-      const inputs: { current: InputDisplay | undefined } = { current: undefined };
+      const controls: ViewerCtx['controls'] = { current: undefined };
+      const inputs: ViewerCtx['inputs'] = { current: undefined };
       const view = { showInputs: true };
       const { bar, input, status, progress } = buildBar(controls, inputs, view);
       root.append(bar);
       container.append(root);
-      const current: { replay: ReplayFile | undefined } = { replay: undefined };
+      const current: ViewerCtx['current'] = { replay: undefined };
       const shareParts = buildShare();
       bar.after(shareParts.share);
-
-
-      const open = async (candidate: ReplayFile): Promise<void> => {
-        const { validateReplay, setupFromHeader } = await import('@core/lazy-index');
-        const checked = validateReplay(candidate);
-        if (!checked.ok) {
-          status.textContent = checked.message;
-          return;
-        }
-        const replay = checked.value;
-        current.replay = replay;
-        if (!inputs.current) {
-          const { createInputDisplay } = await import('./input-display');
-          if (life.disposed) return;
-          inputs.current ??= createInputDisplay();
-          inputs.current.setVisible(view.showInputs);
-          root.prepend(inputs.current.root);
-        }
-        inputs.current.setInputs(Array.isArray(replay.inputs) ? replay.inputs : undefined);
-        const mine = ++life.generation;
-        const stale = (): boolean => life.disposed || mine !== life.generation;
-        controls.current = undefined;
-        destroyGame(game, host);
-        game = undefined;
-        host = undefined;
-        await teardown.settled;
-        if (stale()) return;
-        if (replay.header.simVersion !== SIM_VERSION) {
-          status.textContent = `Replay is for simVersion ${String(replay.header.simVersion)}; this build is ${String(SIM_VERSION)}.`;
-          return;
-        }
-        if (!detectWebgl(deps.forceNoWebgl, () => document.createElement('canvas'))) {
-          showWebglError(root);
-          return;
-        }
-        const { createGame } = await import('../boot/phaser-config');
-        if (stale()) return;
-        const mountPoint = el('div');
-        mountPoint.id = 'game';
-        root.prepend(mountPoint);
-        host = mountPoint;
-        game = createGame(mountPoint, {
-          setup: setupFromHeader(replay.header),
-          playback: {
-            replay,
-            onStatus: (s) => {
-              progress.textContent = describeStatus(s);
-              inputs.current?.update(s.tick);
-              const text = describeAnnouncement(s);
-              if (status.textContent !== text) status.textContent = text;
-              status.dataset['state'] = s.state;
-            },
-            attach: (c) => {
-              controls.current = c;
-            },
-          },
-        });
-      };
+      const ctx: ViewerCtx = { deps, root, status, progress, controls, inputs, view, current, life, session };
+      const open: Open = (candidate) => openReplay(ctx, candidate);
 
       wireFileInput(input, status, open);
       wireLoadText(shareParts, status, open);
       wireCopyText(shareParts, status, current);
-
-      const first = deps.initial?.();
-      if (first) void open(first);
-      else {
-        const linked = readShareLink(deps.hash?.() ?? location.hash);
-        if (linked && !linked.ok) status.textContent = linked.message;
-        else if (linked) loadJson(linked.json, status, open);
-      }
+      openInitial(ctx, open);
 
       void deps.replays?.list().then((entries) => {
         if (life.disposed || entries.length === 0) return;
@@ -351,9 +376,9 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
     unmount: () => {
       life.disposed = true;
       // Phaser removes the canvas itself on destroy, so the DOM stays until then.
-      destroyGame(game, node);
-      game = undefined;
-      host = undefined;
+      destroyGame(session.game, node);
+      session.game = undefined;
+      session.host = undefined;
       node = undefined;
     },
   };
