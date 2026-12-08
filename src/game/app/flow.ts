@@ -409,7 +409,7 @@ export class AppFlow {
       const lvl = r.xp.leveledUp ? ` Level up! ${String(r.xp.levelBefore)} to ${String(r.xp.levelAfter)}.` : '';
       page.append(el('p', undefined, `${r.xp.characterName} gained ${String(r.xp.gained)} XP.${lvl}`));
     }
-    for (const c of r.captured) page.append(el('p', undefined, `Captured ${c.characterName}!`));
+    for (const c of r.captured) page.append(el('p', undefined, `Snagged ${c.characterName}!`));
     if (r.victory && this.objectivesChapter !== undefined) {
       const note = el(
         'p',
