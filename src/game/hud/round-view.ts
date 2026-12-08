@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { newCtx, type Ctx, type RoundPrefs } from './round-view-ctx';
 import { EntityFlag, ROUND_TIMER_TICKS, SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { ELEMENT_COLORS } from '../fx/element-colors';
-import { BANNER_BAND_ALPHA, BANNER_BAND_ALPHA_HC, bannerBandFor, bannerColorFor, bannerFrame, bannerSizeFor, cardColorFor, cardFrame, haloFor, isIntroBanner } from './round-cards';
+import { BANNER_BAND_ALPHA, BANNER_BONE, BANNER_BAND_ALPHA_HC, bannerBandFor, bannerColorFor, bannerFrame, bannerSizeFor, cardColorFor, cardFrame, haloFor, isIntroBanner } from './round-cards';
 import { heroName } from './tag-fx';
 import type { Announcement } from '../a11y/announcer';
 import { LOGICAL_WIDTH } from '../boot/viewport';
@@ -212,7 +212,7 @@ function styleBanner(c: Ctx, on: boolean, parts: RoundParts, size: number): void
   }
   if (on) {
     parts.main.setColor(bannerColorFor(banner.main, banner.hc));
-    parts.sub.setColor(banner.hc ? '#ffffff' : '#ece2c8');
+    parts.sub.setColor(banner.hc ? '#ffffff' : BANNER_BONE);
   }
 }
 
