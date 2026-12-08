@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jumpToFightChip, navigateHash } from './dom';
 import { bodyButton } from './dom-nav-kit';
 import { focusHeading } from './keyboard';
@@ -34,12 +34,17 @@ describe('jumpToFightChip', () => {
     expect(document.activeElement).toBe(b);
   });
   it('falls back to the first target when all are disabled', () => {
-    const a = bodyButton(true);
-    const chip = jumpToFightChip([a, bodyButton(true)]);
-    expect(() => { chip.click(); }).not.toThrow();
+    const [a, b] = [bodyButton(true), bodyButton(true)];
+    const focusA = vi.spyOn(a, 'focus');
+    const focusB = vi.spyOn(b, 'focus');
+    jumpToFightChip([a, b]).click();
+    expect(focusA).toHaveBeenCalledTimes(1);
+    expect(focusB).not.toHaveBeenCalled();
   });
   it('does nothing with no targets', () => {
+    const before = document.activeElement;
     expect(() => { jumpToFightChip([]).click(); }).not.toThrow();
+    expect(document.activeElement).toBe(before);
   });
 });
 
