@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, bindSteal } from '../../game/platform/input/bindings';
 import { padBind, type PadOverrides } from '../../game/platform/input/pad-bindings';
+import { FORBIDDEN_WORDS_SUBSTRING_RE as BANNED } from '../forbidden-words-testkit';
 import { PAD_SHARED_NOTES, controlSections, gamepadRows, player1Rows } from './help-controls';
 
-const BANNED = /classic|arcade|ruleset|capture/i;
 
 describe('help controls', () => {
   it('lists the default Player 1 keys including Trap, Dash, Guard, Weather, Charge, Super, Tag', () => {

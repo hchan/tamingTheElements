@@ -7,7 +7,7 @@ import { encodeRoomOpen } from '../net/ws/lobby-protocol';
 import { PROTOCOL_VERSION } from '../net/ws/online-client';
 import { mountLobby, LOBBY_TICK_MS, type MountedLobby } from './online-lobby';
 import { relayLink, welcomeFrame } from './lobby-link-testkit';
-import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from './forbidden-words-testkit';
+import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from '@ui/forbidden-words-testkit';
 
 interface Rig { relay: FakeLobbyRelay; conn: FakeLobbyConnection; clock: { t: number }; lobby: MountedLobby; root: HTMLElement; tick: () => void; matches: number[] }
 

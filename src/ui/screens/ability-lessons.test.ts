@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ARCADE_SNAG_SLOT, CHARACTERS, ROSTER_24_CHARACTERS, characterId, isLegacyCharacter, isReleased } from '@core/index';
 import { DEFAULT_BINDINGS, rebind } from '../../game/platform/input/bindings';
+import { FORBIDDEN_WORDS_RE as BANNED } from '../forbidden-words-testkit';
 import { ABILITY_LESSONS, SNAG_LESSON, lessonsFor, promptFor } from './ability-lessons';
 
 /** The legacy 14 plus RELEASED_ROSTER24 (src/core/data/release.ts). */
 const RELEASED = CHARACTERS.filter((c) => isLegacyCharacter(c.id) || isReleased(c.id));
-const BANNED = /\b(classic|arcade|ruleset|capture)\b/i;
 
 describe('ability lessons', () => {
   it('covers every ability of every released hero', () => {

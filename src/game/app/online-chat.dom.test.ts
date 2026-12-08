@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { OnlineClient } from '../net/ws/online-client';
 import { mountOnlineChat, type OnlineChat } from './online-chat';
-import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from './forbidden-words-testkit';
+import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from '@ui/forbidden-words-testkit';
 import { ERR_CHAT_LIMIT, ERR_CHAT_UNDELIVERED, ERR_RATE_LIMITED } from '../net/ws/relay-errors';
 
 

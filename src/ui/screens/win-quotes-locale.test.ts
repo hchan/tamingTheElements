@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_LOCALE, ENGLISH_QUOTES, QUOTE_LOCALES, quoteText } from './win-quotes-locale';
 
-const BANNED = /\b(classic|arcade|ruleset|capture)\b/i;
+import { FORBIDDEN_WORDS_RE as BANNED } from '../forbidden-words-testkit';
 
 describe('win-quotes-locale', () => {
   afterEach(() => {
