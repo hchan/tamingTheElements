@@ -11,7 +11,7 @@ export const MMR_START = RATING_START;
 export const MMR_K_PROVISIONAL = 48;
 export const MMR_K_SETTLED = 24;
 /** Games before the settled K applies. */
-const MMR_PROVISIONAL_GAMES = 10;
+export const MMR_PROVISIONAL_GAMES = 10;
 /** Pairing window: base half-width, plus growth per second waited, capped. */
 export const PAIR_BASE_WINDOW = 100;
 const PAIR_WINDOW_PER_SECOND = 10;

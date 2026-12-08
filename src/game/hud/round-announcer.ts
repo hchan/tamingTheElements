@@ -26,7 +26,7 @@ export const TICK_MS = 20;
 export const BANNER_IN_MS = 600;
 const BANNER_IN_SCALE = 1;
 /** The timer turns to its warning style from this many game ticks left (10 s). */
-const TIMER_LOW_TICKS = 500;
+export const TIMER_LOW_TICKS = 500;
 
 /** Where the announcer's output goes: the banner (shown while view tick < `until`) and the live region. */
 export interface RoundSink {
