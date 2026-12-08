@@ -265,6 +265,8 @@ SIM_VERSION 123 (Arcade only; Classic bit-identical): weather side effects. A pr
 
 SIM_VERSION 125 (Arcade only; Classic bit-identical): a Run Away starts invulnerable (`RUN_INVULN_TICKS` 6 in `src/core/data/arcade.ts`; `startRun` sets `invulnUntil` to max(current, now + 6); Run Towards unchanged). Arcade goldens/baselines with a Run press are re-recorded; Classic goldens change only in the simVersion header.
 
+SIM_VERSION 126 (Arcade only; Classic bit-identical): hero push-apart (`pushApart` in `src/core/sim/systems/arcade/push-apart.ts`, called at the end of `movementSystem`; `PUSH_APART_PX` 2 in `src/core/data/arcade.ts`; FUN-DESIGN 2.3b). Overlapping fighters slide apart by integer px (equal centres: team 0 low, team 1 high); no RNG, no event. Arcade goldens/baselines are re-recorded; Classic goldens change only in the simVersion header.
+
 ## Changing the contract or data
 
 Any change to this contract, to a system or its order in `src/core/sim/step.ts`, to a state layout, or to any sim data value
