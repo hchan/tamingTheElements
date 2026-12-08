@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { installFpsOverlay, wantsFpsOverlay } from './fps-overlay';
+import { FPS_WINDOW, installFpsOverlay, wantsFpsOverlay } from './fps-overlay';
 
 describe('wantsFpsOverlay', () => {
   it('is on for ff=fps or showFps among several flags, otherwise off', () => {
@@ -77,7 +77,7 @@ describe('installFpsOverlay', () => {
         cb(now);
       };
       step(0);
-      for (let i = 0; i < 120; i++) step(16);
+      for (let i = 0; i < FPS_WINDOW; i++) step(16);
       const before = paints;
       for (let i = 0; i < 30; i++) step(16);
       expect(paints - before).toBe(3);
