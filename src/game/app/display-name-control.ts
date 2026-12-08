@@ -13,6 +13,8 @@ const MESSAGES = {
   rude: 'Please pick a friendlier name.',
 } as const;
 
+const SESSION_ONLY_MSG = 'Name kept for this visit only.';
+
 export const DISPLAY_NAME_ID = 'displayName';
 export const DISPLAY_NAME_MSG_CLASS = 'display-name-msg';
 
@@ -43,9 +45,9 @@ export function createDisplayNameControl(storage: NameStorage | undefined, curre
       input.setAttribute('aria-invalid', 'true');
       return;
     }
-    msg.textContent = '';
     input.removeAttribute('aria-invalid');
-    saveDisplayName(storage, c.name);
+    const r = saveDisplayName(storage, c.name);
+    msg.textContent = r.saved === false ? SESSION_ONLY_MSG : '';
     input.value = c.name;
     onSaved(c.name);
   });
