@@ -107,9 +107,7 @@ export function weatherAlpha(band: boolean, callUp: boolean): number {
   return band || callUp ? 0 : 1;
 }
 
-export function progress(t: number, from: number, ticks: number): number {
-  return Math.min(1, Math.max(0, (t - from) / ticks));
-}
+export { progress } from './defence-fx';
 
 /** Called-line scale at progress `p`: CALL_IN_SCALE down to 1 over its first CALL_IN_TICKS (ease-out), 1 when reduced. */
 export function callScale(p: number, reduced: boolean): number {
