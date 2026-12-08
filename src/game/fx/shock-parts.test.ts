@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
-import { KO_SPLIT_MS, KO_WASH_MS, POP_MS, POP_POOL, SUPER_NUMBER_MS, SUPER_NUMBER_POOL, popStaggerY, superNumberSize } from './hit-feel';
+import { KO_SPLIT_MS, KO_WASH_MS, POP_MS, POP_POOL, SUPER_NUMBER_MERGE_MS, SUPER_NUMBER_MERGE_PX, SUPER_NUMBER_MS, SUPER_NUMBER_POOL, popStaggerY, superNumberSize } from './hit-feel';
 import { collectRects, drawRings, mergePop, mergeSuper, popY, startPop, startSuper, stepFlash, stepNums, stepPops, stepSplit, stepWash } from './shock-parts';
 import type { Cursor, Num, Pop, Rect, Ring } from './shock-parts';
 
@@ -201,11 +201,14 @@ describe('shock parts: gold numbers', () => {
     expect(t.content).toBe('50');
     expect(t.fontSize).toBe(n.size);
   });
-  it('mergeSuper refuses when too old (600 ms), too far (140 px), or dead', () => {
-    expect(mergeSuper([num({ age: 600 })], 0, 0, 1, 0.1)).toBe(false);
-    expect(mergeSuper([num({ x: 140 })], 0, 0, 1, 0.1)).toBe(false);
-    expect(mergeSuper([num({ y: -140 })], 0, 0, 1, 0.1)).toBe(false);
+  it('mergeSuper refuses when too old, too far, or dead; the edge just inside merges', () => {
+    expect(mergeSuper([num({ age: SUPER_NUMBER_MERGE_MS })], 0, 0, 1, 0.1)).toBe(false);
+    expect(mergeSuper([num({ x: SUPER_NUMBER_MERGE_PX })], 0, 0, 1, 0.1)).toBe(false);
+    expect(mergeSuper([num({ y: -SUPER_NUMBER_MERGE_PX })], 0, 0, 1, 0.1)).toBe(false);
     expect(mergeSuper([num({ live: false })], 0, 0, 1, 0.1)).toBe(false);
+    expect(mergeSuper([num({ age: SUPER_NUMBER_MERGE_MS - 1 })], 0, 0, 1, 0.1)).toBe(true);
+    expect(mergeSuper([num({ x: SUPER_NUMBER_MERGE_PX - 1 })], 0, 0, 1, 0.1)).toBe(true);
+    expect(mergeSuper([num({ y: -(SUPER_NUMBER_MERGE_PX - 1) })], 0, 0, 1, 0.1)).toBe(true);
   });
   it('startSuper fills the pool lazily, then recycles in ring order', () => {
     const { scene, texts } = fakeScene();

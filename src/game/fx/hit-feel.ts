@@ -87,6 +87,9 @@ export function ringFrame(ageMs: number, weight: number): RingFrame | null {
 export const SUPER_NUMBER_COLOR = '#d9b24c';
 export const SUPER_NUMBER_POOL = 3;
 export const SUPER_NUMBER_MS = 900;
+/** A gold number landing within this many ms and px of a live one merges into it (one number per spot, r19). */
+export const SUPER_NUMBER_MERGE_MS = 600;
+export const SUPER_NUMBER_MERGE_PX = 140;
 /** Life share assumed when the victim's max life is unknown. */
 export const SUPER_FRACTION_FALLBACK = 0.15;
 /** Extra gold sparks thrown with a super hit. */
