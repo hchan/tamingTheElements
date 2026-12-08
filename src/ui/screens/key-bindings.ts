@@ -282,8 +282,13 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       setBindings(s.bindings);
 
       const begin = (action: GameAction, slot: number, btn: HTMLElement): void => {
-        stopCapture?.();
-        startCapture(s, btn, action, slot, (stop) => {
+        let target = btn;
+        if (stopCapture !== null) {
+          // Switching from another capture: finish it with a re-render so its button reads its real label again.
+          s.finish(null);
+          target = document.getElementById(btn.id) ?? btn;
+        }
+        startCapture(s, target, action, slot, (stop) => {
           stopCapture = stop;
         });
       };

@@ -165,7 +165,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
     }
     if (e.key === 'Escape') {
       e.preventDefault();
-      opts.onResume();
+      if (!e.repeat) opts.onResume();
       return;
     }
     if (e.key !== 'Tab') return;
