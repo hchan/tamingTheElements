@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { main } from '../../tools/ci/run-ledger-verify';
 
 import { repoRoot as ROOT } from './helpers/repo-root';
@@ -88,6 +88,19 @@ describe('runs:verify and runs:tail', () => {
     writeFileSync(join(d, 'runs.jsonl'), '');
     expect(run('verify', ['--json'], d).code).toBe(2);
   });
+  it('tail rejects a --n that is not an integer >= 1', () => {
+    const d = fixture();
+    expect(run('tail', ['--n', '1'], d).out).toHaveLength(1);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const bad of ['0', 'x', '-2']) {
+      const r = run('tail', ['--n', bad], d);
+      expect(r.code).toBe(2);
+      expect(r.out).toHaveLength(0);
+    }
+    expect(err).toHaveBeenCalledTimes(3);
+    err.mockRestore();
+  });
+
   it('tail filters by kind and machine', () => {
     const d = fixture();
     expect(run('tail', [], d).out).toHaveLength(2);

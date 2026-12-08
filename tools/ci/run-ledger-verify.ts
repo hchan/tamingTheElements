@@ -70,7 +70,12 @@ export function tail(dir: string, opts: { n?: number; kind?: string; machine?: s
 /** CLI body; returns the exit code. */
 export function main(cmd: string, argv: readonly string[], dir: string, print: (s: string) => void = console.log): number {
   if (cmd === 'tail') {
-    for (const l of tail(dir, { n: Number(flagValue(argv, '--n') ?? 20), kind: flagValue(argv, '--kind'), machine: flagValue(argv, '--machine'), offsetMin: osOffsetMin(new Date()) })) print(l);
+    const n = Number(flagValue(argv, '--n') ?? 20);
+    if (!Number.isInteger(n) || n < 1) {
+      console.error('usage: runs:tail [--n <integer >= 1>] [--kind K] [--machine M] [--dir D]');
+      return 2;
+    }
+    for (const l of tail(dir, { n, kind: flagValue(argv, '--kind'), machine: flagValue(argv, '--machine'), offsetMin: osOffsetMin(new Date()) })) print(l);
     return 0;
   }
   const r = verify(dir, flagValue(argv, '--since'));

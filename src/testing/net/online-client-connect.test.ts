@@ -272,6 +272,30 @@ describe('OnlineClient', () => {
     expect(events.filter((e) => e.t === 'match').map((e) => (e as { resumed: boolean }).resumed)).toEqual([false, true, true]);
   });
 
+  it('a throwing onEvent during reconnect ends the client with a network closed event, no unhandled rejection', async () => {
+    const h = new Harness();
+    const { c, events } = h.client();
+    await Promise.all([c.connect(), h.flush()]);
+    const inner = c.onEvent;
+    c.onEvent = (e) => {
+      if (e.t === 'reconnecting') throw new Error('boom');
+      inner(e);
+    };
+    const unhandled: unknown[] = [];
+    const on = (r: unknown): void => { unhandled.push(r); };
+    process.on('unhandledRejection', on);
+    try {
+      (h.svc.sockets[0] as TestWs).drop(1006);
+      await h.step(0);
+      await h.flush();
+      await new Promise<void>((r) => setImmediate(r));
+    } finally {
+      process.off('unhandledRejection', on);
+    }
+    expect(unhandled).toEqual([]);
+    expect(events.at(-1)).toMatchObject({ t: 'closed', failure: { kind: 'network' } });
+  });
+
   it('close() while connect() is still dialling: connect fails, no socket survives, one closed event', async () => {
     const h = new Harness();
     const { c, events } = h.client();

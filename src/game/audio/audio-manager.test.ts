@@ -125,6 +125,22 @@ describe('AudioManager', () => {
     expect(gains[1]?.gain.value).toBe(1);
   });
 
+  it('a duck cue never shortens a longer duck already running', () => {
+    const { ctx, gains } = fakeCtx('running');
+    const a = new AudioManager({ ctx, buffers: new Map([['capture', 'capture'], ['x', 'x']]) });
+    void a.unlock();
+    ctx.currentTime = 1.0;
+    a.duckUntil = 2000;
+    a.consume([ev(SimEventKind.captured)]);
+    expect(a.duckUntil).toBe(2000);
+    expect(gains[1]?.gain.value).toBe(DUCK_GAIN);
+    a.duckUntil = 2000;
+    a.playSfx('x', true);
+    expect(a.duckUntil).toBe(2000);
+    a.updateDuck();
+    expect(gains[1]?.gain.value).toBe(DUCK_GAIN);
+  });
+
   it('a super start plays its whoosh and ducks the music (Arcade; FUN-DESIGN section 3)', () => {
     const { ctx, gains, started } = fakeCtx('running');
     const a = new AudioManager({ ctx, buffers: new Map([['whoosh', 'whoosh']]) });

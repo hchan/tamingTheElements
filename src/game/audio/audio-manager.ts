@@ -147,7 +147,7 @@ export class AudioManager {
       if (cue.id === 'damage' && src.playbackRate) src.playbackRate.value = hitRate(e['amount'], this.hits++);
       src.connect(this.buses[cue.bus]);
       src.start();
-      if (cue.duck) this.duckUntil = this.ctx.currentTime * 1000 + DUCK_MS;
+      if (cue.duck) this.duckUntil = Math.max(this.duckUntil, this.ctx.currentTime * 1000 + DUCK_MS);
     }
     this.updateDuck();
   }
@@ -160,7 +160,7 @@ export class AudioManager {
     src.buffer = buffer;
     src.connect(this.buses.sfx);
     src.start();
-    if (duck) this.duckUntil = this.ctx.currentTime * 1000 + DUCK_MS;
+    if (duck) this.duckUntil = Math.max(this.duckUntil, this.ctx.currentTime * 1000 + DUCK_MS);
   }
 
   /** Call each frame (or after consume) to restore the music bus once the duck window passes. */
