@@ -7,6 +7,7 @@
  * Not statuses in the sim: Fire Heal (an action-bar pop); the root has its own rope view.
  */
 import { clamp01 } from '../views/pose-math';
+import { TAU } from './tau';
 
 export interface StatusLook {
   readonly label: string;
@@ -21,7 +22,7 @@ export interface StatusLook {
 
 const hex = (n: number, r = 1): number[] => {
   const o: number[] = [];
-  for (let i = 0; i < n; i++) o.push(Math.cos((i / n) * Math.PI * 2 - Math.PI / 2) * r, Math.sin((i / n) * Math.PI * 2 - Math.PI / 2) * r);
+  for (let i = 0; i < n; i++) o.push(Math.cos((i / n) * TAU - Math.PI / 2) * r, Math.sin((i / n) * TAU - Math.PI / 2) * r);
   return o;
 };
 

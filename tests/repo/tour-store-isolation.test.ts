@@ -10,7 +10,7 @@ import { MUTE_STORAGE_KEY } from '../../src/game/audio/arena-audio';
 
 // World Tour (FUN-DESIGN 2.18) lives in its own key. It must not read or write the Classic save, the settings
 // (they share the save key), the mute or record-playtests settings, or the Tester (cheats) state.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const OTHER_KEYS = [SAVE_KEY, BACKUP_KEY, TESTER_STORAGE_KEY, MUTE_STORAGE_KEY, 'tte.recordPlaytests'];
 const HERO = ['fiara', 'rokcore', 'curomo'] as CharacterId[];
 

@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // links.test.ts checks that the file exists; this checks that the #fragment exists in it.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const retired = new Set(['docs/WEBRTC-PLAN.md']);
 
 function mdIn(dir: string): string[] {
