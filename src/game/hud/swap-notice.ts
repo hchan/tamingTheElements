@@ -3,6 +3,7 @@ import { Cmd, SwapBlock, type Command } from '@core/index';
 import { elementalShown } from '../platform/cleanse-info';
 import { resolutionOf } from '../boot/viewport';
 import { styleCombatText } from './combat-text';
+import { HUD_NOTICE } from './hud-depths';
 
 /**
  * View-only feedback for a swap press the sim will refuse (FUN-DESIGN 2.6): a line of text above the action bar, never
@@ -91,7 +92,7 @@ export class SwapNotice {
     // The same engraved bone serif and thin dark outline as the other HUD call-outs (QA r36: it was a plain yellow sans).
     this.text = styleCombatText(scene.add.text(NOTICE_INSET_X, 604, '', { fontSize: '24px', fontStyle: 'bold', resolution: resolutionOf(scene) }), 'number')
       .setOrigin(0, 1)
-      .setDepth(103)
+      .setDepth(HUD_NOTICE)
       .setVisible(false);
   }
 
