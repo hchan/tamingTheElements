@@ -211,9 +211,9 @@ export function rockDebris(x: number, y: number, dir: number, tick: number, seed
 
 /** Lure Orb pulse: concentric rings contracting toward the orb (procedural). */
 export const LURE_SPRITE = 'lureOrb';
-export const LURE_PERIOD = 16;
+const LURE_PERIOD = 16;
 export const LURE_RING_COUNT = 3;
-export const LURE_COLORS: readonly [number, number] = [0x5f9a92, 0xb8924a];
+const LURE_COLORS: readonly [number, number] = [0x5f9a92, 0xb8924a];
 export const LURE_OUTLINE_COLOR = 0x10100c;
 
 export interface LureRing {

@@ -58,9 +58,9 @@ export function easeOutBack(t: number): number {
 }
 
 /** Melee grow-in length (estimate, tuning value). */
-export const MELEE_GROW_MS = 40;
+const MELEE_GROW_MS = 40;
 /** Melee fade-out length (estimate, tuning value). */
-export const MELEE_FADE_MS = 60;
+const MELEE_FADE_MS = 60;
 const MELEE_MIN_SCALE = 0.8; // estimate
 const MELEE_MIN_ALPHA = 0.6; // estimate
 
@@ -103,7 +103,7 @@ const LUNGE_FULL_SPEED = 12;
 const LUNGE_MAX_SX = 1.15; // estimate
 const LUNGE_MIN_SY = 0.9; // estimate
 /** Trail is drawn only above this speed in px/tick (estimate). */
-export const LUNGE_TRAIL_SPEED = 6;
+const LUNGE_TRAIL_SPEED = 6;
 
 export interface LungeStretch extends Squash {
   readonly trail: boolean;
@@ -154,7 +154,7 @@ export function pulseBump(ageMs: number): number {
   return 1 + (PULSE_PEAK - 1) * Math.sin((Math.PI * age) / PULSE_MS) ** 2;
 }
 
-export const COLUMN_GROW_MS = 250; // estimate
+const COLUMN_GROW_MS = 250; // estimate
 export const COLUMN_FADE_MS = 300; // estimate
 const COLUMN_MIN_SCALE_Y = 0.2; // estimate
 const COLUMN_END_SCALE_Y = 0.7; // estimate: height left at the very end of the shrink

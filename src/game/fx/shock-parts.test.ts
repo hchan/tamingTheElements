@@ -44,6 +44,7 @@ class FakeText {
   }
 }
 const asText = (t: FakeText): Phaser.GameObjects.Text => t as unknown as Phaser.GameObjects.Text;
+const fake = (t: Phaser.GameObjects.Text | undefined): FakeText => t as unknown as FakeText;
 
 /** A scene whose `add.text(...)` returns chainable FakeTexts and counts them. */
 function fakeScene(): { scene: Phaser.Scene; texts: FakeText[] } {
@@ -171,9 +172,9 @@ describe('shock parts: stepNums and stepPops', () => {
     const dead = num({ live: false, age: 0 });
     expect(stepNums([a, b, dead], 10)).toBe(true);
     expect(a.age).toBe(10);
-    expect((a.text as unknown as FakeText).y).toBeLessThan(100); // rising
+    expect(fake(a.text).y).toBeLessThan(100); // rising
     expect(b.live).toBe(false);
-    expect((b.text as unknown as FakeText).visible).toBe(false);
+    expect(fake(b.text).visible).toBe(false);
     expect(dead.age).toBe(0);
     expect(stepNums([b, dead], 10)).toBe(false);
   });
@@ -181,11 +182,11 @@ describe('shock parts: stepNums and stepPops', () => {
     const p = pop({ y: 200, age: 0 });
     const old = pop({ age: POP_MS - 1 });
     expect(stepPops([p, old], 10, (q) => (q === p ? 0.5 : 1))).toBe(true);
-    const t = p.text as unknown as FakeText;
+    const t = fake(p.text);
     expect(t.alpha).toBeCloseTo(0.5, 6); // popFrame alpha 1 early on, times cutFade
     expect(t.y).toBe(popY(p));
     expect(old.live).toBe(false);
-    expect((old.text as unknown as FakeText).visible).toBe(false);
+    expect(fake(old.text).visible).toBe(false);
   });
 });
 
@@ -196,7 +197,7 @@ describe('shock parts: gold numbers', () => {
     expect(n.amount).toBe(50);
     expect(n.fraction).toBeCloseTo(0.15, 9);
     expect(n.size).toBe(superNumberSize(0.15));
-    const t = n.text as unknown as FakeText;
+    const t = fake(n.text);
     expect(t.content).toBe('50');
     expect(t.fontSize).toBe(n.size);
   });
@@ -216,7 +217,7 @@ describe('shock parts: gold numbers', () => {
     expect(startSuper(scene, nums, cur, 99, 5, 77.6, 0, true)).toBe(true);
     expect(texts).toHaveLength(SUPER_NUMBER_POOL); // no new text
     expect(nums[0]).toMatchObject({ x: 99, y: 5, amount: 77.6, size: superNumberSize(0), age: 0, reduced: true, live: true });
-    expect((nums[0]?.text as unknown as FakeText).content).toBe('78');
+    expect(fake(nums[0]?.text).content).toBe('78');
     expect(nums[1]?.x).toBe(1);
     expect(cur.next).toBe(1);
     expect(nums[2]?.size).toBe(92); // fraction 0.3 is the biggest
@@ -230,7 +231,7 @@ describe('shock parts: damage pops', () => {
     expect(p.amount).toBe(15);
     expect(p.size).toBe(48); // max(40,44)+4
     expect(p.age).toBe(40);
-    expect((p.text as unknown as FakeText).content).toBe('15');
+    expect(fake(p.text).content).toBe('15');
     const big = pop({ size: 74 });
     mergePop([big], 0, 0, 1, 70);
     expect(big.size).toBe(76);
@@ -248,7 +249,7 @@ describe('shock parts: damage pops', () => {
     const pops: Pop[] = [];
     const cur: Cursor = { next: 0 };
     expect(startPop(scene, pops, cur, 500, 300, 0.2, 38)).toBe(true);
-    expect((pops[0]?.text as unknown as FakeText).content).toBe('1');
+    expect(fake(pops[0]?.text).content).toBe('1');
     expect(pops[0]?.y).toBe(300); // nobody near
     expect(startPop(scene, pops, cur, 520, 300, 9, 44)).toBe(true);
     expect(pops[1]?.y).toBe(300 + popStaggerY(1));
