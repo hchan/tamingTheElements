@@ -4,6 +4,7 @@ import { TAG_OUT_TICKS, tagOutPose } from './tag-out-fx';
 import { PILL_BAR_H, PILL_W, tagPill } from './slim-hud';
 import { HUD_EDGE_DIM, HUD_INK } from './hud-math';
 import { LOGICAL_WIDTH, resolutionOf } from '../boot/viewport';
+import { TINT_FILL } from '../views/character-view-parts';
 
 /** Draw helpers of the Arcade tag view (split out of tag-view.ts, no behaviour change). */
 
@@ -19,7 +20,6 @@ export interface HudBox { x: number; y: number; w: number; h: number }
 export type Out = { img: Phaser.GameObjects.Image; x: number; y: number; h: number };
 export type Flash = { x: number; y: number; h: number; team: number; from: number; ko: boolean; out?: Out };
 
-const TINT_FILL = 1; // Phaser.TintModes.FILL (type-only Phaser import keeps this loadable in Node tests)
 const GHOST_TINT = 0xcfe3ff;
 
 /** Pose the clone like the hero's drawn sprite `src` (texture, frame, facing, scale, spot), tinted and just behind it. */
