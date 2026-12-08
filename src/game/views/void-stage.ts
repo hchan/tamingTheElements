@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
+import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { arcadeHeroScale, visualBox, type Box } from './hero-scale';
 import { glowAt, monolith, poly, voidHash, watcher, type Ctx2D } from './void-stage-paint';
 
@@ -27,7 +27,7 @@ const LIGHT_KEY = 'void-stage:light';
 const RING_KEY = 'void-stage:ring';
 const RING_SIZE = 256;
 const ADD = 1; // Phaser.BlendModes.ADD
-const BENCHED_OR_DEAD = 16 | 32;
+const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 const BRAZIER_GAP = 230;
 const MOTES = 14;
 

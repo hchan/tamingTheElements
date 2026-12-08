@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
+import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { idleLookOf } from '../platform/idle-look';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
 import { AURAS } from './ability-aura';
@@ -26,7 +26,7 @@ export { HALO_SCALE, IDLE_BACK_DEPTH, IDLE_FRONT_DEPTH, PART_LIFT, haloAlpha } f
  * paused or hit-stopped match holds still and `&manual=1` stepping is repeatable. Presentation only: nothing here reads
  * `Math.random` or touches the sim. Removed with the scene.
  */
-const BENCHED_OR_DEAD = 16 | 32;
+const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 const RAMP_TICKS = 16; // tag-in fade, 320 ms
 const STRIKE_LOG_MAX = 64;
 /** Per-tick movement (px) under which a hero counts as standing (pose-math STAND_SPEED 20 px/s at 50 Hz). */
