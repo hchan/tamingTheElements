@@ -8,7 +8,7 @@ import { labelsFromBindings, shortLabels, type KeyLabels } from '../hud/action-b
 import { screenBox } from '../hud/screen-box';
 import { firstPad, nthPad } from '../input/gamepad';
 import { KeyboardAgent } from '../input/keyboard-agent';
-import { P2_BINDINGS } from '../input/local-two';
+import { P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
 import { counted } from '../platform/test-hook';
 import type { SwapFeedback } from './swap-feedback';
@@ -56,7 +56,7 @@ function createPlayerOne(ctx: ArenaInputContext): KeyboardAgent {
   const { launch, view, arcade } = ctx;
   return new KeyboardAgent({
     capturable: () => true,
-    bindings: getBindings(),
+    bindings: launch.local2 ? playerOneForLocalTwo(getBindings()) : getBindings(),
     gamepad: () => firstPad(padsOrNull()),
     // Legacy Shift-Q / X / C cheats exist only in tester mode (docs/TESTER-MODE.md).
     cheatsEnabled: launch.tester !== undefined,
