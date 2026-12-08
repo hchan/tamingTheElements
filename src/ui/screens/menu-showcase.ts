@@ -1,5 +1,5 @@
 import { getUiFlags } from '../../game/platform/flags';
-import { el } from '../dom';
+import { el, ensureCss } from '../dom';
 import { SIZE_SCALE, pickShowcase, type ShowcaseHero, type SlotKind } from './showcase-data';
 
 /**
@@ -11,15 +11,6 @@ import { SIZE_SCALE, pickShowcase, type ShowcaseHero, type SlotKind } from './sh
 
 const base = (): string => import.meta.env.BASE_URL;
 const SD_ART = import.meta.env.VITE_SD_ART === '1';
-
-function loadCss(): void {
-  if (document.getElementById('menuShowcaseCss')) return;
-  const link = el('link');
-  link.id = 'menuShowcaseCss';
-  link.rel = 'stylesheet';
-  link.href = `${base()}assets/css/menu-showcase.css`;
-  document.head.append(link);
-}
 
 /** Slots for this viewport: a phone in portrait gets one hero, a wide screen three, everything else two. */
 export function slotsFor(w: number, h: number): SlotKind[] {
@@ -67,7 +58,7 @@ function image(hero: ShowcaseHero): HTMLImageElement {
 export function mountShowcase(container: HTMLElement): () => void {
   // The chunk resolves asynchronously; a test environment torn down meanwhile has no document left.
   if (typeof document === 'undefined') return () => undefined;
-  loadCss();
+  ensureCss('menuShowcaseCss', 'menu-showcase.css');
   const layer = el('div');
   layer.id = 'menuShowcase';
   layer.setAttribute('aria-hidden', 'true');

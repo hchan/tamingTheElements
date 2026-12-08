@@ -1,5 +1,5 @@
 import { getCharacter, type CharacterId } from '@core/index';
-import { el } from '../dom';
+import { el, ensureCss } from '../dom';
 import { elementBackdrop } from './select-backdrop';
 
 /**
@@ -10,15 +10,6 @@ import { elementBackdrop } from './select-backdrop';
  */
 
 const base = (): string => import.meta.env.BASE_URL;
-
-function loadCss(): void {
-  if (document.getElementById('tourSelectCss')) return;
-  const link = el('link');
-  link.id = 'tourSelectCss';
-  link.rel = 'stylesheet';
-  link.href = `${base()}assets/css/tour-select.css`;
-  document.head.append(link);
-}
 
 /** The painted portrait of a hero as a CSS `url(...)`: the same art for every Tour card face (foes and own team). */
 const portraitUrl = (id: CharacterId): string =>
@@ -49,7 +40,7 @@ export function enhanceStage(
   /** The player's own heroes, lead first: shown as a small "Your team" strip (omitted: no strip). */
   team: readonly CharacterId[] = [],
 ): void {
-  loadCss();
+  ensureCss('tourSelectCss', 'tour-select.css');
   card.classList.add('tsGrim');
   elementBackdrop(card, stage.location);
   const lines = Array.from(card.querySelectorAll(':scope > p'));

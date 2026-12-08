@@ -51,3 +51,13 @@ export function jumpToFightChip(targets: readonly HTMLButtonElement[]): HTMLButt
   });
   return chip;
 }
+
+/** Appends `<link rel=stylesheet id=...>` for `assets/css/<file>` to the head once; a second call with the same id adds nothing. */
+export function ensureCss(id: string, file: string): void {
+  if (document.getElementById(id)) return;
+  const link = el('link');
+  link.id = id;
+  link.rel = 'stylesheet';
+  link.href = `${import.meta.env.BASE_URL}assets/css/${file}`;
+  document.head.append(link);
+}

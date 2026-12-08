@@ -13,6 +13,7 @@ import {
   sizeOfSlug,
 } from '@core/menu-index';
 import type { AbilityDef, AbilityDefB, CharacterId, HeroStyle } from '@core/menu-index';
+import { cap } from '../../game/platform/text';
 
 /**
  * What the hero select shows about a hero, generated from the character and ability data in `src/core/data` (never typed by hand),
@@ -120,7 +121,7 @@ export function describeAbilityLine(def: AbilityDef | AbilityDefB): string {
   if (def.durationMs !== undefined) parts.push(`lasts ${secs(def.durationMs)}`);
   let line = parts.join(', ');
   const note = d.additional;
-  if (note !== undefined && note !== '') line += `. ${note.charAt(0).toUpperCase()}${note.slice(1)}`;
+  if (note !== undefined && note !== '') line += `. ${cap(note)}`;
   line = line.replace(/\.?$/, '.');
   const falloff = String(def.id) === 'fire-blast' ? ` ${FIRE_BLAST_FALLOFF}` : '';
   return `${line}${falloff} Cooldown ${secs(def.cooldownMs)}.`;
