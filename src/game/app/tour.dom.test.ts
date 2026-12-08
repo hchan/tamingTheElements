@@ -377,3 +377,38 @@ describe('Escape and unmount', () => {
     expect(r.navigate).not.toHaveBeenCalled();
   });
 });
+
+const proc = (globalThis as unknown as { process: { on: (e: string, f: (r: unknown) => void) => void; off: (e: string, f: (r: unknown) => void) => void } }).process;
+describe('stage card when the tour-select chunk fails to load', () => {
+  const rejections: unknown[] = [];
+  const onReject = (e: unknown): void => { rejections.push(e); };
+  afterEach(() => {
+    proc.off('unhandledRejection', onReject);
+    vi.doUnmock('@ui/screens/tour-select');
+  });
+
+  it('keeps the plain stage card and raises no unhandled rejection', async () => {
+    rejections.length = 0;
+    proc.on('unhandledRejection', onReject);
+    vi.resetModules();
+    vi.doMock('@ui/screens/tour-select', () => { throw new Error('chunk gone'); });
+    const { tourScreen: fresh } = await import('./tour');
+    const host = document.createElement('div');
+    document.body.append(host);
+    const screen = fresh({
+      flags: { ...DEFAULT_UI_FLAGS, forceNoWebgl: true },
+      navigate: vi.fn(),
+      storage: fakeStorage(),
+      randomSeed: () => 99,
+    });
+    screen.mount(host);
+    rigs.push(screen);
+    ($('arcadeHero1') as HTMLSelectElement).value = A;
+    ($('arcadeHero2') as HTMLSelectElement).value = B;
+    ($('arcadeHero3') as HTMLSelectElement).value = C;
+    document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(rejections).toEqual([]);
+    expect(host.querySelector('#tourStage')).not.toBeNull();
+  });
+});
