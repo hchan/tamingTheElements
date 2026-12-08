@@ -42,55 +42,9 @@
   min-height: 52px !important;
   margin: 0.4em 0;
 }
-#onlineSetup button.onlineBig.onlineDone {
-  background: #1f5a2e;
-  border-color: #6fd08a;
-}
-/* Two big role buttons always visible; the steps of the picked role show below; manual codes sit in a collapsed details. */
-#onlineSetup details.onlineManual {
-  margin: 0.8em 0 0.2em;
-}
-#onlineSetup details.onlineManual > summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-}
-#onlineSetup ol.onlineSteps {
-  margin: 0.4em 0;
-  padding-left: 1.4em;
-}
-#onlineSetup ol.onlineSteps li {
-  margin: 0.5em 0;
-}
-a.onlineMenuLink {
-  display: inline-block;
-  min-height: 44px;
-  line-height: 44px;
-  white-space: nowrap;
-}
-/* Versus bar: the Online link is one short line that never makes the slim bar taller. */
+/* Versus bar: the fight button never stretches the slim bar. */
 #arcadePick .vsActions .vsFight {
   flex: none;
-}
-#arcadePick .vsActions a.onlineMenuLink {
-  flex: 0 1 auto;
-  min-width: 0;
-  margin-inline: 0;
-  padding-inline: 0.2em;
-  font-size: 0.9em;
-  line-height: 1.2;
-  display: inline-flex;
-  align-items: center;
-}
-/* QA r90 P9: two big role buttons first; only the picked role's steps show. */
-#onlineSetup .onlineRoles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6em;
-}
-#onlineSetup .onlinePath[hidden] {
-  display: none;
 }
 #onlineShare {
   display: grid;
