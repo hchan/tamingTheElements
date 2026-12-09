@@ -12,7 +12,7 @@ import { localDate } from './local-date';
 
 export interface RedNotice { id: string; at: string; sha: string; failed: string[]; acked: boolean; redmain: boolean; /** Stage, cause and parsed failing lines (max 10, redacted). */ detail?: string[] }
 
-export const noticeFile = (dir: string): string => join(dir, 'red-notices.jsonl');
+const noticeFile = (dir: string): string => join(dir, 'red-notices.jsonl');
 const key = (failed: readonly string[]): string => [...failed].sort().join('|');
 
 /** Notices plus the count of lines that were not valid JSON (a torn line must stay visible). */
@@ -55,7 +55,7 @@ export function briefLine(n: RedNotice): string {
   return `${n.id} ${n.at} PC gate red at ${n.sha}: ${n.failed.join(', ')}${own}${detail}`;
 }
 
-export function noticesText(dir: string): string {
+function noticesText(dir: string): string {
   const open = readNotices(dir).filter((n) => !n.acked);
   return open.length === 0 ? '(none)' : open.map(briefLine).join('\n');
 }

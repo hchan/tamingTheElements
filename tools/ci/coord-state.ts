@@ -27,8 +27,8 @@ import { overdueText } from './pc-channel-overdue';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 import { parseRedmainStatus } from './redmain-fix-logic';
 
-export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
-export type CoordFile = (typeof COORD_FILES)[number];
+const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
+type CoordFile = (typeof COORD_FILES)[number];
 /** `UNREADABLE: <msg>` for an error other than a missing file (ENOENT), else undefined: a corrupt state file must never read as all-clear. */
 export function unreadableMsg(e: unknown): string | undefined {
   if ((e as { code?: string } | null)?.code === 'ENOENT') return undefined;

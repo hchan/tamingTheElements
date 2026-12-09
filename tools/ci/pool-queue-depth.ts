@@ -10,7 +10,7 @@ import { flagValue } from './flag-arg';
 
 /** ESTIMATE, not a measurement (idea queue-depth-cap-measure: gate wait versus depth over a day is still owed). At or above this many waiting gates a launch only deepens the queue: launch at most QUEUE_DEPTH_MAX_LAUNCH. */
 export const QUEUE_DEPTH_CAP = 4;
-export const QUEUE_DEPTH_MAX_LAUNCH = 1;
+const QUEUE_DEPTH_MAX_LAUNCH = 1;
 
 /** Owner 2026-12-01 (token efficiency; hard max raised 15 to 20 the same day on owner request): the pool follows cpu-slot capacity. Builders beyond slots + POOL_BUFFER only queue (measured: 15 builders on 2 slots gave an 11-deep queue). */
 export const POOL_BUFFER = 5;
@@ -24,7 +24,7 @@ export function poolTarget(slots: number): number {
 }
 
 /** Pure: a positive integer string clamped to POOL_HARD_MAX, else undefined (empty, non-numeric, zero, negative, decimal). */
-export function parseTarget(text: string | undefined): number | undefined {
+function parseTarget(text: string | undefined): number | undefined {
   const t = (text ?? '').trim();
   if (!/^\d+$/.test(t)) return undefined;
   const n = Number(t);

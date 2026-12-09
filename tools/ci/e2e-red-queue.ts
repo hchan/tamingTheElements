@@ -13,8 +13,8 @@ import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin, shiftLocal } from './pc-gate-logic';
 import { repoRoot } from '../repo-root';
 
-export const MAX_TESTS = 150;
-export const REPEAT_EACH = 3;
+const MAX_TESTS = 150;
+const REPEAT_EACH = 3;
 export const MAX_REDS = 3;
 export const MIN_GAP_MS = 3_600_000;
 export const HOLD_EXITS: readonly number[] = [89, 94, 95, 96];

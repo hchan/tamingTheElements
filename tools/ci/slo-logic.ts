@@ -7,8 +7,8 @@ import { hourStartMs, inNightlyWindow, shiftLocal } from './pc-gate-logic';
 import { HOUR_MS } from './time-units';
 
 export type Level = 'ok' | 'warn' | 'breach' | 'escalate';
-export const EXIT_OK = 0;
-export const EXIT_WARN = 30;
+const EXIT_OK = 0;
+const EXIT_WARN = 30;
 export const EXIT_BREACH = 31;
 export const EXIT_ESCALATE = 32;
 /** How many clock hours back gate slots are looked at. */
