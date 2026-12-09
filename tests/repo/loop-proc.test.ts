@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const ROOT = resolve(import.meta.dirname, '../..');
+import { repoRoot as ROOT } from './helpers/repo-root';
 const sha = (p: string): string => createHash('sha256').update(readFileSync(resolve(ROOT, p))).digest('hex');
 interface Row { strip: string; stripSha256: string; output: string; outputSha256: string }
 const prov = JSON.parse(readFileSync(resolve(ROOT, 'tools/assets/loop-proc/provenance.json'), 'utf8')) as { loops: Record<string, Row> };

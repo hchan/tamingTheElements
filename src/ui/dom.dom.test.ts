@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { byId, el, markMoreBelow } from './dom';
+import { backLink, byId, el, ensureCss, markMoreBelow, menuButton, statusEl, svgEl } from './dom';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -23,6 +23,24 @@ describe('el', () => {
     const n = el('div', undefined, '<img src=x onerror=alert(1)>');
     expect(n.children).toHaveLength(0);
     expect(n.textContent).toBe('<img src=x onerror=alert(1)>');
+  });
+});
+
+describe('statusEl', () => {
+  it('creates an element with class and role=status', () => {
+    const n = statusEl('p', 'x');
+    expect(n.outerHTML).toBe('<p class="x" role="status"></p>');
+  });
+});
+
+describe('svgEl', () => {
+  it('creates a namespaced element with attributes and optional text', () => {
+    const t = svgEl('text', { x: '1', class: 'a' }, 'hi');
+    expect(t.namespaceURI).toBe('http://www.w3.org/2000/svg');
+    expect(t.getAttribute('x')).toBe('1');
+    expect(t.getAttribute('class')).toBe('a');
+    expect(t.textContent).toBe('hi');
+    expect(svgEl('g', {}).textContent).toBe('');
   });
 });
 
@@ -81,5 +99,53 @@ describe('markMoreBelow', () => {
     b.remove();
     cbs[0]?.();
     expect(disconnect).toHaveBeenCalled();
+  });
+});
+
+describe('ensureCss', () => {
+  it('adds one stylesheet link per id and points at assets/css/<file>', () => {
+    // happy-dom cannot load stylesheets; treat the disabled load as a success so it stays quiet.
+    (
+      window as unknown as { happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: boolean } } }
+    ).happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
+    ensureCss('ensureCssTest', 'x.css');
+    ensureCss('ensureCssTest', 'x.css');
+    const links = document.head.querySelectorAll<HTMLLinkElement>('#ensureCssTest');
+    expect(links).toHaveLength(1);
+    expect(links[0]?.rel).toBe('stylesheet');
+    expect(links[0]?.getAttribute('href')).toMatch(/assets\/css\/x\.css$/);
+    links[0]?.remove();
+  });
+});
+
+describe('menuButton', () => {
+  it('builds a typed menuButton with optional id and click handler', () => {
+    const onClick = vi.fn();
+    const b = menuButton('Go', onClick, 'goBtn');
+    expect(b.tagName).toBe('BUTTON');
+    expect(b.className).toBe('menuButton');
+    expect(b.type).toBe('button');
+    expect(b.textContent).toBe('Go');
+    expect(b.id).toBe('goBtn');
+    b.click();
+    expect(onClick).toHaveBeenCalledTimes(1);
+    const bare = menuButton('Bare');
+    expect(bare.id).toBe('');
+    bare.click();
+  });
+});
+
+describe('backLink', () => {
+  it('builds a menuLink anchor to #main by default', () => {
+    const a = backLink();
+    expect(a.tagName).toBe('A');
+    expect(a.textContent).toBe('Back');
+    expect(a.getAttribute('href')).toBe('#main');
+    expect(a.className).toBe('menuLink');
+  });
+  it('accepts an href and class override', () => {
+    const a = backLink('#settings', 'x');
+    expect(a.getAttribute('href')).toBe('#settings');
+    expect(a.className).toBe('x');
   });
 });

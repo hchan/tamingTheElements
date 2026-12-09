@@ -3,21 +3,13 @@ import type Phaser from 'phaser';
 import { createBurst, type BurstSpec } from './super-burst-view';
 import { BURST_COLOR } from './super-burst';
 import { mute } from './grim-fx';
+import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
-type Call = { fn: string; args: unknown[] };
+type Call = GfxCall;
+
 type Handler = () => void;
 
-/** A Graphics that records every method call (chainable). */
-function rec(): { gfx: Phaser.GameObjects.Graphics; calls: Call[] } {
-  const calls: Call[] = [];
-  const proxy: unknown = new Proxy({}, {
-    get: (_t, fn: string) => (...args: unknown[]) => {
-      calls.push({ fn, args });
-      return proxy;
-    },
-  });
-  return { gfx: proxy as Phaser.GameObjects.Graphics, calls };
-}
+const rec = () => recordGfx();
 
 function fakeScene() {
   const handlers: Handler[] = [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FixedStepDriver, pauseOnHidden } from './fixed-step-driver';
+import { FixedStepDriver, battleSpeed, pauseOnHidden } from './fixed-step-driver';
 
 function make(start = 0) {
   let t = start;
@@ -198,5 +198,19 @@ describe('FixedStepDriver game speed', () => {
     const d = new FixedStepDriver({ tick: () => undefined, now: () => 0 });
     d.setSpeed(-3);
     expect(d.frame(10)).toBeCloseTo(0.5);
+  });
+
+  it('battleSpeed returns the default speed when reading localStorage throws', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get: () => {
+        throw new Error('blocked');
+      },
+    });
+    try {
+      expect(battleSpeed({ online: false, replay: false })).toBe(1);
+    } finally {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
   });
 });

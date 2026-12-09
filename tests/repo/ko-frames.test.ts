@@ -12,16 +12,16 @@ describe('KO frames (tools/assets/ko-gen/ko-rigonly.py)', () => {
     for (const f of shipped) {
       const a = approval[`ko_${f.replace('_ko.png', '')}`];
       expect(a?.reviewer, f).toBe('art-director');
-      expect(a?.approved, f).toBeTruthy();
+      expect(a?.approved, f).toMatch(/\S/);
       expect(a?.beats_shipped, f).toBe(true);
       const bytes = readFileSync(`${DIR}/${f}`);
       expect(bytes.subarray(1, 4).toString(), f).toBe('PNG');
       expect(createHash('sha256').update(bytes).digest('hex'), f).toBe(a?.sha256);
     }
     expect(approval['ko_fiara']?.approved).toBeNull();
-    expect(approval['ko_umbrel']?.approved).toBeTruthy();
-    expect(approval['ko_nykra']?.approved).toBeTruthy();
-    expect(approval['ko_abyssor']?.approved).toBeTruthy();
+    expect(approval['ko_umbrel']?.approved).toMatch(/\S/);
+    expect(approval['ko_nykra']?.approved).toMatch(/\S/);
+    expect(approval['ko_abyssor']?.approved).toMatch(/\S/);
   });
 
   it('Umbrel, Abyssor and Nykra are the approved sources (tools/assets/ko-gen/approved), bbox-cropped by install-r24-ko.py', () => {

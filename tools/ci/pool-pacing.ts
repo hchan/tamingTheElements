@@ -16,7 +16,7 @@ export const PACING_MAX_IN_WINDOW_LOW_LOAD = 5;
  * Pure launch pacing: only the `slug:<slug>` claims of OTHER slugs count (the slug's own re-claim is never paced).
  * Refuses when the newest is under PACING_GAP_MS old, or PACING_MAX_IN_WINDOW or more were made within PACING_WINDOW_MS.
  * With `load1` defined and below PACING_LOW_LOAD the relaxed PACING_GAP_LOW_LOAD_MS / PACING_MAX_IN_WINDOW_LOW_LOAD apply.
- * `now` is injected. A claim released by merge:queue drops out of the history (claim files are the only record).
+ * A claim dated in the future (clock skew, bad record: negative age) is ignored, like a corrupt one, so it cannot block launches. `now` is injected. A claim released by merge:queue drops out of the history (claim files are the only record).
  */
 export function pacingVerdict(slug: string, claims: ReadonlyMap<string, Claim>, now: number, load1?: number): { code: number; busy?: string } {
   // A slug that already has a recent claim is a re-claim, not a new launch: never refused, never waits (a launch burst must not starve its own builders).
@@ -24,7 +24,7 @@ export function pacingVerdict(slug: string, claims: ReadonlyMap<string, Claim>, 
   const low = load1 !== undefined && load1 < PACING_LOW_LOAD;
   const gapMs = low ? PACING_GAP_LOW_LOAD_MS : PACING_GAP_MS;
   const maxIn = low ? PACING_MAX_IN_WINDOW_LOW_LOAD : PACING_MAX_IN_WINDOW;
-  const ages = [...claims.values()].filter((c) => c.key?.startsWith('slug:') && c.slug !== slug).map((c) => now - c.since).filter((a) => a < PACING_WINDOW_MS).sort((a, b) => a - b);
+  const ages = [...claims.values()].filter((c) => c.key?.startsWith('slug:') && c.slug !== slug).map((c) => now - c.since).filter((a) => a >= 0 && a < PACING_WINDOW_MS).sort((a, b) => a - b);
   const mins = (ms: number): string => String(Math.max(0, Math.ceil(ms / 60_000)));
   if (ages.length && (ages[0] as number) < gapMs) return { code: EXIT_PACING, busy: `launch pacing: another claim is only ${String(Math.floor((ages[0] as number) / 60_000))} min old, retry in ${mins(gapMs - (ages[0] as number))} min` };
   if (ages.length >= maxIn) return { code: EXIT_PACING, busy: `launch pacing: ${String(ages.length)} claims in the last 10 min, retry in ${mins(PACING_WINDOW_MS - (ages[maxIn - 1] as number))} min` };

@@ -14,8 +14,8 @@ Slice of [crowd-control-animations](../done/crowd-control-animations.md), from [
 
 ## Progress (2026-11-28)
 
-Done: STATUS_LOOKS 16-20 (thorns, wound, burning, venom, mending) with loops in `src/game/fx/status-dot-view.ts`, stronger guard (8) shell, reduced-motion static poses, tests in `status-fx.test.ts`, spec `tests/e2e/status-dot-hot.spec.ts` (P2). Remaining: kindled (15) caster cue is coded but unreachable because `src/core/sim/view.ts:415` hides it; see [kindled-prime-view-exposure](../brainstorm/kindled-prime-view-exposure.md).
+Done: STATUS_LOOKS 16-20 (thorns, wound, burning, venom, mending) with loops in `src/game/fx/status-dot-view.ts`, stronger guard (8) shell, reduced-motion static poses, tests in `status-fx.test.ts`, spec `tests/e2e/status-dot-hot.spec.ts` (P2). Remaining: kindled (15) caster cue is coded but unreachable because `src/core/sim/view.ts:415` hides it; see [kindled-prime-view-exposure](kindled-prime-view-exposure.md).
 
 ## Done (2026-11-29, stale sweep)
 
-Shipped in `d2c0e0c93` (Draw burning, venom, mending, wound, thorns and stronger guard overlays). The one remaining item (kindled caster cue reachable) is tracked as [kindled-prime-view-exposure](../brainstorm/kindled-prime-view-exposure.md).
+Shipped in `d2c0e0c93` (Draw burning, venom, mending, wound, thorns and stronger guard overlays). The one remaining item (kindled caster cue reachable) is tracked as [kindled-prime-view-exposure](kindled-prime-view-exposure.md).

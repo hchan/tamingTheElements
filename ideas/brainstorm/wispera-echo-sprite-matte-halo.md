@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-27
 source: qa-r49-findings.md (item 3); see also qa-r46 (b), qa-r48 #1
+priority: medium
 ---
 
 # Wispera and Echo sprite matte halo

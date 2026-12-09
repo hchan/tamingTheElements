@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { RenderActionBar, RenderArcade } from '@core/index';
 import { abilityShortOfSprite } from './kit-names';
 import { hudText } from './hud-ctx';
+import { ceilSecs } from './stun-secs';
 import { slimBar } from './slim-hud';
 
 /**
@@ -16,8 +17,7 @@ interface FoeChip {
   readonly left: number;
 }
 
-/** Game ticks per second (50 Hz). */
-const TPS = 50;
+/** Game ticks per second (50 Hz), derived from the tick length. */
 /** Where the tray sits (HUD px): right-aligned to the foe's bar end, a 6-7 px gap under the name line. */
 const FOE_TRAY_Y = 60;
 const FOE_FONT_PX = 10;
@@ -44,7 +44,7 @@ export function foeChips(bar: RenderActionBar | undefined, ar: Pick<RenderArcade
 
 /** One chip in words, never colour alone: the name and "ok" when ready, else the name and whole seconds left. */
 export function foeChipText(c: FoeChip): string {
-  return c.left > 0 ? `${c.name} ${String(Math.ceil(c.left / TPS))}s` : `${c.name} ok`;
+  return c.left > 0 ? `${c.name} ${String(ceilSecs(c.left))}s` : `${c.name} ok`;
 }
 
 interface FoeSegment {

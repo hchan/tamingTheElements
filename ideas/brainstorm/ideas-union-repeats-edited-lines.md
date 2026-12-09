@@ -4,6 +4,7 @@ added: 2026-11-30
 sim: no
 size: S
 blocked-by: after 02:00 push (merge-queue files are off limits before then)
+priority: medium
 ---
 # Ideas union merge re-adds edited lines
 mergeIdeaSides (tools/ci/merge-queue-pure.ts) appends each non-blank "theirs" line that "ours" lacks, so a line one side edited (link repoint) comes back as a duplicate on every union merge; hourly-pc-gate-and-e2e-comms.md reached 50 copies.

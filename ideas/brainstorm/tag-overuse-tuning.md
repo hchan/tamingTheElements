@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-28
 sim: yes
+priority: medium
 ---
 
 # Tag overuse tuning (proposal, not applied)

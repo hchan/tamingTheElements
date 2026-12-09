@@ -15,9 +15,9 @@ export const RING_ART: Readonly<Record<number, { readonly key: string; readonly 
 
 /** Arena stage kind of a water floor (RenderView.arcade().stage: 1 fire, 2 water, 3 earth, 4 air). */
 export const WATER_STAGE = 2;
-export const FIRE_STAGE = 1;
-export const EARTH_STAGE = 3;
-export const SLOW_STATUS = 6;
+const FIRE_STAGE = 1;
+const EARTH_STAGE = 3;
+const SLOW_STATUS = 6;
 
 export interface PlateStyle {
   readonly tint: number | undefined;

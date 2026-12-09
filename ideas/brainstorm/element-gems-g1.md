@@ -2,6 +2,7 @@
 status: idea
 sim: yes
 added: 2026-11-28
+priority: medium
 ---
 
 # Element gems g1: gem table, placement, pickup
@@ -12,3 +13,7 @@ Add `GEMS_ON` (false), GEM state block, dedicated sfc32 stream, mirrored placeme
 
 Sim-blocked: yes
 Size: M. Depends on: none
+
+## Remaining (swept 2026-12-08)
+
+On main only the presentation-side data model: `src/game/app/gem-powerups.ts` (`GEMS_ON = false`, power-up lists, `canPickGem`, `pickKind`, tests). Nothing in `src/core`: no GEM state block, sfc32 stream, placement, pickup, `GemTaken` event, snapshot or `SIM_VERSION` bump. All of the sim work above is still open.

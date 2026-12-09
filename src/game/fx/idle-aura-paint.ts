@@ -1,31 +1,9 @@
-import type Phaser from 'phaser';
+import { blob, poly, type Ctx2D } from './atlas-paint-kit';
 
 /** Pure canvas painters for the idle-aura atlas cells (split from idle-aura-view.ts; no scene state). */
 export const CELL = 32;
+export type { Ctx2D };
 
-export type Ctx2D = NonNullable<ReturnType<Phaser.Textures.CanvasTexture['getContext']>>;
-
-/** Soft white blob: `core` 0..1 sets how long the centre stays solid. */
-function blob(g: Ctx2D, x: number, y: number, r: number, core: number, a: number): void {
-  const grd = g.createRadialGradient(x, y, 0, x, y, r);
-  grd.addColorStop(0, `rgba(255,255,255,${String(a)})`);
-  grd.addColorStop(core, `rgba(255,255,255,${String(a * 0.6)})`);
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd;
-  g.fillRect(x - r, y - r, r * 2, r * 2);
-}
-function poly(g: Ctx2D, ox: number, oy: number, pts: readonly number[], a = 1): void {
-  g.fillStyle = `rgba(255,255,255,${String(a)})`;
-  g.beginPath();
-  for (let i = 0; i < pts.length; i += 2) {
-    const x = ox + (pts[i] ?? 0);
-    const y = oy + (pts[i + 1] ?? 0);
-    if (i === 0) g.moveTo(x, y);
-    else g.lineTo(x, y);
-  }
-  g.closePath();
-  g.fill();
-}
 function star(g: Ctx2D, cx: number, cy: number, r: number, thin: number): void {
   poly(g, cx, cy, [0, -r, thin, -thin, r, 0, thin, thin, 0, r, -thin, thin, -r, 0, -thin, -thin]);
   blob(g, cx, cy, r * 0.5, 0.3, 0.5);

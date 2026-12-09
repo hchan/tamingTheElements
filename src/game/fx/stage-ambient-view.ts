@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { Element } from '@core/index';
+import { LOGICAL_HEIGHT } from '../boot/viewport';
 import { AMBIENT_TEXTURES, AMBIENT_TEX_SIZE, STAGE_AMBIENT_DEPTH, ambientLayers, type AmbientLayer, type AmbientTex } from './stage-ambient';
 
 /**
@@ -8,7 +9,6 @@ import { AMBIENT_TEXTURES, AMBIENT_TEX_SIZE, STAGE_AMBIENT_DEPTH, ambientLayers,
  * emitters and they come back when the setting is switched off. View only: nothing here touches the sim, and the
  * emitters belong to the scene so they go with it (`destroy` also tears them down at once).
  */
-const ARENA_H = 720;
 const texKey = (id: AmbientTex): string => `stage-ambient:${id}`;
 
 function ensureTextures(scene: Phaser.Scene): void {
@@ -36,7 +36,7 @@ function ensureTextures(scene: Phaser.Scene): void {
 export function ambientEmitterConfig(l: AmbientLayer, w: number): Phaser.Types.GameObjects.Particles.ParticleEmitterConfig {
   const cfg: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig = {
     x: { min: l.x.min * w, max: l.x.max * w },
-    y: { min: l.y.min * ARENA_H, max: l.y.max * ARENA_H },
+    y: { min: l.y.min * LOGICAL_HEIGHT, max: l.y.max * LOGICAL_HEIGHT },
     lifespan: { min: l.lifespan.min, max: l.lifespan.max },
     speedX: { min: l.speedX.min, max: l.speedX.max },
     speedY: { min: l.speedY.min, max: l.speedY.max },
