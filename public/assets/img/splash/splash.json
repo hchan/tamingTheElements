@@ -1,6 +1,7 @@
 {
   "help": {
     "air": "img/splash/help-air.webp",
+    "earth": "img/splash/help-earth.webp",
     "fire": "img/splash/help-fire.webp",
     "water": "img/splash/help-water.webp"
   },
