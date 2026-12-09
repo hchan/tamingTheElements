@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { describePrecheck, failureLines, makePrecheck, precheckPath, readPrecheck, tailLines, writePrecheck } from '../../tools/ci/nightly-precheck';
+import { describePrecheck, failureLines, makePrecheck, precheckNote, precheckPath, readPrecheck, tailLines, writePrecheck } from '../../tools/ci/nightly-precheck';
 import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
@@ -56,5 +56,32 @@ describe('nightly-precheck pure helpers', () => {
     expect(describePrecheck(undefined)).toEqual([]);
     expect(describePrecheck(makePrecheck('1234567890', true, 't'))).toEqual(['precheck gate:commit at 1234567: pass']);
     expect(describePrecheck(makePrecheck('1234567890', false, 't', { stdout: 'err1', stderr: '' }))).toEqual(['precheck gate:commit at 1234567: FAIL', '  | err1']);
+  });
+
+  describe('precheckNote', () => {
+    const sha = '1234567890abcdef';
+    const red = (failing?: string[]) => ({ schema: 1 as const, sha, pass: false, finishedAt: 't', ...(failing ? { failing } : {}) });
+
+    it('returns empty for an undefined status', () => {
+      expect(precheckNote(undefined, sha)).toBe('');
+    });
+
+    it('returns empty for a passing run', () => {
+      expect(precheckNote({ ...red(['a']), pass: true }, sha)).toBe('');
+    });
+
+    it('returns empty when the status is for a different sha', () => {
+      expect(precheckNote(red(['a']), 'ffffffffffff')).toBe('');
+    });
+
+    it('lists failing names joined by "; " after the 7-char sha', () => {
+      expect(precheckNote(red(['a.test.ts', 'b.test.ts']), sha)).toBe('the 23:00 precheck gate:commit FAILED at 1234567: a.test.ts; b.test.ts');
+    });
+
+    it('says no test names were parsed when failing is missing or empty', () => {
+      const want = 'the 23:00 precheck gate:commit FAILED at 1234567 (no test names parsed; see nightly-precheck.json tail)';
+      expect(precheckNote(red(), sha)).toBe(want);
+      expect(precheckNote(red([]), sha)).toBe(want);
+    });
   });
 });

@@ -5,6 +5,12 @@
     "fire": "img/splash/help-fire.webp",
     "water": "img/splash/help-water.webp"
   },
+  "hero": {
+    "air": "img/splash/hero-air.webp",
+    "earth": "img/splash/hero-earth.webp",
+    "fire": "img/splash/hero-fire.webp",
+    "water": "img/splash/hero-water.webp"
+  },
   "intro": {
     "air": "img/splash/intro-air.webp",
     "earth": "img/splash/intro-earth.webp",
