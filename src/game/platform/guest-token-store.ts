@@ -10,7 +10,7 @@ export const MAX_GUEST_TOKEN_MS = 24 * 3600 * 1000;
 export interface GuestTokenStore {
   /** The stored token while unexpired; a stale or corrupt entry is removed and `undefined` returned. */
   load(): string | undefined;
-  /** Keep `value` for `ttlMs` (capped at MAX_GUEST_TOKEN_MS); a NaN or non-positive ttl clears instead. */
+  /** Keep `value` for `ttlMs` (capped at MAX_GUEST_TOKEN_MS); a NaN or non-positive ttl, or an empty value, clears instead. */
   save(value: string, ttlMs: number): void;
   clear(): void;
 }
@@ -33,7 +33,7 @@ export function guestTokenStore(storage: Pick<Storage, 'getItem' | 'setItem' | '
       return undefined;
     },
     save(value, ttlMs) {
-      if (Number.isNaN(ttlMs) || ttlMs <= 0) { clear(); return; }
+      if (value === '' || Number.isNaN(ttlMs) || ttlMs <= 0) { clear(); return; }
       try { storage?.setItem(GUEST_TOKEN_KEY, JSON.stringify({ v: value, until: wallNow() + Math.min(ttlMs, MAX_GUEST_TOKEN_MS) })); } catch { /* memory only */ }
     },
     clear,
