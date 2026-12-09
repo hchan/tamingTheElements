@@ -27,7 +27,7 @@ export function repeatOf(args: readonly string[]): number {
     const a = args[i] as string;
     const m = /^--repeat(?:-each)?=(\d+)$/.exec(a);
     const v = m ? m[1] : a === '--repeat' || a === '--repeat-each' ? args[i + 1] : undefined;
-    if (v !== undefined && Number.isInteger(Number(v)) && Number(v) > 0) return Number(v);
+    if (v !== undefined && /^\d+$/.test(v) && Number.isSafeInteger(Number(v)) && Number(v) > 0) return Number(v);
   }
   return 1;
 }
