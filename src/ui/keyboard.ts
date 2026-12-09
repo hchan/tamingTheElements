@@ -26,8 +26,13 @@ const TEXT_TARGETS = new Set(['TEXTAREA', 'SELECT']);
 
 /** Input types that take typed text; radios, checkboxes, sliders and buttons are not text entry, so Escape goes back there. */
 const TEXT_INPUT_TYPES = new Set(['', 'text', 'search', 'email', 'url', 'tel', 'password', 'number']);
-const isTextEntry = (t: HTMLElement | null): boolean =>
-  t?.tagName === 'INPUT' && TEXT_INPUT_TYPES.has((t as HTMLInputElement).type.toLowerCase());
+const isTextEntry = (t: HTMLElement | null): boolean => {
+  if (t === null) return false;
+  if (t.tagName === 'INPUT') return TEXT_INPUT_TYPES.has((t as HTMLInputElement).type.toLowerCase());
+  // A contenteditable element takes typed text; also read the attribute because some DOMs do not implement isContentEditable.
+  const ce = t.getAttribute('contenteditable');
+  return t.isContentEditable || (ce !== null && ce !== 'false');
+};
 
 export interface KeyLike {
   readonly key: string;
