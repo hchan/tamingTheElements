@@ -22,5 +22,13 @@
  "bd_vs_air": {"approved": "bd_vs_air_t2i_68022_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
  "bd_vs_fire": {"approved": "bd_vs_fire_t2i_68002_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
  "bd_vs_water": {"approved": "bd_vs_water_t2i_68013_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
- "bd_vs_earth": {"approved": "bd_vs_earth_i2i_68053_d0.45_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true}
+ "bd_vs_earth": {"approved": "bd_vs_earth_i2i_68053_d0.45_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_intro_air": {"approved": "bd_intro_air_t2i_70021_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_intro_earth": {"approved": "bd_intro_earth_t2i_70031_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_intro_fire": {"approved": "bd_intro_fire_t2i_70001_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_intro_water": {"approved": "bd_intro_water_t2i_70011_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_online_air": {"approved": "bd_online_air_t2i_69021_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_online_earth": {"approved": "bd_online_earth_t2i_69031_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_online_fire": {"approved": "bd_online_fire_t2i_69002_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_online_water": {"approved": "bd_online_water_t2i_69112_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true}
 }
