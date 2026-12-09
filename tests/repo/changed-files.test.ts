@@ -56,4 +56,11 @@ describe('parseBase (tools/ci/changed-files.ts)', () => {
     expect(parseBase(['--base=abc'])).toBe('abc');
     expect(parseBase(['--base', '--x'], 'HEAD~1')).toBe('HEAD~1');
   });
+
+  it('treats an empty value as missing instead of diffing against an empty ref', () => {
+    expect(parseBase(['--base', ''])).toBe('main');
+    expect(parseBase(['--base='])).toBe('main');
+    expect(parseBase(['--base', ''], 'HEAD~1')).toBe('HEAD~1');
+    expect(parseBase(['--base=', '--json'], 'HEAD~1')).toBe('HEAD~1');
+  });
 });

@@ -16,7 +16,8 @@ export function changedFiles(base: string, opts: ChangedFilesOpts = {}): string[
   return [...new Set([...gitLines(['diff', '--no-renames', '--name-only', '-z', base]), ...gitLines(['ls-files', '--others', '--exclude-standard', '-z'])])];
 }
 
-/** Value after `--base` in argv, else `def`. */
+/** Value after `--base` in argv, else `def` (an empty value, `--base ''` or `--base=`, counts as missing). */
 export function parseBase(argv: readonly string[], def = 'main'): string {
-  return flagValue(argv, '--base') ?? def;
+  const v = flagValue(argv, '--base');
+  return v === undefined || v === '' ? def : v;
 }
