@@ -17,6 +17,7 @@
  */
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ALLOW_STALE_ENV } from './gate-stale-base';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, GATE_TIMEOUT_MS, MAX_RUN_MS, noPushEnv, originUrl } from './nightly-fix-logic';
 import { describePcGate, exemptRedShas, pcGateNote, pcGateRedBlockers, PUSH_EXEMPT_RED_CLASSES, readPcGateFile, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
 import { appendRunSafe } from './run-ledger-safe';
@@ -421,7 +422,8 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     const rs = d.run('git', ['reset', '--hard', tested], wt, wtEnv);
     ready = rs.code === 0 ? d.run('git', ['clean', '-fd'], wt, wtEnv) : rs;
   }
-  const g = ready.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, gateEnv, capped()) : ready;
+  // The tested sha is deliberately an older green full-run sha, so gate.ts's stale-base guard (limit 20 behind main) must not refuse it (2026-12-09: exit 9, push blocked). Only this call; every other gate run keeps the guard.
+  const g = ready.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, { ...gateEnv, [ALLOW_STALE_ENV]: '1' }, capped()) : ready;
   const gateOk = g.code === 0;
   mac = gateOk ? 'green' : 'red';
   if (!gateOk) {
