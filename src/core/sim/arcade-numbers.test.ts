@@ -85,16 +85,16 @@ describe('Arcade numbers table (FUN-DESIGN 2.13, WP-arcade-numbers)', () => {
   });
 });
 
-describe('SIM_VERSION 120 retune (supersedes the v113-v118 pins; sindarosa is the unchanged v118 row)', () => {
+describe('SIM_VERSION 127 retune (supersedes the v120 pins; sindarosa is the unchanged v118 row)', () => {
   it('pins the retuned [life, damage] rows and the 2v2 team-life per-mille of the moved heroes', () => {
-    expect(arcadeRaceNumbers('brazgor')).toEqual([5942, 850]);
-    expect(arcadeRaceNumbers('ouroth')).toEqual([7312, 1264]);
-    expect(arcadeRaceNumbers('kindrel')).toEqual([7487, 1537]);
-    expect(arcadeRaceNumbers('nykra')).toEqual([6250, 1215]);
+    expect(arcadeRaceNumbers('brazgor')).toEqual([5348, 850]);
+    expect(arcadeRaceNumbers('ouroth')).toEqual([7600, 1264]);
+    expect(arcadeRaceNumbers('kindrel')).toEqual([8011, 1537]);
+    expect(arcadeRaceNumbers('nykra')).toEqual([7502, 1215]);
     expect(arcadeRaceNumbers('sindarosa')).toEqual([2708, 760]);
     expect([1, 3, 2].map((n) => arcadeLifePm(arcadeRaceNumbers('sindarosa')[0], n, 'sindarosa'))).toEqual([2708, 2269, 2949]);
-    expect([1, 3, 2].map((n) => arcadeLifePm(arcadeRaceNumbers('brazgor')[0], n, 'brazgor'))).toEqual([5942, 2240, 2912]);
-    expect(ARCADE_2V2_LIFE_PM['kindrel']).toBe(687);
+    expect([1, 3, 2].map((n) => arcadeLifePm(arcadeRaceNumbers('brazgor')[0], n, 'brazgor'))).toEqual([5348, 2240, 2912]);
+    expect(ARCADE_2V2_LIFE_PM['kindrel']).toBe(642);
     expect(ARCADE_2V2_LIFE_PM['ishimi']).toBe(729);
   });
 });

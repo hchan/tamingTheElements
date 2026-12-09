@@ -267,6 +267,8 @@ SIM_VERSION 125 (Arcade only; Classic bit-identical): a Run Away starts invulner
 
 SIM_VERSION 126 (Arcade only; Classic bit-identical): hero push-apart (`pushApart` in `src/core/sim/systems/arcade/push-apart.ts`, called at the end of `movementSystem`; `PUSH_APART_PX` 2 in `src/core/data/arcade.ts`; FUN-DESIGN 2.3b). Overlapping fighters slide apart by integer px (equal centres: team 0 low, team 1 high); no RNG, no event. Arcade goldens/baselines are re-recorded; Classic goldens change only in the simVersion header.
 
+SIM_VERSION 127 (Arcade only; Classic bit-identical): 1v1 life retune after the v126 push-apart. 12 `hpPm` rows in `ARCADE_RACE_NUMBERS` changed with exact `ARCADE_2V2_LIFE_PM` offsets (pinned 3v3 and 2v2 team life bit-identical, `arcade-numbers-team-life.test.ts`); damage and supers untouched. The Arcade 1v1 and run goldens and the Arcade 1v1/full-roster baselines are re-recorded; the team goldens change only their version header; Classic hashes unchanged.
+
 ## Changing the contract or data
 
 Any change to this contract, to a system or its order in `src/core/sim/step.ts`, to a state layout, or to any sim data value

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-08
 priority: high
 ---
@@ -15,3 +15,5 @@ Do: retune Arcade numbers (ARCADE_RACE_NUMBERS and the melee/ranged balance) so 
 the cross is at or above .42, then switch the three `it.fails` in tests/repo/balance-gate.test.ts back to `it`. Also
 decide the pinned stalemate seed hyalia vs umbrel 3986495513 (now in RESIDUAL in tests/repo/arcade-stale-seeds.test.ts).
 Sim change: needs SIM_VERSION bump and a re-record.
+
+Done: SIM_VERSION 127, 12 hpPm rows with exact 2v2 offsets (docs/BALANCE.md "Arcade 1v1 life retune after the push-apart"). Residual: hyalia vs umbrel stalemate accepted; abyssor 2v2 left to arcade-2v2-life-refit-after-stun-v124.
