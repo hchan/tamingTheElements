@@ -18,6 +18,8 @@ const risky: Array<[string, string]> = [
   ['vitest.config.ts', 'tool config'],
   ['eslint.config.js', 'tool config'],
   ['tsconfig.app.json', 'tsconfig'],
+  ['packages/relay/package.json', 'package.json'],
+  ['packages/relay/tsconfig.json', 'tsconfig'],
   ['.claude/settings.json', '.claude'],
   ['.github/workflows/x.yml', 'workflow'],
 ];
