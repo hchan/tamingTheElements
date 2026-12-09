@@ -30,6 +30,12 @@ describe('export-import', () => {
     expect(parseImport('[]').ok).toBe(false);
     expect(parseImport('{"format":"other"}')).toMatchObject({ ok: false });
     expect(parseImport('{"format":"tte-save"}')).toMatchObject({ ok: false });
+    const huge = parseImport(JSON.stringify({ format: 'x'.repeat(100000) }));
+    expect(huge.ok).toBe(false);
+    if (!huge.ok) expect(huge.message.length).toBeLessThan(120);
+    const obj = parseImport(JSON.stringify({ format: { a: 1 } }));
+    expect(obj.ok).toBe(false);
+    if (!obj.ok) expect(obj.message).not.toContain('[object Object]');
     const future = parseImport(JSON.stringify({ format: 'tte-save', data: { schemaVersion: 99 } }));
     expect(!future.ok && future.message).toContain('newer version');
   });
