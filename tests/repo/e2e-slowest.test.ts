@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTop, renderSlowest } from '../../tools/ci/e2e-slowest';
+import { parseFrom, parseTop, renderSlowest } from '../../tools/ci/e2e-slowest';
 import type { Durations } from '../../tools/ci/touched-specs';
 
 const d: Durations = {
@@ -43,5 +43,17 @@ describe('parseTop', () => {
     const argv = ['--from', 'r.json'];
     const old = Number(argv[argv.indexOf('--top') + 1] ?? 15);
     expect(old).toBeNaN();
+  });
+});
+
+describe('parseFrom', () => {
+  it('reads the path after --from or after --from=', () => {
+    expect(parseFrom(['--from', 'r.json'])).toBe('r.json');
+    expect(parseFrom(['--from=r.json'])).toBe('r.json');
+  });
+  it('is undefined when missing, last, or followed by another flag', () => {
+    expect(parseFrom(['--from', '--top', '5'])).toBeUndefined();
+    expect(parseFrom(['--from'])).toBeUndefined();
+    expect(parseFrom([])).toBeUndefined();
   });
 });
