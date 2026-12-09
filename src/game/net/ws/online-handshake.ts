@@ -15,7 +15,7 @@ export const NET: OnlineFailure = { kind: 'network' };
 export const fail = (failure: OnlineFailure): { ok: false; failure: OnlineFailure } => ({ ok: false, failure });
 export const ok = <T>(value: T): { ok: true; value: T } => ({ ok: true, value });
 /** [choice] Longest resting window honoured, one day (online-quick-model.ts MAX_REST_MS is the same value in ms). */
-export const MAX_REST_SEC = 86_400;
+const MAX_REST_SEC = 86_400;
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 /** Body value if a non-negative integer, else the header if plain digits, else 0. */
 const retryAfter = (body: unknown, header: string | null): number => {
