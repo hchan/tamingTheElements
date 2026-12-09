@@ -79,6 +79,10 @@ describe('ability usage --seeds', () => {
   it.each(['abc', 'NaN', '0', '-2', '', '1.5', '0x4', '1e1', ' 3'])('rejects %j with a clear error', (raw) => {
     expect(() => parseSeeds(raw)).toThrow(/--seeds must be a positive integer/);
   });
+
+  it('rejects a digit string beyond the safe-integer range (400 nines is Infinity)', () => {
+    expect(() => parseSeeds('9'.repeat(400))).toThrow(/--seeds/);
+  });
 });
 
 describe('ability usage --seed, --ai-level, --ruleset', () => {
@@ -98,6 +102,7 @@ describe('ability usage --seed, --ai-level, --ruleset', () => {
     [{ 'ai-level': ' 3' }, /--ai-level/],
     [{ seed: 'x' }, /--seed\b/],
     [{ seed: '' }, /--seed\b/],
+    [{ seed: '9'.repeat(30) }, /--seed\b/],
     [{ ruleset: 'clasic' }, /--ruleset/],
   ])('rejects %j naming the flag', (values, re) => {
     expect(() => parseUsageArgs(values)).toThrow(re);
