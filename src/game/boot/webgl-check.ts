@@ -28,6 +28,6 @@ export function hasWebgl(canvas: ProbeCanvas): boolean {
   }
 }
 
-export function detectWebgl(forceNoWebgl: boolean, createCanvas: () => ProbeCanvas): boolean {
+export function detectWebgl(forceNoWebgl: boolean, createCanvas: () => ProbeCanvas = () => document.createElement('canvas')): boolean {
   return !forceNoWebgl && hasWebgl(createCanvas());
 }

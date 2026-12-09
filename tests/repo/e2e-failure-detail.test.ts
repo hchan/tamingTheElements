@@ -1,14 +1,14 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { diedBeforeReport, exitHint, namedKill,printFailureSummary, summaryFromJsonText } from '../../tools/ci/e2e-failure-detail';
 import { briefLine, describeStatus, finishStatus, parseResults, pendingStatus, validateStatus, refWhere, type NightlyStatus, type TestRef } from '../../tools/ci/nightly-status';
 import { morningReport } from '../../tools/ci/nightly-fix-logic-report';
 import { redact } from '../../tools/ci/redact';
 import { parseFailureDetail } from '../../tools/ci/pc-gate-logic';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 const fdDirs: string[] = [];
 const fdDir = (): string => { const d = mkdtempSync(join(scratchRoot(), 'tte-fd-')); fdDirs.push(d); return d; };
 afterAll(() => { for (const d of fdDirs) rmSync(d, { recursive: true, force: true }); });

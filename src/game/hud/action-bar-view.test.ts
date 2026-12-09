@@ -38,6 +38,11 @@ function fakeObject(): Fake {
   return o;
 }
 
+/** The only Scene cast in this file: the tests pass partial stubs. */
+function asScene(stub: object): Phaser.Scene {
+  return stub as unknown as Phaser.Scene;
+}
+
 type PointerFn = (p: { x: number; y: number; worldX: number; worldY: number }) => void;
 
 function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?: () => ScreenBox; width?: number; haveTexture?: boolean; arcade?: unknown; cam?: { zoom: number; scrollX: number; scrollY: number; width: number; height: number } }) {
@@ -49,7 +54,7 @@ function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?:
   const frames = new Map<string, [number, number, number, number]>();
   const state = { bar: opts.bar };
   const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280 }) };
-  const scene = {
+  const scene = asScene({
     game: { canvas, registry: { get: () => undefined } },
     // Height 720 x the resolution; the canvas is drawn 1:1 in CSS px (1280 wide, or the wide view's width).
     scale: { width: opts.width ?? 1280, height: opts.cam?.height ?? ((opts.width ?? 1280) * 720) / 1280, displaySize: { width: ((opts.width ?? 1280) * 720) / (opts.cam?.height ?? ((opts.width ?? 1280) * 720) / 1280) } },
@@ -67,7 +72,7 @@ function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?:
       on: (e: string, f: PointerFn) => { if (e === 'pointerdown') handler = f; },
       off: (e: string, f: PointerFn) => { if (e === 'pointerdown' && f === handler) { offCalled = true; handler = undefined; } },
     },
-  } as unknown as Phaser.Scene;
+  });
   const emitted: Command[] = [];
   const view = { actionBar: () => state.bar, arcade: () => opts.arcade } as unknown as RenderView;
   const v = new ActionBarView(scene, view, (c) => { emitted.push(c); }, 0, undefined, opts.styled ?? false, opts.place);
@@ -280,9 +285,9 @@ describe('one cooldown renderer for every kind of box', () => {
 
 describe('gradedTexture', () => {
   it('returns the original key when the source has no canvas path, and reuses an existing graded copy', () => {
-    const none = { textures: { exists: () => false, get: () => ({}) } } as unknown as Phaser.Scene;
+    const none = asScene({ textures: { exists: () => false, get: () => ({}) } });
     expect(gradedTexture(none, 'abilities')).toBe('abilities');
-    const have = { textures: { exists: (k: string) => k === 'abilities~grim' } } as unknown as Phaser.Scene;
+    const have = asScene({ textures: { exists: (k: string) => k === 'abilities~grim' } });
     expect(gradedTexture(have, 'abilities')).toBe('abilities~grim');
   });
 });

@@ -376,7 +376,7 @@ sequenceDiagram
     Note over C: show 'Update needed, reload the page', no retry
 ```
 
-Two separate checks (spec 2): `PROTOCOL_VERSION` (one byte, now 2, exact match, checked at HELLO) and `SIM_VERSION` (u16; the queue pairs only equal values,
+Two separate checks (spec 2): `PROTOCOL_VERSION` (one byte, now 3, see [ONLINE-PROTOCOL.md](ONLINE-PROTOCOL.md); exact match, checked at HELLO) and `SIM_VERSION` (u16; the queue pairs only equal values,
 a room join with another one is ERROR `sim-mismatch`). A wire-format change bumps the protocol byte and the package MAJOR version
 ([RELAY-PACKAGE.md](RELAY-PACKAGE.md)). Cheats and flags are refused by the setup handshake before tick 0.
 
@@ -571,7 +571,7 @@ flowchart TD
   far-ahead ticks ignored) and the relay checks only frame shape, sender slot and `matchId`. A modified client can send only its own legal inputs.
 - **Frame hygiene.** Text frames, unknown types and wrong lengths are ERROR `bad-frame` and a close; oversized frames are `too-big`. `rate-limited`
   (`0x0009`) is defined in the spec for the host adapter; `RelayCore` does not emit it today [fact: grep], so limiting is the adapter's job.
-- **CORS.** Responses allow only the game's origins (Pages and the itch build).
+- **CORS.** Responses allow only the game's origins (the GitHub Pages origin).
 - **Credentials.** None are read, stored or printed by this repo's net code; deployment secrets belong to the separate backend repository.
 
 ## 19. Open questions
@@ -586,7 +586,7 @@ flowchart TD
 | 7 | Ticket in the query string appears in access logs; first-message auth would avoid it if the host allows | backend adapter owner |
 | 8 | Per-match state across invocations needs a store; check its cost per match | backend adapter owner |
 | 9 | Kill switch scope: let a running match finish (current rule: until the match ends or 60 s) or cut it | product owner |
-| 10 | Origins and the itch build: both origins allowed, same base URL baked into each build | release owner |
+| 10 | Origin: the GitHub Pages origin allowed, its base URL baked into the build | release owner |
 | 11 | Wiring: quick match wires the Arena and menu to the online client; check whether HASH, RESULT and DESYNC senders are still called only by the harness | client owner |
 | 12 | ~~Retirement of the WebRTC path~~ done: WebRTC is removed, Online is WebSocket only | product owner |
 

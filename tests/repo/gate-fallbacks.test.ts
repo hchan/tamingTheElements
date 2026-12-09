@@ -1,12 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fallbackLogFile, logFallback, parseFallbacks, readFallbacks, reportLines } from '../../tools/ci/fallback-log';
 import { allGood, runSelftest, verdict } from '../../tools/ci/fallbacks-selftest';
 import { RERUN_ENV, classifyRed, rerunArgv, rerunOk, runGrouped, unitSpecs, withTimeout } from '../../tools/ci/pc-gate-fallbacks';
+import { repoRoot as repo } from './helpers/repo-root';
 
-const repo = resolve(import.meta.dirname, '../..');
 let root: string;
 beforeEach(() => { mkdirSync(join(repo, '.scratch'), { recursive: true }); root = mkdtempSync(join(repo, '.scratch', 'gate-fallbacks-test-')); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });

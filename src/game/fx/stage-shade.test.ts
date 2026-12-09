@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { mountStageShade, SHADE_ALPHA, shadeRect } from './stage-shade';
+import { AIR_SHADE_ALPHA, mountStageShade, SHADE_ALPHA, shadeRect } from './stage-shade';
 
 describe('stage-shade helpers', () => {
   it('centres the pool on the body, wider than it, and low enough to read as cast on the floor', () => {
@@ -44,6 +44,16 @@ describe('mountStageShade', () => {
     expect(made.filter((m) => m.visible)).toHaveLength(2);
     expect(made[0]?.alpha).toBeCloseTo(SHADE_ALPHA);
     s.update(2, 1, false, boxes, 2);
+    expect(s.visible()).toBe(0);
+  });
+  it('draws a fainter dark contact pool per fighter on the Air stage (Echo on air)', () => {
+    const { scene, made } = fakeScene();
+    const s = mountStageShade(scene, 1280, 720, 1);
+    s.update(4, 1, false, boxes, 2);
+    expect(s.visible()).toBe(2);
+    expect(made.filter((m) => m.visible && m.alpha === AIR_SHADE_ALPHA)).toHaveLength(2);
+    expect(AIR_SHADE_ALPHA).toBeLessThan(SHADE_ALPHA);
+    s.update(3, 1, false, boxes, 2);
     expect(s.visible()).toBe(0);
   });
   it('hides the pools under high contrast', () => {

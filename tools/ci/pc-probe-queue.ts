@@ -3,10 +3,10 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** pc:probe's view of the e2e router queue (the PC job server's cpu lanes): "busy (N queued, holder X)" versus idle. */
-export type LaneItems = { running?: { owner?: unknown }[]; queued?: unknown[]; hold?: unknown };
+type LaneItems = { running?: { owner?: unknown }[]; queued?: unknown[]; hold?: unknown };
 export type QueueStatus = Record<string, LaneItems | undefined>;
 
-export const CPU_LANES = ['cpu-short', 'cpu-full', 'cpu-unit'];
+const CPU_LANES = ['cpu-short', 'cpu-full', 'cpu-unit'];
 
 /** One redacted clause for the probe line; empty when the status has no cpu lanes. */
 export function formatQueue(lanes: QueueStatus | undefined): string {
