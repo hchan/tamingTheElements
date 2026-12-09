@@ -146,7 +146,7 @@ function buildSaveBox(
 
 /** Keeps Tab and Shift+Tab cycling inside the panel. */
 function trapTab(box: HTMLElement, e: KeyboardEvent): void {
-  const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.closest('[hidden]'));
   if (items.length === 0) return;
   const at = items.indexOf(document.activeElement as HTMLElement);
   const next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at < 0 || at >= items.length - 1 ? 0 : at + 1;
