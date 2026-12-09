@@ -500,7 +500,10 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
     if (pick.staleBehind) {
       // Loud and about tonight: name tonight's sha and verdict, not the old green run that only explains why nothing could be pushed.
       const tonight = lines.map((l) => { try { return JSON.parse(l) as NightlyStatus; } catch { return undefined; } }).reverse().find((r) => r?.sha === tonightSha);
-      refuse(tonightSha, nightVerdict(tonight), `no fresh target: tonight's full run at ${tonightSha.slice(0, 7)} had new reds and the last green full run ${run.sha.slice(0, 7)} is already contained in origin/main (nothing to push); a fresh green full run of current main is needed`);
+      const tv = nightVerdict(tonight);
+      // Say what tonight's run really was: a green or known-red-only run reaches here when it finished before this job started (not collected by this job, so the clean route refused it).
+      const what = tv === 'new-red' ? 'had new reds' : tv === 'not-run' ? 'has no results' : `was ${tv} (no new reds) but finished before this job started, so the clean route did not take it`;
+      refuse(tonightSha, tv, `no fresh target: tonight's full run at ${tonightSha.slice(0, 7)} ${what} and the last green full run ${run.sha.slice(0, 7)} is already contained in origin/main (nothing to push); a fresh green full run of current main is needed`);
       return false;
     }
     refuse(run.sha, nightVerdict(run), `last green full run ${run.sha.slice(0, 7)} diverged from origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`);
