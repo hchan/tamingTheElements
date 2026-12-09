@@ -73,8 +73,10 @@ describe('status rings', () => {
       const ys = (pts: readonly number[]): number[] => pts.filter((_, i) => i % 2 === 1);
       const farRim = f.segs.find((g) => g.far && g.width > 0);
       const nearRim = f.segs.find((g) => !g.far && g.width > 0);
-      expect(farRim).toBeDefined();
-      expect(nearRim).toBeDefined();
+      expect(farRim?.far).toBe(true);
+      expect(nearRim?.far).toBe(false);
+      expect(farRim?.pts.length).toBeGreaterThan(0);
+      expect(nearRim?.pts.length).toBeGreaterThan(0);
       for (const y of ys(farRim?.pts ?? [])) expect(y).toBeLessThanOrEqual(f.cy + 1e-6);
       for (const y of ys(nearRim?.pts ?? [])) expect(y).toBeGreaterThanOrEqual(f.cy - 1e-6);
       expect(f.cy).toBeGreaterThan(body.y + body.h * 0.9);

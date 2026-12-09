@@ -11,6 +11,9 @@ class FakeHTMLElement {
   hasAttribute(name: string): boolean {
     return name === 'href' && this.href;
   }
+  getAttribute(): string | null {
+    return null;
+  }
   click(): void {
     this.clicked++;
   }
@@ -18,7 +21,7 @@ class FakeHTMLElement {
 
 interface Rig {
   doc: Document;
-  press: (key: string, target?: unknown) => { prevented: boolean };
+  press: (key: string, target?: unknown, repeat?: boolean) => { prevented: boolean };
   navigate: ReturnType<typeof vi.fn>;
   setPause: (open: boolean) => void;
   off: () => void;
@@ -41,9 +44,9 @@ function rig(route: string): Rig {
     off,
     setPause: (o) => void (pause = o),
     listeners: () => (handler ? 1 : 0),
-    press: (key, target) => {
+    press: (key, target, repeat = false) => {
       let prevented = false;
-      handler?.({ key, defaultPrevented: false, target, preventDefault: () => void (prevented = true) });
+      handler?.({ key, defaultPrevented: false, repeat, target, preventDefault: () => void (prevented = true) });
       return { prevented };
     },
   };
@@ -96,6 +99,23 @@ describe('installMenuKeys', () => {
       r.press('Escape', new FakeHTMLElement('INPUT', false, type));
       expect(r.navigate).toHaveBeenCalledWith('#main');
     }
+  });
+
+  it('auto-repeat Escape does not navigate again (holding it must not skip a screen); the first press does', () => {
+    const r = rig('character');
+    expect(r.press('Escape', undefined, true).prevented).toBe(true);
+    expect(r.navigate).not.toHaveBeenCalled();
+    r.press('Escape');
+    expect(r.navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('auto-repeat Space does not re-click a focused link', () => {
+    const r = rig('main');
+    const link = new FakeHTMLElement('A', true);
+    expect(r.press(' ', link, true).prevented).toBe(true);
+    expect(link.clicked).toBe(0);
+    r.press(' ', link);
+    expect(link.clicked).toBe(1);
   });
 
   it('other keys never navigate', () => {

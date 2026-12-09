@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // Size bar for test and spec files (owner, 2026-11-27): every tracked *.test.ts / *.spec.ts stays within LIMIT
 // physical lines (wc -l), like the production files in file-size.test.ts. Split by topic into sibling files and put
 // shared helpers in a non-test *-kit.ts / *-testkit.ts leaf instead of growing a file past the bar.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const LIMIT = 500;
 
 function lineCount(file: string): number {

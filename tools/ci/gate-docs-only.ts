@@ -9,11 +9,17 @@ import { spawnSync } from 'node:child_process';
 /** Env flag set by cpu-slot.ts for the gate-fast child it runs slot-free. */
 export const DOCS_ONLY_ENV = 'TTE_GATE_FAST_DOCS_ONLY';
 
-/** Repo tests that docs/ideas edits can break; run by name in docs-only mode. */
-export const DOCS_ONLY_TESTS = [
-  'tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts', 'tests/repo/ideas-shipped.test.ts',
-  'tests/repo/ideas-stale.test.ts', 'tests/repo/repo-map.test.ts', 'tests/repo/links.test.ts',
+/** Tree-reading pin tests of ideas/ and its doc links; one table for both gate:fast paths (every tests/repo ideas-*, docs-idea* and known-red-ideas-exist test must be listed: tests/repo/gate-fast-ideas-pins.test.ts). */
+export const IDEAS_PIN_TESTS = [
+  'tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts', 'tests/repo/ideas-shipped.test.ts', 'tests/repo/ideas-stale.test.ts',
+  'tests/repo/ideas-folders.test.ts', 'tests/repo/ideas-no-done-twin.test.ts', 'tests/repo/ideas-no-repeated-lines.test.ts',
+  'tests/repo/ideas-no-todo-body.test.ts', 'tests/repo/known-red-ideas-exist.test.ts',
+  'tests/repo/ideas-added-date.test.ts', 'tests/repo/ideas-priority.test.ts',
+  'tests/repo/docs-ideas-links.test.ts', 'tests/repo/docs-idea-paths.test.ts',
 ] as const;
+
+/** Repo tests that docs/ideas edits can break; run by name in docs-only mode. */
+export const DOCS_ONLY_TESTS = [...IDEAS_PIN_TESTS, 'tests/repo/repo-map.test.ts', 'tests/repo/links.test.ts'] as const;
 
 const DOCS_PATH = /^(ideas\/.+|docs\/.+\.md|[^/]+\.md)$/;
 

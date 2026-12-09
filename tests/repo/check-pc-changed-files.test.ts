@@ -1,17 +1,17 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 // changedFiles uses the process cwd, so it runs in a tsx subprocess inside a throwaway repo under .scratch/.
-const ROOT = resolve(__dirname, '../..');
+import { repoRoot as ROOT } from './helpers/repo-root';
+import { scratchGit } from './scratch-git-testkit';
 const SCRATCH = join(ROOT, '.scratch', 'check-pc-changed-files-test');
 const TSX = join(ROOT, 'node_modules', '.bin', 'tsx');
 const MODULE = join(ROOT, 'tools', 'ci', 'check-pc.ts');
 
 let repo: string;
-const git = (...a: string[]): string =>
-  execFileSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' });
+const git = scratchGit(() => repo);
 const put = (p: string, s = 'x\n'): void => {
   mkdirSync(dirname(join(repo, p)), { recursive: true });
   writeFileSync(join(repo, p), s);

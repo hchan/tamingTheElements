@@ -1,11 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { emitMissedAlarm, main, passesOnMain, statusFile, type Deps, type StoredStatus } from '../../tools/ci/pc-gate';
 import { EMPTY_STATUS } from '../../tools/ci/pc-gate-logic';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 const FAIL = 'aaaaaaa1111111';
 const GREEN = 'ccccccc1111111';

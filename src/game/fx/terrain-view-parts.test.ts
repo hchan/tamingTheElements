@@ -148,7 +148,7 @@ describe('terrain view (fake scenes)', () => {
     const m = mount();
     m.frame();
     const n = m.state().noise;
-    expect(n).toBeDefined();
+    expect(n).toBeTypeOf('object');
     expect(typeof n.made).toBe('boolean');
     expect(typeof n.visible).toBe('boolean');
     expect(typeof n.alpha).toBe('number');

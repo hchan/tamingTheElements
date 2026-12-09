@@ -60,6 +60,16 @@ describe('pool:check --next batching (pool-check-next-slow)', () => {
     expect(warns[0]).toMatch(/UNKNOWN.*"s"/);
   });
 
+  it('queuedDoneChecker failClosed: a git failure reads as done (launch refuses); the default display form stays fail-open', () => {
+    const boom: Git = () => { throw new Error('git broke'); };
+    const warns: string[] = [];
+    const closed = queuedDoneChecker('own', boom, (m) => warns.push(m), true);
+    expect(closed('s')).toMatch(/UNKNOWN/);
+    expect(closed('t')).toMatch(/UNKNOWN/);
+    expect(warns).toHaveLength(1);
+    expect(queuedDoneChecker('own', boom, () => undefined)('s')).toBeUndefined();
+  });
+
   it('queuedDoneIndex: the own branch is ignored', () => {
     const idx = queuedDoneIndex('mine', fakeGit({ mine: T_ONE }, { [T_ONE]: ['s.md'] }, []));
     expect(idx.size).toBe(0);
