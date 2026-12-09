@@ -416,5 +416,7 @@
  *    Re-record reason: Run Away starts invulnerable (QA r110 #3); Classic bit-identical; Arcade goldens and baselines that press Run re-recorded because Arcade behaviour changed on purpose.
  * 126: Arcade only (Classic hashes unchanged). Hero push-apart (QA r3, FUN-DESIGN 2.3b): in the movement slot, after both fighters moved, overlapping fighters each slide min(PUSH_APART_PX 2, ceil(overlap / 2)) px apart along the axis with the smaller overlap (equal centres: team 0 left/up, team 1 right/down); a wall- or rock-held fighter passes its share to the other; skipped while either dashes or charges.
  *    Re-record reason: overlapping fighters are pushed apart by PUSH_APART_PX per game tick in the movement slot (QA r3); Classic bit-identical; Arcade goldens and the Arcade 1v1/full-roster/2v2 baselines re-recorded because Arcade behaviour changed on purpose.
+ * 127: Arcade only (Classic hashes unchanged). 1v1 life retune after the v126 push-apart: 12 `hpPm` rows in ARCADE_RACE_NUMBERS (nykra 6250 -> 7502, durrok 5532 -> 6528, curomo 6233 -> 7172, treenoc 6282 -> 6789, kindrel 7487 -> 8011, abyssor 5707 -> 6109, wispera 8028 -> 8347, vortigal 6598 -> 6860, ouroth 7312 -> 7600, pax 5380 -> 4953, brazgor 5942 -> 5348, glimmaw 7200 -> 6335) with exact ARCADE_2V2_LIFE_PM offsets, so 2v2/3v3 team life is bit-identical.
+ *    Re-record reason: v126 hero push-apart moved Arcade 1v1 (8 heroes outside 40-60, melee-vs-ranged cross .389 < .42); 12 hpPm rows with exact 2v2 offsets, 2v2/3v3 team life bit-identical; Classic unchanged. Arcade 1v1/run goldens and the Arcade 1v1/full-roster baselines re-recorded because Arcade behaviour changed on purpose.
  */
-export const SIM_VERSION = 126;
+export const SIM_VERSION = 127;

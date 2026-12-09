@@ -737,3 +737,13 @@ All cells are MEASUREMENT (measured 2026-11-2x with `tools/sim/balance.ts`, outp
 Levers: `SANDSTORM_SHOT_SPEED_PM` 900 (shots spawned under Sandstorm) and `GALE_KNOCKBACK_PM` 1100 (every knockback set under Gale, before the size weight). Arcade only, both teams; Classic bit-identical.
 
 MEASUREMENT (`balance:compare --ruleset arcade`, 1v1): largest deltas ouroth -2.5 pp, pax +1.4, wispera +1.4, cyclonius -1.1, sindarosa +1.1; stalemates 3 -> 3. 2v2 (`--team-size 2`, small fixed sample, chaotic as noted under v122): kindrel +4.4, pax +4.4, echo -4.3, sindarosa -3.9, vortigal +3.3; stalemates 1 -> 1. Baselines re-recorded.
+
+## Arcade 1v1 life retune after the push-apart (SIM_VERSION 127)
+
+Cause: the v126 hero push-apart (fighters no longer stack) took the stacked-hit advantage from melee. Baselines at v126: brazgor 63.3, glimmaw 67.3, pax 61.1, morblass 60.9 (too high); nykra 33.2, durrok 34.2, curomo 37.0, treenoc 37.8 (too low); melee-vs-ranged cross 38.9 % (gate .42).
+
+Change: 12 `hpPm` rows only (nykra 6250 -> 7502, durrok 5532 -> 6528, curomo 6233 -> 7172, treenoc 6282 -> 6789, kindrel 7487 -> 8011, abyssor 5707 -> 6109, wispera 8028 -> 8347, vortigal 6598 -> 6860, ouroth 7312 -> 7600, pax 5380 -> 4953, brazgor 5942 -> 5348, glimmaw 7200 -> 6335), each with an exact `ARCADE_2V2_LIFE_PM` offset so 2v2 and 3v3 team life is bit-identical (`arcade-numbers-team-life.test.ts`). Damage, supers and morblass untouched (life barely moves it; the other changes take about 2 pp off it).
+
+MEASUREMENT (TTE_MODS what-if before the edit, one round, no refit): M1 `balance.ts --ruleset arcade` (8 seeds): every hero 40.2-59.0 % (nykra 52.7, durrok 50.5, curomo 49.2, treenoc 40.2, brazgor 45.4, pax 43.8, glimmaw 55.8, morblass 59.0), cross 38.9 -> 43.8 %, stalemates 4 -> 4, timeouts 0. M2 `run-match --tournament` (16 seeds, seed 41): every hero 42.7-56.3 % (treenoc 42.7, wispera 43.5, glimmaw 56.3), melee-vs-ranged cross .476, 0 timeouts.
+
+The 2v2 outlier (abyssor 65.2 %) is left to ideas/brainstorm/arcade-2v2-life-refit-after-stun-v124.md; its `it.fails` stays. The pinned stalemate hyalia vs umbrel seed 3986495513 stays a documented residual (neither hero changed).
