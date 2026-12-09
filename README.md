@@ -64,7 +64,6 @@ Run as `pnpm <name>` (or `corepack pnpm <name>`).
 | `sim:net` | Headless networked bot match over the fake lockstep link ([docs/NETCODE.md](docs/NETCODE.md)) |
 | `fun:report` | Fun metrics of Arcade matches (round length, combos, race win rates); report only, see [docs/BALANCE.md](docs/BALANCE.md) |
 | `balance:compare` / `balance:record` | Diff or re-record the balance baselines in `tests/fixtures/balance` (`--ruleset arcade`, `--team-size 2`) |
-| `e2e:itch` / `build:itch` | Itch.io build and its Playwright smoke test |
 | `assets:build` | Copy manifest images and sounds from the restored legacy tree (`oracle:restore`) into `public/` |
 | `docs:gen` | Regenerate the generated tables in `docs/GAME-DESIGN.md` |
 | `format` | Placeholder, exits 1 ("not yet") |
