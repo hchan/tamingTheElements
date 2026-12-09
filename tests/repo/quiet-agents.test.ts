@@ -25,7 +25,7 @@ describe('quiet-agents', () => {
     expect(parseArgs(['--minutes=abc'], {}).minutes).toBe(15);
   });
   it('rejects zero, empty, negative, hex and exponent --minutes', () => {
-    for (const bad of ['', '0', '0.0', '-5', '0x10', '1e3', ' ', 'Infinity']) {
+    for (const bad of ['', '0', '0.0', '-5', '0x10', '1e3', ' ', 'Infinity', '1'.padEnd(400, '0'), '1'.padEnd(400, '0') + '.5']) {
       expect(parseArgs(['--minutes', bad], {}).minutes, `--minutes ${JSON.stringify(bad)}`).toBe(15);
       expect(parseArgs([`--minutes=${bad}`], {}).minutes, `--minutes=${JSON.stringify(bad)}`).toBe(15);
     }
