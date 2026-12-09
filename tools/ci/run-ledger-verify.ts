@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { flagValue } from './flag-arg';
+import { flagValue, intFlagValue } from './flag-arg';
 import { localStamp, osOffsetMin } from './pc-greens';
 import { foldRuns, nightlyHistory, readRuns, type FoldedRun } from './run-ledger';
 import { readJsonl, tornLine, verifyFiles } from './run-ledger-verify-files';
@@ -70,8 +70,9 @@ export function tail(dir: string, opts: { n?: number; kind?: string; machine?: s
 /** CLI body; returns the exit code. */
 export function main(cmd: string, argv: readonly string[], dir: string, print: (s: string) => void = console.log): number {
   if (cmd === 'tail') {
-    const n = Number(flagValue(argv, '--n') ?? 20);
-    if (!Number.isInteger(n) || n < 1) {
+    const hasN = argv.includes('--n') || argv.some((a) => a.startsWith('--n='));
+    const n = hasN ? intFlagValue(argv, '--n') : 20;
+    if (!Number.isSafeInteger(n) || n < 1) {
       console.error('usage: runs:tail [--n <integer >= 1>] [--kind K] [--machine M] [--dir D]');
       return 2;
     }
