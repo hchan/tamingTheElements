@@ -1,3 +1,5 @@
+import { navigateHash } from '../dom';
+import { notify } from '../../game/platform/storage/notices';
 import type { Screen } from './screen';
 
 /**
@@ -10,11 +12,18 @@ export function guideScreen(): Screen {
   return {
     mount(container) {
       gone = false;
-      void import('./guide').then((m) => {
-        if (gone) return;
-        inner = m.guideContent();
-        inner.mount(container);
-      });
+      void import('./guide').then(
+        (m) => {
+          if (gone) return;
+          inner = m.guideContent();
+          inner.mount(container);
+        },
+        () => {
+          if (gone) return;
+          notify('Guide could not load. Reload the page.');
+          navigateHash('help');
+        },
+      );
     },
     unmount() {
       gone = true;

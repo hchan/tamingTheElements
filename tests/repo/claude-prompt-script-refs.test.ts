@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * docs-pnpm-scripts.test.ts covers README, CLAUDE.md, docs and .claude/rules; this covers the rest of .claude.
  * The pnpm extraction and skip logic mirrors that test.
  */
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const BUILTINS = new Set(['exec', 'install', 'add', 'run', 'dlx', 'test', 'version', 'in', 'i', 'pack', 'audit', 'is', 'pinned']);
 
 /** Returns `file:line: ref` for each stale `pnpm <script>` or missing `tools/` path in `text`. */

@@ -16,7 +16,7 @@ export interface HaloStyle {
 
 const glow = (color: number, w = 2.1, h = 1.6): HaloStyle => ({ color, add: true, cy: 0.55, w, h });
 
-export const HALO_STYLE: Readonly<Record<string, HaloStyle>> = {
+const HALO_STYLE: Readonly<Record<string, HaloStyle>> = {
   fire: glow(0xffa040, 3.2, 2.4),
   air: glow(0xa8d0ff),
   water: glow(0x6ab4ff, 3.3, 2.5),

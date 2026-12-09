@@ -1,4 +1,4 @@
-// A passive "naive player" bot for balance probes (ideas/brainstorm/qa-r120-easy-bot-stun-lock.md): walks toward the foe
+// A passive "naive player" bot for balance probes (ideas/done/qa-r120-easy-bot-stun-lock.md): walks toward the foe
 // (x then y) and holds the primary button; it never guards, dashes, dodges or uses the secondary. Read-only tooling.
 import { Cmd, type Command } from '../../src/core/sim/commands';
 import type { Agent, AgentState, ObservationView } from '../../src/core/agents/agent';

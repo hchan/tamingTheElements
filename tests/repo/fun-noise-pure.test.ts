@@ -29,6 +29,7 @@ describe('parseFunNoiseArgs', () => {
     ['blocks', 'abc'], ['blocks', '0'], ['blocks', '-1'], ['blocks', '1.5'], ['blocks', ''],
     ['block-size', 'x'], ['block-size', '0'], ['block-size', '2e1'],
     ['team-size', '5'], ['team-size', '0'], ['team-size', '1.0'],
+    ['blocks', '99999999999999999999'], ['block-size', '9007199254740993'], ['blocks', 'Infinity'], ['blocks', '0x10'], ['blocks', '1e1'],
     ['ai-level', '-1'], ['ai-level', '0'], ['ai-level', '6'], ['ai-level', 'hard'],
   ])('rejects --%s %s naming the flag', (flag, v) => {
     expect(() => parseFunNoiseArgs({ [flag]: v })).toThrow(`--${flag}`);

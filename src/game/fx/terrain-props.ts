@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { ARCADE_P1_START_X, ARCADE_P2_START_X } from '@core/index';
 import { hash01, toPts } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * Earth-stage obstacles drawn as props, not boxes (owner: the rocks were brick placeholders). Each rock patch is a boulder,
@@ -54,7 +55,7 @@ function boulder(g: Gfx, x: number, y: number, w: number, h: number, seed: numbe
   const n = 12;
   const pts: number[] = [];
   for (let k = 0; k < n; k++) {
-    const a = (k / n) * Math.PI * 2;
+    const a = (k / n) * TAU;
     const j = 0.86 + hash01(k, seed) * 0.14;
     // A squircle that fills the footprint, flatter at the bottom so it sits on the floor.
     const c = Math.cos(a);

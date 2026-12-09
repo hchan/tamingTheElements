@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { dropFlags, kindArgs, pickLane, testsOf } from '../../tools/ci/e2e-route-lanes';
+import { dropFlags, kindArgs, pickLane, repeatOf, testsOf } from '../../tools/ci/e2e-route-lanes';
+import { UsageError } from '../../tools/ci/e2e-route-args';
 import { P } from './e2e-route-testkit';
 
 describe('e2e-route-lanes', () => {
   it('kindArgs adds the kind-specific prefix', () => {
     expect(kindArgs(P('smoke', 'a.spec.ts'))).toEqual(['--grep', '@smoke', 'a.spec.ts']);
     expect(kindArgs(P('pages'))).toEqual(['--config', 'playwright.pages.config.ts']);
-    expect(kindArgs(P('itch', 'x'))).toEqual(['--config', 'playwright.itch.config.ts', 'x']);
+    expect(() => P('itch', 'x')).toThrow(UsageError);
     expect(kindArgs(P('run', 'b.spec.ts'))).toEqual(['b.spec.ts']);
   });
 
@@ -45,5 +46,13 @@ describe('e2e-route-lanes', () => {
     expect(pickLane(P('run', 'tests/e2e/status-fx.spec.ts', '-g', 'veiled Echo'), () => undefined)).toBe('short');
     expect(pickLane(P('run'), () => undefined)).toBe('full');
     expect(pickLane(P('run', '--repeat-each', '50', 'a.spec.ts'), () => undefined)).toBe('full');
+  });
+
+  it('repeatOf: digits only, safe integer, above 0; anything else is 1', () => {
+    for (const a of [['--repeat', '1e1'], ['--repeat', '0x2'], ['--repeat-each', ' 3'], ['--repeat', '2.0'], ['--repeat', '0'], ['--repeat', '99999999999999999999']]) {
+      expect(repeatOf(a)).toBe(1);
+    }
+    expect(repeatOf(['--repeat', '3'])).toBe(3);
+    expect(repeatOf(['--repeat-each=3'])).toBe(3);
   });
 });

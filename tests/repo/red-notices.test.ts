@@ -2,15 +2,19 @@ import { mkdirSync, readdirSync, readFileSync, mkdtempSync, rmSync, writeFileSyn
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PcRun } from '../../tools/ci/pc-run';
+import type { TriageResult } from '../../tools/ci/red-triage';
 import { showCoord } from '../../tools/ci/coord-state';
 import { tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
-import { ackNotice, addNotice, briefText, readNotices, runBriefText, writeIdea, writeRunBrief } from '../../tools/ci/red-notices';
+import { ackNotice, addNotice, briefText, readNotices, runBriefText, triageLine, writeIdea, writeRunBrief } from '../../tools/ci/red-notices';
 
 let common: string;
 let dir: string;
 beforeEach(() => { common = mkdtempSync(join(resolve('.scratch'), 'red-notice-')); dir = join(common, 'tte-gate'); mkdirSync(dir, { recursive: true }); });
 afterEach(() => { rmSync(common, { recursive: true, force: true }); });
 
+// showCoord's default `unfinished` lists every linked worktree of the enclosing repo (the scratch dir sits inside the checkout) and runs
+// two git calls per worktree: 139 s solo with 219 worktrees, minutes under load. Inject a stub; these tests never assert that block.
+const show = (): string => showCoord(common, Date.now(), undefined, () => '(none)');
 const NOON = new Date(2026, 10, 27, 12, 0);
 function redQueue(): GateQueue {
   return {
@@ -38,7 +42,7 @@ describe('red notices', () => {
     const n = readNotices(dir);
     expect(n).toHaveLength(1);
     expect(n[0]?.failed).toContain('tests/a.test.ts');
-    const shown = showCoord(common);
+    const shown = show();
     expect(shown).toContain('== red notices ==');
     expect(shown).toContain('PC gate red');
     const section = shown.split('== ')[1] ?? '';
@@ -50,9 +54,9 @@ describe('red notices', () => {
     const o = { at: NOON, sha: 'abcdef0123', failed: ['x'], redmain: true };
     expect(addNotice(dir, o)).not.toBeNull();
     expect(addNotice(dir, o)).toBeNull();
-    expect(showCoord(common)).toContain('redmain:fix owns it');
+    expect(show()).toContain('redmain:fix owns it');
     expect(ackNotice(dir, 'rn1')).toBe(true);
-    expect(showCoord(common)).toMatch(/== red notices ==\n\(none\)/);
+    expect(show()).toMatch(/== red notices ==\n\(none\)/);
   });
 
   it('brief lists failed files redacted; idea writes one valid ideas-queue file', () => {
@@ -87,5 +91,21 @@ describe('red notices', () => {
     expect(writeRunBrief({ ...run, runId: 'ok1', verdict: 'ok' }, bs, NOON)).toBeNull();
     expect(readdirSync(bs)).toEqual(['red-run-job-42.md']);
     expect(readFileSync(join(bs, 'red-run-job-42.md'), 'utf8')).toMatch(/^status: idea$/m);
+  });
+
+  describe('triageLine', () => {
+    const tr = (over: Partial<TriageResult>): TriageResult => ({ class: 'regression', suspects: [], ideaSlug: 'red-x', brief: '', ...over });
+    it('names the class, top suspect with the sha cut to 7, and the idea slug', () => {
+      const line = triageLine(tr({ suspects: [{ sha: 'abcdef0123456789', subject: 'Break the thing', files: [] }, { sha: '1111111222', subject: 'other', files: [] }] }));
+      expect(line).toBe('triage regression: top suspect abcdef0 Break the thing; idea red-x');
+    });
+    it('says no suspect when there are none', () => {
+      expect(triageLine(tr({ class: 'flaky', ideaSlug: 'red-y' }))).toBe('triage flaky: no suspect; idea red-y');
+    });
+    it('redacts secret-like tokens, addresses and home paths in the subject', () => {
+      const line = triageLine(tr({ suspects: [{ sha: 'abcdef0123', subject: 'use me@10.1.2.3 /Users/bob/x API_TOKEN=hunter2', files: [] }] }));
+      expect(line).not.toMatch(/10\.1\.2\.3|\bme@|\/Users\/bob|hunter2/);
+      expect(line).toContain('API_TOKEN=<redacted>');
+    });
   });
 });

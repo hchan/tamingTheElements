@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-13
+priority: medium
 ---
 
 # Curomo slot 3: Brine Leech (minion, water)

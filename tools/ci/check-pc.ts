@@ -5,7 +5,7 @@
  * working tree is snapshotted (committed or not) by pc-snapshot.ts. Prints the first failing file:line from the job log.
  * No Mac fallback: a PC that cannot run it exits 94/95 (not a verdict); a red is exit 1. Never reads or prints a host or key.
  */
-import { execFileSync } from 'node:child_process';
+import { changedFiles, parseBase } from './changed-files';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newId } from './e2e-route-remote';
@@ -117,16 +117,7 @@ export async function runCheckPc(d: CheckDeps): Promise<number> {
   }
 }
 
-// `-z` output is NUL-separated and never quoted, so non-ASCII and odd names come back verbatim.
-const gitLines = (a: string[]): string[] => execFileSync('git', a, { encoding: 'utf8' }).split('\0').filter(Boolean);
-export function changedFiles(base: string): string[] {
-  return [...new Set([...gitLines(['diff', '--no-renames', '--name-only', '-z', base]), ...gitLines(['ls-files', '--others', '--exclude-standard', '-z'])])];
-}
-
-export function parseBase(argv: readonly string[]): string {
-  const i = argv.indexOf('--base');
-  return i >= 0 ? (argv[i + 1] ?? 'main') : 'main';
-}
+export { changedFiles, parseBase };
 
 async function main(): Promise<number> {
   const repo = repoRoot();

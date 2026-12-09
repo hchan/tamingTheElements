@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LADDER_START_RATING } from '@core/index';
 import { titleForChapter, titleForRating, titleForTourClears } from './titles';
 
 describe('titleForTourClears', () => {
@@ -58,5 +59,12 @@ describe('titleForRating', () => {
     [3000, 'Elemental Master'],
   ])('maps %s to %s', (r, t) => {
     expect(titleForRating(r)).toBe(t);
+  });
+});
+
+describe('titleForRating at the ladder start', () => {
+  it('has no title at the start rating and Spark Tamer just above', () => {
+    expect(titleForRating(LADDER_START_RATING)).toBeNull();
+    expect(titleForRating(LADDER_START_RATING + 1)).toBe('Spark Tamer');
   });
 });

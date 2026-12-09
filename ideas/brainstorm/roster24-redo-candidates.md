@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-17
+priority: medium
 ---
 
 # Roster-24 redo: concept candidates, round GPU-1 (2026-11-17)

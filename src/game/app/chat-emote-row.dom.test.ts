@@ -35,7 +35,7 @@ describe('chat emote row', () => {
   it('renders labelled, focusable buttons in the chat panel', () => {
     expect(btns().map((b) => b.textContent)).toEqual(['GG', 'Nice!', 'Rematch?', 'Well played']);
     for (const b of btns()) {
-      expect(b.getAttribute('aria-label')).toBeTruthy();
+      expect(b.getAttribute('aria-label')).toBe(`Say ${b.textContent}`);
       expect(b.tabIndex).toBeGreaterThanOrEqual(0);
       expect(b.type).toBe('button');
     }
