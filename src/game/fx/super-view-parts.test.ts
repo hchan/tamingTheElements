@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SUPER_NAMES } from '@core/index';
 import { LOGICAL_WIDTH } from '../boot/viewport';
 import { setFrameBox } from '../views/hero-scale';
-import { DIM_DEPTH, SPAN, SUPER_TOP_DEPTH, describeFighters, nameStrokePx, superName } from './super-view-parts';
+import { DIM_DEPTH, SPAN, SUPER_TOP_DEPTH, describeFighters, liftCrossed, nameRect, nameStrokePx, superName } from './super-view-parts';
 
 type Stub = { frame: { width: number; height: number; customData: Record<string, unknown> }; flipX: boolean; x: number; y: number; displayWidth: number; displayHeight: number };
 const stub = (o: Partial<Stub> = {}): Stub => ({ frame: { width: 100, height: 100, customData: {} }, flipX: false, x: 0, y: 0, displayWidth: 100, displayHeight: 100, ...o });
@@ -47,5 +47,26 @@ describe('super view parts', () => {
     expect(out[0]).toEqual({ x0: 120, x1: 220, top: 240, bottom: 360, caster: true });
     expect(out[1]).toEqual({ x0: 100 + 2 * 40, x1: 100 + 2 * 90, top: 240, bottom: 360, caster: false });
     expect(describeFighters([], { x: 0, y: 0, scale: 1 })).toEqual([]);
+  });
+
+  it('liftCrossed skips the caster, lifts only crossed spans and returns their original depths', () => {
+    const mk = (depth: number) => {
+      const o = { depth, setDepth(d: number) { o.depth = d; return o; } };
+      return o;
+    };
+    const imgs = [mk(1), mk(2), mk(3), mk(4)];
+    const tracked = imgs.map((o, i) => ({ img: o as unknown as Phaser.GameObjects.Image, caster: i === 0 }));
+    const spans = [{ top: 0, bottom: 1000 }, { top: 90, bottom: 200 }, { top: 500, bottom: 600 }, { top: 300, bottom: 400 }] as never;
+    const lifted = liftCrossed(spans, tracked, 100, 20);
+    expect(lifted.map((l) => l.depth)).toEqual([2]);
+    expect(lifted[0]?.img).toBe(tracked[1]?.img);
+    expect(imgs.map((o) => o.depth)).toEqual([1, DIM_DEPTH + 2.9, 3, 4]);
+    expect(liftCrossed(spans, tracked.slice(0, 1), 100, 20)).toEqual([]);
+  });
+
+  it('nameRect centres the title on cx and bandY - 26 * k', () => {
+    const name = { width: 200, height: 40 } as unknown as Phaser.GameObjects.Text;
+    expect(nameRect(name, 640, 300, 1)).toEqual({ x0: 540, y0: 254, x1: 740, y1: 294 });
+    expect(nameRect(name, 640, 300, 2)).toEqual({ x0: 540, y0: 228, x1: 740, y1: 268 });
   });
 });
