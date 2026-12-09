@@ -190,7 +190,10 @@ export function attemptAndVerify(ctx: PrepCtx): number {
             reset(head0);
             break;
           }
+          // The router tests a snapshot whose tree differs from HEAD while the fix is only staged, and turns a green into exit 99. Commit it temporarily for the run (the soft reset after keeps it staged; the real commit stays below).
+          const tmp = names.length > 0 && git(fixWt, 'commit', '--no-verify', '-m', 'nightly-fix: temporary commit for the re-run').code === 0;
           const r = rerun(fixWt, f);
+          if (tmp) git(fixWt, 'reset', '--soft', head0);
           previous = r.tail;
           if (r.stop) {
             stopped = r.timedOut ? timeoutWhy('the re-run') : `router exit ${String(r.code)}: the re-run could not complete; stopping`;

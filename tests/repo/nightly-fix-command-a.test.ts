@@ -60,7 +60,7 @@ describe('nightly-fix command (fake runner)', () => {
     expect(claudeCalls()).toHaveLength(1);
     expect(envs['claude']).not.toHaveProperty('SSH_AUTH_SOCK');
     expect(envs['claude']).toMatchObject({ GIT_CONFIG_KEY_0: 'remote.origin.pushurl', GIT_CONFIG_VALUE_0: 'disabled:' });
-    const commit = calls.find((c) => c.startsWith('git commit')) ?? '';
+    const commit = calls.find((c) => c.startsWith('git commit') && !c.includes('temporary commit')) ?? '';
     expect(commit).toContain('Co-Authored-By: Claude Sonnet 5.5');
     expect(commit).toContain('nightly-fix: opens');
     expect(calls.some((c) => c.includes('worktree add --detach') && c.endsWith(` ${SHA}`))).toBe(true);
@@ -81,7 +81,7 @@ describe('nightly-fix command (fake runner)', () => {
   });
   it('an ignored file written outside the allowlist (settings.local.json): no commit, no re-run, needs-human', () => {
     go({ written: './.claude/settings.local.json\n' });
-    expect(calls.some((c) => c.startsWith('git commit') || (c.includes('e2e-route.ts') && !classifies.includes(c)))).toBe(false);
+    expect(calls.some((c) => c.startsWith('git commit') && !c.includes('temporary commit') || (c.includes('e2e-route.ts') && !classifies.includes(c)))).toBe(false);
     expect(pushes()).toEqual([]);
     expect(status().state).toBe('needs-human');
   });
