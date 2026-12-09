@@ -57,6 +57,11 @@ describe('local two-player key sets', () => {
     );
     expect(controlsHint('Player 1', DEFAULT_BINDINGS)).toMatch(/^Player 1: W A S D move, /);
   });
+  it('the hint skips an unbound direction (a Key Bindings steal can empty one) without a double space', () => {
+    const hint = controlsHint('Player 1', { ...DEFAULT_BINDINGS, left: [], up: [] });
+    expect(hint).toMatch(/^Player 1: S D move, /);
+    expect(hint).not.toMatch(/ {2}/);
+  });
 });
 
 describe('nthPad', () => {
