@@ -4,7 +4,6 @@ import { basename, join, relative, resolve } from 'node:path';
 
 /** Tests must not use os.tmpdir() (repo rule: no /tmp); fixtures go under the gitignored .scratch/. */
 const LEGACY_TMPDIR_USERS = [
-  'gate.test.ts',
   'merge-queue-no-laptop-gates.test.ts',
   'merge-queue-optimistic.test.ts',
   'merge-queue-lock.test.ts',
