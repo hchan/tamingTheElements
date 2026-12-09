@@ -418,5 +418,8 @@
  *    Re-record reason: overlapping fighters are pushed apart by PUSH_APART_PX per game tick in the movement slot (QA r3); Classic bit-identical; Arcade goldens and the Arcade 1v1/full-roster/2v2 baselines re-recorded because Arcade behaviour changed on purpose.
  * 127: Arcade only (Classic hashes unchanged). 1v1 life retune after the v126 push-apart: 12 `hpPm` rows in ARCADE_RACE_NUMBERS (nykra 6250 -> 7502, durrok 5532 -> 6528, curomo 6233 -> 7172, treenoc 6282 -> 6789, kindrel 7487 -> 8011, abyssor 5707 -> 6109, wispera 8028 -> 8347, vortigal 6598 -> 6860, ouroth 7312 -> 7600, pax 5380 -> 4953, brazgor 5942 -> 5348, glimmaw 7200 -> 6335) with exact ARCADE_2V2_LIFE_PM offsets, so 2v2/3v3 team life is bit-identical.
  *    Re-record reason: v126 hero push-apart moved Arcade 1v1 (8 heroes outside 40-60, melee-vs-ranged cross .389 < .42); 12 hpPm rows with exact 2v2 offsets, 2v2/3v3 team life bit-identical; Classic unchanged. Arcade 1v1/run goldens and the Arcade 1v1/full-roster baselines re-recorded because Arcade behaviour changed on purpose.
+ * 128: Arcade only (Classic hashes unchanged). A Fire Bomb or Spike hit takes `min(damagePm, TRAP_PM_CAP 1540)` of the owner race's damagePm (hit.ts, data/arcade-traps.ts); Umbrel (2032) is the only fire or earth owner above it (Kindrel 1537, Fiara 1470 unchanged). Umbrel Spike 36.6 -> 27.7 base (-24%).
+ *    Measured (tools/sim/trap-ablation/trapstats.mts, TRAP_ROSTER=full, 8 seeds, 2208 matches per level, before): Umbrel trap damage share 15.1% at Normal (next owner Ouroth 7.3%) and 14.4% at Hard (next Fiara 8.1%), ratios 2.07 and 1.78 (go-threshold 1.75).
+ *    Re-record reason: Umbrel spike-trap outlier: trap hits use min(damagePm, TRAP_PM_CAP 1540); Classic bit-identical; Arcade goldens and the Arcade 1v1/full-roster/2v2 baselines re-recorded because Arcade behaviour changed on purpose.
  */
-export const SIM_VERSION = 127;
+export const SIM_VERSION = 128;

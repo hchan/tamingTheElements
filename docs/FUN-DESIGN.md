@@ -1222,7 +1222,7 @@ from 149 to 71 (1v1) and from 84 to 54 (2v2) over those three seeds, through the
 `ideas/done/trap-balance-findings.md`). These are the lives after arming (`TRAP_LIFE_TICKS`): Fire Bomb 120 ticks (was 150),
 Puddle 250 (300), Spike 160 (200) and Gust 150 (200). A Puddle slows to 500 pm (was 600) and lingers 60 ticks (40). A Gust
 shoves at 288 Q4 (224), about 171 px. A Fire Bomb (22) or Spike (18) hit is its base times the owner race's Arcade
-`damagePm`, floored at `TRAP_HIT_FLOOR` 20 before the element chart. Before this, Sindarosa's and Rokcore's traps hit
+`damagePm` (at most `TRAP_PM_CAP` 1540 since SIM_VERSION 128, which trims only Umbrel), floored at `TRAP_HIT_FLOOR` 20 before the element chart. Before this, Sindarosa's and Rokcore's traps hit
 for 13 to 14 and Fiara's for 33.
 
 ### 2.24 Elemental ability (Arcade, sim, SIM_VERSION 39)
