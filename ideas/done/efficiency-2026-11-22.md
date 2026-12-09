@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-22
 priority: medium
 ---
@@ -316,3 +316,23 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 - OPEN slice: ideas in this review not yet built or recorded as done (see its numbered sections and Progress lines).
 
 **Item 11 bake-rig result (bake-rig-test-sleeps, 2026-12-01):** no fixed sleeps or polls exist in tests/repo/bake-rig-*.test.ts. Six of seven files run in under 300 ms. All the time (44-54 s) is one test, "the shipped rigs are up to date", which runs `runBake({check:true})`, a real CPU bake of all shipped rigs (18 MB under imgWorkArea/rigs). Cutting it needs a faster renderer (tools/assets/bake-rig.ts, pack-sheets, png-lite) or a per-rig content-hash cache; both are outside the test files. Follow-up: bake-rig-check-cache.
+
+## Status check 2026-12-08 (efficiency-2026-11-22, against main ebab3ff14)
+
+DONE cites a code or test file, not a commit message. Open parts are filed in [efficiency-2026-11-22-leftovers](../brainstorm/efficiency-2026-11-22-leftovers.md).
+
+1. DONE: `TTE_LOST_POLLS = '3'` is set in tests/repo/e2e-route-runpc.test.ts:47 and tests/repo/e2e-route-routed.test.ts:133 (the file was since split into e2e-route-*.test.ts).
+2a. DONE: ideas/done/flake-summary-json-no-report.md is tracked with a valid status.
+2b. DONE: tools/ci/nightly-push.ts (header and `testedIsAncestor`) pushes `git push origin <tested-sha>:main`; tests/repo/nightly-push-real-git.test.ts and nightly-push-stale.test.ts cover it.
+3. DONE (by fallback): `loadReport` in tools/ci/e2e-flake.ts reads the named file, else the JSON on stdout (`extractJson`); tests/repo/e2e-flake-extract-json.test.ts. It still sets only `PLAYWRIGHT_JSON_OUTPUT_NAME`, not the inherited FILE path.
+4. PARTIAL: the convention line is in docs/TESTING.md:307. No router guard exists (no 23:00 logic in tools/ci/e2e-route.ts). Open: router guard.
+5. DONE (superseded): `MAX_FAILURES` no longer exists in tools/ci (grep finds none); unrecorded reds are collapsed by `dedupeByTitle` (tools/ci/nightly-status.ts:151,255).
+6. PARTIAL: duplicate lines are collapsed (`dedupeByTitle`, tools/ci/nightly-status.ts:255) and `ranOn` falls back to `NIGHTLY_HOST` (nightly-status.ts:252). Not verified: the "3h00m" submit-to-collect duration and the stale needs-human line. Open.
+7. DONE: docs/TESTING.md:306 ("Pass all touched specs to ONE router call per merge batch").
+8. OPEN: disk-guard scripts exist (tools/ci/disk-guard.sh, rm-merged-worktrees.sh) but this checkout now lists 222 worktrees and 744 branches (`git worktree list`, `git branch`), up from 105 and 146. The review step is not done.
+9. PARTIAL: the three named idea files are in ideas/done/. The rule "run `git log --grep` before launching a planner" is not in .claude/rules or docs (grep finds none). Open (coordinator file, not edited here).
+10. OPEN: no env switch for fewer seeds in gate:fast/gate:commit found (only `TTE_GATE_FAST_NOCAP` in tools/ci/gate-fast.ts:151).
+11. PARTIAL: bake-rig done (ideas/done/bake-rig-check-cache.md, bake-rig-test-sleeps.md). gpu-ctl-py and gpu-jobs-cli were not profiled. Open.
+12. OPEN: continues test-pyramid-shift-e2e-down; stage-hazards was cut to 67 lines (commit 87c0b4196, not counted as proof), combo-anchor.spec.ts is still 354 lines and idle-aura.spec.ts 167.
+13. OPEN: no load average or overlap count in tools/ci/gate-result.ts or gate-evidence.ts.
+14. DONE (superseded): byte budgets were removed; tools/ci/size-check.ts header ("no byte budgets, owner 2026-11-27") and no size-budget.json exists.
