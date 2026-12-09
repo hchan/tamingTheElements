@@ -211,7 +211,7 @@ export function perMinute(m: MoveUsage, n: number): number {
 export function parseSeeds(raw: string | undefined): number {
   if (raw === undefined) return 4;
   const n = Number(raw);
-  if (raw.trim() === '' || !Number.isInteger(n) || n <= 0) throw new Error(`--seeds must be a positive integer, got "${raw}"`);
+  if (!/^\d+$/.test(raw) || n <= 0) throw new Error(`--seeds must be a positive integer, got "${raw}"`);
   return n;
 }
 
@@ -223,7 +223,7 @@ export function parseUsageArgs(values: { seed?: string; 'ai-level'?: string; rul
   if (!/^\d+$/.test(seedRaw.trim())) throw new Error(`--seed must be a non-negative integer, got "${seedRaw}"`);
   const levelRaw = values['ai-level'] ?? '3';
   const aiLevel = Number(levelRaw);
-  if (levelRaw.trim() === '' || !Number.isInteger(aiLevel) || aiLevel < 1 || aiLevel > 5) throw new Error(`--ai-level must be an integer from 1 to 5, got "${levelRaw}"`);
+  if (!/^\d+$/.test(levelRaw) || aiLevel < 1 || aiLevel > 5) throw new Error(`--ai-level must be an integer from 1 to 5, got "${levelRaw}"`);
   const ruleset = values.ruleset ?? 'arcade';
   if (ruleset !== 'arcade' && ruleset !== 'classic') throw new Error(`--ruleset must be arcade or classic, got "${ruleset}"`);
   return { seed: Number(seedRaw), aiLevel, ruleset };
