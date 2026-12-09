@@ -223,7 +223,7 @@ export function applyClipSlotAction(slot: ClipSlot, action: ClipSlotAction): Cli
       return { phase: 'recording' };
     case 'stopRecording':
       if (slot.phase !== 'recording') return slot;
-      return action.ticks >= 1 ? { phase: 'ready', ticks: action.ticks | 0 } : EMPTY_CLIP_SLOT;
+      return Number.isFinite(action.ticks) && action.ticks >= 1 ? { phase: 'ready', ticks: action.ticks | 0 } : EMPTY_CLIP_SLOT;
     case 'clear':
       return EMPTY_CLIP_SLOT;
   }
@@ -237,6 +237,7 @@ export function clipSlotText(slot: ClipSlot): string {
     case 'recording':
       return 'Dummy clip: recording...';
     case 'ready':
+      if (!Number.isFinite(slot.ticks) || slot.ticks < 1) return 'Dummy clip: none';
       return `Dummy clip: ${String(slot.ticks)}f (${(slot.ticks / TICKS_PER_SEC).toFixed(1)}s)`;
   }
 }
