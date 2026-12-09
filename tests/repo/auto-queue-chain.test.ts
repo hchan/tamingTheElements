@@ -80,6 +80,10 @@ describe('auto-queue-chain: parseArgs', () => {
     expect(parseArgs(['--out'])).toBeUndefined();
     expect(parseArgs(['--skip'])).toBeUndefined();
   });
+  it('rejects a flag token as the value of --out or --skip', () => {
+    expect(parseArgs(['--out', '--skip'])).toBeUndefined();
+    expect(parseArgs(['--skip', '--out'])).toBeUndefined();
+  });
   it('accepts a repeated --skip and keeps every file in order', () => {
     expect(parseArgs(['--skip', 'a.sh', '--skip', 'b.sh'])).toEqual({ out: undefined, skip: ['a.sh', 'b.sh'] });
   });

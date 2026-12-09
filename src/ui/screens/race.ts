@@ -1,6 +1,6 @@
 import { ABILITY_NAMES, ARCADE_SNAG_SLOT, CHARACTERS, CHARACTER_TEXT, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
 import type { CharacterDef } from '@core/menu-index';
-import { el } from '../dom';
+import { backLink, el } from '../dom';
 import type { Screen, ScreenFactory } from './screen';
 
 export function findRace(slug: string | null): CharacterDef | undefined {
@@ -45,8 +45,7 @@ export const raceScreen: ScreenFactory = (param): Screen => {
         }
         node.append(table);
       }
-      const back = el('a', 'menuLink', 'Back');
-      back.setAttribute('href', '#main');
+      const back = backLink();
       if (ch !== undefined) back.dataset['element'] = ch.element;
       node.append(back);
       container.append(node);

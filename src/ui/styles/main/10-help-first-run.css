@@ -137,11 +137,6 @@
   }
 }
 
-
-#rotateOverlay:not([hidden]) ~ .firstRunHint {
-  display: none;
-}
-
 /* Replay viewer input display: the last commands of both fighters, in the bottom corners, above the control bar (the top is the HUD). */
 #inputDisplay {
   position: fixed;

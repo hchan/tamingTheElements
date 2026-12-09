@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { repoRoot as ROOT } from './helpers/repo-root';
 
 // A known-red entry whose spec or title no longer exists is not tracking anything.
 
@@ -9,7 +10,6 @@ interface Entry {
   titleIncludes: string;
 }
 
-const ROOT = resolve(__dirname, '..', '..');
 const TITLE_RE = /\b(?:test|it)(?:\.\w+)*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
 const FIXTURE = 'tests/repo/fixtures/known-red-title.fixture.txt';
 

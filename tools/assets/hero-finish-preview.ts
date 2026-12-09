@@ -8,7 +8,7 @@ import { finishFrame, HERO_PARAMS } from './hero-finish.ts';
 /** The 12 released heroes. Fiara and treenoc already get a runtime rim, so their rows are reference only (a baked rim would double). */
 export const RELEASED = ['curomo', 'cyclonius', 'echo', 'fiara', 'ishimi', 'lavax', 'morblass', 'pax', 'rokcore', 'sindarosa', 'treenoc', 'wispera'];
 /** Sample cells: [row key, frame index]. */
-export const SAMPLES: readonly (readonly [string, number])[] = [['idle/E', 0], ['walk/E', 1], ['cast/E', 2], ['hurt/E', 0]];
+const SAMPLES: readonly (readonly [string, number])[] = [['idle/E', 0], ['walk/E', 1], ['cast/E', 2], ['hurt/E', 0]];
 
 interface Sheet { sprite: string; url: string; frame?: number; rows: { key: string; frames: [number, number][] }[] }
 

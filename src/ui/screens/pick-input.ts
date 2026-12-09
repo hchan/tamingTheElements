@@ -100,8 +100,13 @@ function padStates(pad: Gamepad): [string, boolean][] {
 
 function makePadPoll(h: PickInputHandlers): () => void {
   const held = new Map<string, boolean>();
+  const read = (): readonly (Gamepad | null)[] => (typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : []);
+  // Buttons already down at creation (carried over from the previous screen) count as held.
+  read().forEach((pad, side) => {
+    if (pad) for (const [name, on] of padStates(pad)) held.set(`${String(side)}${name}`, on);
+  });
   return () => {
-    const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+    const pads = read();
     for (const side of [0, 1] as const) {
       const pad = pads[side];
       if (!pad) continue;

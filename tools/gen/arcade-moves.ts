@@ -336,7 +336,7 @@ function trapsScript(): ArcadeScript {
   walkIn(p1, h, right);
   h = home(p1, p2, Math.max(p1.tick, p2.tick, h + 500) + 20, 100);
   p2.until(h).tap('gust to douse', trap);
-  p1.until(h).tap('tag 1: fiara', swap1).wait(20).tap('fireball', secondary).wait(60);
+  p1.until(h).tap('tag 1: fiara', swap1).wait(20).step('line up with the foe (hero push-apart moved the rows, SIM_VERSION 126)', down, 11).wait(10).tap('fireball', secondary).wait(60);
   return { file: 'arcade-traps', setup, inputs: buildScript(p1, p2) };
 }
 

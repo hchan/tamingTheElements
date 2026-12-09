@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-18
+priority: medium
 ---
 
 # Run AI balance follow-up (after RUN-3)

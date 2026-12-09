@@ -56,7 +56,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A23["23:00 nightly:submit"] --> Q1["Queue full e2e on cpu-full"]
+  A23["23:00 nightly:submit"] --> Q1["Queue important-tier e2e on cpu-full<br>(--tier important)"]
   Q1 --> PRE["Precheck: gate:commit on the tip<br>result in nightly-precheck.json"]
   PRE --> A02["02:00 collect-and-fix"]
   A02 --> CC["Collect: pass, red or not-run"]
@@ -72,7 +72,7 @@ flowchart TD
   FX2 -->|"green on merged sha"| PG
 ```
 
-- 23:00: `tools/ci/nightly-e2e.ts submit` (launchd template `tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl`, installed by `pnpm nightly:install`) checks out the tip of local main in `.scratch/nightly-wt`, queues the full suite, then runs the precheck (`tools/ci/nightly-precheck.ts`, 90 min cap, never changes the submit exit code).
+- 23:00: `tools/ci/nightly-e2e.ts submit` (launchd template `tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl`, installed by `pnpm nightly:install`) checks out the tip of local main in `.scratch/nightly-wt`, queues the `important` tier (`--tier important`; the `rest` tier runs weekly, Sunday 10:00, `WEEKLY_REST_JOB`; the full suite only by hand), then runs the precheck (`tools/ci/nightly-precheck.ts`, 90 min cap, never changes the submit exit code).
 - 02:00: `tools/ci/nightly-fix.ts collect-and-fix` waits for the run (retries to 04:30), then `pushRoute` picks clean push or fix loop (`tools/ci/nightly-push.ts`). `pushCleanNight` runs `gate:commit --full --force` on the tested sha and pushes exactly that sha, plain, never forced.
 - Second chance: `pushLastGreen` pushes only the newest clean run that origin/main can fast-forward to, never the tip; `tonightNotRun` (not-run or pending) means nothing is pushed.
 - 05:00: `tools/ci/nightly-diagnose-slot.ts` runs `nightly:diagnose`; on exit 20 or 21 it runs `nightly-fix.ts run --resume-night`. 07:00 is the hard stop (`deadlineFor` in `tools/ci/nightly-fix-logic-schedule.ts`); fixes stay on a local branch after it. Spend cap and no-progress stops: [TESTING.md](TESTING.md) "Nightly loop stops".

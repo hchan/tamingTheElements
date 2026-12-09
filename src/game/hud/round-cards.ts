@@ -1,3 +1,5 @@
+import { clamp01 } from '../views/pose-math';
+import { HUD_INK } from './hud-math';
 /**
  * Pure rules for the round-start name cards and the KO banner's weight (SF / MvC feel; no Phaser, view only). The cards
  * fill the sim's intro (ROUND_INTRO_TICKS) instead of leaving it as a dead wait: each side's hero name slides in from
@@ -29,8 +31,8 @@ export interface CardFrame {
  */
 export function cardFrame(age: number, total: number, reduced: boolean, out: CardFrame): CardFrame {
   const end = total - CARD_CLEAR_TICKS;
-  const inK = Math.min(1, Math.max(0, age / CARD_IN_TICKS));
-  const outK = Math.min(1, Math.max(0, (end - age) / CARD_OUT_TICKS));
+  const inK = clamp01(age / CARD_IN_TICKS);
+  const outK = clamp01((end - age) / CARD_OUT_TICKS);
   out.alpha = age < 0 || age >= end ? 0 : Math.min(inK, outK);
   out.offset = reduced ? 0 : CARD_SLIDE_PX * (1 - inK) * (1 - inK);
   return out;
@@ -60,11 +62,14 @@ export function bannerFrame(main: string, age: number, left: number, reduced: bo
   return { alpha: Math.max(0, reduced ? 1 : Math.min(1, (age + 1) / fadeIn, out)), scale: slowScale };
 }
 
+/** Bone colour of the small banners (and the sub line in round-view). */
+export const BANNER_BONE = '#ece2c8';
+
 /** Warm luminous white for the big calls; bone (white in high contrast) for the small banners, which sit on a dark band (WP-HF1). */
 export function bannerColorFor(main: string, hc = false): string {
   if (main === 'K.O.' || main === 'DOUBLE K.O.') return '#fff1c8';
   if (main === 'FIGHT!') return '#ffe9b0';
-  return hc ? '#ffffff' : '#ece2c8';
+  return hc ? '#ffffff' : BANNER_BONE;
 }
 
 const channel = (v: number): number => {
@@ -99,7 +104,7 @@ export interface BandStrip {
   a: number;
 }
 /** Colour of the band behind a small banner (the stroke colour). */
-export const BANNER_BAND_COLOR = 0x0a0806;
+export const BANNER_BAND_COLOR = HUD_INK;
 export const BANNER_BAND_ALPHA = 0.75;
 export const BANNER_BAND_ALPHA_HC = 0.8;
 const BAND_STRIPS = 4;

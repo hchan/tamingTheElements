@@ -62,6 +62,6 @@ describe('runtime holder', () => {
   it('readOsPrefs maps media queries', () => {
     const os = readOsPrefs((q) => ({ matches: q.includes('reduced-motion') }));
     expect(os).toEqual({ reduceMotion: true, highContrast: false });
-    expect(readOsPrefs(undefined)).toBeDefined();
+    expect(readOsPrefs(undefined)).toEqual({ reduceMotion: false, highContrast: false });
   });
 });

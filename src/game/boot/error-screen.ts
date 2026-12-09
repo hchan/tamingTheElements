@@ -30,4 +30,8 @@ export function showErrorScreen(root: HTMLElement, title: string, message: strin
   back.textContent = 'Back to menu';
   box.append(h, p, back);
   root.replaceChildren(box);
+  // The replace drops the focused element; focus the heading so keyboard players start here
+  // (same as the router's focusHeading; boot must not import src/ui).
+  h.tabIndex = -1;
+  h.focus({ preventScroll: true });
 }
