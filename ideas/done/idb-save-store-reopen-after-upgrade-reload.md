@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: low
 added: 2026-12-08
 ---
@@ -12,3 +12,5 @@ This is pinned by the test added in `idb-save-store.test.ts` by idb-save-store-b
 Idea A: on a VersionError after a `blocking` close, show a "reload the page" notice via `say(...)`.
 Idea B: reopen without a version (opens at the DB's current version), if the upgrade path allows it safely.
 Prefer A first (small); update the pinning test to assert the notice.
+
+Done: took idea A (reload notice on VersionError); idea B is unsafe because an older tab would read a newer schema. Test pins the notice.
