@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { playSceneWipe, playStageFadeIn, playStageFadeOut, STAGE_FADE_MS, stageFadeDuration, WIPE_MAX_MS, wipeDuration, wipeReduced } from './scene-wipe';
+import { playSceneWipe, playStageFadeIn, playStageFadeOut, STAGE_FADE_MS, stageFadeDuration, WIPE_MAX_MS, wipeDuration } from './scene-wipe';
 import { getPrefs, setSavedPrefs } from '../platform/a11y/prefs';
 
 describe('scene wipe', () => {
@@ -20,15 +20,15 @@ describe('scene wipe', () => {
     expect(playSceneWipe(cam, false)).toBe(true);
     expect(cam.fadeIn).toHaveBeenCalledWith(200, 0, 0, 0);
   });
-  it('wipeReduced follows the resolved pref: explicit off wins on a reduced-motion OS, unset follows the OS', () => {
+  it('the resolved pref follows the resolved pref: explicit off wins on a reduced-motion OS, unset follows the OS', () => {
     const osReduced = { reduceMotion: true, highContrast: false };
     setSavedPrefs({ reduceMotion: false });
-    expect(wipeReduced(getPrefs(osReduced).reduceMotion)).toBe(false);
+    expect(getPrefs(osReduced).reduceMotion).toBe(false);
     setSavedPrefs({ reduceMotion: true });
-    expect(wipeReduced(getPrefs({ reduceMotion: false, highContrast: false }).reduceMotion)).toBe(true);
+    expect(getPrefs({ reduceMotion: false, highContrast: false }).reduceMotion).toBe(true);
     setSavedPrefs({});
-    expect(wipeReduced(getPrefs(osReduced).reduceMotion)).toBe(true);
-    expect(wipeReduced(getPrefs({ reduceMotion: false, highContrast: false }).reduceMotion)).toBe(false);
+    expect(getPrefs(osReduced).reduceMotion).toBe(true);
+    expect(getPrefs({ reduceMotion: false, highContrast: false }).reduceMotion).toBe(false);
   });
   it('World Tour stage fade lasts 300-400 ms both ways and is an instant cut under reduced motion', () => {
     expect(STAGE_FADE_MS).toBeGreaterThanOrEqual(300);

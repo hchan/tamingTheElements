@@ -26,19 +26,19 @@ describe('pool:check --claim --launched (claim kept despite launch pacing)', () 
   it('records the claim under pacing; shared-file (11) and sim-slot (12) refusals stay hard', () => {
     g('init', '-q', '-b', 'main');
     put('.claude/agent-pool.on', '');
-    for (const s of ['first', 'second', 'shared-a', 'shared-b', 'sim-a', 'sim-b']) put(`ideas/brainstorm/${s}.md`, idea());
+    for (const s of ['first', 'second', 'third', 'shared-a', 'shared-b', 'sim-a', 'sim-b']) put(`ideas/brainstorm/${s}.md`, idea());
     g('add', '-A'); g('commit', '-q', '-m', 'base');
 
     expect(run(['first', '--sim', 'no', '--claim', '--no-wait']).status).toBe(0);
-    // A second slug now is inside the pacing gap: plain --no-wait is refused and records nothing.
+    // A second slug now is inside the pacing gap: plain --no-wait exits 19 but still records the claim.
     const refused = run(['second', '--sim', 'no', '--claim', '--no-wait']);
     expect(refused.status).toBe(19);
-    expect(claims().some((c) => c.includes('second'))).toBe(false);
+    expect(claims().some((c) => c.includes('second'))).toBe(true);
     // Already launched: the same call with --launched records the claim.
-    const kept = run(['second', '--sim', 'no', '--claim', '--no-wait', '--launched']);
+    const kept = run(['third', '--sim', 'no', '--claim', '--no-wait', '--launched']);
     expect(kept.status).toBe(0);
     expect(kept.stderr).toContain('pacing ignored');
-    expect(claims().some((c) => c.includes('second'))).toBe(true);
+    expect(claims().some((c) => c.includes('third'))).toBe(true);
 
     // Hard refusals still hold under --launched.
     expect(run(['shared-a', '--shared', 'docs/REPO-MAP.md', '--sim', 'no', '--claim', '--no-wait', '--launched']).status).toBe(0);

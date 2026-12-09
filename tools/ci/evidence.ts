@@ -131,3 +131,22 @@ export function explainPush(rc: ReleaseCandidate, ev: Evidence, originMainIsAnce
   if (!originMainIsAncestor) out.push('origin/main is not an ancestor of the candidate (would not fast-forward)');
   return out;
 }
+
+/**
+ * Ledger pruning (pure; no caller yet). Drops rows older than `keepDays` before `nowIso`, but always keeps the newest row
+ * (latest `at`, later row on ties) of each check type. Rows with an unreadable date are kept. Input order is preserved.
+ */
+export function pruneEvidence(rows: readonly EvidenceRow[], nowIso: string, keepDays = 30): EvidenceRow[] {
+  const cutoff = Date.parse(nowIso) - keepDays * 86_400_000;
+  const newest = new Map<EvidenceCheck, number>();
+  rows.forEach((r, i) => {
+    const t = Date.parse(r.at);
+    const cur = newest.get(r.check);
+    if (Number.isNaN(t)) return;
+    if (cur === undefined || t >= Date.parse(rows[cur]?.at ?? '')) newest.set(r.check, i);
+  });
+  return rows.filter((r, i) => {
+    const t = Date.parse(r.at);
+    return Number.isNaN(t) || Number.isNaN(cutoff) || t >= cutoff || newest.get(r.check) === i;
+  });
+}

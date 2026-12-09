@@ -30,8 +30,20 @@ describe('scout-to-ideas', () => {
   });
   it('emits idea front matter in the repo format', () => {
     const t = ideaText(parseBriefs(FIXTURE).briefs[0] as Brief, '2026-12-01');
-    expect(t).toMatch(/^---\nstatus: idea\nadded: 2026-12-01\nsim: no\nsize: M\nblocked-by: other-thing\n---\n/);
+    expect(t).toMatch(/^---\nstatus: idea\npriority: low\nadded: 2026-12-01\nsim: no\nsize: M\nblocked-by: other-thing\n---\n/);
     expect(t).toContain('# new-thing');
+  });
+  it('writes priority: low by default and the brief priority when given', () => {
+    const [a, b] = parseBriefs(FIXTURE.replace('size: M', 'size: M\npriority: medium')).briefs as [Brief, Brief];
+    const count = (t: string) => [...t.matchAll(/^priority:/gm)].length;
+    expect(ideaText(a, '2026-12-01')).toContain('\npriority: medium\n');
+    expect(ideaText(b, '2026-12-01')).toContain('\npriority: low\n');
+    expect(count(ideaText(a, 'x')) + count(ideaText(b, 'x'))).toBe(2);
+  });
+  it('reports a bad priority and ignores field lines under non-brief headings', () => {
+    expect(parseBriefs('## x\nfiles: a\ngoal: g\ntest: t\nacceptance: a\npriority: urgent\n').problems).toEqual(['x: priority must be high, medium or low']);
+    const { briefs } = parseBriefs('## x\nfiles: a\n\n## Notes (not a brief)\ngoal: stray\n');
+    expect(briefs[0]?.fields.goal).toBeUndefined();
   });
   it('skips slugs that exist in any ideas folder', () => {
     mkdirSync('.scratch', { recursive: true });

@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { COLLECT_CORRUPT_STATUS, collect, readStatus, statusPath } from './nightly-e2e';
 import { claudeCheckStep, fixDryRunStep, recordPrecheckBlockers } from './nightly-collect-precheck';
-import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT_MS, statusUsable, type FailureResult } from './nightly-fix-logic';
+import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT_MS, statusIsThisNights, type FailureResult } from './nightly-fix-logic';
 import { ensureFixStatus, installExitGuard } from './nightly-fix-exit';
 import { fixInner } from './nightly-fix-loop';
 import { acquireLock, fixStatusProblem, FIX_WT, lockPath, MERGE_WT, readFixStatus, releaseLock, writeFixStatus } from './nightly-fix-state';
@@ -164,7 +164,7 @@ export function main(argv: readonly string[], d: FixDeps): number {
       collectWithRetry(d, start);
       // No new reds (green or known-red only, collected by this run): no fix loop, push local main if its preconditions hold.
       const st = readStatus(d.statusDir);
-      if (st && pushRoute({ st, usable: statusUsable(st, d.now().getTime(), notBefore) }) === 'clean') return pushCleanNight(d, st, start.getTime());
+      if (st && pushRoute({ st, usable: statusIsThisNights(st, d.now().getTime(), start, d.localOffsetMin?.() ?? 0) }) === 'clean') return pushCleanNight(d, st, start.getTime());
       pre.push(...fixDryRunStep(d));
       const rc = fix(d, false, { notBefore, startMs: start.getTime(), lockHeld: true });
       // The fix loop pushed nothing (for example claude failed): second chance for the last sha whose full run had no new reds.

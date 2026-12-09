@@ -1,7 +1,8 @@
+import { cap } from '../platform/text';
 import { TOUR_STAGES, type TourStage } from './tour-model';
 
 /**
- * World Tour stage title card text (ideas/brainstorm/sf-grand-master-bosses.md): pure view helper, no sim number reads it.
+ * World Tour stage title card text (ideas/done/sf-grand-master-bosses.md): pure view helper, no sim number reads it.
  * The final stage is the boss fight and gets a boss card with its own kicker and warning line; the other eight get a plain
  * "Stage n of 9" card. Wiring into the splash is a later slice.
  */
@@ -12,7 +13,6 @@ export interface TourTitleCard {
   readonly boss: boolean;
 }
 
-const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function tourTitleCard(stage: TourStage): TourTitleCard {
   const boss = stage.index >= TOUR_STAGES - 1;

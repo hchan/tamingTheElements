@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOB_MS, BOB_PX, LUNGE_PX, POP_OVERSHOOT, bobOffset, lungeOffset, popScale, tri } from './pose-anim';
-import { POSE_MS, PoseKind, applyPose, breathe, resetPose, type Pose } from './pose-math';
-
-const fresh = (): Pose => resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
+import { POSE_MS, PoseKind, applyPose, breathe } from './pose-math';
+import { freshPose } from './pose-math-kit';
 
 describe('pose-anim', () => {
   it('tri is a 0..1..0 wave', () => {
@@ -42,23 +41,23 @@ describe('pose-anim', () => {
   });
 
   it('applyPose adds the lunge and pop; reduced motion adds neither', () => {
-    const cast = fresh();
+    const cast = freshPose();
     applyPose(cast, PoseKind.cast, (POSE_MS[PoseKind.cast] ?? 0) * 0.5, 1, 1, false);
     expect(cast.ox).toBeCloseTo(LUNGE_PX, 6);
-    const calm = fresh();
+    const calm = freshPose();
     applyPose(calm, PoseKind.cast, (POSE_MS[PoseKind.cast] ?? 0) * 0.5, 1, 1, true);
-    expect(calm).toEqual(fresh());
-    const tag = fresh();
+    expect(calm).toEqual(freshPose());
+    const tag = freshPose();
     applyPose(tag, PoseKind.tagIn, (POSE_MS[PoseKind.tagIn] ?? 0) * 0.3, 1, 0, false);
     expect(tag.sx).toBeGreaterThan(1);
-    const tagReduced = fresh();
+    const tagReduced = freshPose();
     applyPose(tagReduced, PoseKind.tagIn, (POSE_MS[PoseKind.tagIn] ?? 0) * 0.3, 1, 0, true);
     expect(tagReduced.sx).toBe(1);
     expect(tagReduced.ox).toBe(0);
   });
 
   it('breathe adds the idle bob', () => {
-    const p = fresh();
+    const p = freshPose();
     breathe(p, BOB_MS / 2, 1);
     expect(p.oy).toBeCloseTo(-BOB_PX, 6);
   });

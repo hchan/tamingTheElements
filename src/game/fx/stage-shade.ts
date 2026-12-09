@@ -5,13 +5,16 @@ import type Phaser from 'phaser';
  * the sprites, so fighters never get a darker or lighter hero art, only a floor that contrasts with them:
  * - Fire (QA r128: Sindarosa and Fiara sit on the same orange-brown as the floor): a soft dark umber pool under each fighter's
  *   body (the fighting-game way: value contrast, not an outline). Skipped under high contrast, which draws its own outlines.
- * - Air (r30: the floor is near white, so pale fighters vanish): one soft indigo wash over the whole floor.
+ * - Air (r30: the floor is near white, so pale fighters vanish): one soft indigo wash over the whole floor, plus a cool dark contact pool under each fighter.
  * A fixed pool of images, one generated texture and one rectangle; nothing allocates per frame.
  */
 const SHADE_DEPTH = -0.65;
 /** Dark umber (never pure black, so the floor stays warm) and its peak alpha at the pool's centre. */
 const SHADE_TINT = 0x1a0b07;
 export const SHADE_ALPHA = 0.85;
+/** Air (art-director pass on arena-floor-contrast-air-water: Echo nearly vanishes on the pale floor): a cooler, fainter contact shadow under each fighter. */
+const AIR_SHADE_TINT = 0x070a14;
+export const AIR_SHADE_ALPHA = 0.6;
 const MAX_SHADES = 8;
 const KEY = 'fire-lane-shade';
 
@@ -28,7 +31,7 @@ export function shadeRect(x: number, y: number, w: number, h: number): ShadeRect
 }
 
 export interface StageShade {
-  /** Shows the shades of `stage` (1 fire pools, one per box in `boxes`: x, y, w, h each, `n` of them; 4 air wash), faded by `alpha`; hides the rest. */
+  /** Shows the shades of `stage` (1 fire pools, 4 air pools, one per box in `boxes`: x, y, w, h each, `n` of them; 4 also the air wash), faded by `alpha`; hides the rest. */
   update(stage: number, alpha: number, highContrast: boolean, boxes: ArrayLike<number>, n: number): void;
   /** Fire pools currently visible (test probe). */
   visible(): number;
@@ -58,7 +61,8 @@ export function mountStageShade(scene: Phaser.Scene, w: number, h: number, airDe
     update(stage, alpha, highContrast, boxes, n): void {
       if (stage === 4 && !air) air = scene.add.rectangle(0, 0, w, h, 0x2a3a66, 0.2).setOrigin(0, 0).setDepth(airDepth);
       air?.setVisible(stage === 4).setAlpha(alpha);
-      const on = stage === 1 && !highContrast;
+      const on = (stage === 1 || stage === 4) && !highContrast;
+      const air4 = stage === 4;
       if (on && pool.length === 0) {
         ensureTexture(scene);
         pool = Array.from({ length: MAX_SHADES }, () => scene.add.image(0, 0, KEY).setTint(SHADE_TINT).setDepth(SHADE_DEPTH).setVisible(false));
@@ -67,7 +71,7 @@ export function mountStageShade(scene: Phaser.Scene, w: number, h: number, airDe
       pool.forEach((img, i) => {
         if (!on || i >= n) return void img.setVisible(false);
         const r = shadeRect(boxes[i * 4] ?? 0, boxes[i * 4 + 1] ?? 0, boxes[i * 4 + 2] ?? 0, boxes[i * 4 + 3] ?? 0);
-        img.setVisible(true).setAlpha(SHADE_ALPHA * alpha).setPosition(r.cx, r.cy).setDisplaySize(r.w, r.h);
+        img.setTint(air4 ? AIR_SHADE_TINT : SHADE_TINT).setVisible(true).setAlpha((air4 ? AIR_SHADE_ALPHA : SHADE_ALPHA) * alpha).setPosition(r.cx, r.cy).setDisplaySize(r.w, r.h);
         shown++;
       });
     },

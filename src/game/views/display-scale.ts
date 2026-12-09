@@ -7,5 +7,5 @@ export const DISPLAY_SCALE: Readonly<Record<string, number>> = { zephra: 1.15, w
 
 /** The extra display scale for sprite `name` (1 when unlisted). */
 export function displayScaleOf(name: string): number {
-  return DISPLAY_SCALE[name] ?? 1;
+  return Object.hasOwn(DISPLAY_SCALE, name) ? (DISPLAY_SCALE[name] ?? 1) : 1;
 }

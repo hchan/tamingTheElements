@@ -1,3 +1,5 @@
+import { clamp01 } from './clamp01';
+
 // Render-only tag-in entry (qa-r125): the incoming hero slides in from the side AWAY from the foe, far enough and long enough
 // that its sprite does not sit on the foe's. Sim x and hitboxes are untouched.
 
@@ -26,7 +28,7 @@ export function tagEntryDrop(t: number): number {
 
 /** Slide offset magnitude at progress `t` 0..1: holds the full gap early (smoothstep), then settles to 0. */
 export function tagEntrySlide(t: number): number {
-  const c = Math.min(1, Math.max(0, t));
+  const c = clamp01(t);
   return TAG_IN_SLIDE_PX * (1 - c * c * (3 - 2 * c));
 }
 
