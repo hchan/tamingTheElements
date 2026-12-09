@@ -11,7 +11,7 @@ import {
 } from '../../game/platform/input/bindings';
 import { SAVE_KEY as STORAGE_KEY } from '../../game/platform/storage/save-store';
 import { buttonById as btn, keydownOnWindow as press } from '../dom-nav-kit';
-import { RESET_STATUS, keyBindingsScreen } from './key-bindings';
+import { NOT_SAVED_NOTE, PRESET_STATUS, RESET_STATUS, keyBindingsScreen } from './key-bindings';
 import type { Screen } from './screen';
 import { fakeStore } from './settings-kit';
 
@@ -263,5 +263,39 @@ describe('keyBindingsScreen (DOM)', () => {
     screen.unmount();
     expect(press('KeyG').defaultPrevented).toBe(false);
     expect(root.children).toHaveLength(0);
+  });
+
+  describe('persist failure note', () => {
+    const fail = { ok: false as const, error: { kind: 'storage' as const, message: 'x' } };
+    const applyPreset = async (store: ReturnType<typeof fakeStore>): Promise<void> => {
+      screen = keyBindingsScreen(store);
+      screen.mount(root);
+      btn('presetFighting').click();
+      await flush();
+    };
+
+    it('a working store shows the preset status without the not-saved note', async () => {
+      const store = fakeStore();
+      await applyPreset(store);
+      expect(store.saved).toHaveLength(1);
+      expect(status()).toContain(PRESET_STATUS);
+      expect(status()).not.toContain(NOT_SAVED_NOTE);
+    });
+
+    it('a save that resolves not-ok appends the not-saved note', async () => {
+      const store = fakeStore();
+      store.saveResult = fail;
+      await applyPreset(store);
+      expect(status().endsWith(NOT_SAVED_NOTE)).toBe(true);
+      expect(getBindings()).toEqual(SF_PRESET_BINDINGS);
+    });
+
+    it('a load that resolves not-ok appends the not-saved note and never saves', async () => {
+      const store = fakeStore();
+      store.loadResult = fail;
+      await applyPreset(store);
+      expect(status().endsWith(NOT_SAVED_NOTE)).toBe(true);
+      expect(store.saved).toHaveLength(0);
+    });
   });
 });
