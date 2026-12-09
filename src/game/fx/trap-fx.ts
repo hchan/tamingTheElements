@@ -39,7 +39,7 @@ export interface TrapPhase {
 }
 
 /** Arming length the painters scale `arm` by (mirrors TRAP_ARM_TICKS without importing sim data into the pure helper). */
-export const TRAP_ARM_VIEW_TICKS = 30;
+const TRAP_ARM_VIEW_TICKS = 30;
 
 /** Animation phase of a trap. Reduced motion freezes `t` at a fixed mid pose and drops the urgency pulse; `arm` still shows progress. */
 export function trapPhase(armLeft: number, lifeLeft: number, tick: number, reduced: boolean): TrapPhase {

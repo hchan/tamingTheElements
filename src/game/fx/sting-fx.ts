@@ -9,10 +9,10 @@ import { EntityFlag, arcadePlayfield, type RenderView } from '@core/index';
  * fan of three lines.
  */
 export const STING_SPRITE = 'stingingFilament';
-export const STING_TEX = 'stingLine';
-export const STING_COLOR = 0xa070e0;
+const STING_TEX = 'stingLine';
+const STING_COLOR = 0xa070e0;
 export const STING_COUNT = 7;
-export const STING_SPREAD_DEG = 36;
+const STING_SPREAD_DEG = 36;
 /** Particle life (ms). QA r39: at 260 ms with alpha fading from the first frame, the fan was gone before a capture or a glance saw it. */
 export const STING_LIFE_MS = 480;
 /** Fraction of the life held at alpha 1.0 before the fade (480 ms x 0.7 = 336 ms >= 0.3 s). */
