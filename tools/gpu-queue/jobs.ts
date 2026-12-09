@@ -17,6 +17,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { redact, remoteAlias } from '../ci/redact';
 import { EXIT, type Remote } from '../ci/pc-remote';
 import { loadRefSources, referencesOf } from './remove-refs';
+import { POLL_MS_FLOOR } from './client-pure';
 import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, finalExit, ID_RE, nextOffset, UNKNOWN_STATE_POLLS, unknownStateMessage, unknownStreak, ownerId, parseReply, tokenLine, UsageError, userToken, type Ctx, type Env, type Raw, type Reply } from './client';
 
 export { CtlError, ID_RE, ownerId, UsageError, userToken, type Ctx, type Env, type Reply };
@@ -98,7 +99,7 @@ function digitsMs(raw: string | undefined, dflt: number): number {
 
 async function wait(c: Ctx, f: Flags): Promise<number> {
   const id = needId(f.pos[0]);
-  const poll = digitsMs(c.env['TTE_JOBS_POLL_MS'], 5000);
+  const poll = Math.max(POLL_MS_FLOOR, digitsMs(c.env['TTE_JOBS_POLL_MS'], 5000)); // below the floor would busy-loop ssh against the PC
   let offset = 0;
   const budget = digitsMs(c.env['TTE_JOBS_UNREACHABLE_MS'], 15 * 60_000); // outage budget: covers a Mac wake and a PC reboot
   let downSince = 0;
