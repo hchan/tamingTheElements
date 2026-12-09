@@ -23,6 +23,12 @@
     "fire": "img/splash/intro-fire.webp",
     "water": "img/splash/intro-water.webp"
   },
+  "loading": {
+    "air": "img/splash/loading-air.webp",
+    "earth": "img/splash/loading-earth.webp",
+    "fire": "img/splash/loading-fire.webp",
+    "water": "img/splash/loading-water.webp"
+  },
   "lose": {
     "air": "img/splash/lose-air.webp",
     "earth": "img/splash/lose-earth.webp",
