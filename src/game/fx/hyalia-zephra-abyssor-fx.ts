@@ -22,11 +22,11 @@ export const MOTE_SPEED = 10;
 export const PULL_SPEED = 14;
 export const PULL_REACH = 280;
 export const PULL_DRAG = 120;
-export const BELL_COLOR = 0xa9b4b8;
+const BELL_COLOR = 0xa9b4b8;
 export const MOTE_COLOR = 0x9fc0d8;
-export const MOTE_CORE = 0xe8f0f4;
-export const PULL_COLOR = 0x24566a;
-export const PULL_SUCKER = 0xb8a890;
+const MOTE_CORE = 0xe8f0f4;
+const PULL_COLOR = 0x24566a;
+const PULL_SUCKER = 0xb8a890;
 export const BELL_POP = 'BELL';
 export const PULL_POP = 'PULL';
 

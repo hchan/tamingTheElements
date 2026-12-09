@@ -7,10 +7,10 @@ import { EntityFlag, type RenderCharacter, type RenderProjectile, type RenderVie
  * scene, cleared and redrawn each frame while `enabled()` is true.
  */
 
-export const HITBOX_DEPTH = 6;
-export const HITBOX_NAME = 'hitboxOverlay';
-export const HURTBOX_COLOURS = [0x40ff60, 0xff4040] as const;
-export const HITBOX_COLOUR = 0xffe020;
+const HITBOX_DEPTH = 6;
+const HITBOX_NAME = 'hitboxOverlay';
+const HURTBOX_COLOURS = [0x40ff60, 0xff4040] as const;
+const HITBOX_COLOUR = 0xffe020;
 const HIDDEN = EntityFlag.benched | EntityFlag.dead;
 
 export interface BoxRect {

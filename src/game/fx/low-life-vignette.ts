@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 
 /** Dark blood-brown, desaturated screen-edge shading (with a grain layer drawn by the Hud) */
-export const VIGNETTE_COLOR = 0x1f0a07;
+const VIGNETTE_COLOR = 0x1f0a07;
 
 /** Screen-edge warning while the active hero is low (view only; reads the render view, never the sim). */
 

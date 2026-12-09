@@ -17,14 +17,14 @@ export interface GiantRing {
 }
 
 /** Pulse period in ticks, inward pulse depth in px, alpha range. */
-export const GIANT_RING_PERIOD = 50;
-export const GIANT_RING_PULSE_PX = 3;
-export const GIANT_RING_ALPHA_MIN = 0.45;
-export const GIANT_RING_ALPHA_MAX = 0.8;
-export const GIANT_RING_STILL_ALPHA = 0.6;
+const GIANT_RING_PERIOD = 50;
+const GIANT_RING_PULSE_PX = 3;
+const GIANT_RING_ALPHA_MIN = 0.45;
+const GIANT_RING_ALPHA_MAX = 0.8;
+const GIANT_RING_STILL_ALPHA = 0.6;
 
 /** Scale actually applied to the ring: the Giant scale, held to the hurtbox cap. */
-export const GIANT_RING_SCALE_PM = Math.min(GIANT_SCALE_PM, GIANT_HURTBOX_CAP_PM);
+const GIANT_RING_SCALE_PM = Math.min(GIANT_SCALE_PM, GIANT_HURTBOX_CAP_PM);
 
 /** Largest radius the ring can have for a box (the cap). */
 export function giantRingMaxRadius(boxW: number, boxH: number): number {

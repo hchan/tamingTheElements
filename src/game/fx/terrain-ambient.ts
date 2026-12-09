@@ -115,7 +115,7 @@ export const WIND_STREAK_MIN = 14;
 export const WIND_STREAK_SPAN = 26;
 export const WIND_STREAK_ALPHA = 0.18;
 /** Depth of the water props: over the lift wash, under the patches (-0.7) and the heroes. */
-export const PROP_DEPTH = -0.76;
+const PROP_DEPTH = -0.76;
 
 /** The water stage's natural terrain (view only, pure and deterministic): flat ice floes, shallow puddles, reed clumps, all on the floor band. */
 export function waterProps(): WaterProp[] {
