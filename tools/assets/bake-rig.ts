@@ -19,6 +19,7 @@ import { parseRig } from './bake-rig-schema';
 import { resolveRig } from './bake-rig-resolve';
 import { renderFrame } from './bake-rig-render';
 import { renderSmooth } from './bake-rig-smooth';
+import { exitUsage, parseCheckOnlyArgs } from './bake-rig-args';
 import { expandAction, LOOPING, sampOf } from './bake-rig-sub';
 import { repoRoot as root } from '../repo-root';
 
@@ -248,7 +249,8 @@ export function runBake(opts: { readonly check: boolean; readonly rigsDir?: stri
 }
 
 if (import.meta.main) {
-  const r = runBake({ check: process.argv.includes('--check') });
+  const args = parseCheckOnlyArgs(process.argv.slice(2)) ?? exitUsage('tsx tools/assets/bake-rig.ts [--check]');
+  const r = runBake(args);
   (r.code === 0 ? console.log : console.error)(r.message);
   process.exit(r.code);
 }
