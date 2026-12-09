@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+priority: medium
 ---
 
 # Giant heroes: size trades speed for strength

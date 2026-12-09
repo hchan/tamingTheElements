@@ -37,6 +37,16 @@ describe('tryBind', () => {
   it('rebinding an action to a key it already owns is fine', () => {
     expect(tryBind(DEFAULT_BINDINGS, 'up', 1, 'KeyW').ok).toBe(true);
   });
+  it('swaps the slots when the primary is bound to the same action\'s alternate key', () => {
+    const r = tryBind(DEFAULT_BINDINGS, 'up', 0, 'KeyW');
+    expect(r.ok && r.bindings.up).toEqual(['KeyW', 'ArrowUp']);
+    const s = tryBind(DEFAULT_BINDINGS, 'slot1', 0, 'Space');
+    expect(s.ok && s.bindings.slot1).toEqual(['Space', 'Digit1']);
+  });
+  it('swaps the slots when the alternate is bound to the same action\'s primary key', () => {
+    const r = tryBind(DEFAULT_BINDINGS, 'up', 1, 'ArrowUp');
+    expect(r.ok && r.bindings.up).toEqual(['KeyW', 'ArrowUp']);
+  });
   it('rejects reserved and malformed codes', () => {
     for (const c of ['Escape', 'KeyF', 'Tab', 'ShiftLeft', 'ControlRight', '', 'a b', 'x'.repeat(40)]) {
       expect(tryBind(DEFAULT_BINDINGS, 'up', 0, c)).toEqual({ ok: false, reason: 'reserved' });
@@ -126,6 +136,18 @@ describe('save round trip', () => {
     const codes = allCodes(b).filter((c) => c !== SHARED_CODE);
     expect(new Set(codes).size).toBe(codes.length);
     for (const a of GAME_ACTIONS) expect(b[a].length).toBeGreaterThan(0);
+  });
+  it('keeps custom keys when a steal left an action empty whose default key is now taken', () => {
+    const stolen = bindSteal(bindSteal(DEFAULT_BINDINGS, 'slot1', 0, 'KeyJ'), 'slot3', 0, 'KeyC');
+    expect(stolen.capture).toEqual([]);
+    const saved = bindingsToSave(stolen);
+    const b = parseBindings(JSON.parse(JSON.stringify(saved)) as unknown);
+    expect(b.slot1).toEqual(stolen.slot1);
+    expect(b.slot1[0]).toBe('KeyJ');
+    expect(b.slot3).toEqual(stolen.slot3);
+    expect(b.slot3[0]).toBe('KeyC');
+    expect(b.capture).toEqual([]);
+    expect(sameBindings(b, DEFAULT_BINDINGS)).toBe(false);
   });
 });
 

@@ -268,7 +268,7 @@ export const deps = (sc: Scenario = {}): FixDeps => {
         case 'grep':
           return ok('', 1);
         case 'commit':
-          if ((sc.commitCode ?? 0) === 0 && args.includes('-m') && !args.includes('--no-ff')) commits++;
+          if ((sc.commitCode ?? 0) === 0 && args.includes('-m') && !args.includes('--no-ff') && !args.includes('--no-verify')) commits++;
           return ok('', sc.commitCode ?? 0);
         default:
           return ok();

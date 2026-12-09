@@ -1,8 +1,10 @@
 import type { Element } from '@core/index';
 import { ELEMENT_COLORS } from './element-colors';
 import { hash01 } from './grim-fx';
+import { TAU } from './tau';
 import { STATUS_LOOKS } from './status-fx';
 import { slowPlateExtras, SLOW_PLATE, SLOW_WATER, type Add, type Arc, type Mote, type Px } from './status-ring-slow';
+import { clamp01 } from '../views/pose-math';
 
 export { SLOW_PLATE, SLOW_WATER };
 
@@ -100,7 +102,6 @@ export function stackRings(statuses: readonly number[]): { status: number; scale
   return out;
 }
 
-const TAU = Math.PI * 2;
 
 export interface RingArgs {
   readonly status: number;
@@ -259,7 +260,7 @@ export function ringFrame(a: RingArgs): RingFrame {
     add(arc(0, Math.PI, 24, kr, wob, ph), 1, rimC, o ? o.a : 1, o?.w ?? 4);
   }
   if (a.highContrast && !a.plate) add(arc(0, Math.PI, 20, 0.97), 1, GLINT, 0.5, 1);
-  const f = Math.max(0, Math.min(1, a.fraction));
+  const f = clamp01(a.fraction);
   if (f > 0) add(arc(-Math.PI / 2, -Math.PI / 2 + f * TAU, 24, 0.8), 1, glintC, status === 9 ? 0.3 : 0.7, 2.5);
 
   if (a.plate) {

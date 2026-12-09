@@ -6,7 +6,7 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH, crisp, fitScene, phoneBoost } from '../b
 import { counted, teardown } from '../platform/test-hook';
 import { getPrefs } from '../platform/a11y/prefs';
 import { planTween } from '../fx/motion';
-import { playSceneWipe, wipeReduced } from './scene-wipe';
+import { playSceneWipe } from './scene-wipe';
 
 export const CINEMATIC_SCENE = 'Cinematic';
 
@@ -48,7 +48,7 @@ export class Cinematic extends Phaser.Scene {
 
   create(): void {
     fitScene(this);
-    playSceneWipe(this.cameras.main, wipeReduced(getPrefs().reduceMotion));
+    playSceneWipe(this.cameras.main, getPrefs().reduceMotion);
     const width = LOGICAL_WIDTH;
     const height = LOGICAL_HEIGHT;
     this.header = this.add.text(width / 2, 80, '', crisp(this, { ...TEXT_STYLE, fontSize: '56px' })).setOrigin(0.5).setDepth(10);

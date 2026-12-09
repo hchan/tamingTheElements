@@ -3,11 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { intFlagValue } from './flag-arg';
 import { localStamp as osStamp, osOffsetMin } from './pc-greens';
 import { ledgerPath, readLedger } from './pc-run-ledger';
+import { HOUR_MS, pad2 } from './time-units';
 
 export const DEFAULT_N = 24;
-const H = 3_600_000;
 
 export interface E2eRun {
   sha: string;
@@ -109,7 +110,7 @@ export function runsFrom(lines: readonly string[], now: Date, n: number = DEFAUL
   const nr = all.find((r) => r.state === 'not-run');
   return {
     runs,
-    newestAgeH: newest && Number.isFinite(t(newest.startedAt)) ? Math.round(((now.getTime() - t(newest.startedAt)) / H) * 10) / 10 : null,
+    newestAgeH: newest && Number.isFinite(t(newest.startedAt)) ? Math.round(((now.getTime() - t(newest.startedAt)) / HOUR_MS) * 10) / 10 : null,
     consecutiveNonPass: consecutive,
     newestNotRunReason: nr ? nr.reason : null,
     corrupt: parsed.corrupt,
@@ -117,14 +118,13 @@ export function runsFrom(lines: readonly string[], now: Date, n: number = DEFAUL
   };
 }
 
-const pad = (n: number): string => String(n).padStart(2, '0');
 /** OS-local stamp (`offsetMin` = OS minus Node clock, `osOffsetMin`); '-' for an unparsable time. */
 export const localStamp = (iso: string, offsetMin = 0): string => (Number.isFinite(new Date(iso).getTime()) ? osStamp(iso, offsetMin) : '-');
 /** h:mm; a `~` prefix marks the fallback (collect time minus start), which is not the run time. */
 const dur = (s: number | null, recorded: boolean): string => {
   if (s === null) return '-';
   const m = Math.floor(s / 60);
-  return `${recorded ? '' : '~'}${String(Math.floor(m / 60))}:${pad(m % 60)}`;
+  return `${recorded ? '' : '~'}${String(Math.floor(m / 60))}:${pad2(m % 60)}`;
 };
 
 export function tableText(rep: E2eReport, offsetMin = 0): string {
@@ -154,8 +154,7 @@ const realIo: MainIo = { git, readFile: (p) => readFileSync(p, 'utf8') };
 
 /** Exit 0 ok, 1 when the history file is unreadable (not ENOENT) or a git command failed (warning on stderr, `error` in the JSON), 2 on usage. */
 export function main(argv: readonly string[], cwd: string = process.cwd(), io: MainIo = realIo): number {
-  const i = argv.indexOf('--n');
-  const n = i >= 0 ? Number(argv[i + 1]) : DEFAULT_N;
+  const n = argv.some((a) => a === '--n' || a.startsWith('--n=')) ? intFlagValue(argv, '--n') : DEFAULT_N; // a bare or non-digit --n is a usage error, not the default
   if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: e2e-runs.ts [--n 24] [--json]\n'); return 2; }
   const common = io.git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (common === null) { process.stderr.write('not a git checkout\n'); return 2; }

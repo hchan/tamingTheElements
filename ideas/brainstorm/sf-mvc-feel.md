@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+priority: medium
 ---
 
 Status: partly built: hit-stop, combo, meter, supers, tag, walk inertia and dash curve shipped (SIM_VERSION 66); open: 2v2 balance pass, air moves, KO slow-mo, super freeze frames.

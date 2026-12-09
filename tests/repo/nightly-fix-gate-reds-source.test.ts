@@ -3,8 +3,9 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { takeGateReds } from '../../tools/ci/nightly-fix-gate-reds';
 import { appendRun, type RunRow } from '../../tools/ci/run-ledger';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const gate = (runId: string, machine: 'pc' | 'mac', verdict: string): RunRow[] => [
   { v: 1, runId, kind: 'gate', lane: 'commit', event: 'start', machine, sha: SHA, startedAt: '2026-12-01T10:00:00.000Z' },
   { v: 1, runId, kind: 'gate', lane: 'commit', event: 'end', machine, sha: SHA, startedAt: '2026-12-01T10:00:00.000Z', endedAt: '2026-12-01T10:05:00.000Z', verdict, code: 1, failing: ['x.spec.ts:3'] },

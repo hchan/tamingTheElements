@@ -80,7 +80,7 @@ describe('TickPipeline', () => {
     p.consume([], LIVE_TICK);
     const first = got.casts?.[0];
     p.consume([], LIVE_TICK);
-    expect(first).toBeDefined();
+    expect(first).toMatchObject({ kind: 'cast' });
     expect(got.casts?.[0]).toBe(first);
   });
 

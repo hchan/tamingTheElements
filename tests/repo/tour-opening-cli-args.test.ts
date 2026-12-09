@@ -16,4 +16,7 @@ describe('parseTourOpeningArgs', () => {
   it.each(['abc', '1e2', ' 5', '3.5', '0', '-2', ''])('rejects seconds %j', (bad) => {
     expect(() => parseTourOpeningArgs(argv('4', bad))).toThrow(/seconds/);
   });
+  it.each([['9'], ['--json']])('rejects extra argument %j', (extra) => {
+    expect(() => parseTourOpeningArgs(argv('12', '6', extra))).toThrow(/usage:/);
+  });
 });
