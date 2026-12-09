@@ -32,8 +32,9 @@ export function planJobs(approval: unknown, pngDir: string, exists: (p: string) 
     if (typeof e?.approved !== 'string' || e.reviewer !== 'art-director' || e.beats_shipped !== true) {
       throw new Error(`"${key}" is not an art-director approval with beats_shipped`);
     }
-    const f = /^(bd_[a-z]+_[a-z]+)_(?:r\d+[a-z]?|i2i\d*|t2i)_\d+(?:_d[0-9.]+)?_(\d+)x(\d+)\.png$/.exec(e.approved);
-    if (f === null || f[1] !== key) throw new Error(`"${key}": approved file "${e.approved}" does not match the naming scheme`);
+    const f = /^(bd_[a-z]+_[a-z]+)_(?:r\d+[a-z]?|i2i\d*|t2i)_\d+(?:_d[0-9.]+)?_(\d+)x(\d+)\.png$/.exec(e.approved)
+      ?? /^splash_([a-z]+_[a-z]+)_\d+_(\d+)x(\d+)\.png$/.exec(e.approved)?.map((x, i) => (i === 1 ? `bd_${x}` : x));
+    if (f === undefined || f === null || f[1] !== key) throw new Error(`"${key}": approved file "${e.approved}" does not match the naming scheme`);
     const src = resolve(pngDir, basename(e.approved));
     if (!exists(src)) throw new Error(`"${key}": ${src} not found`);
     const options: Record<string, unknown> = {};
