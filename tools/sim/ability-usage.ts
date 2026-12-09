@@ -211,7 +211,7 @@ export function perMinute(m: MoveUsage, n: number): number {
 export function parseSeeds(raw: string | undefined): number {
   if (raw === undefined) return 4;
   const n = Number(raw);
-  if (!/^\d+$/.test(raw) || n <= 0) throw new Error(`--seeds must be a positive integer, got "${raw}"`);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(n) || n <= 0) throw new Error(`--seeds must be a positive integer, got "${raw}"`);
   return n;
 }
 
@@ -220,7 +220,7 @@ export interface UsageArgs { seed: number; aiLevel: number; ruleset: UsageRulese
 /** Validate `--seed` (digits), `--ai-level` (1..5) and `--ruleset` (arcade|classic); throws a message naming the flag. */
 export function parseUsageArgs(values: { seed?: string; 'ai-level'?: string; ruleset?: string }): UsageArgs {
   const seedRaw = values.seed ?? '1';
-  if (!/^\d+$/.test(seedRaw.trim())) throw new Error(`--seed must be a non-negative integer, got "${seedRaw}"`);
+  if (!/^\d+$/.test(seedRaw.trim()) || !Number.isSafeInteger(Number(seedRaw))) throw new Error(`--seed must be a non-negative safe integer, got "${seedRaw}"`);
   const levelRaw = values['ai-level'] ?? '3';
   const aiLevel = Number(levelRaw);
   if (!/^\d+$/.test(levelRaw) || aiLevel < 1 || aiLevel > 5) throw new Error(`--ai-level must be an integer from 1 to 5, got "${levelRaw}"`);
