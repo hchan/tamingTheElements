@@ -6,7 +6,7 @@
 # Never blocks when 1-min load >= 27 (one under the coordinator-loop cap of 28; $TTE_POOL_LOAD1, or the older $TTE_POOL_LOAD, overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
 # A builder that finished its turn but still holds a pool:check claim (<lock root>/claims/*.json, under 6 h old) and has a live
 # background job (<lock root>/bgjobs/*.json with the same "worktree" and a live "pid", e.g. a waiting e2e run or a running
-# gate:fast/gate:commit, both registered by tools/ci/e2e-bgjob.ts) counts as running.
+# gate:fast/gate:commit, both registered by tools/ci/e2e-bgjob.ts) counts as running. A fresh claim on a .claude/worktrees/<slug> worktree whose branch is not merged into main also counts without a bgjob (its own whole-repo run is unregistered), unless a running output already names that worktree.
 # Lock root: $TTE_LOCK_ROOT, else <git common dir>/tte-locks of the project dir.
 # Below EMERGENCY_FLOOR_GB (pool-disk.ts) free it prints 'disk emergency: free space first' and does not block.
 # Exits 0 silently while the cpu-slot queue is at or over its cap (pool-queue-depth.ts --at-cap), or while launch pacing holds (pool-check.ts --pacing exits 19: a --claim would be refused, so the order cannot be obeyed).
@@ -108,7 +108,7 @@ esac
 # A builder counts until its output shows end_turn/SubagentStop, however quiet it is (waiting in cpu-slot or wait-until, a long gate).
 # Only a crashed agent (no completion line) ages out, after $TTE_POOL_STALE_MIN minutes (default 360). The 15-min stalled-agent report is separate.
 stale="${TTE_POOL_STALE_MIN:-360}"; case "$stale" in ''|*[!0-9]*) stale=360;; esac
-n=0; np=0
+n=0; np=0; livef=""
 for d in "$root"/*/"$sid"/tasks; do
   [ -d "$d" ] || continue
   # Finished agents keep a fresh mtime for minutes: skip files whose last lines show end_turn or SubagentStop.
@@ -126,14 +126,14 @@ for d in "$root"/*/"$sid"/tasks; do
       if [ "$t" = general-purpose ] && ! grep -q '"spawnedWithWorktree" *: *true\|"worktreePath"' "$mf" 2>/dev/null \
         && ! head -n 1 "$lt" 2>/dev/null | grep -q '\.claude/worktrees/\|claudetmp/wt-'; then np=$((np+1)); continue; fi
     fi
-    n=$((n+1))
+    n=$((n+1)); livef="$livef $f"
   done
 done
 # Waiting builders: distinct worktrees with a fresh claim and a live registered background job.
-lroot="${TTE_LOCK_ROOT:-}"
+lroot="${TTE_LOCK_ROOT:-}"; seen=""
 if [ -z "$lroot" ]; then gc=$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); [ -n "$gc" ] && lroot="$gc/tte-locks"; fi
 if [ -n "$lroot" ] && [ -d "$lroot/bgjobs" ] && [ -d "$lroot/claims" ]; then
-  nowms=$(( $(date +%s) * 1000 )); seen=""
+  nowms=$(( $(date +%s) * 1000 ))
   for j in "$lroot"/bgjobs/*.json; do
     [ -f "$j" ] || continue
     jw=$(sed -n 's/.*"worktree" *: *"\([^"]*\)".*/\1/p' "$j" | head -n 1)
@@ -146,6 +146,24 @@ if [ -n "$lroot" ] && [ -d "$lroot/bgjobs" ] && [ -d "$lroot/claims" ]; then
       cs=$(sed -n 's/.*"since" *: *\([0-9][0-9]*\).*/\1/p' "$c" | head -n 1)
       [ "$cw" = "$jw" ] && [ -n "$cs" ] && [ $((nowms - cs)) -le 21600000 ] && { n=$((n+1)); seen="$seen $jw"; break; }
     done
+  done
+fi
+# Interim builders: a fresh claim whose worktree is .claude/worktrees/<slug> (dir exists), whose branch is not yet merged into main, and that no still-running
+# output names, counts even with no registered bgjob (its own whole-repo run is not registered, so the block above misses it).
+if [ -n "$lroot" ] && [ -d "$lroot/claims" ]; then
+  nowms=$(( $(date +%s) * 1000 ))
+  for c in "$lroot"/claims/*.json; do
+    [ -f "$c" ] || continue
+    cw=$(sed -n 's/.*"worktree" *: *"\([^"]*\)".*/\1/p' "$c" | head -n 1)
+    cs=$(sed -n 's/.*"since" *: *\([0-9][0-9]*\).*/\1/p' "$c" | head -n 1)
+    case "$cw" in */.claude/worktrees/?*) ;; *) continue;; esac
+    [ -d "$cw" ] && [ -n "$cs" ] && [ $((nowms - cs)) -le 21600000 ] || continue
+    case " $seen " in *" $cw "*) continue;; esac
+    git -C "$cw" merge-base --is-ancestor HEAD main 2>/dev/null && continue
+    named=0
+    for f in $livef; do tail -c 300000 "$f" 2>/dev/null | grep -qF "worktrees/${cw##*/}" && { named=1; break; }; done
+    [ "$named" -eq 1 ] && continue
+    n=$((n+1)); seen="$seen $cw"
   done
 fi
 maxb="${TTE_POOL_MAX_BLOCKS:-4}"; case "$maxb" in ''|*[!0-9]*) maxb=4;; esac
