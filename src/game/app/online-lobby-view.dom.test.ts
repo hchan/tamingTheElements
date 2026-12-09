@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
+import { rot13 } from '../net/ws/chat-filter';
 import { nameBytes } from '../net/ws/lobby-protocol';
 import { LOBBY_AGING_SEC, initialLobbyState, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 import { PING_FAIR_MAX, PING_NEAR_MAX } from './lobby-ping';
@@ -57,6 +58,17 @@ describe('createLobbyView render', () => {
     expect(metas).toEqual(['Fire · Near', 'Water · Far', 'Air']);
     v.root.querySelector<HTMLButtonElement>('button[data-code="BBBB"]')?.click();
     expect(h.join).toHaveBeenCalledWith('BBBB');
+  });
+
+  it('masks a rude row name in the row text and the Join aria-label, and leaves clean names alone', () => {
+    const w = rot13('shpx');
+    const v = createLobbyView(handlers());
+    v.render(live({ rows: [row('AAAA', 0, 3, w), row('BBBB', 0, 3, 'Ann')] }));
+    const names = [...v.root.querySelectorAll('.onlineLobbyName')].map((n) => n.textContent);
+    expect(names).toEqual(['****', 'Ann']);
+    const labels = [...v.root.querySelectorAll('button[data-code]')].map((b) => b.getAttribute('aria-label'));
+    expect(labels).toEqual(['Join ****', 'Join Ann']);
+    expect(v.root.innerHTML.toLowerCase()).not.toContain(w);
   });
 
   it('marks the row being joined and sets aria-busy on the list only while joining', () => {
