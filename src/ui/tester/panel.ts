@@ -11,7 +11,7 @@ import {
   type SaveV2,
 } from '@core/menu-index';
 import type { TesterAwareStore, TesterSession } from '../../game/platform/tester/session';
-import { el } from '../dom';
+import { el, menuButton } from '../dom';
 import { buildOptionBoxes } from './panel-options';
 import '../styles/tester-panel.css';
 
@@ -43,13 +43,6 @@ const LEVELS: readonly { label: string; edit: LevelEdit }[] = [
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled])';
 
-function button(label: string, id?: string): HTMLButtonElement {
-  const b = el('button', 'menuButton', label);
-  b.type = 'button';
-  if (id !== undefined) b.id = id;
-  return b;
-}
-
 let open: { close: () => void } | undefined;
 
 export function isTesterPanelOpen(): boolean {
@@ -70,7 +63,7 @@ function buildMatchBox(
   const matchNote = el('p', 'info');
   const cheatButtons: HTMLButtonElement[] = [];
   for (const c of CHEATS) {
-    const b = button(c.label, `tester-cheat-${c.cheat}`);
+    const b = menuButton(c.label, undefined, `tester-cheat-${c.cheat}`);
     b.addEventListener('click', () => {
       session.arena?.cheat(c.cheat);
       status.textContent = `${c.label}: done.`;
@@ -82,66 +75,13 @@ function buildMatchBox(
   return { match, matchNote, cheatButtons };
 }
 
-/** Keeps Tab and Shift+Tab cycling inside the panel. */
-function trapTab(box: HTMLElement, e: KeyboardEvent): void {
-  const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)];
-  if (items.length === 0) return;
-  const at = items.indexOf(document.activeElement as HTMLElement);
-  const next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at < 0 || at >= items.length - 1 ? 0 : at + 1;
-  e.preventDefault();
-  e.stopPropagation();
-  items[next]?.focus();
-}
-
-/** The title, warning, God-mode line and live status paragraph of the panel (ids and roles as the tests and a11y expect). */
-function createHeadParts(): { title: HTMLElement; warn: HTMLElement; godState: HTMLElement; status: HTMLElement } {
-  const title = el('h2', undefined, 'Tester options');
-  title.id = 'testerPanelTitle';
-  const warn = el('p', 'testerWarn', 'TESTER MODE is on. These cheats are for playtesting only.');
-  const godState = el('p', 'testerGodState');
-  godState.id = 'testerGodState';
-  const status = el('p', 'settingsStatus');
-  status.id = 'testerStatus';
-  status.setAttribute('role', 'status');
-  return { title, warn, godState, status };
-}
-
-/** Lays out head, body and foot inside the dialog box and attaches the backdrop to the page. */
-function mountPanel(backdrop: HTMLElement, box: HTMLElement, headItems: (Node | string)[], bodyItems: (Node | string)[], footItems: (Node | string)[]): void {
-  const head = el('div', 'testerHead');
-  head.append(...headItems);
-  const body = el('div', 'testerBody');
-  body.append(...bodyItems);
-  const foot = el('div', 'testerFoot');
-  foot.append(...footItems);
-  box.append(head, body, foot);
-  backdrop.append(box);
-  document.body.append(backdrop);
-}
-
-/** Opens the tester panel (modal DOM). Escape or Close dismisses it and returns focus to where it came from. */
-export function openTesterPanel(deps: PanelDeps): void {
-  if (open) return;
+/** The "Hero and save" fieldset: hero picker, level and garrison edits, and the Full cheat click handler. */
+function buildSaveBox(
+  deps: PanelDeps,
+  parts: { status: HTMLElement; fullBtn: HTMLButtonElement; inputs: ReturnType<typeof buildOptionBoxes>['inputs']; showGod: () => void },
+): { saveBox: HTMLElement; reload: () => Promise<SaveV2 | null> } {
   const { session, store } = deps;
-  const returnTo = document.activeElement;
-  const backdrop = el('div', 'testerBackdrop');
-  backdrop.id = 'testerPanelBackdrop';
-  const box = el('div', 'testerPanel');
-  box.id = 'testerPanel';
-  box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-modal', 'true');
-  box.setAttribute('aria-labelledby', 'testerPanelTitle');
-  const { title, warn, godState, status } = createHeadParts();
-  const showGod = (): void => {
-    godState.textContent = session.options.godMode
-      ? 'God mode is ON: your team stays at full health. Untick it under Options to turn it off.'
-      : 'God mode is OFF. Tick it under Options for full health, or use Full cheat.';
-  };
-  const fullBtn = button('Full cheat (everything on, full garrison at level 15)', 'tester-full-cheat');
-  const { options, arcadeBox, inputs } = buildOptionBoxes(deps, { status, showGod, fullBtn });
-
-  const { match, matchNote, cheatButtons } = buildMatchBox(session, status);
-
+  const { status, fullBtn, inputs, showGod } = parts;
   const saveBox = el('fieldset', 'settingsGroup');
   saveBox.append(el('legend', 'heading', 'Hero and save'));
   const hero = el('select');
@@ -176,17 +116,17 @@ export function openTesterPanel(deps: PanelDeps): void {
     deps.refresh();
   };
   for (const l of LEVELS) {
-    const b = button(l.label, `tester-level-${l.label.replace(/\W+/g, '-').toLowerCase()}`);
+    const b = menuButton(l.label, undefined, `tester-level-${l.label.replace(/\W+/g, '-').toLowerCase()}`);
     b.addEventListener('click', () => {
       void edit(l.label, (s) => levelHero(s, Number(hero.value), l.edit));
     });
     saveBox.append(b);
   }
-  const advance = button('Advance chapter', 'tester-advance-chapter');
+  const advance = menuButton('Advance chapter', undefined, 'tester-advance-chapter');
   advance.addEventListener('click', () => {
     void edit('Advance chapter', advanceChapterCheat);
   });
-  const races = button('Add every race to the garrison', 'tester-add-races');
+  const races = menuButton('Add every race to the garrison', undefined, 'tester-add-races');
   races.addEventListener('click', () => {
     const now = deps.now();
     void edit('Add every race', (s) => addEveryRace(s, now, metaIdSource(seedSfc32(now >>> 0, 'meta'))));
@@ -201,11 +141,83 @@ export function openTesterPanel(deps: PanelDeps): void {
     const now = deps.now();
     void edit('Full cheat', (sv) => fullGarrison(sv, now, metaIdSource(seedSfc32(now >>> 0, 'meta'))));
   });
+  return { saveBox, reload };
+}
 
+/** Keeps Tab and Shift+Tab cycling inside the panel. */
+function trapTab(box: HTMLElement, e: KeyboardEvent): void {
+  const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.closest('[hidden]'));
+  if (items.length === 0) return;
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  const next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at < 0 || at >= items.length - 1 ? 0 : at + 1;
+  e.preventDefault();
+  e.stopPropagation();
+  items[next]?.focus();
+}
+
+/** The title, warning, God-mode line and live status paragraph of the panel (ids and roles as the tests and a11y expect). */
+function createHeadParts(): { title: HTMLElement; warn: HTMLElement; godState: HTMLElement; status: HTMLElement } {
+  const title = el('h2', undefined, 'Tester options');
+  title.id = 'testerPanelTitle';
+  const warn = el('p', 'testerWarn', 'TESTER MODE is on. These cheats are for playtesting only.');
+  const godState = el('p', 'testerGodState');
+  godState.id = 'testerGodState';
+  const status = el('p', 'settingsStatus');
+  status.id = 'testerStatus';
+  status.setAttribute('role', 'status');
+  return { title, warn, godState, status };
+}
+
+/** Lays out head, body and foot inside the dialog box and attaches the backdrop to the page. */
+function mountPanel(backdrop: HTMLElement, box: HTMLElement, headItems: (Node | string)[], bodyItems: (Node | string)[], footItems: (Node | string)[]): void {
+  const head = el('div', 'testerHead');
+  head.append(...headItems);
+  const body = el('div', 'testerBody');
+  body.append(...bodyItems);
+  const foot = el('div', 'testerFoot');
+  foot.append(...footItems);
+  box.append(head, body, foot);
+  backdrop.append(box);
+  document.body.append(backdrop);
+}
+
+/** The modal backdrop and the dialog box inside it (ids and ARIA as the tests and a11y expect). */
+function createDialogShell(): { backdrop: HTMLElement; box: HTMLElement } {
+  const backdrop = el('div', 'testerBackdrop');
+  backdrop.id = 'testerPanelBackdrop';
+  const box = el('div', 'testerPanel');
+  box.id = 'testerPanel';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-labelledby', 'testerPanelTitle');
+  return { backdrop, box };
+}
+
+/** Returns the function that refreshes the God-mode line from the session. */
+function makeShowGod(session: TesterSession, godState: HTMLElement): () => void {
+  return () => {
+    godState.textContent = session.options.godMode
+      ? 'God mode is ON: your team stays at full health. Untick it under Options to turn it off.'
+      : 'God mode is OFF. Tick it under Options for full health, or use Full cheat.';
+  };
+}
+
+/** Opens the tester panel (modal DOM). Escape or Close dismisses it and returns focus to where it came from. */
+export function openTesterPanel(deps: PanelDeps): void {
+  if (open) return;
+  const { session } = deps;
+  const returnTo = document.activeElement;
+  const { backdrop, box } = createDialogShell();
+  const { title, warn, godState, status } = createHeadParts();
+  const showGod = makeShowGod(session, godState);
+  const fullBtn = menuButton('Full cheat (everything on, full garrison at level 15)', undefined, 'tester-full-cheat');
+  const { options, arcadeBox, inputs } = buildOptionBoxes(deps, { status, showGod, fullBtn });
+  const { match, matchNote, cheatButtons } = buildMatchBox(session, status);
+  const { saveBox, reload } = buildSaveBox(deps, { status, fullBtn, inputs, showGod });
   if (deps.fullCheat === true) fullBtn.click();
 
-  const close = button('Close', 'testerClose');
-  const turnOff = button('Turn tester mode off', 'testerOff');
+  const close = menuButton('Close', undefined, 'testerClose');
+  const turnOff = menuButton('Turn tester mode off', undefined, 'testerOff');
 
   showGod();
   mountPanel(backdrop, box, [title, warn, godState], [options, arcadeBox, match, saveBox], [status, close, ' ', turnOff]);

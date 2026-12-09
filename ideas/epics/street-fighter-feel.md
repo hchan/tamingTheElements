@@ -18,7 +18,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [sf-stun-dizzy-bar](../brainstorm/sf-stun-dizzy-bar.md)
 - [sf-crossups-and-jumps](../done/sf-crossups-and-jumps.md)
 - [sf-throws](../done/sf-throws.md)
-- [sf-super-cinematics](../brainstorm/sf-super-cinematics.md)
+- [sf-super-cinematics](../done/sf-super-cinematics.md)
 - [sf-round-timer-draws](../done/sf-round-timer-draws.md)
 - [sf-tick-draw-cpu-win](../done/sf-tick-draw-cpu-win.md)
 - [sf-turbo-game-speed](../done/sf-turbo-game-speed.md)
@@ -46,7 +46,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SF-3 Timer, draws and game speed
 
-- Members: [sf-round-timer-draws](../done/sf-round-timer-draws.md), [sf-tick-draw-cpu-win](../done/sf-tick-draw-cpu-win.md), [sf-turbo-game-speed](../done/sf-turbo-game-speed.md), [sf-super-cinematics](../brainstorm/sf-super-cinematics.md)
+- Members: [sf-round-timer-draws](../done/sf-round-timer-draws.md), [sf-tick-draw-cpu-win](../done/sf-tick-draw-cpu-win.md), [sf-turbo-game-speed](../done/sf-turbo-game-speed.md), [sf-super-cinematics](../done/sf-super-cinematics.md)
 - Size: M
 - Shared files: src/core/rules/*, src/game/loop/*, super cinematic fx
 - Flags: SIM (draw rules), needs browser/e2e

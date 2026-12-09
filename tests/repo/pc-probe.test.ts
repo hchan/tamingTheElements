@@ -31,7 +31,8 @@ beforeEach(() => {
   process.env['PATH'] = `${bin}:${process.env['PATH'] ?? ''}`;
   process.env['FAKE_SSH_LOG'] = join(root, 'ssh.log');
   process.env['FAKE_SSH_CALLS'] = join(root, 'calls.log');
-  process.env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['FAKE_SSH_DOWN', 'FAKE_SSH_FAIL_FIRST', 'FAKE_SSH_SLEEP_BASH', 'FAKE_SSH_STDERR', 'FAKE_SSH_SLEEP', 'FAKE_SSH_STATE', 'FAKE_DF_KB'].includes(k)));
+  process.env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['FAKE_SSH_DOWN', 'FAKE_SSH_FAIL_FIRST', 'FAKE_SSH_SLEEP_BASH', 'FAKE_SSH_STDERR', 'FAKE_SSH_SLEEP', 'FAKE_SSH_STATE', 'FAKE_DF_KB'].includes(k) && !/^(TTE_PC_PROBE_|TTE_REMOTE|TTE_SSH)/.test(k)));
+  // pc-probe reads TTE_PC_PROBE_DETAIL_MS from process.env itself, so an operator's value is dropped here, not only from the child env.
   remote = { alias: ALIAS, distro: 'Ubuntu', ssh: FAKE };
 });
 afterEach(() => {
@@ -184,6 +185,10 @@ describe('probe (fake ssh)', () => {
     expect(detailBudgetMs({})).toBe(PROBE_DETAIL_MS);
     expect(detailBudgetMs({ TTE_PC_PROBE_DETAIL_MS: '3000' })).toBe(3000);
     expect(detailBudgetMs({ TTE_PC_PROBE_DETAIL_MS: 'x' })).toBe(PROBE_DETAIL_MS);
+    for (const bad of ['1e3', '0x10', '1.5', '', '99999999999', '0', '-5', ' 30']) {
+      expect(detailBudgetMs({ TTE_PC_PROBE_DETAIL_MS: bad })).toBe(PROBE_DETAIL_MS);
+    }
+    expect(detailBudgetMs({ TTE_PC_PROBE_DETAIL_MS: '600000' })).toBe(600_000);
     const p = await probe(remote, { detailMs: detailBudgetMs({}) });
     expect(p.detail).toBeUndefined();
     expect(p.phase).toBe('detail');
@@ -285,7 +290,7 @@ describe('cache', () => {
     expect(readdirSync(join(root, 'sub'))).toEqual(['c.json']);
     expect(readCache(f, 1000 + 59_000, 60)?.state).toBe('up');
     expect(readCache(f, 1000 + 61_000, 60)).toBeUndefined();
-    expect(readCache(f, 1000, 60, 'abc')).toBeDefined();
+    expect(readCache(f, 1000, 60, 'abc')).toMatchObject({ state: 'up', key: 'abc', at: 1000 });
     expect(readCache(f, 1000, 60, 'other')).toBeUndefined();
     writeFileSync(f, '{not json');
     expect(readCache(f, 1000, 60)).toBeUndefined();
@@ -333,7 +338,9 @@ describe('pc:probe CLI', () => {
     gitInit(repo);
     mkClones();
   });
-  const env = (): NodeJS.ProcessEnv => ({ ...process.env, TTE_REMOTE: ALIAS, TTE_SSH: FAKE, TTE_PC_PROBE_NO_QUEUE: '1' });
+  // Hermetic: drop every operator-set probe/remote/ssh key, then pin the values the tests rely on.
+  const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(TTE_PC_PROBE_|TTE_REMOTE|TTE_SSH)/.test(k)));
+  const env = (): NodeJS.ProcessEnv => ({ ...cleanEnv(), TTE_REMOTE: ALIAS, TTE_SSH: FAKE, TTE_PC_PROBE_NO_QUEUE: '1', TTE_PC_PROBE_TTL_SEC: '60' });
   it('prints one redacted line, then answers from the cache', async () => {
     const o1 = sink();
     const c1 = await main([], env(), repo, o1);
@@ -384,6 +391,6 @@ describe('pc:probe CLI', () => {
   });
   it('rejects unknown flags and a missing remote', async () => {
     expect(await main(['--bogus'], env(), repo, sink())).toBe(2);
-    expect(await main([], { ...process.env, TTE_REMOTE: '' }, repo, sink())).toBe(2);
+    expect(await main([], { ...cleanEnv(), TTE_REMOTE: '' }, repo, sink())).toBe(2);
   });
 });

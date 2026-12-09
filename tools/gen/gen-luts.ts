@@ -2,13 +2,13 @@
 // Values are the exact doubles legacy Math.pow(1.1, L) produced under V8; never recomputed here.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { repoRoot as root } from '../repo-root';
 
 interface Entry {
   v: number;
   bits: string;
 }
 
-const root = resolve(import.meta.dirname, '../..');
 const rules = JSON.parse(
   readFileSync(resolve(root, 'tests/fixtures/legacy/rules.json'), 'utf8'),
 ) as { levelScaling: { damageMultiplier: Record<string, Entry> } };

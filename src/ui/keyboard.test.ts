@@ -4,8 +4,8 @@ import { backHash, escapeOwner, shouldClickLinkOnSpace, shouldGoBack } from './k
 
 describe('backHash', () => {
   it('has no back target on the main menu and the battle hosts', () => {
-    for (const r of ['main', 'loading', 'arcade', 'tour']) expect(backHash(r)).toBeNull();
-    expect(ROUTE_NAMES.filter((r) => backHash(r) === null).sort()).toEqual(['arcade', 'loading', 'main', 'tour']);
+    for (const r of ['main', 'loading', 'arcade', 'tour', 'tutorial']) expect(backHash(r)).toBeNull();
+    expect(ROUTE_NAMES.filter((r) => backHash(r) === null).sort()).toEqual(['arcade', 'loading', 'main', 'tour', 'tutorial']);
   });
   it('info and settings screens go back to the main menu; a character goes back to the garrison', () => {
     for (const r of ['newGame', 'storyMode', 'battleground', 'victory', 'defeat', 'exit', 'settings', 'about', 'wiki', 'keyBindings', 'currentObjectives', 'garrison', 'race', 'gameMaster']) {
@@ -50,7 +50,7 @@ describe('shouldClickLinkOnSpace', () => {
 describe('escapeOwner', () => {
   it('pins which routes own Escape: the router, the screen itself (battle hosts), or nobody (main)', () => {
     expect(ROUTE_NAMES.filter((r) => escapeOwner(r) === 'none').sort()).toEqual(['loading', 'main']);
-    expect(ROUTE_NAMES.filter((r) => escapeOwner(r) === 'self').sort()).toEqual(['arcade', 'tour']);
+    expect(ROUTE_NAMES.filter((r) => escapeOwner(r) === 'self').sort()).toEqual(['arcade', 'tour', 'tutorial']);
     for (const r of ROUTE_NAMES) if (escapeOwner(r) === 'router') expect(backHash(r)).not.toBeNull();
   });
 });

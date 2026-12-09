@@ -2,6 +2,7 @@
 status: idea
 added: 2026-12-01
 source: builder report c4
+priority: medium
 ---
 
 # Switch nightly callers to readPrecheckChecked

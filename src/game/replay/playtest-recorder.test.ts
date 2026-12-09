@@ -30,7 +30,6 @@ describe('PlaytestRecorder', () => {
     const rec = new PlaytestRecorder(SETUP);
     play(rec, 30);
     const r = rec.finish();
-    expect(r).toBeDefined();
     expect(r?.header.tickCount).toBe(30);
     expect(r ? isCheatHeader(r.header) : true).toBe(false);
   });
@@ -48,7 +47,7 @@ describe('PlaytestRecorder', () => {
     play(rec, 10);
     rec.invalidate();
     const r = rec.finish();
-    expect(r).toBeDefined();
+    expect(r?.header.tickCount).toBe(10);
     expect(r ? isCheatHeader(r.header) : false).toBe(true);
   });
 

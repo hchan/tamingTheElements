@@ -10,12 +10,12 @@ describe('roster per-hero tables', () => {
     expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(CHARACTERS.length);
   });
   it.each(CHARACTERS.map((c) => [c.id, c] as const))('%s has text and known, named abilities', (_id, c) => {
-    expect(CHARACTER_TEXT.get(c.id)?.name, 'name').toBeTruthy();
-    expect(CHARACTER_TEXT.get(c.id)?.description, 'description').toBeTruthy();
+    expect(CHARACTER_TEXT.get(c.id)?.name, 'name').toMatch(/\S/);
+    expect(CHARACTER_TEXT.get(c.id)?.description, 'description').toMatch(/\S/);
     expect(c.abilities.length, 'abilities').toBeGreaterThan(0);
     for (const a of c.abilities) {
       expect(abilityIds.has(a), `${a} defined`).toBe(true);
-      expect(ABILITY_NAMES.get(a), `${a} named`).toBeTruthy();
+      expect(ABILITY_NAMES.get(a), `${a} named`).toMatch(/\S/);
     }
   });
 });

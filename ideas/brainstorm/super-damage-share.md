@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+priority: medium
 ---
 
 # Supers are the largest single damage source in Arcade (15.9%)
