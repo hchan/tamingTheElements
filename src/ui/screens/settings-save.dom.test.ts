@@ -4,7 +4,7 @@ import { DIFFICULTY, newEmptyState } from '@core/menu-index';
 import { TOUCH_LAYOUT_KEY } from '../../game/platform/a11y/touch-layout';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
 import { applyUiScale, loadSave } from './settings';
-import { fakeStore, useSettingsHarness } from './settings-kit';
+import { fakeStore, flush, useSettingsHarness } from './settings-kit';
 
 const h = useSettingsHarness();
 
@@ -107,5 +107,38 @@ describe('settingsScreen rejecting store', () => {
     await h.mountWith(store);
     await h.submit();
     expect(h.root.textContent).toContain('Could not save settings');
+  });
+});
+
+describe('settingsScreen keeps the focused heading when the load finishes', () => {
+  const focusAsRouterDoes = (): HTMLElement => {
+    const heading = h.root.querySelector<HTMLElement>('h1');
+    if (!heading) throw new Error('no heading');
+    heading.tabIndex = -1;
+    heading.focus();
+    expect(document.activeElement).toBe(heading);
+    return heading;
+  };
+
+  it('after a successful load', async () => {
+    h.mountNow(fakeStore());
+    const heading = focusAsRouterDoes();
+    await flush();
+    expect(h.form()).not.toBeNull();
+    expect(heading.isConnected).toBe(true);
+    expect(document.activeElement).toBe(heading);
+    expect(h.root.querySelectorAll('h1')).toHaveLength(1);
+  });
+
+  it('after a failed load', async () => {
+    const store = fakeStore();
+    store.loadResult = { ok: false, error: { kind: 'storage', message: 'nope' } };
+    h.mountNow(store);
+    const heading = focusAsRouterDoes();
+    await flush();
+    expect(h.root.querySelector('[role=alert]')).not.toBeNull();
+    expect(heading.isConnected).toBe(true);
+    expect(document.activeElement).toBe(heading);
+    expect(h.root.querySelectorAll('h1')).toHaveLength(1);
   });
 });
