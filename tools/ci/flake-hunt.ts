@@ -114,12 +114,14 @@ export function parseArgs(argv: readonly string[]): HuntArgs {
     } else if (name === '--budget-min' || name === '--repeat') {
       let v: string | undefined = eq < 0 ? argv[++i] : a.slice(eq + 1);
       if (v?.startsWith('--')) v = undefined;
-      const n = v === undefined || v === '' ? NaN : Number(v);
+      const isBudget = name === '--budget-min';
+      const ok = v !== undefined && (isBudget ? /^\d+(\.\d+)?$/ : /^\d+$/).test(v);
+      const n = ok ? Number(v) : NaN;
       if (name === '--budget-min') out.budget = n;
       else out.repeat = n;
     } else throw new Error(`Unknown argument: ${a}`);
   }
-  if (!(out.budget > 0) || !Number.isInteger(out.repeat) || out.repeat < 1) throw new Error('--budget-min needs a positive number, --repeat a positive integer');
+  if (!(Number.isFinite(out.budget) && out.budget > 0) || !Number.isSafeInteger(out.repeat) || out.repeat < 1) throw new Error('--budget-min needs a positive number, --repeat a positive integer');
   return out;
 }
 
