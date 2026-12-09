@@ -9,6 +9,8 @@ const LAX_PATTERNS: readonly RegExp[] = [
   /Number\(\s*process\.env/,
   /parseInt\(\s*process\.env/,
   /Number\(\s*env\[\s*['"]E2E_PORT['"]/,
+  /Number\(\s*(process\.)?env\[/,
+  /Number\(\s*(process\.)?env\./,
 ];
 
 /** Pure matcher: true when the line lax-parses argv or env. */
@@ -36,11 +38,15 @@ describe('isLaxNumberParse matcher', () => {
     'const n = parseInt(process.env.FOO, 10);',
     'const n = Number(flagValue(argv, "--n"));',
     "const p = env['E2E_PORT'] ? Number(env['E2E_PORT']) : 1;",
+    "const n = Number(env['X']);",
+    'const n = Number(env.X ?? 3);',
+    'const n = Number(process.env[name]);',
   ])('flags %s', (line) => { expect(isLaxNumberParse(line)).toBe(true); });
 
   it.each([
     'const n = parseStrictInt(argv[2]);',
     'const n = intFlagValue(argv, "--n");',
+    "const n = positiveMs(env['X'], 5);",
     'const s = String(process.env.FOO);',
     'const n = Number.parseInt(out.trim(), 10);',
   ])('ignores %s', (line) => { expect(isLaxNumberParse(line)).toBe(false); });
