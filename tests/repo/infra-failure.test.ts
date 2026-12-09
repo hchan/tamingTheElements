@@ -18,6 +18,7 @@ describe('classifyInfraFailure', () => {
   it('leaves real test failures alone', () => {
     expect(classifyInfraFailure('FAIL tests/repo/a.test.ts\nexpected 255 to be 3')).toBeUndefined();
     expect(classifyInfraFailure('')).toBeUndefined();
+    expect(classifyInfraFailure('probe via ssh ok\nFAIL tests/repo/x.test.ts\nnode exited with 255')).toBeUndefined();
   });
   it('only looks at the tail', () => {
     const log = `tar: Write error\n${'ok\n'.repeat(500)}`;
