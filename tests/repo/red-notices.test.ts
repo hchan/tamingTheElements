@@ -10,6 +10,8 @@ let common: string;
 let dir: string;
 beforeEach(() => { common = mkdtempSync(join(resolve('.scratch'), 'red-notice-')); dir = join(common, 'tte-gate'); mkdirSync(dir, { recursive: true }); });
 afterEach(() => { rmSync(common, { recursive: true, force: true }); });
+/** showCoord without real-machine reads (real worktree scan, real flake ledger). */
+const show = (c: string): string => showCoord(c, Date.now(), join(c, 'none-ledger.json'), () => '(none)');
 
 const NOON = new Date(2026, 10, 27, 12, 0);
 function redQueue(): GateQueue {
@@ -38,7 +40,7 @@ describe('red notices', () => {
     const n = readNotices(dir);
     expect(n).toHaveLength(1);
     expect(n[0]?.failed).toContain('tests/a.test.ts');
-    const shown = showCoord(common);
+    const shown = show(common);
     expect(shown).toContain('== red notices ==');
     expect(shown).toContain('PC gate red');
     const section = shown.split('== ')[1] ?? '';
@@ -50,9 +52,9 @@ describe('red notices', () => {
     const o = { at: NOON, sha: 'abcdef0123', failed: ['x'], redmain: true };
     expect(addNotice(dir, o)).not.toBeNull();
     expect(addNotice(dir, o)).toBeNull();
-    expect(showCoord(common)).toContain('redmain:fix owns it');
+    expect(show(common)).toContain('redmain:fix owns it');
     expect(ackNotice(dir, 'rn1')).toBe(true);
-    expect(showCoord(common)).toMatch(/== red notices ==\n\(none\)/);
+    expect(show(common)).toMatch(/== red notices ==\n\(none\)/);
   });
 
   it('brief lists failed files redacted; idea writes one valid ideas-queue file', () => {
