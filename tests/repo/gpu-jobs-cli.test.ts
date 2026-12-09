@@ -1,6 +1,7 @@
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { POLL_MS_FLOOR } from '../../tools/gpu-queue/client-pure';
 import { CtlError, ownerId, parseArgs, run, UsageError } from '../../tools/gpu-queue/jobs';
 
 // End to end through the real ctl.py: fake ssh runs the remote command locally in a temp HOME, fake pueue/nvidia-smi stand in for the PC.
@@ -65,7 +66,7 @@ beforeEach(() => {
     TTE_JOBS_FAKE_FREE_GB: '100',
     TTE_JOBS_PY: 'python3',
     TTE_JOBS_NOW: '2026-11-18T12:00:00',
-    TTE_JOBS_POLL_MS: '20',
+    TTE_JOBS_POLL_MS: '100',
     FAKE_SSH_LOG: join(root, 'ssh.log'),
   });
   delete process.env['TTE_JOBS_TOKEN'];
@@ -278,6 +279,21 @@ describe('gpu CLI against the fake PC', () => {
     const r = await gpu(['wait', 'job-1'], { FAKE_SSH_DOWN: '1', TTE_JOBS_UNREACHABLE_MS: '150' });
     expect(r.code).toBe(94);
     expect(Date.now() - t0).toBeGreaterThanOrEqual(150);
+  });
+
+  it.each(['0', '1'])('wait with TTE_JOBS_POLL_MS %j polls no faster than POLL_MS_FLOOR', async (low) => {
+    await setup();
+    const delays: unknown[] = [];
+    const real = globalThis.setTimeout;
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => (delays.push(ms), real(fn, ms))) as typeof setTimeout);
+    try {
+      const r = await gpu(['wait', 'job-1'], { FAKE_SSH_DOWN: '1', TTE_JOBS_UNREACHABLE_MS: '250', TTE_JOBS_POLL_MS: low });
+      expect(r.code).toBe(94);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(delays).toContain(POLL_MS_FLOOR);
+    expect(delays.filter((d) => typeof d === 'number' && d < POLL_MS_FLOOR)).toEqual([]);
   });
 
   it.each(['abc', '', '12x', '-5'])('wait with non-numeric TTE_JOBS_UNREACHABLE_MS %j uses the default 15 min budget and gives up', async (bad) => {
