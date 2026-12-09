@@ -7,6 +7,7 @@ import {
   seedViaGameMaster,
   waitForRoute,
 } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 async function openBattle(page: Page, flag: string): Promise<void> {
   await seedViaGameMaster(page, fixture('v0-ch3'));
@@ -36,7 +37,7 @@ for (const [flag, title] of [
 
 test('failSave: the result is still shown with a clear message and a retry that works', async ({ page }) => {
   await openBattle(page, 'failSave');
-  await page.waitForFunction(ARENA_READY);
+  await waitFor(page, 'arena ready after openBattle(failSave)', ARENA_READY);
   await killEnemy(page);
   await waitForRoute(page, '#victory');
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();

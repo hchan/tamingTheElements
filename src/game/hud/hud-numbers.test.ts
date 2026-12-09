@@ -136,7 +136,7 @@ describe('HudNumbers pops', () => {
     hud.draw(model, FRAME, FRAME, 1, []);
     expect(hud.popBoxes()).toHaveLength(1);
     const b = hud.boxes()[0];
-    expect(b).toBeDefined();
+    expect(b?.w).toBeGreaterThan(0);
     if (b) expect(overlaps(b, pop)).toBe(false);
   });
 
@@ -152,7 +152,7 @@ describe('HudNumbers pops', () => {
       hud.draw(model, FRAME, FRAME, 1, []);
     }
     const b = hud.boxes()[0];
-    expect(b).toBeDefined();
+    expect(b?.h).toBeGreaterThan(0);
     if (b) {
       expect(b.y).toBeGreaterThanOrEqual(FRAME.y);
       expect(b.y + b.h).toBeLessThanOrEqual(FRAME.y + FRAME.h);

@@ -1,8 +1,8 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
 import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { FakeLobbyRelay, type FakeLobbyConnection } from '../../src/game/net/ws/fake-lobby-relay';
 import { decodeText, encodeText } from '../../src/game/net/ws/text-codec';
+import { freePort } from './support/free-port';
 import { waitUp } from './support/wait-up';
 
 // LOBBY-10B (ideas/brainstorm/lobby-10b-live-screenshot-and-join-accept.md): the real build on the Online screen with the live open-games
@@ -21,18 +21,6 @@ test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', 
 let preview: ChildProcess | undefined;
 let origin = '';
 const opened: BrowserContext[] = [];
-
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = createServer();
-    s.once('error', reject);
-    s.listen(0, '127.0.0.1', () => {
-      const addr = s.address();
-      const port = typeof addr === 'object' && addr !== null ? addr.port : 0;
-      s.close(() => { resolve(port); });
-    });
-  });
-}
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);

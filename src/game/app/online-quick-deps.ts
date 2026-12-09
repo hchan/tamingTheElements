@@ -4,6 +4,7 @@ import { onlineConfig } from '../net/ws/config';
 import type { LobbyDeps } from './online-lobby';
 import { ensureDisplayName, type NameStorage } from './display-name';
 import { OnlineClient } from '../net/ws/online-client';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 
 export interface QuickDeps {
   readonly client: () => OnlineClient;
@@ -52,10 +53,5 @@ export function browserDeps(): QuickDeps {
   };
 }
 
-export function safeStorage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
+/** Alias kept for existing importers; see safeLocalStorage. */
+export const safeStorage = safeLocalStorage;

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-22
+priority: medium
 ---
 
 # Shift checks down from e2e to unit/dom/integration
@@ -32,7 +33,8 @@ Remaining (after Slice 3): versus-abilities (needs a roster-view dom test with r
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: item 1 (cheaper hero-portrait-shot or weekly visual lane), the M moves, versus-abilities and settings-sections dom tests.
+- DONE slice: item 1 hero-portrait-shot cheaper (5c5309da5)
+- OPEN slice: the M moves only, i.e. combo-anchor plus callout-pop-lanes (touches src/game/fx/pop-lanes.ts); versus-abilities and settings-sections dom tests exist (src/ui/screens/arcade-versus-abilities.dom.test.ts, settings-sections.dom.test.ts).
 
 ## Progress (settings-sections slice, 2026-12-01)
 
@@ -60,3 +62,15 @@ Done: the 18%-of-picture-height numeric floor (box x `arcadeHeroScale` x camera 
 ## Progress (test-pyramid-help-firstrun-dom, 2026-12-01)
 
 Done: dropped e2e duplicates from `first-run-hint.spec.ts` (super-cut drop, 1920 scale, 720 readable) and `help-controls.spec.ts` (3x2 chip grid, Ways to play -> Practice link); floors lowered in `e2e-raw-waits.json`. Dom replacements shown red by breaking source (super-cut listener in `first-run-hint.ts`: 3 failures; chip grid columns in `23-help-polish.css` and the `#tutorial` href in `help.ts`: 2 failures), all reverted. Kept in e2e: first-run show/dismiss/remembered smoke and the 720 slim-strip layout box; Help controls smoke, crest-orb ::before, page height, Back to top scroll (real layout). `e2e-durations.json` counts still stale (tools/ci slice).
+
+## Progress (test-pyramid-shift-e2e-down-move-backward, 2026-12-09)
+
+DONE slice: move-backward.spec.ts per-hero loop (pax, sindarosa, ishimi, wispera) cut to one pax smoke; the reduced-motion dummy test stays. Shown red by breaking `walkTimeBack` (forward order) and `walkTimeFor` (ignoring the gait reverse): 3 failures in `src/game/views/locomotion.test.ts`, then reverted (47 pass). The `expects` floor in `e2e-raw-waits.json` stays 11: the source still has 11 expect calls (the loop body was counted once).
+
+## Progress (test-pyramid-shift-e2e-down-idle-aura, 2026-12-09)
+
+DONE slice: idle-aura.spec.ts lost "reduced motion: the aura holds still" and "high contrast: few crisp parts per hero" (the reduced-motion and high-contrast SHOT_DIR screenshots go away with them; per-element state, pixel and front-layer tests stay). Shown red in `src/game/fx/idle-aura.test.ts` by making the reduced path depend on age (3 failures) and by dropping the `HIGH_CONTRAST_PARTS` cap (1 failure), both reverted. Lowered the `expects` floor 20 to 14 in `e2e-raw-waits.json` and `e2e-durations.json` tests 12 to 10, srcTests 5 to 3.
+
+## Progress (test-pyramid-shift-e2e-down-combo-anchor, 2026-12-09)
+
+DONE slice: combo-anchor.spec.ts case 7 (reduced motion settles with no pop) deleted. Shown red by dropping `|| i.reduced` from the `snap` in `placeCombo` (combo-anchor.test.ts "jumps when fresh and under reduced motion") and `reduced ||` in `comboScale` (damage-number-math.test.ts), both reverted. `expects` floor 25 to 22 in `e2e-raw-waits.json`. Owed (tools/ci slice, brief forbade the edit): `tools/ci/e2e-durations.json` combo-anchor.spec.ts srcTests 4 to 3 (tests 7 to 6 per the idle-aura precedent); `tests/repo/touched-specs.test.ts` is red on it until then. Remaining: callout-pop-lanes done earlier; the other M moves (sprite-sheets, responsive, tester-mode).

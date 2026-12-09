@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-16
 sim: yes (modifiers need SIM_VERSION bump) | size: large | blocked-by: owner approval (new menu entries)
+priority: medium
 ---
 
 # More game modes: survival, daily challenge, ladder
