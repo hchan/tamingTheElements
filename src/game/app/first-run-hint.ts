@@ -19,7 +19,7 @@ export const FIRST_RUN_HINT_ID = 'firstRunHint';
 /** After this long the card fades and counts as seen; Got it marks it seen at once. */
 export const FIRST_RUN_MS = 2500;
 /** Phaser scene status 4 = CREATING (5 = RUNNING); the value is not imported so unit tests run without Phaser. */
-export const SCENE_STATUS_CREATING = 4;
+const SCENE_STATUS_CREATING = 4;
 /** True while the scene has not started creating, so its 'create' event is still to come. */
 export function arenaCreatePending(status: number): boolean {
   return status < SCENE_STATUS_CREATING;
