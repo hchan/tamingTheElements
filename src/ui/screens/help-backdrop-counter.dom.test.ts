@@ -23,4 +23,16 @@ describe('Help header rotation counter recovery', () => {
     await flushMicrotasks(8);
     expect(sessionStorage.getItem(HELP_SPLASH_COUNTER_KEY)).toBe(next);
   });
+
+  it('a huge stored counter resets so the value keeps changing', async () => {
+    stubIndexFetch({});
+    sessionStorage.setItem(HELP_SPLASH_COUNTER_KEY, '1e21');
+    helpBackdrop(document.createElement('header'));
+    await flushMicrotasks(8);
+    const first = sessionStorage.getItem(HELP_SPLASH_COUNTER_KEY);
+    helpBackdrop(document.createElement('header'));
+    await flushMicrotasks(8);
+    expect(sessionStorage.getItem(HELP_SPLASH_COUNTER_KEY)).not.toBe(first);
+    expect(first).toBe('1');
+  });
 });
