@@ -80,6 +80,22 @@ describe('splash index on disk', () => {
       }
     }
   });
+  it('hero group carries all four elements, each approved by its real staged filename', async () => {
+    const { readFileSync, existsSync } = await import('node:fs');
+    const idx = JSON.parse(readFileSync('public/assets/img/splash/splash.json', 'utf8')) as Record<string, Record<string, string>>;
+    const a = JSON.parse(readFileSync('tools/assets/splash-gen/provenance/approval.json', 'utf8')) as Record<string, { approved: string }>;
+    expect(Object.keys(idx['hero'] ?? {}).sort()).toEqual(['air', 'earth', 'fire', 'water']);
+    for (const el of ['air', 'earth', 'fire', 'water']) {
+      expect(idx['hero']?.[el]).toBe(`img/splash/hero-${el}.webp`);
+      expect(existsSync(`public/assets/${idx['hero']?.[el] ?? ''}`), el).toBe(true);
+      expect(a[`bd_hero_${el}`]?.approved, el).toMatch(new RegExp(`^splash_hero_${el}_\\d+_1536x640\\.png$`));
+    }
+  });
+  it('plans the hero slot from a staged splash_ filename', () => {
+    const [h] = planJobs({ bd_hero_fire: { ...ok, approved: 'splash_hero_fire_71002_1536x640.png' } }, '/x', yes);
+    expect(h).toMatchObject({ slot: 'hero', element: 'fire', url: 'img/splash/hero-fire.webp', width: 1536, height: 640 });
+    expect(() => planJobs({ bd_hero_fire: { ...ok, approved: 'splash_hero_water_71011_1536x640.png' } }, '/x', yes)).toThrow(/naming scheme/);
+  });
   it('plans the intro and online slots', () => {
     const [i] = planJobs({ bd_intro_fire: { ...ok, approved: 'bd_intro_fire_t2i_70001_1536x640.png' } }, '/x', yes);
     expect(i).toMatchObject({ slot: 'intro', element: 'fire', url: 'img/splash/intro-fire.webp' });
