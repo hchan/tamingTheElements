@@ -164,7 +164,12 @@ export function readBriefFiles(root: string): { slug: string; files: string[]; s
   if (!existsSync(dir)) return [];
   const out: { slug: string; files: string[]; since: number }[] = [];
   for (const f of readdirSync(dir)) {
-    try { out.push(JSON.parse(readFileSync(join(dir, f), 'utf8')) as { slug: string; files: string[]; since: number }); } catch { /* ignore */ }
+    try {
+      const r = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Partial<{ slug: unknown; files: unknown; since: unknown }> | null;
+      if (r && typeof r.slug === 'string' && Array.isArray(r.files) && r.files.every((x) => typeof x === 'string') && typeof r.since === 'number' && Number.isFinite(r.since)) {
+        out.push({ slug: r.slug, files: r.files as string[], since: r.since });
+      }
+    } catch { /* ignore */ }
   }
   return out;
 }
