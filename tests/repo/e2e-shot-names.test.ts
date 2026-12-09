@@ -31,4 +31,10 @@ describe('PC e2e named screenshots', () => {
   it('returns nothing without results.json', () => {
     expect(writeNamedShots(dir)).toEqual([]);
   });
+
+  it.each(['{', 'null', '{"suites":{}}', '{"suites":[{"specs":{}}]}', '{"suites":[null,{"specs":[{"tests":{}}]}]}'])('tolerates torn or wrong-shape results.json %s', (text) => {
+    writeFileSync(join(dir, 'results.json'), text);
+    expect(namedShots(dir)).toEqual([]);
+    expect(writeNamedShots(dir)).toEqual([]);
+  });
 });

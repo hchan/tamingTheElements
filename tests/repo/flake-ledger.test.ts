@@ -109,4 +109,43 @@ describe('flake-hunt auto-record', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  it('falls back to per-spec rows when the router summary is torn or not an array of rows', () => {
+    for (const body of ['{', '{"a":1}', 'null', '[{"key":"x"}]']) {
+      const dir = scratch();
+      try {
+        const ledgerPath = join(dir, 'ledger.json');
+        const summaryPath = join(dir, 's.json');
+        writeFileSync(summaryPath, body);
+        const code = runAndRecord(['a.spec.ts'], 2, { run: () => ({ status: 1 }), summaryPath, ledgerPath, now: () => 'N', clock: () => 0 });
+        expect(code).toBe(1);
+        const l = JSON.parse(readFileSync(ledgerPath, 'utf8')) as Record<string, Row>;
+        expect(Object.keys(l)).toEqual(['a.spec.ts']);
+        expect(l['a.spec.ts']?.passes).toBe(0);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  });
+  it('rethrows the run error even when the summary is torn, and records the fallback', () => {
+    const dir = scratch();
+    try {
+      const ledgerPath = join(dir, 'ledger.json');
+      const summaryPath = join(dir, 's.json');
+      writeFileSync(summaryPath, '{');
+      expect(() =>
+        runAndRecord(['a.spec.ts'], 2, {
+          run: () => {
+            throw new Error('interrupted');
+          },
+          summaryPath,
+          ledgerPath,
+          now: () => 'N',
+          clock: () => 0,
+        }),
+      ).toThrow('interrupted');
+      expect(Object.keys(JSON.parse(readFileSync(ledgerPath, 'utf8')) as object)).toEqual(['a.spec.ts']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
