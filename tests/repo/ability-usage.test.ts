@@ -76,7 +76,7 @@ describe('ability usage --seeds', () => {
     expect(parseSeeds(undefined)).toBe(4);
   });
 
-  it.each(['abc', 'NaN', '0', '-2', '', '1.5'])('rejects %j with a clear error', (raw) => {
+  it.each(['abc', 'NaN', '0', '-2', '', '1.5', '0x4', '1e1', ' 3'])('rejects %j with a clear error', (raw) => {
     expect(() => parseSeeds(raw)).toThrow(/--seeds must be a positive integer/);
   });
 });
@@ -94,6 +94,8 @@ describe('ability usage --seed, --ai-level, --ruleset', () => {
     [{ 'ai-level': 'abc' }, /--ai-level/],
     [{ 'ai-level': '9' }, /--ai-level/],
     [{ 'ai-level': '0' }, /--ai-level/],
+    [{ 'ai-level': '0x3' }, /--ai-level/],
+    [{ 'ai-level': ' 3' }, /--ai-level/],
     [{ seed: 'x' }, /--seed\b/],
     [{ seed: '' }, /--seed\b/],
     [{ ruleset: 'clasic' }, /--ruleset/],
