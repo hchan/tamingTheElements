@@ -19,7 +19,7 @@ const SAFE = new Set([
   'src/game/views/opaque-span', 'src/ui/element-marks', 'src/ui/screens/help-controls', 'src/ui/screens/help-guide',
   'src/ui/screens/showcase-data',
 ]);
-const SKIP = /^tests\/(e2e|e2e-itch|e2e-pages|visual|browser|oracle|lint\/fixtures)\//;
+const SKIP = /^tests\/(e2e|e2e-pages|visual|browser|oracle|lint\/fixtures)\//;
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)'((?:\.\.\/)+src\/(?:game|ui)\/[^']+)'/g;
 
 describe('tests/** stay DOM-free', () => {
