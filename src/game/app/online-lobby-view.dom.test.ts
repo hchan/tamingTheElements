@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
+import { rot13 } from '../net/ws/chat-filter';
 import { nameBytes } from '../net/ws/lobby-protocol';
 import { LOBBY_AGING_SEC, initialLobbyState, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 import { PING_FAIR_MAX, PING_NEAR_MAX } from './lobby-ping';
-import { createLobbyView, LOBBY_ELEMENTS, LOBBY_LONG_ROWS, lobbyElementName, pingWord } from './online-lobby-view';
+import { CONNECTING_TEXT } from './online-quick-model';
+import { createLobbyView, LOBBY_CANCEL_ID, LOBBY_ELEMENTS, LOBBY_HOST_ID, LOBBY_LIST_ID, LOBBY_LONG_ROWS, lobbyElementName, noteFor, pingWord } from './online-lobby-view';
+import { FORBIDDEN_WORDS_RE as FORBIDDEN } from '@ui/forbidden-words-testkit';
 
-const FORBIDDEN = /\b(classic|arcade|ruleset|capture)\b/i;
 
 const live = (over: Partial<LobbyState> = {}): LobbyState => ({ ...initialLobbyState(), connected: true, supported: true, ...over });
 const row = (code: string, element: number, pingHint: number, name = 'Ann') => ({ code, element, pingHint, ageSec: 0, name: nameBytes(name) });
@@ -32,6 +34,19 @@ describe('lobbyElementName', () => {
   });
 });
 
+describe('noteFor', () => {
+  it('picks the first applicable problem in priority order', () => {
+    const all = live({ mismatch: 'sim', connected: false, supported: false, joining: 'AB', expired: true, issue: 'full' });
+    expect(noteFor(all)).toBe('This version cannot play against the other players. Reload the page.');
+    expect(noteFor({ ...all, mismatch: undefined })).toBe(CONNECTING_TEXT);
+    expect(noteFor({ ...all, mismatch: undefined, connected: true })).toBe('Open games are not available right now. Find an opponent still works.');
+    expect(noteFor({ ...all, mismatch: undefined, connected: true, supported: true })).toBe('Joining...');
+    expect(noteFor({ ...all, mismatch: undefined, connected: true, supported: true, joining: undefined })).toBe('Your game timed out. Host it again to keep waiting.');
+    expect(noteFor(live({ issue: 'full' }))).toBe('No more open games can be listed right now.');
+    expect(noteFor(live())).toBe('');
+  });
+});
+
 describe('createLobbyView render', () => {
   const handlers = () => ({ host: vi.fn(), cancel: vi.fn(), join: vi.fn() });
 
@@ -45,11 +60,22 @@ describe('createLobbyView render', () => {
     expect(h.join).toHaveBeenCalledWith('BBBB');
   });
 
+  it('masks a rude row name in the row text and the Join aria-label, and leaves clean names alone', () => {
+    const w = rot13('shpx');
+    const v = createLobbyView(handlers());
+    v.render(live({ rows: [row('AAAA', 0, 3, w), row('BBBB', 0, 3, 'Ann')] }));
+    const names = [...v.root.querySelectorAll('.onlineLobbyName')].map((n) => n.textContent);
+    expect(names).toEqual(['****', 'Ann']);
+    const labels = [...v.root.querySelectorAll('button[data-code]')].map((b) => b.getAttribute('aria-label'));
+    expect(labels).toEqual(['Join ****', 'Join Ann']);
+    expect(v.root.innerHTML.toLowerCase()).not.toContain(w);
+  });
+
   it('marks the row being joined and sets aria-busy on the list only while joining', () => {
     const v = createLobbyView(handlers());
     const rows = [row('AAAA', 0, 3), row('BBBB', 3, 3)];
     v.render(live({ rows }));
-    const list = v.root.querySelector('#lobbyList');
+    const list = v.root.querySelector(`#${LOBBY_LIST_ID}`);
     expect(list?.getAttribute('aria-busy')).toBe('false');
     expect(v.root.querySelectorAll('.onlineLobbyJoining').length).toBe(0);
     v.render(live({ rows, joining: 'BBBB' }));
@@ -76,19 +102,19 @@ describe('createLobbyView render', () => {
     const v = createLobbyView(handlers());
     v.render(live());
     expect(v.root.querySelector('.onlineLobbyEmpty')).not.toBeNull();
-    expect(v.root.querySelector<HTMLElement>('#lobbyHost')?.hidden).toBe(false);
-    expect(v.root.querySelector<HTMLElement>('#lobbyCancel')?.hidden).toBe(true);
+    expect(v.root.querySelector<HTMLElement>(`#${LOBBY_HOST_ID}`)?.hidden).toBe(false);
+    expect(v.root.querySelector<HTMLElement>(`#${LOBBY_CANCEL_ID}`)?.hidden).toBe(true);
     v.render(live({ opening: true }));
-    expect(v.root.querySelector<HTMLElement>('#lobbyHost')?.hidden).toBe(true);
-    expect(v.root.querySelector<HTMLElement>('#lobbyCancel')?.hidden).toBe(false);
+    expect(v.root.querySelector<HTMLElement>(`#${LOBBY_HOST_ID}`)?.hidden).toBe(true);
+    expect(v.root.querySelector<HTMLElement>(`#${LOBBY_CANCEL_ID}`)?.hidden).toBe(false);
   });
 
   it('keeps keyboard focus on the Host / Cancel pair when they swap', () => {
     const v = createLobbyView(handlers());
     document.body.append(v.root);
     v.render(live());
-    const host = v.root.querySelector<HTMLElement>('#lobbyHost');
-    const cancel = v.root.querySelector<HTMLElement>('#lobbyCancel');
+    const host = v.root.querySelector<HTMLElement>(`#${LOBBY_HOST_ID}`);
+    const cancel = v.root.querySelector<HTMLElement>(`#${LOBBY_CANCEL_ID}`);
     host?.focus();
     v.render(live({ opening: true }));
     expect(document.activeElement).toBe(cancel);
@@ -109,7 +135,7 @@ describe('createLobbyView render', () => {
     const v = createLobbyView(handlers());
     document.body.append(v.root);
     v.render(live({ rows: [row('AAAA', 0, 3), row('BBBB', 3, 20), row('CCCC', 1, 0)] }));
-    expect(tabStops(v.root)).toEqual(['lobbyHost', 'AAAA', 'BBBB', 'CCCC']);
+    expect(tabStops(v.root)).toEqual([LOBBY_HOST_ID, 'AAAA', 'BBBB', 'CCCC']);
     for (const b of v.root.querySelectorAll('button')) expect(b.getAttribute('tabindex')).toBeNull();
     for (const target of [v.root, ...v.root.querySelectorAll('button')]) {
       for (const shiftKey of [false, true]) {
@@ -126,7 +152,7 @@ describe('createLobbyView render', () => {
     document.body.append(v.root);
     v.render(live({ rows: [row('AAAA', 0, 3), row('BBBB', 3, 20)] }));
     const [a, b] = [...v.root.querySelectorAll<HTMLButtonElement>('.onlineLobbyJoin')];
-    const host = v.root.querySelector<HTMLButtonElement>('#lobbyHost');
+    const host = v.root.querySelector<HTMLButtonElement>(`#${LOBBY_HOST_ID}`);
     const tab = (shiftKey: boolean): KeyboardEvent => {
       const ev = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
       document.activeElement?.dispatchEvent(ev);
@@ -153,7 +179,7 @@ describe('createLobbyView render', () => {
     const again = v.root.querySelector<HTMLButtonElement>('button[data-code="BBBB"]');
     expect(document.activeElement).toBe(again);
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
-    expect(document.activeElement).toBe(v.root.querySelector('#lobbyHost'));
+    expect(document.activeElement).toBe(v.root.querySelector(`#${LOBBY_HOST_ID}`));
     // The focused row vanishes: focus moves to a live stop in the panel instead of dropping to the page.
     v.root.querySelector<HTMLButtonElement>('button[data-code="AAAA"]')?.focus();
     v.render(live({ rows: [row('BBBB', 3, 20)] }));
@@ -170,7 +196,7 @@ describe('createLobbyView render', () => {
     screen.append(v.root, back);
     document.body.append(screen);
     v.render(live({ rows: [row('AAAA', 0, 3)] }));
-    expect(tabStops(screen)).toEqual(['lobbyHost', 'AAAA', 'quickBack']);
+    expect(tabStops(screen)).toEqual([LOBBY_HOST_ID, 'AAAA', 'quickBack']);
     v.root.querySelector<HTMLButtonElement>('.onlineLobbyJoin')?.focus();
     const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
     document.activeElement?.dispatchEvent(ev);
@@ -193,11 +219,11 @@ describe('createLobbyView render', () => {
   it('swaps Host for Cancel in the tab order and drops Join from it while hosting or joining', () => {
     const v = createLobbyView(handlers());
     v.render(live({ rows: [row('AAAA', 0, 3)], hosted: { code: 'ZZZZ', expiresMs: 1, peerJoined: false, private: false } }));
-    expect(tabStops(v.root)).toEqual(['lobbyCancel']);
+    expect(tabStops(v.root)).toEqual([LOBBY_CANCEL_ID]);
     v.render(live({ rows: [row('AAAA', 0, 3)], joining: 'AAAA' }));
-    expect(tabStops(v.root)).toEqual(['lobbyHost']);
+    expect(tabStops(v.root)).toEqual([LOBBY_HOST_ID]);
     v.render(live({ rows: [row('AAAA', 0, 3)] }));
-    expect(tabStops(v.root)).toEqual(['lobbyHost', 'AAAA']);
+    expect(tabStops(v.root)).toEqual([LOBBY_HOST_ID, 'AAAA']);
     v.render(initialLobbyState());
     expect(tabStops(v.root)).toEqual([]);
   });

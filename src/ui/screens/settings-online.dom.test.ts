@@ -26,12 +26,10 @@ describe('onlineGuestControls', () => {
     expect(box.querySelector('button')?.tabIndex).toBe(0);
   });
 
-  it('still shows the note when storage is unavailable or throws', () => {
-    const noStore = onlineGuestControls(undefined);
-    noStore.querySelector('button')?.click();
-    expect(noStore.querySelector('[role="status"]')?.textContent).toBe(' Online guest forgotten.');
+  it('says it could not forget when removeItem throws', () => {
     const throwing = onlineGuestControls({ removeItem: () => { throw new Error('denied'); } });
     throwing.querySelector('button')?.click();
-    expect(throwing.querySelector('[role="status"]')?.textContent).toBe(' Online guest forgotten.');
+    expect(throwing.querySelector('[role="status"]')?.textContent).toContain('Could not');
+    expect(throwing.querySelector('[role="status"]')?.textContent).not.toContain('forgotten');
   });
 });

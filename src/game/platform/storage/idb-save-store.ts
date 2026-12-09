@@ -2,9 +2,9 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from '
 import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import { createLocalSaveStore } from './local-save-store';
 import { notify } from './notices';
-import { SAVE_KEY, type Result, type SaveStore, type StorageAdapter } from './save-store';
+import { SAVE_KEY, errorMessage, type Result, type SaveStore, type StorageAdapter } from './save-store';
 
-export const CHANNEL_NAME = 'tte-save';
+const CHANNEL_NAME = 'tte-save';
 
 /** The slice of BroadcastChannel the store uses, so tests can inject a fake. */
 export interface ChannelLike {
@@ -28,9 +28,9 @@ function defaultChannel(): ChannelLike | null {
 }
 
 export const DB_NAME = 'tte';
-export const DB_VERSION = 1;
+const DB_VERSION = 1;
 export const SLOT = 'main';
-export const MAX_BACKUPS = 5;
+const MAX_BACKUPS = 5;
 
 interface TteDb extends DBSchema {
   saves: { key: string; value: unknown };
@@ -39,10 +39,6 @@ interface TteDb extends DBSchema {
 }
 
 type Db = IDBPDatabase<TteDb>;
-
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
 
 /** Upgrade steps, one case per old version; fall through so a fresh DB runs every step. */
 function upgrade(db: Db, oldVersion: number): void {
@@ -105,7 +101,9 @@ export function createIdbSaveStore(
 ): SaveStore {
   const say = options.notify ?? notify;
   let dbPromise: Promise<Db> | undefined;
-  const db = (): Promise<Db> => (dbPromise ??= openDB<TteDb>(DB_NAME, DB_VERSION, {
+  const db = (): Promise<Db> => {
+    if (dbPromise) return dbPromise;
+    const p = openDB<TteDb>(DB_NAME, DB_VERSION, {
       upgrade: (d, old) => {
         upgrade(d, old);
       },
@@ -122,7 +120,16 @@ export function createIdbSaveStore(
       terminated: () => {
         dbPromise = undefined;
       },
-    }));
+    });
+    dbPromise = p;
+    // A failed open must not poison the store for the session: the next call retries.
+    p.catch((e: unknown) => {
+      if (dbPromise === p) dbPromise = undefined;
+      // The DB was upgraded by a newer tab: this page's code is older than the data, so only a reload helps.
+      if (e instanceof Error && e.name === 'VersionError') say('The game was updated in another tab. Reload this page to keep saving.');
+    });
+    return p;
+  };
   const self = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(now());
   const channel = options.channel === undefined ? defaultChannel() : options.channel;
   warnOnOtherTabSave(channel, self, say);
@@ -132,7 +139,7 @@ export function createIdbSaveStore(
     try {
       return await fn();
     } catch (e) {
-      return { ok: false, error: { kind: 'storage', message: message(e) } };
+      return { ok: false, error: { kind: 'storage', message: errorMessage(e) } };
     }
   };
 
@@ -202,7 +209,7 @@ export function createIdbSaveStore(
       } catch {
         // nothing to clear if the database is unavailable
       }
-      mirror?.removeItem(SAVE_KEY);
+      try { mirror?.removeItem(SAVE_KEY); } catch { /* mirror unavailable: nothing to clear */ }
     },
     exportJson: () =>
       guarded(async () => {
@@ -215,7 +222,7 @@ export function createIdbSaveStore(
         try {
           raw = JSON.parse(text);
         } catch (e) {
-          return { ok: false, error: { kind: 'corrupt', message: message(e) } };
+          return { ok: false, error: { kind: 'corrupt', message: errorMessage(e) } };
         }
         const m = migrate(raw);
         if (!m.ok) return m;

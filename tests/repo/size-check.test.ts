@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { scratchDir } from './helpers/scratch-root';
 import { checkMenuIsPhaserFree, checkNoTestHook, chunkName, staleDistWarning, staticImports } from '../../tools/ci/size-check';
 
 describe('size-check', () => {
@@ -17,9 +17,7 @@ describe('size-check', () => {
   });
 
   it('flags a phaser preload and a static phaser import from the entry', () => {
-    const root = join(homedir(), 'claudetmp');
-    mkdirSync(root, { recursive: true });
-    const dist = mkdtempSync(join(root, 'size-check-'));
+    const dist = scratchDir('size-check-');
     mkdirSync(join(dist, 'assets'));
     writeFileSync(join(dist, 'index.html'), '<script type="module" src="/assets/index-AAAAAAAA.js"></script>');
     writeFileSync(join(dist, 'assets/index-AAAAAAAA.js'), 'import"./helper-BBBBBBBB.js";await import(`./phaser-CCCCCCCC.js`);');
@@ -40,9 +38,7 @@ describe('size-check', () => {
 
 describe('checkNoTestHook', () => {
   const dist = (js: string): string => {
-    const root = join(homedir(), 'claudetmp');
-    mkdirSync(root, { recursive: true });
-    const dir = mkdtempSync(join(root, 'nohook-'));
+    const dir = scratchDir('nohook-');
     mkdirSync(join(dir, 'assets'));
     writeFileSync(join(dir, 'index.html'), '<html></html>');
     writeFileSync(join(dir, 'assets', 'index-AAAAAAAA.js'), js);
@@ -56,9 +52,7 @@ describe('checkNoTestHook', () => {
 
 describe('staleDistWarning', () => {
   it('warns only when src/ has a file newer than dist/index.html', () => {
-    const root = join(homedir(), 'claudetmp');
-    mkdirSync(root, { recursive: true });
-    const base = mkdtempSync(join(root, 'stale-'));
+    const base = scratchDir('stale-');
     const dist = join(base, 'dist');
     const src = join(base, 'src', 'nested');
     mkdirSync(dist);

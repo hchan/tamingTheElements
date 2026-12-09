@@ -12,7 +12,7 @@ export const NOT_CONFIGURED: OnlineConfig = { configured: false };
 /** Pure parser (tests pass a value); never throws. */
 export function parseOnlineUrl(value: unknown): OnlineConfig {
   if (typeof value !== 'string') return NOT_CONFIGURED;
-  const m = /^https:\/\/([^/?#\s]+)\/?$/.exec(value.trim());
+  const m = /^https:\/\/([^/?#@\s]+)\/?$/.exec(value.trim());
   const host = m?.[1];
   return host === undefined ? NOT_CONFIGURED : { configured: true, httpUrl: `https://${host}` };
 }

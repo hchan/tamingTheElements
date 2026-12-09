@@ -64,6 +64,7 @@ export function ideaText(spec: string, last: readonly Night[], today: string): s
     '---',
     'status: idea',
     `added: ${today}`,
+    'priority: low',
     '---',
     '',
     `# Flaky spec: ${spec}`,

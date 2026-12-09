@@ -17,6 +17,7 @@ import type { ReplayStore } from '../platform/storage/replay-store';
 import { mountAimIndicator } from '../fx/aim-view';
 import { mountArenaPan } from '../fx/arena-pan';
 import { getPrefs } from '../platform/a11y/prefs';
+import { mountAiConcede } from './ai-concede';
 import { PlaytestRecorder } from '../replay/playtest-recorder';
 import type { ArenaLaunch } from '../scenes/launch';
 import { ARCADE_AI_LEVELS, type ArcadeHandicap, ARCADE_RACES, DEFAULT_PICK, type ArcadePick } from './arcade-pick';
@@ -146,6 +147,8 @@ export interface ArcadeLaunchOptions {
   readonly cc?: boolean;
   /** Called once with the battle's render view (the touch buttons read their ready state from it). */
   readonly onView?: (view: RenderView) => void;
+  /** Opt-in (vs-AI only): the AI gives up a hopeless deciding round, reported as a win without a replay. */
+  readonly aiConcede?: boolean;
 }
 
 /** Every hero's HP per cent off the render view, in roster (entity id) order. */
@@ -190,8 +193,9 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
       mountAimIndicator(arena, v, alpha);
       // The hook's fraction is the Arena's hold-aware `pos` (HoldLerp), so the camera does not sawtooth in hit-stop.
       mountArenaPan(arena, v, alpha, () => getPrefs().reduceMotion, alpha);
+      if (o.aiConcede === true && !local) mountAiConcede(arena.events, v, () => { o.onResult({ outcome: 'win', pick }); });
       const held = arena.audio;
-      void import('../audio/arcade-audio').then((m) => { m.mountArcadeAudio(arena, held, () => v.arcade()?.sudden === true, () => activeLife(v)); });
+      void import('../audio/arcade-audio').then((m) => { m.mountArcadeAudio(arena, held, () => v.arcade()?.sudden === true, () => activeLife(v), v); }, () => undefined); // optional audio: continue silently if its chunk fails
     },
     ...(o.onRestart ? { onRestart: o.onRestart } : {}),
     // Give up: a loss for Player 1 with no sim winner invented, so no replay is attached (a forfeit is never a recorded win).

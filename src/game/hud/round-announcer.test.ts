@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ROUND_INTRO_TICKS, RoundPhase, SimEventKind, type SimEvent } from '@core/index';
+import { ROUND_INTRO_TICKS, RoundPhase, SimEventKind, TICK_MS as CORE_TICK_MS, type SimEvent } from '@core/index';
 import { announcementsFor, type Announcement } from '../a11y/announcer';
 import {
   BANNER_IN_MS, FIGHT_BANNER_TICKS, FIGHT_CUT_TICKS, HOLD, PIP_INNER, PIP_STEP, ROUND_EVENT_KINDS, RoundAnnouncer, TICK_MS, TIMER_X, bannerScale, pipPairCentre, PIP_R, pips,
-  timerLabel, timerStyle, type RoundSink,
+  LOW_TIMER_COLOR, TIMER_COLOR, TIMER_LOW_TICKS, timerLabel, timerStyle, type RoundSink,
 } from './round-announcer';
 
 interface Shown {
@@ -193,8 +193,9 @@ describe('round HUD helpers', () => {
     expect([4500, 4451, 4450, 500, 49, 1, 0, -5].map(timerLabel)).toEqual(['90', '90', '89', '10', '01', '01', '00', '00']);
   });
   it('the timer style adds the word SUDDEN and a magenta colour in sudden death, red only under 10 s otherwise', () => {
-    expect(timerStyle(3000, false)).toMatchObject({ text: '60', color: '#e0dacb' });
-    expect(timerStyle(500, false)).toMatchObject({ text: '10', color: '#d98a78' });
+    expect(timerStyle(3000, false)).toMatchObject({ text: '60', color: TIMER_COLOR });
+    expect(timerStyle(TIMER_LOW_TICKS, false)).toMatchObject({ text: '10', color: LOW_TIMER_COLOR });
+    expect(timerStyle(TIMER_LOW_TICKS + 1, false).color).toBe(TIMER_COLOR);
     expect(timerStyle(3000, true)).toMatchObject({ text: 'SUDDEN 60', color: '#c07ab0', px: 32 });
     expect(timerStyle(3000, true).color).not.toBe(timerStyle(500, false).color);
   });
@@ -234,5 +235,9 @@ describe('pip size and captions', () => {
     expect(pipPairCentre(0) + pipPairCentre(1)).toBe(2 * TIMER_X);
     const left = pips([0, 0]).filter((p) => p.team === 0).map((p) => p.x);
     expect(pipPairCentre(0)).toBe((Math.min(...left) + Math.max(...left)) / 2);
+  });
+
+  it('re-exports TICK_MS from core', () => {
+    expect(TICK_MS).toBe(CORE_TICK_MS);
   });
 });

@@ -52,6 +52,8 @@ export function bodyBlocked(text: string): string | undefined {
 
 /** Why the idea is blocked, or undefined when it is not: `dep-a, dep-b not merged to main`, the free text when it names no idea, or a Progress `Blocked:` note. */
 export function blockedByReason(text: string, doneOnMain: (slug: string) => boolean, isIdea: (slug: string) => boolean = doneOnMain): string | undefined {
+  const front = text.startsWith('---\n') ? (text.slice(4).split(/\n---\n/)[0] ?? '') : '';
+  if (/^owner-decision:\s*yes\s*$/m.test(front)) return 'owner-decision: yes';
   const v = blockedByValue(text);
   const note = progressBlocked(text) ?? bodyBlocked(text);
   if (v === undefined) return note;
