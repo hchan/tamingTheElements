@@ -68,6 +68,24 @@ describe('splash index on disk', () => {
     expect(Object.keys(idx['vs'] ?? {}).sort()).toEqual(expect.arrayContaining(['air', 'earth', 'fire', 'water']));
     for (const el of Object.keys(idx['vs'] ?? {})) expect(a[`bd_vs_${el}`], el).toBeDefined();
   });
+  it('intro and online groups carry all four elements, each with an approval record', async () => {
+    const { readFileSync } = await import('node:fs');
+    const idx = JSON.parse(readFileSync('public/assets/img/splash/splash.json', 'utf8')) as Record<string, Record<string, string>>;
+    const a = JSON.parse(readFileSync('tools/assets/splash-gen/provenance/approval.json', 'utf8')) as Record<string, unknown>;
+    for (const g of ['intro', 'online']) {
+      expect(Object.keys(idx[g] ?? {}).sort(), g).toEqual(['air', 'earth', 'fire', 'water']);
+      for (const el of Object.keys(idx[g] ?? {})) {
+        expect(idx[g]?.[el], `${g} ${el}`).toBe(`img/splash/${g}-${el}.webp`);
+        expect(a[`bd_${g}_${el}`], `${g} ${el}`).toBeDefined();
+      }
+    }
+  });
+  it('plans the intro and online slots', () => {
+    const [i] = planJobs({ bd_intro_fire: { ...ok, approved: 'bd_intro_fire_t2i_70001_1536x640.png' } }, '/x', yes);
+    expect(i).toMatchObject({ slot: 'intro', element: 'fire', url: 'img/splash/intro-fire.webp' });
+    const [o] = planJobs({ bd_online_water: { ...ok, approved: 'bd_online_water_t2i_69112_1536x640.png' } }, '/x', yes);
+    expect(o).toMatchObject({ slot: 'online', element: 'water', url: 'img/splash/online-water.webp' });
+  });
   it('ships its approval record', async () => {
     const { readFileSync } = await import('node:fs');
     const a = JSON.parse(readFileSync('tools/assets/splash-gen/provenance/approval.json', 'utf8')) as Record<string, { reviewer: string }>;
