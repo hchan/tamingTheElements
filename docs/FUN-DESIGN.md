@@ -282,7 +282,7 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
   each cast +20, a parry +150, a perfect dodge +100, a clash +50 each. Owner: `arcade/meter.ts`, called from the hit path.
 - Super input: `Cmd.super` (default keys X / pad RT), or primary and secondary pressed within 3 ticks (from the buffer
   WP on). Needs `meter >= 1000` and `canAct`.
-- Sequence: `superStarted` freezes the game for 40 ticks (the cinematic freeze; only the view animates), during which
+- Sequence: `superStarted` freezes the game for 16 ticks (the cinematic freeze; only the view animates), during which
   the caster is invulnerable. Invulnerability lasts 8 ticks past the freeze. Then the super's hitboxes run as `effect`
   entities with a super def id; `superEnded` follows.
 - Four element archetypes; each race gets a named variant (data table, same code):
@@ -312,7 +312,7 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
 - Built in WP 8 (`systems/arcade/super.ts` in the `health` slot, table in `data/arcade.ts`): `Cmd.super` (bit 13; Classic
   masks it, and the system returns at once) starts a super while held, like the ability buttons, when the controlled
   character can act, its team has no super running and has 1000 meter. It spends the bar (`meterLevel`), emits
-  `superStarted {caster, superId 0}` and then `hitStop {40, cause 2}` (the freeze), and sets `invulnUntil` to 8 game ticks
+  `superStarted {caster, superId 0}` and then `hitStop {16, cause 2}` (the freeze), and sets `invulnUntil` to 8 game ticks
   past the freeze. Every race gets the generic Elemental Burst (the view tints it by the caster's element): an
   `effect` entity with def `SUPER_DEF` (pinned at 0x100, out of the ability index range), a 160 px band from the caster's centre to the
   wall on its facing side (vertical when facing north or south), active for the 30 game ticks after the freeze, with a
@@ -1380,7 +1380,7 @@ the 390x844 phone canvas), placed under the fighters unless the caster is in tha
 and a camera punch-in to 1.15 about the caster over 100 ms and back over 200 ms (sized for the 16-tick freeze since
 SIM_VERSION 58). Reduced motion: no slide (the band fades
 in) and no punch-in; dim, band, name and element stay. The `superStarted` sound cue (`whoosh`) ducks the music for
-`SUPER_DUCK_MS` (800 ms, the 40-tick freeze). Input: the **Super (Arcade)** binding (plain X; Shift-X stays the tester cheat) and pad RT (`ARCADE_PAD`; Classic
+`SUPER_DUCK_MS` (800 ms, the 16-tick freeze). Input: the **Super (Arcade)** binding (plain X; Shift-X stays the tester cheat) and pad RT (`ARCADE_PAD`; Classic
 keeps RT as the fourth swap) send `Cmd.super` only when the `KeyboardAgent` runs an Arcade match. The band of the super's
 hitboxes is not drawn yet (its hits show as sparks); the race names come with WPs 21 and 22.
 

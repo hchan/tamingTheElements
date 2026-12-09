@@ -159,7 +159,7 @@ one `* scalePm / 1000` on the Classic float damage (skipped at 1000 pm, so unsca
 combo damage total is an Int32 in Q4 (`Math.round(amount * 16)`). The hyper meter (`arcade/meter.ts`) is an Int32 per
 team: each gain is `Math.floor(dealt * pm / maxHp)` on the Classic float health removed (IEEE-exact multiply and divide,
 no transcendental) or a fixed integer (+20 per cast), capped at 3000. A super (`arcade/super.ts`) spends 1000 and
-sets the same `freezeUntil` deadline for 40 ticks (`freezeKind` 2); its band is an `effect` entity whose timing is in
+sets the same `freezeUntil` deadline for 16 ticks (`freezeKind` 2); its band is an `effect` entity whose timing is in
 game ticks (`spawnTick`, `expireTick`), and the team's `superState` holds its id + 1, so both snapshot and hash with
 the rest of the state. The input buffer (`arcade/buffer.ts`) is state too: the team block holds the last command
 (`prevCmd`, masked to the Arcade input bits), the game tick of each press edge plus one (`pressTick`) and the used
