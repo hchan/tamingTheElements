@@ -21,5 +21,6 @@
  "bd_help_earth": {"approved": "bd_help_earth_t2i_67003_1536x640.png", "reviewer": "art-director", "date": "2026-12-08", "beats_shipped": true},
  "bd_vs_air": {"approved": "bd_vs_air_t2i_68022_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
  "bd_vs_fire": {"approved": "bd_vs_fire_t2i_68002_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
- "bd_vs_water": {"approved": "bd_vs_water_t2i_68013_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true}
+ "bd_vs_water": {"approved": "bd_vs_water_t2i_68013_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_vs_earth": {"approved": "bd_vs_earth_i2i_68053_d0.45_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true}
 }
