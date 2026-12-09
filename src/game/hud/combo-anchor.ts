@@ -254,8 +254,15 @@ export function placeCombo(st: PlaceState, i: PlaceInput, lane: HudRect, out: Pl
   out.targetY = i.b0 + ty;
   out.settled = Math.abs(st.dx - tx) < COMBO_SETTLE_PX && Math.abs(st.dy - ty) < COMBO_SETTLE_PX;
   // The hard limits: under the ceiling, then on screen like a damage number (no rects to avoid).
+  // The sideways clamp can move a head past a wall under a different chip, so look the ceiling up again at the clamped x
+  // (two passes at most, so it cannot bounce between two chips).
   const cx = i.headX + st.dx;
-  const hard = clampNumber(cx, Math.max(i.b0 + st.dy, ceilAt(cx) + h), halfW, h, f, []);
+  const by = i.b0 + st.dy;
+  let hard = clampNumber(cx, Math.max(by, ceilAt(cx) + h), halfW, h, f, []);
+  for (let pass = 0; pass < 2; pass++) {
+    if (hard.y - h >= ceilAt(hard.x) - 1e-6) break;
+    hard = clampNumber(hard.x, Math.max(by, ceilAt(hard.x) + h), halfW, h, f, []);
+  }
   out.x = hard.x;
   out.y = hard.y;
   out.ceil = ceilAt(hard.x);
