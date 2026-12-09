@@ -21,6 +21,16 @@ export const graceMsOf = (env: Record<string, string | undefined>): number => {
 };
 
 export const FINAL = new Set(['done', 'failed', 'cancelled', 'lost']);
+/** Every state a live server reports; a reply with any other state (e.g. metadata without `state`, which ctl.py logs as "unknown") is suspect. */
+export const KNOWN_STATES = new Set(['queued', 'running', 'cancelling', ...FINAL]);
+/** Polls in a row with an unrecognised state before a wait loop gives up with EXIT.lost. */
+export const UNKNOWN_STATE_POLLS = 3;
+/** Consecutive-unknown counter after one poll: reset by a known state, else prev + 1. */
+export const unknownStreak = (state: string, prev: number): number => (KNOWN_STATES.has(state) ? 0 : prev + 1);
+/** One-line message for the unknown-state give-up (exit 93). */
+export const unknownStateMessage = (id: string, state: string): string => `job ${id}: server reports unrecognised state "${state}" ${String(UNKNOWN_STATE_POLLS)} polls in a row; treating it as lost`;
+/** Next log offset: only an integer >= prev is accepted (a string, NaN, negative or backwards value keeps prev, so `--offset NaN` is never sent). */
+export const nextOffset = (raw: unknown, prev: number): number => (typeof raw === 'number' && Number.isInteger(raw) && raw >= prev ? raw : prev);
 
 /** Exit code for a finished raw job. A failed job with no numeric rc died without reporting (infra fault): 93 (lost), never 1 (red). */
 export function finalExit(state: string, rc: unknown): number {
