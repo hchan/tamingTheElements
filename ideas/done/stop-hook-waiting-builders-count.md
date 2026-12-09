@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: medium
 added: 2026-12-08
 ---
@@ -10,4 +10,4 @@ added: 2026-12-08
 
 ## Progress
 
-- OPEN slice: the count change above.
+- DONE: a fresh claim on an unmerged .claude/worktrees/<slug> worktree counts as live without a bgjob (hook + test).
