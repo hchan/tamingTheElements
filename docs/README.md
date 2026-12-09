@@ -14,6 +14,10 @@
 | [SAVE-FORMAT.md](SAVE-FORMAT.md) | Save schema and migration from v0 |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | GitHub Pages deploy and `VITE_BASE` |
 | [BRANCHING.md](BRANCHING.md) | Trunk-based workflow and branch rules |
+| [ABILITY-AUDIT.md](ABILITY-AUDIT.md) | Audit of character abilities against the sim and docs |
+| [ONLINE-CLIENT.md](ONLINE-CLIENT.md) | The Online client: lobby, connection and play flow |
+| [ONLINE-PROTOCOL.md](ONLINE-PROTOCOL.md) | The Online WebSocket protocol |
+| [WEBRTC-PLAN.md](WEBRTC-PLAN.md) | Retired WebRTC plan, kept as history only |
 | [REPO-MAP.md](REPO-MAP.md) | Where every directory and module lives |
 | [adr/README.md](adr/README.md) | Architecture decision records index |
 | [legacy/ARCHIVE.md](legacy/ARCHIVE.md) | Legacy game retired: git tag, `oracle:restore`, re-recording fixtures |

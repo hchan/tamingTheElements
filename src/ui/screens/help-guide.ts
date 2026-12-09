@@ -1,3 +1,4 @@
+import { TICK_MS } from '@core/menu-index';
 import { CC_DR_RESET_TICKS } from '../../game/platform/cc-dr-window';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
@@ -8,10 +9,10 @@ interface HelpLesson {
   readonly text: string;
 }
 
-/** Sim ticks per second (50 Hz); the repeat-stun reset is shown in seconds. */
-const TICKS_PER_SECOND = 50;
+/** Sim ticks per second (from TICK_MS); the repeat-stun reset is shown in seconds. */
+const TICKS_PER_SECOND = 1000 / TICK_MS;
 /** Seconds until a stun chain forgets itself, from the tracker's constant so the copy cannot drift. */
-export const REPEAT_STUN_RESET_SECONDS = CC_DR_RESET_TICKS / TICKS_PER_SECOND;
+const REPEAT_STUN_RESET_SECONDS = CC_DR_RESET_TICKS / TICKS_PER_SECOND;
 
 /** The core loop in the order a new fighter needs it; each lesson is one or two plain sentences. */
 export const LESSONS: readonly HelpLesson[] = [

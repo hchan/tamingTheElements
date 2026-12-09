@@ -49,13 +49,7 @@ export function stagePick(run: TourRun, stage: TourStage): ArcadePick {
 export function matchSeed(run: TourRun, stage: TourStage): number {
   const spent = TOUR_CONTINUES - run.continues;
   const base = (run.seed ^ Math.imul(stage.index + 1, 0x9e3779b1) ^ Math.imul(spent + 1, 0x85ebca6b)) >>> 0;
-  const want = STAGE_KIND[stage.terrain];
-  if (want === undefined) return base;
-  for (let i = 0; i < 4096; i++) {
-    const seed = (base + i) >>> 0;
-    if (stageKindOfSeed(seed) === want) return seed;
-  }
-  return base;
+  return seedForStage(base, stage.terrain);
 }
 
 /** The one descriptor of a run's current fight: the Tour card, the versus splash and the battle all read it, so they cannot disagree. */

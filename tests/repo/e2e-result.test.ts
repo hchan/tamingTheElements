@@ -18,7 +18,7 @@ describe('e2e result contract', () => {
 
   it('covers every documented code', () => {
     for (const c of [0, 1, 2, 3, 89, 92, 93, 94, 95, 96, 97, 98, 124, 130, 255, RUN_SHA_MISMATCH]) {
-      expect(E2E_EXITS[c]).toBeDefined();
+      expect(E2E_EXITS[c]?.name, String(c)).toEqual(expect.any(String));
     }
   });
 

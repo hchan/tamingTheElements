@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-29
 sim: yes | size: small | blocked-by: support-partner-cleanse, support-partner-target-helper, support-bench-heal
+priority: medium
 ---
 
 # Cleanse the bench partner in a 2v2 support slice

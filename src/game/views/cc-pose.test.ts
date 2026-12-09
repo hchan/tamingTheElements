@@ -4,11 +4,10 @@ import { CC_PRIORITY, RELEASE_MS, REDUCED_RELEASE_MS, type CcRelease } from '../
 import {
   CC_ALPHA_MIN, CC_DOWNED_OY, CC_DOWNED_ROT, CC_OFFSET_MAX, CC_ROT_MAX, CC_STYLE, applyCcPose, applyCcRelease, ccFamilyOf, ccStyleOf, type CcFamily,
 } from './cc-pose';
-import { resetPose, type Pose } from './pose-math';
+import { freshPose as fresh } from './pose-math-kit';
 
 const FAMILIES: CcFamily[] = ['legged', 'winged', 'column', 'mass', 'flame', 'stone', 'void'];
 const RELEASES = Object.keys(RELEASE_MS) as Exclude<CcRelease, 'none'>[];
-const fresh = (): Pose => resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
 const loud = { amp: 3, period: 0.5, extra: 3 };
 
 describe('ccFamilyOf', () => {

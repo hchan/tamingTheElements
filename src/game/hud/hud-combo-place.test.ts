@@ -53,6 +53,12 @@ const deps = (): HudComboDeps => ({
 const flags = { frameMs: 16 } as unknown as HudFlags;
 const FRAME = { x: 0, y: 0, w: 1280, h: 720 };
 
+/** A fresh counter on a fake scene (the constructor only stores its arguments and reads `deps.viewFrame`, so it can be built before any stubbing). */
+function newHud(): { hud: HudCombo; scene: Phaser.Scene; made: ReturnType<typeof fakeText>[] } {
+  const { scene, made } = fakeScene();
+  return { hud: new HudCombo(scene, flags, deps()), scene, made };
+}
+
 /** A combo that is live, has a settled pop (no scale) and is fully opaque. */
 const combo = (over: Partial<ComboShown & { anchored: boolean; ax: number; ay: number; laneX: number }> = {}): ComboShown & { anchored: boolean; ax: number; ay: number; laneX: number } => ({
   hits: 3, damage: 40, hold: 300, pop: 1e9, live: true, serial: 1, anchored: false, ax: 0, ay: 0, laneX: 0, ...over,
@@ -72,8 +78,7 @@ afterEach(() => {
 
 describe('HudCombo.placeComboText (band mode, no anchor)', () => {
   it('creates no text and places nothing for a side with no hits', () => {
-    const { scene, made } = fakeScene();
-    const hud = new HudCombo(scene, flags, deps());
+    const { hud, made } = newHud();
     hud.placeAll(model(combo({ hits: 0, damage: 0 }), combo({ hits: 0, damage: 0 })), undefined, FRAME, undefined, 1, false);
     expect(hud.texts[0]).toBeUndefined();
     expect(hud.texts[1]).toBeUndefined();
@@ -81,8 +86,7 @@ describe('HudCombo.placeComboText (band mode, no anchor)', () => {
   });
 
   it('hides a counter that was showing once its side goes to zero hits', () => {
-    const { scene } = fakeScene();
-    const hud = new HudCombo(scene, flags, deps());
+    const { hud } = newHud();
     hud.placeAll(model(combo(), combo({ hits: 0, damage: 0 })), undefined, FRAME, undefined, 1, false);
     expect(hud.texts[0]?.visible).toBe(true);
     hud.placeAll(model(combo({ hits: 0, damage: 0 }), combo({ hits: 0, damage: 0 })), undefined, FRAME, undefined, 1, false);
@@ -90,42 +94,38 @@ describe('HudCombo.placeComboText (band mode, no anchor)', () => {
   });
 
   it('reads the hit and damage label, with damage rounded', () => {
-    const { scene } = fakeScene();
-    const hud = new HudCombo(scene, flags, deps());
+    const { hud } = newHud();
     hud.placeAll(model(combo({ hits: 3, damage: 40.4 }), combo({ hits: 0, damage: 0 })), undefined, FRAME, undefined, 1, false);
     expect(hud.texts[0]?.text).toBe('3 HITS\n40 DMG');
   });
 
   it('puts team 0 at the left margin and team 1 at the right margin, both on the counter row', () => {
-    const { scene } = fakeScene();
-    const hud = new HudCombo(scene, flags, deps());
+    const { hud } = newHud();
     hud.placeAll(model(combo(), combo()), undefined, FRAME, undefined, 1, false);
     expect(hud.texts[0]).toMatchObject({ x: MARGIN, y: 110 });
     expect(hud.texts[1]).toMatchObject({ x: HUD_WIDTH - MARGIN, y: 110 });
   });
 
   it('pulls team 1 left of a Pause button that would cover the counter, with an 8 px gap', () => {
-    const { scene } = fakeScene();
+    const { hud } = newHud();
     vi.stubGlobal('getComputedStyle', () => ({ display: 'block' }));
     vi.stubGlobal('document', {
       getElementById: (id: string) => (id === 'pauseButton'
         ? { getBoundingClientRect: () => ({ left: 1200, right: 1240, top: 10, bottom: 40 }) }
         : null),
     });
-    const hud = new HudCombo(scene, flags, deps());
     hud.placeAll(model(combo(), combo()), undefined, FRAME, undefined, 1, false);
     expect(hud.texts[1]?.x).toBe(1192);
   });
 
   it('keeps the plain right margin when the Pause button is hidden', () => {
-    const { scene } = fakeScene();
+    const { hud } = newHud();
     vi.stubGlobal('getComputedStyle', () => ({ display: 'none' }));
     vi.stubGlobal('document', {
       getElementById: (id: string) => (id === 'pauseButton'
         ? { getBoundingClientRect: () => ({ left: 1200, right: 1240, top: 10, bottom: 40 }) }
         : null),
     });
-    const hud = new HudCombo(scene, flags, deps());
     hud.placeAll(model(combo(), combo()), undefined, FRAME, undefined, 1, false);
     expect(hud.texts[1]?.x).toBe(HUD_WIDTH - MARGIN);
   });
@@ -133,8 +133,7 @@ describe('HudCombo.placeComboText (band mode, no anchor)', () => {
 
 describe('HudCombo.placeComboText (anchored mode)', () => {
   it('switches to a centred, above-the-head origin when the combo is anchored to a victim', () => {
-    const { scene } = fakeScene();
-    const hud = new HudCombo(scene, flags, deps());
+    const { hud } = newHud();
     const from = { x: 0, y: 0, w: 1280, h: 720 };
     hud.placeAll(model(combo({ anchored: true, ax: 640, ay: 400 }), combo({ hits: 0, damage: 0 })), from, FRAME, undefined, 1, false);
     const t = hud.texts[0];
@@ -148,8 +147,7 @@ describe('HudCombo.placeComboText (anchored mode)', () => {
 
   it('stays clear of a tutorial prompt rect published to the hudAvoid slot', () => {
     const run = (avoid: { x: number; y: number; w: number; h: number }[][] | undefined): { x: number; y: number; w: number; h: number } => {
-      const { scene } = fakeScene();
-      const hud = new HudCombo(scene, flags, deps());
+      const { hud } = newHud();
       const from = { x: 0, y: 0, w: 1280, h: 720 };
       hud.placeAll(model(combo({ anchored: true, ax: 640, ay: 400 }), combo({ hits: 0, damage: 0 })), from, FRAME, avoid, 1, false);
       const t = hud.texts[0];
@@ -167,8 +165,7 @@ describe('HudCombo.placeComboText (anchored mode)', () => {
   });
 
   it('falls back to the band slot at full alpha when stuck under a tutorial card', () => {
-    const { scene } = fakeScene();
-    const hud = new HudCombo(scene, flags, deps());
+    const { hud } = newHud();
     const from = { x: 0, y: 0, w: 1280, h: 720 };
     const wall = { x: -500, y: -500, w: 2400, h: 2400 };
     hud.placeAll(model(combo({ anchored: true, ax: 640, ay: 400 }), combo({ hits: 0, damage: 0 })), from, FRAME, [[], [], [wall]], 1, false);
@@ -187,8 +184,7 @@ describe('HudCombo anchored follow, ceiling, published rects and cleanup', () =>
 
   it('follows its anchor and stays inside the screen at both edges', () => {
     const at = (ax: number): { x: number; w: number } => {
-      const { scene } = fakeScene();
-      const hud = new HudCombo(scene, flags, deps());
+      const { hud } = newHud();
       place(hud, combo({ anchored: true, ax, ay: 400 }));
       return { x: hud.texts[0]?.x ?? NaN, w: hud.texts[0]?.displayWidth ?? 0 };
     };
@@ -200,8 +196,7 @@ describe('HudCombo anchored follow, ceiling, published rects and cleanup', () =>
   });
 
   it('publishes one origin-corrected rect per visible counter and truncates when they hide', () => {
-    const { scene } = fakeScene();
-    const hud = new HudCombo(scene, flags, deps());
+    const { hud, scene } = newHud();
     place(hud, combo({ anchored: true, ax: 640, ay: 400 }));
     hud.publishRects();
     const t = hud.texts[0];
@@ -214,9 +209,8 @@ describe('HudCombo anchored follow, ceiling, published rects and cleanup', () =>
 
   it('keeps an anchored counter off a status chip published to the ceiling', () => {
     const run = (chip: boolean): { y: number; h: number } => {
-      const { scene } = fakeScene();
+      const { hud, scene } = newHud();
       if (chip) scene.registry.set(CHIP_RECTS_KEY, [[{ x: 0, y: 0, w: 1280, h: 330 }]]);
-      const hud = new HudCombo(scene, flags, deps());
       hud.buildCeil();
       place(hud, combo({ anchored: true, ax: 640, ay: 400 }));
       return { y: hud.texts[0]?.y ?? NaN, h: hud.texts[0]?.displayHeight ?? 0 };
@@ -228,8 +222,7 @@ describe('HudCombo anchored follow, ceiling, published rects and cleanup', () =>
   });
 
   it('destroy destroys both texts, removes the published rects and forgets the placement', () => {
-    const { scene, made } = fakeScene();
-    const hud = new HudCombo(scene, flags, deps());
+    const { hud, scene, made } = newHud();
     place(hud, combo({ anchored: true, ax: 640, ay: 400 }), combo());
     hud.publishRects();
     expect(made).toHaveLength(2);

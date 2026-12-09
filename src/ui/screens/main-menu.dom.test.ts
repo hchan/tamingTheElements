@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newEmptyState } from '@core/menu-index';
 import { MENU_ITEMS, mainMenuScreen, type MainMenuDeps } from './main-menu';
+import { pressTab } from '../tab-wrap-kit';
 
 let host: HTMLElement | null = null;
 afterEach(() => {
@@ -43,7 +44,7 @@ describe('main menu in the DOM', () => {
     const { host: h } = mount({ load: () => null, navigate: () => undefined });
     const buttons = [...h.querySelectorAll<HTMLButtonElement>('li button')];
     for (const b of buttons) {
-      expect(b.dataset.sub).toBeTruthy();
+      expect(b.dataset.sub).toBe(MENU_ITEMS.find((m) => m.label === b.textContent)?.sub);
       expect(b.getAttribute('aria-label')).toBe(b.textContent);
       const id = b.getAttribute('aria-describedby') ?? '';
       expect(h.querySelector(`#${id}`)?.textContent).toBe(b.dataset.sub);
@@ -67,21 +68,16 @@ describe('main menu in the DOM', () => {
   it('Tab wraps inside the menu and never leaves to the BODY stop', () => {
     const { host: h, unmount } = mount({ load: () => null, navigate: () => undefined });
     const buttons = [...h.querySelectorAll<HTMLButtonElement>('li button')];
-    const press = (shiftKey: boolean): boolean => {
-      const ev = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
-      document.dispatchEvent(ev);
-      return ev.defaultPrevented;
-    };
     buttons[buttons.length - 1]?.focus();
-    expect(press(false)).toBe(true);
+    expect(pressTab(false)).toBe(true);
     expect(document.activeElement).toBe(buttons[0]);
-    expect(press(true)).toBe(true);
+    expect(pressTab(true)).toBe(true);
     expect(document.activeElement).toBe(buttons[buttons.length - 1]);
     buttons[1]?.focus();
-    expect(press(false)).toBe(false);
+    expect(pressTab(false)).toBe(false);
     unmount();
     buttons[buttons.length - 1]?.focus();
-    expect(press(false)).toBe(false);
+    expect(pressTab(false)).toBe(false);
   });
 
   it('unmount removes the menu', () => {
