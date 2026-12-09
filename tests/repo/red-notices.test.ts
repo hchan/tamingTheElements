@@ -11,6 +11,9 @@ let dir: string;
 beforeEach(() => { common = mkdtempSync(join(resolve('.scratch'), 'red-notice-')); dir = join(common, 'tte-gate'); mkdirSync(dir, { recursive: true }); });
 afterEach(() => { rmSync(common, { recursive: true, force: true }); });
 
+// showCoord's default `unfinished` lists every linked worktree of the enclosing repo (the scratch dir sits inside the checkout) and runs
+// two git calls per worktree: 139 s solo with 219 worktrees, minutes under load. Inject a stub; these tests never assert that block.
+const show = (): string => showCoord(common, Date.now(), undefined, () => '(none)');
 const NOON = new Date(2026, 10, 27, 12, 0);
 function redQueue(): GateQueue {
   return {
@@ -38,7 +41,7 @@ describe('red notices', () => {
     const n = readNotices(dir);
     expect(n).toHaveLength(1);
     expect(n[0]?.failed).toContain('tests/a.test.ts');
-    const shown = showCoord(common);
+    const shown = show();
     expect(shown).toContain('== red notices ==');
     expect(shown).toContain('PC gate red');
     const section = shown.split('== ')[1] ?? '';
@@ -50,9 +53,9 @@ describe('red notices', () => {
     const o = { at: NOON, sha: 'abcdef0123', failed: ['x'], redmain: true };
     expect(addNotice(dir, o)).not.toBeNull();
     expect(addNotice(dir, o)).toBeNull();
-    expect(showCoord(common)).toContain('redmain:fix owns it');
+    expect(show()).toContain('redmain:fix owns it');
     expect(ackNotice(dir, 'rn1')).toBe(true);
-    expect(showCoord(common)).toMatch(/== red notices ==\n\(none\)/);
+    expect(show()).toMatch(/== red notices ==\n\(none\)/);
   });
 
   it('brief lists failed files redacted; idea writes one valid ideas-queue file', () => {
