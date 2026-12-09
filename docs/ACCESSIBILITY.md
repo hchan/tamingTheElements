@@ -18,7 +18,7 @@ and a per-screen `document.title` (`routeTitle` in `src/ui/router.ts`).
 - Main menu entries, garrison actions, settings controls and Back links are native buttons, links and form controls, so
   Tab order is DOM order and Enter or Space activates. Disabled entries are real `disabled` buttons and are skipped.
   Every menu screen starts at Back (Settings and Key Bindings keep it in a sticky top bar), and Tab past the last control leaves the page
-  as in any browser: menus deliberately do not wrap focus (the itch build is an iframe, so a wrap would be a WCAG 2.1.2 trap); only the modal pause dialog does.
+  as in any browser: menus deliberately do not wrap focus (a wrap could become a keyboard trap, WCAG 2.1.2); only the modal pause dialog does.
 - Garrison rows are `role="button"` with `aria-pressed`; Enter or Space toggles, and focus stays on the row after the list
   re-renders. The garrison now has a Back link (it had none).
   Garrison rows show the battle order as text (`Slot 1`..), and a `Slot 1..3` strip names who fills each slot or says `Empty`
@@ -165,25 +165,30 @@ across the dialog is not replayed (`src/game/a11y/pause-dialog.ts`).
 ## Key bindings and gamepad
 
 The Key Bindings screen lists every action with a key and an alternate key. Choose one, press the new key: Escape
-cancels, Backspace clears an alternate, reserved keys (Escape, Tab, modifiers) are refused, and a key already used by
+cancels, Backspace clears an alternate, reserved keys (Escape, Tab, modifiers, Caps Lock, Context Menu and F, which toggles fullscreen; `RESERVED_CODES`) are refused, and a key already used by
 another action is reported with a **Move** button instead of being taken silently. **Reset to defaults** restores
 everything. Bindings live in the save as `keyBindings` (all actions, written only when they differ from the defaults) and
 are sanitised on read (`parseBindings`). Pure model: `src/game/platform/input/bindings.ts`; `KeyboardAgent` reads it when
 a battle starts.
 
 Gamepad (Gamepad API, standard mapping) maps to the same `Command` bits as the keyboard
-(`src/game/input/gamepad.ts`, polled by `KeyboardAgent.observe`): left stick or d-pad moves (deadzone 0.4), A is the
-primary and B the secondary ability, Y captures (only when capturable), LB, RB, LT and RT swap, Start pauses. Pad button
-remapping is not offered; browsers expose a pad only after its first button press.
+(`src/game/input/gamepad.ts`, polled by `KeyboardAgent.observe`): left stick or d-pad moves (stick deadzone is a slider from 0.1 to 0.8, default 0.4, stored under `tte.padDeadzone`), A is the
+primary and B the secondary ability, Y snags (only when snaggable), LB, RB, LT and RT swap, Start pauses. These are the
+defaults: the Key Bindings screen also has a "Gamepad controls" table with one rebindable row per `PAD_ROWS` entry
+(choose a row, press the new button; Escape cancels). Pressing a button another action already uses swaps the two
+(`padBind`), and **Reset gamepad buttons** restores the defaults. The choices are stored device-locally under
+`tte.padBindings`, not in the save. Code: `src/game/platform/input/pad-bindings.ts`,
+`src/ui/screens/pad-bindings-section.ts`; test: `src/ui/screens/pad-bindings-section.dom.test.ts`. Browsers expose a pad
+only after its first button press.
 
-Arcade super (FUN-DESIGN 2.5): the **Super (Arcade)** action, plain X by default (Shift-X stays the tester cheat), and pad
+Arcade super (FUN-DESIGN 2.5): the **Super** action (the screen's label; it only acts in an Arcade match), plain X by default (Shift-X stays the tester cheat), and pad
 RT send `Cmd.super` only in an Arcade match (`KeyboardAgent` option `arcade`, `ARCADE_PAD`); in Classic the key sends
 nothing and RT stays the fourth swap. The super key is rebindable with the same conflict check as every action. A save
 written before the action existed keeps the player's keys: if one of them is already X, the super is left unbound
 (shown as None) instead of resetting the map.
 
-Arcade dash and guard (FUN-DESIGN 2.7, 2.8; WP-arcade-defence-view): the **Dash (Arcade)** action is plain E and the
-**Guard (Arcade)** action plain Q (hold to guard, press to parry; Shift-Q stays the tester cheat), pad RB dashes and LT
+Arcade dash and guard (FUN-DESIGN 2.7, 2.8; WP-arcade-defence-view): the **Dash** action is plain E and the
+**Guard** action plain Q (hold to guard, press to parry; Shift-Q stays the tester cheat), pad RB dashes and LT
 guards. Like the super, they send `Cmd.dash` and `Cmd.guard` only in an Arcade match; in Classic the keys send nothing and
 RB and LT stay the second and third swap (an Arcade team has one partner, tagged on LB). Both are rebindable with the
 conflict check, and a save that already uses E or Q leaves the new action unbound rather than resetting the map. A double tap of a direction
@@ -192,7 +197,7 @@ action bar on the left (every box has an icon, a number badge 1-9 then 0, and th
 is down (a pointer-only control: keyboards press the key, so they are not in the Tab order); an unbound action's button
 does nothing.
 
-Arcade weather (FUN-DESIGN 2.14; WP-arcade-weather-view): the **Weather (Arcade)** action is plain R and pad X calls it
+Arcade weather (FUN-DESIGN 2.14; WP-arcade-weather-view): the **Weather** action is plain R and pad X calls it
 (X has no Classic mapping, so no Classic button changes). It sends `Cmd.weather` only in an Arcade match; it is
 rebindable with the conflict check, and a save that already uses R leaves it unbound. A touch Weather button sits above
 the Dash button, like the others.

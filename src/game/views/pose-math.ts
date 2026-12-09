@@ -1,3 +1,4 @@
+import { clamp01 } from './clamp01';
 import { bobOffset, lungeOffset, popScale } from './pose-anim';
 import { tagEntryDrop, tagEntrySlide } from './tag-entry';
 
@@ -38,9 +39,7 @@ export function follow(dtMs: number, tauMs: number): number {
   return 1 - Math.exp(-dtMs / tauMs);
 }
 
-export function clamp01(t: number): number {
-  return t < 0 ? 0 : t > 1 ? 1 : t;
-}
+export { clamp01 };
 
 export function easeOutCubic(t: number): number {
   const u = 1 - clamp01(t);
@@ -117,7 +116,7 @@ export function applyPose(p: Pose, kind: number, ageMs: number, dir: number, pow
   if (kind === PoseKind.none || dur <= 0 || ageMs >= dur) return;
   const t = ageMs / dur;
   if (kind === PoseKind.tagIn) {
-    p.alpha *= tagInAlpha(Math.min(1, Math.max(0, fadeAgeMs / dur)));
+    p.alpha *= tagInAlpha(clamp01(fadeAgeMs / dur));
     if (!reduced) {
       p.ox += -dir * tagEntrySlide(t) * Math.max(1, power); // power: slide scale from tagEntryPower
       if (dir === 0) p.oy -= tagEntryDrop(t); // dir 0: no room at a wall, drop in from above

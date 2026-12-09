@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MatchReport } from '@core/menu-index';
 import { defeatScreen, setPendingResult, victoryScreen } from './results';
-import { resultsRankRow, resultsTitleRow } from './results-title';
+import { RESULTS_PLAYER_TITLE_ID, RESULTS_RANK_TITLE_ID, resultsRankRow, resultsTitleRow } from './results-title';
 import type { Screen } from './screen';
 
 const report = { victory: true, xp: null, captured: [] } as unknown as MatchReport;
@@ -35,18 +35,18 @@ describe('resultsTitleRow', () => {
 describe('World Tour results title', () => {
   it('shows the title on the victory screen', () => {
     const root = mountWith(3, victoryScreen);
-    expect(root.querySelector('#resultsPlayerTitle')?.textContent).toBe('Title: Tide Caller');
+    expect(root.querySelector(`#${RESULTS_PLAYER_TITLE_ID}`)?.textContent).toBe('Title: Tide Caller');
   });
   it('shows the title on the defeat screen', () => {
     const root = mountWith(2, defeatScreen);
-    expect(root.querySelector('#resultsPlayerTitle')?.textContent).toBe('Title: Spark Tamer');
+    expect(root.querySelector(`#${RESULTS_PLAYER_TITLE_ID}`)?.textContent).toBe('Title: Spark Tamer');
   });
   it('omits the row when no result is pending', () => {
     const root = document.createElement('div');
     document.body.append(root);
     screen = victoryScreen();
     screen.mount(root);
-    expect(root.querySelector('#resultsPlayerTitle')).toBeNull();
+    expect(root.querySelector(`#${RESULTS_PLAYER_TITLE_ID}`)).toBeNull();
   });
 });
 
@@ -58,10 +58,10 @@ describe('results rank title', () => {
   });
   it('shows on victory and defeat screens only with a season', () => {
     const seasoned = { season: '2026-S4', rating: 1720 };
-    expect(mountWith(3, victoryScreen, seasoned).querySelector('#resultsRankTitle')?.textContent).toBe('Rank: Gale Rider');
+    expect(mountWith(3, victoryScreen, seasoned).querySelector(`#${RESULTS_RANK_TITLE_ID}`)?.textContent).toBe('Rank: Gale Rider');
     screen?.unmount();
-    expect(mountWith(3, defeatScreen, seasoned).querySelector('#resultsRankTitle')?.textContent).toBe('Rank: Gale Rider');
+    expect(mountWith(3, defeatScreen, seasoned).querySelector(`#${RESULTS_RANK_TITLE_ID}`)?.textContent).toBe('Rank: Gale Rider');
     screen?.unmount();
-    expect(mountWith(3, victoryScreen, { season: '', rating: 1720 }).querySelector('#resultsRankTitle')).toBeNull();
+    expect(mountWith(3, victoryScreen, { season: '', rating: 1720 }).querySelector(`#${RESULTS_RANK_TITLE_ID}`)).toBeNull();
   });
 });

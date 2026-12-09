@@ -14,7 +14,7 @@ describe('key bindings in the save', () => {
     const action = GAME_ACTIONS[0];
     const custom = rebind(DEFAULT_BINDINGS, action, ['KeyQ']);
     const save = saveWithBindings(newEmptyState(), custom);
-    expect(save.keyBindings).toBeDefined();
+    expect(save.keyBindings?.[action]).toEqual(['KeyQ']);
     expect(sameBindings(bindingsFromSave(save), custom)).toBe(true);
   });
 

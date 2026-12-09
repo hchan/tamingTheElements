@@ -7,7 +7,7 @@ import { isReleased } from '../../src/core/data/release';
 import { ORACLE_PRIVATE, oracleAvailable } from '../../src/testing/legacy/oracle';
 
 // Redrawn art (e.g. Wispera's portrait, tools/assets/wispera-art) keeps its legacy manifest URL; build-assets must never copy the legacy file over it.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 
 describe('build-assets REDRAWN guard', () => {
   it('every REDRAWN url is a manifest url and exists in public/assets', () => {

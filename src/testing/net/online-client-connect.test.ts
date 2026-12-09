@@ -62,7 +62,7 @@ describe('OnlineClient', () => {
     const ws = h.svc.sockets[0] as TestWs;
     await h.step(2000);
     const ping = ws.sent.map((m) => decodeFrame(m)).find((f) => f?.t === 'ping');
-    expect(ping).toBeDefined();
+    expect(ping).toMatchObject({ t: 'ping' });
     h.clock.ms += 30;
     ws.serve(encodeFrame({ t: 'pong', nonce: ping?.t === 'ping' ? ping.nonce : -1 }));
     expect(c.rttMs()).toBe(30);
@@ -270,5 +270,53 @@ describe('OnlineClient', () => {
     const batches = h.svc.sockets.flatMap((s) => s.sent).filter((m) => m[0] === 0x40).map((m) => new DataView(m.buffer).getUint32(1));
     expect(batches).toEqual([0, 1, 2]);
     expect(events.filter((e) => e.t === 'match').map((e) => (e as { resumed: boolean }).resumed)).toEqual([false, true, true]);
+  });
+
+  it('a throwing onEvent during reconnect ends the client with a network closed event, no unhandled rejection', async () => {
+    const h = new Harness();
+    const { c, events } = h.client();
+    await Promise.all([c.connect(), h.flush()]);
+    const inner = c.onEvent;
+    c.onEvent = (e) => {
+      if (e.t === 'reconnecting') throw new Error('boom');
+      inner(e);
+    };
+    const unhandled: unknown[] = [];
+    const on = (r: unknown): void => { unhandled.push(r); };
+    process.on('unhandledRejection', on);
+    try {
+      (h.svc.sockets[0] as TestWs).drop(1006);
+      await h.step(0);
+      await h.flush();
+      await new Promise<void>((r) => setImmediate(r));
+    } finally {
+      process.off('unhandledRejection', on);
+    }
+    expect(unhandled).toEqual([]);
+    expect(events.at(-1)).toMatchObject({ t: 'closed', failure: { kind: 'network' } });
+  });
+
+  it('close() while connect() is still dialling: connect fails, no socket survives, one closed event', async () => {
+    const h = new Harness();
+    const { c, events } = h.client();
+    const r = c.connect();
+    c.close();
+    await h.flush();
+    expect((await r).ok).toBe(false);
+    expect(h.svc.sockets.every((s) => s.readyState === 3)).toBe(true);
+    expect(events.filter((e) => e.t === 'closed')).toEqual([{ t: 'closed', failure: undefined }]);
+  });
+
+  it('close() after the socket opens but before WELCOME: connect fails, the socket is closed, one closed event', async () => {
+    const h = new Harness();
+    const { c, events } = h.client();
+    const r = c.connect();
+    for (let i = 0; i < 200 && h.svc.sockets.length === 0; i++) await Promise.resolve();
+    expect(h.svc.sockets.length).toBe(1);
+    c.close();
+    await h.flush();
+    expect((await r).ok).toBe(false);
+    expect(h.svc.sockets.every((s) => s.readyState === 3)).toBe(true);
+    expect(events.filter((e) => e.t === 'closed').length).toBe(1);
   });
 });

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-29
+priority: medium
 ---
 
 # Lavax clash-immune damage source (optional, softens 0% vs Morblass)

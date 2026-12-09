@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ELEMENTS } from '@core/index';
 import { MUTE_STORAGE_KEY } from './arena-audio';
+import { settle } from './audio-testkit';
 import { MAX_SFX_VOICES, SFX_KINDS, VOICES, createSynth } from './element-sfx';
 import { SFX_MUTE_KEY, createSfx, type SfxDeps } from './sfx';
 import { VOLUME_KEY } from '../platform/volume-setting';
@@ -115,7 +116,6 @@ describe('playSfx gating', () => {
     };
     return { sfx: createSfx(deps), listeners, plays, ctx, made: () => made, loaded: () => loaded };
   }
-  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
   it('creates nothing and plays nothing before a gesture', () => {
     const t = setup();
