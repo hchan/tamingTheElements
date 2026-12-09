@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import type { LaneName } from './pc-job';
 import type { Parsed } from './e2e-route-args';
 
-const CONFIG: Record<'pages' | 'itch', string> = { pages: 'playwright.pages.config.ts', itch: 'playwright.itch.config.ts' };
+const CONFIG: Record<'pages', string> = { pages: 'playwright.pages.config.ts' };
 const LANE_TEST_LIMIT = 150;
 /** Generous per-spec-file test count used only when Playwright cannot count (estimate). */
 const SPEC_TESTS_ESTIMATE = 15;
@@ -11,7 +11,7 @@ const SPEC_TESTS_ESTIMATE = 15;
 /** The Playwright (or flake) argv for a kind, without the leading `playwright test`. */
 export function kindArgs(p: Parsed): string[] {
   if (p.kind === 'smoke') return ['--grep', '@smoke', ...p.rest];
-  if (p.kind === 'pages' || p.kind === 'itch') return ['--config', CONFIG[p.kind], ...p.rest];
+  if (p.kind === 'pages') return ['--config', CONFIG[p.kind], ...p.rest];
   return p.rest;
 }
 
