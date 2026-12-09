@@ -45,6 +45,15 @@ describe('splash-art', () => {
     await applyBackdrop(node, 'plate', 'fire', '/', f);
     expect(node.props.get('--splash-bg')).toBe('url("/assets/img/arena-art/arena-fire.webp")');
   });
+  it('retries after a failed fetch, then caches the success', async () => {
+    expect(await loadSplashIndex('/', () => Promise.reject(new Error('net')))).toEqual({});
+    const bad = vi.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve(INDEX) }));
+    expect(await loadSplashIndex('/', bad)).toEqual({});
+    const f = okFetch();
+    expect(await loadSplashIndex('/', f)).toEqual(INDEX);
+    expect(await loadSplashIndex('/', f)).toEqual(INDEX);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
   it('applyBackdrop sets the property and data-splash, and skips void', async () => {
     const f = okFetch();
     const node = fakeNode();
