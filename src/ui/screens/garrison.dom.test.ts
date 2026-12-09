@@ -107,6 +107,20 @@ describe('garrison screen in the DOM', () => {
     expect(row(h, 'h0').getAttribute('aria-pressed')).toBe('false');
   });
 
+  it.each(['Enter', ' '])('held %j (auto-repeat) does not flip the selection', (key) => {
+    const h = mount(save(1, 2));
+    row(h, 'h0').focus();
+    row(h, 'h0').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    expect(row(h, 'h0').getAttribute('aria-pressed')).toBe('true');
+    for (let i = 0; i < 3; i++) {
+      const rep = new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true });
+      row(h, 'h0').dispatchEvent(rep);
+      expect(rep.defaultPrevented).toBe(true);
+    }
+    expect(row(h, 'h0').getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement?.id).toBe('h0');
+  });
+
   it('Enter Battleground with nothing selected alerts and does not start a match', () => {
     const h = mount(save(1, 2));
     btn(h, 'enterBattlegroundContainer')?.click();
