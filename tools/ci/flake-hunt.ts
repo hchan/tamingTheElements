@@ -53,6 +53,24 @@ export function fallbackRows(specs: readonly string[], repeat: number, status: n
   return specs.map((key) => ({ key, runs: repeat, passes: status === 0 ? repeat : 0, p90Ms }));
 }
 
+/** The router summary's well-formed rows, or undefined when it is missing, torn, not an array, or holds no valid row. */
+export function readSummary(path: string): SummaryRow[] | undefined {
+  if (!existsSync(path)) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(parsed)) return undefined;
+  const rows = parsed.filter((r: unknown): r is SummaryRow => {
+    if (typeof r !== 'object' || r === null) return false;
+    const o = r as Record<string, unknown>;
+    return typeof o['key'] === 'string' && [o['runs'], o['passes'], o['p90Ms']].every((n) => typeof n === 'number' && Number.isFinite(n));
+  });
+  return rows.length > 0 ? rows : undefined;
+}
+
 export interface RecordDeps {
   run: () => { status: number | null };
   summaryPath: string;
@@ -68,9 +86,7 @@ export function runAndRecord(specs: readonly string[], repeat: number, d: Record
   try {
     status = d.run().status;
   } finally {
-    const rows = existsSync(d.summaryPath)
-      ? (JSON.parse(readFileSync(d.summaryPath, 'utf8')) as SummaryRow[])
-      : fallbackRows(specs, repeat, status, d.clock() - t0);
+    const rows = readSummary(d.summaryPath) ?? fallbackRows(specs, repeat, status, d.clock() - t0);
     const prev = existsSync(d.ledgerPath) ? (JSON.parse(readFileSync(d.ledgerPath, 'utf8')) as Ledger) : {};
     const merged = mergeSummary(prev, rows, d.now());
     const sorted = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : 1)));
