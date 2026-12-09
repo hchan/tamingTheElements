@@ -71,7 +71,7 @@ function ideaExists(name: string): boolean {
 // Build output, gitignored or retired locations never exist in a clean checkout; the rest of a path under
 // a real top-level directory must exist.
 const dirRe = /`((?:[A-Za-z0-9_.-]+\/)+)`/g;
-const notInCheckout = new Set(['.scratch', '.oracle', 'war', 'dist', 'dist-pages', 'dist-itch', 'out']);
+const notInCheckout = new Set(['.scratch', '.oracle', 'war', 'dist', 'dist-pages', 'out']);
 const topDirs = new Set(
   readdirSync(root, { withFileTypes: true })
     .filter((e) => e.isDirectory())
