@@ -8,12 +8,13 @@ function setup(opts: {
   resume?: () => unknown;
   loadSynth?: SfxDeps['loadSynth'];
   storage?: SfxDeps['storage'];
+  makeContext?: SfxDeps['makeContext'];
 } = {}) {
   const listeners = new Map<string, () => void>();
   const plays: [string, string, number][] = [];
   const ctx = { resume: opts.resume ?? (() => Promise.resolve()) } as unknown as Ctx;
   const deps: SfxDeps = {
-    makeContext: () => ctx,
+    makeContext: opts.makeContext ?? (() => ctx),
     loadSynth: opts.loadSynth ?? (() => Promise.resolve({ createSynth: () => ({ active: () => 0, play: (k, e, g) => { plays.push([k, e, g]); return true; } }) })),
     storage: opts.storage ?? { getItem: () => null },
     target: {
@@ -66,6 +67,15 @@ describe('sfx gesture unlock failure paths', () => {
     expect(() => t.listeners.get('pointerdown')?.()).not.toThrow();
     await settle();
     expect(t.sfx.ready).toBe(true);
+  });
+
+  it('does not let a throwing makeContext escape unlock and stays not ready', async () => {
+    const t = setup({ makeContext: () => { throw new Error('AudioContext refused'); } });
+    expect(() => t.listeners.get('pointerdown')?.()).not.toThrow();
+    await settle();
+    expect(t.sfx.ready).toBe(false);
+    t.sfx.play('click', 'fire');
+    expect(t.plays).toEqual([]);
   });
 
   it('still honours the mute flag after a failed resume', async () => {
