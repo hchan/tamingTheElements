@@ -58,7 +58,7 @@ export const EXIT_SIM_BLOCKED = 14;
 export const EXIT_SIM_NO_LIE = 16;
 /** `--claim` on an owner/soak/verify-only gated idea (not done: it waits for something). */
 export const EXIT_GATED = 17;
-/** `--claim --files` whose globs overlap another live claim's recorded `--files` (names the holder; 20-22 are taken). */
+/** `--claim --files` whose globs overlap another live claim's recorded `--files` (names the holder; 20-22 and 24 are taken). */
 export const EXIT_FILES_OVERLAP = 23;
 export const CLAIM_STALE_MS = 6 * 3600_000;
 /** Wall-clock limit for the single sim claim; past it coord:show flags the claim and exit 12 says so. */
