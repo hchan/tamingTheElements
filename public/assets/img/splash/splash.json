@@ -25,6 +25,7 @@
   },
   "vs": {
     "air": "img/splash/vs-air.webp",
+    "earth": "img/splash/vs-earth.webp",
     "fire": "img/splash/vs-fire.webp",
     "water": "img/splash/vs-water.webp"
   },
