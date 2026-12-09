@@ -97,7 +97,9 @@ if (root) {
   mountNoticeBanner();
   installTesterUi({ session: tester, store, now: () => Date.now() });
   initAccessibility();
-  if (flags.play || flags.arenaDemo || flags.cinematicDemo || flags.forceNoWebgl) {
+  if (flags.gemBurstPreview) {
+    void import('../fx/gem-burst-preview').then((m) => { m.mountGemBurstPreview(root); });
+  } else if (flags.play || flags.arenaDemo || flags.cinematicDemo || flags.forceNoWebgl) {
     void enterPlay(root);
   } else {
     const menu = el('main');
@@ -124,7 +126,7 @@ if (root) {
       tour: lazyScreen(() => import('./tour'), 'World Tour', (a, c) => { a.mountTour(c); }, (a) => { a.unmountTour(); }),
     });
   }
-  if (!(flags.play || flags.arenaDemo || flags.cinematicDemo || flags.forceNoWebgl)) prefetchSimWhenIdle();
+  if (!(flags.gemBurstPreview || flags.play || flags.arenaDemo || flags.cinematicDemo || flags.forceNoWebgl)) prefetchSimWhenIdle();
   primeSfx();
   installUiSfx(document, playSfx);
   installTestHook(SIM_VERSION, async (json) => {
