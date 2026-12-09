@@ -50,6 +50,7 @@ const TUNE_DIR = process.env['SHOT_DIR'] ?? '.scratch/terrain-tuning';
 const VEILS = [0, 0.32, 0.5];
 for (const [element, hero, stage] of CASES) {
   test(`border and veil tuning shots on the arcade ${element} stage`, async ({ page }, info) => {
+    test.setTimeout(180_000); // several full-page SwiftShader shots per stage; the air one timed out at 60 s
     const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByLabel('Your race').selectOption(hero);
