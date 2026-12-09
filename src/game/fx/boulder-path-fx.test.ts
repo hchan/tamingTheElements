@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PATH_END, PATH_START, boulderPath, type PathFx } from './boulder-path-fx';
+import { PATH_END, PATH_START, boulderPath, paintBoulderPath, type PathFx } from './boulder-path-fx';
+import { recordGfx } from './record-gfx-testkit';
 import { ROLL_TICKS } from './quarrak-fx';
 
 const at = (...a: Parameters<typeof boulderPath>): PathFx => {
@@ -28,5 +29,37 @@ describe('boulderPath', () => {
   it('fades in normal motion and holds steady alpha in reduced motion', () => {
     expect(at(0, 0, 0, 30, false).alpha).toBeLessThan(at(0, 0, 0, 13, false).alpha);
     expect(at(0, 0, 0, 0, true).alpha).toBe(at(0, 0, 0, 35, true).alpha);
+  });
+});
+
+describe('paintBoulderPath', () => {
+  const paint = (p: PathFx) => {
+    const { gfx, calls } = recordGfx<number>();
+    paintBoulderPath(gfx, p);
+    return calls;
+  };
+  it('draws each dash twice, underlay then dust', () => {
+    const p = at(100, 200, 0, 0, false);
+    const lines = paint(p).filter((c) => c.fn === 'lineBetween');
+    expect(lines).toHaveLength(2 * p.dashes.length);
+    expect(lines.slice(0, p.dashes.length).map((c) => c.args)).toEqual(p.dashes.map((d) => [...d]));
+    expect(lines.slice(p.dashes.length).map((c) => c.args)).toEqual(p.dashes.map((d) => [...d]));
+    const styles = paint(p).filter((c) => c.fn === 'lineStyle');
+    expect(styles.map((c) => c.args[1])).toEqual([0x000000, expect.any(Number)]);
+    expect(styles[0]?.args[0]).toBeGreaterThan(styles[1]?.args[0] ?? 99);
+  });
+  it('fills the arrowhead twice, the shadow offset by (+1,+2)', () => {
+    const p = at(100, 200, 0, 0, false);
+    const tris = paint(p).filter((c) => c.fn === 'fillTriangle');
+    expect(tris).toHaveLength(2);
+    const [a, b, c, d, e, h] = p.head;
+    expect(tris[0]?.args).toEqual([a + 1, b + 2, c + 1, d + 2, e + 1, h + 2]);
+    expect(tris[1]?.args).toEqual([a, b, c, d, e, h]);
+  });
+  it('scales every stroke and fill alpha with the marker alpha', () => {
+    const half = { ...at(0, 0, 0, 0, true), alpha: 0.5 };
+    const full = { ...half, alpha: 1 };
+    const alphas = (p: PathFx) => paint(p).filter((c) => c.fn === 'lineStyle' || c.fn === 'fillStyle').map((c) => c.args[c.fn === 'lineStyle' ? 2 : 1]);
+    expect(alphas(half)).toEqual(alphas(full).map((a) => (a ?? 0) / 2));
   });
 });

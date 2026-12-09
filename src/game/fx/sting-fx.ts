@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { arcadeHeroScale, visualBox } from '../views/hero-scale';
-import { arcadePlayfield, type RenderView } from '@core/index';
+import { EntityFlag, arcadePlayfield, type RenderView } from '@core/index';
 
 /**
  * Stinging Filament cast FX (roster24, wind), view only: a fan of thin violet lines shot along the caster's aim, drawn with a
@@ -9,17 +9,17 @@ import { arcadePlayfield, type RenderView } from '@core/index';
  * fan of three lines.
  */
 export const STING_SPRITE = 'stingingFilament';
-export const STING_TEX = 'stingLine';
-export const STING_COLOR = 0xa070e0;
+const STING_TEX = 'stingLine';
+const STING_COLOR = 0xa070e0;
 export const STING_COUNT = 7;
-export const STING_SPREAD_DEG = 36;
+const STING_SPREAD_DEG = 36;
 /** Particle life (ms). QA r39: at 260 ms with alpha fading from the first frame, the fan was gone before a capture or a glance saw it. */
 export const STING_LIFE_MS = 480;
 /** Fraction of the life held at alpha 1.0 before the fade (480 ms x 0.7 = 336 ms >= 0.3 s). */
 export const STING_HOLD = 0.7;
 export const STING_SPEED = { min: 170, max: 290 };
 const DEPTH = 6.2;
-const BENCHED_OR_DEAD = 16 | 32;
+const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 
 /**
  * Phaser particle angles (degrees, 0 = east, clockwise on screen) of a fan of `count` rays centred on dir8 `dir` (0 east,

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS, type CharacterId } from '@core/index';
-import { abilitiesSpeech, abilityChips } from './hero-abilities';
+import { KIND_MARKS, KIND_WORDS, abilitiesSpeech, abilityChips } from './hero-abilities';
+
+describe('ability kind tables', () => {
+  it('names capture Snag and covers every kind in both tables', () => {
+    expect(KIND_WORDS.capture).toBe('Snag');
+    const kinds = ['range', 'omni', 'melee', 'buff', 'debuff', 'heal', 'capture'].sort();
+    expect(Object.keys(KIND_WORDS).sort()).toEqual(kinds);
+    expect(Object.keys(KIND_MARKS).sort()).toEqual(kinds);
+  });
+});
 
 describe('hero abilities summary', () => {
   it('lists named abilities with a kind word for a hero', () => {

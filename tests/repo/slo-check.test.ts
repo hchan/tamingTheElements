@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACKS_FILE, main, parseLaunchdReds, STATUS_FILE } from '../../tools/ci/slo-check';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ACKS_FILE, checkJsonl, detectLastRunMs, main, parseLaunchdReds, STATUS_FILE } from '../../tools/ci/slo-check';
 import { gitInit } from './helpers/git-fixture';
 
 /** main() of tools/ci/slo-check.ts against a throwaway git repo under .scratch; clock injected (local noon), diagnose probe overridden. */
@@ -50,6 +50,11 @@ describe('slo-check main exit codes', () => {
     expect(status().findings.find((f) => f.stage === 'detect')?.level).toBe('breach');
   });
   it('31 breach: drill', () => { expect(run('--drill')).toBe(31); });
+  it('a missing or non-numeric --diagnose-exit value is unknown (22), never ok', () => {
+    for (const argv of [['--diagnose-exit'], ['--diagnose-exit', 'abc'], ['--diagnose-exit', '--json'], ['--diagnose-exit', '256'], ['--diagnose-exit', '-1'], ['--diagnose-exit', '1.5']]) {
+      expect(run(...argv), argv.join(' ')).toBe(30);
+    }
+  });
   it('30 warn: diagnose exit 22 (unknown, as a timeout reports) is never ok', () => { expect(run('--diagnose-exit', '22')).toBe(30); });
   it('push stage is warn or worse when node_modules/.bin/tsx is missing (never fails open)', () => {
     expect(run()).toBeGreaterThanOrEqual(30);
@@ -154,5 +159,62 @@ describe('slo-check launchd jobs', () => {
   });
   it('parses RED lines from nightly:install --check', () => {
     expect(parseLaunchdReds('RED nightly-install: dev.tte.a not loaded\nRED nightly-install: dev.tte.b stale\n1 of 9 defined jobs\n')).toEqual(['dev.tte.a not loaded', 'dev.tte.b stale']);
+  });
+});
+
+describe('checkJsonl and detectLastRunMs', () => {
+  const scratch = resolve(import.meta.dirname, '../../.scratch');
+  mkdirSync(scratch, { recursive: true });
+  const root = mkdtempSync(join(scratch, 'slo-jsonl-'));
+  afterAll(() => { rmSync(root, { recursive: true, force: true }); });
+  let n = 0;
+  const fresh = (): string => { const d = join(root, String(n++)); mkdirSync(d); return d; };
+  const jsonl = (text: string): { p: string; bad: string[] } => {
+    const p = join(fresh(), 'x.jsonl');
+    writeFileSync(p, text);
+    return { p, bad: [] };
+  };
+
+  it('checkJsonl on a missing path adds nothing', () => {
+    const bad: string[] = [];
+    checkJsonl(join(fresh(), 'nope.jsonl'), bad);
+    expect(bad).toEqual([]);
+  });
+  it('checkJsonl flags a torn middle line by number and name', () => {
+    const { p, bad } = jsonl('{"a":1}\n{torn\n{"b":2}\n');
+    checkJsonl(p, bad);
+    expect(bad).toEqual(['x.jsonl line 2']);
+  });
+  it('checkJsonl ignores a torn last line (live writer)', () => {
+    const { p, bad } = jsonl('{"a":1}\n{"b":');
+    checkJsonl(p, bad);
+    expect(bad).toEqual([]);
+  });
+  it('checkJsonl ignores trailing blank lines, so the last real line stays exempt', () => {
+    const { p, bad } = jsonl('{"a":1}\n{torn\n\n  \n\n');
+    checkJsonl(p, bad);
+    expect(bad).toEqual([]);
+  });
+
+  it('detectLastRunMs returns the max ISO time and skips junk entries', () => {
+    const d = fresh();
+    const a = '2026-12-01T10:00:00.000Z';
+    const b = '2026-12-02T10:00:00.000Z';
+    writeFileSync(join(d, 'detect-runs.json'), JSON.stringify({ runs: [b, a, 'junk', 5] }));
+    const bad: string[] = [];
+    expect(detectLastRunMs(d, bad)).toBe(Date.parse(b));
+    expect(bad).toEqual([]);
+  });
+  it('detectLastRunMs is undefined without the file and adds nothing', () => {
+    const bad: string[] = [];
+    expect(detectLastRunMs(fresh(), bad)).toBeUndefined();
+    expect(bad).toEqual([]);
+  });
+  it('detectLastRunMs is undefined for a corrupt file and records it in bad', () => {
+    const d = fresh();
+    writeFileSync(join(d, 'detect-runs.json'), '{not json');
+    const bad: string[] = [];
+    expect(detectLastRunMs(d, bad)).toBeUndefined();
+    expect(bad).toEqual([`${String(n - 1)}/detect-runs.json`]);
   });
 });

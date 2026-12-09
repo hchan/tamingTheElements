@@ -3,6 +3,7 @@ status: idea
 added: 2026-11-28
 sim: yes
 blocked-by: nightly pushed + SIM_VERSION work
+priority: medium
 ---
 
 # Hard-AI spread: Hard (ai-level 5) win rates are wide for nearly all heroes

@@ -1,22 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type Phaser from 'phaser';
 import { paintCastFx, type CastFx } from './cast-fx-paint';
 import type { CastFxKind } from './cast-fx-table';
 
-type Call = { fn: string; args: number[] };
-type Rec = { gfx: Phaser.GameObjects.Graphics; calls: Call[] };
+import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
-/** A Graphics that records every method call (chainable), plus the colour of the current line/fill style. */
-function rec(): Rec {
-  const calls: Call[] = [];
-  const proxy: unknown = new Proxy({}, {
-    get: (_t, fn: string) => (...args: number[]) => {
-      calls.push({ fn, args });
-      return proxy;
-    },
-  });
-  return { gfx: proxy as Phaser.GameObjects.Graphics, calls };
-}
+type Call = GfxCall<number>;
+const rec = () => recordGfx<number>();
 
 const BOX = { x: 100, y: 200, w: 120, h: 60 };
 const fx = (kind: CastFxKind, box?: typeof BOX): CastFx => ({ kind, x: 300, y: 250, dir: 0, born: 0, box });

@@ -1,10 +1,10 @@
-import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main, tickMaxMs, TICK_MAX_MS, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'pc-gate-wd-')); });
@@ -34,5 +34,10 @@ describe('pc-gate tick watchdog', () => {
     expect(tickMaxMs({ TTE_TICK_MAX_MS: 'abc' })).toBe(TICK_MAX_MS);
     expect(tickMaxMs({ TTE_TICK_MAX_MS: '-5' })).toBe(TICK_MAX_MS);
     expect(tickMaxMs({ TTE_TICK_MAX_MS: '250' })).toBe(250);
+  });
+  it('rejects non-digit forms and values above the setTimeout limit', () => {
+    for (const v of ['1e3', '0x10', ' 250', '3000000000', '2147483648', '0'])
+      expect(tickMaxMs({ TTE_TICK_MAX_MS: v })).toBe(TICK_MAX_MS);
+    expect(tickMaxMs({ TTE_TICK_MAX_MS: '2147483647' })).toBe(2147483647);
   });
 });

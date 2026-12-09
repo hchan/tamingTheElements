@@ -1,13 +1,13 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CtlError } from '../../tools/gpu-queue/client';
 import { RUNNING_CANCEL_MS, mayCancelPending } from '../../tools/ci/pc-gate-logic';
 import { CALL_TIMEOUT_MS, abortAfter } from '../../tools/ci/pc-gate-real';
 import { readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'pc-gate-nc-')); });

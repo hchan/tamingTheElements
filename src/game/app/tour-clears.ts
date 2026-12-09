@@ -39,8 +39,14 @@ export async function appendTourClearTitle(
   ready: Promise<unknown> = Promise.resolve(),
   load: () => Promise<number | null> = loadTourClears,
 ): Promise<void> {
-  await ready;
-  const earned = titleForTourClears((await load()) ?? 0);
+  let clears: number | null;
+  try {
+    await ready;
+    clears = await load();
+  } catch {
+    return; // a failed count leaves the card as it is (the caller does not await)
+  }
+  const earned = titleForTourClears(clears ?? 0);
   if (!earned) return;
   const row = el('p', 'playerTitle', `Tour: ${earned}`);
   row.id = 'tourClearTitle';
