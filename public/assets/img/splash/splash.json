@@ -1,4 +1,10 @@
 {
+  "credits": {
+    "air": "img/splash/credits-air.webp",
+    "earth": "img/splash/credits-earth.webp",
+    "fire": "img/splash/credits-fire.webp",
+    "water": "img/splash/credits-water.webp"
+  },
   "help": {
     "air": "img/splash/help-air.webp",
     "earth": "img/splash/help-earth.webp",
