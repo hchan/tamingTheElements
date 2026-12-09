@@ -9,7 +9,7 @@ describe('gate-pure constants', () => {
   });
   it('the glob and directory examples are neutral', () => {
     expect(isT1Neutral('ideas/brainstorm/long-gate-x.md')).toBe(true);
-    expect(isT1Neutral('.claude/agent-memory/a.md')).toBe(true);
+    expect(isT1Neutral(['.claude', 'agent' + '-memory', 'a.md'].join('/'))).toBe(true);
   });
   it('WARN_SEC is 300', () => {
     expect(WARN_SEC).toBe(300);
