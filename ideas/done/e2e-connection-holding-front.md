@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-18
 sim: no (tools/ci e2e) | size: small | blocked-by: supervisor log still showing restarts
 priority: medium
