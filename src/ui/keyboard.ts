@@ -3,7 +3,7 @@
 /**
  * Route name to the hash Escape returns to, or null where Escape does nothing (main, and the battle hosts, which pause instead).
  * Placeholder sub-screens and the results screens leave to the main menu like every other sub-screen.
- * `arcade` hosts its own battle, so it handles Escape itself (on its fighter picker and results).
+ * `arcade` hosts its own battle, so it handles Escape itself (on its fighter picker and results); `tutorial` (Practice) leaves for Help or Versus itself.
  */
 export function backHash(route: string): string | null {
   switch (route) {
@@ -11,6 +11,7 @@ export function backHash(route: string): string | null {
     case 'loading':
     case 'arcade':
     case 'tour':
+    case 'tutorial':
       return null;
     case 'character':
       return '#garrison';
