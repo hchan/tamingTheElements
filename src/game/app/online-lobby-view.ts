@@ -2,6 +2,7 @@ import { el } from '@ui/dom';
 import '@ui/styles/online-screen.css';
 import '@ui/styles/online-lobby.css';
 import { nameText } from '../net/ws/lobby-protocol';
+import { maskRude } from '../net/ws/chat-filter';
 import { formatRoomCode } from '../net/ws/lobby-private';
 import { pingBucket } from './lobby-ping';
 import { CONNECTING_TEXT } from './online-quick-model';
@@ -68,7 +69,7 @@ export function noteFor(s: LobbyState): string {
 function lobbyRow(s: LobbyState, r: LobbyState['rows'][number], nowMs: number | undefined, join: (code: string) => void): HTMLLIElement {
   const old = nowMs !== undefined && isAgingRow(s, r, nowMs);
   const li = el('li', ['onlineLobbyRow', s.joining === r.code ? 'onlineLobbyJoining' : '', old ? 'onlineLobbyOld' : ''].filter((x) => x !== '').join(' '));
-  const who = nameText(r.name);
+  const who = maskRude(nameText(r.name));
   const ping = pingWord(r.pingHint);
   li.append(
     el('span', 'onlineLobbyName', who),
