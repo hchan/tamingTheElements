@@ -89,10 +89,10 @@ export class CueLimiter {
 }
 
 export const BURST_TICKS = 16;
-export const EXPIRE_TICKS = 20;
+const EXPIRE_TICKS = 20;
 /** The last stretch of a status blinks (1 s at 50 Hz). */
-export const LOW_TICKS = 50;
-export const REDUCED_BURST_TICKS = 10;
+const LOW_TICKS = 50;
+const REDUCED_BURST_TICKS = 10;
 
 export interface Burst {
   /** 0..1 ring expansion. */

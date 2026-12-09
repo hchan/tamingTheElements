@@ -169,7 +169,7 @@ function jitter(seed: number, n: number): number {
 }
 
 /** Props are drawn this much larger than the 32 px design grid (about 60-80 % of the tile; the cell clip still applies). */
-export const PROP_SCALE = 1.3;
+const PROP_SCALE = 1.3;
 /** Dark ink outline every prop gets (alpha high enough to read on any floor). */
 export const DECOR_EDGE = 'rgba(12,8,6,0.88)';
 const EDGE = DECOR_EDGE;

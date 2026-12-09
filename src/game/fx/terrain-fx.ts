@@ -251,7 +251,7 @@ export function chipCentreX(cx: number, w: number, patchL: number, patchR: numbe
 
 /** The chip's element icon box (the badge's ICON, 26) and the clear space left of it, between it and the plate's chamfered edge. */
 export const CHIP_ICON = 26;
-export const CHIP_ICON_PAD = 8;
+const CHIP_ICON_PAD = 8;
 
 /** A floor chip's plate and where its parts sit, relative to the plate centre (iconDx, textDx) and its vertical lift (textLift). */
 export interface ChipLayout { w: number; h: number; iconDx: number; textDx: number; textLift: number }

@@ -13,7 +13,7 @@ const SHADE_DEPTH = -0.65;
 const SHADE_TINT = 0x1a0b07;
 export const SHADE_ALPHA = 0.85;
 /** Air (art-director pass on arena-floor-contrast-air-water: Echo nearly vanishes on the pale floor): a cooler, fainter contact shadow under each fighter. */
-export const AIR_SHADE_TINT = 0x070a14;
+const AIR_SHADE_TINT = 0x070a14;
 export const AIR_SHADE_ALPHA = 0.6;
 const MAX_SHADES = 8;
 const KEY = 'fire-lane-shade';
