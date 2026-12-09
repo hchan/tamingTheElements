@@ -78,4 +78,14 @@ describe('gate:fast PC wait', () => {
     expect(lockHolder({ root: dir }, 'cpu-slot-1')).toBeUndefined();
     expect(releaseCpuSlotFromEnv(env)).toBe(true);
   });
+
+  it('releaseCpuSlotFromEnv takes digits-only pids: padded, hex, exponent, signed, fractional and unsafe values are refused', () => {
+    const calls: number[] = [];
+    const rel = ((_l: unknown, _n: string, pid: number) => { calls.push(pid); }) as unknown as typeof import('../../tools/ci/gate-locks').releaseLock;
+    const at = (pid: string) => releaseCpuSlotFromEnv({ [SLOT_ENV.name]: 'cpu-slot-1', [SLOT_ENV.root]: dir, [SLOT_ENV.pid]: pid }, rel);
+    for (const bad of [' 12', '12 ', '0x10', '1e3', '+12', '-12', '1.5', '', '0', '99999999999999999999']) expect(at(bad), JSON.stringify(bad)).toBe(false);
+    expect(calls).toEqual([]);
+    expect(at('4242')).toBe(true);
+    expect(calls).toEqual([4242]);
+  });
 });
