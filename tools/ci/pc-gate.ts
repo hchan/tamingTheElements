@@ -102,10 +102,15 @@ export interface Deps {
 export const TICK_MAX_MS = 240_000;
 export const WATCHDOG_EXIT_CODE = 124;
 
-/** Lenient parse: a positive integer, else the default. */
+/** Largest delay Node's setTimeout accepts; above it the timer fires after about 1 ms. */
+export const TIMER_MAX_MS = 2_147_483_647;
+
+/** Lenient parse: plain decimal digits, a positive value within the timer limit, else the default. */
 export function tickMaxMs(env: Env): number {
-  const n = Number(env.TTE_TICK_MAX_MS);
-  return Number.isInteger(n) && n > 0 ? n : TICK_MAX_MS;
+  const raw = env.TTE_TICK_MAX_MS;
+  if (raw === undefined || !/^\d+$/.test(raw)) return TICK_MAX_MS;
+  const n = Number(raw);
+  return n > 0 && n <= TIMER_MAX_MS ? n : TICK_MAX_MS;
 }
 
 const logFb = (d: Deps, e: Omit<FallbackEntry, 'ts'>): void => { try { d.fallback?.(e); } catch { /* logging must never break the gate */ } };

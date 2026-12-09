@@ -241,6 +241,12 @@ function arg(argv: string[], name: string): string | undefined {
   return flagValue(argv, `--${name}`);
 }
 
+/** Pure: a gate exit code from the `--exit` text: plain decimal digits only, 0..255; NaN otherwise (empty, `1e0`, `0x0`, ` 3`, `-1`, `256`, absent). */
+export function parseExitCode(v: string | undefined): number {
+  const n = v !== undefined && /^\d+$/.test(v) ? Number(v) : NaN;
+  return n <= 255 ? n : NaN;
+}
+
 /** Pure: the usage error; names each missing or invalid required flag and shows a one-line example. */
 export function usageMessage(badGate: boolean, badExit: boolean): string {
   const missing = [badGate ? '--gate (a label, or --reason for skipped)' : '', badExit ? '--exit <n> (integer gate exit code)' : ''].filter(Boolean).join(' and ');
@@ -249,7 +255,7 @@ export function usageMessage(badGate: boolean, badExit: boolean): string {
 
 function main(): number {
   const argv = process.argv.slice(2);
-  const exit = Number(arg(argv, 'exit'));
+  const exit = parseExitCode(arg(argv, 'exit'));
   const gateArg = arg(argv, 'gate') ?? '';
   const git = (a: string[]): string => execFileSync('git', a, { encoding: 'utf8' });
   const given = arg(argv, 'gate-log');
@@ -263,8 +269,8 @@ function main(): number {
   const log = noLog ? { text: '', error: null } : loadGateLog(gateArg, logPath);
   const label = resolveGateLabel(gateArg, log.text, arg(argv, 'reason') ?? arg(argv, 'skip-reason') ?? '');
   const gate = label && noLog ? `${label} (${NO_GATE_LOG})` : label;
-  if (!gate || !Number.isInteger(exit)) {
-    console.error(usageMessage(gate === null, !Number.isInteger(exit)));
+  if (!gate || Number.isNaN(exit)) {
+    console.error(usageMessage(gate === null, Number.isNaN(exit)));
     return 2;
   }
   if (log.error) {
