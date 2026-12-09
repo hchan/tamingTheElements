@@ -1,4 +1,4 @@
-// Pairing probe (ideas/brainstorm/qa-r120-easy-bot-stun-lock.md); read-only, no sim change.
+// Pairing probe (ideas/done/qa-r120-easy-bot-stun-lock.md); read-only, no sim change.
 // usage (repo root): tsx tools/sim/naive-bot-probe.mts <naiveRace> <aiRace> <aiLevel 1..5> <seeds=32>
 // A NaiveBot (tools/sim/naive-bot.ts) against the scripted Arcade AI at `aiLevel`, level-1 heroes, sides alternate by seed.
 // Prints naive win rate, mean hp dealt/taken (team hp lost), longest control run (root or hit-stun) of the naive

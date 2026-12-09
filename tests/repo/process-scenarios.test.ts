@@ -1,7 +1,7 @@
 /**
  * Process failure scenario matrix (idea process-failure-scenario-matrix): drives the real pure/decision modules of the
  * optimistic-CI process with fakes, no network, no git. One describe per scenario; each asserts the notify line, exit code
- * or next action. Scenarios the modules hide are `it.todo` and listed in ideas/brainstorm/process-scenario-gaps.md.
+ * or next action. Gaps found while writing it are recorded in ideas/done/process-scenario-gaps.md.
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

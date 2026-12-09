@@ -3,7 +3,7 @@
 // Plays tools/sim/range-probe.ts (Arcade, AI level 3, all 1v1 pairings) and exits 1 when a hero whose slot-1 ability
 // (abilities[0]) is ranged lands its ranged hits closer, at the median, than its band in tools/ci/ranged-spacing-gates.json
 // (minMedianRangedHitPx per hero). Bands are calibrated to today's AI; raise them as the spacing work lands
-// (ideas/in-progress/ranged-heroes-fight-at-melee-range.md). Read-only: it never touches src/core.
+// (ideas/done/ranged-heroes-fight-at-melee-range.md). Read-only: it never touches src/core.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
