@@ -96,11 +96,12 @@ export function pathsChangedSince(good: string, cwd?: string): string[] {
   return git(['diff', '-z', '--name-only', good, 'HEAD'], cwd).split('\0');
 }
 
-function checkLongGate(opts: Options): void {
+export function checkLongGate(opts: Options, statusFile: string = STATUS_FILE): void {
   if (opts.ignoreLongGate === true) return void console.warn('warning: --ignore-long-gate set, skipping the long gate check.');
   let status: { enforce?: unknown; lastGood?: { sha?: unknown } } = {};
   try {
-    status = JSON.parse(readFileSync(STATUS_FILE, 'utf8')) as typeof status;
+    const parsed: unknown = JSON.parse(readFileSync(statusFile, 'utf8'));
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) status = parsed as typeof status;
   } catch {
     /* missing or unreadable: treated as no lastGood */
   }
