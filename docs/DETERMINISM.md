@@ -54,6 +54,7 @@ is `ai.arcade.p1, ai.arcade.p2`. Each stream is seeded by `seedSfc32` (`src/core
 ([ADR 0003](adr/0003-sfc32-rng-streams.md)). `Sfc32.int(n)` is exact because `u32 * n < 2^53` for `n <= 2^21`.
 
 - Sim code draws only from the stream that names its purpose; adding a draw to a stream changes every later draw in it.
+- `tests/repo/sim-feed-no-wallclock.test.ts` bans `Math.random(`, `Date.now(` and `new Date(` in the modules that feed the sim input stream (`src/game/net`, `loop`, `replay`, `input`, `platform/input`); ESLint covers `src/core` only.
 - Cosmetic code (fx, shake, particles) must never draw from a sim stream. `src/game/fx/event-fx.ts` uses its own private
   generator for that reason.
 - The sim stream words live in `SimState.rng`, so they are part of the snapshot and the hash. The agent streams do not
@@ -261,6 +262,10 @@ SIM_VERSION 121 (Arcade only; Classic bit-identical): the Hard AI melee wall hol
 SIM_VERSION 122 (Arcade only; Classic bit-identical): morblass-only super damage scale, `ARCADE_SUPER_PM` morblass 800 (`src/core/sim/arcade-numbers.ts`; Hailstorm wave damage x0.8, every other hero keeps 1000, `damagePm` and life untouched). Goldens that include a morblass super and the Arcade 1v1/full-roster/2v2 baselines are re-recorded because Arcade behaviour changed on purpose; Classic goldens change only in the simVersion header. Details: docs/BALANCE.md "Morblass super scale (SIM_VERSION 122)".
 
 SIM_VERSION 123 (Arcade only; Classic bit-identical): weather side effects. A projectile spawned while the cast weather is Sandstorm gets `speed * SANDSTORM_SHOT_SPEED_PM / 1000` (900; `spawnBulletId`, spawn time only, exact float like `damagePm`, `vx`/`vy` follow the scaled speed). `setKnockback` under Gale uses `Math.trunc(speedQ4 * GALE_KNOCKBACK_PM / 1000)` (1100) before the size weight; `setLunge` is untouched. Both teams. The unread weather effects table and its switch are removed. Goldens `arcade-weather` and `arcade-roster24-b2` change; every other golden changes only in the simVersion header; the three Arcade baselines are re-recorded. Details: docs/BALANCE.md "Weather side effects (SIM_VERSION 123)".
+
+SIM_VERSION 125 (Arcade only; Classic bit-identical): a Run Away starts invulnerable (`RUN_INVULN_TICKS` 6 in `src/core/data/arcade.ts`; `startRun` sets `invulnUntil` to max(current, now + 6); Run Towards unchanged). Arcade goldens/baselines with a Run press are re-recorded; Classic goldens change only in the simVersion header.
+
+SIM_VERSION 126 (Arcade only; Classic bit-identical): hero push-apart (`pushApart` in `src/core/sim/systems/arcade/push-apart.ts`, called at the end of `movementSystem`; `PUSH_APART_PX` 2 in `src/core/data/arcade.ts`; FUN-DESIGN 2.3b). Overlapping fighters slide apart by integer px (equal centres: team 0 low, team 1 high); no RNG, no event. Arcade goldens/baselines are re-recorded; Classic goldens change only in the simVersion header.
 
 ## Changing the contract or data
 

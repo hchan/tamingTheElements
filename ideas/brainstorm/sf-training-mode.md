@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+priority: medium
 ---
 
 Status (2026-11-27 triage): dummy and trainingLaunch wiring merged (train-a2, 0c2a284c); remaining: input display, frame data, hitbox viewer, combo trainer.
@@ -34,6 +35,6 @@ Progress (2026-11-29): slice B done, see [training-frame-data-dash-guard](../don
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: input display, frame data, hitbox viewer, combo trainer (see its Remaining section).
+- OPEN slice: combo trainer drills only (needs sim-side dummy options, SIM_VERSION bump); input display, frame data and hitbox viewer shipped.
 
 - 2026-12-01 (sf-training-mode): Reset position row already existed in training-panel-model.ts; added a keyboard-shortcut reset test (onReset once, focus kept on the Reset row) in training-panel-view.dom.test.ts.

@@ -5,6 +5,7 @@ import { styleCombatText } from './combat-text';
 import { NUMBER_H_MIN } from './combo-anchor';
 import { cutNumberFadeOf } from './cut-numbers';
 import { hudText, type HudFlags } from './hud-ctx';
+import { HUD_TEXT } from './hud-depths';
 
 /** Arcade damage numbers: pooled texts that float up, kept on screen and clear of the live pops, call-outs, combo counters and each other (DMGNUM-1). */
 export class HudNumbers {
@@ -84,7 +85,7 @@ export class HudNumbers {
         continue;
       }
       // Under the status chips (102) and the round banner (110).
-      t ??= this.texts[i] = hudText(this.scene, 24).setOrigin(0.5, 1).setDepth(101);
+      t ??= this.texts[i] = hudText(this.scene, 24).setOrigin(0.5, 1).setDepth(HUD_TEXT);
       if (this.serials[i] !== n.serial) {
         this.serials[i] = n.serial;
         this.shift[i * 2] = 0;

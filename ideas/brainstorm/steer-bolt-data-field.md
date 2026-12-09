@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-28
+priority: medium
 ---
 
 # Steer bolt: data field and describe text

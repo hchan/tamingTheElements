@@ -2,6 +2,7 @@
 status: idea
 triaged: owner-look (renderer side done and verified against main 2026-11-29; only a human real-time look remains)
 added: 2026-11-14
+priority: medium
 ---
 
 # Plain-hit feel: QA rounds r34 to r40

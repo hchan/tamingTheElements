@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { claudeArgs } from '../../tools/ci/nightly-fix-logic';
 import {
-  buildRedmainPrompt, dryRunLines, EMPTY_REDMAIN, failKind, FIX_WT, fixBranch, fixSubject, inFixerWindow, isAutomationSubject, nextStep, parseRedmainStatus,
+  buildRedmainPrompt, dryRunLines, EMPTY_REDMAIN, failKind, FIX_WT, fixBranch, fixSubject, inFixerWindow, isAutomationSubject, isTestFile, nextStep, passOutcome, parseRedmainStatus,
   probeArgv, redmainClaudeArgv, redmainForbidden, roundVerdict, spendStop, splitFailures, weakensTests, type RedmainStatus,
 } from '../../tools/ci/redmain-fix-logic';
 
@@ -131,5 +131,13 @@ describe('redmain-fix-logic', () => {
     expect(out).toContain('integrateMain');
     expect(out).toContain('<prompt>');
     expect(out).toContain('--no-session-persistence');
+  });
+  it('passOutcome maps the pc state to an outcome', () => {
+    expect(passOutcome('pass', 'r')).toEqual({ outcome: 'green', cannotAct: false });
+    expect(passOutcome('red', 'r')).toEqual({ outcome: 'cannot-act:r', cannotAct: true });
+    for (const st of [null, undefined, 'running']) expect(passOutcome(st, 'r')).toEqual({ outcome: 'waiting:r', cannotAct: false });
+  });
+  it('isTestFile matches test/spec files and tests/e2e', () => {
+    expect(['a.test.ts', 'b.spec.ts', 'tests/e2e/x.ts', 'src/a.ts'].map(isTestFile)).toEqual([true, true, true, false]);
   });
 });

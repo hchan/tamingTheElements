@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hermetic } from './disk-guard-hermetic';
+import { scratchGit } from './scratch-git-testkit';
 
 const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
 
@@ -11,8 +12,7 @@ function setup() {
   const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dgp-'));
   const repo = join(dir, 'tamingTheElements');
   const wt = join(repo, '.claude', 'worktrees');
-  const git = (cwd: string, ...a: string[]): string =>
-    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+  const git = (cwd: string, ...a: string[]): string => scratchGit(cwd)(...a);
   const run = (mode: string, tiers: Record<string, string>, path?: string): string => {
     writeFileSync(join(dir, 'free.txt'), '10\n');
     return execFileSync('bash', [SCRIPT, mode], {

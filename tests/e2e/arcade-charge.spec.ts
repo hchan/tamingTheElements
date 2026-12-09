@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { waitFor, waitForArena } from './support/wait';
 
 // Arcade melee Charge view (WP-arcade-charge, FUN-DESIGN 2.17): the CHARGE! pop, afterimages along the rush, the
 // live-region line, the H key and the touch Charge button; reduced motion keeps the word and the line and drops the
@@ -53,10 +53,10 @@ test('Arcade Versus: H rushes Pax at the foe: CHARGE! pop, afterimages, a spoken
   await expect.poll(() => live(page), { timeout: 5000, message: 'the charge is announced' }).toContain('You charged.');
 
   await page.keyboard.press('Shift+P');
-  await page.waitForFunction(`window.__TTE__.arena.paused === false`);
+  await waitFor(page, 'the arena to unpause after Shift+P', `window.__TTE__.arena.paused === false`);
   await page.keyboard.press('Shift+P');
   await page.getByRole('link', { name: 'Quit to menu' }).click();
-  await page.waitForFunction(`window.location.hash === '#main'`);
+  await waitFor(page, 'the hash to return to #main after Quit to menu', `window.location.hash === '#main'`);
   await page.evaluate(`window.__TTE__.settled()`);
   await expect(page.locator('#game canvas')).toHaveCount(0);
   await expect(page.locator('#arcadeCharge')).toHaveCount(0);

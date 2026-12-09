@@ -6,7 +6,7 @@ import type { Announcement } from '../a11y/announcer';
  * Pure model of the ambient sky badge, announcer line and their rules (weather D5, design note decision 9). The badge is
  * distinct from the cast weather badge: it reads "SKY <word>" (no seconds, the sky is not on a timer a player controls),
  * and it yields to the cast badge while a cast weather is up. Reduced motion keeps it static (no fade). No Phaser, no DOM;
- * the Phaser view and its wiring come later (ideas/brainstorm/weather-d5-badge-wiring.md).
+ * the Phaser view and its wiring come later (ideas/done/weather-d5-badge-wiring.md).
  */
 
 /** Badge word per non-clear state. */

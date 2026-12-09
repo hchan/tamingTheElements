@@ -4,12 +4,12 @@ import { resetSplashIndexCache } from '../../game/platform/splash-art';
 import { helpScreen } from './help';
 import { HELP_SPLASH_COUNTER_KEY } from './help-backdrop';
 
-(window as unknown as { happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: boolean } } }).happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
+import { allowDisabledFileLoads, flushMicrotasks, stubIndexFetch } from './splash-backdrop-testkit';
 
-const flush = async (): Promise<void> => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
-const stub = (index: unknown): void => {
-  vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, json: () => Promise.resolve(index) }));
-};
+allowDisabledFileLoads();
+
+const flush = (): Promise<void> => flushMicrotasks(8);
+const stub = stubIndexFetch;
 const head = (): HTMLElement => {
   const root = document.createElement('div');
   document.body.append(root);
