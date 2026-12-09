@@ -11,6 +11,9 @@ class FakeHTMLElement {
   hasAttribute(name: string): boolean {
     return name === 'href' && this.href;
   }
+  getAttribute(): string | null {
+    return null;
+  }
   click(): void {
     this.clicked++;
   }
