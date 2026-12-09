@@ -233,6 +233,8 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
   const tests = p.lane === 'full' || p.full ? undefined : testsOf(p, count);
   const lane = pickLane(p, count);
   info.lane = lane;
+  const late = lateSubmitWarning(lane, p.kind, new Date());
+  if (late) d.err.write(`${late}\n`);
   // owner 2026-12-01: PC only by default for every lane; only the coordinator's TTE_ALLOW_MAC_E2E=1 lifts it.
   const pcOnly = p.pcOnly === true || env['TTE_E2E_PC_ONLY'] === '1' || env['TTE_ALLOW_MAC_E2E'] !== '1';
   const macFallback = policy === 'mac' && p.mode !== 'pc' && !p.detach && !pcOnly;
@@ -335,6 +337,20 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
 export function dirtyWorktreeNote(statusPorcelain: string): string | undefined {
   const dirty = statusPorcelain.split('\n').some((l) => l.trim() !== '' && !l.startsWith('??') && !l.includes('.scratch/'));
   return dirty ? 'worktree has uncommitted changes: the run tests a snapshot, not HEAD; commit first for proof' : undefined;
+}
+
+/** Local hour after which a PC run collides with the 23:00 nightly full e2e. */
+export const LATE_SUBMIT_HOUR = 23;
+/** Estimated PC minutes for a full or flake lane run (estimate, not measured). */
+export const FULL_LANE_EST_MIN = 60;
+
+/** One-line warning when a full or flake submit at `now` is estimated to run past 23:00 local; the short lane never warns. */
+export function lateSubmitWarning(lane: string, kind: string, now: Date, estMin: number = FULL_LANE_EST_MIN): string | undefined {
+  if (lane !== 'full' && kind !== 'flake') return undefined;
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const limit = LATE_SUBMIT_HOUR * 60;
+  if (mins >= limit || mins + estMin <= limit) return undefined;
+  return `warning: a ${lane} lane submit at ${now.toTimeString().slice(0, 5)} (estimate ${String(estMin)} min) may run past ${String(LATE_SUBMIT_HOUR)}:00 and collide with the nightly full e2e`;
 }
 
 export async function main(argv: readonly string[], env: Env = process.env, cwd = process.cwd()): Promise<number> {
