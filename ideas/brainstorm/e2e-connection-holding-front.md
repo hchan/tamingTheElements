@@ -30,3 +30,9 @@ Progress (2026-11-28, ideas hygiene): df79fb47c merged only the hold-front tool 
 
 ## Progress (2026-11-29, e2e-connection-holding-front)
 - Wired the front into `tools/ci/e2e-server.ts` behind opt-in `TTE_E2E_HOLD_FRONT=1` (preview on an internal free port, front on the public port). Test H in `tests/repo/e2e-server.test.ts` fails with the flag off. Default stays unchanged; making it default (and verifying on a PC e2e run) waits for the reopen trigger, so the idea stays in brainstorm.
+
+## Progress (2026-12-08, e2e-connection-holding-front)
+- DONE slice: test that a held client which disconnects is released (held() back to 0, no later upstream connection); fails when the close-handler release is removed. `tests/repo/e2e-hold-front.test.ts` only.
+- OPEN slice: make `TTE_E2E_HOLD_FRONT` the default in `tools/ci/e2e-server.ts` and verify on a PC e2e run (needs a browser run and the trigger).
+- OPEN slice: update the stale "Not wired into e2e-server.ts yet" header comment in `tools/ci/e2e-hold-front.ts`.
+
