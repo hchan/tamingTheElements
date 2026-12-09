@@ -98,7 +98,10 @@ export function parseArgs(argv: readonly string[]): Args | undefined {
     else if (a === '--keep-worktree') keepWorktree = true;
     else if (a === '--fix') fix = true;
     else if (a === '--allow-stale') allowStale = true;
-    else if (a === '--timeout') timeoutSec = Number(argv[++i]);
+    else if (a === '--timeout') {
+      const v = argv[++i];
+      timeoutSec = v !== undefined && /^\d+$/.test(v) ? Number(v) : NaN;
+    }
     else pos.push(a);
   }
   if (pos.length !== 2 || !(Number.isFinite(timeoutSec) && timeoutSec > 0)) return undefined;
