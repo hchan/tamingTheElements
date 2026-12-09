@@ -67,7 +67,9 @@ test('a fighter charging into a hit is drawn monotonic through the hit-stop', as
   const id = await open(page, 700, 780);
   const s = await sweep(page, id, 40, [CHARGE, 0]);
   expect(heldRun(s)).toBeGreaterThan(FRAMES);
-  expectMonotonic(s);
+  // Only the hold and the release are monotonic: once the charge ends, Arcade hero push-apart (SIM_VERSION 126) slides the
+  // overlapping fighters apart in the sim, a real step back that the view draws faithfully, not a replayed step.
+  expectMonotonic(s.slice(0, s.map((f) => f.frozen).lastIndexOf(true) + 1 + FRAMES));
   const held = s.filter((f) => f.frozen).slice(FRAMES).map((f) => f.x);
   expect(Math.max(...held) - Math.min(...held)).toBeLessThan(1e-6);
 });
