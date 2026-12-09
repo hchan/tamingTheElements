@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-  diagnose, EXIT_MARKED, main, exitWithUnreadable, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, offsetFromEnv, reflogMovedAt, REVLIST_FAIL_NOTE, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
+  claudeEnvMtime, diagnose, EXIT_MARKED, main, exitWithUnreadable, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, offsetFromEnv, reflogMovedAt, REVLIST_FAIL_NOTE, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
 } from '../../tools/ci/nightly-diagnose';
 import { diagnoseLine } from '../../tools/ci/nightly-diagnose-slot';
 import type { PcGateNote } from '../../tools/ci/nightly-pc-gate';
@@ -34,6 +34,21 @@ describe('nightly:diagnose', () => {
     expect(d.brief).toContain('blocker: gate:commit red\n');
     expect(d.brief).not.toContain('gate:commit red (recorded');
     expect(d.needsFix).toBe(true);
+  });
+
+  it('a precheck blocker is marked stale only when claude-env is newer than the status', () => {
+    const fix = { ...red(), blockers: ['precheck: claude-check failed: x'] };
+    const t = new Date(fix.finishedAt).getTime();
+    const note = ' (claude-env changed after this run; stale, re-run pnpm nightly:claude-check)';
+    expect(diagnose({ ...base, fix, claudeEnvMtimeMs: t + 1000 }).brief).toContain(`pnpm nightly:claude-check)${note}`);
+    expect(diagnose({ ...base, fix, claudeEnvMtimeMs: t - 1000 }).brief).not.toContain('stale');
+    expect(diagnose({ ...base, fix }).brief).not.toContain('stale');
+    const other = { ...red(), blockers: ['gate:commit red'] };
+    expect(diagnose({ ...base, fix: other, claudeEnvMtimeMs: t + 1000 }).brief).not.toContain('stale');
+  });
+
+  it('claudeEnvMtime is undefined for a missing file', () => {
+    expect(claudeEnvMtime(join(process.cwd(), '.scratch', 'no-such-claude-env'))).toBeUndefined();
   });
 
   it('pushed:false with blockers yields a brief with reason, error tail, log path and slug', () => {

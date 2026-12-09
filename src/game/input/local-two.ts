@@ -40,7 +40,7 @@ const COMPACT: readonly (readonly [GameAction, string])[] = [
 /** "Player 2: I J K L move, U attack, ...": the keys of one binding set, in words (never colour). `compact` keeps the core keys only. */
 export function controlsHint(who: string, b: Bindings, compact = false): string {
   const keys = (a: GameAction): string => b[a].map(codeLabel).join('/');
-  const move = (['up', 'left', 'down', 'right'] as const).map((a) => (b[a][b[a].length - 1] ? codeLabel(b[a][b[a].length - 1] as string) : '')).join(' ');
+  const move = (['up', 'left', 'down', 'right'] as const).flatMap((a) => { const last = b[a][b[a].length - 1]; return last ? [codeLabel(last)] : []; }).join(' ');
   return `${who}: ${move} move, ${(compact ? COMPACT : HINT).filter(([a]) => b[a].length > 0).map(([a, w]) => `${keys(a)} ${w}`).join(', ')}`;
 }
 
