@@ -103,6 +103,16 @@ describe('objectives screen in the DOM', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('advancing to chapter 2 moves focus to the Continue to the Garrison link', async () => {
+    const s = store({ ok: true, value: save(1, 5) });
+    const h = await mount({ store: s, navigate: vi.fn(), captureKey: () => 'Q' });
+    advance(h)?.click();
+    await vi.waitFor(() => {
+      expect(h.querySelector('#continueToGarrison')).not.toBeNull();
+    });
+    expect(document.activeElement?.id).toBe('continueToGarrison');
+  });
+
   it('advancing from a later chapter goes straight to the battleground', async () => {
     const s = store({ ok: true, value: chapter2Met() });
     const navigate = vi.fn();

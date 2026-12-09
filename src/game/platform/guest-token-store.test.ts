@@ -42,6 +42,19 @@ describe('guestTokenStore', () => {
     expect((JSON.parse(m.get(GUEST_TOKEN_KEY) ?? '{}') as { until: number }).until).toBe(100 + MAX_GUEST_TOKEN_MS);
   });
 
+  it('stores nothing for a NaN or non-positive ttl, and caps Infinity', () => {
+    for (const ttl of [Number.NaN, -1, 0]) {
+      const { m, s } = mem();
+      const st = guestTokenStore(s, () => 100);
+      st.save('old', 5000);
+      st.save('t', ttl);
+      expect(m.has(GUEST_TOKEN_KEY)).toBe(false);
+    }
+    const { m, s } = mem();
+    guestTokenStore(s, () => 100).save('t', Infinity);
+    expect((JSON.parse(m.get(GUEST_TOKEN_KEY) ?? '{}') as { until: number }).until).toBe(100 + MAX_GUEST_TOKEN_MS);
+  });
+
   it('rejects a stored expiry beyond the cap, corrupt JSON and empty tokens, clearing them', () => {
     for (const raw of [JSON.stringify({ v: 'x', until: 10 + MAX_GUEST_TOKEN_MS + 1 }), '{not json', JSON.stringify({ v: '', until: 50 }), JSON.stringify({ v: 3, until: 50 })]) {
       const { m, s } = mem();
