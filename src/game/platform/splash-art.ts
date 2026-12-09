@@ -18,13 +18,16 @@ export const arenaPath = (element: SplashElement): string => `img/arena-art/aren
 
 let cached: Promise<SplashIndex> | undefined;
 
-/** Fetch splash.json once (cached promise). Any failure resolves to an empty index, so callers fall back to arena art. */
+/** Fetch splash.json once (cached promise). Any failure resolves to an empty index, so callers fall back to arena art; a failed fetch (network error or bad status) is not cached, so the next call retries. */
 export function loadSplashIndex(base: string, fetchFn: FetchLike = (u) => fetch(u)): Promise<SplashIndex> {
-  cached ??= fetchFn(`${base}${SPLASH_INDEX_PATH}`)
-    .then((r): Promise<unknown> => (r.ok ? r.json() : Promise.resolve({})))
+  if (cached !== undefined) return cached;
+  const forget = (): SplashIndex => { if (cached === p) cached = undefined; return {}; };
+  const p: Promise<SplashIndex> = fetchFn(`${base}${SPLASH_INDEX_PATH}`)
+    .then((r): Promise<unknown> => (r.ok ? r.json() : Promise.reject(new Error('splash index status'))))
     .then((j): SplashIndex => (j !== null && typeof j === 'object' && !Array.isArray(j) ? (j as SplashIndex) : {}))
-    .catch((): SplashIndex => ({}));
-  return cached;
+    .catch(forget);
+  cached = p;
+  return p;
 }
 
 /** Test hook: forget the cached index. */
