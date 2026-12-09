@@ -24,7 +24,8 @@ export function renderSlowest(d: Durations, top = 15): string {
 /** The `--top` value when it is a finite positive integer, else 15 (a missing or bad value never empties the table). */
 export function parseTop(argv: string[]): number {
   const i = argv.indexOf('--top');
-  const n = i >= 0 ? Number(argv[i + 1]) : NaN;
+  const v = i >= 0 ? argv[i + 1] : undefined;
+  const n = v !== undefined && /^\d+$/.test(v) ? Number(v) : NaN;
   return Number.isInteger(n) && n > 0 ? n : 15;
 }
 
