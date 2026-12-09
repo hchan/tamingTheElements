@@ -141,7 +141,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 23
+    "expects": 14
   },
   "cast-tint.spec.ts": {
     "poll": 0,
@@ -177,7 +177,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 52
+    "expects": 25
   },
   "danger-zone.spec.ts": {
     "poll": 0,
