@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LINE_FILTER_EXIT, LineFilterError, main, buildSpec, limitsOf, newId, pickLane, policyOf, redact, repeatOf, route, serverTrouble, summarize, UsageError } from '../../tools/ci/e2e-route';
+import { ciSet } from '../../tools/ci/e2e-route-args';
 import { renderJob } from '../../tools/ci/pc-job';
 import { P } from './e2e-route-testkit';
 
@@ -214,5 +215,18 @@ describe('serverTrouble', () => {
   it('caps at 10 lines', () => {
     const many = Array.from({ length: 30 }, (_, i) => `2026-11-18T10:00:${String(i).padStart(2, '0')}.000Z [port 1 sup 2] preview EXITED`).join('\n');
     expect(serverTrouble(many, '')).toHaveLength(10);
+  });
+});
+
+describe('ciSet', () => {
+  it.each([undefined, '', '0', 'false', 'FALSE', ' false ', '  '])('CI=%j is not CI', (v) => {
+    expect(ciSet(v === undefined ? {} : { CI: v })).toBe(false);
+  });
+  it.each(['1', 'true', 'yes', ' True '])('CI=%j is CI', (v) => {
+    expect(ciSet({ CI: v })).toBe(true);
+  });
+  it('CI=false does not take the CI branch: a PC alias still routes remote', () => {
+    expect(route(P('run'), { CI: 'false' }, 'box')).toEqual({ where: 'remote' });
+    expect(route(P('run'), { CI: '1' }, 'box').where).toBe('refuse');
   });
 });
