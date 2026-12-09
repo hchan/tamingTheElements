@@ -1,5 +1,5 @@
 /**
- * Bake-off table builder (ideas/in-progress/gpu-vs-mac-bakeoff.md). Pure: takes two result files
+ * Bake-off table builder (ideas/done/gpu-vs-mac-bakeoff.md). Pure: takes two result files
  * (one per machine, produced by whoever ran the timings) and prints job / Mac median / PC median /
  * ratio / routing. It runs nothing and knows no host. Usage:
  *   node --experimental-strip-types tools/bench/bakeoff-table.ts mac.json pc.json
