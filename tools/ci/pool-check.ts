@@ -683,7 +683,14 @@ function main(seams: PoolCheckSeams = {}): number {
   return v.code;
 }
 
+/** Race-delay env parse: digits only and a safe integer, else the default 0 (rejects `1e3`, `0x10`, ' 5'). */
+export function parseRaceDelayMs(raw: string | undefined): number {
+  if (raw === undefined || !/^[0-9]+$/.test(raw)) return 0;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) ? n : 0;
+}
+
 if (process.argv[1]?.endsWith('pool-check.ts')) {
-  const gap = Number(process.env.TTE_POOL_RACE_DELAY_MS ?? 0); // CLI entry only: the race test widens the read-to-write window
+  const gap = parseRaceDelayMs(process.env.TTE_POOL_RACE_DELAY_MS); // CLI entry only: the race test widens the read-to-write window
   process.exit(main(gap > 0 ? { beforeClaimWrite: () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, gap); } } : {}));
 }
