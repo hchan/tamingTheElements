@@ -77,7 +77,7 @@ export function installMenuKeys(doc: Document, currentRoute: () => string, navig
     const tag = t?.tagName ?? '';
     if (shouldClickLinkOnSpace({ key: e.key, defaultPrevented: e.defaultPrevented, targetTag: tag, hasHref: t?.hasAttribute('href') === true })) {
       e.preventDefault();
-      t?.click();
+      if (!e.repeat) t?.click();
       return;
     }
     const back = backHash(currentRoute());
@@ -85,7 +85,7 @@ export function installMenuKeys(doc: Document, currentRoute: () => string, navig
     if (doc.querySelector('#pauseOverlay:not([hidden])')) return;
     if (shouldGoBack({ key: e.key, defaultPrevented: e.defaultPrevented, targetTag: tag, targetIsTextInput: isTextEntry(t) })) {
       e.preventDefault();
-      navigate(back);
+      if (!e.repeat) navigate(back);
     }
   };
   doc.addEventListener('keydown', onKey);
