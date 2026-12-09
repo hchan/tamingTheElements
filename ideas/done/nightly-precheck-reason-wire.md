@@ -1,10 +1,9 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 source: nightly-precheck-names-failing-files (slice 2)
 sim: no
 size: S
-blocked-by: nightly-e2e freeze
 priority: medium
 ---
 
