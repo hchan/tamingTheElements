@@ -9,8 +9,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { repoRoot } from '../../repo-root';
 
-export const SPLASH_SLOTS = ['plate', 'team', 'vs', 'win', 'lose', 'hero', 'help'] as const;
-export const SPLASH_ELEMENTS = ['fire', 'water', 'earth', 'air'] as const;
+const SPLASH_SLOTS = ['plate', 'team', 'vs', 'win', 'lose', 'hero', 'help'] as const;
+const SPLASH_ELEMENTS = ['fire', 'water', 'earth', 'air'] as const;
 export type SplashIndex = Record<string, Record<string, string>>;
 export interface SplashJob { key: string; slot: string; element: string; src: string; url: string; width: number; height: number; options?: Record<string, unknown> }
 

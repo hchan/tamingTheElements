@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export type RefSource = { name: string; text: string };
-export const LEDGER_DAYS = 14;
+const LEDGER_DAYS = 14;
 
 /** Names of the sources that mention the job id. Ledger rows count only when newer than LEDGER_DAYS (an undated or unparsable row counts: when in doubt, keep). */
 export function referencesOf(id: string, sources: readonly RefSource[], now: number = Date.now()): string[] {

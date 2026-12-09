@@ -38,7 +38,7 @@ function applyVictoryStill(root: HTMLElement, hero: string, url: string): void {
 /** Heroes with a cut-in but no approved victory still get a win flash and a scale-pop on the portrait instead (none now: Quarrak's still shipped, so the set is empty; add a slug here only while a hero has no still, and the flash is tinted by that hero's element). */
 export const FLASH_HEROES: ReadonlySet<string> = new Set();
 
-export const FLASH_MS = 700;
+const FLASH_MS = 700;
 export const POP_SCALE = 1.06;
 
 /** Whether `hero` gets the flash fallback: a win, no still for the hero, released or the flag on, and motion allowed (reduced motion keeps the plain portrait). */
@@ -64,7 +64,7 @@ export function victoryFlashFrames(element: Element = 'void'): Keyframe[] {
 }
 
 export const CHIP_COUNT = 12;
-export const CHIP_MS = 800;
+const CHIP_MS = 800;
 const CHIP_COLORS: readonly string[] = ['#8a6a3a', '#b08a50', '#5e4a2c', '#cdb27a'];
 
 /** Burst vectors (fixed, so the look is the same every time): chips fan out and up from the portrait centre, then fall back under gravity. */
