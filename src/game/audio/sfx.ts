@@ -52,7 +52,8 @@ export function createSfx(deps: SfxDeps): Sfx {
   const detach = (): void => { for (const g of GESTURES) deps.target?.removeEventListener(g, unlock, { capture: true }); };
   function unlock(): void {
     if (loading || disposed) return;
-    const ctx = deps.makeContext();
+    let ctx: Ctx | undefined;
+    try { ctx = deps.makeContext(); } catch { return; /* a refused AudioContext must not escape the gesture listener */ }
     if (!ctx) return;
     loading = true;
     detach();
