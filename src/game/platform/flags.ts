@@ -1,7 +1,5 @@
 /** UI/platform feature flags: default off; `?ff=a,b` overrides only in dev or test builds. */
 export interface UiFlags {
-  readonly debugOverlay: boolean;
-  readonly showFps: boolean;
   /** Enter the Phaser play path (temporary until the router has a play route). */
   readonly play: boolean;
   /** Pretend WebGL is unavailable, to exercise the error screen. */
@@ -40,8 +38,6 @@ export interface UiFlags {
 }
 
 export const DEFAULT_UI_FLAGS: UiFlags = {
-  debugOverlay: false,
-  showFps: false,
   play: false,
   forceNoWebgl: false,
   arenaDemo: false,
@@ -85,8 +81,6 @@ export function parseUiFlags(search: string, env: FlagEnv): UiFlags {
   const foe = slugParam(q, 'foe');
   const on = new Set(raw.split(',').map((s) => s.trim()));
   return {
-    debugOverlay: on.has('debugOverlay'),
-    showFps: on.has('showFps'),
     play: on.has('play'),
     forceNoWebgl: on.has('forceNoWebgl'),
     arenaDemo: on.has('arenaDemo'),
