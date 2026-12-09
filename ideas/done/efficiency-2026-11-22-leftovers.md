@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-08
 priority: low
 ---
@@ -17,3 +17,5 @@ Open slices (item numbers from the review):
 - 11: profile gpu-ctl-py and gpu-jobs-cli tests for fixed sleeps. DONE: shipped in 22b5f07bb (gpu-ctl-py) and 850403a65 (gpu-jobs-cli); see ideas/done/slow-test-gpu-ctl-py.md and slow-test-gpu-jobs-cli.md.
 - 12: move combo-anchor and idle-aura logic checks down (see test-pyramid-shift-e2e-down).
 - 13: record load average and overlapping gate count in `commit-<key>.json`. DONE: `load1` and `overlapGates` in gate-summary.json (tools/ci/gate-overlap.ts; ideas/done/efficiency-2026-11-22-leftovers-item13-gate-load.md).
+
+**Closed 2026-12-09 (owner: brainstorm list must shrink):** dropped, not needed for the Dec 31 release (release-cut plan, DROP list). Reopen by moving back to ideas/brainstorm/.

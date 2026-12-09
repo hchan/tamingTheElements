@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -19,3 +19,5 @@ Ongoing goal: hit stop, screen shake, juggle and combo counters, assists via tag
 Add: game-feel pass: hit-stop, screen shake, knockback curves, super freeze frames and KO slow-mo. Render-only unless stated; any sim change needs a SIM_VERSION bump and one agent at a time. Size M. GPU-suitable: no. Owner-gated: no.
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+**Closed 2026-12-09 (owner: brainstorm list must shrink):** dropped, not needed for the Dec 31 release (release-cut plan, DROP list). Reopen by moving back to ideas/brainstorm/.

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 priority: medium
 ---
@@ -12,3 +12,5 @@ priority: medium
 - Size: M
 - Sim-blocked: yes
 - Shared files: single sim claim in pool:check, src/core/index.ts, goldens
+
+**Closed 2026-12-09 (owner: brainstorm list must shrink):** dropped, not needed for the Dec 31 release (release-cut plan, DROP list). Reopen by moving back to ideas/brainstorm/.
