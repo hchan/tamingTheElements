@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAILURE_DETAIL_MAX, logTail, parseFailureDetail } from '../../tools/ci/pc-gate-failure';
+import { busyGuardCause, FAILURE_DETAIL_MAX, logTail, parseFailureDetail } from '../../tools/ci/pc-gate-failure';
 import * as logic from '../../tools/ci/pc-gate-logic';
 
 const redact = (s: string): string => s.replace(/secret-\w+/g, '<redacted>');
@@ -33,5 +33,40 @@ describe('pc-gate-failure (split out of pc-gate-logic)', () => {
   it('is re-exported unchanged from pc-gate-logic', () => {
     expect(logic.parseFailureDetail).toBe(parseFailureDetail);
     expect(logic.FAILURE_DETAIL_MAX).toBe(FAILURE_DETAIL_MAX);
+  });
+});
+
+describe('busyGuardCause', () => {
+  const load = 'PC busy: load 12, MemAvailable 3000000 kB';
+  const lock = 'PC busy: lock wait timed out';
+
+  it('names the load/RAM reading and the wait for rc 95', () => {
+    expect(busyGuardCause(`start\n${load}\njob end rc=95 after 840s\n`, 95)).toBe('never started: PC busy (load 12, MemAvailable 3000000 kB), gave up after 840 s; no stage ran');
+  });
+
+  it('names a lock wait timeout', () => {
+    expect(busyGuardCause(`${lock}\njob end rc=95 after 5s`, 95)).toBe('never started: PC busy (lock wait timed out), gave up after 5 s; no stage ran');
+  });
+
+  it('omits the wait when there is no job end line', () => {
+    expect(busyGuardCause(load, 95)).toBe('never started: PC busy (load 12, MemAvailable 3000000 kB), gave up; no stage ran');
+  });
+
+  it('is null for any rc other than 95', () => {
+    for (const rc of [0, 1, 94, 96]) expect(busyGuardCause(`${load}\njob end rc=95 after 5s`, rc)).toBeNull();
+  });
+
+  it('is null for an empty log or one without the guard line', () => {
+    expect(busyGuardCause('', 95)).toBeNull();
+    expect(busyGuardCause('job end rc=95 after 5s\nsome other failure', 95)).toBeNull();
+  });
+
+  it('requires the guard line at line start and a known reading', () => {
+    expect(busyGuardCause('x PC busy: lock wait timed out', 95)).toBeNull();
+    expect(busyGuardCause('PC busy: something else', 95)).toBeNull();
+  });
+
+  it('strips ANSI colours before matching', () => {
+    expect(busyGuardCause(`\u001b[31m${lock}\u001b[0m\njob end rc=95 after 7s`, 95)).toBe('never started: PC busy (lock wait timed out), gave up after 7 s; no stage ran');
   });
 });
