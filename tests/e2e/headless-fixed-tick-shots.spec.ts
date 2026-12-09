@@ -134,8 +134,8 @@ test('fixed-tick shot of the hit-stop hold', async ({ page }, info) => {
   expect(resumed).toBe(true);
 });
 
-test('fixed-tick shots of the camera shake, on and off', async ({ page }, info) => {
-  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
+// Two tests (was one, 36 s of two shots plus a wait on the PC): each lands its own hit and stays well under the 60 s default.
+test('fixed-tick shot of the camera shake, on', async ({ page }, info) => {
   await landHit(page);
   expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(true);
   // Shake on: the draw offsets the scroll by a nonzero amount on at least one of the first frames.
@@ -144,6 +144,11 @@ test('fixed-tick shots of the camera shake, on and off', async ({ page }, info) 
   await shot(page, info, 'shake-on');
   await info.attach('shake-offsets.json', { body: JSON.stringify({ on }), contentType: 'application/json' });
   expect(on).not.toBe(0);
+});
+
+test('fixed-tick shot of the camera shake, off', async ({ page }, info) => {
+  await landHit(page);
+  expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(true);
   // Shake off: wait the effect out, then the draw is at the framing centre exactly.
   for (let i = 0; i < 40 && (await page.evaluate<boolean>('window.__TTE__.arena.shaking()')); i++) await frames(page);
   expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(false);
