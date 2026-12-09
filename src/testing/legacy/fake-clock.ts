@@ -40,6 +40,8 @@ export class FakeClock {
 
   /** Advance time, firing timers and frame hooks in time order (timers first on ties). */
   advance(ms: number): void {
+    if (!(ms >= 0))
+      throw new RangeError(`FakeClock.advance needs a non-negative number, got ${String(ms)}`);
     const target = this.now + ms;
     for (;;) {
       const timer = this.nextTimer();
