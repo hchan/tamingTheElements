@@ -13,7 +13,7 @@ import { headedFlag, parseCommand, positiveMs } from './browser-slot-args';
 import { basename, dirname, join, resolve } from 'node:path';
 import { type Lease, acquireLease, releaseLease } from './lease';
 import { sleep as realSleep } from '../sleep';
-import { defaultE2ePort } from './e2e-port';
+import { defaultE2ePort, parseE2ePort } from './e2e-port';
 
 export { portFree, portHolders, pickPort, parseCommand, headedFlag, positiveMs };
 
@@ -210,6 +210,14 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
   }
   if (env['CI'] || env['TTE_BROWSER_SLOT_HELD'] === '1') return runChild(cmd, env);
 
+  let explicitPort: number | undefined;
+  try {
+    if (env['E2E_PORT']) explicitPort = parseE2ePort(env['E2E_PORT']);
+  } catch (e) {
+    process.stderr.write(`browser-slot: ${e instanceof Error ? e.message : String(e)}\n`);
+    return 2;
+  }
+
   const cwd = process.cwd();
   const owner: Owner = { pid: process.pid, startedAt: Date.now(), cwd, cmd: cmd.join(' ').slice(0, 200) };
   const timeoutMs = positiveMs(env['TTE_BROWSER_SLOT_TIMEOUT_MS'], WAIT_TIMEOUT_MS);
@@ -242,8 +250,8 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
     if (!slot) return EXIT_SLOT_TIMEOUT;
     held.push(slot);
 
-    const wanted = env['E2E_PORT'] ? Number(env['E2E_PORT']) : defaultE2ePort(cwd);
-    const explicit = Boolean(env['E2E_PORT']);
+    const wanted = explicitPort ?? defaultE2ePort(cwd);
+    const explicit = explicitPort !== undefined;
     if (explicit && !(await portFree(wanted))) {
       // An explicit E2E_PORT is a request for exactly that port: fail early, naming the holder, instead of drifting.
       log(`browser-slot: E2E_PORT ${String(wanted)} is already in use by ${portHolders(wanted)}; free it or pick another port`);
