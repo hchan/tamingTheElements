@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 /** Lax numeric parses of argv/env: Number('') is 0, Number('0x10') is 16, parseInt('12abc') is 12. */
 const LAX_PATTERNS: readonly RegExp[] = [
   /Number\(\s*argv\[/,
+  /Number\(\s*flagValue\(/,
   /Number\(\s*process\.env/,
   /parseInt\(\s*process\.env/,
   /Number\(\s*env\[\s*['"]E2E_PORT['"]/,
@@ -33,12 +34,13 @@ describe('isLaxNumberParse matcher', () => {
     'const n = Number( argv[i + 1]);',
     'const n = Number(process.env.FOO ?? 5);',
     'const n = parseInt(process.env.FOO, 10);',
+    'const n = Number(flagValue(argv, "--n"));',
     "const p = env['E2E_PORT'] ? Number(env['E2E_PORT']) : 1;",
   ])('flags %s', (line) => { expect(isLaxNumberParse(line)).toBe(true); });
 
   it.each([
     'const n = parseStrictInt(argv[2]);',
-    'const n = Number(flagValue(argv, "--n"));',
+    'const n = intFlagValue(argv, "--n");',
     'const s = String(process.env.FOO);',
     'const n = Number.parseInt(out.trim(), 10);',
   ])('ignores %s', (line) => { expect(isLaxNumberParse(line)).toBe(false); });
