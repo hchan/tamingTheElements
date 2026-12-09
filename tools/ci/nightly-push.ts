@@ -15,7 +15,7 @@
  * The final push lands through `pushToMainSync` (tools/ci/pusher.ts: lease, fetch, fast-forward re-check): already-on-origin is success without a Pages dispatch; lease-held, blocked and push-failed are blockers.
  * Tests: tests/repo/nightly-push.test.ts.
  */
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ALLOW_STALE_ENV } from './gate-stale-base';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, GATE_TIMEOUT_MS, MAX_RUN_MS, noPushEnv, originUrl } from './nightly-fix-logic';
@@ -337,7 +337,18 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     ready = rs.code === 0 ? d.run('git', ['clean', '-fd'], wt, wtEnv) : rs;
   }
   // The tested sha is deliberately an older green full-run sha, so gate.ts's stale-base guard (limit 20 behind main) must not refuse it (2026-12-09: exit 9, push blocked). Only this call; every other gate run keeps the guard.
-  const g = ready.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, { ...gateEnv, [ALLOW_STALE_ENV]: '1' }, capped()) : ready;
+  // The hook tests read slo-status.json from TTE_SLO_DIR; the live shared one is stale at push time (2026-12-09: ~13 stop-agent-pool-hook failures), so the gate child gets a fresh empty dir (removed after).
+  let sloDir = '';
+  if (ready.code === 0) {
+    mkdirSync(join(d.repo, '.scratch'), { recursive: true });
+    sloDir = mkdtempSync(join(d.repo, '.scratch', 'push-gate-slo-'));
+  }
+  let g = ready;
+  try {
+    if (ready.code === 0) g = d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, { ...gateEnv, [ALLOW_STALE_ENV]: '1', TTE_SLO_DIR: sloDir }, capped());
+  } finally {
+    if (sloDir) rmSync(sloDir, { recursive: true, force: true });
+  }
   const gateOk = g.code === 0;
   mac = gateOk ? 'green' : 'red';
   if (!gateOk) {
