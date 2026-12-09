@@ -270,6 +270,37 @@ describe('stop-agent-pool hook', () => {
     claim(Date.now() - 7 * 3600_000);
     expect(run(root, input, env)).toBe(2); // stale claim
   });
+  it('counts a finished builder whose claim sits on an unmerged .claude/worktrees/<slug> worktree with no bgjob', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const locks = join(root, 'locks');
+    mkdirSync(join(locks, 'claims'), { recursive: true });
+    const repo = join(root, 'repo');
+    const wt = join(repo, '.claude', 'worktrees', 'slug-x');
+    const git = (cwd: string, ...a: string[]): void => {
+      const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, env: cleanEnv(), encoding: 'utf8' });
+      expect(r.status, r.stderr).toBe(0);
+    };
+    mkdirSync(repo, { recursive: true });
+    git(repo, 'init', '-q', '-b', 'main');
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'base');
+    git(repo, 'worktree', 'add', '-q', wt, '-b', 'slug-x');
+    const env = { TTE_AGENT_POOL: '1', TTE_POOL_TARGET: '1', TTE_LOCK_ROOT: locks };
+    const input = '{"session_id":"s1"}';
+    const claim = (since: number): void => {
+      writeFileSync(join(locks, 'claims', 'x.json'), JSON.stringify({ key: 'x', slug: 'slug-x', worktree: wt, since }));
+    };
+    const outFile = join(root, 'proj', 's1', 'tasks', 'agent-a.output');
+    writeFileSync(outFile, '{"stop_reason":"end_turn"}\n');
+    expect(run(root, input, env)).toBe(2); // no claim
+    claim(Date.now());
+    git(wt, 'commit', '-q', '--allow-empty', '-m', 'work');
+    expect(run(root, input, env)).toBe(0); // unmerged branch with an open claim
+    claim(Date.now() - 7 * 3600_000);
+    expect(run(root, input, env)).toBe(2); // stale claim
+    claim(Date.now());
+    git(repo, 'merge', '-q', '--ff-only', 'slug-x');
+    expect(run(root, input, env)).toBe(2); // merged into main
+  });
   it('exits 0 silently when the cpu-slot queue is at the cap, still blocks below it', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output')]);
     const locks = join(root, 'locks');
