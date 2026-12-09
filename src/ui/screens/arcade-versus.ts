@@ -126,6 +126,7 @@ function segmented(row: HTMLElement, describedBy?: string): () => void {
     }
   };
   group.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
     const edge = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : -1;
     if ((d === 0 && edge < 0) || input.disabled) return;
