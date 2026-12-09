@@ -113,6 +113,15 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)'
     expect(out).toContain('precheck gate:commit at bbbbbbb: FAIL');
     expect(out).toContain('| lint error');
   });
+  it('a red gate names the failing test file in the not-run reason and keeps the precheck failed prefix', () => {
+    const run = (cmd: string, args: readonly string[]): RunResult =>
+      cmd === 'corepack' && args.includes('gate:commit') ? { code: 1, stdout: ' FAIL  tests/repo/x.test.ts > a\n', stderr: '' } : submitRun()(cmd, args);
+    expect(submit(deps(run))).toBe(0);
+    const reason = readStatus(join(dir, 'gate'))?.reason ?? '';
+    expect(reason).toContain('tests/repo/x.test.ts');
+    expect(reason.startsWith('precheck failed')).toBe(true);
+    expect(err).toContain('tests/repo/x.test.ts');
+  });
   it('a red gate on a sha main has since left is retested once on the new tip, and submits when that passes', () => {
     const NEW = 'c'.repeat(40);
     let revs = 0;
