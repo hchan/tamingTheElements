@@ -145,8 +145,9 @@ export function restStore(storage: Storage | undefined): RestStore {
       try {
         const raw = storage.getItem(REST_KEY);
         if (raw === null) return memoryRest;
-        const n = Number(raw);
-        return raw.trim() !== '' && Number.isFinite(n) ? n : NaN;
+        // Digits only (a ms timestamp): Number() would also take '0x10', '1e3' and ' 5'.
+        const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+        return Number.isSafeInteger(n) ? n : NaN;
       } catch {
         return memoryRest;
       }
