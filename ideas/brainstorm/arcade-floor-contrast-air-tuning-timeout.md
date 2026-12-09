@@ -2,6 +2,7 @@
 status: idea
 added: 2026-12-02
 sim: no | size: S | blocked-by: PC gate freeze lift
+priority: medium
 ---
 
 # Arcade air tuning shot times out in locator.screenshot

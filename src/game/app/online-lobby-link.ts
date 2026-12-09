@@ -1,4 +1,5 @@
 import { CHARACTERS, SIM_VERSION, type CharacterId } from '@core/index';
+import { el } from '@ui/dom';
 import { PROTOCOL_VERSION, type OnlineClient, type OnlineEvent } from '../net/ws/online-client';
 import { pingHintFromRtt } from './lobby-ping';
 import { mountLobby, type LobbyDeps, type LobbyLink, type MountedLobby } from './online-lobby';
@@ -89,14 +90,15 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
   };
 }
 
+/** DOM id of the "Show open games" button. */
+export const LOBBY_SHOW_ID = 'lobbyShow';
+
 /** The "Show open games" ask: no socket opens until the player presses it (lobby-10c). */
 export function showListButton(onClick: () => void): HTMLElement {
-  const ask = document.createElement('div');
-  const btn = document.createElement('button');
+  const ask = el('div');
+  const btn = el('button', 'menuButton onlineBig onlineQuiet', 'Show open games');
   btn.type = 'button';
-  btn.id = 'lobbyShow';
-  btn.className = 'menuButton onlineBig onlineQuiet';
-  btn.textContent = 'Show open games';
+  btn.id = LOBBY_SHOW_ID;
   btn.addEventListener('click', onClick);
   ask.append(btn);
   return ask;

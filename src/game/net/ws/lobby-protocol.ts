@@ -5,6 +5,7 @@
  */
 import { ROOM_CODE_RE } from '../relay';
 
+import { ERR_RATE_LIMITED } from './relay-errors';
 export const LOBBY_LIST_TYPE = 0x24;
 export const LOBBY_ROWS_TYPE = 0x25;
 export const ROOM_OPEN_TYPE = 0x26;
@@ -18,11 +19,11 @@ export const LOBBY_CAP_BIT = 2;
 export const LOBBY_NAME_MAX = 16;
 export const LOBBY_MAX_ROWS = 20;
 /** Bytes of one row before its name: code 6, element 1, pingHint 1, ageSec 2, nameLen 1. */
-export const LOBBY_ROW_FIXED = 11;
+const LOBBY_ROW_FIXED = 11;
 /** ERROR 1 detail of a rejected room name (link stays up). */
 export const LOBBY_NAME_DETAIL = 0x2600;
 /** ERROR code answering a LOBBY_LIST sent more than once per 2 s (link stays up, `retryAfterSec` says when). */
-export const LOBBY_RATE_LIMITED = 9;
+export const LOBBY_RATE_LIMITED = ERR_RATE_LIMITED;
 /** Clients should poll no faster than this (the relay's own limit is 1 per 2 s). */
 export const LOBBY_POLL_MIN_MS = 5000;
 /** Public rooms at once on a relay (informational; over it ROOM_OPEN is ERROR 8). */

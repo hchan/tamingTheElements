@@ -8,8 +8,8 @@ added: 2026-12-09
 
 Three tests failed in whole-repo runs at load 30-58 (coord-state "pushed" nightly line, pool-queue-depth "Stop hook silent at cap", red-notices "ack hides it") and passed alone.
 
-Causes found:
-- `showCoord` defaults its unfinished-builders block to `unfinishedText`, which runs a status check in every real linked worktree of the enclosing repo (a scratch fixture inside the repo resolves to it); one `showCoord` call took minutes under load and hit the 240 s test timeout. It also defaulted to the real flake ledger. Tests now go through a `show` wrapper that passes a stub `unfinished` and a fixture ledger.
-- The Stop hook runs `tsx ... --at-cap` under `perl alarm 5`; under load tsx start-up exceeds 5 s, the alarm kill reads as "not at cap" and the hook prints an order. The test now runs a scratch copy of the hook whose tsx stub ignores SIGALRM and then runs the real tsx.
+Causes (reproduced at load 66: coord-state took 810 s and hit the 240 s test timeout):
+- `showCoord` defaults its unfinished-builders block to `unfinishedText`, which runs git calls in every real linked worktree of the enclosing repo (a scratch fixture inside the repo resolves to it). Minutes under load.
+- The Stop hook ran `tsx ... --at-cap` under a fixed 5 s `perl alarm`; slow tsx start-up under load read as "not at cap".
 
-No production change. Whole files pass at load 66 in about 5 s (was 810 s).
+Already fixed on main by parallel work (fbaa71624 red-notices stub, 2411d6a96 hook SLO isolation, 11f2d25c8 time-bound hook, coord-state `show` stub). Verified here: the three files pass 41/41 with 40 busy loops running (load 28-66). No production change from this brief.

@@ -17,7 +17,6 @@ export const LCG = { seed: 12345, mul: 1664525, add: 1013904223 } as const;
 
 /** [estimate, unconfirmed against a live gateway] Wording of API-Gateway-style failure notices. The live conformance run records the real one. */
 export const GatewayNotice = { internal: 'Internal server error', throttled: 'Too Many Requests' } as const;
-export type GatewayPhrase = (typeof GatewayNotice)[keyof typeof GatewayNotice];
 
 /** [choice] retryAfterSec the kill-switch tests use. */
 export const TEST_RESTING_SEC = 120;

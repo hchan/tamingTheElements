@@ -14,8 +14,8 @@ describe('ice-blast view mapping', () => {
   });
   it('has art for the projectile and the slow sheet in the manifest', () => {
     const sprites = manifest.sprites as Record<string, unknown>;
-    expect(sprites[ice?.sprite ?? '']).toBeDefined();
-    expect(sprites[ice?.effectSprite ?? '']).toBeDefined();
+    expect(sprites[ice?.sprite ?? '']).toHaveProperty('url', expect.stringMatching(/\.png$/));
+    expect(sprites[ice?.effectSprite ?? '']).toHaveProperty('url', expect.stringMatching(/\.png$/));
   });
   it('shows its status as a hostile chip', () => {
     expect(isHostile(StatusId.iceBlast)).toBe(true);

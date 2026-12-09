@@ -1,19 +1,19 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
 import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
 import { nightlyLine, sloText, pcOverdueText, abandonedClaims, cpuSlotText, mergeRunnerText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { scratchDir, scratchRoot } from './helpers/scratch-root';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
-const tmp = (): string => { const d = mkdtempSync(join(scratchRoot(), 'tte-coord-')); dirs.push(d); return d; };
-/** showCoord without real-machine reads: the default unfinished-builders block runs a status check in every real linked worktree (minutes under load) and the flake ledger defaults to the real one. */
-const show = (common: string, nowMs = Date.now(), ledger = join(common, 'none-ledger.json')): string => showCoord(common, nowMs, ledger, () => '(none)');
+// Stub the unfinished-builders probe: the real one runs `git worktree list` + `status` in every linked worktree of the enclosing repo (tmp dirs live under .scratch), which takes minutes with ~190 worktrees.
+const show = (common: string, nowMs?: number, ledgerPath?: string): string => showCoord(common, nowMs, ledgerPath, () => '(none)');
+const tmp = (): string => { const d = scratchDir('tte-coord-'); dirs.push(d); return d; };
 
 const q: QueueRow[] = [
   { done: false, branch: 'wt-a', id: 'S16', risk: 'normal', wt: '/w/a', head: 'abc123', gate: 'fast', added: '2026-11-27T10:00:00Z' },
@@ -96,7 +96,7 @@ describe('coord:show nightly line', () => {
 });
 
 describe('coord:show nightly line after a push', () => {
-  const wt = (): string => mkdtempSync(join(process.cwd(), '.scratch/stale-push-alarm-'));
+  const wt = (): string => scratchDir('stale-push-alarm-');
   it('says pushed since (status stale) when origin/main descends from the status sha', () => {
     const repo = wt();
     try {
@@ -226,7 +226,7 @@ describe('coord show: redmain and unreadable state files', () => {
 describe('nightlyLine with a corrupt or missing nightly-status.json', () => {
   it('names the corrupt file as UNREADABLE and keeps the missing-file text', () => {
     mkdirSync(join(scratchRoot(), 'coord-state-readjson-corrupt-visible'), { recursive: true });
-    const common = mkdtempSync(join(scratchRoot(), 'coord-state-readjson-corrupt-visible', 'nl-'));
+    const common = scratchDir('coord-state-readjson-corrupt-visible/nl-');
     dirs.push(common);
     expect(nightlyLine(common, Date.now())).toBe('(no nightly status)');
     mkdirSync(join(common, 'tte-gate'), { recursive: true });
