@@ -62,3 +62,7 @@ Done: the 18%-of-picture-height numeric floor (box x `arcadeHeroScale` x camera 
 ## Progress (test-pyramid-help-firstrun-dom, 2026-12-01)
 
 Done: dropped e2e duplicates from `first-run-hint.spec.ts` (super-cut drop, 1920 scale, 720 readable) and `help-controls.spec.ts` (3x2 chip grid, Ways to play -> Practice link); floors lowered in `e2e-raw-waits.json`. Dom replacements shown red by breaking source (super-cut listener in `first-run-hint.ts`: 3 failures; chip grid columns in `23-help-polish.css` and the `#tutorial` href in `help.ts`: 2 failures), all reverted. Kept in e2e: first-run show/dismiss/remembered smoke and the 720 slim-strip layout box; Help controls smoke, crest-orb ::before, page height, Back to top scroll (real layout). `e2e-durations.json` counts still stale (tools/ci slice).
+
+## Progress (test-pyramid-shift-e2e-down-move-backward, 2026-12-09)
+
+DONE slice: move-backward.spec.ts per-hero loop (pax, sindarosa, ishimi, wispera) cut to one pax smoke; the reduced-motion dummy test stays. Shown red by breaking `walkTimeBack` (forward order) and `walkTimeFor` (ignoring the gait reverse): 3 failures in `src/game/views/locomotion.test.ts`, then reverted (47 pass). The `expects` floor in `e2e-raw-waits.json` stays 11: the source still has 11 expect calls (the loop body was counted once).
