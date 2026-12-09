@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 // Read the constants from the source text: importing src/game/fx/arena-camera would pull DOM-typed code into tests/ (see no-dom-imports-in-tests).
 const src = readFileSync('src/game/fx/arena-camera.ts', 'utf8');
 const CAMERA_MARGIN = Number(/export const CAMERA_MARGIN = (\d+);/.exec(src)?.[1]);
-const CAMERA_ZOOM_MIN = 1280 / 1920;
 const doc = readFileSync('docs/ARCHITECTURE.md', 'utf8').replace(/\s+/g, ' ');
 
 describe('ARCHITECTURE.md pan camera line', () => {
