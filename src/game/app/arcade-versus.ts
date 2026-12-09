@@ -144,6 +144,7 @@ function battleLaunch(
     onView: (v) => { watchTouch(buttons, v); },
     cheats: tester.enabled,
     cc: deps.flags.cc,
+    aiConcede: pick.local !== true,
     record: deps.flags.record || getRecordSetting(),
     replays: deps.replays,
     onRestart: hooks.onRestart,

@@ -37,3 +37,4 @@ Source of the idea: Archon II. Choose sides, random side, handicap (extra magic 
 - 2026-11-29 slice C (Give up button, branch archon-concede-c): pause dialog gets "Give up" (`onConcede`, wired via `ArenaLaunch.onConcede` to `arcadeLaunch`, which reports a `lose` ArcadeResult with no replay, no sim change). Local two-player shows "Player 2 wins!". Dom test in pause-dialog.dom.test.ts.
 - 2026-11-29 slice D (confirm before Give up, branch archon-concede-d, based on archon-concede-c): first click arms the button ("Really give up?"), second concedes; reopening the dialog disarms. Dom test in pause-dialog.dom.test.ts.
 
+- DONE slice: wired concede (branch archon-handicap-and-concede): opt-in `aiConcede` on ArcadeLaunchOptions, `mountAiConcede` in ai-concede.ts; vs-AI only, reports a win with no replay.
