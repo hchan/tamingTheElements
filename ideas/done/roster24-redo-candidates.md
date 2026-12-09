@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-17
 priority: medium
 ---
@@ -210,3 +210,5 @@ Progress 2026-11-19 (later): art-director APPROVE settings 45531, training 45542
 
 - 2026-11-19 art-director verdicts (.scratch/batch-r8/approval-f12-montage-title2-codex2.json): fire r12 all REJECT (r6 45495 stays; r13 and r14 queued); montage 46102 APPROVE 4.5; title 45904 APPROVE 4; codex 46011 APPROVE 4 (add "oil painting, visible brushwork" next round). Title r3 queued (brazier low-left). Approved ones still need tools/ crop script, side-by-side vs shipped, gate and /full-review before public/.
 - 2026-11-19 fire r13/r14, title r3: no approvals (45661 only usable as unlit base). Queued fire r15 (charred basalt, narrow cracks) and title r4 (castle/brazier lower-left).
+
+**Closed 2026-12-09 (owner: brainstorm list must shrink):** dropped, not needed for the Dec 31 release (release-cut plan, DROP list). Reopen by moving back to ideas/brainstorm/.

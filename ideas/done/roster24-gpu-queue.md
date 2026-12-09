@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-18
 priority: medium
 ---
@@ -44,3 +44,5 @@ One sheet per element plus an overview, all via `contact-sheet.py PICKS.json PRE
 ## Rig plan after approval (not started)
 
 Per hero: cutout PNG -> `make-rig-source.py` -> rigged-and-baked like Fiara (see hero-rigs). Order by cleanliness of the cutout, not by element.
+
+**Closed 2026-12-09 (owner: brainstorm list must shrink):** dropped, not needed for the Dec 31 release (release-cut plan, DROP list). Reopen by moving back to ideas/brainstorm/.
