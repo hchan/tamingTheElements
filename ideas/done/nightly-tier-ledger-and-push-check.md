@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 priority: medium
 ---
@@ -28,3 +28,5 @@ Item 1 done: `fromNightly` (tools/ci/pc-run.ts) sets `tier` (via `tierOf`, absen
 - Fix to do after the 02:00 push: in `nightVerdict` (or pushRoute) treat `tierOf(s) === 'rest'` pass as `not-run`/not clean; carry `tier` in `project` (nightly-push-source.ts); test: rest-tier green status is not pushable.
 
 - Detection test (2026-12-01): tests/repo/nightly-push-rest-tier.test.ts pins the gap with `it.fails` (pushRoute and secondChancePick accept a rest-tier pass); the fixer turns them into `it`.
+
+- Shipped (2026-12-09): item 2 in commit 77caa23f5. `nightVerdict` returns `not-run` for a rest-tier run, `project` (tools/ci/nightly-push-source.ts) carries `tier`, and tests/repo/nightly-push-rest-tier.test.ts now uses plain `it` (3 pass). Item 1 shipped earlier (see Findings).
