@@ -197,6 +197,14 @@ function runChild(cmd: readonly string[], env: NodeJS.ProcessEnv): Promise<numbe
   });
 }
 
+/** Slot count from TTE_BROWSER_SLOTS: plain digits 1..8, anything else (hex, decimals, Infinity, huge, 0) -> 2. */
+export function browserSlotCount(env: NodeJS.ProcessEnv): number {
+  const raw = env['TTE_BROWSER_SLOTS'];
+  if (raw === undefined || !/^\d+$/.test(raw)) return 2;
+  const n = Number(raw);
+  return n >= 1 && n <= 8 ? n : 2;
+}
+
 export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
   const cmd = parseCommand(argv);
   if (cmd.length === 0) {
@@ -223,7 +231,7 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
   const timeoutMs = positiveMs(env['TTE_BROWSER_SLOT_TIMEOUT_MS'], WAIT_TIMEOUT_MS);
   const pollMs = positiveMs(env['TTE_BROWSER_SLOT_POLL_MS'], POLL_MS);
   const log = (m: string): void => void process.stderr.write(`${m}\n`);
-  const n = Math.max(1, Number(env['TTE_BROWSER_SLOTS'] ?? 2) || 2);
+  const n = browserSlotCount(env);
 
   // TTE_BROWSER_LOCK_ROOT relocates all locks (tests only).
   const lockRoot = env['TTE_BROWSER_LOCK_ROOT'];
