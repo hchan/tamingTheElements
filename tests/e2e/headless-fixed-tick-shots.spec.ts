@@ -135,6 +135,7 @@ test('fixed-tick shot of the hit-stop hold', async ({ page }, info) => {
 });
 
 test('fixed-tick shots of the camera shake, on and off', async ({ page }, info) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
   await landHit(page);
   expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(true);
   // Shake on: the draw offsets the scroll by a nonzero amount on at least one of the first frames.

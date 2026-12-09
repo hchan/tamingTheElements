@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: low
 added: 2026-12-09
 ---
@@ -17,3 +17,7 @@ Options:
 - Document it as accepted: a head past the wall is an edge case, and the box overlapping a chip for a moment is harmless; keep the sweep exception and say so in the test comment.
 
 No code change in this idea; decide, then add chips back to the overshoot runs if fixed.
+
+## Done (2026-12-09)
+
+Chose option 1: `placeCombo` now looks the ceiling up again at the clamped x and clamps again, at most 2 passes. The seeded sweep gives overshoot runs 1-3 chips over the nearer wall (it failed at case 741 before the fix, passes after).
