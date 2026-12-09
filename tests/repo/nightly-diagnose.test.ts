@@ -127,6 +127,9 @@ describe('nightly:diagnose', () => {
     rmSync(root, { recursive: true, force: true });
     mkdirSync(root, { recursive: true });
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    // The slot below is computed on Node's local clock; pin the CLI to the same clock. Without this it adds the OS-minus-Node offset
+    // (non-zero when the OS zone and Node's zone disagree, as at 02:00-03:00 here), keys a different night and exits 0.
+    env.TTE_LOCAL_OFFSET_MIN = '0';
     gitInit(root, ['-b', 'main'], env);
     const gate = join(root, '.git', 'tte-gate');
     mkdirSync(gate, { recursive: true });
