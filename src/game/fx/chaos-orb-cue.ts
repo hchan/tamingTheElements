@@ -9,7 +9,7 @@ import { TAU } from './tau';
  */
 export const CHAOS_SPRITE = 'chaosOrb';
 export const CHAOS_TICKS = 14;
-export const CHAOS_COLOR = 0xa99cc4;
+const CHAOS_COLOR = 0xa99cc4;
 
 export interface ChaosGather {
   /** Hand point the motes gather on. */

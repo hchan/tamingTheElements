@@ -235,7 +235,7 @@ export function shakeBoost(strength: number): number {
 
 /** Contact core (QA r38, r39: smaller and element-tinted, so it no longer hides the foe's face): an additive flash at the impact point for the first frames of a hit, by strength. */
 export const CORE_MS = 130;
-export const CORE_RADIUS = [20, 26, 34, 44] as const;
+const CORE_RADIUS = [20, 26, 34, 44] as const;
 
 export interface CoreFrame {
   /** Radius in logical px. */
@@ -276,10 +276,10 @@ export function lungeOffset(ageTicks: number, strength: number, dirX: number, re
 /** Damage pop (QA r38): a larger copy of the plain hit number that punches in on contact, then gives way to the HUD number. */
 export const POP_MS = 640;
 /** A pop landing within this many ms and px of a live one merges into it (one growing total, not a stack of overlapping numbers). */
-export const POP_MERGE_MS = 420;
-export const POP_MERGE_PX = 110;
+const POP_MERGE_MS = 420;
+const POP_MERGE_PX = 110;
 export const POP_POOL = 6;
-export const POP_SIZE = [38, 44, 52, 0] as const;
+const POP_SIZE = [38, 44, 52, 0] as const;
 
 export interface PopFrame {
   /** Scale on the base size: starts big and settles to 1. */

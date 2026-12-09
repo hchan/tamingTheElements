@@ -16,7 +16,7 @@ export interface PreviewCtx {
 
 export const PREVIEW_CELL = 160;
 /** Age (ticks) of the previewed pickup burst: mid-flight, shards still opaque. */
-export const PREVIEW_AGE = 10;
+const PREVIEW_AGE = 10;
 
 const css = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 

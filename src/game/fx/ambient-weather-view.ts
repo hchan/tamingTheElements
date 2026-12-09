@@ -29,7 +29,7 @@ export const STATE_INTENSITY: Readonly<Record<AmbientState, number>> = {
   clear: 0, heatHaze: 500, ashFall: 800, rain: 600, storm: 1000, fog: 400, dust: 500, sandstorm: 1000, wind: 600, lightning: 900,
 };
 /** Ambient is lighter than a cast: its tint and particles top out at this share of the cast weather's. */
-export const AMBIENT_SHARE = 0.6;
+const AMBIENT_SHARE = 0.6;
 /** Under the cast weather's sky tint (-0.75). */
 const SKY_DEPTH = -0.76;
 /** The day/night tint sits just under the ambient tint. */
