@@ -15,9 +15,9 @@
 # At 0 builders it appends push-alarm.mjs's line and counts idle turns in $root/tte-idle-<session>; 3 or more adds ESCALATE.
 # Opt-in: does nothing unless TTE_AGENT_POOL=1 or the marker file .claude/agent-pool.on exists in the project dir.
 in=$(cat)
-# Every tsx call goes through tl: alarm of at most 5 s, cut so the whole hook ends by 7 s ($SECONDS), under the 10 s hook timeout in
+# Every tsx call goes through tl: alarm of at most 5 s, cut so the whole hook ends by $TTE_POOL_HOOK_DEADLINE_S (default 7) s ($SECONDS), under the 10 s hook timeout in
 # .claude/settings.json (a timeout lets the stop through and loses the pool-low order). Past the deadline a call is skipped (exit 124, no output).
-tl() { r=$((7-SECONDS)); [ "$r" -gt 5 ] && r=5; [ "$r" -ge 1 ] || return 124; perl -e 'alarm shift; exec @ARGV' "$r" "$@"; }
+tl() { r=$((${TTE_POOL_HOOK_DEADLINE_S:-7}-SECONDS)); [ "$r" -gt 5 ] && r=5; [ "$r" -ge 1 ] || return 124; perl -e 'alarm shift; exec @ARGV' "$r" "$@"; }
 if [ "${TTE_AGENT_POOL:-}" != 1 ] && [ ! -f "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/agent-pool.on" ]; then exit 0; fi
 # SLO gate (slo:check, tools/ci/slo-check.ts): an unacked breach/escalate finding in tte-gate/slo-status.json, or a status file older than
 # 15 min while the pool is on, blocks the stop with exit 2, even at high load (owner decision). sed/grep only (10 s hook timeout).
