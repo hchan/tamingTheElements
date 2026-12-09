@@ -6,7 +6,7 @@ import { CELL } from './cc-view-atlas';
 import { FlashGate } from './flash-gate';
 import { mute } from './grim-fx';
 import {
-  BENCHED_OR_DEAD, CC_DEPTH, SLOTS, drawCrack, drawLines, drawPuff, drawRing, onMelee, onStatus, onTeam, visitHero,
+  BENCHED_OR_DEAD, CC_DEPTH, SLOTS, drawCrack, drawLines, drawPuff, drawRing, onMelee, onStatus, onTeam, resetCcPaint, visitHero,
   type CcPaint, type CcRow,
 } from './cc-view-painters';
 
@@ -376,5 +376,28 @@ describe('visitHero', () => {
     expect(arena.imgs.filter((i) => i.frame === 'puff')).toHaveLength(2);
     visitHero(s, hero({ id: 0, team: 0, x: 400 }), still, still);
     expect(s.sPuff).toBe(1);
+  });
+});
+
+describe('resetCcPaint', () => {
+  it('clears the tracker and every per-hero latch, leaving team and counter state alone', () => {
+    const { s } = makePaint({ statuses: [st(11, 200)] });
+    s.tick = 10;
+    visitHero(s, hero({ id: 3 }), () => 1, () => 1);
+    expect(s.tracker.state(3).kind).not.toBe('none');
+    s.ringBorn[3] = 7;
+    s.puffBorn[3] = 8;
+    s.wallPrev[3] = 1;
+    s.ringSeq[3] = 4;
+    s.crackSeq[3] = 5;
+    s.teamSeen[1] = 1;
+    resetCcPaint(s);
+    expect(s.tracker.state(3).kind).toBe('none');
+    expect(s.ringBorn.every((v) => v === -1e9)).toBe(true);
+    expect(s.puffBorn.every((v) => v === -1e9)).toBe(true);
+    expect(s.wallPrev.every((v) => v === 0)).toBe(true);
+    expect(s.ringSeq.every((v) => v === 0)).toBe(true);
+    expect(s.crackSeq.every((v) => v === 0)).toBe(true);
+    expect(s.teamSeen[1]).toBe(1);
   });
 });
