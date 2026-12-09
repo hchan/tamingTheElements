@@ -21,7 +21,7 @@ const SCRIPT: Record<string, readonly Command[]> = {
   A: [Cmd.right, Cmd.right, Cmd.right | Cmd.up, Cmd.right | Cmd.primary, Cmd.primary, 0],
   B: [Cmd.left, Cmd.left, Cmd.secondary, Cmd.left | Cmd.primary, 0, Cmd.down],
 };
-export const BATCHES_PER_SIDE = parseBatches(process.env['TTE_BATCHES']) ?? 20;
+const BATCHES_PER_SIDE = parseBatches(process.env['TTE_BATCHES']) ?? 20;
 const redact = (s: string): string => s.replace(/https?:\/\/\S+|wss?:\/\/\S+/g, '<url>');
 
 
@@ -63,7 +63,7 @@ const noteArrival = (id: string, t: string): void => {
   if (d?.ok === true && d.frame.t === 'batch') arrivals.set(id, [...(arrivals.get(id) ?? []), d.frame.seq]);
 };
 /** One line per socket: raw arrivals, seqs missing below the highest seen, and arrivals that came after a higher seq. */
-export function summariseArrivals(seqs: readonly number[]): string {
+function summariseArrivals(seqs: readonly number[]): string {
   const seen = new Set(seqs);
   const max = Math.max(0, ...seqs);
   const missing: number[] = [];
@@ -122,7 +122,7 @@ function linkOf(s: Side): LobbyLink {
 }
 
 /** --lobby and --lobby-join are stand-alone modes (only --trace may join them); at most one of them. */
-export type LobbyMode = 'lobby' | 'lobby-join';
+type LobbyMode = 'lobby' | 'lobby-join';
 export function lobbyModeOf(flags: readonly string[]): LobbyMode | undefined | 'bad' {
   const modes = (['lobby', 'lobby-join'] as const).filter((m) => flags.includes(`--${m}`));
   if (modes.length === 0) return undefined;

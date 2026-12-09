@@ -4,14 +4,14 @@ import { DAY_MS } from '../ci/time-units';
 
 export const DEFAULT_SALVAGE_DAYS = 14;
 
-export interface SalvageRef { ref: string; commitMs: number; subject: string }
+interface SalvageRef { ref: string; commitMs: number; subject: string }
 
 /** Pure: refs under refs/salvage/ whose commit is older than `days` days at `nowMs`. */
 export function selectExpired(refs: readonly SalvageRef[], nowMs: number, days: number): SalvageRef[] {
   return refs.filter((r) => r.ref.startsWith('refs/salvage/') && nowMs - r.commitMs > days * DAY_MS);
 }
 
-export function listSalvage(repo: string): SalvageRef[] {
+function listSalvage(repo: string): SalvageRef[] {
   const out = execFileSync('git', ['for-each-ref', '--format=%(refname)%09%(committerdate:unix)%09%(contents:subject)', 'refs/salvage/'], { cwd: repo, encoding: 'utf8' });
   return out.split('\n').filter(Boolean).map(parseSalvageLine);
 }
