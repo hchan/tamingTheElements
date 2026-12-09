@@ -154,7 +154,7 @@ describe('garrison screen in the DOM', () => {
     row(h, 'h0').click();
     btn(h, 'enterBattlegroundContainer')?.click();
     expect(h.alert).toHaveBeenCalledWith(
-      'You must select 3 heroes.  Only 1 has been selected so far',
+      'You must select 3 heroes. Only 1 hero selected so far.',
     );
     btn(h, 'enterPracticeContainer')?.click();
     expect(h.onMatch.mock.calls[0]?.[0].mode).toBe('practice');
