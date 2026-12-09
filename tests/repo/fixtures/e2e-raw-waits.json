@@ -309,7 +309,7 @@
     "poll": 0,
     "waitForFunction": 1,
     "waitForTimeout": 0,
-    "expects": 20
+    "expects": 14
   },
   "idle-motif.spec.ts": {
     "poll": 0,

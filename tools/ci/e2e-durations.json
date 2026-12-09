@@ -93,7 +93,7 @@
     "ice-shock-fx.spec.ts": { "sec": 8, "tests": 1, "srcTests": 1 },
     "idle-aura-menu.spec.ts": { "sec": 3, "tests": 2, "srcTests": 1 },
     "idle-aura-shots.spec.ts": { "sec": 33, "tests": 4, "srcTests": 1 },
-    "idle-aura.spec.ts": { "sec": 237, "tests": 12, "srcTests": 5 },
+    "idle-aura.spec.ts": { "sec": 237, "tests": 10, "srcTests": 3 },
     "idle-motif.spec.ts": { "sec": 28, "tests": 4, "srcTests": 4 },
     "key-bindings-top.spec.ts": { "sec": 1, "tests": 1, "srcTests": 1 },
     "keyboard.spec.ts": { "sec": 19, "tests": 16, "srcTests": 8 },
