@@ -38,5 +38,9 @@
  "bd_settings_air": {"approved": "splash_pause_air_72022_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
  "bd_settings_earth": {"approved": "splash_pause_earth_b_72033_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
  "bd_settings_fire": {"approved": "splash_pause_fire_72002_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
- "bd_settings_water": {"approved": "splash_pause_water_b_72014_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true}
+ "bd_settings_water": {"approved": "splash_pause_water_b_72014_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_credits_air": {"approved": "splash_credits_air_b_73023_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_credits_earth": {"approved": "splash_credits_earth_73031_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_credits_fire": {"approved": "splash_credits_fire_b_73003_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_credits_water": {"approved": "splash_credits_water_73012_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true}
 }
