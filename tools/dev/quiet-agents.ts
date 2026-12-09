@@ -32,7 +32,7 @@ export function parseArgs(argv: string[], env: Record<string, string | undefined
     else dir = a;
   }
   // Only plain decimals above zero (7 or 7.5); empty, 0, negative, hex, exponent fall back to 15.
-  const minutes = raw !== undefined && /^\d+(\.\d+)?$/.test(raw) && Number(raw) > 0 ? Number(raw) : 15;
+  const minutes = raw !== undefined && /^\d+(\.\d+)?$/.test(raw) && Number.isFinite(Number(raw)) && Number(raw) > 0 ? Number(raw) : 15;
   return { dir, minutes };
 }
 
