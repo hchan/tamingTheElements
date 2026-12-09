@@ -73,6 +73,7 @@ const TUNE_DIR = process.env['SHOT_DIR'] ?? '.scratch/terrain-tuning';
 const VEILS = [0, 0.32, 0.5];
 for (const [element, hero, stage] of CASES) {
   test(`border and veil tuning shots on the arcade ${element} stage`, async ({ page }, info) => {
+    test.setTimeout(180_000); // air takes 5 shots (border x2, veil x3); SwiftShader exceeds 60 s even alone on the PC
     const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByLabel('Your race').selectOption(hero);
