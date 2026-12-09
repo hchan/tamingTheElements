@@ -48,6 +48,13 @@ describe('win-quotes-locale', () => {
     expect(quoteText('win.Nobody.0')).toBe('');
   });
 
+  it('ignores inherited prototype keys for ids and locales', () => {
+    for (const k of ['constructor', '__proto__', 'toString']) expect(quoteText(k), k).toBe('');
+    expect(quoteText('x', 'toString')).toBe('');
+    expect(quoteText('loss.0', 'constructor')).toBe(quoteText('loss.0'));
+    expect(quoteText('loss.0', '__proto__')).toBe(quoteText('loss.0'));
+  });
+
   it('uses a registered locale and falls back per missing id', () => {
     QUOTE_LOCALES['xx'] = { 'loss.1': 'XX' };
     expect(quoteText('loss.1', 'xx')).toBe('XX');
