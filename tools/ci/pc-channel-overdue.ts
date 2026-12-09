@@ -10,8 +10,12 @@ const NIGHTLY_SINCE_HOUR = 22;
 
 export interface OverdueInput {
   nowMs: number;
+  /** Minutes since local midnight by the OS clock; defaults to the Date's own (Node ICU) hours. */
+  localMinutes?: number;
   /** Commit time (ms) of main HEAD, or undefined when unknown. */
   mainMovedMs?: number;
+  /** Commit times (ms) of recent main commits; the gate rule keys on the oldest one newer than the last gate record. */
+  mainCommitsMs?: readonly number[];
   runs: readonly PcRun[];
 }
 
@@ -26,11 +30,13 @@ export function overdueLines(i: OverdueInput): string[] {
   if (newest === 0 || i.nowMs - newest > SILENT_MS) {
     out.push(`pc-run OVERDUE: no PcRun record in ${String(SILENT_MS / 3_600_000)} h${newest ? ` (newest ${new Date(newest).toISOString()})` : ' (ledger empty)'}`);
   }
-  const m = minOfDay(now);
-  if (i.mainMovedMs !== undefined && i.nowMs - i.mainMovedMs > GATE_DUE_MS && m >= DAY_START_MIN && m <= DAY_END_MIN) {
-    const moved = i.mainMovedMs;
-    const covered = i.runs.some((r) => (r.kind === 'gate' || r.kind === 'gate-fast') && fin(r) >= moved);
-    if (!covered) out.push(`pc-run OVERDUE: gate, main moved ${String(Math.round((i.nowMs - moved) / 60_000))} min ago with no gate record since`);
+  const m = i.localMinutes ?? minOfDay(now);
+  const lastGate = i.runs.reduce((mx, r) => (r.kind === 'gate' || r.kind === 'gate-fast' ? Math.max(mx, fin(r) || 0) : mx), 0);
+  // Oldest commit not yet covered by a gate record: merges landing every few minutes must not hide a stale verdict.
+  const untested = (i.mainCommitsMs ?? []).filter((t) => t > lastGate);
+  const moved = untested.length > 0 ? Math.min(...untested) : i.mainMovedMs;
+  if (moved !== undefined && i.nowMs - moved > GATE_DUE_MS && m >= DAY_START_MIN && m <= DAY_END_MIN && lastGate < moved) {
+    out.push(`pc-run OVERDUE: gate, oldest untested main commit is ${String(Math.round((i.nowMs - moved) / 60_000))} min old with no gate record since`);
   }
   if (m >= NIGHTLY_BY_MIN) {
     const since = new Date(i.nowMs);

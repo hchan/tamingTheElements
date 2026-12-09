@@ -54,8 +54,8 @@ function btn(s: { el: HTMLElement }, i: number): HTMLButtonElement {
   return at(s.el.querySelectorAll<HTMLButtonElement>('.tsRow'), i);
 }
 
-function key(target: Element, k: string): void {
-  target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+function key(target: Element, k: string, repeat = false): void {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: k, repeat, bubbles: true, cancelable: true }));
 }
 
 describe('teamStack', () => {
@@ -131,6 +131,20 @@ describe('teamStack', () => {
     expect(s.el.querySelectorAll('.tsItem').length).toBe(1);
   });
 
+  it('sets the stats span title to its full text, also after an update', () => {
+    const stats = 'HP 100 / Speed 5 / a very long stats line that the CSS ellipsis would clip';
+    const { s } = make([{ state: 'mine', hero: { ...pax, stats }, id: 'a' }]);
+    const span = (): Element => {
+      const e = s.el.querySelector('.tsStats');
+      if (!e) throw new Error('missing .tsStats');
+      return e;
+    };
+    expect(span().textContent).toBe(stats);
+    expect(span().getAttribute('title')).toBe(stats);
+    s.update(props([{ state: 'mine', hero: { ...pax, stats: 'Other stats' }, id: 'a' }]));
+    expect(span().getAttribute('title')).toBe('Other stats');
+  });
+
   it('click calls onRowClick with the index; disabled rows do not', () => {
     const { s, onRowClick } = make([...rows3, { state: 'empty', hidden: true }]);
     btn(s, 1).click();
@@ -148,5 +162,13 @@ describe('teamStack', () => {
     key(btn(s, 1), 'Delete');
     key(btn(s, 2), 'Delete');
     expect(onRowRemove).toHaveBeenCalledTimes(2);
+  });
+
+  it('Delete auto-repeat on a focused mine row removes it only once', () => {
+    const { s, onRowRemove } = make(rows3);
+    key(btn(s, 0), 'Delete');
+    key(btn(s, 0), 'Delete', true);
+    key(btn(s, 0), 'Delete', true);
+    expect(onRowRemove).toHaveBeenCalledTimes(1);
   });
 });

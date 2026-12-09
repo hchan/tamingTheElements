@@ -10,10 +10,14 @@ describe('hyalia / zephra / abyssor cast fx', () => {
     expect(def(PULL_SPRITE)?.speed).toBe(PULL_SPEED);
     expect(def(PULL_SPRITE)?.hoverStopPx).toBe(PULL_REACH);
     expect(def(PULL_SPRITE)?.pullPx).toBe(PULL_DRAG);
-    expect(def(BELL_SPRITE)).toBeDefined();
+    expect(def(BELL_SPRITE)?.id).toBe('bell-pulse');
   });
   it('each is drawn while live and gone after its ticks', () => {
-    expect(bellPulse(0, 0, 0, false)?.rings.length).toBeGreaterThanOrEqual(0);
+    const first = bellPulse(0, 0, 0, false);
+    expect(first).toBeDefined();
+    expect(first?.rings).toEqual([]);
+    expect(first?.motes.length).toBe(10);
+    expect(bellPulse(0, 0, 0, true)?.rings.length).toBe(3);
     expect(bellPulse(0, 0, 10, false)?.rings.length).toBeGreaterThan(0);
     expect(bellPulse(0, 0, BELL_TICKS + 1, false)).toBeUndefined();
     expect(staticMote(0, 0, 0, 5, false)?.bolt.length).toBe(16);

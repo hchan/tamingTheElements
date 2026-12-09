@@ -16,7 +16,7 @@ export const ROLL_FLIGHT = ROLL_TICKS;
 const HURL_REACH = 70 + 160;
 const ROLL_REACH = 90 + 210;
 
-export interface RockHitFx {
+interface RockHitFx {
   /** Flying shards: centre, radius, tilt (rad) for a small angular chip. */
   readonly shards: readonly (Blob & { tilt: number })[];
   readonly dust: readonly Blob[];

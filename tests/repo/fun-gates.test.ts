@@ -34,6 +34,11 @@ describe('nightly fun gates (tools/ci/fun-gates.ts)', () => {
     expect(latencyMark(100, 0)).toBeNaN();
     expect(parseTeamSizes('1,2')).toEqual([1, 2]);
     expect(() => parseTeamSizes('4')).toThrow(/bad team size/);
+    expect(parseTeamSizes('2')).toEqual([2]);
+    expect(parseTeamSizes('1,3')).toEqual([1, 3]);
+    for (const bad of ['0x2', '1e0', '', ' 2', '2 ', '1,,2', '1,0x2']) {
+      expect(() => parseTeamSizes(bad), JSON.stringify(bad)).toThrow(/--team-sizes.*bad team size/);
+    }
     const ok = { metric: 'a', min: 0, max: 1, value: 0, ok: true };
     expect(gatesPass([{ teamSize: 1, results: [ok], msPerSimSecond: 1, latencyOk: true }])).toBe(true);
     expect(gatesPass([{ teamSize: 1, results: [ok], msPerSimSecond: 99, latencyOk: false }])).toBe(false);

@@ -1,12 +1,17 @@
 // New Arcade AI against the frozen previous one (tools/sim/arcade-ai-v1), same AI level on both sides, sides swapped on odd seeds.
 // Usage: pnpm ai:duel [--ai-level 1..5] [--seeds N] [--team-size 1|2] [--json]
-import { parseArgs } from 'node:util';
+import { DuelArgsError, USAGE, parseDuelArgs } from './ai-duel-args';
 import { RACES, runMatch } from './run-match';
 
-const { values } = parseArgs({ options: { 'ai-level': { type: 'string' }, seeds: { type: 'string' }, 'team-size': { type: 'string' }, json: { type: 'boolean' } } });
-const aiLevel = Number(values['ai-level'] ?? 4);
-const seeds = Number(values.seeds ?? 4);
-const teamSize = values['team-size'] === '2' ? 2 : 1;
+let parsed: ReturnType<typeof parseDuelArgs>;
+try {
+  parsed = parseDuelArgs(process.argv.slice(2));
+} catch (e) {
+  if (!(e instanceof DuelArgsError)) throw e;
+  console.error(`${e.message}\n${USAGE}`);
+  process.exit(2);
+}
+const { aiLevel, seeds, teamSize } = parsed;
 let newWins = 0;
 let oldWins = 0;
 let draws = 0;
@@ -30,4 +35,4 @@ for (const raceA of RACES) {
 }
 const newWinRate = Math.round((newWins * 1000) / (newWins + oldWins || 1)) / 10;
 const out = { aiLevel, teamSize, matches: n, newWins, oldWins, draws, newWinRate, avgSeconds: Math.round(ticks / n / 50) };
-console.log(values.json === true ? JSON.stringify(out) : `new AI vs old AI (level ${aiLevel}): ${newWins}-${oldWins} (draws ${draws}) of ${n}; new win rate of decided ${newWinRate}%; avg ${out.avgSeconds}s`);
+console.log(parsed.json ? JSON.stringify(out) : `new AI vs old AI (level ${aiLevel}): ${newWins}-${oldWins} (draws ${draws}) of ${n}; new win rate of decided ${newWinRate}%; avg ${out.avgSeconds}s`);

@@ -43,6 +43,9 @@ describe('parseArgs: more branches', () => {
     expect(() => P('run', '--workers', '0')).toThrow(UsageError);
     expect(() => P('run', '--workers', '-1')).toThrow(UsageError);
     expect(() => P('run', '--workers', 'abc')).toThrow(UsageError);
+    expect(() => P('run', '--workers', '2.5')).toThrow(UsageError);
+    expect(() => P('run', '--workers', '3abc')).toThrow(UsageError);
+    expect(P('run', '--workers', '2').workers).toBe(2);
     expect(() => P('run', '--workers')).toThrow(UsageError);
     expect(P('run', '--workers', '3').workers).toBe(3);
   });

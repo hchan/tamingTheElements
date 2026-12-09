@@ -1,4 +1,5 @@
 // usage: tsx trapstats.ts <seeds> <aiLevel> <out.json>
+import { parseIntArg } from '../cli-int.mts';
 import { writeFileSync } from 'node:fs';
 const R = new URL('../../../', import.meta.url).pathname; // repo root
 const rm = await import(R + 'tools/sim/run-match.ts');
@@ -11,8 +12,8 @@ const { step } = await import(R + 'src/core/sim/step.ts');
 const { SimEventKind } = await import(R + 'src/core/sim/events.ts');
 const { TRAP_BOMB_DEF, TRAP_SPIKE_DEF } = await import(R + 'src/core/sim/systems/arcade/hit.ts');
 
-const seeds = Number(process.argv[2] ?? 8);
-const aiLevel = Number(process.argv[3] ?? 3);
+const seeds = parseIntArg(process.argv[2], 'seeds', { min: 1, fallback: 8 });
+const aiLevel = parseIntArg(process.argv[3], 'aiLevel', { min: 1, max: 5, fallback: 3 });
 const RACES: string[] = rm.RACES;
 const KIND = ['', 'bomb', 'puddle', 'spike', 'gust'];
 const REASON = ['overlap', 'timeout', 'doused'];

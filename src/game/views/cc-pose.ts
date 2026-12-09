@@ -19,7 +19,7 @@ export const CC_ALPHA_MIN = 0.7;
 export const CC_DOWNED_ROT = 75;
 export const CC_DOWNED_OY = 10;
 
-export interface CcStyle {
+interface CcStyle {
   /** Multiplies the family amplitude. */
   readonly amp: number;
   /** Multiplies the wave periods. */

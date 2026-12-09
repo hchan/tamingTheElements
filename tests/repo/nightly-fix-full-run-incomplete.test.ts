@@ -39,3 +39,22 @@ describe('fullRunIncomplete', () => {
     expect(judge(run(1, { skipped: 1 }), null)).toBe('skipped tests rose from 0 to 1');
   });
 });
+
+/** Playwright JSON with `n` passing specs in each named file. */
+const files = (spec: Record<string, number>): unknown => ({
+  suites: Object.entries(spec).map(([file, n]) => ({ file, specs: Array.from({ length: n }, (_, i) => ({ title: `t${String(i)}`, tests: [{ status: 'expected' }] })) })),
+});
+const sub = (post: unknown, pre: unknown, subset: string[]): string => fullRunIncomplete(post, parseResults(post), pre, subset);
+
+describe('fullRunIncomplete with a file subset (important set)', () => {
+  const pre = files({ 'a.spec.ts': 3, 'b.spec.ts': 2, 'c.spec.ts': 5 });
+  it('an important-set run with fewer total specs than the full nightly is not incomplete', () => {
+    expect(sub(files({ 'a.spec.ts': 3, 'b.spec.ts': 2 }), pre, ['tests/e2e/a.spec.ts', 'tests/e2e/b.spec.ts'])).toBe('');
+  });
+  it('an important-set run missing one important file is incomplete', () => {
+    expect(sub(files({ 'a.spec.ts': 3 }), pre, ['tests/e2e/a.spec.ts', 'tests/e2e/b.spec.ts'])).toContain('2 covered files');
+  });
+  it('full mode (no subset) is unchanged: the smaller run is incomplete', () => {
+    expect(judge(files({ 'a.spec.ts': 3, 'b.spec.ts': 2 }), pre)).toContain('5 specs ran, the pre-fix nightly had 10');
+  });
+});

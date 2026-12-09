@@ -25,7 +25,7 @@ describe('ability aura view probe', () => {
     const t = setup({ 0: [StatusId.rockArmour] });
     expect(abilityFxState(t.arena.scene)).toBeUndefined();
     t.mount();
-    expect(abilityFxState(t.arena.scene)).toBeDefined();
+    expect(abilityFxState(t.arena.scene)).toEqual(expect.objectContaining({ auras: expect.any(Array) as unknown }));
     t.frame();
     expect(abilityFxState(t.arena.scene)?.auras).toHaveLength(1);
     t.arena.events.emit('shutdown');

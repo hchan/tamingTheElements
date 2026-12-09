@@ -2,10 +2,11 @@ import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { CHIP_RECTS_KEY, type HudRect } from '../hud/arcade-hud';
 import type { Particle } from './weather-fx';
+import { hex } from './color-css';
 import type { WeatherParts } from './weather-paint';
 import {
   BADGE_SHIFT, BADGE_X, BADGE_Y, BAR_H, CHARGE_BAR_W, GLYPH, NOTCHES,
-  createHudBoxes, createWeatherPaint, glyph, hex, layoutSkyBadge, paintBadge, paintCharge, paintParticle, plate,
+  createHudBoxes, createWeatherPaint, glyph, layoutSkyBadge, paintBadge, paintCharge, paintParticle, plate,
 } from './weather-paint';
 
 /** A Graphics that records the name of every draw call (all setters chain). */
@@ -19,6 +20,9 @@ function recorder(): { g: Phaser.GameObjects.Graphics; calls: string[] } {
   });
   return { g: g as Phaser.GameObjects.Graphics, calls };
 }
+
+/** The one Scene cast: tests pass minimal stubs where a Phaser.Scene is typed. */
+const asScene = (stub: object): Phaser.Scene => stub as unknown as Phaser.Scene;
 
 const count = (calls: string[], name: string): number => calls.filter((c) => c.startsWith(`${name}:`)).length;
 
@@ -84,7 +88,7 @@ describe('weather paint helpers', () => {
 
   it('createHudBoxes publishes the shown boxes in slot 2 and reads the status chips back', () => {
     const store = new Map<string, unknown>();
-    const hud = { registry: { get: (k: string) => store.get(k), set: (k: string, v: unknown) => void store.set(k, v) } } as unknown as Phaser.Scene;
+    const hud = asScene({ registry: { get: (k: string) => store.get(k), set: (k: string, v: unknown) => void store.set(k, v) } });
     const { chipBox, badgeBox, statusChips, publish } = createHudBoxes(hud);
     publish(true, false, 20);
     const all = store.get(CHIP_RECTS_KEY) as HudRect[][];
@@ -119,16 +123,16 @@ function stub(): Record<string, unknown> {
 }
 
 describe('createWeatherPaint view object', () => {
-  const make = (): { v: ReturnType<typeof createWeatherPaint>; p: WeatherParts; wp: { set: ReturnType<typeof vi.fn> } } => {
+  const make = (): { v: ReturnType<typeof createWeatherPaint>; p: WeatherParts; wp: { set: ReturnType<typeof vi.fn>; setWindow: ReturnType<typeof vi.fn> } } => {
     const store = new Map<string, unknown>();
-    const hud = { registry: { get: (k: string) => store.get(k), set: (k: string, x: unknown) => void store.set(k, x) } } as unknown as Phaser.Scene;
-    const wp = { set: vi.fn(), setFade: vi.fn(), setFrozen: vi.fn() };
+    const hud = asScene({ registry: { get: (k: string) => store.get(k), set: (k: string, x: unknown) => void store.set(k, x) } });
+    const wp = { set: vi.fn(), setWindow: vi.fn(), setFade: vi.fn(), setFrozen: vi.fn() };
     const parts = Object.fromEntries(['sky', 'fall', 'badge', 'label', 'call', 'bar', 'chip', 'sbadge', 'slabel'].map((k) => {
       const o = stub();
       o.self = o;
       return [k, o];
     })) as unknown as WeatherParts;
-    const v = createWeatherPaint({} as Phaser.Scene, hud, wp as never, () => undefined, { reduced: false, highContrast: false });
+    const v = createWeatherPaint(asScene({ cameras: { main: { worldView: { x: 700, width: 640 } } } }), hud, wp as never, () => undefined, { reduced: false, highContrast: false });
     return { v, p: parts, wp };
   };
 
@@ -145,6 +149,13 @@ describe('createWeatherPaint view object', () => {
     expect(v.drawn.chargeFill).toBeLessThan(CHARGE_BAR_W);
   });
 
+  it('hands the arena camera window to the textured particles (they follow the pan camera)', () => {
+    const { v, p, wp } = make();
+    v.drawWeather(p, 2, 10, 150, 0, 0);
+    expect(wp.set.mock.calls[0]?.[3]).toEqual({ scrollX: 700, viewW: 640 });
+    expect(wp.setWindow).toHaveBeenCalledWith({ scrollX: 700, viewW: 640 });
+  });
+
   it('drawBadge records the label, fill and box; drawWeather sets the kind, tint and particles', () => {
     const { v, p, wp } = make();
     v.drawWeather(p, 2, 10, 150, 0, 0);
@@ -153,7 +164,7 @@ describe('createWeatherPaint view object', () => {
     expect(v.drawn.tint).toBeGreaterThan(0);
     expect(v.drawn.particles).toBeGreaterThan(0);
     expect(v.badgeBox.w).toBeGreaterThan(0);
-    expect(wp.set).toHaveBeenCalledWith(2, false, expect.any(Number));
+    expect(wp.set).toHaveBeenCalledWith(2, false, expect.any(Number), { scrollX: 700, viewW: 640 });
   });
 
   it('reduced motion draws no particles, and drawCall hides a finished line', () => {

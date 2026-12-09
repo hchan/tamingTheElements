@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { claudeArgs } from '../../tools/ci/nightly-fix-logic';
 import {
-  buildRedmainPrompt, dryRunLines, EMPTY_REDMAIN, failKind, FIX_WT, fixBranch, fixSubject, inFixerWindow, isAutomationSubject, nextStep, parseRedmainStatus,
+  buildRedmainPrompt, dryRunLines, EMPTY_REDMAIN, failKind, FIX_WT, fixBranch, fixSubject, inFixerWindow, isAutomationSubject, isTestFile, nextStep, passOutcome, parseRedmainStatus,
   probeArgv, redmainClaudeArgv, redmainForbidden, roundVerdict, spendStop, splitFailures, weakensTests, type RedmainStatus,
 } from '../../tools/ci/redmain-fix-logic';
 
@@ -11,7 +11,16 @@ const RED = 'd'.repeat(40);
 
 describe('redmain-fix-logic', () => {
   it('fixer window is 07:00-22:00', () => {
-    expect([at(6, 59), at(7), at(21, 59), at(22), at(23, 30)].map(inFixerWindow)).toEqual([false, true, true, false, false]);
+    expect([at(6, 59), at(7), at(21, 59), at(22), at(23, 30)].map((d) => inFixerWindow(d))).toEqual([false, true, true, false, false]);
+  });
+  it('injected OS local minutes win over the Date hours', () => {
+    expect(inFixerWindow(at(6, 59), 7 * 60)).toBe(true);
+    expect(inFixerWindow(at(7), 6 * 60 + 59)).toBe(false);
+    expect(inFixerWindow(at(21, 59), 22 * 60)).toBe(false);
+    const rm = { ...EMPTY_REDMAIN };
+    const base = { enabled: true, pc: { state: 'red', sha: T, firstRedSha: RED, failed: [] as string[] }, rm, landedInTested: false } as const;
+    expect(nextStep({ ...base, now: at(12), localMinutes: 6 * 60 }).kind).toBe('outside-window');
+    expect(nextStep({ ...base, now: at(6), localMinutes: 12 * 60 }).kind).not.toBe('outside-window');
   });
   it('redmainForbidden allows src/ (not core) and tests/e2e only', () => {
     const ok = ['src/ui/a.ts', 'src/game/a.test.ts', 'src/ui/a.dom.test.ts', 'tests/e2e/a.spec.ts'];
@@ -122,5 +131,13 @@ describe('redmain-fix-logic', () => {
     expect(out).toContain('integrateMain');
     expect(out).toContain('<prompt>');
     expect(out).toContain('--no-session-persistence');
+  });
+  it('passOutcome maps the pc state to an outcome', () => {
+    expect(passOutcome('pass', 'r')).toEqual({ outcome: 'green', cannotAct: false });
+    expect(passOutcome('red', 'r')).toEqual({ outcome: 'cannot-act:r', cannotAct: true });
+    for (const st of [null, undefined, 'running']) expect(passOutcome(st, 'r')).toEqual({ outcome: 'waiting:r', cannotAct: false });
+  });
+  it('isTestFile matches test/spec files and tests/e2e', () => {
+    expect(['a.test.ts', 'b.spec.ts', 'tests/e2e/x.ts', 'src/a.ts'].map(isTestFile)).toEqual([true, true, true, false]);
   });
 });

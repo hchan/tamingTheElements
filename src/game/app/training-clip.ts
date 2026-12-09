@@ -4,7 +4,7 @@ import type { DummyMode } from './training-dummy';
 import { applyClipSlotAction, effectiveDummyMode, EMPTY_CLIP_SLOT, type ClipSlot } from './training-panel-model';
 import type { ClipRequest } from './training-panel-view';
 
-export interface ClipControllerHost {
+interface ClipControllerHost {
   /** Shows the slot in the panel. */
   readonly showSlot: (slot: ClipSlot) => void;
   /** The mode the panel has chosen (before the no-clip fallback). */
@@ -13,7 +13,7 @@ export interface ClipControllerHost {
   readonly session: () => { setClip(c: readonly Command[]): void; setMode(m: DummyMode): void } | undefined;
 }
 
-export interface ClipController {
+interface ClipController {
   request(req: ClipRequest): void;
   /** One command per sim tick of the practice player; a no-op unless recording; stops when the clip is full. */
   sample(cmd: Command): void;

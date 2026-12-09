@@ -3,6 +3,8 @@ import {
   METER_BAR,
   TAG_COOLDOWN_TICKS,
   TRAP_COOLDOWN_TICKS,
+  TRAP_DESCRIPTIONS,
+  TRAP_NAMES,
   WEATHER_ELEMENTS,
   WEATHER_TICKS,
   computeDamage,
@@ -18,6 +20,7 @@ import {
   WEATHER_COOLDOWN_TICKS,
   WEATHER_PM,
 } from '@core/lazy-index';
+import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { COMMON_EFFECT, elementalEffect, secs } from '../../game/platform/ability-text';
 import type { Bindings, GameAction } from '../../game/platform/input/bindings';
 import { codeLabel } from '../../game/platform/input/bindings';
@@ -27,7 +30,7 @@ import { elementalShown } from '../../game/platform/cleanse-info';
 /** The four wheel elements, clockwise from the top (the order is only the layout; the arrows come from BEATS). */
 export const WHEEL_ORDER: readonly Element[] = ['fire', 'air', 'earth', 'water'];
 
-export interface WheelArrow {
+interface WheelArrow {
   readonly from: Element;
   readonly to: Element;
   /** Damage multiplier of `from` hitting `to`, from the sim's own damage function. */
@@ -66,7 +69,27 @@ export interface AbilityCard {
   readonly effect: string;
   /** Icon key (see guide-icons). */
   readonly icon: string;
+  /** Per-element variants of the ability (the Trap card lists what each element plants). */
+  readonly variants?: readonly AbilityVariant[];
 }
+
+export interface AbilityVariant {
+  readonly element: Element;
+  readonly name: string;
+  readonly effect: string;
+}
+
+/** What each element plants with Trap, in element order (fire, water, earth, air: the `TrapKind` order), from the data tables. */
+export function trapVariants(): readonly AbilityVariant[] {
+  const out: AbilityVariant[] = [];
+  TRAP_ELEMENTS.forEach((element, i) => {
+    out.push({ element, name: TRAP_NAMES[i + 1] ?? '', effect: TRAP_DESCRIPTIONS[i + 1] ?? '' });
+  });
+  return out;
+}
+
+/** Element of `TrapKind` 1..4. */
+const TRAP_ELEMENTS: readonly Element[] = STAGE_ELEMENT_LIST;
 
 const keyOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' / ') || 'unbound';
 
@@ -112,6 +135,7 @@ export function commonAbilities(b: Bindings): readonly AbilityCard[] {
       cooldown: secs(TRAP_COOLDOWN_TICKS),
       effect: COMMON_EFFECT.trap,
       icon: 'trap',
+      variants: trapVariants(),
     },
     {
       id: 'cleanse',
@@ -167,7 +191,7 @@ export function elementalAbilities(b: Bindings): readonly (AbilityCard & { reado
   });
 }
 
-export interface WeatherCard {
+interface WeatherCard {
   readonly id: string;
   readonly name: string;
   readonly caster: Element;

@@ -5,13 +5,9 @@ import type { SaveStore } from '../../game/platform/storage/save-store';
 import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { settingsScreen } from './settings';
 import type { Screen } from './screen';
+import { flush } from './settings-kit';
 
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-};
-
-function fakeStore(imports: SaveV2[]): SaveStore {
-  const base = newEmptyState();
+function fakeStore(imports: SaveV2[], base: SaveV2 = newEmptyState()): SaveStore {
   return {
     load: () => Promise.resolve({ ok: true as const, value: base }),
     save: (s) => Promise.resolve({ ok: true as const, value: s }),
@@ -45,18 +41,24 @@ afterEach(() => {
   document.documentElement.removeAttribute('style');
 });
 
-async function pickFile(confirm: boolean, text: string): Promise<{ status: string; imports: SaveV2[] }> {
+async function pickFile(
+  confirm: boolean,
+  text: string,
+  base?: SaveV2,
+): Promise<{ status: string; imports: SaveV2[]; store: SaveStore }> {
   const imports: SaveV2[] = [];
+  const store = fakeStore(imports, base);
   vi.stubGlobal('confirm', () => confirm);
-  screen = settingsScreen(fakeStore(imports));
+  screen = settingsScreen(store);
   screen.mount(root);
   await flush();
   const input = root.querySelector<HTMLInputElement>('input[type=file]');
+  root.querySelector<HTMLElement>('.settingsTransfer button:nth-of-type(2)')?.focus();
   if (!input) throw new Error('no file input');
   Object.defineProperty(input, 'files', { value: [{ text: () => Promise.resolve(text) }], configurable: true });
   input.dispatchEvent(new Event('change', { bubbles: true }));
   await flush();
-  return { status: root.querySelector('.settingsTransfer [role=status]')?.textContent ?? '', imports };
+  return { status: root.querySelector('.settingsTransfer [role=status]')?.textContent ?? '', imports, store };
 }
 
 describe('settings import status (DOM)', () => {
@@ -66,9 +68,33 @@ describe('settings import status (DOM)', () => {
     expect(r.status).toBe('Save imported.');
   });
 
+  it('keeps keyboard focus on the heading after the form re-renders', async () => {
+    await pickFile(true, envelope());
+    const heading = root.querySelector('h1');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(heading);
+  });
+
   it('declined overwrite shows "Import cancelled." and persists nothing', async () => {
     const r = await pickFile(false, envelope());
     expect(r.imports).toHaveLength(0);
     expect(r.status).toBe('Import cancelled.');
+  });
+
+  it('a save with an unknown character shows "The save file is invalid" and leaves the chapter unchanged', async () => {
+    const current: SaveV2 = { ...newEmptyState(), chapter: 3 };
+    const bad: SaveV2 = {
+      ...newEmptyState(),
+      chapter: 5,
+      garrison: [{ id: 'g1', experience: 0, characterName: 'Not A Real Hero' }],
+    };
+    const text = JSON.stringify({ format: 'tte-save', schemaVersion: 2, savedAt: 1, data: bad });
+    const r = await pickFile(true, text, current);
+    const status = root.querySelector('.settingsTransfer .settingsStatus')?.textContent ?? '';
+    expect(status).toContain('The save file is invalid');
+    expect(status).toContain('unknown character');
+    expect(r.imports).toHaveLength(0);
+    const loaded = await r.store.load();
+    expect(loaded.ok && loaded.value.chapter).toBe(3);
   });
 });

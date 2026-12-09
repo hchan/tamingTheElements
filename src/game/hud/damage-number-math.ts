@@ -116,7 +116,7 @@ export function projectToHud(x: number, y: number, from: HudRect, to: HudRect, o
 export const NUMBER_MARGIN = 16;
 /** Lowest y of the top HUD band (bars, chips, pips; the combo only on touch screens, where it keeps its top slot) and highest y of the action bar a number may use. */
 export const NUMBER_TOP = 120;
-export const NUMBER_BOTTOM = 632;
+const NUMBER_BOTTOM = 632;
 /** A number slides sideways at most this far to clear a rect; further, it drops under the rect. */
 export const NUMBER_MAX_SLIDE = 120;
 

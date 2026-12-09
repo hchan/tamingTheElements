@@ -131,14 +131,10 @@
   .firstRunHint {
     top: auto;
     bottom: 16%;
-    font-size: 11px;
+    font-size: 14px;
+    line-height: 1.25;
     padding: 0.3em 0.7em;
   }
-}
-
-
-#rotateOverlay:not([hidden]) ~ .firstRunHint {
-  display: none;
 }
 
 /* Replay viewer input display: the last commands of both fighters, in the bottom corners, above the control bar (the top is the HUD). */

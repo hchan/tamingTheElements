@@ -21,7 +21,7 @@ export interface PrivateStep extends LobbyStep {
 export function privateStep(s: LobbyState, e: PrivateEvent, cfg: LobbyConfig): PrivateStep {
   if (e.t === 'create') {
     if (s.mismatch || !s.connected || !s.supported || s.hosted || s.opening || s.joining) return { state: s, send: [], badCode: false };
-    return { state: { ...s, opening: true, expired: false, issue: undefined }, send: [Uint8Array.of(ROOM_CREATE_TYPE)], badCode: false };
+    return { state: { ...s, opening: true, openingPrivate: true, expired: false, issue: undefined }, send: [Uint8Array.of(ROOM_CREATE_TYPE)], badCode: false };
   }
   const code = cleanRoomCode(e.text);
   if (!code) return { state: s, send: [], badCode: true };

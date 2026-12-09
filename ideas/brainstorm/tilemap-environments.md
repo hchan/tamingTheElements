@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-11
+priority: medium
 ---
 
 Status (2026-11-27 triage): procedural tile floor shipped; remaining: patch autotile borders, lower-contrast air stage, decoration variety, gameplay tiles, Lighting and Noise backgrounds.
@@ -22,3 +23,5 @@ Status (2026-11-29, decoration variety): shipped on this branch (view only): pur
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: patch autotile borders, lower-contrast air stage, gameplay tiles, Lighting and Noise backgrounds.
+
+Status (2026-12-01, decoration art): paintDecorAtlas now draws a per-kind natural prop for each of the 24 cells (embers/cracked char/charwood, wet stones/reeds/driftwood, rock/grass/roots/moss, feathers/wisps/dust) with shade, body, light and accent inks, clipped to the tile, integer-hash jitter; view only (terrain-tiles.ts), no src/core. Tested by a recording-ctx atlas test (branch tilemap-environments). Still open: gameplay tiles, Lighting and Noise backgrounds.

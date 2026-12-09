@@ -123,7 +123,7 @@ Details:
 - **Result submission.** Both clients send RESULT after the sim reports the end. Agreement (same `winner`, `ticks`, `finalHash`) gives RESULT_ACK `0`;
   a disagreement gives `2`, and the server stores neither as a win. A hash divergence found by the relay arrives as an **unsolicited** RESULT_ACK `2` with the real `matchId` and no preceding RESULT; a RESULT whose peer is gone or swept also gets RESULT_ACK `2`. The client treats every RESULT_ACK of the current match alike: it stops the RESULT retry, leaves the in-match state and emits it, so the app reads `status 2` as the end of the match. The server does no simulation; a replay upload for verification with
   `tools/replay-verify.ts` logic (`parseReplay` + `playReplay`, hash per 50 ticks plus `finalHash`) is a later option [fact for the verifier, design for the upload].
-- **Room code.** 6 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no 0, O, 1, I) [fact: `rooms.ts` `CODE_ALPHABET`, `CODE_LENGTH`]. Room life 10 min
+- **Room code.** 6 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no 0, O, 1, I) [fact: `rooms-rules.ts` `CODE_ALPHABET`, `CODE_LENGTH`]. Room life 10 min
   [fact: `ROOM_TTL_MS`], a room holds host and one guest, at most 2000 rooms [fact: `MAX_ROOMS`; the hosted backend sets its own cap, estimate]. The relay core keeps its own copy of these rules (`src/core/relay/rooms-rules.ts`, held equal to the browser client's copy in `src/game/net/relay.ts` by `tests/repo/room-code-rules-drift.test.ts`).
 - **MATCH_START** fixes everything both sides must agree on: the shared `seed`, slot (0 = host/first joiner = side 0), `inputDelay` (2 by default, adaptive
   up to 4 in the session [fact]) and `batchEvery`. Rosters still go through SETUP (the existing handshake, `MatchSetup` equality check [fact]) before tick 0.
@@ -183,10 +183,10 @@ Client codec: `src/game/net/ws/rematch-protocol.ts`; wiring: `RematchWire` in `s
 | `0x0002` | too-big | Over the frame's max (CHAT: over 124 bytes or `n` over 120). Close. |
 | `0x0003` | version-mismatch | Protocol version differs; `detail` = server version. "Reload to update", no retry. |
 | `0x0004` | ticket-invalid | Ticket unknown, used or older than 60 s. **HTTP only** (for example a 401 from `/ticket` or `/session`); never sent in answer to a handshake (a denied connect shows the browser only 1006). The client's rule is the retry-once above. |
-| `0x0005` | busy | Already queued or in a room (as `rooms.ts` `busy` [fact]), or the queue is full (cap 2000 [choice]). The client emits an `error` event and the link stays up. |
+| `0x0005` | busy | Already queued or in a room (as `constants.ts` `busy` [fact]), or the queue is full (cap 2000 [choice]). The client emits an `error` event and the link stays up. |
 | `0x0006` | no-room | Code unknown or expired. |
 | `0x0007` | full | Room already has two players. |
-| `0x0008` | full-house | Server at its room cap (`full-house` in `rooms.ts` [fact]). Retry later. |
+| `0x0008` | full-house | Server at its room cap (`fullHouse` in `constants.ts` [fact]). Retry later. |
 | `0x0009` | rate-limited | Too many connects or frames; `retryAfterSec` set. Tagged (`detail` `0x70xx`): too many chat lines, no close. |
 | `0x000A` | sim-mismatch | The two clients run different `SIM_VERSION`. |
 | `0x000B` | resting | **Kill switch.** The game's online service is switched off ("the game is resting"). `retryAfterSec` is when to look again (0 = unknown, use 1 hour). The client shows a friendly message, hides Quick match and Rooms until then, and never retries sooner. At connect time it is announced **only** as HTTP 503 from `/session` and `/ticket` (so no socket is opened), never as a handshake answer. As a frame it appears only if the switch flips while connected (the server then closes after the current match ends or after 60 s [choice]; the host may override the 60 s with an immediate cut, which is not a wire change). On that frame the client stops and does not reconnect. |

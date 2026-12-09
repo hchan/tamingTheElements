@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-14
+priority: medium
 ---
 
 # Idle animation and element auras for every hero
@@ -47,3 +48,7 @@ IA8 flame tongues were already on main. IA9 earth halo ported onto main: `src/ga
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: per-hero idle motion beyond the element aura (needs rigs) and the owner look review of earth and water.
+
+## Progress (2026-12-01, idle-element-auras fire slice)
+
+Fire slice re-verified, no code change needed: `idle-aura.ts` already draws the fire aura (flame tongues, embers, ash, smoke), reduced motion holds still (`idle-aura.test.ts`), and `tests/e2e/idle-aura-shots.spec.ts` screenshots a standing fire hero (passed on the PC). OPEN: other elements' look review and per-hero idle motion (needs rigs).

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
-import { trainingPanel } from './training-panel-view';
+import { clipRowsFor, trainingPanel } from './training-panel-view';
 
 const btn = (root: HTMLElement, id: string): HTMLButtonElement => {
   const b = root.querySelector<HTMLButtonElement>(`[data-row=${id}]`);
@@ -48,6 +48,17 @@ describe('trainingPanel', () => {
     expect(onReset).toHaveBeenCalledOnce();
     expect(onChange).not.toHaveBeenCalled();
     expect(p.state()).toBe(DEFAULT_TRAINING_PANEL);
+  });
+  it('keyboard reset shortcut calls onReset once and keeps focus on the Reset row', async () => {
+    const { p, onChange, onReset } = make();
+    document.body.append(p.root);
+    btn(p.root, 'reset').focus();
+    p.dispatch({ type: 'reset' });
+    await Promise.resolve();
+    expect(onReset).toHaveBeenCalledOnce();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(btn(p.root, 'reset'));
+    p.root.remove();
   });
   it('shows the combo readout line', () => {
     const { p } = make();
@@ -98,5 +109,37 @@ describe('trainingPanel', () => {
   it('shows no banned player words', () => {
     const { p } = make();
     expect(p.root.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+
+  it('one ghost row is disabled with no replays and walks Off, P1, P2 of each replay by click', () => {
+    const { p, onChange } = make();
+    expect(btn(p.root, 'ghost').disabled).toBe(true);
+    expect(p.root.querySelector('[data-row=ghostReplay]')).toBeNull();
+    p.dispatch({ type: 'setGhostReplays', replays: [{ id: 5, savedAt: 0 }, { id: 4, savedAt: 0 }] });
+    onChange.mockClear();
+    expect(btn(p.root, 'ghost').textContent).toBe('Ghost: Off');
+    btn(p.root, 'ghost').click();
+    expect(btn(p.root, 'ghost').textContent).toBe('Ghost: Newest (1970‑01‑01) P1');
+    btn(p.root, 'ghost').click();
+    btn(p.root, 'ghost').click();
+    expect(p.state()).toMatchObject({ ghostReplayId: 4, ghost: 'p1' });
+    expect(btn(p.root, 'ghost').textContent).toBe('Ghost: Replay 2 of 2 (1970‑01‑01) P1');
+    expect(onChange).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('clipRowsFor', () => {
+  it('returns no rows without a request callback', () => {
+    expect(clipRowsFor({ phase: 'empty' })).toEqual([]);
+  });
+
+  it('a ready clip with a request gives a status line plus Record and Clear buttons', () => {
+    const request = vi.fn();
+    const rows = clipRowsFor({ phase: 'ready', ticks: 50 }, request);
+    expect(rows.map((r) => r.dataset.row)).toEqual(['clipStatus', 'clipRecord', 'clipClear']);
+    expect(rows[0]?.textContent).toBe('Dummy clip: 50f (1.0s)');
+    rows[1]?.click();
+    rows[2]?.click();
+    expect(request.mock.calls).toEqual([['record'], ['clear']]);
   });
 });

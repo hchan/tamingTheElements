@@ -9,6 +9,11 @@ describe('turnFlipScale', () => {
     expect(turnFlipScale(TURN_FLIP_MS)).toBe(1);
     expect(turnFlipScale(TURN_FLIP_MS + 500)).toBe(1);
   });
+  it('is 1 for a non-finite age', () => {
+    expect(turnFlipScale(Number.NaN)).toBe(1);
+    expect(turnFlipScale(Infinity)).toBe(1);
+    expect(turnFlipScale(-Infinity)).toBe(1);
+  });
   it('never goes below the minimum', () => {
     for (let t = 0; t <= TURN_FLIP_MS; t++) expect(turnFlipScale(t)).toBeGreaterThanOrEqual(TURN_FLIP_MIN - 1e-9);
   });

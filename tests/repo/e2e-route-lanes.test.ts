@@ -36,4 +36,14 @@ describe('e2e-route-lanes', () => {
     expect(pickLane(P('run'), () => 151)).toBe('full');
     expect(pickLane(P('run'), () => undefined)).toBe('full');
   });
+
+  it('pickLane: a grep-filtered one-spec run counted at 3 is short', () => {
+    expect(pickLane(P('run', 'tests/e2e/status-fx.spec.ts', '-g', 'veiled Echo'), () => 3)).toBe('short');
+  });
+
+  it('pickLane: a failing counter with one spec file falls back to short, none or many to full', () => {
+    expect(pickLane(P('run', 'tests/e2e/status-fx.spec.ts', '-g', 'veiled Echo'), () => undefined)).toBe('short');
+    expect(pickLane(P('run'), () => undefined)).toBe('full');
+    expect(pickLane(P('run', '--repeat-each', '50', 'a.spec.ts'), () => undefined)).toBe('full');
+  });
 });

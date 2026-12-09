@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-22
+priority: medium
 ---
 
 # Efficiency review 2026-11-22 (dev loop, dry run)
@@ -313,3 +314,5 @@ This continues [test-pyramid-shift-e2e-down](../brainstorm/test-pyramid-shift-e2
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: ideas in this review not yet built or recorded as done (see its numbered sections and Progress lines).
+
+**Item 11 bake-rig result (bake-rig-test-sleeps, 2026-12-01):** no fixed sleeps or polls exist in tests/repo/bake-rig-*.test.ts. Six of seven files run in under 300 ms. All the time (44-54 s) is one test, "the shipped rigs are up to date", which runs `runBake({check:true})`, a real CPU bake of all shipped rigs (18 MB under imgWorkArea/rigs). Cutting it needs a faster renderer (tools/assets/bake-rig.ts, pack-sheets, png-lite) or a per-rig content-hash cache; both are outside the test files. Follow-up: bake-rig-check-cache.

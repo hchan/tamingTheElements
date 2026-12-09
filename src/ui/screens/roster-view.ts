@@ -1,12 +1,12 @@
-import { getCharacter, type CharacterId } from '@core/index';
+import type { CharacterId } from '@core/index';
 import { el } from '../dom';
-import { abilitiesSpeech, abilityChips } from './hero-abilities';
 import { heroGrid, heroPanel, type HeroPanel } from './hero-panel';
 import * as model from './pick-model';
 import { create as createInput, type PickInputHandlers } from './pick-input';
 import { heroLife, raceLabel, shortName } from './roster-hero-info';
+import { renderTiles, sideNameOf, stackRows, tagRows, VS_CURSORS_CLASS, VS_FLAGS_CLASS } from './roster-render';
 import { nextCursor } from './roster-cursor';
-import { teamStack, type StackRow, type TeamStack, type TeamStackProps } from './team-stack';
+import { teamStack, type TeamStack, type TeamStackProps } from './team-stack';
 
 /**
  * Glue of the MvC-style hero picker (Versus; the tour joins it later): the hero grid, the numbered team stacks, the hero panel,
@@ -73,7 +73,7 @@ const field = (c: Ctx, n: string): HTMLSelectElement | undefined => c.o.fields()
 const isLocal = (c: Ctx): boolean => field(c, 'mode')?.value === 'local';
 /** Names of the side's enabled selects: the team size. */
 const openOf = (c: Ctx, s: SideIx): string[] => c.o.sides[s].filter((n) => field(c, n) && !field(c, n)?.disabled);
-const sideName = (c: Ctx, s: SideIx): string => (isLocal(c) ? `Player ${String(s + 1)}` : s === 0 ? 'You' : 'The computer');
+const sideName = (c: Ctx, s: SideIx): string => sideNameOf(isLocal(c), s);
 const announce = (c: Ctx, msg: string): void => {
   c.live.textContent = msg;
 };
@@ -106,31 +106,6 @@ function writeBack(c: Ctx): void {
   c.o.changed();
 }
 
-function stackRows(c: Ctx, s: SideIx): StackRow[] {
-  const team = c.teams[s];
-  const size = Math.max(1, team.slots.length);
-  const target = team.ready || c.aim !== s ? -1 : team.slots.findIndex((x) => x === null || !x.mine);
-  return c.o.sides[s].map((name, i): StackRow => {
-    const id = c.o.rowId?.(name) ?? `roster-${name}`;
-    const slot = team.slots[i];
-    if (i >= team.slots.length) return { state: 'empty', id, hidden: true };
-    if (!slot) return { state: 'empty', id, pressed: i === target };
-    const hero = slot.hero as CharacterId;
-    return {
-      state: slot.mine ? 'mine' : 'suggested',
-      id,
-      pressed: i === target,
-      hero: {
-        id: hero,
-        name: shortName(hero),
-        stats: `HP ${String(heroLife(hero, size))} · Spd ${String(getCharacter(hero).speed)}`,
-        abilities: abilityChips(hero).map((a) => ({ mark: a.mark, title: `${a.name} (${a.kind})` })),
-        abilitiesTitle: abilitiesSpeech(hero),
-      },
-    };
-  });
-}
-
 function stackProps(c: Ctx, s: SideIx): TeamStackProps {
   const local = isLocal(c);
   return {
@@ -148,53 +123,12 @@ function stackProps(c: Ctx, s: SideIx): TeamStackProps {
   };
 }
 
-/** The tiles carry a chip per slot a hero fills ("P1 1", "AI 2": text, never colour alone) and each cursor. */
-function renderTiles(c: Ctx): void {
-  const local = isLocal(c);
-  c.tiles.forEach((t, i) => {
-    const id = c.order[i] as string;
-    const flags = t.querySelector<HTMLElement>('.vsFlags');
-    let any = false;
-    const flagged = [false, false];
-    if (flags) {
-      flags.textContent = '';
-      for (const s of SIDES) {
-        c.teams[s].slots.forEach((slot, k) => {
-          if (!slot?.mine || slot.hero !== id) return;
-          const chip = el('span', `vsChip ${s === 0 ? 'vsP1' : 'vsP2'}`);
-          const word = s === 0 ? (local ? 'P1' : 'You') : local ? 'P2' : 'AI';
-          const vis = el('span', undefined, `${word} ${String(k + 1)}`);
-          vis.setAttribute('aria-hidden', 'true');
-          chip.append(vis, el('span', 'srOnly', `${sideName(c, s)}, hero ${String(k + 1)}`));
-          flags.append(chip);
-          flagged[s] = true;
-          any = true;
-        });
-      }
-      flags.hidden = !any;
-    }
-    t.setAttribute('aria-pressed', String(any));
-    t.classList.toggle('selectedGarrisonRow', any);
-    // The card whose hero the details panel shows is the one "current" card for assistive tech (hover and the cursor both move it).
-    if (c.focus === i) t.setAttribute('aria-current', 'true');
-    else t.removeAttribute('aria-current');
-    t.classList.toggle('vsCursor1', c.cursor[0] === i);
-    t.classList.toggle('vsCursor2', local && c.cursor[1] === i);
-    const cur = t.querySelector<HTMLElement>('.vsCursors');
-    if (cur) {
-      cur.textContent = '';
-      // A side already shown by its pick chip ("You 1") gets no second "You" chip from its cursor: the tile border marks the cursor.
-      if (c.cursor[0] === i && !flagged[0]) cur.append(el('span', 'vsChip vsP1', local ? 'P1' : 'You'));
-      if (local && c.cursor[1] === i && !flagged[1]) cur.append(el('span', 'vsChip vsP2', 'P2'));
-    }
-  });
-}
-
 function refresh(c: Ctx): void {
   syncSizes(c);
   if (!isLocal(c) && c.aim === 1 && model.allMine(c.teams[1])) c.aim = 0;
   for (const s of SIDES) c.stacks[s].update(stackProps(c, s));
-  renderTiles(c);
+  tagRows(c);
+  renderTiles(c, isLocal(c));
   // The hero panel waits for the player's first own pick (suggested heroes do not count), so the screen has one primary action.
   if (c.o.panelAfterPick === true) c.panel.node.hidden = !c.teams.some((t) => t.slots.some((x) => x?.mine === true));
   const shown = c.order[c.focus];
@@ -354,9 +288,9 @@ function bindInput(c: Ctx): void {
 
 /** Adds the cursor and pick-chip slots to a grid tile and wires hover, focus and click. */
 function decorateTile(t: HTMLButtonElement, i: number, ctx: () => Ctx): void {
-  const flags = el('span', 'vsFlags');
+  const flags = el('span', VS_FLAGS_CLASS);
   flags.hidden = true;
-  const cur = el('span', 'vsCursors');
+  const cur = el('span', VS_CURSORS_CLASS);
   cur.setAttribute('aria-hidden', 'true');
   t.append(flags, cur);
   const look = (): void => {

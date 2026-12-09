@@ -1,5 +1,5 @@
 /** Pure `pool:check --claim --wait` retry loop: on a launch-pacing refusal (exit 19) sleep until the printed retry time, then claim again. */
-export const WAIT_CAP_MS = 90_000;
+export const WAIT_CAP_MS = 600_000;
 /** Heartbeat interval while waiting, so a 120 s tool timeout never swallows the output. */
 export const HEARTBEAT_MS = 30_000;
 export interface Verdict { code: number; busy?: string }

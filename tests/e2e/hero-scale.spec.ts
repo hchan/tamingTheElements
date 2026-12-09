@@ -3,10 +3,11 @@ import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Hero size on screen (qa-hero-scale-small): at the framing the pan camera settles on, a normal hero fills a fighting-game share
-// of the picture height. Measured from the hook (sim box height x display scale x camera zoom) against the arena height.
+// of the picture height. The numeric floor (box x scale x zoom / 720 >= 0.18) is pinned in src/game/views/hero-scale.test.ts; this
+// keeps one real-game smoke at 1280x720 that the live camera reaches that zoom.
 const SHOT_DIR = process.env['HERO_SHOT_DIR'];
 
-for (const [w, h] of [[1280, 720], [1920, 1080]] as const) {
+for (const [w, h] of [[1280, 720]] as const) {
   test(`Arcade hero is at least 18% of the picture height at ${String(w)}x${String(h)}`, async ({ page }) => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: w, height: h });

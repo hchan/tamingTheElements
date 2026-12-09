@@ -6,6 +6,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, posix } from 'node:path';
+import { SPEC_RE, grepFor, matches, parsePositive, stemOf, stemSpecs } from './touched-specs-match';
+
+export { globToRegExp, grepFor, maxOrphans, orphanMessage, orphanSpecs, parsePositive } from './touched-specs-match';
 
 export type Area = { area: string; globs: string[]; specs: string[]; narrow?: 'stem' };
 export type Rules = {
@@ -24,7 +27,7 @@ export type Durations = {
   sha: string;
   recordedAt: string;
   smoke: { sec: number; tests: number };
-  specs: Record<string, { sec: number; tests: number; upperBound?: true }>;
+  specs: Record<string, { sec: number; tests: number; srcTests?: number; upperBound?: true }>;
 };
 export type Selection = {
   specs: string[];
@@ -49,77 +52,19 @@ const E2E_DIR = 'tests/e2e/';
 const MAX_IMPORTERS = 20;
 const UNKNOWN_SEC_PER_TEST = 25;
 const UNKNOWN_SEC = 120;
-const SPEC_RE = /\.spec\.ts$/;
-
-/** Glob to RegExp: `**` (any depth), `*` (no slash), `?`, `{a,b}`. Everything else is literal. */
-export function globToRegExp(glob: string): RegExp {
-  let out = '';
-  let braces = 0;
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i] as string;
-    if (c === '*') {
-      if (glob[i + 1] === '*') {
-        if (glob[i + 2] === '/') {
-          out += '(?:.*/)?';
-          i += 2;
-        } else {
-          out += '.*';
-          i += 1;
-        }
-      } else out += '[^/]*';
-    } else if (c === '?') out += '[^/]';
-    else if (c === '{') {
-      out += '(?:';
-      braces++;
-    } else if (c === '}' && braces > 0) {
-      out += ')';
-      braces--;
-    } else if (c === ',' && braces > 0) out += '|';
-    else out += c.replace(/[.+^$()|[\]\\{}]/g, '\\$&');
-  }
-  return new RegExp(`^${out}$`);
-}
-
-const reCache = new Map<string, RegExp>();
-function matches(globs: string[], file: string): boolean {
-  return globs.some((g) => {
-    let re = reCache.get(g);
-    if (!re) {
-      re = globToRegExp(g);
-      reCache.set(g, re);
-    }
-    return re.test(file);
-  });
-}
-
-const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** One `--grep` regex over the full Playwright title (which starts with the spec path): `@smoke` plus these specs. */
-export function grepFor(specs: string[]): string {
-  if (specs.length === 0) return '@smoke';
-  return `@smoke|(^| )(${[...specs].sort().map(escapeRe).join('|')})( |$)`;
-}
-
-const stemOf = (file: string): string => {
-  const base = posix.basename(file);
-  const dot = base.indexOf('.');
-  return dot > 0 ? base.slice(0, dot) : base;
-};
-const specStem = (spec: string): string => posix.basename(spec).replace(SPEC_RE, '');
-
-/** Specs named `<stem>.spec.ts` or `<stem>-*.spec.ts`, anywhere under tests/e2e. */
-function stemSpecs(stem: string, allSpecs: string[]): string[] {
-  return allSpecs.filter((s) => {
-    const b = specStem(s);
-    return b === stem || b.startsWith(`${stem}-`);
-  });
-}
 
 export function costOf(spec: string, durations: Durations, opts: SelectOpts): { sec: number; tests: number } {
   const d = durations.specs[spec];
   if (d) return { sec: d.sec, tests: d.tests };
   const n = opts.testsIn(spec);
   return n > 0 ? { sec: UNKNOWN_SEC_PER_TEST * n, tests: n } : { sec: UNKNOWN_SEC, tests: 1 };
+}
+
+/** One warning line naming specs with no durations entry (costed by the unknown-spec default), or '' when none. */
+export function missingDurationsWarning(specs: readonly string[], durations: Durations): string {
+  const m = specs.filter((s) => durations.specs[s] === undefined);
+  if (m.length === 0) return '';
+  return `warning: no e2e-durations.json entry for ${m.join(', ')}; using the default estimate (refresh with tools/ci/e2e-durations.ts)\n`;
 }
 
 /** True when a changed file can affect e2e: not noE2e, or noE2e but also reached by an area glob (png-lite.ts). */
@@ -239,21 +184,6 @@ export function selectSpecs(changed: string[], rules: Rules, durations: Duration
   return { specs: specs.sort(), deferred: deferred.sort(), removed, reasons, broad, noE2e: false, estSec, estTests };
 }
 
-/** Specs that no rule reaches: not in any area row or broadAlways, and no `src` file stem selects them. */
-export function orphanSpecs(allSpecs: string[], rules: Rules, srcFiles: string[]): string[] {
-  const reached = new Set<string>(rules.broadAlways);
-  for (const a of rules.areas) for (const s of a.specs) reached.add(s);
-  for (const f of srcFiles) for (const s of stemSpecs(stemOf(f), allSpecs)) reached.add(s);
-  return allSpecs.filter((s) => !reached.has(s)).sort();
-}
-
-export const maxOrphans = 5;
-
-/** One-line failure text naming each orphan spec and where to map it; empty when within the limit. */
-export function orphanMessage(orphans: string[], max = maxOrphans): string {
-  if (orphans.length <= max) return '';
-  return `Orphan e2e specs (${String(orphans.length)} > max ${String(max)}): ${orphans.join(', ')}. Map them in tools/ci/touched-specs.json (areas[].specs or broadAlways).`;
-}
 
 // ---- file helpers (I/O) ----
 
@@ -324,6 +254,7 @@ export function buildTestsIn(root = '.'): (spec: string) => number {
 }
 
 const git = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+const gitRaw = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 const gitOk = (args: string[]): string | undefined => {
   try {
     return git(args);
@@ -337,13 +268,15 @@ export function changedFiles(base?: string): string[] {
   const branch = gitOk(['branch', '--show-current']);
   const ref = base ?? (branch === 'main' && gitOk(['rev-parse', '--verify', 'origin/main']) ? 'origin/main' : 'main');
   const mb = gitOk(['merge-base', 'HEAD', ref]) ?? ref;
+  // -z: NUL-separated and unquoted, so non-ASCII paths are not C-quoted by git.
   const lines = [
-    ...git(['diff', '--no-renames', '--name-only', `${mb}...HEAD`]).split('\n'),
-    ...git(['diff', '--no-renames', '--name-only', 'HEAD']).split('\n'),
-    ...git(['ls-files', '--others', '--exclude-standard']).split('\n'),
+    ...gitRaw(['diff', '--no-renames', '--name-only', '-z', `${mb}...HEAD`]).split('\0'),
+    ...gitRaw(['diff', '--no-renames', '--name-only', '-z', 'HEAD']).split('\0'),
+    ...gitRaw(['ls-files', '--others', '--exclude-standard', '-z']).split('\0'),
   ];
   return [...new Set(lines.filter(Boolean))].sort();
 }
+
 
 function main(argv: string[]): number {
   const args = argv[0] === '--' ? argv.slice(1) : argv;
@@ -354,10 +287,11 @@ function main(argv: string[]): number {
   const rules = loadRules();
   const durations = loadDurations();
   const allSpecs = listSpecs();
-  const budgetSec = Number(val('--budget') ?? rules.budgetSec);
-  const maxTests = Number(val('--max-tests') ?? rules.maxTests);
+  const budgetSec = parsePositive('--budget', val('--budget') ?? rules.budgetSec);
+  const maxTests = parsePositive('--max-tests', val('--max-tests') ?? rules.maxTests);
   const changed = changedFiles(val('--base'));
   const sel = selectSpecs(changed, rules, durations, allSpecs, { budgetSec, maxTests, importers: buildImporters(), testsIn: buildTestsIn() });
+  process.stderr.write(missingDurationsWarning([...sel.specs, ...sel.deferred], durations));
   const regex = grepFor(sel.noE2e ? [] : sel.specs);
   if (args.includes('--json')) {
     console.log(JSON.stringify({ changed, ...sel, grep: sel.noE2e ? null : regex }, null, 2));

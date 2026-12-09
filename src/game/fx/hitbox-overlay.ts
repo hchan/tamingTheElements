@@ -38,8 +38,17 @@ export function hitboxRects(view: RenderView, alpha: number): BoxRect[] {
   return out;
 }
 
+const SCENE_SHUTDOWN = 8; // Phaser.Scenes.SHUTDOWN; DESTROYED is 9. Literal so this file stays a type-only Phaser import.
+
+/** False once the scene was shut down or destroyed (`scene.add` is nulled): the mount arrives from a dynamic import, so a match restart can win the race. */
+function sceneIsLive(scene: Phaser.Scene): boolean {
+  const status = (scene as { sys?: { settings?: { status?: number } } }).sys?.settings?.status;
+  return !!(scene as { add?: unknown }).add && (status === undefined || status < SCENE_SHUTDOWN);
+}
+
 /** Mounts the overlay in `scene`; removes itself on shutdown. `enabled` is read every frame (the panel's toggle). */
 export function mountHitboxOverlay(scene: Phaser.Scene, view: RenderView, alpha: () => number, enabled: () => boolean): void {
+  if (!sceneIsLive(scene)) return;
   const g = scene.add.graphics().setName(HITBOX_NAME).setDepth(HITBOX_DEPTH).setVisible(false);
   const draw = (): void => {
     const on = enabled();

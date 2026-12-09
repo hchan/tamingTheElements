@@ -6,7 +6,7 @@ sim: no
 ---
 # pool-launch brief text: gate:fast
 
-Parent: [hourly-pc-gate-and-e2e-comms](../brainstorm/hourly-pc-gate-and-e2e-comms.md). Cadence baseline: per-merge gate:fast; gate:commit hourly on the PC only if main changed (quiet 22:30-07:00); full e2e nightly on the PC, then the 02:00 push.
+Parent: [hourly-pc-gate-and-e2e-comms](hourly-pc-gate-and-e2e-comms.md). Cadence baseline: per-merge gate:fast; gate:commit hourly on the PC only if main changed (quiet 22:30-07:00); full e2e nightly on the PC, then the 02:00 push.
 
 ## Goal
 Update the brief text at tools/ci/pool-launch.ts L31-35 to say gate:fast per merge and the risk-row rule, and its test.

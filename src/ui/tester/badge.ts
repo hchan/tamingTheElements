@@ -1,6 +1,9 @@
 import type { TesterSession } from '../../game/platform/tester/session';
 import { el } from '../dom';
 
+/** DOM id of the badge button (the CSS class of the same name is separate). */
+export const TESTER_BADGE_ID = 'testerBadge';
+
 /** Badge text: says clearly whether this session's progress is thrown away or kept. */
 export function badgeText(keepProgress: boolean, godMode = false): string {
   const base = keepProgress ? 'TESTER MODE - keeping progress' : 'TESTER MODE - progress not saved';
@@ -11,7 +14,7 @@ export function badgeText(keepProgress: boolean, godMode = false): string {
 export function mountTesterBadge(session: TesterSession, onOpen: () => void, host: HTMLElement = document.body): () => void {
   const badge = el('button', 'testerBadge');
   badge.type = 'button';
-  badge.id = 'testerBadge';
+  badge.id = TESTER_BADGE_ID;
   badge.hidden = true;
   badge.addEventListener('click', onOpen);
   host.append(badge);

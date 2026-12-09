@@ -7,6 +7,7 @@ assertBrowserSlot();
 export default defineConfig({
   testDir: 'tests/e2e-itch',
   workers: 1,
+  forbidOnly: true, // a committed test.only fails the run instead of silently running one test
   retries: 0,
   reporter: [['list']],
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],

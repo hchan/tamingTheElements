@@ -44,4 +44,33 @@ describe('storage notices channel', () => {
     onNotice(l2);
     expect(l2).toHaveBeenCalledWith('later');
   });
+
+  it('a throwing listener does not stop later listeners', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const b = vi.fn();
+    onNotice(() => {
+      throw new Error('boom');
+    });
+    onNotice(b);
+    expect(() => {
+      notify('x');
+    }).not.toThrow();
+    expect(b).toHaveBeenCalledWith('x');
+    err.mockRestore();
+  });
+
+  it('pending replay delivers every queued message despite a throwing listener', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    notify('one');
+    notify('two');
+    const seen: string[] = [];
+    expect(() =>
+      onNotice((m) => {
+        seen.push(m);
+        throw new Error('boom');
+      }),
+    ).not.toThrow();
+    expect(seen).toEqual(['one', 'two']);
+    err.mockRestore();
+  });
 });

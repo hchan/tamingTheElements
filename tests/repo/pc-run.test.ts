@@ -30,4 +30,10 @@ describe('pc-run', () => {
     expect(fromNightly(n).next).toBe('fix');
     expect(fromNightly({ ...n, state: 'not-run', exit: 94, failed: [] }).next).toBe('resubmit');
   });
+  it('nightly rows carry the run tier (absent reads as full)', () => {
+    const n = { schema: 1, state: 'pass', sha: 's', rawId: 'n2', startedAt: '', finishedAt: 'f', exit: 0, ranOn: 'pc', failed: [], flaky: [], unrecorded: [], reason: '' } as NightlyStatus;
+    expect(fromNightly(n).tier).toBe('full');
+    expect(fromNightly({ ...n, tier: 'rest' }).tier).toBe('rest');
+    expect(fromGate({ ...base, sha: 'b', state: 'pass' }).tier).toBeUndefined();
+  });
 });

@@ -38,7 +38,7 @@ export function mountLobby(container: HTMLElement, d: LobbyDeps): MountedLobby {
     const r = lobbyStep(state, e, d.cfg);
     state = r.state;
     r.send.forEach((f) => { d.link.send(f); });
-    view.render(state);
+    view.render(state, d.now());
     d.onState?.(state);
     if (state.match && !matched) {
       matched = true;

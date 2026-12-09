@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hermetic } from './disk-guard-hermetic';
@@ -29,13 +29,30 @@ describe('disk-guard trend log line', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('warns once on stderr when the trend log is not writable, exit code unchanged', () => {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dg-'));
+    const ro = join(dir, 'ro');
+    mkdirSync(ro);
+    chmodSync(ro, 0o555);
+    const log = join(ro, 'dg.log');
+    try {
+      const r = spawnSync('bash', [SCRIPT, 'dry'], { encoding: 'utf8', env: { ...hermetic(process.env), T1_GB: '0', HOME: dir, DISK_GUARD_LOG: log } });
+      expect(r.status).toBe(0);
+      expect(r.stderr.split('\n').filter((l) => l === `disk-guard: trend log not written: ${log}`)).toHaveLength(1);
+    } finally {
+      chmodSync(ro, 0o755);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('disk-guard tick wrapper', () => {
   const TICK = join(process.cwd(), 'tools/ci/disk-guard-tick.sh');
 
   it('is executable and passes the mode through to disk-guard.sh', () => {
-    expect(statSync(TICK).mode & 0o100).toBeTruthy();
+    expect(statSync(TICK).mode & 0o100).toBe(0o100);
     const out = execFileSync('sh', [TICK, 'line'], {
       encoding: 'utf8',
       env: { ...hermetic(process.env), NOW_ISO: 'T', FREE_GB: '5', USED_PCT: '9', REMOVED: '0' },

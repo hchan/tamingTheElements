@@ -1,6 +1,8 @@
 ---
 status: idea
+sim: yes
 added: 2026-11-28
+priority: medium
 ---
 
 # Steer bolt: sim system and tests

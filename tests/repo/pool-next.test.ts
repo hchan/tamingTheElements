@@ -1,14 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { classedCandidates, nextOutput, doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { hasDoneTwin, blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, hasSimYes, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { orderNextLines, hasDoneTwin, blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, hasSimYes, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 let root: string;
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
+beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'pool-next-')); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 const T0 = 1_000_000_000;
@@ -57,7 +59,7 @@ describe('pool:check --next filtering', () => {
   it('hides done, sim (under hold) and art ideas and counts them by reason', () => {
     const p = partitionNext(all, (s) => s === 'e', true);
     expect(p.shown.map((x) => x.slug)).toEqual(['a']);
-    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0, 'sim-yes': 0, 'non-builder': 0 });
+    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0, 'sim-yes': 0, owner: 0, relay: 0 });
     expect(hiddenLine(p.hidden)).toBe('hidden 4: 1 done, 2 sim-held, 1 art');
   });
   it('hides Archon and gems ideas by slug, even when small', () => {
@@ -120,7 +122,9 @@ describe('blocked-by hiding', () => {
     const cands = [c('r', 'relay'), c('o', 'owner'), c('a', 'art'), c('s', 'sim'), c('n', 'none')];
     const p = partitionNext(cands, () => false, false);
     expect(p.shown.map((x) => x.slug)).toEqual(['s', 'n']);
-    expect(hiddenLine(p.hidden)).toBe('hidden 3: 3 non-builder');
+    expect(hiddenLine(p.hidden)).toBe('hidden 3: 1 art, 1 owner, 1 relay');
+    const showAll = partitionNext(cands, () => false, false, () => false, () => false, true);
+    expect(hiddenLine(showAll.hidden)).toBe('hidden 3: 1 art, 1 owner, 1 relay');
     expect(partitionNext(cands, () => false, false, () => false, () => false, true).shown).toHaveLength(5);
   });
   it('partitionNext counts blocked in the hidden line', () => {
@@ -314,5 +318,12 @@ describe('blockerKind', () => {
     expect(blockerKind('Touches src/core/sim.ts')).toBe('sim');
     expect(blockerKind('Small tooling tweak')).toBe('none');
     expect(blockerKind('x', 'roster24-foo')).toBe('owner');
+  });
+});
+
+describe('orderNextLines', () => {
+  it('prints candidates, then blocked lines, then summary lines, keeping text', () => {
+    const lines = orderNextLines({ candidates: 'candidate a [small]', blocked: ['blocked b: owner', 'blocked-by c: x'], summary: ['parallel cap: 1', 'hidden 0', 'in-flight d: slug-only (w)'], rest: ['untested t.ts [small]'] });
+    expect(lines).toEqual(['candidate a [small]', 'blocked b: owner', 'blocked-by c: x', 'parallel cap: 1', 'hidden 0', 'in-flight d: slug-only (w)', 'untested t.ts [small]']);
   });
 });

@@ -13,13 +13,14 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { LANES, type Lane, type LaneName } from './pc-job';
 import type { PcView } from './pc-decide';
 import { PID1_MIN_AGE_SEC, sshArgs, type Remote } from './pc-remote';
 import { flagFileFor, writeFlag } from './pc-flag';
-import { formatQueue, readQueue } from './pc-probe-queue';
+import { formatQueue, readQueue, recordLaneState } from './pc-probe-queue';
 import { queueClient } from '../gpu-queue/client';
+import { sleep as realSleep } from '../sleep';
 
 export type Probe = PcView & {
   /** Epoch ms when measured. */
@@ -37,7 +38,7 @@ export type Probe = PcView & {
   /** Which phase produced the verdict: `reach` (tiny echo, decides up/down) or `detail` (the lane/GPU script). */
   phase?: 'reach' | 'detail';
   /** ssh error category of a failed reach (never the text), see errCategory. */
-  err?: 'reset' | 'banner' | 'refused' | 'timed-out' | 'denied' | 'network' | 'other';
+  err?: 'reset' | 'closed' | 'banner' | 'refused' | 'timed-out' | 'denied' | 'network' | 'other';
   /** `unavailable`: the PC answered but the detail script did not (lanes and GPU unknown, shown idle). */
   detail?: 'unavailable';
 };
@@ -46,19 +47,42 @@ export interface ProbeOpts {
   /** Overall limit for all tries (default PROBE_TOTAL_MS 45 000; 60 000 with frames); the detail script has its own detailMs on top. */
   timeoutMs?: number;
   tries?: number;
-  /** Limit of the optional detail script (default PROBE_DETAIL_MS). */
+  /** Limit of the optional detail script (default detailBudgetMs()). */
   detailMs?: number;
+  /** Pause between tries (tests inject an instant one); default the shared sleep. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 /** Measured 2026-11-30: at Mac load 50+ a single 10 s try timed out or got a kex reset though the PC was up. Now 3 tries, 15 s each, 45 s overall. */
 export const PROBE_TRIES = 3;
 export const PROBE_TRY_MS = 15_000;
 export const PROBE_TOTAL_MS = 45_000;
-/** Budget of the optional detail script; its failure never makes the verdict down. */
-export const PROBE_DETAIL_MS = 20_000;
-export const PROBE_BACKOFF_MS = 500;
+/**
+ * Budget of the optional detail script; its failure never makes the verdict down. Measured 2026-12-01: `gpu:status` (the same job-server call)
+ * took about 12 s at PC load 60 while the old 20 s limit still gave "detail unavailable" (the script adds a bash start, lane locks and a disk read),
+ * so 40 s. Override with `TTE_PC_PROBE_DETAIL_MS` (see `detailBudgetMs`).
+ */
+export const PROBE_DETAIL_MS = 40_000;
+
+/** The detail budget: `TTE_PC_PROBE_DETAIL_MS` when it is a positive number, else PROBE_DETAIL_MS. */
+export function detailBudgetMs(env: NodeJS.ProcessEnv = process.env): number {
+  const n = Number(env['TTE_PC_PROBE_DETAIL_MS']);
+  return Number.isFinite(n) && n > 0 ? n : PROBE_DETAIL_MS;
+}
+/** Start offsets of the tries from the first try. sshd MaxStartups drops connections instantly under load, so retries are spaced (3 s, 8 s), well inside PROBE_TOTAL_MS. */
+export const PROBE_BACKOFF_MS: readonly number[] = [0, 3000, 8000];
 /** A cached `down` is trusted only this long, whatever the up TTL: one failed probe never poisons the cache. */
 export const DOWN_TTL_SEC = 15;
+/** Ceiling for `TTE_PC_PROBE_TTL_SEC`: a huge value would keep an "up" verdict for days. */
+export const MAX_PROBE_TTL_SEC = 3600;
+const DEFAULT_PROBE_TTL_SEC = 60;
+
+/** Cache TTL from the env: digits only, clamped to `MAX_PROBE_TTL_SEC`; blank, signed, exponent or hex values fall back to 60. */
+export function probeTtlSec(env: Record<string, string | undefined>): number {
+  const raw = env['TTE_PC_PROBE_TTL_SEC'];
+  if (raw === undefined || !/^\d+$/.test(raw)) return DEFAULT_PROBE_TTL_SEC;
+  return Math.min(Number(raw), MAX_PROBE_TTL_SEC);
+}
 export const LOAD_BUSY = 10;
 export const MEM_BASE_MB = 2048;
 export const MEM_PER_WORKER_MB = 1536;
@@ -195,6 +219,7 @@ export function errCategory(stderr: string): Probe['err'] {
   if (/timed out|timeout/i.test(stderr)) return 'timed-out';
   if (/permission denied|publickey/i.test(stderr)) return 'denied';
   if (/resolve|no route|unreachable|network/i.test(stderr)) return 'network';
+  if (/connection closed|kex_exchange_identification/i.test(stderr)) return 'closed';
   return stderr.trim() ? 'other' : undefined;
 }
 
@@ -240,6 +265,9 @@ export async function probe(remote: Remote, opts: ProbeOpts = {}): Promise<Probe
   const t0 = Date.now();
   let res: Ran = { code: 255, stdout: '', stderr: '' };
   let used = 0;
+  let throttled = true; // every failed try so far was an instant close/reset/banner drop (sshd MaxStartups), never refused/timeout
+  const sleep = opts.sleep ?? realSleep;
+  const offset = (i: number): number => PROBE_BACKOFF_MS[Math.min(i, PROBE_BACKOFF_MS.length - 1)] ?? 0;
   for (let i = 0; i < tries; i++) {
     const left = total - (Date.now() - t0);
     if (left <= 0) break;
@@ -247,13 +275,22 @@ export async function probe(remote: Remote, opts: ProbeOpts = {}): Promise<Probe
     used++;
     res = await once(remote, ['echo', REACH_OK], undefined, Math.min(left, PROBE_TRY_MS));
     if (!failed(res)) break;
-    if (i + 1 < tries) await new Promise((r) => setTimeout(r, PROBE_BACKOFF_MS * (i + 1)));
+    const cat = res.code === 255 ? errCategory(res.stderr) : undefined;
+    if (cat !== 'reset' && cat !== 'closed' && cat !== 'banner') throttled = false;
+    if (i + 1 < tries) {
+      const gap = Math.max(0, offset(i + 1) - offset(i));
+      if (total - (Date.now() - t0) <= gap) break; // no budget left for another spaced try
+      await sleep(gap);
+    }
   }
   if (failed(res) || res.code !== 0 || !res.stdout.includes(REACH_OK)) {
     const err = errCategory(res.stderr);
+    if (failed(res) && throttled && used > 0) {
+      return { state: 'busy', why: 'ssh-throttled', lanes: { short: 'busy', full: 'busy', unit: 'idle' }, gpuJobs: 0, young: false, at: Date.now(), key, tries: used, phase: 'reach', detail: 'unavailable', ...(err ? { err } : {}) };
+    }
     return { ...parseProbe('', failed(res) ? res.code : 1, Date.now()), key, tries: used, phase: 'reach', ...(err ? { err } : {}) };
   }
-  const d = await once(remote, ['bash', '-s', ...(frames ? ['frames'] : [])], probeScript(), opts.detailMs ?? (frames ? 45_000 : PROBE_DETAIL_MS));
+  const d = await once(remote, ['bash', '-s', ...(frames ? ['frames'] : [])], probeScript(), opts.detailMs ?? (frames ? Math.max(45_000, detailBudgetMs()) : detailBudgetMs()));
   const parsed = failed(d) || d.code !== 0 ? undefined : parseProbe(d.stdout, d.code, Date.now());
   if (parsed && parsed.state !== 'down') return { ...parsed, key, tries: used, phase: 'detail' };
   // Reachable but unmeasured: usually an overloaded PC. Conservative (same view as the router's queue-busy case), so the
@@ -349,9 +386,9 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
     return 2;
   }
   const file = cacheFile(cwd);
-  const ttl = Number(env['TTE_PC_PROBE_TTL_SEC'] ?? 60);
+  const ttl = probeTtlSec(env);
   const now = Date.now();
-  const hit = frames ? undefined : readCache(file, now, Number.isFinite(ttl) ? ttl : 60, keyOf(alias));
+  const hit = frames ? undefined : readCache(file, now, ttl, keyOf(alias));
   const remote: Remote = { alias, distro: env['TTE_REMOTE_DISTRO'] || 'Ubuntu', ssh: env['TTE_SSH'] || 'ssh' };
   const p = hit ?? (await probe(remote, { frames }));
   if (!hit) {
@@ -360,7 +397,9 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
   }
   const { key: _key, ...shown } = p;
   void _key;
-  const q = p.state === 'down' || json || env['TTE_PC_PROBE_NO_QUEUE'] ? '' : formatQueue(await readQueue(queueClient(remote, { ...env }, cwd, process.stderr)));
+  const lanes = p.state === 'down' || json || env['TTE_PC_PROBE_NO_QUEUE'] ? undefined : await readQueue(queueClient(remote, { ...env }, cwd, process.stderr));
+  recordLaneState(resolve(dirname(file), 'tte-gate'), lanes, Date.now());
+  const q = formatQueue(lanes);
   out.write(`${json ? JSON.stringify(shown) : `${formatProbe(p, hit !== undefined)}${q ? `; ${q}` : ''}`}\n`);
   return probeExit(p);
 }

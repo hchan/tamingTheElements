@@ -1,11 +1,12 @@
 /** One pure record per PC result (PcRun): built on the Mac at collect from data the PC job already wrote. No IO, no clock. */
 import { classify } from './e2e-result';
-import type { NightlyStatus } from './nightly-status';
+import { tierOf, type NightlyStatus, type NightlyTier } from './nightly-status';
 import type { StoredStatus } from './pc-gate';
 import type { Verdict } from './result';
 
 export const FAILING_MAX = 10;
 export type PcRunKind = 'gate' | 'gate-fast' | 'e2e-nightly' | 'e2e-short';
+export type PcRunMachine = 'pc' | 'mac';
 export type PcRunNext = 'fix' | 'resubmit' | 'report' | 'none';
 
 export interface PcRun {
@@ -14,7 +15,7 @@ export interface PcRun {
   sha: string;
   lastGreenSha: string | null;
   suspect: { from: string | null; to: string; count: number };
-  machine: 'pc';
+  machine: PcRunMachine;
   verdict: Verdict;
   code: number;
   /** file:line of each failing test, at most FAILING_MAX. */
@@ -29,6 +30,8 @@ export interface PcRun {
   resolvedBy?: string;
   /** The night was skipped: its sha equals the previous night's tested sha; verdict is that earlier result. */
   skipped?: true;
+  /** Nightly e2e rows only: which spec tier the run covered (absent on gate rows). */
+  tier?: NightlyTier;
 }
 
 /** What the caller knows and this module may not look up: commits in lastGreenSha..sha (git is IO). */
@@ -86,6 +89,7 @@ export function fromNightly(s: NightlyStatus, ctx: RunContext = {}): PcRun {
     stage: null,
     next: s.state === 'pending' ? 'none' : nextFor(verdict),
     finishedAt: ctx.finishedAt ?? s.finishedAt,
+    tier: tierOf(s),
   };
 }
 
@@ -93,4 +97,24 @@ export function fromNightly(s: NightlyStatus, ctx: RunContext = {}): PcRun {
 export function fromNightlySkip(prev: NightlyStatus, at: string): PcRun {
   const run = fromNightly(prev, { finishedAt: at });
   return { ...run, runId: `skip-${at.slice(0, 10)}-${prev.sha.slice(0, 7)}`, next: 'none', skipped: true };
+}
+
+/** A Mac gate row (full darwin gate:commit, or the cpu-slot fallback). Never `next: fix`; born seen so `coord:show` stays quiet. */
+export function macRun(i: { kind: PcRunKind; sha: string; verdict: Verdict; code: number; finishedAt: string; runId?: string; stage?: string }): PcRun {
+  return {
+    runId: i.runId ?? `mac-${i.finishedAt.replace(/[^0-9]/g, '').slice(0, 14)}-${i.kind}-${i.sha.slice(0, 7)}`,
+    kind: i.kind,
+    sha: i.sha,
+    lastGreenSha: null,
+    suspect: { from: null, to: i.sha, count: 0 },
+    machine: 'mac',
+    verdict: i.verdict,
+    code: i.code,
+    failing: [],
+    logPath: null,
+    stage: i.stage ?? null,
+    next: 'none',
+    finishedAt: i.finishedAt,
+    seenAt: i.finishedAt,
+  };
 }

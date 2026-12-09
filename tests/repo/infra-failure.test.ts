@@ -1,10 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { classifyInfraFailure, infraFailureLine } from '../../tools/ci/infra-failure';
 import { runOnPc, type PcDeps } from '../../tools/ci/gate-pc';
 import type { GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 describe('classifyInfraFailure', () => {
   it('names each infra signature', () => {
@@ -16,6 +18,7 @@ describe('classifyInfraFailure', () => {
   it('leaves real test failures alone', () => {
     expect(classifyInfraFailure('FAIL tests/repo/a.test.ts\nexpected 255 to be 3')).toBeUndefined();
     expect(classifyInfraFailure('')).toBeUndefined();
+    expect(classifyInfraFailure('probe via ssh ok\nFAIL tests/repo/x.test.ts\nnode exited with 255')).toBeUndefined();
   });
   it('only looks at the tail', () => {
     const log = `tar: Write error\n${'ok\n'.repeat(500)}`;
@@ -28,7 +31,7 @@ describe('classifyInfraFailure', () => {
 
 describe('gate:fast PC relay', () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'infra-')); });
+  beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'infra-')); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
   const run = async (log: string, rc: number): Promise<{ rc: number | undefined; out: string }> => {
     const lines: string[] = [];

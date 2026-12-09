@@ -16,7 +16,7 @@ export const AI_ICON_SLOTS = [
   'cinder_spray', 'static_mote', 'quake', 'mist_veil', 'kelp_whip', 'gust', 'bristle_stomp',
   'wind_wall', 'talon_rake', 'skitter', 'abyssal_pull', 'abyss_flash', 'tentacle_lash',
 ] as const;
-export type AiIconSlot = (typeof AI_ICON_SLOTS)[number];
+type AiIconSlot = (typeof AI_ICON_SLOTS)[number];
 
 /** Bar sprite key (`AbilityDef.sprite`) to the icon it wears. talon_rake is the air Talon Rake (Vortigal). */
 const BY_SPRITE: Readonly<Record<string, AiIconSlot>> = {
@@ -53,7 +53,7 @@ export const aiIconUrl = (slot: AiIconSlot): string => `assets/img/hud/ability-i
 
 /** The texture key a bar sprite's icon is loaded under, or undefined when the ability has no icon. */
 export function aiIconKeyOfSprite(sprite: string): string | undefined {
-  const slot = BY_SPRITE[sprite];
+  const slot = Object.hasOwn(BY_SPRITE, sprite) ? BY_SPRITE[sprite] : undefined;
   return slot === undefined ? undefined : aiIconKey(slot);
 }
 

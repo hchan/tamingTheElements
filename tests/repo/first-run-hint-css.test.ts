@@ -14,8 +14,8 @@ describe('first-run card CSS', () => {
   it('has a solid backing and at least 7:1 text contrast', () => {
     const bg = /background:\s*(#[0-9a-f]{6})\s*;/i.exec(block)?.[1];
     const fg = /color:\s*(#[0-9a-f]{6})\s*;/i.exec(block)?.[1];
-    expect(bg).toBeDefined();
-    expect(fg).toBeDefined();
+    expect(bg).toBe('#0e0c20');
+    expect(fg).toBe('#f6efe2');
     const [a, b] = [lum(bg ?? '#000000'), lum(fg ?? '#000000')].sort((x, y) => y - x) as [number, number];
     expect((a + 0.05) / (b + 0.05)).toBeGreaterThanOrEqual(7);
   });

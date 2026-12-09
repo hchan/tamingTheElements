@@ -24,4 +24,18 @@ describe('quiet-agents', () => {
     expect(parseArgs([], { TTE_AGENT_TASKS_DIR: '/e' })).toEqual({ dir: '/e', minutes: 15 });
     expect(parseArgs(['--minutes=abc'], {}).minutes).toBe(15);
   });
+  it('rejects zero, empty, negative, hex and exponent --minutes', () => {
+    for (const bad of ['', '0', '0.0', '-5', '0x10', '1e3', ' ', 'Infinity']) {
+      expect(parseArgs(['--minutes', bad], {}).minutes, `--minutes ${JSON.stringify(bad)}`).toBe(15);
+      expect(parseArgs([`--minutes=${bad}`], {}).minutes, `--minutes=${JSON.stringify(bad)}`).toBe(15);
+    }
+    expect(parseArgs(['--minutes'], {}).minutes).toBe(15);
+    expect(parseArgs(['--minutes', '7.5'], {}).minutes).toBe(7.5);
+  });
+  it('throws on unknown flags and treats an empty env dir as unset', () => {
+    expect(() => parseArgs(['--min', '30'], {})).toThrow(/Unknown argument: --min/);
+    expect(() => parseArgs(['--minutes', '--bogus'], {})).toThrow(/--bogus/);
+    expect(parseArgs([], { TTE_AGENT_TASKS_DIR: '' }).dir).toBeNull();
+    expect(parseArgs(['--minutes'], {}).minutes).toBe(15);
+  });
 });

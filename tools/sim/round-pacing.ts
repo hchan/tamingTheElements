@@ -1,9 +1,11 @@
 // Round pacing (read-only measurement, no sim change): runs a few seeded scripted-AI Arcade matches and reports, per match
 // and overall, the ticks from a KO to the next round's first fight tick and the length of each round's fight phase, as JSON.
 // Usage: tsx tools/sim/round-pacing.ts [--seeds 6] [--seed 1] [--a lavax --b <race>] [--ai-level 3]   (see docs/ROUND-PACING.md)
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ArcadeW, ARCADE_WORLD_BASE } from '../../src/core/sim/state';
 import { RoundPhase } from '../../src/core/data/arcade';
+import { parseIntFlag } from './cli-flags';
 import { RACES, matchSeed, runMatch } from './run-match';
 
 export interface RoundPacing {
@@ -63,9 +65,17 @@ export function measure(seeds: number, baseSeed: number, a: string, b: string, a
   return { a, b, aiLevel, matches, medianRoundLength: median(allLengths), medianKoToNextRound: median(allGaps), rounds: allLengths.length, koGapCount: allGaps.length };
 }
 
-if (process.argv[1]?.endsWith('round-pacing.ts')) {
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { values } = parseArgs({ options: { seeds: { type: 'string' }, seed: { type: 'string' }, a: { type: 'string' }, b: { type: 'string' }, 'ai-level': { type: 'string' } } });
   const a = values.a ?? RACES[0] ?? 'lavax';
   const b = values.b ?? RACES[1] ?? 'lavax';
-  console.log(JSON.stringify(measure(Number(values.seeds ?? 6), Number(values.seed ?? 1), a, b, Number(values['ai-level'] ?? 3)), null, 1));
+  try {
+    const seeds = parseIntFlag('seeds', values.seeds, 6, 1, 10000);
+    const seed = parseIntFlag('seed', values.seed, 1, 0, 0x7fffffff);
+    const level = parseIntFlag('ai-level', values['ai-level'], 3, 0, 10);
+    console.log(JSON.stringify(measure(seeds, seed, a, b, level), null, 1));
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(2);
+  }
 }

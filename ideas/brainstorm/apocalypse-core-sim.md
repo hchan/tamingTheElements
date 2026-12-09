@@ -3,6 +3,7 @@ status: idea
 added: 2026-11-30
 sim: yes
 size: S
+priority: medium
 ---
 
 # Apocalypse core sim command (split from archon-apocalypse)

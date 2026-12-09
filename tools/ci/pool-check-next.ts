@@ -2,9 +2,10 @@
  * Pool refill helpers (pure, no git): `pickNext` for `pool:check --next` and the efficiency log behind `pnpm pool:log` /
  * `pool:check --report`. Log = JSONL `<git common dir>/tte-gate/pool-log.jsonl` (append-only, no host data).
  */
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReadyRow } from './coord-state';
+import { frozenPath } from './pool-frozen';
 
 export const POOL_LOG = 'pool-log.jsonl';
 export const REPORT_WINDOW_MS = 24 * 3600_000;
@@ -62,8 +63,8 @@ export function parseLogArgs(argv: readonly string[], now: number): PoolLogEntry
     const a = argv[i] as string;
     const v = argv[i + 1];
     if (a === '--tool-calls' || a === '--files') {
+      if (v === undefined || !/^\d+$/.test(v)) return undefined;
       const n = Number(v);
-      if (!Number.isInteger(n) || n < 0) return undefined;
       if (a === '--files') e.files = n; else e.toolCalls = n;
       i++;
     } else if (a === '--checks' && v !== undefined) { e.checks = v; i++; }
@@ -146,16 +147,16 @@ export function dryReport(n: number): string[] {
 
 /** Kinds no coordinator builder can take (backend/relay session, owner, art session); `pool:check --next --all` shows them. */
 export const NON_BUILDER_KINDS: ReadonlySet<string> = new Set(['relay', 'owner', 'art']);
-export type HideReason = 'done' | 'gated' | 'sim-held' | 'archon' | 'gems' | 'art' | 'blocked' | 'sim-yes' | 'non-builder';
+export type HideReason = 'done' | 'gated' | 'sim-held' | 'archon' | 'gems' | 'art' | 'blocked' | 'sim-yes' | 'owner' | 'relay';
 const ARCHON_SLUG = /(^|-)archon(-|$)/;
 const GEMS_SLUG = /(^|-)gems?(-|$)/;
 /** Front matter `blocked-by:` (also inside a `sim: no | size: S | blocked-by: x` line) whose value is not none/empty. */
 /** Front matter or body `sim: yes` line (also `... | sim: yes | ...`): a sim-bound brief, hidden from `--next` unless `--all`. */
-export const hasSimYes = (text: string): boolean => /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*yes\b/im.test(text);
+export const hasSimYes = (text: string): boolean => /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*yes\b/im.test(text) || /^Sim-blocked:\s*yes\b/im.test(text);
 export function hasBlockedBy(text: string): boolean {
   const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
   const v = /(?:^|\|\s*)blocked-by:\s*([^\n|]*)/m.exec(fm)?.[1]?.trim().replace(/^['"]|['"]$/g, '').toLowerCase();
-  return v !== undefined && v !== '' && v !== 'none' && v !== 'null' && v !== '-';
+  return v !== undefined && v !== '' && !/^none\b/.test(v) && v !== 'null' && v !== '-';
 }
 export interface NextPartition { shown: { slug: string; cls: IdeaClass; sim?: 'yes' | 'no' | 'unknown' }[]; hidden: Record<HideReason, number> }
 
@@ -167,7 +168,7 @@ export function partitionNext(
   showAll = false,
   isSimYes: (slug: string) => boolean = () => false,
 ): NextPartition {
-  const out: NextPartition = { shown: [], hidden: { done: 0, gated: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0, blocked: 0, 'sim-yes': 0, 'non-builder': 0 } };
+  const out: NextPartition = { shown: [], hidden: { done: 0, gated: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0, blocked: 0, 'sim-yes': 0, owner: 0, relay: 0 } };
   for (const c of cands) {
     if (isDone(c.slug)) out.hidden.done++;
     else if (isGated(c.slug)) out.hidden.gated++;
@@ -177,13 +178,16 @@ export function partitionNext(
     else if (c.cls === 'art') out.hidden.art++;
     else if (isBlocked(c.slug)) out.hidden.blocked++;
     else if (!showAll && isSimYes(c.slug)) out.hidden['sim-yes']++;
-    else if (!showAll && c.kind !== undefined && NON_BUILDER_KINDS.has(c.kind)) out.hidden['non-builder']++;
-    else out.shown.push(c);
+    else if (c.kind !== undefined && NON_BUILDER_KINDS.has(c.kind)) {
+      // owner, relay and art kinds are counted per kind (art joins the art-class count); `--all` counts them too but still lists the candidate.
+      out.hidden[c.kind === 'art' ? 'art' : (c.kind as 'owner' | 'relay')]++;
+      if (showAll) out.shown.push(c);
+    } else out.shown.push(c);
   }
   return out;
 }
 
-/** One line: `hidden N: a done, g gated, b sim-held, c archon, d gems, e art, f blocked, h non-builder` (zero reasons omitted; `hidden 0` when none). */
+/** One line: `hidden N: a done, g gated, b sim-held, c archon, d gems, e art, f blocked, h owner, i relay` (zero reasons omitted; `hidden 0` when none). */
 export function hiddenLine(h: Record<HideReason, number>): string {
   const keys = Object.keys(h) as HideReason[];
   const total = keys.reduce((n, k) => n + h[k], 0);
@@ -317,15 +321,66 @@ export function inflightLines(claims: ReadonlyMap<string, { slug: string; worktr
   return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([slug, e]) => `in-flight ${slug}: ${(e.keys.filter((k) => !k.startsWith('slug:')).sort().join(',') || 'slug-only')} (${e.worktree})`);
 }
 
-export type Blocker = 'done' | 'running' | 'owner' | 'itch' | 'sim-held' | 'art' | 'backend';
+/** A claim held from the main checkout is stale after this long (owner brief 2026-12-01). */
+export const MAIN_CHECKOUT_CLAIM_MAX_MS = 6 * 3_600_000;
+/** A claim whose branch is merged is only stale after this grace, so a fresh builder (branch still at an older main) is not released. */
+export const MERGED_CLAIM_GRACE_MS = 30 * 60_000;
+
+export interface StaleClaimProbe {
+  exists: (path: string) => boolean;
+  /** True when the worktree HEAD is an ancestor of main (nothing ahead of main). */
+  mergedIntoMain: (worktree: string) => boolean;
+  mainCheckout: string;
+}
+
+/** Why a claim is stale (worktree gone, branch merged with nothing ahead, or old main-checkout claim), or undefined when live. */
+export function staleClaimReason(c: { worktree: string; since: number }, probe: StaleClaimProbe, now: number): string | undefined {
+  if (!Number.isFinite(c.since)) return 'corrupt claim record (unparsable since)';
+  if (!probe.exists(c.worktree)) return 'worktree path missing';
+  const age = now - c.since;
+  if (c.worktree === probe.mainCheckout) return age > MAIN_CHECKOUT_CLAIM_MAX_MS ? `held from the main checkout for over ${String(MAIN_CHECKOUT_CLAIM_MAX_MS / 3_600_000)} h` : undefined;
+  if (age > MERGED_CLAIM_GRACE_MS && probe.mergedIntoMain(c.worktree)) return 'branch merged into main, no commits ahead';
+  return undefined;
+}
+
+/** Splits claims into live ones and `stale-claim <slug>: <reason>` lines (one per slug). */
+export function splitStaleClaims<C extends { slug: string; worktree: string; since: number }>(
+  claims: ReadonlyMap<string, C>, probe: StaleClaimProbe, now: number,
+): { live: Map<string, C>; lines: string[]; stale: { slug: string; reason: string }[] } {
+  const live = new Map<string, C>();
+  const stale = new Map<string, string>();
+  const merged = new Map<string, boolean>();
+  const memo: StaleClaimProbe = { ...probe, mergedIntoMain: (w) => { const m = merged.get(w) ?? probe.mergedIntoMain(w); merged.set(w, m); return m; } };
+  for (const [key, c] of claims) {
+    const why = staleClaimReason(c, memo, now);
+    if (why) stale.set(c.slug, why); else live.set(key, c);
+  }
+  const sorted = [...stale].sort(([a], [b]) => a.localeCompare(b));
+  return { live, lines: sorted.map(([slug, why]) => `stale-claim ${slug}: ${why}`), stale: sorted.map(([slug, reason]) => ({ slug, reason })) };
+}
+
+/** `warn sim-mismatch <slug>` when the front matter `sim:` flag and a body `Sim-blocked: yes|no` line (or section) disagree. */
+export function simMismatch(text: string): boolean {
+  const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
+  const sim = /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*(yes|no)\b/im.exec(fm)?.[1]?.toLowerCase();
+  const body = fm ? text.slice(text.indexOf('\n---', 4) + 4) : text;
+  const blocked = /^(?:##\s*Sim-blocked\s*\n+|Sim-blocked:\s*)\s*(yes|no)\b/im.exec(body)?.[1]?.toLowerCase();
+  return sim !== undefined && blocked !== undefined && sim !== blocked;
+}
+
+export type Blocker = 'done' | 'done on unmerged branch' | 'running' | 'owner' | 'itch' | 'sim-held' | 'art' | 'backend' | `frozen (${string})`;
 const BACKEND_RE = /\b(blocked on|needs|waits? for|requires)\b[^\n]{0,40}\bbackend\b/i;
 
 /** Why a brainstorm idea is not launchable (first match), or undefined when nothing blocks it. */
-export function blockerOf(i: IdeaFile, ctx: { isDone: (slug: string) => boolean; running: ReadonlySet<string>; simHold: boolean }): Blocker | undefined {
-  if (ctx.isDone(i.slug) || /^status:\s*done\b/m.test(i.text)) return 'done';
+export function blockerOf(i: IdeaFile, ctx: { isDone: (slug: string) => boolean | 'unmerged'; running: ReadonlySet<string>; simHold: boolean }): Blocker | undefined {
+  const d = ctx.isDone(i.slug);
+  if (d === 'unmerged') return 'done on unmerged branch';
+  if (d || /^status:\s*done\b/m.test(i.text)) return 'done';
   if (ctx.running.has(i.slug)) return 'running';
   if (HELD_SLUG.test(i.slug) || HELD_STATUS.test(i.text) || OWNER_BLOCKED.test(i.text)) return 'owner';
   if (/\bitch\b/i.test(i.slug) || /^(blocked-by|status):[^\n]*\bitch\b/im.test(i.text)) return 'itch';
+  const fz = frozenPath(i.text);
+  if (fz) return `frozen (${fz})`;
   if (isSimBlocked(i.text) || (ctx.simHold && TOUCHES_SIM.test(i.text) && !/^sim:\s*no\b/m.test(i.text))) return 'sim-held';
   if (BACKEND_RE.test(i.text)) return 'backend';
   if (blockerKind(i.text, i.slug) === 'art') return 'art';
@@ -357,89 +412,28 @@ export function blockerKind(text: string, slug = ''): BlockerKind {
   if (classifyIdea(text) === 'sim') return 'sim';
   return 'none';
 }
+export { UNTESTED_CAP, UNTESTED_DIRS, readTsTree, untestedLines, untestedModules } from './pool-untested';
 
-/** Dirs scanned for modules no test imports (`pool:check --next` lists them as S test candidates). */
-export const UNTESTED_DIRS = ['src/game', 'src/ui', 'tools/ci'] as const;
-const isTestFile = (p: string): boolean => /\.(test|spec)\.ts$/.test(p);
-/** A helper a test reaches through: imports made by these files count as imports by the tests that use them. */
-const isHelperFile = (p: string): boolean => /(test-?kit|testing|support|helpers?)[^/]*\.ts$/.test(p) || p.startsWith('tests/');
-const REEXPORT_RE = /export\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s*from\s*['"](\.{1,2}\/[^'"]*)['"]/g;
-const IMPORT_RE = /(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]*)['"]/g;
-
-function resolveImport(from: string, spec: string, files: ReadonlySet<string>): string | undefined {
-  const parts = from.split('/').slice(0, -1);
-  for (const seg of spec.split('/')) {
-    if (seg === '..') parts.pop(); else if (seg !== '.') parts.push(seg);
-  }
-  const base = parts.join('/');
-  return [base, `${base}.ts`, `${base}/index.ts`, base.replace(/\.js$/, '.ts')].find((c) => files.has(c));
+/** Stale-ideas summary: one line for the merged-but-unmoved ideas, printed first by `--next`; undefined when there are none. */
+export function staleIdeasLine(slugs: readonly string[]): string | undefined {
+  if (slugs.length === 0) return undefined;
+  return `stale-ideas ${String(slugs.length)}: ${slugs.join(', ')} (merged, run idea:move <slug> done)`;
 }
 
-/**
- * Pure: modules under UNTESTED_DIRS that no test imports, directly or through a test-kit/helper file (helpers are followed
- * transitively; ordinary modules reached stop the walk). `files` maps repo-relative .ts path -> source text.
- */
-export function untestedModules(files: ReadonlyMap<string, string>): string[] {
-  const known = new Set(files.keys());
-  const tested = new Set<string>();
-  const seen = new Set<string>();
-  const queue = [...known].filter(isTestFile);
-  for (const t of queue) seen.add(t);
-  while (queue.length) {
-    const cur = queue.pop() as string;
-    for (const m of (files.get(cur) ?? '').matchAll(IMPORT_RE)) {
-      const dep = resolveImport(cur, m[1] as string, known);
-      if (!dep) continue;
-      tested.add(dep);
-      if (isHelperFile(dep) && !seen.has(dep)) { seen.add(dep); queue.push(dep); }
-    }
-  }
-  // A module re-exported by a tested module (`export ... from`) is covered; follow chains of re-exports.
-  const reexp = [...tested];
-  while (reexp.length) {
-    const cur = reexp.pop() as string;
-    for (const m of (files.get(cur) ?? '').matchAll(REEXPORT_RE)) {
-      const dep = resolveImport(cur, m[1] as string, known);
-      if (dep && !tested.has(dep)) { tested.add(dep); reexp.push(dep); }
-    }
-  }
-  for (const p of known) {
-    const m = /^(.*?)\.(?:dom\.)?(?:test|spec)\.ts$/.exec(p);
-    if (m && known.has(`${m[1] as string}.ts`)) tested.add(`${m[1] as string}.ts`);
-  }
-  const repoTests = [...known].filter((p) => /^tests\/repo\/.*\.test\.ts$/.test(p));
-  const repoText = repoTests.map((p) => files.get(p) ?? '').join('\n');
-  const covered = (p: string): boolean => {
-    const base = (p.split('/').pop() as string).replace(/\.ts$/, '');
-    if (tested.has(p) || tested.has(p.replace(/\.ts$/, '-pure.ts'))) return true;
-    if (repoTests.some((t) => (t.split('/').pop() as string).includes(base))) return true;
-    if (new RegExp(`(?<![\\w-])${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(repoText)) return true;
-    const src = files.get(p) ?? '';
-    return !/^export\s+(?:async\s+)?(?:const|let|var|function|class|enum|default|\{|\*)/m.test(src); // script wrapper or types-only
-  };
-  return [...known].filter((p) => UNTESTED_DIRS.some((d) => p.startsWith(`${d}/`))
-    && !isTestFile(p) && !isHelperFile(p) && !p.endsWith('.d.ts') && !p.endsWith('/index.ts') && !covered(p)).sort();
+/** Ready-to-run fix for the merged-but-unmoved ideas: one `idea:move <slug> done` chain; undefined when none. */
+export function staleFixLine(slugs: readonly string[]): string | undefined {
+  if (slugs.length === 0) return undefined;
+  return `fix: ${slugs.map((s) => `corepack pnpm -s idea:move ${s} done`).join(' && ')}`;
 }
 
-/** Reads every .ts under src, tests and tools (skips node_modules and dot dirs). */
-export function readTsTree(top: string): Map<string, string> {
-  const out = new Map<string, string>();
-  const walk = (rel: string): void => {
-    for (const e of readdirSync(join(top, rel), { withFileTypes: true })) {
-      const r = `${rel}/${e.name}`;
-      if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
-      if (e.isDirectory()) walk(r);
-      else if (e.name.endsWith('.ts')) out.set(r, readFileSync(join(top, r), 'utf8'));
-    }
-  };
-  for (const d of ['src', 'tests', 'tools']) if (existsSync(join(top, d))) walk(d);
-  return out;
+/** Held-done summary: ideas whose done file sits on an unmerged branch (`<slug>` + the branch name), one line printed after the stale-ideas line; undefined when none. */
+export function heldDoneLine(held: readonly { slug: string; branch: string }[]): string | undefined {
+  if (held.length === 0) return undefined;
+  const short = (b: string): string => (b.startsWith('worktree-agent-') ? b.slice('worktree-agent-'.length, 'worktree-agent-'.length + 8) : b);
+  return `held-done ${String(held.length)}: ${held.map((h) => `${h.slug} (${short(h.branch)})`).join(', ')}`;
 }
 
-export const UNTESTED_CAP = 15;
-/** Output lines for `--next`: `untested <path> [small]`, capped, with a trailing count when truncated. */
-export function untestedLines(paths: readonly string[], all = false): string[] {
-  const out = (all ? paths : paths.slice(0, UNTESTED_CAP)).map((p) => `untested ${p} [small]`);
-  if (!all && paths.length > UNTESTED_CAP) out.push(`untested: ${String(paths.length - UNTESTED_CAP)} more`);
-  return out;
+/** `--next` print order: the stale-ideas summary (when any), the held-done summary (when any), candidate lines, then blocked/blocked-by lines, then summary (parallel cap, hidden, in-flight), then the rest. Line text is unchanged. */
+export function orderNextLines(g: { candidates: string; blocked: readonly string[]; summary: readonly string[]; rest: readonly string[]; stale?: string; held?: string }): string[] {
+  return [...(g.stale ? [g.stale] : []), ...(g.held ? [g.held] : []), g.candidates, ...g.blocked, ...g.summary, ...g.rest];
 }

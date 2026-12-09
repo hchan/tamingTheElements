@@ -28,6 +28,18 @@ describe('guide screen (DOM)', () => {
     expect(root.children).toHaveLength(0);
   });
 
+  it('lists what each element plants on the Trap card, in element order', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const s = guideContent();
+    s.mount(root);
+    const rows = [...root.querySelectorAll('[data-id="trap"] .guideVariant')];
+    expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual(['Fire Bomb', 'Puddle', 'Spike', 'Gust']);
+    expect(rows.map((r) => (r as HTMLElement).dataset.element)).toEqual(['fire', 'water', 'earth', 'air']);
+    expect(rows[1]?.textContent).toContain('slows a foe');
+    s.unmount();
+  });
+
   it('is linked from Help', () => {
     expect(HELP_LINKS.some((l) => l.route === 'guide' && l.label === 'Guide')).toBe(true);
   });

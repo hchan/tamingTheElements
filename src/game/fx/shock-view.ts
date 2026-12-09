@@ -4,6 +4,7 @@ import { RING_POOL, SUPER_FLASH_MS, koWashStrength } from './hit-feel';
 import { createNumberPool } from './shock-numbers';
 import { drawRings, loadSplit, showFlash, stepFlash, stepSplit, stepWash } from './shock-parts';
 import type { ColorMatrixFilter, Ring } from './shock-parts';
+import { cutUp } from '../hud/banner-lanes';
 
 /**
  * Renderer-only KO desaturation wash (a camera colour-matrix filter) and hit shockwave rings (one pooled Graphics: a pale
@@ -11,7 +12,7 @@ import type { ColorMatrixFilter, Ring } from './shock-parts';
  * plays; paused holds them. Callers skip both under reduced motion.
  */
 
-export interface ShockLayer {
+interface ShockLayer {
   /** Starts the KO wash. */
   wash(): void;
   /** Plays a ring at (x, y) in `color`; `weight` 2 heavy, 3 super, 4 KO. */
@@ -29,7 +30,7 @@ export function createShockLayer(scene: Phaser.Scene, paused: () => boolean): Sh
   const numbers = createNumberPool(scene);
   /** Rings and super numbers that landed while the super cut-in ('tte.cut') was up: shown the moment it clears, so the band never hides the first impact. */
   const held: (() => void)[] = [];
-  const cutUp = (): boolean => scene.registry.get('tte.cut') === true;
+  const cutUpNow = (): boolean => cutUp(scene.registry);
   let flashRect: Phaser.GameObjects.Rectangle | undefined;
   let flashAge = -1;
   let washAge = -1;
@@ -65,10 +66,10 @@ export function createShockLayer(scene: Phaser.Scene, paused: () => boolean): Sh
   };
   function tick(_time: number, delta: number): void {
     if (!paused()) step(delta);
-    else if (cutUp()) numbers.holdFade(); // a held sim still shows the fade
+    else if (cutUpNow()) numbers.holdFade(); // a held sim still shows the fade
   }
   function step(delta: number): void {
-    if (held.length > 0 && !cutUp()) for (const f of held.splice(0)) f();
+    if (held.length > 0 && !cutUpNow()) for (const f of held.splice(0)) f();
     if (washAge >= 0 && filter) washAge = stepWash(filter, washAge, delta);
     if (splitAge >= 0 && split) splitAge = stepSplit(split, splitAge, delta);
     if (gfx) drawRings(gfx, rings, delta);
@@ -99,7 +100,7 @@ export function createShockLayer(scene: Phaser.Scene, paused: () => boolean): Sh
       attach();
     },
     ring(x, y, color, weight): void {
-      if (cutUp()) {
+      if (cutUpNow()) {
         held.push(() => { layer.ring(x, y, color, weight); });
         attach();
         return;
@@ -110,7 +111,7 @@ export function createShockLayer(scene: Phaser.Scene, paused: () => boolean): Sh
       attach();
     },
     superHit(x, y, amount, fraction, flash, reduced): void {
-      if (cutUp()) {
+      if (cutUpNow()) {
         held.push(() => { layer.superHit(x, y, amount, fraction, flash, reduced); });
         attach();
         return;
@@ -147,7 +148,7 @@ export function createShockLayer(scene: Phaser.Scene, paused: () => boolean): Sh
   return layer;
 }
 /** Test probe: the running wash and rings of `scene`. */
-export interface ShockState {
+interface ShockState {
   readonly washAge: number;
   /** Chromatic split offset now, 0..KO_SPLIT_PEAK. */
   readonly split: number;

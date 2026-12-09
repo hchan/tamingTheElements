@@ -1,4 +1,6 @@
-import { elementCue, healthCue, lifeReadout, type HudCharacter } from './bars';
+import { LOGICAL_WIDTH } from '../boot/viewport';
+import { clampFraction, elementCue, healthCue, lifeReadout, type HudCharacter } from './bars';
+import { NOMINAL_FRAME_MS } from './hud-ctx';
 
 /**
  * The slim Arcade top bar (Street Fighter / MvC style): a big life bar per side with the hero portrait at its outer end, a name
@@ -11,19 +13,19 @@ export const SLIM_H = 78;
 /** Bottom (HUD px) of the flat part of the dark scrim: the 0.38 band ends here. Floating call-outs stay below it (SNAG-CEIL-1). */
 export const SCRIM_BOTTOM = 102;
 export const SLIM_BAR_Y = 20;
-export const SLIM_LINE = 16;
+const SLIM_LINE = 16;
 export const SLIM_LINE_MAX = 18;
-export const SLIM_PORTRAIT = 48;
-export const SLIM_PORTRAIT_Y = 6;
+const SLIM_PORTRAIT = 48;
+const SLIM_PORTRAIT_Y = 6;
 /** Top of the second row (name, chips, tag, meter). */
 export const SLIM_ROW_B = 34;
 /** Bench portraits (qa-r5-bench-portraits-small): 60 px squares (qa-r13 raised 56 to 68; bench-chip-size trims to 60 so the chips and their life bars end at y 128, 8 px higher, leaving the combo counter more room under the HUD ceiling), chip 0 nearest the tag pill, hanging a little under the band. */
 export const CHIP_SIZE = 60;
-export const CHIP_PITCH = 64;
+const CHIP_PITCH = 64;
 /** The bench row sits under the timer strip (super segments end at y 50), so the chips never cover it (qa-r7-hud-2v2). */
 export const CHIP_Y = 58;
-export const CHIP_BAR_Y = CHIP_Y + CHIP_SIZE + 5;
-export const CHIP_BAR_LINE = 6;
+const CHIP_BAR_Y = CHIP_Y + CHIP_SIZE + 5;
+const CHIP_BAR_LINE = 6;
 /** Left edge of the tag pill for team 0 (right edge 550: a clear gap to the round pips and the timer, qa-r15). */
 export const PILL_X0 = 506;
 /** Bottom of the lowest bench life bar: the status-chip row starts under it when a side has a bench. */
@@ -41,7 +43,7 @@ export const getChipDrop = (): number => chipDrop;
 /** Side of a bench chip's portrait. */
 export const chipSize = (): number => CHIP_SIZE;
 
-export interface SlimBar {
+interface SlimBar {
   readonly minX: number;
   readonly maxX: number;
   readonly y: number;
@@ -52,7 +54,7 @@ export interface SlimBar {
 }
 
 /** Mirror a left-side x range for team 1 (the right side of the 1280 frame). */
-export const mirrorX = (team: number, x: number, w: number): number => (team === 0 ? x : 1280 - x - w);
+export const mirrorX = (team: number, x: number, w: number): number => (team === 0 ? x : LOGICAL_WIDTH - x - w);
 
 /** Team 0's bar spans 120..580, team 1's 700..1160 (team 0 fills from the left edge, team 1 from the right edge: both drain toward the outer edge), 120 px apart round the timer. */
 export function slimBar(team: number): SlimBar {
@@ -131,7 +133,7 @@ const lerpRgb = (a: number, b: number, k: number): number => {
  * by a quarter. `pulse` (0..1) lifts a critical bar toward a bright red, the low-health flash. Pure.
  */
 export function lifeFill(elementColor: number, fractionValue: number, pulse = 0): number {
-  const p = Number.isNaN(fractionValue) ? 1 : Math.min(1, Math.max(0, fractionValue));
+  const p = clampFraction(fractionValue);
   if (p <= LOW_FLASH_AT) return lerpRgb(EMBER, 0xe0402e, pulse);
   if (p >= 0.5) return elementColor;
   return lerpRgb(EMBER, WOUND, (p - LOW_FLASH_AT) / (0.5 - LOW_FLASH_AT));
@@ -139,7 +141,7 @@ export function lifeFill(elementColor: number, fractionValue: number, pulse = 0)
 
 /** Ms the ghost (lost-life) segment holds after a hit before it drains, and the fraction of max life it drains per ms. */
 export const TRAIL_HOLD_MS = 500;
-export const TRAIL_DRAIN_PER_MS = 0.0007;
+const TRAIL_DRAIN_PER_MS = 0.0007;
 /** Longest frame step the ghost counts (a stalled tab must not skip the hold). */
 const TRAIL_MAX_DT = 50;
 
@@ -154,7 +156,7 @@ export interface Trail {
  * Steps a hero's ghost trail by `dtMs` (frame-rate independent): it jumps to any gain, holds TRAIL_HOLD_MS after a loss, then
  * drains to the current life. With reduced motion it holds and then vanishes (no gliding). Returns the lagging life to draw up to.
  */
-export function stepTrail(t: Trail, hp: number, maxHp: number, reduced: boolean, dtMs = 1000 / 60): number {
+export function stepTrail(t: Trail, hp: number, maxHp: number, reduced: boolean, dtMs = NOMINAL_FRAME_MS): number {
   if (hp >= t.v) {
     t.v = hp;
     t.hold = TRAIL_HOLD_MS;

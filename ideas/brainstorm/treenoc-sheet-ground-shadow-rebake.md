@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-28
+priority: medium
 ---
 
 # Treenoc sheet: soft grey ground shadow reads as a pale halo (art, art-director)

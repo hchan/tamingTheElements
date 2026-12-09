@@ -1,4 +1,4 @@
-// `pnpm deploy:pages [--dry-run]`: publish the Pages build to the `gh-pages` branch without GitHub Actions.
+// `pnpm deploy:pages [--dry-run] [--ignore-long-gate]`: publish the Pages build to the `gh-pages` branch without GitHub Actions.
 // Force-push is allowed for this one branch only; the target is hard-coded and anything else is refused.
 // See docs/DEPLOYMENT.md "Deploying without GitHub Actions".
 import { spawnSync } from 'node:child_process';
@@ -26,7 +26,7 @@ export interface Options {
 
 export const STATUS_FILE = 'tools/ci/long-gate-status.json';
 
-/** Only `--dry-run` is meaningful; `--branch` exists so that any target other than gh-pages is refused loudly. */
+/** Flags: `--dry-run`, `--ignore-long-gate`; `--branch` (or `--branch=`) is meaningful only as `gh-pages`; `--branch` exists so that any target other than gh-pages is refused loudly. */
 export function parseCliArgs(argv: readonly string[]): Options {
   let dryRun = false;
   let branch = PAGES_BRANCH;
@@ -91,11 +91,17 @@ function run(cmd: string[], cwd?: string): void {
 }
 
 /** Enforced: refuse unless HEAD differs from lastGood only by gate-neutral paths. Shadow mode (enforce false): warn only. */
-function checkLongGate(opts: Options): void {
+/** Paths that differ between `good` and HEAD, listed NUL-separated so non-ASCII and spaced names stay raw. */
+export function pathsChangedSince(good: string, cwd?: string): string[] {
+  return git(['diff', '-z', '--name-only', good, 'HEAD'], cwd).split('\0');
+}
+
+export function checkLongGate(opts: Options, statusFile: string = STATUS_FILE): void {
   if (opts.ignoreLongGate === true) return void console.warn('warning: --ignore-long-gate set, skipping the long gate check.');
   let status: { enforce?: unknown; lastGood?: { sha?: unknown } } = {};
   try {
-    status = JSON.parse(readFileSync(STATUS_FILE, 'utf8')) as typeof status;
+    const parsed: unknown = JSON.parse(readFileSync(statusFile, 'utf8'));
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) status = parsed as typeof status;
   } catch {
     /* missing or unreadable: treated as no lastGood */
   }
@@ -104,7 +110,7 @@ function checkLongGate(opts: Options): void {
   let problem = '';
   if (typeof good !== 'string' || !/^[0-9a-f]{40}$/.test(good)) problem = 'the long gate has no lastGood recorded';
   else {
-    const beyond = pathsBeyondLongGate(git(['diff', '--name-only', good, 'HEAD']).split('\n'));
+    const beyond = pathsBeyondLongGate(pathsChangedSince(good));
     if (beyond.length > 0) problem = `HEAD differs from the long-gate-passed commit ${good.slice(0, 7)} in ${beyond.length} file(s), e.g. ${beyond[0] ?? ''}`;
   }
   if (problem === '') return;

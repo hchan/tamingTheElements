@@ -1,8 +1,5 @@
 import type Phaser from 'phaser';
 
-/** Game event emitted when a full-screen DOM overlay starts or stops blocking the arena (true = blocked). */
-export const BLOCKED_EVENT = 'tte:blocked';
-
 function button(id: string, label: string, text: string): HTMLButtonElement {
   const b = document.createElement('button');
   b.id = id;
@@ -10,6 +7,14 @@ function button(id: string, label: string, text: string): HTMLButtonElement {
   b.textContent = text;
   b.setAttribute('aria-label', label);
   return b;
+}
+
+/** True when the key event comes from a field the player types into (input, textarea, select, contenteditable). */
+function isTypingTarget(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null;
+  if (!el || typeof el.tagName !== 'string') return false;
+  const ce = el.getAttribute('contenteditable');
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || ce === '' || ce === 'true';
 }
 
 /**
@@ -29,7 +34,7 @@ export function installPresentation(game: Phaser.Game, host: HTMLElement): void 
     host.append(fs);
     cleanups.push(() => { fs.remove(); });
     const onKey = (e: KeyboardEvent): void => {
-      if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isTypingTarget(e.target)) return;
       toggle();
     };
     win.addEventListener('keydown', onKey);

@@ -6,6 +6,7 @@ import {
   newGameToGarrison,
   startBattle,
 } from './parity/helpers';
+import { pickResolution } from '../../src/game/boot/viewport';
 import { waitFor, waitForArena } from './support/wait';
 
 interface Vp {
@@ -93,7 +94,8 @@ for (const vp of VIEWPORTS) {
         await page.locator('#game canvas').waitFor();
         await waitForArena(page);
         const r = await expectCanvasFits(page);
-        const res = vp.dsf <= 1.5 ? 1.5 : Math.min(2, Math.ceil(vp.dsf));
+        // Same rule as the game (a 1x 1440p window renders at 2, support-1440p-display).
+        const res = pickResolution(vp.dsf, vp.w, vp.h);
         expect(r.bw).toBe(1280 * res);
         expect(r.bh).toBe(720 * res);
         // Device pixels covered by the canvas never exceed the backing store by more than the capped ratio.

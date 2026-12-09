@@ -1,19 +1,20 @@
+import { clamp01 } from '../views/pose-math';
 import type { Element, RenderView } from '@core/index';
 import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, StatusId, TRAP_PUDDLE_LINGER_TICKS, WEATHER_ELEMENTS, WEATHER_TICKS } from '@core/index';
 import { buffColor, elapsedFraction, HOSTILE_STATUS } from './buffs';
 import { mainBar } from './bars';
-import { stunWord } from './stun-secs';
+import { ceilSecs, stunWord } from './stun-secs';
 import { CC_DR_RESET_TICKS, type CcDrState } from './cc-dr-tracker';
 
 /**
- * Arcade status chips (ideas/brainstorm/health-bar-status-icons): every buff and debuff on a hero as one small chip under its
+ * Arcade status chips (ideas/done/health-bar-status-icons): every buff and debuff on a hero as one small chip under its
  * health bar. Pure (no Phaser) and read-only: it reads statuses, the Arcade read-outs, the weather and the elemental buff
  * from the RenderView and invents nothing the sim does not already expose. A chip is a shape (plus for a buff, cross for a
  * debuff), a short word and the seconds left, so it never relies on colour; the time bar under it drains as the effect runs out.
  */
 
 /** Sim ticks per second (docs/DETERMINISM.md: a fixed 50 Hz step). */
-export const TICKS_PER_SEC = 50;
+export { TICKS_PER_SEC } from './stun-secs';
 export const CHIP_W = 96;
 const CHIP_H = 16;
 export const CHIP_GAP = 3;
@@ -46,15 +47,15 @@ function chipRank(r: { key: string; hostile: boolean }): number {
   if (r.key === 'weather' || r.key === 'elem') return 3;
   return r.hostile ? 1 : 2;
 }
-export const DEFAULT_CHIP_LAYOUT: ChipLayout = { scale: 1, top: CHIP_Y };
+const DEFAULT_CHIP_LAYOUT: ChipLayout = { scale: 1, top: CHIP_Y };
 /** Font px of the chip word at layout scale 1 (the chip box is sized for it). */
 export const CHIP_FONT = 12;
 /** Chip fill opacity: high enough that the word reads over the crowd band and torch glow (qa-r126). */
 export const CHIP_FILL_ALPHA = 0.9;
 
-export type ChipGlyph = 'plus' | 'cross';
+type ChipGlyph = 'plus' | 'cross';
 
-export interface StatusChip {
+interface StatusChip {
   /** Stable key: `s<StatusId>`, `root`, `stun`, `guard`, `safe`, `weather`, `elem` or `more`. */
   readonly key: string;
   /** The word on the chip (never colour alone), e.g. `ADREN`. */
@@ -77,19 +78,19 @@ export interface StatusChip {
 
 /** Line-segment icons (x0, y0, x1, y1, ... in -1..1) for the crowd-control chips, drawn like `ROOT_ICON` in status-fx.ts. */
 /** Stun: a broken ring (two arcs with a gap, as four chords). */
-export const STUN_ICON: readonly number[] = [-0.9, 0.2, -0.6, -0.6, -0.6, -0.6, 0.1, -0.9, 0.9, -0.2, 0.6, 0.6, 0.6, 0.6, -0.1, 0.9];
+const STUN_ICON: readonly number[] = [-0.9, 0.2, -0.6, -0.6, -0.6, -0.6, 0.1, -0.9, 0.9, -0.2, 0.6, 0.6, 0.6, 0.6, -0.1, 0.9];
 /** Mire: three blobs (short ticks) over a line. */
-export const MIRE_ICON: readonly number[] = [-0.8, 0.5, 0.8, 0.5, -0.7, -0.1, -0.5, -0.1, -0.1, -0.5, 0.1, -0.5, 0.5, -0.1, 0.7, -0.1];
+const MIRE_ICON: readonly number[] = [-0.8, 0.5, 0.8, 0.5, -0.7, -0.1, -0.5, -0.1, -0.1, -0.5, 0.1, -0.5, 0.5, -0.1, 0.7, -0.1];
 /** Snag-safe: an open root cross (the Snag cross with its middle missing). */
-export const SNAG_SAFE_ICON: readonly number[] = [-0.9, -0.5, -0.3, -0.15, 0.3, 0.15, 0.9, 0.5, 0.9, -0.5, 0.3, -0.15, -0.3, 0.15, -0.9, 0.5];
+const SNAG_SAFE_ICON: readonly number[] = [-0.9, -0.5, -0.3, -0.15, 0.3, 0.15, 0.9, 0.5, 0.9, -0.5, 0.3, -0.15, -0.3, 0.15, -0.9, 0.5];
 /** Dazed: a spiral of three turning chords. */
-export const DAZE_ICON: readonly number[] = [0, 0, 0.5, 0, 0.5, 0, 0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.8, -0.5, 0.8, 0.9, 0.8];
+const DAZE_ICON: readonly number[] = [0, 0, 0.5, 0, 0.5, 0, 0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.8, -0.5, 0.8, 0.9, 0.8];
 /** Iced: a snowflake (three crossing lines). */
-export const ICED_ICON: readonly number[] = [0, -0.9, 0, 0.9, -0.8, -0.45, 0.8, 0.45, -0.8, 0.45, 0.8, -0.45];
+const ICED_ICON: readonly number[] = [0, -0.9, 0, 0.9, -0.8, -0.45, 0.8, 0.45, -0.8, 0.45, 0.8, -0.45];
 /** Downed: a figure lying down (a long body line and a head tick) over the ground. */
-export const DOWN_ICON: readonly number[] = [-0.9, 0.3, 0.5, 0.3, 0.5, 0.3, 0.8, -0.2, -0.9, 0.7, 0.9, 0.7];
+const DOWN_ICON: readonly number[] = [-0.9, 0.3, 0.5, 0.3, 0.5, 0.3, 0.8, -0.2, -0.9, 0.7, 0.9, 0.7];
 /** Silenced: a bar struck through a speaker's mouth (a box with a slash). */
-export const SILENCE_ICON: readonly number[] = [-0.7, -0.3, -0.7, 0.3, -0.7, 0.3, -0.2, 0.3, -0.2, 0.3, 0.3, 0.7, 0.3, 0.7, 0.3, -0.7, 0.3, -0.7, -0.2, -0.3, -0.2, -0.3, -0.7, -0.3, -0.9, 0.9, 0.9, -0.9];
+const SILENCE_ICON: readonly number[] = [-0.7, -0.3, -0.7, 0.3, -0.7, 0.3, -0.2, 0.3, -0.2, 0.3, 0.3, 0.7, 0.3, 0.7, 0.3, -0.7, 0.3, -0.7, -0.2, -0.3, -0.2, -0.3, -0.7, -0.3, -0.9, 0.9, 0.9, -0.9];
 /** Icon per chip key for the states above (`s<StatusId>` for the crowd-control statuses). */
 export const CC_ICONS: Readonly<Record<string, readonly number[]>> = {
   stun: STUN_ICON, mire: MIRE_ICON, nosnag: SNAG_SAFE_ICON,
@@ -98,7 +99,7 @@ export const CC_ICONS: Readonly<Record<string, readonly number[]>> = {
 };
 
 /** Short word per timed status; the debuffs (Tornado, Ice Blast, tidal slow) match `isHostile` in buffs.ts. */
-const STATUS_WORD: Readonly<Record<number, string>> = {
+export const STATUS_WORD: Readonly<Record<number, string>> = {
   [StatusId.adrenaline]: 'ADREN',
   [StatusId.fireDance]: 'DANCE',
   [StatusId.rockArmour]: 'STONE',
@@ -123,7 +124,7 @@ const STATUS_WORD: Readonly<Record<number, string>> = {
 };
 
 /** DR bucket words, in cc-dr-tracker bucket order (disorient, incapacitate, stun, silence); they reuse the CC chip words. */
-const DR_WORD: readonly string[] = ['DAZE', 'ICE', 'DOWN', 'SILENCE'];
+export const DR_WORD: readonly string[] = ['DAZE', 'ICE', 'DOWN', 'MUTE'];
 
 /** One friendly-shaped chip per bucket at DR level 1 (`HALF`) or 2 (`IMMUNE`); level 0 shows nothing. Word plus glyph, never colour alone. */
 export function ccDrRaws(dr: readonly CcDrState[]): Raw[] {
@@ -131,17 +132,17 @@ export function ccDrRaws(dr: readonly CcDrState[]): Raw[] {
   dr.forEach((d, i) => {
     const word = DR_WORD[i];
     if (word === undefined || d.level === 0) return;
-    out.push({ key: `dr${String(i)}`, label: `${word} ${d.level === 1 ? 'HALF' : 'IMMUNE'}`, hostile: false, ticksLeft: d.ticksLeft, remaining: Math.min(1, Math.max(0, d.ticksLeft / CC_DR_RESET_TICKS)) });
+    out.push({ key: `dr${String(i)}`, label: `${word} ${d.level === 1 ? 'HALF' : 'IMMUNE'}`, hostile: false, ticksLeft: d.ticksLeft, remaining: clamp01(d.ticksLeft / CC_DR_RESET_TICKS) });
   });
   return out;
 }
 
 /** By `Weather` kind - 1: the word on the chip. */
-const WEATHER_WORD: readonly string[] = ['SUN', 'RAIN', 'SAND', 'GALE', 'ECLIPSE'];
+export const WEATHER_WORD: readonly string[] = ['SUN', 'RAIN', 'SAND', 'GALE', 'ECLIPSE'];
 
 /** Seconds left for `ticks` game ticks, rounded up so a running effect never shows 0s. */
 export function secsLeft(ticks: number): number {
-  return Math.max(0, Math.ceil(ticks / TICKS_PER_SEC));
+  return ceilSecs(ticks);
 }
 
 /** The chip text: `▲ ADREN 12s` for a buff, `▼ SLOW 3s` for a debuff, no time for a state without one. */
@@ -185,7 +186,7 @@ export function collectStatusChips(view: RenderView, team: number, id: number, e
   });
   const ar = view.arcade();
   if (ar) {
-    const unit = (left: number, total: number): number => Math.min(1, Math.max(0, left / total));
+    const unit = (left: number, total: number): number => clamp01(left / total);
     if (ar.rooted(id)) {
       const left = ar.rootLeft(id);
       raw.push({ key: 'root', label: 'SNAGGED', hostile: true, ticksLeft: left, remaining: unit(left, SNAG_ROOT_TICKS) });
@@ -241,4 +242,10 @@ export function collectStatusChips(view: RenderView, team: number, id: number, e
     out.push({ key: 'more', label: 'MORE', hostile: false, glyph: 'plus', secs: null, remaining: 1, ...place(out.length), w, h, color: buffColor(false, highContrast), text: `+${String(raw.length - shown.length)} more` });
   }
   return out;
+}
+
+/** The font size (px) at which a label measured `width` px wide at `px` fits `avail` px: never larger than `px`, never below 8. */
+export function fitChipFont(px: number, width: number, avail: number): number {
+  if (width <= avail || width <= 0) return px;
+  return Math.max(8, Math.floor((px * avail) / width));
 }

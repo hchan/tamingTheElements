@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-28
 sim: yes | size: M | blocked-by: HELD until the night is pushed (no sim-changing brief while NOT PUSHED), single sim claim
+priority: medium
 ---
 
 # Melee wind-up telegraph needs a sim change

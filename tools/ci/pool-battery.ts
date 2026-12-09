@@ -4,6 +4,7 @@
  * Non-macOS or an unreadable battery never blocks.
  */
 import { execFileSync } from 'node:child_process';
+import { currentPlatform } from './platform';
 
 /** Percent at or under which no builder launches. The only copy; tests import it. */
 export const BATTERY_FLOOR_PCT = 20;
@@ -18,7 +19,7 @@ export function parseBatteryPct(out: string): number | undefined {
 }
 
 /** Measured percent (AC or not), honouring the env override; undefined when unreadable or not macOS. */
-export function batteryPct(env: NodeJS.ProcessEnv = process.env, platform: string = process.platform): number | undefined {
+export function batteryPct(env: NodeJS.ProcessEnv = process.env, platform: string = currentPlatform()): number | undefined {
   const fake = env[FAKE_BATTERY_ENV];
   if (fake !== undefined && fake !== '') return /^\d+$/.test(fake) ? Number(fake) : undefined;
   if (platform !== 'darwin') return undefined;

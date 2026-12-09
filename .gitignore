@@ -49,6 +49,7 @@ __pycache__/
 /.scratch-*.log
 /node_modules
 .claude/agent-pool.on
+.claude/agent-pool.target
 .claude/flake-nightly.on
 .claude/*.on
 

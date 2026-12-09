@@ -17,9 +17,4 @@ test('Escape skips the cinematic; auto-repeat of Enter does nothing', async ({ p
   await waitFor(page, 'cinematic finished or shut down after skip', CINEMATIC_DONE);
 });
 
-test('Enter skips the cinematic', async ({ page }) => {
-  await page.goto('/?ff=cinematicDemo');
-  await waitFor(page, 'cinematic ready', CINEMATIC_READY);
-  await page.keyboard.press('Enter');
-  await waitFor(page, 'cinematic finished or shut down after skip', CINEMATIC_DONE);
-});
+// Enter, NumpadEnter and the other keys are pinned in src/game/cinematics/keys.test.ts; the Escape test above keeps one real key through the scene.

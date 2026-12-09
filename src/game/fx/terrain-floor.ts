@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
 import { arcadePlayfield } from '@core/index';
+import { rgbCsv } from './color-css';
 import { PAINT_TEXTURE, PAINT_URL, WALL_Y } from './terrain-stage-layout';
 import { PATCH_COLORS } from './terrain-fx';
 import {
   BORDER_CORNER_BASE, BORDER_E, BORDER_FADE, BORDER_STRENGTH, BORDER_N, BORDER_S, BORDER_TILES, BORDER_W, TILE_COLUMNS, TILE_SIZE, TILE_TEXTURE, TILE_URL,
-  DECOR_KINDS, borderGrid, decorGrid, floorVeilAlpha, paintDecorAtlas, patchCover, tileDetailAlpha, tileGrid, type TerrainTune,
+  DECOR_KEEPOUT, DECOR_KINDS, borderGrid, decorAlpha, decorGrid, floorVeilAlpha, floorVeilColor, paintDecorAtlas, patchCover, tileDetailAlpha, tileGrid, type TerrainTune,
 } from './terrain-tiles';
 
 /**
@@ -48,7 +49,7 @@ function paintBorderAtlas(scene: Phaser.Scene): void {
   if (!tex || !ctx) return;
   const T = TILE_SIZE;
   PATCH_COLORS.forEach((color, row) => {
-    const rgb = `${String((color >> 16) & 255)},${String((color >> 8) & 255)},${String(color & 255)}`;
+    const rgb = rgbCsv(color);
     const ramp = (x0: number, y0: number, x1: number, y1: number): CanvasGradient => {
       const gr = ctx.createLinearGradient(x0, y0, x1, y1);
       gr.addColorStop(0, `rgba(${rgb},${String(BORDER_STRENGTH)})`);
@@ -173,7 +174,7 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
     const key = `${String(stage)}:${patches.slice(0, count * 4).join(',')}`;
     if (key === decorKey || !ensureDecorAtlas(scene)) return;
     const oy = ORIGIN_Y + BAND_ROWS * TILE_SIZE;
-    const flat = decorGrid(stage, seed, COLS, ROWS, patchCover(patches, count, COLS, ROWS, ORIGIN_Y, TILE_SIZE)).slice(BAND_ROWS * COLS);
+    const flat = decorGrid(stage, seed, COLS, ROWS, patchCover(patches, count, COLS, ROWS, ORIGIN_Y, TILE_SIZE, DECOR_KEEPOUT)).slice(BAND_ROWS * COLS);
     const data = Array.from({ length: ROWS - BAND_ROWS }, (_, y) => flat.slice(y * COLS, (y + 1) * COLS).map((k) => (k < 0 ? -1 : (stage - 1) * DECOR_KINDS + k)));
     if (!decorLayer) {
       decorMap = scene.make.tilemap({ data, tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
@@ -199,13 +200,13 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
       if (stage > 0 && !paint && scene.textures.exists(PAINT_TEXTURE)) buildPaint();
       if (stage > 0 && patches && count !== undefined) buildBorder(stage, patches, count);
       if (stage > 0 && patches && count !== undefined) buildDecor(stage, patches, count);
-      decorLayer?.setAlpha(alpha * tileDetailAlpha(stage)).setVisible(stage > 0);
+      decorLayer?.setAlpha(alpha * decorAlpha(stage)).setVisible(stage > 0);
       borderLayer?.setAlpha(alpha).setVisible(stage > 0 && tune()?.border !== false);
       layer?.setAlpha(alpha * FLOOR_ALPHA * tileDetailAlpha(stage)).setVisible(stage > 0);
       if (paint && stage > 0 && stage !== painted) {
         paint.setFrame(paintFrame(stage));
         edge?.setFillStyle(edgeColor(stage));
-        veil?.setFillStyle(edgeColor(stage));
+        veil?.setFillStyle(floorVeilColor(stage));
         painted = stage;
       }
       paint?.setAlpha(alpha * FLOOR_ALPHA).setVisible(stage > 0);

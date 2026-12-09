@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { diagnoseLine, logPathFromPlist, notifyFile, runSlot, stoppedLoopExit } from '../../tools/ci/nightly-diagnose-slot';
 import type { FixStatus } from '../../tools/ci/nightly-fix-logic-types';
-import { JOBS, METRICS_JOB, PC_GATE_JOB, PC_GATE_TMPL, METRICS_TMPL, render, varsFor } from '../../tools/ci/nightly-install';
+import { JOBS, METRICS_JOB, PC_GATE_JOB, PC_GATE_TMPL, REDMAIN_JOB, METRICS_TMPL, render, varsFor } from '../../tools/ci/nightly-install';
 
 const tmpl = readFileSync('tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl', 'utf8');
 
@@ -120,5 +120,16 @@ describe('nightly launchd template', () => {
     expect(m).not.toMatch(/\/Users\/|\.ssh|\b\d{1,3}(?:\.\d{1,3}){3}\b|@/);
     const dry = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { encoding: 'utf8' });
     expect(dry.stdout).toContain('dev.tte.pc-gate-tick.plist');
+  });
+  it('redmain fix tick is a 600 s interval job without an Hour key, installed by default', () => {
+    const text = render(readFileSync(PC_GATE_TMPL, 'utf8'), varsFor(REDMAIN_JOB, { repo: '/r', corepack: '/c/corepack', path: '/a', home: '/h', log: '/l.log' }));
+    expect(REDMAIN_JOB.label).toBe('dev.tte.redmain-fix-tick');
+    expect(text).toContain('<key>StartInterval</key>\n  <integer>600</integer>');
+    expect(text).not.toMatch(/Hour|StartCalendarInterval/);
+    expect(text).toContain('<string>tools/ci/redmain-fix.ts</string>');
+    expect(text).toContain('<string>tick</string>');
+    expect(JOBS).not.toContain(REDMAIN_JOB);
+    const dry = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { encoding: 'utf8' });
+    expect(dry.stdout).toContain('dev.tte.redmain-fix-tick.plist');
   });
 });

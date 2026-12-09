@@ -3,9 +3,9 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { repoRoot as root } from '../repo-root';
 
 const TAG = 'legacy-crafty-1.0';
-const root = resolve(import.meta.dirname, '../..');
 const out = process.env['TTE_ORACLE_DIR'] ?? resolve(root, '.oracle');
 const EXCLUDE = 'war/WEB-INF/user.properties';
 

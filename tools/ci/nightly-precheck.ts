@@ -59,6 +59,13 @@ export function failingNames(r: { stdout: string; stderr: string }, n = PRECHECK
   return [...out].slice(0, n);
 }
 
+/** Not-run reason of a red precheck: first 3 failing names plus the `(N)` count; keeps the `precheck failed` prefix (nightly-precheck-retry.ts). */
+export function precheckReason(sha: string, failing: readonly string[]): string {
+  const head = `precheck failed at ${sha.slice(0, 7)}`;
+  if (failing.length === 0) return `${head}; not submitted`;
+  return `${head}: ${failing.slice(0, 3).join(', ')} (${failing.length}); not submitted`;
+}
+
 /** One line for the fixer prompt and the needs-human note: the failing names of a red precheck at `sha`, else ''. */
 export function precheckNote(s: PrecheckStatus | undefined, sha: string): string {
   if (!s || s.pass || s.sha !== sha) return '';

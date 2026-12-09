@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync 
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LOCK_STALE_MS } from '../../tools/ci/nightly-fix-logic-schedule';
-import { acquireLock, leaseLogPath, lockPath } from '../../tools/ci/nightly-fix-state';
+import { acquireLock, leaseLogPath, lockPath, releaseLock } from '../../tools/ci/nightly-fix-state';
 import type { FixDeps } from '../../tools/ci/nightly-fix-types';
 import { LOCK_DEAD_MARGIN_MS, lockBody, lockDead, parseLockPid } from '../../tools/ci/nightly-lock';
 
@@ -47,6 +47,14 @@ describe('nightly-lock pure helpers', () => {
     expect(lockDead({ startedMs: s, nowMs: stop + LOCK_DEAD_MARGIN_MS, pid: 7, isAlive: alive })).toBe(true);
   });
 
+  it('the hard stop follows the injected OS offset (+60 min vs Node)', () => {
+    // Node-local 05:00 is OS 06:00: the OS 07:00 stop is Node 06:00, not Node 07:00.
+    const s = at(5).getTime();
+    const stop = at(6).getTime();
+    expect(lockDead({ startedMs: s, nowMs: stop + LOCK_DEAD_MARGIN_MS - 1, pid: 7, isAlive: alive, localOffsetMin: 60 })).toBe(false);
+    expect(lockDead({ startedMs: s, nowMs: stop + LOCK_DEAD_MARGIN_MS, pid: 7, isAlive: alive, localOffsetMin: 60 })).toBe(true);
+  });
+
   it('a daytime run has its 22:00 stop', () => {
     const s = at(11).getTime();
     const stop = at(22).getTime();
@@ -84,11 +92,13 @@ describe('acquireLock (nightly-fix-state) with the lock file', () => {
     expect(parseLockPid(readFileSync(lock(), 'utf8'))).toBe(process.pid);
   });
 
-  it('after the file is removed (release) the lock can be taken again', () => {
+  it('after releaseLock the lock can be taken again with no orphan log line and no leftover lease', () => {
     expect(acquireLock(deps(at(2)))).toBe(true);
-    rmSync(lock());
+    releaseLock(deps(at(2)));
     expect(existsSync(lock())).toBe(false);
+    expect(existsSync(join(dir, 'nightly-fix.lease'))).toBe(false);
     expect(acquireLock(deps(at(3)))).toBe(true);
+    expect(existsSync(leaseLogPath(dir)) ? readFileSync(leaseLogPath(dir), 'utf8') : '').not.toMatch(/orphan/);
   });
 
   it('takes over a lock whose holder pid is gone', () => {

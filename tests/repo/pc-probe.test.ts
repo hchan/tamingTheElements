@@ -3,11 +3,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LANES } from '../../tools/ci/pc-job';
-import { cacheFile, formatProbe, main, noteExit, parseProbe, probe, probeExit, probeScript, readCache, writeCache, type Probe } from '../../tools/ci/pc-probe';
+import { PROBE_DETAIL_MS, cacheFile, detailBudgetMs, formatProbe, main, noteExit, parseProbe, probe, probeExit, probeScript, readCache, writeCache, type Probe } from '../../tools/ci/pc-probe';
 import type { Remote } from '../../tools/ci/pc-remote';
 import { decide } from '../../tools/ci/pc-decide';
 import { skipReason } from '../../tools/ci/nightly-flake';
 import { pcDownVerdict } from '../../tools/ci/gate-pc-down';
+import { gitInit } from './helpers/git-fixture';
 
 const FAKE = resolve('tests/repo/fixtures/fake-ssh.sh');
 const ALIAS = 'secret-pc-alias';
@@ -30,7 +31,8 @@ beforeEach(() => {
   process.env['PATH'] = `${bin}:${process.env['PATH'] ?? ''}`;
   process.env['FAKE_SSH_LOG'] = join(root, 'ssh.log');
   process.env['FAKE_SSH_CALLS'] = join(root, 'calls.log');
-  process.env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['FAKE_SSH_DOWN', 'FAKE_SSH_FAIL_FIRST', 'FAKE_SSH_SLEEP_BASH', 'FAKE_SSH_STDERR', 'FAKE_SSH_SLEEP', 'FAKE_SSH_STATE', 'FAKE_DF_KB'].includes(k)));
+  process.env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['FAKE_SSH_DOWN', 'FAKE_SSH_FAIL_FIRST', 'FAKE_SSH_SLEEP_BASH', 'FAKE_SSH_STDERR', 'FAKE_SSH_SLEEP', 'FAKE_SSH_STATE', 'FAKE_DF_KB'].includes(k) && !/^(TTE_PC_PROBE_|TTE_REMOTE|TTE_SSH)/.test(k)));
+  // pc-probe reads TTE_PC_PROBE_DETAIL_MS from process.env itself, so an operator's value is dropped here, not only from the child env.
   remote = { alias: ALIAS, distro: 'Ubuntu', ssh: FAKE };
 });
 afterEach(() => {
@@ -176,6 +178,18 @@ describe('probe (fake ssh)', () => {
     writeCache(f, p);
     expect(readCache(f, p.at + 20_000, 60)).toBeUndefined();
   });
+  it('a slow but answering detail script (loaded PC) yields detail, not unavailable, with the default budget', async () => {
+    mkClones();
+    process.env['FAKE_SSH_SLEEP_BASH'] = '2'; // stands in for the measured 12 s; the default budget must cover it by a wide margin
+    expect(PROBE_DETAIL_MS).toBeGreaterThanOrEqual(30_000);
+    expect(detailBudgetMs({})).toBe(PROBE_DETAIL_MS);
+    expect(detailBudgetMs({ TTE_PC_PROBE_DETAIL_MS: '3000' })).toBe(3000);
+    expect(detailBudgetMs({ TTE_PC_PROBE_DETAIL_MS: 'x' })).toBe(PROBE_DETAIL_MS);
+    const p = await probe(remote, { detailMs: detailBudgetMs({}) });
+    expect(p.detail).toBeUndefined();
+    expect(p.phase).toBe('detail');
+    expect(formatProbe(p)).not.toContain('detail unavailable');
+  });
   it('with --frames, an unavailable detail is not reported as up (the frames check never ran)', async () => {
     mkClones();
     process.env['FAKE_SSH_SLEEP_BASH'] = '5';
@@ -195,9 +209,10 @@ describe('probe (fake ssh)', () => {
   it('a down verdict names the phase and an ssh error category, never the alias', async () => {
     process.env['FAKE_SSH_DOWN'] = '1';
     process.env['FAKE_SSH_STDERR'] = `kex_exchange_identification: read: Connection reset by peer (${ALIAS})`;
-    const p = await probe(remote);
-    expect(p).toMatchObject({ state: 'down', phase: 'reach', err: 'reset' });
-    expect(formatProbe(p)).toContain('reset');
+    process.env['FAKE_SSH_STDERR'] = `kex_exchange_identification: read: Connection refused (${ALIAS})`;
+    const p = await probe(remote, { sleep: () => Promise.resolve() });
+    expect(p).toMatchObject({ state: 'down', phase: 'reach', err: 'refused' });
+    expect(formatProbe(p)).toContain('refused');
     expect(JSON.stringify(p)).not.toContain(ALIAS);
   });
   it('reach call first, then the detail script, and hashes the alias', async () => {
@@ -210,13 +225,30 @@ describe('probe (fake ssh)', () => {
   });
   it('retries twice more when ssh fails, then reports unreachable with the attempt count', async () => {
     process.env['FAKE_SSH_DOWN'] = '1';
-    const p = await probe(remote);
+    const p = await probe(remote, { sleep: () => Promise.resolve() });
     expect(p).toMatchObject({ state: 'down', why: 'unreachable', tries: 3 });
     expect(formatProbe(p)).toContain('after 3 tries');
     expect(calls()).toBe(3);
     rmSync(join(root, 'calls.log'));
     await probe(remote, { tries: 1 });
     expect(calls()).toBe(1);
+  });
+  it('instant closed/kex drops under ssh load are busy (ssh-throttled), not down, and spaced >= 3 s', async () => {
+    process.env['FAKE_SSH_DOWN'] = '1';
+    process.env['FAKE_SSH_STDERR'] = `kex_exchange_identification: Connection closed by remote host (${ALIAS})`;
+    const sleeps: number[] = [];
+    const p = await probe(remote, { sleep: (ms) => Promise.resolve(void sleeps.push(ms)) });
+    expect(p).toMatchObject({ state: 'busy', why: 'ssh-throttled', detail: 'unavailable', err: 'closed', tries: 3 });
+    expect(probeExit(p)).toBe(0);
+    expect(JSON.stringify(p)).not.toContain(ALIAS);
+    expect(sleeps).toHaveLength(2);
+    expect(sleeps.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(3000);
+    expect(sleeps.reduce((a, b) => a + b, 0)).toBeLessThan(45_000);
+  });
+  it('a reset by peer on every try is also throttled', async () => {
+    process.env['FAKE_SSH_DOWN'] = '1';
+    process.env['FAKE_SSH_STDERR'] = 'read: Connection reset by peer';
+    expect(await probe(remote, { sleep: () => Promise.resolve() })).toMatchObject({ state: 'busy', why: 'ssh-throttled', err: 'reset' });
   });
   it('a transient ssh reset on the first two tries does not make the PC down', async () => {
     mkClones();
@@ -226,11 +258,11 @@ describe('probe (fake ssh)', () => {
     expect(calls()).toBe(4); // 2 failed reach tries, the third reaches, then the detail script
   });
   it('gives up at the time limit', async () => {
-    process.env['FAKE_SSH_SLEEP'] = '3';
+    process.env['FAKE_SSH_SLEEP'] = '30'; // far beyond the 400 ms limit; the bound below only proves we did not wait for it
     const t0 = Date.now();
     const p = await probe(remote, { timeoutMs: 400 });
     expect(p).toMatchObject({ state: 'down', why: 'timeout' });
-    expect(Date.now() - t0).toBeLessThan(2500);
+    expect(Date.now() - t0).toBeLessThan(20_000);
   });
   it('--frames returns the stall verdict', async () => {
     mkClones();
@@ -254,7 +286,7 @@ describe('cache', () => {
     expect(readdirSync(join(root, 'sub'))).toEqual(['c.json']);
     expect(readCache(f, 1000 + 59_000, 60)?.state).toBe('up');
     expect(readCache(f, 1000 + 61_000, 60)).toBeUndefined();
-    expect(readCache(f, 1000, 60, 'abc')).toBeDefined();
+    expect(readCache(f, 1000, 60, 'abc')).toMatchObject({ state: 'up', key: 'abc', at: 1000 });
     expect(readCache(f, 1000, 60, 'other')).toBeUndefined();
     writeFileSync(f, '{not json');
     expect(readCache(f, 1000, 60)).toBeUndefined();
@@ -299,10 +331,12 @@ describe('pc:probe CLI', () => {
   beforeEach(() => {
     repo = join(root, 'repo');
     mkdirSync(repo);
-    execFileSync('git', ['init', '-q', repo]);
+    gitInit(repo);
     mkClones();
   });
-  const env = (): NodeJS.ProcessEnv => ({ ...process.env, TTE_REMOTE: ALIAS, TTE_SSH: FAKE, TTE_PC_PROBE_NO_QUEUE: '1' });
+  // Hermetic: drop every operator-set probe/remote/ssh key, then pin the values the tests rely on.
+  const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(TTE_PC_PROBE_|TTE_REMOTE|TTE_SSH)/.test(k)));
+  const env = (): NodeJS.ProcessEnv => ({ ...cleanEnv(), TTE_REMOTE: ALIAS, TTE_SSH: FAKE, TTE_PC_PROBE_NO_QUEUE: '1', TTE_PC_PROBE_TTL_SEC: '60' });
   it('prints one redacted line, then answers from the cache', async () => {
     const o1 = sink();
     const c1 = await main([], env(), repo, o1);
@@ -353,6 +387,6 @@ describe('pc:probe CLI', () => {
   });
   it('rejects unknown flags and a missing remote', async () => {
     expect(await main(['--bogus'], env(), repo, sink())).toBe(2);
-    expect(await main([], { ...process.env, TTE_REMOTE: '' }, repo, sink())).toBe(2);
+    expect(await main([], { ...cleanEnv(), TTE_REMOTE: '' }, repo, sink())).toBe(2);
   });
 });

@@ -1,23 +1,25 @@
 /**
  * Scout output check: every proposed brief slug must carry its `pool:check` result
  * (run without --claim), and a slug whose exit was 10/11/12 must be marked dropped/blocked.
- * Line format: `- <slug> ... pool:check exit <N>` (then `dropped` or `blocked` for 10/11/12).
+ * Format: `## <slug>` blocks (canonical) or `- <slug> ... pool:check exit <N>` bullets; see scout-format.ts.
+ * The result (and `dropped`/`blocked` for 10/11/12/13) may be on the heading or any line of the block.
  * Usage: tsx tools/ci/scout-brief-check.ts <scout-output.md>  (exit 1 on problems)
  */
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
+import { FIELD_LINE_RE, parseScoutBriefs } from './scout-format';
 
 const BLOCK_EXITS = new Set([10, 11, 12, 13]);
 
 export function scoutBriefProblems(text: string): string[] {
   const out: string[] = [];
-  for (const line of text.split('\n')) {
-    const m = /^\s*[-*]\s+`?([a-z0-9][a-z0-9-]*)`?/.exec(line);
-    if (!m) continue;
-    const slug = m[1] as string;
-    const r = /pool:check\s+exit\s+(\d+)/i.exec(line);
-    if (!r) { out.push(`${slug}: no pool:check result`); continue; }
-    if (BLOCK_EXITS.has(Number(r[1])) && !/\b(dropped|blocked)\b/i.test(line)) out.push(`${slug}: exit ${r[1]} but not marked dropped/blocked`);
+  for (const b of parseScoutBriefs(text)) {
+    const block = b.lines.join('\n');
+    const pri = b.lines.map((l) => FIELD_LINE_RE.exec(l)).find((m) => m?.[1] === 'priority')?.[2]?.trim();
+    if (pri !== undefined && !/^(high|medium|low)$/.test(pri)) out.push(`${b.slug}: priority must be high, medium or low`);
+    const r = /pool:check\s+exit\s+(\d+)/i.exec(block);
+    if (!r) { out.push(`${b.slug}: no pool:check result`); continue; }
+    if (BLOCK_EXITS.has(Number(r[1])) && !/\b(dropped|blocked)\b/i.test(block)) out.push(`${b.slug}: exit ${r[1]} but not marked dropped/blocked`);
   }
   return out;
 }
@@ -27,12 +29,7 @@ export interface SlugClass { slug: string; kind: 'drop' | 'verify' | 'keep'; rea
 
 /** Slugs listed in scout output, in order, without duplicates. */
 export function scoutSlugs(text: string): string[] {
-  const seen = new Set<string>();
-  for (const line of text.split('\n')) {
-    const m = /^\s*[-*]\s+`?([a-z0-9][a-z0-9-]*)`?/.exec(line);
-    if (m) seen.add(m[1] as string);
-  }
-  return [...seen];
+  return [...new Set(parseScoutBriefs(text).map((b) => b.slug))];
 }
 
 /** Injected dedupe inputs: slugs in ideas/done and `git log main` merge subjects. */

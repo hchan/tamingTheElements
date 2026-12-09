@@ -1,5 +1,7 @@
 import { clientBatchEvery, startInputDelay } from '../net/online-tuning';
 import type { SessionStatus } from '@core/index';
+import { ERR_BUSY, ERR_FULL, ERR_FULL_HOUSE, ERR_NO_ROOM, ERR_SIM_MISMATCH } from '../net/ws/relay-errors';
+import { mmss } from '../platform/text';
 import { friendlyMessage, restingSec, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 
 /**
@@ -49,6 +51,7 @@ export const CHECKING_TEXT = 'Checking that both games match...';
 export const UPDATE_TEXT = 'Update needed, reload the page.';
 export const BUSY_TEXT = 'The online service is busy. Try again in a minute.';
 export const GENERIC_TEXT = 'Something went wrong online. Try again.';
+export const ARENA_START_FAIL_TEXT = 'Could not start the match. Reload the page and try again.';
 export const RECONNECTING_PREFIX = 'Connection lost. Reconnecting';
 export const OPPONENT_AWAY_TEXT = "Your opponent's connection dropped. Waiting for them...";
 export const RESULT_DISAGREE_TEXT = 'The two games ended differently. You can save a report.';
@@ -60,8 +63,7 @@ export const GATEWAY_NOTICE_TEXT = 'The online service is having trouble. Hang o
 
 /** "Looking for an opponent... 0:12" (m:ss). */
 export function waitText(waitingSec: number): string {
-  const s = Math.max(0, Math.floor(waitingSec));
-  return `Looking for an opponent... ${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, '0')}`;
+  return `Looking for an opponent... ${mmss(waitingSec)}`;
 }
 
 export function reconnectText(attempt: number): string {
@@ -90,7 +92,7 @@ export function rejectText(reason: string | undefined): string {
     : `The two games do not match (${reason ?? 'unknown'}).`;
 }
 
-export interface FailureView {
+interface FailureView {
   readonly state: 'busy' | 'update' | 'failed' | 'resting' | 'unavailable';
   readonly text: string;
 }
@@ -100,16 +102,16 @@ export function failureView(f: OnlineFailure): FailureView {
   if (f.kind === 'update-needed') return { state: 'update', text: UPDATE_TEXT };
   if (f.kind === 'resting') return { state: 'resting', text: friendlyMessage(f) };
   if (f.kind === 'server') {
-    if (f.code === 5 || f.code === 8) return { state: 'busy', text: BUSY_TEXT };
-    if (f.code === 10) return { state: 'update', text: UPDATE_TEXT };
-    if (f.code === 6 || f.code === 7) return { state: 'failed', text: GENERIC_TEXT };
+    if (f.code === ERR_BUSY || f.code === ERR_FULL_HOUSE) return { state: 'busy', text: BUSY_TEXT };
+    if (f.code === ERR_SIM_MISMATCH) return { state: 'update', text: UPDATE_TEXT };
+    if (f.code === ERR_NO_ROOM || f.code === ERR_FULL) return { state: 'failed', text: GENERIC_TEXT };
   }
   if (f.kind === 'not-configured') return { state: 'unavailable', text: friendlyMessage(f) };
   return { state: 'failed', text: friendlyMessage(f) };
 }
 
 type MatchEvent = Extract<OnlineEvent, { t: 'match' }>;
-export type MatchCheck =
+type MatchCheck =
   | { readonly ok: true; readonly slot: 0 | 1; readonly inputDelay: number; readonly batchEvery: number }
   | { readonly ok: false; readonly failure: OnlineFailure };
 
@@ -129,7 +131,7 @@ export const REST_KEY = 'tte.online.restUntil.v1';
 const MAX_REST_MS = 24 * 3600 * 1000;
 let memoryRest: number | undefined;
 
-export interface RestStore {
+interface RestStore {
   /** Remaining milliseconds of rest, or 0 when none (a stale or corrupt value is cleared). */
   remainingMs(wallNow: number): number;
   /** Start resting for the failure's retry time. */

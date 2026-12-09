@@ -6,7 +6,7 @@ import { CtlError, type QueueClient } from '../../tools/gpu-queue/client';
 import { fakeIo, makeDeps, okBody, P, ranOn, sink, UP } from './e2e-route-testkit';
 import type { Remote } from '../../tools/ci/pc-remote';
 
-const ENV = { TTE_E2E_VIA_QUEUE: 'short', TTE_JOBS_TOKEN: 'tok-secret-1234', TTE_E2E_FALLBACK: 'mac' }; // these tests cover the Mac fallback; the router default is wait
+const ENV = { TTE_E2E_VIA_QUEUE: 'short', TTE_JOBS_TOKEN: 'tok-secret-1234', TTE_E2E_FALLBACK: 'mac', TTE_ALLOW_MAC_E2E: '1' }; // these tests cover the Mac fallback; the router default is wait
 interface FQ extends QueueClient {
   submits: string[];
   cancels: string[];
@@ -27,7 +27,7 @@ const fakeQueue = (o: { ahead?: number[]; rc?: number } = {}): FQ => {
     fetchRaw: (_id, dest) => {
       mkdirSync(dest, { recursive: true });
       writeFileSync(join(dest, 'results.json'), '{"stats":{"expected":5,"unexpected":0,"flaky":0,"skipped":0,"duration":2000},"suites":[]}');
-      writeFileSync(join(dest, 'status.json'), `{"state":"done","rc":${String(o.rc ?? 0)},"queueSec":3}`);
+      writeFileSync(join(dest, 'status.json'), `{"state":"done","rc":${String(o.rc ?? 0)},"queueSec":3,"sha":"abcdef0123456789","shaReason":""}`);
       return Promise.resolve();
     },
     cancelRaw: (id) => {
@@ -58,11 +58,11 @@ describe('queue short lane (TTE_E2E_VIA_QUEUE=short)', () => {
     return { code, io, err };
   };
 
-  it('viaQueue: short opt-in covers only the short lane; =1 only the full lane', () => {
+  it('viaQueue: =short covers only the short lane; =1 only the full lane; default is on', () => {
     expect(viaQueue({ TTE_E2E_VIA_QUEUE: 'short' }, 'short')).toBe(true);
     expect(viaQueue({ TTE_E2E_VIA_QUEUE: 'short' }, 'full')).toBe(false);
     expect(viaQueue({ TTE_E2E_VIA_QUEUE: '1' }, 'short')).toBe(false);
-    expect(viaQueue({}, 'short')).toBe(false);
+    expect(viaQueue({}, 'short')).toBe(true);
   });
 
   it('free lane: runs in cpu-short on the PC, no Mac', async () => {
@@ -72,7 +72,7 @@ describe('queue short lane (TTE_E2E_VIA_QUEUE=short)', () => {
     expect(q.submits).toHaveLength(1);
     expect(q.submits[0]).toMatch(/^cpu-short:/);
     expect(io.macRuns).toEqual([]);
-    expect(ranOn(err)).toMatch(/^PC \(queue job raw-.*, short lane\) -> exit 0/);
+    expect(ranOn(err)).toMatch(/^PC \(queue job raw-.*, short lane, sha \w+( = snapshot of HEAD \w+)?, \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d\) -> exit 0/);
   });
 
   it('busy past the limit: cancels only our job and falls back to the Mac', async () => {

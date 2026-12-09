@@ -1,0 +1,21 @@
+{
+  "note": "Replay of 2026-12-01 (local wall-clock times). Main moved every hour; gate verdicts arrived at 07:50 and 09:30, then none (jobs only queued) until after 13:00.",
+  "main": [
+    { "sha": "z000", "at": "2026-11-30T20:00" },
+    { "sha": "a111", "at": "2026-12-01T07:30" },
+    { "sha": "b222", "at": "2026-12-01T08:40" },
+    { "sha": "c333", "at": "2026-12-01T09:40" },
+    { "sha": "d444", "at": "2026-12-01T10:30" },
+    { "sha": "e555", "at": "2026-12-01T11:30" }
+  ],
+  "verdicts": [
+    { "sha": "z000", "at": "2026-11-30T21:40", "verdict": "pass" },
+    { "sha": "a111", "at": "2026-12-01T07:50", "verdict": "pass" },
+    { "sha": "b222", "at": "2026-12-01T09:30", "verdict": "pass" },
+    { "sha": "c333", "at": "2026-12-01T10:10", "verdict": "not-run" }
+  ],
+  "queued": [
+    { "sha": "d444", "at": "2026-12-01T10:35" },
+    { "sha": "e555", "at": "2026-12-01T11:35" }
+  ]
+}

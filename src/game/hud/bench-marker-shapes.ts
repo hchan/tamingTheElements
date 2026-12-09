@@ -11,7 +11,7 @@ const OUTLINES: Readonly<Record<SupportMarker['shape'], readonly number[]>> = {
   drop: [0, -1, 0.7, 0.2, 0.75, 0.6, 0.35, 0.95, -0.35, 0.95, -0.75, 0.6, -0.7, 0.2],
 };
 
-export interface MarkerGlyph {
+interface MarkerGlyph {
   readonly kind: SupportKind;
   /** Absolute x,y pairs of the outline. */
   readonly points: readonly number[];

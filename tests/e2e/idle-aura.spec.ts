@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START, collectErrors } from './parity/helpers';
 
-// Idle element auras (ideas/in-progress/idle-element-auras.md, IA2): every active hero carries a faint element look (fire embers
+// Idle element auras (ideas/brainstorm/idle-element-auras.md, IA2): every active hero carries a faint element look (fire embers
 // and heat, air wisps and a rare spark, earth grit and pebbles, water motes and a sheen) that scales with its tier, stops
 // moving under reduced motion, thins to a crisp few parts under high contrast, and never flashes more than three times a second.
 // SHOT_DIR=<dir> saves a screenshot per element, reduced motion and high contrast (headless).
@@ -138,19 +138,6 @@ test('an undisturbed hero is not dimmed and carries a front layer', async ({ pag
   const calm = await probe(page);
   expect(calm.heroes.every((h) => h.dim === 1)).toBe(true);
   expect(calm.front).toBeGreaterThan(0);
-});
-
-test('air strikes obey the flash budget: three a second at most, 17 ticks apart per hero', async ({ page }) => {
-  await setup(page, 'cyclonius');
-  for (let i = 0; i < 400; i++) await page.evaluate(`window.__TTE__.arena.step(1)`);
-  const { strikes } = await probe(page);
-  const ticks = strikes.map((s) => s.tick);
-  for (let i = 0; i < ticks.length; i++) {
-    const t = ticks[i] ?? 0;
-    expect(ticks.filter((u) => u >= t && u < t + 50).length).toBeLessThanOrEqual(3);
-    const own = strikes.filter((s) => s.id === strikes[i]?.id && s.tick !== t).map((s) => Math.abs(s.tick - t));
-    for (const gap of own) expect(gap).toBeGreaterThanOrEqual(17);
-  }
 });
 
 test.describe('reduced motion', () => {

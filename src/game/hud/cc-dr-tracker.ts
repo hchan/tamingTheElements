@@ -1,12 +1,14 @@
 /**
- * Crowd-control diminishing-returns tracker (ideas/brainstorm/cc-dr-view-indicator). Pure and read-only: it folds the
+ * Crowd-control diminishing-returns tracker (ideas/done/cc-dr-view-indicator). Pure and read-only: it folds the
  * `ccStarted` and `ccResisted` events of the sim into the DR level of each victim per bucket, as the sim's hidden ward
  * does (one ward per victim; the buckets share its expiry). It is a stop-gap until the render view carries the level:
  * it misses events skipped on a rewind or a spectator join, so callers `reset()` on a new round or a resync.
  */
 
-/** Copy of `CC_DR_RESET_TICKS` (src/core/data/arcade.ts; not exported from the core index); tests/repo/cc-dr-tracker-drift.test.ts pins it. */
-export const CC_DR_RESET_TICKS = 200;
+import { CC_DR_RESET_TICKS } from '../platform/cc-dr-window';
+
+/** Copy of core `CC_DR_RESET_TICKS`, shared with src/ui via platform; tests/repo/cc-dr-tracker-drift.test.ts pins it. */
+export { CC_DR_RESET_TICKS };
 /** Copies of `SimEventKind.ccStarted` and `.ccResisted` (src/core/sim/events.ts), pinned by the same drift test. */
 export const CC_STARTED_KIND = 79;
 export const CC_RESISTED_KIND = 81;
@@ -17,7 +19,7 @@ const KIND_BUCKET = [-1, 0, 1, 2, 3] as const;
 export const CC_BUCKETS = 4;
 
 /** The event fields the tracker reads (a `SimEvent` fits). */
-export interface CcEventLike {
+interface CcEventLike {
   readonly kind: number;
   readonly tick: number;
   readonly id?: number;

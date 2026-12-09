@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
 
 const hook = resolve(import.meta.dirname, '../../.claude/hooks/stop-agent-pool.sh');
 const dirs: string[] = [];
@@ -10,7 +10,7 @@ const dirs: string[] = [];
 function run(root: string, input: string, env: Record<string, string> = { TTE_AGENT_POOL: '1' }): number {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', ...env },
+    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', TTE_SLO_DIR: join(root, 'no-slo'), TTE_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-claim-locks'), ...env },
     encoding: 'utf8',
   });
   return r.status ?? -1;
@@ -21,14 +21,14 @@ const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(proc
 function runFull(root: string, input: string, env: Record<string, string> = {}): { status: number; stderr: string } {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', TTE_CPU_LOCK_ROOT: join(tmpdir(), 'tte-no-cpu-locks'), ...env },
+    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', TTE_SLO_DIR: join(root, 'no-slo'), TTE_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-claim-locks'), TTE_CPU_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-cpu-locks'), ...env },
     encoding: 'utf8',
   });
   return { status: r.status ?? -1, stderr: r.stderr };
 }
 
 function makeRoot(files: Array<{ session: string; name: string; ageSec: number }>): string {
-  const root = mkdtempSync(join(tmpdir(), 'tte-pool-'));
+  const root = mkdtempSync(join(resolve('.scratch'), 'tte-pool-'));
   dirs.push(root);
   for (const f of files) {
     const d = join(root, 'proj', f.session, 'tasks');
@@ -103,6 +103,40 @@ describe('stop-agent-pool hook', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('~0 of 1');
   });
+  it('a general-purpose agent whose first prompt line names a hand-made worktree counts as a builder', () => {
+    const root = makeRoot([]);
+    const tasks = join(root, 'proj', 's1', 'tasks');
+    mkdirSync(tasks, { recursive: true });
+    const add = (id: string, prompt: string) => {
+      const jsonl = join(root, `agent-${id}.jsonl`);
+      writeFileSync(jsonl, `${JSON.stringify({ type: 'user', message: { content: prompt } })}\nsecond line\n`);
+      writeFileSync(join(root, `agent-${id}.meta.json`), JSON.stringify({ agentType: 'general-purpose' }));
+      symlinkSync(jsonl, join(tasks, `a${id}.output`));
+    };
+    add('w1', 'Work in the worktree .claude/worktrees/foo and build it');
+    const one = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '1' });
+    expect(one.status).toBe(0);
+    add('w2', 'Work in ~/claudetmp/wt-bar');
+    expect(runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '2' }).status).toBe(0);
+    add('w3', 'Just scout the repo');
+    const three = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '3' });
+    expect(three.status).toBe(2);
+    expect(three.stderr).toContain('~2 of 3');
+  });
+  it('no ESCALATE at 0 builders while a planner or scout runs', () => {
+    const root = makeRoot([]);
+    const tasks = join(root, 'proj', 's1', 'tasks');
+    mkdirSync(tasks, { recursive: true });
+    const jsonl = join(root, 'agent-e.jsonl');
+    writeFileSync(jsonl, 'x');
+    writeFileSync(join(root, 'agent-e.meta.json'), JSON.stringify({ agentType: 'Explore' }));
+    symlinkSync(jsonl, join(tasks, 'ae.output'));
+    for (let i = 0; i < 4; i++) {
+      const r = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '1' });
+      expect(r.status).toBe(2);
+      expect(r.stderr).not.toContain('ESCALATE');
+    }
+  });
   it('names how many planners and reviewers it excluded from the builder count', () => {
     const root = makeRoot([]);
     const tasks = join(root, 'proj', 's1', 'tasks');
@@ -132,18 +166,40 @@ describe('stop-agent-pool hook', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output'), fresh('other', 'agent-b.output'), fresh('other', 'agent-c.output')]);
     expect(run(root, '{"session_id":"s1"}')).toBe(2);
   });
-  it('defaults the target to 15 and honours TTE_POOL_TARGET', () => {
-    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o'].map((x) => fresh('s1', `agent-${x}.output`));
+  it('defaults the target to slots + 5 (7) and honours TTE_POOL_TARGET', () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((x) => fresh('s1', `agent-${x}.output`));
     const four = makeRoot(names.slice(0, 4));
     expect(run(four, '{"session_id":"s1"}')).toBe(2);
     expect(run(four, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_TARGET: '4' })).toBe(0);
     expect(run(makeRoot(names), '{"session_id":"s1"}')).toBe(0);
   });
-  it('falls back to 15 (not 10) when TTE_POOL_TARGET is not a number', () => {
+  it('falls back to the default target when TTE_POOL_TARGET is not a number', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output')]);
     const r = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: 'abc' });
     expect(r.status).toBe(2);
-    expect(r.stderr).toContain('of 15');
+    expect(r.stderr).toContain('of 7');
+  });
+  describe('target file .claude/agent-pool.target', () => {
+    const withFile = (text: string | null, env: Record<string, string> = {}): { status: number; stderr: string } => {
+      const root = makeRoot([fresh('s1', 'agent-a.output')]);
+      mkdirSync(join(root, '.claude'), { recursive: true });
+      if (text !== null) writeFileSync(join(root, '.claude', 'agent-pool.target'), text);
+      return runFull(root, '{"session_id":"s1"}', env);
+    };
+    it('file sets the target', () => {
+      expect(withFile('10\n').stderr).toContain('of 10');
+    });
+    it('env beats the file', () => {
+      expect(withFile('10\n', { TTE_POOL_TARGET: '4' }).stderr).toContain('of 4');
+    });
+    it('bad or missing file falls back to slots + 5', () => {
+      expect(withFile('abc\n').stderr).toContain('of 7');
+      expect(withFile('0').stderr).toContain('of 7');
+      expect(withFile(null).stderr).toContain('of 7');
+    });
+    it('clamps the file value to 20', () => {
+      expect(withFile('99').stderr).toContain('of 20');
+    });
   });
   it('never blocks when load1 >= 27 or battery < 10%', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output')]);
@@ -174,10 +230,21 @@ describe('stop-agent-pool hook', () => {
   it('ignores stale outputs and non-agent task outputs', () => {
     const root = makeRoot([
       fresh('s1', 'agent-a.output'),
-      { session: 's1', name: 'agent-old.output', ageSec: 3600 },
+      { session: 's1', name: 'agent-old.output', ageSec: 7 * 3600 },
       fresh('s1', 'bash-1.output'),
     ]);
     expect(run(root, '{"session_id":"s1"}')).toBe(2);
+  });
+  it('counts a quiet but unfinished builder (10 min without output) and not a finished one', () => {
+    const root = makeRoot([
+      { session: 's1', name: 'agent-quiet.output', ageSec: 600 },
+      { session: 's1', name: 'agent-done.output', ageSec: 60 },
+    ]);
+    writeFileSync(join(root, 'proj', 's1', 'tasks', 'agent-done.output'), '{"stop_reason":"end_turn"}\n');
+    const r = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '2' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('~1 of 2');
+    expect(runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '1' }).status).toBe(0);
   });
   it('counts a finished builder with a held claim and a live background job as running', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output')]);
@@ -202,6 +269,32 @@ describe('stop-agent-pool hook', () => {
     job(process.pid);
     claim(Date.now() - 7 * 3600_000);
     expect(run(root, input, env)).toBe(2); // stale claim
+  });
+  it('exits 0 silently when the cpu-slot queue is at the cap, still blocks below it', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const locks = join(root, 'locks');
+    const waiter = (i: number): void => {
+      const d = join(locks, `cpu-wait-${String(process.pid + i)}.lock`);
+      mkdirSync(d, { recursive: true });
+      writeFileSync(join(d, 'owner.json'), JSON.stringify({ pid: process.pid, startedAt: 1000 + i, cwd: '/w/x', cmd: 'gate' }));
+    };
+    const env = { TTE_POOL_TARGET: '3', TTE_CPU_LOCK_ROOT: locks };
+    for (let i = 1; i < QUEUE_DEPTH_CAP; i++) waiter(i);
+    expect(runFull(root, '{"session_id":"s1"}', env).status).toBe(2);
+    waiter(QUEUE_DEPTH_CAP);
+    expect(runFull(root, '{"session_id":"s1"}', env)).toEqual({ status: 0, stderr: '' });
+  });
+  it('exits 0 silently while launch pacing holds (pool-check --pacing exits 19), still blocks when it is free', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const locks = join(root, 'locks');
+    mkdirSync(join(locks, 'claims'), { recursive: true });
+    const env = { TTE_POOL_TARGET: '3', TTE_LOCK_ROOT: locks };
+    const input = '{"session_id":"s1"}';
+    expect(runFull(root, input, env).status).toBe(2);
+    writeFileSync(join(locks, 'claims', 'slug_other.json'), JSON.stringify({ key: 'slug:other', slug: 'other', worktree: '/wt/o', since: Date.now() }));
+    expect(runFull(root, input, env)).toEqual({ status: 0, stderr: '' });
+    writeFileSync(join(locks, 'claims', 'slug_other.json'), JSON.stringify({ key: 'slug:other', slug: 'other', worktree: '/wt/o', since: Date.now() - 30 * 60_000 }));
+    expect(runFull(root, input, env).status).toBe(2);
   });
   it('honours stop_hook_active, missing session_id and missing root', () => {
     const root = makeRoot([]);
@@ -253,7 +346,7 @@ describe('stop-agent-pool hook', () => {
   it('appends the NOT PUSHED line at 0 builders only', () => {
     const outRoot = makeRoot([fresh('s1', 'agent-a.output')]);
     mkdirSync(join(outRoot, 'proj', 's1', 'tasks'), { recursive: true });
-    const repo = mkdtempSync(join(tmpdir(), 'tte-pool-repo-'));
+    const repo = mkdtempSync(join(resolve('.scratch'), 'tte-pool-repo-'));
     dirs.push(repo);
     const g = (...a: string[]) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { env: cleanEnv() });
     g('init', '-q', '-b', 'main');
@@ -278,7 +371,7 @@ describe('stop-agent-pool hook', () => {
     expect(low.stderr).toContain('launch at most 1');
     expect(low.stderr).toContain('5 GB free');
     const ok = runFull(root, input, { TTE_POOL_FAKE_FREE_GB: '500' });
-    expect(ok.stderr).toContain('Launch 14 builders');
+    expect(ok.stderr).toContain('Launch 6 builders');
     expect(ok.stderr).not.toContain('launch at most');
   });
   it('does not block under the disk emergency floor and says so', () => {
@@ -288,4 +381,77 @@ describe('stop-agent-pool hook', () => {
     expect(r.stderr).toContain('disk emergency: free space first');
     expect(runFull(root, '{"session_id":"s1"}', { TTE_POOL_FAKE_FREE_GB: '5' }).status).toBe(2);
   });
+});
+
+describe('stop-agent-pool hook: SLO gate (T5)', () => {
+  const finding = (missed: number, level: string, acked: boolean): string =>
+    JSON.stringify({ at: new Date().toISOString(), findings: [{ stage: 'push', missed: 0, level: 'ok', cause: 'fine', next: 'n', acked: false }, { stage: 'gate', missed, level, cause: 'gate late', next: 'pnpm gate:commit', acked }] }, null, 2);
+  const setup = (body: string, ageSec = 5): { root: string; env: Record<string, string> } => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const slo = join(root, 'slo');
+    mkdirSync(slo, { recursive: true });
+    const p = join(slo, 'slo-status.json');
+    writeFileSync(p, body);
+    const t = new Date(Date.now() - ageSec * 1000);
+    utimesSync(p, t, t);
+    return { root, env: { TTE_SLO_DIR: slo, TTE_HANDOFF_DIR: join(root, 'handoff'), TTE_POOL_LOAD1: '30', TTE_POOL_TARGET: '1' } };
+  };
+  const stop = '{"session_id":"s1"}';
+
+  it('unacked breach blocks at load 30; the message carries cause, next and the ack syntax', () => {
+    const { root, env } = setup(finding(2, 'breach', false));
+    const r = runFull(root, stop, env);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('gate late');
+    expect(r.stderr).toContain('pnpm gate:commit');
+    expect(r.stderr).toContain('pnpm slo:check --ack gate');
+  });
+  it('ack at missed=2 allows the stop; a status with missed 3 unacked blocks again', () => {
+    const a = setup(finding(2, 'breach', true));
+    expect(runFull(a.root, stop, a.env).status).toBe(0);
+    const b = setup(finding(3, 'escalate', false));
+    expect(runFull(b.root, stop, b.env).status).toBe(2);
+  });
+  it('a fresh ok file adds no block, a stale file (over 15 min) blocks, a missing file does not', () => {
+    const ok = JSON.stringify({ at: 'x', findings: [{ stage: 'gate', missed: 0, level: 'ok', cause: 'c', next: 'n', acked: false }] }, null, 2);
+    const a = setup(ok);
+    expect(runFull(a.root, stop, a.env).status).toBe(0);
+    const b = setup(ok, 16 * 60);
+    const r = runFull(b.root, stop, b.env);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('older than 15 min');
+    const c = setup(ok);
+    rmSync(join(c.root, 'slo/slo-status.json'));
+    expect(runFull(c.root, stop, c.env).status).toBe(0);
+  });
+  it('an escalate finding appends one line to the handoff file, once', () => {
+    const { root, env } = setup(finding(3, 'escalate', false));
+    mkdirSync(join(root, 'handoff'), { recursive: true });
+    writeFileSync(join(root, 'handoff/h.md'), '# h\n');
+    runFull(root, stop, env);
+    runFull(root, stop, env);
+    const text = readFileSync(join(root, 'handoff/h.md'), 'utf8');
+    expect(text.match(/SLO ESCALATE gate:3/g)?.length).toBe(1);
+  });
+  it('stays under the 10 s hook timeout and still blocks when every tsx call hangs', () => {
+    const proj = mkdtempSync(join(resolve('.scratch'), 'tte-pool-hang-'));
+    dirs.push(proj);
+    mkdirSync(join(proj, '.claude/hooks'), { recursive: true });
+    mkdirSync(join(proj, 'node_modules/.bin'), { recursive: true });
+    copyFileSync(hook, join(proj, '.claude/hooks/stop-agent-pool.sh'));
+    writeFileSync(join(proj, 'node_modules/.bin/tsx'), '#!/bin/sh\nexec sleep 30\n', { mode: 0o755 });
+    const d = join(proj, 'out', 'proj', 's1', 'tasks');
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'agent-a.output'), 'x');
+    const t0 = Date.now();
+    const r = spawnSync('bash', [join(proj, '.claude/hooks/stop-agent-pool.sh')], {
+      input: '{"session_id":"s1"}',
+      env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: proj, TTE_AGENT_OUTPUT_ROOT: join(proj, 'out'), TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_SLO_DIR: join(proj, 'no-slo'), TTE_LOCK_ROOT: join(proj, 'no-locks') },
+      encoding: 'utf8',
+      timeout: 25000,
+    });
+    expect(Date.now() - t0).toBeLessThan(9000);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('Agent pool low');
+  }, 30000);
 });

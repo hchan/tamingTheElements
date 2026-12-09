@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-22
+priority: medium
 ---
 
 # Shift checks down from e2e to unit/dom/integration
@@ -32,4 +33,31 @@ Remaining (after Slice 3): versus-abilities (needs a roster-view dom test with r
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: item 1 (cheaper hero-portrait-shot or weekly visual lane), the M moves, versus-abilities and settings-sections dom tests.
+- OPEN slice: item 1 (cheaper hero-portrait-shot or weekly visual lane) and the M moves, i.e. combo-anchor plus callout-pop-lanes (touches src/game/fx/pop-lanes.ts); versus-abilities and settings-sections dom tests exist (src/ui/screens/arcade-versus-abilities.dom.test.ts, settings-sections.dom.test.ts).
+
+## Progress (settings-sections slice, 2026-12-01)
+
+Done: the e2e `settings-sections.spec.ts` was already cut to one layout smoke (page height, sticky Save/Back) with `section()` unit asserts in `settings-sections.dom.test.ts`; this slice added the missing rendered-screen test there (Audio/Controls/Display/Advanced headings, open state [true, true, true, false], `#unlockGarrison` inside Advanced). Shown red by renaming the Audio heading in `settings.ts`, then reverted. The spec file stays (deleting needs tools/ci tier edits). No expect count pinned in `e2e-raw-waits.json`.
+
+## Slice 4 (text asserts to dom, 2026-12-01)
+
+Done: first-run-hint, a11y-features and help-controls text asserts to dom. Most were already moved (see Progress above); this slice moved the last pure-DOM ones: Settings Reduce motion / High contrast checkbox defaults from the OS and "leaving the box as the OS default stores nothing" (new `src/ui/screens/settings-os-prefs.dom.test.ts`; the e2e `leaving the box...` test was removed), and Help "Back to top focuses the title" (`help.dom.test.ts`; the e2e keeps only the scrolled-into-view check). Each new test was shown red by breaking `help.ts` / `settings.ts` (3 failures), then reverted.
+Kept in e2e on purpose: first-run-hint (all remaining specs need the real arena, layout boxes or computed CSS; the CSS floors are also pinned by `tests/repo/first-run-hint-css.test.ts`), a11y-features (real boot dataset, shake, rebinding through a battle, gamepad, announcements need the game loop), help-controls (layout and route navigation). The 3x2 chip e2e and the super-cut-in first-run e2e duplicate dom tests but deleting them needs tools/ci tier/duration edits (tools/ci slice).
+
+## Slice 5 (e2e dupes, 2026-12-01)
+
+Done (test-pyramid-e2e-dupes-1201): deleted four e2e duplicates (idle-aura flash budget, tester-mode never persisted, first-run-hint super cut-in, stage-hazards warning pulse), each covering unit/dom test shown red by a break-and-revert; floors lowered in `e2e-raw-waits.json`. No tools/ci edits were needed: nothing under tools/ names these tests (this also settles the super-cut-in note in slice 4).
+
+## Slice 6a (a-m specs, 2026-12-01)
+
+Done (pyramid-s6a): removed the e2e `Enter skips the cinematic` test (cinematic-keys.spec.ts keeps the Escape and auto-repeat test; `src/game/cinematics/keys.test.ts` pins Enter, NumpadEnter and other keys, shown red by dropping the Enter case from `keys.ts`) and the 800x450 variant of action-bar-groups.spec.ts (1280x720 kept; `src/game/hud/bar-groups.test.ts` pins the logical bounds and no-overlap at every size factor, shown red by disabling the row-wrap check in `bar-groups.ts`); both reverted. No tools/ci edits and no `e2e-raw-waits.json` floor change (expects counts unchanged in source). Left in e2e on purpose: element-marks, hud-labels-sf, display-size, audio-mute, a11y-focus, key-bindings-top (real game or layout needed).
+## Slice 6b (pyramid-s6b, 2026-12-01, specs n-z)
+Done: deleted `weather-d5-help.spec.ts` (Help Sky lesson text; now `help.dom.test.ts` renders the screen and checks the `.helpSteps` Sky item, red when the text said WEATHER badge) and `versus-panel-collapse.spec.ts` (hero panel hidden until a pick; covered by `arcade-versus-panel.dom.test.ts`, red when `roster-view.ts` stopped hiding the panel). Both reverted after the break. Removed their entries from `e2e-durations.json`, `test-tiers.json`, `touched-specs.json`, and the weather-d5-help record from `known-red.json`; neither spec was pinned in `e2e-raw-waits.json`. Kept: pause-menu (`@smoke`), round-end-panel and tag-busy-line (need the real arena).
+
+## Progress (hero-scale slice, 2026-12-01)
+
+Done: the 18%-of-picture-height numeric floor (box x `arcadeHeroScale` x camera zoom / 720) moved to `src/game/views/hero-scale.test.ts` (uses `idealFraming` and `CAMERA_ZOOM_MIN`; also pins the scale constants). `hero-scale.spec.ts` keeps one 1280x720 real-game smoke (the 1920x1080 variant dropped) plus the two WALL-3a tests. Shown red by setting `ARCADE_HERO_SCALE` to 1.5 (4 tests fail), restored with `git checkout main -- src/game/views/hero-scale.ts`. `tools/ci/e2e-durations.json` still says 4 tests (a tools/ci slice).
+
+## Progress (test-pyramid-help-firstrun-dom, 2026-12-01)
+
+Done: dropped e2e duplicates from `first-run-hint.spec.ts` (super-cut drop, 1920 scale, 720 readable) and `help-controls.spec.ts` (3x2 chip grid, Ways to play -> Practice link); floors lowered in `e2e-raw-waits.json`. Dom replacements shown red by breaking source (super-cut listener in `first-run-hint.ts`: 3 failures; chip grid columns in `23-help-polish.css` and the `#tutorial` href in `help.ts`: 2 failures), all reverted. Kept in e2e: first-run show/dismiss/remembered smoke and the 720 slim-strip layout box; Help controls smoke, crest-orb ::before, page height, Back to top scroll (real layout). `e2e-durations.json` counts still stale (tools/ci slice).

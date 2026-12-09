@@ -1,12 +1,14 @@
 /**
  * Rewrites `tools/ci/e2e-durations.json` (seconds and test count per spec) from a Playwright `results.json`.
- *   corepack pnpm e2e:durations -- --from <results.json> [--write] [--orphans] [--sha <sha>] [--upper-bound a.spec.ts,b.spec.ts]
+ *   corepack pnpm e2e:durations -- --from <results.json> [--write [--force]] [--orphans] [--sha <sha>] [--upper-bound a.spec.ts,b.spec.ts]
+ * `--sync-src [--write]` re-stamps each spec's `srcTests` (static `test(` count) after a spec is trimmed or grown, without a results.json,
+ * and adds an entry (sec = median of existing, estimated) for each tests/e2e spec missing from the file.
  * Without `--write` it prints the diff against the current file and changes nothing.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
-import { durationsPath, listSpecs, listSrc, loadRules, orphanSpecs, type Durations } from './touched-specs';
+import { buildTestsIn, durationsPath, listSpecs, listSrc, loadRules, orphanSpecs, type Durations } from './touched-specs';
 
 type PwSpec = { title: string; tags?: string[]; file: string; tests: { results: { duration: number }[] }[] };
 type PwSuite = { title?: string; file?: string; specs?: PwSpec[]; suites?: PwSuite[] };
@@ -19,7 +21,7 @@ const norm = (file: string, rootDir?: string): string => {
 };
 
 /** Sum `results[0].duration` per spec file (paths relative to tests/e2e), count tests, and aggregate `@smoke`. */
-export function summarize(res: PwResults, meta: { source: string; sha: string; recordedAt: string }, upperBound: string[] = []): Durations {
+export function summarize(res: PwResults, meta: { source: string; sha: string; recordedAt: string }, upperBound: string[] = [], srcTestsOf?: (spec: string) => number): Durations {
   const ms: Record<string, number> = {};
   const n: Record<string, number> = {};
   let smokeMs = 0;
@@ -41,13 +43,13 @@ export function summarize(res: PwResults, meta: { source: string; sha: string; r
   for (const s of res.suites) walk(s, []);
   const ub = new Set(upperBound);
   const specs: Durations['specs'] = {};
-  for (const f of Object.keys(ms).sort()) specs[f] = { sec: Math.round((ms[f] as number) / 1000), tests: n[f] as number, ...(ub.has(f) ? { upperBound: true as const } : {}) };
+  for (const f of Object.keys(ms).sort()) specs[f] = { sec: Math.round((ms[f] as number) / 1000), tests: n[f] as number, ...(srcTestsOf ? { srcTests: srcTestsOf(f) } : {}), ...(ub.has(f) ? { upperBound: true as const } : {}) };
   return { schema: 1, ...meta, smoke: { sec: Math.round(smokeMs / 1000), tests: smokeN }, specs };
 }
 
 /** Keys sorted, one spec per line, so diffs stay small. */
 export function renderDurations(d: Durations): string {
-  const line = (v: Durations['specs'][string]): string => `{ "sec": ${v.sec}, "tests": ${v.tests}${v.upperBound ? ', "upperBound": true' : ''} }`;
+  const line = (v: Durations['specs'][string]): string => `{ "sec": ${v.sec}, "tests": ${v.tests}${v.srcTests === undefined ? '' : `, "srcTests": ${v.srcTests}`}${v.upperBound ? ', "upperBound": true' : ''} }`;
   const specs = Object.keys(d.specs)
     .sort()
     .map((k) => `    ${JSON.stringify(k)}: ${line(d.specs[k] as Durations['specs'][string])}`)
@@ -85,28 +87,74 @@ export function diffDurations(oldD: Durations, newD: Durations): DurationsDiff {
   };
 }
 
+/** Stamp every spec with its current static `test(` count (no results.json needed); `sec` and `tests` stay as recorded. */
+export function syncSrcTests(d: Durations, srcTestsOf: (spec: string) => number, allSpecs: string[] = []): Durations {
+  const specs: Durations['specs'] = {};
+  for (const [k, v] of Object.entries(d.specs)) specs[k] = { ...v, srcTests: srcTestsOf(k) };
+  const missing = missingSpecs(d, allSpecs);
+  if (missing.length) {
+    const secs = Object.values(d.specs).map((v) => v.sec).sort((a, b) => a - b);
+    const sec = secs.length ? (secs[Math.floor(secs.length / 2)] as number) : 10;
+    for (const k of missing) specs[k] = { sec, tests: srcTestsOf(k), srcTests: srcTestsOf(k) };
+  }
+  return { ...d, specs };
+}
+
+/** Specs on disk with no entry in the durations file; `--sync-src` adds them with an estimated `sec` (the median). */
+export const missingSpecs = (d: Durations, allSpecs: string[]): string[] => allSpecs.filter((s) => !d.specs[s]);
+
+/** Specs whose recorded `srcTests` differs from the current static count (or is absent). */
+export function staleSrcTests(d: Durations, srcTestsOf: (spec: string) => number): { spec: string; recorded: number | undefined; actual: number }[] {
+  return Object.entries(d.specs)
+    .map(([spec, v]) => ({ spec, recorded: v.srcTests, actual: srcTestsOf(spec) }))
+    .filter((r) => r.recorded !== r.actual);
+}
+
 function main(argv: string[]): number {
   const args = argv[0] === '--' ? argv.slice(1) : argv;
   const val = (flag: string): string | undefined => {
     const i = args.indexOf(flag);
     return i >= 0 ? args[i + 1] : undefined;
   };
+  if (args.includes('--sync-src')) {
+    const cur = JSON.parse(readFileSync(durationsPath, 'utf8')) as Durations;
+    const all = listSpecs();
+    const next = syncSrcTests(cur, buildTestsIn(), all);
+    for (const a of missingSpecs(cur, all)) console.log(`added ${a} (sec estimated)`);
+    for (const r of staleSrcTests(cur, buildTestsIn())) console.log(`srcTests ${r.spec}: ${r.recorded ?? 'none'} -> ${r.actual}`);
+    if (args.includes('--write')) {
+      writeFileSync(durationsPath, renderDurations(next));
+      console.log(`wrote ${durationsPath}`);
+    }
+    return 0;
+  }
   const from = val('--from');
   if (!from) {
-    console.error('usage: e2e:durations -- --from <results.json> [--write] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>]');
+    console.error('usage: e2e:durations -- --from <results.json> [--write [--force]] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>]');
     return 2;
   }
+  const outPath = process.env.TTE_DURATIONS_PATH ?? durationsPath;
   let oldD: Durations | undefined;
+  let corrupt = false;
   try {
-    oldD = JSON.parse(readFileSync(durationsPath, 'utf8')) as Durations;
-  } catch {
+    oldD = JSON.parse(readFileSync(outPath, 'utf8')) as Durations;
+  } catch (e) {
     oldD = undefined;
+    // A missing file is the first run and stays quiet; anything else is reported.
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+      corrupt = true;
+      console.error(`e2e:durations: cannot read ${outPath}: ${(e as Error).message}`);
+    }
+  }
+  if (corrupt && args.includes('--write') && !args.includes('--force')) {
+    console.error(`e2e:durations: refusing to overwrite the unreadable ${outPath} (the upperBound flags would be lost); fix the file or pass --force`);
+    return 1;
   }
   const sha = val('--sha') ?? execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
   const upper = val('--upper-bound')?.split(',').filter(Boolean) ?? Object.entries(oldD?.specs ?? {}).filter(([, v]) => v.upperBound).map(([k]) => k);
   const res = JSON.parse(readFileSync(from, 'utf8')) as PwResults;
   const source = basename(dirname(from)) || from;
-  const next = summarize(res, { source, sha, recordedAt: new Date().toISOString() }, upper);
+  const next = summarize(res, { source, sha, recordedAt: new Date().toISOString() }, upper, buildTestsIn());
   const specCount = Object.keys(next.specs).length;
   const testCount = Object.values(next.specs).reduce((a, v) => a + v.tests, 0);
   console.log(`${specCount} specs, ${testCount} tests, smoke ${next.smoke.tests} tests in ${next.smoke.sec} s`);
@@ -122,8 +170,8 @@ function main(argv: string[]): number {
     console.log(`specs no rule reaches: ${orphanSpecs(all, loadRules(), listSrc()).join(', ') || 'none'}`);
   }
   if (args.includes('--write')) {
-    writeFileSync(durationsPath, renderDurations(next));
-    console.log(`wrote ${durationsPath}`);
+    writeFileSync(outPath, renderDurations(next));
+    console.log(`wrote ${outPath}`);
   }
   return 0;
 }

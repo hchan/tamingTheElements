@@ -10,7 +10,7 @@ import type { LaneName } from './pc-job';
 export type { LaneName };
 
 export type PcView =
-  | { state: 'up' | 'busy'; why?: 'load' | 'ram' | 'detail'; lanes: Record<LaneName, 'idle' | 'busy'>; gpuJobs: number; young: boolean; load1?: number }
+  | { state: 'up' | 'busy'; why?: 'load' | 'ram' | 'detail' | 'ssh-throttled'; lanes: Record<LaneName, 'idle' | 'busy'>; gpuJobs: number; young: boolean; load1?: number }
   | { state: 'down'; why: 'unreachable' | 'timeout' | 'wsl' }
   | { state: 'broken'; why: 'frames' | 'disk' | 'clone' };
 
@@ -22,7 +22,7 @@ export interface Ask {
   tests: number | undefined;
   /** Lane the router would pick without a probe. */
   lane: LaneName;
-  /** --pc-lane or --full was given: no spill, and a full lane is not a short-only run. */
+  /** --pc-lane, --full or explicit spec files were given: no spill to the full lane, and a full lane is not a short-only run. */
   laneForced: boolean;
   /** --pc */
   pc: boolean;

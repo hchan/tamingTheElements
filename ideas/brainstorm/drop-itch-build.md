@@ -2,6 +2,7 @@
 status: planned
 added: 2026-11-19
 size: S
+priority: medium
 ---
 
 # Drop the itch.io build

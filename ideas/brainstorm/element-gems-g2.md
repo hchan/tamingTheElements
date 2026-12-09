@@ -1,6 +1,8 @@
 ---
 status: idea
+sim: yes
 added: 2026-11-28
+priority: medium
 ---
 
 # Element gems g2: fire and water effects

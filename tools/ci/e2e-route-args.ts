@@ -65,8 +65,9 @@ export function parseArgs(argv: readonly string[]): Parsed {
     } else if (a === '--pc-attach') p.attach = val(i++, a);
     else if (a === '--pc-cancel') p.cancel = val(i++, a);
     else if (a === '--workers' && p.kind !== 'flake') {
-      const n = Number.parseInt(val(i++, a), 10);
-      if (!Number.isInteger(n) || n < 1) throw new UsageError('--workers needs a positive integer');
+      const raw = val(i++, a);
+      const n = /^\d+$/.test(raw) ? Number(raw) : 0;
+      if (n < 1) throw new UsageError('--workers needs a positive integer');
       p.workers = n;
     } else {
       if (LINE_FILTER.test(a)) throw new LineFilterError(`spec path ${a} has a :LINE suffix, which the router cannot count; pass the whole spec file or use -g <title> (exit ${String(LINE_FILTER_EXIT)})`);

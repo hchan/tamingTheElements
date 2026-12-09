@@ -1,7 +1,5 @@
 /** UI/platform feature flags: default off; `?ff=a,b` overrides only in dev or test builds. */
 export interface UiFlags {
-  readonly debugOverlay: boolean;
-  readonly showFps: boolean;
   /** Enter the Phaser play path (temporary until the router has a play route). */
   readonly play: boolean;
   /** Pretend WebGL is unavailable, to exercise the error screen. */
@@ -40,8 +38,6 @@ export interface UiFlags {
 }
 
 export const DEFAULT_UI_FLAGS: UiFlags = {
-  debugOverlay: false,
-  showFps: false,
   play: false,
   forceNoWebgl: false,
   arenaDemo: false,
@@ -78,14 +74,13 @@ export function parseUiFlags(search: string, env: FlagEnv): UiFlags {
   if (!(env.DEV || env.MODE === 'test')) return DEFAULT_UI_FLAGS;
   const raw = new URLSearchParams(search).get('ff') ?? '';
   const rawSeed = new URLSearchParams(search).get('seed');
-  const seed = rawSeed !== null && /^\d{1,10}$/.test(rawSeed) ? Number(rawSeed) >>> 0 : null;
+  const seedNum = rawSeed !== null && /^\d{1,10}$/.test(rawSeed) ? Number(rawSeed) : null;
+  const seed = seedNum !== null && seedNum <= 0xffffffff ? seedNum >>> 0 : null;
   const q = new URLSearchParams(search);
   const hero = slugParam(q, 'hero');
   const foe = slugParam(q, 'foe');
   const on = new Set(raw.split(',').map((s) => s.trim()));
   return {
-    debugOverlay: on.has('debugOverlay'),
-    showFps: on.has('showFps'),
     play: on.has('play'),
     forceNoWebgl: on.has('forceNoWebgl'),
     arenaDemo: on.has('arenaDemo'),

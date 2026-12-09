@@ -22,7 +22,10 @@ export const fixBranch = (tested: string): string => `${BRANCH_PREFIX}${tested.s
 export const fixSubject = (tested: string): string => `red-main fix ${tested.slice(0, 7)} (redmain-fix)`;
 export const mergeSubjectFor = (tested: string): string => `Merge red-main fix ${tested.slice(0, 7)} (redmain-fix)`;
 /** Local 07:00 <= t < 22:00 (the nightly window 22:30-07:00 stays the nightly fixer's). */
-export const inFixerWindow = (now: Date): boolean => now.getHours() >= WINDOW.startHour && now.getHours() < WINDOW.stopHour;
+export const inFixerWindow = (now: Date, localMinutes?: number): boolean => {
+  const h = localMinutes === undefined ? now.getHours() : Math.floor(localMinutes / 60);
+  return h >= WINDOW.startHour && h < WINDOW.stopHour;
+};
 export const isAutomationSubject = (s: string): boolean => /\((nightly-fix|redmain-fix)\)$|red-main\)$|^Merge nightly fixes /.test(s.trim());
 
 // ---- failures ----
@@ -101,7 +104,7 @@ export function buildRedmainPrompt(i: PromptInput): string {
     'End your answer with exactly one line: TRIAGE: {"verdict":"fixed|flaky|needs-human","reason":"<one sentence>"}',
   ].filter(Boolean).join('\n\n');
 }
-export const redmainClaudeArgv = (prompt: string): string[] => ['claude', ...claudeArgs(prompt)];
+export const redmainClaudeArgv = (prompt: string, home?: string): string[] => ['claude', ...claudeArgs(prompt, home)];
 export { parseTriage };
 
 // ---- status ----
@@ -110,10 +113,12 @@ export type RedmainStatus = {
   schema: 1; redKey: string | null; tested: string | null; state: RedmainState; culprit: Culprit | null; rounds: number;
   fixerFailedRounds: number; sigs: RoundSig[]; branch: string | null; landedSha: string | null; specs: string[]; landAttempts: number;
   reason: string; updatedAt: string;
+  /** Explicit result of the last pass: `acted`, `green`, `cannot-act:<reason>` or `waiting:<reason>` ('' before the first pass). */
+  outcome: string;
 };
 export const EMPTY_REDMAIN: RedmainStatus = {
   schema: 1, redKey: null, tested: null, state: 'idle', culprit: null, rounds: 0, fixerFailedRounds: 0, sigs: [], branch: null,
-  landedSha: null, specs: [], landAttempts: 0, reason: '', updatedAt: '',
+  landedSha: null, specs: [], landAttempts: 0, reason: '', updatedAt: '', outcome: '',
 };
 export function parseRedmainStatus(v: unknown): RedmainStatus {
   const o = v as Partial<RedmainStatus> | null;
@@ -125,17 +130,17 @@ export function parseRedmainStatus(v: unknown): RedmainStatus {
     culprit: o.culprit && typeof o.culprit === 'object' ? o.culprit : null, rounds: num(o.rounds), fixerFailedRounds: num(o.fixerFailedRounds),
     sigs: Array.isArray(o.sigs) ? o.sigs : [], branch: str(o.branch), landedSha: str(o.landedSha),
     specs: Array.isArray(o.specs) ? o.specs.filter((s): s is string => typeof s === 'string') : [], landAttempts: num(o.landAttempts),
-    reason: str(o.reason) ?? '', updatedAt: str(o.updatedAt) ?? '',
+    reason: str(o.reason) ?? '', updatedAt: str(o.updatedAt) ?? '', outcome: str(o.outcome) ?? '',
   };
 }
 
 // ---- tick decisions ----
 export type Step = { kind: 'off' | 'outside-window' | 'idle' | 'wait-gate' | 'mark-fixed' | 'sticky' | 'decide'; reason: string; reset?: boolean; failedRound?: boolean };
 export function nextStep(i: {
-  enabled: boolean; now: Date; pc: Pick<PcGateStatus, 'state' | 'sha' | 'firstRedSha' | 'failed'>; rm: RedmainStatus; landedInTested: boolean;
+  enabled: boolean; now: Date; localMinutes?: number; pc: Pick<PcGateStatus, 'state' | 'sha' | 'firstRedSha' | 'failed'>; rm: RedmainStatus; landedInTested: boolean;
 }): Step {
   if (!i.enabled) return { kind: 'off', reason: '.claude/red-main.on absent' };
-  if (!inFixerWindow(i.now)) return { kind: 'outside-window', reason: 'outside 07:00-22:00' };
+  if (!inFixerWindow(i.now, i.localMinutes)) return { kind: 'outside-window', reason: 'outside 07:00-22:00' };
   const { pc, rm } = i;
   const landed = rm.state === 'landed' && rm.landedSha !== null;
   if (pc.state === 'pass') {
@@ -172,16 +177,17 @@ export { errorSig, noProgress, normalizeDiff };
 
 // ---- dry run ----
 export type DryRunInput = {
-  enabled: boolean; now: Date; nightlyLockHeld: boolean; pc: Pick<PcGateStatus, 'state' | 'sha' | 'firstRedSha' | 'lastGreenSha' | 'failed'>;
+  enabled: boolean; now: Date; localMinutes?: number; nightlyLockHeld: boolean; pc: Pick<PcGateStatus, 'state' | 'sha' | 'firstRedSha' | 'lastGreenSha' | 'failed'>;
   fenced: string[]; decision: string; spentRounds: number; rmRounds: number; probes: string[][]; claudeArgv: string[]; prompt: string; tested: string;
 };
 export function dryRunLines(i: DryRunInput): string[] {
-  const hh = `${String(i.now.getHours()).padStart(2, '0')}:${String(i.now.getMinutes()).padStart(2, '0')}`;
+  const lm = i.localMinutes ?? i.now.getHours() * 60 + i.now.getMinutes();
+  const hh = `${String(Math.floor(lm / 60)).padStart(2, '0')}:${String(lm % 60).padStart(2, '0')}`;
   const b = fixBranch(i.tested);
   return [
     'redmain:fix: DRY RUN (no claude, no git writes, no spend, no status)',
     `  switch: .claude/red-main.on ${i.enabled ? 'present' : 'absent -> a real tick would do nothing'}`,
-    `  window: 07:00-22:00, now ${hh} (${inFixerWindow(i.now) ? 'in window' : 'outside window'}); nightly lock: ${i.nightlyLockHeld ? 'held' : 'free'}`,
+    `  window: 07:00-22:00, now ${hh} (${inFixerWindow(i.now, i.localMinutes) ? 'in window' : 'outside window'}); nightly lock: ${i.nightlyLockHeld ? 'held' : 'free'}`,
     `  pc-gate: ${i.pc.state ?? 'unknown'} sha ${(i.pc.sha ?? '-').slice(0, 7)} firstRed ${(i.pc.firstRedSha ?? '-').slice(0, 7)} lastGreen ${(i.pc.lastGreenSha ?? '-').slice(0, 7)}; failed: ${i.pc.failed.join(', ') || 'none'}`,
     `  fenced: ${i.fenced.join(', ') || 'none'}`,
     `  decide: ${i.decision}`,
@@ -196,4 +202,11 @@ export function dryRunLines(i: DryRunInput): string[] {
     '--- prompt (round 1) ---',
     i.prompt,
   ];
+}
+
+/** Outcome of a pass that wrote no status of its own: green, waiting on a gate, or a red it could not act on. */
+export function passOutcome(pcState: string | null | undefined, reason: string): { outcome: string; cannotAct: boolean } {
+  if (pcState === 'pass') return { outcome: 'green', cannotAct: false };
+  if (pcState === 'red') return { outcome: `cannot-act:${reason}`, cannotAct: true };
+  return { outcome: `waiting:${reason}`, cannotAct: false };
 }

@@ -1,7 +1,7 @@
 import { CHAT_DETAIL_TAG, CHAT_FRAME_MAX, CHAT_MAX_BYTES, CHAT_TYPE } from './chat-rules';
 
 /** CHAT frame (`0x70`, docs/ONLINE-PROTOCOL.md 4a): `matchId u8, chatSeq u8, n u8, n bytes`. Never throws. */
-export interface ChatFrame {
+interface ChatFrame {
   readonly match: number;
   readonly seq: number;
   readonly bytes: Uint8Array;

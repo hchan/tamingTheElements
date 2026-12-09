@@ -1,11 +1,13 @@
 ---
 status: idea
+blocked-by: support-bench-heal
 added: 2026-11-29
+priority: medium
 ---
 
 # Bench support HUD: feed `HudPortraits.benchMarkers` and draw the numbers
 
-sim: no | size: small | blocked-by: backline-support-abilities
+sim: no | size: small | blocked-by: support-bench-heal
 
 Follow-up of [bench-support-hud-event-mapping](../done/bench-support-hud-event-mapping.md). Glyphs are drawn from `HudPortraits.benchMarkers[team][slot]`, but nothing sets it. Remaining: each frame, collect the sim's support events through `toBenchSupportEvents`, call `benchMarkers(events, team, slot, tick, reduceMotion)` and assign the result; adjust `RawBenchSupport` and `RAW_EFFECTS` to the real event; draw the `label` number beside each glyph (pooled Text, shape plus number is the design) and a screen-reader `ariaLabel` hook; a screenshot check of the chips.
 
@@ -19,4 +21,4 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 
 ## Builder note 2026-12-01
 
-A builder found the sim emits no bench-support events (`grep -rn 'bench.\?support' src/core` is empty), so wiring `BenchSupportFeed` into `HudPortraits` needs the backline support sim slices first ([backline-support-abilities](backline-support-abilities.md)). The idea is sim-blocked: `blocked-by` in the header line now names that slug so `pool:check --next` lists it as `blocked-by` instead of a small candidate (the earlier free-text value was not honoured).
+A builder found the sim emits no bench-support events (`grep -rn 'bench.\?support' src/core` is empty), so wiring `BenchSupportFeed` into `HudPortraits` needs the backline support sim slices first ([backline-support-abilities](../done/backline-support-abilities.md)). The idea is sim-blocked: `blocked-by` in the header line now names that slug so `pool:check --next` lists it as `blocked-by` instead of a small candidate (the earlier free-text value was not honoured).

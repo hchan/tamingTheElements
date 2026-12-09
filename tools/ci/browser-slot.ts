@@ -7,42 +7,27 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { setPriority } from 'node:os';
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
-import { join, resolve } from 'node:path';
-import { defaultE2ePort } from './e2e-port';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { pickPort, portFree, portHolders } from './browser-slot-port';
+import { headedFlag, parseCommand, positiveMs } from './browser-slot-args';
+import { basename, dirname, join, resolve } from 'node:path';
+import { type Lease, acquireLease, releaseLease } from './lease';
+import { sleep as realSleep } from '../sleep';
+import { defaultE2ePort, parseE2ePort } from './e2e-port';
+
+export { portFree, portHolders, pickPort, parseCommand, headedFlag, positiveMs };
 
 export const EXIT_SLOT_TIMEOUT = 75;
 export const EXIT_PORT_BUSY = 2;
 export const STALE_AGE_MS = 4 * 3600_000;
 export const POLL_MS = 10_000;
 export const WAIT_TIMEOUT_MS = 45 * 60_000;
-const PORT_TRIES = 20;
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 export interface Owner {
   pid: number;
   startedAt: number;
   cwd: string;
   cmd: string;
-}
-
-/**
- * The command after the first `--` (or all args when there is none). Further bare `--` tokens are dropped: pnpm
- * forwards the `--` of `pnpm e2e -- --list` literally, and Playwright would then read `--list` as a test filter
- * and run the whole suite.
- */
-export function parseCommand(argv: readonly string[]): string[] {
-  const i = argv.indexOf('--');
-  const cmd = i < 0 ? [...argv] : argv.slice(i + 1);
-  return cmd.filter((a, j) => j === 0 || a !== '--');
-}
-
-/** Headed/UI/debug modes need a display and pile up on a busy machine; refuse unless TTE_ALLOW_HEADED=1. */
-export function headedFlag(cmd: readonly string[], env: Env = process.env): string | undefined {
-  if (env['TTE_ALLOW_HEADED'] === '1') return undefined;
-  return cmd.find((a) => a === '--headed' || a === '--ui' || a === '--debug' || a.startsWith('--ui-') || a.startsWith('--headed='));
 }
 
 export function pidAlive(pid: number): boolean {
@@ -82,24 +67,70 @@ export function isStale(dir: string, clock: Clock = realClock): boolean {
   return !clock.isAlive(o.pid) || clock.now() - o.startedAt > STALE_AGE_MS;
 }
 
-/** Atomically takes a lock directory (reclaiming a stale one). Returns false when held by a live owner. */
-export function tryAcquire(dir: string, owner: Owner, clock: Clock = realClock): boolean {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      mkdirSync(dir);
-      writeFileSync(join(dir, 'owner.json'), JSON.stringify(owner));
-      return true;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-      if (!isStale(dir, clock)) return false;
-      rmSync(dir, { recursive: true, force: true });
+/** Leases this process holds, by lease file, so release uses the token-checked path. */
+const heldLeases = new Map<string, Lease>();
+const leaseOf = (dir: string): { root: string; name: string; file: string } => {
+  const root = dirname(dir);
+  const name = basename(dir);
+  return { root, name, file: join(root, `${name}.lease`) };
+};
+let reclaimSeq = 0;
+
+/**
+ * Atomically takes a lock directory (reclaiming a stale one). Returns false when held by a live owner.
+ * Mutual exclusion is a lease file `<dir>.lease` (lease.ts: O_EXCL create, reclaim by atomic rename, hard deadline
+ * owner.startedAt + STALE_AGE_MS); the directory with owner.json stays as the mirror that readers use. A stale
+ * directory is moved aside by rename before it is deleted, so a fresh lock that slipped in is never removed.
+ */
+export function tryAcquire(dir: string, owner: Owner, clock: Clock = realClock, log?: (line: string) => void): boolean {
+  const { root, name, file } = leaseOf(dir);
+  if (existsSync(dir)) {
+    if (!isStale(dir, clock)) return false;
+    const away = `${dir}.reclaim-${String(process.pid)}-${String(Date.now())}-${String(reclaimSeq++)}`;
+    try { renameSync(dir, away); } catch { /* gone already */ }
+    if (existsSync(away)) {
+      if (isStale(away, clock)) rmSync(away, { recursive: true, force: true });
+      else {
+        try { renameSync(away, dir); } catch { rmSync(away, { recursive: true, force: true }); }
+        return false;
+      }
     }
+    if (existsSync(dir)) return false;
   }
-  return false;
+  const got = acquireLease(root, name, {
+    ttlHard: Math.max(1, owner.startedAt + STALE_AGE_MS - clock.now()),
+    heartbeatMs: STALE_AGE_MS, // the deadline trips first; callers never heartbeat
+    now: () => clock.now(),
+    pid: owner.pid,
+    pidAlive: (pid) => clock.isAlive(pid),
+    log,
+  });
+  if (!got) return false;
+  try {
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'owner.json'), JSON.stringify(owner));
+  } catch (e) {
+    releaseLease(got.lease);
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw e;
+  }
+  heldLeases.set(file, got.lease);
+  return true;
 }
 
 export function release(dir: string, pid: number = process.pid): void {
-  if (readOwner(dir)?.pid === pid) rmSync(dir, { recursive: true, force: true });
+  if (readOwner(dir)?.pid !== pid) return;
+  rmSync(dir, { recursive: true, force: true });
+  const { file } = leaseOf(dir);
+  const mine = heldLeases.get(file);
+  heldLeases.delete(file);
+  if (mine) {
+    releaseLease(mine);
+    return;
+  }
+  try { // lease taken by another process: remove it only when it names this pid
+    if ((JSON.parse(readFileSync(file, 'utf8')) as { pid?: number }).pid === pid) unlinkSync(file);
+  } catch { /* no lease (legacy dir) or already gone */ }
 }
 
 export interface WaitOptions {
@@ -113,7 +144,7 @@ export interface WaitOptions {
 /** Waits for one of `dirs` (tried in order). Returns the taken dir, or undefined on timeout. */
 export async function acquireAny(dirs: readonly string[], owner: Owner, opts: WaitOptions = {}): Promise<string | undefined> {
   const clock = opts.clock ?? realClock;
-  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const sleep = opts.sleep ?? realSleep;
   const pollMs = opts.pollMs ?? POLL_MS;
   const timeoutMs = opts.timeoutMs ?? WAIT_TIMEOUT_MS;
   const start = clock.now();
@@ -131,40 +162,6 @@ export async function acquireAny(dirs: readonly string[], owner: Owner, opts: Wa
     if (t - start >= timeoutMs) return undefined;
     await sleep(pollMs);
   }
-}
-
-/** True when nothing listens on `port` at 127.0.0.1 and ::1 (an unavailable ::1 counts as free). */
-export function portFree(port: number): Promise<boolean> {
-  const probe = (host: string): Promise<boolean> =>
-    new Promise((res) => {
-      const s = createServer();
-      s.once('error', (e: NodeJS.ErrnoException) => res(e.code !== 'EADDRINUSE'));
-      s.listen(port, host, () => s.close(() => res(true)));
-    });
-  return Promise.all([probe('127.0.0.1'), probe('::1')]).then(([a, b]) => a && b);
-}
-
-/** Who listens on `port` (`pid N (command)` per listener, via lsof), or a note when unknown. Best effort, never throws. */
-export function portHolders(port: number, run: (args: string[]) => string = lsofRun): string {
-  const out = run(['-nP', `-iTCP:${String(port)}`, '-sTCP:LISTEN', '-Fpc']);
-  const found: string[] = [];
-  let pid = '';
-  for (const line of out.split('\n')) {
-    if (line.startsWith('p')) pid = line.slice(1);
-    else if (line.startsWith('c') && pid) found.push(`pid ${pid} (${line.slice(1)})`);
-  }
-  return found.length > 0 ? found.join(', ') : 'holder unknown (lsof found no listener or is missing)';
-}
-
-function lsofRun(args: string[]): string {
-  const r = spawnSync('lsof', args, { encoding: 'utf8' });
-  return r.status === 0 ? r.stdout : '';
-}
-
-/** First free port from `start` (up to `tries` ports), or undefined. */
-export async function pickPort(start: number, tries = PORT_TRIES, free: (p: number) => Promise<boolean> = portFree): Promise<number | undefined> {
-  for (let p = start; p < start + tries; p++) if (await free(p)) return p;
-  return undefined;
 }
 
 function gitDir(cwd: string, flag: '--git-dir' | '--git-common-dir'): string {
@@ -200,6 +197,14 @@ function runChild(cmd: readonly string[], env: NodeJS.ProcessEnv): Promise<numbe
   });
 }
 
+/** Slot count from TTE_BROWSER_SLOTS: plain digits 1..8, anything else (hex, decimals, Infinity, huge, 0) -> 2. */
+export function browserSlotCount(env: NodeJS.ProcessEnv): number {
+  const raw = env['TTE_BROWSER_SLOTS'];
+  if (raw === undefined || !/^\d+$/.test(raw)) return 2;
+  const n = Number(raw);
+  return n >= 1 && n <= 8 ? n : 2;
+}
+
 export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
   const cmd = parseCommand(argv);
   if (cmd.length === 0) {
@@ -213,12 +218,20 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
   }
   if (env['CI'] || env['TTE_BROWSER_SLOT_HELD'] === '1') return runChild(cmd, env);
 
+  let explicitPort: number | undefined;
+  try {
+    if (env['E2E_PORT']) explicitPort = parseE2ePort(env['E2E_PORT']);
+  } catch (e) {
+    process.stderr.write(`browser-slot: ${e instanceof Error ? e.message : String(e)}\n`);
+    return 2;
+  }
+
   const cwd = process.cwd();
   const owner: Owner = { pid: process.pid, startedAt: Date.now(), cwd, cmd: cmd.join(' ').slice(0, 200) };
-  const timeoutMs = Number(env['TTE_BROWSER_SLOT_TIMEOUT_MS'] ?? WAIT_TIMEOUT_MS);
-  const pollMs = Number(env['TTE_BROWSER_SLOT_POLL_MS'] ?? POLL_MS);
+  const timeoutMs = positiveMs(env['TTE_BROWSER_SLOT_TIMEOUT_MS'], WAIT_TIMEOUT_MS);
+  const pollMs = positiveMs(env['TTE_BROWSER_SLOT_POLL_MS'], POLL_MS);
   const log = (m: string): void => void process.stderr.write(`${m}\n`);
-  const n = Math.max(1, Number(env['TTE_BROWSER_SLOTS'] ?? 2) || 2);
+  const n = browserSlotCount(env);
 
   // TTE_BROWSER_LOCK_ROOT relocates all locks (tests only).
   const lockRoot = env['TTE_BROWSER_LOCK_ROOT'];
@@ -245,8 +258,8 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
     if (!slot) return EXIT_SLOT_TIMEOUT;
     held.push(slot);
 
-    const wanted = env['E2E_PORT'] ? Number(env['E2E_PORT']) : defaultE2ePort(cwd);
-    const explicit = Boolean(env['E2E_PORT']);
+    const wanted = explicitPort ?? defaultE2ePort(cwd);
+    const explicit = explicitPort !== undefined;
     if (explicit && !(await portFree(wanted))) {
       // An explicit E2E_PORT is a request for exactly that port: fail early, naming the holder, instead of drifting.
       log(`browser-slot: E2E_PORT ${String(wanted)} is already in use by ${portHolders(wanted)}; free it or pick another port`);

@@ -24,7 +24,8 @@ export function parseCliArgs(argv: readonly string[], clock: () => Date = () => 
       now = new Date(argv[++i] ?? '');
       if (Number.isNaN(now.getTime())) throw new Error('--now needs an ISO date');
     } else if (a === '--max-age-hours') {
-      maxAgeHours = Number(argv[++i]);
+      const raw = argv[++i] ?? '';
+      maxAgeHours = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : NaN;
       if (!Number.isFinite(maxAgeHours) || maxAgeHours <= 0) throw new Error('--max-age-hours needs a positive number');
     } else if (a === '--github-output') githubOutput = true;
     else throw new Error(`Unknown argument: ${String(a)}`);
@@ -49,12 +50,13 @@ export function summaryMarkdown(v: Verdict): string {
   return `### Long gate verdict\n\n- deploy: **${String(v.deploy)}**\n- sha: \`${v.sha || '-'}\`\n- ${v.reason}\n`;
 }
 
-function readStatus(): unknown {
-  if (!existsSync(STATUS_PATH)) return undefined;
+/** A missing file gives `{raw: undefined}`; a present but unparseable one gives `corrupt` (red, never all-clear). */
+export function readStatus(path: string = STATUS_PATH): { raw: unknown; corrupt?: string } {
+  if (!existsSync(path)) return { raw: undefined };
   try {
-    return JSON.parse(readFileSync(STATUS_PATH, 'utf8')) as unknown;
-  } catch {
-    return undefined;
+    return { raw: JSON.parse(readFileSync(path, 'utf8')) as unknown };
+  } catch (e) {
+    return { raw: undefined, corrupt: e instanceof Error ? e.message : String(e) };
   }
 }
 
@@ -63,7 +65,8 @@ function main(): void {
   const headSha = process.env.GITHUB_SHA ?? spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
   if (!SHA_RE.test(headSha)) throw new Error('HEAD sha is not 40 hex characters');
   const isAncestor = (a: string, b: string): boolean => SHA_RE.test(a) && SHA_RE.test(b) && spawnSync('git', ['merge-base', '--is-ancestor', a, b]).status === 0;
-  const v = verdict(readStatus(), { now: opts.now, maxAgeHours: opts.maxAgeHours, ignore: ignoreFlag(process.env.IGNORE_LONG_GATE), headSha, isAncestor });
+  const st = readStatus();
+  const v = verdict(st.raw, { ...(st.corrupt === undefined ? {} : { corrupt: st.corrupt }), now: opts.now, maxAgeHours: opts.maxAgeHours, ignore: ignoreFlag(process.env.IGNORE_LONG_GATE), headSha, isAncestor });
   console.log(annotation(v));
   if (opts.githubOutput) {
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, outputLines(v).join('\n') + '\n');

@@ -1,7 +1,7 @@
 /**
- * Install or remove the launchd LaunchAgents of the nightly e2e (submit 23:00; 02:00 collect with retries until 04:30, then the fix and full re-run cycles via nightly-fix.ts collect-and-fix; 09:00 read-only report). Paths (repo, corepack, PATH,
+ * Install or remove the launchd LaunchAgents of the nightly e2e (submit 23:00 with --tier important; weekly rest tier Sunday 10:00; 02:00 collect with retries until 04:30, then the fix and full re-run cycles via nightly-fix.ts collect-and-fix; 09:00 read-only report). Paths (repo, corepack, PATH,
  * HOME) are filled into tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl here, at install time; nothing machine-specific is committed.
- * `pnpm nightly:install [--dry-run] [--uninstall] [--with-flake] [--with-metrics]`. launchd runs a missed calendar job once on wake.
+ * `pnpm nightly:install --check` is read-only: it prints `RED nightly-install: <label> not loaded|stale` per job (stale = installed plist differs from the rendered template) and exits 3 if any (2 = corepack not found, 1 = bootstrap failed). `pnpm nightly:install [--dry-run] [--uninstall] [--with-flake] [--with-metrics]`. launchd runs a missed calendar job once on wake.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,16 +11,32 @@ import { join, resolve } from 'node:path';
 export interface Job {
   readonly label: string;
   readonly script: string;
-  readonly subcommand: 'submit' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample' | 'tick' | 'watch' | 'diagnose';
+  readonly subcommand: 'submit' | 'submit-retry' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample' | 'tick' | 'watch' | 'diagnose';
   readonly hour: number;
   readonly minute: number;
+  /** Extra CLI arguments after the subcommand (rendered as ProgramArguments strings). */
+  readonly args?: readonly string[];
+  /** launchd Weekday (0 = Sunday); omitted = every day. */
+  readonly weekday?: number;
 }
 /** Default install set. The 05:00 diagnose slot is deliberately NOT opt-in (decided 2026-11-30): it is the second pusher (runs the fix loop before the 07:00 stop) and coordinator-loop rules 1, 7 and 8 depend on it; a machine that must not run it removes it with `--uninstall`. */
 export const JOBS: readonly Job[] = [
-  { label: 'dev.tte.nightly-e2e-submit', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 23, minute: 0 },
+  { label: 'dev.tte.nightly-e2e-submit', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 23, minute: 0, args: ['--tier', 'important'] },
   { label: 'dev.tte.nightly-e2e-collect', script: 'tools/ci/nightly-fix.ts', subcommand: 'collect-and-fix', hour: 2, minute: 0 },
   { label: 'dev.tte.nightly-diagnose', script: 'tools/ci/nightly-diagnose-slot.ts', subcommand: 'diagnose', hour: 5, minute: 0 },
   { label: 'dev.tte.nightly-e2e-report', script: 'tools/ci/nightly-fix.ts', subcommand: 'report', hour: 9, minute: 0 },
+];
+
+/** Weekly run of the rest tier (owner 2026-12-01: nightly = important tier, about 3200 s; rest, about 4500 s, weekly). Sunday 10:00, not 03:00: 03:00 sits inside the 02:00 collect retry window (until 04:30) and 05:00 is the diagnose slot, and both read the one nightly status file; 10:00 follows the 09:00 report and is outside the 22:30-07:00 PC lane reserved for the nightly. Not in JOBS (which pins the nightly slots). */
+export const WEEKLY_REST_JOB: Job = { label: 'dev.tte.nightly-e2e-weekly-rest', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 10, minute: 0, weekday: 0, args: ['--tier', 'rest'] };
+
+/** Collect of the weekly rest run, 4 h after its 10:00 submit (about 4500 s of e2e plus queue time; nightly-rest.ts). Collects into the rest status dir, files unrecorded reds as notices, never touches the nightly status or the push. An uncollected run shows as an SLO `rest` miss. */
+export const WEEKLY_REST_COLLECT_JOB: Job = { label: 'dev.tte.nightly-e2e-weekly-rest-collect', script: 'tools/ci/nightly-e2e.ts', subcommand: 'collect', hour: 14, minute: 0, weekday: 0, args: ['--tier', 'rest'] };
+
+/** Retries of a failed 23:00 precheck (nightly-precheck-retry.ts): a no-op unless that precheck failed and local main moved. Installed by default, not in JOBS (which pins the nightly slots). */
+export const PRECHECK_RETRY_JOBS: readonly Job[] = [
+  { label: 'dev.tte.nightly-e2e-submit-retry1', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 0, minute: 15, args: ['--tier', 'important'] },
+  { label: 'dev.tte.nightly-e2e-submit-retry2', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 1, minute: 15, args: ['--tier', 'important'] },
 ];
 
 /** Opt-in 00:30 flake slice (`--with-flake`); not in JOBS so a plain install never schedules it. It skips itself unless `.claude/flake-nightly.on` exists. */
@@ -36,18 +52,36 @@ export const PC_GATE_JOB: Job = { label: 'dev.tte.pc-gate-tick', script: 'tools/
 export const PC_GATE_INTERVAL_SEC = 300;
 export const PC_GATE_TMPL = 'tools/ci/launchd/dev.tte.pc-gate.plist.tmpl';
 
+/** Red-main fixer tick (redmain-fix.ts, one bounded pass) every 10 min. Installed by default; interval job, no Hour key. The pass is itself a no-op outside daytime, without `.claude/red-main.on`, or when main is not red. Reuses the pc-gate plist template. */
+export const REDMAIN_JOB: Job = { label: 'dev.tte.redmain-fix-tick', script: 'tools/ci/redmain-fix.ts', subcommand: 'tick', hour: 0, minute: 0 };
+export const REDMAIN_INTERVAL_SEC = 600;
+
+/** Disk guard (disk-guard-90pct.sh) every 30 min. Installed by default; its own template (REPO and HOME only), so it is rendered apart from the nightly jobs. */
+export const DISK_GUARD_JOB: Job = { label: 'dev.tte.disk-guard', script: 'tools/ci/disk-guard-90pct.sh', subcommand: 'run', hour: 0, minute: 0 };
+export const DISK_GUARD_INTERVAL_SEC = 1800;
+export const DISK_GUARD_TMPL = 'tools/ci/launchd/dev.tte.disk-guard.plist.template';
+
+/** Red detector tick (detect-tick.ts) every 5 min (its own INTERVAL_S; the asleep gap is twice that), run through tte-run.sh so it writes the beat `detect-tick`. Installed by default; its own template (no SUBCOMMAND), interval job, no Hour key. */
+export const DETECT_JOB: Job = { label: 'dev.tte.detect-tick', script: 'tools/ci/detect-tick.ts', subcommand: 'tick', hour: 0, minute: 0 };
+export const DETECT_INTERVAL_SEC = 300;
+export const DETECT_TMPL = 'tools/ci/launchd/dev.tte.detect-tick.plist.tmpl';
+
 export const METRICS_JOB: Job = { label: 'dev.tte.always5-metrics', script: 'tools/ci/always5-metrics.ts', subcommand: 'sample', hour: 0, minute: 0 };
 export const METRICS_INTERVAL_SEC = 300;
 export const METRICS_TMPL = 'tools/ci/launchd/dev.tte.always5-metrics.plist.tmpl';
 
-const INTERVALS = new Map<Job, number>([[WATCH_JOB, WATCH_INTERVAL_SEC], [PC_GATE_JOB, PC_GATE_INTERVAL_SEC], [METRICS_JOB, METRICS_INTERVAL_SEC]]);
+const INTERVALS = new Map<Job, number>([[WATCH_JOB, WATCH_INTERVAL_SEC], [PC_GATE_JOB, PC_GATE_INTERVAL_SEC], [REDMAIN_JOB, REDMAIN_INTERVAL_SEC], [DISK_GUARD_JOB, DISK_GUARD_INTERVAL_SEC], [DETECT_JOB, DETECT_INTERVAL_SEC], [METRICS_JOB, METRICS_INTERVAL_SEC]]);
 const intervalSec = (job: Job): number => INTERVALS.get(job) ?? METRICS_INTERVAL_SEC;
+
+/** tte-run.sh timeout per interval job, in seconds, each below its interval (the wrapper kills a hung run so the next one starts and the beat shows exit 124). Calendar jobs are not wrapped, so they have none. */
+const TIMEOUTS = new Map<Job, number>([[WATCH_JOB, 600], [PC_GATE_JOB, 240], [REDMAIN_JOB, 480], [DISK_GUARD_JOB, 1200], [METRICS_JOB, 240]]);
+const timeoutSec = (job: Job): number => TIMEOUTS.get(job) ?? METRICS_INTERVAL_SEC - 60;
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** Fill `{{KEY}}` placeholders (XML-escaped); throws on a placeholder left unfilled. */
+/** Fill `{{KEY}}` placeholders (XML-escaped, except keys ending `_XML`, which are trusted markup built here); throws on a placeholder left unfilled. */
 export function render(tmpl: string, vars: Readonly<Record<string, string>>): string {
-  const out = tmpl.replace(/\{\{([A-Z_]+)\}\}/g, (m, k: string) => (k in vars ? esc(vars[k] as string) : m));
+  const out = tmpl.replace(/\{\{([A-Z_]+)\}\}/g, (m, k: string) => (k in vars ? (k.endsWith('_XML') ? (vars[k] as string) : esc(vars[k] as string)) : m));
   const left = /\{\{[A-Z_]+\}\}/.exec(out);
   if (left) throw new Error(`unfilled placeholder ${left[0]}`);
   return out;
@@ -60,7 +94,10 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
     SUBCOMMAND: job.subcommand,
     HOUR: String(job.hour),
     INTERVAL: String(intervalSec(job)),
+    TIMEOUT: String(timeoutSec(job)),
     MINUTE: String(job.minute),
+    ARGS_XML: (job.args ?? []).map((a) => `\n    <string>${esc(a)}</string>`).join(''),
+    WEEKDAY_XML: job.weekday === undefined ? '' : `\n    <key>Weekday</key>\n    <integer>${String(job.weekday)}</integer>`,
     REPO: o.repo,
     COREPACK: o.corepack,
     PATH: o.path,
@@ -69,11 +106,79 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
   };
 }
 
+/** Every job a plain install (plus the given opt-ins) defines. */
+export function plannedJobs(argv: readonly string[]): Job[] {
+  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, DETECT_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+}
+
+/** Labels in `launchctl list` output (`PID\tStatus\tLabel`, one header row). */
+export function parseLaunchctlList(out: string): Set<string> {
+  return new Set(out.split('\n').map((l) => l.trim().split(/\s+/)[2]).filter((l): l is string => !!l && l !== 'Label'));
+}
+
+/** Template text for a job (each job kind has its own template). */
+export function templateFor(job: Job, t: { nightly: string; metrics: string; pcGate: string; disk: string; detect: string }): string {
+  return job === DETECT_JOB ? t.detect : job === DISK_GUARD_JOB ? t.disk : job === PC_GATE_JOB || job === REDMAIN_JOB ? t.pcGate : job === METRICS_JOB || job === WATCH_JOB ? t.metrics : t.nightly;
+}
+
+export const CHECK_RED_EXIT = 3;
+
+/**
+ * Read-only: one `RED nightly-install: <label> not loaded|stale` line per defined job that is not loaded, or whose installed plist
+ * (`installed(label)`, undefined when absent) differs from `expected(label)`. Exit 3 if any RED, else 0. Never loads or unloads.
+ */
+export function checkLoaded(
+  labels: readonly string[],
+  list: () => string,
+  out: (s: string) => void,
+  plist?: { expected: (label: string) => string; installed: (label: string) => string | undefined },
+): number {
+  const loaded = parseLaunchctlList(list());
+  let red = 0;
+  for (const l of labels) {
+    const state = !loaded.has(l) ? 'not loaded' : plist && plist.installed(l) !== plist.expected(l) ? 'stale' : '';
+    if (!state) continue;
+    red++;
+    out(`RED nightly-install: ${l} ${state}\n`);
+  }
+  out(red ? `${String(red)} of ${String(labels.length)} defined jobs not loaded or stale (run pnpm nightly:install)\n` : `all ${String(labels.length)} defined jobs loaded and current\n`);
+  return red ? CHECK_RED_EXIT : 0;
+}
+
 function sh(cmd: string): string {
   return spawnSync('/bin/sh', ['-c', cmd], { encoding: 'utf8' }).stdout.trim();
 }
 
+function runCheck(argv: readonly string[]): number {
+  const repo = resolve(import.meta.dirname, '../..');
+  const home = homedir();
+  const rd = (f: string): string => readFileSync(join(repo, f), 'utf8');
+  const t = { nightly: rd('tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl'), metrics: rd(METRICS_TMPL), pcGate: rd(PC_GATE_TMPL), disk: rd(DISK_GUARD_TMPL), detect: rd(DETECT_TMPL) };
+  const corepack = sh('command -v corepack');
+  const jobs = plannedJobs(argv);
+  const byLabel = new Map(jobs.map((j) => [j.label, j]));
+  return checkLoaded(
+    jobs.map((j) => j.label),
+    () => spawnSync('launchctl', ['list'], { encoding: 'utf8' }).stdout,
+    (x) => process.stdout.write(x),
+    {
+      expected: (l) => {
+        const job = byLabel.get(l) as Job;
+        return render(templateFor(job, t), varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(home, 'Library', 'Logs', `${l}.log`) }));
+      },
+      installed: (l) => {
+        try {
+          return readFileSync(join(home, 'Library', 'LaunchAgents', `${l}.plist`), 'utf8');
+        } catch {
+          return undefined;
+        }
+      },
+    },
+  );
+}
+
 export function main(argv: readonly string[]): number {
+  if (argv.includes('--check')) return runCheck(argv);
   const uninstall = argv.includes('--uninstall');
   const dry = argv.includes('--dry-run');
   const repo = resolve(import.meta.dirname, '../..');
@@ -89,7 +194,9 @@ export function main(argv: readonly string[]): number {
   }
   const metricsTmpl = readFileSync(join(repo, METRICS_TMPL), 'utf8');
   const pcGateTmpl = readFileSync(join(repo, PC_GATE_TMPL), 'utf8');
-  const jobs = [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), WATCH_JOB, PC_GATE_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  const diskTmpl = readFileSync(join(repo, DISK_GUARD_TMPL), 'utf8');
+  const detectTmpl = readFileSync(join(repo, DETECT_TMPL), 'utf8');
+  const jobs = plannedJobs(argv);
   for (const job of jobs) {
     const file = join(agents, `${job.label}.plist`);
     const target = `gui/${uid}/${job.label}`;
@@ -101,7 +208,7 @@ export function main(argv: readonly string[]): number {
       }
       continue;
     }
-    const text = render(job === PC_GATE_JOB ? pcGateTmpl : job === METRICS_JOB || job === WATCH_JOB ? metricsTmpl : tmpl, varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
+    const text = render(templateFor(job, { nightly: tmpl, metrics: metricsTmpl, pcGate: pcGateTmpl, disk: diskTmpl, detect: detectTmpl }), varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
     if (dry) {
       process.stdout.write(`--- ${file}\n${text}\n`);
       continue;

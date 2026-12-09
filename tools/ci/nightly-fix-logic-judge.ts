@@ -17,16 +17,37 @@ export function judgeFullRun(r: Results, baseline: readonly TestRef[], known: re
   const reds = unrecordedFailures(r.failed, known);
   return { newReds: reds.filter((t) => !baseline.some((b) => sameRef(b, t))), remaining: reds.filter((t) => baseline.some((b) => sameRef(b, t))) };
 }
+/** Count of tests (expected, unexpected, flaky) in a Playwright JSON whose spec file is one of `files` (matched by basename). */
+function testsInFiles(json: unknown, files: readonly string[]): number {
+  const names = new Set(files.map((f) => f.split('/').pop() ?? f));
+  type Node = { file?: string; specs?: { file?: string; tests?: { status?: string }[] }[]; suites?: Node[] };
+  let n = 0;
+  const walk = (s: Node, file: string): void => {
+    const f = s.file ?? file;
+    for (const spec of Array.isArray(s.specs) ? s.specs : []) {
+      const name = (spec.file ?? f).split('/').pop() ?? '';
+      if (names.has(name)) n += (spec.tests ?? []).filter((t) => t.status === 'expected' || t.status === 'unexpected' || t.status === 'flaky').length;
+    }
+    for (const c of Array.isArray(s.suites) ? s.suites : []) walk(c, f);
+  };
+  for (const s of Array.isArray((json as { suites?: unknown } | null)?.suites) ? ((json as { suites: Node[] }).suites) : []) walk(s, '');
+  return n;
+}
 /** Why a full re-run cannot be trusted ('' = complete): fewer specs than the pre-fix nightly, an interrupted run, or more skipped tests than before. */
-export function fullRunIncomplete(post: unknown, r: Results, pre: unknown): string {
+export function fullRunIncomplete(post: unknown, r: Results, pre: unknown, subset?: readonly string[]): string {
   const stats = (j: unknown): { skipped: number; interrupted: number } => {
     const s = ((j ?? {}) as { stats?: { skipped?: unknown; interrupted?: unknown } }).stats ?? {};
     return { skipped: typeof s.skipped === 'number' ? s.skipped : 0, interrupted: typeof s.interrupted === 'number' ? s.interrupted : 0 };
   };
   const p = parseResults(pre);
-  const before = p.passed + p.failed.length + p.flaky.length;
-  const after = r.passed + r.failed.length + r.flaky.length;
-  if (after < before) return `${String(after)} specs ran, the pre-fix nightly had ${String(before)}`;
+  let before = p.passed + p.failed.length + p.flaky.length;
+  let after = r.passed + r.failed.length + r.flaky.length;
+  // A confirming run of a file subset (the important set) is compared with the pre-fix nightly's tests in those same files only.
+  if (subset) {
+    before = testsInFiles(pre, subset);
+    after = testsInFiles(post, subset);
+  }
+  if (after < before) return `${String(after)} specs ran${subset ? ` in the ${String(subset.length)} covered files` : ''}, the pre-fix nightly had ${String(before)}`;
   if (stats(post).interrupted > 0) return 'the run was interrupted';
   if (stats(post).skipped > stats(pre).skipped) return `skipped tests rose from ${String(stats(pre).skipped)} to ${String(stats(post).skipped)}`;
   return '';

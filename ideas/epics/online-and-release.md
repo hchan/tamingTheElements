@@ -22,7 +22,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [e2e-stability-runs](../done/e2e-stability-runs.md)
 - [test-dom-environment-for-menus](../done/test-dom-environment-for-menus.md)
 - [nightly-fun-gates](../done/nightly-fun-gates.md)
-- [release-itch-pages](../brainstorm/release-itch-pages.md)
+- [release-itch-pages](../done/release-itch-pages.md)
 - [repo-housekeeping](../done/repo-housekeeping.md)
 - [docs-refresh](../done/docs-refresh.md)
 - [parity-open-rows](../done/parity-open-rows.md)
@@ -55,7 +55,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### OR-2 Short and long gate, e2e health, itch release
 
-- Members: [short-and-long-gate](../done/short-and-long-gate.md), [e2e-webserver-health](../done/e2e-webserver-health.md), [e2e-coverage-and-browsers](../brainstorm/e2e-coverage-and-browsers.md), [release-itch-pages](../brainstorm/release-itch-pages.md)
+- Members: [short-and-long-gate](../done/short-and-long-gate.md), [e2e-webserver-health](../done/e2e-webserver-health.md), [e2e-coverage-and-browsers](../brainstorm/e2e-coverage-and-browsers.md), [release-itch-pages](../done/release-itch-pages.md)
 - Size: M
 - Shared files: tools/ci/*, playwright.config.ts, tools/ci/size-budget.json, docs/TESTING.md, CLAUDE.md gate rule
 - Flags: Opus plan first; owner confirms the CLAUDE.md gate change; PC-offloadable (full e2e, repeat runs); needs browser/e2e

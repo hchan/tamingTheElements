@@ -7,7 +7,7 @@ export const TURN_FLIP_MIN = 0.2;
 
 /** X scale of a flip that started `ageMs` ago: 1 down to TURN_FLIP_MIN at the middle and back; exactly 1 once finished. */
 export function turnFlipScale(ageMs: number): number {
-  if (ageMs <= 0 || ageMs >= TURN_FLIP_MS) return 1;
+  if (!Number.isFinite(ageMs) || ageMs <= 0 || ageMs >= TURN_FLIP_MS) return 1;
   const half = TURN_FLIP_MS / 2;
   const k = ageMs < half ? ageMs / half : (TURN_FLIP_MS - ageMs) / half;
   return 1 - (1 - TURN_FLIP_MIN) * k;

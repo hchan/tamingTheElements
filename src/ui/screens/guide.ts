@@ -1,5 +1,6 @@
 import { getBindings } from '../../game/platform/input/bindings';
-import { el } from '../dom';
+import { cap } from '../../game/platform/text';
+import { el, svgEl } from '../dom';
 import { focusHeading } from '../keyboard';
 import { ELEMENT_MARKS } from '../element-marks';
 import { iconSvg } from './guide-icons';
@@ -15,9 +16,6 @@ import {
 import type { Screen } from './screen';
 import '../styles/guide.css';
 
-const NS = 'http://www.w3.org/2000/svg';
-const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-
 /** Node centres on a 400 x 400 wheel, clockwise from the top (the same order as WHEEL_ORDER). */
 const NODES: readonly (readonly [number, number])[] = [
   [200, 64],
@@ -26,15 +24,8 @@ const NODES: readonly (readonly [number, number])[] = [
   [64, 200],
 ];
 
-function svgEl(tag: string, attrs: Readonly<Record<string, string>>, text?: string): SVGElement {
-  const n = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
-
 /** The damage wheel: four element discs, an arrow from each element to the one it beats, the multiplier on the arrow. */
-export function wheelSvg(): SVGSVGElement {
+function wheelSvg(): SVGSVGElement {
   const svg = svgEl('svg', { viewBox: '0 0 400 400', class: 'guideWheel', role: 'img', 'aria-label': 'Element damage wheel' }) as SVGSVGElement;
   svg.append(svgEl('defs', {}));
   const defs = svg.firstChild as SVGElement;
@@ -89,6 +80,16 @@ function card(c: AbilityCard, extraClass: string): HTMLElement {
   const cd = el('p', 'guideCooldown');
   cd.append(el('span', 'guideLabel', 'Cooldown '), document.createTextNode(c.cooldown));
   li.append(cd, el('p', 'guideEffect', c.effect));
+  if (c.variants !== undefined && c.variants.length > 0) {
+    const ul = el('ul', 'guideVariants');
+    for (const v of c.variants) {
+      const row = el('li', 'guideVariant');
+      row.dataset.element = v.element;
+      row.append(el('strong', 'guideVariantName', v.name), document.createTextNode(`: ${v.effect}`));
+      ul.append(row);
+    }
+    li.append(ul);
+  }
   return li;
 }
 

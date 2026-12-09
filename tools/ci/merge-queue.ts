@@ -1,5 +1,6 @@
 /**
  * `pnpm merge:queue --status <branch>` prints the serial runner's final `mq: <branch> rc=N` line with its meaning (read-only; exit = rc, 125 still queued, 1 unknown; pure `statusReport` in mq-wait-pure.ts).
+ * `pnpm merge:queue --retry-held` merges branches held under a PC gate freeze (tools/ci/merge-held-pure.ts; a refused non-fix merge is recorded in <git-common-dir>/tte-gate/merge-held.json, rc 13 unchanged).
  * `pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
  * runs on main, `git merge --no-ff`, auto-resolves only additive conflicts in docs/REPO-MAP.md and src/core/index.ts (both
  * sides appended: keep both), auto-resolves a conflict limited to tools/ci/owed-reruns.json (main's ledger, entries the branch deleted removed again; also in the stale-fork rebase), aborts on any other conflict, greps for conflict markers, JSON.parses changed tools/ci/*.json and tests/fixtures/**\/*.json (invalid: reset main, exit 10, also in no-laptop-gates mode), then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on).
@@ -11,7 +12,9 @@ import { homedir, loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
-import { alreadyMerged, busyFromLsof, cleanupPlan, dirtyMainMessage, resetRefusal, postMergeSteps, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, busyFromLsof, cleanupPlan, dirtyMainMessage, resetRefusal, postMergeSteps, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, ideaNotMovedMessage, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync, mergeLockBusy } from './merge-queue-pure';
+import { addHeld, heldLine, readHeld, retryHeld, writeHeld } from './merge-held-pure';
+import { runRecentTests } from './merge-queue-recent';
 import { EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
@@ -22,8 +25,9 @@ export function gateOnMain(pgrepOut: string): boolean {
   return pgrepOut.split('\n').some((l) => l.includes('tools/ci/gate.ts') && !l.includes('worktrees') && !/pgrep/.test(l));
 }
 
+/** Exactly one leading "Merge " whatever the caller passed (case-sensitive; "Merger ..." is untouched). */
 export function mergeMessage(subject: string): string {
-  return `Merge ${subject}\n\n${TRAILER}`;
+  return `Merge ${subject.replace(/^(Merge )+/, '')}\n\n${TRAILER}`;
 }
 
 /**
@@ -94,10 +98,13 @@ export function parseArgs(argv: readonly string[]): Args | undefined {
     else if (a === '--keep-worktree') keepWorktree = true;
     else if (a === '--fix') fix = true;
     else if (a === '--allow-stale') allowStale = true;
-    else if (a === '--timeout') timeoutSec = Number(argv[++i]);
+    else if (a === '--timeout') {
+      const v = argv[++i];
+      timeoutSec = v !== undefined && /^\d+$/.test(v) ? Number(v) : NaN;
+    }
     else pos.push(a);
   }
-  if (pos.length !== 2 || !Number.isFinite(timeoutSec)) return undefined;
+  if (pos.length !== 2 || !(Number.isFinite(timeoutSec) && timeoutSec > 0)) return undefined;
   return { branch: pos[0] as string, subject: pos[1] as string, cleanup, keepWorktree, timeoutSec, fix, allowStale };
 }
 
@@ -127,6 +134,12 @@ async function main(): Promise<number> {
     console.log(r.text);
     return r.rc;
   }
+  if (process.argv.includes('--busy')) {
+    const busy = mergeLockBusy({ root: lockRootFor(resolve(git(['rev-parse', '--git-common-dir']).trim())) });
+    console.log(busy ? 'merge:queue busy' : 'merge:queue idle');
+    return busy ? 0 : 1;
+  }
+  if (process.argv.includes('--retry-held')) return retryHeldMain();
   const args = parseArgs(process.argv.slice(2));
   if (!args) {
     console.error('usage: pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"');
@@ -141,6 +154,10 @@ async function main(): Promise<number> {
   const frozenMsg = freezeRefusal({ frozen: isFrozen(common0), fix: args.fix });
   if (frozenMsg) {
     console.error(frozenMsg);
+    const flags = [...(args.allowStale ? ['--allow-stale'] : []), ...(args.keepWorktree ? ['--keep-worktree'] : [])];
+    const h = addHeld(readHeld(common0), { branch: args.branch, subject: args.subject, flags, time: new Date().toISOString() });
+    if (h.added) writeHeld(common0, h.entries);
+    console.error(heldLine(args.branch));
     return EXIT_PC_FROZEN;
   }
   const root = lockRootFor(common0);
@@ -150,6 +167,21 @@ async function main(): Promise<number> {
     return EXIT_MERGE_LOCKED;
   }
   return r.value;
+}
+
+/** `merge:queue --retry-held`: merges every branch held under a freeze, in order, when the PC gate is not frozen (each merge is a child `merge:queue` run, so locks and checks are unchanged). Always exits 0; the summary line says what happened. */
+function retryHeldMain(): number {
+  const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
+  const held = readHeld(common);
+  const r = retryHeld(held, {
+    frozen: () => isFrozen(common),
+    branchExists: (b) => spawnSync('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${b}`]).status === 0,
+    merged: (b) => alreadyMerged(b, process.cwd()),
+    run: (e) => spawnSync('pnpm', ['merge:queue', ...e.flags, e.branch, e.subject], { stdio: 'inherit' }).status ?? 1,
+  });
+  if (!r.frozen && held.length > 0) writeHeld(common, r.keep);
+  console.log(r.summary);
+  return 0;
 }
 
 /** `git rebase <main HEAD>` inside the branch's worktree; auto-resolves ideas/-only conflicts (bodies unioned), aborts and returns false on any other conflict or when the branch has no worktree. */
@@ -264,6 +296,11 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
   if (twinMsg) {
     console.error(`merge:queue: ${twinMsg}`);
     return EXIT_DONE_TWIN;
+  }
+  const notMoved = ideaNotMovedMessage(args.subject, (slug) => spawnSync('git', ['cat-file', '-e', `${args.branch}:ideas/brainstorm/${slug}.md`]).status === 0);
+  if (notMoved) {
+    console.error(notMoved);
+    return EXIT_IDEA_NOT_MOVED;
   }
   console.log(`merge:queue: ${riskLaneLine(changed)} (shadow only unless .claude/optimistic-merge.on)`);
   const dirty0 = dirtyMainMessage(git(['status', '--porcelain', '--untracked-files=no'])); // before any gate wait: a dirty main never waits
@@ -396,6 +433,11 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
     return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
   });
   const { status, failedCmd, out } = res;
+  if (plan.mode === 'optimistic') {
+    const recent = runRecentTests(existsSync); // warn only: the merge is done
+    console.log(`merge:queue: recent merged tests: ${String(recent.files.length)} files${recent.warn ? ' RED' : ' pass'}`);
+    if (recent.warn) console.error(recent.warn);
+  }
   let note = '';
   if (failedCmd) {
     const head = git(['rev-parse', 'HEAD']).trim();

@@ -3,11 +3,11 @@ import type { HudCharacter } from './bars';
 import { compactLabel, shortName } from './slim-hud';
 
 /** The life line's size steps (of its boosted size) tried before the hero name is cut. */
-export const LIFE_TEXT_SCALES: readonly number[] = [1, 0.85, 0.72, 0.62];
+const LIFE_TEXT_SCALES: readonly number[] = [1, 0.85, 0.72, 0.62];
 /** Smallest effective size (CSS px) the HUD life line and labels shrink to on a phone; the name is cut before the text goes smaller. */
-export const MIN_PHONE_PX = 11;
+const MIN_PHONE_PX = 11;
 /** Fewest hero-name letters the phone life line keeps (with the ellipsis) before it falls back to a bare number. */
-export const MIN_LIFE_NAME = 5;
+const MIN_LIFE_NAME = 5;
 
 /**
  * Fits the life line `label` beside the SUPER text `m` (undefined when none yet): steps the size down, drops words, then cuts the name.

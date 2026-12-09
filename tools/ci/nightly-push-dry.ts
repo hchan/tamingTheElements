@@ -6,6 +6,9 @@
  * - `gh` (Pages dispatch), the nightly worktree and `gate:commit` are stubbed (not run); `git fetch` and the read-only git queries are real;
  * - the stubs are an ALLOW list (`REAL_GIT_ALLOW`); `GIT_DIR` and friends are stripped from the env;
  * - without `--dry-run` it refuses (exit 2). The fix loop (red nights) is not run.
+ * - `--source legacy|ledger|compare` (default: the env decides, i.e. compare): legacy sets TTE_PUSH_READ_LEGACY=1 and ledger sets
+ *   TTE_PUSH_READ_LEDGER=1 (picks and PC blockers from the run ledger only) in the deps env of this dry run only (never process.env); compare clears both.
+ * - `--compare-sources`: one quiet dry run per source (legacy, compare), one line per source with the pick, and `push source disagree` if they differ.
  * Status reason line: the blockers are printed as the push status states them; once idea nightly-status-reason-on-early-exit lands, print
  * `pushReason` here (hook: `reasonLines`). Tests: tests/repo/nightly-push-dry.test.ts.
  */
@@ -13,13 +16,15 @@ import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { steppedClock } from './pusher';
 import { join } from 'node:path';
 import { readStatus } from './nightly-e2e';
+import { LEDGER_FILE } from './pc-run-ledger';
+import { RUNS_FILE } from './run-ledger';
 import { readFixStatus, realDeps } from './nightly-fix';
 import { statusUsable } from './nightly-fix-logic';
 import type { FixDeps, FixRun } from './nightly-fix-types';
 import { GIT_REDIRECT_ENV, NIGHTLY_WT_REL, nightVerdict, pushCleanNight, pushLastGreen, pushRoute, pushStatusPath, readPushStatus, type PushStatus } from './nightly-push';
 
 export const DRY_DIR_REL = join('.scratch', 'nightly-push-dry');
-const COPIED = ['nightly-status.json', 'nightly-history.jsonl', 'nightly-precheck.json', 'nightly-fix-status.json', 'pc-gate-status.json'];
+const COPIED = ['nightly-status.json', 'nightly-history.jsonl', 'nightly-precheck.json', 'nightly-fix-status.json', 'pc-gate-status.json', 'nightly-case-a-rerun.json', LEDGER_FILE, RUNS_FILE];
 
 /** The only push argv the dry run may build: `git push --dry-run ...`. Throws on anything else (no leading option, no -n, no --no-dry-run, no second --dry-run). */
 export function dryPushArgs(args: readonly string[]): string[] {
@@ -78,7 +83,38 @@ export function reasonLines(s: PushStatus | undefined, wouldRun: readonly string
 }
 
 /** `assumeFresh` (flag `--assume-fresh`): treat a stale status as tonight's run, to see the clean path by day. */
-export function dryPush(real: FixDeps, assumeFresh = false): number {
+export type DrySource = 'legacy' | 'ledger' | 'compare';
+
+/** The deps env for a source: legacy forces TTE_PUSH_READ_LEGACY=1, ledger forces TTE_PUSH_READ_LEDGER=1, compare clears both. Returns a copy; process.env is never touched. */
+export function envForSource(env: FixDeps['env'], source: DrySource | undefined): FixDeps['env'] {
+  if (!source) return env;
+  const { TTE_PUSH_READ_LEGACY: _a, TTE_PUSH_READ_LEDGER: _b, ...rest } = env;
+  return source === 'legacy' ? { ...rest, TTE_PUSH_READ_LEGACY: '1' } : source === 'ledger' ? { ...rest, TTE_PUSH_READ_LEDGER: '1' } : rest;
+}
+
+export function dryPush(real: FixDeps, assumeFresh = false, source?: DrySource): number {
+  return dryPushStatus(real, assumeFresh, source).code;
+}
+
+/** One line per source: the pick as `<verdict> <sha7> pushed yes|no`. */
+export const pickLine = (source: string, s: PushStatus | undefined): string =>
+  `DRY RUN source ${source}: ${s ? `${s.verdict} ${(s.pushedSha ?? s.sha).slice(0, 7)} pushed ${s.pushed ? 'yes' : 'no'}` : 'none - pushed no'}`;
+
+/** Quiet dry run per source; prints one pick line each and the disagree line when the picks differ. */
+export function compareSources(real: FixDeps, assumeFresh: boolean): number {
+  const picks: string[] = [];
+  for (const src of ['legacy', 'compare'] as const) {
+    const r = dryPushStatus({ ...real, out: () => undefined }, assumeFresh, src);
+    const line = pickLine(src, r.status);
+    real.out(`${line}\n`);
+    picks.push(line.replace(/^DRY RUN source \w+: /, ''));
+  }
+  if (picks[0] !== picks[1]) real.out(`push source disagree: legacy ${picks[0]} vs compare ${picks[1]}\n`);
+  return 0;
+}
+
+export function dryPushStatus(real0: FixDeps, assumeFresh = false, source?: DrySource): { code: number; status: PushStatus | undefined } {
+  const real: FixDeps = source ? { ...real0, env: envForSource(real0.env, source) } : real0;
   const dryDir = join(real.repo, DRY_DIR_REL);
   rmSync(dryDir, { recursive: true, force: true });
   mkdirSync(dryDir, { recursive: true });
@@ -97,7 +133,7 @@ export function dryPush(real: FixDeps, assumeFresh = false): number {
   const st = readStatus(dryDir);
   if (!st) {
     d.out('DRY RUN verdict: no nightly status found; nothing to decide\n');
-    return 0;
+    return { code: 0, status: undefined };
   }
   const v = nightVerdict(st);
   const usable = statusUsable(st, realNow.getTime());
@@ -113,15 +149,23 @@ export function dryPush(real: FixDeps, assumeFresh = false): number {
   for (const l of reasonLines(s, dry.wouldRun)) d.out(`${l}\n`);
   if (dry.stubbed.length) d.out(`DRY RUN stubbed (not run): ${dry.stubbed.join(' | ')}\n`);
   if (dry.executed.length) d.out(`DRY RUN executed: git ${dry.executed.map((a) => a.join(' ')).join(' | git ')}\n`);
-  return 0;
+  return { code: 0, status: s };
 }
 
 export function main(argv: readonly string[], real: FixDeps): number {
   if (!argv.includes('--dry-run')) {
-    real.err('nightly:push: only --dry-run is supported (the real push is the 02:00 job)\n');
+    real.err('nightly:push: only --dry-run is supported (the real push is the 02:00 job); usage: --dry-run [--assume-fresh] [--source legacy|ledger|compare | --compare-sources]\n');
     return 2;
   }
-  return dryPush(real, argv.includes('--assume-fresh'));
+  const fresh = argv.includes('--assume-fresh');
+  if (argv.includes('--compare-sources')) return compareSources(real, fresh);
+  const i = argv.indexOf('--source');
+  const src = i >= 0 ? argv[i + 1] : undefined;
+  if (i >= 0 && src !== 'legacy' && src !== 'ledger' && src !== 'compare') {
+    real.err('nightly:push: --source takes legacy, ledger or compare\n');
+    return 2;
+  }
+  return dryPush(real, fresh, src as DrySource | undefined);
 }
 
 if (process.argv[1]?.endsWith('nightly-push-dry.ts')) {

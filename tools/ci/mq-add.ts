@@ -38,6 +38,9 @@ export const EXIT_IDENTICAL = MQ_ADD_IDENTICAL;
 
 export interface MqAddArgs { branch: string; subject: string; slug: string; files: string[]; passthrough: string[]; allowNoteOnly: boolean; wait: boolean; waitMin: number; allowDup: boolean; slugExplicit: boolean }
 
+/** Upper bound for `--wait-min` (4 h); the value must be plain decimal digits, 1..MAX_WAIT_MIN. */
+export const MAX_WAIT_MIN = 240;
+
 export function parseMqArgs(argv: readonly string[]): MqAddArgs | undefined {
   const pos: string[] = [];
   const passthrough: string[] = [];
@@ -54,7 +57,11 @@ export function parseMqArgs(argv: readonly string[]): MqAddArgs | undefined {
     else if (a === '--allow-note-only') allowNoteOnly = true;
     else if (a === '--allow-dup') allowDup = true;
     else if (a === '--wait') wait = true;
-    else if (a === '--wait-min') waitMin = Number(argv[++i]) || DEFAULT_WAIT_MIN;
+    else if (a === '--wait-min') {
+      const v = argv[++i] ?? '';
+      if (!/^[0-9]{1,3}$/.test(v) || Number(v) < 1 || Number(v) > MAX_WAIT_MIN) return undefined;
+      waitMin = Number(v);
+    }
     else if (a === '--fix' || a === '--cleanup' || a === '--keep-worktree' || a === '--allow-stale') passthrough.push(a);
     else pos.push(a);
   }
@@ -231,7 +238,7 @@ export function writeStatusFile(b: string, text: string, dir: string = process.e
 const real: MqDeps = {
   lint: (files) => spawnSync('corepack', ['pnpm', 'exec', 'eslint', '--no-warn-ignored', ...files], { stdio: 'inherit' }).status ?? 1,
   pnpm: (args) => spawnSync('corepack', ['pnpm', ...args], { stdio: 'inherit' }).status ?? 1,
-  diff: (b) => spawnSync('git', ['diff', '--name-only', '--diff-filter=d', `main...${b}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean),
+  diff: (b) => spawnSync('git', ['diff', '-z', '--name-only', '--diff-filter=d', `main...${b}`], { encoding: 'utf8' }).stdout.split('\0').filter(Boolean),
   ahead: (b) => {
     const r = spawnSync('git', ['rev-list', '--count', `main..${b}`], { encoding: 'utf8' });
     return r.status === 0 ? Number(r.stdout.trim()) : 0;
@@ -280,7 +287,7 @@ const real: MqDeps = {
 if (process.argv[1]?.endsWith('mq-add.ts')) {
   const args = parseMqArgs(process.argv.slice(2));
   if (!args) {
-    console.error('usage: mq-add.ts <branch> "<subject>" [--slug s] [--files a,b] [--fix] [--keep-worktree] [--allow-note-only] [--allow-dup] [--wait [--wait-min n]]');
+    console.error('usage: mq-add.ts <branch> "<subject>" [--slug s] [--files a,b] [--fix] [--keep-worktree] [--allow-note-only] [--allow-dup] [--wait [--wait-min 1..240]]');
     process.exit(EXIT_USAGE);
   }
   process.exit(mqAdd(args, real));

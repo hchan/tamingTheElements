@@ -1,7 +1,7 @@
 import { migrate, type SaveError, type SaveV2 } from '@core/menu-index';
-import type { SaveStore, StoreError } from './save-store';
+import { isRecord, type SaveStore, type StoreError } from './save-store';
 
-export const EXPORT_FORMAT = 'tte-save';
+const EXPORT_FORMAT = 'tte-save';
 
 export interface ExportEnvelope {
   format: typeof EXPORT_FORMAT;
@@ -19,10 +19,6 @@ export type ImportOutcome =
   | { status: 'imported'; save: SaveV2 }
   | { status: 'cancelled' }
   | { status: 'error'; message: string };
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
 
 export function exportFilename(savedAt: number): string {
   return `tte-save-${String(Math.trunc(savedAt))}.json`;

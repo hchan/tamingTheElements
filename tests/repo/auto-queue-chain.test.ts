@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { parseArgs } from '../../tools/ci/auto-queue-chain';
 import { namesIn, oneLine, planChain, renderChain, shellQuote, type Candidate } from '../../tools/ci/auto-queue-chain-pure';
 
 const c = (branch: string, ahead: number, subject = `Work on ${branch}`): Candidate => ({ branch, ahead, subject });
@@ -64,5 +65,26 @@ describe('auto-queue-chain: renderChain', () => {
   });
   it('renders an empty queue as a valid script with no merge lines', () => {
     expect(renderChain([])).not.toMatch(/^m '/m);
+  });
+});
+
+describe('auto-queue-chain: parseArgs', () => {
+  it('parses --out and --skip', () => {
+    expect(parseArgs(['--out', 'chain.sh', '--skip', 'a.sh'])).toEqual({ out: 'chain.sh', skip: ['a.sh'] });
+    expect(parseArgs([])).toEqual({ out: undefined, skip: [] });
+  });
+  it('returns undefined (usage error) for an unknown flag', () => {
+    expect(parseArgs(['--nope'])).toBeUndefined();
+  });
+  it('returns undefined when --out or --skip has no value', () => {
+    expect(parseArgs(['--out'])).toBeUndefined();
+    expect(parseArgs(['--skip'])).toBeUndefined();
+  });
+  it('rejects a flag token as the value of --out or --skip', () => {
+    expect(parseArgs(['--out', '--skip'])).toBeUndefined();
+    expect(parseArgs(['--skip', '--out'])).toBeUndefined();
+  });
+  it('accepts a repeated --skip and keeps every file in order', () => {
+    expect(parseArgs(['--skip', 'a.sh', '--skip', 'b.sh'])).toEqual({ out: undefined, skip: ['a.sh', 'b.sh'] });
   });
 });

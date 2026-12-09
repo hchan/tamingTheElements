@@ -25,6 +25,12 @@ export function diskVerdict(freeGb: number, want: number): DiskVerdict {
   return { freeGb, floorGb: LAUNCH_FLOOR_GB, low, maxLaunch, emergency, line };
 }
 
+/** Pure: the `--want` value. 1 when absent, N for a positive integer, undefined (usage, exit 2) for anything else (-3, 2.5, abc, 0). */
+export function parseWant(raw: string | undefined): number | undefined {
+  if (raw === undefined) return 1;
+  return /^[1-9]\d*$/.test(raw) ? Number(raw) : undefined;
+}
+
 /** Parses `df -Pk <path>` output (second line, Available column) to GB; undefined when unparsable. */
 export function parseDfGb(out: string): number | undefined {
   const kb = Number(out.split('\n')[1]?.trim().split(/\s+/)[3]);
@@ -34,7 +40,7 @@ export function parseDfGb(out: string): number | undefined {
 /** Measured free GB of `path`, honouring the env override. Throws when df is unusable. */
 export function freeGb(path: string, env: NodeJS.ProcessEnv = process.env): number {
   const fake = env[FAKE_FREE_ENV];
-  if (fake !== undefined && fake !== '') return Number(fake);
+  if (fake !== undefined && fake !== '' && Number.isFinite(Number(fake))) return Number(fake);
   const v = parseDfGb(execFileSync('df', ['-Pk', path], { encoding: 'utf8' }));
   if (v === undefined) throw new Error('cannot parse df output');
   return v;

@@ -3,6 +3,7 @@ import {
   CHAT_CLIENT_BURST,
   CHAT_COST_MILLI,
   CHAT_LIMIT_CODE,
+  CHAT_LOG_MAX,
   CHAT_MAX_BYTES,
   CHAT_MAX_PER_SENDER,
   CHAT_RATE_PER_SEC,
@@ -12,15 +13,14 @@ import {
   sanitizeOutgoing,
   validateChatText,
 } from './chat-rules';
+import { ERR_RATE_LIMITED } from './relay-errors';
 
 /** Pure, DOM-free chat state for one match (docs/ONLINE-PROTOCOL.md 4a). The glue forwards `OnlineClient.onChat` to `receive` and `onChatError` to `refuse`. */
-export interface ChatSender { sendChat(text: string): number | undefined }
+interface ChatSender { sendChat(text: string): number | undefined }
 
-export const CHAT_LOG_MAX = 100;
-const RATE_CODE = 9;
 
-export type ChatFailure = 'tooFast' | 'away' | 'limit' | 'rejected';
-export type ChatSendResult =
+type ChatFailure = 'tooFast' | 'away' | 'limit' | 'rejected';
+type ChatSendResult =
   | { readonly kind: 'sent'; readonly seq: number }
   | { readonly kind: 'empty' }
   | { readonly kind: 'tooLong' }
@@ -39,7 +39,7 @@ export interface ChatLine {
 }
 
 /** What the glue shows after `refuse`: the reason, the original text (for 'tooFast', put it back in an empty input) and the relay's wait. */
-export interface ChatRefusal { readonly reason: ChatFailure; readonly text: string; readonly retryAfterSec: number }
+interface ChatRefusal { readonly reason: ChatFailure; readonly text: string; readonly retryAfterSec: number }
 
 interface Entry { id: number; own: boolean; seq: number; raw: string; failure: ChatFailure | undefined }
 
@@ -86,7 +86,7 @@ export class ChatChannel {
     const line = this.log.find((x) => x.own && x.seq === e.seq);
     if (line === undefined || line.failure !== undefined) return undefined;
     const reason: ChatFailure =
-      e.code === RATE_CODE ? 'tooFast' : e.code === CHAT_UNDELIVERED_CODE ? 'away' : e.code === CHAT_LIMIT_CODE ? 'limit' : 'rejected';
+      e.code === ERR_RATE_LIMITED ? 'tooFast' : e.code === CHAT_UNDELIVERED_CODE ? 'away' : e.code === CHAT_LIMIT_CODE ? 'limit' : 'rejected';
     line.failure = reason;
     if (reason === 'limit') this.limited = true;
     this.changed();

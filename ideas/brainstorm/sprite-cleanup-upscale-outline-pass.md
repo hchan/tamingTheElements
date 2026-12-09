@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-16
+priority: medium
 ---
 
 # Sprite cleanup, upscale and outline consistency pass (all 24 heroes)

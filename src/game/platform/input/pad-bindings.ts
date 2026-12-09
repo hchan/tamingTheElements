@@ -37,13 +37,15 @@ export type PadOverrides = Readonly<Record<string, number>>;
 export const PAD_MAX_BUTTON = 31;
 const NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L3', 'R3', 'D-pad Up', 'D-pad Down', 'D-pad Left', 'D-pad Right', 'Home'];
 
-/** Words for a standard-mapping button index (`Button 17` beyond the standard set). */
+/** Words for a standard-mapping button index (`Button 17` beyond the standard set, `Button ?` for a non-index). */
 export function padButtonLabel(index: number): string {
+  if (!Number.isInteger(index) || index < 0) return 'Button ?';
   return NAMES[index] ?? `Button ${String(index)}`;
 }
 
 export function padButtonFor(o: PadOverrides, id: string): number {
-  return o[id] ?? PAD_ROWS.find((r) => r.id === id)?.def ?? 0;
+  const own = Object.hasOwn(o, id) ? o[id] : undefined;
+  return own ?? PAD_ROWS.find((r) => r.id === id)?.def ?? 0;
 }
 
 function rowLabel(id: string): string {
@@ -72,6 +74,8 @@ function prune(o: Record<string, number>): PadOverrides {
 
 /** Puts `button` on row `id`. A button drives one action: its previous owner gets the button `id` gave up (a swap). */
 export function padBind(o: PadOverrides, id: string, button: number): PadBindResult {
+  // Out of range buttons would work this session but be dropped by parsePadOverrides on reload.
+  if (!Number.isInteger(button) || button < 0 || button > PAD_MAX_BUTTON) return { overrides: o };
   const old = padButtonFor(o, id);
   if (old === button) return { overrides: o };
   const owner = padOwner(o, button, id);
@@ -103,7 +107,8 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 function defaultStore(): Store | undefined {
   try {
-    return typeof window === 'undefined' ? undefined : window.localStorage;
+    // globalThis, not window: tests/ (a no-DOM project) type-check this module through src/ui/screens/help-controls.
+    return (globalThis as { localStorage?: Store }).localStorage;
   } catch {
     return undefined;
   }

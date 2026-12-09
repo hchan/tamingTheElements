@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ideaFolders, ideaMdFiles } from './ideas-folders';
 
 /** ideas/<folder>/*.md: the folder says where an idea stands; `status:` in the front matter must agree. There is no cap. */
 const dir = resolve(import.meta.dirname, '../../ideas');
@@ -15,11 +16,7 @@ const status = (path: string): string =>
 
 describe('ideas/', () => {
   it('has only the four folders (and the README)', () => {
-    expect(
-      readdirSync(dir)
-        .filter((f) => f !== 'README.md')
-        .sort(),
-    ).toEqual(Object.keys(FOLDERS).sort());
+    expect(ideaFolders(dir)).toEqual(Object.keys(FOLDERS).sort());
   });
   it('every epic member link points at an existing brainstorm, in-progress or done idea', () => {
     for (const f of readdirSync(resolve(dir, 'epics')).filter((x) => x.endsWith('.md'))) {
@@ -34,7 +31,7 @@ describe('ideas/', () => {
     }
   });
   for (const [folder, allowed] of Object.entries(FOLDERS)) {
-    const files = readdirSync(resolve(dir, folder)).filter((f) => f.endsWith('.md'));
+    const files = ideaMdFiles(dir, folder);
     it.each(files)(`${folder}/%s has a status that matches its folder`, (f) => {
       const got = status(resolve(dir, folder, f));
       expect(

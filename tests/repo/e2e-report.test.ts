@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classify, failuresFromJson, knownMatch, meaning, renderFailureSummary, renderMarkdown, stressCommand, verdict } from '../../tools/ci/e2e-report';
+import { classify, failuresFromJson, knownMatch, meaning, renderFailureSummary, renderMarkdown, skippedSmokeFromJson, skippedSmokeLines, stressCommand, verdict } from '../../tools/ci/e2e-report';
 import type { RunInfo, RunRow } from '../../tools/ci/e2e-report';
 
 const row = (o: Partial<RunRow> = {}): RunRow => ({
@@ -110,5 +110,27 @@ describe('markdown', () => {
   it('meaning is plain for each case', () => {
     expect(meaning(classify(row({ tier: 'P0' }), [], []))).toContain('fix or revert');
     expect(meaning(classify(row({ outcome: 'flaky' }), [], []))).toContain('flaky');
+  });
+});
+
+describe('skipped smoke flag', () => {
+  it('flags a skipped @smoke row and counts it in the failure summary and markdown', () => {
+    const rows = [row({ outcome: 'skipped', tags: ['@smoke'], title: 'boots' }), row({ outcome: 'expected' })];
+    expect(skippedSmokeLines(rows)).toEqual(['skipped @smoke: menu.spec.ts > boots']);
+    const json = { suites: [{ file: 'menu.spec.ts', specs: [{ title: 'boots', tags: ['smoke'], tests: [{ status: 'skipped' }] }] }] };
+    const lines = skippedSmokeFromJson(json);
+    expect(lines).toEqual(['skipped @smoke: menu.spec.ts > boots']);
+    const txt = renderFailureSummary([], { skippedSmoke: lines });
+    expect(txt).toContain('e2e failures: 1 (1 skipped @smoke)');
+    expect(txt).toContain('skipped @smoke: menu.spec.ts > boots');
+    expect(renderMarkdown(cls(rows), info, verdict(cls(rows), 'passed'))).toContain('skipped @smoke: menu.spec.ts > boots');
+  });
+  it('gives no flag and no count for a skipped non-smoke row', () => {
+    const rows = [row({ outcome: 'skipped', tags: [], title: 'polish' })];
+    expect(skippedSmokeLines(rows)).toEqual([]);
+    const json = { suites: [{ file: 'menu.spec.ts', specs: [{ title: 'polish', tags: [], tests: [{ status: 'skipped' }] }] }] };
+    expect(skippedSmokeFromJson(json)).toEqual([]);
+    expect(renderFailureSummary([], { skippedSmoke: [] })).toContain('e2e failures: 0');
+    expect(renderMarkdown(cls(rows), info, verdict(cls(rows), 'passed'))).not.toContain('skipped @smoke');
   });
 });

@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { collectErrors, waitForRoute } from './parity/helpers';
 import { waitFor } from './support/wait';
 
 // Training page (#training, linked from Help): the options panel and the held-keys display. Headless, real build.
 const BANNED = /classic|arcade|ruleset|capture/i;
+const GOLDEN = new URL('../fixtures/replays/random-vs-random.replay.json', import.meta.url).pathname;
 
 test('Help links to Training, which shows the panel and live keys', async ({ page }, info) => {
   const errors = collectErrors(page);
@@ -12,7 +14,20 @@ test('Help links to Training, which shows the panel and live keys', async ({ pag
   await waitForRoute(page, '#help');
   await page.locator('li[data-route="training"] a').click();
   await waitForRoute(page, '#training');
-  await expect(page.locator('#trainingPanel button')).toHaveCount(7); // six option rows plus Record dummy (clip rows d601ceb72, ghost row 360613d73)
+  // Six option rows (trainingPanelRows) plus Record dummy (clip rows d601ceb72, ghost row 360613d73): assert ids and labels so a change fails with a clear diff.
+  const buttons = page.locator('#trainingPanel button');
+  await expect(buttons).toHaveCount(7);
+  const actual: string[] = [];
+  for (const b of await buttons.all()) actual.push(`${(await b.getAttribute('data-row')) ?? ''}|${(await b.textContent()) ?? ''}`);
+  expect(actual).toEqual([
+    'reset|Reset position',
+    'infiniteMeter|Infinite meter: Off',
+    'dummyMode|Dummy: Stand',
+    'showHitboxes|Hitboxes: Off',
+    'showInputs|Input display: On',
+    'ghost|Ghost: Play a match first to save a replay',
+    'clipRecord|Record dummy',
+  ]);
   // Layout: at 1280x800 (the panel grew to 7 buttons; 784 px bottom measured) the panel and keys display sit beside the arena, inside the first screen.
   const arenaBox = await page.locator('#trainingArena').boundingBox();
   const panelBox = await page.locator('#trainingPanel').boundingBox();
@@ -66,5 +81,46 @@ test('Training panel toggles flip state and Reset restarts the match', async ({ 
   await waitFor(page, 'Reset to mount a fresh game node', `(() => { const g = document.querySelector('#game'); return !!g && g.dataset.old !== '1'; })()`);
   await expect(page.locator('#trainingArena canvas')).toHaveCount(1);
   await expect(page.locator('[data-row=infiniteMeter]')).toHaveText('Infinite meter: On');
+  if (errors.length > 0) throw new Error(errors.join('\n'));
+});
+
+// Long gate (visual, one page load). Two replays are seeded into the local replay store (the IndexedDB the app saves to), then the one
+// Ghost row walks Off -> Newest P1 -> Newest P2 -> Replay 2 of 2 P1 -> P2 -> Off.
+test('Training Ghost row walks the saved replays once a replay is saved', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  const replay: unknown = JSON.parse(readFileSync(GOLDEN, 'utf8'));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?seed=7#help');
+  await waitForRoute(page, '#help');
+  const savedAt = [Date.UTC(2026, 10, 30), Date.UTC(2026, 11, 1)];
+  await page.evaluate(`new Promise((resolve, reject) => {
+    const open = indexedDB.open('tte-replays', 1);
+    open.onupgradeneeded = () => { open.result.createObjectStore('replays', { autoIncrement: true }); };
+    open.onerror = () => { reject(new Error('open failed')); };
+    open.onsuccess = () => {
+      const tx = open.result.transaction('replays', 'readwrite');
+      for (const t of ${JSON.stringify(savedAt)}) tx.objectStore('replays').add({ savedAt: t, replay: ${JSON.stringify(replay)} });
+      tx.oncomplete = () => { resolve(true); };
+      tx.onerror = () => { reject(new Error('add failed')); };
+    };
+  })`);
+  await page.locator('li[data-route="training"] a').click();
+  await waitForRoute(page, '#training');
+  const ghost = page.locator('[data-row=ghost]');
+  await expect(ghost, 'Ghost row is enabled with the seeded replays').toHaveText('Ghost: Off', { timeout: 15_000 });
+  await waitFor(page, 'the training match to run 50 ticks before the shots', `!!window.__TTE__ && !!window.__TTE__.arena && window.__TTE__.arena.tick >= 50`);
+  const walk = ['Ghost: Newest (2026-12-01) P1', 'Ghost: Newest (2026-12-01) P2', 'Ghost: Replay 2 of 2 (2026-11-30) P1', 'Ghost: Replay 2 of 2 (2026-11-30) P2', 'Ghost: Off'];
+  for (const [i, text] of walk.entries()) {
+    // Each Ghost choice restarts the match: before a shot, mark the old game node and wait for the fresh one to run (a restart is a black frame).
+    const shoot = i === 0 || i === 2;
+    if (shoot) await page.evaluate(`document.querySelector('#game').dataset.old = '1'`);
+    await ghost.click();
+    await expect(ghost, `Ghost step ${String(i + 1)} reads ${text}`).toHaveText(text);
+    if (shoot) await waitFor(page, `Ghost step ${String(i + 1)} restarts the match and it runs 50 ticks`, `(() => { const g = document.querySelector('#game'); return !!g && g.dataset.old !== '1' && !!window.__TTE__ && !!window.__TTE__.arena && window.__TTE__.arena.tick >= 50; })()`);
+    if (i === 0) await info.attach('training-ghost-enabled', { body: await page.screenshot({ path: '.scratch/training-ghost-enabled-shot/ghost-newest-p1.png' }), contentType: 'image/png' });
+    if (i === 2) await page.screenshot({ path: '.scratch/training-ghost-enabled-shot/ghost-replay-2-of-2.png' });
+  }
+  expect(await page.locator('#menu').innerText()).not.toMatch(BANNED);
   if (errors.length > 0) throw new Error(errors.join('\n'));
 });

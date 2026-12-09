@@ -18,13 +18,16 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, GATE_TIMEOUT_MS, MAX_RUN_MS, noPushEnv, originUrl } from './nightly-fix-logic';
-import { describePcGate, pcGateNote, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
+import { describePcGate, exemptRedShas, pcGateNote, pcGateRedBlockers, PUSH_EXEMPT_RED_CLASSES, readPcGateFile, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
+import { appendRunSafe } from './run-ledger-safe';
+import { caseARerunAllowed, caseAUsedTonight, readPcStatus, writeCaseAMarker } from './nightly-case-a';
 import { readPrecheck } from './nightly-precheck';
 import { defaultEvidencePath } from './evidence';
 import { pushToMainSync, type PushOutcome } from './pusher';
-import { redsAreUnrelated } from './nightly-red-unrelated';
+import { LEDGER_FILE, readLedger } from './pc-run-ledger';
+import { comparePicks, diffLines, loadLedger, modeWarning, pcRows, readMode, unavailableLine, type PushReadMode } from './nightly-push-source';
 import { redact } from './redact';
-import { validateStatus, type NightlyStatus } from './nightly-status';
+import type { NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
 /** Structural subset of FixDeps (nightly-fix.ts), so this module does not import it back. */
@@ -37,19 +40,17 @@ export interface PushDeps {
   out: (s: string) => void;
   /** Test hook: replaces the blocking wait for a live push lease. */
   sleepSync?: (ms: number) => void;
+  /** Test hook: forces the history read mode (default from TTE_PUSH_READ_LEGACY). */
+  readMode?: PushReadMode;
 }
 
 /** Start the Pages build (ci.yml `workflow_dispatch`) after a successful push; only a push that moved origin/main gets here. */
 export const DISPATCH_PAGES_ARGS: readonly string[] = ['workflow', 'run', 'ci.yml', '--ref', 'main'];
 
-export type NightVerdict = 'green' | 'known-red' | 'new-red' | 'not-run';
-
-/** What the collected full run says: pass, red with every failure known-red, red with a new failure, or nothing learned. */
-export function nightVerdict(s: NightlyStatus | undefined): NightVerdict {
-  if (s?.state === 'pass') return 'green';
-  if (s?.state === 'red') return s.unrecorded.length === 0 ? 'known-red' : 'new-red';
-  return 'not-run';
-}
+import { lastPushableRun, nightVerdict, secondChancePick, type NightVerdict } from './nightly-push-history';
+// Moved to nightly-push-history.ts (T8 A); re-exported so importers (nightly-e2e.ts, nightly-push-dry.ts, tests) keep their path.
+export { carriedOverRed, lastCleanRun, lastPushableRun, nightVerdict, readImportsFrom, secondChancePick, tonightNotRun, unrelatedRed } from './nightly-push-history';
+export type { NightVerdict, SecondChanceKind, SecondChancePick } from './nightly-push-history';
 
 export interface CleanPushInput {
   readonly verdict: NightVerdict;
@@ -98,6 +99,23 @@ export interface PushStatus {
   readonly reason?: string;
   /** What the PC gate says about the pushed sha (note only: never changes a push decision). */
   readonly pcGate?: PcGateNote;
+  /** One line when a PC gate red exists but did not block (flaky or outside the push range): red class, frozen sha, "not blocking". */
+  readonly gateNote?: string;
+  /** Which history views fed the PC-blocker read: mode, a fallback reason when the ledger was unavailable, and the `push source:` lines. */
+  readonly readSource?: { readonly mode: PushReadMode; readonly fallback?: string; readonly diff: readonly string[] };
+}
+
+/**
+ * Note for a PC gate red that does not block the push (flaky class, or its sha outside the push range: not a descendant of origin/main
+ * up to `tested`). Undefined when the gate is not red or the red blocks. Note only; never changes a push decision. Pure given `isAncestor`.
+ */
+export function gateRedNote(pc: { state?: string | null; sha?: string | null; redClass?: { verdict?: string } | null } | undefined, tested: string, isAncestor: (a: string, b: string) => boolean): string | undefined {
+  if (!pc || pc.state !== 'red' || typeof pc.sha !== 'string' || pc.sha === '') return undefined;
+  const cls = typeof pc.redClass?.verdict === 'string' ? pc.redClass.verdict : 'unclassed';
+  const sha = pc.sha.slice(0, 7);
+  if (PUSH_EXEMPT_RED_CLASSES.includes(cls)) return `PC gate red class ${cls}, frozen at ${sha}: not blocking`;
+  const inRange = tested !== '' && (pc.sha === tested || isAncestor(pc.sha, tested)) && !isAncestor(pc.sha, 'origin/main');
+  return inRange ? undefined : `PC gate red class ${cls}, frozen at ${sha}, out of push range: not blocking`;
 }
 
 /** The one-line reason for a push status: `pushed`, else the blockers joined, newlines flattened, capped; never empty. Pure. */
@@ -118,6 +136,12 @@ export function earlyExitStatus(sha: string, reason: string, finishedAt: string,
   return { schema: 1, verdict: 'not-run', sha, pushed: false, blockers: [r], untestedLocal: 0, finishedAt, reason: r, ...(pcGate ? { pcGate } : {}) };
 }
 
+/** The blocker for a night whose full run is still pending: its own reason ("still running at ..."), prefixed with the job id; undefined when not pending. Pure. */
+export function pendingBlocker(st: { state: string; rawId: string; reason: string } | undefined): string | undefined {
+  if (!st || st.state !== 'pending') return undefined;
+  return `full run ${st.rawId} still executing: ${st.reason}`;
+}
+
 /** Write the early-exit status unless this run already wrote one (see `needsEarlyReason`). Best effort: never throws. */
 export function recordEarlyExit(d: Pick<PushDeps, 'statusDir' | 'now' | 'out'>, sha: string, reason: string, notBeforeIso: string): void {
   try {
@@ -127,6 +151,7 @@ export function recordEarlyExit(d: Pick<PushDeps, 'statusDir' | 'now' | 'out'>, 
     const s = earlyExitStatus(sha, reason, d.now().toISOString(), pcGateNote(d.statusDir, sha, mac, undefined, d.now()));
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
+    appendPushRun(d.statusDir, s);
     d.out(`nightly push: not pushed: ${s.blockers[0] ?? ''}\n`);
   } catch {
     /* best effort: the job's own exit path matters more */
@@ -138,6 +163,34 @@ export const GATE_TAIL_LINES = 40;
 
 export const pushStatusPath = (dir: string): string => join(dir, 'nightly-push-status.json');
 
+/** Dual-write one 'push' row to the run ledger after a push status write (never throws; the status file stays the source of truth). */
+export function appendPushRun(dir: string, s: PushStatus): void {
+  appendRunSafe(dir, { runId: `push-${(s.pushedSha ?? s.sha).slice(0, 12)}-${s.finishedAt}`, kind: 'push', sha: s.pushedSha ?? s.sha, startedAt: s.finishedAt, endedAt: s.finishedAt, verdict: s.verdict, code: 0, pushed: s.pushed, blockers: [...s.blockers], reason: s.reason ?? '', logRef: 'nightly-push-status.json' });
+}
+
+const blockerKey = (b: string): string => b.split(' (run ')[0] ?? b;
+
+/**
+ * D1: the PC-blocker read is the union of the legacy view (pc-runs.jsonl) and the ledger view (runs.jsonl). A blocker seen in only
+ * one view is logged as a `push source:` line. Ledger unavailable: legacy plus `unavailableLine`. Legacy mode: exactly the old read.
+ * Mac rows never block (isPcRow in pcGateRedBlockers filters both views). Never throws: a read error is no block.
+ */
+export function pcBlockersBothViews(d: Pick<PushDeps, 'env' | 'statusDir' | 'readMode'>, tested: string, ancestor: (a: string, b: string) => boolean): { blockers: string[]; readSource: NonNullable<PushStatus['readSource']> } {
+  const mode = d.readMode ?? readMode(d.env), warn = d.readMode ? [] : modeWarning(d.env);
+  const exempt = exemptRedShas(d.statusDir);
+  let legacyRows: ReturnType<typeof readLedger> = [];
+  let legacy: string[] = [];
+  try { legacyRows = readLedger(join(d.statusDir, LEDGER_FILE)); legacy = pcGateRedBlockers(legacyRows, tested, ancestor, exempt); } catch { /* no ledger, no block */ }
+  if (mode === 'legacy') return { blockers: legacy, readSource: { mode, diff: [] } };
+  const led = loadLedger(d.statusDir);
+  if (!led.ok) return { blockers: legacy, readSource: { mode, fallback: led.why, diff: [...warn, unavailableLine(led.why)] } };
+  let ledger: string[] | undefined; try { ledger = pcGateRedBlockers(pcRows(legacyRows, led).rows, tested, ancestor, exempt); } catch { /* legacy only */ }
+  if (mode === 'ledger') return { blockers: ledger ?? legacy, readSource: { mode, ...(ledger ? {} : { fallback: 'ledger blockers failed' }), diff: warn } };
+  const { onlyA, onlyB } = diffLines(legacy, ledger ?? [], blockerKey);
+  const diff = [...warn, ...onlyA.map((b) => `push source: blocker only in legacy: ${b}`), ...onlyB.map((b) => `push source: blocker only in ledger: ${b}`)];
+  return { blockers: [...legacy, ...onlyB], readSource: { mode, diff } };
+}
+
 export function describePush(s: PushStatus | undefined): string[] {
   if (!s) return [];
   const head = `nightly clean push (${s.finishedAt}): ${s.verdict} run at ${s.sha.slice(0, 7)}`;
@@ -145,7 +198,8 @@ export function describePush(s: PushStatus | undefined): string[] {
   const gt = s.gateTail ?? [];
   const tail = gt.length ? [`  gate:commit failed on the tested commit; last ${String(gt.length)} output lines:`, ...gt.map((l) => `    | ${l}`)] : [];
   const pc = describePcGate(s.pcGate);
-  return s.pushed ? [`${head}: pushed main to origin/main (tested commit)`, ...kept, ...pc] : [`${head}: not pushed`, ...s.blockers.map((b) => `  - ${b}`), ...tail, ...kept, ...pc];
+  const rs = s.readSource ? [`  push source: mode ${s.readSource.mode}${s.readSource.fallback ? ` (${s.readSource.fallback})` : ''}`, ...s.readSource.diff.map((l) => `  ${l}`)] : [];
+  return s.pushed ? [`${head}: pushed main to origin/main (tested commit)`, ...kept, ...pc, ...rs] : [`${head}: not pushed`, ...s.blockers.map((b) => `  - ${b}`), ...tail, ...kept, ...pc, ...rs];
 }
 
 export function readPushStatus(dir: string): PushStatus | undefined {
@@ -202,11 +256,12 @@ export type PushRoute = 'clean' | 'second-chance' | 'none';
 /**
  * Which push path a collected status takes (shared by collect-and-fix and `nightly:push --dry-run`): 'clean' when the run has no new
  * reds and is usable (`pushCleanNight`); else 'second-chance' (`pushLastGreen`, after the fix loop) unless the fix loop already pushed
- * for this sha (`fx`); 'none' without a status. Pure.
+ * for this sha (`fx`); 'none' without a status or while the run is still pending (no results). Pure.
  */
 export function pushRoute(i: { st: NightlyStatus | undefined; usable: boolean; fx?: { sha?: string; pushed?: boolean; pushedSha?: string } | undefined }): PushRoute {
   const { st, usable, fx } = i;
   if (!st) return 'none';
+  if (st.state === 'pending') return 'none'; // the full run has no results yet: nothing tested to push
   const v = nightVerdict(st);
   if ((v === 'green' || v === 'known-red') && usable) return 'clean';
   return fx?.sha === st.sha && (fx.pushed || fx.pushedSha) ? 'none' : 'second-chance';
@@ -258,13 +313,17 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   let gateTail: string[] = [];
   let mac: MacVerdict = 'unknown';
   let pcGate: PcGateNote | undefined;
+  let gateNote: string | undefined;
+  let readSource: PushStatus['readSource'];
+  let tested = '';
   // Computed once (before the push, never after it); pcGateNote never throws, so the status write after a real push is safe.
   const pcNote = (): PcGateNote => (pcGate ??= pcGateNote(d.statusDir, tested || st.sha, mac, (a, b) => git('merge-base', '--is-ancestor', a, b).code === 0, d.now()));
   const tailOf = (r: { stdout: string; stderr: string }): string[] => `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() !== '').slice(-GATE_TAIL_LINES);
   const finish = (pushed: boolean, blockers: string[]): number => {
-    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), finishedAt: d.now().toISOString() };
+    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), ...(gateNote ? { gateNote } : {}), ...(readSource ? { readSource } : {}), finishedAt: d.now().toISOString() };
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
+    appendPushRun(d.statusDir, s);
     for (const l of describePush(s)) d.out(`${l}\n`);
     return 0;
   };
@@ -278,7 +337,9 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     } catch {
       /* no history: the diverged blocker below applies */
     }
-    const alt = lastPushableRun(d, text.split('\n').filter(Boolean), st.sha);
+    const cmp = comparePicks(d, text.split('\n').filter(Boolean), (l) => lastPushableRun(d, l, st.sha), (r) => (r ? `run ${r.sha.slice(0, 7)}` : 'none -'));
+    if (cmp.disagree) { readSource = cmp.readSource; tested = st.sha; return finish(false, [cmp.disagree]); }
+    const alt = cmp.pick;
     if (alt) {
       d.out(`push rule: tested ${st.sha.slice(0, 7)} is not a descendant of origin/main; using ${alt.sha.slice(0, 7)} (newest green that descends it)\n`);
       st = alt;
@@ -286,7 +347,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     }
   }
   const num = (r: { stdout: string }): number => Number.parseInt(r.stdout.trim(), 10);
-  let tested = st.sha;
+  tested = st.sha;
   // The tested run is already inside origin/main (nothing newer was ever e2e-tested, so T:main can never move it): push the tip of
   // main instead, gated by gate:commit below. Only when origin/main is an ancestor of main, so it stays a plain fast-forward.
   const ancestor = (x: string, y: string): boolean => git('merge-base', '--is-ancestor', x, y).code === 0;
@@ -309,11 +370,31 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     gateCommitOk: true,
   };
   const first = cleanPushBlockers(cheap);
+  // D2: an open, non-flaky PC gate red in the push range blocks the push (ledger, not freeze.on). The ledger is advisory: unreadable = no block.
+  if (tested !== '' && first.length === 0) {
+    const src = pcBlockersBothViews(d, tested, ancestor);
+    first.push(...src.blockers);
+    readSource = src.readSource;
+    for (const l of src.readSource.diff) d.out(`${l}\n`);
+  }
+  if (first.length === 0) {
+    try { gateNote = gateRedNote(readPcGateFile(d.statusDir) as Parameters<typeof gateRedNote>[0], tested, ancestor); } catch { /* note only */ }
+  }
   if (first.length) return finish(false, first);
   if (deadlineReached(startMs, d.now())) return finish(false, ['hard stop reached before gate:commit; nothing pushed']);
   // The 23:00 precheck already ran gate:commit on this very sha: a recorded failure is final (no second run).
   const pre = readPrecheck(d.statusDir);
-  if (pre && pre.sha === tested && !pre.pass) {
+  // Exception (guarded Case A, nightly-case-a.ts): the PC gate passed this exact sha, so ONE Mac re-run after a clean install is allowed.
+  const preRed = !!pre && pre.sha === tested && !pre.pass;
+  let caseA = caseARerunAllowed({ tested, precheck: preRed ? 'red' : 'none', pc: readPcStatus(d.statusDir), rerunUsedTonight: caseAUsedTonight(d.statusDir, d.now()) });
+  if (caseA) {
+    // Fail closed: without a recorded marker "once per night" cannot be enforced, so the old final-red rule applies.
+    try { mkdirSync(d.statusDir, { recursive: true }); writeCaseAMarker(d.statusDir, tested, d.now()); } catch { caseA = false; }
+  }
+  if (caseA) {
+    d.out('nightly push: precheck red but the PC gate passed this sha; one guarded gate:commit re-run on the Mac\n');
+  }
+  if (pre && preRed && !caseA) {
     gateTail = [...(pre.tail ?? [])];
     mac = 'red';
     return finish(false, ['the 23:00 precheck gate:commit failed on the tested commit; not re-run']);
@@ -329,7 +410,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   // reset --hard / clean must only ever touch a LINKED worktree rooted at wt: a plain directory (or a leaked env) would resolve to the main checkout.
   if (here.code === 0 && !isLinkedWorktree(d, wt, wtEnv)) return finish(false, [`${NIGHTLY_WT_REL} is not a linked git worktree of this repo (it would resolve to another checkout); refusing to reset or clean it`]);
   let ready = { code: 0, stdout: '', stderr: '' };
-  if (here.code !== 0 || here.stdout.trim() !== tested) {
+  if (caseA || here.code !== 0 || here.stdout.trim() !== tested) {
     mkdirSync(join(d.repo, '.scratch'), { recursive: true });
     const co = here.code === 0 ? d.run('git', ['checkout', '--detach', '--force', tested], wt, wtEnv) : d.run('git', ['worktree', 'add', '--detach', '--force', wt, tested], d.repo, d.env);
     ready = co.code === 0 ? d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wt, gateEnv, capped()) : co;
@@ -369,95 +450,6 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
 }
 
 /**
- * The newest recorded full run (history is newest-last JSONL, nightly-history.jsonl) with no new reds (pass, or red with only
- * known-red tests), skipping `exceptSha` (tonight's red run). That sha is the `lastGreenSha` of the push second chance. Corrupt lines are skipped.
- */
-export function lastCleanRun(lines: readonly string[], exceptSha: string, accept: (run: NightlyStatus) => boolean = () => true): NightlyStatus | undefined {
-  for (let i = lines.length - 1; i >= 0; i--) {
-    let v: NightlyStatus | undefined;
-    try {
-      v = validateStatus(JSON.parse(lines[i] ?? '') as unknown);
-    } catch {
-      continue;
-    }
-    if (v && v.sha !== exceptSha && /^[0-9a-f]{40}$/.test(v.sha) && ['green', 'known-red'].includes(nightVerdict(v)) && accept(v)) return v;
-  }
-  return undefined;
-}
-
-/** Newest recorded clean run (excluding `exceptSha`) that can still be pushed: origin/main is its ancestor (plain fast-forward), or it is contained in origin/main (tip fallback). Side-branch runs are skipped. */
-export function lastPushableRun(d: Pick<PushDeps, 'env' | 'repo' | 'run'>, lines: readonly string[], exceptSha: string): NightlyStatus | undefined {
-  const anc = (a: string, b: string): boolean => d.run('git', ['merge-base', '--is-ancestor', a, b], d.repo, d.env).code === 0;
-  return lastCleanRun(lines, exceptSha, (r) => anc('origin/main', r.sha) || anc(r.sha, 'origin/main'));
-}
-
-/** Tonight's red run when every unrecorded red was already failing in the previous run (another sha): nothing new broke since. Compared by file and title. */
-export function carriedOverRed(lines: readonly string[], tonightSha: string): NightlyStatus | undefined {
-  const all: NightlyStatus[] = [];
-  for (const l of lines) {
-    try {
-      const v = validateStatus(JSON.parse(l) as unknown);
-      if (v) all.push(v);
-    } catch {
-      /* skip corrupt line */
-    }
-  }
-  const ti = all.map((s) => s.sha === tonightSha && s.state === 'red').lastIndexOf(true);
-  const tonight = all[ti];
-  if (!tonight || !/^[0-9a-f]{40}$/.test(tonight.sha)) return undefined;
-  const prev = all.slice(0, ti).reverse().find((s) => s.sha !== tonightSha && (s.state === 'red' || s.state === 'pass'));
-  if (!prev) return undefined;
-  const key = (t: { file: string; title: string }): string => `${t.file}\u0000${t.title}`;
-  const had = new Set(prev.failed.map(key));
-  return tonight.unrecorded.every((t) => had.has(key(t))) ? tonight : undefined;
-}
-
-/** Import specifiers (`from '..'`, `import('..')`, `import '..'`) of a repo file; undefined when unreadable. One level only. */
-export function readImportsFrom(repo: string): (file: string) => string[] | undefined {
-  return (file) => {
-    try {
-      const src = readFileSync(join(repo, file), 'utf8');
-      return [...src.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)].map((m) => m[1] ?? '');
-    } catch {
-      return undefined;
-    }
-  };
-}
-
-/** Tonight's newest red run, when every unrecorded red spec is unrelated to the files changed since `baseSha` (`redsAreUnrelated`; unknown is related). */
-export function unrelatedRed(d: PushDeps, lines: readonly string[], tonightSha: string, baseSha: string): NightlyStatus | undefined {
-  let tonight: NightlyStatus | undefined;
-  for (const l of lines) {
-    try {
-      const v = validateStatus(JSON.parse(l) as unknown);
-      if (v && v.sha === tonightSha && v.state === 'red') tonight = v;
-    } catch {
-      /* skip corrupt line */
-    }
-  }
-  if (!tonight || !/^[0-9a-f]{40}$/.test(tonight.sha) || tonight.unrecorded.length === 0) return undefined;
-  const diff = d.run('git', ['diff', '--name-only', `${baseSha}..${tonight.sha}`], d.repo, d.env);
-  if (diff.code !== 0) return undefined;
-  const changed = diff.stdout.split('\n').map((f) => f.trim()).filter(Boolean);
-  const specs = [...new Set(tonight.unrecorded.map((t) => t.file))];
-  return redsAreUnrelated(changed, specs, readImportsFrom(d.repo)) ? tonight : undefined;
-}
-
-/** True when tonight's newest recorded run at `sha` is not-run or pending (no results). */
-export function tonightNotRun(lines: readonly string[], sha: string): boolean {
-  let state: string | undefined;
-  for (const l of lines) {
-    try {
-      const v = validateStatus(JSON.parse(l) as unknown);
-      if (v && v.sha === sha) state = v.state;
-    } catch {
-      /* skip corrupt line */
-    }
-  }
-  return state === 'not-run' || state === 'pending';
-}
-
-/**
  * Second chance when the fix loop could not push (for example claude failed): push the last sha whose full run had no new reds,
  * never HEAD, through the same preconditions and plain fast-forward as `pushCleanNight`. With no such run, tonight's own sha is
  * pushed when all its reds were already red in the previous run (`carriedOverRed`, treated as known-red for this push only; the
@@ -472,56 +464,46 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   }
   const lines = text.split('\n').filter(Boolean);
   d.run('git', ['fetch', 'origin', 'main'], d.repo, d.env);
+  // The pick chain (tonight not run, unrelated reds, last green, carried-over reds, stale) lives in nightly-push-history.ts.
+  const cmp = comparePicks(d, lines, (l) => secondChancePick(l, tonightSha, d), (p) => `${p.kind} ${p.sha.slice(0, 7)}`);
+  const pick = cmp.pick;
+  const refuse = (sha: string, verdict: NightVerdict, why: string): void => {
+    const s: PushStatus = { schema: 1, verdict, sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(), blockers: [why], reason: pushReason(false, [why]), readSource: cmp.readSource };
+    mkdirSync(d.statusDir, { recursive: true }); writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`); appendPushRun(d.statusDir, s);
+    for (const l of describePush(s)) d.out(`${l}\n`);
+  };
+  if (cmp.disagree) { refuse(tonightSha, 'not-run', cmp.disagree); return false; }
   // Tonight did not run (PC down, timeout): no e2e evidence for anything newer than the last green run, so push nothing.
   // The caller records the reason (recordEarlyExit) from the fix status, so only say it here.
-  if (tonightNotRun(lines, tonightSha)) {
+  if (pick.kind === 'not-run') {
     d.out(`push second chance: tonight's full run at ${tonightSha.slice(0, 7)} did not run (no e2e evidence); nothing pushed\n`);
     return false;
   }
-  const newest = lastCleanRun(lines, tonightSha);
-  // Prefer the newest clean run that origin/main can fast-forward to: a green sha on a side branch (forked before origin/main) is skipped.
-  let last = lastPushableRun(d, lines, tonightSha) ?? newest;
-  if (last && newest && last.sha !== newest.sha) d.out(`push rule: newest green ${newest.sha.slice(0, 7)} is not a descendant of origin/main; using ${last.sha.slice(0, 7)} (newest green that descends it)\n`);
-  let stale: NightlyStatus | undefined;
-  let staleBehind = false;
-  // Tonight's reds share nothing with the diff since the last green run: tonight's own sha is pushed (tested; reds unrelated).
-  const unrelated = last ? unrelatedRed(d, lines, tonightSha, last.sha) : undefined;
-  if (unrelated) {
-    d.out(`push second chance: reds at ${unrelated.sha.slice(0, 7)} are unrelated to the changes since the last green run\n`);
-    pushCleanNight(d, { ...unrelated, unrecorded: [], reason: `${unrelated.reason}; every red unrelated to the diff since the last green run` }, startMs, true);
+  if (pick.rule) d.out(pick.rule);
+  const run = pick.run;
+  if (pick.kind === 'unrelated' && run) {
+    d.out(`push second chance: reds at ${run.sha.slice(0, 7)} are unrelated to the changes since the last green run\n`);
+    pushCleanNight(d, { ...run, unrecorded: [], reason: `${run.reason}; every red unrelated to the diff since the last green run` }, startMs, true);
     return true;
   }
-  if (last) {
-    d.run('git', ['fetch', 'origin', 'main'], d.repo, d.env);
-    // A last green run that origin/main does not descend from can never fast-forward: skip it and say a fresh run is needed.
-    // A run already contained in origin/main goes on: pushCleanNight (second chance) never pushes the tip, so it ends in the 'tested behind origin' blocker.
-    if (d.run('git', ['merge-base', '--is-ancestor', 'origin/main', last.sha], d.repo, d.env).code !== 0) {
-      staleBehind = d.run('git', ['merge-base', '--is-ancestor', last.sha, 'origin/main'], d.repo, d.env).code === 0;
-      if (!staleBehind) {
-        stale = last;
-        last = undefined;
-      }
-    }
-  }
-  if (last) {
-    d.out(`push second chance: last green full run ${last.sha.slice(0, 7)}\n`);
-    pushCleanNight(d, last, startMs, true);
+  if (pick.kind === 'last-green' && run) {
+    d.out(`push second chance: last green full run ${run.sha.slice(0, 7)}\n`);
+    pushCleanNight(d, run, startMs, true);
     return true;
   }
-  const carried = carriedOverRed(lines, tonightSha);
-  if (!carried) {
-    if (stale) {
-      const why = staleBehind
-        ? `last green full run ${stale.sha.slice(0, 7)} is older than origin/main (already contained in it); a fresh green full run of current main is needed`
-        : `last green full run ${stale.sha.slice(0, 7)} diverged from origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`;
-      const s: PushStatus = { schema: 1, verdict: nightVerdict(stale), sha: stale.sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(), blockers: [why], reason: pushReason(false, [why]) };
-      mkdirSync(d.statusDir, { recursive: true });
-      writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
-      for (const l of describePush(s)) d.out(`${l}\n`);
-    }
-    return false;
+  if (pick.kind === 'carried' && run) {
+    d.out(`push second chance: no clean run; reds at ${run.sha.slice(0, 7)} were all red in the previous run too\n`);
+    pushCleanNight(d, { ...run, unrecorded: [], reason: `${run.reason}; every red carried over from the previous run` }, startMs, true);
+    return true;
   }
-  d.out(`push second chance: no clean run; reds at ${carried.sha.slice(0, 7)} were all red in the previous run too\n`);
-  pushCleanNight(d, { ...carried, unrecorded: [], reason: `${carried.reason}; every red carried over from the previous run` }, startMs, true);
-  return true;
+  if (pick.kind === 'stale' && run) {
+    if (pick.staleBehind) {
+      // Loud and about tonight: name tonight's sha and verdict, not the old green run that only explains why nothing could be pushed.
+      const tonight = lines.map((l) => { try { return JSON.parse(l) as NightlyStatus; } catch { return undefined; } }).reverse().find((r) => r?.sha === tonightSha);
+      refuse(tonightSha, nightVerdict(tonight), `no fresh target: tonight's full run at ${tonightSha.slice(0, 7)} had new reds and the last green full run ${run.sha.slice(0, 7)} is already contained in origin/main (nothing to push); a fresh green full run of current main is needed`);
+      return false;
+    }
+    refuse(run.sha, nightVerdict(run), `last green full run ${run.sha.slice(0, 7)} diverged from origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`);
+  }
+  return false;
 }

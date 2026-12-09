@@ -3,7 +3,8 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runRouted as runRoutedPolicy, type Deps } from '../../tools/ci/e2e-route';
 import type { Remote } from '../../tools/ci/pc-remote';
-import { BUSY, DOWN, FAKE, failBody, fakeIo, makeDeps, okBody, P, ranOn, readdirIds, sink, UP } from './e2e-route-testkit';
+import type { PcView } from '../../tools/ci/pc-decide';
+import { BUSY, DOWN, FAKE, failBody, fakeIo, makeDeps, okBody, okNoShaBody, okShaBody, P, ranOn, readdirIds, sink, UP } from './e2e-route-testkit';
 
 /** These tests cover the Mac fallback path; the router default is `wait` (owner 2026-11-30), so they ask for `mac` unless a test sets its own policy. */
 const runRouted: typeof runRoutedPolicy = (p, env, ...rest) => runRoutedPolicy(p, { TTE_E2E_FALLBACK: 'mac', ...env }, ...rest);
@@ -32,10 +33,32 @@ describe('runPc against the fake ssh', () => {
     it('PC up and green: runs on the PC, never the Mac, final line names the job', async () => {
       const io = fakeIo([UP]);
       const err = sink();
-      expect(await runRouted(P('smoke'), {}, root, deps(okBody, sink(), err), io)).toBe(0);
+      expect(await runRouted(P('smoke'), {}, root, deps(okShaBody, sink(), err), io)).toBe(0);
       expect(io.macRuns).toEqual([]);
       expect(io.noted).toEqual([0]);
-      expect(ranOn(err)).toMatch(/^PC \(job \d{8}-\d{6}-short-[0-9a-f]{6}, short lane\) -> exit 0$/);
+      expect(ranOn(err)).not.toMatch(/sha unknown/);
+      expect(ranOn(err)).toMatch(/^PC \(job \d{8}-\d{6}-short-[0-9a-f]{6}, short lane, sha \w+( = snapshot of HEAD \w+)?, \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d\) -> exit 0$/);
+    });
+
+    it('PC green but status.json carries no sha: exit 99 (not proof), `sha unknown` in the ran-on line (the regression okShaBody guards)', async () => {
+      const body = `${okNoShaBody}\necho '{"state":"done","rc":0,"result":"ok","queueSec":4}' > out/status.json`;
+      const err = sink();
+      expect(await runRouted(P('smoke'), {}, root, deps(body, sink(), err), fakeIo([UP]))).toBe(99);
+      expect(ranOn(err)).toMatch(/sha unknown.*-> exit 99$/);
+    });
+
+    it('explicit spec files (<= 150 tests) stay in the short lane even when it is busy and the full lane idle', async () => {
+      const spill: PcView = { state: 'up', lanes: { short: 'busy', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false };
+      const err = sink();
+      await runRouted(P('run', '--', 'tests/e2e/idle-motif.spec.ts'), { TTE_E2E_VIA_QUEUE: '0' }, root, deps(okBody, sink(), err), fakeIo([spill]));
+      expect(ranOn(err)).toMatch(/short lane/);
+    });
+
+    it('a run without spec files may still spill a busy short lane to an idle full lane', async () => {
+      const spill: PcView = { state: 'up', lanes: { short: 'busy', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false };
+      const err = sink();
+      await runRouted(P('run'), { TTE_E2E_VIA_QUEUE: '0' }, root, deps(okBody, sink(), err), fakeIo([spill]));
+      expect(ranOn(err)).toMatch(/full lane/);
     });
 
     it('never the Mac after PC exit 1 (failing tests are a result)', async () => {
@@ -85,7 +108,7 @@ describe('runPc against the fake ssh', () => {
     it('PC lock busy (exit 95): falls back to the Mac; the job waited only the busy cap for the lock', async () => {
       const waits: (number | undefined)[] = [];
       const io = fakeIo([UP], [0]);
-      expect(await runRouted(P('run'), {}, root, busyDeps(waits), io)).toBe(0);
+      expect(await runRouted(P('run'), { TTE_ALLOW_MAC_E2E: '1' }, root, busyDeps(waits), io)).toBe(0);
       expect(waits).toEqual([600]);
       expect(io.noted).toEqual([95]);
       expect(io.macRuns[0]).toContain('exit 95');
@@ -109,7 +132,7 @@ describe('runPc against the fake ssh', () => {
     it('a lost job (93) is retried once on the PC, then goes to the Mac', async () => {
       process.env['TTE_LOST_POLLS'] = '3';
       const io = fakeIo([UP], [0]);
-      expect(await runRouted(P('run'), {}, root, deps('exit 0'), io)).toBe(0);
+      expect(await runRouted(P('run'), { TTE_ALLOW_MAC_E2E: '1' }, root, deps('exit 0'), io)).toBe(0);
       expect(io.noted).toEqual([93, 93]);
       expect(io.macRuns).toHaveLength(1);
     });
@@ -132,7 +155,7 @@ describe('runPc against the fake ssh', () => {
 
     it('frames stall (96) goes to the Mac', async () => {
       const io = fakeIo([UP], [0]);
-      expect(await runRouted(P('run'), {}, root, deps(rcBody(96)), io)).toBe(0);
+      expect(await runRouted(P('run'), { TTE_ALLOW_MAC_E2E: '1' }, root, deps(rcBody(96)), io)).toBe(0);
       expect(io.noted).toEqual([96]);
       expect(io.macRuns[0]).toContain('frames');
     });
@@ -153,7 +176,7 @@ describe('runPc against the fake ssh', () => {
       remote.ssh = wrap;
       const waits: (number | undefined)[] = [];
       const d = busyDeps(waits);
-      d.render = ((r) => (waits.push(0), deps(okBody).render(r)));
+      d.render = ((r) => (waits.push(0), deps(`${okBody}\necho '{"state":"done","rc":0,"result":"ok","queueSec":4,"sha":"abcdef0123456789","shaReason":""}' > out/status.json`).render(r)));
       d.follow = { caffeinate: false, backoffMs: 20, budgetMs: 0 };
       const io = fakeIo([UP], [0]);
       const err = sink();
@@ -162,7 +185,9 @@ describe('runPc against the fake ssh', () => {
       expect(waits).toHaveLength(1);
       expect(io.noted).toEqual([255, 0]);
       expect(io.macRuns).toEqual([]);
-      const ids = [...err.text().matchAll(/PC job (\S+) /g)].map((m) => m[1]);
+      // Submission lines only.
+      expect(err.text()).not.toMatch(/sha mismatch/);
+      const ids = [...err.text().matchAll(/^PC job (\S+) /gm)].map((m) => m[1]);
       expect(ids).toHaveLength(1);
       expect(readdirIds(root)).toEqual(ids);
     });

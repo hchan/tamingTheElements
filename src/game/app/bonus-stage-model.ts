@@ -1,18 +1,20 @@
 /**
  * Bonus stage (World Tour): after every third tour win, a short timed round of smashing themed targets for score and a reward.
- * Pure model, no DOM, no Phaser, no sim state. Time is counted in ticks (50 per second). Plain words only for players.
+ * Pure model, no DOM, no Phaser, no sim state. Time is counted in ticks (the sim rate). Plain words only for players.
  */
-export type BonusElement = 'ice' | 'earth' | 'fire' | 'air';
-export type BonusTargetKind = 'barrel' | 'crystal';
+import { TICK_MS } from '@core/menu-index';
 
-export const BONUS_TICKS_PER_SECOND = 50;
+export type BonusElement = 'ice' | 'earth' | 'fire' | 'air';
+type BonusTargetKind = 'barrel' | 'crystal';
+
+export const BONUS_TICKS_PER_SECOND = 1000 / TICK_MS;
 /** A bonus stage follows every third tour win. */
-export const BONUS_EVERY_N_WINS = 3;
+const BONUS_EVERY_N_WINS = 3;
 /** Stage length: 20 seconds in ticks. */
 export const BONUS_STAGE_TICKS = 20 * BONUS_TICKS_PER_SECOND;
 export const BONUS_ELEMENTS: readonly BonusElement[] = ['ice', 'earth', 'fire', 'air'];
 
-export const BONUS_POINTS: Readonly<Record<BonusTargetKind, number>> = { barrel: 100, crystal: 250 };
+const BONUS_POINTS: Readonly<Record<BonusTargetKind, number>> = { barrel: 100, crystal: 250 };
 
 /** Which target kinds each element offers, with how many of each spawn. */
 export const BONUS_TARGETS: Readonly<Record<BonusElement, readonly { readonly kind: BonusTargetKind; readonly count: number }[]>> = {
@@ -24,7 +26,7 @@ export const BONUS_TARGETS: Readonly<Record<BonusElement, readonly { readonly ki
 
 export type BonusTier = 'none' | 'bronze' | 'silver' | 'gold';
 /** Minimum score for each tier, ascending. */
-export const BONUS_TIER_SCORE: Readonly<Record<Exclude<BonusTier, 'none'>, number>> = { bronze: 500, silver: 1000, gold: 1500 };
+const BONUS_TIER_SCORE: Readonly<Record<Exclude<BonusTier, 'none'>, number>> = { bronze: 500, silver: 1000, gold: 1500 };
 
 /** True when this tour win count (wins so far, including the one just earned) earns a bonus stage. */
 export const bonusStageDue = (tourWins: number): boolean =>

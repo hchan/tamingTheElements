@@ -72,8 +72,8 @@ export {
 } from './data/arcade';
 export { HAZARD_ACTIVE_TICKS, HAZARD_WARN_TICKS, HAZARD_EARTH_WARN_TICKS, hazardWarnTicks } from './data/arcade';
 export { GUARD_BREAK_STUN_TICKS, PARRY_STUN_TICKS, RecoveredReason, SNAG_ABILITY, SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, TRAP_PUDDLE_LINGER_TICKS } from './data/arcade';
-export { CcBucket, CcEnd, CcKind, CcResist, DAZE_GRACE_TICKS, DAZE_MASH_TICKS, DAZE_MIN_TICKS, DAZE_TICKS, DOWN_TICKS, ICED_TICKS, SILENCE_TICKS } from './data/arcade';
+export { CC_DR_RESET_TICKS, CcBucket, CcEnd, CcKind, CcResist, DAZE_GRACE_TICKS, DAZE_MASH_TICKS, DAZE_MIN_TICKS, DAZE_TICKS, DOWN_TICKS, ICED_TICKS, SILENCE_TICKS } from './data/arcade';
 export { RANGED } from './sim/systems/arcade/meter';
 export { SwapBlock, swapAllowed } from './sim/systems/swap';
 export * from './data/release';
-export { DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS } from './data/arcade';
+export { DASH_CANCEL_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS } from './data/arcade';

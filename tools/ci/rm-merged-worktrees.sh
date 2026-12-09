@@ -32,6 +32,12 @@ while IFS="$(printf '\t')" read -r b p l; do
   git merge-base --is-ancestor "$br" main 2>/dev/null || continue
   [ -z "$(git -C "$p" status --porcelain 2>/dev/null)" ] || continue
   if [ "$l" = 1 ]; then
+    # never reclaim a locked worktree a live process works in (a builder waiting on a long gate writes nothing for 30 min),
+    # nor a 0-ahead one created under LOCK_NEW_MIN (default 360) minutes ago (every fresh builder is 0 ahead before its commit)
+    # DISK_GUARD_LIVE_CMD (test hook): a command run as `sh -c CMD sh PATH`; exit 0 = live
+    if [ -n "${DISK_GUARD_LIVE_CMD:-}" ]; then sh -c "$DISK_GUARD_LIVE_CMD" sh "$p" >/dev/null 2>&1 && continue
+    elif command -v lsof >/dev/null 2>&1; then lsof -d cwd -Fn 2>/dev/null | grep -qF "n$p" && continue; fi
+    [ "$(git rev-list --count "main..$br" 2>/dev/null)" = 0 ] && [ -n "$(find "$p/.git" -mmin -"${LOCK_NEW_MIN:-360}" -print -quit 2>/dev/null)" ] && continue
     [ -z "$(find "$p" -not -path '*/node_modules/*' -not -path '*/.git/*' -mmin -"${LOCK_LIVE_MIN:-30}" -print -quit 2>/dev/null)" ] || continue
     [ -n "$APPLY" ] || { echo "would remove $p"; continue; }
     git worktree unlock "$p" 2>/dev/null || continue

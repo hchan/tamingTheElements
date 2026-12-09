@@ -47,7 +47,7 @@ describe('runPc against the fake ssh', () => {
             if (o.fetchFails) return Promise.reject(new CtlError('could not unpack the results', 1));
             mkdirSync(dest, { recursive: true });
             writeFileSync(join(dest, 'results.json'), '{"stats":{"expected":5,"unexpected":0,"flaky":0,"skipped":0,"duration":2000},"suites":[]}');
-            writeFileSync(join(dest, 'status.json'), `{"state":"done","rc":${String(o.rc ?? 0)},"queueSec":3}`);
+            writeFileSync(join(dest, 'status.json'), `{"state":"done","rc":${String(o.rc ?? 0)},"queueSec":3,"sha":"abcdef0123456789","shaReason":""}`);
             return Promise.resolve();
           },
           cancelRaw: (id) => {
@@ -96,7 +96,7 @@ describe('runPc against the fake ssh', () => {
         expect(q.submits[0]).toMatch(/^cpu-full:\d{8}-\d{6}-full-[0-9a-f]{6}$/);
         expect(probes).toBe(0);
         expect(io.macRuns).toEqual([]);
-        expect(ranOn(err)).toMatch(/^PC \(queue job raw-\d{8}-\d{6}-full-[0-9a-f]{6}, full lane\) -> exit 0$/);
+        expect(ranOn(err)).toMatch(/^PC \(queue job raw-\d{8}-\d{6}-full-[0-9a-f]{6}, full lane, sha \w+( = snapshot of HEAD \w+)?, \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d\)( \[.*\])? -> exit 0$/);
         expect(out.text()).toMatch(/5 passed, 0 failed, 0 skipped, 2s \(queue 3s\)/);
         expect(`${out.text()}${err.text()}`).not.toContain('tok-secret');
       });

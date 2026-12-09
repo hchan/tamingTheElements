@@ -7,19 +7,22 @@ import { getUiFlags } from '../platform/flags';
 import { getPrefs } from '../platform/a11y/prefs';
 import { mountArenaPan } from '../fx/arena-pan';
 import { mountAimIndicator } from '../fx/aim-view';
+import { parseMatchTicks } from './online-arena-matchticks';
 
 /**
  * Starts the arena of an online quick match inside `node` (it began as a copy of the launch block of the retired peer-to-peer screen): dev hooks (`?ff=netbot`, `?netsim=`, `?matchticks=`), touch overlays, the panning view and the
  * session timing the service announced. The caller destroys the game with `destroyGame(game, holder)`.
  */
+/** Class the arena host (and the quick screen root) carries while a match is live; online-screen.css and main/22-online-live.css style it by this name. */
+export const ONLINE_LIVE_CLASS = 'onlineLive';
+
 /** A module constant (not a function) so the bundler folds it and drops the dev-only branches, and their dynamic imports, from production builds. */
 const DEV_HOOKS: boolean = import.meta.env.DEV || import.meta.env.MODE === 'test';
 
 /** `?matchticks=N` (dev and test builds only): end the match as a draw at tick N. */
 function matchTicksParam(): number | undefined {
   if (!DEV_HOOKS) return undefined;
-  const n = Number(new URLSearchParams(window.location.search).get('matchticks'));
-  return Number.isInteger(n) && n > 0 ? n : undefined;
+  return parseMatchTicks(new URLSearchParams(window.location.search).get('matchticks'));
 }
 
 type Net = NonNullable<ArenaLaunch['net']>;
@@ -51,7 +54,7 @@ export async function launchOnlineArena(o: OnlineArenaOptions): Promise<OnlineAr
   const holder = el('div');
   holder.id = 'game';
   o.node.append(holder);
-  o.node.classList.add('onlineLive');
+  o.node.classList.add(ONLINE_LIVE_CLASS);
   const mine = side === 0 ? setup.p1 : setup.p2;
   const buttons = touchButtons(mine.length >= 3 ? 3 : mine.length === 2 ? 2 : 1, mine.map((m) => isMeleeRace(m.character)));
   const launch: ArenaLaunch = {

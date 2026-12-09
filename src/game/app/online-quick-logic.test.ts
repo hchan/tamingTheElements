@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applyArenaStatus, errorShown, peerAction, reconnectAction, startLinkRefresh, LINK_MS, type MatchEvent } from './online-quick-logic';
+import { applyArenaStatus, arenaOptions, errorShown, peerAction, reconnectAction, startLinkRefresh, LINK_MS, type MatchEvent } from './online-quick-logic';
 
 const match = { t: 'match', matchId: 7 } as unknown as MatchEvent;
 const peer = (status: string, matchId = 7) => ({ t: 'peer', matchId, status }) as never;
@@ -93,5 +93,38 @@ describe('startLinkRefresh', () => {
     timers[1]?.();
     expect(paint).toHaveBeenCalledTimes(2);
     expect(timers).toHaveLength(2);
+  });
+});
+
+describe('arenaOptions', () => {
+  const base = () => ({
+    node: {} as HTMLElement,
+    setup: {} as Parameters<typeof arenaOptions>[0]['setup'],
+    slot: 0 as 0 | 1,
+    matchId: 42,
+    input: {} as Parameters<typeof arenaOptions>[0]['input'],
+    inputDelay: 3,
+    batchEvery: 2,
+    onEnd: vi.fn(),
+    onStatus: vi.fn(),
+  });
+  it('renames slot to side and matchId to match', () => {
+    for (const slot of [0, 1] as const) {
+      const o = arenaOptions({ ...base(), slot });
+      expect(o.side).toBe(slot);
+      expect(o.match).toBe(42);
+    }
+  });
+  it('passes the rest through by reference, with exactly the 9 keys', () => {
+    const p = base();
+    const o = arenaOptions(p);
+    expect(o.node).toBe(p.node);
+    expect(o.setup).toBe(p.setup);
+    expect(o.input).toBe(p.input);
+    expect(o.inputDelay).toBe(3);
+    expect(o.batchEvery).toBe(2);
+    expect(o.onEnd).toBe(p.onEnd);
+    expect(o.onStatus).toBe(p.onStatus);
+    expect(Object.keys(o).sort()).toEqual(['batchEvery', 'input', 'inputDelay', 'match', 'node', 'onEnd', 'onStatus', 'setup', 'side']);
   });
 });
