@@ -1,4 +1,6 @@
 import { SimEventKind, TrapReason, type SimEvent } from '@core/index';
+import { TICKS_PER_SEC } from '../hud/stun-secs';
+import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
 
 /** A line for the screen-reader live region. `important` lines bypass throttling and are assertive. */
@@ -74,7 +76,7 @@ export function announcementsFor(
       case SimEventKind.cleanse: {
         const cleared = e['cleared'] ?? 0;
         const mine = (e['team'] ?? 0) === 0;
-        const what = `${String(cleared)} ${cleared === 1 ? 'debuff' : 'debuffs'}`;
+        const what = plural(cleared, 'debuff');
         const text = mine
           ? cleared > 0 ? `You cleansed ${what}.` : 'You cleansed, nothing was on you.'
           : cleared > 0 ? `Enemy cleansed ${what}.` : 'Enemy cleansed, nothing was on them.';
@@ -124,15 +126,15 @@ function elementalAnnouncement(e: SimEvent): Announcement | undefined {
   if (!line || line[0] === '') return undefined;
   const mine = (e['team'] ?? 0) === 0;
   const cleared = e['cleared'] ?? 0;
-  const what = kind === 2 ? (cleared > 0 ? `${String(cleared)} ${cleared === 1 ? 'debuff' : 'debuffs'} cleared` : 'nothing to clear') : line[1];
+  const what = kind === 2 ? (cleared > 0 ? `${plural(cleared, 'debuff')} cleared` : 'nothing to clear') : line[1];
   return { key: `elemental${mine ? 'Mine' : 'Foe'}${String(kind)}`, text: `${mine ? 'Your' : 'Enemy'} ${line[0]}: ${what}.`, important: false };
 }
 
 /** A Tag press during the bench cooldown: "Tag ready in 3 seconds." `ticksLeft` is in 50 Hz ticks; undefined when it is ready. */
 export function tagNotReady(ticksLeft: number): Announcement | undefined {
   if (ticksLeft <= 0) return undefined;
-  const s = Math.ceil(ticksLeft / 50);
-  return { key: 'tagNotReady', text: `Tag ready in ${String(s)} ${s === 1 ? 'second' : 'seconds'}.`, important: false };
+  const s = Math.ceil(ticksLeft / TICKS_PER_SEC);
+  return { key: 'tagNotReady', text: `Tag ready in ${plural(s, 'second')}.`, important: false };
 }
 
 export const MATCH_START: Announcement = {
@@ -255,7 +257,7 @@ export interface LiveRegion {
 
 /** Visually hidden polite and assertive regions. Text is re-inserted so an identical line is read again. */
 /** How long an assertive line stays in its region before it is cleared (ms), so "Fight!" does not sit there for the whole match. */
-export const ASSERTIVE_CLEAR_MS = 4000;
+const ASSERTIVE_CLEAR_MS = 4000;
 
 export function createLiveRegion(
   doc: Document = document,

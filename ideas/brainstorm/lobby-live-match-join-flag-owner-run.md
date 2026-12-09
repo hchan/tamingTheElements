@@ -3,6 +3,7 @@ status: idea
 added: 2026-11-29
 sim: no
 size: S
+priority: medium
 ---
 
 # Lobby live-match join flag: owner run

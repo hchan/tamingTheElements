@@ -5,8 +5,9 @@ import type { FixDeps } from '../../tools/ci/nightly-fix-types';
 import { DRY_DIR_REL, dryPush, main } from '../../tools/ci/nightly-push-dry';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
 import { appendRun, RUNS_FILE } from '../../tools/ci/run-ledger';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 
 describe('nightly:push --dry-run sources', () => {
   let dir: string;

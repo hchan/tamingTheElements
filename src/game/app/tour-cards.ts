@@ -1,9 +1,10 @@
 import { getCharacter, type CharacterId } from '@core/index';
 import { raceLabel } from '@ui/screens/arcade-versus';
-import { tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
+import { TOUR_AGAIN_ID, tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
 import { elementGlyph, mapLayout, tourMapView } from '@ui/screens/tour-map';
 import { getBindings } from '../platform/input/bindings';
 import { getPrefs } from '../platform/a11y/prefs';
+import { plural } from '../platform/text';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { anySnag, firstRunSeen } from './first-run-hint';
 import { tourKeysDesktop } from './tour-controls';
@@ -81,18 +82,19 @@ export function overCard(r: TourRun, n: string, onAgain: () => void): HTMLElemen
     id: 'tourOver',
     heading: 'Game over',
     lines: [`The tour ended at ${n}: no continues were left or you gave up.`, ...sum.lines],
-    actions: [{ id: 'tourAgain', label: 'Play again', onClick: onAgain }],
+    actions: [{ id: TOUR_AGAIN_ID, label: 'Play again', onClick: onAgain }],
   });
 }
 
 export function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp: () => void): HTMLElement {
-  const left = `${String(r.continues)} of ${String(TOUR_CONTINUES)} continues left`;
+  const none = r.continues === 0;
+  const left = none ? 'No continues left: the tour is over.' : `${String(r.continues)} of ${String(TOUR_CONTINUES)} continues left.`;
   return tourCardView({
     id: 'tourLost',
     heading: `Defeat at ${n}`,
-    lines: [`${left}.${r.continues === 0 ? ' None left: the tour is over.' : ''}`],
+    lines: [left],
     actions: [
-      { id: 'tourContinue', label: `Continue (${String(r.continues)} left)`, disabled: r.continues === 0, onClick: onContinue },
+      { id: 'tourContinue', label: none ? 'Continue' : `Continue (${String(r.continues)} left)`, disabled: none, onClick: onContinue },
       { id: 'tourGiveUp', label: 'Give up', onClick: onGiveUp },
     ],
   });
@@ -104,7 +106,7 @@ export function resumeCard(saved: TourRun, onResume: () => void, onNew: () => vo
     id: 'tourResume',
     heading: 'World Tour',
     lines: [
-      `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${String(saved.continues)} continues left, team ${saved.hero.map(raceLabel).join(', ')}.`,
+      `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${plural(saved.continues, 'continue')} left, team ${saved.hero.map(raceLabel).join(', ')}.`,
     ],
     actions: [
       { id: 'tourResumeRun', label: 'Resume', onClick: onResume },

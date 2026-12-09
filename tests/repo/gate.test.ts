@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { scratchDir } from './helpers/scratch-root';
 import { parseArgs as parseRoute } from '../../tools/ci/e2e-route';
 import {
   childEnv,
@@ -243,7 +243,7 @@ describe('T1 neutrality guard', () => {
 describe('runConcurrent', () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'gate-conc-'));
+    dir = scratchDir('gate-conc-');
     // fake step runner "node step.js <step>": lint is slow, test is fast; FAIL=<step> makes it exit 1
     writeFileSync(
       join(dir, 'step.js'),

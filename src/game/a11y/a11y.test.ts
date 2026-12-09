@@ -1,15 +1,8 @@
 import { SimEventKind, TrapReason, type SimEvent } from '@core/index';
 import { describe, expect, it } from 'vitest';
+import { ev } from './a11y-event-kit';
 import { Announcer, LOW_HEALTH, LowHealthWatch, MATCH_START, announcementsFor, tagNotReady } from './announcer';
 import { nextFocusIndex } from './pause-dialog';
-
-const ev = (kind: SimEvent['kind'], extra: Record<string, number> = {}): SimEvent => ({
-  ...extra,
-  tick: 1,
-  sourceId: 0,
-  kind,
-  seq: 0,
-});
 
 describe('announcementsFor', () => {
   it('announces win, lose, draw, capture and deaths; stays silent on hits and moves', () => {

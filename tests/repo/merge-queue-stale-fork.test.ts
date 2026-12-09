@@ -49,4 +49,9 @@ describe('merge:queue stale fork', () => {
     expect(parseArgs(['--allow-stale', 'b', 's'])).toMatchObject({ allowStale: true });
     expect(parseArgs(['b', 's'])).toMatchObject({ allowStale: false });
   });
+  it('requires a positive --timeout', () => {
+    for (const v of ['0', '-5', '']) expect(parseArgs(['b', 's', '--timeout', v])).toBeUndefined();
+    for (const v of ['1e3', '0x10', ' 60', '1.5']) expect(parseArgs(['b', 's', '--timeout', v])).toBeUndefined();
+    expect(parseArgs(['b', 's', '--timeout', '60'])).toMatchObject({ timeoutSec: 60 });
+  });
 });
