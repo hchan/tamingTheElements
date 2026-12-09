@@ -17,7 +17,7 @@ export function swapSlotOf(cmd: Command): number {
 }
 
 /** Seconds as the tag word shows them ("2.4s"), rounded up to a tenth so the line never reads ready early. */
-export const swapSeconds = (ticks: number): string => `${(Math.ceil(ticks / 5) / 10).toFixed(1)}s`;
+export const swapSeconds = (ticks: number): string => (Number.isFinite(ticks) ? `${(Math.ceil(Math.max(0, ticks) / 5) / 10).toFixed(1)}s` : '0.0s');
 
 /**
  * The refusal line for a swap press from the sim's `SwapBlock` bits, hardest reason first; undefined when only `busy` (or
