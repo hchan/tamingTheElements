@@ -24,7 +24,7 @@ import {
 
 /** Tint over the background (-1), under the trails (-0.5) and the fighters (0); particles over the fighters, under the shields (3). */
 export const SKY_DEPTH = -0.75;
-export const FALL_DEPTH = 2;
+const FALL_DEPTH = 2;
 /** Over the HUD (100-102), like the round banners (110). */
 export const HUD_DEPTH = 110;
 /** LOGICAL_HEIGHT (boot/viewport.ts), kept here so the phaser-config chunk need not export it. */
@@ -46,8 +46,8 @@ export const NOTCHES = 5;
  * Weather-charge chip (WP-arcade-weather-charge): team 0's charge ("WEATHER 60%" and a bar notched in quarters, or
  * "WEATHER READY" with a blinking border) always shown, centred under the badge's slot.
  */
-export const CHARGE_Y = 160;
-export const CHARGE_PX = 18;
+const CHARGE_Y = 160;
+const CHARGE_PX = 18;
 export const CHARGE_BAR_W = 130;
 /** The weather badge sits on the same row as the chip, to its right, so the two read as one tucked-in strip. */
 export const BADGE_SHIFT = 190;
@@ -55,7 +55,7 @@ export const BADGE_SHIFT = 190;
  * The called line sits right under the weather badge (one cluster with it, x of the badge, qa-r110 #8) instead of floating
  * mid-arena: CALL_GAP below the badge plate, clear of the round banners (y 320). Its half height is added at the origin.
  */
-export const CALL_GAP = 6;
+const CALL_GAP = 6;
 export const CALL_PX = 30;
 
 /** The view's Phaser objects, made on the first frame the Hud runs. */
