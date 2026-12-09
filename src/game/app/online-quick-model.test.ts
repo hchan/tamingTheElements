@@ -118,6 +118,19 @@ describe('rest store', () => {
     expect(restStore(s).remainingMs(0)).toBe(0);
   });
 
+  it('accepts digits only: hex, exponent, signed and padded values are corrupt', () => {
+    for (const bad of ['0x10', '1e3', '-5', ' 5', '5 ', '1.5', '+5']) {
+      const s = memoryStorage();
+      s.setItem(REST_KEY, bad);
+      expect(restStore(s).remainingMs(0), bad).toBe(0);
+      expect(s.getItem(REST_KEY), bad).toBeNull();
+    }
+    const s = memoryStorage();
+    s.setItem(REST_KEY, '5000');
+    expect(restStore(s).remainingMs(1000)).toBe(4000);
+    expect(s.getItem(REST_KEY)).toBe('5000');
+  });
+
   it('falls back to memory when storage throws or is missing', () => {
     const base = memoryStorage();
     const boom: Storage = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); }, removeItem: () => { throw new Error('no'); }, clear: () => { base.clear(); }, key: () => null, length: 0 };
