@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import { WEATHER_TEXTURES, type WeatherLayer } from './weather-particles';
-import { createWeatherParticles, emitterConfig, ensureWeatherTextures, softenHaze, weatherTexKey } from './weather-particles-view';
+import { WEATHER_TEXTURES, spawnBandX, type WeatherLayer } from './weather-particles';
+import { applyWindow, createWeatherParticles, emitterConfig, ensureWeatherTextures, softenHaze, weatherTexKey } from './weather-particles-view';
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 
@@ -115,6 +115,22 @@ describe('emitterConfig', () => {
 
   it('spans only the camera view when given its width (the emitter carries the scroll)', () => {
     expect(emitterConfig(layer, 1920, 640).x).toEqual({ min: -64, max: 320 });
+  });
+});
+
+describe('applyWindow', () => {
+  const layer: WeatherLayer = {
+    id: 't', tex: 'speck', depth: 'front', x: { min: -0.1, max: 0.5 }, y: { min: 0.25, max: 1 }, lifespan: { min: 100, max: 200 },
+    speedX: { min: -1, max: 2 }, speedY: { min: 3, max: 4 }, scale: { start: { min: 1, max: 3 }, end: { min: 0, max: 2 } },
+    alpha: { start: 0.5, end: 0 }, tint: [0x112233], quantity: 2, frequency: 50, advance: 0,
+  };
+
+  it.each([640, 1280])('moves the emitter to the scroll and sets the band for a %i px view', (viewW) => {
+    const stub = { setPosition: vi.fn(), particleX: undefined as unknown };
+    applyWindow(asEmitter(stub), layer, 1920, { scrollX: 700, viewW });
+    expect(stub.setPosition).toHaveBeenCalledWith(700, 0);
+    const band = spawnBandX(layer, 1920, { scrollX: 0, viewW });
+    expect(stub.particleX).toEqual({ min: band.min, max: band.max });
   });
 });
 
