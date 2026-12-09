@@ -25,6 +25,15 @@ describe('volume setting', () => {
     expect(readVolumes(s)).toEqual({ music: 0.4, sfx: 0 });
   });
 
+  it.each([NaN, Infinity, -Infinity])('rejects %s to full volume, never storing or returning it', (bad) => {
+    const s = store();
+    writeVolume('music', 0.4, s);
+    const out = writeVolume('music', bad, s);
+    expect(out).toEqual({ music: 1, sfx: 1 });
+    expect(readVolumes(s)).toEqual({ music: 1, sfx: 1 });
+    expect(s.data.get(VOLUME_KEY)).toBe('{"music":1,"sfx":1}');
+  });
+
   it('survives a storage that throws', () => {
     const bad = {
       getItem: (): string | null => {
