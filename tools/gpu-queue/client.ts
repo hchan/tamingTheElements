@@ -9,7 +9,7 @@ import { redact } from '../ci/redact';
 import { EXIT, sshArgs, type Remote } from '../ci/pc-remote';
 import { FINAL, POLL_MS_QUEUED, UNKNOWN_STATE_POLLS, finalExit, nextOffset, unknownStateMessage, unknownStreak, graceMsOf, pollMsOf, submitPlan, type RawLane, type RawPriority } from './client-pure';
 
-export { FINAL, KNOWN_STATES, UNKNOWN_STATE_POLLS, nextOffset, unknownStateMessage, unknownStreak, POLL_MS_DEFAULT, POLL_MS_FLOOR, POLL_MS_QUEUED, UNREACHABLE_GRACE_MS, effectiveLane, finalExit, graceMsOf, pollMsOf, submitPlan } from './client-pure';
+export { FINAL, KNOWN_STATES, UNKNOWN_STATE_POLLS, nextOffset, unknownStateMessage, unknownStreak, POLL_MS_CEIL, POLL_MS_DEFAULT, POLL_MS_FLOOR, POLL_MS_QUEUED, UNREACHABLE_GRACE_MS, effectiveLane, finalExit, graceMsOf, pollMsOf, submitPlan } from './client-pure';
 export type { RawLane, RawPriority } from './client-pure';
 
 export class UsageError extends Error {}

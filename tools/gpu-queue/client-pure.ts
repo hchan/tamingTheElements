@@ -3,6 +3,8 @@ import { EXIT } from '../ci/pc-remote';
 
 /** Smallest accepted TTE_JOBS_POLL_MS; anything lower would busy-loop against the PC. */
 export const POLL_MS_FLOOR = 100;
+/** Largest accepted TTE_JOBS_POLL_MS: setTimeout runs delays above 2^31-1 after 1 ms, the busy loop the floor stops. */
+export const POLL_MS_CEIL = 2_147_483_647;
 export const POLL_MS_DEFAULT = 2000;
 /** Poll interval while a job is still queued (nothing to stream yet), unless TTE_JOBS_POLL_MS is set. */
 export const POLL_MS_QUEUED = 10_000;
@@ -10,7 +12,7 @@ export const pollMsOf = (env: Record<string, string | undefined>): number => {
   const raw = env['TTE_JOBS_POLL_MS'];
   if (raw === undefined || !/^\d+$/.test(raw)) return POLL_MS_DEFAULT;
   const v = Number(raw);
-  return v >= POLL_MS_FLOOR ? v : POLL_MS_DEFAULT;
+  return v >= POLL_MS_FLOOR && v <= POLL_MS_CEIL ? v : POLL_MS_DEFAULT;
 };
 
 /** How long a poll loop tolerates an unreachable PC before giving up (time-based; env TTE_JOBS_UNREACHABLE_MS overrides). */
