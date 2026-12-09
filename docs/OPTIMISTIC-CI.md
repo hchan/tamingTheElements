@@ -75,7 +75,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   server (`pnpm gpu:*`), no Mac fallback, and only cancels its own job id. Quiet 22:30-07:00 (the nightly owns the PC). Status:
   `<git common dir>/tte-gate/pc-gate-status.json` plus a history file. The first red verdict **freezes** main (canonical; today's code still ages a red 90 minutes or 3 failing files before it freezes); a pass clears it, and a freeze blocks the 02:00 push. A pending job whose sha is no longer main is superseded (cancelled, fresh run on main in
   the same tick) after 30 min (`SUPERSEDE_PENDING_MS`) only if it is still queued behind other jobs; the tick polls first, collects a
-  finished job and leaves an executing one to its 60 min limit (`STALE_PENDING_MS`, which cancels any pending job). Supersede runs inside
+  finished job and leaves an executing one alone until it has run 45 min (`RUNNING_CANCEL_MS`); past that a superseded or stale running job may be cancelled too, and at 60 min (`STALE_PENDING_MS`) any pending job is cancelled. Supersede runs inside
   the 22:30-07:00 window too (a pending job is always collected or expired), but the fresh submit on main waits for 07:00. An age-based
   freeze is lifted while a fresh run on a newer sha is in flight; a verdict clears or re-sets it, and a not-run or unreachable result
   re-freezes it (no verdict, no unfrozen main).
