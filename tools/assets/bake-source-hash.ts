@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { BAKE_VERSION } from './bake-rig-types';
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const PIN_PATH = join(here, 'bake-source.pin.json');
+const PIN_PATH = join(here, 'bake-source.pin.json');
 /** Modules whose code decides baked pixels: the bake-rig*.ts family plus the PNG codec, sheet spec (re-export and real), pack-sheets and repo-root. */
 const EXTRA = [
   'png-lite.ts',
