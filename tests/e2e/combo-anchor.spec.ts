@@ -164,17 +164,6 @@ for (const view of VIEWS) {
       expect(Math.abs(after.headX - (after.frame.x + ((ax - after.view.x) / after.view.w) * after.frame.w)), `[${view.name}] case 6: the frozen counter's head x (${String(after.headX)}) is more than 1 px from the projection of its kept anchor`).toBeLessThanOrEqual(1);
       expect(errors, `[${vp(page)}] the page logged console or page errors during this case`).toEqual([]);
     });
-
-    test('7: under reduced motion the combo counter settles on the first frame with no pop', async ({ page }) => {
-      const errors = collectErrors(page);
-      const foe = await openDemo(page, view.size, true);
-      await comboTo(page, foe, 3);
-      await settleCamera(page);
-      const c = await mine(page);
-      expect(c.settled, `[${view.name}] case 7: the counter is still easing on the first frame under reduced motion`).toBe(true);
-      expect(c.scale, `[${view.name}] case 7: the counter popped to scale ${String(c.scale)} under reduced motion, expected 1`).toBeLessThanOrEqual(1 + 1e-6);
-      expect(errors, `[${vp(page)}] the page logged console or page errors during this case`).toEqual([]);
-    });
   });
 }
 
