@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { memoryStore } from './memory-store-kit';
-import { DEFAULT_GAME_SPEED, GAME_SPEED_KEY, type GameSpeedId, effectiveGameSpeed, readGameSpeed, speedMultiplier, writeGameSpeed } from './game-speed-setting';
+import { DEFAULT_GAME_SPEED, GAME_SPEEDS, GAME_SPEED_KEY, type GameSpeedId, effectiveGameSpeed, readGameSpeed, speedMultiplier, writeGameSpeed } from './game-speed-setting';
 
 const store = (initial?: string) => {
   const s = memoryStore();
@@ -43,6 +43,17 @@ describe('game speed setting', () => {
     expect(() => {
       writeGameSpeed('fast', undefined);
     }).not.toThrow();
+  });
+
+  it('pins the exact multiplier per setting', () => {
+    expect(speedMultiplier('normal')).toBe(1);
+    expect(speedMultiplier('fast')).toBe(1.25);
+    expect(speedMultiplier('turbo')).toBe(1.5);
+    expect(GAME_SPEEDS.map((s) => [s.id, s.multiplier])).toEqual([
+      ['normal', 1],
+      ['fast', 1.25],
+      ['turbo', 1.5],
+    ]);
   });
 
   it('treats an unknown id as 1x', () => {
