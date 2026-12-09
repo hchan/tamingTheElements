@@ -18,7 +18,6 @@ export function isLaxNumberParse(line: string): boolean {
 /** Allowlist: file -> reason. At most 3 entries. */
 const ALLOWLIST: Readonly<Record<string, string>> = {
   'tools/ci/pool-check.ts': 'TTE_POOL_RACE_DELAY_MS is a test-only race-widening delay read at the CLI entry',
-  'tools/ci/browser-slot.ts': 'E2E_PORT, pending idea browser-slot-e2e-port-env-strict',
 };
 
 const ROOT = join(__dirname, '..', '..');

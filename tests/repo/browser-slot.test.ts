@@ -132,7 +132,7 @@ describe('browser-slot', () => {
     expect(portHolders(1, () => '')).toMatch(/holder unknown/);
   });
 
-  it('a malformed E2E_PORT exits 2 before taking any lock', async () => {
+  it('a malformed E2E_PORT exits 2 before taking any lock', () => {
     for (const bad of ['abc', '7946x', '0x1F00', '70000']) {
       const r = spawnSync(process.execPath, [...SLOT_CMD, '--', process.execPath, '-e', '0'], {
         env: baseEnv({ E2E_PORT: bad }),
