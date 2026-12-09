@@ -17,7 +17,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { redact, remoteAlias } from '../ci/redact';
 import { EXIT, type Remote } from '../ci/pc-remote';
 import { loadRefSources, referencesOf } from './remove-refs';
-import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, finalExit, ID_RE, ownerId, parseReply, tokenLine, UsageError, userToken, type Ctx, type Env, type Raw, type Reply } from './client';
+import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, finalExit, ID_RE, nextOffset, UNKNOWN_STATE_POLLS, unknownStateMessage, unknownStreak, ownerId, parseReply, tokenLine, UsageError, userToken, type Ctx, type Env, type Raw, type Reply } from './client';
 
 export { CtlError, ID_RE, ownerId, UsageError, userToken, type Ctx, type Env, type Reply };
 const HERE = dirname(new URL(import.meta.url).pathname);
@@ -102,6 +102,7 @@ async function wait(c: Ctx, f: Flags): Promise<number> {
   let offset = 0;
   const budget = digitsMs(c.env['TTE_JOBS_UNREACHABLE_MS'], 15 * 60_000); // outage budget: covers a Mac wake and a PC reboot
   let downSince = 0;
+  let unknown = 0;
   for (;;) {
     let r: Reply;
     try {
@@ -116,13 +117,15 @@ async function wait(c: Ctx, f: Flags): Promise<number> {
     }
     const text = String(r['text'] ?? '');
     if (text) c.out.write(redact(text));
-    offset = Number(r['offset'] ?? offset);
+    offset = nextOffset(r['offset'], offset);
     const state = String(r['state']);
     if (FINAL.has(state)) {
       const rc = r['rc'];
       c.err.write(`job ${id}: ${state}${typeof rc === 'number' ? ` (rc ${String(rc)})` : ''}\n`);
       return waitExit(state, rc);
     }
+    unknown = unknownStreak(state, unknown);
+    if (unknown >= UNKNOWN_STATE_POLLS) throw new CtlError(unknownStateMessage(id, state), EXIT.lost);
     await new Promise((res) => setTimeout(res, poll));
   }
 }
