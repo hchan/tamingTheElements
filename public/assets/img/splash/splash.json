@@ -5,11 +5,23 @@
     "fire": "img/splash/help-fire.webp",
     "water": "img/splash/help-water.webp"
   },
+  "intro": {
+    "air": "img/splash/intro-air.webp",
+    "earth": "img/splash/intro-earth.webp",
+    "fire": "img/splash/intro-fire.webp",
+    "water": "img/splash/intro-water.webp"
+  },
   "lose": {
     "air": "img/splash/lose-air.webp",
     "earth": "img/splash/lose-earth.webp",
     "fire": "img/splash/lose-fire.webp",
     "water": "img/splash/lose-water.webp"
+  },
+  "online": {
+    "air": "img/splash/online-air.webp",
+    "earth": "img/splash/online-earth.webp",
+    "fire": "img/splash/online-fire.webp",
+    "water": "img/splash/online-water.webp"
   },
   "plate": {
     "air": "img/splash/plate-air.webp",
