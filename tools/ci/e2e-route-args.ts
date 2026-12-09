@@ -2,7 +2,7 @@
 import type { LaneName } from './pc-job';
 import type { Policy } from './pc-decide';
 
-export type Kind = 'run' | 'smoke' | 'pages' | 'itch' | 'flake';
+export type Kind = 'run' | 'smoke' | 'pages' | 'flake';
 export interface Parsed {
   kind: Kind;
   mode: 'auto' | 'pc' | 'local';
@@ -22,7 +22,7 @@ export interface Parsed {
 }
 export type Env = Readonly<Record<string, string | undefined>>;
 
-const KINDS: readonly Kind[] = ['run', 'smoke', 'pages', 'itch', 'flake'];
+const KINDS: readonly Kind[] = ['run', 'smoke', 'pages', 'flake'];
 export class UsageError extends Error {}
 /** A `file.spec.ts:LINE` filter: the router cannot count it, so it is refused up front (exit LINE_FILTER_EXIT). */
 export class LineFilterError extends UsageError {}

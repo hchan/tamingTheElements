@@ -1,10 +1,10 @@
 /**
- * The e2e router behind `pnpm e2e`, `e2e:smoke`, `e2e:pages`, `e2e:itch`, `e2e:flake`, `e2e:remote` and `e2e:local`:
- *   tsx tools/ci/e2e-route.ts <run|smoke|pages|itch|flake> [router flags] [-- playwright args]
+ * The e2e router behind `pnpm e2e`, `e2e:smoke`, `e2e:pages`, `e2e:flake`, `e2e:remote` and `e2e:local`:
+ *   tsx tools/ci/e2e-route.ts <run|smoke|pages|flake> [router flags] [-- playwright args]
  * With a remote configured (TTE_REMOTE, else `git config tte.remote`: an ssh alias) the PC is the first choice: a cached probe
  * (pc-probe.ts) and the pure decision function (pc-decide.ts) pick the next step in a loop: run on the PC (snapshot via
  * pc-snapshot.ts, job via pc-job.ts, upload and follow via pc-remote.ts, results copied to .scratch/remote-e2e/<id>/), wait, or
- * fall back to the Mac. Only SHORT runs (<= 150 tests incl. repeats; run/smoke/pages/itch; not --pc, --pc-detach, --full or a full
+ * fall back to the Mac. Only SHORT runs (<= 150 tests incl. repeats; run/smoke/pages; not --pc, --pc-detach, --full or a full
  * lane) may fall back, through the browser slot (tools/ci/browser-slot.ts) with a FALLBACK banner and a Mac load guard. Never the
  * Mac after a PC exit 0 or 1. Policy: `--pc-fallback <mac|wait|fail>` or TTE_E2E_FALLBACK (default wait: a busy PC is waited for; mac only when asked; --pc/--pc-detach force fail).
  * Without a remote, or with CI or `--list`, the old local behaviour runs unchanged. `--local` and TTE_E2E_LOCAL=1 are refused while
