@@ -127,6 +127,24 @@ describe('open / close / focus', () => {
     expect(document.activeElement).toBe(items[1]);
   });
 
+  it('Tab and Shift+Tab skip controls inside the hidden arcade options box', () => {
+    const r = rig();
+    r.open();
+    const box = $('testerArcadeOptions');
+    expect(box.hidden).toBe(true);
+    const items = [...$('testerPanel').querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled])')];
+    const inside = items.filter((i) => box.contains(i));
+    expect(inside.length).toBeGreaterThan(0);
+    const before = items[items.indexOf(inside[0] as HTMLElement) - 1] as HTMLElement;
+    const after = items[items.indexOf(inside.at(-1) as HTMLElement) + 1] as HTMLElement;
+    before.focus();
+    key('Tab');
+    expect(document.activeElement).toBe(after);
+    key('Tab', { shiftKey: true });
+    expect(document.activeElement).toBe(before);
+    expect(box.contains(document.activeElement)).toBe(false);
+  });
+
   it('Turn tester mode off closes the panel, disables the session and refreshes the screen', () => {
     const r = rig();
     r.open();
