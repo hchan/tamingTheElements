@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { gatePlacement, readsPcGate } from '../../tools/ci/nightly-sim';
+import { repoRoot as REPO } from './helpers/repo-root';
 
-const REPO = resolve(__dirname, '../..');
 const base = join(REPO, '.scratch', 'nightly-sim-gate-placement-test');
 mkdirSync(base, { recursive: true });
 const root = mkdtempSync(join(base, 'fx-'));

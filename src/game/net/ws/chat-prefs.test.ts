@@ -13,12 +13,13 @@ import {
   unmutePeer,
   type PrefsStorage,
 } from './chat-prefs';
+import { memoryStore } from '../../platform/memory-store-kit';
 
-function mem(init?: string): PrefsStorage & { data: Map<string, string> } {
-  const data = new Map<string, string>();
-  if (init !== undefined) data.set(CHAT_PREFS_KEY, init);
-  return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
-}
+const mem = (init?: string): ReturnType<typeof memoryStore> => {
+  const s = memoryStore();
+  if (init !== undefined) s.data.set(CHAT_PREFS_KEY, init);
+  return s;
+};
 
 describe('chat-prefs', () => {
   it('defaults when storage is empty or absent', () => {

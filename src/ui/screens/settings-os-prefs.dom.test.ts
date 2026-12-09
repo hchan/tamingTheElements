@@ -1,30 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { newEmptyState, type SaveV2 } from '@core/menu-index';
+import { newEmptyState } from '@core/menu-index';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { settingsScreen } from './settings';
 import type { Screen } from './screen';
+import { fakeStore, flush } from './settings-kit';
 
 // Moved from the a11y-features e2e ("follows the OS by default", "leaving the box as the OS default stores nothing"):
 // the Settings checkboxes start from the OS preference, and only a choice that differs from the OS is stored.
-function fakeStore(initial: SaveV2 = newEmptyState()): SaveStore & { saved: SaveV2[] } {
-  const saved: SaveV2[] = [];
-  return {
-    saved,
-    load: () => Promise.resolve({ ok: true as const, value: initial }),
-    save: (st) => {
-      saved.push(st);
-      return Promise.resolve({ ok: true as const, value: st });
-    },
-    clear: () => Promise.resolve(),
-    exportJson: () => Promise.resolve({ ok: true as const, value: '{}' }),
-    importJson: () => Promise.reject(new Error('unused')),
-  };
-}
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-};
 
 const realMatchMedia = window.matchMedia.bind(window);
 function setOs(os: { motion: boolean; contrast: boolean }): void {

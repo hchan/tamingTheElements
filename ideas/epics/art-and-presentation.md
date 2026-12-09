@@ -19,7 +19,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [sf-stage-backgrounds-crowds](../brainstorm/sf-stage-backgrounds-crowds.md)
 - [stage-selection-hazards](../done/stage-selection-hazards.md)
 - [curomo-ability-visibility](../done/curomo-ability-visibility.md)
-- [audio-and-music](../brainstorm/audio-and-music.md)
+- [audio-and-music](../done/audio-and-music.md)
 
 ## Filed 2026-11-17 (round-note filing and cross-listing)
 

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-16
+priority: medium
 ---
 
 Status (2026-11-27 triage): partly built (splash S3 pickers backdrop merged); remaining: hero-select splash per hero, win/loss splashes, vs and end-of-match montages, Help header art.

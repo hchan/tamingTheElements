@@ -17,7 +17,7 @@ describe('pad remap coverage', () => {
     ] as const) {
       for (const [btn, bit] of Object.entries(base.buttons)) {
         const row = PAD_ROWS.find((r) => r.def === Number(btn));
-        expect(row, `no row for default button ${btn}`).toBeDefined();
+        expect(row?.def, `no row for default button ${btn}`).toBe(Number(btn));
         setPadOverrides(padBind({}, row?.id ?? '', 20).overrides);
         const cfg = padConfigFor(arcade);
         expect(commandFromPad(padWith(20), true, cfg) & bit, `${row?.id ?? ''} (arcade ${String(arcade)})`).toBe(bit);

@@ -2,9 +2,11 @@
  * Pure model of the dash-cancel window (view only, no Phaser, no sim state): a dash within DASH_CANCEL_TICKS of the team's
  * last confirmed hit ends melee recovery (core/data/arcade.ts, systems/arcade/dash.ts). The view cannot read `confirmTick`,
  * so the tracker infers a confirmed hit from the team's combo count rising or restarting. An estimate for a Training
- * indicator, not a sim trace. Keep LINK_WINDOW_TICKS equal to DASH_CANCEL_TICKS (core does not export it yet).
+ * indicator, not a sim trace. LINK_WINDOW_TICKS is the core DASH_CANCEL_TICKS, so the window cannot drift from the sim.
  */
-export const LINK_WINDOW_TICKS = 10;
+import { DASH_CANCEL_TICKS } from '@core/index';
+
+export const LINK_WINDOW_TICKS = DASH_CANCEL_TICKS;
 
 interface CancelWindow {
   /** True while a dash would still cancel recovery. */

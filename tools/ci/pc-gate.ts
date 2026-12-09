@@ -102,10 +102,15 @@ export interface Deps {
 export const TICK_MAX_MS = 240_000;
 export const WATCHDOG_EXIT_CODE = 124;
 
-/** Lenient parse: a positive integer, else the default. */
+/** Largest delay Node's setTimeout accepts; above it the timer fires after about 1 ms. */
+export const TIMER_MAX_MS = 2_147_483_647;
+
+/** Lenient parse: plain decimal digits, a positive value within the timer limit, else the default. */
 export function tickMaxMs(env: Env): number {
-  const n = Number(env.TTE_TICK_MAX_MS);
-  return Number.isInteger(n) && n > 0 ? n : TICK_MAX_MS;
+  const raw = env.TTE_TICK_MAX_MS;
+  if (raw === undefined || !/^\d+$/.test(raw)) return TICK_MAX_MS;
+  const n = Number(raw);
+  return n > 0 && n <= TIMER_MAX_MS ? n : TICK_MAX_MS;
 }
 
 const logFb = (d: Deps, e: Omit<FallbackEntry, 'ts'>): void => { try { d.fallback?.(e); } catch { /* logging must never break the gate */ } };
@@ -438,7 +443,15 @@ export function emitSloBreaches(d: Deps): void {
     const file = notifyFile(d.env);
     if (!file) return;
     let findings: SloFindingLite[] = [];
-    try { findings = (JSON.parse(readFileSync(join(d.dir, 'slo-status.json'), 'utf8')) as { findings?: SloFindingLite[] }).findings ?? []; } catch { /* no file: nothing */ }
+    const sloFile = join(d.dir, 'slo-status.json');
+    if (existsSync(sloFile)) {
+      // Unreadable, unparsable or shapeless: keep sloKeys as is, so the next readable tick does not re-append the same lines.
+      try {
+        const parsed = JSON.parse(readFileSync(sloFile, 'utf8')) as { findings?: unknown } | null;
+        if (parsed === null || !Array.isArray(parsed.findings)) return;
+        findings = parsed.findings as SloFindingLite[];
+      } catch { return; }
+    }
     const s = readStored(d.dir);
     const { lines, keys } = sloBreachLines(d.now(), findings, s.sloKeys ?? []);
     if (lines.length > 0) {

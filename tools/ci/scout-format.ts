@@ -6,12 +6,12 @@
  * A bullet whose first word is a field key (`- files: a.ts`) is a field line, never a slug.
  */
 
-export const FIELD_KEYS = ['files', 'goal', 'test', 'acceptance', 'sim', 'size', 'blocked-by', 'pool'] as const;
+export const FIELD_KEYS = ['files', 'goal', 'test', 'acceptance', 'sim', 'size', 'blocked-by', 'priority', 'pool'] as const;
 const FIELD_SET: ReadonlySet<string> = new Set(FIELD_KEYS);
 
 export const HEADING_RE = /^##\s+`?([a-z0-9][a-z0-9-]*)`?\s*$/;
 const BULLET_RE = /^[-*]\s+`?([a-z0-9][a-z0-9-]*)`?/;
-export const FIELD_LINE_RE = /^\s*[-*]?\s*(files|goal|test|acceptance|sim|size|blocked-by):\s*(.*)$/;
+export const FIELD_LINE_RE = /^\s*[-*]?\s*(files|goal|test|acceptance|sim|size|blocked-by|priority):\s*(.*)$/;
 
 export interface ScoutBrief {
   slug: string;

@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { waitForArena } from './support/wait';
 
-// Fixed-tick captures for the real-time bursts a SwiftShader frame (about 500 ms) outlasts (ideas/brainstorm/headless-screenshot-followups.md):
+// Fixed-tick captures for the real-time bursts a SwiftShader frame (about 500 ms) outlasts (ideas/done/headless-screenshot-followups.md):
 // the ROUND/FIGHT banner, a super cut-in and the mirror-foe cue, on each element's floor. manual=1 holds the sim, so every shot is an
 // exact tick. Shots go to .scratch/headless-shots/ (or $SHOT_DIR); long gate (visual, about 5 s per case, no @smoke).
 const SUPER = 1 << 13;
@@ -135,6 +135,7 @@ test('fixed-tick shot of the hit-stop hold', async ({ page }, info) => {
 });
 
 test('fixed-tick shots of the camera shake, on and off', async ({ page }, info) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
   await landHit(page);
   expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(true);
   // Shake on: the draw offsets the scroll by a nonzero amount on at least one of the first frames.

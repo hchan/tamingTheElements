@@ -14,6 +14,7 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { Readable } from 'node:stream';
+import { sleep } from '../sleep';
 import { JOB_ID_RE } from './pc-job';
 import { launchWithRetry, type Ran } from './ssh-retry';
 
@@ -62,9 +63,10 @@ const ctlCmd = (sub: string, ...args: (string | number)[]): string[] => ['bash',
 
 /** Hard bound on one upload over ssh (owner 2026-12-01: a hung transfer held the PC gate tick lock for hours). Env override for tests. */
 export const UPLOAD_TIMEOUT_MS = 5 * 60_000;
-const uploadTimeoutMs = (): number => {
-  const v = Number(process.env['TTE_PC_UPLOAD_TIMEOUT_MS']);
-  return Number.isFinite(v) && v > 0 ? v : UPLOAD_TIMEOUT_MS;
+export const uploadTimeoutMs = (): number => {
+  const raw = process.env['TTE_PC_UPLOAD_TIMEOUT_MS'];
+  const v = raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : 0;
+  return v > 0 ? v : UPLOAD_TIMEOUT_MS;
 };
 
 /** `timeoutMs`: past it the ssh child is SIGKILLed and the result is EXIT.ssh with `timedOut` set (callers never hang). */
@@ -253,7 +255,6 @@ export function exitCodeOf(s: JobStatus): number {
   return s.rc;
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
 
 /** Stream the job's log to `out` (default stdout), reconnecting from the byte offset after ssh drops; resolves with the final status. */
 export async function follow(r: Remote, id: string, out: Sink = process.stdout, opts: FollowOpts = {}): Promise<JobStatus> {

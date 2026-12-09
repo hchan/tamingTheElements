@@ -118,5 +118,7 @@ export const ENGLISH_QUOTES: QuoteTable = EN;
 
 /** Text for an id in a locale, falling back to English, then to ''. */
 export function quoteText(id: string, locale: string = DEFAULT_LOCALE): string {
-  return QUOTE_LOCALES[locale]?.[id] ?? EN[id] ?? '';
+  const table = Object.hasOwn(QUOTE_LOCALES, locale) ? QUOTE_LOCALES[locale] : undefined;
+  if (table && Object.hasOwn(table, id)) return table[id] ?? '';
+  return Object.hasOwn(EN, id) ? (EN[id] ?? '') : '';
 }

@@ -24,7 +24,7 @@ export interface ProbeArgs {
   p1: string; p1Races: string[]; p2Races: string[]; seeds: number; level: number; trace: boolean; p1Level: number;
 }
 export type ProbeArgsResult = { ok: true; args: ProbeArgs } | { ok: false; error: string };
-export const PROBE_USAGE = 'usage: pnpm ai:wallpin [--p1 idle|scripted:<level>] [--p1races a,b] [--p2races a,b] [--seeds N>=1] [--level 1..5] [--trace]';
+const PROBE_USAGE = 'usage: pnpm ai:wallpin [--p1 idle|scripted:<level>] [--p1races a,b] [--p2races a,b] [--seeds N>=1] [--level 1..5] [--trace]';
 // Digit-only integer in [min, max]; '', 'abc', '-1', '1e2', '0x2' and '1.5' are all rejected.
 const digits = (flag: string, raw: string, min: number, max: number): number | string => {
   if (!/^[0-9]+$/.test(raw)) return `--${flag} must be a whole number (digits only), got '${raw}'`;
