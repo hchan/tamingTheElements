@@ -66,7 +66,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
 
 - **Metrics** (`tools/ci/always5-metrics.ts`, `pnpm always5:metrics [sample|report]`): appends `{t, load1, worktrees, mainRed}` to
   `<git common dir>/tte-gate/always5-metrics.jsonl`; `report` prints median and p95 load and red minutes. Writes only under `tte-gate/`.
-- **Mac load caps** (`tools/ci/cpu-slot.ts`, `gate-cache.ts`, `check-builder.ts`): heavy checks take one of `TTE_CPU_SLOTS` (default 2) locks
+- **Mac load caps** (`tools/ci/cpu-slot.ts`, `gate-cache.ts`, `check-builder.ts`): heavy checks take one of `TTE_CPU_SLOTS` (default 2, or 3 when the env is unset and load1 < 20) locks
   and wait while load is above the cap (wait timeout exit 75); `pnpm check:builder` is the builder-only targeted check (vitest related,
   `tsc -b`, eslint of changed files); risky paths get the same cheap check (the nightly `gate:commit` is the full check). `gate:fast` and `check:builder` skip on a stamp for an
   unchanged tree.
