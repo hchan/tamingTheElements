@@ -119,6 +119,27 @@ describe('RelayHttp.post', () => {
   });
 });
 
+describe('RelayHttp.post retry sanitising', () => {
+  it.each(['-5', '12abc', '', '1.5', ' 7'])('ignores Retry-After header %j', async (h) => {
+    const { http } = setup([res(500, {}, { 'Retry-After': h })]);
+    expect(await http.post('/p', {})).toEqual(fail({ kind: 'server', code: 0, retryAfterSec: 0, status: 500 }));
+  });
+  it.each([-3, 2.5])('ignores body retryAfterSec %j', async (v) => {
+    const { http } = setup([res(500, { retryAfterSec: v })]);
+    expect(await http.post('/p', {})).toEqual(fail({ kind: 'server', code: 0, retryAfterSec: 0, status: 500 }));
+  });
+  it('falls back to a valid header when the body value is invalid', async () => {
+    const { http } = setup([res(500, { retryAfterSec: -3 }, { 'Retry-After': '9' })]);
+    expect(await http.post('/p', {})).toEqual(fail({ kind: 'server', code: 0, retryAfterSec: 9, status: 500 }));
+  });
+  it('caps a huge resting wait at one day', async () => {
+    const { http } = setup([res(503, { code: RESTING_CODE, retryAfterSec: 1e9 })]);
+    await http.post('/p', {});
+    expect(http.restingLeftSec()).toBeLessThanOrEqual(86_400);
+    expect(http.restingLeftSec()).toBeGreaterThan(0);
+  });
+});
+
 describe('RelayHttp.rest', () => {
   it('defaults to one hour with no retry time', () => {
     const { http } = setup([]);

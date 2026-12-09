@@ -14,7 +14,14 @@ export const SESSION_SKEW_MS = 60_000;
 export const NET: OnlineFailure = { kind: 'network' };
 export const fail = (failure: OnlineFailure): { ok: false; failure: OnlineFailure } => ({ ok: false, failure });
 export const ok = <T>(value: T): { ok: true; value: T } => ({ ok: true, value });
+/** [choice] Longest resting window honoured, one day (online-quick-model.ts MAX_REST_MS is the same value in ms). */
+export const MAX_REST_SEC = 86_400;
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+/** Body value if a non-negative integer, else the header if plain digits, else 0. */
+const retryAfter = (body: unknown, header: string | null): number => {
+  if (typeof body === 'number' && Number.isInteger(body) && body > 0) return body;
+  return header !== null && /^\d+$/.test(header) ? Number.parseInt(header, 10) : 0;
+};
 const rec = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {});
 
 export function hello(simVersion: number, resume: number): string {
@@ -50,6 +57,7 @@ export class RelayHttp {
   }
 
   rest(retryAfterSec: number): OnlineFailure {
+    retryAfterSec = Math.min(Math.max(0, retryAfterSec), MAX_REST_SEC);
     this.restUntil = this.d.now() + restingSec({ retryAfterSec }) * 1000;
     return { kind: 'resting', retryAfterSec };
   }
@@ -71,7 +79,7 @@ export class RelayHttp {
     } catch {
       // Body missing or not JSON: callers validate the fields they need.
     }
-    const retry = num(json['retryAfterSec']) || Number.parseInt(res.headers.get('Retry-After') ?? '', 10) || 0;
+    const retry = retryAfter(json['retryAfterSec'], res.headers.get('Retry-After'));
     if (num(json['code']) === RESTING_CODE) return fail(this.rest(retry));
     if (res.status < 200 || res.status > 299) return fail({ kind: 'server', code: num(json['code']), retryAfterSec: retry, status: res.status });
     return ok(json);
