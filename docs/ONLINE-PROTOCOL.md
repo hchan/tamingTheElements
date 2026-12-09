@@ -287,7 +287,7 @@ Each input is a 4-byte u32 (section 4), so `batchEvery = 3` still fits 64 inputs
 7. **Ticket in the query string.** Visible in access logs; mitigated by 60 s single use. A first-message auth would remove it if the backend allowed it before the connection is billed.
 8. **Server-side hash/result checks** need the server to hold per-match state across invocations (a store). The backend may offer only a small key-value store; check the cost per match.
 9. **Kill switch scope.** `resting` stops new sessions immediately; whether in-progress matches are allowed to finish is a policy choice (above: after the match or 60 s).
-10. **Region and CORS.** Cross-origin HTTPS from the Pages origin and the itch.io origin; both origins must be allowed, and the itch build needs the same base URL baked in.
+10. **Region and CORS.** Cross-origin HTTPS from the GitHub Pages origin only; that origin must be allowed, and the build needs the base URL baked in.
 11. **WebRTC removal.** Done: WebRTC is removed and the `Transport` seam (`send`/`receive`) has one adapter, `WebSocketTransport`, which wraps and unwraps the
     `0x40` frame (adding and checking `seq`); the control side (`SETUP`) carries the setup handshake; rematch has its own frames (4c).
 

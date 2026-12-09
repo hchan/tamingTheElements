@@ -1,12 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { main, pcOnlyFallbackRed } from '../../tools/ci/cpu-slot';
 import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
 import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
+import { scratchRoot } from './helpers/scratch-root';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'cpu-slot-pconly-')); vi.spyOn(cancelMod, 'makeCancelProbe').mockReturnValue(() => undefined); });

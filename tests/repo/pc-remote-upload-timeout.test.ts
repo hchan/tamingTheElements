@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PcError, submit } from '../../tools/ci/pc-remote';
+import { PcError, submit, UPLOAD_TIMEOUT_MS, uploadTimeoutMs } from '../../tools/ci/pc-remote';
 
 let root: string;
 let saved: NodeJS.ProcessEnv;
@@ -34,4 +34,17 @@ describe('pc-remote upload time bound', () => {
     expect((err as PcError).message).toMatch(/timed out/);
     expect(Date.now() - t0).toBeLessThan(10_000);
   }, 20_000);
+});
+
+describe('uploadTimeoutMs env parsing', () => {
+  const withEnv = (v: string): number => {
+    process.env['TTE_PC_UPLOAD_TIMEOUT_MS'] = v;
+    return uploadTimeoutMs();
+  };
+  it.each(['1e9', '0x10', ' 500', '-1', '0', '', '5.5'])('rejects %j and falls back', (v) => {
+    expect(withEnv(v)).toBe(UPLOAD_TIMEOUT_MS);
+  });
+  it('accepts plain digits', () => {
+    expect(withEnv('500')).toBe(500);
+  });
 });

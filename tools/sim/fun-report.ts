@@ -4,6 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { parseIntFlag } from './cli-flags';
 import { type FunSummary, summarizeFun } from './fun-metrics';
 import { FULL_RACES, RACES, RELEASED_RACES, type Ruleset, parseRuleOptions, runPairing } from './run-match';
 
@@ -143,8 +144,11 @@ export function main(argv: readonly string[]): number {
       },
     });
     const rules = parseRuleOptions(values.ruleset ?? 'arcade', values['team-size'], values['ai-level']);
+    const seeds = parseIntFlag('seeds', values.seeds, 2, 1, 10000);
+    const seed = parseIntFlag('seed', values.seed, 1, 0, 0x7fffffff);
+    const level = parseIntFlag('level', values.level, 1, 1, 1000);
     const report = funReport({
-      ...rules, seeds: Number(values.seeds ?? 2), seed: Number(values.seed ?? 1), level: Number(values.level ?? 1), all: values.all === true,
+      ...rules, seeds, seed, level, all: values.all === true,
       ...(values.roster === undefined ? {} : { roster: parseRoster(values.roster) }),
     });
     mkdirSync('out', { recursive: true });

@@ -5,9 +5,9 @@ import {
 } from './locomotion';
 import { ACTIONS } from '../assets/sheet-spec';
 import { frameIndex } from '../assets/sheet-frames';
-import { STRIDE_PX, resetPose, type Pose } from './pose-math';
+import { STRIDE_PX, type Pose } from './pose-math';
+import { freshPose as fresh } from './pose-math-kit';
 
-const fresh = (): Pose => resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
 const WINGS = { wings: true, legs: false };
 const LEGS = { wings: false, legs: true };
 

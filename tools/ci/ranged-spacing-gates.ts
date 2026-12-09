@@ -3,7 +3,7 @@
 // Plays tools/sim/range-probe.ts (Arcade, AI level 3, all 1v1 pairings) and exits 1 when a hero whose slot-1 ability
 // (abilities[0]) is ranged lands its ranged hits closer, at the median, than its band in tools/ci/ranged-spacing-gates.json
 // (minMedianRangedHitPx per hero). Bands are calibrated to today's AI; raise them as the spacing work lands
-// (ideas/in-progress/ranged-heroes-fight-at-melee-range.md). Read-only: it never touches src/core.
+// (ideas/done/ranged-heroes-fight-at-melee-range.md). Read-only: it never touches src/core.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,6 +11,7 @@ import { parseArgs } from 'node:util';
 import { CHARACTERS } from '../../src/core/data/characters';
 import { ABILITY_DEFS } from '../../src/core/sim/systems/projectile';
 import { PROBE_RACES, type RaceRange, pct, probe } from '../sim/range-probe';
+import { parseIntFlag } from '../sim/cli-flags';
 
 export interface RangedSpacingConfig {
   /** Ranged hits a hero needs before its median counts (fewer fails: the measurement is too thin). */
@@ -52,7 +53,7 @@ export function judgeRangedSpacing(rows: readonly RangedMedian[], config: Ranged
 export function main(argv: readonly string[]): number {
   try {
     const { values } = parseArgs({ args: [...argv], options: { seeds: { type: 'string' }, seed: { type: 'string' }, out: { type: 'string' }, 'no-fail': { type: 'boolean' } } });
-    const rows = rangedMedians(probe(Number(values.seeds ?? 4), Number(values.seed ?? 1), 3));
+    const rows = rangedMedians(probe(parseIntFlag('seeds', values.seeds, 4, 1, 10000), parseIntFlag('seed', values.seed, 1, 0, 2147483647), 3));
     const fails = judgeRangedSpacing(rows);
     console.log(rows.map((r) => `${r.race.padEnd(15)} ${String(r.hits).padStart(5)} hits, median ${String(r.medianPx)} px`).join('\n'));
     console.log(fails.length === 0 ? `Ranged spacing gates: ok (${String(rows.length)} heroes)` : `Ranged spacing gates FAILED:\n${fails.map((f) => `  ${f}`).join('\n')}`);

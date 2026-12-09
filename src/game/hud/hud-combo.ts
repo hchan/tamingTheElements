@@ -12,6 +12,7 @@ import { hudOnPage, hudToDom, comboKey, comboRightX } from './hud-math';
 import type { HudNumbers } from './hud-numbers';
 import { benchChipCeil, coveredBy, comboProbeEntry, textBox } from './hud-combo-probe';
 import { chipSize, tagPill } from './slim-hud';
+import { HUD_LABEL, HUD_TEXT } from './hud-depths';
 
 /** Combo counter anchor under each side's bars (logical px). */
 const COMBO_Y = 110;
@@ -20,6 +21,29 @@ const TEAMS = [0, 1] as const;
 
 interface ComboTrace { headX: number; headY: number; ax: number; ay: number; s: number; baseX: number; baseY: number; fresh: boolean }
 const newTrace = (): ComboTrace => ({ headX: 0, headY: 0, ax: 0, ay: 0, s: 1, baseX: 0, baseY: 0, fresh: false });
+
+/** X of a counter's fixed band slot: the left margin for team 0, the right edge (left of the pause button) for team 1. */
+export const comboBandX = (team: 0 | 1, pauseLeft: number | undefined): number => (team === 0 ? COMBO_MARGIN : comboRightX(HUD_WIDTH, COMBO_MARGIN, pauseLeft));
+
+/** The team-0 counter's rect as an obstacle for team 1 (centred on `targetX`, bottom at `targetY`); fills and returns `into`. */
+export const peerComboRect = (targetX: number, targetY: number, w: number, h: number, into: NumberLane): HudRect => {
+  into.x = targetX - w / 2;
+  into.y = targetY - h;
+  into.w = w;
+  into.h = h;
+  return into;
+};
+
+const fillTrace = (tr: ComboTrace, headX: number, headY: number, c: { ax: number; ay: number }, s: number, baseY: number, fresh: boolean): void => {
+  tr.headX = headX;
+  tr.headY = headY;
+  tr.ax = c.ax;
+  tr.ay = c.ay;
+  tr.s = s;
+  tr.baseX = headX;
+  tr.baseY = baseY;
+  tr.fresh = fresh;
+};
 
 /** What the combo counters read from the scene (all shared by reference; the module never imports the scene). */
 export interface HudComboDeps {
@@ -91,14 +115,12 @@ export class HudCombo {
     const mode = comboMode(c.anchored && !!from);
     if (mode !== this.modes[team]) {
       this.modes[team] = mode;
-      if (mode === 'anchored') t.setOrigin(0.5, 1).setAlign('center').setDepth(101);
-      else t.setOrigin(team === 0 ? 0 : 1, 0).setAlign(team === 0 ? 'left' : 'right').setDepth(102);
+      if (mode === 'anchored') t.setOrigin(0.5, 1).setAlign('center').setDepth(HUD_TEXT);
+      else t.setOrigin(team === 0 ? 0 : 1, 0).setAlign(team === 0 ? 'left' : 'right').setDepth(HUD_LABEL);
     }
     if (mode === 'band' || !from) {
       this.wasAnchored[team] = false;
-      t.setPosition(team === 0 ? COMBO_MARGIN : comboRightX(HUD_WIDTH, COMBO_MARGIN, this.pauseLeft()), COMBO_Y);
-      t.setScale(comboScale(c, reduced)).setAlpha(comboAlpha(c)).setVisible(true);
-      t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
+      this.placeBand(t, team, c, 1, reduced);
       return;
     }
     const s = frame.w / from.w;
@@ -113,17 +135,33 @@ export class HudCombo {
     obs.push(lane);
     if (team === 1 && this.modes[0] === 'anchored' && model.combos[0].hits > 0) {
       const o = this.placeOuts[0];
-      const w0 = this.texts[0]?.width ?? 0;
-      const h0 = this.texts[0]?.height ?? 0;
-      const sp = this.spots[0];
-      sp.x = o.targetX - w0 / 2;
-      sp.y = o.targetY - h0;
-      sp.w = w0;
-      sp.h = h0;
-      obs.push(sp);
+      obs.push(peerComboRect(o.targetX, o.targetY, this.texts[0]?.width ?? 0, this.texts[0]?.height ?? 0, this.spots[0]));
     }
     if (hudAvoid) for (const list of hudAvoid) for (const r of list) obs.push(r);
     const fresh = this.serials[team] !== c.serial || !this.wasAnchored[team];
+    const out = placeCombo(this.placeStates[team], this.fillPlaceIn(headX, b0, t, frame, obs, fresh, reduced), lane, this.placeOuts[team]);
+    this.serials[team] = c.serial;
+    this.wasAnchored[team] = true;
+    fillTrace(this.trace[team], headX, headY, c, s, b0, fresh);
+    if (out.stuck && hudAvoid && coveredBy(hudAvoid, out.x, out.y, t.width, t.height)) {
+      // Stuck under a tutorial lesson card: take the band slot (clear of the card) at full strength instead of a faint, overlapped counter.
+      this.stuckMixes[team] = 0;
+      this.modes[team] = 'band';
+      t.setOrigin(team === 0 ? 0 : 1, 0).setAlign(team === 0 ? 'left' : 'right').setDepth(HUD_LABEL);
+      this.placeBand(t, team, c, dim, reduced);
+      return;
+    }
+    const mix = (this.stuckMixes[team] = stuckMix(this.stuckMixes[team], out.stuck, this.flags.frameMs, reduced));
+    const alpha = comboAlpha(c) * dim;
+    t.setPosition(out.x, out.y)
+      .setScale(Math.min(comboScale(c, reduced), out.popMax))
+      .setAlpha(stuckAlpha(alpha, mix))
+      .setVisible(true);
+    t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
+  }
+
+  /** Fill the shared placement input for one counter (reused every frame). */
+  private fillPlaceIn(headX: number, b0: number, t: Phaser.GameObjects.Text, frame: HudRect, obs: HudRect[], fresh: boolean, reduced: boolean): PlaceInput {
     const inp = this.placeIn;
     inp.headX = headX;
     inp.b0 = b0;
@@ -136,36 +174,13 @@ export class HudCombo {
     inp.fresh = fresh;
     inp.reduced = reduced;
     inp.dtMs = this.flags.frameMs;
-    const out = placeCombo(this.placeStates[team], inp, lane, this.placeOuts[team]);
-    this.serials[team] = c.serial;
-    this.wasAnchored[team] = true;
-    const tr = this.trace[team];
-    {
-      tr.headX = headX;
-      tr.headY = headY;
-      tr.ax = c.ax;
-      tr.ay = c.ay;
-      tr.s = s;
-      tr.baseX = headX;
-      tr.baseY = b0;
-      tr.fresh = fresh;
-    }
-    if (out.stuck && hudAvoid && coveredBy(hudAvoid, out.x, out.y, t.width, t.height)) {
-      // Stuck under a tutorial lesson card: take the band slot (clear of the card) at full strength instead of a faint, overlapped counter.
-      this.stuckMixes[team] = 0;
-      this.modes[team] = 'band';
-      t.setOrigin(team === 0 ? 0 : 1, 0).setAlign(team === 0 ? 'left' : 'right').setDepth(102);
-      t.setPosition(team === 0 ? COMBO_MARGIN : comboRightX(HUD_WIDTH, COMBO_MARGIN, this.pauseLeft()), COMBO_Y);
-      t.setScale(comboScale(c, reduced)).setAlpha(comboAlpha(c) * dim).setVisible(true);
-      t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
-      return;
-    }
-    const mix = (this.stuckMixes[team] = stuckMix(this.stuckMixes[team], out.stuck, this.flags.frameMs, reduced));
-    const alpha = comboAlpha(c) * dim;
-    t.setPosition(out.x, out.y)
-      .setScale(Math.min(comboScale(c, reduced), out.popMax))
-      .setAlpha(stuckAlpha(alpha, mix))
-      .setVisible(true);
+    return inp;
+  }
+
+  /** Put a counter in its fixed band slot under the bars (position, scale, alpha times `dim`, cut fade). */
+  private placeBand(t: Phaser.GameObjects.Text, team: 0 | 1, c: ArcadeHudModel['combos'][0 | 1], dim: number, reduced: boolean): void {
+    t.setPosition(comboBandX(team, this.pauseLeft()), COMBO_Y);
+    t.setScale(comboScale(c, reduced)).setAlpha(comboAlpha(c) * dim).setVisible(true);
     t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
   }
 
