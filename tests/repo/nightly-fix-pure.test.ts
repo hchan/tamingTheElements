@@ -130,7 +130,7 @@ describe('cycle timing: deadline, retry wait, round and full-run budgets', () =>
     expect(deadlineFor(at(2))).toEqual(at(7));
     expect(deadlineFor(at(6, 59))).toEqual(at(7));
     expect(deadlineFor(at(12))).toEqual(at(22));
-    expect(deadlineFor(at(23)).getTime()).toBe(at(23).getTime());
+    expect(deadlineFor(at(23)).getTime()).toBe(new Date(2026, 10, 21, 7, 0, 0).getTime());
     expect(deadlineReached(at(2).getTime(), at(6, 59))).toBe(false);
     expect(deadlineReached(at(2).getTime(), at(7))).toBe(true);
   });

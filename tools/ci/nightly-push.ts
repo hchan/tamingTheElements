@@ -48,7 +48,7 @@ export interface PushDeps {
 /** Start the Pages build (ci.yml `workflow_dispatch`) after a successful push; only a push that moved origin/main gets here. */
 export const DISPATCH_PAGES_ARGS: readonly string[] = ['workflow', 'run', 'ci.yml', '--ref', 'main'];
 
-import { lastPushableRun, nightVerdict, secondChancePick, type NightVerdict } from './nightly-push-history';
+import { lastPushableRun, nightVerdict, secondChancePick, tonightNotRun, type NightVerdict } from './nightly-push-history';
 // Moved to nightly-push-history.ts (T8 A); re-exported so importers (nightly-e2e.ts, nightly-push-dry.ts, tests) keep their path.
 export { carriedOverRed, lastCleanRun, lastPushableRun, nightVerdict, readImportsFrom, secondChancePick, tonightNotRun, unrelatedRed } from './nightly-push-history';
 export type { NightVerdict, SecondChanceKind, SecondChancePick } from './nightly-push-history';
@@ -306,7 +306,7 @@ export const pushOutcomeOk = (o: PushOutcome): boolean => o.kind === 'pushed' ||
 export const pushOutcomeBlocker = (o: PushOutcome): string => (o.kind === 'push-failed' ? `git push failed (not forced)${o.reason.replace(/^git push failed \(not forced\)/, '')}` : `${o.kind}: ${o.reason}`);
 
 /** Check the preconditions (sha-based, `d.repo` is only used for refs) and push the tested commit when none blocks. Writes the push status; returns 0. */
-export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number, secondChance = false): number {
+export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number, secondChance = false, reasonNote = ''): number {
   let st = st0;
   const git = (...a: string[]): { code: number; stdout: string } => d.run('git', a, d.repo, d.env);
   let verdict = nightVerdict(st);
@@ -321,7 +321,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   const pcNote = (): PcGateNote => (pcGate ??= pcGateNote(d.statusDir, tested || st.sha, mac, (a, b) => git('merge-base', '--is-ancestor', a, b).code === 0, d.now()));
   const tailOf = (r: { stdout: string; stderr: string }): string[] => `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() !== '').slice(-GATE_TAIL_LINES);
   const finish = (pushed: boolean, blockers: string[]): number => {
-    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), ...(gateNote ? { gateNote } : {}), ...(readSource ? { readSource } : {}), finishedAt: d.now().toISOString() };
+    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushed && reasonNote ? `pushed; ${reasonNote}` : pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), ...(gateNote ? { gateNote } : {}), ...(readSource ? { readSource } : {}), finishedAt: d.now().toISOString() };
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
     appendPushRun(d.statusDir, s);
@@ -489,8 +489,9 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
     return true;
   }
   if (pick.kind === 'last-green' && run) {
-    d.out(`push second chance: last green full run ${run.sha.slice(0, 7)}\n`);
-    pushCleanNight(d, run, startMs, true);
+    const notRun = tonightNotRun(lines, tonightSha);
+    d.out(`push second chance: ${notRun ? `tonight's full run at ${tonightSha.slice(0, 7)} did not run; ` : ''}last green full run ${run.sha.slice(0, 7)}\n`);
+    pushCleanNight(d, run, startMs, true, notRun ? `tonight's full run at ${tonightSha.slice(0, 7)} did not run; pushed last green ${run.sha.slice(0, 7)}` : '');
     return true;
   }
   if (pick.kind === 'carried' && run) {
