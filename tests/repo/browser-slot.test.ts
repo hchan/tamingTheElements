@@ -132,6 +132,19 @@ describe('browser-slot', () => {
     expect(portHolders(1, () => '')).toMatch(/holder unknown/);
   });
 
+  it('a malformed E2E_PORT exits 2 before taking any lock', async () => {
+    for (const bad of ['abc', '7946x', '0x1F00', '70000']) {
+      const r = spawnSync(process.execPath, [...SLOT_CMD, '--', process.execPath, '-e', '0'], {
+        env: baseEnv({ E2E_PORT: bad }),
+        encoding: 'utf8',
+      });
+      expect(r.status, bad).toBe(2);
+      expect(r.stderr, bad).toMatch(/E2E_PORT must be plain digits/);
+      expect(existsSync(join(root, 'tte-locks')), bad).toBe(false);
+      expect(existsSync(join(root, 'tte-e2e.lock')), bad).toBe(false);
+    }
+  });
+
   it('an explicit busy E2E_PORT fails early with exit 2 naming the port and releases locks', async () => {
     const srv = createServer();
     const port = await new Promise<number>((res) => srv.listen(0, '127.0.0.1', () => { res((srv.address() as { port: number }).port); }));
