@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { redsAreUnrelated } from './nightly-red-unrelated';
-import { validateStatus, type NightlyStatus } from './nightly-status';
+import { tierOf, validateStatus, type NightlyStatus } from './nightly-status';
 
 /** Structural subset of PushDeps: just what the git probes need. */
 export interface HistoryGit {
@@ -18,8 +18,9 @@ export interface HistoryGit {
 
 export type NightVerdict = 'green' | 'known-red' | 'new-red' | 'not-run';
 
-/** What the collected full run says: pass, red with every failure known-red, red with a new failure, or nothing learned. */
+/** What the collected full run says: pass, red with every failure known-red, red with a new failure, or nothing learned. A rest-tier run is not the full run, so it learns nothing (not-run). */
 export function nightVerdict(s: NightlyStatus | undefined): NightVerdict {
+  if (s && tierOf(s) === 'rest') return 'not-run';
   if (s?.state === 'pass') return 'green';
   if (s?.state === 'red') return s.unrecorded.length === 0 ? 'known-red' : 'new-red';
   return 'not-run';
