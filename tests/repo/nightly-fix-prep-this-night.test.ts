@@ -15,6 +15,8 @@ const write = (s: NightlyStatus): void => {
   mkdirSync(join(dir, 'gate'), { recursive: true });
   writeFileSync(join(dir, 'gate', 'nightly-status.json'), JSON.stringify(s));
 };
+// The harness temp dir lives under the checkout, so the output can echo the checkout path (e.g. a worktree named *stale*): match on the output without it.
+const outside = (): string => out.split(process.cwd()).join('<repo>');
 const prep = (): void => { fix(deps({ clock: JOB }), true, { notBefore: JOB.toISOString(), startMs: JOB.getTime() }); };
 
 describe('nightly-fix prep: same this-night freshness as the clean-push path', () => {
@@ -24,7 +26,7 @@ describe('nightly-fix prep: same this-night freshness as the clean-push path', (
     expect(statusIsThisNights(s, JOB.getTime(), JOB)).toBe(true);
     write(s);
     prep();
-    expect(out).not.toContain('stale');
+    expect(outside()).not.toContain('stale');
     expect(out).toContain('dry run');
   });
   it("yesterday's status is stale in both paths", () => {
