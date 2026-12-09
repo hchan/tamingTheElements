@@ -15,6 +15,15 @@ describe('live browser match helpers', () => {
     expect(mirrored('The opponent won', 'You won')).toBe(true);
     expect(mirrored('You won', 'You won')).toBe(false);
     expect(mirrored('The opponent won', 'The opponent won')).toBe(false);
+    expect(mirrored('The match was a draw.', 'The match was a draw.')).toBe(true);
+    expect(mirrored('You won the match!', 'Your opponent won the match.')).toBe(true);
+    expect(mirrored('Your opponent won the match.', 'You won the match!')).toBe(true);
+    // a page that never reached an end line is not a mirrored pair
+    expect(mirrored('', 'You won the match!')).toBe(false);
+    expect(mirrored('Waiting for opponent', 'You won the match!')).toBe(false);
+    expect(mirrored('You won the match!', '')).toBe(false);
+    expect(mirrored('', '')).toBe(false);
+    expect(mirrored('', 'The match was a draw.')).toBe(false);
   });
 
   it('parses --runs, defaulting to 1 and ignoring other flags', () => {
