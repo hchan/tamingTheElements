@@ -267,7 +267,7 @@ describe('nightly-fix command (fake runner)', () => {
   });
   it('skips a status that this run did not collect', () => {
     writeRed();
-    expect(fix(deps(), false, { notBefore: new Date(2026, 10, 20, 7, 0, 0).toISOString() })).toBe(0);
+    expect(fix(deps(), false, { notBefore: new Date(2026, 10, 21, 2, 0, 0).toISOString() })).toBe(0);
     expect(out).toContain('not collected by this run');
     expect(calls).toEqual([]);
   });
