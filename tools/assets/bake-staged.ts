@@ -10,10 +10,11 @@ export interface BakeStagedArgs {
   check: boolean;
 }
 
-/** Parses the CLI args (after node and the script); null unless exactly two non-flag args. */
+/** Parses the CLI args (after node and the script); null unless exactly two positionals and at most one --check (any other flag is rejected). */
 export function parseBakeStagedArgs(argv: readonly string[]): BakeStagedArgs | null {
-  const args = argv.filter((a) => !a.startsWith('--'));
-  if (args.length !== 2) return null;
+  if (argv.some((a) => a.startsWith('-') && a !== '--check')) return null;
+  const args = argv.filter((a) => a !== '--check');
+  if (args.length !== 2 || argv.length - args.length > 1) return null;
   return { rigsDir: resolve(args[0] ?? ''), sheetsDir: resolve(args[1] ?? ''), check: argv.includes('--check') };
 }
 
