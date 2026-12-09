@@ -2,15 +2,17 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { useHookScript } from './helpers/hook-root';
 import { QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
 
-const hook = resolve(import.meta.dirname, '../../.claude/hooks/stop-agent-pool.sh');
 const dirs: string[] = [];
+const hook = useHookScript();
+const realHook = resolve(import.meta.dirname, '../../.claude/hooks/stop-agent-pool.sh');
 
 function run(root: string, input: string, env: Record<string, string> = { TTE_AGENT_POOL: '1' }): number {
-  const r = spawnSync('bash', [hook], {
+  const r = spawnSync('bash', [hook()], {
     input,
-    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_HOOK_DEADLINE_S: '30', TTE_POOL_FAKE_FREE_GB: '500', TTE_SLO_DIR: join(root, 'no-slo'), TTE_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-claim-locks'), ...env },
+    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_HOOK_DEADLINE_S: '3600', TTE_POOL_FAKE_FREE_GB: '500', TTE_SLO_DIR: join(root, 'no-slo'), TTE_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-claim-locks'), ...env },
     encoding: 'utf8',
   });
   return r.status ?? -1;
@@ -19,9 +21,9 @@ function run(root: string, input: string, env: Record<string, string> = { TTE_AG
 const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 
 function runFull(root: string, input: string, env: Record<string, string> = {}): { status: number; stderr: string } {
-  const r = spawnSync('bash', [hook], {
+  const r = spawnSync('bash', [hook()], {
     input,
-    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '7', TTE_POOL_HOOK_DEADLINE_S: '30', TTE_POOL_FAKE_FREE_GB: '500', TTE_SLO_DIR: join(root, 'no-slo'), TTE_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-claim-locks'), TTE_CPU_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-cpu-locks'), ...env },
+    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '7', TTE_POOL_HOOK_DEADLINE_S: '3600', TTE_POOL_FAKE_FREE_GB: '500', TTE_SLO_DIR: join(root, 'no-slo'), TTE_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-claim-locks'), TTE_CPU_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-cpu-locks'), ...env },
     encoding: 'utf8',
   });
   return { status: r.status ?? -1, stderr: r.stderr };
@@ -418,7 +420,7 @@ describe('stop-agent-pool hook', () => {
     expect(r.stderr).not.toContain('GB free');
   });
   it('keeps the default hook deadline at 7 s', () => {
-    expect(readFileSync(hook, 'utf8')).toContain('${TTE_POOL_HOOK_DEADLINE_S:-7}');
+    expect(readFileSync(realHook, 'utf8')).toContain('${TTE_POOL_HOOK_DEADLINE_S:-7}');
   });
 });
 
@@ -477,7 +479,7 @@ describe('stop-agent-pool hook: SLO gate (T5)', () => {
     dirs.push(proj);
     mkdirSync(join(proj, '.claude/hooks'), { recursive: true });
     mkdirSync(join(proj, 'node_modules/.bin'), { recursive: true });
-    copyFileSync(hook, join(proj, '.claude/hooks/stop-agent-pool.sh'));
+    copyFileSync(realHook, join(proj, '.claude/hooks/stop-agent-pool.sh'));
     writeFileSync(join(proj, 'node_modules/.bin/tsx'), '#!/bin/sh\nexec sleep 30\n', { mode: 0o755 });
     const d = join(proj, 'out', 'proj', 's1', 'tasks');
     mkdirSync(d, { recursive: true });
