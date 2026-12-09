@@ -19,4 +19,6 @@ Files: src/core sim and data, src/game/app/stun-bar-model.ts, HUD. Size L. Sim-b
 
 ## Progress (sf-stun-dizzy-bar, 2026-11-30)
 
+- DONE slice: stun bar HUD geometry (pure, not mounted)
+
 Sim brief written: `docs/design/stun-meter.md` (state fields, rules, starting numbers, files, tests). Still sim-blocked; the sim builder and HUD step follow it.
