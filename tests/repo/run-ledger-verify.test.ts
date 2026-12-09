@@ -92,12 +92,12 @@ describe('runs:verify and runs:tail', () => {
     const d = fixture();
     expect(run('tail', ['--n', '1'], d).out).toHaveLength(1);
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    for (const bad of ['0', 'x', '-2']) {
+    for (const bad of ['0', 'x', '-2', '1e1', '0x10', ' 5', '+5', '5.0', '']) {
       const r = run('tail', ['--n', bad], d);
       expect(r.code).toBe(2);
       expect(r.out).toHaveLength(0);
     }
-    expect(err).toHaveBeenCalledTimes(3);
+    expect(err).toHaveBeenCalledTimes(9);
     err.mockRestore();
   });
 
