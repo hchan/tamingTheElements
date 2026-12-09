@@ -438,7 +438,15 @@ export function emitSloBreaches(d: Deps): void {
     const file = notifyFile(d.env);
     if (!file) return;
     let findings: SloFindingLite[] = [];
-    try { findings = (JSON.parse(readFileSync(join(d.dir, 'slo-status.json'), 'utf8')) as { findings?: SloFindingLite[] }).findings ?? []; } catch { /* no file: nothing */ }
+    const sloFile = join(d.dir, 'slo-status.json');
+    if (existsSync(sloFile)) {
+      // Unreadable, unparsable or shapeless: keep sloKeys as is, so the next readable tick does not re-append the same lines.
+      try {
+        const parsed = JSON.parse(readFileSync(sloFile, 'utf8')) as { findings?: unknown } | null;
+        if (parsed === null || !Array.isArray(parsed.findings)) return;
+        findings = parsed.findings as SloFindingLite[];
+      } catch { return; }
+    }
     const s = readStored(d.dir);
     const { lines, keys } = sloBreachLines(d.now(), findings, s.sloKeys ?? []);
     if (lines.length > 0) {

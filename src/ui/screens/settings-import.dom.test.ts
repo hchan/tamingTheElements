@@ -53,6 +53,7 @@ async function pickFile(
   screen.mount(root);
   await flush();
   const input = root.querySelector<HTMLInputElement>('input[type=file]');
+  root.querySelector<HTMLElement>('.settingsTransfer button:nth-of-type(2)')?.focus();
   if (!input) throw new Error('no file input');
   Object.defineProperty(input, 'files', { value: [{ text: () => Promise.resolve(text) }], configurable: true });
   input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -65,6 +66,13 @@ describe('settings import status (DOM)', () => {
     const r = await pickFile(true, envelope());
     expect(r.imports).toHaveLength(1);
     expect(r.status).toBe('Save imported.');
+  });
+
+  it('keeps keyboard focus on the heading after the form re-renders', async () => {
+    await pickFile(true, envelope());
+    const heading = root.querySelector('h1');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(heading);
   });
 
   it('declined overwrite shows "Import cancelled." and persists nothing', async () => {
