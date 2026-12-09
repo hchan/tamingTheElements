@@ -134,7 +134,17 @@ export interface SecondChancePick {
  * green run (needs a fresh run), or nothing. Runs git probes (a fetch, merge-base, diff) only through `git`.
  */
 export function secondChancePick(lines: readonly string[], tonightSha: string, git: HistoryGit): SecondChancePick {
-  if (tonightNotRun(lines, tonightSha)) return { kind: 'not-run', sha: tonightSha };
+  if (tonightNotRun(lines, tonightSha)) {
+    // Tonight has no results, but an older green run has e2e evidence: when origin/main is its ancestor the push is a plain fast-forward.
+    // Only 'last-green' qualifies (unrelated/carried need tonight's results); anything else stays not-run.
+    const pick = pickFromRuns(lines, tonightSha, git);
+    const moves = pick.kind === 'last-green' && git.run('git', ['merge-base', '--is-ancestor', pick.sha, 'origin/main'], git.repo, git.env).code !== 0;
+    return moves ? pick : { kind: 'not-run', sha: tonightSha };
+  }
+  return pickFromRuns(lines, tonightSha, git);
+}
+
+function pickFromRuns(lines: readonly string[], tonightSha: string, git: HistoryGit): SecondChancePick {
   const newest = lastCleanRun(lines, tonightSha);
   // Prefer the newest clean run that origin/main can fast-forward to: a green sha on a side branch (forked before origin/main) is skipped.
   let last = lastPushableRun(git, lines, tonightSha) ?? newest;
