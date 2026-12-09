@@ -98,7 +98,8 @@ export class RelayHttp {
     if (!r.ok) return r;
     const value = r.value['session'];
     if (typeof value !== 'string' || value === '') return fail({ kind: 'bad-response' });
-    const ttlMs = (num(r.value['expiresIn']) || 60) * 1000;
+    const expiresIn = num(r.value['expiresIn']);
+    const ttlMs = (expiresIn > 0 ? expiresIn : 60) * 1000; // a zero or negative ttl would expire the token at once and re-mint a guest per call
     this.token = { value, until: this.d.now() + ttlMs - Math.min(SESSION_SKEW_MS, ttlMs / 2) };
     this.d.guestStore?.save(value, ttlMs);
     return ok(value);
