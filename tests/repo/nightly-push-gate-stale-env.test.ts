@@ -1,6 +1,6 @@
 /** The 02:00 push gates an older tested sha: only that gate child gets TTE_GATE_ALLOW_STALE=1 (nightly-push-gate-stale-base). Real git, fake gate/gh. */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NIGHTLY_WT_REL, pushCleanNight, type PushDeps } from '../../tools/ci/nightly-push';
@@ -23,12 +23,17 @@ describe('nightly push gate child env', () => {
     return git(clone, 'rev-parse', 'HEAD');
   };
   const gateEnvs: (string | undefined)[] = [];
+  const sloSeen: { dir: string | undefined; existed: boolean; entries: number }[] = [];
   const deps = (): PushDeps => ({
     env: env(), repo: clone, statusDir, now: () => START, out: () => undefined,
     run: (cmd, args, cwd, e) => {
       if (cmd === 'gh') return { code: 0, stdout: '', stderr: '' };
       if (cmd === 'corepack') {
-        if (args.includes('gate:commit')) gateEnvs.push(e['TTE_GATE_ALLOW_STALE']);
+        if (args.includes('gate:commit')) {
+          gateEnvs.push(e['TTE_GATE_ALLOW_STALE']);
+          const dir = e['TTE_SLO_DIR'];
+          sloSeen.push({ dir, existed: !!dir && existsSync(dir), entries: dir && existsSync(dir) ? readdirSync(dir).length : -1 });
+        }
         return { code: 0, stdout: '', stderr: '' };
       }
       try {
@@ -42,6 +47,8 @@ describe('nightly push gate child env', () => {
   const night = (sha: string) => finishStatus(pendingStatus(sha, 'raw-1', START.toISOString()), 0, { passed: 3, failed: [], flaky: [] }, [], START.toISOString(), 'PC');
 
   beforeEach(() => {
+    sloSeen.length = 0;
+    gateEnvs.length = 0;
     mkdirSync(resolve('.scratch'), { recursive: true });
     root = mkdtempSync(join(resolve('.scratch'), 'push-gate-red-'));
     origin = join(root, 'origin.git');
@@ -61,5 +68,14 @@ describe('nightly push gate child env', () => {
     pushCleanNight(deps(), night(t), START.getTime());
     expect(gateEnvs).toEqual(['1']);
     expect(env()['TTE_GATE_ALLOW_STALE']).toBeUndefined();
+  });
+
+  it('gives the gate child a fresh, existing, empty TTE_SLO_DIR (not the live shared slo-status.json) and removes it afterwards', () => {
+    const t = commit('tested2.txt');
+    pushCleanNight(deps(), night(t), START.getTime());
+    expect(sloSeen).toHaveLength(1);
+    expect(sloSeen[0]).toMatchObject({ existed: true, entries: 0 });
+    expect(existsSync(sloSeen[0]?.dir ?? '')).toBe(false);
+    expect(env()['TTE_SLO_DIR']).toBeUndefined();
   });
 });

@@ -12,6 +12,10 @@ describe('ui flags', () => {
     expect(Object.keys(on)).not.toContain('debugOverlay');
     expect(Object.keys(on)).not.toContain('showFps');
   });
+  it('gemBurstPreview is on in test builds and off in production', () => {
+    expect(parseUiFlags('?ff=gemBurstPreview', { DEV: false, MODE: 'test' }).gemBurstPreview).toBe(true);
+    expect(parseUiFlags('?ff=gemBurstPreview', { DEV: false, MODE: 'production' }).gemBurstPreview).toBe(false);
+  });
   it('honours ?ff in dev and test', () => {
     expect(parseUiFlags('?ff=arcade', { DEV: true, MODE: 'development' }).arcade).toBe(true);
     expect(parseUiFlags('?ff=arcade,play', { DEV: false, MODE: 'test' })).toEqual({
