@@ -31,6 +31,11 @@ describe('ceilSecs / TICKS_PER_SEC', () => {
     expect(ceilSecs(TICKS_PER_SEC + 1)).toBe(2);
     expect(ceilSecs(-5)).toBe(0);
   });
+  it('returns 0 for non-finite input', () => {
+    expect(ceilSecs(Number.NaN)).toBe(0);
+    expect(ceilSecs(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(ceilSecs(Number.NEGATIVE_INFINITY)).toBe(0);
+  });
   it('is derived from TICK_MS', () => {
     expect(TICKS_PER_SEC).toBe(1000 / TICK_MS);
   });
