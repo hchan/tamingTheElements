@@ -35,6 +35,12 @@
     "fire": "img/splash/plate-fire.webp",
     "water": "img/splash/plate-water.webp"
   },
+  "settings": {
+    "air": "img/splash/settings-air.webp",
+    "earth": "img/splash/settings-earth.webp",
+    "fire": "img/splash/settings-fire.webp",
+    "water": "img/splash/settings-water.webp"
+  },
   "team": {
     "air": "img/splash/team-air.webp",
     "earth": "img/splash/team-earth.webp",

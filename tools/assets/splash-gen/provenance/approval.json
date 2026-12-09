@@ -34,5 +34,9 @@
  "bd_hero_air": {"approved": "splash_hero_air_71021_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
  "bd_hero_earth": {"approved": "splash_hero_earth_71031_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
  "bd_hero_fire": {"approved": "splash_hero_fire_71002_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
- "bd_hero_water": {"approved": "splash_hero_water_71011_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true}
+ "bd_hero_water": {"approved": "splash_hero_water_71011_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_settings_air": {"approved": "splash_pause_air_72022_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_settings_earth": {"approved": "splash_pause_earth_b_72033_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_settings_fire": {"approved": "splash_pause_fire_72002_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true},
+ "bd_settings_water": {"approved": "splash_pause_water_b_72014_1536x640.png", "reviewer": "art-director", "date": "2026-12-09", "beats_shipped": true}
 }
