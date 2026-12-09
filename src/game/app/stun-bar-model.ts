@@ -1,5 +1,5 @@
 /**
- * Pure view-model of the stun (dizzy) bar under the health bar (ideas/brainstorm/sf-stun-dizzy-bar.md).
+ * Pure view-model of the stun (dizzy) bar under the health bar (ideas/done/sf-stun-dizzy-bar.md).
  * The sim has no stun meter yet, so this is written against a small reader interface; no DOM, no Phaser.
  */
 import { clamp01 } from '../views/pose-math';

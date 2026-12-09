@@ -1,6 +1,6 @@
 # Stun meter (dizzy bar): sim brief
 
-Status: brief only, no sim change yet (sim hold). Idea: `ideas/brainstorm/sf-stun-dizzy-bar.md`. The view-model already exists
+Status: brief only, no sim change yet (sim hold). Idea: `ideas/done/sf-stun-dizzy-bar.md`. The view-model already exists
 in `src/game/app/stun-bar-model.ts` and reads a `StunMeterReading`; this brief says what the sim must expose so that
 interface is filled without changing it.
 

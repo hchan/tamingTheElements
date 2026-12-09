@@ -319,7 +319,7 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 
 ## Status check 2026-12-08 (efficiency-2026-11-22, against main ebab3ff14)
 
-DONE cites a code or test file, not a commit message. Open parts are filed in [efficiency-2026-11-22-leftovers](../brainstorm/efficiency-2026-11-22-leftovers.md).
+DONE cites a code or test file, not a commit message. Open parts are filed in [efficiency-2026-11-22-leftovers](../done/efficiency-2026-11-22-leftovers.md).
 
 1. DONE: `TTE_LOST_POLLS = '3'` is set in tests/repo/e2e-route-runpc.test.ts:47 and tests/repo/e2e-route-routed.test.ts:133 (the file was since split into e2e-route-*.test.ts).
 2a. DONE: ideas/done/flake-summary-json-no-report.md is tracked with a valid status.
