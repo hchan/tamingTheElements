@@ -11,6 +11,13 @@ const WEATHER = 1 << 14;
 const SUPER = 1 << 13;
 const CASES: ReadonlyArray<readonly [string, string, number]> = [['fire', 'sindarosa', 1], ['water', 'curomo', 2], ['air', 'echo', 4], ['earth', 'rokcore', 3]];
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/floor-contrast';
+// locator.screenshot waits for the element's box to be unchanged over two animation frames ("element to be stable"), which stalled to the
+// 60 s timeout once on the fire stage under load. The sim is held (manual=1) and the callers wait two frames first, so clip the page instead.
+async function canvasShot(page: Page, path: string): Promise<Buffer> {
+  const box = await page.locator('#game canvas').boundingBox();
+  if (!box) throw new Error('no #game canvas box');
+  return page.screenshot({ path, clip: box });
+}
 const FRAMES = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))';
 
 for (const [element, hero, stage] of CASES) {
@@ -32,7 +39,7 @@ for (const [element, hero, stage] of CASES) {
     mkdirSync(DIR, { recursive: true });
     const shot = async (name: string): Promise<void> => {
       await page.evaluate(FRAMES);
-      const png = await page.locator('#game canvas').screenshot({ path: `${DIR}/${name}-${element}.png` });
+      const png = await canvasShot(page, `${DIR}/${name}-${element}.png`);
       await info.attach(`${name}-${element}`, { body: png, contentType: 'image/png' });
       expect(png.length).toBeGreaterThan(2000);
     };
@@ -92,7 +99,7 @@ async function tuningShots(page: Page, info: TestInfo, element: string, hero: st
     await page.evaluate(`window.__TTE_TERRAIN_TUNE__ = ${JSON.stringify(tune)}`);
     await page.evaluate(FRAMES);
     await page.evaluate(FRAMES);
-    const png = await page.locator('#game canvas').screenshot({ path: `${TUNE_DIR}/${element}-${name}.png` });
+    const png = await canvasShot(page, `${TUNE_DIR}/${element}-${name}.png`);
     await info.attach(`${element}-${name}`, { body: png, contentType: 'image/png' });
     expect(png.length).toBeGreaterThan(2000);
   }
@@ -100,6 +107,7 @@ async function tuningShots(page: Page, info: TestInfo, element: string, hero: st
 }
 for (const [element, hero, stage] of CASES) {
   test(`border tuning shots on the arcade ${element} stage`, async ({ page }, info) => {
+    test.setTimeout(180_000);
     await tuningShots(page, info, element, hero, stage, [['border-on', { border: true }], ['border-off', { border: false }]]);
   });
 }
@@ -133,7 +141,7 @@ test('gale telegraph border shot on the arcade air stage', async ({ page }, info
   await page.evaluate('window.__TTE__.arena.step(25, [0, 0])'); // the gust warning is 50 ticks: half way, the outline has firmed up
   await page.evaluate(FRAMES);
   mkdirSync(DIR, { recursive: true });
-  const png = await page.locator('#game canvas').screenshot({ path: `${DIR}/gale-border-air.png` });
+  const png = await canvasShot(page, `${DIR}/gale-border-air.png`);
   await info.attach('gale-border-air', { body: png, contentType: 'image/png' });
   expect(png.length).toBeGreaterThan(2000);
   expect(errors).toEqual([]);
