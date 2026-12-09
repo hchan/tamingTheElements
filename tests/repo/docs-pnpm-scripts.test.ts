@@ -16,6 +16,7 @@ describe('docs pnpm script names', () => {
       join(root, 'CLAUDE.md'),
       ...walkFiles(join(root, 'docs'), '.md'),
       ...walkFiles(join(root, '.claude/rules'), '.md'),
+      ...walkFiles(join(root, '.claude/skills'), '.md'),
     ];
     const stale: string[] = [];
     for (const file of files) {
@@ -30,6 +31,15 @@ describe('docs pnpm script names', () => {
         for (const n of names) {
           if (!scripts.has(n)) stale.push(`${file.slice(root.length + 1)}: pnpm ${n}`);
         }
+      }
+    }
+    // `pnpm run <name>`: the main pattern skips the builtin `run`, so check its argument here.
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8');
+      for (const m of text.matchAll(/\bpnpm (?:-s )?run (?:-s )?([a-z][a-z0-9-]*(?::[a-z0-9-]+)*)(:\*)?/g)) {
+        const name = m[1] ?? '';
+        if (m[2] || scripts.has(name)) continue;
+        stale.push(`${file.slice(root.length + 1)}: pnpm run ${name}`);
       }
     }
     expect(stale).toEqual([]);
