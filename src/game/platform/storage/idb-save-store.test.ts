@@ -33,15 +33,17 @@ describe('idb save store', () => {
   });
 
   it('releases its connection when a newer tab upgrades (blocking handler)', async () => {
-    const s = createIdbSaveStore(undefined, () => 1, { notify: () => undefined, channel: null });
+    const say = vi.fn();
+    const s = createIdbSaveStore(undefined, () => 1, { notify: say, channel: null });
     expect((await s.load()).ok).toBe(true);
     const upgraded = await Promise.race([
       openDB(DB_NAME, 2, { upgrade() { /* newer tab */ } }).then((d) => { d.close(); return true; }),
       new Promise<boolean>((resolve) => setTimeout(() => { resolve(false); }, 500)),
     ]);
     expect(upgraded).toBe(true);
-    // pinned: the store reopens at its own (now older) version, which fails with a VersionError
+    // pinned: the store reopens at its own (now older) version, which fails with a VersionError; the player is told to reload
     expect((await s.load()).ok).toBe(false);
+    expect(say).toHaveBeenCalledWith(expect.stringMatching(/Reload this page/));
   });
 
   it('empty when nothing saved', async () => {
