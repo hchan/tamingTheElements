@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { dropFlags, kindArgs, pickLane, repeatOf, testsOf } from '../../tools/ci/e2e-route-lanes';
+import { UsageError } from '../../tools/ci/e2e-route-args';
 import { P } from './e2e-route-testkit';
 
 describe('e2e-route-lanes', () => {
   it('kindArgs adds the kind-specific prefix', () => {
     expect(kindArgs(P('smoke', 'a.spec.ts'))).toEqual(['--grep', '@smoke', 'a.spec.ts']);
     expect(kindArgs(P('pages'))).toEqual(['--config', 'playwright.pages.config.ts']);
-    expect(kindArgs(P('itch', 'x'))).toEqual(['--config', 'playwright.itch.config.ts', 'x']);
+    expect(() => P('itch', 'x')).toThrow(UsageError);
     expect(kindArgs(P('run', 'b.spec.ts'))).toEqual(['b.spec.ts']);
   });
 

@@ -231,7 +231,7 @@ save-backed screens show "Loading...") still need their own wait (`loaded()` in 
   then `build ok`, `preview started`, and ends with `stop: SIGTERM`. After a failed run the router prints the run's trouble lines
   (`preview server trouble during this run:`). To stop a run's server, signal its supervisor; never `pkill -f vite` (it also kills
   other worktrees' servers). Caveats: a test that runs inside a restart window (about 100 ms to a few seconds) still fails; and
-  `TTE_BROWSER_SLOT_HELD=1` bypasses the slot, so it loses the one-build-per-checkout guarantee. The itch suite (`e2e:itch`) has no server.
+  `TTE_BROWSER_SLOT_HELD=1` bypasses the slot, so it loses the one-build-per-checkout guarantee.
 - **Finding flakes**: `E2E_PORT=4841 pnpm e2e:flake --repeat 5 tests/e2e/tour.spec.ts tests/e2e/arcade-` (`tools/ci/e2e-flake.ts`) runs the
   specs with `--repeat-each`, retries off, and prints pass counts per test (exit 1 if any test failed once). Extra args pass through
   to Playwright, e.g. `--config playwright.pages.config.ts`. Check a suspect on a slow machine with CDP CPU throttling (see above).
