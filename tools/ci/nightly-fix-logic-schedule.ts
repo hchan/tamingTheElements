@@ -45,6 +45,22 @@ export function statusUsable(s: NightlyStatus, nowMs: number, notBefore?: string
   if (isStale(s, nowMs)) return false;
   return notBefore === undefined || Date.parse(s.finishedAt) >= Date.parse(notBefore);
 }
+/** The full run's submit slot (23:00 local). */
+export const NIGHT_SLOT_HOUR = 23;
+/** The latest 23:00 local at or before `jobStart`: the start of "this night" for a job that began then (02:00 maps to 23:00 the evening before). */
+export function nightStartFor(jobStart: Date, localOffsetMin = 0): Date {
+  const l = shiftLocal(jobStart, localOffsetMin);
+  const c = new Date(l);
+  c.setHours(NIGHT_SLOT_HOUR, 0, 0, 0);
+  if (c.getTime() > l.getTime()) c.setDate(c.getDate() - 1);
+  return new Date(c.getTime() - localOffsetMin * 60_000);
+}
+/** Not stale, and the full run belongs to this night: it started or finished at or after the previous 23:00 slot. An earlier night's status is refused. The run may finish before the job began (23:00 start, about 00:30 end, job at 02:00). */
+export function statusIsThisNights(s: NightlyStatus, nowMs: number, jobStart: Date, localOffsetMin = 0): boolean {
+  if (isStale(s, nowMs)) return false;
+  const slot = nightStartFor(jobStart, localOffsetMin).getTime();
+  return Date.parse(s.startedAt) >= slot || Date.parse(s.finishedAt) >= slot;
+}
 /** Hard stop for a run that began at `start`: 07:00 same morning for a night run, 22:00 for a daytime run (keeps the PC free for the 23:00 full run), none left for a run that starts at or after 22:00. */
 export function deadlineFor(start: Date, localOffsetMin = 0): Date {
   const l = shiftLocal(start, localOffsetMin);
