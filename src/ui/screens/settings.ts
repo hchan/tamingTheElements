@@ -251,6 +251,8 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
   function renderForm(page: HTMLElement, heading: HTMLElement, save: SaveV2, notice = ''): void {
     applyUiScale(save.displaySettings);
     applyA11y(save);
+    // Re-rendering removes the focused control (e.g. Import save); hand focus to the heading rather than the body.
+    const lostFocus = page.contains(document.activeElement) && document.activeElement !== heading;
     keepHeadingOnly(page, heading);
     page.append(
       ...[settingsTitleRow(save.chapter), settingsRankRow(save.ladder)].filter((n) => n !== null),
@@ -286,6 +288,10 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     form.append(status, audio, controls, display, advanced, bar);
     form.addEventListener('submit', submitHandler(store, form, status, touchShown, isAlive));
     page.append(form);
+    if (lostFocus) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
   }
 
   return {
