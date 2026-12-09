@@ -84,10 +84,23 @@ export function tickLine(name: string, now: NetSample, prev: NetSample, dtMs: nu
 /** Animation frames per second, one decimal; 0 when no time has passed. */
 export const framesPerSec = (frames: number, ms: number): number => (ms > 0 ? Math.round((frames * 10000) / ms) / 10 : 0);
 
-/** The two end lines describe one outcome from both sides. */
+type EndKind = 'win' | 'lose' | 'draw' | 'unknown';
+
+/** Classify an end line; anything that is not a real verdict (empty, "Waiting...", failure text) is unknown. */
+const endKind = (line: string): EndKind => {
+  if (line.includes('draw')) return 'draw';
+  if (line.includes('You won')) return 'win';
+  if (line.includes('opponent won')) return 'lose';
+  return 'unknown';
+};
+
+/** The two end lines describe one outcome from both sides; an unknown line on either side is never mirrored. */
 export function mirrored(x: string, y: string): boolean {
-  if (x.includes('draw')) return y.includes('draw');
-  return x.includes('You won') ? y.includes('opponent won') : y.includes('You won');
+  const a = endKind(x);
+  const b = endKind(y);
+  if (a === 'unknown' || b === 'unknown') return false;
+  if (a === 'draw') return b === 'draw';
+  return a === 'win' ? b === 'lose' : b === 'win';
 }
 
 export interface FpsVerdict { readonly slow: boolean; readonly lines: string[]; readonly message: string }
