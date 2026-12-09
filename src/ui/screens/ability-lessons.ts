@@ -21,7 +21,7 @@ export interface AbilityLesson {
 const L = (abilityId: string, line: string, tip: string, counter?: string): AbilityLesson =>
   counter === undefined ? { abilityId, line, tip } : { abilityId, line, tip, counter };
 
-const LESSON_LIST: readonly AbilityLesson[] = [
+export const LESSON_LIST: readonly AbilityLesson[] = [
   // Water
   L('ice-shock', 'A quick close-range jab of ice that hurts and recovers fast.', "Step in close and chain it between the foe's attacks."),
   L('shards-of-ice', 'Shards burst out in every direction around you.', 'Use it when the foe circles you, so you do not need to aim.'),
@@ -35,8 +35,6 @@ const LESSON_LIST: readonly AbilityLesson[] = [
   L('kelp-lash', 'A long whip of kelp that reaches a good way out.', 'Lash from just outside the foe\'s reach, then step back.'),
   L('tentacle-lash', 'A long, wide lash of tentacle that hits hard at a distance.', 'Keep the foe at the tip of its reach and lash again as soon as it is ready.'),
   L('abyssal-pull', 'A tendril that flies out and drags the foe in toward you.', 'Fire it at a foe who is holding back, then lash them as they arrive.'),
-  L('wyrm-coil', 'A close grab that beats Guard, then holds the foe and throws them.', 'Use it on a foe who is blocking, up close.'),
-  L('scorch-breath', 'A short, tall gout of flame that leaves the foe burning.', 'Breathe it at close range and keep up the pressure.'),
   // Fire
   L('fireball', 'A fireball that flies straight at the foe.', 'Line up your aim, then fire from mid range.', 'Watch for a foe who sidesteps or fades; a straight shot is easy to dodge.'),
   L('fire-heal', 'Heals you a little. It takes a long time to be ready again.', 'Save it for a quiet moment, not the middle of a trade.'),

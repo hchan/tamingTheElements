@@ -83,7 +83,7 @@ describe('LockstepSession batch checks', () => {
   it('a later hash mismatch keeps the batch-* check', () => {
     const { s, inject } = warm({ hashInterval: 1 });
     const t = s.checkpoints()[0];
-    expect(t).toBeDefined();
+    expect(t).toEqual([expect.any(Number), expect.any(Number)]);
     const [tick, h] = t as readonly [number, number];
     inject({ ack: s.captureSnapshot().local.length + 1 });
     s.update(0);

@@ -8,6 +8,9 @@ export interface NamedShot { name: string; from: string }
 
 const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 
+/** Array entries that are objects; anything else counts as empty. */
+const arr = (v: unknown): Json[] => (Array.isArray(v) ? v.filter((x): x is Json => typeof x === 'object' && x !== null) : []);
+
 /** Readable `<spec>-<test title>-<attachment name>.png` per image attachment, resolved to a file under `dir` (by test-results path, else by sha1 in report/data). */
 export function namedShots(dir: string): NamedShot[] {
   const jp = join(dir, 'results.json');
@@ -38,14 +41,20 @@ export function namedShots(dir: string): NamedShot[] {
     out.push({ name: `${name}.png`, from });
   };
   const walk = (suite: Json): void => {
-    for (const spec of (suite['specs'] as Json[] | undefined) ?? []) {
+    for (const spec of arr(suite['specs'])) {
       const title = `${String(spec['file'] ?? '').replace(/\.[^.]+$/, '')} ${String(spec['title'] ?? '')}`;
-      for (const t of (spec['tests'] as Json[] | undefined) ?? [])
-        for (const r of (t['results'] as Json[] | undefined) ?? []) for (const a of (r['attachments'] as Json[] | undefined) ?? []) add(title, a);
+      for (const t of arr(spec['tests'])) for (const r of arr(t['results'])) for (const a of arr(r['attachments'])) add(title, a);
     }
-    for (const s of (suite['suites'] as Json[] | undefined) ?? []) walk(s);
+    for (const s of arr(suite['suites'])) walk(s);
   };
-  for (const s of ((JSON.parse(readFileSync(jp, 'utf8')) as Json)['suites'] as Json[] | undefined) ?? []) walk(s);
+  let root: unknown;
+  try {
+    root = JSON.parse(readFileSync(jp, 'utf8'));
+  } catch {
+    return [];
+  }
+  if (typeof root !== 'object' || root === null) return [];
+  for (const s of arr((root as Json)['suites'])) walk(s);
   return out;
 }
 

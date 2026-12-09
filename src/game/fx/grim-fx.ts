@@ -1,12 +1,13 @@
 import type Phaser from 'phaser';
+import { BLEND_ADD } from './blend';
+import { hash01 } from './int-hash';
+import { TAU } from './tau';
 
 /**
  * Shared "grim" look for the runtime-drawn effects (owner: the new art read as too cartoony). No bold black outlines, no flat
  * saturated fills, no white pop lines: a dark smoky underlay, layered soft additive glows, muted colour, and drifting embers.
  * The shapes themselves are unchanged, so each effect stays shape-coded. Pure helpers plus two Graphics painters.
  */
-
-const ADD = 1; // Phaser.BlendModes.ADD (numeric, so this file needs no runtime Phaser import)
 
 /** Pulls a 0xRRGGBB colour toward its own grey and darkens it: the same grade as the baked sprite strips. */
 export function mute(color: number, keep = 0.62, dark = 0.9): number {
@@ -39,13 +40,7 @@ export interface Ember {
   readonly a: number;
 }
 
-/** Cheap integer hash to 0..1 (no Math.random: a still frame stays still, and reduced motion is exactly static). */
-export function hash01(i: number, salt: number): number {
-  let h = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(salt + 7, 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
-  h ^= h >>> 12;
-  return (h >>> 0) / 4294967296;
-}
+export { hash01 };
 
 /**
  * Embers/ash scattered in a disc of `radius` around (cx, cy), drifting up and fading as they go. `age` view ticks; reduced
@@ -55,7 +50,7 @@ export function embers(cx: number, cy: number, radius: number, age: number, redu
   const out: Ember[] = [];
   for (let i = 0; i < count; i++) {
     const life = reduced ? 0.5 : ((age * (0.011 + hash01(i, salt) * 0.012) + hash01(i, salt + 1)) % 1);
-    const ang = hash01(i, salt + 2) * Math.PI * 2;
+    const ang = hash01(i, salt + 2) * TAU;
     const d = Math.sqrt(hash01(i, salt + 3)) * radius;
     out.push({
       x: cx + Math.cos(ang) * d + (reduced ? 0 : Math.sin(age * 0.05 + i) * 3),
@@ -78,7 +73,7 @@ export function toPts(pts: readonly number[]): Pt[] {
 
 /** A pair of Graphics: `under` (normal blend, smoky shadow) and `glow` (additive light), both cleared each frame. */
 export function glowPair(under: Gfx, glow: Gfx): { under: Gfx; glow: Gfx } {
-  glow.setBlendMode(ADD);
+  glow.setBlendMode(BLEND_ADD);
   return { under, glow };
 }
 

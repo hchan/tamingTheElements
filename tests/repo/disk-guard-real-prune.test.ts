@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hermetic } from './disk-guard-hermetic';
+import { scratchGit } from './scratch-git-testkit';
 
 const ROOT = process.cwd();
 const SCRIPT = join(ROOT, 'tools/ci/disk-guard.sh');
@@ -24,8 +25,7 @@ describe('disk-guard tier 1 runs the REAL worktree:prune against a throwaway rep
     const dir = mkdtempSync(join(ROOT, '.scratch', 'dgrp-'));
     const repo = join(dir, 'tamingTheElements'); // the script derives REPO from HOME
     const wt = join(repo, '.claude', 'worktrees');
-    const git = (cwd: string, ...a: string[]): string =>
-      execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+    const git = (cwd: string, ...a: string[]): string => scratchGit(cwd)(...a);
     try {
       mkdirSync(wt, { recursive: true });
       mkdirSync(join(repo, 'tools', 'dev'), { recursive: true });

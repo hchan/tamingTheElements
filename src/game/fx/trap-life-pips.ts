@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { TRAP_LIFE_TICKS, TRAP_VIEW_STRIDE, type RenderView } from '@core/index';
 import { TRAP_BLINK_TICKS, TRAP_COLORS } from './trap-fx';
+import { clamp01 } from '../views/pose-math';
 
 /**
  * Trap life pips (archon-adept-summons slice B, view only): a small strip on the HUD with one draining pip per live trap of the
@@ -24,7 +25,7 @@ export function pipFractions(traps: readonly number[], team: number): TrapPip[] 
     if (kind === 0 || owner !== team) continue;
     const total = TRAP_LIFE_TICKS[kind] ?? 0;
     const arming = armLeft > 0;
-    const frac = arming || total <= 0 ? 1 : Math.max(0, Math.min(1, lifeLeft / total));
+    const frac = arming || total <= 0 ? 1 : clamp01(lifeLeft / total);
     out.push({ kind, frac, arming, urgent: !arming && lifeLeft <= TRAP_BLINK_TICKS });
   }
   return out;

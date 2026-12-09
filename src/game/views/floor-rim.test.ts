@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { EntityFlag, type RenderCharacter } from '@core/index';
 import { CharacterView, setFloorElement } from './character-view';
 import { FLOOR_RIM_PAIRS, floorRim } from './floor-rim';
+import { char } from './pose-layer-test-kit';
 import { BRIGHT_PALE, GLOW_SPRITES } from './character-view-parts';
 
 type Fake = Record<string, unknown> & { vis: boolean; tint: number };
@@ -19,21 +20,19 @@ function sceneWith(made: Fake[]): Phaser.Scene {
   return { add: { image: mk }, textures: { exists: () => true, get: () => ({ has: () => true, add: () => undefined }) } } as unknown as Phaser.Scene;
 }
 
-const char = (sprite: string): RenderCharacter => ({
-  id: 1, team: 0, sprite, dir: 0, flags: EntityFlag.alive, x: 100, y: 50, px: 100, py: 50, w: 80, h: 80, hp: 1, maxHp: 1, restCap: 1, element: 'fire',
-});
+const aliveAt = (sprite: string): RenderCharacter => char({ sprite, flags: EntityFlag.alive, y: 50, py: 50 });
 
 describe('floor rim light (QA r57)', () => {
   it('only Kindrel on fire and Nykra on void get a rim', () => {
-    expect(floorRim('kindrel', 'fire')).toBeDefined();
-    expect(floorRim('nykra', 'void')).toBeDefined();
+    expect(floorRim('kindrel', 'fire')).toEqual({ tint: 0xbfe8ff, alpha: 0.55 });
+    expect(floorRim('nykra', 'void')).toEqual({ tint: 0xe6d2ff, alpha: 0.6 });
     expect(floorRim('kindrel', 'water')).toBeUndefined();
     expect(floorRim('nykra', 'fire')).toBeUndefined();
     expect(floorRim('kindrel', undefined)).toBeUndefined();
   });
 
   it('Abyssor on water gets a rim, and not on the air floor', () => {
-    expect(floorRim('abyssor', 'water')).toBeDefined();
+    expect(floorRim('abyssor', 'water')).toEqual({ tint: 0xffe6b0, alpha: 0.85 });
     expect(floorRim('abyssor', 'air')).toBeUndefined();
     expect(floorRim('zephra', 'water')).toBeUndefined();
   });
@@ -47,7 +46,7 @@ describe('floor rim light (QA r57)', () => {
     for (const pair of added) {
       expect(have, pair).toContain(pair);
       const [f, h] = pair.split('/') as [string, string];
-      expect(floorRim(h, f), pair).toBeDefined();
+      expect(floorRim(h, f), pair).toEqual({ tint: f === 'void' ? 0xe6d2ff : f === 'water' ? 0xffe6b0 : 0xbfe8ff, alpha: f === 'void' ? 0.6 : f === 'water' ? 0.85 : 0.55 });
     }
     expect(have).toHaveLength(added.length + 3); // + kindrel/fire, nykra/void, abyssor/water
   });
@@ -66,10 +65,10 @@ describe('floor rim light (QA r57)', () => {
     const made: Fake[] = [];
     const view = new CharacterView(sceneWith(made));
     setFloorElement('fire');
-    view.apply(char('kindrel'), 0, 1);
+    view.apply(aliveAt('kindrel'), 0, 1);
     expect(made.some((o) => o.tint === rimTint && o.vis)).toBe(true);
     setFloorElement('water');
-    view.apply(char('kindrel'), 0, 1);
+    view.apply(aliveAt('kindrel'), 0, 1);
     expect(made.some((o) => o.tint === rimTint && o.vis)).toBe(false);
     setFloorElement(undefined);
   });

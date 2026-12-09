@@ -15,7 +15,7 @@ vi.mock('../boot/phaser-config', () => ({
   },
 }));
 
-import { launchOnlineArena, type OnlineArenaOptions } from './online-arena';
+import { launchOnlineArena, ONLINE_LIVE_CLASS, type OnlineArenaOptions } from './online-arena';
 
 const setup = {
   p1: [{ character: 'Fiara' }],
@@ -56,7 +56,7 @@ describe('launchOnlineArena', () => {
     const r = await launchOnlineArena(o);
     expect(r.holder.id).toBe('game');
     expect(r.holder.parentElement).toBe(o.node);
-    expect(o.node.classList.contains('onlineLive')).toBe(true);
+    expect(o.node.classList.contains(ONLINE_LIVE_CLASS)).toBe(true);
     expect(h.created).toHaveLength(1);
     expect(h.created[0]?.host).toBe(r.holder);
     expect(r.game).toBe(h.created[0]);

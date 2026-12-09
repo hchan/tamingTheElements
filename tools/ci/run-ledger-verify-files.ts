@@ -5,6 +5,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseJsonl } from './jsonl-read';
 import { gateHistory, type FoldedRun } from './run-ledger';
 
 export interface FileCheck { mismatches: string[]; skips: string[] }
@@ -21,16 +22,8 @@ function readObj(path: string): Record<string, unknown> | undefined {
 
 /** Object rows of a jsonl file plus the count of non-blank lines that are not valid JSON (torn). */
 export function readJsonl(path: string): { rows: Record<string, unknown>[]; torn: number } {
-  const rows: Record<string, unknown>[] = [];
-  let torn = 0;
-  for (const l of readFileSync(path, 'utf8').split('\n')) {
-    if (!l.trim()) continue;
-    try {
-      const v: unknown = JSON.parse(l);
-      if (typeof v === 'object' && v !== null) rows.push(v as Record<string, unknown>);
-    } catch { torn++; }
-  }
-  return { rows, torn };
+  return parseJsonl<Record<string, unknown>>(readFileSync(path, 'utf8'), (v) =>
+    typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : undefined);
 }
 
 /** The skip line for a source with torn lines, or undefined when it has none. */

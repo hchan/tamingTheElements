@@ -5,7 +5,17 @@ export function nextFocusIndex(count: number, current: number, backwards: boolea
   return backwards ? (current - 1 + count) % count : (current + 1) % count;
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/** DOM ids of the pause overlay and its give-up button (e2e selectors and CSS key on them). */
+export const PAUSE_OVERLAY_ID = 'pauseOverlay';
+export const PAUSE_GIVE_UP_ID = 'pauseGiveUp';
+
+/** True while the pause backdrop is mounted and shown (other Escape handlers stand down so Escape only resumes). */
+export function isPauseDialogOpen(): boolean {
+  const backdrop = document.getElementById(PAUSE_OVERLAY_ID);
+  return backdrop !== null && !backdrop.hidden;
+}
+
+const FOCUSABLE ='a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** The pause hint: the keyboard line. */
 export function pauseHint(): string {
@@ -45,14 +55,14 @@ function menuButton(id: string, text: string, onClick?: () => void): HTMLButtonE
   return b;
 }
 
-export const GIVE_UP_LABEL = 'Give up';
-export const GIVE_UP_CONFIRM_LABEL = 'Really give up?';
+const GIVE_UP_LABEL = 'Give up';
+const GIVE_UP_CONFIRM_LABEL = 'Really give up?';
 
-export const GIVE_UP_CONFIRM_ANNOUNCEMENT = 'Press Give up again to confirm.';
+const GIVE_UP_CONFIRM_ANNOUNCEMENT = 'Press Give up again to confirm.';
 
 /** Two-step Give up: the first click arms it (label asks), the second concedes; `reset` (open or close) disarms. */
 function giveUpButton(onConcede: () => void, status: HTMLElement): HTMLButtonElement {
-  const b = menuButton('pauseGiveUp', GIVE_UP_LABEL);
+  const b = menuButton(PAUSE_GIVE_UP_ID, GIVE_UP_LABEL);
   b.addEventListener('click', () => {
     if (b.dataset.armed === '1') {
       onConcede();
@@ -76,7 +86,7 @@ function disarmGiveUp(box: HTMLElement): void {
 
 function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box: HTMLElement; resume: HTMLButtonElement } {
   const backdrop = document.createElement('div');
-  backdrop.id = 'pauseOverlay';
+  backdrop.id = PAUSE_OVERLAY_ID;
   backdrop.className = 'pauseBackdrop';
   backdrop.hidden = true;
 
@@ -155,7 +165,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
     }
     if (e.key === 'Escape') {
       e.preventDefault();
-      opts.onResume();
+      if (!e.repeat) opts.onResume();
       return;
     }
     if (e.key !== 'Tab') return;

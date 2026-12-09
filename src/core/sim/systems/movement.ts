@@ -14,6 +14,7 @@ import { isRunning, runDirection, runsAway, runTick } from './arcade/run-move';
 import { chargeWeather } from './arcade/meter';
 import { rockStop, terrainSpeedPm } from './arcade/terrain';
 import { elementalSpeedPm } from './arcade/elemental-buff';
+import { pushApart } from './arcade/push-apart';
 import { approachWalk, backwardWalkX, dashCurvePm } from './arcade/walk';
 
 /** Dir8 indices for the four-way facing legacy uses: e, n, w, s. */
@@ -190,5 +191,10 @@ export function movementSystem(world: SimWorld, cmds: readonly [Command, Command
     } else {
       sink.emit(id, SimEventKind.moved, { x: s.x[id] ?? 0, y: s.y[id] ?? 0 });
     }
+  }
+  if (arcade) {
+    const a = controlledId(world, 0);
+    const b = controlledId(world, 1);
+    if (a >= 0 && b >= 0) pushApart(world, a, b);
   }
 }

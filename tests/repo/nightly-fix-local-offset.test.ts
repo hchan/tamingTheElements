@@ -14,7 +14,7 @@ describe('nightly-fix and nightly-sim honour the injected OS-minus-Node offset',
   it('deadlineFor: a 02:30 OS-local start stops at 07:00 OS-local (06:00 host-local)', () => {
     expect(deadlineFor(at(1, 30), OFF).getTime()).toBe(at(6).getTime());
     expect(deadlineFor(at(6, 30), OFF).getTime()).toBe(at(21).getTime()); // 07:30 OS: daytime run, 22:00 OS
-    expect(deadlineFor(at(21, 30), OFF).getTime()).toBe(at(21, 30).getTime()); // 22:30 OS: no stop
+    expect(deadlineFor(at(21, 30), OFF).getTime()).toBe(at(6, 0, 30).getTime()); // 22:30 OS: next 07:00 OS
   });
   it('deadlineReached, canStartRound and capTimeout count to the OS-local stop', () => {
     const s = at(1, 30).getTime();
