@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
@@ -69,38 +69,43 @@ for (const [element, hero, stage] of CASES) {
 
 // Border / veil tuning shots (ideas/done/terrain-border-and-veil-tuning-shots.md): the same idle tick per stage with the
 // patch border on and off, and the air stage with the veil at 0 / 0.32 / 0.5 (dev/test-only window.__TTE_TERRAIN_TUNE__).
+// The veil shots are their own test: five shots in one air test took 57 s on the PC (limit 60 s); now each test takes 2 or 3.
 const TUNE_DIR = process.env['SHOT_DIR'] ?? '.scratch/terrain-tuning';
 const VEILS = [0, 0.32, 0.5];
-for (const [element, hero, stage] of CASES) {
-  test(`border and veil tuning shots on the arcade ${element} stage`, async ({ page }, info) => {
-    test.setTimeout(180_000); // air takes 5 shots (border x2, veil x3); SwiftShader exceeds 60 s even alone on the PC
-    const errors = collectErrors(page);
-    await page.goto(`${START}&ff=arcade#arcade`);
-    await page.getByLabel('Your race').selectOption(hero);
-    await page.getByLabel('AI race').selectOption('pax');
-    await page.getByRole('button', { name: 'Fight!' }).click();
-    await waitForArena(page);
-    await page.evaluate('window.__TTE__.arena.step(91, [0, 0])');
-    await page.evaluate('window.__TTE__.arena.setWeatherCharge(0, 1000)');
-    await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);
-    await page.evaluate('window.__TTE__.arena.step(60, [0, 0])');
+type Tune = [string, { border: boolean; veil?: number }];
+async function tuningShots(page: Page, info: TestInfo, element: string, hero: string, stage: number, variants: Tune[]): Promise<void> {
+  const errors = collectErrors(page);
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.getByLabel('Your race').selectOption(hero);
+  await page.getByLabel('AI race').selectOption('pax');
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  await page.evaluate('window.__TTE__.arena.step(91, [0, 0])');
+  await page.evaluate('window.__TTE__.arena.setWeatherCharge(0, 1000)');
+  await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);
+  await page.evaluate('window.__TTE__.arena.step(60, [0, 0])');
+  await page.evaluate(FRAMES);
+  expect(await page.evaluate<{ stage: number } | undefined>('window.__TTE__.arena.terrain()')).toMatchObject({ stage });
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 500, 360, 0); a.place(f.id, 900, 360, 4); a.step(150, [0, 0]); })()`);
+  mkdirSync(TUNE_DIR, { recursive: true });
+  for (const [name, tune] of variants) {
+    await page.evaluate(`window.__TTE_TERRAIN_TUNE__ = ${JSON.stringify(tune)}`);
     await page.evaluate(FRAMES);
-    expect(await page.evaluate<{ stage: number } | undefined>('window.__TTE__.arena.terrain()')).toMatchObject({ stage });
-    await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 500, 360, 0); a.place(f.id, 900, 360, 4); a.step(150, [0, 0]); })()`);
-    mkdirSync(TUNE_DIR, { recursive: true });
-    const variants: Array<[string, { border: boolean; veil?: number }]> = [['border-on', { border: true }], ['border-off', { border: false }]];
-    if (element === 'air') for (const v of VEILS) variants.push([`veil-${String(v)}`, { border: true, veil: v }]);
-    for (const [name, tune] of variants) {
-      await page.evaluate(`window.__TTE_TERRAIN_TUNE__ = ${JSON.stringify(tune)}`);
-      await page.evaluate(FRAMES);
-      await page.evaluate(FRAMES);
-      const png = await page.locator('#game canvas').screenshot({ path: `${TUNE_DIR}/${element}-${name}.png` });
-      await info.attach(`${element}-${name}`, { body: png, contentType: 'image/png' });
-      expect(png.length).toBeGreaterThan(2000);
-    }
-    expect(errors).toEqual([]);
+    await page.evaluate(FRAMES);
+    const png = await page.locator('#game canvas').screenshot({ path: `${TUNE_DIR}/${element}-${name}.png` });
+    await info.attach(`${element}-${name}`, { body: png, contentType: 'image/png' });
+    expect(png.length).toBeGreaterThan(2000);
+  }
+  expect(errors).toEqual([]);
+}
+for (const [element, hero, stage] of CASES) {
+  test(`border tuning shots on the arcade ${element} stage`, async ({ page }, info) => {
+    await tuningShots(page, info, element, hero, stage, [['border-on', { border: true }], ['border-off', { border: false }]]);
   });
 }
+test('veil tuning shots on the arcade air stage', async ({ page }, info) => {
+  await tuningShots(page, info, 'air', 'echo', 4, VEILS.map((v): Tune => [`veil-${String(v)}`, { border: true, veil: v }]));
+});
 
 // Gale border shot (ideas/brainstorm/arena-floor-art-r2-minors.md item 4): the air stage's gust warning half way through, the 3 px
 // outline and dark underlay (GALE_WARN) over the real air floor with Echo on it. Visual review set, long gate (no @smoke).
