@@ -123,8 +123,10 @@ export function createIdbSaveStore(
     });
     dbPromise = p;
     // A failed open must not poison the store for the session: the next call retries.
-    p.catch(() => {
+    p.catch((e: unknown) => {
       if (dbPromise === p) dbPromise = undefined;
+      // The DB was upgraded by a newer tab: this page's code is older than the data, so only a reload helps.
+      if (e instanceof Error && e.name === 'VersionError') say('The game was updated in another tab. Reload this page to keep saving.');
     });
     return p;
   };
