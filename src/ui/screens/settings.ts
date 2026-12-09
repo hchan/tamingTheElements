@@ -236,6 +236,11 @@ function submitHandler(
   };
 }
 
+/** Drops everything but `heading`: detaching and re-attaching the focused heading would drop focus to the body. */
+function keepHeadingOnly(page: HTMLElement, heading: HTMLElement): void {
+  for (const child of [...page.children]) if (child !== heading) child.remove();
+}
+
 /** `store` is the app's shared save store, so the battle (which loads from it) sees the same save. */
 export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now())): Screen {
   let node: HTMLElement | null = null;
@@ -243,11 +248,11 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
   let offTab: (() => void) | null = null;
   const isAlive = (): boolean => alive;
 
-  function renderForm(page: HTMLElement, save: SaveV2, notice = ''): void {
+  function renderForm(page: HTMLElement, heading: HTMLElement, save: SaveV2, notice = ''): void {
     applyUiScale(save.displaySettings);
     applyA11y(save);
-    page.replaceChildren(
-      el('h1', 'heading', 'Settings'),
+    keepHeadingOnly(page, heading);
+    page.append(
       ...[settingsTitleRow(save.chapter), settingsRankRow(save.ladder)].filter((n) => n !== null),
       el('p', 'settingsIntro', 'Sound, controls and display. Press Save to keep your changes.'),
     );
@@ -261,7 +266,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     const bar = el('div', 'settingsBar');
     bar.append(back, saveBtn);
     const advanced = advancedSection(store, save, notice, (imported) => {
-      if (alive) renderForm(page, imported, 'Save imported.');
+      if (alive) renderForm(page, heading, imported, 'Save imported.');
     });
     const touchShown = hasTouchScreen();
     const controls = section('Controls', 'settingsControls');
@@ -290,18 +295,21 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
       node = page;
       container.append(page);
       offTab = installTabWrap(() => node);
-      page.append(el('h1', 'heading', 'Settings'), el('p', undefined, 'Loading...'));
+      // One heading node for the whole screen: the router focuses it, so replacing it later would drop focus to the body.
+      const heading = el('h1', 'heading', 'Settings');
+      page.append(heading, el('p', undefined, 'Loading...'));
       const showLoadError = (detail: string): void => {
         const msg = el('div', 'settingsStatus', `Could not load your save. ${detail}`);
         msg.setAttribute('role', 'alert');
         const back = el('a', 'menuLink', 'Back');
         back.href = '#main';
-        page.replaceChildren(el('h1', 'heading', 'Settings'), msg, back);
+        keepHeadingOnly(page, heading);
+        page.append(msg, back);
       };
       void store.load().then((r) => {
         if (!alive) return;
         if (r.ok) {
-          renderForm(page, r.value);
+          renderForm(page, heading, r.value);
           return;
         }
         showLoadError(describeError(r.error));
