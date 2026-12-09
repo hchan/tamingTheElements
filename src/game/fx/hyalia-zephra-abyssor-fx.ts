@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { PULL_TENDRIL_START_PX } from '../views/fx-draw-tweaks';
 import { hash01, paintEmbers, toPts } from './grim-fx';
+import { clamp01 } from '../views/pose-math';
+import { TAU } from './tau';
 
 /**
  * Cast FX for three roster24 slots that drew almost nothing, view only (no sim event: the view reads a rise of the action-bar
@@ -20,11 +22,11 @@ export const MOTE_SPEED = 10;
 export const PULL_SPEED = 14;
 export const PULL_REACH = 280;
 export const PULL_DRAG = 120;
-export const BELL_COLOR = 0xa9b4b8;
+const BELL_COLOR = 0xa9b4b8;
 export const MOTE_COLOR = 0x9fc0d8;
-export const MOTE_CORE = 0xe8f0f4;
-export const PULL_COLOR = 0x24566a;
-export const PULL_SUCKER = 0xb8a890;
+const MOTE_CORE = 0xe8f0f4;
+const PULL_COLOR = 0x24566a;
+const PULL_SUCKER = 0xb8a890;
 export const BELL_POP = 'BELL';
 export const PULL_POP = 'PULL';
 
@@ -48,12 +50,12 @@ export function bellPulse(x: number, y: number, age: number, reduced: boolean): 
   const t = reduced ? 0.5 : age / BELL_TICKS;
   const rings: { r: number; a: number }[] = [];
   for (let k = 0; k < 3; k++) {
-    const u = Math.min(1, Math.max(0, t * 1.5 - k * 0.22));
+    const u = clamp01(t * 1.5 - k * 0.22);
     if (u > 0) rings.push({ r: 14 + u * 96, a: (1 - u) * (1 - k * 0.2) });
   }
   const motes: Mote[] = [];
   for (let i = 0; i < 10; i++) {
-    const ang = hash01(i, 81) * Math.PI * 2;
+    const ang = hash01(i, 81) * TAU;
     const d = 18 + t * (50 + hash01(i, 82) * 50);
     motes.push({ x: x + Math.cos(ang) * d, y: y + Math.sin(ang) * d * 0.7, r: 1.4 + hash01(i, 83) * 1.6, a: 1 - t });
   }

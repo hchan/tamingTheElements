@@ -7,9 +7,9 @@ import { basename, join, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
 import { redact } from '../ci/redact';
 import { EXIT, sshArgs, type Remote } from '../ci/pc-remote';
-import { FINAL, POLL_MS_QUEUED, finalExit, graceMsOf, pollMsOf, submitPlan, type RawLane, type RawPriority } from './client-pure';
+import { FINAL, POLL_MS_QUEUED, UNKNOWN_STATE_POLLS, finalExit, nextOffset, unknownStateMessage, unknownStreak, graceMsOf, pollMsOf, submitPlan, type RawLane, type RawPriority } from './client-pure';
 
-export { FINAL, POLL_MS_DEFAULT, POLL_MS_FLOOR, POLL_MS_QUEUED, UNREACHABLE_GRACE_MS, effectiveLane, finalExit, graceMsOf, pollMsOf, submitPlan } from './client-pure';
+export { FINAL, KNOWN_STATES, UNKNOWN_STATE_POLLS, nextOffset, unknownStateMessage, unknownStreak, POLL_MS_CEIL, POLL_MS_DEFAULT, POLL_MS_FLOOR, POLL_MS_QUEUED, UNREACHABLE_GRACE_MS, effectiveLane, finalExit, graceMsOf, pollMsOf, submitPlan } from './client-pure';
 export type { RawLane, RawPriority } from './client-pure';
 
 export class UsageError extends Error {}
@@ -160,6 +160,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
       const grace = graceMsOf(env);
       let downSince = 0;
       let lastState = 'queued';
+      let unknown = 0;
       while (sub.live > 0) {
         let r: Reply;
         try {
@@ -177,10 +178,12 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
         }
         const text = String(r['text'] ?? '');
         if (text) c.out.write(text);
-        offset = Number(r['offset'] ?? offset);
+        offset = nextOffset(r['offset'], offset);
         const state = String(r['state']);
         lastState = state;
         if (FINAL.has(state)) return finalExit(state, r['rc']);
+        unknown = unknownStreak(state, unknown);
+        if (unknown >= UNKNOWN_STATE_POLLS) throw new CtlError(unknownStateMessage(rawId, state), EXIT.lost);
         await sleep(state === 'queued' ? queuedPoll : poll);
       }
       throw new CtlError('wait aborted', 130);

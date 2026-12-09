@@ -1,5 +1,6 @@
-import { METER_BAR, ROUND_INTRO_TICKS, ROUNDS_TO_WIN, RoundPhase, SimEventKind, type RenderArcade, type SimEvent } from '@core/index';
+import { METER_BAR, ROUND_INTRO_TICKS, ROUNDS_TO_WIN, RoundPhase, SimEventKind, TICK_MS, type RenderArcade, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { ceilSecs } from './stun-secs';
 
 /**
  * Pure Arcade round announcer (FUN-DESIGN 2.10 and section 3, WP-arcade-announcer-view; no Phaser): turns the round
@@ -21,12 +22,12 @@ export const FIGHT_BANNER_TICKS = 30;
 /** A first hit during FIGHT! shortens it to end this many ticks later (0.12 s, the banner's fade-out), so it never sits over the action. */
 export const FIGHT_CUT_TICKS = 6;
 export const HOLD = Number.MAX_SAFE_INTEGER;
-export const TICK_MS = 20;
+export { TICK_MS };
 /** Scale-in of a new banner: from 1 + BANNER_IN_SCALE down to 1 over BANNER_IN_MS (ease-out); none with reduced motion. */
 export const BANNER_IN_MS = 600;
 const BANNER_IN_SCALE = 1;
 /** The timer turns to its warning style from this many game ticks left (10 s). */
-const TIMER_LOW_TICKS = 500;
+export const TIMER_LOW_TICKS = 500;
 
 /** Where the announcer's output goes: the banner (shown while view tick < `until`) and the live region. */
 export interface RoundSink {
@@ -169,7 +170,7 @@ export function bannerScale(ageMs: number, reduced: boolean): number {
 
 /** Whole seconds left on the round timer (rounded up), two digits: 4500 ticks is "90". */
 export function timerLabel(ticks: number): string {
-  return String(Math.ceil(Math.max(0, ticks) / (1000 / TICK_MS))).padStart(2, '0');
+  return String(ceilSecs(ticks)).padStart(2, '0');
 }
 
 /** The sudden-death round's timer: a word (not only a colour) in front of the seconds, a smaller size and its own colour. */

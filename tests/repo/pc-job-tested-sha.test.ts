@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renderJob, type JobSpec } from '../../tools/ci/pc-job';
 import { runPc } from '../../tools/ci/e2e-route';
-import { ranOnTail, shaLine, shaReasonOf } from '../../tools/ci/e2e-run-sha';
+import { ranOnTail, ranShaOf, shaLine, shaReasonOf } from '../../tools/ci/e2e-run-sha';
 import type { Note } from '../../tools/ci/e2e-route-remote';
 import type { Remote } from '../../tools/ci/pc-remote';
 import { FAKE, makeDeps, okBody, okShaBody, P, sink } from './e2e-route-testkit';
@@ -68,6 +68,22 @@ describe('router names a reason when the sha is unknown', () => {
     expect(shaReasonOf(dir)).toBe('commit unknown on the PC');
     writeFileSync(join(dir, 'status.json'), '{"state":"done","rc":0}');
     expect(shaReasonOf(dir)).toContain('older than the sha record');
+  });
+
+  it('a non-object or torn status.json is told apart', () => {
+    const dir = join(root, 'shape');
+    mkdirSync(dir);
+    for (const body of ['null', '[]']) {
+      writeFileSync(join(dir, 'status.json'), body);
+      expect(shaReasonOf(dir)).toBe('status.json is not a JSON object');
+    }
+    writeFileSync(join(dir, 'status.json'), '{');
+    expect(shaReasonOf(dir)).toBe('status.json is unreadable');
+    writeFileSync(join(dir, 'status.json'), '{"shaReason":"r"}');
+    expect(shaReasonOf(dir)).toBe('r');
+    writeFileSync(join(dir, 'status.json'), 'null');
+    writeFileSync(join(dir, 'meta.json'), '{"sha":"abcdef0123456"}');
+    expect(ranShaOf(dir)).toBe('abcdef0123456');
   });
 
   it('shaLine and ranOnTail carry the reason', () => {

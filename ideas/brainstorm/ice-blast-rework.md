@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-12
 sim: yes (Arcade ability data, SIM_VERSION bump; goldens/balance) | size: small | blocked-by: ability-usage-metrics
+priority: medium
 ---
 
 # Ice Blast is the weakest damage source (0.6%)

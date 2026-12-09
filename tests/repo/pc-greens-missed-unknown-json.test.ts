@@ -21,7 +21,7 @@ describe('pc:greens on a git failure', () => {
     vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out.push(String(s)); return true; });
     expect(main(['--json'], dir)).toBe(0);
     const json = JSON.parse(out.join('')) as { missedHours: number | null; missedUnknown?: string };
-    expect(json.missedUnknown).toBeTruthy();
+    expect(json.missedUnknown).toMatch(/\S/);
     expect(json.missedHours).toBeNull();
 
     out.length = 0;

@@ -18,6 +18,7 @@ import { HudStatusChips } from '../hud/hud-status-chips';
 import type { CcDrTracker } from '../hud/cc-dr-tracker';
 import { HudClassicRow } from '../hud/hud-classic-row';
 import { HudLifeRow } from '../hud/hud-life-row';
+import { BANNER_KEY } from '../hud/banner-lanes';
 import type { ComboProbe } from '../platform/test-hook';
 
 export const HUD_SCENE = 'Hud';
@@ -234,7 +235,7 @@ export class Hud extends Phaser.Scene {
    */
   private drawArcade(model: ArcadeHudModel): void {
     const reduced = this.flags.reduceMotion;
-    const dim = this.registry.get('tte.banner') === true ? NUMBER_BANNER_ALPHA : 1;
+    const dim = this.registry.get(BANNER_KEY) === true ? NUMBER_BANNER_ALPHA : 1;
     // World to screen (the arena pans and zooms) in the HUD camera's real frame (wider than 1280 on a wide view), then keep each number
     // on screen, off the combo readout and TAG! call, and clear of the live pops, call-outs and numbers already placed (DMGNUM-1).
     const from = this.arenaView?.();

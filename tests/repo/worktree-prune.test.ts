@@ -3,7 +3,7 @@ import { existsSync, lutimesSync, mkdirSync, readdirSync, symlinkSync, mkdtempSy
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { harvestIdeas, lastReflogEntryMs, queuedBranches, splitStatus } from '../../tools/dev/worktree-classify';
-import { selectExpired } from '../../tools/dev/worktree-salvage-expire';
+import { parseSalvageLine, selectExpired } from '../../tools/dev/worktree-salvage-expire';
 import { parseArgs, parseWorktreeList, run, type PruneOptions } from '../../tools/dev/worktree-prune';
 
 const base = join(process.cwd(), '.scratch');
@@ -320,6 +320,17 @@ describe('--expire-salvage', () => {
     const mk = (ref: string, d: number) => ({ ref, commitMs: now - d * 86_400_000, subject: '' });
     const got = selectExpired([mk('refs/salvage/a', 20), mk('refs/salvage/b', 3), mk('refs/heads/c', 90)], now, 14);
     expect(got.map((r) => r.ref)).toEqual(['refs/salvage/a']);
+  });
+
+  it('undated salvage refs are kept, dated old ones still expire', () => {
+    const now = 100 * 86_400_000;
+    expect(selectExpired([{ ref: 'refs/salvage/x', commitMs: NaN, subject: '' }], now, 14)).toEqual([]);
+    const undated = parseSalvageLine('refs/salvage/x\t\tsubj');
+    expect(Number.isNaN(undated.commitMs)).toBe(true);
+    expect(selectExpired([undated, parseSalvageLine('refs/salvage/y')], now, 14)).toEqual([]);
+    const old = parseSalvageLine('refs/salvage/o\t1000\tsubj');
+    expect(old.commitMs).toBe(1_000_000);
+    expect(selectExpired([old], now, 14).map((r) => r.ref)).toEqual(['refs/salvage/o']);
   });
 
   it('dry run lists, --apply deletes only old salvage refs and leaves other refs', () => {

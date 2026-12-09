@@ -1,5 +1,6 @@
 import { arcadePlayfield } from '@core/index';
 import { TICK_MS } from './terrain-fx';
+import { clamp01 } from '../views/pose-math';
 
 /** Depths, sizes, the test-probe types and the floor-word hint fade of the terrain view (moved out of terrain-view.ts, no change). */
 
@@ -78,5 +79,5 @@ export interface TerrainState {
 const HINT_TICKS = Math.round(4000 / TICK_MS);
 const HINT_FADE_TICKS = Math.round(160 / TICK_MS); // CHIP-FADE-1: opaque or gone, a short fade only to avoid a pop
 export function labelHintAlpha(sinceFirstSeen: number): number {
-  return Math.max(0, Math.min(1, (HINT_TICKS - sinceFirstSeen) / HINT_FADE_TICKS));
+  return clamp01((HINT_TICKS - sinceFirstSeen) / HINT_FADE_TICKS);
 }

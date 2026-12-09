@@ -95,7 +95,7 @@ export function resolveRoute(hash: string): ResolvedRoute {
 }
 
 /** Placeholder screen until each menu is ported. */
-export function placeholderScreen(title: string): ScreenFactory {
+function placeholderScreen(title: string): ScreenFactory {
   return (param) => {
     let node: HTMLElement | null = null;
     return {

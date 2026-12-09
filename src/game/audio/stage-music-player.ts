@@ -38,7 +38,7 @@ export interface MusicHost {
 /** How far ahead (seconds of audio clock) notes are scheduled on each tick. */
 export const LOOKAHEAD_S = 0.5;
 /** Per-voice level on the music bus. */
-export const VOICE_LEVEL = { bass: 0.18, pad: 0.1 } as const;
+const VOICE_LEVEL = { bass: 0.18, pad: 0.1 } as const;
 const WAVE = { bass: 'triangle', pad: 'sine' } as const;
 const QUIET = 0.0001;
 const ATTACK_S = 0.01;
@@ -113,6 +113,7 @@ export class StageMusicPlayer {
     const ctx = this.host.ctx;
     const t0 = this.startAt + n.startMs / 1000;
     const t1 = t0 + n.durMs / 1000;
+    if (t1 <= ctx.currentTime) return; // ended during a stall (hidden tab): nothing left to hear
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = WAVE[n.voice];
