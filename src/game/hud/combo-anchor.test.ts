@@ -278,13 +278,14 @@ describe('placeCombo layout invariants (seeded sweep; replaces e2e combo-anchor 
       const w = 60 + r() * 120;
       const h = 30 + r() * 60;
       const halfW = w / 2;
-      // Heads hug the walls; a head past a wall is clamped sideways by the frame, which can move it under another chip, so overshoot
-      // runs (about a third) carry no ceiling chips.
+      // Heads hug the walls; overshoot runs (about a third) put the head past a wall, so the frame clamps it sideways under a
+      // possibly different chip (placeCombo looks the ceiling up again at the clamped x); their chips sit over the nearer wall's 240 px, where that happens.
       const overshoot = r() < 0.33;
+      const centreX = frame.x + frame.w / 2;
       const headX = overshoot ? frame.x - 40 + r() * (frame.w + 80) : frame.x + MARGIN + halfW + r() * (frame.w - 2 * (MARGIN + halfW));
       const b0 = frame.y + 130 + r() * (frame.h - 130 - BAR + 30);
       const ceilRects: HudRect[] = [];
-      for (let i = 0, c = overshoot ? 0 : Math.floor(r() * 4); i < c; i++) ceilRects.push({ x: frame.x + r() * frame.w, y: 90 + r() * 40, w: 40 + r() * 200, h: 10 + r() * 40 });
+      for (let i = 0, c = overshoot ? 1 + Math.floor(r() * 3) : Math.floor(r() * 4); i < c; i++) ceilRects.push({ x: overshoot ? (headX < centreX ? frame.x : frame.x + frame.w - 240) + r() * 240 : frame.x + r() * frame.w, y: 90 + r() * 40, w: 40 + r() * 200, h: 10 + r() * 40 });
       const obstacles: HudRect[] = [];
       for (let i = 0, c = Math.floor(r() * 5); i < c; i++) obstacles.push({ x: frame.x + r() * frame.w, y: 110 + r() * (frame.h - 200), w: 30 + r() * 180, h: 20 + r() * 120 });
       const lane: HudRect = { x: headX - 80, y: b0 + 8, w: 160, h: 100 };
