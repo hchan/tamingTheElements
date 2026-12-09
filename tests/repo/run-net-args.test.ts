@@ -43,6 +43,16 @@ describe('sim:net main() argument handling', () => {
     expect(main([flag, value])).toBe(2);
     expect(errors).toContain(`bad ${flag}`);
   });
+  it.each([
+    [['--seed', '1.5'], 'seed'],
+    [['--ticks='], 'ticks'],
+    [['--seed='], 'seed'],
+    [['--ticks', '10', '--seed', '0x10'], 'seed'],
+    [['--ticks', '1e2'], 'ticks'],
+  ])('rejects %j as bad --%s', (args, flag) => {
+    expect(main(args)).toBe(2);
+    expect(errors).toContain(`bad --${flag}`);
+  });
   it('still accepts --loss 1 with whole ticks', () => {
     expect(main(['--ticks', '50', '--loss', '1', '--json'])).toBe(0);
   });
