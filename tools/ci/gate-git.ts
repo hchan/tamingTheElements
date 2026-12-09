@@ -105,13 +105,15 @@ export function writeStamp(cwd: string, name: string, data: Stamp): void {
 export const recentCommitStamps = (cwd: string): { totalSec: number }[] => {
   const dir = stampDir(cwd);
   return newestFirst(dir, 'commit')
-    .slice(0, 3)
     .flatMap((n) => {
       try {
-        return [JSON.parse(readFileSync(join(dir, n), 'utf8')) as { totalSec: number }];
+        const v: unknown = JSON.parse(readFileSync(join(dir, n), 'utf8'));
+        const t = typeof v === 'object' && v !== null ? (v as { totalSec?: unknown }).totalSec : undefined;
+        return typeof t === 'number' && Number.isFinite(t) ? [v as { totalSec: number }] : [];
       } catch (e) {
-        if (gone(e)) return [];
+        if (gone(e) || e instanceof SyntaxError) return [];
         throw e;
       }
-    });
+    })
+    .slice(0, 3);
 };
