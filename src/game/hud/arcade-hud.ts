@@ -3,6 +3,7 @@ import {
   NUMBER_SLOTS, NUMBER_MS, NUMBER_CALL_HOLD_MS, NUMBER_FAN, NUMBER_MERGE_MS, NUMBER_MERGE_PX, NUMBERS_PER_FIGHTER, COMBO_MIN_HITS, COMBO_HOLD_MS, COMBO_POP_MS, COMBO_MILESTONES, type DamageNumber, type ComboShown,
 } from './damage-number-math';
 import { meterBarsOf, type MeterShown } from './meter-math';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 
 export * from './meter-math';
 export * from './damage-number-math';
@@ -209,8 +210,8 @@ export const HUD_AVOID_KEY = 'tte.hudAvoid';
 export const CHIP_RECTS_KEY = 'tte.chipRects';
 
 /** The HUD camera's real visible frame in HUD px for a view `viewW` logical px wide (zoom = res, centred on 640,360). `HUD_FRAME` is right at 1280 only. */
-export function hudFrame(viewW: number, out: { x: number; y: number; w: number; h: number } = { x: 0, y: 0, w: 0, h: 0 }, viewH = 720): { x: number; y: number; w: number; h: number } {
-  out.x = 640 - viewW / 2;
+export function hudFrame(viewW: number, out: { x: number; y: number; w: number; h: number } = { x: 0, y: 0, w: 0, h: 0 }, viewH = LOGICAL_HEIGHT): { x: number; y: number; w: number; h: number } {
+  out.x = LOGICAL_WIDTH / 2 - viewW / 2;
   out.y = 0;
   out.w = viewW;
   out.h = viewH;

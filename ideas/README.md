@@ -9,6 +9,8 @@ Three folders say where an idea stands:
 - `in-progress/`: being built (`status: in-progress`).
 - `done/`: shipped (`status: done`); kept for history.
 
+**Priority (owner, 2026-12-08).** Every idea carries `priority: high|medium|low` in its frontmatter. All ideas that existed on 2026-12-08 are `medium`. New ideas lean `low` (the owner wants the todo list to end with only medium and low left); use `high` only for work that blocks something. Builders take high first, then medium, then low.
+
 **Status words are exact.** A file in `brainstorm/` uses `status: idea` (or `planned`), never `status: brainstorm` and never `status: done`. `brainstorm`, `idea` and `done` are not interchangeable: the folder name is not a status. New idea files start as:
 
 ```

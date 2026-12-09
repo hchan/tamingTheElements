@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-27
+priority: medium
 ---
 
 # Wall hold is switched off by the staleness gate (durrok)

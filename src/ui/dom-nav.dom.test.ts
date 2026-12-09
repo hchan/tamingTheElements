@@ -1,13 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { jumpToFightChip, navigateHash } from './dom';
-
-function button(disabled = false): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.disabled = disabled;
-  document.body.append(b);
-  return b;
-}
+import { bodyButton } from './dom-nav-kit';
 
 describe('navigateHash', () => {
   afterEach(() => {
@@ -38,13 +32,13 @@ describe('jumpToFightChip', () => {
   });
 
   it('focuses the first enabled target on click', () => {
-    const [fight, random] = [button(true), button()];
+    const [fight, random] = [bodyButton(true), bodyButton()];
     jumpToFightChip([fight, random]).click();
     expect(document.activeElement).toBe(random);
   });
 
   it('focuses the first target when it is enabled', () => {
-    const [fight, random] = [button(), button()];
+    const [fight, random] = [bodyButton(), bodyButton()];
     jumpToFightChip([fight, random]).click();
     expect(document.activeElement).toBe(fight);
   });

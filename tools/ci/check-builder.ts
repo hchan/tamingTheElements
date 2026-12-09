@@ -6,6 +6,7 @@
  */
 import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { changedFiles, parseBase } from './changed-files';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
 import { classify } from './risk-paths';
@@ -42,15 +43,7 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
   return { risky: false, reason: verdict.reason, steps };
 }
 
-export function parseBase(argv: readonly string[]): string {
-  const i = argv.indexOf('--base');
-  return i >= 0 ? (argv[i + 1] ?? 'main') : 'main';
-}
-
-function changedFiles(base: string): string[] {
-  const git = (a: string[]): string[] => execFileSync('git', a, { encoding: 'utf8' }).split('\n').filter(Boolean);
-  return [...new Set([...git(['diff', '--no-renames', '--name-only', base]), ...git(['ls-files', '--others', '--exclude-standard'])])];
-}
+export { parseBase };
 
 async function main(): Promise<number> {
   const argv = process.argv.slice(2);

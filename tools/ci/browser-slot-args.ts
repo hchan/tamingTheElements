@@ -19,8 +19,12 @@ export function headedFlag(cmd: readonly string[], env: Env = process.env): stri
   return cmd.find((a) => a === '--headed' || a === '--ui' || a === '--debug' || a.startsWith('--ui-') || a.startsWith('--headed='));
 }
 
-/** Parse an env millisecond value; NaN, empty, zero or negative falls back (NaN made the timeout check never true). */
+/** Largest delay setTimeout honours (above it the timer fires at once). */
+const MAX_TIMER_MS = 2147483647;
+
+/** Parse an env millisecond value: digits only, 1..2147483647; anything else (NaN, empty, `1e3`, `0x10`, ' 5', negative) falls back. */
 export function positiveMs(raw: string | undefined, fallback: number): number {
-  const n = raw === undefined || raw.trim() === '' ? NaN : Number(raw);
-  return Number.isFinite(n) && n > 0 ? n : fallback;
+  if (raw === undefined || !/^[0-9]+$/.test(raw)) return fallback;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n > 0 && n <= MAX_TIMER_MS ? n : fallback;
 }

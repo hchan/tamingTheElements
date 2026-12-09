@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeSha } from './helpers/fake-sha';
 
 // realRerun decides whether a red reproduces on rerun. child_process is mocked: no real git, vitest or PC is touched.
 const cp = vi.hoisted(() => ({ spawn: vi.fn(), spawnSync: vi.fn() }));
@@ -7,7 +8,7 @@ vi.mock('node:child_process', () => cp);
 
 import { RERUN_TIMEOUT_MS, classifyRed, realRerun } from '../../tools/ci/pc-gate-fallbacks';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const SPECS = ['tests/repo/x.test.ts'];
 
 type Fake = EventEmitter & { pid: number };

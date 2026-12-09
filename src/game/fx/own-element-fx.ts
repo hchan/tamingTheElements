@@ -1,8 +1,9 @@
 import { STAGE_ELEMENTS, inPatch } from './terrain-fx';
 import { hash01 } from './grim-fx';
+import { TAU } from './tau';
 
 /**
- * Own-element patch effects (ideas/in-progress/own-element-tile-effects.md, WP 1, view only): a hero standing on a stage patch
+ * Own-element patch effects (ideas/done/own-element-tile-effects.md, WP 1, view only): a hero standing on a stage patch
  * of its own element gets a looping animation of that element: water rising motes, a ripple and a plus pulse on each heal;
  * fire flames licking up; air wind swirls and leaves; earth stone plates and dust. Pure rules (no Phaser, no sim state): the
  * decision (which hero, which element) and the shapes, written into a fixed pool of parts that the Phaser side
@@ -14,7 +15,7 @@ import { hash01 } from './grim-fx';
 /** Muted (grim) colour per element index 1 fire .. 4 air. */
 export const OWN_COLORS = [0xc8581a, 0x6f9aa6, 0xa89572, 0xaab4a8] as const;
 /** Per element index 1 fire .. 4 air: the screen-reader text and the shape text (what the part shapes depict) of its effect. */
-export const OWN_LABELS = [
+const OWN_LABELS = [
   { sr: 'Fire hero on a fire patch: flames lick up round its feet', shape: 'flames and embers' },
   { sr: 'Water hero on a water patch: it heals over time', shape: 'rising motes, ripples and a heal plus' },
   { sr: 'Earth hero on an earth patch: stone plates circle it', shape: 'stone plates and dust' },
@@ -132,7 +133,7 @@ export function fillParts(kind: number, b: Box, age: number, reduced: boolean, s
   } else if (kind === 3) {
     // Five stone plates orbiting the body in a slow ring (a shield), and dust drifting off the ground.
     for (let i = 0; i < 5; i++) {
-      const ang = (i * Math.PI * 2) / 5 + t * 0.025;
+      const ang = (i * TAU) / 5 + t * 0.025;
       put(Shape.plate, cx + Math.cos(ang) * b.w * 0.85, cy + Math.sin(ang) * b.h * 0.5, 9 + (i % 2) * 2, ang + Math.PI / 4, 0.9, color);
     }
     for (let i = 0; i < 7; i++) {

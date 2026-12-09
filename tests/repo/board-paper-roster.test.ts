@@ -11,7 +11,7 @@ describe('board-paper ROSTER matches src/core/data/characters.ts', () => {
   });
   it.each(ROSTER.map((h) => [h.name, h] as const))('%s element, hp and speed', (_n, h) => {
     const c = byId.get(h.name);
-    expect(c, `${h.name} missing from CHARACTERS`).toBeDefined();
+    expect(String(c?.id), `${h.name} missing from CHARACTERS`).toBe(h.name);
     expect({ el: h.el, hp: h.hp, speed: h.speed }).toEqual({ el: c?.element, hp: c?.maxHealth, speed: c?.speed });
   });
 });

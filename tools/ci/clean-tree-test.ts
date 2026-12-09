@@ -7,6 +7,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseBase } from './changed-files';
 
 const CLEAN_TREE_PATH = /^(tools\/ci|tests\/repo)\//;
 const TEST_FILE = /^tests\/repo\/.*\.test\.ts$/;
@@ -54,8 +55,7 @@ export function changedPaths(base: string, cwd?: string): string[] {
 }
 
 export function main(argv: readonly string[] = process.argv.slice(2)): number {
-  const i = argv.indexOf('--base');
-  const base = i >= 0 ? (argv[i + 1] ?? 'main') : 'main';
+  const base = parseBase(argv);
   const root = git(['rev-parse', '--show-toplevel']);
   if (git(['status', '--porcelain', '--untracked-files=no']) !== '') {
     console.log('test:clean-tree: uncommitted tracked changes; commit first (the clean tree is HEAD)');

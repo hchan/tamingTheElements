@@ -1,7 +1,9 @@
 ---
 status: idea
+added: 2026-11-29
 size: S
 sim: yes
+priority: medium
 ---
 # Re-fit the Arcade 2v2 life table after the stun retune (SIM_VERSION 124)
 

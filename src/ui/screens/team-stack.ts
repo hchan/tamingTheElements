@@ -169,6 +169,7 @@ export function teamStack(initial: TeamStackProps): TeamStack {
   });
   list.addEventListener('keydown', (e) => {
     if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    if (e.repeat) return;
     const i = views.findIndex((v) => v.btn === e.target);
     if (i < 0 || props.rows[i]?.state !== 'mine') return;
     e.preventDefault();
