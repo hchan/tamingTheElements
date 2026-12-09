@@ -153,6 +153,8 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
           go.id = 'continueToGarrison';
           go.setAttribute('href', '#garrison');
           page.append(go);
+          // The clicked button was just removed: put focus on the next step instead of dropping it to the body.
+          go.focus();
         }
         page.append(backLink());
       };
