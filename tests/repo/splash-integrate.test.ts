@@ -27,6 +27,11 @@ describe('splash integrate', () => {
     const [j] = planJobs({ bd_plate_air: { ...ok, approved: 'bd_plate_air_t2i_48620_1536x640.png', darken: 0.12 } }, '/x', yes);
     expect(j?.options).toEqual({ darken: 0.12 });
   });
+  it('plans the vs slot from a t2i name and adds a vs group', () => {
+    const [j] = planJobs({ bd_vs_air: { ...ok, approved: 'bd_vs_air_t2i_68022_1536x640.png' } }, '/x', yes);
+    expect(j).toMatchObject({ slot: 'vs', element: 'air', url: 'img/splash/vs-air.webp', width: 1536, height: 640 });
+    expect(mergeIndex({ plate: { air: 'a' } }, j ? [j] : [])).toEqual({ plate: { air: 'a' }, vs: { air: 'img/splash/vs-air.webp' } });
+  });
   it('refuses empty, unapproved, mismatched or missing input', () => {
     expect(() => planJobs({}, '/x', yes)).toThrow(/no entries/);
     expect(() => planJobs({ bd_plate_fire: { ...ok, reviewer: 'me' } }, '/x', yes)).toThrow(/art-director/);
@@ -51,6 +56,13 @@ describe('splash index on disk', () => {
     for (const u of listed) expect(existsSync(`public/assets/${u}`), u).toBe(true);
     const onDisk = readdirSync(dir).filter((f) => f.endsWith('.webp')).map((f) => `img/splash/${f}`).sort();
     expect(listed).toEqual(onDisk);
+  });
+  it('every vs cell has an approval record (earth is pending a revise and may be absent)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const idx = JSON.parse(readFileSync('public/assets/img/splash/splash.json', 'utf8')) as Record<string, Record<string, string>>;
+    const a = JSON.parse(readFileSync('tools/assets/splash-gen/provenance/approval.json', 'utf8')) as Record<string, unknown>;
+    expect(Object.keys(idx['vs'] ?? {}).sort()).toEqual(expect.arrayContaining(['air', 'fire', 'water']));
+    for (const el of Object.keys(idx['vs'] ?? {})) expect(a[`bd_vs_${el}`], el).toBeDefined();
   });
   it('ships its approval record', async () => {
     const { readFileSync } = await import('node:fs');
