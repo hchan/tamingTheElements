@@ -98,6 +98,8 @@ function buildRow(entry: GarrisonRow, sel: Selection, d: GarrisonDeps, toggleRow
   row.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
+      // Holding the key auto-repeats; only the first press toggles.
+      if (e.repeat) return;
       toggle();
     }
   });
