@@ -16,4 +16,9 @@ describe('flake-hunt parseArgs', () => {
     expect(() => parseArgs(['--repeat', '0'])).toThrow(/positive/);
     expect(() => parseArgs(['--budget-min'])).toThrow(/positive/);
   });
+  it('rejects non-decimal spellings', () => {
+    expect(() => parseArgs(['--budget-min', 'Infinity'])).toThrow(/positive/);
+    expect(() => parseArgs(['--budget-min', '0x10'])).toThrow(/positive/);
+    expect(() => parseArgs(['--repeat', '1e1'])).toThrow(/positive/);
+  });
 });
