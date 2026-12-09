@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS, HERO_STYLE, SimEventKind, getCharacter, characterId, type SimEvent } from '@core/index';
 import { VOICES, createSynth, type SfxContext } from './element-sfx';
-import { HERO_VOICES, heroCueOf, heroOfSprite, heroTune, playHeroCue, type HeroResolver } from './hero-voice';
+import { HERO_VOICES, heroCueOf, heroOfSprite, heroResolverOf, heroTune, playHeroCue, type HeroResolver } from './hero-voice';
 
 const HEROES = Object.keys(HERO_STYLE);
 /** The table row of `id` (throws when missing, which the first test reports by name). */
@@ -119,5 +119,37 @@ describe('playHeroCue through the synth', () => {
   it('drops an unknown hero', () => {
     const f = fakeCtx();
     expect(playHeroCue(createSynth(f.ctx), 'nobody', 'hurt')).toBe(false);
+  });
+});
+
+describe('heroResolverOf', () => {
+  const [a, b] = HEROES;
+  const sprite = (id: string | undefined): string => getCharacter(characterId(id ?? '')).sprite;
+  const view = (arcade: { active(team: number): number } | undefined) => ({
+    forEachCharacter: (visit: (c: { id: number; sprite: string }) => void) => {
+      visit({ id: 3, sprite: sprite(a) });
+      visit({ id: 7, sprite: sprite(b) });
+      visit({ id: 9, sprite: 'dummyTarget' });
+    },
+    arcade: () => arcade,
+  });
+
+  it('ofEntity maps an entity to its hero through the sprite, and an unknown id or sprite to undefined', () => {
+    const who = heroResolverOf(view(undefined));
+    expect(who.ofEntity(3)).toBe(a);
+    expect(who.ofEntity(7)).toBe(b);
+    expect(who.ofEntity(9)).toBeUndefined();
+    expect(who.ofEntity(42)).toBeUndefined();
+  });
+
+  it('ofTeam is undefined without an arcade view or an active fighter', () => {
+    expect(heroResolverOf(view(undefined)).ofTeam(0)).toBeUndefined();
+    expect(heroResolverOf(view({ active: () => undefined as unknown as number })).ofTeam(0)).toBeUndefined();
+  });
+
+  it('ofTeam resolves the active fighter of that team', () => {
+    const who = heroResolverOf(view({ active: (team) => (team === 0 ? 3 : 7) }));
+    expect(who.ofTeam(0)).toBe(a);
+    expect(who.ofTeam(1)).toBe(b);
   });
 });

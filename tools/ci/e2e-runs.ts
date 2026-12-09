@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { flagValue } from './flag-arg';
+import { intFlagValue } from './flag-arg';
 import { localStamp as osStamp, osOffsetMin } from './pc-greens';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 import { HOUR_MS, pad2 } from './time-units';
@@ -154,8 +154,7 @@ const realIo: MainIo = { git, readFile: (p) => readFileSync(p, 'utf8') };
 
 /** Exit 0 ok, 1 when the history file is unreadable (not ENOENT) or a git command failed (warning on stderr, `error` in the JSON), 2 on usage. */
 export function main(argv: readonly string[], cwd: string = process.cwd(), io: MainIo = realIo): number {
-  const rawN = flagValue(argv, '--n');
-  const n = rawN !== undefined ? Number(rawN) : argv.includes('--n') ? NaN : DEFAULT_N; // a bare trailing --n is a usage error, not the default
+  const n = argv.some((a) => a === '--n' || a.startsWith('--n=')) ? intFlagValue(argv, '--n') : DEFAULT_N; // a bare or non-digit --n is a usage error, not the default
   if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: e2e-runs.ts [--n 24] [--json]\n'); return 2; }
   const common = io.git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (common === null) { process.stderr.write('not a git checkout\n'); return 2; }

@@ -16,6 +16,11 @@ describe('long-gate-verdict', () => {
     expect(() => parseCliArgs(['--now', 'x'])).toThrow(/ISO/);
     expect(() => parseCliArgs(['--max-age-hours', '0'])).toThrow();
   });
+  it('--max-age-hours takes plain decimal digits only', () => {
+    for (const v of ['0x18', '1e2', ' 12', '']) expect(() => parseCliArgs(['--max-age-hours', v]), JSON.stringify(v)).toThrow(/positive number/);
+    expect(parseCliArgs(['--max-age-hours', '12']).maxAgeHours).toBe(12);
+    expect(parseCliArgs(['--max-age-hours', '1.5']).maxAgeHours).toBe(1.5);
+  });
   it('ignores the gate only for the exact string true', () => {
     expect(ignoreFlag('true')).toBe(true);
     for (const v of [undefined, '', 'false', 'TRUE', '1']) expect(ignoreFlag(v)).toBe(false);
