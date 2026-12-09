@@ -36,6 +36,19 @@ describe('guestTokenStore', () => {
     expect(m.has(GUEST_TOKEN_KEY)).toBe(false);
   });
 
+  it('an empty value clears the older token and never reaches storage', () => {
+    const { m, s } = mem();
+    const sets: string[] = [];
+    const spy = { ...s, setItem: (k: string, v: string): void => { sets.push(v); s.setItem(k, v); } };
+    const st = guestTokenStore(spy, () => 1000);
+    st.save('ok', 1000);
+    st.save('', 1000);
+    expect(m.has(GUEST_TOKEN_KEY)).toBe(false);
+    expect(st.load()).toBeUndefined();
+    expect(sets).toHaveLength(1);
+    expect(sets.some((v) => v.includes('"v":""'))).toBe(false);
+  });
+
   it('caps the ttl at 24 h', () => {
     const { m, s } = mem();
     guestTokenStore(s, () => 100).save('abc', 10 * MAX_GUEST_TOKEN_MS);
