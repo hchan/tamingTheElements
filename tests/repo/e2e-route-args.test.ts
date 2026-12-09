@@ -146,7 +146,7 @@ describe('lane and spec', () => {
     expect(repeatOf(['--repeat-each=4'])).toBe(4);
     expect(repeatOf([])).toBe(1);
   });
-  it('builds direct playwright commands (pages/itch add their config) and a flake command with its summary fetched back', () => {
+  it('builds direct playwright commands (pages adds its config) and a flake command with its summary fetched back', () => {
     const src = { sha: 'a'.repeat(40), bytes: 0 };
     expect(buildSpec(P('pages', '--grep', 'p'), 'i-1', 'short', src).command).toEqual(['corepack', 'pnpm', 'exec', 'playwright', 'test', '--config', 'playwright.pages.config.ts', '--grep', 'p']);
     const smoke = buildSpec(P('run', '--smoke', '--workers', '2'), 'i-1', 'short', src);
