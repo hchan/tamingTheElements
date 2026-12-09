@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: low
 added: 2026-12-08
 ---
@@ -13,6 +13,6 @@ Re-run the `git grep` first; the list may have changed (pc-gate.ts had none at f
 
 ## Progress
 - DONE slice: merge-queue-recent.ts recentMergeCount now digits-only (`/^\d{1,6}$/`); test in tests/repo/merge-queue-recent-tests.test.ts (fails without the fix).
-- OPEN slice: pc-probe.ts detailBudgetMs (`Number(env['TTE_PC_PROBE_DETAIL_MS'])` accepts '1e3', '0x10') -> strict digits check.
-- OPEN slice: cpu-slot-release.ts:16 pid read (`Number(env[SLOT_ENV.pid])`; '' is 0 and rejected, but '0x1F'/'1e3' accepted) -> strict digits check.
-- OPEN slice: widen guard pattern in tests/repo/ci-lax-number-parse-guard.test.ts to `Number(env[` once the two sites above are strict (browser-slot.ts, cpu-slot.ts no longer match in the current grep; re-run it).
+- MOVED slice (see ci-env-number-reads-audit-remaining): pc-probe.ts detailBudgetMs (`Number(env['TTE_PC_PROBE_DETAIL_MS'])` accepts '1e3', '0x10') -> strict digits check.
+- MOVED slice (see ci-env-number-reads-audit-remaining): cpu-slot-release.ts:16 pid read (`Number(env[SLOT_ENV.pid])`; '' is 0 and rejected, but '0x1F'/'1e3' accepted) -> strict digits check.
+- MOVED slice (see ci-env-number-reads-audit-remaining): widen guard pattern in tests/repo/ci-lax-number-parse-guard.test.ts to `Number(env[` once the two sites above are strict (browser-slot.ts, cpu-slot.ts no longer match in the current grep; re-run it).
