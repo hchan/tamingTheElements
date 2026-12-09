@@ -10,7 +10,7 @@ const dirs: string[] = [];
 function run(root: string, input: string, env: Record<string, string> = { TTE_AGENT_POOL: '1' }): number {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', TTE_SLO_DIR: join(root, 'no-slo'), TTE_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-claim-locks'), ...env },
+    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_HOOK_DEADLINE_S: '30', TTE_POOL_FAKE_FREE_GB: '500', TTE_SLO_DIR: join(root, 'no-slo'), TTE_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-claim-locks'), ...env },
     encoding: 'utf8',
   });
   return r.status ?? -1;
@@ -21,7 +21,7 @@ const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(proc
 function runFull(root: string, input: string, env: Record<string, string> = {}): { status: number; stderr: string } {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', TTE_SLO_DIR: join(root, 'no-slo'), TTE_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-claim-locks'), TTE_CPU_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-cpu-locks'), ...env },
+    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '7', TTE_POOL_HOOK_DEADLINE_S: '30', TTE_POOL_FAKE_FREE_GB: '500', TTE_SLO_DIR: join(root, 'no-slo'), TTE_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-claim-locks'), TTE_CPU_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-cpu-locks'), ...env },
     encoding: 'utf8',
   });
   return { status: r.status ?? -1, stderr: r.stderr };
@@ -184,7 +184,7 @@ describe('stop-agent-pool hook', () => {
       const root = makeRoot([fresh('s1', 'agent-a.output')]);
       mkdirSync(join(root, '.claude'), { recursive: true });
       if (text !== null) writeFileSync(join(root, '.claude', 'agent-pool.target'), text);
-      return runFull(root, '{"session_id":"s1"}', env);
+      return runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '', ...env });
     };
     it('file sets the target', () => {
       expect(withFile('10\n').stderr).toContain('of 10');
@@ -411,6 +411,14 @@ describe('stop-agent-pool hook', () => {
     expect(r.status).toBe(0);
     expect(r.stderr).toContain('disk emergency: free space first');
     expect(runFull(root, '{"session_id":"s1"}', { TTE_POOL_FAKE_FREE_GB: '5' }).status).toBe(2);
+  });
+  it('skips the disk call when the hook deadline is exhausted (TTE_POOL_HOOK_DEADLINE_S=0)', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const r = runFull(root, '{"session_id":"s1"}', { TTE_POOL_FAKE_FREE_GB: '5', TTE_POOL_HOOK_DEADLINE_S: '0' });
+    expect(r.stderr).not.toContain('GB free');
+  });
+  it('keeps the default hook deadline at 7 s', () => {
+    expect(readFileSync(hook, 'utf8')).toContain('${TTE_POOL_HOOK_DEADLINE_S:-7}');
   });
 });
 
