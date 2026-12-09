@@ -24,6 +24,18 @@ describe('defence view: guard shield and guard bar', () => {
   });
 });
 
+describe('defence view: guard pose toggle', () => {
+  it('shows the shield on a guard pose and hides it again once the pose ends', () => {
+    const m = mount();
+    m.guarding[0] = true;
+    m.frame();
+    expect(state(m.scene).shields).toBe(1);
+    m.guarding[0] = false;
+    m.frame();
+    expect(state(m.scene)).toMatchObject({ shields: 0, bars: [] });
+  });
+});
+
 describe('defence view: dash afterimages and projectile trails', () => {
   it('samples the dasher every 2 ticks into three reused images, then fades them out after the dash', () => {
     const m = mount();
