@@ -1,4 +1,4 @@
-import { CHARACTERS, getCharacter, type CharacterId } from '@core/menu-index';
+import { CHARACTERS, RACE_SUPERS, getCharacter, type CharacterId } from '@core/menu-index';
 import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { el } from '../dom';
 import { ELEMENT_MARKS } from '../element-marks';
@@ -44,9 +44,14 @@ const ABILITY_QUIRKS: Readonly<Record<string, string>> = {
   'steal-health': 'Drains health on hit',
 };
 
+/** Chip for a hero whose super drains health (`drainPm` above 0 in `RACE_SUPERS`). */
+export const SUPER_DRAIN_QUIRK = 'Super drains health';
+
 /** The quirk chips of a hero, in ability order; empty when its kit has none. */
 export function heroQuirks(id: CharacterId): string[] {
-  return getCharacter(id).abilities.flatMap((a) => ABILITY_QUIRKS[a] ?? []);
+  const chips = getCharacter(id).abilities.flatMap((a) => ABILITY_QUIRKS[a] ?? []);
+  if ((RACE_SUPERS[id]?.drainPm ?? 0) > 0) chips.push(SUPER_DRAIN_QUIRK);
+  return chips;
 }
 
 export interface HeroPanel {

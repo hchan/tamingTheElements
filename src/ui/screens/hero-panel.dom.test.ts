@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { CHARACTERS, getCharacter } from '@core/menu-index';
+import { CHARACTERS, RACE_SUPERS, getCharacter } from '@core/menu-index';
 import type { CharacterId } from '@core/menu-index';
 import { ELEMENT_ORDER, heroProfile, heroStyle, heroesPerElement } from './hero-info';
-import { ALIGNMENT_HINT, heroAbilityList, heroGrid, heroQuirks, heroPanel, heroStatsList, styleBadge } from './hero-panel';
+import { ALIGNMENT_HINT, heroAbilityList, heroGrid, heroQuirks, heroPanel, heroStatsList, styleBadge, SUPER_DRAIN_QUIRK } from './hero-panel';
 
 const RACES = CHARACTERS.slice(0, 14)
   .filter((c) => ELEMENT_ORDER.includes(c.element))
@@ -133,7 +133,14 @@ describe('hero panel Quirks chips', () => {
   };
   it('shows the falloff chip for a Fire Blast hero and the drain chip for Wispera', () => {
     expect(chips('sindarosa' as CharacterId)).toEqual(['Shots fade with distance']);
-    expect(chips('wispera' as CharacterId)).toEqual(['Drains health on hit']);
+    expect(chips('wispera' as CharacterId)).toEqual(['Drains health on hit', SUPER_DRAIN_QUIRK]);
+  });
+  it('shows the super-drain chip exactly for the heroes whose super has drainPm', () => {
+    const drainers = Object.entries(RACE_SUPERS).filter(([, s]) => s.drainPm > 0).map(([slug]) => slug).sort();
+    expect(drainers).toEqual(['fiara', 'glimmaw', 'umbrel', 'wispera']);
+    for (const slug of drainers) expect(chips(slug as CharacterId), slug).toContain(SUPER_DRAIN_QUIRK);
+    expect(chips('fiara' as CharacterId)).toEqual([SUPER_DRAIN_QUIRK]);
+    expect(chips('cyclonius' as CharacterId)).not.toContain(SUPER_DRAIN_QUIRK);
   });
   it('shows no quirk row for a hero without a quirk', () => {
     const p = heroPanel();
