@@ -309,10 +309,10 @@ export function mergeIdeaSides(path: string, ours: string, theirs: string): stri
 }
 
 /** `git grep -E` pattern for conflict markers, including the diff3 `|||||||` base separator. */
-export const CONFLICT_MARKER_GREP = '^(<<<<<<<|>>>>>>>|\\|\\|\\|\\|\\|\\|\\|) ';
+export const CONFLICT_MARKER_GREP = '^(<{7,}|>{7,}|\\|{7,}) ';
 
 /** True when text has a conflict-marker line (`<<<<<<< `, `>>>>>>> ` or the diff3 `||||||| ` separator). */
-export const hasConflictMarkers = (text: string): boolean => /^(<<<<<<<|>>>>>>>|\|\|\|\|\|\|\|)( |$)/m.test(text);
+export const hasConflictMarkers = (text: string): boolean => /^(<{7,}|>{7,}|\|{7,})( |$)/m.test(text);
 
 export const SLOW_CHECK_MS = 5 * 60 * 1000;
 
