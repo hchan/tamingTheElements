@@ -48,6 +48,12 @@ describe('link quality words', () => {
     expect(linkLine(undefined)).toBe('Link: measuring...');
   });
 
+  it('non-finite or non-positive round trips read as measuring', () => {
+    for (const bad of [NaN, Infinity, -Infinity, -5, 0]) {
+      expect(linkLine(bad)).toBe('Link: measuring...');
+    }
+  });
+
   it('smooths over a median so one slow sample never reads poor', () => {
     expect(medianRtt([])).toBeUndefined();
     expect(medianRtt([26, 300, 24, 27, 25])).toBe(26);

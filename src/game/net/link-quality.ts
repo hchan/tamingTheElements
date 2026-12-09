@@ -37,8 +37,8 @@ export function linkQuality(rttMs: number, stats?: Stalls): LinkQuality {
   return 'good';
 }
 
-/** "Link: good, 48 ms" (words, not colour alone); "Link: measuring..." before the first answer. */
+/** "Link: good, 48 ms" (words, not colour alone); "Link: measuring..." before the first answer (also for NaN, infinite or non-positive values). */
 export function linkLine(rttMs: number | undefined, stats?: Stalls): string {
-  if (rttMs === undefined) return 'Link: measuring...';
+  if (rttMs === undefined || !(rttMs > 0) || !Number.isFinite(rttMs)) return 'Link: measuring...';
   return `Link: ${linkQuality(rttMs, stats)}, ${String(Math.round(rttMs))} ms`;
 }
