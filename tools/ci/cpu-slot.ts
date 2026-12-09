@@ -59,8 +59,13 @@ export const CPU_ADAPTIVE_LOAD1 = 20;
 export function slotCount(env: Env, load1?: number): number {
   const raw = env['TTE_CPU_SLOTS'];
   if (raw === undefined || raw === '') return typeof load1 === 'number' && Number.isFinite(load1) && load1 >= 0 && load1 < CPU_ADAPTIVE_LOAD1 ? 3 : 2;
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 0 ? n : 2;
+  return /^\d+$/.test(raw) ? Number(raw) : 2;
+}
+
+/** Load cap from TTE_CPU_LOAD_CAP: plain decimal only, else 1.5 * cores. An explicit '0' disables the guard. */
+export function loadCapOf(env: Env, cores: number): number {
+  const raw = env['TTE_CPU_LOAD_CAP'];
+  return raw !== undefined && /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : 1.5 * cores;
 }
 
 /** Pure load guard: wait while load1 is above the cap (cap <= 0 disables the guard). */
@@ -267,8 +272,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
   let queued = true;
   const onTerm = (sig: NodeJS.Signals): void => { if (queued) { process.stderr.write(STILL_QUEUED_LINE + '\n'); process.exit(sig === 'SIGHUP' ? 129 : 143); } };
   for (const s of ['SIGTERM', 'SIGHUP'] as const) process.once(s, onTerm);
-  const capEnv = Number(env['TTE_CPU_LOAD_CAP']);
-  const cap = Number.isFinite(capEnv) && env['TTE_CPU_LOAD_CAP'] ? capEnv : 1.5 * cpus().length;
+  const cap = loadCapOf(env, cpus().length);
   const name = await acquireSlot({
     root, slots: slotCount(env, loadavg()[0]), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', priority: env['TTE_CPU_SLOT_PRIORITY'] === 'high' ? 'high' : undefined, load: () => loadavg()[0] ?? 0, now: Date.now,
     ...slotWaitMs(env, cmd, process.cwd()),
