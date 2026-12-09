@@ -17,8 +17,9 @@ import {
   type GameAction,
 } from '../../game/platform/input/bindings';
 import type { SaveStore } from '../../game/platform/storage/save-store';
-import { el } from '../dom';
+import { el, statusEl } from '../dom';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
+import { bindingTable } from './binding-table';
 import { loadSave } from './main-menu';
 import type { PadSection } from './pad-bindings-section';
 import type { Screen } from './screen';
@@ -60,41 +61,33 @@ function readLocal(): SaveV2 {
   }
 }
 
-async function persist(store: SaveStore | undefined, bindings: Bindings): Promise<void> {
+export const NOT_SAVED_NOTE = ' Not saved: it applies this session only.';
+
+/** True when the bindings were written; false when storage failed (they still apply this session). */
+async function persist(store: SaveStore | undefined, bindings: Bindings): Promise<boolean> {
   if (store) {
-    const r = await store.load();
-    if (r.ok) await store.save(saveWithBindings(r.value, bindings));
-    return;
+    try {
+      const r = await store.load();
+      if (!r.ok) return false;
+      return (await store.save(saveWithBindings(r.value, bindings))).ok;
+    } catch {
+      return false;
+    }
   }
   try {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(saveWithBindings(readLocal(), bindings)));
+    return true;
   } catch {
-    /* storage unavailable: the bindings still apply for this session */
+    return false;
   }
 }
 
 function bindingTableShell(): HTMLTableElement {
-  const table = el('table', 'keyBindingTable');
-  const caption = el('caption', undefined, 'Game controls');
-  caption.className = 'srOnly';
-  table.append(caption);
-  const head = el('tr');
-  for (const h of ['Action', 'Key', 'Alternate key']) {
-    const th = el('th', undefined, h);
-    th.scope = 'col';
-    head.append(th);
-  }
-  const thead = el('thead');
-  thead.append(head);
-  table.append(thead);
-  return table;
+  return bindingTable('Game controls', ['Action', 'Key', 'Alternate key']);
 }
 
 function fixedKeysTable(): HTMLTableElement {
-  const system = el('table', 'keyBindingTable');
-  const sysCaption = el('caption', undefined, 'Fixed keys');
-  sysCaption.className = 'srOnly';
-  system.append(sysCaption);
+  const system = bindingTable('Fixed keys');
   for (const b of KEY_BINDINGS) {
     const tr = el('tr');
     const th = el('th', undefined, b.action);
@@ -183,7 +176,7 @@ function offerMove(s: Session, e: KeyboardEvent, withAction: GameAction, id: str
 function captureKey(s: Session, e: KeyboardEvent, id: string): void {
   // Tab leaves capture mode and moves focus on as usual, so the capture is never a keyboard trap.
   if (e.code === 'Tab') {
-    s.finish(null);
+    s.finish(id);
     return;
   }
   // Capture phase: nothing else (router Escape, game keys) may react while a key is being chosen.
@@ -223,6 +216,41 @@ function actionButton(id: string, label: string, onClick: () => void): HTMLButto
   return btn;
 }
 
+export const RESET_STATUS = 'Key bindings reset to defaults.';
+export const PRESET_STATUS =
+  'Fighting-game layout applied: attacks on J K L and U I O, Tag on N M and Comma, Trap on P, Cleanse on Semicolon. Reset to defaults brings the number keys back.';
+
+/** Pure: the prompt shown (status line and aria-label) while a key is being captured. */
+export function capturePrompt(action: GameAction): string {
+  return `Press the new key for ${ACTION_LABELS[action]}. Escape cancels.`;
+}
+
+function startCapture(s: Session, btn: HTMLElement, action: GameAction, slot: number, setStop: (stop: () => void) => void): void {
+  s.capture = { action, slot };
+  btn.textContent = 'Press a key...';
+  btn.setAttribute('aria-label', capturePrompt(action));
+  btn.classList.add('keyCapturing');
+  s.status.textContent = capturePrompt(action);
+  const id = btn.id;
+  const onKey = (e: KeyboardEvent): void => {
+    captureKey(s, e, id);
+  };
+  window.addEventListener('keydown', onKey, true);
+  setStop(() => {
+    window.removeEventListener('keydown', onKey, true);
+  });
+}
+
+/** A button that replaces all bindings, saves, says `text` and leaves capture mode. */
+function presetButton(s: Session, id: string, label: string, text: string, next: () => Bindings): HTMLButtonElement {
+  return actionButton(id, label, () => {
+    s.bindings = next();
+    s.save();
+    s.status.textContent = text;
+    s.finish(null);
+  });
+}
+
 export function keyBindingsScreen(store?: SaveStore): Screen {
   let node: HTMLElement | null = null;
   let stopCapture: (() => void) | null = null;
@@ -232,8 +260,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       const page = el('div', 'menuPage');
       node = page;
       appendHeader(page);
-      const status = el('div', 'menuStatus');
-      status.setAttribute('role', 'status');
+      const status = statusEl('div', 'menuStatus');
       const table = bindingTableShell();
       const body = el('tbody');
       table.append(body);
@@ -244,7 +271,9 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
         status,
         save: () => {
           setBindings(s.bindings);
-          void persist(store, s.bindings);
+          void persist(store, s.bindings).then((ok) => {
+            if (!ok) status.append(NOT_SAVED_NOTE);
+          });
         },
         finish: (focusId) => {
           stopCapture?.();
@@ -256,40 +285,24 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       };
       setBindings(s.bindings);
 
+      const begin = (action: GameAction, slot: number, btn: HTMLElement): void => {
+        let target = btn;
+        if (stopCapture !== null) {
+          // Switching from another capture: finish it with a re-render so its button reads its real label again.
+          s.finish(null);
+          target = document.getElementById(btn.id) ?? btn;
+        }
+        startCapture(s, target, action, slot, (stop) => {
+          stopCapture = stop;
+        });
+      };
       const render = (): void => {
         body.replaceChildren();
-        for (const action of GAME_ACTIONS) body.append(bindingRow(s.bindings, action, startCapture));
+        for (const action of GAME_ACTIONS) body.append(bindingRow(s.bindings, action, begin));
       };
 
-      const startCapture = (action: GameAction, slot: number, btn: HTMLElement): void => {
-        stopCapture?.();
-        s.capture = { action, slot };
-        btn.textContent = 'Press a key...';
-        btn.setAttribute('aria-label', `Press the new key for ${ACTION_LABELS[action]}. Escape cancels.`);
-        btn.classList.add('keyCapturing');
-        status.textContent = `Press the new key for ${ACTION_LABELS[action]}. Escape cancels.`;
-        const id = btn.id;
-        const onKey = (e: KeyboardEvent): void => {
-          captureKey(s, e, id);
-        };
-        window.addEventListener('keydown', onKey, true);
-        stopCapture = () => {
-          window.removeEventListener('keydown', onKey, true);
-        };
-      };
-
-      const reset = actionButton('resetBindings', 'Reset to defaults', () => {
-        s.bindings = resetBindings();
-        s.save();
-        status.textContent = 'Key bindings reset to defaults.';
-        s.finish(null);
-      });
-      const sf = actionButton('presetFighting', 'Fighting-game layout (J K L, U I O, N M)', () => {
-        s.bindings = SF_PRESET_BINDINGS;
-        s.save();
-        status.textContent = 'Fighting-game layout applied: attacks on J K L and U I O, Tag on N M and Comma, Trap on P, Cleanse on Semicolon. Reset to defaults brings the number keys back.';
-        s.finish(null);
-      });
+      const reset = presetButton(s, 'resetBindings', 'Reset to defaults', RESET_STATUS, resetBindings);
+      const sf = presetButton(s, 'presetFighting', 'Fighting-game layout (J K L, U I O, N M)', PRESET_STATUS, () => SF_PRESET_BINDINGS);
 
       const system = fixedKeysTable();
       // Lazy: the gamepad section is its own chunk, fetched when this screen opens (keeps the menu entry small).

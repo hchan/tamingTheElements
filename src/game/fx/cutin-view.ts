@@ -42,6 +42,8 @@ export function showCutin(scene: Phaser.Scene, hero: string, from: number, reduc
       const cover = Math.max((1280 + 2 * CUTIN_SLIDE) / img.width, w.height / k / img.height) * k;
       img.setScale(cover).setPosition(w.x + w.width / 2 + frame.dx * k, w.y + w.height / 2).setAlpha(frame.alpha);
     }
+    const pending = new Map<string, () => void>();
+    const failed = new Set<string>();
     const go: Go = (h, f, r, s) => {
       const key = cutinKey(h);
       const begin = (): void => {
@@ -60,12 +62,31 @@ export function showCutin(scene: Phaser.Scene, hero: string, from: number, reduc
         begin();
         return;
       }
-      scene.load.once(`filecomplete-image-${key}`, begin);
+      if (failed.has(key) || pending.has(key)) return; // one pending load per key; a failed key is not refetched this scene
+      const evt = `filecomplete-image-${key}`;
+      const clear = (): void => {
+        scene.load.off(evt, done);
+        scene.load.off('loaderror', onError);
+        pending.delete(key);
+      };
+      const done = (): void => {
+        clear();
+        begin();
+      };
+      const onError = (file: { key?: string }): void => {
+        if (file.key !== key) return;
+        clear();
+        failed.add(key);
+      };
+      pending.set(key, clear);
+      scene.load.on(evt, done);
+      scene.load.on('loaderror', onError);
       scene.load.image(key, cutinUrl(base, h));
       if (!scene.load.isLoading()) scene.load.start();
     };
     const drop = (): void => {
       scene.events.off('update', update);
+      for (const clear of [...pending.values()]) clear();
       runners.delete(scene);
       scene.events.off('shutdown', drop);
       scene.events.off('destroy', drop);

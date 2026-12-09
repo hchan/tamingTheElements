@@ -1,3 +1,4 @@
+import { TICK_MS } from '@core/index';
 import { lungeStretch, settlePose } from '../fx/ability-smooth';
 import type { Pose } from './pose-math';
 
@@ -10,8 +11,6 @@ const SQUEEZE_PULL_PX = 4;
 export const STRIKE_MS = 120;
 export const STRIKE_PUSH_PX = 4;
 const STRIKE_SX = 0.06;
-/** The sim tick length used to turn drawn px per frame into px per tick. */
-const TICK_MS = 20;
 
 /** One character's ability-smoothing inputs (reused by the caller; times on the VFX clock `fxMs`). */
 export interface MotionInput {

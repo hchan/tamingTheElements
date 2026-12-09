@@ -65,6 +65,10 @@ describe('melee', () => {
     expect(z.alpha).toBe(1);
     for (let t = 0; t <= 80; t += 1) expect(meleeGrowIn(t, false).scale).toBeGreaterThanOrEqual(0.8);
   });
+  it('is already past 0.8 scale at half the grow time and close to 1 at full grow time (40 ms)', () => {
+    expect(meleeGrowIn(20, false).scale).toBeGreaterThan(0.8);
+    expect(meleeGrowIn(40, false).scale).toBeCloseTo(1, 6);
+  });
   it('reduced: no scale change, short alpha fade only', () => {
     expect(meleeGrowIn(0, true).scale).toBe(1);
     expect(meleeGrowIn(REDUCED_FADE_MS, true)).toEqual({ scale: 1, alpha: 1 });

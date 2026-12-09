@@ -1,4 +1,5 @@
 import type { SimEvent, SimEventKind } from '@core/index';
+import { NOISE } from './white-noise';
 
 /**
  * Pure rules of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): which synthesised cue each
@@ -15,9 +16,7 @@ export const KO: Kinds['ko'] = 55;
 /** The super cut-in begins (pinned to `SimEventKind` by a test). */
 export const SUPER_STARTED: Kinds['superStarted'] = 50;
 
-/** Oscillator types by layer wave 0..3; wave 4 is band-passed white noise. */
-export const WAVES = ['sine', 'triangle', 'square', 'sawtooth'] as const;
-export const NOISE = 4;
+export { NOISE, WAVES } from './white-noise';
 
 /** One layer: wave, start and end frequency (Hz, exponential sweep), length (ms), gain (0..1), delay (ms, default 0). */
 export type Layer = readonly [wave: number, f0: number, f1: number, ms: number, gain: number, delay?: number];
@@ -168,7 +167,7 @@ export const PITCH_VARY = [1, 1.04, 0.97, 1.02, 0.95, 1.05, 0.98, 1.03, 0.96, 1.
 export const comboPitch = (hits: number): number => 2 ** (Math.min(Math.max(hits - 2, 0), 12) / 12);
 
 /** Pitch of the match stinger after a loss or draw. */
-export const LOSS_PITCH = 0.75;
+const LOSS_PITCH = 0.75;
 
 /** The player's team (index 0, as `winner === 0` above); only its elemental reload chimes. */
 export const READY_TEAM = 0;
