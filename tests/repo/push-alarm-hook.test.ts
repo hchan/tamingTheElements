@@ -58,6 +58,7 @@ describe('push-alarm.mjs', () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('NOT PUSHED');
     expect(r.stdout).toContain('claude failed');
+    expect(r.stdout).toMatch(/\(\d+ h old/);
   });
   it('prints nothing when main equals origin/main', () => {
     expect(runAlarm(fixture({ status: failed, ahead: false }), '2026-11-28T09:00:00Z').stdout).toBe('');
