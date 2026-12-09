@@ -49,7 +49,7 @@
     "clash-halo-shot.spec.ts": { "sec": 24, "tests": 3, "srcTests": 1 },
     "classic-bar-inset.spec.ts": { "sec": 5, "tests": 1, "srcTests": 1 },
     "cleanse-fx.spec.ts": { "sec": 22, "tests": 4, "srcTests": 1 },
-    "combo-anchor.spec.ts": { "sec": 396, "tests": 7, "srcTests": 4 },
+    "combo-anchor.spec.ts": { "sec": 396, "tests": 6, "srcTests": 3 },
     "combo-super-cutin.spec.ts": { "sec": 59, "tests": 1, "srcTests": 1 },
     "crimson-fire-cue-shot.spec.ts": { "sec": 10, "tests": 1, "srcTests": 1 },
     "cutin.spec.ts": { "sec": 20, "tests": 3, "srcTests": 3 },
