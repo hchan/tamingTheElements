@@ -73,6 +73,16 @@ export function detailBudgetMs(env: NodeJS.ProcessEnv = process.env): number {
 export const PROBE_BACKOFF_MS: readonly number[] = [0, 3000, 8000];
 /** A cached `down` is trusted only this long, whatever the up TTL: one failed probe never poisons the cache. */
 export const DOWN_TTL_SEC = 15;
+/** Ceiling for `TTE_PC_PROBE_TTL_SEC`: a huge value would keep an "up" verdict for days. */
+export const MAX_PROBE_TTL_SEC = 3600;
+const DEFAULT_PROBE_TTL_SEC = 60;
+
+/** Cache TTL from the env: digits only, clamped to `MAX_PROBE_TTL_SEC`; blank, signed, exponent or hex values fall back to 60. */
+export function probeTtlSec(env: Record<string, string | undefined>): number {
+  const raw = env['TTE_PC_PROBE_TTL_SEC'];
+  if (raw === undefined || !/^\d+$/.test(raw)) return DEFAULT_PROBE_TTL_SEC;
+  return Math.min(Number(raw), MAX_PROBE_TTL_SEC);
+}
 export const LOAD_BUSY = 10;
 export const MEM_BASE_MB = 2048;
 export const MEM_PER_WORKER_MB = 1536;
@@ -376,9 +386,9 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
     return 2;
   }
   const file = cacheFile(cwd);
-  const ttl = Number(env['TTE_PC_PROBE_TTL_SEC'] ?? 60);
+  const ttl = probeTtlSec(env);
   const now = Date.now();
-  const hit = frames ? undefined : readCache(file, now, Number.isFinite(ttl) ? ttl : 60, keyOf(alias));
+  const hit = frames ? undefined : readCache(file, now, ttl, keyOf(alias));
   const remote: Remote = { alias, distro: env['TTE_REMOTE_DISTRO'] || 'Ubuntu', ssh: env['TTE_SSH'] || 'ssh' };
   const p = hit ?? (await probe(remote, { frames }));
   if (!hit) {
