@@ -32,8 +32,8 @@ export function scoutBriefProblems(text: string): string[] {
   return out;
 }
 
-export interface PoolVerdict { code: number; reason?: string }
-export interface SlugClass { slug: string; kind: 'drop' | 'verify' | 'keep'; reason?: string }
+interface PoolVerdict { code: number; reason?: string }
+interface SlugClass { slug: string; kind: 'drop' | 'verify' | 'keep'; reason?: string }
 
 /** Slugs listed in scout output, in order, without duplicates. */
 export function scoutSlugs(text: string): string[] {

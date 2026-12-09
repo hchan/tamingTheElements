@@ -14,9 +14,9 @@ import { staleSrcTests } from './e2e-durations';
 import { buildTestsIn } from './touched-specs';
 import { flagValue } from './flag-arg';
 
-export const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
+const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
 /** Sixth line, written since builder-result-clean-recheck; older five-line files still parse. */
-export const STATUS_HASH_KEY = 'status hash';
+const STATUS_HASH_KEY = 'status hash';
 export const RESULT_FILE = join('.scratch', 'builder-result.txt');
 
 export const GATE_LABELS = ['gate:commit', 'gate:fast', 'check:builder', 'check:pc', 'fallback', 'skipped'] as const;

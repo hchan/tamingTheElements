@@ -53,7 +53,7 @@ export function loadWaitMs(cmd: readonly string[], cwd: string, env: Env): numbe
 }
 
 /** Mac load1 below this allows one extra slot when TTE_CPU_SLOTS is not set. */
-export const CPU_ADAPTIVE_LOAD1 = 20;
+const CPU_ADAPTIVE_LOAD1 = 20;
 
 /** Slot count from TTE_CPU_SLOTS: unset -> 2 (3 when load1 < 20), 0 -> 0 (passthrough), garbage -> 2. An explicit env value always wins. */
 export function slotCount(env: Env, load1?: number): number {
@@ -84,7 +84,7 @@ export function decideWait(load1: number, cap: number, waitedMs: number, loadWai
 export const FALLBACK_PASS_LINE = 'NOT a full gate:commit: cpu-fallback pass only (manual fallback, targeted checks)';
 
 /** Exit when `--pc-only` was requested but the cpu-slot wait timed out (the PC never ran the checks); same code as the router's PC-down 94. */
-export const EXIT_PC_ONLY_NOT_RUN = 94;
+const EXIT_PC_ONLY_NOT_RUN = 94;
 
 /** Pure: the RED line when a `--pc-only` command would otherwise be replaced by the Mac cpu-fallback; null when the fallback is fine. */
 export function pcOnlyFallbackRed(cmd: readonly string[]): string | null {

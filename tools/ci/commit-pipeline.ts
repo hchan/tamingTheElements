@@ -13,7 +13,7 @@ import { HOUR_MS } from './time-units';
 
 export const DEFAULT_N = 24;
 
-export interface PipelineRow {
+interface PipelineRow {
   sha: string;
   subject: string;
   /** PC gate verdict from the ledger ('-' when none); ' (mac)' is appended for a Mac row. */
@@ -29,7 +29,7 @@ export interface PipelineRow {
   at: string;
 }
 
-export interface PushLine { sha: string; pushedSha: string; pushed: boolean; finishedAt: string; line: string; source: string; unreadable?: boolean }
+interface PushLine { sha: string; pushedSha: string; pushed: boolean; finishedAt: string; line: string; source: string; unreadable?: boolean }
 
 export interface NewestGreen { sha: string; ageH: number; behind: number | null; staleForNightly: boolean }
 

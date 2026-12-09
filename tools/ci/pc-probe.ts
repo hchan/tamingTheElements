@@ -42,7 +42,7 @@ export type Probe = PcView & {
   /** `unavailable`: the PC answered but the detail script did not (lanes and GPU unknown, shown idle). */
   detail?: 'unavailable';
 };
-export interface ProbeOpts {
+interface ProbeOpts {
   frames?: boolean;
   /** Overall limit for all tries (default PROBE_TOTAL_MS 45 000; 60 000 with frames); the detail script has its own detailMs on top. */
   timeoutMs?: number;
@@ -54,7 +54,7 @@ export interface ProbeOpts {
 }
 
 /** Measured 2026-11-30: at Mac load 50+ a single 10 s try timed out or got a kex reset though the PC was up. Now 3 tries, 15 s each, 45 s overall. */
-export const PROBE_TRIES = 3;
+const PROBE_TRIES = 3;
 export const PROBE_TRY_MS = 15_000;
 export const PROBE_TOTAL_MS = 45_000;
 /**
