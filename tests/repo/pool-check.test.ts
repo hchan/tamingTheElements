@@ -86,6 +86,18 @@ describe('pool-check', () => {
     expect(filesOverlap('src/ui/*.ts', 'src/core/a.ts')).toBe(false);
   });
 
+  it('readBriefFiles skips malformed brief records instead of crashing overlapHolders', () => {
+    const dir = join(root, 'briefs');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'a.json'), 'null');
+    writeFileSync(join(dir, 'b.json'), '{}');
+    writeFileSync(join(dir, 'c.json'), JSON.stringify({ slug: 'x', files: 'a.ts', since: 1 }));
+    writeFileSync(join(dir, 'd.json'), JSON.stringify({ slug: 'ok', files: ['a.ts'], since: T0 }));
+    const got = readBriefFiles(root);
+    expect(got).toEqual([{ slug: 'ok', files: ['a.ts'], since: T0 }]);
+    expect(() => overlapHolders(brief('me', { files: ['a.ts'] }), got, T0)).not.toThrow();
+  });
+
   it('a second sim brief gives 12, even when labelled sim:no', () => {
     writeClaims(root, brief('one', { sim: true }), '/w1', T0);
     expect(lockVerdict(brief('two', { files: ['src/core/y.ts'] }), readClaims(root, T0)).code).toBe(EXIT_SIM_BUSY);

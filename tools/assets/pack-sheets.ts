@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { exitUsage, parseCheckOnlyArgs } from './bake-rig-args';
 import { decodePng, encodePng, type Image } from './png-lite';
 import {
   ACTIONS,
@@ -241,7 +242,7 @@ export function readSources(dir = resolve(root, SOURCE_DIR)): SourceFiles {
 }
 
 if (import.meta.main) {
-  const check = process.argv.includes('--check');
+  const { check } = parseCheckOnlyArgs(process.argv.slice(2)) ?? exitUsage('tsx tools/assets/pack-sheets.ts [--check]');
   const res = packSheets(readSources());
   if (res.errors.length > 0) {
     console.error(res.errors.join('\n'));
