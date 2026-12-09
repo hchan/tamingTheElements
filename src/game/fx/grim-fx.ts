@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { BLEND_ADD } from './blend';
+import { hash01 } from './int-hash';
 import { TAU } from './tau';
 
 /**
@@ -39,13 +40,7 @@ export interface Ember {
   readonly a: number;
 }
 
-/** Cheap integer hash to 0..1 (no Math.random: a still frame stays still, and reduced motion is exactly static). */
-export function hash01(i: number, salt: number): number {
-  let h = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(salt + 7, 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
-  h ^= h >>> 12;
-  return (h >>> 0) / 4294967296;
-}
+export { hash01 };
 
 /**
  * Embers/ash scattered in a disc of `radius` around (cx, cy), drifting up and fading as they go. `age` view ticks; reduced

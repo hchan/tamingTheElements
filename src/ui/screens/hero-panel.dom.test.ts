@@ -156,4 +156,38 @@ describe('hero panel builders', () => {
     expect(ul.querySelectorAll('li.heroAbility')).toHaveLength(p.abilities.length);
     expect(ul.querySelector('.heroKey')?.getAttribute('title')).toMatch(/^Player 2: /);
   });
+  describe('ability icon image handlers', () => {
+    const firstIcon = (): { box: HTMLElement; img: HTMLImageElement } => {
+      for (const r of RACES) {
+        const ul = heroAbilityList(heroProfile(r).abilities);
+        const img = ul.querySelector<HTMLImageElement>('.heroAbilityIcon img');
+        if (img?.parentElement) return { box: img.parentElement, img };
+      }
+      throw new Error('no hero has an ability sprite');
+    };
+    const sized = (img: HTMLImageElement, w: number, h: number): void => {
+      Object.defineProperty(img, 'naturalWidth', { value: w, configurable: true });
+      Object.defineProperty(img, 'naturalHeight', { value: h, configurable: true });
+    };
+    it('a strip (width >= 3x height) gets heroIconStrip on load', () => {
+      const { img } = firstIcon();
+      sized(img, 300, 100);
+      img.dispatchEvent(new Event('load'));
+      expect(img.classList.contains('heroIconStrip')).toBe(true);
+    });
+    it('a square image does not', () => {
+      const { img } = firstIcon();
+      sized(img, 100, 100);
+      img.dispatchEvent(new Event('load'));
+      expect(img.classList.contains('heroIconStrip')).toBe(false);
+    });
+    it('an error removes the img, keeps the mark and the aria-hidden box', () => {
+      const { box, img } = firstIcon();
+      img.dispatchEvent(new Event('error'));
+      expect(box.querySelector('img')).toBeNull();
+      expect(img.isConnected).toBe(false);
+      expect(box.querySelector('.heroAbilityMark')).not.toBeNull();
+      expect(box.getAttribute('aria-hidden')).toBe('true');
+    });
+  });
 });
