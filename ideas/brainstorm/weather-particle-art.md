@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-13
+priority: medium
 ---
 
 Status (2026-11-27 triage): three-layer weather particles shipped; freeze emitters while paused done (wt-weather-p2); soft blur filter on haze done (wt-weather-p3, hazeFilterStrength, skipped without WebGL filters); remaining: painted fx sheets, tuning on the pan camera.

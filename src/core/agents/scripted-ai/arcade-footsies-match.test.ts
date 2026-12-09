@@ -57,5 +57,5 @@ describe('Easy and Hard command streams do not move with the Normal footsies (SI
     expect(fnv(runPair(11, 'brazgor', 'sindarosa', AI_HARD, AI_HARD, 600).cmds)).toBe(HARD_HASH);
   });
 });
-const EASY_HASH = 3731000458;
-const HARD_HASH = 1866799149;
+const EASY_HASH = 1751592113; // re-pinned at 126: push-apart changes the positions the AI reads
+const HARD_HASH = 4145522645; // re-pinned at 126 (push-apart)

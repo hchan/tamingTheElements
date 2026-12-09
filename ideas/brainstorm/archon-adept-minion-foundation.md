@@ -3,6 +3,7 @@ status: idea
 added: 2026-11-30
 sim: yes
 size: S
+priority: medium
 ---
 
 # Minion foundation (split from archon-adept-summons slice A)

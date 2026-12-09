@@ -1,14 +1,14 @@
 /**
  * Ladder rating (Elo) for Online play. Pure: no clock, no storage, no network.
  * The caller passes the date; nothing here reads the time. See
- * ideas/brainstorm/wow-arena-ladder-seasons.md.
+ * ideas/done/wow-arena-ladder-seasons.md.
  */
 
 export const RATING_START = 1500;
-const RATING_K = 32;
+export const RATING_K = 32;
 export const RATING_FLOOR = 0;
 /** A new season pulls a rating this fraction (percent) of the way back to the start. */
-const SEASON_RESET_PERCENT = 50;
+export const SEASON_RESET_PERCENT = 50;
 
 export type MatchResult = 'win' | 'loss' | 'draw';
 
@@ -39,7 +39,8 @@ export function seasonId(isoDate: string): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
   if (!m) return null;
   const month = Number(m[2]);
-  if (month < 1 || month > 12) return null;
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
   return `${m[1] ?? ''}-S${String(Math.floor((month - 1) / 3) + 1)}`;
 }
 
@@ -60,12 +61,14 @@ export function newRecord(season: string): LadderRecord {
   return { season, rating: RATING_START, wins: 0, losses: 0 };
 }
 
-/** Apply one result; a record from an older season is soft-reset first. Draws change rating only. */
+/** Apply one result; a record from an older season is soft-reset first; an older `season` argument never rewinds. Draws change rating only. */
 export function recordMatch(rec: LadderRecord, season: string, opponent: number, result: MatchResult): LadderRecord {
+  // Season ids sort as strings; a clock that moved back keeps the record's season.
+  const newer = season > rec.season;
   const base: LadderRecord =
-    rec.season === season ? rec : { season, rating: seasonResetRating(rec.rating), wins: 0, losses: 0 };
+    rec.season === season || !newer ? rec : { season, rating: seasonResetRating(rec.rating), wins: 0, losses: 0 };
   return {
-    season,
+    season: base.season,
     rating: updateRating(base.rating, opponent, result),
     wins: base.wins + (result === 'win' ? 1 : 0),
     losses: base.losses + (result === 'loss' ? 1 : 0),

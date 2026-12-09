@@ -56,7 +56,7 @@ describe('CHARACTER_DRAWN_EXTRA_PX (Hard AI melee wall hold, SIM_VERSION 121)', 
     const over = idleOverhang(slug);
     const row = CHARACTER_DRAWN_EXTRA_PX[slug];
     if (over < 8) return; // narrow art: no row needed
-    expect(row, `${slug} needs a CHARACTER_DRAWN_EXTRA_PX row (idle overhang ${String(over)} px per side)`).toBeDefined();
+    expect(row, `${slug} needs a CHARACTER_DRAWN_EXTRA_PX row (idle overhang ${String(over)} px per side)`).toEqual(expect.any(Number));
     expect(Number.isInteger(row)).toBe(true);
     expect((row ?? 0) * 1000).toBeGreaterThanOrEqual(over * MIN_SHARE_PM - 1000);
   });

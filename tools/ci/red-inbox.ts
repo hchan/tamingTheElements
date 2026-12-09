@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { parseJsonl } from './jsonl-read';
 
 export interface OpenRow { key: string; firstAt: string; lastAt: string; detail: string }
 export interface CloseRow { key: string; closedAt: string; by: string }
@@ -16,17 +17,14 @@ export function inboxPath(cwd: string = process.cwd()): string {
 
 export function readInboxCounted(file: string): { rows: InboxRow[]; torn: number } {
   if (!existsSync(file)) return { rows: [], torn: 0 };
-  const rows: InboxRow[] = [];
-  let torn = 0;
-  for (const line of readFileSync(file, 'utf8').split('\n')) {
-    if (!line.trim()) continue;
-    try {
-      const r = JSON.parse(line) as InboxRow | null;
-      if (r && typeof r.key === 'string') rows.push(r);
-      else torn++;
-    } catch { torn++; }
-  }
-  return { rows, torn };
+  let rejected = 0;
+  const { rows, torn } = parseJsonl<InboxRow>(readFileSync(file, 'utf8'), (v) => {
+    const r = v as InboxRow | null;
+    if (r && typeof r.key === 'string') return r;
+    rejected++;
+    return undefined;
+  });
+  return { rows, torn: torn + rejected };
 }
 
 export function readInbox(file: string): InboxRow[] {

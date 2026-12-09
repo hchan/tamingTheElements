@@ -27,6 +27,20 @@ describe('showErrorScreen', () => {
     expect(root.querySelector('a')?.getAttribute('href')).toBe('#main');
   });
 
+  it('moves focus from a removed element to the new heading', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const btn = document.createElement('button');
+    root.append(btn);
+    btn.focus();
+    expect(document.activeElement).toBe(btn);
+    showErrorScreen(root, 't', 'm');
+    const h = root.querySelector('h1');
+    expect(document.activeElement).toBe(h);
+    expect(h?.tabIndex).toBe(-1);
+    root.remove();
+  });
+
   it('honours a custom back route', () => {
     const root = document.createElement('div');
     showErrorScreen(root, 't', 'm', '#garrison');

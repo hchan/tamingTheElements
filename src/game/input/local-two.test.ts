@@ -1,10 +1,10 @@
 import { Cmd } from '@core/index';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BINDINGS, GAME_ACTIONS, isBindableCode, type GameAction } from '../platform/input/bindings';
+import { DEFAULT_BINDINGS, GAME_ACTIONS, SF_PRESET_BINDINGS, isBindableCode, type GameAction } from '../platform/input/bindings';
 import { nthPad, type PadSnapshot } from './gamepad';
 import { commandFromHeld } from './key-map';
 import { KeyboardAgent } from './keyboard-agent';
-import { P2_BINDINGS, boundCodes, controlsHint } from './local-two';
+import { P2_BINDINGS, boundCodes, controlsHint, playerOneForLocalTwo } from './local-two';
 
 describe('local two-player key sets', () => {
   it('no key is bound twice, within Player 2 or across both players', () => {
@@ -12,6 +12,14 @@ describe('local two-player key sets', () => {
     expect(new Set(p2).size).toBe(p2.length);
     const p1 = new Set(boundCodes(DEFAULT_BINDINGS));
     expect(p2.filter((c) => p1.has(c))).toEqual([]);
+  });
+  it('with the fighting-game preset on Player 1, no Player 2 key stays in Player 1\'s effective keys', () => {
+    const p1 = playerOneForLocalTwo(SF_PRESET_BINDINGS);
+    const p2 = new Set(boundCodes(P2_BINDINGS));
+    expect(boundCodes(p1).filter((c) => p2.has(c))).toEqual([]);
+    for (const a of GAME_ACTIONS) if (SF_PRESET_BINDINGS[a].length > 0) expect(p1[a].length, a).toBeGreaterThan(0);
+    expect(p1.slot1).toEqual(['Space']);
+    expect(playerOneForLocalTwo(DEFAULT_BINDINGS)).toBe(DEFAULT_BINDINGS);
   });
   it('every Player 2 key is bindable (not F, Escape, Tab or a modifier) and not a shell or cheat key', () => {
     for (const c of boundCodes(P2_BINDINGS)) {
@@ -48,6 +56,11 @@ describe('local two-player key sets', () => {
       'Player 2: I J K L move, U attack, O second attack, Y dash, N guard (hold), B super, T weather, G charge, M trap, ; element, Quote cleanse, / run, Period tag, Comma tag 2',
     );
     expect(controlsHint('Player 1', DEFAULT_BINDINGS)).toMatch(/^Player 1: W A S D move, /);
+  });
+  it('the hint skips an unbound direction (a Key Bindings steal can empty one) without a double space', () => {
+    const hint = controlsHint('Player 1', { ...DEFAULT_BINDINGS, left: [], up: [] });
+    expect(hint).toMatch(/^Player 1: S D move, /);
+    expect(hint).not.toMatch(/ {2}/);
   });
 });
 

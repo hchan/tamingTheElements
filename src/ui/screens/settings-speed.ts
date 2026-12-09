@@ -1,8 +1,9 @@
 import { GAME_SPEEDS, readGameSpeed, writeGameSpeed } from '../../game/platform/game-speed-setting';
 import { el } from '../dom';
+import { safeLocalStorage } from '../../game/platform/storage/local-save-store';
 
 /** Immediate (device-local, not part of Save) game speed radios; the next battle uses the choice. */
-export function gameSpeedControls(store: Storage | undefined = safeStorage()): HTMLElement {
+export function gameSpeedControls(store: Storage | undefined = safeLocalStorage()): HTMLElement {
   const set = el('fieldset', 'settingsGroup');
   set.id = 'gameSpeedGroup';
   set.append(el('legend', 'heading', 'Game speed'));
@@ -25,12 +26,4 @@ export function gameSpeedControls(store: Storage | undefined = safeStorage()): H
   set.setAttribute('aria-describedby', hint.id);
   set.append(hint);
   return set;
-}
-
-function safeStorage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
 }

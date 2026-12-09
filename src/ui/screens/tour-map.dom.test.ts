@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { elementGlyph, mapLayout, mapSummary, tourMapView } from './tour-map';
+import { LOC } from './tour-testkit';
+import { TOUR_PINS_ID, elementGlyph, mapLayout, mapSummary, tourMapView } from './tour-map';
 
-const LOC = ['fire', 'earth', 'water', 'air', 'fire', 'earth', 'water', 'air', 'void'];
 
 describe('tourMapView', () => {
   const pins = mapLayout(LOC, 3, false);
@@ -11,7 +11,7 @@ describe('tourMapView', () => {
   it('draws one pin group per stage and a text list of the same length', () => {
     expect(view.id).toBe('tourMap');
     expect(view.querySelectorAll('svg g[data-pin]')).toHaveLength(9);
-    expect(view.querySelectorAll('#tourPins li')).toHaveLength(9);
+    expect(view.querySelectorAll(`#${TOUR_PINS_ID} li`)).toHaveLength(9);
   });
   it('gives the picture an accessible name equal to the summary', () => {
     const svg = view.querySelector('svg');
@@ -19,7 +19,7 @@ describe('tourMapView', () => {
     expect(svg?.getAttribute('aria-label')).toBe(mapSummary(pins));
   });
   it('makes only the current pin focusable and aria-current', () => {
-    const items = [...view.querySelectorAll<HTMLElement>('#tourPins li')];
+    const items = [...view.querySelectorAll<HTMLElement>(`#${TOUR_PINS_ID} li`)];
     const focusable = items.filter((li) => li.tabIndex === 0);
     expect(focusable).toHaveLength(1);
     expect(focusable[0]?.dataset['state']).toBe('current');
@@ -32,11 +32,11 @@ describe('tourMapView', () => {
     expect(labels.filter((t) => t.includes('(Locked)'))).toHaveLength(5);
   });
   it('keeps the comma phrase as the accessible name, not visible text', () => {
-    const li = view.querySelector('#tourPins li[data-pin="1"]');
+    const li = view.querySelector(`#${TOUR_PINS_ID} li[data-pin="1"]`);
     expect(li?.getAttribute('aria-label')).toBe('Stage 1: Fire, Cleared');
     expect(li?.textContent).toBe('Stage 1  Fire');
     expect(li?.getAttribute('title')).toBe('Stage 1: Fire, Cleared');
-    for (const l of view.querySelectorAll('#tourPins li')) expect(l.textContent).not.toMatch(/[,:]/);
+    for (const l of view.querySelectorAll(`#${TOUR_PINS_ID} li`)) expect(l.textContent).not.toMatch(/[,:]/);
   });
   it('animates the current ring only when motion is allowed', () => {
     expect(view.querySelectorAll('animate')).toHaveLength(1);
@@ -58,7 +58,7 @@ describe('elementGlyph', () => {
 });
 
 describe('tourMapView regions', () => {
-  const view = tourMapView(mapLayout(['fire', 'earth', 'water', 'air', 'fire', 'earth', 'water', 'air', 'void'], 4, false), true);
+  const view = tourMapView(mapLayout(LOC, 4, false), true);
   const regions = [...view.querySelectorAll<HTMLElement>('#tourRegions li')];
   it('lists the five element regions in visit order with the boss last', () => {
     expect(regions.map((r) => r.dataset['region'])).toEqual(['fire', 'earth', 'water', 'air', 'void']);

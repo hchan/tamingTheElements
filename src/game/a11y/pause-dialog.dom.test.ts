@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createPauseDialog, pauseHint, type PauseDialog } from './pause-dialog';
+import { createPauseDialog, pauseHint, PAUSE_GIVE_UP_ID, PAUSE_OVERLAY_ID, type PauseDialog } from './pause-dialog';
 
 let dialog: PauseDialog | undefined;
 afterEach(() => {
@@ -15,6 +15,8 @@ const key = (k: string, shiftKey = false): KeyboardEvent => {
   return e;
 };
 const active = (): string => document.activeElement?.id ?? '';
+const open = (o: Partial<Parameters<typeof createPauseDialog>[0]> = {}): PauseDialog =>
+  (dialog = createPauseDialog({ onResume: vi.fn(), ...o }));
 
 describe('pause hint', () => {
   it('names the keys', () => {
@@ -24,13 +26,13 @@ describe('pause hint', () => {
 
 describe('createPauseDialog (DOM)', () => {
   it('mounts hidden with dialog semantics, shows and focuses Resume on open', () => {
-    dialog = createPauseDialog({ onResume: vi.fn() });
+    dialog = open();
     const box = document.querySelector('[role="dialog"]');
     expect(box?.getAttribute('aria-modal')).toBe('true');
-    expect(document.getElementById('pauseOverlay')?.hidden).toBe(true);
+    expect(document.getElementById(PAUSE_OVERLAY_ID)?.hidden).toBe(true);
     dialog.open();
     expect(dialog.isOpen).toBe(true);
-    expect(document.getElementById('pauseOverlay')?.hidden).toBe(false);
+    expect(document.getElementById(PAUSE_OVERLAY_ID)?.hidden).toBe(false);
     expect(active()).toBe('pauseResume');
   });
 
@@ -38,16 +40,16 @@ describe('createPauseDialog (DOM)', () => {
     const opener = document.createElement('button');
     document.body.append(opener);
     opener.focus();
-    dialog = createPauseDialog({ onResume: vi.fn() });
+    dialog = open();
     dialog.open();
     dialog.close();
     expect(document.activeElement).toBe(opener);
-    expect(document.getElementById('pauseOverlay')?.hidden).toBe(true);
+    expect(document.getElementById(PAUSE_OVERLAY_ID)?.hidden).toBe(true);
   });
 
   it('Escape resumes (and is prevented) only while open', () => {
     const onResume = vi.fn();
-    dialog = createPauseDialog({ onResume });
+    dialog = open({ onResume });
     expect(key('Escape').defaultPrevented).toBe(false);
     expect(onResume).not.toHaveBeenCalled();
     dialog.open();
@@ -55,8 +57,21 @@ describe('createPauseDialog (DOM)', () => {
     expect(onResume).toHaveBeenCalledTimes(1);
   });
 
+  it('a repeated Escape (held key) while open is prevented but does not resume', () => {
+    const onResume = vi.fn();
+    dialog = open({ onResume, onPause: vi.fn() });
+    dialog.open();
+    const rep = new KeyboardEvent('keydown', { key: 'Escape', repeat: true, cancelable: true, bubbles: true });
+    document.dispatchEvent(rep);
+    expect(rep.defaultPrevented).toBe(true);
+    expect(onResume).not.toHaveBeenCalled();
+    expect(document.getElementById(PAUSE_OVERLAY_ID)?.hidden).toBe(false);
+    key('Escape');
+    expect(onResume).toHaveBeenCalledTimes(1);
+  });
+
   it('traps Tab and Shift+Tab inside, wrapping Resume -> Exit -> Resume', () => {
-    dialog = createPauseDialog({ onResume: vi.fn() });
+    dialog = open();
     dialog.open();
     expect(key('Tab').defaultPrevented).toBe(true);
     expect(active()).toBe('pauseExit');
@@ -68,7 +83,7 @@ describe('createPauseDialog (DOM)', () => {
 
   it('includes the tester button only when asked, in the Tab cycle, and it calls onTester', () => {
     const onTester = vi.fn();
-    dialog = createPauseDialog({ onResume: vi.fn(), onTester });
+    dialog = open({ onTester });
     dialog.open();
     key('Tab');
     expect(active()).toBe('pauseTester');
@@ -79,7 +94,7 @@ describe('createPauseDialog (DOM)', () => {
   });
 
   it('Tab with focus outside the dialog lands on the first item, Shift+Tab on the last', () => {
-    dialog = createPauseDialog({ onResume: vi.fn() });
+    dialog = open();
     dialog.open();
     (document.activeElement as HTMLElement).blur();
     key('Tab');
@@ -91,12 +106,12 @@ describe('createPauseDialog (DOM)', () => {
 
   it('Resume click calls onResume; destroy removes the DOM and the key listener', () => {
     const onResume = vi.fn();
-    dialog = createPauseDialog({ onResume });
+    dialog = open({ onResume });
     dialog.open();
     document.getElementById('pauseResume')?.click();
     expect(onResume).toHaveBeenCalledTimes(1);
     dialog.destroy();
-    expect(document.getElementById('pauseOverlay')).toBeNull();
+    expect(document.getElementById(PAUSE_OVERLAY_ID)).toBeNull();
     key('Escape');
     expect(onResume).toHaveBeenCalledTimes(1);
     expect(dialog.isOpen).toBe(false);
@@ -105,14 +120,14 @@ describe('createPauseDialog (DOM)', () => {
   it('mounts in a custom host', () => {
     const host = document.createElement('div');
     document.body.append(host);
-    dialog = createPauseDialog({ onResume: vi.fn(), host });
+    dialog = open({ host });
     expect(host.querySelector('#pauseOverlay')).not.toBeNull();
   });
 
   it('Escape asks for a pause when closed (not in a text field), and Restart and the Pause button are wired', () => {
     const onPause = vi.fn();
     const onRestart = vi.fn();
-    dialog = createPauseDialog({ onResume: vi.fn(), onPause, onRestart });
+    dialog = open({ onPause, onRestart });
     key('Escape');
     expect(onPause).toHaveBeenCalledTimes(1);
     const input = document.createElement('input');
@@ -130,8 +145,8 @@ describe('createPauseDialog (DOM)', () => {
 
   it('Give up shows only when offered, keeps Resume first and calls onConcede', () => {
     const onConcede = vi.fn();
-    dialog = createPauseDialog({ onResume: vi.fn(), onConcede });
-    const btn = document.getElementById('pauseGiveUp');
+    dialog = open({ onConcede });
+    const btn = document.getElementById(PAUSE_GIVE_UP_ID);
     expect(btn?.textContent).toBe('Give up');
     dialog.open();
     expect(active()).toBe('pauseResume');
@@ -144,8 +159,8 @@ describe('createPauseDialog (DOM)', () => {
 
   it('Give up disarms when the dialog closes and reopens', () => {
     const onConcede = vi.fn();
-    dialog = createPauseDialog({ onResume: vi.fn(), onConcede });
-    const btn = document.getElementById('pauseGiveUp');
+    dialog = open({ onConcede });
+    const btn = document.getElementById(PAUSE_GIVE_UP_ID);
     dialog.open();
     btn?.click();
     dialog.close();
@@ -156,25 +171,25 @@ describe('createPauseDialog (DOM)', () => {
   });
 
   it('announces the Give up confirm step in a polite status region and clears it on disarm', () => {
-    dialog = createPauseDialog({ onResume: vi.fn(), onConcede: vi.fn() });
+    dialog = open({ onConcede: vi.fn() });
     const status = document.getElementById('pauseStatus');
     expect(status?.getAttribute('role')).toBe('status');
     expect(status?.getAttribute('aria-live')).toBe('polite');
     expect(status?.textContent).toBe('');
     dialog.open();
-    document.getElementById('pauseGiveUp')?.click();
+    document.getElementById(PAUSE_GIVE_UP_ID)?.click();
     expect(status?.textContent).toBe('Press Give up again to confirm.');
     dialog.close();
     expect(status?.textContent).toBe('');
   });
 
   it('has no Give up button without onConcede (tour, tester, Online)', () => {
-    dialog = createPauseDialog({ onResume: vi.fn() });
-    expect(document.getElementById('pauseGiveUp')).toBeNull();
+    dialog = open();
+    expect(document.getElementById(PAUSE_GIVE_UP_ID)).toBeNull();
   });
 
   it('has no Restart or Pause button without the options (Online)', () => {
-    dialog = createPauseDialog({ onResume: vi.fn() });
+    dialog = open();
     expect(dialog.button).toBeNull();
     expect(document.getElementById('pauseRestart')).toBeNull();
     expect(document.getElementById('pauseExit')?.textContent).toBe('Quit to menu');

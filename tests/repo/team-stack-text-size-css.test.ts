@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(resolve(import.meta.dirname, '../../src/ui/styles/team-stack.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+import { readCssNoComments } from './css-source';
+const css = readCssNoComments('src/ui/styles/team-stack.css');
 
 function block(selector: string): string {
   const m = new RegExp(`\\.teamStack ${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css);

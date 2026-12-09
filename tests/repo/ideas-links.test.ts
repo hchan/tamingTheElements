@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { suggestRepoint } from '../../tools/ci/idea-move';
 
-const root = resolve(__dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const DIRS = ['brainstorm', 'in-progress', 'done'];
 
 function all(): string[] {

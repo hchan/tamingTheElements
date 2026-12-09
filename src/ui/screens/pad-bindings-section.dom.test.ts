@@ -2,13 +2,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PAD_BINDINGS_KEY,
+  PAD_DEADZONE_KEY,
   getPadDeadzone,
   getPadOverrides,
   setPadDeadzone,
   setPadOverrides,
 } from '../../game/platform/input/pad-bindings';
+import { buttonById as btn, keydownOnWindow as press } from '../dom-nav-kit';
 import { keyBindingsScreen } from './key-bindings';
-import { padBindingsSection } from './pad-bindings-section';
+import {
+  PAD_BINDINGS_HEADING_ID,
+  PAD_DEADZONE_ID,
+  RESET_PAD_BINDINGS_ID,
+  padBindingsSection,
+} from './pad-bindings-section';
 import type { Screen } from './screen';
 
 let screen: Screen | undefined;
@@ -41,17 +48,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const btn = (id: string): HTMLButtonElement => {
-  const b = document.getElementById(id);
-  if (!(b instanceof HTMLButtonElement)) throw new Error(`no button ${id}`);
-  return b;
-};
 const status = (): string => root.querySelector('.padBindings [role="status"]')?.textContent ?? '';
-const press = (code: string): KeyboardEvent => {
-  const e = new KeyboardEvent('keydown', { code, cancelable: true, bubbles: true });
-  window.dispatchEvent(e);
-  return e;
-};
 const tick = (): void => void vi.advanceTimersByTime(60);
 
 describe('gamepad bindings section', () => {
@@ -122,23 +119,29 @@ describe('gamepad bindings section', () => {
     expect(btn('pad-primary').textContent).toBe('A');
   });
 
+  it('Tab out of capture keeps focus on the rebuilt button', () => {
+    btn('pad-primary').click();
+    press('Tab');
+    expect(document.activeElement?.id).toBe('pad-primary');
+  });
+
   it('resets to the defaults', () => {
     btn('pad-primary').click();
     down = [18];
     tick();
-    btn('resetPadBindings').click();
+    btn(RESET_PAD_BINDINGS_ID).click();
     expect(status()).toBe('Gamepad buttons reset to defaults.');
     expect(btn('pad-primary').textContent).toBe('A');
     expect(getPadOverrides()).toEqual({});
   });
 
   it('the deadzone slider updates and stores the value, and reset restores 40 percent', () => {
-    const dz = document.getElementById('padDeadzone') as HTMLInputElement;
+    const dz = document.getElementById(PAD_DEADZONE_ID) as HTMLInputElement;
     expect(dz.value).toBe('0.4');
     dz.value = '0.65';
     dz.dispatchEvent(new Event('input', { bubbles: true }));
     expect(getPadDeadzone()).toBe(0.65);
-    expect(localStorage.getItem('tte.padDeadzone')).toBe('0.65');
+    expect(localStorage.getItem(PAD_DEADZONE_KEY)).toBe('0.65');
     expect(dz.getAttribute('aria-valuetext')).toBe('65 percent');
     btn('resetPadDeadzone').click();
     expect(getPadDeadzone()).toBe(0.4);
@@ -156,7 +159,7 @@ describe('gamepad bindings section', () => {
   });
 
   it('speaks the deadzone as percent on first render and again after reset', () => {
-    const dz = document.getElementById('padDeadzone') as HTMLInputElement;
+    const dz = document.getElementById(PAD_DEADZONE_ID) as HTMLInputElement;
     expect(dz.getAttribute('aria-valuetext')).toBe('40 percent');
     dz.value = '0.65';
     dz.dispatchEvent(new Event('input', { bubbles: true }));
@@ -176,5 +179,23 @@ describe('gamepad bindings section', () => {
     tick();
     expect(getPadOverrides()).toEqual({});
     expect(own?.textContent).toBe('Press a button...');
+  });
+
+  it('the section is labelled by its heading', () => {
+    const section = padBindingsSection();
+    document.body.append(section.node);
+    expect(section.node.getAttribute('aria-labelledby')).toBe(PAD_BINDINGS_HEADING_ID);
+    expect(document.getElementById(PAD_BINDINGS_HEADING_ID)).not.toBeNull();
+    section.dispose();
+  });
+
+  it('the deadzone slider is described by its help paragraph', () => {
+    const section = padBindingsSection();
+    document.body.append(section.node);
+    const dz = section.node.querySelector(`#${PAD_DEADZONE_ID}`);
+    const hintId = dz?.getAttribute('aria-describedby') ?? '';
+    expect(hintId).not.toBe('');
+    expect(document.getElementById(hintId)?.textContent).toContain('deadzone');
+    section.dispose();
   });
 });

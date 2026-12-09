@@ -2,6 +2,7 @@
 status: idea
 added: 2026-12-01
 source: builder report c4
+priority: medium
 ---
 
 # Skill name clash: careful-cleanup-of-4060-files

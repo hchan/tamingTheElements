@@ -2,6 +2,7 @@
 status: done
 added: 2026-12-02
 sim: no | size: S | blocked-by: PC gate freeze lift
+priority: medium
 ---
 
 # Arcade air tuning shot times out in locator.screenshot
@@ -20,4 +21,4 @@ Rerun the spec on main through the e2e router. If main is also red, cut the scre
 
 ## Done
 
-Main run c7e7fa5 on the PC: the air tuning test timed out at 60 s once and passed on retry (flaky). Fix: test.setTimeout(180_000) on the four tuning tests (long gate, visual, about 30-60 s each). After the fix 3 PC runs: 8 passed, 0 flaky each (runs tested the uncommitted tree; router reported sha mismatch).
+Superseded: main already fixed the spec after the nightly sha (shot-specs-timeout-red-fix, a4cb51ceb split the air tuning test; 22ecf8be4). On c7e7fa5 the old air tuning test timed out once at 60 s and passed on retry (flaky); with a 180 s timeout 3 PC runs gave 8 passed each (runs tested the uncommitted pre-merge tree). No spec change kept.
