@@ -27,7 +27,7 @@ import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
 import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
 import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
-import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
+import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, precheckReason, readPrecheck, writePrecheck } from './nightly-precheck';
 import { decidePrecheckRetry, readRetryState, readRetryStateChecked, writeRetryState } from './nightly-precheck-retry';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
@@ -159,8 +159,10 @@ export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
     const moved = now !== '' && now !== sha && d.run('git', ['checkout', '--detach', '--force', now], wt, d.env).code === 0;
     if (moved) sha = now;
     if (!moved || precheck(d, wt, sha) === 'fail') {
-      d.alarm?.(notRunAlarm(d.now(), `precheck failed at ${sha.slice(0, 7)}; not submitted`));
-      return fail(sha, null, `precheck failed at ${sha.slice(0, 7)}; not submitted`);
+      const saved = readPrecheck(d.statusDir);
+      const reason = precheckReason(sha, saved?.sha === sha ? (saved.failing ?? []) : []);
+      d.alarm?.(notRunAlarm(d.now(), reason));
+      return fail(sha, null, reason);
     }
   }
   // A tier hands the router explicit spec files: --full keeps the full lane (hardSec 7 h), the files narrow the Playwright run.
