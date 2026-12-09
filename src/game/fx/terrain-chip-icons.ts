@@ -5,9 +5,7 @@ import { ICON } from './terrain-view-consts';
 
 /** Grim grade for the patch art (owner: too cartoony): the same grey-pulled, darkened colour as the baked sprites. */
 export const m = (c: number): number => mute(c, 0.5, 0.8);
-export const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 /** Words on patches and the badge: bone, not white, under a thin dark stroke. */
-export const LABEL_FONT = 'Georgia, "Times New Roman", serif';
 export const LABEL_COLOR = '#f2e8d2';
 /** Chip plate opacity: over even a white floor the plate blends to about L 0.03, so the word keeps >= 4.5:1 on every stage. */
 export const CHIP_PLATE_ALPHA = 0.96;

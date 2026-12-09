@@ -11,6 +11,7 @@ import { LowLifeVignette } from '../fx/low-life-vignette';
 import { collectSide } from '../hud/bars';
 import { getPrefs } from '../platform/a11y/prefs';
 import { HUD_SCENE } from './Hud';
+import type { Hud } from './Hud';
 import type { SwapFeedback } from './swap-feedback';
 import type { MotionSmoother } from '../fx/ability-motion-view';
 import type { CcDrTracker } from '../hud/cc-dr-tracker';
@@ -86,7 +87,7 @@ export function pollLowHealth(
   const hero = collectSide(view, 0).active;
   const fraction = hero === undefined ? undefined : hero.hp / Math.max(1, hero.maxHp);
   const lowLife = vignette ?? new LowLifeVignette(scene.cameras.main, () => getPrefs().reduceMotion, (st) => {
-    (scene.scene.get(HUD_SCENE) as unknown as { edgeGrain?(s: number): void }).edgeGrain?.(st);
+    (scene.scene.get(HUD_SCENE) as Hud | undefined)?.edgeGrain(st);
   });
   lowLife.set(fraction);
   if (watch.update(fraction)) announcer.say(LOW_HEALTH);

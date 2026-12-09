@@ -9,24 +9,11 @@ import {
   parseBindings,
   setBindings,
 } from '../../game/platform/input/bindings';
-import { SAVE_KEY as STORAGE_KEY, type SaveStore } from '../../game/platform/storage/save-store';
-import { keyBindingsScreen } from './key-bindings';
+import { SAVE_KEY as STORAGE_KEY } from '../../game/platform/storage/save-store';
+import { buttonById as btn, keydownOnWindow as press } from '../dom-nav-kit';
+import { NOT_SAVED_NOTE, PRESET_STATUS, RESET_STATUS, keyBindingsScreen } from './key-bindings';
 import type { Screen } from './screen';
-
-function fakeStore(): SaveStore & { saved: SaveV2[] } {
-  const saved: SaveV2[] = [];
-  return {
-    saved,
-    load: () => Promise.resolve({ ok: true as const, value: newEmptyState() }),
-    save: (s) => {
-      saved.push(s);
-      return Promise.resolve({ ok: true as const, value: s });
-    },
-    clear: () => Promise.resolve(),
-    exportJson: () => Promise.resolve({ ok: true as const, value: '' }),
-    importJson: () => Promise.reject(new Error('unused')),
-  };
-}
+import { fakeStore } from './settings-kit';
 
 let screen: Screen | undefined;
 let root: HTMLElement;
@@ -43,16 +30,6 @@ afterEach(() => {
   setBindings(DEFAULT_BINDINGS);
 });
 
-const press = (code: string, repeat = false): KeyboardEvent => {
-  const e = new KeyboardEvent('keydown', { code, repeat, cancelable: true, bubbles: true });
-  window.dispatchEvent(e);
-  return e;
-};
-const btn = (id: string): HTMLButtonElement => {
-  const b = document.getElementById(id);
-  if (!(b instanceof HTMLButtonElement)) throw new Error(`no button ${id}`);
-  return b;
-};
 const status = (): string => root.querySelector('[role="status"]')?.textContent ?? '';
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
@@ -116,6 +93,31 @@ describe('keyBindingsScreen (DOM)', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
+  it('says the change applies this session only when the SaveStore cannot save', async () => {
+    const store = fakeStore();
+    store.saveResult = { ok: false, error: { kind: 'storage', message: 'quota' } };
+    screen = keyBindingsScreen(store);
+    screen.mount(root);
+    btn('bind-dash-0').click();
+    press('KeyG');
+    expect(status()).toBe('Dash is now G.');
+    await flush();
+    expect(getBindings().dash[0]).toBe('KeyG');
+    expect(status()).toContain('is now G.');
+    expect(status()).toContain('this session only');
+  });
+
+  it('says the change applies this session only when the SaveStore save rejects', async () => {
+    const store = { ...fakeStore(), save: () => Promise.reject(new Error('boom')) };
+    screen = keyBindingsScreen(store);
+    screen.mount(root);
+    btn('bind-dash-0').click();
+    press('KeyG');
+    await flush();
+    expect(getBindings().dash[0]).toBe('KeyG');
+    expect(status()).toContain('this session only');
+  });
+
   it('Escape cancels without changing anything; key repeat is ignored', () => {
     screen = keyBindingsScreen();
     screen.mount(root);
@@ -151,6 +153,26 @@ describe('keyBindingsScreen (DOM)', () => {
     expect(getBindings().dash[0]).toBe('KeyG');
   });
 
+  it('clicking another action mid-capture restores the first button and captures only the second', () => {
+    screen = keyBindingsScreen();
+    screen.mount(root);
+    const dashBefore = getBindings().dash[0];
+    const dashLabel = btn('bind-dash-0').textContent;
+    btn('bind-dash-0').click();
+    btn('bind-super-0').click();
+    const first = btn('bind-dash-0');
+    expect(first.textContent).toBe(dashLabel);
+    expect(first.classList.contains('keyCapturing')).toBe(false);
+    expect(first.getAttribute('aria-label')).toMatch(/^Dash, key: .+\. Activate to change\.$/);
+    expect(btn('bind-super-0').textContent).toBe('Press a key...');
+    expect(btn('bind-super-0').classList.contains('keyCapturing')).toBe(true);
+    const pressing = [...root.querySelectorAll('button')].filter((b) => b.textContent === 'Press a key...');
+    expect(pressing).toHaveLength(1);
+    press('KeyG');
+    expect(getBindings().super[0]).toBe('KeyG');
+    expect(getBindings().dash[0]).toBe(dashBefore);
+  });
+
   it('Tab leaves capture mode without blocking focus movement', () => {
     screen = keyBindingsScreen();
     screen.mount(root);
@@ -159,6 +181,14 @@ describe('keyBindingsScreen (DOM)', () => {
     expect(btn('bind-dash-0').textContent).not.toBe('Press a key...');
     // capture listener is gone: a later key does nothing
     expect(press('KeyG').defaultPrevented).toBe(false);
+  });
+
+  it('Tab out of capture keeps focus on the rebuilt button', () => {
+    screen = keyBindingsScreen();
+    screen.mount(root);
+    btn('bind-dash-0').click();
+    press('Tab');
+    expect(document.activeElement?.id).toBe('bind-dash-0');
   });
 
   it('Backspace clears an alternate key but not a primary one', () => {
@@ -204,7 +234,7 @@ describe('keyBindingsScreen (DOM)', () => {
     press('KeyG');
     btn('resetBindings').click();
     expect(getBindings()).toEqual(DEFAULT_BINDINGS);
-    expect(status()).toBe('Key bindings reset to defaults.');
+    expect(status()).toBe(RESET_STATUS);
   });
 
   it('the fighting-game preset binds J K L / U I O, is valid and survives a save round trip', () => {
@@ -233,5 +263,39 @@ describe('keyBindingsScreen (DOM)', () => {
     screen.unmount();
     expect(press('KeyG').defaultPrevented).toBe(false);
     expect(root.children).toHaveLength(0);
+  });
+
+  describe('persist failure note', () => {
+    const fail = { ok: false as const, error: { kind: 'storage' as const, message: 'x' } };
+    const applyPreset = async (store: ReturnType<typeof fakeStore>): Promise<void> => {
+      screen = keyBindingsScreen(store);
+      screen.mount(root);
+      btn('presetFighting').click();
+      await flush();
+    };
+
+    it('a working store shows the preset status without the not-saved note', async () => {
+      const store = fakeStore();
+      await applyPreset(store);
+      expect(store.saved).toHaveLength(1);
+      expect(status()).toContain(PRESET_STATUS);
+      expect(status()).not.toContain(NOT_SAVED_NOTE);
+    });
+
+    it('a save that resolves not-ok appends the not-saved note', async () => {
+      const store = fakeStore();
+      store.saveResult = fail;
+      await applyPreset(store);
+      expect(status().endsWith(NOT_SAVED_NOTE)).toBe(true);
+      expect(getBindings()).toEqual(SF_PRESET_BINDINGS);
+    });
+
+    it('a load that resolves not-ok appends the not-saved note and never saves', async () => {
+      const store = fakeStore();
+      store.loadResult = fail;
+      await applyPreset(store);
+      expect(status().endsWith(NOT_SAVED_NOTE)).toBe(true);
+      expect(store.saved).toHaveLength(0);
+    });
   });
 });

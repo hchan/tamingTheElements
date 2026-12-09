@@ -42,8 +42,8 @@ export function parseArgs(argv: readonly string[]): Args {
   if (kind !== 'commit' && kind !== 'push') throw new UsageError('usage: gate.ts <commit|push> [flags]');
   const a: Args = { kind, keepGoing: false, full: false, fromPush: false, force: false, hook: false, json: false, noStamp: false, dryRun: false, verify: false };
   const num = (flag: string, v: string | undefined): number => {
-    const n = Number(v);
-    if (v === undefined || !Number.isFinite(n) || n <= 0) throw new UsageError(`${flag} needs a positive number`);
+    const n = v !== undefined && /^[0-9]+$/.test(v) ? Number(v) : NaN;
+    if (!Number.isSafeInteger(n) || n <= 0) throw new UsageError(`${flag} needs a positive integer (digits only)`);
     return n;
   };
   for (let i = 1; i < rest.length; i++) {
@@ -188,6 +188,9 @@ export type GateSummary = {
   /** Free RAM (MB) and disk (GB) when written; -1 when unknown. */
   freeRamMb: number;
   freeDiskGb: number;
+  /** 1-minute load average (2 decimals) and the number of other live CPU-slot holders when written; -1 when unknown. */
+  load1: number;
+  overlapGates: number;
 };
 
 /** First line of a step's output tail that looks like a cause (error, FAIL, assertion), trimmed; '' when none. */
@@ -203,6 +206,8 @@ export function firstErrorLine(tail: string): string {
   return '';
 }
 
+const num = (v: number | undefined): number => (v === undefined || !Number.isFinite(v) ? -1 : v);
+
 /** Machine-readable per-step result of a gate:commit run (pure; the caller writes it to the tte-gate dir). */
 export function buildGateSummary(o: {
   results: readonly { name: string; sec: number; code: number }[];
@@ -217,6 +222,8 @@ export function buildGateSummary(o: {
   running?: readonly string[];
   freeRamMb?: number;
   freeDiskGb?: number;
+  load1?: number;
+  overlapGates?: number;
 }): GateSummary {
   const steps = o.results.map((r) => ({
     name: r.name,
@@ -228,5 +235,6 @@ export function buildGateSummary(o: {
   }));
   return { schema: 1, pass: (o.complete ?? true) && steps.every((s) => s.ok), totalSec: o.totalSec, head: o.head, finishedAt: o.finishedAt,
     node: o.node ?? process.version, platform: o.platform ?? currentPlatform(), arch: o.arch ?? process.arch, steps,
-    complete: o.complete ?? true, running: [...(o.running ?? [])], freeRamMb: o.freeRamMb ?? -1, freeDiskGb: o.freeDiskGb ?? -1 };
+    complete: o.complete ?? true, running: [...(o.running ?? [])], freeRamMb: o.freeRamMb ?? -1, freeDiskGb: o.freeDiskGb ?? -1,
+    load1: num(o.load1), overlapGates: num(o.overlapGates) };
 }

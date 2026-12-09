@@ -3,7 +3,7 @@
  * docs/ONLINE-PROTOCOL.md) and goes into the "Save report" file next to the replay.
  */
 
-/** Longest `detail` the replay validator accepts. */
+/** Longest `detail` the replay validator accepts (hand copy of `REPLAY_END_DETAIL_MAX`; `tests/repo/match-end-detail-drift.test.ts` pins them equal). */
 export const END_DETAIL_MAX = 32;
 
 /** Why a match ended, in words; a desync check name (`hash`, `restore`, `batch-ack`, ...) is also a valid detail. */

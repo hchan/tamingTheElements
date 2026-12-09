@@ -102,7 +102,7 @@ test.describe('Capture through normal progression (no cheats)', () => {
     await expect.poll(async () => (await slots(page)).find((s) => s.kind === 'capture')?.disabled, { message: 'capture slot is enabled' }).toBe(false);
     await arena(page, `a.step(1, [${String(CAPTURE)}, 0]); a.step(60, [0, 0]);`);
     await waitForRoute(page, '#victory');
-    await expect(page.getByText(/Captured .+!/)).toBeVisible();
+    await expect(page.getByText(/Snagged .+!/)).toBeVisible();
     expect((await storedSave(page)).garrison).toHaveLength(2);
     expect(errors).toEqual([]);
   });

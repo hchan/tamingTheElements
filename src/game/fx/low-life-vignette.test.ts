@@ -14,4 +14,9 @@ describe('lowLifeStrength', () => {
     expect(lowLifeStrength(0.1)).toBeCloseTo(1);
     expect(lowLifeStrength(0.05)).toBe(1);
   });
+  it('treats NaN, negative and just-above-30 % as off', () => {
+    expect(lowLifeStrength(Number.NaN)).toBe(0);
+    expect(lowLifeStrength(-0.1)).toBe(0);
+    expect(lowLifeStrength(0.3000001)).toBe(0);
+  });
 });

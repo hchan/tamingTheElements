@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-28
 blocked: sim (SIM_VERSION bump + golden/baseline re-record; batch with the next sim change)
+priority: medium
 ---
 
 # Cap the damagePm a trap hit uses (Umbrel outlier retune)

@@ -1,3 +1,4 @@
+import { clamp01 } from '../views/pose-math';
 import type Phaser from 'phaser';
 import type { Command, RenderActionBar, RenderArcade } from '@core/index';
 import { Cmd, GUARD_MAX, SwapBlock, METER_BAR, RUN_AWAY_NAME, RUN_TICKS, RUN_TOWARDS_NAME, WEATHER_CHARGE_FULL } from '@core/index';
@@ -7,7 +8,8 @@ import { gradeRgba } from '../fx/grim-fx';
 import { CLEANSE_COOLDOWN } from './cleanse-clock';
 import { elementalShown } from '../platform/cleanse-info';
 import { abilityShortOfSprite, trapShortOfElement } from './kit-names';
-import { stunWord } from './stun-secs';
+import { ceilSecs, stunWord } from './stun-secs';
+import { fillPercent } from './meter-math';
 import { SNAG_SPRITE, type ActionSlot, type TouchName } from './action-bar-types';
 import { elementalNote, trapNote } from './action-bar-tips';
 
@@ -187,14 +189,13 @@ export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, 
 export const DASH_COOLDOWN = 30;
 export const CHARGE_COOLDOWN = 300;
 
-const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 /** Words for a filling meter: the name when full, else the name and its percent. */
 function fillNote(name: string, v: number, full: number): string {
-  return v >= full ? name : `${name} ${String(Math.floor((Math.max(0, v) * 100) / full))}%`;
+  return v >= full ? name : `${name} ${String(fillPercent(v, full))}%`;
 }
 /** Words for a cooldown in game ticks: the name when ready, else the name and whole seconds left. */
 function leftNote(name: string, left: number): string {
-  return left > 0 ? `${name} ${String(Math.ceil(left / 50))}s` : name;
+  return left > 0 ? `${name} ${String(ceilSecs(left))}s` : name;
 }
 
 /** An ability box's words: its short own name, with whole seconds left while cooling (never colour alone); {} when the sprite is unknown. */
@@ -204,6 +205,38 @@ export function abilityNote(sprite: string, tick: number, readyTick: number): { 
 }
 
 type SlotInit = Omit<ActionSlot, 'x' | 'y' | 'size' | 'label' | 'note' | 'icon' | 'touch'> & { note?: string; icon?: number; touch?: TouchName };
+
+/**
+ * The Arcade boxes after the swaps: Charge, Weather, Dash, Guard, Super (each a box and its key-label id).
+ * Cmd 0: the transparent touch overlay holds the key, so a canvas click does nothing on these boxes.
+ * Charge is always present, dimmed when this hero has no Charge (ranged), so the other slots never shift between heroes or after a Tag.
+ */
+export function arcadeMeterSlots(arcade: ArcadeBar): [SlotInit, number][] {
+  const none = arcade.chargeIn < 0;
+  return [
+    [{
+      kind: 'charge', cmd: 0, sprite: '', icon: ACTION_ICON.charge, touch: 'Charge', highlight: false, disabled: none,
+      progress: none || arcade.chargeIn === 0 ? 1 : clamp01(1 - arcade.chargeIn / CHARGE_COOLDOWN),
+      note: none ? 'Melee' : leftNote('Charge', arcade.chargeIn),
+    }, ACTION_COMMAND.charge],
+    [{
+      kind: 'weather', cmd: 0, sprite: '', icon: ACTION_ICON.weather, touch: 'Weather', highlight: false, disabled: false,
+      progress: clamp01(arcade.weatherCharge / WEATHER_CHARGE_FULL), note: fillNote('Weather', arcade.weatherCharge, WEATHER_CHARGE_FULL),
+    }, ACTION_COMMAND.weather],
+    [{
+      kind: 'dash', cmd: 0, sprite: '', icon: ACTION_ICON.dash, touch: 'Dash', highlight: false, disabled: false,
+      progress: arcade.dashIn <= 0 ? 1 : clamp01(1 - arcade.dashIn / DASH_COOLDOWN), note: leftNote('Dash', arcade.dashIn),
+    }, ACTION_COMMAND.dash],
+    [{
+      kind: 'guard', cmd: 0, sprite: '', icon: ACTION_ICON.guard, touch: 'Guard', highlight: arcade.guarding, disabled: false,
+      progress: clamp01(arcade.guard / GUARD_MAX), note: arcade.guarding ? 'Guard on' : fillNote('Guard', arcade.guard, GUARD_MAX),
+    }, ACTION_COMMAND.guard],
+    [{
+      kind: 'super', cmd: 0, sprite: '', icon: ACTION_ICON.super, touch: 'Super', highlight: false, disabled: false,
+      progress: clamp01(arcade.meter / METER_BAR), note: fillNote('Super', arcade.meter, METER_BAR),
+    }, ACTION_COMMAND.super],
+  ];
+}
 
 /**
  * Every box of a bar, left to right: primary, secondary, Snag, the other heroes (Tag), then in Arcade (`arcade` given) Charge, Weather,
@@ -249,34 +282,7 @@ export function buildSlots(bar: RenderActionBar, labels: KeyLabels = DEFAULT_KEY
       note: block ?? (arcade && !w.dead ? leftNote('Tag', Math.max(0, bar.swapReadyTick - bar.tick)) : ''),
     });
   });
-  if (arcade) {
-    // Cmd 0: the transparent touch overlay holds the key, so a canvas click does nothing on these boxes.
-    // Always present, dimmed when this hero has no Charge (ranged), so the other slots never shift between heroes or after a Tag.
-    {
-      const none = arcade.chargeIn < 0;
-      add({
-        kind: 'charge', cmd: 0, sprite: '', icon: ACTION_ICON.charge, touch: 'Charge', highlight: false, disabled: none,
-        progress: none || arcade.chargeIn === 0 ? 1 : clamp01(1 - arcade.chargeIn / CHARGE_COOLDOWN),
-        note: none ? 'Melee' : leftNote('Charge', arcade.chargeIn),
-      }, ACTION_COMMAND.charge);
-    }
-    add({
-      kind: 'weather', cmd: 0, sprite: '', icon: ACTION_ICON.weather, touch: 'Weather', highlight: false, disabled: false,
-      progress: clamp01(arcade.weatherCharge / WEATHER_CHARGE_FULL), note: fillNote('Weather', arcade.weatherCharge, WEATHER_CHARGE_FULL),
-    }, ACTION_COMMAND.weather);
-    add({
-      kind: 'dash', cmd: 0, sprite: '', icon: ACTION_ICON.dash, touch: 'Dash', highlight: false, disabled: false,
-      progress: arcade.dashIn <= 0 ? 1 : clamp01(1 - arcade.dashIn / DASH_COOLDOWN), note: leftNote('Dash', arcade.dashIn),
-    }, ACTION_COMMAND.dash);
-    add({
-      kind: 'guard', cmd: 0, sprite: '', icon: ACTION_ICON.guard, touch: 'Guard', highlight: arcade.guarding, disabled: false,
-      progress: clamp01(arcade.guard / GUARD_MAX), note: arcade.guarding ? 'Guard on' : fillNote('Guard', arcade.guard, GUARD_MAX),
-    }, ACTION_COMMAND.guard);
-    add({
-      kind: 'super', cmd: 0, sprite: '', icon: ACTION_ICON.super, touch: 'Super', highlight: false, disabled: false,
-      progress: clamp01(arcade.meter / METER_BAR), note: fillNote('Super', arcade.meter, METER_BAR),
-    }, ACTION_COMMAND.super);
-  }
+  if (arcade) for (const [s, at] of arcadeMeterSlots(arcade)) add(s, at);
   if (bar.trap) {
     const t = bar.trap;
     // On the Arcade bar the trap wears its own name (Fire Bomb, Puddle, Spike, Gust: the hero's element) and that element's edge colour.
@@ -294,26 +300,30 @@ export function buildSlots(bar: RenderActionBar, labels: KeyLabels = DEFAULT_KEY
       disabled: false, element: e.kind, progress: cooldownProgress(bar.tick, e.readyTick, e.cooldownTicks), note: elementalNote(bar.tick, { ...e, name: elementalShown(e.name) }),
     }, ELEMENTAL_LABEL);
   }
-  if (arcade) {
-    // The common Cleanse (every hero; cmd 0: the key and the touch overlay do the input, like the other Arcade boxes).
-    add({
-      kind: 'cleanse', cmd: 0, sprite: '', icon: ACTION_ICON.cleanse, touch: 'Cleanse', highlight: false, disabled: false,
-      progress: arcade.cleanseIn <= 0 ? 1 : clamp01(1 - arcade.cleanseIn / CLEANSE_COOLDOWN), note: leftNote('Cleanse', arcade.cleanseIn),
-    }, CLEANSE_LABEL);
-    // Run Away (ranged hero) or Run Towards (melee): drains while the run lasts, then fills over its cooldown. Last, so no other box shifts.
-    if (bar.run) {
-      const r = bar.run;
-      const running = bar.tick < r.activeUntil;
-      const name = r.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME;
-      const block = running ? undefined : arcade.runBlock;
-      add({
-        kind: 'run', cmd: 0, sprite: '', icon: ACTION_ICON.dash, touch: 'Run', highlight: running, disabled: block !== undefined, runAway: r.away,
-        progress: running ? clamp01((r.activeUntil - bar.tick) / RUN_TICKS) : cooldownProgress(bar.tick, r.readyTick, r.cooldownTicks),
-        note: running ? 'Running' : block !== undefined ? RUN_BLOCK_NOTE[block] : leftNote(name, r.readyTick - bar.tick),
-      }, ACTION_COMMAND.run);
-    }
-  }
+  if (arcade) for (const [s, at] of arcadeTailSlots(arcade, bar)) add(s, at);
   return arcade ? centreRows(out) : out;
+}
+
+/** The Arcade boxes after Trap and Element: the common Cleanse, then Run (when the hero has it). Each is a box and its key-label id. */
+export function arcadeTailSlots(arcade: ArcadeBar, bar: RenderActionBar): [SlotInit, number][] {
+  // The common Cleanse (every hero; cmd 0: the key and the touch overlay do the input, like the other Arcade boxes).
+  const out: [SlotInit, number][] = [[{
+    kind: 'cleanse', cmd: 0, sprite: '', icon: ACTION_ICON.cleanse, touch: 'Cleanse', highlight: false, disabled: false,
+    progress: arcade.cleanseIn <= 0 ? 1 : clamp01(1 - arcade.cleanseIn / CLEANSE_COOLDOWN), note: leftNote('Cleanse', arcade.cleanseIn),
+  }, CLEANSE_LABEL]];
+  // Run Away (ranged hero) or Run Towards (melee): drains while the run lasts, then fills over its cooldown. Last, so no other box shifts.
+  if (bar.run) {
+    const r = bar.run;
+    const running = bar.tick < r.activeUntil;
+    const name = r.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME;
+    const block = running ? undefined : arcade.runBlock;
+    out.push([{
+      kind: 'run', cmd: 0, sprite: '', icon: ACTION_ICON.dash, touch: 'Run', highlight: running, disabled: block !== undefined, runAway: r.away,
+      progress: running ? clamp01((r.activeUntil - bar.tick) / RUN_TICKS) : cooldownProgress(bar.tick, r.readyTick, r.cooldownTicks),
+      note: running ? 'Running' : block !== undefined ? RUN_BLOCK_NOTE[block] : leftNote(name, r.readyTick - bar.tick),
+    }, ACTION_COMMAND.run]);
+  }
+  return out;
 }
 
 /** Arcade bar: each row of boxes is centred on the 1280 px screen (the bar is as wide as its boxes, not stuck left). */
