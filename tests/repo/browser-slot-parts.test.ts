@@ -18,6 +18,11 @@ describe('browser-slot-args', () => {
     expect(positiveMs('250', 9)).toBe(250);
     for (const bad of [undefined, '', '  ', 'abc', '0', '-5']) expect(positiveMs(bad, 9)).toBe(9);
   });
+  it('positiveMs accepts digits only, up to the setTimeout limit', () => {
+    for (const bad of ['1e3', '0x10', ' 5', '-1', '2147483648', 'Infinity', '1.5', '99999999999999999999']) expect(positiveMs(bad, 9)).toBe(9);
+    expect(positiveMs('2147483647', 9)).toBe(2147483647);
+    expect(positiveMs('250', 9)).toBe(250);
+  });
 });
 
 describe('browser-slot-port', () => {
