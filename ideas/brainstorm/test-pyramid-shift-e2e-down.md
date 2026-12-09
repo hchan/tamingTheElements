@@ -33,7 +33,8 @@ Remaining (after Slice 3): versus-abilities (needs a roster-view dom test with r
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: item 1 (cheaper hero-portrait-shot or weekly visual lane) and the M moves, i.e. combo-anchor plus callout-pop-lanes (touches src/game/fx/pop-lanes.ts); versus-abilities and settings-sections dom tests exist (src/ui/screens/arcade-versus-abilities.dom.test.ts, settings-sections.dom.test.ts).
+- DONE slice: item 1 hero-portrait-shot cheaper (5c5309da5)
+- OPEN slice: the M moves only, i.e. combo-anchor plus callout-pop-lanes (touches src/game/fx/pop-lanes.ts); versus-abilities and settings-sections dom tests exist (src/ui/screens/arcade-versus-abilities.dom.test.ts, settings-sections.dom.test.ts).
 
 ## Progress (settings-sections slice, 2026-12-01)
 
