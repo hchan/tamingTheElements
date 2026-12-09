@@ -9,7 +9,8 @@ import { redDetail, withGateResult } from './gate-result';
 import { recordGateEvidence } from './gate-evidence';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, statfsSync } from 'node:fs';
-import { freemem } from 'node:os';
+import { freemem, loadavg } from 'node:os';
+import { overlapGates } from './gate-overlap';
 import { join } from 'node:path';
 import { lintPlan } from './lint-targets';
 import { remoteAlias } from './redact';
@@ -172,7 +173,7 @@ async function runCommit(a: Args, cwd: string, setDetail: (d: string) => void = 
   }
   const head = gitOk(cwd, ['rev-parse', 'HEAD']) ?? '';
   const freeDisk = (): number => { try { const f = statfsSync(cwd); return Math.round((f.bavail * f.bsize) / 2 ** 30); } catch { return -1; } };
-  const sys = (): { freeRamMb: number; freeDiskGb: number } => ({ freeRamMb: Math.round(freemem() / 2 ** 20), freeDiskGb: freeDisk() });
+  const sys = (): { freeRamMb: number; freeDiskGb: number; load1: number; overlapGates: number } => ({ freeRamMb: Math.round(freemem() / 2 ** 20), freeDiskGb: freeDisk(), load1: Math.round((loadavg()[0] ?? 0) * 100) / 100, overlapGates: overlapGates(cwd) });
   // An in-progress summary is written before every stage: a run killed mid-stage leaves it (complete:false) so the report says where it died.
   const progress: Progress = (res, tl, running) => {
     try { writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results: res, tails: tl, totalSec: Math.round((performance.now() - wall0) / 1000), head, finishedAt: new Date().toISOString(), complete: false, running, ...sys() })); } catch { /* evidence only */ }

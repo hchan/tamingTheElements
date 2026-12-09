@@ -16,4 +16,4 @@ Open slices (item numbers from the review):
 - 10: env switch for fewer seeds in gate:fast and gate:commit for the slow sim tests.
 - 11: profile gpu-ctl-py and gpu-jobs-cli tests for fixed sleeps. DONE: shipped in 22b5f07bb (gpu-ctl-py) and 850403a65 (gpu-jobs-cli); see ideas/done/slow-test-gpu-ctl-py.md and slow-test-gpu-jobs-cli.md.
 - 12: move combo-anchor and idle-aura logic checks down (see test-pyramid-shift-e2e-down).
-- 13: record load average and overlapping gate count in `commit-<key>.json`.
+- 13: record load average and overlapping gate count in `commit-<key>.json`. DONE: `load1` and `overlapGates` in gate-summary.json (tools/ci/gate-overlap.ts; ideas/done/efficiency-2026-11-22-leftovers-item13-gate-load.md).
