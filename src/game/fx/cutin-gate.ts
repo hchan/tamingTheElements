@@ -32,8 +32,8 @@ export const cutinUrl = (base: string, hero: string): string => `${base.endsWith
 
 /** Total length (ms), fade-in, fade-out, peak opacity (the fight stays faintly visible) and slide distance (logical px; the image is drawn this much wider per side). */
 export const CUTIN_MS = 600;
-export const CUTIN_IN_MS = 120;
-export const CUTIN_OUT_MS = 180;
+const CUTIN_IN_MS = 120;
+const CUTIN_OUT_MS = 180;
 export const CUTIN_ALPHA = 0.92;
 export const CUTIN_SLIDE = 32;
 
