@@ -32,6 +32,8 @@ describe('parseTop', () => {
   it('defaults to 15 for a non-numeric or non-positive value', () => {
     expect(parseTop(['--from', 'r.json', '--top', 'abc'])).toBe(15);
     expect(parseTop(['--top', '0'])).toBe(15);
+    expect(parseTop(['--top', '1e1'])).toBe(15);
+    expect(parseTop(['--top', '0x5'])).toBe(15);
     expect(parseTop(['--top'])).toBe(15);
   });
   it('uses a valid --top', () => {
