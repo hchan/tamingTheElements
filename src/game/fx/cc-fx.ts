@@ -281,7 +281,7 @@ function ownLeft(kind: CcKind, r: CcRead): number {
 }
 
 /** How much of the idle auras a CC dims (R3): 0 none, 1 dim to 0.4 and drop the front layer, 2 hide. */
-export const CcSuppress = { none: 0, dim: 1, hide: 2 } as const;
+const CcSuppress = { none: 0, dim: 1, hide: 2 } as const;
 export function ccSuppress(kind: CcKindOrNone): number {
   if (kind === 'none') return CcSuppress.none;
   return kind === 'locked' || kind === 'iced' ? CcSuppress.hide : CcSuppress.dim;

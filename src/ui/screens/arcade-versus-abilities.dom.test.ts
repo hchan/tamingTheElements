@@ -69,7 +69,7 @@ describe('Versus slot card abilities, from the real roster data', () => {
       }),
     );
     const slot = [...document.querySelectorAll<HTMLElement>('#arcadePick .rosterSlot')].find((s) => s.textContent.includes('Fiara'));
-    expect(slot).toBeDefined();
+    expect(slot?.classList.contains('rosterSlot')).toBe(true);
     const chips = [...(slot?.querySelectorAll('.vsAbility') ?? [])].map((e) => e.textContent);
     expect(chips).toHaveLength(2);
     expect(chips[0]).toMatch(/Fire Heal \(Heal\)/);

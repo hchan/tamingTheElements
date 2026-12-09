@@ -3,7 +3,7 @@
 /**
  * Route name to the hash Escape returns to, or null where Escape does nothing (main, and the battle hosts, which pause instead).
  * Placeholder sub-screens and the results screens leave to the main menu like every other sub-screen.
- * `arcade` hosts its own battle, so it handles Escape itself (on its fighter picker and results).
+ * `arcade` hosts its own battle, so it handles Escape itself (on its fighter picker and results); `tutorial` (Practice) leaves for Help or Versus itself.
  */
 export function backHash(route: string): string | null {
   switch (route) {
@@ -11,6 +11,7 @@ export function backHash(route: string): string | null {
     case 'loading':
     case 'arcade':
     case 'tour':
+    case 'tutorial':
       return null;
     case 'character':
       return '#garrison';
@@ -26,8 +27,13 @@ const TEXT_TARGETS = new Set(['TEXTAREA', 'SELECT']);
 
 /** Input types that take typed text; radios, checkboxes, sliders and buttons are not text entry, so Escape goes back there. */
 const TEXT_INPUT_TYPES = new Set(['', 'text', 'search', 'email', 'url', 'tel', 'password', 'number']);
-const isTextEntry = (t: HTMLElement | null): boolean =>
-  t?.tagName === 'INPUT' && TEXT_INPUT_TYPES.has((t as HTMLInputElement).type.toLowerCase());
+const isTextEntry = (t: HTMLElement | null): boolean => {
+  if (t === null) return false;
+  if (t.tagName === 'INPUT') return TEXT_INPUT_TYPES.has((t as HTMLInputElement).type.toLowerCase());
+  // A contenteditable element takes typed text; also read the attribute because some DOMs do not implement isContentEditable.
+  const ce = t.getAttribute('contenteditable');
+  return t.isContentEditable || (ce !== null && ce !== 'false');
+};
 
 export interface KeyLike {
   readonly key: string;
@@ -72,7 +78,7 @@ export function installMenuKeys(doc: Document, currentRoute: () => string, navig
     const tag = t?.tagName ?? '';
     if (shouldClickLinkOnSpace({ key: e.key, defaultPrevented: e.defaultPrevented, targetTag: tag, hasHref: t?.hasAttribute('href') === true })) {
       e.preventDefault();
-      t?.click();
+      if (!e.repeat) t?.click();
       return;
     }
     const back = backHash(currentRoute());
@@ -80,7 +86,7 @@ export function installMenuKeys(doc: Document, currentRoute: () => string, navig
     if (doc.querySelector('#pauseOverlay:not([hidden])')) return;
     if (shouldGoBack({ key: e.key, defaultPrevented: e.defaultPrevented, targetTag: tag, targetIsTextInput: isTextEntry(t) })) {
       e.preventDefault();
-      navigate(back);
+      if (!e.repeat) navigate(back);
     }
   };
   doc.addEventListener('keydown', onKey);

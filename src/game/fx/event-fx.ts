@@ -270,7 +270,7 @@ export class EventFx {
 /** Repeat pulses of one spin (Hurricane hits every 500 ms for 3 s) count as one hit while each follows the last within this many ticks (1500 ms at 50 Hz). */
 export const SPIN_REPEAT_WINDOW_TICKS = 75;
 /** Sparks in the soft pulse that replaces the full hit effect on pulses 2.. of a spin. */
-export const SPIN_PULSE_SPARKS = 3;
+const SPIN_PULSE_SPARKS = 3;
 
 /** Frost-white blue of the water hit's crystal burst and ring, and how many crystals it throws. */
 const FROST = 0xdff4ff;

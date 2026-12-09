@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-  diagnose, EXIT_MARKED, main, exitWithUnreadable, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, offsetFromEnv, reflogMovedAt, REVLIST_FAIL_NOTE, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
+  claudeEnvMtime, diagnose, EXIT_MARKED, main, exitWithUnreadable, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, offsetFromEnv, reflogMovedAt, REVLIST_FAIL_NOTE, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
 } from '../../tools/ci/nightly-diagnose';
 import { diagnoseLine } from '../../tools/ci/nightly-diagnose-slot';
 import type { PcGateNote } from '../../tools/ci/nightly-pc-gate';
@@ -25,6 +25,30 @@ describe('nightly:diagnose', () => {
     expect(exitFor({ needsFix: true, alreadyMarked: false }, [])).toBe(20);
     expect(exitFor({ needsFix: true, alreadyMarked: true }, [])).toBe(21);
     expect(exitFor({ needsFix: true, alreadyMarked: false }, ['--mark'])).toBe(21);
+  });
+
+  it('a precheck blocker carries its recorded time and a recheck hint; other blockers and the verdict are unchanged', () => {
+    const fix = { ...red(), blockers: ['precheck: claude-check failed: x', 'gate:commit red'] };
+    const d = diagnose({ ...base, fix });
+    expect(d.brief).toContain(`blocker: precheck: claude-check failed: x (recorded ${fix.finishedAt}; recheck now with: pnpm nightly:claude-check)`);
+    expect(d.brief).toContain('blocker: gate:commit red\n');
+    expect(d.brief).not.toContain('gate:commit red (recorded');
+    expect(d.needsFix).toBe(true);
+  });
+
+  it('a precheck blocker is marked stale only when claude-env is newer than the status', () => {
+    const fix = { ...red(), blockers: ['precheck: claude-check failed: x'] };
+    const t = new Date(fix.finishedAt).getTime();
+    const note = ' (claude-env changed after this run; stale, re-run pnpm nightly:claude-check)';
+    expect(diagnose({ ...base, fix, claudeEnvMtimeMs: t + 1000 }).brief).toContain(`pnpm nightly:claude-check)${note}`);
+    expect(diagnose({ ...base, fix, claudeEnvMtimeMs: t - 1000 }).brief).not.toContain('stale');
+    expect(diagnose({ ...base, fix }).brief).not.toContain('stale');
+    const other = { ...red(), blockers: ['gate:commit red'] };
+    expect(diagnose({ ...base, fix: other, claudeEnvMtimeMs: t + 1000 }).brief).not.toContain('stale');
+  });
+
+  it('claudeEnvMtime is undefined for a missing file', () => {
+    expect(claudeEnvMtime(join(process.cwd(), '.scratch', 'no-such-claude-env'))).toBeUndefined();
   });
 
   it('pushed:false with blockers yields a brief with reason, error tail, log path and slug', () => {
@@ -103,6 +127,9 @@ describe('nightly:diagnose', () => {
     rmSync(root, { recursive: true, force: true });
     mkdirSync(root, { recursive: true });
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    // The slot below is computed on Node's local clock; pin the CLI to the same clock. Without this it adds the OS-minus-Node offset
+    // (non-zero when the OS zone and Node's zone disagree, as at 02:00-03:00 here), keys a different night and exits 0.
+    env.TTE_LOCAL_OFFSET_MIN = '0';
     gitInit(root, ['-b', 'main'], env);
     const gate = join(root, '.git', 'tte-gate');
     mkdirSync(gate, { recursive: true });
@@ -288,6 +315,28 @@ describe('nightly:diagnose CLI main()', () => {
       spy.mockRestore();
     }
     expect(err.join('')).toContain(REVLIST_FAIL_NOTE);
+  });
+
+  it('nothing ahead of origin/main: a pushed:false status is exit 0 with the blockers as a NOTE; ahead keeps exit 20', () => {
+    const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), GIT_CEILING_DIRECTORIES: root };
+    const finishedAt = new Date(slotOf(new Date()).getTime() + 30 * 60_000).toISOString();
+    const mk = (name: string, ahead: boolean): string => {
+      const dir = mkRepo(name);
+      const sh = (...a: string[]): void => void spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, env, encoding: 'utf8' });
+      sh('commit', '--allow-empty', '-m', 'a');
+      sh('update-ref', 'refs/remotes/origin/main', 'main');
+      if (ahead) sh('commit', '--allow-empty', '-m', 'b');
+      const gate = join(dir, '.git', 'tte-gate');
+      mkdirSync(gate, { recursive: true });
+      writeFileSync(join(gate, 'nightly-fix-status.json'), JSON.stringify({ pushed: false, finishedAt, blockers: ['precheck: claude-check failed'] }));
+      return dir;
+    };
+    const none = run(mk('nothing-ahead', false), []);
+    expect(none.code).toBe(0);
+    expect(none.out).toContain('NOTE:');
+    expect(none.out).toContain('claude-check failed');
+    expect(run(mk('ahead', true), []).code).toBe(20);
+    expect(diagnose({ ...base, nothingToPush: true, fix: red() }).needsFix).toBe(false);
   });
 
   it('red night: brief + exit 20, --mark writes the marker (21), a rerun reports already launched (21)', () => {

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-27
+priority: medium
 ---
 
 # Hero readability on the lava and Void floors (art, from qa-r57)

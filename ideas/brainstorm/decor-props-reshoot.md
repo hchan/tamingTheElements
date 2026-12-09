@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-12-01
+priority: medium
 ---
 
 # Decor props 1.3x: rebase and re-shoot on the PC
