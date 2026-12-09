@@ -64,10 +64,15 @@ export const PROBE_TOTAL_MS = 45_000;
  */
 export const PROBE_DETAIL_MS = 40_000;
 
-/** The detail budget: `TTE_PC_PROBE_DETAIL_MS` when it is a positive number, else PROBE_DETAIL_MS. */
+/** Ceiling for `TTE_PC_PROBE_DETAIL_MS` (10 min): a larger value would overflow the timer and read as "detail unavailable". */
+export const MAX_PROBE_DETAIL_MS = 600_000;
+
+/** The detail budget: `TTE_PC_PROBE_DETAIL_MS` when it is digits only, positive and at most `MAX_PROBE_DETAIL_MS` (600000), else PROBE_DETAIL_MS. */
 export function detailBudgetMs(env: NodeJS.ProcessEnv = process.env): number {
-  const n = Number(env['TTE_PC_PROBE_DETAIL_MS']);
-  return Number.isFinite(n) && n > 0 ? n : PROBE_DETAIL_MS;
+  const raw = env['TTE_PC_PROBE_DETAIL_MS'];
+  if (raw === undefined || !/^\d+$/.test(raw)) return PROBE_DETAIL_MS;
+  const n = Number(raw);
+  return n > 0 && n <= MAX_PROBE_DETAIL_MS ? n : PROBE_DETAIL_MS;
 }
 /** Start offsets of the tries from the first try. sshd MaxStartups drops connections instantly under load, so retries are spaced (3 s, 8 s), well inside PROBE_TOTAL_MS. */
 export const PROBE_BACKOFF_MS: readonly number[] = [0, 3000, 8000];

@@ -185,6 +185,10 @@ describe('probe (fake ssh)', () => {
     expect(detailBudgetMs({})).toBe(PROBE_DETAIL_MS);
     expect(detailBudgetMs({ TTE_PC_PROBE_DETAIL_MS: '3000' })).toBe(3000);
     expect(detailBudgetMs({ TTE_PC_PROBE_DETAIL_MS: 'x' })).toBe(PROBE_DETAIL_MS);
+    for (const bad of ['1e3', '0x10', '1.5', '', '99999999999', '0', '-5', ' 30']) {
+      expect(detailBudgetMs({ TTE_PC_PROBE_DETAIL_MS: bad })).toBe(PROBE_DETAIL_MS);
+    }
+    expect(detailBudgetMs({ TTE_PC_PROBE_DETAIL_MS: '600000' })).toBe(600_000);
     const p = await probe(remote, { detailMs: detailBudgetMs({}) });
     expect(p.detail).toBeUndefined();
     expect(p.phase).toBe('detail');
