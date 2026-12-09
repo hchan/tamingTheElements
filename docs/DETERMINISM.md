@@ -286,3 +286,8 @@ A changed golden without a bump, or a bump without a golden diff, is a blocker.
 2. `pnpm lint` (the bans) and `pnpm test` (replay, snapshot and property tests such as `src/core/sim/sim-property-*.test.ts`).
 3. Millisecond values divide into ticks; randomness from named streams only; new state is in `SimState`.
 4. `SIM_VERSION` and goldens move together.
+
+SIM_VERSION 128 (Arcade only; Classic bit-identical): a Fire Bomb or Spike hit takes `min(damagePm, TRAP_PM_CAP)` of the owner race's
+damagePm (`Math.max((base * Math.min(pm, 1540)) / 1000, TRAP_HIT_FLOOR)` in `hit.ts`: an integer from a table, one IEEE multiply and divide by
+1000). Only Umbrel (2032) is above the cap among fire and earth heroes. No new state, no RNG. Arcade goldens that fire an Umbrel trap and the
+Arcade baselines were re-recorded because Arcade behaviour changed on purpose.
