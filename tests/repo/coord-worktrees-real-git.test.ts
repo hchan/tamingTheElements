@@ -33,9 +33,8 @@ describe('unfinishedText against a real temp git repo', () => {
     writeFileSync(join(dirty, 'y.txt'), 'y\n');
     wt('b-zero');
 
-    const t0 = Date.now();
-    const text = unfinishedText(main);
-    expect(Date.now() - t0).toBeLessThan(3000);
+    // scratchGit pins identity/signing and has no 5 s timeout, so a loaded machine cannot silently skip a worktree.
+    const text = unfinishedText(main, (cwd, args) => scratchGit(cwd)(...args));
     expect(text).toContain('b-dirty');
     expect(text).toContain('1 uncommitted file(s)');
     expect(text).toContain('b-zero');
