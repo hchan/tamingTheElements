@@ -32,6 +32,18 @@ describe('idb save store', () => {
     expect(r.ok && r.value.chapter).toBe(0);
   });
 
+  it('releases its connection when a newer tab upgrades (blocking handler)', async () => {
+    const s = createIdbSaveStore(undefined, () => 1, { notify: () => undefined, channel: null });
+    expect((await s.load()).ok).toBe(true);
+    const upgraded = await Promise.race([
+      openDB(DB_NAME, 2, { upgrade() { /* newer tab */ } }).then((d) => { d.close(); return true; }),
+      new Promise<boolean>((resolve) => setTimeout(() => { resolve(false); }, 500)),
+    ]);
+    expect(upgraded).toBe(true);
+    // pinned: the store reopens at its own (now older) version, which fails with a VersionError
+    expect((await s.load()).ok).toBe(false);
+  });
+
   it('empty when nothing saved', async () => {
     const r = await createIdbSaveStore(createMemoryStorage(), () => 1).load();
     expect(r.ok && r.value.schemaVersion).toBe(2);
