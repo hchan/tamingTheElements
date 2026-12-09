@@ -151,7 +151,8 @@ export interface Io {
   local(p: Parsed, reason: string, macLoad: number | undefined): Promise<number>;
 }
 
-const num = (v: string | undefined, dflt: number): number => (v !== undefined && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : dflt);
+/** Env numbers are plain decimals only: `0x10`, `1e2`, `-5`, ' 4' and '' fall back to the default (idea e2e-route-limits-env-strict). Decimals stay: macLoadMax is a load average. */
+const num = (v: string | undefined, dflt: number): number => (v !== undefined && /^\d+(\.\d+)?$/.test(v) && Number.isFinite(Number(v)) ? Number(v) : dflt);
 export function limitsOf(env: Env): Limits {
   const d = DEFAULT_LIMITS;
   return {
