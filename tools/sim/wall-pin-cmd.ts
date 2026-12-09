@@ -1,10 +1,10 @@
 // Which command bits make `wallHoldStep` (src/core/agents/scripted-ai/arcade-movement.ts) return `cmd` unchanged, so a hero can
 // walk into a pinned foe's wall gap without the hold seeing it. Used by `wall-pin-probe.ts` to tally the AI's command on
-// overlapping-at-the-wall ticks (ideas/brainstorm/wall-hold-ouroth-vortigal-pax-echo.md).
+// overlapping-at-the-wall ticks (ideas/done/wall-hold-ouroth-vortigal-pax-echo.md).
 import { Cmd } from '../../src/core/sim/commands';
 
 /** The bits wallHoldStep skips (dash, guard, super, charge, trap), in a fixed order. */
-export const WALL_HOLD_BYPASS_BITS = [
+const WALL_HOLD_BYPASS_BITS = [
   ['dash', Cmd.dash],
   ['guard', Cmd.guard],
   ['super', Cmd.super],

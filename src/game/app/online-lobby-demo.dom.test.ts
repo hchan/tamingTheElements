@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialLobbyState } from '../net/ws/lobby-state';
+import { LOBBY_HOST_ID } from './online-lobby-view';
 import { DEMO_ROWS, demoLobbyState, mountLobbyDemo, unmountLobbyDemo } from './online-lobby-demo';
 
 describe('lobby demo', () => {
@@ -7,7 +8,7 @@ describe('lobby demo', () => {
     const c = document.createElement('div');
     mountLobbyDemo(c);
     expect(c.querySelectorAll('.onlineLobbyRow')).toHaveLength(4);
-    expect((c.querySelector('#lobbyHost') as HTMLElement).hidden).toBe(false);
+    expect((c.querySelector(`#${LOBBY_HOST_ID}`) as HTMLElement).hidden).toBe(false);
     unmountLobbyDemo();
     expect(c.children).toHaveLength(0);
   });

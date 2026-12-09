@@ -16,7 +16,7 @@ describe('recentOwnClaim', () => {
     expect(recentOwnClaim('a', mapOf(c), NOW)).toBe(c);
   });
   it('is recent just under the window and not recent exactly at it', () => {
-    expect(recentOwnClaim('a', mapOf(claim('a', NOW - PACING_WINDOW_MS + 1)), NOW)).toBeDefined();
+    expect(recentOwnClaim('a', mapOf(claim('a', NOW - PACING_WINDOW_MS + 1)), NOW)).toMatchObject({ slug: 'a', since: NOW - PACING_WINDOW_MS + 1 });
     expect(recentOwnClaim('a', mapOf(claim('a', NOW - PACING_WINDOW_MS)), NOW)).toBeUndefined();
   });
   it('ignores a claim older than the window', () => {

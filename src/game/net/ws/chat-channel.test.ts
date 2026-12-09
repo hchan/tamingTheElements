@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ChatChannel } from './chat-channel';
 import { rot13 } from './chat-filter';
-import { CHAT_CLIENT_BURST, CHAT_MAX_PER_SENDER } from './chat-rules';
+import { CHAT_CLIENT_BURST, CHAT_LOG_MAX, CHAT_MAX_PER_SENDER } from './chat-rules';
+import { ERR_BAD_FRAME, ERR_CHAT_LIMIT, ERR_CHAT_UNDELIVERED, ERR_RATE_LIMITED } from './relay-errors';
 
 class FakeClient {
   sent: string[] = [];
@@ -64,7 +65,7 @@ describe('ChatChannel send', () => {
     expect(ch.send('c').kind).toBe('wait');
   });
 
-  it('stops at the per-match limit and keeps the log at 100 lines', () => {
+  it('stops at the per-match limit and keeps the log at its cap', () => {
     const { ch, advance } = make();
     for (let i = 0; i < CHAT_MAX_PER_SENDER; i++) {
       advance(1000);
@@ -73,17 +74,17 @@ describe('ChatChannel send', () => {
     advance(5000);
     expect(ch.send('one more')).toEqual({ kind: 'limit' });
     expect(ch.limitReached()).toBe(true);
-    expect(ch.lines()).toHaveLength(100);
+    expect(ch.lines()).toHaveLength(CHAT_LOG_MAX);
   });
 
-  it('drops the oldest line when the log passes 100', () => {
+  it('drops the oldest line when the log passes its cap', () => {
     const { ch } = make();
-    for (let i = 0; i < 100; i++) ch.receive({ seq: i, text: `p${String(i)}` });
+    for (let i = 0; i < CHAT_LOG_MAX; i++) ch.receive({ seq: i, text: `p${String(i)}` });
     ch.send('mine');
     const l = ch.lines();
-    expect(l).toHaveLength(100);
+    expect(l).toHaveLength(CHAT_LOG_MAX);
     expect(l[0]?.text).toBe('p1');
-    expect(l[99]?.text).toBe('mine');
+    expect(l[CHAT_LOG_MAX - 1]?.text).toBe('mine');
   });
 });
 
@@ -92,7 +93,7 @@ describe('ChatChannel refused lines', () => {
     const { ch } = make();
     ch.send('first');
     ch.send('second');
-    expect(ch.refuse({ seq: 1, code: 9, retryAfterSec: 1 })).toEqual({ reason: 'tooFast', text: 'second', retryAfterSec: 1 });
+    expect(ch.refuse({ seq: 1, code: ERR_RATE_LIMITED, retryAfterSec: 1 })).toEqual({ reason: 'tooFast', text: 'second', retryAfterSec: 1 });
     const l = ch.lines();
     expect(l[0]?.failure).toBeUndefined();
     expect(l[1]?.failure).toBe('tooFast');
@@ -105,9 +106,9 @@ describe('ChatChannel refused lines', () => {
     ch.send('b');
     advance(1000);
     ch.send('c');
-    expect(ch.refuse({ seq: 0, code: 0x0e, retryAfterSec: 0 })?.reason).toBe('away');
-    expect(ch.refuse({ seq: 1, code: 1, retryAfterSec: 0 })?.reason).toBe('rejected');
-    expect(ch.refuse({ seq: 2, code: 0x0d, retryAfterSec: 0 })?.reason).toBe('limit');
+    expect(ch.refuse({ seq: 0, code: ERR_CHAT_UNDELIVERED, retryAfterSec: 0 })?.reason).toBe('away');
+    expect(ch.refuse({ seq: 1, code: ERR_BAD_FRAME, retryAfterSec: 0 })?.reason).toBe('rejected');
+    expect(ch.refuse({ seq: 2, code: ERR_CHAT_LIMIT, retryAfterSec: 0 })?.reason).toBe('limit');
     expect(ch.limitReached()).toBe(true);
     advance(5000);
     expect(ch.send('d')).toEqual({ kind: 'limit' });
@@ -117,9 +118,9 @@ describe('ChatChannel refused lines', () => {
     const { ch } = make();
     ch.send('a');
     ch.receive({ seq: 0, text: 'peer' });
-    expect(ch.refuse({ seq: 7, code: 9, retryAfterSec: 1 })).toBeUndefined();
-    expect(ch.refuse({ seq: 0, code: 0x0e, retryAfterSec: 0 })?.reason).toBe('away');
-    expect(ch.refuse({ seq: 0, code: 0x0e, retryAfterSec: 0 })).toBeUndefined();
+    expect(ch.refuse({ seq: 7, code: ERR_RATE_LIMITED, retryAfterSec: 1 })).toBeUndefined();
+    expect(ch.refuse({ seq: 0, code: ERR_CHAT_UNDELIVERED, retryAfterSec: 0 })?.reason).toBe('away');
+    expect(ch.refuse({ seq: 0, code: ERR_CHAT_UNDELIVERED, retryAfterSec: 0 })).toBeUndefined();
     expect(ch.lines().find((x) => !x.own)?.failure).toBeUndefined();
   });
 });
@@ -200,7 +201,7 @@ describe('ChatChannel mute, filter, reset', () => {
     ch.receive({ seq: 0, text: 'x' });
     ch.setMuted(false);
     ch.send('a');
-    ch.refuse({ seq: 0, code: 0x0d, retryAfterSec: 0 });
+    ch.refuse({ seq: 0, code: ERR_CHAT_LIMIT, retryAfterSec: 0 });
     ch.reset();
     expect(ch.lines()).toEqual([]);
     expect(ch.muted()).toBe(false);
