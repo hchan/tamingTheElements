@@ -61,12 +61,16 @@ export function statusIsThisNights(s: NightlyStatus, nowMs: number, jobStart: Da
   const slot = nightStartFor(jobStart, localOffsetMin).getTime();
   return Date.parse(s.startedAt) >= slot || Date.parse(s.finishedAt) >= slot;
 }
-/** Hard stop for a run that began at `start`: 07:00 same morning for a night run, 22:00 for a daytime run (keeps the PC free for the 23:00 full run), none left for a run that starts at or after 22:00. */
+/** Hard stop for a run that began at `start`: 07:00 same morning for a night run, 22:00 for a daytime run (keeps the PC free for the 23:00 full run), 07:00 the next morning for a run that starts at or after 22:00 (a 23:00-started job is not hard-stopped at once; MAX_RUN_MS still caps it). */
 export function deadlineFor(start: Date, localOffsetMin = 0): Date {
   const l = shiftLocal(start, localOffsetMin);
   const d = new Date(l);
   if (l.getHours() < MORNING_STOP_HOUR) d.setHours(MORNING_STOP_HOUR, 0, 0, 0);
   else if (l.getHours() < STOP_HOUR) d.setHours(STOP_HOUR, 0, 0, 0);
+  else {
+    d.setDate(d.getDate() + 1);
+    d.setHours(MORNING_STOP_HOUR, 0, 0, 0);
+  }
   return new Date(d.getTime() - localOffsetMin * 60_000);
 }
 export const deadlineReached = (startMs: number, now: Date, localOffsetMin = 0): boolean => now.getTime() - startMs >= MAX_RUN_MS || now.getTime() >= deadlineFor(new Date(startMs), localOffsetMin).getTime();
