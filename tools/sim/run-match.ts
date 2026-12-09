@@ -32,7 +32,7 @@ function pct(x: number): string {
   return `${(x * 100).toFixed(1)}%`;
 }
 
-export function formatPairing(p: PairingSummary): string {
+function formatPairing(p: PairingSummary): string {
   const lines = [
     `${p.a} (${p.agents[0]}) vs ${p.b} (${p.agents[1]}): ${String(p.matches)} matches`,
     `  ${p.a} wins ${String(p.winsA)}, ${p.b} wins ${String(p.winsB)}, draws ${String(p.draws)}`,
@@ -46,7 +46,7 @@ export function formatPairing(p: PairingSummary): string {
   return lines.join('\n');
 }
 
-export function formatTournament(t: TournamentSummary): string {
+function formatTournament(t: TournamentSummary): string {
   const w = 8;
   const head = ['row vs col'.padEnd(12), ...t.matrix.elements.map((e) => e.padStart(w))].join('');
   const rows = t.matrix.elements.map((e, i) =>
@@ -76,10 +76,11 @@ function parseAgents(v: string | undefined): readonly [AgentKind, AgentKind] {
   return [x, y];
 }
 
-function num(v: string | undefined, def: number, name: string): number {
+function num(v: string | undefined, def: number, name: string, min = 0): number {
   if (v === undefined) return def;
+  if (!/^\d+$/.test(v)) throw new Error(`--${name} must be a non-negative integer (digits only), got "${v}"`);
   const n = Number(v);
-  if (!Number.isFinite(n)) throw new Error(`--${name} must be a number, got "${v}"`);
+  if (!Number.isSafeInteger(n) || n < min) throw new Error(`--${name} must be an integer >= ${min}, got "${v}"`);
   return n;
 }
 
@@ -123,12 +124,12 @@ export function main(argv: readonly string[]): number {
     });
     const base = {
       agents: parseAgents(values.agents),
-      seeds: num(values.seeds, values.tournament === true ? 2 : 10, 'seeds'),
+      seeds: num(values.seeds, values.tournament === true ? 2 : 10, 'seeds', 1),
       seed: num(values.seed, 1, 'seed'),
       level: num(values.level, 1, 'level'),
       difficulty: num(values.difficulty, 1, 'difficulty'),
-      ...(values['max-ticks'] === undefined ? {} : { maxTicks: num(values['max-ticks'], DEFAULT_MAX_TICKS, 'max-ticks') }),
-      stalemateTicks: num(values['stalemate-ticks'], DEFAULT_STALEMATE_TICKS, 'stalemate-ticks'),
+      ...(values['max-ticks'] === undefined ? {} : { maxTicks: num(values['max-ticks'], DEFAULT_MAX_TICKS, 'max-ticks', 1) }),
+      stalemateTicks: num(values['stalemate-ticks'], DEFAULT_STALEMATE_TICKS, 'stalemate-ticks', 1),
       ...parseRuleOptions(values.ruleset, values['team-size'], values['ai-level']),
       ...(values['no-traps'] === true ? { noTraps: true } : {}),
       ...(values.cc === true ? { cc: true } : {}),

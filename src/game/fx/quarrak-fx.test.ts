@@ -8,7 +8,7 @@ describe('quarrak-fx', () => {
   it('hurlRock returns nothing outside its lifetime', () => {
     expect(hurlRock(0, 0, 0, -1, false)).toBeUndefined();
     expect(hurlRock(0, 0, 0, HURL_TICKS + 1, false)).toBeUndefined();
-    expect(hurlRock(0, 0, 0, HURL_TICKS, false)).toBeDefined();
+    expect(hurlRock(0, 0, 0, HURL_TICKS, false)?.alpha).toBeCloseTo(0.3);
   });
 
   it('hurlRock travels away from the caster and mirrors for west-facing dirs', () => {
@@ -50,7 +50,8 @@ describe('quarrak-fx', () => {
       return g;
     };
     const f = hurlRock(0, 0, 0, 5, false);
-    expect(f).toBeDefined();
+    expect(f?.rock).toHaveLength(16);
+    expect(f?.chips).toHaveLength(7);
     if (!f) return;
     paintRock(mk() as never, mk() as never, f);
     expect(calls.filter((c) => c === 'fillCircle')).toHaveLength(f.chips.length + 2 * f.dust.length);

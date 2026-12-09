@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
+import { repoRoot as ROOT } from '../repo-root';
 
 export interface FxPin {
   /** File name in the provenance dir (and the name the approval must name). */
@@ -121,7 +122,6 @@ export const HEROES: Readonly<Record<string, HeroFx>> = {
   },
 };
 
-const ROOT = resolve(import.meta.dirname, '../..');
 const sha = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
 interface Entry { approved?: string | null; reviewer?: string; beats_shipped?: boolean }
 

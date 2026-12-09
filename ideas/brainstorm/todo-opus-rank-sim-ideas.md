@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-27
+priority: medium
 ---
 
 # Opus ranking of the ~86 sim-changing ideas

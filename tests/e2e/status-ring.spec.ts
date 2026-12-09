@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Feet rings for freeze (5), slow (6), speed (7), tide (9) and daze (10) (painted plates, procedural until loaded) (ideas/brainstorm/status-effect-ring-art.md).
+// Feet rings for freeze (5), slow (6), speed (7), tide (9) and daze (10) (painted plates, procedural until loaded) (ideas/done/status-effect-ring-art.md).
 // SHOT_DIR=<dir> saves screenshots (headless; never needed to pass).
 
 interface Ring {

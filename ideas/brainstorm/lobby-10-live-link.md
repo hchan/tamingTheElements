@@ -1,7 +1,7 @@
 ---
 status: idea
 added: 2026-11-28
-priority: high
+priority: medium
 sim: no
 size: S
 blocked-by: lobby-08-backend-request

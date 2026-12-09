@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { phoneBoost, resolutionOf } from '../boot/viewport';
-import { BANNER_BAND_COLOR, type BandStrip } from './round-cards';
+import { BANNER_BAND_COLOR, BANNER_BONE, type BandStrip } from './round-cards';
+import { HUD_FONT } from './hud-ctx';
+import { HUD_INK_CSS } from './hud-math';
 import { LOW_TIMER_COLOR, PIP_R, PIP_Y, TIMER_COLOR, TIMER_PX, TIMER_X, TIMER_Y, pipPairCentre, pips } from './round-announcer';
 
 /** Game objects of the round HUD and how they are built and painted (split from round-view.ts; no per-frame logic here). */
@@ -39,7 +41,7 @@ export function placePipLabel(t: Phaser.GameObjects.Text, team: 0 | 1): Phaser.G
 function makeText(hud: Phaser.Scene, size: number, y: number, stroke: number, grim = false, x = TIMER_X): Phaser.GameObjects.Text {
   return hud.add
     .text(x, y, '', {
-      fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(size)}px`, fontStyle: 'bold', color: grim ? '#ece2c8' : TIMER_COLOR, stroke: '#0a0806', strokeThickness: stroke,
+      fontFamily: HUD_FONT, fontSize: `${String(size)}px`, fontStyle: 'bold', color: grim ? BANNER_BONE : TIMER_COLOR, stroke: HUD_INK_CSS, strokeThickness: stroke,
       resolution: resolutionOf(hud),
     })
     .setDepth(DEPTH);

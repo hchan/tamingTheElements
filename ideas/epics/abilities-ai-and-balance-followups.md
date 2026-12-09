@@ -33,9 +33,9 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [dash-parry-weather-usage](../done/dash-parry-weather-usage.md): Dash, Parry, Weather and Charge usage metrics. ability:usage covers the two ability slots only.
 - [weather-secondary-effects](../done/weather-secondary-effects.md): Weather secondary effects: Sandstorm and Gale. Split from dead-ability-cleanup: Sandstorm slows projectiles, Gale pushes knockback further (sim change, SIM_VERSION bump).
 - [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md): Wispera: more fearful, with lightning. Owner, 2026-11-15: "wispera can be modified to be more fearful with lightning".
-- [backline-support-abilities](../brainstorm/backline-support-abilities.md): Support abilities for the backline (heal, boost, cleanse). Owner idea (2026-11-14): abilities that heal, boost or cleanse the backline (the benched tag partner in 2v2).
+- [backline-support-abilities](../done/backline-support-abilities.md): Support abilities for the backline (heal, boost, cleanse). Owner idea (2026-11-14): abilities that heal, boost or cleanse the backline (the benched tag partner in 2v2).
 - [elemental-ability](../done/elemental-ability.md) (in progress): Always-available elemental ability (a WoW-racial style button). Every hero gets one extra button, chosen by the hero's element, on its own cooldown.
-- [elemental-cleanse](../brainstorm/elemental-cleanse.md) (in progress): Cleanse for every elemental (HIGH PRIORITY). Owner request (2026-11-13): all elementals should have a cleanse, one per element, each with its own animation, a sound when it is activated, and a co
+- [elemental-cleanse](../done/elemental-cleanse.md) (in progress): Cleanse for every elemental (HIGH PRIORITY). Owner request (2026-11-13): all elementals should have a cleanse, one per element, each with its own animation, a sound when it is activated, and a co
 - [hot-dot-abilities](../brainstorm/hot-dot-abilities.md) (in progress): New abilities: heal over time (HoT) and damage over time (DoT). Owner idea (2026-11-14): create new abilities, including HoT (heal over time) and DoT (damage over time).
 
 ## Filed 2026-11-17 (round-note filing and cross-listing)
@@ -82,7 +82,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-5 Weather, parry and support abilities
 
-- Members: [dash-parry-weather-usage](../done/dash-parry-weather-usage.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md), [backline-support-abilities](../brainstorm/backline-support-abilities.md), [run-away-run-towards](../done/run-away-run-towards.md)
+- Members: [dash-parry-weather-usage](../done/dash-parry-weather-usage.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md), [backline-support-abilities](../done/backline-support-abilities.md), [run-away-run-towards](../done/run-away-run-towards.md)
 - Size: L
 - Shared files: src/core/data/abilities*, src/core/sim/*, ability docs
 - Flags: SIM, PC
@@ -90,7 +90,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-6 Finish in-progress ability work
 
-- Members: [elemental-ability](../done/elemental-ability.md), [elemental-cleanse](../brainstorm/elemental-cleanse.md), [hot-dot-abilities](../brainstorm/hot-dot-abilities.md)
+- Members: [elemental-ability](../done/elemental-ability.md), [elemental-cleanse](../done/elemental-cleanse.md), [hot-dot-abilities](../brainstorm/hot-dot-abilities.md)
 - Size: S
 - Shared files: src/core/data/*
 - Flags: Check status first; may already be shipped and only need moving to done/. SIM if code remains
@@ -98,9 +98,9 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 - [ai-phantom-double-tap-dash](../done/ai-phantom-double-tap-dash.md): Phantom double-tap dash in the AI. The scripted AI can emit a dash command that the sim reads as a double tap while the hero is pinned at a wall.
 - [ai-fire-blast-growth-prediction](../done/ai-fire-blast-growth-prediction.md): ai-fire-blast-growth-prediction. Teach the Arcade AI that Fire Blast grows (75 x 15 to 115 x 55) so it dodges and aims using the grown box.
 - [weather-secondary-effects](../done/weather-secondary-effects.md): Weather secondary effects: Sandstorm and Gale. Split from dead-ability-cleanup: Sandstorm slows projectiles, Gale pushes knockback further (sim change, SIM_VERSION bump).
-- [elemental-cleanse](../brainstorm/elemental-cleanse.md) (in progress): Cleanse for every elemental (HIGH PRIORITY). Owner request (2026-11-13): all elementals should have a cleanse, one per element, each with its own animation, a sound when it is activated, and a co
+- [elemental-cleanse](../done/elemental-cleanse.md) (in progress): Cleanse for every elemental (HIGH PRIORITY). Owner request (2026-11-13): all elementals should have a cleanse, one per element, each with its own animation, a sound when it is activated, and a co
 - [hot-dot-abilities](../brainstorm/hot-dot-abilities.md) (in progress): New abilities: heal over time (HoT) and damage over time (DoT). Owner idea (2026-11-14): create new abilities, including HoT (heal over time) and DoT (damage over time).
 - Members: [ai-stunned-overlap-open-field](../brainstorm/ai-stunned-overlap-open-field.md), [ai-step-apart-normal](../done/ai-step-apart-normal.md), [ai-toward-half-sum](../done/ai-toward-half-sum.md), [ai-phantom-double-tap-dash](../done/ai-phantom-double-tap-dash.md), [qa-r20-ai-hazard-dodge-not-observed](../done/qa-r20-ai-hazard-dodge-not-observed.md)
 - Members: [ai-fire-blast-growth-prediction](../done/ai-fire-blast-growth-prediction.md), [cc-ai-observation-and-retune](../done/cc-ai-observation-and-retune.md), [classic-ai-personality-axis](../done/classic-ai-personality-axis.md), [arcade-ai-combo-chaining](../done/arcade-ai-combo-chaining.md)
-- Members: [dash-parry-weather-usage](../done/dash-parry-weather-usage.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md), [backline-support-abilities](../brainstorm/backline-support-abilities.md), [run-away-run-towards](../done/run-away-run-towards.md)
-- Members: [elemental-ability](../done/elemental-ability.md), [elemental-cleanse](../brainstorm/elemental-cleanse.md), [hot-dot-abilities](../brainstorm/hot-dot-abilities.md)
+- Members: [dash-parry-weather-usage](../done/dash-parry-weather-usage.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md), [backline-support-abilities](../done/backline-support-abilities.md), [run-away-run-towards](../done/run-away-run-towards.md)
+- Members: [elemental-ability](../done/elemental-ability.md), [elemental-cleanse](../done/elemental-cleanse.md), [hot-dot-abilities](../brainstorm/hot-dot-abilities.md)

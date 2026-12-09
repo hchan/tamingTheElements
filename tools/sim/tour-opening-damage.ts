@@ -6,16 +6,14 @@ import { EntityKind, MAX_ENTITIES } from '../../src/core/sim/state';
 import { arcadeBot, arcadeEnemy, arcadeSetup } from '../../src/game/app/arcade-setup';
 import { openingRush, tourFight } from '../../src/game/app/tour-match';
 import { startRun } from '../../src/game/app/tour-model';
+import { summarize, type OpeningDamage } from './tour-opening-damage-summarize';
 
 export type PlayerKind = 'idle' | 'easy-bot' | 'normal-bot';
 
-export interface OpeningDamage {
-  readonly seed: number;
-  /** HP the player's team lost in the window, summed over its heroes (measurement). */
-  readonly damage: number;
-}
+export type { OpeningDamage };
+export { summarize };
 
-export const DEFAULT_HERO: readonly CharacterId[] = ['fiara', 'rokcore', 'curomo'] as CharacterId[];
+const DEFAULT_HERO: readonly CharacterId[] = ['fiara', 'rokcore', 'curomo'] as CharacterId[];
 
 /** HP the player's team loses in the `seconds` after the round intro of stage 1 of a run seeded `runSeed`. */
 export function openingDamage(runSeed: number, player: PlayerKind, rush: boolean, seconds = 6, hero: readonly CharacterId[] = DEFAULT_HERO): OpeningDamage {
@@ -39,9 +37,4 @@ export function openingDamage(runSeed: number, player: PlayerKind, rush: boolean
     step(world, collectCommands(world, [me, foe]));
   }
   return { seed: runSeed, damage: start - teamHp() };
-}
-
-export function summarize(rows: readonly OpeningDamage[]): { min: number; max: number; mean: number } {
-  const d = rows.map((r) => r.damage);
-  return { min: Math.min(...d), max: Math.max(...d), mean: Math.round((d.reduce((a, b) => a + b, 0) / d.length) * 10) / 10 };
 }

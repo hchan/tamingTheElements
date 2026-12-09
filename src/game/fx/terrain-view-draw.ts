@@ -1,8 +1,9 @@
+import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { publishAvoid } from './terrain-view-util';
 import { resolutionOf } from '../boot/viewport';
 import { drawChipPlate } from './terrain-plate';
-import { LABEL_COLOR, LABEL_FONT, icon, m } from './terrain-chip-icons';
+import { LABEL_COLOR, icon, m } from './terrain-chip-icons';
 import { ARENA_H, ARENA_W, BADGE_X, BADGE_Y, GLOW_RINGS, ICON } from './terrain-view-consts';
 import { drawPad } from './terrain-pad';
 import { drawRock } from './terrain-props';
@@ -19,7 +20,7 @@ export interface TerrainParts {
 export const makeText = (scene: Phaser.Scene, px: number, stroke: number): Phaser.GameObjects.Text =>
   scene.add
     .text(0, 0, '', {
-      fontFamily: LABEL_FONT, fontSize: `${String(px)}px`, fontStyle: 'bold', color: LABEL_COLOR, stroke: '#0a0806', strokeThickness: Math.max(2, stroke - 2),
+      fontFamily: SERIF_FONT, fontSize: `${String(px)}px`, fontStyle: 'bold', color: LABEL_COLOR, stroke: '#0a0806', strokeThickness: Math.max(2, stroke - 2),
       resolution: resolutionOf(scene),
     })
     .setVisible(false);

@@ -1,8 +1,8 @@
 import { hash01 } from './grim-fx';
+import { TAU } from './tau';
 
 /** The slow-plate painter split out of status-ring.ts (idea split-status-ring): constants, shared painter types and slowPlateExtras. Pure. */
 
-const TAU = Math.PI * 2;
 
 /** Slow plate on a cold stage: desaturated teal / steel (frosted fill, rim, ice ticks, droplet glyph). Saturation stays under 0.6. */
 export const SLOW_PLATE = { fill: 0x7f9fa8, rim: 0xa3bfc6, tick: 0xc4d6da, glyph: 0xd4e2e5 } as const;

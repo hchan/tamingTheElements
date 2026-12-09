@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { GALE_WARN, HAZARD_COLORS } from '../../src/game/fx/hazard-look';
+import { decodePng, floorStats, lum, ratio, spriteLum, type SheetInfo } from '../../tools/assets/hero-floor-contrast';
+import { repoRoot as ROOT } from './helpers/repo-root';
 
 /**
  * public/assets/img/arenafloor.png is a 1920 x 2144 8-bit palette atlas: one 1920 x 536 floor per stage, rows in stage order
@@ -78,5 +81,37 @@ describe('arena floor contrast', () => {
       expect(m, `${stage} mean ${m.toFixed(1)}`).toBeLessThanOrEqual(want + (stage === 'fire' ? FIRE_CAP_MARGIN : TOLERANCE));
       if (stage !== 'fire') expect(m, `${stage} mean ${m.toFixed(1)}`).toBeGreaterThanOrEqual(want - TOLERANCE);
     });
+  });
+});
+
+/**
+ * Air-floor readability minors (ideas/brainstorm/arena-floor-art-r2-minors.md items 1 and 2). WCAG luminance ratios of flat means, an
+ * ESTIMATE that ignores tints, shadows and the patchy floor (tools/assets/hero-floor-contrast.ts): a failure asks for a real-game screenshot.
+ * Measured 2026-12-07: Echo idle body 2.35 / rim 2.66 on the air floor (floor L 0.175); gale telegraph fill over the mean air floor 1.26.
+ */
+const MIN_ECHO_RATIO = 1.5; // tools/assets/hero-floor-args.ts DEFAULT_MIN, the tool's own flag threshold
+const MIN_GALE_FILL_RATIO = 1.2;
+
+describe('air floor readability', () => {
+  const floorPng = decodePng(readFileSync(resolve(ROOT, 'public/assets/img/arenafloor.png')));
+  const airMean = floorStats(floorPng, STAGES.indexOf('air')).mean;
+
+  it('Echo body and rim read against the air floor (flat-mean WCAG ratio)', () => {
+    const sheets = JSON.parse(readFileSync(resolve(ROOT, 'src/game/assets/sheets.generated.json'), 'utf8')) as { sheets: SheetInfo[] };
+    const sheet = sheets.sheets.find((s) => s.sprite === 'echo');
+    expect(sheet?.url).toBe('img/sheets/echo.png');
+    const sl = spriteLum(sheet as SheetInfo, decodePng(readFileSync(resolve(ROOT, 'public/assets', sheet?.url ?? ''))));
+    expect(sl).not.toBeNull();
+    expect(ratio(sl?.body ?? 0, airMean), 'Echo body vs air floor').toBeGreaterThanOrEqual(MIN_ECHO_RATIO);
+    expect(ratio(sl?.rim ?? 0, airMean), 'Echo rim vs air floor').toBeGreaterThanOrEqual(MIN_ECHO_RATIO);
+  });
+
+  it('the gale telegraph fill (dark underlay, then the element fill) stands off the air floor', () => {
+    const mix = (a: readonly number[], b: readonly number[], t: number): number[] => a.map((v, i) => v + ((b[i] ?? 0) - v) * t);
+    const c = HAZARD_COLORS[4] ?? 0;
+    const floor = [112, 112, 112]; // the air floor's mean grey (MEASURED_MEAN.air)
+    const fill = mix(mix(floor, [10, 14, 20], 0.14), [(c >> 16) & 255, (c >> 8) & 255, c & 255], GALE_WARN.fillAlpha);
+    const L = (v: readonly number[]): number => lum(v[0] ?? 0, v[1] ?? 0, v[2] ?? 0);
+    expect(ratio(L(fill), L(floor)), 'gale fill vs air floor').toBeGreaterThanOrEqual(MIN_GALE_FILL_RATIO);
   });
 });

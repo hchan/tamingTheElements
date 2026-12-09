@@ -174,7 +174,7 @@ describe('scripted Arcade goldens: every mechanic fires', () => {
 
   it('the super is paid for with a meter the fight built', () => {
     const first = of(K.superStarted)[0];
-    expect(first).toBeDefined();
+    expect(first?.tick).toBeGreaterThan(0);
     const built = of(K.meterLevel).filter((e) => e.team === 0 && e.tick < (first?.tick ?? 0));
     expect(built.length).toBeGreaterThan(0);
   });
@@ -182,7 +182,7 @@ describe('scripted Arcade goldens: every mechanic fires', () => {
   it('a KO lands during a super (the KO hit-stop comes from a strength-3 hit, and the super ends with it)', () => {
     const ko = of(K.hitStop).filter((e) => e.cause === 3);
     const finisher = hits.find((e) => e.strength === 3 && ko.some((s) => s.tick === e.tick && s.sourceId === e.sourceId));
-    expect(finisher).toBeDefined();
+    expect(finisher?.strength).toBe(3);
     expect(of(K.superEnded).some((e) => e.tick === finisher?.tick)).toBe(true);
     expect(of(K.died).some((e) => e.tick === finisher?.tick)).toBe(true);
   });
@@ -195,7 +195,7 @@ describe('scripted Arcade goldens: every mechanic fires', () => {
   it('a hit lands under the eclipse with the weather factor', () => {
     const eclipse = of(K.weatherChanged, weatherRun).find((e) => e.weather === 5);
     const hit = of(K.hitConfirmed, weatherRun).find((e) => e.tick > (eclipse?.tick ?? Infinity));
-    expect(eclipse).toBeDefined();
+    expect(eclipse?.weather).toBe(5);
     // chaos bolt: 40 base * 1.1 (level 1) * 1.2 (eclipse favours void) against air at x1.0
     expect(hit?.amount).toBeCloseTo(52.8, 6);
   });
@@ -204,7 +204,7 @@ describe('scripted Arcade goldens: every mechanic fires', () => {
     const won = of(K.clash, weatherRun).find((e) => e.winner !== -1);
     if (!won) throw new Error('no clash with a survivor');
     const hit = of(K.hitConfirmed, weatherRun).find((e) => e.sourceId === won.winner && e.tick > won.tick);
-    expect(hit).toBeDefined();
+    expect(hit?.sourceId).toBe(won.winner);
   });
 
   it('the rounds run best of three: a KO win, a time-over loss, a super KO win', () => {

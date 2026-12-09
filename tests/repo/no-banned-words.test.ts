@@ -4,13 +4,13 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Player-facing words (CLAUDE.md): the menu is World Tour, Versus, Online, Settings, Help; players never see the words
-// Classic, Arcade, ruleset or Capture (Snag replaces Capture). This scans string literals in src/ui and src/game/hud
+// Classic, Arcade, ruleset or Capture (Snag replaces Capture). This scans string literals in src/ui, src/game/hud and src/game/app
 // (non-test files). Identifiers, comments, import paths, object keys, comparisons, switch cases and single-token strings
 // (ids, CSS classes, data keys such as 'arcade') are not player-visible and are ignored. A visible string is one that
 // has a space or starts with a capital letter, e.g. 'Classic mode' or 'Capture'.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const BANNED = /\b(classic|arcade|rulesets?|capture[ds]?|capturing)\b/i;
-const files = execFileSync('git', ['ls-files', 'src/ui', 'src/game/hud'], { cwd: root, encoding: 'utf8' })
+const files = execFileSync('git', ['ls-files', 'src/ui', 'src/game/hud', 'src/game/app'], { cwd: root, encoding: 'utf8' })
   .split('\n')
   .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.includes('/tester/'));
 
@@ -135,7 +135,7 @@ describe('no banned player-facing words', () => {
     expect(findBanned(`if (m === 'Arcade ruleset') {}`)).toHaveLength(0);
   });
 
-  it('src/ui and src/game/hud show none of Classic, Arcade, ruleset, Capture', () => {
+  it('src/ui, src/game/hud and src/game/app show none of Classic, Arcade, ruleset, Capture', () => {
     expect(files.length).toBeGreaterThan(20);
     const offenders: string[] = [];
     for (const f of files) {
