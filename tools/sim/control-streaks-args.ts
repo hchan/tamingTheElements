@@ -25,6 +25,7 @@ export function parseControlStreaksArgs(argv: readonly string[]): ControlStreaks
     if (s === undefined || !POS_INT.test(s) || Number(s) < 1) throw new Error(`${label} needs a positive integer, got ${JSON.stringify(s)}\n${CONTROL_STREAKS_USAGE}`);
     return Number(s);
   };
+  if (pos.length > 3) throw new Error(`unexpected argument "${pos[3]}"\n${CONTROL_STREAKS_USAGE}`);
   return {
     seeds: int('seeds', pos[0], 4), minT: int('minWallTicks', pos[1], 180), topN: int('topN', pos[2], 6),
     level: int('--level', vals['level'], 3, 'level' in vals), wallPx: int('--wallpx', vals['wallpx'], 40, 'wallpx' in vals), naive,

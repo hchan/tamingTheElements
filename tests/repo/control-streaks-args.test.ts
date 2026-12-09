@@ -14,4 +14,8 @@ describe('control-streaks args', () => {
       expect(() => p(a), a.join(' ')).toThrow();
     }
   });
+  it('rejects a fourth positional with the usage, still accepts three', () => {
+    expect(() => p(['4', '180', '6', '3'])).toThrow(/unexpected argument "3"[\s\S]*usage: tsx/);
+    expect(p(['4', '180', '6'])).toMatchObject({ seeds: 4, minT: 180, topN: 6 });
+  });
 });
