@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-23
 priority: medium
 ---
@@ -121,3 +121,20 @@ Progress 2026-11-28: moved back to brainstorm; planner dry run only, nothing bui
 Progress (2026-11-28, ideas hygiene): d162b902b merged the efficiency plan only. Remains: the numbered Remaining items in the Plan section.
 
 Progress 2026-12-01 (efficiency-2026-11-23 builder, nothing built): item 9 done (tools/dev/quiet-agents.ts, `pnpm agents:quiet`, tests/repo/quiet-agents.test.ts; commits 3025445f7, 942c3ed49). Item 10 not confirmable as phone-only: tests/e2e/responsive.spec.ts already uses desktop viewports (800x600 and 1280x720, phone smoke retired), so deleting cases would drop desktop coverage; list only. Items 1, 7, 8 are `.claude/` text edits owned by the coordinator, not builder work. Idea stays in brainstorm.
+
+## Review against main, 2026-12-08 (ideas-only, nothing built)
+
+Status and evidence per item. DONE cites a code or test file.
+
+1. **Builders start from local main: DONE (builder side), merge side DONE.** `.claude/agents/wp-implementer.md` step 1 runs `git checkout -B <branch> main`, `base:check --fix` and `git merge main`; pinned by `tests/repo/builder-step0-checkout-first.test.ts`, `tests/repo/base-check.test.ts` (tools/ci/base-check.ts). The merge-queue refuses a stale fork: `MAX_FORK_BEHIND = 20` in `tools/ci/merge-queue-pure.ts`, tests `tests/repo/mq-add-fork-precheck.test.ts`, `tests/repo/merge-queue-safety.test.ts`. Owed to the coordinator: only the brief-template step 0 wording, if the template is not already carrying it.
+2. **Nightly push log: DONE.** `tools/ci/nightly-push.ts` records `gateTail` (`GATE_TAIL_LINES = 40`) and the precheck result; tests `tests/repo/nightly-push.test.ts`, `tests/repo/nightly-fix-logic-report.test.ts`.
+3. **gate:fast pin tests: DONE.** `PIN_TESTS` in `tools/ci/gate-fast.ts` always run by name; tests `tests/repo/gate-fast-pins.test.ts`, `tests/repo/gate-fast-ideas-pins.test.ts`.
+4. **Machine-wide gate slot: DONE.** `tools/ci/cpu-slot.ts`; tests `tests/repo/cpu-slot-env-ms.test.ts`, `tests/repo/gate-fallbacks.test.ts`.
+5. **hero-artist approval: DONE by removal.** `.claude/agents/hero-artist.md` no longer exists (deleted in 60d750918, claude-agents-skills-cleanup); `.claude/agents/art-director.md` is the gate. Residual: `.claude/rules/hero-art.md` line 10 still says "Show a contact sheet ... in chat before rigging or release" (line 9 "owner-local contact sheet"). Owed to the coordinator (`.claude/` edit); see the leftovers idea.
+6. **Prune merged worktrees: DONE.** `tools/dev/worktree-prune.ts` (`pnpm worktree:prune`); tests `tests/repo/worktree-prune.test.ts`, `tests/repo/worktree-prune-parse.test.ts`.
+7. **Cheap probe and stop rule in planner briefs: OWED to the coordinator.** `.claude/agents/small-planner.md` has no probe or stop-rule wording (grep finds none). `.claude/` edit, not built.
+8. **Brief preflight (`ls` of input paths): OWED to the coordinator.** No `.claude` rule or brief template names it. `.claude/` edit, not built.
+9. **Quiet-agent check: DONE.** `tools/dev/quiet-agents.ts` (`pnpm agents:quiet`); test `tests/repo/quiet-agents.test.ts`.
+10. **Phone-only e2e cases: DONE (nothing left to delete).** `tests/e2e/responsive.spec.ts` `VIEWPORTS` are all desktop (800x600 to 3440x1440) and line 86 notes the retired phone smoke tests; no phone case remains.
+
+Items 1 (template wording), 5 (hero-art.md), 7 and 8 are coordinator edits to `.claude/` files. They are filed once in `efficiency-2026-11-23-leftovers.md`.
