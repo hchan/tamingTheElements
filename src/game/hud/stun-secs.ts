@@ -16,5 +16,6 @@ export function stunWord(word: string, ticks: number): string {
 
 /** Whole seconds left, rounded up and never below 0. */
 export function ceilSecs(ticks: number): number {
+  if (!Number.isFinite(ticks)) return 0;
   return Math.max(0, Math.ceil(ticks / TICKS_PER_SEC));
 }
