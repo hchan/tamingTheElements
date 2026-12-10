@@ -206,7 +206,9 @@ describe('heroPanel backdrop', () => {
   it('sets data-splash=hero and --splash-bg after a pick', async () => {
     resetSplashIndexCache();
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ hero: { fire: 'img/splash/hero-fire.webp', water: 'img/splash/hero-water.webp' } }) })));
-    const id = RACES.find((r) => getCharacter(r).element === 'fire') ?? RACES[0]!;
+    const first = RACES[0];
+    if (!first) throw new Error('no races');
+    const id = RACES.find((r) => getCharacter(r).element === 'fire') ?? first;
     const panel = heroPanel();
     panel.show(id);
     await flush();
@@ -217,7 +219,7 @@ describe('heroPanel backdrop', () => {
     resetSplashIndexCache();
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
     const panel = heroPanel();
-    panel.show(RACES[0]!);
+    panel.show(RACES[0] ?? (() => { throw new Error('no races'); })());
     await flush();
     expect(panel.node.dataset['splash']).toBe('hero');
     expect(panel.node.style.getPropertyValue('--splash-bg')).toContain('arena-art/arena-');
