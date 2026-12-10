@@ -53,6 +53,12 @@ describe('bleed kind (earth DoT)', () => {
     expect(hasStatus(w.state, VICTIM, StatusId.bleed)).toBe(false);
   });
 
+  it('milder tuning: 50-tick duration (2 pulses per stack), still dark by default', () => {
+    expect(spec.durationTicks).toBe(50);
+    expect(spec.durationTicks / spec.periodTicks).toBe(2);
+    expect(riderTable(false, false, false).some(([, k]) => k === OtKind.bleed)).toBe(false);
+  });
+
   it('refresh stacks up to the cap and no further', () => {
     const w = duel(true);
     for (let i = 0; i < spec.maxStacks + 4; i++) bleed(w);
