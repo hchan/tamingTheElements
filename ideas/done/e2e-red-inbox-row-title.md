@@ -19,4 +19,6 @@ Add an optional `titles: string[]` (parallel to files) filled from the same resu
 
 Unit test: appendE2eRed with a results fixture containing a failing test writes a row whose titles include that test's title; an old row without titles still parses and renders.
 
-Closed 2026-12-09 (ideas-closeout-2026-12-09): done on main, evidence: commit be480a9ac (e2e-red-inbox-test-title): RedRow has optional titles, tests/repo/e2e-red-inbox-append.test.ts.
+## Outcome
+
+Duplicate: already built by e2e-red-inbox-test-title (be480a9ac, titles stored) and e2e-red-inbox-summary-titles (bed4bfba0, titles shown). No code change.

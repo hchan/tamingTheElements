@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FLOOR_LIGHT_DEPTH, MAX_FLOOR_LIGHTS, STAGE_LIGHT, mountFloorLight } from './floor-light';
 
 interface Img { depth: number; lighting: boolean; alpha: number; visible: boolean; destroyed: boolean }
@@ -96,6 +96,26 @@ describe('floor-light', () => {
       expect(f.probe()).toEqual({ made: false, visible: false, alpha: 0, lights: 0 });
       expect(log.img).toHaveLength(0);
       f.destroy();
+    }
+  });
+
+  it('logs once at debug level when building throws, then stays off without retrying', () => {
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    try {
+      const { scene, log } = fakeScene();
+      let calls = 0;
+      (scene.add as unknown as Record<string, unknown>)['noisesimplex2d'] = () => { calls++; throw new Error('no shader'); };
+      const f = mountFloorLight(scene, 1280, 720);
+      f.update(1, 1, boxes, 2);
+      f.update(1, 1, boxes, 2);
+      expect(debug).toHaveBeenCalledTimes(1);
+      expect(debug.mock.calls[0]?.[0]).toBe('floor light unavailable');
+      expect(calls).toBe(1);
+      expect(f.probe().made).toBe(false);
+      expect(log.img).toHaveLength(0);
+      f.destroy();
+    } finally {
+      debug.mockRestore();
     }
   });
 });

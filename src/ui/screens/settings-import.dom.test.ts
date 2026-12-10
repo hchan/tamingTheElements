@@ -5,10 +5,7 @@ import type { SaveStore } from '../../game/platform/storage/save-store';
 import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { settingsScreen } from './settings';
 import type { Screen } from './screen';
-
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-};
+import { flush } from './settings-kit';
 
 function fakeStore(imports: SaveV2[], base: SaveV2 = newEmptyState()): SaveStore {
   return {
@@ -56,6 +53,7 @@ async function pickFile(
   screen.mount(root);
   await flush();
   const input = root.querySelector<HTMLInputElement>('input[type=file]');
+  root.querySelector<HTMLElement>('.settingsTransfer button:nth-of-type(2)')?.focus();
   if (!input) throw new Error('no file input');
   Object.defineProperty(input, 'files', { value: [{ text: () => Promise.resolve(text) }], configurable: true });
   input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -68,6 +66,13 @@ describe('settings import status (DOM)', () => {
     const r = await pickFile(true, envelope());
     expect(r.imports).toHaveLength(1);
     expect(r.status).toBe('Save imported.');
+  });
+
+  it('keeps keyboard focus on the heading after the form re-renders', async () => {
+    await pickFile(true, envelope());
+    const heading = root.querySelector('h1');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(heading);
   });
 
   it('declined overwrite shows "Import cancelled." and persists nothing', async () => {

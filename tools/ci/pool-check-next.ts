@@ -63,8 +63,8 @@ export function parseLogArgs(argv: readonly string[], now: number): PoolLogEntry
     const a = argv[i] as string;
     const v = argv[i + 1];
     if (a === '--tool-calls' || a === '--files') {
+      if (v === undefined || !/^\d+$/.test(v)) return undefined;
       const n = Number(v);
-      if (!Number.isInteger(n) || n < 0) return undefined;
       if (a === '--files') e.files = n; else e.toolCalls = n;
       i++;
     } else if (a === '--checks' && v !== undefined) { e.checks = v; i++; }

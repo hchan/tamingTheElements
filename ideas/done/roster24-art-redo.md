@@ -20,6 +20,6 @@ Related: [hero-rigs](../brainstorm/hero-rigs.md).
 
 ## Rigging note (2026-11-16)
 
-Rigging refinement is a standing backlog (see hero-rigs.md); roster24 heroes need rigs before idle life ([idle-element-auras](../brainstorm/idle-element-auras.md)) can cover them.
+Rigging refinement is a standing backlog (see hero-rigs.md); roster24 heroes need rigs before idle life ([idle-element-auras](../done/idle-element-auras.md)) can cover them.
 
 Progress (2026-11-28, ideas hygiene): d0e212813 only merged GPU etiquette. Redo itself remains, art-director gated.

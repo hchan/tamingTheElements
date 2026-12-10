@@ -10,6 +10,7 @@ import {
 } from '../agent';
 import { elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
+import { gemWalk } from './arcade-gems';
 import { avoidTraps, footsies, hazard, runStep, slide, wallHoldStep, zone } from './arcade-movement';
 import {
   alignStep, ARCADE_AI_STALE_TICKS, ARCADE_AI_STALE2_TICKS, ARCADE_AI_STALE3_TICKS, ATTACK, avoidChord, boxesOverlap, diagonalLine, MOVE, pressStep,
@@ -120,7 +121,7 @@ export class ArcadeTactics {
     else if (view.self !== undefined && view.self.hp < this.mem[Mem.lastHp]) this.mem[Mem.openAt] = -1000;
     const cmd = avoidTraps(this.level, this.mem, view, a, kitUse(this.kit, this.mem, view, a, this.decide(view, a, base, shot)));
     const out = avoidChord(a, a.rocks.length === 0 || view.self === undefined || view.opponent === undefined ? cmd : this.slide(view.tick, view.self, view.opponent, a.rocks, cmd, a.partnerPm >= 0));
-    const zoned = hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out)))));
+    const zoned = gemWalk(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out))))));
     // A held charge bit never makes a new press: one pressed in the intro (no action then) is dropped, and holding it on makes both
     // melee heroes stand forever (1v1 Arcade stalemates from tick 0). Release for a tick after a press so the next one is an edge.
     const released = (zoned & Cmd.charge) !== 0 && (a.prevCmd & Cmd.charge) !== 0 ? zoned & ~Cmd.charge : zoned;
@@ -297,12 +298,14 @@ export class ArcadeTactics {
     if (stale2 && free && threat && (cmd & MOVE) === 0) cmd |= toward(self, opp);
     if (!free || threat) return cmd;
     // Hard never stands inside the foe (no pushbox): overlapped boxes step apart, the attack still goes out (QA r66/r67 wall pin).
-    if (this.level >= AI_HARD && a.oppStun === 0 && a.oppRooted === 0) {
+    // Not in a stale fight: a short-reach melee hero (nykra 70 px) only connects overlapped, so the step-apart and the walk-in
+    // dithered at the touching edge forever (nykra vs vortigal stalemates, ideas/done/ai-hard-stalemate-findings.md).
+    if (this.level >= AI_HARD && !stale && a.oppStun === 0 && a.oppRooted === 0) {
       const apart = stepApart(self, opp, arcadePlayfield());
       if (apart !== 0) return (cmd & ~MOVE) | apart;
     }
     // Easy and Normal: a stale fight with the boxes overlapped (typically both stuck in a wall corner): step apart so a hit can land.
-    if (stale && a.oppStun === 0 && a.oppRooted === 0) {
+    if (stale && this.level < AI_HARD && a.oppStun === 0 && a.oppRooted === 0) {
       const apart = stepApart(self, opp, arcadePlayfield());
       if (apart !== 0) return (cmd & ~(MOVE | ATTACK)) | apart;
     }

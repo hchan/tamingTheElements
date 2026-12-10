@@ -3,6 +3,7 @@ status: done
 added: 2026-12-02
 sim: no
 size: S
+priority: medium
 ---
 
 # pool:check: a corrupt claim record is silently free, a missing since gives NaN

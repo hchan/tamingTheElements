@@ -3,12 +3,13 @@
 // One browser, two contexts, one match (`?matchticks=N`, bots drive both sides with `?ff=netbot`). Traffic is the game's own, paced by the relay's MATCH frame.
 // Not part of the e2e suite or the PC router (the address lives only on the machine that has the env file). Exit: 0 ok, 1 a step failed, 2 bad config.
 import { RateCounter } from './live-rate';
+import { sleep } from './sleep';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import { parseOnlineUrl } from '../src/game/net/ws/config';
-import { type FrameSample, type NetSample, jumpStats, fpsVerdict, framesPerSec, tickLine, parseArgs, rateLines, summarizeRuns, summaryLine } from './live-browser-match-lib';
+import { type FrameSample, type NetSample, jumpStats, fpsVerdict, framesPerSec, tickLine, parseArgs, rateLines, summarizeRuns, summaryLine, mirrored } from './live-browser-match-lib';
 import { LIVE_BROWSER_RUN_GAP_MS, LIVE_BROWSER_MATCH_TICKS, LIVE_BROWSER_STEP_MS, LIVE_BROWSER_END_MS, LIVE_BROWSER_PAGE_ORIGIN } from './live-browser-match-constants';
 
 const OUT_DIR = '.scratch/live-browser-build';
@@ -29,15 +30,9 @@ function freePort(): Promise<number> {
 async function waitUp(url: string): Promise<boolean> {
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(url)).ok) return true; } catch { /* not yet */ }
-    await new Promise((r) => setTimeout(r, 300));
+    await sleep(300);
   }
   return false;
-}
-
-/** The two end lines describe one outcome from both sides. */
-export function mirrored(x: string, y: string): boolean {
-  if (x.includes('draw')) return y.includes('draw');
-  return x.includes('You won') ? y.includes('opponent won') : y.includes('You won');
 }
 
 /** One match. Frame counts come from Playwright websocket events, so they do not depend on the sockets closing first. */
@@ -168,7 +163,7 @@ export async function main(env: Readonly<Record<string, string | undefined>>, ou
     if (rc === 3) { failures++; seconds.push(s); out('STOP: rig too slow'); break; }
     seconds.push(s);
     if (rc !== 0) { failures++; out('STOP on failure'); break; }
-    if (i < args.runs) await new Promise((r) => setTimeout(r, LIVE_BROWSER_RUN_GAP_MS));
+    if (i < args.runs) await sleep(LIVE_BROWSER_RUN_GAP_MS);
   }
   out(summaryLine(summarizeRuns(seconds, failures)));
   return rc;

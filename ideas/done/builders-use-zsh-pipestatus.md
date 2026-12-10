@@ -19,4 +19,4 @@ Change the sentence to: use `set -o pipefail` or `${pipestatus[1]}` under zsh (`
 
 Add a tests/repo assertion that .claude/agents/*.md does not contain `PIPESTATUS[0]` without the zsh form next to it; it fails on today's wp-implementer.md.
 
-Closed 2026-12-09 (ideas-closeout-2026-12-09): done on main, evidence: commit c3fdd8bae (builder-brief-zsh-pipestatus): wp-implementer.md line 56 names the zsh form, tests/repo/wp-implementer-pipestatus.test.ts pins it.
+Found implemented on main (sweep 2026-12-08)

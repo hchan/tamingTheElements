@@ -129,6 +129,8 @@ export const RUN_AWAY_SPEED_PM = 1000;
 export const RUN_TOWARDS_SPEED_PM = 1000;
 export const RUN_CONTACT_GAP_PX = 8;
 export const RUN_EDGE_PX = 8;
+/** A Run Away (not Run Towards) is invulnerable for its first RUN_INVULN_TICKS ticks (SF back-dash style; SIM_VERSION 125). */
+export const RUN_INVULN_TICKS = 6;
 export const RunEnd = { expired: 0, broken: 1, interrupted: 2, tagged: 3 } as const;
 
 export const RecoveredReason = { stunEnded: 0, juggleCap: 1, stunCap: 2 } as const;
@@ -364,11 +366,11 @@ export function arcadePlayfield(): Aabb {
 /** Arcade start row: fighters vertically centred in the playfield. */
 export const ARCADE_START_Y = PLAYFIELD_INSET_TOP + (PLAYFIELD.h - CHARACTER_HEIGHT) / 2;
 /**
- * Arcade start columns (WP 38d): the Classic spots (160 px inside a 1280 span) on the 1280 span centred in the wider
- * arena, so a round starts as it looked on the 1280 arena (P1 x 480, P2 x 1360). Wider spawns are a later tuning WP.
+ * Arcade start columns (WP 38d; closer in SIM_VERSION 149): 320 px inside a 1280 span centred in the wider arena
+ * (P1 x 640, P2 x 1200, 480 px between the hero boxes; it was 160 inset, 880 apart, too far for a first exchange).
  */
 export const ARCADE_SPAWN_SPAN_X = (ARCADE_ARENA_WIDTH - ARENA_WIDTH) / 2;
-export const ARCADE_SPAWN_INSET = 160;
+export const ARCADE_SPAWN_INSET = 320;
 export const ARCADE_P1_START_X = ARCADE_SPAWN_SPAN_X + ARCADE_SPAWN_INSET;
 export const ARCADE_P2_START_X = ARCADE_SPAWN_SPAN_X + ARENA_WIDTH - ARCADE_SPAWN_INSET - CHARACTER_WIDTH;
 
@@ -383,6 +385,11 @@ export const WALK_BRAKE_PM = 334;
 export const WALK_TURN_PM = 700;
 /** Backward walk (SIM_VERSION 67, Arcade only): the x walk target while the held x points away from the foe, per mille of forward. */
 export const BACKWARD_WALK_PM = 500;
+/**
+ * Hero push-apart (SIM_VERSION 126, FUN-DESIGN 2.3b, Arcade only): overlapping fighters each slide this many px per game
+ * tick (at most ceil(overlap / 2)) away from each other in the movement slot, so two heroes never stay stacked on one spot.
+ */
+export const PUSH_APART_PX = 2;
 /**
  * Dash shape (SIM_VERSION 66): per dash tick (1-based, DASH_TICKS entries) the share of the DASH_SPEED_MULT step, per
  * mille. A burst that settles instead of a flat 3x speed: the six invulnerable ticks carry the speed, the end brakes.
@@ -462,6 +469,7 @@ export const OT_SPECS: readonly OtSpec[] = [
 export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number }[] = [
   { slug: 'crimson-fire', kind: OtKind.burning },
   { slug: 'scorch-breath', kind: OtKind.burning },
+  { slug: 'fire-blast', kind: OtKind.burning },
   { slug: 'slime-blast', kind: OtKind.venom },
   { slug: 'stinging-filament', kind: OtKind.venom },
 ];

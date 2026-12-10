@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { Agent, LockstepSession, MatchSetup, RenderView, ReplayFile, SessionStatus, Transport } from '@core/index';
+import type { TickCheats } from '@core/menu-index';
 import type { TesterSession } from '../platform/tester/session';
 import type { PlaytestRecorder } from '../replay/playtest-recorder';
 import type { ArenaAudio } from '../audio/arena-audio';
@@ -89,6 +90,8 @@ export interface ArenaLaunch {
     readonly batchEvery?: number;
     readonly onStatus?: (status: SessionStatus, session: LockstepSession) => void;
   };
+  /** Training: per-tick state edits applied before each `step` (e.g. a full hyper meter); not a tester session, nothing is recorded. */
+  readonly tickCheats?: () => TickCheats;
   /** Present only in tester mode (docs/TESTER-MODE.md): the session the Arena registers its cheat bridge with. */
   readonly tester?: { readonly session: TesterSession; readonly openPanel: () => void };
   /**

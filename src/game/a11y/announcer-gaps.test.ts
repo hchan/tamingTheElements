@@ -1,14 +1,7 @@
-import { SimEventKind, type SimEvent } from '@core/index';
+import { SimEventKind } from '@core/index';
 import { describe, expect, it } from 'vitest';
+import { ev } from './a11y-event-kit';
 import { announcementsFor, tagNotReady } from './announcer';
-
-const ev = (kind: SimEvent['kind'], extra: Record<string, number> = {}): SimEvent => ({
-  ...extra,
-  tick: 1,
-  sourceId: 0,
-  kind,
-  seq: 0,
-});
 
 describe('matchEnded round score suffix', () => {
   const text = (extra: Record<string, number>): string | undefined => announcementsFor([ev(SimEventKind.matchEnded, extra)])[0]?.text;

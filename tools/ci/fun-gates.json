@@ -1,5 +1,5 @@
 {
-  "_comment": "Nightly fun-gate bands (tools/ci/fun-gates.ts). Inclusive [min, max] per metric. Calibrated to the measured Arcade AI at aiLevel 3, all pairings, 8 seeds (see docs/TESTING.md and ideas/done/nightly-fun-gates.md). SIM_VERSION 117 stun nerf lowered the multi-hit combo share to 0.129 (1v1) and 0.152 (2v2) on purpose, so those two bands were moved down. 3v3 (team-3v3-round-clock): round median and time-over measured on main (65.6 to 67.7 s median, 2.4 to 3.6% of rounds, 16 seeds); the other 3v3 bands were measured 2026-11-30 (fun:gates --team-sizes 3, 8 seeds, seeds 1 and 9): first hit median 1.74 to 1.82 s, combo median 1, p90 3, hits per minute 86.8 to 89.7, comeback 0.856, multi-hit share 0.185 to 0.186, worst race 0.216 to 0.261, best race 0.784 to 0.818, stalemate 0; bands sit with margin around those. Change a band on purpose, with the measured numbers in the commit.",
+  "_comment": "Nightly fun-gate bands (tools/ci/fun-gates.ts). Inclusive [min, max] per metric. Calibrated to the measured Arcade AI at aiLevel 3, all pairings, 8 seeds (see docs/TESTING.md and ideas/done/nightly-fun-gates.md). SIM_VERSION 117 stun nerf lowered the multi-hit combo share to 0.129 (1v1) and 0.152 (2v2) on purpose, so those two bands were moved down. 3v3 (team-3v3-round-clock): round median and time-over measured on main (65.6 to 67.7 s median, 2.4 to 3.6% of rounds, 16 seeds); the other 3v3 bands were measured 2026-11-30 (fun:gates --team-sizes 3, 8 seeds, seeds 1 and 9): first hit median 1.74 to 1.82 s, combo median 1, p90 3, hits per minute 86.8 to 89.7, comeback 0.856, multi-hit share 0.185 to 0.186, worst race 0.216 to 0.261, best race 0.784 to 0.818, stalemate 0; bands sit with margin around those. SIM_VERSION 135 (3v3 life adjustment table, 16 seeds, seed 1): worst race .432, best .602, round median 68.8 s, time-over 0.031, so the 3v3 worst-race band moved to 0.3 and best-race to 0.74. Change a band on purpose, with the measured numbers in the commit.",
   "latencyCeilingMsPerSimSecond": 50,
   "teamSizes": {
     "1": {
@@ -38,8 +38,8 @@
       "hits per minute": [70, 105],
       "comeback rate": [0.7, 0.95],
       "multi-hit combo share": [0.12, 0.35],
-      "worst race win rate": [0.12, 1],
-      "best race win rate": [0, 0.88]
+      "worst race win rate": [0.3, 1],
+      "best race win rate": [0, 0.74]
     }
   }
 }

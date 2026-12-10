@@ -1,7 +1,7 @@
 import { stunWord } from './stun-secs';
 
 /**
- * Cast-lock model for the ability tiles (ideas/brainstorm/wow-interrupts-and-silence.md): while a silence runs no ability can be cast, so every
+ * Cast-lock model for the ability tiles (ideas/done/wow-interrupts-and-silence.md): while a silence runs no ability can be cast, so every
  * ability tile shows one short word and a dim fraction. Pure render data (no sim input); the view still has to read the silence time (not yet on
  * `ArcadeView`, see the idea's Progress).
  */
