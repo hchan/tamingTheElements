@@ -19,3 +19,7 @@ The Training readout (src/game/app/training-frame-data.ts) estimates startup = d
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: the sim cast-phase trace for true startup frames (sim brief, blocked by the not-pushed rule).
+
+## Remaining (2026-12-10, training-frame-data-cast-trace-slice)
+
+Done without a sim change: tools/gen/gen-frame-trace.ts now also measures slot-1 (Cmd.secondary) casts; the table and readout cover non-basic moves with a measured hit. Left: self-buff moves (no hit event) still use the estimate; slots 2+ are not traced. No src/core change, no flag.
