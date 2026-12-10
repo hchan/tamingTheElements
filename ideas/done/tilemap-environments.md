@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-11
 priority: medium
 ---
@@ -25,3 +25,7 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 - OPEN slice: patch autotile borders, lower-contrast air stage, gameplay tiles, Lighting and Noise backgrounds.
 
 Status (2026-12-01, decoration art): paintDecorAtlas now draws a per-kind natural prop for each of the 24 cells (embers/cracked char/charwood, wet stones/reeds/driftwood, rock/grass/roots/moss, feathers/wisps/dust) with shade, body, light and accent inks, clipped to the tile, integer-hash jitter; view only (terrain-tiles.ts), no src/core. Tested by a recording-ctx atlas test (branch tilemap-environments). Still open: gameplay tiles, Lighting and Noise backgrounds.
+
+## Closed 2026-12-10
+
+Evidence: procedural floor, patch autotile borders, air contrast, decoration variety and decoration art all shipped (terrain-tiles.ts, terrain-floor.ts; see the status lines above). Lighting and Noise backgrounds shipped as [tilemap-noise-lighting-backdrop](tilemap-noise-lighting-backdrop.md) and [tilemap-floor-lighting](tilemap-floor-lighting.md) (src/game/fx/floor-light.ts, stage-noise.ts). Gameplay tiles already exist in the sim (TERRAIN_FIRE_PM, TERRAIN_WATER_HEAL_PM, TERRAIN_AIR_PM in src/core/sim/arcade-numbers.ts; [own-element-tile-effects](own-element-tile-effects.md)). Hand-painted border art belongs to the art session; the epic [ability-effects-weather-terrain-art](../epics/ability-effects-weather-terrain-art.md) carries it.

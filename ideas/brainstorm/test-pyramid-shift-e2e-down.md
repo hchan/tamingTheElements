@@ -74,3 +74,7 @@ DONE slice: idle-aura.spec.ts lost "reduced motion: the aura holds still" and "h
 ## Progress (test-pyramid-shift-e2e-down-combo-anchor, 2026-12-09)
 
 DONE slice: combo-anchor.spec.ts case 7 (reduced motion settles with no pop) deleted. Shown red by dropping `|| i.reduced` from the `snap` in `placeCombo` (combo-anchor.test.ts "jumps when fresh and under reduced motion") and `reduced ||` in `comboScale` (damage-number-math.test.ts), both reverted. `expects` floor 25 to 22 in `e2e-raw-waits.json`. Owed (tools/ci slice, brief forbade the edit): `tools/ci/e2e-durations.json` combo-anchor.spec.ts srcTests 4 to 3 (tests 7 to 6 per the idle-aura precedent); `tests/repo/touched-specs.test.ts` is red on it until then. Remaining: callout-pop-lanes done earlier; the other M moves (sprite-sheets, responsive, tester-mode).
+
+## Triage 2026-12-10 (ideas-triage-close-15)
+
+Still open: M moves for responsive.spec.ts, sprite-sheets.spec.ts and tester-mode.spec.ts are not on main (all three specs still exist in tests/e2e). The owed combo-anchor `srcTests` 3 edit in tools/ci/e2e-durations.json is already done.

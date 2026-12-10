@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -71,3 +71,7 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 ## Progress (2026-12-01, e2e-coverage-and-browsers)
 
 - Pinned HUD bar geometry (BAR_LINE, BENCH_* invariants) in src/game/hud/bars-pure.test.ts. REST_COLOR and collectSide are both referenced, so kept.
+
+## Closed 2026-12-10
+
+Evidence: unit coverage passes and phaser-config/bars-pure pins are on main (sections above). Arena/Hud drawing is covered by e2e and screenshot specs, which are PC-only and run in the 23:00 full run (docs/OPTIMISTIC-CI.md#cadence); repeated full runs and `e2e:pages` are that standing nightly, not an idea. Golden replays already run in Firefox/WebKit via the vitest `browser` project (CI). `e2e:itch` is dropped (owner: GitHub Pages only). A coverage provider is an owner-gated devDependency with no demand; not pursued. Flaky tests were removed by the owner (remove-flaky-tests, 547c262f6).

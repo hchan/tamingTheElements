@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-22
 sim: no (tools/ci, package.json, offload-routes.json) | size: medium | blocked-by: PC availability (flake-ledger.ts and e2e-flake.ts already exist)
 priority: medium
@@ -46,3 +46,7 @@ Current reds came from tools/ci/known-red.json plus the nightly 2026-11-29 statu
 A first attempt at roster24-shot without --grep ran the whole spec x10 on the full lane for over 2 h; cancelled with --pc-cancel. Always pass --grep for big specs.
 
 Follow-up (defect found): `pnpm e2e:flake` exits 1 under the PC router even when all pass: "no JSON report produced (Running N ... is not valid JSON)". The PC-side stdout carries list-reporter lines ("Running 18 tests", "[53/180] ...") so the JSON fallback fails, and the router fetch does not return the JSON file. The pass counts above come from the router summary line, not the e2e-flake table. Fix: make the router pass the json reporter file back, or parse the router results.json.
+
+## Closed 2026-12-10
+
+Evidence: ledger, hunt and nightly slice are built (tools/ci/flake-ledger.ts, flake-hunt.ts, nightly-flake.ts, tests/repo/nightly-flake.test.ts). Step 1 ran (10x repeats, all passed, section above). The e2e:flake JSON defect was fixed in 2a352bda2 (Merge 8fada4223, e2e-flake-pc-router-exit). Enabling the nightly slice (`.claude/flake-nightly.on`) is an operational coordinator switch documented in docs/TESTING.md, not repo work; the owner also removed the load-flaky tests (remove-flaky-tests).

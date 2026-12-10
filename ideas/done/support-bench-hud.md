@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 priority: medium
 ---
@@ -28,3 +28,7 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 ## Remaining
 
 Open: Phaser drawing on the bench chips in hud-portraits.ts, wiring the event mapper into the Arena loop (needs a bench-slot resolver), boost and cleanse markers (see done/support-bench-hud-slice.md and done/support-bench-hud-wiring-slice.md), real-game screenshot.
+
+## Closed 2026-12-10
+
+Closed 2026-12-10: all slices shipped on main. Drawing and numbers: `HudPortraits.benchMarkers` in src/game/hud/hud-portraits.ts (tests hud-portraits-support.test.ts, bench-marker-shapes.test.ts); heal, boost and cleanse markers via [wiring](support-bench-hud-wiring-slice.md) and [events](support-bench-hud-events-slice.md); sim-driven real-game screenshot via [e2e slice](support-bench-hud-e2e-slice.md) (tests/e2e/bench-support-real-sim.spec.ts, PC run passed). No leftover.

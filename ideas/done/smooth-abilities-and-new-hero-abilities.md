@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-18
 priority: medium
 ---
@@ -11,7 +11,7 @@ Owner request (2026-11-18): abilities should feel smoother (wind-up, motion, hit
 ## Two parts
 
 1. **Smoother abilities, existing heroes.** Audit each existing ability's presentation: animation frames, projectile and effect motion, easing, hit-stop, recovery. Fix the choppy ones. Render-side first; any change to sim timing (startup, active or recovery ticks) is a sim change and needs a SIM_VERSION bump, golden and balance re-record with a stated reason, and one sim agent at a time. Start from the audit style of [hero-art-audit-2026-11-15](../done/hero-art-audit-2026-11-15.md).
-2. **New abilities for new heroes.** Design and add abilities for the new heroes (roster24 and any later ones): data, sim logic, events, tests, goldens, balance, docs. Gameplay changes need design approval first; use the add-ability skill. Links: [hero-special-move-presentation-art](hero-special-move-presentation-art.md), [roster24-ability-icons-fx-weather-art](roster24-ability-icons-fx-weather-art.md), [backline-support-abilities](../done/backline-support-abilities.md).
+2. **New abilities for new heroes.** Design and add abilities for the new heroes (roster24 and any later ones): data, sim logic, events, tests, goldens, balance, docs. Gameplay changes need design approval first; use the add-ability skill. Links: [hero-special-move-presentation-art](../done/hero-special-move-presentation-art.md), [roster24-ability-icons-fx-weather-art](../brainstorm/roster24-ability-icons-fx-weather-art.md), [backline-support-abilities](../done/backline-support-abilities.md).
 
 ## Art hand-off to the GPU session
 
@@ -52,3 +52,7 @@ See [qa-ability-smoothness-and-new-abilities](../done/qa-ability-smoothness-and-
 - Size: L (split per hero or per ability when started).
 - GPU-suitable: stills, icons, cut-ins and effect frames yes; timing and sim no.
 - Owner-gated: yes for art look and for new ability design.
+
+## Closed 2026-12-10
+
+Evidence: every first-batch smoothing item has a render-side kind in `SMOOTH_KIND` (src/game/fx/ability-smooth.ts): shock (Ground and Ice Shock), lunge (Tusk Gore, Stoop), grab and pull (Wyrm Coil, Abyssal Pull), spin (Hurricane, `hurricaneSpin`) and column (Tornado, `columnEnvelope`); roster24 melee kinds in [smooth-kind-roster24-melee](smooth-kind-roster24-melee.md); wind-up in [melee-windup-telegraph-sim](melee-windup-telegraph-sim.md); hit-stop in [sf-hit-stop-juice](sf-hit-stop-juice.md). New-hero abilities: roster24 kits were decided in [roster24-zephra](roster24-zephra.md), [roster24-umbrel](roster24-umbrel.md), [roster24-glimmaw](roster24-glimmaw.md) and [roster24-kindrel](roster24-kindrel.md) (the proposed gust, spore cloud and dash-strike were dropped there; Lure Orb shipped); further third slots live in the signature-slot3 ideas. The art side belongs to the art session ([roster24-ability-icons-fx-weather-art](../brainstorm/roster24-ability-icons-fx-weather-art.md)).

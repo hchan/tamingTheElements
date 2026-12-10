@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 priority: medium
 ---
@@ -27,3 +27,7 @@ Progress (2026-11-28, ideas hygiene): e58a64832 recorded the haze evaluation (pa
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: haze painting integration beyond the stretched-image trial, if the owner wants painted haze.
+
+## Closed 2026-12-10
+
+Evidence: three-layer particles, paused freeze and haze blur filter shipped (src/game/fx/weather-particles*.ts); pan-camera tuning shipped as [weather-band-zoom-and-ambient](weather-band-zoom-and-ambient.md) and [ambient-weather-all-stage-shots](ambient-weather-all-stage-shots.md); painted haze was tried and not adopted. Remaining painted leaf and dust sprites are art generation (tte-art-gpu-server session), carried by [roster24-ability-icons-fx-weather-art](../brainstorm/roster24-ability-icons-fx-weather-art.md).

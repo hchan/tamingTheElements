@@ -9,7 +9,7 @@ priority: medium
 
 Goal: weather that changes mid-match per element arena: rain, storm, snow, sandstorm, fog, heat haze, wind, lightning, with smooth transitions between them. Phase 1 is visual only (render-only particles, overlays and shaders). Phase 2 adds gameplay effects, for example rain boosts water, wind pushes air projectiles.
 
-Why: weather is currently a fixed per-arena layer; changing weather adds drama and a reason to read the arena. See [weather-particle-art](../brainstorm/weather-particle-art.md) (the static art layers this builds on), [stage-selection-hazards](../done/stage-selection-hazards.md), [abilities-weather-elements-guide-screen](../done/abilities-weather-elements-guide-screen.md).
+Why: weather is currently a fixed per-arena layer; changing weather adds drama and a reason to read the arena. See [weather-particle-art](../done/weather-particle-art.md) (the static art layers this builds on), [stage-selection-hazards](../done/stage-selection-hazards.md), [abilities-weather-elements-guide-screen](../done/abilities-weather-elements-guide-screen.md).
 
 - Size: M for visuals, L with gameplay.
 - Dependencies: phase 1 needs none beyond the weather art. Phase 2 are sim changes: weather schedule from a seeded sfc32 stream and the tick (no Math.random or Date), SIM_VERSION bump, golden and balance re-record with a stated reason, one sim agent at a time. Owner design OK for weather effects is pre-approved. Help and the guide screen must be updated.
@@ -18,9 +18,9 @@ Why: weather is currently a fixed per-arena layer; changing weather adds drama a
 
 ## Design settled (2026-11-27)
 
-Open questions are decided in [dynamic-weather-design-note](../done/dynamic-weather-design-note.md): cast weather overrides ambient while active, per-stage states, 3 s crossfade, seeded schedule (view-only first, then sim), reduced-motion and flash-gate rules, and file ownership versus [weather-particle-art](../brainstorm/weather-particle-art.md). Status is planned; build briefs D1 to D5.
+Open questions are decided in [dynamic-weather-design-note](../done/dynamic-weather-design-note.md): cast weather overrides ambient while active, per-stage states, 3 s crossfade, seeded schedule (view-only first, then sim), reduced-motion and flash-gate rules, and file ownership versus [weather-particle-art](../done/weather-particle-art.md). Status is planned; build briefs D1 to D5.
 
-## Remaining (2026-12-08)
+## Earlier plan (superseded by the trimmed Remaining below) (2026-12-08)
 Goal: phase 2 only (gameplay effects). All phase 1 view work (D1 schedule and crossfade, D1 view hook, D2 overlays, D5 SKY badge and Help text, haze screenshots) is on main; see Shipped, and the earlier "D1 part 2, D2, D5 next" plan is superseded.
 Next step: sim weather schedule from a seeded sfc32 stream and the tick (no Math.random or Date) in src/core, with weather gameplay effects (D3, D4); SIM_VERSION bump; golden and balance re-record with a stated reason; Help and guide screen update.
 Files: src/core (sim data), src/game/fx/ambient-weather.ts (view schedule to align with the sim one), src/ui/screens/help-guide.ts. Size L. Sim-blocked: yes (one sim agent at a time, no sim brief while the night is NOT PUSHED). Shared files: none.
@@ -38,7 +38,7 @@ Files: src/core (sim data), src/game/fx/ambient-weather.ts (view schedule to ali
 
 - 2026-12-09 (dynamic-weather-phase1-slice, sim slice 1): `src/core/sim/systems/arcade/ambient-weather.ts` is the pure integer twin of the view schedule (`ambientAt(stage 1..4, seed, tick)`), not wired into the tick, no state, no flag yet, so no hash, golden or SIM_VERSION moved. `tests/repo/ambient-weather-core-parity.test.ts` pins it to the view schedule.
 
-## Remaining (sim, 2026-12-09)
+## Earlier plan (superseded by the trimmed Remaining below) (sim, 2026-12-09)
 - D3 wiring: state block ints (ambient kind, until, gen) after HAZARD, rule flag (Arcade only, off by default), tick system calling `ambientAt`, snapshot/hash inclusion, SIM_VERSION bump above 140 and golden re-record with reason when the flag turns on.
 - Seed source: pick the match-seed word the sim already has; view then reads the sim value and deletes `src/game/fx/ambient-weather.ts`.
 - D4 (table done, see log below): balance compare at go-live, Help/guide update, event kind plus docs/ARCHITECTURE.md range if an event is added (none yet).

@@ -3,7 +3,7 @@ import {
   MIN_HIT_STUN_TICKS, RECOVERY_INVULN_TICKS, RecoveredReason, STUN_IMMUNE_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TRAP_PUDDLE_SLOW_PM,
   WEATHER_COOLDOWN_TICKS, WEATHER_RECOVERY_TICKS,
 } from '../../../data/arcade';
-import { SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
+import { LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
 import { SIZE_ONE, sizeOfDef, sizeRootPm } from '../../../data/size';
 import { inFight, isArcade, now } from '../../clock';
 import { Cmd } from '../../commands';
@@ -148,6 +148,11 @@ export function canAct(world: SimWorld, id: number): boolean {
   return isReady(s, id) && !guardHeld(s, id);
 }
 
+/** Post-cap invulnerability ticks: RECOVERY_INVULN_TICKS, or the parked lever's longer value when `enabled` (default off). */
+export function recoveryInvulnTicks(enabled: boolean = LONG_RECOVERY_INVULN_ENABLED): number {
+  return enabled ? LONG_RECOVERY_INVULN_TICKS : RECOVERY_INVULN_TICKS;
+}
+
 /** Ends the victim's combo early: no stun, a fresh juggle and stun budget, RECOVERY_INVULN_TICKS of invulnerability. */
 function recover(s: SimState, sink: EventSink, source: number, victim: number, reason: number): void {
   const e = victim * ARCADE_E;
@@ -156,7 +161,7 @@ function recover(s: SimState, sink: EventSink, source: number, victim: number, r
   s.arcade[e + ArcadeE.juggle] = 0;
   s.arcade[e + ArcadeE.comboStunTotal] = 0;
   s.arcade[e + ArcadeE.wallBounced] = 0;
-  s.arcade[e + ArcadeE.invulnUntil] = g + RECOVERY_INVULN_TICKS;
+  s.arcade[e + ArcadeE.invulnUntil] = g + recoveryInvulnTicks();
   sink.emit(source, SimEventKind.recovered, { id: victim, reason });
 }
 
@@ -210,7 +215,7 @@ export function applyStun(world: SimWorld, sink: EventSink, source: number, vict
   if ((a[e + ArcadeE.chargeUntil] ?? 0) > g) endCharge(s, sink, victim, ChargeEnd.interrupted);
   const until = a[e + ArcadeE.stunUntil] ?? 0;
   // A super whose own hit just recovered the victim (this tick) must not restart a chain with its root (SIM_VERSION 119).
-  if (sup && (a[e + ArcadeE.invulnUntil] ?? 0) === g + RECOVERY_INVULN_TICKS) return;
+  if (sup && (a[e + ArcadeE.invulnUntil] ?? 0) === g + recoveryInvulnTicks()) return;
   if (until <= g) {
     const prev = a[e + ArcadeE.comboStunTotal] ?? 0;
     a[e + ArcadeE.juggle] = 0;

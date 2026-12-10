@@ -10,4 +10,6 @@ User idea 2026-11-12: an ability that summons temporary minions (small allies th
 
 ## Remaining
 
-Open: the sim twin ships only the data and helpers (see done/summon-temporary-minions-slice.md Remaining): minion entity kind and state, summon command, expiry and upkeep systems, AI, Snag and area-hit rules, SIM_VERSION bump and goldens, baked art, HUD.
+Triage 2026-12-10: the Ember Moth ships behind `withSummons` (dark): data, trap-table entity, expiry, counterplay, AI use (done/summon-moth-*-slice.md; larger minion kinds are carried by archon-adept-minion-foundation and archon-adept-minion-ai-and-hits). The go-live run was NO-GO (done/summon-moth-golive-slice.md, control in summon-moth-golive-control.md).
+
+Open, one item: re-decide go-live of `withSummons` after retuning the moth (Ouroth +10.6pp, Brazgor +14.2pp, Rokcore -7.4pp 1v1; 2v2 Abyssor, Curomo drift), then SIM_VERSION bump and golden re-record. Baked art is the art session's; no HUD work is owed while the flag is off.

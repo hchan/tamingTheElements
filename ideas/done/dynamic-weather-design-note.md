@@ -32,7 +32,7 @@ Settles the open questions of [dynamic-weather-during-match](dynamic-weather-dur
 
 ## Overlap with weather-particle-art (in-progress)
 
-[weather-particle-art](../brainstorm/weather-particle-art.md) owns the static per-cast particle art and its listed open items (filters on haze, freezing emitters while paused, painted fx sheets, pan-camera tuning). This idea builds on it and must not start editing those files while that work is open; check it first (D1 dependency).
+[weather-particle-art](../done/weather-particle-art.md) owns the static per-cast particle art and its listed open items (filters on haze, freezing emitters while paused, painted fx sheets, pan-camera tuning). This idea builds on it and must not start editing those files while that work is open; check it first (D1 dependency).
 
 | Owner | Files |
 |---|---|
