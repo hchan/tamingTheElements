@@ -11,6 +11,8 @@ import type { SimWorld } from '../../world';
 import { controlledId } from '../movement';
 import { castDir } from './aim';
 import { isRooted } from './snag';
+import { isStillCast } from './still-cast';
+import { STILL_CAST_ENABLED } from '../../arcade-numbers';
 import { isRunning, runDirection } from './run-move';
 import { pending, Press, usePress } from './buffer';
 import { gainMeter } from './meter';
@@ -23,12 +25,12 @@ import { dashTick, isDashInvulnerable, isFree, isRoll, isSuperJump } from './stu
  * along the held direction, else the aim (facing and aim are left to movement), at DASH_SPEED_MULT x `speed` (in
  * `vx`/`vy`; movement steps it). Emits `dashed {dir}`. Called by the `input` slot on unfrozen ticks, team 0 first.
  */
-export function startDash(world: SimWorld, sink: EventSink, team: number, raw: Command): void {
+export function startDash(world: SimWorld, sink: EventSink, team: number, raw: Command, still: boolean = STILL_CAST_ENABLED): void {
   const s = world.state;
   const id = controlledId(world, team);
   const e = id * ARCADE_E;
   const g = now(s);
-  if (id < 0 || !pending(s, team, Press.dash) || g < (s.arcade[e + ArcadeE.dashReadyAt] ?? 0) || !isFree(s, id) || isRooted(s, id)) return;
+  if (id < 0 || !pending(s, team, Press.dash) || g < (s.arcade[e + ArcadeE.dashReadyAt] ?? 0) || !isFree(s, id) || isRooted(s, id) || isStillCast(s, id, still)) return;
   const cancel = ((s.flags[id] ?? 0) & EntityFlag.frozen) !== 0;
   const confirm = s.arcade[ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.confirmTick] ?? 0;
   if (cancel && (confirm === 0 || g + 1 - confirm > DASH_CANCEL_TICKS)) return;
