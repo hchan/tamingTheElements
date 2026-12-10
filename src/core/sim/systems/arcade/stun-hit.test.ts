@@ -10,8 +10,8 @@ import { ArcadeE, EntityFlag, STATUS_SLOTS, STATUS_STRIDE, cooldownIdx } from '.
 import { step } from '../../step';
 import { ABILITY_DEFS } from '../projectile';
 import { HIT_STUN } from './hit';
-import { SNAG_ROOT_COUNTS_IN_STUN_BUDGET } from '../../../data/arcade-traps';
-import { applyStun, canAct, isInvulnerable, isStunned, rootStunSeed } from './stun';
+import { SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET } from '../../../data/arcade-traps';
+import { applyStun, canAct, hitStunTicks, isInvulnerable, isStunned, recoveryInvulnTicks, rootStunSeed } from './stun';
 import { E, GAME_TICK, duel, firstHit, slug, stunOf } from './stun-testkit';
 
 describe('stun and knockback tables (FUN-DESIGN 2.3)', () => {
@@ -201,5 +201,32 @@ describe('Snag root counts into the stun budget (parked lever, off)', () => {
     expect(rootStunSeed(0, 60, true)).toBe(0);
     expect(rootStunSeed(70, 90, true)).toBe(COMBO_STUN_CAP_TICKS);
     expect(rootStunSeed(20, 60, false)).toBe(0);
+  });
+});
+
+describe('Long post-cap invulnerability (parked lever 5, off)', () => {
+  it('is off in the shipped data and off returns RECOVERY_INVULN_TICKS', () => {
+    expect(LONG_RECOVERY_INVULN_ENABLED).toBe(false);
+    expect(recoveryInvulnTicks()).toBe(RECOVERY_INVULN_TICKS);
+    expect(recoveryInvulnTicks(false)).toBe(RECOVERY_INVULN_TICKS);
+  });
+  it('when enabled the longer value applies', () => {
+    expect(recoveryInvulnTicks(true)).toBe(LONG_RECOVERY_INVULN_TICKS);
+    expect(LONG_RECOVERY_INVULN_TICKS).toBeGreaterThan(RECOVERY_INVULN_TICKS);
+  });
+});
+
+describe('Shorter per-hit stun (parked lever 3, off)', () => {
+  it('is off in the shipped data and off leaves the juggle formula unchanged', () => {
+    expect(SHORT_HIT_STUN_ENABLED).toBe(false);
+    expect(hitStunTicks(20, 0)).toBe(20);
+    expect(hitStunTicks(20, 2)).toBe(12);
+    expect(hitStunTicks(20, 9)).toBe(MIN_HIT_STUN_TICKS);
+    expect(hitStunTicks(20, 2, false)).toBe(12);
+  });
+  it('when enabled the stun is scaled and floored at MIN_HIT_STUN_TICKS', () => {
+    expect(hitStunTicks(20, 0, true)).toBe(Math.floor((20 * SHORT_HIT_STUN_PM) / 1000));
+    expect(hitStunTicks(20, 9, true)).toBe(MIN_HIT_STUN_TICKS);
+    expect(SHORT_HIT_STUN_PM).toBeLessThan(1000);
   });
 });

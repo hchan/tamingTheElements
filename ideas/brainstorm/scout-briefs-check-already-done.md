@@ -13,3 +13,7 @@ Change: scout prompts require an `already-done-check:` line per brief (the `git 
 ## Triage 2026-12-10 (ideas-triage-close-14)
 
 Partly shipped: slug dedupe against ideas/done and merged slugs ([scout-dedupe-against-done-and-merged](../done/scout-dedupe-against-done-and-merged.md), [scout-prefilters-exit10](../done/scout-prefilters-exit10.md), [scout-pool-check-each-slug](../done/scout-pool-check-each-slug.md)). Truly left: no `already-done-check:` line is required in the scout format (no match in tools/ or .claude/rules), and red-fix briefs do not yet start with the touched-since log of the spec (nightly-status prints "touched since" for reds, but the brief rule does not require it).
+
+## Update 2026-12-10 (scout-brief-already-done-check-slice)
+
+The `already-done-check:` line is now flagged by `scout:check` (see [scout-brief-already-done-check-slice](../done/scout-brief-already-done-check-slice.md)). Left: the touched-since rule for red-fix briefs (`git log --oneline <last-green-sha>..main -- <spec>` as the brief's first step) and naming the line in `.claude/rules/coordinator-loop.md` rule 8.3 (owner-edited file).

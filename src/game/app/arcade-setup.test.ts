@@ -59,7 +59,7 @@ describe('Arcade Versus setup', () => {
     expect(s).toEqual({
       simVersion: SIM_VERSION,
       seed: 0xffffffff,
-      flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
+      flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withWeather: true },
       chapter: 1,
       difficulty: 1,
       p1: [{ character: 'sindarosa', xp: 0 }],
