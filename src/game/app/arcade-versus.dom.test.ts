@@ -160,6 +160,28 @@ describe('arcade versus screen', () => {
     resetSplashIndexCache();
   });
 
+  it('Loading heading wears the intro art for a chosen stage, and Random keeps the loading splash', async () => {
+    resetSplashIndexCache();
+    stubIndexFetch({ intro: { fire: 'img/splash/intro-fire.webp' }, loading: { air: 'img/splash/loading-air.webp' } });
+    arcadeVersusScreen(deps()).mount(host);
+    setSel('arcadeStage', 'fire');
+    submit();
+    const heading = host.querySelector('#battle h1') as HTMLElement;
+    await flushMicrotasks(12);
+    expect(heading.dataset['splash']).toBe('intro');
+    expect(heading.style.getPropertyValue('--splash-bg')).toContain('intro-fire.webp');
+    unmountArcade();
+    host.replaceChildren();
+    arcadeVersusScreen(deps()).mount(host);
+    setSel('arcadeStage', '');
+    submit();
+    const h2 = host.querySelector('#battle h1') as HTMLElement;
+    await flushMicrotasks(12);
+    expect(h2.dataset['splash']).toBe('loading');
+    vi.unstubAllGlobals();
+    resetSplashIndexCache();
+  });
+
   it('starts a battle: seed from now(), touch buttons, record flag, then shows results', async () => {
     arcadeVersusScreen(deps()).mount(host);
     submit();
