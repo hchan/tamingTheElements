@@ -20,7 +20,7 @@ function run(kind: number, phase: TrapPhase, alpha = 1, base = 0xc04020, x = 100
 }
 
 const armed: TrapPhase = { arm: 1, t: 0.4, urgency: 0 };
-const kinds = [TrapKind.fireBomb, TrapKind.puddle, TrapKind.spike, TrapKind.gust];
+const kinds = [TrapKind.fireBomb, TrapKind.puddle, TrapKind.spike, TrapKind.gust, TrapKind.moth];
 const count = (calls: Call[], fn: string, first?: number): number => calls.filter((c) => c.fn === fn && (first === undefined || c.args[0] === first)).length;
 const alphas = (calls: Call[]): number[] => calls.filter((c) => c.fn === 'fillStyle' || c.fn === 'lineStyle').map((c) => c.args[c.fn === 'fillStyle' ? 1 : 2] as number);
 const colours = (calls: Call[]): number[] => calls.filter((c) => c.fn === 'fillStyle' || c.fn === 'lineStyle').map((c) => c.args[c.fn === 'fillStyle' ? 0 : 1] as number);
@@ -30,7 +30,7 @@ const ringAlpha = (p: TrapPhase): number => run(TrapKind.spike, p).glow.find((c)
 
 describe('paintTrap dispatch', () => {
   it('has a painter for each real kind and none for kind 0', () => {
-    expect(TRAP_PAINTERS).toHaveLength(5);
+    expect(TRAP_PAINTERS).toHaveLength(6);
     expect(TRAP_PAINTERS[TrapKind.none]).toBeUndefined();
     for (const k of kinds) expect(TRAP_PAINTERS[k]).toBeTypeOf('function');
   });
@@ -45,7 +45,7 @@ describe('paintTrap dispatch', () => {
   });
 
   it('returns false and draws nothing for none and unknown kinds', () => {
-    for (const k of [TrapKind.none, 5, -1, 99]) {
+    for (const k of [TrapKind.none, 6, -1, 99]) {
       const r = run(k, armed);
       expect(r.ret).toBe(false);
       expect(r.under).toHaveLength(0);
