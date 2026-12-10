@@ -144,6 +144,21 @@ export const LAVA_POOL_DRIP_TICKS = 10;
 export const LAVA_POOL_DRIP_HP = 1;
 
 /**
+ * Bloat Slime (Ishimi slot 3, ideas/brainstorm/signature-slot3-ishimi.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * is false). Flag on: Ishimi's Puddle (TrapKind.puddle, unchanged) has cooldown SLIME_COOLDOWN_TICKS and life SLIME_LIFE_TICKS after arming;
+ * on touch it bursts: a foe in the SLIME_SPLASH_PX square is slowed SLIME_SLOW_TICKS (50%, the Puddle slow) and the slot becomes a sticky floor
+ * (a puddle entry with armAt -1, endAt the floor end) that keeps a foe standing in it slowed for SLIME_LINGER_TICKS. Timeout just dries up. Estimates.
+ */
+export const BLOAT_SLIME_ENABLED = false;
+export const SLIME_OWNER = 'ishimi';
+export const SLIME_LIFE_TICKS = 250;
+export const SLIME_COOLDOWN_TICKS = 500;
+export const SLIME_SLOW_PCT = 50;
+export const SLIME_SLOW_TICKS = 120;
+export const SLIME_LINGER_TICKS = 60;
+export const SLIME_SPLASH_PX = 112;
+
+/**
  * Ember Moth (TrapKind.moth 5, ideas/brainstorm/summon-temporary-minions.md; DARK: nothing in the sim uses it yet, flag withSummons).
  * Life TRAP_LIFE_TICKS[5] = 200; a later slice chases a foe MOTH_STEP_PX per tick and bursts for MOTH_DAMAGE in a MOTH_BLAST_PX blast.
  * Minion tuning lives in arcade-minions.ts (reference only).
