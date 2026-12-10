@@ -7,7 +7,7 @@ export interface GuidePower { readonly id: string; readonly name: string; readon
 /** Power-up length in ticks (12 s at 50 Hz). */
 export const GEM_BUFF_TICKS = 600;
 /** The Guide shows its gem section only once gems are live; flip with the game's GEMS_ON. */
-export const GEM_GUIDE_LIVE: boolean = false;
+export const GEM_GUIDE_LIVE: boolean = true;
 
 export const GEM_POWERUPS: Readonly<Record<string, readonly GuidePower[]>> = {
   fire: [
