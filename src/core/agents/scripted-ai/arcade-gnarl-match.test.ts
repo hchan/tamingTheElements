@@ -46,7 +46,7 @@ function play(gnarlFlag: boolean, aiFlag: boolean): { d0: number; d1: number; ki
     const t = createObservationView(w, 0).arcade?.traps.find((r) => r.own && r.kind === TrapKind.spike);
     return t === undefined ? NaN : t.x + TRAP_BOX_PX / 2;
   };
-  const dist = (): number => Math.abs(s.x[0]! + (createObservationView(w, 0).self?.w ?? 0) / 2 - sapCentre());
+  const dist = (): number => Math.abs((s.x[0] ?? 0) + (createObservationView(w, 0).self?.w ?? 0) / 2 - sapCentre());
   const d0 = dist();
   let kites = 0;
   for (let i = 0; i < TICKS; i++) {
