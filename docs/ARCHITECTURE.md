@@ -145,7 +145,7 @@ melee-class walking in `arcade/meter.ts`, spent by the cast, reset each round; t
 Stage terrain (`arcade/terrain.ts` queries, `arcade/terrain-layout.ts` layout and per-tick pass, FUN-DESIGN 2.15): a round start
 and a weather swap draw 3 to 5 point-symmetric element patches into the world block; the `input` slot's terrain pass lands a
 swap after its 30-tick telegraph, emits `patchEntered`/`patchLeft` and runs the water heal; `movement.ts` clamps non-earth
-heroes at rocks (`rockStop`) and applies the air speed, `projectile.ts` removes shots at rocks (`shotBlocked`), and
+heroes at rocks (`rockStop`) and applies the air speed, `projectile.ts` removes shots at rocks (`shotBlocked`), `trap.ts` skips a Fire Bomb hit with a rock between blast and foe (`blastCover`, emits `blastBlocked` 86), and
 `applyArcadeHit` applies the fire patch with the capped total (`capDamage`).
 Stage hazards (`arcade/hazard.ts`, end of the `traps` slot; ideas/done/stage-selection-hazards.md): one telegraphed
 hazard per stage, a 1 s warning (`hazardWarn`) then the strike (`hazardStrike`, `hazardHit` per fighter hit): fire a lava
@@ -207,7 +207,7 @@ with a per-tick `seq`. The id of an event is `(tick, sourceId, kind, seq)`; it i
 a pure function of the tick and are never stored in state ([ADR 0009](adr/0009-events-carry-stable-ids.md)). Kinds today:
 `moved, blocked, damage, died, swapped, captured, captureFailed, matchEnded` (Classic, kinds 1..30), plus the Arcade-only
 `hitStop` (40), `hitConfirmed` (41), `comboEnded` (42), `meterLevel` (49), `superStarted` (50), `superEnded` (51) and
-`roundStarted` (53), `fight` (54), `ko` (55), `timeOver` (56), `roundEnded` (57), `recovered` (58) and the kinds 43..48, 52 and 59..85
+`roundStarted` (53), `fight` (54), `ko` (55), `timeOver` (56), `roundEnded` (57), `recovered` (58) and the kinds 43..48, 52 and 59..86
 (guard/parry/dash/clash, `tagIn`, weather, terrain, patches, charge, `snag`, traps, elemental casts, hazards, crowd control, damage over time, runs; the full table is `src/core/sim/events.ts`)
 ([FUN-DESIGN.md](FUN-DESIGN.md) section 2.1). Consumers (`src/game/fx/event-fx.ts`,
 `src/game/audio/audio-manager.ts`) dedupe by this id, so rewinding or re-stepping never doubles an effect. In Arcade,
