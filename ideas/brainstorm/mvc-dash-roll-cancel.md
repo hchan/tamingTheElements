@@ -26,3 +26,5 @@ Source of the idea: Marvel vs Capcom 2. Cancel a dash into an attack or a roll t
 2026-12-10 (roll-launch-ring-cue): roll launch ring done (`ROLL_COLOR` ring on a roll dash, static under reduced motion, wired with ROLL_ENABLED; no sim change). See [roll-launch-ring-cue](../done/roll-launch-ring-cue.md). Remaining: retune and go-live.
 
 2026-12-10 (balance-hard-tournament): super jump can now be measured at Hard: `pnpm balance:compare --ruleset arcade --roster full --ai-level hard` against the new Hard baseline (flags off). See [balance-hard-tournament](../done/balance-hard-tournament.md). Remaining: run it with the flags on, retune, go-live.
+
+2026-12-10 (super-jump-hard-measure): measured at Hard with the flags on versus the flags-off Hard baseline: NO-GO (10 of 24 heroes beyond 5 pp, morblass -18.4, lavax -16.6, quarrak +15.0, umbrel +14.7). See [super-jump-hard-measure](../done/super-jump-hard-measure.md). Remaining: retune, re-measure, go-live.
