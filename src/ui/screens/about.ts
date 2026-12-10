@@ -1,6 +1,8 @@
 import { backLink, el } from '../dom';
 import { versionStamp } from '../version';
+import { screenBackdrop } from './screen-backdrop';
 import type { Screen } from './screen';
+import '../styles/screen-backdrop.css';
 
 export const REPO_URL = 'https://github.com/hchan/tamingTheElements';
 
@@ -38,7 +40,9 @@ export function aboutScreen(): Screen {
     mount(container) {
       const m = aboutModel(import.meta.env);
       node = el('div', 'menuPage');
-      node.append(el('h1', 'heading', 'About'));
+      const heading = el('h1', 'heading', 'About');
+      screenBackdrop(heading, 'credits');
+      node.append(heading);
       for (const line of m.lines) node.append(el('p', undefined, line));
       node.append(el('div', undefined, 'written by:'), el('div', undefined, m.author));
       const link = el('a', 'contactLink', m.contactUrl);
