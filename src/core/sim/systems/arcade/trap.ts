@@ -15,6 +15,7 @@ import type { SimWorld } from '../../world';
 import { controlledId } from '../movement';
 import { castDir } from './aim';
 import { pending, Press, usePress } from './buffer';
+import { stepAmbientWeather } from './ambient-weather-step';
 import { stepGems } from './gems';
 import { stepHazard } from './hazard';
 import { applyArcadeHit, TRAP_BOMB_DEF, TRAP_SPIKE_DEF } from './hit';
@@ -297,4 +298,5 @@ export function arcadeTrapSystem(world: SimWorld, _cmds: readonly [Command, Comm
   stepTraps(world, sink);
   stepHazard(world, sink);
   stepGems(world, sink);
+  stepAmbientWeather(world.state);
 }

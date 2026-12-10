@@ -49,6 +49,12 @@ export interface SimFlags {
    * so hashes are unchanged. Sorts last ("withS" > "withO"), so no existing flag bit moves.
    */
   readonly withSummons: boolean;
+  /**
+   * Arcade only (ideas/brainstorm/dynamic-weather-during-match.md, D3): the sim derives the stage's ambient weather schedule into
+   * `SimState.weather` (systems/arcade/ambient-weather-step.ts). Dark: no gameplay effect reads it yet, so combat is identical on or off;
+   * off it adds nothing to the hash. Sorts last ("withW" > "withS"), so no existing flag bit moves.
+   */
+  readonly withWeather: boolean;
 }
 
 export type SimFlagName = keyof SimFlags;
@@ -64,6 +70,7 @@ export const DEFAULT_SIM_FLAGS: SimFlags = {
   withCrowdControl: false,
   withOverTime: false,
   withSummons: false,
+  withWeather: false,
 };
 
 /** Flags that only tester mode may turn on. */
@@ -132,5 +139,6 @@ export function decodeFlags(encoded: string): SimFlags {
     withCrowdControl: on.has('withCrowdControl'),
     withOverTime: on.has('withOverTime'),
     withSummons: on.has('withSummons'),
+    withWeather: on.has('withWeather'),
   };
 }
