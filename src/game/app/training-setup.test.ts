@@ -46,6 +46,24 @@ describe('trainingLaunch', () => {
   });
 });
 
+describe('forced hit-stun drill option', () => {
+  it('is off by default; a drill sets the sim flag, restarts once, and keeps it on later restarts', () => {
+    const launches: ArenaLaunch[] = [];
+    const session = trainingSession((l) => { launches.push(l); }, 7);
+    session.start();
+    expect(launches[0]?.setup.flags.xTrainingHitStun).toBe(false);
+    session.setForceHitStun(false);
+    expect(launches).toHaveLength(1);
+    session.setForceHitStun(true);
+    expect(launches).toHaveLength(2);
+    expect(launches[1]?.setup.flags.xTrainingHitStun).toBe(true);
+    session.reset();
+    expect(launches[2]?.setup.flags.xTrainingHitStun).toBe(true);
+    session.setForceHitStun(false);
+    expect(launches[3]?.setup.flags.xTrainingHitStun).toBe(false);
+  });
+});
+
 describe('trainingSession', () => {
   const setup = (): { launches: ArenaLaunch[]; session: ReturnType<typeof trainingSession> } => {
     const launches: ArenaLaunch[] = [];

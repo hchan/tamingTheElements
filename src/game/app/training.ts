@@ -164,6 +164,7 @@ export function createTrainingPage(
       const next = cycleDrill(drills.progress().drill);
       drills.select(next);
       panel.setDrill(drills.progress());
+      session?.setForceHitStun(next?.forceHitStun === true);
       if (next) panel.dispatch({ type: 'setDummyMode', mode: next.dummy });
     },
     onReset: () => { session?.reset(); },

@@ -36,4 +36,8 @@ describe('training combo drills', () => {
     t.select(DRILLS[1]);
     expect(t.progress().best).toBe(0);
   });
+
+  it('only the 5-hit drill forces the sim hit-stun option', () => {
+    expect(DRILLS.filter((d) => d.forceHitStun === true).map((d) => d.id)).toEqual(['standing5']);
+  });
 });

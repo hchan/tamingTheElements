@@ -55,6 +55,12 @@ export interface SimFlags {
    * off it adds nothing to the hash. Sorts last ("withW" > "withS"), so no existing flag bit moves.
    */
   readonly withWeather: boolean;
+  /**
+   * Training only (ideas/done/training-combo-trainer-drills-sim.md): a plain hit on a team-1 victim (the practice dummy) always
+   * stuns it, ignoring the STUN_IMMUNE window, so a combo drill's dummy never slips out between combos. Off in real play and
+   * everywhere else, so no hash changes. Named to sort after "withWeather" ("x" > "w"), so no existing flag bit moves.
+   */
+  readonly xTrainingHitStun: boolean;
 }
 
 export type SimFlagName = keyof SimFlags;
@@ -71,6 +77,7 @@ export const DEFAULT_SIM_FLAGS: SimFlags = {
   withOverTime: false,
   withSummons: false,
   withWeather: false,
+  xTrainingHitStun: false,
 };
 
 /** Flags that only tester mode may turn on. */
@@ -140,5 +147,6 @@ export function decodeFlags(encoded: string): SimFlags {
     withOverTime: on.has('withOverTime'),
     withSummons: on.has('withSummons'),
     withWeather: on.has('withWeather'),
+    xTrainingHitStun: on.has('xTrainingHitStun'),
   };
 }
