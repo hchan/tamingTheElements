@@ -33,8 +33,8 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 
 Added so every brainstorm idea sits in an epic. Members stay in their own folder; cross-listed ideas also appear in another epic.
 
-- [online-lobby](../brainstorm/online-lobby.md): Online lobby (AWS backbone later)
-- [online-quick-join-slots](../brainstorm/online-quick-join-slots.md): Online quick join with digit slots 0-9
+- [online-lobby](../done/online-lobby.md): Online lobby (AWS backbone later)
+- [online-quick-join-slots](../done/online-quick-join-slots.md): Online quick join with digit slots 0-9
 - [e2e-webserver-health](../done/e2e-webserver-health.md): E2E webServer health: a dead preview must not cascade into hundreds of failures
 - [short-and-long-gate](../done/short-and-long-gate.md): Short gate on every merge, long gate once a day
 - [qa-r100-findings](../done/qa-r100-findings.md): QA round 100 findings
@@ -47,7 +47,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### OR-1 Online flow, lobby and quick join
 
-- Members: [online-play](../done/online-play.md), [online-lobby](../brainstorm/online-lobby.md), [online-quick-join-slots](../brainstorm/online-quick-join-slots.md), [sf-versus-join-in](../done/sf-versus-join-in.md), [qa-r102-findings](../done/qa-r102-findings.md)
+- Members: [online-play](../done/online-play.md), [online-lobby](../done/online-lobby.md), [online-quick-join-slots](../done/online-quick-join-slots.md), [sf-versus-join-in](../done/sf-versus-join-in.md), [qa-r102-findings](../done/qa-r102-findings.md)
 - Size: L
 - Shared files: src/game/net/*, src/core/net/*, src/core/relay/*, online UI, main.css
 - Flags: OWNER-GATED: quick join is parked (manual codes only, owner 2026-11-17); the lobby needs an AWS decision (outward-facing). Only the qa-r102 copy fixes are free to do now. needs browser/e2e
