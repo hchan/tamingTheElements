@@ -27,7 +27,7 @@ import { gemHoming, gemOnSpawn, gemPower, shardGrace } from './arcade/gem-effect
 import { gemPierce, gemPierced } from './arcade/gem-earth-air';
 import { kindOf, shotBlocked, shotDiverted } from './arcade/terrain';
 import { devilBlocks } from './arcade/trap-devil';
-import { flutterPops } from './arcade/trap-flutter';
+import { douseFlutters, flutterPops } from './arcade/trap-flutter';
 import { shellBlocks } from './arcade/trap-shell';
 import { freeRoot } from './arcade/snag';
 import { initSteer, steerStep } from './arcade/steer';
@@ -275,6 +275,8 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }
+    // Arcade only, dark (EMBER_FLUTTER_ENABLED): a Water hero's shot douses an armed enemy Ember Flutter (no burst) before it can pop.
+    if (isArcade(s) && kindOf(s, s.owner[id] ?? 0) === 2) douseFlutters(s, sink, s.team[id] ?? 0, x, y, s.w[id] ?? 0, s.h[id] ?? 0);
     // Arcade only, dark (EMBER_FLUTTER_ENABLED): an armed enemy Ember Flutter pops on the shot (half burst) and ends it.
     if (isArcade(s) && flutterPops(world, sink, id)) {
       despawn(world, id, s.owner[id] ?? 0);

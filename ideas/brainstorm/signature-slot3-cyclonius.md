@@ -17,3 +17,4 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
 
 - **Remaining (2026-12-10):** dark sim done behind `DUST_DEVIL_ENABLED = false` (see [signature-slot3-cyclonius-dark](../done/signature-slot3-cyclonius-dark.md)); still to do: flip the flag with SIM_VERSION bump and re-recorded goldens, melee damage to the devil, AI usage rule, view painter, Help text, balance pass.
+- **Progress (2026-12-10):** melee damage to the devil done dark (`devilMeleeHit`, once per melee entity; see [signature-slot3-cyclonius-melee-devil](../done/signature-slot3-cyclonius-melee-devil.md)); flag flip, AI rule, painter, Help text, balance pass remain.
