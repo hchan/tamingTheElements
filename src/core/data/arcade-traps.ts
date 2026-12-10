@@ -238,3 +238,18 @@ export const URCHIN_DAMAGE = 12;
 export const URCHIN_STUN_TICKS = 36;
 export const URCHIN_LIFE_TICKS = 160;
 export const URCHIN_COOLDOWN_TICKS = 550;
+
+/**
+ * Resonance Chime (Echo slot 3, ideas/brainstorm/signature-slot3-echo.md; DARK: nothing uses it while this is false). Flag on: Echo's Gust
+ * (TrapKind.gust, unchanged kind) rings twice: the first ring (touch or timeout with a foe in the trigger box) deals CHIME_DAMAGE (hit def
+ * TRAP_CHIME_DEF, guardable, no knockback); the slot then stays as stage 2 (armAt -1, endAt = ring 1 + CHIME_RING_GAP_TICKS) and rings again on
+ * `endAt` over a square CHIME_RING2_PM per mille as wide, dealing CHIME_DAMAGE more unless the foe left, guards or is invulnerable. Life
+ * CHIME_LIFE_TICKS after arming, cooldown CHIME_COOLDOWN_TICKS. Fire douses it like the Gust. Estimates.
+ */
+export const RESONANCE_CHIME_ENABLED = false;
+export const CHIME_OWNER = 'echo';
+export const CHIME_DAMAGE = 14;
+export const CHIME_RING_GAP_TICKS = 50;
+export const CHIME_RING2_PM = 1500;
+export const CHIME_LIFE_TICKS = 150;
+export const CHIME_COOLDOWN_TICKS = 500;

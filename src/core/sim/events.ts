@@ -22,6 +22,8 @@ export const SimEventKind = {
   gemTaken: 87,
   /** Apocalypse (flag APOCALYPSE_ENABLED, dark): apocalypse {caster, hits (enemies damaged)}, sourceId: the caster. */
   apocalypse: 88,
+  /** Air patch divert (flag TERRAIN_AIR_DIVERT_ENABLED, dark): projectileDiverted {x, y} the tick a shot enters an air patch and bends, sourceId: the shot. */
+  projectileDiverted: 89,
 } as const;
 export type SimEventKindValue = (typeof SimEventKind)[keyof typeof SimEventKind];
 
