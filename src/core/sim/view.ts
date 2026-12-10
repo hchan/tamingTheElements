@@ -390,6 +390,7 @@ export function createRenderView(world: SimWorld): RenderView {
       for (let i = 0; i < PATCH_MAX * 4; i++) ar.patches[i] = s.arcade[w + ArcadeW.patches + i] ?? 0;
       for (let i = 0; i < TRAP_WORLD_MAX; i++) {
         const o = i * TRAP_VIEW_STRIDE;
+        // With withSummons on, kind 5 is a moving Ember Moth: its x/y change every tick after arming (dark, ideas/done/summon-moth-chase-burst-slice.md).
         const kind = trapField(s, i, TrapF.kind);
         ar.traps[o] = kind;
         ar.traps[o + 1] = trapField(s, i, TrapF.x);
