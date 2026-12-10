@@ -1,13 +1,16 @@
 import {
-  CHARGE_TICKS, ChargeEnd, COMBO_STUN_CAP_TICKS, SUPER_COMBO_STUN_CAP_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, JUGGLE_LIMIT, JUGGLE_STUN_STEP,
+  CHARGE_TICKS, ChargeEnd, COMBO_STUN_CAP_TICKS, SUPER_COMBO_STUN_CAP_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, ROLL_RECOVERY_TICKS, SUPER_JUMP_RECOVERY_TICKS, JUGGLE_LIMIT, JUGGLE_STUN_STEP,
   MIN_HIT_STUN_TICKS, RECOVERY_INVULN_TICKS, RecoveredReason, STUN_IMMUNE_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TRAP_PUDDLE_SLOW_PM,
   WEATHER_COOLDOWN_TICKS, WEATHER_RECOVERY_TICKS,
 } from '../../../data/arcade';
+import { SHORT_SUPER_STUN_ENABLED, SHORT_SUPER_STUN_PM, SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
+import { SIZE_ONE, sizeOfDef, sizeRootPm } from '../../../data/size';
+import { flagBit } from '../../../flags';
 import { inFight, isArcade, now } from '../../clock';
 import { Cmd } from '../../commands';
 import { SimEventKind, type EventSink } from '../../events';
 import {
-  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag, MAX_ENTITIES, type SimState,
+  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag, MAX_ENTITIES, World as W, type SimState,
 } from '../../state';
 import type { SimWorld } from '../../world';
 import { ccHeld } from './cc-state';
@@ -16,6 +19,16 @@ import { endCharge } from './charge-move';
 /** True while an Arcade hit-stun holds `id` (`stunUntil` is in game ticks). Never true in Classic. */
 export function isStunned(s: SimState, id: number): boolean {
   return isArcade(s) && (s.arcade[id * ARCADE_E + ArcadeE.stunUntil] ?? 0) > now(s);
+}
+
+const TRAINING_HIT_STUN_BIT = flagBit('xTrainingHitStun');
+
+/**
+ * True when a plain hit on `id` skips the stun-immune window: flag xTrainingHitStun on (training only, default off) and `id` is on
+ * team 1, the practice dummy. Reads the hashed world flag bit, so it is false in every normal match.
+ */
+export function forcedHitStun(s: SimState, id: number): boolean {
+  return ((s.world[W.flags] ?? 0) & TRAINING_HIT_STUN_BIT) !== 0 && s.team[id] === 1;
 }
 
 /**
@@ -49,9 +62,28 @@ export function chargeTick(s: SimState, id: number): number {
 }
 
 /** True on `id`'s invulnerable dash ticks (DASH_INVULN_FROM..DASH_INVULN_TO). */
+/** True while `id`'s latest dash (and its recovery) is a roll: the mark equals the dash end (an interrupt moves the end). */
+export function isRoll(s: SimState, id: number): boolean {
+  const e = id * ARCADE_E;
+  const mark = s.arcade[e + ArcadeE.rollMark] ?? 0;
+  return mark !== 0 && mark === (s.arcade[e + ArcadeE.dashUntil] ?? 0);
+}
+
+/** True while `id`'s latest dash (and its recovery) is a super jump: the mark is the negated dash end (so never a roll). */
+export function isSuperJump(s: SimState, id: number): boolean {
+  const e = id * ARCADE_E;
+  const mark = s.arcade[e + ArcadeE.rollMark] ?? 0;
+  return mark !== 0 && mark === -(s.arcade[e + ArcadeE.dashUntil] ?? 0);
+}
+
+/** Ticks `id` cannot act after its dash: SUPER_JUMP_RECOVERY_TICKS after a super jump, ROLL_RECOVERY_TICKS after a roll, else DASH_RECOVERY_TICKS. */
+export function dashRecoveryTicks(s: SimState, id: number): number {
+  return isSuperJump(s, id) ? SUPER_JUMP_RECOVERY_TICKS : isRoll(s, id) ? ROLL_RECOVERY_TICKS : DASH_RECOVERY_TICKS;
+}
+
 export function isDashInvulnerable(s: SimState, id: number): boolean {
   const t = dashTick(s, id);
-  return t >= DASH_INVULN_FROM && t <= DASH_INVULN_TO;
+  return t >= DASH_INVULN_FROM && t <= DASH_INVULN_TO && !isRoll(s, id) && !isSuperJump(s, id);
 }
 
 /**
@@ -91,16 +123,16 @@ export const trapSlowPm = (s: SimState, id: number): number =>
 /**
  * `canAct` without the cast recovery (the `frozen` flag) and the guard: not stunned nor block-stunned, not casting a
  * super, not held by hard crowd control (`ccHeld`), in the `fight` phase, not dashing nor in the DASH_RECOVERY_TICKS after a
- * dash, not charging, and not in weather recovery. A Snag root, a held guard, a run and trap recovery do not count.
+ * dash, not charging, not in weather recovery and not in a support cast. A Snag root, a held guard, a run and trap recovery do not count.
  * Always true in Classic (the block is empty).
  */
 export function isFree(s: SimState, id: number): boolean {
   const e = id * ARCADE_E;
   const dash = s.arcade[e + ArcadeE.dashUntil] ?? 0;
   const g = now(s);
-  return !isStunned(s, id) && !ccHeld(s, id) && !inSuper(s, id) && inFight(s) && !(dash > 0 && g < dash + DASH_RECOVERY_TICKS) &&
+  return !isStunned(s, id) && !ccHeld(s, id) && !inSuper(s, id) && inFight(s) && !(dash > 0 && g < dash + dashRecoveryTicks(s, id)) &&
     (s.arcade[e + ArcadeE.chargeUntil] ?? 0) <= g &&
-    (s.arcade[e + ArcadeE.blockUntil] ?? 0) <= g && !inWeatherRecovery(s, id);
+    (s.arcade[e + ArcadeE.blockUntil] ?? 0) <= g && (s.arcade[e + ArcadeE.supportCastUntil] ?? 0) <= g && !inWeatherRecovery(s, id);
 }
 
 /** `isFree` and out of cast recovery: `canAct` without the guard (Classic's whole `canAct`). */
@@ -127,6 +159,22 @@ export function canAct(world: SimWorld, id: number): boolean {
   return isReady(s, id) && !guardHeld(s, id);
 }
 
+/** Post-cap invulnerability ticks: RECOVERY_INVULN_TICKS, or the parked lever's longer value when `enabled` (default off). */
+export function recoveryInvulnTicks(enabled: boolean = LONG_RECOVERY_INVULN_ENABLED): number {
+  return enabled ? LONG_RECOVERY_INVULN_TICKS : RECOVERY_INVULN_TICKS;
+}
+
+/** Per-hit stun ticks after the juggle step: unchanged, or (parked lever 3, `enabled`) scaled by SHORT_HIT_STUN_PM and floored at MIN_HIT_STUN_TICKS. Default off. */
+export function hitStunTicks(base: number, juggle: number, enabled: boolean = SHORT_HIT_STUN_ENABLED): number {
+  const t = Math.max(MIN_HIT_STUN_TICKS, base - JUGGLE_STUN_STEP * juggle);
+  return enabled ? Math.max(MIN_HIT_STUN_TICKS, Math.floor((t * SHORT_HIT_STUN_PM) / 1000)) : t;
+}
+
+/** Stun ticks a super hit applies: unchanged, or (parked lever 7, `enabled`) scaled by SHORT_SUPER_STUN_PM and floored at MIN_HIT_STUN_TICKS. Plain hits pass `sup` false. Default off. */
+export function superStunTicks(ticks: number, sup: boolean, enabled: boolean = SHORT_SUPER_STUN_ENABLED): number {
+  return enabled && sup ? Math.max(MIN_HIT_STUN_TICKS, Math.floor((ticks * SHORT_SUPER_STUN_PM) / 1000)) : ticks;
+}
+
 /** Ends the victim's combo early: no stun, a fresh juggle and stun budget, RECOVERY_INVULN_TICKS of invulnerability. */
 function recover(s: SimState, sink: EventSink, source: number, victim: number, reason: number): void {
   const e = victim * ARCADE_E;
@@ -135,7 +183,7 @@ function recover(s: SimState, sink: EventSink, source: number, victim: number, r
   s.arcade[e + ArcadeE.juggle] = 0;
   s.arcade[e + ArcadeE.comboStunTotal] = 0;
   s.arcade[e + ArcadeE.wallBounced] = 0;
-  s.arcade[e + ArcadeE.invulnUntil] = g + RECOVERY_INVULN_TICKS;
+  s.arcade[e + ArcadeE.invulnUntil] = g + recoveryInvulnTicks();
   sink.emit(source, SimEventKind.recovered, { id: victim, reason });
 }
 
@@ -170,6 +218,16 @@ export function expireStuns(world: SimWorld, sink: EventSink): void {
  * starting a fresh one, so the unbroken stun run stays within SUPER_COMBO_STUN_CAP_TICKS across the expiry seam. Either way it ends the victim's
  * dash (its DASH_RECOVERY_TICKS still follow) or charge (`chargeEnded`, reason interrupted).
  */
+/**
+ * Parked lever (ideas/done/stun-retune-snag-streak-levers-slice.md, NO-GO): when `enabled`, the ticks left on a Snag root count into
+ * a fresh stun chain's budget. The root's own full length (the Snag hit just set it) is not counted, so the Snag hit keeps its stun.
+ * Off: returns 0 (SIM_VERSION 149 behaviour).
+ */
+export function rootStunSeed(rootLeft: number, rootFull: number, enabled: boolean): number {
+  if (!enabled || rootLeft <= 0 || rootLeft >= rootFull) return 0;
+  return Math.min(rootLeft, COMBO_STUN_CAP_TICKS);
+}
+
 export function applyStun(world: SimWorld, sink: EventSink, source: number, victim: number, base: number, sup = false): void {
   const s = world.state;
   const a = s.arcade;
@@ -179,11 +237,14 @@ export function applyStun(world: SimWorld, sink: EventSink, source: number, vict
   if ((a[e + ArcadeE.chargeUntil] ?? 0) > g) endCharge(s, sink, victim, ChargeEnd.interrupted);
   const until = a[e + ArcadeE.stunUntil] ?? 0;
   // A super whose own hit just recovered the victim (this tick) must not restart a chain with its root (SIM_VERSION 119).
-  if (sup && (a[e + ArcadeE.invulnUntil] ?? 0) === g + RECOVERY_INVULN_TICKS) return;
+  if (sup && (a[e + ArcadeE.invulnUntil] ?? 0) === g + recoveryInvulnTicks()) return;
   if (until <= g) {
     const prev = a[e + ArcadeE.comboStunTotal] ?? 0;
     a[e + ArcadeE.juggle] = 0;
-    a[e + ArcadeE.comboStunTotal] = sup && inImmuneWindow(until, g) ? Math.abs(prev) : 0;
+    const size = sizeOfDef(s.defId[victim] ?? 0);
+    const rootFull = size === SIZE_ONE ? SNAG_ROOT_TICKS : Math.floor((SNAG_ROOT_TICKS * sizeRootPm(size)) / 1000);
+    const seed = rootStunSeed((a[e + ArcadeE.rootUntil] ?? 0) - g, rootFull, SNAG_ROOT_COUNTS_IN_STUN_BUDGET);
+    a[e + ArcadeE.comboStunTotal] = sup && inImmuneWindow(until, g) ? Math.abs(prev) : seed;
     a[e + ArcadeE.wallBounced] = 0;
   } else if (!sup && (a[e + ArcadeE.juggle] ?? 0) >= JUGGLE_LIMIT) {
     recover(s, sink, source, victim, RecoveredReason.juggleCap);
@@ -192,7 +253,7 @@ export function applyStun(world: SimWorld, sink: EventSink, source: number, vict
     // A super's hits count juggle only up to the limit (the next plain hit recovers either way), so it never exceeds JUGGLE_LIMIT.
     a[e + ArcadeE.juggle] = Math.min(JUGGLE_LIMIT, (a[e + ArcadeE.juggle] ?? 0) + 1);
   }
-  const ticks = Math.max(MIN_HIT_STUN_TICKS, base - JUGGLE_STUN_STEP * (a[e + ArcadeE.juggle] ?? 0));
+  const ticks = superStunTicks(hitStunTicks(base, a[e + ArcadeE.juggle] ?? 0), sup);
   const added = g + ticks - Math.max(until, g);
   if (added <= 0) return;
   const prior = a[e + ArcadeE.comboStunTotal] ?? 0;

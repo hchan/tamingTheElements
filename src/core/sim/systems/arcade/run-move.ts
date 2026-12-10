@@ -1,4 +1,4 @@
-import { DASH_RECOVERY_TICKS, RUN_CONTACT_GAP_PX, RUN_COOLDOWN_TICKS, RUN_EDGE_PX, RunEnd } from '../../../data/arcade';
+import { RUN_CONTACT_GAP_PX, RUN_COOLDOWN_TICKS, RUN_EDGE_PX, RunEnd } from '../../../data/arcade';
 import { dir8FromSigns } from '../../../math/dir8';
 import { inFight, isArcade, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
@@ -7,7 +7,7 @@ import type { SimWorld } from '../../world';
 import { ccHeld } from './cc-state';
 import { RANGED } from './meter';
 import { isRooted } from './snag';
-import { inSuper, isStunned } from './stun';
+import { dashRecoveryTicks, inSuper, isStunned } from './stun';
 
 /**
  * Run Away / Run Towards (FUN-DESIGN 2.29), the leaf half: reads and ends a run, and picks its direction. It never imports
@@ -42,7 +42,7 @@ function interrupted(s: SimState, id: number): boolean {
   const g = now(s);
   const dash = s.arcade[e + ArcadeE.dashUntil] ?? 0;
   return !inFight(s) || ((s.flags[id] ?? 0) & (EntityFlag.alive | EntityFlag.dead)) !== EntityFlag.alive ||
-    isStunned(s, id) || ccHeld(s, id) || inSuper(s, id) || (dash > 0 && g < dash + DASH_RECOVERY_TICKS) ||
+    isStunned(s, id) || ccHeld(s, id) || inSuper(s, id) || (dash > 0 && g < dash + dashRecoveryTicks(s, id)) ||
     (s.arcade[e + ArcadeE.chargeUntil] ?? 0) > g || isRooted(s, id);
 }
 

@@ -52,7 +52,7 @@ describe('mountStageMusic', () => {
   it('registers a cleanup that disposes the music; later ticks do nothing', () => {
     const cleanups: (() => void)[] = [];
     const music = mountStageMusic(arenaAudio(), view('fire'), cleanups);
-    expect(music).toBeDefined();
+    expect(music).toHaveProperty('tick');
     expect(cleanups).toHaveLength(1);
     cleanups[0]?.();
     expect(() => {

@@ -20,9 +20,11 @@ import { isSilenced } from './arcade/cc-state';
 import { canAct, isInvulnerable } from './arcade/stun';
 import { releaseCount, slotAbility } from './ability-info';
 import { snagHit } from './arcade/snag';
+import { devilMeleeHit } from './arcade/trap-devil';
 import { cooldownTicksFor } from '../arcade-numbers';
 import { castDir } from './arcade/aim';
 import { setLunge } from './arcade/knockback';
+import { abortSwings } from './arcade/cast-abort';
 
 /** Every ability def in a stable order; an ability's defId is its index here (A then B, append-only: new abilities go at the end; every index < MAX_ABILITY_DEFS). */
 export const ABILITY_DEFS: readonly (AbilityDef | AbilityDefB)[] = ALL_ABILITIES;
@@ -78,6 +80,18 @@ export function directionalBox(dir: number, cx: number, cy: number, cw: number, 
   if (dir === SOUTH) return { x: cx + (cw - h) / 2, y: cy + ch, w: h, h: w }; // rotated 90 deg
   if (dir === NORTH) return { x: cx + (cw - h) / 2, y: cy - w, w: h, h: w }; // rotated 270 deg
   return { x: cx + cw, y: cy + (ch - h) / 2, w, h }; // east, and legacy's null default
+}
+
+/**
+ * Box of a `fromCentre` melee: starts at the caster's centre line and runs `w` past the far edge, so a foe overlapping
+ * the caster's body is still inside it. Diagonals (Arcade 8-way aim) fall back to `directionalBox`.
+ */
+export function centreBox(dir: number, cx: number, cy: number, cw: number, ch: number, w: number, h: number): Aabb {
+  if ((dir & 1) === 1) return directionalBox(dir, cx, cy, cw, ch, w, h);
+  if (dir === WEST) return { x: cx - w, y: cy + (ch - h) / 2, w: w + cw / 2, h };
+  if (dir === SOUTH) return { x: cx + (cw - h) / 2, y: cy + ch / 2, w: h, h: ch / 2 + w };
+  if (dir === NORTH) return { x: cx + (cw - h) / 2, y: cy - w, w: h, h: w + ch / 2 };
+  return { x: cx + cw / 2, y: cy + (ch - h) / 2, w: cw / 2 + w, h };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -232,6 +246,7 @@ function updateMelee(world: SimWorld, sink: EventSink, id: number, tick: number)
     s.x[id] = b.x;
     s.y[id] = b.y;
   }
+  if (isArcade(s)) devilMeleeHit(s, sink, id);
   const victim = controlledId(world, 1 - (s.team[id] ?? 0));
   if (victim < 0) return;
   const box: Aabb = { x: s.x[victim] ?? 0, y: s.y[victim] ?? 0, w: s.w[victim] ?? 0, h: s.h[victim] ?? 0 };
@@ -285,7 +300,7 @@ export function castMelee(world: SimWorld, sink: EventSink, team: number, slot: 
   const box =
     defId === GROUND_SHOCK || defId === HURRICANE || (def as AbilityDefB).centred === true
       ? { x: cx - (w - cw) / 2, y: cy - (h - ch) / 2, w, h }
-      : directionalBox(aim, cx, cy, cw, ch, w, h);
+      : (def as AbilityDefB).fromCentre === true ? centreBox(aim, cx, cy, cw, ch, w, h) : directionalBox(aim, cx, cy, cw, ch, w, h);
   s.kind[id] = EntityKind.melee;
   s.defId[id] = defId;
   s.team[id] = team;
@@ -312,6 +327,7 @@ export function castMelee(world: SimWorld, sink: EventSink, team: number, slot: 
 export function meleeSystem(world: SimWorld, cmds: readonly [Command, Command], sink: EventSink): void {
   const s = world.state;
   const tick = now(s);
+  for (let team = 0; team < TEAM_COUNT; team++) abortSwings(world, team, cmds[team] ?? 0);
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (isDead(world, id)) continue;
     const kind = s.kind[id];

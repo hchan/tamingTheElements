@@ -20,7 +20,7 @@ export function shimmerAlpha(tick: number, reduced: boolean): number {
 }
 
 /** Alpha of a translucent hero that is revealed (casting or hit-frozen): steady, also under reduce motion. */
-export const SHIMMER_REVEAL = 0.85;
+const SHIMMER_REVEAL = 0.85;
 
 /** Sprite alpha of a translucent hero: SHIMMER_REVEAL while `revealed`, else the shimmer pulse. */
 export function ghostAlpha(tick: number, reduced: boolean, revealed: boolean): number {

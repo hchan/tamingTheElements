@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readMainCss } from './css-source';
 
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const css = readMainCss();
 const rule = /body:has\(\.mainMenuList\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
 

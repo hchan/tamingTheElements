@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { GEM_ELEMENTS, type GemElement } from './gem-shapes';
+import { ELEMENT_DEBRIS, GEM_ELEMENTS, type GemElement } from './gem-shapes';
 import { BURST_LIFE, BURST_SPECS, BURST_STILL_ALPHA, burstCount, gemBurst, shardOutline } from './gem-burst';
 
 const PICKUP: Record<GemElement, number> = { fire: 10, water: 8, air: 7, earth: 12 };
 const FIZZLE: Record<GemElement, number> = { fire: 5, water: 6, air: 4, earth: 7 };
-const SHAPES: Record<GemElement, string> = { fire: 'air,fire', water: 'water', air: 'air,earth', earth: 'earth,fire,water' };
+const SHAPES: Record<GemElement, string> = { fire: 'grit,shard', water: 'drop', air: 'shard,wisp', earth: 'drop,grit,shard' };
 
 describe('gem burst geometry', () => {
   it.each(GEM_ELEMENTS)('pins the counts for %s', (e) => {
@@ -14,13 +14,13 @@ describe('gem burst geometry', () => {
     expect(gemBurst(e, 'fizzle', 0, 0, 0, 1, false)).toHaveLength(FIZZLE[e]);
   });
 
-  it('uses a different shape set per element, starting with its own gem shape', () => {
+  it('uses a different shape set per element, debris only', () => {
     const sets = GEM_ELEMENTS.map((e) => [...BURST_SPECS[e].shapes].sort().join(','));
     expect(new Set(sets).size).toBe(4);
     for (const e of GEM_ELEMENTS) {
       expect([...BURST_SPECS[e].shapes].sort().join(',')).toBe(SHAPES[e]);
-      expect(BURST_SPECS[e].shapes[0]).toBe(e);
-      expect(gemBurst(e, 'pickup', 0, 0, 5, 1, false)[0]?.shape).toBe(e);
+      expect(BURST_SPECS[e].shapes[0]).toBe(ELEMENT_DEBRIS[e][0]);
+      expect(gemBurst(e, 'pickup', 0, 0, 5, 1, false)[0]?.shape).toBe(ELEMENT_DEBRIS[e][0]);
     }
   });
 
@@ -48,6 +48,6 @@ describe('gem burst geometry', () => {
 
   it('gives a closed outline per shard', () => {
     const s = gemBurst('water', 'pickup', 0, 0, 4, 1, false)[0];
-    expect(s && shardOutline(s)).toHaveLength(8);
+    expect(s && shardOutline(s)).toHaveLength(7);
   });
 });

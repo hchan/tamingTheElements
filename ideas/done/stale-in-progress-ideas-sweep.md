@@ -9,7 +9,7 @@ sim: no | size: small | blocked-by: none
 
 These `ideas/in-progress/` files have had no commits for 19 to 20 hours (measured 2026-11-29). Review each: move back to `ideas/brainstorm/` (`git mv`, `status: idea`) if no agent holds it, or close to `done/` if shipped.
 
-- [archon-board-ai](../brainstorm/archon-board-ai.md)
+- [archon-board-ai](../done/archon-board-ai.md)
 - [cc-animations-dot-hot-overlays](../done/cc-animations-dot-hot-overlays.md)
 - [crowd-control-animations](../done/crowd-control-animations.md)
 - [lavax-morblass-and-team-findings](../done/lavax-morblass-and-team-findings.md)

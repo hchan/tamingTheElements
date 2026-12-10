@@ -12,14 +12,14 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [art-consistency-batches](../done/art-consistency-batches.md)
 - [effect-batches-plan](../done/effect-batches-plan.md)
 - [effect-sprite-style-pass](../done/effect-sprite-style-pass.md)
-- [hero-rigs](../brainstorm/hero-rigs.md)
+- [hero-rigs](../done/hero-rigs.md)
 - [rig-gen-shared-palette](../done/rig-gen-shared-palette.md)
 - [phaser4-effects](../done/phaser4-effects.md)
 - [free-sprite-research](../done/free-sprite-research.md)
-- [sf-stage-backgrounds-crowds](../brainstorm/sf-stage-backgrounds-crowds.md)
+- [sf-stage-backgrounds-crowds](../done/sf-stage-backgrounds-crowds.md)
 - [stage-selection-hazards](../done/stage-selection-hazards.md)
 - [curomo-ability-visibility](../done/curomo-ability-visibility.md)
-- [audio-and-music](../brainstorm/audio-and-music.md)
+- [audio-and-music](../done/audio-and-music.md)
 
 ## Filed 2026-11-17 (round-note filing and cross-listing)
 
@@ -42,7 +42,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AP-2 Stage backgrounds and hazards
 
-- Members: [sf-stage-backgrounds-crowds](../brainstorm/sf-stage-backgrounds-crowds.md), [stage-selection-hazards](../done/stage-selection-hazards.md), [grim-arena-environments](../done/grim-arena-environments.md)
+- Members: [sf-stage-backgrounds-crowds](../done/sf-stage-backgrounds-crowds.md), [stage-selection-hazards](../done/stage-selection-hazards.md), [grim-arena-environments](../done/grim-arena-environments.md)
 - Size: M
 - Shared files: Arena.ts, src/game/fx/terrain-*, asset manifest
 - Flags: needs browser/e2e, owner art review
@@ -50,7 +50,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AP-3 Rig tooling
 
-- Members: [hero-rigs](../brainstorm/hero-rigs.md), [rig-gen-shared-palette](../done/rig-gen-shared-palette.md), [blender-rigging-pilot](../done/blender-rigging-pilot.md)
+- Members: [hero-rigs](../done/hero-rigs.md), [rig-gen-shared-palette](../done/rig-gen-shared-palette.md), [blender-rigging-pilot](../done/blender-rigging-pilot.md)
 - Size: M
 - Shared files: tools/rig-assist/*, tools/assets/*
 - Flags: PC-offloadable; tooling only, no manifest change until output is approved

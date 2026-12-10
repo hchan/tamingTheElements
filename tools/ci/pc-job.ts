@@ -64,7 +64,7 @@ pkill -f -- 'sleep [12][0-9]{5,6}; :$' 2>/dev/null
 pkill -f -- '^sleep [12][0-9]{5,6}$' 2>/dev/null
 :`;
 
-export const GATE_COMMAND = 'env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm gate:commit --keep-going';
+export const GATE_COMMAND = 'env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm gate:commit --keep-going --full';
 
 /** The cheap gate:fast job; same env as GATE_COMMAND. */
 export const GATE_FAST_COMMAND = 'env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm gate:fast';
@@ -187,14 +187,15 @@ echo started
 
 /**
  * Sort only the spec-file positionals of the args after `--`; `--opt value` pairs and `--opt=value` stay in order. A token is positional when it
- * does not start with `-` and does not follow an option without `=` (that is its value). Positionals fill their own slots, sorted.
+ * does not start with `-` and does not follow an option without `=` (that is its value, unless it ends in `.spec.ts`: then the flag is boolean). Positionals fill their own slots, sorted.
  */
 export function sortSpecArgs(args: readonly string[]): string[] {
   const slots: number[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i] as string;
     if (a.startsWith('-')) {
-      if (!a.includes('=') && i + 1 < args.length && !(args[i + 1] as string).startsWith('-')) i++; // its value
+      const next = args[i + 1];
+      if (!a.includes('=') && next !== undefined && !next.startsWith('-') && !next.endsWith('.spec.ts')) i++; // its value
     } else slots.push(i);
   }
   const specs = slots.map((i) => args[i] as string).sort();

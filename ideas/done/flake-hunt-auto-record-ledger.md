@@ -5,7 +5,7 @@ added: 2026-11-28
 
 # flake:hunt always records its result in the flake ledger
 
-Problem: `tools/ci/flake-hunt.ts` merges its run into `tools/ci/flake-ledger.json` only when the router writes a summary. The 84-minute manual flake job of 2026-11-22 produced no summary and fed nothing to the ledger (see [efficiency-2026-11-22](../brainstorm/efficiency-2026-11-22.md), section on the flake job), so the PC time was wasted.
+Problem: `tools/ci/flake-hunt.ts` merges its run into `tools/ci/flake-ledger.json` only when the router writes a summary. The 84-minute manual flake job of 2026-11-22 produced no summary and fed nothing to the ledger (see [efficiency-2026-11-22](efficiency-2026-11-22.md), section on the flake job), so the PC time was wasted.
 
 Proposed fix: `flake-hunt.ts` writes its own summary (pass table per spec, runs, budget used) into the ledger on exit, including on a failed or interrupted run, and prints the ledger path it wrote. The router's summary becomes an optional extra source.
 

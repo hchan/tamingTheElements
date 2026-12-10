@@ -1,9 +1,10 @@
+import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { EntityFlag, HAZARD_VIEW_STRIDE, type RenderView } from '@core/index';
 import { chevrons, edgeArrows, edgeChevron, rockChevrons, tideCountdown, vChevrons, type Gfx } from './hazard-marks';
 import { foeOverlapAlpha, overlapsFighter } from './hazard-foe-overlap';
 import {
-  CHIP_FOE_LIFT, CHIP_FOE_PAD, CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, GALE_WARN, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha, dustLook,
+  CHIP_FOE_LIFT, CHIP_FOE_PAD, CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, GALE_WARN, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, WARN_OUTLINE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha, dustLook,
   earthPulse, edgeCues, hazardAnnouncement, hazardLabel, hazardWarnAlpha, impactFlash, publishAvoidSlot, warnProgress, type EdgeCue, type HazardMarker, type Mut,
 } from './hazard-look';
 import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
@@ -12,12 +13,12 @@ import { HUD_AVOID_KEY, hudFrame, viewOfCamera, type HudRect } from '../hud/arca
 // Constants and pure helpers live in hazard-look.ts; re-exported so imports of this module stay unchanged.
 export { DUST_TICKS, HAZARD_WORDS } from './hazard-look';
 export {
-  CHIP_FOE_LIFT, CHIP_FOE_PAD, CHIP_MIN_SCREEN_Y, EARTH_WARN, GALE_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha,
+  CHIP_FOE_LIFT, CHIP_FOE_PAD, CHIP_MIN_SCREEN_Y, EARTH_WARN, GALE_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, WARN_OUTLINE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha,
   dustLook, earthPulse, edgeCues, hazardAnnouncement, hazardLabel, hazardWarnAlpha, impactFlash, publishAvoidSlot, warnProgress, type EdgeCue, type HazardMarker,
 };
 
 /**
- * Phaser side of the Arcade stage hazard (systems/arcade/hazard.ts; ideas/in-progress/stage-selection-hazards.md), mounted in every Arcade
+ * Phaser side of the Arcade stage hazard (systems/arcade/hazard.ts; ideas/done/stage-selection-hazards.md), mounted in every Arcade
  * match (a lazy chunk): draws `RenderArcade.hazard`. Warning: a pulsing outline with a fill that firms up toward the strike (shape and motion
  * as well as colour) plus one countdown chip; then the element's look (lava column, fallen rock, tide or gust chevrons). Reduced motion holds
  * the pulse steady and stops the chevrons. One Graphics pair, one `postupdate` listener, removed with the scene.
@@ -81,9 +82,10 @@ function drawWarning(arena: Phaser.Scene, g: Gfx, glow: Gfx, p: HazardDraw, warn
   const light = HAZARD_LIGHTS[kind] ?? col;
   g.fillStyle(lane ? 0x0a0e14 : col, lane ? 0.14 * alpha : 0.12 * alpha).fillRect(x, y, w, h);
   if (lane) g.fillStyle(col, (gale ? GALE_WARN.fillAlpha : 0.3) * alpha).fillRect(x, y, w, h);
-  g.lineStyle(6, 0x0a0806, (gale ? 0.25 : 0.5) * alpha).strokeRect(x, y, w, h);
+  const [underW, underA, lineW, lineA] = WARN_OUTLINE[kind] ?? WARN_OUTLINE[1] ?? [6, 0.5, 3, 1];
+  g.lineStyle(underW, 0x0a0806, underA * alpha).strokeRect(x, y, w, h);
   // qa-r33: the gale's near-white outline and edge bars are the full-width rails that cut across fighters, so they fade to the chevron alpha.
-  g.lineStyle(gale ? GALE_WARN.edgeWidth : 3, lane ? light : col, (gale ? GALE_WARN.edgeAlpha : 1) * alpha).strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  g.lineStyle(lineW, lane ? light : col, lineA * alpha).strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
   if (lane) {
     // Tide and gust (r20): bright edge bars, big edge arrows and the chevrons, all steady under reduced motion.
     g.fillStyle(light, (gale ? 0.2 : 0.6) * alpha).fillRect(x, y, w, gale ? 2 : 5).fillRect(x, y + h - (gale ? 2 : 5), w, gale ? 2 : 5);
@@ -210,6 +212,7 @@ function drawDust(g: Gfx, glow: Gfx, p: HazardDraw, dust: NonNullable<ReturnType
 export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean): void {
   let parts: { g: Gfx; glow: Gfx } | undefined;
   let markers: HazardMarker[] = [];
+  let chipProbe: HazardMarker['chip'];
   let warnTotal = 1;
   let announcedKind = 0;
   let strikeTick = -1000;
@@ -239,11 +242,11 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
   const chip = (label: string, x: number, y: number, w: number, alpha: number): void => {
     if (label === '' && !text) return;
     text ??= arena.add
-      .text(0, 0, '', { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '26px', fontStyle: 'bold', color: '#f4ead2', stroke: '#0a0806', strokeThickness: 5, backgroundColor: '#0a0806c0', padding: { x: 10, y: 4 }, resolution: resolutionOf(arena) })
+      .text(0, 0, '', { fontFamily: SERIF_FONT, fontSize: '26px', fontStyle: 'bold', color: '#f4ead2', stroke: '#0a0806', strokeThickness: 5, backgroundColor: '#0a0806c0', padding: { x: 10, y: 4 }, resolution: resolutionOf(arena) })
       .setOrigin(0.5, 0.5)
       .setDepth(CHIP_DEPTH);
     text.setVisible(label !== '');
-    if (label === '') { avoid(undefined); return; }
+    if (label === '') { chipProbe = undefined; avoid(undefined); return; }
     const v = arena.cameras.main.worldView;
     text.setText(label).setAlpha(Math.max(0.85, alpha));
     const cx = Math.min(v.x + v.width - text.width / 2 - 8, Math.max(v.x + text.width / 2 + 8, x + w / 2));
@@ -255,6 +258,7 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     const cyFree = chipClearY(cx, cy, text.displayWidth, text.displayHeight, boxes, v.y + CHIP_MIN_SCREEN_Y / zoom, v.y + v.height - 24);
     const cxFree = chipClearX(cx, cyFree, text.displayWidth, text.displayHeight, boxes, v.x + text.width / 2 + 8, v.x + v.width - text.width / 2 - 8);
     text.setPosition(cxFree, cyFree);
+    chipProbe = { rect: { x: cxFree - text.displayWidth / 2, y: cyFree - text.displayHeight / 2, w: text.displayWidth, h: text.displayHeight }, foes: boxes };
     avoid(chipAvoidRect(cxFree, cyFree, text.displayWidth, text.displayHeight, viewOfCamera(arena.cameras.main, avoidFrom), hudFrame(viewWidth(arena), avoidTo, viewHeight(arena)), avoidRect));
   };
 
@@ -302,7 +306,7 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     if (kind === 3 && warnLeft <= 0 && tick === strikeTick && !reduced) arena.cameras.main.shake(140, 0.004);
     // The rockfall chip rides the stage-edge band like TIDE and GUST (the clamp), so it never covers the ground marks.
     chip(warnLeft > 0 ? hazardLabel(kind, warnLeft) : '', x, kind === 3 ? -1e6 : y, w, alpha);
-    markers.push({ kind, phase: warnLeft > 0 ? 'warn' : 'active', x, y, w, h, dir, alpha, chevrons: drawn, label: warnLeft > 0 ? hazardLabel(kind, warnLeft) : '' });
+    markers.push({ kind, phase: warnLeft > 0 ? 'warn' : 'active', x, y, w, h, dir, alpha, chevrons: drawn, label: warnLeft > 0 ? hazardLabel(kind, warnLeft) : '', chip: chipProbe });
   };
 
   const off = (): void => {

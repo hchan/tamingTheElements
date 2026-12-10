@@ -145,7 +145,7 @@ melee-class walking in `arcade/meter.ts`, spent by the cast, reset each round; t
 Stage terrain (`arcade/terrain.ts` queries, `arcade/terrain-layout.ts` layout and per-tick pass, FUN-DESIGN 2.15): a round start
 and a weather swap draw 3 to 5 point-symmetric element patches into the world block; the `input` slot's terrain pass lands a
 swap after its 30-tick telegraph, emits `patchEntered`/`patchLeft` and runs the water heal; `movement.ts` clamps non-earth
-heroes at rocks (`rockStop`) and applies the air speed, `projectile.ts` removes shots at rocks (`shotBlocked`), and
+heroes at rocks (`rockStop`) and applies the air speed, `projectile.ts` removes shots at rocks (`shotBlocked`), `trap.ts` skips a Fire Bomb hit with a rock between blast and foe (`blastCover`, emits `blastBlocked` 86), and
 `applyArcadeHit` applies the fire patch with the capped total (`capDamage`).
 Stage hazards (`arcade/hazard.ts`, end of the `traps` slot; ideas/done/stage-selection-hazards.md): one telegraphed
 hazard per stage, a 1 s warning (`hazardWarn`) then the strike (`hazardStrike`, `hazardHit` per fighter hit): fire a lava
@@ -166,7 +166,7 @@ characters 1% of max HP every 10 game ticks up to the rest cap (the red life), a
 | 1 | input (`systems/arcade/input.ts`) | Arcade only (returns at once in Classic): press edges for the input buffer on every tick; stun and combo expiry (`recovered`, `comboEnded`), dash starts (`dashed`), guard meter regeneration and parry windows, weather expiry and casts (`weatherEnded`, `weatherChanged`) on unfrozen ticks |
 | 2 | swap (`systems/swap.ts`) | implemented; Arcade: the tag and its entrance (`systems/arcade/tag.ts`, `tagIn`) |
 | 3 | movement (`systems/movement.ts`) | implemented |
-| 4 | traps (`systems/arcade/trap.ts`) | Arcade only (returns at once in Classic): plant, fuse, overlap and timeout (`trapPlaced`, `trapArmed`, `trapTriggered`); stage hazards (`arcade/hazard.ts`) run at its end |
+| 4 | traps (`systems/arcade/trap.ts`) | Arcade only (returns at once in Classic): plant, fuse, overlap and timeout (`trapPlaced`, `trapArmed`, `trapTriggered`; with `withSummons` a fire hero plants the Ember Moth, kind 5, which chases the foe and bursts, dark); stage hazards (`arcade/hazard.ts`) and, with `withWeather` (dark), the ambient weather block `SimState.weather` (`arcade/ambient-weather-step.ts`, rewritten each tick from stage, match seed and game tick; length 0 when off, so no hash change; no gameplay effect unless `WEATHER_EFFECTS_ENABLED`, default off: rain trims burning in `arcade/over-time.ts`, wind drifts projectiles one pixel every 5 ticks in `arcade/ambient-weather-step.ts`) run at its end |
 | 5 | abilities (`systems/abilities.ts`) | implemented: primary and secondary self-casts from the (buffered) command |
 | 6 | melee (`systems/melee.ts`) | implemented |
 | 7 | projectiles (`systems/projectile.ts`) | implemented |
@@ -178,7 +178,7 @@ characters 1% of max HP every 10 game ticks up to the rest cap (the red life), a
 | 13 | debuffs (`systems/debuffs.ts`) | implemented |
 | 14 | cc (`systems/arcade/cc.ts`) | Arcade only (returns at once in Classic): crowd-control timers, diminishing returns, daze, ice shatter and wake invulnerability |
 | 15 | wound (`systems/arcade/wound.ts`) | Arcade only (returns at once in Classic): wound pulses every `WOUND_PULSE_TICKS` |
-| 16 | overTime (`systems/arcade/over-time.ts`) | Arcade only, flag `withOverTime`: burning and venom damage over time, mending heal over time |
+| 16 | overTime (`systems/arcade/over-time.ts`) | Arcade only, flag `withOverTime`: burning, venom, bleed and static (air shock; riders dark behind `BLEED_ENABLED` / `STATIC_ENABLED`; mending rider of steal-health behind `HOT_ENABLED`, heals its attacker, or its more hurt tag partner behind `HOT_PARTNER_ENABLED`) damage over time, mending heal over time |
 | 17 | status (`systems/status.ts`, timers) | implemented |
 | 18 | rest (`systems/rest.ts`, benched healing) | implemented; Arcade: 1% every 10 game ticks, benched only |
 | 19 | cleanup (`systems/arcade/round.ts`) | Arcade only (returns at once in Classic): `arcadeRound`, round phases, timer, KO, best of 3, reset between rounds (`roundStarted`, `fight`, `ko`, `timeOver`, `roundEnded`) |
@@ -207,8 +207,8 @@ with a per-tick `seq`. The id of an event is `(tick, sourceId, kind, seq)`; it i
 a pure function of the tick and are never stored in state ([ADR 0009](adr/0009-events-carry-stable-ids.md)). Kinds today:
 `moved, blocked, damage, died, swapped, captured, captureFailed, matchEnded` (Classic, kinds 1..30), plus the Arcade-only
 `hitStop` (40), `hitConfirmed` (41), `comboEnded` (42), `meterLevel` (49), `superStarted` (50), `superEnded` (51) and
-`roundStarted` (53), `fight` (54), `ko` (55), `timeOver` (56), `roundEnded` (57), `recovered` (58) and the kinds 43..48, 52 and 59..85
-(guard/parry/dash/clash, `tagIn`, weather, terrain, patches, charge, `snag`, traps, elemental casts, hazards, crowd control, damage over time, runs; the full table is `src/core/sim/events.ts`)
+`roundStarted` (53), `fight` (54), `ko` (55), `timeOver` (56), `roundEnded` (57), `recovered` (58) and the kinds 43..48, 52 and 59..89
+(guard/parry/dash/clash, `tagIn`, weather, terrain, patches, charge, `snag`, traps, elemental casts, hazards, crowd control, damage over time, runs, gems, the dark Apocalypse, the dark air-patch `projectileDiverted` 89; the full table is `src/core/sim/events.ts`)
 ([FUN-DESIGN.md](FUN-DESIGN.md) section 2.1). Consumers (`src/game/fx/event-fx.ts`,
 `src/game/audio/audio-manager.ts`) dedupe by this id, so rewinding or re-stepping never doubles an effect. In Arcade,
 `EventFx` drives hit feedback from `hitConfirmed` (flash, sparks by strength, damage number) and the `hitStop` after it
@@ -416,7 +416,7 @@ the imports and put a new rule in its area's partial):
 - **Arcade arena width and the pan camera (WP 38).** The Arcade playfield (`arcadePlayfield()`) is 1920 wide, Classic's
   stays 1280. The logical canvas stays 1280x720; the Arena's main camera is driven each frame by `mountArenaPan`
   (`src/game/fx/arena-pan.ts`) from the pure `cameraTarget` (`arena-camera.ts`): centre on the fighters' midpoint, zoom out
-  to a floor of 0.8 to keep both inside a 160 px margin, clamp to the world. It reads the render view and writes only
+  to a floor of 1280/1920 (about 0.67, the whole 1920 px Arcade world) to keep both inside a 160 px margin, clamp to the world. It reads the render view and writes only
   `cameras.main`, so it adds no sim state, no hash input and no netcode work. The `Hud` scene is its own camera and does
   not pan; the super cinematic composes through `applyCamera`/`viewBox`. `__TTE__.arena.camera()` exposes the framing to e2e.
 - **Wide view (QA r19).** `mountArenaPan` also calls `enableWideView`: the game width follows the `#game` box's aspect

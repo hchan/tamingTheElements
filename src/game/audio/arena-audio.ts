@@ -1,8 +1,9 @@
 import manifest from '../assets/manifest.generated.json';
 import { readVolumes } from '../platform/volume-setting';
 import { AudioManager, type AudioContextLike } from './audio-manager';
+import { SFX_MUTE_KEY } from './mute-key';
 
-export const MUTE_STORAGE_KEY = 'Taming the Elements.muted';
+export const MUTE_STORAGE_KEY = SFX_MUTE_KEY;
 
 export interface GestureTarget {
   addEventListener(type: string, listener: () => void, options?: { capture?: boolean }): void;
@@ -20,10 +21,18 @@ const GESTURES = ['pointerdown', 'keydown', 'touchstart'] as const;
  * Unlocks audio on the first user gesture (browsers keep a new AudioContext suspended until then), then
  * stops listening. Returns a disposer that removes any listener still registered.
  */
-export function unlockOnFirstGesture(audio: Pick<AudioManager, 'unlock'>, target: GestureTarget): () => void {
+export function unlockOnFirstGesture(audio: Pick<AudioManager, 'unlock' | 'isUnlocked'>, target: GestureTarget): () => void {
   const done = (): void => {
-    audio.unlock();
-    dispose();
+    let result: Promise<void> | void;
+    try {
+      result = audio.unlock();
+    } catch {
+      return;
+    }
+    // A failed resume resets isUnlocked, so keep listening and let the next gesture retry.
+    void Promise.resolve(result).then(() => {
+      if (audio.isUnlocked) dispose();
+    });
   };
   let disposed = false;
   const dispose = (): void => {
@@ -84,5 +93,11 @@ export function createArenaAudio(deps: ArenaAudioDeps): ArenaAudio | undefined {
   audio.setBusVolume('music', vol.music);
   audio.setBusVolume('sfx', vol.sfx);
   const off = unlockOnFirstGesture(audio, deps.gestures);
-  return { audio, dispose: off };
+  return {
+    audio,
+    dispose: () => {
+      off();
+      audio.dispose();
+    },
+  };
 }

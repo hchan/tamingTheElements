@@ -19,15 +19,23 @@ export const StatusId = {
   /**
    * Crowd control (flag withCrowdControl, SIM_VERSION 70, systems/arcade/cc.ts). Ids 10+ never carry a speed delta:
    * the status system restores speed only for ids up to superSlow. 14 and 15 are hidden (not HUD words).
-   * 16-17 are roster statuses, 18-20 over-time, 21+ reserved.
+   * 16-17 are roster statuses, 18-22 over-time, 23+ reserved.
    */
   dazed: 10, iced: 11, downed: 12, silenced: 13, ccWard: 14, kindled: 15,
   /** Roster batch 2 (SIM_VERSION 73): Brazgor's molten-hide, rock-armour style armour plus thorns on melee attackers. */
   thorns: 16,
   /** Roster batch 3 (SIM_VERSION 74): a damage-over-time wound (Vortigal's talon-rake, Umbrel's spore-burst); see systems/arcade/wound.ts. */
   wound: 17,
-  /** Over-time (flag withOverTime, SIM_VERSION 75, systems/arcade/over-time.ts): burning and venom are DoTs, mending a HoT. 21 is reserved. */
+  /** Over-time (flag withOverTime, SIM_VERSION 75, systems/arcade/over-time.ts): burning and venom are DoTs, mending a HoT. */
   burning: 18, venom: 19, mending: 20,
+  /** Bleed (earth DoT, flag withOverTime plus BLEED_ENABLED, dark by default; over-time.ts). 22+ reserved. */
+  bleed: 21,
+  /** Static (air shock DoT, flag withOverTime plus STATIC_ENABLED, dark by default; over-time.ts). 23+ reserved. */
+  static: 22,
+  /** Blinded (CC, flag withCrowdControl, dark: no hero applies it; systems/arcade/cc.ts). A single aimed shot flies CC_BLIND_DIR_OFFSET Dir8 steps off. */
+  blinded: 23,
+  /** Frozen (CC, flag withCrowdControl, dark: no hero applies it; systems/arcade/cc.ts). Hard CC: held until it expires, Cleanse, or the next landed hit breaks it for bonus damage. 25+ reserved. */
+  frozen: 24,
 } as const;
 export type StatusIdValue = (typeof StatusId)[keyof typeof StatusId];
 

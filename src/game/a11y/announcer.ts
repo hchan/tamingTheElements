@@ -1,5 +1,9 @@
 import { SimEventKind, TrapReason, type SimEvent } from '@core/index';
+import { TICKS_PER_SEC } from '../hud/stun-secs';
+import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
+import { GEM_POWERUPS } from '../app/gem-powerups';
+import { gemTakenView } from '../hud/gem-taken-view';
 
 /** A line for the screen-reader live region. `important` lines bypass throttling and are assertive. */
 export interface Announcement {
@@ -66,6 +70,11 @@ export function announcementsFor(
         if (a) out.push(a);
         break;
       }
+      case SimEventKind.gemTaken: {
+        const a = gemAnnouncement(e);
+        if (a) out.push(a);
+        break;
+      }
       case SimEventKind.elementalCast: {
         const a = elementalAnnouncement(e);
         if (a) out.push(a);
@@ -74,7 +83,7 @@ export function announcementsFor(
       case SimEventKind.cleanse: {
         const cleared = e['cleared'] ?? 0;
         const mine = (e['team'] ?? 0) === 0;
-        const what = `${String(cleared)} ${cleared === 1 ? 'debuff' : 'debuffs'}`;
+        const what = plural(cleared, 'debuff');
         const text = mine
           ? cleared > 0 ? `You cleansed ${what}.` : 'You cleansed, nothing was on you.'
           : cleared > 0 ? `Enemy cleansed ${what}.` : 'Enemy cleansed, nothing was on them.';
@@ -89,8 +98,8 @@ export function announcementsFor(
 }
 
 /**
- * Word-only trap lines (polite, never important). Your own traps: placed, armed, triggered, expired, doused; the foe's: placed,
- * triggered and doused, not armed or expired (chatter). Keys carry the side, the trap kind and the step (two kinds never silence each other), so the Announcer's repeat window
+ * Word-only trap lines (polite, never important). Your own traps: placed, armed, triggered, expired, doused, broken; the foe's: placed,
+ * triggered, doused and broken, not armed or expired (chatter). Keys carry the side, the trap kind and the step (two kinds never silence each other), so the Announcer's repeat window
  * (6 s per key) and 3-line queue keep a trap spam quiet.
  */
 function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number): Announcement | undefined {
@@ -104,6 +113,7 @@ function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number): Anno
   if (e.kind === SimEventKind.trapArmed) return mine ? { key: `${side}Armed`, text: `Your ${name} is armed.`, important: false, low: true } : undefined;
   const reason = e['reason'] ?? TrapReason.overlap;
   if (reason === TrapReason.doused) return { key: `${side}Doused`, text: `${who} ${name} doused.`, important: false, low: true };
+  if (reason === TrapReason.broken) return { key: `${side}Broken`, text: `${who} ${name} broken.`, important: false, low: true };
   if (reason === TrapReason.timeout) return mine ? { key: `${side}Expired`, text: `Your ${name} expired.`, important: false, low: true } : undefined;
   return { key: `${side}Triggered`, text: `${who} ${name} triggered.`, important: false, low: true };
 }
@@ -117,6 +127,18 @@ const ELEMENTAL_LINES: readonly (readonly [string, string])[] = [
   ['Gale', 'speed up'],
 ];
 
+/** "Your Fire gem: Homing shot." / "Enemy Earth gem fizzled." Polite; words carry the element and the power-up, never colour alone. */
+function gemAnnouncement(e: SimEvent): Announcement | undefined {
+  const v = gemTakenView(e);
+  if (!v) return undefined;
+  const mine = v.team === 0;
+  const label = `${v.element.slice(0, 1).toUpperCase()}${v.element.slice(1)} gem`;
+  const power = GEM_POWERUPS[v.element]?.find((p) => p.id === v.powerUpId)?.name;
+  const who = mine ? 'Your' : 'Enemy';
+  const text = power === undefined ? `${who} ${label} fizzled.` : `${who} ${label}: ${power}.`;
+  return { key: `gem${mine ? 'Mine' : 'Foe'}${v.element}${power === undefined ? 'Fizzle' : ''}`, text, important: false };
+}
+
 /** "Your Gale: speed up." / "Enemy Cleanse: 2 debuffs cleared." Polite; the key carries the side and the element. */
 function elementalAnnouncement(e: SimEvent): Announcement | undefined {
   const kind = e['element'] ?? 0;
@@ -124,15 +146,15 @@ function elementalAnnouncement(e: SimEvent): Announcement | undefined {
   if (!line || line[0] === '') return undefined;
   const mine = (e['team'] ?? 0) === 0;
   const cleared = e['cleared'] ?? 0;
-  const what = kind === 2 ? (cleared > 0 ? `${String(cleared)} ${cleared === 1 ? 'debuff' : 'debuffs'} cleared` : 'nothing to clear') : line[1];
+  const what = kind === 2 ? (cleared > 0 ? `${plural(cleared, 'debuff')} cleared` : 'nothing to clear') : line[1];
   return { key: `elemental${mine ? 'Mine' : 'Foe'}${String(kind)}`, text: `${mine ? 'Your' : 'Enemy'} ${line[0]}: ${what}.`, important: false };
 }
 
 /** A Tag press during the bench cooldown: "Tag ready in 3 seconds." `ticksLeft` is in 50 Hz ticks; undefined when it is ready. */
 export function tagNotReady(ticksLeft: number): Announcement | undefined {
   if (ticksLeft <= 0) return undefined;
-  const s = Math.ceil(ticksLeft / 50);
-  return { key: 'tagNotReady', text: `Tag ready in ${String(s)} ${s === 1 ? 'second' : 'seconds'}.`, important: false };
+  const s = Math.ceil(ticksLeft / TICKS_PER_SEC);
+  return { key: 'tagNotReady', text: `Tag ready in ${plural(s, 'second')}.`, important: false };
 }
 
 export const MATCH_START: Announcement = {
@@ -255,7 +277,7 @@ export interface LiveRegion {
 
 /** Visually hidden polite and assertive regions. Text is re-inserted so an identical line is read again. */
 /** How long an assertive line stays in its region before it is cleared (ms), so "Fight!" does not sit there for the whole match. */
-export const ASSERTIVE_CLEAR_MS = 4000;
+const ASSERTIVE_CLEAR_MS = 4000;
 
 export function createLiveRegion(
   doc: Document = document,

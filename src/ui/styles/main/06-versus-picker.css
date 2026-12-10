@@ -59,11 +59,6 @@
   background: #1f1f3c;
   text-align: left;
 }
-#arcadePick .vsSideTitle {
-  margin: 0 0 0.4em;
-  font-size: 1.1em;
-  color: var(--color-fg);
-}
 #arcadePick .vsSide .teamSlots {
   display: flex;
   flex-direction: column;
@@ -71,15 +66,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-#arcadePick .vsSlotItem {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-#arcadePick .vsSlotItem[hidden] {
-  display: none;
 }
 #arcadePick .rosterSlot {
   display: flex;
@@ -97,35 +83,6 @@
   border: 2px solid #888;
   border-radius: 8px;
 }
-#arcadePick .vsSlotP1.rosterActive {
-  border-color: var(--vs-p1);
-  background: #1a3c70;
-  box-shadow: 0 0 0 2px var(--vs-p1);
-}
-#arcadePick .vsSlotP2.rosterActive {
-  border-color: var(--vs-p2);
-  background: #701e4c;
-  box-shadow: 0 0 0 2px var(--vs-p2);
-}
-#arcadePick .vsBigFace {
-  width: 64px;
-  height: 64px;
-}
-#arcadePick .vsSlotText {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.2;
-}
-#arcadePick .vsSlotLabel,
-#arcadePick .vsStats {
-  font-size: 0.8em;
-  opacity: 0.9;
-}
-#arcadePick .vsSlotName {
-  font-size: 1.15em;
-  overflow-wrap: anywhere;
-}
 #arcadePick .vsAbilities {
   display: flex;
   flex-wrap: wrap;
@@ -142,43 +99,6 @@
   min-width: 0;
   overflow-wrap: break-word;
 }
-#arcadePick .vsUnpicked .vsSlotName {
-  font-weight: normal;
-  font-style: italic;
-  opacity: 0.8;
-}
-#arcadePick .vsSlotActions {
-  display: flex;
-  gap: 6px;
-}
-#arcadePick .vsSmall {
-  margin: 0;
-  min-height: 44px;
-  padding: 0.1em 0.6em;
-  font-size: 0.85em;
-}
-#arcadePick .vsStatus {
-  margin: 0.4em 0 0.2em;
-  font-size: 0.9em;
-}
-#arcadePick .vsReady {
-  width: 100%;
-  margin: 0;
-  min-height: 44px;
-}
-#arcadePick .vsReady[hidden],
-#arcadePick .vsStatus[hidden] {
-  display: none;
-}
-#arcadePick .vsReadyOn .vsReady {
-  background: var(--color-ready);
-}
-#arcadePick .rosterElement {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25em;
-  font-size: 0.85em;
-}
 /* Element backdrop (applyBackdrop sets --splash-bg and data-splash): art under a dark scrim so text stays readable; absent art = no rule. */
 #arcadePick[data-splash],
 #tourStage[data-splash] {
@@ -186,6 +106,13 @@
     linear-gradient(rgb(8 8 14 / 0.78), rgb(8 8 14 / 0.88)),
     var(--splash-bg) center / cover no-repeat;
   border-radius: 0.6em;
+}
+
+/* Hero panel backdrop (slot 'hero'): same dark scrim; .heroName is a plain h3 (no background-clip:text), so the shorthand cannot blank a heading. */
+.heroPanel[data-splash='hero'] {
+  background:
+    linear-gradient(rgb(8 8 14 / 0.8), rgb(8 8 14 / 0.9)),
+    var(--splash-bg) center / cover no-repeat;
 }
 
 /* Density (menu audit 1280x720): the narrow side panels wrap the stats line instead of cutting it ("HP 270 · S..."). */

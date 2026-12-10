@@ -59,6 +59,8 @@ export interface UsageRow extends SlotUsage {
   readonly castsPerMinute: number;
   readonly uptime: number;
   readonly hitsPerCast: number;
+  /** Damage dealt per cast (0 when the slot never cast). */
+  readonly damagePerCast: number;
   /** Share of this hero's casts that went to this slot. */
   readonly castShare: number;
   readonly verdict: Verdict;
@@ -98,7 +100,7 @@ export function judge(rows: readonly SlotUsage[]): UsageRow[] {
     const verdict: Verdict =
       castsPerMinute < DEAD_PER_MIN ? 'dead' : castsPerMinute < RARE_PER_MIN ? 'rare' : rows.length > 1 && castShare > OVERUSED_SHARE ? 'overused' : 'ok';
     return {
-      ...r, castsPerMinute, uptime: r.ticks === 0 ? 0 : r.activeTicks / r.ticks, hitsPerCast: r.casts === 0 ? 0 : r.hits / r.casts, castShare, verdict,
+      ...r, castsPerMinute, uptime: r.ticks === 0 ? 0 : r.activeTicks / r.ticks, hitsPerCast: r.casts === 0 ? 0 : r.hits / r.casts, damagePerCast: r.casts === 0 ? 0 : r.damage / r.casts, castShare, verdict,
     };
   });
 }
@@ -202,6 +204,27 @@ export function report(res: Map<string, SlotUsage[]>): { rows: UsageRow[]; dead:
   return { rows, dead: rows.filter((r) => r.verdict === 'dead'), overused: rows.filter((r) => r.verdict === 'overused') };
 }
 
+export interface LevelDelta {
+  readonly race: string;
+  readonly slot: number;
+  readonly ability: string;
+  readonly a: number;
+  readonly b: number;
+  /** b minus a, damage per cast. */
+  readonly delta: number;
+}
+
+/** Pairs rows of two runs (for example two AI levels) by race and slot; rows present in only one run are skipped. */
+export function compareLevels(a: readonly UsageRow[], b: readonly UsageRow[]): LevelDelta[] {
+  const byKey = new Map(b.map((r) => [`${r.race}/${String(r.slot)}`, r]));
+  const out: LevelDelta[] = [];
+  for (const r of a) {
+    const o = byKey.get(`${r.race}/${String(r.slot)}`);
+    if (o !== undefined) out.push({ race: r.race, slot: r.slot, ability: r.ability, a: r.damagePerCast, b: o.damagePerCast, delta: o.damagePerCast - r.damagePerCast });
+  }
+  return out;
+}
+
 /** Per fighter-minute rates of the non-slot moves. */
 export function perMinute(m: MoveUsage, n: number): number {
   return m.ticks === 0 ? 0 : (n / m.ticks) * TICKS_PER_MINUTE;
@@ -211,28 +234,44 @@ export function perMinute(m: MoveUsage, n: number): number {
 export function parseSeeds(raw: string | undefined): number {
   if (raw === undefined) return 4;
   const n = Number(raw);
-  if (raw.trim() === '' || !Number.isInteger(n) || n <= 0) throw new Error(`--seeds must be a positive integer, got "${raw}"`);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(n) || n <= 0) throw new Error(`--seeds must be a positive integer, got "${raw}"`);
   return n;
+}
+
+export interface UsageArgs { seed: number; aiLevel: number; ruleset: UsageRuleset }
+
+/** Validate `--seed` (digits), `--ai-level` (1..5) and `--ruleset` (arcade|classic); throws a message naming the flag. */
+export function parseUsageArgs(values: { seed?: string; 'ai-level'?: string; ruleset?: string }): UsageArgs {
+  const seedRaw = values.seed ?? '1';
+  if (!/^\d+$/.test(seedRaw.trim()) || !Number.isSafeInteger(Number(seedRaw))) throw new Error(`--seed must be a non-negative safe integer, got "${seedRaw}"`);
+  const levelRaw = values['ai-level'] ?? '3';
+  const aiLevel = Number(levelRaw);
+  if (!/^\d+$/.test(levelRaw) || aiLevel < 1 || aiLevel > 5) throw new Error(`--ai-level must be an integer from 1 to 5, got "${levelRaw}"`);
+  const ruleset = values.ruleset ?? 'arcade';
+  if (ruleset !== 'arcade' && ruleset !== 'classic') throw new Error(`--ruleset must be arcade or classic, got "${ruleset}"`);
+  return { seed: Number(seedRaw), aiLevel, ruleset };
 }
 
 function main(): void {
   const { values } = parseArgs({ options: { ruleset: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' } } });
-  const ruleset: UsageRuleset = values.ruleset === 'classic' ? 'classic' : 'arcade';
   let seeds: number;
+  let args: UsageArgs;
   try {
     seeds = parseSeeds(values.seeds);
+    args = parseUsageArgs(values);
   } catch (e) {
     console.error((e as Error).message);
     process.exit(2);
   }
+  const { ruleset } = args;
   const races = values.roster === 'full' ? FULL_RACES : values.roster === 'released' ? RELEASED_RACES : RACES;
   const moves = emptyMoves(races);
-  const res = measure(ruleset, seeds, Number(values.seed ?? 1), Number(values['ai-level'] ?? 3), races, moves);
+  const res = measure(ruleset, seeds, args.seed, args.aiLevel, races, moves);
   const { rows, dead, overused } = report(res);
   console.log(`Ability usage (${ruleset}, ${String(seeds)} seeds x 66 pairings, scripted AI). casts/min = rises of the cooldown deadline per fighter-minute.`);
-  console.log('race            slot ability            kind    casts  /min  uptime  hits  hit/cast  dmg    share  verdict');
+  console.log('race            slot ability            kind    casts  /min  uptime  hits  hit/cast  dmg    dmg/cast share  verdict');
   for (const r of rows) {
-    console.log(`${r.race.padEnd(15)} ${String(r.slot)}    ${r.ability.padEnd(18)} ${r.kind.padEnd(7)} ${String(r.casts).padStart(5)} ${r.castsPerMinute.toFixed(1).padStart(5)} ${(r.uptime * 100).toFixed(0).padStart(5)}% ${String(r.hits).padStart(5)} ${r.hitsPerCast.toFixed(2).padStart(8)} ${String(Math.round(r.damage)).padStart(6)} ${(r.castShare * 100).toFixed(0).padStart(4)}%  ${r.verdict}`);
+    console.log(`${r.race.padEnd(15)} ${String(r.slot)}    ${r.ability.padEnd(18)} ${r.kind.padEnd(7)} ${String(r.casts).padStart(5)} ${r.castsPerMinute.toFixed(1).padStart(5)} ${(r.uptime * 100).toFixed(0).padStart(5)}% ${String(r.hits).padStart(5)} ${r.hitsPerCast.toFixed(2).padStart(8)} ${String(Math.round(r.damage)).padStart(6)} ${r.damagePerCast.toFixed(1).padStart(8)} ${(r.castShare * 100).toFixed(0).padStart(4)}%  ${r.verdict}`);
   }
   console.log(`\nDead: ${dead.map((r) => `${r.race}/${r.ability}`).join(', ') || 'none'}`);
   console.log(`Overused: ${overused.map((r) => `${r.race}/${r.ability}`).join(', ') || 'none'}`);

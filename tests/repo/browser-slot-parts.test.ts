@@ -18,6 +18,11 @@ describe('browser-slot-args', () => {
     expect(positiveMs('250', 9)).toBe(250);
     for (const bad of [undefined, '', '  ', 'abc', '0', '-5']) expect(positiveMs(bad, 9)).toBe(9);
   });
+  it('positiveMs accepts digits only, up to the setTimeout limit', () => {
+    for (const bad of ['1e3', '0x10', ' 5', '-1', '2147483648', 'Infinity', '1.5', '99999999999999999999']) expect(positiveMs(bad, 9)).toBe(9);
+    expect(positiveMs('2147483647', 9)).toBe(2147483647);
+    expect(positiveMs('250', 9)).toBe(250);
+  });
 });
 
 describe('browser-slot-port', () => {
@@ -33,5 +38,15 @@ describe('browser-slot-port', () => {
     for (const n of ['parseCommand', 'headedFlag', 'positiveMs', 'portFree', 'portHolders', 'pickPort'] as const) {
       expect(typeof slot[n]).toBe('function');
     }
+  });
+});
+
+describe('browserSlotCount', () => {
+  it('accepts only plain digits 1..8, else 2', () => {
+    for (const bad of [undefined, '', 'x', '0', '1.5', '0x2', '1e9', 'Infinity', '-3', '9', '1000000000']) {
+      expect(slot.browserSlotCount(bad === undefined ? {} : { TTE_BROWSER_SLOTS: bad })).toBe(2);
+    }
+    expect(slot.browserSlotCount({ TTE_BROWSER_SLOTS: '3' })).toBe(3);
+    expect(slot.browserSlotCount({ TTE_BROWSER_SLOTS: '8' })).toBe(8);
   });
 });
