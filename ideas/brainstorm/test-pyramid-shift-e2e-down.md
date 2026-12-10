@@ -86,3 +86,7 @@ Correction to the triage above: sprite-sheets already moved by [pyramid-stage-ha
 ## Slice 7 (test-pyramid-responsive-help-routes-down, 2026-12-10)
 
 Done: responsive help-link route list moved to `help.dom.test.ts` (see [done twin](../done/test-pyramid-responsive-help-routes-down.md)). Still open: combo-anchor/callout-pop-lanes M moves, so the idea stays.
+
+## Progress (test-pyramid-responsive-fullscreen-down, 2026-12-10)
+
+Responsive fullscreen e2e deleted, pinned by `presentation.dom.test.ts` (see [done twin](../done/test-pyramid-responsive-fullscreen-down.md)). Idea stays open.
