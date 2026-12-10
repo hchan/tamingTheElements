@@ -24,6 +24,7 @@ import { elementalDamagePm } from './elemental-buff';
 import { breakRootOnHit } from './snag';
 import { applyStun, chargeTick, isGuarding, stunImmune } from './stun';
 import { capDamage, terrainDamagePm } from './terrain';
+import { lightCycleDamage } from './light-cycle';
 import { weatherDamage } from './weather';
 
 /** Strength tier per ability def index (set A then set B: the ABILITY_DEFS order of projectile.ts and melee.ts). */
@@ -123,6 +124,8 @@ export function applyArcadeHit(
   const racePm = trap ? 1000 : pm;
   const input = { base: hitBase, attackerMult: s.dmgMult[attacker] ?? 1, attEl, defEl, defReductionPct: damageDecreasePct(s, victim) };
   let charted = weatherDamage(s, computeDamage(input), attEl);
+  // Light/dark cycle (dark flag, estimate +10% for the favoured element); an identity while the flag is false.
+  charted = lightCycleDamage(charted, now(s), attEl);
   // Stage terrain (FUN-DESIGN 2.15): the attacker's patch bonus, the total modifier capped against the plain hit.
   const tpm = terrainDamagePm(s, attacker);
   if (tpm !== 1000) charted = capDamage(charted, tpm, computeDamage({ ...input, attEl: 'void', defEl: 'void' }));
