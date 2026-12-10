@@ -33,6 +33,13 @@ describe('simEventsToBenchSupport', () => {
       { tick: 21, team: 1, benchSlot: 2, effect: 'boost', value: 15 },
     ]);
   });
+  it('maps the partner cleanse the sim emits to a cleanse and an armed-boost marker', () => {
+    const out = simEventsToBenchSupport([{ kind: SimEventKind.cleanse, tick: 30, id: 0, target: 6, cleared: 0, boost: 1 }], resolve);
+    expect(out).toEqual([
+      { tick: 30, team: 0, benchSlot: 0, effect: 'cleanse', value: 0 },
+      { tick: 30, team: 0, benchSlot: 0, effect: 'boost', value: 1 },
+    ]);
+  });
   it('feeds shape-coded markers with a number, static under reduced motion', () => {
     const f = new BenchSupportFeed();
     f.push(simEventsToBenchSupport([{ kind: SimEventKind.otPulse, tick: 10, id: 5, amount: 12, heal: 1 }], resolve));
