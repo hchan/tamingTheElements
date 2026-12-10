@@ -127,13 +127,13 @@ export const ARCADE_LENGTH = ARCADE_WORLD_BASE + ARCADE_W;
 
 /**
  * Gem block (SimState.gems, systems/arcade/gems.ts): GEMS_PER_ROUND entries of GEM_STRIDE ints (`GemF`: centre x, y,
- * taken 0|1), then per team GEM_T ints (`GemT`: active kind plus one (0 none), until game tick, used-kinds bitmask),
+ * taken 0|1), then per team GEM_T ints (`GemT`: active kind plus one (0 none), until game tick, Giant's grown fighter id plus one, used-kinds bitmask),
  * then world ints (`GemW`: placed 0|1 for this round, picks drawn so far, which seeds the next kind draw).
  */
 export const GemF = { x: 0, y: 1, taken: 2 } as const;
 export const GEM_STRIDE = 3;
-export const GemT = { active: 0, until: 1, used: 2 } as const;
-export const GEM_T = 3;
+export const GemT = { active: 0, until: 1, grown: 2, used: 3 } as const;
+export const GEM_T = 4;
 export const GemW = { placed: 0, picks: 1 } as const;
 export const GEM_TEAM_BASE = GEMS_PER_ROUND * GEM_STRIDE;
 export const GEM_WORLD_BASE = GEM_TEAM_BASE + TEAM_COUNT * GEM_T;
