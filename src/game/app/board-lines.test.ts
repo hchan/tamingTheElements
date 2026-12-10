@@ -6,7 +6,7 @@ const BANDS: readonly BoardBand[] = ['fire', 'water', 'air', 'earth', 'void'];
 const BANNED = /classic|arcade|ruleset|capture/i;
 
 function allEvents(): BoardLineEvent[] {
-  const out: BoardLineEvent[] = [{ kind: 'pass' }, { kind: 'nexus-hold', turns: 1 }, { kind: 'nexus-hold', turns: 2 }];
+  const out: BoardLineEvent[] = [{ kind: 'concede', side: 0 }, { kind: 'concede', side: 1 }, { kind: 'pass' }, { kind: 'nexus-hold', turns: 1 }, { kind: 'nexus-hold', turns: 2 }];
   for (const winner of [0, 1] as const) {
     for (const endedBy of ['wipe', 'nexus', 'cap'] as const) out.push({ kind: 'win', endedBy, winner });
   }
@@ -50,6 +50,11 @@ describe('boardLine', () => {
     expect(boardLine({ kind: 'win', endedBy: 'wipe', winner: 0 })).toBe('Player one wins by wiping out the other team.');
     expect(boardLine({ kind: 'win', endedBy: 'nexus', winner: 1 })).toBe('Player two wins by holding the Nexus.');
     expect(boardLine({ kind: 'win', endedBy: 'cap', winner: 0 })).toBe('Player one wins at the round limit.');
+  });
+
+  it('names the conceding side and the winner', () => {
+    expect(boardLine({ kind: 'concede', side: 0 })).toBe('Player one concedes, player two wins.');
+    expect(boardLine({ kind: 'concede', side: 1 })).toBe('Player two concedes, player one wins.');
   });
 
   it('ends every line with a period', () => {

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SimEventKind, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import {
   CUES, KIND_CUES, KO, SUPER_STARTED, MAX_VOICES, MIN_GAP_MS, NOISE, PITCH_VARY, SILENT, STINGERS, THUMP_GAIN, Voices, WEATHER_CUES,
-  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, CROSS_HEAL_GAIN, heartbeatGap, pickCues, ROLL_GAIN, ROLL_PITCH, SUPER_JUMP_GAIN, SUPER_JUMP_PITCH, type CueName,
+  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, CROSS_HEAL_GAIN, heartbeatGap, pickCues, DIVERT_GAIN, DIVERT_PITCH, ROLL_GAIN, ROLL_PITCH, SUPER_JUMP_GAIN, SUPER_JUMP_PITCH, type CueName,
 } from './arcade-cues';
 import { ev } from './arcade-audio-testkit';
 
@@ -55,6 +55,15 @@ describe('roll cue', () => {
     const asked: number[] = [];
     pickCues({ ...dashed, sourceId: 7 }, () => undefined, () => false, () => false, (id) => { asked.push(id); return false; });
     expect(asked).toEqual([7]);
+  });
+});
+
+describe('diverted shot cue', () => {
+  it('plays one quieter, higher dash whoosh and leaves a plain dash alone', () => {
+    expect(cues(ev(SimEventKind.projectileDiverted, { x: 1, y: 2 }))).toEqual([['dash', DIVERT_PITCH, DIVERT_GAIN]]);
+    expect(DIVERT_PITCH).toBeGreaterThan(1);
+    expect(DIVERT_GAIN).toBeLessThan(1);
+    expect(cues(ev(SimEventKind.dashed, { dir: 2 }))).toEqual([['dash', 1, 1]]);
   });
 });
 

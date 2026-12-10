@@ -8,7 +8,8 @@ export type BoardAction =
   | { readonly kind: 'dir'; readonly dir: BoardDir }
   | { readonly kind: 'confirm' }
   | { readonly kind: 'cancel' }
-  | { readonly kind: 'pass' };
+  | { readonly kind: 'pass' }
+  | { readonly kind: 'concede' };
 
 /** A power point square (local type, not core's). */
 export interface BoardPoint { readonly x: number; readonly y: number; readonly element: BoardElement }
@@ -58,6 +59,15 @@ export function boardInput(input: BoardInput, action: BoardAction): BoardInputRe
       if (run.state.endedBy !== null || legalMoves(run.state).length > 0) return { cursor, boardLine: undefined, ...NONE };
       passTurn(run.state);
       return { cursor: cancel(cursor), boardLine: boardLine({ kind: 'pass' }), ...NONE };
+    }
+    case 'concede': {
+      const s = run.state;
+      if (s.endedBy !== null) return { cursor, boardLine: undefined, ...NONE };
+      const side = s.turn;
+      // No core end reason for a concession (src/core is untouched): the other side wins, recorded as 'wipe'; the line says concede.
+      s.winner = side === 0 ? 1 : 0;
+      s.endedBy = 'wipe';
+      return { cursor: cancel(cursor), boardLine: boardLine({ kind: 'concede', side }), ...NONE };
     }
     case 'confirm': {
       const m = confirm(cursor, run.state);
