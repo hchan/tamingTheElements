@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 priority: medium
 ---
@@ -14,3 +14,5 @@ Branch worktree-agent-a036e80ed85985067 (decor props 1.3x, outline) needs a reba
 
 ## Shape
 - Rebase, resolve terrain-tiles.ts, run the screenshot spec through the router, check the recorded sha matches.
+
+closed 2026-12-10: PROP_SCALE = 1.3 on main (src/game/fx/terrain-tiles.ts:172), spec tests/e2e/arcade-stage-floors.spec.ts exists, reshoot recorded as done by 8239d2ce6 (ideas/done/decor-props-reshoot-after-noise-fix.md).
