@@ -11,6 +11,7 @@ import {
   type TrainingPanelState,
 } from './training-panel-model';
 import { comboText, type ComboReadout } from './training-combo';
+import { drillText, type DrillProgress } from './training-drills';
 import { el } from '@ui/dom';
 
 export interface TrainingPanelHandle {
@@ -25,6 +26,8 @@ export interface TrainingPanelHandle {
   setCombo(c: ComboReadout | undefined): void;
   /** Show the dummy clip slot (only rendered when `onClipRequest` was given). */
   setClipSlot(slot: ClipSlot): void;
+  /** Show the combo drill status (only rendered when `onDrillCycle` was given). */
+  setDrill(p: DrillProgress): void;
 }
 
 export type ClipRequest = 'record' | 'stop' | 'clear';
@@ -35,6 +38,8 @@ export interface TrainingPanelOptions {
   readonly onReset: () => void;
   /** Presence enables the clip rows; the caller owns the recorder and answers with `setClipSlot`. */
   readonly onClipRequest?: (request: ClipRequest) => void;
+  /** Presence enables the Drill row; the caller owns the tracker and answers with `setDrill`. */
+  readonly onDrillCycle?: () => void;
 }
 
 const pressAction = (row: TrainingPanelRow): TrainingPanelAction =>
@@ -60,6 +65,19 @@ export function clipRowsFor(clip: ClipSlot, request?: (request: ClipRequest) => 
     return b;
   });
   return [p, ...buttons];
+}
+
+/** Drill status line and the button that cycles to the next drill; none without a callback. */
+export function drillRowsFor(p: DrillProgress, cycle?: () => void): HTMLElement[] {
+  if (!cycle) return [];
+  const status = el('div', 'trainingCombo', drillText(p));
+  status.dataset.row = 'drillStatus';
+  status.setAttribute('role', 'status');
+  const b = el('button', 'trainingRow', 'Next drill');
+  b.type = 'button';
+  b.dataset.row = 'drillCycle';
+  b.addEventListener('click', () => { cycle(); });
+  return [status, b];
 }
 
 function comboLine(combo: ComboReadout | undefined): HTMLElement {
@@ -90,6 +108,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
   let foeFrameData: (FrameData & { readonly label?: string }) | undefined;
   let combo: ComboReadout | undefined;
   let clip: ClipSlot = EMPTY_CLIP_SLOT;
+  let drill: DrillProgress = { drill: undefined, best: 0, clears: 0 };
 
   function render(): void {
     const active = document.activeElement;
@@ -112,6 +131,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
       ...(foeFrameData ? [frameLine(foeFrameData, 'frameDataFoe', 'Foe ')] : []),
       comboLine(combo),
       ...clipRowsFor(clip, o.onClipRequest),
+      ...drillRowsFor(drill, o.onDrillCycle),
     );
   }
 
@@ -140,6 +160,10 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
     },
     setClipSlot(slot) {
       clip = slot;
+      render();
+    },
+    setDrill(p) {
+      drill = p;
       render();
     },
   };
