@@ -159,7 +159,7 @@ These are not bugs for Classic: most are legacy behaviour that parity requires. 
 | 49 | `meterLevel` | `team, bars` (only when the bar count changes) | arcade/meter |
 | 50 | `superStarted` | `caster, superId` | arcade/super |
 | 51 | `superEnded` | `caster` | arcade/super |
-| 52 | `tagIn` | `from, to, team, entrance` (1 when the entrance attack was cast) | swap (Arcade branch, `arcade/tag.ts`) |
+| 52 | `tagIn` | `from, to, team, entrance, boost` (entrance 1 when the entrance attack was cast; boost 1 when a support entry boost was consumed) | swap (Arcade branch, `arcade/tag.ts`) |
 | 53 | `roundStarted` | `round` | arcade/round |
 | 54 | `fight` | none | arcade/round |
 | 55 | `ko` | `team, perfect` | arcade/round |
