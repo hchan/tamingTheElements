@@ -52,7 +52,7 @@ export const SnagEvent = { rooted: 0, guarded: 1, freed: 2, expired: 3 } as cons
  * `trapTriggered` reason.
  */
 export const TrapKind = { none: 0, fireBomb: 1, puddle: 2, spike: 3, gust: 4, moth: 5 } as const;
-export const TrapReason = { overlap: 0, timeout: 1, doused: 2 } as const;
+export const TrapReason = { overlap: 0, timeout: 1, doused: 2, broken: 3 } as const;
 export const TRAP_PLACE_PX = 72;
 export const TRAP_CAST_TICKS = 14;
 export const TRAP_ARM_TICKS = 30;
@@ -253,3 +253,18 @@ export const CHIME_RING_GAP_TICKS = 50;
 export const CHIME_RING2_PM = 1500;
 export const CHIME_LIFE_TICKS = 150;
 export const CHIME_COOLDOWN_TICKS = 500;
+
+/**
+ * Stone Shell (Rokcore slot 3, ideas/brainstorm/signature-slot3-rokcore.md; DARK: nothing uses it while this is false). Flag on: Rokcore's
+ * Spike (TrapKind.spike, unchanged kind) becomes a shell that deals no damage, follows its owner SHELL_FRONT_PX ahead along the owner's facing
+ * once armed, and ends every foe shot that overlaps it (`projectileBlocked`). It breaks (TrapReason.broken) once blocked shots have dealt
+ * SHELL_HP damage, else expires SHELL_LIFE_TICKS after arming; cooldown SHELL_COOLDOWN_TICKS, one live shell per team. The remaining hp is
+ * stored in the slot's `armAt` as -hp (an armed shell never reads it as a time). Estimates.
+ */
+export const STONE_SHELL_ENABLED = false;
+export const SHELL_OWNER = 'rokcore';
+export const SHELL_HP = 40;
+export const SHELL_LIFE_TICKS = 300;
+export const SHELL_COOLDOWN_TICKS = 650;
+export const SHELL_FRONT_PX = 56;
+export const SHELL_TEAM_MAX = 1;

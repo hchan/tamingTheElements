@@ -26,6 +26,7 @@ import { castDir } from './arcade/aim';
 import { gemHoming, gemOnSpawn, gemPower, shardGrace } from './arcade/gem-effects';
 import { gemPierce, gemPierced } from './arcade/gem-earth-air';
 import { kindOf, shotBlocked, shotDiverted } from './arcade/terrain';
+import { shellBlocks } from './arcade/trap-shell';
 import { freeRoot } from './arcade/snag';
 import { initSteer, steerStep } from './arcade/steer';
 import { douseMoths, douseTraps } from './arcade/trap';
@@ -259,6 +260,11 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     }
     // Arcade only: a rock stops every shot but an earth hero's own (FUN-DESIGN 2.15).
     if (isArcade(s) && shotBlocked(s, sink, id)) {
+      despawn(world, id, s.owner[id] ?? 0);
+      continue;
+    }
+    // Arcade only, dark (STONE_SHELL_ENABLED): an armed enemy Stone Shell ends the shot and takes its damage.
+    if (isArcade(s) && shellBlocks(s, sink, id)) {
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }
