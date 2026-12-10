@@ -62,7 +62,7 @@ export function arcadeSetup(pick: ArcadePick, seed: number, cc = false): MatchSe
   return {
     simVersion: SIM_VERSION,
     seed: seed >>> 0,
-    flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, ...(cc ? { withCrowdControl: true } : {}) },
+    flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withWeather: true, ...(cc ? { withCrowdControl: true } : {}) },
     chapter: 1,
     difficulty: HANDICAP_DIFFICULTY[pick.handicap ?? 'even'],
     p1: [pick.player, ...(pick.partner ? [pick.partner] : []), ...(pick.partner && pick.partner2 ? [pick.partner2] : [])].map(hero),
