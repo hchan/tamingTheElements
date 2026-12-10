@@ -2,7 +2,7 @@ import { BEATS, TRAP_DESCRIPTIONS, TRAP_NAMES, WEATHER_ELEMENTS } from '@core/in
 import { WEATHER_PM } from '@core/lazy-index';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
-import { GEM_GUIDE_INTRO, gemCards, commonAbilities, damageFactor, elementalAbilities, multText, signatureTrapVariants, trapVariants, weatherCards, wheelArrows } from './guide-data';
+import { GEM_GUIDE_INTRO, gemCards, commonAbilities, damageFactor, elementalAbilities, enabledSignatureHeroes, multText, signatureTrapVariants, trapVariants, weatherCards, wheelArrows } from './guide-data';
 import { COMMON_EFFECT, elementalEffect } from '../../game/platform/ability-text';
 import { ICON_NAMES } from './guide-icons';
 
@@ -119,5 +119,28 @@ describe('signatureTrapVariants', () => {
       expect(x.effect, x.heroId).not.toBe('');
       expect(`${x.name} ${x.effect}`).not.toMatch(/Arcade|ruleset|Capture|Classic/);
     }
+  });
+});
+
+describe('Trap card signature rows', () => {
+  const off = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false };
+  const trapOf = (flags?: typeof off) => commonAbilities(DEFAULT_BINDINGS, flags).find((c) => c.id === 'trap');
+
+  it('all flags off gives no heroes', () => {
+    expect(enabledSignatureHeroes(off)).toEqual([]);
+  });
+
+  it('tusks and slime on give their owners', () => {
+    expect(enabledSignatureHeroes({ ...off, tusks: true, slime: true })).toEqual(['pax', 'ishimi']);
+  });
+
+  it('shows a Grave Tusks row when tusks is on', () => {
+    const v = trapOf({ ...off, tusks: true })?.variants ?? [];
+    expect(v.some((x) => x.heroId === 'pax' && x.name === 'Grave Tusks')).toBe(true);
+  });
+
+  it('with the real flags the Trap card lists exactly the four element traps', () => {
+    expect(trapOf()?.variants).toEqual(trapVariants());
+    expect(trapOf()?.variants).toHaveLength(4);
   });
 });

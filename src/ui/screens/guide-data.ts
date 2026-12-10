@@ -1,6 +1,18 @@
 import {
+  ASH_MAW_ENABLED,
   BEATS,
+  BLOAT_SLIME_ENABLED,
+  BRINE_LEECH_ENABLED,
+  GRAVE_TUSKS_ENABLED,
+  LAVA_CRACK_ENABLED,
+  LAVA_OWNER,
+  LEECH_OWNER,
+  MAW_OWNER,
   METER_BAR,
+  RIME_URCHIN_ENABLED,
+  SLIME_OWNER,
+  TUSK_OWNER,
+  URCHIN_OWNER,
   SIGNATURE_TRAP_TEXT,
   TAG_COOLDOWN_TICKS,
   TRAP_COOLDOWN_TICKS,
@@ -76,7 +88,10 @@ export interface AbilityCard {
 }
 
 export interface AbilityVariant {
-  readonly element: Element;
+  /** Set for the element traps. */
+  readonly element?: Element;
+  /** Set for a hero's signature trap. */
+  readonly heroId?: string;
   readonly name: string;
   readonly effect: string;
 }
@@ -94,6 +109,22 @@ export interface SignatureTrapVariant {
   readonly heroId: string;
   readonly name: string;
   readonly effect: string;
+}
+
+/** Which signature-trap flags are on (same shape as the HUD's flag object; src/ui may not import the HUD kit names). */
+export interface SignatureFlags { readonly tusks: boolean; readonly leech: boolean; readonly maw: boolean; readonly lava: boolean; readonly slime: boolean; readonly urchin: boolean }
+const REAL: SignatureFlags = { tusks: GRAVE_TUSKS_ENABLED, leech: BRINE_LEECH_ENABLED, maw: ASH_MAW_ENABLED, lava: LAVA_CRACK_ENABLED, slime: BLOAT_SLIME_ENABLED, urchin: RIME_URCHIN_ENABLED };
+
+/** Owner hero ids whose signature-trap flag is on. Chime, shell, devil, flutter and gnarl have no exported flags, so they are left out. */
+export function enabledSignatureHeroes(flags: SignatureFlags = REAL): readonly string[] {
+  const out: string[] = [];
+  if (flags.tusks) out.push(TUSK_OWNER);
+  if (flags.leech) out.push(LEECH_OWNER);
+  if (flags.maw) out.push(MAW_OWNER);
+  if (flags.lava) out.push(LAVA_OWNER);
+  if (flags.slime) out.push(SLIME_OWNER);
+  if (flags.urchin) out.push(URCHIN_OWNER);
+  return out;
 }
 
 /**
@@ -115,7 +146,7 @@ const TRAP_ELEMENTS: readonly Element[] = STAGE_ELEMENT_LIST;
 const keyOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' / ') || 'unbound';
 
 /** Abilities every fighter has, with numbers read from the data tables. */
-export function commonAbilities(b: Bindings): readonly AbilityCard[] {
+export function commonAbilities(b: Bindings, flags: SignatureFlags = REAL): readonly AbilityCard[] {
   return [
     {
       id: 'dash',
@@ -156,7 +187,7 @@ export function commonAbilities(b: Bindings): readonly AbilityCard[] {
       cooldown: secs(TRAP_COOLDOWN_TICKS),
       effect: COMMON_EFFECT.trap,
       icon: 'trap',
-      variants: trapVariants(),
+      variants: [...trapVariants(), ...signatureTrapVariants(enabledSignatureHeroes(flags))],
     },
     {
       id: 'cleanse',
