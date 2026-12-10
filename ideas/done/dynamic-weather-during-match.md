@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-16
 sim: phase 1 no (render-only), phase 2 yes (gameplay effects) | size: medium (phase 1), large (phase 2) | blocked-by: none for phase 1
 priority: medium
@@ -50,3 +50,5 @@ Files: src/core (sim data), src/game/fx/ambient-weather.ts (view schedule to ali
 - 2026-12-10 (weather-effect-wind-dark-slice): second dark effect, see ideas/done/weather-effect-wind-dark-slice.md: with `WEATHER_EFFECTS_ENABLED` wind (gale) drifts every live projectile one pixel sideways every 5 ticks (`stepAmbientWeather`, ambient-weather-step.ts); off = no change, no SIM_VERSION bump. Remaining: further effects, Help update, go-live bump.
 - 2026-12-10 (weather-d4-effects-table-slice): `AMBIENT_EFFECTS` table done dark, see ideas/done/weather-d4-effects-table-slice.md (src/core/data/ambient-effects.ts; rain and wind effects read it, cast row replaces ambient via `weatherEffectRow`); flag off unchanged, no SIM bump. Remaining: more effect rows, Help/guide update, go-live bump.
 - 2026-12-10 (weather-effects-golive-measure-slice, measurement): flag on, arcade 1v1 all 24 heroes 41.3-57.9% (max move ishimi +2.5pp), 2v2 max move 3.8pp (echo, brazgor): balance GO, flag default stays off, no retune. See ideas/done/weather-effects-golive-measure-slice.md. Remaining: Help/guide update, go-live bump + golden re-record.
+
+- 2026-12-10 (weather-effects-golive-flip): go-live done, SIM_VERSION 154, see ideas/done/weather-effects-golive-flip.md. Nothing remains; closed.

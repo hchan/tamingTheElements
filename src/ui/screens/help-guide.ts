@@ -24,7 +24,7 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Run', text: 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.' },
   { title: 'Weather', text: 'Fills as you fight. Spend it to turn the sky on your enemy.' },
   { title: 'Sky', text: 'A SKY badge names the weather of the stage. Your Weather cast takes the badge over.' },
-  { title: 'Changing sky', text: 'The sky can change during a fight. Watch the SKY badge for the new weather.' },
+  { title: 'Changing sky', text: 'The sky changes during a fight. Rain shortens burning, and gale winds push shots sideways. Watch the SKY badge.' },
   { title: 'Super', text: 'Fills as you hit and get hit. At full, one blow turns the fight.' },
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
   { title: 'Trap and Element', text: "Trap: let the enemy walk into it. Element: your hero's own power." },

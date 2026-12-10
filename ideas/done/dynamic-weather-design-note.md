@@ -5,7 +5,7 @@ added: 2026-11-27
 
 # Dynamic weather during a match: design note (brief D0)
 
-Settles the open questions of [dynamic-weather-during-match](../brainstorm/dynamic-weather-during-match.md). Owner pre-approved design and balance; these are decisions, not proposals. Build briefs D1 to D5 follow this note.
+Settles the open questions of [dynamic-weather-during-match](dynamic-weather-during-match.md). Owner pre-approved design and balance; these are decisions, not proposals. Build briefs D1 to D5 follow this note.
 
 ## Vocabulary
 

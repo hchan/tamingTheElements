@@ -457,5 +457,7 @@
  *    Re-record reason: Ouroth grab dead zone fixed (ideas/done/qa-hero-ouroth-wyrm-coil-overlap-deadzone.md); Arcade behaviour changed on purpose; Classic bit-identical; Arcade goldens with a Wyrm Coil and the Arcade baselines re-recorded.
  * 153: Arcade only; Hard AI only (Classic hashes unchanged). Wall hold slice (ideas/done/wall-hold-stale-gate-durrok-slice.md): the Hard melee wall hold (`wallHoldStep`) stays on past the 8 s ARCADE_AI_STALE_TICKS gate for ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS (1200) ticks without an HP change (an idle pinned foe never changes hp); an unbounded hold re-created the nykra vs vortigal clinch stalemate (tests/repo/ai-hard-stalemate-edge-dither.test.ts); ranged heroes keep the 8 s gate.
  *    Re-record reason: Hard AI movement changes (SIM 153 on top of Ouroth 152), so Arcade goldens and the arcade-full baseline change; arcade-baseline and arcade-2v2 do not move.
+ * 154: Arcade only (Classic hashes unchanged). Weather effects go live (ideas/done/weather-effects-golive-flip.md): `WEATHER_EFFECTS_ENABLED` true and Arcade matches (arcadeSetup, demoMatch, sim tools, Arcade goldens) set `withWeather`, so the ambient weather block runs, rain trims burning (with withOverTime) and wind drifts projectiles one pixel every 5 ticks.
+ *    Re-record reason: Arcade behaviour changes on purpose (wind drift) and the weather block joins the Arcade state hash, so Arcade goldens and the Arcade baselines are re-recorded; balance measured GO first (arcade 1v1 all 24 heroes 41.3-57.9%, 2v2 max move 3.8pp).
  */
-export const SIM_VERSION = 153;
+export const SIM_VERSION = 154;

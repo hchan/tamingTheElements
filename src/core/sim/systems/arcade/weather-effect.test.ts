@@ -38,8 +38,8 @@ function expireDelta(kind: number, effects: boolean, onTrimTick = true, venom = 
 }
 
 describe('weather effect: rain shortens burning (dark, WEATHER_EFFECTS_ENABLED)', () => {
-  it('ships off', () => {
-    expect(WEATHER_EFFECTS_ENABLED).toBe(false);
+  it('ships on', () => {
+    expect(WEATHER_EFFECTS_ENABLED).toBe(true);
   });
   it('flag on: rain trims burning by one tick on a trim tick only', () => {
     expect(expireDelta(AmbientKind.rain, true)).toBe(-1);

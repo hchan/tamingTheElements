@@ -14,7 +14,7 @@ Not done yet: Phaser filters (blur or grain on the haze), freezing emitters whil
 
 ## Follow-up (2026-11-16)
 
-Follow-on: weather that changes during a match is filed as brainstorm/dynamic-weather-during-match.md.
+Follow-on: weather that changes during a match is filed as done/dynamic-weather-during-match.md.
 
 ## Progress (2026-11-28, wt-weather-haze-art): painted full-frame haze tried, not adopted
 
