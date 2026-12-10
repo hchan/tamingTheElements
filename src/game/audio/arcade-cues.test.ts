@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SimEventKind, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import {
   CUES, KIND_CUES, KO, SUPER_STARTED, MAX_VOICES, MIN_GAP_MS, NOISE, PITCH_VARY, SILENT, STINGERS, THUMP_GAIN, Voices, WEATHER_CUES,
-  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, heartbeatGap, pickCues, SUPER_JUMP_GAIN, SUPER_JUMP_PITCH, type CueName,
+  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, CROSS_HEAL_GAIN, heartbeatGap, pickCues, SUPER_JUMP_GAIN, SUPER_JUMP_PITCH, type CueName,
 } from './arcade-cues';
 import { ev } from './arcade-audio-testkit';
 
@@ -47,6 +47,17 @@ describe('gem cues', () => {
     expect(gem(4, -1)).toEqual(['gemFizzAir']);
     expect(gem(0, 0)).toEqual([]);
     expect(gem(5, 0)).toEqual([]);
+  });
+});
+
+describe('cross-heal chime', () => {
+  const pulse = (f: Record<string, number>): CueName[] => cues(ev(SimEventKind.otPulse, f)).map(([n]) => n);
+  it('plays heal softly for a heal from another hero', () => {
+    expect(cues(ev(SimEventKind.otPulse, { id: 1, source: 0, heal: 1 }))).toEqual([['heal', 1, CROSS_HEAL_GAIN]]);
+  });
+  it('is silent for self-mending and for a DoT pulse', () => {
+    expect(pulse({ id: 1, source: 1, heal: 1 })).toEqual([]);
+    expect(pulse({ id: 1, source: 0, heal: 0 })).toEqual([]);
   });
 });
 
