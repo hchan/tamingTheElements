@@ -110,7 +110,7 @@ export const STINGERS: ReadonlySet<CueName> = new Set<CueName>(['round', 'sudden
 export const KIND_CUES: Readonly<Partial<Record<number, CueName>>> = {
   43: 'guard', 44: 'parry', 45: 'crack', 46: 'dash', 47: 'dodge', 48: 'clang', 50: 'super', 53: 'round', 54: 'fight',
   55: 'ko', 57: 'roundEnd', 67: 'dash', 70: 'trapSet', 71: 'trapArm', 72: 'trapPop',
-  73: 'elemental', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist',
+  73: 'elemental', 88: 'eclipse', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist',
 };
 export const ROUND_STARTED: Kinds['roundStarted'] = 53;
 const DASHED: Kinds['dashed'] = 46;
@@ -168,7 +168,6 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   ccEnded: 'a CC running out is silent; only an ice shatter (reason 2) cracks, see pickCues',
   otPulse: 'over-time feedback is a later work package (HUD, FX, audio)',
   otEnded: 'over-time feedback is a later work package (HUD, FX, audio)',
-  apocalypse: 'live since SIM 155 but silent: the cue, view and word come with the presentation slice (the Super hit sound plays)',
 };
 
 /** Hit thump gain by strength (light, medium, heavy, super); a light hit was 0.35 and read as a tap (QA r34). */
