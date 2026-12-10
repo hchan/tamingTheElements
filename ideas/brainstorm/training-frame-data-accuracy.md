@@ -23,3 +23,7 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 ## Remaining (2026-12-10, training-frame-data-cast-trace-slice)
 
 Done without a sim change: tools/gen/gen-frame-trace.ts now also measures slot-1 (Cmd.secondary) casts; the table and readout cover non-basic moves with a measured hit. Left: self-buff moves (no hit event) still use the estimate; slots 2+ are not traced. No src/core change, no flag.
+
+## Remaining (2026-12-10, training-frame-data-buff-trace-slice)
+
+Self-buff casts are now measured (ideas/done/training-frame-data-buff-trace-slice.md). Left: abilities in slots 2+ are not traced; heals at full health show only the cooldown tick.
