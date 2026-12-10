@@ -31,7 +31,7 @@ export function iconSvg(name: string): SVGSVGElement {
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('class', 'guideIcon');
   const p = document.createElementNS(NS, 'path');
-  p.setAttribute('d', PATHS[name] ?? '');
+  p.setAttribute('d', Object.hasOwn(PATHS, name) ? (PATHS[name] ?? '') : '');
   svg.append(p);
   return svg;
 }
