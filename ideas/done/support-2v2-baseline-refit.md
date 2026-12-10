@@ -15,3 +15,5 @@ Before (compare on main, 2v2, 8 seeds, 2208 matches): brazgor 51.6 -> 58.7% (+7.
 Absolute check: current 2v2 range 39.7% (sindarosa, was 40.2% in the old baseline, not a support hero change) to 58.7% (brazgor). The repo 2v2 band is the fun-gate band in `tools/ci/fun-gates.json` (worst race at least 15%, best at most 85%): all 24 heroes inside, so no support retune. Wispera's old 62.5% is now 56.5%, i.e. the support changes moved 2v2 toward the middle.
 
 After: `balance:compare --ruleset arcade --team-size 2` reports +0.0pp for every hero.
+
+Note (coordinator, after merge): main's versus-local-closer-start (SIM 149) re-recorded the Arcade 2v2 baseline after the support slices, so this branch kept main's baseline file and ships only the measurement and the band check above.
