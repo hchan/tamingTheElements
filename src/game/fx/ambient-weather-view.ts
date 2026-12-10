@@ -9,7 +9,7 @@ import { setAmbientOverlay } from './ambient-overlays-view';
 import { createWeatherParticles } from './weather-particles-view';
 import { SKY_TINTS, TICK_MS } from './weather-fx';
 import { darkness, lightPhaseAt, lightTint, type LightSample } from './light-cycle';
-import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, ambientAt, type AmbientSample, type AmbientState } from './ambient-weather';
+import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, sampleAmbient, type AmbientSim, type AmbientSample, type AmbientState } from './ambient-weather';
 
 /**
  * Phaser side of the ambient (stage-driven) sky weather, brief D1 of dynamic-weather-during-match: mounts the pure schedule
@@ -117,7 +117,7 @@ export function ambientState(arena: Phaser.Scene): AmbientViewState | undefined 
   return states.get(arena)?.();
 }
 
-export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, seed: number, reduced: () => boolean): void {
+export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, seed: number, reduced: () => boolean, sim?: () => AmbientSim | undefined): void {
   const sky = arena.add.graphics().setDepth(SKY_DEPTH);
   const lightSky = arena.add.graphics().setDepth(LIGHT_DEPTH);
   let lightKey = '';
@@ -160,7 +160,7 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
     let s: AmbientSample = { state: 'clear', prev: 'clear', blend: BLEND_FULL };
     let d = BLEND_FULL;
     if (ar && element && active) {
-      s = ambientAt(element, seed, tick);
+      s = sampleAmbient(element, seed, tick, sim?.());
       d = duck.step(tick, ar.weather !== 0, r);
       held = { kind: STAGE_KIND[element], base: (ambientWeight(s, r) * d) / BLEND_FULL };
     } else if (f === 0 || !held) {
