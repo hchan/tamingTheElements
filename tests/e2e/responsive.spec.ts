@@ -139,16 +139,7 @@ for (const vp of VIEWPORTS) {
         const routes = await page.evaluate<string[]>(
           `[...document.querySelectorAll('.helpLinks li')].map((li) => li.dataset.route)`,
         );
-        // Mirrors the routes of HELP_LINKS in src/ui/screens/help.ts (7 since Training was added); a new chip fails here by name.
-        expect(routes).toEqual([
-          'keyBindings',
-          'guide',
-          'tutorial',
-          'training',
-          'wiki',
-          'storyMode',
-          'about',
-        ]);
+        // The literal route list is pinned in src/ui/screens/help.dom.test.ts; here only the rendered count matters.
         expect(links.length).toBe(routes.length);
         for (const l of links) {
           expect(l.h).toBeGreaterThanOrEqual(44);
