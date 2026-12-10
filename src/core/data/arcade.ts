@@ -424,10 +424,13 @@ export const SILENCE_TICKS = 60;
 export const CC_DR_RESET_TICKS = 200;
 
 /** CC kinds (`ccStarted.kind`); 0 = none. */
-export const CcKind = { none: 0, daze: 1, iced: 2, downed: 3, silenced: 4 } as const;
+/** `rooted` (5) is the dark slice: no hero applies it yet; it reuses the Snag root (`rootUntil`) and writes no status. */
+export const CcKind = { none: 0, daze: 1, iced: 2, downed: 3, silenced: 4, rooted: 5 } as const;
 export type CcKindValue = (typeof CcKind)[keyof typeof CcKind];
 /** Diminishing-returns buckets, 2 bits each in the ward's magnitude. */
-export const CcBucket = { disorient: 0, incapacitate: 1, stun: 2, silence: 3 } as const;
+export const CcBucket = { disorient: 0, incapacitate: 1, stun: 2, silence: 3, root: 4 } as const;
+/** Length of a CC root in game ticks (halved at DR level 1). */
+export const CC_ROOT_TICKS = 40;
 /** `ccEnded.reason`. */
 export const CcEnd = { expired: 0, broken: 1, shattered: 2, thawed: 3, cleansed: 4, quickRise: 5, mashed: 6 } as const;
 /** `ccResisted.reason`. */
