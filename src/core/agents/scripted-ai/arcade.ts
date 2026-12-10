@@ -10,6 +10,7 @@ import {
 } from '../agent';
 import { aiWantsApocalypse } from './arcade-ai-knobs';
 import { gnarlKiteDir } from './arcade-gnarl';
+import { mawPlantWanted } from './arcade-maw';
 import { shellPlantWanted } from './arcade-shell';
 import { benchHeal, elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
@@ -252,6 +253,7 @@ export class ArcadeTactics {
     const threat = soon !== undefined;
     // Stone Shell (dark, both flags): Rokcore plants slot 3 when a foe shot is about to land.
     if (free && shellPlantWanted(a.selfHero, soon?.t, a.traps) && this.canPlant(self, opp, a)) return plant(cmd);
+    if (free && mawPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.oppRooted, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ashen Maw (dark, both flags)
     if (!threat) {
       m[Mem.threatSince] = -1;
       if (view.tick - m[Mem.fatigueAt] >= ARCADE_AI_FATIGUE_RESET_TICKS) m[Mem.fatigue] = 0;
