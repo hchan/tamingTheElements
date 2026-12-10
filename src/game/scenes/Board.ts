@@ -5,6 +5,10 @@ import { padFrameInput } from '../app/board-pad-poll';
 import type { BoardRun } from '../app/board-run';
 import type { DrawItem } from '../app/board-draw';
 import { nthPad } from '../input/gamepad';
+import { finishFight } from '../app/board-fight';
+import { boardLine } from '../app/board-lines';
+import { browserTourStorage } from '../app/tour-store';
+import type { Move } from '../../core';
 import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer';
 
 /** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. Not registered in the boot config yet. */
@@ -17,6 +21,7 @@ export class Board extends Phaser.Scene {
   private caption: Phaser.GameObjects.Text | undefined;
   private live: LiveRegion | undefined;
   private announcer: Announcer | undefined;
+  private pending: Move | undefined;
 
   constructor() {
     super('Board');
@@ -59,7 +64,19 @@ export class Board extends Phaser.Scene {
     const { items, line, fight, pending } = frameStep(this.model, { held: this.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad });
     draw(this.gfx, items);
     if (line !== undefined) this.events.emit('board-line', line);
-    if (fight !== undefined) this.events.emit('board-fight', { fight, pending });
+    if (fight !== undefined) {
+      this.pending = pending;
+      this.events.emit('board-fight', { fight, pending });
+    }
+  }
+
+  /** Finishes the contest kept from the last `board-fight` event: plays it, saves the run, announces it. Does nothing when none is pending. */
+  resolveFight(attackerWins: boolean): void {
+    if (this.model === undefined || this.pending === undefined) return;
+    const move = this.pending;
+    this.pending = undefined;
+    const event = finishFight(this.model.run, move, attackerWins, browserTourStorage());
+    this.events.emit('board-line', boardLine(event));
   }
 
   shutdown(): void {
@@ -74,6 +91,7 @@ export class Board extends Phaser.Scene {
     this.gfx?.destroy();
     this.gfx = undefined;
     this.model = undefined;
+    this.pending = undefined;
     this.held.clear();
     this.pressed = [];
     this.padDown = [];
