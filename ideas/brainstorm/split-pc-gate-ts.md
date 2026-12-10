@@ -1,0 +1,24 @@
+---
+status: idea
+added: 2026-12-08
+sim: no
+size: M
+blocked-by: gate/pool freeze lift (tools/ci/pc-gate.ts is live gate machinery)
+priority: medium
+---
+
+# Split tools/ci/pc-gate.ts (754 lines)
+
+Measured 2026-12-08: the largest non-test source file in src/game, src/ui and tools. The owner wants files kept small (SOLID).
+
+## Proposed fix
+
+After the freeze lifts and with the PC gate idle, split pure decision logic (decide(), status shaping) from the I/O and submit code into sibling modules; no behaviour change; the existing pc-gate tests stay green unchanged.
+
+## Test
+
+The pc-gate tests in tests/repo pass untouched; file-size test stays green.
+
+## Remaining (2026-12-10 closeout)
+
+Partly shipped: pure decision logic lives in `tools/ci/pc-gate-logic.ts` (282 lines) and failure parsing in `tools/ci/pc-gate-failure.ts`, plus `pc-gate-fallbacks.ts`, `pc-gate-notify.ts`, `pc-gate-real.ts`, `pc-gate-stale.ts`. Open: `tools/ci/pc-gate.ts` itself is still 767 lines (grew since the 754 measured); split its I/O and submit code.

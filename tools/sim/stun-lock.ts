@@ -1,11 +1,12 @@
 // Stun lock probe (headless): over an Arcade round robin (Normal AI, level 3) it measures the share of fight ticks each
 // character spends hit-stunned, the longest unbroken stun run (in world ticks and in game ticks), hits per combo and supers per match.
-// Read-only. tsx tools/sim/stun-lock.ts [--seeds 2] [--team-size 1|2] [--roster legacy|released]
+// Read-only. tsx tools/sim/stun-lock.ts [--seeds 2] [--team-size 1|2] [--ai-level 1..5] [--per-race] [--roster legacy|released]
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { inFight, now } from '../../src/core/sim/clock';
 import { EntityFlag, EntityKind, MAX_ENTITIES } from '../../src/core/sim/state';
 import { isStunned } from '../../src/core/sim/systems/arcade/stun';
+import { parseIntFlag } from './cli-flags';
 import { matchSeed, RACES, RELEASED_RACES, runMatch } from './run-match';
 import { StunRunCounter } from './stun-run';
 
@@ -23,9 +24,12 @@ export interface StunLock {
   readonly meanRun: number;
   readonly hitsPerCombo: number;
   readonly supersPerMatch: number;
+  /** Per-race lockShare (only with --per-race; a race is read from the team side, so 2v2 assumes a mono-race team). */
+  readonly perRace?: Record<string, number>;
 }
 
-export function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: readonly string[] = RACES): StunLock {
+function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: readonly string[] = RACES, aiLevel = 3, perRace = false): StunLock {
+  const rs = new Map<string, { stunned: number; total: number }>();
   let stunned = 0;
   let total = 0;
   let longest = 0;
@@ -42,7 +46,7 @@ export function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: reado
         const counters: StunRunCounter[] = [];
         const r = runMatch({
           raceA: races[i] ?? '', raceB: races[j] ?? '', agentA: 'scripted', agentB: 'scripted', seed: matchSeed(1, (i * races.length + j) * seeds + k),
-          level: 3, difficulty: 1, aIsTeam0: k % 2 === 0, ruleset: 'arcade', teamSize, aiLevel: 3,
+          level: 3, difficulty: 1, aIsTeam0: k % 2 === 0, ruleset: 'arcade', teamSize, aiLevel,
           onTick: (world) => {
             const s = world.state;
             for (let id = 0; id < MAX_ENTITIES; id++) {
@@ -51,6 +55,13 @@ export function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: reado
               const c = (counters[id] ??= new StunRunCounter());
               const st = isStunned(s, id);
               if (st) stunned++;
+              if (perRace) {
+                const race = ((s.team[id] ?? 0) === 0) === (k % 2 === 0) ? (races[i] ?? '') : (races[j] ?? '');
+                const e = rs.get(race) ?? { stunned: 0, total: 0 };
+                e.total++;
+                if (st) e.stunned++;
+                rs.set(race, e);
+              }
               const ended = c.tick(st, now(s));
               if (ended > 0) runs.push(ended);
               if (c.longestW > longest) longest = c.longestW;
@@ -84,19 +95,12 @@ export function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: reado
     meanRun: Math.round((runs.reduce((a, b) => a + b, 0) / Math.max(1, runs.length)) * 100) / 100,
     hitsPerCombo: Math.round((hits / Math.max(1, combos)) * 100) / 100,
     supersPerMatch: Math.round((supers / matches) * 1000) / 1000,
+    ...(perRace ? { perRace: Object.fromEntries([...rs].map(([r, e]) => [r, Math.round((e.stunned / e.total) * 10000) / 10000])) } : {}),
   };
 }
 
-/** Strict integer flag: digits only, within [min, max]. Throws a message naming the flag. */
-export function parseIntFlag(flag: string, raw: string | undefined, def: number, min: number, max: number): number {
-  if (raw === undefined) return def;
-  const n = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
-  if (!Number.isSafeInteger(n) || n < min || n > max) throw new Error(`--${flag}: expected an integer in ${String(min)}..${String(max)}, got "${raw}"`);
-  return n;
-}
-
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const { values } = parseArgs({ options: { seeds: { type: 'string' }, 'team-size': { type: 'string' }, roster: { type: 'string' } } });
+  const { values } = parseArgs({ options: { seeds: { type: 'string' }, 'team-size': { type: 'string' }, 'ai-level': { type: 'string' }, 'per-race': { type: 'boolean' }, roster: { type: 'string' } } });
   if (values.roster !== undefined && values.roster !== 'released' && values.roster !== 'legacy') {
     console.error(`unknown --roster ${values.roster} (legacy|released)`);
     process.exit(2);
@@ -104,7 +108,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const races = values.roster === 'released' ? RELEASED_RACES : RACES;
   try {
     const seeds = parseIntFlag('seeds', values.seeds, 2, 1, 10000);
-    console.log(JSON.stringify(measureStunLock(seeds, values['team-size'] === '2' ? 2 : 1, races)));
+    console.log(JSON.stringify(measureStunLock(seeds, values['team-size'] === '2' ? 2 : 1, races, parseIntFlag('ai-level', values['ai-level'], 3, 1, 5), values['per-race'] === true)));
   } catch (e) {
     console.error((e as Error).message);
     process.exit(2);

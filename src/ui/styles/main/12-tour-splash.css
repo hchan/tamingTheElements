@@ -31,13 +31,6 @@
 #tourSplash .vsFighter[data-element='air'] { border-color: #b4c6d4; }
 #tourSplash .vsFighter[data-element='fire'] { border-color: #d0603f; }
 #tourSplash .vsFighter[data-element='earth'] { border-color: #6ea872; }
-#tourSplash .vsWho {
-  margin: 0;
-  font-size: 0.8em;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #aaa;
-}
 #tourSplash .vsName {
   margin: 0;
   font-size: 1.4em;
@@ -47,18 +40,13 @@
 #tourSplash .vsName[data-element='air'] { color: #bcd0da; }
 #tourSplash .vsName[data-element='fire'] { color: #f08a68; }
 #tourSplash .vsName[data-element='earth'] { color: #86c288; }
-#tourSplash .vsElement {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-}
 #tourSplash .vsVs {
   font-size: 2.2em;
   font-style: italic;
   color: #ffe14d;
 }
-#tourSplash .vsStageName {
+#tourSplash .vsStageName,
+#tourSplash .vsStageSub {
   margin: 0 0 8px;
   text-align: center;
   font-size: 1.1em;

@@ -1,4 +1,4 @@
-import { el } from '../dom';
+import { el, svgEl } from '../dom';
 import { worldTourMap, type MapRegion, type RegionStatus } from './world-tour-map-model';
 
 /**
@@ -17,6 +17,7 @@ export interface MapPin {
   readonly state: PinState;
 }
 
+export const TOUR_PINS_ID = 'tourPins';
 export const MAP_W = 360;
 export const MAP_H = 200;
 
@@ -62,29 +63,23 @@ const shapePoints = (e: string, x: number, y: number): string | undefined => {
 };
 
 const FILL: Readonly<Record<string, string>> = { fire: '#a0402c', earth: '#5c7a4a', water: '#3e5f8c', air: '#9db4c0', void: '#74509a' };
-const NS = 'http://www.w3.org/2000/svg';
-const svg = (tag: string, attrs: Readonly<Record<string, string>>): SVGElement => {
-  const n = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-  return n;
-};
 
 function pinGroup(p: MapPin, animate: boolean): SVGElement {
-  const g = svg('g', { 'data-pin': String(p.index + 1), 'data-state': p.state, opacity: p.state === 'locked' ? '0.4' : '1' });
+  const g = svgEl('g', { 'data-pin': String(p.index + 1), 'data-state': p.state, opacity: p.state === 'locked' ? '0.4' : '1' });
   const stroke = p.state === 'current' ? '#ffbf00' : '#fff';
   const sw = p.state === 'current' ? '3' : '1.5';
   const shape = shapePoints(p.element, p.x, p.y);
   g.append(
     shape
-      ? svg('polygon', { points: shape, fill: FILL[p.element] ?? '#888', stroke, 'stroke-width': sw })
-      : svg('circle', { cx: String(p.x), cy: String(p.y), r: '11', fill: FILL[p.element] ?? '#888', stroke, 'stroke-width': sw }),
+      ? svgEl('polygon', { points: shape, fill: FILL[p.element] ?? '#888', stroke, 'stroke-width': sw })
+      : svgEl('circle', { cx: String(p.x), cy: String(p.y), r: '11', fill: FILL[p.element] ?? '#888', stroke, 'stroke-width': sw }),
   );
   if (p.state === 'current') {
-    const ring = svg('circle', { cx: String(p.x), cy: String(p.y), r: '17', fill: 'none', stroke: '#ffbf00', 'stroke-width': '2' });
-    if (animate) ring.append(svg('animate', { attributeName: 'r', values: '15;19;15', dur: '1.6s', repeatCount: 'indefinite' }));
+    const ring = svgEl('circle', { cx: String(p.x), cy: String(p.y), r: '17', fill: 'none', stroke: '#ffbf00', 'stroke-width': '2' });
+    if (animate) ring.append(svgEl('animate', { attributeName: 'r', values: '15;19;15', dur: '1.6s', repeatCount: 'indefinite' }));
     g.append(ring);
   }
-  const t = svg('text', { x: String(p.x), y: String(p.y + 29), 'text-anchor': 'middle', fill: '#fff', 'font-size': '11' });
+  const t = svgEl('text', { x: String(p.x), y: String(p.y + 29), 'text-anchor': 'middle', fill: '#fff', 'font-size': '11' });
   t.textContent = `${String(p.index + 1)} ${word(p.element)}${p.state === 'cleared' ? ' (Cleared)' : p.state === 'locked' ? ' (Locked)' : ''}`;
   g.append(t);
   return g;
@@ -92,17 +87,17 @@ function pinGroup(p: MapPin, animate: boolean): SVGElement {
 
 /** A small standalone SVG of an element's pin shape (decorative: the caller gives the words). */
 export function elementGlyph(element: string, size = 48): SVGElement {
-  const root = svg('svg', { viewBox: '0 0 40 40', width: String(size), height: String(size), 'aria-hidden': 'true', focusable: 'false' });
+  const root = svgEl('svg', { viewBox: '0 0 40 40', width: String(size), height: String(size), 'aria-hidden': 'true', focusable: 'false' });
   const shape = shapePoints(element, 20, 20);
   const attrs = { fill: FILL[element] ?? '#888', stroke: '#fff', 'stroke-width': '1.5' };
-  root.append(shape ? svg('polygon', { points: shape, ...attrs }) : svg('circle', { cx: '20', cy: '20', r: '11', ...attrs }));
+  root.append(shape ? svgEl('polygon', { points: shape, ...attrs }) : svgEl('circle', { cx: '20', cy: '20', r: '11', ...attrs }));
   return root;
 }
 
 const REGION_WORD: Readonly<Record<RegionStatus, string>> = { cleared: 'Cleared', current: 'Next', locked: 'Locked', partial: 'In progress' };
 
 /** Visible text of a region tile: the status is a word, never colour alone. */
-export const regionText = (r: MapRegion): string =>
+const regionText = (r: MapRegion): string =>
   `${word(r.element)}${r.boss ? ' (Boss)' : ''}: ${String(r.cleared)} of ${String(r.stages.length)} cleared, ${REGION_WORD[r.status]}`;
 
 /** Element regions in visit order plus a one-line path to the boss. The current region is a tab stop (no aria-current: the pin list owns it). */
@@ -131,20 +126,20 @@ function regionsView(pins: readonly MapPin[]): HTMLElement {
 export function tourMapView(pins: readonly MapPin[], reducedMotion: boolean): HTMLElement {
   const wrap = el('div');
   wrap.id = 'tourMap';
-  const root = svg('svg', {
+  const root = svgEl('svg', {
     viewBox: `0 0 ${String(MAP_W)} ${String(MAP_H)}`,
     role: 'img',
     'aria-label': mapSummary(pins),
     width: '100%',
     style: 'max-width:640px;height:auto;display:block;margin:0 auto',
   });
-  root.append(svg('polyline', {
+  root.append(svgEl('polyline', {
     points: pins.map((p) => pt(p.x, p.y)).join(' '),
     fill: 'none', stroke: '#887', 'stroke-width': '3', 'stroke-dasharray': '6 4',
   }));
   for (const p of pins) root.append(pinGroup(p, !reducedMotion));
   const list = el('ol');
-  list.id = 'tourPins';
+  list.id = TOUR_PINS_ID;
   for (const p of pins) {
     // Visible tile text is short ("Stage 1  Air"); the comma phrase is the accessible name only.
     const li = el('li');

@@ -101,7 +101,7 @@ test.describe('parity golden paths', () => {
     });
     // The not-ready button is aria-disabled (a11y7) but stays clickable to explain why; Playwright treats aria-disabled as not enabled.
     await page.locator('#' + PORTAL).click({ force: true });
-    expect(alert).toContain('You must select 3 heroes');
+    expect(alert).toContain('No hero has been selected yet');
     expect(await page.evaluate<string>(`window.__TTE__.state().route`)).toBe('#garrison');
 
     await startBattle(page, PORTAL, 3);
@@ -181,7 +181,7 @@ test.describe('parity golden paths', () => {
        a.step(60, [0, 0]);`,
     );
     await waitForRoute(page, '#victory');
-    await expect(page.getByText(/Captured .+!/)).toBeVisible();
+    await expect(page.getByText(/Snagged .+!/)).toBeVisible();
     await goToHash(page, '#garrison');
     await expect(page.locator('#garrisonTable .garrisonRow')).toHaveCount(save.garrison.length + 1);
     expect((await storedSave(page)).garrison).toHaveLength(save.garrison.length + 1);

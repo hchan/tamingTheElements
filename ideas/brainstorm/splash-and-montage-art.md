@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-16
+priority: medium
 ---
 
 Status (2026-11-27 triage): partly built (splash S3 pickers backdrop merged); remaining: hero-select splash per hero, win/loss splashes, vs and end-of-match montages, Help header art.
@@ -19,16 +20,6 @@ Why: the menu and select screens are the first thing players see and read bland 
 - Owner-gated: yes for the art (show a contact sheet first, as with roster24); the layout and reveal logic are pre-approved.
 - Player-facing text: Play, Versus, Online, Settings, Help only; never Classic, Arcade, ruleset or Capture (Snag).
 
-## Progress note (2026-11-19)
-Missing element variants (earth first) queued from .scratch/plans/splash-next-queue.json (11 prompts x 4 seeds, round 2 of 2).
-
-## Status (2026-11-27)
-In progress: splash-art helper (S1) merged; select-screen element backdrops (S3, branch wt-splash-s3) built; S4-S6 pending.
-
-## Remaining (2026-11-27)
-Goal: S6 (remaining step after S4, S5).
-Next step: read the S6 brief in .scratch/plans/splash-next-queue.json and build it; verify with real-game screenshots.
-Files: src/ui/screens, splash CSS, assets. Size M. Sim-blocked: no. Shared files: asset manifest.
-
-## Integration 2026-11-27 (b27)
-Integrated 13 art-director-approved backdrops (team fire/water/air, help fire/water, plate air/earth, win and lose fire/water/air) via tools/assets/splash-gen/integrate.ts (t2i names accepted; convert.py gained darken and heal options: plate air centre darkened 12%, speck healed at the bottom-right of lose air). Void and never integrated: team r1 45432/45436/45439, plate earth 45193. Help earth 45803 stays as shipped (no splash cell; falls back to arena art). Help header screenshot with fire art checked.
+## Remaining (2026-12-10 triage)
+Shipped: S1 helper, S3 select backdrops, S4 win/lose backdrop, S5 Help header, and splash.json groups hero, vs, intro, online, settings, credits, loading ([splash-hero-group](../done/splash-hero-group.md), [vs-backdrops-integrate](../done/vs-backdrops-integrate.md), [splash-intro-online-groups](../done/splash-intro-online-groups.md)); art is the art session's.
+One item left (S6): wire the hero, vs and intro groups into hero-select, Versus and arena-intro screens, plus the team-select reveal and vs/end-of-match montage sequencing (no reveal code in src/ui yet). Verify with real-game screenshots. Files: src/ui/screens, splash CSS.

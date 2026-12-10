@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { defaultShadowPath, reportFile } from './evidence-shadow-report';
 import { agentBranchLines, collectAgentBranches, type AgentBranch, type AgentBranchError } from './coord-tick-branches';
 
 export interface StepResult {
@@ -21,6 +22,32 @@ export interface TickDeps {
   mergesSinceLastTick: () => MergeCount;
   /** Optional: worktree-agent-* branches for the nothing-to-merge / ready-to-merge lines. */
   agentBranches?: () => AgentBranch[] | AgentBranchError;
+  /** Optional: raw `pool:check --locks` JSON, for the builders/scouts count line. */
+  liveClaims?: () => string;
+  /** Optional: evidence-shadow report lines (`reportFile`), for the one summary line. */
+  shadowReport?: () => string[];
+}
+
+/** One line from the evidence-shadow report: its summary line (`N rows, A allow, R refuse, ...`) or `no shadow rows yet`. */
+export function shadowLine(report: readonly string[]): string {
+  return `evidence-shadow: ${report[report.length - 1] ?? 'no shadow rows yet'}`;
+}
+
+/** `pool:check --locks` output: the live claims. Not part of STEPS (it is an optional extra line). */
+export const LOCKS_CMD = 'corepack pnpm -s pool:check --locks';
+
+/** One line with running builders and scouts, counted as distinct claim slugs (scout* slugs are scouts); unreadable output is said so, never 0. */
+export function agentCountsLine(out: string): string {
+  let slugs: string[];
+  try {
+    const parsed: unknown = JSON.parse(out);
+    if (!Array.isArray(parsed)) throw new Error('not a list');
+    slugs = [...new Set(parsed.map((c: { slug?: unknown }) => String(c.slug ?? '')).filter((s) => s !== ''))];
+  } catch {
+    return 'agents: unknown (pool:check --locks output unreadable)';
+  }
+  const scouts = slugs.filter((s) => /^scout/.test(s));
+  return `agents (live claims): ${String(slugs.length - scouts.length)} builders, ${String(scouts.length)} scouts`;
 }
 
 export const STEPS = {
@@ -76,6 +103,18 @@ export function countMerges(run: Runner, prev: string): MergeCount {
 const STALE_RE = /^stale-ideas \d+:/;
 /** The `stale-ideas N: ...` line `pool:check --next` prints first, if any. */
 export const staleIdeasOf = (nextOut: string): string | undefined => nextOut.split('\n').map((l) => l.trim()).find((l) => STALE_RE.test(l));
+/** `stale-ideas: N (fix: <fix line>)` from the `stale-ideas N:` and `fix: ...idea:move` lines `pool:check --next` prints (staleIdeasLine, staleFixLine); undefined when N is 0. */
+export const staleFixSummaryOf = (nextOut: string): string | undefined => {
+  const lines = nextOut.split('\n').map((l) => l.trim());
+  const n = /^stale-ideas (\d+):/.exec(lines.find((l) => STALE_RE.test(l)) ?? '')?.[1];
+  const fix = lines.find((l) => /^fix: corepack pnpm -s idea:move /.test(l));
+  return n && fix ? `stale-ideas: ${n} (${fix})` : undefined;
+};
+/** `stale-ideas-move: N (run: tsx tools/ci/idea-move-stale.ts in a worktree)`: the tick runs in the main checkout, which must not be written, so it only names the mover (idea-move-stale.ts); undefined when N is 0. */
+export const staleMoveLineOf = (nextOut: string): string | undefined => {
+  const n = /^stale-ideas (\d+):/.exec(staleIdeasOf(nextOut) ?? '')?.[1];
+  return n && n !== '0' ? `stale-ideas-move: ${n} (run: tsx tools/ci/idea-move-stale.ts in a worktree)` : undefined;
+};
 const HELD_RE = /^held-done \d+:/;
 /** The `held-done N: <slug> (<branch>), ...` line `pool:check --next` prints after the stale-ideas line, if any. */
 export const heldDoneOf = (nextOut: string): string | undefined => nextOut.split('\n').map((l) => l.trim()).find((l) => HELD_RE.test(l));
@@ -134,14 +173,16 @@ export function tick(deps: TickDeps): string[] {
   const l1 = deps.load1();
   const summary = [
     `load1 ${l1.toFixed(1)}${l1 >= 28 ? ' (>= 28: launch nothing)' : ''}`,
+    ...(deps.liveClaims ? [agentCountsLine(deps.liveClaims())] : []),
     `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)} | ${sloWord}`,
     mergesLine(deps.mergesSinceLastTick()),
     `nightly:diagnose exit ${String(diag.code)}: ${verdict}`,
+    ...(deps.shadowReport ? [shadowLine(deps.shadowReport())] : []),
     `launchable (pool:check --next): ${first(next.out.split('\n').filter((l) => !STALE_RE.test(l.trim()) && !HELD_RE.test(l.trim())).join('\n'))}`,
   ];
   const starved = starvedLine(next.out);
   const agents = deps.agentBranches ? agentBranchLines(deps.agentBranches()) : [];
-  return [...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...details];
+  return [...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(staleFixSummaryOf(next.out) ? [staleFixSummaryOf(next.out) as string] : []), ...(staleMoveLineOf(next.out) ? [staleMoveLineOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...details];
 }
 
 function shell(cmd: string): StepResult {
@@ -161,7 +202,7 @@ function realMerges(): MergeCount {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches });
+  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()) });
   for (const line of lines) console.log(line);
   if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
 }

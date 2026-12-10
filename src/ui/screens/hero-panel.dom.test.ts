@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
-import { CHARACTERS, getCharacter } from '@core/menu-index';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetSplashIndexCache } from '../../game/platform/splash-art';
+import { CHARACTERS, RACE_SUPERS, getCharacter } from '@core/menu-index';
 import type { CharacterId } from '@core/menu-index';
 import { ELEMENT_ORDER, heroProfile, heroStyle, heroesPerElement } from './hero-info';
-import { ALIGNMENT_HINT, heroGrid, heroQuirks, heroPanel, styleBadge } from './hero-panel';
+import { ALIGNMENT_HINT, heroAbilityList, heroGrid, heroQuirks, heroPanel, heroStatsList, styleBadge, SUPER_DRAIN_QUIRK } from './hero-panel';
 
 const RACES = CHARACTERS.slice(0, 14)
   .filter((c) => ELEMENT_ORDER.includes(c.element))
@@ -133,12 +134,94 @@ describe('hero panel Quirks chips', () => {
   };
   it('shows the falloff chip for a Fire Blast hero and the drain chip for Wispera', () => {
     expect(chips('sindarosa' as CharacterId)).toEqual(['Shots fade with distance']);
-    expect(chips('wispera' as CharacterId)).toEqual(['Drains health on hit']);
+    expect(chips('wispera' as CharacterId)).toEqual(['Drains health on hit', SUPER_DRAIN_QUIRK]);
+  });
+  it('shows the super-drain chip exactly for the heroes whose super has drainPm', () => {
+    const drainers = Object.entries(RACE_SUPERS).filter(([, s]) => s.drainPm > 0).map(([slug]) => slug).sort();
+    expect(drainers).toEqual(['fiara', 'glimmaw', 'umbrel', 'wispera']);
+    for (const slug of drainers) expect(chips(slug as CharacterId), slug).toContain(SUPER_DRAIN_QUIRK);
+    expect(chips('fiara' as CharacterId)).toEqual([SUPER_DRAIN_QUIRK]);
+    expect(chips('cyclonius' as CharacterId)).not.toContain(SUPER_DRAIN_QUIRK);
   });
   it('shows no quirk row for a hero without a quirk', () => {
     const p = heroPanel();
     p.show('rokcore' as CharacterId);
     expect(heroQuirks('rokcore' as CharacterId)).toEqual([]);
     expect(p.node.querySelector('.heroQuirks')).toBeNull();
+  });
+});
+
+describe('hero panel builders', () => {
+  const p = heroProfile(RACES[0] as CharacterId);
+  it('heroStatsList has one row per stat and a Life hint', () => {
+    const dl = heroStatsList(p.stats, RACES.map((r) => getCharacter(r).maxHealth));
+    expect(dl.className).toBe('heroStats');
+    expect(dl.children).toHaveLength(p.stats.length);
+    expect(dl.querySelectorAll('dd.heroLifeHint')).toHaveLength(1);
+  });
+  it('heroAbilityList has one item per ability with the Player 2 key title', () => {
+    const ul = heroAbilityList(p.abilities);
+    expect(ul.querySelectorAll('li.heroAbility')).toHaveLength(p.abilities.length);
+    expect(ul.querySelector('.heroKey')?.getAttribute('title')).toMatch(/^Player 2: /);
+  });
+  describe('ability icon image handlers', () => {
+    const firstIcon = (): { box: HTMLElement; img: HTMLImageElement } => {
+      for (const r of RACES) {
+        const ul = heroAbilityList(heroProfile(r).abilities);
+        const img = ul.querySelector<HTMLImageElement>('.heroAbilityIcon img');
+        if (img?.parentElement) return { box: img.parentElement, img };
+      }
+      throw new Error('no hero has an ability sprite');
+    };
+    const sized = (img: HTMLImageElement, w: number, h: number): void => {
+      Object.defineProperty(img, 'naturalWidth', { value: w, configurable: true });
+      Object.defineProperty(img, 'naturalHeight', { value: h, configurable: true });
+    };
+    it('a strip (width >= 3x height) gets heroIconStrip on load', () => {
+      const { img } = firstIcon();
+      sized(img, 300, 100);
+      img.dispatchEvent(new Event('load'));
+      expect(img.classList.contains('heroIconStrip')).toBe(true);
+    });
+    it('a square image does not', () => {
+      const { img } = firstIcon();
+      sized(img, 100, 100);
+      img.dispatchEvent(new Event('load'));
+      expect(img.classList.contains('heroIconStrip')).toBe(false);
+    });
+    it('an error removes the img, keeps the mark and the aria-hidden box', () => {
+      const { box, img } = firstIcon();
+      img.dispatchEvent(new Event('error'));
+      expect(box.querySelector('img')).toBeNull();
+      expect(img.isConnected).toBe(false);
+      expect(box.querySelector('.heroAbilityMark')).not.toBeNull();
+      expect(box.getAttribute('aria-hidden')).toBe('true');
+    });
+  });
+});
+
+describe('heroPanel backdrop', () => {
+  const flush = async (): Promise<void> => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+  afterEach(() => { vi.unstubAllGlobals(); resetSplashIndexCache(); });
+  it('sets data-splash=hero and --splash-bg after a pick', async () => {
+    resetSplashIndexCache();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ hero: { fire: 'img/splash/hero-fire.webp', water: 'img/splash/hero-water.webp' } }) })));
+    const first = RACES[0];
+    if (!first) throw new Error('no races');
+    const id = RACES.find((r) => getCharacter(r).element === 'fire') ?? first;
+    const panel = heroPanel();
+    panel.show(id);
+    await flush();
+    expect(panel.node.dataset['splash']).toBe('hero');
+    expect(panel.node.style.getPropertyValue('--splash-bg')).toContain('hero-fire.webp');
+  });
+  it('falls back to the arena art (never throws) when the index fetch fails', async () => {
+    resetSplashIndexCache();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
+    const panel = heroPanel();
+    panel.show(RACES[0] ?? (() => { throw new Error('no races'); })());
+    await flush();
+    expect(panel.node.dataset['splash']).toBe('hero');
+    expect(panel.node.style.getPropertyValue('--splash-bg')).toContain('arena-art/arena-');
   });
 });

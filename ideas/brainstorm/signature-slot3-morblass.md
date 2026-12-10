@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-13
+priority: medium
 ---
 
 # Morblass slot 3: Rime Urchin (trap, water)
@@ -49,3 +50,5 @@ SIM_VERSION and golden impact:
 Follow-ups (max 2):
 1. Opus planner: the shared per-hero slot-3 trap table (kind, cooldown, life, damage, stun per hero) in `arcade-traps.ts`/`trap.ts`/`view.ts`, which Morblass's Urchin is then the first data row of.
 2. Decide the Cleanse question (freeze as `iced` CC and cleansable vs plain stun) and the 20-tick melt (recommend instant douse) before the design table text is final.
+
+- 2026-12-10 progress: dark slice built (RIME_URCHIN_ENABLED=false, Spike variant, TRAP_URCHIN_DEF, fire douse, tests in trap-urchin.test.ts); see [done twin](../done/morblass-rime-urchin-dark-slice.md). Stun is 36 plain hit-stun, no Cleanse; SIM_VERSION and goldens unchanged.

@@ -8,11 +8,7 @@ import {
   readChatReports,
   type ChatReportStorage,
 } from './chat-report';
-
-function mem(): ChatReportStorage & { data: Map<string, string> } {
-  const data = new Map<string, string>();
-  return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
-}
+import { memoryStore } from '../../platform/memory-store-kit';
 
 describe('chat-report', () => {
   it('keeps only the last lines and bounds reason', () => {
@@ -25,7 +21,7 @@ describe('chat-report', () => {
   });
 
   it('ring trims to the cap, oldest dropped', () => {
-    const s = mem();
+    const s = memoryStore();
     for (let i = 0; i < CHAT_REPORT_MAX_REPORTS + 5; i++) {
       appendChatReport(s, buildChatReport({ matchId: i, nowMs: i, reason: 'r', lines: ['a'] }));
     }
@@ -35,7 +31,7 @@ describe('chat-report', () => {
   });
 
   it('corrupt or wrong-shaped data reads as empty or filtered', () => {
-    const s = mem();
+    const s = memoryStore();
     s.data.set(CHAT_REPORT_KEY, '{nope');
     expect(readChatReports(s)).toEqual([]);
     s.data.set(CHAT_REPORT_KEY, '{"a":1}');

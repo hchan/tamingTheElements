@@ -3,27 +3,49 @@
  * (run without --claim), and a slug whose exit was 10/11/12 must be marked dropped/blocked.
  * Format: `## <slug>` blocks (canonical) or `- <slug> ... pool:check exit <N>` bullets; see scout-format.ts.
  * The result (and `dropped`/`blocked` for 10/11/12/13) may be on the heading or any line of the block.
+ * Soft flag: a block without an `already-done-check:` line prints a WARN (exit code unchanged).
  * Usage: tsx tools/ci/scout-brief-check.ts <scout-output.md>  (exit 1 on problems)
  */
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { parseScoutBriefs } from './scout-format';
+import { ALREADY_DONE_RE, E2E_SPEC_RE, FIELD_LINE_RE, RED_FIX_SLUG_RE, TOUCHED_SINCE_RE, parseScoutBriefs } from './scout-format';
 
 const BLOCK_EXITS = new Set([10, 11, 12, 13]);
+/** `exit 13 (new slug, ...)`: a fresh scout slug has no idea file yet, which is expected, not a drop. */
+const NEW_SLUG_RE = /pool:check\s+exit\s+13\s*\(\s*new slug\b/i;
+
+/** Slugs whose pool line marks exit 13 as a new slug (KEEP). */
+export function scoutNewSlugs(text: string): Set<string> {
+  return new Set(parseScoutBriefs(text).filter((b) => NEW_SLUG_RE.test(b.lines.join('\n'))).map((b) => b.slug));
+}
 
 export function scoutBriefProblems(text: string): string[] {
   const out: string[] = [];
   for (const b of parseScoutBriefs(text)) {
     const block = b.lines.join('\n');
+    const pri = b.lines.map((l) => FIELD_LINE_RE.exec(l)).find((m) => m?.[1] === 'priority')?.[2]?.trim();
+    if (pri !== undefined && !/^(high|medium|low)$/.test(pri)) out.push(`${b.slug}: priority must be high, medium or low`);
     const r = /pool:check\s+exit\s+(\d+)/i.exec(block);
     if (!r) { out.push(`${b.slug}: no pool:check result`); continue; }
+    if (Number(r[1]) === 13 && NEW_SLUG_RE.test(block)) continue;
     if (BLOCK_EXITS.has(Number(r[1])) && !/\b(dropped|blocked)\b/i.test(block)) out.push(`${b.slug}: exit ${r[1]} but not marked dropped/blocked`);
   }
   return out;
 }
 
-export interface PoolVerdict { code: number; reason?: string }
-export interface SlugClass { slug: string; kind: 'drop' | 'verify' | 'keep'; reason?: string }
+/** Soft flags (never change the exit code): a brief without an `already-done-check:` line. */
+export function scoutBriefWarnings(text: string): string[] {
+  const out: string[] = [];
+  for (const b of parseScoutBriefs(text)) {
+    if (!b.lines.some((l) => ALREADY_DONE_RE.test(l))) out.push(`WARN ${b.slug}: no already-done-check: line (git log -S<symbol> / git grep result)`);
+    const redFix = RED_FIX_SLUG_RE.test(b.slug) || b.lines.some((l) => E2E_SPEC_RE.test(l));
+    if (redFix && !b.lines.some((l) => TOUCHED_SINCE_RE.test(l))) out.push(`WARN ${b.slug}: red-fix brief has no touched-since: line (git log <last-green>..main -- <spec> output)`);
+  }
+  return out;
+}
+
+interface PoolVerdict { code: number; reason?: string }
+interface SlugClass { slug: string; kind: 'drop' | 'verify' | 'keep'; reason?: string }
 
 /** Slugs listed in scout output, in order, without duplicates. */
 export function scoutSlugs(text: string): string[] {
@@ -31,7 +53,7 @@ export function scoutSlugs(text: string): string[] {
 }
 
 /** Injected dedupe inputs: slugs in ideas/done and `git log main` merge subjects. */
-export interface KnownWork { doneSlugs: ReadonlySet<string>; mergeSubjects: readonly string[] }
+export interface KnownWork { doneSlugs: ReadonlySet<string>; mergeSubjects: readonly string[]; commitSubjects?: readonly string[] }
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -43,24 +65,35 @@ export function knownReason(slug: string, known: KnownWork): string | undefined 
   return hit ? `already merged: ${hit}` : undefined;
 }
 
-/** Real inputs: ideas/done file names and `git log main --merges` subjects. */
+/** A non-merge commit subject naming the slug (e.g. "Close x ... (y)"): needs a human look, so VERIFY. */
+export function commitMention(slug: string, known: KnownWork): string | undefined {
+  const re = new RegExp(`(^|[^a-z0-9-])${escapeRe(slug)}($|[^a-z0-9-])`);
+  const hit = known.commitSubjects?.find((m) => re.test(m));
+  return hit ? `named in commit: ${hit}` : undefined;
+}
+
+/** Real inputs: ideas/done file names, `git log main --merges` subjects and the last 300 non-merge subjects. */
 export function readKnownWork(): KnownWork {
   const done = new Set<string>();
   try { for (const f of readdirSync('ideas/done')) if (f.endsWith('.md')) done.add(f.slice(0, -3)); } catch { /* no done dir */ }
   const r = spawnSync('git', ['log', 'main', '--merges', '--format=%s'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  return { doneSlugs: done, mergeSubjects: r.stdout.split('\n').filter(Boolean) };
+  const c = spawnSync('git', ['log', 'main', '--no-merges', '-n', '300', '--format=%s'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return { doneSlugs: done, mergeSubjects: r.stdout.split('\n').filter(Boolean), commitSubjects: c.stdout.split('\n').filter(Boolean) };
 }
 
 /**
  * Prefilter through an injected pool:check verdict (never claims). Exit 13 (no idea file) and exit 10 with an
  * `ideas/done` reason are DROP; any other exit 10 (a merge subject or probe that may only mention the slug) is VERIFY.
  */
-export function classifySlugs(slugs: readonly string[], poolVerdict: (slug: string) => PoolVerdict, known?: KnownWork): SlugClass[] {
+export function classifySlugs(slugs: readonly string[], poolVerdict: (slug: string) => PoolVerdict, known?: KnownWork, newSlugs: ReadonlySet<string> = new Set()): SlugClass[] {
   return slugs.map((slug): SlugClass => {
     const k = known ? knownReason(slug, known) : undefined;
     if (k) return { slug, kind: 'drop', reason: k };
     const v = poolVerdict(slug);
     const reason = v.reason ?? '';
+    if (v.code === 13 && newSlugs.has(slug)) return { slug, kind: 'keep' };
+    const cm = known ? commitMention(slug, known) : undefined;
+    if (cm) return { slug, kind: 'verify', reason: cm };
     if (v.code === 13) return { slug, kind: 'drop', reason: reason || 'no idea file' };
     if (v.code === 10) return /^ideas\/done\b/.test(reason) ? { slug, kind: 'drop', reason } : { slug, kind: 'verify', reason };
     return { slug, kind: 'keep' };
@@ -84,7 +117,7 @@ if (process.argv[1]?.endsWith('scout-brief-check.ts')) {
   if (!file) { console.error('usage: scout-brief-check.ts <file>'); process.exit(2); }
   const text = readFileSync(file, 'utf8');
   const problems = scoutBriefProblems(text);
-  const classes = classLines(classifySlugs(scoutSlugs(text), spawnPoolVerdict, readKnownWork()));
-  for (const p of [...problems, ...classes]) console.log(p);
+  const classes = classLines(classifySlugs(scoutSlugs(text), spawnPoolVerdict, readKnownWork(), scoutNewSlugs(text)));
+  for (const p of [...problems, ...classes, ...scoutBriefWarnings(text)]) console.log(p);
   process.exit(problems.length || classes.some((l) => l.startsWith('DROP')) ? 1 : 0);
 }
