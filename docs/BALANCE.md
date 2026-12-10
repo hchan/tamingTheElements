@@ -754,6 +754,6 @@ A Fire Bomb or Spike hit takes `min(damagePm, TRAP_PM_CAP 1540)`; only Umbrel (2
 
 `balance:compare --ruleset arcade` (1v1, before -> after): umbrel 56.1% -> 55.6% (-0.5pp), kindrel +0.3, wispera +0.3, fiara +0.2, rokcore -0.2, all others +0.0; stalemates 4 -> 4, timeouts 0 -> 0, melee vs ranged 43.8% -> 43.9%. Only the `arcade-roster24-b3` golden (Ouroth + Umbrel) changed content; every other golden changed only its `simVersion` header. The Arcade 1v1, full-roster and 2v2 baselines were re-recorded.
 
-## Arcade 2v2 life re-fit (SIM_VERSION 130)
+## Arcade 2v2 life re-fit (SIM_VERSION 131)
 
 After the stun retune (v124) and the push-apart (v126) the 2v2 spread was 39.7 % (morblass) to 60.7 % (glimmaw) at 16 seeds, outside the .424-.584 target. 10 `ARCADE_2V2_LIFE_PM` rows were re-fit with the `tools/sim/team-weakness/mods.mts` what-if (TTE_MODS `life:<race>=<pm>`, 16 seeds, released roster, 2208 matches x 2): round 1 gave 42.9-61.7 % (wispera overshot at 590), round 2 (the committed values) 42.4 % (sindarosa) to 57.6 % (wispera). Abyssor 2v2: 59.8 % -> 50.5 %. morblass 842 -> 960, umbrel 660 -> 720, kindrel 642 -> 660, quarrak 625 -> 640, wispera 555 -> 570, durrok 472 -> 490, glimmaw 682 -> 650, abyssor 453 -> 420, lavax 826 -> 780, pax 593 -> 580. 1v1 is untouched; the same table sets 3v3 life, so 3v3 life moves for those heroes (not measured).
