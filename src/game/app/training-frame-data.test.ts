@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, type RenderView,
 } from '@core/index';
+import { FRAME_TRACE } from './training-frame-trace.generated';
 import {
   dashFrameData,
   frameDataFor,
@@ -124,5 +125,17 @@ describe('slots beyond team 0', () => {
     const cap = (readyTick: number) => ({ sprite, readyTick, cooldownTicks: 50 });
     expect(t.poll(fullView({ capture: cap(0), arcade: false }))).toBeUndefined();
     expect(t.poll(fullView({ capture: cap(60), arcade: false }))?.label).toBe(sprite);
+  });
+});
+
+describe('measured trace', () => {
+  it('uses the traced startup and ready tick for a basic attack', () => {
+    const [sprite, row] = Object.entries(FRAME_TRACE).find(([, r]) => r.hit >= 0 && r.ready > r.hit) ?? [];
+    if (!sprite || !row) throw new Error('no usable trace row');
+    const fd = frameDataFor(sprite, 9999);
+    expect(fd?.startup).toBe(row.hit);
+    expect(fd?.startupKnown).toBe(true);
+    expect((fd?.startup ?? 0) + (fd?.active ?? 0) + (fd?.recovery ?? 0)).toBeGreaterThanOrEqual(row.ready);
+    expect(fd?.recovery).toBeLessThan(9999);
   });
 });
