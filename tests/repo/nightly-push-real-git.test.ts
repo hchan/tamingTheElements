@@ -224,16 +224,30 @@ describe('pushCleanNight with real git (bare origin, clone, detached nightly wor
     expect(git(clone, 'rev-list', '--count', `${tRed}..${originMain()}`)).toBe('0');
   });
 
-  it('second chance, tonight not-run: nothing pushed (no e2e evidence), even with a green older run', () => {
+  it('second chance, tonight not-run: pushes last green L (origin/main is its ancestor); reason names not-run and L', () => {
     const l = commit(clone, 'l.txt');
     const tNo = commit(clone, 'n.txt');
     const notRun = { ...night(tNo), state: 'not-run' as const };
     mkdirSync(statusDir, { recursive: true });
     writeFileSync(join(statusDir, 'nightly-history.jsonl'), `${JSON.stringify(night(l))}\n${JSON.stringify(notRun)}\n`);
+    expect(pushLastGreen(deps(), tNo, START.getTime())).toBe(true);
+    expect(originMain()).toBe(l);
+    expect(git(clone, 'rev-list', '--count', `${tNo}..${originMain()}`)).toBe('0');
+    const reason = readPushStatus(statusDir)?.reason ?? '';
+    expect(reason).toContain(`tonight's full run at ${tNo.slice(0, 7)} did not run`);
+    expect(reason).toContain(l.slice(0, 7));
+  });
+
+  it('second chance, tonight not-run and last green already in origin/main: nothing pushed', () => {
+    const l = commit(clone, 'l.txt');
+    git(clone, 'push', 'origin', `${l}:main`);
+    mkdirSync(statusDir, { recursive: true });
+    const tNo = commit(clone, 'n.txt');
+    const notRun = { ...night(tNo), state: 'not-run' as const };
+    writeFileSync(join(statusDir, 'nightly-history.jsonl'), `${JSON.stringify(night(l))}\n${JSON.stringify(notRun)}\n`);
     const before = originMain();
     expect(pushLastGreen(deps(), tNo, START.getTime())).toBe(false);
     expect(originMain()).toBe(before);
-    expect(pushes()).toHaveLength(0);
   });
 
   it('3c. a failing gate:commit refuses; a dirty main checkout is never read (sha-based) and does not block', () => {

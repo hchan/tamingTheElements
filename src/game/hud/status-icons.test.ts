@@ -4,7 +4,7 @@ import { FRIENDLY_COLOR, HC_FRIENDLY_COLOR, HC_HOSTILE_COLOR, HOSTILE_COLOR } fr
 import { mainBar, sideOffset } from './bars';
 import { hudFrame } from './arcade-hud';
 import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, TRAP_PUDDLE_LINGER_TICKS } from '@core/index';
-import { CC_ICONS, CHIP_FONT, DR_WORD, STATUS_WORD, WEATHER_WORD, CHIP_FILL_ALPHA, CHIP_GAP, CHIP_MAX, CHIP_W, CHIP_Y, PORTRAIT_CHIP_MAX, chipText, ccDrRaws, collectStatusChips, fitChipFont, secsLeft, weatherEffect } from './status-icons';
+import { CC_ICONS, CHIP_FONT, DR_WORD, STATUS_WORD, WEATHER_WORD, CHIP_FILL_ALPHA, CHIP_GAP, CHIP_MAX, CHIP_W, CHIP_Y, PORTRAIT_CHIP_MAX, TICKS_PER_SEC, chipText, ccDrRaws, collectStatusChips, fitChipFont, secsLeft, weatherEffect } from './status-icons';
 
 interface Opts {
   tick?: number;
@@ -43,7 +43,7 @@ const chips = (o: Opts, element: Element = 'fire', offset = 0, hc = false) => co
 describe('status chip helpers', () => {
   it('rounds seconds up so a running effect never reads 0s', () => {
     expect(secsLeft(1)).toBe(1);
-    expect(secsLeft(50)).toBe(1);
+    expect(secsLeft(TICKS_PER_SEC)).toBe(1);
     expect(secsLeft(51)).toBe(2);
     expect(secsLeft(0)).toBe(0);
     expect(secsLeft(-5)).toBe(0);

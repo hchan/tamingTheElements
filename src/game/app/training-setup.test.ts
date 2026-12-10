@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { ArenaLaunch } from '../scenes/launch';
 import { DEFAULT_PICK } from './arcade-pick';
 import { TrainingDummy } from './training-dummy';
 import { applyTickCheats, ARCADE_TEAM_BASE, ArcadeT, createMatch, METER_MAX } from '@core/index';
 import { DEFAULT_DUMMY_MODE, trainingLaunch, trainingSession } from './training-setup';
 import type { TickCheats } from '@core/menu-index';
-import type { ArenaLaunch } from '../scenes/launch';
 
 const tick = (l: ArenaLaunch | undefined): TickCheats => (l?.tickCheats as () => TickCheats)();
 
@@ -43,5 +43,60 @@ describe('trainingLaunch', () => {
     world.state.arcade[slot] = 0;
     applyTickCheats(world, tick(launches[1]));
     expect(world.state.arcade[slot]).toBe(METER_MAX);
+  });
+});
+
+describe('trainingSession', () => {
+  const setup = (): { launches: ArenaLaunch[]; session: ReturnType<typeof trainingSession> } => {
+    const launches: ArenaLaunch[] = [];
+    return { launches, session: trainingSession((l) => launches.push(l), 7) };
+  };
+  const dummyOf = (l: ArenaLaunch | undefined): TrainingDummy => l?.enemy as TrainingDummy;
+
+  it('start launches once with a default-mode TrainingDummy', () => {
+    const { launches, session } = setup();
+    expect(launches).toHaveLength(0);
+    session.start();
+    expect(launches).toHaveLength(1);
+    expect(dummyOf(launches[0])).toBeInstanceOf(TrainingDummy);
+    expect(dummyOf(launches[0]).getMode()).toBe(DEFAULT_DUMMY_MODE);
+  });
+
+  it('setMode before start applies to the first launch', () => {
+    const { launches, session } = setup();
+    session.setMode('guard');
+    expect(launches).toHaveLength(0);
+    session.start();
+    expect(launches).toHaveLength(1);
+    expect(dummyOf(launches[0]).getMode()).toBe('guard');
+  });
+
+  it('setMode after start updates the live dummy and keeps it for restarts without relaunching', () => {
+    const { launches, session } = setup();
+    session.start();
+    const first = dummyOf(launches[0]);
+    session.setMode('guard');
+    expect(launches).toHaveLength(1);
+    expect(first.getMode()).toBe('guard');
+    session.reset();
+    expect(launches).toHaveLength(2);
+    expect(dummyOf(launches[1]).getMode()).toBe('guard');
+  });
+
+  it('setGhost relaunches straight away', () => {
+    const { launches, session } = setup();
+    session.start();
+    session.setGhost(undefined);
+    expect(launches).toHaveLength(2);
+    expect(dummyOf(launches[1])).toBeInstanceOf(TrainingDummy);
+    expect(dummyOf(launches[1])).not.toBe(dummyOf(launches[0]));
+  });
+
+  it('reset relaunches with a fresh dummy', () => {
+    const { launches, session } = setup();
+    session.start();
+    session.reset();
+    expect(launches).toHaveLength(2);
+    expect(dummyOf(launches[1])).not.toBe(dummyOf(launches[0]));
   });
 });

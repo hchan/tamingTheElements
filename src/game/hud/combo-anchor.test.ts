@@ -262,3 +262,90 @@ describe('stuck fade recovery', () => {
     expect(stuckAlpha(0.8, 0)).toBe(0.8);
   });
 });
+
+describe('placeCombo layout invariants (seeded sweep; replaces e2e combo-anchor cases 2, 3, 5, 8, 9)', () => {
+  const EPS = 1e-6;
+  const BAR = 88; // action bar clearance above the frame bottom
+  const MARGIN = 16;
+  const frames: HudRect[] = [FRAME, WIDE, { x: 0, y: 0, w: 960, h: 540 }, { x: -120, y: 0, w: 1520, h: 800 }];
+
+  it('keeps margins, ceiling, bar clearance, the gap (or goes stuck at the natural spot) and the pop cap', () => {
+    const r = lcg(2026);
+    let stuckSeen = 0;
+    let slidSeen = 0;
+    for (let n = 0; n < 1500; n++) {
+      const frame = frames[Math.floor(r() * frames.length)] as HudRect;
+      const w = 60 + r() * 120;
+      const h = 30 + r() * 60;
+      const halfW = w / 2;
+      // Heads hug the walls; overshoot runs (about a third) put the head past a wall, so the frame clamps it sideways under a
+      // possibly different chip (placeCombo looks the ceiling up again at the clamped x); their chips sit over the nearer wall's 240 px, where that happens.
+      const overshoot = r() < 0.33;
+      const centreX = frame.x + frame.w / 2;
+      const headX = overshoot ? frame.x - 40 + r() * (frame.w + 80) : frame.x + MARGIN + halfW + r() * (frame.w - 2 * (MARGIN + halfW));
+      const b0 = frame.y + 130 + r() * (frame.h - 130 - BAR + 30);
+      const ceilRects: HudRect[] = [];
+      for (let i = 0, c = overshoot ? 1 + Math.floor(r() * 3) : Math.floor(r() * 4); i < c; i++) ceilRects.push({ x: overshoot ? (headX < centreX ? frame.x : frame.x + frame.w - 240) + r() * 240 : frame.x + r() * frame.w, y: 90 + r() * 40, w: 40 + r() * 200, h: 10 + r() * 40 });
+      const obstacles: HudRect[] = [];
+      for (let i = 0, c = Math.floor(r() * 5); i < c; i++) obstacles.push({ x: frame.x + r() * frame.w, y: 110 + r() * (frame.h - 200), w: 30 + r() * 180, h: 20 + r() * 120 });
+      const lane: HudRect = { x: headX - 80, y: b0 + 8, w: 160, h: 100 };
+      const i: PlaceInput = { headX, b0, w, h, frame, ceilRects, ceilCount: ceilRects.length, obstacles, count: obstacles.length, fresh: true, reduced: r() < 0.3, dtMs: 16 };
+      const o = placeCombo(newPlaceState(), i, lane, newPlaceOut());
+      const tag = `case ${String(n)}`;
+      // Frame margins (case 2/9): the box is inside the frame by the margin, and above the action bar.
+      expect(o.x - halfW, tag).toBeGreaterThanOrEqual(frame.x + MARGIN - EPS);
+      expect(o.x + halfW, tag).toBeLessThanOrEqual(frame.x + frame.w - MARGIN + EPS);
+      expect(o.y, tag).toBeLessThanOrEqual(frame.y + frame.h - BAR + EPS);
+      // Ceiling (case 2): the top of the box is under every chip it passes behind and under the HUD band.
+      expect(o.y - h, tag).toBeGreaterThanOrEqual(comboCeil(ceilRects, ceilRects.length, o.x - halfW, o.x + halfW) - EPS);
+      expect(o.y - h, tag).toBeGreaterThanOrEqual(NUMBER_TOP - EPS);
+      expect(o.ceil, tag).toBeGreaterThanOrEqual(NUMBER_TOP);
+      if (o.stuck) {
+        // Case 3/8: nothing fits, so it sits at the natural spot (and the view fades it).
+        stuckSeen++;
+        expect(o.targetX, tag).toBe(headX);
+        expect(o.targetY, tag).toBe(b0);
+      } else {
+        // Case 3/8: a placed counter keeps the gap to every obstacle (the e2e allows 1 px of rounding).
+        if (o.x === o.targetX && o.y === o.targetY) {
+          expect(overlapsAny(o.x, o.y, halfW, h, obstacles, obstacles.length, 7), tag).toBe(false);
+        }
+        if (Math.abs(o.targetX - headX) > 1) slidSeen++;
+      }
+      // Pop cap (case 5): 1..max, and the popped box (about its bottom centre) stays inside the frame and under the widest ceiling.
+      expect(o.popMax, tag).toBeGreaterThanOrEqual(1);
+      expect(o.popMax, tag).toBeLessThanOrEqual(COMBO_POP_MAX + EPS);
+      if (o.popMax > 1 + EPS) {
+        const pw = halfW * o.popMax;
+        expect(o.x - pw, tag).toBeGreaterThanOrEqual(frame.x + MARGIN - 1e-3);
+        expect(o.x + pw, tag).toBeLessThanOrEqual(frame.x + frame.w - MARGIN + 1e-3);
+        expect(o.y - h * o.popMax, tag).toBeGreaterThanOrEqual(comboCeil(ceilRects, ceilRects.length, o.x - pw, o.x + pw) - 1e-3);
+        if (!o.stuck) expect(overlapsAny(o.x, o.y, pw, h * o.popMax, obstacles, obstacles.length, 7), tag).toBe(false);
+      }
+    }
+    // The sweep must actually reach the hard branches, or it proves nothing.
+    expect(stuckSeen).toBeGreaterThan(0);
+    expect(slidSeen).toBeGreaterThan(0);
+  });
+
+  it('keeps two counters (own and rival) the gap apart unless one is stuck (case 8)', () => {
+    const r = lcg(77);
+    let pairs = 0;
+    for (let n = 0; n < 400; n++) {
+      const w = 80 + r() * 60;
+      const h = 40 + r() * 30;
+      const ax = 300 + r() * 700;
+      const bx = ax + (r() - 0.5) * 2 * w;
+      const b0 = 260 + r() * 200;
+      const lane: HudRect = { x: ax - 80, y: b0 + 8, w: 160, h: 100 };
+      const mk = (headX: number, others: HudRect[]): PlaceInput => ({ headX, b0, w, h, frame: FRAME, ceilRects: [], ceilCount: 0, obstacles: others, count: others.length, fresh: true, reduced: false, dtMs: 16 });
+      const a = placeCombo(newPlaceState(), mk(ax, []), lane, newPlaceOut());
+      const boxA: HudRect = { x: a.x - w / 2, y: a.y - h, w, h };
+      const b = placeCombo(newPlaceState(), mk(bx, [boxA]), lane, newPlaceOut());
+      if (b.stuck) continue;
+      pairs++;
+      expect(overlapsAny(b.x, b.y, w / 2, h, [boxA], 1, 7), `pair ${String(n)}`).toBe(false);
+    }
+    expect(pairs).toBeGreaterThan(50);
+  });
+});

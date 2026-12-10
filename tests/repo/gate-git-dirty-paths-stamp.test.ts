@@ -4,12 +4,12 @@
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { dirtyPaths, readStamp } from '../../tools/ci/gate-git';
+import { dirtyPaths, readStamp, recentCommitStamps } from '../../tools/ci/gate-git';
+import { repoRoot as root } from './helpers/repo-root';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+
 const base = join(root, '.scratch', 'gate-git-dirty-paths-stamp-test', `repo-${String(process.pid)}`);
 
 const sh = (args: string[]): void => {
@@ -108,5 +108,12 @@ describe('readStamp', () => {
   it('creates the stamp dir inside the repo git dir, never outside', () => {
     readStamp(base, 'commit-x.json');
     expect(existsSync(join(base, '.git', 'tte-gate'))).toBe(true);
+  });
+  it('recentCommitStamps skips bad JSON, null and a non-numeric totalSec', () => {
+    plant('commit-a.json', '{bad');
+    plant('commit-b.json', 'null');
+    plant('commit-c.json', '{"totalSec":"x"}');
+    plant('commit-d.json', '{"totalSec":12}');
+    expect(recentCommitStamps(base)).toEqual([{ totalSec: 12 }]);
   });
 });

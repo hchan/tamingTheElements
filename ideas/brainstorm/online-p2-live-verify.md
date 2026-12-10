@@ -1,5 +1,7 @@
 ---
 status: idea
+added: 2026-11-29
+priority: medium
 ---
 # Online P2 live two-client check
 

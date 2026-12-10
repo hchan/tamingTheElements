@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SimEventKind } from '@core/index';
 import { MUTE_STORAGE_KEY, createArenaAudio, readMuted, unlockOnFirstGesture, type GestureTarget } from './arena-audio';
 import { VOLUME_KEY } from '../platform/volume-setting';
-import type { AudioContextLike } from './audio-manager';
+import { AudioManager, type AudioContextLike } from './audio-manager';
 
 function fakeTarget(): GestureTarget & { fire(type: string): void; count(): number } {
   const map = new Map<string, Set<() => void>>();
@@ -28,23 +28,45 @@ function fakeCtx(resume = vi.fn(() => Promise.resolve())): AudioContextLike {
 }
 
 describe('unlockOnFirstGesture', () => {
-  it('unlocks once on the first gesture and then removes every listener', () => {
+  it('unlocks once on the first gesture and then removes every listener', async () => {
     const target = fakeTarget();
     const unlock = vi.fn();
-    unlockOnFirstGesture({ unlock }, target);
+    unlockOnFirstGesture({ unlock, isUnlocked: true }, target);
     expect(target.count()).toBe(3);
     target.fire('keydown');
+    await Promise.resolve();
     target.fire('pointerdown');
+    await Promise.resolve();
     expect(unlock).toHaveBeenCalledTimes(1);
+    expect(target.count()).toBe(0);
+  });
+
+  it('keeps listening after a failed resume and unlocks on a later gesture', async () => {
+    const target = fakeTarget();
+    const ctx = fakeCtx(vi.fn(() => Promise.reject(new Error('not allowed'))));
+    const a = new AudioManager({ ctx, buffers: new Map() });
+    unlockOnFirstGesture(a, target);
+    target.fire('keydown');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(a.isUnlocked).toBe(false);
+    expect(target.count()).toBe(3);
+    ctx.resume = vi.fn(() => Promise.resolve());
+    target.fire('pointerdown');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(a.isUnlocked).toBe(true);
     expect(target.count()).toBe(0);
   });
 
   it('the disposer removes the listeners if no gesture ever came, and is idempotent', () => {
     const target = fakeTarget();
-    const off = unlockOnFirstGesture({ unlock: vi.fn() }, target);
+    const remove = vi.spyOn(target, 'removeEventListener');
+    const off = unlockOnFirstGesture({ unlock: vi.fn(), isUnlocked: false }, target);
+    expect(target.count()).toBe(3);
     off();
     off();
     expect(target.count()).toBe(0);
+    // Sets make a second removal harmless, so count the calls: the guard must stop the second pass.
+    expect(remove).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -64,7 +86,7 @@ describe('createArenaAudio', () => {
     const ctx = fakeCtx(resume);
     const storage = store();
     const a = createArenaAudio({ ctx, buffer: (id) => (id === 'damage' ? { id } : undefined), gestures: target, storage });
-    expect(a).toBeDefined();
+    expect(a?.audio.isUnlocked).toBe(false);
     const audio = a?.audio;
     expect(audio?.isUnlocked).toBe(false);
     target.fire('pointerdown');
@@ -111,5 +133,24 @@ describe('createArenaAudio', () => {
     };
     expect(play('0')).toBe(1);
     expect(play('1')).toBe(0);
+  });
+});
+
+describe('createArenaAudio dispose', () => {
+  it('disconnects the master and the three buses exactly once, and a second dispose does nothing', () => {
+    const nodes: { disconnect: ReturnType<typeof vi.fn> }[] = [];
+    const ctx: AudioContextLike = {
+      ...fakeCtx(),
+      createGain: () => {
+        const n = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
+        nodes.push(n);
+        return n;
+      },
+    };
+    const a = createArenaAudio({ ctx, buffer: () => undefined, gestures: fakeTarget() });
+    expect(nodes).toHaveLength(4);
+    a?.dispose();
+    a?.dispose();
+    for (const n of nodes) expect(n.disconnect).toHaveBeenCalledTimes(1);
   });
 });

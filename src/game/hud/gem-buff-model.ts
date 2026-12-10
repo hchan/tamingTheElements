@@ -4,6 +4,7 @@
  */
 import { buffRemaining, GEM_BUFF_TICKS, GEM_POWERUPS } from '../app/gem-powerups';
 import { GEM_ELEMENTS, type GemElement } from '../fx/gem-shapes';
+import { TICKS_PER_SEC } from './stun-secs';
 
 /** Assumed shape of the view field G1 will provide for one fighter's active buff. */
 export interface GemBuffReading {
@@ -30,7 +31,6 @@ interface GemBuffView {
   readonly steady: boolean;
 }
 
-const TICKS_PER_SECOND = 50;
 
 /** The HUD view for an active buff, or null when the id is unknown or the buff has ended. */
 export function gemBuffView(r: GemBuffReading): GemBuffView | null {
@@ -40,6 +40,6 @@ export function gemBuffView(r: GemBuffReading): GemBuffView | null {
   if (power === undefined) return null;
   if (r.untilTick - r.nowTick <= 0) return null;
   const fill = buffRemaining(r.untilTick, r.nowTick);
-  const secondsLeft = Math.ceil((fill * GEM_BUFF_TICKS) / TICKS_PER_SECOND);
+  const secondsLeft = Math.ceil((fill * GEM_BUFF_TICKS) / TICKS_PER_SEC);
   return { fill, shape: element, name: power.name, secondsLeft, aria: `${power.name}, ${String(secondsLeft)} s left`, steady: r.reducedMotion };
 }

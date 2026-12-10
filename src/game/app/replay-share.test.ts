@@ -41,7 +41,25 @@ describe('replay share link', () => {
     expect(readShareLink('#replay?t=')).toEqual({ ok: false, message: 'Paste replay text first.' });
   });
 
+  it('reads a link whose + was left unescaped by a chat app', () => {
+    const json = '{"a":">>>"}';
+    const text = encodeShareText(json);
+    expect(text).toContain('+');
+    expect(readShareLink(`#replay?t=${text}`)).toEqual({ ok: true, json });
+  });
+
   it('returns undefined over the length cap so the caller falls back to copy text', () => {
     expect(encodeShareLink('https://x.test/', 'x'.repeat(MAX_LINK_LENGTH))).toBeUndefined();
+  });
+
+  it('decodeShareText accepts a pasted share link, with surrounding whitespace', () => {
+    const link = encodeShareLink('https://x.test/tte/', json) ?? '';
+    expect(decodeShareText(link)).toEqual({ ok: true, json });
+    expect(decodeShareText('  ' + link + '\n')).toEqual({ ok: true, json });
+  });
+
+  it('decodeShareText still rejects other links and junk', () => {
+    expect(decodeShareText('https://x.test/#main').ok).toBe(false);
+    expect(decodeShareText('junk')).toEqual({ ok: false, message: 'Not replay text.' });
   });
 });
