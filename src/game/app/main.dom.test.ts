@@ -63,6 +63,7 @@ const baseFlags = {
   arenaDemo: false,
   lobbyDemo: false,
   cinematicDemo: false,
+  boardDemo: false,
   forceNoWebgl: false,
   cheats: false,
 };
@@ -244,6 +245,14 @@ describe('play path', () => {
     expect(m.applyUiScale).toHaveBeenCalledWith({ fake: true });
     expect(m.createGame).toHaveBeenCalledWith('game', true, false);
     expect(m.startRouter).not.toHaveBeenCalled();
+  });
+
+  it('starts the Board scene with a seeded run for ?ff=boardDemo', async () => {
+    m.createGame.mockReturnValue({});
+    await boot({ boardDemo: true, seed: 7 });
+    await vi.waitFor(() => { expect(m.createGame).toHaveBeenCalled(); }, { timeout: 5000 });
+    expect(document.getElementById('menu')).toBeNull();
+    expect(m.createGame).toHaveBeenCalledWith('game', false, false, expect.objectContaining({ seed: 7, fights: 0 }));
   });
 
   it('shows an error screen when Phaser fails to start', async () => {

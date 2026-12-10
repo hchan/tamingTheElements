@@ -44,7 +44,12 @@ async function enterPlay(app: HTMLElement): Promise<void> {
   // Phaser is loaded lazily so it stays in its own chunk and out of the menu path.
   try {
     const { createGame } = await import('../boot/phaser-config');
-    createGame('game', flags.arenaDemo, flags.cinematicDemo);
+    if (flags.boardDemo) {
+      const { newBoardRun } = await import('./board-run');
+      createGame('game', false, false, newBoardRun(flags.seed ?? 1));
+    } else {
+      createGame('game', flags.arenaDemo, flags.cinematicDemo);
+    }
   } catch (e) {
     showErrorScreen(app, 'The game could not start', e instanceof Error ? e.message : String(e));
   }
@@ -99,7 +104,7 @@ if (root) {
   initAccessibility();
   if (flags.gemBurstPreview) {
     void import('../fx/gem-burst-preview').then((m) => { m.mountGemBurstPreview(root); });
-  } else if (flags.play || flags.arenaDemo || flags.cinematicDemo || flags.forceNoWebgl) {
+  } else if (flags.play || flags.arenaDemo || flags.cinematicDemo || flags.boardDemo || flags.forceNoWebgl) {
     void enterPlay(root);
   } else {
     const menu = el('main');
@@ -126,7 +131,7 @@ if (root) {
       tour: lazyScreen(() => import('./tour'), 'World Tour', (a, c) => { a.mountTour(c); }, (a) => { a.unmountTour(); }),
     });
   }
-  if (!(flags.gemBurstPreview || flags.play || flags.arenaDemo || flags.cinematicDemo || flags.forceNoWebgl)) prefetchSimWhenIdle();
+  if (!(flags.gemBurstPreview || flags.play || flags.arenaDemo || flags.cinematicDemo || flags.boardDemo || flags.forceNoWebgl)) prefetchSimWhenIdle();
   primeSfx();
   installUiSfx(document, playSfx);
   installTestHook(SIM_VERSION, async (json) => {

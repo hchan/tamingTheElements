@@ -37,6 +37,11 @@ describe('ui flags', () => {
     expect(parseUiFlags('?seed=abc', { DEV: true, MODE: 'development' }).seed).toBeNull();
     expect(parseUiFlags('?seed=42', { DEV: false, MODE: 'production' }).seed).toBeNull();
   });
+  it('reads ff=boardDemo in dev and test builds only', () => {
+    expect(parseUiFlags('?ff=boardDemo', { DEV: false, MODE: 'test' }).boardDemo).toBe(true);
+    expect(parseUiFlags('?ff=arenaDemo', { DEV: true, MODE: 'development' }).boardDemo).toBe(false);
+    expect(parseUiFlags('?ff=boardDemo', { DEV: false, MODE: 'production' }).boardDemo).toBe(false);
+  });
   it('reads ff=netbot in dev and test builds only', () => {
     expect(parseUiFlags('?ff=arcade,netbot', { DEV: false, MODE: 'test' }).netbot).toBe(true);
     expect(parseUiFlags('?ff=arcade', { DEV: true, MODE: 'development' }).netbot).toBe(false);

@@ -20,6 +20,8 @@ export interface UiFlags {
   readonly cinematicDemo: boolean;
   /** Play path draws the gem burst shard outlines per element on a canvas (`?ff=gemBurstPreview`, dev and test builds; no sim). */
   readonly gemBurstPreview: boolean;
+  /** Play path starts the Board scene with a fresh run after Preload (`?ff=boardDemo`, dev and test builds only; no menu entry, owner-gated). */
+  readonly boardDemo: boolean;
   /** Record playtests (`?ff=record`, dev and test builds); production uses the Settings checkbox instead. */
   readonly record: boolean;
   /** Failure injection for the e2e suite (`?ff=failLoad|failSetup|failGame|failSave`, dev and test builds only). */
@@ -49,6 +51,7 @@ export const DEFAULT_UI_FLAGS: UiFlags = {
   netbot: false,
   lobbyDemo: false,
   cinematicDemo: false,
+  boardDemo: false,
   gemBurstPreview: false,
   record: false,
   failLoad: false,
@@ -93,6 +96,7 @@ export function parseUiFlags(search: string, env: FlagEnv): UiFlags {
     netbot: on.has('netbot'),
     lobbyDemo: q.get('lobbyDemo') === '1',
     cinematicDemo: on.has('cinematicDemo'),
+    boardDemo: on.has('boardDemo'),
     gemBurstPreview: on.has('gemBurstPreview'),
     record: on.has('record'),
     failLoad: on.has('failLoad'),
