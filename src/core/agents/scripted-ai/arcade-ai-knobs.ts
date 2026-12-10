@@ -11,6 +11,12 @@ export const AI_NORMAL = 1;
 export const AI_HARD = 2;
 export type ArcadeAiLevel = typeof AI_EASY | typeof AI_NORMAL | typeof AI_HARD;
 
+/**
+ * Wraith blind (idea archon-wraith-invisible), built dark: when on, the AI does not see through a translucent foe's shimmer,
+ * so it makes no aimed attack (primary or secondary, Snag throw included) at it; it still moves and defends.
+ */
+export const ARCADE_AI_TRANSLUCENT_BLIND_ON = false;
+
 /** Easy opening grace (SIM_VERSION 97, QA r110 #12): Easy drops these offensive bits for this many ticks after each round's FIGHT (3.5 s). */
 export const ARCADE_AI_EASY_OPENING_TICKS = 175;
 export const ARCADE_AI_EASY_OPENING_MASK: Command =
