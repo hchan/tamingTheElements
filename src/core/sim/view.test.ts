@@ -210,3 +210,23 @@ describe('RenderProjectile Fire Blast falloff fields (FUN-DESIGN 2.27)', () => {
     expect(fly(false, 30)).toEqual({ alphaPm: 1000, growPx: 0 });
   });
 });
+
+describe('RenderView.ambientWeather (weather-renderview-accessor-slice)', () => {
+  const weatherMatch = (on: boolean): MatchSetup => ({ ...match(true), flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withWeather: on } });
+
+  it('is undefined while the weather block is empty (flag off, and Classic)', () => {
+    expect(createRenderView(createMatch(weatherMatch(false))).ambientWeather()).toBeUndefined();
+    expect(createRenderView(createMatch(match(false))).ambientWeather()).toBeUndefined();
+  });
+
+  it('reads the sim block with withWeather on, reusing one object', () => {
+    const w = createMatch(weatherMatch(true));
+    skipIntro(w);
+    step(w, [0, 0]);
+    const v = createRenderView(w);
+    const a = v.ambientWeather();
+    expect(a).toBeDefined();
+    expect(a).toEqual({ stage: w.state.weather[0], kind: w.state.weather[1], prev: w.state.weather[2], blend: w.state.weather[3] });
+    expect(v.ambientWeather()).toBe(a);
+  });
+});
