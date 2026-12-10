@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -44,3 +44,15 @@ Progress (2026-11-28, ideas hygiene): 70d86fe09 shipped size slice 2 (Ishimi 150
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: bigger baked art, 3v3 team-size budget, turn rate and swap-in time.
+
+## Closed (2026-12-09, giant-heroes-size-for-speed audit)
+
+Shipped scope meets the owner sketch: per-character size, hitbox and hurtbox, life, damage, knockback weight, walk and dash speed, size-aware Snag root, camera reach, swap-in placement, sizes up to 4x via the linear curves (`src/core/data/size.ts`, SIM 41 and 45). Checked on main: no turn-rate or swap-time size term exists.
+
+Not built (each needs a SIM bump and golden re-record, or art approval; not worth it before the Dec 31 wrap-up):
+- Turn rate scaling with size (the sim has no turn-rate stat to scale).
+- Swap-in time scaling with size.
+- 3v3 team-size budget (a giant costing more of a team).
+- Bigger baked art for giants (sprites scale the baked frame with the box); art-director gated.
+
+Follow-up, only if revived: file one new idea per item above.
