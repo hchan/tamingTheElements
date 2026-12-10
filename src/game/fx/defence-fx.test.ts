@@ -5,7 +5,7 @@ import {
 import {
   AFTERIMAGE_ALPHA, AFTERIMAGE_FADE, BREAK_COLOR, BREAK_WORD, CHARGE_WORD, CHIP_SPARKS, DODGE_COLOR, DODGE_WORD, DefenceFx, FREED_WORD, GUARD_COLOR,
   FLASH_TICKS, LINES, PARRY_COLOR, PARRY_SPARKS, PARRY_WORD, REFLECT_SPARKS, SHARD_TICKS, SHATTER_SHARDS, SPARK_TICKS, ghostAlpha, guardFill, popAlpha,
-  popRise, progress, ringRadius, ROOTED_WORD, ROPE_COLOR, type DefenceSink,
+  popRise, progress, ringRadius, ROOTED_WORD, ROPE_COLOR, SUPER_JUMP_COLOR, type DefenceSink,
 } from './defence-fx';
 
 const hex = (c: number): string => c.toString(16);
@@ -30,6 +30,21 @@ function recorder(): { sink: DefenceSink; log: string[] } {
 
 /** Fighter 0 is the player's (team 0), fighter 1 the enemy's. */
 const fx = (sink: DefenceSink, reduced = false): DefenceFx => new DefenceFx(sink, { reducedMotion: () => reduced, teamOf: (id) => id });
+
+describe('DefenceFx: super jump launch ring', () => {
+  const jumper = (sink: DefenceSink, reduced: boolean): DefenceFx =>
+    new DefenceFx(sink, { reducedMotion: () => reduced, teamOf: (id) => id, superJump: (id) => id === 0 });
+  it('rings the jumper on top of the afterimages; the foe gets none', () => {
+    const { sink, log } = recorder();
+    jumper(sink, false).consume([ev(SimEventKind.dashed, 100, 0, 0), ev(SimEventKind.dashed, 101, 0, 1)]);
+    expect(log).toEqual([`ghosts0@100<${String(100 + DASH_TICKS)}`, `ring0:${hex(SUPER_JUMP_COLOR)}`, `ghosts1@101<${String(101 + DASH_TICKS)}`]);
+  });
+  it('under reduced motion the ring stays, as a static one, with no afterimages', () => {
+    const { sink, log } = recorder();
+    jumper(sink, true).consume([ev(SimEventKind.dashed, 100, 0, 0)]);
+    expect(log).toEqual([`ring0:${hex(SUPER_JUMP_COLOR)}r`]);
+  });
+});
 
 describe('DefenceFx: one effect set per defence event (FUN-DESIGN 2.7, 2.8, section 3)', () => {
   it('a dash leaves afterimages for its 12 ticks; a perfect dodge rings and pops DODGE', () => {

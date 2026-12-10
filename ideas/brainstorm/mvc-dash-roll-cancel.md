@@ -14,3 +14,5 @@ Source of the idea: Marvel vs Capcom 2. Cancel a dash into an attack or a roll t
 2026-11-14 (SIM_VERSION 66): dash into attack cancel from dash tick 10 and the front-loaded dash curve are done (FUN-DESIGN 2.3a, 2.7). Roll to cross an opponent and a super jump are still open.
 
 2026-12-10 (mvc-super-jump-slice): super jump built DARK (SUPER_JUMP_ENABLED false, no SIM_VERSION bump, goldens unchanged). Top-down game, so it is a leap: dash with up+down held, farther reach, longer rest and cooldown, no i-frames (FUN-DESIGN 2.7). Air time is unchanged (DASH_TICKS). Going live needs a balance run and a bump.
+
+2026-12-10 (mvc-super-jump-cue-slice): view/audio cue done (RenderArcade.superJump read-out, dash whoosh at 0.6x pitch, launch ring static under reduced motion; no sim change). Remaining: training frame data for the super jump, go-live (balance run, SIM_VERSION bump).
