@@ -20,4 +20,4 @@ Statuses, DoT, stun, snag and cooldowns all keep ticking on a benched 2v2 entity
 
 ## Implication
 
-The helpers cleansableCount, cleanseOt, cleanseCc and freeRoot need no bench handling and no guard blocks them on a benched id. Add a test per status type that cleansing a benched partner works. Blocked by the support slices (see [support-partner-target-helper](support-partner-target-helper.md), [support-bench-heal](support-bench-heal.md)).
+The helpers cleansableCount, cleanseOt, cleanseCc and freeRoot need no bench handling and no guard blocks them on a benched id. Add a test per status type that cleansing a benched partner works. Blocked by the support slices (see [support-partner-target-helper](../done/support-partner-target-helper.md), [support-bench-heal](support-bench-heal.md)).

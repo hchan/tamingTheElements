@@ -13,4 +13,4 @@ Shipped: `src/game/hud/bench-support-wiring.ts` (`benchSlotResolver(view)` numbe
 ## Remaining
 
 - Real-game screenshot of sim-driven (not hook-driven) markers: the existing spec still drives the hook; the sim only emits partner-heal otPulse and cleanse with target, so a scripted sim scenario is owed.
-- Resolver reads bench state after the tick step; a heal landing in the same tick as a swap could resolve to the new slot.
+- (Done in support-bench-hud-swap-tick-slice: resolver now uses the pre-step bench order.)

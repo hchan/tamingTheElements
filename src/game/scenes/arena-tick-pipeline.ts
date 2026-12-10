@@ -6,7 +6,7 @@ import type { EventFx } from '../fx/event-fx';
 import type { MotionSmoother } from '../fx/ability-motion-view';
 import type { CcDrTracker } from '../hud/cc-dr-tracker';
 import type { BenchSupportFeed } from '../hud/bench-support-feed';
-import { feedBenchSupport } from '../hud/bench-support-wiring';
+import { BenchSupportStep } from '../hud/bench-support-wiring';
 import { announceEvents, feedCcDr, feedCleanse, feedMotion, playCasts } from './arena-feeds';
 import type { SwapFeedback } from './swap-feedback';
 
@@ -43,6 +43,9 @@ export class TickPipeline {
   /** Kept for the whole Arena (it remembers the previous cast frame), not rebuilt per match. */
   private readonly casts = new CastDetector();
 
+  /** Remembers the bench order before each step so same-tick swaps resolve to the slot the hero held when the event fired. */
+  private readonly bench = new BenchSupportStep();
+
   constructor(private readonly host: TickPipelineHost) {}
 
   /** Order is load-bearing: fx, cleanse, audio, casts, announce, rounds, terrain, poses, ccFeed, ccDr, motion, benchSupport. No early return on `[]`. */
@@ -61,6 +64,6 @@ export class TickPipeline {
     h.ccFeed()?.(events);
     feedCcDr(h.ccDr(), events);
     feedMotion(h.motion(), events);
-    feedBenchSupport(h.benchSupport(), h.view(), events);
+    this.bench.feed(h.benchSupport(), h.view(), events);
   }
 }
