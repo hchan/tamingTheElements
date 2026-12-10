@@ -18,4 +18,4 @@ Status: core over-time shipped (withOverTime burning/venom/mending, ab55b06c, d9
 
 ## Remaining
 
-Slice done: fire-blast now rides burning (OT_RIDERS, flag withOverTime only, no golden moved). Still open: a bleed (earth) and static (air) DoT kind, HoT abilities for sustain melee, tag-partner mending, hero opt-in and balance.
+Slice done: fire-blast now rides burning (OT_RIDERS, flag withOverTime only, no golden moved). Second slice (hot-dot-bleed-kind-slice): bleed (status 21, OtKind.bleed, 1 HP x stacks per 25 ticks, 100 ticks, cap 3, cleansable) built dark: rock-pellet rider behind BLEED_ENABLED (default false). Still open: turning bleed on (balance), a static (air) DoT kind, HoT abilities for sustain melee, tag-partner mending, hero opt-in and balance.

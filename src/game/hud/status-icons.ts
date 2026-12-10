@@ -117,6 +117,7 @@ export const STATUS_WORD: Readonly<Record<number, string>> = {
   // Over time (flag withOverTime): burn and venom hurt, mend heals.
   [StatusId.burning]: 'BURN',
   [StatusId.venom]: 'VENOM',
+  [StatusId.bleed]: 'BLEED',
   [StatusId.mending]: 'MEND',
   // Wound bleeds (hostile); thorns reflects melee damage (friendly).
   [StatusId.wound]: 'WOUND',
