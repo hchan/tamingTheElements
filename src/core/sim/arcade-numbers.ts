@@ -226,6 +226,15 @@ export function fireBlastAlphaPm(hp: number, base: number): number {
   return FIRE_BLAST_ALPHA_FLOOR_PM + Math.floor(((1000 - FIRE_BLAST_ALPHA_FLOOR_PM) * t) / (1000 - FIRE_BLAST_FLOOR_PM));
 }
 
+/** View only: sprite alpha in pm for a table-falloff projectile holding `hp` of its `base` damage; the share runs spec.floorPm..1000 onto the alpha floor..1000. */
+export function falloffAlphaPm(hp: number, base: number, spec: FalloffSpec): number {
+  const ratio = base > 0 ? Math.min(1000, Math.floor((hp * 1000) / base)) : 1000;
+  const span = 1000 - spec.floorPm;
+  if (span <= 0) return 1000;
+  const t = Math.max(0, ratio - spec.floorPm);
+  return FIRE_BLAST_ALPHA_FLOOR_PM + Math.floor(((1000 - FIRE_BLAST_ALPHA_FLOOR_PM) * t) / span);
+}
+
 /**
  * Stage terrain rows (FUN-DESIGN 2.15, WP-arcade-terrain), all integers in per mille unless named. A hero of the stage's
  * own element standing on a patch (its centre inside): fire deals TERRAIN_FIRE_PM damage, water heals
