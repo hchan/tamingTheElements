@@ -226,3 +226,15 @@ export const ELEMENTAL_ARMOR_PM = 800;
 export const ELEMENTAL_SPEED_PM = 1300;
 /** Player-facing names by element kind (never the word for the mechanic itself). */
 export const ELEMENTAL_NAMES: readonly string[] = ['', 'Ember', 'Cleanse', 'Stoneskin', 'Gale', ''];
+
+/**
+ * Rime Urchin (Morblass slot 3, ideas/brainstorm/signature-slot3-morblass.md; DARK: nothing uses it while this is false). Flag on: Morblass plants a
+ * Spike variant (TrapKind.spike, unchanged) that deals URCHIN_DAMAGE (no TRAP_HIT_FLOOR) and plain hit-stun URCHIN_STUN_TICKS (hit def TRAP_URCHIN_DEF,
+ * guardable); life URCHIN_LIFE_TICKS after arming, cooldown URCHIN_COOLDOWN_TICKS. Fire douses it instantly like the Puddle. Estimates.
+ */
+export const RIME_URCHIN_ENABLED = false;
+export const URCHIN_OWNER = 'morblass';
+export const URCHIN_DAMAGE = 12;
+export const URCHIN_STUN_TICKS = 36;
+export const URCHIN_LIFE_TICKS = 160;
+export const URCHIN_COOLDOWN_TICKS = 550;
