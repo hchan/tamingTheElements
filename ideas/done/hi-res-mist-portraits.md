@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-15
 sim: no (tools/assets/portrait-rig/map-strips.py) | size: small | blocked-by: none
 priority: medium
@@ -15,3 +15,6 @@ lifted its strip alpha (`ALPHA_LIFT` in `tools/assets/portrait-rig/map-strips.py
 - Check every portrait surface: HUD, hero select, Versus tiles, garrison, splash, at 1x and 2x DPR.
 
 Note 2026-11-16: Wispera now uses the Refined 2 redraw (ideas/done/wispera-refined2-swap.md).
+
+## Closed 2026-12-10
+Superseded: Wispera was redrawn opaque (WISPERA-R2, ideas/done/wispera-refined2-swap.md) and `ALPHA_LIFT` in `tools/assets/portrait-rig/map-strips.py` is now `{}` ("no hero needs a lift now"), so no translucent haze hero remains to bake a dedicated portrait for. No leftover; art generation belongs to the tte-art-gpu-server session.
