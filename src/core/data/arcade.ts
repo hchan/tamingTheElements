@@ -476,7 +476,7 @@ export const OT_SPECS: readonly OtSpec[] = [
   { periodTicks: 25, durationTicks: 100, amount: 2, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // burning
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // venom
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: true }, // mending
-  { periodTicks: 25, durationTicks: 100, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks)
+  { periodTicks: 25, durationTicks: 50, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks; milder 50-tick duration, hot-dot-bleed-milder-measure-slice)
   { periodTicks: 20, durationTicks: 60, amount: 1, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // static (air shock: refresh, no stack; milder tuning, hot-dot-static-milder-measure-slice)
 ];
 /** Which over-time a landed, unguarded, non-super hit of an ability leaves on its victim (flag withOverTime). */
@@ -542,12 +542,12 @@ export const SUPER_JUMP_COOLDOWN_TICKS = 100;
 export const DASH_CURVE_SUM_PM = 12050;
 
 /**
- * Apocalypse (docs/FUN-DESIGN.md "Apocalypse", ideas/done/apocalypse-core-sim-dark-slice.md; default OFF like ROLL_ENABLED, so
+ * Apocalypse (docs/FUN-DESIGN.md "Apocalypse", ideas/done/apocalypse-core-sim-dark-slice.md; ON since SIM 155 (ideas/done/apocalypse-golive-flip.md); was OFF like ROLL_ENABLED, so
  * goldens and balance stay put): in the last APOCALYPSE_WINDOW_TICKS of a normal round (not sudden death) a Super command
  * with a full meter spends it all and hits every living enemy for APOCALYPSE_DAMAGE_PM of its max life, never below 1 HP,
  * once per team per round. All values are design estimates until balance runs.
  */
-export const APOCALYPSE_ENABLED: boolean = false;
+export const APOCALYPSE_ENABLED: boolean = true;
 export const APOCALYPSE_WINDOW_TICKS = 500;
 export const APOCALYPSE_DAMAGE_PM = 350;
 /** `pressUsed` bit (above CHORD_FLAG): the team already used its Apocalypse this round; the round reset clears `pressUsed`. */
