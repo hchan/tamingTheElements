@@ -14,7 +14,7 @@ import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
 import { SIM_VERSION } from '../../src/core/index';
 import { Cmd } from '../../src/core/sim/commands';
-import { SimEventKind } from '../../src/core/sim/events';
+import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { createMatch } from '../../src/core/sim/match';
 import { EntityFlag, EntityKind, MAX_ENTITIES } from '../../src/core/sim/state';
 import { step } from '../../src/core/sim/step';
@@ -28,7 +28,7 @@ export const OUTCOMES = ['hit', 'blocked', 'miss'] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
 export interface Box { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
-export interface Shot extends Box { readonly vx: number; readonly vy: number }
+export interface Shot extends Box { readonly vx: number; readonly vy: number; /** Owning entity, when known (used to spot a reused projectile id). */ readonly owner?: number }
 
 const MOVE_BITS = Cmd.up | Cmd.down | Cmd.left | Cmd.right;
 
@@ -71,12 +71,14 @@ export interface Tally {
   shots: Record<Bucket, Record<Outcome, number>>;
   /** Hits from an enemy projectile that was never seen threatening first. */
   unseenHits: number;
+  /** Projectile ids freed and respawned within one tick (new owner, or a position jump beyond the speed). */
+  idReuse: number;
   matches: number;
 }
 
 export function emptyTally(): Tally {
   const row = (): Record<Outcome, number> => ({ hit: 0, blocked: 0, miss: 0 });
-  return { ticks: { none: 0, move: 0, dash: 0, guard: 0 }, shots: { none: row(), move: row(), dash: row(), guard: row() }, unseenHits: 0, matches: 0 };
+  return { ticks: { none: 0, move: 0, dash: 0, guard: 0 }, shots: { none: row(), move: row(), dash: row(), guard: row() }, unseenHits: 0, idReuse: 0, matches: 0 };
 }
 
 /** Parses `--levels` "3:3,3:5" into [shooter, target] pairs (each 1..5). */
@@ -93,6 +95,46 @@ export function parseSeedStart(raw: string | undefined): number {
   const text = raw ?? '3001';
   if (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text))) throw new Error(`--seed must be a non-negative safe integer, got "${text}"`);
   return Number(text);
+}
+
+/** True when `now` is a different projectile than `prev` under the same id: a new owner, or a jump beyond the larger speed. */
+export function isIdReuse(prev: Shot, now: Shot): boolean {
+  if (prev.owner !== undefined && now.owner !== undefined && prev.owner !== now.owner) return true;
+  const dx = now.x - prev.x;
+  const dy = now.y - prev.y;
+  const speed2 = Math.max(prev.vx * prev.vx + prev.vy * prev.vy, now.vx * now.vx + now.vy * now.vy);
+  return dx * dx + dy * dy > speed2 * 1.21 + 1; // 10% slack: positions are floats, so one step is not exactly the speed
+}
+
+/**
+ * Settles one stepped tick against the shots tracked in `seen`. `enemyPrev` and `enemyNow` are the enemy projectiles before
+ * and after the step, `tid` the tracked target. Hits and blocks on a tracked shot are bucketed; a hit on a shot never seen
+ * threatening is `unseenHits`; an id freed and respawned in the same tick is `idReuse` (old entry dropped, nothing
+ * inherited); a tracked shot that is gone is a miss. Returns true when the match ended this tick.
+ */
+export function tallyTick(
+  seen: Map<number, Bucket>, enemyPrev: ReadonlyMap<number, Shot>, enemyNow: ReadonlyMap<number, Shot>,
+  events: readonly SimEvent[], tid: number, tally: Tally,
+): boolean {
+  let over = false;
+  for (const e of events) {
+    if (e.kind === SimEventKind.matchEnded) over = true;
+    const hit = e.kind === SimEventKind.hitConfirmed;
+    const blocked = e.kind === SimEventKind.guarded || e.kind === SimEventKind.parried;
+    const src = e.sourceId;
+    if ((!hit && !blocked) || e['target'] !== tid || !enemyPrev.has(src)) continue;
+    const b2 = seen.get(src);
+    if (b2 === undefined) { if (hit) tally.unseenHits++; continue; }
+    tally.shots[b2][hit ? 'hit' : 'blocked']++;
+    seen.delete(src);
+  }
+  for (const [id, b2] of [...seen]) {
+    const prev = enemyPrev.get(id);
+    const cur = enemyNow.get(id);
+    if (cur === undefined) { tally.shots[b2].miss++; seen.delete(id); continue; }
+    if (prev !== undefined && isIdReuse(prev, cur)) { tally.idReuse++; seen.delete(id); }
+  }
+  return over;
 }
 
 export function runLevels(shooter: number, targetLevel: number, seeds: number, seed: number, races: readonly string[]): Tally {
@@ -128,7 +170,7 @@ export function runLevels(shooter: number, targetLevel: number, seeds: number, s
           const cmd = cmds[targetSide] ?? 0;
           const enemy = new Map<number, Shot>();
           for (let i = 0; i < MAX_ENTITIES; i++) {
-            if (s.kind[i] === EntityKind.projectile && s.team[i] !== targetSide) enemy.set(i, { ...box(i), vx: s.vx[i] ?? 0, vy: s.vy[i] ?? 0 });
+            if (s.kind[i] === EntityKind.projectile && s.team[i] !== targetSide) enemy.set(i, { ...box(i), vx: s.vx[i] ?? 0, vy: s.vy[i] ?? 0, owner: s.owner[i] ?? -1 });
           }
           const target = box(tid);
           const bucket = classifyTick(cmd, [...enemy.values()], target);
@@ -137,25 +179,11 @@ export function runLevels(shooter: number, targetLevel: number, seeds: number, s
             for (const [id, shot] of enemy) if (threatens(shot, target)) seen.set(id, strongest(seen.get(id) ?? 'none', reactionOf(cmd)));
           }
           const events = step(world, cmds);
-          let over = false;
-          for (const e of events) {
-            if (e.kind === SimEventKind.matchEnded) over = true;
-            const hit = e.kind === SimEventKind.hitConfirmed;
-            const blocked = e.kind === SimEventKind.guarded || e.kind === SimEventKind.parried;
-            const src = e.sourceId ?? -1;
-            if ((!hit && !blocked) || e['target'] !== tid || !enemy.has(src)) continue;
-            const b2 = seen.get(src);
-            if (b2 === undefined) { if (hit) tally.unseenHits++; continue; }
-            tally.shots[b2][hit ? 'hit' : 'blocked']++;
-            seen.delete(src);
+          const now = new Map<number, Shot>();
+          for (let i = 0; i < MAX_ENTITIES; i++) {
+            if (s.kind[i] === EntityKind.projectile && s.team[i] !== targetSide) now.set(i, { ...box(i), vx: s.vx[i] ?? 0, vy: s.vy[i] ?? 0, owner: s.owner[i] ?? -1 });
           }
-          // A tracked shot that is gone without a hit or a block was a miss.
-          for (const [id, b2] of [...seen]) {
-            if (s.kind[id] === EntityKind.projectile && s.team[id] !== targetSide) continue;
-            tally.shots[b2].miss++;
-            seen.delete(id);
-          }
-          if (over) break;
+          if (tallyTick(seen, enemy, now, events, tid, tally)) break;
         }
       }
     }
@@ -165,7 +193,7 @@ export function runLevels(shooter: number, targetLevel: number, seeds: number, s
 
 /** Table lines for one run: per bucket the avoidance ticks, shots, and the hit, blocked and miss shares. */
 export function formatTally(label: string, t: Tally): string[] {
-  const lines = [`${label}  (matches ${String(t.matches)}, unseen hits ${String(t.unseenHits)})`, 'reaction  ticks    shots   hit%   blocked%  miss%'];
+  const lines = [`${label}  (matches ${String(t.matches)}, unseen hits ${String(t.unseenHits)}, id reuse ${String(t.idReuse)})`, 'reaction  ticks    shots   hit%   blocked%  miss%'];
   for (const b of BUCKETS) {
     const o = t.shots[b];
     const n = o.hit + o.blocked + o.miss;
@@ -175,6 +203,8 @@ export function formatTally(label: string, t: Tally): string[] {
   const all = BUCKETS.reduce((n, b) => n + t.shots[b].hit + t.shots[b].blocked + t.shots[b].miss, 0);
   const hits = BUCKETS.reduce((n, b) => n + t.shots[b].hit, 0);
   lines.push(`all shots ${String(all)}, hit rate ${all === 0 ? '-' : ((hits / all) * 100).toFixed(1)}%`);
+  const allU = all + t.unseenHits;
+  lines.push(`incl. unseen hits: shots ${String(allU)}, hit rate ${allU === 0 ? '-' : (((hits + t.unseenHits) / allU) * 100).toFixed(1)}%, id reuse ${String(t.idReuse)}`);
   return lines;
 }
 
