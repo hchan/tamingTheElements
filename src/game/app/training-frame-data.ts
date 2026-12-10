@@ -1,5 +1,5 @@
 import {
-  ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, type RenderView,
+  ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
 } from '@core/index';
 import { FRAME_TRACE } from './training-frame-trace.generated';
 import type { FrameData } from './training-panel-model';
@@ -99,6 +99,16 @@ export class LastCastTracker {
     });
     const ar = view.arcade();
     const id = ar?.active(this.team) ?? -1;
+    const el = bar.elemental;
+    // Keyed by the character (its elemental differs), so a tag swap is a first sight, not a cast.
+    if (el && note(`elem:${String(id)}`, el.readyTick)) {
+      const active = Math.min(el.cooldownTicks, Math.max(0, el.activeUntil - (el.readyTick - el.cooldownTicks)));
+      out = { startup: 0, active, recovery: el.cooldownTicks - active, startupKnown: false, label: el.name, team: this.team };
+    }
+    if (bar.trap && note('trap', bar.trap.readyTick)) {
+      const startup = Math.min(TRAP_ARM_TICKS, bar.trap.cooldownTicks);
+      out = { startup, active: 0, recovery: bar.trap.cooldownTicks - startup, startupKnown: true, label: 'Trap', team: this.team };
+    }
     if (ar && id >= 0) {
       // Keyed by the character too, so a tag swap is a first sight, not a cast.
       if (note(`dash:${String(id)}`, ar.dashIn(id))) {
