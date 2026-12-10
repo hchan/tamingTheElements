@@ -131,7 +131,9 @@ export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink,
       const amount = spec.amount * (s.status[b + StatusField.mag] ?? 1);
       const hp = s.hp[id] ?? 0;
       if (spec.heal) {
-        const healed = Math.min(Math.trunc((amount * healFactorPm(s, id)) / 1000), (s.maxHp[id] ?? 0) - hp);
+        // A benched hero's pulses stop at its restCap (like the rest heal and the bench heal), the active hero's at maxHp.
+        const cap = ((s.flags[id] ?? 0) & EntityFlag.benched) !== 0 ? Math.min(s.restCap[id] ?? 0, s.maxHp[id] ?? 0) : (s.maxHp[id] ?? 0);
+        const healed = Math.min(Math.trunc((amount * healFactorPm(s, id)) / 1000), cap - hp);
         if (healed <= 0) continue;
         s.hp[id] = hp + healed;
         sink.emit(id, SimEventKind.otPulse, { id, status: sid, amount: healed, source, heal: 1 });
