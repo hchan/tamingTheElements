@@ -746,7 +746,7 @@ Change: 12 `hpPm` rows only (nykra 6250 -> 7502, durrok 5532 -> 6528, curomo 623
 
 MEASUREMENT (TTE_MODS what-if before the edit, one round, no refit): M1 `balance.ts --ruleset arcade` (8 seeds): every hero 40.2-59.0 % (nykra 52.7, durrok 50.5, curomo 49.2, treenoc 40.2, brazgor 45.4, pax 43.8, glimmaw 55.8, morblass 59.0), cross 38.9 -> 43.8 %, stalemates 4 -> 4, timeouts 0. M2 `run-match --tournament` (16 seeds, seed 41): every hero 42.7-56.3 % (treenoc 42.7, wispera 43.5, glimmaw 56.3), melee-vs-ranged cross .476, 0 timeouts.
 
-The 2v2 outlier (abyssor 65.2 %) is left to ideas/brainstorm/arcade-2v2-life-refit-after-stun-v124.md; its `it.fails` stays. The pinned stalemate hyalia vs umbrel seed 3986495513 stays a documented residual (neither hero changed).
+The 2v2 outlier (abyssor 65.2 %) is left to ideas/done/arcade-2v2-life-refit-after-stun-v124.md; its `it.fails` stays. The pinned stalemate hyalia vs umbrel seed 3986495513 stays a documented residual (neither hero changed).
 
 ## Umbrel trap damage cap (SIM_VERSION 128)
 
@@ -754,12 +754,10 @@ A Fire Bomb or Spike hit takes `min(damagePm, TRAP_PM_CAP 1540)`; only Umbrel (2
 
 `balance:compare --ruleset arcade` (1v1, before -> after): umbrel 56.1% -> 55.6% (-0.5pp), kindrel +0.3, wispera +0.3, fiara +0.2, rokcore -0.2, all others +0.0; stalemates 4 -> 4, timeouts 0 -> 0, melee vs ranged 43.8% -> 43.9%. Only the `arcade-roster24-b3` golden (Ouroth + Umbrel) changed content; every other golden changed only its `simVersion` header. The Arcade 1v1, full-roster and 2v2 baselines were re-recorded.
 
-<<<<<<< HEAD
 ## Arcade 2v2 life re-fit (SIM_VERSION 132)
 
 After the stun retune (v124) and the push-apart (v126) the 2v2 spread was 39.7 % (morblass) to 60.7 % (glimmaw) at 16 seeds, outside the .424-.584 target. 10 `ARCADE_2V2_LIFE_PM` rows were re-fit with the `tools/sim/team-weakness/mods.mts` what-if (TTE_MODS `life:<race>=<pm>`, 16 seeds, released roster, 2208 matches x 2): round 1 gave 42.9-61.7 % (wispera overshot at 590), round 2 (the committed values) 42.4 % (sindarosa) to 57.6 % (wispera). Abyssor 2v2: 59.8 % -> 50.5 %. morblass 842 -> 960, umbrel 660 -> 720, kindrel 642 -> 660, quarrak 625 -> 640, wispera 555 -> 570, durrok 472 -> 490, glimmaw 682 -> 650, abyssor 453 -> 420, lavax 826 -> 780, pax 593 -> 580. 1v1 is untouched; the same table sets 3v3 life, so 3v3 life moves for those heroes (not measured).
-=======
+
 ## Void boss retune (SIM_VERSION 131)
 
 `ARCADE_RACE_NUMBERS['eternal-void']` hpPm 580 -> 775 (damage 1000 unchanged). Measured with `tools/sim/boss-probe.ts 24 <hpPm>` (lone Void, 96 matches per cell, hero wins Easy/Normal/Hard): 580 46/84/98%; 700 28/71/97%; 775 20/47/94%; 850 13/41/95% (24 seeds, re-measured on main v130; the v128 run gave 580 48/90/100%, 750 20/53/94%, 800 16/40/86%). Void+2 stand-in at 775: 0/2/6%. Target was Normal lone 40-50%; after drift since v86 the Void was too weak (84%), not too strong. Classic and every tournament roster bit-identical (`balance:compare` +0.0 pp); every replay golden changed only its simVersion header.
->>>>>>> main
