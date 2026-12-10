@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+
+import { BOARD_SIZE, NEXUS, ringOf } from './board';
+import type { BoardElement, Piece, Side } from './board';
+import { POWER_POINT_COUNT, heldPoints, holdsAllPoints, mirrorSquare, perkOf, powerPointAt, powerPointsFor } from './power-points';
+
+function piece(id: number, side: Side, x: number, y: number): Piece {
+  return { id, hero: { id: 'h', element: 'fire', maxHealth: 100, speed: 6 }, side, hp: 100, x, y };
+}
+
+describe('power points', () => {
+  it('always has 6 distinct points', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const pts = powerPointsFor(seed);
+      expect(pts).toHaveLength(POWER_POINT_COUNT);
+      expect(new Set(pts.map((p) => `${String(p.x)},${String(p.y)}`)).size).toBe(6);
+    }
+  });
+
+  it('is mirror symmetric', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const pts = powerPointsFor(seed);
+      for (const p of pts) {
+        const [mx, my] = mirrorSquare(p.x, p.y);
+        expect(powerPointAt(pts, mx, my)?.element).toBe(p.element);
+      }
+    }
+  });
+
+  it('same seed gives the same layout, and seeds differ', () => {
+    expect(powerPointsFor(7)).toEqual(powerPointsFor(7));
+    const layouts = new Set(Array.from({ length: 30 }, (_, s) => JSON.stringify(powerPointsFor(s))));
+    expect(layouts.size).toBeGreaterThan(1);
+  });
+
+  it('perk lookup per element is a reach or heal, never a fight modifier', () => {
+    const els: BoardElement[] = ['fire', 'water', 'air', 'earth'];
+    for (const e of els) expect(['reach', 'heal']).toContain(perkOf(e).kind);
+    expect(perkOf('fire')).toEqual({ kind: 'reach', bonus: 1 });
+    expect(perkOf('water')).toEqual({ kind: 'heal', percent: 10 });
+  });
+
+  it('holding all six wins, five does not', () => {
+    const pts = powerPointsFor(3);
+    const all = pts.map((p, i) => piece(i, 0, p.x, p.y));
+    expect(holdsAllPoints(pts, all, 0)).toBe(true);
+    expect(holdsAllPoints(pts, all, 1)).toBe(false);
+    const five = all.slice(0, 5);
+    expect(heldPoints(pts, five, 0)).toHaveLength(5);
+    expect(holdsAllPoints(pts, five, 0)).toBe(false);
+    const last = pts[5] as { x: number; y: number };
+    expect(holdsAllPoints(pts, [...five, piece(9, 1, last.x, last.y)], 0)).toBe(false);
+  });
+
+  it('points land on legal squares (property)', () => {
+    for (let seed = 0; seed < 500; seed++) {
+      for (const p of powerPointsFor(seed * 7919)) {
+        expect(Number.isInteger(p.x) && Number.isInteger(p.y)).toBe(true);
+        expect(p.x).toBeGreaterThanOrEqual(0);
+        expect(p.y).toBeGreaterThanOrEqual(0);
+        expect(p.x).toBeLessThan(BOARD_SIZE);
+        expect(p.y).toBeLessThan(BOARD_SIZE);
+        expect(ringOf(p.x, p.y)).toBeGreaterThan(0);
+        expect(ringOf(p.x, p.y)).toBeLessThan(ringOf(NEXUS, NEXUS));
+      }
+    }
+  });
+});
