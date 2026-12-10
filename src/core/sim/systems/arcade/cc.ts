@@ -1,5 +1,5 @@
 import {
-  CC_DR_RESET_TICKS, CC_FREEZE_BREAK_PM, CC_RIDERS, ChargeEnd, CcBucket, CcEnd, CcKind, CcResist, DAZE_GRACE_TICKS, DAZE_MASH_TICKS,
+  CC_DR_RESET_TICKS, CC_FREEZE_BREAK_PM, CC_GUST_PUSH_PX, CC_RIDERS, ChargeEnd, CcBucket, CcEnd, CcKind, CcResist, DAZE_GRACE_TICKS, DAZE_MASH_TICKS,
   DAZE_MIN_TICKS, ICE_GRACE_TICKS, ICE_SHATTER_PM, QUICK_RISE_TICKS, QUICK_RISE_WINDOW_TICKS, SILENCE_TICKS,
   WAKE_INVULN_TICKS, Weather,
 } from '../../../data/arcade';
@@ -11,6 +11,7 @@ import {
   ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW, EntityFlag, MAX_ENTITIES, STATUS_SLOTS, STATUS_STRIDE, type SimState,
 } from '../../state';
 import type { SimWorld } from '../../world';
+import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../../math/dir8';
 import { cleanseSlows } from '../debuffs';
 import { controlledId } from '../movement';
 import { StatusField, StatusId, removeStatus, statusBase, statusSlot } from '../status';
@@ -34,8 +35,8 @@ const RIDER_TABLE: readonly (readonly [number, number, number, boolean])[] = CC_
 const WEATHER = ARCADE_WORLD_BASE + ArcadeW.weather;
 
 /** Per CcKind (index = kind): the status id and the DR bucket. */
-const KIND_STATUS = [0, StatusId.dazed, StatusId.iced, StatusId.downed, StatusId.silenced, 0, StatusId.blinded, StatusId.frozen] as const;
-const KIND_BUCKET = [0, CcBucket.disorient, CcBucket.incapacitate, CcBucket.stun, CcBucket.silence, CcBucket.root, CcBucket.blind, CcBucket.freeze] as const;
+const KIND_STATUS = [0, StatusId.dazed, StatusId.iced, StatusId.downed, StatusId.silenced, 0, StatusId.blinded, StatusId.frozen, 0] as const;
+const KIND_BUCKET = [0, CcBucket.disorient, CcBucket.incapacitate, CcBucket.stun, CcBucket.silence, CcBucket.root, CcBucket.blind, CcBucket.freeze, CcBucket.gust] as const;
 
 const isLive = (s: SimState, id: number): boolean =>
   ((s.flags[id] ?? 0) & (EntityFlag.alive | EntityFlag.dead)) === EntityFlag.alive;
@@ -75,14 +76,15 @@ export function applyCc(
   world: SimWorld, sink: EventSink, source: number, attacker: number, victim: number, kind: number, ticks: number,
 ): boolean {
   const s = world.state;
-  if (!ccOn(s) || kind <= CcKind.none || kind > CcKind.frozen || !isLive(s, victim) || !inFight(s)) return false;
+  if (!ccOn(s) || kind <= CcKind.none || kind > CcKind.gusted || !isLive(s, victim) || !inFight(s)) return false;
   const sid = KIND_STATUS[kind] ?? 0;
   const bucket = KIND_BUCKET[kind] ?? 0;
   const root = kind === CcKind.rooted;
-  const hard = kind !== CcKind.silenced && kind !== CcKind.blinded && !root;
+  const gust = kind === CcKind.gusted; // a one-shot push: no state slot, never busy
+  const hard = kind !== CcKind.silenced && kind !== CcKind.blinded && !root && !gust;
   const g = now(s);
   const e = victim * ARCADE_E;
-  if (root ? (s.arcade[e + ArcadeE.rootUntil] ?? 0) > g : hard ? ccHeld(s, victim) : statusSlot(s, victim, sid) >= 0) {
+  if (gust ? false : root ? (s.arcade[e + ArcadeE.rootUntil] ?? 0) > g : hard ? ccHeld(s, victim) : statusSlot(s, victim, sid) >= 0) {
     return resisted(sink, source, victim, kind, CcResist.busy);
   }
   if (kind === CcKind.iced && (s.arcade[WEATHER] ?? 0) === Weather.sun) {
@@ -92,8 +94,8 @@ export function applyCc(
   if (level >= 2) return resisted(sink, source, victim, kind, CcResist.immune);
   const length = level === 1 ? ticks >> 1 : ticks;
   const wardSlot = statusSlot(s, victim, StatusId.ccWard);
-  const stateSlot = root ? -1 : freeSlot(s, victim, -1);
-  if ((!root && stateSlot < 0) || (wardSlot < 0 && freeSlot(s, victim, stateSlot) < 0)) {
+  const stateSlot = root || gust ? -1 : freeSlot(s, victim, -1);
+  if ((!root && !gust && stateSlot < 0) || (wardSlot < 0 && freeSlot(s, victim, stateSlot) < 0)) {
     return resisted(sink, source, victim, kind, CcResist.full);
   }
   if (hard) {
@@ -111,6 +113,7 @@ export function applyCc(
   }
   if (kind === CcKind.downed) s.arcade[e + ArcadeE.invulnUntil] = g + length + WAKE_INVULN_TICKS;
   if (root) s.arcade[e + ArcadeE.rootUntil] = g + length; // the Snag lock: no walk, Dash or Charge; Cleanse frees it
+  else if (gust) gustPush(world, attacker, victim, level === 1 ? CC_GUST_PUSH_PX >> 1 : CC_GUST_PUSH_PX);
   else write(s, victim, stateSlot, sid, attacker, g, g + length);
   const ward = wardSlot >= 0 ? wardSlot : freeSlot(s, victim, -1);
   if (wardSlot < 0) write(s, victim, ward, StatusId.ccWard, attacker, g, 0);
@@ -120,6 +123,18 @@ export function applyCc(
   s.status[wb + StatusField.expire] = Math.max(s.status[wb + StatusField.expire] ?? 0, g + length + CC_DR_RESET_TICKS);
   sink.emit(source, SimEventKind.ccStarted, { id: victim, cc: kind, ticks: length, source: attacker, level });
   return true;
+}
+
+/** The gust: moves `victim` `px` px along the Dir8 away from `source` (centre delta; its own back-facing when they coincide), clamped to the arena. No damage. */
+function gustPush(world: SimWorld, source: number, victim: number, px: number): void {
+  const s = world.state;
+  const dx = (s.x[victim] ?? 0) + (s.w[victim] ?? 0) / 2 - ((s.x[source] ?? 0) + (s.w[source] ?? 0) / 2);
+  const dy = (s.y[victim] ?? 0) + (s.h[victim] ?? 0) / 2 - ((s.y[source] ?? 0) + (s.h[source] ?? 0) / 2);
+  const d0 = dir8FromSigns(dx, dy);
+  const d = d0 < 0 ? ((s.dir[victim] ?? 0) + 4) & 7 : d0;
+  const ar = world.arena;
+  s.x[victim] = Math.min(Math.max((s.x[victim] ?? 0) + (DIR8_X[d] ?? 0) * px, ar.x), ar.x + ar.w - (s.w[victim] ?? 0));
+  s.y[victim] = Math.min(Math.max((s.y[victim] ?? 0) + (DIR8_Y[d] ?? 0) * px, ar.y), ar.y + ar.h - (s.h[victim] ?? 0));
 }
 
 /** Ends `id`'s CC of `kind` now with `reason` (a CcEnd) and emits `ccEnded`; false when it holds none. Speed is untouched. */
