@@ -70,7 +70,7 @@ export interface TerrainSink {
   swap(stage: number, ticks: number): void;
   /** A new layout of `count` patches is up for `stage` (`from`: the stage before, 0 for the first layout). */
   changed(stage: number, count: number, from: number): void;
-  /** A projectile was stopped by a rock at (x, y). */
+  /** A projectile (or a Fire Bomb blast) was stopped by a rock at (x, y). */
   blocked(x: number, y: number): void;
   /** A hero of `team` stepped on (`on`) or off a patch of its element. */
   stood(team: number, stage: number, on: boolean): void;
@@ -97,7 +97,7 @@ export class TerrainFx {
 
   consume(events: readonly SimEvent[]): void {
     for (const e of events) {
-      if (e.kind < SimEventKind.terrainChanged || e.kind > SimEventKind.projectileBlocked) continue;
+      if (e.kind !== SimEventKind.blastBlocked && (e.kind < SimEventKind.terrainChanged || e.kind > SimEventKind.projectileBlocked)) continue;
       if (e.tick < this.lastTick || (e.tick === this.lastTick && e.seq <= this.lastSeq)) continue;
       this.lastTick = e.tick;
       this.lastSeq = e.seq;
@@ -116,6 +116,7 @@ export class TerrainFx {
           break;
         }
         case SimEventKind.projectileBlocked:
+        case SimEventKind.blastBlocked: // a rock covers a Fire Bomb blast: the same spark and line
           this.sink.blocked(e['x'] ?? 0, e['y'] ?? 0);
           this.sink.say(BLOCKED_LINE);
           break;
