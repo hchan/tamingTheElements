@@ -21,6 +21,7 @@ function make() {
   };
   const emit = vi.fn();
   const scene = new Board();
+  scene.fightRunner = () => new Promise<boolean>(() => undefined);
   Object.assign(scene, { add: { graphics: () => gfx, text: () => ({ setText: vi.fn(), destroy: vi.fn() }) }, input: { keyboard }, events: { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit }, scale: { width: 800, height: 600 } });
   const listeners = (): number => [...handlers.values()].reduce((n, s) => n + s.size, 0);
   const press = (code: string): void => { for (const fn of handlers.get('keydown') ?? []) (fn as (e: { code: string }) => void)({ code }); };
@@ -90,6 +91,29 @@ describe('Board scene', () => {
     emit.mockClear();
     scene.resolveFight(true);
     expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('runs the fight for a confirmed contest, once, and resolves it with the result', async () => {
+    localStorage.clear();
+    const { scene, emit, press } = make();
+    const runner = vi.fn(() => Promise.resolve(false));
+    scene.fightRunner = runner;
+    scene.create(newBoardRun(1));
+    const m = (scene as unknown as { model: BoardFrameModel }).model;
+    const { piece, targets } = contestFor(m.run);
+    m.cursor = { ...m.cursor, x: targets[0]?.x ?? 0, y: targets[0]?.y ?? 0, selected: piece.id, targets };
+    press('Enter');
+    scene.update(0);
+    scene.update(16);
+    expect(runner).toHaveBeenCalledTimes(1);
+    expect(runner).toHaveBeenCalledWith(expect.objectContaining({ attackerHero: piece.hero.id }));
+    const turn = m.run.state.turn;
+    emit.mockClear();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(m.run.state.turn).not.toBe(turn);
+    expect(emit).toHaveBeenCalledWith('board-line', expect.any(String));
+    expect(m.run.fights).toBe(1);
   });
 });
 
