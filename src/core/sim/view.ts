@@ -10,7 +10,7 @@ import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, Arcad
 import { arcadeE, hazardField, trapField } from './arcade-read';
 import { castDir } from './systems/arcade/aim';
 import { RANGED } from './systems/arcade/meter';
-import { isGuarding, isInvulnerable, isStunned } from './systems/arcade/stun';
+import { isGuarding, isInvulnerable, isStunned, isSuperJump } from './systems/arcade/stun';
 import { isRooted } from './systems/arcade/snag';
 import { isRunning, runsAway } from './systems/arcade/run-move';
 import { kindOf } from './systems/arcade/terrain';
@@ -108,6 +108,8 @@ export interface RenderArcade {
   runIn(id: number): number;
   /** True while character `id` is in a Run Away / Run Towards. */
   running(id: number): boolean;
+  /** True while character `id`'s latest dash (and its recovery) is a super jump (`isSuperJump`); read-out only, so the view can cue it. */
+  superJump(id: number): boolean;
   /** The team's active (controlled) character id, or -1 with none; read-out only. */
   active(team: number): number;
   /** The weather up (a `Weather` kind, 0 none) and the game ticks it has left (0 with none), FUN-DESIGN 2.14. */
@@ -276,6 +278,7 @@ export function createRenderView(world: SimWorld): RenderView {
     dashIn: (id) => Math.max(0, (arcadeE(s, id, ArcadeE.dashReadyAt)) - now(s)),
     runIn: (id) => Math.max(0, (arcadeE(s, id, ArcadeE.runReadyAt)) - now(s)),
     running: (id) => isRunning(s, id),
+    superJump: (id) => isSuperJump(s, id),
     active: (team) => controlledId(world, team),
     chargeIn: (id) => (RANGED[s.defId[id] ?? 0] ? -1 : Math.max(0, (arcadeE(s, id, ArcadeE.chargeReadyAt)) - now(s))),
   };

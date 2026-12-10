@@ -113,6 +113,7 @@ export const KIND_CUES: Readonly<Partial<Record<number, CueName>>> = {
   73: 'elemental', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist',
 };
 export const ROUND_STARTED: Kinds['roundStarted'] = 53;
+const DASHED: Kinds['dashed'] = 46;
 const HIT: Kinds['hitConfirmed'] = 41;
 const WEATHER: Kinds['weatherChanged'] = 59;
 const MATCH_END: Kinds['matchEnded'] = 30;
@@ -241,12 +242,20 @@ export function heartbeatGap(life: number): number {
   return Math.round(BEAT_FAST_MS + ((BEAT_SLOW_MS - BEAT_FAST_MS) * life) / LOW_LIFE);
 }
 
+/** A super jump (`dashed` while `RenderArcade.superJump`) plays the dash whoosh lower (0.6x) and louder, so it reads as the bigger leap. */
+export const SUPER_JUMP_PITCH = 0.6;
+export const SUPER_JUMP_GAIN = 1.3;
+/** Whether fighter `id`'s dash is a super jump (the view's `RenderArcade.superJump`). */
+export type IsSuperJump = (id: number) => boolean;
+
 export type PlayCue = (name: CueName, pitch: number, gain: number) => void;
 
 /** Calls `play` for each cue of event `e` (none for a silent or Classic event); `sudden` says a round starting is the sudden-death one. */
-export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false): void {
+export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false): void {
   if (e.kind === ROUND_STARTED && sudden()) {
     play('sudden', 1, 1);
+  } else if (e.kind === DASHED && jumping(e.sourceId)) {
+    play('dash', SUPER_JUMP_PITCH, SUPER_JUMP_GAIN);
   } else if (e.kind === HIT) {
     const s = Math.min(3, Math.max(0, e['strength'] ?? 0));
     play(s === 3 ? 'impact' : 'thump', PITCH_VARY[(e.tick + e.seq) % PITCH_VARY.length] ?? 1, THUMP_GAIN[s] ?? 1);
