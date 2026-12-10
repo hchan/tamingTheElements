@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, type RenderView,
+  ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, type RenderView,
 } from '@core/index';
 import { FRAME_TRACE } from './training-frame-trace.generated';
 import {
   dashFrameData,
   frameDataFor,
   guardFrameData,
+  superJumpFrameData,
   LastCastTracker,
 } from './training-frame-data';
 
@@ -70,6 +71,7 @@ interface Fake {
   guarding?: boolean;
   capture?: { sprite: string; readyTick: number; cooldownTicks: number };
   arcade?: boolean;
+  superJump?: boolean;
 }
 const fullView = (f: Fake, slots: { sprite: string; readyTick: number; cooldownTicks: number }[] = []) =>
   asView({
@@ -77,7 +79,7 @@ const fullView = (f: Fake, slots: { sprite: string; readyTick: number; cooldownT
     arcade: () =>
       f.arcade === false
         ? undefined
-        : { active: () => 3, dashIn: () => f.dash ?? 0, guarding: () => f.guarding ?? false },
+        : { active: () => 3, dashIn: () => f.dash ?? 0, guarding: () => f.guarding ?? false, superJump: () => f.superJump ?? false },
   });
 
 describe('Dash and Guard frame data', () => {
@@ -140,5 +142,28 @@ describe('measured trace', () => {
     expect(fd?.startupKnown).toBe(true);
     expect((fd?.startup ?? 0) + (fd?.active ?? 0) + (fd?.recovery ?? 0)).toBeGreaterThanOrEqual(row.ready);
     expect(fd?.recovery).toBeLessThan(9999);
+  });
+});
+
+describe('Super jump frame data', () => {
+  const on = { enabled: true, dashTicks: DASH_TICKS, recoveryTicks: SUPER_JUMP_RECOVERY_TICKS };
+  it('is hidden while the core flag is off (the shipped data)', () => {
+    expect(superJumpFrameData()).toBe(SUPER_JUMP_ENABLED ? expect.anything() : undefined);
+  });
+  it('flag off hides the row; flag on shows it', () => {
+    expect(superJumpFrameData({ ...on, enabled: false })).toBeUndefined();
+    expect(superJumpFrameData(on)).toEqual({ startup: 0, active: DASH_TICKS, recovery: SUPER_JUMP_RECOVERY_TICKS, startupKnown: true });
+  });
+  it('shows the number it is given: a changed constant changes the row', () => {
+    expect(superJumpFrameData({ ...on, recoveryTicks: SUPER_JUMP_RECOVERY_TICKS + 5 })?.recovery).toBe(SUPER_JUMP_RECOVERY_TICKS + 5);
+    expect(superJumpFrameData({ ...on, dashTicks: DASH_TICKS + 3 })?.active).toBe(DASH_TICKS + 3);
+  });
+  it('the tracker labels a super jump when enabled, a plain Dash otherwise', () => {
+    const live = new LastCastTracker(0, on);
+    live.poll(fullView({ dash: 0, superJump: true }));
+    expect(live.poll(fullView({ dash: 30, superJump: true }))).toEqual({ ...superJumpFrameData(on), label: 'Super jump', team: 0 });
+    const off = new LastCastTracker(0, { ...on, enabled: false });
+    off.poll(fullView({ dash: 0, superJump: true }));
+    expect(off.poll(fullView({ dash: 30, superJump: true }))).toMatchObject({ label: 'Dash' });
   });
 });
