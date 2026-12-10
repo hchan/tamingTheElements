@@ -1,0 +1,16 @@
+---
+status: idea
+added: 2026-12-10
+sim: no
+priority: low
+---
+
+# Board layer Phaser scene
+
+Goal: No Phaser scene mounts the board frame yet; add a thin scene that mounts it. Parent: archon-board-layer.
+
+Files: src/game/board-frame.ts, src/game/board-controller.ts, one new scene file.
+
+Test: A dom or unit test that the scene creates and destroys the board frame cleanly.
+
+Acceptance: The scene mounts the board frame and tears down without leaks.
