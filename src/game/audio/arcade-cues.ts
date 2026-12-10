@@ -168,6 +168,7 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   ccEnded: 'a CC running out is silent; only an ice shatter (reason 2) cracks, see pickCues',
   otPulse: 'over-time feedback is a later work package (HUD, FX, audio)',
   otEnded: 'over-time feedback is a later work package (HUD, FX, audio)',
+  apocalypse: 'dark slice (APOCALYPSE_ENABLED off): the cue, view and word come with the presentation slice',
 };
 
 /** Hit thump gain by strength (light, medium, heavy, super); a light hit was 0.35 and read as a tap (QA r34). */

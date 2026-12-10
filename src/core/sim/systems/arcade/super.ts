@@ -20,6 +20,7 @@ import { abilitySlot } from '../ability-info';
 import { controlledId } from '../movement';
 import { ABILITY_DEFS, SUPER_BULLET, spawnBulletId } from '../projectile';
 import { applyTimedStatus, StatusId } from '../status';
+import { apocalypseReady, castApocalypse } from './apocalypse';
 import { bufferedCmd, Press, usePress } from './buffer';
 import { isSilenced } from './cc-state';
 import { applyArcadeHit, hitStop, SUPER_DEF } from './hit';
@@ -276,6 +277,9 @@ export function arcadeSuperSystem(world: SimWorld, cmds: readonly [Command, Comm
   if (!isArcade(world.state)) return;
   for (let team = 0; team < TEAM_COUNT; team++) runSuper(world, sink, team);
   for (let team = 0; team < TEAM_COUNT; team++) {
-    if (hasCmd(bufferedCmd(world.state, team, cmds[team] ?? 0), Cmd.super)) startSuper(world, sink, team);
+    if (!hasCmd(bufferedCmd(world.state, team, cmds[team] ?? 0), Cmd.super)) continue;
+    // Dark slice (APOCALYPSE_ENABLED): in the window with a full meter the Super command is the Apocalypse instead.
+    if (apocalypseReady(world, team)) castApocalypse(world, sink, team);
+    else startSuper(world, sink, team);
   }
 }
