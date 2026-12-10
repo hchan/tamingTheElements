@@ -78,8 +78,8 @@ export function parseBoardRun(text: string | null | undefined): BoardRun | undef
       if (pieces.some((p) => p.id === id || (p.x === x && p.y === y))) return undefined;
       pieces.push({ id, hero, side, hp, x, y });
     }
-    const state: BoardState = { pieces, turn, round: o['round'] as number, hold: [hold[0] as number, hold[1] as number], winner, endedBy };
-    return { seed: o['seed'] as number, state, fights: o['fights'] as number };
+    const state: BoardState = { pieces, turn, round: o['round'], hold: [hold[0], hold[1]], winner, endedBy };
+    return { seed: o['seed'], state, fights: o['fights'] };
   } catch {
     return undefined;
   }
