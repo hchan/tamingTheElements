@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 priority: medium
 ---
@@ -23,3 +23,7 @@ Cause not clear (looks like CPU load/timing on the PC rather than waitUp itself)
 Done: the five specs were migrated to waitUp (e2e-waitup-poll-helper, online-result-sleeps-to-poll), a real hidden-tab bug was fixed and a 12-test rerun passed (waitup-online-rerun-1130); the 2026-11-30 `--repeat-each 5` run left 3 reds in online-result.spec.ts under PC load 24-60 (no spec race found in code; a retry died with exit 95, no report).
 
 - OPEN, the one item: rerun `tests/e2e/online-result.spec.ts` with `--repeat-each 2` per test via the router when PC load is normal; fix only a clear small flake.
+
+## Closed 2026-12-10
+
+Rerun done at normal PC load, see [online-result-repeat-each-rerun](online-result-repeat-each-rerun.md).

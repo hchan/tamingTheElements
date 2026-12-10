@@ -196,11 +196,11 @@ export function tagChoice(level: ArcadeAiLevel, tagIn: number, pm: number, bench
   return tagIn === 0 && pm < below && bench - pm > ARCADE_AI_TAG_MARGIN_PM ? (two ? 2 : 1) : 0;
 }
 
-/** Bench heal (support slice B): the bench partner is below this per mille of its max HP. */
-export const ARCADE_AI_BENCH_HEAL_BELOW_PM = 500;
+/** Bench heal (support slice B): the bench partner is below this per mille of its max HP (gentler: 500 -> 300, bench-heal-ai-gentler-trigger). */
+export const ARCADE_AI_BENCH_HEAL_BELOW_PM = 300;
 
 /** The active hero must see no shot arriving within this many ticks, and no foe within this centre distance, to cast. */
-export const ARCADE_AI_BENCH_HEAL_SAFE_FOE_PX = 360;
+export const ARCADE_AI_BENCH_HEAL_SAFE_FOE_PX = 480;
 
 /** Bench heal (data flag `ARCADE_AI_BENCH_HEAL_ON`): the pool is ready, the partner is below the line and the active hero is safe. */
 export function benchHealSensible(level: ArcadeAiLevel, a: ArcadeView, foeDist: number, threat: boolean): boolean {

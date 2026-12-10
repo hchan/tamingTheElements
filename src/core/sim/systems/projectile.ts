@@ -1,5 +1,5 @@
 import { ALL_ABILITIES } from '../../data/abilities-all';
-import { cooldownTicksFor, FIRE_BLAST_ABILITY, FIRE_BLAST_GROW_PX, FIRE_BLAST_GROW_TICKS, fireBlastFadePm } from '../arcade-numbers';
+import { cooldownTicksFor, FIRE_BLAST_ABILITY, FIRE_BLAST_GROW_PX, FIRE_BLAST_GROW_TICKS, falloffPm, fireBlastFadePm, PROJECTILE_FALLOFF, PROJECTILE_FALLOFF_ENABLED } from '../arcade-numbers';
 import { CHARACTER_HEIGHT, CHARACTER_WIDTH } from '../../data/chapters';
 import { CHARACTERS } from '../../data/characters';
 import type { AbilityDef } from '../../data/types';
@@ -197,15 +197,30 @@ function fireBlastStep(world: SimWorld, id: number, tick: number): void {
   if (pmNow !== pmPrev) s.hp[id] = ((s.hp[id] ?? 0) * pmNow) / pmPrev;
 }
 
+/** Table falloff (PROJECTILE_FALLOFF): Arcade only and only while `enabled`; scales hp by the step's fade ratio. */
+export function tableFalloffStep(world: SimWorld, id: number, tick: number, enabled: boolean): void {
+  const s = world.state;
+  if (!enabled || !isArcade(s)) return;
+  const spec = PROJECTILE_FALLOFF[ABILITY_DEFS[s.defId[id] ?? 0]?.id ?? ''];
+  if (spec === undefined) return;
+  const age = tick - (s.spawnTick[id] ?? 0);
+  const pmNow = falloffPm(spec, age);
+  const pmPrev = falloffPm(spec, age - 1);
+  if (pmNow !== pmPrev) s.hp[id] = ((s.hp[id] ?? 0) * pmNow) / pmPrev;
+}
+
 /** One Delay step of Sonar Blast (decays) or Fireball (grows), and the Arcade Fire Blast falloff. Alpha is cosmetic. */
-function shrinkStep(world: SimWorld, id: number, tick: number): void {
+function shrinkStep(world: SimWorld, id: number, tick: number, falloffOn: boolean): void {
   const s = world.state;
   const slug = ABILITY_DEFS[s.defId[id] ?? 0]?.id;
   if (slug === FIRE_BLAST_ABILITY) {
     if (isArcade(s)) fireBlastStep(world, id, tick);
     return;
   }
-  if (slug !== SONAR && slug !== FIREBALL) return;
+  if (slug !== SONAR && slug !== FIREBALL) {
+    tableFalloffStep(world, id, tick, falloffOn);
+    return;
+  }
   const newH = (s.h[id] ?? 0) * 1.015;
   if (newH < GROW_H_LIMIT) s.h[id] = newH;
   else s.w[id] = (s.w[id] ?? 0) * 1.015;
@@ -214,13 +229,13 @@ function shrinkStep(world: SimWorld, id: number, tick: number): void {
   s.hp[id] = (s.hp[id] ?? 0) * (slug === SONAR ? 0.98 : 1.02);
 }
 
-export function projectileSystem(world: SimWorld, cmds: readonly [Command, Command], sink: EventSink): void {
+export function projectileSystem(world: SimWorld, cmds: readonly [Command, Command], sink: EventSink, falloffOn: boolean = PROJECTILE_FALLOFF_ENABLED): void {
   const s = world.state;
   const a = world.arena;
   const tick = now(s);
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (s.kind[id] !== EntityKind.projectile || ((s.flags[id] ?? 0) & EntityFlag.alive) === 0) continue;
-    shrinkStep(world, id, tick);
+    shrinkStep(world, id, tick, falloffOn);
     gemHoming(world, id);
     if (isArcade(s)) {
       const sd: AbilityDefB | undefined = ALL_ABILITIES[s.defId[id] ?? 0];

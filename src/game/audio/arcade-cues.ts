@@ -110,7 +110,7 @@ export const STINGERS: ReadonlySet<CueName> = new Set<CueName>(['round', 'sudden
 export const KIND_CUES: Readonly<Partial<Record<number, CueName>>> = {
   43: 'guard', 44: 'parry', 45: 'crack', 46: 'dash', 47: 'dodge', 48: 'clang', 50: 'super', 53: 'round', 54: 'fight',
   55: 'ko', 57: 'roundEnd', 67: 'dash', 70: 'trapSet', 71: 'trapArm', 72: 'trapPop',
-  73: 'elemental', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist',
+  73: 'elemental', 88: 'eclipse', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist',
 };
 export const ROUND_STARTED: Kinds['roundStarted'] = 53;
 const DASHED: Kinds['dashed'] = 46;
@@ -130,6 +130,9 @@ const CC_ENDED: Kinds['ccEnded'] = 80;
 /** Cue by `ccStarted.cc` (`CcKind` 1 daze .. 4 silenced); `ccEnded.reason` `CcEnd.shattered` (2) is the one end that sounds. */
 export const CC_CUES: readonly CueName[] = ['ccDaze', 'ccIce', 'ccDown', 'ccSilence'];
 const CC_SHATTERED = 2;
+const OT_PULSE: Kinds['otPulse'] = 82;
+/** Gain of the heal chime for a heal from another hero (bench heal, tag-partner mending): softer than the view-detected one. */
+export const CROSS_HEAL_GAIN = 0.6;
 const SNAG: Kinds['snag'] = 69;
 /** `SnagEvent.expired` (data/arcade.ts): a root running out is silent; rooted, guarded and freed whip the rope. */
 const SNAG_EXPIRED = 3;
@@ -166,9 +169,8 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   cleanse: 'the view plays playSfx(cleanse, element) from the event (fx/cleanse-view, Arena)',
   hazardHit: 'the strike crash plays on the same tick',
   ccEnded: 'a CC running out is silent; only an ice shatter (reason 2) cracks, see pickCues',
-  otPulse: 'over-time feedback is a later work package (HUD, FX, audio)',
+  otPulse: 'a DoT pulse and self-mending are silent; only a heal from another hero chimes (bench heal, partner mending), see pickCues',
   otEnded: 'over-time feedback is a later work package (HUD, FX, audio)',
-  apocalypse: 'dark slice (APOCALYPSE_ENABLED off): the cue, view and word come with the presentation slice',
 };
 
 /** Hit thump gain by strength (light, medium, heavy, super); a light hit was 0.35 and read as a tap (QA r34). */
@@ -279,6 +281,9 @@ export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () 
     play(CC_CUES[(e['cc'] ?? 0) - 1] ?? 'ccDaze', 1, 1);
   } else if (e.kind === CC_ENDED) {
     if (e['reason'] === CC_SHATTERED) play('ccShatter', 1, 1);
+  } else if (e.kind === OT_PULSE) {
+    // heal-fx drops benched fighters, so a heal from another hero would be silent; every cross-heal pulse (the instant part and each mending tick) chimes softly
+    if (e['heal'] === 1 && e['source'] !== e['id']) play('heal', 1, CROSS_HEAL_GAIN);
   } else if (e.kind === SNAG) {
     if (e['reason'] !== SNAG_EXPIRED) play('snag', 1, 1);
   } else if (e.kind === TRAP_TRIGGERED && e['reason'] === TRAP_DOUSED) {
