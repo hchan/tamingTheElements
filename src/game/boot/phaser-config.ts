@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Boot } from '../scenes/Boot';
 import { Arena, ARENA_SCENE } from '../scenes/Arena';
 import { Board } from '../scenes/Board';
+import type { BoardRun } from './../app/board-run';
 import { Cinematic, CINEMATIC_SCENE, type CinematicLaunch } from '../scenes/Cinematic';
 import { Hud } from '../scenes/Hud';
 import type { ArenaLaunch } from '../scenes/launch';
@@ -42,14 +43,16 @@ export function createGame(
   parent: string | HTMLElement,
   arena: ArenaLaunch | boolean = false,
   cinematic: CinematicLaunch | boolean = false,
+  board: BoardRun | false = false,
 ): Phaser.Game {
   const game = new Phaser.Game(createGameConfig(parent));
   const host = typeof parent === 'string' ? document.getElementById(parent) : parent;
   if (host) installPresentation(game, host);
-  if (arena !== false || cinematic) {
+  if (arena !== false || cinematic || board) {
     game.events.once(PRELOAD_READY, () => {
       game.scene.stop('Preload');
-      if (cinematic) game.scene.start(CINEMATIC_SCENE, cinematic === true ? undefined : cinematic);
+      if (board) game.scene.start('Board', board);
+      else if (cinematic) game.scene.start(CINEMATIC_SCENE, cinematic === true ? undefined : cinematic);
       else game.scene.start(ARENA_SCENE, arena === true || arena === false ? undefined : arena);
     });
   }
