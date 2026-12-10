@@ -178,7 +178,7 @@ characters 1% of max HP every 10 game ticks up to the rest cap (the red life), a
 | 13 | debuffs (`systems/debuffs.ts`) | implemented |
 | 14 | cc (`systems/arcade/cc.ts`) | Arcade only (returns at once in Classic): crowd-control timers, diminishing returns, daze, ice shatter and wake invulnerability |
 | 15 | wound (`systems/arcade/wound.ts`) | Arcade only (returns at once in Classic): wound pulses every `WOUND_PULSE_TICKS` |
-| 16 | overTime (`systems/arcade/over-time.ts`) | Arcade only, flag `withOverTime`: burning, venom, bleed and static (air shock; riders dark behind `BLEED_ENABLED` / `STATIC_ENABLED`) damage over time, mending heal over time |
+| 16 | overTime (`systems/arcade/over-time.ts`) | Arcade only, flag `withOverTime`: burning, venom, bleed and static (air shock; riders dark behind `BLEED_ENABLED` / `STATIC_ENABLED`; mending rider of steal-health behind `HOT_ENABLED`, heals its attacker) damage over time, mending heal over time |
 | 17 | status (`systems/status.ts`, timers) | implemented |
 | 18 | rest (`systems/rest.ts`, benched healing) | implemented; Arcade: 1% every 10 game ticks, benched only |
 | 19 | cleanup (`systems/arcade/round.ts`) | Arcade only (returns at once in Classic): `arcadeRound`, round phases, timer, KO, best of 3, reset between rounds (`roundStarted`, `fight`, `ko`, `timeOver`, `roundEnded`) |
