@@ -97,6 +97,19 @@ describe('announcementsFor', () => {
   });
 });
 
+describe('gem pickups', () => {
+  const gem = (team: number, element: number, power: number): string | undefined =>
+    announcementsFor([ev(SimEventKind.gemTaken, { team, element, power, x: 0, y: 0 })])[0]?.text;
+  it('read the element and the power-up in words, per side', () => {
+    expect(gem(0, 1, 0)).toBe('Your Fire gem: Homing shot.');
+    expect(gem(1, 4, 1)).toBe('Enemy Air gem: Tailwind.');
+    expect(gem(0, 3, -1)).toBe('Your Earth gem fizzled.');
+    expect(gem(0, 5, 0)).toBeUndefined();
+    const [a] = announcementsFor([ev(SimEventKind.gemTaken, { team: 0, element: 1, power: 0 })]);
+    expect(a?.important).toBe(false);
+  });
+});
+
 describe('LowHealthWatch', () => {
   it('fires once at 25% and re-arms only after recovering past 40%', () => {
     const w = new LowHealthWatch();

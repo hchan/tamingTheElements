@@ -34,6 +34,8 @@ export const StatusId = {
   static: 22,
   /** Blinded (CC, flag withCrowdControl, dark: no hero applies it; systems/arcade/cc.ts). A single aimed shot flies CC_BLIND_DIR_OFFSET Dir8 steps off. */
   blinded: 23,
+  /** Frozen (CC, flag withCrowdControl, dark: no hero applies it; systems/arcade/cc.ts). Hard CC: held until it expires, Cleanse, or the next landed hit breaks it for bonus damage. 25+ reserved. */
+  frozen: 24,
 } as const;
 export type StatusIdValue = (typeof StatusId)[keyof typeof StatusId];
 
