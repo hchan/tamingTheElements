@@ -2,7 +2,8 @@ import {
   TRAP_ARM_TICKS, TRAP_BLAST_PX, TRAP_BOX_PX, TRAP_COOLDOWN_TICKS, TRAP_FIRE_DAMAGE, TRAP_GUST_KB_Q4, TRAP_LIFE_TICKS,
   TRAP_MIN_GAP_PX, TRAP_PLACE_PX, TRAP_PUDDLE_LINGER_TICKS, TRAP_SPIKE_DAMAGE, TRAP_TEAM_MAX, TRAP_TRIGGER_PX, TrapKind, TrapReason,
   KNOCKBACK_Q4, HitStrength, MOTH_BLAST_PX, MOTH_DAMAGE, MOTH_STEP_PX, GRAVE_TUSKS_ENABLED, TUSK_COOLDOWN_TICKS, TUSK_DAMAGE, TUSK_LIFE_TICKS,
-  TUSK_OWNER, TUSK_TEAM_MAX,
+  TUSK_OWNER, TUSK_TEAM_MAX, BRINE_LEECH_ENABLED, LEECH_COOLDOWN_TICKS, LEECH_DRIP_HP, LEECH_DRIP_TICKS, LEECH_LATCH_TICKS,
+  LEECH_LIFE_TICKS, LEECH_MAX_HP, LEECH_OWNER, LEECH_SPEED_PM,
 } from '../../../data/arcade';
 import { flagBit } from '../../../flags';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../../math/dir8';
@@ -10,7 +11,7 @@ import { inFight, isArcade, now } from '../../clock';
 import type { Command } from '../../commands';
 import { SimEventKind, type EventSink } from '../../events';
 import {
-  ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, TEAM_COUNT, TRAP_STRIDE, TRAP_TABLE, TRAP_WORLD_MAX, TrapF, World as W, type SimState,
+  ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, TEAM_COUNT, ARCADE_T, ARCADE_TEAM_BASE, ArcadeT, TRAP_STRIDE, TRAP_TABLE, TRAP_WORLD_MAX, TrapF, World as W, type SimState,
 } from '../../state';
 import type { SimWorld } from '../../world';
 import { controlledId } from '../movement';
@@ -56,6 +57,11 @@ function isTusk(s: SimState, id: number, kind: number, tusks: boolean): boolean 
   return tusks && kind === TrapKind.spike && CHARACTERS[s.defId[id] ?? 0]?.id === TUSK_OWNER;
 }
 
+/** True when `id` is Curomo planting or owning a Brine Leech Puddle: `leech` (the dark flag, default BRINE_LEECH_ENABLED) is on. */
+function isLeech(s: SimState, id: number, kind: number, leech: boolean): boolean {
+  return leech && kind === TrapKind.puddle && CHARACTERS[s.defId[id] ?? 0]?.id === LEECH_OWNER;
+}
+
 /** Live traps of `team` (derived from the table, never stored). */
 export function trapCount(s: SimState, team: number): number {
   let n = 0;
@@ -87,12 +93,13 @@ function freeSlot(s: SimState, x: number, y: number): number {
  * inside an earth rock, or within TRAP_MIN_GAP_PX of another trap. A rooted or guarding fighter may plant. Emits
  * `trapPlaced {slot, trap, x, y, team}` (trap: the TrapKind) and starts the cooldown (and the TRAP_CAST_TICKS walk lock, `inTrapRecovery`).
  */
-export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: boolean = GRAVE_TUSKS_ENABLED): void {
+export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED): void {
   const s = world.state;
   const id = controlledId(world, team);
   const g = now(s);
   if (id < 0 || !pending(s, team, Press.trap) || !inFight(s) || !isFree(s, id)) return;
   const tusk = isTusk(s, id, trapKindOf(s, id), tusks);
+  const lch = isLeech(s, id, trapKindOf(s, id), leech);
   if (g < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) || trapCount(s, team) >= (tusk ? TUSK_TEAM_MAX : TRAP_TEAM_MAX)) return;
   const d = castDir(s, id);
   const ar = world.arena;
@@ -111,9 +118,9 @@ export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: 
   a[b + TrapF.y] = y;
   a[b + TrapF.team] = team;
   a[b + TrapF.armAt] = g + TRAP_ARM_TICKS;
-  a[b + TrapF.endAt] = g + TRAP_ARM_TICKS + (tusk ? TUSK_LIFE_TICKS : TRAP_LIFE_TICKS[kind] ?? 0);
+  a[b + TrapF.endAt] = g + TRAP_ARM_TICKS + (tusk ? TUSK_LIFE_TICKS : lch ? LEECH_LIFE_TICKS : TRAP_LIFE_TICKS[kind] ?? 0);
   a[b + TrapF.owner] = id;
-  a[id * ARCADE_E + ArcadeE.trapReadyAt] = g + (tusk ? TUSK_COOLDOWN_TICKS : TRAP_COOLDOWN_TICKS);
+  a[id * ARCADE_E + ArcadeE.trapReadyAt] = g + (tusk ? TUSK_COOLDOWN_TICKS : lch ? LEECH_COOLDOWN_TICKS : TRAP_COOLDOWN_TICKS);
   usePress(s, team, Press.trap);
   sink.emit(id, SimEventKind.trapPlaced, { slot, trap: kind, x, y, team });
 }
@@ -149,6 +156,46 @@ function chaseMoth(world: SimWorld, slot: number, foe: number): void {
   const ny = y + Math.min(Math.max(dy, -MOTH_STEP_PX), MOTH_STEP_PX);
   a[b + TrapF.x] = Math.min(Math.max(nx, ar.x), ar.x + ar.w - TRAP_BOX_PX);
   a[b + TrapF.y] = Math.min(Math.max(ny, ar.y), ar.y + ar.h - TRAP_BOX_PX);
+}
+
+/**
+ * One Brine Leech tick (armed, in the fight; `foe` -1: none). Unlatched: step toward `foe` (LEECH_SPEED_PM of the owner's speed per
+ * axis, integer maths) and latch on overlap unless the foe guards (`armAt` becomes -1, `endAt` the latch end, at most LEECH_MAX_HP drips).
+ * Latched: it rides the foe, refreshes the Puddle slow, drips LEECH_DRIP_HP per LEECH_DRIP_TICKS (never below 1 hp) and ends when the
+ * host lands a hit (the host team's `confirmTick`) or Cleanse cleared the slow. Reuses TrapF only (no new fields).
+ */
+function stepLeech(world: SimWorld, sink: EventSink, slot: number, foe: number): void {
+  const s = world.state;
+  const a = s.arcade;
+  const b = slotBase(slot);
+  const g = now(s);
+  if (foe < 0) return;
+  const latched = (a[b + TrapF.armAt] ?? 0) < 0;
+  if (latched) {
+    const fe = foe * ARCADE_E;
+    if ((a[fe + ArcadeE.trapSlowUntil] ?? 0) <= g || (a[ARCADE_TEAM_BASE + (1 - (a[b + TrapF.team] ?? 0)) * ARCADE_T + ArcadeT.confirmTick] ?? 0) > g) {
+      endTrap(s, sink, slot, TrapReason.doused);
+      return;
+    }
+  } else {
+    const step = Math.max(1, Math.trunc(((s.speed[a[b + TrapF.owner] ?? 0] ?? 0) * LEECH_SPEED_PM) / 1000));
+    const ar = world.arena;
+    const x = a[b + TrapF.x] ?? 0;
+    const y = a[b + TrapF.y] ?? 0;
+    const dx = Math.trunc((s.x[foe] ?? 0) + (s.w[foe] ?? 0) / 2 - (x + TRAP_BOX_PX / 2));
+    const dy = Math.trunc((s.y[foe] ?? 0) + (s.h[foe] ?? 0) / 2 - (y + TRAP_BOX_PX / 2));
+    a[b + TrapF.x] = Math.min(Math.max(x + Math.min(Math.max(dx, -step), step), ar.x), ar.x + ar.w - TRAP_BOX_PX);
+    a[b + TrapF.y] = Math.min(Math.max(y + Math.min(Math.max(dy, -step), step), ar.y), ar.y + ar.h - TRAP_BOX_PX);
+    const cx = (a[b + TrapF.x] ?? 0) + TRAP_BOX_PX / 2;
+    const cy = (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2;
+    if (isInvulnerable(s, foe) || g < (a[foe * ARCADE_E + ArcadeE.blockUntil] ?? 0) || !inSquare(s, foe, cx, cy, TRAP_BOX_PX)) return;
+    a[b + TrapF.armAt] = -1;
+    a[b + TrapF.endAt] = g + Math.min(LEECH_LATCH_TICKS, LEECH_MAX_HP * LEECH_DRIP_TICKS);
+  }
+  a[foe * ARCADE_E + ArcadeE.trapSlowUntil] = g + 2;
+  if (((a[b + TrapF.endAt] ?? 0) - g) % LEECH_DRIP_TICKS === 0 && (a[b + TrapF.endAt] ?? 0) > g) {
+    s.hp[foe] = Math.max(1, (s.hp[foe] ?? 0) - LEECH_DRIP_HP);
+  }
 }
 
 /** Frees `slot` with `trapTriggered {slot, trap, reason, x, y, team}` (sourceId: the owner). */
@@ -245,7 +292,7 @@ export function douseMoths(s: SimState, sink: EventSink, team: number, x: number
  * the Puddle, which slows it (its `trapSlowUntil` becomes now + TRAP_PUDDLE_LINGER_TICKS) and stays; a trap at its
  * `endAt` fires where it stands (`timeout`; a Puddle just dries up). Nothing fires outside the fight phase.
  */
-export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRAVE_TUSKS_ENABLED): void {
+export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED): void {
   const s = world.state;
   const a = s.arcade;
   const g = now(s);
@@ -260,6 +307,11 @@ export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRA
     if (g < armAt || !fight) continue;
     const foe = controlledId(world, 1 - (a[b + TrapF.team] ?? 0));
     if (kind === TrapKind.moth) chaseMoth(world, slot, foe);
+    if (isLeech(s, a[b + TrapF.owner] ?? 0, kind, leech)) {
+      if (g >= (a[b + TrapF.endAt] ?? 0)) endTrap(s, sink, slot, TrapReason.timeout);
+      else stepLeech(world, sink, slot, foe);
+      continue;
+    }
     const cx = (a[b + TrapF.x] ?? 0) + TRAP_BOX_PX / 2;
     const cy = (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2;
     const reach = foe >= 0 && !isInvulnerable(s, foe) && inSquare(s, foe, cx, cy, kind === TrapKind.moth ? MOTH_BLAST_PX : TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX);
