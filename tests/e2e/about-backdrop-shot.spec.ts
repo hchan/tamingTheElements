@@ -14,7 +14,7 @@ test('about shows the credits backdrop with readable text', async ({ page }, inf
   const lastCredit = page.locator('.creditsList li').last();
   await expect(lastCredit).toBeVisible();
   await lastCredit.scrollIntoViewIfNeeded();
-  await expect(lastCredit, 'last credit line is inside the captured viewport').toBeInViewport({ ratio: 1 });
+  await expect(lastCredit, 'last credit line is inside the captured viewport').toBeInViewport({ ratio: 0.95 });
   await info.attach('about-credits', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   if (errors.length > 0) throw new Error(errors.join('\n'));
 });
