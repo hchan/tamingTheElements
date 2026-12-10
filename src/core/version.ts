@@ -431,5 +431,7 @@
  * 132: Arcade only (Classic hashes unchanged). 2v2 life re-fit after the v124 stun retune and the v126 push-apart: 10 `ARCADE_2V2_LIFE_PM` rows (morblass 842 -> 960, umbrel 660 -> 720, kindrel 642 -> 660, quarrak 625 -> 640, wispera 555 -> 570, durrok 472 -> 490, glimmaw 682 -> 650, abyssor 453 -> 420, lavax 826 -> 780, pax 593 -> 580). 1v1 `hpPm` and damage untouched (1v1 bit-identical); 3v3 life reads the same table, so those 10 heroes' 3v3 life moves with it.
  *    Measured (TTE_MODS what-if, 16 seeds, 2v2 released roster): before 39.7 (morblass) to 60.7 (glimmaw); round 1 42.9 to 61.7 (wispera overshot); round 2 (these values) 42.4 (sindarosa) to 57.6 (wispera).
  *    Re-record reason: 2v2 life re-fit after stun retune (the 2v2 spread was outside .424-.584); Classic bit-identical; Arcade goldens that run a 2v2 or 3v3 roster of a moved hero and the Arcade 2v2 baseline re-recorded because Arcade behaviour changed on purpose.
+ * 134: Arcade only (Classic hashes unchanged). Earth-stage rock cover for the Fire Bomb (area-blast-terrain-hit-event): a bomb whose centre-to-foe line crosses a rock (owner not an earth hero, bomb centre not inside a rock) hits nothing and emits blastBlocked {x, y} (new event kind 86); no new state. A super-band clip was built and dropped: it moved 2v2 hyalia -5.5pp (over the 5.0pp tolerance), the bomb-only rule moved no hero over 0.6pp in 2v2 and none over 1.4pp in 1v1 (treenoc 40.2 -> 41.6).
+ *    Re-record reason: Arcade goldens and baselines that plant a Fire Bomb on an earth stage change because Arcade behaviour changed on purpose; Classic bit-identical; every golden changes its simVersion header.
  */
-export const SIM_VERSION = 132;
+export const SIM_VERSION = 134;
