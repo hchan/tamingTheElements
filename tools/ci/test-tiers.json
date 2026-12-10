@@ -50,6 +50,7 @@
     "arcade-pan.spec.ts": "P1",
     "arcade-rounds.spec.ts": "P1",
     "arcade-stage-floors.spec.ts": "P1",
+    "arcade-blast-blocked-shot.spec.ts": "P2",
     "arcade-floor-contrast-shots.spec.ts": "P2",
     "arena-hint-contrast-shots.spec.ts": "P2",
     "arcade-super.spec.ts": "P1",
