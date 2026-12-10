@@ -444,5 +444,7 @@
  *    Re-record reason: behaviour changes only with the down+elemental chord on a team with a bench partner; goldens that press it (if any) change, the rest only the simVersion header.
  * 143: Arcade only (Classic hashes unchanged). Support slice C (ideas/done/support-entry-boost-slice.md): a partner Cleanse arms the bench partner with an entry boost (`ArcadeE.entryBoostUntil`, ARCADE_E 28 -> 29, expires ENTRY_BOOST_EXPIRE_TICKS = 500 after the cast); the tag entrance consumes it for ENTRY_BOOST_SHIELD_TICKS (30) extra invulnerability and `tagIn` gains `boost`. Shield is the only kind so far. Stacked on 142 (bench heal).
  *    Re-record reason: the Arcade state layout grew by one int per entity, so Arcade state hashes and goldens change; ArcadeE grew by one int on top of bench heal (142); Classic goldens change only in the simVersion header.
+ * 148: Arcade only (Classic hashes unchanged). Support HUD events slice (ideas/done/support-bench-hud-events-slice.md): the partner Cleanse event gains `boost` 1 (the entry boost it armed on `target`), so the bench HUD can place a boost marker.
+ *    Re-record reason: the event payload gained a field, so Arcade event hashes and any replay recording events change; state and behaviour are untouched.
  */
-export const SIM_VERSION = 143;
+export const SIM_VERSION = 148;
