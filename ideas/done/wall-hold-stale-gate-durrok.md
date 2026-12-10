@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 priority: medium
 ---
@@ -17,3 +17,7 @@ Status stays `idea`. A live-opponent check (13 to 55 wall hits per match, 14 of 
 ## Builder note 2026-12-01
 
 Checked, not moved. The fix needs a sim change: SIM_VERSION is already 124, and the stale checks sit in `arcade-movement.ts` and `arcade.ts`. The 2026-11-27 live-opponent check suggests an idle-P1 artefact. Fiara seeds 1 and 2 are still unchecked. Status stays idea.
+
+## Closed 2026-12-10
+
+Done by ideas/done/wall-hold-stale-gate-durrok-slice.md (commit 13c1fef2b): melee wall hold outlives the 8 s gate, bounded at 1200 ticks. Remaining Fiara seed check is tracked there.
