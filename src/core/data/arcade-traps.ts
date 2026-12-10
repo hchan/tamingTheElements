@@ -23,6 +23,9 @@ export const SNAG_ROOT_COUNTS_IN_STUN_BUDGET = false;
 /** Parked lever 5 (ideas/done/stun-retune-snag-streak-levers-3-5-slice.md): when on, a capped combo gives LONG_RECOVERY_INVULN_TICKS instead of RECOVERY_INVULN_TICKS (20). Default off. */
 export const LONG_RECOVERY_INVULN_ENABLED = false;
 export const LONG_RECOVERY_INVULN_TICKS = 30;
+/** Parked lever 3 (ideas/done/stun-retune-snag-streak-lever-3-slice.md): when on, each hit's stun ticks are scaled by SHORT_HIT_STUN_PM per mille (never under MIN_HIT_STUN_TICKS). Default off. */
+export const SHORT_HIT_STUN_ENABLED = false;
+export const SHORT_HIT_STUN_PM = 700;
 /** SIM_VERSION 124: a Snag lands no root on a fighter whose combo stun budget (`comboStunTotal`, live or just expired) is above this many game ticks (half COMBO_STUN_CAP_TICKS): stun then root cannot chain into a 130-tick control streak. */
 export const SNAG_REFUSE_STUN_TICKS = 36;
 /** WP-snag-tune: the throw also hurts, base damage before the thrower's `damagePm` (the Classic vines deal 0). */

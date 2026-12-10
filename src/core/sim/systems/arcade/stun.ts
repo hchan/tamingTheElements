@@ -3,7 +3,7 @@ import {
   MIN_HIT_STUN_TICKS, RECOVERY_INVULN_TICKS, RecoveredReason, STUN_IMMUNE_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TRAP_PUDDLE_SLOW_PM,
   WEATHER_COOLDOWN_TICKS, WEATHER_RECOVERY_TICKS,
 } from '../../../data/arcade';
-import { LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
+import { SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
 import { SIZE_ONE, sizeOfDef, sizeRootPm } from '../../../data/size';
 import { inFight, isArcade, now } from '../../clock';
 import { Cmd } from '../../commands';
@@ -153,6 +153,12 @@ export function recoveryInvulnTicks(enabled: boolean = LONG_RECOVERY_INVULN_ENAB
   return enabled ? LONG_RECOVERY_INVULN_TICKS : RECOVERY_INVULN_TICKS;
 }
 
+/** Per-hit stun ticks after the juggle step: unchanged, or (parked lever 3, `enabled`) scaled by SHORT_HIT_STUN_PM and floored at MIN_HIT_STUN_TICKS. Default off. */
+export function hitStunTicks(base: number, juggle: number, enabled: boolean = SHORT_HIT_STUN_ENABLED): number {
+  const t = Math.max(MIN_HIT_STUN_TICKS, base - JUGGLE_STUN_STEP * juggle);
+  return enabled ? Math.max(MIN_HIT_STUN_TICKS, Math.floor((t * SHORT_HIT_STUN_PM) / 1000)) : t;
+}
+
 /** Ends the victim's combo early: no stun, a fresh juggle and stun budget, RECOVERY_INVULN_TICKS of invulnerability. */
 function recover(s: SimState, sink: EventSink, source: number, victim: number, reason: number): void {
   const e = victim * ARCADE_E;
@@ -231,7 +237,7 @@ export function applyStun(world: SimWorld, sink: EventSink, source: number, vict
     // A super's hits count juggle only up to the limit (the next plain hit recovers either way), so it never exceeds JUGGLE_LIMIT.
     a[e + ArcadeE.juggle] = Math.min(JUGGLE_LIMIT, (a[e + ArcadeE.juggle] ?? 0) + 1);
   }
-  const ticks = Math.max(MIN_HIT_STUN_TICKS, base - JUGGLE_STUN_STEP * (a[e + ArcadeE.juggle] ?? 0));
+  const ticks = hitStunTicks(base, a[e + ArcadeE.juggle] ?? 0);
   const added = g + ticks - Math.max(until, g);
   if (added <= 0) return;
   const prior = a[e + ArcadeE.comboStunTotal] ?? 0;
