@@ -98,6 +98,24 @@ export const TUSK_COOLDOWN_TICKS = 700;
 export const TUSK_TEAM_MAX = 1;
 
 /**
+ * Brine Leech (Curomo slot 3, ideas/brainstorm/signature-slot3-curomo.md, docs/design/signature-traps.md; DARK: nothing uses it while
+ * this is false). Flag on: Curomo's Puddle (TrapKind.puddle, unchanged) becomes a leech: once armed it steps toward the foe each tick at
+ * LEECH_SPEED_PM per mille of its owner's speed, latches on overlap for LEECH_LATCH_TICKS (the Puddle slow, LEECH_DRIP_HP per
+ * LEECH_DRIP_TICKS, at most LEECH_MAX_HP drips of hp so the latch ends early at 12 hp), and dies when its host lands a hit, on Cleanse or
+ * fire, or after TRAP_LIFE_TICKS-style LEECH_LIFE_TICKS. Cooldown LEECH_COOLDOWN_TICKS. Estimates. The slow is the Puddle's
+ * TRAP_PUDDLE_SLOW_PM (the 30% slow needs a stun.ts change, left for the live slice).
+ */
+export const BRINE_LEECH_ENABLED = false;
+export const LEECH_OWNER = 'curomo';
+export const LEECH_SPEED_PM = 700;
+export const LEECH_LATCH_TICKS = 150;
+export const LEECH_DRIP_TICKS = 10;
+export const LEECH_DRIP_HP = 1;
+export const LEECH_MAX_HP = 12;
+export const LEECH_LIFE_TICKS = 250;
+export const LEECH_COOLDOWN_TICKS = 600;
+
+/**
  * Ember Moth (TrapKind.moth 5, ideas/brainstorm/summon-temporary-minions.md; DARK: nothing in the sim uses it yet, flag withSummons).
  * Life TRAP_LIFE_TICKS[5] = 200; a later slice chases a foe MOTH_STEP_PX per tick and bursts for MOTH_DAMAGE in a MOTH_BLAST_PX blast.
  * Minion tuning lives in arcade-minions.ts (reference only).
