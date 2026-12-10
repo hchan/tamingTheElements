@@ -485,6 +485,13 @@ export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number 
 export const BLEED_ENABLED: boolean = false;
 /** Static (air shock) rider switch (default OFF, like BLEED_ENABLED): false drops every static row of OT_RIDERS (Zephra's static-mote) so goldens and balance stay put. */
 export const STATIC_ENABLED: boolean = false;
+/**
+ * Weather effects switch (default OFF; ideas/brainstorm/dynamic-weather-during-match.md, dark slice): true lets the ambient weather
+ * kind change combat. Only rule so far: during rain, every WEATHER_RAIN_BURN_TRIM_EVERY ticks a burning status loses one tick of
+ * its remaining time. Off: nothing reads the weather, so goldens and balance stay put.
+ */
+export const WEATHER_EFFECTS_ENABLED: boolean = false;
+export const WEATHER_RAIN_BURN_TRIM_EVERY = 25;
 /** Mending (HoT) rider switch (default OFF, like STATIC_ENABLED): false drops every mending row of OT_RIDERS (steal-health leaves its attacker mending on a landed hit) so goldens and balance stay put. */
 export const HOT_ENABLED: boolean = false;
 /** Heals (mending pulses, heal abilities, the water patch) are scaled by this per mille under venom. */
