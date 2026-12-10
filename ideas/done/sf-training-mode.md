@@ -45,7 +45,7 @@ Every slice but one is on main (each verified by `git grep` of the path):
 
 - Dummy: src/game/app/training-dummy.ts (stand, guard, jump, counter, clip playback).
 - Input display: [training-live-input-display](../done/training-live-input-display.md).
-- Frame data: src/game/app/training-frame-data.ts, [training-frame-data-readout](../done/training-frame-data-readout.md), [training-frame-data-dash-guard](../done/training-frame-data-dash-guard.md). Accuracy of the cast-phase trace stays its own idea, [training-frame-data-accuracy](../brainstorm/training-frame-data-accuracy.md).
+- Frame data: src/game/app/training-frame-data.ts, [training-frame-data-readout](../done/training-frame-data-readout.md), [training-frame-data-dash-guard](../done/training-frame-data-dash-guard.md). Accuracy of the cast-phase trace stays its own idea, [training-frame-data-accuracy](training-frame-data-accuracy.md).
 - Hitbox viewer: src/game/fx/hitbox-overlay.ts, [training-hitbox-viewer](../done/training-hitbox-viewer.md).
 - Reset and infinite meter rows: src/game/app/training-panel-model.ts.
 - Combo readout: `ComboTracker` in src/game/app/training-combo.ts.
