@@ -42,6 +42,7 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
   const status = el('p', 'bonusStatus');
   status.setAttribute('role', 'status');
   const field = el('div', 'bonusField');
+  field.tabIndex = -1;
   page.append(el('h1', 'heading', `Bonus Stage: ${theme.name}`), el('p', undefined, 'Smash every barrel and crystal before time runs out.'), status, field);
 
   let finished = false;
@@ -63,6 +64,9 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
         b.disabled = true;
         state = bonusStageSmash(state, t.kind);
         render();
+        // A disabled button drops focus to body; hand it to the next live target (or the field) so keyboard play continues.
+        const next = [...field.querySelectorAll<HTMLButtonElement>('.bonusTarget')].find((x) => !x.disabled);
+        (next ?? field).focus();
         if (bonusStageDone(state)) finish();
       });
       field.append(b);

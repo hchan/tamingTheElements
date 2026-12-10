@@ -23,4 +23,8 @@ Files: src/core sim and data, src/game/app/stun-bar-model.ts, HUD. Size L. Sim-b
 
 Sim brief written: `docs/design/stun-meter.md` (state fields, rules, starting numbers, files, tests). Still sim-blocked; the sim builder and HUD step follow it.
 
+## Progress (design-doc-drift-tests, 2026-12-02)
+
+Pinned `docs/design/stun-meter.md` interface fields to `StunMeterReading` with tests/repo/stun-meter-doc.test.ts.
+
 **Closed 2026-12-09 (owner: brainstorm list must shrink):** dropped, not needed for the Dec 31 release (release-cut plan, DROP list). Reopen by moving back to ideas/brainstorm/.

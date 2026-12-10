@@ -11,6 +11,12 @@ const CHAT_MODE_LABELS: Readonly<Record<ChatMode, string>> = {
   off: 'Off',
 };
 
+export const CHAT_MODE_HINTS: Readonly<Record<ChatMode, string>> = {
+  everyone: 'You will see and send all messages.',
+  emotes: 'You will only see and send emotes, not text messages.',
+  off: 'Chat is off. You will not see or send messages.',
+};
+
 export const chatModeOf = (p: ChatPrefs): ChatMode => (!p.chatOn ? 'off' : p.emotesOnly ? 'emotes' : 'everyone');
 
 export const prefsForMode = (p: ChatPrefs, m: ChatMode): ChatPrefs => ({
@@ -34,6 +40,13 @@ export function createChatSetting(chat: OnlineChat): HTMLElement {
   }
   sel.value = chatModeOf(chat.prefs());
   sel.addEventListener('change', () => { chat.setPrefs(prefsForMode(chat.prefs(), sel.value as ChatMode)); });
-  row.append(lab, ' ', sel);
+  const hint = document.createElement('div');
+  hint.id = 'quickChatHint';
+  hint.setAttribute('role', 'status');
+  sel.setAttribute('aria-describedby', hint.id);
+  const showHint = (): void => { hint.textContent = CHAT_MODE_HINTS[sel.value as ChatMode]; };
+  showHint();
+  sel.addEventListener('change', showHint);
+  row.append(lab, ' ', sel, hint);
   return row;
 }
