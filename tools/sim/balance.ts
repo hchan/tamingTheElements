@@ -44,7 +44,7 @@ export const ARCADE_FULL_PARAMS = { ...ARCADE_PARAMS, roster: 'full' } as const;
 export const ARCADE_HARD_PARAMS = { ...ARCADE_FULL_PARAMS, aiLevel: 5 } as const;
 
 export type BalanceParams =
-  | typeof FULL_PARAMS | typeof ARCADE_PARAMS | typeof ARCADE_2V2_PARAMS | typeof ARCADE_FULL_PARAMS | typeof ARCADE_HARD_PARAMS;
+  | typeof FULL_PARAMS | typeof ARCADE_PARAMS | typeof ARCADE_2V2_PARAMS | (Omit<typeof ARCADE_2V2_PARAMS, 'seeds'> & { readonly seeds: number }) | typeof ARCADE_FULL_PARAMS | typeof ARCADE_HARD_PARAMS;
 
 /** A race may move by at most this much (absolute, 0.05 = 5 percentage points) before the compare fails. */
 export const DEFAULT_TOLERANCE = 0.05;
@@ -132,7 +132,7 @@ export function main(argv: readonly string[]): number {
       args: [...argv],
       options: {
         record: { type: 'boolean' }, out: { type: 'string' }, baseline: { type: 'string' }, tolerance: { type: 'string' },
-        ruleset: { type: 'string' }, 'ai-level': { type: 'string' }, 'team-size': { type: 'string' }, roster: { type: 'string' },
+        ruleset: { type: 'string' }, seeds: { type: 'string' }, 'ai-level': { type: 'string' }, 'team-size': { type: 'string' }, roster: { type: 'string' },
       },
     });
     if (values.ruleset !== undefined && values.ruleset !== 'classic' && values.ruleset !== 'arcade') {
@@ -153,7 +153,13 @@ export function main(argv: readonly string[]): number {
     const hard = values['ai-level'] === 'hard';
     if (hard && !full) throw new Error('--ai-level hard needs --ruleset arcade --roster full');
     const tag = arcade && teamSize === '2';
-    const params = hard ? ARCADE_HARD_PARAMS : full ? ARCADE_FULL_PARAMS : tag ? ARCADE_2V2_PARAMS : arcade ? ARCADE_PARAMS : FULL_PARAMS;
+    if (values.seeds !== undefined) {
+      if (!tag) throw new Error('--seeds needs --ruleset arcade --team-size 2');
+      if (values.record === true) throw new Error('--seeds cannot be combined with --record (the baseline pins the default seeds)');
+      if (!/^[1-9]\d*$/.test(values.seeds)) throw new Error(`--seeds must be a positive integer, got "${values.seeds}"`);
+    }
+    const tagParams = values.seeds === undefined ? ARCADE_2V2_PARAMS : { ...ARCADE_2V2_PARAMS, seeds: Number(values.seeds) };
+    const params = hard ? ARCADE_HARD_PARAMS : full ? ARCADE_FULL_PARAMS : tag ? tagParams : arcade ? ARCADE_PARAMS : FULL_PARAMS;
     const baselinePath =
       values.baseline ?? (hard ? ARCADE_HARD_BASELINE_PATH : full ? ARCADE_FULL_BASELINE_PATH : tag ? ARCADE_2V2_BASELINE_PATH : arcade ? ARCADE_BASELINE_PATH : BASELINE_PATH);
     const tolerance = parseTolerance(values.tolerance);
@@ -186,7 +192,7 @@ export function main(argv: readonly string[]): number {
     return failed ? 1 : 0;
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
-    console.error('usage: pnpm balance:compare [--ruleset classic|arcade] [--team-size 1|2] [--roster default|full] [--ai-level normal|hard] [--out report.json] [--tolerance 0.05] | pnpm balance:record [--ruleset classic|arcade] [--team-size 1|2]');
+    console.error('usage: pnpm balance:compare [--ruleset classic|arcade] [--team-size 1|2] [--roster default|full] [--ai-level normal|hard] [--seeds n (2v2 only)] [--out report.json] [--tolerance 0.05] | pnpm balance:record [--ruleset classic|arcade] [--team-size 1|2]');
     return 2;
   }
 }
