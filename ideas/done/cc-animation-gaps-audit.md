@@ -23,7 +23,7 @@ Re-audit of the presentation side of [crowd-control-animations](../done/crowd-co
 | kindled (15) | `arcade/cc.ts` | caster cue coded, unreachable: `sim/view.ts:415` hides it | expose in view, see [kindled-prime-view-exposure](kindled-prime-view-exposure.md) | S |
 | thorns (16) | `status.ts` | loop (dot-hot slice) | none known | - |
 | wound (17) | `arcade/wound.ts` | bleed mark | none known | - |
-| burning (18), venom (19), mending (20) | `arcade/over-time.ts` | overlays plus HUD chips | not yet tied to [idle-element-auras](../brainstorm/idle-element-auras.md) flame style | S |
+| burning (18), venom (19), mending (20) | `arcade/over-time.ts` | overlays plus HUD chips | not yet tied to [idle-element-auras](../done/idle-element-auras.md) flame style | S |
 | Snag root (`rootUntil`) | `snag.ts` | rope, snared pose, release | none | - |
 | mire (`trapSlowUntil`) | `trap.ts` | `mired` gait | none | - |
 | knockback (`kbSpeed`) | sim | `flung` | none | - |
