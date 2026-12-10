@@ -43,9 +43,22 @@ function changedForLint(cwd: string): string[] | undefined {
   }
 }
 
+/** Full gate lint: no cache, so type-aware errors caused by OTHER files changing are never hidden by a content-cache hit. */
+export function fullLintCommand(): readonly string[] {
+  return [...PNPM_RUN.slice(0, 2), 'exec', 'eslint', '.'];
+}
+
+/** Changed-files lint (cached, content strategy). */
+export function changedLintCommand(files: readonly string[]): readonly string[] {
+  return [...PNPM_RUN.slice(0, 2), 'exec', 'eslint', '--cache', '--cache-strategy', 'content', '--cache-location', '.scratch/eslintcache', ...files];
+}
+
 /** `gate:commit` lints only changed files (a command override); an empty override keeps the full `pnpm run lint`. */
-function lintOverride(a: Args, cwd: string, log: (s: string) => void): Record<string, readonly string[]> {
-  if (a.full || a.fromPush) return {};
+export function lintOverride(a: Args, cwd: string, log: (s: string) => void): Record<string, readonly string[]> {
+  if (a.full || a.fromPush) {
+    log('gate:commit: lint all (no cache)');
+    return { lint: fullLintCommand() };
+  }
   const top = gitOk(cwd, ['rev-parse', '--show-toplevel']) ?? cwd;
   const files = lintPlan(changedForLint(cwd), (p) => existsSync(join(top, p)));
   if (!files) {
@@ -54,7 +67,7 @@ function lintOverride(a: Args, cwd: string, log: (s: string) => void): Record<st
   }
   log(`gate:commit: lint ${files.length} changed files (--full lints all)`);
   if (files.length === 0) return { lint: ['node', '-e', '0'] };
-  return { lint: [...PNPM_RUN.slice(0, 2), 'exec', 'eslint', '--cache', '--cache-strategy', 'content', '--cache-location', '.scratch/eslintcache', ...files] };
+  return { lint: changedLintCommand(files) };
 }
 
 type StepRow = { name: string; sec: number; code: number };
