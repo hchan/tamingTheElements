@@ -19,6 +19,8 @@ export interface TickPipelineHost {
   fx: () => EventFx | undefined;
   cleanseFx: () => EventSink | undefined;
   swapNotice: () => SwapFeedback | undefined;
+  /** The local lockstep side (online guest is 1); absent means 0. */
+  side?: () => 0 | 1;
   audio: () => ArenaAudio | undefined;
   announcer: () => Announcer | undefined;
   rounds: () => EventSink | undefined;
@@ -53,7 +55,7 @@ export class TickPipeline {
   consume(events: readonly SimEvent[], opts: TickOptions): void {
     const h = this.host;
     h.fx()?.consume(events);
-    feedCleanse(h.view(), events, opts.sound, h.cleanseFx(), h.swapNotice());
+    feedCleanse(h.view(), events, opts.sound, h.cleanseFx(), h.swapNotice(), h.side?.() ?? 0);
     if (opts.sound) {
       h.audio()?.audio.consume(events);
       playCasts(this.casts, h.audio(), h.view());
