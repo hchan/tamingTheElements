@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  EMBER_FLUTTER_ENABLED, FLUTTER_COOLDOWN_TICKS, FLUTTER_DAMAGE, FLUTTER_HALF_DAMAGE, FLUTTER_LIFE_TICKS, TRAP_ARM_TICKS, TRAP_COOLDOWN_TICKS, TrapKind,
+  EMBER_FLUTTER_ENABLED, FLUTTER_TITHE_HP, FLUTTER_COOLDOWN_TICKS, FLUTTER_DAMAGE, FLUTTER_HALF_DAMAGE, FLUTTER_LIFE_TICKS, TRAP_ARM_TICKS, TRAP_COOLDOWN_TICKS, TrapKind,
   TrapReason,
 } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
@@ -147,5 +147,20 @@ describe('Ember Flutter (Fiara slot 3, dark flag)', () => {
     expect(hash(w.state)).toBe(hash(x.state));
     expect(w.state.arcade[0 * ARCADE_E + ArcadeE.trapReadyAt]).toBe(now(w.state) + TRAP_COOLDOWN_TICKS);
     expect(flutterPops(w, new EventSink(0), 2, false)).toBe(false);
+  });
+
+  it('casting costs FLUTTER_TITHE_HP, never below 1, and nothing with the flag off', () => {
+    const on = duel();
+    const before = on.state.hp[0] ?? 0;
+    plant(on, true);
+    expect(on.state.hp[0]).toBe(before - FLUTTER_TITHE_HP);
+    const low = duel();
+    low.state.hp[0] = 3;
+    plant(low, true);
+    expect(low.state.hp[0]).toBe(1);
+    const off = duel();
+    const h = off.state.hp[0] ?? 0;
+    plant(off, false);
+    expect(off.state.hp[0]).toBe(h);
   });
 });
