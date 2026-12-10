@@ -103,6 +103,7 @@ export class Hud extends Phaser.Scene {
       if (hook) {
         hook.benchSupport = (raw) => { this.portraitView.setSupportEvents(raw); };
         hook.benchSupportLabels = () => this.portraitView.labelTexts();
+        hook.benchSupportLabelSlots = () => this.portraitView.labelEntries();
         hook.hudBars = () => hudBarRects(!!this.arcade);
       }
     }
@@ -117,7 +118,7 @@ export class Hud extends Phaser.Scene {
       this.chrome.destroy();
       this.portraitView.destroy();
       if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-        if (window.__TTE__) { delete window.__TTE__.benchSupport; delete window.__TTE__.benchSupportLabels; delete window.__TTE__.hudBars; }
+        if (window.__TTE__) { delete window.__TTE__.benchSupport; delete window.__TTE__.benchSupportLabels; delete window.__TTE__.benchSupportLabelSlots; delete window.__TTE__.hudBars; }
       }
       this.lifeRow.destroy();
       this.classicRow.destroy();

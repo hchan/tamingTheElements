@@ -60,7 +60,7 @@ const toArm = (world: SimWorld): SimEvent[] => run(world, TRAP_ARM_TICKS - 1);
 describe('Trap data (WP 39)', () => {
   it('has the design numbers', () => {
     expect([TRAP_PLACE_PX, TRAP_CAST_TICKS, TRAP_ARM_TICKS, TRAP_BOX_PX, TRAP_TRIGGER_PX, TRAP_BLAST_PX]).toEqual([72, 14, 30, 56, 24, 112]);
-    expect([...TRAP_LIFE_TICKS]).toEqual([0, 120, 250, 160, 150]);
+    expect([...TRAP_LIFE_TICKS]).toEqual([0, 120, 250, 160, 150, 200]);
     expect([TRAP_COOLDOWN_TICKS, TRAP_TEAM_MAX, TRAP_MIN_GAP_PX, TRAP_PUDDLE_SLOW_PM, TRAP_PUDDLE_LINGER_TICKS]).toEqual([500, 2, 64, 500, 60]);
     expect([TRAP_FIRE_DAMAGE, TRAP_SPIKE_DAMAGE, TRAP_HIT_FLOOR, TRAP_GUST_KB_Q4, TRAP_PM_CAP]).toEqual([22, 18, 20, 288, 1540]);
   });

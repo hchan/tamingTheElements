@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: yes | size: small | blocked-by: support-partner-cleanse, support-partner-target-helper, support-bench-heal
 priority: medium
@@ -20,4 +20,8 @@ Statuses, DoT, stun, snag and cooldowns all keep ticking on a benched 2v2 entity
 
 ## Implication
 
-The helpers cleansableCount, cleanseOt, cleanseCc and freeRoot need no bench handling and no guard blocks them on a benched id. Add a test per status type that cleansing a benched partner works. Blocked by the support slices (see [support-partner-target-helper](../done/support-partner-target-helper.md), [support-bench-heal](support-bench-heal.md)).
+The helpers cleansableCount, cleanseOt, cleanseCc and freeRoot need no bench handling and no guard blocks them on a benched id. Add a test per status type that cleansing a benched partner works. Blocked by the support slices (see [support-partner-target-helper](../done/support-partner-target-helper.md), [support-bench-heal](../brainstorm/support-bench-heal.md)).
+
+## Done (2026-12-09)
+
+Tests added in support-cleanse.test.ts for the benched partner: root (existing), burning (existing), venom, trap slow, Ice Blast slow (speed restored), silence; stun, daze and ccWard are left alone (not cleansable). Bleed is not cleansable by design (CLEANSABLE is burning and venom). No bug found, no sim change.

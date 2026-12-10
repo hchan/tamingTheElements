@@ -193,7 +193,7 @@ function paintGust(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, 
 export type TrapPainter = (under: Gfx, glow: Gfx, cx: number, cy: number, phase: TrapPhase, alpha: number, base: number) => void;
 
 /** Painter per `TrapKind` (index 0 unused). */
-export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust];
+export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust, paintFireBomb];
 
 /** Draws one trap of `kind` with its top-left at (x, y); false when the kind has no painter. */
 export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number): boolean {

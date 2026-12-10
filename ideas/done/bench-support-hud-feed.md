@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 blocked-by: support-bench-heal
 added: 2026-11-29
 priority: medium
@@ -22,3 +22,7 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 ## Builder note 2026-12-01
 
 A builder found the sim emits no bench-support events (`grep -rn 'bench.\?support' src/core` is empty), so wiring `BenchSupportFeed` into `HudPortraits` needs the backline support sim slices first ([backline-support-abilities](../done/backline-support-abilities.md)). The idea is sim-blocked: `blocked-by` in the header line now names that slug so `pool:check --next` lists it as `blocked-by` instead of a small candidate (the earlier free-text value was not honoured).
+
+## Done (2026-12-09, support-bench-hud-e2e-slice)
+
+Sim events (SIM 142/143/148) are mapped and fed by BenchSupportStep; tests/e2e/bench-support-real-sim.spec.ts drives a real 2v2 Arcade sim (no injected hook): heal and cleanse/boost labels appear on team 0 bench slot 0 only, including a same-tick swap; mutation (feed call removed) fails it. PC run passed, screenshot checked (+1% boost on the bench chip). Long gate (visual, about 20 s).
