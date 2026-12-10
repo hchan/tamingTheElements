@@ -56,6 +56,17 @@ describe('tallyTick fixture traces', () => {
     expect(text).toContain('incl. unseen hits: shots 3, hit rate 66.7%');
   });
 
+  it('splits parried out of blocked per bucket and prints a parry% column', () => {
+    const tally = emptyTally();
+    const seen = new Map<number, Bucket>([[4, 'guard'], [5, 'guard']]);
+    const prev = new Map<number, Shot>([[4, toward], [5, toward]]);
+    tallyTick(seen, prev, prev, [ev(SimEventKind.parried, 4, 3), ev(SimEventKind.guarded, 5, 3)], 3, tally);
+    expect(tally.shots.guard).toEqual({ hit: 0, blocked: 2, parried: 1, miss: 0 });
+    const lines = formatTally('x', tally);
+    expect(lines[1]).toContain('parry%');
+    expect(lines.find((l) => l.startsWith('guard'))).toContain('100.0   50.0');
+  });
+
   it('treats an id freed and respawned in one tick as reuse and inherits no old bucket', () => {
     const tally = emptyTally();
     const seen = new Map<number, Bucket>([[4, 'guard']]);
@@ -64,7 +75,7 @@ describe('tallyTick fixture traces', () => {
     tallyTick(seen, prev, now, [], 3, tally);
     expect(tally.idReuse).toBe(1);
     expect(seen.has(4)).toBe(false);
-    expect(tally.shots.guard).toEqual({ hit: 0, blocked: 0, miss: 0 });
+    expect(tally.shots.guard).toEqual({ hit: 0, blocked: 0, parried: 0, miss: 0 });
     // The respawned shot later hits unseen instead of landing in the guard bucket.
     tallyTick(seen, now, new Map(), [ev(SimEventKind.hitConfirmed, 4, 3)], 3, tally);
     expect(tally.unseenHits).toBe(1);
