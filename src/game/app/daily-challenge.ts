@@ -32,5 +32,5 @@ export function dailyChallenge(dateUtc: string): DailyChallenge {
 /** Shareable one-line result text. */
 export function dailyShareLine(label: string, result: { won: boolean; timeSec: number }): string {
   const outcome = result.won ? 'Victory' : 'Defeat';
-  return `${label}: ${outcome} in ${Math.round(result.timeSec)}s`;
+  return `${label}: ${outcome} in ${String(Math.round(result.timeSec))}s`;
 }
