@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { legalMoves, type Piece } from '../../core';
+import { newCursor } from './board-cursor';
+import { cellRect, layoutBoard } from './board-layout';
+import { frameStep, newBoardFrameModel, type BoardFrameModel } from './board-frame';
+import { newBoardRun } from './board-run';
+
+const W = 800;
+const H = 600;
+const base = { width: W, height: H };
+
+function model(x: number, y: number): BoardFrameModel {
+  return newBoardFrameModel(newBoardRun(1), newCursor(x, y));
+}
+
+function ownPiece(m: BoardFrameModel): Piece {
+  const id = legalMoves(m.run.state)[0]?.pieceId;
+  return m.run.state.pieces.find((p) => p.id === id) as Piece;
+}
+
+describe('frameStep', () => {
+  it('holding a direction steps at t=0, waits at t=100, repeats at t=250', () => {
+    const m = model(0, 0);
+    const xs = [0, 100, 250].map((nowMs) => {
+      const before = m.cursor.x;
+      frameStep(m, { ...base, held: ['ArrowRight'], pressed: [], nowMs });
+      return m.cursor.x - before;
+    });
+    expect(xs).toEqual([1, 0, 1]);
+  });
+
+  it('Enter on an own piece selects it and announces it', () => {
+    const m = model(0, 0);
+    const p = ownPiece(m);
+    m.cursor = newCursor(p.x, p.y);
+    const r = frameStep(m, { ...base, held: [], pressed: ['Enter'], nowMs: 0 });
+    expect(m.cursor.selected).toBe(p.id);
+    expect(r.line).toContain('selected');
+  });
+
+  it('Escape clears the selection', () => {
+    const m = model(0, 0);
+    const p = ownPiece(m);
+    m.cursor = newCursor(p.x, p.y);
+    frameStep(m, { ...base, held: [], pressed: ['Enter'], nowMs: 0 });
+    expect(m.cursor.selected).toBe(p.id);
+    frameStep(m, { ...base, held: [], pressed: ['Escape'], nowMs: 10 });
+    expect(m.cursor.selected).toBe(-1);
+  });
+
+  it('has exactly one cursor item at the cursor cell', () => {
+    const m = model(3, 2);
+    const r = frameStep(m, { ...base, held: [], pressed: ['KeyR', 'Backspace'], nowMs: 0 });
+    const cursors = r.items.filter((i) => i.kind === 'cursor');
+    expect(cursors).toHaveLength(1);
+    expect(cursors[0]?.rect).toEqual(cellRect(layoutBoard(W, H), 3, 2));
+    expect(r.line).toBeUndefined();
+  });
+});

@@ -30,3 +30,4 @@ Source of the idea: Archon II. Concentric element bands (Fire, Air, Water, Earth
 2026-12-10: slice D controller hold line, [board-controller-nexus-hold-line](../done/board-controller-nexus-hold-line.md): `boardInput` now sends the `nexus-hold` line after a step. Follow-up: a tie at the round cap (winner -1) has no announcer line.
 
 2026-12-10: slice D power point marks built, [board-draw-power-point-marks](../done/board-draw-power-point-marks.md): optional `points` in `DrawState` give `point` draw items between cells and pieces. Still open in D: the Phaser scene, wiring.
+2026-12-10: slice D scene model built, [board-frame-model](../done/board-frame-model.md): `src/game/app/board-frame.ts` (`frameStep`: held keys via `DirRepeat`, pressed keys via `actionFromKey`, controller, then draw list). Still open in D: the Phaser scene, pad wiring, `reach`/`concede` actions.
