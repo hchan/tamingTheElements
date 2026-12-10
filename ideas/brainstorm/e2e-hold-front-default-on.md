@@ -10,3 +10,7 @@ Split from [e2e-connection-holding-front-remaining](../done/e2e-connection-holdi
 
 - OPEN slice: make `TTE_E2E_HOLD_FRONT` the default in `tools/ci/e2e-server.ts` and verify on a PC e2e run. Reopen trigger: `preview EXITED` lines recurring in nightly logs.
   blocked-by: PC e2e run
+
+## Triage 2026-12-10 (ideas-triage-close-15)
+
+Still open: tools/ci/e2e-server.ts line 191 still gates the front on `TTE_E2E_HOLD_FRONT === '1'` (opt-in); the default was not flipped and no PC e2e run is recorded.

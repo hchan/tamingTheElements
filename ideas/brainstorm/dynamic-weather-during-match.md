@@ -20,7 +20,7 @@ Why: weather is currently a fixed per-arena layer; changing weather adds drama a
 
 Open questions are decided in [dynamic-weather-design-note](../done/dynamic-weather-design-note.md): cast weather overrides ambient while active, per-stage states, 3 s crossfade, seeded schedule (view-only first, then sim), reduced-motion and flash-gate rules, and file ownership versus [weather-particle-art](../done/weather-particle-art.md). Status is planned; build briefs D1 to D5.
 
-## Remaining (2026-12-08)
+## Earlier plan (superseded by the trimmed Remaining below) (2026-12-08)
 Goal: phase 2 only (gameplay effects). All phase 1 view work (D1 schedule and crossfade, D1 view hook, D2 overlays, D5 SKY badge and Help text, haze screenshots) is on main; see Shipped, and the earlier "D1 part 2, D2, D5 next" plan is superseded.
 Next step: sim weather schedule from a seeded sfc32 stream and the tick (no Math.random or Date) in src/core, with weather gameplay effects (D3, D4); SIM_VERSION bump; golden and balance re-record with a stated reason; Help and guide screen update.
 Files: src/core (sim data), src/game/fx/ambient-weather.ts (view schedule to align with the sim one), src/ui/screens/help-guide.ts. Size L. Sim-blocked: yes (one sim agent at a time, no sim brief while the night is NOT PUSHED). Shared files: none.
@@ -38,7 +38,7 @@ Files: src/core (sim data), src/game/fx/ambient-weather.ts (view schedule to ali
 
 - 2026-12-09 (dynamic-weather-phase1-slice, sim slice 1): `src/core/sim/systems/arcade/ambient-weather.ts` is the pure integer twin of the view schedule (`ambientAt(stage 1..4, seed, tick)`), not wired into the tick, no state, no flag yet, so no hash, golden or SIM_VERSION moved. `tests/repo/ambient-weather-core-parity.test.ts` pins it to the view schedule.
 
-## Remaining (sim, 2026-12-09)
+## Earlier plan (superseded by the trimmed Remaining below) (sim, 2026-12-09)
 - D3 wiring: state block ints (ambient kind, until, gen) after HAZARD, rule flag (Arcade only, off by default), tick system calling `ambientAt`, snapshot/hash inclusion, SIM_VERSION bump above 140 and golden re-record with reason when the flag turns on.
 - Seed source: pick the match-seed word the sim already has; view then reads the sim value and deletes `src/game/fx/ambient-weather.ts`.
 - D4 (table done, see log below): balance compare at go-live, Help/guide update, event kind plus docs/ARCHITECTURE.md range if an event is added (none yet).
@@ -50,3 +50,7 @@ Files: src/core (sim data), src/game/fx/ambient-weather.ts (view schedule to ali
 - 2026-12-10 (weather-effect-wind-dark-slice): second dark effect, see ideas/done/weather-effect-wind-dark-slice.md: with `WEATHER_EFFECTS_ENABLED` wind (gale) drifts every live projectile one pixel sideways every 5 ticks (`stepAmbientWeather`, ambient-weather-step.ts); off = no change, no SIM_VERSION bump. Remaining: further effects, Help update, go-live bump.
 - 2026-12-10 (weather-d4-effects-table-slice): `AMBIENT_EFFECTS` table done dark, see ideas/done/weather-d4-effects-table-slice.md (src/core/data/ambient-effects.ts; rain and wind effects read it, cast row replaces ambient via `weatherEffectRow`); flag off unchanged, no SIM bump. Remaining: more effect rows, Help/guide update, go-live bump.
 - 2026-12-10 (weather-effects-golive-measure-slice, measurement): flag on, arcade 1v1 all 24 heroes 41.3-57.9% (max move ishimi +2.5pp), 2v2 max move 3.8pp (echo, brazgor): balance GO, flag default stays off, no retune. See ideas/done/weather-effects-golive-measure-slice.md. Remaining: Help/guide update, go-live bump + golden re-record.
+
+## Remaining (trimmed 2026-12-10)
+
+Shipped: all phase 1 view work, the sim schedule (`withWeather`, dark), view reads sim, `RenderView.ambientWeather()`, the `AMBIENT_EFFECTS` table with rain and wind effects behind `WEATHER_EFFECTS_ENABLED` (174c34900), and the go-live balance measurement (GO). Left, go-live flip work only: more effect rows if wanted, Help/guide update, SIM_VERSION bump plus golden re-record with reason when the flag turns on, then delete the view fallback schedule `src/game/fx/ambient-weather.ts`.
