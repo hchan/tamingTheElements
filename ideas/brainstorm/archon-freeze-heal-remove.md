@@ -38,3 +38,5 @@ Summary: only self heal ships. Targeted ally heal, enemy freeze and remove are a
   - Files: `src/core/data/abilities-*.ts`, `src/core/sim/systems/arcade/cc.ts`, `rules/describe.ts`.
 - OPEN slice C (sim: yes, blocked): Ally heal is `support-bench-heal.md`; take that idea, do not duplicate. Remove stays parked until a summon or trap entity exists; file it then.
 
+
+Remaining: slice B go-live (flip FREEZE_RIDER_ENABLED, SIM_VERSION bump, goldens, balance; the dark row shipped in ideas/done/freeze-rider-ability-dark.md) and slice C (ally heal via support-bench-heal.md; remove parked until a summon or trap entity exists). Slice A is done.
