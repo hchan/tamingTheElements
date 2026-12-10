@@ -79,7 +79,7 @@ export function setup(opts: { muted?: boolean; unlock?: boolean; sudden?: boolea
     return n;
   };
   const audio = new AudioManager({ ctx, buffers: new Map(SOUNDS.map((s) => [s, s])), muted: opts.muted ?? false });
-  if (opts.unlock ?? true) audio.unlock();
+  if (opts.unlock ?? true) void audio.unlock();
   let hidden = false;
   const dispose = addArcadeLayer(audio, () => hidden, () => opts.sudden === true, () => opts.life ?? 1);
   return { ctx, nodes, audio, started, dispose, hide: (h: boolean) => { hidden = h; } };

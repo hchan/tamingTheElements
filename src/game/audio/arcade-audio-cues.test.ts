@@ -38,7 +38,7 @@ describe('low-life heartbeat', () => {
   it('defaults to no heartbeat when no life reader is given', () => {
     const { ctx } = fakeCtx();
     const audio = new AudioManager({ ctx, buffers: new Map() });
-    audio.unlock();
+    void audio.unlock();
     const dispose = addArcadeLayer(audio, () => false);
     audio.consume([]);
     expect(arcadeAudioState(audio).played).toBe(0);
