@@ -241,6 +241,12 @@ export const TERRAIN_AIR_PM = 2000;
 export const TERRAIN_CAP_PM = 2500;
 export const TERRAIN_TELEGRAPH_TICKS = 30;
 /**
+ * Slice B of archon-terrain-rules, built DARK: while TERRAIN_SLOW_ENABLED is false nothing changes. When on, a hero of
+ * another element whose centre is on a water or air patch moves at TERRAIN_SLOW_PM speed (estimate, not measured).
+ */
+export const TERRAIN_SLOW_ENABLED = false;
+export const TERRAIN_SLOW_PM = 700;
+/**
  * Patch layout: 3 to 5 patches (TERRAIN_COUNT_MIN + int(TERRAIN_COUNT_SPAN)), sides TERRAIN_SIDE_MIN + k * TERRAIN_SIDE_STEP
  * for k below TERRAIN_SIDE_STEPS, every patch at least one hero (TERRAIN_GAP) from the walls, from each other and from
  * every hero, spawn and projectile; TERRAIN_TRIES draws per patch (pair). The centre patch goes first, and a layout
