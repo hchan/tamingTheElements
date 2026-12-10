@@ -757,3 +757,7 @@ A Fire Bomb or Spike hit takes `min(damagePm, TRAP_PM_CAP 1540)`; only Umbrel (2
 ## Void boss retune (SIM_VERSION 131)
 
 `ARCADE_RACE_NUMBERS['eternal-void']` hpPm 580 -> 775 (damage 1000 unchanged). Measured with `tools/sim/boss-probe.ts 24 <hpPm>` (lone Void, 96 matches per cell, hero wins Easy/Normal/Hard): 580 46/84/98%; 700 28/71/97%; 775 20/47/94%; 850 13/41/95% (24 seeds, re-measured on main v130; the v128 run gave 580 48/90/100%, 750 20/53/94%, 800 16/40/86%). Void+2 stand-in at 775: 0/2/6%. Target was Normal lone 40-50%; after drift since v86 the Void was too weak (84%), not too strong. Classic and every tournament roster bit-identical (`balance:compare` +0.0 pp); every replay golden changed only its simVersion header.
+
+## Ouroth Wyrm Coil dead zone (SIM_VERSION 133)
+
+Wyrm Coil's box now starts at Ouroth's centre line (`fromCentre`, `centreBox` in `melee.ts`), so a foe overlapping the 200 px body is grabbed instead of whiffing, and the grab throws along the aim. MEASUREMENT (record at v133, before = main v131 baselines): Ouroth 1v1 51.6% -> 53.0% (+1.4pp), full roster 51.6% -> 53.0%, 2v2 51.1% -> 60.3% (+9.2pp, 0.3pp above the .40-.60 go/no-go band; the 2v2 life refit re-records that baseline next). No other hero moves 3pp or more in any of the three baselines. Classic is bit-identical (golden headers only).
