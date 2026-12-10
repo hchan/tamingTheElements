@@ -26,6 +26,7 @@ import { castDir } from './arcade/aim';
 import { gemHoming, gemOnSpawn, gemPower, shardGrace } from './arcade/gem-effects';
 import { shotBlocked } from './arcade/terrain';
 import { freeRoot } from './arcade/snag';
+import { initSteer, steerStep } from './arcade/steer';
 import { douseTraps } from './arcade/trap';
 import { SANDSTORM_SHOT_SPEED_PM, SNAG_FIRE_ABILITIES, Weather } from '../../data/arcade';
 import { GEM_SHARD_COUNT, GEM_SHARD_DAMAGE_PM, GEM_SHARD_GRACE_TICKS, GEM_SHARD_SIZE_PM, GemWater } from '../../data/gems';
@@ -86,6 +87,7 @@ export function spawnBulletId(world: SimWorld, charId: number, defIdx: number, d
   // hp holds the bullet's current damage. Fireball starts at a quarter and grows (legacy myTween).
   s.hp[id] = (def.damage ?? 0) * (def.id === FIREBALL ? 0.25 : 1);
   s.flags[id] = EntityFlag.alive;
+  if (isArcade(s)) initSteer(s, id, def, dir);
   return id;
 }
 
@@ -219,6 +221,14 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     if (s.kind[id] !== EntityKind.projectile || ((s.flags[id] ?? 0) & EntityFlag.alive) === 0) continue;
     shrinkStep(world, id, tick);
     gemHoming(world, id);
+    if (isArcade(s)) {
+      const sd: AbilityDefB | undefined = ALL_ABILITIES[s.defId[id] ?? 0];
+      const own = s.owner[id] ?? 0;
+      // Steering ends (the bolt flies straight on) once the owner is swapped out or a parry changed the bolt's team.
+      if (sd?.steerEveryTicks !== undefined && s.team[id] === s.team[own] && controlledId(world, s.team[own] ?? 0) === own) {
+        steerStep(s, id, sd, tick - (s.spawnTick[id] ?? 0), cmds[s.team[own] ?? 0] ?? 0);
+      }
+    }
     s.px[id] = s.x[id] ?? 0;
     s.py[id] = s.y[id] ?? 0;
     s.x[id] = (s.x[id] ?? 0) + (s.vx[id] ?? 0);
