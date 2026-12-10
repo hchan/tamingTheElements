@@ -1,9 +1,10 @@
 import {
   TRAP_ARM_TICKS, TRAP_BLAST_PX, TRAP_BOX_PX, TRAP_COOLDOWN_TICKS, TRAP_FIRE_DAMAGE, TRAP_GUST_KB_Q4, TRAP_LIFE_TICKS,
   TRAP_MIN_GAP_PX, TRAP_PLACE_PX, TRAP_PUDDLE_LINGER_TICKS, TRAP_SPIKE_DAMAGE, TRAP_TEAM_MAX, TRAP_TRIGGER_PX, TrapKind, TrapReason,
-  KNOCKBACK_Q4, HitStrength, MOTH_BLAST_PX, MOTH_DAMAGE, MOTH_STEP_PX, GRAVE_TUSKS_ENABLED, TUSK_COOLDOWN_TICKS, TUSK_DAMAGE, TUSK_LIFE_TICKS,
+  KNOCKBACK_Q4, HitStrength, SnagEvent, MOTH_BLAST_PX, MOTH_DAMAGE, MOTH_STEP_PX, GRAVE_TUSKS_ENABLED, TUSK_COOLDOWN_TICKS, TUSK_DAMAGE, TUSK_LIFE_TICKS,
   TUSK_OWNER, TUSK_TEAM_MAX, BRINE_LEECH_ENABLED, LEECH_COOLDOWN_TICKS, LEECH_DRIP_HP, LEECH_DRIP_TICKS, LEECH_LATCH_TICKS,
-  LEECH_LIFE_TICKS, LEECH_MAX_HP, LEECH_OWNER, LEECH_SPEED_PM,
+  LEECH_LIFE_TICKS, LEECH_MAX_HP, LEECH_OWNER, LEECH_SPEED_PM, ASH_MAW_ENABLED, MAW_COOLDOWN_TICKS, MAW_DAMAGE, MAW_LIFE_TICKS, MAW_OWNER, MAW_ROOT_TICKS,
+  OtKind,
 } from '../../../data/arcade';
 import { flagBit } from '../../../flags';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../../math/dir8';
@@ -22,7 +23,7 @@ import { stepAmbientWeather } from './ambient-weather-step';
 import { stepGems } from './gems';
 import { stepHazard } from './hazard';
 import { applyArcadeHit, TRAP_BOMB_DEF, TRAP_SPIKE_DEF, TRAP_TUSK_DEF } from './hit';
-import { douseBurn } from './over-time';
+import { applyOt, douseBurn } from './over-time';
 import { setKnockback } from './knockback';
 import { freeRoot } from './snag';
 import { isFree, isInvulnerable } from './stun';
@@ -62,6 +63,11 @@ function isLeech(s: SimState, id: number, kind: number, leech: boolean): boolean
   return leech && kind === TrapKind.puddle && CHARACTERS[s.defId[id] ?? 0]?.id === LEECH_OWNER;
 }
 
+/** True when `id` is Sindarosa with the Ash Maw flag `maw` (default ASH_MAW_ENABLED) on: her trap is then a Spike variant whatever her element. */
+function isMaw(s: SimState, id: number, maw: boolean): boolean {
+  return maw && CHARACTERS[s.defId[id] ?? 0]?.id === MAW_OWNER;
+}
+
 /** Live traps of `team` (derived from the table, never stored). */
 export function trapCount(s: SimState, team: number): number {
   let n = 0;
@@ -93,12 +99,13 @@ function freeSlot(s: SimState, x: number, y: number): number {
  * inside an earth rock, or within TRAP_MIN_GAP_PX of another trap. A rooted or guarding fighter may plant. Emits
  * `trapPlaced {slot, trap, x, y, team}` (trap: the TrapKind) and starts the cooldown (and the TRAP_CAST_TICKS walk lock, `inTrapRecovery`).
  */
-export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED): void {
+export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED): void {
   const s = world.state;
   const id = controlledId(world, team);
   const g = now(s);
   if (id < 0 || !pending(s, team, Press.trap) || !inFight(s) || !isFree(s, id)) return;
   const tusk = isTusk(s, id, trapKindOf(s, id), tusks);
+  const mw = isMaw(s, id, maw);
   const lch = isLeech(s, id, trapKindOf(s, id), leech);
   if (g < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) || trapCount(s, team) >= (tusk ? TUSK_TEAM_MAX : TRAP_TEAM_MAX)) return;
   const d = castDir(s, id);
@@ -110,7 +117,7 @@ export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: 
   if (stageOf(s) === EARTH && patchOver(s, x, y, TRAP_BOX_PX, TRAP_BOX_PX) >= 0) return;
   const slot = freeSlot(s, x, y);
   if (slot < 0) return;
-  const kind = trapKindOf(s, id);
+  const kind = mw ? TrapKind.spike : trapKindOf(s, id);
   const b = slotBase(slot);
   const a = s.arcade;
   a[b + TrapF.kind] = kind;
@@ -118,9 +125,9 @@ export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: 
   a[b + TrapF.y] = y;
   a[b + TrapF.team] = team;
   a[b + TrapF.armAt] = g + TRAP_ARM_TICKS;
-  a[b + TrapF.endAt] = g + TRAP_ARM_TICKS + (tusk ? TUSK_LIFE_TICKS : lch ? LEECH_LIFE_TICKS : TRAP_LIFE_TICKS[kind] ?? 0);
+  a[b + TrapF.endAt] = g + TRAP_ARM_TICKS + (tusk ? TUSK_LIFE_TICKS : mw ? MAW_LIFE_TICKS : lch ? LEECH_LIFE_TICKS : TRAP_LIFE_TICKS[kind] ?? 0);
   a[b + TrapF.owner] = id;
-  a[id * ARCADE_E + ArcadeE.trapReadyAt] = g + (tusk ? TUSK_COOLDOWN_TICKS : lch ? LEECH_COOLDOWN_TICKS : TRAP_COOLDOWN_TICKS);
+  a[id * ARCADE_E + ArcadeE.trapReadyAt] = g + (tusk ? TUSK_COOLDOWN_TICKS : mw ? MAW_COOLDOWN_TICKS : lch ? LEECH_COOLDOWN_TICKS : TRAP_COOLDOWN_TICKS);
   usePress(s, team, Press.trap);
   sink.emit(id, SimEventKind.trapPlaced, { slot, trap: kind, x, y, team });
 }
@@ -214,7 +221,7 @@ function endTrap(s: SimState, sink: EventSink, slot: number, reason: number): vo
  * Gusts in the blast); the Spike hits a foe in its trigger box (medium hit, a longer stun, juggle +1, light
  * knockback); the Gust shoves one there TRAP_GUST_KB_Q4 away from the trap (no damage, never guarded); the Ember Moth (withSummons, dark) bursts for MOTH_DAMAGE in a MOTH_BLAST_PX square (cover-checked, douses nothing).
  */
-function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, reason: number, tusks: boolean): void {
+function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, reason: number, tusks: boolean, maw: boolean): void {
   const s = world.state;
   const a = s.arcade;
   const b = slotBase(slot);
@@ -237,7 +244,9 @@ function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, r
     applyArcadeHit(world, sink, owner, owner, foe, MOTH_DAMAGE, TRAP_BOMB_DEF, dir);
   } else if (kind === TrapKind.spike) {
     const tusk = isTusk(s, owner, kind, tusks);
-    if (applyArcadeHit(world, sink, owner, owner, foe, tusk ? TUSK_DAMAGE : TRAP_SPIKE_DAMAGE, tusk ? TRAP_TUSK_DEF : TRAP_SPIKE_DEF, dir) > 0) {
+    const mw = isMaw(s, owner, maw);
+    if (applyArcadeHit(world, sink, owner, owner, foe, tusk ? TUSK_DAMAGE : mw ? MAW_DAMAGE : TRAP_SPIKE_DAMAGE, tusk ? TRAP_TUSK_DEF : TRAP_SPIKE_DEF, dir) > 0) {
+      if (mw) mawBite(world, sink, owner, foe);
       setKnockback(s, foe, KNOCKBACK_Q4[HitStrength.light], dir);
       a[foe * ARCADE_E + ArcadeE.juggle] = (a[foe * ARCADE_E + ArcadeE.juggle] ?? 0) + 1;
     }
@@ -245,6 +254,18 @@ function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, r
     a[foe * ARCADE_E + ArcadeE.wallBounced] = 0;
     setKnockback(s, foe, TRAP_GUST_KB_Q4, dir);
   }
+}
+
+/** Ash Maw bite on a foe that took the hit: a MAW_ROOT_TICKS Snag root (skipped when already rooted or in the post-root immunity) and burning (a no-op without withOverTime). */
+function mawBite(world: SimWorld, sink: EventSink, owner: number, foe: number): void {
+  const s = world.state;
+  const e = foe * ARCADE_E;
+  const g = now(s);
+  if ((s.arcade[e + ArcadeE.rootUntil] ?? 0) <= g && (s.arcade[e + ArcadeE.rootImmuneUntil] ?? 0) <= g) {
+    s.arcade[e + ArcadeE.rootUntil] = g + MAW_ROOT_TICKS;
+    sink.emit(owner, SimEventKind.snag, { id: foe, reason: SnagEvent.rooted });
+  }
+  applyOt(world, sink, owner, foe, OtKind.burning);
 }
 
 /**
@@ -292,7 +313,7 @@ export function douseMoths(s: SimState, sink: EventSink, team: number, x: number
  * the Puddle, which slows it (its `trapSlowUntil` becomes now + TRAP_PUDDLE_LINGER_TICKS) and stays; a trap at its
  * `endAt` fires where it stands (`timeout`; a Puddle just dries up). Nothing fires outside the fight phase.
  */
-export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED): void {
+export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED): void {
   const s = world.state;
   const a = s.arcade;
   const g = now(s);
@@ -323,7 +344,7 @@ export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRA
       }
       if (timeout) endTrap(s, sink, slot, TrapReason.timeout);
     } else if (reach || timeout) {
-      fireTrap(world, sink, slot, foe >= 0 && !isInvulnerable(s, foe) ? foe : -1, reach ? TrapReason.overlap : TrapReason.timeout, tusks);
+      fireTrap(world, sink, slot, foe >= 0 && !isInvulnerable(s, foe) ? foe : -1, reach ? TrapReason.overlap : TrapReason.timeout, tusks, maw);
     }
   }
 }
