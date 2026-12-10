@@ -4,10 +4,12 @@ import { resetSplashIndexCache } from '../../game/platform/splash-art';
 import { arcadeResultsView } from './arcade-versus';
 import type { CharacterId } from '@core/index';
 
-(window as unknown as { happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: boolean } } }).happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
+import { allowDisabledFileLoads, flushMicrotasks, stubIndexFetch } from './splash-backdrop-testkit';
+
+allowDisabledFileLoads();
 
 const index = { win: { earth: 'img/splash/win-earth.webp' }, lose: { earth: 'img/splash/lose-earth.webp' } };
-const flush = async (): Promise<void> => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+const flush = (): Promise<void> => flushMicrotasks(6);
 const view = (tone: 'win' | 'loss' | 'draw' | undefined, id: string = 'rokcore'): HTMLElement =>
   arcadeResultsView({ heading: 'h', summary: 's', onRematch: vi.fn(), onChange: vi.fn(), tone, winner: { id: id as CharacterId, name: 'n' } });
 
@@ -19,7 +21,7 @@ afterEach(() => {
 
 describe('match-end backdrop', () => {
   it('win uses the win cell, loss the lose cell, keyed to the hero element', async () => {
-    vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, json: () => Promise.resolve(index) }));
+    stubIndexFetch(index);
     const win = view('win');
     const loss = view('loss');
     await flush();

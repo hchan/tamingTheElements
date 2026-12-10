@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 // Arcade weather view (WP-arcade-weather-view, FUN-DESIGN 2.14 and section 3): every weather cast for real (Rain and
 // Sandstorm in the demo, Sunshine and Gale in Arcade Versus) or, for Eclipse (no void race is offered), put up through
@@ -47,15 +48,6 @@ const step = (page: Page, n: number, cmds: [number, number] = [0, 0]): Promise<u
 const listen = (page: Page): Promise<unknown> =>
   page.evaluate(`(() => { const heard = []; window.__heard = heard; const note = () => { for (const id of ['liveRegion', 'liveRegionAssertive']) { const t = document.getElementById(id)?.textContent; if (t) heard.push(t); } }; new MutationObserver(note).observe(document.body, { subtree: true, childList: true, characterData: true }); note(); })()`);
 const heard = (page: Page): Promise<string> => page.evaluate<string>(`(window.__heard || []).join(' | ')`);
-
-/** waitForFunction that says what was awaited when it times out (the bare Playwright timeout does not). */
-async function waitFor(page: Page, what: string, fn: string): Promise<void> {
-  try {
-    await page.waitForFunction(fn);
-  } catch (e) {
-    throw new Error(`timed out waiting for ${what} (page ${page.url()}): ${e instanceof Error ? e.message : String(e)}`, { cause: e });
-  }
-}
 
 async function demo(page: Page, ff: string): Promise<void> {
   await page.goto(`/?ff=${ff}&manual=1&seed=7`);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LINE_FILTER_EXIT, LineFilterError, main, buildSpec, limitsOf, newId, pickLane, policyOf, redact, repeatOf, route, serverTrouble, summarize, UsageError } from '../../tools/ci/e2e-route';
+import { ciSet } from '../../tools/ci/e2e-route-args';
 import { renderJob } from '../../tools/ci/pc-job';
 import { P } from './e2e-route-testkit';
 
@@ -45,6 +46,10 @@ describe('parseArgs: more branches', () => {
     expect(() => P('run', '--workers', 'abc')).toThrow(UsageError);
     expect(() => P('run', '--workers', '2.5')).toThrow(UsageError);
     expect(() => P('run', '--workers', '3abc')).toThrow(UsageError);
+    expect(() => P('run', '--workers', '9007199254740992')).toThrow(UsageError);
+    expect(() => P('run', '--workers', '99999999999999999999')).toThrow(UsageError);
+    expect(() => P('run', '--workers', '007')).toThrow(UsageError);
+    expect(P('run', '--workers', '9007199254740991').workers).toBe(Number.MAX_SAFE_INTEGER);
     expect(P('run', '--workers', '2').workers).toBe(2);
     expect(() => P('run', '--workers')).toThrow(UsageError);
     expect(P('run', '--workers', '3').workers).toBe(3);
@@ -142,7 +147,7 @@ describe('lane and spec', () => {
     expect(repeatOf(['--repeat-each=4'])).toBe(4);
     expect(repeatOf([])).toBe(1);
   });
-  it('builds direct playwright commands (pages/itch add their config) and a flake command with its summary fetched back', () => {
+  it('builds direct playwright commands (pages adds its config) and a flake command with its summary fetched back', () => {
     const src = { sha: 'a'.repeat(40), bytes: 0 };
     expect(buildSpec(P('pages', '--grep', 'p'), 'i-1', 'short', src).command).toEqual(['corepack', 'pnpm', 'exec', 'playwright', 'test', '--config', 'playwright.pages.config.ts', '--grep', 'p']);
     const smoke = buildSpec(P('run', '--smoke', '--workers', '2'), 'i-1', 'short', src);
@@ -210,5 +215,18 @@ describe('serverTrouble', () => {
   it('caps at 10 lines', () => {
     const many = Array.from({ length: 30 }, (_, i) => `2026-11-18T10:00:${String(i).padStart(2, '0')}.000Z [port 1 sup 2] preview EXITED`).join('\n');
     expect(serverTrouble(many, '')).toHaveLength(10);
+  });
+});
+
+describe('ciSet', () => {
+  it.each([undefined, '', '0', 'false', 'FALSE', ' false ', '  '])('CI=%j is not CI', (v) => {
+    expect(ciSet(v === undefined ? {} : { CI: v })).toBe(false);
+  });
+  it.each(['1', 'true', 'yes', ' True '])('CI=%j is CI', (v) => {
+    expect(ciSet({ CI: v })).toBe(true);
+  });
+  it('CI=false does not take the CI branch: a PC alias still routes remote', () => {
+    expect(route(P('run'), { CI: 'false' }, 'box')).toEqual({ where: 'remote' });
+    expect(route(P('run'), { CI: '1' }, 'box').where).toBe('refuse');
   });
 });

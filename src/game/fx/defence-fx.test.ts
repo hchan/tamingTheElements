@@ -5,7 +5,7 @@ import {
 import {
   AFTERIMAGE_ALPHA, AFTERIMAGE_FADE, BREAK_COLOR, BREAK_WORD, CHARGE_WORD, CHIP_SPARKS, DODGE_COLOR, DODGE_WORD, DefenceFx, FREED_WORD, GUARD_COLOR,
   FLASH_TICKS, LINES, PARRY_COLOR, PARRY_SPARKS, PARRY_WORD, REFLECT_SPARKS, SHARD_TICKS, SHATTER_SHARDS, SPARK_TICKS, ghostAlpha, guardFill, popAlpha,
-  popRise, progress, ringRadius, ROOTED_WORD, ROPE_COLOR, type DefenceSink,
+  popRise, progress, ringRadius, ROOTED_WORD, ROLL_COLOR, ROPE_COLOR, SUPER_JUMP_COLOR, type DefenceSink,
 } from './defence-fx';
 
 const hex = (c: number): string => c.toString(16);
@@ -30,6 +30,40 @@ function recorder(): { sink: DefenceSink; log: string[] } {
 
 /** Fighter 0 is the player's (team 0), fighter 1 the enemy's. */
 const fx = (sink: DefenceSink, reduced = false): DefenceFx => new DefenceFx(sink, { reducedMotion: () => reduced, teamOf: (id) => id });
+
+describe('DefenceFx: super jump launch ring', () => {
+  const jumper = (sink: DefenceSink, reduced: boolean): DefenceFx =>
+    new DefenceFx(sink, { reducedMotion: () => reduced, teamOf: (id) => id, superJump: (id) => id === 0 });
+  it('rings the jumper on top of the afterimages; the foe gets none', () => {
+    const { sink, log } = recorder();
+    jumper(sink, false).consume([ev(SimEventKind.dashed, 100, 0, 0), ev(SimEventKind.dashed, 101, 0, 1)]);
+    expect(log).toEqual([`ghosts0@100<${String(100 + DASH_TICKS)}`, `ring0:${hex(SUPER_JUMP_COLOR)}`, `ghosts1@101<${String(101 + DASH_TICKS)}`]);
+  });
+  it('under reduced motion the ring stays, as a static one, with no afterimages', () => {
+    const { sink, log } = recorder();
+    jumper(sink, true).consume([ev(SimEventKind.dashed, 100, 0, 0)]);
+    expect(log).toEqual([`ring0:${hex(SUPER_JUMP_COLOR)}r`]);
+  });
+});
+
+describe('DefenceFx: roll launch ring', () => {
+  const roller = (sink: DefenceSink, reduced: boolean): DefenceFx =>
+    new DefenceFx(sink, { reducedMotion: () => reduced, teamOf: (id) => id, roll: (id) => id === 0 });
+  it('a roll dash draws one ring in ROLL_COLOR; a plain dash draws none', () => {
+    const { sink, log } = recorder();
+    roller(sink, false).consume([ev(SimEventKind.dashed, 100, 0, 0), ev(SimEventKind.dashed, 101, 0, 1)]);
+    expect(log).toEqual([`ghosts0@100<${String(100 + DASH_TICKS)}`, `ring0:${hex(ROLL_COLOR)}`, `ghosts1@101<${String(101 + DASH_TICKS)}`]);
+  });
+  it('under reduced motion the roll ring is static', () => {
+    const { sink, log } = recorder();
+    roller(sink, true).consume([ev(SimEventKind.dashed, 100, 0, 0)]);
+    expect(log).toEqual([`ring0:${hex(ROLL_COLOR)}r`]);
+  });
+  it('ROLL_COLOR differs from the super jump and dodge colours', () => {
+    expect(ROLL_COLOR).not.toBe(SUPER_JUMP_COLOR);
+    expect(ROLL_COLOR).not.toBe(DODGE_COLOR);
+  });
+});
 
 describe('DefenceFx: one effect set per defence event (FUN-DESIGN 2.7, 2.8, section 3)', () => {
   it('a dash leaves afterimages for its 12 ticks; a perfect dodge rings and pops DODGE', () => {

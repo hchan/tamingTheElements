@@ -3,12 +3,11 @@ import { arcadePlayfield, type RenderView } from '@core/index';
 import { createArenaAudio, type ArenaAudio } from '../audio/arena-audio';
 import type { AudioContextLike } from '../audio/audio-manager';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { counted } from '../platform/test-hook';
 import { Backdrop } from '../views/backdrop';
 import { createStageAmbient, type StageAmbient } from '../fx/stage-ambient-view';
-import { BLOCKED_EVENT } from '../boot/presentation';
 import { createStageMusic, type StageMusic } from '../audio/stage-music-hook';
-import type { FixedStepDriver } from '../loop/fixed-step-driver';
 
 /** The stage layers behind the fighters (view only); each is undefined when the match has none. */
 export interface ArenaStage {
@@ -37,7 +36,7 @@ export function createSceneAudio(scene: Phaser.Scene): ArenaAudio | undefined {
     ctx: mgr.context,
     buffer: (id): unknown => scene.cache.audio.get(`snd:${id}`) as unknown,
     gestures: counted(window),
-    storage: window.localStorage,
+    storage: safeLocalStorage(),
   });
 }
 
@@ -58,17 +57,6 @@ export function cameraArenaView(scene: Phaser.Scene): { x: number; y: number; w:
   const w = c.width / c.zoom;
   const h = c.height / c.zoom;
   return { x: c.scrollX + c.width / 2 - w / 2, y: c.scrollY + c.height / 2 - h / 2, w, h };
-}
-
-/** A full-screen DOM overlay (rotate hint) blocks play: hold the sim until it is dismissed. */
-export function mountBlockedPause(scene: Phaser.Scene, driver: FixedStepDriver, cleanups: (() => void)[]): void {
-  const onBlocked = (blocked: boolean): void => {
-    if (blocked) driver.pause('overlay');
-    else driver.resume('overlay');
-  };
-  scene.game.events.on(BLOCKED_EVENT, onBlocked);
-  cleanups.push(() => { scene.game.events.off(BLOCKED_EVENT, onBlocked); });
-  if (scene.game.registry.get(BLOCKED_EVENT) === true) driver.pause('overlay');
 }
 
 /** Starts the stage score on the audio manager's music bus (mute and volume apply); disposed with the scene. */

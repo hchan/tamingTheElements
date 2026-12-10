@@ -187,14 +187,15 @@ echo started
 
 /**
  * Sort only the spec-file positionals of the args after `--`; `--opt value` pairs and `--opt=value` stay in order. A token is positional when it
- * does not start with `-` and does not follow an option without `=` (that is its value). Positionals fill their own slots, sorted.
+ * does not start with `-` and does not follow an option without `=` (that is its value, unless it ends in `.spec.ts`: then the flag is boolean). Positionals fill their own slots, sorted.
  */
 export function sortSpecArgs(args: readonly string[]): string[] {
   const slots: number[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i] as string;
     if (a.startsWith('-')) {
-      if (!a.includes('=') && i + 1 < args.length && !(args[i + 1] as string).startsWith('-')) i++; // its value
+      const next = args[i + 1];
+      if (!a.includes('=') && next !== undefined && !next.startsWith('-') && !next.endsWith('.spec.ts')) i++; // its value
     } else slots.push(i);
   }
   const specs = slots.map((i) => args[i] as string).sort();

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Over-time and hidden status overlays (ideas/in-progress/cc-animations-dot-hot-overlays.md): burning, venom, mending, wound, thorns,
+// Over-time and hidden status overlays (ideas/done/cc-animations-dot-hot-overlays.md): burning, venom, mending, wound, thorns,
 // and the stronger guard shell get a burst and a loop. SHOT_DIR=<dir> saves screenshots.
 
 interface FxProbe {
@@ -11,8 +11,7 @@ interface FxProbe {
   readonly bursts: readonly { id: number; status: number; age: number }[];
 }
 const SHOT_DIR = process.env['SHOT_DIR'];
-// Kindled (15) is filtered out of view.forEachStatus in src/core, so it cannot show until the view exposes it (see ideas/brainstorm/kindled-prime-view-exposure.md).
-const STATUSES = [8, 16, 17, 18, 19, 20];
+const STATUSES = [8, 15, 16, 17, 18, 19, 20];
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const probe = (page: Page): Promise<FxProbe | undefined> => page.evaluate<FxProbe | undefined>(`window.__TTE__.arena.statusFx()`);
 

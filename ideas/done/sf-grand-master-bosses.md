@@ -19,7 +19,7 @@ Missing:
 - Only one boss; no four-boss Grand Master ladder, no per-boss special rules, no boss-specific CPU behaviour, no boss intro card.
 
 Ranked slices:
-1. View: boss title card text helper `src/game/app/tour-title-card.ts` (built 2026-11-29, not yet wired into the splash). No src/core.
+1. View: boss title card text helper `src/game/app/tour-title-card.ts` (built 2026-11-29, wired into the splash: ideas/done/tour-boss-title-card-splash.md). No src/core.
 2. View: wire the card into `splashView` and add a boss name plate. No src/core.
 3. View: boss-ladder data table (names, elements, intro lines) as a pure game-side module. No src/core.
 4. Sim: boss special rules (extra health, rage phase, immunities). TOUCHES src/core, goldens, balance.

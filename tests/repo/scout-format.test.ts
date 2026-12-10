@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseScoutBriefs } from '../../tools/ci/scout-format';
+import { FIELD_KEYS, parseScoutBriefs } from '../../tools/ci/scout-format';
 import { scoutBriefProblems, scoutSlugs } from '../../tools/ci/scout-brief-check';
 import { parseBriefs } from '../../tools/ci/scout-to-ideas';
 
@@ -35,5 +35,19 @@ describe('scout format shared by both entry points', () => {
     const t = '- a-b pool:check exit 0\n- files: x.ts\n- goal: y';
     expect(parseScoutBriefs(t).map((b) => [b.slug, b.form])).toEqual([['a-b', 'bullet']]);
     expect(scoutBriefProblems(t)).toEqual([]);
+  });
+});
+
+describe('scout brief priority field', () => {
+  const brief = (pri: string): string => `## pri-one\nfiles: a.ts\ngoal: g\ntest: t\nacceptance: a\n${pri}pool:check exit 0\n`;
+  it('is a named field key', () => {
+    expect(FIELD_KEYS).toContain('priority');
+  });
+  it('scout:check flags an invalid value', () => {
+    expect(scoutBriefProblems(brief('priority: urgent\n'))).toEqual(['pri-one: priority must be high, medium or low']);
+  });
+  it('accepts high, medium, low and a missing priority', () => {
+    for (const v of ['high', 'medium', 'low']) expect(scoutBriefProblems(brief(`priority: ${v}\n`))).toEqual([]);
+    expect(scoutBriefProblems(brief(''))).toEqual([]);
   });
 });

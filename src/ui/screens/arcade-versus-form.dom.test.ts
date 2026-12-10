@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { arcadePickView, raceLabel, select, VERSUS_INTRO_AI, VERSUS_INTRO_LOCAL, type PickValues } from './arcade-versus';
+import { ARCADE_INTRO_ID, ARCADE_STAGE_HINT_ID, ARCADE_TEAM_HINT_ID, arcadePickView, raceLabel, select, VERSUS_INTRO_AI, VERSUS_INTRO_LOCAL, type PickValues } from './arcade-versus';
 import { change, mount, sel } from './arcade-versus-kit';
 import type { CharacterId } from '@core/index';
 
@@ -53,7 +53,7 @@ describe('arcadePickView (DOM)', () => {
     const mode = sel('arcadeMode').closest('.vsControl') as HTMLElement;
     const opts = document.getElementById('arcadeOptsRow') as HTMLElement;
     const roster = document.querySelector('.rosterPick') as HTMLElement;
-    expect(mode.compareDocumentPosition(roster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mode.compareDocumentPosition(roster) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect([...opts.querySelectorAll('select')].map((s) => s.id)).toEqual(['arcadeSize', 'arcadeLevel', 'arcadeHandicap', 'arcadeStage']);
     expect(opts.contains(mode)).toBe(false);
     // One grid holds all four rows (Who plays first), so CSS can align them as two columns with one label width.
@@ -69,7 +69,7 @@ describe('arcadePickView (DOM)', () => {
 
   it('says in one line that same-screen play is not online, and follows the Who plays choice', () => {
     mount();
-    const intro = (): string => document.getElementById('arcadeIntro')?.textContent ?? '';
+    const intro = (): string => document.getElementById(ARCADE_INTRO_ID)?.textContent ?? '';
     expect(intro()).toMatch(/Fight the computer/);
     expect(intro()).toMatch(/use Online/);
     change(sel('arcadeMode'), 'local');
@@ -79,7 +79,7 @@ describe('arcadePickView (DOM)', () => {
 
   it('explains the lower tag-team life only for 2v2 and 3v3', () => {
     mount();
-    const h = (): HTMLElement | null => document.getElementById('arcadeTeamHint');
+    const h = (): HTMLElement | null => document.getElementById(ARCADE_TEAM_HINT_ID);
     expect(h()?.hidden).toBe(true);
     change(sel('arcadeSize'), '2');
     expect(h()?.hidden).toBe(false);
@@ -89,20 +89,20 @@ describe('arcadePickView (DOM)', () => {
   it('keeps the option hints to one short line each (Versus trim)', () => {
     mount();
     change(sel('arcadeSize'), '2');
-    for (const id of ['arcadeStageHint', 'arcadeTeamHint']) {
+    for (const id of [ARCADE_STAGE_HINT_ID, ARCADE_TEAM_HINT_ID]) {
       expect((document.getElementById(id)?.textContent ?? 'x'.repeat(999)).length).toBeLessThanOrEqual(90);
     }
   });
 
   it('keeps the always-visible arena hint to 40 characters or fewer (Versus density)', () => {
     mount();
-    expect((document.getElementById('arcadeStageHint')?.textContent ?? 'x'.repeat(99)).length).toBeLessThanOrEqual(40);
+    expect((document.getElementById(ARCADE_STAGE_HINT_ID)?.textContent ?? 'x'.repeat(99)).length).toBeLessThanOrEqual(40);
   });
 
   it('keeps the team hint short enough to sit clear of the Fight bar at 1280x720 (idea-b67)', () => {
     mount();
     change(sel('arcadeSize'), '2');
-    expect((document.getElementById('arcadeTeamHint')?.textContent ?? '').length).toBeLessThanOrEqual(60);
+    expect((document.getElementById(ARCADE_TEAM_HINT_ID)?.textContent ?? '').length).toBeLessThanOrEqual(60);
   });
 
   it('Team size enables the partner(s): 2v2 the partner only, 3v3 both', () => {
@@ -175,7 +175,7 @@ describe('arcadePickView (DOM)', () => {
 
   it('says the arena is kept from last time only while it is still the remembered one', () => {
     mount(vi.fn(), { stage: 'air' });
-    const hint = (): string => document.getElementById('arcadeStageHint')?.textContent ?? '';
+    const hint = (): string => document.getElementById(ARCADE_STAGE_HINT_ID)?.textContent ?? '';
     expect(hint()).toMatch(/Kept from last time/);
     change(sel('arcadeStage'), 'fire');
     expect(hint()).not.toMatch(/Kept from last time/);
@@ -212,7 +212,7 @@ describe('arcadePickView (DOM)', () => {
 describe('Versus intro line (menu-cleanup)', () => {
   it('is one short line per mode, points to Online, and uses no mode words', () => {
     mount();
-    const intro = (): string => document.getElementById('arcadeIntro')?.textContent ?? '';
+    const intro = (): string => document.getElementById(ARCADE_INTRO_ID)?.textContent ?? '';
     expect(intro()).toBe(VERSUS_INTRO_AI);
     change(sel('arcadeMode'), 'local');
     expect(intro()).toBe(VERSUS_INTRO_LOCAL);

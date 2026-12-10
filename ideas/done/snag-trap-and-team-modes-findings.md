@@ -101,7 +101,7 @@ rokcore 41.3, cyclonius 35.2, lavax 22.0.
   pair synergy is noisy and only the extremes above are read. The scripted agent is the same Normal AI for every roster.
 
 ## Follow-up ideas (each its own file)
-- [snag-trap-ai-combo](../brainstorm/snag-trap-ai-combo.md): teach the AI to Snag into its own trap (or lay a trap, then rope the foe over it).
+- [snag-trap-ai-combo](snag-trap-ai-combo.md): teach the AI to Snag into its own trap (or lay a trap, then rope the foe over it).
 - [control-streak-8s-investigation](../done/control-streak-8s-investigation.md): longest no-control streak is 8.4 s; find what stacks past the 3 s cap.
 - [team-mode-3v3-spread](../done/team-mode-3v3-spread.md): re-measured with random partners: still about 50 pp, from two outlier races.
 - [team-harness-random-partners](../done/team-harness-random-partners.md): done (mode `partners`); the pair-synergy table needs more seeds.
@@ -140,5 +140,5 @@ teams at v122). Scratch output: `.scratch/snag/snag.json` (not committed).
   resolve code in src/core, which is out of scope for this pass.
 
 ## Follow-up ideas (new)
-- [snag-freed-rate-shift](../brainstorm/snag-freed-rate-shift.md): find why 65% of roots end freed at v122 (was 0.9%) and whether Snag still holds its intended 1 s.
+- [snag-freed-rate-shift](../done/snag-freed-rate-shift.md): find why 65% of roots end freed at v122 (was 0.9%) and whether Snag still holds its intended 1 s.
 - Reuse existing [control-streak-8s-investigation](../done/control-streak-8s-investigation.md): rerun at 24 seeds and close it if the maximum stays near 4 s.

@@ -1,19 +1,19 @@
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { diffLines, e2eLines, exemptShasFromRows, loadLedger, pcRows, readMode, type LedgerOk } from '../../tools/ci/nightly-push-source';
 import { validateStatus } from '../../tools/ci/nightly-status';
 import { appendRun, runsPath, type RunRow } from '../../tools/ci/run-ledger';
 import type { PcRun } from '../../tools/ci/pc-run';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+import { repoRoot as ROOT } from './helpers/repo-root';
+import { fakeSha } from './helpers/fake-sha';
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
 const scratch = mkdtempSync(join(ROOT, '.scratch/push-source-'));
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 let n = 0;
 const fresh = (): string => { const d = join(scratch, `d${String(n++)}`); mkdirSync(d, { recursive: true }); return d; };
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const row = (over: Partial<RunRow> = {}): RunRow => ({ v: 1, runId: 'r1', event: 'end', kind: 'e2e', lane: 'full', machine: 'pc', sha: SHA, startedAt: '2026-12-01T00:00:00.000Z', endedAt: '2026-12-01T01:00:00.000Z', verdict: 'ok', code: 0, ...over });
 const ok = (d: string): LedgerOk => { const l = loadLedger(d); if (!l.ok) throw new Error(l.why); return l; };
 
@@ -55,7 +55,7 @@ describe('nightly-push-source', () => {
     const out = e2eLines([old, legacyLine, 'garbage'], ok(d));
     expect(out.backfill.map((s) => s.rawId)).toEqual(['raw-old']);
     expect(out.projected.map((s) => s.rawId)).toEqual(['raw-1', 'r3']);
-    for (const s of out.lines) expect(validateStatus(JSON.parse(JSON.stringify(s)))).toBeDefined();
+    for (const s of out.lines) expect(validateStatus(JSON.parse(JSON.stringify(s)))).toMatchObject({ sha: SHA });
     expect(out.projected[0]?.unrecorded).toEqual([{ file: 'a.spec.ts', title: 't' }]);
     expect(out.projected[1]?.state).toBe('pending');
   });
@@ -65,7 +65,7 @@ describe('nightly-push-source', () => {
     appendRun(d, row({ runId: 'r9', verdict: 'red', code: 1, counts: { total: 9, passed: 6, failed: 3, flaky: 0, skipped: 0, knownRed: 0, unrecorded: 3 } }), 'darwin');
     const s = e2eLines([], ok(d)).projected[0];
     expect(s?.unrecorded.map((u) => u.file)).toEqual(['<ledger:r9:0>', '<ledger:r9:1>', '<ledger:r9:2>']);
-    expect(validateStatus(s)).toBeDefined();
+    expect(validateStatus(s)).toMatchObject({ sha: SHA });
     const d2 = fresh();
     appendRun(d2, row({ runId: 'r8', verdict: 'red', code: 1 }), 'darwin');
     expect(e2eLines([], ok(d2)).projected[0]?.unrecorded).toHaveLength(1);

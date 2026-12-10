@@ -1,11 +1,13 @@
+import { clamp01 } from '../views/pose-math';
 import { Cmd } from '@core/index';
 import { ACTION_COMMAND } from '../input/key-map';
 import { actionKeyLabel, DEFAULT_BINDINGS, GAME_ACTIONS, type Bindings } from '../platform/input/bindings';
 import { mute } from '../fx/grim-fx';
 import type { SlotKind } from './action-bar-types';
+import { LOGICAL_HEIGHT } from '../boot/viewport';
 
 /** Phaser-free layout helpers of the action bar (split out of action-bar.ts, which re-exports them). */
-export const LOGICAL_HEIGHT = 720;
+export { LOGICAL_HEIGHT };
 export const ACTION_BAR_HEIGHT = 80;
 export const TOP_BORDER = 1;
 export const SLOT_BORDER = 2;
@@ -14,6 +16,9 @@ export const SLOT_SIDE = ACTION_BAR_HEIGHT - SLOT_BORDER / 2 - TOP_BORDER * 2;
 export const BAR_Y = LOGICAL_HEIGHT - ACTION_BAR_HEIGHT;
 export const COOLDOWN_COLOR = 0x090909;
 export const CAPTURE_READY_COLOR = 0xb39653;
+
+/** Upper bound on the phone-boost multiplier applied to slot label font sizes. */
+export const SLOT_LABEL_BOOST_MAX = 1.8;
 
 /** Icon padding inside a slot frame (Classic dressing). */
 export const ICON_PAD = 8;
@@ -116,6 +121,6 @@ export function slotParts(x: number, y: number, size: number, keyLen: number): S
 /** Elapsed fraction of a cooldown that ends (becomes usable) at `readyTick`; 1 once ready. */
 export function cooldownProgress(tick: number, readyTick: number, cooldownTicks: number): number {
   if (tick >= readyTick || cooldownTicks <= 0) return 1;
-  return Math.min(1, Math.max(0, 1 - (readyTick - tick) / (cooldownTicks + 1)));
+  return clamp01(1 - (readyTick - tick) / (cooldownTicks + 1));
 }
 

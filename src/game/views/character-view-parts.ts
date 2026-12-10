@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { StatusId, type RenderView } from '@core/index';
 import manifest from '../assets/manifest.generated.json';
+import { SHADOW_ALPHA_CAP } from './pose-depth';
 /** Classic draws sprites this much larger than their hitbox, anchored at the feet centre (display only; the box is unchanged). */
 export const CLASSIC_SPRITE_SCALE = 1.4;
 export const FROZEN_TINT = 0x88ccff;
@@ -20,6 +21,7 @@ export const FLASH_TAIL_ALPHA = 0.12;
 export const JITTER_PX = 2;
 /** Phaser.TintModes values (a type-only Phaser import keeps this module loadable in Node tests). */
 export const TINT_MULTIPLY = 0;
+export const TINT_FILL = 1;
 
 export type TintStage = 'wash' | 'hit' | 'frozen' | 'none';
 
@@ -217,16 +219,15 @@ export function softGlowTexture(scene: Phaser.Scene): string | undefined {
 }
 
 /** Ground shadow boost on the pale floors (display only): water and air blend with pale fighters (Echo, Curomo), so the shadow is darker and wider there; fire and earth keep 1. */
-export const GROUND_SHADOW_BOOST: Readonly<Record<string, { readonly alpha: number; readonly width: number }>> = {
+const GROUND_SHADOW_BOOST: Readonly<Record<string, { readonly alpha: number; readonly width: number }>> = {
   water: { alpha: 1.3, width: 1.15 },
   air: { alpha: 1.5, width: 1.2 },
 };
-export const GROUND_SHADOW_MAX_ALPHA = 0.9;
 
-/** Base ground-shadow alpha times the floor boost, clamped. `floor` is the floor element, or 'air' on the bright air stage. Pure. */
+/** Base ground-shadow alpha times the floor boost, clamped to the shared SHADOW_ALPHA_CAP (the per-pose clamp in character-view.ts, so the boost shows). `floor` is the floor element, or 'air' on the bright air stage. Pure. */
 export function groundShadowAlpha(base: number, floor: string | undefined): number {
   const b = floor === undefined ? undefined : GROUND_SHADOW_BOOST[floor];
-  return b ? Math.min(GROUND_SHADOW_MAX_ALPHA, base * b.alpha) : base;
+  return b ? Math.min(SHADOW_ALPHA_CAP, base * b.alpha) : base;
 }
 
 /** Ground-shadow width multiplier for the floor (1 off water and air). Pure. */

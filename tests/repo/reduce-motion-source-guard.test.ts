@@ -12,17 +12,11 @@ const ALLOW: Record<string, string> = {
   'src/ui/screens/portal-fx.ts': 'comment only',
 };
 
-function walk(dir: string, out: string[]): string[] {
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = join(dir, e.name);
-    if (e.isDirectory()) walk(p, out);
-    else if (p.endsWith('.ts') && !p.endsWith('.test.ts')) out.push(p);
-  }
-  return out;
-}
-
 describe('reduce-motion source guard', () => {
-  const hits = walk('src', []).filter((f) => readFileSync(f, 'utf8').includes(NEEDLE));
+  const hits = readdirSync('src', { recursive: true, encoding: 'utf8' })
+    .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+    .map((f) => join('src', f))
+    .filter((f) => readFileSync(f, 'utf8').includes(NEEDLE));
 
   it('no src .ts file reads the OS reduce-motion query outside the allowlist', () => {
     expect(hits.filter((f) => !(f in ALLOW))).toEqual([]);

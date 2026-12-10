@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { MOVES_INTRO, heroMoves, movesBody } from './help-moves';
-import { tileDoneChip } from './hero-lesson';
+import { HERO_TILE_DONE_CLASS, tileDoneChip } from './hero-lesson';
 
 describe('movesBody', () => {
   it('starts with the intro paragraph then one details per hero, in heroMoves order', () => {
@@ -26,7 +26,7 @@ describe('tileDoneChip', () => {
   it('is a span with visible text "Done" (not colour alone)', () => {
     const c = tileDoneChip();
     expect(c.tagName).toBe('SPAN');
-    expect(c.className).toBe('heroTileDone');
+    expect(c.className).toBe(HERO_TILE_DONE_CLASS);
     expect(c.textContent).toBe('Done');
   });
 });

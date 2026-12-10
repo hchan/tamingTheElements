@@ -1,6 +1,6 @@
 import { type Command } from '../sim/commands';
 import type { ObservationView } from './observation';
-export type { ArcadeView, CcView, FighterView, HazardView, ObservationView, RockView, ShotView, TrapView } from './observation';
+export type { ArcadeView, CcView, FighterView, GemView, HazardView, ObservationView, RockView, ShotView, TrapView } from './observation';
 
 /** Opaque, JSON-serialisable agent memory: what `Agent.save` returns and only the same kind of agent can `load`. */
 export type AgentState =
