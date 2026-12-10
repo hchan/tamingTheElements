@@ -459,5 +459,7 @@
  *    Re-record reason: Hard AI movement changes (SIM 153 on top of Ouroth 152), so Arcade goldens and the arcade-full baseline change; arcade-baseline and arcade-2v2 do not move.
  * 154: Arcade only (Classic hashes unchanged). Weather effects go live (ideas/done/weather-effects-golive-flip.md): `WEATHER_EFFECTS_ENABLED` true and Arcade matches (arcadeSetup, demoMatch, sim tools, Arcade goldens) set `withWeather`, so the ambient weather block runs, rain trims burning (with withOverTime) and wind drifts projectiles one pixel every 5 ticks.
  *    Re-record reason: Arcade behaviour changes on purpose (wind drift) and the weather block joins the Arcade state hash, so Arcade goldens and the Arcade baselines are re-recorded; balance measured GO first (arcade 1v1 all 24 heroes 41.3-57.9%, 2v2 max move 3.8pp).
+ * 155: Arcade only (Classic hashes unchanged). Apocalypse goes live (ideas/done/apocalypse-golive-flip.md): `APOCALYPSE_ENABLED` true, so in the last 500 ticks of a normal round a Super command with a full meter casts the Apocalypse (every living enemy loses 35 percent max life, once per team per round) and the scripted AI uses it (Normal last 150 ticks, Hard from the window start, Easy never).
+ *    Re-record reason: Arcade behaviour changes on purpose (new damage move and AI use), so Arcade goldens and the Arcade baselines are re-recorded; balance measured GO first (see the done twin).
  */
-export const SIM_VERSION = 154;
+export const SIM_VERSION = 155;

@@ -12,4 +12,4 @@ Behind a new flag `withApocalypse` (default off): when the round timer is at or 
 
 ## Remaining (trimmed 2026-12-10)
 
-Shipped: sim command behind `APOCALYPSE_ENABLED` (de4ade9ae, event 88, tests), AI use behind the flag (Normal last 150 ticks, Hard from window start, Easy never), and the go-live balance measurement (apocalypse-golive-measure-slice: 1v1 and 2v2 within 5.0pp, balance GO; see ideas/done). Left, all go-live flip work: the Super-hold-30-ticks input, cue, view and player-facing word, the SIM_VERSION bump with golden re-record when `APOCALYPSE_ENABLED` flips on, and `withApocalypse` as a real ruleset flag only if netcode needs a handshake bit.
+Live since SIM 155 (apocalypse-golive-flip, see ideas/done): flag on, goldens and Arcade baselines re-recorded, balance GO. Left: the Super-hold-30-ticks input, the cue, view and player-facing word (event 88 is silent today), and `withApocalypse` as a real ruleset flag only if netcode needs a handshake bit.
