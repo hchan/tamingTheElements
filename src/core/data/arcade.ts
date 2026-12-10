@@ -462,6 +462,7 @@ export const OT_SPECS: readonly OtSpec[] = [
 export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number }[] = [
   { slug: 'crimson-fire', kind: OtKind.burning },
   { slug: 'scorch-breath', kind: OtKind.burning },
+  { slug: 'fire-blast', kind: OtKind.burning },
   { slug: 'slime-blast', kind: OtKind.venom },
   { slug: 'stinging-filament', kind: OtKind.venom },
 ];
