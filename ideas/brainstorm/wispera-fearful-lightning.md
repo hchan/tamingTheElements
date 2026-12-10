@@ -16,3 +16,7 @@ Gate: show original, restored and modified side by side in chat before shipping.
 Related: [hero-rigs](hero-rigs.md).
 
 Note 2026-11-16: Wispera now uses the Refined 2 redraw (ideas/done/wispera-refined2-swap.md).
+
+## Remaining
+
+Open: render the bolts and darker glow on the Wispera burst (done/wispera-fearful-lightning-slice.md has only the geometry helper), set the flag, show the side-by-side gate in chat.

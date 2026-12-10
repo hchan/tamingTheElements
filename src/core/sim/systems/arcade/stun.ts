@@ -3,6 +3,8 @@ import {
   MIN_HIT_STUN_TICKS, RECOVERY_INVULN_TICKS, RecoveredReason, STUN_IMMUNE_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TRAP_PUDDLE_SLOW_PM,
   WEATHER_COOLDOWN_TICKS, WEATHER_RECOVERY_TICKS,
 } from '../../../data/arcade';
+import { SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
+import { SIZE_ONE, sizeOfDef, sizeRootPm } from '../../../data/size';
 import { inFight, isArcade, now } from '../../clock';
 import { Cmd } from '../../commands';
 import { SimEventKind, type EventSink } from '../../events';
@@ -182,6 +184,16 @@ export function expireStuns(world: SimWorld, sink: EventSink): void {
  * starting a fresh one, so the unbroken stun run stays within SUPER_COMBO_STUN_CAP_TICKS across the expiry seam. Either way it ends the victim's
  * dash (its DASH_RECOVERY_TICKS still follow) or charge (`chargeEnded`, reason interrupted).
  */
+/**
+ * Parked lever (ideas/done/stun-retune-snag-streak-levers-slice.md, NO-GO): when `enabled`, the ticks left on a Snag root count into
+ * a fresh stun chain's budget. The root's own full length (the Snag hit just set it) is not counted, so the Snag hit keeps its stun.
+ * Off: returns 0 (SIM_VERSION 149 behaviour).
+ */
+export function rootStunSeed(rootLeft: number, rootFull: number, enabled: boolean): number {
+  if (!enabled || rootLeft <= 0 || rootLeft >= rootFull) return 0;
+  return Math.min(rootLeft, COMBO_STUN_CAP_TICKS);
+}
+
 export function applyStun(world: SimWorld, sink: EventSink, source: number, victim: number, base: number, sup = false): void {
   const s = world.state;
   const a = s.arcade;
@@ -195,7 +207,10 @@ export function applyStun(world: SimWorld, sink: EventSink, source: number, vict
   if (until <= g) {
     const prev = a[e + ArcadeE.comboStunTotal] ?? 0;
     a[e + ArcadeE.juggle] = 0;
-    a[e + ArcadeE.comboStunTotal] = sup && inImmuneWindow(until, g) ? Math.abs(prev) : 0;
+    const size = sizeOfDef(s.defId[victim] ?? 0);
+    const rootFull = size === SIZE_ONE ? SNAG_ROOT_TICKS : Math.floor((SNAG_ROOT_TICKS * sizeRootPm(size)) / 1000);
+    const seed = rootStunSeed((a[e + ArcadeE.rootUntil] ?? 0) - g, rootFull, SNAG_ROOT_COUNTS_IN_STUN_BUDGET);
+    a[e + ArcadeE.comboStunTotal] = sup && inImmuneWindow(until, g) ? Math.abs(prev) : seed;
     a[e + ArcadeE.wallBounced] = 0;
   } else if (!sup && (a[e + ArcadeE.juggle] ?? 0) >= JUGGLE_LIMIT) {
     recover(s, sink, source, victim, RecoveredReason.juggleCap);
