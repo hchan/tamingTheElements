@@ -20,3 +20,4 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Progress (2026-12-10):** the announcer now has a broken-trap line, see [announcer-trap-broken-line](../done/announcer-trap-broken-line.md).
 - **Progress (2026-12-10):** AI plant on an incoming shot is in, dark behind `ARCADE_AI_SHELL_ON = false`, see [rokcore-shell-ai-plant](../done/rokcore-shell-ai-plant.md); still open: flag flip, ability-usage coverage test, view, Help, balance.
 - **Progress (2026-12-10):** Help text text and helper landed, see [signature-trap-guide-text](../done/signature-trap-guide-text.md).
+- **Progress (2026-12-10):** HUD trap names for the five remaining owners landed, see [kit-names-signature-trap-remaining-five](../done/kit-names-signature-trap-remaining-five.md).
