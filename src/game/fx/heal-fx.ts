@@ -10,12 +10,12 @@ import type { Announcement } from '../a11y/announcer';
  */
 
 /** Soft green of the heal pulse and the pale blue of the hold rim (muted, like the element tints). */
-export const HEAL_COLOR = 0x7fd48a;
-export const FROZEN_COLOR = 0xa9d6e8;
+const HEAL_COLOR = 0x7fd48a;
+const FROZEN_COLOR = 0xa9d6e8;
 /** Ticks the pulse lasts (0.6 s) and the motes it throws up; the fighter slot count matches `MAX_ENTITIES`. */
 export const HEAL_TICKS = 30;
 export const HEAL_MOTES = 5;
-export const HEAL_SLOTS = 64;
+const HEAL_SLOTS = 64;
 export const HEALED: Announcement = { key: 'healed', text: 'Healed.', important: false, low: true };
 
 /** Watches hp per fighter slot between ticks; one reusable instance, no allocation per call. */

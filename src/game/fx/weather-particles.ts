@@ -5,6 +5,7 @@
  * Eclipse keeps its old motes). Every colour is a desaturated mid-to-dark tone: smoke, ash, grit and mist, never glow.
  * Reduced motion gets no layers at all (the sky tint, badge and called line carry the information).
  */
+import { clamp01 } from '../views/pose-math';
 
 export type WeatherTex = 'smoke' | 'speck' | 'streak' | 'leaf';
 export const WEATHER_TEXTURES: readonly WeatherTex[] = ['smoke', 'speck', 'streak', 'leaf'];
@@ -127,7 +128,7 @@ export function kindBudget(kind: number): number {
 
 /** Emitter alpha for the weather's fade: the sky tint's progress (0..1) so particles ride its fade in and out. */
 export function emitterFade(tint: number, base: number): number {
-  return base > 0 ? Math.min(1, Math.max(0, tint / base)) : 0;
+  return base > 0 ? clamp01(tint / base) : 0;
 }
 
 /**
@@ -212,7 +213,7 @@ export function texturePixels(id: WeatherTex): Uint8ClampedArray {
       px[o] = g;
       px[o + 1] = g;
       px[o + 2] = g;
-      px[o + 3] = Math.round(Math.min(1, Math.max(0, a)) * 255);
+      px[o + 3] = Math.round(clamp01(a) * 255);
     }
   }
   return px;

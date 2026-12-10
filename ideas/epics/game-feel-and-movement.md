@@ -15,7 +15,7 @@ How fighting feels: movement, corners, spacing, hit weight, pacing and fairness 
 Member ideas, in suggested priority order (work them as separate small work packages):
 
 - [smoother-fighter-movement](../done/smoother-fighter-movement.md): Movement can be made smoother (render-side). Goal: smoother fighter movement on screen without touching the sim:
-- [qa-hit-feel-r34-r40](../brainstorm/qa-hit-feel-r34-r40.md): Plain-hit feel: QA rounds r34 to r40. One file for the repeated "plain hits feel light" finding and its capture tooling.
+- [qa-hit-feel-r34-r40](../done/qa-hit-feel-r34-r40.md): Plain-hit feel: QA rounds r34 to r40. One file for the repeated "plain hits feel light" finding and its capture tooling.
 - [fading-hit-strength](../done/fading-hit-strength.md): fading-hit-strength. Let a faded Fire Blast hit with lighter strength (less knockback and stun) at long range;
 - [walk-cancels-lunge](../done/walk-cancels-lunge.md): Walking cancels a melee lunge. A held walk key cancels the lunge shove visually and in the AI command.
 - [stepapart-tie-axis](../done/stepapart-tie-axis.md): Step-apart tie axis. When the centres tie on x (for example both at x=0), stepApart picks the away bit by a fixed rule (Cmd.right at x=0).
@@ -24,7 +24,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [mvc-pushblock-corner-escape](../done/mvc-pushblock-corner-escape.md): MvC pushblock / corner escape. A cornered, guarding player has no escape beyond a dash.
 - [melee-wall-hold-drawn-overlap](../done/melee-wall-hold-drawn-overlap.md): Melee wall hold and drawn overlap. The melee hold distance (32 px) is measured on sim boxes.
 - [hard-skew-rocks-big-heroes](../done/hard-skew-rocks-big-heroes.md): Hard skew still 0.92; rocks wall off big heroes. SIM 82/83 fixed the Hard stalemates (3 -> 0) but not the melee-vs-ranged skew (0.911 -> 0.921, spread 68pp).
-- [versus-local-closer-start](../brainstorm/versus-local-closer-start.md): Local Versus: closer start or auto-approach. A headless playthrough showed 800 ms of movement and 6 attacks leaving both heroes at 100%, because they start far apart.
+- [versus-local-closer-start](../done/versus-local-closer-start.md): Local Versus: closer start or auto-approach. A headless playthrough showed 800 ms of movement and 6 attacks leaving both heroes at 100%, because they start far apart.
 - [ranged-heroes-fight-at-melee-range](../done/ranged-heroes-fight-at-melee-range.md): Ranged heroes land their hits at point-blank range. Found with pnpm range:probe (tools/sim/range-probe.ts, docs/TESTING.md):
 - [ranged-primary-spam](../done/ranged-primary-spam.md): Ranged primary spam: 7 heroes cast one shot for 85-99% of casts. pnpm ability:usage flags Cyclonius wind-cone, Fiara fireball, Ishimi slime-blast, Lavax crimson-fire, Morblass icicles, Rokcore rock-pellet and Sindar
 - [tag-in-opacity-frozen-through-hit-stop](../done/tag-in-opacity-frozen-through-hit-stop.md): The 0.8 tag-in opacity stays frozen through hit-stop. A hero that tags in is drawn at 0.8 opacity for its entrance;
@@ -37,7 +37,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### GF-1 Smoother movement and hit feel
 
-- Members: [smoother-fighter-movement](../done/smoother-fighter-movement.md), [qa-hit-feel-r34-r40](../brainstorm/qa-hit-feel-r34-r40.md), [fading-hit-strength](../done/fading-hit-strength.md), [tag-in-opacity-frozen-through-hit-stop](../done/tag-in-opacity-frozen-through-hit-stop.md), [round-transition-pacing](../done/round-transition-pacing.md)
+- Members: [smoother-fighter-movement](../done/smoother-fighter-movement.md), [qa-hit-feel-r34-r40](../done/qa-hit-feel-r34-r40.md), [fading-hit-strength](../done/fading-hit-strength.md), [tag-in-opacity-frozen-through-hit-stop](../done/tag-in-opacity-frozen-through-hit-stop.md), [round-transition-pacing](../done/round-transition-pacing.md)
 - Size: L
 - Shared files: src/game/loop/*, src/game/fx/hit-feel.ts, motion.ts, pose-layer.ts, Arena.ts
 - Flags: needs browser/e2e; presentation only (no SIM bump); smoother-movement agents may already be working: check first
@@ -53,7 +53,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### GF-3 Ranged range keeping and local start
 
-- Members: [hard-skew-rocks-big-heroes](../done/hard-skew-rocks-big-heroes.md), [ranged-heroes-fight-at-melee-range](../done/ranged-heroes-fight-at-melee-range.md), [ranged-primary-spam](../done/ranged-primary-spam.md), [versus-local-closer-start](../brainstorm/versus-local-closer-start.md)
+- Members: [hard-skew-rocks-big-heroes](../done/hard-skew-rocks-big-heroes.md), [ranged-heroes-fight-at-melee-range](../done/ranged-heroes-fight-at-melee-range.md), [ranged-primary-spam](../done/ranged-primary-spam.md), [versus-local-closer-start](../done/versus-local-closer-start.md)
 - Size: M
 - Shared files: src/core/agents/*, src/core/sim/*, src/core/data/*
 - Flags: SIM, PC

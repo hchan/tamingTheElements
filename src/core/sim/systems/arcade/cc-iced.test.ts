@@ -278,7 +278,7 @@ describe('flag-off property: no CC state leaks into a match', () => {
           c0 = (keys[rnd() % keys.length] ?? 0) | (keys[rnd() % keys.length] ?? 0);
           c1 = (keys[rnd() % keys.length] ?? 0) | (keys[rnd() % keys.length] ?? 0);
         }
-        for (const e of step(w, [c0, c1])) if (e.kind >= 79) throw new Error(`seed ${String(seed)} tick ${String(t)}: event kind ${String(e.kind)}`);
+        for (const e of step(w, [c0, c1])) if (e.kind >= 79 && e.kind !== SimEventKind.gemTaken) throw new Error(`seed ${String(seed)} tick ${String(t)}: event kind ${String(e.kind)}`);
         for (let id = 0; id < MAX_ENTITIES; id++) {
           for (const x of listStatuses(w.state, id)) if (x.id >= 10) throw new Error(`seed ${String(seed)} tick ${String(t)}: status ${String(x.id)}`);
         }

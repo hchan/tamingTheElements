@@ -59,10 +59,19 @@ export function createSampler(
       g.connect(ctx.destination);
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(g);
       playing++;
-      src.onended = () => { playing--; src.disconnect(); g.disconnect(); };
-      src.start();
+      try {
+        src.connect(g);
+        src.onended = () => { playing--; src.disconnect(); g.disconnect(); };
+        src.start();
+      } catch {
+        // start() can throw (e.g. InvalidStateError): give the voice back and let the caller play the synth.
+        playing--;
+        src.onended = null;
+        try { src.disconnect(); } catch { /* never connected */ }
+        try { g.disconnect(); } catch { /* never connected */ }
+        return false;
+      }
       return true;
     },
   };

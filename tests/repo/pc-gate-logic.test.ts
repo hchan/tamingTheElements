@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CAUSE_DIED_BEFORE_SUMMARY, NO_TEST_LINES, parseSummary, CAUSE_NO_VITEST_SUMMARY, EMPTY_STATUS, FAILURE_DETAIL_MAX, HISTORY_CAP, LOG_TAIL_LINES, analyzeFailure, failureLines, logCause, parseFailureDetail, appendHistory, decide, expireStale, finish, inNightlyWindow, osOffsetMin, unreachableLine, needsReportLine, submitted, tickStale, failureLabel, pendingLine,
+  CAUSE_DIED_BEFORE_SUMMARY, NO_TEST_LINES, parseSummary, CAUSE_NO_VITEST_SUMMARY, EMPTY_STATUS, FAILURE_DETAIL_MAX, HISTORY_CAP, LOG_TAIL_LINES, analyzeFailure, failureLines, logCause, parseFailureDetail, appendHistory, decide, expireStale, finish, inNightlyWindow, hourStartMs, nightlyBlocksDay, NIGHTLY_DAY_GRACE_MS, osOffsetMin, unreachableLine, needsReportLine, submitted, tickStale, failureLabel, pendingLine,
   type PcGateStatus,
 } from '../../tools/ci/pc-gate-logic';
 import { describe as describeStatus, detailLines, readStored } from '../../tools/ci/pc-gate';
@@ -294,5 +294,53 @@ describe('daytime nightly retry blocks at most one slot (slo-t3b-gate-side)', ()
   });
   it('by night the window skip is unchanged however old the nightly is', () => {
     expect(decide({ ...base, now: at(23), nightly: 'pending', nightlyStartedAt: at(23).getTime() - 5 * h })).toMatchObject({ action: 'skip', reason: (expect.stringContaining('window') as string) });
+  });
+});
+
+describe('nightlyBlocksDay boundaries', () => {
+  const day = (d: number, h: number, m = 0) => new Date(2026, 10, d, h, m);
+  it('the grace is one hour', () => { expect(NIGHTLY_DAY_GRACE_MS).toBe(60 * 60_000); });
+  // offset 60: Node clock is one hour behind OS time, so every Node time below is OS time minus 1 h.
+  it.each([0, 60])('offset %i', (off) => {
+    const t = (d: number, h: number, m = 0) => day(d, h - off / 60, m); // OS wall time h:m
+    const start0200 = t(27, 2).getTime();
+    expect(nightlyBlocksDay(t(27, 7, 59), start0200, off)).toBe(true);
+    expect(nightlyBlocksDay(t(27, 8, 0), start0200, off)).toBe(false);
+    expect(nightlyBlocksDay(t(27, 8, 1), start0200, off)).toBe(false);
+    expect(nightlyBlocksDay(t(27, 3), start0200, off)).toBe(true);
+    expect(nightlyBlocksDay(t(27, 7, 59), t(27, 7).getTime(), off)).toBe(false);
+    expect(nightlyBlocksDay(t(27, 7, 30), t(27, 7, 0).getTime() - 1, off)).toBe(true);
+    expect(nightlyBlocksDay(t(27, 7, 59), null, off)).toBe(true);
+    expect(nightlyBlocksDay(t(27, 15), undefined, off)).toBe(true);
+    expect(nightlyBlocksDay(t(27, 3), t(26, 23).getTime(), off)).toBe(true);
+  });
+  it('the offset shifts the 07:00 edge', () => {
+    // Same Node clock, different OS offset: at Node 07:30 the offset-0 clock is 30 min past the edge (inside grace), the offset-60 clock is 08:30 (past grace).
+    const start = day(27, 5).getTime();
+    expect(nightlyBlocksDay(day(27, 7, 30), start, 0)).toBe(true);
+    expect(nightlyBlocksDay(day(27, 7, 30), start, 60)).toBe(false); // OS 08:30, past grace
+    expect(nightlyBlocksDay(day(27, 6, 30), start, 60)).toBe(true); // OS 07:30, inside grace
+  });
+});
+
+describe('hourStartMs', () => {
+  const HOUR = 3_600_000;
+  const local = (h: number, m = 0, s = 0) => new Date(2026, 11, 9, h, m, s);
+  it('floors a mid-hour instant to :00 with offset 0 (also the default)', () => {
+    expect(hourStartMs(local(12, 34, 56))).toBe(local(12).getTime());
+    expect(hourStartMs(local(12, 34, 56), 0)).toBe(local(12).getTime());
+  });
+  it('an instant exactly on the hour maps to itself, one ms before maps an hour back', () => {
+    expect(hourStartMs(local(12))).toBe(local(12).getTime());
+    expect(hourStartMs(local(12), 60)).toBe(local(12).getTime());
+    expect(hourStartMs(new Date(local(12).getTime() - 1))).toBe(local(12).getTime() - HOUR);
+  });
+  it.each([[60], [-300]])('whole-hour offset %i floors on the offset clock', (off) => {
+    expect(hourStartMs(local(12, 34, 56), off)).toBe(local(12).getTime());
+  });
+  it('half-hour offset +330 gives a start at :30 of the machine clock', () => {
+    // offset clock reads 18:04, so its hour start is 18:00, i.e. 12:30 machine time
+    expect(hourStartMs(local(12, 34, 56), 330)).toBe(local(12, 30).getTime());
+    expect(hourStartMs(local(12, 30), 330)).toBe(local(12, 30).getTime());
   });
 });

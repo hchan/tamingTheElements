@@ -42,6 +42,16 @@ function classicSig(dir: string): string {
   return out.join('|');
 }
 
+/** 'true' / 'false' when all four classic files loaded, else `n/a (<file> missing in <dir>)`: nothing was compared. */
+export function classicVerdict(x: string, y: string): string {
+  for (const dir of [x, y]) {
+    for (const f of ['classic-s2', 'classic-s6']) {
+      if (load(dir, f) === undefined) return `n/a (${f} missing in ${dir})`;
+    }
+  }
+  return String(classicSig(x) === classicSig(y));
+}
+
 function main(): void {
   const dirs = process.argv.slice(2);
   if (dirs.length === 0) {
@@ -57,7 +67,7 @@ function main(): void {
   }
   if (dirs.length === 2) {
     const [x, y] = dirs as [string, string];
-    console.log(`Classic (s2 + s6) identical between the two: ${String(classicSig(x) === classicSig(y))}`);
+    console.log(`Classic (s2 + s6) identical between the two: ${classicVerdict(x, y)}`);
   }
 }
 

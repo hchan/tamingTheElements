@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BACKUP_KEY, SAVE_KEY, createMemoryStorage } from './save-store';
+import { BACKUP_KEY, SAVE_KEY, createMemoryStorage, errorMessage, isRecord } from './save-store';
 
 describe('createMemoryStorage', () => {
   it('returns null for a missing key', () => {
@@ -28,5 +28,25 @@ describe('createMemoryStorage', () => {
   });
   it('uses distinct save and backup keys', () => {
     expect(BACKUP_KEY).not.toBe(SAVE_KEY);
+  });
+});
+
+describe('isRecord', () => {
+  it('accepts a plain object', () => {
+    expect(isRecord({})).toBe(true);
+  });
+  it('rejects null, arrays and primitives', () => {
+    expect(isRecord(null)).toBe(false);
+    expect(isRecord([])).toBe(false);
+    expect(isRecord('x')).toBe(false);
+  });
+});
+
+describe('errorMessage', () => {
+  it('returns the message of an Error', () => {
+    expect(errorMessage(new Error('x'))).toBe('x');
+  });
+  it('stringifies a non-Error', () => {
+    expect(errorMessage(42)).toBe('42');
   });
 });

@@ -5,7 +5,7 @@ import { DEFAULT_SIM_FLAGS } from '../../flags';
 import { Cmd } from '../../sim/commands';
 import { createMatch, type MatchSetup } from '../../sim/match';
 import { skipIntro } from '../../sim/systems/arcade/round-testkit';
-import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW } from '../../sim/state';
+import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW, World } from '../../sim/state';
 import { step } from '../../sim/step';
 import type { SimWorld } from '../../sim/world';
 import { getCharacter } from '../../data/characters';
@@ -56,10 +56,10 @@ describe('Hard AI never stands inside its foe (WALL-2, WALL-3b)', () => {
     expect(apart).not.toBe(0);
     expect(cmd & MOVE).toBe(apart);
   });
-  it('Hard: a stunned foe in the open field is still left alone', () => {
+  it('Hard: a stunned foe in the open field is also stepped away from (SIM_VERSION 130)', () => {
     const { cmd, apart } = placed(AI_HARD, 400, 300, 410, 300, true);
     expect(apart).not.toBe(0);
-    expect(cmd & MOVE).not.toBe(apart);
+    expect(cmd & MOVE).toBe(apart);
   });
   it('Hard: equal centres at the left wall (a tie) step away to the right', () => {
     const { cmd } = placed(AI_HARD, 0, 300, 0, 320, true);
@@ -78,6 +78,45 @@ describe('Hard AI never stands inside its foe (WALL-2, WALL-3b)', () => {
         const { cmd, apart } = overlapped(level, stun);
         expect(cmd & MOVE).not.toBe(apart);
       }
+    }
+  });
+});
+
+describe('Hard melee wall hold outlives the staleness gate (wall-hold-stale-gate-durrok)', () => {
+  /** durrok (melee) beside a foe pinned at the left wall with `gap` px between them; first call at tick 0 (fresh hp clock), second 600 ticks on with no hp change. */
+  const cmds = (gap: number, quiet = 600): { fresh: number; stale: number } => {
+    const setup: MatchSetup = {
+      simVersion: 85, seed: 11, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
+      p1: [{ character: characterId('sindarosa'), xp: 1 }],
+      p2: [{ character: characterId('durrok'), xp: 1 }],
+    };
+    const w = skipIntro(createMatch(setup));
+    const s = w.state;
+    const place = (): void => { s.x[0] = 0; s.y[0] = 300; s.y[1] = 300; s.x[1] = (s.w[0] ?? 0) + gap; };
+    const ai = makeAgent('durrok', 'sindarosa', AI_HARD);
+    const idle = makeAgent('sindarosa', 'durrok', AI_NORMAL);
+    place();
+    const fresh = collectCommands(w, [idle, ai] as never)[1];
+    s.world[World.tick] = (s.world[World.tick] ?? 0) + quiet;
+    place();
+    return { fresh, stale: collectCommands(w, [idle, ai] as never)[1] };
+  };
+  it('in the hold band it never walks in, fresh or stale', () => {
+    for (const gap of [4, 12, 20, 28]) {
+      const { fresh, stale } = cmds(gap);
+      expect(fresh & Cmd.left, `fresh gap ${String(gap)}`).toBe(0);
+      expect(stale & Cmd.left, `stale gap ${String(gap)}`).toBe(0);
+    }
+  });
+  it('the melee hold ends after ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS (the clinch stalemate escape)', () => {
+    const { fresh, stale } = cmds(4, 1300);
+    expect(fresh & Cmd.left).toBe(0);
+    expect(stale & MOVE).not.toBe(fresh & MOVE);
+  });
+  it('stale and fresh give the same move bits (the hold is not staleness-gated)', () => {
+    for (const gap of [4, 12, 20, 28, 44]) {
+      const { fresh, stale } = cmds(gap);
+      expect(stale & MOVE, `gap ${String(gap)}`).toBe(fresh & MOVE);
     }
   });
 });

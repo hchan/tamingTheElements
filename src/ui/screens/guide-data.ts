@@ -20,6 +20,8 @@ import {
   WEATHER_COOLDOWN_TICKS,
   WEATHER_PM,
 } from '@core/lazy-index';
+import { GEM_BUFF_TICKS, GEM_POWERUPS } from '../../game/platform/gem-guide-info';
+import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { COMMON_EFFECT, elementalEffect, secs } from '../../game/platform/ability-text';
 import type { Bindings, GameAction } from '../../game/platform/input/bindings';
 import { codeLabel } from '../../game/platform/input/bindings';
@@ -88,7 +90,7 @@ export function trapVariants(): readonly AbilityVariant[] {
 }
 
 /** Element of `TrapKind` 1..4. */
-const TRAP_ELEMENTS: readonly Element[] = ['fire', 'water', 'earth', 'air'];
+const TRAP_ELEMENTS: readonly Element[] = STAGE_ELEMENT_LIST;
 
 const keyOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' / ') || 'unbound';
 
@@ -219,3 +221,19 @@ export function weatherCards(): readonly WeatherCard[] {
     duration: secs(WEATHER_TICKS),
   }));
 }
+
+interface GemCard {
+  readonly element: Element;
+  readonly powers: readonly { readonly id: string; readonly name: string; readonly blurb: string }[];
+}
+
+/** Guide text for the element gems (slice G5): one card per gem element, its three power-ups from GEM_POWERUPS. */
+export function gemCards(): readonly GemCard[] {
+  return WHEEL_ORDER.flatMap((element) => {
+    const powers = GEM_POWERUPS[element];
+    return powers === undefined ? [] : [{ element, powers: [...powers] }];
+  });
+}
+
+/** The lead line of the Guide's gem section: the rule the AI walk and the pickup share. */
+export const GEM_GUIDE_INTRO = `Three gems appear each round. Only a fighter of the stage's element can take one. A gem gives a power-up for ${secs(GEM_BUFF_TICKS)}, and a team never gets the same power-up twice in a match.`;

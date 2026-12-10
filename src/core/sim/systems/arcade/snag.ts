@@ -1,3 +1,4 @@
+import { SHORT_SNAG_ROOT_ENABLED, SNAG_ROOT_BREAKS_ON_HIT_ENABLED, SHORT_SNAG_ROOT_PM } from '../../../data/arcade-traps';
 import { SNAG_IMMUNE_TICKS, SNAG_REFUSE_STUN_TICKS, SNAG_ROOT_TICKS, SnagEvent } from '../../../data/arcade';
 import { SIZE_ONE, sizeOfDef, sizeRootPm } from '../../../data/size';
 import { isArcade, now } from '../../clock';
@@ -5,6 +6,12 @@ import { SimEventKind, type EventSink } from '../../events';
 import { ARCADE_E, ArcadeE, EntityFlag, EntityKind, MAX_ENTITIES, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
 import { isGuarding, isStunned, stunImmune } from './stun';
+
+/** Root ticks for a victim of `size`: SNAG_ROOT_TICKS (scaled by size), or (parked lever 4, `enabled`) SHORT_SNAG_ROOT_PM per mille of that. Default off. */
+export function snagRootTicks(size: number, enabled: boolean = SHORT_SNAG_ROOT_ENABLED): number {
+  const full = size === SIZE_ONE ? SNAG_ROOT_TICKS : Math.floor((SNAG_ROOT_TICKS * sizeRootPm(size)) / 1000);
+  return enabled ? Math.floor((full * SHORT_SNAG_ROOT_PM) / 1000) : full;
+}
 
 /**
  * Snag (FUN-DESIGN 2.20, WP-snag): the rope throw's root. `rootUntil` is the game tick the root ends (0: none) and
@@ -36,7 +43,7 @@ export function snagHit(world: SimWorld, sink: EventSink, source: number, victim
   }
   if ((s.arcade[e + ArcadeE.rootUntil] ?? 0) > g || (s.arcade[e + ArcadeE.rootImmuneUntil] ?? 0) > g) return;
   const size = sizeOfDef(s.defId[victim] ?? 0);
-  s.arcade[e + ArcadeE.rootUntil] = g + (size === SIZE_ONE ? SNAG_ROOT_TICKS : Math.floor((SNAG_ROOT_TICKS * sizeRootPm(size)) / 1000));
+  s.arcade[e + ArcadeE.rootUntil] = g + snagRootTicks(size);
   sink.emit(source, SimEventKind.snag, { id: victim, reason: SnagEvent.rooted });
 }
 
@@ -71,4 +78,9 @@ export function expireRoots(world: SimWorld, sink: EventSink): void {
     }
     endRoot(s, sink, id, id, SnagEvent.expired);
   }
+}
+
+/** Parked lever 6: when `enabled`, a damaging hit ends `id`'s root (`snag` freed). Off: no-op. The Snag throw's own hit must not call it. */
+export function breakRootOnHit(s: SimState, sink: EventSink, source: number, id: number, enabled: boolean = SNAG_ROOT_BREAKS_ON_HIT_ENABLED): void {
+  if (enabled) freeRoot(s, sink, source, id);
 }
