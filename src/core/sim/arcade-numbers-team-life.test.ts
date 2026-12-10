@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARCADE_2V2_LIFE_PM, ARCADE_RACE_NUMBERS, arcadeLifePm } from './arcade-numbers';
 
-/** Pinned team life (2v2 before the x1.3 scale = 3v3 life, then the 2v2 value) of all 24 heroes, as of SIM_VERSION 129 (the 2v2 life re-fit moved 10 rows: lavax, morblass, pax, wispera, quarrak, kindrel, glimmaw, durrok, abyssor, umbrel; the table also sets 3v3 life). */
+/** Pinned team life (2v2 before the x1.3 scale = 3v3 life, then the 2v2 value) of all 24 heroes, as of SIM_VERSION 130 (the 2v2 life re-fit moved 10 rows: lavax, morblass, pax, wispera, quarrak, kindrel, glimmaw, durrok, abyssor, umbrel; the table also sets 3v3 life). */
 const TEAM_LIFE: Record<string, readonly [team3: number, team2: number]> = {
   curomo: [4568, 5938],
   cyclonius: [4763, 6191],
@@ -46,7 +46,7 @@ describe('arcade 1v1 life (SIM_VERSION 127)', () => {
   }
 });
 
-describe('arcade team life (bit-identical across 1v1 life retunes, moved by the SIM_VERSION 129 2v2 re-fit)', () => {
+describe('arcade team life (bit-identical across 1v1 life retunes, moved by the SIM_VERSION 130 2v2 re-fit)', () => {
   it('pins all 24 heroes', () => {
     expect(Object.keys(TEAM_LIFE)).toHaveLength(24);
   });

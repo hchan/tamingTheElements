@@ -6,7 +6,7 @@ size: S
 priority: medium
 ---
 
-# Arena floor art round 2 minors (air Echo rim, gale telegraph, super-air shot, gale border screenshot)
+# Arena floor art round 2 minors, rest (air Echo rim, gale telegraph, gale border screenshot; super-air shot is done in arena-floor-art-r2-minors)
 
 ## Problem
 
