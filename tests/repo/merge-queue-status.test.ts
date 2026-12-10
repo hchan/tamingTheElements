@@ -25,4 +25,10 @@ describe('merge:queue --status parse', () => {
     expect(statusReport(log, 'worktree-z\tsubject\n', 'worktree-z').rc).toBe(EXIT_STATUS_QUEUED);
     expect(statusReport(log, '', 'worktree-z').rc).toBe(EXIT_STATUS_UNKNOWN);
   });
+  it('says queued for a re-queued branch with an earlier result', () => {
+    const r = statusReport('mq: a rc=4', 'a\tsubj\n', 'a');
+    expect(r.rc).toBe(EXIT_STATUS_QUEUED);
+    expect(r.text).toContain('queued');
+    expect(r.text).toContain('rc=4');
+  });
 });

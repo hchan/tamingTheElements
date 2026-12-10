@@ -1,3 +1,4 @@
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 import { fitInBox } from '../fx/super-fit';
 import { BENCH_SPRITE, HUD_WIDTH, benchBar, sideOffset, type BarGeometry } from './bars';
 
@@ -6,6 +7,15 @@ import { BENCH_SPRITE, HUD_WIDTH, benchBar, sideOffset, type BarGeometry } from 
  * (integer hashes, nothing random) and the combo cache key. Pulled out of scenes/Hud.ts so it can be unit-tested; the scene
  * only draws what these return.
  */
+
+/** Near-black ink used for HUD grain, strokes and banner bands. */
+export const HUD_INK = 0x0a0806;
+/** CSS form of HUD_INK for Phaser text strokes. */
+export const HUD_INK_CSS = '#0a0806';
+/** Light parchment grain fleck colour. */
+export const HUD_GRAIN_LIGHT = 0xcfc4a8;
+/** Dim warm grey for HUD edge strokes. */
+export const HUD_EDGE_DIM = 0x6b6558;
 
 /** Classic portrait: the active monster beside its health bar (left of the player's, right of the enemy's). */
 export const PORTRAIT = 52;
@@ -55,7 +65,7 @@ export function barGrain(g: Pick<BarGeometry, 'y' | 'line'>, segs: readonly (rea
       const h = Math.imul(x, 2654435761) >>> 28;
       if (h > 5) continue;
       const dy = (h % 3) - 1;
-      out.push({ x, y: g.y + dy * (g.line / 3) - 1, color: h < 4 ? 0x0a0806 : 0xcfc4a8, alpha: h < 4 ? 0.35 : 0.14 });
+      out.push({ x, y: g.y + dy * (g.line / 3) - 1, color: h < 4 ? HUD_INK : HUD_GRAIN_LIGHT, alpha: h < 4 ? 0.35 : 0.14 });
     }
   }
   return out;
@@ -63,8 +73,8 @@ export function barGrain(g: Pick<BarGeometry, 'y' | 'line'>, segs: readonly (rea
 
 /** The low-life edge grain: `count` dark flecks in a 1280x720 frame (integer hash, still), pushed toward the screen edge. */
 export function edgeGrainFlecks(count = 2600): Fleck[] {
-  const W = 1280;
-  const H = 720;
+  const W = LOGICAL_WIDTH;
+  const H = LOGICAL_HEIGHT;
   const out: Fleck[] = [];
   for (let i = 0; i < count; i++) {
     const hx = Math.imul(i + 1, 2654435761) >>> 0;
@@ -100,10 +110,10 @@ interface HudOnPage {
  * the view height. The HUD camera is top-anchored: on the tall view (portrait play) its top is the canvas top. Pure.
  */
 export function hudOnPage(canvas: { left: number; top: number; width: number; height: number }, coreDisplayWidth: number, viewH: number): HudOnPage {
-  const k = coreDisplayWidth / 1280;
+  const k = coreDisplayWidth / LOGICAL_WIDTH;
   return {
-    hudLeft: canvas.left + (canvas.width - 1280 * k) / 2,
-    hudTop: viewH > 720 ? canvas.top : canvas.top + (canvas.height - 720 * k) / 2,
+    hudLeft: canvas.left + (canvas.width - LOGICAL_WIDTH * k) / 2,
+    hudTop: viewH > LOGICAL_HEIGHT ? canvas.top : canvas.top + (canvas.height - LOGICAL_HEIGHT * k) / 2,
     k,
   };
 }

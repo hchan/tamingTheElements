@@ -18,7 +18,7 @@ export interface SocketLike {
 }
 
 /** Cap on queued inbound packets (a flood or a long stall burst); the oldest go first, redundant batches repair it. */
-export const MAX_QUEUED = 256;
+const MAX_QUEUED = 256;
 /** DESYNC and RESULT are resent this often until stopped [choice, spec section 6]. */
 export const RETRY_MS = 500;
 /** After RESULT_ACK 1 (waiting) the client re-sends RESULT this often until ACK 0/2 [estimate: slow enough not to load the relay, fast enough to repair a lost final ACK]. */

@@ -90,7 +90,7 @@ describe('verifyFiles: pc-gate-history.jsonl', () => {
     expect(only(d, [gate()])).toEqual([]);
   });
 
-  it('reports a state mismatch', () => {
+  it('reports a state mismatch (pc-gate-history)', () => {
     const d = tmp();
     history(d, [JSON.stringify(row({ state: 'red' }))]);
     expect(only(d, [gate()])).toEqual(['pc-gate-history.jsonl: j1 state ledger=pass file=red']);

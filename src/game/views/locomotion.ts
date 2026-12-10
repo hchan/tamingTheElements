@@ -21,7 +21,7 @@ const NONE: LocomotionFlags = { wings: false, legs: false };
  * By sprite id. Most elementals are limbless (tornado, vortex, slime, glacier, pillar of flame) and have neither:
  * Sindarosa's flame plumes are her wings; Pax (rubble legs) and Treenoc (root legs) walk on legs.
  */
-export const LOCOMOTION: Readonly<Record<string, LocomotionFlags>> = {
+const LOCOMOTION: Readonly<Record<string, LocomotionFlags>> = {
   sindarosa: { wings: true, legs: false },
   pax: { wings: false, legs: true },
   treenoc: { wings: false, legs: true },
@@ -47,11 +47,11 @@ export function locomotionOf(sprite: string): LocomotionFlags {
 /** Wing-beat period in ms, the lift of the downstroke in px, and the spread (scale) of the beat. */
 export const FLAP_MS = 300;
 export const FLAP_LIFT_PX = 2.4;
-export const FLAP_SPREAD = 0.025;
+const FLAP_SPREAD = 0.025;
 /** Walked distance of one step (two frames of the four-frame walk) and the knee-bend dip in px and squash. */
 export const STEP_PX = STRIDE_PX * 2;
 export const KNEE_DIP_PX = 2;
-export const KNEE_SQUASH = 0.035;
+const KNEE_SQUASH = 0.035;
 
 /** Wing beat 0..1 (1 at the top of the stroke) at animation clock `ms`. */
 export function flapPhase(ms: number): number {

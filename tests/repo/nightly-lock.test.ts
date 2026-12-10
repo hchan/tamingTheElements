@@ -62,10 +62,11 @@ describe('nightly-lock pure helpers', () => {
     expect(lockDead({ startedMs: s, nowMs: stop + LOCK_DEAD_MARGIN_MS, pid: 7, isAlive: alive })).toBe(true);
   });
 
-  it('a run begun after 22:00 has no hard stop: only the 12 h limit applies', () => {
+  it('a run begun after 22:00 stops at 07:00 the next morning, plus the margin', () => {
     const s = at(23).getTime();
-    expect(lockDead({ startedMs: s, nowMs: s + LOCK_STALE_MS - 1, pid: 7, isAlive: alive })).toBe(false);
-    expect(lockDead({ startedMs: s, nowMs: s + LOCK_STALE_MS, pid: 7, isAlive: alive })).toBe(true);
+    const stop = new Date(2026, 5, 11, 7, 0, 0, 0).getTime();
+    expect(lockDead({ startedMs: s, nowMs: stop + LOCK_DEAD_MARGIN_MS - 1, pid: 7, isAlive: alive })).toBe(false);
+    expect(lockDead({ startedMs: s, nowMs: stop + LOCK_DEAD_MARGIN_MS, pid: 7, isAlive: alive })).toBe(true);
   });
 });
 
@@ -113,9 +114,9 @@ describe('acquireLock (nightly-fix-state) with the lock file', () => {
   });
 
   it('takes over a stale pidless lock past the 12 h limit, but not a fresh one', () => {
-    writeLock('2026-06-09T23:00:00.000Z\n', at(23));
-    expect(acquireLock(deps(new Date(at(23).getTime() + LOCK_STALE_MS - 1)))).toBe(false);
-    expect(acquireLock(deps(new Date(at(23).getTime() + LOCK_STALE_MS)))).toBe(true);
+    writeLock('2026-06-09T08:00:00.000Z\n', at(8));
+    expect(acquireLock(deps(new Date(at(8).getTime() + LOCK_STALE_MS - 1)))).toBe(false);
+    expect(acquireLock(deps(new Date(at(8).getTime() + LOCK_STALE_MS)))).toBe(true);
   });
 
   it('takes over a live-pid lock past the hard stop plus margin', () => {

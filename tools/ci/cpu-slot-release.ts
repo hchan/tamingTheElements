@@ -13,8 +13,10 @@ export const SLOT_ENV = { name: 'TTE_CPU_SLOT_NAME', root: 'TTE_CPU_SLOT_ROOT', 
 export function releaseCpuSlotFromEnv(env: Env = process.env, release: typeof releaseLock = releaseLock): boolean {
   const name = env[SLOT_ENV.name];
   const root = env[SLOT_ENV.root];
-  const pid = Number(env[SLOT_ENV.pid]);
-  if (!name || !root || !Number.isInteger(pid) || pid <= 0) return false;
+  const rawPid = env[SLOT_ENV.pid];
+  if (!name || !root || rawPid === undefined || !/^[0-9]+$/.test(rawPid)) return false;
+  const pid = Number(rawPid);
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
   try { release({ root }, name, pid); } catch { /* best effort: the owning cpu-slot releases at exit anyway */ }
   return true;
 }

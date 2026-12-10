@@ -38,5 +38,5 @@ Test note: a draw is reachable in manual mode only by double KO through sudden d
 
 ## Triage 2026-11-21 (code-checked)
 
-Fixed: Rounds shown twice (r94), draw ring no longer means you (`src/ui/styles/match-end.css:77`), win/loss told apart by ribbon and tone (`src/ui/screens/arcade-versus.ts:946-956`). Dropped (phone/portrait): rotate overlay, 390 tile label wrap, Help chips at 390, sky band. Design, tracked: super cut-in banner (`ideas/brainstorm/sf-super-cinematics.md`).
+Fixed: Rounds shown twice (r94), draw ring no longer means you (`src/ui/styles/match-end.css:77`), win/loss told apart by ribbon and tone (`src/ui/screens/arcade-versus.ts:946-956`). Dropped (phone/portrait): rotate overlay, 390 tile label wrap, Help chips at 390, sky band. Design, tracked: super cut-in banner (`ideas/done/sf-super-cinematics.md`).
 Open: none.

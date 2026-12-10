@@ -7,11 +7,13 @@
  */
 import { SLOT_ENV } from './cpu-slot-release';
 import { currentPlatform } from './platform';
+import { sleep } from '../sleep';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { parseCommand, pidAlive } from './browser-slot';
+import { positiveMs } from './browser-slot-args';
 import { GATE_CPU_FALLBACK_NOT_FULL } from './mq-rc';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from './gate-locks';
 
@@ -50,12 +52,20 @@ export function loadWaitMs(cmd: readonly string[], cwd: string, env: Env): numbe
   return loadWaitDefault(cmd, cwd, env) && isBuilderGate(cmd, cwd) ? CPU_BUILDER_LOAD_WAIT_MS : CPU_LOAD_WAIT_MS;
 }
 
-/** Slot count from TTE_CPU_SLOTS: unset -> 2, 0 -> 0 (passthrough), garbage -> 2. */
-export function slotCount(env: Env): number {
+/** Mac load1 below this allows one extra slot when TTE_CPU_SLOTS is not set. */
+export const CPU_ADAPTIVE_LOAD1 = 20;
+
+/** Slot count from TTE_CPU_SLOTS: unset -> 2 (3 when load1 < 20), 0 -> 0 (passthrough), garbage -> 2. An explicit env value always wins. */
+export function slotCount(env: Env, load1?: number): number {
   const raw = env['TTE_CPU_SLOTS'];
-  if (raw === undefined || raw === '') return 2;
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 0 ? n : 2;
+  if (raw === undefined || raw === '') return typeof load1 === 'number' && Number.isFinite(load1) && load1 >= 0 && load1 < CPU_ADAPTIVE_LOAD1 ? 3 : 2;
+  return /^\d+$/.test(raw) ? Number(raw) : 2;
+}
+
+/** Load cap from TTE_CPU_LOAD_CAP: plain decimal only, else 1.5 * cores. An explicit '0' disables the guard. */
+export function loadCapOf(env: Env, cores: number): number {
+  const raw = env['TTE_CPU_LOAD_CAP'];
+  return raw !== undefined && /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : 1.5 * cores;
 }
 
 /** Pure load guard: wait while load1 is above the cap (cap <= 0 disables the guard). */
@@ -74,7 +84,7 @@ export function decideWait(load1: number, cap: number, waitedMs: number, loadWai
 export const FALLBACK_PASS_LINE = 'NOT a full gate:commit: cpu-fallback pass only (manual fallback, targeted checks)';
 
 /** Exit when `--pc-only` was requested but the cpu-slot wait timed out (the PC never ran the checks); same code as the router's PC-down 94. */
-export const EXIT_PC_ONLY_NOT_RUN = 94;
+const EXIT_PC_ONLY_NOT_RUN = 94;
 
 /** Pure: the RED line when a `--pc-only` command would otherwise be replaced by the Mac cpu-fallback; null when the fallback is fine. */
 export function pcOnlyFallbackRed(cmd: readonly string[]): string | null {
@@ -249,19 +259,25 @@ function reclaimLogger(root: string, line: string): void {
   try { appendFileSync(join(root, LEASE_LOG), `${new Date().toISOString()} ${line}\n`); } catch { /* log only */ }
 }
 
+/** Poll, slot-timeout and load-timeout ms from env; NaN, empty, zero or negative values fall back to the defaults. */
+export function slotWaitMs(env: Env, cmd: readonly string[], cwd: string): { pollMs: number; timeoutMs: number; loadTimeoutMs: number } {
+  return {
+    pollMs: positiveMs(env['TTE_CPU_SLOT_POLL_MS'], CPU_POLL_MS),
+    timeoutMs: positiveMs(env['TTE_CPU_SLOT_TIMEOUT_MS'], CPU_WAIT_TIMEOUT_MS),
+    loadTimeoutMs: positiveMs(env['TTE_CPU_LOAD_TIMEOUT_MS'], loadWaitMs(cmd, cwd, env)),
+  };
+}
+
 async function withSlot(cmd: readonly string[], env: Env, root: string): Promise<number> {
   let queued = true;
   const onTerm = (sig: NodeJS.Signals): void => { if (queued) { process.stderr.write(STILL_QUEUED_LINE + '\n'); process.exit(sig === 'SIGHUP' ? 129 : 143); } };
   for (const s of ['SIGTERM', 'SIGHUP'] as const) process.once(s, onTerm);
-  const capEnv = Number(env['TTE_CPU_LOAD_CAP']);
-  const cap = Number.isFinite(capEnv) && env['TTE_CPU_LOAD_CAP'] ? capEnv : 1.5 * cpus().length;
+  const cap = loadCapOf(env, cpus().length);
   const name = await acquireSlot({
-    root, slots: slotCount(env), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', priority: env['TTE_CPU_SLOT_PRIORITY'] === 'high' ? 'high' : undefined, load: () => loadavg()[0] ?? 0, now: Date.now,
-    pollMs: Number(env['TTE_CPU_SLOT_POLL_MS'] ?? CPU_POLL_MS),
-    timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
+    root, slots: slotCount(env, loadavg()[0]), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', priority: env['TTE_CPU_SLOT_PRIORITY'] === 'high' ? 'high' : undefined, load: () => loadavg()[0] ?? 0, now: Date.now,
+    ...slotWaitMs(env, cmd, process.cwd()),
     skipLoadWait: !loadWaitDefault(cmd, process.cwd(), env),
-    loadTimeoutMs: Number(env['TTE_CPU_LOAD_TIMEOUT_MS'] ?? loadWaitMs(cmd, process.cwd(), env)),
-    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    sleep,
     log: (m) => process.stderr.write(m + '\n'),
     reclaimLog: (m) => reclaimLogger(root, m),
     cancel: env['TTE_CPU_SLOT_NO_CANCEL'] === '1' ? undefined : (await import('./cpu-slot-cancel')).makeCancelProbe(process.cwd(), env['TTE_CPU_SLOT_QUEUE'] === '1'),

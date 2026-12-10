@@ -118,3 +118,17 @@ describe('attemptAndVerify decisions (fake ctx)', () => {
     expect(t.blockers().join(' ')).toContain('the hard stop passed before the next verify round');
   });
 });
+
+describe('attemptAndVerify staged re-run (idea nightly-fix-rerun-snapshot-99)', () => {
+  it('commits the staged fix temporarily before the PC re-run and soft-resets after it', () => {
+    const t = ctx({ names: 'tests/e2e/a.spec.ts\0', diff: '+x' });
+    attemptAndVerify(t.c);
+    const at = (p: (l: string) => boolean): number => t.log.findIndex(p);
+    const commit = at((l) => l.startsWith('git commit --no-verify'));
+    const run = at((l) => l.startsWith('corepack'));
+    const undo = at((l) => l === `git reset --soft ${HEAD0}`);
+    expect(commit).toBeGreaterThan(-1);
+    expect(run).toBeGreaterThan(commit);
+    expect(undo).toBeGreaterThan(run);
+  });
+});

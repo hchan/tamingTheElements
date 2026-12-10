@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-29
+priority: medium
 ---
 
 # New crowd-control abilities (sim, Arcade): daze/gust, freeze/soak, root/entomb, blind

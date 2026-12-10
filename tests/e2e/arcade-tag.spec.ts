@@ -62,13 +62,13 @@ test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab o
   // Heroes are chosen on the roster (slot buttons and a tile grid); the hero pulldowns stay in the form but are out of the Tab order.
   await page.getByLabel('Team').focus();
   const order: string[] = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 6; i++) {
     order.push(await focusedId(page));
     await page.keyboard.press('Tab');
   }
-  // The "Jump to Fight" chip (678212b17) is the first stop after Team, then the segmented groups (one unnamed stop each: opponent,
-  // team, Level, Handicap (6f553a02c), Arena) over hidden selects, then slot 1 on the roster; the hidden partner row and the hero pulldowns are skipped.
-  expect(order).toEqual(['arcadeSize', '', '', '', '', '', '', 'roster-player']);
+  // Tab wrap gives one stop per segmented radio group (7d71f96df): after Team's own select come the Team, AI level, Handicap and Arena groups
+  // (one unnamed stop each, over hidden selects), then slot 1 on the roster; the hidden partner row and the hero pulldowns are skipped.
+  expect(order).toEqual(['arcadeSize', '', '', '', '', 'roster-player']);
   await expect(page.locator('#roster-partner')).toBeHidden();
   await page.getByLabel('Team').selectOption('2');
   await expect(partner).toBeEnabled();

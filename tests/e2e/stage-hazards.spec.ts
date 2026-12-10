@@ -3,12 +3,10 @@ import { ARENA_READY, START, collectErrors } from './parity/helpers';
 
 // The stage hazard telegraph (stage-selection-hazards), in game on every element stage: the hero of that element calls its
 // weather to swap the stage, then the sim steps until the hazard warns. A shot of the warning and of the strike goes to the
-// test output dir (HAZARD_OUT keeps them elsewhere) for the grim-look review. The reduced-motion block checks the pulse holds.
+// test output dir (HAZARD_OUT keeps them elsewhere) for the grim-look review. Timing, label, direction and chevron counts are Node tests.
 const WEATHER = 1 << 14;
 const INTRO = 91;
 const CASES: ReadonlyArray<readonly [string, string, number]> = [['fire', 'sindarosa', 1], ['water', 'curomo', 2], ['earth', 'rokcore', 3], ['air', 'echo', 4]];
-
-const LABELS: Readonly<Record<number, string>> = { 1: 'LAVA', 2: 'TIDE', 3: 'ROCKFALL', 4: 'GUST' };
 
 interface Marker { kind: number; phase: 'warn' | 'active'; w: number; h: number; dir: number; alpha: number; chevrons: number; label: string }
 
@@ -39,18 +37,6 @@ async function toWarning(page: Page, hero: string, stage: number): Promise<Marke
   throw new Error(`no ${String(stage)} hazard warning`);
 }
 
-/** The warning's outline alpha over 12 single ticks. */
-async function warnAlphas(page: Page): Promise<number[]> {
-  const out: number[] = [];
-  for (let i = 0; i < 12; i++) {
-    const m = await hazard(page);
-    if (m?.phase !== 'warn') break;
-    out.push(m.alpha);
-    await page.evaluate('window.__TTE__.arena.step(1, [0, 0])');
-  }
-  return out;
-}
-
 for (const [element, hero, stage] of CASES) {
   test(`the ${element} stage telegraphs its hazard, then strikes`, async ({ page }, info) => {
     test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
@@ -62,14 +48,8 @@ for (const [element, hero, stage] of CASES) {
       expect((await page.locator('#game canvas').screenshot({ path })).length).toBeGreaterThan(2000);
     };
     const warn = await toWarning(page, hero, stage);
-    expect(warn.w).toBeGreaterThan(0);
-    expect(warn.h).toBeGreaterThan(0);
-    // Every stage's warning carries a short word and a countdown chip.
-    expect(warn.label).toMatch(new RegExp(`^${LABELS[stage] ?? ''} [1-9]s$`));
-    if (stage === 2 || stage === 4) expect([-1, 1]).toContain(warn.dir);
-    // Every warning, fire and earth included, carries direction marks (chevrons) over a dark rim.
-    if (stage === 3) expect(warn.chevrons).toBe(5); // the rockfall row of falling-rock chevrons
-    else expect(warn.chevrons).toBeGreaterThan(0);
+    // Label, direction, chevron counts and box size are pinned in Node (hazard-view.test.ts, hazard-marks.test.ts, hazard.test.ts).
+    expect(warn.kind).toBe(stage);
     // Half way into the warning, so the outline has firmed up for the shot.
     await page.evaluate(`window.__TTE__.arena.step(${String(stage === 3 ? 50 : 25)}, [0, 0])`); // the earth warning is 100 ticks, the rest 50
     await snap('warn');
@@ -85,13 +65,3 @@ for (const [element, hero, stage] of CASES) {
     expect(errors).toEqual([]);
   });
 }
-
-test.describe('reduced motion', () => {
-  test.use({ reducedMotion: 'reduce' });
-  test('the hazard warning firms up steadily, with no blink', async ({ page }) => {
-    await toWarning(page, 'sindarosa', 1);
-    const a = await warnAlphas(page);
-    expect(a.length).toBeGreaterThanOrEqual(12);
-    for (let i = 1; i < a.length; i++) expect(a[i]).toBeGreaterThanOrEqual(a[i - 1] ?? 0);
-  });
-});
