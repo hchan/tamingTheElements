@@ -32,4 +32,25 @@ describe('board draw list', () => {
     expect(bands[4]?.band).toBe('void');
     for (const b of bands) expect(b.color).toBe(BAND_COLORS[b.band]);
   });
+
+  it('draws power points after cells and before pieces, in element colours', () => {
+    const els = ['fire', 'water', 'air', 'earth', 'fire', 'water'] as const;
+    const points = els.map((element, i) => ({ x: i, y: 1, element }));
+    const withPts = boardDrawList(layoutBoard(1280, 720, moveCursor(cur, 'n'), 20), { ...s, points });
+    const kinds = withPts.map((i) => i.kind);
+    const pts = withPts.flatMap((i) => (i.kind === 'point' ? [i] : []));
+    expect(pts).toHaveLength(6);
+    for (const [i, p] of pts.entries()) expect(p.color).toBe(BAND_COLORS[els[i] ?? 'fire']);
+    const lastCell = kinds.lastIndexOf('cell');
+    const firstPiece = kinds.indexOf('piece');
+    const idx = kinds.flatMap((k, i) => (k === 'point' ? [i] : []));
+    expect(Math.min(...idx)).toBeGreaterThan(lastCell);
+    expect(Math.max(...idx)).toBeLessThan(firstPiece);
+  });
+
+  it('gives the same list when there are no points', () => {
+    const l = layoutBoard(1280, 720, moveCursor(cur, 'n'), 20);
+    expect(boardDrawList(l, { ...s, points: [] })).toEqual(boardDrawList(l, s));
+    expect(list.some((i) => i.kind === 'point')).toBe(false);
+  });
 });
