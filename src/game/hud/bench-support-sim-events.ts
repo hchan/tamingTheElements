@@ -2,7 +2,7 @@
  * Pure mapper from real sim events onto the HUD's `RawBenchSupport` (support slice E, view only). Reads only what the
  * sim emits today and what the support slices are expected to add, each optional so a missing field is skipped, never guessed:
  *  - `otPulse` with `heal: 1`: a heal tick on `id` (amount = HP healed).
- *  - `cleanse` with a numeric `target`: statuses removed (`cleared`). The current event has no target and maps to nothing.
+ *  - `cleanse` with a numeric `target` (the partner cast): statuses removed (`cleared`), plus a boost marker when `boost` > 0 (the entry boost it armed on the partner). A self cleanse has no target and maps to nothing.
  *  - `tagIn` with a numeric `boost` > 0 and a `target`: percent boost on that hero.
  * `resolve` says which bench slot an entity id holds (undefined when it is not benched), so effects on the active hero are dropped.
  * No Phaser, no DOM, no sim state.
@@ -42,7 +42,10 @@ export function simEventsToBenchSupport(events: readonly SupportSimEventLike[], 
     if (e.kind === SimEventKind.otPulse) {
       if (e.heal === 1) add(e, e.id, 'heal', e.amount);
     } else if (e.kind === SimEventKind.cleanse) {
-      if (isNum(e.target)) add(e, e.target, 'cleanse', e.cleared);
+      if (isNum(e.target)) {
+        add(e, e.target, 'cleanse', e.cleared);
+        if (isNum(e.boost) && e.boost > 0) add(e, e.target, 'boost', e.boost);
+      }
     } else if (e.kind === SimEventKind.tagIn) {
       if (isNum(e.target) && isNum(e.boost) && e.boost > 0) add(e, e.target, 'boost', e.boost);
     }
