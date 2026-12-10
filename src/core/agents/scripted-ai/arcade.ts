@@ -10,6 +10,7 @@ import {
 } from '../agent';
 import { aiWantsApocalypse } from './arcade-ai-knobs';
 import { gnarlKiteDir } from './arcade-gnarl';
+import { lavaPlantWanted } from './arcade-lava';
 import { mawPlantWanted } from './arcade-maw';
 import { shellPlantWanted } from './arcade-shell';
 import { urchinPlantWanted } from './arcade-urchin';
@@ -254,6 +255,7 @@ export class ArcadeTactics {
     const threat = soon !== undefined;
     // Stone Shell (dark, both flags): Rokcore plants slot 3 when a foe shot is about to land.
     if (free && shellPlantWanted(a.selfHero, soon?.t, a.traps) && this.canPlant(self, opp, a)) return plant(cmd);
+    if (free && lavaPlantWanted(a.selfHero, dist, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Lava Crack (dark, both flags)
     if (free && mawPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.oppRooted, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ashen Maw (dark, both flags)
     if (free && urchinPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Rime Urchin (dark, both flags)
     if (!threat) {
