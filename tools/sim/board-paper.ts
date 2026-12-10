@@ -17,6 +17,8 @@ import {
   type Move,
   type Piece,
 } from '../../src/core/board/board';
+import { chooseBoardMove, type BoardDifficulty } from '../../src/core/board/board-ai';
+import { seedSfc32 } from '../../src/core/rng/seed';
 
 const BEATS: Record<string, string> = { water: 'fire', earth: 'water', air: 'earth', fire: 'air' };
 
@@ -44,15 +46,19 @@ interface Result {
   by: 'wipe' | 'nexus' | 'draw';
 }
 
-function game(gameSeed: number): Result {
+function game(gameSeed: number, ai: BoardPaperAi): Result {
   const st: BoardState = newBoard(gameSeed);
   const res: Result = { winner: -1, rounds: 0, fights: 0, wins: {}, fightsBy: {}, by: 'draw' };
   const byId = (id: number): Piece => st.pieces.find((p) => p.id === id) as Piece;
+  const aiRng = ai === 'greedy' ? null : seedSfc32(gameSeed, 'board-paper-ai');
   while (st.endedBy === null) {
     const moves = legalMoves(st);
     if (!moves.length) { passTurn(st); continue; }
-    // Greedy AI: best fight with win prob >= 0.55; else step toward the Nexus (own pieces) or nearest enemy.
     let best: Move | undefined;
+    if (aiRng !== null && ai !== 'greedy') {
+      best = chooseBoardMove(st, aiRng, ai as BoardDifficulty);
+    } else {
+    // Greedy AI: best fight with win prob >= 0.55; else step toward the Nexus (own pieces) or nearest enemy.
     let bp = 0.55;
     for (const m of moves) {
       if (m.targetId === -1) continue;
@@ -68,6 +74,8 @@ function game(gameSeed: number): Result {
       };
       best = safe.sort((a, b) => score(b) - score(a))[0] ?? pick(moves);
     }
+    }
+    if (best === undefined) throw new Error('board-paper: no move chosen');
     if (best.targetId !== -1) {
       const a = byId(best.pieceId), d = byId(best.targetId);
       const aWins = rnd() < winProb(a, d, bandOf(best.x, best.y));
@@ -88,15 +96,30 @@ function game(gameSeed: number): Result {
 }
 
 const DEFAULT_GAMES = 2000;
-/** Parse `[games]` (argv = process.argv.slice(2)): digits only, a positive safe integer. */
-export function parseBoardPaperArgs(argv: readonly string[]): { games: number } | { error: string } {
-  const raw = argv[0];
-  if (raw === undefined) return { games: DEFAULT_GAMES };
+export const BOARD_PAPER_AIS = ['greedy', 'easy', 'normal', 'hard'] as const;
+export type BoardPaperAi = (typeof BOARD_PAPER_AIS)[number];
+const USAGE = `usage: tsx tools/sim/board-paper.ts [games] [--ai greedy|easy|normal|hard]  (default ${DEFAULT_GAMES} games, greedy)`;
+/** Parse `[games] [--ai X]` (argv = process.argv.slice(2)): games digits only, a positive safe integer; ai defaults to greedy. */
+export function parseBoardPaperArgs(argv: readonly string[]): { games: number; ai: BoardPaperAi } | { error: string } {
+  let raw: string | undefined;
+  let ai: BoardPaperAi = 'greedy';
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] as string;
+    if (a === '--ai') {
+      const v = argv[++i];
+      if (!(BOARD_PAPER_AIS as readonly string[]).includes(v as string)) {
+        return { error: `board-paper: invalid argument --ai ${JSON.stringify(v)}: expected one of ${BOARD_PAPER_AIS.join(', ')}.\n${USAGE}` };
+      }
+      ai = v as BoardPaperAi;
+    } else if (raw === undefined) raw = a;
+    else return { error: `board-paper: unexpected argument ${JSON.stringify(a)}.\n${USAGE}` };
+  }
+  if (raw === undefined) return { games: DEFAULT_GAMES, ai };
   const n = /^[0-9]+$/.test(raw) ? Number(raw) : NaN;
   if (!Number.isSafeInteger(n) || n < 1) {
-    return { error: `board-paper: invalid argument games ${JSON.stringify(raw)}: expected a positive integer (digits only).\nusage: tsx tools/sim/board-paper.ts [games]  (default ${DEFAULT_GAMES})` };
+    return { error: `board-paper: invalid argument games ${JSON.stringify(raw)}: expected a positive integer (digits only).\n${USAGE}` };
   }
-  return { games: n };
+  return { games: n, ai };
 }
 
 function main(): void {
@@ -106,12 +129,13 @@ if ('error' in parsed) {
   process.exit(2);
 }
 const games = parsed.games;
+const ai = parsed.ai;
 let w0 = 0, w1 = 0, dr = 0, wipe = 0, nex = 0, tmo = 0, rounds = 0, fights = 0;
 const ew: Record<string, number> = {}, ef: Record<string, number> = {};
 const lens: number[] = [];
 for (let g = 0; g < games; g++) {
   seed = g + 1;
-  const r = game(g + 1);
+  const r = game(g + 1, ai);
   if (r.winner === 0) w0++; else if (r.winner === 1) w1++; else dr++;
   if (r.by === 'wipe') wipe++; else if (r.by === 'nexus') nex++; else tmo++;
   rounds += r.rounds; fights += r.fights; lens.push(r.rounds);
