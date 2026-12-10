@@ -10,6 +10,7 @@ import {
 } from '../agent';
 import { aiWantsApocalypse } from './arcade-ai-knobs';
 import { gnarlKiteDir } from './arcade-gnarl';
+import { flutterPlantWanted } from './arcade-flutter';
 import { lavaPlantWanted } from './arcade-lava';
 import { mawPlantWanted } from './arcade-maw';
 import { leechPlantWanted } from './arcade-leech';
@@ -260,6 +261,7 @@ export class ArcadeTactics {
     if (free && mawPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.oppRooted, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ashen Maw (dark, both flags)
     if (free && leechPlantWanted(a.selfHero, self, opp, a.oppGuarding, self.hp, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Brine Leech (dark, both flags)
     if (free && urchinPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Rime Urchin (dark, both flags)
+    if (free && flutterPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ember Flutter (dark, both flags)
     if (!threat) {
       m[Mem.threatSince] = -1;
       if (view.tick - m[Mem.fatigueAt] >= ARCADE_AI_FATIGUE_RESET_TICKS) m[Mem.fatigue] = 0;
