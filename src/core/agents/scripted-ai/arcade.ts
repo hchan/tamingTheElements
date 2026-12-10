@@ -9,6 +9,7 @@ import {
   stateRecord, type AgentState, type ArcadeView, type FighterView, type ObservationView, type RockView,
 } from '../agent';
 import { aiWantsApocalypse } from './arcade-ai-knobs';
+import { shellPlantWanted } from './arcade-shell';
 import { benchHeal, elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
 import { gemWalk } from './arcade-gems';
@@ -247,6 +248,8 @@ export class ArcadeTactics {
     const soon = soonestShot(self, a.shots, ARCADE_AI_LOOKAHEAD);
     const t = soon?.t ?? ARCADE_AI_LOOKAHEAD + 1;
     const threat = soon !== undefined;
+    // Stone Shell (dark, both flags): Rokcore plants slot 3 when a foe shot is about to land.
+    if (free && shellPlantWanted(a.selfHero, soon?.t, a.traps) && this.canPlant(self, opp, a)) return plant(cmd);
     if (!threat) {
       m[Mem.threatSince] = -1;
       if (view.tick - m[Mem.fatigueAt] >= ARCADE_AI_FATIGUE_RESET_TICKS) m[Mem.fatigue] = 0;
