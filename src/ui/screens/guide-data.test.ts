@@ -2,7 +2,7 @@ import { BEATS, TRAP_DESCRIPTIONS, TRAP_NAMES, WEATHER_ELEMENTS } from '@core/in
 import { WEATHER_PM } from '@core/lazy-index';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
-import { GEM_GUIDE_INTRO, gemCards, commonAbilities, damageFactor, elementalAbilities, multText, trapVariants, weatherCards, wheelArrows } from './guide-data';
+import { GEM_GUIDE_INTRO, gemCards, commonAbilities, damageFactor, elementalAbilities, multText, signatureTrapVariants, trapVariants, weatherCards, wheelArrows } from './guide-data';
 import { COMMON_EFFECT, elementalEffect } from '../../game/platform/ability-text';
 import { ICON_NAMES } from './guide-icons';
 
@@ -92,5 +92,32 @@ describe('guide gem text (element gems G5)', () => {
     for (const c of cards) expect(c.powers).toHaveLength(3);
     expect(GEM_GUIDE_INTRO).toContain('12');
     expect(GEM_GUIDE_INTRO).not.toMatch(/Arcade|ruleset|Capture|Classic/);
+  });
+});
+
+describe('signatureTrapVariants', () => {
+  const ALL = ['pax', 'curomo', 'sindarosa', 'lavax', 'ishimi', 'morblass', 'echo', 'rokcore', 'cyclonius', 'fiara', 'treenoc'];
+
+  it('is empty with nothing enabled, and the Trap card is unchanged', () => {
+    expect(signatureTrapVariants([])).toEqual([]);
+    const trap = commonAbilities(DEFAULT_BINDINGS).find((c) => c.id === 'trap');
+    expect(trap?.variants).toEqual(trapVariants());
+  });
+
+  it('yields one named variant per enabled hero, in order, ignoring unknown ids and repeats', () => {
+    const v = signatureTrapVariants(['rokcore', 'nobody', 'pax', 'rokcore']);
+    expect(v.map((x) => x.heroId)).toEqual(['rokcore', 'pax']);
+    expect(v.map((x) => x.name)).toEqual(['Stone Shell', 'Grave Tusks']);
+  });
+
+  it('has a non-empty name and effect for every landed dark trap, with no banned words', () => {
+    const v = signatureTrapVariants(ALL);
+    expect(v).toHaveLength(ALL.length);
+    expect(new Set(v.map((x) => x.name)).size).toBe(ALL.length);
+    for (const x of v) {
+      expect(x.name, x.heroId).not.toBe('');
+      expect(x.effect, x.heroId).not.toBe('');
+      expect(`${x.name} ${x.effect}`).not.toMatch(/Arcade|ruleset|Capture|Classic/);
+    }
   });
 });
