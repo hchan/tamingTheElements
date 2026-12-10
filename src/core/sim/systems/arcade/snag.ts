@@ -1,4 +1,4 @@
-import { SHORT_SNAG_ROOT_ENABLED, SHORT_SNAG_ROOT_PM } from '../../../data/arcade-traps';
+import { SHORT_SNAG_ROOT_ENABLED, SNAG_ROOT_BREAKS_ON_HIT_ENABLED, SHORT_SNAG_ROOT_PM } from '../../../data/arcade-traps';
 import { SNAG_IMMUNE_TICKS, SNAG_REFUSE_STUN_TICKS, SNAG_ROOT_TICKS, SnagEvent } from '../../../data/arcade';
 import { SIZE_ONE, sizeOfDef, sizeRootPm } from '../../../data/size';
 import { isArcade, now } from '../../clock';
@@ -78,4 +78,9 @@ export function expireRoots(world: SimWorld, sink: EventSink): void {
     }
     endRoot(s, sink, id, id, SnagEvent.expired);
   }
+}
+
+/** Parked lever 6: when `enabled`, a damaging hit ends `id`'s root (`snag` freed). Off: no-op. The Snag throw's own hit must not call it. */
+export function breakRootOnHit(s: SimState, sink: EventSink, source: number, id: number, enabled: boolean = SNAG_ROOT_BREAKS_ON_HIT_ENABLED): void {
+  if (enabled) freeRoot(s, sink, source, id);
 }
