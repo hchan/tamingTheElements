@@ -264,4 +264,13 @@ describe('browser-slot lease', () => {
     expect(readdirSync(root).filter((n) => n.includes('.reclaim-'))).toEqual([]);
     expect(lines.join('\n')).toContain('pid 111');
   });
+
+  it('acquireAny passes its log through so a stale takeover is reported', async () => {
+    const d = join(root, 'lease-d');
+    expect(tryAcquire(d, owner(111), clock(Date.now(), () => true))).toBe(true);
+    const lines: string[] = [];
+    const got = await acquireAny([d], owner(222), { clock: clock(Date.now(), (p) => p !== 111), log: (l) => lines.push(l) });
+    expect(got).toBe(d);
+    expect(lines.filter((l) => l.includes('reclaimed'))).toHaveLength(1);
+  });
 });
