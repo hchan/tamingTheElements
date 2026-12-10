@@ -197,7 +197,7 @@ describe('helpScreen (DOM)', () => {
     setBindings({ ...DEFAULT_BINDINGS, charge: ['Semicolon', 'Digit5'] });
     const root = document.createElement('div');
     helpScreen().mount(root);
-    const row = [...root.querySelectorAll('.helpBar li')].find((li) => li.textContent?.includes('Charge'));
+    const row = [...root.querySelectorAll('.helpBar li')].find((li) => li.textContent.includes('Charge'));
     expect(row?.textContent).toContain('(semicolon)');
     expect(row?.querySelector('kbd')?.textContent).toBe(';');
   });
