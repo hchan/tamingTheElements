@@ -48,10 +48,10 @@ describe('Arcade numbers table (FUN-DESIGN 2.13, WP-arcade-numbers)', () => {
     expect(arcadeRaceNumbers('sindarosa')).toBe(ARCADE_RACE_NUMBERS['sindarosa']);
   });
 
-  it('the Tour boss is a lone 580 HP Void with legacy damage (FUN-DESIGN 2.18, boss probe)', () => {
-    expect(arcadeRaceNumbers(BOSS)).toEqual([580, 1000]);
+  it('the Tour boss is a lone 775 HP Void with legacy damage (FUN-DESIGN 2.18, boss probe)', () => {
+    expect(arcadeRaceNumbers(BOSS)).toEqual([775, 1000]);
     // At 0 XP, as the Tour sets up every fighter (arcadeSetup); Classic keeps the legacy 1000.
-    expect(createMatch(setup(BOSS, true, 0)).state.maxHp[0]).toBe(580);
+    expect(createMatch(setup(BOSS, true, 0)).state.maxHp[0]).toBe(775);
     expect(createMatch(setup(BOSS, false, 0)).state.maxHp[0]).toBe(1000);
   });
 
