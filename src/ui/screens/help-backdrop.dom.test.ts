@@ -36,6 +36,19 @@ describe('Help header backdrop', () => {
     expect(sessionStorage.getItem(HELP_SPLASH_COUNTER_KEY)).toBe('3');
   });
 
+  it.each([
+    ['abc', 'help-air.webp', '1'],
+    ['-3', 'help-air.webp', '1'],
+    ['2.7', 'help-water.webp', '3'],
+  ])('treats stored counter %j as a sane count (garbage acts as 0, fractions floor)', async (stored, art, next) => {
+    stub({ help: { air: 'img/splash/help-air.webp', fire: 'img/splash/help-fire.webp', water: 'img/splash/help-water.webp' } });
+    sessionStorage.setItem(HELP_SPLASH_COUNTER_KEY, stored);
+    const a = head();
+    await flush();
+    expect(a.style.getPropertyValue('--splash-bg')).toContain(art);
+    expect(sessionStorage.getItem(HELP_SPLASH_COUNTER_KEY)).toBe(next);
+  });
+
   it('falls back to arena art when there is no help art, and stays plain when the fetch fails', async () => {
     stub({});
     const a = head();
