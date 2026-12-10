@@ -1,5 +1,7 @@
 import { type Command, NO_COMMAND } from '../sim/commands';
-import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, HazardF, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, World, type SimState } from '../sim/state';
+import { GEMS_PER_ROUND, GEM_KINDS } from '../data/gems';
+import { gemTeamIdx } from '../sim/systems/arcade/gem-power';
+import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, GemF, GEM_STRIDE, GemT, HazardF, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, World, type SimState } from '../sim/state';
 import type { SimWorld } from '../sim/world';
 import { ARCADE_SNAG_SLOT, CC_RIDERS, CcKind, ELEMENTAL_COOLDOWN_TICKS, SNAG_FIRE_ABILITIES } from '../data/arcade';
 import { CHARACTERS } from '../data/characters';
@@ -167,6 +169,17 @@ export interface ArcadeView {
   readonly foeMending?: boolean;
   /** The live stage hazard (systems/arcade/hazard.ts: its warning shading and its strike are on screen), or undefined. */
   readonly hazard: HazardView | undefined;
+  /**
+   * Element gems the AI may walk to (slice G5; absent unless the gem block exists, so a gems-off input is unchanged): the centres
+   * of the untaken gems when this side's hero is of the stage element and its team has a power kind left to take, else none.
+   */
+  readonly gems?: readonly GemView[];
+}
+
+/** One walkable gem as `ArcadeView.gems` lists it: its centre. */
+export interface GemView {
+  readonly x: number;
+  readonly y: number;
 }
 
 /**
@@ -353,6 +366,7 @@ function arcadeViewOf(
     selfSlowed: self !== undefined && (left(self, ArcadeE.trapSlowUntil) > 0 || hasSlow(s.status, self.id)),
     oppSuperActive: team(1 - side, ArcadeT.superState) !== 0,
     hazard: hazardOf(s, g),
+    ...(s.gems.length > 0 && { gems: gemsOf(s, side, self) }),
     ...(ccOn(s) && {
       selfCc: ccOf(s, self, g),
       foeCc: ccOf(s, opp, g),
@@ -366,6 +380,17 @@ function arcadeViewOf(
       foeMending: opp !== undefined && statusSlot(s, opp.id, StatusId.mending) >= 0,
     }),
   };
+}
+
+/** Untaken gems this side's hero can use: it is of the stage element and the team's used-kinds mask is not full. */
+function gemsOf(s: SimState, side: number, self: FighterView | undefined): GemView[] {
+  const out: GemView[] = [];
+  if (self === undefined || stageOf(s) !== kindOf(s, self.id)) return out;
+  if (((s.gems[gemTeamIdx(s.team[self.id] ?? side, GemT.used)] ?? 0) & ((1 << GEM_KINDS) - 1)) === (1 << GEM_KINDS) - 1) return out;
+  for (let i = 0; i < GEMS_PER_ROUND; i++) {
+    if ((s.gems[i * GEM_STRIDE + GemF.taken] ?? 0) === 0) out.push({ x: s.gems[i * GEM_STRIDE + GemF.x] ?? 0, y: s.gems[i * GEM_STRIDE + GemF.y] ?? 0 });
+  }
+  return out;
 }
 
 /** The live hazard of the world block at game tick `g`, or undefined when none is live. */
