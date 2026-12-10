@@ -134,7 +134,15 @@ export const ARCADE_AI_FAR_PX = 360;
 export const ARCADE_AI_SUPER_JUMP_ON: boolean = false;
 export const ARCADE_AI_SUPER_JUMP_MIN_PX = 300;
 export const ARCADE_AI_SUPER_JUMP_MAX_PX = 540;
-export const ARCADE_AI_SUPER_JUMP_LANE_PX = 120;
+export const ARCADE_AI_SUPER_JUMP_LANE_PX = 60;
+/**
+ * Gentler leap trigger (super-jump-ai-gentler-dark; the first measurement, with Normal and Hard leaping at a 120 px lane at any
+ * tick, moved 11 of 24 heroes beyond 5pp): Hard only, and only in the first ARCADE_AI_SUPER_JUMP_WINDOW_TICKS of every
+ * ARCADE_AI_SUPER_JUMP_PERIOD_TICKS ticks (`view.tick % period`, about 1 in 6).
+ */
+export const ARCADE_AI_SUPER_JUMP_MIN_LEVEL: ArcadeAiLevel = AI_HARD;
+export const ARCADE_AI_SUPER_JUMP_PERIOD_TICKS = 150;
+export const ARCADE_AI_SUPER_JUMP_WINDOW_TICKS = 25;
 /**
  * Roll behind the foe (roll-ai-dark, DARK): the AI dashes toward a foe within the sim's ROLL_TRIGGER_PX only with this on AND the
  * sim's ROLL_ENABLED true; the dash is then a roll that lands behind the foe. The foe must also be within ARCADE_AI_ROLL_LANE_PX
