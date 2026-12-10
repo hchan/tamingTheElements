@@ -363,7 +363,7 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
   if (s.diedBeforeReport?.length) for (const l of s.diedBeforeReport) out.push(`  ${l}`);
   const sum = summaryLine(s);
   if (sum) out.push(`  ${sum}`);
-  if (s.counts && s.prevTotal !== undefined && s.counts.total < s.prevTotal) out.push(`  WARNING: ${String(s.counts.total)} specs ran, fewer than the previous run (${String(s.prevTotal)}); specs may be missing`);
+  if (s.counts && s.prevTotal !== undefined && s.counts.total < s.prevTotal) out.push(`  WARNING: ${String(s.counts.total)} specs ran, fewer than the previous run (${String(s.prevTotal)}); specs may be missing; a closed known-red entry also drops its file from the important set, so compare \`tsx tools/ci/e2e-nightly-set.ts important\` at both shas`);
   if (s.previewExited !== undefined) out.push(`  preview server exits: ${String(s.previewExited)}${s.previewExited ? ' (see e2e-server.log)' : ''}`);
   if (s.flaky.length) out.push(`  ${String(s.flaky.length)} flaky`);
   if (s.state !== 'pending' && isStale(s, nowMs)) out.push(`nightly e2e: STALE, older than ${String(STALE_HOURS)} h; treat as not-run (warning only)`);

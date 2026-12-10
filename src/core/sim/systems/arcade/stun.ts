@@ -1,17 +1,17 @@
 import {
   CHARGE_TICKS, ChargeEnd, COMBO_STUN_CAP_TICKS, SUPER_COMBO_STUN_CAP_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, ROLL_RECOVERY_TICKS, SUPER_JUMP_RECOVERY_TICKS, JUGGLE_LIMIT, JUGGLE_STUN_STEP,
-  MIN_HIT_STUN_TICKS, RECOVERY_INVULN_TICKS, RecoveredReason, STUN_IMMUNE_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TRAP_PUDDLE_SLOW_PM,
+  MIN_HIT_STUN_TICKS, RECOVERY_INVULN_TICKS, RecoveredReason, STUN_IMMUNE_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TRAP_PUDDLE_SLOW_PM, TrapKind,
   WEATHER_COOLDOWN_TICKS, WEATHER_RECOVERY_TICKS,
 } from '../../../data/arcade';
-import { CHARACTERS } from '../../../data/characters';
-import { GNARLROOT_ENABLED, GNARL_COOLDOWN_TICKS, GNARL_OWNER, SHORT_SUPER_STUN_ENABLED, SHORT_SUPER_STUN_PM, SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
+import { BRINE_LEECH_ENABLED, GNARLROOT_ENABLED, GNARL_COOLDOWN_TICKS, GNARL_OWNER, LEECH_OWNER, LEECH_SLOW_PM, SHORT_SUPER_STUN_ENABLED, SHORT_SUPER_STUN_PM, SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
 import { SIZE_ONE, sizeOfDef, sizeRootPm } from '../../../data/size';
+import { CHARACTERS } from '../../../data/characters';
 import { flagBit } from '../../../flags';
 import { inFight, isArcade, now } from '../../clock';
 import { Cmd } from '../../commands';
 import { SimEventKind, type EventSink } from '../../events';
 import {
-  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag, MAX_ENTITIES, World as W, type SimState,
+  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, EntityFlag, MAX_ENTITIES, TRAP_STRIDE, TRAP_TABLE, TRAP_WORLD_MAX, TrapF, World as W, type SimState,
 } from '../../state';
 import type { SimWorld } from '../../world';
 import { ccHeld } from './cc-state';
@@ -125,9 +125,24 @@ export function trapCooldownTicks(s: SimState, id: number, thorn: boolean = GNAR
 export const inTrapRecovery = (s: SimState, id: number, thorn: boolean = GNARLROOT_ENABLED): boolean =>
   now(s) < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) - trapCooldownTicks(s, id, thorn) + TRAP_CAST_TICKS;
 
-/** `id`'s walk speed per mille from a Puddle trap: TRAP_PUDDLE_SLOW_PM while its `trapSlowUntil` runs, else 1000. */
-export const trapSlowPm = (s: SimState, id: number): number =>
-  now(s) < (s.arcade[id * ARCADE_E + ArcadeE.trapSlowUntil] ?? 0) ? TRAP_PUDDLE_SLOW_PM : 1000;
+/** True when a Brine Leech (Curomo's armed-then-latched Puddle, `armAt` < 0) of the other team rides `id`. */
+function leechLatched(s: SimState, id: number): boolean {
+  const a = s.arcade;
+  for (let slot = 0; slot < TRAP_WORLD_MAX; slot++) {
+    const b = ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE;
+    if ((a[b + TrapF.kind] ?? 0) !== TrapKind.puddle || (a[b + TrapF.armAt] ?? 0) >= 0) continue;
+    if (a[b + TrapF.team] === (s.team[id] ?? 0)) continue;
+    if (CHARACTERS[s.defId[a[b + TrapF.owner] ?? 0] ?? 0]?.id === LEECH_OWNER) return true;
+  }
+  return false;
+}
+
+/**
+ * `id`'s walk speed per mille from a Puddle trap: TRAP_PUDDLE_SLOW_PM while its `trapSlowUntil` runs, else 1000. With `leech` (the dark
+ * BRINE_LEECH_ENABLED flag) on and a Brine Leech latched on `id` it is LEECH_SLOW_PM instead (a 30% slow).
+ */
+export const trapSlowPm = (s: SimState, id: number, leech: boolean = BRINE_LEECH_ENABLED): number =>
+  now(s) < (s.arcade[id * ARCADE_E + ArcadeE.trapSlowUntil] ?? 0) ? (leech && leechLatched(s, id) ? LEECH_SLOW_PM : TRAP_PUDDLE_SLOW_PM) : 1000;
 
 /**
  * `canAct` without the cast recovery (the `frozen` flag) and the guard: not stunned nor block-stunned, not casting a
