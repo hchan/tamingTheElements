@@ -161,6 +161,15 @@ describe('feedCleanse', () => {
     expect(fx).toHaveBeenCalledTimes(2);
   });
 
+  it('side 1 (online guest): a team-1 tag-in clears the notice and a team-0 one does not', () => {
+    const notice = { clearOnTagIn: vi.fn() };
+    const view = viewOf([]);
+    feedCleanse(view, [ev(SimEventKind.tagIn, { team: 0 })], false, undefined, notice as never, 1);
+    expect(notice.clearOnTagIn).not.toHaveBeenCalled();
+    feedCleanse(view, [ev(SimEventKind.tagIn, { team: 1 })], false, undefined, notice as never, 1);
+    expect(notice.clearOnTagIn).toHaveBeenCalledTimes(1);
+  });
+
   it('plays the cleanse cue with the source element only when sound is on', () => {
     const view = viewOf([{ id: 3, team: 0, element: 'water', flags: 0 }]);
     const events = [ev(SimEventKind.cleanse, { sourceId: 3 })];
@@ -227,6 +236,15 @@ describe('pollLowHealth', () => {
     w.update.mockReturnValue(true);
     poll(a, w, v);
     expect(say).toHaveBeenCalledWith(LOW_HEALTH);
+  });
+
+  it('side 1 reads team 1 active hp', () => {
+    collectSide.mockImplementation((_v: unknown, side: number) => ({ active: side === 1 ? { hp: 50, maxHp: 100 } : { hp: 10, maxHp: 100 } }));
+    const { a } = fakeAnnouncer();
+    const v = stubs(false);
+    pollLowHealth({} as never, a, {} as RenderView, stubs(false) as never, v as never, 1);
+    expect(v.set).toHaveBeenCalledWith(0.5);
+    collectSide.mockReset();
   });
 
   it('passes an undefined fraction when there is no active hero', () => {
