@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { GEM_STRIDE, GEM_TEAM_BASE, GEM_WORLD_BASE, GEMS_LENGTH, GemF, GemT, GemW, SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { burstLife } from './gem-burst';
-import { gemViewState, mountGemView, untakenGems } from './gem-view';
+import { BURST_DEPTH, BURST_VIEW_SCALE, gemViewState, mountGemView, untakenGems } from './gem-view';
 
 type Fn = () => void;
 class Emitter {
@@ -110,5 +110,12 @@ describe('mountGemView', () => {
     expect(a.calls.destroyed).toBe(true);
     expect(a.events.count).toBe(0);
     expect(gemViewState(a.scene)).toBeUndefined();
+  });
+});
+
+describe('burst legibility minimums', () => {
+  it('draws bursts above fighters at no less than 3x the painter radius', () => {
+    expect(BURST_VIEW_SCALE).toBeGreaterThanOrEqual(3);
+    expect(BURST_DEPTH).toBeGreaterThan(0);
   });
 });

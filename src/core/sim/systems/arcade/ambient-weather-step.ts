@@ -1,7 +1,8 @@
-import { WEATHER_EFFECTS_ENABLED, WEATHER_WIND_DRIFT_EVERY } from '../../../data/arcade';
+import { weatherEffectRow } from '../../../data/ambient-effects';
+import { WEATHER_EFFECTS_ENABLED } from '../../../data/arcade';
 import { now } from '../../clock';
 import { EntityFlag, EntityKind, MAX_ENTITIES, World as W, WeatherA, type SimState } from '../../state';
-import { AmbientKind, ambientInto } from './ambient-weather';
+import { ambientInto } from './ambient-weather';
 import { stageOf } from './terrain';
 
 /**
@@ -25,8 +26,8 @@ export function stepAmbientWeather(s: SimState, effects: boolean = WEATHER_EFFEC
  * tick each live projectile is pushed one pixel sideways, toward +x on an even match seed and -x on an odd one. Integer, no RNG.
  */
 function windDrift(s: SimState): void {
-  if ((s.weather[WeatherA.kind] ?? 0) !== AmbientKind.wind) return;
-  if (now(s) % WEATHER_WIND_DRIFT_EVERY !== 0) return;
+  const every = weatherEffectRow(s.weather[WeatherA.kind] ?? 0).projectileDriftEvery;
+  if (every <= 0 || now(s) % every !== 0) return;
   const dx = ((s.world[W.matchSeed] ?? 0) & 1) === 0 ? 1 : -1;
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (s.kind[id] !== EntityKind.projectile || ((s.flags[id] ?? 0) & EntityFlag.alive) === 0) continue;

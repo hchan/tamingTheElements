@@ -1,7 +1,7 @@
 import { buffRemaining, GIANT_HURTBOX_CAP_PM, GIANT_SCALE_PM } from '../app/gem-powerups';
 
 /**
- * Giant power-up ring geometry (G4 prep, ideas/brainstorm/element-gems-g4.md). Pure and view-only: no Phaser, no sim state, no RNG,
+ * Giant power-up ring geometry (G4 prep, ideas/done/element-gems-g4.md). Pure and view-only: no Phaser, no sim state, no RNG,
  * no trig (the pulse is a triangle wave). Not drawn or mounted yet. The ring hugs the grown fighter: half the longer box side at the
  * hurtbox-capped Giant scale, so it never reaches past the cap. The pulse only pulls the ring inward. Reduced motion holds one
  * steady ring, tick-independent.

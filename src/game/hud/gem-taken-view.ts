@@ -1,5 +1,5 @@
 /**
- * Pure view of one `gemTaken` sim event (ideas/brainstorm/element-gems-g4.md; docs/design/element-gems.md "Readability"): which
+ * Pure view of one `gemTaken` sim event (ideas/done/element-gems-g4.md; docs/design/element-gems.md "Readability"): which
  * burst, which HUD buff and which screen-reader line it maps to. Reads the event only, no DOM, no Phaser.
  * The event's `element` is the stage kind 1..4 (fire, water, earth, air; WEATHER_ELEMENTS order) and `power` is 0..2, or -1 for a fizzle.
  */
