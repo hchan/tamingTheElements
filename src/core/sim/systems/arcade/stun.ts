@@ -1,5 +1,5 @@
 import {
-  CHARGE_TICKS, ChargeEnd, COMBO_STUN_CAP_TICKS, SUPER_COMBO_STUN_CAP_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, JUGGLE_LIMIT, JUGGLE_STUN_STEP,
+  CHARGE_TICKS, ChargeEnd, COMBO_STUN_CAP_TICKS, SUPER_COMBO_STUN_CAP_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, ROLL_RECOVERY_TICKS, JUGGLE_LIMIT, JUGGLE_STUN_STEP,
   MIN_HIT_STUN_TICKS, RECOVERY_INVULN_TICKS, RecoveredReason, STUN_IMMUNE_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TRAP_PUDDLE_SLOW_PM,
   WEATHER_COOLDOWN_TICKS, WEATHER_RECOVERY_TICKS,
 } from '../../../data/arcade';
@@ -49,9 +49,21 @@ export function chargeTick(s: SimState, id: number): number {
 }
 
 /** True on `id`'s invulnerable dash ticks (DASH_INVULN_FROM..DASH_INVULN_TO). */
+/** True while `id`'s latest dash (and its recovery) is a roll: the mark equals the dash end (an interrupt moves the end). */
+export function isRoll(s: SimState, id: number): boolean {
+  const e = id * ARCADE_E;
+  const mark = s.arcade[e + ArcadeE.rollMark] ?? 0;
+  return mark !== 0 && mark === (s.arcade[e + ArcadeE.dashUntil] ?? 0);
+}
+
+/** Ticks `id` cannot act after its dash: ROLL_RECOVERY_TICKS after a roll, else DASH_RECOVERY_TICKS. */
+export function dashRecoveryTicks(s: SimState, id: number): number {
+  return isRoll(s, id) ? ROLL_RECOVERY_TICKS : DASH_RECOVERY_TICKS;
+}
+
 export function isDashInvulnerable(s: SimState, id: number): boolean {
   const t = dashTick(s, id);
-  return t >= DASH_INVULN_FROM && t <= DASH_INVULN_TO;
+  return t >= DASH_INVULN_FROM && t <= DASH_INVULN_TO && !isRoll(s, id);
 }
 
 /**
@@ -98,7 +110,7 @@ export function isFree(s: SimState, id: number): boolean {
   const e = id * ARCADE_E;
   const dash = s.arcade[e + ArcadeE.dashUntil] ?? 0;
   const g = now(s);
-  return !isStunned(s, id) && !ccHeld(s, id) && !inSuper(s, id) && inFight(s) && !(dash > 0 && g < dash + DASH_RECOVERY_TICKS) &&
+  return !isStunned(s, id) && !ccHeld(s, id) && !inSuper(s, id) && inFight(s) && !(dash > 0 && g < dash + dashRecoveryTicks(s, id)) &&
     (s.arcade[e + ArcadeE.chargeUntil] ?? 0) <= g &&
     (s.arcade[e + ArcadeE.blockUntil] ?? 0) <= g && (s.arcade[e + ArcadeE.supportCastUntil] ?? 0) <= g && !inWeatherRecovery(s, id);
 }
