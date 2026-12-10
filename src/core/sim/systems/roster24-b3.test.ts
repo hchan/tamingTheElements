@@ -49,9 +49,9 @@ describe('grab (wyrm-coil)', () => {
     expect(ref.loss).toBeGreaterThan(0);
     for (const gap of [70, 120, 150, 220]) {
       const r = lossAt(gap);
-      expect(r.loss, `gap ${gap}`).toBe(ref.loss);
-      expect(r.dx, `gap ${gap}`).toBeGreaterThanOrEqual(100);
-      expect(r.dy, `gap ${gap}`).toBeLessThanOrEqual(10);
+      expect(r.loss, "gap " + String(gap)).toBe(ref.loss);
+      expect(r.dx, "gap " + String(gap)).toBeGreaterThanOrEqual(100);
+      expect(r.dy, "gap " + String(gap)).toBeLessThanOrEqual(10);
     }
   });
 
