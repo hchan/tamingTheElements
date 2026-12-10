@@ -3,7 +3,7 @@ import { GEMS_PER_ROUND, GEM_KINDS } from '../data/gems';
 import { gemTeamIdx } from '../sim/systems/arcade/gem-power';
 import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, GemF, GEM_STRIDE, GemT, HazardF, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, World, type SimState } from '../sim/state';
 import type { SimWorld } from '../sim/world';
-import { APOCALYPSE_ENABLED, APOCALYPSE_USED_FLAG, APOCALYPSE_WINDOW_TICKS, ARCADE_SNAG_SLOT, RoundPhase, CC_RIDERS, CcKind, ELEMENTAL_COOLDOWN_TICKS, FREEZE_RIDER_ENABLED, SNAG_FIRE_ABILITIES } from '../data/arcade';
+import { CHIME_OWNER, TrapKind, APOCALYPSE_ENABLED, APOCALYPSE_USED_FLAG, APOCALYPSE_WINDOW_TICKS, ARCADE_SNAG_SLOT, RoundPhase, CC_RIDERS, CcKind, ELEMENTAL_COOLDOWN_TICKS, FREEZE_RIDER_ENABLED, SNAG_FIRE_ABILITIES } from '../data/arcade';
 import { CHARACTERS } from '../data/characters';
 import { drawnExtraOfSlug } from '../data/size';
 import { isArcade, now, roundPhase } from '../sim/clock';
@@ -229,6 +229,11 @@ export interface TrapView {
   readonly own: boolean;
   readonly armIn: number;
   readonly left: number;
+  /**
+   * Set only for a Resonance Chime waiting on its second ring (an Echo-owned Gust with armAt < 0; a Dust Devil is also a Gust with armAt < 0
+   * but its owner is not Echo): game ticks until ring 2. Absent on every other trap, so a flag-off view is unchanged.
+   */
+  readonly ringIn?: number;
 }
 
 /** One rock as `ArcadeView.rocks` lists it; plain numbers. */
@@ -448,13 +453,16 @@ function trapsOf(s: SimState, side: number, g: number): TrapView[] {
   for (let slot = 0; slot < TRAP_WORLD_MAX; slot++) {
     const kind = trapField(s, slot, TrapF.kind);
     if (kind === 0) continue;
+    const armAt = trapField(s, slot, TrapF.armAt);
+    const ring = kind === TrapKind.gust && armAt < 0 && CHARACTERS[s.defId[trapField(s, slot, TrapF.owner)] ?? 0]?.id === CHIME_OWNER;
     out.push({
       kind,
       x: trapField(s, slot, TrapF.x),
       y: trapField(s, slot, TrapF.y),
       own: trapField(s, slot, TrapF.team) === side,
-      armIn: Math.max(0, trapField(s, slot, TrapF.armAt) - g),
+      armIn: Math.max(0, armAt - g),
       left: Math.max(0, trapField(s, slot, TrapF.endAt) - g),
+      ...(ring && { ringIn: Math.max(0, trapField(s, slot, TrapF.endAt) - g) }),
     });
   }
   return out;
