@@ -45,3 +45,7 @@ Size: S then M. Blocked until the nightly has pushed and the SIM_VERSION work is
 - [balance-24-report-ishimi](../done/balance-24-report-ishimi.md)
 - [balance-2v2-echo-pax-r37](../done/balance-2v2-echo-pax-r37.md)
 - [balance-1v1-hard-echo-pax-high](../done/balance-1v1-hard-echo-pax-high.md)
+
+## Remaining
+
+Done: [hard-ai-ease-flag-slice](../done/hard-ai-ease-flag-slice.md) added the dark `ARCADE_AI_HARD_EASE_ON` flag (reflex 600, floor 250, estimates). Remaining: measure with the flag on, tune the row, owner decision to turn it on (SIM bump and re-record then).

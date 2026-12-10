@@ -18,11 +18,12 @@ import {
   slotReady, snagLane, superFacing,
 } from './arcade-steer';
 import { AgentRng } from '../agent-rng';
+import { easedFatigueScale, knobsFor } from './arcade-ai-ease';
 import {
-  AI_EASY, AI_NORMAL, ARCADE_AI_DODGE_AT, ARCADE_AI_FAR_PX, ARCADE_AI_FATIGUE_REFLEX_MAX, ARCADE_AI_FATIGUE_RESET_TICKS, ARCADE_AI_FATIGUE_WINDOW, ARCADE_AI_GUARD_AT, ARCADE_AI_KNOBS,
+  AI_EASY, AI_NORMAL, ARCADE_AI_DODGE_AT, ARCADE_AI_FAR_PX, ARCADE_AI_FATIGUE_REFLEX_MAX, ARCADE_AI_FATIGUE_RESET_TICKS, ARCADE_AI_FATIGUE_WINDOW, ARCADE_AI_GUARD_AT,
   ARCADE_AI_LOOKAHEAD, ARCADE_AI_PRESS_GUST_TICKS, ARCADE_AI_PRESS_PUDDLE_TICKS, ARCADE_AI_PRESS_RANGED_PX,
   ARCADE_AI_STYLES, ARCADE_AI_TRAP_RATE, DODGE, AI_HARD, NO_PLAN, PARRY, RUSHDOWN, TRAP_NONE, TRAP_ROOT, TURTLE,
-  centreDist, ARCADE_AI_EASY_OPENING_MASK, ARCADE_AI_EASY_READY_DELAY, easyOpening, easyPaceReady, ccAvoidImmune, fatigueScale, ccEscape, chargeSensible, foeInOwnPuddle, guardReflex, sidestepBit, soonestShot, spacingBit, stepApart, tagChoice, toward, 
+  centreDist, ARCADE_AI_EASY_OPENING_MASK, ARCADE_AI_EASY_READY_DELAY, easyOpening, easyPaceReady, ccAvoidImmune, ccEscape, chargeSensible, foeInOwnPuddle, guardReflex, sidestepBit, soonestShot, spacingBit, stepApart, tagChoice, toward, 
   trapReason, trapSpotFree, trapToDouse, weatherSensible, type ArcadeAiLevel, type KitKind, type Style,
 } from './arcade-ai';
 
@@ -190,7 +191,7 @@ export class ArcadeTactics {
     const opp = view.opponent;
     if (self === undefined || opp === undefined) return base;
     const m = this.mem;
-    const k = ARCADE_AI_KNOBS[this.level];
+    const k = knobsFor(this.level);
     const draw = (n: number): number => this.rng.int(view, n);
     const react = (): number => k[0] + draw(k[1]);
     if (m[Mem.style] < 0) m[Mem.style] = this.style ?? (this.unfavourable ? TURTLE : draw(3));
@@ -239,7 +240,7 @@ export class ArcadeTactics {
         let r = draw(1000) * 1000;
         let plan = PARRY;
         // Defence fatigue (SIM_VERSION 80): every defended threat in a row (at most one per window) blunts the next plan.
-        const fatigue = fatigueScale(this.level, m[Mem.fatigue]);
+        const fatigue = easedFatigueScale(this.level, m[Mem.fatigue]);
         const scale = ((stale2 ? 500 : 1000) * fatigue) / 1000;
         while (plan < NO_PLAN && (r -= ((rates[plan] ?? 0) * (k[2 + plan] ?? 0) * scale) / 1000) >= 0) plan++;
         if (stale3) plan = NO_PLAN;
