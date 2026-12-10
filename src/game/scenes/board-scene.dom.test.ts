@@ -21,7 +21,7 @@ function make() {
   };
   const emit = vi.fn();
   const scene = new Board();
-  Object.assign(scene, { add: { graphics: () => gfx }, input: { keyboard }, events: { once: vi.fn(), emit }, scale: { width: 800, height: 600 } });
+  Object.assign(scene, { add: { graphics: () => gfx, text: () => ({ setText: vi.fn(), destroy: vi.fn() }) }, input: { keyboard }, events: { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit }, scale: { width: 800, height: 600 } });
   const listeners = (): number => [...handlers.values()].reduce((n, s) => n + s.size, 0);
   const press = (code: string): void => { for (const fn of handlers.get('keydown') ?? []) (fn as (e: { code: string }) => void)({ code }); };
   return { scene, gfx, listeners, emit, press };

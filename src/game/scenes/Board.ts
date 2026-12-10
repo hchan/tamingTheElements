@@ -5,6 +5,7 @@ import { padFrameInput } from '../app/board-pad-poll';
 import type { BoardRun } from '../app/board-run';
 import type { DrawItem } from '../app/board-draw';
 import { nthPad } from '../input/gamepad';
+import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer';
 
 /** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. Not registered in the boot config yet. */
 export class Board extends Phaser.Scene {
@@ -13,6 +14,9 @@ export class Board extends Phaser.Scene {
   private readonly held = new Set<string>();
   private pressed: string[] = [];
   private padDown: boolean[] = [];
+  private caption: Phaser.GameObjects.Text | undefined;
+  private live: LiveRegion | undefined;
+  private announcer: Announcer | undefined;
 
   constructor() {
     super('Board');
@@ -27,9 +31,19 @@ export class Board extends Phaser.Scene {
     this.held.delete(e.code);
   };
 
+  private readonly onLine = (line: string): void => {
+    this.caption?.setText(line);
+    this.announcer?.say({ key: line, text: line, important: false });
+  };
+
   create(run: BoardRun): void {
     this.model = newBoardFrameModel(run, newCursor());
     this.gfx = this.add.graphics();
+    this.caption = this.add.text(8, 8, '', { color: '#ffffff', fontSize: '16px' });
+    const live = createLiveRegion();
+    this.live = live;
+    this.announcer = new Announcer((text, assertive) => { live.speak(text, assertive); }, () => performance.now());
+    this.events.on('board-line', this.onLine);
     this.input.keyboard?.on('keydown', this.onDown);
     this.input.keyboard?.on('keyup', this.onUp);
     this.events.once('shutdown', () => { this.shutdown(); });
@@ -51,6 +65,12 @@ export class Board extends Phaser.Scene {
   shutdown(): void {
     this.input.keyboard?.off('keydown', this.onDown);
     this.input.keyboard?.off('keyup', this.onUp);
+    this.events.off('board-line', this.onLine);
+    this.caption?.destroy();
+    this.caption = undefined;
+    this.live?.destroy();
+    this.live = undefined;
+    this.announcer = undefined;
     this.gfx?.destroy();
     this.gfx = undefined;
     this.model = undefined;
