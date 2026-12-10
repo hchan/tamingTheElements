@@ -1,5 +1,5 @@
 import {
-  ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
+  ALL_ABILITIES, ASSIST_COOLDOWN_TICKS, ASSIST_ENABLED, ASSIST_TABLE, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
 } from '@core/index';
 import { FRAME_TRACE } from './training-frame-trace.generated';
 import type { FrameData } from './training-panel-model';
@@ -83,6 +83,26 @@ const REAL_ROLL: RollRules = { enabled: ROLL_ENABLED, dashTicks: DASH_TICKS, rec
 export function rollFrameData(rules: RollRules = REAL_ROLL): FrameData | undefined {
   if (!rules.enabled) return undefined;
   return { startup: 0, active: rules.dashTicks, recovery: rules.recoveryTicks, startupKnown: true };
+}
+
+/** The assist data the assist row reads; a parameter so a test can flip it (the defaults are the real data). */
+export interface AssistRules {
+  readonly enabled: boolean;
+  readonly cooldownTicks: number;
+  readonly table: readonly { readonly hero: string; readonly stayTicks: number }[];
+}
+const REAL_ASSIST: AssistRules = { enabled: ASSIST_ENABLED, cooldownTicks: ASSIST_COOLDOWN_TICKS, table: ASSIST_TABLE };
+
+/**
+ * Assist call (FUN-DESIGN 2.31): the hero's move time inside its stay is not tabled, so startup is unknown (`startupKnown`
+ * false), active is the hero's `stayTicks` and recovery is the team cooldown. Undefined while ASSIST_ENABLED is false or
+ * for an unknown hero, so the row is hidden. Not wired into the panel yet.
+ */
+export function assistFrameData(hero: string, rules: AssistRules = REAL_ASSIST): FrameData | undefined {
+  if (!rules.enabled) return undefined;
+  const row = rules.table.find((r) => r.hero === hero);
+  if (!row) return undefined;
+  return { startup: 0, active: row.stayTicks, recovery: rules.cooldownTicks, startupKnown: false };
 }
 
 export function guardFrameData(): FrameData {

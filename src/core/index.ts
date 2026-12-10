@@ -77,3 +77,4 @@ export { RANGED } from './sim/systems/arcade/meter';
 export { SwapBlock, swapAllowed } from './sim/systems/swap';
 export * from './data/release';
 export { DASH_CANCEL_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS } from './data/arcade';
+export { ASSIST_COOLDOWN_TICKS, ASSIST_ENABLED, ASSIST_TABLE } from './data/arcade-assist';

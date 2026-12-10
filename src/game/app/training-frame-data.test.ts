@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_ABILITIES, CHARACTERS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
+  ALL_ABILITIES, ASSIST_COOLDOWN_TICKS, ASSIST_TABLE, CHARACTERS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
 } from '@core/index';
 import { FRAME_TRACE, type TraceRow } from './training-frame-trace.generated';
 import {
@@ -9,6 +9,7 @@ import {
   guardFrameData,
   superJumpFrameData,
   rollFrameData,
+  assistFrameData,
   LastCastTracker,
 } from './training-frame-data';
 
@@ -275,5 +276,20 @@ describe('Run casts', () => {
     t.poll(runView(3, { away: false, readyTick: 0, cooldownTicks: 400, activeUntil: 0 }));
     expect(t.poll(runView(3, { away: false, readyTick: 650, cooldownTicks: 400, activeUntil: 250 }))?.label).toBe('Run Towards');
     expect(t.poll(runView(3, { away: false, readyTick: 650, cooldownTicks: 400, activeUntil: 0 }))).toBeUndefined();
+  });
+});
+
+describe('assistFrameData', () => {
+  const first = ASSIST_TABLE[0];
+  if (!first) throw new Error('empty assist table');
+  const on = { enabled: true, cooldownTicks: ASSIST_COOLDOWN_TICKS, table: ASSIST_TABLE };
+  it('is hidden with the real rules (ASSIST_ENABLED is false)', () => {
+    expect(assistFrameData(first.hero)).toBeUndefined();
+  });
+  it('is a row with startup unknown, stay as active and the team cooldown as recovery when enabled', () => {
+    expect(assistFrameData(first.hero, on)).toEqual({ startup: 0, active: first.stayTicks, recovery: ASSIST_COOLDOWN_TICKS, startupKnown: false });
+  });
+  it('is undefined for an unknown hero', () => {
+    expect(assistFrameData('nobody', on)).toBeUndefined();
   });
 });
