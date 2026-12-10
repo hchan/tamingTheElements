@@ -21,7 +21,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [qa-r33-super-glow-subtle](../done/qa-r33-super-glow-subtle.md): SUPER-ready slot glow works but is subtle. The gold border on slot 9 is visible beside the dimmed Charge and Weather slots, a clear improvement.
 - [qa-r19-ko-punch-in-not-visible-in-shots](../done/qa-r19-ko-punch-in-not-visible-in-shots.md): KO camera punch-in not visible in the seek frames (r19). The r17 punch-in fix landed (ko-fx-shot passes) but the shockSeek frames at 60/200/400 show the same framing as before the KO:
 - [super-air-1](../done/super-air-1.md) (in progress): SUPER-AIR-1: super title contrast at the cut-out. QA r73 item 4: the pale Air super name faded with the band, and its dark rim faded with it, so it read about 1.1:1 over the pale Air floor.
-- [hero-special-move-presentation-art](../brainstorm/hero-special-move-presentation-art.md): Unique special (super) move presentation art per hero. Goal: for all 24 heroes (12 originals + 12 roster24) a unique special/super presentation:
+- [hero-special-move-presentation-art](../done/hero-special-move-presentation-art.md): Unique special (super) move presentation art per hero. Goal: for all 24 heroes (12 originals + 12 roster24) a unique special/super presentation:
 - [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md): Rethink the action bar: common slots plus a per-hero kit with a signature trap or minion (HIGH PRIORITY, TONS of work). Owner request (2026-11-13): "your action bars still need rethinking ...
 - [signature-slot3-fiara](../brainstorm/signature-slot3-fiara.md): Fiara slot 3: Ember Moth (minion, fire). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md): Treenoc slot 3: Gnarlroot (minion, earth). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
@@ -89,7 +89,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SC-6 Hero kits presentation
 
-- Members: [hero-special-move-presentation-art](../brainstorm/hero-special-move-presentation-art.md), [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md), [qa-r103-findings](../done/qa-r103-findings.md)
+- Members: [hero-special-move-presentation-art](../done/hero-special-move-presentation-art.md), [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md), [qa-r103-findings](../done/qa-r103-findings.md)
 - Size: M
 - Shared files: action-bar.ts, src/game/fx/signature-view.ts, asset manifest
 - Flags: needs browser/e2e, owner art review; r103 supplies the "super cut-in hides the foe" item
