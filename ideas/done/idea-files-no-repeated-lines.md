@@ -13,4 +13,4 @@ Union merges of idea files (see ideas/brainstorm/ideas-union-repeats-edited-line
 A tests/repo guard only (no merge-queue edits): flag any ideas/**/*.md that repeats a trimmed line longer than 60 chars 3+ times (table rows and fenced code ignored).
 
 ## Test
-tests/repo/idea-files-no-repeats.test.ts: pure findRepeats(text) fixture (3 copies flagged, 2 not), plus a scan of all idea files expecting no offenders.
+tests/repo/ideas-no-repeated-lines.test.ts: pure findRepeats(text) fixture (3 copies flagged, 2 not), plus a scan of all idea files expecting no offenders.
