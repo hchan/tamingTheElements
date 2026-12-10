@@ -20,6 +20,11 @@ export function frameDataFor(sprite: string, cooldownTicks: number): FrameData |
     // Measured (tools/gen/gen-frame-trace.ts): startup = ticks from the command to the first hit; recovery = the rest until ready.
     return { startup: traced.hit, active, recovery: Math.max(0, traced.ready - traced.hit - active), startupKnown: true };
   }
+  if (traced && traced.spawn < 0 && traced.hit < 0 && traced.buff >= 0) {
+    // Self-buff (no hit event): startup = ticks from the command to the buff or cooldown appearing on the caster.
+    const end = traced.ready > traced.buff ? traced.ready : cooldownTicks;
+    return { startup: traced.buff, active, recovery: Math.max(0, end - traced.buff - active), startupKnown: true };
+  }
   const startup = def.delayAfterAttackTicks ?? 0;
   return { startup, active, recovery: Math.max(0, cooldownTicks - startup - active), startupKnown: def.delayAfterAttackTicks !== undefined };
 }
