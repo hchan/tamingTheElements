@@ -25,6 +25,9 @@ export interface GemTakenView {
   readonly aria: string;
 }
 
+/** The gem element of a stage kind (1 fire, 2 water, 3 earth, 4 air), or undefined for 0 and anything else. */
+export const gemElementOfStage = (kind: number): GemElement | undefined => KIND_ELEMENT[kind];
+
 /** The view of a gemTaken event, or null for any other event or an unknown element or power. */
 export function gemTakenView(e: SimEvent): GemTakenView | null {
   if (e.kind !== SimEventKind.gemTaken) return null;

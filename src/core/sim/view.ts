@@ -6,11 +6,11 @@ import { CHARACTERS } from '../data/characters';
 import type { Element } from '../data/elements';
 import type { AbilityDef } from '../data/types';
 import { capturable } from '../rules/progression';
-import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, HazardF, MAX_ENTITIES, PATCH_MAX, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, World } from './state';
+import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, HazardF, MAX_ENTITIES, PATCH_MAX, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, WeatherA, World } from './state';
 import { arcadeE, hazardField, trapField } from './arcade-read';
 import { castDir } from './systems/arcade/aim';
 import { RANGED } from './systems/arcade/meter';
-import { isGuarding, isInvulnerable, isStunned } from './systems/arcade/stun';
+import { isGuarding, isInvulnerable, isStunned, isSuperJump } from './systems/arcade/stun';
 import { isRooted } from './systems/arcade/snag';
 import { isRunning, runsAway } from './systems/arcade/run-move';
 import { kindOf } from './systems/arcade/terrain';
@@ -26,6 +26,7 @@ import { SWAP_COOLDOWN_TICKS, swapAllowed, tagTargets, teamMembers } from './sys
 const CAPTURE_SLOT = 2;
 import type { SimWorld } from './world';
 import { cooldownTicksFor, FIRE_BLAST_ABILITY, fireBlastAlphaPm } from './arcade-numbers';
+import { ambientWeatherOf } from './systems/arcade/ambient-weather-step';
 import { isArcade, isFrozen, isSlowMoHold, now } from './clock';
 
 /** One character as the renderer sees it. The object is reused between callbacks: copy what you keep. */
@@ -107,6 +108,8 @@ export interface RenderArcade {
   runIn(id: number): number;
   /** True while character `id` is in a Run Away / Run Towards. */
   running(id: number): boolean;
+  /** True while character `id`'s latest dash (and its recovery) is a super jump (`isSuperJump`); read-out only, so the view can cue it. */
+  superJump(id: number): boolean;
   /** The team's active (controlled) character id, or -1 with none; read-out only. */
   active(team: number): number;
   /** The weather up (a `Weather` kind, 0 none) and the game ticks it has left (0 with none), FUN-DESIGN 2.14. */
@@ -207,6 +210,14 @@ export interface RenderActionBar {
   elemental: { name: string; kind: number; readyTick: number; cooldownTicks: number; activeUntil: number } | undefined;
 }
 
+/** The sim's ambient weather as the view reads it: stage element index, kind ints (0 clear), prev kind and blend 0..1000. The object is reused between calls. */
+export interface RenderAmbientWeather {
+  stage: number;
+  kind: number;
+  prev: number;
+  blend: number;
+}
+
 /** Read-only facade over a SimWorld for the renderer. Never exposes the sim arrays. */
 export interface RenderView {
   readonly tick: number;
@@ -222,11 +233,14 @@ export interface RenderView {
   forEachCharacter(visit: (c: RenderCharacter) => void): void;
   /** Arcade read-outs, or undefined in Classic. */
   arcade(): RenderArcade | undefined;
+  /** The sim's ambient weather block, or undefined while it is empty (flag `withWeather` off, Classic). Reused object. */
+  ambientWeather(): RenderAmbientWeather | undefined;
 }
 
 export function createRenderView(world: SimWorld): RenderView {
   const s = world.state;
   const scratch: RenderCharacter = { id: 0, team: 0, sprite: '', dir: 0, flags: 0, x: 0, y: 0, px: 0, py: 0, w: 0, h: 0, hp: 0, maxHp: 0, restCap: 0, element: 'void' };
+  const aw: RenderAmbientWeather = { stage: 0, kind: 0, prev: 0, blend: 1000 };
   const pScratch: RenderProjectile = { id: 0, team: 0, sprite: '', dir: 0, x: 0, y: 0, px: 0, py: 0, w: 0, h: 0, alphaPm: 1000, growPx: 0 };
   const eachBox = (kind: number, visit: (p: RenderProjectile) => void): void => {
     for (let i = 0; i < MAX_ENTITIES; i++) {
@@ -264,6 +278,7 @@ export function createRenderView(world: SimWorld): RenderView {
     dashIn: (id) => Math.max(0, (arcadeE(s, id, ArcadeE.dashReadyAt)) - now(s)),
     runIn: (id) => Math.max(0, (arcadeE(s, id, ArcadeE.runReadyAt)) - now(s)),
     running: (id) => isRunning(s, id),
+    superJump: (id) => isSuperJump(s, id),
     active: (team) => controlledId(world, team),
     chargeIn: (id) => (RANGED[s.defId[id] ?? 0] ? -1 : Math.max(0, (arcadeE(s, id, ArcadeE.chargeReadyAt)) - now(s))),
   };
@@ -361,6 +376,15 @@ export function createRenderView(world: SimWorld): RenderView {
         scratch.restCap = s.restCap[i] ?? 0;
         visit(scratch);
       }
+    },
+    ambientWeather(): RenderAmbientWeather | undefined {
+      if (s.weather.length === 0) return undefined;
+      const a = ambientWeatherOf(s);
+      aw.stage = s.weather[WeatherA.stage] ?? 0;
+      aw.kind = a.kind;
+      aw.prev = a.prev;
+      aw.blend = a.blend;
+      return aw;
     },
     arcade(): RenderArcade | undefined {
       if (!isArcade(s)) return undefined;

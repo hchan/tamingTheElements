@@ -424,10 +424,22 @@ export const SILENCE_TICKS = 60;
 export const CC_DR_RESET_TICKS = 200;
 
 /** CC kinds (`ccStarted.kind`); 0 = none. */
-export const CcKind = { none: 0, daze: 1, iced: 2, downed: 3, silenced: 4 } as const;
+/** `rooted` (5) is the dark slice: no hero applies it yet; it reuses the Snag root (`rootUntil`) and writes no status. */
+export const CcKind = { none: 0, daze: 1, iced: 2, downed: 3, silenced: 4, rooted: 5, blinded: 6, frozen: 7, gusted: 8 } as const;
 export type CcKindValue = (typeof CcKind)[keyof typeof CcKind];
 /** Diminishing-returns buckets, 2 bits each in the ward's magnitude. */
-export const CcBucket = { disorient: 0, incapacitate: 1, stun: 2, silence: 3 } as const;
+export const CcBucket = { disorient: 0, incapacitate: 1, stun: 2, silence: 3, root: 4, blind: 5, freeze: 6, gust: 7 } as const;
+/** Length of a CC root in game ticks (halved at DR level 1). */
+export const CC_ROOT_TICKS = 40;
+/** Length of a CC blind in game ticks (halved at DR level 1). A blinded fighter's single aimed shot is turned by CC_BLIND_DIR_OFFSET Dir8 steps (45 degrees each); no RNG. */
+export const CC_BLIND_TICKS = 60;
+export const CC_BLIND_DIR_OFFSET = 1;
+/** Length of a CC freeze in game ticks (halved at DR level 1). A frozen fighter cannot walk, dash or attack (a hard CC); the next landed hit breaks it and deals CC_FREEZE_BREAK_PM per mille damage (integer). Dark: no hero applies it. */
+export const CC_FREEZE_TICKS = 30;
+export const CC_FREEZE_BREAK_PM = 1500;
+/** A CC gust is a one-shot push, not a state: the victim is displaced CC_GUST_PUSH_PX px (halved at DR level 1) along the Dir8 away from the source, clamped to the arena, no damage, no status. CC_GUST_TICKS is the ticks its ward (DR) is based on. Dark: no hero applies it. */
+export const CC_GUST_TICKS = 10;
+export const CC_GUST_PUSH_PX = 120;
 /** `ccEnded.reason`. */
 export const CcEnd = { expired: 0, broken: 1, shattered: 2, thawed: 3, cleansed: 4, quickRise: 5, mashed: 6 } as const;
 /** `ccResisted.reason`. */
@@ -476,11 +488,25 @@ export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number 
   { slug: 'stinging-filament', kind: OtKind.venom },
   { slug: 'rock-pellet', kind: OtKind.bleed },
   { slug: 'static-mote', kind: OtKind.static },
+  { slug: 'steal-health', kind: OtKind.mending },
 ];
 /** Bleed rider switch (default OFF, like ROLL_ENABLED): false drops every bleed row of OT_RIDERS so goldens and balance stay put. */
 export const BLEED_ENABLED: boolean = false;
 /** Static (air shock) rider switch (default OFF, like BLEED_ENABLED): false drops every static row of OT_RIDERS (Zephra's static-mote) so goldens and balance stay put. */
 export const STATIC_ENABLED: boolean = false;
+/**
+ * Weather effects switch (default OFF; ideas/brainstorm/dynamic-weather-during-match.md, dark slice): true lets the ambient weather
+ * kind change combat. Only rule so far: during rain, every WEATHER_RAIN_BURN_TRIM_EVERY ticks a burning status loses one tick of
+ * its remaining time; during wind (gale), every WEATHER_WIND_DRIFT_EVERY ticks each projectile in flight drifts one pixel sideways
+ * (toward +x on an even match seed, -x on an odd one). Off: nothing reads the weather, so goldens and balance stay put.
+ */
+export const WEATHER_EFFECTS_ENABLED: boolean = false;
+export const WEATHER_RAIN_BURN_TRIM_EVERY = 25;
+export const WEATHER_WIND_DRIFT_EVERY = 5;
+/** Mending (HoT) rider switch (default OFF, like STATIC_ENABLED): false drops every mending row of OT_RIDERS (steal-health leaves its attacker mending on a landed hit) so goldens and balance stay put. */
+export const HOT_ENABLED: boolean = false;
+/** Tag-partner mending switch (default OFF, like HOT_ENABLED): true makes a mending rider heal the attacker's living tag partner instead, when the partner is hurt more (2v2 and 3v3). Only matters while HOT_ENABLED is on. */
+export const HOT_PARTNER_ENABLED: boolean = false;
 /** Heals (mending pulses, heal abilities, the water patch) are scaled by this per mille under venom. */
 export const OT_VENOM_HEAL_PM = 500;
 /** A DoT pulse never takes a hero below this many HP (it cannot KO). */
@@ -514,3 +540,15 @@ export const SUPER_JUMP_RECOVERY_TICKS = 24;
 export const SUPER_JUMP_COOLDOWN_TICKS = 100;
 /** Sum of DASH_CURVE_PM: the dash travels this per mille of one step vector. */
 export const DASH_CURVE_SUM_PM = 12050;
+
+/**
+ * Apocalypse (docs/FUN-DESIGN.md "Apocalypse", ideas/done/apocalypse-core-sim-dark-slice.md; default OFF like ROLL_ENABLED, so
+ * goldens and balance stay put): in the last APOCALYPSE_WINDOW_TICKS of a normal round (not sudden death) a Super command
+ * with a full meter spends it all and hits every living enemy for APOCALYPSE_DAMAGE_PM of its max life, never below 1 HP,
+ * once per team per round. All values are design estimates until balance runs.
+ */
+export const APOCALYPSE_ENABLED: boolean = false;
+export const APOCALYPSE_WINDOW_TICKS = 500;
+export const APOCALYPSE_DAMAGE_PM = 350;
+/** `pressUsed` bit (above CHORD_FLAG): the team already used its Apocalypse this round; the round reset clears `pressUsed`. */
+export const APOCALYPSE_USED_FLAG = 1 << 16;

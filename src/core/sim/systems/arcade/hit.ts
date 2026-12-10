@@ -175,7 +175,7 @@ export function applyArcadeHit(
       cornerPushback(world, attacker, victim);
     }
   }
-  if (!guard && !armoured && rdef !== undefined) displaceVictim(s, victim, knockbackDir(s, source, victim, dir), rdef, (dir + 4) & 7);
+  if (!guard && !armoured && rdef !== undefined) displaceVictim(s, victim, rdef.grab === true ? dir : knockbackDir(s, source, victim, dir), rdef, (dir + 4) & 7);
   if (!guard && !armoured) gemGustPull(s, attacker, victim); // Pulling gust (gem): after the knockback, so the pull wins
   const dealt = damageDealt(before, amount);
   const stun = defIdx === CHARGE_DEF ? CHARGE_STUN_TICKS

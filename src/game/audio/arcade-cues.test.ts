@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SimEventKind, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import {
   CUES, KIND_CUES, KO, SUPER_STARTED, MAX_VOICES, MIN_GAP_MS, NOISE, PITCH_VARY, SILENT, STINGERS, THUMP_GAIN, Voices, WEATHER_CUES,
-  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, heartbeatGap, pickCues, type CueName,
+  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, heartbeatGap, pickCues, SUPER_JUMP_GAIN, SUPER_JUMP_PITCH, type CueName,
 } from './arcade-cues';
 import { ev } from './arcade-audio-testkit';
 
@@ -16,11 +16,45 @@ function cues(e: SimEvent): [CueName, number, number][] {
 const names = Object.keys(SimEventKind) as (keyof typeof SimEventKind)[];
 const arcadeKinds = names.filter((n) => SimEventKind[n] >= 40);
 
+describe('super jump cue', () => {
+  const dashed = ev(SimEventKind.dashed, { dir: 2 });
+  const played = (jumping: (id: number) => boolean): [CueName, number, number][] => {
+    const out: [CueName, number, number][] = [];
+    pickCues(dashed, (n, p, g) => out.push([n, p, g]), () => false, jumping);
+    return out;
+  };
+  it('plays the dash whoosh lower and louder for a super jump, the plain one otherwise', () => {
+    expect(played(() => true)).toEqual([['dash', SUPER_JUMP_PITCH, SUPER_JUMP_GAIN]]);
+    expect(played(() => false)).toEqual([['dash', 1, 1]]);
+    expect(cues(dashed)).toEqual([['dash', 1, 1]]);
+    expect(SUPER_JUMP_PITCH).toBeLessThan(1);
+  });
+  it('asks about the dasher (the event source)', () => {
+    const asked: number[] = [];
+    pickCues({ ...dashed, sourceId: 5 }, () => undefined, () => false, (id) => { asked.push(id); return false; });
+    expect(asked).toEqual([5]);
+  });
+});
+
+describe('gem cues', () => {
+  it('plays a pickup per element and a fizzle on power -1, none for an unknown element', () => {
+    const gem = (element: number, power: number): CueName[] => cues(ev(SimEventKind.gemTaken, { element, power })).map(([n]) => n);
+    expect(gem(1, 0)).toEqual(['gemPickFire']);
+    expect(gem(2, 2)).toEqual(['gemPickWater']);
+    expect(gem(3, 1)).toEqual(['gemPickEarth']);
+    expect(gem(4, 0)).toEqual(['gemPickAir']);
+    expect(gem(1, -1)).toEqual(['gemFizzFire']);
+    expect(gem(4, -1)).toEqual(['gemFizzAir']);
+    expect(gem(0, 0)).toEqual([]);
+    expect(gem(5, 0)).toEqual([]);
+  });
+});
+
 describe('Arcade cue coverage', () => {
   it('gives every Arcade event kind a cue unless it is silent on purpose', () => {
     expect(arcadeKinds.length).toBeGreaterThan(15);
     for (const n of arcadeKinds) {
-      const played = cues(ev(SimEventKind[n], { strength: 1, weather: 1 })).length > 0;
+      const played = cues(ev(SimEventKind[n], { strength: 1, weather: 1, element: 1, power: 0 })).length > 0;
       expect({ kind: n, played }).toEqual({ kind: n, played: SILENT[n] === undefined });
     }
   });
