@@ -17,3 +17,4 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
 
 - **Remaining (2026-12-10):** dark sim done behind `STONE_SHELL_ENABLED = false` (see [signature-slot3-rokcore-dark](../done/signature-slot3-rokcore-dark.md)); still to do: flip the flag with SIM_VERSION bump and re-recorded goldens, AI usage rule, view painter, Help text, balance pass.
+- **Progress (2026-12-10):** the announcer now has a broken-trap line, see [announcer-trap-broken-line](../done/announcer-trap-broken-line.md).
