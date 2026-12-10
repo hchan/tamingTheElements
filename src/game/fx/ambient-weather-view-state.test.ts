@@ -82,6 +82,18 @@ describe('mounted view: sim value wins, own schedule is the fallback', () => {
     expect(ambientState(f.scene)).toMatchObject({ state: 'storm', prev: 'rain', blend: 400 });
   });
 
+  it('reads the RenderView accessor the way arena-lazy-views wires it (accessor value wins; undefined falls back)', () => {
+    let aw: { stage: number; kind: number; prev: number; blend: number } | undefined = { stage: 2, kind: 4, prev: 3, blend: 400 };
+    const v = { tick: ownTick, arcade: () => ({ stage: 2, weather: 0 }), ambientWeather: () => aw } as unknown as RenderView;
+    const f = fakeScene();
+    mountAmbientWeatherView(f.scene, v, 1, () => false, () => v.ambientWeather());
+    f.emit('postupdate');
+    expect(ambientState(f.scene)).toMatchObject({ state: 'storm', prev: 'rain', blend: 400 });
+    aw = undefined;
+    f.emit('postupdate');
+    expect(ambientState(f.scene)?.state).toBe(ambientAt('water', 1, ownTick).state);
+  });
+
   it('falls back to the view schedule when the source is absent or returns undefined (flag off)', () => {
     const own = ambientAt('water', 1, ownTick);
     for (const sim of [undefined, () => undefined]) {

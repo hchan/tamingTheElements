@@ -32,7 +32,7 @@ export function buffColor(hostile: boolean, highContrast: boolean): number {
 
 /** Hostile statuses (red chips): the debuffs and damage over time; the self buffs are friendly (green). */
 export const HOSTILE_STATUS: ReadonlySet<number> = new Set([
-  StatusId.tornado, StatusId.iceBlast, StatusId.superSlow, StatusId.dazed, StatusId.iced, StatusId.downed, StatusId.silenced,
+  StatusId.tornado, StatusId.iceBlast, StatusId.superSlow, StatusId.dazed, StatusId.iced, StatusId.downed, StatusId.silenced, StatusId.blinded,
   StatusId.burning, StatusId.venom, StatusId.bleed, StatusId.static, StatusId.wound,
 ]);
 

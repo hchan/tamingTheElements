@@ -1,4 +1,4 @@
-import { CcKind } from '../../../data/arcade';
+import { CC_BLIND_DIR_OFFSET, CcKind } from '../../../data/arcade';
 import { flagBit } from '../../../flags';
 import { isArcade } from '../../clock';
 import { STATUS_SLOTS, World as W, type SimState } from '../../state';
@@ -35,6 +35,16 @@ export function ccHeld(s: SimState, id: number): boolean {
 /** True while `id` is silenced: no hero abilities, elemental, super or weather. */
 export function isSilenced(s: SimState, id: number): boolean {
   return ccOn(s) && statusSlot(s, id, StatusId.silenced) >= 0;
+}
+
+/** True while `id` is blinded: its single aimed shot is turned (see `blindDir`). */
+export function isBlinded(s: SimState, id: number): boolean {
+  return ccOn(s) && statusSlot(s, id, StatusId.blinded) >= 0;
+}
+
+/** `dir` (a Dir8 index) as `id` fires it: turned CC_BLIND_DIR_OFFSET steps while blinded, else unchanged. Integer, no RNG. */
+export function blindDir(s: SimState, id: number, dir: number): number {
+  return isBlinded(s, id) ? (dir + CC_BLIND_DIR_OFFSET) & 7 : dir;
 }
 
 /** Diminishing-returns level (0 full, 1 half, 2 immune) of `bucket` (a CcBucket) on `id`, from its hidden ward. */
