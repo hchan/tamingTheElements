@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -38,3 +38,18 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 - OPEN slice: combo trainer drills only (needs sim-side dummy options, SIM_VERSION bump); input display, frame data and hitbox viewer shipped.
 
 - 2026-12-01 (sf-training-mode): Reset position row already existed in training-panel-model.ts; added a keyboard-shortcut reset test (onReset once, focus kept on the Reset row) in training-panel-view.dom.test.ts.
+
+## Closed 2026-12-10
+
+Every slice but one is on main (each verified by `git grep` of the path):
+
+- Dummy: src/game/app/training-dummy.ts (stand, guard, jump, counter, clip playback).
+- Input display: [training-live-input-display](../done/training-live-input-display.md).
+- Frame data: src/game/app/training-frame-data.ts, [training-frame-data-readout](../done/training-frame-data-readout.md), [training-frame-data-dash-guard](../done/training-frame-data-dash-guard.md). Accuracy of the cast-phase trace stays its own idea, [training-frame-data-accuracy](../brainstorm/training-frame-data-accuracy.md).
+- Hitbox viewer: src/game/fx/hitbox-overlay.ts, [training-hitbox-viewer](../done/training-hitbox-viewer.md).
+- Reset and infinite meter rows: src/game/app/training-panel-model.ts.
+- Combo readout: `ComboTracker` in src/game/app/training-combo.ts.
+- Clip record and playback: `ClipRecorder` in src/game/app/training-dummy.ts, tests/e2e/training-clip.spec.ts.
+- Late-session clip handover: [training-clip-handover](../done/training-clip-handover.md), [training-late-session-handover](../done/training-late-session-handover.md).
+
+Open slice, filed separately: [training-combo-trainer-drills](../brainstorm/training-combo-trainer-drills.md).
