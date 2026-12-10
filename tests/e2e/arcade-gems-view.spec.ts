@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Element gems mounted in the real Arcade arena (ideas/brainstorm/element-gems-g4.md): the gem view draws the untaken gems of
+// Element gems mounted in the real Arcade arena (ideas/done/element-gems-g4.md): the gem view draws the untaken gems of
 // the round. manual=1 holds the sim; the shot goes to .scratch/gems-view/ (or $SHOT_DIR) and is attached. Long gate (visual).
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/gems-view';
 const FRAMES = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))';

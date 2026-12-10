@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// The HUD buff chip of an active element gem (ideas/brainstorm/element-gems-g4.md): the active hero stands on an untaken gem of
+// The HUD buff chip of an active element gem (ideas/done/element-gems-g4.md): the active hero stands on an untaken gem of
 // its stage element, so the sim hands it a power-up, and the HUD shows the chip word, whole seconds and drain bar. The shot of the
 // arena goes to .scratch/gem-chip/ (or $SHOT_DIR) and is attached. manual=1 holds the sim. Long gate (visual).
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/gem-chip';

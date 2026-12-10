@@ -1,5 +1,5 @@
 /**
- * The HUD status chip of a team's active gem power-up (ideas/brainstorm/element-gems-g4.md). Reads only the sim gem block
+ * The HUD status chip of a team's active gem power-up (ideas/done/element-gems-g4.md). Reads only the sim gem block
  * (`SimState.gems`: GemT.active kind plus one, GemT.until game tick) and the stage element; no new sim events. The chip is a word
  * plus whole seconds (never colour alone) and its bar drains with `remaining`; under reduced motion the HUD already holds the
  * chip steady (`gemBuffView().steady`, no pulse), so this module only reports the state.
