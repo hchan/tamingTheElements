@@ -20,3 +20,5 @@ Source of the idea: Marvel vs Capcom 2. Cancel a dash into an attack or a roll t
 2026-12-10 (mvc-super-jump-training-data-slice): Training frame-data readout labels the super jump (superJumpFrameData in src/game/app/training-frame-data.ts), hidden while SUPER_JUMP_ENABLED is false. Remaining: go-live only (balance run, SIM_VERSION bump).
 
 2026-12-10 (super-jump-balance-measure-slice): measured with flags on: NO-GO (1v1 full roster 11 of 24 beyond 5pp, 8 outside 40-60%; 2v2 15 of 24 beyond 5pp). Remaining: retune, re-measure, then go-live. See ideas/done/super-jump-balance-measure-slice.md.
+
+2026-12-10 (coordinator): the roll-to-cross half is built DARK as `ROLL_ENABLED` (false) in src/core/data/arcade.ts and dash.ts; see [mvc-roll-cross-slice](../done/mvc-roll-cross-slice.md), [roll-ai-dark](../done/roll-ai-dark.md) and [roll-training-frame-data-row](../done/roll-training-frame-data-row.md). Balance check was NO-GO. Remaining: re-record the stale 2v2 baseline, retune roll cooldown and recovery, go-live, a roll cue.
