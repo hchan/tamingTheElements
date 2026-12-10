@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -21,7 +21,7 @@ Source of the idea: Archon II. If the strategic board is built, the AI needs a p
 
 - OPEN slice: board planner `src/core/board/board-ai.ts`, blocked by archon-board-layer design approval (2026-11-30 pool-check note; only findings merged).
 
-Moved back to brainstorm (stale sweep): scoping only, no code and no agent holds it. Blocked by [archon-board-layer](archon-board-layer.md) (design approval); nothing buildable until the board state exists.
+Moved back to brainstorm (stale sweep): scoping only, no code and no agent holds it. Blocked by [archon-board-layer](../brainstorm/archon-board-layer.md) (design approval); nothing buildable until the board state exists.
 
 ## Pool-check note (2026-11-30, ideas-hygiene-1130b)
 
@@ -32,3 +32,7 @@ The merge only added findings; the board AI itself is unbuilt and blocked by arc
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: the board AI itself (blocked by archon-board-layer; no board code exists).
+
+## Progress (2026-12-10, archon-board-ai)
+
+DONE: `src/core/board/board-ai.ts` (`chooseBoardMove(state, rng, difficulty)`) with `board-ai.test.ts`. Not exported from `src/core/index.ts` (slice C owns it); `tools/sim/board-paper.ts` still has its own greedy mover (optional follow-up). No sim change.

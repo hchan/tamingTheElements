@@ -2,7 +2,7 @@
  * Strategic board model (docs/design/archon-board.md slice A, rules FUN-DESIGN 2.30, paper rules in tools/sim/board-paper.ts).
  * Pure and deterministic: no fight sim state, no Date or Math.random; randomness only through seeded streams (see `randomDraft`).
  * The board decides WHO fights WHERE; the fight result is handed in as a boolean (`applyMove`).
- * Not exported from `src/core/index.ts` yet (slice C does that).
+ * Exported from `src/core/index.ts` (slice C).
  */
 import { seedSfc32 } from '../rng/seed';
 
