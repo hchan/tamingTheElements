@@ -15,3 +15,5 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Sim hook:** Fire Bomb with a `chase` flag and the blast radius cut from 112 to 56; 5 hp tithe.
 - **View:** reuse the Fire painter in `src/game/fx/trap-paint.ts`, then a dedicated painter with cast, idle, trigger, death and a reduced-motion static pose; one Web Audio synth cue.
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
+
+- Progress (2026-12-10 closing check): Ember Moth is built dark behind the `withSummons` flag (default OFF; `TrapKind.moth`, `MOTH_*` data, chase and burst, AI use; see [summon-moth-flag-data-slice](../done/summon-moth-flag-data-slice.md) and [summon-moth-golive-slice](../done/summon-moth-golive-slice.md)). Go-live measured NO-GO, so the flag stays off. Open: retune, flag flip with SIM_VERSION bump and golden re-record, painter, Help text.

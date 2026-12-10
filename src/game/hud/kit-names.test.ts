@@ -77,14 +77,15 @@ describe('kit names', () => {
 });
 
 describe('signatureTrapName', () => {
-  const heroes = ['pax', 'curomo', 'sindarosa', 'lavax', 'fiara'];
-  const off = { tusks: false, leech: false, maw: false, lava: false };
+  const heroes = ['pax', 'curomo', 'sindarosa', 'lavax', 'fiara', 'ishimi', 'morblass'];
+  const off = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false };
   it('real flags (all dark) name nothing', () => {
     for (const h of heroes) expect(signatureTrapName(h)).toBeUndefined();
   });
   it('an injected flag names only its owner', () => {
     const cases: [keyof typeof off, string, string][] = [
       ['tusks', 'pax', 'Grave Tusks'], ['leech', 'curomo', 'Brine Leech'], ['maw', 'sindarosa', 'Ashen Maw'], ['lava', 'lavax', 'Lava Crack'],
+      ['slime', 'ishimi', 'Bloat Slime'], ['urchin', 'morblass', 'Rime Urchin'],
     ];
     for (const [flag, owner, name] of cases) {
       const flags = { ...off, [flag]: true };
