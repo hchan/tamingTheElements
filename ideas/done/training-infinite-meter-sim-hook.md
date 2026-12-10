@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -10,3 +10,6 @@ The Training panel's "Infinite meter" toggle does nothing in the live match. Fin
 
 ## Sim-blocked
 yes (src/core)
+
+## Done
+No core change needed: `ArenaLaunch.tickCheats` (applied in Arena.advance before `step`, reusing `applyTickCheats` arcadeMeter) driven by `TrainingSession.setInfiniteMeter`. No goldens or SIM_VERSION move.
