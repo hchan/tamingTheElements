@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_ABILITIES, CHARACTERS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
+  ALL_ABILITIES, CHARACTERS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
 } from '@core/index';
 import { FRAME_TRACE, type TraceRow } from './training-frame-trace.generated';
 import {
@@ -231,5 +231,27 @@ describe('Elemental and Trap casts', () => {
     expect(t.poll(elemView(3, undefined, { readyTick: 450, cooldownTicks: 400 }))).toEqual({
       startup: TRAP_ARM_TICKS, active: 0, recovery: 400 - TRAP_ARM_TICKS, startupKnown: true, label: 'Trap', team: 0,
     });
+  });
+});
+
+describe('Run casts', () => {
+  const runView = (id: number, run: { away: boolean; readyTick: number; cooldownTicks: number; activeUntil: number }) =>
+    asView({
+      actionBar: () => ({ abilities: [], run }),
+      arcade: () => ({ active: () => id, dashIn: () => 0, guarding: () => false, superJump: () => false }),
+    });
+  it('reports a Run Away start with the run as active', () => {
+    const t = new LastCastTracker();
+    expect(t.poll(runView(3, { away: true, readyTick: 0, cooldownTicks: 400, activeUntil: 0 }))).toBeUndefined();
+    expect(t.poll(runView(3, { away: true, readyTick: 650, cooldownTicks: 400, activeUntil: 250 }))).toEqual({
+      startup: 0, active: RUN_TICKS, recovery: 400, startupKnown: false, label: 'Run Away', team: 0,
+    });
+    expect(t.poll(runView(3, { away: true, readyTick: 650, cooldownTicks: 400, activeUntil: 250 }))).toBeUndefined();
+  });
+  it('labels a melee hero run as Run Towards and ignores the run ending', () => {
+    const t = new LastCastTracker();
+    t.poll(runView(3, { away: false, readyTick: 0, cooldownTicks: 400, activeUntil: 0 }));
+    expect(t.poll(runView(3, { away: false, readyTick: 650, cooldownTicks: 400, activeUntil: 250 }))?.label).toBe('Run Towards');
+    expect(t.poll(runView(3, { away: false, readyTick: 650, cooldownTicks: 400, activeUntil: 0 }))).toBeUndefined();
   });
 });
