@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEAD_PER_MIN, compareLevels, foeDistance, formatCompare, splitDelta, parseUsageRows, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, report, type SlotUsage, type UsageRow } from '../../tools/sim/ability-usage';
+import { DEAD_PER_MIN, compareLevels, foeDistance, formatCompare, splitDelta, parseUsageRows, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, raceLevels, report, type SlotUsage, type UsageRow } from '../../tools/sim/ability-usage';
 import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { RACES } from '../../tools/sim/run-match';
 
@@ -152,5 +152,18 @@ describe('ability usage --seed, --ai-level, --ruleset', () => {
     [{ ruleset: 'clasic' }, /--ruleset/],
   ])('rejects %j naming the flag', (values, re) => {
     expect(() => parseUsageArgs(values)).toThrow(re);
+  });
+});
+
+describe('per-side AI level', () => {
+  it('gives each race the level of the side it plays', () => {
+    expect(raceLevels(true, 5, 3)).toEqual({ a: 5, b: 3 });
+    expect(raceLevels(false, 5, 3)).toEqual({ a: 3, b: 5 });
+  });
+
+  it('parses --level-a, --level-b and --track, and keeps the --ai-level default', () => {
+    expect(parseUsageArgs({ 'level-a': '5', 'level-b': '3', track: 'a' })).toEqual({ seed: 1, aiLevel: 5, ruleset: 'arcade', levelB: 3, track: 'a' });
+    expect(parseUsageArgs({})).toEqual({ seed: 1, aiLevel: 3, ruleset: 'arcade' });
+    expect(() => parseUsageArgs({ 'level-b': '9' })).toThrow('--level-b');
   });
 });

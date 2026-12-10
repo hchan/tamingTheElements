@@ -27,8 +27,9 @@ import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
 import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
 import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
-import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, precheckReason, readPrecheck, writePrecheck } from './nightly-precheck';
+import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, precheckReason, readPrecheckChecked, writePrecheck } from './nightly-precheck';
 import { decidePrecheckRetry, readRetryState, readRetryStateChecked, writeRetryState } from './nightly-precheck-retry';
+import { bumpResubmitCount, decideResubmit, isJobLost, pcProbeUp, readResubmitCount } from './nightly-resubmit';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { restAlarmLine, restDeps } from './nightly-rest';
@@ -56,6 +57,8 @@ export interface Deps {
   alarm?: AlarmWriter;
   /** OS-minus-Node local clock shift in minutes (`osOffsetMin`); the retry quiet hours read local hours. Absent in fakes: 0. */
   localOffsetMin?: () => number;
+  /** PC probe override (nightly-resubmit.ts `pcProbeUp`); absent: `pnpm pc:probe` through `run`. */
+  pcProbeUp?: () => boolean;
 }
 
 export const WT_REL = join('.scratch', 'nightly-wt');
@@ -159,8 +162,9 @@ export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
     const moved = now !== '' && now !== sha && d.run('git', ['checkout', '--detach', '--force', now], wt, d.env).code === 0;
     if (moved) sha = now;
     if (!moved || precheck(d, wt, sha) === 'fail') {
-      const saved = readPrecheck(d.statusDir);
-      const reason = precheckReason(sha, saved?.sha === sha ? (saved.failing ?? []) : []);
+      const saved = readPrecheckChecked(d.statusDir);
+      const base = precheckReason(sha, saved && !('kind' in saved) && saved.sha === sha ? (saved.failing ?? []) : []);
+      const reason = saved && 'kind' in saved ? `${base} (precheck result unreadable: ${saved.file}: ${saved.why})` : base;
       d.alarm?.(notRunAlarm(d.now(), reason));
       return fail(sha, null, reason);
     }
@@ -187,6 +191,13 @@ export function submitRetry(d: Deps, tier?: NightlyTier): number {
 
 function submitRetryOn(d: Deps, tier?: NightlyTier): number {
   const prev = readStatus(d.statusDir);
+  // A lost PC job (exit 93) is resubmitted once when the PC is back (nightly-resubmit.ts); probe only for a lost job.
+  if (isJobLost(prev)) {
+    const rs = decideResubmit({ status: prev, probeUp: pcProbeUp(d), priorResubmits: readResubmitCount(d.statusDir, prev), now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0 });
+    d.out(`nightly: ${rs.reason}\n`);
+    if (rs.resubmit && prev) { bumpResubmitCount(d.statusDir, prev); return submit(d, tierOf(prev)); }
+    return 0;
+  }
   const read = readRetryStateChecked(d.statusDir);
   // An unreadable file counts as one retry used (fewer retries is the safe direction), never a silent reset of the cap.
   const st = read.corrupt && prev ? { failedSha: prev.sha, count: 1, lastStartMs: undefined as number | undefined } : read.state;
@@ -405,7 +416,9 @@ export function status(d: Deps): number {
   const touchedSince = st && SHA_RE.test(st.sha) ? makeTouchedSince((args) => { const r = d.run('git', args, d.repo, d.env); if (r.code !== 0) throw new Error(r.stderr); return r.stdout; }, st.sha) : undefined;
   d.out(`${verdictLineOf(d)}\n`);
   for (const l of morningReport({ status: st, fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime(), touchedSince })) d.out(`${l}\n`);
-  const pre = readPrecheck(d.statusDir);
+  const checked = readPrecheckChecked(d.statusDir);
+  if (checked && 'kind' in checked) d.out(`precheck: unreadable ${checked.file}: ${checked.why}\n`);
+  const pre = checked && 'kind' in checked ? undefined : checked;
   for (const l of describePrecheck(pre)) d.out(`${l}\n`);
   if (pre && !pre.pass && SHA_RE.test(pre.sha)) {
     const r = d.run('git', ['rev-list', '--count', `${pre.sha}..main`], d.repo, d.env);
