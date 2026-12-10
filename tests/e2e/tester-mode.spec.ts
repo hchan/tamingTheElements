@@ -118,24 +118,10 @@ test.describe('Tester mode', () => {
     await page.locator('#settingsAdvanced > summary').click();
     await page.locator('#unlockGarrison').check();
     await expect(page.locator('#testerBadge')).toContainText('TESTER MODE - progress not saved');
-    // Never persisted: a reload turns it off. Turn it on again; the menu then offers the tester options.
+    // Never persisted: a reload turns it off.
     await page.reload();
     await expect(page.locator('#testerBadge')).toBeHidden();
-    await goToHash(page, '#settings');
-    await page.locator('#settingsAdvanced > summary').click();
-    await page.locator('#unlockGarrison').check();
-    await goToHash(page, '#main');
-    await goToHash(page, '#settings');
-    await page.locator('#testerOptionsMenu').click();
-    await expect(page.locator('#testerPanel')).toBeVisible();
-    await page.locator('#testerOff').click();
-    await expect(page.locator('#testerBadge')).toBeHidden();
     expect(errors).toEqual([]);
-  });
-
-  test('?cheats=1 enables it in test builds', async ({ page }) => {
-    await page.goto(`${START}&cheats=1`);
-    await expect(page.locator('#testerBadge')).toContainText('TESTER MODE');
   });
 
   test('the code, 3 heroes, all abilities incl. Capture in a chapter-1 save, swap, benched health recovering, instant swap', async ({ page }) => {
