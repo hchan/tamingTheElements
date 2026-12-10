@@ -5,6 +5,7 @@ import { SimEventKind, type EventSink } from '../events';
 import { EntityFlag, EntityKind, MAX_ENTITIES, TEAM_COUNT } from '../state';
 import type { SimWorld } from '../world';
 import { isArcade } from '../clock';
+import { gemSpeedPm } from './arcade/gem-power';
 import { stepKnockback } from './arcade/knockback';
 import { endCharge } from './arcade/charge-move';
 import { canAct, chargeTick, dashTick, inTrapRecovery, trapSlowPm } from './arcade/stun';
@@ -126,7 +127,9 @@ function arcadeMove(world: SimWorld, id: number, team: number, cmd: Command, sin
   // Exact when no Puddle slows `id`; Gale (FUN-DESIGN 2.24) multiplies in after.
   const tpm = (terrainSpeedPm(s, id) * trapSlowPm(s, id)) / 1000;
   const gale = elementalSpeedPm(s, id);
-  const pm0 = gale === 1000 ? tpm : (tpm * gale) / 1000;
+  const tw = gemSpeedPm(s, id);
+  const pm00 = gale === 1000 ? tpm : (tpm * gale) / 1000;
+  const pm0 = tw === 1000 ? pm00 : (pm00 * tw) / 1000;
   const rpm: number = !running ? 1000 : runsAway(s, id) ? RUN_AWAY_SPEED_PM : RUN_TOWARDS_SPEED_PM;
   const pm = rpm === 1000 ? pm0 : (pm0 * rpm) / 1000;
   const speed = pm === 1000 ? (s.speed[id] ?? 0) : ((s.speed[id] ?? 0) * pm) / 1000;

@@ -12,6 +12,7 @@ import {
 } from '../../state';
 import type { SimWorld } from '../../world';
 import { controlledId } from '../movement';
+import { stepGemEarthAir } from './gem-earth-air';
 import { endGemBuff, growGiant } from './gem-effects';
 import { kindOf, stageOf } from './terrain';
 
@@ -119,6 +120,7 @@ export function stepGems(world: SimWorld, sink: EventSink): void {
     if (until !== 0 && g >= until) endGemBuff(s, team);
   }
   if (!inFight(s)) return;
+  stepGemEarthAir(world, sink);
   if ((s.gems[GEM_WORLD_BASE + GemW.placed] ?? 0) === 0) place(world);
   const stage = stageOf(s);
   if (stage < 1 || stage > 4) return;
