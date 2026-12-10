@@ -2,7 +2,7 @@ import { BEATS, TRAP_DESCRIPTIONS, TRAP_NAMES, WEATHER_ELEMENTS } from '@core/in
 import { WEATHER_PM } from '@core/lazy-index';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
-import { commonAbilities, damageFactor, elementalAbilities, multText, trapVariants, weatherCards, wheelArrows } from './guide-data';
+import { GEM_GUIDE_INTRO, gemCards, commonAbilities, damageFactor, elementalAbilities, enabledSignatureHeroes, multText, signatureTrapVariants, trapVariants, weatherCards, wheelArrows } from './guide-data';
 import { COMMON_EFFECT, elementalEffect } from '../../game/platform/ability-text';
 import { ICON_NAMES } from './guide-icons';
 
@@ -82,5 +82,65 @@ describe('guide text is shared with the action-bar tooltips', () => {
   it('every card effect is the shared ability-text line', () => {
     for (const c of commonAbilities(DEFAULT_BINDINGS)) expect(c.effect).toBe(COMMON_EFFECT[c.id as keyof typeof COMMON_EFFECT]);
     for (const c of elementalAbilities(DEFAULT_BINDINGS)) expect(c.effect).toBe(elementalEffect(c.element));
+  });
+});
+
+describe('guide gem text (element gems G5)', () => {
+  it('has a card per gem element with three power-ups and a clean rule line', () => {
+    const cards = gemCards();
+    expect(cards.map((c) => c.element).sort()).toEqual(['air', 'earth', 'fire', 'water']);
+    for (const c of cards) expect(c.powers).toHaveLength(3);
+    expect(GEM_GUIDE_INTRO).toContain('12');
+    expect(GEM_GUIDE_INTRO).not.toMatch(/Arcade|ruleset|Capture|Classic/);
+  });
+});
+
+describe('signatureTrapVariants', () => {
+  const ALL = ['pax', 'curomo', 'sindarosa', 'lavax', 'ishimi', 'morblass', 'echo', 'rokcore', 'cyclonius', 'fiara', 'treenoc'];
+
+  it('is empty with nothing enabled, and the Trap card is unchanged', () => {
+    expect(signatureTrapVariants([])).toEqual([]);
+    const trap = commonAbilities(DEFAULT_BINDINGS).find((c) => c.id === 'trap');
+    expect(trap?.variants).toEqual(trapVariants());
+  });
+
+  it('yields one named variant per enabled hero, in order, ignoring unknown ids and repeats', () => {
+    const v = signatureTrapVariants(['rokcore', 'nobody', 'pax', 'rokcore']);
+    expect(v.map((x) => x.heroId)).toEqual(['rokcore', 'pax']);
+    expect(v.map((x) => x.name)).toEqual(['Stone Shell', 'Grave Tusks']);
+  });
+
+  it('has a non-empty name and effect for every landed dark trap, with no banned words', () => {
+    const v = signatureTrapVariants(ALL);
+    expect(v).toHaveLength(ALL.length);
+    expect(new Set(v.map((x) => x.name)).size).toBe(ALL.length);
+    for (const x of v) {
+      expect(x.name, x.heroId).not.toBe('');
+      expect(x.effect, x.heroId).not.toBe('');
+      expect(`${x.name} ${x.effect}`).not.toMatch(/Arcade|ruleset|Capture|Classic/);
+    }
+  });
+});
+
+describe('Trap card signature rows', () => {
+  const off = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false };
+  const trapOf = (flags?: typeof off) => commonAbilities(DEFAULT_BINDINGS, flags).find((c) => c.id === 'trap');
+
+  it('all flags off gives no heroes', () => {
+    expect(enabledSignatureHeroes(off)).toEqual([]);
+  });
+
+  it('tusks and slime on give their owners', () => {
+    expect(enabledSignatureHeroes({ ...off, tusks: true, slime: true })).toEqual(['pax', 'ishimi']);
+  });
+
+  it('shows a Grave Tusks row when tusks is on', () => {
+    const v = trapOf({ ...off, tusks: true })?.variants ?? [];
+    expect(v.some((x) => x.heroId === 'pax' && x.name === 'Grave Tusks')).toBe(true);
+  });
+
+  it('with the real flags the Trap card lists exactly the four element traps', () => {
+    expect(trapOf()?.variants).toEqual(trapVariants());
+    expect(trapOf()?.variants).toHaveLength(4);
   });
 });

@@ -53,7 +53,7 @@ export function loadWaitMs(cmd: readonly string[], cwd: string, env: Env): numbe
 }
 
 /** Mac load1 below this allows one extra slot when TTE_CPU_SLOTS is not set. */
-const CPU_ADAPTIVE_LOAD1 = 20;
+export const CPU_ADAPTIVE_LOAD1 = 20;
 
 /** Slot count from TTE_CPU_SLOTS: unset -> 2 (3 when load1 < 20), 0 -> 0 (passthrough), garbage -> 2. An explicit env value always wins. */
 export function slotCount(env: Env, load1?: number): number {

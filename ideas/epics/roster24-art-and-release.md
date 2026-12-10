@@ -24,7 +24,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 
 Added so every brainstorm idea sits in an epic. Members stay in their own folder; cross-listed ideas also appear in another epic.
 
-- [roster24-redo-candidates](../brainstorm/roster24-redo-candidates.md): Roster-24 redo: concept candidates, round GPU-1 (2026-11-17)
+- [roster24-redo-candidates](../done/roster24-redo-candidates.md): Roster-24 redo: concept candidates, round GPU-1 (2026-11-17)
 
 ## Bundles (2026-11-17)
 
@@ -34,7 +34,7 @@ Both bundles are OWNER-GATED. Gate G0 (contact-sheet review of the redo candidat
 
 ### R2-1 Art redo and contact-sheet review
 
-- Members: [roster24-art-redo](../done/roster24-art-redo.md), [roster24-redo-candidates](../brainstorm/roster24-redo-candidates.md), [roster-24-heroes](../done/roster-24-heroes.md)
+- Members: [roster24-art-redo](../done/roster24-art-redo.md), [roster24-redo-candidates](../done/roster24-redo-candidates.md), [roster-24-heroes](../done/roster-24-heroes.md)
 - Size: XL
 - Shared files: asset manifest, roster24 art, tools/assets/*
 - Flags: OWNER-GATED (G0 pending), PC-offloadable, owner sees a sheet first

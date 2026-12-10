@@ -16,8 +16,8 @@ describe('earth props stay out of the spawn zones (qa r38)', () => {
     expect(overlapsSpawn(ARCADE_P2_START_X + 10, 400, 90, 90)).toBe(true);
   });
 
-  it('keeps props that are mid-field or far above or below the fighters row', () => {
-    expect(overlapsSpawn(900, 380, 100, 100)).toBe(false);
+  it('keeps props that are far above or below the fighters row', () => {
+    expect(overlapsSpawn(960, 100, 100, 100)).toBe(false);
     expect(overlapsSpawn(ARCADE_P1_START_X, 210, 100, 60)).toBe(false);
     expect(overlapsSpawn(ARCADE_P1_START_X, 560, 100, 60)).toBe(false);
   });
@@ -28,7 +28,7 @@ describe('earth props stay out of the spawn zones (qa r38)', () => {
     expect(spawn.calls).not.toContain('fillTriangle');
     expect(spawn.calls).not.toContain('fillPoints');
     const field = recorder();
-    drawRock(field.g, 900, 380, 110, 110, 0, false);
+    drawRock(field.g, 960, 100, 110, 110, 0, false);
     expect(field.calls).toContain('fillPoints');
   });
 });

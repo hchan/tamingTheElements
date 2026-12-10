@@ -10,8 +10,9 @@ import { chipBar, chipRect, slimPortrait } from './slim-hud';
 import type { HudFlags } from './hud-ctx';
 import type { HudBarPainter } from './hud-bar-painter';
 import { layoutMarkerGlyphs } from './bench-marker-shapes';
-import { BENCH_LABEL_PX, benchMarkers, markerLabelSlot, type BenchSupportEvent, type SupportMarker } from './bench-support-markers';
-import { toBenchSupportEvents, type RawBenchSupport } from './bench-support-events';
+import { BENCH_LABEL_PX, markerLabelSlot, type SupportMarker } from './bench-support-markers';
+import type { RawBenchSupport } from './bench-support-events';
+import { BenchSupportFeed } from './bench-support-feed';
 import { HUD_TEXT } from './hud-depths';
 import { PORTRAIT, PORTRAIT_Y, benchPortraitRect, fitPortrait, portraitX } from './hud-math';
 
@@ -46,25 +47,38 @@ export class HudPortraits {
     private readonly back: () => Phaser.GameObjects.Graphics | undefined,
   ) {}
 
-  /** Support markers per bench slot of each team (set by the scene from `benchMarkers`; empty until the sim emits support events). */
+  /** Support markers per bench slot of each team (rebuilt each frame from the support feed). */
   readonly benchMarkers: SupportMarker[][][] = [[[], [], [], []], [[], [], [], []]];
 
-  private supportEvents: BenchSupportEvent[] = [];
+  private feed = new BenchSupportFeed();
   /** Pooled number texts, one per marker row of each bench slot (key `team.slot.row`). */
   private readonly labels = new Map<string, Phaser.GameObjects.Text>();
 
-  /** Replaces the support events the chips show (the `__TTE__.benchSupport` test hook; the sim emits none yet). */
+  /** Reads the Arena's feed (sim bench support events) instead of the private one. */
+  useFeed(feed: BenchSupportFeed): void {
+    this.feed = feed;
+  }
+
+  /** Replaces the support events the chips show (the `__TTE__.benchSupport` test hook). */
   setSupportEvents(raw: readonly RawBenchSupport[]): void {
-    this.supportEvents = toBenchSupportEvents(raw);
+    this.feed.clear();
+    this.feed = new BenchSupportFeed();
+    this.feed.push(raw);
   }
 
   /** Once per frame before drawing: rebuilds `benchMarkers` for `tick` and hides last frame's numbers. */
   refreshMarkers(tick: number): void {
     for (const t of this.labels.values()) t.setVisible(false);
+    const grid = this.feed.markers(tick, this.flags.reduceMotion);
     for (const team of TEAMS) for (let slot = 0; slot < 4; slot++) {
       const row = this.benchMarkers[team];
-      if (row) row[slot] = this.supportEvents.length ? benchMarkers(this.supportEvents, team, slot, tick, this.flags.reduceMotion) : [];
+      if (row) row[slot] = grid[team]?.[slot] ?? [];
     }
+  }
+
+  /** Visible number labels keyed `team.slot.row` (test probe: which bench chip shows which number). */
+  labelEntries(): Record<string, string> {
+    return Object.fromEntries([...this.labels].filter(([, t]) => t.visible).map(([k, t]) => [k, t.text]));
   }
 
   /** The text of the visible number labels (test probe). */
@@ -81,7 +95,8 @@ export class HudPortraits {
     this.images = [];
     for (const t of this.labels.values()) t.destroy();
     this.labels.clear();
-    this.supportEvents = [];
+    this.feed.clear();
+    this.feed = new BenchSupportFeed();
   }
 
   /** A side with no active hero: its portrait and bench pictures go. */

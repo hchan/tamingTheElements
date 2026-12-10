@@ -4,7 +4,7 @@ import { GEMS_ON, GEM_BUFF_TICKS, GEM_POWERUPS, buffRemaining, canPickGem, pickK
 
 describe('gem power-ups', () => {
   it('lands dark with three unique power-ups per non-void element', () => {
-    expect(GEMS_ON).toBe(false);
+    expect(GEMS_ON).toBe(true);
     const ids = new Set<string>();
     for (const e of ELEMENTS) {
       const list = GEM_POWERUPS[e];

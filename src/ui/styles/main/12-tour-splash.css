@@ -45,7 +45,8 @@
   font-style: italic;
   color: #ffe14d;
 }
-#tourSplash .vsStageName {
+#tourSplash .vsStageName,
+#tourSplash .vsStageSub {
   margin: 0 0 8px;
   text-align: center;
   font-size: 1.1em;
@@ -64,3 +65,38 @@
   }
 }
 
+/* Boss card (heading, stage name, subtitle, two fighters with benches, skip hint) must fit a 1280x720 frame: a taller card is centred and
+   clips its heading above the viewport (idea boss-splash-final-stage-heading-missing). Teammates sit in a wrapped row, faces shrink with height. */
+#tourSplash .vsBench {
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#tourSplash .vsBench li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.7em;
+}
+#tourSplash .vsBenchLabel,
+#tourSplash .vsFighter .vsName {
+  margin-block: 0;
+}
+@media (max-height: 800px) {
+  #tourSplash .vsFighter .heroFace {
+    width: clamp(72px, 15vh, 120px);
+    height: clamp(72px, 15vh, 120px);
+  }
+  #tourSplash .vsName {
+    font-size: 1.15em;
+  }
+  #tourSplash .heading,
+  #tourSplash .vsStageName,
+  #tourSplash .vsStageSub {
+    margin-block: 0 4px;
+  }
+}

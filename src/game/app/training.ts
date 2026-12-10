@@ -9,6 +9,7 @@ import { createReplayStore, type ReplayStore } from '../platform/storage/replay-
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { createClipController } from './training-clip';
 import { ComboTracker } from './training-combo';
+import { cycleDrill, DrillTracker } from './training-drills';
 import { LastCastTracker } from './training-frame-data';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
@@ -24,7 +25,7 @@ import '../../ui/styles/training-layout.css';
  * The `#training` route (Help > Training), its own chunk: the practice options panel plus a read-only display of the keys
  * you are holding, so you can check what the game reads from your keyboard. A live match against a TrainingDummy runs above
  * the panel (Phaser loads lazily, and only where WebGL exists); nothing is saved or recorded. The panel's dummy mode and
- * Reset reach that match; "Infinite meter" needs a sim hook and is not wired yet.
+ * Reset reach that match; "Infinite meter" refills team 0's hyper meter each tick through the launch's tickCheats.
  */
 export interface TrainingPage {
   readonly root: HTMLElement;
@@ -85,6 +86,7 @@ type SceneHook = NonNullable<ArenaLaunch['arcadeView']>;
 
 /** View-only: the panel's Hitboxes toggle, and the frame data of the last moves cast (polled per frame). */
 function attachViewProbes(
+  drills: DrillTracker,
   arena: Parameters<SceneHook>[0],
   view: Parameters<SceneHook>[1],
   alpha: Parameters<SceneHook>[2],
@@ -94,6 +96,7 @@ function attachViewProbes(
   const casts = new LastCastTracker();
   const foeCasts = new LastCastTracker(1);
   const combos = new ComboTracker();
+  let lastHits = 0;
   void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
     if (!isDisposed()) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
   }, () => undefined); // optional decoration: carry on without the overlay if its chunk fails
@@ -104,7 +107,11 @@ function attachViewProbes(
     const foeFd = foeCasts.poll(view);
     if (foeFd) panel.setFrameData(foeFd, 1);
     const combo = combos.poll(view);
-    if (combo) panel.setCombo(combo);
+    if (combo) {
+      panel.setCombo(combo);
+      panel.setDrill(drills.record(combo, combo.hits >= lastHits ? lastHits : 0));
+      lastHits = combo.hits;
+    }
   };
   const stop = (): void => {
     arena.events.off('update', onUpdate).off('shutdown', stop).off('destroy', stop);
@@ -139,10 +146,12 @@ export function createTrainingPage(
     // The picked replay's ghost; an empty list gives a standing dummy (pickGhostAgent).
     session?.setGhost(list.length > 0 && side !== 'off' ? () => pickGhostAgent(list, id, side) : undefined);
   };
+  const drills = new DrillTracker();
   const panel = trainingPanel({
     initial: DEFAULT_TRAINING_PANEL,
     onChange: (s) => {
       session?.setMode(clips.mode(s.dummyMode));
+      session?.setInfiniteMeter(s.infiniteMeter);
       if (s.ghost !== ghost || s.ghostReplayId !== ghostId) {
         ghost = s.ghost;
         ghostId = s.ghostReplayId;
@@ -151,6 +160,13 @@ export function createTrainingPage(
       history.setVisible(s.showInputs);
     },
     onClipRequest: (req) => { clips.request(req); },
+    onDrillCycle: () => {
+      const next = cycleDrill(drills.progress().drill);
+      drills.select(next);
+      panel.setDrill(drills.progress());
+      session?.setForceHitStun(next?.forceHitStun === true);
+      if (next) panel.dispatch({ type: 'setDummyMode', mode: next.dummy });
+    },
     onReset: () => { session?.reset(); },
   });
   const arena = el('div', 'trainingArena');
@@ -174,10 +190,7 @@ export function createTrainingPage(
   };
   const down = (e: KeyboardEvent): void => { held.add(e.code); show(); };
   const up = (e: KeyboardEvent): void => { held.delete(e.code); show(); };
-  const clear = (): void => {
-    held.clear();
-    show();
-  };
+  const clear = (): void => { held.clear(); show(); };
   doc.addEventListener('keydown', down);
   doc.addEventListener('keyup', up);
   window.addEventListener('blur', clear);
@@ -199,11 +212,12 @@ export function createTrainingPage(
     void import('./training-setup').then(({ trainingSession }) => {
       if (disposed) return;
       session = trainingSession(match.run, seed, undefined, (arena, view, alpha) => {
-        attachViewProbes(arena, view, alpha, panel, () => disposed);
+        attachViewProbes(drills, arena, view, alpha, panel, () => disposed);
       });
       // Hand over what the panel chose while the session was loading.
       clips.flush();
       session.setMode(clips.mode(panel.state().dummyMode));
+      session.setInfiniteMeter(panel.state().infiniteMeter);
       if (ghost !== 'off') applyGhost();
       session.start();
     }, (err: unknown) => {

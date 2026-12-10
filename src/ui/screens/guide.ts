@@ -1,3 +1,4 @@
+import { GEM_GUIDE_LIVE } from '../../game/platform/gem-guide-info';
 import { getBindings } from '../../game/platform/input/bindings';
 import { cap } from '../../game/platform/text';
 import { el, svgEl } from '../dom';
@@ -8,6 +9,8 @@ import {
   WHEEL_ORDER,
   commonAbilities,
   elementalAbilities,
+  GEM_GUIDE_INTRO,
+  gemCards,
   multText,
   weatherCards,
   wheelArrows,
@@ -84,7 +87,8 @@ function card(c: AbilityCard, extraClass: string): HTMLElement {
     const ul = el('ul', 'guideVariants');
     for (const v of c.variants) {
       const row = el('li', 'guideVariant');
-      row.dataset.element = v.element;
+      if (v.element !== undefined) row.dataset.element = v.element;
+      if (v.heroId !== undefined) row.dataset.hero = v.heroId;
       row.append(el('strong', 'guideVariantName', v.name), document.createTextNode(`: ${v.effect}`));
       ul.append(row);
     }
@@ -163,6 +167,20 @@ function weatherSection(): HTMLElement {
   return s;
 }
 
+/** Gems and their power-ups, one card per element (slice G5). Shown only once gems are live (`GEMS_ON`). */
+function gemSection(): HTMLElement {
+  const s = section('guideGemsHeading', 'Gems', GEM_GUIDE_INTRO);
+  const list = el('ul', 'guideCards guideGemCards');
+  for (const g of gemCards()) {
+    const li = el('li', `guideCard guideGem el-${g.element}`);
+    li.append(el('h3', 'guideCardName', `${ELEMENT_MARKS[g.element] ?? ''} ${cap(g.element)}`));
+    for (const p of g.powers) li.append(el('p', 'guideEffect', `${p.name}: ${p.blurb}`));
+    list.append(li);
+  }
+  s.append(list);
+  return s;
+}
+
 /** The guide page body. Mounted by the lazy shell in `guide-lazy.ts`. */
 export function guideContent(): Screen {
   let node: HTMLElement | null = null;
@@ -171,6 +189,7 @@ export function guideContent(): Screen {
       node = el('div', 'menuPage guidePage');
       node.append(el('h1', 'heading', 'Guide'));
       node.append(wheelSection(), abilitySection(), weatherSection());
+      if (GEM_GUIDE_LIVE) node.append(gemSection());
       const back = el('a', 'menuLink guideBack', 'Back');
       back.setAttribute('href', '#help');
       node.append(back);

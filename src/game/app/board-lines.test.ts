@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { BOARD_ROSTER, type BoardBand } from '../../core';
+import { boardLine, type BoardLineEvent } from './board-lines';
+
+const BANDS: readonly BoardBand[] = ['fire', 'water', 'air', 'earth', 'void'];
+const BANNED = /classic|arcade|ruleset|capture/i;
+
+function allEvents(): BoardLineEvent[] {
+  const out: BoardLineEvent[] = [{ kind: 'pass' }, { kind: 'nexus-hold', turns: 1 }, { kind: 'nexus-hold', turns: 2 }];
+  for (const winner of [0, 1] as const) {
+    for (const endedBy of ['wipe', 'nexus', 'cap'] as const) out.push({ kind: 'win', endedBy, winner });
+  }
+  for (const band of BANDS) {
+    out.push({ kind: 'cursor', band });
+    for (const h of BOARD_ROSTER) {
+      out.push({ kind: 'cursor', band, hero: h.id, health: h.maxHealth });
+      out.push({ kind: 'step', hero: h.id, band });
+      out.push({ kind: 'contest', attacker: h.id, defender: 'pax', band });
+    }
+  }
+  for (const h of BOARD_ROSTER) {
+    for (const targets of [0, 1, 5]) out.push({ kind: 'selected', hero: h.id, targets });
+  }
+  return out;
+}
+
+describe('boardLine', () => {
+  it('gives the expected line per event kind', () => {
+    expect(boardLine({ kind: 'cursor', band: 'water', hero: 'kindrel', health: 85 })).toBe('Water square, Kindrel, 85 health.');
+    expect(boardLine({ kind: 'cursor', band: 'void' })).toBe('The Nexus, empty.');
+    expect(boardLine({ kind: 'selected', hero: 'fiara', targets: 3 })).toBe('Fiara selected, 3 targets.');
+    expect(boardLine({ kind: 'step', hero: 'zephra', band: 'air' })).toBe('Zephra moves to air square.');
+    expect(boardLine({ kind: 'contest', attacker: 'kindrel', defender: 'curomo', band: 'water' })).toBe('Kindrel attacks Curomo on water square.');
+    expect(boardLine({ kind: 'pass' })).toBe('Turn passed.');
+    expect(boardLine({ kind: 'nexus-hold', turns: 2 })).toBe('Nexus held for 2 turns of 3.');
+    expect(boardLine({ kind: 'win', endedBy: 'wipe', winner: 0 })).toBe('Player one wins by wiping out the other team.');
+    expect(boardLine({ kind: 'win', endedBy: 'nexus', winner: 1 })).toBe('Player two wins by holding the Nexus.');
+    expect(boardLine({ kind: 'win', endedBy: 'cap', winner: 0 })).toBe('Player one wins at the round limit.');
+  });
+
+  it('ends every line with a period', () => {
+    for (const e of allEvents()) expect(boardLine(e), JSON.stringify(e)).toMatch(/\.$/);
+  });
+
+  it('never shows a banned word', () => {
+    for (const e of allEvents()) expect(boardLine(e), JSON.stringify(e)).not.toMatch(BANNED);
+  });
+
+  it('gives the same line for the same event', () => {
+    for (const e of allEvents()) expect(boardLine({ ...e })).toBe(boardLine(e));
+  });
+});

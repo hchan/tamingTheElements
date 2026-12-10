@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { attackAbilityOf } from '../../agents/scripted-ai';
+import { ALL_ABILITIES } from '../../data/abilities-all';
 import { characterId } from '../../data/ids';
+import type { AbilityDef } from '../../data/types';
 import { DEFAULT_SIM_FLAGS } from '../../flags';
 import { Cmd, type Command } from '../commands';
 import { createMatch, type MatchSetup } from '../match';
@@ -33,6 +36,29 @@ describe('grab (wyrm-coil)', () => {
     run(w, 60, Cmd.primary);
     expect(w.state.hp[1] ?? 0).toBeLessThan(hp);
     expect((w.state.x[1] ?? 0) - 520).toBeGreaterThan(40);
+  });
+
+  it('has no dead zone: every centre gap lands the same grab and throws straight east', () => {
+    const lossAt = (gap: number): { loss: number; dx: number; dy: number } => {
+      const w = duel('ouroth', 'pax', 300, 300 + gap);
+      const hp = w.state.hp[1] ?? 0;
+      run(w, 60, Cmd.primary);
+      return { loss: hp - (w.state.hp[1] ?? 0), dx: (w.state.x[1] ?? 0) - (300 + gap), dy: Math.abs((w.state.y[1] ?? 0) - 300) };
+    };
+    const ref = lossAt(220);
+    expect(ref.loss).toBeGreaterThan(0);
+    for (const gap of [70, 120, 150, 220]) {
+      const r = lossAt(gap);
+      expect(r.loss, "gap " + String(gap)).toBe(ref.loss);
+      expect(r.dx, "gap " + String(gap)).toBeGreaterThanOrEqual(100);
+      expect(r.dy, "gap " + String(gap)).toBeLessThanOrEqual(10);
+    }
+  });
+
+  it('keeps the AI reach of Wyrm Coil directional', () => {
+    const def = ALL_ABILITIES.find((d) => d.id === 'wyrm-coil');
+    expect(def).toBeDefined();
+    expect(attackAbilityOf(def as AbilityDef).reach).toBe('directional');
   });
 
   it('still lands through a held Guard', () => {

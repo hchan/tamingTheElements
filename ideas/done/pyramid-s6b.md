@@ -7,7 +7,7 @@ added: 2026-12-01
 
 ## Problem
 
-Slice 6b of [test-pyramid-shift-e2e-down](../brainstorm/test-pyramid-shift-e2e-down.md): e2e specs n-z that assert DOM text only.
+Slice 6b of [test-pyramid-shift-e2e-down](test-pyramid-shift-e2e-down.md): e2e specs n-z that assert DOM text only.
 
 ## Proposed fix
 

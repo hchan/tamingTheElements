@@ -38,7 +38,7 @@ describe('training page', () => {
 
   it('mounts the panel and a live input display, and unmounts cleanly', () => {
     mountTraining(document.body);
-    expect(document.querySelectorAll(`#${TRAINING_PANEL_ID} button`)).toHaveLength(7);
+    expect(document.querySelectorAll(`#${TRAINING_PANEL_ID} button`)).toHaveLength(8);
     const out = document.getElementById('trainingInputKeys') as HTMLElement;
     expect(out.textContent).toBe('·');
     key('keydown', 'ArrowRight');
@@ -113,7 +113,7 @@ describe('training page when the hitbox overlay chunk fails to load', () => {
     vi.doMock('./training-setup', () => ({
       trainingSession: (_run: unknown, _seed: number, _o: unknown, onScene: (a: unknown, v: unknown, al: unknown) => void) => {
         onScene({ events }, {}, 1);
-        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, reset: () => undefined, start: () => undefined };
+        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, reset: () => undefined, start: () => undefined };
       },
     }));
     vi.doMock('../fx/hitbox-overlay', () => { throw new Error('chunk gone'); });

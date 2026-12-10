@@ -176,14 +176,12 @@ describe('Arcade balance baseline (WP-arcade-numbers; compared nightly, report o
     expect(arcade.matches).toBe((RELEASED_RACES.length * (RELEASED_RACES.length - 1) * ARCADE_PARAMS.seeds) / 2);
   });
 
-  // SIM 126 (hero push-apart): the re-recorded baselines are outside the band; it.fails until the retune lands (ideas/brainstorm/arcade-retune-after-push-apart.md), then switch back to it.
-  it.fails('recorded baselines stay inside the band', () => {
+  it('recorded baselines stay inside the band', () => {
     expectInsideBand('arcade-baseline', arcade, BAND_1V1);
     expectCross('arcade-baseline', arcade);
   });
 
-  // SIM 126 (hero push-apart): the re-recorded baselines are outside the band; it.fails until the retune lands (ideas/brainstorm/arcade-retune-after-push-apart.md), then switch back to it.
-  it.fails('the full-roster baseline (arcade-full-baseline.json, never checked before) stays inside the band too', () => {
+  it('the full-roster baseline (arcade-full-baseline.json, never checked before) stays inside the band too', () => {
     const full = JSON.parse(readFileSync(ARCADE_FULL_BASELINE_PATH, 'utf8')) as BalanceReport;
     expect(full.params).toEqual({ ...ARCADE_PARAMS, roster: 'full' });
     expectInsideBand('arcade-full-baseline', full, BAND_1V1);
@@ -206,8 +204,8 @@ describe('Arcade 2v2 balance baseline (WP-arcade-2v2-tune; compared nightly, rep
     expect(tag.matches).toBe((RELEASED_RACES.length * (RELEASED_RACES.length - 1) * ARCADE_2V2_PARAMS.seeds) / 2);
   });
 
-  // SIM 126 (hero push-apart): the re-recorded baselines are outside the band; it.fails until the retune lands (ideas/brainstorm/arcade-retune-after-push-apart.md), then switch back to it.
-  it.fails('recorded baselines stay inside the band (2v2)', () => {
+  // SIM 126 (hero push-apart) put abyssor 2v2 outside the band (65.2); SIM 128 (Umbrel trap cap) moved it to 64.1, inside 35-65 by seed noise, so the it.fails became a plain it. ideas/brainstorm/arcade-2v2-life-refit-after-stun-v124.md still owes a real refit.
+  it('recorded baselines stay inside the band (2v2)', () => {
     expectInsideBand('arcade-2v2-baseline', tag, BAND_2V2);
   });
 });

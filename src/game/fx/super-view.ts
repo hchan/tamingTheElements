@@ -23,7 +23,7 @@ export { NAME_SAFE_W, bigTitleBox, fitTitlePx, nameHalfWidth, portraitCx, portra
 export { superBandSlot } from './super-slot';
 
 import { DIM_DEPTH, SPAN, createParts, describeFighters, collectFighters, placeParts, liftCrossed, styleBand, casterAnchor, nameRect, showBand, type FighterBox } from './super-view-parts';
-export { DIM_DEPTH, SUPER_TOP_DEPTH, nameStrokePx, superName } from './super-view-parts';
+export { DIM_DEPTH, SUPER_TOP_DEPTH, bandFill, nameStrokePx, superName } from './super-view-parts';
 
 /** The element burst: over the dim, under the lifted caster. */
 const BURST_DEPTH = DIM_DEPTH + 0.5;

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetSplashIndexCache } from '../../game/platform/splash-art';
 import { CHARACTERS, RACE_SUPERS, getCharacter } from '@core/menu-index';
 import type { CharacterId } from '@core/menu-index';
 import { ELEMENT_ORDER, heroProfile, heroStyle, heroesPerElement } from './hero-info';
@@ -196,5 +197,31 @@ describe('hero panel builders', () => {
       expect(box.querySelector('.heroAbilityMark')).not.toBeNull();
       expect(box.getAttribute('aria-hidden')).toBe('true');
     });
+  });
+});
+
+describe('heroPanel backdrop', () => {
+  const flush = async (): Promise<void> => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+  afterEach(() => { vi.unstubAllGlobals(); resetSplashIndexCache(); });
+  it('sets data-splash=hero and --splash-bg after a pick', async () => {
+    resetSplashIndexCache();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ hero: { fire: 'img/splash/hero-fire.webp', water: 'img/splash/hero-water.webp' } }) })));
+    const first = RACES[0];
+    if (!first) throw new Error('no races');
+    const id = RACES.find((r) => getCharacter(r).element === 'fire') ?? first;
+    const panel = heroPanel();
+    panel.show(id);
+    await flush();
+    expect(panel.node.dataset['splash']).toBe('hero');
+    expect(panel.node.style.getPropertyValue('--splash-bg')).toContain('hero-fire.webp');
+  });
+  it('falls back to the arena art (never throws) when the index fetch fails', async () => {
+    resetSplashIndexCache();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
+    const panel = heroPanel();
+    panel.show(RACES[0] ?? (() => { throw new Error('no races'); })());
+    await flush();
+    expect(panel.node.dataset['splash']).toBe('hero');
+    expect(panel.node.style.getPropertyValue('--splash-bg')).toContain('arena-art/arena-');
   });
 });

@@ -1,7 +1,9 @@
 import { type Command, NO_COMMAND } from '../sim/commands';
-import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, HazardF, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, World, type SimState } from '../sim/state';
+import { GEMS_PER_ROUND, GEM_KINDS } from '../data/gems';
+import { gemTeamIdx } from '../sim/systems/arcade/gem-power';
+import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, GemF, GEM_STRIDE, GemT, HazardF, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, World, type SimState } from '../sim/state';
 import type { SimWorld } from '../sim/world';
-import { ARCADE_SNAG_SLOT, CC_RIDERS, CcKind, ELEMENTAL_COOLDOWN_TICKS, SNAG_FIRE_ABILITIES } from '../data/arcade';
+import { CHIME_OWNER, TrapKind, APOCALYPSE_ENABLED, APOCALYPSE_USED_FLAG, APOCALYPSE_WINDOW_TICKS, ARCADE_SNAG_SLOT, RoundPhase, CC_RIDERS, CcKind, ELEMENTAL_COOLDOWN_TICKS, FREEZE_RIDER_ENABLED, SNAG_FIRE_ABILITIES } from '../data/arcade';
 import { CHARACTERS } from '../data/characters';
 import { drawnExtraOfSlug } from '../data/size';
 import { isArcade, now, roundPhase } from '../sim/clock';
@@ -65,6 +67,8 @@ export interface ArcadeView {
   readonly meter: number;
   readonly oppMeter: number;
   readonly selfStun: number;
+  /** Game ticks left of this side's block-stun (counter-swap-ai-dark); absent reads as 0. */
+  readonly selfBlockStun?: number;
   readonly oppStun: number;
   readonly freeze: number;
   /** Live combo hits of this side (on the opponent) and of the opponent (on this side). */
@@ -76,6 +80,8 @@ export interface ArcadeView {
   readonly superId: number;
   /** Sum of both fighters' drawn overhang allowances in px (`CHARACTER_DRAWN_EXTRA_PX`; Hard AI wall hold); absent reads as 0. */
   readonly wallExtra?: number;
+  /** Game ticks left in the round while this side may call the Apocalypse (flag on, fight, window, unused, not sudden death; meter not checked); absent otherwise. */
+  readonly apocalypseLeft?: number;
   /** Round phase (a `RoundPhase`, FUN-DESIGN 2.10): only `fight` (1) lets anyone act. */
   readonly phase: number;
   /**
@@ -113,6 +119,14 @@ export interface ArcadeView {
   readonly tagIn: number;
   readonly partnerPm: number;
   readonly partner2Pm: number;
+  /**
+   * Bench heal (support slice B; absent in a hand-built view, which means the agent never casts it): game ticks until the
+   * team's shared support pool is ready (0: now), or -1 when the heal would be refused (no living bench partner, or the
+   * partner is already at its `restCap`).
+   */
+  readonly benchHealIn?: number;
+  /** Slug of this side's active hero ('' with none); the AI's bench-heal skip list reads it. */
+  readonly selfHero?: string;
   /**
    * The rocks (FUN-DESIGN 2.15) this side cannot cross: the earth patches when the stage is earth and this side's
    * fighter is not of the earth element, else none. Fresh plain rectangles.
@@ -167,6 +181,17 @@ export interface ArcadeView {
   readonly foeMending?: boolean;
   /** The live stage hazard (systems/arcade/hazard.ts: its warning shading and its strike are on screen), or undefined. */
   readonly hazard: HazardView | undefined;
+  /**
+   * Element gems the AI may walk to (slice G5; absent unless the gem block exists, so a gems-off input is unchanged): the centres
+   * of the untaken gems when this side's hero is of the stage element and its team has a power kind left to take, else none.
+   */
+  readonly gems?: readonly GemView[];
+}
+
+/** One walkable gem as `ArcadeView.gems` lists it: its centre. */
+export interface GemView {
+  readonly x: number;
+  readonly y: number;
 }
 
 /**
@@ -204,6 +229,11 @@ export interface TrapView {
   readonly own: boolean;
   readonly armIn: number;
   readonly left: number;
+  /**
+   * Set only for a Resonance Chime waiting on its second ring (an Echo-owned Gust with armAt < 0; a Dust Devil is also a Gust with armAt < 0
+   * but its owner is not Echo): game ticks until ring 2. Absent on every other trap, so a flag-off view is unchanged.
+   */
+  readonly ringIn?: number;
 }
 
 /** One rock as `ArcadeView.rocks` lists it; plain numbers. */
@@ -247,7 +277,7 @@ function ccOf(s: SimState, f: FighterView | undefined, g: number): CcView {
 }
 
 /** The CcKind each ability slug's hit rider applies. */
-const RIDER_KIND = new Map<string, number>(CC_RIDERS.map((r) => [r.slug, r.kind]));
+const RIDER_KIND = new Map<string, number>(CC_RIDERS.filter((r) => r.kind !== CcKind.frozen || FREEZE_RIDER_ENABLED).map((r) => [r.slug, r.kind]));
 
 function slotKinds(s: SimState, self: FighterView | undefined): readonly [number, number] {
   const abil = self === undefined ? undefined : CHARACTERS[s.defId[self.id] ?? 0]?.abilities;
@@ -286,6 +316,22 @@ function partnersPm(s: SimState, members: readonly number[], self: FighterView |
   return { partnerPm: order[0] ?? -1, partner2Pm: order[1] ?? -1 };
 }
 
+function benchHealIn(s: SimState, side: number, members: readonly number[], self: FighterView | undefined, g: number): number {
+  const partner = self === undefined ? undefined : members.find((m) => m !== self.id);
+  if (partner === undefined || (s.hp[partner] ?? 0) >= Math.min(s.restCap[partner] ?? 0, s.maxHp[partner] ?? 0)) return -1;
+  return Math.max(0, (s.arcade[ARCADE_TEAM_BASE + side * ARCADE_T + ArcadeT.supportReadyAt] ?? 0) - g);
+}
+
+/** `{apocalypseLeft}` while the Apocalypse window is open for `side` (see ArcadeView), else nothing (so the flag-off view is unchanged). */
+function apocalypseLeftOf(s: SimState, side: number): { apocalypseLeft?: number } {
+  if (!APOCALYPSE_ENABLED) return {};
+  const w = (f: number): number => s.arcade[ARCADE_WORLD_BASE + f] ?? 0;
+  const left = w(ArcadeW.roundTimer);
+  const used = (s.arcade[ARCADE_TEAM_BASE + side * ARCADE_T + ArcadeT.pressUsed] ?? 0) & APOCALYPSE_USED_FLAG;
+  if (roundPhase(s) !== RoundPhase.fight || w(ArcadeW.sudden) !== 0 || left <= 0 || left > APOCALYPSE_WINDOW_TICKS || used !== 0) return {};
+  return { apocalypseLeft: left };
+}
+
 function arcadeViewOf(
   s: SimState,
   side: number,
@@ -313,6 +359,7 @@ function arcadeViewOf(
     meter: team(side, ArcadeT.meter),
     oppMeter: team(1 - side, ArcadeT.meter),
     selfStun: left(self, ArcadeE.stunUntil),
+    selfBlockStun: left(self, ArcadeE.blockUntil),
     oppStun: left(opp, ArcadeE.stunUntil),
     freeze: Math.max(
       0,
@@ -324,6 +371,7 @@ function arcadeViewOf(
     superId: self === undefined ? 0 : superSpecOf(s, self.id).id,
     ...wallExtraOf(s, self, opp),
     phase: roundPhase(s),
+    ...apocalypseLeftOf(s, side),
     prevCmd: team(side, ArcadeT.prevCmd),
     primaryAge: pressAge(s, side, Press.primary),
     secondaryAge: pressAge(s, side, Press.secondary),
@@ -337,6 +385,8 @@ function arcadeViewOf(
     weatherCharge: team(side, ArcadeT.weatherCharge),
     tagIn: Math.max(0, (s.teams[side * TEAM_STRIDE + TeamField.swapCooldownUntil] ?? 0) - g),
     ...partnersPm(s, members, self),
+    benchHealIn: benchHealIn(s, side, members, self, g),
+    selfHero: self === undefined ? '' : CHARACTERS[s.defId[self.id] ?? 0]?.id ?? '',
     rocks: stageOf(s) === 3 && self !== undefined && kindOf(s, self.id) !== 3 ? patchRects(s) : [],
     snagSlot: self === undefined ? -1 : (ARCADE_SNAG_SLOT[CHARACTERS[s.defId[self.id] ?? 0]?.id ?? ''] ?? -1),
     oppGuarding: opp !== undefined && isGuarding(s, opp.id),
@@ -353,6 +403,7 @@ function arcadeViewOf(
     selfSlowed: self !== undefined && (left(self, ArcadeE.trapSlowUntil) > 0 || hasSlow(s.status, self.id)),
     oppSuperActive: team(1 - side, ArcadeT.superState) !== 0,
     hazard: hazardOf(s, g),
+    ...(s.gems.length > 0 && { gems: gemsOf(s, side, self) }),
     ...(ccOn(s) && {
       selfCc: ccOf(s, self, g),
       foeCc: ccOf(s, opp, g),
@@ -366,6 +417,17 @@ function arcadeViewOf(
       foeMending: opp !== undefined && statusSlot(s, opp.id, StatusId.mending) >= 0,
     }),
   };
+}
+
+/** Untaken gems this side's hero can use: it is of the stage element and the team's used-kinds mask is not full. */
+function gemsOf(s: SimState, side: number, self: FighterView | undefined): GemView[] {
+  const out: GemView[] = [];
+  if (self === undefined || stageOf(s) !== kindOf(s, self.id)) return out;
+  if (((s.gems[gemTeamIdx(s.team[self.id] ?? side, GemT.used)] ?? 0) & ((1 << GEM_KINDS) - 1)) === (1 << GEM_KINDS) - 1) return out;
+  for (let i = 0; i < GEMS_PER_ROUND; i++) {
+    if ((s.gems[i * GEM_STRIDE + GemF.taken] ?? 0) === 0) out.push({ x: s.gems[i * GEM_STRIDE + GemF.x] ?? 0, y: s.gems[i * GEM_STRIDE + GemF.y] ?? 0 });
+  }
+  return out;
 }
 
 /** The live hazard of the world block at game tick `g`, or undefined when none is live. */
@@ -391,13 +453,16 @@ function trapsOf(s: SimState, side: number, g: number): TrapView[] {
   for (let slot = 0; slot < TRAP_WORLD_MAX; slot++) {
     const kind = trapField(s, slot, TrapF.kind);
     if (kind === 0) continue;
+    const armAt = trapField(s, slot, TrapF.armAt);
+    const ring = kind === TrapKind.gust && armAt < 0 && CHARACTERS[s.defId[trapField(s, slot, TrapF.owner)] ?? 0]?.id === CHIME_OWNER;
     out.push({
       kind,
       x: trapField(s, slot, TrapF.x),
       y: trapField(s, slot, TrapF.y),
       own: trapField(s, slot, TrapF.team) === side,
-      armIn: Math.max(0, trapField(s, slot, TrapF.armAt) - g),
+      armIn: Math.max(0, armAt - g),
       left: Math.max(0, trapField(s, slot, TrapF.endAt) - g),
+      ...(ring && { ringIn: Math.max(0, trapField(s, slot, TrapF.endAt) - g) }),
     });
   }
   return out;

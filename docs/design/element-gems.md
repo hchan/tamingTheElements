@@ -1,6 +1,6 @@
 # Element gems and power-ups (design, G0)
 
-Status: design settled 2026-11-28 (owner pre-approved design and balance). Source note: `ideas/done/element-gems-design.md`; the original owner idea is `ideas/brainstorm/element-gems-powerups.md`. Builders G1 to G5 implement this and do not re-decide. Numbers marked "estimate" are first values to tune with `balance:compare`; they are not measurements.
+Status: design settled 2026-11-28 (owner pre-approved design and balance). Source note: `ideas/done/element-gems-design.md`; the original owner idea is `ideas/done/element-gems-powerups.md`. Builders G1 to G5 implement this and do not re-decide. Numbers marked "estimate" are first values to tune with `balance:compare`; they are not measurements.
 
 Arcade ruleset only, behind a data flag `GEMS_ON` (default false). With the flag false, goldens change only by the `SIM_VERSION` bump. Player-facing words: never "Arcade", "ruleset" or "Capture".
 

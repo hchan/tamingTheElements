@@ -9,9 +9,9 @@ import { TAU } from './tau';
  */
 
 /** Name per `TrapKind` (index 0 unused). */
-export const TRAP_WORDS: readonly string[] = ['', 'Fire Bomb', 'Puddle', 'Spike', 'Gust'];
-/** Element colour per `TrapKind` (index 0 unused): fire, water, earth, air (the terrain patch colours). */
-export const TRAP_COLORS: readonly number[] = [0xffffff, 0xff7a1a, 0x3aa0ff, 0xc89650, 0xbfe8f5];
+export const TRAP_WORDS: readonly string[] = ['', 'Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Ember Moth'];
+/** Element colour per `TrapKind` (index 0 unused): fire, water, earth, air (the terrain patch colours), then the Ember Moth (a lighter fire). */
+export const TRAP_COLORS: readonly number[] = [0xffffff, 0xff7a1a, 0x3aa0ff, 0xc89650, 0xbfe8f5, 0xff9a3a];
 /** The last ticks of a trap's life in which it blinks (motion only). */
 export const TRAP_BLINK_TICKS = 40;
 /** The marker's outer (trigger-range) square side: the box inflated by TRAP_TRIGGER_PX on every side. */

@@ -8,6 +8,8 @@ import {
   newEmptyState,
   type SaveV2,
 } from '@core/menu-index';
+import { screenBackdrop } from './screen-backdrop';
+import '../styles/screen-backdrop.css';
 import { onlineGuestControls } from './settings-online';
 import { gameSpeedControls } from './settings-speed';
 import { settingsRankRow, settingsTitleRow } from './settings-title';
@@ -303,6 +305,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
       offTab = installTabWrap(() => node);
       // One heading node for the whole screen: the router focuses it, so replacing it later would drop focus to the body.
       const heading = el('h1', 'heading', 'Settings');
+      screenBackdrop(heading, 'settings');
       page.append(heading, el('p', undefined, 'Loading...'));
       const showLoadError = (detail: string): void => {
         const msg = el('div', 'settingsStatus', `Could not load your save. ${detail}`);

@@ -1,28 +1,41 @@
 import { ALL_ABILITIES } from '../../../data/abilities-all';
-import { HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
+import { weatherEffectRow } from '../../../data/ambient-effects';
+import { BLEED_ENABLED, HOT_ENABLED, HOT_PARTNER_ENABLED, STATIC_ENABLED, WEATHER_EFFECTS_ENABLED, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
 import { flagBit } from '../../../flags';
 import { inFight, isArcade, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
-import { EntityFlag, MAX_ENTITIES, STATUS_SLOTS, World as W, type SimState } from '../../state';
+import { EntityFlag, EntityKind, MAX_ENTITIES, STATUS_SLOTS, World as W, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
+import { ambientWeatherOf } from './ambient-weather-step';
 import { removeStatus, StatusField, StatusId, statusBase, statusSlot } from '../status';
 
 /**
- * Over-time statuses (flag withOverTime, Arcade only; ideas/brainstorm/hot-dot-abilities.md): burning 18 and venom 19 are
+ * Over-time statuses (flag withOverTime, Arcade only; ideas/brainstorm/hot-dot-abilities.md): burning 18, venom 19, bleed 21 and static 22 (riders off unless BLEED_ENABLED / STATIC_ENABLED) are
  * damage over time, mending 20 heals over time. All state lives in the existing status slots: source = applier, start = phase
  * anchor (kept on refresh), expire = end tick, mag = stacks. Every export returns first when the flag is off.
  */
 const OT_BIT = flagBit('withOverTime');
 
 /** Over-time kind (OtKind) -> status id. */
-const KIND_STATUS = [StatusId.burning, StatusId.venom, StatusId.mending] as const;
+const KIND_STATUS = [StatusId.burning, StatusId.venom, StatusId.mending, StatusId.bleed, StatusId.static] as const;
 
-/** OT_RIDERS per ability def index, resolved once: [defIdx, kind] pairs. */
-const RIDER_TABLE: readonly (readonly [number, number])[] = OT_RIDERS.map((r) => {
-  const def = ALL_ABILITIES.findIndex((d) => d.id === r.slug);
-  if (def < 0) throw new Error(`OT_RIDERS: unknown ability ${r.slug}`);
-  return [def, r.kind] as const;
-});
+/** OT_RIDERS as [defIdx, kind] pairs; bleed rows only when `bleedOn` (BLEED_ENABLED), static rows only when `staticOn` (STATIC_ENABLED), mending rows only when `hotOn` (HOT_ENABLED); all default off. */
+export function riderTable(bleedOn: boolean, staticOn = false, hotOn = false): readonly (readonly [number, number])[] {
+  return OT_RIDERS.filter((r) => (bleedOn || r.kind !== OtKind.bleed) && (staticOn || r.kind !== OtKind.static) && (hotOn || r.kind !== OtKind.mending)).map((r) => {
+    const def = ALL_ABILITIES.findIndex((d) => d.id === r.slug);
+    if (def < 0) throw new Error(`OT_RIDERS: unknown ability ${r.slug}`);
+    return [def, r.kind] as const;
+  });
+}
+
+/**
+ * Partner-mend scale per mille (hot-partner-mending-wispera-retune): a mending pulse on a hero other than its source (the tag
+ * partner picked by `mendTarget`) heals this share of the amount; a self mend stays full. Only reachable with HOT_PARTNER_ENABLED.
+ */
+export const PARTNER_MEND_PM = 500;
+
+/** Resolved once. */
+const RIDER_TABLE = riderTable(BLEED_ENABLED, STATIC_ENABLED, HOT_ENABLED);
 
 /** True when the match runs Arcade with `withOverTime` set. Reads the hashed world flag bits, never a module variable. */
 export function otOn(s: SimState): boolean {
@@ -71,10 +84,30 @@ export function applyOt(world: SimWorld, _sink: EventSink, source: number, victi
   return false;
 }
 
-/** Applies the over-time riders of the hit's ability (a landed, unguarded, non-super hit). */
-export function otRiders(world: SimWorld, sink: EventSink, attacker: number, victim: number, defIdx: number): void {
+/**
+ * Who a mending rider heals: the attacker, or with `partnerOn` (HOT_PARTNER_ENABLED) the living tag partner with the largest HP
+ * deficit when that deficit is greater than the attacker's (the first in roster order on a tie). Integer math only.
+ */
+export function mendTarget(world: SimWorld, attacker: number, partnerOn: boolean): number {
+  if (!partnerOn) return attacker;
+  const s = world.state;
+  const gap = (id: number): number => (s.maxHp[id] ?? 0) - (s.hp[id] ?? 0);
+  let best = attacker;
+  // Living teammates in roster order (as swap.ts tagTargets; not imported, swap -> match would close a cycle through hit.ts).
+  for (let m = 0; m < MAX_ENTITIES; m++) {
+    if (m === attacker || s.kind[m] !== EntityKind.character || s.team[m] !== s.team[attacker] || !isLive(s, m)) continue;
+    if (gap(m) > gap(best)) best = m;
+  }
+  return best;
+}
+
+/** Applies the over-time riders of the hit's ability (a landed, unguarded, non-super hit). A heal kind (mending) lands on the attacker (or its hurt tag partner when `partnerOn`), a debuff on the victim. `table` is the data-injection seam for tests (default: the resolved flag-gated table). */
+export function otRiders(world: SimWorld, sink: EventSink, attacker: number, victim: number, defIdx: number, table: readonly (readonly [number, number])[] = RIDER_TABLE, partnerOn: boolean = HOT_PARTNER_ENABLED): void {
   if (!otOn(world.state)) return;
-  for (const [def, kind] of RIDER_TABLE) if (def === defIdx) applyOt(world, sink, attacker, victim, kind);
+  for (const [def, kind] of table) {
+    if (def !== defIdx) continue;
+    applyOt(world, sink, attacker, OT_SPECS[kind]?.heal === true ? mendTarget(world, attacker, partnerOn) : victim, kind);
+  }
 }
 
 /**
@@ -82,25 +115,32 @@ export function otRiders(world: SimWorld, sink: EventSink, attacker: number, vic
  * period (the last pulse lands on the expiry tick, before `status` clears it). Pulses are not hits: no hit-stop, stun, combo,
  * meter or knockback. A DoT never takes a hero below OT_DOT_FLOOR_HP and emits `damage` plus `otPulse`; a HoT emits `otPulse`.
  */
-export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink): void {
+export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink, weatherEffects: boolean = WEATHER_EFFECTS_ENABLED, partnerMendPm: number = HOT_PARTNER_ENABLED ? PARTNER_MEND_PM : 1000): void {
   const s = world.state;
   if (!otOn(s) || !inFight(s)) return;
   const g = now(s);
+  // Weather effect (dark, WEATHER_EFFECTS_ENABLED): in rain, burning loses one tick of time every WEATHER_RAIN_BURN_TRIM_EVERY ticks.
+  const trimEvery = weatherEffects ? weatherEffectRow(ambientWeatherOf(s).kind).burnTrimEvery : 0;
+  const rainTrim = trimEvery > 0 && g % trimEvery === 0;
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (!isLive(s, id)) continue;
     for (let slot = 0; slot < STATUS_SLOTS; slot++) {
       const b = statusBase(id, slot);
       const sid = s.status[b + StatusField.id] ?? 0;
-      if (sid < StatusId.burning || sid > StatusId.mending) continue;
+      if (sid < StatusId.burning || sid > StatusId.static) continue;
       const spec = OT_SPECS[sid - StatusId.burning];
       if (spec === undefined) continue;
+      if (rainTrim && sid === StatusId.burning) s.status[b + StatusField.expire] = (s.status[b + StatusField.expire] ?? 0) - 1;
       const age = g - (s.status[b + StatusField.start] ?? 0);
       if (age <= 0 || age % spec.periodTicks !== 0) continue;
       const source = s.status[b + StatusField.source] ?? 0;
       const amount = spec.amount * (s.status[b + StatusField.mag] ?? 1);
       const hp = s.hp[id] ?? 0;
       if (spec.heal) {
-        const healed = Math.min(Math.trunc((amount * healFactorPm(s, id)) / 1000), (s.maxHp[id] ?? 0) - hp);
+        // A benched hero's pulses stop at its restCap (like the rest heal and the bench heal), the active hero's at maxHp.
+        const cap = ((s.flags[id] ?? 0) & EntityFlag.benched) !== 0 ? Math.min(s.restCap[id] ?? 0, s.maxHp[id] ?? 0) : (s.maxHp[id] ?? 0);
+        const partnerPm = source !== id ? partnerMendPm : 1000;
+        const healed = Math.min(Math.trunc((amount * healFactorPm(s, id) * partnerPm) / 1_000_000), cap - hp);
         if (healed <= 0) continue;
         s.hp[id] = hp + healed;
         sink.emit(id, SimEventKind.otPulse, { id, status: sid, amount: healed, source, heal: 1 });
@@ -115,9 +155,9 @@ export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink)
   }
 }
 
-const CLEANSABLE = [StatusId.burning, StatusId.venom] as const;
+const CLEANSABLE = [StatusId.burning, StatusId.venom, StatusId.bleed, StatusId.static] as const;
 
-/** Cleanse: removes burning and venom from `id` (each counts 1), emitting `otEnded {reason: cleansed}`. Returns the number removed. */
+/** Cleanse: removes burning, venom, bleed and static from `id` (each counts 1), emitting `otEnded {reason: cleansed}`. Returns the number removed. */
 export function cleanseOt(world: SimWorld, sink: EventSink, id: number): number {
   const s = world.state;
   if (!otOn(s)) return 0;

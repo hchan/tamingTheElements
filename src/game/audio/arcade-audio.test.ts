@@ -31,7 +31,7 @@ describe('Classic sound map', () => {
       perfectDodge: null, clash: null, meterLevel: null, superStarted: { id: 'whoosh', bus: 'sfx', duck: true },
       superEnded: null, tagIn: null, roundStarted: null, fight: null, ko: null, timeOver: null, roundEnded: null, recovered: null,
       weatherChanged: null, weatherEnded: null, terrainChanged: null, terrainSwap: null, patchEntered: null, patchLeft: null,
-      patchHeal: null, projectileBlocked: null, chargeStarted: null, chargeEnded: null, snag: null, trapPlaced: null, trapArmed: null, trapTriggered: null,
+      patchHeal: null, projectileBlocked: null, blastBlocked: null, gemTaken: null, apocalypse: null, projectileDiverted: null, chargeStarted: null, chargeEnded: null, snag: null, trapPlaced: null, trapArmed: null, trapTriggered: null,
       elementalCast: null, elementalEnded: null, cleanse: null, hazardWarn: null, hazardStrike: null, hazardHit: null, ccStarted: null, ccEnded: null, ccResisted: null, otPulse: null, otEnded: null, runStarted: null, runEnded: null,
     });
     expect(cueFor({ ...ev(SimEventKind.matchEnded), winner: 1 })?.id).toBe('death');
@@ -47,7 +47,7 @@ describe('Classic sound map', () => {
       return n;
     };
     const a = new AudioManager({ ctx: plain.ctx, buffers: new Map(SOUNDS.map((s) => [s, s])) });
-    a.unlock();
+    void a.unlock();
     a.consume(ARCADE_MATCH);
     const layered = setup();
     layered.audio.consume(ARCADE_MATCH);
