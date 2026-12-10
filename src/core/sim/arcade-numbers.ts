@@ -266,3 +266,10 @@ export const TERRAIN_SIDE_STEPS = 5;
 export const TERRAIN_GAP = 80;
 export const TERRAIN_TRIES = 64;
 export const TERRAIN_DRAWS = 8;
+/**
+ * Siren stand-still (slice B of archon-special-piece-behaviours), built DARK: while STILL_CAST_ENABLED is false nothing
+ * changes. When on, the caster of an ability with `stillCastTicks` (data field; Fire Blast first) cannot walk or start
+ * a Dash for that many game ticks from the cast. STILL_CAST_TICKS is an estimate (not measured), 25 ticks = 0.5 s.
+ */
+export const STILL_CAST_ENABLED = false;
+export { STILL_CAST_TICKS } from '../data/abilities-a';
