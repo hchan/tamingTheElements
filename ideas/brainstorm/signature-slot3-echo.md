@@ -18,3 +18,4 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 
 - 2026-12-10 progress: dark slice built (RESONANCE_CHIME_ENABLED=false, stage 2 via armAt -1, TRAP_CHIME_DEF, tests in trap-chime.test.ts); see [done twin](../done/signature-slot3-echo-dark.md). Remaining: view painter and ripple cue, AI usage rule, Help text, balance, enable with SIM_VERSION bump.
 - 2026-12-10 progress: AI ring-2 escape built dark (ARCADE_AI_CHIME_ESCAPE_ON=false, TrapView.ringIn); see [done slice](../done/echo-chime-ai-ring2-escape.md). Shell rule in arcade-ai-knobs still with another builder.
+- 2026-12-10 progress: AI plant rule built dark (ARCADE_AI_CHIME_ON=false, chimePlantWanted in arcade-chime.ts); see [done slice](../done/echo-chime-ai-plant-rule.md).
