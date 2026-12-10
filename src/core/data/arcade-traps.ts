@@ -128,6 +128,37 @@ export const MAW_LIFE_TICKS = 160;
 export const MAW_COOLDOWN_TICKS = 550;
 
 /**
+ * Lava Crack (Lavax slot 3, ideas/brainstorm/signature-slot3-lavax.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * is false). Flag on: Lavax's Fire Bomb (TrapKind.fireBomb, unchanged) has a LAVA_TEAM_MAX cap, cooldown LAVA_COOLDOWN_TICKS and life
+ * LAVA_LIFE_TICKS after arming; on trigger (touch or timeout) it erupts (TRAP_FIRE_DAMAGE, the TRAP_BLAST_PX blast, burning via applyOt,
+ * needs withOverTime) and leaves a lava pool in the same slot (a fireBomb entry with armAt -1, endAt the pool end) that costs
+ * LAVA_POOL_DRIP_HP per LAVA_POOL_DRIP_TICKS for LAVA_POOL_TICKS to a foe standing in it (not guarding, not invulnerable, never below 1 hp). Estimates.
+ */
+export const LAVA_CRACK_ENABLED = false;
+export const LAVA_OWNER = 'lavax';
+export const LAVA_TEAM_MAX = 1;
+export const LAVA_COOLDOWN_TICKS = 600;
+export const LAVA_LIFE_TICKS = 120;
+export const LAVA_POOL_TICKS = 100;
+export const LAVA_POOL_DRIP_TICKS = 10;
+export const LAVA_POOL_DRIP_HP = 1;
+
+/**
+ * Bloat Slime (Ishimi slot 3, ideas/brainstorm/signature-slot3-ishimi.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * is false). Flag on: Ishimi's Puddle (TrapKind.puddle, unchanged) has cooldown SLIME_COOLDOWN_TICKS and life SLIME_LIFE_TICKS after arming;
+ * on touch it bursts: a foe in the SLIME_SPLASH_PX square is slowed SLIME_SLOW_TICKS (50%, the Puddle slow) and the slot becomes a sticky floor
+ * (a puddle entry with armAt -1, endAt the floor end) that keeps a foe standing in it slowed for SLIME_LINGER_TICKS. Timeout just dries up. Estimates.
+ */
+export const BLOAT_SLIME_ENABLED = false;
+export const SLIME_OWNER = 'ishimi';
+export const SLIME_LIFE_TICKS = 250;
+export const SLIME_COOLDOWN_TICKS = 500;
+export const SLIME_SLOW_PCT = 50;
+export const SLIME_SLOW_TICKS = 120;
+export const SLIME_LINGER_TICKS = 60;
+export const SLIME_SPLASH_PX = 112;
+
+/**
  * Ember Moth (TrapKind.moth 5, ideas/brainstorm/summon-temporary-minions.md; DARK: nothing in the sim uses it yet, flag withSummons).
  * Life TRAP_LIFE_TICKS[5] = 200; a later slice chases a foe MOTH_STEP_PX per tick and bursts for MOTH_DAMAGE in a MOTH_BLAST_PX blast.
  * Minion tuning lives in arcade-minions.ts (reference only).
@@ -195,3 +226,15 @@ export const ELEMENTAL_ARMOR_PM = 800;
 export const ELEMENTAL_SPEED_PM = 1300;
 /** Player-facing names by element kind (never the word for the mechanic itself). */
 export const ELEMENTAL_NAMES: readonly string[] = ['', 'Ember', 'Cleanse', 'Stoneskin', 'Gale', ''];
+
+/**
+ * Rime Urchin (Morblass slot 3, ideas/brainstorm/signature-slot3-morblass.md; DARK: nothing uses it while this is false). Flag on: Morblass plants a
+ * Spike variant (TrapKind.spike, unchanged) that deals URCHIN_DAMAGE (no TRAP_HIT_FLOOR) and plain hit-stun URCHIN_STUN_TICKS (hit def TRAP_URCHIN_DEF,
+ * guardable); life URCHIN_LIFE_TICKS after arming, cooldown URCHIN_COOLDOWN_TICKS. Fire douses it instantly like the Puddle. Estimates.
+ */
+export const RIME_URCHIN_ENABLED = false;
+export const URCHIN_OWNER = 'morblass';
+export const URCHIN_DAMAGE = 12;
+export const URCHIN_STUN_TICKS = 36;
+export const URCHIN_LIFE_TICKS = 160;
+export const URCHIN_COOLDOWN_TICKS = 550;

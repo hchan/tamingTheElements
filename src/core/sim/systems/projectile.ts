@@ -25,7 +25,7 @@ import { releaseCount, slotAbility, SUPER_BULLET } from './ability-info';
 import { castDir } from './arcade/aim';
 import { gemHoming, gemOnSpawn, gemPower, shardGrace } from './arcade/gem-effects';
 import { gemPierce, gemPierced } from './arcade/gem-earth-air';
-import { kindOf, shotBlocked } from './arcade/terrain';
+import { kindOf, shotBlocked, shotDiverted } from './arcade/terrain';
 import { freeRoot } from './arcade/snag';
 import { initSteer, steerStep } from './arcade/steer';
 import { douseMoths, douseTraps } from './arcade/trap';
@@ -262,6 +262,8 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }
+    // Arcade only, dark (TERRAIN_AIR_DIVERT_ENABLED): an air patch bends a non-air shot's velocity by a fixed step.
+    if (isArcade(s)) shotDiverted(s, id);
     // Arcade only: fire douses enemy Puddle and Gust traps (arcade/trap.ts) and flies on.
     if (isArcade(s) && SNAG_FIRE_ABILITIES.includes(ABILITY_DEFS[s.defId[id] ?? 0]?.id ?? '')) {
       douseTraps(s, sink, s.team[id] ?? 0, x, y, s.w[id] ?? 0, s.h[id] ?? 0);

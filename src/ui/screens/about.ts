@@ -1,6 +1,8 @@
 import { backLink, el } from '../dom';
 import { versionStamp } from '../version';
+import { screenBackdrop } from './screen-backdrop';
 import type { Screen } from './screen';
+import '../styles/screen-backdrop.css';
 
 export const REPO_URL = 'https://github.com/hchan/tamingTheElements';
 
@@ -38,20 +40,24 @@ export function aboutScreen(): Screen {
     mount(container) {
       const m = aboutModel(import.meta.env);
       node = el('div', 'menuPage');
-      node.append(el('h1', 'heading', 'About'));
-      for (const line of m.lines) node.append(el('p', undefined, line));
-      node.append(el('div', undefined, 'written by:'), el('div', undefined, m.author));
+      const heading = el('h1', 'heading', 'About');
+      screenBackdrop(heading, 'credits');
+      node.append(heading);
+      const panel = el('div', 'aboutPanel');
+      for (const line of m.lines) panel.append(el('p', undefined, line));
+      panel.append(el('div', undefined, 'written by:'), el('div', undefined, m.author));
       const link = el('a', 'contactLink', m.contactUrl);
       link.setAttribute('href', m.contactUrl);
       link.setAttribute('target', '_blank');
       link.setAttribute('rel', 'noopener noreferrer');
       link.setAttribute('aria-label', `${m.contactUrl} (opens in a new tab)`);
-      node.append(el('p', undefined, m.contactText), link);
-      node.append(el('h2', undefined, 'Credits'));
+      panel.append(el('p', undefined, m.contactText), link);
+      panel.append(el('h2', undefined, 'Credits'));
       const credits = el('ul', 'creditsList');
       credits.setAttribute('aria-label', 'Credits');
       for (const c of m.credits) credits.append(el('li', undefined, c));
-      node.append(credits);
+      panel.append(credits);
+      node.append(panel);
       const ver = el('div', 'versionStamp', m.version);
       ver.id = 'aboutVersion';
       node.append(ver);

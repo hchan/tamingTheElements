@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SimEventKind, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import {
   CUES, KIND_CUES, KO, SUPER_STARTED, MAX_VOICES, MIN_GAP_MS, NOISE, PITCH_VARY, SILENT, STINGERS, THUMP_GAIN, Voices, WEATHER_CUES,
-  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, CROSS_HEAL_GAIN, heartbeatGap, pickCues, SUPER_JUMP_GAIN, SUPER_JUMP_PITCH, type CueName,
+  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, CROSS_HEAL_GAIN, heartbeatGap, pickCues, ROLL_GAIN, ROLL_PITCH, SUPER_JUMP_GAIN, SUPER_JUMP_PITCH, type CueName,
 } from './arcade-cues';
 import { ev } from './arcade-audio-testkit';
 
@@ -33,6 +33,28 @@ describe('super jump cue', () => {
     const asked: number[] = [];
     pickCues({ ...dashed, sourceId: 5 }, () => undefined, () => false, (id) => { asked.push(id); return false; });
     expect(asked).toEqual([5]);
+  });
+});
+
+describe('roll cue', () => {
+  const dashed = ev(SimEventKind.dashed, { dir: 2 });
+  const played = (jumping: (id: number) => boolean, rolling: (id: number) => boolean): [CueName, number, number][] => {
+    const out: [CueName, number, number][] = [];
+    pickCues(dashed, (n, p, g) => out.push([n, p, g]), () => false, jumping, rolling);
+    return out;
+  };
+  it('plays the dash whoosh at its own pitch and gain for a roll, apart from a super jump and a plain dash', () => {
+    expect(played(() => false, () => true)).toEqual([['dash', ROLL_PITCH, ROLL_GAIN]]);
+    expect(played(() => false, () => false)).toEqual([['dash', 1, 1]]);
+    expect(played(() => true, () => true)).toEqual([['dash', SUPER_JUMP_PITCH, SUPER_JUMP_GAIN]]);
+    expect(new Set([ROLL_PITCH, SUPER_JUMP_PITCH, 1]).size).toBe(3);
+    expect(ROLL_PITCH).toBeLessThan(1);
+    expect(ROLL_PITCH).toBeGreaterThan(SUPER_JUMP_PITCH);
+  });
+  it('asks about the dasher (the event source)', () => {
+    const asked: number[] = [];
+    pickCues({ ...dashed, sourceId: 7 }, () => undefined, () => false, () => false, (id) => { asked.push(id); return false; });
+    expect(asked).toEqual([7]);
   });
 });
 
