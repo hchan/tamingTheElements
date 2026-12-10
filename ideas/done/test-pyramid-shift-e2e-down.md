@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-22
 priority: medium
 ---
@@ -90,3 +90,13 @@ Done: responsive help-link route list moved to `help.dom.test.ts` (see [done twi
 ## Progress (test-pyramid-responsive-fullscreen-down, 2026-12-10)
 
 Responsive fullscreen e2e deleted, pinned by `presentation.dom.test.ts` (see [done twin](../done/test-pyramid-responsive-fullscreen-down.md)). Idea stays open.
+
+## Closeout (test-pyramid-closeout, 2026-12-10)
+
+Every M move on the last "still open" list is done: callout-pop-lanes ([done twin](../done/test-pyramid-shift-e2e-down-callout-pop-lanes.md)), combo-anchor ([done twin](../done/test-pyramid-shift-e2e-down-combo-anchor.md)), sprite-sheets ([pyramid-stage-hazards-and-sprite-sheets-down](../done/pyramid-stage-hazards-and-sprite-sheets-down.md)), tester-mode ([test-pyramid-tester-mode-down](../done/test-pyramid-tester-mode-down.md)); the responsive help routes and fullscreen moved to dom tests. `tests/e2e/responsive.spec.ts` (243 lines) keeps three tests, re-read and each confirmed to need real layout or the real game:
+
+- `canvas fits with 16:9, crisp backing store, no scrollbars, same sim hash` (per viewport, `@smoke` at 800x600 and 1280x720): reads the canvas `getBoundingClientRect`, the Phaser scale fit, centring, scrollbars and the backing-store size against `devicePixelRatio`; none exist in jsdom. It also pins the arena sim hash in a real browser, which `docs/PARITY.md` U05 cites.
+- `menu, help, garrison and battle fit the viewport`: needs real CSS layout (`scrollWidth` vs `innerWidth`, 44 px link boxes inside the viewport, the fullscreen button box) and real mouse clicks mapped through the Phaser scaling onto the action bar; ends with the zero-leaked-listeners check after a real battle.
+- `a window resize mid-battle keeps the match state and leaks no listeners`: needs a real viewport resize driving the Phaser ScaleManager re-fit and re-centre while a real match runs (hash and tick unchanged).
+
+Nothing else on the list is left, so the idea is closed.
