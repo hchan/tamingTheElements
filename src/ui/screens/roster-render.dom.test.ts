@@ -76,3 +76,11 @@ describe('roster-render', () => {
     expect(btn.dataset['element']).toBeUndefined();
   });
 });
+
+describe('roster-render assist chip', () => {
+  it('sets no assist text on stack rows under the real (off) flag', () => {
+    const v = view();
+    v.teams[0].slots[0] = { hero: IDS[0] as string, mine: true };
+    expect(stackRows(v, 0)[0]?.hero?.assist).toBeUndefined();
+  });
+});
