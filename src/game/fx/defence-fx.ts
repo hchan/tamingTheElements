@@ -34,6 +34,8 @@ export const GUARD_COLOR = 0x9fd8ff;
 export const PARRY_COLOR = 0xffe066;
 export const BREAK_COLOR = 0xff9a3c;
 export const DODGE_COLOR = 0xffffff;
+/** A super jump's launch ring: a pale violet (the dark leap), drawn static under reduced motion. */
+export const SUPER_JUMP_COLOR = 0xb48cff;
 /** The guard bar turns BREAK_COLOR at or under this share of the meter (its width is the main cue). */
 export const GUARD_LOW_PM = 300;
 
@@ -73,6 +75,8 @@ export interface DefenceOptions {
   readonly reducedMotion: () => boolean;
   /** Team of a fighter (0 is the player), for the live-region wording. */
   readonly teamOf: (id: number) => number;
+  /** Whether fighter `id`'s dash is a super jump (read at the `dashed` event; `RenderArcade.superJump`); absent: never. */
+  readonly superJump?: (id: number) => boolean;
 }
 
 /**
@@ -116,6 +120,7 @@ export class DefenceFx {
         break;
       case SimEventKind.dashed:
         if (!reduced) sink.ghosts(e.sourceId, e.tick, e.tick + DASH_TICKS);
+        if (this.opts.superJump?.(e.sourceId) === true) sink.ring(e.sourceId, SUPER_JUMP_COLOR, reduced); // the launch ring, static under reduced motion
         break;
       case SimEventKind.perfectDodge:
         sink.ring(e.sourceId, DODGE_COLOR, reduced);
