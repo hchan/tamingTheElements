@@ -291,3 +291,8 @@ SIM_VERSION 128 (Arcade only; Classic bit-identical): a Fire Bomb or Spike hit t
 damagePm (`Math.max((base * Math.min(pm, 1540)) / 1000, TRAP_HIT_FLOOR)` in `hit.ts`: an integer from a table, one IEEE multiply and divide by
 1000). Only Umbrel (2032) is above the cap among fire and earth heroes. No new state, no RNG. Arcade goldens that fire an Umbrel trap and the
 Arcade baselines were re-recorded because Arcade behaviour changed on purpose.
+
+SIM_VERSION 132 (Arcade only; Classic bit-identical): 10 integer rows of `ARCADE_2V2_LIFE_PM` re-fit (data only; no new state, no RNG, no
+float change: `arcadeLifePm` is unchanged). 1v1 `hpPm` and damage are untouched; 3v3 life reads the same table, so it moves for those 10
+heroes. Arcade goldens with a 2v2 or 3v3 roster of a moved hero and the Arcade 2v2 baseline were re-recorded because Arcade behaviour
+changed on purpose.
