@@ -53,7 +53,8 @@ describe('lessonBridge', () => {
     const { details } = hostSpy();
     lessonBridge(ev(SimEventKind.weatherChanged, { stage: 2 }));
     lessonBridge(ev(SimEventKind.projectileBlocked));
-    expect(details).toEqual([{ kind: 'weather', stage: 2 }, { kind: 'blocked', stage: 0 }]);
+    lessonBridge(ev(SimEventKind.blastBlocked));
+    expect(details).toEqual([{ kind: 'weather', stage: 2 }, { kind: 'blocked', stage: 0 }, { kind: 'blocked', stage: 0 }]);
   });
 
   it('ignores other kinds and non-player-1 teams', () => {

@@ -182,3 +182,13 @@ export function swapSystem(
     performSwap(world, sink, team, from, target);
   }
 }
+
+/**
+ * The living bench partner a support ability would target: the first entry of `tagTargets` for the team's active hero
+ * (the same hero Tag 1 brings in), or -1 when there is no active hero or no living bench hero (always -1 in 1v1).
+ */
+export function partnerId(world: SimWorld, team: number): number {
+  const cur = activeOf(world, team);
+  if (cur < 0) return -1;
+  return tagTargets(world, team, cur)[0] ?? -1;
+}

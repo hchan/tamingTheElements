@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-15
 priority: medium
 ---
@@ -12,4 +12,4 @@ The older SIM_VERSION 77 report (race win rates 0.114-0.750, median 65 s, 4.2% t
 
 Remaining (sim-only, needs the sim slot): retune the 3v3 life table (it shares `ARCADE_2V2_LIFE_PM`) and narrow the wide race spread (worst 0.216 to 0.261, best 0.784 to 0.818). Any retune needs a SIM_VERSION bump, `balance:compare`, `golden:record` with a stated reason, and re-measured fun-gate bands. Do not scale 3v3 life by 1.3: that gave a 100.8 s median and 28.7% time-overs.
 
-- OPEN: 3v3 life table retune and race spread (sim yes).
+- DONE (SIM_VERSION 135): per-race `ARCADE_3V3_LIFE_ADJ_PM` (team size 3 only). 16 seeds, seed 1: race spread .290-.761 to .432-.602, round median 68.3 to 68.8 s, time-over 0.023 to 0.031. balance:compare Classic 1v1, Arcade 1v1, --roster full and --team-size 2: all +0.0pp. One tuning round.

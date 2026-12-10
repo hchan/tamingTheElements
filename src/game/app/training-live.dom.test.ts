@@ -192,7 +192,7 @@ describe('training page view probes', () => {
     vi.doMock('./training-setup', () => ({
       trainingSession: (_run: unknown, _seed: number, _o: unknown, onScene: (a: unknown, v: unknown, al: unknown) => void) => {
         onScene({ events: arena }, view, () => 0);
-        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, reset: () => undefined, start: () => undefined };
+        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, reset: () => undefined, start: () => undefined };
       },
     }));
     const page = await mountFresh();

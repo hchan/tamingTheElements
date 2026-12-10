@@ -350,7 +350,8 @@ export class Arena extends Phaser.Scene {
       const side = this.localSide();
       announceEarlyTag(this.announcer, this.view, final[side], side);
       const tester = this.launch?.tester?.session;
-      if (tester) applyTickCheats(world, tester.tickCheats());
+      const cheats = tester ? tester.tickCheats() : this.launch?.tickCheats?.();
+      if (cheats) applyTickCheats(world, cheats);
       events = step(world, final);
     }
     this.pipeline.consume(events, LIVE_TICK);
