@@ -84,7 +84,7 @@ describe('Hard AI never stands inside its foe (WALL-2, WALL-3b)', () => {
 
 describe('Hard melee wall hold outlives the staleness gate (wall-hold-stale-gate-durrok)', () => {
   /** durrok (melee) beside a foe pinned at the left wall with `gap` px between them; first call at tick 0 (fresh hp clock), second 600 ticks on with no hp change. */
-  const cmds = (gap: number): { fresh: number; stale: number } => {
+  const cmds = (gap: number, quiet = 600): { fresh: number; stale: number } => {
     const setup: MatchSetup = {
       simVersion: 85, seed: 11, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
       p1: [{ character: characterId('sindarosa'), xp: 1 }],
@@ -97,7 +97,7 @@ describe('Hard melee wall hold outlives the staleness gate (wall-hold-stale-gate
     const idle = makeAgent('sindarosa', 'durrok', AI_NORMAL);
     place();
     const fresh = collectCommands(w, [idle, ai] as never)[1];
-    s.world[World.tick] = (s.world[World.tick] ?? 0) + 600;
+    s.world[World.tick] = (s.world[World.tick] ?? 0) + quiet;
     place();
     return { fresh, stale: collectCommands(w, [idle, ai] as never)[1] };
   };
@@ -107,6 +107,11 @@ describe('Hard melee wall hold outlives the staleness gate (wall-hold-stale-gate
       expect(fresh & Cmd.left, `fresh gap ${String(gap)}`).toBe(0);
       expect(stale & Cmd.left, `stale gap ${String(gap)}`).toBe(0);
     }
+  });
+  it('the melee hold ends after ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS (the clinch stalemate escape)', () => {
+    const { fresh, stale } = cmds(4, 1300);
+    expect(fresh & Cmd.left).toBe(0);
+    expect(stale & MOVE).not.toBe(fresh & MOVE);
   });
   it('stale and fresh give the same move bits (the hold is not staleness-gated)', () => {
     for (const gap of [4, 12, 20, 28, 44]) {
