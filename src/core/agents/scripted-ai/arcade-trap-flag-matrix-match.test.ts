@@ -35,12 +35,12 @@ import * as tusks from './arcade-tusks';
 const mode = { sim: false, ai: false };
 type Wanted = (...args: unknown[]) => boolean;
 interface Hero {
-  name: string; hero: string; foeDx: number; life: number; cooldown: number; castIdx: number;
+  name: string; hero: string; foeDx: number; guardDx?: number; life: number; cooldown: number; castIdx: number;
   mod: Record<string, unknown>; fn: string;
 }
 // castIdx: position of the hero's flag among castTrap's trailing booleans (tusks, leech, maw, lava, slime, urchin, chime, shell, devil, flutter, thorn).
 const HEROES: Hero[] = [
-  { name: 'slime', hero: 'ishimi', foeDx: 80, life: SLIME_LIFE_TICKS, cooldown: SLIME_COOLDOWN_TICKS, castIdx: 4, mod: slime, fn: 'slimePlantWanted' },
+  { name: 'slime', hero: 'ishimi', foeDx: 80, guardDx: 40, life: SLIME_LIFE_TICKS, cooldown: SLIME_COOLDOWN_TICKS, castIdx: 4, mod: slime, fn: 'slimePlantWanted' },
   { name: 'leech', hero: 'curomo', foeDx: 100, life: LEECH_LIFE_TICKS, cooldown: LEECH_COOLDOWN_TICKS, castIdx: 1, mod: leech, fn: 'leechPlantWanted' },
   { name: 'flutter', hero: 'fiara', foeDx: 200, life: FLUTTER_LIFE_TICKS, cooldown: FLUTTER_COOLDOWN_TICKS, castIdx: 9, mod: flutter, fn: 'flutterPlantWanted' },
   { name: 'tusks', hero: 'pax', foeDx: 110, life: TUSK_LIFE_TICKS, cooldown: TUSK_COOLDOWN_TICKS, castIdx: 0, mod: tusks, fn: 'tusksPlantWanted' },
@@ -82,14 +82,14 @@ function ownLife(s: SimWorld['state']): number {
 }
 
 /** Side 0 (the hero, AI) faces a foe foeDx px away on the same row; the foe guards when asked. `noCooldown` clears the plant cooldown each tick. */
-function play(h: Hero, sim: boolean, ai: boolean, o: { guard?: boolean; noCooldown?: boolean } = {}): Run {
+function play(h: Hero, sim: boolean, ai: boolean, o: { guard?: boolean; noCooldown?: boolean; near?: boolean } = {}): Run {
   mode.sim = sim; mode.ai = ai;
   const w: SimWorld = skipIntro(createMatch({
     ...SETUP, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
     p1: [{ character: characterId(h.hero), xp: 1 }], p2: [{ character: characterId('rokcore'), xp: 1 }],
   }));
   const s = w.state;
-  s.x[0] = 400; s.y[0] = 300; s.x[1] = 400 + h.foeDx; s.y[1] = 300; s.hp[0] = 10_000; s.hp[1] = 10_000;
+  s.x[0] = 400; s.y[0] = 300; s.x[1] = 400 + (o.guard === true || o.near === true ? h.guardDx ?? h.foeDx : h.foeDx); s.y[1] = 300; s.hp[0] = 10_000; s.hp[1] = 10_000;
   const flags = Array.from({ length: 11 }, (_, i) => sim && i === h.castIdx) as CastFlags;
   const agent = new ArcadeTactics(AI_NORMAL, ZONER);
   const r: Run = { plants: 0, firstPlant: -1, planted: -1, live: 0, life: 0, cooldown: 0, whileLive: 0, ruleWithOwn: true, ruleWithout: false };
@@ -137,7 +137,7 @@ describe.each(HEROES)('trap flag matrix over a stepped match: $name ($hero)', (h
     expect(r.firstPlant).toBeLessThan(TICKS);
     expect(r.planted).toBe(r.firstPlant); // castTrap landed it on the very tick of the command
     expect(r.live).toBeGreaterThan(0);
-    expect(r.cooldown).toBe(h.cooldown); // slime's dark effect is only in stepTraps (sticky floor): its cast equals the generic Puddle's
+    expect(r.cooldown).toBe(h.cooldown); // slime's dark effect is only in stepTraps (sticky floor): its cast equals the generic Puddle's (the sticky floor has its own test)
     expect(r.life).toBe(h.life); // the hero's own dark trap (the sim flag took effect), not the generic life
   });
 
@@ -152,6 +152,8 @@ describe.each(HEROES)('trap flag matrix over a stepped match: $name ($hero)', (h
   });
 
   it('(c) foe guarding: the AI does not plant', () => {
+    // Control at the same distance without a guard: the AI does plant, so the guard (not the range gate) is what holds it back below.
+    expect(play(h, true, true, { near: true }).plants).toBeGreaterThan(0);
     const r = play(h, true, true, { guard: true });
     expect(r.plants).toBe(0);
   });
