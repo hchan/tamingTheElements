@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: low
 added: 2026-12-08
 ---
@@ -14,3 +14,7 @@ Findings:
 - Soft and blurry, little facet detail.
 
 Next: generate 4 to 6 seed-locked keyframes (bright white-cyan flash, burst, expand, scatter, fade), sharper facets, interpolate to 12 frames, then pack via tools/assets (never hand-edit the generated manifest) and re-run the art-director.
+
+## Closed 2026-12-10
+
+Closed 2026-12-10: the only remaining work is art regeneration (keyframes, interpolation), owned by the tte-art-gpu-server session; shipped impactIce.png (12 x 128) stays and no asset was committed from the rejected r5 candidate. No narrower idea carries it. See [parent](fx-impact-ice-art-integrate.md).
