@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 priority: medium
 ---
@@ -28,3 +28,5 @@ Progress 2026-12-10 (element-gems-g4-chip-shot-slice): chip screenshot shipped (
 
 Progress 2026-12-10 (element-gems-g4-giant-ring-slice): Giant ring mounted (`gem-giant-ring-view.ts`, drawn in `gem-view.ts`, steady under reduced motion, unit tests). Remaining list now (with the audio slice): burst screenshot only.
 Progress 2026-12-10 (element-gems-g4-audio-announce-slice): audio cue (arcade-cues `gemTaken`) and screen-reader line (announcer) shipped. Remaining list now: Giant ring mount, burst screenshot.
+
+Progress 2026-12-10 (element-gems-g4-burst-shot-slice): burst screenshot spec shipped (`tests/e2e/arcade-gem-burst-shot.spec.ts`, long gate). Remaining list is now empty.

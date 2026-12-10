@@ -5,7 +5,7 @@ import { giantRing } from './gem-giant-ring';
 import { GEM_COLORS, type GemElement } from './gem-shapes';
 
 /**
- * Giant gem buff ring in the view (G4 Giant ring slice, ideas/brainstorm/element-gems-g4.md). Pure mapping from the sim gem block
+ * Giant gem buff ring in the view (G4 Giant ring slice, ideas/done/element-gems-g4.md). Pure mapping from the sim gem block
  * (read-only, `GemT.active` kind plus one and `GemT.until`) plus the visible fighters to ring circles in the gem element colour;
  * gem-view.ts draws them. Geometry is gem-giant-ring.ts (steady, tick-independent under reduced motion).
  */

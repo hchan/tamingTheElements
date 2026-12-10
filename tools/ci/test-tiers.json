@@ -54,6 +54,7 @@
     "arcade-floor-contrast-shots.spec.ts": "P2",
     "arcade-gems-view.spec.ts": "P2",
     "arcade-gem-chip-shot.spec.ts": "P2",
+    "arcade-gem-burst-shot.spec.ts": "P2",
     "arena-hint-contrast-shots.spec.ts": "P2",
     "arcade-super.spec.ts": "P1",
     "arcade-tag.spec.ts": "P1",

@@ -6,7 +6,7 @@ import { giantRingSpots, type GiantRingFighter, type GiantRingSpot } from './gem
 import { drawGem, type GemElement } from './gem-shapes';
 
 /**
- * Phaser side of the element gems (G4 mount slice, ideas/brainstorm/element-gems-g4.md): draws every untaken gem of the round in
+ * Phaser side of the element gems (G4 mount slice, ideas/done/element-gems-g4.md): draws every untaken gem of the round in
  * the stage element (gem-shapes.ts painters; reduced motion holds a steady glow) and a pickup or fizzle burst at each `gemTaken`
  * event (gem-burst.ts). Reads `SimState.gems` and the event feed only, no new sim events. One Graphics, made on first use;
  * one `postupdate` listener, removed with the scene. Lazy chunk, mounted by arena-lazy-views.
