@@ -14,6 +14,7 @@ import type { SimWorld } from '../../world';
 import { controlledId } from '../movement';
 import { castDir } from './aim';
 import { pending, Press, usePress } from './buffer';
+import { stepGems } from './gems';
 import { stepHazard } from './hazard';
 import { applyArcadeHit, TRAP_BOMB_DEF, TRAP_SPIKE_DEF } from './hit';
 import { douseBurn } from './over-time';
@@ -227,4 +228,5 @@ export function arcadeTrapSystem(world: SimWorld, _cmds: readonly [Command, Comm
   for (let team = 0; team < TEAM_COUNT; team++) castTrap(world, sink, team);
   stepTraps(world, sink);
   stepHazard(world, sink);
+  stepGems(world, sink);
 }

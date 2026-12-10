@@ -108,6 +108,8 @@ export const ELEMENTAL_TICKS = 250;
 export const ELEMENTAL_COOLDOWN_TICKS: readonly number[] = [0, 1750, 1250, 1750, 1750, 0];
 /** The common Cleanse slot (ideas/in-progress/elemental-cleanse.md): every hero, cooldown 10 s in game ticks. */
 export const CLEANSE_COOLDOWN_TICKS = 500;
+/** Support cast (partner Cleanse, support slice D): the caster is not `isFree` for this many ticks and so open to hits. */
+export const SUPPORT_CAST_TICKS = 20;
 export const ELEMENTAL_DAMAGE_PM = 1250;
 export const ELEMENTAL_ARMOR_PM = 800;
 export const ELEMENTAL_SPEED_PM = 1300;
