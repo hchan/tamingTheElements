@@ -37,13 +37,13 @@ export const SnagEvent = { rooted: 0, guarded: 1, freed: 2, expired: 3 } as cons
  * until its life ends), 3 Spike (one hit, longer stun), 4 Gust (a heavy shove, no damage). TrapReason is the
  * `trapTriggered` reason.
  */
-export const TrapKind = { none: 0, fireBomb: 1, puddle: 2, spike: 3, gust: 4 } as const;
+export const TrapKind = { none: 0, fireBomb: 1, puddle: 2, spike: 3, gust: 4, moth: 5 } as const;
 export const TrapReason = { overlap: 0, timeout: 1, doused: 2 } as const;
 export const TRAP_PLACE_PX = 72;
 export const TRAP_CAST_TICKS = 14;
 export const TRAP_ARM_TICKS = 30;
 /** Life after arming by TrapKind (index 0 unused). WP 39e: bomb 150 -> 120, puddle 300 -> 250, spike 200 -> 160, gust 200 -> 150. */
-export const TRAP_LIFE_TICKS: readonly number[] = [0, 120, 250, 160, 150];
+export const TRAP_LIFE_TICKS: readonly number[] = [0, 120, 250, 160, 150, 200];
 export const TRAP_BOX_PX = 56;
 export const TRAP_TRIGGER_PX = 24;
 export const TRAP_BLAST_PX = 112;
@@ -69,6 +69,15 @@ export const TRAP_GUST_KB_Q4 = 288;
 export const TRAP_COOLDOWN_TICKS = 500;
 export const TRAP_TEAM_MAX = 2;
 export const TRAP_MIN_GAP_PX = 64;
+
+/**
+ * Ember Moth (TrapKind.moth 5, ideas/brainstorm/summon-temporary-minions.md; DARK: nothing in the sim uses it yet, flag withSummons).
+ * Life TRAP_LIFE_TICKS[5] = 200; a later slice chases a foe MOTH_STEP_PX per tick and bursts for MOTH_DAMAGE in a MOTH_BLAST_PX blast.
+ * Minion tuning lives in arcade-minions.ts (reference only).
+ */
+export const MOTH_BLAST_PX = 56;
+export const MOTH_DAMAGE = 20;
+export const MOTH_STEP_PX = 4;
 
 /**
  * Stage hazards (SIM_VERSION 54, ideas/brainstorm/stage-selection-hazards.md, systems/arcade/hazard.ts), game ticks and
