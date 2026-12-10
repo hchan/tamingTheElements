@@ -1848,3 +1848,12 @@ Source: Marvel vs Capcom 2. The benched partner jumps in for one move while the 
   beyond showing the cooldown.
 - **Remaining.** Sim wiring, the command bit and mask, the view, AI, go-live and balance. Turning the flag on is a SIM_VERSION
   bump with new goldens.
+
+### 2.32 Snapback (data only, dark; idea `mvc-snapback`)
+
+A meter move that forces the opponent to swap to their next Tag hero, breaking momentum or saving a low-life partner. It follows
+Tag rule 4 in section 2.31 (written by the assists and Tag slice; read the swap and cooldown rules there). This slice is data only:
+`src/core/data/arcade-snapback.ts` holds `SNAPBACK_ENABLED = false`, `SNAPBACK_COST` (one bar, ESTIMATE), `SNAPBACK_RECOVERY_TICKS`
+(60, ESTIMATE) and the pure `snapbackAllowed`. It is refused in a super, while invulnerable, with no living bench hero, or with the
+meter short of the cost. The forced swap books no cooldown on the victim. Nothing in `src/core/sim` imports it, so there is no
+SIM_VERSION bump and goldens are unchanged.
