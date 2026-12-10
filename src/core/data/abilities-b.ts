@@ -32,6 +32,8 @@ export interface AbilityEffectParams {
   readonly thornsDamage?: number;
   /** Melee box is centred on the caster instead of extending along the aim (a burst, like ground-shock). */
   readonly centred?: boolean;
+  /** Melee box starts at the caster's centre and extends along the aim (a grab that must also catch a foe overlapping the body, Wyrm Coil). Cardinal aims only; diagonals use the directional box. */
+  readonly fromCentre?: boolean;
   /** Arcade only (roster batch 3): the hit beats Guard and Parry (like a super), holds the victim and throws it `grabThrowPx` px away. */
   readonly grab?: boolean;
   readonly grabThrowPx?: number;
@@ -79,6 +81,8 @@ export interface AbilityDefBSrc {
   readonly thornsDamage?: number;
   /** Melee box is centred on the caster instead of extending along the aim (a burst, like ground-shock). */
   readonly centred?: boolean;
+  /** Melee box starts at the caster's centre and extends along the aim (a grab that must also catch a foe overlapping the body, Wyrm Coil). Cardinal aims only; diagonals use the directional box. */
+  readonly fromCentre?: boolean;
   readonly grab?: boolean;
   readonly grabThrowPx?: number;
   readonly pullPx?: number;

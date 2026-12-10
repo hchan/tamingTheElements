@@ -4,6 +4,7 @@ import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, StatusId, TRAP_PUDDLE_LINGER_TICKS,
 import { buffColor, elapsedFraction, HOSTILE_STATUS } from './buffs';
 import { mainBar } from './bars';
 import { ceilSecs, stunWord } from './stun-secs';
+import { gemBuffChip } from './gem-buff-chip';
 import { CC_DR_RESET_TICKS, type CcDrState } from './cc-dr-tracker';
 
 /**
@@ -114,6 +115,7 @@ export const STATUS_WORD: Readonly<Record<number, string>> = {
   [StatusId.iced]: 'ICED',
   [StatusId.downed]: 'DOWN',
   [StatusId.silenced]: 'SILENCED',
+  [StatusId.blinded]: 'BLIND',
   // Over time (flag withOverTime): burn and venom hurt, mend heals.
   [StatusId.burning]: 'BURN',
   [StatusId.venom]: 'VENOM',
@@ -177,7 +179,7 @@ export interface Raw {
  * The chips for the active hero `id` of `team` whose element is `element`, left to right from its bar's start, at most
  * CHIP_MAX (the overflow is one `+N` chip). `stunTotal` is the game ticks the current hit-stun started with (the Hud latches it; 0: unknown, the stun bar then stays full). Timed statuses use the game clock (the Arcade clock stops during hit-stop).
  */
-export function collectStatusChips(view: RenderView, team: number, id: number, element: Element, xOffset: number, highContrast = false, layout: ChipLayout = DEFAULT_CHIP_LAYOUT, stunTotal = 0, dr?: readonly CcDrState[]): StatusChip[] {
+export function collectStatusChips(view: RenderView, team: number, id: number, element: Element, xOffset: number, highContrast = false, layout: ChipLayout = DEFAULT_CHIP_LAYOUT, stunTotal = 0, dr?: readonly CcDrState[], gems?: Int32Array): StatusChip[] {
   const raw: Raw[] = [];
   const bar = view.actionBar(team);
   const clock = bar?.tick ?? view.tick;
@@ -211,6 +213,8 @@ export function collectStatusChips(view: RenderView, team: number, id: number, e
   if (elem && elem.activeUntil > clock) {
     raw.push({ key: 'elem', label: elem.name.toUpperCase(), hostile: false, ticksLeft: elem.activeUntil - clock, remaining: 1 });
   }
+  const gem = gemBuffChip(gems, team, ar?.stage ?? 0, clock);
+  if (gem) raw.push(gem);
   if (dr) raw.push(...ccDrRaws(dr));
   const { minX, maxX } = mainBar(xOffset);
   const w = Math.round(CHIP_W * layout.scale);

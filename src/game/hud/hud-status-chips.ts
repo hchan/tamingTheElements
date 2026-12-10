@@ -4,6 +4,7 @@ import { mute } from '../fx/grim-fx';
 import { TAU } from '../fx/tau';
 import { ROOT_ICON, STATUS_LOOKS, StatusTracker, chipBlink, chipFlash, chipPop } from '../fx/status-fx';
 import { crisp, phoneBoost } from '../boot/viewport';
+import { GEMS_REGISTRY_KEY } from './gem-buff-chip';
 import { BUFF_SLOT, collectBuffs } from './buffs';
 import { CC_BUCKETS, type CcDrState, type CcDrTracker } from './cc-dr-tracker';
 import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_FONT, CHIP_MAX, CHIP_Y, collectStatusChips, fitChipFont } from './status-icons';
@@ -91,7 +92,7 @@ export class HudStatusChips {
     // The first stunLeft seen after a calm tick is the stun's length (it drains from there); a re-stun that outlasts it raises it.
     const stunLeft = view.arcade()?.stunLeft(c.id) ?? 0;
     this.stunTotals[team] = stunLeft > 0 ? Math.max(this.stunTotals[team] ?? 0, stunLeft) : 0;
-    const chips = collectStatusChips(view, team, c.id, c.element, x, this.flags.highContrast, { scale: px / CHIP_FONT, top }, this.stunTotals[team], this.drStates(c.id, view.tick));
+    const chips = collectStatusChips(view, team, c.id, c.element, x, this.flags.highContrast, { scale: px / CHIP_FONT, top }, this.stunTotals[team], this.drStates(c.id, view.tick), benched ? undefined : (this.scene.registry.get(GEMS_REGISTRY_KEY) as (() => Int32Array | undefined) | undefined)?.());
     const now = view.tick;
     const reduced = this.flags.reduceMotion;
     const tracker = (this.chipTrackers[team] ??= new StatusTracker<ChipLook>(12));
