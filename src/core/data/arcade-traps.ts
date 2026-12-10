@@ -116,6 +116,18 @@ export const LEECH_LIFE_TICKS = 250;
 export const LEECH_COOLDOWN_TICKS = 600;
 
 /**
+ * Ashen Maw (Sindarosa slot 3, ideas/brainstorm/signature-slot3-sindarosa.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * is false). Flag on: Sindarosa plants a Spike (TrapKind.spike, unchanged) that deals MAW_DAMAGE, roots the foe MAW_ROOT_TICKS (the Snag root)
+ * and burns it (applyOt, needs withOverTime); cooldown MAW_COOLDOWN_TICKS, life MAW_LIFE_TICKS after arming. Estimates.
+ */
+export const ASH_MAW_ENABLED = false;
+export const MAW_OWNER = 'sindarosa';
+export const MAW_DAMAGE = 18;
+export const MAW_ROOT_TICKS = 60;
+export const MAW_LIFE_TICKS = 160;
+export const MAW_COOLDOWN_TICKS = 550;
+
+/**
  * Ember Moth (TrapKind.moth 5, ideas/brainstorm/summon-temporary-minions.md; DARK: nothing in the sim uses it yet, flag withSummons).
  * Life TRAP_LIFE_TICKS[5] = 200; a later slice chases a foe MOTH_STEP_PX per tick and bursts for MOTH_DAMAGE in a MOTH_BLAST_PX blast.
  * Minion tuning lives in arcade-minions.ts (reference only).
