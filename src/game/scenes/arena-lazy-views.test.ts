@@ -15,6 +15,7 @@ vi.mock('../fx/terrain-view', () => ({ mountTerrainView: rec('terrain', 'TERRAIN
 vi.mock('../views/void-stage', () => ({ mountVoidStage: rec('void') }));
 vi.mock('../fx/ambient-weather-view', () => ({ mountAmbientWeatherView: rec('weather') }));
 vi.mock('../fx/trap-view', () => ({ mountTrapView: rec('trap') }));
+vi.mock('../fx/gem-view', () => ({ mountGemView: rec('gem', 'GEM') }));
 vi.mock('../fx/hazard-view', () => ({ mountHazardView: rec('hazard') }));
 vi.mock('../fx/ambient-overlays-view', () => ({ mountAmbientOverlays: rec('overlays') }));
 vi.mock('../fx/own-element-view', () => ({ mountOwnElementView: rec('own') }));
@@ -35,7 +36,7 @@ vi.mock('../fx/cleanse-view', () => ({ mountCleanseView: rec('cleanse', 'CLEANSE
 vi.mock('../views/pose-layer', () => ({ mountPoseLayer: rec('pose', 'POSE') }));
 
 const ALWAYS = ['danger', 'aura', 'motion', 'idle', 'status', 'cc', 'cleanse', 'pose'];
-const HUD_ONLY = ['round', 'terrain', 'void', 'weather', 'trap', 'hazard', 'overlays', 'own'];
+const HUD_ONLY = ['round', 'terrain', 'void', 'weather', 'trap', 'gem', 'hazard', 'overlays', 'own'];
 
 function deps(over: Partial<LazyViewDeps> = {}): LazyViewDeps {
   return {
@@ -53,6 +54,8 @@ function deps(over: Partial<LazyViewDeps> = {}): LazyViewDeps {
     simPositionOf: () => undefined,
     setRounds: vi.fn(),
     setTerrain: vi.fn(),
+    gems: [],
+    setGemFx: vi.fn(),
     setPoses: vi.fn(),
     setCcFeed: vi.fn(),
     setCleanseFx: vi.fn(),
@@ -74,6 +77,7 @@ describe('mountLazyViews', () => {
     expect(calls.filter((c) => c !== 'smoother').sort()).toEqual([...ALWAYS, ...HUD_ONLY].sort());
     expect(d.setRounds).toHaveBeenCalledWith('ROUND');
     expect(d.setTerrain).toHaveBeenCalledWith('TERRAIN');
+    expect(d.setGemFx).toHaveBeenCalledWith('GEM');
     expect(d.setCcFeed).toHaveBeenCalledWith('CC');
     expect(d.setCleanseFx).toHaveBeenCalledWith('CLEANSE');
     expect(d.setPoses).toHaveBeenCalledWith('POSE');
