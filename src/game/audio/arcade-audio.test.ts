@@ -47,7 +47,7 @@ describe('Classic sound map', () => {
       return n;
     };
     const a = new AudioManager({ ctx: plain.ctx, buffers: new Map(SOUNDS.map((s) => [s, s])) });
-    a.unlock();
+    void a.unlock();
     a.consume(ARCADE_MATCH);
     const layered = setup();
     layered.audio.consume(ARCADE_MATCH);
