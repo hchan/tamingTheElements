@@ -6,7 +6,7 @@
 import { WEATHER_ELEMENTS } from '../../../data/arcade';
 import { CHARACTERS } from '../../../data/characters';
 import type { Element } from '../../../data/elements';
-import { TERRAIN_AIR_PM, TERRAIN_CAP_PM, TERRAIN_FIRE_PM, TERRAIN_SLOW_ENABLED, TERRAIN_SLOW_PM } from '../../arcade-numbers';
+import { TERRAIN_AIR_PM, TERRAIN_CAP_PM, TERRAIN_FIRE_BURN_ENABLED, TERRAIN_FIRE_PM, TERRAIN_SLOW_ENABLED, TERRAIN_SLOW_PM } from '../../arcade-numbers';
 import { SimEventKind, type EventSink } from '../../events';
 import { ARCADE_WORLD_BASE, ArcadeW, type SimState } from '../../state';
 
@@ -80,6 +80,14 @@ export function terrainSpeedPm(s: SimState, id: number, slow: boolean = TERRAIN_
   if (stage === 4 && onPatch(s, id)) return Math.min(TERRAIN_AIR_PM, TERRAIN_CAP_PM);
   if (slow && (stage === 2 || stage === 4) && kindOf(s, id) !== stage && centreOnPatch(s, id)) return TERRAIN_SLOW_PM;
   return 1000;
+}
+
+/**
+ * Fire patch burn (dark, TERRAIN_FIRE_BURN_ENABLED): true when the stage is fire and the centre of `id`, a hero of
+ * another element, is on a patch. The caller applies the burning over-time status.
+ */
+export function fireBurns(s: SimState, id: number, on: boolean = TERRAIN_FIRE_BURN_ENABLED): boolean {
+  return on && stageOf(s) === 1 && kindOf(s, id) !== 1 && centreOnPatch(s, id);
 }
 
 /** True when the centre of `id` is inside any patch. */
