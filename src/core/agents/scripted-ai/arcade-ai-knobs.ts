@@ -106,6 +106,8 @@ export const ARCADE_AI_REACTION_SPREAD = 9;
 export const ARCADE_AI_LOOKAHEAD = 40;
 /** Wall hold (SIM_VERSION 85, Hard only): a foe whose box is within this many px of a side wall counts as pinned. */
 export const ARCADE_AI_WALL_NEAR_PX = 48;
+/** Melee wall hold keeps holding this long without an HP change (3x the 400-tick staleness gate; SIM_VERSION 152). */
+export const ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS = 1200;
 /** Wall hold: the gap (box edge to box edge) a melee Hard hero keeps from a foe at a wall. */
 export const ARCADE_AI_WALL_HOLD_MELEE_PX = 32;
 /** Wall hold: the gap a ranged Hard hero keeps from a foe at a wall. */
