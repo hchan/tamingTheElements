@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_ROSTER, legalMoves, type Move } from '../../core';
+import { BOARD_ROSTER, MAX_ROUNDS, legalMoves, type Move } from '../../core';
+import { boardLine } from './board-lines';
 import { finishFight } from './board-fight';
 import { BOARD_KEY, loadBoardRun, newBoardRun, type BoardRun } from './board-run';
 import { memoryStorage } from './online-quick-kit';
@@ -62,5 +63,33 @@ describe('finishFight', () => {
     if (!move) throw new Error('no contest');
     const e = finishFight(run, move, true);
     expect(e).toEqual({ kind: 'win', endedBy: 'wipe', winner: 0 });
+  });
+
+  function capRun(hpB: number): { run: BoardRun; move: Move } {
+    const a = BOARD_ROSTER[0];
+    const d = BOARD_ROSTER[1];
+    if (!a || !d) throw new Error('roster');
+    const run = newBoardRun(5);
+    run.state.pieces.splice(0, run.state.pieces.length,
+      { id: 1, hero: a, side: 0, hp: 50, x: 0, y: 0 },
+      { id: 2, hero: d, side: 1, hp: hpB, x: 8, y: 8 });
+    run.state.round = MAX_ROUNDS;
+    run.state.turn = 1;
+    const move = legalMoves(run.state).find((m) => m.targetId === -1);
+    if (!move) throw new Error('no step');
+    return { run, move };
+  }
+
+  it('equal health at the round cap returns tie with a Draw line', () => {
+    const { run, move } = capRun(50);
+    const e = finishFight(run, move, true);
+    expect(run.state).toMatchObject({ endedBy: 'cap', winner: -1 });
+    expect(e).toEqual({ kind: 'tie' });
+    expect(boardLine(e)).toContain('Draw');
+  });
+
+  it('unequal health at the round cap still returns win', () => {
+    const { run, move } = capRun(40);
+    expect(finishFight(run, move, true)).toEqual({ kind: 'win', endedBy: 'cap', winner: 0 });
   });
 });

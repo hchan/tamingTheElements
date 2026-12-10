@@ -30,3 +30,4 @@ Source of the idea: Archon II. Concentric element bands (Fire, Air, Water, Earth
 2026-12-10: slice D controller hold line, [board-controller-nexus-hold-line](../done/board-controller-nexus-hold-line.md): `boardInput` now sends the `nexus-hold` line after a step. Follow-up: a tie at the round cap (winner -1) has no announcer line.
 
 2026-12-10: slice D power point marks built, [board-draw-power-point-marks](../done/board-draw-power-point-marks.md): optional `points` in `DrawState` give `point` draw items between cells and pieces. Still open in D: the Phaser scene, wiring.
+2026-12-10: slice D round-cap tie line, [board-round-cap-tie-line](../done/board-round-cap-tie-line.md): `BoardLineEvent` gains `{ kind: 'tie' }` ("Draw at the round limit, equal health.") and `finishFight` returns it at `endedBy === 'cap'` with `winner === -1`. Follow-up: board-controller `endLine` still returns undefined for that case; wire it to the tie event.
