@@ -8,7 +8,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { ALREADY_DONE_RE, FIELD_LINE_RE, parseScoutBriefs } from './scout-format';
+import { ALREADY_DONE_RE, E2E_SPEC_RE, FIELD_LINE_RE, RED_FIX_SLUG_RE, TOUCHED_SINCE_RE, parseScoutBriefs } from './scout-format';
 
 const BLOCK_EXITS = new Set([10, 11, 12, 13]);
 /** `exit 13 (new slug, ...)`: a fresh scout slug has no idea file yet, which is expected, not a drop. */
@@ -35,9 +35,13 @@ export function scoutBriefProblems(text: string): string[] {
 
 /** Soft flags (never change the exit code): a brief without an `already-done-check:` line. */
 export function scoutBriefWarnings(text: string): string[] {
-  return parseScoutBriefs(text)
-    .filter((b) => !b.lines.some((l) => ALREADY_DONE_RE.test(l)))
-    .map((b) => `WARN ${b.slug}: no already-done-check: line (git log -S<symbol> / git grep result)`);
+  const out: string[] = [];
+  for (const b of parseScoutBriefs(text)) {
+    if (!b.lines.some((l) => ALREADY_DONE_RE.test(l))) out.push(`WARN ${b.slug}: no already-done-check: line (git log -S<symbol> / git grep result)`);
+    const redFix = RED_FIX_SLUG_RE.test(b.slug) || b.lines.some((l) => E2E_SPEC_RE.test(l));
+    if (redFix && !b.lines.some((l) => TOUCHED_SINCE_RE.test(l))) out.push(`WARN ${b.slug}: red-fix brief has no touched-since: line (git log <last-green>..main -- <spec> output)`);
+  }
+  return out;
 }
 
 interface PoolVerdict { code: number; reason?: string }

@@ -16,4 +16,4 @@ Partly shipped: slug dedupe against ideas/done and merged slugs ([scout-dedupe-a
 
 ## Update 2026-12-10 (scout-brief-already-done-check-slice)
 
-The `already-done-check:` line is now flagged by `scout:check` (see [scout-brief-already-done-check-slice](../done/scout-brief-already-done-check-slice.md)). Left: the touched-since rule for red-fix briefs (`git log --oneline <last-green-sha>..main -- <spec>` as the brief's first step) and naming the line in `.claude/rules/coordinator-loop.md` rule 8.3 (owner-edited file).
+The `already-done-check:` line is now flagged by `scout:check` (see [scout-brief-already-done-check-slice](../done/scout-brief-already-done-check-slice.md)), and so is the `touched-since:` line on red-fix briefs (see [scout-red-fix-touched-since-flag](../done/scout-red-fix-touched-since-flag.md)). Left: naming both lines in `.claude/rules/coordinator-loop.md` rule 8.3 (owner-edited file).
