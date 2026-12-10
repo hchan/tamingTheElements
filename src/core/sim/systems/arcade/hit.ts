@@ -19,6 +19,7 @@ import { applyWound,displaceVictim, riderDef } from './wound';
 import { meterOnHit } from './meter';
 import { blockHit, parry } from './guard';
 import { gemBubbleAbsorb, gemHitPm, gemTidalSlow } from './gem-effects';
+import { gemGustPull, gemSkinPm } from './gem-earth-air';
 import { elementalDamagePm } from './elemental-buff';
 import { applyStun, chargeTick, isGuarding, stunImmune } from './stun';
 import { capDamage, terrainDamagePm } from './terrain';
@@ -131,7 +132,10 @@ export function applyArcadeHit(
   const scaled = scalePm === 1000 ? raw : (raw * scalePm) / 1000;
   // Giant (gem): the attacker's damage and knockback scale (gemHitPm is 1000 without it).
   const gpm = gemHitPm(s, attacker);
-  const amount = gpm === 1000 ? scaled : (scaled * gpm) / 1000;
+  const scaledG = gpm === 1000 ? scaled : (scaled * gpm) / 1000;
+  // Stone skin (gem): the victim takes less (gemSkinPm is 1000 without it).
+  const skin = gemSkinPm(s, victim);
+  const amount = skin === 1000 ? scaledG : (scaledG * skin) / 1000;
   const before = s.hp[victim] ?? 0;
   s.hp[victim] = before - amount;
   sink.emit(source, SimEventKind.damage, { target: victim, attacker, amount });
@@ -172,6 +176,7 @@ export function applyArcadeHit(
     }
   }
   if (!guard && !armoured && rdef !== undefined) displaceVictim(s, victim, knockbackDir(s, source, victim, dir), rdef, (dir + 4) & 7);
+  if (!guard && !armoured) gemGustPull(s, attacker, victim); // Pulling gust (gem): after the knockback, so the pull wins
   const dealt = damageDealt(before, amount);
   const stun = defIdx === CHARGE_DEF ? CHARGE_STUN_TICKS
     : defIdx === TRAP_SPIKE_DEF ? TRAP_SPIKE_STUN_TICKS : (HIT_STUN[defIdx] ?? HIT_STUN_TICKS[strength]);

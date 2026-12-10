@@ -24,6 +24,7 @@ import { checkPerfectDodge } from './arcade/dash';
 import { releaseCount, slotAbility, SUPER_BULLET } from './ability-info';
 import { castDir } from './arcade/aim';
 import { gemHoming, gemOnSpawn, gemPower, shardGrace } from './arcade/gem-effects';
+import { gemPierce, gemPierced } from './arcade/gem-earth-air';
 import { shotBlocked } from './arcade/terrain';
 import { freeRoot } from './arcade/snag';
 import { initSteer, steerStep } from './arcade/steer';
@@ -269,7 +270,7 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     const box = { x, y, w: s.w[id] ?? 0, h: s.h[id] ?? 0 };
     const tbox = { x: s.x[target] ?? 0, y: s.y[target] ?? 0, w: s.w[target] ?? 0, h: s.h[target] ?? 0 };
     if (!aabbOverlap(box, tbox)) continue;
-    if (shardGrace(s, id)) continue;
+    if (shardGrace(s, id) || gemPierced(s, id)) continue;
     if (isInvulnerable(s, target)) {
       // Arcade only: an invulnerable character lets bullets through; a dasher may score a perfect dodge.
       checkPerfectDodge(s, sink, id, target);
@@ -295,6 +296,7 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     }
     if (isArcade(s) && s.team[id] !== s.team[target]) gemSplit(world, id, x, y, s.dir[id] ?? 0);
     onProjectileHit(world, ABILITY_DEFS[s.defId[id] ?? 0]?.id ?? '', target, attacker);
+    if (isArcade(s) && s.team[id] !== s.team[target] && gemPierce(s, id)) continue; // Rolling boulder (gem): flies on after its first hit
     // Arcade releases on the shooter (KNOWN-BUG:bullet-count-on-active fixed there: a tag must not strand its count).
     despawn(world, id, isArcade(s) ? attacker : hitHolder(world, id));
   }
