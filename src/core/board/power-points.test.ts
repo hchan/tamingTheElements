@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { BOARD_SIZE, NEXUS, ringOf } from './board';
 import type { BoardElement, Piece, Side } from './board';
-import { POWER_POINT_COUNT, applyTurnStartPerks, heldPoints, holdsAllPoints, mirrorSquare, perkOf, powerPointAt, powerPointsFor } from './power-points';
+import { newBoard, applyMove, legalMoves, reachOf, type Move } from './board';
+import { POWER_POINT_COUNT, applyTurnStartPerks, enablePowerPoints, heldPoints, holdsAllPoints, mirrorSquare, perkOf, powerPointAt, powerPointsFor } from './power-points';
 
 function piece(id: number, side: Side, x: number, y: number): Piece {
   return { id, hero: { id: 'h', element: 'fire', maxHealth: 100, speed: 6 }, side, hp: 100, x, y };
@@ -107,5 +108,37 @@ describe('applyTurnStartPerks', () => {
     };
     expect(run()).toEqual(run());
     expect(run()).toEqual([1, 43]);
+  });
+});
+
+describe('power points wired into the board turn change', () => {
+  const setup = (on: boolean) => {
+    const s = newBoard(3);
+    const side1 = s.pieces.filter((p) => p.side === 1);
+    const healer = side1[0] as Piece;
+    const flier = side1[1] as Piece;
+    healer.x = 4; healer.y = 5; healer.hp = 50;
+    flier.x = 2; flier.y = 6;
+    const pts = [{ x: 4, y: 5, element: 'water' as const }, { x: 2, y: 6, element: 'fire' as const }];
+    if (on) enablePowerPoints(s, pts);
+    const m = legalMoves(s).find((l) => l.targetId === -1) as Move;
+    applyMove(s, m);
+    return { s, healer, flier };
+  };
+
+  it('flag off: no perk on the turn change', () => {
+    const { s, healer } = setup(false);
+    expect(s.turn).toBe(1);
+    expect(healer.hp).toBe(50);
+    expect(s.reachBonus).toBeUndefined();
+  });
+
+  it('flag on: the side starting its turn heals in place and gets +1 reach', () => {
+    const { s, healer, flier } = setup(true);
+    expect(s.turn).toBe(1);
+    expect(healer.hp).toBe(50 + Math.floor(healer.hero.maxHealth / 10));
+    expect(s.reachBonus).toEqual([0, 1]);
+    const maxStep = Math.max(...legalMoves(s).filter((l) => l.pieceId === flier.id).map((l) => Math.max(Math.abs(l.x - flier.x), Math.abs(l.y - flier.y))));
+    expect(maxStep).toBe(reachOf(flier.hero.speed) + 1);
   });
 });

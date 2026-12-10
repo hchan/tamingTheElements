@@ -6,7 +6,7 @@
  */
 import { seedSfc32 } from '../rng/seed';
 import { BOARD_SIZE, bandOf, ringOf } from './board';
-import type { BoardBand, BoardElement, Piece, Side } from './board';
+import type { BoardBand, BoardElement, BoardState, Piece, Side } from './board';
 
 export interface PowerPoint {
   readonly x: number;
@@ -95,4 +95,14 @@ export function applyTurnStartPerks(points: readonly PowerPoint[], pieces: reado
     if (pc) pc.hp = Math.min(pc.hero.maxHealth, pc.hp + Math.floor((pc.hero.maxHealth * perk.percent) / 100));
   }
   return reach;
+}
+
+/**
+ * Turns the power point perks on for a board (default off: a board without this call behaves as before). From then on every turn change
+ * calls `applyTurnStartPerks` for the side that starts its turn: heals in place and sets `reachBonus` for that side. The hook lives on the
+ * state so board.ts needs no runtime import of this file (no cycle). Heals apply after the normal start-of-turn heal.
+ */
+export function enablePowerPoints(s: BoardState, points: readonly PowerPoint[]): void {
+  s.turnStart = (side) => applyTurnStartPerks(points, s.pieces, side);
+  s.reachBonus = [0, 0];
 }
