@@ -70,6 +70,27 @@ describe('Board scene', () => {
     scene.update(0);
     expect(emit).toHaveBeenCalledWith('board-fight', { fight: expect.objectContaining({ stage: expect.any(String) as string }) as unknown, pending: targets[0] });
   });
+
+  it('resolveFight plays the pending contest, saves the run, emits board-line and then does nothing', () => {
+    localStorage.clear();
+    const { scene, emit, press } = make();
+    scene.create(newBoardRun(1));
+    const m = (scene as unknown as { model: BoardFrameModel }).model;
+    const { piece, targets } = contestFor(m.run);
+    m.cursor = { ...m.cursor, x: targets[0]?.x ?? 0, y: targets[0]?.y ?? 0, selected: piece.id, targets };
+    press('Enter');
+    scene.update(0);
+    const turn = m.run.state.turn;
+    emit.mockClear();
+    scene.resolveFight(true);
+    expect(m.run.state.turn).not.toBe(turn);
+    expect(localStorage.getItem('tte.board.v1')).not.toBeNull();
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith('board-line', expect.any(String));
+    emit.mockClear();
+    scene.resolveFight(true);
+    expect(emit).not.toHaveBeenCalled();
+  });
 });
 
 /** Puts an enemy next to a piece of the side to move until a contest move exists. */
