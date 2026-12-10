@@ -1,4 +1,4 @@
-import { CLEANSE_COOLDOWN_TICKS, SUPPORT_CAST_TICKS } from '../../../data/arcade';
+import { CLEANSE_COOLDOWN_TICKS, ENTRY_BOOST_EXPIRE_TICKS, SUPPORT_CAST_TICKS } from '../../../data/arcade';
 import { inFight, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
 import { Cmd } from '../../commands';
@@ -79,6 +79,7 @@ function castPartnerCleanse(world: SimWorld, sink: EventSink, team: number, id: 
   s.arcade[e + ArcadeE.cleanseReadyAt] = g + CLEANSE_COOLDOWN_TICKS;
   s.arcade[e + ArcadeE.supportCastUntil] = g + SUPPORT_CAST_TICKS;
   const t = target * ARCADE_E;
+  s.arcade[t + ArcadeE.entryBoostUntil] = g + ENTRY_BOOST_EXPIRE_TICKS;
   let cleared = 0;
   if ((s.arcade[t + ArcadeE.rootUntil] ?? 0) > g) cleared++;
   freeRoot(s, sink, id, target);

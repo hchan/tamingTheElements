@@ -64,14 +64,16 @@ export const countIdx = (id: number, slot: number): number => id * ABIL_STRIDE +
  * none; Ember, Gale or Stoneskin by the caster's element, systems/arcade/elemental.ts). `runUntil` is the game tick a Run
  * (Run Away / Run Towards, FUN-DESIGN 2.29) ends (0 = not running) and `runReadyAt` the first tick of the next one.
  * `supportCastUntil` is the game tick the caster's support cast (partner Cleanse) ends; until then it is not `isFree`.
+ * `entryBoostUntil` is the game tick the entry boost a partner support cast armed on a benched hero expires (0 = none; one at a time, consumed or cleared by the tag entrance, systems/arcade/tag.ts).
  */
 export const ArcadeE = {
   stunUntil: 0, kbVx: 1, kbVy: 2, juggle: 3, invulnUntil: 4, dashUntil: 5, dashReadyAt: 6, blockUntil: 7,
   parryUntil: 8, parryLockUntil: 9, guardDrain: 10, comboStunTotal: 11, wallBounced: 12, aim: 13,
   dashDodged: 14, weatherReadyAt: 15, chargeUntil: 16, chargeReadyAt: 17, rootUntil: 18, rootImmuneUntil: 19,
   trapReadyAt: 20, trapSlowUntil: 21, elemReadyAt: 22, elemUntil: 23, cleanseReadyAt: 24, runUntil: 25, runReadyAt: 26, supportCastUntil: 27,
+  entryBoostUntil: 28,
 } as const;
-export const ARCADE_E = 28;
+export const ARCADE_E = 29;
 /**
  * Per team; `pressTick` is 11 ints (primary, secondary, dash, guard, super, weather, charge, trap, elemental, cleanse, run): the game tick of the last rising edge plus
  * one (0 = none). `prevCmd` is the last raw command; `pressUsed` has bit k set once press k ran, and CHORD_FLAG while a
@@ -127,13 +129,13 @@ export const ARCADE_LENGTH = ARCADE_WORLD_BASE + ARCADE_W;
 
 /**
  * Gem block (SimState.gems, systems/arcade/gems.ts): GEMS_PER_ROUND entries of GEM_STRIDE ints (`GemF`: centre x, y,
- * taken 0|1), then per team GEM_T ints (`GemT`: active kind plus one (0 none), until game tick, used-kinds bitmask),
+ * taken 0|1), then per team GEM_T ints (`GemT`: active kind plus one (0 none), until game tick, Giant's grown fighter id plus one, used-kinds bitmask),
  * then world ints (`GemW`: placed 0|1 for this round, picks drawn so far, which seeds the next kind draw).
  */
 export const GemF = { x: 0, y: 1, taken: 2 } as const;
 export const GEM_STRIDE = 3;
-export const GemT = { active: 0, until: 1, used: 2 } as const;
-export const GEM_T = 3;
+export const GemT = { active: 0, until: 1, grown: 2, used: 3 } as const;
+export const GEM_T = 4;
 export const GemW = { placed: 0, picks: 1 } as const;
 export const GEM_TEAM_BASE = GEMS_PER_ROUND * GEM_STRIDE;
 export const GEM_WORLD_BASE = GEM_TEAM_BASE + TEAM_COUNT * GEM_T;

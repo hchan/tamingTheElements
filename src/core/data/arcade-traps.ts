@@ -110,6 +110,18 @@ export const ELEMENTAL_COOLDOWN_TICKS: readonly number[] = [0, 1750, 1250, 1750,
 export const CLEANSE_COOLDOWN_TICKS = 500;
 /** Support cast (partner Cleanse, support slice D): the caster is not `isFree` for this many ticks and so open to hits. */
 export const SUPPORT_CAST_TICKS = 20;
+/** Entry boost (support slice C): a partner cast arms the bench partner; the boost expires this many ticks after the cast. */
+export const ENTRY_BOOST_EXPIRE_TICKS = 500;
+/** The one boost kind so far (shield): extra entrance invulnerability, in game ticks, added on top of the tag entrance's own. */
+export const ENTRY_BOOST_SHIELD_TICKS = 30;
+/**
+ * Bench heal (support slice B, estimates): the active hero heals its living bench partner by SUPPORT_HEAL_PM per mille of the
+ * partner's max HP (halved while the partner is above SUPPORT_HEAL_HALVE_ABOVE_PM of max HP), never above its `restCap`, on the
+ * team's shared support pool for SUPPORT_HEAL_COOLDOWN_TICKS (8 s).
+ */
+export const SUPPORT_HEAL_PM = 250;
+export const SUPPORT_HEAL_HALVE_ABOVE_PM = 700;
+export const SUPPORT_HEAL_COOLDOWN_TICKS = 400;
 export const ELEMENTAL_DAMAGE_PM = 1250;
 export const ELEMENTAL_ARMOR_PM = 800;
 export const ELEMENTAL_SPEED_PM = 1300;

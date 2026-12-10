@@ -366,7 +366,7 @@ export function arcadePlayfield(): Aabb {
 /** Arcade start row: fighters vertically centred in the playfield. */
 export const ARCADE_START_Y = PLAYFIELD_INSET_TOP + (PLAYFIELD.h - CHARACTER_HEIGHT) / 2;
 /**
- * Arcade start columns (WP 38d; closer in SIM_VERSION 139): 320 px inside a 1280 span centred in the wider arena
+ * Arcade start columns (WP 38d; closer in SIM_VERSION 144): 320 px inside a 1280 span centred in the wider arena
  * (P1 x 640, P2 x 1200, 480 px between the hero boxes; it was 160 inset, 880 apart, too far for a first exchange).
  */
 export const ARCADE_SPAWN_SPAN_X = (ARCADE_ARENA_WIDTH - ARENA_WIDTH) / 2;
@@ -469,6 +469,7 @@ export const OT_SPECS: readonly OtSpec[] = [
 export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number }[] = [
   { slug: 'crimson-fire', kind: OtKind.burning },
   { slug: 'scorch-breath', kind: OtKind.burning },
+  { slug: 'fire-blast', kind: OtKind.burning },
   { slug: 'slime-blast', kind: OtKind.venom },
   { slug: 'stinging-filament', kind: OtKind.venom },
 ];

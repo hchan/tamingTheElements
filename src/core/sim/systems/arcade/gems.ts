@@ -1,7 +1,7 @@
 import { ARCADE_P1_START_X, ARCADE_P2_START_X, ARCADE_START_Y } from '../../../data/arcade';
 import { CHARACTER_HEIGHT, CHARACTER_WIDTH } from '../../../data/chapters';
 import {
-  GEM_BOX_PX, GEM_BUFF_TICKS, GEM_EDGE_PX, GEM_FALLBACK_SLOTS, GEM_KINDS, GEM_REDRAWS, GEM_SPACING_PX, GEM_SPAWN_CLEAR_PX, GEMS_PER_ROUND,
+  GEM_BOX_PX, GEM_BUFF_TICKS, GemFire, GEM_EDGE_PX, GEM_FALLBACK_SLOTS, GEM_KINDS, GEM_REDRAWS, GEM_SPACING_PX, GEM_SPAWN_CLEAR_PX, GEMS_PER_ROUND,
 } from '../../../data/gems';
 import { seedSfc32 } from '../../../rng/seed';
 import { inFight, isArcade, now } from '../../clock';
@@ -12,6 +12,8 @@ import {
 } from '../../state';
 import type { SimWorld } from '../../world';
 import { controlledId } from '../movement';
+import { stepGemEarthAir } from './gem-earth-air';
+import { endGemBuff, growGiant } from './gem-effects';
 import { kindOf, stageOf } from './terrain';
 
 /**
@@ -21,6 +23,7 @@ import { kindOf, stageOf } from './terrain';
  * element picks a gem up on overlap (`gemTaken`): the kind is drawn from the team's unused kinds with the stream
  * `gems.pick.<n>`; after all three are used a gem fizzles (power -1). No power-up has an effect yet: the kind is stored.
  */
+const FIRE = 1;
 const AW = (f: number): number => ARCADE_WORLD_BASE + f;
 const TB = (team: number, f: number): number => GEM_TEAM_BASE + team * GEM_T + f;
 
@@ -28,7 +31,7 @@ const TB = (team: number, f: number): number => GEM_TEAM_BASE + team * GEM_T + f
 export function clearGems(s: SimState): void {
   if (s.gems.length === 0) return;
   s.gems.fill(0, 0, GEM_TEAM_BASE);
-  for (let team = 0; team < TEAM_COUNT; team++) s.gems.fill(0, TB(team, GemT.active), TB(team, GemT.used));
+  for (let team = 0; team < TEAM_COUNT; team++) endGemBuff(s, team);
   s.gems[GEM_WORLD_BASE + GemW.placed] = 0;
 }
 
@@ -114,9 +117,10 @@ export function stepGems(world: SimWorld, sink: EventSink): void {
   const g = now(s);
   for (let team = 0; team < TEAM_COUNT; team++) {
     const until = s.gems[TB(team, GemT.until)] ?? 0;
-    if (until !== 0 && g >= until) s.gems.fill(0, TB(team, GemT.active), TB(team, GemT.used));
+    if (until !== 0 && g >= until) endGemBuff(s, team);
   }
   if (!inFight(s)) return;
+  stepGemEarthAir(world, sink);
   if ((s.gems[GEM_WORLD_BASE + GemW.placed] ?? 0) === 0) place(world);
   const stage = stageOf(s);
   if (stage < 1 || stage > 4) return;
@@ -135,7 +139,9 @@ export function stepGems(world: SimWorld, sink: EventSink): void {
       s.gems[b + GemF.taken] = 1;
       const power = drawKind(s, team);
       if (power >= 0) {
+        endGemBuff(s, team); // a second pickup replaces the active power-up
         s.gems[TB(team, GemT.active)] = power + 1;
+        if (stage === FIRE && power === GemFire.giant) growGiant(s, id, team);
         s.gems[TB(team, GemT.until)] = g + GEM_BUFF_TICKS;
       }
       sink.emit(id, SimEventKind.gemTaken, { team, gem: i, element: stage, power, x: gx, y: gy });

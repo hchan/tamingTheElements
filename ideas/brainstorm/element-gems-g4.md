@@ -22,3 +22,5 @@ Done on main: `src/game/hud/gem-buff-model.ts`, `src/game/fx/gem-shapes.ts`, `sr
 Progress 2026-12-08: the Giant ring geometry `src/game/fx/gem-giant-ring.ts` (+ test) is on main but not mounted (gem-giant-ring-geometry). Still open: painter/mount, audio, screenshot e2e.
 
 Audio model done: `src/game/audio/gem-cues.ts` (pickup and fizzle per element, pure, tested, not wired); wiring to the audio player waits on G1 (`GemTaken`).
+
+Progress 2026-12-09: shipped gem-taken-view.ts (gemTaken event to burst, buff reading, aria) in element-gems-g4-slice. Still open: RenderView gem fields, painter/mount, wiring of bursts, Giant ring and audio, screenshot e2e.
