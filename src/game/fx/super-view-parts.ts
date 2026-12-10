@@ -29,6 +29,12 @@ const BAND_OPACITY = 0.5;
 /** 72 and 52 logical px stay about 17 and 12 CSS px on the 390x844 phone's letterboxed canvas (about 304 px wide). */
 const NAME_PX = 72;
 
+/**
+ * The band wash: a dark, desaturated tone of the element colour. Air is pale (0xc8f0ff), so its usual grade left a washed
+ * stripe on the pale air floor; it gets a deeper storm slate so the pale name, edge rules and glow read against it.
+ */
+export const bandFill = (element: Element): number => (element === 'air' ? mute(ELEMENT_COLORS.air, 0.5, 0.12) : mute(ELEMENT_COLORS[element], 0.45, 0.5));
+
 /** Name outline width: a pale element tint (Air) over a pale sky needs a thicker dark outline to stay readable (QA r73). */
 export const nameStrokePx = (tint: number): number => {
   const luma = (((tint >> 16) & 255) * 299 + ((tint >> 8) & 255) * 587 + (tint & 255) * 114) / 255000;
@@ -169,7 +175,7 @@ export function styleBand(parts: RunnerParts, caster: { element: Element }, img:
   const k = slot.k;
   const ext = slot.ext;
   // Grim grade: the band is a dark, desaturated wash of the element colour (the element word below is the main cue).
-  parts.band.setFillStyle(mute(ELEMENT_COLORS[caster.element], 0.45, 0.5)).setSize(SPAN, BAND_H * k);
+  parts.band.setFillStyle(bandFill(caster.element)).setSize(SPAN, BAND_H * k);
   const tint = mute(ELEMENT_COLORS[caster.element], 0.95, 1.05);
   parts.name.setColor(`#${tint.toString(16).padStart(6, '0')}`).setStroke('#0a0806', nameStrokePx(tint));
   paintBandArt(parts, tint, k, ext);
