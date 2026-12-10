@@ -17,6 +17,12 @@ export type ArcadeAiLevel = typeof AI_EASY | typeof AI_NORMAL | typeof AI_HARD;
  */
 export const ARCADE_AI_TRANSLUCENT_BLIND_ON = false;
 
+/**
+ * Hard AI no sidestep (idea hard-ai-no-sidestep-dark), built dark: when on, a Hard AI's dodge dash goes toward the foe
+ * instead of the `sidestepBit` side step. Measurement only; never committed on.
+ */
+export const ARCADE_AI_HARD_NO_SIDESTEP_ON = false;
+
 /** Easy opening grace (SIM_VERSION 97, QA r110 #12): Easy drops these offensive bits for this many ticks after each round's FIGHT (3.5 s). */
 export const ARCADE_AI_EASY_OPENING_TICKS = 175;
 export const ARCADE_AI_EASY_OPENING_MASK: Command =
