@@ -76,6 +76,11 @@ export class HudPortraits {
     }
   }
 
+  /** Visible number labels keyed `team.slot.row` (test probe: which bench chip shows which number). */
+  labelEntries(): Record<string, string> {
+    return Object.fromEntries([...this.labels].filter(([, t]) => t.visible).map(([k, t]) => [k, t.text]));
+  }
+
   /** The text of the visible number labels (test probe). */
   labelTexts(): string[] {
     return [...this.labels.values()].filter((t) => t.visible).map((t) => t.text);
