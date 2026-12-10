@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-17
 sim: no
 size: big
@@ -28,3 +28,6 @@ Related: the Online join-flow redesign (planned 2026-11-17) should be lobby-read
 
 ## Sub-ideas (2026-11-28, high priority)
 lobby-01 to lobby-09, chat-lobby-01, chat-lobby-02 (ask drafted, reply pending, in done/), chat-screenshot-verify in ideas/brainstorm/, chat-wire-report-button in ideas/done/.
+
+## Closed 2026-12-10
+Shipped: lobby protocol (LOBBY_LIST/LOBBY_ROWS in docs/ONLINE-PROTOCOL.md), lobby screen, quick match, display name, room expiry and private room code (done: lobby-01 to lobby-08, lobby-04-lobby-screen, lobby-10-live-lobby-link, online-quick-match, chat-lobby-01); the backend request is done (lobby-08-backend-request). The hosted service is the backend session's. Leftover live checks are carried by lobby-09-live-smoke, lobby-10b-live-screenshot-and-join-accept and online-p2-live-verify (brainstorm).
