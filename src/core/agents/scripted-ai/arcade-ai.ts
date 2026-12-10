@@ -208,5 +208,8 @@ export function benchHealSensible(level: ArcadeAiLevel, a: ArcadeView, foeDist: 
   return a.partnerPm >= 0 && a.partnerPm < ARCADE_AI_BENCH_HEAL_BELOW_PM && foeDist >= ARCADE_AI_BENCH_HEAL_SAFE_FOE_PX && a.oppStun === 0;
 }
 
+/** Heroes whose AI never casts the bench heal (hero-aware retune, bench-heal-ai-hero-aware-retune): empty by default. */
+export const ARCADE_AI_BENCH_HEAL_SKIP: readonly string[] = [];
+
 /** Data flag: the scripted AI uses the bench heal. PARKED OFF (NO-GO: 2v2 balance moved 8 heroes past 5.0pp, umbrel to 60.9%; see ideas/done/support-bench-heal-remaining-slice.md). */
 export const ARCADE_AI_BENCH_HEAL_ON = Boolean(0);
