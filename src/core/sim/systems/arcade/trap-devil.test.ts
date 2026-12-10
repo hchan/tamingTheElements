@@ -13,7 +13,7 @@ import type { SimWorld } from '../../world';
 import { Press } from './buffer';
 import { skipIntro } from './round-testkit';
 import { castTrap, stepTraps } from './trap';
-import { devilBlocks } from './trap-devil';
+import { devilBlocks, devilMeleeHit } from './trap-devil';
 
 const T = (slot: number, f: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE + f;
 const A = (w: SimWorld, f: number): number => w.state.arcade[T(0, f)] ?? 0;
@@ -114,6 +114,37 @@ describe('Dust Devil (Cyclonius slot 3, dark flag)', () => {
     expect(devilBlocks(s, sink, shotOn(w, 4), true)).toBe(true);
     expect(A(w, TrapF.kind)).toBe(0);
     expect(sink.events.some((e) => e.kind === SimEventKind.trapTriggered && e['reason'] === TrapReason.broken)).toBe(true);
+  });
+
+  it('flag on: a melee for 10 breaks the devil, less reduces it, a Hurricane counts once', () => {
+    const w = armed();
+    const s = w.state;
+    const sink = new EventSink(now(s));
+    const melee = (id: number, dmg: number): number => {
+      s.team[id] = 1; s.owner[id] = 1; s.hp[id] = dmg; s.w[id] = 20; s.h[id] = 20;
+      s.x[id] = A(w, TrapF.x); s.y[id] = A(w, TrapF.y);
+      return id;
+    };
+    const hurricane = melee(3, 4);
+    devilMeleeHit(s, sink, hurricane, true);
+    expect(A(w, TrapF.armAt)).toBe(-6);
+    s.hp[hurricane] = 2;
+    devilMeleeHit(s, sink, hurricane, true);
+    advanceGameClock(s);
+    devilMeleeHit(s, sink, hurricane, true);
+    expect(A(w, TrapF.armAt)).toBe(-6);
+    devilMeleeHit(s, sink, melee(4, 10), true);
+    expect(A(w, TrapF.kind)).toBe(0);
+    expect(sink.events.some((e) => e.kind === SimEventKind.trapTriggered && e['reason'] === TrapReason.broken)).toBe(true);
+  });
+
+  it('flag off: a melee leaves the devil alone', () => {
+    const w = armed();
+    const s = w.state;
+    const id = 3;
+    s.team[id] = 1; s.hp[id] = 50; s.w[id] = 20; s.h[id] = 20; s.x[id] = A(w, TrapF.x); s.y[id] = A(w, TrapF.y);
+    devilMeleeHit(s, new EventSink(0), id, false);
+    expect(A(w, TrapF.armAt)).toBe(-DEVIL_HP);
   });
 
   it('flag on: expires after its life', () => {
