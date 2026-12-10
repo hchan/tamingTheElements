@@ -164,6 +164,12 @@ export const ARCADE_AI_ROLL_ON: boolean = false;
 export const ARCADE_AI_ROLL_LANE_PX = 80;
 
 /**
+ * Counter-swap (counter-swap-ai-dark, DARK): Normal and Hard tag out of block-stun only with this on AND the sim's
+ * COUNTER_SWAP_ENABLED true. Easy never does.
+ */
+export const ARCADE_AI_COUNTER_SWAP_ON: boolean = false;
+
+/**
  * Hard ease (hard-ai-ease-flag-slice, DARK): Hard parries, dodges and guards nearly every ranged shot yet never defends against
  * projectile-less explosion-melee heroes, a 47-53pp 1v1 spread. With this on, `knobsFor` and `fatigueFloor`
  * (arcade-ai-ease.ts) give Hard the eased row and floor below; Easy and Normal never change. Owner-gated: leave off.
