@@ -53,6 +53,8 @@ export const TRAP_TUSK_DEF = 0x104;
 export const TRAP_URCHIN_DEF = 0x105;
 /** Def id of the Resonance Chime ring (dark flag RESONANCE_CHIME_ENABLED): a medium trap hit with plain hit-stun and no TRAP_HIT_FLOOR. */
 export const TRAP_CHIME_DEF = 0x106;
+/** Ash Maw bite (Sindarosa slot 3): a medium trap hit that roots and burns but never stuns (design: a root instead of a stun). */
+export const TRAP_MAW_DEF = 0x107;
 
 /** Def index of the Snag throw (entangling-vines): its own hit never breaks the root it just set (parked lever 6). */
 const SNAG_DEF = ALL_ABILITIES.findIndex((d) => d.id === 'entangling-vines');
@@ -100,7 +102,7 @@ export function applyArcadeHit(
   const s = world.state;
   const team = s.team[source] ?? 0;
   const strength = defIdx === SUPER_DEF ? HitStrength.super : defIdx === CHARGE_DEF ? HitStrength.medium
-    : defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF || defIdx === TRAP_TUSK_DEF || defIdx === TRAP_URCHIN_DEF || defIdx === TRAP_CHIME_DEF ? HitStrength.medium : (HIT_STRENGTH[defIdx] ?? HitStrength.light);
+    : defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF || defIdx === TRAP_TUSK_DEF || defIdx === TRAP_URCHIN_DEF || defIdx === TRAP_CHIME_DEF || defIdx === TRAP_MAW_DEF ? HitStrength.medium : (HIT_STRENGTH[defIdx] ?? HitStrength.light);
   // Supers are unblockable (FUN-DESIGN 2.8).
   const sup = strength === HitStrength.super;
   // A grab (roster batch 3) beats Guard and Parry like a super.
@@ -125,7 +127,7 @@ export function applyArcadeHit(
   // The attacker race's Arcade damage pm (FUN-DESIGN 2.13), a super takes arcadeSuperPm (1000 unless listed). A trap hit takes it on its base,
   // floored at TRAP_HIT_FLOOR, before the chart (WP 39e), so a low-damagePm race's trap is not worth 13 HP.
   const pm = sup ? arcadeSuperPm(attDef?.id ?? '') : arcadeRaceNumbers(attDef?.id ?? '')[1];
-  const trap = defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF || defIdx === TRAP_TUSK_DEF || defIdx === TRAP_URCHIN_DEF || defIdx === TRAP_CHIME_DEF;
+  const trap = defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF || defIdx === TRAP_TUSK_DEF || defIdx === TRAP_URCHIN_DEF || defIdx === TRAP_CHIME_DEF || defIdx === TRAP_MAW_DEF;
   const hitBase = trap ? Math.max((base * Math.min(pm, TRAP_PM_CAP)) / 1000, defIdx === TRAP_URCHIN_DEF || defIdx === TRAP_CHIME_DEF ? 0 : TRAP_HIT_FLOOR) : base;
   const racePm = trap ? 1000 : pm;
   const input = { base: hitBase, attackerMult: s.dmgMult[attacker] ?? 1, attEl, defEl, defReductionPct: damageDecreasePct(s, victim) };
@@ -195,7 +197,7 @@ export function applyArcadeHit(
     : defIdx === TRAP_TUSK_DEF ? Math.min(TUSK_STUN_TICKS, COMBO_STUN_CAP_TICKS) : defIdx === TRAP_SPIKE_DEF ? TRAP_SPIKE_STUN_TICKS : defIdx === TRAP_URCHIN_DEF ? URCHIN_STUN_TICKS : (HIT_STUN[defIdx] ?? HIT_STUN_TICKS[strength]);
   if (!guard && defIdx !== SNAG_DEF) breakRootOnHit(s, sink, source, victim);
   if (guard) blockHit(world, sink, source, victim, dealt);
-  else if (!armoured && rid?.replaceStun !== true && (sup || forcedHitStun(s, victim) || !stunImmune(s, victim))) applyStun(world, sink, source, victim, counter ? Math.max(stun, HIT_STUN_TICKS[Math.min(strength + 1, 3)] ?? stun) : stun, sup);
+  else if (!armoured && defIdx !== TRAP_MAW_DEF && rid?.replaceStun !== true && (sup || forcedHitStun(s, victim) || !stunImmune(s, victim))) applyStun(world, sink, source, victim, counter ? Math.max(stun, HIT_STUN_TICKS[Math.min(strength + 1, 3)] ?? stun) : stun, sup);
   meterOnHit(s, sink, source, team, victim, dealt);
   return dealt;
 }

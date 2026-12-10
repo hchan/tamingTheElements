@@ -14,7 +14,7 @@ import type { SimWorld } from '../../world';
 import { Press } from './buffer';
 import { skipIntro } from './round-testkit';
 import { castTrap, stepTraps } from './trap';
-import { flutterPops } from './trap-flutter';
+import { douseFlutters, flutterPops } from './trap-flutter';
 
 const T = (slot: number, f: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE + f;
 const A = (w: SimWorld, f: number): number => w.state.arcade[T(0, f)] ?? 0;
@@ -112,6 +112,31 @@ describe('Ember Flutter (Fiara slot 3, dark flag)', () => {
     }
     expect(A(w, TrapF.kind)).toBe(0);
     expect(sink.events.some((e) => e.kind === SimEventKind.trapTriggered)).toBe(true);
+  });
+
+  it('flag on: a water shot douses it (reason doused, no damage); a fire shot still pops it', () => {
+    const w = armed();
+    const s = w.state;
+    s.x[1] = A(w, TrapF.x); s.y[1] = A(w, TrapF.y);
+    const hp = s.hp[1];
+    const sink = new EventSink(now(s));
+    const sx = A(w, TrapF.x) + 5;
+    const sy = A(w, TrapF.y) + 5;
+    douseFlutters(s, sink, 0, sx, sy, 10, 10, true); // own team: untouched
+    douseFlutters(s, sink, 1, sx, sy, 10, 10, false); // flag off: untouched
+    expect(A(w, TrapF.kind)).toBe(TrapKind.fireBomb);
+    douseFlutters(s, sink, 1, sx, sy, 10, 10, true);
+    expect(A(w, TrapF.kind)).toBe(0);
+    const ev = sink.events.filter((e) => e.kind === SimEventKind.trapTriggered);
+    expect(ev.length).toBe(1);
+    expect(ev[0]?.['reason']).toBe(TrapReason.doused);
+    expect(s.hp[1]).toBe(hp);
+    const f = armed(); // a fire shot (no douse call) still pops it
+    f.state.x[1] = A(f, TrapF.x); f.state.y[1] = A(f, TrapF.y);
+    f.state.team[2] = 1; f.state.owner[2] = 1; f.state.w[2] = 10; f.state.h[2] = 10;
+    f.state.x[2] = A(f, TrapF.x) + 5; f.state.y[2] = A(f, TrapF.y) + 5;
+    expect(flutterPops(f, new EventSink(0), 2, true)).toBe(true);
+    expect(f.state.hp[1]).toBeLessThan(10_000);
   });
 
   it('flag off: plain Fire Bomb, shots pass, hash equals the no-flag run', () => {
