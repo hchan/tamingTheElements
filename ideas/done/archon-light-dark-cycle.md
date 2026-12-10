@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -34,3 +34,7 @@ Decision for slices: a match is about 60-120 s, so use a match-length cycle (one
 - Tests: phase at tick 0 is day; flips at the half-cycle tick; blend is 0..1000 monotone through the crossfade; same inputs give the same output (determinism); reduced motion gives no animation; badge and announcer line for both phases.
 - Acceptance: `gate:fast` green; `pnpm e2e:smoke` unaffected; one real-game screenshot of day and night tint (visual work rule). Do not touch `src/core`, goldens or baselines.
 
+
+## Shipped (2026-12-10)
+
+Slice A done (view cycle); slice B shipped dark as [light-cycle-damage-dark](light-cycle-damage-dark.md). The flag flip with a SIM_VERSION bump remains.

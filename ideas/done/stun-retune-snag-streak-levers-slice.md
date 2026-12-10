@@ -6,7 +6,7 @@ added: 2026-12-08
 
 # Stun retune, Snag streak lever: root ticks into comboStunTotal (NO-GO, parked)
 
-Twin of ideas/brainstorm/stun-retune-snag-streak-levers.md (slice slug stun-retune-snag-streak-levers-slice).
+Twin of ideas/done/stun-retune-snag-streak-levers.md (slice slug stun-retune-snag-streak-levers-slice).
 
 Lever built: a fresh stun chain on a Snag-rooted fighter starts `comboStunTotal` at the root ticks left (capped at `COMBO_STUN_CAP_TICKS`; the
 full root the Snag's own hit just set is not counted, or the Snag hit would cap-recover itself: the first attempt did that and broke

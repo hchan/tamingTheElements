@@ -6,7 +6,7 @@ added: 2026-12-10
 
 # Stun retune: shorter Snag root (lever 4) NO-GO, parked
 
-Twin of ideas/brainstorm/stun-retune-snag-streak-levers.md. Built behind `SHORT_SNAG_ROOT_ENABLED = false` / `SHORT_SNAG_ROOT_PM = 500`
+Twin of ideas/done/stun-retune-snag-streak-levers.md. Built behind `SHORT_SNAG_ROOT_ENABLED = false` / `SHORT_SNAG_ROOT_PM = 500`
 (data/arcade-traps.ts) with `snagRootTicks()` in snag.ts; off is byte-identical (no SIM_VERSION bump, no re-record). Tests in stun-hit.test.ts
 (flag-off pin; flag-on scaling; mutation proof: flipping the default to true fails the pin and the existing "roots 60" Snag test).
 

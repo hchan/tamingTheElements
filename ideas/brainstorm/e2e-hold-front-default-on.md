@@ -14,3 +14,7 @@ Split from [e2e-connection-holding-front-remaining](../done/e2e-connection-holdi
 ## Triage 2026-12-10 (ideas-triage-close-15)
 
 Still open: tools/ci/e2e-server.ts line 191 still gates the front on `TTE_E2E_HOLD_FRONT === '1'` (opt-in); the default was not flipped and no PC e2e run is recorded.
+
+## 2026-12-10 (e2e-hold-front-default-on-helper)
+
+Default flipped in tools/ci/e2e-server.ts (`holdFrontOn(env)`, opt out `TTE_E2E_HOLD_FRONT=0`). PC e2e verify owed; this idea stays open until a PC e2e run is recorded.

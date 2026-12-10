@@ -6,7 +6,7 @@ added: 2026-12-10
 
 # Stun lockShare measure: Hard 1v1 and 2v2 (Normal and Hard), measurement only
 
-Twin of ideas/brainstorm/stun-retune-snag-streak-levers.md; follows ideas/done/stun-lockshare-measure-slice.md. No sim change, no flags, no SIM_VERSION bump.
+Twin of ideas/done/stun-retune-snag-streak-levers.md; follows ideas/done/stun-lockshare-measure-slice.md. No sim change, no flags, no SIM_VERSION bump.
 
 Tool change only: `tools/sim/stun-lock.ts` gained `--ai-level 1..5` (default 3, so the old numbers are unchanged) and `--per-race` (adds a `perRace` lockShare map;
 a race is read from the team side, so 2v2 assumes a mono-race team). Test: tests/repo/stun-lock-cli.test.ts (bad level exits 2).

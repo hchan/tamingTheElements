@@ -247,6 +247,12 @@ export const TERRAIN_TELEGRAPH_TICKS = 30;
 export const TERRAIN_SLOW_ENABLED = false;
 export const TERRAIN_SLOW_PM = 700;
 /**
+ * Slice C (fire half) of archon-terrain-rules, built DARK: while TERRAIN_FIRE_BURN_ENABLED is false nothing changes. When
+ * on, a hero of another element whose centre is on a fire patch in the fight gets the existing burning over-time status
+ * (applyOt, burn rules unchanged; re-applied only once it is gone, so it never stacks from the patch).
+ */
+export const TERRAIN_FIRE_BURN_ENABLED = false;
+/**
  * Patch layout: 3 to 5 patches (TERRAIN_COUNT_MIN + int(TERRAIN_COUNT_SPAN)), sides TERRAIN_SIDE_MIN + k * TERRAIN_SIDE_STEP
  * for k below TERRAIN_SIDE_STEPS, every patch at least one hero (TERRAIN_GAP) from the walls, from each other and from
  * every hero, spawn and projectile; TERRAIN_TRIES draws per patch (pair). The centre patch goes first, and a layout
@@ -260,3 +266,10 @@ export const TERRAIN_SIDE_STEPS = 5;
 export const TERRAIN_GAP = 80;
 export const TERRAIN_TRIES = 64;
 export const TERRAIN_DRAWS = 8;
+/**
+ * Siren stand-still (slice B of archon-special-piece-behaviours), built DARK: while STILL_CAST_ENABLED is false nothing
+ * changes. When on, the caster of an ability with `stillCastTicks` (data field; Fire Blast first) cannot walk or start
+ * a Dash for that many game ticks from the cast. STILL_CAST_TICKS is an estimate (not measured), 25 ticks = 0.5 s.
+ */
+export const STILL_CAST_ENABLED = false;
+export { STILL_CAST_TICKS } from '../data/abilities-a';

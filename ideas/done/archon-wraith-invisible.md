@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -18,3 +18,7 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 
 - OPEN slice: AI that does not see through the shimmer, and the attack/reload reveal tell.
 - OPEN slice: AI does not see through the shimmer, plus a reveal tell on attack or reload (2026-11-30; only the shimmer view slice shipped).
+
+## Shipped (2026-12-10)
+
+Slices done: [wraith-cast-reveal-tell](wraith-cast-reveal-tell.md) and [wraith-ai-blind-dark](wraith-ai-blind-dark.md). Only the flag flip remains (owner/measure call).

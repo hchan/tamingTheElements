@@ -82,3 +82,11 @@ Still open: M moves for responsive.spec.ts, sprite-sheets.spec.ts and tester-mod
 ## Progress (test-pyramid-tester-mode-down, 2026-12-10)
 
 Correction to the triage above: sprite-sheets already moved by [pyramid-stage-hazards-and-sprite-sheets-down](../done/pyramid-stage-hazards-and-sprite-sheets-down.md); only responsive remains. tester-mode: deleted the e2e `?cheats=1 enables it in test builds` (pinned by `src/game/app/main.dom.test.ts`, red when `if (flags.cheats) tester.enable()` is removed) and cut the Tester options menu / panel / `#testerOff` tail from the first test (pinned by `settings-tester.dom.test.ts` and `panel.dom.test.ts`, red when the Off handler's `session.disable()` and the cheatsButton `tester.enable()` are removed); badge-on and reload-off smoke kept. All breaks reverted. Floors lowered in `e2e-durations.json` and `e2e-raw-waits.json`.
+
+## Slice 7 (test-pyramid-responsive-help-routes-down, 2026-12-10)
+
+Done: responsive help-link route list moved to `help.dom.test.ts` (see [done twin](../done/test-pyramid-responsive-help-routes-down.md)). Still open: combo-anchor/callout-pop-lanes M moves, so the idea stays.
+
+## Progress (test-pyramid-responsive-fullscreen-down, 2026-12-10)
+
+Responsive fullscreen e2e deleted, pinned by `presentation.dom.test.ts` (see [done twin](../done/test-pyramid-responsive-fullscreen-down.md)). Idea stays open.

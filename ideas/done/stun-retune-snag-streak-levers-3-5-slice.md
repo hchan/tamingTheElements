@@ -6,7 +6,7 @@ added: 2026-12-08
 
 # Stun retune lever 5 (post-cap invulnerability 20 -> 30) NO-GO, parked
 
-Twin of ideas/brainstorm/stun-retune-snag-streak-levers.md. Cheapest of levers 3-5 = lever 5: `RECOVERY_INVULN_TICKS` 20 -> 30. Built behind
+Twin of ideas/done/stun-retune-snag-streak-levers.md. Cheapest of levers 3-5 = lever 5: `RECOVERY_INVULN_TICKS` 20 -> 30. Built behind
 `LONG_RECOVERY_INVULN_ENABLED = false` (data/arcade-traps.ts) with `recoveryInvulnTicks()` in stun.ts; off is byte-identical (no SIM_VERSION bump, no re-record).
 
 Measurement (`tools/sim/control-streaks.mts 24 120 1 --level=N`, 24 seeds, main of 2026-12-10, flag forced on locally):
