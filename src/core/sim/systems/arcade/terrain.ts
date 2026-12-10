@@ -124,11 +124,15 @@ export const AIR_DIVERT_STEP = 1;
 
 /**
  * Air patch divert (dark): while a shot of a non-air owner is inside an air patch its velocity bends by a fixed
- * whole-number step (integer only, no trig). True when it bent. `on` defaults to the dark flag; no event yet.
+ * whole-number step (integer only, no trig). True when it bent. `on` defaults to the dark flag. Emits
+ * `projectileDiverted {x, y}` on the tick the shot enters a patch (its previous position `px, py` was outside every patch).
  */
-export function shotDiverted(s: SimState, id: number, on: boolean = TERRAIN_AIR_DIVERT_ENABLED): boolean {
+export function shotDiverted(s: SimState, sink: EventSink, id: number, on: boolean = TERRAIN_AIR_DIVERT_ENABLED): boolean {
   if (!on || stageOf(s) !== 4 || kindOf(s, s.owner[id] ?? 0) === 4) return false;
   if (patchOver(s, s.x[id] ?? 0, s.y[id] ?? 0, s.w[id] ?? 0, s.h[id] ?? 0) < 0) return false;
+  if (patchOver(s, s.px[id] ?? 0, s.py[id] ?? 0, s.w[id] ?? 0, s.h[id] ?? 0) < 0) {
+    sink.emit(id, SimEventKind.projectileDiverted, { x: s.x[id] ?? 0, y: s.y[id] ?? 0 });
+  }
   s.vy[id] = (s.vy[id] ?? 0) + AIR_DIVERT_STEP;
   return true;
 }

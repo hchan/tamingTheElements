@@ -36,6 +36,7 @@
     "loading-splash-shot.spec.ts": "P2",
     "tour-boss-splash-shot.spec.ts": "P2",
     "about-backdrop-shot.spec.ts": "P2",
+    "team-reveal-shot.spec.ts": "P2",
     "a11y.spec.ts": "P1",
     "ability-icons-shot.spec.ts": "P2",
     "ability-cue-shots.spec.ts": "P2",
