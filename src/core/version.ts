@@ -453,5 +453,7 @@
  * (Unnumbered, dark: summon-moth-chase-burst-slice. No bump: with `withSummons` off nothing changes. A fire hero plants the Ember Moth, kind 5, that chases and bursts; go-live bumps SIM_VERSION in a later slice.)
  * 151: Arcade only (Classic hashes unchanged). Element gems go live (ideas/done/element-gems-golive-slice.md): `GEMS_ON` (core and app) and `GEM_GUIDE_LIVE` flip to true, so Arcade matches spawn gems and carry the gem block. 144-150 are taken.
  *    Re-record reason (gem power-up numbers tuned in data/gems.ts): the Arcade match now creates the gem block and spawns gems, so Arcade state hashes, goldens and balance baselines change; Classic goldens change only in the simVersion header.
+ * 152: Arcade only (Classic hashes unchanged). Ouroth Wyrm Coil dead zone: ability data `fromCentre` (melee.ts `centreBox`) starts the grab box at the caster's centre line (E: x+cw/2 .. x+cw/2+cw/2+w) so a foe overlapping the 200 px body is caught; the grab throw (`displaceVictim`) runs along the cast aim instead of the centre-to-centre direction.
+ *    Re-record reason: Ouroth grab dead zone fixed (ideas/done/qa-hero-ouroth-wyrm-coil-overlap-deadzone.md); Arcade behaviour changed on purpose; Classic bit-identical; Arcade goldens with a Wyrm Coil and the Arcade baselines re-recorded.
  */
-export const SIM_VERSION = 151;
+export const SIM_VERSION = 152;

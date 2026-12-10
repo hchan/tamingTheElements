@@ -26,5 +26,5 @@ export const FRAME_TRACE: Readonly<Record<string, TraceRow>> = {
   "tentacleLash": { spawn: 0, hit: 1, ready: 60 },
   "tornado": { spawn: 0, hit: 5, ready: 350 },
   "tuskGore": { spawn: 0, hit: 1, ready: 150 },
-  "wyrmCoil": { spawn: 0, hit: 13, ready: 175 },
+  "wyrmCoil": { spawn: 0, hit: 1, ready: 175 },
 };
