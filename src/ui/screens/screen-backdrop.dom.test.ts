@@ -50,4 +50,14 @@ describe('Credits and Settings header backdrops', () => {
     const a = mount('about'); await flush();
     expect((a.querySelector('h1') as HTMLElement).style.getPropertyValue('--splash-bg')).toContain('arena-fire.webp');
   });
+
+  it('About body text, link and credits sit inside the scrim panel, not loose on the page art', () => {
+    const a = mount('about');
+    const panel = a.querySelector('.menuPage > .aboutPanel');
+    expect(panel).not.toBeNull();
+    expect(panel?.querySelector('a.contactLink')).not.toBeNull();
+    expect(panel?.querySelectorAll('ul.creditsList > li').length).toBeGreaterThan(1);
+    expect(panel?.querySelectorAll('p').length).toBeGreaterThan(1);
+    expect(a.querySelectorAll('.menuPage > p, .menuPage > ul').length).toBe(0);
+  });
 });
