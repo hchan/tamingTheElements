@@ -366,11 +366,11 @@ export function arcadePlayfield(): Aabb {
 /** Arcade start row: fighters vertically centred in the playfield. */
 export const ARCADE_START_Y = PLAYFIELD_INSET_TOP + (PLAYFIELD.h - CHARACTER_HEIGHT) / 2;
 /**
- * Arcade start columns (WP 38d): the Classic spots (160 px inside a 1280 span) on the 1280 span centred in the wider
- * arena, so a round starts as it looked on the 1280 arena (P1 x 480, P2 x 1360). Wider spawns are a later tuning WP.
+ * Arcade start columns (WP 38d; closer in SIM_VERSION 149): 320 px inside a 1280 span centred in the wider arena
+ * (P1 x 640, P2 x 1200, 480 px between the hero boxes; it was 160 inset, 880 apart, too far for a first exchange).
  */
 export const ARCADE_SPAWN_SPAN_X = (ARCADE_ARENA_WIDTH - ARENA_WIDTH) / 2;
-export const ARCADE_SPAWN_INSET = 160;
+export const ARCADE_SPAWN_INSET = 320;
 export const ARCADE_P1_START_X = ARCADE_SPAWN_SPAN_X + ARCADE_SPAWN_INSET;
 export const ARCADE_P2_START_X = ARCADE_SPAWN_SPAN_X + ARENA_WIDTH - ARCADE_SPAWN_INSET - CHARACTER_WIDTH;
 
