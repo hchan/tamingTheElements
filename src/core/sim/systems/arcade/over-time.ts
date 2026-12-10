@@ -1,11 +1,11 @@
 import { ALL_ABILITIES } from '../../../data/abilities-all';
-import { BLEED_ENABLED, HOT_ENABLED, HOT_PARTNER_ENABLED, STATIC_ENABLED, WEATHER_EFFECTS_ENABLED, WEATHER_RAIN_BURN_TRIM_EVERY, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
+import { weatherEffectRow } from '../../../data/ambient-effects';
+import { BLEED_ENABLED, HOT_ENABLED, HOT_PARTNER_ENABLED, STATIC_ENABLED, WEATHER_EFFECTS_ENABLED, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
 import { flagBit } from '../../../flags';
 import { inFight, isArcade, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
 import { EntityFlag, EntityKind, MAX_ENTITIES, STATUS_SLOTS, World as W, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
-import { AmbientKind } from './ambient-weather';
 import { ambientWeatherOf } from './ambient-weather-step';
 import { removeStatus, StatusField, StatusId, statusBase, statusSlot } from '../status';
 
@@ -114,7 +114,8 @@ export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink,
   if (!otOn(s) || !inFight(s)) return;
   const g = now(s);
   // Weather effect (dark, WEATHER_EFFECTS_ENABLED): in rain, burning loses one tick of time every WEATHER_RAIN_BURN_TRIM_EVERY ticks.
-  const rainTrim = weatherEffects && g % WEATHER_RAIN_BURN_TRIM_EVERY === 0 && ambientWeatherOf(s).kind === AmbientKind.rain;
+  const trimEvery = weatherEffects ? weatherEffectRow(ambientWeatherOf(s).kind).burnTrimEvery : 0;
+  const rainTrim = trimEvery > 0 && g % trimEvery === 0;
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (!isLive(s, id)) continue;
     for (let slot = 0; slot < STATUS_SLOTS; slot++) {
