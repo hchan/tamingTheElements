@@ -15,3 +15,4 @@ Source of the idea: Archon II. Archon II: power points cycle inward and give mag
 - 2026-12-10: pure `applyTurnStartPerks` added (ideas/done/power-points-turn-perks.md). Still open: calling it from the board turn flow, feeding the reach bonus into moves, UI.
 Decisions (2026-12-10, the builder's own choices, owner may overrule): 3 point-reflected pairs on rings 1-3; fire and air power points give +1 reach, water and earth give a 10% heal.
 - 2026-12-10: perks wired into the board turn change behind an off-by-default hook (`enablePowerPoints`; ideas/done/archon-power-points-turn-wire.md). Still open: enabling it in the real board run, UI.
+- 2026-12-10: `tools/sim/board-paper.ts --power-points` enables the perks in the paper run and prints mean points held per side (ideas/done/board-paper-power-points-flag.md). Still open: UI.
