@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_ABILITIES, CHARACTERS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
+  ALL_ABILITIES, CHARACTERS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
 } from '@core/index';
 import { FRAME_TRACE, type TraceRow } from './training-frame-trace.generated';
 import {
@@ -8,6 +8,7 @@ import {
   frameDataFor,
   guardFrameData,
   superJumpFrameData,
+  rollFrameData,
   LastCastTracker,
 } from './training-frame-data';
 
@@ -72,6 +73,7 @@ interface Fake {
   capture?: { sprite: string; readyTick: number; cooldownTicks: number };
   arcade?: boolean;
   superJump?: boolean;
+  roll?: boolean;
 }
 const fullView = (f: Fake, slots: { sprite: string; readyTick: number; cooldownTicks: number }[] = []) =>
   asView({
@@ -79,7 +81,7 @@ const fullView = (f: Fake, slots: { sprite: string; readyTick: number; cooldownT
     arcade: () =>
       f.arcade === false
         ? undefined
-        : { active: () => 3, dashIn: () => f.dash ?? 0, guarding: () => f.guarding ?? false, superJump: () => f.superJump ?? false },
+        : { active: () => 3, dashIn: () => f.dash ?? 0, guarding: () => f.guarding ?? false, superJump: () => f.superJump ?? false, roll: () => f.roll ?? false },
   });
 
 describe('Dash and Guard frame data', () => {
@@ -198,6 +200,26 @@ describe('Super jump frame data', () => {
     const off = new LastCastTracker(0, { ...on, enabled: false });
     off.poll(fullView({ dash: 0, superJump: true }));
     expect(off.poll(fullView({ dash: 30, superJump: true }))).toMatchObject({ label: 'Dash' });
+  });
+});
+
+describe('Roll frame data', () => {
+  const on = { enabled: true, dashTicks: DASH_TICKS, recoveryTicks: ROLL_RECOVERY_TICKS };
+  it('is hidden while the core flag is off (the shipped data)', () => {
+    expect(rollFrameData()).toBe(ROLL_ENABLED ? expect.anything() : undefined);
+  });
+  it('flag off hides the row; flag on shows it, with the numbers it is given', () => {
+    expect(rollFrameData({ ...on, enabled: false })).toBeUndefined();
+    expect(rollFrameData(on)).toEqual({ startup: 0, active: DASH_TICKS, recovery: ROLL_RECOVERY_TICKS, startupKnown: true });
+    expect(rollFrameData({ ...on, recoveryTicks: ROLL_RECOVERY_TICKS + 5 })?.recovery).toBe(ROLL_RECOVERY_TICKS + 5);
+  });
+  it('the tracker labels a roll when enabled, a plain Dash otherwise', () => {
+    const live = new LastCastTracker(0, undefined, on);
+    live.poll(fullView({ dash: 0, roll: true }));
+    expect(live.poll(fullView({ dash: 30, roll: true }))).toEqual({ ...rollFrameData(on), label: 'Roll', team: 0 });
+    const off = new LastCastTracker(0, undefined, { ...on, enabled: false });
+    off.poll(fullView({ dash: 0, roll: true }));
+    expect(off.poll(fullView({ dash: 30, roll: true }))).toMatchObject({ label: 'Dash' });
   });
 });
 
