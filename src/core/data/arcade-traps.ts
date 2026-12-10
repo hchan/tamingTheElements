@@ -114,6 +114,8 @@ export const LEECH_DRIP_HP = 1;
 export const LEECH_MAX_HP = 12;
 export const LEECH_LIFE_TICKS = 250;
 export const LEECH_COOLDOWN_TICKS = 600;
+/** hp Curomo pays to cast a Brine Leech (never drops him below 1). Estimate. */
+export const LEECH_TITHE_HP = 5;
 
 /**
  * Ashen Maw (Sindarosa slot 3, ideas/brainstorm/signature-slot3-sindarosa.md, docs/design/signature-traps.md; DARK: nothing uses it while this

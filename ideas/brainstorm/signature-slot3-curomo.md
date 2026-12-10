@@ -17,3 +17,4 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
 
 Remaining: dark slice done ([signature-slot3-curomo-dark](../done/signature-slot3-curomo-dark.md)); left: 30% slow (stun.ts), tithe, Dash break, AI use, view, flag on with SIM_VERSION bump.
+- Progress 2026-12-10: tithe (LEECH_TITHE_HP = 5) and Dash break built, flag still off ([signature-slot3-curomo-leech-dash-break-and-tithe](../done/signature-slot3-curomo-leech-dash-break-and-tithe.md)); left: 30% slow (stun.ts), AI use, view, flag on with SIM_VERSION bump.
