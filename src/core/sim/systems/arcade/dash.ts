@@ -1,10 +1,10 @@
 import {
   DASH_ATTACK_CANCEL_FROM, DASH_CANCEL_TICKS, DASH_COOLDOWN_TICKS, DASH_CURVE_SUM_PM, DASH_RECOVERY_TICKS, DASH_SPEED_MULT,
-  DASH_TICKS, METER_PERFECT_DODGE, ROLL_COOLDOWN_TICKS, ROLL_ENABLED, ROLL_LAND_PX, ROLL_MAX_PX, ROLL_TRIGGER_PX,
+  DASH_TICKS, METER_PERFECT_DODGE, ROLL_COOLDOWN_TICKS, SUPER_JUMP_COOLDOWN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_SPEED_MULT_PM, ROLL_ENABLED, ROLL_LAND_PX, ROLL_MAX_PX, ROLL_TRIGGER_PX,
 } from '../../../data/arcade';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../../math/dir8';
 import { now } from '../../clock';
-import { cmdAxisX, cmdAxisY, type Command } from '../../commands';
+import { Cmd, cmdAxisX, cmdAxisY, hasCmd, type Command } from '../../commands';
 import { SimEventKind, type EventSink } from '../../events';
 import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
@@ -14,7 +14,7 @@ import { isRooted } from './snag';
 import { isRunning, runDirection } from './run-move';
 import { pending, Press, usePress } from './buffer';
 import { gainMeter } from './meter';
-import { dashTick, isDashInvulnerable, isFree, isRoll } from './stun';
+import { dashTick, isDashInvulnerable, isFree, isRoll, isSuperJump } from './stun';
 
 /**
  * Starts `team`'s dash (FUN-DESIGN 2.7) on a pending dash press (a `Cmd.dash` edge or a double tap, buffered like the
@@ -37,14 +37,15 @@ export function startDash(world: SimWorld, sink: EventSink, team: number, raw: C
   const foe = controlledId(world, 1 - team);
   const run = foe >= 0 && isRunning(s, id) ? runDirection(world, id, foe) : -1; // a dash in a run goes the run's way (FUN-DESIGN 2.29)
   const dir = run >= 0 ? run : held >= 0 ? held : castDir(s, id);
-  const speed = (s.speed[id] ?? 0) * DASH_SPEED_MULT;
+  const jump = SUPER_JUMP_ENABLED && run < 0 && hasCmd(raw, Cmd.up) && hasCmd(raw, Cmd.down); // the up+down chord (see SUPER_JUMP_ENABLED)
+  const speed = jump ? ((s.speed[id] ?? 0) * DASH_SPEED_MULT * SUPER_JUMP_SPEED_MULT_PM) / 1000 : (s.speed[id] ?? 0) * DASH_SPEED_MULT;
   s.vx[id] = (DIR8_X[dir] ?? 0) * speed;
   s.vy[id] = (DIR8_Y[dir] ?? 0) * speed;
-  const roll = held >= 0 && run < 0 ? rollTravel(s, id, foe, DIR8_X[dir] ?? 0) : 0;
+  const roll = !jump && held >= 0 && run < 0 ? rollTravel(s, id, foe, DIR8_X[dir] ?? 0) : 0;
   if (roll > 0) s.vx[id] = ((DIR8_X[dir] ?? 0) * roll * 1000) / DASH_CURVE_SUM_PM; // a roll covers `roll` px along x
   s.arcade[e + ArcadeE.dashUntil] = g + DASH_TICKS;
-  s.arcade[e + ArcadeE.rollMark] = roll > 0 ? g + DASH_TICKS : 0;
-  s.arcade[e + ArcadeE.dashReadyAt] = g + (roll > 0 ? ROLL_COOLDOWN_TICKS : DASH_COOLDOWN_TICKS);
+  s.arcade[e + ArcadeE.rollMark] = jump ? -(g + DASH_TICKS) : roll > 0 ? g + DASH_TICKS : 0; // negated end marks a super jump
+  s.arcade[e + ArcadeE.dashReadyAt] = g + (jump ? SUPER_JUMP_COOLDOWN_TICKS : roll > 0 ? ROLL_COOLDOWN_TICKS : DASH_COOLDOWN_TICKS);
   s.arcade[e + ArcadeE.dashDodged] = 0;
   usePress(s, team, Press.dash);
   sink.emit(id, SimEventKind.dashed, { dir });
@@ -91,7 +92,7 @@ export function checkPerfectDodge(s: SimState, sink: EventSink, id: number, targ
 export function cancelDashIntoAttack(world: SimWorld, team: number): void {
   const s = world.state;
   const id = controlledId(world, team);
-  if (id < 0 || dashTick(s, id) < DASH_ATTACK_CANCEL_FROM || isRoll(s, id)) return; // a roll cannot cancel into an attack
+  if (id < 0 || dashTick(s, id) < DASH_ATTACK_CANCEL_FROM || isRoll(s, id) || isSuperJump(s, id)) return; // a roll or super jump cannot cancel into an attack
   if (!pending(s, team, Press.primary) && !pending(s, team, Press.secondary)) return;
   s.arcade[id * ARCADE_E + ArcadeE.dashUntil] = now(s) - DASH_RECOVERY_TICKS;
   s.vx[id] = 0;

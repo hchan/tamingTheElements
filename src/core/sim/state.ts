@@ -65,7 +65,7 @@ export const countIdx = (id: number, slot: number): number => id * ABIL_STRIDE +
  * (Run Away / Run Towards, FUN-DESIGN 2.29) ends (0 = not running) and `runReadyAt` the first tick of the next one.
  * `supportCastUntil` is the game tick the caster's support cast (partner Cleanse) ends; until then it is not `isFree`.
  * `entryBoostUntil` is the game tick the entry boost a partner support cast armed on a benched hero expires (0 = none; one at a time, consumed or cleared by the tag entrance, systems/arcade/tag.ts).
- * `rollMark` equals `dashUntil` while the current dash is a roll (FUN-DESIGN 2.7), else it is stale or 0 (`isRoll`, stun.ts).
+ * `rollMark` equals `dashUntil` while the current dash is a roll (FUN-DESIGN 2.7), -`dashUntil` while it is a super jump (`isSuperJump`), else it is stale or 0 (`isRoll`, stun.ts).
  */
 export const ArcadeE = {
   stunUntil: 0, kbVx: 1, kbVy: 2, juggle: 3, invulnUntil: 4, dashUntil: 5, dashReadyAt: 6, blockUntil: 7,
