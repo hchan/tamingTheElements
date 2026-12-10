@@ -17,7 +17,7 @@ import { castTrap, stepTraps } from './trap';
 
 const T = (slot: number, f: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE + f;
 const GAME_TICK = ARCADE_WORLD_BASE + ArcadeW.gameTick;
-const hpOf = (hp: Int32Array): number => hp[1] ?? 0;
+const hpOf = (hp: ArrayLike<number>): number => hp[1] ?? 0;
 
 function duel(hero: string): SimWorld {
   const setup: MatchSetup = {
