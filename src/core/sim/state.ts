@@ -1,3 +1,4 @@
+import { GEMS_PER_ROUND } from '../data/gems';
 import { STREAM_NAMES } from '../rng/streams';
 
 /** Capacity constants. Entity id == slot index. */
@@ -124,6 +125,20 @@ export const ARCADE_TEAM_BASE = MAX_ENTITIES * ARCADE_E;
 export const ARCADE_WORLD_BASE = ARCADE_TEAM_BASE + TEAM_COUNT * ARCADE_T;
 export const ARCADE_LENGTH = ARCADE_WORLD_BASE + ARCADE_W;
 
+/**
+ * Gem block (SimState.gems, systems/arcade/gems.ts): GEMS_PER_ROUND entries of GEM_STRIDE ints (`GemF`: centre x, y,
+ * taken 0|1), then per team GEM_T ints (`GemT`: active kind plus one (0 none), until game tick, used-kinds bitmask),
+ * then world ints (`GemW`: placed 0|1 for this round, picks drawn so far, which seeds the next kind draw).
+ */
+export const GemF = { x: 0, y: 1, taken: 2 } as const;
+export const GEM_STRIDE = 3;
+export const GemT = { active: 0, until: 1, used: 2 } as const;
+export const GEM_T = 3;
+export const GemW = { placed: 0, picks: 1 } as const;
+export const GEM_TEAM_BASE = GEMS_PER_ROUND * GEM_STRIDE;
+export const GEM_WORLD_BASE = GEM_TEAM_BASE + TEAM_COUNT * GEM_T;
+export const GEMS_LENGTH = GEM_WORLD_BASE + 2;
+
 export const F64_FIELDS = [
   'x', 'y', 'px', 'py', 'vx', 'vy', 'w', 'h', 'hp', 'maxHp', 'dmgMult', 'healMult', 'speed', 'baseSpeed', 'restCap',
 ] as const;
@@ -149,10 +164,12 @@ export type SimState = { readonly [K in F64Name]: Float64Array } & {
   readonly rng: Uint32Array;
   /** Arcade block (ArcadeE/ArcadeT/ArcadeW); length 0 in Classic. */
   readonly arcade: Int32Array;
+  /** Element gem block (GemF/GemT/GemW, data/gems.ts); length 0 unless Arcade and GEMS_ON, so it adds nothing to the hash. */
+  readonly gems: Int32Array;
 };
 
 /** `arcade` sizes the Arcade block: ARCADE_LENGTH when the Arcade ruleset is on, else 0 (Classic). */
-export function createSimState(matchSeed = 0, arcade = false): SimState {
+export function createSimState(matchSeed = 0, arcade = false, gems = false): SimState {
   const s: Record<string, Float64Array | Int32Array | Uint32Array> = {};
   for (const f of F64_FIELDS) s[f] = new Float64Array(MAX_ENTITIES);
   for (const f of I32_FIELDS) s[f] = new Int32Array(MAX_ENTITIES);
@@ -162,6 +179,7 @@ export function createSimState(matchSeed = 0, arcade = false): SimState {
   s['world'] = new Int32Array(WORLD_SLOTS);
   s['rng'] = new Uint32Array(RNG_WORDS);
   s['arcade'] = new Int32Array(arcade ? ARCADE_LENGTH : 0);
+  s['gems'] = new Int32Array(arcade && gems ? GEMS_LENGTH : 0);
   const state = s as unknown as SimState;
   state.world[World.matchSeed] = matchSeed | 0;
   return state;
@@ -171,7 +189,7 @@ type AnyArray = Float64Array | Int32Array | Uint32Array;
 
 /** Every backing array in a fixed order; snapshot, restore and hashing all follow it. `arcade` is empty in Classic. */
 export function stateArrays(s: SimState): AnyArray[] {
-  return [...F64_FIELDS.map((f) => s[f]), ...I32_FIELDS.map((f) => s[f]), s.teams, s.abil, s.status, s.world, s.rng, s.arcade];
+  return [...F64_FIELDS.map((f) => s[f]), ...I32_FIELDS.map((f) => s[f]), s.teams, s.abil, s.status, s.world, s.rng, s.arcade, s.gems];
 }
 
 export type SimSnapshot = AnyArray[];
