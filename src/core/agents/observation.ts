@@ -123,6 +123,8 @@ export interface ArcadeView {
    * partner is already at its `restCap`).
    */
   readonly benchHealIn?: number;
+  /** Slug of this side's active hero ('' with none); the AI's bench-heal skip list reads it. */
+  readonly selfHero?: string;
   /**
    * The rocks (FUN-DESIGN 2.15) this side cannot cross: the earth patches when the stage is earth and this side's
    * fighter is not of the earth element, else none. Fresh plain rectangles.
@@ -376,6 +378,7 @@ function arcadeViewOf(
     tagIn: Math.max(0, (s.teams[side * TEAM_STRIDE + TeamField.swapCooldownUntil] ?? 0) - g),
     ...partnersPm(s, members, self),
     benchHealIn: benchHealIn(s, side, members, self, g),
+    selfHero: self === undefined ? '' : CHARACTERS[s.defId[self.id] ?? 0]?.id ?? '',
     rocks: stageOf(s) === 3 && self !== undefined && kindOf(s, self.id) !== 3 ? patchRects(s) : [],
     snagSlot: self === undefined ? -1 : (ARCADE_SNAG_SLOT[CHARACTERS[s.defId[self.id] ?? 0]?.id ?? ''] ?? -1),
     oppGuarding: opp !== undefined && isGuarding(s, opp.id),

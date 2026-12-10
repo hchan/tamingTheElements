@@ -9,6 +9,8 @@ import { createObservationView, type ArcadeView } from '../agent';
 import { ArcadeTactics } from './arcade';
 import { AI_EASY, AI_NORMAL, type ArcadeAiLevel } from './arcade-ai-knobs';
 import { ZONER } from './arcade-ai';
+import { ARCADE_AI_BENCH_HEAL_SKIP } from './arcade-ai';
+import { benchHeal } from './arcade-kit';
 import { SETUP, fighter, view, shotIn } from './arcade-test-kit';
 
 const CAST = Cmd.elemental | Cmd.down;
@@ -33,6 +35,20 @@ describe('the Arcade AI uses the bench heal (support slice B)', () => {
     expect(casts({}, AI_NORMAL, fighter(600, 300))).toBe(false); // foe 400 px away: inside the 480 px safe radius
     expect(casts({}, AI_NORMAL, fighter(700, 300))).toBe(true);
     expect(casts({}, AI_EASY)).toBe(false);
+  });
+
+  it('the hero skip list: a listed hero returns no heal command, an unlisted one still heals, empty by default', () => {
+    expect(ARCADE_AI_BENCH_HEAL_SKIP).toEqual([]);
+    const v = (hero: string | undefined) => {
+      const ov = view({ benchHealIn: 0, partnerPm: 250, ...(hero === undefined ? {} : { selfHero: hero }) }, 0, fighter(200, 300), fighter(700, 300));
+      return benchHeal(AI_NORMAL, ov, ov.arcade as ArcadeView, true, ['ouroth']);
+    };
+    expect(v('ouroth')).toBe(0);
+    expect(v('pax')).toBe(CAST);
+    expect(v(undefined)).toBe(CAST);
+    const ov = view({ benchHealIn: 0, partnerPm: 250, selfHero: 'ouroth' }, 0, fighter(200, 300), fighter(700, 300));
+    expect(benchHeal(AI_NORMAL, ov, ov.arcade as ArcadeView, false, [])).toBe(0); // flag off: nothing
+    expect(benchHeal(AI_NORMAL, ov, ov.arcade as ArcadeView, true, [])).toBe(CAST); // empty skip: heals
   });
 
   it('is parked off by default (balance NO-GO): no cast without the explicit flag', () => {
