@@ -159,6 +159,30 @@ describe('measured cast trace for non-basic moves', () => {
   });
 });
 
+describe('measured self-buff trace', () => {
+  const rows = Object.entries(FRAME_TRACE as Record<string, TraceRow>).filter(([, r]) => r.spawn < 0 && r.hit < 0 && r.buff >= 0);
+  it('has at least 3 buff rows and the readout uses the measured buff tick as startup', () => {
+    expect(rows.length).toBeGreaterThanOrEqual(3);
+    for (const [sprite, row] of rows) {
+      const fd = frameDataFor(sprite, 9999);
+      expect(fd?.startup).toBe(row.buff);
+      expect(fd?.startupKnown).toBe(true);
+      expect(fd?.recovery).toBeLessThan(9999 - row.buff);
+    }
+  });
+  it('uses the slot cooldown for recovery when the trace never saw the cooldown end', () => {
+    const open = rows.find(([, r]) => r.ready <= r.buff);
+    if (!open) throw new Error('no buff row without ready');
+    const fd = frameDataFor(open[0], 400);
+    expect((fd?.startup ?? 0) + (fd?.active ?? 0) + (fd?.recovery ?? 0)).toBe(400);
+  });
+  it('is deterministic: regenerating the trace reproduces the committed buff rows', async () => {
+    const { traceTable } = await import('../../../tools/gen/gen-frame-trace');
+    const t = traceTable();
+    for (const [sprite, row] of rows) expect(t[sprite]).toEqual(row);
+  });
+});
+
 describe('Super jump frame data', () => {
   const on = { enabled: true, dashTicks: DASH_TICKS, recoveryTicks: SUPER_JUMP_RECOVERY_TICKS };
   it('is hidden while the core flag is off (the shipped data)', () => {
