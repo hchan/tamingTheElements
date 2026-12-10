@@ -11,7 +11,7 @@ const CASES = [
 
 describe('Hard (aiLevel 5) nykra vs vortigal edge-dither stalemate', () => {
   for (const c of CASES) {
-    it.fails(`seed ${String(c.seed)} ends in a KO, not a stalemate`, () => {
+    it(`seed ${String(c.seed)} ends in a KO, not a stalemate`, () => {
       const r = runMatch({ raceA: 'nykra', raceB: 'vortigal', agentA: 'scripted', agentB: 'scripted', seed: c.seed, level: 1, difficulty: 1, aIsTeam0: c.aIsTeam0, ruleset: 'arcade', aiLevel: 5, teamSize: 1 });
       expect(r.endReason).toBe('ko');
     }, 60000);

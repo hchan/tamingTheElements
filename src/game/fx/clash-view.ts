@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
-import type { RenderView, SimEvent } from '@core/index';
+import { TICK_MS, type RenderView, type SimEvent } from '@core/index';
 import { BURST_TICKS, ClashFx, burstAlpha, burstRadius, clashDim } from './clash-fx';
+import { clamp01 } from '../views/pose-math';
 
 /**
  * Phaser side of the Arcade clash burst (WP-arcade-clash): the defence view (`defence-view.ts`, itself mounted by the
@@ -13,7 +14,6 @@ import { BURST_TICKS, ClashFx, burstAlpha, burstRadius, clashDim } from './clash
 
 /** Over the fighters (0) and the defence effects (3), under the aim arrow (4) and the super dim (5). */
 const DEPTH = 3.5;
-const TICK_MS = 20;
 export const BURST_POOL = 8;
 /** Per burst: x, y, from (view time), under colour, over colour, cancel, flat. */
 const BS = 7;
@@ -65,7 +65,7 @@ export function mountClashView(
     g.clear();
     for (let i = live - 1; i >= 0; i--) {
       const o = i * BS;
-      const p = Math.min(1, Math.max(0, (t - (bursts[o + 2] ?? 0)) / BURST_TICKS));
+      const p = clamp01((t - (bursts[o + 2] ?? 0)) / BURST_TICKS);
       if (p >= 1) {
         live--;
         bursts.copyWithin(o, live * BS, live * BS + BS);

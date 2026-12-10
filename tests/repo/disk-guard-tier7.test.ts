@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hermetic } from './disk-guard-hermetic';
+import { scratchGit } from './scratch-git-testkit';
 
 const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
 
@@ -13,7 +14,7 @@ describe('disk-guard tier 7 (harder reclaim)', () => {
     const repo = join(dir, 'tamingTheElements');
     try {
       mkdirSync(join(repo, '.claude', 'worktrees'), { recursive: true });
-      const git = (...a: string[]): string => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: repo, encoding: 'utf8' });
+      const git = scratchGit(repo);
       git('init', '-q', '-b', 'main');
       git('commit', '-q', '--allow-empty', '-m', 'base');
       mkdirSync(join(dir, '.Trash'), { recursive: true });

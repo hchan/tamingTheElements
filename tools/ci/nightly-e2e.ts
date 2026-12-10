@@ -27,8 +27,8 @@ import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
 import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
 import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
-import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
-import { decidePrecheckRetry, readRetryState, writeRetryState } from './nightly-precheck-retry';
+import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, precheckReason, readPrecheck, writePrecheck } from './nightly-precheck';
+import { decidePrecheckRetry, readRetryState, readRetryStateChecked, writeRetryState } from './nightly-precheck-retry';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { restAlarmLine, restDeps } from './nightly-rest';
@@ -159,8 +159,10 @@ export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
     const moved = now !== '' && now !== sha && d.run('git', ['checkout', '--detach', '--force', now], wt, d.env).code === 0;
     if (moved) sha = now;
     if (!moved || precheck(d, wt, sha) === 'fail') {
-      d.alarm?.(notRunAlarm(d.now(), `precheck failed at ${sha.slice(0, 7)}; not submitted`));
-      return fail(sha, null, `precheck failed at ${sha.slice(0, 7)}; not submitted`);
+      const saved = readPrecheck(d.statusDir);
+      const reason = precheckReason(sha, saved?.sha === sha ? (saved.failing ?? []) : []);
+      d.alarm?.(notRunAlarm(d.now(), reason));
+      return fail(sha, null, reason);
     }
   }
   // A tier hands the router explicit spec files: --full keeps the full lane (hardSec 7 h), the files narrow the Playwright run.
@@ -185,10 +187,12 @@ export function submitRetry(d: Deps, tier?: NightlyTier): number {
 
 function submitRetryOn(d: Deps, tier?: NightlyTier): number {
   const prev = readStatus(d.statusDir);
-  const st = readRetryState(d.statusDir);
+  const read = readRetryStateChecked(d.statusDir);
+  // An unreadable file counts as one retry used (fewer retries is the safe direction), never a silent reset of the cap.
+  const st = read.corrupt && prev ? { failedSha: prev.sha, count: 1, lastStartMs: undefined as number | undefined } : read.state;
   const same = st && prev && st.failedSha === prev.sha;
   const mainSha = d.run('git', ['rev-parse', 'main'], d.repo, d.env).stdout.trim();
-  const dec = decidePrecheckRetry({ status: prev, mainSha, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, retriesDone: same ? st.count : 0, ...(same ? { lastStartMs: st.lastStartMs } : {}) });
+  const dec = decidePrecheckRetry({ status: prev, mainSha, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, retriesDone: same ? st.count : 0, ...(same && st.lastStartMs !== undefined ? { lastStartMs: st.lastStartMs } : {}) });
   d.out(`nightly: ${dec.line}\n`);
   if (dec.action !== 'retry' || !prev) return 0;
   mkdirSync(d.statusDir, { recursive: true });

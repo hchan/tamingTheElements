@@ -36,7 +36,9 @@ export const AI_LEVEL_MAX = 5;
 
 function digits(flag: string, raw: string, hint: string): number {
   if (!/^[0-9]+$/.test(raw)) throw new Error(`usage: --${flag} must be ${hint}, got "${raw}"`);
-  return Number(raw);
+  const n = Number(raw);
+  if (!Number.isSafeInteger(n)) throw new Error(`usage: --${flag} must be ${hint}, got "${raw}"`);
+  return n;
 }
 
 /** Strict parse of the fun-noise flags; throws a usage error naming the offending flag. */

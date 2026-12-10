@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  RATING_FLOOR,
+  RATING_K,
   RATING_START,
+  SEASON_RESET_PERCENT,
   expectedScore,
   newRecord,
   ratingLine,
@@ -17,8 +20,8 @@ describe('rating-elo', () => {
     expect(expectedScore(1500, 1500)).toBe(0.5);
   });
   it('equal-rated win gains K/2, loss loses K/2, draw is flat', () => {
-    expect(updateRating(1500, 1500, 'win')).toBe(1516);
-    expect(updateRating(1500, 1500, 'loss')).toBe(1484);
+    expect(updateRating(1500, 1500, 'win')).toBe(RATING_START + RATING_K / 2);
+    expect(updateRating(1500, 1500, 'loss')).toBe(RATING_START - RATING_K / 2);
     expect(updateRating(1500, 1500, 'draw')).toBe(1500);
   });
   it('upset wins pay more than expected wins', () => {
@@ -27,7 +30,7 @@ describe('rating-elo', () => {
   it('pair updates are near zero-sum and never go below zero', () => {
     const p = updatePair(1500, 1700, 'win');
     expect(Math.abs(p.a + p.b - 3200)).toBeLessThanOrEqual(1);
-    expect(updateRating(0, 3000, 'loss')).toBe(0);
+    expect(updateRating(RATING_FLOOR, 3000, 'loss')).toBe(RATING_FLOOR);
   });
   it('season id is quarterly and rejects junk', () => {
     expect(seasonId('2026-01-01')).toBe('2026-S1');
@@ -37,8 +40,9 @@ describe('rating-elo', () => {
     expect(seasonId('soon')).toBeNull();
   });
   it('soft-resets toward 1500 on a new season', () => {
-    expect(seasonResetRating(1900)).toBe(1700);
-    expect(seasonResetRating(1100)).toBe(1300);
+    const reset = (x: number): number => x - ((x - RATING_START) * SEASON_RESET_PERCENT) / 100;
+    expect(seasonResetRating(1900)).toBe(reset(1900));
+    expect(seasonResetRating(1100)).toBe(reset(1100));
   });
   it('records results, resets on a new season, and formats a line', () => {
     let r = newRecord('2026-S3');
@@ -51,5 +55,20 @@ describe('rating-elo', () => {
     expect(r.wins).toBe(1);
     expect(r.rating).toBeGreaterThan(1600);
     expect(ratingLine(r)).toBe(`Rating ${String(r.rating)} (1-0)`);
+  });
+
+  it('keeps the record when the season is older than the record (clock moved back)', () => {
+    const rec = { season: '2027-S1', rating: 1700, wins: 5, losses: 2 };
+    const r = recordMatch(rec, '2026-S4', 1700, 'win');
+    expect(r.season).toBe('2027-S1');
+    expect(r.wins).toBe(6);
+    expect(r.losses).toBe(2);
+    expect(r.rating).toBeGreaterThan(1700);
+  });
+
+  it('rejects day 00 and days over 31', () => {
+    expect(seasonId('2026-02-00')).toBeNull();
+    expect(seasonId('2026-02-32')).toBeNull();
+    expect(seasonId('2026-02-31')).toBe('2026-S1');
   });
 });

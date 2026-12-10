@@ -35,7 +35,7 @@ Retired: `turnServer` (the old WebRTC TURN relay setting, which could hold a pas
 
 Settings writes `reduceMotion`/`highContrast` only when the choice differs from the OS value; the Key Bindings screen
 writes `keyBindings` only when it differs from the defaults. `parseBindings` drops unknown actions, reserved or malformed
-codes and duplicates, and refills empty actions from the defaults. See [ACCESSIBILITY.md](ACCESSIBILITY.md). A change
+codes and duplicates, and refills empty actions from the defaults when the default key is free (otherwise the action stays unbound). See [ACCESSIBILITY.md](ACCESSIBILITY.md). A change
 that needs a different shape (not just a new optional field) must bump `schemaVersion` and add a migration.
 
 ## v2 (current)

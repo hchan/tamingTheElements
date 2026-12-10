@@ -83,11 +83,13 @@ const RIM_BY_HERO: Readonly<Record<string, readonly [number, number, number]>> =
   rokcore: [255, 214, 140],
   // Wispera is a pale ghost that vanished on the pale air stage (QA r23): a dark navy ink edge instead of a light rim.
   wispera: [18, 28, 66],
+  // Kindrel's dark fox sat on its own lava floor (QA r57): a pale cream edge, the floor's opposite, like Lavax.
+  kindrel: [255, 236, 200],
 };
 /** Extra body lift (share toward white) for heroes whose body matches their own-element floor, on top of the dark-hero lift. */
-const LIFT_BY_HERO: Readonly<Record<string, number>> = { lavax: 0.05, ishimi: 0.05 };
+const LIFT_BY_HERO: Readonly<Record<string, number>> = { lavax: 0.05, ishimi: 0.05, kindrel: 0.06 };
 /** Heroes drawn as a faint ghost: their semi-transparent body regains opacity and the ink edge is two pixels deep. */
-const GHOSTS: ReadonlySet<string> = new Set(['wispera']);
+const GHOSTS: ReadonlySet<string> = new Set(['wispera', 'nykra']);
 /** Share of the missing opacity a ghost's body regains (more than a dark sprite's lift). */
 const GHOST_ALPHA_LIFT = 0.55;
 /** A rim darker than this mean channel value is an ink outline: it blends harder so a pale sprite keeps its edge on a pale floor. */
@@ -147,7 +149,7 @@ export function rimLightRgba(px: Uint8ClampedArray | number[], w: number, h: num
 }
 
 /** Reads the player's high-contrast preference; the grade is skipped then (flat, strongly separated colours are the point). */
-export function gradeEnabled(): boolean {
+function gradeEnabled(): boolean {
   try {
     return !getPrefs().highContrast;
   } catch {

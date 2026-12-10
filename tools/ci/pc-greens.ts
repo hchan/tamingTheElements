@@ -3,15 +3,16 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { intFlagValue } from './flag-arg';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 import type { PcRun } from './pc-run';
 import { osLocalMinutes } from './os-local-clock';
+import { HOUR_MS, pad2 } from './time-units';
 import { ledgerVerdicts, missedGateSlots, normVerdict, readMainLogChecked, type GateVerdict } from './gate-miss';
 import type { MainCommit } from './slo-logic';
 import { foldRuns, readRuns } from './run-ledger';
 
 export const DEFAULT_N = 24;
-const H = 3_600_000;
 
 export interface Green {
   sha: string;
@@ -104,7 +105,7 @@ export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<stri
   const unknown = ctx.mainLogError;
   const slots = unknown === undefined ? missedSlots(rows, now, offsetMin, ctx.mainLog, ctx.extraVerdicts) : [];
   const newest = greens[0];
-  return { greens, runs, missedHours: unknown === undefined ? slots.length : null, ...(unknown === undefined ? {} : { missedUnknown: unknown }), missedSlots: slots, newestAgeH: newest ? Math.round(((nowMs - Date.parse(newest.finishedAt)) / H) * 10) / 10 : null };
+  return { greens, runs, missedHours: unknown === undefined ? slots.length : null, ...(unknown === undefined ? {} : { missedUnknown: unknown }), missedSlots: slots, newestAgeH: newest ? Math.round(((nowMs - Date.parse(newest.finishedAt)) / HOUR_MS) * 10) / 10 : null };
 }
 
 /** The newest green gate run (full sha) at or before now, from the shared ledger; null when none. No output. */
@@ -123,10 +124,9 @@ function commonDir(cwd: string): string {
   return execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' }).trim();
 }
 
-const pad = (n: number): string => String(n).padStart(2, '0');
 /** OS-local `YYYY-MM-DD HH:MM`: Node's local time plus `offsetMin` (OS minus Node clock, `osOffsetMin`), since Node's tz data can lag the OS by an hour. */
-export const localStamp = (iso: string, offsetMin = 0): string => { const d = new Date(new Date(iso).getTime() + offsetMin * 60_000); return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-const dur = (s: number): string => `${String(Math.floor(s / 60))}m${pad(s % 60)}s`;
+export const localStamp = (iso: string, offsetMin = 0): string => { const d = new Date(new Date(iso).getTime() + offsetMin * 60_000); return `${String(d.getFullYear())}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const dur = (s: number): string => `${String(Math.floor(s / 60))}m${pad2(s % 60)}s`;
 
 /** pass/red/not-run/cancelled for the table; the ledger has no cancelled verdict, a cancelled or superseded job is a not-run row whose stage says so. */
 const verdictWord = (g: Pick<Green, 'verdict' | 'stage'>): string => (g.verdict === 'ok' ? 'pass' : g.verdict === 'not-run' && /cancel|supersed/i.test(g.stage ?? '') ? 'cancelled' : g.verdict);
@@ -145,8 +145,7 @@ function git(cwd: string, args: string[]): string | null {
 }
 
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
-  const i = argv.indexOf('--n');
-  const n = i >= 0 ? Number(argv[i + 1]) : DEFAULT_N;
+  const n = argv.some((a) => a === '--n' || a.startsWith('--n=')) ? intFlagValue(argv, '--n') : DEFAULT_N; // a bare or non-digit --n is a usage error, not the default
   if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: pc-greens.ts [--n 24] [--json] [--all] [--greens-only]\n'); return 2; }
   const common = commonDir(cwd);
   const rows = readLedger(ledgerPath(common));

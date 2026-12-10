@@ -61,7 +61,7 @@ describe('ability telegraph coverage', () => {
   it('the allowlist holds no stale or double-covered entries', () => {
     for (const id of Object.keys(ALLOWLIST)) {
       const def = abilityById.get(id);
-      expect(def, `allowlist id ${id} is not an ability`).toBeDefined();
+      expect(def?.id, `allowlist id ${id} is not an ability`).toBe(id);
       expect(TELEGRAPH_BY_KIND[def?.kind ?? ''], `${id} is melee and already telegraphed; drop it from the allowlist`).toBeUndefined();
       expect(heroAbilities.some((h) => h.id === id), `${id} belongs to no hero`).toBe(true);
     }
