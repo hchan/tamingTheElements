@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-14
+priority: medium
 ---
 
 # New abilities: heal over time (HoT) and damage over time (DoT)

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mountStageNoise, NOISE_DEPTH, STAGE_NOISE } from './stage-noise';
 
 interface Rec { flow: number; visible: boolean; alpha: number; endAlpha: number; depth: number; destroyed: boolean }
@@ -72,6 +72,22 @@ describe('stage-noise', () => {
       expect(made.filter((m) => m.visible)).toHaveLength(0);
       expect(n.probe().visible).toBe(false);
       n.destroy();
+    }
+  });
+
+  it('logs once at debug level when the factory throws, then stays off without retrying', () => {
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    try {
+      const { scene } = fakeScene(2, true, true);
+      const n = mountStageNoise(scene, 1280, 720);
+      n.update(1, 1, 1000, false);
+      n.update(1, 1, 2000, false);
+      expect(debug).toHaveBeenCalledTimes(1);
+      expect(debug.mock.calls[0]?.[0]).toBe('stage noise unavailable');
+      expect(n.probe().made).toBe(false);
+      n.destroy();
+    } finally {
+      debug.mockRestore();
     }
   });
 });

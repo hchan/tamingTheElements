@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ArcadeW, ARCADE_WORLD_BASE } from '../../src/core/sim/state';
 import { RoundPhase } from '../../src/core/data/arcade';
+import { parseIntFlag } from './cli-flags';
 import { RACES, matchSeed, runMatch } from './run-match';
 
 export interface RoundPacing {
@@ -62,14 +63,6 @@ export function measure(seeds: number, baseSeed: number, a: string, b: string, a
     matches.push({ seed, endReason: r.endReason, ticks: r.ticks, roundLengths: p.roundLengths, koGaps: p.koGaps });
   }
   return { a, b, aiLevel, matches, medianRoundLength: median(allLengths), medianKoToNextRound: median(allGaps), rounds: allLengths.length, koGapCount: allGaps.length };
-}
-
-/** Strict integer flag: digits only, within [min, max]. Throws a message naming the flag. */
-export function parseIntFlag(flag: string, raw: string | undefined, def: number, min: number, max: number): number {
-  if (raw === undefined) return def;
-  const n = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
-  if (!Number.isSafeInteger(n) || n < min || n > max) throw new Error(`--${flag}: expected an integer in ${String(min)}..${String(max)}, got "${raw}"`);
-  return n;
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -2,11 +2,12 @@
 status: idea
 added: 2026-11-29
 sim: yes | size: small | blocked-by: support-partner-cleanse, support-partner-target-helper, support-bench-heal
+priority: medium
 ---
 
 # Cleanse the bench partner in a 2v2 support slice
 
-Statuses, DoT, stun, snag and cooldowns all keep ticking on a benched 2v2 entity, so cleansing the bench partner is worthwhile. Slice D of [support-partner-cleanse](support-partner-cleanse.md) should allow a benched target.
+Statuses, DoT, stun, snag and cooldowns all keep ticking on a benched 2v2 entity, so cleansing the bench partner is worthwhile. Slice D of [support-partner-cleanse](../done/support-partner-cleanse.md) should allow a benched target.
 
 ## Evidence (planner note, 2026-11-29, not verified by a running test)
 

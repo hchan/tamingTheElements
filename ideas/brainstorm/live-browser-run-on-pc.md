@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-28
 size: S
+priority: medium
 ---
 
 # Run online:live-browser on the PC (or a quiet Mac) for the 12-run bar

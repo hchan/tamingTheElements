@@ -1,9 +1,10 @@
 import type { CinematicScript, Rect } from './runner';
 import { DISTURBANCE_SCRIPT } from './scripts/disturbance';
 import { PRIA_SCRIPT } from './scripts/pria';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 
-const W = 1280;
-const H = 720;
+const W = LOGICAL_WIDTH;
+const H = LOGICAL_HEIGHT;
 const SHORT = Math.min(W, H);
 
 /** Centered square, `SHORT * scale` on a side (legacy cinematics size everything from the short side). */

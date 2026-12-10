@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { pushMerged, type LandDeps, type PushGreens } from '../../tools/ci/nightly-fix-land';
 import { pushThroughPusher, type PushDeps } from '../../tools/ci/nightly-push';
+import { fakeSha } from './helpers/fake-sha';
 
 // Both real callers of the pusher build `now: () => d.now().getTime()`; the evidence-shadow.jsonl row must carry that wall clock.
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const TREE = 'b'.repeat(40);
 const START = new Date(2026, 11, 3, 2, 0, 0);
 const NOW = new Date(START.getTime() + 90_000);

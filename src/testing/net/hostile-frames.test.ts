@@ -117,7 +117,7 @@ describe('hostile inbound frames (seeded) against the WebSocket client path', ()
     const f = encodeText(encodeFrame({ t: 'batch', seq: 0, packet: encodePacket({ match: 0, flags: 0, ack: 0, firstTick: 0, inputs: [1], hashes: [] }) }));
     relay.b.deliver(f);
     relay.b.deliver(f);
-    expect(b.receive()).toBeDefined();
+    expect(b.receive()).toBeInstanceOf(Uint8Array);
     expect(b.receive()).toBeUndefined();
   });
 });

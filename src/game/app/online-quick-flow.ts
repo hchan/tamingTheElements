@@ -7,7 +7,7 @@ import { destroyGame } from './game-handle';
 import { showRankRow } from './online-ladder';
 import { launchOnlineArena, type OnlineArena } from './online-arena';
 import {
-  checkMatch, endText, GATEWAY_NOTICE_TEXT, OPPONENT_AWAY_TEXT, OPPONENT_LEFT_TEXT, reconnectText, RESULT_DISAGREE_TEXT, waitText,
+  ARENA_START_FAIL_TEXT, checkMatch, endText, GATEWAY_NOTICE_TEXT, OPPONENT_AWAY_TEXT, OPPONENT_LEFT_TEXT, reconnectText, RESULT_DISAGREE_TEXT, waitText,
   type restStore, type QuickState,
 } from './online-quick-model';
 import type { QuickDeps } from './online-quick-deps';
@@ -63,7 +63,7 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
   h.set('playing', '');
   showRankRow(h.view?.root ?? document.body, null);
   h.view?.fail('');
-  const a = await launchOnlineArena(arenaOptions({
+  const opts = arenaOptions({
     node: h.view?.root ?? document.body,
     setup: s,
     slot: ok.slot,
@@ -93,7 +93,18 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
       if (st === 'forfeit') h.rank(g, m, sess.winner);
       if (applyArenaStatus({ st, sess, rep, matchId: m.matchId, view: h.view, set: h.set }).stopped) h.stoppedMatch = m.matchId;
     },
-  }));
+  });
+  let a: OnlineArena;
+  try {
+    a = await launchOnlineArena(opts);
+  } catch {
+    // The game chunk failed to load: without this the screen would sit on 'playing' with no message.
+    if (g !== h.gen || h.current !== m) return;
+    h.dropMatch();
+    h.view?.fail(ARENA_START_FAIL_TEXT);
+    h.set('failed', ARENA_START_FAIL_TEXT);
+    return;
+  }
   if (g !== h.gen || h.current !== m) {
     destroyGame(a.game, a.holder);
     return;
@@ -105,6 +116,26 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
     paint: () => { h.view?.link(linkLine(c.rttMs(), h.session?.stats)); },
     keep: (stop) => { h.linkTimer = stop; },
   });
+}
+
+/** The opponent's link state changed: show away/back, or end the match when they left. */
+function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
+  const act = peerAction(e, h.current, h.state, h.stoppedMatch);
+  if (act === 'ignore') return;
+  h.chat?.peerAway(e.status !== 'back');
+  if (act === 'away') {
+    h.peerAway = true;
+    h.session?.setPeerAway(true);
+    h.view?.say(OPPONENT_AWAY_TEXT);
+  } else if (act === 'back') {
+    h.peerAway = false;
+    h.session?.setPeerAway(false);
+    h.view?.say(h.base);
+  } else {
+    h.reporter?.left(h.session?.simTick ?? 0);
+    h.dropMatch();
+    h.set('ended', OPPONENT_LEFT_TEXT);
+  }
 }
 
 /** One relay event for the screen (ignored when `g` or `c` is stale). */
@@ -120,25 +151,9 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       h.rematch.matchStart();
       h.onMatch(e, g);
       break;
-    case 'peer': {
-      const act = peerAction(e, h.current, h.state, h.stoppedMatch);
-      if (act === 'ignore') break;
-      h.chat?.peerAway(e.status !== 'back');
-      if (act === 'away') {
-        h.peerAway = true;
-        h.session?.setPeerAway(true);
-        h.view?.say(OPPONENT_AWAY_TEXT);
-      } else if (act === 'back') {
-        h.peerAway = false;
-        h.session?.setPeerAway(false);
-        h.view?.say(h.base);
-      } else {
-        h.reporter?.left(h.session?.simTick ?? 0);
-        h.dropMatch();
-        h.set('ended', OPPONENT_LEFT_TEXT);
-      }
+    case 'peer':
+      applyPeer(h, e);
       break;
-    }
     case 'result-ack':
       // The relay compared both RESULTs (or the hashes): 0 agreed, 2 the games disagree; 1 (waiting) changes nothing.
       if (h.current === undefined || e.matchId !== h.current.matchId || h.dropPending) break; // A stale answer (the match was dropped or left) must not touch this screen.

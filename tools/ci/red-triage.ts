@@ -74,5 +74,5 @@ export function triage(i: TriageInput): TriageResult {
 export const filesIdea = (c: TriageClass): boolean => c === 'env-only' || c === 'regression';
 
 export function ideaText(r: TriageResult, sha: string, today: string): string {
-  return `---\nstatus: idea\nsize: S\nadded: ${today}\n---\n# Red ${r.class} at ${sha.slice(0, 7)}: fix the PC gate failure\n\n${r.brief}`;
+  return `---\nstatus: idea\nsize: S\nadded: ${today}\npriority: high\n---\n# Red ${r.class} at ${sha.slice(0, 7)}: fix the PC gate failure\n\n${r.brief}`;
 }

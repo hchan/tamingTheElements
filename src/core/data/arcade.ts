@@ -129,6 +129,8 @@ export const RUN_AWAY_SPEED_PM = 1000;
 export const RUN_TOWARDS_SPEED_PM = 1000;
 export const RUN_CONTACT_GAP_PX = 8;
 export const RUN_EDGE_PX = 8;
+/** A Run Away (not Run Towards) is invulnerable for its first RUN_INVULN_TICKS ticks (SF back-dash style; SIM_VERSION 125). */
+export const RUN_INVULN_TICKS = 6;
 export const RunEnd = { expired: 0, broken: 1, interrupted: 2, tagged: 3 } as const;
 
 export const RecoveredReason = { stunEnded: 0, juggleCap: 1, stunCap: 2 } as const;
@@ -383,6 +385,11 @@ export const WALK_BRAKE_PM = 334;
 export const WALK_TURN_PM = 700;
 /** Backward walk (SIM_VERSION 67, Arcade only): the x walk target while the held x points away from the foe, per mille of forward. */
 export const BACKWARD_WALK_PM = 500;
+/**
+ * Hero push-apart (SIM_VERSION 126, FUN-DESIGN 2.3b, Arcade only): overlapping fighters each slide this many px per game
+ * tick (at most ceil(overlap / 2)) away from each other in the movement slot, so two heroes never stay stacked on one spot.
+ */
+export const PUSH_APART_PX = 2;
 /**
  * Dash shape (SIM_VERSION 66): per dash tick (1-based, DASH_TICKS entries) the share of the DASH_SPEED_MULT step, per
  * mille. A burst that settles instead of a flat 3x speed: the six invulnerable ticks carry the speed, the end brakes.
