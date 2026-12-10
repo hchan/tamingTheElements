@@ -102,12 +102,14 @@ export const TUSK_TEAM_MAX = 1;
  * this is false). Flag on: Curomo's Puddle (TrapKind.puddle, unchanged) becomes a leech: once armed it steps toward the foe each tick at
  * LEECH_SPEED_PM per mille of its owner's speed, latches on overlap for LEECH_LATCH_TICKS (the Puddle slow, LEECH_DRIP_HP per
  * LEECH_DRIP_TICKS, at most LEECH_MAX_HP drips of hp so the latch ends early at 12 hp), and dies when its host lands a hit, on Cleanse or
- * fire, or after TRAP_LIFE_TICKS-style LEECH_LIFE_TICKS. Cooldown LEECH_COOLDOWN_TICKS. Estimates. The slow is the Puddle's
- * TRAP_PUDDLE_SLOW_PM (the 30% slow needs a stun.ts change, left for the live slice).
+ * fire, or after TRAP_LIFE_TICKS-style LEECH_LIFE_TICKS. Cooldown LEECH_COOLDOWN_TICKS. Estimates. While latched the host walks at
+ * LEECH_SLOW_PM per mille (a 30% slow, stun.ts trapSlowPm) instead of the Puddle's TRAP_PUDDLE_SLOW_PM.
  */
 export const BRINE_LEECH_ENABLED = false;
 export const LEECH_OWNER = 'curomo';
 export const LEECH_SPEED_PM = 700;
+/** Walk speed per mille of a hero a Brine Leech is latched on (30% slow). Estimate. */
+export const LEECH_SLOW_PM = 700;
 export const LEECH_LATCH_TICKS = 150;
 export const LEECH_DRIP_TICKS = 10;
 export const LEECH_DRIP_HP = 1;
