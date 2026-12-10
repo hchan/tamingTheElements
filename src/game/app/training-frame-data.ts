@@ -1,5 +1,5 @@
 import {
-  ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, type RenderView,
+  ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, type RenderView,
 } from '@core/index';
 import { FRAME_TRACE } from './training-frame-trace.generated';
 import type { FrameData } from './training-panel-model';
@@ -44,6 +44,24 @@ export function dashFrameData(): FrameData {
   return { startup, active, recovery: DASH_TICKS + DASH_RECOVERY_TICKS - startup - active, startupKnown: true };
 }
 
+/** The core constants the super jump row reads; a parameter so a test can flip them (the defaults are the real data). */
+export interface SuperJumpRules {
+  readonly enabled: boolean;
+  readonly dashTicks: number;
+  readonly recoveryTicks: number;
+}
+const REAL_SUPER_JUMP: SuperJumpRules = { enabled: SUPER_JUMP_ENABLED, dashTicks: DASH_TICKS, recoveryTicks: SUPER_JUMP_RECOVERY_TICKS };
+
+/**
+ * Super jump (dash with up+down held, FUN-DESIGN 2.7): no startup, no invulnerability, so the whole DASH_TICKS leap is the
+ * active (airborne) part and the recovery is SUPER_JUMP_RECOVERY_TICKS. Undefined while SUPER_JUMP_ENABLED is false (the
+ * chord is then a plain dash), so the row is hidden.
+ */
+export function superJumpFrameData(rules: SuperJumpRules = REAL_SUPER_JUMP): FrameData | undefined {
+  if (!rules.enabled) return undefined;
+  return { startup: 0, active: rules.dashTicks, recovery: rules.recoveryTicks, startupKnown: true };
+}
+
 export function guardFrameData(): FrameData {
   return { startup: 0, active: PARRY_TICKS, recovery: PARRY_LOCK_TICKS, startupKnown: true };
 }
@@ -56,7 +74,7 @@ export function guardFrameData(): FrameData {
 export class LastCastTracker {
   private readonly seen = new Map<string, number>();
 
-  constructor(private readonly team = 0) {}
+  constructor(private readonly team = 0, private readonly jumpRules: SuperJumpRules = REAL_SUPER_JUMP) {}
 
   /** The frame data of a cast seen this call, else undefined (keep showing the previous one). */
   poll(view: RenderView): CastFrameData | undefined {
@@ -78,7 +96,10 @@ export class LastCastTracker {
     const id = ar?.active(this.team) ?? -1;
     if (ar && id >= 0) {
       // Keyed by the character too, so a tag swap is a first sight, not a cast.
-      if (note(`dash:${String(id)}`, ar.dashIn(id))) out = { ...dashFrameData(), label: 'Dash', team: this.team };
+      if (note(`dash:${String(id)}`, ar.dashIn(id))) {
+        const jump = this.jumpRules.enabled && ar.superJump(id) ? superJumpFrameData(this.jumpRules) : undefined;
+        out = jump ? { ...jump, label: 'Super jump', team: this.team } : { ...dashFrameData(), label: 'Dash', team: this.team };
+      }
       if (note(`guard:${String(id)}`, ar.guarding(id) ? 1 : 0)) out = { ...guardFrameData(), label: 'Guard', team: this.team };
     }
     return out;
