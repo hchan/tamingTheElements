@@ -116,6 +116,12 @@ export interface ArcadeView {
   readonly partnerPm: number;
   readonly partner2Pm: number;
   /**
+   * Bench heal (support slice B; absent in a hand-built view, which means the agent never casts it): game ticks until the
+   * team's shared support pool is ready (0: now), or -1 when the heal would be refused (no living bench partner, or the
+   * partner is already at its `restCap`).
+   */
+  readonly benchHealIn?: number;
+  /**
    * The rocks (FUN-DESIGN 2.15) this side cannot cross: the earth patches when the stage is earth and this side's
    * fighter is not of the earth element, else none. Fresh plain rectangles.
    */
@@ -299,6 +305,12 @@ function partnersPm(s: SimState, members: readonly number[], self: FighterView |
   return { partnerPm: order[0] ?? -1, partner2Pm: order[1] ?? -1 };
 }
 
+function benchHealIn(s: SimState, side: number, members: readonly number[], self: FighterView | undefined, g: number): number {
+  const partner = self === undefined ? undefined : members.find((m) => m !== self.id);
+  if (partner === undefined || (s.hp[partner] ?? 0) >= Math.min(s.restCap[partner] ?? 0, s.maxHp[partner] ?? 0)) return -1;
+  return Math.max(0, (s.arcade[ARCADE_TEAM_BASE + side * ARCADE_T + ArcadeT.supportReadyAt] ?? 0) - g);
+}
+
 function arcadeViewOf(
   s: SimState,
   side: number,
@@ -350,6 +362,7 @@ function arcadeViewOf(
     weatherCharge: team(side, ArcadeT.weatherCharge),
     tagIn: Math.max(0, (s.teams[side * TEAM_STRIDE + TeamField.swapCooldownUntil] ?? 0) - g),
     ...partnersPm(s, members, self),
+    benchHealIn: benchHealIn(s, side, members, self, g),
     rocks: stageOf(s) === 3 && self !== undefined && kindOf(s, self.id) !== 3 ? patchRects(s) : [],
     snagSlot: self === undefined ? -1 : (ARCADE_SNAG_SLOT[CHARACTERS[s.defId[self.id] ?? 0]?.id ?? ''] ?? -1),
     oppGuarding: opp !== undefined && isGuarding(s, opp.id),

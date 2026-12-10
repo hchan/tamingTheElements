@@ -17,6 +17,7 @@ Elemental press plus `Cmd.down` with a living bench partner heals it: 250 per mi
 ## Remaining
 
 - Tournament balance check (numbers are estimates) and AI use of the heal. Verified 2026-12-09 on main 8e3e828a1 (balance:compare, no retune, no re-record): arcade 1v1 --roster full is exactly on baseline (all deltas +0.0pp); all 24 heroes inside 40-60% (lowest treenoc 40.5%, pax 43.8%, abyssor 44.0%; highest morblass 59.0%, cyclonius 56.0%, glimmaw 55.8%); stalemates 4, timeouts 0. Arcade 2v2 (--team-size 2) is OUTSIDE the 5.0pp tolerance against the recorded baseline: brazgor 51.6 -> 58.7% (+7.1pp), kindrel 53.3 -> 47.3% (-6.0pp), wispera 62.5 -> 56.5% (-6.0pp); near misses curomo +4.8pp, treenoc +4.9pp; stalemates 1 -> 1. The 2v2 baseline predates SIM 142/143, so the drift is likely the bench heal and entry boost; Resolved by support-2v2-baseline-refit: 2v2 baseline re-recorded (all heroes inside the 2v2 band).
-- Mending pulses on the bench clamp to maxHp, not `restCap`.
+- Mending pulses on the bench clamp to maxHp, not `restCap`. Resolved by support-bench-heal-remaining-slice (SIM_VERSION 154): benched pulses clamp to `restCap`.
+- AI use of the heal. Resolved by support-bench-heal-remaining-slice (SIM_VERSION 154): scripted AI casts below 50% partner HP when the pool is ready and it is safe (`ARCADE_AI_BENCH_HEAL_ON`); balance: 1v1 full roster unchanged, 2v2 all 24 inside 40-60% (40.8-58.7%), 2v2 baseline re-recorded.
 - HUD/audio cue and a tester-panel hint for the heal; a dedicated button instead of the down chord.
 - Refused heal leaves the elemental press buffered; no refusal feedback yet.

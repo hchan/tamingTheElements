@@ -453,5 +453,7 @@
  * (Unnumbered, dark: summon-moth-chase-burst-slice. No bump: with `withSummons` off nothing changes. A fire hero plants the Ember Moth, kind 5, that chases and bursts; go-live bumps SIM_VERSION in a later slice.)
  * 151: Arcade only (Classic hashes unchanged). Element gems go live (ideas/done/element-gems-golive-slice.md): `GEMS_ON` (core and app) and `GEM_GUIDE_LIVE` flip to true, so Arcade matches spawn gems and carry the gem block. 144-150 are taken.
  *    Re-record reason (gem power-up numbers tuned in data/gems.ts): the Arcade match now creates the gem block and spawns gems, so Arcade state hashes, goldens and balance baselines change; Classic goldens change only in the simVersion header.
+ * 154: Arcade only (Classic hashes unchanged). Support slice B remainder (ideas/done/support-bench-heal-remaining-slice.md): mending pulses on a benched hero clamp to its `restCap` (was maxHp), and the scripted Arcade AI casts the bench heal (`Cmd.elemental | Cmd.down`) when the bench partner is below 50% HP, the support pool is ready, no shot is near, the foe is 360+ px away and not stunned (new optional `ArcadeView.benchHealIn`; `ARCADE_AI_BENCH_HEAL_ON`). 152 and 153 are taken by in-flight builders.
+ *    Re-record reason: Arcade AI behaviour changed on purpose in teams with a bench partner, so Arcade goldens and the arcade 2v2 (and 3v3) baselines that field one move; 1v1 has no partner and no cast; Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 151;
+export const SIM_VERSION = 154;
