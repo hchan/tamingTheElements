@@ -31,7 +31,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [weather-particle-art](../brainstorm/weather-particle-art.md) (in progress): Weather particle art pass (view only). Per element weather (Sun, Rain, Sandstorm, Gale) three grim, desaturated, textured Phaser 4 particle layers (haze behind, flecks in front) over four g
 - [dynamic-weather-during-match](../brainstorm/dynamic-weather-during-match.md): Dynamic weather that changes during a match. Goal: weather that changes mid-match per element arena:
 - [weather-secondary-effects](../done/weather-secondary-effects.md): Weather secondary effects: Sandstorm and Gale. Split from dead-ability-cleanup: Sandstorm slows projectiles, Gale pushes knockback further (sim change, SIM_VERSION bump).
-- [element-gems-powerups](../brainstorm/element-gems-powerups.md): Element gems and random power-ups. Owner idea (2026-11-14). Each element stage holds 3 gems, scattered at random on the map.
+- [element-gems-powerups](../done/element-gems-powerups.md): Element gems and random power-ups. Owner idea (2026-11-14). Each element stage holds 3 gems, scattered at random on the map.
 - [idle-element-auras](../done/idle-element-auras.md): Idle animation and element auras for every hero. Owner idea (2026-11-14): even when standing still, every elemental should animate, and each hero should have its own animation.
 - [idle-echo-afterimage](../done/idle-echo-afterimage.md): Echo idle afterimage (IA3 remainder). IA3 (idle motifs in the pose layer) merged without Echo's afterimage.
 
@@ -73,7 +73,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AE-5 Dynamic weather and pickups (sim side)
 
-- Members: [dynamic-weather-during-match](../brainstorm/dynamic-weather-during-match.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [element-gems-powerups](../brainstorm/element-gems-powerups.md)
+- Members: [dynamic-weather-during-match](../brainstorm/dynamic-weather-during-match.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [element-gems-powerups](../done/element-gems-powerups.md)
 - Size: L
 - Shared files: src/core/sim/*, src/core/data/*, plus a small fx view
 - Flags: SIM, needs browser/e2e for the view
@@ -85,10 +85,10 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 - [weather-particle-art](../brainstorm/weather-particle-art.md) (in progress): Weather particle art pass (view only). Per element weather (Sun, Rain, Sandstorm, Gale) three grim, desaturated, textured Phaser 4 particle layers (haze behind, flecks in front) over four g
 - [dynamic-weather-during-match](../brainstorm/dynamic-weather-during-match.md): Dynamic weather that changes during a match. Goal: weather that changes mid-match per element arena:
 - [weather-secondary-effects](../done/weather-secondary-effects.md): Weather secondary effects: Sandstorm and Gale. Split from dead-ability-cleanup: Sandstorm slows projectiles, Gale pushes knockback further (sim change, SIM_VERSION bump).
-- [element-gems-powerups](../brainstorm/element-gems-powerups.md): Element gems and random power-ups. Owner idea (2026-11-14). Each element stage holds 3 gems, scattered at random on the map.
+- [element-gems-powerups](../done/element-gems-powerups.md): Element gems and random power-ups. Owner idea (2026-11-14). Each element stage holds 3 gems, scattered at random on the map.
 - [idle-element-auras](../done/idle-element-auras.md): Idle animation and element auras for every hero. Owner idea (2026-11-14): even when standing still, every elemental should animate, and each hero should have its own animation.
 - Members: [ability-telegraphs](../done/ability-telegraphs.md), [qa-r22-fire-earth-telegraph-still-weak](../done/qa-r22-fire-earth-telegraph-still-weak.md), [shards-of-ice-no-hits](../done/shards-of-ice-no-hits.md), [trap-decal-edge-cut](../done/trap-decal-edge-cut.md)
 - Members: [buff-debuff-animation](../done/buff-debuff-animation.md), [crowd-control-animations](../done/crowd-control-animations.md), [pseudo-3d-ability-and-status-animations](../brainstorm/pseudo-3d-ability-and-status-animations.md), [glow-aura-y-anchor](../done/glow-aura-y-anchor.md), [pose-vfx-anchor-k2](../done/pose-vfx-anchor-k2.md)
 - Members: [floor-tags-1](../done/floor-tags-1.md), [own-element-tile-effects](../done/own-element-tile-effects.md), [grim-arena-environments](../done/grim-arena-environments.md), [tilemap-environments](../brainstorm/tilemap-environments.md), [qa-arena-art-and-stage-choice](../done/qa-arena-art-and-stage-choice.md)
 - Members: [weather-particle-art](../brainstorm/weather-particle-art.md), [idle-element-auras](../done/idle-element-auras.md), [idle-echo-afterimage](../done/idle-echo-afterimage.md)
-- Members: [dynamic-weather-during-match](../brainstorm/dynamic-weather-during-match.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [element-gems-powerups](../brainstorm/element-gems-powerups.md)
+- Members: [dynamic-weather-during-match](../brainstorm/dynamic-weather-during-match.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [element-gems-powerups](../done/element-gems-powerups.md)

@@ -6,7 +6,7 @@ added: 2026-12-08
 
 # Steer bolt: hero opt-in (Umbrel spore-burst), parked
 
-Parent: [steer-bolt-ai-and-art](../brainstorm/steer-bolt-ai-and-art.md), [archon-projectile-steering](archon-projectile-steering.md) (names no hero; Umbrel's slow spore-burst, 5 px/tick, was the best fit).
+Parent: [steer-bolt-ai-and-art](../done/steer-bolt-ai-and-art.md), [archon-projectile-steering](archon-projectile-steering.md) (names no hero; Umbrel's slow spore-burst, 5 px/tick, was the best fit).
 
 ## Result: balance NO-GO, parked behind the data field (off)
 

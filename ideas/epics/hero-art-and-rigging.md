@@ -32,7 +32,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [backward-walk-baked-rows](../done/backward-walk-baked-rows.md): Baked backward-walk rows (Phase 2 of backward-walk-animation). Phase 1 plays the existing walk row reversed plus a per-hero procedural gait.
 - [move-animation-wings-knees](../done/move-animation-wings-knees.md): Movement animation: wing flaps and bent knees. Owner request (2026-11-14):
 - [hero-expression-ko-victory-poses](../done/hero-expression-ko-victory-poses.md): Hero expression, KO and victory pose art. Goal: per-hero hurt, angry and smug expression variants for portraits, plus a KO pose and a victory pose for all 24 heroes, usable in the HUD, round-e
-- [hi-res-mist-portraits](../brainstorm/hi-res-mist-portraits.md): Hi-res mist portraits. Wispera (and any other translucent haze hero) reads poorly in 80 px portrait strips:
+- [hi-res-mist-portraits](../done/hi-res-mist-portraits.md): Hi-res mist portraits. Wispera (and any other translucent haze hero) reads poorly in 80 px portrait strips:
 
 ## Bundles (2026-11-17)
 
@@ -48,7 +48,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### HA-2 Portraits and sprite look (originals kept)
 
-- Members: [grim-rebuilds-rejected-fiara-treenoc-cyclonius](../done/grim-rebuilds-rejected-fiara-treenoc-cyclonius.md), [qa-r7-hero-contrast-and-sprite-look](../done/qa-r7-hero-contrast-and-sprite-look.md), [qa-r6-sprite-style-and-versus-defaults](../done/qa-r6-sprite-style-and-versus-defaults.md), [portraits-from-baked-sheets](../done/portraits-from-baked-sheets.md), [hi-res-mist-portraits](../brainstorm/hi-res-mist-portraits.md)
+- Members: [grim-rebuilds-rejected-fiara-treenoc-cyclonius](../done/grim-rebuilds-rejected-fiara-treenoc-cyclonius.md), [qa-r7-hero-contrast-and-sprite-look](../done/qa-r7-hero-contrast-and-sprite-look.md), [qa-r6-sprite-style-and-versus-defaults](../done/qa-r6-sprite-style-and-versus-defaults.md), [portraits-from-baked-sheets](../done/portraits-from-baked-sheets.md), [hi-res-mist-portraits](../done/hi-res-mist-portraits.md)
 - Size: M
 - Shared files: asset manifest, portrait assets, tools/assets/*
 - Flags: PC-offloadable, owner art review, originals of Fiara and Treenoc must stay
