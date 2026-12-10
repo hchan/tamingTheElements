@@ -8,6 +8,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { defaultEvidencePath } from './evidence';
 import { pushLeaseDirFor, pushToMain, type PushKind, type PusherDeps } from './pusher';
 
 export const EXIT_BY_KIND: Readonly<Record<PushKind, number>> = { pushed: 0, 'already-on-origin': 0, blocked: 4, 'lease-held': 5, 'push-failed': 6 };
@@ -50,7 +51,8 @@ export async function runCli(argv: readonly string[], d: PusherDeps): Promise<Cl
   return { code: EXIT_BY_KIND[o.kind], line: `push:main ${o.kind} lease=${o.lease}: ${o.reason}` };
 }
 
-function realDeps(): PusherDeps {
+/** Shadow evidence only (no bindEvidence): a manual push also writes evidence-shadow.jsonl rows and is never blocked by the ledger. */
+export function realDeps(): PusherDeps {
   const run: Run = (cmd, args, cwd, env, timeoutMs) => {
     const r = spawnSync(cmd, [...args], { cwd, env: env as NodeJS.ProcessEnv, encoding: 'utf8', timeout: timeoutMs });
     return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
@@ -61,6 +63,7 @@ function realDeps(): PusherDeps {
   return {
     env: process.env, repo, leaseDir: pushLeaseDirFor(common, join(repo, '.git')), run, now,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)), hardStopMs: now() + MANUAL_HARD_STOP_MS,
+    evidencePath: defaultEvidencePath(common !== '' ? common : join(repo, '.git')),
     out: (s) => process.stdout.write(s),
   };
 }
