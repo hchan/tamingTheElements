@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { legalMoves, type Piece } from '../../core';
+import { legalMoves, type Move, type Piece } from '../../core';
 import { newCursor } from './board-cursor';
 import { cellRect, layoutBoard } from './board-layout';
 import { frameStep, newBoardFrameModel, type BoardFrameModel } from './board-frame';
@@ -37,6 +37,22 @@ describe('frameStep', () => {
     const r = frameStep(m, { ...base, held: [], pressed: ['Enter'], nowMs: 0 });
     expect(m.cursor.selected).toBe(p.id);
     expect(r.line).toContain('selected');
+  });
+
+  it('a step onto a power point square announces it only when points are passed', () => {
+    const stepLine = (withPoints: boolean): string | undefined => {
+      const m = model(0, 0);
+      const mv = legalMoves(m.run.state).find((l) => l.targetId === -1) as Move;
+      const p = m.run.state.pieces.find((q) => q.id === mv.pieceId) as Piece;
+      m.cursor = newCursor(p.x, p.y);
+      frameStep(m, { ...base, held: [], pressed: ['Enter'], nowMs: 0 });
+      m.cursor = { ...m.cursor, x: mv.x, y: mv.y };
+      const points = withPoints ? [{ x: mv.x, y: mv.y, element: 'fire' as const }] : undefined;
+      return frameStep(m, { ...base, held: [], pressed: ['Enter'], nowMs: 10, points }).line;
+    };
+    expect(stepLine(true)).toContain('power point');
+    expect(stepLine(false)).toContain('moves to');
+    expect(stepLine(false)).not.toContain('power point');
   });
 
   it('Escape clears the selection', () => {
