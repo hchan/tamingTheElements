@@ -8,4 +8,4 @@ size: S
 
 # gem-audio-cue-model
 
-Pure Web Audio synth cue model for gem pickup and fizzle, one per element. Not wired (parent: ideas/done/element-gems-g4.md).
+Pure Web Audio synth cue model for gem pickup and fizzle, one per element. Not wired (parent: ideas/brainstorm/element-gems-g4.md).

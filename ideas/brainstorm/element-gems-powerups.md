@@ -40,4 +40,4 @@ Status: sim, AI, Guide text and go-live done (G1 to G3, G5, golive; `GEMS_ON = t
 
 ## Remaining (corrected 2026-12-10)
 
-Only the G4 view work: see [element-gems-g4](../done/element-gems-g4.md) (RenderView gem fields, Arena painter and mount, burst, Giant ring and audio wiring, screenshot e2e). Close this umbrella when G4 closes.
+Only the G4 view work: see [element-gems-g4](element-gems-g4.md) (RenderView gem fields, Arena painter and mount, burst, Giant ring and audio wiring, screenshot e2e). Close this umbrella when G4 closes.
