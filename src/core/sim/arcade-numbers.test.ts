@@ -8,7 +8,7 @@ import { sizeLifePm, sizeOfSlug } from '../data/size';
 import { DEFAULT_SIM_FLAGS } from '../flags';
 import { compareStrings } from '../math/compare';
 import { combatantStats } from '../rules/progression';
-import { ARCADE_COOLDOWN_TICKS, ARCADE_RACE_DEFAULT, ARCADE_2V2_LIFE_DEFAULT_PM, ARCADE_2V2_LIFE_PM, ARCADE_2V2_LIFE_SCALE_PM, ARCADE_RACE_NUMBERS, arcadeLifePm, arcadeRaceNumbers, ARCADE_SUPER_PM, arcadeSuperPm, cooldownTicksFor, FIRE_BLAST_ABILITY, fireBlastAlphaPm, fireBlastFadePm } from './arcade-numbers';
+import { ARCADE_3V3_LIFE_ADJ_PM, ARCADE_COOLDOWN_TICKS, ARCADE_RACE_DEFAULT, ARCADE_2V2_LIFE_DEFAULT_PM, ARCADE_2V2_LIFE_PM, ARCADE_2V2_LIFE_SCALE_PM, ARCADE_RACE_NUMBERS, arcadeLifePm, arcadeRaceNumbers, ARCADE_SUPER_PM, arcadeSuperPm, cooldownTicksFor, FIRE_BLAST_ABILITY, fireBlastAlphaPm, fireBlastFadePm } from './arcade-numbers';
 import { createMatch, type MatchSetup } from './match';
 
 /** The 12 playable races (Arcade Versus and the tournaments): every character but the void ones. */
@@ -92,7 +92,7 @@ describe('SIM_VERSION 127 retune (supersedes the v120 pins; sindarosa is the unc
     expect(arcadeRaceNumbers('kindrel')).toEqual([8011, 1537]);
     expect(arcadeRaceNumbers('nykra')).toEqual([7502, 1215]);
     expect(arcadeRaceNumbers('sindarosa')).toEqual([2708, 760]);
-    expect([1, 3, 2].map((n) => arcadeLifePm(arcadeRaceNumbers('sindarosa')[0], n, 'sindarosa'))).toEqual([2708, 2269, 2949]);
+    expect([1, 3, 2].map((n) => arcadeLifePm(arcadeRaceNumbers('sindarosa')[0], n, 'sindarosa'))).toEqual([2708, 2359, 2949]);
     expect([1, 3, 2].map((n) => arcadeLifePm(arcadeRaceNumbers('brazgor')[0], n, 'brazgor'))).toEqual([5348, 2240, 2912]);
     expect(ARCADE_2V2_LIFE_PM['kindrel']).toBe(660);
     expect(ARCADE_2V2_LIFE_PM['ishimi']).toBe(729);
@@ -108,7 +108,7 @@ describe('Arcade 2v2 life (WP-arcade-2v2-tune)', () => {
       expect(pm).toBeGreaterThanOrEqual(300);
       expect(pm).toBeLessThanOrEqual(1200);
       const team = Math.floor((hp * pm) / 1000);
-      expect(arcadeLifePm(hp, 3, race)).toBe(team);
+      expect(arcadeLifePm(hp, 3, race)).toBe(Math.floor((team * (ARCADE_3V3_LIFE_ADJ_PM[race] ?? 1000)) / 1000));
       expect(arcadeLifePm(hp, 2, race)).toBe(Math.floor((team * ARCADE_2V2_LIFE_SCALE_PM) / 1000));
       expect(arcadeLifePm(hp, 2, race)).toBeGreaterThan(arcadeLifePm(hp, 3, race));
     }

@@ -28,7 +28,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [balance-2v2-echo-pax-r37](../done/balance-2v2-echo-pax-r37.md): Arcade 2v2: do the Echo / Pax outliers survive random partners? (r37). Follow-up to balance-outliers.md. Analysis only:
 - [pax-treenoc-team-step](../done/pax-treenoc-team-step.md): Pax and Treenoc team step. After v86 pax is 55.4% in 2v2 and treenoc 44.7%.
 - [void-boss-retune](../done/void-boss-retune.md): Void boss retune. Hero win rates against the Void on Normal and with partners are too low.
-- [3v3-balance-and-round-length](../brainstorm/3v3-balance-and-round-length.md): 3v3 balance and round length. At SIM_VERSION 77 (measured by the FG-RL planner, legacy 12, 4 seeds, 264 matches, report only) Arcade 3v3 race win rates span 0.114-0.750, the round 
+- [3v3-balance-and-round-length](../done/3v3-balance-and-round-length.md): 3v3 balance and round length. At SIM_VERSION 77 (measured by the FG-RL planner, legacy 12, 4 seeds, 264 matches, report only) Arcade 3v3 race win rates span 0.114-0.750, the round 
 - [pax-speed-10-vs-5](../done/pax-speed-10-vs-5.md): Pax speed 10 versus 5. data/characters.ts line 27 gives Pax speed 10 while other docs and the legacy data say 5.
 - [dash-parry-weather-usage](../done/dash-parry-weather-usage.md): Dash, Parry, Weather and Charge usage metrics. ability:usage covers the two ability slots only.
 - [weather-secondary-effects](../done/weather-secondary-effects.md): Weather secondary effects: Sandstorm and Gale. Split from dead-ability-cleanup: Sandstorm slows projectiles, Gale pushes knockback further (sim change, SIM_VERSION bump).
@@ -74,7 +74,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-4 Round length and boss retune
 
-- Members: [3v3-balance-and-round-length](../brainstorm/3v3-balance-and-round-length.md), [void-boss-retune](../done/void-boss-retune.md), [arcade-balance-after-cleanse](../done/arcade-balance-after-cleanse.md)
+- Members: [3v3-balance-and-round-length](../done/3v3-balance-and-round-length.md), [void-boss-retune](../done/void-boss-retune.md), [arcade-balance-after-cleanse](../done/arcade-balance-after-cleanse.md)
 - Size: M
 - Shared files: src/core/sim/*, src/core/data/*, goldens, tests/fixtures/balance/baseline.json
 - Flags: SIM, PC

@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { ARCADE_2V2_LIFE_PM, ARCADE_RACE_NUMBERS, arcadeLifePm } from './arcade-numbers';
+import { ARCADE_2V2_LIFE_PM, ARCADE_3V3_LIFE_ADJ_PM, ARCADE_RACE_NUMBERS, arcadeLifePm } from './arcade-numbers';
 
-/** Pinned team life (2v2 before the x1.3 scale = 3v3 life, then the 2v2 value) of all 24 heroes, as of SIM_VERSION 132 (the 2v2 life re-fit moved 10 rows: lavax, morblass, pax, wispera, quarrak, kindrel, glimmaw, durrok, abyssor, umbrel; the table also sets 3v3 life). */
+/** Pinned team life (2v2 before the x1.3 scale = 3v3 life, then the 2v2 value) of all 24 heroes, as of SIM_VERSION 133 (3v3 column includes ARCADE_3V3_LIFE_ADJ_PM; 2v2 column unchanged since v132; the 2v2 life re-fit moved 10 rows: lavax, morblass, pax, wispera, quarrak, kindrel, glimmaw, durrok, abyssor, umbrel; the table also sets 3v3 life). */
 const TEAM_LIFE: Record<string, readonly [team3: number, team2: number]> = {
-  curomo: [4568, 5938],
+  curomo: [4293, 5938],
   cyclonius: [4763, 6191],
   echo: [5077, 6600],
-  fiara: [2706, 3517],
-  ishimi: [4131, 5370],
-  lavax: [2870, 3731],
+  fiara: [3030, 3517],
+  ishimi: [3965, 5370],
+  lavax: [3013, 3731],
   morblass: [3456, 4492],
-  pax: [2872, 3733],
-  rokcore: [1442, 1874],
-  sindarosa: [2269, 2949],
+  pax: [3044, 3733],
+  rokcore: [1268, 1874],
+  sindarosa: [2359, 2949],
   treenoc: [4793, 6230],
-  wispera: [4757, 6184],
+  wispera: [4994, 6184],
   kindrel: [5287, 6873],
   nykra: [3443, 4475],
   quarrak: [2429, 3157],
@@ -58,4 +58,22 @@ describe('arcade team life (bit-identical across 1v1 life retunes, moved by the 
       expect(ARCADE_2V2_LIFE_PM[slug] ?? 600).toBeGreaterThan(0);
     });
   }
+});
+
+describe('arcade 3v3 life adjustment (SIM_VERSION 133)', () => {
+  it('only moves team size 3: 1v1 and 2v2 life ignore the table, 3v3 is the 2v2 table times the adjustment', () => {
+    for (const [slug, adj] of Object.entries(ARCADE_3V3_LIFE_ADJ_PM)) {
+      const hp = (ARCADE_RACE_NUMBERS[slug] ?? [0])[0];
+      const base = Math.floor((hp * (ARCADE_2V2_LIFE_PM[slug] ?? 600)) / 1000);
+      expect(arcadeLifePm(hp, 3, slug)).toBe(Math.floor((base * adj) / 1000));
+      expect(arcadeLifePm(hp, 2, slug)).toBe(Math.floor((base * 1300) / 1000));
+      expect(arcadeLifePm(hp, 1, slug)).toBe(hp);
+    }
+  });
+  it('is a per-race table, not a flat scale: some rows raise life, some lower it, none is 1.3x', () => {
+    const adj = Object.values(ARCADE_3V3_LIFE_ADJ_PM);
+    expect(adj.some((a) => a > 1000)).toBe(true);
+    expect(adj.some((a) => a < 1000)).toBe(true);
+    expect(Math.max(...adj)).toBeLessThan(1300);
+  });
 });

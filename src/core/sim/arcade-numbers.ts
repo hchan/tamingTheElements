@@ -82,6 +82,21 @@ export const ARCADE_2V2_LIFE_DEFAULT_PM = 600;
  * are unchanged.
  */
 export const ARCADE_2V2_LIFE_SCALE_PM = 1300;
+/**
+ * 3v3 per-race life adjustment (SIM_VERSION 133), per mille, on top of `ARCADE_2V2_LIFE_PM` for team size 3 only (a race
+ * not listed keeps 1000). 2v2 and 1v1 never read it. It narrows the 3v3 race spread (fun:gates, 16 seeds, .290-.761 at
+ * SIM_VERSION 132) without touching the 2v2 table or scaling every 3v3 hero (a flat x1.3 gave a 100.8 s median).
+ */
+export const ARCADE_3V3_LIFE_ADJ_PM: Readonly<Record<string, number>> = {
+  fiara: 1120,
+  pax: 1060,
+  lavax: 1050,
+  wispera: 1050,
+  sindarosa: 1040,
+  curomo: 940,
+  ishimi: 960,
+  rokcore: 880,
+};
 export const ARCADE_2V2_LIFE_PM: Readonly<Record<string, number>> = {
   curomo: 637, // SIM_VERSION 127 (was 733; 1v1 life retune, team life kept); SIM_VERSION 120 (was 777; 1v1 life retune, team life kept); 700 before SIM_VERSION 118 (2v2 32.6%); 740 before SIM_VERSION 101
   cyclonius: 973, // SIM_VERSION 120 (was 905; 1v1 life retune, team life kept); SIM_VERSION 118 (was 810; 1v1 life cut, 2v2 33.7% at 862); 770 before SIM_VERSION 86
@@ -116,7 +131,8 @@ export const ARCADE_2V2_LIFE_PM: Readonly<Record<string, number>> = {
 export function arcadeLifePm(hpPm: number, size: number, slug: string): number {
   if (size < 2) return hpPm;
   const team = Math.floor((hpPm * (ARCADE_2V2_LIFE_PM[slug] ?? ARCADE_2V2_LIFE_DEFAULT_PM)) / 1000);
-  return size === 2 ? Math.floor((team * ARCADE_2V2_LIFE_SCALE_PM) / 1000) : team;
+  if (size === 2) return Math.floor((team * ARCADE_2V2_LIFE_SCALE_PM) / 1000);
+  return size === 3 ? Math.floor((team * (ARCADE_3V3_LIFE_ADJ_PM[slug] ?? 1000)) / 1000) : team;
 }
 
 /**
