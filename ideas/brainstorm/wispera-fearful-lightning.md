@@ -19,4 +19,4 @@ Note 2026-11-16: Wispera now uses the Refined 2 redraw (ideas/done/wispera-refin
 
 ## Remaining
 
-Open: render the bolts and darker glow on the Wispera burst (done/wispera-fearful-lightning-slice.md has only the geometry helper), set the flag, show the side-by-side gate in chat.
+Open: show the side-by-side gate in chat, then flip `WISPERA_STORM_ENABLED` (rendering done: done/wispera-fearful-lightning-render.md).

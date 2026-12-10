@@ -60,6 +60,16 @@ describe('support slice B: bench heal', () => {
     expect(supportReadyAt(w2.state, 0)).toBe(0);
   });
 
+  it('mending pulses on the benched partner stop at restCap, not maxHp', () => {
+    const w = arcade(['sindarosa', 'cyclonius'], true);
+    const max = w.state.maxHp[1] ?? 0;
+    const cap = Math.trunc(max / 2);
+    hurt(w, 1, cap - 1, cap);
+    expect(applyOt(w, quiet, 0, 1, OtKind.mending)).toBe(true);
+    for (let i = 0; i < 300; i++) step(w, [0, 0]);
+    expect(w.state.hp[1]).toBe(cap);
+  });
+
   it('halves the heal above 70% of max HP', () => {
     const w = arcade(['sindarosa', 'cyclonius']);
     const max = w.state.maxHp[1] ?? 0;

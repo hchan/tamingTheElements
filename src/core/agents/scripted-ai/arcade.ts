@@ -1,5 +1,5 @@
 import {
-  arcadePlayfield, CHARGE_AI_MIN_DIST, SUPER_COST, TRAP_TEAM_MAX,
+  arcadePlayfield, CHARGE_AI_MIN_DIST, METER_MAX, SUPER_COST, TRAP_TEAM_MAX,
   RoundPhase, TrapKind, WEATHER_CHARGE_FULL,
 } from '../../data/arcade';
 import { ARCADE_AI_STREAM_NAMES } from '../../rng/streams';
@@ -8,7 +8,8 @@ import { EntityFlag } from '../../sim/state';
 import {
   stateRecord, type AgentState, type ArcadeView, type FighterView, type ObservationView, type RockView,
 } from '../agent';
-import { elemental, cleanse, kitUse } from './arcade-kit';
+import { aiWantsApocalypse } from './arcade-ai-knobs';
+import { benchHeal, elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
 import { gemWalk } from './arcade-gems';
 import { superJump } from './arcade-super-jump';
@@ -22,7 +23,7 @@ import { easedFatigueScale, knobsFor } from './arcade-ai-ease';
 import {
   AI_EASY, AI_NORMAL, ARCADE_AI_DODGE_AT, ARCADE_AI_FAR_PX, ARCADE_AI_FATIGUE_REFLEX_MAX, ARCADE_AI_FATIGUE_RESET_TICKS, ARCADE_AI_FATIGUE_WINDOW, ARCADE_AI_GUARD_AT,
   ARCADE_AI_LOOKAHEAD, ARCADE_AI_PRESS_GUST_TICKS, ARCADE_AI_PRESS_PUDDLE_TICKS, ARCADE_AI_PRESS_RANGED_PX,
-  ARCADE_AI_STYLES, ARCADE_AI_TRAP_RATE, DODGE, AI_HARD, NO_PLAN, PARRY, RUSHDOWN, TRAP_NONE, TRAP_ROOT, TURTLE,
+  ARCADE_AI_BENCH_HEAL_ON, ARCADE_AI_STYLES, ARCADE_AI_TRAP_RATE, DODGE, AI_HARD, NO_PLAN, PARRY, RUSHDOWN, TRAP_NONE, TRAP_ROOT, TURTLE,
   centreDist, ARCADE_AI_EASY_OPENING_MASK, ARCADE_AI_EASY_READY_DELAY, easyOpening, easyPaceReady, ccAvoidImmune, ccEscape, chargeSensible, foeInOwnPuddle, guardReflex, sidestepBit, soonestShot, spacingBit, stepApart, tagChoice, toward, 
   trapReason, trapSpotFree, trapToDouse, weatherSensible, type ArcadeAiLevel, type KitKind, type Style,
 } from './arcade-ai';
@@ -109,6 +110,8 @@ export class ArcadeTactics {
     private readonly unfavourable = false,
     /** What the hero's two ability slots do (omni, heal, hop, hide); absent or `none`: left as the Classic AI chose. */
     private readonly kit: readonly [KitKind, KitKind] = ['none', 'none'],
+    /** Whether the AI casts the bench heal (default `ARCADE_AI_BENCH_HEAL_ON`, parked off). */
+    private readonly benchHealOn: boolean = ARCADE_AI_BENCH_HEAL_ON,
   ) {}
 
   /**
@@ -127,7 +130,8 @@ export class ArcadeTactics {
     // A held charge bit never makes a new press: one pressed in the intro (no action then) is dropped, and holding it on makes both
     // melee heroes stand forever (1v1 Arcade stalemates from tick 0). Release for a tick after a press so the next one is an edge.
     const released = (zoned & Cmd.charge) !== 0 && (a.prevCmd & Cmd.charge) !== 0 ? zoned & ~Cmd.charge : zoned;
-    const withElem = elemental(this.level, view, a) ? released | Cmd.elemental : released;
+    const heal = benchHeal(this.level, view, a, this.benchHealOn);
+    const withElem = heal !== 0 ? released | heal : elemental(this.level, view, a) ? released | Cmd.elemental : released;
     const full = cleanse(this.level, view, a) ? withElem | Cmd.cleanse : withElem;
     // Crowd control (flag withCrowdControl; a no-op without `selfCc` / `slotCc`): mash out of a daze, quick-rise from a knockdown,
     // and never press an ability whose CC rider the foe is immune to.
@@ -216,6 +220,8 @@ export class ArcadeTactics {
     let cmd = line !== 0 ? (base & ~MOVE) | line | shot : axisShot ? base & ~(Cmd.up | Cmd.down) : base;
     const far = Math.abs(opp.x - self.x) + Math.abs(opp.y - self.y);
     const free = a.selfStun === 0 && !a.superActive && (self.flags & EntityFlag.frozen) === 0;
+    // Apocalypse (flag APOCALYPSE_ENABLED; `apocalypseLeft` is absent while off): a full meter in the window casts it (Normal last 3 s, Hard from the start).
+    if (free && a.meter >= METER_MAX && aiWantsApocalypse(this.level, a.apocalypseLeft)) return Cmd.super;
     // Snag (FUN-DESIGN 2.20): the Classic AI never presses the Snag slot (it would waste the long cooldown); `snag` is the
     // throw when it is ready, the opponent is in a lane in range, not guarding, not rooted and not immune.
     const snagBit = a.snagSlot === 0 ? Cmd.primary : a.snagSlot === 1 ? Cmd.secondary : 0;
