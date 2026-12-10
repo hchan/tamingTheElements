@@ -1,10 +1,10 @@
 // Ability usage metrics (headless, docs/TESTING.md "Ability usage metrics"): per hero and slot, how often is each ability cast?
-//   tsx tools/sim/ability-usage.ts [--ruleset arcade|classic] [--seeds 4] [--seed 1] [--ai-level 3] [--roster legacy|released|full] [--out out/ability-usage.json]
+//   tsx tools/sim/ability-usage.ts [--ruleset arcade|classic] [--seeds 4] [--seed 1] [--ai-level 3] [--roster legacy|released|full] [--out out/ability-usage.json] [--compare other.json]
 // Plays every 1v1 pairing with the scripted AI. A cast is a rise of the slot's cooldown deadline (`SimState.abil`), which
 // covers buffs, heals and Dash-like slots that raise no projectile or hit event. Uptime is the share of ticks the slot's
 // active count is above zero (a projectile or melee box in flight) or, for a buff, its status is on the hero. Hits and damage come from Arcade `hitConfirmed` events
 // (Classic has none for melee, so Classic reports casts and uptime only). Read-only: it never touches src/core.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -225,6 +225,22 @@ export function compareLevels(a: readonly UsageRow[], b: readonly UsageRow[]): L
   return out;
 }
 
+/** Rows of a JSON file written by this tool's `--out`; throws a clear error on a file without a `rows` array. */
+export function parseUsageRows(text: string): UsageRow[] {
+  const data = JSON.parse(text) as { rows?: unknown };
+  if (!Array.isArray(data.rows)) throw new Error('--compare file has no "rows" array (expected the JSON written by --out)');
+  return data.rows as UsageRow[];
+}
+
+/** Table lines for `--compare`: damage per cast of the base file (a) and this run (b), delta = b minus a, plus the mean absolute delta. */
+export function formatCompare(deltas: readonly LevelDelta[]): string[] {
+  const lines = ['race            slot ability            base dmg/cast  this dmg/cast  delta'];
+  for (const d of deltas) lines.push(`${d.race.padEnd(15)} ${String(d.slot)}    ${d.ability.padEnd(18)} ${d.a.toFixed(1).padStart(13)}  ${d.b.toFixed(1).padStart(13)}  ${(d.delta >= 0 ? '+' : '') + d.delta.toFixed(1)}`);
+  const mean = deltas.length === 0 ? 0 : deltas.reduce((n, d) => n + Math.abs(d.delta), 0) / deltas.length;
+  lines.push(`Mean absolute damagePerCast delta over ${String(deltas.length)} slots: ${mean.toFixed(2)}`);
+  return lines;
+}
+
 /** Per fighter-minute rates of the non-slot moves. */
 export function perMinute(m: MoveUsage, n: number): number {
   return m.ticks === 0 ? 0 : (n / m.ticks) * TICKS_PER_MINUTE;
@@ -253,7 +269,7 @@ export function parseUsageArgs(values: { seed?: string; 'ai-level'?: string; rul
 }
 
 function main(): void {
-  const { values } = parseArgs({ options: { ruleset: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' } } });
+  const { values } = parseArgs({ options: { ruleset: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' }, compare: { type: 'string' } } });
   let seeds: number;
   let args: UsageArgs;
   try {
@@ -279,6 +295,10 @@ function main(): void {
   console.log('race            dash  parry  guard  weather  charge');
   for (const m of moves.values()) {
     console.log(`${m.race.padEnd(15)} ${perMinute(m, m.dashes).toFixed(1).padStart(5)} ${perMinute(m, m.parries).toFixed(1).padStart(6)} ${perMinute(m, m.guards).toFixed(1).padStart(6)} ${perMinute(m, m.weather).toFixed(2).padStart(8)} ${perMinute(m, m.charges).toFixed(2).padStart(7)}`);
+  }
+  if (values.compare !== undefined) {
+    console.log(`\nCompare with ${values.compare} (delta = this run minus the file, damagePerCast):`);
+    for (const line of formatCompare(compareLevels(parseUsageRows(readFileSync(values.compare, 'utf8')), rows))) console.log(line);
   }
   const path = values.out ?? 'out/ability-usage.json';
   mkdirSync(dirname(path), { recursive: true });
