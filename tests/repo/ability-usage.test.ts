@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEAD_PER_MIN, compareLevels, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, report, type SlotUsage } from '../../tools/sim/ability-usage';
+import { DEAD_PER_MIN, compareLevels, formatCompare, parseUsageRows, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, report, type SlotUsage } from '../../tools/sim/ability-usage';
 import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { RACES } from '../../tools/sim/run-match';
 
@@ -17,6 +17,19 @@ describe('damage per cast', () => {
     const hi = judge([slot({ race: 'r', slot: 1, casts: 2, damage: 20 }), slot({ race: 'r', casts: 2, damage: 6 })]);
     const d = compareLevels(lo, hi);
     expect(d.map((x) => [x.race, x.slot, x.a, x.b, x.delta])).toEqual([['r', 0, 5, 3, -2], ['r', 1, 4, 10, 6]]);
+  });
+});
+
+describe('--compare path', () => {
+  it('reads rows from a written JSON file and prints one line per paired slot plus the mean', () => {
+    const base = judge([slot({ race: 'r', casts: 2, damage: 10 }), slot({ race: 'r', slot: 1, casts: 1, damage: 4 })]);
+    const cur = judge([slot({ race: 'r', casts: 2, damage: 6 }), slot({ race: 'r', slot: 1, casts: 2, damage: 20 })]);
+    const lines = formatCompare(compareLevels(parseUsageRows(JSON.stringify({ rows: base })), cur));
+    expect(lines).toHaveLength(4);
+    expect(lines[1]).toMatch(/r\s+0\s+a\s+5\.0\s+3\.0\s+-2\.0$/);
+    expect(lines[2]).toMatch(/\+6\.0$/);
+    expect(lines[3]).toContain('over 2 slots: 4.00');
+    expect(() => parseUsageRows('{}')).toThrow(/rows/);
   });
 });
 

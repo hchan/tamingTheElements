@@ -138,3 +138,7 @@ Measured ([hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)): dark
 2026-12-10 (coordinator): [hard-ai-usage-l5-vs-l3](../done/hard-ai-usage-l5-vs-l3.md) shows cast rate is not the gap (casts/min L5 vs L3: under-played heroes 49.0 vs 58.3, over-played 13.4 vs 20.3); the likely lever is value per cast (hypothesis). [hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md) was NO-GO (sd 24.39 to 24.64), flag parked.
 
 2026-12-10 (builder): [hard-ai-damage-per-cast-column](../done/hard-ai-damage-per-cast-column.md) adds `damagePerCast` to `tools/sim/ability-usage.ts` rows, table and JSON, plus `compareLevels(a, b)` for the L5 vs L3 delta. The measurement itself is a follow-up. Parent stays open.
+
+## Progress 2026-12-10 (hard-ai-damage-per-cast-measure)
+
+[hard-ai-damage-per-cast-measure](../done/hard-ai-damage-per-cast-measure.md): L5 minus L3 damagePerCast (estimates, 4 seeds, full roster). Under-played heroes lose 5.1 damage per cast on average (11 damage slots; ishimi circus-of-slime -24.5, hyalia bell-pulse -15.5, quarrak hurl-rock -10.7), over-played heroes gain 0.4 (9 slots). So yes, value per cast tracks the spread: Hard casts more but the weak ranged and projectile kits land less per cast, while strong melee and control kits are unchanged. Correlation only; next step is to split by range and hit rate (aim or spacing at L5), then a dark-flag test. Parent stays open.
