@@ -12,3 +12,4 @@ Source of the idea: Street Fighter II / Marvel vs Capcom. MvC-style: call the be
 ## Progress
 
 - 2026-12-10 (assist-call-design-dark-slice): FUN-DESIGN 2.31 written (input bit 17, cooldown, damage taken, Tag rules), dark data `src/core/data/arcade-assist.ts` (`ASSIST_ENABLED = false`, 24-row table, estimates) with a test. Remaining: sim wiring, input bit, go-live, balance.
+- Remaining (from mvc-3v3-select-and-regen): show the assist type per hero on the team select screen once assists are wired.
