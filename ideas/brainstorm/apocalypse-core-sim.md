@@ -12,4 +12,4 @@ Behind a new flag `withApocalypse` (default off): when the round timer is at or 
 
 ## Remaining (trimmed 2026-12-10)
 
-Live since SIM 155 (apocalypse-golive-flip, see ideas/done) with its cue and view (apocalypse-cue-view-slice, see ideas/done): flag on, goldens and Arcade baselines re-recorded, balance GO. Left: the Super-hold-30-ticks input, and `withApocalypse` as a real ruleset flag only if netcode needs a handshake bit.
+Live since SIM 155 (apocalypse-golive-flip, see ideas/done) with its cue and view (apocalypse-cue-view-slice, see ideas/done): flag on, goldens and Arcade baselines re-recorded, balance GO. Left: `withApocalypse` as a real ruleset flag only if netcode needs a handshake bit (the Super-hold input is in, dark: APOCALYPSE_HOLD_ENABLED, see ideas/done/apocalypse-super-hold-dark.md).

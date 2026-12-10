@@ -20,8 +20,8 @@ import { abilitySlot } from '../ability-info';
 import { controlledId } from '../movement';
 import { ABILITY_DEFS, SUPER_BULLET, spawnBulletId } from '../projectile';
 import { applyTimedStatus, StatusId } from '../status';
-import { apocalypseReady, castApocalypse } from './apocalypse';
-import { bufferedCmd, Press, usePress } from './buffer';
+import { APOCALYPSE_HOLD_ENABLED, APOCALYPSE_HOLD_TICKS, apocalypseReady, castApocalypse } from './apocalypse';
+import { bufferedCmd, Press, pressAge, usePress } from './buffer';
 import { isSilenced } from './cc-state';
 import { applyArcadeHit, hitStop, SUPER_DEF } from './hit';
 import { setKnockback } from './knockback';
@@ -279,7 +279,12 @@ export function arcadeSuperSystem(world: SimWorld, cmds: readonly [Command, Comm
   for (let team = 0; team < TEAM_COUNT; team++) {
     if (!hasCmd(bufferedCmd(world.state, team, cmds[team] ?? 0), Cmd.super)) continue;
     // Dark slice (APOCALYPSE_ENABLED): in the window with a full meter the Super command is the Apocalypse instead.
-    if (apocalypseReady(world, team)) castApocalypse(world, sink, team);
-    else startSuper(world, sink, team);
+    if (apocalypseReady(world, team)) {
+      // Hold input (dark, APOCALYPSE_HOLD_ENABLED): a press never starts a Super here; the Apocalypse needs the raw command
+      // still holding Super APOCALYPSE_HOLD_TICKS after the rising edge. A release before that is a no-op (the press expires unused).
+      if (!APOCALYPSE_HOLD_ENABLED || (hasCmd(cmds[team] ?? 0, Cmd.super) && pressAge(world.state, team, Press.super) >= APOCALYPSE_HOLD_TICKS)) {
+        castApocalypse(world, sink, team);
+      }
+    } else startSuper(world, sink, team);
   }
 }
