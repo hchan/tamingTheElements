@@ -27,3 +27,5 @@ Done without a sim change: tools/gen/gen-frame-trace.ts now also measures slot-1
 ## Remaining (2026-12-10, training-frame-data-buff-trace-slice)
 
 Self-buff casts are now measured (ideas/done/training-frame-data-buff-trace-slice.md). Left: abilities in slots 2+ are not traced; heals at full health show only the cooldown tick.
+## Triage 2026-12-10 (ideas-triage-close-14)
+Shipped: view-only `Startup n/a` (2026-11-29), Dash/Guard and the foe line ([training-frame-data-dash-guard](../done/training-frame-data-dash-guard.md)), the measured trace table ([training-frame-data-trace-slice](../done/training-frame-data-trace-slice.md)), slot-1 casts ([training-frame-data-cast-trace-slice](../done/training-frame-data-cast-trace-slice.md)), and a buff-trace slice (buff rows in the readout; another builder, branch not yet on main when checked). Truly left: slots 2+ are not traced, and a sim-side cast-phase trace for true startup frames (sim brief, no src/core change until the night is pushed). Self-buff moves are covered by the buff-trace slice once it merges.
