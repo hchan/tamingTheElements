@@ -1,5 +1,5 @@
 import {
-  arcadePlayfield, CHARGE_AI_MIN_DIST, SUPER_COST, TRAP_TEAM_MAX,
+  arcadePlayfield, CHARGE_AI_MIN_DIST, METER_MAX, SUPER_COST, TRAP_TEAM_MAX,
   RoundPhase, TrapKind, WEATHER_CHARGE_FULL,
 } from '../../data/arcade';
 import { ARCADE_AI_STREAM_NAMES } from '../../rng/streams';
@@ -8,6 +8,7 @@ import { EntityFlag } from '../../sim/state';
 import {
   stateRecord, type AgentState, type ArcadeView, type FighterView, type ObservationView, type RockView,
 } from '../agent';
+import { aiWantsApocalypse } from './arcade-ai-knobs';
 import { elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
 import { gemWalk } from './arcade-gems';
@@ -216,6 +217,8 @@ export class ArcadeTactics {
     let cmd = line !== 0 ? (base & ~MOVE) | line | shot : axisShot ? base & ~(Cmd.up | Cmd.down) : base;
     const far = Math.abs(opp.x - self.x) + Math.abs(opp.y - self.y);
     const free = a.selfStun === 0 && !a.superActive && (self.flags & EntityFlag.frozen) === 0;
+    // Apocalypse (flag APOCALYPSE_ENABLED; `apocalypseLeft` is absent while off): a full meter in the window casts it (Normal last 3 s, Hard from the start).
+    if (free && a.meter >= METER_MAX && aiWantsApocalypse(this.level, a.apocalypseLeft)) return Cmd.super;
     // Snag (FUN-DESIGN 2.20): the Classic AI never presses the Snag slot (it would waste the long cooldown); `snag` is the
     // throw when it is ready, the opponent is in a lane in range, not guarding, not rooted and not immune.
     const snagBit = a.snagSlot === 0 ? Cmd.primary : a.snagSlot === 1 ? Cmd.secondary : 0;
