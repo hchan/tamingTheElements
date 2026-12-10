@@ -57,5 +57,5 @@ describe('Easy and Hard command streams do not move with the Normal footsies (SI
     expect(fnv(runPair(11, 'brazgor', 'sindarosa', AI_HARD, AI_HARD, 600).cmds)).toBe(HARD_HASH);
   });
 });
-const EASY_HASH = 1751592113; // re-pinned at 126: push-apart changes the positions the AI reads
-const HARD_HASH = 3612462634; // re-pinned at 130: Hard wallHold steps apart in the open field
+const EASY_HASH = 4149844661; // re-pinned at 137: closer Arcade start columns
+const HARD_HASH = 1527976297; // re-pinned at 137: closer Arcade start columns
