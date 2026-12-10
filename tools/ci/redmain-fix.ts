@@ -116,7 +116,7 @@ function tickInner(d: RedmainDeps, o: { dryRun: boolean }, wrote: { v: boolean }
   };
   if (!enabled) return quiet(rm.state, 'off (.claude/red-main.on absent)');
   if (!inFixerWindow(now, localMinutes)) return quiet(rm.state, 'outside the 07:00-22:00 window');
-  const release = acquireRedmain(d.lockRoot, 'redmain:fix');
+  const release = acquireRedmain(d.lockRoot, 'redmain:fix', { log: (m) => d.out(`${m}\n`) });
   if (!release) return { code: 6, state: rm.state, reason: 'another redmain:fix run holds the lock' };
   try {
     const contains = (sha: string | null): boolean => !!sha && !!tested && git(d.repo, 'merge-base', '--is-ancestor', sha, tested).code === 0;

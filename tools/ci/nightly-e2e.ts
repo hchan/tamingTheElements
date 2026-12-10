@@ -377,6 +377,8 @@ export function collect(d: Deps): number {
     try { addNotice(d.statusDir, { at: d.now(), sha: prev.sha, failed: ['nightly e2e died before report'], redmain: false, detail: died.slice(0, 11) }); } catch { /* a notice must never break collect */ }
   }
   for (const l of describeStatus(next, d.now().getTime())) d.out(`${l}\n`);
+  // A collect that ends "PC job lost" is no longer waiting for the 00:15/01:15 submit-retry: decideResubmit decides now (probe, one per night, 07:00 deadline).
+  if (isJobLost(next)) submitRetryOn(d, tierOf(next));
   return 0;
 }
 

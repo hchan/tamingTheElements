@@ -6,6 +6,7 @@ export type BoardLineEvent =
   | { readonly kind: 'selected'; readonly hero: string; readonly targets: number }
   | { readonly kind: 'step'; readonly hero: string; readonly band: BoardBand }
   | { readonly kind: 'contest'; readonly attacker: string; readonly defender: string; readonly band: BoardBand }
+  | { readonly kind: 'reach'; readonly hero: string; readonly squares: number; readonly contests: number }
   | { readonly kind: 'pass' }
   | { readonly kind: 'nexus-hold'; readonly turns: number }
   | { readonly kind: 'power-point'; readonly element: BoardElement; readonly hero: string }
@@ -42,6 +43,11 @@ export function boardLine(e: BoardLineEvent): string {
       return `${heroName(e.hero)} moves to ${bandName(e.band)}.`;
     case 'contest':
       return `${heroName(e.attacker)} attacks ${heroName(e.defender)} on ${bandName(e.band)}.`;
+    case 'reach':
+      if (e.squares === 0) return `${heroName(e.hero)} has nowhere to go.`;
+      return e.contests === 0
+        ? `${heroName(e.hero)} can reach ${plural(e.squares, 'square')}.`
+        : `${heroName(e.hero)} can reach ${plural(e.squares, 'square')}, ${String(e.contests)} with a fight.`;
     case 'pass':
       return 'Turn passed.';
     case 'nexus-hold':
