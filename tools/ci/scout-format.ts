@@ -19,6 +19,14 @@ export const FIELD_LINE_RE = /^\s*[-*]?\s*(files|goal|test|acceptance|sim|size|b
  */
 export const ALREADY_DONE_RE = /^\s*[-*]?\s*already-done-check:\s*\S/;
 
+/**
+ * Optional-but-flagged `touched-since: <git log <last-green>..main -- <spec> output>` line for red-fix briefs.
+ * A red-fix brief has a slug matching RED_FIX_SLUG_RE or names a tests/e2e/*.spec.ts.
+ */
+export const TOUCHED_SINCE_RE = /^\s*[-*]?\s*touched-since:\s*\S/;
+export const RED_FIX_SLUG_RE = /red-fix|fix-red/;
+export const E2E_SPEC_RE = /tests\/e2e\/[\w./-]*\.spec\.ts/;
+
 export interface ScoutBrief {
   slug: string;
   form: 'heading' | 'bullet';
