@@ -25,6 +25,7 @@ export interface TickPipelineHost {
   terrain: () => EventSink | undefined;
   poses: () => EventSink | undefined;
   ccFeed: () => EventSink | undefined;
+  gemFx: () => EventSink | undefined;
   ccDr: () => CcDrTracker | undefined;
   motion: () => MotionSmoother | undefined;
   benchSupport: () => BenchSupportFeed | undefined;
@@ -48,7 +49,7 @@ export class TickPipeline {
 
   constructor(private readonly host: TickPipelineHost) {}
 
-  /** Order is load-bearing: fx, cleanse, audio, casts, announce, rounds, terrain, poses, ccFeed, ccDr, motion, benchSupport. No early return on `[]`. */
+  /** Order is load-bearing: fx, cleanse, audio, casts, announce, rounds, terrain, poses, ccFeed, gemFx, ccDr, motion, benchSupport. No early return on `[]`. */
   consume(events: readonly SimEvent[], opts: TickOptions): void {
     const h = this.host;
     h.fx()?.consume(events);
@@ -62,6 +63,7 @@ export class TickPipeline {
     h.terrain()?.(events);
     h.poses()?.(events);
     h.ccFeed()?.(events);
+    h.gemFx()?.(events);
     feedCcDr(h.ccDr(), events);
     feedMotion(h.motion(), events);
     this.bench.feed(h.benchSupport(), h.view(), events);

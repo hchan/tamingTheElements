@@ -60,7 +60,7 @@ export interface ArenaProbeContext {
 
 type StateProbeKeys = 'hash' | 'net' | 'characters' | 'setHp' | 'place' | 'actionSlots' | 'actionBarScreen' | 'actionBar2Screen' | 'clicks' | 'captureGranted' | 'bench' | 'swapReadyTick' | 'swapNotice' | 'cheat' | 'shaking';
 
-type ViewProbeKeys = 'drawnXs' | 'fx' | 'camera' | 'shockFx' | 'shockSeek' | 'superFx' | 'superBurst' | 'sheets' | 'rounds' | 'defence' | 'overlays' | 'stageAmbient' | 'ambientOverlay' | 'weather' | 'ambientWeather' | 'viewsReady' | 'tag' | 'terrain' | 'floorElement' | 'halos' | 'traps' | 'hazard' | 'ownElement' | 'hudTextSizes' | 'heroLabels' | 'hitMarkHide' | 'idleAura' | 'idleAuraHide' | 'abilityFx' | 'abilityMotion' | 'dangerZones' | 'aim' | 'hitFx';
+type ViewProbeKeys = 'drawnXs' | 'fx' | 'camera' | 'shockFx' | 'shockSeek' | 'superFx' | 'superBurst' | 'sheets' | 'rounds' | 'defence' | 'overlays' | 'stageAmbient' | 'ambientOverlay' | 'weather' | 'ambientWeather' | 'viewsReady' | 'tag' | 'terrain' | 'floorElement' | 'halos' | 'traps' | 'gems' | 'hazard' | 'ownElement' | 'hudTextSizes' | 'heroLabels' | 'hitMarkHide' | 'idleAura' | 'idleAuraHide' | 'abilityFx' | 'abilityMotion' | 'dangerZones' | 'aim' | 'hitFx';
 
 type DriveProbeKeys = 'ccFx' | 'statusFx' | 'cleanse' | 'audio' | 'arcadeAudio' | 'boundCodes' | 'step' | 'ageFx' | 'hudNumber' | 'sweepDrawn' | 'stepLive';
 
@@ -201,6 +201,7 @@ function viewProbe(c: ArenaProbeContext): Pick<ArenaProbe, ViewProbeKeys> {
     },
     terrain: () => import('../fx/terrain-view').then((m) => m.terrainState(scene)),
     traps: () => import('../fx/trap-view').then((m) => m.trapState(scene)),
+    gems: () => import('../fx/gem-view').then((m) => m.gemViewState(scene)),
     hazard: () => import('../fx/hazard-view').then((m) => m.hazardState(scene)),
     ownElement: () => import('../fx/own-element-view').then((m) => m.ownElementState(scene)),
     hudTextSizes: () => (scene.scene.get(HUD_SCENE) as Hud).textSizes(),

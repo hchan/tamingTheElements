@@ -105,6 +105,7 @@ export class Arena extends Phaser.Scene {
   /** Throw/pull motion smoother (lazy chunk; undefined until it loads). Fed each sim step, read each frame. */
   private motion: MotionSmoother | undefined;
   private cleanseFx: ((events: readonly SimEvent[]) => void) | undefined;
+  private gemFx: ((events: readonly SimEvent[]) => void) | undefined;
   private agents: readonly [Agent | undefined, Agent | undefined] = [new RandomBot('p1'), new RandomBot('p2')];
   private actionBar: ActionBarView | undefined;
   /** Local two-player: Player 2's small mirrored readout (view only). */
@@ -224,6 +225,8 @@ export class Arena extends Phaser.Scene {
       setPoses: (f) => { this.poses = f; },
       setCcFeed: (f) => { this.ccFeed = f; },
       setCleanseFx: (f) => { this.cleanseFx = f; },
+      setGemFx: (f) => { this.gemFx = f; },
+      gems: () => this.world?.state.gems,
       setMotion: (m) => { this.motion = m; },
     });
     mountShakeScroll(this);
@@ -323,7 +326,7 @@ export class Arena extends Phaser.Scene {
   private readonly pipeline = new TickPipeline({
     view: () => this.view, world: () => this.world, fx: () => this.fx, cleanseFx: () => this.cleanseFx, swapNotice: () => this.swapNotice,
     audio: () => this.audio, announcer: () => this.announcer, rounds: () => this.rounds, terrain: () => this.terrain, poses: () => this.poses,
-    ccFeed: () => this.ccFeed, ccDr: () => this.ccDr, motion: () => this.motion, benchSupport: () => this.benchFeed,
+    ccFeed: () => this.ccFeed, gemFx: () => this.gemFx, ccDr: () => this.ccDr, motion: () => this.motion, benchSupport: () => this.benchFeed,
   });
   /** Per-frame sampling and draw callbacks (arena-draw.ts). */
   private readonly draw = new ArenaDraw({
@@ -463,6 +466,7 @@ export class Arena extends Phaser.Scene {
     this.terrain = undefined;
     this.poses = undefined;
     this.ccFeed = undefined;
+    this.gemFx = undefined;
     this.ccDr = undefined;
     this.benchFeed = undefined;
     this.playbackCtl = undefined;
