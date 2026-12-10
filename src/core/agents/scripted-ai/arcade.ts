@@ -13,6 +13,7 @@ import { gnarlKiteDir } from './arcade-gnarl';
 import { lavaPlantWanted } from './arcade-lava';
 import { mawPlantWanted } from './arcade-maw';
 import { shellPlantWanted } from './arcade-shell';
+import { urchinPlantWanted } from './arcade-urchin';
 import { benchHeal, elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
 import { gemWalk } from './arcade-gems';
@@ -256,6 +257,7 @@ export class ArcadeTactics {
     if (free && shellPlantWanted(a.selfHero, soon?.t, a.traps) && this.canPlant(self, opp, a)) return plant(cmd);
     if (free && lavaPlantWanted(a.selfHero, dist, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Lava Crack (dark, both flags)
     if (free && mawPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.oppRooted, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ashen Maw (dark, both flags)
+    if (free && urchinPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Rime Urchin (dark, both flags)
     if (!threat) {
       m[Mem.threatSince] = -1;
       if (view.tick - m[Mem.fatigueAt] >= ARCADE_AI_FATIGUE_RESET_TICKS) m[Mem.fatigue] = 0;
