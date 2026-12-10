@@ -14,3 +14,5 @@ a team hyper where all three heroes act at once; check the chaining against the 
 (SIM_VERSION bump).
 
 Progress (2026-12-10): dark data slice for the delayed hyper done (`ideas/done/delayed-hyper-dark-data.md`, `docs/design/delayed-hyper.md`); sim wiring, team hyper and the meter-bar call remain open.
+
+Progress (2026-12-10): dark world-state context and `delayedHyperReady` done (`ideas/done/delayed-hyper-context-dark.md`); the call site, assist state and SIM_VERSION bump remain open.
