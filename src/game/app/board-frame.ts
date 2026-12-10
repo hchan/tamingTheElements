@@ -1,6 +1,6 @@
-import { actionFromKey, DirRepeat } from './board-keys';
+import { actionFromKey, actionFromPad, DirRepeat, type BoardAction } from './board-keys';
 import { boardInput, type BoardAction as ControllerAction } from './board-controller';
-import type { BoardCursor } from './board-cursor';
+import { dirFromKeys, dirFromPad, type BoardCursor } from './board-cursor';
 import { boardDrawList, type DrawItem, type DrawPoint } from './board-draw';
 import { layoutBoard } from './board-layout';
 import type { BoardRun, FightRequest } from './board-run';
@@ -28,6 +28,8 @@ export interface FrameInput {
   readonly width: number;
   readonly height: number;
   readonly points?: readonly DrawPoint[];
+  /** Gamepad: standard-mapping buttons newly pressed this frame and stick or d-pad axes (-1..1). */
+  readonly pad?: { readonly pressed: readonly number[]; readonly axes?: readonly [number, number] };
 }
 
 export interface FrameResult {
@@ -47,10 +49,12 @@ export function newBoardFrameModel(run: BoardRun, cursor: BoardCursor): BoardFra
 export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResult {
   const actions: ControllerAction[] = [];
   let reachLine: string | undefined;
-  const dir = model.repeat.updateKeys(input.held, input.nowMs);
+  // Keys win: the pad direction counts only when no key direction is held; one DirRepeat sees one direction per frame.
+  const ax = input.pad?.axes;
+  const dir = model.repeat.update(dirFromKeys(input.held) ?? (ax === undefined ? undefined : dirFromPad(ax[0], ax[1])), input.nowMs);
   if (dir !== undefined) actions.push({ kind: 'dir', dir });
-  for (const code of input.pressed) {
-    const a = actionFromKey(code);
+  const pressedActions: (BoardAction | undefined)[] = [...input.pressed.map(actionFromKey), ...(input.pad?.pressed ?? []).map(actionFromPad)];
+  for (const a of pressedActions) {
     if (a === 'confirm') actions.push({ kind: 'confirm' });
     else if (a === 'cancel') actions.push({ kind: 'cancel' });
     else if (a === 'reach') {
