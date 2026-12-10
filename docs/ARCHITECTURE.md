@@ -166,7 +166,7 @@ characters 1% of max HP every 10 game ticks up to the rest cap (the red life), a
 | 1 | input (`systems/arcade/input.ts`) | Arcade only (returns at once in Classic): press edges for the input buffer on every tick; stun and combo expiry (`recovered`, `comboEnded`), dash starts (`dashed`), guard meter regeneration and parry windows, weather expiry and casts (`weatherEnded`, `weatherChanged`) on unfrozen ticks |
 | 2 | swap (`systems/swap.ts`) | implemented; Arcade: the tag and its entrance (`systems/arcade/tag.ts`, `tagIn`) |
 | 3 | movement (`systems/movement.ts`) | implemented |
-| 4 | traps (`systems/arcade/trap.ts`) | Arcade only (returns at once in Classic): plant, fuse, overlap and timeout (`trapPlaced`, `trapArmed`, `trapTriggered`; with `withSummons` a fire hero plants the Ember Moth, kind 5, which chases the foe and bursts, dark); stage hazards (`arcade/hazard.ts`) and, with `withWeather` (dark), the ambient weather block `SimState.weather` (`arcade/ambient-weather-step.ts`, rewritten each tick from stage, match seed and game tick; length 0 when off, so no hash change; no gameplay effect yet) run at its end |
+| 4 | traps (`systems/arcade/trap.ts`) | Arcade only (returns at once in Classic): plant, fuse, overlap and timeout (`trapPlaced`, `trapArmed`, `trapTriggered`; with `withSummons` a fire hero plants the Ember Moth, kind 5, which chases the foe and bursts, dark); stage hazards (`arcade/hazard.ts`) and, with `withWeather` (dark), the ambient weather block `SimState.weather` (`arcade/ambient-weather-step.ts`, rewritten each tick from stage, match seed and game tick; length 0 when off, so no hash change; no gameplay effect unless `WEATHER_EFFECTS_ENABLED`, default off: rain trims burning in `arcade/over-time.ts`, wind drifts projectiles one pixel every 5 ticks in `arcade/ambient-weather-step.ts`) run at its end |
 | 5 | abilities (`systems/abilities.ts`) | implemented: primary and secondary self-casts from the (buffered) command |
 | 6 | melee (`systems/melee.ts`) | implemented |
 | 7 | projectiles (`systems/projectile.ts`) | implemented |
@@ -178,7 +178,7 @@ characters 1% of max HP every 10 game ticks up to the rest cap (the red life), a
 | 13 | debuffs (`systems/debuffs.ts`) | implemented |
 | 14 | cc (`systems/arcade/cc.ts`) | Arcade only (returns at once in Classic): crowd-control timers, diminishing returns, daze, ice shatter and wake invulnerability |
 | 15 | wound (`systems/arcade/wound.ts`) | Arcade only (returns at once in Classic): wound pulses every `WOUND_PULSE_TICKS` |
-| 16 | overTime (`systems/arcade/over-time.ts`) | Arcade only, flag `withOverTime`: burning, venom, bleed and static (air shock; riders dark behind `BLEED_ENABLED` / `STATIC_ENABLED`; mending rider of steal-health behind `HOT_ENABLED`, heals its attacker) damage over time, mending heal over time |
+| 16 | overTime (`systems/arcade/over-time.ts`) | Arcade only, flag `withOverTime`: burning, venom, bleed and static (air shock; riders dark behind `BLEED_ENABLED` / `STATIC_ENABLED`; mending rider of steal-health behind `HOT_ENABLED`, heals its attacker, or its more hurt tag partner behind `HOT_PARTNER_ENABLED`) damage over time, mending heal over time |
 | 17 | status (`systems/status.ts`, timers) | implemented |
 | 18 | rest (`systems/rest.ts`, benched healing) | implemented; Arcade: 1% every 10 game ticks, benched only |
 | 19 | cleanup (`systems/arcade/round.ts`) | Arcade only (returns at once in Classic): `arcadeRound`, round phases, timer, KO, best of 3, reset between rounds (`roundStarted`, `fight`, `ko`, `timeOver`, `roundEnded`) |
@@ -207,8 +207,8 @@ with a per-tick `seq`. The id of an event is `(tick, sourceId, kind, seq)`; it i
 a pure function of the tick and are never stored in state ([ADR 0009](adr/0009-events-carry-stable-ids.md)). Kinds today:
 `moved, blocked, damage, died, swapped, captured, captureFailed, matchEnded` (Classic, kinds 1..30), plus the Arcade-only
 `hitStop` (40), `hitConfirmed` (41), `comboEnded` (42), `meterLevel` (49), `superStarted` (50), `superEnded` (51) and
-`roundStarted` (53), `fight` (54), `ko` (55), `timeOver` (56), `roundEnded` (57), `recovered` (58) and the kinds 43..48, 52 and 59..87
-(guard/parry/dash/clash, `tagIn`, weather, terrain, patches, charge, `snag`, traps, elemental casts, hazards, crowd control, damage over time, runs; the full table is `src/core/sim/events.ts`)
+`roundStarted` (53), `fight` (54), `ko` (55), `timeOver` (56), `roundEnded` (57), `recovered` (58) and the kinds 43..48, 52 and 59..88
+(guard/parry/dash/clash, `tagIn`, weather, terrain, patches, charge, `snag`, traps, elemental casts, hazards, crowd control, damage over time, runs, gems, the dark Apocalypse; the full table is `src/core/sim/events.ts`)
 ([FUN-DESIGN.md](FUN-DESIGN.md) section 2.1). Consumers (`src/game/fx/event-fx.ts`,
 `src/game/audio/audio-manager.ts`) dedupe by this id, so rewinding or re-stepping never doubles an effect. In Arcade,
 `EventFx` drives hit feedback from `hitConfirmed` (flash, sparks by strength, damage number) and the `hitStop` after it

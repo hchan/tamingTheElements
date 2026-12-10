@@ -125,3 +125,23 @@ export const ARCADE_AI_TAG_MARGIN_PM = 250;
 /** Rushdown dashes in when the opponent is farther than this (top-left to top-left, |dx| + |dy|, px). */
 export const ARCADE_AI_FAR_PX = 360;
 
+
+/**
+ * Super jump use (mvc-super-jump-ai-slice, DARK): the AI leaps (dash with Cmd.up and Cmd.down held) only with this on AND the sim's
+ * SUPER_JUMP_ENABLED true. A foe farther than ARCADE_AI_SUPER_JUMP_MIN_PX (beyond a plain dash's reach, estimate) and within
+ * ARCADE_AI_SUPER_JUMP_MAX_PX (1.8x of it, SUPER_JUMP_SPEED_MULT_PM) along x, and within ARCADE_AI_SUPER_JUMP_LANE_PX along y.
+ */
+export const ARCADE_AI_SUPER_JUMP_ON: boolean = false;
+export const ARCADE_AI_SUPER_JUMP_MIN_PX = 300;
+export const ARCADE_AI_SUPER_JUMP_MAX_PX = 540;
+export const ARCADE_AI_SUPER_JUMP_LANE_PX = 120;
+
+/**
+ * Hard ease (hard-ai-ease-flag-slice, DARK): Hard parries, dodges and guards nearly every ranged shot yet never defends against
+ * projectile-less explosion-melee heroes, a 47-53pp 1v1 spread. With this on, `knobsFor` and `fatigueFloor`
+ * (arcade-ai-ease.ts) give Hard the eased row and floor below; Easy and Normal never change. Owner-gated: leave off.
+ * The row (guard reflex 600, was 900) and the floor (250, was 400) are tuning estimates, not measurements.
+ */
+export const ARCADE_AI_HARD_EASE_ON: boolean = false;
+export const ARCADE_AI_HARD_EASED_KNOBS: Knobs = [4, 3, 1100, 1100, 1100, 6, 50, 600];
+export const ARCADE_AI_HARD_EASED_FATIGUE_FLOOR_PM = 250;
