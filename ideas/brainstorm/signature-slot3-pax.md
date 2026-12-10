@@ -17,3 +17,6 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
 
 - **Remaining (2026-12-10):** dark sim done behind `GRAVE_TUSKS_ENABLED = false` (see [signature-slot3-pax-dark](../done/signature-slot3-pax-dark.md)); still to do: flip the flag with SIM_VERSION bump and re-recorded goldens, AI usage rule, view painter, Help text, balance pass.
+
+- Progress (2026-12-10): balance measured with the flag on, see [pax-tusks-balance-measure](../done/pax-tusks-balance-measure.md): 1v1 passes (Pax -1.6pp), 2v2 8-seed fails on zephra +9.3pp (likely noise, 64-seed check owed).
+- Progress (2026-12-10): AI usage rule built dark (`tusksPlantWanted`, `ARCADE_AI_TUSKS_ON = false`; [ai-grave-tusks-rule](../done/ai-grave-tusks-rule.md)).

@@ -9,7 +9,16 @@ import {
   stateRecord, type AgentState, type ArcadeView, type FighterView, type ObservationView, type RockView,
 } from '../agent';
 import { aiWantsApocalypse } from './arcade-ai-knobs';
+import { gnarlKiteDir } from './arcade-gnarl';
+import { flutterPlantWanted } from './arcade-flutter';
+import { lavaPlantWanted } from './arcade-lava';
+import { mawPlantWanted } from './arcade-maw';
+import { slimePlantWanted } from './arcade-slime';
+import { leechPlantWanted } from './arcade-leech';
 import { shellPlantWanted } from './arcade-shell';
+import { tusksPlantWanted } from './arcade-tusks';
+import { urchinPlantWanted } from './arcade-urchin';
+import { devilPlantWanted } from './arcade-devil';
 import { benchHeal, elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
 import { gemWalk } from './arcade-gems';
@@ -230,6 +239,7 @@ export class ArcadeTactics {
     const line = shot === 0 || (base & ATTACK) !== 0 ? 0 : diagonalLine(self, opp);
     const axisShot = (base & ATTACK) !== 0 && (base & (Cmd.left | Cmd.right)) !== 0;
     let cmd = line !== 0 ? (base & ~MOVE) | line | shot : axisShot ? base & ~(Cmd.up | Cmd.down) : base;
+    cmd = gnarlKiteDir(a.selfHero, self, opp, a.traps) || cmd; // Gnarlroot kite (dark, both flags): back toward the sapling
     const far = Math.abs(opp.x - self.x) + Math.abs(opp.y - self.y);
     const free = a.selfStun === 0 && !a.superActive && (self.flags & EntityFlag.frozen) === 0;
     // Apocalypse (flag APOCALYPSE_ENABLED; `apocalypseLeft` is absent while off): a full meter in the window casts it (Normal last 3 s, Hard from the start).
@@ -250,6 +260,14 @@ export class ArcadeTactics {
     const threat = soon !== undefined;
     // Stone Shell (dark, both flags): Rokcore plants slot 3 when a foe shot is about to land.
     if (free && shellPlantWanted(a.selfHero, soon?.t, a.traps) && this.canPlant(self, opp, a)) return plant(cmd);
+    if (free && lavaPlantWanted(a.selfHero, dist, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Lava Crack (dark, both flags)
+    if (free && mawPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.oppRooted, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ashen Maw (dark, both flags)
+    if (free && slimePlantWanted(a.selfHero, dist, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Bloat Slime (dark, both flags)
+    if (free && leechPlantWanted(a.selfHero, self, opp, a.oppGuarding, self.hp, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Brine Leech (dark, both flags)
+    if (free && urchinPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Rime Urchin (dark, both flags)
+    if (free && tusksPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Grave Tusks (dark, both flags)
+    if (free && devilPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Dust Devil (dark, both flags)
+    if (free && flutterPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ember Flutter (dark, both flags)
     if (!threat) {
       m[Mem.threatSince] = -1;
       if (view.tick - m[Mem.fatigueAt] >= ARCADE_AI_FATIGUE_RESET_TICKS) m[Mem.fatigue] = 0;

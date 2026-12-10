@@ -116,6 +116,8 @@ export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
       prompt.textContent = message;
       skip.textContent = backLabel;
       ring.style.display = 'none';
+      // A keyboard player gets an obvious next key (Enter leaves; Escape still works).
+      skip.focus({ preventScroll: true });
     },
   };
 }

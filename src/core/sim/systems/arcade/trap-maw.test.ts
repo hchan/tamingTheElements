@@ -86,6 +86,15 @@ describe('Ashen Maw (Sindarosa slot 3, dark flag)', () => {
     expect(isRooted(s, 1)).toBe(false);
   });
 
+  it('flag on: the bite roots without a stun, damage 18; flag off: an ordinary Spike still stuns', () => {
+    const on = bite('sindarosa', true);
+    expect(10_000 - (on.state.hp[1] ?? 0)).toBeGreaterThanOrEqual(MAW_DAMAGE); // 18 plus the first burn tick
+    expect(isRooted(on.state, 1)).toBe(true);
+    expect(on.state.arcade[1 * ARCADE_E + ArcadeE.stunUntil] ?? 0).toBeLessThanOrEqual(now(on.state));
+    const off = bite('sindarosa', false);
+    expect(off.state.arcade[1 * ARCADE_E + ArcadeE.stunUntil] ?? 0).toBeGreaterThan(now(off.state));
+  });
+
   it('flag off: Sindarosa keeps the Fire Bomb and nothing roots', () => {
     const w = duel('sindarosa');
     const g = now(w.state);

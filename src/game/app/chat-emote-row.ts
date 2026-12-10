@@ -24,6 +24,10 @@ export function createChatEmoteRow(onPick: (text: string) => void): ChatEmoteRow
   return {
     root,
     setEnabled(enabled) {
+      if (!enabled && buttons.includes(document.activeElement as HTMLButtonElement)) {
+        root.tabIndex = -1;
+        root.focus();
+      }
       for (const b of buttons) b.disabled = !enabled;
     },
   };

@@ -109,6 +109,24 @@ export const TRAP_DESCRIPTIONS: readonly string[] = [
   'Summons an ember moth that drifts to a foe and bursts on them, or fades when its time runs out.',
 ];
 
+/**
+ * Signature slot-3 traps (docs/design/signature-traps.md), by hero id: display name and one-line effect of each landed dark trap, shown in
+ * the Guide only while the hero's flag is on (src/ui/screens/guide-data.ts). Display strings only, the sim never reads them.
+ */
+export const SIGNATURE_TRAP_TEXT: Readonly<Record<string, { readonly name: string; readonly effect: string }>> = {
+  pax: { name: 'Grave Tusks', effect: 'Plants tusks that stab a foe who steps on them, stunning longer than a normal hit.' },
+  curomo: { name: 'Brine Leech', effect: 'Plants a leech that creeps after a foe, latches on, slows them and drips health until it lets go.' },
+  sindarosa: { name: 'Ashen Maw', effect: 'Plants a maw that bites a foe who steps on it, rooting and burning them.' },
+  lavax: { name: 'Lava Crack', effect: 'Plants a bomb that erupts, then leaves a lava pool that drains health from a foe standing in it.' },
+  ishimi: { name: 'Bloat Slime', effect: 'Plants a slime that bursts on touch, slowing nearby foes and leaving a sticky floor.' },
+  morblass: { name: 'Rime Urchin', effect: 'Plants a frost urchin that jabs a foe who steps on it and stuns them briefly. Fire melts it.' },
+  echo: { name: 'Resonance Chime', effect: 'Plants a chime that rings twice, hurting a foe who stays in range for the second ring. Fire burns it.' },
+  rokcore: { name: 'Stone Shell', effect: 'Raises a shell that follows you and stops enemy shots until it breaks. It deals no damage.' },
+  cyclonius: { name: 'Dust Devil', effect: 'Releases a whirl that drifts at the foe and shoves them. Shots that hit it can break it.' },
+  fiara: { name: 'Ember Flutter', effect: 'Releases a fluttering ember that chases the foe and bursts on them. A shot pops it early for less.' },
+  treenoc: { name: 'Gnarlroot', effect: 'Plants a sapling that whips a foe nearby and roots them on repeat hits. Fire burns it down.' },
+};
+
 /** Run Away (a ranged hero) and Run Towards (a melee hero), FUN-DESIGN 2.29: display strings only, the sim never reads them. */
 export const RUN_AWAY_NAME = 'Run Away';
 export const RUN_TOWARDS_NAME = 'Run Towards';

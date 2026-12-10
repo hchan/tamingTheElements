@@ -25,6 +25,21 @@ describe('tutorial overlay', () => {
     o.root.remove();
   });
 
+  it('moves focus to Back to Help when practice completes, and Escape still leaves', () => {
+    const onSkip = vi.fn();
+    const o = tutorialOverlay({ onSkip, reducedMotion: true });
+    document.body.append(o.root);
+    expect(document.activeElement?.id).not.toBe('tutorialSkip');
+    o.showDone('Nice work.');
+    expect(document.activeElement?.id).toBe('tutorialSkip');
+    expect(o.root.querySelector('#tutorialSkip')?.textContent).toBe('Back to Help');
+    const off = leaveOnEscape(document, onSkip);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(onSkip).toHaveBeenCalledTimes(1);
+    off();
+    o.root.remove();
+  });
+
   it('drops the pulse under reduced motion', () => {
     const o = tutorialOverlay({ onSkip: () => undefined, reducedMotion: true });
     expect(o.root.querySelector('style')).toBeNull();

@@ -188,7 +188,12 @@ function howToFight(b: Bindings = getBindings()): HTMLElement {
   const bar = el('ul', 'helpBar');
   for (const k of actionBarKeys(b)) {
     const li = el('li');
-    if (k.alt !== undefined) li.append(keyChip(k.alt), ' / ');
+    if (k.alt !== undefined) {
+      li.append(keyChip(k.alt));
+      const aw = KEY_WORDS[k.alt];
+      if (aw) li.append(el('span', 'srOnly', ` (${aw})`));
+      li.append(' / ');
+    }
     li.append(keyChip(k.key));
     const w = KEY_WORDS[k.key];
     if (w) li.append(el('span', 'srOnly', ` (${w})`));

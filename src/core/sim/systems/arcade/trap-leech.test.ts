@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BRINE_LEECH_ENABLED, LEECH_COOLDOWN_TICKS, LEECH_LIFE_TICKS, LEECH_MAX_HP, TRAP_ARM_TICKS, TRAP_COOLDOWN_TICKS, TRAP_LIFE_TICKS, TrapKind,
+  BRINE_LEECH_ENABLED, LEECH_TITHE_HP, LEECH_SLOW_PM, TRAP_PUDDLE_SLOW_PM, LEECH_COOLDOWN_TICKS, LEECH_LIFE_TICKS, LEECH_MAX_HP, TRAP_ARM_TICKS, TRAP_COOLDOWN_TICKS, TRAP_LIFE_TICKS, TrapKind,
 } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
@@ -11,6 +11,7 @@ import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, Arcad
 import type { SimWorld } from '../../world';
 import { Press } from './buffer';
 import { skipIntro } from './round-testkit';
+import { trapSlowPm } from './stun';
 import { castTrap, stepTraps, trapCount } from './trap';
 
 const T = (slot: number, f: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE + f;
@@ -105,5 +106,48 @@ describe('Brine Leech (Curomo slot 3, dark flag)', () => {
       tick(w);
       expect(trapCount(s, 0)).toBe(0);
     }
+  });
+
+  it('tithe: the cast costs 5 hp, clamped at 1, and only with the flag on', () => {
+    const w = duel('curomo');
+    w.state.hp[0] = 50;
+    plant(w, true);
+    expect(LEECH_TITHE_HP).toBe(5);
+    expect(w.state.hp[0]).toBe(45);
+    const low = duel('curomo');
+    low.state.hp[0] = 3;
+    plant(low, true);
+    expect(low.state.hp[0]).toBe(1);
+    const off = duel('curomo');
+    off.state.hp[0] = 50;
+    plant(off, false);
+    expect(off.state.hp[0]).toBe(50);
+  });
+
+  it('a dash by the host breaks the latch (doused)', () => {
+    const w = duel('curomo');
+    const s = w.state;
+    plant(w, true);
+    tick(w, TRAP_ARM_TICKS);
+    for (let i = 0; i < 200 && (s.arcade[T(0, TrapF.armAt)] ?? 0) >= 0; i++) tick(w);
+    tick(w, 3);
+    expect(trapCount(s, 0)).toBe(1);
+    s.arcade[1 * ARCADE_E + ArcadeE.dashUntil] = now(s) + 10;
+    tick(w);
+    expect(trapCount(s, 0)).toBe(0);
+  });
+
+  it('latched: the host walks at 700 per mille with the flag on; flag off keeps the Puddle 500', () => {
+    const w = duel('curomo');
+    const s = w.state;
+    plant(w, true);
+    tick(w, TRAP_ARM_TICKS);
+    expect(trapSlowPm(s, 1, true)).toBe(1000); // not slowed yet
+    for (let i = 0; i < 200 && (s.arcade[T(0, TrapF.armAt)] ?? 0) >= 0; i++) tick(w);
+    tick(w, 2);
+    expect(LEECH_SLOW_PM).toBe(700);
+    expect(trapSlowPm(s, 1, true)).toBe(700);
+    expect(trapSlowPm(s, 1, false)).toBe(TRAP_PUDDLE_SLOW_PM);
+    expect(trapSlowPm(s, 0, true)).toBe(1000); // the owner is not slowed
   });
 });

@@ -37,7 +37,7 @@ export function createQuickRematch(o: QuickRematchOptions): QuickRematch {
       const onChange = (s: RematchState): void => {
         if (s.phase === 'requeue') { disarm(); o.requeue(); } else o.say(rematchLine(s));
       };
-      const w = new RematchWire({ send: (f) => c.sendFrame(f) }, c.relayCaps(), onChange, o.now);
+      const w = new RematchWire({ send: (f) => c.sendFrame(f) }, c.relayCaps(), onChange, o.now, o.after);
       wire = w;
       offFrame = c.onFrame((b) => {
         if (w.onFrame(b)) return;
