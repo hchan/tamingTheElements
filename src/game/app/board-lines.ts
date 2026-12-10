@@ -9,6 +9,7 @@ export type BoardLineEvent =
   | { readonly kind: 'pass' }
   | { readonly kind: 'nexus-hold'; readonly turns: number }
   | { readonly kind: 'power-point'; readonly element: BoardElement; readonly hero: string }
+  | { readonly kind: 'tie' }
   | { readonly kind: 'win'; readonly endedBy: EndedBy; readonly winner: 0 | 1 };
 
 function capital(s: string): string {
@@ -49,6 +50,8 @@ export function boardLine(e: BoardLineEvent): string {
       const held = `${heroName(e.hero)} holds ${e.element === 'air' || e.element === 'earth' ? 'an' : 'a'} ${e.element} power point`;
       return e.element === 'fire' || e.element === 'air' ? `${held}, plus 1 reach.` : `${held} and heals.`;
     }
+    case 'tie':
+      return 'Draw at the round limit, equal health.';
     case 'win': {
       const side = e.winner === 0 ? 'Player one' : 'Player two';
       if (e.endedBy === 'wipe') return `${side} wins by wiping out the other team.`;
