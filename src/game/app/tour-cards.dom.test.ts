@@ -31,6 +31,19 @@ describe('tour cards', () => {
     expect(onFight).toHaveBeenCalledTimes(1);
   });
 
+  it('splashView shows the title card: fights left, and the boss card on the last stage', () => {
+    const r = run();
+    const stages = buildTour(r.hero, r.seed);
+    const first = splashView(r, stages[0] as TourStage);
+    expect(first.querySelector('h1')?.textContent).toBe(`Stage 1 of ${String(TOUR_STAGES)}`);
+    expect(first.querySelector('.vsStageSub')?.textContent).toBe('8 fights until the Void.');
+    expect(first.dataset['boss']).toBeUndefined();
+    const last = splashView(r, stages[TOUR_STAGES - 1] as TourStage);
+    expect(last.querySelector('h1')?.textContent).toBe('Final stage');
+    expect(last.dataset['boss']).toBe('true');
+    expect(last.querySelector('.vsStageSub')?.textContent).toBe('The last boss waits alone. There is no second chance.');
+  });
+
   it('splashView names the stage number and both sides', () => {
     const r = run();
     const stage = firstStage(r);

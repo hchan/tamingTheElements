@@ -15,3 +15,5 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Sim hook:** Trap entity gets a `chase` flag: each tick it steps toward the foe; on overlap it applies the Puddle slow plus a drip tick. 5 hp tithe on cast.
 - **View:** reuse the Puddle painter in `src/game/fx/trap-paint.ts`, then a dedicated painter with cast, idle, trigger, death and a reduced-motion static pose; one Web Audio synth cue.
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
+
+Remaining: dark slice done ([signature-slot3-curomo-dark](../done/signature-slot3-curomo-dark.md)); left: 30% slow (stun.ts), tithe, Dash break, AI use, view, flag on with SIM_VERSION bump.

@@ -20,6 +20,20 @@ export const SNAG_COOLDOWN_TICKS = 400;
 export const SNAG_ROOT_TICKS = 60;
 /** Parked lever, off (NO-GO, ideas/done/stun-retune-snag-streak-levers-slice.md): root ticks left count into a new stun chain's budget. Measured: longest Snag streak 121 -> 119 Normal, 113 -> 107 Hard, target 96 missed. */
 export const SNAG_ROOT_COUNTS_IN_STUN_BUDGET = false;
+/** Parked lever 5 (ideas/done/stun-retune-snag-streak-levers-3-5-slice.md): when on, a capped combo gives LONG_RECOVERY_INVULN_TICKS instead of RECOVERY_INVULN_TICKS (20). Default off. */
+export const LONG_RECOVERY_INVULN_ENABLED = false;
+export const LONG_RECOVERY_INVULN_TICKS = 30;
+/** Parked lever 3 (ideas/done/stun-retune-snag-streak-lever-3-slice.md): when on, each hit's stun ticks are scaled by SHORT_HIT_STUN_PM per mille (never under MIN_HIT_STUN_TICKS). Default off. */
+export const SHORT_HIT_STUN_ENABLED = false;
+export const SHORT_HIT_STUN_PM = 700;
+/** Parked lever 4 (ideas/done/stun-retune-snag-streak-lever-4-slice.md): when on, a Snag root lasts SHORT_SNAG_ROOT_PM per mille of its normal ticks. Default off. */
+export const SHORT_SNAG_ROOT_ENABLED = false;
+export const SHORT_SNAG_ROOT_PM = 500;
+/** Parked lever 6 (ideas/done/stun-retune-snag-streak-lever-6-slice.md): when on, the first damaging hit on a rooted fighter (not the Snag throw itself) ends the root (`snag` freed); the stun still applies. Default off. */
+export const SNAG_ROOT_BREAKS_ON_HIT_ENABLED = false;
+/** Parked lever 7 (ideas/done/stun-retune-snag-streak-lever-7-slice.md): when on, the stun a SUPER hit applies is scaled by SHORT_SUPER_STUN_PM per mille (never under MIN_HIT_STUN_TICKS). Default off. */
+export const SHORT_SUPER_STUN_ENABLED = false;
+export const SHORT_SUPER_STUN_PM = 700;
 /** SIM_VERSION 124: a Snag lands no root on a fighter whose combo stun budget (`comboStunTotal`, live or just expired) is above this many game ticks (half COMBO_STUN_CAP_TICKS): stun then root cannot chain into a 130-tick control streak. */
 export const SNAG_REFUSE_STUN_TICKS = 36;
 /** WP-snag-tune: the throw also hurts, base damage before the thrower's `damagePm` (the Classic vines deal 0). */
@@ -69,6 +83,80 @@ export const TRAP_GUST_KB_Q4 = 288;
 export const TRAP_COOLDOWN_TICKS = 500;
 export const TRAP_TEAM_MAX = 2;
 export const TRAP_MIN_GAP_PX = 64;
+
+/**
+ * Grave Tusks (Pax slot 3, ideas/brainstorm/signature-slot3-pax.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * is false). Flag on: Pax's Spike (TrapKind.spike, unchanged) does TUSK_DAMAGE and a TUSK_STUN_TICKS stun (hit def TRAP_TUSK_DEF),
+ * lives TUSK_LIFE_TICKS after arming, has a TUSK_COOLDOWN_TICKS cooldown and a cap of TUSK_TEAM_MAX live traps. Estimates.
+ */
+export const GRAVE_TUSKS_ENABLED = false;
+export const TUSK_OWNER = 'pax';
+export const TUSK_DAMAGE = 20;
+export const TUSK_STUN_TICKS = 70;
+export const TUSK_LIFE_TICKS = 160;
+export const TUSK_COOLDOWN_TICKS = 700;
+export const TUSK_TEAM_MAX = 1;
+
+/**
+ * Brine Leech (Curomo slot 3, ideas/brainstorm/signature-slot3-curomo.md, docs/design/signature-traps.md; DARK: nothing uses it while
+ * this is false). Flag on: Curomo's Puddle (TrapKind.puddle, unchanged) becomes a leech: once armed it steps toward the foe each tick at
+ * LEECH_SPEED_PM per mille of its owner's speed, latches on overlap for LEECH_LATCH_TICKS (the Puddle slow, LEECH_DRIP_HP per
+ * LEECH_DRIP_TICKS, at most LEECH_MAX_HP drips of hp so the latch ends early at 12 hp), and dies when its host lands a hit, on Cleanse or
+ * fire, or after TRAP_LIFE_TICKS-style LEECH_LIFE_TICKS. Cooldown LEECH_COOLDOWN_TICKS. Estimates. The slow is the Puddle's
+ * TRAP_PUDDLE_SLOW_PM (the 30% slow needs a stun.ts change, left for the live slice).
+ */
+export const BRINE_LEECH_ENABLED = false;
+export const LEECH_OWNER = 'curomo';
+export const LEECH_SPEED_PM = 700;
+export const LEECH_LATCH_TICKS = 150;
+export const LEECH_DRIP_TICKS = 10;
+export const LEECH_DRIP_HP = 1;
+export const LEECH_MAX_HP = 12;
+export const LEECH_LIFE_TICKS = 250;
+export const LEECH_COOLDOWN_TICKS = 600;
+
+/**
+ * Ashen Maw (Sindarosa slot 3, ideas/brainstorm/signature-slot3-sindarosa.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * is false). Flag on: Sindarosa plants a Spike (TrapKind.spike, unchanged) that deals MAW_DAMAGE, roots the foe MAW_ROOT_TICKS (the Snag root)
+ * and burns it (applyOt, needs withOverTime); cooldown MAW_COOLDOWN_TICKS, life MAW_LIFE_TICKS after arming. Estimates.
+ */
+export const ASH_MAW_ENABLED = false;
+export const MAW_OWNER = 'sindarosa';
+export const MAW_DAMAGE = 18;
+export const MAW_ROOT_TICKS = 60;
+export const MAW_LIFE_TICKS = 160;
+export const MAW_COOLDOWN_TICKS = 550;
+
+/**
+ * Lava Crack (Lavax slot 3, ideas/brainstorm/signature-slot3-lavax.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * is false). Flag on: Lavax's Fire Bomb (TrapKind.fireBomb, unchanged) has a LAVA_TEAM_MAX cap, cooldown LAVA_COOLDOWN_TICKS and life
+ * LAVA_LIFE_TICKS after arming; on trigger (touch or timeout) it erupts (TRAP_FIRE_DAMAGE, the TRAP_BLAST_PX blast, burning via applyOt,
+ * needs withOverTime) and leaves a lava pool in the same slot (a fireBomb entry with armAt -1, endAt the pool end) that costs
+ * LAVA_POOL_DRIP_HP per LAVA_POOL_DRIP_TICKS for LAVA_POOL_TICKS to a foe standing in it (not guarding, not invulnerable, never below 1 hp). Estimates.
+ */
+export const LAVA_CRACK_ENABLED = false;
+export const LAVA_OWNER = 'lavax';
+export const LAVA_TEAM_MAX = 1;
+export const LAVA_COOLDOWN_TICKS = 600;
+export const LAVA_LIFE_TICKS = 120;
+export const LAVA_POOL_TICKS = 100;
+export const LAVA_POOL_DRIP_TICKS = 10;
+export const LAVA_POOL_DRIP_HP = 1;
+
+/**
+ * Bloat Slime (Ishimi slot 3, ideas/brainstorm/signature-slot3-ishimi.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * is false). Flag on: Ishimi's Puddle (TrapKind.puddle, unchanged) has cooldown SLIME_COOLDOWN_TICKS and life SLIME_LIFE_TICKS after arming;
+ * on touch it bursts: a foe in the SLIME_SPLASH_PX square is slowed SLIME_SLOW_TICKS (50%, the Puddle slow) and the slot becomes a sticky floor
+ * (a puddle entry with armAt -1, endAt the floor end) that keeps a foe standing in it slowed for SLIME_LINGER_TICKS. Timeout just dries up. Estimates.
+ */
+export const BLOAT_SLIME_ENABLED = false;
+export const SLIME_OWNER = 'ishimi';
+export const SLIME_LIFE_TICKS = 250;
+export const SLIME_COOLDOWN_TICKS = 500;
+export const SLIME_SLOW_PCT = 50;
+export const SLIME_SLOW_TICKS = 120;
+export const SLIME_LINGER_TICKS = 60;
+export const SLIME_SPLASH_PX = 112;
 
 /**
  * Ember Moth (TrapKind.moth 5, ideas/brainstorm/summon-temporary-minions.md; DARK: nothing in the sim uses it yet, flag withSummons).
@@ -138,3 +226,30 @@ export const ELEMENTAL_ARMOR_PM = 800;
 export const ELEMENTAL_SPEED_PM = 1300;
 /** Player-facing names by element kind (never the word for the mechanic itself). */
 export const ELEMENTAL_NAMES: readonly string[] = ['', 'Ember', 'Cleanse', 'Stoneskin', 'Gale', ''];
+
+/**
+ * Rime Urchin (Morblass slot 3, ideas/brainstorm/signature-slot3-morblass.md; DARK: nothing uses it while this is false). Flag on: Morblass plants a
+ * Spike variant (TrapKind.spike, unchanged) that deals URCHIN_DAMAGE (no TRAP_HIT_FLOOR) and plain hit-stun URCHIN_STUN_TICKS (hit def TRAP_URCHIN_DEF,
+ * guardable); life URCHIN_LIFE_TICKS after arming, cooldown URCHIN_COOLDOWN_TICKS. Fire douses it instantly like the Puddle. Estimates.
+ */
+export const RIME_URCHIN_ENABLED = false;
+export const URCHIN_OWNER = 'morblass';
+export const URCHIN_DAMAGE = 12;
+export const URCHIN_STUN_TICKS = 36;
+export const URCHIN_LIFE_TICKS = 160;
+export const URCHIN_COOLDOWN_TICKS = 550;
+
+/**
+ * Resonance Chime (Echo slot 3, ideas/brainstorm/signature-slot3-echo.md; DARK: nothing uses it while this is false). Flag on: Echo's Gust
+ * (TrapKind.gust, unchanged kind) rings twice: the first ring (touch or timeout with a foe in the trigger box) deals CHIME_DAMAGE (hit def
+ * TRAP_CHIME_DEF, guardable, no knockback); the slot then stays as stage 2 (armAt -1, endAt = ring 1 + CHIME_RING_GAP_TICKS) and rings again on
+ * `endAt` over a square CHIME_RING2_PM per mille as wide, dealing CHIME_DAMAGE more unless the foe left, guards or is invulnerable. Life
+ * CHIME_LIFE_TICKS after arming, cooldown CHIME_COOLDOWN_TICKS. Fire douses it like the Gust. Estimates.
+ */
+export const RESONANCE_CHIME_ENABLED = false;
+export const CHIME_OWNER = 'echo';
+export const CHIME_DAMAGE = 14;
+export const CHIME_RING_GAP_TICKS = 50;
+export const CHIME_RING2_PM = 1500;
+export const CHIME_LIFE_TICKS = 150;
+export const CHIME_COOLDOWN_TICKS = 500;

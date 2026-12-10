@@ -10,6 +10,7 @@ import { anySnag, firstRunSeen } from './first-run-hint';
 import { tourKeysDesktop } from './tour-controls';
 import { locationName } from './tour-match';
 import { TOUR_CONTINUES, TOUR_STAGES, buildTour, type TourRun, type TourStage } from './tour-model';
+import { tourTitleCard } from './tour-title-card';
 import { tourHour } from './tour-hour';
 import { bonusTierLabel, type bonusTier } from './bonus-stage-model';
 import { bonusResultLines } from './bonus-stage-view';
@@ -57,12 +58,15 @@ export function splashView(r: TourRun, stage: TourStage): HTMLElement {
     const id = ids[0] as CharacterId;
     return { ...member(id), who, bench: ids.slice(1).map(member) };
   };
+  const title = tourTitleCard(stage);
   return tourSplashView(
-    `Stage ${String(stage.index + 1)} of ${String(TOUR_STAGES)}`,
+    title.kicker,
     lead(r.hero, 'You'),
     lead(stage.opponents, 'Opponent'),
     (e) => elementGlyph(e, 32),
     stage.location === 'void' ? locationName(stage) : `${locationName(stage)} arena`,
+    title.subtitle,
+    title.boss,
   );
 }
 

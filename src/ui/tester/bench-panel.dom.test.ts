@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BenchRow } from '@core/menu-index';
 import { createMemoryStorage } from '../../game/platform/storage/save-store';
 import { TesterSession, type ArenaBridge } from '../../game/platform/tester/session';
-import { mountBenchPanel, POLL_MS } from './bench-panel';
+import { BENCH_HEAL_HINT, mountBenchPanel, POLL_MS } from './bench-panel';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -50,6 +50,19 @@ describe('mountBenchPanel visibility', () => {
     expect(box().hidden).toBe(false);
     session.disable();
     expect(box().hidden).toBe(true);
+  });
+});
+
+describe('mountBenchPanel hint', () => {
+  it('shows the heal partner hint after the title and rows, within 100 chars', () => {
+    const { session } = setup([row(), row({ id: 2, name: 'Lavax', active: false })]);
+    mountBenchPanel(session);
+    expect(box().firstElementChild?.className).toBe('testerBenchTitle');
+    const hint = box().querySelector('.testerBenchHint');
+    expect(hint?.textContent).toBe(BENCH_HEAL_HINT);
+    expect(BENCH_HEAL_HINT).toBe('Heal partner: Element + Down (shared 400-tick support cooldown)');
+    expect(BENCH_HEAL_HINT.length).toBeLessThanOrEqual(100);
+    expect(rows()).toHaveLength(2);
   });
 });
 

@@ -50,7 +50,7 @@ export interface SimFlags {
    */
   readonly withSummons: boolean;
   /**
-   * Arcade only (ideas/brainstorm/dynamic-weather-during-match.md, D3): the sim derives the stage's ambient weather schedule into
+   * Arcade only (ideas/done/dynamic-weather-during-match.md, D3): the sim derives the stage's ambient weather schedule into
    * `SimState.weather` (systems/arcade/ambient-weather-step.ts). Dark: no gameplay effect reads it yet, so combat is identical on or off;
    * off it adds nothing to the hash. Sorts last ("withW" > "withS"), so no existing flag bit moves.
    */

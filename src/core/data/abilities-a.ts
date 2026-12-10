@@ -4,6 +4,9 @@ import { msToTicks, type AbilityDef, type AbilityKind } from './types';
 /** Legacy w/h pixel sizes are expressed as fractions of this tile size. */
 const TILE = 80;
 
+/** Cast root ticks of Fire Blast (dark, STILL_CAST_ENABLED in sim/arcade-numbers.ts); estimate, not measured: 25 ticks = 0.5 s. */
+export const STILL_CAST_TICKS = 25;
+
 type Row = readonly [
   slug: string,
   kind: AbilityKind,
@@ -50,6 +53,7 @@ function toDef([slug, kind, sprite, damage, cooldownMs, maxActive, speed, wPx, h
     w: wPx / TILE,
     h: hPx / TILE,
     maxActive,
+    ...(slug === 'fire-blast' ? { stillCastTicks: STILL_CAST_TICKS } : {}),
     cooldownMs,
     cooldownTicks: msToTicks(cooldownMs),
     ...(durationMs === undefined ? {} : { durationMs, durationTicks: msToTicks(durationMs) }),

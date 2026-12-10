@@ -15,3 +15,5 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Sim hook:** Spike with a root instead of a stun (reuse Snag root) and a burn.
 - **View:** reuse the Spike painter in `src/game/fx/trap-paint.ts`, then a dedicated painter with cast, idle, trigger, death and a reduced-motion static pose; one Web Audio synth cue.
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
+
+- **Remaining (2026-12-10):** dark sim done behind `ASH_MAW_ENABLED = false` (see [signature-slot3-sindarosa-dark](../done/signature-slot3-sindarosa-dark.md)); the Spike hit still stuns (36 ticks) as well as roots; still to do: flip the flag with SIM_VERSION bump and re-recorded goldens, AI usage rule, view painter, Help text, balance pass.

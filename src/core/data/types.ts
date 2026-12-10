@@ -35,6 +35,8 @@ export interface AbilityDef {
   readonly w?: number;
   readonly h?: number;
   readonly maxActive: number;
+  /** Cast root (dark, STILL_CAST_ENABLED): game ticks the caster cannot walk or Dash from the cast. */
+  readonly stillCastTicks?: number;
   /** Legacy millisecond fields, kept verbatim. */
   readonly cooldownMs: number;
   readonly durationMs?: number;

@@ -3,11 +3,12 @@
  * (run without --claim), and a slug whose exit was 10/11/12 must be marked dropped/blocked.
  * Format: `## <slug>` blocks (canonical) or `- <slug> ... pool:check exit <N>` bullets; see scout-format.ts.
  * The result (and `dropped`/`blocked` for 10/11/12/13) may be on the heading or any line of the block.
+ * Soft flag: a block without an `already-done-check:` line prints a WARN (exit code unchanged).
  * Usage: tsx tools/ci/scout-brief-check.ts <scout-output.md>  (exit 1 on problems)
  */
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { FIELD_LINE_RE, parseScoutBriefs } from './scout-format';
+import { ALREADY_DONE_RE, E2E_SPEC_RE, FIELD_LINE_RE, RED_FIX_SLUG_RE, TOUCHED_SINCE_RE, parseScoutBriefs } from './scout-format';
 
 const BLOCK_EXITS = new Set([10, 11, 12, 13]);
 /** `exit 13 (new slug, ...)`: a fresh scout slug has no idea file yet, which is expected, not a drop. */
@@ -28,6 +29,17 @@ export function scoutBriefProblems(text: string): string[] {
     if (!r) { out.push(`${b.slug}: no pool:check result`); continue; }
     if (Number(r[1]) === 13 && NEW_SLUG_RE.test(block)) continue;
     if (BLOCK_EXITS.has(Number(r[1])) && !/\b(dropped|blocked)\b/i.test(block)) out.push(`${b.slug}: exit ${r[1]} but not marked dropped/blocked`);
+  }
+  return out;
+}
+
+/** Soft flags (never change the exit code): a brief without an `already-done-check:` line. */
+export function scoutBriefWarnings(text: string): string[] {
+  const out: string[] = [];
+  for (const b of parseScoutBriefs(text)) {
+    if (!b.lines.some((l) => ALREADY_DONE_RE.test(l))) out.push(`WARN ${b.slug}: no already-done-check: line (git log -S<symbol> / git grep result)`);
+    const redFix = RED_FIX_SLUG_RE.test(b.slug) || b.lines.some((l) => E2E_SPEC_RE.test(l));
+    if (redFix && !b.lines.some((l) => TOUCHED_SINCE_RE.test(l))) out.push(`WARN ${b.slug}: red-fix brief has no touched-since: line (git log <last-green>..main -- <spec> output)`);
   }
   return out;
 }
@@ -106,6 +118,6 @@ if (process.argv[1]?.endsWith('scout-brief-check.ts')) {
   const text = readFileSync(file, 'utf8');
   const problems = scoutBriefProblems(text);
   const classes = classLines(classifySlugs(scoutSlugs(text), spawnPoolVerdict, readKnownWork(), scoutNewSlugs(text)));
-  for (const p of [...problems, ...classes]) console.log(p);
+  for (const p of [...problems, ...classes, ...scoutBriefWarnings(text)]) console.log(p);
   process.exit(problems.length || classes.some((l) => l.startsWith('DROP')) ? 1 : 0);
 }

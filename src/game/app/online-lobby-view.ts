@@ -1,6 +1,7 @@
 import { el } from '@ui/dom';
 import '@ui/styles/online-screen.css';
 import '@ui/styles/online-lobby.css';
+import { onlineBackdrop } from '@ui/screens/online-backdrop';
 import { nameText } from '../net/ws/lobby-protocol';
 import { maskRude } from '../net/ws/chat-filter';
 import { formatRoomCode } from '../net/ws/lobby-private';
@@ -132,6 +133,7 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
   // Focus order: Host / Cancel first, then the Join rows. Tab wraps inside the panel only when it stands alone (the demo); embedded
   // in the Online screen, the screen wraps around all its stops, Back included, so the panel must not wrap early and skip Back.
   wrapTabInside(root);
+  onlineBackdrop(root);
 
   return {
     root,

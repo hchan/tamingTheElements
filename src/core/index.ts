@@ -76,4 +76,12 @@ export { CC_DR_RESET_TICKS, CcBucket, CcEnd, CcKind, CcResist, DAZE_GRACE_TICKS,
 export { RANGED } from './sim/systems/arcade/meter';
 export { SwapBlock, swapAllowed } from './sim/systems/swap';
 export * from './data/release';
-export { DASH_CANCEL_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS } from './data/arcade';
+export { DASH_CANCEL_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS } from './data/arcade';
+export { ASSIST_COOLDOWN_TICKS, ASSIST_ENABLED, ASSIST_TABLE } from './data/arcade-assist';
+export { ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, RIME_URCHIN_ENABLED, SLIME_OWNER, TUSK_OWNER, URCHIN_OWNER } from './data/arcade-traps';
+export {
+  type BoardElement, type BoardBand, type Side as BoardSide, type EndedBy, type BoardHero, BOARD_ROSTER, BOARD_SIZE, NEXUS, MAX_ROUNDS, NEXUS_HOLD_TURNS,
+  TEAM_SIZE, MAX_PER_ELEMENT, ringOf, bandOf, inBounds, reachOf, type DraftState, newDraft, draftSide, draftDone, legalPicks, draftPick, randomDraft,
+  type Piece, type BoardState, boardFromDraft, newBoard, pieceAt, type Move, legalMoves, isLegalMove, contestBand, attackerWinsByHealth, sideHealth,
+  applyMove, passTurn,
+} from './board/board';

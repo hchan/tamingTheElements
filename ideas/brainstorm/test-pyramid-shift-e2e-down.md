@@ -74,3 +74,19 @@ DONE slice: idle-aura.spec.ts lost "reduced motion: the aura holds still" and "h
 ## Progress (test-pyramid-shift-e2e-down-combo-anchor, 2026-12-09)
 
 DONE slice: combo-anchor.spec.ts case 7 (reduced motion settles with no pop) deleted. Shown red by dropping `|| i.reduced` from the `snap` in `placeCombo` (combo-anchor.test.ts "jumps when fresh and under reduced motion") and `reduced ||` in `comboScale` (damage-number-math.test.ts), both reverted. `expects` floor 25 to 22 in `e2e-raw-waits.json`. Owed (tools/ci slice, brief forbade the edit): `tools/ci/e2e-durations.json` combo-anchor.spec.ts srcTests 4 to 3 (tests 7 to 6 per the idle-aura precedent); `tests/repo/touched-specs.test.ts` is red on it until then. Remaining: callout-pop-lanes done earlier; the other M moves (sprite-sheets, responsive, tester-mode).
+
+## Triage 2026-12-10 (ideas-triage-close-15)
+
+Still open: M moves for responsive.spec.ts, sprite-sheets.spec.ts and tester-mode.spec.ts are not on main (all three specs still exist in tests/e2e). The owed combo-anchor `srcTests` 3 edit in tools/ci/e2e-durations.json is already done.
+
+## Progress (test-pyramid-tester-mode-down, 2026-12-10)
+
+Correction to the triage above: sprite-sheets already moved by [pyramid-stage-hazards-and-sprite-sheets-down](../done/pyramid-stage-hazards-and-sprite-sheets-down.md); only responsive remains. tester-mode: deleted the e2e `?cheats=1 enables it in test builds` (pinned by `src/game/app/main.dom.test.ts`, red when `if (flags.cheats) tester.enable()` is removed) and cut the Tester options menu / panel / `#testerOff` tail from the first test (pinned by `settings-tester.dom.test.ts` and `panel.dom.test.ts`, red when the Off handler's `session.disable()` and the cheatsButton `tester.enable()` are removed); badge-on and reload-off smoke kept. All breaks reverted. Floors lowered in `e2e-durations.json` and `e2e-raw-waits.json`.
+
+## Slice 7 (test-pyramid-responsive-help-routes-down, 2026-12-10)
+
+Done: responsive help-link route list moved to `help.dom.test.ts` (see [done twin](../done/test-pyramid-responsive-help-routes-down.md)). Still open: combo-anchor/callout-pop-lanes M moves, so the idea stays.
+
+## Progress (test-pyramid-responsive-fullscreen-down, 2026-12-10)
+
+Responsive fullscreen e2e deleted, pinned by `presentation.dom.test.ts` (see [done twin](../done/test-pyramid-responsive-fullscreen-down.md)). Idea stays open.

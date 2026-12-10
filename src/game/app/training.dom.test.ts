@@ -38,7 +38,7 @@ describe('training page', () => {
 
   it('mounts the panel and a live input display, and unmounts cleanly', () => {
     mountTraining(document.body);
-    expect(document.querySelectorAll(`#${TRAINING_PANEL_ID} button`)).toHaveLength(7);
+    expect(document.querySelectorAll(`#${TRAINING_PANEL_ID} button`)).toHaveLength(8);
     const out = document.getElementById('trainingInputKeys') as HTMLElement;
     expect(out.textContent).toBe('·');
     key('keydown', 'ArrowRight');

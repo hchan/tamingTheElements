@@ -8,3 +8,8 @@ priority: medium
 # Power points on the board
 
 Source of the idea: Archon II. Archon II: power points cycle inward and give magic when held; holding all six wins. A World Tour overworld layer where the player holds element nodes between fights and each gives a perk or magic.
+
+## Progress
+
+- 2026-12-10: pure core built as `src/core/board/power-points.ts` (slice H, WP archon-power-points-model; twin ideas/done/archon-power-points-model.md). Board wiring, UI and the perk application stay open here.
+Decisions (2026-12-10, the builder's own choices, owner may overrule): 3 point-reflected pairs on rings 1-3; fire and air power points give +1 reach, water and earth give a 10% heal.

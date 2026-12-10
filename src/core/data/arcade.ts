@@ -448,12 +448,19 @@ export const CcResist = { immune: 0, busy: 1, full: 2 } as const;
  * Which CC kind a hit rider applies, per ability slug (flag withCrowdControl; systems/arcade/cc.ts builds the def-index
  * table). CB1: a Tornado hit dazes (replacing its 60-tick Arcade stun); CB2 adds the water ice hits (`chilled`: only on a foe already chilled by Ice Blast, TIDE or a Puddle); CB3 adds Pax's Ground Shock (knockdown, the only host).
  */
+/**
+ * Freeze rider switch (default OFF, like BLEED_ENABLED; ideas/done/freeze-rider-ability-dark.md): true adds a CC_RIDERS row so a landed,
+ * unguarded, non-super Kelp Lash hit freezes its victim (CcKind.frozen, CC_FREEZE_TICKS) while withCrowdControl is on. Off: readers (cc.ts, observation.ts) skip the row
+ * so every sim and AI read behaves exactly as before. Kelp Lash is no ice rider, so it never overlaps the iced rows.
+ */
+export const FREEZE_RIDER_ENABLED: boolean = false;
 export const CC_RIDERS: readonly { readonly slug: string; readonly kind: number; readonly ticks: number; readonly chilled?: boolean }[] = [
   { slug: 'tornado', kind: CcKind.daze, ticks: DAZE_TICKS },
   { slug: 'ice-blast', kind: CcKind.iced, ticks: ICED_TICKS, chilled: true },
   { slug: 'icicles', kind: CcKind.iced, ticks: ICED_TICKS, chilled: true },
   { slug: 'ice-shock', kind: CcKind.iced, ticks: ICED_TICKS, chilled: true },
   { slug: 'ground-shock', kind: CcKind.downed, ticks: DOWN_TICKS },
+  { slug: 'kelp-lash', kind: CcKind.frozen, ticks: CC_FREEZE_TICKS }, // dropped by every reader while FREEZE_RIDER_ENABLED is false
 ];
 
 /** Over-time kinds (flag withOverTime; systems/arcade/over-time.ts maps them to status ids 18-22). */
@@ -476,8 +483,8 @@ export const OT_SPECS: readonly OtSpec[] = [
   { periodTicks: 25, durationTicks: 100, amount: 2, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // burning
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // venom
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: true }, // mending
-  { periodTicks: 25, durationTicks: 100, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks)
-  { periodTicks: 20, durationTicks: 80, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // static (air shock: refresh, no stack)
+  { periodTicks: 25, durationTicks: 50, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks; milder 50-tick duration, hot-dot-bleed-milder-measure-slice)
+  { periodTicks: 20, durationTicks: 60, amount: 1, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // static (air shock: refresh, no stack; milder tuning, hot-dot-static-milder-measure-slice)
 ];
 /** Which over-time a landed, unguarded, non-super hit of an ability leaves on its victim (flag withOverTime). */
 export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number }[] = [
@@ -495,12 +502,12 @@ export const BLEED_ENABLED: boolean = false;
 /** Static (air shock) rider switch (default OFF, like BLEED_ENABLED): false drops every static row of OT_RIDERS (Zephra's static-mote) so goldens and balance stay put. */
 export const STATIC_ENABLED: boolean = false;
 /**
- * Weather effects switch (default OFF; ideas/brainstorm/dynamic-weather-during-match.md, dark slice): true lets the ambient weather
+ * Weather effects switch (default ON since SIM_VERSION 154; ideas/done/dynamic-weather-during-match.md): true lets the ambient weather
  * kind change combat. Only rule so far: during rain, every WEATHER_RAIN_BURN_TRIM_EVERY ticks a burning status loses one tick of
  * its remaining time; during wind (gale), every WEATHER_WIND_DRIFT_EVERY ticks each projectile in flight drifts one pixel sideways
- * (toward +x on an even match seed, -x on an odd one). Off: nothing reads the weather, so goldens and balance stay put.
+ * (toward +x on an even match seed, -x on an odd one). Off: nothing reads the weather. Arcade matches set the flag `withWeather` (arcade-setup, demoMatch, sim tools).
  */
-export const WEATHER_EFFECTS_ENABLED: boolean = false;
+export const WEATHER_EFFECTS_ENABLED: boolean = true;
 export const WEATHER_RAIN_BURN_TRIM_EVERY = 25;
 export const WEATHER_WIND_DRIFT_EVERY = 5;
 /** Mending (HoT) rider switch (default OFF, like STATIC_ENABLED): false drops every mending row of OT_RIDERS (steal-health leaves its attacker mending on a landed hit) so goldens and balance stay put. */
@@ -542,12 +549,12 @@ export const SUPER_JUMP_COOLDOWN_TICKS = 100;
 export const DASH_CURVE_SUM_PM = 12050;
 
 /**
- * Apocalypse (docs/FUN-DESIGN.md "Apocalypse", ideas/done/apocalypse-core-sim-dark-slice.md; default OFF like ROLL_ENABLED, so
+ * Apocalypse (docs/FUN-DESIGN.md "Apocalypse", ideas/done/apocalypse-core-sim-dark-slice.md; ON since SIM 155 (ideas/done/apocalypse-golive-flip.md); was OFF like ROLL_ENABLED, so
  * goldens and balance stay put): in the last APOCALYPSE_WINDOW_TICKS of a normal round (not sudden death) a Super command
  * with a full meter spends it all and hits every living enemy for APOCALYPSE_DAMAGE_PM of its max life, never below 1 HP,
  * once per team per round. All values are design estimates until balance runs.
  */
-export const APOCALYPSE_ENABLED: boolean = false;
+export const APOCALYPSE_ENABLED: boolean = true;
 export const APOCALYPSE_WINDOW_TICKS = 500;
 export const APOCALYPSE_DAMAGE_PM = 350;
 /** `pressUsed` bit (above CHORD_FLAG): the team already used its Apocalypse this round; the round reset clears `pressUsed`. */

@@ -4,6 +4,7 @@ import { installTabWrap } from '@ui/tab-wrap';
 import { arcadePickView, arcadeResultsView, raceLabel } from '@ui/screens/arcade-versus';
 import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import type { Screen } from '@ui/screens/screen';
+import { screenBackdrop } from '@ui/screens/screen-backdrop';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags, type UiFlags } from '../platform/flags';
@@ -236,7 +237,9 @@ function showLoadingOrWebglError(battle: HTMLElement, forceNoWebgl: boolean): bo
     showWebglError(battle);
     return false;
   }
-  battle.append(el('h1', 'heading', 'Loading...'));
+  const heading = el('h1', 'heading', 'Loading...');
+  screenBackdrop(heading, 'loading');
+  battle.append(heading);
   focusHeading(battle);
   return true;
 }

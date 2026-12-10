@@ -47,6 +47,7 @@ export function stackRows(c: RenderView, s: SideIx): StackRow[] {
       hero: {
         id: hero,
         name: shortName(hero),
+        element: getCharacter(hero).element,
         stats: `HP ${String(heroLife(hero, size))} · Spd ${String(getCharacter(hero).speed)}`,
         abilities: abilityChips(hero).map((a) => ({ mark: a.mark, title: `${a.name} (${a.kind})` })),
         abilitiesTitle: abilitiesSpeech(hero),
