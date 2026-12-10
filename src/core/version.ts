@@ -423,7 +423,9 @@
  *    Re-record reason: Umbrel spike-trap outlier: trap hits use min(damagePm, TRAP_PM_CAP 1540); Classic bit-identical; Arcade goldens and the Arcade 1v1/full-roster/2v2 baselines re-recorded because Arcade behaviour changed on purpose.
  * 129: Arcade only (Classic hashes unchanged). Hard AI no longer steps apart from an overlapped foe once the fight is stale (quiet >= ARCADE_AI_STALE_TICKS), and the stale step-apart is Easy/Normal only; nykra (70 px reach) vs vortigal at Hard dithered at the touching edge and never attacked (ideas/done/ai-hard-stalemate-findings.md).
  *    Re-record reason: Hard AI stale-fight step-apart removed so short-reach melee heroes can connect (nykra vs vortigal stalemate 4 of 8 seeds); Classic bit-identical; Arcade goldens and baselines that reach a stale Hard fight re-recorded because Arcade behaviour changed on purpose.
- * 130: Arcade only (Classic hashes unchanged). Ouroth Wyrm Coil dead zone: ability data `fromCentre` (melee.ts `centreBox`) starts the grab box at the caster's centre line (E: x+cw/2 .. x+cw/2+cw/2+w) so a foe overlapping the 200 px body is caught; the grab throw (`displaceVictim`) runs along the cast aim instead of the centre-to-centre direction.
+ * 130: Arcade only (Classic hashes unchanged). Hard AI wallHold steps apart from an overlapped foe in the open field too (it only did near a side wall), stunned or rooted foe included (ai-stunned-overlap-open-field).
+ *    Re-record reason: Hard AI open-field step-apart changes Hard AI output (Arcade only, Normal and Easy untouched, Classic bit-identical); Arcade goldens with a Hard AI and the Arcade baselines re-recorded because Arcade behaviour changed on purpose.
+ * 131: Arcade only (Classic hashes unchanged). Ouroth Wyrm Coil dead zone: ability data `fromCentre` (melee.ts `centreBox`) starts the grab box at the caster's centre line (E: x+cw/2 .. x+cw/2+cw/2+w) so a foe overlapping the 200 px body is caught; the grab throw (`displaceVictim`) runs along the cast aim instead of the centre-to-centre direction.
  *    Re-record reason: Ouroth grab dead zone fixed (ideas/done/qa-hero-ouroth-wyrm-coil-overlap-deadzone.md); Arcade behaviour changed on purpose; Classic bit-identical; Arcade goldens with a Wyrm Coil and the Arcade baselines re-recorded.
  */
-export const SIM_VERSION = 130;
+export const SIM_VERSION = 131;
