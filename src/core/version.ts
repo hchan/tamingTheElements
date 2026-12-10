@@ -423,8 +423,10 @@
  *    Re-record reason: Umbrel spike-trap outlier: trap hits use min(damagePm, TRAP_PM_CAP 1540); Classic bit-identical; Arcade goldens and the Arcade 1v1/full-roster/2v2 baselines re-recorded because Arcade behaviour changed on purpose.
  * 129: Arcade only (Classic hashes unchanged). Hard AI no longer steps apart from an overlapped foe once the fight is stale (quiet >= ARCADE_AI_STALE_TICKS), and the stale step-apart is Easy/Normal only; nykra (70 px reach) vs vortigal at Hard dithered at the touching edge and never attacked (ideas/done/ai-hard-stalemate-findings.md).
  *    Re-record reason: Hard AI stale-fight step-apart removed so short-reach melee heroes can connect (nykra vs vortigal stalemate 4 of 8 seeds); Classic bit-identical; Arcade goldens and baselines that reach a stale Hard fight re-recorded because Arcade behaviour changed on purpose.
- * 130: Arcade only (Classic hashes unchanged). Eternal Void (Tour boss) life retune: ARCADE_RACE_NUMBERS['eternal-void'] hpPm 580 -> 775 (damage 1000 unchanged); the boss is not in any tournament roster.
- *    Measured (tools/sim/boss-probe.ts 24 <hpPm>, lone Void, 96 matches per cell, hero wins Easy/Normal/Hard): 580 (12 seeds) 48/90/100%; 775 20/47/94%. Target: Normal lone 40-50%.
- *    Re-record reason: Eternal Void hpPm 580 -> 775 (boss was too weak on Normal at 90% after the v86-v128 drift); Classic and every tournament roster bit-identical; only goldens that fight the Void and the simVersion header change.
+ * 130: Arcade only (Classic hashes unchanged). Hard AI wallHold steps apart from an overlapped foe in the open field too (it only did near a side wall), stunned or rooted foe included (ai-stunned-overlap-open-field).
+ *    Re-record reason: Hard AI open-field step-apart changes Hard AI output (Arcade only, Normal and Easy untouched, Classic bit-identical); Arcade goldens with a Hard AI and the Arcade baselines re-recorded because Arcade behaviour changed on purpose.
+ * 131: Arcade only (Classic hashes unchanged). Eternal Void (Tour boss) life retune: ARCADE_RACE_NUMBERS['eternal-void'] hpPm 580 -> 775 (damage 1000 unchanged); the boss is not in any tournament roster.
+ *    Measured (tools/sim/boss-probe.ts 24 <hpPm>, lone Void, 96 matches per cell, hero wins Easy/Normal/Hard): 580 46/84/98%; 700 28/71/97%; 775 20/47/94%; 850 13/41/95%; measured on main v130. Target: Normal lone 40-50%.
+ *    Re-record reason: Eternal Void hpPm 580 -> 775 (boss was too weak on Normal at 84% after the v86-v128 drift); Classic and every tournament roster bit-identical; only goldens that fight the Void and the simVersion header change.
  */
-export const SIM_VERSION = 130;
+export const SIM_VERSION = 131;

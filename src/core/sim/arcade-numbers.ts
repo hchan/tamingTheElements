@@ -24,8 +24,8 @@ export type ArcadeRaceNumbers = readonly [hpPm: number, damagePm: number];
 export const ARCADE_RACE_DEFAULT: ArcadeRaceNumbers = [4000, 1000];
 export const ARCADE_RACE_NUMBERS: Readonly<Record<string, ArcadeRaceNumbers>> = {
   // Not a pick: the World Tour's final boss, alone against three heroes (FUN-DESIGN 2.18). 775 pm of its Classic 1000
-  // life (775 HP at the Tour's 0 XP; 580 until SIM_VERSION 130 and 4000 before 25), legacy damage. Set with
-  // tools/sim/boss-probe.ts so Normal AI heroes win about 47% (Easy 20%, Hard 94%; 96 matches each).
+  // life (775 HP at the Tour's 0 XP; 580 until SIM_VERSION 131 and 4000 before 25), legacy damage. Set with
+  // tools/sim/boss-probe.ts so Normal AI heroes win about 47% (Easy 20%, Hard 94%; 96 matches each, main v130).
   'eternal-void': [775, 1000],
   // Ice Shock melee plus a 10 s fan: has to close in through fire. Re-fit in SIM_VERSION 27 (Snag replaced Shards of Ice; was [6140, 1420]) and in 30 (was [6300, 1560]: 86-88% Arcade win rate, now 60%; 6000/1250 -> 5800/1200 in 31).
   curomo: [7172, 1243], // SIM_VERSION 127 (was 6233; 1v1 life retune after the v126 push-apart, team life kept); SIM_VERSION 120 (was 5880/777; 1v1 life retune, team life kept); Re-fit in SIM_VERSION 114 (was [5420, 1243]; 35.9% 1v1, 33.2% 2v2: +8.5% life at every size)

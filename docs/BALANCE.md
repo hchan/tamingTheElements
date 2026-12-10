@@ -754,6 +754,6 @@ A Fire Bomb or Spike hit takes `min(damagePm, TRAP_PM_CAP 1540)`; only Umbrel (2
 
 `balance:compare --ruleset arcade` (1v1, before -> after): umbrel 56.1% -> 55.6% (-0.5pp), kindrel +0.3, wispera +0.3, fiara +0.2, rokcore -0.2, all others +0.0; stalemates 4 -> 4, timeouts 0 -> 0, melee vs ranged 43.8% -> 43.9%. Only the `arcade-roster24-b3` golden (Ouroth + Umbrel) changed content; every other golden changed only its `simVersion` header. The Arcade 1v1, full-roster and 2v2 baselines were re-recorded.
 
-## Void boss retune (SIM_VERSION 130)
+## Void boss retune (SIM_VERSION 131)
 
-`ARCADE_RACE_NUMBERS['eternal-void']` hpPm 580 -> 775 (damage 1000 unchanged). Measured with `tools/sim/boss-probe.ts 24 <hpPm>` (lone Void, 96 matches per cell, hero wins Easy/Normal/Hard): 580 (12 seeds, v128 main) 48/90/100%; 700 28/71/96%; 750 20/53/94%; 775 20/47/94%; 800 16/40/86%; 850 13/41/84%. Void+2 stand-in at 775: 0/2/8%. Target was Normal lone 40-50%; after drift since v86 the Void was too weak (90%), not too strong. Classic and every tournament roster bit-identical (`balance:compare` +0.0 pp); only the two replay goldens changed (header).
+`ARCADE_RACE_NUMBERS['eternal-void']` hpPm 580 -> 775 (damage 1000 unchanged). Measured with `tools/sim/boss-probe.ts 24 <hpPm>` (lone Void, 96 matches per cell, hero wins Easy/Normal/Hard): 580 46/84/98%; 700 28/71/97%; 775 20/47/94%; 850 13/41/95% (24 seeds, re-measured on main v130; the v128 run gave 580 48/90/100%, 750 20/53/94%, 800 16/40/86%). Void+2 stand-in at 775: 0/2/6%. Target was Normal lone 40-50%; after drift since v86 the Void was too weak (84%), not too strong. Classic and every tournament roster bit-identical (`balance:compare` +0.0 pp); only the two replay goldens changed (header).
