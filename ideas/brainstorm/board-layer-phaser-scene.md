@@ -14,3 +14,5 @@ Files: src/game/board-frame.ts, src/game/board-controller.ts, one new scene file
 Test: A dom or unit test that the scene creates and destroys the board frame cleanly.
 
 Acceptance: The scene mounts the board frame and tears down without leaks.
+
+Progress: 2026-12-10 board-scene-dark added src/game/scenes/Board.ts (unregistered, no menu entry) with a dom test; registering it and a menu entry remain.
