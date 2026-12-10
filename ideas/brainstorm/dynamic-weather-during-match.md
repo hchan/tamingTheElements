@@ -35,3 +35,10 @@ Files: src/core (sim data), src/game/fx/ambient-weather.ts (view schedule to ali
 - OPEN slice (superseded 2026-12-08: D2 overlays and SKY badge shipped, see the 2026-11-29 audit above and Remaining): sim phase 2 (weather schedule, SIM_VERSION bump, golden re-record) not started; the merge only shipped the Help lesson.
 
 - 2026-12-01 (phase 1 re-audit, builder dynamic-weather-during-match): no code change needed. `ambientAt` (src/game/fx/ambient-weather.ts) already gives each element stage 2+ states with a 150-tick crossfade from the tick and seed only; `ambient-weather.test.ts` and `ambient-weather-view.test.ts` pass (15 tests). Phase 1 is complete on main. Follow-up: a real-game screenshot of the fire stage with haze is still unseen (no e2e tonight, PC runs the nightly). Phase 2 (sim) stays open here.
+
+- 2026-12-09 (dynamic-weather-phase1-slice, sim slice 1): `src/core/sim/systems/arcade/ambient-weather.ts` is the pure integer twin of the view schedule (`ambientAt(stage 1..4, seed, tick)`), not wired into the tick, no state, no flag yet, so no hash, golden or SIM_VERSION moved. `tests/repo/ambient-weather-core-parity.test.ts` pins it to the view schedule.
+
+## Remaining (sim, 2026-12-09)
+- D3 wiring: state block ints (ambient kind, until, gen) after HAZARD, rule flag (Arcade only, off by default), tick system calling `ambientAt`, snapshot/hash inclusion, SIM_VERSION bump above 140 and golden re-record with reason when the flag turns on.
+- Seed source: pick the match-seed word the sim already has; view then reads the sim value and deletes `src/game/fx/ambient-weather.ts`.
+- D4: `AMBIENT_EFFECTS` table (small values, replaced by cast effects), balance compare, Help/guide update, event kind plus docs/ARCHITECTURE.md range if an event is added (none yet).
