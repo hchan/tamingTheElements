@@ -26,4 +26,5 @@ Progress 2026-12-10 (element-gems-g4-hud-icon-slice): HUD buff chip with drainin
 
 Progress 2026-12-10 (element-gems-g4-chip-shot-slice): chip screenshot shipped (`tests/e2e/arcade-gem-chip-shot.spec.ts`, long gate, PC: shows "HOMING 12S" legibly in the HUD). Remaining list now: Giant ring mount, audio cue wiring, screen-reader line via announcer, burst screenshot.
 
+Progress 2026-12-10 (element-gems-g4-giant-ring-slice): Giant ring mounted (`gem-giant-ring-view.ts`, drawn in `gem-view.ts`, steady under reduced motion, unit tests). Remaining list now (with the audio slice): burst screenshot only.
 Progress 2026-12-10 (element-gems-g4-audio-announce-slice): audio cue (arcade-cues `gemTaken`) and screen-reader line (announcer) shipped. Remaining list now: Giant ring mount, burst screenshot.

@@ -500,6 +500,8 @@ export const WEATHER_EFFECTS_ENABLED: boolean = false;
 export const WEATHER_RAIN_BURN_TRIM_EVERY = 25;
 /** Mending (HoT) rider switch (default OFF, like STATIC_ENABLED): false drops every mending row of OT_RIDERS (steal-health leaves its attacker mending on a landed hit) so goldens and balance stay put. */
 export const HOT_ENABLED: boolean = false;
+/** Tag-partner mending switch (default OFF, like HOT_ENABLED): true makes a mending rider heal the attacker's living tag partner instead, when the partner is hurt more (2v2 and 3v3). Only matters while HOT_ENABLED is on. */
+export const HOT_PARTNER_ENABLED: boolean = false;
 /** Heals (mending pulses, heal abilities, the water patch) are scaled by this per mille under venom. */
 export const OT_VENOM_HEAL_PM = 500;
 /** A DoT pulse never takes a hero below this many HP (it cannot KO). */
