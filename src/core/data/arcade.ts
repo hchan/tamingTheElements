@@ -479,11 +479,14 @@ export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number 
   { slug: 'stinging-filament', kind: OtKind.venom },
   { slug: 'rock-pellet', kind: OtKind.bleed },
   { slug: 'static-mote', kind: OtKind.static },
+  { slug: 'steal-health', kind: OtKind.mending },
 ];
 /** Bleed rider switch (default OFF, like ROLL_ENABLED): false drops every bleed row of OT_RIDERS so goldens and balance stay put. */
 export const BLEED_ENABLED: boolean = false;
 /** Static (air shock) rider switch (default OFF, like BLEED_ENABLED): false drops every static row of OT_RIDERS (Zephra's static-mote) so goldens and balance stay put. */
 export const STATIC_ENABLED: boolean = false;
+/** Mending (HoT) rider switch (default OFF, like STATIC_ENABLED): false drops every mending row of OT_RIDERS (steal-health leaves its attacker mending on a landed hit) so goldens and balance stay put. */
+export const HOT_ENABLED: boolean = false;
 /** Heals (mending pulses, heal abilities, the water patch) are scaled by this per mille under venom. */
 export const OT_VENOM_HEAL_PM = 500;
 /** A DoT pulse never takes a hero below this many HP (it cannot KO). */
