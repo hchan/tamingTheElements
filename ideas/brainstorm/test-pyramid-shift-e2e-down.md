@@ -78,3 +78,7 @@ DONE slice: combo-anchor.spec.ts case 7 (reduced motion settles with no pop) del
 ## Triage 2026-12-10 (ideas-triage-close-15)
 
 Still open: M moves for responsive.spec.ts, sprite-sheets.spec.ts and tester-mode.spec.ts are not on main (all three specs still exist in tests/e2e). The owed combo-anchor `srcTests` 3 edit in tools/ci/e2e-durations.json is already done.
+
+## Progress (test-pyramid-tester-mode-down, 2026-12-10)
+
+Correction to the triage above: sprite-sheets already moved by [pyramid-stage-hazards-and-sprite-sheets-down](../done/pyramid-stage-hazards-and-sprite-sheets-down.md); only responsive remains. tester-mode: deleted the e2e `?cheats=1 enables it in test builds` (pinned by `src/game/app/main.dom.test.ts`, red when `if (flags.cheats) tester.enable()` is removed) and cut the Tester options menu / panel / `#testerOff` tail from the first test (pinned by `settings-tester.dom.test.ts` and `panel.dom.test.ts`, red when the Off handler's `session.disable()` and the cheatsButton `tester.enable()` are removed); badge-on and reload-off smoke kept. All breaks reverted. Floors lowered in `e2e-durations.json` and `e2e-raw-waits.json`.

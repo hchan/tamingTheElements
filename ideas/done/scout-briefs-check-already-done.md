@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: low
 added: 2026-12-09
 ---
@@ -17,3 +17,7 @@ Partly shipped: slug dedupe against ideas/done and merged slugs ([scout-dedupe-a
 ## Update 2026-12-10 (scout-brief-already-done-check-slice)
 
 The `already-done-check:` line is now flagged by `scout:check` (see [scout-brief-already-done-check-slice](../done/scout-brief-already-done-check-slice.md)), and so is the `touched-since:` line on red-fix briefs (see [scout-red-fix-touched-since-flag](../done/scout-red-fix-touched-since-flag.md)). Left: naming both lines in `.claude/rules/coordinator-loop.md` rule 8.3 (owner-edited file).
+
+## Closed 2026-12-10 (idea housekeeping)
+
+The checks ship in `scout:check`. The remaining wording edit in `.claude/rules/coordinator-loop.md` is owner-owned and not done here.
