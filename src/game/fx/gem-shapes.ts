@@ -23,7 +23,7 @@ const OUTLINES: Readonly<Record<GemElement, readonly GemPoint[]>> = {
   ],
 };
 
-const GEM_COLORS: Readonly<Record<GemElement, number>> = { fire: 0xff6a2a, air: 0xcfe9f5, earth: 0x9a7a4a, water: 0x3aa0ff };
+export const GEM_COLORS: Readonly<Record<GemElement, number>> = { fire: 0xff6a2a, air: 0xcfe9f5, earth: 0x9a7a4a, water: 0x3aa0ff };
 
 /** Debris silhouettes, distinct from the four gem outlines. */
 export type DebrisShape = 'shard' | 'drop' | 'wisp' | 'grit';

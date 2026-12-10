@@ -11,6 +11,7 @@ import {
 import { elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
 import { gemWalk } from './arcade-gems';
+import { superJump } from './arcade-super-jump';
 import { avoidTraps, footsies, hazard, runStep, slide, wallHoldStep, zone } from './arcade-movement';
 import {
   alignStep, ARCADE_AI_STALE_TICKS, ARCADE_AI_STALE2_TICKS, ARCADE_AI_STALE3_TICKS, ATTACK, avoidChord, boxesOverlap, diagonalLine, MOVE, pressStep,
@@ -121,7 +122,7 @@ export class ArcadeTactics {
     else if (view.self !== undefined && view.self.hp < this.mem[Mem.lastHp]) this.mem[Mem.openAt] = -1000;
     const cmd = avoidTraps(this.level, this.mem, view, a, kitUse(this.kit, this.mem, view, a, this.decide(view, a, base, shot)));
     const out = avoidChord(a, a.rocks.length === 0 || view.self === undefined || view.opponent === undefined ? cmd : this.slide(view.tick, view.self, view.opponent, a.rocks, cmd, a.partnerPm >= 0));
-    const zoned = gemWalk(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out))))));
+    const zoned = gemWalk(this.level, view, a, superJump(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out)))))));
     // A held charge bit never makes a new press: one pressed in the intro (no action then) is dropped, and holding it on makes both
     // melee heroes stand forever (1v1 Arcade stalemates from tick 0). Release for a tick after a press so the next one is an edge.
     const released = (zoned & Cmd.charge) !== 0 && (a.prevCmd & Cmd.charge) !== 0 ? zoned & ~Cmd.charge : zoned;
