@@ -9,3 +9,7 @@ priority: medium
 # Apocalypse core sim command (split from archon-apocalypse)
 
 Behind a new flag `withApocalypse` (default off): when the round timer is at or under about 500 ticks and the team meter is full, a command spends the whole meter and damages every enemy for a share of max life, once per team per round, emitting an `apocalypse` event. Spec is in the FUN-DESIGN Apocalypse note. Tests: flag on and off, determinism property test, goldens unchanged with flag off. Opus plans first (balance). Sim hold applies.
+
+## Remaining (after apocalypse-core-sim-dark-slice, 2026-12-10)
+
+Done: the sim command behind `APOCALYPSE_ENABLED` (off), event 88, tests. Left: the Super-hold-30-ticks input (the slice uses the plain Super command in the window), AI use (Normal last 3 s, Hard from the window start), cue, view and the player-facing word, the SIM_VERSION bump and balance run when the flag goes on, `withApocalypse` as a real ruleset flag if netcode needs a handshake bit.

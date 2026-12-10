@@ -36,6 +36,7 @@ import {
   SUPER_FREEZE_TICKS,
   WEATHER_COOLDOWN_TICKS,
   WEATHER_TICKS,
+  APOCALYPSE_USED_FLAG,
   arcadePlayfield,
 } from '../data/arcade';
 import { CHORD_FLAG, PRESS_BITS } from './systems/arcade/buffer';
@@ -333,7 +334,7 @@ export function checkArcade(
         fail(`team ${String(t)} press ${String(k)} in the future`);
     }
     if (
-      ((s.arcade[b + ArcadeT.pressUsed] ?? 0) & ~(CHORD_FLAG | ((1 << PRESS_BITS.length) - 1))) !==
+      ((s.arcade[b + ArcadeT.pressUsed] ?? 0) & ~(CHORD_FLAG | APOCALYPSE_USED_FLAG | ((1 << PRESS_BITS.length) - 1))) !==
       0
     )
       fail('bad pressUsed');
