@@ -282,3 +282,10 @@ export const TERRAIN_DRAWS = 8;
  */
 export const STILL_CAST_ENABLED = false;
 export { STILL_CAST_TICKS } from '../data/abilities-a';
+
+/**
+ * Cast-phase trace (training-frame-data-sim-cast-phase-slice), built DARK: while CAST_PHASE_TRACE_ENABLED is false
+ * `castPhase` (sim/systems/arcade/cast-phase.ts) reports no phase and nothing else reads it. When on, it names the phase
+ * (startup, active, recovery) a slot's last cast is in, from the cooldown booking, so Training can show true startup.
+ */
+export const CAST_PHASE_TRACE_ENABLED = false;
