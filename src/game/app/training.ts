@@ -10,7 +10,9 @@ import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { createClipController } from './training-clip';
 import { ComboTracker } from './training-combo';
 import { cycleDrill, DrillTracker } from './training-drills';
-import { LastCastTracker } from './training-frame-data';
+import { assistFrameData, LastCastTracker, type AssistRules } from './training-frame-data';
+import { DEFAULT_PICK, type ArcadePick } from './arcade-pick';
+import type { FrameData } from './training-panel-model';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
 import { showErrorScreen } from '../boot/error-screen';
@@ -121,10 +123,21 @@ function attachViewProbes(
   arena.events.once('destroy', stop);
 }
 
+/** The panel's Assist row: the frame data of the pick's off-field partner (FUN-DESIGN 2.31); undefined without a partner or with assists off. */
+export function assistRowFor(pick: Pick<ArcadePick, 'partner'>, rules?: AssistRules): FrameData | undefined {
+  return pick.partner === undefined ? undefined : assistFrameData(pick.partner, rules);
+}
+
+export interface TrainingPageOptions {
+  readonly pick?: ArcadePick;
+  readonly assistRules?: AssistRules;
+}
+
 export function createTrainingPage(
   doc: Document = document,
   runner?: TrainingRunner,
   replays: Pick<ReplayStore, 'list'> = createReplayStore(() => Date.now()),
+  opts: TrainingPageOptions = {},
 ): TrainingPage {
   const root = el('div', 'menuPage trainingPage');
   const title = el('h1', 'heading', 'Training');
@@ -218,6 +231,7 @@ export function createTrainingPage(
       clips.flush();
       session.setMode(clips.mode(panel.state().dummyMode));
       session.setInfiniteMeter(panel.state().infiniteMeter);
+      panel.setAssistFrameData(assistRowFor(opts.pick ?? DEFAULT_PICK, opts.assistRules));
       if (ghost !== 'off') applyGhost();
       session.start();
     }, (err: unknown) => {
