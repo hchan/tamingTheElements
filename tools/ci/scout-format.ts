@@ -13,6 +13,12 @@ export const HEADING_RE = /^##\s+`?([a-z0-9][a-z0-9-]*)`?\s*$/;
 const BULLET_RE = /^[-*]\s+`?([a-z0-9][a-z0-9-]*)`?/;
 export const FIELD_LINE_RE = /^\s*[-*]?\s*(files|goal|test|acceptance|sim|size|blocked-by|priority):\s*(.*)$/;
 
+/**
+ * Optional-but-flagged `already-done-check: <result>` line (the `git log -S<symbol>` / `git grep` run and its result).
+ * Not in FIELD_KEYS (that list mirrors the coordinator-loop rule text); scout-brief-check warns when a block lacks it.
+ */
+export const ALREADY_DONE_RE = /^\s*[-*]?\s*already-done-check:\s*\S/;
+
 export interface ScoutBrief {
   slug: string;
   form: 'heading' | 'bullet';
@@ -30,7 +36,7 @@ export function parseScoutBriefs(text: string): ScoutBrief[] {
     if (/^#{1,6}\s/.test(line)) { cur = undefined; continue; }
     if (cur) { cur.lines.push(line); continue; }
     const b = BULLET_RE.exec(line);
-    if (b && !FIELD_SET.has(b[1] as string) && !FIELD_LINE_RE.test(line)) out.push({ slug: b[1] as string, form: 'bullet', lines: [line] });
+    if (b && !FIELD_SET.has(b[1] as string) && !FIELD_LINE_RE.test(line) && !/^[-*]\s+already-done-check:/.test(line)) out.push({ slug: b[1] as string, form: 'bullet', lines: [line] });
   }
   return out;
 }
