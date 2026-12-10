@@ -108,6 +108,13 @@
   border-radius: 0.6em;
 }
 
+/* Hero panel backdrop (slot 'hero'): same dark scrim; .heroName is a plain h3 (no background-clip:text), so the shorthand cannot blank a heading. */
+.heroPanel[data-splash='hero'] {
+  background:
+    linear-gradient(rgb(8 8 14 / 0.8), rgb(8 8 14 / 0.9)),
+    var(--splash-bg) center / cover no-repeat;
+}
+
 /* Density (menu audit 1280x720): the narrow side panels wrap the stats line instead of cutting it ("HP 270 · S..."). */
 #menu #arcadePick .teamStack .tsStats {
   white-space: normal;
