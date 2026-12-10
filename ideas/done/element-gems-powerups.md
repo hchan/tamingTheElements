@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-14
 priority: medium
 ---
@@ -41,3 +41,7 @@ Status: sim, AI, Guide text and go-live done (G1 to G3, G5, golive; `GEMS_ON = t
 ## Remaining (corrected 2026-12-10)
 
 Only the G4 view work: see [element-gems-g4](../done/element-gems-g4.md) (RenderView gem fields, Arena painter and mount, burst, Giant ring and audio wiring, screenshot e2e). Close this umbrella when G4 closes.
+
+## Closed 2026-12-10
+
+Every slice is done: sim, AI, Guide text and go-live (`GEMS_ON = true`, SIM 151) plus the G4 view work, see [element-gems-g4](element-gems-g4.md) (status: done) and [gem-giant-ring-geometry](gem-giant-ring-geometry.md). No leftover.
