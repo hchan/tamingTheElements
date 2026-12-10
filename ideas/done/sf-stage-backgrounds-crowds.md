@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -33,3 +33,7 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 ## Progress (2026-12-01, sf-stage-backgrounds-crowds)
 
 Stage foreground slice built: per-element natural tufts (fire shards, water reeds, earth rocks and grass, air bent grass) along the Hud-top edge, layout in terrain-stage-layout.ts (foregroundTufts), drawn once by terrain-stage.ts, static under reduced motion. Still open: more parallax layers, ambient props, hazards, arms-up crowd art, fades; tufts are small (a taller or textured foreground needs art).
+
+## Closed 2026-12-10
+
+Shipped: parallax backdrop, crowd reactions to hits, supers and KOs, and the per-element foreground tufts (terrain-stage*.ts). Hazards are carried by [stage-selection-hazards](stage-selection-hazards.md) (done). The leftover (more parallax layers, ambient props, arms-up crowd art, taller foreground) is art generation, which belongs to the tte-art-gpu-server session, not a coordinator idea.
