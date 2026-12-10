@@ -1,5 +1,5 @@
 import { ALL_ABILITIES } from '../../../data/abilities-all';
-import { BLEED_ENABLED, STATIC_ENABLED, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
+import { BLEED_ENABLED, HOT_ENABLED, STATIC_ENABLED, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
 import { flagBit } from '../../../flags';
 import { inFight, isArcade, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
@@ -17,9 +17,9 @@ const OT_BIT = flagBit('withOverTime');
 /** Over-time kind (OtKind) -> status id. */
 const KIND_STATUS = [StatusId.burning, StatusId.venom, StatusId.mending, StatusId.bleed, StatusId.static] as const;
 
-/** OT_RIDERS as [defIdx, kind] pairs; bleed rows only when `bleedOn` (BLEED_ENABLED), static rows only when `staticOn` (STATIC_ENABLED), both default off. */
-export function riderTable(bleedOn: boolean, staticOn = false): readonly (readonly [number, number])[] {
-  return OT_RIDERS.filter((r) => (bleedOn || r.kind !== OtKind.bleed) && (staticOn || r.kind !== OtKind.static)).map((r) => {
+/** OT_RIDERS as [defIdx, kind] pairs; bleed rows only when `bleedOn` (BLEED_ENABLED), static rows only when `staticOn` (STATIC_ENABLED), mending rows only when `hotOn` (HOT_ENABLED); all default off. */
+export function riderTable(bleedOn: boolean, staticOn = false, hotOn = false): readonly (readonly [number, number])[] {
+  return OT_RIDERS.filter((r) => (bleedOn || r.kind !== OtKind.bleed) && (staticOn || r.kind !== OtKind.static) && (hotOn || r.kind !== OtKind.mending)).map((r) => {
     const def = ALL_ABILITIES.findIndex((d) => d.id === r.slug);
     if (def < 0) throw new Error(`OT_RIDERS: unknown ability ${r.slug}`);
     return [def, r.kind] as const;
@@ -27,7 +27,7 @@ export function riderTable(bleedOn: boolean, staticOn = false): readonly (readon
 }
 
 /** Resolved once. */
-const RIDER_TABLE = riderTable(BLEED_ENABLED, STATIC_ENABLED);
+const RIDER_TABLE = riderTable(BLEED_ENABLED, STATIC_ENABLED, HOT_ENABLED);
 
 /** True when the match runs Arcade with `withOverTime` set. Reads the hashed world flag bits, never a module variable. */
 export function otOn(s: SimState): boolean {
@@ -76,10 +76,10 @@ export function applyOt(world: SimWorld, _sink: EventSink, source: number, victi
   return false;
 }
 
-/** Applies the over-time riders of the hit's ability (a landed, unguarded, non-super hit). `table` is the data-injection seam for tests (default: the resolved flag-gated table). */
+/** Applies the over-time riders of the hit's ability (a landed, unguarded, non-super hit). A heal kind (mending) lands on the attacker, a debuff on the victim. `table` is the data-injection seam for tests (default: the resolved flag-gated table). */
 export function otRiders(world: SimWorld, sink: EventSink, attacker: number, victim: number, defIdx: number, table: readonly (readonly [number, number])[] = RIDER_TABLE): void {
   if (!otOn(world.state)) return;
-  for (const [def, kind] of table) if (def === defIdx) applyOt(world, sink, attacker, victim, kind);
+  for (const [def, kind] of table) if (def === defIdx) applyOt(world, sink, attacker, OT_SPECS[kind]?.heal === true ? attacker : victim, kind);
 }
 
 /**
