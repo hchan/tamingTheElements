@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 sim: yes
 added: 2026-11-28
 priority: medium
@@ -13,4 +13,4 @@ Parent: [archon-projectile-steering](../done/archon-projectile-steering.md). Sim
 
 ## Remaining
 
-Sim step landed (done/steer-bolt-sim-system-step). Left: one hero opts in via steerEveryTicks/steerMaxTurns after a balance run.
+Closed 2026-12-10: sim step landed ([step](steer-bolt-sim-system-step.md)); the hero opt-in was tried twice and is balance NO-GO, parked behind the data fields (off): [hero opt-in](steer-bolt-hero-opt-in-slice.md), [retrial](steer-bolt-retrial-slice.md). Any new hero trial is a fresh idea.
