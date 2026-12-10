@@ -15,6 +15,8 @@ interface StackHero {
   abilities?: readonly { mark: string; title: string }[];
   /** Spoken summary, set as the title of the ability group. */
   abilitiesTitle?: string;
+  /** Assist type text such as "Assist: Anti-air"; set only while assists are on. */
+  assist?: string;
 }
 
 type StackRowState = 'mine' | 'suggested' | 'empty';
@@ -124,6 +126,7 @@ function fillDetail(d: HTMLElement, row: StackRow): void {
     }
     d.append(abil);
   }
+  if (hero.assist) d.append(el('span', 'vsAbility tsAssist', hero.assist));
   if (row.state === 'mine') {
     const rm = el('span', 'tsRemove', 'Remove');
     d.append(rm);
