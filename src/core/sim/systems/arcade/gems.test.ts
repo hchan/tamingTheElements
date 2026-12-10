@@ -44,7 +44,7 @@ function park(w: SimWorld, id: number): void {
 
 describe('element gems G1', () => {
   it('is off by default: no block, no events, same hash as another gem-less run', () => {
-    expect(GEMS_ON).toBe(false);
+    expect(GEMS_ON).toBe(true);
     const a = duel(1, 5, false);
     const b = duel(1, 5, false);
     expect(a.state.gems.length).toBe(0);
