@@ -24,7 +24,7 @@ import '../../ui/styles/training-layout.css';
  * The `#training` route (Help > Training), its own chunk: the practice options panel plus a read-only display of the keys
  * you are holding, so you can check what the game reads from your keyboard. A live match against a TrainingDummy runs above
  * the panel (Phaser loads lazily, and only where WebGL exists); nothing is saved or recorded. The panel's dummy mode and
- * Reset reach that match; "Infinite meter" needs a sim hook and is not wired yet.
+ * Reset reach that match; "Infinite meter" refills team 0's hyper meter each tick through the launch's tickCheats.
  */
 export interface TrainingPage {
   readonly root: HTMLElement;
@@ -143,6 +143,7 @@ export function createTrainingPage(
     initial: DEFAULT_TRAINING_PANEL,
     onChange: (s) => {
       session?.setMode(clips.mode(s.dummyMode));
+      session?.setInfiniteMeter(s.infiniteMeter);
       if (s.ghost !== ghost || s.ghostReplayId !== ghostId) {
         ghost = s.ghost;
         ghostId = s.ghostReplayId;
@@ -174,10 +175,7 @@ export function createTrainingPage(
   };
   const down = (e: KeyboardEvent): void => { held.add(e.code); show(); };
   const up = (e: KeyboardEvent): void => { held.delete(e.code); show(); };
-  const clear = (): void => {
-    held.clear();
-    show();
-  };
+  const clear = (): void => { held.clear(); show(); };
   doc.addEventListener('keydown', down);
   doc.addEventListener('keyup', up);
   window.addEventListener('blur', clear);
@@ -204,6 +202,7 @@ export function createTrainingPage(
       // Hand over what the panel chose while the session was loading.
       clips.flush();
       session.setMode(clips.mode(panel.state().dummyMode));
+      session.setInfiniteMeter(panel.state().infiniteMeter);
       if (ghost !== 'off') applyGhost();
       session.start();
     }, (err: unknown) => {
