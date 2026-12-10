@@ -1,0 +1,54 @@
+import { BOARD_ROSTER, NEXUS_HOLD_TURNS, type BoardBand, type EndedBy } from '../../core';
+
+/** Board events that get a live-region announcer line (docs/design/archon-board.md slice D). */
+export type BoardLineEvent =
+  | { readonly kind: 'cursor'; readonly band: BoardBand; readonly hero?: string; readonly health?: number }
+  | { readonly kind: 'selected'; readonly hero: string; readonly targets: number }
+  | { readonly kind: 'step'; readonly hero: string; readonly band: BoardBand }
+  | { readonly kind: 'contest'; readonly attacker: string; readonly defender: string; readonly band: BoardBand }
+  | { readonly kind: 'pass' }
+  | { readonly kind: 'nexus-hold'; readonly turns: number }
+  | { readonly kind: 'win'; readonly endedBy: EndedBy; readonly winner: 0 | 1 };
+
+function capital(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function heroName(id: string): string {
+  const known = BOARD_ROSTER.find((h) => h.id === id);
+  return capital(known ? known.id : id);
+}
+
+function bandName(band: BoardBand): string {
+  return band === 'void' ? 'the Nexus' : `${band} square`;
+}
+
+function plural(n: number, word: string): string {
+  return `${String(n)} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** One short player-facing sentence for a board event; pure, always ends with a period. */
+export function boardLine(e: BoardLineEvent): string {
+  switch (e.kind) {
+    case 'cursor':
+      return e.hero === undefined
+        ? `${capital(bandName(e.band))}, empty.`
+        : `${capital(bandName(e.band))}, ${heroName(e.hero)}, ${String(e.health ?? 0)} health.`;
+    case 'selected':
+      return `${heroName(e.hero)} selected, ${plural(e.targets, 'target')}.`;
+    case 'step':
+      return `${heroName(e.hero)} moves to ${bandName(e.band)}.`;
+    case 'contest':
+      return `${heroName(e.attacker)} attacks ${heroName(e.defender)} on ${bandName(e.band)}.`;
+    case 'pass':
+      return 'Turn passed.';
+    case 'nexus-hold':
+      return `Nexus held for ${plural(e.turns, 'turn')} of ${String(NEXUS_HOLD_TURNS)}.`;
+    case 'win': {
+      const side = e.winner === 0 ? 'Player one' : 'Player two';
+      if (e.endedBy === 'wipe') return `${side} wins by wiping out the other team.`;
+      if (e.endedBy === 'nexus') return `${side} wins by holding the Nexus.`;
+      return `${side} wins at the round limit.`;
+    }
+  }
+}
