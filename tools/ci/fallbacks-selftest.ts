@@ -8,12 +8,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { FALLBACK_IDS, logFallback, readFallbacks, reportLines, type FallbackId } from './fallback-log';
 import { SUMMARY_FETCH, readStored, statusFile, status, tick, type Deps, type GateQueue } from './pc-gate';
+import { MIN_MS } from './time-units';
+import { repoRoot } from '../repo-root';
 
 export type Scenario = { id: FallbackId; fired: boolean; worked: boolean; logged: boolean; reported: boolean; detail: string };
 
 const NOW = new Date(2026, 10, 30, 12, 0); // daytime: outside the nightly window
 const SHA = 'a'.repeat(40);
-const MIN = 60_000;
+const MIN = MIN_MS;
 
 function seed(dir: string, over: Record<string, unknown>): void {
   mkdirSync(dir, { recursive: true });
@@ -82,7 +84,7 @@ export const allGood = (r: readonly Scenario[]): boolean => r.length === FALLBAC
 
 if (process.argv[1]?.endsWith('fallbacks-selftest.ts')) {
   const arg = process.argv.slice(2).find((a) => a !== '--');
-  const scratch = resolve(import.meta.dirname, '../..', '.scratch');
+  const scratch = resolve(repoRoot, '.scratch');
   mkdirSync(scratch, { recursive: true });
   const root = arg ? resolve(arg) : mkdtempSync(join(scratch, 'fallbacks-selftest-'));
   mkdirSync(root, { recursive: true });

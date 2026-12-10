@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** A moved or renamed tool must fail a test, not the package.json script at runtime. */
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 
 /** Paths under tools/ or scripts/ used in a script command (stops at whitespace, quotes, shell operators). */
 function toolPaths(command: string): string[] {

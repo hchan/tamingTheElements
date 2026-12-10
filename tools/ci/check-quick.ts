@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { changedFiles } from './changed-files';
 
 export interface QuickStep {
   name: string;
@@ -51,18 +52,10 @@ export function planQuick(changed: readonly string[]): QuickStep[] {
   ];
 }
 
-function changedFiles(): string[] {
-  const lines = (args: string[]): string[] => {
-    const r = spawnSync('git', args, { encoding: 'utf8' });
-    return r.stdout.split('\n').filter(Boolean);
-  };
-  return [...new Set([...lines(['diff', '--name-only', 'main']), ...lines(['ls-files', '--others', '--exclude-standard'])])];
-}
-
 const realRun: RunStep = (step) => spawnSync(step.cmd, step.args, { stdio: 'inherit' }).status ?? 1;
 
 if (process.argv[1] && /check-quick\.ts$/.test(process.argv[1])) {
-  const r = runQuick(planQuick(changedFiles()), realRun, join(process.cwd(), '.scratch/check-quick'));
+  const r = runQuick(planQuick(changedFiles('main')), realRun, join(process.cwd(), '.scratch/check-quick'));
   console.log(r.summary);
   process.exit(r.code);
 }

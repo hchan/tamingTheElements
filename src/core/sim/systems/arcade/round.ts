@@ -17,6 +17,7 @@ import { survivorsOf } from '../end';
 import { startRestTimer } from '../rest';
 import { teamMembers } from '../swap';
 import { endLiveCombos } from './combo';
+import { clearGems } from './gems';
 import { clearHazard } from './hazard';
 import { hitStop } from './hit';
 import { endLiveSupers } from './super';
@@ -64,6 +65,7 @@ function resetRound(world: SimWorld, sink: EventSink): void {
   endWeather(s, sink);
   clearTraps(s);
   clearHazard(s);
+  clearGems(s);
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (((s.flags[id] ?? 0) & EntityFlag.alive) !== 0 && s.kind[id] !== EntityKind.character) freeEntity(s, id);
   }
@@ -80,6 +82,7 @@ function resetRound(world: SimWorld, sink: EventSink): void {
     s.arcade[b + ArcadeT.pressUsed] = 0;
     s.arcade[b + ArcadeT.weatherCharge] = 0;
     s.arcade[b + ArcadeT.inPatch] = 0;
+    s.arcade[b + ArcadeT.supportReadyAt] = 0;
     const x = team === 0 ? ARCADE_P1_START_X : ARCADE_P2_START_X;
     teamMembers(world, team).forEach((id, k) => {
       s.flags[id] = EntityFlag.alive | (k === 0 ? 0 : EntityFlag.benched);

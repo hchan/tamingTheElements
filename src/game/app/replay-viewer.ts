@@ -1,13 +1,14 @@
-import { SIM_VERSION, type ReplayFile } from '@core/menu-index';
+import { SIM_VERSION, TICK_MS, type ReplayFile } from '@core/menu-index';
 import { el } from '@ui/dom';
 import type { Screen } from '@ui/screens/screen';
 import { showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
+import { mmss } from '../platform/text';
 import type { ReplayStore } from '../platform/storage/replay-store';
 import { teardown } from '../platform/test-hook';
 import type { PlaybackControls, PlaybackStatus } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
-import type { InputDisplay } from './input-display';
+import { INPUT_DISPLAY_ID, type InputDisplay } from './input-display';
 import { decodeShareText, encodeShareLink, encodeShareText, readShareLink } from './replay-share';
 
 export interface ViewerDeps {
@@ -20,12 +21,11 @@ export interface ViewerDeps {
   readonly hash?: () => string;
 }
 
-const REPLAY_TICKS_PER_SECOND = 50;
+const REPLAY_TICKS_PER_SECOND = 1000 / TICK_MS;
 
-/** m:ss for a tick count at the fixed 50 Hz sim rate (whole seconds, rounded down). */
+/** m:ss for a tick count at the sim tick rate (whole seconds, rounded down). */
 export function formatReplayClock(tick: number): string {
-  const secs = Math.floor(Math.max(0, tick) / REPLAY_TICKS_PER_SECOND);
-  return `${String(Math.floor(secs / 60))}:${String(secs % 60).padStart(2, '0')}`;
+  return mmss(Math.floor(Math.max(0, tick) / REPLAY_TICKS_PER_SECOND));
 }
 
 export function describeStatus(s: PlaybackStatus): string {
@@ -45,11 +45,15 @@ export function describeAnnouncement(s: PlaybackStatus): string {
   return `${s.paused ? 'Paused' : 'Playing'} ${String(s.speed)}x`;
 }
 
+function menuButton(label: string): HTMLButtonElement {
+  return el('button', 'menuButton', label);
+}
+
 function controlButton(
   controls: { current: PlaybackControls | undefined },
 ): (id: string, label: string, run: (c: PlaybackControls) => void) => HTMLButtonElement {
   return (id, label, run) => {
-    const b = el('button', 'menuButton', label);
+    const b = menuButton(label);
     b.type = 'button';
     b.id = id;
     b.addEventListener('click', () => {
@@ -60,11 +64,11 @@ function controlButton(
 }
 
 function inputsToggle(inputs: { current: InputDisplay | undefined }, view: { showInputs: boolean }): HTMLButtonElement {
-  const toggle = el('button', 'menuButton', 'Inputs: on');
+  const toggle = menuButton('Inputs: on');
   toggle.type = 'button';
   toggle.id = 'replayInputs';
   toggle.setAttribute('aria-pressed', 'true');
-  toggle.setAttribute('aria-controls', 'inputDisplay');
+  toggle.setAttribute('aria-controls', INPUT_DISPLAY_ID);
   toggle.addEventListener('click', () => {
     view.showInputs = !view.showInputs;
     toggle.setAttribute('aria-pressed', String(view.showInputs));
@@ -78,7 +82,7 @@ function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (
   const recent = el('span');
   recent.append('Recent: ');
   entries.forEach((entry, i) => {
-    const b = el('button', 'menuButton', `#${String(i + 1)} (${String(entry.replay.header.tickCount)} ticks)`);
+    const b = menuButton(`#${String(i + 1)} (${String(entry.replay.header.tickCount)} ticks)`);
     b.type = 'button';
     b.addEventListener('click', () => {
       open(entry.replay);
@@ -98,6 +102,9 @@ interface BarParts {
   readonly progress: HTMLElement;
 }
 
+export const REPLAY_STATUS_ID = 'replayStatus';
+export const REPLAY_PROMPT = 'Choose a .replay.json file.';
+
 function buildBar(
   controls: { current: PlaybackControls | undefined },
   inputs: { current: InputDisplay | undefined },
@@ -111,9 +118,9 @@ function buildBar(
   input.accept = 'application/json,.json';
   input.setAttribute('aria-label', 'Replay file');
   const status = el('span');
-  status.id = 'replayStatus';
+  status.id = REPLAY_STATUS_ID;
   status.setAttribute('role', 'status');
-  status.textContent = 'Choose a .replay.json file.';
+  status.textContent = REPLAY_PROMPT;
   // Visible progress (tick counter) is not a live region: it updates every frame.
   const progress = el('span');
   progress.id = 'replayProgress';
@@ -153,13 +160,13 @@ function buildShare(): ShareParts {
   paste.rows = 2;
   paste.setAttribute('aria-label', 'Replay text');
   paste.placeholder = 'Paste replay text here';
-  const loadBtn = el('button', 'menuButton', 'Load pasted text');
+  const loadBtn = menuButton('Load pasted text');
   loadBtn.id = 'replayLoadText';
   loadBtn.type = 'button';
-  const copyBtn = el('button', 'menuButton', 'Copy replay text');
+  const copyBtn = menuButton('Copy replay text');
   copyBtn.id = 'replayCopyText';
   copyBtn.type = 'button';
-  const linkBtn = el('button', 'menuButton', 'Copy replay link');
+  const linkBtn = menuButton('Copy replay link');
   linkBtn.id = 'replayCopyLink';
   linkBtn.type = 'button';
   share.append(paste, loadBtn, copyBtn, linkBtn);
@@ -251,109 +258,134 @@ function wireCopyText(
 }
 
 
+interface ViewerCtx {
+  readonly deps: ViewerDeps;
+  readonly root: HTMLElement;
+  readonly status: HTMLElement;
+  readonly progress: HTMLElement;
+  readonly controls: { current: PlaybackControls | undefined };
+  readonly inputs: { current: InputDisplay | undefined };
+  readonly view: { showInputs: boolean };
+  readonly current: { replay: ReplayFile | undefined };
+  readonly life: { disposed: boolean; generation: number };
+  readonly session: { game: GameHandle | undefined; host: HTMLElement | undefined };
+}
+
+/** Lazily creates the input display (its own chunk); false when the screen was disposed meanwhile. */
+async function ensureInputDisplay(ctx: ViewerCtx): Promise<boolean> {
+  if (ctx.inputs.current) return true;
+  const { createInputDisplay } = await import('./input-display');
+  if (ctx.life.disposed) return false;
+  ctx.inputs.current ??= createInputDisplay();
+  ctx.inputs.current.setVisible(ctx.view.showInputs);
+  ctx.root.prepend(ctx.inputs.current.root);
+  return true;
+}
+
+function playbackOptions(ctx: ViewerCtx, replay: ReplayFile): { replay: ReplayFile; onStatus: (s: PlaybackStatus) => void; attach: (c: PlaybackControls) => void } {
+  const { status, progress, inputs, controls } = ctx;
+  return {
+    replay,
+    onStatus: (s) => {
+      progress.textContent = describeStatus(s);
+      inputs.current?.update(s.tick);
+      const text = describeAnnouncement(s);
+      if (status.textContent !== text) status.textContent = text;
+      status.dataset['state'] = s.state;
+    },
+    attach: (c) => {
+      controls.current = c;
+    },
+  };
+}
+
+async function openReplay(ctx: ViewerCtx, candidate: ReplayFile): Promise<void> {
+  const { root, status, life, session, deps } = ctx;
+  const { validateReplay, setupFromHeader } = await import('@core/lazy-index');
+  const checked = validateReplay(candidate);
+  if (!checked.ok) {
+    status.textContent = checked.message;
+    return;
+  }
+  const replay = checked.value;
+  ctx.current.replay = replay;
+  if (!(await ensureInputDisplay(ctx))) return;
+  ctx.inputs.current?.setInputs(Array.isArray(replay.inputs) ? replay.inputs : undefined);
+  const mine = ++life.generation;
+  const stale = (): boolean => life.disposed || mine !== life.generation;
+  ctx.controls.current = undefined;
+  destroyGame(session.game, session.host);
+  session.game = undefined;
+  session.host = undefined;
+  await teardown.settled;
+  if (stale()) return;
+  if (replay.header.simVersion !== SIM_VERSION) {
+    status.textContent = `Replay is for simVersion ${String(replay.header.simVersion)}; this build is ${String(SIM_VERSION)}.`;
+    return;
+  }
+  if (!detectWebgl(deps.forceNoWebgl)) {
+    showWebglError(root);
+    return;
+  }
+  const { createGame } = await import('../boot/phaser-config');
+  if (stale()) return;
+  const mountPoint = el('div');
+  mountPoint.id = 'game';
+  root.prepend(mountPoint);
+  session.host = mountPoint;
+  session.game = createGame(mountPoint, { setup: setupFromHeader(replay.header), playback: playbackOptions(ctx, replay) });
+}
+
+function openInitial(ctx: ViewerCtx, open: Open): void {
+  const first = ctx.deps.initial?.();
+  if (first) {
+    void open(first);
+    return;
+  }
+  const linked = readShareLink(ctx.deps.hash?.() ?? location.hash);
+  if (linked && !linked.ok) ctx.status.textContent = linked.message;
+  else if (linked) loadJson(linked.json, ctx.status, open);
+}
+
 /** Loads a replay file (or a recent playtest) and plays it in the Arena, verifying the recorded hashes. */
 export function replayViewerScreen(deps: ViewerDeps): Screen {
   let node: HTMLElement | undefined;
-  let game: GameHandle | undefined;
-  let host: HTMLElement | undefined;
   const life = { disposed: false, generation: 0 };
+  const session: ViewerCtx['session'] = { game: undefined, host: undefined };
 
   return {
     mount: (container) => {
       const root = el('div');
       node = root;
       root.id = 'replayViewer';
-      const controls: { current: PlaybackControls | undefined } = { current: undefined };
-      const inputs: { current: InputDisplay | undefined } = { current: undefined };
+      const controls: ViewerCtx['controls'] = { current: undefined };
+      const inputs: ViewerCtx['inputs'] = { current: undefined };
       const view = { showInputs: true };
       const { bar, input, status, progress } = buildBar(controls, inputs, view);
       root.append(bar);
       container.append(root);
-      const current: { replay: ReplayFile | undefined } = { replay: undefined };
+      const current: ViewerCtx['current'] = { replay: undefined };
       const shareParts = buildShare();
       bar.after(shareParts.share);
-
-
-      const open = async (candidate: ReplayFile): Promise<void> => {
-        const { validateReplay, setupFromHeader } = await import('@core/lazy-index');
-        const checked = validateReplay(candidate);
-        if (!checked.ok) {
-          status.textContent = checked.message;
-          return;
-        }
-        const replay = checked.value;
-        current.replay = replay;
-        if (!inputs.current) {
-          const { createInputDisplay } = await import('./input-display');
-          if (life.disposed) return;
-          inputs.current ??= createInputDisplay();
-          inputs.current.setVisible(view.showInputs);
-          root.prepend(inputs.current.root);
-        }
-        inputs.current.setInputs(Array.isArray(replay.inputs) ? replay.inputs : undefined);
-        const mine = ++life.generation;
-        const stale = (): boolean => life.disposed || mine !== life.generation;
-        controls.current = undefined;
-        destroyGame(game, host);
-        game = undefined;
-        host = undefined;
-        await teardown.settled;
-        if (stale()) return;
-        if (replay.header.simVersion !== SIM_VERSION) {
-          status.textContent = `Replay is for simVersion ${String(replay.header.simVersion)}; this build is ${String(SIM_VERSION)}.`;
-          return;
-        }
-        if (!detectWebgl(deps.forceNoWebgl, () => document.createElement('canvas'))) {
-          showWebglError(root);
-          return;
-        }
-        const { createGame } = await import('../boot/phaser-config');
-        if (stale()) return;
-        const mountPoint = el('div');
-        mountPoint.id = 'game';
-        root.prepend(mountPoint);
-        host = mountPoint;
-        game = createGame(mountPoint, {
-          setup: setupFromHeader(replay.header),
-          playback: {
-            replay,
-            onStatus: (s) => {
-              progress.textContent = describeStatus(s);
-              inputs.current?.update(s.tick);
-              const text = describeAnnouncement(s);
-              if (status.textContent !== text) status.textContent = text;
-              status.dataset['state'] = s.state;
-            },
-            attach: (c) => {
-              controls.current = c;
-            },
-          },
-        });
-      };
+      const ctx: ViewerCtx = { deps, root, status, progress, controls, inputs, view, current, life, session };
+      const open: Open = (candidate) => openReplay(ctx, candidate);
 
       wireFileInput(input, status, open);
       wireLoadText(shareParts, status, open);
       wireCopyText(shareParts, status, current);
-
-      const first = deps.initial?.();
-      if (first) void open(first);
-      else {
-        const linked = readShareLink(deps.hash?.() ?? location.hash);
-        if (linked && !linked.ok) status.textContent = linked.message;
-        else if (linked) loadJson(linked.json, status, open);
-      }
+      openInitial(ctx, open);
 
       void deps.replays?.list().then((entries) => {
         if (life.disposed || entries.length === 0) return;
         bar.append(recentList(entries, (r) => { void open(r); }));
-      });
+      }, () => undefined);
     },
     unmount: () => {
       life.disposed = true;
       // Phaser removes the canvas itself on destroy, so the DOM stays until then.
-      destroyGame(game, node);
-      game = undefined;
-      host = undefined;
+      destroyGame(session.game, node);
+      session.game = undefined;
+      session.host = undefined;
       node = undefined;
     },
   };

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { memoryStore } from './memory-store-kit';
 import { DEFAULT_VOLUMES, VOLUME_KEY, readVolumes, writeVolume } from './volume-setting';
 
 const store = (initial?: string) => {
-  const m = new Map<string, string>(initial === undefined ? [] : [[VOLUME_KEY, initial]]);
-  return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  const s = memoryStore();
+  if (initial !== undefined) s.data.set(VOLUME_KEY, initial);
+  return s;
 };
 
 describe('volume setting', () => {
@@ -21,6 +23,15 @@ describe('volume setting', () => {
     expect(readVolumes(s)).toEqual({ music: 0.4, sfx: 1 });
     writeVolume('sfx', -2, s);
     expect(readVolumes(s)).toEqual({ music: 0.4, sfx: 0 });
+  });
+
+  it.each([NaN, Infinity, -Infinity])('rejects %s to full volume, never storing or returning it', (bad) => {
+    const s = store();
+    writeVolume('music', 0.4, s);
+    const out = writeVolume('music', bad, s);
+    expect(out).toEqual({ music: 1, sfx: 1 });
+    expect(readVolumes(s)).toEqual({ music: 1, sfx: 1 });
+    expect(s.data.get(VOLUME_KEY)).toBe('{"music":1,"sfx":1}');
   });
 
   it('survives a storage that throws', () => {

@@ -52,6 +52,12 @@ export const TRAP_SPIKE_DAMAGE = 18;
  * element chart, weather and combo scale (Sindarosa's and Rokcore's damagePm of 650/690 left their traps at 13 to 14 per hit).
  */
 export const TRAP_HIT_FLOOR = 20;
+/**
+ * SIM_VERSION 128: a Fire Bomb or Spike hit takes at most this much of the owner race's damagePm (`min(damagePm, TRAP_PM_CAP)`).
+ * Umbrel's 2032 made its Spike 39.4 HP a hit, 13.2 to 15.1% of its damage (next trap owner 5.7 to 8.1%); 1540 is just above
+ * Kindrel's 1537, so only Umbrel is capped (a fire or earth hero's damagePm above it is a test failure).
+ */
+export const TRAP_PM_CAP = 1540;
 export const TRAP_SPIKE_STUN_TICKS = 36;
 /** WP 39e: 600 -> 500 (half speed) and a 40 -> 60 tick linger. */
 export const TRAP_PUDDLE_SLOW_PM = 500;
@@ -102,6 +108,16 @@ export const ELEMENTAL_TICKS = 250;
 export const ELEMENTAL_COOLDOWN_TICKS: readonly number[] = [0, 1750, 1250, 1750, 1750, 0];
 /** The common Cleanse slot (ideas/in-progress/elemental-cleanse.md): every hero, cooldown 10 s in game ticks. */
 export const CLEANSE_COOLDOWN_TICKS = 500;
+/** Support cast (partner Cleanse, support slice D): the caster is not `isFree` for this many ticks and so open to hits. */
+export const SUPPORT_CAST_TICKS = 20;
+/**
+ * Bench heal (support slice B, estimates): the active hero heals its living bench partner by SUPPORT_HEAL_PM per mille of the
+ * partner's max HP (halved while the partner is above SUPPORT_HEAL_HALVE_ABOVE_PM of max HP), never above its `restCap`, on the
+ * team's shared support pool for SUPPORT_HEAL_COOLDOWN_TICKS (8 s).
+ */
+export const SUPPORT_HEAL_PM = 250;
+export const SUPPORT_HEAL_HALVE_ABOVE_PM = 700;
+export const SUPPORT_HEAL_COOLDOWN_TICKS = 400;
 export const ELEMENTAL_DAMAGE_PM = 1250;
 export const ELEMENTAL_ARMOR_PM = 800;
 export const ELEMENTAL_SPEED_PM = 1300;

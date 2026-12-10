@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CARD_WAIT_CAP_POLLS, CARD_WAIT_KEYS, IDLE_POLL_MS, anySnag, arenaBusy, bannerUp, whenIdle } from './first-run-hint';
+import { CARD_WAIT_CAP_POLLS, CARD_WAIT_KEYS, IDLE_POLL_MS, anySnag, arenaBusy, arenaCreatePending, bannerUp, whenIdle } from './first-run-hint';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -12,6 +12,12 @@ describe('first-run-hint pure helpers', () => {
   it('anySnag is false for an empty list and for an unknown hero', () => {
     expect(anySnag([])).toBe(false);
     expect(anySnag(['not-a-hero'])).toBe(false);
+  });
+
+  it('arenaCreatePending is true before CREATING (0-3) and false from CREATING (4) and RUNNING (5)', () => {
+    for (const s of [0, 1, 2, 3]) expect(arenaCreatePending(s)).toBe(true);
+    expect(arenaCreatePending(4)).toBe(false);
+    expect(arenaCreatePending(5)).toBe(false);
   });
 
   it('arenaBusy and bannerUp read the registry flags', () => {

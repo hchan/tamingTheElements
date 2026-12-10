@@ -2,14 +2,14 @@
 // @vitest-environment-options { "settings": { "handleDisabledFileLoadingAsSuccess": true } }
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mainMenuScreen } from '@ui/screens/main-menu';
-import { createPauseDialog } from '../a11y/pause-dialog';
+import { createPauseDialog, PAUSE_OVERLAY_ID } from '../a11y/pause-dialog';
 import { fakeGame, flush, launchOf as launchOfKit, started as startedKit, createRigs, WIN } from './flow-kit';
 
 const m = vi.hoisted(() => ({
   webgl: true,
   createGame: vi.fn(),
   persistence: vi.fn(),
-  download: vi.fn(),
+  download: vi.fn((): Promise<void> => Promise.resolve()),
 }));
 
 vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => m.webgl }));
@@ -86,7 +86,7 @@ describe('banned player-facing words on rendered screens', () => {
 
   it('pause menu', () => {
     const dialog = createPauseDialog({ onResume: vi.fn(), onPause: vi.fn(), onRestart: vi.fn(), onTester: vi.fn() });
-    const overlay = document.getElementById('pauseOverlay');
+    const overlay = document.getElementById(PAUSE_OVERLAY_ID);
     if (!overlay) throw new Error('pause overlay missing');
     expectClean('pause menu', overlay);
     dialog.destroy();

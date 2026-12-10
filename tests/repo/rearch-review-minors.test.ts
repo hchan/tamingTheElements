@@ -6,8 +6,9 @@ import { MAX_RUN_MS } from '../../tools/ci/nightly-fix-logic';
 import { reasonLines } from '../../tools/ci/nightly-push-dry';
 import { pushThroughPusher, type PushDeps, type PushStatus } from '../../tools/ci/nightly-push';
 import { PUSH_LEASE, PUSH_LEASE_HEARTBEAT_MS, PUSH_LEASE_TTL_MS, pushLeaseDirFor, pushToMain, pushToMainSync, steppedClock, type PusherDeps } from '../../tools/ci/pusher';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const ok = { code: 0, stdout: '', stderr: '' };
 const scratch = (): string => {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });

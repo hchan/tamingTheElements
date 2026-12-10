@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Read as text (like the other repo tests): the UI modules need the DOM lib, which the node project does not have.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const read = (f: string): string => readFileSync(resolve(root, f), 'utf8');
 const FORBIDDEN = /classic|arcade|ruleset|capture/i;
 

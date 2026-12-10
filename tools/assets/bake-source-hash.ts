@@ -8,9 +8,15 @@ import { fileURLToPath } from 'node:url';
 import { BAKE_VERSION } from './bake-rig-types';
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const PIN_PATH = join(here, 'bake-source.pin.json');
-/** Modules whose code decides baked pixels: the bake-rig*.ts family plus the PNG codec and sheet spec. */
-const EXTRA = ['png-lite.ts', 'sheet-spec.ts'];
+const PIN_PATH = join(here, 'bake-source.pin.json');
+/** Modules whose code decides baked pixels: the bake-rig*.ts family plus the PNG codec, sheet spec (re-export and real), pack-sheets and repo-root. */
+const EXTRA = [
+  'png-lite.ts',
+  'sheet-spec.ts',
+  'pack-sheets.ts',
+  '../repo-root.ts',
+  '../../src/game/assets/sheet-spec.ts', // the real values; tools/assets/sheet-spec.ts only re-exports it
+];
 
 export function bakerSourceFiles(): string[] {
   const own = readdirSync(here).filter((f) => /^bake-rig.*\.ts$/.test(f));

@@ -28,6 +28,6 @@ export function lockDead(f: LockFacts): boolean {
   if (f.pid !== undefined && !(f.isAlive ?? pidAlive)(f.pid)) return true;
   if (f.nowMs - f.startedMs >= LOCK_STALE_MS) return true;
   const stop = deadlineFor(new Date(f.startedMs), f.localOffsetMin ?? 0).getTime();
-  // A run begun at or after 22:00 has no hard stop (deadlineFor returns its start): only the pid and the 12 h limit apply.
-  return stop > f.startedMs && f.nowMs >= stop + LOCK_DEAD_MARGIN_MS;
+  // A run begun at or after 22:00 stops at 07:00 the next morning (deadlineFor), like a night run.
+  return f.nowMs >= stop + LOCK_DEAD_MARGIN_MS;
 }
