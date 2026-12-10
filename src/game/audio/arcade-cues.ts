@@ -251,14 +251,22 @@ export const SUPER_JUMP_GAIN = 1.3;
 /** Whether fighter `id`'s dash is a super jump (the view's `RenderArcade.superJump`). */
 export type IsSuperJump = (id: number) => boolean;
 
+/** A roll (`dashed` while `RenderArcade.roll`, only with ROLL_ENABLED) plays the dash whoosh a little lower and louder than a plain dash, but above the super jump's leap. */
+export const ROLL_PITCH = 0.85;
+export const ROLL_GAIN = 1.15;
+/** Whether fighter `id`'s dash is a roll (the view's `RenderArcade.roll`, gated by ROLL_ENABLED where it is wired). */
+export type IsRolling = (id: number) => boolean;
+
 export type PlayCue = (name: CueName, pitch: number, gain: number) => void;
 
 /** Calls `play` for each cue of event `e` (none for a silent or Classic event); `sudden` says a round starting is the sudden-death one. */
-export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false): void {
+export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false, rolling: IsRolling = () => false): void {
   if (e.kind === ROUND_STARTED && sudden()) {
     play('sudden', 1, 1);
   } else if (e.kind === DASHED && jumping(e.sourceId)) {
     play('dash', SUPER_JUMP_PITCH, SUPER_JUMP_GAIN);
+  } else if (e.kind === DASHED && rolling(e.sourceId)) {
+    play('dash', ROLL_PITCH, ROLL_GAIN);
   } else if (e.kind === HIT) {
     const s = Math.min(3, Math.max(0, e['strength'] ?? 0));
     play(s === 3 ? 'impact' : 'thump', PITCH_VARY[(e.tick + e.seq) % PITCH_VARY.length] ?? 1, THUMP_GAIN[s] ?? 1);
