@@ -39,8 +39,10 @@ describe('sim flags', () => {
       'withOverTime',
       'withSummons',
       'withWeather',
+      'xTrainingHitStun',
     ]);
-    expect(FLAG_NAMES.at(-1)).toBe('withWeather');
+    expect(FLAG_NAMES.at(-1)).toBe('xTrainingHitStun');
+    expect(flagBit('xTrainingHitStun')).toBe(2048);
     expect(flagBit('withOverTime')).toBe(256);
     expect(flagBit('withSummons')).toBe(512);
     expect(flagBit('withWeather')).toBe(1024);

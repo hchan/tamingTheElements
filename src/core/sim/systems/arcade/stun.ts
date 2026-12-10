@@ -5,11 +5,12 @@ import {
 } from '../../../data/arcade';
 import { SHORT_SUPER_STUN_ENABLED, SHORT_SUPER_STUN_PM, SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
 import { SIZE_ONE, sizeOfDef, sizeRootPm } from '../../../data/size';
+import { flagBit } from '../../../flags';
 import { inFight, isArcade, now } from '../../clock';
 import { Cmd } from '../../commands';
 import { SimEventKind, type EventSink } from '../../events';
 import {
-  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag, MAX_ENTITIES, type SimState,
+  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag, MAX_ENTITIES, World as W, type SimState,
 } from '../../state';
 import type { SimWorld } from '../../world';
 import { ccHeld } from './cc-state';
@@ -18,6 +19,16 @@ import { endCharge } from './charge-move';
 /** True while an Arcade hit-stun holds `id` (`stunUntil` is in game ticks). Never true in Classic. */
 export function isStunned(s: SimState, id: number): boolean {
   return isArcade(s) && (s.arcade[id * ARCADE_E + ArcadeE.stunUntil] ?? 0) > now(s);
+}
+
+const TRAINING_HIT_STUN_BIT = flagBit('xTrainingHitStun');
+
+/**
+ * True when a plain hit on `id` skips the stun-immune window: flag xTrainingHitStun on (training only, default off) and `id` is on
+ * team 1, the practice dummy. Reads the hashed world flag bit, so it is false in every normal match.
+ */
+export function forcedHitStun(s: SimState, id: number): boolean {
+  return ((s.world[W.flags] ?? 0) & TRAINING_HIT_STUN_BIT) !== 0 && s.team[id] === 1;
 }
 
 /**

@@ -20,6 +20,8 @@ export interface TrainingLaunchOptions extends Pick<ArcadeLaunchOptions, 'onView
   /** Read every tick: true keeps team 0's hyper meter full (the panel's Infinite meter). */
   readonly infiniteMeter?: () => boolean;
   readonly onScene?: NonNullable<ArenaLaunch['arcadeView']>;
+  /** Sets the sim flag xTrainingHitStun: a plain hit always stuns the dummy (combo drills). Default off. */
+  readonly forceHitStun?: boolean;
 }
 
 /** The Versus launch with the foe swapped for a TrainingDummy; nothing is recorded and no store is reachable. */
@@ -38,7 +40,8 @@ export function trainingLaunch(pick: ArcadePick, seed: number, o: TrainingLaunch
     o.onScene?.(arena, v, alpha);
   };
   const tickCheats = o.infiniteMeter ? () => ({ godMode: false, instantSwap: false, arcadeMeter: o.infiniteMeter?.() === true }) : undefined;
-  return { ...base, arcadeView, enemy: dummy, ...(tickCheats ? { tickCheats } : {}) };
+  const setup = o.forceHitStun === true ? { ...base.setup, flags: { ...base.setup.flags, xTrainingHitStun: true } } : base.setup;
+  return { ...base, setup, arcadeView, enemy: dummy, ...(tickCheats ? { tickCheats } : {}) };
 }
 
 export interface TrainingSession {
@@ -52,6 +55,8 @@ export interface TrainingSession {
   setGhost(make: (() => Agent) | undefined): void;
   /** The panel's Infinite meter: refilled every tick of the live match and kept for every restart. */
   setInfiniteMeter(on: boolean): void;
+  /** A drill's forced hit-stun (sim flag xTrainingHitStun): a flag is fixed at match start, so a change restarts the match; no change does nothing. */
+  setForceHitStun(on: boolean): void;
   /** The panel's Reset: a fresh match, same seed and pick. A finished match restarts the same way (no results screen here). */
   reset(): void;
 }
@@ -68,8 +73,9 @@ export function trainingSession(
   let clip: readonly Command[] = [];
   let ghost: (() => Agent) | undefined;
   let infinite = false;
+  let hitStun = false;
   const launch = (): void => {
-    run(trainingLaunch(pick, seed, { mode, clip, ...(ghost ? { ghost: ghost() } : {}), onDummy: (d) => { dummy = d; }, infiniteMeter: () => infinite, ...(onScene ? { onScene } : {}), onResult: launch, onRestart: launch }));
+    run(trainingLaunch(pick, seed, { mode, clip, ...(ghost ? { ghost: ghost() } : {}), onDummy: (d) => { dummy = d; }, infiniteMeter: () => infinite, ...(hitStun ? { forceHitStun: true } : {}), ...(onScene ? { onScene } : {}), onResult: launch, onRestart: launch }));
   };
   return {
     start: launch,
@@ -79,6 +85,11 @@ export function trainingSession(
     },
     setInfiniteMeter: (on) => {
       infinite = on;
+    },
+    setForceHitStun: (on) => {
+      if (on === hitStun) return;
+      hitStun = on;
+      launch();
     },
     setClip: (c) => {
       clip = c;

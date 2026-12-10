@@ -3,8 +3,8 @@ import type { DummyMode } from './training-dummy';
 import { plural } from '../platform/text';
 
 /**
- * Combo trainer drills (view side). A drill pins the practice foe to one reaction and sets a hit goal; the sim is untouched
- * because the dummy is an Agent (training-dummy.ts), so "forced guard or hit-stun reactions" are existing dummy modes.
+ * Combo trainer drills (view side). A drill pins the practice foe to one reaction and sets a hit goal; guard reactions are dummy
+ * modes (the dummy is an Agent, training-dummy.ts), and `forceHitStun` sets the sim flag xTrainingHitStun (default off elsewhere).
  */
 export interface Drill {
   readonly id: string;
@@ -13,11 +13,13 @@ export interface Drill {
   readonly dummy: DummyMode;
   /** Hits one combo must reach to clear the drill. */
   readonly goalHits: number;
+  /** True when the drill sets the sim's forced hit-stun on the dummy (flag xTrainingHitStun), so it cannot slip out of the combo. */
+  readonly forceHitStun?: boolean;
 }
 
 export const DRILLS: readonly Drill[] = [
   { id: 'standing3', label: 'Standing 3-hit', dummy: 'stand', goalHits: 3 },
-  { id: 'standing5', label: 'Standing 5-hit', dummy: 'stand', goalHits: 5 },
+  { id: 'standing5', label: 'Standing 5-hit', dummy: 'stand', goalHits: 5, forceHitStun: true },
   { id: 'guardBreak', label: 'Break the guard', dummy: 'guard', goalHits: 2 },
   { id: 'counterPunish', label: 'Punish the counter', dummy: 'counter', goalHits: 3 },
 ];
