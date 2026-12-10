@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { appendEvidence, type EvidenceRow } from '../../tools/ci/evidence';
 import { shadowEvidenceLine, type PusherDeps } from '../../tools/ci/pusher';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const TREE = 'b'.repeat(40);
 const scratch = (): string => {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
@@ -87,7 +88,7 @@ describe('shadowEvidenceLine', () => {
       line({ rows: [row('gate-commit'), row('e2e-full')] }).out,
     ];
     for (const o of outs) {
-      expect(o).toBeDefined();
+      expect(o).toMatch(/^evidence \(shadow\): \S/);
       expect(o).not.toMatch(/https?:|:\/\/|@|\.(com|org|net|local)\b/i);
     }
   });

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-27
+priority: medium
 ---
 
 # K1a and K1b held

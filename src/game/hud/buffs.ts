@@ -1,3 +1,4 @@
+import { clamp01 } from '../views/pose-math';
 import type { RenderView } from '@core/index';
 import { StatusId } from '@core/index';
 import { HUD_HEIGHT, mainBar } from './bars';
@@ -43,7 +44,7 @@ export function isHostile(statusId: number): boolean {
 export function elapsedFraction(tick: number, startTick: number, expireTick: number): number {
   const duration = expireTick - startTick;
   if (duration <= 0) return 1;
-  return Math.min(1, Math.max(0, (tick - startTick) / duration));
+  return clamp01((tick - startTick) / duration);
 }
 
 /** Buff slots left to right below the health bar, one per active status. */

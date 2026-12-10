@@ -42,3 +42,6 @@ plates, art-director approved 2026-11-26; approval JSONs verbatim and sources un
 tools/assets/integrate-roster24-fx-art.ts, pinned by tests/repo/{quarrak,glimmaw,durrok}-fx-art.test.ts). No third-party art, no attribution required.
 Abyssor cast sprite abyssalPull (public/assets/img/fx/, the one file of the abyssal-pull ability) was replaced 2026-11-26 by the 80 px output of a project-own AI plate, art-director approved 2026-11-26
 (tools/assets/fx-gen/provenance/abyssor-fx/approval-fx6.json, sha256 pin in tools/assets/integrate-roster24-fx-art.ts, pinned by tests/repo/abyssor-fx-art.test.ts). No third-party art, no attribution required.
+Morblass cast sprite icicles and the water sprite (public/assets/img/fx/icicles.png 80x42, water.png 80x80) were replaced 2026-12-09 by luminance-keyed, downscaled project-own AI plates, art-director approved
+(tools/assets/fx-gen/provenance/icicles-water-fx/, crop and key settings in its approval.json). Reproduce: pnpm exec tsx tools/assets/key-fx-plate.ts <plate.png> <out.png> <w> <h> --crop ... --erode 1
+(pinned by tests/repo/icicles-water-fx-art.test.ts). No third-party art, no attribution required.

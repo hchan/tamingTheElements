@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-17
+priority: medium
 ---
 # Void boss retune
 

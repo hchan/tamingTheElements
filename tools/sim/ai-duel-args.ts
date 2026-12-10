@@ -1,3 +1,4 @@
+// CLI argument parsing and validation for the ai:duel tool (tools/sim/ai-duel.ts).
 import { parseArgs } from 'node:util';
 
 export interface DuelArgs { aiLevel: number; seeds: number; teamSize: 1 | 2; json: boolean }

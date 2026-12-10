@@ -29,16 +29,16 @@ const TEAM_LIFE: Record<string, readonly [team3: number, team2: number]> = {
   umbrel: [5475, 7117],
 };
 
-/** 1v1 life `hpPm` of all 24 heroes as of SIM_VERSION 120 (16 rows changed from v119; morblass reverted to its v119 life 3600; the rest are unchanged). */
-const HP_PM_V120: Record<string, number> = {
-  curomo: 6233, cyclonius: 4896, echo: 8269, fiara: 4235, ishimi: 5668, lavax: 3680, morblass: 3600, pax: 5380,
-  rokcore: 1787, sindarosa: 2708, treenoc: 6282, wispera: 8028, kindrel: 7487, nykra: 6250, quarrak: 3796,
-  hyalia: 6969, brazgor: 5942, glimmaw: 7200, durrok: 5532, zephra: 6100, ouroth: 7312, abyssor: 5707,
-  vortigal: 6598, umbrel: 8296,
+/** 1v1 life `hpPm` of all 24 heroes as of SIM_VERSION 127 (12 rows changed from v120: nykra, durrok, curomo, treenoc, kindrel, abyssor, wispera, vortigal, ouroth, pax, brazgor, glimmaw). */
+const HP_PM_V127: Record<string, number> = {
+  curomo: 7172, cyclonius: 4896, echo: 8269, fiara: 4235, ishimi: 5668, lavax: 3680, morblass: 3600, pax: 4953,
+  rokcore: 1787, sindarosa: 2708, treenoc: 6789, wispera: 8347, kindrel: 8011, nykra: 7502, quarrak: 3796,
+  hyalia: 6969, brazgor: 5348, glimmaw: 6335, durrok: 6528, zephra: 6100, ouroth: 7600, abyssor: 6109,
+  vortigal: 6860, umbrel: 8296,
 };
 
-describe('arcade 1v1 life (SIM_VERSION 120)', () => {
-  for (const [slug, hp] of Object.entries(HP_PM_V120)) {
+describe('arcade 1v1 life (SIM_VERSION 127)', () => {
+  for (const [slug, hp] of Object.entries(HP_PM_V127)) {
     it(`${slug}: hpPm ${String(hp)}`, () => {
       expect((ARCADE_RACE_NUMBERS[slug] ?? [0])[0]).toBe(hp);
       expect(arcadeLifePm(hp, 1, slug)).toBe(hp);

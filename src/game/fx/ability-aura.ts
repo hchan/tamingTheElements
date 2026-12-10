@@ -1,4 +1,5 @@
 import { StatusId } from '@core/index';
+import { clamp01 } from '../views/pose-math';
 
 /**
  * Buff auras and the heal pop (ideas/done/ability-graphics-audit-defects): Rock Armour, Adrenaline and Fire Dance had no
@@ -72,7 +73,7 @@ export function auraPolys(a: AuraKind, b: AuraBox, age: number, reduced: boolean
 export const POP_TICKS = 60;
 /** Pop height gained and alpha left after `age` view ticks (reduced motion: no rise, still fades out). */
 export function popLook(age: number, reduced: boolean): { dy: number; alpha: number } {
-  const k = Math.min(1, Math.max(0, age / POP_TICKS));
+  const k = clamp01(age / POP_TICKS);
   return { dy: reduced ? 0 : -34 * k, alpha: k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4 };
 }
 
@@ -211,9 +212,9 @@ export function rockDebris(x: number, y: number, dir: number, tick: number, seed
 
 /** Lure Orb pulse: concentric rings contracting toward the orb (procedural). */
 export const LURE_SPRITE = 'lureOrb';
-export const LURE_PERIOD = 16;
+const LURE_PERIOD = 16;
 export const LURE_RING_COUNT = 3;
-export const LURE_COLORS: readonly [number, number] = [0x5f9a92, 0xb8924a];
+const LURE_COLORS: readonly [number, number] = [0x5f9a92, 0xb8924a];
 export const LURE_OUTLINE_COLOR = 0x10100c;
 
 export interface LureRing {

@@ -63,4 +63,24 @@ describe('e2e hold front', () => {
     await expect(get(f.port)).rejects.toThrow();
     expect(f.held()).toBe(0);
   });
+
+  it('releases a held connection when the client gives up, and stops retrying the upstream', async () => {
+    const up = await freePort();
+    const f = await front(up, 5000);
+    const sock = net.connect({ host: '127.0.0.1', port: f.port });
+    sock.on('error', () => undefined);
+    await new Promise<void>((r) => sock.once('connect', () => { r(); }));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(f.held()).toBe(1);
+    sock.destroy();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(f.held()).toBe(0);
+    // an upstream that appears later must not receive a connection from the abandoned client
+    let hits = 0;
+    const probe = net.createServer((c) => { hits++; c.destroy(); });
+    closers.push(() => new Promise<void>((r) => { probe.close(() => { r(); }); }));
+    await new Promise<void>((r) => probe.listen(up, '127.0.0.1', () => { r(); }));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(hits).toBe(0);
+  });
 });

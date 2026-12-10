@@ -147,10 +147,6 @@
   line-height: 1.1;
   font-size: 0.85em;
 }
-.heroTile.heroPicked {
-  background: #2a2819;
-}
-.heroTile.heroCursor,
 .heroTile:focus-visible {
   border-color: #d9c27a;
   box-shadow: 0 0 0 2px #d9c27a;

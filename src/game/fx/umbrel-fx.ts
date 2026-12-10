@@ -1,4 +1,5 @@
 import { hash01 } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * Umbrel cast FX (roster24, earth fungus), view only. Spore Burst (def `spore-burst`, range, 5 px/tick, a 40 px box) draws a
@@ -42,7 +43,7 @@ export function sporeBurst(x: number, y: number, dir: number, age: number, reduc
   const half = SPORE_BOX / 2;
   const puffs: Puff[] = [];
   for (let i = 0; i < 6; i++) {
-    const ang = hash01(i, 101) * Math.PI * 2 + (reduced ? 0 : age * 0.08 * (i % 2 === 0 ? 1 : -1));
+    const ang = hash01(i, 101) * TAU + (reduced ? 0 : age * 0.08 * (i % 2 === 0 ? 1 : -1));
     const d = Math.sqrt(hash01(i, 102)) * (half - 10);
     puffs.push({ x: hx + Math.cos(ang) * d, y: y + Math.sin(ang) * d + wob * 2, r: 9 + hash01(i, 103) * 5, a: 0.75 });
   }

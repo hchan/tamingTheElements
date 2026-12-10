@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { clamp01 } from '../views/pose-math';
 
 /**
  * Water-hit frost burst (QA r23: Ice Shock read as a brown debris puff): eight long pale-blue crystal shards fly out from a white core
@@ -17,7 +18,7 @@ const ICE_DEEP = 0x4fa8e8;
 
 /** Shard progress 0..1 to its reach share: a fast ease-out so the crystals snap outward. Pure. */
 export function frostShardReach(age: number): number {
-  const t = Math.min(1, Math.max(0, age / FROST_SHARD_MS));
+  const t = clamp01(age / FROST_SHARD_MS);
   return 1 - (1 - t) * (1 - t);
 }
 

@@ -52,6 +52,12 @@ export const TRAP_SPIKE_DAMAGE = 18;
  * element chart, weather and combo scale (Sindarosa's and Rokcore's damagePm of 650/690 left their traps at 13 to 14 per hit).
  */
 export const TRAP_HIT_FLOOR = 20;
+/**
+ * SIM_VERSION 128: a Fire Bomb or Spike hit takes at most this much of the owner race's damagePm (`min(damagePm, TRAP_PM_CAP)`).
+ * Umbrel's 2032 made its Spike 39.4 HP a hit, 13.2 to 15.1% of its damage (next trap owner 5.7 to 8.1%); 1540 is just above
+ * Kindrel's 1537, so only Umbrel is capped (a fire or earth hero's damagePm above it is a test failure).
+ */
+export const TRAP_PM_CAP = 1540;
 export const TRAP_SPIKE_STUN_TICKS = 36;
 /** WP 39e: 600 -> 500 (half speed) and a 40 -> 60 tick linger. */
 export const TRAP_PUDDLE_SLOW_PM = 500;

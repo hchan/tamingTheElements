@@ -2,13 +2,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** The parsed value when it is a plain JSON object, else undefined. */
+const asObject = (v: unknown): Record<string, unknown> | undefined => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined);
+
 /** The sha the job recorded (status.json, else meta.json, in the fetched job dir), or undefined when none was recorded. */
 export function ranShaOf(dir: string): string | undefined {
   for (const f of ['status.json', 'meta.json']) {
     const p = join(dir, f);
     if (!existsSync(p)) continue;
     try {
-      const s = (JSON.parse(readFileSync(p, 'utf8')) as { sha?: unknown }).sha;
+      const s = asObject(JSON.parse(readFileSync(p, 'utf8')) as unknown)?.['sha'];
       if (typeof s === 'string' && /^[0-9a-f]{7,40}$/.test(s)) return s;
     } catch {
       /* unreadable file: try the next */
@@ -22,7 +25,9 @@ export function shaReasonOf(dir: string): string {
   const p = join(dir, 'status.json');
   if (!existsSync(p)) return 'no status.json was fetched from the job';
   try {
-    const r = (JSON.parse(readFileSync(p, 'utf8')) as { shaReason?: unknown }).shaReason;
+    const o = asObject(JSON.parse(readFileSync(p, 'utf8')) as unknown);
+    if (!o) return 'status.json is not a JSON object';
+    const r = o['shaReason'];
     if (typeof r === 'string' && r !== '') return r;
     return 'status.json carries no sha (job script older than the sha record)';
   } catch {

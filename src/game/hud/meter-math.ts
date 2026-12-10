@@ -26,7 +26,12 @@ export function meterBarsOf(value: number): number {
 export function meterLabel(value: number): string {
   const bars = meterBarsOf(value);
   if (bars >= METER_BARS) return `${String(bars)} MAX`;
-  return bars === 0 ? `${String(Math.floor((Math.max(0, value) * 100) / METER_BAR))}%` : String(bars);
+  return bars === 0 ? `${String(fillPercent(value, METER_BAR))}%` : String(bars);
+}
+
+/** Whole percent of `full` that `v` fills, clamped to 0..100 (rounded down). */
+export function fillPercent(v: number, full: number): number {
+  return Math.floor((Math.min(Math.max(v, 0), full) * 100) / full);
 }
 
 /** The text beside the meter: `SUPER <label>`, or `SUPER READY` once full (`READY` alone when tight). */
