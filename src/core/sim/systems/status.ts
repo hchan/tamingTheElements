@@ -32,6 +32,8 @@ export const StatusId = {
   bleed: 21,
   /** Static (air shock DoT, flag withOverTime plus STATIC_ENABLED, dark by default; over-time.ts). 23+ reserved. */
   static: 22,
+  /** Blinded (CC, flag withCrowdControl, dark: no hero applies it; systems/arcade/cc.ts). A single aimed shot flies CC_BLIND_DIR_OFFSET Dir8 steps off. */
+  blinded: 23,
 } as const;
 export type StatusIdValue = (typeof StatusId)[keyof typeof StatusId];
 
