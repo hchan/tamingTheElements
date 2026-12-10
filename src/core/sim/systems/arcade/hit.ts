@@ -21,6 +21,7 @@ import { blockHit, parry } from './guard';
 import { gemBubbleAbsorb, gemHitPm, gemTidalSlow } from './gem-effects';
 import { gemGustPull, gemSkinPm } from './gem-earth-air';
 import { elementalDamagePm } from './elemental-buff';
+import { breakRootOnHit } from './snag';
 import { applyStun, chargeTick, isGuarding, stunImmune } from './stun';
 import { capDamage, terrainDamagePm } from './terrain';
 import { weatherDamage } from './weather';
@@ -45,6 +46,9 @@ export const CHARGE_DEF = 0x101;
 /** Def ids of the Fire Bomb blast and the Spike (arcade/trap.ts, WP 39): medium strength; the Spike stuns longer. */
 export const TRAP_BOMB_DEF = 0x102;
 export const TRAP_SPIKE_DEF = 0x103;
+
+/** Def index of the Snag throw (entangling-vines): its own hit never breaks the root it just set (parked lever 6). */
+const SNAG_DEF = ALL_ABILITIES.findIndex((d) => d.id === 'entangling-vines');
 
 const FREEZE_UNTIL = ARCADE_WORLD_BASE + ArcadeW.freezeUntil;
 const FREEZE_KIND = ARCADE_WORLD_BASE + ArcadeW.freezeKind;
@@ -180,6 +184,7 @@ export function applyArcadeHit(
   const dealt = damageDealt(before, amount);
   const stun = defIdx === CHARGE_DEF ? CHARGE_STUN_TICKS
     : defIdx === TRAP_SPIKE_DEF ? TRAP_SPIKE_STUN_TICKS : (HIT_STUN[defIdx] ?? HIT_STUN_TICKS[strength]);
+  if (!guard && defIdx !== SNAG_DEF) breakRootOnHit(s, sink, source, victim);
   if (guard) blockHit(world, sink, source, victim, dealt);
   else if (!armoured && rid?.replaceStun !== true && (sup || !stunImmune(s, victim))) applyStun(world, sink, source, victim, counter ? Math.max(stun, HIT_STUN_TICKS[Math.min(strength + 1, 3)] ?? stun) : stun, sup);
   meterOnHit(s, sink, source, team, victim, dealt);
