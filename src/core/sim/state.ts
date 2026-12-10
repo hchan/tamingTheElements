@@ -63,14 +63,15 @@ export const countIdx = (id: number, slot: number): number => id * ABIL_STRIDE +
  * `elemReadyAt` is the game tick of the character's next elemental ability and `elemUntil` the end of its timed buff (0 =
  * none; Ember, Gale or Stoneskin by the caster's element, systems/arcade/elemental.ts). `runUntil` is the game tick a Run
  * (Run Away / Run Towards, FUN-DESIGN 2.29) ends (0 = not running) and `runReadyAt` the first tick of the next one.
+ * `supportCastUntil` is the game tick the caster's support cast (partner Cleanse) ends; until then it is not `isFree`.
  */
 export const ArcadeE = {
   stunUntil: 0, kbVx: 1, kbVy: 2, juggle: 3, invulnUntil: 4, dashUntil: 5, dashReadyAt: 6, blockUntil: 7,
   parryUntil: 8, parryLockUntil: 9, guardDrain: 10, comboStunTotal: 11, wallBounced: 12, aim: 13,
   dashDodged: 14, weatherReadyAt: 15, chargeUntil: 16, chargeReadyAt: 17, rootUntil: 18, rootImmuneUntil: 19,
-  trapReadyAt: 20, trapSlowUntil: 21, elemReadyAt: 22, elemUntil: 23, cleanseReadyAt: 24, runUntil: 25, runReadyAt: 26,
+  trapReadyAt: 20, trapSlowUntil: 21, elemReadyAt: 22, elemUntil: 23, cleanseReadyAt: 24, runUntil: 25, runReadyAt: 26, supportCastUntil: 27,
 } as const;
-export const ARCADE_E = 27;
+export const ARCADE_E = 28;
 /**
  * Per team; `pressTick` is 11 ints (primary, secondary, dash, guard, super, weather, charge, trap, elemental, cleanse, run): the game tick of the last rising edge plus
  * one (0 = none). `prevCmd` is the last raw command; `pressUsed` has bit k set once press k ran, and CHORD_FLAG while a
