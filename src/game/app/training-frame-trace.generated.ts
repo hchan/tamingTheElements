@@ -4,7 +4,7 @@ export interface TraceRow { readonly spawn: number; readonly hit: number; readon
 
 export const FRAME_TRACE: Readonly<Record<string, TraceRow>> = {
   "adrenaline": { spawn: -1, hit: -1, ready: -1 },
-  "circusOfSlimeIcon": { spawn: 0, hit: 2, ready: -1 },
+  "circusOfSlimeIcon": { spawn: 0, hit: 6, ready: -1 },
   "crimsonFire": { spawn: 0, hit: 1, ready: 18 },
   "emberBite": { spawn: 0, hit: 1, ready: 17 },
   "entanglingVines": { spawn: 0, hit: 1, ready: -1 },
@@ -13,7 +13,7 @@ export const FRAME_TRACE: Readonly<Record<string, TraceRow>> = {
   "fireHeal": { spawn: -1, hit: -1, ready: -1 },
   "forgeGore": { spawn: 0, hit: 1, ready: 100 },
   "hoofCrash": { spawn: 0, hit: 1, ready: 50 },
-  "hurlRock": { spawn: 0, hit: 1, ready: 90 },
+  "hurlRock": { spawn: 0, hit: 2, ready: 90 },
   "iceBlast": { spawn: 0, hit: 3, ready: 350 },
   "iceShock": { spawn: 0, hit: 1, ready: 50 },
   "lureOrb": { spawn: 0, hit: 7, ready: 60 },
@@ -26,5 +26,5 @@ export const FRAME_TRACE: Readonly<Record<string, TraceRow>> = {
   "tentacleLash": { spawn: 0, hit: 1, ready: 60 },
   "tornado": { spawn: 0, hit: 5, ready: 350 },
   "tuskGore": { spawn: 0, hit: 1, ready: 150 },
-  "wyrmCoil": { spawn: 0, hit: 1, ready: 175 },
+  "wyrmCoil": { spawn: 0, hit: 13, ready: 175 },
 };

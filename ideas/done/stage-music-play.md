@@ -5,7 +5,7 @@ added: 2026-11-30
 
 # Play the per-element stage music score
 
-Player for `src/game/audio/stage-music-score.ts`: `StageMusicPlayer` (`src/game/audio/stage-music-player.ts`) schedules the score's bass and pad notes as oscillators on the existing AudioManager music bus (so master gain, mute and the music volume slider apply), with a look-ahead `tick()`. Part of per-stage music in [audio-and-music](../brainstorm/audio-and-music.md).
+Player for `src/game/audio/stage-music-score.ts`: `StageMusicPlayer` (`src/game/audio/stage-music-player.ts`) schedules the score's bass and pad notes as oscillators on the existing AudioManager music bus (so master gain, mute and the music volume slider apply), with a look-ahead `tick()`. Part of per-stage music in [audio-and-music](../done/audio-and-music.md).
 
 ## Progress
 

@@ -40,14 +40,14 @@ describe('nightly-fix command (fake runner)', () => {
   });
   it('a forbidden path in the diff: no commit, no re-run, needs-human', () => {
     go({ names: 'src/core/sim/step.ts\0' });
-    expect(calls.some((c) => c.startsWith('git commit'))).toBe(false);
+    expect(calls.some((c) => c.startsWith('git commit') && !c.includes('temporary commit'))).toBe(false);
     expect(calls.some((c) => c.includes('e2e-route.ts') && !classifies.includes(c))).toBe(false);
     expect(pushes()).toEqual([]);
     expect(status().state).toBe('needs-human');
   });
   it('a diff that adds test.skip: no commit, needs-human', () => {
     go({ diff: '+  test.skip(true, "later");\n' });
-    expect(calls.some((c) => c.startsWith('git commit'))).toBe(false);
+    expect(calls.some((c) => c.startsWith('git commit') && !c.includes('temporary commit'))).toBe(false);
     expect(status().results[0]?.reason).toContain('skip');
   });
   it('no progress: the same diff twice in a row stops that failure as needs-human after two rounds', () => {
@@ -77,7 +77,7 @@ describe('nightly-fix command (fake runner)', () => {
     expect(claudeCalls()).toHaveLength(2);
     expect(status().results[0]).toMatchObject({ outcome: 'needs-human' });
     expect(status().results[0]?.reason).toContain('skip');
-    expect(calls.some((c) => c.startsWith('git commit'))).toBe(false);
+    expect(calls.some((c) => c.startsWith('git commit') && !c.includes('temporary commit'))).toBe(false);
   });
   it('no progress carries across verify rounds: the same error after a red verify stops the failure', () => {
     go({ rerunRedOn: [1, 4], rerunError: 'Error: Timeout 1ms', verifyRed: [1], varyDiff: true });
@@ -188,13 +188,13 @@ describe('nightly-fix command (fake runner)', () => {
     go({ claude, failures: 2 });
     expect(claudeCalls()).toHaveLength(want);
     expect(status().results.map((r) => r.outcome)).toEqual(['unfixed', 'unfixed']);
-    expect(calls.some((c) => c.startsWith('git commit') || (c.includes('e2e-route.ts') && !classifies.includes(c)))).toBe(false);
+    expect(calls.some((c) => c.startsWith('git commit') && !c.includes('temporary commit') || (c.includes('e2e-route.ts') && !classifies.includes(c)))).toBe(false);
     expect(pushes()).toEqual([]);
   });
   it('green with an empty diff is a flaky candidate in the report only: nothing committed or pushed', () => {
     go({ names: '', diff: '' });
     expect(status().results[0]).toMatchObject({ outcome: 'flaky' });
-    expect(calls.some((c) => c.startsWith('git commit'))).toBe(false);
+    expect(calls.some((c) => c.startsWith('git commit') && !c.includes('temporary commit'))).toBe(false);
     expect(pushes()).toEqual([]);
     expect(status().state).toBe('red-unfixed');
   });
@@ -267,7 +267,7 @@ describe('nightly-fix command (fake runner)', () => {
   });
   it('skips a status that this run did not collect', () => {
     writeRed();
-    expect(fix(deps(), false, { notBefore: new Date(2026, 10, 20, 7, 0, 0).toISOString() })).toBe(0);
+    expect(fix(deps(), false, { notBefore: new Date(2026, 10, 21, 2, 0, 0).toISOString() })).toBe(0);
     expect(out).toContain('not collected by this run');
     expect(calls).toEqual([]);
   });

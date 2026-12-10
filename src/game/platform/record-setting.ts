@@ -1,17 +1,10 @@
 /** "Record playtests" setting: local only, default off. Nothing is recorded or stored while it is off. */
+import { safeLocalStorage } from './storage/local-save-store';
 const KEY = 'tte.recordPlaytests';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-function defaultStore(): Store | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
-export function getRecordSetting(store: Store | undefined = defaultStore()): boolean {
+export function getRecordSetting(store: Store | undefined = safeLocalStorage()): boolean {
   try {
     return store?.getItem(KEY) === '1';
   } catch {
@@ -19,7 +12,7 @@ export function getRecordSetting(store: Store | undefined = defaultStore()): boo
   }
 }
 
-export function setRecordSetting(on: boolean, store: Store | undefined = defaultStore()): void {
+export function setRecordSetting(on: boolean, store: Store | undefined = safeLocalStorage()): void {
   try {
     store?.setItem(KEY, on ? '1' : '0');
   } catch {

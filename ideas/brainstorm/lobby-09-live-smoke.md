@@ -1,7 +1,7 @@
 ---
 status: idea
 added: 2026-11-28
-priority: high
+priority: medium
 sim: no
 size: M
 blocked-by: backend-session

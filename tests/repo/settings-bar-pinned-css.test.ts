@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(resolve(import.meta.dirname, '../../src/ui/styles/main/16-settings-sections.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+import { readCssNoComments } from './css-source';
+const css = readCssNoComments('src/ui/styles/main/16-settings-sections.css');
 
 describe('Settings Save/Back bar stays on screen at 1280x720 with every section open', () => {
   it('pins the bar to the viewport bottom as well as the top', () => {

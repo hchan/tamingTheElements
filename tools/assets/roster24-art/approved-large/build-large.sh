@@ -1,9 +1,10 @@
 #!/bin/zsh
 # hero source flip
-cd /Users/henry.chan/tamingTheElements/.claude/worktrees/gpu-job-server
+set -eu
+cd "$(dirname "$0")/../../../.." || exit 1
 PY=~/claudetmp/rembg-venv/bin/python
 M=.scratch/matte
-run(){ $PY -I tools/assets/roster24-art/grey-key.py $2 .scratch/r24-large/key/$1.png ${3:-} && $PY -I tools/assets/roster24-art/make-large.py $1 .scratch/r24-large/key/$1.png .scratch/r24-large/$1Large.png; }
+run(){ "$PY" -I tools/assets/roster24-art/grey-key.py "$2" ".scratch/r24-large/key/$1.png" ${3:+"$3"} && "$PY" -I tools/assets/roster24-art/make-large.py "$1" ".scratch/r24-large/key/$1.png" ".scratch/r24-large/$1Large.png"; }
 run vortigal $M/vortigal.png
 run kindrel $M/kindrel2.png
 run nykra $M/nykra-94301.png --flip

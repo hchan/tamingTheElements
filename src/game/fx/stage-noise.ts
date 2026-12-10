@@ -77,6 +77,7 @@ export function mountStageNoise(scene: Phaser.Scene, w: number, h: number): Stag
         obj = undefined;
         const make = factoryOf(scene);
         if (!make) {
+          console.debug('stage noise unavailable: no noise factory');
           broken = true;
           visible = false;
           return;
@@ -86,7 +87,8 @@ export function mountStageNoise(scene: Phaser.Scene, w: number, h: number): Stag
           obj.setOrigin(0, 0);
           obj.setDepth(NOISE_DEPTH);
           kind = stage;
-        } catch {
+        } catch (err) {
+          console.debug('stage noise unavailable', err);
           obj = undefined;
           broken = true;
           visible = false;

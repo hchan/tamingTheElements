@@ -4,6 +4,7 @@ added: 2026-11-17
 sim: no
 size: big
 blocked-by: owner: broker choice (parked 2026-11-17)
+priority: medium
 ---
 
 # Online quick join with digit slots 0-9

@@ -2,7 +2,7 @@
  * Dev/test-only live FPS and frame-time readout (`?ff=fps`). Installed from `installTestHook`, so the whole module is dead
  * code in production builds. It reads requestAnimationFrame deltas only; it never touches the sim.
  */
-const WINDOW = 120;
+export const FPS_WINDOW = 120;
 
 export function wantsFpsOverlay(search: string): boolean {
   const on = (new URLSearchParams(search).get('ff') ?? '').split(',').map((s) => s.trim());
@@ -24,12 +24,14 @@ export function installFpsOverlay(): () => void {
   const tick = (now: number): void => {
     if (last > 0) {
       deltas.push(now - last);
-      if (deltas.length > WINDOW) deltas.shift();
+      if (deltas.length > FPS_WINDOW) deltas.shift();
       frames++;
       if (frames % 10 === 0) {
         const sum = deltas.reduce((a, b) => a + b, 0);
         const worst = Math.max(...deltas);
-        box.textContent = `${(1000 / (sum / deltas.length)).toFixed(0)} fps\n${(sum / deltas.length).toFixed(1)} ms avg\n${worst.toFixed(1)} ms worst`;
+        const avg = sum / deltas.length;
+        const fps = avg > 0 ? (1000 / avg).toFixed(0) : '--';
+        box.textContent = `${fps} fps\n${avg.toFixed(1)} ms avg\n${worst.toFixed(1)} ms worst`;
       }
     }
     last = now;

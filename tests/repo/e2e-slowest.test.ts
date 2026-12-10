@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderSlowest } from '../../tools/ci/e2e-slowest';
+import { parseFrom, parseTop, renderSlowest } from '../../tools/ci/e2e-slowest';
 import type { Durations } from '../../tools/ci/touched-specs';
 
 const d: Durations = {
@@ -22,5 +22,38 @@ describe('renderSlowest', () => {
     const out = renderSlowest(d, 1);
     expect(out).not.toContain('a.spec.ts');
     expect(out).toContain('Total 500 s over 3 specs; the top 1 are 60.0%.');
+  });
+});
+
+describe('parseTop', () => {
+  it('defaults to 15 without --top', () => {
+    expect(parseTop(['--from', 'r.json'])).toBe(15);
+  });
+  it('defaults to 15 for a non-numeric or non-positive value', () => {
+    expect(parseTop(['--from', 'r.json', '--top', 'abc'])).toBe(15);
+    expect(parseTop(['--top', '0'])).toBe(15);
+    expect(parseTop(['--top', '1e1'])).toBe(15);
+    expect(parseTop(['--top', '0x5'])).toBe(15);
+    expect(parseTop(['--top'])).toBe(15);
+  });
+  it('uses a valid --top', () => {
+    expect(parseTop(['--from', 'r.json', '--top', '5'])).toBe(5);
+  });
+  it('old inline expression gave NaN (documents the bug)', () => {
+    const argv = ['--from', 'r.json'];
+    const old = Number(argv[argv.indexOf('--top') + 1] ?? 15);
+    expect(old).toBeNaN();
+  });
+});
+
+describe('parseFrom', () => {
+  it('reads the path after --from or after --from=', () => {
+    expect(parseFrom(['--from', 'r.json'])).toBe('r.json');
+    expect(parseFrom(['--from=r.json'])).toBe('r.json');
+  });
+  it('is undefined when missing, last, or followed by another flag', () => {
+    expect(parseFrom(['--from', '--top', '5'])).toBeUndefined();
+    expect(parseFrom(['--from'])).toBeUndefined();
+    expect(parseFrom([])).toBeUndefined();
   });
 });

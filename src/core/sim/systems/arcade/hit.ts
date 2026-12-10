@@ -1,7 +1,7 @@
 import { ALL_ABILITIES } from '../../../data/abilities-all';
 import {
   CHARGE_STUN_TICKS, GUARD_CHIP_PM, HIT_STOP_TICKS, HIT_STUN_TICKS, HitStopCause, HitStrength, CORNER_PUSH_RANGE_PX, KNOCKBACK_Q4, KO_HIT_STOP_TICKS,
-  PARRY_HIT_STOP_TICKS, TRAP_HIT_FLOOR, TRAP_SPIKE_STUN_TICKS, comboScalePm, hitStrengthFor, hitStunFor, type HitStrengthValue,
+  PARRY_HIT_STOP_TICKS, TRAP_HIT_FLOOR, TRAP_PM_CAP, TRAP_SPIKE_STUN_TICKS, comboScalePm, hitStrengthFor, hitStunFor, type HitStrengthValue,
 } from '../../../data/arcade';
 import { CHARACTERS } from '../../../data/characters';
 import { arcadeRaceNumbers, arcadeSuperPm } from '../../arcade-numbers';
@@ -18,6 +18,8 @@ import { breakMending, otRiders } from './over-time';
 import { applyWound,displaceVictim, riderDef } from './wound';
 import { meterOnHit } from './meter';
 import { blockHit, parry } from './guard';
+import { gemBubbleAbsorb, gemHitPm, gemTidalSlow } from './gem-effects';
+import { gemGustPull, gemSkinPm } from './gem-earth-air';
 import { elementalDamagePm } from './elemental-buff';
 import { applyStun, chargeTick, isGuarding, stunImmune } from './stun';
 import { capDamage, terrainDamagePm } from './terrain';
@@ -98,6 +100,8 @@ export function applyArcadeHit(
     hitStop(world, sink, source, PARRY_HIT_STOP_TICKS, HitStopCause.parry);
     return 0;
   }
+  // Bubble guard (gem): a water fighter under it absorbs this hit whole (no damage, no stun); the bubble is spent.
+  if (gemBubbleAbsorb(s, victim)) return 0;
   const guard = !sup && !grab && isGuarding(s, victim);
   if (guard) spendKindled(s, attacker);
   const cc = guard ? null : ccOnHit(world, sink, attacker, victim, base, sup);
@@ -111,7 +115,7 @@ export function applyArcadeHit(
   // floored at TRAP_HIT_FLOOR, before the chart (WP 39e), so a low-damagePm race's trap is not worth 13 HP.
   const pm = sup ? arcadeSuperPm(attDef?.id ?? '') : arcadeRaceNumbers(attDef?.id ?? '')[1];
   const trap = defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF;
-  const hitBase = trap ? Math.max((base * pm) / 1000, TRAP_HIT_FLOOR) : base;
+  const hitBase = trap ? Math.max((base * Math.min(pm, TRAP_PM_CAP)) / 1000, TRAP_HIT_FLOOR) : base;
   const racePm = trap ? 1000 : pm;
   const input = { base: hitBase, attackerMult: s.dmgMult[attacker] ?? 1, attEl, defEl, defReductionPct: damageDecreasePct(s, victim) };
   let charted = weatherDamage(s, computeDamage(input), attEl);
@@ -125,7 +129,13 @@ export function applyArcadeHit(
   const epm = cc === null || cc.bonusPm === 1000 ? epm0 : (epm0 * cc.bonusPm) / 1000; // iced shatter bonus (flag withCrowdControl)
   const raw = epm === 1000 ? raced : (raced * epm) / 1000;
   // Unscaled hits keep the Classic value exactly (x * 1000 / 1000 can round).
-  const amount = scalePm === 1000 ? raw : (raw * scalePm) / 1000;
+  const scaled = scalePm === 1000 ? raw : (raw * scalePm) / 1000;
+  // Giant (gem): the attacker's damage and knockback scale (gemHitPm is 1000 without it).
+  const gpm = gemHitPm(s, attacker);
+  const scaledG = gpm === 1000 ? scaled : (scaled * gpm) / 1000;
+  // Stone skin (gem): the victim takes less (gemSkinPm is 1000 without it).
+  const skin = gemSkinPm(s, victim);
+  const amount = skin === 1000 ? scaledG : (scaledG * skin) / 1000;
   const before = s.hp[victim] ?? 0;
   s.hp[victim] = before - amount;
   sink.emit(source, SimEventKind.damage, { target: victim, attacker, amount });
@@ -152,11 +162,12 @@ export function applyArcadeHit(
   if (!guard && !sup && rdef !== undefined) applyWound(s, attacker, victim, rdef);
   if (!guard && !sup && rdef !== undefined) otRiders(world, sink, attacker, victim, defIdx);
   if (!guard) breakMending(world, sink, victim, strength);
+  if (!guard) gemTidalSlow(world, attacker, victim);
   const rid = guard ? null : ccRiders(world, sink, source, attacker, victim, defIdx, sup);
   // Charge armour (SIM_VERSION 50): a charging victim takes the damage but is neither knocked back nor stunned, so the rush goes on.
   const armoured = !sup && chargeTick(s, victim) !== 0;
   if (!armoured && rid?.noKnockback !== true) {
-    setKnockback(s, victim, KNOCKBACK_Q4[guard ? HitStrength.light : strength], knockbackDir(s, source, victim, dir));
+    setKnockback(s, victim, Math.trunc((KNOCKBACK_Q4[guard ? HitStrength.light : strength] * gpm) / 1000), knockbackDir(s, source, victim, dir));
     // Corner pushback (SIM_VERSION 84): a close, plain hit from the team's fighter gives the wall-swallowed travel to the attacker.
     const af = s.flags[attacker] ?? 0;
     if (!sup && !trap && (af & EntityFlag.alive) !== 0 && (af & EntityFlag.benched) === 0 && s.kind[attacker] === EntityKind.character
@@ -165,6 +176,7 @@ export function applyArcadeHit(
     }
   }
   if (!guard && !armoured && rdef !== undefined) displaceVictim(s, victim, knockbackDir(s, source, victim, dir), rdef, (dir + 4) & 7);
+  if (!guard && !armoured) gemGustPull(s, attacker, victim); // Pulling gust (gem): after the knockback, so the pull wins
   const dealt = damageDealt(before, amount);
   const stun = defIdx === CHARGE_DEF ? CHARGE_STUN_TICKS
     : defIdx === TRAP_SPIKE_DEF ? TRAP_SPIKE_STUN_TICKS : (HIT_STUN[defIdx] ?? HIT_STUN_TICKS[strength]);
