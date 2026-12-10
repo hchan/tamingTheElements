@@ -79,7 +79,7 @@ added: 2026-11-30
 
 # Portrait atlas frame check in Node
 
-Slice of [test-pyramid-shift-e2e-down](../brainstorm/test-pyramid-shift-e2e-down.md) item 1. Check in Node that each portrait hero's atlas has every action/direction frame the hero-portrait-shot e2e looks for (FRAME_NAME), as a first step to a cheaper spec (about 940 s). Check that no sprite-sheet test already covers it.
+Slice of [test-pyramid-shift-e2e-down](test-pyramid-shift-e2e-down.md) item 1. Check in Node that each portrait hero's atlas has every action/direction frame the hero-portrait-shot e2e looks for (FRAME_NAME), as a first step to a cheaper spec (about 940 s). Check that no sprite-sheet test already covers it.
 Files: new tests/repo/portrait-atlas-frames.test.ts. Size S. Sim: no.
 Test: a missing frame key in a fixture copy fails it.
 

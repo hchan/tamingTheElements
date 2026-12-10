@@ -174,7 +174,8 @@ describe('teamStack', () => {
 });
 
 describe('lock-in reveal', () => {
-  const mm = (ok: boolean) => vi.stubGlobal('matchMedia', () => ({ matches: ok }));
+  // stub answers every query alike; getPrefs() reads the reduce query, so reduced = !motion ok
+  const mm = (ok: boolean) => vi.stubGlobal('matchMedia', () => ({ matches: !ok }));
   const lockRows = (): StackRow[] => [
     { state: 'mine', hero: { ...pax, element: 'earth' }, id: 'a' },
     { state: 'empty', id: 'b' },

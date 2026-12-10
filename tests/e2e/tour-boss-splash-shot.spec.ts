@@ -13,7 +13,12 @@ test('tour boss splash shows the final stage card and stays readable', async ({ 
   await page.getByRole('button', { name: 'Fight' }).click();
   const splash = page.locator('#tourSplash');
   await expect(splash).toHaveAttribute('data-boss', 'true');
-  await expect(splash.getByRole('heading', { name: 'Final stage' })).toBeVisible();
+  // toBeVisible passes for a heading scrolled above the viewport, so the card is also asserted in view (idea boss-splash-final-stage-heading-missing).
+  const heading = splash.getByRole('heading', { name: 'Final stage' });
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(splash.locator('.vsStageName')).toBeInViewport({ ratio: 1 });
+  await expect(splash.locator('.vsStageSub')).toBeInViewport({ ratio: 1 });
   await expect(splash.locator('.vsStageSub')).toContainText('no second chance');
   await info.attach('tour-boss-splash', { body: await page.screenshot(), contentType: 'image/png' });
   if (errors.length > 0) throw new Error(errors.join('\n'));

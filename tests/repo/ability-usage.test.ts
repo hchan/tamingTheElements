@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { DEAD_PER_MIN, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, report, type SlotUsage } from '../../tools/sim/ability-usage';
+import { DEAD_PER_MIN, compareLevels, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, report, type SlotUsage } from '../../tools/sim/ability-usage';
 import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { RACES } from '../../tools/sim/run-match';
 
 const slot = (over: Partial<SlotUsage>): SlotUsage => ({ race: 'x', slot: 0, ability: 'a', kind: 'range', matches: 1, ticks: 3000, casts: 0, activeTicks: 0, hits: 0, damage: 0, ...over });
+
+describe('damage per cast', () => {
+  it('divides damage by casts and is 0 when the slot never cast', () => {
+    const [a, b] = judge([slot({ casts: 4, damage: 30 }), slot({ slot: 1, casts: 0, damage: 0 })]);
+    expect(a?.damagePerCast).toBeCloseTo(7.5);
+    expect(b?.damagePerCast).toBe(0);
+  });
+
+  it('pairs rows by race and slot and returns the damage-per-cast delta, skipping unpaired rows', () => {
+    const lo = judge([slot({ race: 'r', casts: 2, damage: 10 }), slot({ race: 'r', slot: 1, casts: 1, damage: 4 }), slot({ race: 'only-a', casts: 1, damage: 1 })]);
+    const hi = judge([slot({ race: 'r', slot: 1, casts: 2, damage: 20 }), slot({ race: 'r', casts: 2, damage: 6 })]);
+    const d = compareLevels(lo, hi);
+    expect(d.map((x) => [x.race, x.slot, x.a, x.b, x.delta])).toEqual([['r', 0, 5, 3, -2], ['r', 1, 4, 10, 6]]);
+  });
+});
 
 describe('ability usage verdicts', () => {
   it('calls a never-cast slot dead and a slow one rare', () => {
