@@ -76,4 +76,17 @@ describe('frameStep', () => {
     frameStep(m, { ...base, held: [], pressed: ['KeyR'], nowMs: 0 });
     expect(m.showReach).toBe(false);
   });
+
+  it('R on a piece announces its reach; R off or an empty square does not', () => {
+    const m = model(0, 0);
+    const p = ownPiece(m);
+    m.cursor = newCursor(p.x, p.y);
+    const on = frameStep(m, { ...base, held: [], pressed: ['KeyR'], nowMs: 0 });
+    expect(on.line).toContain('can reach');
+    const off = frameStep(m, { ...base, held: [], pressed: ['KeyR'], nowMs: 0 });
+    expect(off.line ?? '').not.toContain('can reach');
+    const empty = [...Array(64).keys()].map((i) => ({ x: i % 8, y: Math.floor(i / 8) })).find((q) => !m.run.state.pieces.some((pc) => pc.x === q.x && pc.y === q.y));
+    m.cursor = newCursor(empty?.x ?? 0, empty?.y ?? 0);
+    expect(frameStep(m, { ...base, held: [], pressed: ['KeyR'], nowMs: 0 }).line).toBeUndefined();
+  });
 });
