@@ -495,12 +495,12 @@ export const BLEED_ENABLED: boolean = false;
 /** Static (air shock) rider switch (default OFF, like BLEED_ENABLED): false drops every static row of OT_RIDERS (Zephra's static-mote) so goldens and balance stay put. */
 export const STATIC_ENABLED: boolean = false;
 /**
- * Weather effects switch (default OFF; ideas/brainstorm/dynamic-weather-during-match.md, dark slice): true lets the ambient weather
+ * Weather effects switch (default ON since SIM_VERSION 154; ideas/done/dynamic-weather-during-match.md): true lets the ambient weather
  * kind change combat. Only rule so far: during rain, every WEATHER_RAIN_BURN_TRIM_EVERY ticks a burning status loses one tick of
  * its remaining time; during wind (gale), every WEATHER_WIND_DRIFT_EVERY ticks each projectile in flight drifts one pixel sideways
- * (toward +x on an even match seed, -x on an odd one). Off: nothing reads the weather, so goldens and balance stay put.
+ * (toward +x on an even match seed, -x on an odd one). Off: nothing reads the weather. Arcade matches set the flag `withWeather` (arcade-setup, demoMatch, sim tools).
  */
-export const WEATHER_EFFECTS_ENABLED: boolean = false;
+export const WEATHER_EFFECTS_ENABLED: boolean = true;
 export const WEATHER_RAIN_BURN_TRIM_EVERY = 25;
 export const WEATHER_WIND_DRIFT_EVERY = 5;
 /** Mending (HoT) rider switch (default OFF, like STATIC_ENABLED): false drops every mending row of OT_RIDERS (steal-health leaves its attacker mending on a landed hit) so goldens and balance stay put. */

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-16
 sim: phase 1 no (render-only), phase 2 yes (gameplay effects) | size: medium (phase 1), large (phase 2) | blocked-by: none for phase 1
 priority: medium
@@ -51,6 +51,4 @@ Files: src/core (sim data), src/game/fx/ambient-weather.ts (view schedule to ali
 - 2026-12-10 (weather-d4-effects-table-slice): `AMBIENT_EFFECTS` table done dark, see ideas/done/weather-d4-effects-table-slice.md (src/core/data/ambient-effects.ts; rain and wind effects read it, cast row replaces ambient via `weatherEffectRow`); flag off unchanged, no SIM bump. Remaining: more effect rows, Help/guide update, go-live bump.
 - 2026-12-10 (weather-effects-golive-measure-slice, measurement): flag on, arcade 1v1 all 24 heroes 41.3-57.9% (max move ishimi +2.5pp), 2v2 max move 3.8pp (echo, brazgor): balance GO, flag default stays off, no retune. See ideas/done/weather-effects-golive-measure-slice.md. Remaining: Help/guide update, go-live bump + golden re-record.
 
-## Remaining (trimmed 2026-12-10)
-
-Shipped: all phase 1 view work, the sim schedule (`withWeather`, dark), view reads sim, `RenderView.ambientWeather()`, the `AMBIENT_EFFECTS` table with rain and wind effects behind `WEATHER_EFFECTS_ENABLED` (174c34900), and the go-live balance measurement (GO). Left, go-live flip work only: more effect rows if wanted, Help/guide update, SIM_VERSION bump plus golden re-record with reason when the flag turns on, then delete the view fallback schedule `src/game/fx/ambient-weather.ts`.
+- 2026-12-10 (weather-effects-golive-flip): go-live done, SIM_VERSION 154, see ideas/done/weather-effects-golive-flip.md. Nothing remains; closed.
