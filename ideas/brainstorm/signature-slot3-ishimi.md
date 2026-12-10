@@ -17,3 +17,4 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
 
 - Progress: dark slice done, see [ishimi-bloat-slime-dark-slice](../done/ishimi-bloat-slime-dark-slice.md) (flag off, no SIM_VERSION bump).
+- 2026-12-10 closing check: built dark in src/core/data/arcade-traps.ts (`BLOAT_SLIME_ENABLED = false`, default OFF), stepped in src/core/sim/systems/arcade/trap.ts. Still open: flag flip with SIM_VERSION bump and golden re-record, dedicated painter, Help text, balance pass. Stays in brainstorm until the flip.

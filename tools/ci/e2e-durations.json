@@ -169,6 +169,7 @@
     "tag-dmg-number-shot.spec.ts": { "sec": 28, "tests": 1, "srcTests": 1 },
     "tag-entry-wall.spec.ts": { "sec": 9, "tests": 1, "srcTests": 1 },
     "tag-out-stinger-shot.spec.ts": { "sec": 40, "tests": 4, "srcTests": 1 },
+    "team-reveal-shot.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "team-stack-text-size.spec.ts": { "sec": 6, "tests": 2, "srcTests": 1 },
     "terrain-chips-water.spec.ts": { "sec": 72, "tests": 2, "srcTests": 2 },
     "tester-mode.spec.ts": { "sec": 73, "tests": 9, "srcTests": 8 },
