@@ -67,3 +67,10 @@
   #tourEnding .tourVictorySub { margin-bottom: 0.3em; }
 }
 
+/* Element backdrop (resultBackdrop sets --splash-bg and data-splash 'win' or 'lose'): art under a dark scrim so text stays readable. */
+#tourEnding[data-splash='win'],
+#tourOver[data-splash='lose'] {
+  background:
+    linear-gradient(rgb(8 8 14 / 0.7), rgb(8 8 14 / 0.84)),
+    var(--splash-bg) center / cover no-repeat;
+}

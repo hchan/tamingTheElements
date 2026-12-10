@@ -3,6 +3,7 @@ import { raceLabel } from '@ui/screens/arcade-versus';
 import { TOUR_AGAIN_ID, tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
 import { elementGlyph, mapLayout, tourMapView } from '@ui/screens/tour-map';
 import { getBindings } from '../platform/input/bindings';
+import { resultBackdrop } from '@ui/screens/select-backdrop';
 import { applyBackdrop } from '../platform/splash-art';
 import { getPrefs } from '../platform/a11y/prefs';
 import { plural } from '../platform/text';
@@ -77,21 +78,25 @@ export function splashView(r: TourRun, stage: TourStage): HTMLElement {
 /** Card for a finished (won) tour: heroes, a two-line summary and Play again. */
 export function victoryCard(r: TourRun, onAgain: () => void): HTMLElement {
   const sum = runSummary(r, raceLabel);
-  return tourVictoryView({
+  const view = tourVictoryView({
     heroes: r.hero.map((id) => ({ id, name: raceLabel(id) })),
     lines: sum.lines.slice(0, 2),
     onAgain,
   });
+  resultBackdrop(view, 'win', r.hero[0]); // decoration only
+  return view;
 }
 
 export function overCard(r: TourRun, n: string, onAgain: () => void): HTMLElement {
   const sum = runSummary(r, raceLabel);
-  return tourCardView({
+  const view = tourCardView({
     id: 'tourOver',
     heading: 'Game over',
     lines: [`The tour ended at ${n}: no continues were left or you gave up.`, ...sum.lines],
     actions: [{ id: TOUR_AGAIN_ID, label: 'Play again', onClick: onAgain }],
   });
+  resultBackdrop(view, 'loss', r.hero[0]); // decoration only
+  return view;
 }
 
 export function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp: () => void): HTMLElement {
