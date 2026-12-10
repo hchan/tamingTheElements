@@ -29,6 +29,7 @@ import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, precheckReason, readPrecheck, writePrecheck } from './nightly-precheck';
 import { decidePrecheckRetry, readRetryState, readRetryStateChecked, writeRetryState } from './nightly-precheck-retry';
+import { bumpResubmitCount, decideResubmit, isJobLost, pcProbeUp, readResubmitCount } from './nightly-resubmit';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { restAlarmLine, restDeps } from './nightly-rest';
@@ -56,6 +57,8 @@ export interface Deps {
   alarm?: AlarmWriter;
   /** OS-minus-Node local clock shift in minutes (`osOffsetMin`); the retry quiet hours read local hours. Absent in fakes: 0. */
   localOffsetMin?: () => number;
+  /** PC probe override (nightly-resubmit.ts `pcProbeUp`); absent: `pnpm pc:probe` through `run`. */
+  pcProbeUp?: () => boolean;
 }
 
 export const WT_REL = join('.scratch', 'nightly-wt');
@@ -187,6 +190,13 @@ export function submitRetry(d: Deps, tier?: NightlyTier): number {
 
 function submitRetryOn(d: Deps, tier?: NightlyTier): number {
   const prev = readStatus(d.statusDir);
+  // A lost PC job (exit 93) is resubmitted once when the PC is back (nightly-resubmit.ts); probe only for a lost job.
+  if (isJobLost(prev)) {
+    const rs = decideResubmit({ status: prev, probeUp: pcProbeUp(d), priorResubmits: readResubmitCount(d.statusDir, prev), now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0 });
+    d.out(`nightly: ${rs.reason}\n`);
+    if (rs.resubmit && prev) { bumpResubmitCount(d.statusDir, prev); return submit(d, tierOf(prev)); }
+    return 0;
+  }
   const read = readRetryStateChecked(d.statusDir);
   // An unreadable file counts as one retry used (fewer retries is the safe direction), never a silent reset of the cap.
   const st = read.corrupt && prev ? { failedSha: prev.sha, count: 1, lastStartMs: undefined as number | undefined } : read.state;
