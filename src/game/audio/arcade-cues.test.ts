@@ -16,11 +16,25 @@ function cues(e: SimEvent): [CueName, number, number][] {
 const names = Object.keys(SimEventKind) as (keyof typeof SimEventKind)[];
 const arcadeKinds = names.filter((n) => SimEventKind[n] >= 40);
 
+describe('gem cues', () => {
+  it('plays a pickup per element and a fizzle on power -1, none for an unknown element', () => {
+    const gem = (element: number, power: number): CueName[] => cues(ev(SimEventKind.gemTaken, { element, power })).map(([n]) => n);
+    expect(gem(1, 0)).toEqual(['gemPickFire']);
+    expect(gem(2, 2)).toEqual(['gemPickWater']);
+    expect(gem(3, 1)).toEqual(['gemPickEarth']);
+    expect(gem(4, 0)).toEqual(['gemPickAir']);
+    expect(gem(1, -1)).toEqual(['gemFizzFire']);
+    expect(gem(4, -1)).toEqual(['gemFizzAir']);
+    expect(gem(0, 0)).toEqual([]);
+    expect(gem(5, 0)).toEqual([]);
+  });
+});
+
 describe('Arcade cue coverage', () => {
   it('gives every Arcade event kind a cue unless it is silent on purpose', () => {
     expect(arcadeKinds.length).toBeGreaterThan(15);
     for (const n of arcadeKinds) {
-      const played = cues(ev(SimEventKind[n], { strength: 1, weather: 1 })).length > 0;
+      const played = cues(ev(SimEventKind[n], { strength: 1, weather: 1, element: 1, power: 0 })).length > 0;
       expect({ kind: n, played }).toEqual({ kind: n, played: SILENT[n] === undefined });
     }
   });

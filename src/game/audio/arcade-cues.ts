@@ -1,5 +1,6 @@
 import type { SimEvent, SimEventKind } from '@core/index';
 import { NOISE } from './white-noise';
+import { FIZZLE, PICKUP } from './gem-cues';
 
 /**
  * Pure rules of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): which synthesised cue each
@@ -61,6 +62,15 @@ export const CUES = {
   ccSilence: [[2, 300, 100, 180, 0.18], [NOISE, 900, 200, 150, 0.15]],
   ccShatter: [[NOISE, 5000, 1200, 160, 0.4], [2, 1568, 900, 120, 0.12]],
   ccResist: [[0, 1200, 1200, 50, 0.15], [0, 900, 900, 60, 0.12, 60]],
+  /** Element gems (gem-cues.ts): a pickup chime and a fizzle per stage element. */
+  gemPickFire: PICKUP.fire.layers,
+  gemPickWater: PICKUP.water.layers,
+  gemPickEarth: PICKUP.earth.layers,
+  gemPickAir: PICKUP.air.layers,
+  gemFizzFire: FIZZLE.fire.layers,
+  gemFizzWater: FIZZLE.water.layers,
+  gemFizzEarth: FIZZLE.earth.layers,
+  gemFizzAir: FIZZLE.air.layers,
   /** Heal (view-detected hp gain, see fx/heal-fx.ts): a soft rising two-note chime, quieter than `ready`. */
   heal: [[0, 784, 784, 140, 0.14], [0, 1175, 1175, 200, 0.1, 80]],
   /** Low-life heartbeat: a soft double thud (lub-dub) while the player's hero is in the red. */
@@ -110,6 +120,10 @@ const ROUND_ENDED: Kinds['roundEnded'] = 57;
 export const ELEMENTAL_CAST: Kinds['elementalCast'] = 73;
 /** Elemental cue by `elementalCast.element` (1 fire .. 4 air). */
 export const ELEMENTAL_CUES: readonly CueName[] = ['elemFire', 'elemWater', 'elemEarth', 'elemAir'];
+const GEM_TAKEN: Kinds['gemTaken'] = 87;
+/** Gem cue by `gemTaken.element` (stage kind 1 fire .. 4 air): a pickup, or a fizzle when `power` is -1. */
+export const GEM_PICK_CUES: readonly CueName[] = ['gemPickFire', 'gemPickWater', 'gemPickEarth', 'gemPickAir'];
+export const GEM_FIZZLE_CUES: readonly CueName[] = ['gemFizzFire', 'gemFizzWater', 'gemFizzEarth', 'gemFizzAir'];
 const CC_STARTED: Kinds['ccStarted'] = 79;
 const CC_ENDED: Kinds['ccEnded'] = 80;
 /** Cue by `ccStarted.cc` (`CcKind` 1 daze .. 4 silenced); `ccEnded.reason` `CcEnd.shattered` (2) is the one end that sounds. */
@@ -143,7 +157,6 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   patchLeft: 'terrain feedback is the view work package (WP 32)',
   patchHeal: 'terrain feedback is the view work package (WP 32)',
   projectileBlocked: 'terrain feedback is the view work package (WP 32)',
-  gemTaken: 'later work package: a pickup cue and view are not built yet (element gems G1 only places and picks up)',
   blastBlocked: 'the view cue (spark and line, fx/terrain-fx) carries it; the bomb blast itself is audible',
   elementalEnded: 'the HUD slot says it (the name, then its cooldown)',
   runStarted: 'the HUD slot and the hero moving say it',
@@ -249,6 +262,9 @@ export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () 
     play(e['winner'] === 0 ? 'youWin' : e['winner'] === 1 ? 'youLose' : 'roundEnd', 1, 1);
   } else if (e.kind === ELEMENTAL_CAST) {
     play(ELEMENTAL_CUES[(e['element'] ?? 0) - 1] ?? KIND_CUES[ELEMENTAL_CAST] ?? 'elemental', 1, 1);
+  } else if (e.kind === GEM_TAKEN) {
+    const cue = ((e['power'] ?? -1) === -1 ? GEM_FIZZLE_CUES : GEM_PICK_CUES)[(e['element'] ?? 0) - 1];
+    if (cue) play(cue, 1, 1);
   } else if (e.kind === CC_STARTED) {
     play(CC_CUES[(e['cc'] ?? 0) - 1] ?? 'ccDaze', 1, 1);
   } else if (e.kind === CC_ENDED) {
