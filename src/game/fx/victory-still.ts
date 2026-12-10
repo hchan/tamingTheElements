@@ -2,6 +2,7 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { CHARACTERS, characterId, type Element } from '@core/index';
 import { hex } from './color-css';
 import { cutinFlagOn, heroReleased } from './cutin-gate';
+import { VICTORY_LOOKS_LEFT } from './victory-facing';
 import { ELEMENT_COLORS } from './element-colors';
 import { RESULT_STILL_SIZE } from './ko-still';
 
@@ -29,7 +30,7 @@ function applyVictoryStill(root: HTMLElement, hero: string, url: string): void {
     img.alt = '';
     img.setAttribute('aria-hidden', 'true');
     img.dataset['hero'] = hero;
-    img.style.cssText = `${RESULT_STILL_SIZE};border-radius:14px;box-shadow:0 0 22px rgba(255,230,0,0.5)`;
+    img.style.cssText = `${RESULT_STILL_SIZE};border-radius:14px;box-shadow:0 0 22px rgba(255,230,0,0.5)${VICTORY_LOOKS_LEFT.has(hero) ? ';transform:scaleX(-1)' : ''}`;
     face.replaceWith(img);
   };
   img.src = url;

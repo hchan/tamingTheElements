@@ -18,6 +18,8 @@ export const SimEventKind = {
   runStarted: 84, runEnded: 85,
   /** Earth stage cover (FUN-DESIGN 2.15, SIM_VERSION 134): blastBlocked {x, y} when a rock covers a Fire Bomb blast. */
   blastBlocked: 86,
+  /** Element gems (slice G1, GEMS_ON): gemTaken {team, gem (index), element (stage kind 1..4), power (0..2, -1 fizzle), x, y}, sourceId: the fighter. */
+  gemTaken: 87,
 } as const;
 export type SimEventKindValue = (typeof SimEventKind)[keyof typeof SimEventKind];
 

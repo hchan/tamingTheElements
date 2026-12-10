@@ -287,7 +287,7 @@ A changed golden without a bump, or a bump without a golden diff, is a blocker.
 3. Millisecond values divide into ticks; randomness from named streams only; new state is in `SimState`.
 4. `SIM_VERSION` and goldens move together.
 
-SIM_VERSION 137 (Arcade only; Classic bit-identical): Wyrm Coil's melee box is built by `centreBox` (ability flag `fromCentre`: it starts at the caster's centre line, so a foe overlapping the body is hit) and a grab throws along the cast aim (`s.dir` of the melee) rather than `knockbackDir`. Integer/half-integer box arithmetic only; no new state, no RNG. Arcade goldens with a Wyrm Coil and the Arcade baselines were re-recorded because Arcade behaviour changed on purpose.
+SIM_VERSION 150 (Arcade only; Classic bit-identical): Wyrm Coil's melee box is built by `centreBox` (ability flag `fromCentre`: it starts at the caster's centre line, so a foe overlapping the body is hit) and a grab throws along the cast aim (`s.dir` of the melee) rather than `knockbackDir`. Integer/half-integer box arithmetic only; no new state, no RNG. Arcade goldens with a Wyrm Coil and the Arcade baselines were re-recorded because Arcade behaviour changed on purpose.
 
 SIM_VERSION 128 (Arcade only; Classic bit-identical): a Fire Bomb or Spike hit takes `min(damagePm, TRAP_PM_CAP)` of the owner race's
 damagePm (`Math.max((base * Math.min(pm, 1540)) / 1000, TRAP_HIT_FLOOR)` in `hit.ts`: an integer from a table, one IEEE multiply and divide by

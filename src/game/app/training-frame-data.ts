@@ -1,19 +1,26 @@
 import {
   ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, type RenderView,
 } from '@core/index';
+import { FRAME_TRACE } from './training-frame-trace.generated';
 import type { FrameData } from './training-panel-model';
 
 /**
  * Frame data of the move the player just cast, for the Training panel's readout. View only: it reads the action bar and the
  * ability data tables, never the sim. Mapping (ticks, 50 Hz): startup = the ability's `delayAfterAttackTicks` (0 if none);
  * active = its `durationTicks` (1 for an instant projectile or melee); recovery = the rest of the slot's cooldown, so the
- * total is the cooldown (at least startup + active). An estimate for readability, not a per-frame sim trace.
+ * total is the cooldown (at least startup + active). A basic attack with a row in the generated trace table (training-frame-trace.generated.ts, a seeded headless duel) uses
+ * the measured startup (command to first hit) and ready tick instead; everything else stays an estimate.
  */
 export function frameDataFor(sprite: string, cooldownTicks: number): FrameData | undefined {
   const def = ALL_ABILITIES.find((d) => d.sprite === sprite);
   if (!def) return undefined;
-  const startup = def.delayAfterAttackTicks ?? 0;
   const active = Math.max(1, def.durationTicks ?? 1);
+  const traced = FRAME_TRACE[sprite];
+  if (traced && traced.hit >= 0 && traced.ready > traced.hit) {
+    // Measured (tools/gen/gen-frame-trace.ts): startup = ticks from the command to the first hit; recovery = the rest until ready.
+    return { startup: traced.hit, active, recovery: Math.max(0, traced.ready - traced.hit - active), startupKnown: true };
+  }
+  const startup = def.delayAfterAttackTicks ?? 0;
   return { startup, active, recovery: Math.max(0, cooldownTicks - startup - active), startupKnown: def.delayAfterAttackTicks !== undefined };
 }
 

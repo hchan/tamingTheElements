@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-14
 priority: medium
 ---
@@ -52,3 +52,7 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 ## Progress (2026-12-01, idle-element-auras fire slice)
 
 Fire slice re-verified, no code change needed: `idle-aura.ts` already draws the fire aura (flame tongues, embers, ash, smoke), reduced motion holds still (`idle-aura.test.ts`), and `tests/e2e/idle-aura-shots.spec.ts` screenshots a standing fire hero (passed on the PC). OPEN: other elements' look review and per-hero idle motion (needs rigs).
+
+## Closed 2026-12-10
+
+Element auras are built and wired (see the idle-aura-* done ideas). Per-hero idle motion (dragon smoke, tree sway, Wispera pulse) needs rigs and per-sprite flags; it is post-release and tracked by hero-rigs.

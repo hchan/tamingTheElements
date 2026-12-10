@@ -15,3 +15,7 @@ Owner idea (2026-11-14): create new abilities, including HoT (heal over time) an
 - Check the existing status-effect and Snag/root code first and reuse it; follow the add-ability skill. Queue behind other sim-changing work (only one sim agent at a time).
 
 Status: core over-time shipped (withOverTime burning/venom/mending, ab55b06c, d9b11be5); remaining: more per-element DoT/HoT abilities for the 24 roster. (triaged 2026-11-27)
+
+## Remaining
+
+Slice done: fire-blast now rides burning (OT_RIDERS, flag withOverTime only, no golden moved). Still open: a bleed (earth) and static (air) DoT kind, HoT abilities for sustain melee, tag-partner mending, hero opt-in and balance.
