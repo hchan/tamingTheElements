@@ -128,7 +128,7 @@
     "pseudo3d-orbit.spec.ts": { "sec": 21, "tests": 3, "srcTests": 3 },
     "pseudo3d-rope.spec.ts": { "sec": 21, "tests": 3, "srcTests": 3 },
     "replay-input-display.spec.ts": { "sec": 10, "tests": 1, "srcTests": 1 },
-    "responsive.spec.ts": { "sec": 79, "tests": 18, "srcTests": 4 },
+    "responsive.spec.ts": { "sec": 79, "tests": 17, "srcTests": 3 },
     "roster24-pick.spec.ts": { "sec": 50, "tests": 12, "srcTests": 1 },
     "roster24-shot.spec.ts": { "sec": 428, "tests": 30, "srcTests": 3 },
     "round-end-panel.spec.ts": { "sec": 24, "tests": 2, "srcTests": 1 },

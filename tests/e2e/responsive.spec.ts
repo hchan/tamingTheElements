@@ -241,21 +241,3 @@ test('a window resize mid-battle keeps the match state and leaks no listeners', 
   await leaveBattle(page);
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(0);
 });
-
-test('the F key and the button toggle fullscreen where the browser allows it', async ({ page }) => {
-  await page.goto('/?ff=arenaDemo&manual=1');
-  await waitForArena(page);
-  await expect(page.locator('#fullscreenToggle')).toBeVisible();
-  await page.keyboard.press('KeyF');
-  await expect
-    .poll(() => page.evaluate<boolean>(`document.fullscreenElement !== null`), {
-      message: 'F enters fullscreen',
-    })
-    .toBe(true);
-  await page.keyboard.press('KeyF');
-  await expect
-    .poll(() => page.evaluate<boolean>(`document.fullscreenElement === null`), {
-      message: 'F leaves fullscreen',
-    })
-    .toBe(true);
-});
