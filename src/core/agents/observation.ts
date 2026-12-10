@@ -67,6 +67,8 @@ export interface ArcadeView {
   readonly meter: number;
   readonly oppMeter: number;
   readonly selfStun: number;
+  /** Game ticks left of this side's block-stun (counter-swap-ai-dark); absent reads as 0. */
+  readonly selfBlockStun?: number;
   readonly oppStun: number;
   readonly freeze: number;
   /** Live combo hits of this side (on the opponent) and of the opponent (on this side). */
@@ -352,6 +354,7 @@ function arcadeViewOf(
     meter: team(side, ArcadeT.meter),
     oppMeter: team(1 - side, ArcadeT.meter),
     selfStun: left(self, ArcadeE.stunUntil),
+    selfBlockStun: left(self, ArcadeE.blockUntil),
     oppStun: left(opp, ArcadeE.stunUntil),
     freeze: Math.max(
       0,

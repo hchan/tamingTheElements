@@ -52,7 +52,7 @@ export const SnagEvent = { rooted: 0, guarded: 1, freed: 2, expired: 3 } as cons
  * `trapTriggered` reason.
  */
 export const TrapKind = { none: 0, fireBomb: 1, puddle: 2, spike: 3, gust: 4, moth: 5 } as const;
-export const TrapReason = { overlap: 0, timeout: 1, doused: 2 } as const;
+export const TrapReason = { overlap: 0, timeout: 1, doused: 2, broken: 3 } as const;
 export const TRAP_PLACE_PX = 72;
 export const TRAP_CAST_TICKS = 14;
 export const TRAP_ARM_TICKS = 30;
@@ -253,3 +253,51 @@ export const CHIME_RING_GAP_TICKS = 50;
 export const CHIME_RING2_PM = 1500;
 export const CHIME_LIFE_TICKS = 150;
 export const CHIME_COOLDOWN_TICKS = 500;
+
+/**
+ * Stone Shell (Rokcore slot 3, ideas/brainstorm/signature-slot3-rokcore.md; DARK: nothing uses it while this is false). Flag on: Rokcore's
+ * Spike (TrapKind.spike, unchanged kind) becomes a shell that deals no damage, follows its owner SHELL_FRONT_PX ahead along the owner's facing
+ * once armed, and ends every foe shot that overlaps it (`projectileBlocked`). It breaks (TrapReason.broken) once blocked shots have dealt
+ * SHELL_HP damage, else expires SHELL_LIFE_TICKS after arming; cooldown SHELL_COOLDOWN_TICKS, one live shell per team. The remaining hp is
+ * stored in the slot's `armAt` as -hp (an armed shell never reads it as a time). Estimates.
+ */
+export const STONE_SHELL_ENABLED = false;
+export const SHELL_OWNER = 'rokcore';
+export const SHELL_HP = 40;
+export const SHELL_LIFE_TICKS = 300;
+export const SHELL_COOLDOWN_TICKS = 650;
+export const SHELL_FRONT_PX = 56;
+export const SHELL_TEAM_MAX = 1;
+
+/**
+ * Dust Devil (dark slice, ideas/done/signature-slot3-cyclonius-dark.md): with `DUST_DEVIL_ENABLED` on, Cyclonius's slot-3 Gust (TrapKind.gust,
+ * unchanged kind) becomes a whirl that drifts DEVIL_STEP_PX per axis toward the foe (plus a DEVIL_SWAY_PX sideways sway that flips every 16
+ * ticks), shoves a touching foe with light knockback every DEVIL_SHOVE_TICKS ticks (no damage; a guarding or invulnerable foe is skipped) and
+ * expires DEVIL_LIFE_TICKS after arming; cooldown DEVIL_COOLDOWN_TICKS. Foe shots that overlap it end on it and take DEVIL_HP damage to kill it
+ * (TrapReason.broken); the hp is stored in the slot's `armAt` as -hp. Estimates.
+ */
+export const DUST_DEVIL_ENABLED = false;
+export const DEVIL_OWNER = 'cyclonius';
+export const DEVIL_HP = 10;
+export const DEVIL_LIFE_TICKS = 200;
+export const DEVIL_COOLDOWN_TICKS = 650;
+export const DEVIL_SHOVE_TICKS = 40;
+export const DEVIL_STEP_PX = 2;
+export const DEVIL_SWAY_PX = 1;
+
+/**
+ * Ember Flutter (dark slice, ideas/done/signature-slot3-fiara-dark.md; the design row is the Ember Moth): with `EMBER_FLUTTER_ENABLED` on, Fiara's
+ * slot-3 Fire Bomb (TrapKind.fireBomb, unchanged kind; separate from the withSummons TrapKind.moth) flutters FLUTTER_STEP_PX per axis toward the
+ * foe, bursts for FLUTTER_DAMAGE in a FLUTTER_BLAST_PX square when the foe touches that square or FLUTTER_LIFE_TICKS after arming, and any foe
+ * shot that overlaps it pops it early (TrapReason.broken) for FLUTTER_HALF_DAMAGE in a FLUTTER_HALF_BLAST_PX square. Cooldown FLUTTER_COOLDOWN_TICKS.
+ * Not built yet: the 5 hp tithe, water dousing. Estimates.
+ */
+export const EMBER_FLUTTER_ENABLED = false;
+export const FLUTTER_OWNER = 'fiara';
+export const FLUTTER_STEP_PX = 3;
+export const FLUTTER_BLAST_PX = 56;
+export const FLUTTER_HALF_BLAST_PX = 28;
+export const FLUTTER_DAMAGE = 20;
+export const FLUTTER_HALF_DAMAGE = 10;
+export const FLUTTER_LIFE_TICKS = 200;
+export const FLUTTER_COOLDOWN_TICKS = 500;

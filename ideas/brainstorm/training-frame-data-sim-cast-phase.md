@@ -6,7 +6,9 @@ priority: low
 
 # training frame data: sim cast-phase trace
 
-sim: yes (src/core) | size: medium | blocked-by: night NOT PUSHED rule (no sim change until pushed)
+sim: yes (src/core) | size: medium
+
+Progress: slice 1 (dark `castPhase` reader + flag) done in [training-frame-data-sim-cast-phase-slice](../done/training-frame-data-sim-cast-phase-slice.md); remaining: wire it into the readout.
 
 Optional follow-up split from [training-frame-data-accuracy](../done/training-frame-data-accuracy.md). Measured startup now comes from
 the generated FRAME_TRACE (tools/gen/gen-frame-trace.ts), which covers moves with a hit or a buff. Moves with neither

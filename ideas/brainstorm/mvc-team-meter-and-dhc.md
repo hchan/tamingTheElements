@@ -12,3 +12,5 @@ Source of the idea: Street Fighter II / Marvel vs Capcom. One meter for the team
 Merged 2026-12-10: mvc-delayed-hyper. Unique lines carried over: chain two supers in a row (delayed hyper) for extra damage, with a meter cost per level;
 a team hyper where all three heroes act at once; check the chaining against the Super archetypes before design. Sim: super chaining and meter cost
 (SIM_VERSION bump).
+
+Progress (2026-12-10): dark data slice for the delayed hyper done (`ideas/done/delayed-hyper-dark-data.md`, `docs/design/delayed-hyper.md`); sim wiring, team hyper and the meter-bar call remain open.

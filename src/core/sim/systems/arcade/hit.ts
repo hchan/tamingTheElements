@@ -22,7 +22,7 @@ import { gemBubbleAbsorb, gemHitPm, gemTidalSlow } from './gem-effects';
 import { gemGustPull, gemSkinPm } from './gem-earth-air';
 import { elementalDamagePm } from './elemental-buff';
 import { breakRootOnHit } from './snag';
-import { applyStun, chargeTick, isGuarding, stunImmune } from './stun';
+import { applyStun, chargeTick, forcedHitStun, isGuarding, stunImmune } from './stun';
 import { capDamage, terrainDamagePm } from './terrain';
 import { lightCycleDamage } from './light-cycle';
 import { weatherDamage } from './weather';
@@ -195,7 +195,7 @@ export function applyArcadeHit(
     : defIdx === TRAP_TUSK_DEF ? Math.min(TUSK_STUN_TICKS, COMBO_STUN_CAP_TICKS) : defIdx === TRAP_SPIKE_DEF ? TRAP_SPIKE_STUN_TICKS : defIdx === TRAP_URCHIN_DEF ? URCHIN_STUN_TICKS : (HIT_STUN[defIdx] ?? HIT_STUN_TICKS[strength]);
   if (!guard && defIdx !== SNAG_DEF) breakRootOnHit(s, sink, source, victim);
   if (guard) blockHit(world, sink, source, victim, dealt);
-  else if (!armoured && rid?.replaceStun !== true && (sup || !stunImmune(s, victim))) applyStun(world, sink, source, victim, counter ? Math.max(stun, HIT_STUN_TICKS[Math.min(strength + 1, 3)] ?? stun) : stun, sup);
+  else if (!armoured && rid?.replaceStun !== true && (sup || forcedHitStun(s, victim) || !stunImmune(s, victim))) applyStun(world, sink, source, victim, counter ? Math.max(stun, HIT_STUN_TICKS[Math.min(strength + 1, 3)] ?? stun) : stun, sup);
   meterOnHit(s, sink, source, team, victim, dealt);
   return dealt;
 }

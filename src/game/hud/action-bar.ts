@@ -184,6 +184,7 @@ export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, 
     chargeIn: id < 0 ? -1 : ar.chargeIn(id),
     cleanseIn: id < 0 ? 0 : cleanseIn(id),
     keepCharge,
+    ...(id >= 0 ? { hero: ar.heroId(id) } : {}),
   };
 }
 
