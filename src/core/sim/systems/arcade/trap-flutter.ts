@@ -101,3 +101,22 @@ export function flutterPops(world: SimWorld, sink: EventSink, id: number, flutte
   }
   return false;
 }
+
+/**
+ * A Water hero's shot (the caller checks `kindOf(owner) === 2`) against every armed other-team flutter (Arcade only): each one it overlaps ends
+ * with `trapTriggered` reason `doused`, no burst and no damage, and the shot flies on (as with douseMoths). Runs before `flutterPops`.
+ */
+export function douseFlutters(s: SimState, sink: EventSink, team: number, x: number, y: number, w: number, h: number, flutter: boolean = EMBER_FLUTTER_ENABLED): void {
+  if (!flutter) return;
+  const a = s.arcade;
+  for (let slot = 0; slot < TRAP_WORLD_MAX; slot++) {
+    const b = slotBase(slot);
+    if (a[b + TrapF.kind] !== TrapKind.fireBomb || (a[b + TrapF.armAt] ?? 0) < 0 || (a[b + TrapF.armAt] ?? 0) > now(s) || a[b + TrapF.team] === team) continue;
+    if (!isFlutter(s, a[b + TrapF.owner] ?? 0, TrapKind.fireBomb, flutter)) continue;
+    const tx = a[b + TrapF.x] ?? 0;
+    const ty = a[b + TrapF.y] ?? 0;
+    if (!(x < tx + TRAP_BOX_PX && tx < x + w && y < ty + TRAP_BOX_PX && ty < y + h)) continue;
+    sink.emit(a[b + TrapF.owner] ?? 0, SimEventKind.trapTriggered, { slot, trap: a[b + TrapF.kind] ?? 0, reason: TrapReason.doused, x: tx, y: ty, team: a[b + TrapF.team] ?? 0 });
+    a.fill(0, b, b + TRAP_STRIDE);
+  }
+}

@@ -9,6 +9,8 @@ import {
   stateRecord, type AgentState, type ArcadeView, type FighterView, type ObservationView, type RockView,
 } from '../agent';
 import { aiWantsApocalypse } from './arcade-ai-knobs';
+import { gnarlKiteDir } from './arcade-gnarl';
+import { shellPlantWanted } from './arcade-shell';
 import { benchHeal, elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
 import { gemWalk } from './arcade-gems';
@@ -229,6 +231,7 @@ export class ArcadeTactics {
     const line = shot === 0 || (base & ATTACK) !== 0 ? 0 : diagonalLine(self, opp);
     const axisShot = (base & ATTACK) !== 0 && (base & (Cmd.left | Cmd.right)) !== 0;
     let cmd = line !== 0 ? (base & ~MOVE) | line | shot : axisShot ? base & ~(Cmd.up | Cmd.down) : base;
+    cmd = gnarlKiteDir(a.selfHero, self, opp, a.traps) || cmd; // Gnarlroot kite (dark, both flags): back toward the sapling
     const far = Math.abs(opp.x - self.x) + Math.abs(opp.y - self.y);
     const free = a.selfStun === 0 && !a.superActive && (self.flags & EntityFlag.frozen) === 0;
     // Apocalypse (flag APOCALYPSE_ENABLED; `apocalypseLeft` is absent while off): a full meter in the window casts it (Normal last 3 s, Hard from the start).
@@ -247,6 +250,8 @@ export class ArcadeTactics {
     const soon = soonestShot(self, a.shots, ARCADE_AI_LOOKAHEAD);
     const t = soon?.t ?? ARCADE_AI_LOOKAHEAD + 1;
     const threat = soon !== undefined;
+    // Stone Shell (dark, both flags): Rokcore plants slot 3 when a foe shot is about to land.
+    if (free && shellPlantWanted(a.selfHero, soon?.t, a.traps) && this.canPlant(self, opp, a)) return plant(cmd);
     if (!threat) {
       m[Mem.threatSince] = -1;
       if (view.tick - m[Mem.fatigueAt] >= ARCADE_AI_FATIGUE_RESET_TICKS) m[Mem.fatigue] = 0;

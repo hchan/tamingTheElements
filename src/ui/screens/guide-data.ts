@@ -1,6 +1,7 @@
 import {
   BEATS,
   METER_BAR,
+  SIGNATURE_TRAP_TEXT,
   TAG_COOLDOWN_TICKS,
   TRAP_COOLDOWN_TICKS,
   TRAP_DESCRIPTIONS,
@@ -86,6 +87,25 @@ export function trapVariants(): readonly AbilityVariant[] {
   TRAP_ELEMENTS.forEach((element, i) => {
     out.push({ element, name: TRAP_NAMES[i + 1] ?? '', effect: TRAP_DESCRIPTIONS[i + 1] ?? '' });
   });
+  return out;
+}
+
+export interface SignatureTrapVariant {
+  readonly heroId: string;
+  readonly name: string;
+  readonly effect: string;
+}
+
+/**
+ * Signature slot-3 traps for the heroes whose flags are on (`enabled` = hero ids). Nothing enabled gives an empty list, so the Trap card
+ * stays as it is until a flag is turned on; unknown ids are skipped. Order follows `enabled`, without repeats.
+ */
+export function signatureTrapVariants(enabled: readonly string[]): readonly SignatureTrapVariant[] {
+  const out: SignatureTrapVariant[] = [];
+  for (const heroId of new Set(enabled)) {
+    const t = Object.hasOwn(SIGNATURE_TRAP_TEXT, heroId) ? SIGNATURE_TRAP_TEXT[heroId] : undefined;
+    if (t !== undefined) out.push({ heroId, name: t.name, effect: t.effect });
+  }
   return out;
 }
 
