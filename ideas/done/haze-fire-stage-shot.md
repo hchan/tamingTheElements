@@ -4,7 +4,7 @@ added: 2026-11-30
 ---
 # Look at the fire-stage heat-haze screenshot
 
-Parent: [dynamic-weather-during-match](../brainstorm/dynamic-weather-during-match.md) (lists this open).
+Parent: [dynamic-weather-during-match](dynamic-weather-during-match.md) (lists this open).
 
 A previous builder's run of `tests/e2e/ambient-overlays-stages.spec.ts` got exit 94 (transient ssh failure) so nobody has seen the fire-stage haze shot. Run it with `SHOT_DIR=.scratch/haze`, check the fire-stage terrain check passes, and judge the PNG: grim, desaturated, textured, element-themed, not cartoony. Record the verdict below; no art or sim change.
 

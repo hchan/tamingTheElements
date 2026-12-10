@@ -58,7 +58,7 @@ function buildSetup(o: MatchOptions, arcade: boolean): { setup: MatchSetup; rost
   const setup: MatchSetup = {
     simVersion: SIM_VERSION,
     seed: o.seed,
-    flags: arcade ? { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, ...(o.cc === true ? { withCrowdControl: true } : {}) } : DEFAULT_SIM_FLAGS,
+    flags: arcade ? { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withWeather: true, ...(o.cc === true ? { withCrowdControl: true } : {}) } : DEFAULT_SIM_FLAGS,
     chapter: 1,
     difficulty: arcade ? 1 : o.difficulty, // Arcade ignores difficulty for stats (FUN-DESIGN 2.11)
     p1: o.aIsTeam0 ? rosterA : rosterB,
