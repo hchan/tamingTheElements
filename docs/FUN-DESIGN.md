@@ -1841,7 +1841,7 @@ Source: Marvel vs Capcom 2. The benched partner jumps in for one move while the 
   `restCap` (red life). (4) A forced swap (`mvc-snapback`) reuses the tag-in path with the entrance attack, books no cooldown on
   the victim and is ignored while the victim is in a super or invulnerable. (5) A counter-swap out of block
   (`mvc-variable-counter`) is a tag allowed while block-stunned, costs meter and runs the entrance attack as a hit; it is the only
-  tag that ignores `isFree` for block-stun. (6) A delayed hyper (`mvc-delayed-hyper`) cannot be called as an assist while it
+  tag that ignores `isFree` for block-stun (wired dark in `swapAllowed`/`swapSystem` behind `COUNTER_SWAP_ENABLED`, false). (6) A delayed hyper (`mvc-delayed-hyper`) cannot be called as an assist while it
   runs. All of these need a living benched hero. None is built; they only need these rules to stay true.
 - **AI.** Calls an assist only on a free tick, cooldown ready, opponent within range; no new RNG. Easy never calls.
 - **Training mode** (`mvc-training-mode-assists`) records the assist as an ordinary command bit; the clip model needs no change
