@@ -145,3 +145,10 @@ export const ARCADE_AI_SUPER_JUMP_LANE_PX = 120;
 export const ARCADE_AI_HARD_EASE_ON: boolean = false;
 export const ARCADE_AI_HARD_EASED_KNOBS: Knobs = [4, 3, 1100, 1100, 1100, 6, 50, 600];
 export const ARCADE_AI_HARD_EASED_FATIGUE_FLOOR_PM = 250;
+
+/** Normal calls the Apocalypse only in the last 3 s (150 ticks) of the window; Hard from the window start; Easy never (flag APOCALYPSE_ENABLED, default off). */
+export const ARCADE_AI_APOCALYPSE_NORMAL_TICKS = 150;
+export function aiWantsApocalypse(level: ArcadeAiLevel, left: number | undefined): boolean {
+  if (left === undefined || level <= AI_EASY) return false;
+  return level >= AI_HARD || left <= ARCADE_AI_APOCALYPSE_NORMAL_TICKS;
+}

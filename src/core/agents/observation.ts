@@ -3,7 +3,7 @@ import { GEMS_PER_ROUND, GEM_KINDS } from '../data/gems';
 import { gemTeamIdx } from '../sim/systems/arcade/gem-power';
 import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, GemF, GEM_STRIDE, GemT, HazardF, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, World, type SimState } from '../sim/state';
 import type { SimWorld } from '../sim/world';
-import { ARCADE_SNAG_SLOT, CC_RIDERS, CcKind, ELEMENTAL_COOLDOWN_TICKS, SNAG_FIRE_ABILITIES } from '../data/arcade';
+import { APOCALYPSE_ENABLED, APOCALYPSE_USED_FLAG, APOCALYPSE_WINDOW_TICKS, ARCADE_SNAG_SLOT, RoundPhase, CC_RIDERS, CcKind, ELEMENTAL_COOLDOWN_TICKS, SNAG_FIRE_ABILITIES } from '../data/arcade';
 import { CHARACTERS } from '../data/characters';
 import { drawnExtraOfSlug } from '../data/size';
 import { isArcade, now, roundPhase } from '../sim/clock';
@@ -78,6 +78,8 @@ export interface ArcadeView {
   readonly superId: number;
   /** Sum of both fighters' drawn overhang allowances in px (`CHARACTER_DRAWN_EXTRA_PX`; Hard AI wall hold); absent reads as 0. */
   readonly wallExtra?: number;
+  /** Game ticks left in the round while this side may call the Apocalypse (flag on, fight, window, unused, not sudden death; meter not checked); absent otherwise. */
+  readonly apocalypseLeft?: number;
   /** Round phase (a `RoundPhase`, FUN-DESIGN 2.10): only `fight` (1) lets anyone act. */
   readonly phase: number;
   /**
@@ -115,6 +117,12 @@ export interface ArcadeView {
   readonly tagIn: number;
   readonly partnerPm: number;
   readonly partner2Pm: number;
+  /**
+   * Bench heal (support slice B; absent in a hand-built view, which means the agent never casts it): game ticks until the
+   * team's shared support pool is ready (0: now), or -1 when the heal would be refused (no living bench partner, or the
+   * partner is already at its `restCap`).
+   */
+  readonly benchHealIn?: number;
   /**
    * The rocks (FUN-DESIGN 2.15) this side cannot cross: the earth patches when the stage is earth and this side's
    * fighter is not of the earth element, else none. Fresh plain rectangles.
@@ -299,6 +307,22 @@ function partnersPm(s: SimState, members: readonly number[], self: FighterView |
   return { partnerPm: order[0] ?? -1, partner2Pm: order[1] ?? -1 };
 }
 
+function benchHealIn(s: SimState, side: number, members: readonly number[], self: FighterView | undefined, g: number): number {
+  const partner = self === undefined ? undefined : members.find((m) => m !== self.id);
+  if (partner === undefined || (s.hp[partner] ?? 0) >= Math.min(s.restCap[partner] ?? 0, s.maxHp[partner] ?? 0)) return -1;
+  return Math.max(0, (s.arcade[ARCADE_TEAM_BASE + side * ARCADE_T + ArcadeT.supportReadyAt] ?? 0) - g);
+}
+
+/** `{apocalypseLeft}` while the Apocalypse window is open for `side` (see ArcadeView), else nothing (so the flag-off view is unchanged). */
+function apocalypseLeftOf(s: SimState, side: number): { apocalypseLeft?: number } {
+  if (!APOCALYPSE_ENABLED) return {};
+  const w = (f: number): number => s.arcade[ARCADE_WORLD_BASE + f] ?? 0;
+  const left = w(ArcadeW.roundTimer);
+  const used = (s.arcade[ARCADE_TEAM_BASE + side * ARCADE_T + ArcadeT.pressUsed] ?? 0) & APOCALYPSE_USED_FLAG;
+  if (roundPhase(s) !== RoundPhase.fight || w(ArcadeW.sudden) !== 0 || left <= 0 || left > APOCALYPSE_WINDOW_TICKS || used !== 0) return {};
+  return { apocalypseLeft: left };
+}
+
 function arcadeViewOf(
   s: SimState,
   side: number,
@@ -337,6 +361,7 @@ function arcadeViewOf(
     superId: self === undefined ? 0 : superSpecOf(s, self.id).id,
     ...wallExtraOf(s, self, opp),
     phase: roundPhase(s),
+    ...apocalypseLeftOf(s, side),
     prevCmd: team(side, ArcadeT.prevCmd),
     primaryAge: pressAge(s, side, Press.primary),
     secondaryAge: pressAge(s, side, Press.secondary),
@@ -350,6 +375,7 @@ function arcadeViewOf(
     weatherCharge: team(side, ArcadeT.weatherCharge),
     tagIn: Math.max(0, (s.teams[side * TEAM_STRIDE + TeamField.swapCooldownUntil] ?? 0) - g),
     ...partnersPm(s, members, self),
+    benchHealIn: benchHealIn(s, side, members, self, g),
     rocks: stageOf(s) === 3 && self !== undefined && kindOf(s, self.id) !== 3 ? patchRects(s) : [],
     snagSlot: self === undefined ? -1 : (ARCADE_SNAG_SLOT[CHARACTERS[s.defId[self.id] ?? 0]?.id ?? ''] ?? -1),
     oppGuarding: opp !== undefined && isGuarding(s, opp.id),

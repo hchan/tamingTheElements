@@ -713,7 +713,7 @@ The Hard AI (level 4) melee wall hold adds a per-hero drawn-overhang allowance s
 | abyssor | 10 |
 | vortigal | 20 |
 
-MEASUREMENT (wall-pin probe, level 4, 16 seeds, idle P1): drawn overlap % main -> branch: curomo 75.5 -> 1.3, wispera 80.5 -> 4.5, brazgor 80.4 -> 12.4 (refit 22), durrok 96.8 -> 35.1, ouroth 84.6 -> 86.1. The median wall gap moves about 1.0x the applied extra for curomo, wispera and brazgor. Durrok is limited by the staleness gate and ouroth is not hold-limited (ideas/brainstorm/wall-hold-stale-gate-durrok.md, wall-hold-ouroth-vortigal-pax-echo.md).
+MEASUREMENT (wall-pin probe, level 4, 16 seeds, idle P1): drawn overlap % main -> branch: curomo 75.5 -> 1.3, wispera 80.5 -> 4.5, brazgor 80.4 -> 12.4 (refit 22), durrok 96.8 -> 35.1, ouroth 84.6 -> 86.1. The median wall gap moves about 1.0x the applied extra for curomo, wispera and brazgor. Durrok is limited by the staleness gate and ouroth is not hold-limited (ideas/done/wall-hold-stale-gate-durrok.md, wall-hold-ouroth-vortigal-pax-echo.md).
 
 MEASUREMENT (Hard tournament, `sim:match --ruleset arcade --ai-level 4 --tournament`): 12-hero roster, 16 seeds: mean |delta winRate| 0.94 pp, max 2.3 pp (treenoc), median pair length 75.9 -> 75.8 s, stalemates 0 -> 0. Full 24-race roster, 4 seeds: mean |delta| 1.64 pp (noise about +/-5 pp).
 
