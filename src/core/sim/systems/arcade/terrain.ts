@@ -117,6 +117,22 @@ export function shotBlocked(s: SimState, sink: EventSink, id: number): boolean {
   return true;
 }
 
+/** Dark flag (archon-terrain-rules slice C, open half): off, so `shotDiverted` is a no-op until the live slice. */
+export const TERRAIN_AIR_DIVERT_ENABLED = false;
+/** Whole-number bend added to a diverted shot's vertical velocity per tick while inside an air patch. */
+export const AIR_DIVERT_STEP = 1;
+
+/**
+ * Air patch divert (dark): while a shot of a non-air owner is inside an air patch its velocity bends by a fixed
+ * whole-number step (integer only, no trig). True when it bent. `on` defaults to the dark flag; no event yet.
+ */
+export function shotDiverted(s: SimState, id: number, on: boolean = TERRAIN_AIR_DIVERT_ENABLED): boolean {
+  if (!on || stageOf(s) !== 4 || kindOf(s, s.owner[id] ?? 0) === 4) return false;
+  if (patchOver(s, s.x[id] ?? 0, s.y[id] ?? 0, s.w[id] ?? 0, s.h[id] ?? 0) < 0) return false;
+  s.vy[id] = (s.vy[id] ?? 0) + AIR_DIVERT_STEP;
+  return true;
+}
+
 /** True when the open segment (ax, ay)-(bx, by) passes through the interior of rock `i` (an endpoint inside counts); integer cross products only. */
 function segmentHitsRock(s: SimState, i: number, ax: number, ay: number, bx: number, by: number): boolean {
   const a = s.arcade;
