@@ -73,29 +73,28 @@ async function shots(page: Page, tag: string, n: number): Promise<void> {
   }
 }
 
-for (const hero of ['pax', 'sindarosa', 'ishimi', 'wispera']) {
-  test(`backing away: ${hero} plays the walk reversed and leans; walking toward is forward`, async ({ page }) => {
-    const errors = collectErrors(page);
-    const { id, away, toward } = await open(page, hero);
+// One pax smoke: walkTimeBack, per-hero BACK_GAIT and backingAway are pinned for every hero in src/game/views/locomotion.test.ts.
+test('backing away: pax plays the walk reversed and leans; walking toward is forward', async ({ page }) => {
+  const errors = collectErrors(page);
+  const { id, away, toward } = await open(page, 'pax');
 
-    await page.keyboard.down(away);
-    await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 0, { timeout: 8000, message: 'back-walk blend rises above 0.9' }).toBeGreaterThan(0.9);
-    const back = await sample(page, id, 60);
-    await shots(page, `back-${hero}`, 8);
-    await page.keyboard.up(away);
+  await page.keyboard.down(away);
+  await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 0, { timeout: 8000, message: 'back-walk blend rises above 0.9' }).toBeGreaterThan(0.9);
+  const back = await sample(page, id, 60);
+  await shots(page, 'back-pax', 8);
+  await page.keyboard.up(away);
 
-    expect(steps(walkOrder(back.filter((s) => s.back > 0.9)), -1), JSON.stringify(walkOrder(back.filter((s) => s.back > 0.9)))).toBe(true);
-    if (hero === 'pax') expect(Math.max(...back.filter((s) => s.back > 0.9).map((s) => s.rotation))).toBeLessThan(0);
+  expect(steps(walkOrder(back.filter((s) => s.back > 0.9)), -1), JSON.stringify(walkOrder(back.filter((s) => s.back > 0.9)))).toBe(true);
+  expect(Math.max(...back.filter((s) => s.back > 0.9).map((s) => s.rotation))).toBeLessThan(0);
 
-    await page.keyboard.down(toward);
-    await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 1, { timeout: 8000, message: 'back-walk blend falls below 0.05' }).toBeLessThan(0.05);
-    const fwd = await sample(page, id, 60);
-    await shots(page, `fwd-${hero}`, 8);
-    await page.keyboard.up(toward);
-    expect(steps(walkOrder(fwd.filter((s) => s.back < 0.05)), 1), JSON.stringify(walkOrder(fwd.filter((s) => s.back < 0.05)))).toBe(true);
-    expect(errors).toEqual([]);
-  });
-}
+  await page.keyboard.down(toward);
+  await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 1, { timeout: 8000, message: 'back-walk blend falls below 0.05' }).toBeLessThan(0.05);
+  const fwd = await sample(page, id, 60);
+  await shots(page, 'fwd-pax', 8);
+  await page.keyboard.up(toward);
+  expect(steps(walkOrder(fwd.filter((s) => s.back < 0.05)), 1), JSON.stringify(walkOrder(fwd.filter((s) => s.back < 0.05)))).toBe(true);
+  expect(errors).toEqual([]);
+});
 
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });

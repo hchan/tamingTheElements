@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
+import { TUTORIAL_CARD_ID } from '@ui/screens/tutorial-overlay';
 import { HUD_AVOID_KEY } from '../hud/arcade-hud';
 import { cardAvoidRect, publishCardAvoid, TUTORIAL_AVOID_SLOT } from './tutorial-avoid';
 
@@ -31,7 +32,7 @@ const CANVAS = { left: 0, top: 0, width: 1280, height: 720 };
 function mount(opts: { hidden?: boolean; canvas?: boolean }) {
   const root = document.createElement('div');
   const card = document.createElement('div');
-  card.id = 'tutorialCard';
+  card.id = TUTORIAL_CARD_ID;
   card.hidden = opts.hidden ?? false;
   card.getBoundingClientRect = rectOf(CARD);
   root.append(card);
@@ -68,7 +69,7 @@ describe('publishCardAvoid', () => {
     const reg = fakeRegistry();
     const m = mount({});
     publishCardAvoid(reg, m.root, m.host);
-    const card = m.root.querySelector<HTMLElement>('#tutorialCard');
+    const card = m.root.querySelector<HTMLElement>(`#${TUTORIAL_CARD_ID}`);
     if (!card) throw new Error('no card');
     card.hidden = true;
     publishCardAvoid(reg, m.root, m.host);
@@ -81,7 +82,8 @@ describe('publishCardAvoid', () => {
     const { root, host } = mount({});
     publishCardAvoid(reg, root, host);
     const rect = cardAvoidRect(CARD, CANVAS);
-    expect(rect).toBeDefined();
+    expect(rect?.w).toBeGreaterThan(0);
+    expect(rect?.h).toBeGreaterThan(0);
     const all = reg.get(HUD_AVOID_KEY) as unknown[][];
     expect(all[TUTORIAL_AVOID_SLOT]).toEqual([rect]);
   });

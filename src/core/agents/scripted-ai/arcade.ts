@@ -297,12 +297,14 @@ export class ArcadeTactics {
     if (stale2 && free && threat && (cmd & MOVE) === 0) cmd |= toward(self, opp);
     if (!free || threat) return cmd;
     // Hard never stands inside the foe (no pushbox): overlapped boxes step apart, the attack still goes out (QA r66/r67 wall pin).
-    if (this.level >= AI_HARD && a.oppStun === 0 && a.oppRooted === 0) {
+    // Not in a stale fight: a short-reach melee hero (nykra 70 px) only connects overlapped, so the step-apart and the walk-in
+    // dithered at the touching edge forever (nykra vs vortigal stalemates, ideas/done/ai-hard-stalemate-findings.md).
+    if (this.level >= AI_HARD && !stale && a.oppStun === 0 && a.oppRooted === 0) {
       const apart = stepApart(self, opp, arcadePlayfield());
       if (apart !== 0) return (cmd & ~MOVE) | apart;
     }
     // Easy and Normal: a stale fight with the boxes overlapped (typically both stuck in a wall corner): step apart so a hit can land.
-    if (stale && a.oppStun === 0 && a.oppRooted === 0) {
+    if (stale && this.level < AI_HARD && a.oppStun === 0 && a.oppRooted === 0) {
       const apart = stepApart(self, opp, arcadePlayfield());
       if (apart !== 0) return (cmd & ~(MOVE | ATTACK)) | apart;
     }

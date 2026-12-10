@@ -1,7 +1,7 @@
 /**
  * Bounded retry of a routed e2e run when it ends with exit 89 (no runner free). The same router runs again, so the PC-first
  * decision is remade each time; this never selects a machine. Env: TTE_E2E_RETRY_89 (attempts after the first, default 3,
- * 0 disables), TTE_E2E_RETRY_89_WAIT_SEC (pause between attempts, default 120). Each attempt prints its own `e2e ran on:` line.
+ * 0 disables), TTE_E2E_RETRY_89_WAIT_SEC (pause between attempts, default 120). Values must match /^\d{1,3}$/, else the default. Each attempt prints its own `e2e ran on:` line.
  */
 export const EXIT_NO_RUNNER = 89;
 
@@ -14,10 +14,7 @@ export interface RetryOpts {
 }
 
 export function retryOpts(env: Record<string, string | undefined>, sleep: RetryOpts['sleep'], log: RetryOpts['log']): RetryOpts {
-  const n = (v: string | undefined, d: number): number => {
-    const x = Number(v);
-    return v !== undefined && v !== '' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : d;
-  };
+  const n = (v: string | undefined, d: number): number => (v !== undefined && /^\d{1,3}$/.test(v) ? Number(v) : d);
   return { retries: n(env['TTE_E2E_RETRY_89'], 3), waitSec: n(env['TTE_E2E_RETRY_89_WAIT_SEC'], 120), sleep, log };
 }
 

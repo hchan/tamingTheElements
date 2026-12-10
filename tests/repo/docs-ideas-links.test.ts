@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * dead path that no other test caught (docs-idea-paths checks only backticked docs/ paths; links.test.ts matches by
  * file name). Every such reference in tracked docs, README, CLAUDE.md and .claude markdown must exist exactly.
  */
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const refRe = /ideas\/([a-z][a-z0-9-]*)\/([A-Za-z0-9._-]+\.md)/g;
 
 /** Real `ideas/` subfolders, from tracked files (brainstorm, done, epics, ...; in-progress exists only while an idea is in it, the VCS does not track an empty folder). */
