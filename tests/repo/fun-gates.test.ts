@@ -73,7 +73,7 @@ describe('nightly fun gates (tools/ci/fun-gates.ts)', () => {
     expect(band('round median s')?.min).toBeLessThanOrEqual(65.6);
     expect(band('round median s')?.max).toBeGreaterThanOrEqual(67.7);
     expect(band('time-over rate')?.max).toBeGreaterThanOrEqual(0.036);
-    // Measured 3v3 (2026-11-30, 8 seeds, seeds 1 and 9; race bands re-measured at SIM_VERSION 133, 16 seeds): the bands must hold the numbers and be tighter than the old 2v2 copies.
+    // Measured 3v3 (2026-11-30, 8 seeds, seeds 1 and 9; race bands re-measured at SIM_VERSION 135, 16 seeds): the bands must hold the numbers and be tighter than the old 2v2 copies.
     const within = (m: string, lo: number, hi: number): void => {
       expect(band(m)?.min, m).toBeLessThanOrEqual(lo);
       expect(band(m)?.max, m).toBeGreaterThanOrEqual(hi);

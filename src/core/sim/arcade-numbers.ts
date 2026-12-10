@@ -83,7 +83,7 @@ export const ARCADE_2V2_LIFE_DEFAULT_PM = 600;
  */
 export const ARCADE_2V2_LIFE_SCALE_PM = 1300;
 /**
- * 3v3 per-race life adjustment (SIM_VERSION 133), per mille, on top of `ARCADE_2V2_LIFE_PM` for team size 3 only (a race
+ * 3v3 per-race life adjustment (SIM_VERSION 135), per mille, on top of `ARCADE_2V2_LIFE_PM` for team size 3 only (a race
  * not listed keeps 1000). 2v2 and 1v1 never read it. It narrows the 3v3 race spread (fun:gates, 16 seeds, .290-.761 at
  * SIM_VERSION 132) without touching the 2v2 table or scaling every 3v3 hero (a flat x1.3 gave a 100.8 s median).
  */
