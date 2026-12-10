@@ -448,5 +448,6 @@
  *    Re-record reason: the event payload gained a field, so Arcade event hashes and any replay recording events change; state and behaviour are untouched.
  * 149: Arcade only (Classic hashes unchanged). Local Versus start placement: `ARCADE_SPAWN_INSET` 160 -> 320, so fighters start at x 640 and 1200 (480 px between the hero boxes, was 880) and the first exchange comes sooner (a headless playthrough showed 800 ms of movement and 6 attacks leaving both at 100%).
  *    Re-record reason: start positions moved on purpose, so Arcade goldens and baselines (round reset and terrain spawn keep-clear use the same spots) change.
+ * (Unnumbered, dark: summon-moth-chase-burst-slice. No bump: with `withSummons` off nothing changes. A fire hero plants the Ember Moth, kind 5, that chases and bursts; go-live bumps SIM_VERSION in a later slice.)
  */
 export const SIM_VERSION = 149;

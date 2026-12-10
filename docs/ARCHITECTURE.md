@@ -166,7 +166,7 @@ characters 1% of max HP every 10 game ticks up to the rest cap (the red life), a
 | 1 | input (`systems/arcade/input.ts`) | Arcade only (returns at once in Classic): press edges for the input buffer on every tick; stun and combo expiry (`recovered`, `comboEnded`), dash starts (`dashed`), guard meter regeneration and parry windows, weather expiry and casts (`weatherEnded`, `weatherChanged`) on unfrozen ticks |
 | 2 | swap (`systems/swap.ts`) | implemented; Arcade: the tag and its entrance (`systems/arcade/tag.ts`, `tagIn`) |
 | 3 | movement (`systems/movement.ts`) | implemented |
-| 4 | traps (`systems/arcade/trap.ts`) | Arcade only (returns at once in Classic): plant, fuse, overlap and timeout (`trapPlaced`, `trapArmed`, `trapTriggered`); stage hazards (`arcade/hazard.ts`) run at its end |
+| 4 | traps (`systems/arcade/trap.ts`) | Arcade only (returns at once in Classic): plant, fuse, overlap and timeout (`trapPlaced`, `trapArmed`, `trapTriggered`; with `withSummons` a fire hero plants the Ember Moth, kind 5, which chases the foe and bursts, dark); stage hazards (`arcade/hazard.ts`) run at its end |
 | 5 | abilities (`systems/abilities.ts`) | implemented: primary and secondary self-casts from the (buffered) command |
 | 6 | melee (`systems/melee.ts`) | implemented |
 | 7 | projectiles (`systems/projectile.ts`) | implemented |
