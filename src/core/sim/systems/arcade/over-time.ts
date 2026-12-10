@@ -1,10 +1,12 @@
 import { ALL_ABILITIES } from '../../../data/abilities-all';
-import { BLEED_ENABLED, HOT_ENABLED, STATIC_ENABLED, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
+import { BLEED_ENABLED, HOT_ENABLED, STATIC_ENABLED, WEATHER_EFFECTS_ENABLED, WEATHER_RAIN_BURN_TRIM_EVERY, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
 import { flagBit } from '../../../flags';
 import { inFight, isArcade, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
 import { EntityFlag, MAX_ENTITIES, STATUS_SLOTS, World as W, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
+import { AmbientKind } from './ambient-weather';
+import { ambientWeatherOf } from './ambient-weather-step';
 import { removeStatus, StatusField, StatusId, statusBase, statusSlot } from '../status';
 
 /**
@@ -87,10 +89,12 @@ export function otRiders(world: SimWorld, sink: EventSink, attacker: number, vic
  * period (the last pulse lands on the expiry tick, before `status` clears it). Pulses are not hits: no hit-stop, stun, combo,
  * meter or knockback. A DoT never takes a hero below OT_DOT_FLOOR_HP and emits `damage` plus `otPulse`; a HoT emits `otPulse`.
  */
-export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink): void {
+export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink, weatherEffects: boolean = WEATHER_EFFECTS_ENABLED): void {
   const s = world.state;
   if (!otOn(s) || !inFight(s)) return;
   const g = now(s);
+  // Weather effect (dark, WEATHER_EFFECTS_ENABLED): in rain, burning loses one tick of time every WEATHER_RAIN_BURN_TRIM_EVERY ticks.
+  const rainTrim = weatherEffects && g % WEATHER_RAIN_BURN_TRIM_EVERY === 0 && ambientWeatherOf(s).kind === AmbientKind.rain;
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (!isLive(s, id)) continue;
     for (let slot = 0; slot < STATUS_SLOTS; slot++) {
@@ -99,6 +103,7 @@ export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink)
       if (sid < StatusId.burning || sid > StatusId.static) continue;
       const spec = OT_SPECS[sid - StatusId.burning];
       if (spec === undefined) continue;
+      if (rainTrim && sid === StatusId.burning) s.status[b + StatusField.expire] = (s.status[b + StatusField.expire] ?? 0) - 1;
       const age = g - (s.status[b + StatusField.start] ?? 0);
       if (age <= 0 || age % spec.periodTicks !== 0) continue;
       const source = s.status[b + StatusField.source] ?? 0;
