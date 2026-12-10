@@ -6,7 +6,8 @@ vi.mock('./weather-particles-view', () => ({
   createWeatherParticles: () => ({ set: () => undefined, setFade: () => undefined, setFrozen: () => undefined, count: () => 7, destroy: () => undefined }),
 }));
 
-import { ambientState, mountAmbientWeatherView } from './ambient-weather-view';
+import { ambientState, mountAmbientWeatherView, STATE_INTENSITY } from './ambient-weather-view';
+import { BLEND_FULL, ambientAt } from './ambient-weather';
 
 type Handler = () => void;
 
@@ -64,5 +65,42 @@ describe('ambientState (per-scene WeakMap reader)', () => {
       f.emit(ev);
       expect(ambientState(f.scene)).toBeUndefined();
     }
+  });
+});
+
+describe('mounted view: sim value wins, own schedule is the fallback', () => {
+  const arcadeView = (tick: number): RenderView => ({ tick, arcade: () => ({ stage: 2, weather: 0 }) }) as unknown as RenderView;
+  /** A tick where water's own schedule is plainly not `storm` and not mid-crossfade. */
+  const ownTick = 20;
+
+  it('uses the sim block when the source returns one (storm is not the schedule at this tick)', () => {
+    const own = ambientAt('water', 1, ownTick);
+    expect(own.state).not.toBe('storm');
+    const f = fakeScene();
+    mountAmbientWeatherView(f.scene, arcadeView(ownTick), 1, () => false, () => ({ kind: 4, prev: 3, blend: 400 }));
+    f.emit('postupdate');
+    expect(ambientState(f.scene)).toMatchObject({ state: 'storm', prev: 'rain', blend: 400 });
+  });
+
+  it('falls back to the view schedule when the source is absent or returns undefined (flag off)', () => {
+    const own = ambientAt('water', 1, ownTick);
+    for (const sim of [undefined, () => undefined]) {
+      const f = fakeScene();
+      mountAmbientWeatherView(f.scene, arcadeView(ownTick), 1, () => false, sim);
+      f.emit('postupdate');
+      expect(ambientState(f.scene)).toMatchObject({ state: own.state, prev: own.prev, blend: own.blend });
+    }
+  });
+
+  it('reduced motion still snaps weight to the state: the same sim sample gives the state weight, not the crossfade mix', () => {
+    const sim = (): { kind: number; prev: number; blend: number } => ({ kind: 4, prev: 0, blend: 500 });
+    const run = (reduced: boolean): number => {
+      const f = fakeScene();
+      mountAmbientWeatherView(f.scene, arcadeView(ownTick), 1, () => reduced, sim);
+      f.emit('postupdate');
+      return ambientState(f.scene)?.weight ?? -1;
+    };
+    expect(run(true)).toBeGreaterThan(run(false));
+    expect(run(true)).toBe(STATE_INTENSITY.storm / BLEND_FULL);
   });
 });
