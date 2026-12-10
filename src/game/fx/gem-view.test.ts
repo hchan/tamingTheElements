@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { GEM_STRIDE, GEM_WORLD_BASE, GEMS_LENGTH, GemF, GemW, SimEventKind, type RenderView, type SimEvent } from '@core/index';
+import { GEM_STRIDE, GEM_TEAM_BASE, GEM_WORLD_BASE, GEMS_LENGTH, GemF, GemT, GemW, SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { burstLife } from './gem-burst';
 import { gemViewState, mountGemView, untakenGems } from './gem-view';
 
@@ -18,11 +18,11 @@ class Emitter {
   get count(): number { let c = 0; for (const l of this.map.values()) c += l.length; return c; }
 }
 
-function setup(): { scene: Phaser.Scene; events: Emitter; calls: { fills: number; glowAlphas: number[]; destroyed: boolean; made: number } } {
+function setup(): { scene: Phaser.Scene; events: Emitter; calls: { fills: number; glowAlphas: number[]; destroyed: boolean; made: number; rings: number } } {
   const events = new Emitter();
-  const calls = { fills: 0, glowAlphas: [] as number[], destroyed: false, made: 0 };
+  const calls = { fills: 0, glowAlphas: [] as number[], destroyed: false, made: 0, rings: 0 };
   const g: Record<string, unknown> = {
-    setDepth: () => g, clear: () => g, beginPath: () => g, moveTo: () => g, lineTo: () => g, closePath: () => g, strokePath: () => g, lineStyle: () => g,
+    setDepth: () => g, clear: () => g, beginPath: () => g, moveTo: () => g, lineTo: () => g, closePath: () => g, strokePath: () => g, strokeCircle: () => { calls.rings++; return g; }, lineStyle: () => g,
     fillStyle: (_c: number, a: number) => { calls.glowAlphas.push(a); return g; },
     fillPath: () => { calls.fills++; return g; },
     destroy: () => { calls.destroyed = true; },
@@ -37,7 +37,7 @@ const block = (placed: number, taken: number[]): Int32Array => {
   a[GEM_WORLD_BASE + GemW.placed] = placed;
   return a;
 };
-const view = { tick: 10, arcade: () => ({ stage: 1 }) } as unknown as RenderView;
+const view = { tick: 10, arcade: () => ({ stage: 1 }), forEachCharacter: () => undefined } as unknown as RenderView;
 const taken = (power: number): SimEvent => ({ tick: 10, sourceId: 0, kind: SimEventKind.gemTaken, seq: 0, team: 0, gem: 0, element: 1, power, x: 50, y: 60 });
 
 describe('untakenGems', () => {
@@ -66,7 +66,7 @@ describe('mountGemView', () => {
   it('holds a steady glow under reduced motion', () => {
     const run = (reduced: boolean, tick: number): number[] => {
       const a = setup();
-      mountGemView(a.scene, { tick, arcade: () => ({ stage: 2 }) } as unknown as RenderView, () => block(1, [0, 1, 1]), () => reduced);
+      mountGemView(a.scene, { tick, arcade: () => ({ stage: 2 }), forEachCharacter: () => undefined } as unknown as RenderView, () => block(1, [0, 1, 1]), () => reduced);
       a.events.emit('postupdate');
       return a.calls.glowAlphas;
     };
@@ -76,7 +76,7 @@ describe('mountGemView', () => {
 
   it('draws a burst for a gemTaken event and expires it', () => {
     const a = setup();
-    const v = { tick: 10, arcade: () => ({ stage: 1 }) };
+    const v = { tick: 10, arcade: () => ({ stage: 1 }), forEachCharacter: () => undefined };
     const feed = mountGemView(a.scene, v as unknown as RenderView, () => undefined, () => false);
     feed([taken(0)]);
     a.events.emit('postupdate');
@@ -85,6 +85,21 @@ describe('mountGemView', () => {
     v.tick = 10 + burstLife('pickup') + 1;
     a.events.emit('postupdate');
     expect(gemViewState(a.scene)?.bursts).toBe(0);
+  });
+
+  it('rings a Giant fighter and stops when the buff ends', () => {
+    const a = setup();
+    const gems = new Int32Array(GEMS_LENGTH);
+    gems[GEM_TEAM_BASE + GemT.active] = 3;
+    gems[GEM_TEAM_BASE + GemT.until] = 100;
+    const v = { tick: 10, arcade: () => ({ stage: 1, gameTick: v.tick }), forEachCharacter: (f: (c: unknown) => void) => { f({ team: 0, flags: 0, x: 0, y: 0, w: 40, h: 60 }); } };
+    mountGemView(a.scene, v as unknown as RenderView, () => gems, () => false);
+    a.events.emit('postupdate');
+    expect(gemViewState(a.scene)?.rings).toBe(1);
+    expect(a.calls.rings).toBe(1);
+    v.tick = 100;
+    a.events.emit('postupdate');
+    expect(gemViewState(a.scene)?.rings).toBe(0);
   });
 
   it('cleans up on shutdown', () => {

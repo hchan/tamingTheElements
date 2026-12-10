@@ -1,10 +1,12 @@
 import { ALL_ABILITIES } from '../../../data/abilities-all';
-import { BLEED_ENABLED, HOT_ENABLED, STATIC_ENABLED, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
+import { BLEED_ENABLED, HOT_ENABLED, HOT_PARTNER_ENABLED, STATIC_ENABLED, WEATHER_EFFECTS_ENABLED, WEATHER_RAIN_BURN_TRIM_EVERY, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
 import { flagBit } from '../../../flags';
 import { inFight, isArcade, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
-import { EntityFlag, MAX_ENTITIES, STATUS_SLOTS, World as W, type SimState } from '../../state';
+import { EntityFlag, EntityKind, MAX_ENTITIES, STATUS_SLOTS, World as W, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
+import { AmbientKind } from './ambient-weather';
+import { ambientWeatherOf } from './ambient-weather-step';
 import { removeStatus, StatusField, StatusId, statusBase, statusSlot } from '../status';
 
 /**
@@ -76,10 +78,30 @@ export function applyOt(world: SimWorld, _sink: EventSink, source: number, victi
   return false;
 }
 
-/** Applies the over-time riders of the hit's ability (a landed, unguarded, non-super hit). A heal kind (mending) lands on the attacker, a debuff on the victim. `table` is the data-injection seam for tests (default: the resolved flag-gated table). */
-export function otRiders(world: SimWorld, sink: EventSink, attacker: number, victim: number, defIdx: number, table: readonly (readonly [number, number])[] = RIDER_TABLE): void {
+/**
+ * Who a mending rider heals: the attacker, or with `partnerOn` (HOT_PARTNER_ENABLED) the living tag partner with the largest HP
+ * deficit when that deficit is greater than the attacker's (the first in roster order on a tie). Integer math only.
+ */
+export function mendTarget(world: SimWorld, attacker: number, partnerOn: boolean): number {
+  if (!partnerOn) return attacker;
+  const s = world.state;
+  const gap = (id: number): number => (s.maxHp[id] ?? 0) - (s.hp[id] ?? 0);
+  let best = attacker;
+  // Living teammates in roster order (as swap.ts tagTargets; not imported, swap -> match would close a cycle through hit.ts).
+  for (let m = 0; m < MAX_ENTITIES; m++) {
+    if (m === attacker || s.kind[m] !== EntityKind.character || s.team[m] !== s.team[attacker] || !isLive(s, m)) continue;
+    if (gap(m) > gap(best)) best = m;
+  }
+  return best;
+}
+
+/** Applies the over-time riders of the hit's ability (a landed, unguarded, non-super hit). A heal kind (mending) lands on the attacker (or its hurt tag partner when `partnerOn`), a debuff on the victim. `table` is the data-injection seam for tests (default: the resolved flag-gated table). */
+export function otRiders(world: SimWorld, sink: EventSink, attacker: number, victim: number, defIdx: number, table: readonly (readonly [number, number])[] = RIDER_TABLE, partnerOn: boolean = HOT_PARTNER_ENABLED): void {
   if (!otOn(world.state)) return;
-  for (const [def, kind] of table) if (def === defIdx) applyOt(world, sink, attacker, OT_SPECS[kind]?.heal === true ? attacker : victim, kind);
+  for (const [def, kind] of table) {
+    if (def !== defIdx) continue;
+    applyOt(world, sink, attacker, OT_SPECS[kind]?.heal === true ? mendTarget(world, attacker, partnerOn) : victim, kind);
+  }
 }
 
 /**
@@ -87,10 +109,12 @@ export function otRiders(world: SimWorld, sink: EventSink, attacker: number, vic
  * period (the last pulse lands on the expiry tick, before `status` clears it). Pulses are not hits: no hit-stop, stun, combo,
  * meter or knockback. A DoT never takes a hero below OT_DOT_FLOOR_HP and emits `damage` plus `otPulse`; a HoT emits `otPulse`.
  */
-export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink): void {
+export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink, weatherEffects: boolean = WEATHER_EFFECTS_ENABLED): void {
   const s = world.state;
   if (!otOn(s) || !inFight(s)) return;
   const g = now(s);
+  // Weather effect (dark, WEATHER_EFFECTS_ENABLED): in rain, burning loses one tick of time every WEATHER_RAIN_BURN_TRIM_EVERY ticks.
+  const rainTrim = weatherEffects && g % WEATHER_RAIN_BURN_TRIM_EVERY === 0 && ambientWeatherOf(s).kind === AmbientKind.rain;
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (!isLive(s, id)) continue;
     for (let slot = 0; slot < STATUS_SLOTS; slot++) {
@@ -99,6 +123,7 @@ export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink)
       if (sid < StatusId.burning || sid > StatusId.static) continue;
       const spec = OT_SPECS[sid - StatusId.burning];
       if (spec === undefined) continue;
+      if (rainTrim && sid === StatusId.burning) s.status[b + StatusField.expire] = (s.status[b + StatusField.expire] ?? 0) - 1;
       const age = g - (s.status[b + StatusField.start] ?? 0);
       if (age <= 0 || age % spec.periodTicks !== 0) continue;
       const source = s.status[b + StatusField.source] ?? 0;

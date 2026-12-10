@@ -2,6 +2,8 @@ import { SimEventKind, TrapReason, type SimEvent } from '@core/index';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
+import { GEM_POWERUPS } from '../app/gem-powerups';
+import { gemTakenView } from '../hud/gem-taken-view';
 
 /** A line for the screen-reader live region. `important` lines bypass throttling and are assertive. */
 export interface Announcement {
@@ -68,6 +70,11 @@ export function announcementsFor(
         if (a) out.push(a);
         break;
       }
+      case SimEventKind.gemTaken: {
+        const a = gemAnnouncement(e);
+        if (a) out.push(a);
+        break;
+      }
       case SimEventKind.elementalCast: {
         const a = elementalAnnouncement(e);
         if (a) out.push(a);
@@ -118,6 +125,18 @@ const ELEMENTAL_LINES: readonly (readonly [string, string])[] = [
   ['Stoneskin', 'armor up'],
   ['Gale', 'speed up'],
 ];
+
+/** "Your Fire gem: Homing shot." / "Enemy Earth gem fizzled." Polite; words carry the element and the power-up, never colour alone. */
+function gemAnnouncement(e: SimEvent): Announcement | undefined {
+  const v = gemTakenView(e);
+  if (!v) return undefined;
+  const mine = v.team === 0;
+  const label = `${v.element.slice(0, 1).toUpperCase()}${v.element.slice(1)} gem`;
+  const power = GEM_POWERUPS[v.element]?.find((p) => p.id === v.powerUpId)?.name;
+  const who = mine ? 'Your' : 'Enemy';
+  const text = power === undefined ? `${who} ${label} fizzled.` : `${who} ${label}: ${power}.`;
+  return { key: `gem${mine ? 'Mine' : 'Foe'}${v.element}${power === undefined ? 'Fizzle' : ''}`, text, important: false };
+}
 
 /** "Your Gale: speed up." / "Enemy Cleanse: 2 debuffs cleared." Polite; the key carries the side and the element. */
 function elementalAnnouncement(e: SimEvent): Announcement | undefined {
