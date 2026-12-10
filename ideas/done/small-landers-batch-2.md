@@ -1,6 +1,9 @@
-# small-landers-batch-2
+---
+status: done
+added: 2026-12-10
+---
 
-Status: done. Priority: LOW.
+# small-landers-batch-2
 
 Landed from finished worktree branches onto main:
 
@@ -10,4 +13,4 @@ Landed from finished worktree branches onto main:
 - bonus-stage-keep-focus-after-smash
 - design-doc-drift-tests
 
-Skipped: idle-halo-proto-key (touches src/game/fx/*, frozen).
+Skipped: idea idle-halo-proto-key (touches src/game/fx/*, frozen).
