@@ -284,3 +284,20 @@ export const DEVIL_COOLDOWN_TICKS = 650;
 export const DEVIL_SHOVE_TICKS = 40;
 export const DEVIL_STEP_PX = 2;
 export const DEVIL_SWAY_PX = 1;
+
+/**
+ * Ember Flutter (dark slice, ideas/done/signature-slot3-fiara-dark.md; the design row is the Ember Moth): with `EMBER_FLUTTER_ENABLED` on, Fiara's
+ * slot-3 Fire Bomb (TrapKind.fireBomb, unchanged kind; separate from the withSummons TrapKind.moth) flutters FLUTTER_STEP_PX per axis toward the
+ * foe, bursts for FLUTTER_DAMAGE in a FLUTTER_BLAST_PX square when the foe touches that square or FLUTTER_LIFE_TICKS after arming, and any foe
+ * shot that overlaps it pops it early (TrapReason.broken) for FLUTTER_HALF_DAMAGE in a FLUTTER_HALF_BLAST_PX square. Cooldown FLUTTER_COOLDOWN_TICKS.
+ * Not built yet: the 5 hp tithe, water dousing. Estimates.
+ */
+export const EMBER_FLUTTER_ENABLED = false;
+export const FLUTTER_OWNER = 'fiara';
+export const FLUTTER_STEP_PX = 3;
+export const FLUTTER_BLAST_PX = 56;
+export const FLUTTER_HALF_BLAST_PX = 28;
+export const FLUTTER_DAMAGE = 20;
+export const FLUTTER_HALF_DAMAGE = 10;
+export const FLUTTER_LIFE_TICKS = 200;
+export const FLUTTER_COOLDOWN_TICKS = 500;
