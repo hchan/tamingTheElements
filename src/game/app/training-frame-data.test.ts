@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_ABILITIES, CHARACTERS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, type RenderView,
+  ALL_ABILITIES, CHARACTERS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
 } from '@core/index';
 import { FRAME_TRACE, type TraceRow } from './training-frame-trace.generated';
 import {
@@ -198,5 +198,38 @@ describe('Super jump frame data', () => {
     const off = new LastCastTracker(0, { ...on, enabled: false });
     off.poll(fullView({ dash: 0, superJump: true }));
     expect(off.poll(fullView({ dash: 30, superJump: true }))).toMatchObject({ label: 'Dash' });
+  });
+});
+
+describe('Elemental and Trap casts', () => {
+  const elemView = (
+    id: number,
+    el?: { name: string; readyTick: number; cooldownTicks: number; activeUntil: number },
+    trap?: { readyTick: number; cooldownTicks: number },
+  ) =>
+    asView({
+      actionBar: () => ({ abilities: [], elemental: el, trap }),
+      arcade: () => ({ active: () => id, dashIn: () => 0, guarding: () => false, superJump: () => false }),
+    });
+  const ember = (readyTick: number, activeUntil: number) => ({ name: 'Ember', readyTick, cooldownTicks: 1000, activeUntil });
+  it('reports an elemental cast with the buff as active', () => {
+    const t = new LastCastTracker();
+    expect(t.poll(elemView(3, ember(0, 0)))).toBeUndefined();
+    expect(t.poll(elemView(3, ember(1500, 700)))).toEqual({
+      startup: 0, active: 200, recovery: 800, startupKnown: false, label: 'Ember', team: 0,
+    });
+    expect(t.poll(elemView(3, ember(1500, 700)))).toBeUndefined();
+  });
+  it('treats a tag swap as a first sight', () => {
+    const t = new LastCastTracker();
+    t.poll(elemView(3, ember(0, 0)));
+    expect(t.poll(elemView(4, ember(900, 0)))).toBeUndefined();
+  });
+  it('reports a trap cast with the arm time as startup', () => {
+    const t = new LastCastTracker();
+    expect(t.poll(elemView(3, undefined, { readyTick: 0, cooldownTicks: 400 }))).toBeUndefined();
+    expect(t.poll(elemView(3, undefined, { readyTick: 450, cooldownTicks: 400 }))).toEqual({
+      startup: TRAP_ARM_TICKS, active: 0, recovery: 400 - TRAP_ARM_TICKS, startupKnown: true, label: 'Trap', team: 0,
+    });
   });
 });
