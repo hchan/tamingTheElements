@@ -15,3 +15,5 @@ Why: replay value beyond Play, Versus and Online. See [archon-board-layer](archo
 - Dependencies: seeded sfc32 streams already exist; modifiers that change the sim need a SIM_VERSION bump and are one agent at a time. Player-facing names must avoid Classic, Arcade, ruleset and Capture.
 - GPU-suitable: no (menu art stills only, optional).
 - Owner-gated: yes (new modes and menu entries; the menu is fixed at five entries).
+
+Progress: 2026-12-10 daily-challenge-seed-helper: pure `dailyChallenge(dateUtc)` and `dailyShareLine` in src/game/app/daily-challenge.ts (see [done](../done/daily-challenge-seed-helper.md)); not wired, no menu entry, no sim modifiers. Idea stays open.
