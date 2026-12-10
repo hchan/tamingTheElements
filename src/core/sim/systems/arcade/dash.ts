@@ -1,6 +1,6 @@
 import {
-  DASH_ATTACK_CANCEL_FROM, DASH_CANCEL_TICKS, DASH_COOLDOWN_TICKS, DASH_RECOVERY_TICKS, DASH_SPEED_MULT, DASH_TICKS,
-  METER_PERFECT_DODGE,
+  DASH_ATTACK_CANCEL_FROM, DASH_CANCEL_TICKS, DASH_COOLDOWN_TICKS, DASH_CURVE_SUM_PM, DASH_RECOVERY_TICKS, DASH_SPEED_MULT,
+  DASH_TICKS, METER_PERFECT_DODGE, ROLL_COOLDOWN_TICKS, ROLL_ENABLED, ROLL_LAND_PX, ROLL_MAX_PX, ROLL_TRIGGER_PX,
 } from '../../../data/arcade';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../../math/dir8';
 import { now } from '../../clock';
@@ -14,7 +14,7 @@ import { isRooted } from './snag';
 import { isRunning, runDirection } from './run-move';
 import { pending, Press, usePress } from './buffer';
 import { gainMeter } from './meter';
-import { dashTick, isDashInvulnerable, isFree } from './stun';
+import { dashTick, isDashInvulnerable, isFree, isRoll } from './stun';
 
 /**
  * Starts `team`'s dash (FUN-DESIGN 2.7) on a pending dash press (a `Cmd.dash` edge or a double tap, buffered like the
@@ -40,11 +40,32 @@ export function startDash(world: SimWorld, sink: EventSink, team: number, raw: C
   const speed = (s.speed[id] ?? 0) * DASH_SPEED_MULT;
   s.vx[id] = (DIR8_X[dir] ?? 0) * speed;
   s.vy[id] = (DIR8_Y[dir] ?? 0) * speed;
+  const roll = held >= 0 && run < 0 ? rollTravel(s, id, foe, DIR8_X[dir] ?? 0) : 0;
+  if (roll > 0) s.vx[id] = ((DIR8_X[dir] ?? 0) * roll * 1000) / DASH_CURVE_SUM_PM; // a roll covers `roll` px along x
   s.arcade[e + ArcadeE.dashUntil] = g + DASH_TICKS;
-  s.arcade[e + ArcadeE.dashReadyAt] = g + DASH_COOLDOWN_TICKS;
+  s.arcade[e + ArcadeE.rollMark] = roll > 0 ? g + DASH_TICKS : 0;
+  s.arcade[e + ArcadeE.dashReadyAt] = g + (roll > 0 ? ROLL_COOLDOWN_TICKS : DASH_COOLDOWN_TICKS);
   s.arcade[e + ArcadeE.dashDodged] = 0;
   usePress(s, team, Press.dash);
   sink.emit(id, SimEventKind.dashed, { dir });
+}
+
+/**
+ * The x travel in px of a roll for `id` dashing along x sign `dx` (-1, 0 or 1) at `foe`, 0 when it is a plain dash: the
+ * roll needs ROLL_ENABLED, an x component toward the foe and the foe's box within ROLL_TRIGGER_PX along x. It ends
+ * ROLL_LAND_PX beyond the foe's far edge, at most ROLL_MAX_PX of travel (FUN-DESIGN 2.7).
+ */
+function rollTravel(s: SimState, id: number, foe: number, dx: number): number {
+  if (!ROLL_ENABLED || foe < 0 || dx === 0) return 0;
+  const x = s.x[id] ?? 0;
+  const w = s.w[id] ?? 0;
+  const fx = s.x[foe] ?? 0;
+  const fw = s.w[foe] ?? 0;
+  if ((fx + fw / 2 > x + w / 2 ? 1 : -1) !== dx) return 0;
+  const gap = dx > 0 ? fx - (x + w) : x - (fx + fw);
+  if (gap > ROLL_TRIGGER_PX) return 0;
+  const far = dx > 0 ? fx + fw + ROLL_LAND_PX - x : x + w - (fx - ROLL_LAND_PX); // the hero ends fully clear of the foe
+  return Math.min(Math.max(far, 1), ROLL_MAX_PX);
 }
 
 /**
@@ -70,7 +91,7 @@ export function checkPerfectDodge(s: SimState, sink: EventSink, id: number, targ
 export function cancelDashIntoAttack(world: SimWorld, team: number): void {
   const s = world.state;
   const id = controlledId(world, team);
-  if (id < 0 || dashTick(s, id) < DASH_ATTACK_CANCEL_FROM) return;
+  if (id < 0 || dashTick(s, id) < DASH_ATTACK_CANCEL_FROM || isRoll(s, id)) return; // a roll cannot cancel into an attack
   if (!pending(s, team, Press.primary) && !pending(s, team, Press.secondary)) return;
   s.arcade[id * ARCADE_E + ArcadeE.dashUntil] = now(s) - DASH_RECOVERY_TICKS;
   s.vx[id] = 0;

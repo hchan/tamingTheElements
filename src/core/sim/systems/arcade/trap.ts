@@ -191,6 +191,45 @@ function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, r
 }
 
 /**
+ * Ember Moth counterplay (withSummons, dark; no burst, `trapTriggered` doused): a live moth is removed when its owner is KO'd, or
+ * when an armed enemy Puddle overlaps it. `douseMoths` handles a Water cast. Nothing exists with the flag off.
+ */
+function stepMothCounter(s: SimState, sink: EventSink): void {
+  const a = s.arcade;
+  const g = now(s);
+  for (let slot = 0; slot < TRAP_WORLD_MAX; slot++) {
+    const b = slotBase(slot);
+    if (a[b + TrapF.kind] !== TrapKind.moth) continue;
+    if ((s.hp[a[b + TrapF.owner] ?? 0] ?? 0) <= 0) {
+      endTrap(s, sink, slot, TrapReason.doused);
+      continue;
+    }
+    const mx = a[b + TrapF.x] ?? 0;
+    const my = a[b + TrapF.y] ?? 0;
+    for (let p = 0; p < TRAP_WORLD_MAX; p++) {
+      const pb = slotBase(p);
+      if (a[pb + TrapF.kind] !== TrapKind.puddle || a[pb + TrapF.team] === a[b + TrapF.team] || g < (a[pb + TrapF.armAt] ?? 0)) continue;
+      if (Math.abs((a[pb + TrapF.x] ?? 0) - mx) < TRAP_BOX_PX && Math.abs((a[pb + TrapF.y] ?? 0) - my) < TRAP_BOX_PX) {
+        endTrap(s, sink, slot, TrapReason.doused);
+        break;
+      }
+    }
+  }
+}
+
+/** A Water cast from `team` over the box douses every other-team Ember Moth it overlaps (no burst). */
+export function douseMoths(s: SimState, sink: EventSink, team: number, x: number, y: number, w: number, h: number): void {
+  const a = s.arcade;
+  for (let slot = 0; slot < TRAP_WORLD_MAX; slot++) {
+    const b = slotBase(slot);
+    if (a[b + TrapF.kind] !== TrapKind.moth || a[b + TrapF.team] === team) continue;
+    const tx = a[b + TrapF.x] ?? 0;
+    const ty = a[b + TrapF.y] ?? 0;
+    if (x < tx + TRAP_BOX_PX && tx < x + w && y < ty + TRAP_BOX_PX && ty < y + h) endTrap(s, sink, slot, TrapReason.doused);
+  }
+}
+
+/**
  * The per-tick trap pass, table order: `trapArmed` on the arming tick; then an armed trap whose trigger box (TRAP_BOX_PX
  * inflated by TRAP_TRIGGER_PX) holds the other team's controlled, vulnerable fighter fires on it (`overlap`), except
  * the Puddle, which slows it (its `trapSlowUntil` becomes now + TRAP_PUDDLE_LINGER_TICKS) and stays; a trap at its
@@ -201,6 +240,7 @@ export function stepTraps(world: SimWorld, sink: EventSink): void {
   const a = s.arcade;
   const g = now(s);
   const fight = inFight(s);
+  stepMothCounter(s, sink);
   for (let slot = 0; slot < TRAP_WORLD_MAX; slot++) {
     const b = slotBase(slot);
     const kind = a[b + TrapF.kind] ?? 0;

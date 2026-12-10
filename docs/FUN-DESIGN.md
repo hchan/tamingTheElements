@@ -374,6 +374,7 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
   +100 meter (at most once per dash).
 - **Dash curve and attack cancel** (SIM_VERSION 66): the 12 ticks follow `DASH_CURVE_PM` (section 2.3a), and a primary or
   secondary press from dash tick 10 cancels the rest into the attack.
+- **Roll to cross** (SIM_VERSION 150, shipped OFF: `ROLL_ENABLED` false): a dash pressed with a held direction toward a foe within `ROLL_TRIGGER_PX` is a roll that lands `ROLL_LAND_PX` behind it (travel capped at `ROLL_MAX_PX`), with no i-frames, no attack cancel, `ROLL_RECOVERY_TICKS` of rest and `ROLL_COOLDOWN_TICKS` of cooldown (`rollMark`, `isRoll`). Off by balance: see ideas/done/mvc-roll-cross-slice.md.
 - **Cancels:** on a confirmed hit, a dash can cancel the attacker's remaining melee recovery within 10 ticks of the
   confirm (the dash-cancel combo route).
 - Built in WP 15 (`systems/arcade/dash.ts`, table in `data/arcade.ts`): `Cmd.dash` is bit 11 (Classic masks it); its
