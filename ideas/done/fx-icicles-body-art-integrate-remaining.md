@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: low
 added: 2026-12-08
 sim: no
@@ -18,3 +18,7 @@ Findings:
 - Style is smooth and glowing (sci-fi blade), not grim faceted painterly ice. Best row if reused: row 1 (top).
 
 Revise (art session): i2i from the shipped icicles.png upscaled, denoise 0.35-0.45, or t2i on 1024x512 with one short thick shard filling 60 percent of the height. Prompt: "short thick jagged ice shard, faceted frozen crystal, dark outline, muted steel blue, painterly texture, pointing right, pure black background"; negative: glow, bloom, lightsaber, sword, text, people, cartoon, smooth gradient. Keep a pale ice-chip trail. Ship at 160x84 for the loop asset.
+
+## Closed 2026-12-10
+
+Closed 2026-12-10: the only remaining work is art regeneration, which belongs to the tte-art-gpu-server session (shipped icicles.png and its manifest entry stay; the rejected r6 candidate was never committed). No narrower idea carries it; a new candidate is a fresh art-session submission. See [parent](fx-icicles-body-art-integrate.md).
