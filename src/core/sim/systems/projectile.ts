@@ -25,10 +25,10 @@ import { releaseCount, slotAbility, SUPER_BULLET } from './ability-info';
 import { castDir } from './arcade/aim';
 import { gemHoming, gemOnSpawn, gemPower, shardGrace } from './arcade/gem-effects';
 import { gemPierce, gemPierced } from './arcade/gem-earth-air';
-import { shotBlocked } from './arcade/terrain';
+import { kindOf, shotBlocked } from './arcade/terrain';
 import { freeRoot } from './arcade/snag';
 import { initSteer, steerStep } from './arcade/steer';
-import { douseTraps } from './arcade/trap';
+import { douseMoths, douseTraps } from './arcade/trap';
 import { SANDSTORM_SHOT_SPEED_PM, SNAG_FIRE_ABILITIES, Weather } from '../../data/arcade';
 import { GEM_SHARD_COUNT, GEM_SHARD_DAMAGE_PM, GEM_SHARD_GRACE_TICKS, GEM_SHARD_SIZE_PM, GemWater } from '../../data/gems';
 
@@ -251,6 +251,8 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     if (isArcade(s) && SNAG_FIRE_ABILITIES.includes(ABILITY_DEFS[s.defId[id] ?? 0]?.id ?? '')) {
       douseTraps(s, sink, s.team[id] ?? 0, x, y, s.w[id] ?? 0, s.h[id] ?? 0);
     }
+    // Arcade only: a Water hero's shot douses enemy Ember Moths (arcade/trap.ts; none exist unless withSummons).
+    if (isArcade(s) && kindOf(s, s.owner[id] ?? 0) === 2) douseMoths(s, sink, s.team[id] ?? 0, x, y, s.w[id] ?? 0, s.h[id] ?? 0);
     // Arcade only: a hover shot (Glimmaw's lure-orb) stops after its travel and lingers as a hazard, then fades.
     const hov: AbilityDefB | undefined = isArcade(s) ? ALL_ABILITIES[s.defId[id] ?? 0] : undefined;
     if (hov?.hoverStopPx !== undefined) {
