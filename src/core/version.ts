@@ -444,5 +444,7 @@
  *    Re-record reason: behaviour changes only with the down+elemental chord on a team with a bench partner; goldens that press it (if any) change, the rest only the simVersion header.
  * 143: Arcade only (Classic hashes unchanged). Support slice C (ideas/done/support-entry-boost-slice.md): a partner Cleanse arms the bench partner with an entry boost (`ArcadeE.entryBoostUntil`, ARCADE_E 28 -> 29, expires ENTRY_BOOST_EXPIRE_TICKS = 500 after the cast); the tag entrance consumes it for ENTRY_BOOST_SHIELD_TICKS (30) extra invulnerability and `tagIn` gains `boost`. Shield is the only kind so far. Stacked on 142 (bench heal).
  *    Re-record reason: the Arcade state layout grew by one int per entity, so Arcade state hashes and goldens change; ArcadeE grew by one int on top of bench heal (142); Classic goldens change only in the simVersion header.
+ * 147: Arcade only (Classic hashes unchanged). Element gems go live (ideas/done/element-gems-golive-slice.md): `GEMS_ON` (core and app) and `GEM_GUIDE_LIVE` flip to true, so Arcade matches spawn gems and carry the gem block. 144-146 are taken or in flight.
+ *    Re-record reason: the Arcade match now creates the gem block and spawns gems, so Arcade state hashes, goldens and balance baselines change; Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 143;
+export const SIM_VERSION = 147;

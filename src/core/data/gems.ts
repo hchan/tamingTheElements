@@ -2,7 +2,7 @@
  * Element gems, sim data (docs/design/element-gems.md, slice G1). Numbers marked estimate in the design are first values.
  * Arcade only, behind `GEMS_ON`: with it false the gem block is zero-length and no gem code touches state.
  */
-export const GEMS_ON = false;
+export const GEMS_ON = true;
 /** Gems per round; taken gems do not respawn in the round (design: Count). */
 export const GEMS_PER_ROUND = 3;
 /** Power-up kinds per element (the three of docs/design/element-gems.md "Power-ups"). */
