@@ -8,3 +8,17 @@
   border-radius: 8px;
   padding: 14px 14px;
 }
+
+/* About body text sits on a dark card (same family as the Online lobby card) so the full-brightness page art never runs under it. */
+#menu .menuPage > .aboutPanel {
+  box-sizing: border-box;
+  margin: 0.8em 0;
+  padding: 0.4em 1em;
+  border-radius: 8px;
+  background: rgba(10, 10, 30, 0.82);
+  color: #fff;
+}
+#menu .menuPage > .aboutPanel p:first-child,
+#menu .menuPage > .aboutPanel h2:first-child {
+  margin-top: 0.4em;
+}
