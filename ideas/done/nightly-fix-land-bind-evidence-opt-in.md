@@ -1,3 +1,7 @@
+---
+status: done
+---
+
 # nightly-fix-land: bind evidence, opt-in
 
 Status: done. Priority: medium. Size S, sim no.
