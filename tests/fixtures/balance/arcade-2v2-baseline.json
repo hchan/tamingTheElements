@@ -21,26 +21,26 @@
     "brazgor": 0.516,
     "curomo": 0.457,
     "cyclonius": 0.489,
-    "durrok": 0.527,
-    "echo": 0.478,
+    "durrok": 0.533,
+    "echo": 0.484,
     "fiara": 0.484,
-    "glimmaw": 0.476,
+    "glimmaw": 0.47,
     "hyalia": 0.438,
     "ishimi": 0.478,
-    "kindrel": 0.538,
-    "lavax": 0.473,
+    "kindrel": 0.533,
+    "lavax": 0.478,
     "morblass": 0.489,
     "nykra": 0.505,
     "ouroth": 0.5,
-    "pax": 0.533,
+    "pax": 0.527,
     "quarrak": 0.516,
     "rokcore": 0.582,
     "sindarosa": 0.402,
     "treenoc": 0.446,
-    "umbrel": 0.538,
+    "umbrel": 0.543,
     "vortigal": 0.495,
     "wispera": 0.625,
-    "zephra": 0.538
+    "zephra": 0.533
   },
   "styleSummary": {
     "styles": [
@@ -84,24 +84,24 @@
     },
     "byElement": {
       "air": {
-        "melee": 0.533,
-        "ranged": 0.488,
-        "gap": 0.045
+        "melee": 0.535,
+        "ranged": 0.487,
+        "gap": 0.048
       },
       "earth": {
         "melee": 0.502,
-        "ranged": 0.545,
-        "gap": -0.043
+        "ranged": 0.547,
+        "gap": -0.045
       },
       "fire": {
-        "melee": 0.518,
-        "ranged": 0.453,
-        "gap": 0.065
+        "melee": 0.516,
+        "ranged": 0.455,
+        "gap": 0.061
       },
       "water": {
         "melee": 0.48,
-        "ranged": 0.481,
-        "gap": -0.001
+        "ranged": 0.479,
+        "gap": 0.001
       }
     },
     "top6": {
@@ -115,11 +115,11 @@
     "compositions": {
       "MM": {
         "games": 736,
-        "winRate": 0.484
+        "winRate": 0.482
       },
       "MR": {
         "games": 2944,
-        "winRate": 0.512
+        "winRate": 0.513
       },
       "RR": {
         "games": 736,
