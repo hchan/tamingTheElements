@@ -1,0 +1,65 @@
+import { actionFromKey, DirRepeat } from './board-keys';
+import { boardInput, type BoardAction as ControllerAction } from './board-controller';
+import type { BoardCursor } from './board-cursor';
+import { boardDrawList, type DrawItem, type DrawPoint } from './board-draw';
+import { layoutBoard } from './board-layout';
+import type { BoardRun, FightRequest } from './board-run';
+import type { Move } from '../../core';
+
+/** Board scene model (archon-board-layer slice D, last pure step before the Phaser scene): input to draw list. No Phaser, no DOM. */
+export interface BoardFrameModel {
+  readonly run: BoardRun;
+  /** Replaced each frame by the controller's result. */
+  cursor: BoardCursor;
+  readonly repeat: DirRepeat;
+}
+
+export interface FrameInput {
+  /** Key codes held now (KeyboardEvent.code). */
+  readonly held: Iterable<string>;
+  /** Key codes newly pressed this frame. */
+  readonly pressed: readonly string[];
+  /** Monotonic time in ms. */
+  readonly nowMs: number;
+  readonly width: number;
+  readonly height: number;
+  readonly points?: readonly DrawPoint[];
+}
+
+export interface FrameResult {
+  readonly items: DrawItem[];
+  /** Announcer lines of this frame joined with a space; undefined when none. */
+  readonly line?: string;
+  /** Set when a contest was confirmed; the caller runs the fight. */
+  readonly fight?: FightRequest;
+  readonly pending?: Move;
+}
+
+export function newBoardFrameModel(run: BoardRun, cursor: BoardCursor): BoardFrameModel {
+  return { run, cursor, repeat: new DirRepeat() };
+}
+
+/** One frame: held directions (auto-repeated) and pressed keys go through the controller, then the draw list is rebuilt. */
+export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResult {
+  const actions: ControllerAction[] = [];
+  const dir = model.repeat.updateKeys(input.held, input.nowMs);
+  if (dir !== undefined) actions.push({ kind: 'dir', dir });
+  for (const code of input.pressed) {
+    const a = actionFromKey(code);
+    if (a === 'confirm') actions.push({ kind: 'confirm' });
+    else if (a === 'cancel') actions.push({ kind: 'cancel' });
+    // 'reach' and 'concede' do nothing yet (no controller action for them).
+  }
+  const lines: string[] = [];
+  let fight: FightRequest | undefined;
+  let pending: Move | undefined;
+  for (const action of actions) {
+    const r = boardInput({ run: model.run, cursor: model.cursor }, action);
+    model.cursor = r.cursor;
+    if (r.boardLine !== undefined) lines.push(r.boardLine);
+    if (r.fight !== undefined) { fight = r.fight; pending = r.pending; }
+  }
+  const items = boardDrawList(layoutBoard(input.width, input.height, model.cursor), { pieces: model.run.state.pieces, points: input.points });
+  const line = lines.length > 0 ? lines.join(' ') : undefined;
+  return { items, ...(line !== undefined && { line }), ...(fight !== undefined && { fight, pending }) };
+}
