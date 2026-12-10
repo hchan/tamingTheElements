@@ -433,5 +433,8 @@
  *    Re-record reason: 2v2 life re-fit after stun retune (the 2v2 spread was outside .424-.584); Classic bit-identical; Arcade goldens that run a 2v2 or 3v3 roster of a moved hero and the Arcade 2v2 baseline re-recorded because Arcade behaviour changed on purpose.
  * 134: Arcade only (Classic hashes unchanged). Earth-stage rock cover for the Fire Bomb (area-blast-terrain-hit-event): a bomb whose centre-to-foe line crosses a rock (owner not an earth hero, bomb centre not inside a rock) hits nothing and emits blastBlocked {x, y} (new event kind 86); no new state. A super-band clip was built and dropped: it moved 2v2 hyalia -5.5pp (over the 5.0pp tolerance), the bomb-only rule moved no hero over 0.6pp in 2v2 and none over 1.4pp in 1v1 (treenoc 40.2 -> 41.6).
  *    Re-record reason: Arcade goldens and baselines that plant a Fire Bomb on an earth stage change because Arcade behaviour changed on purpose; Classic bit-identical; every golden changes its simVersion header.
+ * 135: Arcade only (Classic hashes unchanged). 3v3 race-spread retune: new per-race `ARCADE_3V3_LIFE_ADJ_PM` (team size 3 only, per mille on top of `ARCADE_2V2_LIFE_PM`: fiara 1120, pax 1060, lavax 1050, wispera 1050, sindarosa 1040, ishimi 960, curomo 940, rokcore 880; other races 1000). 1v1 and 2v2 life are bit-identical (`ARCADE_2V2_LIFE_PM` untouched, no flat 3v3 scale).
+ *    Measured (fun:gates teamSize 3, 16 seeds, seed 1, legacy 12): race win rate before .290 (fiara) to .761 (rokcore), after .432 (sindarosa) to .602 (rokcore); round median 68.3 -> 68.8 s, time-over rate 0.023 -> 0.031.
+ *    Re-record reason: 3v3 race spread .290-.761 narrowed to .432-.602 on purpose; Classic, Arcade 1v1 and 2v2 unchanged (balance:compare for 1v1, --roster full and --team-size 2 prove it); Arcade goldens that run a 3v3 roster of an adjusted hero change hashes, the rest only the simVersion header.
  */
-export const SIM_VERSION = 134;
+export const SIM_VERSION = 135;
