@@ -43,7 +43,7 @@ export function cleansableCount(world: SimWorld, id: number): number {
 
 /**
  * `team`'s controlled hero casts on a pending cleanse press. Refused (the press stays buffered) outside the fight, while
- * not `isFree`, or on cooldown. A rooted or guarding hero may cast. Emits `cleanse {element, team, cleared}` (element:
+ * not `isFree`, or on cooldown. A rooted or guarding hero may cast. Emits `cleanse {element, team, cleared}` (the partner branch adds `target` (the partner id) and `boost` 1, the entry boost it armed; element:
  * the hero's kind, 1..4 or 5 for void; cleared: debuffs ended, possibly 0).
  */
 export function castCleanse(world: SimWorld, sink: EventSink, team: number): void {
@@ -89,5 +89,5 @@ function castPartnerCleanse(world: SimWorld, sink: EventSink, team: number, id: 
   cleared += cleanseCc(world, sink, target);
   cleared += cleanseOt(world, sink, target);
   usePress(s, team, Press.cleanse);
-  sink.emit(id, SimEventKind.cleanse, { element: kindOf(s, id), team, cleared, target });
+  sink.emit(id, SimEventKind.cleanse, { element: kindOf(s, id), team, cleared, target, boost: 1 });
 }

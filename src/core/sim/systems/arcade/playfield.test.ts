@@ -75,7 +75,7 @@ describe('playfield rectangle', () => {
     const span = (PF.w - ARENA_WIDTH) / 2;
     expect([s.x[0], s.x[2]]).toEqual([ARCADE_P1_START_X, ARCADE_P2_START_X]);
     expect([ARCADE_P1_START_X, ARCADE_P2_START_X]).toEqual([span + 320, span + ARENA_WIDTH - 320 - CHARACTER_WIDTH]);
-    // SIM_VERSION 144: local Versus starts close; the gap between the hero boxes is at most 480 px.
+    // SIM_VERSION 149: local Versus starts close; the gap between the hero boxes is at most 480 px.
     expect(ARCADE_P2_START_X - ARCADE_P1_START_X - CHARACTER_WIDTH).toBeLessThanOrEqual(480);
   });
 });
