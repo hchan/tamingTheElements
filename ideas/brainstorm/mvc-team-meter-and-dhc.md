@@ -8,3 +8,7 @@ priority: medium
 # Shared team meter and hyper combos
 
 Source of the idea: Street Fighter II / Marvel vs Capcom. One meter for the team, stack levels, a delayed hyper combo that swaps heroes mid super. Check against the existing meter (METER_BAR) and super archetypes.
+
+Merged 2026-12-10: mvc-delayed-hyper. Unique lines carried over: chain two supers in a row (delayed hyper) for extra damage, with a meter cost per level;
+a team hyper where all three heroes act at once; check the chaining against the Super archetypes before design. Sim: super chaining and meter cost
+(SIM_VERSION bump).
