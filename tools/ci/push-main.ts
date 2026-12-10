@@ -51,7 +51,7 @@ export async function runCli(argv: readonly string[], d: PusherDeps): Promise<Cl
   return { code: EXIT_BY_KIND[o.kind], line: `push:main ${o.kind} lease=${o.lease}: ${o.reason}` };
 }
 
-/** Shadow evidence only (no bindEvidence): a manual push also writes evidence-shadow.jsonl rows and is never blocked by the ledger. */
+/** Shadow evidence by default: a manual push also writes evidence-shadow.jsonl rows and is never blocked by the ledger. `TTE_BIND_EVIDENCE=1` opts in to binding (a refusing ledger blocks the push), the same opt-in as nightly-fix-land.ts. */
 export function realDeps(): PusherDeps {
   const run: Run = (cmd, args, cwd, env, timeoutMs) => {
     const r = spawnSync(cmd, [...args], { cwd, env: env as NodeJS.ProcessEnv, encoding: 'utf8', timeout: timeoutMs });
@@ -63,6 +63,7 @@ export function realDeps(): PusherDeps {
   return {
     env: process.env, repo, leaseDir: pushLeaseDirFor(common, join(repo, '.git')), run, now,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)), hardStopMs: now() + MANUAL_HARD_STOP_MS,
+    bindEvidence: process.env.TTE_BIND_EVIDENCE === '1',
     evidencePath: defaultEvidencePath(common !== '' ? common : join(repo, '.git')),
     out: (s) => process.stdout.write(s),
   };
