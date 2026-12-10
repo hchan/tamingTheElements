@@ -14,3 +14,4 @@ Source of the idea: Street Fighter II / Marvel vs Capcom. MvC-style: call the be
 - 2026-12-10 (assist-call-design-dark-slice): FUN-DESIGN 2.31 written (input bit 17, cooldown, damage taken, Tag rules), dark data `src/core/data/arcade-assist.ts` (`ASSIST_ENABLED = false`, 24-row table, estimates) with a test. Remaining: sim wiring, input bit, go-live, balance.
 - Remaining (from mvc-3v3-select-and-regen): show the assist type per hero on the team select screen once assists are wired.
 - 2026-12-10 (assist-call-allowed-dark): dark pure `assistCallAllowed` and `assistRowFor` in `src/core/sim/systems/arcade/assist.ts` with tests; cooldown is an argument (no state field). Remaining: cooldown state, input bit, the call, go-live.
+- 2026-12-10 (assist-kind-label-dark): dark pure `assistLabel` in `src/game/app/assist-label.ts` with tests; remaining: mount it on the team select screen at go-live.
