@@ -6,7 +6,7 @@
 import { WEATHER_ELEMENTS } from '../../../data/arcade';
 import { CHARACTERS } from '../../../data/characters';
 import type { Element } from '../../../data/elements';
-import { TERRAIN_AIR_PM, TERRAIN_CAP_PM, TERRAIN_FIRE_PM } from '../../arcade-numbers';
+import { TERRAIN_AIR_PM, TERRAIN_CAP_PM, TERRAIN_FIRE_BURN_ENABLED, TERRAIN_FIRE_PM, TERRAIN_SLOW_ENABLED, TERRAIN_SLOW_PM } from '../../arcade-numbers';
 import { SimEventKind, type EventSink } from '../../events';
 import { ARCADE_WORLD_BASE, ArcadeW, type SimState } from '../../state';
 
@@ -70,9 +70,29 @@ export function capDamage(charted: number, pm: number, plain: number): number {
   return Math.max(charted, Math.min((charted * pm) / 1000, (plain * TERRAIN_CAP_PM) / 1000));
 }
 
-/** Speed pm of `id` on an air patch (FUN-DESIGN 2.15), capped; 1000 elsewhere. A dash sets its own speed (no stacking). */
-export function terrainSpeedPm(s: SimState, id: number): number {
-  return stageOf(s) === 4 && onPatch(s, id) ? Math.min(TERRAIN_AIR_PM, TERRAIN_CAP_PM) : 1000;
+/**
+ * Speed pm of `id` on an air patch (FUN-DESIGN 2.15), capped; 1000 elsewhere. A dash sets its own speed (no stacking).
+ * With `slow` on (dark, TERRAIN_SLOW_ENABLED), a hero of another element whose centre is on a water or air patch gets
+ * TERRAIN_SLOW_PM instead; matching heroes keep the rules above.
+ */
+export function terrainSpeedPm(s: SimState, id: number, slow: boolean = TERRAIN_SLOW_ENABLED): number {
+  const stage = stageOf(s);
+  if (stage === 4 && onPatch(s, id)) return Math.min(TERRAIN_AIR_PM, TERRAIN_CAP_PM);
+  if (slow && (stage === 2 || stage === 4) && kindOf(s, id) !== stage && centreOnPatch(s, id)) return TERRAIN_SLOW_PM;
+  return 1000;
+}
+
+/**
+ * Fire patch burn (dark, TERRAIN_FIRE_BURN_ENABLED): true when the stage is fire and the centre of `id`, a hero of
+ * another element, is on a patch. The caller applies the burning over-time status.
+ */
+export function fireBurns(s: SimState, id: number, on: boolean = TERRAIN_FIRE_BURN_ENABLED): boolean {
+  return on && stageOf(s) === 1 && kindOf(s, id) !== 1 && centreOnPatch(s, id);
+}
+
+/** True when the centre of `id` is inside any patch. */
+function centreOnPatch(s: SimState, id: number): boolean {
+  return patchOver(s, (s.x[id] ?? 0) + (s.w[id] ?? 0) / 2, (s.y[id] ?? 0) + (s.h[id] ?? 0) / 2, 0, 0) >= 0;
 }
 
 /**

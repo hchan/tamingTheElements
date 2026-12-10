@@ -85,6 +85,49 @@ export const TRAP_TEAM_MAX = 2;
 export const TRAP_MIN_GAP_PX = 64;
 
 /**
+ * Grave Tusks (Pax slot 3, ideas/brainstorm/signature-slot3-pax.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * is false). Flag on: Pax's Spike (TrapKind.spike, unchanged) does TUSK_DAMAGE and a TUSK_STUN_TICKS stun (hit def TRAP_TUSK_DEF),
+ * lives TUSK_LIFE_TICKS after arming, has a TUSK_COOLDOWN_TICKS cooldown and a cap of TUSK_TEAM_MAX live traps. Estimates.
+ */
+export const GRAVE_TUSKS_ENABLED = false;
+export const TUSK_OWNER = 'pax';
+export const TUSK_DAMAGE = 20;
+export const TUSK_STUN_TICKS = 70;
+export const TUSK_LIFE_TICKS = 160;
+export const TUSK_COOLDOWN_TICKS = 700;
+export const TUSK_TEAM_MAX = 1;
+
+/**
+ * Brine Leech (Curomo slot 3, ideas/brainstorm/signature-slot3-curomo.md, docs/design/signature-traps.md; DARK: nothing uses it while
+ * this is false). Flag on: Curomo's Puddle (TrapKind.puddle, unchanged) becomes a leech: once armed it steps toward the foe each tick at
+ * LEECH_SPEED_PM per mille of its owner's speed, latches on overlap for LEECH_LATCH_TICKS (the Puddle slow, LEECH_DRIP_HP per
+ * LEECH_DRIP_TICKS, at most LEECH_MAX_HP drips of hp so the latch ends early at 12 hp), and dies when its host lands a hit, on Cleanse or
+ * fire, or after TRAP_LIFE_TICKS-style LEECH_LIFE_TICKS. Cooldown LEECH_COOLDOWN_TICKS. Estimates. The slow is the Puddle's
+ * TRAP_PUDDLE_SLOW_PM (the 30% slow needs a stun.ts change, left for the live slice).
+ */
+export const BRINE_LEECH_ENABLED = false;
+export const LEECH_OWNER = 'curomo';
+export const LEECH_SPEED_PM = 700;
+export const LEECH_LATCH_TICKS = 150;
+export const LEECH_DRIP_TICKS = 10;
+export const LEECH_DRIP_HP = 1;
+export const LEECH_MAX_HP = 12;
+export const LEECH_LIFE_TICKS = 250;
+export const LEECH_COOLDOWN_TICKS = 600;
+
+/**
+ * Ashen Maw (Sindarosa slot 3, ideas/brainstorm/signature-slot3-sindarosa.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * is false). Flag on: Sindarosa plants a Spike (TrapKind.spike, unchanged) that deals MAW_DAMAGE, roots the foe MAW_ROOT_TICKS (the Snag root)
+ * and burns it (applyOt, needs withOverTime); cooldown MAW_COOLDOWN_TICKS, life MAW_LIFE_TICKS after arming. Estimates.
+ */
+export const ASH_MAW_ENABLED = false;
+export const MAW_OWNER = 'sindarosa';
+export const MAW_DAMAGE = 18;
+export const MAW_ROOT_TICKS = 60;
+export const MAW_LIFE_TICKS = 160;
+export const MAW_COOLDOWN_TICKS = 550;
+
+/**
  * Ember Moth (TrapKind.moth 5, ideas/brainstorm/summon-temporary-minions.md; DARK: nothing in the sim uses it yet, flag withSummons).
  * Life TRAP_LIFE_TICKS[5] = 200; a later slice chases a foe MOTH_STEP_PX per tick and bursts for MOTH_DAMAGE in a MOTH_BLAST_PX blast.
  * Minion tuning lives in arcade-minions.ts (reference only).

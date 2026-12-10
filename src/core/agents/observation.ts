@@ -3,7 +3,7 @@ import { GEMS_PER_ROUND, GEM_KINDS } from '../data/gems';
 import { gemTeamIdx } from '../sim/systems/arcade/gem-power';
 import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, GemF, GEM_STRIDE, GemT, HazardF, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, World, type SimState } from '../sim/state';
 import type { SimWorld } from '../sim/world';
-import { APOCALYPSE_ENABLED, APOCALYPSE_USED_FLAG, APOCALYPSE_WINDOW_TICKS, ARCADE_SNAG_SLOT, RoundPhase, CC_RIDERS, CcKind, ELEMENTAL_COOLDOWN_TICKS, SNAG_FIRE_ABILITIES } from '../data/arcade';
+import { APOCALYPSE_ENABLED, APOCALYPSE_USED_FLAG, APOCALYPSE_WINDOW_TICKS, ARCADE_SNAG_SLOT, RoundPhase, CC_RIDERS, CcKind, ELEMENTAL_COOLDOWN_TICKS, FREEZE_RIDER_ENABLED, SNAG_FIRE_ABILITIES } from '../data/arcade';
 import { CHARACTERS } from '../data/characters';
 import { drawnExtraOfSlug } from '../data/size';
 import { isArcade, now, roundPhase } from '../sim/clock';
@@ -268,7 +268,7 @@ function ccOf(s: SimState, f: FighterView | undefined, g: number): CcView {
 }
 
 /** The CcKind each ability slug's hit rider applies. */
-const RIDER_KIND = new Map<string, number>(CC_RIDERS.map((r) => [r.slug, r.kind]));
+const RIDER_KIND = new Map<string, number>(CC_RIDERS.filter((r) => r.kind !== CcKind.frozen || FREEZE_RIDER_ENABLED).map((r) => [r.slug, r.kind]));
 
 function slotKinds(s: SimState, self: FighterView | undefined): readonly [number, number] {
   const abil = self === undefined ? undefined : CHARACTERS[s.defId[self.id] ?? 0]?.abilities;
