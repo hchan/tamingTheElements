@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-10
 sim: no
 priority: low
@@ -18,3 +18,4 @@ Acceptance: Backspace and pad button 8 trigger concede in the board frame.
 ## Progress
 
 - 2026-12-10: pure adapter `padFrameInput` in src/game/app/board-pad-poll.ts (board-pad-poll-adapter); the scene still has to call it each frame.
+- 2026-12-10: done (board-scene-pad-concede-test): Board.update already polls the pad; src/game/scenes/board-scene-pad.dom.test.ts pins pad button 8 and Backspace conceding.

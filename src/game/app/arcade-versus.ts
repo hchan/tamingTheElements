@@ -7,6 +7,7 @@ import type { Screen } from '@ui/screens/screen';
 import { screenBackdrop } from '@ui/screens/screen-backdrop';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
+import { applyBackdrop } from '../platform/splash-art';
 import { getUiFlags, type UiFlags } from '../platform/flags';
 import { keysHint } from './arcade-keys-hint';
 import { afterArenaCreate, firstRunHint, firstRunPickArgs } from './first-run-hint';
@@ -232,13 +233,15 @@ function listenEscapeAndTab(navigate: ArcadeVersusDeps['navigate'], getView: () 
 }
 
 /** Fill `battle` with the Loading heading, or the WebGL error (false) when the browser has no WebGL. */
-function showLoadingOrWebglError(battle: HTMLElement, forceNoWebgl: boolean): boolean {
+function showLoadingOrWebglError(battle: HTMLElement, forceNoWebgl: boolean, stage: string | undefined): boolean {
   if (!detectWebgl(forceNoWebgl)) {
     showWebglError(battle);
     return false;
   }
   const heading = el('h1', 'heading', 'Loading...');
-  screenBackdrop(heading, 'loading');
+  // A chosen stage wears its arena-intro art; Random keeps the rotating loading splash.
+  if (stage) void applyBackdrop(heading, 'intro', stage);
+  else screenBackdrop(heading, 'loading');
   battle.append(heading);
   focusHeading(battle);
   return true;
@@ -317,7 +320,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     battle.id = 'battle';
     show(battle);
     const mine = epoch;
-    if (!showLoadingOrWebglError(battle, deps.flags.forceNoWebgl)) return;
+    if (!showLoadingOrWebglError(battle, deps.flags.forceNoWebgl, lastPick.stage)) return;
     const pick = lastPick;
     loadBattleModules()
       .then(({ arcadeLaunch, createGame }) => {

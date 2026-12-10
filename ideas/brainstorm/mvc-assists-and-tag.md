@@ -15,3 +15,4 @@ Source of the idea: Street Fighter II / Marvel vs Capcom. MvC-style: call the be
 - Remaining (from mvc-3v3-select-and-regen): show the assist type per hero on the team select screen once assists are wired.
 - 2026-12-10 (assist-call-allowed-dark): dark pure `assistCallAllowed` and `assistRowFor` in `src/core/sim/systems/arcade/assist.ts` with tests; cooldown is an argument (no state field). Remaining: cooldown state, input bit, the call, go-live.
 - 2026-12-10 (assist-kind-label-dark): dark pure `assistLabel` in `src/game/app/assist-label.ts` with tests; remaining: mount it on the team select screen at go-live.
+- 2026-12-10 (assist-label-team-stack): `assistLabel` is mounted (module moved to `src/ui/screens/assist-label.ts`, since ui may not import src/game/app): optional `assist` chip on the team stack row, set in roster-render; hidden while `ASSIST_ENABLED` is false.
