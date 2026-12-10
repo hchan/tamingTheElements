@@ -30,6 +30,7 @@ vi.mock('../boot/phaser-config', () => ({
 
 import { expectTabWraps } from '@ui/tab-wrap-kit';
 import { resetRestMemory } from './online-quick-model';
+import { QUICK_BACK_ID, QUICK_FAILURE_ID, QUICK_STATUS_ID } from './online-quick-view';
 
 beforeEach(() => {
   h$.created.length = 0;
@@ -97,7 +98,7 @@ describe('quick match screen', () => {
     click(n, 'quickFind');
     await r.h.flush();
     expect(shown(n, 'quickFind')).toBe(false);
-    expect(shown(n, 'quickBack')).toBe(true);
+    expect(shown(n, QUICK_BACK_ID)).toBe(true);
     const fetched = r.h.svc.fetched.length;
     r.unmounts.forEach((u) => { u(); });
     const again = r.mount();
@@ -115,7 +116,7 @@ describe('quick match screen', () => {
     (r.h.svc.sockets[0] as TestWs).serve(errorFrame(0x0b, 30));
     await r.h.flush();
     expect(shown(n, 'quickFind')).toBe(false);
-    expect(shown(n, 'quickBack')).toBe(true);
+    expect(shown(n, QUICK_BACK_ID)).toBe(true);
     expect(shown(n, 'quickCancel')).toBe(false);
     r.unmounts.forEach((u) => { u(); });
   });
@@ -207,13 +208,13 @@ describe('quick match screen', () => {
     const n = r.mount();
     click(n, 'quickFind');
     await r.h.flush();
-    expect(shown(n, 'quickFailure')).toBe(true);
-    expect(q(n, 'quickFailure').textContent).not.toBe('');
-    expect(shown(n, 'quickStatus')).toBe(false);
+    expect(shown(n, QUICK_FAILURE_ID)).toBe(true);
+    expect(q(n, QUICK_FAILURE_ID).textContent).not.toBe('');
+    expect(shown(n, QUICK_STATUS_ID)).toBe(false);
     click(n, 'quickRetry');
     await r.h.flush();
-    expect(shown(n, 'quickFailure')).toBe(false);
-    expect(shown(n, 'quickStatus')).toBe(true);
+    expect(shown(n, QUICK_FAILURE_ID)).toBe(false);
+    expect(shown(n, QUICK_STATUS_ID)).toBe(true);
     r.unmounts.forEach((u) => { u(); });
   });
 
@@ -283,10 +284,10 @@ describe('quick match screen', () => {
     const ws = r.h.svc.sockets[0] as TestWs;
     ws.serve(peerStatus(1, 2));
     await r.h.flush();
-    const end = q(a, 'quickStatus').textContent;
+    const end = q(a, QUICK_STATUS_ID).textContent;
     ws.emit('message', { data: '{"message": "Too Many Requests"}' });
     await r.h.flush();
-    expect(q(a, 'quickStatus').textContent).toBe(end);
+    expect(q(a, QUICK_STATUS_ID).textContent).toBe(end);
     r.unmounts.forEach((u) => { u(); });
   });
 
@@ -327,7 +328,7 @@ describe('quick match screen', () => {
     expect(n.querySelector('.menuPage.onlineScreen')).not.toBeNull();
     const find = q(n, 'quickFind');
     expect(find.getAttribute('aria-label')).toBe('Find an opponent');
-    expect(find.dataset.sub).toBeTruthy();
+    expect(find.dataset.sub).toMatch(/\S/);
     const sub = n.querySelector(`#${find.getAttribute('aria-describedby') ?? 'none'}`);
     expect(sub?.textContent).toBe(find.dataset.sub);
     expect(find.classList.contains('onlinePrimary')).toBe(true);

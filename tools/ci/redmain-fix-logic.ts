@@ -13,11 +13,11 @@ import type { PcGateStatus } from './pc-gate-logic';
 import { MAX_ROUNDS, type Culprit } from './redmain-state';
 
 export const FIX_WT = join('.scratch', 'redmain-fix-wt');
-export const BRANCH_PREFIX = 'redmain-fix/';
+const BRANCH_PREFIX = 'redmain-fix/';
 export const WINDOW = { startHour: 7, stopHour: 22 } as const;
 export const STATUS_NAME = 'redmain-status.json';
 export const MAX_LAND_ATTEMPTS = 3;
-export const PROMPT_DIFF_BYTES = 12_000;
+const PROMPT_DIFF_BYTES = 12_000;
 export const fixBranch = (tested: string): string => `${BRANCH_PREFIX}${tested.slice(0, 10)}`;
 export const fixSubject = (tested: string): string => `red-main fix ${tested.slice(0, 7)} (redmain-fix)`;
 export const mergeSubjectFor = (tested: string): string => `Merge red-main fix ${tested.slice(0, 7)} (redmain-fix)`;
@@ -104,7 +104,7 @@ export function buildRedmainPrompt(i: PromptInput): string {
     'End your answer with exactly one line: TRIAGE: {"verdict":"fixed|flaky|needs-human","reason":"<one sentence>"}',
   ].filter(Boolean).join('\n\n');
 }
-export const redmainClaudeArgv = (prompt: string): string[] => ['claude', ...claudeArgs(prompt)];
+export const redmainClaudeArgv = (prompt: string, home?: string): string[] => ['claude', ...claudeArgs(prompt, home)];
 export { parseTriage };
 
 // ---- status ----

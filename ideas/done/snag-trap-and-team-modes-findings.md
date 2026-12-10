@@ -140,5 +140,5 @@ teams at v122). Scratch output: `.scratch/snag/snag.json` (not committed).
   resolve code in src/core, which is out of scope for this pass.
 
 ## Follow-up ideas (new)
-- [snag-freed-rate-shift](../brainstorm/snag-freed-rate-shift.md): find why 65% of roots end freed at v122 (was 0.9%) and whether Snag still holds its intended 1 s.
+- [snag-freed-rate-shift](../done/snag-freed-rate-shift.md): find why 65% of roots end freed at v122 (was 0.9%) and whether Snag still holds its intended 1 s.
 - Reuse existing [control-streak-8s-investigation](../done/control-streak-8s-investigation.md): rerun at 24 seeds and close it if the maximum stays near 4 s.

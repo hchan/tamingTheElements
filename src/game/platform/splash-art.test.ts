@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyBackdrop, loadSplashIndex, resetSplashIndexCache, splashPath, splashUrl, type FetchLike } from './splash-art';
+import { applyBackdrop, loadSplashIndex, resetSplashIndexCache, splashPath, splashUrl, TITLE_PATH, type FetchLike } from './splash-art';
 
 const fakeNode = () => {
   const props = new Map<string, string>();
@@ -20,7 +20,7 @@ describe('splash-art', () => {
   it('has no art for void or unknown elements, and the title is fixed', () => {
     expect(splashPath(INDEX, 'plate', 'void')).toBeUndefined();
     expect(splashPath(INDEX, 'help', 'nope')).toBeUndefined();
-    expect(splashPath({}, 'title', 'void')).toBe('img/arena-art/splash.webp');
+    expect(splashPath({}, 'title', 'void')).toBe(TITLE_PATH);
   });
   it('builds URLs under the base', () => {
     expect(splashUrl(INDEX, '/tamingTheElements/', 'plate', 'fire')).toBe('/tamingTheElements/assets/img/splash/plate-fire.webp');
@@ -44,6 +44,15 @@ describe('splash-art', () => {
     const node = fakeNode();
     await applyBackdrop(node, 'plate', 'fire', '/', f);
     expect(node.props.get('--splash-bg')).toBe('url("/assets/img/arena-art/arena-fire.webp")');
+  });
+  it('retries after a failed fetch, then caches the success', async () => {
+    expect(await loadSplashIndex('/', () => Promise.reject(new Error('net')))).toEqual({});
+    const bad = vi.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve(INDEX) }));
+    expect(await loadSplashIndex('/', bad)).toEqual({});
+    const f = okFetch();
+    expect(await loadSplashIndex('/', f)).toEqual(INDEX);
+    expect(await loadSplashIndex('/', f)).toEqual(INDEX);
+    expect(f).toHaveBeenCalledTimes(1);
   });
   it('applyBackdrop sets the property and data-splash, and skips void', async () => {
     const f = okFetch();

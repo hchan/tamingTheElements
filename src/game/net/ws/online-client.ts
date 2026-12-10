@@ -1,4 +1,5 @@
 import { cleanRoomCode } from '../relay';
+import { ERR_VERSION_MISMATCH } from './relay-errors';
 import { NET, PROTOCOL_VERSION, RESTING_CODE, RelayHttp, SESSION_SKEW_MS, SocketHub, fail, ok } from './online-handshake';
 import { linkQuality, medianRtt, type LinkQuality } from '../link-quality';
 import { ABNORMAL_CLOSE, closeFailure, reconnectDelayMs } from './close-failure';
@@ -73,6 +74,10 @@ export class OnlineClient {
     const left = this.http.restingLeftSec();
     if (left > 0) return fail({ kind: 'resting', retryAfterSec: left });
     const r = await this.dial(0);
+    if (this.over()) { // close() ran while dialling: the socket that got WELCOME must not outlive it.
+      if (r.ok) r.value.ws.close();
+      return fail(NET);
+    }
     if (!r.ok) return r;
     this.sessionId = r.value.sessionId;
     this.schedulePing();
@@ -164,7 +169,7 @@ export class OnlineClient {
   }
 
   private errorFailure(code: number, retryAfterSec: number): OnlineFailure {
-    if (code === 0x0003) return { kind: 'update-needed' };
+    if (code === ERR_VERSION_MISMATCH) return { kind: 'update-needed' };
     if (code === RESTING_CODE) return this.http.rest(retryAfterSec);
     return { kind: 'server', code, retryAfterSec, status: 0 };
   }
@@ -271,7 +276,7 @@ export class OnlineClient {
     const f = this.lastError ? this.errorFailure(this.lastError.code, this.lastError.retryAfterSec) : closeFailure(code);
     if (f.kind === 'update-needed' || f.kind === 'resting' || this.resting) this.end(this.resting ?? (f.kind === 'resting' ? this.http.rest(0) : f));
     else if (code === 1000 && !this.lastError) this.end(undefined);
-    else void this.reconnect();
+    else void this.reconnect().catch(() => { this.reconnecting = false; this.end(NET); }); // A throw (e.g. in onEvent) must not leave the flag set.
   }
 
   private async reconnect(): Promise<void> {

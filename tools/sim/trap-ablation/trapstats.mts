@@ -14,7 +14,7 @@ const { TRAP_BOMB_DEF, TRAP_SPIKE_DEF } = await import(R + 'src/core/sim/systems
 
 const seeds = parseIntArg(process.argv[2], 'seeds', { min: 1, fallback: 8 });
 const aiLevel = parseIntArg(process.argv[3], 'aiLevel', { min: 1, max: 5, fallback: 3 });
-const RACES: string[] = rm.RACES;
+const RACES: string[] = process.env.TRAP_ROSTER === 'full' ? rm.FULL_RACES : rm.RACES;
 const KIND = ['', 'bomb', 'puddle', 'spike', 'gust'];
 const REASON = ['overlap', 'timeout', 'doused'];
 const mk = (): Record<string, any> => ({ games: 0, wins: 0, placed: 0, kinds: {}, hitsBomb: 0, hitsSpike: 0, dmgBomb: 0, dmgSpike: 0, dmgTotalDealt: 0, trapKOs: 0, overlap: 0, timeout: 0, puddleDry: 0, doused: 0, matchTicks: 0, matchesWithTrap: 0 });

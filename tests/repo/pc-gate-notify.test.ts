@@ -100,6 +100,23 @@ describe('SLO breach lines (slo-t3b-gate-side)', () => {
     emitSloBreaches(d);
     expect(readFileSync(file, 'utf8').trim().split('\n').filter((l) => l.includes('SLO BREACH gate missed=2'))).toHaveLength(1);
   });
+  it('emitSloBreaches keeps sloKeys across an unreadable tick', () => {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'slo-'));
+    made = dir;
+    const file = join(dir, 'q.log');
+    const slo = join(dir, 'slo-status.json');
+    const breach = JSON.stringify({ at: 'x', findings: [f('gate', 2)] });
+    writeFileSync(slo, breach);
+    const d = { env: { [NOTIFY_FILE_ENV]: file }, dir, now: () => now } as unknown as Deps;
+    emitSloBreaches(d);
+    writeFileSync(slo, '{not json');
+    emitSloBreaches(d);
+    expect(readStored(dir).sloKeys).toEqual(['gate:2']);
+    writeFileSync(slo, breach);
+    emitSloBreaches(d);
+    expect(readFileSync(file, 'utf8').trim().split('\n').filter((l) => l.includes('SLO BREACH gate missed=2'))).toHaveLength(1);
+  });
 });
 
 describe('unreadable status file', () => {

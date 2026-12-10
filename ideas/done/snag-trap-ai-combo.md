@@ -1,7 +1,7 @@
 ---
 status: done
 added: 2026-11-12
-priority: low
+priority: medium
 ---
 # AI combo: Snag into its own trap
 
