@@ -1,4 +1,4 @@
-import { BOARD_ROSTER, NEXUS_HOLD_TURNS, type BoardBand, type EndedBy } from '../../core';
+import { BOARD_ROSTER, NEXUS_HOLD_TURNS, type BoardBand, type BoardElement, type EndedBy } from '../../core';
 
 /** Board events that get a live-region announcer line (docs/design/archon-board.md slice D). */
 export type BoardLineEvent =
@@ -8,6 +8,7 @@ export type BoardLineEvent =
   | { readonly kind: 'contest'; readonly attacker: string; readonly defender: string; readonly band: BoardBand }
   | { readonly kind: 'pass' }
   | { readonly kind: 'nexus-hold'; readonly turns: number }
+  | { readonly kind: 'power-point'; readonly element: BoardElement; readonly hero: string }
   | { readonly kind: 'win'; readonly endedBy: EndedBy; readonly winner: 0 | 1 };
 
 function capital(s: string): string {
@@ -44,6 +45,10 @@ export function boardLine(e: BoardLineEvent): string {
       return 'Turn passed.';
     case 'nexus-hold':
       return `Nexus held for ${plural(e.turns, 'turn')} of ${String(NEXUS_HOLD_TURNS)}.`;
+    case 'power-point': {
+      const held = `${heroName(e.hero)} holds ${e.element === 'air' || e.element === 'earth' ? 'an' : 'a'} ${e.element} power point`;
+      return e.element === 'fire' || e.element === 'air' ? `${held}, plus 1 reach.` : `${held} and heals.`;
+    }
     case 'win': {
       const side = e.winner === 0 ? 'Player one' : 'Player two';
       if (e.endedBy === 'wipe') return `${side} wins by wiping out the other team.`;

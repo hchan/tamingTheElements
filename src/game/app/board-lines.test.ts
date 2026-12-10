@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_ROSTER, type BoardBand } from '../../core';
+import { BOARD_ROSTER, type BoardBand, type BoardElement } from '../../core';
 import { boardLine, type BoardLineEvent } from './board-lines';
 
 const BANDS: readonly BoardBand[] = ['fire', 'water', 'air', 'earth', 'void'];
@@ -18,6 +18,9 @@ function allEvents(): BoardLineEvent[] {
       out.push({ kind: 'contest', attacker: h.id, defender: 'pax', band });
     }
   }
+  for (const element of ['fire', 'water', 'air', 'earth'] as const satisfies readonly BoardElement[]) {
+    for (const h of BOARD_ROSTER) out.push({ kind: 'power-point', element, hero: h.id });
+  }
   for (const h of BOARD_ROSTER) {
     for (const targets of [0, 1, 5]) out.push({ kind: 'selected', hero: h.id, targets });
   }
@@ -33,6 +36,10 @@ describe('boardLine', () => {
     expect(boardLine({ kind: 'contest', attacker: 'kindrel', defender: 'curomo', band: 'water' })).toBe('Kindrel attacks Curomo on water square.');
     expect(boardLine({ kind: 'pass' })).toBe('Turn passed.');
     expect(boardLine({ kind: 'nexus-hold', turns: 2 })).toBe('Nexus held for 2 turns of 3.');
+    expect(boardLine({ kind: 'power-point', element: 'fire', hero: 'fiara' })).toBe('Fiara holds a fire power point, plus 1 reach.');
+    expect(boardLine({ kind: 'power-point', element: 'air', hero: 'zephra' })).toBe('Zephra holds an air power point, plus 1 reach.');
+    expect(boardLine({ kind: 'power-point', element: 'water', hero: 'kindrel' })).toBe('Kindrel holds a water power point and heals.');
+    expect(boardLine({ kind: 'power-point', element: 'earth', hero: 'pax' })).toBe('Pax holds an earth power point and heals.');
     expect(boardLine({ kind: 'win', endedBy: 'wipe', winner: 0 })).toBe('Player one wins by wiping out the other team.');
     expect(boardLine({ kind: 'win', endedBy: 'nexus', winner: 1 })).toBe('Player two wins by holding the Nexus.');
     expect(boardLine({ kind: 'win', endedBy: 'cap', winner: 0 })).toBe('Player one wins at the round limit.');
