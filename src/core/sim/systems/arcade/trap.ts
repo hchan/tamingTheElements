@@ -1,14 +1,15 @@
 import {
   TRAP_ARM_TICKS, TRAP_BLAST_PX, TRAP_BOX_PX, TRAP_COOLDOWN_TICKS, TRAP_FIRE_DAMAGE, TRAP_GUST_KB_Q4, TRAP_LIFE_TICKS,
   TRAP_MIN_GAP_PX, TRAP_PLACE_PX, TRAP_PUDDLE_LINGER_TICKS, TRAP_SPIKE_DAMAGE, TRAP_TEAM_MAX, TRAP_TRIGGER_PX, TrapKind, TrapReason,
-  KNOCKBACK_Q4, HitStrength,
+  KNOCKBACK_Q4, HitStrength, MOTH_BLAST_PX, MOTH_DAMAGE, MOTH_STEP_PX,
 } from '../../../data/arcade';
+import { flagBit } from '../../../flags';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../../math/dir8';
 import { inFight, isArcade, now } from '../../clock';
 import type { Command } from '../../commands';
 import { SimEventKind, type EventSink } from '../../events';
 import {
-  ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, TEAM_COUNT, TRAP_STRIDE, TRAP_TABLE, TRAP_WORLD_MAX, TrapF, type SimState,
+  ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, TEAM_COUNT, TRAP_STRIDE, TRAP_TABLE, TRAP_WORLD_MAX, TrapF, World as W, type SimState,
 } from '../../state';
 import type { SimWorld } from '../../world';
 import { controlledId } from '../movement';
@@ -33,9 +34,15 @@ import { blastCover, kindOf, patchOver, stageOf } from './terrain';
 const EARTH = 3;
 const slotBase = (slot: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE;
 
-/** The trap kind `id` plants: its element (1..4), else the stage element, else the Fire Bomb (void heroes). */
+const SUMMONS_BIT = flagBit('withSummons');
+
+/**
+ * The trap kind `id` plants: its element (1..4), else the stage element, else the Fire Bomb (void heroes). With
+ * `withSummons` on a fire hero plants the Ember Moth (TrapKind.moth) instead of the Fire Bomb.
+ */
 export function trapKindOf(s: SimState, id: number): number {
   const own = kindOf(s, id);
+  if (own === TrapKind.fireBomb && ((s.world[W.flags] ?? 0) & SUMMONS_BIT) !== 0) return TrapKind.moth;
   if (own >= TrapKind.fireBomb && own <= TrapKind.gust) return own;
   const stage = stageOf(s);
   return stage >= TrapKind.fireBomb && stage <= TrapKind.gust ? stage : TrapKind.fireBomb;
@@ -118,6 +125,23 @@ function awayDir(s: SimState, foe: number, cx: number, cy: number, team: number)
   return d >= 0 ? d : team === 0 ? 0 : 4;
 }
 
+/** Moves an armed Ember Moth up to MOTH_STEP_PX per axis toward `foe`'s centre (integer maths), clamped to the arena. */
+function chaseMoth(world: SimWorld, slot: number, foe: number): void {
+  if (foe < 0) return;
+  const s = world.state;
+  const a = s.arcade;
+  const b = slotBase(slot);
+  const ar = world.arena;
+  const x = a[b + TrapF.x] ?? 0;
+  const y = a[b + TrapF.y] ?? 0;
+  const dx = Math.trunc((s.x[foe] ?? 0) + (s.w[foe] ?? 0) / 2 - (x + TRAP_BOX_PX / 2));
+  const dy = Math.trunc((s.y[foe] ?? 0) + (s.h[foe] ?? 0) / 2 - (y + TRAP_BOX_PX / 2));
+  const nx = x + Math.min(Math.max(dx, -MOTH_STEP_PX), MOTH_STEP_PX);
+  const ny = y + Math.min(Math.max(dy, -MOTH_STEP_PX), MOTH_STEP_PX);
+  a[b + TrapF.x] = Math.min(Math.max(nx, ar.x), ar.x + ar.w - TRAP_BOX_PX);
+  a[b + TrapF.y] = Math.min(Math.max(ny, ar.y), ar.y + ar.h - TRAP_BOX_PX);
+}
+
 /** Frees `slot` with `trapTriggered {slot, trap, reason, x, y, team}` (sourceId: the owner). */
 function endTrap(s: SimState, sink: EventSink, slot: number, reason: number): void {
   const b = slotBase(slot);
@@ -132,7 +156,7 @@ function endTrap(s: SimState, sink: EventSink, slot: number, reason: number): vo
  * Fires trap `slot` (`reason` overlap or timeout, the same effect either way) on `foe` (-1: none vulnerable): the
  * Fire Bomb hits a foe in its TRAP_BLAST_PX square (a fire hit: it burns a Snag rope and douses enemy Puddles and
  * Gusts in the blast); the Spike hits a foe in its trigger box (medium hit, a longer stun, juggle +1, light
- * knockback); the Gust shoves one there TRAP_GUST_KB_Q4 away from the trap (no damage, never guarded).
+ * knockback); the Gust shoves one there TRAP_GUST_KB_Q4 away from the trap (no damage, never guarded); the Ember Moth (withSummons, dark) bursts for MOTH_DAMAGE in a MOTH_BLAST_PX square (cover-checked, douses nothing).
  */
 function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, reason: number): void {
   const s = world.state;
@@ -144,14 +168,17 @@ function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, r
   const cy = (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2;
   const team = a[b + TrapF.team] ?? 0;
   endTrap(s, sink, slot, reason);
-  const blast = TRAP_BLAST_PX;
+  const blast = kind === TrapKind.moth ? MOTH_BLAST_PX : TRAP_BLAST_PX;
   if (kind === TrapKind.fireBomb) douseTraps(s, sink, team, cx - blast / 2, cy - blast / 2, blast, blast);
-  if (foe < 0 || !inSquare(s, foe, cx, cy, kind === TrapKind.fireBomb ? blast : TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX)) return;
+  if (foe < 0 || !inSquare(s, foe, cx, cy, kind === TrapKind.fireBomb || kind === TrapKind.moth ? blast : TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX)) return;
   const dir = awayDir(s, foe, cx, cy, team);
   if (kind === TrapKind.fireBomb) {
     if (blastCover(s, sink, owner, cx, cy, foe)) return;
     applyArcadeHit(world, sink, owner, owner, foe, TRAP_FIRE_DAMAGE, TRAP_BOMB_DEF, dir);
     freeRoot(s, sink, owner, foe);
+  } else if (kind === TrapKind.moth) {
+    if (blastCover(s, sink, owner, cx, cy, foe)) return;
+    applyArcadeHit(world, sink, owner, owner, foe, MOTH_DAMAGE, TRAP_BOMB_DEF, dir);
   } else if (kind === TrapKind.spike) {
     if (applyArcadeHit(world, sink, owner, owner, foe, TRAP_SPIKE_DAMAGE, TRAP_SPIKE_DEF, dir) > 0) {
       setKnockback(s, foe, KNOCKBACK_Q4[HitStrength.light], dir);
@@ -182,9 +209,10 @@ export function stepTraps(world: SimWorld, sink: EventSink): void {
     if (g === armAt) sink.emit(a[b + TrapF.owner] ?? 0, SimEventKind.trapArmed, { slot, trap: kind });
     if (g < armAt || !fight) continue;
     const foe = controlledId(world, 1 - (a[b + TrapF.team] ?? 0));
+    if (kind === TrapKind.moth) chaseMoth(world, slot, foe);
     const cx = (a[b + TrapF.x] ?? 0) + TRAP_BOX_PX / 2;
     const cy = (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2;
-    const reach = foe >= 0 && !isInvulnerable(s, foe) && inSquare(s, foe, cx, cy, TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX);
+    const reach = foe >= 0 && !isInvulnerable(s, foe) && inSquare(s, foe, cx, cy, kind === TrapKind.moth ? MOTH_BLAST_PX : TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX);
     const timeout = g >= (a[b + TrapF.endAt] ?? 0);
     if (kind === TrapKind.puddle) {
       if (reach) {

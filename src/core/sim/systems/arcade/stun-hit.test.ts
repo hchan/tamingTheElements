@@ -10,7 +10,8 @@ import { ArcadeE, EntityFlag, STATUS_SLOTS, STATUS_STRIDE, cooldownIdx } from '.
 import { step } from '../../step';
 import { ABILITY_DEFS } from '../projectile';
 import { HIT_STUN } from './hit';
-import { applyStun, canAct, isInvulnerable, isStunned } from './stun';
+import { SNAG_ROOT_COUNTS_IN_STUN_BUDGET } from '../../../data/arcade-traps';
+import { applyStun, canAct, isInvulnerable, isStunned, rootStunSeed } from './stun';
 import { E, GAME_TICK, duel, firstHit, slug, stunOf } from './stun-testkit';
 
 describe('stun and knockback tables (FUN-DESIGN 2.3)', () => {
@@ -186,5 +187,19 @@ describe('hit-stun', () => {
     expect((s.flags[1] ?? 0) & EntityFlag.frozen).toBe(0);
     for (let t = 0; t < 10; t++) step(world, [0, 0]);
     expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBe(game + 60); // one root per cast, not renewed by the hit box
+  });
+});
+
+describe('Snag root counts into the stun budget (parked lever, off)', () => {
+  it('is off in the shipped data (NO-GO: streak target missed)', () => {
+    expect(SNAG_ROOT_COUNTS_IN_STUN_BUDGET).toBe(false);
+  });
+
+  it('when enabled the root ticks left seed the budget, capped, never the fresh full root', () => {
+    expect(rootStunSeed(20, 60, true)).toBe(20);
+    expect(rootStunSeed(60, 60, true)).toBe(0);
+    expect(rootStunSeed(0, 60, true)).toBe(0);
+    expect(rootStunSeed(70, 90, true)).toBe(COMBO_STUN_CAP_TICKS);
+    expect(rootStunSeed(20, 60, false)).toBe(0);
   });
 });
