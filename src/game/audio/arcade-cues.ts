@@ -143,6 +143,7 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   patchLeft: 'terrain feedback is the view work package (WP 32)',
   patchHeal: 'terrain feedback is the view work package (WP 32)',
   projectileBlocked: 'terrain feedback is the view work package (WP 32)',
+  blastBlocked: 'the view cue is the follow-up (idea area-blast-terrain-hit-event, view slice)',
   elementalEnded: 'the HUD slot says it (the name, then its cooldown)',
   runStarted: 'the HUD slot and the hero moving say it',
   runEnded: 'the HUD slot says it',

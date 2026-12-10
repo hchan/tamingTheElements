@@ -428,5 +428,7 @@
  * 131: Arcade only (Classic hashes unchanged). Eternal Void (Tour boss) life retune: ARCADE_RACE_NUMBERS['eternal-void'] hpPm 580 -> 775 (damage 1000 unchanged); the boss is not in any tournament roster.
  *    Measured (tools/sim/boss-probe.ts 24 <hpPm>, lone Void, 96 matches per cell, hero wins Easy/Normal/Hard): 580 46/84/98%; 700 28/71/97%; 775 20/47/94%; 850 13/41/95%; measured on main v130. Target: Normal lone 40-50%.
  *    Re-record reason: Eternal Void hpPm 580 -> 775 (boss was too weak on Normal at 84% after the v86-v128 drift); Classic and every tournament roster bit-identical; every golden changes only its simVersion header (no golden fights the Void).
+ * 134: Arcade only (Classic hashes unchanged). Earth-stage rock cover for the Fire Bomb (area-blast-terrain-hit-event): a bomb whose centre-to-foe line crosses a rock (owner not an earth hero, bomb centre not inside a rock) hits nothing and emits blastBlocked {x, y} (new event kind 86); no new state. A super-band clip was built and dropped: it moved 2v2 hyalia -5.5pp (over the 5.0pp tolerance), the bomb-only rule moved no hero over 0.6pp in 2v2 and none over 1.4pp in 1v1 (treenoc 40.2 -> 41.6).
+ *    Re-record reason: Arcade goldens and baselines that plant a Fire Bomb on an earth stage change because Arcade behaviour changed on purpose; Classic bit-identical; every golden changes its simVersion header.
  */
-export const SIM_VERSION = 131;
+export const SIM_VERSION = 134;

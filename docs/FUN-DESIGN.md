@@ -730,7 +730,7 @@ element gets a bonus while standing on a patch. Stages are Archon-style terrain 
   data row decide (the owner's 1 HP per second is the default for a 100 HP hero).
 - **Earth patch:** a solid rock: heroes of other elements cannot enter it (movement is clamped like a wall), an earth hero
   walks over it, and projectiles stop at it (owner decision 2026-11-10: rock stops projectiles; a shot that hits a rock
-  ends there, with a small spark; an earth hero's own shots pass over its rocks). Rocks give cover, so the symmetric layout
+  ends there, with a small spark; an earth hero's own shots pass over its rocks; SIM_VERSION 134: a Fire Bomb blast hits nothing with a rock between its centre and the foe and emits `blastBlocked {x, y}` 86, earth owners exempt; supers still pass rocks: a clip of the Hellfire Lance band moved 2v2 hyalia -5.5pp, over tolerance, so it was not shipped). Rocks give cover, so the symmetric layout
   and the no-trap spacing matter.
 - **Air patch:** an air hero in it moves at double speed (x2, data row 2000 per mille); it does not stack with a dash (the
   larger applies).

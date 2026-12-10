@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 priority: medium
 ---
@@ -20,3 +20,7 @@ Emit an event (for example `blastBlocked` with position) when an area blast is s
 
 ## Acceptance
 - The unit test fails without the event; determinism and golden tests green; gate:commit green; real-game screenshot of the spark.
+
+## Outcome (2026-12-09, SIM_VERSION 134)
+Premise corrected: only projectiles stopped at rocks; area blasts did not. Built the Fire Bomb rule (`blastCover` in arcade/terrain.ts, called from trap.ts) with new event `blastBlocked` (86). A super-band clip (`clipBand`) was built and dropped: 2v2 balance:compare moved hyalia 47.6 -> 42.1% (-5.5pp, over the 5.0pp tolerance); bomb-only moved nothing over 0.6pp in 2v2 and treenoc 40.2 -> 41.6 in 1v1. No retune.
+Follow-ups (not built): view slice (terrain-fx.ts let kind 86 through, sim-event-bridge.ts, spark and "Rock blocks the shot." line, real-game screenshot); AI beam-into-rock idea if the band clip is retried after the 2v2 refit.

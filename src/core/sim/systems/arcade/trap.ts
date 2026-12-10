@@ -20,7 +20,7 @@ import { douseBurn } from './over-time';
 import { setKnockback } from './knockback';
 import { freeRoot } from './snag';
 import { isFree, isInvulnerable } from './stun';
-import { kindOf, patchOver, stageOf } from './terrain';
+import { blastCover, kindOf, patchOver, stageOf } from './terrain';
 
 /**
  * Traps (WP 39, ideas/done/wp39-bomb-trap.md). A trap is a TRAP_BOX_PX square in the world trap table
@@ -148,6 +148,7 @@ function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, r
   if (foe < 0 || !inSquare(s, foe, cx, cy, kind === TrapKind.fireBomb ? blast : TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX)) return;
   const dir = awayDir(s, foe, cx, cy, team);
   if (kind === TrapKind.fireBomb) {
+    if (blastCover(s, sink, owner, cx, cy, foe)) return;
     applyArcadeHit(world, sink, owner, owner, foe, TRAP_FIRE_DAMAGE, TRAP_BOMB_DEF, dir);
     freeRoot(s, sink, owner, foe);
   } else if (kind === TrapKind.spike) {
