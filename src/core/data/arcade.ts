@@ -497,5 +497,16 @@ export const ROLL_LAND_PX = 24;
 export const ROLL_MAX_PX = 320;
 export const ROLL_RECOVERY_TICKS = 22;
 export const ROLL_COOLDOWN_TICKS = 120;
+/**
+ * Super jump (FUN-DESIGN 2.7, mvc-super-jump-slice, DARK): the game is top-down with no height axis, so the MvC2 super jump
+ * is a committed leap: a dash pressed with `Cmd.up` AND `Cmd.down` both held (the vertical axis cancels, the x component
+ * still aims it) runs the same DASH_TICKS curve at SUPER_JUMP_SPEED_MULT_PM per mille of a dash's step (a higher arc is a
+ * longer reach), is not invulnerable, cannot cancel into an attack, rests SUPER_JUMP_RECOVERY_TICKS afterwards (punishable)
+ * and its next dash is ready SUPER_JUMP_COOLDOWN_TICKS after the start. SUPER_JUMP_ENABLED false: the chord is a plain dash.
+ */
+export const SUPER_JUMP_ENABLED: boolean = false;
+export const SUPER_JUMP_SPEED_MULT_PM = 1800;
+export const SUPER_JUMP_RECOVERY_TICKS = 24;
+export const SUPER_JUMP_COOLDOWN_TICKS = 100;
 /** Sum of DASH_CURVE_PM: the dash travels this per mille of one step vector. */
 export const DASH_CURVE_SUM_PM = 12050;
