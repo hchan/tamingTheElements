@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Boot } from '../scenes/Boot';
 import { Arena, ARENA_SCENE } from '../scenes/Arena';
+import { Board } from '../scenes/Board';
 import { Cinematic, CINEMATIC_SCENE, type CinematicLaunch } from '../scenes/Cinematic';
 import { Hud } from '../scenes/Hud';
 import type { ArenaLaunch } from '../scenes/launch';
@@ -29,7 +30,7 @@ export function createGameConfig(parent: string | HTMLElement, resolution: numbe
     disableContextMenu: true,
     banner: false,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [Boot, Preload, Arena, Hud, Cinematic],
+    scene: [Boot, Preload, Arena, Hud, Cinematic, Board],
   };
 }
 
