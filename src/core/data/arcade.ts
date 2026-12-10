@@ -477,7 +477,7 @@ export const OT_SPECS: readonly OtSpec[] = [
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // venom
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: true }, // mending
   { periodTicks: 25, durationTicks: 100, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks)
-  { periodTicks: 20, durationTicks: 80, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // static (air shock: refresh, no stack)
+  { periodTicks: 20, durationTicks: 60, amount: 1, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // static (air shock: refresh, no stack; milder tuning, hot-dot-static-milder-measure-slice)
 ];
 /** Which over-time a landed, unguarded, non-super hit of an ability leaves on its victim (flag withOverTime). */
 export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number }[] = [
