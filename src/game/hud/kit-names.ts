@@ -1,8 +1,7 @@
 import {
   ALL_ABILITIES, ABILITY_NAMES, ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER,
-  RIME_URCHIN_ENABLED, SLIME_OWNER, TRAP_DESCRIPTIONS, TRAP_NAMES, TUSK_OWNER, URCHIN_OWNER,
+  RIME_URCHIN_ENABLED, SIGNATURE_TRAP_TEXT, SLIME_OWNER, TRAP_DESCRIPTIONS, TRAP_NAMES, TUSK_OWNER, URCHIN_OWNER,
 } from '@core/index';
-
 /**
  * Kit-specific words for the action bar (ideas/brainstorm/action-bar-rethink-hero-kits.md, presentation slice): each hero's two ability
  * boxes wear the ability's own name and the Trap box wears the trap its element really plants, instead of the generic Attack, Special
@@ -81,10 +80,18 @@ export function trapTextOfElement(kind: number | undefined): string | undefined 
 }
 
 /** Which signature-trap flags are on; `REAL_TRAP_FLAGS` mirrors the dark sim flags (all false today). */
-export interface SignatureTrapFlags { readonly tusks: boolean; readonly leech: boolean; readonly maw: boolean; readonly lava: boolean; readonly slime: boolean; readonly urchin: boolean }
-export const REAL_TRAP_FLAGS: SignatureTrapFlags = { tusks: GRAVE_TUSKS_ENABLED, leech: BRINE_LEECH_ENABLED, maw: ASH_MAW_ENABLED, lava: LAVA_CRACK_ENABLED, slime: BLOAT_SLIME_ENABLED, urchin: RIME_URCHIN_ENABLED };
+export interface SignatureTrapFlags {
+  readonly tusks: boolean; readonly leech: boolean; readonly maw: boolean; readonly lava: boolean; readonly slime: boolean; readonly urchin: boolean;
+  /** Optional so callers that build the older six-flag object keep compiling; absent means off. */
+  readonly chime?: boolean; readonly shell?: boolean; readonly devil?: boolean; readonly flutter?: boolean; readonly gnarl?: boolean;
+}
+export const REAL_TRAP_FLAGS: SignatureTrapFlags = {
+  tusks: GRAVE_TUSKS_ENABLED, leech: BRINE_LEECH_ENABLED, maw: ASH_MAW_ENABLED, lava: LAVA_CRACK_ENABLED, slime: BLOAT_SLIME_ENABLED, urchin: RIME_URCHIN_ENABLED,
+  // chime/shell/devil/flutter/gnarl stay absent (off) until src/core/index.ts re-exports RESONANCE_CHIME_ENABLED, STONE_SHELL_ENABLED,
+  // DUST_DEVIL_ENABLED, EMBER_FLUTTER_ENABLED, GNARLROOT_ENABLED and the *_OWNER ids (an import from @core/data is lint-restricted).
+};
 
-/** Player-facing name of a hero signature slot-3 trap when that hero flag is on, else undefined . */
+/** Player-facing name of a hero signature slot-3 trap when that hero flag is on, else undefined. */
 export function signatureTrapName(hero: string, flags: SignatureTrapFlags = REAL_TRAP_FLAGS): string | undefined {
   if (flags.tusks && hero === TUSK_OWNER) return 'Grave Tusks';
   if (flags.leech && hero === LEECH_OWNER) return 'Brine Leech';
@@ -92,5 +99,12 @@ export function signatureTrapName(hero: string, flags: SignatureTrapFlags = REAL
   if (flags.lava && hero === LAVA_OWNER) return 'Lava Crack';
   if (flags.slime && hero === SLIME_OWNER) return 'Bloat Slime';
   if (flags.urchin && hero === URCHIN_OWNER) return 'Rime Urchin';
+  const CHIME_OWNER = 'echo', SHELL_OWNER = 'rokcore', DEVIL_OWNER = 'cyclonius', FLUTTER_OWNER = 'fiara', GNARL_OWNER = 'treenoc';
+  const text = (owner: string): string | undefined => SIGNATURE_TRAP_TEXT[owner]?.name;
+  if (flags.chime === true && hero === CHIME_OWNER) return text(hero);
+  if (flags.shell === true && hero === SHELL_OWNER) return text(hero);
+  if (flags.devil === true && hero === DEVIL_OWNER) return text(hero);
+  if (flags.flutter === true && hero === FLUTTER_OWNER) return text(hero);
+  if (flags.gnarl === true && hero === GNARL_OWNER) return text(hero);
   return undefined;
 }
