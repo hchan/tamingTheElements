@@ -1,5 +1,6 @@
 import '../styles/team-stack.css';
 import '../styles/team-reveal.css';
+import { getPrefs } from '../../game/platform/a11y/prefs';
 
 /** One numbered team stack ("1 Starter / 2 Tag / 3 Tag"), rendered from plain props. No pick-model import. */
 
@@ -151,8 +152,6 @@ function paintRow(v: RowView, row: StackRow, i: number): void {
   fillDetail(v.detail, row);
 }
 
-const MOTION_OK = '(prefers-reduced-motion: no-preference)';
-
 function endReveal(b: HTMLElement): void {
   delete b.dataset['reveal'];
   b.classList.remove('tsReveal');
@@ -162,8 +161,7 @@ function endReveal(b: HTMLElement): void {
 function startReveal(b: HTMLElement, element?: string): void {
   b.dataset['reveal'] = element ?? 'neutral';
   b.classList.remove('tsReveal');
-  const motion = typeof window.matchMedia === 'function' && window.matchMedia(MOTION_OK).matches;
-  if (!motion) return;
+  if (getPrefs().reduceMotion) return;
   b.getBoundingClientRect(); // restart the animation if the class was just removed
   b.classList.add('tsReveal');
   b.addEventListener(
