@@ -29,6 +29,8 @@ export const SHORT_HIT_STUN_PM = 700;
 /** Parked lever 4 (ideas/done/stun-retune-snag-streak-lever-4-slice.md): when on, a Snag root lasts SHORT_SNAG_ROOT_PM per mille of its normal ticks. Default off. */
 export const SHORT_SNAG_ROOT_ENABLED = false;
 export const SHORT_SNAG_ROOT_PM = 500;
+/** Parked lever 6 (ideas/done/stun-retune-snag-streak-lever-6-slice.md): when on, the first damaging hit on a rooted fighter (not the Snag throw itself) ends the root (`snag` freed); the stun still applies. Default off. */
+export const SNAG_ROOT_BREAKS_ON_HIT_ENABLED = false;
 /** Parked lever 7 (ideas/done/stun-retune-snag-streak-lever-7-slice.md): when on, the stun a SUPER hit applies is scaled by SHORT_SUPER_STUN_PM per mille (never under MIN_HIT_STUN_TICKS). Default off. */
 export const SHORT_SUPER_STUN_ENABLED = false;
 export const SHORT_SUPER_STUN_PM = 700;
