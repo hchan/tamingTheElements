@@ -99,7 +99,7 @@ export function world(): {
   const guarding = [false, false];
   const rooted = [false, false];
   const arcade = {
-    guard: (id: number) => guard[id] ?? 0, guarding: (id: number) => guarding[id] ?? false, rooted: (id: number) => rooted[id] ?? false, stunned: () => false,
+    guard: (id: number) => guard[id] ?? 0, guarding: (id: number) => guarding[id] ?? false, rooted: (id: number) => rooted[id] ?? false, stunned: () => false, superJump: () => false,
   } as unknown as RenderArcade;
   const view = {
     get tick() { return tick; },
