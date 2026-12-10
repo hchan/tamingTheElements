@@ -4,6 +4,7 @@ import type { BoardCursor } from './board-cursor';
 import { boardDrawList, type DrawItem, type DrawPoint } from './board-draw';
 import { layoutBoard } from './board-layout';
 import type { BoardRun, FightRequest } from './board-run';
+import { reachSquares } from './board-reach';
 import type { Move } from '../../core';
 
 /** Board scene model (archon-board-layer slice D, last pure step before the Phaser scene): input to draw list. No Phaser, no DOM. */
@@ -12,6 +13,8 @@ export interface BoardFrameModel {
   /** Replaced each frame by the controller's result. */
   cursor: BoardCursor;
   readonly repeat: DirRepeat;
+  /** Reach preview of the piece under the cursor (R key toggles). */
+  showReach: boolean;
 }
 
 export interface FrameInput {
@@ -36,7 +39,7 @@ export interface FrameResult {
 }
 
 export function newBoardFrameModel(run: BoardRun, cursor: BoardCursor): BoardFrameModel {
-  return { run, cursor, repeat: new DirRepeat() };
+  return { run, cursor, repeat: new DirRepeat(), showReach: false };
 }
 
 /** One frame: held directions (auto-repeated) and pressed keys go through the controller, then the draw list is rebuilt. */
@@ -48,7 +51,8 @@ export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResul
     const a = actionFromKey(code);
     if (a === 'confirm') actions.push({ kind: 'confirm' });
     else if (a === 'cancel') actions.push({ kind: 'cancel' });
-    // 'reach' and 'concede' do nothing yet (no controller action for them).
+    else if (a === 'reach') model.showReach = !model.showReach;
+    // 'concede' does nothing yet (no controller action for them).
   }
   const lines: string[] = [];
   let fight: FightRequest | undefined;
@@ -59,7 +63,7 @@ export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResul
     if (r.boardLine !== undefined) lines.push(r.boardLine);
     if (r.fight !== undefined) { fight = r.fight; pending = r.pending; }
   }
-  const items = boardDrawList(layoutBoard(input.width, input.height, model.cursor), { pieces: model.run.state.pieces, points: input.points });
+  const items = boardDrawList(layoutBoard(input.width, input.height, model.cursor), { pieces: model.run.state.pieces, points: input.points, reach: model.showReach ? reachSquares(model.run.state, model.cursor.x, model.cursor.y) : undefined });
   const line = lines.length > 0 ? lines.join(' ') : undefined;
   return { items, ...(line !== undefined && { line }), ...(fight !== undefined && { fight, pending }) };
 }

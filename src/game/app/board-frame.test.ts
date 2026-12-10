@@ -3,6 +3,7 @@ import { legalMoves, type Piece } from '../../core';
 import { newCursor } from './board-cursor';
 import { cellRect, layoutBoard } from './board-layout';
 import { frameStep, newBoardFrameModel, type BoardFrameModel } from './board-frame';
+import { reachSquares } from './board-reach';
 import { newBoardRun } from './board-run';
 
 const W = 800;
@@ -55,5 +56,24 @@ describe('frameStep', () => {
     expect(cursors).toHaveLength(1);
     expect(cursors[0]?.rect).toEqual(cellRect(layoutBoard(W, H), 3, 2));
     expect(r.line).toBeUndefined();
+  });
+
+  it('R toggles the reach preview; items match reachSquares on a piece and none on an empty square', () => {
+    const m = model(0, 0);
+    const p = ownPiece(m);
+    m.cursor = newCursor(p.x, p.y);
+    const count = (): number => frameStep(m, { ...base, held: [], pressed: [], nowMs: 0 }).items.filter((i) => i.kind === 'reach').length;
+    expect(count()).toBe(0);
+    frameStep(m, { ...base, held: [], pressed: ['KeyR'], nowMs: 0 });
+    expect(m.showReach).toBe(true);
+    const want = reachSquares(m.run.state, p.x, p.y).length;
+    expect(want).toBeGreaterThan(0);
+    expect(count()).toBe(want);
+    const empty = [...Array(64).keys()].map((i) => ({ x: i % 8, y: Math.floor(i / 8) })).find((q) => !m.run.state.pieces.some((pc) => pc.x === q.x && pc.y === q.y));
+    m.cursor = newCursor(empty?.x ?? 0, empty?.y ?? 0);
+    expect(count()).toBe(0);
+    expect(m.showReach).toBe(true);
+    frameStep(m, { ...base, held: [], pressed: ['KeyR'], nowMs: 0 });
+    expect(m.showReach).toBe(false);
   });
 });
