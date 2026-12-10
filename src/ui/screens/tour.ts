@@ -189,9 +189,12 @@ export function tourSplashView(
   foe: SplashSide,
   glyph: (element: string) => SVGElement,
   stageName?: string,
+  subtitle?: string,
+  boss = false,
 ): HTMLElement {
   const page = el('div', 'menuPage');
   page.id = 'tourSplash';
+  if (boss) page.dataset['boss'] = 'true';
   const side = (s: SplashSide): HTMLElement => {
     const d = el('div', 'vsFighter');
     d.dataset['element'] = s.element;
@@ -227,6 +230,7 @@ export function tourSplashView(
   row.append(side(you), el('strong', 'vsVs', 'VS'), side(foe));
   page.append(el('h1', 'heading', stage));
   if (stageName !== undefined) page.append(el('p', 'vsStageName', stageName));
+  if (subtitle !== undefined) page.append(el('p', 'vsStageSub', subtitle));
   page.append(row, el('p', undefined, 'Press Enter, Space or tap to skip.'));
   return page;
 }
