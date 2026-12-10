@@ -5,6 +5,7 @@ import {
   TUSK_OWNER, TUSK_TEAM_MAX, BRINE_LEECH_ENABLED, LEECH_COOLDOWN_TICKS, LEECH_DRIP_HP, LEECH_DRIP_TICKS, LEECH_LATCH_TICKS,
   LEECH_LIFE_TICKS, LEECH_MAX_HP, LEECH_OWNER, LEECH_SPEED_PM, ASH_MAW_ENABLED, MAW_COOLDOWN_TICKS, MAW_DAMAGE, MAW_LIFE_TICKS, MAW_OWNER, MAW_ROOT_TICKS,
   OtKind, LAVA_CRACK_ENABLED, LAVA_COOLDOWN_TICKS, LAVA_LIFE_TICKS, LAVA_OWNER, LAVA_POOL_DRIP_HP, LAVA_POOL_DRIP_TICKS, LAVA_POOL_TICKS, LAVA_TEAM_MAX,
+  BLOAT_SLIME_ENABLED, SLIME_COOLDOWN_TICKS, SLIME_LIFE_TICKS, SLIME_LINGER_TICKS, SLIME_OWNER, SLIME_SLOW_TICKS, SLIME_SPLASH_PX,
 } from '../../../data/arcade';
 import { flagBit } from '../../../flags';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../../math/dir8';
@@ -73,6 +74,11 @@ function isLava(s: SimState, id: number, kind: number, lava: boolean): boolean {
   return lava && kind === TrapKind.fireBomb && CHARACTERS[s.defId[id] ?? 0]?.id === LAVA_OWNER;
 }
 
+/** True when `id` is Ishimi with the Bloat Slime flag `slime` (default BLOAT_SLIME_ENABLED) on and `kind` is the Puddle. */
+function isSlime(s: SimState, id: number, kind: number, slime: boolean): boolean {
+  return slime && kind === TrapKind.puddle && CHARACTERS[s.defId[id] ?? 0]?.id === SLIME_OWNER;
+}
+
 /** Live traps of `team` (derived from the table, never stored). */
 export function trapCount(s: SimState, team: number): number {
   let n = 0;
@@ -104,7 +110,7 @@ function freeSlot(s: SimState, x: number, y: number): number {
  * inside an earth rock, or within TRAP_MIN_GAP_PX of another trap. A rooted or guarding fighter may plant. Emits
  * `trapPlaced {slot, trap, x, y, team}` (trap: the TrapKind) and starts the cooldown (and the TRAP_CAST_TICKS walk lock, `inTrapRecovery`).
  */
-export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED, lava: boolean = LAVA_CRACK_ENABLED): void {
+export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED, lava: boolean = LAVA_CRACK_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED): void {
   const s = world.state;
   const id = controlledId(world, team);
   const g = now(s);
@@ -113,6 +119,7 @@ export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: 
   const mw = isMaw(s, id, maw);
   const lch = isLeech(s, id, trapKindOf(s, id), leech);
   const lv = isLava(s, id, trapKindOf(s, id), lava);
+  const sl = isSlime(s, id, trapKindOf(s, id), slime);
   if (g < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) || trapCount(s, team) >= (tusk ? TUSK_TEAM_MAX : lv ? LAVA_TEAM_MAX : TRAP_TEAM_MAX)) return;
   const d = castDir(s, id);
   const ar = world.arena;
@@ -131,9 +138,9 @@ export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: 
   a[b + TrapF.y] = y;
   a[b + TrapF.team] = team;
   a[b + TrapF.armAt] = g + TRAP_ARM_TICKS;
-  a[b + TrapF.endAt] = g + TRAP_ARM_TICKS + (tusk ? TUSK_LIFE_TICKS : mw ? MAW_LIFE_TICKS : lch ? LEECH_LIFE_TICKS : lv ? LAVA_LIFE_TICKS : TRAP_LIFE_TICKS[kind] ?? 0);
+  a[b + TrapF.endAt] = g + TRAP_ARM_TICKS + (tusk ? TUSK_LIFE_TICKS : mw ? MAW_LIFE_TICKS : lch ? LEECH_LIFE_TICKS : lv ? LAVA_LIFE_TICKS : sl ? SLIME_LIFE_TICKS : TRAP_LIFE_TICKS[kind] ?? 0);
   a[b + TrapF.owner] = id;
-  a[id * ARCADE_E + ArcadeE.trapReadyAt] = g + (tusk ? TUSK_COOLDOWN_TICKS : mw ? MAW_COOLDOWN_TICKS : lch ? LEECH_COOLDOWN_TICKS : lv ? LAVA_COOLDOWN_TICKS : TRAP_COOLDOWN_TICKS);
+  a[id * ARCADE_E + ArcadeE.trapReadyAt] = g + (tusk ? TUSK_COOLDOWN_TICKS : mw ? MAW_COOLDOWN_TICKS : lch ? LEECH_COOLDOWN_TICKS : lv ? LAVA_COOLDOWN_TICKS : sl ? SLIME_COOLDOWN_TICKS : TRAP_COOLDOWN_TICKS);
   usePress(s, team, Press.trap);
   sink.emit(id, SimEventKind.trapPlaced, { slot, trap: kind, x, y, team });
 }
@@ -274,6 +281,32 @@ function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, r
   }
 }
 
+/** Bloat Slime burst on `foe` (-1: none): a foe in the splash square is slowed SLIME_SLOW_TICKS and loses any burn; the slot becomes the sticky floor (armAt -1) lasting SLIME_LINGER_TICKS. */
+function burstSlime(world: SimWorld, slot: number, foe: number): void {
+  const s = world.state;
+  const a = s.arcade;
+  const b = slotBase(slot);
+  const g = now(s);
+  const cx = (a[b + TrapF.x] ?? 0) + TRAP_BOX_PX / 2;
+  const cy = (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2;
+  if (foe >= 0 && inSquare(s, foe, cx, cy, SLIME_SPLASH_PX)) a[foe * ARCADE_E + ArcadeE.trapSlowUntil] = g + SLIME_SLOW_TICKS;
+  a[b + TrapF.armAt] = -1;
+  a[b + TrapF.endAt] = g + SLIME_LINGER_TICKS;
+}
+
+/** One sticky-floor tick (a slime puddle entry with armAt -1): a foe standing in the splash square stays slowed (as the Puddle); freed at `endAt`. */
+function stepSlimeFloor(world: SimWorld, sink: EventSink, slot: number, foe: number, fight: boolean): void {
+  const s = world.state;
+  const a = s.arcade;
+  const b = slotBase(slot);
+  const g = now(s);
+  if (fight && foe >= 0 && !isInvulnerable(s, foe)
+    && inSquare(s, foe, (a[b + TrapF.x] ?? 0) + TRAP_BOX_PX / 2, (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2, SLIME_SPLASH_PX)) {
+    a[foe * ARCADE_E + ArcadeE.trapSlowUntil] = Math.max(a[foe * ARCADE_E + ArcadeE.trapSlowUntil] ?? 0, g + 2);
+  }
+  if (g >= (a[b + TrapF.endAt] ?? 0)) endTrap(s, sink, slot, TrapReason.timeout);
+}
+
 /**
  * One Lava Crack pool tick (a fireBomb entry with armAt -1): a foe standing in it, not invulnerable and not guarding, loses LAVA_POOL_DRIP_HP
  * (never below 1 hp) every LAVA_POOL_DRIP_TICKS before `endAt` (the last drip on `endAt` itself); the pool is freed at `endAt`.
@@ -348,7 +381,7 @@ export function douseMoths(s: SimState, sink: EventSink, team: number, x: number
  * the Puddle, which slows it (its `trapSlowUntil` becomes now + TRAP_PUDDLE_LINGER_TICKS) and stays; a trap at its
  * `endAt` fires where it stands (`timeout`; a Puddle just dries up). Nothing fires outside the fight phase.
  */
-export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED, lava: boolean = LAVA_CRACK_ENABLED): void {
+export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED, lava: boolean = LAVA_CRACK_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED): void {
   const s = world.state;
   const a = s.arcade;
   const g = now(s);
@@ -361,6 +394,10 @@ export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRA
     const armAt = a[b + TrapF.armAt] ?? 0;
     if (kind === TrapKind.fireBomb && armAt < 0) {
       stepLavaPool(world, sink, slot, controlledId(world, 1 - (a[b + TrapF.team] ?? 0)), fight);
+      continue;
+    }
+    if (kind === TrapKind.puddle && armAt < 0 && isSlime(s, a[b + TrapF.owner] ?? 0, kind, slime)) {
+      stepSlimeFloor(world, sink, slot, controlledId(world, 1 - (a[b + TrapF.team] ?? 0)), fight);
       continue;
     }
     if (g === armAt) sink.emit(a[b + TrapF.owner] ?? 0, SimEventKind.trapArmed, { slot, trap: kind });
@@ -376,7 +413,9 @@ export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRA
     const cy = (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2;
     const reach = foe >= 0 && !isInvulnerable(s, foe) && inSquare(s, foe, cx, cy, kind === TrapKind.moth ? MOTH_BLAST_PX : TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX);
     const timeout = g >= (a[b + TrapF.endAt] ?? 0);
-    if (kind === TrapKind.puddle) {
+    if (kind === TrapKind.puddle && isSlime(s, a[b + TrapF.owner] ?? 0, kind, slime) && !timeout) {
+      if (reach) burstSlime(world, slot, foe);
+    } else if (kind === TrapKind.puddle) {
       if (reach) {
         a[foe * ARCADE_E + ArcadeE.trapSlowUntil] = g + TRAP_PUDDLE_LINGER_TICKS;
         douseBurn(s, sink, foe);
