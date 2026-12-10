@@ -40,9 +40,9 @@ const dmg = (evs: readonly SimEvent[]): number =>
   evs.filter((e) => e.kind === SimEventKind.otPulse && e['status'] === StatusId.static).reduce((a, e) => a + Number(e['amount']), 0);
 
 describe('static kind (air DoT)', () => {
-  it('is status 22, 2 damage per 20 ticks for 80, refresh not stack', () => {
+  it('is status 22, 1 damage per 20 ticks for 60, refresh not stack', () => {
     expect(StatusId.static).toBe(22);
-    expect(spec).toMatchObject({ periodTicks: 20, durationTicks: 80, amount: 2, maxStacks: 1, heal: false });
+    expect(spec).toMatchObject({ periodTicks: 20, durationTicks: 60, amount: 1, maxStacks: 1, heal: false });
     expect(OT_RIDERS.some((r) => r.slug === 'static-mote' && r.kind === OtKind.static)).toBe(true);
   });
 
