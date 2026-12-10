@@ -6,7 +6,7 @@ priority: medium
 
 # roster24: GPU queue (Glimmaw ControlNet + painted candidates) and contact-sheet plan
 
-Owner, 2026-11-18 ("you decide"): Glimmaw ControlNet download approved; rig method for roster24 = same rigged-and-baked approach as Fiara ([hero-rigs](../brainstorm/hero-rigs.md), [blender-rigging-pilot](../done/blender-rigging-pilot.md)), but NOTHING is rigged yet: only cleaned candidates, shown in chat first. Everything stays behind `?ff=roster24`, `RELEASED_CHARACTERS` unchanged. GPU use: all day, one job at a time, more at night.
+Owner, 2026-11-18 ("you decide"): Glimmaw ControlNet download approved; rig method for roster24 = same rigged-and-baked approach as Fiara ([hero-rigs](hero-rigs.md), [blender-rigging-pilot](../done/blender-rigging-pilot.md)), but NOTHING is rigged yet: only cleaned candidates, shown in chat first. Everything stays behind `?ff=roster24`, `RELEASED_CHARACTERS` unchanged. GPU use: all day, one job at a time, more at night.
 
 ## Tools (all in `tools/assets/roster24-art/`)
 
