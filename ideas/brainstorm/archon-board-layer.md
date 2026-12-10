@@ -23,3 +23,5 @@ Source of the idea: Archon II. Concentric element bands (Fire, Air, Water, Earth
 2026-12-10: slice D announcer lines built, [board-announcer-lines](../done/board-announcer-lines.md): pure `src/game/app/board-lines.ts`. Still open in D: grid, bands, cursor, keyboard and pad, wiring to the announcer.
 
 2026-12-10: slice D layout model built, [board-screen-layout-model](../done/board-screen-layout-model.md): pure `src/game/app/board-layout.ts` (`layoutBoard`, `cellRect`, `bandLabel`: cells and band rings to whole-pixel rectangles, word labels, cursor and target marks from `board-cursor.ts`). Still open in D: the Phaser scene that draws it, keyboard and pad wiring, announcer wiring.
+
+2026-12-10: slice D key and pad mapping built, [board-key-actions](../done/board-key-actions.md): pure `src/game/app/board-keys.ts` (`actionFromKey`, `actionFromPad`, `DirRepeat` 250 ms stepper). Still open in D: the Phaser scene, wiring these to the controller and announcer.
