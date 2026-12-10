@@ -9,6 +9,8 @@ Rules for all twelve: elemental and non-humanoid (beasts, growths, vents, cairns
 renderer; counterplay always exists (Guard, Dash, Cleanse, fire burns plant and web things); the thing dies on its owner's KO; a visible
 countdown ring. Ticks are 50 Hz game ticks (500 = 10 s). Numbers are first guesses for the balance pass.
 
+Implemented dark: Pax's Grave Tusks (`GRAVE_TUSKS_ENABLED = false` in `src/core/data/arcade-traps.ts`; `TRAP_TUSK_DEF` 0x104 in hit.ts; tests in trap-tusks.test.ts). Flag on, Pax's Spike does 20 damage, lives 160 ticks, cooldown 700, cap 1; the 70 tick stun is clamped to the 60 tick combo stun cap (`COMBO_STUN_CAP_TICKS`), since a longer plain stun would recover the victim instead. Constants are estimates.
+
 ## Table
 
 | Hero | Element | Name | Kind | Builds on | Cooldown (ticks) | Duration after arming (ticks) | Behaviour | Counterplay | Sim hook |

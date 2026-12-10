@@ -85,6 +85,19 @@ export const TRAP_TEAM_MAX = 2;
 export const TRAP_MIN_GAP_PX = 64;
 
 /**
+ * Grave Tusks (Pax slot 3, ideas/brainstorm/signature-slot3-pax.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * is false). Flag on: Pax's Spike (TrapKind.spike, unchanged) does TUSK_DAMAGE and a TUSK_STUN_TICKS stun (hit def TRAP_TUSK_DEF),
+ * lives TUSK_LIFE_TICKS after arming, has a TUSK_COOLDOWN_TICKS cooldown and a cap of TUSK_TEAM_MAX live traps. Estimates.
+ */
+export const GRAVE_TUSKS_ENABLED = false;
+export const TUSK_OWNER = 'pax';
+export const TUSK_DAMAGE = 20;
+export const TUSK_STUN_TICKS = 70;
+export const TUSK_LIFE_TICKS = 160;
+export const TUSK_COOLDOWN_TICKS = 700;
+export const TUSK_TEAM_MAX = 1;
+
+/**
  * Ember Moth (TrapKind.moth 5, ideas/brainstorm/summon-temporary-minions.md; DARK: nothing in the sim uses it yet, flag withSummons).
  * Life TRAP_LIFE_TICKS[5] = 200; a later slice chases a foe MOTH_STEP_PX per tick and bursts for MOTH_DAMAGE in a MOTH_BLAST_PX blast.
  * Minion tuning lives in arcade-minions.ts (reference only).
