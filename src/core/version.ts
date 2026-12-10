@@ -421,5 +421,8 @@
  * 128: Arcade only (Classic hashes unchanged). A Fire Bomb or Spike hit takes `min(damagePm, TRAP_PM_CAP 1540)` of the owner race's damagePm (hit.ts, data/arcade-traps.ts); Umbrel (2032) is the only fire or earth owner above it (Kindrel 1537, Fiara 1470 unchanged). Umbrel Spike 36.6 -> 27.7 base (-24%).
  *    Measured (tools/sim/trap-ablation/trapstats.mts, TRAP_ROSTER=full, 8 seeds, 2208 matches per level, before): Umbrel trap damage share 15.1% at Normal (next owner Ouroth 7.3%) and 14.4% at Hard (next Fiara 8.1%), ratios 2.07 and 1.78 (go-threshold 1.75).
  *    Re-record reason: Umbrel spike-trap outlier: trap hits use min(damagePm, TRAP_PM_CAP 1540); Classic bit-identical; Arcade goldens and the Arcade 1v1/full-roster/2v2 baselines re-recorded because Arcade behaviour changed on purpose.
+ * 129: Arcade only (Classic hashes unchanged). 2v2 life re-fit after the v124 stun retune and the v126 push-apart: 10 `ARCADE_2V2_LIFE_PM` rows (morblass 842 -> 960, umbrel 660 -> 720, kindrel 642 -> 660, quarrak 625 -> 640, wispera 555 -> 570, durrok 472 -> 490, glimmaw 682 -> 650, abyssor 453 -> 420, lavax 826 -> 780, pax 593 -> 580). 1v1 `hpPm` and damage untouched (1v1 bit-identical); 3v3 life reads the same table, so those 10 heroes' 3v3 life moves with it.
+ *    Measured (TTE_MODS what-if, 16 seeds, 2v2 released roster): before 39.7 (morblass) to 60.7 (glimmaw); round 1 42.9 to 61.7 (wispera overshot); round 2 (these values) 42.4 (sindarosa) to 57.6 (wispera).
+ *    Re-record reason: 2v2 life re-fit after stun retune (the 2v2 spread was outside .424-.584); Classic bit-identical; Arcade goldens that run a 2v2 or 3v3 roster of a moved hero and the Arcade 2v2 baseline re-recorded because Arcade behaviour changed on purpose.
  */
-export const SIM_VERSION = 128;
+export const SIM_VERSION = 129;

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-29
 size: S
 sim: yes

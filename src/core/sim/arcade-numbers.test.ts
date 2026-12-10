@@ -94,7 +94,7 @@ describe('SIM_VERSION 127 retune (supersedes the v120 pins; sindarosa is the unc
     expect(arcadeRaceNumbers('sindarosa')).toEqual([2708, 760]);
     expect([1, 3, 2].map((n) => arcadeLifePm(arcadeRaceNumbers('sindarosa')[0], n, 'sindarosa'))).toEqual([2708, 2269, 2949]);
     expect([1, 3, 2].map((n) => arcadeLifePm(arcadeRaceNumbers('brazgor')[0], n, 'brazgor'))).toEqual([5348, 2240, 2912]);
-    expect(ARCADE_2V2_LIFE_PM['kindrel']).toBe(642);
+    expect(ARCADE_2V2_LIFE_PM['kindrel']).toBe(660);
     expect(ARCADE_2V2_LIFE_PM['ishimi']).toBe(729);
   });
 });
