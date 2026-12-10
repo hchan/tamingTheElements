@@ -15,7 +15,7 @@ export function ccOn(s: SimState): boolean {
   return isArcade(s) && ((s.world[W.flags] ?? 0) & CC_BIT) !== 0;
 }
 
-/** The hard CC (daze, iced, downed) holding `id` as a CcKind, else CcKind.none. Non-allocating. */
+/** The hard CC (daze, iced, downed, frozen) holding `id` as a CcKind, else CcKind.none. Non-allocating. */
 export function heldKind(s: SimState, id: number): number {
   if (!ccOn(s)) return CcKind.none;
   for (let slot = 0; slot < STATUS_SLOTS; slot++) {
@@ -23,6 +23,7 @@ export function heldKind(s: SimState, id: number): number {
     if (sid === StatusId.dazed) return CcKind.daze;
     if (sid === StatusId.iced) return CcKind.iced;
     if (sid === StatusId.downed) return CcKind.downed;
+    if (sid === StatusId.frozen) return CcKind.frozen;
   }
   return CcKind.none;
 }
