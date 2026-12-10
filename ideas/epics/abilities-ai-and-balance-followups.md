@@ -14,7 +14,7 @@ Open AI behaviour bugs, ability mechanics and balance outliers not covered by th
 
 Member ideas, in suggested priority order (work them as separate small work packages):
 
-- [ai-stunned-overlap-open-field](../brainstorm/ai-stunned-overlap-open-field.md): AI leaves a stunned foe overlapped in open field. Hard AI no longer leaves a stunned foe alone at the wall (WALL-3b), but in the open field it still stands inside a stunned foe.
+- [ai-stunned-overlap-open-field](../done/ai-stunned-overlap-open-field.md): AI leaves a stunned foe overlapped in open field. Hard AI no longer leaves a stunned foe alone at the wall (WALL-3b), but in the open field it still stands inside a stunned foe.
 - [ai-step-apart-normal](../done/ai-step-apart-normal.md): Never stand inside the foe, at Normal too. WALL-2 limits the "step apart when boxes overlap" AI rule to Hard.
 - [ai-toward-half-sum](../done/ai-toward-half-sum.md): AI "toward" uses a half-sum of centres. The AI direction towards the foe is built from a half-sum of box centres, which loses a pixel on odd widths and differs from the sim centre-distance.
 - [ai-phantom-double-tap-dash](../done/ai-phantom-double-tap-dash.md): Phantom double-tap dash in the AI. The scripted AI can emit a dash command that the sim reads as a double tap while the hero is pinned at a wall.
@@ -50,7 +50,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-1 AI overlap and stand-off fixes
 
-- Members: [ai-stunned-overlap-open-field](../brainstorm/ai-stunned-overlap-open-field.md), [ai-step-apart-normal](../done/ai-step-apart-normal.md), [ai-toward-half-sum](../done/ai-toward-half-sum.md), [ai-phantom-double-tap-dash](../done/ai-phantom-double-tap-dash.md), [qa-r20-ai-hazard-dodge-not-observed](../done/qa-r20-ai-hazard-dodge-not-observed.md)
+- Members: [ai-stunned-overlap-open-field](../done/ai-stunned-overlap-open-field.md), [ai-step-apart-normal](../done/ai-step-apart-normal.md), [ai-toward-half-sum](../done/ai-toward-half-sum.md), [ai-phantom-double-tap-dash](../done/ai-phantom-double-tap-dash.md), [qa-r20-ai-hazard-dodge-not-observed](../done/qa-r20-ai-hazard-dodge-not-observed.md)
 - Size: M
 - Shared files: src/core/agents/*, AI tests
 - Flags: SIM, PC (tournament balance runs)
@@ -100,7 +100,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 - [weather-secondary-effects](../done/weather-secondary-effects.md): Weather secondary effects: Sandstorm and Gale. Split from dead-ability-cleanup: Sandstorm slows projectiles, Gale pushes knockback further (sim change, SIM_VERSION bump).
 - [elemental-cleanse](../done/elemental-cleanse.md) (in progress): Cleanse for every elemental (HIGH PRIORITY). Owner request (2026-11-13): all elementals should have a cleanse, one per element, each with its own animation, a sound when it is activated, and a co
 - [hot-dot-abilities](../brainstorm/hot-dot-abilities.md) (in progress): New abilities: heal over time (HoT) and damage over time (DoT). Owner idea (2026-11-14): create new abilities, including HoT (heal over time) and DoT (damage over time).
-- Members: [ai-stunned-overlap-open-field](../brainstorm/ai-stunned-overlap-open-field.md), [ai-step-apart-normal](../done/ai-step-apart-normal.md), [ai-toward-half-sum](../done/ai-toward-half-sum.md), [ai-phantom-double-tap-dash](../done/ai-phantom-double-tap-dash.md), [qa-r20-ai-hazard-dodge-not-observed](../done/qa-r20-ai-hazard-dodge-not-observed.md)
+- Members: [ai-stunned-overlap-open-field](../done/ai-stunned-overlap-open-field.md), [ai-step-apart-normal](../done/ai-step-apart-normal.md), [ai-toward-half-sum](../done/ai-toward-half-sum.md), [ai-phantom-double-tap-dash](../done/ai-phantom-double-tap-dash.md), [qa-r20-ai-hazard-dodge-not-observed](../done/qa-r20-ai-hazard-dodge-not-observed.md)
 - Members: [ai-fire-blast-growth-prediction](../done/ai-fire-blast-growth-prediction.md), [cc-ai-observation-and-retune](../done/cc-ai-observation-and-retune.md), [classic-ai-personality-axis](../done/classic-ai-personality-axis.md), [arcade-ai-combo-chaining](../done/arcade-ai-combo-chaining.md)
 - Members: [dash-parry-weather-usage](../done/dash-parry-weather-usage.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md), [backline-support-abilities](../done/backline-support-abilities.md), [run-away-run-towards](../done/run-away-run-towards.md)
 - Members: [elemental-ability](../done/elemental-ability.md), [elemental-cleanse](../done/elemental-cleanse.md), [hot-dot-abilities](../brainstorm/hot-dot-abilities.md)
