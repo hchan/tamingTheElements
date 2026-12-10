@@ -2,25 +2,20 @@ import {
   GEM_DOUBLE_PM, GEM_GIANT_HURTBOX_CAP_PM, GEM_GIANT_SCALE_PM, GEM_HOMING_STEP_PX, GEM_TIDAL_SLOW_PM, GEM_TIDAL_TICKS, GemFire, GemWater,
 } from '../../../data/gems';
 import { now } from '../../clock';
-import { GEM_T, GEM_TEAM_BASE, GemT, type SimState } from '../../state';
+import { GemT, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
 import { SUPER_BULLET } from '../ability-info';
 import { applyTimedStatus, hasStatus, StatusId } from '../status';
 import { controlledId } from '../movement';
-import { kindOf, stageOf } from './terrain';
+import { gemPower, gemTeamIdx } from './gem-power';
 
 /**
  * Fire and water gem effects (slice G2, docs/design/element-gems.md "Power-ups"). Every function is a no-op unless the gem
  * block exists (`GEMS_ON`) and the team's active power is the matching one of the stage element held by a fighter of that
  * element. All maths is integer permille or sign-steps; no trigonometry.
  */
-const TB = (team: number, f: number): number => GEM_TEAM_BASE + team * GEM_T + f;
-
-/** True when fighter `id` (a character) is under power `kind` (0..2) of `element` (stage kind 1..4). */
-export function gemPower(s: SimState, id: number, element: number, kind: number): boolean {
-  if (s.gems.length === 0 || stageOf(s) !== element || kindOf(s, id) !== element) return false;
-  return (s.gems[TB(s.team[id] ?? 0, GemT.active)] ?? 0) === kind + 1;
-}
+const TB = gemTeamIdx;
+export { gemPower };
 
 const FIRE = 1;
 const WATER = 2;

@@ -114,6 +114,14 @@ export const SUPPORT_CAST_TICKS = 20;
 export const ENTRY_BOOST_EXPIRE_TICKS = 500;
 /** The one boost kind so far (shield): extra entrance invulnerability, in game ticks, added on top of the tag entrance's own. */
 export const ENTRY_BOOST_SHIELD_TICKS = 30;
+/**
+ * Bench heal (support slice B, estimates): the active hero heals its living bench partner by SUPPORT_HEAL_PM per mille of the
+ * partner's max HP (halved while the partner is above SUPPORT_HEAL_HALVE_ABOVE_PM of max HP), never above its `restCap`, on the
+ * team's shared support pool for SUPPORT_HEAL_COOLDOWN_TICKS (8 s).
+ */
+export const SUPPORT_HEAL_PM = 250;
+export const SUPPORT_HEAL_HALVE_ABOVE_PM = 700;
+export const SUPPORT_HEAL_COOLDOWN_TICKS = 400;
 export const ELEMENTAL_DAMAGE_PM = 1250;
 export const ELEMENTAL_ARMOR_PM = 800;
 export const ELEMENTAL_SPEED_PM = 1300;
