@@ -27,7 +27,7 @@ async function fight2v2(page: Page): Promise<void> {
   await run(page, `window.__TTE__.arena.step(${String(INTRO)})`);
 }
 
-test('Down + Element with the partner already at full rest health says why nothing happened', async ({ page }) => {
+test('Down + Element with the partner already at full rest health says why nothing happened', async ({ page }, testInfo) => {
   const errors = collectErrors(page);
   await fight2v2(page);
   expect(await notice(page)).toBe('');
@@ -41,6 +41,7 @@ test('Down + Element with the partner already at full rest health says why nothi
   expect(await notice(page)).toBe(FULL_LINE);
   mkdirSync(SHOT_DIR, { recursive: true });
   const shot = await page.locator('#game canvas').screenshot({ path: join(SHOT_DIR, 'bench-heal-notice.png') });
+  await testInfo.attach('bench-heal-notice', { body: shot, contentType: 'image/png' });
   expect(shot.length).toBeGreaterThan(2000);
   expect(errors).toEqual([]);
 });
