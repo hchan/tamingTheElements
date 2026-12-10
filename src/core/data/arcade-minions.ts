@@ -1,6 +1,7 @@
 /**
  * Temporary minion tuning and pure helpers (first slice of ideas/brainstorm/summon-temporary-minions.md). Data only:
  * no SimState, no event and no system uses it yet, so no hash moves and SIM_VERSION is unchanged. All integers, game ticks and px.
+ * The Ember Moth minion itself is TrapKind.moth (arcade-traps.ts: MOTH_* tuning, TRAP_LIFE_TICKS[5]); a minion is a trap kind, not an entity kind.
  */
 export const MINION_CAP_PER_TEAM = 2;
 export const MINION_LIFE_TICKS = 300;
