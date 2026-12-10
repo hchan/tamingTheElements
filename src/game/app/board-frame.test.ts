@@ -51,7 +51,7 @@ describe('frameStep', () => {
 
   it('has exactly one cursor item at the cursor cell', () => {
     const m = model(3, 2);
-    const r = frameStep(m, { ...base, held: [], pressed: ['KeyR', 'Backspace'], nowMs: 0 });
+    const r = frameStep(m, { ...base, held: [], pressed: ['KeyR', 'KeyX'], nowMs: 0 });
     const cursors = r.items.filter((i) => i.kind === 'cursor');
     expect(cursors).toHaveLength(1);
     expect(cursors[0]?.rect).toEqual(cellRect(layoutBoard(W, H), 3, 2));
@@ -123,6 +123,34 @@ describe('frameStep', () => {
       const m = model(0, 0);
       frameStep(m, { ...base, held: ['ArrowRight'], pressed: [], nowMs: 0, pad: { pressed: [], axes: [1, 0] } });
       expect(m.cursor.x).toBe(1);
+    });
+  });
+
+  describe('concede', () => {
+    it('Backspace ends the run for the side to move with a concede line', () => {
+      const m = model(0, 0);
+      const side = m.run.state.turn;
+      const r = frameStep(m, { ...base, held: [], pressed: ['Backspace'], nowMs: 0 });
+      expect(m.run.state.endedBy).not.toBeNull();
+      expect(m.run.state.winner).toBe(side === 0 ? 1 : 0);
+      expect(r.line).toBe(side === 0 ? 'Player one concedes, player two wins.' : 'Player two concedes, player one wins.');
+      expect(r.items.length).toBeGreaterThan(0);
+    });
+
+    it('pad button 8 ends the run', () => {
+      const m = model(0, 0);
+      frameStep(m, { ...base, held: [], pressed: [], nowMs: 0, pad: { pressed: [8] } });
+      expect(m.run.state.endedBy).not.toBeNull();
+    });
+
+    it('does nothing on an already ended run', () => {
+      const m = model(0, 0);
+      frameStep(m, { ...base, held: [], pressed: ['Backspace'], nowMs: 0 });
+      const winner = m.run.state.winner;
+      m.run.state.turn = m.run.state.turn === 0 ? 1 : 0; // a second concede would otherwise flip the winner
+      const r = frameStep(m, { ...base, held: [], pressed: ['Backspace'], nowMs: 10 });
+      expect(r.line).toBeUndefined();
+      expect(m.run.state.winner).toBe(winner);
     });
   });
 });
