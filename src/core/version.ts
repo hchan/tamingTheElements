@@ -421,5 +421,7 @@
  * 128: Arcade only (Classic hashes unchanged). A Fire Bomb or Spike hit takes `min(damagePm, TRAP_PM_CAP 1540)` of the owner race's damagePm (hit.ts, data/arcade-traps.ts); Umbrel (2032) is the only fire or earth owner above it (Kindrel 1537, Fiara 1470 unchanged). Umbrel Spike 36.6 -> 27.7 base (-24%).
  *    Measured (tools/sim/trap-ablation/trapstats.mts, TRAP_ROSTER=full, 8 seeds, 2208 matches per level, before): Umbrel trap damage share 15.1% at Normal (next owner Ouroth 7.3%) and 14.4% at Hard (next Fiara 8.1%), ratios 2.07 and 1.78 (go-threshold 1.75).
  *    Re-record reason: Umbrel spike-trap outlier: trap hits use min(damagePm, TRAP_PM_CAP 1540); Classic bit-identical; Arcade goldens and the Arcade 1v1/full-roster/2v2 baselines re-recorded because Arcade behaviour changed on purpose.
+ * 129: Arcade only (Classic hashes unchanged). Ouroth Wyrm Coil dead zone: ability data `fromCentre` (melee.ts `centreBox`) starts the grab box at the caster's centre line (E: x+cw/2 .. x+cw/2+cw/2+w) so a foe overlapping the 200 px body is caught; the grab throw (`displaceVictim`) runs along the cast aim instead of the centre-to-centre direction.
+ *    Re-record reason: Ouroth grab dead zone fixed (ideas/done/qa-hero-ouroth-wyrm-coil-overlap-deadzone.md); Arcade behaviour changed on purpose; Classic bit-identical; Arcade goldens with a Wyrm Coil and the Arcade baselines re-recorded.
  */
-export const SIM_VERSION = 128;
+export const SIM_VERSION = 129;
