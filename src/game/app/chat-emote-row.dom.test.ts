@@ -82,4 +82,14 @@ describe('createChatEmoteRow (standalone)', () => {
     row.setEnabled(true);
     expect(buttons.every((b) => !b.disabled)).toBe(true);
   });
+  it('setEnabled(false) moves focus to the root when a button is focused', () => {
+    const row = createChatEmoteRow(() => undefined);
+    document.body.append(row.root);
+    const first = row.root.querySelector('button');
+    first?.focus();
+    expect(document.activeElement).toBe(first);
+    row.setEnabled(false);
+    expect(document.activeElement).toBe(row.root);
+    expect(document.activeElement).not.toBe(document.body);
+  });
 });
