@@ -34,8 +34,8 @@ const RIDER_TABLE: readonly (readonly [number, number, number, boolean])[] = CC_
 const WEATHER = ARCADE_WORLD_BASE + ArcadeW.weather;
 
 /** Per CcKind (index = kind): the status id and the DR bucket. */
-const KIND_STATUS = [0, StatusId.dazed, StatusId.iced, StatusId.downed, StatusId.silenced] as const;
-const KIND_BUCKET = [0, CcBucket.disorient, CcBucket.incapacitate, CcBucket.stun, CcBucket.silence] as const;
+const KIND_STATUS = [0, StatusId.dazed, StatusId.iced, StatusId.downed, StatusId.silenced, 0] as const;
+const KIND_BUCKET = [0, CcBucket.disorient, CcBucket.incapacitate, CcBucket.stun, CcBucket.silence, CcBucket.root] as const;
 
 const isLive = (s: SimState, id: number): boolean =>
   ((s.flags[id] ?? 0) & (EntityFlag.alive | EntityFlag.dead)) === EntityFlag.alive;
@@ -75,13 +75,14 @@ export function applyCc(
   world: SimWorld, sink: EventSink, source: number, attacker: number, victim: number, kind: number, ticks: number,
 ): boolean {
   const s = world.state;
-  if (!ccOn(s) || kind <= CcKind.none || kind > CcKind.silenced || !isLive(s, victim) || !inFight(s)) return false;
+  if (!ccOn(s) || kind <= CcKind.none || kind > CcKind.rooted || !isLive(s, victim) || !inFight(s)) return false;
   const sid = KIND_STATUS[kind] ?? 0;
   const bucket = KIND_BUCKET[kind] ?? 0;
-  const hard = kind !== CcKind.silenced;
+  const root = kind === CcKind.rooted;
+  const hard = kind !== CcKind.silenced && !root;
   const g = now(s);
   const e = victim * ARCADE_E;
-  if (hard ? ccHeld(s, victim) : statusSlot(s, victim, StatusId.silenced) >= 0) {
+  if (root ? (s.arcade[e + ArcadeE.rootUntil] ?? 0) > g : hard ? ccHeld(s, victim) : statusSlot(s, victim, StatusId.silenced) >= 0) {
     return resisted(sink, source, victim, kind, CcResist.busy);
   }
   if (kind === CcKind.iced && (s.arcade[WEATHER] ?? 0) === Weather.sun) {
@@ -91,8 +92,8 @@ export function applyCc(
   if (level >= 2) return resisted(sink, source, victim, kind, CcResist.immune);
   const length = level === 1 ? ticks >> 1 : ticks;
   const wardSlot = statusSlot(s, victim, StatusId.ccWard);
-  const stateSlot = freeSlot(s, victim, -1);
-  if (stateSlot < 0 || (wardSlot < 0 && freeSlot(s, victim, stateSlot) < 0)) {
+  const stateSlot = root ? -1 : freeSlot(s, victim, -1);
+  if ((!root && stateSlot < 0) || (wardSlot < 0 && freeSlot(s, victim, stateSlot) < 0)) {
     return resisted(sink, source, victim, kind, CcResist.full);
   }
   if (hard) {
@@ -109,7 +110,8 @@ export function applyCc(
     s.arcade[e + ArcadeE.kbVy] = 0;
   }
   if (kind === CcKind.downed) s.arcade[e + ArcadeE.invulnUntil] = g + length + WAKE_INVULN_TICKS;
-  write(s, victim, stateSlot, sid, attacker, g, g + length);
+  if (root) s.arcade[e + ArcadeE.rootUntil] = g + length; // the Snag lock: no walk, Dash or Charge; Cleanse frees it
+  else write(s, victim, stateSlot, sid, attacker, g, g + length);
   const ward = wardSlot >= 0 ? wardSlot : freeSlot(s, victim, -1);
   if (wardSlot < 0) write(s, victim, ward, StatusId.ccWard, attacker, g, 0);
   const wb = statusBase(victim, ward);
