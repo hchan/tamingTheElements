@@ -102,7 +102,7 @@ function spawnTeam(world: SimWorld, team: number, roster: Roster, setup: MatchSe
 /** Builds the tick-0 world for a match: p1 entities first, then p2, ids in roster order. */
 export function createMatch(setup: MatchSetup, gems = GEMS_ON): SimWorld {
   const arcade = setup.flags.rulesetArcade;
-  const world = createWorld(setup.seed, arcade ? arcadePlayfield() : setup.flags.walkAboveActionBar ? CLASSIC_BAR_ARENA : DEFAULT_ARENA, arcade, gems);
+  const world = createWorld(setup.seed, arcade ? arcadePlayfield() : setup.flags.walkAboveActionBar ? CLASSIC_BAR_ARENA : DEFAULT_ARENA, arcade, gems, setup.flags.withWeather);
   const s = world.state;
   s.world[W.flags] = flagBits(setup.flags) | (setup.chapter > 1 || setup.flags.testerCapture ? CAPTURE_GRANTED_BIT : 0);
   s.rng.set(saveStreams(createStreams(setup.seed)));
