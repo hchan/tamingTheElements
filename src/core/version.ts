@@ -455,5 +455,7 @@
  *    Re-record reason (gem power-up numbers tuned in data/gems.ts): the Arcade match now creates the gem block and spawns gems, so Arcade state hashes, goldens and balance baselines change; Classic goldens change only in the simVersion header.
  * 152: Arcade only (Classic hashes unchanged). Ouroth Wyrm Coil dead zone: ability data `fromCentre` (melee.ts `centreBox`) starts the grab box at the caster's centre line (E: x+cw/2 .. x+cw/2+cw/2+w) so a foe overlapping the 200 px body is caught; the grab throw (`displaceVictim`) runs along the cast aim instead of the centre-to-centre direction.
  *    Re-record reason: Ouroth grab dead zone fixed (ideas/done/qa-hero-ouroth-wyrm-coil-overlap-deadzone.md); Arcade behaviour changed on purpose; Classic bit-identical; Arcade goldens with a Wyrm Coil and the Arcade baselines re-recorded.
+ * 153: Arcade only; Hard AI only (Classic hashes unchanged). Wall hold slice (ideas/done/wall-hold-stale-gate-durrok-slice.md): the Hard melee wall hold (`wallHoldStep`) stays on past the 8 s ARCADE_AI_STALE_TICKS gate for ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS (1200) ticks without an HP change (an idle pinned foe never changes hp); an unbounded hold re-created the nykra vs vortigal clinch stalemate (tests/repo/ai-hard-stalemate-edge-dither.test.ts); ranged heroes keep the 8 s gate.
+ *    Re-record reason: Hard AI movement changes (SIM 153 on top of Ouroth 152), so Arcade goldens and the arcade-full baseline change; arcade-baseline and arcade-2v2 do not move.
  */
-export const SIM_VERSION = 152;
+export const SIM_VERSION = 153;

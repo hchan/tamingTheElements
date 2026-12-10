@@ -20,6 +20,8 @@ export const SimEventKind = {
   blastBlocked: 86,
   /** Element gems (slice G1, GEMS_ON): gemTaken {team, gem (index), element (stage kind 1..4), power (0..2, -1 fizzle), x, y}, sourceId: the fighter. */
   gemTaken: 87,
+  /** Apocalypse (flag APOCALYPSE_ENABLED, dark): apocalypse {caster, hits (enemies damaged)}, sourceId: the caster. */
+  apocalypse: 88,
 } as const;
 export type SimEventKindValue = (typeof SimEventKind)[keyof typeof SimEventKind];
 
