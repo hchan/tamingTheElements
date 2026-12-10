@@ -3,6 +3,7 @@ import { raceLabel } from '@ui/screens/arcade-versus';
 import { TOUR_AGAIN_ID, tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
 import { elementGlyph, mapLayout, tourMapView } from '@ui/screens/tour-map';
 import { getBindings } from '../platform/input/bindings';
+import { applyBackdrop } from '../platform/splash-art';
 import { getPrefs } from '../platform/a11y/prefs';
 import { plural } from '../platform/text';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
@@ -59,7 +60,7 @@ export function splashView(r: TourRun, stage: TourStage): HTMLElement {
     return { ...member(id), who, bench: ids.slice(1).map(member) };
   };
   const title = tourTitleCard(stage);
-  return tourSplashView(
+  const view = tourSplashView(
     title.kicker,
     lead(r.hero, 'You'),
     lead(stage.opponents, 'Opponent'),
@@ -68,6 +69,9 @@ export function splashView(r: TourRun, stage: TourStage): HTMLElement {
     title.subtitle,
     title.boss,
   );
+  // Decoration only: a Void stage has no element art, so applyBackdrop leaves the plain screen.
+  void applyBackdrop(view, 'vs', stage.location);
+  return view;
 }
 
 /** Card for a finished (won) tour: heroes, a two-line summary and Play again. */
