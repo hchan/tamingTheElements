@@ -3,7 +3,7 @@ import {
   MIN_HIT_STUN_TICKS, RECOVERY_INVULN_TICKS, RecoveredReason, STUN_IMMUNE_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TRAP_PUDDLE_SLOW_PM, TrapKind,
   WEATHER_COOLDOWN_TICKS, WEATHER_RECOVERY_TICKS,
 } from '../../../data/arcade';
-import { BRINE_LEECH_ENABLED, LEECH_OWNER, LEECH_SLOW_PM, SHORT_SUPER_STUN_ENABLED, SHORT_SUPER_STUN_PM, SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
+import { BRINE_LEECH_ENABLED, GNARLROOT_ENABLED, GNARL_COOLDOWN_TICKS, GNARL_OWNER, LEECH_OWNER, LEECH_SLOW_PM, SHORT_SUPER_STUN_ENABLED, SHORT_SUPER_STUN_PM, SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
 import { SIZE_ONE, sizeOfDef, sizeRootPm } from '../../../data/size';
 import { CHARACTERS } from '../../../data/characters';
 import { flagBit } from '../../../flags';
@@ -113,9 +113,17 @@ export function inSuper(s: SimState, id: number): boolean {
 export const inWeatherRecovery = (s: SimState, id: number): boolean =>
   now(s) < (s.arcade[id * ARCADE_E + ArcadeE.weatherReadyAt] ?? 0) - WEATHER_COOLDOWN_TICKS + WEATHER_RECOVERY_TICKS;
 
-/** True in `id`'s TRAP_CAST_TICKS after it plants a trap (arcade/trap.ts): it may not walk. Read from `trapReadyAt`. */
-export const inTrapRecovery = (s: SimState, id: number): boolean =>
-  now(s) < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) - TRAP_COOLDOWN_TICKS + TRAP_CAST_TICKS;
+/**
+ * The cooldown `castTrap` (arcade/trap.ts) set for the trap `id` planted: GNARL_COOLDOWN_TICKS for Treenoc's Gnarlroot sapling when `thorn`
+ * (default GNARLROOT_ENABLED) is on, else TRAP_COOLDOWN_TICKS. Other flagged trap kinds keep their own cooldowns and are not covered here.
+ */
+export function trapCooldownTicks(s: SimState, id: number, thorn: boolean = GNARLROOT_ENABLED): number {
+  return thorn && CHARACTERS[s.defId[id] ?? 0]?.id === GNARL_OWNER ? GNARL_COOLDOWN_TICKS : TRAP_COOLDOWN_TICKS;
+}
+
+/** True in `id`'s TRAP_CAST_TICKS after it plants a trap (arcade/trap.ts): it may not walk. Read from `trapReadyAt` minus the planted trap's cooldown. */
+export const inTrapRecovery = (s: SimState, id: number, thorn: boolean = GNARLROOT_ENABLED): boolean =>
+  now(s) < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) - trapCooldownTicks(s, id, thorn) + TRAP_CAST_TICKS;
 
 /** True when a Brine Leech (Curomo's armed-then-latched Puddle, `armAt` < 0) of the other team rides `id`. */
 function leechLatched(s: SimState, id: number): boolean {
