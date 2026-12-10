@@ -9,14 +9,15 @@ describe('trapLabel', () => {
     expect(trapLabel(2, 1, 12)).toBe('Foe Puddle (arming)');
     expect(trapLabel(3, 0, 0)).toBe('Spike');
     expect(trapLabel(4, 1, 0)).toBe('Foe Gust');
+    expect(trapLabel(5, 0, 0)).toBe('Ember Moth');
   });
   it('is empty for a free slot or an unknown kind', () => {
     expect(trapLabel(0, 0, 0)).toBe('');
     expect(trapLabel(9, 0, 0)).toBe('');
   });
   it('every kind has a distinct word and colour', () => {
-    expect(new Set(TRAP_WORDS.slice(1)).size).toBe(4);
-    expect(new Set(TRAP_COLORS.slice(1)).size).toBe(4);
+    expect(new Set(TRAP_WORDS.slice(1)).size).toBe(5);
+    expect(new Set(TRAP_COLORS.slice(1)).size).toBe(5);
   });
 });
 
