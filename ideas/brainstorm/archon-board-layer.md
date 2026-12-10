@@ -19,8 +19,5 @@ Source of the idea: Archon II. Concentric element bands (Fire, Air, Water, Earth
 
 2026-12-10: slice C built, [archon-board-slice-c](../done/archon-board-slice-c.md): `src/core/index.ts` exports the board model; `src/game/app/board-run.ts` holds the run, save key `tte.board.v1`, resume and the fight hand-over (`fightFor`, `playMove`). Dark: no screen, no menu entry. Next: slice D (board screen).
 
-<<<<<<< HEAD
 2026-12-10: slice D pure part built, [board-cursor-model](../done/board-cursor-model.md): `src/game/app/board-cursor.ts` (immutable cursor, 8-way clamped move, select, confirm, cancel, key and pad dir mapping). Next: the Phaser board screen on top of it.
-=======
 2026-12-10: slice D announcer lines built, [board-announcer-lines](../done/board-announcer-lines.md): pure `src/game/app/board-lines.ts`. Still open in D: grid, bands, cursor, keyboard and pad, wiring to the announcer.
->>>>>>> main
