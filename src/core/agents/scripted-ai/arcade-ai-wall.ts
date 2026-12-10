@@ -31,7 +31,7 @@ const MOVE_BITS = Cmd.up | Cmd.down | Cmd.left | Cmd.right;
  * away from the foe (`stepApart` when there is no room that way), whether or not the foe is stunned or rooted; closer than the hold
  * gap (melee or ranged) minus the slack the hero backs off, and inside the band it stops walking in and keeps its attack bits.
  * `extra` (SIM_VERSION 121, integer px) is added to the MELEE hold only: the drawn overhang of the two heroes toward each other.
- * Away from the walls overlapped boxes also step apart (SIM_VERSION 125). One movement bit at most, never a diagonal. Farther than the hold gap, or with no vertical overlap, `cmd` is unchanged.
+ * Away from the walls overlapped boxes also step apart (SIM_VERSION 130). One movement bit at most, never a diagonal. Farther than the hold gap, or with no vertical overlap, `cmd` is unchanged.
  */
 export function wallHold(self: Aabb, opp: Aabb, cmd: Command, pf: Aabb, ranged: boolean, extra = 0): Command {
   const sc = self.x + self.w / 2;

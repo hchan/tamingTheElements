@@ -58,4 +58,4 @@ describe('Easy and Hard command streams do not move with the Normal footsies (SI
   });
 });
 const EASY_HASH = 1751592113; // re-pinned at 126: push-apart changes the positions the AI reads
-const HARD_HASH = 3612462634; // re-pinned at 129: Hard wallHold steps apart in the open field
+const HARD_HASH = 3612462634; // re-pinned at 130: Hard wallHold steps apart in the open field

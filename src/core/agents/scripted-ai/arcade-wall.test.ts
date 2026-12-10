@@ -56,7 +56,7 @@ describe('Hard AI never stands inside its foe (WALL-2, WALL-3b)', () => {
     expect(apart).not.toBe(0);
     expect(cmd & MOVE).toBe(apart);
   });
-  it('Hard: a stunned foe in the open field is also stepped away from (SIM_VERSION 129)', () => {
+  it('Hard: a stunned foe in the open field is also stepped away from (SIM_VERSION 130)', () => {
     const { cmd, apart } = placed(AI_HARD, 400, 300, 410, 300, true);
     expect(apart).not.toBe(0);
     expect(cmd & MOVE).toBe(apart);

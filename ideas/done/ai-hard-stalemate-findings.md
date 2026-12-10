@@ -1,7 +1,7 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
-sim: yes (AI change in src/core/agents/scripted-ai/arcade.ts) | size: small | blocked-by: night NOT PUSHED (no sim change until it is pushed)
+sim: yes (SIM_VERSION 129) | size: small | done: 2026-12-09 (Hard skips both step-aparts once the fight is stale)
 priority: medium
 ---
 
