@@ -16,6 +16,7 @@ import { mawPlantWanted } from './arcade-maw';
 import { slimePlantWanted } from './arcade-slime';
 import { leechPlantWanted } from './arcade-leech';
 import { shellPlantWanted } from './arcade-shell';
+import { chimePlantWanted } from './arcade-chime';
 import { tusksPlantWanted } from './arcade-tusks';
 import { urchinPlantWanted } from './arcade-urchin';
 import { devilPlantWanted } from './arcade-devil';
@@ -269,6 +270,7 @@ export class ArcadeTactics {
     if (free && urchinPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Rime Urchin (dark, both flags)
     if (free && tusksPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Grave Tusks (dark, both flags)
     if (free && devilPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Dust Devil (dark, both flags)
+    if (free && chimePlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Resonance Chime (dark, both flags)
     if (free && flutterPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ember Flutter (dark, both flags)
     if (!threat) {
       m[Mem.threatSince] = -1;
