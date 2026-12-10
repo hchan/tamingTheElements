@@ -25,7 +25,7 @@ Audit 2026-11-29 (read-only, non-sim slice; sim hold on). No light/dark or day/n
 Decision for slices: a match is about 60-120 s, so use a match-length cycle (one full day/night per about 60 s, starting at day) rather than a World Tour clock. Never use the words Arcade or Classic in player-facing text.
 
 - DONE slice A (2026-11-29): `src/game/fx/light-cycle.ts` (`lightPhaseAt`), second sky tint in `ambient-weather-view.ts`, DAY / NIGHT badge and announcer line (`ambient-badge.ts`, drawn in the sky badge slot by `weather-paint.ts` when no weather word is showing), tests `light-cycle.test.ts`, `tests/e2e/light-cycle.spec.ts`.
-- OPEN slice B (sim yes, held): move the phase into src/core as a pure function of `gameTick` and apply a small damage modifier through the existing `weatherDamage` path (fire and air by day, water and void by night per the idea; exact table decided at build). Needs SIM_VERSION bump, golden and baseline re-record, balance:compare. Blocked until the sim hold lifts and slice A is merged.
+- OPEN slice B (sim yes, held): move the phase into src/core as a pure function of `gameTick` and apply a small damage modifier through the existing `weatherDamage` path (fire and air by day, water and void by night per the idea; exact table decided at build). Needs SIM_VERSION bump, golden and baseline re-record, balance:compare. Blocked until the sim hold lifts and slice A is merged. MEASURED 2026-12-10 (dark-flags-light-terrain-measure): flag ON gives NO-GO (1v1 pax 39.4% and treenoc 37.5% under 40%; 2v2 seven heroes beyond 5.0pp, worst treenoc and vortigal -8.2pp); stays dark, retune is a separate idea.
 
 ### Brief for slice A (ready, sim no)
 
