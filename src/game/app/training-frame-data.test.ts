@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, type RenderView,
+  ALL_ABILITIES, CHARACTERS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, type RenderView,
 } from '@core/index';
-import { FRAME_TRACE } from './training-frame-trace.generated';
+import { FRAME_TRACE, type TraceRow } from './training-frame-trace.generated';
 import {
   dashFrameData,
   frameDataFor,
@@ -21,7 +21,7 @@ const viewOf = (
 describe('frameDataFor', () => {
   it('maps delay, duration and the rest of the cooldown', () => {
     const d = ALL_ABILITIES.find(
-      (a) => a.delayAfterAttackTicks !== undefined && a.durationTicks !== undefined,
+      (a) => a.delayAfterAttackTicks !== undefined && a.durationTicks !== undefined && !(((FRAME_TRACE as Record<string, TraceRow | undefined>)[a.sprite]?.hit ?? -1) >= 0 && ((FRAME_TRACE as Record<string, TraceRow | undefined>)[a.sprite]?.ready ?? -1) > ((FRAME_TRACE as Record<string, TraceRow | undefined>)[a.sprite]?.hit ?? 0)),
     );
     if (!d) throw new Error('no ability with delay and duration');
     const startup = d.delayAfterAttackTicks ?? 0;
@@ -141,6 +141,20 @@ describe('measured trace', () => {
     expect(fd?.startup).toBe(row.hit);
     expect(fd?.startupKnown).toBe(true);
     expect((fd?.startup ?? 0) + (fd?.active ?? 0) + (fd?.recovery ?? 0)).toBeGreaterThanOrEqual(row.ready);
+    expect(fd?.recovery).toBeLessThan(9999);
+  });
+});
+
+describe('measured cast trace for non-basic moves', () => {
+  it('has rows for slot-1 abilities and the readout uses their measured startup', () => {
+    const basics = new Set(CHARACTERS.map((c) => ALL_ABILITIES.find((d) => d.id === c.abilities[0])?.sprite));
+    const second = CHARACTERS.map((c) => ALL_ABILITIES.find((d) => d.id === c.abilities[1])?.sprite)
+      .filter((sp): sp is string => !!sp && !basics.has(sp) && !!(FRAME_TRACE as Record<string, TraceRow | undefined>)[sp] && ((FRAME_TRACE as Record<string, TraceRow | undefined>)[sp]?.hit ?? -1) >= 0 && ((FRAME_TRACE as Record<string, TraceRow | undefined>)[sp]?.ready ?? -1) > ((FRAME_TRACE as Record<string, TraceRow | undefined>)[sp]?.hit ?? 0));
+    expect(second.length).toBeGreaterThan(5);
+    const sprite = second[0] as string;
+    const fd = frameDataFor(sprite, 9999);
+    expect(fd?.startup).toBe((FRAME_TRACE as Record<string, TraceRow | undefined>)[sprite]?.hit);
+    expect(fd?.startupKnown).toBe(true);
     expect(fd?.recovery).toBeLessThan(9999);
   });
 });

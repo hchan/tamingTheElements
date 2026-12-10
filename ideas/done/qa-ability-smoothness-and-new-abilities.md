@@ -11,7 +11,7 @@ How the coordinating session checks [smooth-abilities-and-new-hero-abilities](..
 ## Smoothness (per ability in the first batch)
 
 1. Sim timing: a unit test in `src/core` steps a fixed seed and asserts the tick of the cast, the first active tick, the hit and the end of recovery. A render-only change must leave these numbers and the goldens untouched (`pnpm test`, `pnpm test:legacy`).
-2. Frame strip: in manual Versus (`?hero=<hero>&foe=<foe>&manual=1`) step the sim and save screenshots at ticks 0, 2, 4, 8, 12, 16, 24, 32 (the plain-hit capture idea in [qa-hit-feel-r34-r40](../brainstorm/qa-hit-feel-r34-r40.md) already wants this tool; build it once and reuse). Build a contact sheet per ability and look for jumps: a position or scale change larger than about a quarter of the sprite size between adjacent frames is a candidate (an estimate, to be tuned after the first sheets).
+2. Frame strip: in manual Versus (`?hero=<hero>&foe=<foe>&manual=1`) step the sim and save screenshots at ticks 0, 2, 4, 8, 12, 16, 24, 32 (the plain-hit capture idea in [qa-hit-feel-r34-r40](../done/qa-hit-feel-r34-r40.md) already wants this tool; build it once and reuse). Build a contact sheet per ability and look for jumps: a position or scale change larger than about a quarter of the sprite size between adjacent frames is a candidate (an estimate, to be tuned after the first sheets).
 3. Reduced motion: confirm the eased motion is skipped, as in the other fx.
 4. Score each ability pass or fail in a short table in this file; fails stay in brainstorm.
 
