@@ -51,7 +51,7 @@ describe('dev shell scripts contract', () => {
 
     it('names only pnpm scripts that exist in package.json', () => {
       for (const name of pnpmScripts(text)) {
-        expect(pkg.scripts[name], `pnpm ${name} in ${script}`).toBeDefined();
+        expect(pkg.scripts[name], `pnpm ${name} in ${script}`).toEqual(expect.any(String));
       }
     });
 

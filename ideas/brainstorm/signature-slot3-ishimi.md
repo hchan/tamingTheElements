@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-13
+priority: medium
 ---
 
 # Ishimi slot 3: Bloat Slime (trap, water)
@@ -14,3 +15,5 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Sim hook:** Puddle with a longer linger and a splash radius; no new state.
 - **View:** reuse the Puddle painter in `src/game/fx/trap-paint.ts`, then a dedicated painter with cast, idle, trigger, death and a reduced-motion static pose; one Web Audio synth cue.
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
+
+- Progress: dark slice done, see [ishimi-bloat-slime-dark-slice](../done/ishimi-bloat-slime-dark-slice.md) (flag off, no SIM_VERSION bump).

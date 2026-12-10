@@ -2,10 +2,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START, collectErrors } from './parity/helpers';
 
-// Idle element auras (ideas/in-progress/idle-element-auras.md, IA2): every active hero carries a faint element look (fire embers
+// Idle element auras (ideas/done/idle-element-auras.md, IA2): every active hero carries a faint element look (fire embers
 // and heat, air wisps and a rare spark, earth grit and pebbles, water motes and a sheen) that scales with its tier, stops
 // moving under reduced motion, thins to a crisp few parts under high contrast, and never flashes more than three times a second.
-// SHOT_DIR=<dir> saves a screenshot per element, reduced motion and high contrast (headless).
+// SHOT_DIR=<dir> saves a screenshot per element (headless). Reduced motion and high contrast are pinned by src/game/fx/idle-aura.test.ts.
 
 // Mirrors IdleAuraProbe in src/game/fx/idle-aura-view.ts (not imported: the e2e project has no DOM lib).
 // Pixel visibility (QA r50/r51: the aura was barely visible at real game scale). The same frame is screenshotted with the aura
@@ -138,30 +138,4 @@ test('an undisturbed hero is not dimmed and carries a front layer', async ({ pag
   const calm = await probe(page);
   expect(calm.heroes.every((h) => h.dim === 1)).toBe(true);
   expect(calm.front).toBeGreaterThan(0);
-});
-
-test.describe('reduced motion', () => {
-  test.use({ reducedMotion: 'reduce' });
-  test('the aura holds still: no strikes, and the same parts over time', async ({ page }) => {
-    await setup(page, 'cyclonius');
-    const a = await probe(page);
-    expect(a.reduced).toBe(true);
-    await step(page, 120);
-    const b = await probe(page);
-    expect(b.strikes).toEqual([]);
-    expect(b.parts).toBe(a.parts);
-    expect(b.segs).toBe(a.segs);
-    await shot(page, 'reduced-motion');
-  });
-});
-
-test.describe('high contrast', () => {
-  test.use({ contrast: 'more' });
-  test('few crisp parts per hero', async ({ page }) => {
-    await setup(page, 'sindarosa');
-    const a = await probe(page);
-    expect(a.highContrast).toBe(true);
-    for (const h of a.heroes) expect(h.parts).toBeLessThanOrEqual(6);
-    await shot(page, 'high-contrast');
-  });
 });

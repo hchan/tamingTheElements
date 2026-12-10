@@ -5,6 +5,7 @@ interface Route {
   job: string;
   placement: string;
   fallback?: string;
+  group?: string;
   note?: string;
 }
 const data = JSON.parse(readFileSync('tools/ci/offload-routes.json', 'utf8')) as { placements: string[]; routes: Route[] };
@@ -54,5 +55,11 @@ describe('offload-routes.json', () => {
     const gp = readFileSync('tools/ci/gate-pc.ts', 'utf8');
     expect(gp).toContain('export async function runOnPc(');
     expect(gp).toContain('cpu-short');
+  });
+  it('gives every measure route the cpu group (measure jobs run in the job server cpu group)', () => {
+    const measure = data.routes.filter((r) => r.placement === 'measure');
+    expect(measure.length).toBeGreaterThan(0);
+    for (const r of measure) expect(r.group, `${r.job} needs group "cpu"`).toBe('cpu');
+    for (const r of data.routes) if (r.placement !== 'measure') expect(r.group).toBeUndefined();
   });
 });

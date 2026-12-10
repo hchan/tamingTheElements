@@ -5,6 +5,8 @@ import type { Announcer } from '../a11y/announcer';
 import type { EventFx } from '../fx/event-fx';
 import type { MotionSmoother } from '../fx/ability-motion-view';
 import type { CcDrTracker } from '../hud/cc-dr-tracker';
+import type { BenchSupportFeed } from '../hud/bench-support-feed';
+import { BenchSupportStep } from '../hud/bench-support-wiring';
 import { announceEvents, feedCcDr, feedCleanse, feedMotion, playCasts } from './arena-feeds';
 import type { SwapFeedback } from './swap-feedback';
 
@@ -23,8 +25,10 @@ export interface TickPipelineHost {
   terrain: () => EventSink | undefined;
   poses: () => EventSink | undefined;
   ccFeed: () => EventSink | undefined;
+  gemFx: () => EventSink | undefined;
   ccDr: () => CcDrTracker | undefined;
   motion: () => MotionSmoother | undefined;
+  benchSupport: () => BenchSupportFeed | undefined;
 }
 
 export interface TickOptions {
@@ -40,9 +44,12 @@ export class TickPipeline {
   /** Kept for the whole Arena (it remembers the previous cast frame), not rebuilt per match. */
   private readonly casts = new CastDetector();
 
+  /** Remembers the bench order before each step so same-tick swaps resolve to the slot the hero held when the event fired. */
+  private readonly bench = new BenchSupportStep();
+
   constructor(private readonly host: TickPipelineHost) {}
 
-  /** Order is load-bearing: fx, cleanse, audio, casts, announce, rounds, terrain, poses, ccFeed, ccDr, motion. No early return on `[]`. */
+  /** Order is load-bearing: fx, cleanse, audio, casts, announce, rounds, terrain, poses, ccFeed, gemFx, ccDr, motion, benchSupport. No early return on `[]`. */
   consume(events: readonly SimEvent[], opts: TickOptions): void {
     const h = this.host;
     h.fx()?.consume(events);
@@ -56,7 +63,9 @@ export class TickPipeline {
     h.terrain()?.(events);
     h.poses()?.(events);
     h.ccFeed()?.(events);
+    h.gemFx()?.(events);
     feedCcDr(h.ccDr(), events);
     feedMotion(h.motion(), events);
+    this.bench.feed(h.benchSupport(), h.view(), events);
   }
 }

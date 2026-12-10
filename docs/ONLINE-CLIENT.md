@@ -12,7 +12,7 @@ gives `{ configured: false }`, which means "do not offer online entries". The We
 knows the host.
 
 The GitHub Pages build is static, so the value is **baked in at build time** (`VITE_ONLINE_URL=... pnpm build`, for instance as a repository variable
-passed to the Actions build step). No value is committed to the repo; the itch.io build needs the same value baked into its own build (protocol open
+passed to the Actions build step). No value is committed to the repo (protocol open
 question 10). A build without it simply has no online play.
 
 ## API (`OnlineClient`)

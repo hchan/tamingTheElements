@@ -39,8 +39,22 @@ describe('secondChancePick (pick chain of pushLastGreen)', () => {
     },
   });
 
-  it('not-run: tonight produced no results', () => {
-    const p = secondChancePick([st(G, 'pass'), st(T, 'not-run')], T, gitOf([`origin/main>${G}`]));
+  it('not-run: tonight produced no results and no green run can fast-forward', () => {
+    const p = secondChancePick([st(G, 'pass'), st(T, 'not-run')], T, gitOf([]));
+    expect(p.kind).toBe('not-run');
+    expect(p.sha).toBe(T);
+  });
+
+  it('not-run tonight, origin/main an ancestor of last green G: pushes last-green G', () => {
+    for (const state of ['not-run', 'pending'] as const) {
+      const p = secondChancePick([st(G, 'pass'), st(T, state)], T, gitOf([`origin/main>${G}`]));
+      expect(p.kind).toBe('last-green');
+      expect(p.sha).toBe(G);
+    }
+  });
+
+  it('not-run tonight, G already contained in origin/main: stays not-run', () => {
+    const p = secondChancePick([st(G, 'pass'), st(T, 'not-run')], T, gitOf([`origin/main>${G}`, `${G}>origin/main`]));
     expect(p).toEqual({ kind: 'not-run', sha: T });
   });
 

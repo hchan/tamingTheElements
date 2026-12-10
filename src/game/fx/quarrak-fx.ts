@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { hash01, toPts } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * Quarrak cast FX (roster24, earth ranged), view only: Hurl Rock shows a heavy rock leaving the hands on a short arc with chips
@@ -35,7 +36,7 @@ function rockPoly(cx: number, cy: number, r: number, spin: number, seed: number)
   const pts: number[] = [];
   const n = 8;
   for (let i = 0; i < n; i++) {
-    const ang = (i / n) * Math.PI * 2 + spin;
+    const ang = (i / n) * TAU + spin;
     const rr = r * (0.78 + 0.3 * hash01(i, seed));
     pts.push(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr * 0.9);
   }

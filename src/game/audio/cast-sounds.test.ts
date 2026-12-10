@@ -43,7 +43,7 @@ const ROSTER_24_SPRITES = ['emberBite', 'cinderSpray', 'hoofCrash', 'kelpLash', 
 
 describe('cast sounds per ability vs legacy abilities.js', () => {
   it('every roster-24 ability has a cast sound', () => {
-    for (const sprite of ROSTER_24_SPRITES) expect(castSoundFor(sprite), sprite).toBeDefined();
+    for (const sprite of ROSTER_24_SPRITES) expect(castSoundFor(sprite), sprite).toEqual(expect.any(String));
   });
 
   const legacy = legacySounds.sounds as Record<string, string | null>;
@@ -81,7 +81,7 @@ describe('ReadyChimeThrottle', () => {
     expect(t.update('k', 0, 21)).toBe(false);
   });
   it('holds a per-slot minimum gap and keeps slots independent', () => {
-    const t = new ReadyChimeThrottle(25);
+    const t = new ReadyChimeThrottle();
     t.update('a', 0, 0);
     t.update('b', 0, 0);
     t.update('a', 10, 1);

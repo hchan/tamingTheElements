@@ -19,8 +19,8 @@ export interface ViewJumpReport {
 export class ViewJumpMeter {
   private readonly smoother = new CorrectionSmoother();
   private readonly view;
-  private lastRaw: number | undefined;
-  private lastSmooth: number | undefined;
+  /** Last raw and smoothed x per character id, so two characters never share one baseline. */
+  private readonly last = new Map<number, { raw: number; smooth: number }>();
   private frames = 0;
   private rawMax = 0;
   private smoothMax = 0;
@@ -35,21 +35,21 @@ export class ViewJumpMeter {
   frame(session: LockstepSession): void {
     this.smoother.begin(session.stats.rollbacks, session.simTick);
     this.view.forEachCharacter((c) => {
-      if (c.team === this.viewerSide || (c.flags & EntityFlag.alive) === 0) return;
+      if (c.team === this.viewerSide || (c.flags & EntityFlag.alive) === 0 || (c.flags & EntityFlag.benched) !== 0) return;
       const raw = c.x;
       const copy = { x: c.x, y: c.y, px: c.px, py: c.py };
       this.smoother.apply(c.id, copy);
-      if (this.lastRaw !== undefined && this.lastSmooth !== undefined) {
-        const r = Math.abs(raw - this.lastRaw);
-        const s = Math.abs(copy.x - this.lastSmooth);
+      const prev = this.last.get(c.id);
+      if (prev) {
+        const r = Math.abs(raw - prev.raw);
+        const s = Math.abs(copy.x - prev.smooth);
         this.rawMax = Math.max(this.rawMax, r);
         this.smoothMax = Math.max(this.smoothMax, s);
         if (r > this.overPx) this.rawOver++;
         if (s > this.overPx) this.smoothOver++;
         this.frames++;
       }
-      this.lastRaw = raw;
-      this.lastSmooth = copy.x;
+      this.last.set(c.id, { raw, smooth: copy.x });
     });
   }
 

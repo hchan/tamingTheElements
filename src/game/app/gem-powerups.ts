@@ -1,7 +1,8 @@
+import { clamp01 } from '../views/pose-math';
 import type { Element } from '@core/index';
 
-/** Element gems, presentation/data model (design: ideas/in-progress/element-gems-design.md). Pure data and helpers; the sim is not wired yet. */
-export const GEMS_ON = false;
+/** Element gems, presentation/data model (design: ideas/done/element-gems-design.md). Pure data and helpers; the sim is not wired yet. */
+export const GEMS_ON = true;
 /** Gems placed per round (design decision 2). */
 export const GEMS_PER_ROUND = 3;
 /** Power-up length in ticks at 50 Hz, 12 s (decision 3; estimate). */
@@ -56,5 +57,5 @@ export function pickKind(element: Element, usedMask: number, rand: (n: number) =
 
 /** Remaining fraction of an active buff, 0..1, for the HUD drain. */
 export function buffRemaining(untilTick: number, nowTick: number): number {
-  return Math.max(0, Math.min(1, (untilTick - nowTick) / GEM_BUFF_TICKS));
+  return clamp01((untilTick - nowTick) / GEM_BUFF_TICKS);
 }
