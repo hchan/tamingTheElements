@@ -1,4 +1,5 @@
-import { CHARACTERS, getCharacter, type CharacterId } from '@core/menu-index';
+import { CHARACTERS, RACE_SUPERS, getCharacter, type CharacterId } from '@core/menu-index';
+import { applyBackdrop } from '../../game/platform/splash-art';
 import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { el } from '../dom';
 import { ELEMENT_MARKS } from '../element-marks';
@@ -44,9 +45,14 @@ const ABILITY_QUIRKS: Readonly<Record<string, string>> = {
   'steal-health': 'Drains health on hit',
 };
 
+/** Chip for a hero whose super drains health (`drainPm` above 0 in `RACE_SUPERS`). */
+export const SUPER_DRAIN_QUIRK = 'Super drains health';
+
 /** The quirk chips of a hero, in ability order; empty when its kit has none. */
 export function heroQuirks(id: CharacterId): string[] {
-  return getCharacter(id).abilities.flatMap((a) => ABILITY_QUIRKS[a] ?? []);
+  const chips = getCharacter(id).abilities.flatMap((a) => ABILITY_QUIRKS[a] ?? []);
+  if ((RACE_SUPERS[id]?.drainPm ?? 0) > 0) chips.push(SUPER_DRAIN_QUIRK);
+  return chips;
 }
 
 export interface HeroPanel {
@@ -77,6 +83,43 @@ function abilityIcon(mark: string, sprite: string | undefined): HTMLElement {
   return box;
 }
 
+type HeroProfileData = ReturnType<typeof heroProfile>;
+
+/** The `<dl class="heroStats">`: one row per stat, the Life row with its spread hint and the Alignment row with its title. */
+export function heroStatsList(stats: HeroProfileData['stats'], rosterLives: readonly number[]): HTMLElement {
+  const dl = el('dl', 'heroStats');
+  for (const [label, value] of stats) {
+    const row = el('div');
+    row.append(el('dt', undefined, label), el('dd', undefined, value));
+    if (label === 'Life') {
+      const hint = lifeSpreadHint(Number(value), rosterLives);
+      const h = el('dd', 'heroLifeHint', hint);
+      h.dataset['hint'] = hint;
+      row.append(h);
+    }
+    if (label === 'Alignment') row.title = ALIGNMENT_HINT;
+    dl.append(row);
+  }
+  return dl;
+}
+
+/** The `<ul class="heroAbilities">`: one item per ability (icon, name, kind, key with the Player 2 key as title, description). */
+export function heroAbilityList(abilities: HeroProfileData['abilities']): HTMLElement {
+  const ul = el('ul', 'heroAbilities');
+  for (const a of abilities) {
+    const li = el('li', 'heroAbility');
+    const key = el('span', 'heroKey', a.key);
+    key.title = `Player 2: ${a.keyP2}`;
+    const text = el('div', 'heroAbilityText');
+    const title = el('p', 'heroAbilityName');
+    title.append(el('b', undefined, a.name), ` (${a.kind}) `, key);
+    text.append(title, el('p', 'heroAbilityDesc', a.description));
+    li.append(abilityIcon(a.mark, a.sprite), text);
+    ul.append(li);
+  }
+  return ul;
+}
+
 /** The focused-hero panel. `show` rebuilds it for a hero (cheap: a handful of nodes); `onAdd` adds the "Add to team" button. */
 /** `lifeOf` gives the life a hero starts a match with (the HUD number); without it the raw data value shows. */
 export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => number, roster?: readonly CharacterId[]): HeroPanel {
@@ -95,6 +138,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
     const p = heroProfile(id, lifeOf?.(id));
     node.textContent = '';
     node.dataset['element'] = p.element;
+    void applyBackdrop(node, 'hero', p.element); // decoration only: a failed index fetch leaves the plain panel
     const face = el('span', 'heroPortrait heroFace');
     face.style.backgroundImage = faceUrl(id);
     face.setAttribute('aria-hidden', 'true');
@@ -105,19 +149,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
     const badge = styleBadge(p.style, true);
     badge.title = RUN_WORDS[p.style].slice(1, -1); // the Run hint lives in a tooltip, not on the panel (MENU-B trim)
     head.querySelector('.heroKind')?.append(mark, ` ${p.element} `, badge);
-    const stats = el('dl', 'heroStats');
-    for (const [label, value] of p.stats) {
-      const row = el('div');
-      row.append(el('dt', undefined, label), el('dd', undefined, value));
-      if (label === 'Life') {
-        const hint = lifeSpreadHint(Number(value), rosterLives());
-        const h = el('dd', 'heroLifeHint', hint);
-        h.dataset['hint'] = hint;
-        row.append(h);
-      }
-      if (label === 'Alignment') row.title = ALIGNMENT_HINT;
-      stats.append(row);
-    }
+    const stats = heroStatsList(p.stats, rosterLives());
     const statHint = p.stats.some(([label]) => label === 'Alignment') ? [el('p', 'heroStatHint', ALIGNMENT_HINT)] : []; // outside the <dl>: a <p> inside it fails the axe definition-list rule
     const quirks = heroQuirks(id);
     const quirkRow = quirks.length > 0 ? [el('ul', 'heroQuirks')] : [];
@@ -126,18 +158,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
       quirkList.setAttribute('aria-label', 'Quirks');
       for (const q of quirks) quirkList.append(el('li', 'heroQuirk', q));
     }
-    const abil = el('ul', 'heroAbilities');
-    for (const a of p.abilities) {
-      const li = el('li', 'heroAbility');
-      const key = el('span', 'heroKey', a.key);
-      key.title = `Player 2: ${a.keyP2}`;
-      const text = el('div', 'heroAbilityText');
-      const title = el('p', 'heroAbilityName');
-      title.append(el('b', undefined, a.name), ` (${a.kind}) `, key);
-      text.append(title, el('p', 'heroAbilityDesc', a.description));
-      li.append(abilityIcon(a.mark, a.sprite), text);
-      abil.append(li);
-    }
+    const abil = heroAbilityList(p.abilities);
     const lesson = heroLessonBlock(id);
     const top = el('div', 'heroTop');
     top.append(face, head);

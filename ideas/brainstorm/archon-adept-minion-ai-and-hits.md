@@ -3,6 +3,7 @@ status: idea
 added: 2026-11-30
 sim: yes
 size: S
+priority: medium
 ---
 
 # Minion AI use and hit/Snag rules (split from archon-adept-summons slice C)

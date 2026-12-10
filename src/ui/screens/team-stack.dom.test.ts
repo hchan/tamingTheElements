@@ -54,8 +54,8 @@ function btn(s: { el: HTMLElement }, i: number): HTMLButtonElement {
   return at(s.el.querySelectorAll<HTMLButtonElement>('.tsRow'), i);
 }
 
-function key(target: Element, k: string): void {
-  target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+function key(target: Element, k: string, repeat = false): void {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: k, repeat, bubbles: true, cancelable: true }));
 }
 
 describe('teamStack', () => {
@@ -162,5 +162,13 @@ describe('teamStack', () => {
     key(btn(s, 1), 'Delete');
     key(btn(s, 2), 'Delete');
     expect(onRowRemove).toHaveBeenCalledTimes(2);
+  });
+
+  it('Delete auto-repeat on a focused mine row removes it only once', () => {
+    const { s, onRowRemove } = make(rows3);
+    key(btn(s, 0), 'Delete');
+    key(btn(s, 0), 'Delete', true);
+    key(btn(s, 0), 'Delete', true);
+    expect(onRowRemove).toHaveBeenCalledTimes(1);
   });
 });

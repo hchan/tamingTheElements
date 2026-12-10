@@ -38,7 +38,7 @@ def wr(path, text):
 
 
 REAL_RUN = subprocess.run
-_FAKE_SRC = {n: compile(open(os.path.join(TD, f"fake_{n}.py")).read(), f"fake_{n}.py", "exec") for n in ("pueue", "pueued")}
+_FAKE_SRC = {n: compile(rd(os.path.join(TD, f"fake_{n}.py")), f"fake_{n}.py", "exec") for n in ("pueue", "pueued")}
 
 
 def _fake_run(cmd, *a, **kw):
@@ -219,6 +219,122 @@ class Submit(Base):
 
     def test_bad_owner(self):
         self.assertEqual(self.submit("a b;rm")[0], 2)
+
+
+class Remove(Base):
+    def mk(self, jid, **kw):
+        os.makedirs(os.path.join(self.home, "jobs", jid, "sub"), exist_ok=True)
+        wr(os.path.join(self.home, "jobs", jid, "sub", "f"), "x")
+        ctl.write_meta({"id": jid, "owner": "a", "state": "done", "created": 1, **kw})
+        return os.path.join(self.home, "jobs", jid)
+
+    def test_yes_without_referenced_is_refused_and_deletes_nothing(self):
+        d = self.mk("j1")
+        rc, _, err = self.call(["remove", "--owner", "a", "--yes", "j1"])
+        self.assertEqual(rc, 2)
+        self.assertIn("--yes needs --referenced", err)  # the old ctl also exits 2 (argparse); only the new verb says this
+        self.assertTrue(os.path.isdir(d))
+
+    def test_referenced_id_is_refused_78(self):
+        d = self.mk("j1")
+        self.assertEqual(self.call(["remove", "--owner", "a", "--yes", "--referenced=j1", "j1"])[0], 78)
+        self.assertEqual(self.call(["remove", "--owner", "a", "--referenced=j1", "j1"])[0], 78)
+        self.assertTrue(os.path.isdir(d))
+
+    def test_dry_run_keeps_and_yes_removes(self):
+        d = self.mk("j1")
+        rc, o, _ = self.call(["remove", "--owner", "a", "j1"])
+        self.assertEqual((rc, o["removed"]), (0, False))
+        self.assertTrue(os.path.isdir(d))
+        rc, o, _ = self.call(["remove", "--owner", "a", "--yes", "--referenced=", "j1"])
+        self.assertEqual((rc, o["removed"]), (0, True))
+        self.assertFalse(os.path.exists(d))
+
+    def test_follower_joining_before_the_lock_is_refused(self):
+        d = self.mk("j1")
+        real = ctl.queue_lock
+
+        class Racing:  # a submit-raw dedupe wins the lock first and adds a follower
+            def __enter__(self_):
+                m = ctl.read_meta("j1")
+                m["followers"] = {"b": 1}
+                ctl.write_meta(m)
+                return real().__enter__()
+
+            def __exit__(self_, *a):
+                return False
+
+        with mock.patch.object(ctl, "queue_lock", Racing):
+            rc, _, err = self.call(["remove", "--owner", "a", "--yes", "--referenced=", "j1"])
+        self.assertEqual(rc, 2)
+        self.assertIn("shared with other owners", err)
+        self.assertTrue(os.path.isdir(d))
+
+    def _racer(self, follower):
+        """Real two-process race: this process holds queue.lock (flock) while a second process runs `remove --yes`. The child prints
+        CHECKED after its pre-lock checks passed, so it is about to block on the lock; then the follower (or nothing) is added and the
+        lock released. Every wait is a bounded select/communicate, no sleeps."""
+        import fcntl, select
+        d = self.mk("j1")
+        code = ("import sys, ctl\nreal = ctl.remove_checks\n"
+                "def rc(a):\n    m = real(a)\n    print('CHECKED', flush=True)\n    return m\n"
+                "ctl.remove_checks = rc\n"
+                "sys.exit(ctl.main(['remove', '--owner', 'a', '--yes', '--referenced=', 'j1'], sys.stdin.buffer))\n")
+        fd = os.open(os.path.join(self.home, "queue.lock"), os.O_CREAT | os.O_RDWR, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        tok = os.path.join(self.home, "stdin.tok")  # a file as stdin: no pipe to close, so communicate() cannot hit a closed file
+        wr(tok, "tok\n")
+        with open(tok, "rb") as stdin_f:
+            proc = subprocess.Popen([sys.executable, "-c", code], cwd=HERE, env=dict(os.environ), stdin=stdin_f,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            self.assertTrue(select.select([proc.stdout], [], [], 30)[0], "child never finished its first check")
+            self.assertEqual(proc.stdout.readline().strip(), "CHECKED")
+            self.assertIsNone(proc.poll())  # blocked on the lock, not finished
+            self.assertTrue(os.path.isdir(d))
+            if follower:
+                m = ctl.read_meta("j1")
+                m["followers"] = {"b": 1}
+                ctl.write_meta(m)
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
+        try:
+            out, err = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            self.fail("child did not finish after the lock was released")
+        return d, proc.returncode, out, err
+
+    def test_two_process_follower_present_at_lock_time_is_refused(self):
+        d, rc, out, err = self._racer(follower=True)
+        self.assertEqual(rc, 2, err)
+        self.assertIn("shared with other owners", err)
+        self.assertNotIn('"removed": true', out)
+        self.assertTrue(os.path.isfile(os.path.join(d, "meta.json")))
+        self.assertTrue(os.path.isfile(os.path.join(d, "sub", "f")))  # never half-deleted
+
+    def test_two_process_without_follower_removes_after_lock_release(self):
+        d, rc, out, err = self._racer(follower=False)
+        self.assertEqual(rc, 0, err)
+        self.assertIn('"removed": true', out)
+        self.assertFalse(os.path.exists(d))
+
+    def test_failed_delete_is_not_reported_removed(self):
+        d = self.mk("j1")
+        with mock.patch.object(ctl.shutil, "rmtree", side_effect=PermissionError(13, "Permission denied")):
+            rc, o, err = self.call(["remove", "--owner", "a", "--yes", "--referenced=", "j1"])
+        self.assertEqual(rc, 1)
+        self.assertNotIn("removed", o)
+        self.assertTrue(os.path.isdir(d))
+
+    def test_dir_still_present_after_rmtree_is_an_error(self):
+        d = self.mk("j1")
+        with mock.patch.object(ctl.shutil, "rmtree", lambda p: None):
+            rc, o, _ = self.call(["remove", "--owner", "a", "--yes", "--referenced=", "j1"])
+        self.assertEqual(rc, 1)
+        self.assertNotIn("removed", o)
 
 
 class OwnershipAndList(Base):

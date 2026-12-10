@@ -16,8 +16,8 @@ export function scalingPermille(mode: ScalingMode, kind: ScalingKind): number {
   return MODE_SCALING[mode][kind];
 }
 
-/** Scales an integer amount (floor, integer math only); negative amounts are treated as 0. */
+/** Scales an integer amount (floor, integer math only); negative and non-finite amounts are treated as 0. */
 export function scaleAmount(mode: ScalingMode, kind: ScalingKind, amount: number): number {
-  if (amount <= 0) return 0;
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
   return Math.floor((amount * scalingPermille(mode, kind)) / SCALING_UNIT);
 }

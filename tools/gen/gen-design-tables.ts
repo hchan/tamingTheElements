@@ -9,8 +9,8 @@ import { CHARACTERS } from '../../src/core/data/characters';
 import { ELEMENTS, elementRelation } from '../../src/core/data/elements';
 import { ABILITY_NAMES, CHARACTER_TEXT } from '../../src/core/data/text-ids';
 import type { AbilityDef } from '../../src/core/data/types';
+import { repoRoot as root } from '../repo-root';
 
-const root = resolve(import.meta.dirname, '../..');
 export const DOC_PATH = resolve(root, 'docs/GAME-DESIGN.md');
 
 const MULT = { adv: '1.25', dis: '0.8', neutral: '1' } as const;

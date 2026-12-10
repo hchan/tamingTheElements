@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { ratioRgb as ratio, type Rgb } from './helpers/contrast';
 
 // WCAG AA (4.5:1) for text colour tokens declared as CSS custom properties in the main-menu, Versus and Help stylesheets.
 // Pairs are the declared text/background relationships in the CSS (menu-controls hover, .readyTo* buttons, heading on --color-bg, ...).
@@ -11,7 +12,6 @@ const HELP = [
   'src/ui/styles/main/13-short-window-help.css',
 ].map((f) => readFileSync(f, 'utf8')).join('\n');
 
-type Rgb = [number, number, number];
 const NAMED: Record<string, string> = { red: '#ff0000', green: '#008000', gold: '#ffd700', white: '#ffffff', black: '#000000' };
 
 function parseHex(v: string): Rgb | null {
@@ -21,14 +21,6 @@ function parseHex(v: string): Rgb | null {
   let h = m[1] as string;
   if (h.length === 3) h = h.split('').map((c) => c + c).join('');
   return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb;
-}
-function lum([r, g, b]: Rgb): number {
-  const f = (c: number): number => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-}
-function ratio(a: Rgb, b: Rgb): number {
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
-  return (hi + 0.05) / (lo + 0.05);
 }
 /** Custom properties of the block opened by `selector {`. */
 function tokens(css: string, selector: string): Record<string, string> {

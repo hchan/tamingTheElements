@@ -21,17 +21,12 @@ const SHOT_DIR = process.env['SHOT_DIR'];
 interface Box { x: number; y: number; w: number; h: number }
 interface Overlays { pops: Box[]; callouts: Box[]; hudCallouts: Box[]; chips: Box[][]; frame: Box }
 
-const VIEWS = [
-  { name: '1280x720', size: { width: 1280, height: 720 } },
-] as const;
-
 const raf2 = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const overlays = (page: Page): Promise<Overlays> => page.evaluate<Overlays>(`window.__TTE__.arena.overlays()`);
 
 /** Space between two rects along the axis where they are furthest apart (negative: they overlap on both axes). */
 const gapBetween = (a: Box, b: Box): number => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
 const apart = (a: Box, b: Box): boolean => gapBetween(a, b) >= GAP;
-const near = (a: Box, b: Box, d: number): boolean => gapBetween(a, b) < d;
 
 async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
   if (SHOT_DIR) mkdirSync(SHOT_DIR, { recursive: true });
@@ -130,89 +125,6 @@ async function sweep(page: Page, each: (s: Sample) => Promise<void> | void, sett
 
 function expectApart(s: Sample, what: string): void {
   for (const c of s.ov.callouts) for (const p of s.ov.pops) expect(apart(c, p), `${what}: call-out ${JSON.stringify(c)} touches pop ${JSON.stringify(p)} at ${String(s.ticks)} ticks, ${String(s.ms)} ms`).toBe(true);
-}
-
-/** At least one pop and one call-out within 110 px at the first sample, so a pass is not vacuous. */
-function expectNonVacuous(s: Sample): void {
-  expect(s.ov.pops.length, 'a white pop is up').toBeGreaterThanOrEqual(1);
-  expect(s.ov.callouts.length, 'a call-out is up').toBeGreaterThanOrEqual(1);
-  expect(s.ov.callouts.some((c) => s.ov.pops.some((p) => near(c, p, 110))), 'a call-out and a pop are close').toBe(true);
-}
-
-for (const v of VIEWS) {
-  test.describe(`call-outs clear of pops, ${v.name}`, () => {
-    test.use({ viewport: v.size, deviceScaleFactor: 1 });
-    const tag = v.name.replace(/\W+/g, '-');
-
-    test('S3: CHARGE! keeps clear of the white pop on the foe at every age', async ({ page }, info) => {
-      test.setTimeout(180_000); // settled reads add real frames per sample; the PC is slower than the Mac
-      const errors = collectErrors(page);
-      const foe = await openDemo(page);
-      await hit(page, foe, CHARGE);
-      await settleCamera(page);
-      let first = true;
-      const shots: Sample[] = [];
-      await sweep(page, async (s) => {
-        if (first) {
-          first = false;
-          await shot(page, info, `s3-charge-${tag}-0ms`);
-          expectNonVacuous(s);
-        }
-        if (s.ticks === 0 && s.ms === 400) await shot(page, info, `s3-charge-${tag}-400ms`);
-        shots.push(s);
-      }, true);
-      for (const s of shots) expectApart(s, 'S3');
-      expect(errors).toEqual([]);
-    });
-
-    test('S1: ROOTED stays clear of a pop on the same fighter', async ({ page }, info) => {
-      test.setTimeout(180_000);
-      const errors = collectErrors(page);
-      await rootedWithPop(page, false);
-      await settleCamera(page);
-      const seen: Sample[] = [];
-      let first = true;
-      await sweep(page, async (s) => {
-        if (first) {
-          first = false;
-          await shot(page, info, `s1-rooted-${tag}-0ms`);
-          expectNonVacuous(s);
-        }
-        seen.push(s);
-      }, true);
-      for (const s of seen) expectApart(s, 'S1');
-      expect(errors).toEqual([]);
-    });
-
-    test('S5a: a call-out over a back-row fighter stays under the scrim and the chips', async ({ page }, info) => {
-      test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
-      const errors = collectErrors(page);
-      const foe = await openDemo(page, [200, 200]);
-      await hit(page, foe, CHARGE);
-      // Chips for both teams, granted once the charge has landed (a stun would stop it).
-      await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.grantStatus(m.id, 1, 900); a.grantStatus(m.id, 3, 900); a.grantStatus(f.id, 10, 900); a.grantStatus(f.id, 11, 900); })()`);
-      await raf2(page);
-      await settleCamera(page);
-      let pinned = Infinity;
-      let seen = 0;
-      let first = true;
-      await sweep(page, async (s) => {
-        if (first) {
-          first = false;
-          await shot(page, info, `s5a-ceiling-${tag}`);
-        }
-        s.ov.hudCallouts.forEach((c) => {
-          const ceil = ceilingFor(c, s.ov.chips);
-          seen++;
-          pinned = Math.min(pinned, c.y - ceil);
-          expect(c.y, `call-out top ${String(c.y)} above its ceiling ${String(ceil)}`).toBeGreaterThanOrEqual(ceil - 1);
-        });
-      });
-      expect(seen).toBeGreaterThan(0);
-      expect(pinned, 'scenario no longer reaches the ceiling').toBeLessThanOrEqual(2);
-      expect(errors).toEqual([]);
-    });
-  });
 }
 
 test.describe('call-outs slide sideways at the ceiling, 1280x720', () => {

@@ -23,9 +23,17 @@ export function defaultE2ePort(dir: string): number {
   return PORT_BASE + (fnv1a(resolve(dir)) % PORT_SPAN);
 }
 
-/** Main/visual config port: E2E_PORT, else the per-checkout default. */
+/** Parses an E2E_PORT value: plain decimal digits in 1024..65535, else throws a usage error. */
+export function parseE2ePort(raw: string): number {
+  const n = /^\d{1,5}$/.test(raw) ? Number(raw) : NaN;
+  if (!(n >= 1024 && n <= 65535)) throw new Error(`E2E_PORT must be plain digits between 1024 and 65535, got ${JSON.stringify(raw)}`);
+  return n;
+}
+
+/** Main/visual config port: E2E_PORT (validated), else the per-checkout default. */
 export function e2ePort(dir: string, env: Env = process.env): string {
-  return env['E2E_PORT'] ?? String(defaultE2ePort(dir));
+  const raw = env['E2E_PORT'];
+  return !raw ? String(defaultE2ePort(dir)) : String(parseE2ePort(raw));
 }
 
 /** Pages config port: E2E_PAGES_PORT, else E2E_PORT, else default + 1. */

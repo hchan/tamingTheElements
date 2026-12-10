@@ -8,6 +8,7 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { ghostAlpha, shimmerEndFlash } from './shimmer';
 import { SHADOW_ALPHA_CAP } from './pose-depth';
 import { floorRim } from './floor-rim';
+import { WisperaStormView, stormPlan } from '../fx/wispera-storm-view';
 import {
   AURA_ALPHA, AURA_TINT, FOE_MARK_KEY, FOE_RING_KEY, foeCueTextures, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_GAP, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_FLOOR_ALPHA, FOE_FLOOR_H, FOE_FLOOR_SCALE_W, FOE_FLOOR_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, groundShadowAlpha, groundShadowWidth, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
   GLOW_TINT_BY_SPRITE, HALO_ALPHA, JITTER_PX, LAVAX_GLOW_ALPHA, LAVAX_HALO_ALPHA, MAP_SPRITES, MAX_HOLD_FRAMES, TINT_MULTIPLY, ensureFrames, flashWashAlpha,
@@ -17,20 +18,8 @@ export {
   CLASSIC_SPRITE_SCALE, FLASH_FILL_FRAMES, FLASH_TAIL_ALPHA, FLASH_TINT_FRAMES, FLASH_WASH_ALPHA, FROZEN_TINT, GLOW_SPRITES, JITTER_PX, MAP_SPRITES, MAX_HOLD_FRAMES,
   flashWashAlpha, flipForDir, frameName, frameSetFor, framesOf, frozenTintOf, lerp, liftToWhite, tintStage, type FrameSet, type MapSprite, type TintStage,
 } from './character-view-parts';
-
-let brightFloor = false;
-let floorElement: string | undefined;
-/** The element of the floor drawn this frame (display only); Kindrel on lava and Nykra on Void get a rim light (floor-rim.ts). */
-export function setFloorElement(el: string | undefined): void {
-  floorElement = el;
-}
-/** The floor element last set (test probe only). */
-export const floorElementNow = (): string | undefined => floorElement;
-/** The Arena says whether the floor this frame is the bright air stage (display only; one view per scene, so a module flag is enough). */
-export function setBrightFloor(on: boolean): void {
-  brightFloor = on;
-}
-
+import { brightFloorNow, floorElementNow, setBrightFloor, setFloorElement } from './floor-state';
+export { floorElementNow, setBrightFloor, setFloorElement };
 
 /** One pooled character sprite; `apply` is the only thing that touches Phaser state each frame. */
 export class CharacterView {
@@ -38,6 +27,8 @@ export class CharacterView {
   private glow: Phaser.GameObjects.Image | undefined;
   private halo: Phaser.GameObjects.Image | undefined;
   private aura: Phaser.GameObjects.Image | undefined;
+  /** Flag-off Wispera storm lightning (fx/wispera-storm.ts); no Graphics exists until the flag is on. */
+  private storm: WisperaStormView | undefined;
   /** Foe-only crimson rim glow and head pip (mirror readability). */
   private foeRim: Phaser.GameObjects.Image | undefined;
   private foePip: Phaser.GameObjects.Image | undefined;
@@ -145,6 +136,7 @@ export class CharacterView {
       this.glow?.setVisible(false);
       this.halo?.setVisible(false);
       this.aura?.setVisible(false);
+      this.storm?.apply(null, 0, 0, 0, 0);
       this.foeRim?.setVisible(false);
       this.foePip?.setVisible(false);
       this.foeFloor?.setVisible(false);
@@ -190,6 +182,7 @@ export class CharacterView {
     const ay = this.fit ? vb.y : y; // Arcade: attachments follow the drawn body in x and y
     this.placeGlow(c.sprite, ax, ay, c.w * k, c.h * k);
     this.placeAura(ax, ay, c.w * k, c.h * k, (c.flags & EntityFlag.translucent) !== 0);
+    this.placeStorm(c.sprite, ax + (c.w * k) / 2, ay + (c.h * k) / 2, Math.max(c.w, c.h) * k, tick);
     this.placeFoeCue(ax, ay, c.w * k, c.h * k, (c.flags & EntityFlag.translucent) !== 0);
     this.placeShadow(this.fit ? vb.x + vb.w / 2 : x + c.w / 2, y + c.h, c.w, k, (c.flags & EntityFlag.translucent) !== 0);
     if (this.fit) this.ensureHook();
@@ -301,8 +294,8 @@ export class CharacterView {
 
   /** A soft ellipse of pale light under the feet for `GLOW_SPRITES`, so they read on dark floors. */
   private placeGlow(sprite: string, x: number, y: number, w: number, h: number): void {
-    const rim = floorRim(sprite, floorElement);
-    if ((!GLOW_SPRITES.has(sprite) && !rim) || (brightFloor && BRIGHT_PALE.has(sprite))) {
+    const rim = floorRim(sprite, floorElementNow());
+    if ((!GLOW_SPRITES.has(sprite) && !rim) || (brightFloorNow() && BRIGHT_PALE.has(sprite))) {
       this.glow?.setVisible(false);
       this.halo?.setVisible(false);
       return;
@@ -324,6 +317,12 @@ export class CharacterView {
     this.halo.setPosition(x + w / 2, y + h * 0.5).setDisplaySize(w * (sprite === 'lavax' ? 1.75 : 1.5), h * (sprite === 'lavax' ? 1.5 : 1.35));
   }
 
+  private placeStorm(sprite: string, cx: number, cy: number, r: number, tick: number): void {
+    const plan = stormPlan(sprite, cx, cy, r, tick, getPrefs().reduceMotion);
+    if (!plan && !this.storm) return;
+    (this.storm ??= new WisperaStormView(this.scene)).apply(plan, cx, cy, r, this.image.depth - 0.2);
+  }
+
   /** A soft dark halo hugging the body (normal blend, above the additive glow) so every hero reads on a bright floor. */
   private placeAura(x: number, y: number, w: number, h: number, ghost: boolean): void {
     if (!this.aura) {
@@ -332,7 +331,7 @@ export class CharacterView {
       this.aura = this.scene.add.image(0, 0, key);
     }
     this.aura.setTint(this.foe ? FOE_AURA_TINT : AURA_TINT);
-    const pale = brightFloor && BRIGHT_PALE.has(this.spriteName);
+    const pale = brightFloorNow() && BRIGHT_PALE.has(this.spriteName);
     // Wispera is a small translucent mist: a wider, denser dark pool so it holds a silhouette on the pale ice (QA r22); Echo, a near-white tornado, gets a milder version (QA r129).
     const wisp = pale && this.spriteName === 'wispera';
     this.aura
@@ -389,7 +388,7 @@ export class CharacterView {
       this.shadow = this.scene.add.image(0, 0, key);
     }
     this.shadow.setTint(this.foe ? FOE_SHADOW_TINT : 0x000000);
-    const floor = brightFloor ? 'air' : floorElement;
+    const floor = brightFloorNow() ? 'air' : floorElementNow();
     const sw = w * k * 0.95 * (this.foe ? 1.25 : 1) * groundShadowWidth(floor);
     this.shadowX = cx;
     this.shadowY = feetY - 2;
@@ -418,6 +417,7 @@ export class CharacterView {
     this.glow?.setVisible(false);
     this.halo?.setVisible(false);
     this.aura?.setVisible(false);
+    this.storm?.apply(null, 0, 0, 0, 0);
     this.foeRim?.setVisible(false);
     this.foePip?.setVisible(false);
     this.foeFloor?.setVisible(false);
@@ -438,6 +438,7 @@ export class CharacterView {
     this.glow?.destroy();
     this.halo?.destroy();
     this.aura?.destroy();
+    this.storm?.destroy();
     this.foeRim?.destroy();
     this.foePip?.destroy();
     this.foeFloor?.destroy();

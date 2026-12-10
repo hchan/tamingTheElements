@@ -6,14 +6,18 @@
 # Never blocks when 1-min load >= 27 (one under the coordinator-loop cap of 28; $TTE_POOL_LOAD1, or the older $TTE_POOL_LOAD, overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
 # A builder that finished its turn but still holds a pool:check claim (<lock root>/claims/*.json, under 6 h old) and has a live
 # background job (<lock root>/bgjobs/*.json with the same "worktree" and a live "pid", e.g. a waiting e2e run or a running
-# gate:fast/gate:commit, both registered by tools/ci/e2e-bgjob.ts) counts as running.
+# gate:fast/gate:commit, both registered by tools/ci/e2e-bgjob.ts) counts as running. A fresh claim on a .claude/worktrees/<slug> worktree whose branch is not merged into main also counts without a bgjob (its own whole-repo run is unregistered), unless a running output already names that worktree.
 # Lock root: $TTE_LOCK_ROOT, else <git common dir>/tte-locks of the project dir.
 # Below EMERGENCY_FLOOR_GB (pool-disk.ts) free it prints 'disk emergency: free space first' and does not block.
 # Exits 0 silently while the cpu-slot queue is at or over its cap (pool-queue-depth.ts --at-cap), or while launch pacing holds (pool-check.ts --pacing exits 19: a --claim would be refused, so the order cannot be obeyed).
+# Every tsx call is time-bound (tl: alarm, shared 7 s deadline) so the hook finishes under its 10 s timeout.
 # Blocks the stop once per turn (stop_hook_active honoured).
 # At 0 builders it appends push-alarm.mjs's line and counts idle turns in $root/tte-idle-<session>; 3 or more adds ESCALATE.
 # Opt-in: does nothing unless TTE_AGENT_POOL=1 or the marker file .claude/agent-pool.on exists in the project dir.
 in=$(cat)
+# Every tsx call goes through tl: alarm of at most 5 s, cut so the whole hook ends by $TTE_POOL_HOOK_DEADLINE_S (default 7) s ($SECONDS), under the 10 s hook timeout in
+# .claude/settings.json (a timeout lets the stop through and loses the pool-low order). Past the deadline a call is skipped (exit 124, no output).
+tl() { r=$((${TTE_POOL_HOOK_DEADLINE_S:-7}-SECONDS)); [ "$r" -gt 5 ] && r=5; [ "$r" -ge 1 ] || return 124; perl -e 'alarm shift; exec @ARGV' "$r" "$@"; }
 if [ "${TTE_AGENT_POOL:-}" != 1 ] && [ ! -f "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/agent-pool.on" ]; then exit 0; fi
 # SLO gate (slo:check, tools/ci/slo-check.ts): an unacked breach/escalate finding in tte-gate/slo-status.json, or a status file older than
 # 15 min while the pool is on, blocks the stop with exit 2, even at high load (owner decision). sed/grep only (10 s hook timeout).
@@ -76,7 +80,7 @@ if [ -z "$target" ] || [ "$target" != "${target#*[!0-9]}" ]; then
   target=7  # POOL_DEFAULT_TARGET (2 slots + 5); replaced by the helper below, which also reads .claude/agent-pool.target
   hr="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)"
   if [ -n "$hr" ] && [ -x "$hr/node_modules/.bin/tsx" ]; then
-    tt=$(cd "$hr" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --target 2>/dev/null | head -n 1)
+    tt=$(cd "$hr" && tl node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --target 2>/dev/null | head -n 1)
     case "$tt" in ''|*[!0-9]*) ;; *) target="$tt";; esac
   fi
 fi
@@ -104,7 +108,7 @@ esac
 # A builder counts until its output shows end_turn/SubagentStop, however quiet it is (waiting in cpu-slot or wait-until, a long gate).
 # Only a crashed agent (no completion line) ages out, after $TTE_POOL_STALE_MIN minutes (default 360). The 15-min stalled-agent report is separate.
 stale="${TTE_POOL_STALE_MIN:-360}"; case "$stale" in ''|*[!0-9]*) stale=360;; esac
-n=0; np=0
+n=0; np=0; livef=""
 for d in "$root"/*/"$sid"/tasks; do
   [ -d "$d" ] || continue
   # Finished agents keep a fresh mtime for minutes: skip files whose last lines show end_turn or SubagentStop.
@@ -118,16 +122,18 @@ for d in "$root"/*/"$sid"/tasks; do
       t=$(sed -n 's/.*"agentType" *: *"\([^"]*\)".*/\1/p' "$mf" 2>/dev/null | head -n 1)
       case "$t" in small-planner|Plan|Explore|art-director|gameplay-balance-analyst|repo-score|parity-verifier|hero-artist|*-reviewer) np=$((np+1)); continue;; esac
       # A general-purpose agent is a builder only when it has its own worktree (read-only planners and scouts have none).
-      if [ "$t" = general-purpose ] && ! grep -q '"spawnedWithWorktree" *: *true\|"worktreePath"' "$mf" 2>/dev/null; then np=$((np+1)); continue; fi
+      # Hand-made worktrees (.claude/worktrees/<slug>, claudetmp/wt-*) set no meta flag: also accept a first prompt line (first .jsonl line) that names one.
+      if [ "$t" = general-purpose ] && ! grep -q '"spawnedWithWorktree" *: *true\|"worktreePath"' "$mf" 2>/dev/null \
+        && ! head -n 1 "$lt" 2>/dev/null | grep -q '\.claude/worktrees/\|claudetmp/wt-'; then np=$((np+1)); continue; fi
     fi
-    n=$((n+1))
+    n=$((n+1)); livef="$livef $f"
   done
 done
 # Waiting builders: distinct worktrees with a fresh claim and a live registered background job.
-lroot="${TTE_LOCK_ROOT:-}"
+lroot="${TTE_LOCK_ROOT:-}"; seen=""
 if [ -z "$lroot" ]; then gc=$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); [ -n "$gc" ] && lroot="$gc/tte-locks"; fi
 if [ -n "$lroot" ] && [ -d "$lroot/bgjobs" ] && [ -d "$lroot/claims" ]; then
-  nowms=$(( $(date +%s) * 1000 )); seen=""
+  nowms=$(( $(date +%s) * 1000 ))
   for j in "$lroot"/bgjobs/*.json; do
     [ -f "$j" ] || continue
     jw=$(sed -n 's/.*"worktree" *: *"\([^"]*\)".*/\1/p' "$j" | head -n 1)
@@ -142,15 +148,33 @@ if [ -n "$lroot" ] && [ -d "$lroot/bgjobs" ] && [ -d "$lroot/claims" ]; then
     done
   done
 fi
+# Interim builders: a fresh claim whose worktree is .claude/worktrees/<slug> (dir exists), whose branch is not yet merged into main, and that no still-running
+# output names, counts even with no registered bgjob (its own whole-repo run is not registered, so the block above misses it).
+if [ -n "$lroot" ] && [ -d "$lroot/claims" ]; then
+  nowms=$(( $(date +%s) * 1000 ))
+  for c in "$lroot"/claims/*.json; do
+    [ -f "$c" ] || continue
+    cw=$(sed -n 's/.*"worktree" *: *"\([^"]*\)".*/\1/p' "$c" | head -n 1)
+    cs=$(sed -n 's/.*"since" *: *\([0-9][0-9]*\).*/\1/p' "$c" | head -n 1)
+    case "$cw" in */.claude/worktrees/?*) ;; *) continue;; esac
+    [ -d "$cw" ] && [ -n "$cs" ] && [ $((nowms - cs)) -le 21600000 ] || continue
+    case " $seen " in *" $cw "*) continue;; esac
+    git -C "$cw" merge-base --is-ancestor HEAD main 2>/dev/null && continue
+    named=0
+    for f in $livef; do tail -c 300000 "$f" 2>/dev/null | grep -qF "worktrees/${cw##*/}" && { named=1; break; }; done
+    [ "$named" -eq 1 ] && continue
+    n=$((n+1)); seen="$seen $cw"
+  done
+fi
 maxb="${TTE_POOL_MAX_BLOCKS:-4}"; case "$maxb" in ''|*[!0-9]*) maxb=4;; esac
 blk="$root/tte-blocks-$sid"; bn=$(cat "$blk" 2>/dev/null); case "$bn" in ''|*[!0-9]*) bn=0;; esac
 if [ "$n" -ge "$target" ]; then printf '0\n' > "$blk" 2>/dev/null; exit 0; fi
 # cpu-slot queue at or over QUEUE_DEPTH_CAP (pool-queue-depth.ts --at-cap, exit 0): a launch only deepens the queue, so stay silent (token efficiency, owner 2026-12-01).
 qh="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)"
-if [ -n "$qh" ] && [ -x "$qh/node_modules/.bin/tsx" ] && (cd "$qh" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --at-cap >/dev/null 2>&1); then exit 0; fi
+if [ -n "$qh" ] && [ -x "$qh/node_modules/.bin/tsx" ] && (cd "$qh" && tl node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --at-cap >/dev/null 2>&1); then exit 0; fi
 # Launch pacing holds (pool-check.ts --pacing exits 19, pacingVerdict): claims are refused for a few minutes, so an order to launch only costs tokens.
 if [ -n "$qh" ] && [ -x "$qh/node_modules/.bin/tsx" ]; then
-  (cd "$qh" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-check.ts --pacing >/dev/null 2>&1); [ $? -eq 19 ] && exit 0
+  (cd "$qh" && tl node_modules/.bin/tsx tools/ci/pool-check.ts --pacing >/dev/null 2>&1); [ $? -eq 19 ] && exit 0
 fi
 if [ "$active" -eq 1 ] && [ "$bn" -ge "$maxb" ]; then exit 0; fi
 if [ "$active" -eq 0 ]; then bn=0; fi
@@ -163,13 +187,13 @@ if [ "$n" -lt "$target" ]; then
   want=$((target-n)); dnote=""
   hroot="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)"
   if [ -n "$hroot" ] && [ -x "$hroot/node_modules/.bin/tsx" ]; then
-    dj=$(cd "$hroot" && node_modules/.bin/tsx tools/ci/pool-check.ts --disk --want "$want" 2>/dev/null | head -n 1)
+    dj=$(cd "$hroot" && tl node_modules/.bin/tsx tools/ci/pool-check.ts --disk --want "$want" 2>/dev/null | head -n 1)
     ml=$(printf '%s' "$dj" | sed -n 's/.*"maxLaunch" *: *\([0-9][0-9]*\).*/\1/p')
     gb=$(printf '%s' "$dj" | sed -n 's/.*"freeGb" *: *\([0-9.]*\).*/\1/p')
     case "$dj" in *'"emergency":true'*) echo "disk emergency: free space first (${gb} GB free, under the emergency floor); not blocking the stop." >&2; exit 0;; esac
     if [ -n "$ml" ] && [ "$ml" -lt "$want" ]; then want=$ml; dnote=" Disk low (${gb} GB free, floor 20 GB): launch at most $ml."; fi
     # cpu-slot queue depth (pool-queue-depth.ts): waiting gates are invisible to load1; the at-cap case already exited above.
-    qj=$(cd "$hroot" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --want "$want" 2>/dev/null | head -n 1)
+    qj=$(cd "$hroot" && tl node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --want "$want" 2>/dev/null | head -n 1)
     qd=$(printf '%s' "$qj" | sed -n 's/.*"depth" *: *\([0-9][0-9]*\).*/\1/p')
     [ -n "$qd" ] && dnote="$dnote cpu-slot queue depth $qd (load1 $load)."
   fi
@@ -178,7 +202,7 @@ if [ "$n" -lt "$target" ]; then
     echo "Agent pool low (~$n of $target of this session's builders still writing; planners do not count)$pnote. Launch $want builders in ONE message (parallel Agent calls; pool:check --claim each; it waits through exit-19 pacing by default, --no-wait opts out) before ending this turn; one launch is not enough.$dnote Start with pnpm pool:check --next (Sonnet builder, own worktree + E2E_PORT)."
     echo "Nothing launchable means generate work in THIS turn (coordinator-loop.md rule 8): diagnose a failed or NOT PUSHED night and start its fix; file follow-ups from finished builders' reports in one worktree commit; turn the night's Do next lines and unrecorded reds into S briefs; launch. 'Nothing changed', 'waiting' and 'ideas exhausted' do not end a turn."
     [ "$n" -eq 0 ] && node "$(dirname "$0")/push-alarm.mjs" </dev/null 2>/dev/null
-    if [ "$s" -ge 3 ]; then
+    if [ "$s" -ge 3 ] && [ "$np" -eq 0 ]; then # a running planner/scout is progress: no ESCALATE
       echo "ESCALATE: $s turns in a row at 0 builders. Start one read-only Opus planner now for 10 launchable S briefs (no sim files while NOT PUSHED, no claimed shared file) and launch builders from its list before this turn ends."
       # Record the stuck state in the newest handoff file so SessionStart prints it after a compaction or restart.
       hdir="${TTE_HANDOFF_DIR:-$HOME/claudetmp/handoff}"

@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { describePrecheck, failureLines, makePrecheck, precheckPath, readPrecheck, tailLines, writePrecheck } from '../../tools/ci/nightly-precheck';
+import { describePrecheck, failureLines, makePrecheck, precheckNote, precheckPath, readPrecheck, readPrecheckChecked, tailLines, writePrecheck } from '../../tools/ci/nightly-precheck';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 const dirs: string[] = [];
 const tmp = (): string => {
@@ -56,5 +56,53 @@ describe('nightly-precheck pure helpers', () => {
     expect(describePrecheck(undefined)).toEqual([]);
     expect(describePrecheck(makePrecheck('1234567890', true, 't'))).toEqual(['precheck gate:commit at 1234567: pass']);
     expect(describePrecheck(makePrecheck('1234567890', false, 't', { stdout: 'err1', stderr: '' }))).toEqual(['precheck gate:commit at 1234567: FAIL', '  | err1']);
+  });
+
+  describe('precheckNote', () => {
+    const sha = '1234567890abcdef';
+    const red = (failing?: string[]) => ({ schema: 1 as const, sha, pass: false, finishedAt: 't', ...(failing ? { failing } : {}) });
+
+    it('returns empty for an undefined status', () => {
+      expect(precheckNote(undefined, sha)).toBe('');
+    });
+
+    it('returns empty for a passing run', () => {
+      expect(precheckNote({ ...red(['a']), pass: true }, sha)).toBe('');
+    });
+
+    it('returns empty when the status is for a different sha', () => {
+      expect(precheckNote(red(['a']), 'ffffffffffff')).toBe('');
+    });
+
+    it('lists failing names joined by "; " after the 7-char sha', () => {
+      expect(precheckNote(red(['a.test.ts', 'b.test.ts']), sha)).toBe('the 23:00 precheck gate:commit FAILED at 1234567: a.test.ts; b.test.ts');
+    });
+
+    it('says no test names were parsed when failing is missing or empty', () => {
+      const want = 'the 23:00 precheck gate:commit FAILED at 1234567 (no test names parsed; see nightly-precheck.json tail)';
+      expect(precheckNote(red(), sha)).toBe(want);
+      expect(precheckNote(red([]), sha)).toBe(want);
+    });
+  });
+});
+
+describe('corrupt precheck file is unknown, never all-clear (nightly-precheck-corrupt-file-unknown)', () => {
+  it('readPrecheckChecked: missing is undefined, a torn or wrong-schema file is corrupt and names the file', () => {
+    const d = tmp();
+    expect(readPrecheckChecked(d)).toBeUndefined();
+    writeFileSync(precheckPath(d), '{"schema":1,"sha":"ab');
+    expect(readPrecheckChecked(d)).toMatchObject({ kind: 'corrupt', file: precheckPath(d) });
+    writeFileSync(precheckPath(d), JSON.stringify({ schema: 2, sha: 'a' }));
+    expect(readPrecheckChecked(d)).toMatchObject({ kind: 'corrupt' });
+    writePrecheck(d, makePrecheck('abcdef0', false, 't'));
+    expect(readPrecheckChecked(d)).toMatchObject({ sha: 'abcdef0', pass: false });
+  });
+
+  it('precheckNote states an unreadable precheck file with its name, stays empty when missing or passing', () => {
+    const note = precheckNote({ kind: 'corrupt', file: '/x/nightly-precheck.json', why: 'bad json' }, 'abcdef0123');
+    expect(note).toContain('unreadable');
+    expect(note).toContain('nightly-precheck.json');
+    expect(precheckNote(undefined, 'abcdef0123')).toBe('');
+    expect(precheckNote(makePrecheck('abcdef0123', true, 't'), 'abcdef0123')).toBe('');
   });
 });

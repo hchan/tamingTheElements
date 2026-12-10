@@ -1,11 +1,10 @@
 import type { TourKeyChip } from '@ui/screens/tour';
 import { ARCADE_SNAG_SLOT } from '@core/index';
 import { leadAbilityNames } from './lead-names';
-import { actionKeyLabel, codeLabel, type Bindings, type GameAction } from '../platform/input/bindings';
+import { actionKeyOrUnbound as key, codeLabel, type Bindings } from '../platform/input/bindings';
 
 /** The Tour stage card's first-run Controls row (QA r66); the in-fight card keeps first-run-hint's lines. */
 
-const key = (b: Bindings, a: GameAction): string => actionKeyLabel(b, a) ?? 'unbound';
 
 const DIRS = ['up', 'left', 'down', 'right'] as const;
 const ARROW_CODE = { up: 'ArrowUp', left: 'ArrowLeft', down: 'ArrowDown', right: 'ArrowRight' } as const;

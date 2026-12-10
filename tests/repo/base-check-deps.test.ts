@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const root = resolve(__dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 
 describe('base:check without node_modules', () => {
   it('exits non-zero with an install message instead of tsx not found', () => {

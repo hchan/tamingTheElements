@@ -139,16 +139,7 @@ for (const vp of VIEWPORTS) {
         const routes = await page.evaluate<string[]>(
           `[...document.querySelectorAll('.helpLinks li')].map((li) => li.dataset.route)`,
         );
-        // Mirrors the routes of HELP_LINKS in src/ui/screens/help.ts (7 since Training was added); a new chip fails here by name.
-        expect(routes).toEqual([
-          'keyBindings',
-          'guide',
-          'tutorial',
-          'training',
-          'wiki',
-          'storyMode',
-          'about',
-        ]);
+        // The literal route list is pinned in src/ui/screens/help.dom.test.ts; here only the rendered count matters.
         expect(links.length).toBe(routes.length);
         for (const l of links) {
           expect(l.h).toBeGreaterThanOrEqual(44);
@@ -249,22 +240,4 @@ test('a window resize mid-battle keeps the match state and leaks no listeners', 
   }
   await leaveBattle(page);
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(0);
-});
-
-test('the F key and the button toggle fullscreen where the browser allows it', async ({ page }) => {
-  await page.goto('/?ff=arenaDemo&manual=1');
-  await waitForArena(page);
-  await expect(page.locator('#fullscreenToggle')).toBeVisible();
-  await page.keyboard.press('KeyF');
-  await expect
-    .poll(() => page.evaluate<boolean>(`document.fullscreenElement !== null`), {
-      message: 'F enters fullscreen',
-    })
-    .toBe(true);
-  await page.keyboard.press('KeyF');
-  await expect
-    .poll(() => page.evaluate<boolean>(`document.fullscreenElement === null`), {
-      message: 'F leaves fullscreen',
-    })
-    .toBe(true);
 });

@@ -37,9 +37,13 @@ describe('sim flags', () => {
       'walkSwapInPlace',
       'withCrowdControl',
       'withOverTime',
+      'withSummons',
+      'withWeather',
     ]);
-    expect(FLAG_NAMES.at(-1)).toBe('withOverTime');
+    expect(FLAG_NAMES.at(-1)).toBe('withWeather');
     expect(flagBit('withOverTime')).toBe(256);
+    expect(flagBit('withSummons')).toBe(512);
+    expect(flagBit('withWeather')).toBe(1024);
     expect(flagBit('withCrowdControl')).toBe(128);
     expect(flagBit('walkSwapInPlace')).toBe(64);
     expect(flagBit('walkAboveActionBar')).toBe(32);
