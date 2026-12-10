@@ -42,7 +42,7 @@ describe('support slice D: partner cleanse', () => {
     s.arcade[E(1, ArcadeE.rootUntil)] = g + 200;
     s.arcade[E(0, ArcadeE.rootUntil)] = g + 200;
     const evs = cleanses(step(w, [CAST, 0]));
-    expect(evs).toMatchObject([{ sourceId: 0, team: 0, cleared: 1, target: 1 }]);
+    expect(evs).toMatchObject([{ sourceId: 0, team: 0, cleared: 1, target: 1, boost: 1 }]);
     expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBe(0);
     expect(s.arcade[E(0, ArcadeE.rootUntil)]).toBeGreaterThan(0);
     expect(supportReadyAt(s, 0)).toBe(g + CLEANSE_COOLDOWN_TICKS);

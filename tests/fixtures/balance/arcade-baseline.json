@@ -13,33 +13,33 @@
     "aiLevel": 3
   },
   "matches": 4416,
-  "stalemates": 4,
+  "stalemates": 3,
   "timeouts": 0,
   "winRates": {
-    "abyssor": 0.44,
-    "brazgor": 0.448,
-    "curomo": 0.492,
-    "cyclonius": 0.56,
-    "durrok": 0.508,
-    "echo": 0.478,
-    "fiara": 0.486,
-    "glimmaw": 0.558,
-    "hyalia": 0.495,
-    "ishimi": 0.489,
-    "kindrel": 0.462,
-    "lavax": 0.511,
-    "morblass": 0.59,
-    "nykra": 0.527,
-    "ouroth": 0.516,
-    "pax": 0.438,
-    "quarrak": 0.527,
-    "rokcore": 0.533,
-    "sindarosa": 0.535,
-    "treenoc": 0.405,
-    "umbrel": 0.556,
-    "vortigal": 0.442,
-    "wispera": 0.457,
-    "zephra": 0.548
+    "abyssor": 0.438,
+    "brazgor": 0.481,
+    "curomo": 0.476,
+    "cyclonius": 0.533,
+    "durrok": 0.492,
+    "echo": 0.462,
+    "fiara": 0.535,
+    "glimmaw": 0.55,
+    "hyalia": 0.507,
+    "ishimi": 0.503,
+    "kindrel": 0.503,
+    "lavax": 0.522,
+    "morblass": 0.598,
+    "nykra": 0.514,
+    "ouroth": 0.505,
+    "pax": 0.429,
+    "quarrak": 0.511,
+    "rokcore": 0.522,
+    "sindarosa": 0.565,
+    "treenoc": 0.424,
+    "umbrel": 0.549,
+    "vortigal": 0.431,
+    "wispera": 0.432,
+    "zephra": 0.52
   },
   "styleSummary": {
     "styles": [
@@ -54,13 +54,13 @@
         },
         {
           "games": 2304,
-          "winRate": 0.438
+          "winRate": 0.434
         }
       ],
       [
         {
           "games": 2304,
-          "winRate": 0.562
+          "winRate": 0.566
         },
         {
           "games": 2112,
@@ -70,12 +70,12 @@
     ],
     "crossMeleeVsRanged": {
       "games": 2304,
-      "winRate": 0.438,
+      "winRate": 0.434,
       "stdErr": 0.01
     },
     "meanWinRate": {
-      "melee": 0.468,
-      "ranged": 0.532
+      "melee": 0.466,
+      "ranged": 0.535
     },
     "heroCount": {
       "melee": 12,
@@ -83,24 +83,24 @@
     },
     "byElement": {
       "air": {
-        "melee": 0.459,
-        "ranged": 0.534,
-        "gap": -0.075
+        "melee": 0.442,
+        "ranged": 0.52,
+        "gap": -0.078
       },
       "earth": {
-        "melee": 0.45,
-        "ranged": 0.539,
-        "gap": -0.089
+        "melee": 0.448,
+        "ranged": 0.527,
+        "gap": -0.079
       },
       "fire": {
-        "melee": 0.475,
-        "ranged": 0.511,
-        "gap": -0.036
+        "melee": 0.496,
+        "ranged": 0.541,
+        "gap": -0.045
       },
       "water": {
-        "melee": 0.486,
-        "ranged": 0.546,
-        "gap": -0.06
+        "melee": 0.476,
+        "ranged": 0.55,
+        "gap": -0.074
       }
     },
     "top6": {

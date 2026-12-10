@@ -33,6 +33,7 @@ import { FixedStepDriver, battleSpeed, pauseOnHidden } from '../loop/fixed-step-
 import { counted } from '../platform/test-hook';
 import { getUiFlags } from '../platform/flags';
 import { CcDrTracker } from '../hud/cc-dr-tracker';
+import { BenchSupportFeed } from '../hud/bench-support-feed';
 import { ArcadeHudModel } from '../hud/arcade-hud'; import { foeChips } from '../hud/foe-tray';
 import { getPrefs } from '../platform/a11y/prefs';
 import { fitScene } from '../boot/viewport';
@@ -98,6 +99,8 @@ export class Arena extends Phaser.Scene {
   private poses: ((events: readonly SimEvent[]) => void) | undefined;
   /** Arcade: DR levels folded from the cc events, read by the HUD's status chips. */
   private ccDr: CcDrTracker | undefined;
+  /** Arcade: bench support events from the sim, read by the Hud's bench chips. */
+  private benchFeed: BenchSupportFeed | undefined;
   private ccFeed: ((events: readonly SimEvent[]) => void) | undefined;
   /** Throw/pull motion smoother (lazy chunk; undefined until it loads). Fed each sim step, read each frame. */
   private motion: MotionSmoother | undefined;
@@ -205,7 +208,8 @@ export class Arena extends Phaser.Scene {
     }
     this.installProbe(world, driver);
     this.ccDr = hud ? new CcDrTracker() : undefined;
-    const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), arenaView: () => cameraArenaView(this) } : {}) };
+    this.benchFeed = hud ? new BenchSupportFeed() : undefined;
+    const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), ...(this.benchFeed ? { benchSupport: this.benchFeed } : {}), arenaView: () => cameraArenaView(this) } : {}) };
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
       scene: this, view, hud, pool, projPool, seed: setup.seed,
@@ -319,7 +323,7 @@ export class Arena extends Phaser.Scene {
   private readonly pipeline = new TickPipeline({
     view: () => this.view, world: () => this.world, fx: () => this.fx, cleanseFx: () => this.cleanseFx, swapNotice: () => this.swapNotice,
     audio: () => this.audio, announcer: () => this.announcer, rounds: () => this.rounds, terrain: () => this.terrain, poses: () => this.poses,
-    ccFeed: () => this.ccFeed, ccDr: () => this.ccDr, motion: () => this.motion,
+    ccFeed: () => this.ccFeed, ccDr: () => this.ccDr, motion: () => this.motion, benchSupport: () => this.benchFeed,
   });
   /** Per-frame sampling and draw callbacks (arena-draw.ts). */
   private readonly draw = new ArenaDraw({
@@ -460,6 +464,7 @@ export class Arena extends Phaser.Scene {
     this.poses = undefined;
     this.ccFeed = undefined;
     this.ccDr = undefined;
+    this.benchFeed = undefined;
     this.playbackCtl = undefined;
     this.driver = undefined;
     this.keyboard = undefined;
