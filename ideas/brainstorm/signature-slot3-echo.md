@@ -15,3 +15,5 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Sim hook:** Fire Bomb style fuse run twice: a `stage` counter on the trap, second radius 1.5x.
 - **View:** reuse the Gust painter in `src/game/fx/trap-paint.ts`, then a dedicated painter with cast, idle, trigger, death and a reduced-motion static pose; one Web Audio synth cue.
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
+
+- 2026-12-10 progress: dark slice built (RESONANCE_CHIME_ENABLED=false, stage 2 via armAt -1, TRAP_CHIME_DEF, tests in trap-chime.test.ts); see [done twin](../done/signature-slot3-echo.md). Remaining: view painter and ripple cue, AI usage rule, Help text, balance, enable with SIM_VERSION bump.

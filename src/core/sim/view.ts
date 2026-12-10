@@ -28,7 +28,7 @@ import { Cmd } from './commands';
 /** Capture sits after the character's own two ability slots (see systems/capture.ts). */
 const CAPTURE_SLOT = 2;
 import type { SimWorld } from './world';
-import { cooldownTicksFor, FIRE_BLAST_ABILITY, fireBlastAlphaPm } from './arcade-numbers';
+import { cooldownTicksFor, falloffAlphaPm, FIRE_BLAST_ABILITY, fireBlastAlphaPm, PROJECTILE_FALLOFF, PROJECTILE_FALLOFF_ENABLED } from './arcade-numbers';
 import { ambientWeatherOf } from './systems/arcade/ambient-weather-step';
 import { isArcade, isFrozen, isSlowMoHold, now } from './clock';
 
@@ -246,7 +246,7 @@ export interface RenderView {
   ambientWeather(): RenderAmbientWeather | undefined;
 }
 
-export function createRenderView(world: SimWorld): RenderView {
+export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTILE_FALLOFF_ENABLED): RenderView {
   const s = world.state;
   const scratch: RenderCharacter = { id: 0, team: 0, sprite: '', dir: 0, flags: 0, x: 0, y: 0, px: 0, py: 0, w: 0, h: 0, hp: 0, maxHp: 0, restCap: 0, element: 'void' };
   const aw: RenderAmbientWeather = { stage: 0, kind: 0, prev: 0, blend: 1000 };
@@ -266,7 +266,8 @@ export function createRenderView(world: SimWorld): RenderView {
       pScratch.w = s.w[i] ?? 0;
       pScratch.h = s.h[i] ?? 0;
       const fb = kind === EntityKind.projectile && isArcade(s) && def?.id === FIRE_BLAST_ABILITY;
-      pScratch.alphaPm = fb ? fireBlastAlphaPm(s.hp[i] ?? 0, def.damage ?? 0) : 1000;
+      const spec = falloffOn && !fb && kind === EntityKind.projectile && isArcade(s) ? PROJECTILE_FALLOFF[def?.id ?? ''] : undefined;
+      pScratch.alphaPm = fb ? fireBlastAlphaPm(s.hp[i] ?? 0, def.damage ?? 0) : spec !== undefined ? falloffAlphaPm(s.hp[i] ?? 0, def?.damage ?? 0, spec) : 1000;
       pScratch.growPx = fb ? Math.max(0, (s.h[i] ?? 0) - (def.h ?? 0) * CHARACTER_HEIGHT) : 0;
       visit(pScratch);
     }
