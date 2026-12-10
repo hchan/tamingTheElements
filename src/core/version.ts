@@ -436,5 +436,7 @@
  * 135: Arcade only (Classic hashes unchanged). 3v3 race-spread retune: new per-race `ARCADE_3V3_LIFE_ADJ_PM` (team size 3 only, per mille on top of `ARCADE_2V2_LIFE_PM`: fiara 1120, pax 1060, lavax 1050, wispera 1050, sindarosa 1040, ishimi 960, curomo 940, rokcore 880; other races 1000). 1v1 and 2v2 life are bit-identical (`ARCADE_2V2_LIFE_PM` untouched, no flat 3v3 scale).
  *    Measured (fun:gates teamSize 3, 16 seeds, seed 1, legacy 12): race win rate before .290 (fiara) to .761 (rokcore), after .432 (sindarosa) to .602 (rokcore); round median 68.3 -> 68.8 s, time-over rate 0.023 -> 0.031.
  *    Re-record reason: 3v3 race spread .290-.761 narrowed to .432-.602 on purpose; Classic, Arcade 1v1 and 2v2 unchanged (balance:compare for 1v1, --roster full and --team-size 2 prove it); Arcade goldens that run a 3v3 roster of an adjusted hero change hashes, the rest only the simVersion header.
+ * 136: Arcade only (Classic hashes unchanged). Support slice A (ideas/done/support-partner-target-helper-slice-a.md): the Arcade team block gains `supportReadyAt` (ARCADE_T 25 -> 26), the per-team support cooldown pool; `partnerId` and `startSupport` exist but no ability uses them yet, so behaviour is unchanged. 
+ *    Re-record reason: the Arcade state layout grew by one int per team, so Arcade state hashes and goldens change; Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 135;
+export const SIM_VERSION = 136;
