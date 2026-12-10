@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEAD_PER_MIN, compareLevels, formatCompare, parseUsageRows, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, report, type SlotUsage } from '../../tools/sim/ability-usage';
+import { DEAD_PER_MIN, compareLevels, foeDistance, formatCompare, splitDelta, parseUsageRows, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, report, type SlotUsage, type UsageRow } from '../../tools/sim/ability-usage';
 import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { RACES } from '../../tools/sim/run-match';
 
@@ -17,6 +17,24 @@ describe('damage per cast', () => {
     const hi = judge([slot({ race: 'r', slot: 1, casts: 2, damage: 20 }), slot({ race: 'r', casts: 2, damage: 6 })]);
     const d = compareLevels(lo, hi);
     expect(d.map((x) => [x.race, x.slot, x.a, x.b, x.delta])).toEqual([['r', 0, 5, 3, -2], ['r', 1, 4, 10, 6]]);
+  });
+});
+
+describe('split by range', () => {
+  it('splits the damage-per-cast change exactly into hit-rate and damage-per-hit parts', () => {
+    const a = judge([slot({ casts: 10, hits: 5, damage: 50, distSum: 1000 })])[0] as UsageRow;
+    const b = judge([slot({ casts: 10, hits: 2, damage: 30, distSum: 1500 })])[0] as UsageRow;
+    const d = splitDelta(a, b);
+    expect(d.fromHitRate + d.fromDamagePerHit).toBeCloseTo(d.dDamagePerCast);
+    expect(d.dDamagePerCast).toBeCloseTo(-2);
+    expect(d.dHitRate).toBeCloseTo(-0.3);
+    expect(d.dDamagePerHit).toBeCloseTo(5);
+    expect(d.dDistance).toBeCloseTo(50);
+  });
+
+  it('measures the distance to the nearest other fighter', () => {
+    expect(foeDistance([0, 3, 100], [0, 4, 0], 0, [0, 1, 2])).toBe(5);
+    expect(foeDistance([0], [0], 0, [0])).toBe(0);
   });
 });
 
