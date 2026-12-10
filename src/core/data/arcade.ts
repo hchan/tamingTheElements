@@ -479,3 +479,19 @@ export const OT_VENOM_HEAL_PM = 500;
 export const OT_DOT_FLOOR_HP = 1;
 /** Flag on: a heal ability's instant part is scaled by this per mille, the rest arrives as mending (OT2). */
 export const OT_HEAL_INSTANT_PM = 500;
+
+/**
+ * Roll to cross (FUN-DESIGN 2.7, mvc-roll-cross-slice, SIM_VERSION 149): a dash pressed while the held direction has an x
+ * component toward the foe and the foe's box is within ROLL_TRIGGER_PX px (gap along x, 0 when overlapping) is a roll: the
+ * 12 dash ticks (and DASH_CURVE_PM) carry the hero to ROLL_LAND_PX px beyond the foe's far edge (at most ROLL_MAX_PX of
+ * travel), the hero is not invulnerable, cannot cancel into an attack, rests ROLL_RECOVERY_TICKS afterwards and its next
+ * dash or roll is ready ROLL_COOLDOWN_TICKS after the start. ROLL_ENABLED false turns the roll off (a plain dash).
+ */
+export const ROLL_ENABLED: boolean = false;
+export const ROLL_TRIGGER_PX = 90;
+export const ROLL_LAND_PX = 24;
+export const ROLL_MAX_PX = 320;
+export const ROLL_RECOVERY_TICKS = 22;
+export const ROLL_COOLDOWN_TICKS = 120;
+/** Sum of DASH_CURVE_PM: the dash travels this per mille of one step vector. */
+export const DASH_CURVE_SUM_PM = 12050;

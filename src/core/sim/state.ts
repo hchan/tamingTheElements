@@ -65,15 +65,16 @@ export const countIdx = (id: number, slot: number): number => id * ABIL_STRIDE +
  * (Run Away / Run Towards, FUN-DESIGN 2.29) ends (0 = not running) and `runReadyAt` the first tick of the next one.
  * `supportCastUntil` is the game tick the caster's support cast (partner Cleanse) ends; until then it is not `isFree`.
  * `entryBoostUntil` is the game tick the entry boost a partner support cast armed on a benched hero expires (0 = none; one at a time, consumed or cleared by the tag entrance, systems/arcade/tag.ts).
+ * `rollMark` equals `dashUntil` while the current dash is a roll (FUN-DESIGN 2.7), else it is stale or 0 (`isRoll`, stun.ts).
  */
 export const ArcadeE = {
   stunUntil: 0, kbVx: 1, kbVy: 2, juggle: 3, invulnUntil: 4, dashUntil: 5, dashReadyAt: 6, blockUntil: 7,
   parryUntil: 8, parryLockUntil: 9, guardDrain: 10, comboStunTotal: 11, wallBounced: 12, aim: 13,
   dashDodged: 14, weatherReadyAt: 15, chargeUntil: 16, chargeReadyAt: 17, rootUntil: 18, rootImmuneUntil: 19,
   trapReadyAt: 20, trapSlowUntil: 21, elemReadyAt: 22, elemUntil: 23, cleanseReadyAt: 24, runUntil: 25, runReadyAt: 26, supportCastUntil: 27,
-  entryBoostUntil: 28,
+  entryBoostUntil: 28, rollMark: 29,
 } as const;
-export const ARCADE_E = 29;
+export const ARCADE_E = 30;
 /**
  * Per team; `pressTick` is 11 ints (primary, secondary, dash, guard, super, weather, charge, trap, elemental, cleanse, run): the game tick of the last rising edge plus
  * one (0 = none). `prevCmd` is the last raw command; `pressUsed` has bit k set once press k ran, and CHORD_FLAG while a
