@@ -29,7 +29,7 @@ import { burnGnarl, isGnarl, stepGnarl } from './trap-gnarl';
 import { stepAmbientWeather } from './ambient-weather-step';
 import { stepGems } from './gems';
 import { stepHazard } from './hazard';
-import { applyArcadeHit, TRAP_BOMB_DEF, TRAP_CHIME_DEF, TRAP_SPIKE_DEF, TRAP_TUSK_DEF, TRAP_URCHIN_DEF } from './hit';
+import { applyArcadeHit, TRAP_BOMB_DEF, TRAP_CHIME_DEF, TRAP_MAW_DEF, TRAP_SPIKE_DEF, TRAP_TUSK_DEF, TRAP_URCHIN_DEF } from './hit';
 import { applyOt, douseBurn } from './over-time';
 import { setKnockback } from './knockback';
 import { freeRoot } from './snag';
@@ -294,7 +294,7 @@ function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, r
     const tusk = isTusk(s, owner, kind, tusks);
     const mw = isMaw(s, owner, maw);
     const ur = isUrchin(s, owner, urchin);
-    if (applyArcadeHit(world, sink, owner, owner, foe, tusk ? TUSK_DAMAGE : ur ? URCHIN_DAMAGE : mw ? MAW_DAMAGE : TRAP_SPIKE_DAMAGE, tusk ? TRAP_TUSK_DEF : ur ? TRAP_URCHIN_DEF : TRAP_SPIKE_DEF, dir) > 0) {
+    if (applyArcadeHit(world, sink, owner, owner, foe, tusk ? TUSK_DAMAGE : ur ? URCHIN_DAMAGE : mw ? MAW_DAMAGE : TRAP_SPIKE_DAMAGE, tusk ? TRAP_TUSK_DEF : ur ? TRAP_URCHIN_DEF : mw ? TRAP_MAW_DEF : TRAP_SPIKE_DEF, dir) > 0) {
       if (mw) mawBite(world, sink, owner, foe);
       setKnockback(s, foe, KNOCKBACK_Q4[HitStrength.light], dir);
       a[foe * ARCADE_E + ArcadeE.juggle] = (a[foe * ARCADE_E + ArcadeE.juggle] ?? 0) + 1;
