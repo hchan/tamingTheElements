@@ -128,6 +128,22 @@ export const MAW_LIFE_TICKS = 160;
 export const MAW_COOLDOWN_TICKS = 550;
 
 /**
+ * Lava Crack (Lavax slot 3, ideas/brainstorm/signature-slot3-lavax.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * is false). Flag on: Lavax's Fire Bomb (TrapKind.fireBomb, unchanged) has a LAVA_TEAM_MAX cap, cooldown LAVA_COOLDOWN_TICKS and life
+ * LAVA_LIFE_TICKS after arming; on trigger (touch or timeout) it erupts (TRAP_FIRE_DAMAGE, the TRAP_BLAST_PX blast, burning via applyOt,
+ * needs withOverTime) and leaves a lava pool in the same slot (a fireBomb entry with armAt -1, endAt the pool end) that costs
+ * LAVA_POOL_DRIP_HP per LAVA_POOL_DRIP_TICKS for LAVA_POOL_TICKS to a foe standing in it (not guarding, not invulnerable, never below 1 hp). Estimates.
+ */
+export const LAVA_CRACK_ENABLED = false;
+export const LAVA_OWNER = 'lavax';
+export const LAVA_TEAM_MAX = 1;
+export const LAVA_COOLDOWN_TICKS = 600;
+export const LAVA_LIFE_TICKS = 120;
+export const LAVA_POOL_TICKS = 100;
+export const LAVA_POOL_DRIP_TICKS = 10;
+export const LAVA_POOL_DRIP_HP = 1;
+
+/**
  * Ember Moth (TrapKind.moth 5, ideas/brainstorm/summon-temporary-minions.md; DARK: nothing in the sim uses it yet, flag withSummons).
  * Life TRAP_LIFE_TICKS[5] = 200; a later slice chases a foe MOTH_STEP_PX per tick and bursts for MOTH_DAMAGE in a MOTH_BLAST_PX blast.
  * Minion tuning lives in arcade-minions.ts (reference only).
