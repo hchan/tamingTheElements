@@ -23,3 +23,7 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 ## Remaining (2026-12-10, training-frame-data-cast-trace-slice)
 
 Done without a sim change: tools/gen/gen-frame-trace.ts now also measures slot-1 (Cmd.secondary) casts; the table and readout cover non-basic moves with a measured hit. Left: self-buff moves (no hit event) still use the estimate; slots 2+ are not traced. No src/core change, no flag.
+
+## Triage 2026-12-10 (ideas-triage-close-14)
+
+Shipped: view-only `Startup n/a` (2026-11-29), Dash/Guard and the foe line ([training-frame-data-dash-guard](../done/training-frame-data-dash-guard.md)), the measured trace table ([training-frame-data-trace-slice](../done/training-frame-data-trace-slice.md)), slot-1 casts ([training-frame-data-cast-trace-slice](../done/training-frame-data-cast-trace-slice.md)), and a buff-trace slice (buff rows in the readout; another builder, branch not yet on main when checked). Truly left: slots 2+ are not traced, and a sim-side cast-phase trace for true startup frames (sim brief, no src/core change until the night is pushed). Self-buff moves are covered by the buff-trace slice once it merges.

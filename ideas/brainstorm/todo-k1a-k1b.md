@@ -13,3 +13,7 @@ Files: unknown here, see coordinator's K1 brief. Size M. Sim-blocked: yes (held 
 ## Remaining (2026-12-10 closeout)
 
 The wait is stale: `SIM_VERSION` in src/core/version.ts is 151, past the 123 bump this note waited for. K1a and K1b themselves are not on main (no K1 idea in ideas/done) and their file list is still unknown, so this stays open; the coordinator's K1 brief is needed.
+
+## Triage 2026-12-10 (ideas-triage-close-14)
+
+Still open: no K1 work in src/ or tools/ and no K1 idea in ideas/done. `SIM_VERSION` is now 153 (src/core/version.ts), so the "wait for 123" gate is long past; only the missing K1 brief blocks this.
