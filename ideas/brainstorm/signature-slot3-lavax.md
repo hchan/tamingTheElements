@@ -17,3 +17,4 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Remaining:** dark sim done (ideas/done/signature-slot3-lavax-dark.md); live slice needs the flag on, SIM_VERSION bump, goldens, AI use, painter, help text.
 - **Progress:** dark AI usage rule done (ideas/done/ai-lava-crack-rule.md); still needs the live slice and an ability-usage coverage test.
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
+- **Progress (2026-12-10):** balance measured with both lava flags on, see [lavax-lava-crack-balance-measure](../done/lavax-lava-crack-balance-measure.md): 1v1 and 2v2 both pass the 5pp gate (Lavax +0.5pp / +0.5pp), control exact; flip with SIM bump is the remaining step.
