@@ -68,7 +68,7 @@ export interface Tally {
   /** Avoidance ticks per bucket. */
   ticks: Record<Bucket, number>;
   /** Shots per bucket and outcome. */
-  shots: Record<Bucket, Record<Outcome, number>>;
+  shots: Record<Bucket, Record<Outcome | 'parried', number>>;
   /** Hits from an enemy projectile that was never seen threatening first. */
   unseenHits: number;
   /** Projectile ids freed and respawned within one tick (new owner, or a position jump beyond the speed). */
@@ -77,7 +77,7 @@ export interface Tally {
 }
 
 export function emptyTally(): Tally {
-  const row = (): Record<Outcome, number> => ({ hit: 0, blocked: 0, miss: 0 });
+  const row = (): Record<Outcome | 'parried', number> => ({ hit: 0, blocked: 0, parried: 0, miss: 0 });
   return { ticks: { none: 0, move: 0, dash: 0, guard: 0 }, shots: { none: row(), move: row(), dash: row(), guard: row() }, unseenHits: 0, idReuse: 0, matches: 0 };
 }
 
@@ -120,12 +120,14 @@ export function tallyTick(
   for (const e of events) {
     if (e.kind === SimEventKind.matchEnded) over = true;
     const hit = e.kind === SimEventKind.hitConfirmed;
-    const blocked = e.kind === SimEventKind.guarded || e.kind === SimEventKind.parried;
+    const parried = e.kind === SimEventKind.parried;
+    const blocked = e.kind === SimEventKind.guarded || parried;
     const src = e.sourceId;
     if ((!hit && !blocked) || e['target'] !== tid || !enemyPrev.has(src)) continue;
     const b2 = seen.get(src);
     if (b2 === undefined) { if (hit) tally.unseenHits++; continue; }
     tally.shots[b2][hit ? 'hit' : 'blocked']++;
+    if (parried) tally.shots[b2].parried++;
     seen.delete(src);
   }
   for (const [id, b2] of [...seen]) {
@@ -191,14 +193,14 @@ export function runLevels(shooter: number, targetLevel: number, seeds: number, s
   return tally;
 }
 
-/** Table lines for one run: per bucket the avoidance ticks, shots, and the hit, blocked and miss shares. */
+/** Table lines for one run: per bucket the avoidance ticks, shots, and the hit, blocked (guarded or parried), parry and miss shares. */
 export function formatTally(label: string, t: Tally): string[] {
-  const lines = [`${label}  (matches ${String(t.matches)}, unseen hits ${String(t.unseenHits)}, id reuse ${String(t.idReuse)})`, 'reaction  ticks    shots   hit%   blocked%  miss%'];
+  const lines = [`${label}  (matches ${String(t.matches)}, unseen hits ${String(t.unseenHits)}, id reuse ${String(t.idReuse)})`, 'reaction  ticks    shots   hit%   blocked%  parry%  miss%'];
   for (const b of BUCKETS) {
     const o = t.shots[b];
     const n = o.hit + o.blocked + o.miss;
     const pct = (x: number): string => (n === 0 ? '    -' : `${((x / n) * 100).toFixed(1).padStart(5)}`);
-    lines.push(`${b.padEnd(9)} ${String(t.ticks[b]).padStart(7)} ${String(n).padStart(8)}  ${pct(o.hit)}  ${pct(o.blocked)}     ${pct(o.miss)}`);
+    lines.push(`${b.padEnd(9)} ${String(t.ticks[b]).padStart(7)} ${String(n).padStart(8)}  ${pct(o.hit)}  ${pct(o.blocked)}  ${pct(o.parried)}     ${pct(o.miss)}`);
   }
   const all = BUCKETS.reduce((n, b) => n + t.shots[b].hit + t.shots[b].blocked + t.shots[b].miss, 0);
   const hits = BUCKETS.reduce((n, b) => n + t.shots[b].hit, 0);
