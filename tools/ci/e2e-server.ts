@@ -8,7 +8,7 @@
  * and when its parent goes away (stdin pipe closed), so a killed run leaves no orphan.
  * Usage: tsx tools/ci/e2e-server.ts <port> [--mode m] [--out-dir d] [--base /b/]   (see playwright.config.ts)
  * Test hooks: TTE_E2E_SERVER_VITE_BIN, TTE_E2E_SERVER_LOG, TTE_E2E_SERVER_TIMING, TTE_E2E_SERVER_WATCH_PARENT=0.
- * Opt-in TTE_E2E_HOLD_FRONT=1: vite preview runs on an internal free port and a TCP front (e2e-hold-front.ts) owns the public
+ * Default-on (opt out with TTE_E2E_HOLD_FRONT=0; see holdFrontOn): vite preview runs on an internal free port and a TCP front (e2e-hold-front.ts) owns the public
  * port, holding connections while the preview restarts so a test in the restart window waits instead of ERR_CONNECTION_REFUSED.
  */
 import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -23,6 +23,11 @@ import { startHoldFront, type HoldFront } from './e2e-hold-front';
 import { ProbeTracker, type ProbeOutcome, classifyStderr, describeExit, logPathFor, parseLsof, parseServerArgs, restartDecision, timingFrom } from './e2e-server-policy';
 
 type Env = Readonly<Record<string, string | undefined>>;
+
+/** The hold front is on unless TTE_E2E_HOLD_FRONT=0 (unset and '1' are on). */
+export function holdFrontOn(env: Env): boolean {
+  return env['TTE_E2E_HOLD_FRONT'] !== '0';
+}
 
 /** vite's CLI script: TTE_E2E_SERVER_VITE_BIN (tests), else the `bin.vite` entry of the installed package. */
 export function viteBinPath(env: Env): string {
@@ -188,7 +193,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
 
   let front: HoldFront | undefined;
   let previewPort = port;
-  if (env['TTE_E2E_HOLD_FRONT'] === '1') {
+  if (holdFrontOn(env)) {
     previewPort = String(await freePort());
     front = await startHoldFront({ listenPort: Number(port), upstreamPort: Number(previewPort), host: 'localhost' });
     log(`hold front on port ${port} -> preview on internal port ${previewPort}`);
