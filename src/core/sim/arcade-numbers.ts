@@ -192,9 +192,32 @@ export const FIRE_BLAST_ALPHA_FLOOR_PM = 350;
 
 /** Fire Blast damage in pm of its spawn damage after `age` projectile steps (1000 up to FIRE_BLAST_FULL_TICKS). */
 export function fireBlastFadePm(age: number): number {
-  if (age <= FIRE_BLAST_FULL_TICKS) return 1000;
-  return Math.max(FIRE_BLAST_FLOOR_PM, 1000 - FIRE_BLAST_DECAY_PM * (age - FIRE_BLAST_FULL_TICKS));
+  return falloffPm(FIRE_BLAST_FALLOFF_SPEC, age);
 }
+
+/** A distance falloff: full damage for `fullTicks` steps, then `decayPm` less per step down to `floorPm`. */
+export interface FalloffSpec {
+  readonly fullTicks: number;
+  readonly decayPm: number;
+  readonly floorPm: number;
+}
+
+const FIRE_BLAST_FALLOFF_SPEC: FalloffSpec = { fullTicks: FIRE_BLAST_FULL_TICKS, decayPm: FIRE_BLAST_DECAY_PM, floorPm: FIRE_BLAST_FLOOR_PM };
+
+/** Damage in pm of spawn damage after `age` projectile steps under `spec` (1000 up to fullTicks). Integer math only. */
+export function falloffPm(spec: FalloffSpec, age: number): number {
+  if (age <= spec.fullTicks) return 1000;
+  return Math.max(spec.floorPm, 1000 - spec.decayPm * (age - spec.fullTicks));
+}
+
+/**
+ * Dark flag (no SIM_VERSION bump while false): per-ability-slug falloff table applied in Arcade by projectile.ts. Fire Blast
+ * keeps its own growth and fade (fireBlastFadePm); Sonar and Fireball are untouched. One example entry.
+ */
+export const PROJECTILE_FALLOFF_ENABLED = false;
+export const PROJECTILE_FALLOFF: Readonly<Record<string, FalloffSpec>> = {
+  icicles: { fullTicks: 30, decayPm: 10, floorPm: 500 },
+};
 
 /** View only: sprite alpha in pm for a Fire Blast holding `hp` of its `base` damage (clash cuts fade it too). */
 export function fireBlastAlphaPm(hp: number, base: number): number {
