@@ -4,7 +4,7 @@ import {
   KNOCKBACK_Q4, HitStrength, SnagEvent, MOTH_BLAST_PX, MOTH_DAMAGE, MOTH_STEP_PX, GRAVE_TUSKS_ENABLED, TUSK_COOLDOWN_TICKS, TUSK_DAMAGE, TUSK_LIFE_TICKS,
   TUSK_OWNER, TUSK_TEAM_MAX, BRINE_LEECH_ENABLED, LEECH_COOLDOWN_TICKS, LEECH_DRIP_HP, LEECH_DRIP_TICKS, LEECH_LATCH_TICKS,
   LEECH_LIFE_TICKS, LEECH_MAX_HP, LEECH_OWNER, LEECH_SPEED_PM, ASH_MAW_ENABLED, MAW_COOLDOWN_TICKS, MAW_DAMAGE, MAW_LIFE_TICKS, MAW_OWNER, MAW_ROOT_TICKS,
-  OtKind,
+  OtKind, LAVA_CRACK_ENABLED, LAVA_COOLDOWN_TICKS, LAVA_LIFE_TICKS, LAVA_OWNER, LAVA_POOL_DRIP_HP, LAVA_POOL_DRIP_TICKS, LAVA_POOL_TICKS, LAVA_TEAM_MAX,
 } from '../../../data/arcade';
 import { flagBit } from '../../../flags';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../../math/dir8';
@@ -68,6 +68,11 @@ function isMaw(s: SimState, id: number, maw: boolean): boolean {
   return maw && CHARACTERS[s.defId[id] ?? 0]?.id === MAW_OWNER;
 }
 
+/** True when `id` is Lavax with the Lava Crack flag `lava` (default LAVA_CRACK_ENABLED) on and `kind` is the Fire Bomb. */
+function isLava(s: SimState, id: number, kind: number, lava: boolean): boolean {
+  return lava && kind === TrapKind.fireBomb && CHARACTERS[s.defId[id] ?? 0]?.id === LAVA_OWNER;
+}
+
 /** Live traps of `team` (derived from the table, never stored). */
 export function trapCount(s: SimState, team: number): number {
   let n = 0;
@@ -99,7 +104,7 @@ function freeSlot(s: SimState, x: number, y: number): number {
  * inside an earth rock, or within TRAP_MIN_GAP_PX of another trap. A rooted or guarding fighter may plant. Emits
  * `trapPlaced {slot, trap, x, y, team}` (trap: the TrapKind) and starts the cooldown (and the TRAP_CAST_TICKS walk lock, `inTrapRecovery`).
  */
-export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED): void {
+export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED, lava: boolean = LAVA_CRACK_ENABLED): void {
   const s = world.state;
   const id = controlledId(world, team);
   const g = now(s);
@@ -107,7 +112,8 @@ export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: 
   const tusk = isTusk(s, id, trapKindOf(s, id), tusks);
   const mw = isMaw(s, id, maw);
   const lch = isLeech(s, id, trapKindOf(s, id), leech);
-  if (g < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) || trapCount(s, team) >= (tusk ? TUSK_TEAM_MAX : TRAP_TEAM_MAX)) return;
+  const lv = isLava(s, id, trapKindOf(s, id), lava);
+  if (g < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) || trapCount(s, team) >= (tusk ? TUSK_TEAM_MAX : lv ? LAVA_TEAM_MAX : TRAP_TEAM_MAX)) return;
   const d = castDir(s, id);
   const ar = world.arena;
   const cx = (s.x[id] ?? 0) + (s.w[id] ?? 0) / 2 + (DIR8_X[d] ?? 0) * TRAP_PLACE_PX;
@@ -125,9 +131,9 @@ export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: 
   a[b + TrapF.y] = y;
   a[b + TrapF.team] = team;
   a[b + TrapF.armAt] = g + TRAP_ARM_TICKS;
-  a[b + TrapF.endAt] = g + TRAP_ARM_TICKS + (tusk ? TUSK_LIFE_TICKS : mw ? MAW_LIFE_TICKS : lch ? LEECH_LIFE_TICKS : TRAP_LIFE_TICKS[kind] ?? 0);
+  a[b + TrapF.endAt] = g + TRAP_ARM_TICKS + (tusk ? TUSK_LIFE_TICKS : mw ? MAW_LIFE_TICKS : lch ? LEECH_LIFE_TICKS : lv ? LAVA_LIFE_TICKS : TRAP_LIFE_TICKS[kind] ?? 0);
   a[b + TrapF.owner] = id;
-  a[id * ARCADE_E + ArcadeE.trapReadyAt] = g + (tusk ? TUSK_COOLDOWN_TICKS : mw ? MAW_COOLDOWN_TICKS : lch ? LEECH_COOLDOWN_TICKS : TRAP_COOLDOWN_TICKS);
+  a[id * ARCADE_E + ArcadeE.trapReadyAt] = g + (tusk ? TUSK_COOLDOWN_TICKS : mw ? MAW_COOLDOWN_TICKS : lch ? LEECH_COOLDOWN_TICKS : lv ? LAVA_COOLDOWN_TICKS : TRAP_COOLDOWN_TICKS);
   usePress(s, team, Press.trap);
   sink.emit(id, SimEventKind.trapPlaced, { slot, trap: kind, x, y, team });
 }
@@ -221,7 +227,7 @@ function endTrap(s: SimState, sink: EventSink, slot: number, reason: number): vo
  * Gusts in the blast); the Spike hits a foe in its trigger box (medium hit, a longer stun, juggle +1, light
  * knockback); the Gust shoves one there TRAP_GUST_KB_Q4 away from the trap (no damage, never guarded); the Ember Moth (withSummons, dark) bursts for MOTH_DAMAGE in a MOTH_BLAST_PX square (cover-checked, douses nothing).
  */
-function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, reason: number, tusks: boolean, maw: boolean): void {
+function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, reason: number, tusks: boolean, maw: boolean, lava: boolean): void {
   const s = world.state;
   const a = s.arcade;
   const b = slotBase(slot);
@@ -230,15 +236,27 @@ function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, r
   const cx = (a[b + TrapF.x] ?? 0) + TRAP_BOX_PX / 2;
   const cy = (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2;
   const team = a[b + TrapF.team] ?? 0;
+  const lv = isLava(s, owner, kind, lava);
   endTrap(s, sink, slot, reason);
+  if (lv) {
+    const e = now(s) + LAVA_POOL_TICKS;
+    a[b + TrapF.kind] = TrapKind.fireBomb;
+    a[b + TrapF.x] = cx - TRAP_BOX_PX / 2;
+    a[b + TrapF.y] = cy - TRAP_BOX_PX / 2;
+    a[b + TrapF.team] = team;
+    a[b + TrapF.armAt] = -1;
+    a[b + TrapF.endAt] = e;
+    a[b + TrapF.owner] = owner;
+  }
   const blast = kind === TrapKind.moth ? MOTH_BLAST_PX : TRAP_BLAST_PX;
   if (kind === TrapKind.fireBomb) douseTraps(s, sink, team, cx - blast / 2, cy - blast / 2, blast, blast);
   if (foe < 0 || !inSquare(s, foe, cx, cy, kind === TrapKind.fireBomb || kind === TrapKind.moth ? blast : TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX)) return;
   const dir = awayDir(s, foe, cx, cy, team);
   if (kind === TrapKind.fireBomb) {
     if (blastCover(s, sink, owner, cx, cy, foe)) return;
-    applyArcadeHit(world, sink, owner, owner, foe, TRAP_FIRE_DAMAGE, TRAP_BOMB_DEF, dir);
+    const dealt = applyArcadeHit(world, sink, owner, owner, foe, TRAP_FIRE_DAMAGE, TRAP_BOMB_DEF, dir);
     freeRoot(s, sink, owner, foe);
+    if (lv && dealt > 0) applyOt(world, sink, owner, foe, OtKind.burning);
   } else if (kind === TrapKind.moth) {
     if (blastCover(s, sink, owner, cx, cy, foe)) return;
     applyArcadeHit(world, sink, owner, owner, foe, MOTH_DAMAGE, TRAP_BOMB_DEF, dir);
@@ -254,6 +272,23 @@ function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, r
     a[foe * ARCADE_E + ArcadeE.wallBounced] = 0;
     setKnockback(s, foe, TRAP_GUST_KB_Q4, dir);
   }
+}
+
+/**
+ * One Lava Crack pool tick (a fireBomb entry with armAt -1): a foe standing in it, not invulnerable and not guarding, loses LAVA_POOL_DRIP_HP
+ * (never below 1 hp) every LAVA_POOL_DRIP_TICKS before `endAt` (the last drip on `endAt` itself); the pool is freed at `endAt`.
+ */
+function stepLavaPool(world: SimWorld, sink: EventSink, slot: number, foe: number, fight: boolean): void {
+  const s = world.state;
+  const a = s.arcade;
+  const b = slotBase(slot);
+  const g = now(s);
+  const endAt = a[b + TrapF.endAt] ?? 0;
+  if (fight && foe >= 0 && g <= endAt && (endAt - g) % LAVA_POOL_DRIP_TICKS === 0 && !isInvulnerable(s, foe) && g >= (a[foe * ARCADE_E + ArcadeE.blockUntil] ?? 0)
+    && inSquare(s, foe, (a[b + TrapF.x] ?? 0) + TRAP_BOX_PX / 2, (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2, TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX)) {
+    s.hp[foe] = Math.max(1, (s.hp[foe] ?? 0) - LAVA_POOL_DRIP_HP);
+  }
+  if (g >= endAt) endTrap(s, sink, slot, TrapReason.timeout);
 }
 
 /** Ash Maw bite on a foe that took the hit: a MAW_ROOT_TICKS Snag root (skipped when already rooted or in the post-root immunity) and burning (a no-op without withOverTime). */
@@ -313,7 +348,7 @@ export function douseMoths(s: SimState, sink: EventSink, team: number, x: number
  * the Puddle, which slows it (its `trapSlowUntil` becomes now + TRAP_PUDDLE_LINGER_TICKS) and stays; a trap at its
  * `endAt` fires where it stands (`timeout`; a Puddle just dries up). Nothing fires outside the fight phase.
  */
-export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED): void {
+export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED, lava: boolean = LAVA_CRACK_ENABLED): void {
   const s = world.state;
   const a = s.arcade;
   const g = now(s);
@@ -324,6 +359,10 @@ export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRA
     const kind = a[b + TrapF.kind] ?? 0;
     if (kind === 0) continue;
     const armAt = a[b + TrapF.armAt] ?? 0;
+    if (kind === TrapKind.fireBomb && armAt < 0) {
+      stepLavaPool(world, sink, slot, controlledId(world, 1 - (a[b + TrapF.team] ?? 0)), fight);
+      continue;
+    }
     if (g === armAt) sink.emit(a[b + TrapF.owner] ?? 0, SimEventKind.trapArmed, { slot, trap: kind });
     if (g < armAt || !fight) continue;
     const foe = controlledId(world, 1 - (a[b + TrapF.team] ?? 0));
@@ -344,7 +383,7 @@ export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRA
       }
       if (timeout) endTrap(s, sink, slot, TrapReason.timeout);
     } else if (reach || timeout) {
-      fireTrap(world, sink, slot, foe >= 0 && !isInvulnerable(s, foe) ? foe : -1, reach ? TrapReason.overlap : TrapReason.timeout, tusks, maw);
+      fireTrap(world, sink, slot, foe >= 0 && !isInvulnerable(s, foe) ? foe : -1, reach ? TrapReason.overlap : TrapReason.timeout, tusks, maw, lava);
     }
   }
 }
