@@ -14,3 +14,5 @@ Owner idea (2026-11-14): create new abilities, including HoT (heal over time) an
 - Check the existing status-effect and Snag/root code first and reuse it; follow the add-ability skill. Queue behind other sim-changing work (only one sim agent at a time).
 
 Status: core over-time shipped (withOverTime burning/venom/mending, ab55b06c, d9b11be5); remaining: more per-element DoT/HoT abilities for the 24 roster. (triaged 2026-11-27)
+
+Retune (2026-12-10): NO-GO for going live, see [hot-dot-abilities-retune-nogo](../done/hot-dot-abilities-retune-nogo.md); the flag stays off.
