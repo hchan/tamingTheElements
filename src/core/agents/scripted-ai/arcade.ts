@@ -15,6 +15,7 @@ import { lavaPlantWanted } from './arcade-lava';
 import { mawPlantWanted } from './arcade-maw';
 import { leechPlantWanted } from './arcade-leech';
 import { shellPlantWanted } from './arcade-shell';
+import { tusksPlantWanted } from './arcade-tusks';
 import { urchinPlantWanted } from './arcade-urchin';
 import { benchHeal, elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
@@ -261,6 +262,7 @@ export class ArcadeTactics {
     if (free && mawPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.oppRooted, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ashen Maw (dark, both flags)
     if (free && leechPlantWanted(a.selfHero, self, opp, a.oppGuarding, self.hp, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Brine Leech (dark, both flags)
     if (free && urchinPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Rime Urchin (dark, both flags)
+    if (free && tusksPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Grave Tusks (dark, both flags)
     if (free && flutterPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ember Flutter (dark, both flags)
     if (!threat) {
       m[Mem.threatSince] = -1;
