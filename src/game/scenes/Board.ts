@@ -2,13 +2,14 @@ import Phaser from 'phaser';
 import { frameStep, newBoardFrameModel, type BoardFrameModel } from '../app/board-frame';
 import { newCursor } from '../app/board-cursor';
 import { padFrameInput } from '../app/board-pad-poll';
-import type { BoardRun } from '../app/board-run';
+import type { BoardRun, FightRequest } from '../app/board-run';
 import type { DrawItem } from '../app/board-draw';
 import { nthPad } from '../input/gamepad';
 import { finishFight } from '../app/board-fight';
 import { boardLine } from '../app/board-lines';
 import { browserTourStorage } from '../app/tour-store';
 import type { Move } from '../../core';
+import { runBoardFight, type BoardFightRunner } from './board-fight-runner';
 import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer';
 
 /** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. Not registered in the boot config yet. */
@@ -22,6 +23,9 @@ export class Board extends Phaser.Scene {
   private live: LiveRegion | undefined;
   private announcer: Announcer | undefined;
   private pending: Move | undefined;
+  private fighting = false;
+  /** Plays a board fight headless; replaceable in tests. */
+  fightRunner: BoardFightRunner = runBoardFight;
 
   constructor() {
     super('Board');
@@ -64,9 +68,21 @@ export class Board extends Phaser.Scene {
     const { items, line, fight, pending } = frameStep(this.model, { held: this.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad });
     draw(this.gfx, items);
     if (line !== undefined) this.events.emit('board-line', line);
-    if (fight !== undefined) {
+    if (fight !== undefined && !this.fighting) {
       this.pending = pending;
       this.events.emit('board-fight', { fight, pending });
+      this.runFight(fight, pending).catch(() => { this.pending = undefined; });
+    }
+  }
+
+  /** The caller of `resolveFight`: runs the headless fight for the pending contest and hands the result back. One fight at a time. */
+  private async runFight(fight: FightRequest, move: Move | undefined): Promise<void> {
+    this.fighting = true;
+    try {
+      const attackerWins = await this.fightRunner(fight);
+      if (this.pending === move) this.resolveFight(attackerWins);
+    } finally {
+      this.fighting = false;
     }
   }
 
@@ -92,6 +108,7 @@ export class Board extends Phaser.Scene {
     this.gfx = undefined;
     this.model = undefined;
     this.pending = undefined;
+    this.fighting = false;
     this.held.clear();
     this.pressed = [];
     this.padDown = [];
