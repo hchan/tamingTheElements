@@ -26,6 +26,7 @@ import { castDir } from './arcade/aim';
 import { gemHoming, gemOnSpawn, gemPower, shardGrace } from './arcade/gem-effects';
 import { gemPierce, gemPierced } from './arcade/gem-earth-air';
 import { kindOf, shotBlocked, shotDiverted } from './arcade/terrain';
+import { devilBlocks } from './arcade/trap-devil';
 import { shellBlocks } from './arcade/trap-shell';
 import { freeRoot } from './arcade/snag';
 import { initSteer, steerStep } from './arcade/steer';
@@ -265,6 +266,11 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     }
     // Arcade only, dark (STONE_SHELL_ENABLED): an armed enemy Stone Shell ends the shot and takes its damage.
     if (isArcade(s) && shellBlocks(s, sink, id)) {
+      despawn(world, id, s.owner[id] ?? 0);
+      continue;
+    }
+    // Arcade only, dark (DUST_DEVIL_ENABLED): an armed enemy Dust Devil ends the shot and takes its damage.
+    if (isArcade(s) && devilBlocks(s, sink, id)) {
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }

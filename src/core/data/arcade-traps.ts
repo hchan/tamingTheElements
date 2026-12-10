@@ -268,3 +268,19 @@ export const SHELL_LIFE_TICKS = 300;
 export const SHELL_COOLDOWN_TICKS = 650;
 export const SHELL_FRONT_PX = 56;
 export const SHELL_TEAM_MAX = 1;
+
+/**
+ * Dust Devil (dark slice, ideas/done/signature-slot3-cyclonius-dark.md): with `DUST_DEVIL_ENABLED` on, Cyclonius's slot-3 Gust (TrapKind.gust,
+ * unchanged kind) becomes a whirl that drifts DEVIL_STEP_PX per axis toward the foe (plus a DEVIL_SWAY_PX sideways sway that flips every 16
+ * ticks), shoves a touching foe with light knockback every DEVIL_SHOVE_TICKS ticks (no damage; a guarding or invulnerable foe is skipped) and
+ * expires DEVIL_LIFE_TICKS after arming; cooldown DEVIL_COOLDOWN_TICKS. Foe shots that overlap it end on it and take DEVIL_HP damage to kill it
+ * (TrapReason.broken); the hp is stored in the slot's `armAt` as -hp. Estimates.
+ */
+export const DUST_DEVIL_ENABLED = false;
+export const DEVIL_OWNER = 'cyclonius';
+export const DEVIL_HP = 10;
+export const DEVIL_LIFE_TICKS = 200;
+export const DEVIL_COOLDOWN_TICKS = 650;
+export const DEVIL_SHOVE_TICKS = 40;
+export const DEVIL_STEP_PX = 2;
+export const DEVIL_SWAY_PX = 1;
