@@ -1,5 +1,5 @@
 import { ALL_ABILITIES } from '../../../data/abilities-all';
-import { BLEED_ENABLED, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
+import { BLEED_ENABLED, STATIC_ENABLED, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
 import { flagBit } from '../../../flags';
 import { inFight, isArcade, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
@@ -8,18 +8,18 @@ import type { SimWorld } from '../../world';
 import { removeStatus, StatusField, StatusId, statusBase, statusSlot } from '../status';
 
 /**
- * Over-time statuses (flag withOverTime, Arcade only; ideas/brainstorm/hot-dot-abilities.md): burning 18, venom 19 and bleed 21 (rider off unless BLEED_ENABLED) are
+ * Over-time statuses (flag withOverTime, Arcade only; ideas/brainstorm/hot-dot-abilities.md): burning 18, venom 19, bleed 21 and static 22 (riders off unless BLEED_ENABLED / STATIC_ENABLED) are
  * damage over time, mending 20 heals over time. All state lives in the existing status slots: source = applier, start = phase
  * anchor (kept on refresh), expire = end tick, mag = stacks. Every export returns first when the flag is off.
  */
 const OT_BIT = flagBit('withOverTime');
 
 /** Over-time kind (OtKind) -> status id. */
-const KIND_STATUS = [StatusId.burning, StatusId.venom, StatusId.mending, StatusId.bleed] as const;
+const KIND_STATUS = [StatusId.burning, StatusId.venom, StatusId.mending, StatusId.bleed, StatusId.static] as const;
 
-/** OT_RIDERS as [defIdx, kind] pairs; bleed rows only when `bleedOn` (BLEED_ENABLED, default off). */
-export function riderTable(bleedOn: boolean): readonly (readonly [number, number])[] {
-  return OT_RIDERS.filter((r) => bleedOn || r.kind !== OtKind.bleed).map((r) => {
+/** OT_RIDERS as [defIdx, kind] pairs; bleed rows only when `bleedOn` (BLEED_ENABLED), static rows only when `staticOn` (STATIC_ENABLED), both default off. */
+export function riderTable(bleedOn: boolean, staticOn = false): readonly (readonly [number, number])[] {
+  return OT_RIDERS.filter((r) => (bleedOn || r.kind !== OtKind.bleed) && (staticOn || r.kind !== OtKind.static)).map((r) => {
     const def = ALL_ABILITIES.findIndex((d) => d.id === r.slug);
     if (def < 0) throw new Error(`OT_RIDERS: unknown ability ${r.slug}`);
     return [def, r.kind] as const;
@@ -27,7 +27,7 @@ export function riderTable(bleedOn: boolean): readonly (readonly [number, number
 }
 
 /** Resolved once. */
-const RIDER_TABLE = riderTable(BLEED_ENABLED);
+const RIDER_TABLE = riderTable(BLEED_ENABLED, STATIC_ENABLED);
 
 /** True when the match runs Arcade with `withOverTime` set. Reads the hashed world flag bits, never a module variable. */
 export function otOn(s: SimState): boolean {
@@ -76,10 +76,10 @@ export function applyOt(world: SimWorld, _sink: EventSink, source: number, victi
   return false;
 }
 
-/** Applies the over-time riders of the hit's ability (a landed, unguarded, non-super hit). */
-export function otRiders(world: SimWorld, sink: EventSink, attacker: number, victim: number, defIdx: number): void {
+/** Applies the over-time riders of the hit's ability (a landed, unguarded, non-super hit). `table` is the data-injection seam for tests (default: the resolved flag-gated table). */
+export function otRiders(world: SimWorld, sink: EventSink, attacker: number, victim: number, defIdx: number, table: readonly (readonly [number, number])[] = RIDER_TABLE): void {
   if (!otOn(world.state)) return;
-  for (const [def, kind] of RIDER_TABLE) if (def === defIdx) applyOt(world, sink, attacker, victim, kind);
+  for (const [def, kind] of table) if (def === defIdx) applyOt(world, sink, attacker, victim, kind);
 }
 
 /**
@@ -96,7 +96,7 @@ export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink)
     for (let slot = 0; slot < STATUS_SLOTS; slot++) {
       const b = statusBase(id, slot);
       const sid = s.status[b + StatusField.id] ?? 0;
-      if (sid < StatusId.burning || sid > StatusId.bleed) continue;
+      if (sid < StatusId.burning || sid > StatusId.static) continue;
       const spec = OT_SPECS[sid - StatusId.burning];
       if (spec === undefined) continue;
       const age = g - (s.status[b + StatusField.start] ?? 0);
@@ -120,9 +120,9 @@ export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink)
   }
 }
 
-const CLEANSABLE = [StatusId.burning, StatusId.venom, StatusId.bleed] as const;
+const CLEANSABLE = [StatusId.burning, StatusId.venom, StatusId.bleed, StatusId.static] as const;
 
-/** Cleanse: removes burning, venom and bleed from `id` (each counts 1), emitting `otEnded {reason: cleansed}`. Returns the number removed. */
+/** Cleanse: removes burning, venom, bleed and static from `id` (each counts 1), emitting `otEnded {reason: cleansed}`. Returns the number removed. */
 export function cleanseOt(world: SimWorld, sink: EventSink, id: number): number {
   const s = world.state;
   if (!otOn(s)) return 0;
