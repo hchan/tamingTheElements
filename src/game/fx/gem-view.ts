@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { GEM_STRIDE, GEM_TEAM_BASE, GEMS_LENGTH, GemF, GEM_WORLD_BASE, GemW, type RenderView, type SimEvent } from '@core/index';
 import { gemElementOfStage, gemTakenView } from '../hud/gem-taken-view';
 import { burstLife, gemBurst, shardOutline, type BurstKind } from './gem-burst';
+import { giantRingSpots, type GiantRingFighter, type GiantRingSpot } from './gem-giant-ring-view';
 import { drawGem, type GemElement } from './gem-shapes';
 
 /**
@@ -35,6 +36,8 @@ export function untakenGems(gems: Int32Array | undefined): GemSpot[] {
 export interface GemViewState {
   readonly gems: readonly GemSpot[];
   readonly bursts: number;
+  /** Giant buff rings drawn on the last frame. */
+  readonly rings: number;
 }
 
 interface Burst {
@@ -61,6 +64,7 @@ export function mountGemView(arena: Phaser.Scene, view: RenderView, gems: () => 
   let g: Phaser.GameObjects.Graphics | undefined;
   let spots: GemSpot[] = [];
   let bursts: Burst[] = [];
+  let rings: GiantRingSpot[] = [];
   let seq = 0;
 
   const feed = (events: readonly SimEvent[]): void => {
@@ -73,12 +77,24 @@ export function mountGemView(arena: Phaser.Scene, view: RenderView, gems: () => 
   const draw = (): void => {
     spots = untakenGems(gems());
     bursts = bursts.filter((b) => view.tick - b.tick <= burstLife(b.kind));
-    if (spots.length === 0 && bursts.length === 0 && !g) return;
+    const block = gems();
+    const reduced = reduceMotion();
+    const stage = view.arcade()?.stage ?? 0;
+    rings = [];
+    if (block !== undefined) {
+      const fighters: GiantRingFighter[] = [];
+      view.forEachCharacter((c) => fighters.push({ team: c.team, flags: c.flags, x: c.x, y: c.y, w: c.w, h: c.h }));
+      rings = giantRingSpots(block, stage, view.arcade()?.gameTick ?? view.tick, fighters, reduced);
+    }
+    if (spots.length === 0 && bursts.length === 0 && rings.length === 0 && !g) return;
     g ??= arena.add.graphics().setDepth(DEPTH);
     g.clear();
-    const reduced = reduceMotion();
-    const element = gemElementOfStage(view.arcade()?.stage ?? 0);
+    const element = gemElementOfStage(stage);
     if (element) for (const s of spots) drawGem(g, element, s.x, s.y, GEM_RADIUS, view.tick, reduced);
+    for (const r of rings) {
+      g.lineStyle(3, r.color, r.alpha);
+      g.strokeCircle(r.x, r.y, r.radius);
+    }
     for (const b of bursts) {
       for (const shard of gemBurst(b.element, b.kind, b.x, b.y, view.tick - b.tick, b.seed, reduced)) {
         g.fillStyle(shard.color, shard.a);
@@ -99,9 +115,10 @@ export function mountGemView(arena: Phaser.Scene, view: RenderView, gems: () => 
     g = undefined;
     spots = [];
     bursts = [];
+    rings = [];
   };
   arena.events.on('postupdate', draw);
   arena.events.once('shutdown', off).once('destroy', off);
-  states.set(arena, () => ({ gems: spots, bursts: bursts.length }));
+  states.set(arena, () => ({ gems: spots, bursts: bursts.length, rings: rings.length }));
   return feed;
 }
