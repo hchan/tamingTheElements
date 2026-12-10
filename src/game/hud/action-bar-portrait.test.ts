@@ -45,7 +45,7 @@ describe('Run slot', () => {
     expect(on).toMatchObject({ disabled: false, note: 'Running', highlight: true });
   });
   it('reads the Run block off the view: stun first, then root, else none', () => {
-    const base = { meter: [0, 0], weatherCharge: [0, 0], active: () => 3, guard: () => 0, guarding: () => false, dashIn: () => 0, chargeIn: () => 0, phase: RoundPhase.fight, swapBlock: () => 0, stunLeft: () => 30 };
+    const base = { meter: [0, 0], weatherCharge: [0, 0], active: () => 3, heroId: () => 'pax', guard: () => 0, guarding: () => false, dashIn: () => 0, chargeIn: () => 0, phase: RoundPhase.fight, swapBlock: () => 0, stunLeft: () => 30 };
     expect(arcadeBarOf({ ...base, stunned: () => true, rooted: () => true } as never, 0, false).runBlock).toBe('stunned');
     expect(arcadeBarOf({ ...base, stunned: () => true, rooted: () => false } as never, 0, false).stunTicks).toBe(30);
     expect(arcadeBarOf({ ...base, stunned: () => false, rooted: () => true } as never, 0, false).runBlock).toBe('rooted');

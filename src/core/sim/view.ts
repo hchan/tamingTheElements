@@ -121,6 +121,8 @@ export interface RenderArcade {
   roll(id: number): boolean;
   /** The team's active (controlled) character id, or -1 with none; read-out only. */
   active(team: number): number;
+  /** The character def id (`CharacterDef.id`, e.g. `pax`) of character `id`; read-out only, so the HUD can name a hero's own slot-3 trap. */
+  heroId(id: number): string;
   /** The weather up (a `Weather` kind, 0 none) and the game ticks it has left (0 with none), FUN-DESIGN 2.14. */
   weather: number;
   weatherLeft: number;
@@ -297,6 +299,7 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
     superJump: (id) => isSuperJump(s, id),
     roll: (id) => isRoll(s, id),
     active: (team) => controlledId(world, team),
+    heroId: (id) => CHARACTERS[s.defId[id] ?? 0]?.id ?? '',
     chargeIn: (id) => (RANGED[s.defId[id] ?? 0] ? -1 : Math.max(0, (arcadeE(s, id, ArcadeE.chargeReadyAt)) - now(s))),
   };
   const status: RenderStatus = { id: 0, startTick: 0, expireTick: 0 };

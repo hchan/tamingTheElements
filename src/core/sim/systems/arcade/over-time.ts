@@ -28,6 +28,12 @@ export function riderTable(bleedOn: boolean, staticOn = false, hotOn = false): r
   });
 }
 
+/**
+ * Partner-mend scale per mille (hot-partner-mending-wispera-retune): a mending pulse on a hero other than its source (the tag
+ * partner picked by `mendTarget`) heals this share of the amount; a self mend stays full. Only reachable with HOT_PARTNER_ENABLED.
+ */
+export const PARTNER_MEND_PM = 500;
+
 /** Resolved once. */
 const RIDER_TABLE = riderTable(BLEED_ENABLED, STATIC_ENABLED, HOT_ENABLED);
 
@@ -109,7 +115,7 @@ export function otRiders(world: SimWorld, sink: EventSink, attacker: number, vic
  * period (the last pulse lands on the expiry tick, before `status` clears it). Pulses are not hits: no hit-stop, stun, combo,
  * meter or knockback. A DoT never takes a hero below OT_DOT_FLOOR_HP and emits `damage` plus `otPulse`; a HoT emits `otPulse`.
  */
-export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink, weatherEffects: boolean = WEATHER_EFFECTS_ENABLED): void {
+export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink, weatherEffects: boolean = WEATHER_EFFECTS_ENABLED, partnerMendPm: number = HOT_PARTNER_ENABLED ? PARTNER_MEND_PM : 1000): void {
   const s = world.state;
   if (!otOn(s) || !inFight(s)) return;
   const g = now(s);
@@ -133,7 +139,8 @@ export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink,
       if (spec.heal) {
         // A benched hero's pulses stop at its restCap (like the rest heal and the bench heal), the active hero's at maxHp.
         const cap = ((s.flags[id] ?? 0) & EntityFlag.benched) !== 0 ? Math.min(s.restCap[id] ?? 0, s.maxHp[id] ?? 0) : (s.maxHp[id] ?? 0);
-        const healed = Math.min(Math.trunc((amount * healFactorPm(s, id)) / 1000), cap - hp);
+        const partnerPm = source !== id ? partnerMendPm : 1000;
+        const healed = Math.min(Math.trunc((amount * healFactorPm(s, id) * partnerPm) / 1_000_000), cap - hp);
         if (healed <= 0) continue;
         s.hp[id] = hp + healed;
         sink.emit(id, SimEventKind.otPulse, { id, status: sid, amount: healed, source, heal: 1 });
