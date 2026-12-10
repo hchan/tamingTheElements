@@ -438,5 +438,7 @@
  *    Re-record reason: 3v3 race spread .290-.761 narrowed to .432-.602 on purpose; Classic, Arcade 1v1 and 2v2 unchanged (balance:compare for 1v1, --roster full and --team-size 2 prove it); Arcade goldens that run a 3v3 roster of an adjusted hero change hashes, the rest only the simVersion header.
  * 136: Arcade only (Classic hashes unchanged). Support slice A (ideas/done/support-partner-target-helper-slice-a.md): the Arcade team block gains `supportReadyAt` (ARCADE_T 25 -> 26), the per-team support cooldown pool; `partnerId` and `startSupport` exist but no ability uses them yet, so behaviour is unchanged. 
  *    Re-record reason: the Arcade state layout grew by one int per team, so Arcade state hashes and goldens change; Classic goldens change only in the simVersion header.
+ * 138: Arcade only (Classic hashes unchanged). Support slice D (ideas/done/support-partner-cleanse.md): the active hero cleanses the bench partner (`Cmd.cleanse` with `Cmd.down` held while a living partner exists) with the shared cleanse helpers, a SUPPORT_CAST_TICKS (20) vulnerable cast (`isFree` false), cooldown shared with the common Cleanse (caster `cleanseReadyAt` plus the slice A support pool); the `cleanse` event gains `target`. The Arcade entity block gains `supportCastUntil` (ARCADE_E 27 -> 28). Statuses keep ticking on a benched hero (absolute game ticks; the over-time pass visits every live entity). 137 is taken by an in-flight branch.
+ *    Re-record reason: the Arcade state layout grew by one int per entity, so Arcade state hashes and goldens change; behaviour without the down+cleanse chord is otherwise unchanged; Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 136;
+export const SIM_VERSION = 138;
