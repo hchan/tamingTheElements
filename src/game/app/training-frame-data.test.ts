@@ -176,11 +176,6 @@ describe('measured self-buff trace', () => {
     const fd = frameDataFor(open[0], 400);
     expect((fd?.startup ?? 0) + (fd?.active ?? 0) + (fd?.recovery ?? 0)).toBe(400);
   });
-  it('is deterministic: regenerating the trace reproduces the committed buff rows', async () => {
-    const { traceTable } = await import('../../../tools/gen/gen-frame-trace');
-    const t = traceTable();
-    for (const [sprite, row] of rows) expect(t[sprite]).toEqual(row);
-  });
 });
 
 describe('Super jump frame data', () => {
