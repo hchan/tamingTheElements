@@ -1,3 +1,4 @@
+import { GEMS_REGISTRY_KEY } from '../hud/gem-buff-chip';
 import { mountShakeScroll } from '../fx/camera-shake';
 import { mountGpuLayerProbe } from './gpu-layer-probe';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
@@ -211,6 +212,7 @@ export class Arena extends Phaser.Scene {
     this.ccDr = hud ? new CcDrTracker() : undefined;
     this.benchFeed = hud ? new BenchSupportFeed() : undefined;
     const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), ...(this.benchFeed ? { benchSupport: this.benchFeed } : {}), arenaView: () => cameraArenaView(this) } : {}) };
+    if (hud) this.registry.set(GEMS_REGISTRY_KEY, () => this.world?.state.gems);
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
       scene: this, view, hud, pool, projPool, seed: setup.seed,
@@ -467,6 +469,7 @@ export class Arena extends Phaser.Scene {
     this.poses = undefined;
     this.ccFeed = undefined;
     this.gemFx = undefined;
+    this.registry.remove(GEMS_REGISTRY_KEY);
     this.ccDr = undefined;
     this.benchFeed = undefined;
     this.playbackCtl = undefined;
