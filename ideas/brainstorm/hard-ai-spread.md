@@ -142,3 +142,7 @@ Measured ([hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)): dark
 ## Progress 2026-12-10 (hard-ai-damage-per-cast-measure)
 
 [hard-ai-damage-per-cast-measure](../done/hard-ai-damage-per-cast-measure.md): L5 minus L3 damagePerCast (estimates, 4 seeds, full roster). Under-played heroes lose 5.1 damage per cast on average (11 damage slots; ishimi circus-of-slime -24.5, hyalia bell-pulse -15.5, quarrak hurl-rock -10.7), over-played heroes gain 0.4 (9 slots). So yes, value per cast tracks the spread: Hard casts more but the weak ranged and projectile kits land less per cast, while strong melee and control kits are unchanged. Correlation only; next step is to split by range and hit rate (aim or spacing at L5), then a dark-flag test. Parent stays open.
+
+## Progress 2026-12-10 (hard-ai-damage-split-by-range)
+
+[hard-ai-damage-split-by-range](../done/hard-ai-damage-split-by-range.md): L5 vs L3, 8 seeds, full roster (estimates). The damagePerCast drop (mean -3.63 over 39 damage slots) is hit rate (-3.93); damage per hit is flat (+0.30) and cast distance rises only about 25 units. Weak ranged kits go from about 0.5 to about 0.2 hits per cast. Likely target-side dodging when both fighters are Hard (hypothesis). Next step: add an asymmetric level option to `tools/sim/ability-usage.ts` (per-team AI level) and run Hard shooter vs L3 target and the reverse; if the drop follows the target level, try a dark flag that stops Hard from dashing when a projectile is not yet in flight, else none. Parent stays open.
