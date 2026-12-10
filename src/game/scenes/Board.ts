@@ -42,8 +42,10 @@ export class Board extends Phaser.Scene {
     this.padDown = polled.down;
     const pressed = this.pressed;
     this.pressed = [];
-    const { items } = frameStep(this.model, { held: this.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad });
+    const { items, line, fight, pending } = frameStep(this.model, { held: this.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad });
     draw(this.gfx, items);
+    if (line !== undefined) this.events.emit('board-line', line);
+    if (fight !== undefined) this.events.emit('board-fight', { fight, pending });
   }
 
   shutdown(): void {
