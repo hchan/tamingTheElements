@@ -9,7 +9,7 @@ priority: medium
 
 # Wire the lost-job resubmit into submit-retry
 
-Slice B of [nightly-pc-job-lost-resubmit](../brainstorm/nightly-pc-job-lost-resubmit.md).
+Slice B of [nightly-pc-job-lost-resubmit](nightly-pc-job-lost-resubmit.md).
 
 - `submitRetryOn` (tools/ci/nightly-e2e.ts) now calls `decideResubmit` first when the newest status is a lost job (`isJobLost`), prints its `reason`, and on yes bumps the counter and calls `submit(d, tierOf(prev))`. Any other status takes the old precheck-retry path unchanged.
 - tools/ci/nightly-resubmit.ts: `pcProbeUp` (synchronous: `Deps.pcProbeUp` override, else `pnpm pc:probe` through `d.run`, exit 0 = up, any throw = down), `readResubmitCount` / `bumpResubmitCount` (marker `nightly-resubmit.json` in `statusDir`, keyed by the lost run's `startedAt`).
