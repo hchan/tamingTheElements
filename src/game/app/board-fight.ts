@@ -12,6 +12,7 @@ export function finishFight(run: BoardRun, move: Move, attackerWins: boolean, st
   saveBoardRun(storage, run);
   const { winner, endedBy } = run.state;
   if (endedBy !== null && winner !== -1) return { kind: 'win', endedBy, winner };
+  if (endedBy === 'cap' && winner === -1) return { kind: 'tie' };
   if (target && mover) return { kind: 'contest', attacker: mover.hero.id, defender: target.hero.id, band };
   return { kind: 'step', hero: mover?.hero.id ?? '', band };
 }

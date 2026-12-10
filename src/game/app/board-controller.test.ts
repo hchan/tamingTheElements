@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { legalMoves, type Move, type Piece } from '../../core';
+import { legalMoves, MAX_ROUNDS, type Move, type Piece } from '../../core';
 import { boardInput } from './board-controller';
 import { newCursor, type BoardCursor } from './board-cursor';
 import { newBoardRun, type BoardRun } from './board-run';
@@ -108,5 +108,31 @@ describe('boardInput', () => {
     run.state.pieces = run.state.pieces.filter((p) => p.side !== turn);
     const r = boardInput({ run, cursor: newCursor() }, { kind: 'pass' });
     expect(r.boardLine).toBe('Turn passed.');
+  });
+
+  it('a step onto a power point announces it before the Nexus hold; no points leaves the line unchanged', () => {
+    const { run, m, piece } = nexusStep();
+    const cursor = aimed(run, piece, m);
+    const plain = boardInput({ run: structuredClone(run), cursor }, confirmAction).boardLine;
+    const withPt = boardInput({ run, cursor, points: [{ x: m.x, y: m.y, element: 'fire' }] }, confirmAction).boardLine as string;
+    expect(withPt).toContain('holds a fire power point, plus 1 reach.');
+    expect(withPt.indexOf('moves to')).toBeLessThan(withPt.indexOf('power point'));
+    expect(withPt.indexOf('power point')).toBeLessThan(withPt.indexOf('Nexus held'));
+    expect(plain).not.toContain('power point');
+    const off = nexusStep();
+    const r = boardInput({ run: off.run, cursor: aimed(off.run, off.piece, off.m), points: [{ x: 0, y: 0, element: 'water' }] }, confirmAction);
+    expect(r.boardLine).toBe(plain);
+  });
+
+  it('a last-round step with equal health ends in a draw and announces it', () => {
+    const run = newBoardRun(1);
+    run.state.turn = 1;
+    run.state.round = MAX_ROUNDS;
+    for (const p of run.state.pieces) p.hp = 5;
+    const m = legalMoves(run.state).find((l) => l.targetId === -1) as Move;
+    const piece = run.state.pieces.find((p) => p.id === m.pieceId) as Piece;
+    const r = boardInput({ run, cursor: aimed(run, piece, m) }, confirmAction);
+    expect(run.state).toMatchObject({ endedBy: 'cap', winner: -1 });
+    expect(r.boardLine).toContain('Draw');
   });
 });
