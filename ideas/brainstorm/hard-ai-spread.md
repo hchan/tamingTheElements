@@ -146,3 +146,7 @@ Measured ([hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)): dark
 ## Progress 2026-12-10 (hard-ai-damage-split-by-range)
 
 [hard-ai-damage-split-by-range](../done/hard-ai-damage-split-by-range.md): L5 vs L3, 8 seeds, full roster (estimates). The damagePerCast drop (mean -3.63 over 39 damage slots) is hit rate (-3.93); damage per hit is flat (+0.30) and cast distance rises only about 25 units. Weak ranged kits go from about 0.5 to about 0.2 hits per cast. Likely target-side dodging when both fighters are Hard (hypothesis). Next step: add an asymmetric level option to `tools/sim/ability-usage.ts` (per-team AI level) and run Hard shooter vs L3 target and the reverse; if the drop follows the target level, try a dark flag that stops Hard from dashing when a projectile is not yet in flight, else none. Parent stays open.
+
+## Progress 2026-12-10 (hard-ai-asymmetric-level-measure)
+
+[hard-ai-asymmetric-level-measure](../done/hard-ai-asymmetric-level-measure.md): `ability-usage.ts` now has `--level-a/--level-b/--track`. 8 seeds, full roster, shooter hit/cast over 39 damage slots (estimates): L3 v L3 0.935, Hard v Hard 0.714, Hard shooter v L3 target 0.938, L3 shooter v Hard target 0.707. The drop follows the TARGET's level, not the shooter's: Hard shoots as well as L3, Hard targets dodge more. Next step: the dark-flag test that stops Hard from dashing when a projectile is not yet in flight (see [hard-ai-no-sidestep-dark](hard-ai-no-sidestep-dark.md)), judged by the Hard-target hit rate. Parent stays open.

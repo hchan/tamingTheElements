@@ -1,5 +1,5 @@
 // Ability usage metrics (headless, docs/TESTING.md "Ability usage metrics"): per hero and slot, how often is each ability cast?
-//   tsx tools/sim/ability-usage.ts [--ruleset arcade|classic] [--seeds 4] [--seed 1] [--ai-level 3] [--roster legacy|released|full] [--out out/ability-usage.json] [--compare other.json]
+//   tsx tools/sim/ability-usage.ts [--ruleset arcade|classic] [--seeds 4] [--seed 1] [--ai-level 3] [--level-a N --level-b N [--track a|b]] [--roster legacy|released|full] [--out out/ability-usage.json] [--compare other.json]
 // Plays every 1v1 pairing with the scripted AI. A cast is a rise of the slot's cooldown deadline (`SimState.abil`), which
 // covers buffs, heals and Dash-like slots that raise no projectile or hit event. Uptime is the share of ticks the slot's
 // active count is above zero (a projectile or melee box in flight) or, for a buff, its status is on the hero. Hits and damage come from Arcade `hitConfirmed` events
@@ -170,9 +170,17 @@ export function countMoveEvent(e: SimEvent, raceOf: (id: number) => MoveUsage | 
   else if (k === SimEventKind.guarded) { const m = raceOf(e['target'] ?? -1); if (m) m.guards++; }
 }
 
+/** AI level of the pairing's race `a` and race `b` when the sides (p1 = side a, p2 = side b) have their own levels; race `a` plays p1 when `aFirst`. */
+export function raceLevels(aFirst: boolean, levelSideA: number, levelSideB: number): { a: number; b: number } {
+  return aFirst ? { a: levelSideA, b: levelSideB } : { a: levelSideB, b: levelSideA };
+}
+
+/** Per-side AI levels (side a = p1, side b = p2). `track` limits the rows to the fighters of one side (default: both sides). */
+export interface SideOptions { readonly levelB?: number; readonly track?: 'a' | 'b' }
+
 const CHARACTER_IDS: readonly string[] = CHARACTERS.map((c) => c.id);
 
-export function measure(ruleset: UsageRuleset, seeds: number, seed: number, aiLevel: number, races: readonly string[] = RACES, moves?: Map<string, MoveUsage>): Map<string, SlotUsage[]> {
+export function measure(ruleset: UsageRuleset, seeds: number, seed: number, aiLevel: number, races: readonly string[] = RACES, moves?: Map<string, MoveUsage>, sides: SideOptions = {}): Map<string, SlotUsage[]> {
   const arcade = ruleset === 'arcade';
   const out = emptyUsage(races, arcade);
   const maxTicks = arcade ? ARCADE_MAX_TICKS : DEFAULT_MAX_TICKS;
@@ -188,15 +196,18 @@ export function measure(ruleset: UsageRuleset, seeds: number, seed: number, aiLe
           chapter: 1, difficulty: 1, p1: aFirst ? rosterA : rosterB, p2: aFirst ? rosterB : rosterA,
         });
         const s = world.state;
-        const agentA = makeTeamAgent('scripted', [a], b, aFirst ? 0 : 1, aiLevel);
-        const agentB = makeTeamAgent('scripted', [b], a, aFirst ? 1 : 0, aiLevel);
+        const lv = raceLevels(aFirst, aiLevel, sides.levelB ?? aiLevel);
+        const agentA = makeTeamAgent('scripted', [a], b, aFirst ? 0 : 1, lv.a);
+        const agentB = makeTeamAgent('scripted', [b], a, aFirst ? 1 : 0, lv.b);
         const agents: [typeof agentA, typeof agentA] = aFirst ? [agentA, agentB] : [agentB, agentA];
         const fighters: { id: number; rows: SlotUsage[]; last: number[] }[] = [];
         for (let id = 0; id < MAX_ENTITIES; id++) {
           // Kind 0 is the character kind, so free slots read as characters too: require the alive flag.
           if (s.kind[id] !== EntityKind.character || ((s.flags[id] ?? 0) & EntityFlag.alive) === 0) continue;
-          const rows = out.get(CHARACTER_IDS[s.defId[id] ?? 0] ?? '');
+          const race = CHARACTER_IDS[s.defId[id] ?? 0] ?? '';
+          const rows = out.get(race);
           if (rows === undefined) continue;
+          if (sides.track !== undefined && (race === a) !== (aFirst === (sides.track === 'a'))) continue;
           rows.forEach((r) => r.matches++);
           const mv = moves?.get(CHARACTER_IDS[s.defId[id] ?? 0] ?? '');
           if (mv) mv.matches++;
@@ -296,22 +307,30 @@ export function parseSeeds(raw: string | undefined): number {
   return n;
 }
 
-export interface UsageArgs { seed: number; aiLevel: number; ruleset: UsageRuleset }
+export interface UsageArgs { seed: number; aiLevel: number; ruleset: UsageRuleset; levelB?: number; track?: 'a' | 'b' }
 
 /** Validate `--seed` (digits), `--ai-level` (1..5) and `--ruleset` (arcade|classic); throws a message naming the flag. */
-export function parseUsageArgs(values: { seed?: string; 'ai-level'?: string; ruleset?: string }): UsageArgs {
+export function parseUsageArgs(values: { seed?: string; 'ai-level'?: string; ruleset?: string; 'level-a'?: string; 'level-b'?: string; track?: string }): UsageArgs {
   const seedRaw = values.seed ?? '1';
   if (!/^\d+$/.test(seedRaw.trim()) || !Number.isSafeInteger(Number(seedRaw))) throw new Error(`--seed must be a non-negative safe integer, got "${seedRaw}"`);
-  const levelRaw = values['ai-level'] ?? '3';
+  const levelRaw = values['level-a'] ?? values['ai-level'] ?? '3';
   const aiLevel = Number(levelRaw);
-  if (!/^\d+$/.test(levelRaw) || aiLevel < 1 || aiLevel > 5) throw new Error(`--ai-level must be an integer from 1 to 5, got "${levelRaw}"`);
+  const flag = values['level-a'] !== undefined ? '--level-a' : '--ai-level';
+  if (!/^\d+$/.test(levelRaw) || aiLevel < 1 || aiLevel > 5) throw new Error(`${flag} must be an integer from 1 to 5, got "${levelRaw}"`);
+  let levelB: number | undefined;
+  if (values['level-b'] !== undefined) {
+    levelB = Number(values['level-b']);
+    if (!/^\d+$/.test(values['level-b']) || levelB < 1 || levelB > 5) throw new Error(`--level-b must be an integer from 1 to 5, got "${values['level-b']}"`);
+  }
+  const track = values.track;
+  if (track !== undefined && track !== 'a' && track !== 'b') throw new Error(`--track must be a or b, got "${track}"`);
   const ruleset = values.ruleset ?? 'arcade';
   if (ruleset !== 'arcade' && ruleset !== 'classic') throw new Error(`--ruleset must be arcade or classic, got "${ruleset}"`);
-  return { seed: Number(seedRaw), aiLevel, ruleset };
+  return { seed: Number(seedRaw), aiLevel, ruleset, ...(levelB !== undefined ? { levelB } : {}), ...(track !== undefined ? { track } : {}) };
 }
 
 function main(): void {
-  const { values } = parseArgs({ options: { ruleset: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' }, compare: { type: 'string' } } });
+  const { values } = parseArgs({ options: { ruleset: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, 'level-a': { type: 'string' }, 'level-b': { type: 'string' }, track: { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' }, compare: { type: 'string' } } });
   let seeds: number;
   let args: UsageArgs;
   try {
@@ -324,7 +343,7 @@ function main(): void {
   const { ruleset } = args;
   const races = values.roster === 'full' ? FULL_RACES : values.roster === 'released' ? RELEASED_RACES : RACES;
   const moves = emptyMoves(races);
-  const res = measure(ruleset, seeds, args.seed, args.aiLevel, races, moves);
+  const res = measure(ruleset, seeds, args.seed, args.aiLevel, races, moves, { ...(args.levelB !== undefined ? { levelB: args.levelB } : {}), ...(args.track !== undefined ? { track: args.track } : {}) });
   const { rows, dead, overused } = report(res);
   console.log(`Ability usage (${ruleset}, ${String(seeds)} seeds x 66 pairings, scripted AI). casts/min = rises of the cooldown deadline per fighter-minute.`);
   console.log('race            slot ability            kind    casts  /min  uptime  hits  hit/cast  dmg    dmg/cast share  verdict');
