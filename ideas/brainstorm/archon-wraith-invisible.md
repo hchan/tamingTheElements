@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+priority: medium
 ---
 
 # Invisible or half-seen hero

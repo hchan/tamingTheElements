@@ -27,7 +27,12 @@ export function main(files: readonly string[]): number {
   }
   let failed = 0;
   for (const f of files) {
-    const r = verifyReplayText(readFileSync(f, 'utf8'));
+    let r: Verification;
+    try {
+      r = verifyReplayText(readFileSync(f, 'utf8'));
+    } catch (e) {
+      r = { ok: false, message: `ERROR ${e instanceof Error ? e.message : String(e)}` };
+    }
     console.log(`${r.ok ? 'PASS' : 'FAIL'} ${f}: ${r.message}`);
     if (!r.ok) failed++;
   }

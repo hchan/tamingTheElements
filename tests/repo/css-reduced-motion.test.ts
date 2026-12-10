@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  *  - the `file :: selector` pair is allowlisted below with a reason.
  * The in-game Settings switch is covered globally by `html[data-reduce-motion='true'] *` in main/01-base.css (pinned below).
  */
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 
 const ALLOWLIST: Record<string, string> = {
   // 'path :: selector' -> reason

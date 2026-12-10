@@ -5,8 +5,9 @@ import { caseARerunAllowed, caseAMarkerPath, caseAUsedTonight, readPcStatus, wri
 import type { FixDeps } from '../../tools/ci/nightly-fix-types';
 import { pushCleanNight, pushStatusPath } from '../../tools/ci/nightly-push';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 const OTHER = 'd'.repeat(40);
 
 describe('caseARerunAllowed (pure)', () => {

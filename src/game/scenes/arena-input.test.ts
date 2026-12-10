@@ -25,7 +25,10 @@ vi.mock('../a11y/announcer', () => ({
   createLiveRegion: () => ({ speak: () => undefined, destroy: () => { order.push('live'); } }),
   Announcer: class { say(): void { /* none */ } },
 }));
-vi.mock('../platform/input/bindings', () => ({ getBindings: () => ({}) }));
+vi.mock('../platform/input/bindings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../platform/input/bindings')>();
+  return { ...actual, getBindings: () => actual.DEFAULT_BINDINGS };
+});
 vi.mock('../hud/action-bar', () => ({ labelsFromBindings: () => ({}), shortLabels: () => ({}) }));
 vi.mock('../hud/bar-groups', () => ({ groupSlots: undefined, wantsGroupedBar: () => false }));
 vi.mock('../hud/screen-box', () => ({ screenBox: () => ({}) }));

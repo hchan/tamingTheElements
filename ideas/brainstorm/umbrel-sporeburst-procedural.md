@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-26
+priority: medium
 ---
 
 # Umbrel sporeBurst: procedural Phaser particle burst (rule 13 ladder, step 3)

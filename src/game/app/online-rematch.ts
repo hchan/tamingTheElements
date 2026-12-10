@@ -1,5 +1,5 @@
 /**
- * Online "Play again with the same opponent" (ideas/in-progress/online-quick-rematch.md): the pure client-side state machine plus
+ * Online "Play again with the same opponent" (ideas/done/online-quick-rematch.md): the pure client-side state machine plus
  * `RematchWire`, which binds it to relay frames 0x28/0x29 (docs/ONLINE-PROTOCOL.md 4c). No DOM, no clock of its own (the caller
  * passes `nowMs`). Words: "Play again" only.
  */

@@ -1,6 +1,7 @@
 ---
 status: done
 added: 2026-11-27
+priority: medium
 ---
 
 # Stun: a visible mash-out (from QA r109 #2)
