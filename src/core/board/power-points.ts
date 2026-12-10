@@ -77,3 +77,22 @@ export function heldPoints(points: readonly PowerPoint[], pieces: readonly Piece
 export function holdsAllPoints(points: readonly PowerPoint[], pieces: readonly Piece[], side: Side): boolean {
   return points.length === POWER_POINT_COUNT && heldPoints(points, pieces, side).length === POWER_POINT_COUNT;
 }
+
+/**
+ * Start-of-turn perks for a side (docs/design/archon-board.md "at the start of your turn"). Each held water or earth point heals the
+ * living piece on it by HEAL_PERCENT of its max health (integer floor, capped at max, mutates `hp`); each held fire or air point adds
+ * +1 reach. Returns the total reach bonus. Pure and integer-only: same input, same result. The board itself is untouched.
+ */
+export function applyTurnStartPerks(points: readonly PowerPoint[], pieces: readonly Piece[], side: Side): number {
+  let reach = 0;
+  for (const p of heldPoints(points, pieces, side)) {
+    const perk = perkOf(p.element);
+    if (perk.kind === 'reach') {
+      reach += perk.bonus;
+      continue;
+    }
+    const pc = pieces.find((q) => q.side === side && q.hp > 0 && q.x === p.x && q.y === p.y);
+    if (pc) pc.hp = Math.min(pc.hero.maxHealth, pc.hp + Math.floor((pc.hero.maxHealth * perk.percent) / 100));
+  }
+  return reach;
+}
