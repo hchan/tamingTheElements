@@ -23,6 +23,9 @@ import { hasEnded } from './systems/end';
 import { step } from './step';
 import { SwapBlock, swapAllowed } from './systems/swap';
 import { isFrozen, now } from './clock';
+import { aabbOverlap } from '../math/aabb';
+import { chargeTick, dashTick } from './systems/arcade/stun';
+import { controlledId } from './systems/movement';
 import {
   KO_ENTRANCE_INVULN_TICKS,
   METER_MAX,
@@ -71,6 +74,28 @@ describe('sim properties: invariants', () => {
           ended += ev.filter((e) => e.kind === 30).length;
         }
         expect(ended).toBe(hasEnded(world.state) ? 1 : 0);
+      }),
+      FC,
+    );
+  });
+
+  it('Arcade fighters never stay overlapped for long (push-apart, dash and charge excluded)', () => {
+    const LIMIT = 120;
+    fc.assert(
+      fc.property(setupArb, (setup) => {
+        const world = createMatch({ ...setup, flags: { ...setup.flags, rulesetArcade: true } });
+        const bots: readonly [Agent, Agent] = [new RandomBot('r0'), new RandomBot('r1')];
+        let run = 0;
+        for (let t = 0; t < MAX_TICKS; t++) {
+          step(world, collectCommands(world, bots));
+          const s = world.state;
+          const a = controlledId(world, 0);
+          const b = controlledId(world, 1);
+          const box = (id: number) => ({ x: s.x[id] ?? 0, y: s.y[id] ?? 0, w: s.w[id] ?? 0, h: s.h[id] ?? 0 });
+          const busy = a < 0 || b < 0 || [a, b].some((id) => dashTick(s, id) > 0 || chargeTick(s, id) > 0);
+          run = !busy && aabbOverlap(box(a), box(b)) ? run + 1 : 0;
+          expect(run).toBeLessThan(LIMIT);
+        }
       }),
       FC,
     );

@@ -1,7 +1,7 @@
 import v0Fixture from '@fixtures/legacy/saves/v0-ch3.json';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BACKUP_KEY, SAVE_KEY, createMemoryStorage } from './save-store';
-import { browserStorage, createLocalSaveStore } from './local-save-store';
+import { browserStorage, createLocalSaveStore, readStoredJson, safeLocalStorage } from './local-save-store';
 
 const v0 = JSON.stringify(v0Fixture);
 
@@ -24,6 +24,18 @@ describe('local save store', () => {
     mem.setItem(BACKUP_KEY, 'first');
     await s.load();
     expect(mem.getItem(BACKUP_KEY)).toBe('first');
+  });
+
+  it('clear resolves and swallows a throwing removeItem', async () => {
+    const throwing = {
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => {
+        throw new DOMException('denied', 'SecurityError');
+      },
+    };
+    const s = createLocalSaveStore(throwing, () => 1);
+    await expect(s.clear()).resolves.toBeUndefined();
   });
 
   it('save stamps savedAt; clear removes', async () => {
@@ -100,5 +112,60 @@ describe('browserStorage', () => {
       configurable: true,
     });
     expect(browserStorage()).toBeUndefined();
+  });
+});
+
+describe('safeLocalStorage', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  afterEach(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else delete (globalThis as Record<string, unknown>).localStorage;
+  });
+
+  it('returns localStorage when readable', () => {
+    Object.defineProperty(globalThis, 'localStorage', { value: createMemoryStorage(), configurable: true, writable: true });
+    expect(safeLocalStorage()).toBe(globalThis.localStorage);
+  });
+
+  it('is undefined when the getter throws', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      get: () => {
+        throw new Error('SecurityError');
+      },
+      configurable: true,
+    });
+    expect(safeLocalStorage()).toBeUndefined();
+  });
+});
+
+describe('readStoredJson', () => {
+  const store = (get: (k: string) => string | null): Pick<Storage, 'getItem'> => ({ getItem: get });
+
+  it('is undefined without a store', () => {
+    expect(readStoredJson(undefined, 'k')).toBeUndefined();
+  });
+  it('is undefined when the key is missing', () => {
+    expect(readStoredJson(store(() => null), 'k')).toBeUndefined();
+  });
+  it('is undefined when getItem throws', () => {
+    const throwing = store(() => {
+      throw new Error('blocked');
+    });
+    expect(readStoredJson(throwing, 'k')).toBeUndefined();
+  });
+  it('is undefined for corrupt JSON', () => {
+    expect(readStoredJson(store(() => '{nope'), 'k')).toBeUndefined();
+  });
+  it('keeps a stored null as null', () => {
+    expect(readStoredJson(store(() => 'null'), 'k')).toBeNull();
+  });
+  it('returns the parsed value and reads the given key', () => {
+    const keys: string[] = [];
+    const s = store((k) => {
+      keys.push(k);
+      return '{"a":1}';
+    });
+    expect(readStoredJson(s, 'key1')).toEqual({ a: 1 });
+    expect(keys).toEqual(['key1']);
   });
 });

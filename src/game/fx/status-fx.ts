@@ -6,6 +6,8 @@
  *
  * Not statuses in the sim: Fire Heal (an action-bar pop); the root has its own rope view.
  */
+import { clamp01 } from '../views/pose-math';
+import { TAU } from './tau';
 
 export interface StatusLook {
   readonly label: string;
@@ -20,7 +22,7 @@ export interface StatusLook {
 
 const hex = (n: number, r = 1): number[] => {
   const o: number[] = [];
-  for (let i = 0; i < n; i++) o.push(Math.cos((i / n) * Math.PI * 2 - Math.PI / 2) * r, Math.sin((i / n) * Math.PI * 2 - Math.PI / 2) * r);
+  for (let i = 0; i < n; i++) o.push(Math.cos((i / n) * TAU - Math.PI / 2) * r, Math.sin((i / n) * TAU - Math.PI / 2) * r);
   return o;
 };
 
@@ -87,10 +89,10 @@ export class CueLimiter {
 }
 
 export const BURST_TICKS = 16;
-export const EXPIRE_TICKS = 20;
+const EXPIRE_TICKS = 20;
 /** The last stretch of a status blinks (1 s at 50 Hz). */
-export const LOW_TICKS = 50;
-export const REDUCED_BURST_TICKS = 10;
+const LOW_TICKS = 50;
+const REDUCED_BURST_TICKS = 10;
 
 export interface Burst {
   /** 0..1 ring expansion. */
@@ -116,7 +118,7 @@ export function expireLook(age: number, reduced: boolean): { alpha: number; rise
 
 /** Loop alpha for an aura: ramps in over 10 ticks, blinks in the last second (steady dimmer pulse under reduced motion). */
 export function loopAlpha(age: number, remaining: number, reduced: boolean): number {
-  let a = Math.min(1, Math.max(0, age / 10));
+  let a = clamp01(age / 10);
   if (remaining < LOW_TICKS) a *= reduced ? 0.55 : 0.55 + 0.45 * (Math.sin(remaining * 0.5) * 0.5 + 0.5);
   return Math.max(0, a);
 }
@@ -125,7 +127,7 @@ export function loopAlpha(age: number, remaining: number, reduced: boolean): num
 export function ringFraction(now: number, start: number, expire: number): number {
   const span = expire - start;
   if (span <= 0) return 0;
-  return Math.min(1, Math.max(0, (expire - now) / span));
+  return clamp01((expire - now) / span);
 }
 
 /** HUD chip scale: a short pop on apply (1.25 -> 1), none under reduced motion. */

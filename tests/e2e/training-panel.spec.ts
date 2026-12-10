@@ -16,7 +16,7 @@ test('Help links to Training, which shows the panel and live keys', async ({ pag
   await waitForRoute(page, '#training');
   // Six option rows (trainingPanelRows) plus Record dummy (clip rows d601ceb72, ghost row 360613d73): assert ids and labels so a change fails with a clear diff.
   const buttons = page.locator('#trainingPanel button');
-  await expect(buttons).toHaveCount(7);
+  await expect(buttons).toHaveCount(8);
   const actual: string[] = [];
   for (const b of await buttons.all()) actual.push(`${(await b.getAttribute('data-row')) ?? ''}|${(await b.textContent()) ?? ''}`);
   expect(actual).toEqual([

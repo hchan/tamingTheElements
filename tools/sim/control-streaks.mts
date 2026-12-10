@@ -18,10 +18,11 @@ const { step } = await import(R + 'src/core/sim/step.ts');
 const { SimEventKind: K } = await import(R + 'src/core/sim/events.ts');
 const { ARCADE_E, ArcadeE } = await import(R + 'src/core/sim/state.ts');
 const { now } = await import(R + 'src/core/sim/clock.ts');
-const flag = (n: string) => process.argv.slice(2).find((x) => x.startsWith('--' + n))?.split('=')[1];
-const pos = process.argv.slice(2).filter((x) => !x.startsWith('--'));
-const seeds = Number(pos[0] ?? 4), minT = Number(pos[1] ?? 180), topN = Number(pos[2] ?? 6);
-const level = Number(flag('level') ?? 3), naive = process.argv.includes('--naive'), wallPx = Number(flag('wallpx') ?? 40);
+const { parseControlStreaksArgs, CONTROL_STREAKS_USAGE } = await import(R + 'tools/sim/control-streaks-args.ts');
+let parsed;
+try { parsed = parseControlStreaksArgs(process.argv.slice(2)); } catch (e) { console.error((e as Error).message); process.exit(2); }
+const { seeds, minT, topN, level, naive, wallPx } = parsed;
+void CONTROL_STREAKS_USAGE;
 const { Cmd } = await import(R + 'src/core/sim/commands.ts');
 const { ARCADE_ARENA_WIDTH } = await import(R + 'src/core/data/arcade.ts');
 const naiveBot = (): any => ({ id: 'naive', save: () => null, load: () => undefined, observe: (v: any) => {

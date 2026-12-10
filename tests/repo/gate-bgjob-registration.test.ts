@@ -2,8 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync }
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { registerBgjob } from '../../tools/ci/e2e-bgjob';
-
-const root = join(__dirname, '..', '..');
+import { repoRoot as root } from './helpers/repo-root';
 
 describe('gate runs count as background jobs for the stop hook', () => {
   it('registerBgjob with kind "gate" writes a gate-named file and removes it on unregister', () => {

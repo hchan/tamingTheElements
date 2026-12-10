@@ -1,3 +1,4 @@
+import { GEMS_REGISTRY_KEY } from '../hud/gem-buff-chip';
 import { mountShakeScroll } from '../fx/camera-shake';
 import { mountGpuLayerProbe } from './gpu-layer-probe';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
@@ -33,6 +34,7 @@ import { FixedStepDriver, battleSpeed, pauseOnHidden } from '../loop/fixed-step-
 import { counted } from '../platform/test-hook';
 import { getUiFlags } from '../platform/flags';
 import { CcDrTracker } from '../hud/cc-dr-tracker';
+import { BenchSupportFeed } from '../hud/bench-support-feed';
 import { ArcadeHudModel } from '../hud/arcade-hud'; import { foeChips } from '../hud/foe-tray';
 import { getPrefs } from '../platform/a11y/prefs';
 import { fitScene } from '../boot/viewport';
@@ -58,13 +60,13 @@ import { createArenaProbe } from './arena-probe';
 import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
 import type { StageMusic } from '../audio/stage-music-hook';
-import { cameraArenaView, createSceneAudio, limitTextureBatch, mountBlockedPause, mountStage, mountStageMusic } from './arena-setup';
+import { cameraArenaView, createSceneAudio, limitTextureBatch, mountStage, mountStageMusic } from './arena-setup';
 import { announceEarlyTag, pollLowHealth } from './arena-feeds';
 import { LIVE_TICK, TickPipeline } from './arena-tick-pipeline';
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
-import { playSceneWipe, playStageFadeIn, playStageFadeOut, STAGE_FADE_MS, wipeReduced } from './scene-wipe';
+import { playSceneWipe, playStageFadeIn, playStageFadeOut, STAGE_FADE_MS } from './scene-wipe';
 
 export const ARENA_SCENE = 'Arena';
 
@@ -98,10 +100,13 @@ export class Arena extends Phaser.Scene {
   private poses: ((events: readonly SimEvent[]) => void) | undefined;
   /** Arcade: DR levels folded from the cc events, read by the HUD's status chips. */
   private ccDr: CcDrTracker | undefined;
+  /** Arcade: bench support events from the sim, read by the Hud's bench chips. */
+  private benchFeed: BenchSupportFeed | undefined;
   private ccFeed: ((events: readonly SimEvent[]) => void) | undefined;
   /** Throw/pull motion smoother (lazy chunk; undefined until it loads). Fed each sim step, read each frame. */
   private motion: MotionSmoother | undefined;
   private cleanseFx: ((events: readonly SimEvent[]) => void) | undefined;
+  private gemFx: ((events: readonly SimEvent[]) => void) | undefined;
   private agents: readonly [Agent | undefined, Agent | undefined] = [new RandomBot('p1'), new RandomBot('p2')];
   private actionBar: ActionBarView | undefined;
   /** Local two-player: Player 2's small mirrored readout (view only). */
@@ -145,7 +150,7 @@ export class Arena extends Phaser.Scene {
 
   /** One reduced-motion decision (the resolved pref: Settings choice, else the OS) for every scene wipe and stage fade. */
   private wipeIsReduced(): boolean {
-    return wipeReduced(getPrefs().reduceMotion);
+    return getPrefs().reduceMotion;
   }
 
   create(): void {
@@ -177,7 +182,7 @@ export class Arena extends Phaser.Scene {
     this.driver = new FixedStepDriver({ tick: () => {
       this.advance([undefined, undefined]);
       if (this.session && !this.pacing) this.catchUp.repay(this.lastStepped, () => { this.advance([undefined, undefined]); return this.lastStepped; });
-    }, now: () => performance.now(), speed: battleSpeed(net !== undefined, playback !== undefined), ...driverLimits(net !== undefined && !playback) });
+    }, now: () => performance.now(), speed: battleSpeed({ online: net !== undefined, replay: playback !== undefined }), ...driverLimits(net !== undefined && !playback) });
     const driver = this.driver;
     const arcadeMatch = this.view.arcade() !== undefined;
     this.draw.arcadeMatch = arcadeMatch;
@@ -199,15 +204,15 @@ export class Arena extends Phaser.Scene {
     this.arcadeBg = stage.arcadeBg;
     this.ambient = stage.ambient;
 
-    mountBlockedPause(this, driver, this.cleanups);
-
     if (playback && cursor) {
       this.playbackCtl = new ArenaPlayback(cursor, driver, playback, this.pipeline);
       this.playbackCtl.attach();
     }
     this.installProbe(world, driver);
     this.ccDr = hud ? new CcDrTracker() : undefined;
-    const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), arenaView: () => cameraArenaView(this) } : {}) };
+    this.benchFeed = hud ? new BenchSupportFeed() : undefined;
+    const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), ...(this.benchFeed ? { benchSupport: this.benchFeed } : {}), arenaView: () => cameraArenaView(this) } : {}) };
+    if (hud) this.registry.set(GEMS_REGISTRY_KEY, () => this.world?.state.gems);
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
       scene: this, view, hud, pool, projPool, seed: setup.seed,
@@ -222,6 +227,8 @@ export class Arena extends Phaser.Scene {
       setPoses: (f) => { this.poses = f; },
       setCcFeed: (f) => { this.ccFeed = f; },
       setCleanseFx: (f) => { this.cleanseFx = f; },
+      setGemFx: (f) => { this.gemFx = f; },
+      gems: () => this.world?.state.gems,
       setMotion: (m) => { this.motion = m; },
     });
     mountShakeScroll(this);
@@ -321,7 +328,8 @@ export class Arena extends Phaser.Scene {
   private readonly pipeline = new TickPipeline({
     view: () => this.view, world: () => this.world, fx: () => this.fx, cleanseFx: () => this.cleanseFx, swapNotice: () => this.swapNotice,
     audio: () => this.audio, announcer: () => this.announcer, rounds: () => this.rounds, terrain: () => this.terrain, poses: () => this.poses,
-    ccFeed: () => this.ccFeed, ccDr: () => this.ccDr, motion: () => this.motion,
+    ccFeed: () => this.ccFeed, gemFx: () => this.gemFx, ccDr: () => this.ccDr, motion: () => this.motion, benchSupport: () => this.benchFeed,
+    side: () => this.localSide(),
   });
   /** Per-frame sampling and draw callbacks (arena-draw.ts). */
   private readonly draw = new ArenaDraw({
@@ -352,7 +360,8 @@ export class Arena extends Phaser.Scene {
       const side = this.localSide();
       announceEarlyTag(this.announcer, this.view, final[side], side);
       const tester = this.launch?.tester?.session;
-      if (tester) applyTickCheats(world, tester.tickCheats());
+      const cheats = tester ? tester.tickCheats() : this.launch?.tickCheats?.();
+      if (cheats) applyTickCheats(world, cheats);
       events = step(world, final);
     }
     this.pipeline.consume(events, LIVE_TICK);
@@ -394,7 +403,7 @@ export class Arena extends Phaser.Scene {
     if (!driver || !view || !pool || !projPool) return;
     this.keyboard?.pollPad();
     this.announcer?.flush();
-    if (++this.frames % LOW_HEALTH_POLL_FRAMES === 0) this.lowLife = pollLowHealth(this, this.announcer, view, this.lowHealth, this.lowLife);
+    if (++this.frames % LOW_HEALTH_POLL_FRAMES === 0) this.lowLife = pollLowHealth(this, this.announcer, view, this.lowHealth, this.lowLife, this.localSide());
     // Phaser's rAF timestamp for this frame (loop.now, the performance.now clock; `update`'s own argument is game time, not that)
     // rather than a second wall-clock read per frame; the driver then snaps its jitter to the display period.
     const raf = this.game.loop.now;
@@ -460,7 +469,10 @@ export class Arena extends Phaser.Scene {
     this.terrain = undefined;
     this.poses = undefined;
     this.ccFeed = undefined;
+    this.gemFx = undefined;
+    this.registry.remove(GEMS_REGISTRY_KEY);
     this.ccDr = undefined;
+    this.benchFeed = undefined;
     this.playbackCtl = undefined;
     this.driver = undefined;
     this.keyboard = undefined;

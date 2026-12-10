@@ -107,6 +107,20 @@ describe('garrison screen in the DOM', () => {
     expect(row(h, 'h0').getAttribute('aria-pressed')).toBe('false');
   });
 
+  it.each(['Enter', ' '])('held %j (auto-repeat) does not flip the selection', (key) => {
+    const h = mount(save(1, 2));
+    row(h, 'h0').focus();
+    row(h, 'h0').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    expect(row(h, 'h0').getAttribute('aria-pressed')).toBe('true');
+    for (let i = 0; i < 3; i++) {
+      const rep = new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true });
+      row(h, 'h0').dispatchEvent(rep);
+      expect(rep.defaultPrevented).toBe(true);
+    }
+    expect(row(h, 'h0').getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement?.id).toBe('h0');
+  });
+
   it('Enter Battleground with nothing selected alerts and does not start a match', () => {
     const h = mount(save(1, 2));
     btn(h, 'enterBattlegroundContainer')?.click();
@@ -140,7 +154,7 @@ describe('garrison screen in the DOM', () => {
     row(h, 'h0').click();
     btn(h, 'enterBattlegroundContainer')?.click();
     expect(h.alert).toHaveBeenCalledWith(
-      'You must select 3 heroes.  Only 1 has been selected so far',
+      'You must select 3 heroes. Only 1 hero selected so far.',
     );
     btn(h, 'enterPracticeContainer')?.click();
     expect(h.onMatch.mock.calls[0]?.[0].mode).toBe('practice');

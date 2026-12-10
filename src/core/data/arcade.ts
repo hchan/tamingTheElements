@@ -129,6 +129,8 @@ export const RUN_AWAY_SPEED_PM = 1000;
 export const RUN_TOWARDS_SPEED_PM = 1000;
 export const RUN_CONTACT_GAP_PX = 8;
 export const RUN_EDGE_PX = 8;
+/** A Run Away (not Run Towards) is invulnerable for its first RUN_INVULN_TICKS ticks (SF back-dash style; SIM_VERSION 125). */
+export const RUN_INVULN_TICKS = 6;
 export const RunEnd = { expired: 0, broken: 1, interrupted: 2, tagged: 3 } as const;
 
 export const RecoveredReason = { stunEnded: 0, juggleCap: 1, stunCap: 2 } as const;
@@ -188,6 +190,15 @@ export const METER_CLASH = 50;
  */
 export const CLASH_LOSER_DIV = 2;
 export const CLASH_FLOOR_DIV = 4;
+
+/**
+ * Lavax clash-immune shot (ideas/brainstorm/lavax-clash-immune-shot.md; DARK: nothing uses it while this is false).
+ * Flag on: a projectile owned by LAVAX_CLASH_OWNER never loses a clash against another race's projectile (it wins as if
+ * advantaged, with `clashHp`); two Lavax projectiles cannot meet (same team) and a Lavax mirror falls back to the
+ * elements. Softens the 0 of 51 shots Lavax wins against water.
+ */
+export const LAVAX_CLASH_IMMUNE_ENABLED = false;
+export const LAVAX_CLASH_OWNER = 'lavax';
 
 /**
  * Super (FUN-DESIGN 2.5, WP 8): costs SUPER_COST meter and `canAct`; freezes the game SUPER_FREEZE_TICKS (the
@@ -364,11 +375,11 @@ export function arcadePlayfield(): Aabb {
 /** Arcade start row: fighters vertically centred in the playfield. */
 export const ARCADE_START_Y = PLAYFIELD_INSET_TOP + (PLAYFIELD.h - CHARACTER_HEIGHT) / 2;
 /**
- * Arcade start columns (WP 38d): the Classic spots (160 px inside a 1280 span) on the 1280 span centred in the wider
- * arena, so a round starts as it looked on the 1280 arena (P1 x 480, P2 x 1360). Wider spawns are a later tuning WP.
+ * Arcade start columns (WP 38d; closer in SIM_VERSION 149): 320 px inside a 1280 span centred in the wider arena
+ * (P1 x 640, P2 x 1200, 480 px between the hero boxes; it was 160 inset, 880 apart, too far for a first exchange).
  */
 export const ARCADE_SPAWN_SPAN_X = (ARCADE_ARENA_WIDTH - ARENA_WIDTH) / 2;
-export const ARCADE_SPAWN_INSET = 160;
+export const ARCADE_SPAWN_INSET = 320;
 export const ARCADE_P1_START_X = ARCADE_SPAWN_SPAN_X + ARCADE_SPAWN_INSET;
 export const ARCADE_P2_START_X = ARCADE_SPAWN_SPAN_X + ARENA_WIDTH - ARCADE_SPAWN_INSET - CHARACTER_WIDTH;
 
@@ -383,6 +394,11 @@ export const WALK_BRAKE_PM = 334;
 export const WALK_TURN_PM = 700;
 /** Backward walk (SIM_VERSION 67, Arcade only): the x walk target while the held x points away from the foe, per mille of forward. */
 export const BACKWARD_WALK_PM = 500;
+/**
+ * Hero push-apart (SIM_VERSION 126, FUN-DESIGN 2.3b, Arcade only): overlapping fighters each slide this many px per game
+ * tick (at most ceil(overlap / 2)) away from each other in the movement slot, so two heroes never stay stacked on one spot.
+ */
+export const PUSH_APART_PX = 2;
 /**
  * Dash shape (SIM_VERSION 66): per dash tick (1-based, DASH_TICKS entries) the share of the DASH_SPEED_MULT step, per
  * mille. A burst that settles instead of a flat 3x speed: the six invulnerable ticks carry the speed, the end brakes.
@@ -417,10 +433,22 @@ export const SILENCE_TICKS = 60;
 export const CC_DR_RESET_TICKS = 200;
 
 /** CC kinds (`ccStarted.kind`); 0 = none. */
-export const CcKind = { none: 0, daze: 1, iced: 2, downed: 3, silenced: 4 } as const;
+/** `rooted` (5) is the dark slice: no hero applies it yet; it reuses the Snag root (`rootUntil`) and writes no status. */
+export const CcKind = { none: 0, daze: 1, iced: 2, downed: 3, silenced: 4, rooted: 5, blinded: 6, frozen: 7, gusted: 8 } as const;
 export type CcKindValue = (typeof CcKind)[keyof typeof CcKind];
 /** Diminishing-returns buckets, 2 bits each in the ward's magnitude. */
-export const CcBucket = { disorient: 0, incapacitate: 1, stun: 2, silence: 3 } as const;
+export const CcBucket = { disorient: 0, incapacitate: 1, stun: 2, silence: 3, root: 4, blind: 5, freeze: 6, gust: 7 } as const;
+/** Length of a CC root in game ticks (halved at DR level 1). */
+export const CC_ROOT_TICKS = 40;
+/** Length of a CC blind in game ticks (halved at DR level 1). A blinded fighter's single aimed shot is turned by CC_BLIND_DIR_OFFSET Dir8 steps (45 degrees each); no RNG. */
+export const CC_BLIND_TICKS = 60;
+export const CC_BLIND_DIR_OFFSET = 1;
+/** Length of a CC freeze in game ticks (halved at DR level 1). A frozen fighter cannot walk, dash or attack (a hard CC); the next landed hit breaks it and deals CC_FREEZE_BREAK_PM per mille damage (integer). Dark: no hero applies it. */
+export const CC_FREEZE_TICKS = 30;
+export const CC_FREEZE_BREAK_PM = 1500;
+/** A CC gust is a one-shot push, not a state: the victim is displaced CC_GUST_PUSH_PX px (halved at DR level 1) along the Dir8 away from the source, clamped to the arena, no damage, no status. CC_GUST_TICKS is the ticks its ward (DR) is based on. Dark: no hero applies it. */
+export const CC_GUST_TICKS = 10;
+export const CC_GUST_PUSH_PX = 120;
 /** `ccEnded.reason`. */
 export const CcEnd = { expired: 0, broken: 1, shattered: 2, thawed: 3, cleansed: 4, quickRise: 5, mashed: 6 } as const;
 /** `ccResisted.reason`. */
@@ -429,16 +457,23 @@ export const CcResist = { immune: 0, busy: 1, full: 2 } as const;
  * Which CC kind a hit rider applies, per ability slug (flag withCrowdControl; systems/arcade/cc.ts builds the def-index
  * table). CB1: a Tornado hit dazes (replacing its 60-tick Arcade stun); CB2 adds the water ice hits (`chilled`: only on a foe already chilled by Ice Blast, TIDE or a Puddle); CB3 adds Pax's Ground Shock (knockdown, the only host).
  */
+/**
+ * Freeze rider switch (default OFF, like BLEED_ENABLED; ideas/done/freeze-rider-ability-dark.md): true adds a CC_RIDERS row so a landed,
+ * unguarded, non-super Kelp Lash hit freezes its victim (CcKind.frozen, CC_FREEZE_TICKS) while withCrowdControl is on. Off: readers (cc.ts, observation.ts) skip the row
+ * so every sim and AI read behaves exactly as before. Kelp Lash is no ice rider, so it never overlaps the iced rows.
+ */
+export const FREEZE_RIDER_ENABLED: boolean = false;
 export const CC_RIDERS: readonly { readonly slug: string; readonly kind: number; readonly ticks: number; readonly chilled?: boolean }[] = [
   { slug: 'tornado', kind: CcKind.daze, ticks: DAZE_TICKS },
   { slug: 'ice-blast', kind: CcKind.iced, ticks: ICED_TICKS, chilled: true },
   { slug: 'icicles', kind: CcKind.iced, ticks: ICED_TICKS, chilled: true },
   { slug: 'ice-shock', kind: CcKind.iced, ticks: ICED_TICKS, chilled: true },
   { slug: 'ground-shock', kind: CcKind.downed, ticks: DOWN_TICKS },
+  { slug: 'kelp-lash', kind: CcKind.frozen, ticks: CC_FREEZE_TICKS }, // dropped by every reader while FREEZE_RIDER_ENABLED is false
 ];
 
-/** Over-time kinds (flag withOverTime; systems/arcade/over-time.ts maps them to status ids 18-20). */
-export const OtKind = { burning: 0, venom: 1, mending: 2 } as const;
+/** Over-time kinds (flag withOverTime; systems/arcade/over-time.ts maps them to status ids 18-22). */
+export const OtKind = { burning: 0, venom: 1, mending: 2, bleed: 3, static: 4 } as const;
 /** Refresh rule of a re-applied over-time: add a stack (capped) and extend, or only extend. The phase anchor (`start`) is kept either way. */
 export const OtRefresh = { stack: 0, extend: 1 } as const;
 /** `otEnded.reason`. */
@@ -457,17 +492,79 @@ export const OT_SPECS: readonly OtSpec[] = [
   { periodTicks: 25, durationTicks: 100, amount: 2, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // burning
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // venom
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: true }, // mending
+  { periodTicks: 25, durationTicks: 50, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks; milder 50-tick duration, hot-dot-bleed-milder-measure-slice)
+  { periodTicks: 20, durationTicks: 60, amount: 1, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // static (air shock: refresh, no stack; milder tuning, hot-dot-static-milder-measure-slice)
 ];
 /** Which over-time a landed, unguarded, non-super hit of an ability leaves on its victim (flag withOverTime). */
 export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number }[] = [
   { slug: 'crimson-fire', kind: OtKind.burning },
   { slug: 'scorch-breath', kind: OtKind.burning },
+  { slug: 'fire-blast', kind: OtKind.burning },
   { slug: 'slime-blast', kind: OtKind.venom },
   { slug: 'stinging-filament', kind: OtKind.venom },
+  { slug: 'rock-pellet', kind: OtKind.bleed },
+  { slug: 'static-mote', kind: OtKind.static },
+  { slug: 'steal-health', kind: OtKind.mending },
 ];
+/** Bleed rider switch (default OFF, like ROLL_ENABLED): false drops every bleed row of OT_RIDERS so goldens and balance stay put. */
+export const BLEED_ENABLED: boolean = false;
+/** Static (air shock) rider switch (default OFF, like BLEED_ENABLED): false drops every static row of OT_RIDERS (Zephra's static-mote) so goldens and balance stay put. */
+export const STATIC_ENABLED: boolean = false;
+/**
+ * Weather effects switch (default ON since SIM_VERSION 154; ideas/done/dynamic-weather-during-match.md): true lets the ambient weather
+ * kind change combat. Only rule so far: during rain, every WEATHER_RAIN_BURN_TRIM_EVERY ticks a burning status loses one tick of
+ * its remaining time; during wind (gale), every WEATHER_WIND_DRIFT_EVERY ticks each projectile in flight drifts one pixel sideways
+ * (toward +x on an even match seed, -x on an odd one). Off: nothing reads the weather. Arcade matches set the flag `withWeather` (arcade-setup, demoMatch, sim tools).
+ */
+export const WEATHER_EFFECTS_ENABLED: boolean = true;
+export const WEATHER_RAIN_BURN_TRIM_EVERY = 25;
+export const WEATHER_WIND_DRIFT_EVERY = 5;
+/** Mending (HoT) rider switch (default OFF, like STATIC_ENABLED): false drops every mending row of OT_RIDERS (steal-health leaves its attacker mending on a landed hit) so goldens and balance stay put. */
+export const HOT_ENABLED: boolean = false;
+/** Tag-partner mending switch (default OFF, like HOT_ENABLED): true makes a mending rider heal the attacker's living tag partner instead, when the partner is hurt more (2v2 and 3v3). Only matters while HOT_ENABLED is on. */
+export const HOT_PARTNER_ENABLED: boolean = false;
 /** Heals (mending pulses, heal abilities, the water patch) are scaled by this per mille under venom. */
 export const OT_VENOM_HEAL_PM = 500;
 /** A DoT pulse never takes a hero below this many HP (it cannot KO). */
 export const OT_DOT_FLOOR_HP = 1;
 /** Flag on: a heal ability's instant part is scaled by this per mille, the rest arrives as mending (OT2). */
 export const OT_HEAL_INSTANT_PM = 500;
+
+/**
+ * Roll to cross (FUN-DESIGN 2.7, mvc-roll-cross-slice, SIM_VERSION 149): a dash pressed while the held direction has an x
+ * component toward the foe and the foe's box is within ROLL_TRIGGER_PX px (gap along x, 0 when overlapping) is a roll: the
+ * 12 dash ticks (and DASH_CURVE_PM) carry the hero to ROLL_LAND_PX px beyond the foe's far edge (at most ROLL_MAX_PX of
+ * travel), the hero is not invulnerable, cannot cancel into an attack, rests ROLL_RECOVERY_TICKS afterwards and its next
+ * dash or roll is ready ROLL_COOLDOWN_TICKS after the start. ROLL_ENABLED false turns the roll off (a plain dash).
+ */
+export const ROLL_ENABLED: boolean = false;
+export const ROLL_TRIGGER_PX = 90;
+export const ROLL_LAND_PX = 24;
+export const ROLL_MAX_PX = 320;
+export const ROLL_RECOVERY_TICKS = 22;
+export const ROLL_COOLDOWN_TICKS = 120;
+/**
+ * Super jump (FUN-DESIGN 2.7, mvc-super-jump-slice, DARK): the game is top-down with no height axis, so the MvC2 super jump
+ * is a committed leap: a dash pressed with `Cmd.up` AND `Cmd.down` both held (the vertical axis cancels, the x component
+ * still aims it) runs the same DASH_TICKS curve at SUPER_JUMP_SPEED_MULT_PM per mille of a dash's step (a higher arc is a
+ * longer reach), is not invulnerable, cannot cancel into an attack, rests SUPER_JUMP_RECOVERY_TICKS afterwards (punishable)
+ * and its next dash is ready SUPER_JUMP_COOLDOWN_TICKS after the start. SUPER_JUMP_ENABLED false: the chord is a plain dash.
+ */
+export const SUPER_JUMP_ENABLED: boolean = false;
+export const SUPER_JUMP_SPEED_MULT_PM = 1800;
+export const SUPER_JUMP_RECOVERY_TICKS = 24;
+export const SUPER_JUMP_COOLDOWN_TICKS = 100;
+/** Sum of DASH_CURVE_PM: the dash travels this per mille of one step vector. */
+export const DASH_CURVE_SUM_PM = 12050;
+
+/**
+ * Apocalypse (docs/FUN-DESIGN.md "Apocalypse", ideas/done/apocalypse-core-sim-dark-slice.md; ON since SIM 155 (ideas/done/apocalypse-golive-flip.md); was OFF like ROLL_ENABLED, so
+ * goldens and balance stay put): in the last APOCALYPSE_WINDOW_TICKS of a normal round (not sudden death) a Super command
+ * with a full meter spends it all and hits every living enemy for APOCALYPSE_DAMAGE_PM of its max life, never below 1 HP,
+ * once per team per round. All values are design estimates until balance runs.
+ */
+export const APOCALYPSE_ENABLED: boolean = true;
+export const APOCALYPSE_WINDOW_TICKS = 500;
+export const APOCALYPSE_DAMAGE_PM = 350;
+/** `pressUsed` bit (above CHORD_FLAG): the team already used its Apocalypse this round; the round reset clears `pressUsed`. */
+export const APOCALYPSE_USED_FLAG = 1 << 16;

@@ -1,29 +1,96 @@
-import { describe, expect, it } from "vitest";
-import { collapseHistory, formatHistory, padDigit } from "./input-history";
+import { describe, expect, it } from 'vitest';
+import { collapseHistory, formatHistory, padDigit } from './input-history';
 
-describe("input history", () => {
-  it("maps dir8 to numpad digits, mirrored when facing left", () => {
+describe('padDigit', () => {
+  it('maps dir8 indices to numpad digits facing right', () => {
     expect([0, 1, 2, 3, 4, 5, 6, 7].map((d) => padDigit(d))).toEqual([6, 9, 8, 7, 4, 1, 2, 3]);
-    expect(padDigit(0, -1)).toBe(4);
-    expect(padDigit(4, -1)).toBe(6);
-    expect(padDigit(7, -1)).toBe(1);
-    expect(padDigit(6, -1)).toBe(2);
-    expect(padDigit(-1)).toBe(5);
   });
 
-  it("collapses runs and formats a quarter-circle forward", () => {
-    const e = collapseHistory([6, 6, 7, 7, 7, 0, -1, -1]);
-    expect(e).toEqual([
-      { pad: 2, ticks: 2 },
-      { pad: 3, ticks: 3 },
-      { pad: 6, ticks: 1 },
-      { pad: 5, ticks: 2 },
+  it('mirrors left and right when facing left, keeping up and down', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((d) => padDigit(d, -1))).toEqual([4, 7, 8, 9, 6, 3, 2, 1]);
+  });
+
+  it('returns neutral 5 for -1 and out-of-range input in both facings', () => {
+    for (const facing of [1, -1] as const) {
+      expect(padDigit(-1, facing)).toBe(5);
+      expect(padDigit(8, facing)).toBe(5);
+      expect(padDigit(-5, facing)).toBe(5);
+    }
+  });
+});
+
+describe('collapseHistory', () => {
+  it('returns an empty list for no samples', () => {
+    expect(collapseHistory([])).toEqual([]);
+  });
+
+  it('run-length collapses consecutive equal samples, oldest first', () => {
+    expect(collapseHistory([6, 2, 2, 0, 0, 0])).toEqual([
+      { pad: 2, ticks: 1 },
+      { pad: 8, ticks: 2 },
+      { pad: 6, ticks: 3 },
     ]);
-    expect(formatHistory(e, { skipNeutral: true })).toBe("2 3 6");
-    expect(formatHistory(e, { arrows: true })).toBe("↓ ↘ → •");
   });
 
-  it("a left-facing quarter-circle reads as the same digits", () => {
-    expect(formatHistory(collapseHistory([6, 5, 4], -1))).toBe("2 3 6");
+  it('does not merge separated runs of the same direction', () => {
+    expect(collapseHistory([0, -1, 0])).toEqual([
+      { pad: 6, ticks: 1 },
+      { pad: 5, ticks: 1 },
+      { pad: 6, ticks: 1 },
+    ]);
+  });
+
+  it('merges neutral and invalid samples into one neutral run', () => {
+    expect(collapseHistory([-1, -1, 9])).toEqual([{ pad: 5, ticks: 3 }]);
+  });
+
+  it('mirrors when facing left', () => {
+    expect(collapseHistory([0, 0, 4], -1)).toEqual([
+      { pad: 4, ticks: 2 },
+      { pad: 6, ticks: 1 },
+    ]);
+  });
+
+  it('does not mutate its input', () => {
+    const dirs = [0, 0, 1];
+    collapseHistory(dirs);
+    expect(dirs).toEqual([0, 0, 1]);
+  });
+});
+
+describe('formatHistory', () => {
+  const entries = [
+    { pad: 2, ticks: 3 },
+    { pad: 5, ticks: 1 },
+    { pad: 3, ticks: 2 },
+    { pad: 6, ticks: 1 },
+  ];
+
+  it('formats numpad digits space-separated, newest last', () => {
+    expect(formatHistory(entries)).toBe('2 5 3 6');
+  });
+
+  it('formats arrows', () => {
+    expect(formatHistory(entries, { arrows: true })).toBe('↓ • ↘ →');
+  });
+
+  it('skips neutral entries when asked', () => {
+    expect(formatHistory(entries, { skipNeutral: true })).toBe('2 3 6');
+    expect(formatHistory(entries, { arrows: true, skipNeutral: true })).toBe('↓ ↘ →');
+  });
+
+  it('covers every arrow glyph', () => {
+    const all = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((pad) => ({ pad, ticks: 1 }));
+    expect(formatHistory(all, { arrows: true })).toBe('↙ ↓ ↘ ← • → ↖ ↑ ↗');
+  });
+
+  it('returns an empty string for no entries', () => {
+    expect(formatHistory([])).toBe('');
+  });
+
+  it('round-trips a quarter-circle motion', () => {
+    // down, down-forward, forward held for 2, 1, 4 ticks facing left
+    const dirs = [6, 6, 7, 4, 4, 4, 4];
+    expect(formatHistory(collapseHistory(dirs, -1))).toBe('2 1 6');
   });
 });

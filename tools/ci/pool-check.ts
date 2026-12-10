@@ -1,7 +1,8 @@
 /**
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait] [--launched]] [--force] [--locks]`
  * `--launched` (with `--claim`): the builder is already running, so launch pacing is skipped (warning printed) and the claim is always recorded; 11/12/23 refusals still hold.
- * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out and returns 19 at once): on exit 19 (launch pacing) sleeps until the printed retry time (cap 10 min in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
+ * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out: under pacing it records the claim anyway (the builder is already running) and still returns 19): on exit 19 (launch pacing) sleeps until the printed retry time (cap 10 min in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
+ * `--claim-batch slug1,slug2,...`: coordinator claim before launching N builders (pool-claim-batch.ts): launch pacing once for the batch (exit 19 claims nothing), then every slug is claimed on its own (`--claim --no-wait --launched`), so a refused slug (11/12/13...) never drops the others; one JSON line per slug plus a summary line; exit 0 only when all were recorded, else the first refusal's code; empty list is a no-op.
  * `--scaffold-idea "<title>"` (with `--claim`): when exit 13 would follow, writes ideas/brainstorm/<slug>.md (status: idea; never overwrites; pool-scaffold-idea.ts), prints its path to stderr and claims on.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
  * `--release-abandoned [--yes]`: dry run (apply with --yes) of coord:show's abandoned claims that are 60+ min old and whose idea is done or worktree idle (pool-release-abandoned.ts).
@@ -19,14 +20,15 @@
  * (or a sim brief) while the sim hold is on, 20 the idea's `blocked-by` names an idea not yet done on main (pool-check-deps.ts), 19 `--claim` refused by launch pacing (another builder's claim under 5 min old, or two other claims already in the last 10 min; at load1 under 20: 30 s and 5 claims; see pacingVerdict), 16 `--sim no --claim` whose `--files` are under src/core, goldens, baselines or sim fixtures, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { parseBatchSlugs, runClaimBatch } from './pool-claim-batch';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { abandonedClaims, coordDir, nightlyLine, parseLive, parseReady, readCoord } from './coord-state';
 import { releaseAbandonedLine, releaseVerdicts, worktreeActivity } from './pool-release-abandoned';
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
-import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
+import { EXIT_DISK_LOW, diskVerdict, freeGb, parseWant } from './pool-disk';
 import { isValidSlug, scaffoldIdea } from './pool-scaffold-idea';
 import { localDate } from './local-date';
 import { claimWithWait, HEARTBEAT_MS, randomJitterMs, WAIT_CAP_MS } from './pool-claim-wait';
@@ -56,7 +58,7 @@ export const EXIT_SIM_BLOCKED = 14;
 export const EXIT_SIM_NO_LIE = 16;
 /** `--claim` on an owner/soak/verify-only gated idea (not done: it waits for something). */
 export const EXIT_GATED = 17;
-/** `--claim --files` whose globs overlap another live claim's recorded `--files` (names the holder; 20-22 are taken). */
+/** `--claim --files` whose globs overlap another live claim's recorded `--files` (names the holder; 20-22 and 24 are taken). */
 export const EXIT_FILES_OVERLAP = 23;
 export const CLAIM_STALE_MS = 6 * 3600_000;
 /** Wall-clock limit for the single sim claim; past it coord:show flags the claim and exit 12 says so. */
@@ -162,7 +164,12 @@ export function readBriefFiles(root: string): { slug: string; files: string[]; s
   if (!existsSync(dir)) return [];
   const out: { slug: string; files: string[]; since: number }[] = [];
   for (const f of readdirSync(dir)) {
-    try { out.push(JSON.parse(readFileSync(join(dir, f), 'utf8')) as { slug: string; files: string[]; since: number }); } catch { /* ignore */ }
+    try {
+      const r = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Partial<{ slug: unknown; files: unknown; since: unknown }> | null;
+      if (r && typeof r.slug === 'string' && Array.isArray(r.files) && r.files.every((x) => typeof x === 'string') && typeof r.since === 'number' && Number.isFinite(r.since)) {
+        out.push({ slug: r.slug, files: r.files as string[], since: r.since });
+      }
+    } catch { /* ignore */ }
   }
   return out;
 }
@@ -418,7 +425,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     if (a === '--files') { const m = multi(i + 1); o.files = m.vals; i = m.next; o.filesGiven = true; }
     else if (a === '--shared') { const m = multi(i + 1); o.shared = m.vals; i = m.next; }
     else if (a === '--probe') o.probes = list(argv[++i]);
-    else if (a === '--sim') { const v = argv[++i]; o.sim = v === 'yes'; o.simNo = v === 'no'; }
+    else if (a === '--sim') { const v = argv[++i]; if (v !== 'yes' && v !== 'no') return undefined; o.sim = v === 'yes'; o.simNo = v === 'no'; }
     else if (a === '--claim') o.claim = true;
     else if (a === '--wait') o.wait = true;
     else if (a === '--no-wait') o.wait = false;
@@ -443,7 +450,9 @@ function main(seams: PoolCheckSeams = {}): number {
   const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
   if (process.argv[2] === '--disk') {
     const wi = process.argv.indexOf('--want');
-    const v = diskVerdict(freeGb(dirname(common)), wi > 0 ? Number(process.argv[wi + 1]) || 1 : 1);
+    const want = wi > 0 ? parseWant(process.argv[wi + 1]) : 1;
+    if (want === undefined) { console.error('usage: pnpm pool:check --disk [--want N] (N a positive integer)'); return 2; }
+    const v = diskVerdict(freeGb(dirname(common)), want);
     console.log(JSON.stringify(v));
     return v.low ? EXIT_DISK_LOW : 0;
   }
@@ -461,6 +470,22 @@ function main(seams: PoolCheckSeams = {}): number {
   if (!existsSync(POOL_FLAG) && !existsSync(join(dirname(common), POOL_FLAG))) {
     console.log(JSON.stringify({ noop: true, reason: `${POOL_FLAG} missing` }));
     return 0;
+  }
+  if (process.argv[2] === '--claim-batch') {
+    // Coordinator claim before launching N builders: pacing once for the batch, then one `--claim --no-wait --launched` per slug (pool-claim-batch.ts).
+    const out = runClaimBatch(parseBatchSlugs(process.argv[3]), (slug) => {
+      const r = spawnSync(process.execPath, [...process.execArgv, process.argv[1] as string, slug, '--claim', '--no-wait', '--launched', ...process.argv.slice(4)], { encoding: 'utf8' });
+      const line = r.stdout.trim().split('\n').pop() ?? '';
+      let reason: string | undefined;
+      try { reason = (JSON.parse(line) as { reason?: string }).reason; } catch { reason = r.stderr.trim().split('\n').pop(); }
+      return { code: r.status ?? 1, reason };
+    }, () => {
+      const pv = pacingVerdict('', readClaims(lockRootFor(common), Date.now()), Date.now(), loadavg()[0]);
+      return { code: pv.code === EXIT_PACING ? EXIT_PACING : 0, reason: pv.busy };
+    });
+    for (const r of out.results) console.log(JSON.stringify(r));
+    console.log(JSON.stringify({ batch: out.results.length, recorded: out.results.filter((r) => r.code === 0).length, code: out.code }));
+    return out.code;
   }
   if (process.argv[2] === '--locks') {
     console.log(JSON.stringify([...readClaims(lockRootFor(common), Date.now()).values()]));
@@ -503,7 +528,7 @@ function main(seams: PoolCheckSeams = {}): number {
     const claims = readClaims(lockRootFor(common), Date.now());
     const topEarly = resolve(git(['rev-parse', '--show-toplevel']).trim());
     const readTopEarly = (rel: string): string | undefined => (existsSync(join(topEarly, rel)) ? readFileSync(join(topEarly, rel), 'utf8') : undefined);
-    const queuedEarly = queuedDoneChecker(git(['branch', '--show-current']).trim(), git);
+    const queuedEarly = queuedDoneChecker(git(['branch', '--show-current']).trim(), git, undefined, true); // launch pick: UNKNOWN refuses
     const mainFiles = new Set(git(['ls-tree', '-r', '--name-only', 'main', 'ideas/']).split('\n')); // one call; exists/read below hit git only for a listed file
     const existsMain = (rel: string): boolean => mainFiles.has(rel);
     const readMain = (rel: string): string | undefined => (mainFiles.has(rel) ? readOnMain(rel) : undefined);
@@ -602,7 +627,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const split = splitShipped(shippedOrGated);
   const gatedWhy = split.gated;
   const ownBranch = git(['branch', '--show-current']).trim();
-  const doneRaw = p.force ? undefined : claimDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done, queuedDoneChecker(ownBranch, git)); // plain form too: it vets briefs, so it must match --claim's exit 10
+  const doneRaw = p.force ? undefined : claimDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done, queuedDoneChecker(ownBranch, git, undefined, true)); // plain form too: it vets briefs, so it must match --claim's exit 10
   const own = firstReader(readOnHead, readInTree);
   const done = doneRaw && p.claim && ownBranchDone(p.brief.slug, readOnMain, own) ? undefined : doneRaw;
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];
@@ -627,8 +652,11 @@ function main(seams: PoolCheckSeams = {}): number {
     // `--launched`: the builder is already running, so pacing (a launch throttle) must not drop its claim; it still prints the warning.
     const pv = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
     if (p.launched && pv.code === EXIT_PACING) console.error(`launched: pacing ignored for a running builder (${pv.busy ?? ''}); claim recorded`);
+    // `--no-wait` is the running builder's own claim (the coordinator waits): record it despite pacing, but keep exit 19 so the report shows it.
+    const lateRecord = !p.wait && !p.launched && pv.code === EXIT_PACING;
+    if (lateRecord) console.error(`pacing ${pv.busy ?? ''}: claim recorded anyway for the running builder (--no-wait); exit 19`);
     const v = p.launched && pv.code === EXIT_PACING ? { code: 0 } : pv;
-    if (v.code === 0 && p.claim) {
+    if ((v.code === 0 || lateRecord) && p.claim) {
       seams.beforeClaimWrite?.();
       // A re-claim keeps the original `since`, so it does not count again toward other slugs' pacing.
       writeClaims(root, p.brief, process.cwd(), recentOwnClaim(p.brief.slug, readClaims(root, Date.now()), Date.now())?.since ?? Date.now());
@@ -655,7 +683,14 @@ function main(seams: PoolCheckSeams = {}): number {
   return v.code;
 }
 
+/** Race-delay env parse: digits only and a safe integer, else the default 0 (rejects `1e3`, `0x10`, ' 5'). */
+export function parseRaceDelayMs(raw: string | undefined): number {
+  if (raw === undefined || !/^[0-9]+$/.test(raw)) return 0;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) ? n : 0;
+}
+
 if (process.argv[1]?.endsWith('pool-check.ts')) {
-  const gap = Number(process.env.TTE_POOL_RACE_DELAY_MS ?? 0); // CLI entry only: the race test widens the read-to-write window
+  const gap = parseRaceDelayMs(process.env.TTE_POOL_RACE_DELAY_MS); // CLI entry only: the race test widens the read-to-write window
   process.exit(main(gap > 0 ? { beforeClaimWrite: () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, gap); } } : {}));
 }

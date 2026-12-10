@@ -3,6 +3,7 @@ import {
   REMATCH_OFFER_TIMEOUT_MS, REMATCH_PAIR_TIMEOUT_MS, REMATCH_TEXT, RematchFlow, RematchWire, rematchLine,
   stepRematch, REMATCH_START, type RematchInput, type RematchState, type RematchTransport,
 } from './online-rematch';
+import { REMATCH_OFFER_MIN_GAP_MS } from '../net/ws/rematch-protocol';
 
 function setup(sendOk = true) {
   const log: string[] = [];
@@ -185,6 +186,29 @@ describe('stepRematch (pure reducer)', () => {
       expect(r.state).toBe(s);
       expect(r.send).toBeNull();
     }
+  });
+
+  it('any input sequence emits at most 1 offer and 1 withdraw (relay: 1 per second)', () => {
+    let worst = 0;
+    const walk = (s: RematchState, depth: number, offers: number, withdraws: number, nowMs: number): void => {
+      expect(offers).toBeLessThanOrEqual(1);
+      expect(withdraws).toBeLessThanOrEqual(1);
+      worst = Math.max(worst, offers + withdraws);
+      if (depth === 0) return;
+      for (const input of inputs) {
+        const r = stepRematch(s, input, nowMs);
+        walk(r.state, depth - 1, offers + (r.send === 'offer' ? 1 : 0), withdraws + (r.send === 'withdraw' ? 1 : 0), nowMs + REMATCH_OFFER_TIMEOUT_MS);
+      }
+    };
+    walk(REMATCH_START, 6, 0, 0, 0);
+    expect(worst).toBe(2);
+  });
+
+  it('KNOWN GAP: leave within the relay gap of again sends a withdraw the relay may refuse (ERROR 9)', () => {
+    const first = stepRematch(REMATCH_START, { kind: 'again' }, 0);
+    const r = stepRematch(first.state, { kind: 'leave' }, REMATCH_OFFER_MIN_GAP_MS - 1);
+    expect(first.send).toBe('offer');
+    expect(r.send).toBe('withdraw');
   });
 
   it('a second again changes nothing', () => {

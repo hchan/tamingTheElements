@@ -41,12 +41,12 @@ describe('legacy asset manifest', () => {
     const assets = resolve(import.meta.dirname, '../../public/assets');
     for (const ch of CHARACTERS) {
       const entry = m.mapSprites[ch.sprite];
-      expect(entry, `map sprite for ${ch.id}`).toBeDefined();
+      expect(entry?.url, `map sprite for ${ch.id}`).toMatch(/^img\/.+\.png$/);
       expect(existsSync(resolve(assets, entry?.url ?? 'missing')), `file for ${ch.id}`).toBe(true);
     }
     for (const el of ELEMENTS) {
       const bg = m.backgrounds[el];
-      expect(bg, `background for ${el}`).toBeDefined();
+      expect(bg?.url, `background for ${el}`).toMatch(/^img\/.+\.(png|jpg|webp)$/);
       expect(existsSync(resolve(assets, bg?.url ?? 'missing')), `file for ${el}`).toBe(true);
     }
   });

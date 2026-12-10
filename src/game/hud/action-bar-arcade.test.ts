@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Cmd, RoundPhase, SwapBlock } from '@core/index';
-import { centreRows, DEFAULT_KEY_LABELS, ACTION_ICON, arcadeBarOf, slotLayout, barTop, slotSide, MAX_SLOTS, MIN_TOUCH_PX, cooldownLook, READY_FLASH_MS, SLOT_SIDE, buildSlots, slotParts, slotTip, slotWord, type ActionSlot } from './action-bar';
+import { Cmd, RoundPhase, RUN_AWAY_NAME, RUN_TICKS, RUN_TOWARDS_NAME, SwapBlock } from '@core/index';
+import { ACTION_COMMAND } from '../input/key-map';
+import { CLEANSE_LABEL } from './action-bar-layout';
+import { arcadeTailSlots, arcadeMeterSlots, centreRows, DEFAULT_KEY_LABELS, ACTION_ICON, arcadeBarOf, slotLayout, barTop, slotSide, MAX_SLOTS, MIN_TOUCH_PX, cooldownLook, READY_FLASH_MS, SLOT_SIDE, buildSlots, slotParts, slotTip, slotWord, type ActionSlot } from './action-bar';
 import { bar, arc } from './action-bar-testkit';
 
 describe('Arcade boxes (one consistent bar)', () => {
@@ -18,6 +20,10 @@ describe('Arcade boxes (one consistent bar)', () => {
     const xs = full.map((s) => s.x);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
     expect(Math.max(...full.map((s) => s.x + s.size))).toBeLessThanOrEqual(1280);
+  });
+  it('arcadeMeterSlots lists Charge, Weather, Dash, Guard, Super in that order', () => {
+    expect(arcadeMeterSlots(arc()).map(([s]) => s.kind)).toEqual(['charge', 'weather', 'dash', 'guard', 'super']);
+    expect(arcadeMeterSlots(arc()).map(([s]) => s.touch)).toEqual(['Charge', 'Weather', 'Dash', 'Guard', 'Super']);
   });
   it('shows no Arcade-only boxes without Arcade read-outs', () => {
     expect(buildSlots(bar()).map((s) => s.kind)).not.toEqual(expect.arrayContaining(['dash']));
@@ -44,7 +50,7 @@ describe('Arcade boxes (one consistent bar)', () => {
     expect(d.every((s) => s.progress >= 0 && s.progress <= 1)).toBe(true);
   });
   it('reads a team off the render view read-outs, idle for no active hero', () => {
-    const ar = { meter: [10, 20], weatherCharge: [1, 2], active: (t: number) => (t === 0 ? 3 : -1), guard: () => 7, guarding: () => true, dashIn: () => 4, chargeIn: () => 5, phase: RoundPhase.fight, stunned: (id: number) => id === 3, stunLeft: () => 30, swapBlock: (team: number) => (team === 0 ? SwapBlock.stun : 0) };
+    const ar = { meter: [10, 20], weatherCharge: [1, 2], active: (t: number) => (t === 0 ? 3 : -1), heroId: () => 'morblass', guard: () => 7, guarding: () => true, dashIn: () => 4, chargeIn: () => 5, phase: RoundPhase.fight, stunned: (id: number) => id === 3, stunLeft: () => 30, swapBlock: (team: number) => (team === 0 ? SwapBlock.stun : 0) };
     expect(arcadeBarOf(ar as never, 0, false)).toMatchObject({ meter: 10, weatherCharge: 1, guard: 7, guarding: true, dashIn: 4, chargeIn: 5, swapBlock: 'STUN 0.6s' });
     expect(arcadeBarOf({ ...ar, swapBlock: () => SwapBlock.wait | SwapBlock.noActive } as never, 1, false).swapBlock).toBe('WAIT');
     expect(arcadeBarOf(ar as never, 1, false).swapBlock).toBeUndefined();
@@ -77,10 +83,10 @@ describe('layout never goes right and keeps a finger-sized box', () => {
 });
 
 describe('cooldownLook (the one cooldown look)', () => {
-  const look = (p: number, dis = false, age = -1, reduced = false) => cooldownLook(p, dis, 10, 20, 77, age, reduced);
+  const look = (p: number, dis = false, age = -1, reduced = false) => cooldownLook(p, dis, { x: 10, y: 20, size: 77 }, age, reduced);
   it('shades the not-ready part with one fixed alpha, nothing when ready', () => {
     expect(look(1).fill).toBeUndefined();
-    expect(look(0.4).fill).toBeDefined();
+    expect(look(0.4).fill?.length).toBeGreaterThan(0);
     expect(look(0.4).fillAlpha).toBe(look(0.8).fillAlpha);
   });
   it('flashes eased out over READY_FLASH_MS then stops', () => {
@@ -169,5 +175,74 @@ describe('dressed bar parts (key badge, icon, label strip)', () => {
     expect(withC[0]?.label).toBe('1 C');
     expect(withC[1]?.label).toBe('2');
     expect(buildSlots(b)[0]?.label).toBe('1');
+  });
+});
+
+describe('arcadeTailSlots (Cleanse, then Run)', () => {
+  const run = (over: Partial<NonNullable<ReturnType<typeof bar>['run']>> = {}): NonNullable<ReturnType<typeof bar>['run']> => ({
+    away: true, readyTick: 0, cooldownTicks: 500, activeUntil: 0, ...over,
+  });
+
+  it('lists only Cleanse, on its own key label, when the hero has no run', () => {
+    const tail = arcadeTailSlots(arc(), bar());
+    expect(tail).toHaveLength(1);
+    expect(tail[0]?.[0].kind).toBe('cleanse');
+    expect(tail[0]?.[1]).toBe(CLEANSE_LABEL);
+  });
+  it('shows Cleanse full when ready (cleanseIn <= 0) and partial while it cools down', () => {
+    expect(arcadeTailSlots(arc({ cleanseIn: 0 }), bar())[0]?.[0].progress).toBe(1);
+    expect(arcadeTailSlots(arc({ cleanseIn: -5 }), bar())[0]?.[0].progress).toBe(1);
+    const part = arcadeTailSlots(arc({ cleanseIn: 250 }), bar())[0]?.[0];
+    expect(part?.progress).toBeGreaterThan(0);
+    expect(part?.progress).toBeLessThan(1);
+  });
+  it('adds Run after Cleanse, on the run command', () => {
+    const tail = arcadeTailSlots(arc(), bar({ run: run() }));
+    expect(tail.map(([s]) => s.kind)).toEqual(['cleanse', 'run']);
+    expect(tail[1]?.[1]).toBe(ACTION_COMMAND.run);
+  });
+  it('highlights Run and drains its progress while the run is active', () => {
+    const at = (until: number) => arcadeTailSlots(arc(), bar({ tick: 100, run: run({ activeUntil: until }) }))[1]?.[0];
+    const full = at(100 + RUN_TICKS);
+    const half = at(100 + RUN_TICKS / 2);
+    expect(full).toMatchObject({ highlight: true, disabled: false, note: 'Running', progress: 1 });
+    expect(half?.highlight).toBe(true);
+    expect(half?.note).toBe('Running');
+    expect(half?.progress).toBeCloseTo(0.5);
+  });
+  it('disables Run with a reason when rooted or stunned and not running', () => {
+    const rooted = arcadeTailSlots(arc({ runBlock: 'rooted' }), bar({ run: run() }))[1]?.[0];
+    expect(rooted).toMatchObject({ disabled: true, highlight: false, note: "Can't run: rooted" });
+    const stunned = arcadeTailSlots(arc({ runBlock: 'stunned' }), bar({ run: run() }))[1]?.[0];
+    expect(stunned).toMatchObject({ disabled: true, note: "Can't run: stunned" });
+    const free = arcadeTailSlots(arc(), bar({ run: run() }))[1]?.[0];
+    expect(free?.disabled).toBe(false);
+  });
+  it('ignores a block while the run is active', () => {
+    const s = arcadeTailSlots(arc({ runBlock: 'stunned' }), bar({ tick: 100, run: run({ activeUntil: 150 }) }))[1]?.[0];
+    expect(s).toMatchObject({ disabled: false, highlight: true, note: 'Running' });
+  });
+  it('names Run Away or Run Towards by r.away, and sets runAway', () => {
+    const away = arcadeTailSlots(arc(), bar({ run: run({ away: true }) }))[1]?.[0];
+    const towards = arcadeTailSlots(arc(), bar({ run: run({ away: false }) }))[1]?.[0];
+    expect(away?.runAway).toBe(true);
+    expect(towards?.runAway).toBe(false);
+    expect(away?.note).toBe(RUN_AWAY_NAME);
+    expect(towards?.note).toBe(RUN_TOWARDS_NAME);
+  });
+
+  it('the Trap box wears the active hero\'s signature trap name once its flag is on, read through arcadeBarOf', () => {
+    const ar = { meter: [0, 0], weatherCharge: [0, 0], active: () => 3, heroId: (id: number) => (id === 3 ? 'morblass' : 'ishimi'), guard: () => 0, guarding: () => false, dashIn: () => 0, chargeIn: () => 0, phase: RoundPhase.fight, swapBlock: () => 0, stunLeft: () => 0, stunned: () => false, rooted: () => false };
+    const b = bar({ trap: { readyTick: 0, cooldownTicks: 100, count: 0, max: 2 }, elemental: { name: 'Ember', kind: 1, readyTick: 0, cooldownTicks: 100, activeUntil: 0 } });
+    const off = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false };
+    const extras = arcadeBarOf(ar as never, 0, false);
+    expect(extras.hero).toBe('morblass');
+    const trap = (flags: typeof off) => buildSlots(b, DEFAULT_KEY_LABELS, extras, undefined, flags).find((s) => s.kind === 'trap');
+    expect(trap({ ...off, urchin: true })?.note).toContain('Rime Urchin');
+    expect(slotTip(trap({ ...off, urchin: true }) as ActionSlot).title).toBe('Rime Urchin');
+    const slime = buildSlots(b, DEFAULT_KEY_LABELS, arcadeBarOf({ ...ar, active: () => 4 } as never, 0, false), undefined, { ...off, slime: true }).find((s) => s.kind === 'trap');
+    expect(slime?.note).toContain('Bloat Slime');
+    expect(trap(off)?.note).toBe(buildSlots(b, DEFAULT_KEY_LABELS, arc()).find((s) => s.kind === 'trap')?.note);
+    expect(arcadeBarOf({ ...ar, active: () => -1 } as never, 0, false).hero).toBeUndefined();
   });
 });

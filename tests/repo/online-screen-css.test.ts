@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(resolve(import.meta.dirname, '../../src/ui/styles/online-screen.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+import { readCssNoComments } from './css-source';
+const css = readCssNoComments('src/ui/styles/online-screen.css');
 
 interface Rule { readonly selectors: string[]; readonly body: string }
 
@@ -38,7 +37,7 @@ describe('online-screen.css', () => {
 describe('online-screen.css Back link', () => {
   const rule = rules(css).find((r) => r.selectors.includes('#menu .onlineScreen a.menuLink') && /padding-inline/.test(r.body));
   it('has no left padding or margin so Back aligns with the content edge', () => {
-    expect(rule).toBeDefined();
+    expect(rule?.selectors).toContain('#menu .onlineScreen a.menuLink');
     expect(rule?.body).toMatch(/padding-inline:\s*0/);
     expect(rule?.body).toMatch(/margin-inline-start:\s*0/);
   });

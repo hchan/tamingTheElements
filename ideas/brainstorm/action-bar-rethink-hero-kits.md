@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-13
+priority: medium
 ---
 
 # Rethink the action bar: common slots plus a per-hero kit with a signature trap or minion (HIGH PRIORITY, TONS of work)
@@ -8,7 +9,7 @@ added: 2026-11-13
 Owner request (2026-11-13): "your action bars still need rethinking ... like common guard, cleanse, common elemental, change weather animation. Maybe trap should be an ability like 1 and 2 ... and 3 should be a trap or minion and the 3 slot should be a new ability and you have to do TONS of work to create new abilities and add them to the hero ... so if 12 heroes, then 12 traps/or minion."
 
 ## Shape
-- **Common slots (same for every hero, same hotkeys, one shared cooldown renderer):** Guard, Cleanse (see [elemental-cleanse](../brainstorm/elemental-cleanse.md), 10 s), the element's common elemental ability, and Change Weather (with its animation).
+- **Common slots (same for every hero, same hotkeys, one shared cooldown renderer):** Guard, Cleanse (see [elemental-cleanse](../done/elemental-cleanse.md), 10 s), the element's common elemental ability, and Change Weather (with its animation).
 - **Hero slots 1 and 2:** the hero's two signature abilities (as today).
 - **Hero slot 3:** a signature **trap or minion**, unique per hero: 12 heroes = 12 new traps/minions (water curomo/ishimi/morblass, air cyclonius/echo/wispera, fire fiara/lavax/sindarosa, earth pax/rokcore/treenoc). Trap becomes a normal ability slot instead of a separate global mechanic ([bomb-traps](../done/bomb-traps.md), [summon-temporary-minions](summon-temporary-minions.md)).
 - Possibly a further new ability slot per hero; design each as elemental, grim, not humanoid.
@@ -37,3 +38,9 @@ Design table with durations and sim hooks: [docs/design/signature-traps.md](../.
 
 ## Progress (kit-named bar, presentation slice)
 - 2026-11-14: Arcade bar boxes now carry kit words (view only, no sim change): each hero's two ability boxes show the ability's own short name with whole seconds left while cooling (`Ice Shock`, `Shards 3s`), the Trap box shows the trap its element really plants (Bomb, Puddle, Spike, Gust, with 0/2 count and cooldown seconds) in that element's edge colour, and tooltips use the full names and per-trap lines. `src/game/hud/kit-names.ts` (+ test); headless screenshots via `tests/e2e/action-bar-kits-shot.spec.ts` (`SHOT_DIR`). Still open: the 12 unique slot-3 traps and minions (sim), common-slot model, hotkey rebind, Guide/Help text.
+
+## Progress (signature trap labels)
+- 2026-12-10: `signatureTrapName(hero, flags)` in `src/game/hud/kit-names.ts` names the four dark slot-3 traps when their flag is on (all off today). See [kit-names-signature-trap-labels](../done/kit-names-signature-trap-labels.md). 2026-12-10: the Trap box label and tooltip now use it (`buildSlots` / `slotTip`, injected flags in tests; Bloat Slime and Rime Urchin owners added), but `arcadeBarOf` cannot set `ArcadeBar.hero` until the view exposes a hero id. See [signature-trap-label-wire](../done/signature-trap-label-wire.md).
+
+## Progress (hero id for trap labels)
+- 2026-12-10: `RenderArcade.heroId` feeds `ArcadeBar.hero`, so flagged signature traps (Rime Urchin, Bloat Slime, ...) label the slot-3 Trap box; see [action-bar-hero-kit-labels](../done/action-bar-hero-kit-labels.md).

@@ -46,7 +46,7 @@ describe('super cinematic runner (createRunner)', () => {
     let t = 10;
     superCut(scene, caster(), 10, 40, false, () => t, () => false, 1);
     const s = superState(scene);
-    expect(s).toBeDefined();
+    expect(s).toMatchObject({ name: 'HELLFIRE LANCE', sub: 'FIRE' });
     expect(s?.fighters.length).toBe(1);
     expect(s?.fighters[0]?.caster).toBe(true);
     expect(s?.sub).toBe('FIRE');
@@ -65,7 +65,7 @@ describe('super cinematic runner (createRunner)', () => {
   it('drops everything on shutdown', () => {
     const { scene, on } = fakeScene();
     superCut(scene, caster(), 0, 30, true, () => 0, () => true);
-    expect(superState(scene)).toBeDefined();
+    expect(superState(scene)).toMatchObject({ sub: 'FIRE' });
     for (const h of on.get('shutdown') ?? []) h();
     expect(superState(scene)).toBeUndefined();
     expect(superBurstState(scene)).toBeUndefined();

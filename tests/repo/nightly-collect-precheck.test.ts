@@ -1,11 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { claudeCheckStep, fixDryRunStep, PRECHECK_PREFIX, recordPrecheckBlockers } from '../../tools/ci/nightly-collect-precheck';
+import { claudeCheckStep, fixDryRunStep, LINE_MAX, PRECHECK_PREFIX, recordPrecheckBlockers } from '../../tools/ci/nightly-collect-precheck';
 import { readFixStatus, writeFixStatus } from '../../tools/ci/nightly-fix-state';
 import type { FixDeps, FixRun } from '../../tools/ci/nightly-fix-types';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 const OLD = new Date(2026, 10, 20, 1, 0, 0);
 const FRESH = new Date(2026, 10, 20, 2, 30, 0);
 const NOT_BEFORE = new Date(2026, 10, 20, 2, 0, 0).toISOString();
@@ -50,6 +51,17 @@ describe('precheck steps', () => {
     reply = { code: 1, stdout: 'first\n  the real reason  \n\n', stderr: 'ignored' };
     expect(claudeCheckStep(deps())).toEqual([`${PRECHECK_PREFIX} claude-check failed: the real reason`]);
     expect(out).toBe('nightly:precheck claude-check: FAILED the real reason\n');
+  });
+  it('keeps the trailing [claude-env keys] suffix of a long line and stays bounded', () => {
+    const suffix = ' [claude-env keys: AZURE_CLIENT_ID, ANTHROPIC_MODEL; AZURE_CONFIG_DIR: set]';
+    const long = `${'CredentialUnavailableError azureADTokenProvider '.repeat(9)}${suffix}`;
+    expect(long.length).toBeGreaterThan(400);
+    reply = { code: 1, stdout: `${long}\n`, stderr: '' };
+    const b = claudeCheckStep(deps())[0] ?? '';
+    const line = b.slice(b.indexOf('failed: ') + 'failed: '.length);
+    expect(line.endsWith(suffix)).toBe(true);
+    expect(line.length).toBeLessThanOrEqual(LINE_MAX);
+    expect(line.startsWith('CredentialUnavailableError')).toBe(true);
   });
   it('falls back to stderr, then to the exit code and the timeout note', () => {
     reply = { code: 2, stdout: '', stderr: 'boom' };
