@@ -3,7 +3,7 @@ import { lerp } from '../views/character-view-parts';
 import { debrisOutline, ELEMENT_DEBRIS, type DebrisShape, type GemElement, type GemPoint } from './gem-shapes';
 
 /**
- * Gem pickup and fizzle burst geometry per element (G4 prep, docs/design/element-gems.md; ideas/brainstorm/element-gems-g4.md). Pure
+ * Gem pickup and fizzle burst geometry per element (G4 prep, docs/design/element-gems.md; ideas/done/element-gems-g4.md). Pure
  * and view-only, in the style of spore-specks.ts: a fixed table plus `hash01` scatter, so a stepped probe shows any frame. No Phaser,
  * no sim RNG, no trig. Not mounted until G1 lands. Grim and textured: dull weighted palettes (ember, silt, slate, loam), hard-edged
  * shards with a dark rim, no additive glow. Pickup throws the element's own shards outward; fizzle drops a few heavy dull flecks

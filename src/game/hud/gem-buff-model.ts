@@ -1,5 +1,5 @@
 /**
- * Pure view-model of the gem power-up HUD icon (ideas/brainstorm/element-gems-g4.md). The sim gem block (G1) has no view field
+ * Pure view-model of the gem power-up HUD icon (ideas/done/element-gems-g4.md). The sim gem block (G1) has no view field
  * yet, so this is written against a small reader interface like stun-bar-model.ts; no DOM, no Phaser, no painter.
  */
 import { buffRemaining, GEM_BUFF_TICKS, GEM_POWERUPS } from '../app/gem-powerups';
