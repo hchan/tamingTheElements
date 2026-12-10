@@ -24,6 +24,19 @@ function runWith(move: (m: Move) => boolean): { run: BoardRun; m: Move; piece: P
   throw new Error('no such move found');
 }
 
+/** A fresh run with a piece of the side to move placed next to the Nexus, so a plain step onto (4,4) is legal. */
+function nexusStep(): { run: BoardRun; m: Move; piece: Piece } {
+  const run = newBoardRun(1);
+  const piece = run.state.pieces.find((p) => p.side === run.state.turn) as Piece;
+  for (const [x, y] of [[4, 3], [3, 4], [5, 4], [4, 5], [3, 3], [5, 5], [3, 5], [5, 3]] as const) {
+    piece.x = x;
+    piece.y = y;
+    const m = legalMoves(run.state).find((l) => l.pieceId === piece.id && l.targetId === -1 && l.x === 4 && l.y === 4);
+    if (m) return { run, m, piece };
+  }
+  throw new Error('no step onto the Nexus');
+}
+
 /** Cursor on the piece, selected through the reducer, then moved onto the target square. */
 function aimed(run: BoardRun, piece: Piece, m: Move): BoardCursor {
   const sel = boardInput({ run, cursor: newCursor(piece.x, piece.y) }, confirmAction);
@@ -57,6 +70,15 @@ describe('boardInput', () => {
     expect(run.state.pieces.find((p) => p.id === piece.id)).toMatchObject({ x: m.x, y: m.y });
     expect(run.state.turn).not.toBe(turn);
     expect(r.cursor.selected).toBe(-1);
+  });
+
+  it('a step onto the Nexus announces the hold; a step elsewhere does not', () => {
+    const { run, m, piece } = nexusStep();
+    const r = boardInput({ run, cursor: aimed(run, piece, m) }, confirmAction);
+    expect(r.boardLine).toContain('Nexus held for 1 turn of 3.');
+    const other = runWith((l) => l.targetId === -1 && !(l.x === 4 && l.y === 4));
+    const r2 = boardInput({ run: other.run, cursor: aimed(other.run, other.piece, other.m) }, confirmAction);
+    expect(r2.boardLine).not.toContain('held');
   });
 
   it('confirming a contest returns the fight without playing it', () => {

@@ -64,7 +64,10 @@ export function boardInput(input: BoardInput, action: BoardAction): BoardInputRe
         playMove(run, m);
         const step = boardLine({ kind: 'step', hero: mover?.hero.id ?? '', band: bandOf(m.x, m.y) });
         const end = endLine(run);
-        return { cursor: cancel(cursor), boardLine: end === undefined ? step : `${step} ${end}`, ...NONE };
+        const held = mover === undefined || run.state.endedBy !== null ? 0 : run.state.hold[mover.side];
+        const hold = held > 0 ? boardLine({ kind: 'nexus-hold', turns: held }) : undefined;
+        const text = [step, hold, end].filter((l) => l !== undefined).join(' ');
+        return { cursor: cancel(cursor), boardLine: text, ...NONE };
       }
       const sel = select(cursor, run.state);
       if (sel === cursor) return { cursor, boardLine: undefined, ...NONE };
