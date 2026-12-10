@@ -26,3 +26,4 @@ Progress: the team-select lock-in reveal shipped ([team-reveal-shot](../done/tea
 One item left (S6): wire the hero, vs and intro groups into hero-select, Versus and arena-intro screens, plus the team-select reveal and vs/end-of-match montage sequencing (no reveal code in src/ui yet). Verify with real-game screenshots. Files: src/ui/screens, splash CSS.
 Progress: the Tour pre-fight splash now wears the vs backdrop ([tour-splash-vs-backdrop](../done/tour-splash-vs-backdrop.md)); Versus and arena-intro wiring remain.
 Progress: the Tour victory and Game over cards now wear the win/lose backdrop ([tour-ending-result-backdrop](../done/tour-ending-result-backdrop.md)); Versus and arena-intro wiring remain.
+Progress: the Versus Loading heading now wears the arena-intro art for a chosen stage ([versus-loading-intro-backdrop](../done/versus-loading-intro-backdrop.md)); hero-select and any remaining montage wiring remain.

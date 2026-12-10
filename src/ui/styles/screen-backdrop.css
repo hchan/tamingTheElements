@@ -2,7 +2,8 @@
    darkens toward the bottom so the mid-teal lower third of the water art keeps the heading readable; absent art = no rule. */
 #menu .menuPage > .heading[data-splash="credits"],
 #menu .menuPage > .heading[data-splash="settings"],
-#battle > .heading[data-splash="loading"] {
+#battle > .heading[data-splash="loading"],
+#battle > .heading[data-splash="intro"] {
   background:
     linear-gradient(rgb(8 8 14 / 0.5), rgb(8 8 14 / 0.9)),
     var(--splash-bg) center / cover no-repeat;
