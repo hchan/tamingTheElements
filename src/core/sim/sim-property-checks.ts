@@ -24,7 +24,7 @@ import { isArcade, isFrozen, now } from './clock';
 import {
   SUPER_COMBO_STUN_CAP_TICKS,
   DASH_COOLDOWN_TICKS,
-  DASH_TICKS, ROLL_COOLDOWN_TICKS,
+  DASH_TICKS, ROLL_COOLDOWN_TICKS, SUPER_JUMP_COOLDOWN_TICKS,
   HitStopCause,
   JUGGLE_LIMIT,
   KO_HIT_STOP_TICKS,
@@ -207,7 +207,8 @@ export function checkAim(w: SimWorld, fail: (m: string) => never): void {
         fail(`character ${String(i)} dir ${String(dir)} aim ${String(aim)}`);
     } else if (s.kind[i] === EntityKind.projectile) {
       const sp = s.speed[i] ?? 0;
-      if (s.vx[i] !== (DIR8_X[dir] ?? 0) * sp || s.vy[i] !== (DIR8_Y[dir] ?? 0) * sp)
+      // A homing gem shot (GEMS_ON, Arcade) steers its cross-axis speed, so it may leave the dir8 line.
+      if (s.gems.length === 0 && (s.vx[i] !== (DIR8_X[dir] ?? 0) * sp || s.vy[i] !== (DIR8_Y[dir] ?? 0) * sp))
         fail(`bullet ${String(i)} off its dir8`);
       if (!isArcade(s) && (dir & 1) !== 0 && ABILITY_DEFS[s.defId[i] ?? 0]?.kind !== 'omni')
         fail(`Classic diagonal bullet ${String(i)}`);
@@ -352,7 +353,7 @@ export function checkArcade(
   }
   for (const e of events) {
     const at = (f: number): number => s.arcade[e.sourceId * ARCADE_E + f] ?? 0;
-    if (e.kind === SimEventKind.dashed && at(ArcadeE.dashReadyAt) !== g - 1 + (at(ArcadeE.rollMark) === 0 ? DASH_COOLDOWN_TICKS : ROLL_COOLDOWN_TICKS))
+    if (e.kind === SimEventKind.dashed && at(ArcadeE.dashReadyAt) !== g - 1 + (at(ArcadeE.rollMark) === 0 ? DASH_COOLDOWN_TICKS : at(ArcadeE.rollMark) < 0 ? SUPER_JUMP_COOLDOWN_TICKS : ROLL_COOLDOWN_TICKS))
       fail('dash cooldown');
     if (e.kind === SimEventKind.perfectDodge && at(ArcadeE.dashDodged) !== 1)
       fail('unmarked perfect dodge');

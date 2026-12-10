@@ -451,5 +451,7 @@
  * 150: Arcade only (Classic hashes unchanged). Roll to cross (ideas/done/mvc-roll-cross-slice.md): a dash pressed with a held direction toward a foe within ROLL_TRIGGER_PX is a roll that lands ROLL_LAND_PX behind the foe (no i-frames, no attack cancel, ROLL_RECOVERY_TICKS rest, ROLL_COOLDOWN_TICKS cooldown). The Arcade entity block gains `rollMark` (ARCADE_E 29 -> 30); no new events. Shipped OFF (ROLL_ENABLED false, NO-GO: balance:compare moved 2-3 heroes past tolerance in 1v1 and 6-7 in 2v2 at cooldown 70/recovery 14 and 120/22, and the 2v2 baseline already fails with the roll off), so behaviour equals 148 apart from the layout.
  *    Re-record reason: the Arcade state layout grew by one int per entity and so Arcade state hashes and goldens change (behaviour is unchanged while the roll is off, so the balance baselines stay); Classic goldens change only in the simVersion header.
  * (Unnumbered, dark: summon-moth-chase-burst-slice. No bump: with `withSummons` off nothing changes. A fire hero plants the Ember Moth, kind 5, that chases and bursts; go-live bumps SIM_VERSION in a later slice.)
+ * 151: Arcade only (Classic hashes unchanged). Element gems go live (ideas/done/element-gems-golive-slice.md): `GEMS_ON` (core and app) and `GEM_GUIDE_LIVE` flip to true, so Arcade matches spawn gems and carry the gem block. 144-150 are taken.
+ *    Re-record reason (gem power-up numbers tuned in data/gems.ts): the Arcade match now creates the gem block and spawns gems, so Arcade state hashes, goldens and balance baselines change; Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 150;
+export const SIM_VERSION = 151;

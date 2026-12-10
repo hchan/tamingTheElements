@@ -2,7 +2,7 @@ import { clamp01 } from '../views/pose-math';
 import type { Element } from '@core/index';
 
 /** Element gems, presentation/data model (design: ideas/done/element-gems-design.md). Pure data and helpers; the sim is not wired yet. */
-export const GEMS_ON = false;
+export const GEMS_ON = true;
 /** Gems placed per round (design decision 2). */
 export const GEMS_PER_ROUND = 3;
 /** Power-up length in ticks at 50 Hz, 12 s (decision 3; estimate). */

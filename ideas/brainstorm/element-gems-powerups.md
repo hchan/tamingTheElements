@@ -36,8 +36,8 @@ Design settled 2026-11-27 (G0): see [element-gems-design](../done/element-gems-d
 
 Sim change (Arcade only, SIM_VERSION bump, goldens and baselines re-recorded with a stated reason), so it queues behind other sim work: one sim-changing agent at a time. Pairs with [stage-selection-hazards](../done/stage-selection-hazards.md) and the per-element stage arenas. Presentation lives in `src/game/fx/` (a new gem view).
 
-Status: design only; implementation G1-G5 not started (triaged 2026-11-27)
+Status: sim, AI, Guide text and go-live done (G1 to G3, G5, golive; `GEMS_ON = true`, SIM 151); view side open (triaged 2026-12-10)
 
-## Remaining (swept 2026-12-08)
+## Remaining (corrected 2026-12-10)
 
-On main: `src/game/app/gem-powerups.ts` (data, `GEMS_ON = false`), `src/game/hud/gem-buff-model.ts`, `src/game/fx/gem-shapes.ts`, `src/game/fx/gem-burst.ts`. Not on main: all sim work (G1 to G3: state, placement, pickup, effects), view mount and audio (G4 rest), AI, Guide text and enabling `GEMS_ON` (G5). See element-gems-g1 to g5.
+Only the G4 view work: see [element-gems-g4](element-gems-g4.md) (RenderView gem fields, Arena painter and mount, burst, Giant ring and audio wiring, screenshot e2e). Close this umbrella when G4 closes.
