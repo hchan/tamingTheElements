@@ -17,4 +17,4 @@ Still open: tools/ci/e2e-server.ts line 191 still gates the front on `TTE_E2E_HO
 
 ## 2026-12-10 (e2e-hold-front-default-on-helper)
 
-Default flipped in tools/ci/e2e-server.ts (`holdFrontOn(env)`, opt out `TTE_E2E_HOLD_FRONT=0`). PC e2e verify owed; this idea stays open until a PC e2e run is recorded.
+Default flipped in tools/ci/e2e-server.ts (`holdFrontOn(env)`, opt out `TTE_E2E_HOLD_FRONT=0`). Remaining: verified GREEN on 2026-12-10 (PC smoke 12 passed, hold front log line seen; ideas/done/e2e-hold-front-pc-verify.md); nothing left unless `preview EXITED` lines recur.
