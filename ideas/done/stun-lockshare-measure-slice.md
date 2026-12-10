@@ -6,7 +6,7 @@ added: 2026-12-10
 
 # Stun lockShare measure (1v1, released roster), measurement only
 
-Twin of ideas/brainstorm/stun-retune-snag-streak-levers.md. No sim change, no flags, no SIM_VERSION bump.
+Twin of ideas/done/stun-retune-snag-streak-levers.md. No sim change, no flags, no SIM_VERSION bump.
 
 lockShare is not a `sim:match --tournament` output; it comes from `tools/sim/stun-lock.ts` (share of fight ticks a character spends hit-stunned,
 Arcade round robin, scripted agents, level 3, Normal). Target: ideas/done/stun-overpowered-retune-sim.md only says it "should fall but not to zero"
