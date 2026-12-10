@@ -67,8 +67,8 @@ describe('draft', () => {
     draftPick(d, 1); // side 0 second fire
     draftPick(d, 7);
     expect(legalPicks(d)).not.toContain(2);
-    expect(() => draftPick(d, 2)).toThrow(RangeError);
-    expect(() => draftPick(d, 6)).toThrow(RangeError);
+    expect(() => { draftPick(d, 2); }).toThrow(RangeError);
+    expect(() => { draftPick(d, 6); }).toThrow(RangeError);
   });
   it('start position: near rows, empty centre column', () => {
     const s = boardFromDraft(randomDraft(1));
@@ -176,7 +176,7 @@ describe('round cap', () => {
       applyMove(s, mv(s, p.id, p.x, to));
     }
     expect(s).toMatchObject({ endedBy: 'cap', winner: 0, round: MAX_ROUNDS });
-    expect(() => passTurn(s)).toThrow();
+    expect(() => { passTurn(s); }).toThrow();
   });
   it('equal health at the cap is a tie', () => {
     const s = setup([[0, hero('a', 'earth', 100, 4), 0, 0], [1, hero('b', 'earth', 100, 4), 8, 8]]);
@@ -201,6 +201,6 @@ describe('seeded playouts', () => {
   });
   it('rejects an illegal move', () => {
     const s = newBoard(3);
-    expect(() => applyMove(s, { pieceId: 0, x: 8, y: 8, targetId: -1 })).toThrow(RangeError);
+    expect(() => { applyMove(s, { pieceId: 0, x: 8, y: 8, targetId: -1 }); }).toThrow(RangeError);
   });
 });
