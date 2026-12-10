@@ -35,5 +35,5 @@ Sliced follow-ups (in ideas/brainstorm/; sim ones queue behind the single sim cl
 - [support-partner-target-helper](../brainstorm/support-partner-target-helper.md)
 - [support-bench-heal](../brainstorm/support-bench-heal.md)
 - [support-entry-boost](../brainstorm/support-entry-boost.md)
-- [support-partner-cleanse](../brainstorm/support-partner-cleanse.md)
+- [support-partner-cleanse](support-partner-cleanse.md)
 - [support-bench-hud](../brainstorm/support-bench-hud.md)
