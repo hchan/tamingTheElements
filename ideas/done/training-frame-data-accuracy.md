@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 priority: medium
 ---
@@ -29,3 +29,11 @@ Done without a sim change: tools/gen/gen-frame-trace.ts now also measures slot-1
 Self-buff casts are now measured (ideas/done/training-frame-data-buff-trace-slice.md). Heals at full health now start from a half-health caster (ideas/done/frame-trace-heal-at-full.md). Corrected (ideas-triage-close-15): the earlier "abilities in slots 2+ are not traced" was wrong. Every hero has exactly 2 ability slots (`CHARACTERS[..].abilities`), and tools/gen/gen-frame-trace.ts traces both (slot 0 `Cmd.primary`, slot 1 `Cmd.secondary`). Elemental and Trap casts are now watched by `LastCastTracker` ([training-frame-data-elemental-trap-rows](../done/training-frame-data-elemental-trap-rows.md)). Cleanse is a water elemental, so the elemental row covers it (there is no separate `Cmd.cleanse` row to add). Run Away / Run Towards is now watched too ([training-frame-data-run-row](../done/training-frame-data-run-row.md)).
 ## Triage 2026-12-10 (ideas-triage-close-14)
 Shipped: view-only `Startup n/a` (2026-11-29), Dash/Guard and the foe line ([training-frame-data-dash-guard](../done/training-frame-data-dash-guard.md)), the measured trace table ([training-frame-data-trace-slice](../done/training-frame-data-trace-slice.md)), slot-1 casts ([training-frame-data-cast-trace-slice](../done/training-frame-data-cast-trace-slice.md)), and a buff-trace slice (buff rows in the readout; another builder, branch not yet on main when checked). Truly left: slots 2+ are not traced, and a sim-side cast-phase trace for true startup frames (sim brief, no src/core change until the night is pushed). Self-buff moves are covered by the buff-trace slice once it merges.
+
+## Closed (2026-12-10)
+
+Shipped slices: [readout](training-frame-data-readout.md), [trace-slice](training-frame-data-trace-slice.md),
+[buff-trace-slice](training-frame-data-buff-trace-slice.md), [cast-trace-slice](training-frame-data-cast-trace-slice.md),
+[elemental-trap-rows](training-frame-data-elemental-trap-rows.md), [run-row](training-frame-data-run-row.md),
+[dash-guard](training-frame-data-dash-guard.md). The "slots 2+" item was corrected in triage (every hero has 2 slots, both traced).
+Remaining optional sim-side item filed as [training-frame-data-sim-cast-phase](../brainstorm/training-frame-data-sim-cast-phase.md).
