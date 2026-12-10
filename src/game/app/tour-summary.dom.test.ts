@@ -17,4 +17,10 @@ describe('appendEarnedTitle', () => {
     expect(a.children).toHaveLength(0);
     expect(b.children).toHaveLength(0);
   });
+
+  it('resolves and leaves the card unchanged when the load rejects', async () => {
+    const card = document.createElement('div');
+    await expect(appendEarnedTitle(card, () => Promise.reject(new Error('boom')))).resolves.toBeUndefined();
+    expect(card.children).toHaveLength(0);
+  });
 });

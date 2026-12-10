@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-30
+priority: medium
 ---
 # Run waitUp online e2e specs with --repeat-each
 

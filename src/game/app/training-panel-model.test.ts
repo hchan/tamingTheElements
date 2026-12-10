@@ -90,6 +90,14 @@ describe('dummy clip slot', () => {
     expect(clipSlotText(ready)).toBe('Dummy clip: 75f (1.5s)');
   });
 
+  it('never shows NaN or Infinity for a non-finite clip length', () => {
+    const rec = applyClipSlotAction(EMPTY_CLIP_SLOT, { type: 'startRecording' });
+    for (const ticks of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(applyClipSlotAction(rec, { type: 'stopRecording', ticks })).toBe(EMPTY_CLIP_SLOT);
+      expect(clipSlotText({ phase: 'ready', ticks })).toBe('Dummy clip: none');
+    }
+  });
+
   it('ignores stop when not recording and empties on zero ticks', () => {
     expect(applyClipSlotAction(EMPTY_CLIP_SLOT, { type: 'stopRecording', ticks: 9 })).toBe(EMPTY_CLIP_SLOT);
     const rec = applyClipSlotAction(EMPTY_CLIP_SLOT, { type: 'startRecording' });

@@ -1,16 +1,11 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** Docs cite `pnpm <script>`; renaming a package.json script must not leave stale references. */
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const BUILTINS = new Set(['exec', 'install', 'add', 'run', 'dlx', 'test', 'version', 'in', 'i', 'pack', 'audit', 'is', 'pinned']);
-const walk = (dir: string): string[] =>
-  existsSync(dir)
-    ? readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : [],
-      )
-    : [];
+import { walkFiles } from './helpers/walk-files';
 
 describe('docs pnpm script names', () => {
   it('every `pnpm <name>` in the docs is a package.json script or a pnpm builtin', () => {
@@ -19,8 +14,9 @@ describe('docs pnpm script names', () => {
     const files = [
       join(root, 'README.md'),
       join(root, 'CLAUDE.md'),
-      ...walk(join(root, 'docs')),
-      ...walk(join(root, '.claude/rules')),
+      ...walkFiles(join(root, 'docs'), '.md'),
+      ...walkFiles(join(root, '.claude/rules'), '.md'),
+      ...walkFiles(join(root, '.claude/skills'), '.md'),
     ];
     const stale: string[] = [];
     for (const file of files) {
@@ -35,6 +31,15 @@ describe('docs pnpm script names', () => {
         for (const n of names) {
           if (!scripts.has(n)) stale.push(`${file.slice(root.length + 1)}: pnpm ${n}`);
         }
+      }
+    }
+    // `pnpm run <name>`: the main pattern skips the builtin `run`, so check its argument here.
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8');
+      for (const m of text.matchAll(/\bpnpm (?:-s )?run (?:-s )?([a-z][a-z0-9-]*(?::[a-z0-9-]+)*)(:\*)?/g)) {
+        const name = m[1] ?? '';
+        if (m[2] || scripts.has(name)) continue;
+        stale.push(`${file.slice(root.length + 1)}: pnpm run ${name}`);
       }
     }
     expect(stale).toEqual([]);

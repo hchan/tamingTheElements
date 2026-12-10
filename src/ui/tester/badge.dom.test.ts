@@ -2,14 +2,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryStorage } from '../../game/platform/storage/save-store';
 import { TesterSession } from '../../game/platform/tester/session';
-import { badgeText, mountTesterBadge } from './badge';
+import { TESTER_BADGE_ID, badgeText, mountTesterBadge } from './badge';
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
 const session = (): TesterSession => new TesterSession(undefined, createMemoryStorage());
-const badge = (): HTMLButtonElement | null => document.getElementById('testerBadge') as HTMLButtonElement | null;
+const badge = (): HTMLButtonElement | null => document.getElementById(TESTER_BADGE_ID) as HTMLButtonElement | null;
 
 describe('badgeText', () => {
   it('says whether progress is kept and adds the god-mode warning', () => {

@@ -75,13 +75,14 @@ export const ARCADE_E = 27;
  * one (0 = none). `prevCmd` is the last raw command; `pressUsed` has bit k set once press k ran, and CHORD_FLAG while a
  * chord's super press is pending (see systems/arcade/buffer.ts). `lastDir` is the bit of the last rising direction edge
  * and `lastDirPress` its game tick plus one (the double-tap dash); `confirmTick` is the game tick plus one of the team's
- * last confirmed hit (the dash cancel window). `dirRise` is the game tick plus one of the last rising direction edge (any direction, 0 = none; Run reads it). `weatherCharge` is the weather charge, 0..WEATHER_CHARGE_FULL (weather.ts).
+ * last confirmed hit (the dash cancel window). `supportReadyAt` is the game tick the team's shared support pool is ready again (one pool for every bench hero's support ability, systems/arcade/support.ts). `dirRise` is the game tick plus one of the last rising direction edge (any direction, 0 = none; Run reads it). `weatherCharge` is the weather charge, 0..WEATHER_CHARGE_FULL (weather.ts).
  */
 export const ArcadeT = {
   meter: 0, comboHits: 1, comboDamageQ4: 2, comboStart: 3, prevCmd: 4, pressTick: 5, lastDirPress: 16, lastDir: 17,
   dirRise: 18, roundsWon: 19, superState: 20, pressUsed: 21, confirmTick: 22, weatherCharge: 23, inPatch: 24,
+  supportReadyAt: 25,
 } as const;
-export const ARCADE_T = 25;
+export const ARCADE_T = 26;
 /**
  * World ints. `gameTick` is the game clock (see sim/clock.ts); `freezeUntil`, `phaseUntil` and `slowMoUntil` are in
  * W.tick units, `roundTimer` in game ticks left. `phase` is a RoundPhase (data/arcade.ts); `roundWinner` holds the

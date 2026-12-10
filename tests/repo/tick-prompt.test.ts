@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { POOL_DEFAULT_TARGET } from '../../tools/ci/pool-queue-depth';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const read = (p: string): string => readFileSync(ROOT + p, 'utf8');
+import { repoRoot as ROOT } from './helpers/repo-root';
+const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
 
 function ruleBuilders(rule: string): number | null {
   if (/Keep the pool target of builders/.test(rule)) return POOL_DEFAULT_TARGET;

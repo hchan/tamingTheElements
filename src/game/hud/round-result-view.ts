@@ -1,6 +1,9 @@
 import type Phaser from 'phaser';
 import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { LOGICAL_WIDTH, phoneBoost, resolutionOf } from '../boot/viewport';
+import { HUD_FONT } from './hud-ctx';
+import { HUD_INK_CSS } from './hud-math';
+import { BANNER_BONE } from './round-cards';
 import {
   RESULT_TICKS, ResultTally, healthPct, resultCard, type ResultCard, type Tone,
 } from './round-result';
@@ -31,13 +34,14 @@ const FADE_OUT_TICKS = 12;
 const SLIDE_PX = 14;
 const HOLD = Number.MAX_SAFE_INTEGER;
 
+const BONE = BANNER_BONE;
+
 /** Desaturated per tone: ash gold, dried blood, plain ash. */
 const ACCENT: Readonly<Record<Tone, { hex: number; css: string }>> = {
   win: { hex: 0xc9a455, css: '#f2dc93' },
   lose: { hex: 0x8c4237, css: '#ee9484' },
-  draw: { hex: 0x9a9588, css: '#ece2c8' },
+  draw: { hex: 0x9a9588, css: BONE },
 };
-const BONE = '#ece2c8';
 
 export interface ResultState {
   readonly visible: boolean;
@@ -82,7 +86,7 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
   const text = (size: number, style: string, color: string, spacing = 0): Phaser.GameObjects.Text =>
     hud.add
       .text(LOGICAL_WIDTH / 2, SLAB_Y, '', {
-        fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(size)}px`, fontStyle: style, color, stroke: '#0a0806',
+        fontFamily: HUD_FONT, fontSize: `${String(size)}px`, fontStyle: style, color, stroke: HUD_INK_CSS,
         strokeThickness: size > 30 ? 7 : 3, align: 'center', lineSpacing: spacing, resolution: resolutionOf(hud),
       })
       .setOrigin(0.5, 0)
@@ -126,8 +130,9 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
     }
     for (const o of Object.values(parts)) o.setVisible(on);
     if (!on) return;
-    const k = reduced ? 1 : Math.max(0, Math.min(1, (tick - from + 1) / FADE_IN_TICKS, (until - tick) / FADE_OUT_TICKS));
-    const slide = reduced ? 0 : Math.round((1 - Math.min(1, (tick - from + 1) / FADE_IN_TICKS)) * SLIDE_PX);
+    const fadeIn = Math.min(1, (tick - from + 1) / FADE_IN_TICKS);
+    const k = reduced ? 1 : Math.max(0, Math.min(fadeIn, (until - tick) / FADE_OUT_TICKS));
+    const slide = reduced ? 0 : Math.round((1 - fadeIn) * SLIDE_PX);
     for (const o of Object.values(parts)) o.setAlpha(k);
     const p = place();
     parts.bg.setY(p.y + slide);

@@ -80,6 +80,7 @@ function resetRound(world: SimWorld, sink: EventSink): void {
     s.arcade[b + ArcadeT.pressUsed] = 0;
     s.arcade[b + ArcadeT.weatherCharge] = 0;
     s.arcade[b + ArcadeT.inPatch] = 0;
+    s.arcade[b + ArcadeT.supportReadyAt] = 0;
     const x = team === 0 ? ARCADE_P1_START_X : ARCADE_P2_START_X;
     teamMembers(world, team).forEach((id, k) => {
       s.flags[id] = EntityFlag.alive | (k === 0 ? 0 : EntityFlag.benched);

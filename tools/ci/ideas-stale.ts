@@ -4,8 +4,9 @@
  * Always exits 0. `--apply` (default off) `git mv`s the stale ones (not the duplicates) back to ideas/brainstorm.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { withStatus } from './idea-move';
 
 export const STALE_SECONDS = 6 * 3600;
 
@@ -25,7 +26,13 @@ export function duplicateIdeas(inProgress: string[], brainstorm: string[]): stri
 /** True when the file's `## Progress` section (to the next heading) mentions "Still open". */
 export function progressStillOpen(text: string): boolean {
   const m = /^#{1,6}\s*Progress\b[^\n]*\n([\s\S]*?)(?=^#{1,6}\s|(?![\s\S]))/im.exec(text);
-  return !!m && /still open/i.test(m[1]!);
+  return !!m && (/still open/i.test(m[1]!) || /^\s*[-*]\s*OPEN slice\b/m.test(m[1]!));
+}
+
+/** Text of an idea returned to brainstorm: `status: idea` (ideas-queue test) plus an optional trailing note line. */
+export function returnedToBrainstormText(text: string, note = ''): string {
+  const out = withStatus(text, 'idea');
+  return note ? `${out.replace(/\n*$/, '\n')}\n${note}\n` : out;
 }
 
 /** Why a bulk mover must leave this idea alone, or null when it may move. `done`/`inProgress` are slug lists. */
@@ -34,6 +41,21 @@ export function moveBlocker(slug: string, text: string, done: string[], inProgre
   if (movingFrom !== 'in-progress' && inProgress.includes(slug)) return 'already in ideas/in-progress';
   if (progressStillOpen(text)) return 'Progress says "Still open"';
   return null;
+}
+
+/**
+ * Move ideas/in-progress/<slug>.md back to ideas/brainstorm (status: idea, optional note) inside the git repo at `root`, and stage
+ * the new content so a plain `git commit` records it. Returns 'skipped' (nothing touched) when the destination already exists.
+ */
+export function moveToBrainstorm(root: string, slug: string, note = ''): 'moved' | 'skipped' {
+  const rel = `ideas/in-progress/${slug}.md`;
+  const dst = `ideas/brainstorm/${slug}.md`;
+  if (existsSync(join(root, dst))) return 'skipped';
+  const txt = returnedToBrainstormText(readFileSync(join(root, rel), 'utf8'), note);
+  execFileSync('git', ['mv', rel, dst], { cwd: root });
+  writeFileSync(join(root, dst), txt);
+  execFileSync('git', ['add', '--', dst], { cwd: root });
+  return 'moved';
 }
 
 const slugsIn = (dir: string): string[] =>
@@ -63,8 +85,7 @@ if (process.argv[1]?.endsWith('ideas-stale.ts')) {
     for (const s of stale.filter((x) => !dups.includes(x))) {
       const why = moveBlocker(s, readFileSync(join(root, `ideas/in-progress/${s}.md`), 'utf8'), done, prog, 'in-progress');
       if (why) { console.log(`skipped ${s}: ${why}`); continue; }
-      git('mv', `ideas/in-progress/${s}.md`, `ideas/brainstorm/${s}.md`);
-      console.log(`moved ${s} to brainstorm (update its status: line to idea)`);
+      console.log(moveToBrainstorm(root, s) === 'moved' ? `moved ${s} to brainstorm (status: idea)` : `skipped ${s}: already in ideas/brainstorm`);
     }
   }
 }

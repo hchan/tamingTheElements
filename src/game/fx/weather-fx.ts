@@ -1,5 +1,6 @@
-import { SimEventKind, WEATHER_CHARGE_FULL, WEATHER_ELEMENTS, WEATHER_TICKS, type SimEvent } from '@core/index';
+import { TICK_MS, SimEventKind, WEATHER_CHARGE_FULL, WEATHER_ELEMENTS, WEATHER_TICKS, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 
 /**
  * Pure rules of the Arcade weather view (FUN-DESIGN 2.14 and section 3, WP-arcade-weather-view): what each weather event
@@ -10,8 +11,9 @@ import type { Announcement } from '../a11y/announcer';
  * fade and the line's scale-in).
  */
 
-/** View tick length in ms (50 Hz); effect lengths below are in view ticks, so they hold while the sim is paused. */
-export const TICK_MS = 20;
+export { TICK_MS };
+
+const TICKS_PER_SEC = 1000 / TICK_MS;
 
 /** Names in live-region lines and the announcer-style called line ("Sunshine!"). */
 export const WEATHER_NAMES = ['Sunshine', 'Rain', 'Sandstorm', 'Gale', 'Eclipse'] as const;
@@ -36,8 +38,8 @@ export const CALL_OUT_TICKS = 15;
 export const TINT_RAMP_TICKS = 25;
 
 /** Arena size (logical px) the particles cover. */
-const W = 1280;
-const H = 720;
+const W = LOGICAL_WIDTH;
+const H = LOGICAL_HEIGHT;
 
 /**
  * Live-region line when a team calls weather `kind` (team 0 is the player). Keys differ per weather, side and kind of
@@ -107,9 +109,7 @@ export function weatherAlpha(band: boolean, callUp: boolean): number {
   return band || callUp ? 0 : 1;
 }
 
-export function progress(t: number, from: number, ticks: number): number {
-  return Math.min(1, Math.max(0, (t - from) / ticks));
-}
+export { progress } from './defence-fx';
 
 /** Called-line scale at progress `p`: CALL_IN_SCALE down to 1 over its first CALL_IN_TICKS (ease-out), 1 when reduced. */
 export function callScale(p: number, reduced: boolean): number {
@@ -134,7 +134,7 @@ export function tintAlpha(kind: number, since: number, left: number, reduced: bo
 
 /** HUD badge text: the weather word and the whole seconds left ("RAIN 10"). */
 export function badgeLabel(kind: number, left: number): string {
-  return `${BADGE_WORDS[kind - 1] ?? ''} ${String(Math.ceil(Math.max(0, left) / 50))}`;
+  return `${BADGE_WORDS[kind - 1] ?? ''} ${String(Math.ceil(Math.max(0, left) / TICKS_PER_SEC))}`;
 }
 
 /** Time-bar fill in px of a bar `w` px wide with `left` game ticks of WEATHER_TICKS to go. */

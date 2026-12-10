@@ -2,6 +2,7 @@
 status: idea
 class: art
 added: 2026-11-27
+priority: medium
 ---
 # Wispera reads as a grey blob; Fire floor lava lines hide Fiara (from qa-r65)
 

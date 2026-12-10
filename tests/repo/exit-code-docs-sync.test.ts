@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const read = (p: string): string => readFileSync(`${ROOT}${p}`, 'utf8');
+import { repoRoot as ROOT } from './helpers/repo-root';
+const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
 
 /** Script -> docs that list its exit codes. Every `export const EXIT_X = n` must be named in each doc. */
 const SCRIPTS: Record<string, { rules: string[]; flows: string[] }> = {

@@ -79,7 +79,7 @@ export function chevrons(g: Gfx, x: number, y: number, w: number, h: number, dir
   return n;
 }
 
-export function chevronPass(g: Gfx, x: number, y: number, w: number, h: number, dir: number, shift: number, gap: number, row: number, arm: number, count: () => void): void {
+function chevronPass(g: Gfx, x: number, y: number, w: number, h: number, dir: number, shift: number, gap: number, row: number, arm: number, count: () => void): void {
   for (let cy = y + row / 2; cy < y + h; cy += row) {
     const stagger = (Math.round((cy - y) / row) % 2) * (gap / 2);
     for (let cx = x + ((shift + stagger) % gap); cx < x + w; cx += gap) {

@@ -20,14 +20,6 @@ export function playSceneWipe(cam: FadeCam, reducedMotion: boolean): boolean {
   return true;
 }
 
-/**
- * Reduced motion for a scene wipe; shared by every scene that wipes in. Pass the RESOLVED pref (`getPrefs().reduceMotion`:
- * the saved Settings choice, else the OS query), so an explicit "off" wins over a reduced-motion OS.
- */
-export function wipeReduced(resolvedReduceMotion: boolean): boolean {
-  return resolvedReduceMotion;
-}
-
 /** World Tour stage fade: a longer black fade-out when a stage ends and fade-in when the next starts (about 300-400 ms). */
 export const STAGE_FADE_MS = 350;
 
