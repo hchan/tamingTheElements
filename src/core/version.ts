@@ -427,6 +427,6 @@
  *    Re-record reason: Hard AI open-field step-apart changes Hard AI output (Arcade only, Normal and Easy untouched, Classic bit-identical); Arcade goldens with a Hard AI and the Arcade baselines re-recorded because Arcade behaviour changed on purpose.
  * 131: Arcade only (Classic hashes unchanged). Eternal Void (Tour boss) life retune: ARCADE_RACE_NUMBERS['eternal-void'] hpPm 580 -> 775 (damage 1000 unchanged); the boss is not in any tournament roster.
  *    Measured (tools/sim/boss-probe.ts 24 <hpPm>, lone Void, 96 matches per cell, hero wins Easy/Normal/Hard): 580 46/84/98%; 700 28/71/97%; 775 20/47/94%; 850 13/41/95%; measured on main v130. Target: Normal lone 40-50%.
- *    Re-record reason: Eternal Void hpPm 580 -> 775 (boss was too weak on Normal at 84% after the v86-v128 drift); Classic and every tournament roster bit-identical; only goldens that fight the Void and the simVersion header change.
+ *    Re-record reason: Eternal Void hpPm 580 -> 775 (boss was too weak on Normal at 84% after the v86-v128 drift); Classic and every tournament roster bit-identical; every golden changes only its simVersion header (no golden fights the Void).
  */
 export const SIM_VERSION = 131;
