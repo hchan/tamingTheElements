@@ -15,7 +15,7 @@ vi.mock('./arena-feeds', () => ({
   feedCcDr: (_t: unknown, events: unknown) => { rec('ccDr', events); },
   feedMotion: (_m: unknown, events: unknown) => { rec('motion', events); },
 }));
-vi.mock('../hud/bench-support-wiring', () => ({ feedBenchSupport: (_f: unknown, _v: unknown, events: unknown) => { rec('benchSupport', events); } }));
+vi.mock('../hud/bench-support-wiring', () => ({ BenchSupportStep: class { feed(_f: unknown, _v: unknown, events: unknown): void { rec('benchSupport', events); } } }));
 vi.mock('../audio/cast-sounds', () => ({ CastDetector: class { readonly kind = 'cast'; } }));
 
 import { LIVE_TICK, REPLAY_TICK, TickPipeline, type TickPipelineHost } from './arena-tick-pipeline';

@@ -446,7 +446,9 @@
  *    Re-record reason: the Arcade state layout grew by one int per entity, so Arcade state hashes and goldens change; ArcadeE grew by one int on top of bench heal (142); Classic goldens change only in the simVersion header.
  * 148: Arcade only (Classic hashes unchanged). Support HUD events slice (ideas/done/support-bench-hud-events-slice.md): the partner Cleanse event gains `boost` 1 (the entry boost it armed on `target`), so the bench HUD can place a boost marker.
  *    Re-record reason: the event payload gained a field, so Arcade event hashes and any replay recording events change; state and behaviour are untouched.
- * 149: Arcade only (Classic hashes unchanged). Element gems go live (ideas/done/element-gems-golive-slice.md): `GEMS_ON` (core and app) and `GEM_GUIDE_LIVE` flip to true, so Arcade matches spawn gems and carry the gem block. 144-148 are taken.
- *    Re-record reason: the Arcade match now creates the gem block and spawns gems, so Arcade state hashes, goldens and balance baselines change; Classic goldens change only in the simVersion header.
+ * 149: Arcade only (Classic hashes unchanged). Local Versus start placement: `ARCADE_SPAWN_INSET` 160 -> 320, so fighters start at x 640 and 1200 (480 px between the hero boxes, was 880) and the first exchange comes sooner (a headless playthrough showed 800 ms of movement and 6 attacks leaving both at 100%).
+ *    Re-record reason: start positions moved on purpose, so Arcade goldens and baselines (round reset and terrain spawn keep-clear use the same spots) change.
+ * 150: Arcade only (Classic hashes unchanged). Element gems go live (ideas/done/element-gems-golive-slice.md): `GEMS_ON` (core and app) and `GEM_GUIDE_LIVE` flip to true, so Arcade matches spawn gems and carry the gem block. 144-149 are taken.
+ *    Re-record reason (gem power-up numbers tuned in data/gems.ts): the Arcade match now creates the gem block and spawns gems, so Arcade state hashes, goldens and balance baselines change; Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 149;
+export const SIM_VERSION = 150;

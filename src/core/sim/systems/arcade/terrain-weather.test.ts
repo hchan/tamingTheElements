@@ -118,7 +118,7 @@ describe('weather swap (rule: a cast swaps the stage and patches after a 30 tick
   });
 
   it('a weather that ends keeps the last stage and patches', () => {
-    const w = duel('sindarosa', 'curomo');
+    const w = duel('sindarosa', 'curomo', 11);
     terrain(w, WATER, [[420, 220, 100, 240]]);
     cast(w);
     const ev = run(w, WEATHER_TICKS + 20);
