@@ -179,6 +179,8 @@ export class ArcadeTactics {
 
   /** True when a trap press now plants: free (the caller checks), ready, under the team cap, a fresh press, a free spot. */
   private canPlant(self: FighterView, opp: FighterView, a: ArcadeView): boolean {
+    // An own Ember Moth (only exists with withSummons) still lives: no second one.
+    if (a.traps.some((t) => t.own && t.kind === TrapKind.moth)) return false;
     return a.trapIn === 0 && a.trapCount < TRAP_TEAM_MAX && (a.prevCmd & Cmd.trap) === 0 && trapSpotFree(self, opp, a.traps, arcadePlayfield());
   }
 
