@@ -71,7 +71,7 @@ export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResul
   let fight: FightRequest | undefined;
   let pending: Move | undefined;
   for (const action of actions) {
-    const r = boardInput({ run: model.run, cursor: model.cursor }, action);
+    const r = boardInput({ run: model.run, cursor: model.cursor, points: input.points }, action);
     model.cursor = r.cursor;
     if (r.boardLine !== undefined) lines.push(r.boardLine);
     if (r.fight !== undefined) { fight = r.fight; pending = r.pending; }

@@ -17,3 +17,4 @@ Decisions (2026-12-10, the builder's own choices, owner may overrule): 3 point-r
 - 2026-12-10: perks wired into the board turn change behind an off-by-default hook (`enablePowerPoints`; ideas/done/archon-power-points-turn-wire.md). Still open: enabling it in the real board run, UI.
 - 2026-12-10: `tools/sim/board-paper.ts --power-points` enables the perks in the paper run and prints mean points held per side (ideas/done/board-paper-power-points-flag.md). Still open: UI.
 - 2026-12-10: announcer line for power-point perks (ideas/done/board-lines-power-point-perk.md). Still open: emitting it from the board UI.
+- 2026-12-10: board frame forwards power points to the controller, so the line fires from the frame (ideas/done/board-frame-power-points.md). Still open: UI.

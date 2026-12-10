@@ -14,3 +14,7 @@ Files: tools/sim/hard-target-avoidance.ts and its test.
 Test: Tool test with a fixture trace covering each of the three gaps.
 
 Acceptance: Guard presses are reported per plan, unseen hits are counted, and id reuse within a tick is detected.
+
+## Progress 2026-12-10 (hard-avoidance-unseen-and-id-reuse)
+
+Gaps 2 and 3 done in the tool (unseen-inclusive hit rate, `tallyTick` with `idReuse`; see ideas/done/hard-avoidance-unseen-and-id-reuse.md). Open: guard presses split by AI plan, size M.
