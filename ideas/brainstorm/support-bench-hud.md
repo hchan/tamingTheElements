@@ -24,3 +24,7 @@ Shipped: pure adapter `src/game/hud/bench-support-events.ts` (+ test): `toBenchS
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: mapping real sim events onto BenchSupportEvent once the sim slices land.
+
+## Remaining
+
+Open: Phaser drawing on the bench chips in hud-portraits.ts, wiring the event mapper into the Arena loop (needs a bench-slot resolver), boost and cleanse markers (see done/support-bench-hud-slice.md and done/support-bench-hud-wiring-slice.md), real-game screenshot.
