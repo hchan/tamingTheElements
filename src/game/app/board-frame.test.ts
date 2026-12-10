@@ -76,4 +76,53 @@ describe('frameStep', () => {
     frameStep(m, { ...base, held: [], pressed: ['KeyR'], nowMs: 0 });
     expect(m.showReach).toBe(false);
   });
+
+  it('R on a piece announces its reach; R off or an empty square does not', () => {
+    const m = model(0, 0);
+    const p = ownPiece(m);
+    m.cursor = newCursor(p.x, p.y);
+    const on = frameStep(m, { ...base, held: [], pressed: ['KeyR'], nowMs: 0 });
+    expect(on.line).toContain('can reach');
+    const off = frameStep(m, { ...base, held: [], pressed: ['KeyR'], nowMs: 0 });
+    expect(off.line ?? '').not.toContain('can reach');
+    const empty = [...Array(64).keys()].map((i) => ({ x: i % 8, y: Math.floor(i / 8) })).find((q) => !m.run.state.pieces.some((pc) => pc.x === q.x && pc.y === q.y));
+    m.cursor = newCursor(empty?.x ?? 0, empty?.y ?? 0);
+    expect(frameStep(m, { ...base, held: [], pressed: ['KeyR'], nowMs: 0 }).line).toBeUndefined();
+  });
+
+  describe('pad', () => {
+    it('A selects, B clears', () => {
+      const m = model(0, 0);
+      const p = ownPiece(m);
+      m.cursor = newCursor(p.x, p.y);
+      frameStep(m, { ...base, held: [], pressed: [], nowMs: 0, pad: { pressed: [0] } });
+      expect(m.cursor.selected).toBe(p.id);
+      frameStep(m, { ...base, held: [], pressed: [], nowMs: 1, pad: { pressed: [1] } });
+      expect(m.cursor.selected).toBe(-1);
+    });
+
+    it('Y toggles the reach preview', () => {
+      const m = model(0, 0);
+      frameStep(m, { ...base, held: [], pressed: [], nowMs: 0, pad: { pressed: [3] } });
+      expect(m.showReach).toBe(true);
+      frameStep(m, { ...base, held: [], pressed: [], nowMs: 1, pad: { pressed: [3] } });
+      expect(m.showReach).toBe(false);
+    });
+
+    it('axis right steps once at t=0 and not at t=100', () => {
+      const m = model(0, 0);
+      const xs = [0, 100].map((nowMs) => {
+        const before = m.cursor.x;
+        frameStep(m, { ...base, held: [], pressed: [], nowMs, pad: { pressed: [], axes: [1, 0] } });
+        return m.cursor.x - before;
+      });
+      expect(xs).toEqual([1, 0]);
+    });
+
+    it('keys plus axis in the same frame step once', () => {
+      const m = model(0, 0);
+      frameStep(m, { ...base, held: ['ArrowRight'], pressed: [], nowMs: 0, pad: { pressed: [], axes: [1, 0] } });
+      expect(m.cursor.x).toBe(1);
+    });
+  });
 });

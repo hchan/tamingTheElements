@@ -22,3 +22,5 @@ The pc-gate tests in tests/repo pass untouched; file-size test stays green.
 ## Remaining (2026-12-10 closeout)
 
 Partly shipped: pure decision logic lives in `tools/ci/pc-gate-logic.ts` (282 lines) and failure parsing in `tools/ci/pc-gate-failure.ts`, plus `pc-gate-fallbacks.ts`, `pc-gate-notify.ts`, `pc-gate-real.ts`, `pc-gate-stale.ts`. Open: `tools/ci/pc-gate.ts` itself is still 767 lines (grew since the 754 measured); split its I/O and submit code.
+
+- 2026-12-10: slice pc-gate-nightly-read-split done (nightly status reads in tools/ci/pc-gate-nightly.ts; pc-gate.ts 719 lines).

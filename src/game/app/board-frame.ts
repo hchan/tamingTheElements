@@ -1,11 +1,12 @@
-import { actionFromKey, DirRepeat } from './board-keys';
+import { actionFromKey, actionFromPad, DirRepeat, type BoardAction } from './board-keys';
 import { boardInput, type BoardAction as ControllerAction } from './board-controller';
-import type { BoardCursor } from './board-cursor';
+import { dirFromKeys, dirFromPad, type BoardCursor } from './board-cursor';
 import { boardDrawList, type DrawItem, type DrawPoint } from './board-draw';
 import { layoutBoard } from './board-layout';
 import type { BoardRun, FightRequest } from './board-run';
+import { boardLine } from './board-lines';
 import { reachSquares } from './board-reach';
-import type { Move } from '../../core';
+import { pieceAt, type Move } from '../../core';
 
 /** Board scene model (archon-board-layer slice D, last pure step before the Phaser scene): input to draw list. No Phaser, no DOM. */
 export interface BoardFrameModel {
@@ -27,6 +28,8 @@ export interface FrameInput {
   readonly width: number;
   readonly height: number;
   readonly points?: readonly DrawPoint[];
+  /** Gamepad: standard-mapping buttons newly pressed this frame and stick or d-pad axes (-1..1). */
+  readonly pad?: { readonly pressed: readonly number[]; readonly axes?: readonly [number, number] };
 }
 
 export interface FrameResult {
@@ -45,16 +48,26 @@ export function newBoardFrameModel(run: BoardRun, cursor: BoardCursor): BoardFra
 /** One frame: held directions (auto-repeated) and pressed keys go through the controller, then the draw list is rebuilt. */
 export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResult {
   const actions: ControllerAction[] = [];
-  const dir = model.repeat.updateKeys(input.held, input.nowMs);
+  let reachLine: string | undefined;
+  // Keys win: the pad direction counts only when no key direction is held; one DirRepeat sees one direction per frame.
+  const ax = input.pad?.axes;
+  const dir = model.repeat.update(dirFromKeys(input.held) ?? (ax === undefined ? undefined : dirFromPad(ax[0], ax[1])), input.nowMs);
   if (dir !== undefined) actions.push({ kind: 'dir', dir });
-  for (const code of input.pressed) {
-    const a = actionFromKey(code);
+  const pressedActions: (BoardAction | undefined)[] = [...input.pressed.map(actionFromKey), ...(input.pad?.pressed ?? []).map(actionFromPad)];
+  for (const a of pressedActions) {
     if (a === 'confirm') actions.push({ kind: 'confirm' });
     else if (a === 'cancel') actions.push({ kind: 'cancel' });
-    else if (a === 'reach') model.showReach = !model.showReach;
+    else if (a === 'reach') {
+      model.showReach = !model.showReach;
+      const piece = model.showReach ? pieceAt(model.run.state, model.cursor.x, model.cursor.y) : undefined;
+      if (piece !== undefined) {
+        const reach = reachSquares(model.run.state, piece.x, piece.y);
+        reachLine = boardLine({ kind: 'reach', hero: piece.hero.id, squares: reach.length, contests: reach.filter((q) => q.contest).length });
+      }
+    }
     // 'concede' does nothing yet (no controller action for them).
   }
-  const lines: string[] = [];
+  const lines: string[] = reachLine === undefined ? [] : [reachLine];
   let fight: FightRequest | undefined;
   let pending: Move | undefined;
   for (const action of actions) {
