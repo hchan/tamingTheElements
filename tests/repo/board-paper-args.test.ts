@@ -25,7 +25,7 @@ describe('parseBoardPaperArgs', () => {
     expect(parseBoardPaperArgs(['--ai', ai, '300'])).toEqual({ games: 300, ai });
   });
   it.each([['--ai'], ['--ai', 'insane'], ['--ai', 'Normal'], ['--ai', '']])('rejects %j', (...bad) => {
-    const r = parseBoardPaperArgs(bad[0] as string[]);
+    const r = parseBoardPaperArgs(bad as string[]);
     expect('error' in r).toBe(true);
     if ('error' in r) expect(r.error).toContain('--ai');
   });
