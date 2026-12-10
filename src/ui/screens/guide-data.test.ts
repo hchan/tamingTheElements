@@ -2,7 +2,7 @@ import { BEATS, TRAP_DESCRIPTIONS, TRAP_NAMES, WEATHER_ELEMENTS } from '@core/in
 import { WEATHER_PM } from '@core/lazy-index';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
-import { commonAbilities, damageFactor, elementalAbilities, multText, trapVariants, weatherCards, wheelArrows } from './guide-data';
+import { GEM_GUIDE_INTRO, gemCards, commonAbilities, damageFactor, elementalAbilities, multText, trapVariants, weatherCards, wheelArrows } from './guide-data';
 import { COMMON_EFFECT, elementalEffect } from '../../game/platform/ability-text';
 import { ICON_NAMES } from './guide-icons';
 
@@ -82,5 +82,15 @@ describe('guide text is shared with the action-bar tooltips', () => {
   it('every card effect is the shared ability-text line', () => {
     for (const c of commonAbilities(DEFAULT_BINDINGS)) expect(c.effect).toBe(COMMON_EFFECT[c.id as keyof typeof COMMON_EFFECT]);
     for (const c of elementalAbilities(DEFAULT_BINDINGS)) expect(c.effect).toBe(elementalEffect(c.element));
+  });
+});
+
+describe('guide gem text (element gems G5)', () => {
+  it('has a card per gem element with three power-ups and a clean rule line', () => {
+    const cards = gemCards();
+    expect(cards.map((c) => c.element).sort()).toEqual(['air', 'earth', 'fire', 'water']);
+    for (const c of cards) expect(c.powers).toHaveLength(3);
+    expect(GEM_GUIDE_INTRO).toContain('12');
+    expect(GEM_GUIDE_INTRO).not.toMatch(/Arcade|ruleset|Capture|Classic/);
   });
 });
