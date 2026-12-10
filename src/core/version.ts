@@ -448,6 +448,8 @@
  *    Re-record reason: the event payload gained a field, so Arcade event hashes and any replay recording events change; state and behaviour are untouched.
  * 149: Arcade only (Classic hashes unchanged). Local Versus start placement: `ARCADE_SPAWN_INSET` 160 -> 320, so fighters start at x 640 and 1200 (480 px between the hero boxes, was 880) and the first exchange comes sooner (a headless playthrough showed 800 ms of movement and 6 attacks leaving both at 100%).
  *    Re-record reason: start positions moved on purpose, so Arcade goldens and baselines (round reset and terrain spawn keep-clear use the same spots) change.
+ * 150: Arcade only; Hard AI only (Classic hashes unchanged). Wall hold slice (ideas/done/wall-hold-stale-gate-durrok-slice.md): the Hard melee wall hold (`wallHoldStep`) is no longer switched off by the ARCADE_AI_STALE_TICKS staleness gate (an idle pinned foe never changes hp, so the hold dropped after 8 s); ranged heroes keep the gate.
+ *    Re-record reason: Hard AI movement changes, so Arcade goldens and the arcade-full baseline change; arcade-baseline and arcade-2v2 do not move.
  * (Unnumbered, dark: summon-moth-chase-burst-slice. No bump: with `withSummons` off nothing changes. A fire hero plants the Ember Moth, kind 5, that chases and bursts; go-live bumps SIM_VERSION in a later slice.)
  */
-export const SIM_VERSION = 149;
+export const SIM_VERSION = 150;

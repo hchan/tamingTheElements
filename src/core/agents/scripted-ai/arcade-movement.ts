@@ -56,7 +56,9 @@ export function wallHoldStep(level: ArcadeAiLevel, mem: Memory, view: Observatio
   const opp = view.opponent;
   if (self === undefined || opp === undefined || level < AI_HARD || a.phase !== RoundPhase.fight) return cmd;
   if (a.selfStun !== 0 || a.superActive || (self.flags & EntityFlag.frozen) !== 0) return cmd;
-  if (view.tick - mem[Mem.hpChangeAt] >= ARCADE_AI_STALE_TICKS || (cmd & (Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap)) !== 0) return cmd;
+  // SIM_VERSION 150+: a melee hold outlives the staleness gate (an idle pinned foe never changes hp, so the hold used to drop after 8 s); ranged keeps the escape.
+  const melee = a.chargeIn !== -1;
+  if ((!melee && view.tick - mem[Mem.hpChangeAt] >= ARCADE_AI_STALE_TICKS) || (cmd & (Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap)) !== 0) return cmd;
   return wallHold(self, opp, cmd, arcadePlayfield(), a.chargeIn === -1, a.wallExtra ?? 0);
 }
 
