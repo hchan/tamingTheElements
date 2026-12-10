@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-14
+priority: medium
 ---
 
 # Idle animation and element auras for every hero

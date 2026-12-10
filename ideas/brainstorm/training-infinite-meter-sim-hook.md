@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-28
+priority: medium
 ---
 
 # Training: infinite meter needs a sim hook

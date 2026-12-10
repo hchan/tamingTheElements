@@ -66,7 +66,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
 
 - **Metrics** (`tools/ci/always5-metrics.ts`, `pnpm always5:metrics [sample|report]`): appends `{t, load1, worktrees, mainRed}` to
   `<git common dir>/tte-gate/always5-metrics.jsonl`; `report` prints median and p95 load and red minutes. Writes only under `tte-gate/`.
-- **Mac load caps** (`tools/ci/cpu-slot.ts`, `gate-cache.ts`, `check-builder.ts`): heavy checks take one of `TTE_CPU_SLOTS` (default 2) locks
+- **Mac load caps** (`tools/ci/cpu-slot.ts`, `gate-cache.ts`, `check-builder.ts`): heavy checks take one of `TTE_CPU_SLOTS` (default 2, or 3 when the env is unset and load1 < 20) locks
   and wait while load is above the cap (wait timeout exit 75); `pnpm check:builder` is the builder-only targeted check (vitest related,
   `tsc -b`, eslint of changed files); risky paths get the same cheap check (the nightly `gate:commit` is the full check). `gate:fast` and `check:builder` skip on a stamp for an
   unchanged tree.
@@ -75,7 +75,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   server (`pnpm gpu:*`), no Mac fallback, and only cancels its own job id. Quiet 22:30-07:00 (the nightly owns the PC). Status:
   `<git common dir>/tte-gate/pc-gate-status.json` plus a history file. The first red verdict **freezes** main (canonical; today's code still ages a red 90 minutes or 3 failing files before it freezes); a pass clears it, and a freeze blocks the 02:00 push. A pending job whose sha is no longer main is superseded (cancelled, fresh run on main in
   the same tick) after 30 min (`SUPERSEDE_PENDING_MS`) only if it is still queued behind other jobs; the tick polls first, collects a
-  finished job and leaves an executing one to its 60 min limit (`STALE_PENDING_MS`, which cancels any pending job). Supersede runs inside
+  finished job and leaves an executing one alone until it has run 45 min (`RUNNING_CANCEL_MS`); past that a superseded or stale running job may be cancelled too, and at 60 min (`STALE_PENDING_MS`) any pending job is cancelled. Supersede runs inside
   the 22:30-07:00 window too (a pending job is always collected or expired), but the fresh submit on main waits for 07:00. An age-based
   freeze is lifted while a fresh run on a newer sha is in flight; a verdict clears or re-sets it, and a not-run or unreachable result
   re-freezes it (no verdict, no unfrozen main).

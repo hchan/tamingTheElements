@@ -1,7 +1,7 @@
 import { ALL_ABILITIES } from '../../../data/abilities-all';
 import {
   CHARGE_STUN_TICKS, GUARD_CHIP_PM, HIT_STOP_TICKS, HIT_STUN_TICKS, HitStopCause, HitStrength, CORNER_PUSH_RANGE_PX, KNOCKBACK_Q4, KO_HIT_STOP_TICKS,
-  PARRY_HIT_STOP_TICKS, TRAP_HIT_FLOOR, TRAP_SPIKE_STUN_TICKS, comboScalePm, hitStrengthFor, hitStunFor, type HitStrengthValue,
+  PARRY_HIT_STOP_TICKS, TRAP_HIT_FLOOR, TRAP_PM_CAP, TRAP_SPIKE_STUN_TICKS, comboScalePm, hitStrengthFor, hitStunFor, type HitStrengthValue,
 } from '../../../data/arcade';
 import { CHARACTERS } from '../../../data/characters';
 import { arcadeRaceNumbers, arcadeSuperPm } from '../../arcade-numbers';
@@ -111,7 +111,7 @@ export function applyArcadeHit(
   // floored at TRAP_HIT_FLOOR, before the chart (WP 39e), so a low-damagePm race's trap is not worth 13 HP.
   const pm = sup ? arcadeSuperPm(attDef?.id ?? '') : arcadeRaceNumbers(attDef?.id ?? '')[1];
   const trap = defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF;
-  const hitBase = trap ? Math.max((base * pm) / 1000, TRAP_HIT_FLOOR) : base;
+  const hitBase = trap ? Math.max((base * Math.min(pm, TRAP_PM_CAP)) / 1000, TRAP_HIT_FLOOR) : base;
   const racePm = trap ? 1000 : pm;
   const input = { base: hitBase, attackerMult: s.dmgMult[attacker] ?? 1, attEl, defEl, defReductionPct: damageDecreasePct(s, victim) };
   let charted = weatherDamage(s, computeDamage(input), attEl);

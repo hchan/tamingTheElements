@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS, type CharacterId } from '@core/index';
 import { clientLobbyLink, heroElementByte, type LobbyClient } from './online-lobby-link';
+import { lobbyElementName } from './online-lobby-view';
 
 const ORDER = ['fire', 'air', 'earth', 'water', 'void'];
 
@@ -12,6 +13,11 @@ describe('heroElementByte', () => {
       expect(b, c.id).toBeLessThanOrEqual(4);
       expect(ORDER[b], c.id).toBe(c.element);
       expect(heroElementByte(c.id)).toBe(b);
+    }
+  });
+  it('round-trips through the lobby view decoder to the hero element', () => {
+    for (const c of CHARACTERS) {
+      expect(lobbyElementName(heroElementByte(c.id)).toLowerCase(), c.id).toBe(c.element);
     }
   });
   it('gives 4 (void) for an unknown id without throwing', () => {

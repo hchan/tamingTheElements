@@ -1,4 +1,4 @@
-import { el } from '../dom';
+import { backLink, el } from '../dom';
 import { versionStamp } from '../version';
 import type { Screen } from './screen';
 
@@ -55,9 +55,7 @@ export function aboutScreen(): Screen {
       const ver = el('div', 'versionStamp', m.version);
       ver.id = 'aboutVersion';
       node.append(ver);
-      const back = el('a', 'menuLink', 'Back');
-      back.setAttribute('href', '#main');
-      node.append(back);
+      node.append(backLink());
       container.append(node);
     },
     unmount() {

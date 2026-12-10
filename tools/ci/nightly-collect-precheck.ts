@@ -9,7 +9,18 @@ import { redact } from './redact';
 export const PRECHECK_PREFIX = 'precheck:';
 const TIMEOUT_MS = 5 * 60_000;
 
-const lastLine = (s: string): string => redact(s).split('\n').map((l) => l.trim()).filter(Boolean).slice(-1)[0]?.slice(0, 300) ?? '';
+export const LINE_MAX = 300;
+
+/** Bound a line to LINE_MAX; a trailing `[...]` suffix (the claude-env keys note) survives and the middle is trimmed. */
+export function boundLine(line: string): string {
+  if (line.length <= LINE_MAX) return line;
+  const open = line.endsWith(']') ? line.lastIndexOf(' [') : -1;
+  const suffix = open >= 0 ? line.slice(open) : '';
+  if (suffix === '' || suffix.length > LINE_MAX / 2) return line.slice(0, LINE_MAX);
+  return `${line.slice(0, LINE_MAX - suffix.length - 3)}...${suffix}`;
+}
+
+const lastLine = (s: string): string => boundLine(redact(s).split('\n').map((l) => l.trim()).filter(Boolean).slice(-1)[0] ?? '');
 
 function step(d: FixDeps, name: string, cmd: string, args: string[]): string[] {
   const r = d.run(cmd, args, d.repo, d.env, TIMEOUT_MS);

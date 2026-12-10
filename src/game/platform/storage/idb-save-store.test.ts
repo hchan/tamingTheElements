@@ -14,6 +14,38 @@ beforeEach(() => {
 });
 
 describe('idb save store', () => {
+  it('retries the open after a failed open instead of caching the rejection', async () => {
+    const raw = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 2);
+      req.onsuccess = () => { resolve(req.result); };
+      req.onerror = () => { reject(req.error ?? new Error('open failed')); };
+    });
+    raw.close();
+    const s = createIdbSaveStore(undefined, () => 1, { notify: () => undefined, channel: null });
+    expect((await s.load()).ok).toBe(false);
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.deleteDatabase(DB_NAME);
+      req.onsuccess = () => { resolve(); };
+      req.onerror = () => { reject(req.error ?? new Error('delete failed')); };
+    });
+    const r = await s.load();
+    expect(r.ok && r.value.chapter).toBe(0);
+  });
+
+  it('releases its connection when a newer tab upgrades (blocking handler)', async () => {
+    const say = vi.fn();
+    const s = createIdbSaveStore(undefined, () => 1, { notify: say, channel: null });
+    expect((await s.load()).ok).toBe(true);
+    const upgraded = await Promise.race([
+      openDB(DB_NAME, 2, { upgrade() { /* newer tab */ } }).then((d) => { d.close(); return true; }),
+      new Promise<boolean>((resolve) => setTimeout(() => { resolve(false); }, 500)),
+    ]);
+    expect(upgraded).toBe(true);
+    // pinned: the store reopens at its own (now older) version, which fails with a VersionError; the player is told to reload
+    expect((await s.load()).ok).toBe(false);
+    expect(say).toHaveBeenCalledWith(expect.stringMatching(/Reload this page/));
+  });
+
   it('empty when nothing saved', async () => {
     const r = await createIdbSaveStore(createMemoryStorage(), () => 1).load();
     expect(r.ok && r.value.schemaVersion).toBe(2);
@@ -28,6 +60,18 @@ describe('idb save store', () => {
     mem.setItem(SAVE_KEY, '{"bogus":1}');
     const again = await s.load();
     expect(again.ok && again.value.chapter).toBe(3);
+  });
+
+  it('clear resolves and swallows a throwing mirror removeItem', async () => {
+    const throwing = {
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => {
+        throw new DOMException('denied', 'SecurityError');
+      },
+    };
+    const s = createIdbSaveStore(throwing, () => 1);
+    await expect(s.clear()).resolves.toBeUndefined();
   });
 
   it('save writes the mirror and keeps only 5 backups', async () => {
