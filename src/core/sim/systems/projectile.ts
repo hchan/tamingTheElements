@@ -23,10 +23,12 @@ import { canAct, isInvulnerable } from './arcade/stun';
 import { checkPerfectDodge } from './arcade/dash';
 import { releaseCount, slotAbility, SUPER_BULLET } from './ability-info';
 import { castDir } from './arcade/aim';
+import { gemHoming, gemOnSpawn, gemPower, shardGrace } from './arcade/gem-effects';
 import { shotBlocked } from './arcade/terrain';
 import { freeRoot } from './arcade/snag';
 import { douseTraps } from './arcade/trap';
 import { SANDSTORM_SHOT_SPEED_PM, SNAG_FIRE_ABILITIES, Weather } from '../../data/arcade';
+import { GEM_SHARD_COUNT, GEM_SHARD_DAMAGE_PM, GEM_SHARD_GRACE_TICKS, GEM_SHARD_SIZE_PM, GemWater } from '../../data/gems';
 
 /** Ability index used for SimState.defId (set A then set B). */
 export const ABILITY_DEFS: readonly AbilityDef[] = ALL_ABILITIES;
@@ -102,14 +104,19 @@ export function fire(world: SimWorld, sink: EventSink, team: number, charId: num
     // not incremented and the maxActive cap never applies. Replicated. The cooldown, however, is booked by
     // doAbility (`lastUsed = now`) for every ability cast from a slot, so it does apply (abilities-range.json
     // canFireAtCooldown 10000 false / 10001 true).
-    for (const d of OMNI_DIRS) spawnBullet(world, charId, defIdx, def, d);
+    for (const d of OMNI_DIRS) {
+      const bid = spawnBulletId(world, charId, defIdx, def, d);
+      if (bid >= 0) gemOnSpawn(s, charId, bid);
+    }
     s.abil[cooldownIdx(charId, slot)] = tick + cooldownTicksFor(def, isArcade(s)) + 1;
     onArcadeCast(s, sink, charId, team, slot);
     return;
   }
   // A full entity table means no bullet: the cast must not book a cooldown or leak an active count. Arcade fires along
   // the 8-way aim: a diagonal moves +-speed on both axes (DIR8 table, no normalisation).
-  if (!spawnBullet(world, charId, defIdx, def, castDir(s, charId))) return;
+  const bid = spawnBulletId(world, charId, defIdx, def, castDir(s, charId));
+  if (bid < 0) return;
+  gemOnSpawn(s, charId, bid);
   const ci = countIdx(charId, slot);
   s.abil[ci] = (s.abil[ci] ?? 0) + 1;
   // Legacy cooldown is strict (>) in ms, so the next fire is one tick after the cooldown elapses.
@@ -127,6 +134,38 @@ function despawn(world: SimWorld, id: number, holder: number): void {
   const s = world.state;
   if ((s.hitMask[id] ?? 0) !== SUPER_BULLET) releaseCount(s, holder, s.defId[id] ?? 0);
   freeEntity(s, id);
+}
+
+/**
+ * Splitting shards (gem, water power 1): a bullet of a water fighter under it ends (a hit, or leaving the arena at max range)
+ * in GEM_SHARD_COUNT shards fanned from `x, y` along `dir` and its neighbours. Shards are small, uncounted (SUPER_BULLET),
+ * never split again and ignore the foe for GEM_SHARD_GRACE_TICKS (`expireTick` is their no-hit-before tick).
+ */
+function gemSplit(world: SimWorld, bullet: number, x: number, y: number, dir: number): void {
+  const s = world.state;
+  if (s.gems.length === 0 || (s.hitMask[bullet] ?? 0) === SUPER_BULLET) return;
+  const owner = s.owner[bullet] ?? 0;
+  if (!gemPower(s, owner, 2, GemWater.shards)) return;
+  const defIdx = s.defId[bullet] ?? 0;
+  const def = ABILITY_DEFS[defIdx];
+  const alt: AbilityDefB | undefined = ALL_ABILITIES[defIdx];
+  if (def === undefined || alt?.hoverStopPx !== undefined) return;
+  const w = ((s.w[bullet] ?? 0) * GEM_SHARD_SIZE_PM) / 1000;
+  const h = ((s.h[bullet] ?? 0) * GEM_SHARD_SIZE_PM) / 1000;
+  const hp = ((s.hp[bullet] ?? 0) * GEM_SHARD_DAMAGE_PM) / 1000;
+  for (let i = 0; i < GEM_SHARD_COUNT; i++) {
+    const id = spawnBulletId(world, owner, defIdx, def, (dir + 7 + i) & 7);
+    if (id < 0) return;
+    s.hitMask[id] = SUPER_BULLET;
+    s.expireTick[id] = now(s) + GEM_SHARD_GRACE_TICKS;
+    s.w[id] = w;
+    s.h[id] = h;
+    s.x[id] = x;
+    s.px[id] = x;
+    s.y[id] = y;
+    s.py[id] = y;
+    s.hp[id] = hp;
+  }
 }
 
 /** The shooter team's current character (legacy `opponent.targetPlayer`), or the caster when the team is wiped. */
@@ -179,6 +218,7 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (s.kind[id] !== EntityKind.projectile || ((s.flags[id] ?? 0) & EntityFlag.alive) === 0) continue;
     shrinkStep(world, id, tick);
+    gemHoming(world, id);
     s.px[id] = s.x[id] ?? 0;
     s.py[id] = s.y[id] ?? 0;
     s.x[id] = (s.x[id] ?? 0) + (s.vx[id] ?? 0);
@@ -187,6 +227,7 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     const y = s.y[id] ?? 0;
     // Legacy tests only the top-left corner against the viewport.
     if (x > a.x + a.w || x < a.x || y > a.y + a.h || y < a.y) {
+      gemSplit(world, id, Math.max(a.x, Math.min(a.x + a.w, x)), Math.max(a.y, Math.min(a.y + a.h, y)), (((s.dir[id] ?? 0) + 4) & 7));
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }
@@ -218,6 +259,7 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     const box = { x, y, w: s.w[id] ?? 0, h: s.h[id] ?? 0 };
     const tbox = { x: s.x[target] ?? 0, y: s.y[target] ?? 0, w: s.w[target] ?? 0, h: s.h[target] ?? 0 };
     if (!aabbOverlap(box, tbox)) continue;
+    if (shardGrace(s, id)) continue;
     if (isInvulnerable(s, target)) {
       // Arcade only: an invulnerable character lets bullets through; a dasher may score a perfect dodge.
       checkPerfectDodge(s, sink, id, target);
@@ -241,6 +283,7 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
       s.hp[target] = (s.hp[target] ?? 0) - amount;
       sink.emit(id, SimEventKind.damage, { target, attacker, amount });
     }
+    if (isArcade(s) && s.team[id] !== s.team[target]) gemSplit(world, id, x, y, s.dir[id] ?? 0);
     onProjectileHit(world, ABILITY_DEFS[s.defId[id] ?? 0]?.id ?? '', target, attacker);
     // Arcade releases on the shooter (KNOWN-BUG:bullet-count-on-active fixed there: a tag must not strand its count).
     despawn(world, id, isArcade(s) ? attacker : hitHolder(world, id));
