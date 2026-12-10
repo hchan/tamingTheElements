@@ -10,6 +10,11 @@ test('about shows the credits backdrop with readable text', async ({ page }, inf
   await expect.poll(() => page.locator('.heading').first().getAttribute('data-splash'), { message: 'about heading wears the credits splash' }).toBe('credits');
   await expect(page.locator('.aboutPanel')).toBeVisible();
   await expect(page.locator('.contactLink').first()).toBeVisible();
-  await info.attach('about-credits', { body: await page.screenshot(), contentType: 'image/png' });
+  // The credits list sits below the fold at 720p: every credit line must be visible in the shot (idea about-screenshot-credits-cut-off).
+  const lastCredit = page.locator('.creditsList li').last();
+  await expect(lastCredit).toBeVisible();
+  await lastCredit.scrollIntoViewIfNeeded();
+  await expect(lastCredit, 'last credit line is inside the captured viewport').toBeInViewport({ ratio: 1 });
+  await info.attach('about-credits', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   if (errors.length > 0) throw new Error(errors.join('\n'));
 });
