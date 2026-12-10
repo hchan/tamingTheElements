@@ -11,10 +11,12 @@
  *   sim: yes|no          (optional, default no)
  *   size: S|M|L          (optional, default S)
  *   blocked-by: <slug>   (optional)
+ *   priority: high|medium|low  (optional, default low)
  * Slugs already present in ideas/ (any folder) are skipped: `skip <slug>: exists in <path>`.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { localDate } from './local-date';
 import { FIELD_LINE_RE, HEADING_RE } from './scout-format';
 
 export interface Brief { slug: string; fields: Record<string, string> }
@@ -28,12 +30,14 @@ export function parseBriefs(text: string): { briefs: Brief[]; problems: string[]
   for (const line of text.split('\n')) {
     const h = HEADING_RE.exec(line);
     if (h) { cur = { slug: h[1] as string, fields: {} }; briefs.push(cur); continue; }
+    if (/^#{1,6}\s/.test(line)) { cur = undefined; continue; }
     const f = FIELD_LINE_RE.exec(line);
     if (f && cur) cur.fields[f[1] as string] = (f[2] as string).trim();
   }
   for (const b of briefs) {
     for (const k of REQUIRED) if (!b.fields[k]) problems.push(`${b.slug}: missing ${k}:`);
     if (b.fields.sim && !/^(yes|no)$/.test(b.fields.sim)) problems.push(`${b.slug}: sim must be yes or no`);
+    if (b.fields.priority && !/^(high|medium|low)$/.test(b.fields.priority)) problems.push(`${b.slug}: priority must be high, medium or low`);
     if (b.fields.size && !/^[SML]$/.test(b.fields.size)) problems.push(`${b.slug}: size must be S, M or L`);
   }
   return { briefs, problems };
@@ -51,7 +55,7 @@ export function findExisting(slug: string, ideasDir = 'ideas'): string | undefin
 
 export function ideaText(b: Brief, added: string): string {
   const f = b.fields;
-  const lines = ['---', 'status: idea', `added: ${added}`, `sim: ${f.sim ?? 'no'}`, `size: ${f.size ?? 'S'}`];
+  const lines = ['---', 'status: idea', `priority: ${f.priority ?? 'low'}`, `added: ${added}`, `sim: ${f.sim ?? 'no'}`, `size: ${f.size ?? 'S'}`];
   if (f['blocked-by']) lines.push(`blocked-by: ${f['blocked-by']}`);
   lines.push('---', '', `# ${b.slug}`, '', `Goal: ${f.goal}`, '', `Files: ${f.files}`, '', `Test: ${f.test}`, '', `Acceptance: ${f.acceptance}`, '');
   return lines.join('\n');
@@ -79,7 +83,7 @@ if (process.argv[1]?.endsWith('scout-to-ideas.ts')) {
   if (problems.length) process.exit(1);
   const { create, skips } = planIdeas(briefs);
   for (const s of skips) console.log(s);
-  const added = new Date().toISOString().slice(0, 10);
+  const added = localDate();
   for (const b of create) {
     const path = join('ideas/brainstorm', `${b.slug}.md`);
     console.log(`${write ? 'write' : 'would write'} ${path}`);

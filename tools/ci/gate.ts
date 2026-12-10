@@ -5,11 +5,12 @@
  * not proof. Pure helpers are exported for tests/repo/gate.test.ts; the I/O sits below them.
  */
 import { registerBgjob } from './e2e-bgjob';
-import { withGateResult } from './gate-result';
+import { redDetail, withGateResult } from './gate-result';
 import { recordGateEvidence } from './gate-evidence';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, statfsSync } from 'node:fs';
-import { freemem } from 'node:os';
+import { freemem, loadavg } from 'node:os';
+import { overlapGates } from './gate-overlap';
 import { join } from 'node:path';
 import { lintPlan } from './lint-targets';
 import { remoteAlias } from './redact';
@@ -42,9 +43,22 @@ function changedForLint(cwd: string): string[] | undefined {
   }
 }
 
+/** Full gate lint: no cache, so type-aware errors caused by OTHER files changing are never hidden by a content-cache hit. */
+export function fullLintCommand(): readonly string[] {
+  return [...PNPM_RUN.slice(0, 2), 'exec', 'eslint', '.'];
+}
+
+/** Changed-files lint (cached, content strategy). */
+export function changedLintCommand(files: readonly string[]): readonly string[] {
+  return [...PNPM_RUN.slice(0, 2), 'exec', 'eslint', '--cache', '--cache-strategy', 'content', '--cache-location', '.scratch/eslintcache', ...files];
+}
+
 /** `gate:commit` lints only changed files (a command override); an empty override keeps the full `pnpm run lint`. */
-function lintOverride(a: Args, cwd: string, log: (s: string) => void): Record<string, readonly string[]> {
-  if (a.full || a.fromPush) return {};
+export function lintOverride(a: Args, cwd: string, log: (s: string) => void): Record<string, readonly string[]> {
+  if (a.full || a.fromPush) {
+    log('gate:commit: lint all (no cache)');
+    return { lint: fullLintCommand() };
+  }
   const top = gitOk(cwd, ['rev-parse', '--show-toplevel']) ?? cwd;
   const files = lintPlan(changedForLint(cwd), (p) => existsSync(join(top, p)));
   if (!files) {
@@ -53,7 +67,7 @@ function lintOverride(a: Args, cwd: string, log: (s: string) => void): Record<st
   }
   log(`gate:commit: lint ${files.length} changed files (--full lints all)`);
   if (files.length === 0) return { lint: ['node', '-e', '0'] };
-  return { lint: [...PNPM_RUN.slice(0, 2), 'exec', 'eslint', '--cache', '--cache-strategy', 'content', '--cache-location', '.scratch/eslintcache', ...files] };
+  return { lint: changedLintCommand(files) };
 }
 
 type StepRow = { name: string; sec: number; code: number };
@@ -147,7 +161,7 @@ function printCommitReport(a: Args, r: { results: StepRow[]; failed: StepRow[]; 
   }
 }
 
-async function runCommit(a: Args, cwd: string): Promise<number> {
+async function runCommit(a: Args, cwd: string, setDetail: (d: string) => void = () => undefined): Promise<number> {
   const log = (s: string): void => {
     if (!a.json) console.log(s);
   };
@@ -172,7 +186,7 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
   }
   const head = gitOk(cwd, ['rev-parse', 'HEAD']) ?? '';
   const freeDisk = (): number => { try { const f = statfsSync(cwd); return Math.round((f.bavail * f.bsize) / 2 ** 30); } catch { return -1; } };
-  const sys = (): { freeRamMb: number; freeDiskGb: number } => ({ freeRamMb: Math.round(freemem() / 2 ** 20), freeDiskGb: freeDisk() });
+  const sys = (): { freeRamMb: number; freeDiskGb: number; load1: number; overlapGates: number } => ({ freeRamMb: Math.round(freemem() / 2 ** 20), freeDiskGb: freeDisk(), load1: Math.round((loadavg()[0] ?? 0) * 100) / 100, overlapGates: overlapGates(cwd) });
   // An in-progress summary is written before every stage: a run killed mid-stage leaves it (complete:false) so the report says where it died.
   const progress: Progress = (res, tl, running) => {
     try { writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results: res, tails: tl, totalSec: Math.round((performance.now() - wall0) / 1000), head, finishedAt: new Date().toISOString(), complete: false, running, ...sys() })); } catch { /* evidence only */ }
@@ -189,6 +203,8 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
   printCommitReport(a, { results, failed, totalSec, key: key0, dirty });
   if (!a.hook && process.platform === 'darwin') recordMacRun(cwd, { kind: 'gate', verdict: failed.length ? 'red' : 'ok', code: failed.length ? 1 : 0, ...(failed[0] ? { stage: failed[0].name } : {}) });
   if (failed.length) {
+    const first = (failed.find((r) => r.code !== SKIPPED_EXIT) ?? failed[0]) as StepRow;
+    setDetail(redDetail(first.name, tails[first.name] ?? failedTail));
     if (failedTail && (a.hook || (failed[0] as { name: string }).name === 'size:check')) console.error(`${(failed[0] as { name: string }).name} failed, last lines:\n${failedTail}`);
     return a.hook ? 2 : 1;
   }
@@ -359,7 +375,8 @@ export async function main(argv: string[], env: Env = process.env, cwd = process
     if (stale.message) console.log(stale.message);
     if (stale.refuse) return EXIT_GATE_STALE_BASE;
   }
-  const code = a.kind === 'commit' ? await withGateResult(cwd, 'commit', () => runCommit(a, cwd)) : await runPush(a, cwd, env);
+  let detail: string | undefined;
+  const code = a.kind === 'commit' ? await withGateResult(cwd, 'commit', () => runCommit(a, cwd, (d) => { detail = d; }), () => detail) : await runPush(a, cwd, env);
   if (!a.dryRun && !a.verify) recordGateEvidence(cwd, a.kind === 'commit' ? 'gate-commit' : 'e2e-specs', code);
   return code;
 }

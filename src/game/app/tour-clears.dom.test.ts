@@ -1,8 +1,31 @@
 // @vitest-environment happy-dom
 import { newEmptyState, type SaveV2 } from '@core/menu-index';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Result, SaveStore } from '../platform/storage/save-store';
+import { createLocalSaveStore, browserStorage } from '../platform/storage/local-save-store';
+import { DEFAULT_UI_FLAGS } from '../platform/flags';
+import { ARCADE_RACES } from './arcade-pick';
+import { bonusStageStart, type BonusStageState } from './bonus-stage-model';
+import { TOUR_KEY } from './tour-store';
+import { TOUR_STAGES, serializeRun, startRun } from './tour-model';
+import { tourScreen } from './tour';
 import { appendTourClearTitle, recordTourClear } from './tour-clears';
+
+const h = vi.hoisted(() => ({
+  onResult: undefined as undefined | ((r: { outcome: string }) => void),
+  onDone: undefined as undefined | ((s: BonusStageState) => void),
+}));
+vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => true }));
+vi.mock('./tour-preload', () => ({
+  preloadBattleModules: () => Promise.resolve({
+    arcadeSetup: { arcadeLaunch: (_p: unknown, _s: unknown, o: { onResult: typeof h.onResult }) => { h.onResult = o.onResult; return {}; } },
+    phaserConfig: { createGame: () => ({ destroy: () => undefined, events: { once: (_e: string, f: () => void) => { f(); } } }) },
+  }),
+}));
+vi.mock('./bonus-stage-view', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./bonus-stage-view')>()),
+  bonusStageView: (o: { onDone: typeof h.onDone }) => { h.onDone = o.onDone; return { view: document.createElement('div'), stop: () => undefined }; },
+}));
 
 function stub(initial: SaveV2, failLoad = false): { store: SaveStore; saved: SaveV2[] } {
   const saved: SaveV2[] = [];
@@ -32,6 +55,15 @@ describe('recordTourClear', () => {
 });
 
 describe('appendTourClearTitle', () => {
+  it('resolves and leaves the card unchanged when load or ready rejects', async () => {
+    const a = document.createElement('div');
+    const b = document.createElement('div');
+    await expect(appendTourClearTitle(a, undefined, () => Promise.reject(new Error('boom')))).resolves.toBeUndefined();
+    await expect(appendTourClearTitle(b, Promise.reject(new Error('boom')), () => Promise.resolve(3))).resolves.toBeUndefined();
+    expect(a.children).toHaveLength(0);
+    expect(b.children).toHaveLength(0);
+  });
+
   it('shows the title for the count, after the pending save', async () => {
     const card = document.createElement('div');
     let order = '';
@@ -47,5 +79,37 @@ describe('appendTourClearTitle', () => {
     await appendTourClearTitle(b, undefined, () => Promise.resolve(null));
     expect(a.children).toHaveLength(0);
     expect(b.children).toHaveLength(0);
+  });
+});
+
+describe('World Tour clear through the Bonus Stage', () => {
+  afterEach(() => { document.body.replaceChildren(); });
+  it('beating the Void (a bonus stage is due) counts the clear once and the won card shows the title', async () => {
+    const [A, B, C] = ARCADE_RACES;
+    if (!A || !B || !C) throw new Error('need three arcade races');
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList,
+    );
+    const data = new Map([[TOUR_KEY, serializeRun({ ...startRun([A, B, C], 7), stage: TOUR_STAGES - 1 })]]);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const screen = tourScreen({
+      flags: { ...DEFAULT_UI_FLAGS },
+      navigate: vi.fn(),
+      storage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) },
+      randomSeed: () => 1,
+    });
+    screen.mount(host);
+    document.getElementById('tourResumeRun')?.click();
+    document.getElementById('tourFight')?.click();
+    await vi.waitFor(() => { expect(h.onResult).toBeDefined(); });
+    h.onResult?.({ outcome: 'win' });
+    h.onDone?.(bonusStageStart('ice'));
+    document.getElementById('bonusContinue')?.click();
+    const saves = createLocalSaveStore(browserStorage() ?? localStorage, () => 0);
+    await vi.waitFor(() => { expect(host.querySelector('#tourClearTitle')).not.toBeNull(); });
+    const loaded = await saves.load();
+    expect(loaded.ok && loaded.value.tourClears).toBe(1);
+    screen.unmount();
   });
 });

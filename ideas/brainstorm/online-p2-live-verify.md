@@ -1,5 +1,7 @@
 ---
 status: idea
+added: 2026-11-29
+priority: medium
 ---
 # Online P2 live two-client check
 
@@ -14,3 +16,6 @@ Steps (headless only; relay address from env, never printed or committed):
 5. Screenshot both HUDs; the guest's action bar, meter and refusal notice must match the guest's team.
 
 Known gap: touch-controls still hardcodes team 0 (phone work is dropped).
+
+## Progress (guest side feeds)
+- 2026-12-10: `feedCleanse` and `pollLowHealth` now follow the local side (guest hears its own low-health warning, its own tag-in clears the swap notice); see ideas/done/online-guest-side-feeds.md. Live two-client check still open.

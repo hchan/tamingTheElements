@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BONUS_KEY, NO_REWARDS, grantReward, loadRewards } from './bonus-stage-store';
+import { memoryStorage } from './online-quick-kit';
 import type { TourStorage } from './tour-store';
 
 const mem = (init?: string): TourStorage => {
-  const data = new Map<string, string>();
-  if (init !== undefined) data.set(BONUS_KEY, init);
-  return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); } } as TourStorage;
+  const s = memoryStorage();
+  if (init !== undefined) s.setItem(BONUS_KEY, init);
+  return s;
 };
 
 describe('bonus stage rewards store', () => {

@@ -1,10 +1,12 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EXIT_BY_KIND, EXIT_NOT_CLEAN_MAIN, EXIT_USAGE, parseArgs, runCli } from '../../tools/ci/push-main';
+import { EXIT_BY_KIND, EXIT_NOT_CLEAN_MAIN, EXIT_USAGE, parseArgs, realDeps, runCli } from '../../tools/ci/push-main';
 import type { PusherDeps } from '../../tools/ci/pusher';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'b'.repeat(40);
+const SHA = fakeSha('b');
 const ok = { code: 0, stdout: '', stderr: '' };
 const scratch = (): string => {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
@@ -23,10 +25,10 @@ const deps = (branch: string, porcelain: string, calls: string[][]): PusherDeps 
 
 describe('push:main CLI', () => {
   it('requires exactly one full hex sha', () => {
-    expect(parseArgs([]).error).toBeDefined();
-    expect(parseArgs(['HEAD']).error).toBeDefined();
-    expect(parseArgs(['abc123']).error).toBeDefined();
-    expect(parseArgs([SHA, SHA]).error).toBeDefined();
+    expect(parseArgs([]).error).toMatch(/^usage: push:main/);
+    expect(parseArgs(['HEAD']).error).toBe('refusing "HEAD": not a full hex sha');
+    expect(parseArgs(['abc123']).error).toBe('refusing "abc123": not a full hex sha');
+    expect(parseArgs([SHA, SHA]).error).toMatch(/^usage: push:main/);
     expect(parseArgs([SHA]).sha).toBe(SHA);
   });
   it('maps every outcome kind to an exit code; only pushed and already-on-origin are 0', () => {
@@ -47,6 +49,24 @@ describe('push:main CLI', () => {
     expect(r.line).toMatch(/^push:main pushed lease=\w+: .*manual push:main/);
     expect(calls).toContainEqual(['push', 'origin', `${SHA}:main`]);
     expect(calls.flat()).not.toContain('--force');
+  });
+  it('real deps carry the shadow evidence path under the git common dir', () => {
+    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
+    const d = realDeps();
+    expect(d.evidencePath).toBe(join(common, 'tte-gate', 'evidence.jsonl'));
+    expect(d.bindEvidence).toBeUndefined();
+  });
+  it('a ledger that would refuse still pushes (shadow only) and logs a shadow row', async () => {
+    const calls: string[][] = [];
+    const d = deps('main', '', calls);
+    const dir = scratch();
+    const out: string[] = [];
+    const run = d.run;
+    const r = await runCli([SHA], { ...d, evidencePath: join(dir, 'evidence.jsonl'), out: (s) => out.push(s), run: (c, a, w, e) => (a[0] === 'rev-parse' ? { ...ok, stdout: 'tree1\n' } : run(c, a, w, e)) });
+    expect(r.code).toBe(0);
+    expect(calls).toContainEqual(['push', 'origin', `${SHA}:main`]);
+    expect(out.join('')).toContain('would refuse');
+    expect(readFileSync(join(dir, 'evidence-shadow.jsonl'), 'utf8')).toContain('"verdict":"refuse"');
   });
   it('is wired: package.json script and skill step 3 use it', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };

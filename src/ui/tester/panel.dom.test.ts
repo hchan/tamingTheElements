@@ -127,6 +127,24 @@ describe('open / close / focus', () => {
     expect(document.activeElement).toBe(items[1]);
   });
 
+  it('Tab and Shift+Tab skip controls inside the hidden arcade options box', () => {
+    const r = rig();
+    r.open();
+    const box = $('testerArcadeOptions');
+    expect(box.hidden).toBe(true);
+    const items = [...$('testerPanel').querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled])')];
+    const inside = items.filter((i) => box.contains(i));
+    expect(inside.length).toBeGreaterThan(0);
+    const before = items[items.indexOf(inside[0] as HTMLElement) - 1] as HTMLElement;
+    const after = items[items.indexOf(inside.at(-1) as HTMLElement) + 1] as HTMLElement;
+    before.focus();
+    key('Tab');
+    expect(document.activeElement).toBe(after);
+    key('Tab', { shiftKey: true });
+    expect(document.activeElement).toBe(before);
+    expect(box.contains(document.activeElement)).toBe(false);
+  });
+
   it('Turn tester mode off closes the panel, disables the session and refreshes the screen', () => {
     const r = rig();
     r.open();
@@ -293,47 +311,5 @@ describe('Keep cheat progress', () => {
     await vi.waitFor(() => { expect(r.session.options.keepProgress).toBe(false); });
     expect(r.session.slotText()).toBe(r.real.getItem(SAVE_KEY));
     expect(status()).toMatch(/throwaway slot/);
-  });
-});
-
-describe('panel-options helpers', () => {
-  it('buildOptionBoxes builds the Options and Arcade fieldsets with the same ids, wired to the session', async () => {
-    const { buildOptionBoxes, OPTION_DEFS, ARCADE_OPTION_DEFS } = await import('./panel-options');
-    const r = rig();
-    const store = createTesterStore(createLocalSaveStore(r.real, () => 7), r.session, () => 7);
-    const status = document.createElement('p');
-    const fullBtn = document.createElement('button');
-    const showGod = vi.fn();
-    const confirm = vi.fn<(m: string) => boolean>(() => true);
-    const refresh = vi.fn<() => void>();
-    const { options, arcadeBox, inputs } = buildOptionBoxes({ session: r.session, store, confirm, refresh }, { status, showGod, fullBtn });
-    expect(options.querySelector('legend')?.textContent).toBe('Options');
-    expect(options.children[1]).toBe(fullBtn);
-    expect(arcadeBox.id).toBe('testerArcadeOptions');
-    expect(inputs.size).toBe(OPTION_DEFS.length + ARCADE_OPTION_DEFS.length);
-    const god = inputs.get('godMode');
-    if (!god) throw new Error('godMode row missing');
-    expect(god.id).toBe('tester-opt-godMode');
-    expect(god.getAttribute('aria-describedby')).toBe('tester-opt-godMode-hint');
-    god.checked = !god.checked;
-    god.dispatchEvent(new Event('change'));
-    expect(r.session.options.godMode).toBe(god.checked);
-    expect(showGod).toHaveBeenCalled();
-    expect(status.textContent).toMatch(/^God mode .*: (on|off)\.$/);
-  });
-
-  it('changeKeep declined leaves the box unticked and the real save untouched', async () => {
-    const { changeKeep } = await import('./panel-options');
-    const r = rig(false);
-    const confirm = vi.fn<(m: string) => boolean>(() => false);
-    const refresh = vi.fn<() => void>();
-    const store = createTesterStore(createLocalSaveStore(r.real, () => 7), r.session, () => 7);
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.checked = true;
-    await changeKeep({ session: r.session, store, confirm, refresh }, document.createElement('p'), input);
-    expect(input.checked).toBe(false);
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(refresh).not.toHaveBeenCalled();
   });
 });

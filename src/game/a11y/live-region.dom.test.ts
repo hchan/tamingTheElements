@@ -2,13 +2,12 @@
 import { SimEventKind, type SimEvent } from '@core/index';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Announcer, LOW_HEALTH, MATCH_START, announcementsFor, createLiveRegion } from './announcer';
+import { ev } from './a11y-event-kit';
 
 // Moved down from tests/e2e/a11y-features.spec.ts (screen reader announcements): the real DOM nodes and the text that lands in them.
 afterEach(() => {
   document.body.replaceChildren();
 });
-
-const ev = (kind: SimEvent['kind'], extra: Record<string, number> = {}): SimEvent => ({ ...extra, tick: 1, sourceId: 0, kind, seq: 0 });
 
 function mount(): { polite: HTMLElement; assertive: HTMLElement; announcer: Announcer; feed: (events: SimEvent[]) => void } {
   document.body.replaceChildren();

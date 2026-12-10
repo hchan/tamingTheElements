@@ -1,6 +1,9 @@
 import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
 import { chargeNotice } from '../hud/swap-notice';
+import { TICKS_PER_SEC } from '../hud/stun-secs';
+import { STAGE_ELEMENTS } from '../fx/element-colors';
 import type { MatchEnd } from './launch';
+
 
 /**
  * The pure decisions of the Arena scene (no Phaser, no DOM), pulled out so they can be unit-tested: which hero is active, why an
@@ -59,7 +62,7 @@ export function runLineFor(view: Pick<RenderView, 'forEachCharacter' | 'actionBa
   if (arcade.stunned(hero.id)) return "Can't run while stunned";
   if (arcade.rooted(hero.id)) return "Can't run while rooted";
   const left = arcade.runIn(hero.id);
-  return left > 0 ? `${run.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME} in ${String(Math.ceil(left / 50))} s` : undefined;
+  return left > 0 ? `${run.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME} in ${String(Math.ceil(left / TICKS_PER_SEC))} s` : undefined;
 }
 
 /**
@@ -113,7 +116,7 @@ export function buildMatchEnd(
 export function demoMatch(base: MatchSetup, hero: string | null, arcade: boolean, foe: string | null = null, cc = false): MatchSetup {
   const withLead = hero ? { ...base, p1: [{ character: characterId(hero), xp: 0 }, ...base.p1.slice(1)] } : base;
   const withHero = foe ? { ...withLead, p2: [{ character: characterId(foe), xp: 0 }, ...base.p2.slice(1)] } : withLead;
-  return arcade ? { ...withHero, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, ...(cc ? { withCrowdControl: true } : {}) } } : withHero;
+  return arcade ? { ...withHero, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withWeather: true, ...(cc ? { withCrowdControl: true } : {}) } } : withHero;
 }
 
 /**
@@ -135,7 +138,7 @@ export function effectsHeld(paused: boolean, ageing: boolean, ended = false): bo
 export function firstBackdropElement(stage: number, heroElement: string | undefined, voidFight = false): string | undefined {
   if (voidFight) return 'void';
   if (heroElement === 'void') return heroElement;
-  return ['fire', 'water', 'earth', 'air'][stage - 1] ?? heroElement;
+  return STAGE_ELEMENTS[stage - 1] ?? heroElement;
 }
 
 /** The Arcade floor image the Arena adds under the terrain view: duck-typed so the pure logic needs no Phaser. */

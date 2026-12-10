@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Own-element patch effects (ideas/in-progress/own-element-tile-effects.md, WP 1): a hero standing on a stage patch of its own
+// Own-element patch effects (ideas/done/own-element-tile-effects.md, WP 1): a hero standing on a stage patch of its own
 // element shows that element's looping animation (water motes plus a plus pulse on each heal, fire flames, air wind swirls,
 // earth plates and dust); it starts on entering, stops on leaving, covers both teams, and reduced motion draws a static glow.
 // The stage is forced with the race's weather call. SHOT_DIR=<dir> saves a screenshot per element (headless).

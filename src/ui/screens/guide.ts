@@ -1,5 +1,7 @@
+import { GEM_GUIDE_LIVE } from '../../game/platform/gem-guide-info';
 import { getBindings } from '../../game/platform/input/bindings';
-import { el } from '../dom';
+import { cap } from '../../game/platform/text';
+import { el, svgEl } from '../dom';
 import { focusHeading } from '../keyboard';
 import { ELEMENT_MARKS } from '../element-marks';
 import { iconSvg } from './guide-icons';
@@ -7,6 +9,8 @@ import {
   WHEEL_ORDER,
   commonAbilities,
   elementalAbilities,
+  GEM_GUIDE_INTRO,
+  gemCards,
   multText,
   weatherCards,
   wheelArrows,
@@ -14,9 +18,6 @@ import {
 } from './guide-data';
 import type { Screen } from './screen';
 import '../styles/guide.css';
-
-const NS = 'http://www.w3.org/2000/svg';
-const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Node centres on a 400 x 400 wheel, clockwise from the top (the same order as WHEEL_ORDER). */
 const NODES: readonly (readonly [number, number])[] = [
@@ -26,15 +27,8 @@ const NODES: readonly (readonly [number, number])[] = [
   [64, 200],
 ];
 
-function svgEl(tag: string, attrs: Readonly<Record<string, string>>, text?: string): SVGElement {
-  const n = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
-
 /** The damage wheel: four element discs, an arrow from each element to the one it beats, the multiplier on the arrow. */
-export function wheelSvg(): SVGSVGElement {
+function wheelSvg(): SVGSVGElement {
   const svg = svgEl('svg', { viewBox: '0 0 400 400', class: 'guideWheel', role: 'img', 'aria-label': 'Element damage wheel' }) as SVGSVGElement;
   svg.append(svgEl('defs', {}));
   const defs = svg.firstChild as SVGElement;
@@ -93,7 +87,8 @@ function card(c: AbilityCard, extraClass: string): HTMLElement {
     const ul = el('ul', 'guideVariants');
     for (const v of c.variants) {
       const row = el('li', 'guideVariant');
-      row.dataset.element = v.element;
+      if (v.element !== undefined) row.dataset.element = v.element;
+      if (v.heroId !== undefined) row.dataset.hero = v.heroId;
       row.append(el('strong', 'guideVariantName', v.name), document.createTextNode(`: ${v.effect}`));
       ul.append(row);
     }
@@ -172,6 +167,20 @@ function weatherSection(): HTMLElement {
   return s;
 }
 
+/** Gems and their power-ups, one card per element (slice G5). Shown only once gems are live (`GEMS_ON`). */
+function gemSection(): HTMLElement {
+  const s = section('guideGemsHeading', 'Gems', GEM_GUIDE_INTRO);
+  const list = el('ul', 'guideCards guideGemCards');
+  for (const g of gemCards()) {
+    const li = el('li', `guideCard guideGem el-${g.element}`);
+    li.append(el('h3', 'guideCardName', `${ELEMENT_MARKS[g.element] ?? ''} ${cap(g.element)}`));
+    for (const p of g.powers) li.append(el('p', 'guideEffect', `${p.name}: ${p.blurb}`));
+    list.append(li);
+  }
+  s.append(list);
+  return s;
+}
+
 /** The guide page body. Mounted by the lazy shell in `guide-lazy.ts`. */
 export function guideContent(): Screen {
   let node: HTMLElement | null = null;
@@ -180,6 +189,7 @@ export function guideContent(): Screen {
       node = el('div', 'menuPage guidePage');
       node.append(el('h1', 'heading', 'Guide'));
       node.append(wheelSection(), abilitySection(), weatherSection());
+      if (GEM_GUIDE_LIVE) node.append(gemSection());
       const back = el('a', 'menuLink guideBack', 'Back');
       back.setAttribute('href', '#help');
       node.append(back);

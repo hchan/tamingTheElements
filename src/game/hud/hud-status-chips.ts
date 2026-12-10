@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import type { RenderView } from '@core/index';
 import { mute } from '../fx/grim-fx';
+import { TAU } from '../fx/tau';
 import { ROOT_ICON, STATUS_LOOKS, StatusTracker, chipBlink, chipFlash, chipPop } from '../fx/status-fx';
 import { crisp, phoneBoost } from '../boot/viewport';
+import { GEMS_REGISTRY_KEY } from './gem-buff-chip';
 import { BUFF_SLOT, collectBuffs } from './buffs';
 import { CC_BUCKETS, type CcDrState, type CcDrTracker } from './cc-dr-tracker';
 import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_FONT, CHIP_MAX, CHIP_Y, collectStatusChips, fitChipFont } from './status-icons';
@@ -12,6 +14,7 @@ import { CHIP_BOTTOM, SLIM_H, getChipDrop } from './slim-hud';
 import { HUD_FONT, type HudFlags } from './hud-ctx';
 import { chipRowTop } from './hud-math';
 import { chipHiddenByCut } from './combo-cut';
+import { HUD_LABEL } from './hud-depths';
 
 
 /** Where a status chip was and its colour, kept so the expire flash can outline it after it ends. */
@@ -89,7 +92,7 @@ export class HudStatusChips {
     // The first stunLeft seen after a calm tick is the stun's length (it drains from there); a re-stun that outlasts it raises it.
     const stunLeft = view.arcade()?.stunLeft(c.id) ?? 0;
     this.stunTotals[team] = stunLeft > 0 ? Math.max(this.stunTotals[team] ?? 0, stunLeft) : 0;
-    const chips = collectStatusChips(view, team, c.id, c.element, x, this.flags.highContrast, { scale: px / CHIP_FONT, top }, this.stunTotals[team], this.drStates(c.id, view.tick));
+    const chips = collectStatusChips(view, team, c.id, c.element, x, this.flags.highContrast, { scale: px / CHIP_FONT, top }, this.stunTotals[team], this.drStates(c.id, view.tick), benched ? undefined : (this.scene.registry.get(GEMS_REGISTRY_KEY) as (() => Int32Array | undefined) | undefined)?.());
     const now = view.tick;
     const reduced = this.flags.reduceMotion;
     const tracker = (this.chipTrackers[team] ??= new StatusTracker<ChipLook>(12));
@@ -103,7 +106,7 @@ export class HudStatusChips {
       const slot = team * CHIP_MAX + i;
       const t = (this.chipTexts[slot] ??= scene.add
         .text(0, 0, '', crisp(scene, { fontFamily: HUD_FONT, fontSize: `${String(px)}px`, color: '#d8d2c4', fontStyle: 'normal', stroke: '#0a0806', strokeThickness: 2 }))
-        .setDepth(102));
+        .setDepth(HUD_LABEL));
       // The super cut-in band covers the chip row: skip the chip (its rect stays published) instead of half-drawing it (qa-r124 6).
       if (chipHiddenByCut(scene.registry, chip.y, chip.h)) {
         t.setVisible(false);
@@ -135,7 +138,7 @@ export class HudStatusChips {
         const cx = chip.x + chip.w - r - 4;
         const cy = chip.y + chip.h / 2;
         gfx.lineStyle(1, chip.color, 0.3).strokeCircle(cx, cy, r);
-        gfx.lineStyle(2, chip.color, shown ? 0.9 : 0.4).beginPath().arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * chip.remaining, false).strokePath();
+        gfx.lineStyle(2, chip.color, shown ? 0.9 : 0.4).beginPath().arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + TAU * chip.remaining, false).strokePath();
         gfx.lineStyle(1.5, chip.color, 0.95);
         for (let k = 0; k + 3 < icon.length; k += 2) gfx.lineBetween(cx + (icon[k] ?? 0) * r * 0.55, cy + (icon[k + 1] ?? 0) * r * 0.55, cx + (icon[k + 2] ?? 0) * r * 0.55, cy + (icon[k + 3] ?? 0) * r * 0.55);
       }

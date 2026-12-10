@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { matchStart, type TestWs } from '../../testing/net/fake-online-service';
 import { click, frames, q, rig, run, shown } from './online-quick-kit';
 import { pingBucket, pingHintFromRtt } from './lobby-ping';
-import { heroElementByte } from './online-lobby-link';
+import { heroElementByte, LOBBY_SHOW_ID } from './online-lobby-link';
+import { LOBBY_HOST_ID, LOBBY_LIST_ID } from './online-lobby-view';
 
 const OPEN = 0x26;
 const rows = (name: string): Uint8Array => {
@@ -18,21 +19,21 @@ describe('live open games list on the Online screen', () => {
     const r = rig(undefined, { name: () => 'Wren' });
     r.h.svc.caps = 2;
     const n = r.mount();
-    click(n, 'lobbyShow');
+    click(n, LOBBY_SHOW_ID);
     await run(r, 1500);
     expect(r.clients).toHaveLength(1);
     const ws = r.h.svc.sockets[0] as TestWs;
     expect(frames(ws, 0x24)).toBeGreaterThan(0); // LOBBY_LIST polled once WELCOME was replayed
     ws.serve(rows('Ashe'));
     await run(r, 50);
-    expect(q(n, 'lobbyList').textContent).toContain('Ashe');
-    click(n, 'lobbyHost');
+    expect(q(n, LOBBY_LIST_ID).textContent).toContain('Ashe');
+    click(n, LOBBY_HOST_ID);
     const open = ws.sent.find((b) => b[0] === OPEN);
     expect(open && new TextDecoder().decode(open.slice(6))).toBe('Wren');
     ws.serve(matchStart(0, 7, r.h.svc));
     await run(r, 100);
     expect(shown(n, 'quickReady')).toBe(true);
-    expect(n.querySelector('#lobbyList')).toBeNull();
+    expect(n.querySelector(`#${LOBBY_LIST_ID}`)).toBeNull();
     expect(r.clients).toHaveLength(1);
     expect(frames(ws, 0x27)).toBe(0); // no ROOM_LEAVE into a running match
     r.unmounts.forEach((u) => { u(); });
@@ -44,8 +45,8 @@ describe('live open games list on the Online screen', () => {
     await run(r, 1500);
     expect(r.clients).toHaveLength(0);
     expect(r.h.svc.sockets).toHaveLength(0);
-    expect(n.querySelector('#lobbyList')).toBeNull();
-    click(n, 'lobbyShow');
+    expect(n.querySelector(`#${LOBBY_LIST_ID}`)).toBeNull();
+    click(n, LOBBY_SHOW_ID);
     await run(r, 500);
     expect(r.clients).toHaveLength(1);
     expect(n.querySelector('#lobbyShow')).toBeNull();
@@ -55,11 +56,11 @@ describe('live open games list on the Online screen', () => {
   it('Find an opponent closes the list socket and queues on a fresh one', async () => {
     const r = rig(undefined, { name: () => 'Wren' });
     const n = r.mount();
-    click(n, 'lobbyShow');
+    click(n, LOBBY_SHOW_ID);
     await run(r, 500);
     click(n, 'quickFind');
     await run(r, 200);
-    expect(n.querySelector('#lobbyList')).toBeNull();
+    expect(n.querySelector(`#${LOBBY_LIST_ID}`)).toBeNull();
     expect(r.clients).toHaveLength(2);
     expect(frames(r.h.svc.sockets[1] as TestWs, 0x10)).toBe(1);
     r.unmounts.forEach((u) => { u(); });
@@ -78,11 +79,11 @@ describe('live open games list on the Online screen', () => {
     r.h.svc.caps = 3;
     const n = r.mount();
     const dock = (): boolean => !q(n, 'chatDock').hidden;
-    click(n, 'lobbyShow');
+    click(n, LOBBY_SHOW_ID);
     await run(r, 1500);
     expect(dock()).toBe(false); // browsing
     const ws = r.h.svc.sockets[0] as TestWs;
-    click(n, 'lobbyHost');
+    click(n, LOBBY_HOST_ID);
     ws.serve(Uint8Array.of(0x21, ...new TextEncoder().encode('QWE234'), 2, 88));
     await run(r, 50);
     expect(dock()).toBe(false); // waiting alone in my own game

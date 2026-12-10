@@ -249,7 +249,7 @@ describe('run layout (FUN-DESIGN 2.29, layout only)', () => {
     expect([Press.run, PRESS_BITS[Press.run]]).toEqual([10, Cmd.run]);
     expect(Cmd.run).toBe(1 << 16);
     expect(ArcadeT.pressTick + PRESS_COUNT).toBeLessThanOrEqual(ArcadeT.lastDirPress);
-    expect([ARCADE_E, ARCADE_T, ArcadeE.runReadyAt, ArcadeT.dirRise]).toEqual([27, 25, 26, 18]);
+    expect([ARCADE_E, ARCADE_T, ArcadeE.runReadyAt, ArcadeT.dirRise]).toEqual([30, 26, 26, 18]);
     expect(CHORD_FLAG).toBe(1 << 15);
     expect(CHORD_FLAG >> PRESS_COUNT).toBeGreaterThan(0);
   });

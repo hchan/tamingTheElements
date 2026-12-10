@@ -3,7 +3,7 @@ import { Cmd, type Command } from '../../sim/commands';
 import { RoundPhase } from '../../data/arcade';
 import { EntityFlag } from '../../sim/state';
 import type { ArcadeView, ObservationView } from '../agent';
-import { ARCADE_AI_KIT_CORNER_FOE_PX, ARCADE_AI_KIT_CORNER_PX, ARCADE_AI_KIT_HEAL_BELOW_PM, ARCADE_AI_KIT_HIDE_PX, ARCADE_AI_KIT_HOP_PX, ARCADE_AI_KIT_OMNI_PX, ARCADE_AI_LOOKAHEAD, centreDist, cleanseSensible, elementalSensible, soonestShot, type ArcadeAiLevel, type KitKind } from './arcade-ai';
+import { ARCADE_AI_BENCH_HEAL_ON, ARCADE_AI_BENCH_HEAL_SKIP, benchHealSensible, ARCADE_AI_KIT_CORNER_FOE_PX, ARCADE_AI_KIT_CORNER_PX, ARCADE_AI_KIT_HEAL_BELOW_PM, ARCADE_AI_KIT_HIDE_PX, ARCADE_AI_KIT_HOP_PX, ARCADE_AI_KIT_OMNI_PX, ARCADE_AI_LOOKAHEAD, centreDist, cleanseSensible, elementalSensible, soonestShot, type ArcadeAiLevel, type KitKind } from './arcade-ai';
 import { Mem, type Memory } from './arcade-memory';
 import { ARCADE_AI_STALE_TICKS } from './arcade-steer';
 
@@ -62,4 +62,18 @@ export function cleanse(level: ArcadeAiLevel, view: ObservationView, a: ArcadeVi
   if (self === undefined || a.phase !== RoundPhase.fight || (a.prevCmd & Cmd.cleanse) !== 0) return false;
   if (a.selfStun !== 0 || a.superActive || (self.flags & EntityFlag.frozen) !== 0) return false;
   return cleanseSensible(level, a, (self.hp * 1000) / self.maxHp);
+}
+
+/**
+ * The bench heal press (support slice B): `Cmd.down` with a fresh elemental press heals the bench partner. Only on a free,
+ * safe hero (no shot within ARCADE_AI_LOOKAHEAD, foe far, foe not stunned), when the partner is below half HP and the
+ * support pool is ready. Returns the extra bits to OR in (0: none).
+ */
+export function benchHeal(level: ArcadeAiLevel, view: ObservationView, a: ArcadeView, on: boolean = ARCADE_AI_BENCH_HEAL_ON, skip: readonly string[] = ARCADE_AI_BENCH_HEAL_SKIP): number {
+  const self = view.self;
+  const opp = view.opponent;
+  if (!on || self === undefined || opp === undefined || (a.selfHero !== undefined && skip.includes(a.selfHero)) || a.phase !== RoundPhase.fight || (a.prevCmd & Cmd.elemental) !== 0) return 0;
+  if (a.selfStun !== 0 || a.superActive || (self.flags & EntityFlag.frozen) !== 0) return 0;
+  const threat = soonestShot(self, a.shots, ARCADE_AI_LOOKAHEAD) !== undefined;
+  return benchHealSensible(level, a, centreDist(self, opp), threat) ? Cmd.elemental | Cmd.down : 0;
 }

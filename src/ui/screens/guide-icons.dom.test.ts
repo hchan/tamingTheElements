@@ -24,6 +24,12 @@ describe('iconSvg', () => {
     expect(svg.querySelector('path')?.getAttribute('d')).toBe('');
   });
 
+  it('treats prototype keys as unknown names', () => {
+    for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      expect(iconSvg(name).querySelector('path')?.getAttribute('d'), name).toBe('');
+    }
+  });
+
   it('returns a fresh element on each call', () => {
     expect(iconSvg('sun')).not.toBe(iconSvg('sun'));
   });

@@ -10,7 +10,7 @@
  * launchd template: tools/ci/launchd/dev.tte.pc-gate.plist.tmpl (StartInterval 300, not installed by this file).
  */
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { CtlError } from '../gpu-queue/client';
@@ -22,10 +22,11 @@ import { logFallback, type FallbackEntry } from './fallback-log';
 import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedClass, type Rerun } from './pc-gate-fallbacks';
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
-import { behindMainNote, hourStartMs, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, osOffsetMin, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { behindMainNote, hourStartMs, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, osOffsetMin, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type PcGateStatus } from './pc-gate-logic';
 import { ledgerVerdicts, missedGateSlots, readMainLogChecked, type GateMissFacts } from './gate-miss';
 import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
+import { readNightly, readNightlyStart } from './pc-gate-nightly';
 import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
 import { emitUnreadableStatus, heartbeat, missedLine, notice, notifyFile, sloBreachLines, staleVerdict, stalledAlarms, stalledLine, watchdogLine, type SloFindingLite } from './pc-gate-notify';
@@ -102,10 +103,15 @@ export interface Deps {
 export const TICK_MAX_MS = 240_000;
 export const WATCHDOG_EXIT_CODE = 124;
 
-/** Lenient parse: a positive integer, else the default. */
+/** Largest delay Node's setTimeout accepts; above it the timer fires after about 1 ms. */
+export const TIMER_MAX_MS = 2_147_483_647;
+
+/** Lenient parse: plain decimal digits, a positive value within the timer limit, else the default. */
 export function tickMaxMs(env: Env): number {
-  const n = Number(env.TTE_TICK_MAX_MS);
-  return Number.isInteger(n) && n > 0 ? n : TICK_MAX_MS;
+  const raw = env.TTE_TICK_MAX_MS;
+  if (raw === undefined || !/^\d+$/.test(raw)) return TICK_MAX_MS;
+  const n = Number(raw);
+  return n > 0 && n <= TIMER_MAX_MS ? n : TICK_MAX_MS;
 }
 
 const logFb = (d: Deps, e: Omit<FallbackEntry, 'ts'>): void => { try { d.fallback?.(e); } catch { /* logging must never break the gate */ } };
@@ -138,56 +144,7 @@ function writeStored(dir: string, s: StoredStatus): void {
   writeFileSync(hp, `${[...old, JSON.stringify(s)].slice(-200).join('\n')}\n`);
 }
 
-/** Injectable IO for the nightly status reads (tests); real: fs, process.stderr, Date.now. */
-export interface NightlyIo { read: (f: string) => string; mtimeMs: (f: string) => number; now: () => number; warn: (s: string) => void }
-const realNightlyIo: NightlyIo = {
-  read: (f) => readFileSync(f, 'utf8'),
-  mtimeMs: (f) => statSync(f).mtimeMs,
-  now: () => Date.now(),
-  warn: (s) => { process.stderr.write(`${s}\n`); },
-};
-/** A corrupt nightly-status.json older than this is treated as idle (no nightly can run that long). */
-export const NIGHTLY_CORRUPT_MAX_AGE_MS = 12 * 3_600_000;
-
-type NightlyRead = { kind: 'missing' } | { kind: 'ok'; json: { state?: unknown; startedAt?: string } } | { kind: 'corrupt'; err: string; ageMs: number | null };
-function ageOf(f: string, io: NightlyIo): number | null {
-  try { return io.now() - io.mtimeMs(f); } catch { return null; }
-}
-function readNightlyFile(dir: string, io: NightlyIo): NightlyRead {
-  const f = join(dir, 'nightly-status.json');
-  let text: string;
-  try { text = io.read(f); } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'missing' };
-    return { kind: 'corrupt', err: errText(e), ageMs: ageOf(f, io) };
-  }
-  try {
-    const j: unknown = JSON.parse(text);
-    if (j === null || typeof j !== 'object') throw new Error('not a JSON object');
-    return { kind: 'ok', json: j as { state?: unknown; startedAt?: string } };
-  } catch (e) { return { kind: 'corrupt', err: errText(e), ageMs: ageOf(f, io) }; }
-}
-
-/** Epoch ms the nightly run started (nightly-status.json startedAt), or null when unknown or the file is missing/corrupt (readNightly, always called first, owns the corrupt warning). */
-export function readNightlyStart(dir: string, io: NightlyIo = realNightlyIo): number | null {
-  const r = readNightlyFile(dir, io);
-  if (r.kind !== 'ok') return null;
-  const t = Date.parse(r.json.startedAt ?? '');
-  return Number.isNaN(t) ? null : t;
-}
-
-/**
- * Missing file: idle, silent. Corrupt file (owner rule: a silent check is red): one stderr line naming the file and error, then
- * the safe direction: 'pending' (the gate holds off the PC rather than collide with a possible nightly), bounded by the file's
- * mtime so a file left torn forever cannot block for good: older than 12 h (or mtime unknown) means idle plus the same line.
- */
-export function readNightly(dir: string, io: NightlyIo = realNightlyIo): NightlyState {
-  const r = readNightlyFile(dir, io);
-  if (r.kind === 'missing') return 'idle';
-  if (r.kind === 'ok') return r.json.state === 'pending' ? 'pending' : 'idle';
-  const fresh = r.ageMs !== null && r.ageMs < NIGHTLY_CORRUPT_MAX_AGE_MS;
-  io.warn(`pc-gate: nightly-status.json UNREADABLE (${join(dir, 'nightly-status.json')}: ${r.err}); treating as ${fresh ? 'pending (fresh, holds the gate)' : 'idle (older than 12 h or age unknown)'}`);
-  return fresh ? 'pending' : 'idle';
-}
+export { NIGHTLY_CORRUPT_MAX_AGE_MS, readNightly, readNightlyStart, type NightlyIo } from './pc-gate-nightly';
 
 /** Failing steps/files from a fetched gate-summary.json; empty when absent or unreadable. */
 export function failedFromSummary(text: string): string[] {
@@ -438,7 +395,15 @@ export function emitSloBreaches(d: Deps): void {
     const file = notifyFile(d.env);
     if (!file) return;
     let findings: SloFindingLite[] = [];
-    try { findings = (JSON.parse(readFileSync(join(d.dir, 'slo-status.json'), 'utf8')) as { findings?: SloFindingLite[] }).findings ?? []; } catch { /* no file: nothing */ }
+    const sloFile = join(d.dir, 'slo-status.json');
+    if (existsSync(sloFile)) {
+      // Unreadable, unparsable or shapeless: keep sloKeys as is, so the next readable tick does not re-append the same lines.
+      try {
+        const parsed = JSON.parse(readFileSync(sloFile, 'utf8')) as { findings?: unknown } | null;
+        if (parsed === null || !Array.isArray(parsed.findings)) return;
+        findings = parsed.findings as SloFindingLite[];
+      } catch { return; }
+    }
     const s = readStored(d.dir);
     const { lines, keys } = sloBreachLines(d.now(), findings, s.sloKeys ?? []);
     if (lines.length > 0) {
