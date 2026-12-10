@@ -22,7 +22,7 @@ import { easedFatigueScale, knobsFor } from './arcade-ai-ease';
 import {
   AI_EASY, AI_NORMAL, ARCADE_AI_DODGE_AT, ARCADE_AI_FAR_PX, ARCADE_AI_FATIGUE_REFLEX_MAX, ARCADE_AI_FATIGUE_RESET_TICKS, ARCADE_AI_FATIGUE_WINDOW, ARCADE_AI_GUARD_AT,
   ARCADE_AI_LOOKAHEAD, ARCADE_AI_PRESS_GUST_TICKS, ARCADE_AI_PRESS_PUDDLE_TICKS, ARCADE_AI_PRESS_RANGED_PX,
-  ARCADE_AI_STYLES, ARCADE_AI_TRAP_RATE, DODGE, AI_HARD, NO_PLAN, PARRY, RUSHDOWN, TRAP_NONE, TRAP_ROOT, TURTLE,
+  ARCADE_AI_BENCH_HEAL_ON, ARCADE_AI_STYLES, ARCADE_AI_TRAP_RATE, DODGE, AI_HARD, NO_PLAN, PARRY, RUSHDOWN, TRAP_NONE, TRAP_ROOT, TURTLE,
   centreDist, ARCADE_AI_EASY_OPENING_MASK, ARCADE_AI_EASY_READY_DELAY, easyOpening, easyPaceReady, ccAvoidImmune, ccEscape, chargeSensible, foeInOwnPuddle, guardReflex, sidestepBit, soonestShot, spacingBit, stepApart, tagChoice, toward, 
   trapReason, trapSpotFree, trapToDouse, weatherSensible, type ArcadeAiLevel, type KitKind, type Style,
 } from './arcade-ai';
@@ -109,6 +109,8 @@ export class ArcadeTactics {
     private readonly unfavourable = false,
     /** What the hero's two ability slots do (omni, heal, hop, hide); absent or `none`: left as the Classic AI chose. */
     private readonly kit: readonly [KitKind, KitKind] = ['none', 'none'],
+    /** Whether the AI casts the bench heal (default `ARCADE_AI_BENCH_HEAL_ON`, parked off). */
+    private readonly benchHealOn: boolean = ARCADE_AI_BENCH_HEAL_ON,
   ) {}
 
   /**
@@ -127,7 +129,7 @@ export class ArcadeTactics {
     // A held charge bit never makes a new press: one pressed in the intro (no action then) is dropped, and holding it on makes both
     // melee heroes stand forever (1v1 Arcade stalemates from tick 0). Release for a tick after a press so the next one is an edge.
     const released = (zoned & Cmd.charge) !== 0 && (a.prevCmd & Cmd.charge) !== 0 ? zoned & ~Cmd.charge : zoned;
-    const heal = benchHeal(this.level, view, a);
+    const heal = benchHeal(this.level, view, a, this.benchHealOn);
     const withElem = heal !== 0 ? released | heal : elemental(this.level, view, a) ? released | Cmd.elemental : released;
     const full = cleanse(this.level, view, a) ? withElem | Cmd.cleanse : withElem;
     // Crowd control (flag withCrowdControl; a no-op without `selfCc` / `slotCc`): mash out of a daze, quick-rise from a knockdown,

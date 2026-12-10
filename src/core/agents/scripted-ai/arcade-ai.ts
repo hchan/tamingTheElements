@@ -208,5 +208,5 @@ export function benchHealSensible(level: ArcadeAiLevel, a: ArcadeView, foeDist: 
   return a.partnerPm >= 0 && a.partnerPm < ARCADE_AI_BENCH_HEAL_BELOW_PM && foeDist >= ARCADE_AI_BENCH_HEAL_SAFE_FOE_PX && a.oppStun === 0;
 }
 
-/** Data flag: the scripted AI uses the bench heal (parked off if the balance check goes out of band). */
-export const ARCADE_AI_BENCH_HEAL_ON = Boolean(1);
+/** Data flag: the scripted AI uses the bench heal. PARKED OFF (NO-GO: 2v2 balance moved 8 heroes past 5.0pp, umbrel to 60.9%; see ideas/done/support-bench-heal-remaining-slice.md). */
+export const ARCADE_AI_BENCH_HEAL_ON = Boolean(0);

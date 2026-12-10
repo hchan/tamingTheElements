@@ -15,7 +15,7 @@ const CAST = Cmd.elemental | Cmd.down;
 
 describe('the Arcade AI uses the bench heal (support slice B)', () => {
   const casts = (a: Partial<ArcadeView>, level: ArcadeAiLevel = AI_NORMAL, opp = fighter(700, 300)): boolean =>
-    (new ArcadeTactics(level, ZONER).apply(view({ benchHealIn: 0, partnerPm: 400, ...a }, 0, fighter(200, 300), opp), 0) & CAST) === CAST;
+    (new ArcadeTactics(level, ZONER, false, ['none', 'none'], true).apply(view({ benchHealIn: 0, partnerPm: 400, ...a }, 0, fighter(200, 300), opp), 0) & CAST) === CAST;
 
   it('casts when the partner is below 50%, the pool is ready, and the hero is safe', () => {
     expect(casts({})).toBe(true);
@@ -32,6 +32,11 @@ describe('the Arcade AI uses the bench heal (support slice B)', () => {
     expect(casts({}, AI_EASY)).toBe(false);
   });
 
+  it('is parked off by default (balance NO-GO): no cast without the explicit flag', () => {
+    const v = view({ benchHealIn: 0, partnerPm: 400 });
+    expect(new ArcadeTactics(AI_NORMAL, ZONER).apply(v, 0) & CAST).not.toBe(CAST);
+  });
+
   it('the observation reports the pool and refuses at restCap; the AI then heals the real partner', () => {
     const w = skipIntro(createMatch({
       ...SETUP, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
@@ -44,7 +49,7 @@ describe('the Arcade AI uses the bench heal (support slice B)', () => {
     const a = createObservationView(w, 0).arcade;
     expect(a?.benchHealIn).toBe(0);
     expect(a?.partnerPm).toBeLessThan(500);
-    const cmd = new ArcadeTactics(AI_NORMAL, ZONER).apply(createObservationView(w, 0), 0);
+    const cmd = new ArcadeTactics(AI_NORMAL, ZONER, false, ['none', 'none'], true).apply(createObservationView(w, 0), 0);
     expect(cmd & CAST).toBe(CAST);
     step(w, [cmd, 0]);
     expect(s.hp[1]).toBeGreaterThan(20);

@@ -69,10 +69,10 @@ export function cleanse(level: ArcadeAiLevel, view: ObservationView, a: ArcadeVi
  * safe hero (no shot within ARCADE_AI_LOOKAHEAD, foe far, foe not stunned), when the partner is below half HP and the
  * support pool is ready. Returns the extra bits to OR in (0: none).
  */
-export function benchHeal(level: ArcadeAiLevel, view: ObservationView, a: ArcadeView): number {
+export function benchHeal(level: ArcadeAiLevel, view: ObservationView, a: ArcadeView, on: boolean = ARCADE_AI_BENCH_HEAL_ON): number {
   const self = view.self;
   const opp = view.opponent;
-  if (!ARCADE_AI_BENCH_HEAL_ON || self === undefined || opp === undefined || a.phase !== RoundPhase.fight || (a.prevCmd & Cmd.elemental) !== 0) return 0;
+  if (!on || self === undefined || opp === undefined || a.phase !== RoundPhase.fight || (a.prevCmd & Cmd.elemental) !== 0) return 0;
   if (a.selfStun !== 0 || a.superActive || (self.flags & EntityFlag.frozen) !== 0) return 0;
   const threat = soonestShot(self, a.shots, ARCADE_AI_LOOKAHEAD) !== undefined;
   return benchHealSensible(level, a, centreDist(self, opp), threat) ? Cmd.elemental | Cmd.down : 0;
