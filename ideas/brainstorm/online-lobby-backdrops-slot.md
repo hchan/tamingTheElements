@@ -12,4 +12,4 @@ The art session staged art-director-approved online-lobby backdrops in `~/claude
 
 Shipped (all in done/): the `online`, `intro`, `hero`, `settings`, `credits` and `loading` groups in splash.json, four elements each, webp, licence, approval and tests (splash-intro-online-groups, splash-hero-group, online-lobby-backdrops-settings-splash, online-lobby-backdrops-credits-splash, online-lobby-backdrops-loading-splash). Checked on main: src has no screen reading these slots yet (only help-backdrop.ts uses loadSplashIndex).
 
-- Online lobby wired (done/online-lobby-backdrop). OPEN: wire hero select, settings, credits, loading and arena intro screens via `loadSplashIndex`/`applyBackdrop`. Real-game screenshot of the Online screen still owed. The settings water lower third is mid-teal and may need a CSS darkening gradient.
+- Online lobby, Settings and Credits headers wired (done/online-lobby-backdrop, done/about-settings-backdrop). OPEN: wire hero select, loading and arena intro screens via `loadSplashIndex`/`applyBackdrop`. Real-game screenshots of Online, Settings and Credits still owed.
