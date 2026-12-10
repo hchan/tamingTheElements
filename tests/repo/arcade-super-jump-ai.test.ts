@@ -21,7 +21,7 @@ const far = (gap: number, arcade = {}) => view(arcade, 0, fighter(200, 300), fig
 const mid = Math.floor((ARCADE_AI_SUPER_JUMP_MIN_PX + ARCADE_AI_SUPER_JUMP_MAX_PX) / 2);
 const on = (): void => { flags.ai = true; flags.sim = true; };
 
-function call(v = far(mid), cmd = 0, level: ArcadeAiLevel = AI_NORMAL): number {
+function call(v = far(mid), cmd = 0, level: ArcadeAiLevel = AI_HARD): number {
   const a = v.arcade;
   if (a === undefined) throw new Error('no arcade view');
   return superJump(level, v, a, cmd);
@@ -38,12 +38,12 @@ describe('super jump AI (mvc-super-jump-ai-slice, dark)', () => {
     expect(call()).toBe(LEAP);
     expect(call(view({}, 0, fighter(700, 300), fighter(700 - mid, 300)))).toBe(Cmd.dash | Cmd.up | Cmd.down | Cmd.left);
     expect(call(far(mid), Cmd.up | Cmd.right)).toBe(LEAP);
-    expect(call(far(mid), 0, AI_HARD)).toBe(LEAP);
+    expect(call(far(mid), 0, AI_NORMAL)).toBe(0);
   });
 
   it('through the ArcadeTactics layer too', () => {
     on();
-    const out = new ArcadeTactics(AI_NORMAL, 0, false).apply(far(mid), 0);
+    const out = new ArcadeTactics(AI_HARD, 0, false).apply(far(mid), 0);
     expect(out & (Cmd.dash | Cmd.up | Cmd.down)).toBe(Cmd.dash | Cmd.up | Cmd.down);
   });
 
@@ -65,6 +65,6 @@ describe('super jump AI (mvc-super-jump-ai-slice, dark)', () => {
     flags.ai = true; flags.sim = false;
     expect(call()).toBe(0);
     flags.ai = false; flags.sim = false;
-    expect(new ArcadeTactics(AI_NORMAL, 0, false).apply(far(mid), 0) & (Cmd.up | Cmd.down)).toBe(0);
+    expect(new ArcadeTactics(AI_HARD, 0, false).apply(far(mid), 0) & (Cmd.up | Cmd.down)).toBe(0);
   });
 });
