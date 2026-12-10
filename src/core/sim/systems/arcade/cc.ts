@@ -1,5 +1,5 @@
 import {
-  CC_DR_RESET_TICKS, CC_RIDERS, ChargeEnd, CcBucket, CcEnd, CcKind, CcResist, DAZE_GRACE_TICKS, DAZE_MASH_TICKS,
+  CC_DR_RESET_TICKS, CC_FREEZE_BREAK_PM, CC_RIDERS, ChargeEnd, CcBucket, CcEnd, CcKind, CcResist, DAZE_GRACE_TICKS, DAZE_MASH_TICKS,
   DAZE_MIN_TICKS, ICE_GRACE_TICKS, ICE_SHATTER_PM, QUICK_RISE_TICKS, QUICK_RISE_WINDOW_TICKS, SILENCE_TICKS,
   WAKE_INVULN_TICKS, Weather,
 } from '../../../data/arcade';
@@ -34,8 +34,8 @@ const RIDER_TABLE: readonly (readonly [number, number, number, boolean])[] = CC_
 const WEATHER = ARCADE_WORLD_BASE + ArcadeW.weather;
 
 /** Per CcKind (index = kind): the status id and the DR bucket. */
-const KIND_STATUS = [0, StatusId.dazed, StatusId.iced, StatusId.downed, StatusId.silenced, 0, StatusId.blinded] as const;
-const KIND_BUCKET = [0, CcBucket.disorient, CcBucket.incapacitate, CcBucket.stun, CcBucket.silence, CcBucket.root, CcBucket.blind] as const;
+const KIND_STATUS = [0, StatusId.dazed, StatusId.iced, StatusId.downed, StatusId.silenced, 0, StatusId.blinded, StatusId.frozen] as const;
+const KIND_BUCKET = [0, CcBucket.disorient, CcBucket.incapacitate, CcBucket.stun, CcBucket.silence, CcBucket.root, CcBucket.blind, CcBucket.freeze] as const;
 
 const isLive = (s: SimState, id: number): boolean =>
   ((s.flags[id] ?? 0) & (EntityFlag.alive | EntityFlag.dead)) === EntityFlag.alive;
@@ -75,7 +75,7 @@ export function applyCc(
   world: SimWorld, sink: EventSink, source: number, attacker: number, victim: number, kind: number, ticks: number,
 ): boolean {
   const s = world.state;
-  if (!ccOn(s) || kind <= CcKind.none || kind > CcKind.blinded || !isLive(s, victim) || !inFight(s)) return false;
+  if (!ccOn(s) || kind <= CcKind.none || kind > CcKind.frozen || !isLive(s, victim) || !inFight(s)) return false;
   const sid = KIND_STATUS[kind] ?? 0;
   const bucket = KIND_BUCKET[kind] ?? 0;
   const root = kind === CcKind.rooted;
@@ -132,12 +132,13 @@ export function endCc(world: SimWorld, sink: EventSink, id: number, kind: number
 
 /** Ends a silence and a blind by Cleanse (both Cleanse buttons); returns how many CCs it ended (0 to 2). */
 export function cleanseCc(world: SimWorld, sink: EventSink, id: number): number {
-  return (endCc(world, sink, id, CcKind.silenced, CcEnd.cleansed) ? 1 : 0) + (endCc(world, sink, id, CcKind.blinded, CcEnd.cleansed) ? 1 : 0);
+  return (endCc(world, sink, id, CcKind.silenced, CcEnd.cleansed) ? 1 : 0) + (endCc(world, sink, id, CcKind.blinded, CcEnd.cleansed) ? 1 : 0)
+    + (endCc(world, sink, id, CcKind.frozen, CcEnd.cleansed) ? 1 : 0);
 }
 
 /** Number of CCs Cleanse would end on `id` now (read-only twin of `cleanseCc`). */
 export function cleansableCc(s: SimState, id: number): number {
-  return ccOn(s) ? (statusSlot(s, id, StatusId.silenced) >= 0 ? 1 : 0) + (statusSlot(s, id, StatusId.blinded) >= 0 ? 1 : 0) : 0;
+  return ccOn(s) ? (statusSlot(s, id, StatusId.silenced) >= 0 ? 1 : 0) + (statusSlot(s, id, StatusId.blinded) >= 0 ? 1 : 0) + (statusSlot(s, id, StatusId.frozen) >= 0 ? 1 : 0) : 0;
 }
 
 /** Writes the Ember prime on `id` until game tick `until` (Ember cast, flag on); skipped when no status slot is free. */
@@ -189,6 +190,10 @@ export function ccOnHit(
       endCc(world, sink, victim, CcKind.iced, CcEnd.shattered);
     }
   }
+  if (base > 0 && statusSlot(s, victim, StatusId.frozen) >= 0) {
+    result.bonusPm = Math.max(result.bonusPm, CC_FREEZE_BREAK_PM); // the freeze breaks on the next landed hit
+    endCc(world, sink, victim, CcKind.frozen, CcEnd.shattered);
+  }
   return result;
 }
 
@@ -230,7 +235,7 @@ export function ccSystem(world: SimWorld, _cmds: unknown, sink: EventSink): void
     for (let slot = 0; slot < STATUS_SLOTS; slot++) {
       const b = statusBase(id, slot);
       const sid = s.status[b + StatusField.id] ?? 0;
-      if ((sid < StatusId.dazed || sid > StatusId.silenced) && sid !== StatusId.blinded) continue;
+      if ((sid < StatusId.dazed || sid > StatusId.silenced) && sid !== StatusId.blinded && sid !== StatusId.frozen) continue;
       const team = s.team[id] ?? 0;
       const start = s.status[b + StatusField.start] ?? 0;
       if (sid === StatusId.dazed && controlledId(world, team) === id) {
@@ -268,5 +273,5 @@ export function ccSystem(world: SimWorld, _cmds: unknown, sink: EventSink): void
 }
 
 function kindOf(sid: number): number {
-  return sid === StatusId.dazed ? CcKind.daze : sid === StatusId.iced ? CcKind.iced : sid === StatusId.downed ? CcKind.downed : sid === StatusId.blinded ? CcKind.blinded : CcKind.silenced;
+  return sid === StatusId.dazed ? CcKind.daze : sid === StatusId.iced ? CcKind.iced : sid === StatusId.downed ? CcKind.downed : sid === StatusId.blinded ? CcKind.blinded : sid === StatusId.frozen ? CcKind.frozen : CcKind.silenced;
 }

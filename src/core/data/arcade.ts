@@ -425,15 +425,18 @@ export const CC_DR_RESET_TICKS = 200;
 
 /** CC kinds (`ccStarted.kind`); 0 = none. */
 /** `rooted` (5) is the dark slice: no hero applies it yet; it reuses the Snag root (`rootUntil`) and writes no status. */
-export const CcKind = { none: 0, daze: 1, iced: 2, downed: 3, silenced: 4, rooted: 5, blinded: 6 } as const;
+export const CcKind = { none: 0, daze: 1, iced: 2, downed: 3, silenced: 4, rooted: 5, blinded: 6, frozen: 7 } as const;
 export type CcKindValue = (typeof CcKind)[keyof typeof CcKind];
 /** Diminishing-returns buckets, 2 bits each in the ward's magnitude. */
-export const CcBucket = { disorient: 0, incapacitate: 1, stun: 2, silence: 3, root: 4, blind: 5 } as const;
+export const CcBucket = { disorient: 0, incapacitate: 1, stun: 2, silence: 3, root: 4, blind: 5, freeze: 6 } as const;
 /** Length of a CC root in game ticks (halved at DR level 1). */
 export const CC_ROOT_TICKS = 40;
 /** Length of a CC blind in game ticks (halved at DR level 1). A blinded fighter's single aimed shot is turned by CC_BLIND_DIR_OFFSET Dir8 steps (45 degrees each); no RNG. */
 export const CC_BLIND_TICKS = 60;
 export const CC_BLIND_DIR_OFFSET = 1;
+/** Length of a CC freeze in game ticks (halved at DR level 1). A frozen fighter cannot walk, dash or attack (a hard CC); the next landed hit breaks it and deals CC_FREEZE_BREAK_PM per mille damage (integer). Dark: no hero applies it. */
+export const CC_FREEZE_TICKS = 30;
+export const CC_FREEZE_BREAK_PM = 1500;
 /** `ccEnded.reason`. */
 export const CcEnd = { expired: 0, broken: 1, shattered: 2, thawed: 3, cleansed: 4, quickRise: 5, mashed: 6 } as const;
 /** `ccResisted.reason`. */
