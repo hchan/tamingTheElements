@@ -115,7 +115,7 @@ test('veil tuning shots on the arcade air stage', async ({ page }, info) => {
   await tuningShots(page, info, 'air', 'echo', 4, VEILS.map((v): Tune => [`veil-${String(v)}`, { border: true, veil: v }]));
 });
 
-// Gale border shot (ideas/brainstorm/arena-floor-art-r2-minors-rest.md item 4): the air stage's gust warning half way through, the 3 px
+// Gale border shot (ideas/done/arena-floor-art-r2-minors-rest.md item 4): the air stage's gust warning half way through, the 3 px
 // outline and dark underlay (GALE_WARN) over the real air floor with Echo on it. Visual review set, long gate (no @smoke).
 test('gale telegraph border shot on the arcade air stage', async ({ page }, info) => {
   test.setTimeout(180_000);

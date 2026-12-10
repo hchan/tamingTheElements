@@ -424,10 +424,13 @@ export const SILENCE_TICKS = 60;
 export const CC_DR_RESET_TICKS = 200;
 
 /** CC kinds (`ccStarted.kind`); 0 = none. */
-export const CcKind = { none: 0, daze: 1, iced: 2, downed: 3, silenced: 4 } as const;
+/** `rooted` (5) is the dark slice: no hero applies it yet; it reuses the Snag root (`rootUntil`) and writes no status. */
+export const CcKind = { none: 0, daze: 1, iced: 2, downed: 3, silenced: 4, rooted: 5 } as const;
 export type CcKindValue = (typeof CcKind)[keyof typeof CcKind];
 /** Diminishing-returns buckets, 2 bits each in the ward's magnitude. */
-export const CcBucket = { disorient: 0, incapacitate: 1, stun: 2, silence: 3 } as const;
+export const CcBucket = { disorient: 0, incapacitate: 1, stun: 2, silence: 3, root: 4 } as const;
+/** Length of a CC root in game ticks (halved at DR level 1). */
+export const CC_ROOT_TICKS = 40;
 /** `ccEnded.reason`. */
 export const CcEnd = { expired: 0, broken: 1, shattered: 2, thawed: 3, cleansed: 4, quickRise: 5, mashed: 6 } as const;
 /** `ccResisted.reason`. */
@@ -444,8 +447,8 @@ export const CC_RIDERS: readonly { readonly slug: string; readonly kind: number;
   { slug: 'ground-shock', kind: CcKind.downed, ticks: DOWN_TICKS },
 ];
 
-/** Over-time kinds (flag withOverTime; systems/arcade/over-time.ts maps them to status ids 18-20). */
-export const OtKind = { burning: 0, venom: 1, mending: 2 } as const;
+/** Over-time kinds (flag withOverTime; systems/arcade/over-time.ts maps them to status ids 18-22). */
+export const OtKind = { burning: 0, venom: 1, mending: 2, bleed: 3, static: 4 } as const;
 /** Refresh rule of a re-applied over-time: add a stack (capped) and extend, or only extend. The phase anchor (`start`) is kept either way. */
 export const OtRefresh = { stack: 0, extend: 1 } as const;
 /** `otEnded.reason`. */
@@ -464,6 +467,8 @@ export const OT_SPECS: readonly OtSpec[] = [
   { periodTicks: 25, durationTicks: 100, amount: 2, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // burning
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // venom
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: true }, // mending
+  { periodTicks: 25, durationTicks: 100, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks)
+  { periodTicks: 20, durationTicks: 80, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // static (air shock: refresh, no stack)
 ];
 /** Which over-time a landed, unguarded, non-super hit of an ability leaves on its victim (flag withOverTime). */
 export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number }[] = [
@@ -472,7 +477,16 @@ export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number 
   { slug: 'fire-blast', kind: OtKind.burning },
   { slug: 'slime-blast', kind: OtKind.venom },
   { slug: 'stinging-filament', kind: OtKind.venom },
+  { slug: 'rock-pellet', kind: OtKind.bleed },
+  { slug: 'static-mote', kind: OtKind.static },
+  { slug: 'steal-health', kind: OtKind.mending },
 ];
+/** Bleed rider switch (default OFF, like ROLL_ENABLED): false drops every bleed row of OT_RIDERS so goldens and balance stay put. */
+export const BLEED_ENABLED: boolean = false;
+/** Static (air shock) rider switch (default OFF, like BLEED_ENABLED): false drops every static row of OT_RIDERS (Zephra's static-mote) so goldens and balance stay put. */
+export const STATIC_ENABLED: boolean = false;
+/** Mending (HoT) rider switch (default OFF, like STATIC_ENABLED): false drops every mending row of OT_RIDERS (steal-health leaves its attacker mending on a landed hit) so goldens and balance stay put. */
+export const HOT_ENABLED: boolean = false;
 /** Heals (mending pulses, heal abilities, the water patch) are scaled by this per mille under venom. */
 export const OT_VENOM_HEAL_PM = 500;
 /** A DoT pulse never takes a hero below this many HP (it cannot KO). */
@@ -493,5 +507,16 @@ export const ROLL_LAND_PX = 24;
 export const ROLL_MAX_PX = 320;
 export const ROLL_RECOVERY_TICKS = 22;
 export const ROLL_COOLDOWN_TICKS = 120;
+/**
+ * Super jump (FUN-DESIGN 2.7, mvc-super-jump-slice, DARK): the game is top-down with no height axis, so the MvC2 super jump
+ * is a committed leap: a dash pressed with `Cmd.up` AND `Cmd.down` both held (the vertical axis cancels, the x component
+ * still aims it) runs the same DASH_TICKS curve at SUPER_JUMP_SPEED_MULT_PM per mille of a dash's step (a higher arc is a
+ * longer reach), is not invulnerable, cannot cancel into an attack, rests SUPER_JUMP_RECOVERY_TICKS afterwards (punishable)
+ * and its next dash is ready SUPER_JUMP_COOLDOWN_TICKS after the start. SUPER_JUMP_ENABLED false: the chord is a plain dash.
+ */
+export const SUPER_JUMP_ENABLED: boolean = false;
+export const SUPER_JUMP_SPEED_MULT_PM = 1800;
+export const SUPER_JUMP_RECOVERY_TICKS = 24;
+export const SUPER_JUMP_COOLDOWN_TICKS = 100;
 /** Sum of DASH_CURVE_PM: the dash travels this per mille of one step vector. */
 export const DASH_CURVE_SUM_PM = 12050;
