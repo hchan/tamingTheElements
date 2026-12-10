@@ -268,3 +268,53 @@ export const SHELL_LIFE_TICKS = 300;
 export const SHELL_COOLDOWN_TICKS = 650;
 export const SHELL_FRONT_PX = 56;
 export const SHELL_TEAM_MAX = 1;
+
+/**
+ * Dust Devil (dark slice, ideas/done/signature-slot3-cyclonius-dark.md): with `DUST_DEVIL_ENABLED` on, Cyclonius's slot-3 Gust (TrapKind.gust,
+ * unchanged kind) becomes a whirl that drifts DEVIL_STEP_PX per axis toward the foe (plus a DEVIL_SWAY_PX sideways sway that flips every 16
+ * ticks), shoves a touching foe with light knockback every DEVIL_SHOVE_TICKS ticks (no damage; a guarding or invulnerable foe is skipped) and
+ * expires DEVIL_LIFE_TICKS after arming; cooldown DEVIL_COOLDOWN_TICKS. Foe shots that overlap it end on it and take DEVIL_HP damage to kill it
+ * (TrapReason.broken); the hp is stored in the slot's `armAt` as -hp. Estimates.
+ */
+export const DUST_DEVIL_ENABLED = false;
+export const DEVIL_OWNER = 'cyclonius';
+export const DEVIL_HP = 10;
+export const DEVIL_LIFE_TICKS = 200;
+export const DEVIL_COOLDOWN_TICKS = 650;
+export const DEVIL_SHOVE_TICKS = 40;
+export const DEVIL_STEP_PX = 2;
+export const DEVIL_SWAY_PX = 1;
+
+/**
+ * Ember Flutter (dark slice, ideas/done/signature-slot3-fiara-dark.md; the design row is the Ember Moth): with `EMBER_FLUTTER_ENABLED` on, Fiara's
+ * slot-3 Fire Bomb (TrapKind.fireBomb, unchanged kind; separate from the withSummons TrapKind.moth) flutters FLUTTER_STEP_PX per axis toward the
+ * foe, bursts for FLUTTER_DAMAGE in a FLUTTER_BLAST_PX square when the foe touches that square or FLUTTER_LIFE_TICKS after arming, and any foe
+ * shot that overlaps it pops it early (TrapReason.broken) for FLUTTER_HALF_DAMAGE in a FLUTTER_HALF_BLAST_PX square. Cooldown FLUTTER_COOLDOWN_TICKS.
+ * Not built yet: the 5 hp tithe, water dousing. Estimates.
+ */
+export const EMBER_FLUTTER_ENABLED = false;
+export const FLUTTER_OWNER = 'fiara';
+export const FLUTTER_STEP_PX = 3;
+export const FLUTTER_BLAST_PX = 56;
+export const FLUTTER_HALF_BLAST_PX = 28;
+export const FLUTTER_DAMAGE = 20;
+export const FLUTTER_HALF_DAMAGE = 10;
+export const FLUTTER_LIFE_TICKS = 200;
+export const FLUTTER_COOLDOWN_TICKS = 500;
+
+/**
+ * Gnarlroot (dark slice, ideas/done/signature-slot3-treenoc-dark.md): with `GNARLROOT_ENABLED` on, Treenoc's slot-3 Spike (TrapKind.spike,
+ * unchanged kind) is a rooted sapling. It never moves; from its arming tick every GNARL_WHIP_TICKS it whips a foe within GNARL_REACH_PX
+ * (a square of that side around it) for GNARL_DAMAGE (hit def TRAP_URCHIN_DEF, no TRAP_HIT_FLOOR) with light knockback, and from the second
+ * whip on the foe is also Snag-rooted. A fire hit shortens its life to GNARL_BURN_TICKS (ends `timeout`); a Cleanse already frees the root.
+ * Life GNARL_LIFE_TICKS after arming, cooldown GNARL_COOLDOWN_TICKS, team cap TRAP_TEAM_MAX (2). Not built: a true "lingers" memory (the
+ * root keys on whip count since arming, not on the foe having been in reach at the previous whip). Estimates.
+ */
+export const GNARLROOT_ENABLED = false;
+export const GNARL_OWNER = 'treenoc';
+export const GNARL_REACH_PX = 140;
+export const GNARL_DAMAGE = 8;
+export const GNARL_WHIP_TICKS = 50;
+export const GNARL_LIFE_TICKS = 300;
+export const GNARL_COOLDOWN_TICKS = 700;
+export const GNARL_BURN_TICKS = 40;

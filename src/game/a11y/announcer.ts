@@ -98,8 +98,8 @@ export function announcementsFor(
 }
 
 /**
- * Word-only trap lines (polite, never important). Your own traps: placed, armed, triggered, expired, doused; the foe's: placed,
- * triggered and doused, not armed or expired (chatter). Keys carry the side, the trap kind and the step (two kinds never silence each other), so the Announcer's repeat window
+ * Word-only trap lines (polite, never important). Your own traps: placed, armed, triggered, expired, doused, broken; the foe's: placed,
+ * triggered, doused and broken, not armed or expired (chatter). Keys carry the side, the trap kind and the step (two kinds never silence each other), so the Announcer's repeat window
  * (6 s per key) and 3-line queue keep a trap spam quiet.
  */
 function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number): Announcement | undefined {
@@ -113,6 +113,7 @@ function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number): Anno
   if (e.kind === SimEventKind.trapArmed) return mine ? { key: `${side}Armed`, text: `Your ${name} is armed.`, important: false, low: true } : undefined;
   const reason = e['reason'] ?? TrapReason.overlap;
   if (reason === TrapReason.doused) return { key: `${side}Doused`, text: `${who} ${name} doused.`, important: false, low: true };
+  if (reason === TrapReason.broken) return { key: `${side}Broken`, text: `${who} ${name} broken.`, important: false, low: true };
   if (reason === TrapReason.timeout) return mine ? { key: `${side}Expired`, text: `Your ${name} expired.`, important: false, low: true } : undefined;
   return { key: `${side}Triggered`, text: `${who} ${name} triggered.`, important: false, low: true };
 }

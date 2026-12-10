@@ -1,4 +1,4 @@
-import { SimEventKind } from '@core/index';
+import { SimEventKind, TrapReason } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import { ev } from './a11y-event-kit';
 import { announcementsFor, tagNotReady } from './announcer';
@@ -28,5 +28,20 @@ describe('elementalCast with an empty or invalid element', () => {
   it('stays silent for element 0 and a negative element', () => {
     expect(announcementsFor([ev(SimEventKind.elementalCast, { team: 0, element: 0 })])).toEqual([]);
     expect(announcementsFor([ev(SimEventKind.elementalCast, { team: 0, element: -1 })])).toEqual([]);
+  });
+});
+
+describe('trap broken line', () => {
+  const ended = (team: number, reason: number) => announcementsFor([ev(SimEventKind.trapTriggered, { team, trap: 4, reason })]);
+  it('announces a broken trap from either side, low importance, with its own key', () => {
+    expect(ended(0, TrapReason.broken)).toEqual([{ key: 'trapMine4Broken', text: 'Your Gust broken.', important: false, low: true }]);
+    expect(ended(1, TrapReason.broken)).toEqual([{ key: 'trapFoe4Broken', text: 'Enemy Gust broken.', important: false, low: true }]);
+  });
+  it('leaves doused, timeout and overlap unchanged', () => {
+    expect(ended(0, TrapReason.doused)[0]?.text).toBe('Your Gust doused.');
+    expect(ended(0, TrapReason.timeout)[0]?.text).toBe('Your Gust expired.');
+    expect(ended(1, TrapReason.timeout)).toEqual([]);
+    expect(ended(0, TrapReason.overlap)[0]?.text).toBe('Your Gust triggered.');
+    expect(ended(1, TrapReason.overlap)[0]?.text).toBe('Enemy Gust triggered.');
   });
 });
