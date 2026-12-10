@@ -149,7 +149,7 @@ export function rimLightRgba(px: Uint8ClampedArray | number[], w: number, h: num
 }
 
 /** Reads the player's high-contrast preference; the grade is skipped then (flat, strongly separated colours are the point). */
-export function gradeEnabled(): boolean {
+function gradeEnabled(): boolean {
   try {
     return !getPrefs().highContrast;
   } catch {

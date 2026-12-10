@@ -6,7 +6,7 @@ import { findRace, raceRows, raceScreen } from './race';
 describe('findRace', () => {
   it('finds a race by id and returns undefined for null or an unknown slug', () => {
     const first = CHARACTERS[0];
-    expect(first).toBeDefined();
+    expect(first?.id).toEqual(expect.any(String));
     expect(findRace(first?.id ?? null)).toBe(first);
     expect(findRace(null)).toBeUndefined();
     expect(findRace('nope')).toBeUndefined();

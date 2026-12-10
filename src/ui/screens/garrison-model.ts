@@ -59,7 +59,9 @@ export function orderNumber(sel: Selection, id: string): number | null {
 const NONE_SELECTED = 'No hero has been selected yet!';
 
 function needThree(n: number): string {
-  return `You must select 3 heroes.  Only ${String(n)} has been selected so far`;
+  if (n <= 0) return NONE_SELECTED;
+  // Not `plural()`: it appends a bare "s" ("heros").
+  return `You must select 3 heroes. Only ${n === 1 ? '1 hero' : `${String(n)} heroes`} selected so far.`;
 }
 
 /** Enable logic from legacy updateEnterBattlegroundButton / PracticeButton / PortalButton. */

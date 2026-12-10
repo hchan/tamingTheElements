@@ -5,7 +5,7 @@ import type { Element } from '@core/index';
  * Element hit impacts: a 12-frame painted strip (128 px frames, tools/assets/fx-gen/batch-i-loops-impacts.py) played once at the
  * victim on a hit. View-only and cosmetic; pooled images, advanced by one scene update listener that only exists while any play.
  */
-export const IMPACT_FRAME = 128;
+const IMPACT_FRAME = 128;
 export const IMPACT_MS = 360;
 export const IMPACT_POOL = 12;
 /** Drawn size of a frame in logical px (the art leaves a margin, so this reads about as wide as a character). */

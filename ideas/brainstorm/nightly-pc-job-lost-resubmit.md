@@ -5,6 +5,7 @@ source: nightly-four-nights-no-pass proposal 2
 sim: no
 size: S
 blocked-by: after 02:00 push
+priority: medium
 ---
 
 # Nightly: resubmit once when the PC job is lost and the PC is back

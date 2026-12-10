@@ -1,4 +1,5 @@
 import type { Element } from '@core/index';
+import { clamp01 } from '../views/pose-math';
 
 /**
  * Per-element super burst (ideas/done/ability-graphics-audit-defects): the in-world flourish at the caster when a super
@@ -26,7 +27,7 @@ export interface Burst {
 /** Radius share (0..1) of the burst reach `age` ticks in: fast ease-out growth; reduced motion holds at 0.6. */
 export function burstRadius(age: number, reduced: boolean): number {
   if (reduced) return 0.6;
-  const k = Math.min(1, Math.max(0, age / (BURST_TICKS * 0.7)));
+  const k = clamp01(age / (BURST_TICKS * 0.7));
   return 0.25 + 0.75 * (1 - (1 - k) * (1 - k));
 }
 

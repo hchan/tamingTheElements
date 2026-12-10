@@ -9,6 +9,10 @@ import type { StackRow, TeamStack } from './team-stack';
 
 type SideIx = 0 | 1;
 
+/** Class names of the pick-chip and cursor slots on a grid tile (created in roster-view, found here). */
+export const VS_FLAGS_CLASS = 'vsFlags';
+export const VS_CURSORS_CLASS = 'vsCursors';
+
 /** The part of the picker state the renderers read. */
 export interface RenderView {
   readonly o: { readonly sides: readonly [readonly string[], readonly string[]]; readonly rowId?: (name: string) => string };
@@ -55,7 +59,7 @@ export function stackRows(c: RenderView, s: SideIx): StackRow[] {
 export function renderTiles(c: RenderView, local: boolean): void {
   c.tiles.forEach((t, i) => {
     const id = c.order[i] as string;
-    const flags = t.querySelector<HTMLElement>('.vsFlags');
+    const flags = t.querySelector<HTMLElement>(`.${VS_FLAGS_CLASS}`);
     let any = false;
     const flagged = [false, false];
     if (flags) {
@@ -82,7 +86,7 @@ export function renderTiles(c: RenderView, local: boolean): void {
     else t.removeAttribute('aria-current');
     t.classList.toggle('vsCursor1', c.cursor[0] === i);
     t.classList.toggle('vsCursor2', local && c.cursor[1] === i);
-    const cur = t.querySelector<HTMLElement>('.vsCursors');
+    const cur = t.querySelector<HTMLElement>(`.${VS_CURSORS_CLASS}`);
     if (cur) {
       cur.textContent = '';
       // A side already shown by its pick chip ("You 1") gets no second "You" chip from its cursor: the tile border marks the cursor.

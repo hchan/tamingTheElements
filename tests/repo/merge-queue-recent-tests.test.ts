@@ -26,6 +26,9 @@ describe('recentTestFiles', () => {
     expect(recentMergeCount({ MQ_RECENT_MERGES: '3' })).toBe(3);
     expect(recentMergeCount({ MQ_RECENT_MERGES: 'x' })).toBe(10);
   });
+  it('MQ_RECENT_MERGES rejects hex, exponent, padded, signed and zero values', () => {
+    for (const bad of ['0x10', '1e1', ' 5 ', '+5', '-3', '0', '', '2.0']) expect(recentMergeCount({ MQ_RECENT_MERGES: bad }), bad).toBe(10);
+  });
 });
 
 describe('red line', () => {

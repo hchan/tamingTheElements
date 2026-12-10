@@ -12,7 +12,7 @@ Follow-up of [support-bench-hud](../brainstorm/support-bench-hud.md), which hold
 - Map the real sim support events (heal, boost, cleanse) onto `BenchSupportEvent`.
 - Draw the markers on the bench chips in `hud-portraits.ts` (shared Hud file, one agent at a time), with the reduced-motion static variant.
 
-Parent design: [backline-support-abilities](../brainstorm/backline-support-abilities.md).
+Parent design: [backline-support-abilities](backline-support-abilities.md).
 
 ## Done (2026-11-29)
 

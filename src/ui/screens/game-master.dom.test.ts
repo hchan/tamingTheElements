@@ -198,6 +198,42 @@ describe('game master screen in the DOM', () => {
     });
   });
 
+  it('Reload with a rejecting or failed export keeps the text and shows an error', async () => {
+    for (const exportJson of [
+      () => Promise.reject(new Error('boom')),
+      () => Promise.resolve({ ok: false as const, error: { kind: 'storage' as const, message: 'x' } }),
+    ]) {
+      const m = mount(SAVE, (s) => ({ ...s, exportJson }));
+      await new Promise((r) => setTimeout(r, 0)); // let the first read settle
+      m.area.value = 'edited';
+      m.button('Reload').click();
+      await vi.waitFor(() => {
+        expect(m.status.textContent).toBe('Could not read the save.');
+      });
+      expect(m.area.value).toBe('edited');
+      current?.screen.unmount();
+      current?.host.remove();
+    }
+  });
+
+  it('shows an error when a save or clear rejects', async () => {
+    const m = mount(null, (s) => ({
+      ...s,
+      save: () => Promise.reject(new Error('boom')),
+      clear: () => Promise.reject(new Error('boom')),
+    }));
+    m.area.value = JSON.stringify(SAVE);
+    m.button('Apply JSON').click();
+    await vi.waitFor(() => {
+      expect(m.status.textContent).toBe('Could not write the save.');
+    });
+    m.status.textContent = '';
+    m.button('Clear').click();
+    await vi.waitFor(() => {
+      expect(m.status.textContent).toBe('Could not write the save.');
+    });
+  });
+
   it('shows an empty editor when the export fails, and unmount removes the page', async () => {
     const m = mount(SAVE, (s) => ({
       ...s,

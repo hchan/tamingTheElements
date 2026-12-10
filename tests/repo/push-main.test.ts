@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT_BY_KIND, EXIT_NOT_CLEAN_MAIN, EXIT_USAGE, parseArgs, runCli } from '../../tools/ci/push-main';
 import type { PusherDeps } from '../../tools/ci/pusher';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'b'.repeat(40);
+const SHA = fakeSha('b');
 const ok = { code: 0, stdout: '', stderr: '' };
 const scratch = (): string => {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
@@ -23,10 +24,10 @@ const deps = (branch: string, porcelain: string, calls: string[][]): PusherDeps 
 
 describe('push:main CLI', () => {
   it('requires exactly one full hex sha', () => {
-    expect(parseArgs([]).error).toBeDefined();
-    expect(parseArgs(['HEAD']).error).toBeDefined();
-    expect(parseArgs(['abc123']).error).toBeDefined();
-    expect(parseArgs([SHA, SHA]).error).toBeDefined();
+    expect(parseArgs([]).error).toMatch(/^usage: push:main/);
+    expect(parseArgs(['HEAD']).error).toBe('refusing "HEAD": not a full hex sha');
+    expect(parseArgs(['abc123']).error).toBe('refusing "abc123": not a full hex sha');
+    expect(parseArgs([SHA, SHA]).error).toMatch(/^usage: push:main/);
     expect(parseArgs([SHA]).sha).toBe(SHA);
   });
   it('maps every outcome kind to an exit code; only pushed and already-on-origin are 0', () => {

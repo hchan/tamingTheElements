@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-28
+priority: medium
 ---
 
 # Rerun online:live-browser on the PC or a quiet Mac with the driver-limits fix

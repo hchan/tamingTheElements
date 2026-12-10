@@ -75,7 +75,7 @@ describe('gate-cache with a real git repo', () => {
     writeFileSync(join(dir, 'a.txt'), '2\n');
     expect(lookup(ctxFor('main'), 'fast')).toBeUndefined();
     writeFileSync(join(dir, 'a.txt'), '1\n');
-    expect(lookup(ctxFor('main'), 'fast')).toBeDefined();
+    expect(lookup(ctxFor('main'), 'fast')).toMatchObject({ kind: 'fast' });
   });
   it('a builder stamp does not satisfy fast; a commit stamp does', () => {
     sh('checkout', '-q', '-b', 'other');

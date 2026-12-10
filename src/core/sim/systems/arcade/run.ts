@@ -1,4 +1,4 @@
-import { RUN_COOLDOWN_TICKS, RUN_TICKS, RunEnd } from '../../../data/arcade';
+import { RUN_COOLDOWN_TICKS, RUN_INVULN_TICKS, RUN_TICKS, RunEnd } from '../../../data/arcade';
 import { now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
 import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT } from '../../state';
@@ -14,7 +14,7 @@ import { canAct } from './stun';
  * stops the run. A direction that rose on or after the press wins (nothing starts). Otherwise it starts when there is a
  * foe, the hero is ready, can act (not frozen, stunned, guarding...) and is not rooted; else the press stays buffered.
  * A start sets `runUntil` to now + RUN_TICKS and a provisional `runReadyAt` (RUN_COOLDOWN_TICKS after that end, for the
- * HUD; `endRun` counts the real one), clears `dirRise` and emits `runStarted {away, until}`. Called by the `input` slot on
+ * HUD; `endRun` counts the real one), a Run Away also sets `invulnUntil` to max(current, now + RUN_INVULN_TICKS), clears `dirRise` and emits `runStarted {away, until}`. Called by the `input` slot on
  * unfrozen ticks; movement (arcade/run-move.ts `runTick`) ends it and steps it.
  */
 export function startRun(world: SimWorld, sink: EventSink, team: number): void {
@@ -39,5 +39,7 @@ export function startRun(world: SimWorld, sink: EventSink, team: number): void {
   s.arcade[e + ArcadeE.runUntil] = until;
   s.arcade[e + ArcadeE.runReadyAt] = until + RUN_COOLDOWN_TICKS;
   usePress(s, team, Press.run);
-  sink.emit(id, SimEventKind.runStarted, { away: runsAway(s, id) ? 1 : 0, until });
+  const away = runsAway(s, id);
+  if (away) s.arcade[e + ArcadeE.invulnUntil] = Math.max(s.arcade[e + ArcadeE.invulnUntil] ?? 0, g + RUN_INVULN_TICKS);
+  sink.emit(id, SimEventKind.runStarted, { away: away ? 1 : 0, until });
 }

@@ -1,13 +1,13 @@
 import type Phaser from 'phaser';
 
 /** Dark blood-brown, desaturated screen-edge shading (with a grain layer drawn by the Hud) */
-export const VIGNETTE_COLOR = 0x1f0a07;
+const VIGNETTE_COLOR = 0x1f0a07;
 
 /** Screen-edge warning while the active hero is low (view only; reads the render view, never the sim). */
 
 /** Vignette strength 0..1 for a life fraction: none above 30 %, full at 10 % and below. */
 export function lowLifeStrength(fraction: number | undefined): number {
-  if (fraction === undefined || fraction <= 0 || fraction > 0.3) return 0;
+  if (fraction === undefined || !Number.isFinite(fraction) || fraction <= 0 || fraction > 0.3) return 0;
   return Math.min(1, (0.3 - fraction) / 0.2);
 }
 

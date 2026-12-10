@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-11
+priority: medium
 ---
 
 Status (2026-11-27 triage): procedural tile floor shipped; remaining: patch autotile borders, lower-contrast air stage, decoration variety, gameplay tiles, Lighting and Noise backgrounds.
