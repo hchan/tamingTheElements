@@ -34,8 +34,8 @@ const RIDER_TABLE: readonly (readonly [number, number, number, boolean])[] = CC_
 const WEATHER = ARCADE_WORLD_BASE + ArcadeW.weather;
 
 /** Per CcKind (index = kind): the status id and the DR bucket. */
-const KIND_STATUS = [0, StatusId.dazed, StatusId.iced, StatusId.downed, StatusId.silenced] as const;
-const KIND_BUCKET = [0, CcBucket.disorient, CcBucket.incapacitate, CcBucket.stun, CcBucket.silence] as const;
+const KIND_STATUS = [0, StatusId.dazed, StatusId.iced, StatusId.downed, StatusId.silenced, 0, StatusId.blinded] as const;
+const KIND_BUCKET = [0, CcBucket.disorient, CcBucket.incapacitate, CcBucket.stun, CcBucket.silence, CcBucket.root, CcBucket.blind] as const;
 
 const isLive = (s: SimState, id: number): boolean =>
   ((s.flags[id] ?? 0) & (EntityFlag.alive | EntityFlag.dead)) === EntityFlag.alive;
@@ -75,13 +75,14 @@ export function applyCc(
   world: SimWorld, sink: EventSink, source: number, attacker: number, victim: number, kind: number, ticks: number,
 ): boolean {
   const s = world.state;
-  if (!ccOn(s) || kind <= CcKind.none || kind > CcKind.silenced || !isLive(s, victim) || !inFight(s)) return false;
+  if (!ccOn(s) || kind <= CcKind.none || kind > CcKind.blinded || !isLive(s, victim) || !inFight(s)) return false;
   const sid = KIND_STATUS[kind] ?? 0;
   const bucket = KIND_BUCKET[kind] ?? 0;
-  const hard = kind !== CcKind.silenced;
+  const root = kind === CcKind.rooted;
+  const hard = kind !== CcKind.silenced && kind !== CcKind.blinded && !root;
   const g = now(s);
   const e = victim * ARCADE_E;
-  if (hard ? ccHeld(s, victim) : statusSlot(s, victim, StatusId.silenced) >= 0) {
+  if (root ? (s.arcade[e + ArcadeE.rootUntil] ?? 0) > g : hard ? ccHeld(s, victim) : statusSlot(s, victim, sid) >= 0) {
     return resisted(sink, source, victim, kind, CcResist.busy);
   }
   if (kind === CcKind.iced && (s.arcade[WEATHER] ?? 0) === Weather.sun) {
@@ -91,8 +92,8 @@ export function applyCc(
   if (level >= 2) return resisted(sink, source, victim, kind, CcResist.immune);
   const length = level === 1 ? ticks >> 1 : ticks;
   const wardSlot = statusSlot(s, victim, StatusId.ccWard);
-  const stateSlot = freeSlot(s, victim, -1);
-  if (stateSlot < 0 || (wardSlot < 0 && freeSlot(s, victim, stateSlot) < 0)) {
+  const stateSlot = root ? -1 : freeSlot(s, victim, -1);
+  if ((!root && stateSlot < 0) || (wardSlot < 0 && freeSlot(s, victim, stateSlot) < 0)) {
     return resisted(sink, source, victim, kind, CcResist.full);
   }
   if (hard) {
@@ -109,7 +110,8 @@ export function applyCc(
     s.arcade[e + ArcadeE.kbVy] = 0;
   }
   if (kind === CcKind.downed) s.arcade[e + ArcadeE.invulnUntil] = g + length + WAKE_INVULN_TICKS;
-  write(s, victim, stateSlot, sid, attacker, g, g + length);
+  if (root) s.arcade[e + ArcadeE.rootUntil] = g + length; // the Snag lock: no walk, Dash or Charge; Cleanse frees it
+  else write(s, victim, stateSlot, sid, attacker, g, g + length);
   const ward = wardSlot >= 0 ? wardSlot : freeSlot(s, victim, -1);
   if (wardSlot < 0) write(s, victim, ward, StatusId.ccWard, attacker, g, 0);
   const wb = statusBase(victim, ward);
@@ -128,14 +130,14 @@ export function endCc(world: SimWorld, sink: EventSink, id: number, kind: number
   return true;
 }
 
-/** Ends a silence by Cleanse (both Cleanse buttons); returns how many CCs it ended (0 or 1). */
+/** Ends a silence and a blind by Cleanse (both Cleanse buttons); returns how many CCs it ended (0 to 2). */
 export function cleanseCc(world: SimWorld, sink: EventSink, id: number): number {
-  return endCc(world, sink, id, CcKind.silenced, CcEnd.cleansed) ? 1 : 0;
+  return (endCc(world, sink, id, CcKind.silenced, CcEnd.cleansed) ? 1 : 0) + (endCc(world, sink, id, CcKind.blinded, CcEnd.cleansed) ? 1 : 0);
 }
 
 /** Number of CCs Cleanse would end on `id` now (read-only twin of `cleanseCc`). */
 export function cleansableCc(s: SimState, id: number): number {
-  return ccOn(s) && statusSlot(s, id, StatusId.silenced) >= 0 ? 1 : 0;
+  return ccOn(s) ? (statusSlot(s, id, StatusId.silenced) >= 0 ? 1 : 0) + (statusSlot(s, id, StatusId.blinded) >= 0 ? 1 : 0) : 0;
 }
 
 /** Writes the Ember prime on `id` until game tick `until` (Ember cast, flag on); skipped when no status slot is free. */
@@ -228,7 +230,7 @@ export function ccSystem(world: SimWorld, _cmds: unknown, sink: EventSink): void
     for (let slot = 0; slot < STATUS_SLOTS; slot++) {
       const b = statusBase(id, slot);
       const sid = s.status[b + StatusField.id] ?? 0;
-      if (sid < StatusId.dazed || sid > StatusId.silenced) continue;
+      if ((sid < StatusId.dazed || sid > StatusId.silenced) && sid !== StatusId.blinded) continue;
       const team = s.team[id] ?? 0;
       const start = s.status[b + StatusField.start] ?? 0;
       if (sid === StatusId.dazed && controlledId(world, team) === id) {
@@ -266,5 +268,5 @@ export function ccSystem(world: SimWorld, _cmds: unknown, sink: EventSink): void
 }
 
 function kindOf(sid: number): number {
-  return sid === StatusId.dazed ? CcKind.daze : sid === StatusId.iced ? CcKind.iced : sid === StatusId.downed ? CcKind.downed : CcKind.silenced;
+  return sid === StatusId.dazed ? CcKind.daze : sid === StatusId.iced ? CcKind.iced : sid === StatusId.downed ? CcKind.downed : sid === StatusId.blinded ? CcKind.blinded : CcKind.silenced;
 }

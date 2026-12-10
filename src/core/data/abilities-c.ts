@@ -22,7 +22,7 @@ export const ABILITIES_C: readonly AbilityDefB[] = [
   def({ id: 'static-mote', kind: 'range', sprite: 'staticMote', cooldownMs: 400, maxActive: 3, damage: 8, speed: 10, w: 16 / 80, h: 16 / 80, description: 'A fast spark' }),
   def({ id: 'skitter', kind: 'buff', sprite: 'skitter', cooldownMs: 3000, maxActive: 1, lungePx: -140, description: 'A quick hop backward' }),
   // Roster-24 batch 3 (Ouroth, Abyssor, Vortigal, Umbrel): def indices 45-52.
-  def({ id: 'wyrm-coil', kind: 'melee', sprite: 'wyrmCoil', cooldownMs: 2500, maxActive: 1, damage: 22, delayAfterAttackMs: 400, w: 80, h: 70, grab: true, grabThrowPx: 160, description: 'A grab that beats Guard' }),
+  def({ id: 'wyrm-coil', kind: 'melee', sprite: 'wyrmCoil', cooldownMs: 2500, maxActive: 1, damage: 22, delayAfterAttackMs: 400, w: 80, h: 70, grab: true, fromCentre: true, grabThrowPx: 160, description: 'A grab that beats Guard' }),
   def({ id: 'scorch-breath', kind: 'melee', sprite: 'scorchBreath', cooldownMs: 1800, maxActive: 1, damage: 14, delayAfterAttackMs: 300, w: 110, h: 70, description: 'A short, tall gout of flame' }),
   def({ id: 'tentacle-lash', kind: 'melee', sprite: 'tentacleLash', cooldownMs: 1200, maxActive: 2, damage: 18, delayAfterAttackMs: 300, w: 160, h: 30, description: 'A long lash' }),
   def({ id: 'abyssal-pull', kind: 'range', sprite: 'abyssalPull', cooldownMs: 6000, maxActive: 1, damage: 8, speed: 14, w: 40 / 80, h: 24 / 80, hoverStopPx: 280, hoverLingerTicks: 1, pullPx: 120, description: 'A tendril that drags the foe in' }),

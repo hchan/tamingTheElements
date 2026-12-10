@@ -56,10 +56,18 @@ function spellTicks(seed: number, index: number, salt: number): number {
   return min + (hash(seed, index, salt + SALT_LEN) % (max - min + 1));
 }
 
-/** Samples the ambient weather of stage element `stage` (1..4) at game tick `tick` for match `seed`. */
-export function ambientAt(stage: number, seed: number, tick: number): AmbientSample {
+/**
+ * Allocation-free sampler: writes kind, prev and blend of stage element `stage` (1..4) at game tick `tick` for match `seed`
+ * into `out[at]`, `out[at + 1]`, `out[at + 2]`. Same result as `ambientAt`.
+ */
+export function ambientInto(out: Int32Array, at: number, stage: number, seed: number, tick: number): void {
   const pool = AMBIENT_POOL[stage] ?? [];
-  if (pool.length === 0 || tick < 0) return { kind: AmbientKind.clear, prev: AmbientKind.clear, blend: AMBIENT_BLEND_FULL };
+  if (pool.length === 0 || tick < 0) {
+    out[at] = AmbientKind.clear;
+    out[at + 1] = AmbientKind.clear;
+    out[at + 2] = AMBIENT_BLEND_FULL;
+    return;
+  }
   let index = 0;
   let start = 0;
   let prev: number = AmbientKind.clear;
@@ -75,14 +83,35 @@ export function ambientAt(stage: number, seed: number, tick: number): AmbientSam
       kind = AmbientKind.clear;
       run = 0;
     } else {
-      // Never the same non-clear kind twice in a row.
-      const options = pool.filter((k) => k !== kind);
-      kind = options.length === 0 ? AmbientKind.clear : (options[(draw >>> 8) % options.length] as number);
+      // Never the same non-clear kind twice in a row: pick the n-th pool entry that differs from `kind`.
+      let n = 0;
+      for (const k of pool) if (k !== kind) n++;
+      if (n === 0) kind = AmbientKind.clear;
+      else {
+        let pick = (draw >>> 8) % n;
+        for (const k of pool) {
+          if (k === kind) continue;
+          if (pick-- === 0) {
+            kind = k;
+            break;
+          }
+        }
+      }
       run = kind === AmbientKind.clear ? 0 : run + 1;
     }
     end = start + spellTicks(seed, index, stage);
   }
   const into = tick - start;
   const blend = index === 0 || into >= AMBIENT_CROSSFADE_TICKS ? AMBIENT_BLEND_FULL : Math.floor((into * AMBIENT_BLEND_FULL) / AMBIENT_CROSSFADE_TICKS);
-  return { kind, prev: blend === AMBIENT_BLEND_FULL ? kind : prev, blend };
+  out[at] = kind;
+  out[at + 1] = blend === AMBIENT_BLEND_FULL ? kind : prev;
+  out[at + 2] = blend;
+}
+
+const SCRATCH = new Int32Array(3);
+
+/** Samples the ambient weather of stage element `stage` (1..4) at game tick `tick` for match `seed`. */
+export function ambientAt(stage: number, seed: number, tick: number): AmbientSample {
+  ambientInto(SCRATCH, 0, stage, seed, tick);
+  return { kind: SCRATCH[0] ?? 0, prev: SCRATCH[1] ?? 0, blend: SCRATCH[2] ?? AMBIENT_BLEND_FULL };
 }

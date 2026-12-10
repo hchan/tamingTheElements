@@ -20,8 +20,8 @@ vi.mock('../audio/cast-sounds', () => ({ CastDetector: class { readonly kind = '
 
 import { LIVE_TICK, REPLAY_TICK, TickPipeline, type TickPipelineHost } from './arena-tick-pipeline';
 
-const LIVE = ['fx', 'cleanse', 'audio', 'casts', 'announce', 'rounds', 'terrain', 'poses', 'ccFeed', 'ccDr', 'motion', 'benchSupport'];
-const REPLAY = ['fx', 'cleanse', 'rounds', 'terrain', 'poses', 'ccFeed', 'ccDr', 'motion', 'benchSupport'];
+const LIVE = ['fx', 'cleanse', 'audio', 'casts', 'announce', 'rounds', 'terrain', 'poses', 'ccFeed', 'gemFx', 'ccDr', 'motion', 'benchSupport'];
+const REPLAY = ['fx', 'cleanse', 'rounds', 'terrain', 'poses', 'ccFeed', 'gemFx', 'ccDr', 'motion', 'benchSupport'];
 
 function sink(name: string): (events: readonly SimEvent[]) => void {
   return (events) => { rec(name, events); };
@@ -32,7 +32,7 @@ function makeHost(over: Partial<Record<keyof TickPipelineHost, unknown>> = {}): 
   const base = {
     view: () => undefined, world: () => undefined, fx: () => ({ consume: sink('fx') }), cleanseFx: () => undefined, swapNotice: () => undefined,
     audio: () => audio, announcer: () => undefined, rounds: () => sink('rounds'), terrain: () => sink('terrain'), poses: () => sink('poses'),
-    ccFeed: () => sink('ccFeed'), ccDr: () => undefined, motion: () => undefined, benchSupport: () => undefined,
+    ccFeed: () => sink('ccFeed'), gemFx: () => sink('gemFx'), ccDr: () => undefined, motion: () => undefined, benchSupport: () => undefined,
   };
   return { ...base, ...over } as unknown as TickPipelineHost;
 }
@@ -63,11 +63,11 @@ describe('TickPipeline', () => {
     const late: { rounds?: (e: readonly SimEvent[]) => void } = {};
     const p = new TickPipeline(makeHost({ fx: () => undefined, audio: () => undefined, rounds: () => late.rounds, terrain: () => undefined }));
     p.consume([], LIVE_TICK);
-    expect(order).toEqual(['cleanse', 'casts', 'announce', 'poses', 'ccFeed', 'ccDr', 'motion', 'benchSupport']);
+    expect(order).toEqual(['cleanse', 'casts', 'announce', 'poses', 'ccFeed', 'gemFx', 'ccDr', 'motion', 'benchSupport']);
     order.length = 0;
     late.rounds = sink('rounds');
     p.consume([], REPLAY_TICK);
-    expect(order).toEqual(['cleanse', 'rounds', 'poses', 'ccFeed', 'ccDr', 'motion', 'benchSupport']);
+    expect(order).toEqual(['cleanse', 'rounds', 'poses', 'ccFeed', 'gemFx', 'ccDr', 'motion', 'benchSupport']);
   });
 
   it('hands every consumer the same events array', () => {

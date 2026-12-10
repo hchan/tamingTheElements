@@ -16,11 +16,10 @@ Sim-blocked: no
 Size: M. Depends on: G1 (event and view fields); may run parallel to G2 and G3 once G1 lands
 Progress 2026-12-02: shipped pure burst geometry src/game/fx/gem-burst.ts (+ test), pickup and fizzle per element, not mounted (gem-burst-geometry). Still open: painter/mount, Giant ring, audio, screenshot e2e.
 
-## Remaining (swept 2026-12-08)
+## Remaining (corrected 2026-12-10)
 
-Done on main: `src/game/hud/gem-buff-model.ts`, `src/game/fx/gem-shapes.ts`, `src/game/fx/gem-burst.ts` (all pure, tested, not mounted). Not on main: painter/mount in the Arena, Giant ring, audio cue, screenshot e2e, and wiring to the real `GemTaken` event and view fields (needs G1).
-Progress 2026-12-08: the Giant ring geometry `src/game/fx/gem-giant-ring.ts` (+ test) is on main but not mounted (gem-giant-ring-geometry). Still open: painter/mount, audio, screenshot e2e.
+G1 and GEMS_ON are on main (SIM 151), so the event and sim fields exist. Done, pure and tested: `src/game/hud/gem-buff-model.ts`, `gem-taken-view.ts`, `src/game/fx/gem-shapes.ts`, `gem-burst.ts`, `gem-giant-ring.ts`, `src/game/audio/gem-cues.ts`. The only mount is the dev `gemBurstPreview` flag (`gem-burst-preview.ts`). Still open: RenderView gem fields, painter and Arena mount, wiring of bursts, Giant ring and audio to real events, HUD icon, reduced-motion glow, screenshot e2e.
 
-Audio model done: `src/game/audio/gem-cues.ts` (pickup and fizzle per element, pure, tested, not wired); wiring to the audio player waits on G1 (`GemTaken`).
+Progress 2026-12-10 (element-gems-g4-mount-slice): mounted. `src/game/fx/gem-view.ts` (lazy chunk via arena-lazy-views, fed by the tick pipeline `gemFx` sink, reads `SimState.gems` and `gemTaken` only) draws untaken gems in the stage element with a steady glow under reduced motion, plus pickup and fizzle bursts; unit test `gem-view.test.ts`, probe `arena.gems()`, long-gate screenshot spec `tests/e2e/arcade-gems-view.spec.ts` (PC, passed). Remaining now: gems read small and low-contrast under the hazard telegraph in the shot (raise depth or radius, check with a screenshot), Giant ring mount, HUD buff icon with draining timer, audio cue wiring (arcade-cues `gemTaken` is still a skip note), screen-reader line via announcer, a screenshot of a burst.
 
-Progress 2026-12-09: shipped gem-taken-view.ts (gemTaken event to burst, buff reading, aria) in element-gems-g4-slice. Still open: RenderView gem fields, painter/mount, wiring of bursts, Giant ring and audio, screenshot e2e.
+Progress 2026-12-10 (element-gems-g4-hud-icon-slice): HUD buff chip with draining timer shipped (`gem-buff-chip.ts`, status chip word, seconds, bar). Remaining list now: Giant ring mount, audio cue wiring, screen-reader line via announcer, burst screenshot (and a screenshot of the chip).
