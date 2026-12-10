@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TRAP_ARM_TICKS, TrapKind } from '../../data/arcade';
+import { TRAP_ARM_TICKS, TRAP_CAST_TICKS, TrapKind } from '../../data/arcade';
 import { GNARL_OWNER, TRAP_BOX_PX } from '../../data/arcade-traps';
 import { characterId } from '../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../flags';
@@ -9,6 +9,7 @@ import { createMatch } from '../../sim/match';
 import { step } from '../../sim/step';
 import { Press } from '../../sim/systems/arcade/buffer';
 import { skipIntro } from '../../sim/systems/arcade/round-testkit';
+import { inTrapRecovery } from '../../sim/systems/arcade/stun';
 import { castTrap } from '../../sim/systems/arcade/trap';
 import { ARCADE_E, ARCADE_TEAM_BASE, ArcadeE, ArcadeT } from '../../sim/state';
 import type { SimWorld } from '../../sim/world';
@@ -39,14 +40,14 @@ function play(gnarlFlag: boolean, aiFlag: boolean): { d0: number; d1: number; ki
   const s = w.state;
   for (let i = 0; i < TRAP_ARM_TICKS + 2; i++) step(w, [0, 0]); // arm the sapling
   s.x[0] = START_X; s.y[0] = 300;
-  // inTrapRecovery derives the cast lock from trapReadyAt - TRAP_COOLDOWN_TICKS (500), but Gnarlroot's cooldown is 700, so the planter would not walk for ~214
-  // ticks (a gap, left alone: no src edits). Clear the cooldown so the kite is observable inside the window.
+  // movement.ts reads inTrapRecovery with the default (off) Gnarlroot flag, which this test cannot flip, so clear the cooldown to make the kite
+  // observable; the lock window with the flag on is pinned in the test below.
   s.arcade[0 * ARCADE_E + ArcadeE.trapReadyAt] = 0;
   const sapCentre = (): number => {
     const t = createObservationView(w, 0).arcade?.traps.find((r) => r.own && r.kind === TrapKind.spike);
     return t === undefined ? NaN : t.x + TRAP_BOX_PX / 2;
   };
-  const dist = (): number => Math.abs(s.x[0]! + (createObservationView(w, 0).self?.w ?? 0) / 2 - sapCentre());
+  const dist = (): number => Math.abs((s.x[0] ?? 0) + (createObservationView(w, 0).self?.w ?? 0) / 2 - sapCentre());
   const d0 = dist();
   let kites = 0;
   for (let i = 0; i < TICKS; i++) {
@@ -70,5 +71,18 @@ describe('the Treenoc Gnarlroot AI kite over a stepped Arcade duel (both flags p
       expect(off.kites).toBe(0);
       expect(off.d1).toBeGreaterThanOrEqual(off.d0);
     }
+  });
+});
+
+describe('the Gnarlroot cast lock uses its own 700-tick cooldown, not the 500-tick default', () => {
+  it('flag on: the planter walks again TRAP_CAST_TICKS after planting; flag off keeps the 500-based lock', () => {
+    const w = duel();
+    const s = w.state;
+    for (let i = 0; i < TRAP_CAST_TICKS - 1; i++) step(w, [0, 0]);
+    expect(inTrapRecovery(s, 0, true)).toBe(true);
+    step(w, [0, 0]);
+    step(w, [0, 0]);
+    expect(inTrapRecovery(s, 0, true)).toBe(false); // before the fix: locked for ~214 ticks
+    expect(inTrapRecovery(s, 0, false)).toBe(true); // flag off: unchanged formula, trapReadyAt - 500 + 14 is still ahead
   });
 });

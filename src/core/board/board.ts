@@ -126,6 +126,13 @@ export interface BoardState {
   hold: [number, number];
   winner: Side | -1;
   endedBy: EndedBy | null;
+  /**
+   * Optional start-of-turn hook, default absent (off). Called with the side whose turn begins, after the usual heal; its return value is
+   * that side's extra move reach until its next turn start. Set by `enablePowerPoints` (power-points.ts); not serialised.
+   */
+  turnStart?: (side: Side) => number;
+  /** Extra move reach per side from the hook, absent when the hook is off. */
+  reachBonus?: [number, number];
 }
 
 /** Builds the start position from a finished draft: near row (y 0 for side 0, y 8 for side 1), 4 each side of the empty centre column. */
@@ -167,7 +174,7 @@ export function legalMoves(s: BoardState): Move[] {
     if (p.side !== s.turn) continue;
     const seen = new Set<number>([p.x * BOARD_SIZE + p.y]);
     let frontier: Array<[number, number]> = [[p.x, p.y]];
-    for (let step = 0; step < reachOf(p.hero.speed); step++) {
+    for (let step = 0; step < reachOf(p.hero.speed) + (s.reachBonus?.[p.side] ?? 0); step++) {
       const next: Array<[number, number]> = [];
       for (const [cx, cy] of frontier) {
         for (let dx = -1; dx <= 1; dx++) {
@@ -250,6 +257,10 @@ function endTurn(s: BoardState, counted: boolean): void {
   }
   s.turn = (1 - mover) as Side;
   healSide(s, s.turn);
+  if (s.turnStart) {
+    s.reachBonus ??= [0, 0];
+    s.reachBonus[s.turn] = s.turnStart(s.turn);
+  }
 }
 
 /**

@@ -364,6 +364,34 @@ describe('pushMerged push-main lease', () => {
   });
 });
 
+describe('pushMerged evidence binding opt-in', () => {
+  const greens = { sameSpecsGreen: true, gateCommitOk: true, collateralOk: true, mergeOk: true };
+  const setup = (): World => {
+    const w = world();
+    w.anc.add(`${M}>${N}`).add(`${O}>${M}`).add(`${M}>refs/heads/main`).add(`refs/remotes/origin/main>${M}`);
+    // A ledger with no row for M: the ledger refuses this push.
+    mkdirSync(join(root, '.git', 'tte-gate'), { recursive: true });
+    writeFileSync(join(root, '.git', 'tte-gate', 'evidence.jsonl'), '');
+    return w;
+  };
+
+  it('env unset plus a refusing ledger: the push runs as today', () => {
+    const w = setup();
+    const r = pushMerged(deps(w), M, START, greens);
+    expect(r).toMatchObject({ pushed: true, blockers: [] });
+    expect(call(w, 'push')).toHaveLength(1);
+  });
+
+  it('TTE_BIND_EVIDENCE=1 plus a refusing ledger: no push, the blockers carry the ledger reasons', () => {
+    const w = setup();
+    const r = pushMerged(deps(w, { TTE_BIND_EVIDENCE: '1' }), M, START, greens);
+    expect(r).toMatchObject({ pushed: false, dispatched: false });
+    expect(r.blockers.join(' ')).toMatch(/evidence refuses this push/);
+    expect(call(w, 'push')).toHaveLength(0);
+    expect(w.calls.filter((c) => c[0] === 'gh')).toHaveLength(0);
+  });
+});
+
 describe('pushMerged hard stop cap', () => {
   it('stops waiting for the lease at start + MAX_RUN_MS even when the 07:00 deadline is later', () => {
     const w = world();

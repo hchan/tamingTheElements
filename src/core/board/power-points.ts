@@ -6,7 +6,7 @@
  */
 import { seedSfc32 } from '../rng/seed';
 import { BOARD_SIZE, bandOf, ringOf } from './board';
-import type { BoardBand, BoardElement, Piece, Side } from './board';
+import type { BoardBand, BoardElement, BoardState, Piece, Side } from './board';
 
 export interface PowerPoint {
   readonly x: number;
@@ -76,4 +76,33 @@ export function heldPoints(points: readonly PowerPoint[], pieces: readonly Piece
 /** Holding all six wins, as an alternative to the Nexus hold. */
 export function holdsAllPoints(points: readonly PowerPoint[], pieces: readonly Piece[], side: Side): boolean {
   return points.length === POWER_POINT_COUNT && heldPoints(points, pieces, side).length === POWER_POINT_COUNT;
+}
+
+/**
+ * Start-of-turn perks for a side (docs/design/archon-board.md "at the start of your turn"). Each held water or earth point heals the
+ * living piece on it by HEAL_PERCENT of its max health (integer floor, capped at max, mutates `hp`); each held fire or air point adds
+ * +1 reach. Returns the total reach bonus. Pure and integer-only: same input, same result. The board itself is untouched.
+ */
+export function applyTurnStartPerks(points: readonly PowerPoint[], pieces: readonly Piece[], side: Side): number {
+  let reach = 0;
+  for (const p of heldPoints(points, pieces, side)) {
+    const perk = perkOf(p.element);
+    if (perk.kind === 'reach') {
+      reach += perk.bonus;
+      continue;
+    }
+    const pc = pieces.find((q) => q.side === side && q.hp > 0 && q.x === p.x && q.y === p.y);
+    if (pc) pc.hp = Math.min(pc.hero.maxHealth, pc.hp + Math.floor((pc.hero.maxHealth * perk.percent) / 100));
+  }
+  return reach;
+}
+
+/**
+ * Turns the power point perks on for a board (default off: a board without this call behaves as before). From then on every turn change
+ * calls `applyTurnStartPerks` for the side that starts its turn: heals in place and sets `reachBonus` for that side. The hook lives on the
+ * state so board.ts needs no runtime import of this file (no cycle). Heals apply after the normal start-of-turn heal.
+ */
+export function enablePowerPoints(s: BoardState, points: readonly PowerPoint[]): void {
+  s.turnStart = (side) => applyTurnStartPerks(points, s.pieces, side);
+  s.reachBonus = [0, 0];
 }

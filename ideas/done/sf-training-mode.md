@@ -52,4 +52,4 @@ Every slice but one is on main (each verified by `git grep` of the path):
 - Clip record and playback: `ClipRecorder` in src/game/app/training-dummy.ts, tests/e2e/training-clip.spec.ts.
 - Late-session clip handover: [training-clip-handover](../done/training-clip-handover.md), [training-late-session-handover](../done/training-late-session-handover.md).
 
-Open slice, filed separately: [training-combo-trainer-drills](../brainstorm/training-combo-trainer-drills.md).
+Open slice, filed separately: [training-combo-trainer-drills](training-combo-trainer-drills.md).

@@ -193,6 +193,15 @@ describe('helpScreen (DOM)', () => {
     expect(root.querySelector('.helpPicker')?.textContent).toMatch(/x button/);
   });
 
+  it('announces a symbol alt key on the action bar as a word', () => {
+    setBindings({ ...DEFAULT_BINDINGS, charge: ['Semicolon', 'Digit5'] });
+    const root = document.createElement('div');
+    helpScreen().mount(root);
+    const row = [...root.querySelectorAll('.helpBar li')].find((li) => li.textContent.includes('Charge'));
+    expect(row?.textContent).toContain('(semicolon)');
+    expect(row?.querySelector('kbd')?.textContent).toBe(';');
+  });
+
   it('every controls table has a caption, column headers with scope and row headers', () => {
     const root = document.createElement('div');
     helpScreen().mount(root);

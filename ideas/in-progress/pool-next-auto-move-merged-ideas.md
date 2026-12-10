@@ -24,4 +24,5 @@ tests/repo/pool-next-unmoved-move.test.ts: fixture repo with an implementing mer
 
 - DONE: tools/ci/idea-move-stale.ts (`moveMergedIdeas(root)`, standalone `tsx tools/ci/idea-move-stale.ts [--dry-run]`) moves brainstorm ideas named by a `Merge <slug> (` subject on main to ideas/done with `status: done`, skipping dirty files; test tests/repo/pool-next-unmoved-move.test.ts.
 - DONE: wired into tools/ci/coord-tick.ts as `staleMoveLineOf`: when `pool:check --next` reports stale ideas the tick prints `stale-ideas-move: N (run: tsx tools/ci/idea-move-stale.ts in a worktree)` (the tick runs in the main checkout, so it never moves files itself); test in tests/repo/coord-tick.test.ts.
-- OPEN: skip claimed ideas in idea-move-stale.ts (not yet checked by the script); run the mover in a worktree and send the rename through merge:queue.
+- DONE (idea-move-stale-enobufs-and-claims): idea-move-stale.ts reads `git log --merges --format=%s` with a 64 MiB maxBuffer (the dry run crashed with `spawnSync git ENOBUFS` on main) and skips ideas with a claim lock, reporting them in `skippedClaimed`; tests in tests/repo/pool-next-unmoved-move.test.ts.
+- OPEN (frozen coord-tick/merge-queue): run the mover in a worktree and send the rename through merge:queue.

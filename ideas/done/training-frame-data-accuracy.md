@@ -36,4 +36,4 @@ Shipped slices: [readout](training-frame-data-readout.md), [trace-slice](trainin
 [buff-trace-slice](training-frame-data-buff-trace-slice.md), [cast-trace-slice](training-frame-data-cast-trace-slice.md),
 [elemental-trap-rows](training-frame-data-elemental-trap-rows.md), [run-row](training-frame-data-run-row.md),
 [dash-guard](training-frame-data-dash-guard.md). The "slots 2+" item was corrected in triage (every hero has 2 slots, both traced).
-Remaining optional sim-side item filed as [training-frame-data-sim-cast-phase](../brainstorm/training-frame-data-sim-cast-phase.md).
+Remaining optional sim-side item filed as [training-frame-data-sim-cast-phase](training-frame-data-sim-cast-phase.md).

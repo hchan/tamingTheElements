@@ -1,6 +1,6 @@
 // Splash/arena art lookup (idea split-splash-screens, S1). Pure browser glue: no Phaser, no core values, no src/ui imports.
 // Art cells are approved one by one, so the grid is sparse: every lookup falls back per cell to arena-<element>.webp.
-export type SplashSlot = 'plate' | 'team' | 'win' | 'lose' | 'help' | 'title' | 'online' | 'settings' | 'credits' | 'hero' | 'loading';
+export type SplashSlot = 'plate' | 'team' | 'win' | 'lose' | 'help' | 'title' | 'online' | 'settings' | 'credits' | 'hero' | 'loading' | 'vs' | 'intro';
 export type SplashElement = 'fire' | 'water' | 'earth' | 'air';
 /** splash.json shape: slot -> element -> path relative to `assets/` (written only by the art integrate tool). */
 export type SplashIndex = Readonly<Partial<Record<SplashSlot, Readonly<Partial<Record<string, string>>>>>>;

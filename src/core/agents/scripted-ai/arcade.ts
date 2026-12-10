@@ -16,6 +16,7 @@ import { mawPlantWanted } from './arcade-maw';
 import { slimePlantWanted } from './arcade-slime';
 import { leechPlantWanted } from './arcade-leech';
 import { shellPlantWanted } from './arcade-shell';
+import { chimePlantWanted } from './arcade-chime';
 import { tusksPlantWanted } from './arcade-tusks';
 import { urchinPlantWanted } from './arcade-urchin';
 import { devilPlantWanted } from './arcade-devil';
@@ -35,7 +36,7 @@ import { easedFatigueScale, knobsFor } from './arcade-ai-ease';
 import {
   AI_EASY, AI_NORMAL, ARCADE_AI_DODGE_AT, ARCADE_AI_FAR_PX, ARCADE_AI_FATIGUE_REFLEX_MAX, ARCADE_AI_FATIGUE_RESET_TICKS, ARCADE_AI_FATIGUE_WINDOW, ARCADE_AI_GUARD_AT,
   ARCADE_AI_LOOKAHEAD, ARCADE_AI_PRESS_GUST_TICKS, ARCADE_AI_PRESS_PUDDLE_TICKS, ARCADE_AI_PRESS_RANGED_PX,
-  ARCADE_AI_BENCH_HEAL_ON, ARCADE_AI_HARD_NO_SIDESTEP_ON, ARCADE_AI_TRANSLUCENT_BLIND_ON, ARCADE_AI_STYLES, ARCADE_AI_TRAP_RATE, DODGE, AI_HARD, NO_PLAN, PARRY, RUSHDOWN, TRAP_NONE, TRAP_ROOT, TURTLE,
+  ARCADE_AI_BENCH_HEAL_ON, ARCADE_AI_HARD_NO_SIDESTEP_ON, ARCADE_AI_HARD_NO_STILL_DODGE_ON, ARCADE_AI_TRANSLUCENT_BLIND_ON, ARCADE_AI_STYLES, ARCADE_AI_TRAP_RATE, DODGE, AI_HARD, NO_PLAN, PARRY, RUSHDOWN, TRAP_NONE, TRAP_ROOT, TURTLE,
   centreDist, ARCADE_AI_EASY_OPENING_MASK, ARCADE_AI_EASY_READY_DELAY, easyOpening, easyPaceReady, ccAvoidImmune, ccEscape, chargeSensible, foeInOwnPuddle, guardReflex, sidestepBit, soonestShot, spacingBit, stepApart, tagChoice, toward, 
   trapReason, trapSpotFree, trapToDouse, weatherSensible, type ArcadeAiLevel, type KitKind, type Style,
 } from './arcade-ai';
@@ -128,6 +129,8 @@ export class ArcadeTactics {
     private readonly translucentBlind: boolean = ARCADE_AI_TRANSLUCENT_BLIND_ON,
     /** Whether a Hard dodge dashes toward the foe instead of side-stepping (default `ARCADE_AI_HARD_NO_SIDESTEP_ON`, dark). */
     private readonly noSidestep: boolean = ARCADE_AI_HARD_NO_SIDESTEP_ON,
+    /** Whether a Hard dodge ignores a shot that is not yet in flight (default `ARCADE_AI_HARD_NO_STILL_DODGE_ON`, dark). */
+    private readonly noStillDodge: boolean = ARCADE_AI_HARD_NO_STILL_DODGE_ON,
   ) {}
 
   /**
@@ -267,6 +270,7 @@ export class ArcadeTactics {
     if (free && urchinPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Rime Urchin (dark, both flags)
     if (free && tusksPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Grave Tusks (dark, both flags)
     if (free && devilPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Dust Devil (dark, both flags)
+    if (free && chimePlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Resonance Chime (dark, both flags)
     if (free && flutterPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ember Flutter (dark, both flags)
     if (!threat) {
       m[Mem.threatSince] = -1;
@@ -293,7 +297,8 @@ export class ArcadeTactics {
         m[Mem.guardAt] = plan === PARRY ? 2 + draw(k[5]) : plan === DODGE ? ARCADE_AI_DODGE_AT : ARCADE_AI_GUARD_AT;
       }
       if (free && m[Mem.plan] < NO_PLAN && view.tick - m[Mem.threatSince] >= m[Mem.threatReact]) {
-        if (t <= m[Mem.guardAt]) {
+        const stillShot = this.noStillDodge && this.level >= AI_HARD && soon.shot.vx === 0 && soon.shot.vy === 0;
+        if (t <= m[Mem.guardAt] && !(stillShot && m[Mem.plan] === DODGE)) {
           if (m[Mem.plan] !== DODGE || a.dashIn !== 0) return Cmd.guard;
           const side = this.level >= AI_HARD && !this.noSidestep ? sidestepBit(self, soon.shot, arcadePlayfield()) : 0;
           return Cmd.dash | (side !== 0 ? side : toward(self, opp));

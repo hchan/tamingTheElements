@@ -1,4 +1,6 @@
 // Decides whether a lost nightly e2e run is automatically resubmitted (at most once per night, only when the PC is up). Pure logic.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { deadlineFor } from './nightly-fix-logic-schedule';
 import type { NightlyStatus } from './nightly-status';
 
@@ -43,4 +45,38 @@ export function decideResubmit(i: ResubmitInput): ResubmitDecision {
   if (i.now.getTime() + FULL_RUN_MS > stop.getTime()) return no(`skip resubmit: margin too small, a full run (~2.5 h) cannot finish before the hard stop ${stop.toISOString()}`);
   if (!i.probeUp) return no('skip resubmit: PC probe is down');
   return { resubmit: true, reason: `resubmit: PC job lost (exit ${String(s.exit)}), PC probe up, before hard stop ${stop.toISOString()}` };
+}
+
+/** Marker file in the status dir; lives outside nightly-status.json because submit overwrites that file. */
+export const RESUBMIT_MARKER = 'nightly-resubmit.json';
+
+/** What `pcProbeUp` needs from the nightly Deps (structural, so this module does not import nightly-e2e). */
+export interface ProbeDeps {
+  readonly repo: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly run: (cmd: string, args: readonly string[], cwd: string, env: Readonly<Record<string, string | undefined>>, timeoutMs?: number) => { code: number };
+  /** Injected probe (tests); absent in production, which runs `pnpm pc:probe` synchronously through `run` (exit 0 = up). */
+  readonly pcProbeUp?: () => boolean;
+}
+
+/** True when the PC answers. Synchronous so submitRetryOn stays sync. Never throws: a failed probe counts as down. */
+export function pcProbeUp(d: ProbeDeps): boolean {
+  try {
+    return d.pcProbeUp ? d.pcProbeUp() : d.run('corepack', ['pnpm', '-s', 'pc:probe'], d.repo, d.env, 90_000).code === 0;
+  } catch { return false; }
+}
+
+/** Resubmits already made for the lost run (marker keyed by its startedAt); 0 when none, unreadable or for another run. */
+export function readResubmitCount(dir: string, s: NightlyStatus | undefined): number {
+  if (!s) return 0;
+  try {
+    const m = JSON.parse(readFileSync(join(dir, RESUBMIT_MARKER), 'utf8')) as { startedAt?: unknown; count?: unknown };
+    return m.startedAt === s.startedAt && typeof m.count === 'number' ? m.count : 0;
+  } catch { return 0; }
+}
+
+/** Records one more resubmit for the lost run. */
+export function bumpResubmitCount(dir: string, s: NightlyStatus): void {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, RESUBMIT_MARKER), JSON.stringify({ startedAt: s.startedAt, count: readResubmitCount(dir, s) + 1 }));
 }

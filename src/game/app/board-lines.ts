@@ -1,4 +1,4 @@
-import { BOARD_ROSTER, NEXUS_HOLD_TURNS, type BoardBand, type EndedBy } from '../../core';
+import { BOARD_ROSTER, NEXUS_HOLD_TURNS, type BoardBand, type BoardElement, type EndedBy } from '../../core';
 
 /** Board events that get a live-region announcer line (docs/design/archon-board.md slice D). */
 export type BoardLineEvent =
@@ -6,8 +6,12 @@ export type BoardLineEvent =
   | { readonly kind: 'selected'; readonly hero: string; readonly targets: number }
   | { readonly kind: 'step'; readonly hero: string; readonly band: BoardBand }
   | { readonly kind: 'contest'; readonly attacker: string; readonly defender: string; readonly band: BoardBand }
+  | { readonly kind: 'reach'; readonly hero: string; readonly squares: number; readonly contests: number }
   | { readonly kind: 'pass' }
   | { readonly kind: 'nexus-hold'; readonly turns: number }
+  | { readonly kind: 'power-point'; readonly element: BoardElement; readonly hero: string }
+  | { readonly kind: 'tie' }
+  | { readonly kind: 'concede'; readonly side: 0 | 1 }
   | { readonly kind: 'win'; readonly endedBy: EndedBy; readonly winner: 0 | 1 };
 
 function capital(s: string): string {
@@ -40,10 +44,23 @@ export function boardLine(e: BoardLineEvent): string {
       return `${heroName(e.hero)} moves to ${bandName(e.band)}.`;
     case 'contest':
       return `${heroName(e.attacker)} attacks ${heroName(e.defender)} on ${bandName(e.band)}.`;
+    case 'reach':
+      if (e.squares === 0) return `${heroName(e.hero)} has nowhere to go.`;
+      return e.contests === 0
+        ? `${heroName(e.hero)} can reach ${plural(e.squares, 'square')}.`
+        : `${heroName(e.hero)} can reach ${plural(e.squares, 'square')}, ${String(e.contests)} with a fight.`;
     case 'pass':
       return 'Turn passed.';
     case 'nexus-hold':
       return `Nexus held for ${plural(e.turns, 'turn')} of ${String(NEXUS_HOLD_TURNS)}.`;
+    case 'power-point': {
+      const held = `${heroName(e.hero)} holds ${e.element === 'air' || e.element === 'earth' ? 'an' : 'a'} ${e.element} power point`;
+      return e.element === 'fire' || e.element === 'air' ? `${held}, plus 1 reach.` : `${held} and heals.`;
+    }
+    case 'concede':
+      return e.side === 0 ? 'Player one concedes, player two wins.' : 'Player two concedes, player one wins.';
+    case 'tie':
+      return 'Draw at the round limit, equal health.';
     case 'win': {
       const side = e.winner === 0 ? 'Player one' : 'Player two';
       if (e.endedBy === 'wipe') return `${side} wins by wiping out the other team.`;

@@ -38,3 +38,5 @@ Remaining: slice C air-divert half only (shots turn inside an air patch, event `
 Progress 2026-12-10: slice C air divert landed dark (`shotDiverted`, `TERRAIN_AIR_DIVERT_ENABLED = false`, [done](../done/terrain-air-divert-dark-slice.md)); the `projectileDiverted` event, flag flip, bump and fire hurt remain.
 
 Progress 2026-12-10 (later): the `projectileDiverted` event (kind 89) landed dark ([done](../done/terrain-projectile-diverted-event.md)); the flag flip, bump and fire hurt remain.
+
+Progress 2026-12-10 (audio): `projectileDiverted` has its cue, the dash whoosh at 1.3x pitch and 0.5 gain ([done](../done/diverted-shot-audio-cue.md)); the flag flip, bump and fire hurt remain.

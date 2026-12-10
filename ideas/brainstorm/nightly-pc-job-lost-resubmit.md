@@ -26,3 +26,6 @@ const rs = decideResubmit({ status: prev, probeUp: pcProbeUp(d), priorResubmits:
 ```
 
 `pcProbeUp` wraps the existing `pnpm pc:probe` path (via `d.run`), `readResubmitCount`/`bumpResubmitCount` use a small marker file in `d.statusDir` keyed by the lost run's `startedAt` (the counter must live outside nightly-status.json, which submit overwrites). Add a launchd/collect trigger so submit-retry also runs after a collect that ends `PC job lost` (today it runs only at 00:15 and 01:15). Test: a `submitRetry` with a lost status and a probe-up stub yields a submit; second call yields none.
+
+- DONE slice B (2026-12-10, id nightly-pc-job-lost-resubmit-wire, see ideas/done/nightly-pc-job-lost-resubmit-wire.md): wired into submitRetryOn with `pcProbeUp`, `readResubmitCount`, `bumpResubmitCount` and test. OPEN: launchd/collect trigger after a collect ending `PC job lost`.
+- DONE collect trigger (2026-12-10, id nightly-lost-job-collect-resubmit, see ideas/done/nightly-lost-job-collect-resubmit.md): collect() ends with submitRetryOn when the result is a lost job; no launchd change.

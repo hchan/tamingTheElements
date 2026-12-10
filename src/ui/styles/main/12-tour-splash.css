@@ -86,6 +86,22 @@
 #tourSplash .vsFighter .vsName {
   margin-block: 0;
 }
+/* Element backdrop (applyBackdrop 'vs' sets --splash-bg and data-splash): art under a dark scrim so names stay readable; Void = no rule. */
+#tourSplash[data-splash='vs'] {
+  position: relative;
+  isolation: isolate;
+}
+/* The art and scrim live on a viewport-sized layer behind the card, so no page margin or unscrimmed art shows around or below it. */
+#tourSplash[data-splash='vs']::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgb(8 8 14 / 0.5), rgb(8 8 14 / 0.68)),
+    var(--splash-bg) center / cover no-repeat;
+  pointer-events: none;
+}
 @media (max-height: 800px) {
   #tourSplash .vsFighter .heroFace {
     width: clamp(72px, 15vh, 120px);
