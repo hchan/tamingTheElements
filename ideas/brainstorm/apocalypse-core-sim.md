@@ -12,4 +12,4 @@ Behind a new flag `withApocalypse` (default off): when the round timer is at or 
 
 ## Remaining (after apocalypse-core-sim-dark-slice, 2026-12-10)
 
-Done: the sim command behind `APOCALYPSE_ENABLED` (off), event 88, tests. Left: the Super-hold-30-ticks input (the slice uses the plain Super command in the window), AI use (Normal last 3 s, Hard from the window start), cue, view and the player-facing word, the SIM_VERSION bump and balance run when the flag goes on, `withApocalypse` as a real ruleset flag if netcode needs a handshake bit.
+Done: the sim command behind `APOCALYPSE_ENABLED` (off), event 88, tests. Done 2026-12-10 (apocalypse-core-sim): AI use behind the flag (Normal last 150 ticks, Hard from the window start, Easy never; `ArcadeView.apocalypseLeft` is absent with the flag off, so goldens and balance are unchanged). Left: the Super-hold-30-ticks input (the slice uses the plain Super command in the window), cue, view and the player-facing word, the SIM_VERSION bump and balance run when the flag goes on, `withApocalypse` as a real ruleset flag if netcode needs a handshake bit.
