@@ -42,3 +42,5 @@ Files: src/core (sim data), src/game/fx/ambient-weather.ts (view schedule to ali
 - D3 wiring: state block ints (ambient kind, until, gen) after HAZARD, rule flag (Arcade only, off by default), tick system calling `ambientAt`, snapshot/hash inclusion, SIM_VERSION bump above 140 and golden re-record with reason when the flag turns on.
 - Seed source: pick the match-seed word the sim already has; view then reads the sim value and deletes `src/game/fx/ambient-weather.ts`.
 - D4: `AMBIENT_EFFECTS` table (small values, replaced by cast effects), balance compare, Help/guide update, event kind plus docs/ARCHITECTURE.md range if an event is added (none yet).
+
+- 2026-12-10 (weather-sim-schedule-slice, sim slice 2): schedule built dark. Flag `withWeather` (bit 1024, off everywhere), `SimState.weather` block rewritten each tick by `stepAmbientWeather`, read helper `ambientWeatherOf`; no gameplay effect, no SIM_VERSION bump, goldens and balance +0.0pp. Remaining: D4 effects table and balance, view reads the sim value (view schedule `src/game/fx/ambient-weather.ts` not touched), Help/guide update, go-live bump.

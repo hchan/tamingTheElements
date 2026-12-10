@@ -169,10 +169,16 @@ export type SimState = { readonly [K in F64Name]: Float64Array } & {
   readonly arcade: Int32Array;
   /** Element gem block (GemF/GemT/GemW, data/gems.ts); length 0 unless Arcade and GEMS_ON, so it adds nothing to the hash. */
   readonly gems: Int32Array;
+  /** Ambient weather block (WeatherA, systems/arcade/ambient-weather-step.ts); length 0 unless Arcade and withWeather, so it adds nothing to the hash. */
+  readonly weather: Int32Array;
 };
 
+/** Ambient weather block fields (all derived each tick from stage, match seed and game tick): stage element sampled, kind, prev kind, blend 0..1000. */
+export const WeatherA = { stage: 0, kind: 1, prev: 2, blend: 3 } as const;
+export const WEATHER_A_LENGTH = 4;
+
 /** `arcade` sizes the Arcade block: ARCADE_LENGTH when the Arcade ruleset is on, else 0 (Classic). */
-export function createSimState(matchSeed = 0, arcade = false, gems = false): SimState {
+export function createSimState(matchSeed = 0, arcade = false, gems = false, weather = false): SimState {
   const s: Record<string, Float64Array | Int32Array | Uint32Array> = {};
   for (const f of F64_FIELDS) s[f] = new Float64Array(MAX_ENTITIES);
   for (const f of I32_FIELDS) s[f] = new Int32Array(MAX_ENTITIES);
@@ -183,6 +189,7 @@ export function createSimState(matchSeed = 0, arcade = false, gems = false): Sim
   s['rng'] = new Uint32Array(RNG_WORDS);
   s['arcade'] = new Int32Array(arcade ? ARCADE_LENGTH : 0);
   s['gems'] = new Int32Array(arcade && gems ? GEMS_LENGTH : 0);
+  s['weather'] = new Int32Array(arcade && weather ? WEATHER_A_LENGTH : 0);
   const state = s as unknown as SimState;
   state.world[World.matchSeed] = matchSeed | 0;
   return state;
@@ -192,7 +199,7 @@ type AnyArray = Float64Array | Int32Array | Uint32Array;
 
 /** Every backing array in a fixed order; snapshot, restore and hashing all follow it. `arcade` is empty in Classic. */
 export function stateArrays(s: SimState): AnyArray[] {
-  return [...F64_FIELDS.map((f) => s[f]), ...I32_FIELDS.map((f) => s[f]), s.teams, s.abil, s.status, s.world, s.rng, s.arcade, s.gems];
+  return [...F64_FIELDS.map((f) => s[f]), ...I32_FIELDS.map((f) => s[f]), s.teams, s.abil, s.status, s.world, s.rng, s.arcade, s.gems, s.weather];
 }
 
 export type SimSnapshot = AnyArray[];

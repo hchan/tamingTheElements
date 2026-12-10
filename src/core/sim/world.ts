@@ -13,6 +13,6 @@ export interface SimWorld {
 }
 
 /** `arcade` allocates the Arcade state block (rulesetArcade on); Classic leaves it empty. `gems` adds the gem block (Arcade only). */
-export function createWorld(matchSeed = 0, arena: Aabb = DEFAULT_ARENA, arcade = false, gems = false): SimWorld {
-  return { state: createSimState(matchSeed, arcade, gems), arena };
+export function createWorld(matchSeed = 0, arena: Aabb = DEFAULT_ARENA, arcade = false, gems = false, weather = false): SimWorld {
+  return { state: createSimState(matchSeed, arcade, gems, weather), arena };
 }
