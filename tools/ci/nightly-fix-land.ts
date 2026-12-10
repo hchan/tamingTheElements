@@ -227,6 +227,8 @@ export function pushMerged(d: LandDeps, M: string, startMs: number, greens: Push
     repo: d.repo,
     leaseDir,
     evidencePath: defaultEvidencePath(common !== '' ? common : join(d.repo, '.git')),
+    // Opt-in (default off): with TTE_BIND_EVIDENCE=1 a push the evidence ledger refuses is not made.
+    bindEvidence: d.env.TTE_BIND_EVIDENCE === '1',
     run: (cmd, args, cwd, env, t) => d.run(cmd, args, cwd, env, t ?? capTimeout(NET_TIMEOUT_MS, startMs, d.now(), d.localOffsetMin?.() ?? 0)),
     now: () => d.now().getTime(),
     sleep: () => Promise.resolve(),
