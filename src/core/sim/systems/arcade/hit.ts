@@ -164,7 +164,7 @@ export function applyArcadeHit(
       cornerPushback(world, attacker, victim);
     }
   }
-  if (!guard && !armoured && rdef !== undefined) displaceVictim(s, victim, knockbackDir(s, source, victim, dir), rdef, (dir + 4) & 7);
+  if (!guard && !armoured && rdef !== undefined) displaceVictim(s, victim, rdef.grab === true ? dir : knockbackDir(s, source, victim, dir), rdef, (dir + 4) & 7);
   const dealt = damageDealt(before, amount);
   const stun = defIdx === CHARGE_DEF ? CHARGE_STUN_TICKS
     : defIdx === TRAP_SPIKE_DEF ? TRAP_SPIKE_STUN_TICKS : (HIT_STUN[defIdx] ?? HIT_STUN_TICKS[strength]);
