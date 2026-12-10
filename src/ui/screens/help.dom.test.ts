@@ -78,6 +78,16 @@ describe('helpScreen (DOM)', () => {
     expect(root.querySelector('h1')?.textContent).toBe('Help');
     const items = [...root.querySelectorAll<HTMLElement>('li[data-route]')];
     expect(items.map((li) => li.dataset['route'])).toEqual(HELP_LINKS.map((l) => l.route));
+    // Literal list (was hard-coded in tests/e2e/responsive.spec.ts); a new or reordered chip fails here by name.
+    expect(items.map((li) => li.dataset['route'])).toEqual([
+      'keyBindings',
+      'guide',
+      'tutorial',
+      'training',
+      'wiki',
+      'storyMode',
+      'about',
+    ]);
     for (const l of HELP_LINKS) {
       const a = root.querySelector(`li[data-route="${l.route}"] a`);
       expect(a?.getAttribute('href')).toBe(`#${l.route}`);

@@ -448,12 +448,19 @@ export const CcResist = { immune: 0, busy: 1, full: 2 } as const;
  * Which CC kind a hit rider applies, per ability slug (flag withCrowdControl; systems/arcade/cc.ts builds the def-index
  * table). CB1: a Tornado hit dazes (replacing its 60-tick Arcade stun); CB2 adds the water ice hits (`chilled`: only on a foe already chilled by Ice Blast, TIDE or a Puddle); CB3 adds Pax's Ground Shock (knockdown, the only host).
  */
+/**
+ * Freeze rider switch (default OFF, like BLEED_ENABLED; ideas/done/freeze-rider-ability-dark.md): true adds a CC_RIDERS row so a landed,
+ * unguarded, non-super Kelp Lash hit freezes its victim (CcKind.frozen, CC_FREEZE_TICKS) while withCrowdControl is on. Off: readers (cc.ts, observation.ts) skip the row
+ * so every sim and AI read behaves exactly as before. Kelp Lash is no ice rider, so it never overlaps the iced rows.
+ */
+export const FREEZE_RIDER_ENABLED: boolean = false;
 export const CC_RIDERS: readonly { readonly slug: string; readonly kind: number; readonly ticks: number; readonly chilled?: boolean }[] = [
   { slug: 'tornado', kind: CcKind.daze, ticks: DAZE_TICKS },
   { slug: 'ice-blast', kind: CcKind.iced, ticks: ICED_TICKS, chilled: true },
   { slug: 'icicles', kind: CcKind.iced, ticks: ICED_TICKS, chilled: true },
   { slug: 'ice-shock', kind: CcKind.iced, ticks: ICED_TICKS, chilled: true },
   { slug: 'ground-shock', kind: CcKind.downed, ticks: DOWN_TICKS },
+  { slug: 'kelp-lash', kind: CcKind.frozen, ticks: CC_FREEZE_TICKS }, // dropped by every reader while FREEZE_RIDER_ENABLED is false
 ];
 
 /** Over-time kinds (flag withOverTime; systems/arcade/over-time.ts maps them to status ids 18-22). */
