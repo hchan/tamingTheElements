@@ -12,6 +12,7 @@ import { aiWantsApocalypse } from './arcade-ai-knobs';
 import { gnarlKiteDir } from './arcade-gnarl';
 import { lavaPlantWanted } from './arcade-lava';
 import { mawPlantWanted } from './arcade-maw';
+import { leechPlantWanted } from './arcade-leech';
 import { shellPlantWanted } from './arcade-shell';
 import { urchinPlantWanted } from './arcade-urchin';
 import { benchHeal, elemental, cleanse, kitUse } from './arcade-kit';
@@ -257,6 +258,7 @@ export class ArcadeTactics {
     if (free && shellPlantWanted(a.selfHero, soon?.t, a.traps) && this.canPlant(self, opp, a)) return plant(cmd);
     if (free && lavaPlantWanted(a.selfHero, dist, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Lava Crack (dark, both flags)
     if (free && mawPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.oppRooted, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ashen Maw (dark, both flags)
+    if (free && leechPlantWanted(a.selfHero, self, opp, a.oppGuarding, self.hp, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Brine Leech (dark, both flags)
     if (free && urchinPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Rime Urchin (dark, both flags)
     if (!threat) {
       m[Mem.threatSince] = -1;
