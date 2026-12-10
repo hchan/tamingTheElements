@@ -3,7 +3,7 @@ import type { Layer } from './arcade-cues';
 import { NOISE } from './white-noise';
 
 /**
- * Synth cue model of the element gems (ideas/brainstorm/element-gems-g4.md): a pickup chime and a fizzle (buff expiry)
+ * Synth cue model of the element gems (ideas/done/element-gems-g4.md): a pickup chime and a fizzle (buff expiry)
  * per gem element. Pure data in the `Layer` format of `arcade-cues.ts`; `arcade-cues.ts` plays it on the `gemTaken` event. Fixed descriptors, no randomness.
  */
 export type GemCueKind = 'pickup' | 'fizzle';
