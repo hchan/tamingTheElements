@@ -15,12 +15,13 @@ const CAST = Cmd.elemental | Cmd.down;
 
 describe('the Arcade AI uses the bench heal (support slice B)', () => {
   const casts = (a: Partial<ArcadeView>, level: ArcadeAiLevel = AI_NORMAL, opp = fighter(700, 300)): boolean =>
-    (new ArcadeTactics(level, ZONER, false, ['none', 'none'], true).apply(view({ benchHealIn: 0, partnerPm: 400, ...a }, 0, fighter(200, 300), opp), 0) & CAST) === CAST;
+    (new ArcadeTactics(level, ZONER, false, ['none', 'none'], true).apply(view({ benchHealIn: 0, partnerPm: 250, ...a }, 0, fighter(200, 300), opp), 0) & CAST) === CAST;
 
-  it('casts when the partner is below 50%, the pool is ready, and the hero is safe', () => {
+  it('casts when the partner is below 30%, the pool is ready, and the hero is safe', () => {
     expect(casts({})).toBe(true);
-    expect(casts({ partnerPm: 499 })).toBe(true);
-    expect(casts({ partnerPm: 500 })).toBe(false);
+    expect(casts({ partnerPm: 299 })).toBe(true);
+    expect(casts({ partnerPm: 300 })).toBe(false);
+    expect(casts({ partnerPm: 400 })).toBe(false);
     expect(casts({ partnerPm: -1 })).toBe(false);
     expect(casts({ benchHealIn: 1 })).toBe(false); // pool cooling
     expect(casts({ benchHealIn: -1 })).toBe(false); // refused (partner at restCap)
@@ -29,11 +30,13 @@ describe('the Arcade AI uses the bench heal (support slice B)', () => {
     expect(casts({ selfStun: 5 })).toBe(false);
     expect(casts({ oppStun: 5 })).toBe(false);
     expect(casts({}, AI_NORMAL, fighter(300, 300))).toBe(false); // foe in the face
+    expect(casts({}, AI_NORMAL, fighter(600, 300))).toBe(false); // foe 400 px away: inside the 480 px safe radius
+    expect(casts({}, AI_NORMAL, fighter(700, 300))).toBe(true);
     expect(casts({}, AI_EASY)).toBe(false);
   });
 
   it('is parked off by default (balance NO-GO): no cast without the explicit flag', () => {
-    const v = view({ benchHealIn: 0, partnerPm: 400 });
+    const v = view({ benchHealIn: 0, partnerPm: 250 });
     expect(new ArcadeTactics(AI_NORMAL, ZONER).apply(v, 0) & CAST).not.toBe(CAST);
   });
 
