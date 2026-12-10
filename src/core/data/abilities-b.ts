@@ -22,6 +22,12 @@ export interface AbilityEffectParams {
   /** Arcade only: a projectile stops after travelling `hoverStopPx` px and lingers `hoverLingerTicks` ticks as a hazard. */
   readonly hoverStopPx?: number;
   readonly hoverLingerTicks?: number;
+  /**
+   * Arcade only (steerable bolt, data only until the sim slice lands): the owner's held aim may turn the projectile
+   * once every `steerEveryTicks` ticks, at most `steerMaxTurns` turns (45 degree DIR8 steps) in all. Unset = flies straight.
+   */
+  readonly steerEveryTicks?: number;
+  readonly steerMaxTurns?: number;
   /** Arcade only: while this buff lasts, a melee attacker takes this much per hit that lands on the wearer. */
   readonly thornsDamage?: number;
   /** Melee box is centred on the caster instead of extending along the aim (a burst, like ground-shock). */
@@ -68,6 +74,8 @@ export interface AbilityDefBSrc {
   readonly lungePx?: number;
   readonly hoverStopPx?: number;
   readonly hoverLingerTicks?: number;
+  readonly steerEveryTicks?: number;
+  readonly steerMaxTurns?: number;
   readonly thornsDamage?: number;
   /** Melee box is centred on the caster instead of extending along the aim (a burst, like ground-shock). */
   readonly centred?: boolean;
