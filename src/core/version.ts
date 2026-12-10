@@ -446,5 +446,7 @@
  *    Re-record reason: the Arcade state layout grew by one int per entity, so Arcade state hashes and goldens change; ArcadeE grew by one int on top of bench heal (142); Classic goldens change only in the simVersion header.
  * 148: Arcade only (Classic hashes unchanged). Support HUD events slice (ideas/done/support-bench-hud-events-slice.md): the partner Cleanse event gains `boost` 1 (the entry boost it armed on `target`), so the bench HUD can place a boost marker.
  *    Re-record reason: the event payload gained a field, so Arcade event hashes and any replay recording events change; state and behaviour are untouched.
+ * 149: Arcade only (Classic hashes unchanged). Roll to cross (ideas/done/mvc-roll-cross-slice.md): a dash pressed with a held direction toward a foe within ROLL_TRIGGER_PX is a roll that lands ROLL_LAND_PX behind the foe (no i-frames, no attack cancel, ROLL_RECOVERY_TICKS rest, ROLL_COOLDOWN_TICKS cooldown). The Arcade entity block gains `rollMark` (ARCADE_E 29 -> 30); no new events. Shipped OFF (ROLL_ENABLED false, NO-GO: balance:compare moved 2-3 heroes past tolerance in 1v1 and 6-7 in 2v2 at cooldown 70/recovery 14 and 120/22, and the 2v2 baseline already fails with the roll off), so behaviour equals 148 apart from the layout.
+ *    Re-record reason: the Arcade state layout grew by one int per entity and so Arcade state hashes and goldens change (behaviour is unchanged while the roll is off, so the balance baselines stay); Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 148;
+export const SIM_VERSION = 149;

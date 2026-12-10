@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DASH_COOLDOWN_TICKS, DASH_RECOVERY_TICKS, DASH_TICKS, ROLL_COOLDOWN_TICKS, ROLL_LAND_PX, ROLL_RECOVERY_TICKS, ROLL_TRIGGER_PX,
+  DASH_COOLDOWN_TICKS, DASH_RECOVERY_TICKS, DASH_TICKS, ROLL_COOLDOWN_TICKS, ROLL_ENABLED, ROLL_LAND_PX, ROLL_RECOVERY_TICKS, ROLL_TRIGGER_PX,
 } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
@@ -27,7 +27,7 @@ function duel(gap: number): SimWorld {
 }
 
 describe('roll to cross (FUN-DESIGN 2.7)', () => {
-  it('a dash toward an adjacent foe lands ROLL_LAND_PX behind it, with no push back', () => {
+  it.skipIf(!ROLL_ENABLED)('a dash toward an adjacent foe lands ROLL_LAND_PX behind it, with no push back', () => {
     const world = duel(20);
     const s = world.state;
     const g0 = now(s);
@@ -37,7 +37,7 @@ describe('roll to cross (FUN-DESIGN 2.7)', () => {
     expect(s.arcade[E(0, ArcadeE.dashReadyAt)]).toBe(g0 + ROLL_COOLDOWN_TICKS);
   });
 
-  it('is not invulnerable and rests ROLL_RECOVERY_TICKS, longer than a dash', () => {
+  it.skipIf(!ROLL_ENABLED)('is not invulnerable and rests ROLL_RECOVERY_TICKS, longer than a dash', () => {
     const world = duel(20);
     const s = world.state;
     const g0 = now(s);
@@ -52,7 +52,7 @@ describe('roll to cross (FUN-DESIGN 2.7)', () => {
     expect(canAct(world, 0)).toBe(true);
   });
 
-  it('a far foe or a dash away from the foe stays a plain dash', () => {
+  it('(off by default or on) a far foe or a dash away from the foe stays a plain dash', () => {
     for (const [gap, cmd] of [[ROLL_TRIGGER_PX + 200, Cmd.right], [20, Cmd.left]] as const) {
       const world = duel(gap);
       const g0 = now(world.state);

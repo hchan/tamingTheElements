@@ -487,11 +487,11 @@ export const OT_HEAL_INSTANT_PM = 500;
  * travel), the hero is not invulnerable, cannot cancel into an attack, rests ROLL_RECOVERY_TICKS afterwards and its next
  * dash or roll is ready ROLL_COOLDOWN_TICKS after the start. ROLL_ENABLED false turns the roll off (a plain dash).
  */
-export const ROLL_ENABLED = true;
+export const ROLL_ENABLED = false;
 export const ROLL_TRIGGER_PX = 90;
 export const ROLL_LAND_PX = 24;
 export const ROLL_MAX_PX = 320;
-export const ROLL_RECOVERY_TICKS = 14;
-export const ROLL_COOLDOWN_TICKS = 70;
+export const ROLL_RECOVERY_TICKS = 22;
+export const ROLL_COOLDOWN_TICKS = 120;
 /** Sum of DASH_CURVE_PM: the dash travels this per mille of one step vector. */
 export const DASH_CURVE_SUM_PM = 12050;
