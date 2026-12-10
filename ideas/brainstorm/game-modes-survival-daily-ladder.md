@@ -17,3 +17,4 @@ Why: replay value beyond Play, Versus and Online. See [archon-board-layer](archo
 - Owner-gated: yes (new modes and menu entries; the menu is fixed at five entries).
 
 Progress: 2026-12-10 daily-challenge-seed-helper: pure `dailyChallenge(dateUtc)` and `dailyShareLine` in src/game/app/daily-challenge.ts (see [done](../done/daily-challenge-seed-helper.md)); not wired, no menu entry, no sim modifiers. Idea stays open.
+Progress: 2026-12-10 daily-challenge-best-record: local best-result store in src/game/platform/daily-challenge-record.ts (see [done](../done/daily-challenge-best-record.md)); not wired. Idea stays open.

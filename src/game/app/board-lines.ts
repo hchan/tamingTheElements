@@ -11,6 +11,7 @@ export type BoardLineEvent =
   | { readonly kind: 'nexus-hold'; readonly turns: number }
   | { readonly kind: 'power-point'; readonly element: BoardElement; readonly hero: string }
   | { readonly kind: 'tie' }
+  | { readonly kind: 'concede'; readonly side: 0 | 1 }
   | { readonly kind: 'win'; readonly endedBy: EndedBy; readonly winner: 0 | 1 };
 
 function capital(s: string): string {
@@ -56,6 +57,8 @@ export function boardLine(e: BoardLineEvent): string {
       const held = `${heroName(e.hero)} holds ${e.element === 'air' || e.element === 'earth' ? 'an' : 'a'} ${e.element} power point`;
       return e.element === 'fire' || e.element === 'air' ? `${held}, plus 1 reach.` : `${held} and heals.`;
     }
+    case 'concede':
+      return e.side === 0 ? 'Player one concedes, player two wins.' : 'Player two concedes, player one wins.';
     case 'tie':
       return 'Draw at the round limit, equal health.';
     case 'win': {

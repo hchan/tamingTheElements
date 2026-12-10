@@ -86,6 +86,12 @@
 #tourSplash .vsFighter .vsName {
   margin-block: 0;
 }
+/* Element backdrop (applyBackdrop 'vs' sets --splash-bg and data-splash): art under a dark scrim so names stay readable; Void = no rule. */
+#tourSplash[data-splash='vs'] {
+  background:
+    linear-gradient(rgb(8 8 14 / 0.7), rgb(8 8 14 / 0.84)),
+    var(--splash-bg) center / cover no-repeat;
+}
 @media (max-height: 800px) {
   #tourSplash .vsFighter .heroFace {
     width: clamp(72px, 15vh, 120px);

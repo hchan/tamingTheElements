@@ -161,7 +161,6 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   patchLeft: 'terrain feedback is the view work package (WP 32)',
   patchHeal: 'terrain feedback is the view work package (WP 32)',
   projectileBlocked: 'terrain feedback is the view work package (WP 32)',
-  projectileDiverted: 'dark (TERRAIN_AIR_DIVERT_ENABLED off); the view cue comes with the live slice',
   blastBlocked: 'the view cue (spark and line, fx/terrain-fx) carries it; the bomb blast itself is audible',
   elementalEnded: 'the HUD slot says it (the name, then its cooldown)',
   runStarted: 'the HUD slot and the hero moving say it',
@@ -258,6 +257,11 @@ export const ROLL_GAIN = 1.15;
 /** Whether fighter `id`'s dash is a roll (the view's `RenderArcade.roll`, gated by ROLL_ENABLED where it is wired). */
 export type IsRolling = (id: number) => boolean;
 
+/** A shot bent by an air patch (`projectileDiverted`, only with TERRAIN_AIR_DIVERT_ENABLED) plays the dash whoosh higher and quieter: a gust, not a leap. */
+export const DIVERT_PITCH = 1.3;
+export const DIVERT_GAIN = 0.5;
+const PROJECTILE_DIVERTED: Kinds['projectileDiverted'] = 89;
+
 export type PlayCue = (name: CueName, pitch: number, gain: number) => void;
 
 /** Calls `play` for each cue of event `e` (none for a silent or Classic event); `sudden` says a round starting is the sudden-death one. */
@@ -268,6 +272,8 @@ export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () 
     play('dash', SUPER_JUMP_PITCH, SUPER_JUMP_GAIN);
   } else if (e.kind === DASHED && rolling(e.sourceId)) {
     play('dash', ROLL_PITCH, ROLL_GAIN);
+  } else if (e.kind === PROJECTILE_DIVERTED) {
+    play('dash', DIVERT_PITCH, DIVERT_GAIN);
   } else if (e.kind === HIT) {
     const s = Math.min(3, Math.max(0, e['strength'] ?? 0));
     play(s === 3 ? 'impact' : 'thump', PITCH_VARY[(e.tick + e.seq) % PITCH_VARY.length] ?? 1, THUMP_GAIN[s] ?? 1);

@@ -57,6 +57,7 @@ export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResul
   for (const a of pressedActions) {
     if (a === 'confirm') actions.push({ kind: 'confirm' });
     else if (a === 'cancel') actions.push({ kind: 'cancel' });
+    else if (a === 'concede') actions.push({ kind: 'concede' });
     else if (a === 'reach') {
       model.showReach = !model.showReach;
       const piece = model.showReach ? pieceAt(model.run.state, model.cursor.x, model.cursor.y) : undefined;
@@ -65,7 +66,6 @@ export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResul
         reachLine = boardLine({ kind: 'reach', hero: piece.hero.id, squares: reach.length, contests: reach.filter((q) => q.contest).length });
       }
     }
-    // 'concede' does nothing yet (no controller action for them).
   }
   const lines: string[] = reachLine === undefined ? [] : [reachLine];
   let fight: FightRequest | undefined;
