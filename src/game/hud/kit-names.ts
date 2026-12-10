@@ -1,4 +1,7 @@
-import { ALL_ABILITIES, ABILITY_NAMES, TRAP_DESCRIPTIONS, TRAP_NAMES } from '@core/index';
+import {
+  ALL_ABILITIES, ABILITY_NAMES, ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER,
+  RIME_URCHIN_ENABLED, SLIME_OWNER, TRAP_DESCRIPTIONS, TRAP_NAMES, TUSK_OWNER, URCHIN_OWNER,
+} from '@core/index';
 
 /**
  * Kit-specific words for the action bar (ideas/brainstorm/action-bar-rethink-hero-kits.md, presentation slice): each hero's two ability
@@ -75,4 +78,19 @@ export function trapShortOfElement(kind: number | undefined): string {
 export function trapTextOfElement(kind: number | undefined): string | undefined {
   const t = kind === undefined ? '' : (TRAP_DESCRIPTIONS[kind] ?? '');
   return t === '' ? undefined : t;
+}
+
+/** Which signature-trap flags are on; `REAL_TRAP_FLAGS` mirrors the dark sim flags (all false today). */
+export interface SignatureTrapFlags { readonly tusks: boolean; readonly leech: boolean; readonly maw: boolean; readonly lava: boolean; readonly slime: boolean; readonly urchin: boolean }
+export const REAL_TRAP_FLAGS: SignatureTrapFlags = { tusks: GRAVE_TUSKS_ENABLED, leech: BRINE_LEECH_ENABLED, maw: ASH_MAW_ENABLED, lava: LAVA_CRACK_ENABLED, slime: BLOAT_SLIME_ENABLED, urchin: RIME_URCHIN_ENABLED };
+
+/** Player-facing name of a hero signature slot-3 trap when that hero flag is on, else undefined . */
+export function signatureTrapName(hero: string, flags: SignatureTrapFlags = REAL_TRAP_FLAGS): string | undefined {
+  if (flags.tusks && hero === TUSK_OWNER) return 'Grave Tusks';
+  if (flags.leech && hero === LEECH_OWNER) return 'Brine Leech';
+  if (flags.maw && hero === MAW_OWNER) return 'Ashen Maw';
+  if (flags.lava && hero === LAVA_OWNER) return 'Lava Crack';
+  if (flags.slime && hero === SLIME_OWNER) return 'Bloat Slime';
+  if (flags.urchin && hero === URCHIN_OWNER) return 'Rime Urchin';
+  return undefined;
 }

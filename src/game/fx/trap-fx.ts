@@ -1,4 +1,6 @@
 import { TRAP_BOX_PX, TRAP_TRIGGER_PX, TrapKind } from '@core/index';
+import { clamp01 } from '../views/pose-math';
+import { TAU } from './tau';
 
 /**
  * Pure helpers of the Arcade trap marker (WP 39b): the words on a trap, its element colour and its alpha. No Phaser, so
@@ -7,9 +9,9 @@ import { TRAP_BOX_PX, TRAP_TRIGGER_PX, TrapKind } from '@core/index';
  */
 
 /** Name per `TrapKind` (index 0 unused). */
-export const TRAP_WORDS: readonly string[] = ['', 'Fire Bomb', 'Puddle', 'Spike', 'Gust'];
-/** Element colour per `TrapKind` (index 0 unused): fire, water, earth, air (the terrain patch colours). */
-export const TRAP_COLORS: readonly number[] = [0xffffff, 0xff7a1a, 0x3aa0ff, 0xc89650, 0xbfe8f5];
+export const TRAP_WORDS: readonly string[] = ['', 'Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Ember Moth'];
+/** Element colour per `TrapKind` (index 0 unused): fire, water, earth, air (the terrain patch colours), then the Ember Moth (a lighter fire). */
+export const TRAP_COLORS: readonly number[] = [0xffffff, 0xff7a1a, 0x3aa0ff, 0xc89650, 0xbfe8f5, 0xff9a3a];
 /** The last ticks of a trap's life in which it blinks (motion only). */
 export const TRAP_BLINK_TICKS = 40;
 /** The marker's outer (trigger-range) square side: the box inflated by TRAP_TRIGGER_PX on every side. */
@@ -37,12 +39,12 @@ export interface TrapPhase {
 }
 
 /** Arming length the painters scale `arm` by (mirrors TRAP_ARM_TICKS without importing sim data into the pure helper). */
-export const TRAP_ARM_VIEW_TICKS = 30;
+const TRAP_ARM_VIEW_TICKS = 30;
 
 /** Animation phase of a trap. Reduced motion freezes `t` at a fixed mid pose and drops the urgency pulse; `arm` still shows progress. */
 export function trapPhase(armLeft: number, lifeLeft: number, tick: number, reduced: boolean): TrapPhase {
-  const arm = armLeft > 0 ? Math.max(0, Math.min(1, 1 - armLeft / TRAP_ARM_VIEW_TICKS)) : 1;
-  const urgency = reduced || armLeft > 0 ? 0 : Math.max(0, Math.min(1, 1 - lifeLeft / TRAP_BLINK_TICKS));
+  const arm = armLeft > 0 ? clamp01(1 - armLeft / TRAP_ARM_VIEW_TICKS) : 1;
+  const urgency = reduced || armLeft > 0 ? 0 : clamp01(1 - lifeLeft / TRAP_BLINK_TICKS);
   return { arm, t: reduced ? 1.3 : tick / 50, urgency };
 }
 
@@ -70,7 +72,7 @@ export function trapRangeDashes(cx: number, cy: number, lo: number, hi: number, 
   const minX = lo + inset;
   const maxX = hi - inset;
   for (let d = 0; d < DASHES; d++) {
-    const a0 = (d / DASHES) * Math.PI * 2;
+    const a0 = (d / DASHES) * TAU;
     const a1 = a0 + DASH_ARC;
     const x0 = cx + Math.cos(a0) * rx;
     const x1 = cx + Math.cos(a1) * rx;

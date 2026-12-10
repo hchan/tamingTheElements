@@ -192,51 +192,6 @@ html[data-high-contrast='true'] #fullscreenToggle {
 }
 
 
-#rotateOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1em;
-  padding: 1em;
-  background: rgba(0, 0, 0, 0.92);
-  color: #fff;
-  text-align: center;
-  font-size: 1.2em;
-}
-#rotateOverlay[hidden] {
-  display: none;
-}
-#rotateOverlay::before {
-  content: '\21BB';
-  display: block;
-  font-size: 4.5em;
-  line-height: 1;
-  color: #ffd678;
-  text-shadow: 0 0 18px rgba(255, 214, 120, 0.55);
-  transform: rotate(90deg);
-}
-#rotateOverlay p {
-  margin: 0;
-  max-width: 18em;
-}
-#rotateOverlay button {
-  min-height: 48px;
-  min-width: 44px;
-  padding: 0.5em 1.4em;
-  font-size: 1em;
-  font-weight: bold;
-  color: #fff;
-  background: #1f6b2a;
-  border: 2px solid #fff;
-  border-radius: 10px;
-}
-
-
-
 a {
   color: #fff;
 }

@@ -30,4 +30,4 @@ Needs Opus plan. Not closed: the fix is a balance and sim-data decision, so no c
 
 ## Closed (2026-12-01)
 
-UI half shipped: [hero-life-spread-hint](../done/hero-life-spread-hint.md). Sim half (optional life equalise) is its own idea: [life-equalise-optional](../brainstorm/life-equalise-optional.md). Closing this report.
+UI half shipped: [hero-life-spread-hint](../done/hero-life-spread-hint.md). Sim half (optional life equalise) is its own idea: [life-equalise-optional](../done/life-equalise-optional.md). Closing this report.

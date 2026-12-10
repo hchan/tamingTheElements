@@ -2,8 +2,15 @@
 status: idea
 added: 2026-11-12
 sim: yes (counter-swap on block; SIM_VERSION bump) | size: medium | blocked-by: mvc-assists-and-tag
+priority: medium
 ---
 
 # Variable counter
 
 Source of the idea: Marvel vs Capcom 2. Counter-swap out of block pressure by spending meter to bring in a partner with a hit. A defensive tag option that makes Guard pressure riskier.
+
+Progress: dark slice landed 2026-12-10 (src/core/data/arcade-counter-swap.ts: COUNTER_SWAP_ENABLED=false, COUNTER_SWAP_COST=2 bars ESTIMATE, counterSwapAllowed). Design: the only tag that ignores isFree for block-stun; respects TAG_COOLDOWN_TICKS; the entrance attack runs as a hit. Sim wiring, SIM_VERSION bump and the FUN-DESIGN entry are still open.
+
+Progress: sim wiring landed dark 2026-12-10 (counter-swap-sim-wiring-dark): swapAllowed/swapSystem take an optional trailing flag defaulting to COUNTER_SWAP_ENABLED; block-stunned tag with meter spends COUNTER_SWAP_COST and clears the block. No SIM bump, goldens unchanged. Open: flag go-live (SIM_VERSION bump, goldens), view/HUD, AI, balance.
+
+Progress: AI use landed dark 2026-12-10 (counter-swap-ai-dark): src/core/agents/scripted-ai/arcade-counter-swap.ts, ARCADE_AI_COUNTER_SWAP_ON=false, optional ArcadeView.selfBlockStun; Normal and Hard only. No SIM bump, goldens unchanged.

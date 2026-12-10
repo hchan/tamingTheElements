@@ -6,7 +6,7 @@ sim: no | size: S
 
 # Headless screenshot follow-ups: FIGHT/super, foe cue, floor contrast
 
-Goal: close the gaps left by the headless screenshot checks in [qa-hit-feel-r34-r40](../brainstorm/qa-hit-feel-r34-r40.md): real-time bursts (streak fan, hit-stop, camera shake, FIGHT banner and super cut-in) could not be captured because SwiftShader frames (about 500 ms) outlast them. The mirror-foe cue check (see [earth-mirror-foe-readability](../done/earth-mirror-foe-readability.md); a stronger-cue follow-up file is not on main yet) and the floor-contrast checks (Chaos halo dim on fire and earth floors, see [ability-telegraphs](ability-telegraphs.md)) need the same fixed-tick capture.
+Goal: close the gaps left by the headless screenshot checks in [qa-hit-feel-r34-r40](../done/qa-hit-feel-r34-r40.md): real-time bursts (streak fan, hit-stop, camera shake, FIGHT banner and super cut-in) could not be captured because SwiftShader frames (about 500 ms) outlast them. The mirror-foe cue check (see [earth-mirror-foe-readability](../done/earth-mirror-foe-readability.md); a stronger-cue follow-up file is not on main yet) and the floor-contrast checks (Chaos halo dim on fire and earth floors, see [ability-telegraphs](ability-telegraphs.md)) need the same fixed-tick capture.
 
 Work: a small capture helper that steps manually (`?manual=1`) and saves frames at fixed ticks for the FIGHT banner, a super cut-in, the foe cue on the earth mirror, and each floor's contrast against the weakest sprites; write a verdict per shot and file anything unreadable as new idea files.
 

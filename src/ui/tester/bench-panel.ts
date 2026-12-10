@@ -32,7 +32,10 @@ export function benchRowView(r: BenchRow): BenchRowView {
   };
 }
 
-const POLL_MS = 200;
+export const POLL_MS = 200;
+
+/** Static tester hint for the bench heal chord (400 ticks = the shared support cooldown). */
+export const BENCH_HEAL_HINT = 'Heal partner: Element + Down (shared 400-tick support cooldown)';
 
 /**
  * "Bench" panel of tester mode: every hero on the player's team with current health, the max, and the rest ceiling that
@@ -53,7 +56,7 @@ export function mountBenchPanel(session: TesterSession, host: HTMLElement = docu
     if (!show) return;
     const rows = arena.bench();
     // Rebuild only when the row set changed; otherwise update in place so the DOM is not churned 5 times a second.
-    if (box.childElementCount !== rows.length + 1) {
+    if (box.childElementCount !== rows.length + 2) {
       box.replaceChildren(el('div', 'testerBenchTitle', 'Bench (health / max, grey = rest cap)'));
       for (const r of rows) {
         const row = el('div', 'testerBenchRow');
@@ -64,6 +67,7 @@ export function mountBenchPanel(session: TesterSession, host: HTMLElement = docu
         row.dataset['id'] = String(r.id);
         box.append(row);
       }
+      box.append(el('div', 'testerBenchHint', BENCH_HEAL_HINT));
     }
     rows.forEach((r, i) => {
       const row = box.children.item(i + 1);

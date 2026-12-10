@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { DEAD_PER_MIN, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, report, type SlotUsage } from '../../tools/sim/ability-usage';
+import { DEAD_PER_MIN, compareLevels, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, report, type SlotUsage } from '../../tools/sim/ability-usage';
 import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { RACES } from '../../tools/sim/run-match';
 
 const slot = (over: Partial<SlotUsage>): SlotUsage => ({ race: 'x', slot: 0, ability: 'a', kind: 'range', matches: 1, ticks: 3000, casts: 0, activeTicks: 0, hits: 0, damage: 0, ...over });
+
+describe('damage per cast', () => {
+  it('divides damage by casts and is 0 when the slot never cast', () => {
+    const [a, b] = judge([slot({ casts: 4, damage: 30 }), slot({ slot: 1, casts: 0, damage: 0 })]);
+    expect(a?.damagePerCast).toBeCloseTo(7.5);
+    expect(b?.damagePerCast).toBe(0);
+  });
+
+  it('pairs rows by race and slot and returns the damage-per-cast delta, skipping unpaired rows', () => {
+    const lo = judge([slot({ race: 'r', casts: 2, damage: 10 }), slot({ race: 'r', slot: 1, casts: 1, damage: 4 }), slot({ race: 'only-a', casts: 1, damage: 1 })]);
+    const hi = judge([slot({ race: 'r', slot: 1, casts: 2, damage: 20 }), slot({ race: 'r', casts: 2, damage: 6 })]);
+    const d = compareLevels(lo, hi);
+    expect(d.map((x) => [x.race, x.slot, x.a, x.b, x.delta])).toEqual([['r', 0, 5, 3, -2], ['r', 1, 4, 10, 6]]);
+  });
+});
 
 describe('ability usage verdicts', () => {
   it('calls a never-cast slot dead and a slow one rare', () => {
@@ -76,7 +91,35 @@ describe('ability usage --seeds', () => {
     expect(parseSeeds(undefined)).toBe(4);
   });
 
-  it.each(['abc', 'NaN', '0', '-2', '', '1.5'])('rejects %j with a clear error', (raw) => {
+  it.each(['abc', 'NaN', '0', '-2', '', '1.5', '0x4', '1e1', ' 3'])('rejects %j with a clear error', (raw) => {
     expect(() => parseSeeds(raw)).toThrow(/--seeds must be a positive integer/);
+  });
+
+  it('rejects a digit string beyond the safe-integer range (400 nines is Infinity)', () => {
+    expect(() => parseSeeds('9'.repeat(400))).toThrow(/--seeds/);
+  });
+});
+
+describe('ability usage --seed, --ai-level, --ruleset', () => {
+  it('defaults to seed 1, AI level 3, arcade', () => {
+    expect(parseUsageArgs({})).toEqual({ seed: 1, aiLevel: 3, ruleset: 'arcade' });
+  });
+
+  it('accepts valid values', () => {
+    expect(parseUsageArgs({ seed: '7', 'ai-level': '5', ruleset: 'classic' })).toEqual({ seed: 7, aiLevel: 5, ruleset: 'classic' });
+  });
+
+  it.each([
+    [{ 'ai-level': 'abc' }, /--ai-level/],
+    [{ 'ai-level': '9' }, /--ai-level/],
+    [{ 'ai-level': '0' }, /--ai-level/],
+    [{ 'ai-level': '0x3' }, /--ai-level/],
+    [{ 'ai-level': ' 3' }, /--ai-level/],
+    [{ seed: 'x' }, /--seed\b/],
+    [{ seed: '' }, /--seed\b/],
+    [{ seed: '9'.repeat(30) }, /--seed\b/],
+    [{ ruleset: 'clasic' }, /--ruleset/],
+  ])('rejects %j naming the flag', (values, re) => {
+    expect(() => parseUsageArgs(values)).toThrow(re);
   });
 });

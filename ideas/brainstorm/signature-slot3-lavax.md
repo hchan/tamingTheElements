@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-13
+priority: medium
 ---
 
 # Lavax slot 3: Magma Vent (trap, fire)
@@ -13,4 +14,6 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Counterplay:** Dash out; water or ice hardens it; Guard
 - **Sim hook:** Fire Bomb that on trigger leaves a damaging Puddle; cap 1.
 - **View:** reuse the Fire painter in `src/game/fx/trap-paint.ts`, then a dedicated painter with cast, idle, trigger, death and a reduced-motion static pose; one Web Audio synth cue.
+- **Remaining:** dark sim done (ideas/done/signature-slot3-lavax-dark.md); live slice needs the flag on, SIM_VERSION bump, goldens, AI use, painter, help text.
+- **Progress:** dark AI usage rule done (ideas/done/ai-lava-crack-rule.md); still needs the live slice and an ability-usage coverage test.
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.

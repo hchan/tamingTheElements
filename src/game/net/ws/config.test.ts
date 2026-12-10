@@ -18,6 +18,13 @@ describe('parseOnlineUrl', () => {
   });
 });
 
+describe('parseOnlineUrl credentials', () => {
+  it('rejects a login in the host part', () => {
+    expect(parseOnlineUrl('https://u:p@a.invalid')).toBe(NOT_CONFIGURED);
+    expect(parseOnlineUrl('https://u@a.invalid')).toBe(NOT_CONFIGURED);
+  });
+});
+
 describe('onlineConfig', () => {
   it('parses the value it is given', () => {
     expect(onlineConfig('https://b.invalid')).toEqual({ configured: true, httpUrl: 'https://b.invalid' });

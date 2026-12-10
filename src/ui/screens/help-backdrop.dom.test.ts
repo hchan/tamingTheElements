@@ -4,12 +4,12 @@ import { resetSplashIndexCache } from '../../game/platform/splash-art';
 import { helpScreen } from './help';
 import { HELP_SPLASH_COUNTER_KEY } from './help-backdrop';
 
-(window as unknown as { happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: boolean } } }).happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
+import { allowDisabledFileLoads, flushMicrotasks, stubIndexFetch } from './splash-backdrop-testkit';
 
-const flush = async (): Promise<void> => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
-const stub = (index: unknown): void => {
-  vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, json: () => Promise.resolve(index) }));
-};
+allowDisabledFileLoads();
+
+const flush = (): Promise<void> => flushMicrotasks(8);
+const stub = stubIndexFetch;
 const head = (): HTMLElement => {
   const root = document.createElement('div');
   document.body.append(root);
@@ -34,6 +34,19 @@ describe('Help header backdrop', () => {
     await flush();
     expect(c.style.getPropertyValue('--splash-bg')).toContain('help-air.webp');
     expect(sessionStorage.getItem(HELP_SPLASH_COUNTER_KEY)).toBe('3');
+  });
+
+  it.each([
+    ['abc', 'help-air.webp', '1'],
+    ['-3', 'help-air.webp', '1'],
+    ['2.7', 'help-water.webp', '3'],
+  ])('treats stored counter %j as a sane count (garbage acts as 0, fractions floor)', async (stored, art, next) => {
+    stub({ help: { air: 'img/splash/help-air.webp', fire: 'img/splash/help-fire.webp', water: 'img/splash/help-water.webp' } });
+    sessionStorage.setItem(HELP_SPLASH_COUNTER_KEY, stored);
+    const a = head();
+    await flush();
+    expect(a.style.getPropertyValue('--splash-bg')).toContain(art);
+    expect(sessionStorage.getItem(HELP_SPLASH_COUNTER_KEY)).toBe(next);
   });
 
   it('falls back to arena art when there is no help art, and stays plain when the fetch fails', async () => {

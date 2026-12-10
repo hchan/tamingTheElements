@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { CLASH_FLOOR_DIV, CLASH_LOSER_DIV, METER_BAR, METER_CLASH } from '../../../data/arcade';
+import { CLASH_FLOOR_DIV, CLASH_LOSER_DIV, LAVAX_CLASH_IMMUNE_ENABLED, METER_BAR, METER_CLASH } from '../../../data/arcade';
 import { CHARACTER_HEIGHT } from '../../../data/chapters';
 import { ELEMENTS, elementRelation, type Element } from '../../../data/elements';
 import { characterId } from '../../../data/ids';
@@ -372,5 +372,37 @@ describe('clash properties', () => {
       }),
       { numRuns: 50 },
     );
+  });
+});
+
+describe('Lavax clash-immune shot (dark flag, ideas/brainstorm/lavax-clash-immune-shot.md)', () => {
+  const run = (immune?: boolean) => {
+    const world = duel('lavax', 'morblass');
+    const a = bullet(world, 0, 'crimson-fire', 600, 200, 40);
+    const b = bullet(world, 1, 'icicles', 610, 205, 30);
+    const sink = new EventSink(0);
+    if (immune === undefined) arcadeClashSystem(world, [0, 0], sink);
+    else arcadeClashSystem(world, [0, 0], sink, immune);
+    return { world, a, b, ev: of(sink.events, K.clash) };
+  };
+
+  it('is off by default', () => {
+    expect(LAVAX_CLASH_IMMUNE_ENABLED).toBe(false);
+  });
+
+  it('flag off (default and explicit): water still beats fire, Lavax shot destroyed', () => {
+    for (const r of [run(), run(false)]) {
+      expect(r.ev[0]).toMatchObject({ winner: r.b });
+      expect(isAlive(r.world.state, r.a)).toBe(false);
+      expect(r.world.state.hp[r.b]).toBe(10);
+    }
+  });
+
+  it('flag on: the Lavax shot wins against water and keeps clashHp', () => {
+    const r = run(true);
+    expect(r.ev[0]).toMatchObject({ winner: r.a });
+    expect(isAlive(r.world.state, r.a)).toBe(true);
+    expect(isAlive(r.world.state, r.b)).toBe(false);
+    expect(r.world.state.hp[r.a]).toBe(clashHp(40, 30));
   });
 });

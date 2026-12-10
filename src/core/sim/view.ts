@@ -6,11 +6,11 @@ import { CHARACTERS } from '../data/characters';
 import type { Element } from '../data/elements';
 import type { AbilityDef } from '../data/types';
 import { capturable } from '../rules/progression';
-import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, HazardF, MAX_ENTITIES, PATCH_MAX, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, World } from './state';
+import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, HazardF, MAX_ENTITIES, PATCH_MAX, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, WeatherA, World } from './state';
 import { arcadeE, hazardField, trapField } from './arcade-read';
 import { castDir } from './systems/arcade/aim';
 import { RANGED } from './systems/arcade/meter';
-import { isGuarding, isInvulnerable, isStunned } from './systems/arcade/stun';
+import { isGuarding, isInvulnerable, isRoll, isStunned, isSuperJump } from './systems/arcade/stun';
 import { isRooted } from './systems/arcade/snag';
 import { isRunning, runsAway } from './systems/arcade/run-move';
 import { kindOf } from './systems/arcade/terrain';
@@ -20,12 +20,16 @@ import { slotAbility } from './systems/ability-info';
 import { controlledId } from './systems/movement';
 import { StatusId, listStatuses } from './systems/status';
 import { ABILITY_DEFS } from './systems/projectile';
-import { SWAP_COOLDOWN_TICKS, swapAllowed, tagTargets, teamMembers } from './systems/swap';
+import { SWAP_COOLDOWN_TICKS, partnerId, swapAllowed, tagTargets, teamMembers } from './systems/swap';
+import { benchHealAmount } from './systems/arcade/bench-heal';
+import { supportReadyAt } from './systems/arcade/support';
+import { Cmd } from './commands';
 
 /** Capture sits after the character's own two ability slots (see systems/capture.ts). */
 const CAPTURE_SLOT = 2;
 import type { SimWorld } from './world';
-import { cooldownTicksFor, FIRE_BLAST_ABILITY, fireBlastAlphaPm } from './arcade-numbers';
+import { cooldownTicksFor, falloffAlphaPm, FIRE_BLAST_ABILITY, fireBlastAlphaPm, PROJECTILE_FALLOFF, PROJECTILE_FALLOFF_ENABLED } from './arcade-numbers';
+import { ambientWeatherOf } from './systems/arcade/ambient-weather-step';
 import { isArcade, isFrozen, isSlowMoHold, now } from './clock';
 
 /** One character as the renderer sees it. The object is reused between callbacks: copy what you keep. */
@@ -82,6 +86,10 @@ export interface RenderArcade {
   stunned(id: number): boolean;
   /** `SwapBlock` bits for `team`'s swap right now (0 = a tag is allowed): the sim's own `swapAllowed`, so the HUD cannot disagree. `slot` (0..3) adds the partner check for that swap slot, as `swapSystem` does for a press. */
   swapBlock(team: number, slot?: number): number;
+  /** Game ticks until `team`'s shared support pool is ready (0: now); read-only, for the bench-heal refusal line. */
+  supportReadyIn(team: number): number;
+  /** The bench-heal chord as the HUD needs it for a refusal line: Down held last tick, a living bench partner exists, and that partner is already at its `restCap`. Read-only. */
+  benchHealState(team: number): { readonly down: boolean; readonly hasPartner: boolean; readonly full: boolean };
   invulnerable(id: number): boolean;
   /** The 8-way cast facing (dir8, 0 = east, then counter-clockwise on screen) of character `id`. */
   aim(id: number): number;
@@ -107,8 +115,14 @@ export interface RenderArcade {
   runIn(id: number): number;
   /** True while character `id` is in a Run Away / Run Towards. */
   running(id: number): boolean;
+  /** True while character `id`'s latest dash (and its recovery) is a super jump (`isSuperJump`); read-out only, so the view can cue it. */
+  superJump(id: number): boolean;
+  /** True while character `id`'s latest dash (and its recovery) is a roll (`isRoll`); read-out only, so the Training panel can label it. */
+  roll(id: number): boolean;
   /** The team's active (controlled) character id, or -1 with none; read-out only. */
   active(team: number): number;
+  /** The character def id (`CharacterDef.id`, e.g. `pax`) of character `id`; read-out only, so the HUD can name a hero's own slot-3 trap. */
+  heroId(id: number): string;
   /** The weather up (a `Weather` kind, 0 none) and the game ticks it has left (0 with none), FUN-DESIGN 2.14. */
   weather: number;
   weatherLeft: number;
@@ -207,13 +221,21 @@ export interface RenderActionBar {
   elemental: { name: string; kind: number; readyTick: number; cooldownTicks: number; activeUntil: number } | undefined;
 }
 
+/** The sim's ambient weather as the view reads it: stage element index, kind ints (0 clear), prev kind and blend 0..1000. The object is reused between calls. */
+export interface RenderAmbientWeather {
+  stage: number;
+  kind: number;
+  prev: number;
+  blend: number;
+}
+
 /** Read-only facade over a SimWorld for the renderer. Never exposes the sim arrays. */
 export interface RenderView {
   readonly tick: number;
   /** Action bar of the team's active character, or undefined when the team has none. */
   actionBar(team: number): RenderActionBar | undefined;
-  /** Visits the active statuses of one entity in slot order. */
-  forEachStatus(id: number, visit: (st: RenderStatus) => void): void;
+  /** Visits the active statuses of one entity in slot order. Hidden bookkeeping (ccWard, kindled) is skipped; `withKindled` also yields the Ember prime (15) while it is active, for the caster-side cue only (chips and buffs keep calling without it). */
+  forEachStatus(id: number, visit: (st: RenderStatus) => void, withKindled?: boolean): void;
   /** Visits every live projectile entity, or with `melee` every live melee box (Ice Shock, Ground Shock, ...: the same shape, so the renderer can draw its sprite). */
   forEachProjectile(visit: (p: RenderProjectile) => void, melee?: boolean): void;
   /** Element of the first player-side character (picks the background), or undefined with no heroes. */
@@ -222,11 +244,14 @@ export interface RenderView {
   forEachCharacter(visit: (c: RenderCharacter) => void): void;
   /** Arcade read-outs, or undefined in Classic. */
   arcade(): RenderArcade | undefined;
+  /** The sim's ambient weather block, or undefined while it is empty (flag `withWeather` off, Classic). Reused object. */
+  ambientWeather(): RenderAmbientWeather | undefined;
 }
 
-export function createRenderView(world: SimWorld): RenderView {
+export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTILE_FALLOFF_ENABLED): RenderView {
   const s = world.state;
   const scratch: RenderCharacter = { id: 0, team: 0, sprite: '', dir: 0, flags: 0, x: 0, y: 0, px: 0, py: 0, w: 0, h: 0, hp: 0, maxHp: 0, restCap: 0, element: 'void' };
+  const aw: RenderAmbientWeather = { stage: 0, kind: 0, prev: 0, blend: 1000 };
   const pScratch: RenderProjectile = { id: 0, team: 0, sprite: '', dir: 0, x: 0, y: 0, px: 0, py: 0, w: 0, h: 0, alphaPm: 1000, growPx: 0 };
   const eachBox = (kind: number, visit: (p: RenderProjectile) => void): void => {
     for (let i = 0; i < MAX_ENTITIES; i++) {
@@ -243,7 +268,8 @@ export function createRenderView(world: SimWorld): RenderView {
       pScratch.w = s.w[i] ?? 0;
       pScratch.h = s.h[i] ?? 0;
       const fb = kind === EntityKind.projectile && isArcade(s) && def?.id === FIRE_BLAST_ABILITY;
-      pScratch.alphaPm = fb ? fireBlastAlphaPm(s.hp[i] ?? 0, def.damage ?? 0) : 1000;
+      const spec = falloffOn && !fb && kind === EntityKind.projectile && isArcade(s) ? PROJECTILE_FALLOFF[def?.id ?? ''] : undefined;
+      pScratch.alphaPm = fb ? fireBlastAlphaPm(s.hp[i] ?? 0, def.damage ?? 0) : spec !== undefined ? falloffAlphaPm(s.hp[i] ?? 0, def?.damage ?? 0, spec) : 1000;
       pScratch.growPx = fb ? Math.max(0, (s.h[i] ?? 0) - (def.h ?? 0) * CHARACTER_HEIGHT) : 0;
       visit(pScratch);
     }
@@ -252,7 +278,13 @@ export function createRenderView(world: SimWorld): RenderView {
     frozen: false, gameTick: 0, slowHold: false, comboHits: [0, 0], comboDamage: [0, 0], meter: [0, 0], round: 0, phase: 0, timer: 0, sudden: false, roundsWon: [0, 0],
     weather: 0, weatherLeft: 0, weatherCharge: [0, 0], stage: 0, swapLeft: 0, swapTo: 0, patchCount: 0, patches: new Array<number>(PATCH_MAX * 4).fill(0),
     traps: new Array<number>(TRAP_WORLD_MAX * TRAP_VIEW_STRIDE).fill(0), hazard: new Array<number>(HAZARD_VIEW_STRIDE).fill(0),
-    stunned: (id) => isStunned(s, id), swapBlock: (team, slot) => swapAllowed(world, team, slot), invulnerable: (id) => isInvulnerable(s, id), aim: (id) => castDir(s, id),
+    stunned: (id) => isStunned(s, id), swapBlock: (team, slot) => swapAllowed(world, team, slot),
+    supportReadyIn: (team) => Math.max(0, supportReadyAt(s, team) - now(s)),
+    benchHealState: (team) => {
+      const p = partnerId(world, team);
+      const held = s.arcade[ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.prevCmd] ?? 0;
+      return { down: (held & Cmd.down) !== 0, hasPartner: p >= 0, full: p >= 0 && benchHealAmount(world, p) <= 0 };
+    }, invulnerable: (id) => isInvulnerable(s, id), aim: (id) => castDir(s, id),
     guard: (id) => GUARD_MAX - (arcadeE(s, id, ArcadeE.guardDrain)), guarding: (id) => isGuarding(s, id),
     rooted: (id) => isRooted(s, id),
     stunLeft: (id) => Math.max(0, (arcadeE(s, id, ArcadeE.stunUntil)) - now(s)),
@@ -264,7 +296,10 @@ export function createRenderView(world: SimWorld): RenderView {
     dashIn: (id) => Math.max(0, (arcadeE(s, id, ArcadeE.dashReadyAt)) - now(s)),
     runIn: (id) => Math.max(0, (arcadeE(s, id, ArcadeE.runReadyAt)) - now(s)),
     running: (id) => isRunning(s, id),
+    superJump: (id) => isSuperJump(s, id),
+    roll: (id) => isRoll(s, id),
     active: (team) => controlledId(world, team),
+    heroId: (id) => CHARACTERS[s.defId[id] ?? 0]?.id ?? '',
     chargeIn: (id) => (RANGED[s.defId[id] ?? 0] ? -1 : Math.max(0, (arcadeE(s, id, ArcadeE.chargeReadyAt)) - now(s))),
   };
   const status: RenderStatus = { id: 0, startTick: 0, expireTick: 0 };
@@ -362,6 +397,15 @@ export function createRenderView(world: SimWorld): RenderView {
         visit(scratch);
       }
     },
+    ambientWeather(): RenderAmbientWeather | undefined {
+      if (s.weather.length === 0) return undefined;
+      const a = ambientWeatherOf(s);
+      aw.stage = s.weather[WeatherA.stage] ?? 0;
+      aw.kind = a.kind;
+      aw.prev = a.prev;
+      aw.blend = a.blend;
+      return aw;
+    },
     arcade(): RenderArcade | undefined {
       if (!isArcade(s)) return undefined;
       ar.frozen = isFrozen(s);
@@ -390,6 +434,7 @@ export function createRenderView(world: SimWorld): RenderView {
       for (let i = 0; i < PATCH_MAX * 4; i++) ar.patches[i] = s.arcade[w + ArcadeW.patches + i] ?? 0;
       for (let i = 0; i < TRAP_WORLD_MAX; i++) {
         const o = i * TRAP_VIEW_STRIDE;
+        // With withSummons on, kind 5 is a moving Ember Moth: its x/y change every tick after arming (dark, ideas/done/summon-moth-chase-burst-slice.md).
         const kind = trapField(s, i, TrapF.kind);
         ar.traps[o] = kind;
         ar.traps[o + 1] = trapField(s, i, TrapF.x);
@@ -410,9 +455,9 @@ export function createRenderView(world: SimWorld): RenderView {
       ar.hazard[7] = hk === 0 ? 0 : Math.max(0, (hazardField(s, HazardF.endAt)) - now(s));
       return ar;
     },
-    forEachStatus(id, visit): void {
+    forEachStatus(id, visit, withKindled = false): void {
       for (const st of listStatuses(s, id)) {
-        if (st.id === StatusId.ccWard || st.id === StatusId.kindled) continue; // hidden bookkeeping, never a HUD word
+        if (st.id === StatusId.ccWard || (st.id === StatusId.kindled && !withKindled)) continue; // hidden bookkeeping, never a HUD word
         status.id = st.id;
         status.startTick = st.startTick;
         status.expireTick = st.expireTick;

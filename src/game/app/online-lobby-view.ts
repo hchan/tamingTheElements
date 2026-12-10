@@ -1,10 +1,18 @@
 import { el } from '@ui/dom';
 import '@ui/styles/online-screen.css';
 import '@ui/styles/online-lobby.css';
+import { onlineBackdrop } from '@ui/screens/online-backdrop';
 import { nameText } from '../net/ws/lobby-protocol';
+import { maskRude } from '../net/ws/chat-filter';
 import { formatRoomCode } from '../net/ws/lobby-private';
 import { pingBucket } from './lobby-ping';
+import { CONNECTING_TEXT } from './online-quick-model';
 import { isAgingRow, openGames, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
+
+/** DOM ids of the open-games list and the Host button. */
+export const LOBBY_LIST_ID = 'lobbyList';
+export const LOBBY_HOST_ID = 'lobbyHost';
+export const LOBBY_CANCEL_ID = 'lobbyCancel';
 
 /**
  * DOM of the open-games list under Online: who is waiting, their hero element and a ping hint, a Join button per row, and
@@ -48,32 +56,38 @@ export function lobbyElementName(e: number): string {
   return LOBBY_ELEMENTS[e] ?? 'Unknown';
 }
 
-export function createLobbyView(h: LobbyHandlers): LobbyView {
-  const root = el('section', 'onlineLobby');
-  root.id = 'lobby';
-  root.setAttribute('aria-labelledby', 'lobbyHeading');
-  const heading = el('h2', 'onlineLobbyHeading', 'Open games');
-  heading.id = 'lobbyHeading';
-  const note = el('p', 'onlineLobbyNote');
-  note.id = 'lobbyNote';
-  note.setAttribute('role', 'status');
-  const list = el('ul', 'onlineLobbyList');
-  list.id = 'lobbyList';
-  const hostBtn = el('button', 'menuButton onlineBig', 'Host a game');
-  hostBtn.type = 'button';
-  hostBtn.id = 'lobbyHost';
-  hostBtn.addEventListener('click', h.host);
-  const mine = el('p', 'onlineChip');
-  mine.id = 'lobbyMine';
-  const cancelBtn = el('button', 'menuButton onlineBig onlineQuiet', 'Cancel my game');
-  cancelBtn.type = 'button';
-  cancelBtn.id = 'lobbyCancel';
-  cancelBtn.addEventListener('click', h.cancel);
-  const code = el('p', 'onlineLobbyCode');
-  code.id = 'lobbyCode';
-  root.append(heading, note, mine, code, hostBtn, cancelBtn, list);
-  // Focus order: Host / Cancel first, then the Join rows. Tab wraps inside the panel only when it stands alone (the demo); embedded
-  // in the Online screen, the screen wraps around all its stops, Back included, so the panel must not wrap early and skip Back.
+/** The status line under the heading: the first applicable problem wins, '' when all is well. */
+export function noteFor(s: LobbyState): string {
+  if (s.mismatch) return 'This version cannot play against the other players. Reload the page.';
+  if (!s.connected) return CONNECTING_TEXT;
+  if (!s.supported) return 'Open games are not available right now. Find an opponent still works.';
+  if (s.joining) return 'Joining...';
+  if (s.expired) return 'Your game timed out. Host it again to keep waiting.';
+  if (s.issue) return ISSUES[s.issue];
+  return '';
+}
+
+function lobbyRow(s: LobbyState, r: LobbyState['rows'][number], nowMs: number | undefined, join: (code: string) => void): HTMLLIElement {
+  const old = nowMs !== undefined && isAgingRow(s, r, nowMs);
+  const li = el('li', ['onlineLobbyRow', s.joining === r.code ? 'onlineLobbyJoining' : '', old ? 'onlineLobbyOld' : ''].filter((x) => x !== '').join(' '));
+  const who = maskRude(nameText(r.name));
+  const ping = pingWord(r.pingHint);
+  li.append(
+    el('span', 'onlineLobbyName', who),
+    el('span', 'onlineLobbyMeta', [lobbyElementName(r.element), ping].filter((x) => x !== '').join(' · ')),
+  );
+  if (old) li.append(el('span', 'onlineLobbyAge', 'Old'));
+  const btn = el('button', 'menuButton onlineLobbyJoin', 'Join');
+  btn.type = 'button';
+  btn.dataset['code'] = r.code;
+  btn.setAttribute('aria-label', `Join ${who}`);
+  btn.disabled = s.joining !== undefined || s.hosted !== undefined;
+  btn.addEventListener('click', () => { join(r.code); });
+  li.append(btn);
+  return li;
+}
+
+function wrapTabInside(root: HTMLElement): void {
   root.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab') return;
     const outside = [...(root.parentElement?.querySelectorAll<HTMLButtonElement>('button') ?? [])].some((b) => !root.contains(b));
@@ -88,16 +102,38 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
     e.preventDefault();
     to.focus();
   });
+}
 
-  const noteFor = (s: LobbyState): string => {
-    if (s.mismatch) return 'This version cannot play against the other players. Reload the page.';
-    if (!s.connected) return 'Connecting...';
-    if (!s.supported) return 'Open games are not available right now. Find an opponent still works.';
-    if (s.joining) return 'Joining...';
-    if (s.expired) return 'Your game timed out. Host it again to keep waiting.';
-    if (s.issue) return ISSUES[s.issue];
-    return '';
-  };
+function actionButton(id: string, cls: string, text: string, onClick: () => void): HTMLButtonElement {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  b.id = id;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+export function createLobbyView(h: LobbyHandlers): LobbyView {
+  const root = el('section', 'onlineLobby');
+  root.id = 'lobby';
+  root.setAttribute('aria-labelledby', 'lobbyHeading');
+  const heading = el('h2', 'onlineLobbyHeading', 'Open games');
+  heading.id = 'lobbyHeading';
+  const note = el('p', 'onlineLobbyNote');
+  note.id = 'lobbyNote';
+  note.setAttribute('role', 'status');
+  const list = el('ul', 'onlineLobbyList');
+  list.id = LOBBY_LIST_ID;
+  const hostBtn = actionButton(LOBBY_HOST_ID, 'menuButton onlineBig', 'Host a game', h.host);
+  const mine = el('p', 'onlineChip');
+  mine.id = 'lobbyMine';
+  const cancelBtn = actionButton(LOBBY_CANCEL_ID, 'menuButton onlineBig onlineQuiet', 'Cancel my game', h.cancel);
+  const code = el('p', 'onlineLobbyCode');
+  code.id = 'lobbyCode';
+  root.append(heading, note, mine, code, hostBtn, cancelBtn, list);
+  // Focus order: Host / Cancel first, then the Join rows. Tab wraps inside the panel only when it stands alone (the demo); embedded
+  // in the Online screen, the screen wraps around all its stops, Back included, so the panel must not wrap early and skip Back.
+  wrapTabInside(root);
+  onlineBackdrop(root);
 
   return {
     root,
@@ -111,25 +147,7 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
       const focusedCode = active instanceof HTMLElement && list.contains(active) ? active.dataset['code'] : undefined;
       list.replaceChildren();
       list.setAttribute('aria-busy', String(s.joining !== undefined));
-      for (const r of rows) {
-        const old = nowMs !== undefined && isAgingRow(s, r, nowMs);
-        const li = el('li', ['onlineLobbyRow', s.joining === r.code ? 'onlineLobbyJoining' : '', old ? 'onlineLobbyOld' : ''].filter((x) => x !== '').join(' '));
-        const who = nameText(r.name);
-        const ping = pingWord(r.pingHint);
-        li.append(
-          el('span', 'onlineLobbyName', who),
-          el('span', 'onlineLobbyMeta', [lobbyElementName(r.element), ping].filter((x) => x !== '').join(' · ')),
-        );
-        if (old) li.append(el('span', 'onlineLobbyAge', 'Old'));
-        const join = el('button', 'menuButton onlineLobbyJoin', 'Join');
-        join.type = 'button';
-        join.dataset['code'] = r.code;
-        join.setAttribute('aria-label', `Join ${who}`);
-        join.disabled = s.joining !== undefined || s.hosted !== undefined;
-        join.addEventListener('click', () => { h.join(r.code); });
-        li.append(join);
-        list.append(li);
-      }
+      for (const r of rows) list.append(lobbyRow(s, r, nowMs, h.join));
       root.classList.toggle('onlineLobbyLong', rows.length >= LOBBY_LONG_ROWS);
       if (usable && rows.length === 0) list.append(el('li', 'onlineLobbyEmpty', 'No open games yet. Host one and wait here.'));
       const hosting = s.hosted !== undefined || s.opening;

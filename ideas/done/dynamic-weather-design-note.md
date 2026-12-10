@@ -5,7 +5,7 @@ added: 2026-11-27
 
 # Dynamic weather during a match: design note (brief D0)
 
-Settles the open questions of [dynamic-weather-during-match](../brainstorm/dynamic-weather-during-match.md). Owner pre-approved design and balance; these are decisions, not proposals. Build briefs D1 to D5 follow this note.
+Settles the open questions of [dynamic-weather-during-match](dynamic-weather-during-match.md). Owner pre-approved design and balance; these are decisions, not proposals. Build briefs D1 to D5 follow this note.
 
 ## Vocabulary
 
@@ -32,7 +32,7 @@ Settles the open questions of [dynamic-weather-during-match](../brainstorm/dynam
 
 ## Overlap with weather-particle-art (in-progress)
 
-[weather-particle-art](../brainstorm/weather-particle-art.md) owns the static per-cast particle art and its listed open items (filters on haze, freezing emitters while paused, painted fx sheets, pan-camera tuning). This idea builds on it and must not start editing those files while that work is open; check it first (D1 dependency).
+[weather-particle-art](../done/weather-particle-art.md) owns the static per-cast particle art and its listed open items (filters on haze, freezing emitters while paused, painted fx sheets, pan-camera tuning). This idea builds on it and must not start editing those files while that work is open; check it first (D1 dependency).
 
 | Owner | Files |
 |---|---|

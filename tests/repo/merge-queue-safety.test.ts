@@ -50,6 +50,20 @@ describe('merge:queue refuses to land conflict markers', () => {
     expect(hasConflictMarkers('a\n>>>>>>> br\n')).toBe(true);
     expect(hasConflictMarkers('a\n=======\nplain || text\n')).toBe(false);
   });
+  it('detects git rename-conflict markers (8 characters, path suffix) but not a setext underline', () => {
+    expect(hasConflictMarkers('---\n<<<<<<<< HEAD:ideas/done/x.md\nstatus: done\n========\nstatus: in-progress\n>>>>>>>> wt:ideas/x.md\n---\n')).toBe(true);
+    expect(hasConflictMarkers('a\n>>>>>>>>\n')).toBe(true);
+    expect(hasConflictMarkers('Title\n========\nbody\n')).toBe(false);
+    expect(hasConflictMarkers('a\n<<<<<< short\n')).toBe(false);
+  });
+  it('the git grep pattern matches the 8-character rename form', () => {
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    const dir = mkdtempSync(join(resolve('.scratch'), 'mq-marker8-'));
+    writeFileSync(join(dir, 'f.md'), 'x\n<<<<<<<< HEAD:f.md\ny\n');
+    execFileSync('git', ['init', '-q'], { cwd: dir });
+    execFileSync('git', ['add', '.'], { cwd: dir });
+    expect(execFileSync('git', ['grep', '-nE', CONFLICT_MARKER_GREP], { cwd: dir, encoding: 'utf8' })).toContain('<<<<<<<<');
+  });
   it('the git grep pattern matches the diff3 separator', () => {
     mkdirSync(resolve('.scratch'), { recursive: true });
     const dir = mkdtempSync(join(resolve('.scratch'), 'mq-marker-'));

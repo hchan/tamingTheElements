@@ -25,8 +25,10 @@ export function parseArgs(argv: string[]): { out?: string; skip: string[] } | un
   let out: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--out' && argv[i + 1]) out = argv[++i];
-    else if (a === '--skip' && argv[i + 1]) skip.push(argv[++i] as string);
+    const v = argv[i + 1];
+    if (!v || v.startsWith('--')) return undefined;
+    if (a === '--out') out = argv[++i];
+    else if (a === '--skip') skip.push(argv[++i] as string);
     else return undefined;
   }
   return { out, skip };
