@@ -2,7 +2,7 @@ import {
   TRAP_ARM_TICKS, TRAP_BLAST_PX, TRAP_BOX_PX, TRAP_COOLDOWN_TICKS, TRAP_FIRE_DAMAGE, TRAP_GUST_KB_Q4, TRAP_LIFE_TICKS,
   TRAP_MIN_GAP_PX, TRAP_PLACE_PX, TRAP_PUDDLE_LINGER_TICKS, TRAP_SPIKE_DAMAGE, TRAP_TEAM_MAX, TRAP_TRIGGER_PX, TrapKind, TrapReason,
   KNOCKBACK_Q4, HitStrength, SnagEvent, MOTH_BLAST_PX, MOTH_DAMAGE, MOTH_STEP_PX, GRAVE_TUSKS_ENABLED, TUSK_COOLDOWN_TICKS, TUSK_DAMAGE, TUSK_LIFE_TICKS,
-  TUSK_OWNER, TUSK_TEAM_MAX, BRINE_LEECH_ENABLED, LEECH_COOLDOWN_TICKS, LEECH_DRIP_HP, LEECH_DRIP_TICKS, LEECH_LATCH_TICKS,
+  TUSK_OWNER, TUSK_TEAM_MAX, BRINE_LEECH_ENABLED, LEECH_TITHE_HP, LEECH_COOLDOWN_TICKS, LEECH_DRIP_HP, LEECH_DRIP_TICKS, LEECH_LATCH_TICKS,
   LEECH_LIFE_TICKS, LEECH_MAX_HP, LEECH_OWNER, LEECH_SPEED_PM, ASH_MAW_ENABLED, MAW_COOLDOWN_TICKS, MAW_DAMAGE, MAW_LIFE_TICKS, MAW_OWNER, MAW_ROOT_TICKS,
   OtKind, LAVA_CRACK_ENABLED, LAVA_COOLDOWN_TICKS, LAVA_LIFE_TICKS, LAVA_OWNER, LAVA_POOL_DRIP_HP, LAVA_POOL_DRIP_TICKS, LAVA_POOL_TICKS, LAVA_TEAM_MAX,
   BLOAT_SLIME_ENABLED, SLIME_COOLDOWN_TICKS, SLIME_LIFE_TICKS, SLIME_LINGER_TICKS, SLIME_OWNER, SLIME_SLOW_TICKS, SLIME_SPLASH_PX,
@@ -163,6 +163,7 @@ export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: 
   a[b + TrapF.endAt] = g + TRAP_ARM_TICKS + (gn ? GNARL_LIFE_TICKS : fl ? FLUTTER_LIFE_TICKS : dv ? DEVIL_LIFE_TICKS : sh ? SHELL_LIFE_TICKS : tusk ? TUSK_LIFE_TICKS : ch ? CHIME_LIFE_TICKS : ur ? URCHIN_LIFE_TICKS : mw ? MAW_LIFE_TICKS : lch ? LEECH_LIFE_TICKS : lv ? LAVA_LIFE_TICKS : sl ? SLIME_LIFE_TICKS : TRAP_LIFE_TICKS[kind] ?? 0);
   a[b + TrapF.owner] = id;
   a[id * ARCADE_E + ArcadeE.trapReadyAt] = g + (gn ? GNARL_COOLDOWN_TICKS : fl ? FLUTTER_COOLDOWN_TICKS : dv ? DEVIL_COOLDOWN_TICKS : sh ? SHELL_COOLDOWN_TICKS : tusk ? TUSK_COOLDOWN_TICKS : ch ? CHIME_COOLDOWN_TICKS : ur ? URCHIN_COOLDOWN_TICKS : mw ? MAW_COOLDOWN_TICKS : lch ? LEECH_COOLDOWN_TICKS : lv ? LAVA_COOLDOWN_TICKS : sl ? SLIME_COOLDOWN_TICKS : TRAP_COOLDOWN_TICKS);
+  if (lch) s.hp[id] = Math.max(1, (s.hp[id] ?? 0) - LEECH_TITHE_HP);
   usePress(s, team, Press.trap);
   sink.emit(id, SimEventKind.trapPlaced, { slot, trap: kind, x, y, team });
 }
@@ -204,7 +205,7 @@ function chaseMoth(world: SimWorld, slot: number, foe: number): void {
  * One Brine Leech tick (armed, in the fight; `foe` -1: none). Unlatched: step toward `foe` (LEECH_SPEED_PM of the owner's speed per
  * axis, integer maths) and latch on overlap unless the foe guards (`armAt` becomes -1, `endAt` the latch end, at most LEECH_MAX_HP drips).
  * Latched: it rides the foe, refreshes the Puddle slow, drips LEECH_DRIP_HP per LEECH_DRIP_TICKS (never below 1 hp) and ends when the
- * host lands a hit (the host team's `confirmTick`) or Cleanse cleared the slow. Reuses TrapF only (no new fields).
+ * host lands a hit (the host team's `confirmTick`) or Cleanse cleared the slow or the host dashes (`dashUntil`). Casting costs Curomo LEECH_TITHE_HP (never below 1 hp). Reuses TrapF only (no new fields).
  */
 function stepLeech(world: SimWorld, sink: EventSink, slot: number, foe: number): void {
   const s = world.state;
@@ -215,7 +216,7 @@ function stepLeech(world: SimWorld, sink: EventSink, slot: number, foe: number):
   const latched = (a[b + TrapF.armAt] ?? 0) < 0;
   if (latched) {
     const fe = foe * ARCADE_E;
-    if ((a[fe + ArcadeE.trapSlowUntil] ?? 0) <= g || (a[ARCADE_TEAM_BASE + (1 - (a[b + TrapF.team] ?? 0)) * ARCADE_T + ArcadeT.confirmTick] ?? 0) > g) {
+    if ((a[fe + ArcadeE.trapSlowUntil] ?? 0) <= g || (a[fe + ArcadeE.dashUntil] ?? 0) > g || (a[ARCADE_TEAM_BASE + (1 - (a[b + TrapF.team] ?? 0)) * ARCADE_T + ArcadeT.confirmTick] ?? 0) > g) {
       endTrap(s, sink, slot, TrapReason.doused);
       return;
     }
