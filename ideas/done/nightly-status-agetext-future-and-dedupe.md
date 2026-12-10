@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no
 size: S
@@ -18,3 +18,5 @@ Return `age unknown (future timestamp)` when the time is more than a few minutes
 ## Test
 
 Tests: ageText with finishedAt 3 h ahead is not `0 h old`; dedupeByTitle over two same-title entries with different errors retains both error texts.
+
+Closed 2026-12-09 (ideas-closeout-2026-12-09): done on main, evidence: ideas/done/nightly-status-future-age-visible.md and nightly-status-dedupe-keeps-errors.md: ageOf reports a future timestamp, dedupeByTitle keeps otherErrors (tests/repo/nightly-status-dedupe-errors.test.ts).

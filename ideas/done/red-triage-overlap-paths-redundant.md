@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no
 size: S
@@ -18,3 +18,5 @@ Drop the `paths` array and the first `||` operand: `return s.files.filter((f) =>
 ## Test
 
 Pin the score with tests/repo/red-triage-overlap-score.test.ts (pending merge): a failing entry with a `:line` suffix, one without, and a non-overlapping file. It must pass before and after the simplification; also run tests/repo/red-triage.test.ts.
+
+Closed 2026-12-09 (ideas-closeout-2026-12-09): done on main, evidence: ideas/done/red-triage-overlapscore-simplify.md: overlapScore in tools/ci/red-triage.ts matches by stem only, pinned by tests/repo/red-triage-overlap-score.test.ts.

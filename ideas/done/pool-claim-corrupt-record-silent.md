@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no
 size: S
@@ -18,3 +18,5 @@ Validate each record (string key and slug, finite numeric since); treat an inval
 ## Test
 
 Tests in the pool-check tests: a claim file with no since and one with torn JSON both still block that key (or warn) and the file is not removed; a valid stale claim is still removed.
+
+Closed 2026-12-09 (ideas-closeout-2026-12-09): done on main, evidence: commit 1a4e52f19 (stale-claim-corrupt-record): corruptClaim holds invalid records and warns, tests/repo/pool-check-stale-claim.test.ts.
