@@ -23,6 +23,13 @@ export const ARCADE_AI_TRANSLUCENT_BLIND_ON = false;
  */
 export const ARCADE_AI_HARD_NO_SIDESTEP_ON = false;
 
+/**
+ * Hard AI no still dodge (idea hard-ai-dash-avoid-flag), built dark: when on, a Hard AI's dodge plan does not dash for a
+ * shot that is not yet in flight (zero velocity: a cast still winding up or a melee box), so Hard avoidance reacts only
+ * to moving projectiles. Measurement only; never committed on.
+ */
+export const ARCADE_AI_HARD_NO_STILL_DODGE_ON = false;
+
 /** Easy opening grace (SIM_VERSION 97, QA r110 #12): Easy drops these offensive bits for this many ticks after each round's FIGHT (3.5 s). */
 export const ARCADE_AI_EASY_OPENING_TICKS = 175;
 export const ARCADE_AI_EASY_OPENING_MASK: Command =
