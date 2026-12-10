@@ -447,8 +447,8 @@ export const CC_RIDERS: readonly { readonly slug: string; readonly kind: number;
   { slug: 'ground-shock', kind: CcKind.downed, ticks: DOWN_TICKS },
 ];
 
-/** Over-time kinds (flag withOverTime; systems/arcade/over-time.ts maps them to status ids 18-21). */
-export const OtKind = { burning: 0, venom: 1, mending: 2, bleed: 3 } as const;
+/** Over-time kinds (flag withOverTime; systems/arcade/over-time.ts maps them to status ids 18-22). */
+export const OtKind = { burning: 0, venom: 1, mending: 2, bleed: 3, static: 4 } as const;
 /** Refresh rule of a re-applied over-time: add a stack (capped) and extend, or only extend. The phase anchor (`start`) is kept either way. */
 export const OtRefresh = { stack: 0, extend: 1 } as const;
 /** `otEnded.reason`. */
@@ -468,6 +468,7 @@ export const OT_SPECS: readonly OtSpec[] = [
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // venom
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: true }, // mending
   { periodTicks: 25, durationTicks: 100, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks)
+  { periodTicks: 20, durationTicks: 80, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // static (air shock: refresh, no stack)
 ];
 /** Which over-time a landed, unguarded, non-super hit of an ability leaves on its victim (flag withOverTime). */
 export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number }[] = [
@@ -477,9 +478,12 @@ export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number 
   { slug: 'slime-blast', kind: OtKind.venom },
   { slug: 'stinging-filament', kind: OtKind.venom },
   { slug: 'rock-pellet', kind: OtKind.bleed },
+  { slug: 'static-mote', kind: OtKind.static },
 ];
 /** Bleed rider switch (default OFF, like ROLL_ENABLED): false drops every bleed row of OT_RIDERS so goldens and balance stay put. */
 export const BLEED_ENABLED: boolean = false;
+/** Static (air shock) rider switch (default OFF, like BLEED_ENABLED): false drops every static row of OT_RIDERS (Zephra's static-mote) so goldens and balance stay put. */
+export const STATIC_ENABLED: boolean = false;
 /** Heals (mending pulses, heal abilities, the water patch) are scaled by this per mille under venom. */
 export const OT_VENOM_HEAL_PM = 500;
 /** A DoT pulse never takes a hero below this many HP (it cannot KO). */
