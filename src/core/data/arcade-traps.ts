@@ -301,3 +301,20 @@ export const FLUTTER_DAMAGE = 20;
 export const FLUTTER_HALF_DAMAGE = 10;
 export const FLUTTER_LIFE_TICKS = 200;
 export const FLUTTER_COOLDOWN_TICKS = 500;
+
+/**
+ * Gnarlroot (dark slice, ideas/done/signature-slot3-treenoc-dark.md): with `GNARLROOT_ENABLED` on, Treenoc's slot-3 Spike (TrapKind.spike,
+ * unchanged kind) is a rooted sapling. It never moves; from its arming tick every GNARL_WHIP_TICKS it whips a foe within GNARL_REACH_PX
+ * (a square of that side around it) for GNARL_DAMAGE (hit def TRAP_URCHIN_DEF, no TRAP_HIT_FLOOR) with light knockback, and from the second
+ * whip on the foe is also Snag-rooted. A fire hit shortens its life to GNARL_BURN_TICKS (ends `timeout`); a Cleanse already frees the root.
+ * Life GNARL_LIFE_TICKS after arming, cooldown GNARL_COOLDOWN_TICKS, team cap TRAP_TEAM_MAX (2). Not built: a true "lingers" memory (the
+ * root keys on whip count since arming, not on the foe having been in reach at the previous whip). Estimates.
+ */
+export const GNARLROOT_ENABLED = false;
+export const GNARL_OWNER = 'treenoc';
+export const GNARL_REACH_PX = 140;
+export const GNARL_DAMAGE = 8;
+export const GNARL_WHIP_TICKS = 50;
+export const GNARL_LIFE_TICKS = 300;
+export const GNARL_COOLDOWN_TICKS = 700;
+export const GNARL_BURN_TICKS = 40;
