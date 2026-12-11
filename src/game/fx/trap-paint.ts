@@ -187,10 +187,41 @@ function paintGust(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, 
   }
 }
 
+/**
+ * Ember Moth (fire minion): a faint scorch under a hovering moth. Two wings flap (angle from `phase.t`, faster as urgency
+ * rises, folded small while arming), a glowing core pulses between them and an ember trail drifts down behind. A frozen
+ * `phase.t` (reduced motion) therefore gives one static pose.
+ */
+function paintEmberMoth(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, base: number): void {
+  const hot = tone(base, 0.85, 1.05);
+  const k = 0.45 + 0.55 * p.arm;
+  const flap = Math.sin(p.t * (9 + p.urgency * 14));
+  const hover = Math.sin(p.t * 2.4) * 2;
+  const my = cy - 12 + hover;
+  under.fillStyle(0x000000, 0.3 * a).fillEllipse(cx, cy + 2, 26 * k, 8 * k);
+  under.fillStyle(0x0c0907, 0.5 * a).fillEllipse(cx, cy, 34 * k, 12 * k);
+  for (let i = 0; i < 6; i++) {
+    const life = (p.t * 0.6 + i / 6) % 1;
+    glow.fillStyle(hot, (1 - life) * 0.6 * a * k).fillCircle(cx + Math.sin(p.t * 3 + i * 2) * 3, my + 4 + life * 20, 1.8 * (1 - life) + 0.5);
+  }
+  const lift = 0.35 + 0.65 * flap;
+  for (const side of [-1, 1]) {
+    const tipX = cx + side * 18 * k;
+    const tipY = my - 14 * k * lift;
+    const lowX = cx + side * 12 * k;
+    const lowY = my + 6 * k * (1 - lift * 0.4);
+    poly(under, [cx, my, tipX, tipY, tipX + side * 2, tipY + 7 * k, lowX, lowY], tone(base, 0.45, 0.5), 0.85 * a);
+    glow.lineStyle(1.4, hot, 0.6 * a).strokePoints([{ x: cx, y: my }, { x: tipX, y: tipY }, { x: lowX, y: lowY }] as Phaser.Math.Vector2[], false);
+  }
+  const pulse = 0.7 + 0.3 * Math.sin(p.t * (5 + p.urgency * 10));
+  glow.fillStyle(hot, 0.14 * pulse * a).fillCircle(cx, my, 9 * k);
+  glow.fillStyle(tone(0xffc060, 0.6, 1.1), 0.75 * pulse * a).fillCircle(cx, my, 3 * k);
+}
+
 export type TrapPainter = (under: Gfx, glow: Gfx, cx: number, cy: number, phase: TrapPhase, alpha: number, base: number) => void;
 
 /** Painter per `TrapKind` (index 0 unused). */
-export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust];
+export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust, paintEmberMoth];
 
 /** Draws one trap of `kind` with its top-left at (x, y); false when the kind has no painter. */
 export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number): boolean {

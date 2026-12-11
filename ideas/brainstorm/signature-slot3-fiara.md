@@ -14,3 +14,5 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Sim hook:** Fire Bomb with a `chase` flag and the blast radius cut from 112 to 56; 5 hp tithe.
 - **View:** reuse the Fire painter in `src/game/fx/trap-paint.ts`, then a dedicated painter with cast, idle, trigger, death and a reduced-motion static pose; one Web Audio synth cue.
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
+
+- 2026-12-10 progress: painter done (`paintEmberMoth` registered at `TRAP_PAINTERS[5]`, see [done/ember-moth-trap-painter](../done/ember-moth-trap-painter.md)). Sim, data row, AI, Help text, balance and the audio cue remain.

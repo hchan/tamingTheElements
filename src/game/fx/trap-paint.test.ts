@@ -46,7 +46,7 @@ const ringAlpha = (p: TrapPhase): number => run(TrapKind.spike, p).glow.find((c)
 
 describe('paintTrap dispatch', () => {
   it('has a painter for each real kind and none for kind 0', () => {
-    expect(TRAP_PAINTERS).toHaveLength(5);
+    expect(TRAP_PAINTERS).toHaveLength(6);
     expect(TRAP_PAINTERS[TrapKind.none]).toBeUndefined();
     for (const k of kinds) expect(TRAP_PAINTERS[k]).toBeTypeOf('function');
   });
@@ -61,7 +61,7 @@ describe('paintTrap dispatch', () => {
   });
 
   it('returns false and draws nothing for none and unknown kinds', () => {
-    for (const k of [TrapKind.none, 5, -1, 99]) {
+    for (const k of [TrapKind.none, 6, -1, 99]) {
       const r = run(k, armed);
       expect(r.ret).toBe(false);
       expect(r.under).toHaveLength(0);
@@ -212,5 +212,31 @@ describe('colours and alpha', () => {
       alphas(full.under).forEach((a, i) => { expect(alphas(half.under)[i]).toBeCloseTo(a * 0.5); });
       alphas(full.glow).forEach((a, i) => { expect(alphas(half.glow)[i]).toBeCloseTo(a * 0.5); });
     }
+  });
+});
+
+describe('Ember Moth painter (kind 5)', () => {
+  const moth = 5;
+  const wingTip = (t: number): number => {
+    const w = run(moth, { arm: 1, t, urgency: 0 }).under.find((c) => c.fn === 'fillPoints');
+    return (w?.args[0] as Pt[])[1]?.y as number;
+  };
+
+  it('uses its own painter, not paintFireBomb', () => {
+    expect(TRAP_PAINTERS[moth]).toBeTypeOf('function');
+    expect(TRAP_PAINTERS[moth]).not.toBe(TRAP_PAINTERS[TrapKind.fireBomb]);
+    const r = run(moth, armed);
+    expect(r.ret).toBe(true);
+    expect(polys(r.under)).toHaveLength(2);
+    expect(JSON.stringify(r.glow)).not.toEqual(JSON.stringify(run(TrapKind.fireBomb, armed).glow));
+  });
+
+  it('flaps: the wing angle changes with phase', () => {
+    expect(wingTip(0.1)).not.toBeCloseTo(wingTip(0.25), 3);
+  });
+
+  it('draws one static pose when time is frozen (reduced motion)', () => {
+    const frozen: TrapPhase = { arm: 1, t: 1.3, urgency: 0 };
+    expect(JSON.stringify(run(moth, frozen))).toEqual(JSON.stringify(run(moth, { ...frozen })));
   });
 });
