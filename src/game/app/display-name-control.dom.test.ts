@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDisplayNameControl } from './display-name-control';
+import { createDisplayNameControl, DISPLAY_NAME_ID, DISPLAY_NAME_MSG_CLASS } from './display-name-control';
 import { DISPLAY_NAME_KEY } from './display-name';
 import { rot13 } from '../net/ws/chat-filter';
 import words from '../net/ws/chat-words.json';
@@ -11,8 +11,8 @@ function setup() {
   const saved: string[] = [];
   const c = createDisplayNameControl(storage, 'Start', (n) => saved.push(n));
   document.body.append(c.root);
-  const input = c.root.querySelector('#displayName') as HTMLInputElement;
-  const msg = c.root.querySelector('.display-name-msg') as HTMLElement;
+  const input = c.root.querySelector(`#${DISPLAY_NAME_ID}`) as HTMLInputElement;
+  const msg = c.root.querySelector(`.${DISPLAY_NAME_MSG_CLASS}`) as HTMLElement;
   const type = (v: string) => { input.value = v; input.dispatchEvent(new Event('change')); };
   return { data, saved, input, msg, type };
 }
@@ -27,6 +27,22 @@ describe('display name control', () => {
     expect(t.data.get(DISPLAY_NAME_KEY)).toBe('New Name');
     expect(t.saved).toEqual(['New Name']);
     expect(t.input.value).toBe('New Name');
+  });
+  it('says the name is kept for this visit only when storage throws, and stays quiet on a normal save', () => {
+    const ok = setup();
+    ok.type('Fine Name');
+    expect(ok.msg.textContent).toBe('');
+    document.body.replaceChildren();
+    const saved: string[] = [];
+    const c = createDisplayNameControl({ getItem: () => null, setItem: () => { throw new Error('quota'); } }, 'Start', (n) => saved.push(n));
+    document.body.append(c.root);
+    const input = c.root.querySelector(`#${DISPLAY_NAME_ID}`) as HTMLInputElement;
+    const msg = c.root.querySelector(`.${DISPLAY_NAME_MSG_CLASS}`) as HTMLElement;
+    input.value = 'Other Name';
+    input.dispatchEvent(new Event('change'));
+    expect(msg.textContent).toMatch(/this visit only/);
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect(saved).toEqual(['Other Name']);
   });
   it('refuses a rude name with a message and keeps storage untouched', () => {
     const t = setup();
@@ -60,7 +76,7 @@ describe('display name control ids', () => {
     expect(new Set(ids).size).toBe(4);
     for (const c of [a, b]) {
       const input = c.root.querySelector('input') as HTMLInputElement;
-      const msg = c.root.querySelector('.display-name-msg') as HTMLElement;
+      const msg = c.root.querySelector(`.${DISPLAY_NAME_MSG_CLASS}`) as HTMLElement;
       expect((c.root as HTMLLabelElement).htmlFor).toBe(input.id);
       expect(input.getAttribute('aria-describedby')).toBe(msg.id);
     }

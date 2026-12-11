@@ -366,7 +366,7 @@ describe('rollback netcode (opt-in)', () => {
     const s = p.ss[0];
     expect(s.hashAt(5)).toBeUndefined();
     expect(s.simTick).toBeGreaterThan(2400);
-    expect(s.hashAt(Math.floor((s.simTick - 20) / 5) * 5)).toBeDefined();
+    expect(s.hashAt(Math.floor((s.simTick - 20) / 5) * 5)).toEqual(expect.any(Number));
     const internals = s as unknown as { local: { first: number }; remote: { first: number } };
     expect(internals.local.first).toBeGreaterThan(1000);
     expect(internals.remote.first).toBeGreaterThan(1000);

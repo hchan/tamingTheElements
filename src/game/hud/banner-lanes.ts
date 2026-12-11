@@ -7,6 +7,7 @@
 /** The shared registry keys: the super cut-in is up, the round banner is up. */
 export const CUT_KEY = 'tte.cut';
 export const BANNER_KEY = 'tte.banner';
+export const BAND_KEY = 'tte.band';
 /** The longest a deferred call waits (view ticks, 2 s): a held banner (K.O. holds until the next one) never swallows it. */
 export const LANE_MAX_WAIT_TICKS = 100;
 

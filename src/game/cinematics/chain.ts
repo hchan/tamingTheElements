@@ -5,9 +5,10 @@ import { CALL_OF_THE_TAMER_SCRIPT } from './scripts/call-of-the-tamer';
 import { DISTURBANCE_SCRIPT } from './scripts/disturbance';
 import { PRIA_SCRIPT } from './scripts/pria';
 import { RESTORING_BALANCE_SCRIPT } from './scripts/restoring-balance';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 
-const W = 1280;
-const H = 720;
+const W = LOGICAL_WIDTH;
+const H = LOGICAL_HEIGHT;
 const SHORT = Math.min(W, H);
 const HEADER_MS = 2000;
 const SPRITE_MS = 4000;

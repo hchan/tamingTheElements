@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
-  PILL_W, SLIM_H, TRAIL_HOLD_MS, chipBar, lifeFill, chipRect, compactLabel, shortName, mirrorX, pillFontPx, pillWord, slimBar, slimPortrait, stepTrail, tagPill,
+  PILL_W, SLIM_H, TRAIL_HOLD_MS, chipBar, lifeFill, chipRect, compactLabel, getChipDrop, setChipDrop, shortName, mirrorX, pillFontPx, pillWord, slimBar, slimPortrait, stepTrail, tagPill,
 } from './slim-hud';
 import { PIP_R, pips } from './round-announcer';
 
@@ -124,5 +124,30 @@ describe('pillFontPx (idea-b86)', () => {
     expect(pillFontPx('2.4s')).toBeGreaterThan(pillFontPx('TAG'));
     expect(pillFontPx('NO TAG')).toBe(pillFontPx('TAG'));
     expect(pillFontPx('2.4s', 1.5)).toBe(Math.round(17 * 1.5));
+  });
+});
+
+describe('chip drop', () => {
+  afterEach(() => {
+    setChipDrop(0);
+  });
+
+  it('clamps negatives to 0 and rounds to whole px', () => {
+    setChipDrop(-5);
+    expect(getChipDrop()).toBe(0);
+    setChipDrop(3.6);
+    expect(getChipDrop()).toBe(4);
+  });
+
+  it('moves the chips and the tag pill down by exactly the drop', () => {
+    for (const team of [0, 1]) {
+      setChipDrop(0);
+      const chip0 = chipRect(team, 1).y;
+      const pill0 = tagPill(team);
+      setChipDrop(10);
+      expect(chipRect(team, 1).y).toBe(chip0 + 10);
+      expect(tagPill(team).wordY).toBe(pill0.wordY + 10);
+      expect(tagPill(team).barY).toBe(pill0.barY + 10);
+    }
   });
 });

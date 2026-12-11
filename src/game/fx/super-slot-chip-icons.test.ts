@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { superBandSlot } from './super-slot';
 import { BAND_K, LANDSCAPE_WINDOW, bandExt, sweptSpan, bandHidesWeather } from './super-band';
-import { hex, m, icon, CHIP_PLATE_ALPHA } from './terrain-chip-icons';
+import { hex } from './color-css';
+import { m, icon, CHIP_PLATE_ALPHA } from './terrain-chip-icons';
 
 vi.mock('phaser', () => ({ default: {} }));
 

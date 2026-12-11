@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { agentBranchLines, type AgentBranch } from '../../tools/ci/coord-tick-branches';
-import { countMerges, mergesLine, redLine, STARVED_EXIT, STEPS, starvedLine, tick, type Runner } from '../../tools/ci/coord-tick';
+import { agentCountsLine, countMerges, mergesLine, redLine, STARVED_EXIT, STEPS, starvedLine, tick, type Runner } from '../../tools/ci/coord-tick';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const read = (p: string): string => readFileSync(ROOT + p, 'utf8');
+import { repoRoot as ROOT } from './helpers/repo-root';
+const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
 
 const OK: Record<string, [number, string]> = {
   [STEPS.disk]: [0, 'disk ok'],
@@ -28,6 +28,30 @@ const deps = (over?: Record<string, [number, string]>) => ({
   run: runner(over),
   load1: () => 4.2,
   mergesSinceLastTick: () => 2,
+});
+
+describe('coord:tick agent counts', () => {
+  it('counts distinct builder slugs and scout slugs from the live claims', () => {
+    const claims = JSON.stringify([{ slug: 'a' }, { slug: 'a' }, { slug: 'b' }, { slug: 'scout-x' }]);
+    expect(agentCountsLine(claims)).toBe('agents (live claims): 2 builders, 1 scouts');
+  });
+  it('says unknown, not 0, for unreadable output, and tick prints the line right after load1', () => {
+    expect(agentCountsLine('boom')).toContain('unknown');
+    const lines = tick({ ...deps(), liveClaims: () => '[{"slug":"a"}]' });
+    expect(lines[1]).toBe('agents (live claims): 1 builders, 0 scouts');
+  });
+});
+
+describe('coord:tick evidence-shadow line', () => {
+  it('shows the report summary with the row counts, after the diagnose line', () => {
+    const report = ['t abc1234 allow', '2 rows, 1 allow, 1 refuse, 0 unknown/unavailable; last at t'];
+    const lines = tick({ ...deps(), shadowReport: () => report });
+    expect(lines).toContain('evidence-shadow: 2 rows, 1 allow, 1 refuse, 0 unknown/unavailable; last at t');
+    expect(lines.findIndex((l) => l.startsWith('evidence-shadow:'))).toBe(lines.findIndex((l) => l.startsWith('nightly:diagnose')) + 1);
+  });
+  it('says no shadow rows yet for an empty report', () => {
+    expect(tick({ ...deps(), shadowReport: () => ['no shadow rows yet'] })).toContain('evidence-shadow: no shadow rows yet');
+  });
 });
 
 describe('coord:tick summary', () => {
@@ -91,6 +115,20 @@ describe('coord:tick slo step', () => {
     const lines = tick(deps({ [`${STEPS.slo} 0`]: [31, 'SLO BREACH gate x2: no verdict in 2 slots; next: pnpm pc:gate tick\nSLO WARN merge x1 (acked): old; next: none'] }));
     expect(lines[1]).toContain('SLO BREACH 1');
     expect(lines.filter((l) => l.startsWith('ACTION SLO BREACH gate'))).toHaveLength(1);
+  });
+});
+
+describe('coord:tick stale-idea fix line', () => {
+  const stale = 'stale-ideas 2: a, b (merged, run idea:move <slug> done)\nfix: corepack pnpm -s idea:move a done && corepack pnpm -s idea:move b done\ncandidate idea-x [small]';
+  it('prints stale-ideas: N (fix: ...) when N > 0', () => {
+    const lines = tick(deps({ [STEPS.next]: [0, stale] }));
+    expect(lines).toContain('stale-ideas: 2 (fix: corepack pnpm -s idea:move a done && corepack pnpm -s idea:move b done)');
+  });
+  it('also names idea-move-stale.ts as the mover, without moving files itself', () => {
+    expect(tick(deps({ [STEPS.next]: [0, stale] }))).toContain('stale-ideas-move: 2 (run: tsx tools/ci/idea-move-stale.ts in a worktree)');
+  });
+  it('prints nothing when N is 0', () => {
+    expect(tick(deps({ [STEPS.next]: [0, 'candidate idea-x [small]'] })).some((l) => l.startsWith('stale-ideas'))).toBe(false);
   });
 });
 

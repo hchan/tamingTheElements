@@ -4,7 +4,7 @@
 # Writes arcade-{hard,normal,easy}-full.json (full 24-hero roster, --style for Hard), classic-s2.json and classic-s6.json
 # (Classic must not move), 2v2-hard.json (2v2 Hard, legacy roster), and status.log. Read them with `pnpm ai:summary <out dir>`.
 set -u
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../.." || exit 1
 O=${1:?out dir}; mkdir -p "$O"
 H=${2:-4}; N=${3:-4}; E=${4:-2}
 M="corepack pnpm -s sim:match --tournament"

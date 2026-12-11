@@ -11,6 +11,25 @@ export const AI_NORMAL = 1;
 export const AI_HARD = 2;
 export type ArcadeAiLevel = typeof AI_EASY | typeof AI_NORMAL | typeof AI_HARD;
 
+/**
+ * Wraith blind (idea archon-wraith-invisible), built dark: when on, the AI does not see through a translucent foe's shimmer,
+ * so it makes no aimed attack (primary or secondary, Snag throw included) at it; it still moves and defends.
+ */
+export const ARCADE_AI_TRANSLUCENT_BLIND_ON = false;
+
+/**
+ * Hard AI no sidestep (idea hard-ai-no-sidestep-dark), built dark: when on, a Hard AI's dodge dash goes toward the foe
+ * instead of the `sidestepBit` side step. Measurement only; never committed on.
+ */
+export const ARCADE_AI_HARD_NO_SIDESTEP_ON = false;
+
+/**
+ * Hard AI no still dodge (idea hard-ai-dash-avoid-flag), built dark: when on, a Hard AI's dodge plan does not dash for a
+ * shot that is not yet in flight (zero velocity: a cast still winding up or a melee box), so Hard avoidance reacts only
+ * to moving projectiles. Measurement only; never committed on.
+ */
+export const ARCADE_AI_HARD_NO_STILL_DODGE_ON = false;
+
 /** Easy opening grace (SIM_VERSION 97, QA r110 #12): Easy drops these offensive bits for this many ticks after each round's FIGHT (3.5 s). */
 export const ARCADE_AI_EASY_OPENING_TICKS = 175;
 export const ARCADE_AI_EASY_OPENING_MASK: Command =
@@ -106,6 +125,8 @@ export const ARCADE_AI_REACTION_SPREAD = 9;
 export const ARCADE_AI_LOOKAHEAD = 40;
 /** Wall hold (SIM_VERSION 85, Hard only): a foe whose box is within this many px of a side wall counts as pinned. */
 export const ARCADE_AI_WALL_NEAR_PX = 48;
+/** Melee wall hold keeps holding this long without an HP change (3x the 400-tick staleness gate; SIM_VERSION 152). */
+export const ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS = 1200;
 /** Wall hold: the gap (box edge to box edge) a melee Hard hero keeps from a foe at a wall. */
 export const ARCADE_AI_WALL_HOLD_MELEE_PX = 32;
 /** Wall hold: the gap a ranged Hard hero keeps from a foe at a wall. */
@@ -123,3 +144,51 @@ export const ARCADE_AI_TAG_MARGIN_PM = 250;
 /** Rushdown dashes in when the opponent is farther than this (top-left to top-left, |dx| + |dy|, px). */
 export const ARCADE_AI_FAR_PX = 360;
 
+
+/**
+ * Super jump use (mvc-super-jump-ai-slice, DARK): the AI leaps (dash with Cmd.up and Cmd.down held) only with this on AND the sim's
+ * SUPER_JUMP_ENABLED true. A foe farther than ARCADE_AI_SUPER_JUMP_MIN_PX (beyond a plain dash's reach, estimate) and within
+ * ARCADE_AI_SUPER_JUMP_MAX_PX (1.8x of it, SUPER_JUMP_SPEED_MULT_PM) along x, and within ARCADE_AI_SUPER_JUMP_LANE_PX along y.
+ */
+export const ARCADE_AI_SUPER_JUMP_ON: boolean = false;
+export const ARCADE_AI_SUPER_JUMP_MIN_PX = 300;
+export const ARCADE_AI_SUPER_JUMP_MAX_PX = 540;
+export const ARCADE_AI_SUPER_JUMP_LANE_PX = 60;
+/**
+ * Gentler leap trigger (super-jump-ai-gentler-dark; the first measurement, with Normal and Hard leaping at a 120 px lane at any
+ * tick, moved 11 of 24 heroes beyond 5pp): Hard only, and only in the first ARCADE_AI_SUPER_JUMP_WINDOW_TICKS of every
+ * ARCADE_AI_SUPER_JUMP_PERIOD_TICKS ticks (`view.tick % period`, about 1 in 6).
+ */
+export const ARCADE_AI_SUPER_JUMP_MIN_LEVEL: ArcadeAiLevel = AI_HARD;
+export const ARCADE_AI_SUPER_JUMP_PERIOD_TICKS = 150;
+export const ARCADE_AI_SUPER_JUMP_WINDOW_TICKS = 25;
+/**
+ * Roll behind the foe (roll-ai-dark, DARK): the AI dashes toward a foe within the sim's ROLL_TRIGGER_PX only with this on AND the
+ * sim's ROLL_ENABLED true; the dash is then a roll that lands behind the foe. The foe must also be within ARCADE_AI_ROLL_LANE_PX
+ * along y (centre to centre, estimate).
+ */
+export const ARCADE_AI_ROLL_ON: boolean = false;
+export const ARCADE_AI_ROLL_LANE_PX = 80;
+
+/**
+ * Counter-swap (counter-swap-ai-dark, DARK): Normal and Hard tag out of block-stun only with this on AND the sim's
+ * COUNTER_SWAP_ENABLED true. Easy never does.
+ */
+export const ARCADE_AI_COUNTER_SWAP_ON: boolean = false;
+
+/**
+ * Hard ease (hard-ai-ease-flag-slice, DARK): Hard parries, dodges and guards nearly every ranged shot yet never defends against
+ * projectile-less explosion-melee heroes, a 47-53pp 1v1 spread. With this on, `knobsFor` and `fatigueFloor`
+ * (arcade-ai-ease.ts) give Hard the eased row and floor below; Easy and Normal never change. Owner-gated: leave off.
+ * The row (guard reflex 600, was 900) and the floor (250, was 400) are tuning estimates, not measurements.
+ */
+export const ARCADE_AI_HARD_EASE_ON: boolean = false;
+export const ARCADE_AI_HARD_EASED_KNOBS: Knobs = [4, 3, 1100, 1100, 1100, 6, 50, 600];
+export const ARCADE_AI_HARD_EASED_FATIGUE_FLOOR_PM = 250;
+
+/** Normal calls the Apocalypse only in the last 3 s (150 ticks) of the window; Hard from the window start; Easy never (flag APOCALYPSE_ENABLED, default off). */
+export const ARCADE_AI_APOCALYPSE_NORMAL_TICKS = 150;
+export function aiWantsApocalypse(level: ArcadeAiLevel, left: number | undefined): boolean {
+  if (left === undefined || level <= AI_EASY) return false;
+  return level >= AI_HARD || left <= ARCADE_AI_APOCALYPSE_NORMAL_TICKS;
+}

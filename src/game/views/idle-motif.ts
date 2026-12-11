@@ -1,6 +1,6 @@
 import type { IdleMotifKind } from '../platform/idle-look';
 import { tri } from './pose-anim';
-import type { Pose } from './pose-math';
+import { clamp01, type Pose } from './pose-math';
 
 /**
  * Per-hero idle body motif (idea idle-element-auras): a tiny whole-body move while a hero stands, so each one reads as alive
@@ -29,7 +29,7 @@ export function wave(t: number): number {
  */
 export function applyIdleMotif(p: Pose, kind: IdleMotifKind, ms: number, stand: number, reduced: boolean, boxed: boolean, amount = 1): void {
   if (reduced || stand <= 0 || kind === 'none') return;
-  const k = Math.min(1, stand) * Math.min(1, Math.max(0, amount));
+  const k = Math.min(1, stand) * clamp01(amount);
   const w = wave(ms / MOTIF_MS[kind]);
   switch (kind) {
     case 'hover':

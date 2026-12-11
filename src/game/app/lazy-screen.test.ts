@@ -26,6 +26,30 @@ describe('lazyScreen', () => {
     expect(log).toEqual(['mount a', 'unmount', 'mount b']);
   });
 
+  it('does not navigate to the menu when the visit was left before the load failed', async () => {
+    let reject: (e: Error) => void = () => undefined;
+    const load = () => new Promise<object>((_, rej) => { reject = rej; });
+    const make = lazyScreen(load, 'X', () => undefined, () => undefined);
+    location.hash = '#settings';
+    const s = make(null);
+    s.mount(document.createElement('div'));
+    s.unmount();
+    reject(new Error('offline'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(location.hash).toBe('#settings');
+  });
+
+  it('navigates to the menu when a still-mounted visit fails to load', async () => {
+    let reject: (e: Error) => void = () => undefined;
+    const load = () => new Promise<object>((_, rej) => { reject = rej; });
+    const make = lazyScreen(load, 'X', () => undefined, () => undefined);
+    location.hash = '#settings';
+    make(null).mount(document.createElement('div'));
+    reject(new Error('offline'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(location.hash).toBe('#main');
+  });
+
   it('retries the load on the next visit after a failure', async () => {
     const load = vi.fn<() => Promise<object>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({});
     const mount = vi.fn();

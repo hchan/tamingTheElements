@@ -3,6 +3,7 @@ import { ARENA_HEIGHT, ARENA_WIDTH, CHARACTER_HEIGHT, CHARACTER_WIDTH, GARRISON_
 import type { ChapterNumber } from '../data/chapters';
 import { CHARACTERS, getCharacter, isLegacyCharacter } from '../data/characters';
 import { ARCADE_P1_START_X, ARCADE_P2_START_X, ARCADE_START_Y, arcadePlayfield } from '../data/arcade';
+import { GEMS_ON } from '../data/gems';
 import type { CharacterId } from '../data/ids';
 import type { SimFlags } from '../flags';
 import { flagBits } from '../flags';
@@ -99,9 +100,9 @@ function spawnTeam(world: SimWorld, team: number, roster: Roster, setup: MatchSe
 }
 
 /** Builds the tick-0 world for a match: p1 entities first, then p2, ids in roster order. */
-export function createMatch(setup: MatchSetup): SimWorld {
+export function createMatch(setup: MatchSetup, gems = GEMS_ON): SimWorld {
   const arcade = setup.flags.rulesetArcade;
-  const world = createWorld(setup.seed, arcade ? arcadePlayfield() : setup.flags.walkAboveActionBar ? CLASSIC_BAR_ARENA : DEFAULT_ARENA, arcade);
+  const world = createWorld(setup.seed, arcade ? arcadePlayfield() : setup.flags.walkAboveActionBar ? CLASSIC_BAR_ARENA : DEFAULT_ARENA, arcade, gems, setup.flags.withWeather);
   const s = world.state;
   s.world[W.flags] = flagBits(setup.flags) | (setup.chapter > 1 || setup.flags.testerCapture ? CAPTURE_GRANTED_BIT : 0);
   s.rng.set(saveStreams(createStreams(setup.seed)));

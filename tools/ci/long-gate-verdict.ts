@@ -24,7 +24,8 @@ export function parseCliArgs(argv: readonly string[], clock: () => Date = () => 
       now = new Date(argv[++i] ?? '');
       if (Number.isNaN(now.getTime())) throw new Error('--now needs an ISO date');
     } else if (a === '--max-age-hours') {
-      maxAgeHours = Number(argv[++i]);
+      const raw = argv[++i] ?? '';
+      maxAgeHours = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : NaN;
       if (!Number.isFinite(maxAgeHours) || maxAgeHours <= 0) throw new Error('--max-age-hours needs a positive number');
     } else if (a === '--github-output') githubOutput = true;
     else throw new Error(`Unknown argument: ${String(a)}`);

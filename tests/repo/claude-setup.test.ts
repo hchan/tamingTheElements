@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { Script } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const claude = resolve(root, '.claude');
 
 const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
@@ -75,7 +75,6 @@ describe('.claude agents', () => {
     const fm = frontmatter(text);
     const name = file.replace(/\.md$/, '');
     expect(fm.name).toBe(name);
-    expect(fm.description, 'description').toBeTruthy();
     expect(fm.description).toMatch(/\bUse\b/);
     expect(fm.description).toMatch(/\bNOT\b/);
     expect(MODELS.has(fm.model ?? ''), `model ${fm.model ?? 'missing'}`).toBe(true);
@@ -99,7 +98,7 @@ describe('.claude skills', () => {
   it.each(skills.map((s) => [s.split('/').slice(-2)[0] as string, s]))('%s has valid frontmatter', (dir, path) => {
     const fm = frontmatter(readFileSync(path, 'utf8'));
     expect(fm.name).toBe(dir);
-    expect(fm.description, 'description').toBeTruthy();
+    expect(fm.description, 'description').toMatch(/\S/);
     if ('allowed-tools' in fm) expect(fm['allowed-tools']).not.toBe('');
     if ('disable-model-invocation' in fm) expect(['true', 'false']).toContain(fm['disable-model-invocation']);
   });

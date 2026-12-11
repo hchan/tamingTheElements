@@ -1,5 +1,6 @@
-import { CLASH_FLOOR_DIV, CLASH_LOSER_DIV, METER_CLASH } from '../../../data/arcade';
+import { CLASH_FLOOR_DIV, CLASH_LOSER_DIV, LAVAX_CLASH_IMMUNE_ENABLED, LAVAX_CLASH_OWNER, METER_CLASH } from '../../../data/arcade';
 import { CHARACTERS } from '../../../data/characters';
+import { characterId } from '../../../data/ids';
 import { ELEMENTS, elementRelation, type Element } from '../../../data/elements';
 import { freeEntity } from '../../alloc';
 import { isArcade } from '../../clock';
@@ -18,6 +19,9 @@ const used = (lo: number, hi: number, id: number): boolean => ((id < 32 ? lo >>>
 
 /** A projectile's element is its owner's (a reflected projectile carries the parrier's). */
 const elementOf = (s: SimState, id: number): Element => CHARACTERS[s.defId[s.owner[id] ?? 0] ?? 0]?.element ?? 'void';
+
+const LAVAX_ID = characterId(LAVAX_CLASH_OWNER);
+const isLavax = (s: SimState, id: number): boolean => CHARACTERS[s.defId[s.owner[id] ?? 0] ?? 0]?.id === LAVAX_ID;
 
 /** The advantaged projectile's damage after a clash: `hp - loserHp / 2`, never below a quarter of its own (exact halves). */
 export function clashHp(hp: number, loserHp: number): number {
@@ -39,11 +43,15 @@ function destroy(s: SimState, id: number): void {
   freeEntity(s, id);
 }
 
-function clash(s: SimState, sink: EventSink, a: number, b: number): void {
+function clash(s: SimState, sink: EventSink, a: number, b: number, lavaxImmune: boolean): void {
   const ea = elementOf(s, a);
   const eb = elementOf(s, b);
   const rel = elementRelation(ea, eb);
-  const winner = rel === 'adv' ? a : rel === 'dis' ? b : -1;
+  let winner = rel === 'adv' ? a : rel === 'dis' ? b : -1;
+  if (lavaxImmune) {
+    const la = isLavax(s, a);
+    if (la !== isLavax(s, b)) winner = la ? a : b;
+  }
   const ta = s.team[a] ?? 0;
   const tb = s.team[b] ?? 0;
   const xa = s.x[a] ?? 0;
@@ -73,7 +81,7 @@ function clash(s: SimState, sink: EventSink, a: number, b: number): void {
  * ELEMENTS indices, for the view), then METER_CLASH to each side. Runs on unfrozen ticks only (the freeze gate), sets
  * no hit-stop, and returns at once in Classic, where projectiles pass through each other.
  */
-export function arcadeClashSystem(world: SimWorld, _cmds: readonly [Command, Command], sink: EventSink): void {
+export function arcadeClashSystem(world: SimWorld, _cmds: readonly [Command, Command], sink: EventSink, lavaxImmune: boolean = LAVAX_CLASH_IMMUNE_ENABLED): void {
   const s = world.state;
   if (!isArcade(s)) return;
   // Ids already in a clash this tick, as two 32-bit masks (no allocation). `i` only grows, so only `j` is marked.
@@ -85,7 +93,7 @@ export function arcadeClashSystem(world: SimWorld, _cmds: readonly [Command, Com
       if (!live(s, j) || s.team[j] === s.team[i] || used(lo, hi, j) || !overlap(s, i, j)) continue;
       if (j < 32) lo |= 1 << j;
       else hi |= 1 << (j - 32);
-      clash(s, sink, i, j);
+      clash(s, sink, i, j, lavaxImmune);
       break;
     }
   }

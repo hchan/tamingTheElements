@@ -13,12 +13,13 @@ import { WEATHER_TEXTURES, activeLayers, spawnBandX, type CameraWindow, hazeFilt
 const BACK_DEPTH = -0.6;
 const FRONT_DEPTH = 2.2;
 const ARENA_H = 720;
-const texKey = (id: WeatherTex): string => `weather:${id}`;
+/** The texture-manager key of a weather texture (the one builder; ambient-overlays-view imports it). */
+export const weatherTexKey = (id: WeatherTex): string => `weather:${id}`;
 
 /** Makes the generated textures once (they live in the game's texture manager, shared across scenes). */
-function ensureTextures(scene: Phaser.Scene): void {
+export function ensureWeatherTextures(scene: Phaser.Scene): void {
   for (const id of WEATHER_TEXTURES) {
-    const key = texKey(id);
+    const key = weatherTexKey(id);
     if (scene.textures.exists(key)) continue;
     const [w, h] = TEX_SIZE[id];
     const tex = scene.textures.createCanvas(key, w, h);
@@ -118,9 +119,9 @@ export function createWeatherParticles(scene: Phaser.Scene): WeatherParticles {
       viewW = cam?.viewW;
       clear();
       if (want === 0) return;
-      ensureTextures(scene);
+      ensureWeatherTextures(scene);
       for (const l of layers) {
-        const e = scene.add.particles(0, 0, texKey(l.tex), emitterConfig(l, w, cam?.viewW)).setPosition(scrollX, 0).setDepth(l.depth === 'back' ? BACK_DEPTH : FRONT_DEPTH).setAlpha(fade);
+        const e = scene.add.particles(0, 0, weatherTexKey(l.tex), emitterConfig(l, w, cam?.viewW)).setPosition(scrollX, 0).setDepth(l.depth === 'back' ? BACK_DEPTH : FRONT_DEPTH).setAlpha(fade);
         if (l.depth === 'back') softenHaze(e, hazeFilterStrength(kind, reduced));
         e.start(l.advance);
         if (frozen) e.pause();

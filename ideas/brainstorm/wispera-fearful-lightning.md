@@ -2,6 +2,7 @@
 status: idea
 class: art
 added: 2026-11-15
+priority: medium
 ---
 
 # Wispera: more fearful, with lightning
@@ -12,6 +13,14 @@ Wispera's original art (`war/WEB-INF/private/img/map/wisperaLarge.png`, tag `leg
 
 Gate: show original, restored and modified side by side in chat before shipping. Do not replace the original with a different creature (owner: originals beat my grim redesigns).
 
-Related: [hero-rigs](hero-rigs.md).
+Related: [hero-rigs](../done/hero-rigs.md).
 
 Note 2026-11-16: Wispera now uses the Refined 2 redraw (ideas/done/wispera-refined2-swap.md).
+
+## Remaining
+
+Open: show the side-by-side gate in chat, then flip `WISPERA_STORM_ENABLED` (rendering done: done/wispera-fearful-lightning-render.md).
+
+## Triage 2026-12-10 (ideas-triage-close-14)
+
+Left open (art-session owned): `WISPERA_STORM_ENABLED` is still false in src/game/fx/wispera-storm.ts and pinned false by wispera-storm.test.ts; the side-by-side gate has not been passed. Rendering shipped ([wispera-fearful-lightning-render](../done/wispera-fearful-lightning-render.md), [wispera-fearful-lightning-slice](../done/wispera-fearful-lightning-slice.md)).

@@ -82,6 +82,8 @@ export function drop(cx: number, bottom: number, halfW: number, h: number, rects
 export function easeToward(shown: number, target: number, dtMs: number, snap: boolean, settlePx: number, tauMs: number): number {
   const d = target - shown;
   if (snap || Math.abs(d) < settlePx) return target;
+  if (!(tauMs > 0)) return target;
+  if (!Number.isFinite(dtMs)) return shown;
   return shown + d * (1 - Math.exp(-Math.max(0, dtMs) / tauMs));
 }
 

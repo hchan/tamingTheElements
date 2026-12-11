@@ -10,7 +10,7 @@ import { drawnBox, fitToBox, frameBox, setFrameBox, type BoxedImage } from '../.
 // QA metrics for the portrait rigs (ADR-0020, tools/assets/portrait-rig): every baked frame of every hero with a spec,
 // checked against the numbers in the plan (coverage, margin, steady feet, no halo, facing, painted detail kept).
 
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const SPEC_DIR = resolve(root, 'tools/assets/portrait-rig/spec');
 interface Spec {
   source: string;
@@ -185,7 +185,7 @@ describe('portrait rigs (ADR-0020): baked frame QA', () => {
           const img = load(frameFile(hero, action, dir, i));
           const b = bbox(img);
           const at = `${action}/${dir}#${String(i)}`;
-          expect(b, at).toBeDefined();
+          expect(b, at).toHaveLength(4);
           if (!b) continue;
           expect(Math.min(b[0], b[1], img.width - 1 - b[2], img.height - 1 - b[3]), `${at} margin`).toBeGreaterThanOrEqual(2);
           // the body's lowest solid row (the soft contact shadow is under alpha 160)
@@ -210,7 +210,8 @@ describe('portrait rigs (ADR-0020): baked frame QA', () => {
     const portrait = load(resolve(root, readSpec(hero).source));
     const fb = bbox(frame, 160);
     const pb = bbox(portrait, 160);
-    expect(fb && pb).toBeTruthy();
+    expect(fb).toHaveLength(4);
+    expect(pb).toHaveLength(4);
     if (!fb || !pb) return;
     const small = areaScale(portrait, (fb[3] - fb[1] + 1) / (pb[3] - pb[1] + 1));
     expect(laplacianVar(frame)).toBeGreaterThanOrEqual(0.6 * laplacianVar(small));

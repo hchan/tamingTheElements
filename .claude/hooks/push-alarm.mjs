@@ -16,7 +16,7 @@ export function lastSlot(now) {
   return d.getTime();
 }
 /** Pure: the alarm line or ''. `status` is the newest fix/push status, `movedMs` the last origin/main move. */
-export function alarmLine({ now, ahead, movedMs, status, file, descends, tip, nightly, repeat }) {
+export function alarmLine({ now, ahead, movedMs, status, file, descends, tip, nightly, repeat, since }) {
   if (!(ahead > 0)) return '';
   const fin = Date.parse(status?.finishedAt ?? '');
   if (status?.pushed === false && now - fin < 30 * H && (movedMs >= fin || descends)) {
@@ -25,7 +25,7 @@ export function alarmLine({ now, ahead, movedMs, status, file, descends, tip, ni
   const failed = status?.pushed === false && now - fin < 30 * H && movedMs < fin;
   const slot = lastSlot(now);
   if (!failed && !(movedMs < slot && now - slot >= 6 * H)) return '';
-  const why = failed ? `${file} at ${status.finishedAt}: ${(status.blockers ?? []).slice(0, 2).join(' | ').slice(0, 200) || 'no blocker text'}` : 'no push since the 02:00 slot';
+  const why = failed ? `${file} at ${status.finishedAt} (${Math.round((now - fin) / H)} h old${since > 0 ? `; ${since} commits landed on main since, so its cause may already be fixed: run pnpm nightly:diagnose before acting` : ''}): ${(status.blockers ?? []).slice(0, 2).join(' | ').slice(0, 200) || 'no blocker text'}` : 'no push since the 02:00 slot';
   return `NOT PUSHED: main is ${ahead} ahead of origin/main, which last moved ${Math.round((now - movedMs) / H)} h ago; ${why}. Unless its fix is already merged or in flight, in THIS turn: tail -n 80 ${LOG}, pnpm nightly:status, name the cause, start the fix (worktree + merge:queue, or idea + builder). Never push by hand.${repeat ? ` REPEAT: the same blocker text ("${repeat.blocker.slice(0, 120)}") failed the nights of ${repeat.firstSeen} and ${status.finishedAt}; also in THIS turn file ideas/brainstorm/process-<cause>.md (slug the cause) with those measured facts (both finish times, the blocker text, whether a fix merged in between) and give it the first free builder.` : ''}`;
 }
 /** Pure: update the seen-blocker record. Returns { rec, repeat } (repeat when the same blocker text outlived one night). */
@@ -64,7 +64,9 @@ function main() {
   try { prev = JSON.parse(readFileSync(seenPath, 'utf8')); } catch { /* none yet */ }
   const { rec, repeat } = trackRepeat(prev, newest?.s);
   if (rec && JSON.stringify(rec) !== JSON.stringify(prev)) { try { writeFileSync(seenPath, JSON.stringify(rec)); } catch { /* best effort */ } }
-  const line = alarmLine({ now, ahead, movedMs, status: newest?.s, file: newest?.file ?? '', descends, tip, nightly: night, repeat });
+  let since = 0;
+  try { if (newest?.s?.finishedAt) since = Number(git('rev-list', '--count', `--since=${newest.s.finishedAt}`, 'main')) || 0; } catch { /* unknown: say nothing */ }
+  const line = alarmLine({ now, ahead, movedMs, status: newest?.s, file: newest?.file ?? '', descends, tip, nightly: night, repeat, since });
   if (line) process.stdout.write(`${line}\n`);
 }
 if (process.argv[1]?.endsWith('push-alarm.mjs')) {

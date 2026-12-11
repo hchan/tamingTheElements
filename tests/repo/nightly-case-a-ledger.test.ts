@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { caseAMarkerPath, writeCaseAMarker } from '../../tools/ci/nightly-case-a';
+import { fakeSha } from './helpers/fake-sha';
 
 const appended = vi.hoisted(() => [] as { dir: string; row: Record<string, unknown> }[]);
 vi.mock('../../tools/ci/run-ledger', async (orig) => {
@@ -9,7 +10,7 @@ vi.mock('../../tools/ci/run-ledger', async (orig) => {
   return { ...real, appendRun: (dir: string, row: Record<string, unknown>) => { appended.push({ dir, row }); } };
 });
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 
 describe('writeCaseAMarker dual-writes the run ledger', () => {
   let dir: string;

@@ -9,7 +9,7 @@ import { downloadReport } from './download';
 import { createLadderRecorder, showRankRow } from './online-ladder';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import { destroyGame } from './game-handle';
-import { type OnlineArena } from './online-arena';
+import { ONLINE_LIVE_CLASS, type OnlineArena } from './online-arena';
 import {
   checkMatch, CHECKING_TEXT, CONNECTING_TEXT, IDLE_TEXT, MATCHED_TEXT,
   GENERIC_TEXT, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
@@ -95,7 +95,7 @@ class QuickScreen implements Screen, QuickHost {
     this.arena = undefined;
     this.session = undefined;
     this.peerAway = false;
-    this.view?.root.classList.remove('onlineLive');
+    this.view?.root.classList.remove(ONLINE_LIVE_CLASS);
     this.view?.reportButton(false);
   };
   /** Play again was asked: the arena lingers (hidden) until the queue frame is actually out, so RESULT can still be ACKed (see ResultPoll.defer). */

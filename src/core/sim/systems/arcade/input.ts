@@ -7,6 +7,7 @@ import { recordPresses } from './buffer';
 import { expireCombos } from './combo';
 import { startCharge } from './charge';
 import { cancelDashIntoAttack, startDash } from './dash';
+import { castBenchHeal } from './bench-heal';
 import { castCleanse } from './cleanse';
 import { castElemental, expireElementals } from './elemental';
 import { guardTick } from './guard';
@@ -43,6 +44,7 @@ export function arcadeInputSystem(world: SimWorld, cmds: readonly [Command, Comm
     startCharge(world, sink, team, controlledId(world, team), controlledId(world, 1 - team));
     startRun(world, sink, team);
     guardTick(world, team);
+    castBenchHeal(world, sink, team);
     castElemental(world, sink, team);
     castCleanse(world, sink, team);
   }

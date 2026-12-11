@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newHudFlags } from './hud-ctx';
+import { NOMINAL_FRAME_MS, newHudFlags } from './hud-ctx';
 
 describe('newHudFlags', () => {
   it('starts with accessibility prefs off and the Classic plates', () => {
@@ -12,7 +12,7 @@ describe('newHudFlags', () => {
   it('starts at frame 0 with a 60 fps frame time', () => {
     const f = newHudFlags();
     expect(f.frame).toBe(0);
-    expect(f.frameMs).toBeCloseTo(16.667, 3);
+    expect(f.frameMs).toBe(NOMINAL_FRAME_MS);
   });
 
   it('returns a fresh object each call so scenes never share flags', () => {

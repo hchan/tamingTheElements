@@ -47,7 +47,9 @@ describe('buttonStates', () => {
   it('follows the legacy enable rules', () => {
     expect(buttonStates(1, 0).battle).toEqual({ enabled: false, message: 'No hero has been selected yet!' });
     expect(buttonStates(2, 1).battle.enabled).toBe(true);
-    expect(buttonStates(3, 2).battle.message).toBe('You must select 3 heroes.  Only 2 has been selected so far');
+    expect(buttonStates(3, 2).battle.message).toBe('You must select 3 heroes. Only 2 heroes selected so far.');
+    expect(buttonStates(4, 1).portal.message).toBe('You must select 3 heroes. Only 1 hero selected so far.');
+    expect(buttonStates(4, 0).portal.message).toBe('No hero has been selected yet!');
     expect(buttonStates(3, 3).battle.enabled).toBe(true);
     expect(buttonStates(1, 1).practice.enabled).toBe(true);
     expect(buttonStates(4, 2).portal.enabled).toBe(false);

@@ -1,5 +1,6 @@
 import type { SimEvent } from '@core/index';
 import { EventDeduper } from '../fx/event-fx';
+import { clamp01 } from '../views/clamp01';
 import { hitRate } from './hit-variety';
 import { cueFor, type Bus } from './sound-map';
 
@@ -7,6 +8,8 @@ import { cueFor, type Bus } from './sound-map';
 export interface GainLike {
   gain: { value: number };
   connect(dest: unknown): void;
+  /** Optional so minimal fakes work; the real node has it. */
+  disconnect?(): void;
 }
 export interface SourceLike {
   buffer: unknown;
@@ -55,6 +58,7 @@ export class AudioManager {
   /** Audio-clock ms until which the music is ducked; the Arcade layers extend it on a KO. */
   duckUntil = 0;
   private unlocked = false;
+  private pendingUnlock: Promise<void> | undefined;
   private hits = 0;
 
   constructor(private readonly opts: AudioOptions) {
@@ -66,6 +70,16 @@ export class AudioManager {
     this.buses = { music: this.ctx.createGain(), sfx: this.ctx.createGain(), ui: this.ctx.createGain() };
     for (const b of Object.values(this.buses)) b.connect(this.master);
     this.applyMute();
+  }
+
+  private disposed = false;
+
+  /** Disconnects the master and bus gains from the shared context (idempotent); the manager is unusable for output afterwards. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const b of Object.values(this.buses)) b.disconnect?.();
+    this.master.disconnect?.();
   }
 
   get muted(): boolean {
@@ -85,7 +99,9 @@ export class AudioManager {
   }
 
   setBusVolume(bus: Bus, v: number): void {
-    this.volumes[bus] = Math.min(1, Math.max(0, v));
+    // A bad saved setting (NaN/Infinity) keeps the last good volume instead of poisoning the gain.
+    if (!Number.isFinite(v)) return;
+    this.volumes[bus] = clamp01(v);
     this.updateDuck();
     if (bus !== 'music') this.buses[bus].gain.value = this.volumes[bus];
   }
@@ -95,14 +111,33 @@ export class AudioManager {
   }
 
   /** Call from the first user gesture (pointerdown/keydown); resumes a suspended context once. */
-  unlock(): void {
-    if (this.unlocked) return;
+  unlock(): Promise<void> {
+    if (this.pendingUnlock) return this.pendingUnlock;
+    if (this.unlocked) return Promise.resolve();
     this.unlocked = true;
-    if (this.ctx.state !== 'running') void this.ctx.resume();
+    if (this.ctx.state === 'running') return Promise.resolve();
+    let resumed: Promise<void>;
+    try {
+      resumed = Promise.resolve(this.ctx.resume());
+    } catch {
+      this.unlocked = false;
+      return Promise.resolve();
+    }
+    const pending: Promise<void> = resumed
+      .catch(() => {
+        // Closed context or a gesture without user activation: stay locked so the next gesture retries.
+        this.unlocked = false;
+      })
+      .finally(() => {
+        if (this.pendingUnlock === pending) this.pendingUnlock = undefined;
+      });
+    this.pendingUnlock = pending;
+    return pending;
   }
 
   /** Plays each new event's cue once; repeats of an event id are ignored. */
   consume(events: readonly SimEvent[]): void {
+    if (this.disposed) return;
     for (const e of events) {
       const cue = cueFor(e);
       if (!cue || !this.deduper.firstSeen(e)) continue;
@@ -113,24 +148,26 @@ export class AudioManager {
       if (cue.id === 'damage' && src.playbackRate) src.playbackRate.value = hitRate(e['amount'], this.hits++);
       src.connect(this.buses[cue.bus]);
       src.start();
-      if (cue.duck) this.duckUntil = this.ctx.currentTime * 1000 + DUCK_MS;
+      if (cue.duck) this.duckUntil = Math.max(this.duckUntil, this.ctx.currentTime * 1000 + DUCK_MS);
     }
     this.updateDuck();
   }
 
   /** Plays one sound now (view-side cues such as ability casts); silent while muted, locked or unloaded. */
   playSfx(id: string, duck = false): void {
+    if (this.disposed) return;
     const buffer = this.opts.buffers.get(id);
     if (this.mutedFlag || !this.unlocked || buffer === undefined) return;
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     src.connect(this.buses.sfx);
     src.start();
-    if (duck) this.duckUntil = this.ctx.currentTime * 1000 + DUCK_MS;
+    if (duck) this.duckUntil = Math.max(this.duckUntil, this.ctx.currentTime * 1000 + DUCK_MS);
   }
 
   /** Call each frame (or after consume) to restore the music bus once the duck window passes. */
   updateDuck(): void {
+    if (this.disposed) return;
     const ducked = this.ctx.currentTime * 1000 < this.duckUntil;
     this.buses.music.gain.value = this.volumes.music * (ducked ? DUCK_GAIN : 1);
   }

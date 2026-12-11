@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 //    cannot be quietly refilled.
 // `longFunctionFiles` feeds the ESLint max-lines-per-function (120) rule: those files are exempt; the count is pinned
 // here and only goes down (delete an entry when its last long function is split).
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const LIMIT = 500;
 const SLACK = 40;
 const MAX_LONG_FUNCTION_FILES = 0;

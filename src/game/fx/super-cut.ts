@@ -26,8 +26,8 @@ export function superCutFx(
   const host = globalThis as { dispatchEvent?: (e: unknown) => boolean; Event?: new (t: string) => unknown; location?: { search: string } };
   if (host.dispatchEvent && host.Event) host.dispatchEvent(new host.Event('tte:super-cut'));
   if (!view) return;
-  void import('./super-view').then((m) => { if (sceneLive(scene)) m.superCut(scene, view as never, fromTick, untilTick, reduced, viewTick, paused, superId); });
+  void import('./super-view').then((m) => { if (sceneLive(scene)) m.superCut(scene, view as never, fromTick, untilTick, reduced, viewTick, paused, superId); }, () => undefined);
   if (!shouldCutin(hero, host.location?.search ?? '', import.meta.env.DEV || import.meta.env.MODE === 'test')) return;
   const side = (casterX ?? 640) < 640 ? -1 : 1;
-  void import('./cutin-view').then((m) => { if (sceneLive(scene)) m.showCutin(scene, hero as string, fromTick, reduced, side, viewTick, paused, import.meta.env.BASE_URL); });
+  void import('./cutin-view').then((m) => { if (sceneLive(scene)) m.showCutin(scene, hero as string, fromTick, reduced, side, viewTick, paused, import.meta.env.BASE_URL); }, () => undefined);
 }

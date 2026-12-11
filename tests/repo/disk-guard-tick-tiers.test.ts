@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LAUNCH_FLOOR_GB } from '../../tools/ci/pool-disk';
 import { hermetic } from './disk-guard-hermetic';
+import { scratchGit } from './scratch-git-testkit';
 
 const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
 
@@ -17,7 +18,7 @@ function run(seq: number[], extra: Record<string, string> = {}): { out: string; 
   // The script runs `git -C $HOME/tamingTheElements ...`; give it a real repo so git has no missing directory to fail on.
   const repo = join(dir, 'tamingTheElements');
   mkdirSync(repo);
-  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
+  scratchGit(repo)('init', '-q', '-b', 'main');
   try {
     const r = spawnSync('bash', [SCRIPT, 'go'], {
       encoding: 'utf8',
@@ -89,8 +90,7 @@ describe('disk-guard tier loop', () => {
     const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dg5-'));
     const repo = join(dir, 'tamingTheElements');
     const wt = join(repo, '.claude', 'worktrees');
-    const git = (cwd: string, ...a: string[]): string =>
-      execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+    const git = (cwd: string, ...a: string[]): string => scratchGit(cwd)(...a);
     try {
       mkdirSync(wt, { recursive: true });
       git(repo, 'init', '-q', '-b', 'main');
@@ -143,8 +143,7 @@ describe('disk-guard tier 1 under the launch floor', () => {
     const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dgf-'));
     const repo = join(dir, 'tamingTheElements');
     const wt = join(repo, '.claude', 'worktrees');
-    const git = (cwd: string, ...a: string[]): string =>
-      execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+    const git = (cwd: string, ...a: string[]): string => scratchGit(cwd)(...a);
     let agent: ReturnType<typeof spawn> | undefined;
     try {
       mkdirSync(wt, { recursive: true });

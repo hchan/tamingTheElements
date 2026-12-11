@@ -8,6 +8,7 @@ import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { type UsageRow, measure, report } from '../sim/ability-usage';
+import { parseIntFlag } from '../sim/cli-flags';
 
 export interface AbilityGateConfig {
   readonly deadBelowCastsPerMinute: number;
@@ -38,7 +39,7 @@ export function judgeAbilityGates(rows: readonly UsageRow[], config: AbilityGate
 export function main(argv: readonly string[]): number {
   try {
     const { values } = parseArgs({ args: [...argv], options: { seeds: { type: 'string' }, seed: { type: 'string' }, out: { type: 'string' }, 'no-fail': { type: 'boolean' } } });
-    const { rows } = report(measure('arcade', Number(values.seeds ?? 8), Number(values.seed ?? 1), 3));
+    const { rows } = report(measure('arcade', parseIntFlag('seeds', values.seeds, 8, 1, 10000), parseIntFlag('seed', values.seed, 1, 0, 2147483647), 3));
     const fails = judgeAbilityGates(rows);
     console.log(fails.length === 0 ? `Ability usage gates: ok (${String(rows.length)} slots)` : `Ability usage gates FAILED:\n${fails.map((f) => `  ${f}`).join('\n')}`);
     const out = values.out ?? 'out/ability-usage-gates.json';

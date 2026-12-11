@@ -1,4 +1,5 @@
 import { getCharacter, type CharacterId } from '@core/index';
+import { assistLabel } from './assist-label';
 import { el } from '../dom';
 import { abilitiesSpeech, abilityChips } from './hero-abilities';
 import type * as model from './pick-model';
@@ -8,6 +9,10 @@ import type { StackRow, TeamStack } from './team-stack';
 /** Rendering of the hero picker: stack rows, grid tile chips and row element tags. Reads the view state, owns none. */
 
 type SideIx = 0 | 1;
+
+/** Class names of the pick-chip and cursor slots on a grid tile (created in roster-view, found here). */
+export const VS_FLAGS_CLASS = 'vsFlags';
+export const VS_CURSORS_CLASS = 'vsCursors';
 
 /** The part of the picker state the renderers read. */
 export interface RenderView {
@@ -43,9 +48,11 @@ export function stackRows(c: RenderView, s: SideIx): StackRow[] {
       hero: {
         id: hero,
         name: shortName(hero),
+        element: getCharacter(hero).element,
         stats: `HP ${String(heroLife(hero, size))} · Spd ${String(getCharacter(hero).speed)}`,
         abilities: abilityChips(hero).map((a) => ({ mark: a.mark, title: `${a.name} (${a.kind})` })),
         abilitiesTitle: abilitiesSpeech(hero),
+        assist: assistLabel(hero),
       },
     };
   });
@@ -55,7 +62,7 @@ export function stackRows(c: RenderView, s: SideIx): StackRow[] {
 export function renderTiles(c: RenderView, local: boolean): void {
   c.tiles.forEach((t, i) => {
     const id = c.order[i] as string;
-    const flags = t.querySelector<HTMLElement>('.vsFlags');
+    const flags = t.querySelector<HTMLElement>(`.${VS_FLAGS_CLASS}`);
     let any = false;
     const flagged = [false, false];
     if (flags) {
@@ -82,7 +89,7 @@ export function renderTiles(c: RenderView, local: boolean): void {
     else t.removeAttribute('aria-current');
     t.classList.toggle('vsCursor1', c.cursor[0] === i);
     t.classList.toggle('vsCursor2', local && c.cursor[1] === i);
-    const cur = t.querySelector<HTMLElement>('.vsCursors');
+    const cur = t.querySelector<HTMLElement>(`.${VS_CURSORS_CLASS}`);
     if (cur) {
       cur.textContent = '';
       // A side already shown by its pick chip ("You 1") gets no second "You" chip from its cursor: the tile border marks the cursor.

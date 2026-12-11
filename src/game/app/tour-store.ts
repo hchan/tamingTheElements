@@ -1,4 +1,5 @@
 import { parseRun, serializeRun, type TourRun } from './tour-model';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 
 /** World Tour (FUN-DESIGN 2.18) keeps its run in its own key: never the Classic save, the settings or the Tester state. */
 export const TOUR_KEY = 'tte.tour.v1';
@@ -12,11 +13,7 @@ export interface TourStorage {
 
 /** Browser localStorage, or undefined when unavailable (private mode, blocked). Touches the global only when called. */
 export function browserTourStorage(): TourStorage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
+  return safeLocalStorage();
 }
 
 /** The saved run, or undefined when there is none, it is corrupt, or storage is missing or throws. */

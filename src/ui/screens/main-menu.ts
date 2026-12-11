@@ -47,10 +47,12 @@ export const MENU_ITEMS: readonly MenuItem[] = [
 ];
 
 export function loadSave(storage: Pick<Storage, 'getItem'>): SaveV2 | null {
-  const raw = storage.getItem(SAVE_KEY);
-  if (raw === null) return null;
   try {
-    const r = migrate(JSON.parse(raw) as unknown);
+    const raw = storage.getItem(SAVE_KEY);
+    if (raw === null) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    const r = migrate(parsed);
     return r.ok ? r.value : null;
   } catch {
     return null;

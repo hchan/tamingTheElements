@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { installFpsOverlay, wantsFpsOverlay } from './fps-overlay';
+import { FPS_WINDOW, installFpsOverlay, wantsFpsOverlay } from './fps-overlay';
 
 describe('wantsFpsOverlay', () => {
   it('is on for ff=fps or showFps among several flags, otherwise off', () => {
@@ -49,6 +49,30 @@ describe('installFpsOverlay', () => {
     expect(cbs.size).toBe(0);
   });
 
+  it('shows "-- fps" instead of Infinity when every frame has the same timestamp', () => {
+    const cbs = new Map<number, FrameRequestCallback>();
+    let next = 1;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cbs.set(next, cb);
+      return next++;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => cbs.delete(id));
+    const dispose = installFpsOverlay();
+    try {
+      // The first frame primes the clock, then ten more frames with the same timestamp give ten zero deltas.
+      for (let i = 0; i < 11; i++) {
+        const [id, cb] = [...cbs.entries()][0] as [number, FrameRequestCallback];
+        cbs.delete(id);
+        cb(16);
+      }
+      const text = document.getElementById('fpsOverlay')?.textContent ?? '';
+      expect(text).not.toContain('Infinity');
+      expect(text).toContain('-- fps');
+    } finally {
+      dispose();
+    }
+  });
+
   it('repaints every 10th frame even after the delta window is full', () => {
     const cbs = new Map<number, FrameRequestCallback>();
     let next = 1;
@@ -77,7 +101,7 @@ describe('installFpsOverlay', () => {
         cb(now);
       };
       step(0);
-      for (let i = 0; i < 120; i++) step(16);
+      for (let i = 0; i < FPS_WINDOW; i++) step(16);
       const before = paints;
       for (let i = 0; i < 30; i++) step(16);
       expect(paints - before).toBe(3);

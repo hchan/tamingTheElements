@@ -132,4 +132,22 @@ describe('StageMusicPlayer', () => {
     p.dispose();
     expect(recs).toHaveLength(n);
   });
+
+  it('skips notes that ended during a stall instead of bursting them with past start times', () => {
+    const { ctx, recs } = fake();
+    const p = new StageMusicPlayer(host(ctx), 'fire');
+    p.start();
+    ctx.currentTime = 0.1;
+    p.tick();
+    const before = recs.length;
+    ctx.currentTime = 30.1;
+    p.tick();
+    const fresh = recs.slice(before);
+    expect(fresh.every((r) => r.stop > 30.1)).toBe(true);
+    const overlapping = stepsFor('fire', 0, 30100 + LOOKAHEAD_S * 1000).filter(
+      (n) => (n.startMs + n.durMs) / 1000 > 30.1 && n.startMs / 1000 < 30.1 + LOOKAHEAD_S,
+    );
+    expect(fresh.length).toBeLessThanOrEqual(overlapping.length);
+    expect(p.liveNodes).toBeLessThanOrEqual(before + overlapping.length);
+  });
 });

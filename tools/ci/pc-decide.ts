@@ -2,7 +2,7 @@
  * Pure decision function of the PC-first e2e router: given the request, the latest PC probe, what already happened in this call,
  * the Mac load and the seconds waited so far, pick the next Step. No I/O, no host/address/user/key literals.
  * Invariants: never Mac after a PC exit 0 or 1; at most 2 PC attempts and 1 Mac attempt per call; the Mac only ever takes short runs
- * (<= testLimit tests incl. repeats; run/smoke/pages/itch; not --pc, not --pc-detach) unless TTE_ALLOW_MAC_E2E=1 (`allowMac`).
+ * (<= testLimit tests incl. repeats; run/smoke/pages; not --pc, not --pc-detach) unless TTE_ALLOW_MAC_E2E=1 (`allowMac`).
  * A `fail` step also carries finished runs (exit 0/1/...): `code` is then the final exit code of the call.
  */
 import type { LaneName } from './pc-job';
@@ -17,7 +17,7 @@ export type PcView =
 export type Policy = 'mac' | 'wait' | 'fail';
 
 export interface Ask {
-  kind: 'run' | 'smoke' | 'pages' | 'itch' | 'flake';
+  kind: 'run' | 'smoke' | 'pages' | 'flake';
   /** Tests selected, repeats included; undefined = unknown (not short). */
   tests: number | undefined;
   /** Lane the router would pick without a probe. */
@@ -75,7 +75,7 @@ export const PC_SHORT_MAX_LOAD = 25;
 export const PC_SHORT_HOLD_MAX_SEC = 600;
 const PC_ATTEMPTS_MAX = 2;
 const BUSY_POLL_SEC = 30;
-const SHORT_KINDS: readonly Ask['kind'][] = ['run', 'smoke', 'pages', 'itch'];
+const SHORT_KINDS: readonly Ask['kind'][] = ['run', 'smoke', 'pages'];
 const failStep = (code: number, reason: string): Step => ({ do: 'fail', code, reason });
 type Live = Extract<PcView, { lanes: unknown }>;
 const isLive = (v: PcView): v is Live => v.state === 'up' || v.state === 'busy';

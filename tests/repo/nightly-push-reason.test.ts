@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { morningReport } from '../../tools/ci/nightly-fix-logic';
 import { earlyExitStatus, needsEarlyReason, pushReason, readPushStatus, recordEarlyExit } from '../../tools/ci/nightly-push';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 
 describe('push status always carries a one-line reason (early exits)', () => {
   const NB = '2026-11-30T02:00:00.000Z';
