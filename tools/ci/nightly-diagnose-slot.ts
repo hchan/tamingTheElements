@@ -63,6 +63,8 @@ export interface SlotDeps {
   readonly alarm?: (line: string) => void;
   readonly mark: (status: Readonly<Record<string, unknown>>) => void;
   readonly fixLog: string;
+  /** Attempts the slot's push (tools/ci/push-slot.ts); absent = no push attempt. Never called when diagnose exits 22. */
+  readonly pushSlot?: (slot: '05') => Promise<number>;
 }
 
 /** The red lines of a fix status: test file and title (file:line when the title carries it) plus the first blockers, for the notify line. */
@@ -115,6 +117,20 @@ export function runSlot(d: SlotDeps): number {
   return done ? 0 : stoppedLoopExit(rc);
 }
 
+/** runSlot, then always one push attempt for slot 05 in the same process (after the fix loop, so no overlap). Not on exit 22 (state unknown). A push error is reported and never changes the exit code. */
+export async function runSlotAndPush(d: SlotDeps): Promise<number> {
+  let diagnoseCode: number | null = null;
+  const code = runSlot({ ...d, diagnose: () => (diagnoseCode = d.diagnose()) });
+  if (diagnoseCode === DIAGNOSE_UNAVAILABLE || !d.pushSlot) return code;
+  try {
+    const rc = await d.pushSlot('05');
+    d.notify(`${d.now().toISOString()} nightly:diagnose 05:00 push attempt exit ${String(rc)}`);
+  } catch (e) {
+    d.notify(`${d.now().toISOString()} nightly:diagnose 05:00 PUSH ATTEMPT FAILED: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return code;
+}
+
 /** A stopped loop never exits 0: a null (killed) or 0 fix exit becomes 1. */
 export function stoppedLoopExit(fixExit: number | null): number {
   return fixExit === null || fixExit === 0 ? 1 : fixExit;
@@ -134,14 +150,14 @@ function readText(path: string): string | undefined {
   }
 }
 
-export function main(): number {
+export function main(): Promise<number> {
   const repo = resolve(import.meta.dirname, '../..');
   const home = homedir();
   const file = notifyFile(process.env, home);
   const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
   const statusDir = join(common, 'tte-gate');
   const fixLog = logPathFromPlist(readText(join(home, 'Library', 'LaunchAgents', 'dev.tte.nightly-diagnose.plist')), join(home, 'Library', 'Logs', 'dev.tte.nightly-diagnose.log'));
-  return runSlot({
+  return runSlotAndPush({
     now: () => new Date(),
     diagnose: () => spawnSync('corepack', ['pnpm', 'nightly:diagnose'], { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] }).status,
     fix: () => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-fix.ts', 'run', '--resume-night'], { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] }).status,
@@ -169,7 +185,12 @@ export function main(): number {
       writeFileSync(join(statusDir, DIAGNOSE_STATUS_FILE), `${JSON.stringify(s, null, 2)}\n`);
     },
     fixLog,
+    // Lazy import of tools/ci/push-slot.ts (synchronous `main(['--slot', slot])`); the computed specifier keeps typecheck independent of that file.
+    pushSlot: async (slot) => {
+      const mod = (await import(/* @vite-ignore */ ['./push', 'slot'].join('-'))) as { main: (argv: readonly string[]) => number };
+      return Promise.resolve(mod.main(['--slot', slot]));
+    },
   });
 }
 
-if (process.argv[1]?.endsWith('nightly-diagnose-slot.ts')) process.exit(main());
+if (process.argv[1]?.endsWith('nightly-diagnose-slot.ts')) void main().then((c) => process.exit(c));
