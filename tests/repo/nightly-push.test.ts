@@ -61,6 +61,8 @@ interface Night {
   diverged?: boolean;
   dirty?: boolean;
   gate?: number;
+  /** Exit code of the stale-target retry `gate:fast` on main's tip (default: red when gate:commit is red, so old tests stay blocked). */
+  fast?: number;
   /** Output of a failing gate:commit (default: a short two-line tail). */
   gateOut?: string;
   head?: string;
@@ -138,6 +140,7 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
           expect(env['GIT_CONFIG_VALUE_0']).toBe('disabled:');
           return { code: n.gate ?? 0, stdout: n.gate ? (n.gateOut ?? 'x\nFAIL tests/repo/pin.test.ts\n') : '', stderr: '' };
         }
+        if (line === 'corepack pnpm gate:fast') return { code: n.fast ?? (n.gate ? 1 : 0), stdout: '', stderr: '' };
         if (cmd === 'claude') throw new Error('no fix round expected');
         return ok();
       },
@@ -158,9 +161,26 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
   });
   it('a red gate:commit keeps the output tail in the status and the report', () => {
     main(['collect-and-fix'], deps({ gate: 1 }));
-    expect(pushStatus().reason).toBe('gate:commit failed on the tested commit'); // the clean-night status is never replaced by the early-exit one
+    expect(pushStatus().reason).toMatch(/^gate:commit failed on the tested commit/); // the clean-night status is never replaced by the early-exit one
     expect(pushStatus().gateTail).toContain('FAIL tests/repo/pin.test.ts');
     expect(out).toContain('| FAIL tests/repo/pin.test.ts');
+  });
+  it('stale target: red gate:commit on an older sha with main ahead names the rule and retries once on the tip (gate:fast)', () => {
+    const lint = 'src/game/audio/arcade-audio-cues.test.ts\n  41:3  error  Promises must be awaited  @typescript-eslint/no-floating-promises\n';
+    main(['collect-and-fix'], deps({ gate: 1, gateOut: lint, fast: 1 }));
+    const b = pushStatus().blockers.join(' ');
+    expect(b).toContain('stale-target');
+    expect(b).toContain('no-floating-promises');
+    expect(b).toContain('arcade-audio-cues.test.ts');
+    expect(b).not.toBe('gate:commit failed on the tested commit');
+    expect(gates()).toHaveLength(1); // retried once, and only with gate:fast
+    expect(calls.filter((c) => c === 'corepack pnpm gate:fast')).toHaveLength(1);
+    expect(pushes()).toEqual([]);
+  });
+  it('stale target: the tip passing gate:fast is pushed instead of the red sha', () => {
+    main(['collect-and-fix'], deps({ gate: 1, fast: 0 }));
+    expect(pushes()).toEqual([`git push origin ${OTHER}:main`]);
+    expect(pushStatus()).toMatchObject({ pushed: true, pushedSha: OTHER });
   });
   it('a red gate:commit keeps the last 40 lines, not fewer', () => {
     expect(GATE_TAIL_LINES).toBe(40);
