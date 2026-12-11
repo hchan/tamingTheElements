@@ -9,18 +9,19 @@ const rec = (name: string, ...args: unknown[]): void => {
 };
 
 vi.mock('./arena-feeds', () => ({
-  feedCleanse: (_v: unknown, events: unknown, sound: unknown) => { rec('cleanse', events, sound); },
+  feedCleanse: (_v: unknown, events: unknown, sound: unknown, _fx: unknown, _notice: unknown, side: unknown) => { rec('cleanse', events, sound, side); },
   playCasts: (casts: unknown) => { rec('casts', casts); },
   announceEvents: (_a: unknown, _w: unknown, events: unknown) => { rec('announce', events); },
   feedCcDr: (_t: unknown, events: unknown) => { rec('ccDr', events); },
   feedMotion: (_m: unknown, events: unknown) => { rec('motion', events); },
 }));
+vi.mock('../hud/bench-support-wiring', () => ({ BenchSupportStep: class { feed(_f: unknown, _v: unknown, events: unknown): void { rec('benchSupport', events); } } }));
 vi.mock('../audio/cast-sounds', () => ({ CastDetector: class { readonly kind = 'cast'; } }));
 
 import { LIVE_TICK, REPLAY_TICK, TickPipeline, type TickPipelineHost } from './arena-tick-pipeline';
 
-const LIVE = ['fx', 'cleanse', 'audio', 'casts', 'announce', 'rounds', 'terrain', 'poses', 'ccFeed', 'ccDr', 'motion'];
-const REPLAY = ['fx', 'cleanse', 'rounds', 'terrain', 'poses', 'ccFeed', 'ccDr', 'motion'];
+const LIVE = ['fx', 'cleanse', 'audio', 'casts', 'announce', 'rounds', 'terrain', 'poses', 'ccFeed', 'gemFx', 'ccDr', 'motion', 'benchSupport'];
+const REPLAY = ['fx', 'cleanse', 'rounds', 'terrain', 'poses', 'ccFeed', 'gemFx', 'ccDr', 'motion', 'benchSupport'];
 
 function sink(name: string): (events: readonly SimEvent[]) => void {
   return (events) => { rec(name, events); };
@@ -31,7 +32,7 @@ function makeHost(over: Partial<Record<keyof TickPipelineHost, unknown>> = {}): 
   const base = {
     view: () => undefined, world: () => undefined, fx: () => ({ consume: sink('fx') }), cleanseFx: () => undefined, swapNotice: () => undefined,
     audio: () => audio, announcer: () => undefined, rounds: () => sink('rounds'), terrain: () => sink('terrain'), poses: () => sink('poses'),
-    ccFeed: () => sink('ccFeed'), ccDr: () => undefined, motion: () => undefined,
+    ccFeed: () => sink('ccFeed'), gemFx: () => sink('gemFx'), ccDr: () => undefined, motion: () => undefined, benchSupport: () => undefined,
   };
   return { ...base, ...over } as unknown as TickPipelineHost;
 }
@@ -53,6 +54,13 @@ describe('TickPipeline', () => {
     expect(got.cleanse?.[1]).toBe(false);
   });
 
+  it('passes the host side to the cleanse feed (default 0, guest 1) so a team-1 tag-in clears the notice', () => {
+    new TickPipeline(makeHost()).consume([], LIVE_TICK);
+    expect(got.cleanse?.[2]).toBe(0);
+    new TickPipeline(makeHost({ side: () => 1 })).consume([], LIVE_TICK);
+    expect(got.cleanse?.[2]).toBe(1);
+  });
+
   it('live passes sound=true to cleanse', () => {
     new TickPipeline(makeHost()).consume([], LIVE_TICK);
     expect(got.cleanse?.[1]).toBe(true);
@@ -62,11 +70,11 @@ describe('TickPipeline', () => {
     const late: { rounds?: (e: readonly SimEvent[]) => void } = {};
     const p = new TickPipeline(makeHost({ fx: () => undefined, audio: () => undefined, rounds: () => late.rounds, terrain: () => undefined }));
     p.consume([], LIVE_TICK);
-    expect(order).toEqual(['cleanse', 'casts', 'announce', 'poses', 'ccFeed', 'ccDr', 'motion']);
+    expect(order).toEqual(['cleanse', 'casts', 'announce', 'poses', 'ccFeed', 'gemFx', 'ccDr', 'motion', 'benchSupport']);
     order.length = 0;
     late.rounds = sink('rounds');
     p.consume([], REPLAY_TICK);
-    expect(order).toEqual(['cleanse', 'rounds', 'poses', 'ccFeed', 'ccDr', 'motion']);
+    expect(order).toEqual(['cleanse', 'rounds', 'poses', 'ccFeed', 'gemFx', 'ccDr', 'motion', 'benchSupport']);
   });
 
   it('hands every consumer the same events array', () => {
@@ -80,7 +88,7 @@ describe('TickPipeline', () => {
     p.consume([], LIVE_TICK);
     const first = got.casts?.[0];
     p.consume([], LIVE_TICK);
-    expect(first).toBeDefined();
+    expect(first).toMatchObject({ kind: 'cast' });
     expect(got.casts?.[0]).toBe(first);
   });
 

@@ -80,6 +80,13 @@ describe('redmain:fix tick (fake deps)', () => {
     writeFileSync(join(root, 'tte-gate', 'nightly-fix.lock'), `${new Date().toISOString()}\npid ${String(2 ** 22 + 54321)}\n`);
     expect(runTick(deps(), { dryRun: false }).reason).not.toMatch(/nightly-fix lock/);
   });
+  it('logs the lease reclaim of a dead redmain lock holder to out', () => {
+    const dead = 2 ** 22 + 54321;
+    writeFileSync(join(root, 'locks', 'redmain.lease'), JSON.stringify({ name: 'redmain', pid: dead, token: 'tok', heartbeatAt: Date.now(), deadlineAt: Date.now() + 60_000, heartbeatMs: 60_000 }));
+    let text = '';
+    runTick({ ...deps(), out: (s: string) => (text += s) }, { dryRun: false });
+    expect(text).toContain(`holder pid ${String(dead)} is dead`);
+  });
   it('--dry-run prints argv and prompt and writes nothing', () => {
     let text = '';
     const d = { ...deps(), out: (s: string) => (text += s) };

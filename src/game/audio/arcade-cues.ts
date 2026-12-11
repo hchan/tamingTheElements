@@ -1,4 +1,6 @@
 import type { SimEvent, SimEventKind } from '@core/index';
+import { NOISE } from './white-noise';
+import { FIZZLE, PICKUP } from './gem-cues';
 
 /**
  * Pure rules of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): which synthesised cue each
@@ -15,9 +17,7 @@ export const KO: Kinds['ko'] = 55;
 /** The super cut-in begins (pinned to `SimEventKind` by a test). */
 export const SUPER_STARTED: Kinds['superStarted'] = 50;
 
-/** Oscillator types by layer wave 0..3; wave 4 is band-passed white noise. */
-export const WAVES = ['sine', 'triangle', 'square', 'sawtooth'] as const;
-export const NOISE = 4;
+export { NOISE, WAVES } from './white-noise';
 
 /** One layer: wave, start and end frequency (Hz, exponential sweep), length (ms), gain (0..1), delay (ms, default 0). */
 export type Layer = readonly [wave: number, f0: number, f1: number, ms: number, gain: number, delay?: number];
@@ -62,6 +62,15 @@ export const CUES = {
   ccSilence: [[2, 300, 100, 180, 0.18], [NOISE, 900, 200, 150, 0.15]],
   ccShatter: [[NOISE, 5000, 1200, 160, 0.4], [2, 1568, 900, 120, 0.12]],
   ccResist: [[0, 1200, 1200, 50, 0.15], [0, 900, 900, 60, 0.12, 60]],
+  /** Element gems (gem-cues.ts): a pickup chime and a fizzle per stage element. */
+  gemPickFire: PICKUP.fire.layers,
+  gemPickWater: PICKUP.water.layers,
+  gemPickEarth: PICKUP.earth.layers,
+  gemPickAir: PICKUP.air.layers,
+  gemFizzFire: FIZZLE.fire.layers,
+  gemFizzWater: FIZZLE.water.layers,
+  gemFizzEarth: FIZZLE.earth.layers,
+  gemFizzAir: FIZZLE.air.layers,
   /** Heal (view-detected hp gain, see fx/heal-fx.ts): a soft rising two-note chime, quieter than `ready`. */
   heal: [[0, 784, 784, 140, 0.14], [0, 1175, 1175, 200, 0.1, 80]],
   /** Low-life heartbeat: a soft double thud (lub-dub) while the player's hero is in the red. */
@@ -101,9 +110,10 @@ export const STINGERS: ReadonlySet<CueName> = new Set<CueName>(['round', 'sudden
 export const KIND_CUES: Readonly<Partial<Record<number, CueName>>> = {
   43: 'guard', 44: 'parry', 45: 'crack', 46: 'dash', 47: 'dodge', 48: 'clang', 50: 'super', 53: 'round', 54: 'fight',
   55: 'ko', 57: 'roundEnd', 67: 'dash', 70: 'trapSet', 71: 'trapArm', 72: 'trapPop',
-  73: 'elemental', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist',
+  73: 'elemental', 88: 'eclipse', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist',
 };
 export const ROUND_STARTED: Kinds['roundStarted'] = 53;
+const DASHED: Kinds['dashed'] = 46;
 const HIT: Kinds['hitConfirmed'] = 41;
 const WEATHER: Kinds['weatherChanged'] = 59;
 const MATCH_END: Kinds['matchEnded'] = 30;
@@ -111,11 +121,18 @@ const ROUND_ENDED: Kinds['roundEnded'] = 57;
 export const ELEMENTAL_CAST: Kinds['elementalCast'] = 73;
 /** Elemental cue by `elementalCast.element` (1 fire .. 4 air). */
 export const ELEMENTAL_CUES: readonly CueName[] = ['elemFire', 'elemWater', 'elemEarth', 'elemAir'];
+const GEM_TAKEN: Kinds['gemTaken'] = 87;
+/** Gem cue by `gemTaken.element` (stage kind 1 fire .. 4 air): a pickup, or a fizzle when `power` is -1. */
+export const GEM_PICK_CUES: readonly CueName[] = ['gemPickFire', 'gemPickWater', 'gemPickEarth', 'gemPickAir'];
+export const GEM_FIZZLE_CUES: readonly CueName[] = ['gemFizzFire', 'gemFizzWater', 'gemFizzEarth', 'gemFizzAir'];
 const CC_STARTED: Kinds['ccStarted'] = 79;
 const CC_ENDED: Kinds['ccEnded'] = 80;
 /** Cue by `ccStarted.cc` (`CcKind` 1 daze .. 4 silenced); `ccEnded.reason` `CcEnd.shattered` (2) is the one end that sounds. */
 export const CC_CUES: readonly CueName[] = ['ccDaze', 'ccIce', 'ccDown', 'ccSilence'];
 const CC_SHATTERED = 2;
+const OT_PULSE: Kinds['otPulse'] = 82;
+/** Gain of the heal chime for a heal from another hero (bench heal, tag-partner mending): softer than the view-detected one. */
+export const CROSS_HEAL_GAIN = 0.6;
 const SNAG: Kinds['snag'] = 69;
 /** `SnagEvent.expired` (data/arcade.ts): a root running out is silent; rooted, guarded and freed whip the rope. */
 const SNAG_EXPIRED = 3;
@@ -144,6 +161,7 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   patchLeft: 'terrain feedback is the view work package (WP 32)',
   patchHeal: 'terrain feedback is the view work package (WP 32)',
   projectileBlocked: 'terrain feedback is the view work package (WP 32)',
+  blastBlocked: 'the view cue (spark and line, fx/terrain-fx) carries it; the bomb blast itself is audible',
   elementalEnded: 'the HUD slot says it (the name, then its cooldown)',
   runStarted: 'the HUD slot and the hero moving say it',
   runEnded: 'the HUD slot says it',
@@ -151,7 +169,7 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   cleanse: 'the view plays playSfx(cleanse, element) from the event (fx/cleanse-view, Arena)',
   hazardHit: 'the strike crash plays on the same tick',
   ccEnded: 'a CC running out is silent; only an ice shatter (reason 2) cracks, see pickCues',
-  otPulse: 'over-time feedback is a later work package (HUD, FX, audio)',
+  otPulse: 'a DoT pulse and self-mending are silent; only a heal from another hero chimes (bench heal, partner mending), see pickCues',
   otEnded: 'over-time feedback is a later work package (HUD, FX, audio)',
 };
 
@@ -168,7 +186,7 @@ export const PITCH_VARY = [1, 1.04, 0.97, 1.02, 0.95, 1.05, 0.98, 1.03, 0.96, 1.
 export const comboPitch = (hits: number): number => 2 ** (Math.min(Math.max(hits - 2, 0), 12) / 12);
 
 /** Pitch of the match stinger after a loss or draw. */
-export const LOSS_PITCH = 0.75;
+const LOSS_PITCH = 0.75;
 
 /** The player's team (index 0, as `winner === 0` above); only its elemental reload chimes. */
 export const READY_TEAM = 0;
@@ -227,12 +245,35 @@ export function heartbeatGap(life: number): number {
   return Math.round(BEAT_FAST_MS + ((BEAT_SLOW_MS - BEAT_FAST_MS) * life) / LOW_LIFE);
 }
 
+/** A super jump (`dashed` while `RenderArcade.superJump`) plays the dash whoosh lower (0.6x) and louder, so it reads as the bigger leap. */
+export const SUPER_JUMP_PITCH = 0.6;
+export const SUPER_JUMP_GAIN = 1.3;
+/** Whether fighter `id`'s dash is a super jump (the view's `RenderArcade.superJump`). */
+export type IsSuperJump = (id: number) => boolean;
+
+/** A roll (`dashed` while `RenderArcade.roll`, only with ROLL_ENABLED) plays the dash whoosh a little lower and louder than a plain dash, but above the super jump's leap. */
+export const ROLL_PITCH = 0.85;
+export const ROLL_GAIN = 1.15;
+/** Whether fighter `id`'s dash is a roll (the view's `RenderArcade.roll`, gated by ROLL_ENABLED where it is wired). */
+export type IsRolling = (id: number) => boolean;
+
+/** A shot bent by an air patch (`projectileDiverted`, only with TERRAIN_AIR_DIVERT_ENABLED) plays the dash whoosh higher and quieter: a gust, not a leap. */
+export const DIVERT_PITCH = 1.3;
+export const DIVERT_GAIN = 0.5;
+const PROJECTILE_DIVERTED: Kinds['projectileDiverted'] = 89;
+
 export type PlayCue = (name: CueName, pitch: number, gain: number) => void;
 
 /** Calls `play` for each cue of event `e` (none for a silent or Classic event); `sudden` says a round starting is the sudden-death one. */
-export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false): void {
+export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false, rolling: IsRolling = () => false): void {
   if (e.kind === ROUND_STARTED && sudden()) {
     play('sudden', 1, 1);
+  } else if (e.kind === DASHED && jumping(e.sourceId)) {
+    play('dash', SUPER_JUMP_PITCH, SUPER_JUMP_GAIN);
+  } else if (e.kind === DASHED && rolling(e.sourceId)) {
+    play('dash', ROLL_PITCH, ROLL_GAIN);
+  } else if (e.kind === PROJECTILE_DIVERTED) {
+    play('dash', DIVERT_PITCH, DIVERT_GAIN);
   } else if (e.kind === HIT) {
     const s = Math.min(3, Math.max(0, e['strength'] ?? 0));
     play(s === 3 ? 'impact' : 'thump', PITCH_VARY[(e.tick + e.seq) % PITCH_VARY.length] ?? 1, THUMP_GAIN[s] ?? 1);
@@ -248,10 +289,16 @@ export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () 
     play(e['winner'] === 0 ? 'youWin' : e['winner'] === 1 ? 'youLose' : 'roundEnd', 1, 1);
   } else if (e.kind === ELEMENTAL_CAST) {
     play(ELEMENTAL_CUES[(e['element'] ?? 0) - 1] ?? KIND_CUES[ELEMENTAL_CAST] ?? 'elemental', 1, 1);
+  } else if (e.kind === GEM_TAKEN) {
+    const cue = ((e['power'] ?? -1) === -1 ? GEM_FIZZLE_CUES : GEM_PICK_CUES)[(e['element'] ?? 0) - 1];
+    if (cue) play(cue, 1, 1);
   } else if (e.kind === CC_STARTED) {
     play(CC_CUES[(e['cc'] ?? 0) - 1] ?? 'ccDaze', 1, 1);
   } else if (e.kind === CC_ENDED) {
     if (e['reason'] === CC_SHATTERED) play('ccShatter', 1, 1);
+  } else if (e.kind === OT_PULSE) {
+    // heal-fx drops benched fighters, so a heal from another hero would be silent; every cross-heal pulse (the instant part and each mending tick) chimes softly
+    if (e['heal'] === 1 && e['source'] !== e['id']) play('heal', 1, CROSS_HEAL_GAIN);
   } else if (e.kind === SNAG) {
     if (e['reason'] !== SNAG_EXPIRED) play('snag', 1, 1);
   } else if (e.kind === TRAP_TRIGGERED && e['reason'] === TRAP_DOUSED) {

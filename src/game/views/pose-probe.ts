@@ -1,13 +1,13 @@
-import { EntityFlag, type RenderView } from '@core/index';
+import type { RenderView } from '@core/index';
 import { GRIM_SUFFIX } from '../fx/hero-grade';
 import { idleLookOf } from '../platform/idle-look';
 import { boxSpanX, frameBox, type SpanX } from './hero-scale';
+import { DEAD_OR_BENCHED } from './pose-layer-consts';
 import { SLOTS, type SheetDrawn } from './pose-layer-types';
 import type { PoseSlots } from './pose-slots';
 import type { PoseDepthState } from './pose-depth-state';
 import type { CharacterView } from './character-view';
 
-const DEAD_OR_BENCHED = EntityFlag.benched | EntityFlag.dead;
 const probeSpan: SpanX = { min: 0, max: 0 };
 
 /** Test probe: per drawn character, the texture, frame, mirror, rotation and visual box shown. */

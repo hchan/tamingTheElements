@@ -8,7 +8,7 @@ import { decodePng } from '../../tools/assets/png-lite';
 import { FRAME } from '../../src/game/assets/sheet-spec';
 import { enc, png } from './bake-rig-testkit';
 
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const FIXTURE = resolve(root, 'tests/fixtures/rigs');
 const fixture = (): Map<string, Uint8Array> => new Map(readSources(FIXTURE));
 const fixtureRig = (): RigJson => JSON.parse(new TextDecoder().decode(fixture().get('fiara/rig.json'))) as RigJson;

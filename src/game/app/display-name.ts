@@ -1,14 +1,10 @@
 // Anonymous display name: chosen once, kept in localStorage, screened with the chat wordlist. Storage and rng are injected.
 import { maskRude } from '../net/ws/chat-filter';
+import { LOBBY_NAME_MAX, nameBytes } from '../net/ws/lobby-protocol';
+import { NAME_MAX, NAME_MIN, NAME_STORAGE_KEY, type NameStorage } from '../net/ws/display-name';
 
-export interface NameStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-
-export const DISPLAY_NAME_KEY = 'tte.displayName';
-export const NAME_MIN = 2;
-export const NAME_MAX = 16;
+export { NAME_MAX, NAME_MIN, type NameStorage };
+export const DISPLAY_NAME_KEY = NAME_STORAGE_KEY;
 
 const ADJ = ['Brave', 'Swift', 'Quiet', 'Bright', 'Wild', 'Calm', 'Bold', 'Lucky'] as const;
 const NOUN = ['Ember', 'Tide', 'Gust', 'Stone', 'Spark', 'Wave', 'Breeze', 'Boulder'] as const;
@@ -21,6 +17,8 @@ export function checkDisplayName(raw: string): NameCheck {
   const len = Array.from(name).length;
   if (len < NAME_MIN) return { ok: false, reason: 'short' };
   if (len > NAME_MAX) return { ok: false, reason: 'long' };
+  // The lobby caps UTF-8 bytes, not characters: an accented 16-character name can still be too long to host a room.
+  if (nameBytes(name).length > LOBBY_NAME_MAX) return { ok: false, reason: 'long' };
   if (!/^[\p{L}\p{N} _-]+$/u.test(name)) return { ok: false, reason: 'chars' };
   if (maskRude(name) !== name) return { ok: false, reason: 'rude' };
   return { ok: true, name };

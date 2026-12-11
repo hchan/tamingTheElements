@@ -6,6 +6,9 @@ export interface TourOpeningArgs {
 
 /** Digits-only positive integers; throws a usage error naming the bad argument. */
 export function parseTourOpeningArgs(argv: readonly string[]): TourOpeningArgs {
+  if (argv.length > 4) {
+    throw new Error(`usage: tour-opening-damage-cli [seeds=12] [seconds=6]; unexpected extra argument "${argv[4]}"`);
+  }
   const one = (raw: string | undefined, name: string, def: number): number => {
     if (raw === undefined) return def;
     const v = /^\d+$/.test(raw) ? Number(raw) : 0;

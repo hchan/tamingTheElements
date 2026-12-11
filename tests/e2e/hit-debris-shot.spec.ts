@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { waitForArena } from './support/wait';
 
-// Fixed-tick captures of the defender debris layer (ideas/brainstorm/qa-hit-feel-r34-r40.md): a plain hit lands at melee range
+// Fixed-tick captures of the defender debris layer (ideas/done/qa-hit-feel-r34-r40.md): a plain hit lands at melee range
 // and the victim's own-element pieces are shot at ticks 0, 2 and 6 after the landing. Shots go to .scratch/hit-debris/ (or $SHOT_DIR).
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/hit-debris';
 const CASES: ReadonlyArray<readonly [string, string]> = [['fire', 'fiara'], ['earth', 'rokcore']];

@@ -53,7 +53,7 @@ export const aiIconUrl = (slot: AiIconSlot): string => `assets/img/hud/ability-i
 
 /** The texture key a bar sprite's icon is loaded under, or undefined when the ability has no icon. */
 export function aiIconKeyOfSprite(sprite: string): string | undefined {
-  const slot = BY_SPRITE[sprite];
+  const slot = Object.hasOwn(BY_SPRITE, sprite) ? BY_SPRITE[sprite] : undefined;
   return slot === undefined ? undefined : aiIconKey(slot);
 }
 

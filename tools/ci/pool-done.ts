@@ -103,17 +103,21 @@ export function builtOnBranchIndex(own: string, git: Git): Map<string, string> {
 }
 
 /** Lazy, cached form for loops over many slugs (`--next`): the branch indexes are built on the first call only. */
-export function queuedDoneChecker(own: string, git: Git, warn: (msg: string) => void = (m) => { process.stderr.write(`${m}\n`); }): (slug: string) => string | undefined {
+export function queuedDoneChecker(own: string, git: Git, warn: (msg: string) => void = (m) => { process.stderr.write(`${m}\n`); }, failClosed = false): (slug: string) => string | undefined {
   let idx: Map<string, string> | undefined;
   let built: Map<string, string> | undefined;
+  let unknown = false;
   return (slug) => {
     if (!idx) {
       try { idx = queuedDoneIndex(own, git); } catch (e) {
         if (!(e instanceof QueuedDoneUnknown)) throw e;
-        warn(`pool:check: UNKNOWN whether "${slug}" is done on an unmerged branch (${e.message}); treating as not done, verify by hand`);
+        // Launch decisions (failClosed) treat UNKNOWN as done (refuse); read-only display stays fail-open.
+        warn(`pool:check: UNKNOWN whether "${slug}" is done on an unmerged branch (${e.message}); ${failClosed ? 'treating as done (fail-closed), retry when git works' : 'treating as not done, verify by hand'}`);
         idx = new Map(); // answered once per checker; the warning above is the visible signal
+        unknown = true;
       }
     }
+    if (unknown && failClosed) return 'done-state UNKNOWN (git failed); refusing to launch';
     const b = idx.get(slug);
     if (b) return `done on unmerged branch ${b} (awaiting merge)`;
     built ??= builtOnBranchIndex(own, git);

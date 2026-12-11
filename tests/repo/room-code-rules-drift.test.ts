@@ -6,7 +6,7 @@ import * as pkg from '../../src/core/relay/rooms-rules';
 
 // The relay package (src/core/relay) and the browser client (src/game/net/relay.ts) each keep their own copy of the
 // room-code rules, so the client bundle never imports the package; this test fails if they drift apart (docs/RELAY-PACKAGE.md).
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 
 describe('room-code rules: relay package vs browser client', () => {
   it('accept the same code shapes', () => {

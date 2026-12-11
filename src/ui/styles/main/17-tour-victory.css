@@ -67,3 +67,21 @@
   #tourEnding .tourVictorySub { margin-bottom: 0.3em; }
 }
 
+/* Element backdrop (resultBackdrop sets --splash-bg and data-splash 'win' or 'lose'): art under a dark scrim so text stays readable. */
+#tourEnding[data-splash='win'],
+#tourOver[data-splash='lose'] {
+  position: relative;
+  isolation: isolate;
+}
+/* The art and scrim live on a viewport-sized layer behind the card, so no page margin or unscrimmed art shows around or below it. */
+#tourEnding[data-splash='win']::before,
+#tourOver[data-splash='lose']::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgb(8 8 14 / 0.5), rgb(8 8 14 / 0.68)),
+    var(--splash-bg) center / cover no-repeat;
+  pointer-events: none;
+}

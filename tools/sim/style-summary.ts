@@ -6,11 +6,11 @@ import type { CharacterId } from '../../src/core/data/ids';
 export const STYLES: readonly HeroStyle[] = ['melee', 'ranged'];
 
 /** The style gates' target band for a style matchup, win rate in [0.45, 0.55]. */
-export const STYLE_BAND = [0.45, 0.55] as const;
+const STYLE_BAND = [0.45, 0.55] as const;
 /** Maximum |mean melee - mean ranged| win rate, 1v1 and 2v2. */
-export const MAX_STYLE_MEAN_GAP = 0.06;
+const MAX_STYLE_MEAN_GAP = 0.06;
 /** Maximum gap between the melee trio and the ranged trio of one element. */
-export const MAX_ELEMENT_STYLE_GAP = 0.1;
+const MAX_ELEMENT_STYLE_GAP = 0.1;
 
 export interface StyleCell {
   readonly games: number;

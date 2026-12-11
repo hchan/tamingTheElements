@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS, getCharacter, type CharacterId } from '@core/index';
 import { createTeam } from './pick-model';
-import { renderTiles, sideNameOf, stackRows, tagRows, type RenderView } from './roster-render';
+import { renderTiles, sideNameOf, stackRows, tagRows, VS_CURSORS_CLASS, VS_FLAGS_CLASS, type RenderView } from './roster-render';
 import type { TeamStack } from './team-stack';
 
 const IDS = CHARACTERS.slice(0, 3).map((c): CharacterId => c.id);
@@ -9,7 +9,7 @@ const IDS = CHARACTERS.slice(0, 3).map((c): CharacterId => c.id);
 function view(over: Partial<RenderView> = {}): RenderView {
   const tiles = IDS.map(() => {
     const t = document.createElement('button');
-    t.innerHTML = '<span class="vsFlags"></span><span class="vsCursors"></span>';
+    t.innerHTML = `<span class="${VS_FLAGS_CLASS}"></span><span class="${VS_CURSORS_CLASS}"></span>`;
     return t;
   });
   const stack = (): TeamStack => ({ el: document.createElement('div') }) as unknown as TeamStack;
@@ -46,21 +46,21 @@ describe('roster-render', () => {
     v.teams[0].slots[0] = { hero: IDS[0] as string, mine: true };
     renderTiles(v, false);
     const t0 = v.tiles[0] as HTMLElement;
-    expect(t0.querySelector('.vsFlags')?.textContent).toContain('You 1');
+    expect(t0.querySelector(`.${VS_FLAGS_CLASS}`)?.textContent).toContain('You 1');
     expect(t0.getAttribute('aria-pressed')).toBe('true');
     expect(t0.getAttribute('aria-current')).toBe('true');
-    expect(t0.querySelector('.vsCursors')?.textContent).toBe('');
+    expect(t0.querySelector(`.${VS_CURSORS_CLASS}`)?.textContent).toBe('');
     const t1 = v.tiles[1] as HTMLElement;
     expect(t1.getAttribute('aria-pressed')).toBe('false');
     expect(t1.hasAttribute('aria-current')).toBe(false);
     expect(t1.classList.contains('vsCursor2')).toBe(false);
-    expect(t1.querySelector('.vsCursors')?.textContent).toBe('');
+    expect(t1.querySelector(`.${VS_CURSORS_CLASS}`)?.textContent).toBe('');
     v.teams[1].slots[0] = { hero: IDS[1] as string, mine: true };
     renderTiles(v, true);
-    expect(t1.querySelector('.vsFlags')?.textContent).toContain('P2 1');
-    expect(t0.querySelector('.vsFlags')?.textContent).toContain('P1 1');
+    expect(t1.querySelector(`.${VS_FLAGS_CLASS}`)?.textContent).toContain('P2 1');
+    expect(t0.querySelector(`.${VS_FLAGS_CLASS}`)?.textContent).toContain('P1 1');
     expect(t1.classList.contains('vsCursor2')).toBe(true);
-    expect(t1.querySelector('.vsCursors')?.textContent).toBe('');
+    expect(t1.querySelector(`.${VS_CURSORS_CLASS}`)?.textContent).toBe('');
   });
 
   it('tags filled rows with the hero element', () => {
@@ -74,5 +74,13 @@ describe('roster-render', () => {
     v.teams[0].slots[0] = null;
     tagRows(v);
     expect(btn.dataset['element']).toBeUndefined();
+  });
+});
+
+describe('roster-render assist chip', () => {
+  it('sets no assist text on stack rows under the real (off) flag', () => {
+    const v = view();
+    v.teams[0].slots[0] = { hero: IDS[0] as string, mine: true };
+    expect(stackRows(v, 0)[0]?.hero?.assist).toBeUndefined();
   });
 });

@@ -2,27 +2,30 @@
  * Client for the shared GPU job server on the PC (tools/gpu-queue/ctl.py). One CLI, `pnpm gpu:<verb>`:
  *   gpu:submit <queue.json> [--with <path>]... [--now] [--wait]   upload and queue (--now is admin only)
  *   gpu:status | gpu:ram-summary [--last N] | gpu:list [--all] | gpu:cancel <id> [--force] | gpu:log <id> [--follow] | gpu:wait <id>
+ *   gpu:remove <id> [--yes]       delete ONE final job of this owner; dry run unless --yes; refuses a job named by the nightly status, pc:gate, known-red, the red inbox or the last 14 days of the pc-run ledger (exit 78, also from the server)
  *   gpu:fetch <id> <dest-dir>      results (out/, meta.jsonl, progress.log)
  *   gpu:setup [--rotate]           upload ctl.py + gpu-queue.py, create tokens (the admin token is printed once, never stored)
  *   gpu:admin pause|resume|reorder <id> --before <id>     needs TTE_JOBS_ADMIN_TOKEN (coordinator session only)
  * Add --json for the raw reply. The PC alias comes from TTE_REMOTE or `git config tte.remote` (never printed: output is redacted).
  * Owner id: TTE_JOBS_OWNER, else `<worktree name>-<8 hex of sha256(toplevel)>`. User token: TTE_JOBS_TOKEN or
  * `<config dir>/token` (config dir: TTE_JOBS_CONFIG_DIR, default ~/.config/tte-jobs).
- * Exit codes: 0 ok, 1 job failed, 2 usage, 6 invalid queue, 77 not yours / admin needed, 93 lost, 94 PC unreachable, 97 not set up / disk low.
+ * Exit codes: 0 ok, 1 job failed, 2 usage (also a remove of a non-final or shared job), 78 job still referenced, 6 invalid queue, 77 not yours / admin needed, 93 lost, 94 PC unreachable, 97 not set up / disk low.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { redact, remoteAlias } from '../ci/redact';
 import { EXIT, type Remote } from '../ci/pc-remote';
-import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, finalExit, ID_RE, ownerId, parseReply, tokenLine, UsageError, userToken, type Ctx, type Env, type Raw, type Reply } from './client';
+import { loadRefSources, referencesOf } from './remove-refs';
+import { POLL_MS_FLOOR } from './client-pure';
+import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, finalExit, ID_RE, nextOffset, UNKNOWN_STATE_POLLS, unknownStateMessage, unknownStreak, ownerId, parseReply, tokenLine, UsageError, userToken, type Ctx, type Env, type Raw, type Reply } from './client';
 
 export { CtlError, ID_RE, ownerId, UsageError, userToken, type Ctx, type Env, type Reply };
 const HERE = dirname(new URL(import.meta.url).pathname);
 
-type Flags = { pos: string[]; json: boolean; now: boolean; wait: boolean; all: boolean; force: boolean; follow: boolean; rotate: boolean; with: string[]; before?: string; last?: string };
+type Flags = { pos: string[]; json: boolean; now: boolean; wait: boolean; all: boolean; force: boolean; yes: boolean; follow: boolean; rotate: boolean; with: string[]; before?: string; last?: string };
 export function parseArgs(argv: string[]): Flags {
-  const f: Flags = { pos: [], json: false, now: false, wait: false, all: false, force: false, follow: false, rotate: false, with: [] };
+  const f: Flags = { pos: [], json: false, now: false, wait: false, all: false, force: false, yes: false, follow: false, rotate: false, with: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === '--json') f.json = true;
@@ -30,6 +33,7 @@ export function parseArgs(argv: string[]): Flags {
     else if (a === '--wait') f.wait = true;
     else if (a === '--all') f.all = true;
     else if (a === '--force') f.force = true;
+    else if (a === '--yes') f.yes = true;
     else if (a === '--follow') f.follow = true;
     else if (a === '--rotate') f.rotate = true;
     else if (a === '--with' || a === '--before' || a === '--last') {
@@ -88,12 +92,18 @@ async function submit(c: Ctx, f: Flags): Promise<number> {
   return f.wait ? await wait(c, { ...f, pos: [id] }) : 0;
 }
 
+/** Milliseconds from an env string: digits only, else the default (NaN would spin the poll or never end the outage budget). */
+function digitsMs(raw: string | undefined, dflt: number): number {
+  return raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : dflt;
+}
+
 async function wait(c: Ctx, f: Flags): Promise<number> {
   const id = needId(f.pos[0]);
-  const poll = Number(c.env['TTE_JOBS_POLL_MS'] ?? 5000);
+  const poll = Math.max(POLL_MS_FLOOR, digitsMs(c.env['TTE_JOBS_POLL_MS'], 5000)); // below the floor would busy-loop ssh against the PC
   let offset = 0;
-  const budget = Number(c.env['TTE_JOBS_UNREACHABLE_MS'] ?? 15 * 60_000); // outage budget: covers a Mac wake and a PC reboot
+  const budget = digitsMs(c.env['TTE_JOBS_UNREACHABLE_MS'], 15 * 60_000); // outage budget: covers a Mac wake and a PC reboot
   let downSince = 0;
+  let unknown = 0;
   for (;;) {
     let r: Reply;
     try {
@@ -108,13 +118,15 @@ async function wait(c: Ctx, f: Flags): Promise<number> {
     }
     const text = String(r['text'] ?? '');
     if (text) c.out.write(redact(text));
-    offset = Number(r['offset'] ?? offset);
+    offset = nextOffset(r['offset'], offset);
     const state = String(r['state']);
     if (FINAL.has(state)) {
       const rc = r['rc'];
       c.err.write(`job ${id}: ${state}${typeof rc === 'number' ? ` (rc ${String(rc)})` : ''}\n`);
       return waitExit(state, rc);
     }
+    unknown = unknownStreak(state, unknown);
+    if (unknown >= UNKNOWN_STATE_POLLS) throw new CtlError(unknownStateMessage(id, state), EXIT.lost);
     await new Promise((res) => setTimeout(res, poll));
   }
 }
@@ -174,7 +186,7 @@ async function setup(c: Ctx, f: Flags): Promise<number> {
 
 export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.WritableStream, err: NodeJS.WritableStream): Promise<number> {
   const verb = argv[0];
-  if (!verb) throw new UsageError('usage: gpu:<submit|status|ram-summary|list|cancel|log|fetch|wait|setup|admin> ...');
+  if (!verb) throw new UsageError('usage: gpu:<submit|status|ram-summary|list|cancel|remove|log|fetch|wait|setup|admin> ...');
   const f = parseArgs(argv.slice(1));
   const alias = remoteAlias(env, cwd);
   if (!alias) throw new UsageError('no PC configured (git config tte.remote <ssh alias> or TTE_REMOTE)');
@@ -200,6 +212,15 @@ export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.Wri
       need(f, 1, 'gpu:cancel <id> [--force]');
       const r = await ask(c, ['cancel', '--owner', c.owner, ...(f.force ? ['--force'] : []), needId(f.pos[0])], { admin: f.force });
       print(c, f, r, `${String(r['id'])}: ${String(r['state'])}`);
+      return 0;
+    }
+    case 'remove': {
+      need(f, 1, 'gpu:remove <id> [--yes]');
+      const id = needId(f.pos[0]);
+      const refs = referencesOf(id, loadRefSources(c.cwd, c.env));
+      if (refs.length) throw new CtlError(`job ${id} is still referenced by: ${refs.join(', ')}; keeping it`, 78);
+      const r = await ask(c, ['remove', '--owner', c.owner, `--referenced=${refs.length ? id : ''}`, ...(f.yes ? ['--yes'] : []), id]);
+      print(c, f, r, r['removed'] ? `${id}: removed` : `${id}: dry run, would remove ${String(r['would_remove'])}; rerun with --yes to delete`);
       return 0;
     }
     case 'list': {

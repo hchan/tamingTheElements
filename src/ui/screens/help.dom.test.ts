@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { setBindings, DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
 import { FIRE_BLAST_FALLOFF, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
-import { HELP_INTRO, HELP_LINKS, helpScreen } from './help';
+import { HELP_CONTROLS_HEADING_ID, HELP_INTRO, HELP_LINKS, helpScreen } from './help';
 import { setTutorialDone } from '../../game/platform/tutorial-setting';
 import { expectTabWraps } from '../tab-wrap-kit';
 
@@ -78,6 +78,16 @@ describe('helpScreen (DOM)', () => {
     expect(root.querySelector('h1')?.textContent).toBe('Help');
     const items = [...root.querySelectorAll<HTMLElement>('li[data-route]')];
     expect(items.map((li) => li.dataset['route'])).toEqual(HELP_LINKS.map((l) => l.route));
+    // Literal list (was hard-coded in tests/e2e/responsive.spec.ts); a new or reordered chip fails here by name.
+    expect(items.map((li) => li.dataset['route'])).toEqual([
+      'keyBindings',
+      'guide',
+      'tutorial',
+      'training',
+      'wiki',
+      'storyMode',
+      'about',
+    ]);
     for (const l of HELP_LINKS) {
       const a = root.querySelector(`li[data-route="${l.route}"] a`);
       expect(a?.getAttribute('href')).toBe(`#${l.route}`);
@@ -85,8 +95,8 @@ describe('helpScreen (DOM)', () => {
     }
     expect(root.querySelector('a.menuLink')?.getAttribute('href')).toBe('#main');
     const sec = root.querySelector('section.helpControls');
-    expect(sec?.getAttribute('aria-labelledby')).toBe('helpControlsHeading');
-    expect(document.getElementById('helpControlsHeading')?.textContent).toBe('Controls');
+    expect(sec?.getAttribute('aria-labelledby')).toBe(HELP_CONTROLS_HEADING_ID);
+    expect(document.getElementById(HELP_CONTROLS_HEADING_ID)?.textContent).toBe('Controls');
   });
 
   it('puts a Back link to #main right after the title as well as at the foot (QA r30)', () => {
@@ -116,7 +126,7 @@ describe('helpScreen (DOM)', () => {
       'Ways to play',
       'Reading the arena',
     ]);
-    const target = document.getElementById('helpControlsHeading') as HTMLElement;
+    const target = document.getElementById(HELP_CONTROLS_HEADING_ID) as HTMLElement;
     let scrolled = 0;
     target.scrollIntoView = () => {
       scrolled++;
@@ -148,7 +158,7 @@ describe('helpScreen (DOM)', () => {
       const root = document.createElement('div');
       document.body.append(root);
       helpScreen().mount(root);
-      const target = document.getElementById('helpControlsHeading') as HTMLElement;
+      const target = document.getElementById(HELP_CONTROLS_HEADING_ID) as HTMLElement;
       target.scrollIntoView = ((o: ScrollIntoViewOptions) => { behaviours.push(o.behavior); });
       root.querySelectorAll<HTMLButtonElement>('nav.helpJump button')[1]?.click();
     };
@@ -181,6 +191,15 @@ describe('helpScreen (DOM)', () => {
     expect(rows).toContain('X / 9 Super');
     expect(rows).toContain('E / 7 Dash');
     expect(root.querySelector('.helpPicker')?.textContent).toMatch(/x button/);
+  });
+
+  it('announces a symbol alt key on the action bar as a word', () => {
+    setBindings({ ...DEFAULT_BINDINGS, charge: ['Semicolon', 'Digit5'] });
+    const root = document.createElement('div');
+    helpScreen().mount(root);
+    const row = [...root.querySelectorAll('.helpBar li')].find((li) => li.textContent.includes('Charge'));
+    expect(row?.textContent).toContain('(semicolon)');
+    expect(row?.querySelector('kbd')?.textContent).toBe(';');
   });
 
   it('every controls table has a caption, column headers with scope and row headers', () => {
@@ -224,7 +243,7 @@ describe('helpScreen (DOM)', () => {
     helpScreen().mount(root);
     const secs = [...root.querySelectorAll('section')];
     expect(secs.map((s) => s.querySelector('details')?.hasAttribute('open'))).toEqual([true, false, false, false, false, false]);
-    for (const id of ['helpLessonsHeading', 'helpModesHeading', 'helpArenaHeading', 'helpPickerHeading', 'helpControlsHeading', 'helpMovesHeading']) {
+    for (const id of ['helpLessonsHeading', 'helpModesHeading', 'helpArenaHeading', 'helpPickerHeading', HELP_CONTROLS_HEADING_ID, 'helpMovesHeading']) {
       const h = document.getElementById(id);
       expect(h?.tagName).toBe('H2');
       expect(h?.closest('section')?.getAttribute('aria-labelledby')).toBe(id);
@@ -292,7 +311,7 @@ describe('helpScreen (DOM)', () => {
     document.body.append(root);
     helpScreen().mount(root);
     const sky = [...root.querySelectorAll('.helpSteps li')].find((li) => /^Sky\./.test(li.textContent));
-    expect(sky).toBeDefined();
+    expect(sky?.textContent).toMatch(/^Sky\./);
     expect(sky?.textContent).toContain('SKY badge');
     expect(sky?.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
   });

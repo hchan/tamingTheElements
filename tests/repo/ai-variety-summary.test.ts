@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe as suite, expect, it } from 'vitest';
-import { describe, load, type Tournament } from '../../tools/sim/ai-variety-summary';
+import { classicVerdict, describe, load, type Tournament } from '../../tools/sim/ai-variety-summary';
 
 const fixture: Tournament = {
   matches: 10,
@@ -43,5 +43,45 @@ suite('ai-variety-summary', () => {
     expect(load(dir, 'wrapped')).toEqual(fixture);
     expect(load(dir, 'bad')).toBeUndefined();
     expect(load(dir, 'absent')).toBeUndefined();
+  });
+
+  suite('classicVerdict', () => {
+    const scratchDir = (): string => {
+      const scratch = resolve(import.meta.dirname, '../../.scratch');
+      mkdirSync(scratch, { recursive: true });
+      return mkdtempSync(join(scratch, 'ai-var-classic-'));
+    };
+    const withClassic = (meanTicks: number): string => {
+      const dir = scratchDir();
+      const t: Tournament = { ...fixture, pairs: [{ a: 'fire', b: 'water', endReasons: { ko: 3, timeout: 1, stalemate: 2 }, meanTicks, matches: 6 }] };
+      writeFileSync(join(dir, 'classic-s2.json'), JSON.stringify(t));
+      writeFileSync(join(dir, 'classic-s6.json'), JSON.stringify({ tournament: t }));
+      return dir;
+    };
+
+    it('is unknown, not identical, when both dirs have no classic files', () => {
+      const a = scratchDir();
+      const b = scratchDir();
+      expect(classicVerdict(a, b)).toMatch(/^n\/a \(classic-s2 missing in /);
+    });
+
+    it('is unknown when only one side has the files', () => {
+      const full = withClassic(500);
+      const empty = scratchDir();
+      expect(classicVerdict(full, empty)).toContain(`missing in ${empty}`);
+      expect(classicVerdict(empty, full)).toContain(`missing in ${empty}`);
+    });
+
+    it('is unknown when one of the four files is corrupt', () => {
+      const a = withClassic(500);
+      const b = withClassic(500);
+      writeFileSync(join(b, 'classic-s6.json'), '{nope');
+      expect(classicVerdict(a, b)).toBe(`n/a (classic-s6 missing in ${b})`);
+    });
+
+    it('compares when all four files loaded', () => {
+      expect(classicVerdict(withClassic(500), withClassic(500))).toBe('true');
+      expect(classicVerdict(withClassic(500), withClassic(501))).toBe('false');
+    });
   });
 });

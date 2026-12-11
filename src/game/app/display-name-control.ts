@@ -1,4 +1,5 @@
 // Small name field for a settings-style panel; the lobby mounts it. Saves on change when the name passes the check.
+import { el } from '@ui/dom';
 import { checkDisplayName, NAME_MAX, saveDisplayName, type NameStorage } from './display-name';
 
 export interface DisplayNameControl {
@@ -12,6 +13,11 @@ const MESSAGES = {
   rude: 'Please pick a friendlier name.',
 } as const;
 
+const SESSION_ONLY_MSG = 'Name kept for this visit only.';
+
+export const DISPLAY_NAME_ID = 'displayName';
+export const DISPLAY_NAME_MSG_CLASS = 'display-name-msg';
+
 // The first control in a document keeps the id `displayName`; later ones get `displayName-2`, ... so ids never clash.
 function freeId(base: string): string {
   let id = base;
@@ -20,19 +26,16 @@ function freeId(base: string): string {
 }
 
 export function createDisplayNameControl(storage: NameStorage | undefined, current: string, onSaved: (name: string) => void): DisplayNameControl {
-  const root = document.createElement('label');
-  root.className = 'display-name';
-  root.textContent = 'Your name ';
+  const root = el('label', 'display-name', 'Your name ');
   const input = document.createElement('input');
   input.type = 'text';
-  const id = freeId('displayName');
+  const id = freeId(DISPLAY_NAME_ID);
   root.htmlFor = id;
   input.id = id;
   input.setAttribute('aria-describedby', `${id}Msg`);
   input.maxLength = NAME_MAX;
   input.value = current;
-  const msg = document.createElement('span');
-  msg.className = 'display-name-msg';
+  const msg = el('span', DISPLAY_NAME_MSG_CLASS);
   msg.id = `${id}Msg`;
   msg.setAttribute('role', 'status');
   input.addEventListener('change', () => {
@@ -42,9 +45,9 @@ export function createDisplayNameControl(storage: NameStorage | undefined, curre
       input.setAttribute('aria-invalid', 'true');
       return;
     }
-    msg.textContent = '';
     input.removeAttribute('aria-invalid');
-    saveDisplayName(storage, c.name);
+    const r = saveDisplayName(storage, c.name);
+    msg.textContent = r.saved === false ? SESSION_ONLY_MSG : '';
     input.value = c.name;
     onSaved(c.name);
   });

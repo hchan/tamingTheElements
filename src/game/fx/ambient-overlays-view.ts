@@ -1,10 +1,10 @@
 import type Phaser from 'phaser';
-import { arcadePlayfield, type RenderView } from '@core/index';
+import { arcadePlayfield, TICK_MS, type RenderView } from '@core/index';
 import { LOGICAL_HEIGHT } from '../boot/viewport';
 import type { AmbientState } from './ambient-weather';
 import { Lightning, overlayLayers } from './ambient-overlays';
-import { emittersFrozen, WEATHER_TEXTURES, texturePixels, TEX_SIZE, type WeatherLayer, type WeatherTex } from './weather-particles';
-import { applyWindow, emitterConfig, softenHaze } from './weather-particles-view';
+import { emittersFrozen, type WeatherLayer } from './weather-particles';
+import { applyWindow, emitterConfig, ensureWeatherTextures, softenHaze, weatherTexKey } from './weather-particles-view';
 
 /**
  * Phaser side of the ambient sky overlays (weather-d2-overlays-view; pure rules in `ambient-overlays.ts`). The Arena mounts
@@ -17,8 +17,6 @@ import { applyWindow, emitterConfig, softenHaze } from './weather-particles-view
 const BACK_DEPTH = -0.6;
 const FRONT_DEPTH = 2.2;
 const FLASH_DEPTH = 2.3;
-const TICK_MS = 20;
-const texKey = (id: WeatherTex): string => `weather:${id}`;
 
 export interface AmbientOverlayState {
   state: AmbientState;
@@ -41,21 +39,6 @@ export function setAmbientOverlay(scene: Phaser.Scene, state: AmbientState): boo
 /** The overlay's last frame (test probe), or undefined before the view mounts. */
 export function ambientOverlayState(scene: Phaser.Scene): AmbientOverlayState | undefined {
   return handles.get(scene)?.state();
-}
-
-/** The weather art pass's textures (made once per game; shared with weather-particles-view). */
-function ensureTextures(scene: Phaser.Scene): void {
-  for (const id of WEATHER_TEXTURES) {
-    if (scene.textures.exists(texKey(id))) continue;
-    const [w, h] = TEX_SIZE[id];
-    const tex = scene.textures.createCanvas(texKey(id), w, h);
-    const ctx = tex?.getContext();
-    if (!tex || !ctx) continue;
-    const data = ctx.createImageData(w, h);
-    data.data.set(texturePixels(id));
-    ctx.putImageData(data, 0, 0);
-    tex.refresh();
-  }
 }
 
 export function mountAmbientOverlays(scene: Phaser.Scene, view: RenderView, seed: number, reduceMotion: () => boolean): void {
@@ -85,11 +68,11 @@ export function mountAmbientOverlays(scene: Phaser.Scene, view: RenderView, seed
     clear();
     const layers: readonly WeatherLayer[] = overlayLayers(state, reduced);
     if (layers.length === 0) return;
-    ensureTextures(scene);
+    ensureWeatherTextures(scene);
     win = camWindow();
     layersOf = layers;
     for (const l of layers) {
-      const e = scene.add.particles(0, 0, texKey(l.tex), emitterConfig(l, w, win.viewW)).setPosition(win.scrollX, 0).setDepth(l.depth === 'back' ? BACK_DEPTH : FRONT_DEPTH);
+      const e = scene.add.particles(0, 0, weatherTexKey(l.tex), emitterConfig(l, w, win.viewW)).setPosition(win.scrollX, 0).setDepth(l.depth === 'back' ? BACK_DEPTH : FRONT_DEPTH);
       if (l.depth === 'back') softenHaze(e, 1);
       e.start(l.advance);
       if (frozen) e.pause();

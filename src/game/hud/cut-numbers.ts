@@ -1,3 +1,4 @@
+import { CUT_KEY } from './banner-lanes';
 /**
  * qa-r119 #3: the big damage numbers drew over the super cut-in title and element word. While the cut-in band is up its rows
  * are published under `CUT_BAND_KEY`; a number whose box overlaps those rows fades to `CUT_NUMBER_ALPHA`. Pure, render-only.
@@ -30,6 +31,6 @@ export function cutNumberFadeOf(r: Registry, top: number, bottom: number): numbe
 
 /** Sets 'tte.cut' (band up) and publishes or clears the band rows in one call (keeps super-view.ts under its size cap). */
 export function setCutBand(r: { set(key: string, v: unknown): void }, band: CutBand | undefined): void {
-  r.set('tte.cut', band !== undefined);
+  r.set(CUT_KEY, band !== undefined);
   r.set(CUT_BAND_KEY, band);
 }

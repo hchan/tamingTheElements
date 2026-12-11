@@ -26,15 +26,38 @@ export function isStale(result: Pick<GateResult, 'sha'>, headSha: string): boole
   return result.sha !== headSha;
 }
 
-/** Runs `run` and writes the result on every exit path (return or throw; a throw records exit 1 and rethrows). */
-export async function withGateResult(cwd: string, gate: string, run: () => Promise<number>): Promise<number> {
+/** Pure: `step` plus the first file:line found in a failing step's output (tsc `f(1,2)`, vitest/stack `f:1:2`, eslint stylish path then `1:2 error`); just the step name when none. */
+export function redDetail(step: string, output: string): string {
+  const file = '([\\w./@-]+\\.(?:tsx?|mts|cts|[cm]?js|json|md))';
+  const direct = new RegExp(`${file}(?:\\((\\d+),\\d+\\)|:(\\d+)(?::\\d+)?)`).exec(output);
+  if (direct) return `${step} ${direct[1]}:${direct[2] ?? direct[3]}`;
+  let path: string | undefined;
+  for (const line of output.split('\n')) {
+    const p = new RegExp(`^\\s*${file}\\s*$`).exec(line);
+    if (p) path = p[1];
+    else if (path) {
+      const l = /^\s+(\d+):\d+\s+(?:error|warning)\b/.exec(line);
+      if (l) return `${step} ${path}:${l[1]}`;
+    }
+  }
+  return step;
+}
+
+/** Pure: detail for the first failing `--- step ---` block of a gate:fast report; undefined when the report has none. */
+export function redDetailFromReport(report: string): string | undefined {
+  const m = /^--- (.+) ---\n([\s\S]*?)(?=^--- .+ ---$|^ {2}(?:ok|FAIL) |(?![\s\S]))/m.exec(report);
+  return m ? redDetail(m[1] as string, m[2] as string) : undefined;
+}
+
+/** Runs `run` and writes the result on every exit path (return or throw; a throw records exit 1 and rethrows). `detail` is asked only on a non-zero exit. */
+export async function withGateResult(cwd: string, gate: string, run: () => Promise<number>, detail?: () => string | undefined): Promise<number> {
   const startedMs = Date.now();
   let code = 1;
   try {
     code = await run();
     return code;
   } finally {
-    writeGateResult(cwd, gate, code, startedMs);
+    writeGateResult(cwd, gate, code, startedMs, code !== 0 ? detail?.() : undefined);
   }
 }
 

@@ -10,4 +10,8 @@ describe('builder brief step 0 order', () => {
     expect(checkout).toBeGreaterThanOrEqual(0);
     expect(baseCheck).toBeGreaterThan(checkout);
   });
+  it('tells the builder to run git merge main first because its base may be stale', () => {
+    expect(step0).toContain('`git merge main` (your base may be stale');
+    expect(step0.indexOf('git merge main')).toBeLessThan(step0.indexOf('git rev-parse HEAD'));
+  });
 });

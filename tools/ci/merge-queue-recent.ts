@@ -13,8 +13,10 @@ export const RECENT_TIMEOUT_MS = 60_000;
 const REPO_TEST = /^tests\/repo\/.+\.test\.ts$/;
 
 export function recentMergeCount(env: Record<string, string | undefined>): number {
-  const n = Number(env['MQ_RECENT_MERGES']);
-  return Number.isInteger(n) && n > 0 ? n : DEFAULT_RECENT_MERGES;
+  const raw = env['MQ_RECENT_MERGES'];
+  if (raw === undefined || !/^\d{1,6}$/.test(raw)) return DEFAULT_RECENT_MERGES; // digits only: '0x10', '1e1', ' 5 ' are not counts
+  const n = Number(raw);
+  return n > 0 ? n : DEFAULT_RECENT_MERGES;
 }
 
 /** `perMerge` = each merge's added/changed files, newest merge first. Returns tests/repo test files, deduplicated, newest first, capped. */

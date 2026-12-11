@@ -10,6 +10,8 @@ import { createChatEmoteRow } from './chat-emote-row';
 import { createChatView, type ChatView } from './online-chat-view';
 import { chatKeyOpens, chatVisibleIn } from './online-chat-model';
 import type { QuickState } from './online-quick-model';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
+import { el } from '@ui/dom';
 
 const CHAT_TEXT = {
   unsupported: 'Chat is not available right now',
@@ -50,10 +52,7 @@ function paintLine(line: ChatLine, e: HTMLElement): void {
   if (body && body.textContent !== line.text) body.textContent = line.text;
   e.querySelector('.chat-fail')?.remove();
   if (line.failure !== undefined) {
-    const f = document.createElement('span');
-    f.className = 'chat-fail';
-    f.textContent = ` (${CHAT_TEXT.notSent})`;
-    e.append(f);
+    e.append(el('span', 'chat-fail', ` (${CHAT_TEXT.notSent})`));
   }
 }
 
@@ -92,11 +91,9 @@ function createLogRenderer(view: ChatView, channel: ChatChannel): { opened(): vo
 
 /** The button files via `report` (true when something was filed) and shows the outcome in the note. */
 function mountReportButton(view: ChatView, report: () => boolean): void {
-  const b = document.createElement('button');
+  const b = el('button', 'chat-mute', 'Report');
   b.id = 'chatReport';
-  b.className = 'chat-mute';
   b.type = 'button';
-  b.textContent = 'Report';
   b.setAttribute('aria-label', 'Report opponent chat');
   b.setAttribute('aria-describedby', 'chatNote');
   b.addEventListener('click', () => { view.setNote(report() ? CHAT_TEXT.reported : CHAT_TEXT.nothingToReport); });
@@ -109,7 +106,7 @@ export interface OnlineChatOpts {
 }
 
 const defaultStorage = (): (PrefsStorage & ChatReportStorage) | undefined => {
-  try { return globalThis.localStorage; } catch { return undefined; }
+  return safeLocalStorage();
 };
 
 function sendFromView(view: ChatView, channel: ChatChannel, state: () => QuickState, updateInput: () => void, text: string): boolean {

@@ -1,5 +1,6 @@
 import { abilitySlugAt, ARCADE_SNAG_SLOT, getCharacter, SNAG_ABILITY, type CharacterId } from '@core/index';
 import { lessonsFor } from '@ui/screens/ability-lessons';
+import { cap } from '../platform/text';
 import { ARCADE_RACES } from './arcade-pick';
 import type { TutorialEvent, TutorialProgress, TutorialScene, TutorialSceneKey, TutorialStep } from './tutorial-steps';
 
@@ -25,7 +26,7 @@ const lessonName = (hero: CharacterId, box: number): string =>
     ? 'Snag'
     : (getCharacter(hero).abilities[box] ?? '')
         .split('-')
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .map(cap)
         .join(' ');
 
 /** The scene of a hero's drill: the hero on its own element's stage against the fixed foe of the element it beats. */

@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, INITIAL_KEY_STATE, reduceKey, type KeyInput, type KeyState } from './key-map';
+import { keyInput as key } from './key-input-testkit';
 
-const key = (type: KeyInput['type'], code: string, over: Partial<KeyInput> = {}): KeyInput => ({
-  type, code, shiftKey: false, ctrlKey: false, repeat: false, ...over,
-});
 const press = (s: KeyState, code: string, over: Partial<KeyInput> = {}, cheats = false) =>
   reduceKey(s, key('down', code, over), DEFAULT_BINDINGS, cheats);
 

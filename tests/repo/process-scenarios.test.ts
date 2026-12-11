@@ -1,10 +1,10 @@
 /**
  * Process failure scenario matrix (idea process-failure-scenario-matrix): drives the real pure/decision modules of the
  * optimistic-CI process with fakes, no network, no git. One describe per scenario; each asserts the notify line, exit code
- * or next action. Scenarios the modules hide are `it.todo` and listed in ideas/brainstorm/process-scenario-gaps.md.
+ * or next action. Gaps found while writing it are recorded in ideas/done/process-scenario-gaps.md.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CtlError } from '../../tools/gpu-queue/client';
 import { readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
@@ -20,9 +20,9 @@ import { main as cpuSlotMain } from '../../tools/ci/cpu-slot';
 import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
 import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
 import { GATE_CPU_FALLBACK_NOT_FULL } from '../../tools/ci/mq-rc';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 const NOON = new Date(2026, 10, 27, 12, 0);
 const MID = new Date(2026, 10, 27, 12, 40); // mid-hour: a pending job from this clock hour is collected (an earlier hour is a slot rollover, see pc-gate-never-miss-two-hours.test.ts)

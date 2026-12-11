@@ -9,7 +9,7 @@ describe('showcase data', () => {
     const all: readonly { element: string; sprite: string }[] = CHARACTERS;
     for (const s of SHOWCASE_HEROES) {
       const c = all.find((x) => x.sprite === s.sprite);
-      expect(c, s.sprite).toBeDefined();
+      expect(c?.sprite, s.sprite).toBe(s.sprite);
       expect(s.element).toBe(c?.element);
     }
     expect(SHOWCASE_HEROES).toHaveLength(25);

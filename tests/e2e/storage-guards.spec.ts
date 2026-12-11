@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { fixture, goToHash, seedViaGameMaster } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 const CORRUPT_LIVE_RECORD = `new Promise((resolve, reject) => {
   const open = indexedDB.open('tte');
@@ -30,7 +31,7 @@ test('saving in one tab warns the other tab', async ({ context }) => {
   const b = await context.newPage();
   await seedViaGameMaster(a, fixture('v0-ch3'));
   await b.goto('/?seed=7');
-  await b.waitForFunction(`window.__TTE__ && window.__TTE__.ready`);
+  await waitFor(b, 'app ready in second tab b (/?seed=7)', `window.__TTE__ && window.__TTE__.ready`);
   // Tab A saves again through the store (game master writes via the SaveStore).
   await seedViaGameMaster(a, fixture('v0-ch2'));
   await expect(b.locator('#storeNotice')).toContainText('another tab');

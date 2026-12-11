@@ -27,6 +27,19 @@ describe('coord-state corrupt status files read as UNREADABLE', () => {
     expect(out).toContain('UNREADABLE');
     expect(out).toContain('slo-status.json');
   });
+  it.each(['[]', '{}', '{"at":"t"}', '{"findings":null}', '{"findings":{}}', '{"findings":[{"stage":"gate"}]}', '{"findings":[null]}'])('slo-status.json with wrong shape %s is UNREADABLE', (body) => {
+    const c = tmp();
+    writeFileSync(join(c, 'tte-gate', 'slo-status.json'), body);
+    const out = sloText(c);
+    expect(out).toContain('UNREADABLE');
+    expect(out).toContain('slo-status.json');
+    expect(out).not.toContain('(ok');
+  });
+  it('slo-status.json: valid empty findings still reads ok', () => {
+    const c = tmp();
+    writeFileSync(join(c, 'tte-gate', 'slo-status.json'), '{"at":"t","findings":[]}');
+    expect(sloText(c)).toBe('(ok, checked t)');
+  });
   it.each(['nightly-push-status.json', 'nightly-fix-status.json'])('%s: corrupt is UNREADABLE, missing is not', (f) => {
     const c = tmp();
     goodNight(c);

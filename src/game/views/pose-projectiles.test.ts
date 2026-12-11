@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RenderProjectile } from '@core/index';
-import { PoseProjectiles } from './pose-projectiles';
+import { PoseProjectiles, SPAWN_ALPHA_FLOOR, SPAWN_FROM } from './pose-projectiles';
 import { PoseClock, SLOTS } from './pose-layer-types';
 import type { GhostPool } from './pose-ghosts';
 import type { PoseVfx } from './pose-vfx';
@@ -65,9 +65,9 @@ describe('PoseProjectiles', () => {
     const v = view(3);
     clk.animMs = 0;
     pp.update(proj(3));
-    expect(v.image.scaleX).toBeCloseTo(0.6);
-    expect(v.glow.scaleY).toBeCloseTo(0.6);
-    expect(v.image.alpha).toBeCloseTo(0.55);
+    expect(v.image.scaleX).toBeCloseTo(SPAWN_FROM);
+    expect(v.glow.scaleY).toBeCloseTo(SPAWN_FROM);
+    expect(v.image.alpha).toBeCloseTo(SPAWN_ALPHA_FLOOR);
   });
 
   it('after the 60 ms spawn window the scale and alpha are untouched', () => {
@@ -157,7 +157,7 @@ describe('PoseProjectiles', () => {
     clk.animMs = 500;
     clk.frameNo++;
     pp.update(proj(1 + SLOTS));
-    expect(v2.image.scaleX).toBeCloseTo(0.6);
+    expect(v2.image.scaleX).toBeCloseTo(SPAWN_FROM);
   });
 
   describe('tornado column envelope', () => {

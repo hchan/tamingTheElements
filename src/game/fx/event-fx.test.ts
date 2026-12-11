@@ -306,3 +306,18 @@ describe('EventFx tte:sim-event bridge (how-to-play lesson)', () => {
     expect(bridged([dmg(1, 1)])).toEqual([]);
   });
 });
+
+describe('EventFx apocalypse (kind 88)', () => {
+  const ev = (tick: number): SimEvent => ({ tick, sourceId: 1, kind: SimEventKind.apocalypse, seq: 0, caster: 1, hits: 1 });
+  it('shakes heavily and washes the screen once; reduced motion does neither', () => {
+    const r = recorder();
+    let washes = 0;
+    const sink = { ...r.sink, koWash: (): void => { washes++; } };
+    arcadeFx(sink).consume([ev(5), ev(5)]);
+    expect(r.log).toEqual(['shake500@0.014']);
+    expect(washes).toBe(1);
+    const q = recorder();
+    arcadeFx(q.sink, true).consume([ev(6)]);
+    expect(q.log).toEqual([]);
+  });
+});

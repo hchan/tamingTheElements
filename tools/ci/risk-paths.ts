@@ -13,12 +13,12 @@ const RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/^tools\/ci\//, 'CI tooling (tools/ci)'],
   [/^\.github\//, 'CI workflow'],
   [/^\.claude\//, 'agent config (.claude)'],
-  [/^package\.json$/, 'package.json'],
+  [/(^|\/)package\.json$/, 'package.json'],
   [/^pnpm-lock\.yaml$/, 'lockfile'],
   [/^pnpm-workspace\.yaml$/, 'workspace config'],
   [/^(vite|vitest|playwright|eslint)[^/]*\.(config\.)?[cm]?[jt]s$/, 'tool config'],
   [/^playwright[^/]*\.ts$/, 'tool config'],
-  [/^tsconfig[^/]*\.json$/, 'tsconfig'],
+  [/(^|\/)tsconfig[^/]*\.json$/, 'tsconfig'],
   [/^\.dependency-cruiser/, 'depcruise config'],
 ];
 

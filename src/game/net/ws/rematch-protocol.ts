@@ -2,8 +2,8 @@
  * Online rematch frames 0x28-0x29 (docs/ONLINE-PROTOCOL.md 4c), pure encode/decode. Capability-gated: WELCOME caps bit 2.
  * With the cap clear the relay closes 4001 on 0x28, so a client must never send it then.
  */
-export const REMATCH_OFFER_TYPE = 0x28;
-export const REMATCH_NOTICE_TYPE = 0x29;
+const REMATCH_OFFER_TYPE = 0x28;
+const REMATCH_NOTICE_TYPE = 0x29;
 /** WELCOME caps bit 2 (value 4): the relay offers rematch. Bit 0 is chat, bit 1 the lobby. */
 export const REMATCH_CAP_BIT = 4;
 /** ERROR code: not paired with an ended match any more. Untagged (detail 0), the link stays up. */

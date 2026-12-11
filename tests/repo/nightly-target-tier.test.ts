@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { chooseTarget } from '../../tools/ci/nightly-target';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 
 describe('chooseTarget already-tested skip compares the tier', () => {
   it('an important run on X does not block a rest or full submit on X', () => {

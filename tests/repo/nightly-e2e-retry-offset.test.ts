@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { submitRetry, type Deps } from '../../tools/ci/nightly-e2e';
@@ -43,5 +43,20 @@ describe('nightly submit-retry uses the OS clock offset', () => {
   it('still retries at Node 01:30 with no offset', () => {
     submitRetry(deps(() => 0));
     expect(out).toContain('precheck retry at bbbbbbb');
+  });
+});
+
+describe('nightly submit-retry with a corrupt retry-state file', () => {
+  const stateFile = (): string => join(dir, 'gate', 'nightly-precheck-retry.json');
+  const count = (): number => (JSON.parse(readFileSync(stateFile(), 'utf8')) as { count: number }).count;
+  it('counts the unreadable file as one retry used, not zero', () => {
+    writeFileSync(stateFile(), '{"failedSha":"aaa","count":1,"last');
+    submitRetry(deps(() => 0));
+    expect(out).toContain('precheck retry at bbbbbbb');
+    expect(count()).toBe(2);
+  });
+  it('a missing file still starts the count at one', () => {
+    submitRetry(deps(() => 0));
+    expect(count()).toBe(1);
   });
 });

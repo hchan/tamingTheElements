@@ -1,4 +1,5 @@
 import type { Element } from '@core/index';
+import { clamp01 } from '../views/pose-math';
 
 /**
  * Element hit marks (QA r47/r48/r49: the contact mark was one white asterisk for every element). Pure palette and geometry, no
@@ -56,7 +57,7 @@ export function gravityDrop(gravity: number, t: number): number {
 
 /** `high`: high-contrast boosts body alpha and doubles the dark rim so marks stand out. Never above 1. */
 export function markAlpha(alpha: number, highContrast: boolean): number {
-  return Math.min(1, Math.max(0, highContrast ? alpha * 1.35 : alpha));
+  return clamp01(highContrast ? alpha * 1.35 : alpha);
 }
 export const markRimWidth = (base: number, highContrast: boolean): number => (highContrast ? base * 2 : base);
 

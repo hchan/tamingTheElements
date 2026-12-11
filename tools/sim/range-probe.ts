@@ -19,6 +19,7 @@ import { createMatch } from '../../src/core/sim/match';
 import { CHARGE_DEF, SUPER_DEF, TRAP_BOMB_DEF, TRAP_SPIKE_DEF } from '../../src/core/sim/systems/arcade/hit';
 import { ABILITY_DEFS } from '../../src/core/sim/systems/projectile';
 import { step } from '../../src/core/sim/step';
+import { parseIntFlag } from './cli-flags';
 import { ARCADE_MAX_TICKS, FULL_RACES, makeTeamAgent, xpForLevel } from './run-match';
 
 /** Every non-void hero (24); the probe covers the whole roster, not only the legacy 12. */
@@ -122,14 +123,6 @@ export function kitTable(): string[] {
     });
   }
   return lines;
-}
-
-/** Strict integer flag: digits only, within [min, max]. Throws a message naming the flag. */
-export function parseIntFlag(flag: string, raw: string | undefined, def: number, min: number, max: number): number {
-  if (raw === undefined) return def;
-  const n = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
-  if (!Number.isSafeInteger(n) || n < min || n > max) throw new Error(`--${flag}: expected an integer in ${String(min)}..${String(max)}, got "${raw}"`);
-  return n;
 }
 
 function main(): void {

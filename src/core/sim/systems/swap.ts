@@ -3,6 +3,8 @@ import { boxOfDef } from '../../data/size';
 import { Cmd, hasCmd, type Command } from '../commands';
 import { SimEventKind, type EventSink } from '../events';
 import {
+  ARCADE_E,
+  ArcadeE,
   EntityFlag,
   EntityKind,
   MAX_ENTITIES,
@@ -16,8 +18,11 @@ import { P1_START_X, P2_START_X, START_Y } from '../match';
 import { inFight, isArcade, now } from '../clock';
 import { flagBit } from '../../flags';
 import { TAG_COOLDOWN_TICKS } from '../../data/arcade';
+import { COUNTER_SWAP_COST, COUNTER_SWAP_ENABLED, counterSwapAllowed } from '../../data/arcade-counter-swap';
+import { ccHeld } from './arcade/cc-state';
+import { meterOf, spendMeter } from './arcade/meter';
 import { startRestTimer } from './rest';
-import { isFree, isStunned } from './arcade/stun';
+import { inSuper, inWeatherRecovery, isFree, isStunned } from './arcade/stun';
 import { tagEntrance } from './arcade/tag';
 
 /** Legacy `Game.swapCooldown` 5000 ms at 50 Hz. */
@@ -114,6 +119,28 @@ function activeOf(world: SimWorld, team: number): number {
   return -1;
 }
 
+/** True while `id` is block-stunned and nothing else makes it busy (`isFree` without the block term). Arcade only. */
+function onlyBlockStunned(world: SimWorld, id: number): boolean {
+  const s = world.state;
+  const e = id * ARCADE_E;
+  const g = now(s);
+  const dash = s.arcade[e + ArcadeE.dashUntil] ?? 0;
+  if (!isArcade(s) || (s.arcade[e + ArcadeE.blockUntil] ?? 0) <= g) return false;
+  return !ccHeld(s, id) && !inSuper(s, id) && !inWeatherRecovery(s, id) && !(dash > 0 && g < dash) &&
+    (s.arcade[e + ArcadeE.chargeUntil] ?? 0) <= g && (s.arcade[e + ArcadeE.supportCastUntil] ?? 0) <= g;
+}
+
+/** Counter-swap (data/arcade-counter-swap.ts): block-stunned, the meter, a living bench hero in `slot` and the tag cooldown ready. */
+function counterSwapOk(world: SimWorld, team: number, cur: number, slot: number): boolean {
+  const s = world.state;
+  return counterSwapAllowed({
+    blockStunned: onlyBlockStunned(world, cur),
+    meter: meterOf(s, team),
+    hasLivingBench: (slot >= 0 ? tagTargets(world, team, cur)[slot] : tagTargets(world, team, cur)[0]) !== undefined,
+    tagCooldownReady: now(s) >= (s.teams[team * TEAM_STRIDE + TeamField.swapCooldownUntil] ?? 0),
+  });
+}
+
 /**
  * Why a swap is refused, as bits (0 = allowed): several can hold at once, so the HUD picks its word by its own priority
  * while the sim only asks for non-zero. `swapAllowed` is the one place the rules live.
@@ -143,7 +170,7 @@ export const SwapBlock = {
  * started by the same or a buffered press refuses a press that read 0, and a dash cancelled into an attack frees a press
  * that read busy.
  */
-export function swapAllowed(world: SimWorld, team: number, slot = -1): number {
+export function swapAllowed(world: SimWorld, team: number, slot = -1, counterSwap = COUNTER_SWAP_ENABLED): number {
   const s = world.state;
   let bits = 0;
   const fighting = inFight(s);
@@ -153,7 +180,7 @@ export function swapAllowed(world: SimWorld, team: number, slot = -1): number {
   if (cur < 0) return bits | SwapBlock.noActive;
   if (((s.flags[cur] ?? 0) & EntityFlag.frozen) !== 0) bits |= SwapBlock.frozen;
   if (isStunned(s, cur)) bits |= SwapBlock.stun;
-  else if (fighting && !isFree(s, cur)) bits |= SwapBlock.busy;
+  else if (fighting && !isFree(s, cur) && !(counterSwap && counterSwapOk(world, team, cur, slot))) bits |= SwapBlock.busy;
   if (slot >= 0) {
     const target = isArcade(s) ? tagTargets(world, team, cur)[slot] : teamMembers(world, team).filter((m) => m !== cur)[slot];
     if (target === undefined || !isLiving(world, target)) bits |= SwapBlock.noTarget;
@@ -166,6 +193,7 @@ export function swapSystem(
   world: SimWorld,
   cmds: readonly [Command, Command],
   sink: EventSink,
+  counterSwap = COUNTER_SWAP_ENABLED,
 ): void {
   const s = world.state;
   for (let team = 0; team < TEAM_COUNT; team++) {
@@ -175,10 +203,26 @@ export function swapSystem(
     if (slot < 0) continue;
     // Refused: outside the fight phase, on cooldown, no living active hero, frozen (legacy PlayerCharacter ignores every key
     // while `isFrozen`), not free (`isFree`), or no living partner in the slot. A dead target is a no-op (see `tagTargets`).
-    if (swapAllowed(world, team, slot) !== 0) continue;
+    if (swapAllowed(world, team, slot, counterSwap) !== 0) continue;
     const from = activeOf(world, team);
+    // A tag out of block-stun is a counter-swap: it costs meter and ends the block (the partner's entrance stays a hit).
+    const counter = counterSwap && !isFree(s, from);
     const target = isArcade(s) ? tagTargets(world, team, from)[slot] : teamMembers(world, team).filter((m) => m !== from)[slot];
     if (target === undefined) continue;
+    if (counter) {
+      spendMeter(s, sink, from, team, COUNTER_SWAP_COST);
+      s.arcade[from * ARCADE_E + ArcadeE.blockUntil] = 0;
+    }
     performSwap(world, sink, team, from, target);
   }
+}
+
+/**
+ * The living bench partner a support ability would target: the first entry of `tagTargets` for the team's active hero
+ * (the same hero Tag 1 brings in), or -1 when there is no active hero or no living bench hero (always -1 in 1v1).
+ */
+export function partnerId(world: SimWorld, team: number): number {
+  const cur = activeOf(world, team);
+  if (cur < 0) return -1;
+  return tagTargets(world, team, cur)[0] ?? -1;
 }

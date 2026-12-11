@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** Every docs/*.md must be reachable: mentioned by file name from README.md, REPO-MAP, CHANGELOG.md or another docs/*.md. */
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const docsDir = resolve(root, 'docs');
 const docs = readdirSync(docsDir).filter((f) => f.endsWith('.md'));
 const read = (p: string): string => readFileSync(p, 'utf8');

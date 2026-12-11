@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { waitFor, waitForArena } from './support/wait';
 
 // Arcade terrain view (WP-arcade-terrain-view, FUN-DESIGN 2.15 and section 3): an Arcade match draws the stage patches
 // (one word label each); Sunshine turns the stage to fire (the 30-tick telegraph, then the new layout); a fire hero
@@ -94,10 +94,10 @@ test('Arcade Versus: patches drawn, Sunshine turns the stage to fire, the buff b
   expect(await page.evaluate<{ visible: boolean } | undefined>(`window.__TTE__.arena.aim()`)).toMatchObject({ visible: false });
 
   await page.keyboard.press('Shift+P');
-  await page.waitForFunction(`window.__TTE__.arena.paused === false`);
+  await waitFor(page, 'the arena to unpause after Shift+P', `window.__TTE__.arena.paused === false`);
   await page.keyboard.press('Shift+P');
   await page.getByRole('link', { name: 'Quit to menu' }).click();
-  await page.waitForFunction(`window.location.hash === '#main'`);
+  await waitFor(page, 'the hash to return to #main after Quit to menu', `window.location.hash === '#main'`);
   await page.evaluate(`window.__TTE__.settled()`);
   await expect(page.locator('#game canvas')).toHaveCount(0);
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(0);

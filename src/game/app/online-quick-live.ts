@@ -1,7 +1,7 @@
 import type { OnlineClient, OnlineEvent } from '../net/ws/online-client';
 import type { QuickDeps } from './online-quick-deps';
 import { heroElementByte, showListButton, startQuickLobby, type QuickLobby } from './online-lobby-link';
-import type { QuickView } from './online-quick-view';
+import { QUICK_BACK_ID, type QuickView } from './online-quick-view';
 import type { LobbyChatDock } from './lobby-chat-dock';
 
 export interface LiveOptions {
@@ -37,6 +37,6 @@ export function openQuickLive(o: LiveOptions): QuickLobby {
       onFail: () => { /* no list; Find an opponent still works */ },
     });
   }
-  view.root.querySelector('#quickBack')?.before(live.holder);
+  view.root.querySelector(`#${QUICK_BACK_ID}`)?.before(live.holder);
   return live;
 }

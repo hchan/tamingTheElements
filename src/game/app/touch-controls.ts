@@ -3,6 +3,11 @@ import { ALL_ABILITIES, CHARACTERS, GUARD_MAX, METER_BAR, RUN_AWAY_NAME, RUN_TOW
 import { touchHaptic } from '../platform/a11y/touch-layout';
 import { actionKeyLabel, getBindings } from '../platform/input/bindings';
 import { cleanseClockOf } from '../hud/cleanse-clock';
+import { fillPercent } from '../hud/meter-math';
+import { ceilSecs } from '../hud/stun-secs';
+
+/** Cooldown text: whole seconds left, rounded up. */
+const cdText = (left: number): string => `${String(ceilSecs(left))}s`;
 
 /** Shared on-screen touch controls of the Arcade battle (Arcade Versus and the World Tour fight); DOM only, no Phaser. */
 
@@ -22,7 +27,7 @@ const TOUCH_KEY = {
  * 8 Guard, 9 Super, 0 Trap. The numbers are fixed, so hiding Charge for a team without a melee hero never renumbers the others.
  * Element wears the number-row key after 0 (Minus, shown as -) while it is bound, else its first key.
  */
-export const TOUCH_DIGIT = { Super: 9, Guard: 8, Dash: 7, Weather: 6, Charge: 5, Tag: 3, Tag2: 4, Trap: 0 } as const;
+const TOUCH_DIGIT = { Super: 9, Guard: 8, Dash: 7, Weather: 6, Charge: 5, Tag: 3, Tag2: 4, Trap: 0 } as const;
 
 /** The key shown on a button: the one name the action bar's box wears (`actionKeyLabel`), so a layout preset reads the same on the bar and here. */
 export function touchKeyLabel(label: TouchLabel): string {
@@ -56,14 +61,14 @@ export function touchStatus(label: TouchLabel, view: RenderView): string {
     const bar = view.actionBar(0);
     if (!bar) return '';
     const left = Math.max(0, bar.swapReadyTick - bar.tick);
-    return left === 0 ? 'ready' : `${String(Math.ceil(left / 50))}s`;
+    return left === 0 ? 'ready' : cdText(left);
   }
   if (label === 'Dash' || label === 'Guard' || label === 'Charge') {
     const id = ar?.active(0) ?? -1;
     if (ar === undefined || id < 0) return '';
     if (label === 'Guard') return ar.guarding(id) ? 'guarding' : fill(ar.guard(id), GUARD_MAX);
     const left = label === 'Dash' ? ar.dashIn(id) : ar.chargeIn(id);
-    return left < 0 ? '' : left === 0 ? 'ready' : `${String(Math.ceil(left / 50))}s`;
+    return left < 0 ? '' : left === 0 ? 'ready' : cdText(left);
   }
   if (label === 'Element') {
     // 'on' while the buff runs, then seconds left or 'ready' (short: the square never overflows); '' for a hero with none.
@@ -71,14 +76,14 @@ export function touchStatus(label: TouchLabel, view: RenderView): string {
     const e = bar?.elemental;
     if (!bar || !e) return '';
     const left = Math.max(0, e.readyTick - bar.tick);
-    return bar.tick < e.activeUntil ? 'on' : left > 0 ? `${String(Math.ceil(left / 50))}s` : 'ready';
+    return bar.tick < e.activeUntil ? 'on' : left > 0 ? cdText(left) : 'ready';
   }
   if (label === 'Cleanse') {
     const bar = view.actionBar(0);
     const id = ar?.active(0) ?? -1;
     if (!bar || id < 0) return '';
     const left = cleanseClockOf(view).leftIn(id, bar.tick);
-    return left > 0 ? `${String(Math.ceil(left / 50))}s` : 'ready';
+    return left > 0 ? cdText(left) : 'ready';
   }
   if (label === 'Run') {
     // 'on' while the run lasts, then seconds left or 'ready' (short: the square never overflows).
@@ -86,17 +91,17 @@ export function touchStatus(label: TouchLabel, view: RenderView): string {
     const r = bar?.run;
     if (!bar || !r) return '';
     const left = Math.max(0, r.readyTick - bar.tick);
-    return bar.tick < r.activeUntil ? 'on' : left > 0 ? `${String(Math.ceil(left / 50))}s` : 'ready';
+    return bar.tick < r.activeUntil ? 'on' : left > 0 ? cdText(left) : 'ready';
   }
   // Trap
   const t = view.actionBar(0)?.trap;
   if (!t) return '';
   const left = Math.max(0, t.readyTick - (view.actionBar(0)?.tick ?? 0));
-  return left > 0 ? `${String(Math.ceil(left / 50))}s` : t.count >= t.max ? 'full' : 'ready';
+  return left > 0 ? cdText(left) : t.count >= t.max ? 'full' : 'ready';
 }
 
 function fill(v: number, full: number): string {
-  return v >= full ? 'ready' : `${String(Math.floor((Math.min(v, full) * 100) / full))}%`;
+  return v >= full ? 'ready' : `${String(fillPercent(v, full))}%`;
 }
 
 /** Writes a button's text, one left-aligned line each: the key (the icon is CSS, before it), the name, then the state when there is one. */
@@ -146,7 +151,7 @@ export function releaseTouch(b: HTMLButtonElement): void {
 }
 
 /** Shortest time a keyboard activation holds the action (about five sim ticks), so a quick tap is never a one-frame press. */
-const MIN_KEY_HOLD_MS = 100;
+export const MIN_KEY_HOLD_MS = 100;
 
 /**
  * Button over the arena for touch: it holds the first key bound to its action (the arena's keyboard agent
@@ -166,7 +171,7 @@ export function touchButton(label: TouchLabel): HTMLButtonElement {
 }
 
 /** Wires `b` to hold the first key bound to `action` while a finger or Enter/Space holds it (shared by the overlays and the strike buttons). */
-export function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLabel>[1]): void {
+function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLabel>[1]): void {
   let code: string | undefined;
   // Pointer and keyboard hold the action separately: the key goes up only when neither is still holding it.
   let byPointer = false;

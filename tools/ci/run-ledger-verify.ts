@@ -7,6 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { flagValue, intFlagValue } from './flag-arg';
 import { localStamp, osOffsetMin } from './pc-greens';
 import { foldRuns, nightlyHistory, readRuns, type FoldedRun } from './run-ledger';
 import { readJsonl, tornLine, verifyFiles } from './run-ledger-verify-files';
@@ -66,18 +67,19 @@ export function tail(dir: string, opts: { n?: number; kind?: string; machine?: s
     [local(r.endedAt ?? r.startedAt, opts.offsetMin ?? 0), r.kind.padEnd(8), (r.lane ?? '-').padEnd(12), r.machine, sha7(r.sha), (r.verdict ?? 'pending').padEnd(9), clip(r.reason ?? '', 60)].join('  '));
 }
 
-function arg(argv: readonly string[], name: string): string | undefined {
-  const i = argv.indexOf(name);
-  return i >= 0 ? argv[i + 1] : undefined;
-}
-
 /** CLI body; returns the exit code. */
 export function main(cmd: string, argv: readonly string[], dir: string, print: (s: string) => void = console.log): number {
   if (cmd === 'tail') {
-    for (const l of tail(dir, { n: Number(arg(argv, '--n') ?? 20), kind: arg(argv, '--kind'), machine: arg(argv, '--machine'), offsetMin: osOffsetMin(new Date()) })) print(l);
+    const hasN = argv.includes('--n') || argv.some((a) => a.startsWith('--n='));
+    const n = hasN ? intFlagValue(argv, '--n') : 20;
+    if (!Number.isSafeInteger(n) || n < 1) {
+      console.error('usage: runs:tail [--n <integer >= 1>] [--kind K] [--machine M] [--dir D]');
+      return 2;
+    }
+    for (const l of tail(dir, { n, kind: flagValue(argv, '--kind'), machine: flagValue(argv, '--machine'), offsetMin: osOffsetMin(new Date()) })) print(l);
     return 0;
   }
-  const r = verify(dir, arg(argv, '--since'));
+  const r = verify(dir, flagValue(argv, '--since'));
   if (argv.includes('--json')) print(JSON.stringify(r));
   else if (r.status === 'empty') print('runs:verify: run ledger missing or empty');
   else {
@@ -91,5 +93,5 @@ export function main(cmd: string, argv: readonly string[], dir: string, print: (
 if (process.argv[1]?.endsWith('run-ledger-verify.ts')) {
   const argv = process.argv.slice(3);
   const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
-  process.exit(main(process.argv[2] === 'tail' ? 'tail' : 'verify', argv, arg(argv, '--dir') ?? join(common, 'tte-gate')));
+  process.exit(main(process.argv[2] === 'tail' ? 'tail' : 'verify', argv, flagValue(argv, '--dir') ?? join(common, 'tte-gate')));
 }

@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { lookup, record, type Ctx } from '../../tools/ci/gate-cache';
 import { stampDir, treeKey } from '../../tools/ci/gate-git';
-import { INFLIGHT_POLL_MS, dedupeLoop, isFastCmd, pollMsFromEnv, type DedupeDeps } from '../../tools/ci/gate-fast-dedupe';
+import { cacheKey, makeCtx } from '../../tools/ci/gate-cache';
+import { INFLIGHT_POLL_MS, dedupeFast, dedupeLoop, isFastCmd, pollMsFromEnv, type DedupeDeps } from '../../tools/ci/gate-fast-dedupe';
 
 describe('gate:fast dedupe before the cpu-slot', () => {
   let dir = '';
@@ -92,5 +93,19 @@ describe('gate:fast dedupe before the cpu-slot', () => {
     for (const bad of ['', 'abc', '-5', '0', '1.5', ' 7', '1e3']) expect(pollMsFromEnv(bad)).toBe(INFLIGHT_POLL_MS);
     expect(pollMsFromEnv(undefined)).toBe(INFLIGHT_POLL_MS);
     expect(pollMsFromEnv('250')).toBe(250);
+  });
+
+  it('dedupeFast logs the lease reclaim of a dead in-flight holder', async () => {
+    const ctx = makeCtx(process.cwd(), 'HEAD~1');
+    if (!ctx) return;
+    const name = `fast-run-${cacheKey(ctx.tree, ctx.baseTree, 'fast', ctx.fp)}`;
+    const root = mkdtempSync(join(resolve('.scratch'), 'dedupe-lease-'));
+    const dead = 2 ** 22 + 54321;
+    writeFileSync(join(root, `${name}.lease`), JSON.stringify({ name, pid: dead, token: 'tok', heartbeatAt: Date.now(), deadlineAt: Date.now() + 60_000, heartbeatMs: 60_000 }));
+    const lines: string[] = [];
+    const r = await dedupeFast(['tsx', 'tools/ci/gate-fast.ts'], root, { TTE_GATE_CACHE: '1' }, (m) => lines.push(m));
+    if (r?.kind === 'run') r.release();
+    rmSync(root, { recursive: true, force: true });
+    expect(lines.join('\n')).toContain(`holder pid ${String(dead)} is dead`);
   });
 });

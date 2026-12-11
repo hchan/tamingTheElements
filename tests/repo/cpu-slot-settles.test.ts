@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
 
@@ -9,7 +9,7 @@ import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
  * Node exits 13 when the main promise is only waiting on an unref'd handle or a never-evaluated module; every path here must
  * exit with the child's code or the documented fallback/cancel code, never 13. Locks live under the worktree .scratch/.
  */
-const ROOT = resolve(__dirname, '../..');
+import { repoRoot as ROOT } from './helpers/repo-root';
 const SCRATCH = join(ROOT, '.scratch', 'cpu-slot-settles');
 mkdirSync(SCRATCH, { recursive: true });
 const base = mkdtempSync(join(SCRATCH, 'run-'));
@@ -70,21 +70,22 @@ describe('cpu-slot wrapper always settles (never exit 13)', () => {
   it('SIGTERM while queued: exits 143 with the still-queued line', async () => {
     const root = freshRoot();
     expect(acquireLock({ root, maxAgeMs: 3600_000 }, 'cpu-slot-1', makeOwner('held by test', Date.now()))).toBe(true);
-    const child = spawn(TSX, wrapperArgs(['node', '-e', 'process.exit(0)']), {
+    // Run the wrapper under node directly (not the tsx launcher, which puts a parent process in front of it), so SIGTERM reaches the wrapper itself.
+    const child = spawn(process.execPath, ['--import', 'tsx', ...wrapperArgs(['node', '-e', 'process.exit(0)'])], {
       cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'],
       env: env(root, { TTE_CPU_SLOTS: '1', TTE_CPU_SLOT_POLL_MS: '50', TTE_CPU_SLOT_TIMEOUT_MS: '600000' }),
     });
     let err = '';
     child.stderr.on('data', (d: Buffer) => { err += d.toString(); });
-    const done = new Promise<number | null>((res) => { child.on('close', (code) => { res(code); }); });
+    const done = new Promise<string>((res) => { child.on('close', (code, sig) => { res(`code=${String(code)} signal=${String(sig)}`); }); });
     try {
       // Wait until the wrapper is demonstrably queued (its wait ticket exists), then terminate it.
       const deadline = Date.now() + 40_000;
       while (!/waiting, queue position/.test(err) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
       expect(err).toContain('waiting, queue position');
       child.kill('SIGTERM');
-      const code = await done;
-      expect(code, err).toBe(143);
+      const exit = await done;
+      expect(exit, err).toBe('code=143 signal=null');
       expect(err).toContain('terminated while still queued');
     } finally { child.kill('SIGKILL'); }
   }, 60_000);

@@ -17,7 +17,19 @@ describe('hitRate', () => {
     expect(hitRate(50, 5)).toBe(hitRate(50, 0));
   });
 
+  it('pins the documented offsets and survives non-finite or negative input', () => {
+    const offsets = [-0.04, 0.02, -0.02, 0.04, 0];
+    for (const [i, o] of offsets.entries()) {
+      expect(hitRate(0, i) - hitRate(0, 0)).toBeCloseTo(o + 0.04, 10);
+    }
+    expect(hitRate(NaN, 0)).toBe(hitRate(0, 0));
+    expect(hitRate(Infinity, 0)).toBe(hitRate(200, 0));
+    expect(hitRate(50, -1)).toBe(hitRate(50, 4));
+    expect(hitRate(50, NaN)).toBe(hitRate(50, 0));
+  });
+
   it('stays in an audible band', () => {
-    for (let a = 0; a <= 300; a += 25) for (let i = 0; i < 10; i++) expect(hitRate(a, i)).toBeGreaterThan(0.75);
+    for (let a = 0; a <= 300; a += 25)
+      for (let i = 0; i < 10; i++) expect(hitRate(a, i)).toBeGreaterThan(0.75);
   });
 });

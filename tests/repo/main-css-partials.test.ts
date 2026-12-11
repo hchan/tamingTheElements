@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readMainCss } from './css-source';
 
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const stylesDir = resolve(root, 'src/ui/styles');
 const mainLines = readFileSync(resolve(stylesDir, 'main.css'), 'utf8').split('\n');
 const partialFiles = readdirSync(resolve(stylesDir, 'main')).filter((f) => f.endsWith('.css')).sort();

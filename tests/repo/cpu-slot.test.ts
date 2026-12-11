@@ -1,10 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, loadWaitDefault, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, PRIORITY_MAX_DEFER_MS, type SlotWait } from '../../tools/ci/cpu-slot';
+import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, loadCapOf, loadWaitDefault, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, PRIORITY_MAX_DEFER_MS, type SlotWait } from '../../tools/ci/cpu-slot';
 import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
 import { cancelReason } from '../../tools/ci/cpu-slot-cancel';
 import { CANCELLED, EXIT_CPU_SLOT_CANCELLED } from '../../tools/ci/cpu-slot';
@@ -12,6 +11,7 @@ import { CPU_BUILDER_LOAD_WAIT_MS, CPU_LOAD_WAIT_MS, loadWaitMs } from '../../to
 import { readFileSync } from 'node:fs';
 import { GATE_CODES, GATE_CPU_FALLBACK_NOT_FULL, RC_TABLE, MQ_ADD_CODES } from '../../tools/ci/mq-rc';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
+import { scratchRoot } from './helpers/scratch-root';
 
 let root: string;
 let t = Date.now();
@@ -85,6 +85,18 @@ describe('cpu-slot', () => {
     expect(slotCount({ TTE_CPU_SLOTS: '0' })).toBe(0);
     expect(slotCount({ TTE_CPU_SLOTS: '1' })).toBe(1);
     expect(slotCount({ TTE_CPU_SLOTS: 'x' })).toBe(2);
+    for (const bad of [' ', '0x2', '1e0']) expect(slotCount({ TTE_CPU_SLOTS: bad })).toBe(2);
+    expect(slotCount({ TTE_CPU_SLOTS: '0' })).toBe(0);
+  });
+
+  it('adaptive 3rd slot only when load1 < 20 and env unset', () => {
+    expect(slotCount({}, 19.9)).toBe(3);
+    expect(slotCount({}, 20)).toBe(2);
+    expect(slotCount({ TTE_CPU_SLOTS: '2' }, 5)).toBe(2);
+    expect(slotCount({ TTE_CPU_SLOTS: '1' }, 5)).toBe(1);
+    expect(slotCount({}, Number.NaN)).toBe(2);
+    expect(slotCount({}, -1)).toBe(2);
+    expect(slotCount({})).toBe(2);
   });
 
   it('with slots=1 a second caller waits until the first releases', async () => {
@@ -339,5 +351,14 @@ describe('cpu-slot entry has no top-level await (exit 13 unsettled-await deadloc
     const src = readFileSync('tools/ci/cpu-slot.ts', 'utf8');
     expect(src).not.toMatch(/process\.exit\(await /);
     expect(src).toMatch(/void main\(process\.argv\.slice\(2\)\)\.then\(/);
+  });
+});
+
+describe('loadCapOf', () => {
+  it('parses plain decimals, else 1.5 * cores; 0 disables', () => {
+    for (const bad of [' ', 'abc', '0x10', '1e1', '']) expect(loadCapOf({ TTE_CPU_LOAD_CAP: bad }, 8)).toBe(12);
+    expect(loadCapOf({}, 8)).toBe(12);
+    expect(loadCapOf({ TTE_CPU_LOAD_CAP: '0' }, 8)).toBe(0);
+    expect(loadCapOf({ TTE_CPU_LOAD_CAP: '2.5' }, 8)).toBe(2.5);
   });
 });

@@ -3,8 +3,9 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { caseAMarkerPath, caseAUsedTonight } from '../../tools/ci/nightly-case-a';
 import { appendRun } from '../../tools/ci/run-ledger';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 const NOW = new Date('2026-12-01T02:00:00.000Z');
 const row = (at: string) => ({ v: 1 as const, runId: `case-a-${at}`, kind: 'precheck' as const, event: 'note' as const, machine: 'mac' as const, sha: SHA, startedAt: at, note: { taken: 'case-a' } });
 

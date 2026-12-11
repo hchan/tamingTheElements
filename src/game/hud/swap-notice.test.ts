@@ -5,6 +5,14 @@ import { NOTICE_INSET_X, NOTICE_MS, chargeNotice, elementalNotice, noticeAlpha, 
 
 describe('swapRefusalLine', () => {
   const B = SwapBlock;
+  it('never prints NaN or Infinity for a non-finite or negative time', () => {
+    expect(swapSeconds(NaN)).toBe('0.0s');
+    expect(swapSeconds(-5)).toBe('0.0s');
+    expect(swapSeconds(Infinity)).toBe('0.0s');
+    expect(swapRefusalLine(B.cooldown, NaN)).not.toContain('NaN');
+    expect(swapRefusalLine(B.cooldown, Infinity)).not.toContain('Infinity');
+  });
+
   it('says nothing when only busy (or nothing) refuses the swap', () => {
     expect(swapRefusalLine(0, 0)).toBeUndefined();
     expect(swapRefusalLine(B.busy, 0)).toBeUndefined();
