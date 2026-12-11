@@ -12,7 +12,8 @@ afterEach(() => { rmSync(top, { recursive: true, force: true }); });
 describe('pool-check --scaffold-idea', () => {
   it('template has status: idea front matter, an H1 and the three sections', () => {
     const t = ideaTemplate('  My  title ', '2026-11-30');
-    expect(t.startsWith('---\nstatus: idea\nadded: 2026-11-30\n---\n')).toBe(true);
+    expect(t.startsWith('---\nstatus: idea\npriority: low\nadded: 2026-11-30\n---\n')).toBe(true);
+    expect([...t.matchAll(/^priority:[ \t]*(.*?)[ \t]*$/gm)].map((m) => m[1])).toEqual(['low']);
     expect(t).toContain('\n# My title\n');
     for (const h of ['## Problem', '## Proposed fix', '## Test']) expect(t).toContain(h);
   });

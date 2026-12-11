@@ -30,8 +30,9 @@ import {
 } from '../../tools/ci/nightly-status';
 
 import { morningReport, type FixStatus } from '../../tools/ci/nightly-fix-logic';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const spec = (file: string, title: string, ...statuses: string[]) => ({ title, file, tests: statuses.map((status) => ({ status })) });
 const json = (specs: ReturnType<typeof spec>[]) => ({ suites: [{ title: 'x.spec.ts', file: 'x.spec.ts', specs: specs.slice(0, 1), suites: [{ title: 'inner', specs: specs.slice(1) }] }] });
 
@@ -118,7 +119,7 @@ describe('misc', () => {
   it('parses a raw id and validates status files', () => {
     expect(parseRawId('queued raw-20261119-230000-full-ab12 in cpu-full')).toBe('raw-20261119-230000-full-ab12');
     expect(parseRawId('nothing')).toBeUndefined();
-    expect(validateStatus(pendingStatus(SHA, 'raw-1', 's'))).toBeDefined();
+    expect(validateStatus(pendingStatus(SHA, 'raw-1', 's'))).toMatchObject({ schema: 1, state: 'pending' });
     expect(validateStatus({ schema: 1 })).toBeUndefined();
     expect(validateStatus('x')).toBeUndefined();
   });
@@ -175,6 +176,7 @@ describe('duration and counts', () => {
   it('warns when fewer specs ran than the previous run', () => {
     const s = finishStatus(prev, 0, { passed: 10, failed: [], flaky: [], skipped: 0 }, [], '2026-11-19T23:00:00Z', 'PC', 20);
     expect(describeStatus(s, Date.parse('2026-11-19T23:30:00Z')).join('\n')).toContain('fewer than the previous run (20)');
+    expect(describeStatus(s, Date.parse('2026-11-19T23:30:00Z')).join('\n')).toContain('closed known-red entry also drops its file');
   });
   it('formats durations and reads the previous total from history', () => {
     expect(formatDuration(72 * 60_000)).toBe('1h12m');
@@ -184,7 +186,7 @@ describe('duration and counts', () => {
     expect(prevTotalFromHistory([])).toBeUndefined();
   });
   it('stays backward compatible: schema 1 without the new fields validates; bad types do not', () => {
-    expect(validateStatus(prev)).toBeDefined();
+    expect(validateStatus(prev)).toMatchObject({ schema: 1, state: prev.state });
     expect(validateStatus({ ...prev, durationMs: 'x' })).toBeUndefined();
     expect(validateStatus({ ...prev, counts: { total: 1 } })).toBeUndefined();
     expect(summaryLine(prev)).toBeUndefined();

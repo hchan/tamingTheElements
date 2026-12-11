@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -7,19 +7,19 @@ import { describe, expect, it } from 'vitest';
 // that touches DOM globals pulls that code into the node project and yields hundreds of "Cannot find name 'Document'"
 // errors (merge:queue rc=7). A test that needs DOM-dependent code belongs under src/ (see src/game/app/flow-reexports.test.ts).
 // Adding a module here means you checked it is DOM-free, transitively.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const SAFE = new Set([
-  'src/game/app/tour-model', 'src/game/app/tour-store', 'src/game/assets/manifest.generated.json', 'src/game/assets/native-facing', 'src/game/fx/gem-burst', 'src/game/assets/sheet-frames',
-  'src/game/assets/sheet-spec', 'src/game/audio/arcade-cues', 'src/game/audio/arena-audio', 'src/game/audio/sample-sfx',
+  'src/game/app/tour-model', 'src/game/app/tour-store', 'src/game/assets/manifest.generated.json', 'src/game/assets/native-facing', 'src/game/app/gem-powerups', 'src/game/fx/gem-burst', 'src/game/fx/ambient-weather', 'src/game/fx/victory-facing', 'src/game/fx/hazard-look', 'src/game/assets/sheet-frames',
+  'src/game/assets/sheet-spec', 'src/game/app/training-frame-trace.generated', 'src/game/audio/arcade-cues', 'src/game/audio/mute-key', 'src/game/fx/fx-font', 'src/game/audio/arena-audio', 'src/game/audio/sample-sfx',
   'src/game/cinematics/scripts/call-of-the-tamer', 'src/game/cinematics/scripts/disturbance', 'src/game/cinematics/scripts/pria',
   'src/game/cinematics/scripts/restoring-balance', 'src/game/fx/status-ring-art', 'src/game/hud/ability-icon-art',
-  'src/game/hud/bars', 'src/game/hud/bench-support-markers', 'src/game/hud/cancel-window', 'src/game/hud/cc-dr-tracker', 'src/game/hud/slim-hud', 'src/game/input/local-two', 'src/game/net/relay', 'src/game/net/ws/chat-rules',
+  'src/game/hud/bars', 'src/game/hud/bench-support-markers', 'src/game/hud/cancel-window', 'src/game/hud/cc-dr-tracker', 'src/game/hud/round-result', 'src/game/net/match-end', 'src/game/hud/slim-hud', 'src/game/input/gamepad', 'src/game/input/local-two', 'src/game/net/relay', 'src/game/net/ws/chat-rules',
   'src/game/net/ws/fake-lobby-relay', 'src/game/net/ws/text-codec', 'src/game/platform/input/bindings', 'src/game/platform/splash-art',
   'src/game/platform/storage/save-store', 'src/game/platform/tester/session', 'src/game/scenes/scene-wipe', 'src/game/views/hero-scale',
-  'src/game/views/opaque-span', 'src/ui/element-marks', 'src/ui/menu', 'src/ui/screens/help-controls', 'src/ui/screens/help-guide',
+  'src/game/views/opaque-span', 'src/ui/element-marks', 'src/ui/screens/help-controls', 'src/ui/screens/help-guide',
   'src/ui/screens/showcase-data',
 ]);
-const SKIP = /^tests\/(e2e|e2e-itch|e2e-pages|visual|browser|oracle|lint\/fixtures)\//;
+const SKIP = /^tests\/(e2e|e2e-pages|visual|browser|oracle|lint\/fixtures)\//;
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)'((?:\.\.\/)+src\/(?:game|ui)\/[^']+)'/g;
 
 describe('tests/** stay DOM-free', () => {
@@ -35,5 +35,12 @@ describe('tests/** stay DOM-free', () => {
       }
     }
     expect(offenders, 'move the test under src/ or add the module to SAFE after checking it is DOM-free').toEqual([]);
+  });
+
+  it('every SAFE entry resolves on disk', () => {
+    const missing = [...SAFE].filter(
+      (e) => ![`${e}.ts`, `${e}.json`, e].some((c) => existsSync(resolve(root, c))),
+    );
+    expect(missing, 'remove SAFE entries that do not exist').toEqual([]);
   });
 });

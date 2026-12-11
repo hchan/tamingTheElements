@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
 import { arcadePlayfield } from '@core/index';
+import { rgbCsv } from './color-css';
 import { PAINT_TEXTURE, PAINT_URL, WALL_Y } from './terrain-stage-layout';
 import { PATCH_COLORS } from './terrain-fx';
 import {
   BORDER_CORNER_BASE, BORDER_E, BORDER_FADE, BORDER_STRENGTH, BORDER_N, BORDER_S, BORDER_TILES, BORDER_W, TILE_COLUMNS, TILE_SIZE, TILE_TEXTURE, TILE_URL,
-  DECOR_KEEPOUT, DECOR_KINDS, borderGrid, decorAlpha, decorGrid, floorVeilAlpha, paintDecorAtlas, patchCover, tileDetailAlpha, tileGrid, type TerrainTune,
+  DECOR_KEEPOUT, DECOR_KINDS, borderGrid, decorAlpha, decorGrid, floorVeilAlpha, floorVeilColor, paintDecorAtlas, patchCover, tileDetailAlpha, tileGrid, type TerrainTune,
 } from './terrain-tiles';
 
 /**
@@ -48,7 +49,7 @@ function paintBorderAtlas(scene: Phaser.Scene): void {
   if (!tex || !ctx) return;
   const T = TILE_SIZE;
   PATCH_COLORS.forEach((color, row) => {
-    const rgb = `${String((color >> 16) & 255)},${String((color >> 8) & 255)},${String(color & 255)}`;
+    const rgb = rgbCsv(color);
     const ramp = (x0: number, y0: number, x1: number, y1: number): CanvasGradient => {
       const gr = ctx.createLinearGradient(x0, y0, x1, y1);
       gr.addColorStop(0, `rgba(${rgb},${String(BORDER_STRENGTH)})`);
@@ -205,7 +206,7 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
       if (paint && stage > 0 && stage !== painted) {
         paint.setFrame(paintFrame(stage));
         edge?.setFillStyle(edgeColor(stage));
-        veil?.setFillStyle(edgeColor(stage));
+        veil?.setFillStyle(floorVeilColor(stage));
         painted = stage;
       }
       paint?.setAlpha(alpha * FLOOR_ALPHA).setVisible(stage > 0);

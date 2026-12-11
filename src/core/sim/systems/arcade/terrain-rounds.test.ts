@@ -147,6 +147,6 @@ describe('determinism', () => {
     expect(ArcadeW.patches + PATCH_MAX * 4).toBe(TRAP_TABLE);
     expect(TRAP_TABLE + TRAP_WORLD_MAX * TRAP_STRIDE).toBe(HAZARD_BASE);
     expect(HAZARD_BASE + HAZARD_STRIDE).toBe(ARCADE_W);
-    expect(ArcadeT.inPatch).toBe(ARCADE_T - 1);
+    expect(ArcadeT.supportReadyAt).toBe(ARCADE_T - 1);
   });
 });

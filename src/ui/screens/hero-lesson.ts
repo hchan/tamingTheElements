@@ -6,6 +6,9 @@ import { el, navigateHash } from '../dom';
 import { lessonsFor, promptFor } from './ability-lessons';
 import { heroProfile } from './hero-info';
 
+/** CSS class of the "Done" chip on a hero grid tile. */
+export const HERO_TILE_DONE_CLASS = 'heroTileDone';
+
 /**
  * "Learn this hero": a collapsed block under the hero panel's abilities with the try-it tip for each ability box (from
  * `ability-lessons.ts`). Opening it marks the lesson done (a "Done" chip, kept in localStorage). Offered, never forced: it is a closed <details>. Returns undefined when the hero has no lesson text.
@@ -30,7 +33,7 @@ export function heroLessonBlock(id: CharacterId): HTMLElement | undefined {
     chip.hidden = false;
     // The hero grid tile (if built) gets its chip now too.
     for (const t of document.querySelectorAll<HTMLElement>('.heroTile')) {
-      if (t.dataset['hero'] === id && !t.querySelector('.heroTileDone')) t.append(tileDoneChip());
+      if (t.dataset['hero'] === id && !t.querySelector(`.${HERO_TILE_DONE_CLASS}`)) t.append(tileDoneChip());
     }
   });
   const list = el('ul', 'heroLessonList');
@@ -47,11 +50,11 @@ export function heroLessonBlock(id: CharacterId): HTMLElement | undefined {
 
 /** Small "Done" chip on a hero grid tile (visible text, so it never relies on colour alone). */
 export function tileDoneChip(): HTMLElement {
-  return el('span', 'heroTileDone', 'Done');
+  return el('span', HERO_TILE_DONE_CLASS, 'Done');
 }
 
 /** "Practise": opens the hero's drill (`#tutorial?hero=<slug>`, app/tutorial.ts) against a practice foe. */
-export function practiseButton(id: CharacterId): HTMLButtonElement {
+function practiseButton(id: CharacterId): HTMLButtonElement {
   const b = el('button', 'heroPractise', 'Practise');
   b.type = 'button';
   b.setAttribute('aria-label', `Practise ${heroProfile(id).name}`);

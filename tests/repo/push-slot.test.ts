@@ -19,14 +19,14 @@ beforeEach(() => {
   mkdirSync(resolve('.scratch'), { recursive: true });
   dir = mkdtempSync(join(resolve('.scratch'), 'push-slot-'));
 });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
-const writeJson = (name: string, v: unknown): void => writeFileSync(join(dir, name), `${JSON.stringify(v)}\n`);
-const precheck = (o: { sha?: string; pass?: boolean; finishedAt?: string } = {}): void => writeJson('nightly-precheck.json', { schema: 1, sha: o.sha ?? SHA, pass: o.pass ?? true, finishedAt: o.finishedAt ?? at(23, 3) });
-const pc = (o: { sha?: string; state?: string } = {}): void => writeJson('pc-gate-status.json', { sha: o.sha ?? SHA, state: o.state ?? 'pass', updatedAt: at(23, 4) });
+const writeJson = (name: string, v: unknown): void => { writeFileSync(join(dir, name), `${JSON.stringify(v)}\n`); };
+const precheck = (o: { sha?: string; pass?: boolean; finishedAt?: string } = {}): void => { writeJson('nightly-precheck.json', { schema: 1, sha: o.sha ?? SHA, pass: o.pass ?? true, finishedAt: o.finishedAt ?? at(23, 3) }); };
+const pc = (o: { sha?: string; state?: string } = {}): void => { writeJson('pc-gate-status.json', { sha: o.sha ?? SHA, state: o.state ?? 'pass', updatedAt: at(23, 4) }); };
 const nightly = (red = false): NightlyStatus => {
   const base = pendingStatus(OLD, 'raw-1', 's');
-  return red ? finishStatus(base, 1, { passed: 1, failed: [{ file: 'x.spec.ts', title: 't' }], flaky: [] }, [{ file: 'x.spec.ts', title: 't' }], 'f', 'PC') : finishStatus(base, 0, { passed: 3, failed: [], flaky: [] }, [], 'f', 'PC');
+  return red ? finishStatus(base, 1, { passed: 1, failed: [{ file: 'x.spec.ts', title: 't' }], flaky: [] }, [], 'f', 'PC') : finishStatus(base, 0, { passed: 3, failed: [], flaky: [] }, [], 'f', 'PC');
 };
 
 interface Call { cmd: string[]; cwd: string }
@@ -60,7 +60,7 @@ const rows = (): { slot?: string; pushed?: boolean; blockers?: string[] }[] => r
 describe('slotDecision (pure)', () => {
   const base = { slot: '23' as const, lockLive: false, precheckDone: true, waitedMs: 0 };
   it('skips whenever the nightly-fix lock is live', () => {
-    for (const slot of ['23', '02', '05'] as const) expect(slotDecision({ ...base, slot, lockLive: true })).toMatchObject({ action: 'skip', reason: expect.stringContaining('holds the night') });
+    for (const slot of ['23', '02', '05'] as const) expect(slotDecision({ ...base, slot, lockLive: true })).toMatchObject({ action: 'skip', reason: (expect.stringContaining('holds the night') as string) });
   });
   it('slot 23 waits for tonights precheck, at most 100 minutes', () => {
     expect(slotDecision({ ...base, precheckDone: false })).toMatchObject({ action: 'wait', maxMs: 100 * 60_000 });
@@ -184,7 +184,7 @@ describe('pushCleanNight worktree parameter', () => {
     pushCleanNight(d, nightly(), AT02);
     expect(calls.some((c) => c.cwd.endsWith(join('.scratch', 'nightly-wt')))).toBe(true);
     calls.length = 0;
-    pushCleanNight(d, nightly(), AT02, false, { wtRel: PUSH_SLOT_WT_REL, slot: '05' });
+    pushCleanNight(d, nightly(), AT02, false, '', { wtRel: PUSH_SLOT_WT_REL, slot: '05' });
     expect(calls.some((c) => c.cwd.endsWith(PUSH_SLOT_WT_REL))).toBe(true);
     expect(readPushStatus(dir)?.slot).toBe('05');
   });

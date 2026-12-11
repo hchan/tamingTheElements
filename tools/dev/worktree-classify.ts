@@ -6,11 +6,11 @@
 export const MB = 1024 * 1024;
 export const LARGE_UNTRACKED_BYTES = 5 * MB;
 export const DEFAULT_MIN_AGE_MIN = 120;
-export const UNMERGED_MIN_AGE_H = 24;
+const UNMERGED_MIN_AGE_H = 24;
 export const LOCK_FRESH_MIN = 30;
 
 /** Paths never touched (plan rule 1). Matched against the worktree path. */
-export const PROTECTED_RE = /(nightly-wt|hero-sd\/hf|audio\/weights|audio\/\.venv|sdvenv)/;
+const PROTECTED_RE = /(nightly-wt|hero-sd\/hf|audio\/weights|audio\/\.venv|sdvenv)/;
 
 export interface PruneFacts {
   path: string;
@@ -43,7 +43,7 @@ export interface PruneFacts {
   underClaudetmp: boolean;
 }
 
-export type PruneClass =
+type PruneClass =
   | 'P' | 'A' | 'L' | 'Q' | 'KL'
   | 'M1' | 'M2' | 'M2b' | 'M3' | 'M3b' | 'U0' | 'U1' | 'U2' | 'U3';
 
@@ -147,7 +147,7 @@ export function harvestIdeas(paths: readonly string[], onMain: (p: string) => bo
   return paths.filter((p) => /^ideas\/.+\.md$/.test(p) && !onMain(p));
 }
 
-export type ClassTotals = Record<string, { n: number; gib: number; removable: number }>;
+type ClassTotals = Record<string, { n: number; gib: number; removable: number }>;
 
 export function totalsByClass(rows: readonly { verdict: Verdict; gib: number }[]): ClassTotals {
   const t: ClassTotals = {};

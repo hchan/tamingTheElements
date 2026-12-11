@@ -5,8 +5,9 @@ import { main, type FixDeps } from '../../tools/ci/nightly-fix';
 import { lockPath } from '../../tools/ci/nightly-fix-state';
 import { earlyExitStatus, pushStatusPath, readPushStatus, type PushStatus } from '../../tools/ci/nightly-push';
 import { pendingStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 const NOW = (): Date => new Date(2026, 10, 20, 2, 0, 0);
 
 describe('collect-and-fix early exits write (or leave) the push status reason', () => {

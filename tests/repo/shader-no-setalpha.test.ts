@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 // the colours (setNoiseColor, premultiplied) instead. This static scan fails when a source file that creates a Shader-family object
 // calls setAlpha / sets .alpha / tweens alpha on it, or declares setAlpha on a type that has noise members.
 // Escape hatch: a `shader-alpha-ok` comment on the same or the previous line.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const files = execFileSync('git', ['ls-files', 'src'], { cwd: root, encoding: 'utf8' })
   .split('\n')
   .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));

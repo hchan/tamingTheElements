@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { classedCandidates } from '../../tools/ci/pool-check';
-import { classLines, classifySlugs, scoutBriefProblems } from '../../tools/ci/scout-brief-check';
+import { classLines, classifySlugs, scoutBriefProblems, scoutNewSlugs } from '../../tools/ci/scout-brief-check';
 
 describe('scout brief check', () => {
   it('flags slugs without a pool:check result', () => {
@@ -47,6 +47,23 @@ describe('scout dedupe against done and merged', () => {
   });
   it('is inert without injected inputs', () => {
     expect(classifySlugs(['old-idea'], fresh)[0]?.kind).toBe('keep');
+  });
+});
+
+describe('scout new slug and commit subjects', () => {
+  const block = '## fresh-one\n- pool:check exit 13 (new slug, no idea file)\n';
+  it('treats exit 13 marked new slug as no problem and KEEP; other exit 13 stays a problem and DROP', () => {
+    expect(scoutBriefProblems(block)).toEqual([]);
+    expect(scoutBriefProblems('## fresh-one\n- pool:check exit 13 (no idea file)\n')).toEqual(['fresh-one: exit 13 but not marked dropped/blocked']);
+    const v = () => ({ code: 13, reason: 'no idea file' });
+    expect(classifySlugs(['fresh-one'], v, undefined, scoutNewSlugs(block))[0]?.kind).toBe('keep');
+    expect(classifySlugs(['fresh-one'], v)[0]?.kind).toBe('drop');
+  });
+  it('verifies a slug named by a non-merge commit subject', () => {
+    const known = { doneSlugs: new Set<string>(), mergeSubjects: [], commitSubjects: ['Close drop-itch-build (drop-zip-close)'] };
+    const c = classifySlugs(['drop-itch-build', 'other'], () => ({ code: 0 }), known);
+    expect(c.map((x) => [x.slug, x.kind])).toEqual([['drop-itch-build', 'verify'], ['other', 'keep']]);
+    expect(classLines(c)).toEqual(['VERIFY drop-itch-build: named in commit: Close drop-itch-build (drop-zip-close)']);
   });
 });
 

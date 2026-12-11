@@ -33,7 +33,7 @@ const OUT_2V2 = new URL('../../tests/fixtures/replays/random-2v2-ch3.replay.json
 const SETUP_ARCADE: MatchSetup = {
   simVersion: SIM_VERSION,
   seed: 0xa4cade,
-  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
+  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withWeather: true },
   chapter: 1,
   difficulty: 1,
   p1: [{ character: characterId('lavax'), xp: 1 }],
@@ -45,7 +45,7 @@ const OUT_ARCADE = new URL('../../tests/fixtures/replays/arcade-1v1.replay.json'
 const SETUP_ROSTER24: MatchSetup = {
   simVersion: SIM_VERSION,
   seed: 0x24b1,
-  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
+  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withWeather: true },
   chapter: 1,
   difficulty: 1,
   p1: [{ character: characterId('kindrel'), xp: 1 }, { character: characterId('quarrak'), xp: 1 }],
@@ -57,7 +57,7 @@ const OUT_ROSTER24 = new URL('../../tests/fixtures/replays/arcade-roster24-b1.re
 const SETUP_ROSTER24_B2: MatchSetup = {
   simVersion: SIM_VERSION,
   seed: 0x24b2,
-  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
+  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withWeather: true },
   chapter: 1,
   difficulty: 1,
   p1: [{ character: characterId('brazgor'), xp: 1 }, { character: characterId('zephra'), xp: 1 }],
@@ -69,7 +69,7 @@ const OUT_ROSTER24_B2 = new URL('../../tests/fixtures/replays/arcade-roster24-b2
 const SETUP_ROSTER24_B3: MatchSetup = {
   simVersion: SIM_VERSION,
   seed: 0x24b3,
-  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
+  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withWeather: true },
   chapter: 1,
   difficulty: 1,
   p1: [{ character: characterId('ouroth'), xp: 1 }, { character: characterId('umbrel'), xp: 1 }],

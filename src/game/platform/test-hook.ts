@@ -170,6 +170,8 @@ export interface ArenaProbe {
   /** Each live character view's halo as last placed (sprite, visible, tint, alpha): the floor rim and the glow-sprite halo show here. */
   halos(): { sprite: string; visible: boolean; tint: number; alpha: number }[];
   /** Arcade only (async: a lazy chunk): the trap markers drawn on the last frame (WP 39b), or undefined before the view mounts. */
+  /** The element gems drawn on the last frame (untaken spots) and live bursts (gem-view.ts), or undefined before the view mounts. */
+  gems(): Promise<{ gems: readonly { x: number; y: number }[]; bursts: number } | undefined>;
   traps(): Promise<readonly { kind: number; x: number; y: number; team: number; label: string; alpha: number; drawnL: number; drawnR: number }[] | undefined>;
   /** Arcade only (async: a lazy chunk): the stage hazard drawn on the last frame (empty with none live), or undefined before the view mounts. */
   hazard(): Promise<readonly { kind: number; phase: 'warn' | 'active'; x: number; y: number; w: number; h: number; dir: number; alpha: number; chevrons: number }[] | undefined>;
@@ -264,6 +266,8 @@ export interface TestHook {
   benchSupport?: (raw: readonly { tick: number; team: number; benchSlot: number; effect: string; value: number }[]) => void;
   /** Texts of the bench support number labels currently visible (test builds only). */
   benchSupportLabels?: () => string[];
+  /** Visible bench support number labels keyed `team.slot.row` (which chip shows which number). */
+  benchSupportLabelSlots?: () => Record<string, string>;
   /** Both players' top HUD bars (life and SUPER) as Hud logical px rects, team 0 first (test builds only; set while the Hud scene runs). A spec reads `await page.evaluate('window.__TTE__.hudBars()')`. */
   hudBars?: () => import('../hud/hud-bar-rects').HudBarRects;
   /** Mounts a SpriteGPULayer rain of `count` quads over the arena (test builds only; frame-cost probe). */

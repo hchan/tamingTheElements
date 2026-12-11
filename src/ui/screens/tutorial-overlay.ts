@@ -19,7 +19,7 @@ export interface Box {
 const LOGICAL_W = 1280;
 const LOGICAL_H = 720;
 /** Breathing room around the slot, in CSS px. */
-const RING_PAD = 4;
+export const RING_PAD = 4;
 
 /**
  * Where to draw the ring for a slot given in logical px (1280x720, as `ActionBarView.screenSlots` reports): the 1280x720 box is
@@ -46,6 +46,9 @@ export interface OverlayOptions {
   readonly reducedMotion: boolean;
 }
 
+/** DOM id of the prompt card (the game layer looks it up to keep the HUD clear of it). */
+export const TUTORIAL_CARD_ID = 'tutorialCard';
+
 const px = (v: number): string => `${String(Math.round(v * 10) / 10)}px`;
 
 export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
@@ -54,7 +57,7 @@ export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
   root.style.cssText = 'position:absolute;inset:0;z-index:6;pointer-events:none;font-family:inherit;color:#fff';
 
   const card = el('section');
-  card.id = 'tutorialCard';
+  card.id = TUTORIAL_CARD_ID;
   card.setAttribute('role', 'region');
   card.setAttribute('aria-label', 'How to play');
   card.style.cssText =
@@ -113,14 +116,24 @@ export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
       prompt.textContent = message;
       skip.textContent = backLabel;
       ring.style.display = 'none';
+      // A keyboard player gets an obvious next key (Enter leaves; Escape still works).
+      skip.focus({ preventScroll: true });
     },
   };
 }
 
-/** Escape leaves the lesson (same as Skip). Returns the remover. */
-export function leaveOnEscape(target: Pick<Document, 'addEventListener' | 'removeEventListener'>, onLeave: () => void): () => void {
+/**
+ * Escape leaves the lesson (same as Skip). Ignored for a handled event, a key repeat, or while `blocked()` is true (the pause
+ * dialog is open: Escape resumes there). Returns the remover.
+ */
+export function leaveOnEscape(
+  target: Pick<Document, 'addEventListener' | 'removeEventListener'>,
+  onLeave: () => void,
+  blocked: () => boolean = () => false,
+): () => void {
   const h = (e: Event): void => {
-    if ((e as KeyboardEvent).key === 'Escape') onLeave();
+    const k = e as KeyboardEvent;
+    if (k.key === 'Escape' && !k.defaultPrevented && !k.repeat && !blocked()) onLeave();
   };
   target.addEventListener('keydown', h);
   return () => {

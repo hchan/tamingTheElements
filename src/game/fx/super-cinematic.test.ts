@@ -104,7 +104,8 @@ describe('super cinematic from the sim events', () => {
     const events = superEvents();
     const started = events.find((e) => e.kind === SimEventKind.superStarted);
     const freeze = events.find((e) => e.kind === SimEventKind.hitStop && e['cause'] === 2);
-    expect(started && freeze).toBeTruthy();
+    expect(started?.kind).toBe(SimEventKind.superStarted);
+    expect(freeze?.kind).toBe(SimEventKind.hitStop);
     if (!started || !freeze) return;
     // The cinematic keys on the freeze's source: the caster (src/core/sim/systems/arcade/super.ts).
     expect(freeze.sourceId).toBe(started['caster']);

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 // src/core/relay is published as @tamingtheelements/relay (docs/RELAY-PACKAGE.md): its sources must stay self-contained, and
 // nothing else in src/core (the sim step) may depend on it. The relay is exempt from the no-async rule only because of that.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const relayDir = resolve(root, 'src/core/relay');
 const relaySources = readdirSync(relayDir).filter(
   (f) => f.endsWith('.ts') && !f.endsWith('.test.ts'),

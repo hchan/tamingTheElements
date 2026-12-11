@@ -34,7 +34,7 @@ describe('replay viewer announcements', () => {
 });
 
 describe('replay clock', () => {
-  it('formats ticks as m:ss at 50 Hz', () => {
+  it('formats ticks as m:ss', () => {
     expect(formatReplayClock(0)).toBe('0:00');
     expect(formatReplayClock(49)).toBe('0:00');
     expect(formatReplayClock(3050)).toBe('1:01');

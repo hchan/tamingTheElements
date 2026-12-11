@@ -1,5 +1,5 @@
 // Nightly fix loop, failure extraction, the headless claude call, prompt and per-round triage. Pure move out of nightly-fix-logic.ts (which re-exports it); no git, clock or claude here (the one fs read is the optional claude-env file).
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { redact } from './redact';
 import type { TestRef } from './nightly-status';
 import { specPath } from './nightly-fix-logic-paths';
@@ -54,12 +54,38 @@ export const DENIED_TOOLS = ['Bash', 'WebFetch', 'WebSearch', 'Task'];
 export const MAX_BUDGET_USD = String(ROUND_BUDGET_USD);
 export const DENY_RULES = ['Edit(node_modules/**)', 'Write(node_modules/**)', 'Edit(.claude/**)', 'Write(.claude/**)', 'Edit(.git/**)', 'Write(.git/**)'];
 
-export function claudeArgs(prompt: string): string[] {
+const AUTH_ENV_KEY = /^(ANTHROPIC_|CLAUDE_CODE_USE_)/;
+/** Auth-only slice of ~/.claude/settings.json (apiKeyHelper, its TTL, and provider env keys): --restricted ignores that file, and launchd has no other sign-in. Never hooks, plugins or permissions. Missing or unparsable adds nothing; values are never logged. */
+export function userAuthSettings(home: string | undefined, read: (p: string) => string = (p) => readFileSync(p, 'utf8')): Record<string, unknown> {
+  if (!home) return {};
+  let o: unknown;
+  try {
+    o = JSON.parse(read(`${home}/.claude/settings.json`));
+  } catch {
+    return {};
+  }
+  if (typeof o !== 'object' || o === null) return {};
+  const src = o as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  if (typeof src['apiKeyHelper'] === 'string') out['apiKeyHelper'] = src['apiKeyHelper'];
+  const ttl = src['apiKeyHelperTTLMs'];
+  if (typeof ttl === 'number' || typeof ttl === 'string') out['apiKeyHelperTTLMs'] = ttl;
+  const env: Record<string, string> = {};
+  const e = src['env'];
+  if (typeof e === 'object' && e !== null) {
+    for (const [k, v] of Object.entries(e as Record<string, unknown>)) if ((AUTH_ENV_KEY.test(k) || k === 'AZURE_CONFIG_DIR') && typeof v === 'string') env[k] = v;
+  }
+  if (Object.keys(env).length) out['env'] = env;
+  return out;
+}
+
+/** `home` (when given) adds the user's auth fields to the --settings JSON. */
+export function claudeArgs(prompt: string, home?: string, read?: (p: string) => string): string[] {
   return [
     '-p', prompt, '--model', 'sonnet',
     // --restricted ignores user, project AND local settings (settings.local.json is gitignored and would escape the diff checks),
     // confines the file tools to the cwd and drops the command-running tools; --settings only adds the deny rules below.
-    '--restricted', '--strict-mcp-config', '--safe-mode', '--settings', JSON.stringify({ permissions: { deny: DENY_RULES } }),
+    '--restricted', '--strict-mcp-config', '--safe-mode', '--settings', JSON.stringify({ ...userAuthSettings(home, read), permissions: { deny: DENY_RULES } }),
     '--tools', TOOLS.join(','), '--disallowedTools', DENIED_TOOLS.join(','),
     '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', '--max-turns', '40', '--max-budget-usd', MAX_BUDGET_USD, '--no-session-persistence',
   ];
@@ -83,7 +109,8 @@ export function noPushEnv(env: Readonly<Record<string, string | undefined>>, ori
     : { GIT_CONFIG_KEY_0: 'remote.origin.pushurl', GIT_CONFIG_VALUE_0: 'disabled:' };
   return { ...out, GIT_CONFIG_COUNT: '1', ...block, TTE_CPU_SLOT_SKIP: '1' };
 }
-const FILE_KEY = /^(ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+)$/;
+// AZURE_CONFIG_DIR is a directory path, not a secret: Foundry sign-in reads the az login from it, and launchd has no such variable (a bare launchd env looks in ~/.azure, which holds no login).
+const FILE_KEY = /^(ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+|AZURE_CONFIG_DIR)$/;
 /** Provider settings launchd does not have: an optional KEY=VALUE file (TTE_CLAUDE_ENV_FILE, else ~/.config/tte/claude-env, outside the repo). Only provider keys are taken; missing or unreadable means none. Values are never logged. */
 export function readClaudeEnvFile(env: Readonly<Record<string, string | undefined>>, read: (p: string) => string = (p) => readFileSync(p, 'utf8')): Record<string, string> {
   const path = env['TTE_CLAUDE_ENV_FILE'] ?? (env['HOME'] ? `${env['HOME']}/.config/tte/claude-env` : '');
@@ -112,26 +139,56 @@ export function claudeEnv(env: Readonly<Record<string, string | undefined>>, rea
 }
 
 /** Cheap auth check before round 1 (one turn, no tools beyond Read). */
-export const PREFLIGHT_ARGS: readonly string[] = ['-p', 'reply ok', '--max-turns', '3', '--no-session-persistence', '--restricted', '--safe-mode', '--tools', 'Read'];
-/** '' when the preflight passed, else the blocker text with the first 160 chars of the (redacted, path-scrubbed) output. */
-export function preflightBlocker(r: { code: number; stdout: string; stderr: string; timedOut?: boolean | undefined }): string {
+export function preflightArgs(home?: string, read?: (p: string) => string): string[] {
+  const auth = userAuthSettings(home, read);
+  return ['-p', 'reply ok', '--max-turns', '3', '--no-session-persistence', '--restricted', '--safe-mode', '--tools', 'Read', ...(Object.keys(auth).length ? ['--settings', JSON.stringify(auth)] : [])];
+}
+export const PREFLIGHT_ARGS: readonly string[] = preflightArgs();
+/** What the claude-env file gave the child, as names and booleans only (never a value or a path). */
+export interface ClaudeEnvDiagnosis {
+  keys: readonly string[];
+  azureConfigDirSet: boolean;
+  azureConfigDirExists?: boolean | undefined;
+}
+export function claudeEnvDiagnosis(
+  env: Readonly<Record<string, string | undefined>>,
+  read?: (p: string) => string,
+  exists: (p: string) => boolean = (p) => existsSync(p),
+): ClaudeEnvDiagnosis {
+  const file = readClaudeEnvFile(env, read);
+  const dir = file['AZURE_CONFIG_DIR'];
+  return { keys: Object.keys(file).sort(), azureConfigDirSet: dir !== undefined, azureConfigDirExists: dir === undefined ? undefined : exists(dir) };
+}
+const diagnosisSuffix = (d: ClaudeEnvDiagnosis): string =>
+  ` [claude-env keys: ${d.keys.join(', ') || 'none'}; AZURE_CONFIG_DIR: ${d.azureConfigDirSet ? `set, dir exists: ${d.azureConfigDirExists ? 'yes' : 'no'}` : 'not set'}]`;
+/** azureADTokenProvider errors: the head plus the LAST credential-error clause (the one naming the real cause), about 300 chars. */
+function azureClause(flat: string): string {
+  const clauses = flat.match(/\b(?:CredentialUnavailableError|AuthenticationRequiredError|AuthenticationRequired)\b.*?(?=\b(?:CredentialUnavailableError|AuthenticationRequiredError)\b|$)/g);
+  const last = clauses?.[clauses.length - 1];
+  if (!last || flat.length <= 160) return flat.slice(0, 160);
+  return `${flat.slice(0, 110)} ... ${last.slice(0, 185)}`;
+}
+/** '' when the preflight passed, else the blocker text with the first 160 chars of the (redacted, path-scrubbed) output (azureADTokenProvider errors keep their last credential clause, cap about 300) and, when given, the claude-env diagnosis. */
+export function preflightBlocker(r: { code: number; stdout: string; stderr: string; timedOut?: boolean | undefined }, diagnosis?: ClaudeEnvDiagnosis): string {
   const text = `${r.stdout}\n${r.stderr}`;
   if (r.code === 0 && !r.timedOut && /\bok\b/i.test(r.stdout)) return '';
   // The CLI reached the model and spent its turns: it is logged in (a login failure never gets that far).
   if (!r.timedOut && /Reached max turns/i.test(text) && !/not logged in|\/login/i.test(text)) return '';
-  return `claude not authenticated in the nightly env (see ~/.config/tte/claude-env): ${scrub(text.replace(/\s+/g, ' ').trim()).slice(0, 160)}`;
+  const flat = scrub(text.replace(/\s+/g, ' ').trim());
+  const shown = /azureADTokenProvider/.test(flat) ? azureClause(flat) : flat.slice(0, 160);
+  return `claude not authenticated in the nightly env (see ~/.config/tte/claude-env): ${shown}${diagnosis ? diagnosisSuffix(diagnosis) : ''}`;
 }
 
 // ---- a failed claude call explains itself ----
 const DENY_NOISE = /^Permission deny rule /;
 /** The args without the prompt (the value after -p), for logs. */
-const argsNoPrompt = (args: readonly string[]): string => args.filter((_, i) => !(i > 0 && args[i - 1] === '-p')).join(' ');
+const argsNoPrompt = (args: readonly string[]): string => args.map((a, i) => (i > 0 && args[i - 1] === '--settings' ? '<settings>' : a)).filter((_, i) => !(i > 0 && args[i - 1] === '-p')).join(' ');
 type FailedCall = { code: number; signal?: string | undefined; timedOut?: boolean | undefined; stdout: string; stderr: string };
 /** One-line reason for a failed claude call: the last 2 non-empty output lines (CLI deny-rule warnings skipped), else the facts (exit, empty streams, args, binary path). Redacted. */
 export function claudeFailureWhy(r: FailedCall, args: readonly string[], whichClaude: string): string {
   const lines = `${r.stderr}\n${r.stdout}`.split('\n').map((l) => l.trim()).filter((l) => l && !DENY_NOISE.test(l));
   if (lines.length) return redact(lines.slice(-2).join(' | ')).slice(0, 160);
-  const flags = argsNoPrompt(args).replace(/--settings \{.*?\} /, '');
+  const flags = argsNoPrompt(args).replace(/--settings <settings> ?/, '');
   return redact(`no output (stdout ${r.stdout.trim() ? 'not ' : ''}empty, stderr ${r.stderr.trim() ? 'only CLI warnings' : 'empty'}; args ${flags}; claude at ${whichClaude || 'not found on PATH'}; full text in nightly-fix-claude-fail-*.txt)`).slice(0, 500);
 }
 /** Full text of a failed call for the file next to the status json: facts, then stderr and stdout, redacted and path-scrubbed. The prompt is left out. */

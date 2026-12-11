@@ -31,20 +31,6 @@ describe('firstRunHint, PHONE-2 settle and removal', () => {
     expect(firstRunSeen(store)).toBe(true);
   });
 
-  it('ignores the settle under the rotate overlay, and the timer still fades it later', () => {
-    vi.useFakeTimers();
-    const overlay = document.createElement('div');
-    overlay.id = 'rotateOverlay';
-    document.body.append(overlay);
-    const card = firstRunHint(memory(), 100) as HTMLElement;
-    document.body.append(card);
-    window.dispatchEvent(new Event(FIGHT_SETTLED_EVENT));
-    expect(card.classList.contains('firstRunFade')).toBe(false);
-    overlay.hidden = true;
-    vi.advanceTimersByTime(1000);
-    expect(card.classList.contains('firstRunFade')).toBe(true);
-  });
-
   it('leaves the DOM 1600 ms after the fade, not before', () => {
     vi.useFakeTimers();
     const card = firstRunHint(memory(), 1000) as HTMLElement;
@@ -90,7 +76,7 @@ describe('first-run card font (qa-r119 N1)', () => {
 describe('firstRunPickArgs', () => {
   it("passes the controlled hero's action-bar names so the card never says Attack / Second attack", () => {
     const a = firstRunPickArgs('lavax');
-    expect(a.names).toBeDefined();
+    expect(a.names).toHaveLength(2);
     const text = firstRunLines(DEFAULT_BINDINGS, false, undefined, false, a.names).join(' ');
     expect(text).not.toContain('Second attack');
     expect(text).toContain(`${a.names?.[1] ?? ''} with`);

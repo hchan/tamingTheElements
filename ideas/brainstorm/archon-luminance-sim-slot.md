@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-28
 sim: yes | size: medium | blocked-by: archon-luminance-tour-view, no sim claim while night NOT PUSHED
+priority: medium
 ---
 
 # Luminance as a sim slot (Arcade)

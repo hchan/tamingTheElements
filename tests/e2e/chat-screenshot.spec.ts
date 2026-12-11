@@ -1,9 +1,9 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { type Browser, type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type Sender } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
+import { freePort } from './support/free-port';
 import { waitUp } from './support/wait-up';
 
 // CHAT-SCREENSHOT-VERIFY (ideas/done/chat-screenshot-verify.md): a real-game screenshot of the chat dock and the emote row during an
@@ -22,17 +22,6 @@ let preview: ChildProcess | undefined;
 let origin = '';
 const opened: BrowserContext[] = [];
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = createServer();
-    s.once('error', reject);
-    s.listen(0, '127.0.0.1', () => {
-      const addr = s.address();
-      const port = typeof addr === 'object' && addr !== null ? addr.port : 0;
-      s.close(() => { resolve(port); });
-    });
-  });
-}
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);

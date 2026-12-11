@@ -7,6 +7,11 @@ afterEach(() => {
 });
 
 describe('aboutScreen', () => {
+  it('heading is present with text (its fill colour is pinned in tests/repo/screen-backdrop-heading-fill.test.ts; jsdom has no css)', () => {
+    const container = document.createElement('div');
+    aboutScreen().mount(container);
+    expect(container.querySelector('h1.heading')?.textContent.trim()).toBe('About');
+  });
   it('mounts the page with heading, safe external link, version and a Back link', () => {
     const container = document.createElement('div');
     document.body.append(container);

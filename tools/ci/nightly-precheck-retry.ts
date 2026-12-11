@@ -52,24 +52,32 @@ const file = (dir: string): string => join(dir, 'nightly-precheck-retry.json');
 
 /** A missing file is the normal first run and stays silent; an existing file that does not read, parse or validate logs one stderr line (a silent reset of the retry cap counts as red). The return value is unchanged. */
 export function readRetryState(dir: string): RetryState | undefined {
+  return readRetryStateChecked(dir).state;
+}
+
+/** Like readRetryState, but also says whether an existing file was unusable, so a caller can count it as one retry used instead of resetting the cap. */
+export function readRetryStateChecked(dir: string): { readonly state?: RetryState; readonly corrupt: boolean } {
   const path = file(dir);
   let raw: string;
   try {
     raw = readFileSync(path, 'utf8');
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') corrupt(path, e instanceof Error ? e.message : String(e));
-    return undefined;
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return bad(path, e instanceof Error ? e.message : String(e));
+    return { corrupt: false };
   }
   let v: Partial<RetryState> | null;
   try {
     v = JSON.parse(raw) as Partial<RetryState> | null;
   } catch (e) {
-    corrupt(path, e instanceof Error ? e.message : String(e));
-    return undefined;
+    return bad(path, e instanceof Error ? e.message : String(e));
   }
-  if (v !== null && typeof v === 'object' && typeof v.failedSha === 'string' && typeof v.count === 'number' && typeof v.lastStartMs === 'number') return v as RetryState;
-  corrupt(path, 'wrong shape (want failedSha string, count number, lastStartMs number)');
-  return undefined;
+  if (v !== null && typeof v === 'object' && typeof v.failedSha === 'string' && typeof v.count === 'number' && typeof v.lastStartMs === 'number') return { state: v as RetryState, corrupt: false };
+  return bad(path, 'wrong shape (want failedSha string, count number, lastStartMs number)');
+}
+
+function bad(path: string, reason: string): { corrupt: true } {
+  corrupt(path, reason);
+  return { corrupt: true };
 }
 
 function corrupt(path: string, reason: string): void {

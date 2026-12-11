@@ -17,7 +17,6 @@ export const LCG = { seed: 12345, mul: 1664525, add: 1013904223 } as const;
 
 /** [estimate, unconfirmed against a live gateway] Wording of API-Gateway-style failure notices. The live conformance run records the real one. */
 export const GatewayNotice = { internal: 'Internal server error', throttled: 'Too Many Requests' } as const;
-export type GatewayPhrase = (typeof GatewayNotice)[keyof typeof GatewayNotice];
 
 /** [choice] retryAfterSec the kill-switch tests use. */
 export const TEST_RESTING_SEC = 120;
@@ -25,3 +24,6 @@ export const TEST_RESTING_SEC = 120;
 export const GOLDEN_BATCHES = 20;
 /** [choice] matchId the tests announce in MATCH_START. */
 export const TEST_MATCH_ID = 1;
+
+/** [estimate] Hang guard of the local conformance runner's wait for a sent frame to reach the server, real milliseconds. Only reached when the server closed the socket first (the frame is then dropped); never a wait on the normal path. */
+export const DELIVERY_CAP_MS = 2000;

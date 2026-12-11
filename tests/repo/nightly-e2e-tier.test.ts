@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { importantFiles, loadInputs, restFiles } from '../../tools/ci/e2e-nightly-set';
 import { main, readStatus, submitRetry, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
 import { notRunStatus, pendingStatus, prevTotalFromHistory, tierOf, validateStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 let dir: string;
 let calls: { cmd: string; args: string[] }[];
 let err: string;
@@ -100,7 +101,7 @@ describe('nightly status tier', () => {
   it('old rows without a tier read as full; a bad tier is invalid', () => {
     const old = pendingStatus(SHA, 'r', 't');
     expect(tierOf(old)).toBe('full');
-    expect(validateStatus(old)).toBeDefined();
+    expect(validateStatus(old)).toMatchObject({ state: 'pending', sha: SHA });
     expect(validateStatus(pendingStatus(SHA, 'r', 't', undefined, 'important'))?.tier).toBe('important');
     expect(validateStatus({ ...old, tier: 'x' })).toBeUndefined();
   });

@@ -91,6 +91,14 @@ describe('cleanse view probe', () => {
     expect(st?.parts).toBeGreaterThan(0);
   });
 
+  it('starts the effect for an element-2 event whose source is not in the view', () => {
+    const arena = fakeScene();
+    const empty = { tick: 100, forEachCharacter: () => undefined } as unknown as RenderView;
+    const consume = mountCleanseView(arena.scene, empty, () => ({ reduceMotion: false }));
+    consume([{ ...cleanse(100, 99), element: 2 }]);
+    expect(cleanseState(arena.scene)?.started).toBe(1);
+  });
+
   it('clears the effect after CLEANSE_TICKS view ticks', () => {
     const m = mount();
     m.cast(100);

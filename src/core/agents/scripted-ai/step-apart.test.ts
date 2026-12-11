@@ -37,6 +37,12 @@ describe('wallHold (Hard AI gap rule, WALL-3b)', () => {
   it('leaves the command alone when the foe is not near a side wall', () => {
     expect(wallHold(box(400, 100), box(350, 100), Cmd.left | atk, pf, false)).toBe(Cmd.left | atk);
   });
+  it('steps away from an overlapped foe in the open field too (no wall band; ai-stunned-overlap-open-field)', () => {
+    expect(wallHold(box(400, 100), box(390, 100), atk, pf, false)).toBe(atk | Cmd.right);
+    expect(wallHold(box(400, 100), box(410, 100), atk, pf, false)).toBe(atk | Cmd.left);
+    // Not overlapped in the open field: unchanged.
+    expect(wallHold(box(400, 100), box(300, 100), Cmd.left | atk, pf, false)).toBe(Cmd.left | atk);
+  });
   it('leaves the command alone without a vertical overlap', () => {
     expect(wallHold(box(20, 200), box(0, 0), Cmd.left, pf, false)).toBe(Cmd.left);
   });

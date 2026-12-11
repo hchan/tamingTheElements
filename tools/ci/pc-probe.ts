@@ -20,6 +20,7 @@ import { PID1_MIN_AGE_SEC, sshArgs, type Remote } from './pc-remote';
 import { flagFileFor, writeFlag } from './pc-flag';
 import { formatQueue, readQueue, recordLaneState } from './pc-probe-queue';
 import { queueClient } from '../gpu-queue/client';
+import { sleep as realSleep } from '../sleep';
 
 export type Probe = PcView & {
   /** Epoch ms when measured. */
@@ -41,19 +42,19 @@ export type Probe = PcView & {
   /** `unavailable`: the PC answered but the detail script did not (lanes and GPU unknown, shown idle). */
   detail?: 'unavailable';
 };
-export interface ProbeOpts {
+interface ProbeOpts {
   frames?: boolean;
   /** Overall limit for all tries (default PROBE_TOTAL_MS 45 000; 60 000 with frames); the detail script has its own detailMs on top. */
   timeoutMs?: number;
   tries?: number;
   /** Limit of the optional detail script (default detailBudgetMs()). */
   detailMs?: number;
-  /** Pause between tries (tests inject an instant one); default setTimeout. */
+  /** Pause between tries (tests inject an instant one); default the shared sleep. */
   sleep?: (ms: number) => Promise<void>;
 }
 
 /** Measured 2026-11-30: at Mac load 50+ a single 10 s try timed out or got a kex reset though the PC was up. Now 3 tries, 15 s each, 45 s overall. */
-export const PROBE_TRIES = 3;
+const PROBE_TRIES = 3;
 export const PROBE_TRY_MS = 15_000;
 export const PROBE_TOTAL_MS = 45_000;
 /**
@@ -63,15 +64,30 @@ export const PROBE_TOTAL_MS = 45_000;
  */
 export const PROBE_DETAIL_MS = 40_000;
 
-/** The detail budget: `TTE_PC_PROBE_DETAIL_MS` when it is a positive number, else PROBE_DETAIL_MS. */
+/** Ceiling for `TTE_PC_PROBE_DETAIL_MS` (10 min): a larger value would overflow the timer and read as "detail unavailable". */
+export const MAX_PROBE_DETAIL_MS = 600_000;
+
+/** The detail budget: `TTE_PC_PROBE_DETAIL_MS` when it is digits only, positive and at most `MAX_PROBE_DETAIL_MS` (600000), else PROBE_DETAIL_MS. */
 export function detailBudgetMs(env: NodeJS.ProcessEnv = process.env): number {
-  const n = Number(env['TTE_PC_PROBE_DETAIL_MS']);
-  return Number.isFinite(n) && n > 0 ? n : PROBE_DETAIL_MS;
+  const raw = env['TTE_PC_PROBE_DETAIL_MS'];
+  if (raw === undefined || !/^\d+$/.test(raw)) return PROBE_DETAIL_MS;
+  const n = Number(raw);
+  return n > 0 && n <= MAX_PROBE_DETAIL_MS ? n : PROBE_DETAIL_MS;
 }
 /** Start offsets of the tries from the first try. sshd MaxStartups drops connections instantly under load, so retries are spaced (3 s, 8 s), well inside PROBE_TOTAL_MS. */
 export const PROBE_BACKOFF_MS: readonly number[] = [0, 3000, 8000];
 /** A cached `down` is trusted only this long, whatever the up TTL: one failed probe never poisons the cache. */
 export const DOWN_TTL_SEC = 15;
+/** Ceiling for `TTE_PC_PROBE_TTL_SEC`: a huge value would keep an "up" verdict for days. */
+export const MAX_PROBE_TTL_SEC = 3600;
+const DEFAULT_PROBE_TTL_SEC = 60;
+
+/** Cache TTL from the env: digits only, clamped to `MAX_PROBE_TTL_SEC`; blank, signed, exponent or hex values fall back to 60. */
+export function probeTtlSec(env: Record<string, string | undefined>): number {
+  const raw = env['TTE_PC_PROBE_TTL_SEC'];
+  if (raw === undefined || !/^\d+$/.test(raw)) return DEFAULT_PROBE_TTL_SEC;
+  return Math.min(Number(raw), MAX_PROBE_TTL_SEC);
+}
 export const LOAD_BUSY = 10;
 export const MEM_BASE_MB = 2048;
 export const MEM_PER_WORKER_MB = 1536;
@@ -255,7 +271,7 @@ export async function probe(remote: Remote, opts: ProbeOpts = {}): Promise<Probe
   let res: Ran = { code: 255, stdout: '', stderr: '' };
   let used = 0;
   let throttled = true; // every failed try so far was an instant close/reset/banner drop (sshd MaxStartups), never refused/timeout
-  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const sleep = opts.sleep ?? realSleep;
   const offset = (i: number): number => PROBE_BACKOFF_MS[Math.min(i, PROBE_BACKOFF_MS.length - 1)] ?? 0;
   for (let i = 0; i < tries; i++) {
     const left = total - (Date.now() - t0);
@@ -375,9 +391,9 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
     return 2;
   }
   const file = cacheFile(cwd);
-  const ttl = Number(env['TTE_PC_PROBE_TTL_SEC'] ?? 60);
+  const ttl = probeTtlSec(env);
   const now = Date.now();
-  const hit = frames ? undefined : readCache(file, now, Number.isFinite(ttl) ? ttl : 60, keyOf(alias));
+  const hit = frames ? undefined : readCache(file, now, ttl, keyOf(alias));
   const remote: Remote = { alias, distro: env['TTE_REMOTE_DISTRO'] || 'Ubuntu', ssh: env['TTE_SSH'] || 'ssh' };
   const p = hit ?? (await probe(remote, { frames }));
   if (!hit) {

@@ -1,9 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const root = resolve(import.meta.dirname, '../..');
-const css = readFileSync(resolve(root, 'src/ui/styles/help.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+import { readCssNoComments } from './css-source';
+const css = readCssNoComments('src/ui/styles/help.css');
 
 describe('help panel text stays at least 14 px on desktop', () => {
   it('floors the done chip at 14 px and keeps the old em ratio above it', () => {

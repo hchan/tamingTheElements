@@ -37,7 +37,7 @@
   },
   "arcade-charge.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 18
   },
@@ -91,7 +91,7 @@
   },
   "arcade-terrain.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 21
   },
@@ -103,7 +103,7 @@
   },
   "arcade-weather.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 36
   },
@@ -127,7 +127,7 @@
   },
   "battle-failures.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 9
   },
@@ -141,7 +141,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 23
+    "expects": 14
   },
   "cast-tint.spec.ts": {
     "poll": 0,
@@ -177,7 +177,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 52
+    "expects": 22
   },
   "danger-zone.spec.ts": {
     "poll": 0,
@@ -309,7 +309,7 @@
     "poll": 0,
     "waitForFunction": 1,
     "waitForTimeout": 0,
-    "expects": 20
+    "expects": 14
   },
   "idle-motif.spec.ts": {
     "poll": 0,
@@ -385,7 +385,7 @@
   },
   "pause-reasons.spec.ts": {
     "poll": 0,
-    "waitForFunction": 5,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 4
   },
@@ -415,7 +415,7 @@
   },
   "pseudo3d-rope.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 13
   },
@@ -429,7 +429,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 38
+    "expects": 36
   },
   "roster24-shot.spec.ts": {
     "poll": 0,
@@ -475,7 +475,7 @@
   },
   "signature-fx.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 2
   },
@@ -493,7 +493,7 @@
   },
   "smooth-movement.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
@@ -501,7 +501,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 25
+    "expects": 20
   },
   "stage-ambient.spec.ts": {
     "poll": 0,
@@ -513,7 +513,7 @@
     "poll": 0,
     "waitForFunction": 1,
     "waitForTimeout": 0,
-    "expects": 13
+    "expects": 6
   },
   "status-fx.spec.ts": {
     "poll": 0,
@@ -523,7 +523,7 @@
   },
   "storage-guards.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
@@ -549,7 +549,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 78
+    "expects": 75
   },
   "tour-fight-match.spec.ts": {
     "poll": 0,

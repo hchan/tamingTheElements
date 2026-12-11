@@ -4,7 +4,7 @@
 # Prints one line: URL and PID. Stop with: kill <pid>. Never uses reserved e2e ports.
 set -u
 mode="${1:-dev}"; port="${2:-5173}"; query="${3:-}"
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../.." || exit 1
 case "$port" in 4173|4373|4473|4573|4673|4773) echo "reserved port $port" >&2; exit 2;; esac
 if pid=$(lsof -ti tcp:"$port" -sTCP:LISTEN 2>/dev/null | head -1) && [ -n "$pid" ]; then
   echo "already running: http://localhost:$port/$query (pid $pid)"; [ -z "${NO_OPEN:-}" ] && open "http://localhost:$port/$query"; exit 0

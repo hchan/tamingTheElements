@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GAMEPAD_ROWS, SYSTEM_ROWS } from './help-controls';
+import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
+import { GAMEPAD_ROWS, SYSTEM_ROWS, controlSections } from './help-controls';
 import { GAMEPAD_NOTE, PRACTICE_COPY, ARENA_PATCH_INTRO, ARENA_SHAPES, KEY_WORDS, MODES_COPY } from './help-guide';
 
 describe('help static copy and tables', () => {
@@ -20,7 +21,8 @@ describe('help static copy and tables', () => {
   });
 
   it('system rows list the global shortcuts', () => {
-    expect(SYSTEM_ROWS.map((r) => r.action)).toEqual(['Pause', 'Mute', 'Fullscreen', 'Back (menus)']);
+    expect(SYSTEM_ROWS.map((r) => r.action)).toEqual(['Pause (in a fight)', 'Mute (in a fight)', 'Fullscreen', 'Back (menus)']);
+    expect(controlSections(DEFAULT_BINDINGS).map((s) => s.title)).not.toContain('Anywhere');
   });
 
   it('KEY_WORDS gives every symbol key a non-empty single-char key and a word', () => {

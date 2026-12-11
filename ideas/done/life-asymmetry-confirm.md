@@ -50,5 +50,5 @@ Caveats: QA r48 quoted Echo 438 vs Morblass 359 (2v2) and Wispera 795 vs Fiara 5
 ### Ranked recommendation
 
 1. Keep the asymmetry and say so in the picker (cheap, no sim change): the data show equal life would break the fitted win rates, and the correlation is weak or negative. Suggested wording: show the life figure as a bar on a shared scale with a short note "life pools differ by hero and are balanced against damage". Needs no SIM_VERSION bump (UI only); the picker already shows the scaled value (`roster-view.ts`).
-2. Equalise life (not recommended): would need new per-hero damage and cooldown refits, a SIM_VERSION bump, and re-recorded goldens and balance baselines. Filed as a follow-up idea only: `ideas/brainstorm/life-equalise-optional.md`.
+2. Equalise life (not recommended): would need new per-hero damage and cooldown refits, a SIM_VERSION bump, and re-recorded goldens and balance baselines. Filed as a follow-up idea only: `ideas/done/life-equalise-optional.md`.
 3. Narrow the extremes only (e.g. lift Sindarosa and Rokcore, which sit near 300 in 1v1, toward 450) if playtesters find one-hit feel unfair: same SIM_VERSION cost as 2, smaller blast radius; folded into the follow-up.

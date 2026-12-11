@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { arcadeHeroScale, bodyAnchor, fitToBox, visualBox } from '../views/hero-scale';
+import { LOGICAL_HEIGHT } from '../boot/viewport';
 import { EntityFlag, arcadePlayfield, GUARD_MAX, type RenderCharacter, type RenderProjectile, type RenderView } from '@core/index';
 import type { DefenceTrail } from './defence-trail';
 import { hidesSporeSprite } from './spore-specks';
@@ -18,8 +19,6 @@ import {
 type Gfx = Phaser.GameObjects.Graphics;
 export const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 export const HIDDEN = Number.NEGATIVE_INFINITY;
-/** LOGICAL_HEIGHT (boot/viewport.ts), kept here so the phaser-config chunk need not export it. */
-const ARENA_H = 720;
 const BAR_W = 64;
 const BAR_H = 7;
 /** Strides: sparks x, y, dx, dy, from, ticks, color, shard (1); rings x, y, size, from, ticks, color, reduced, flash; dashes id, from, until, colour. */
@@ -277,7 +276,7 @@ export function drawShield(over: Gfx, cx: number, by: number, w: number, h: numb
 /** The guard bar under a fighter, with quarter notches (it reads by its length and pattern, not only its colour). */
 export function drawGuardBar(over: Gfx, cx: number, by: number, h: number, meter: number): void {
   const x = cx - BAR_W / 2;
-  const y = Math.min(by + h + 4, ARENA_H - BAR_H - 2);
+  const y = Math.min(by + h + 4, LOGICAL_HEIGHT - BAR_H - 2);
   over.fillStyle(0x000000, 0.7).fillRect(x - 2, y - 2, BAR_W + 4, BAR_H + 4);
   over.fillStyle(meter <= (GUARD_MAX * GUARD_LOW_PM) / 1000 ? BREAK_COLOR : GUARD_COLOR, 1).fillRect(x, y, guardFill(meter, GUARD_MAX, BAR_W), BAR_H);
   over.lineStyle(1, 0x000000, 0.9);

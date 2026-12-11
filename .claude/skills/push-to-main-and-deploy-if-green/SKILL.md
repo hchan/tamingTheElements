@@ -6,7 +6,7 @@ allowed-tools: Bash(git *), Bash(corepack pnpm *), Bash(env -u GITHUB_TOKEN gh *
 
 # push-to-main-and-deploy-if-green
 
-The user typing this skill IS the explicit ask to push (owner rule: no push without an ask; the 02:00 job is the default path).
+The user typing this skill IS the explicit ask to push (owner rule: no push without an ask; the 23:00, 02:00 and 05:00 push slots are the default path).
 Run from the main checkout. Read-only until every check below passes. Never force-push, never rewrite history, never push a branch other than main.
 Tags: push only `relay-v*` tags that point at a commit inside the pushed range (never move or delete one).
 

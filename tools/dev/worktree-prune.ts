@@ -24,7 +24,7 @@ import { DEFAULT_MAX, parseArgs, parseWorktreeList, underPath, type PruneOptions
 export { DEFAULT_MIN_AGE_MIN, DEFAULT_MAX, parseArgs, parseWorktreeList };
 export type { PruneOptions, WorktreeEntry };
 
-export interface PruneEnv {
+interface PruneEnv {
   /** Main checkout (cwd for repo-wide git calls). */
   repo: string;
   home: string;
@@ -130,7 +130,7 @@ function gather(e: WorktreeEntry, env: PruneEnv, opt: PruneOptions, ctx: { snaps
 }
 
 /** Save a worktree's uncommitted work to refs/salvage/<name>. Returns the ref, or throws when the check fails. */
-export function salvageWorktree(e: WorktreeEntry, small: readonly string[], repo: string): string {
+function salvageWorktree(e: WorktreeEntry, small: readonly string[], repo: string): string {
   const gd = gitDirOf(e.path);
   if (gd === null) throw new Error(`no gitdir for ${e.path}`);
   const name = basename(e.path);

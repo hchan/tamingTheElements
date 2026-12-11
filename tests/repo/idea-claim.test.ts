@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { claimIdea } from '../../tools/ci/idea-claim';
+import { claimIdea, lockDirFor } from '../../tools/ci/idea-claim';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 const roots: string[] = [];
 afterAll(() => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
@@ -37,5 +37,28 @@ describe('claimIdea', () => {
     expect(claimIdea(ideas, locks, 'd').code).toBe(10);
     expect(claimIdea(ideas, locks, 'nope').code).toBe(2);
     expect(claimIdea(ideas, locks, '../x').code).toBe(2);
+  });
+  it('sets status: in-progress on the claimed file', () => {
+    const { ideas, locks } = setup();
+    writeFileSync(join(ideas, 'brainstorm', 'a.md'), '---\nstatus: idea\npriority: low\n---\n\n# a\n');
+    expect(claimIdea(ideas, locks, 'a').code).toBe(0);
+    const t = readFileSync(join(ideas, 'in-progress', 'a.md'), 'utf8');
+    expect(t).toContain('status: in-progress');
+    expect(t).not.toContain('status: idea');
+    expect(t).toContain('priority: low');
+  });
+  it('an unknown slug returns 2 and can be claimed once the file exists', () => {
+    const { ideas, locks } = setup();
+    expect(claimIdea(ideas, locks, 'late').code).toBe(2);
+    expect(existsSync(join(locks, 'late'))).toBe(false);
+    writeFileSync(join(ideas, 'brainstorm', 'late.md'), '---\nstatus: idea\n---\n');
+    expect(claimIdea(ideas, locks, 'late').code).toBe(0);
+  });
+});
+
+describe('lockDirFor', () => {
+  it('keeps an absolute common dir unchanged and joins a relative one to the toplevel', () => {
+    expect(lockDirFor('/repo/wt', '/repo/.git')).toBe('/repo/.git/tte-gate/idea-claims');
+    expect(lockDirFor('/repo', '.git')).toBe('/repo/.git/tte-gate/idea-claims');
   });
 });

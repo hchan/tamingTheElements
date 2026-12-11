@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-13
+priority: medium
 ---
 
 # Rokcore slot 3: Stone Husk (minion, earth)
@@ -14,3 +15,12 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Sim hook:** Trap entity with `follow owner` and a projectile-block test (reuse `shotBlocked` terrain rule); no damage.
 - **View:** reuse the Spike painter in `src/game/fx/trap-paint.ts`, then a dedicated painter with cast, idle, trigger, death and a reduced-motion static pose; one Web Audio synth cue.
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
+
+- **Remaining (2026-12-10):** dark sim done behind `STONE_SHELL_ENABLED = false` (see [signature-slot3-rokcore-dark](../done/signature-slot3-rokcore-dark.md)); still to do: flip the flag with SIM_VERSION bump and re-recorded goldens, AI usage rule, view painter, Help text, balance pass.
+- **Progress (2026-12-10):** the announcer now has a broken-trap line, see [announcer-trap-broken-line](../done/announcer-trap-broken-line.md).
+- **Progress (2026-12-10):** AI plant on an incoming shot is in, dark behind `ARCADE_AI_SHELL_ON = false`, see [rokcore-shell-ai-plant](../done/rokcore-shell-ai-plant.md); still open: flag flip, ability-usage coverage test, view, Help, balance.
+- **Progress (2026-12-10):** Help text text and helper landed, see [signature-trap-guide-text](../done/signature-trap-guide-text.md).
+- **Progress (2026-12-10):** HUD trap names for the five remaining owners landed, see [kit-names-signature-trap-remaining-five](../done/kit-names-signature-trap-remaining-five.md).
+- **Progress (2026-12-10):** balance measured with both flags flipped locally: GO against the 5pp gate in 1v1 and 2v2 (rokcore +3.6pp 1v1, the biggest move), see [rokcore-stone-shell-balance-measure](../done/rokcore-stone-shell-balance-measure.md); still open: flag flip with SIM bump and goldens, ability-usage coverage test, view.
+
+- 2026-12-11: Stone Shell 2v2 at 64 seeds: GO, largest move rokcore +1.7pp, stalemates 0, timeouts 0 ([rokcore-stone-shell-2v2-64seed](../done/rokcore-stone-shell-2v2-64seed.md)).

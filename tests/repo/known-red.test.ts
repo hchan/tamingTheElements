@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applyClose, closeKnownRed, greenRunsFromHistory, isKnownUnitRed, parseKnownRed, proposeClose } from '../../tools/ci/known-red';
 
-const root = resolve(__dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const raw = JSON.parse(readFileSync(join(root, 'tools/ci/known-red.json'), 'utf8')) as { schema?: unknown; entries?: unknown };
 
 describe('tools/ci/known-red.json', () => {

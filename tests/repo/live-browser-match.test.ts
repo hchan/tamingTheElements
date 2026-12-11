@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseArgs, rateLines, tickLine, summarizeRuns, summaryLine, fpsVerdict, framesPerSec } from '../../tools/live-browser-match-lib';
+import { parseArgs, rateLines, tickLine, summarizeRuns, summaryLine, fpsVerdict, framesPerSec, mirrored } from '../../tools/live-browser-match-lib';
 import { LIVE_BROWSER_MAX_RUNS } from '../../tools/live-browser-match-constants';
 import { GRANT_FRAMES_PER_SEC } from '../../tools/live-match-constants';
 import type { RateSummary } from '../../tools/live-rate';
@@ -7,6 +7,25 @@ import type { RateSummary } from '../../tools/live-rate';
 const r = (total: number, mean: number, peak: number): RateSummary => ({ total, seconds: 1, peakPerSec: peak, meanPerSec: mean });
 
 describe('live browser match helpers', () => {
+  it('mirrored: end lines must describe one outcome from both sides', () => {
+    expect(mirrored('It was a draw', 'It was a draw')).toBe(true);
+    expect(mirrored('It was a draw', 'You won')).toBe(false);
+    expect(mirrored('You won', 'It was a draw')).toBe(false);
+    expect(mirrored('You won', 'The opponent won')).toBe(true);
+    expect(mirrored('The opponent won', 'You won')).toBe(true);
+    expect(mirrored('You won', 'You won')).toBe(false);
+    expect(mirrored('The opponent won', 'The opponent won')).toBe(false);
+    expect(mirrored('The match was a draw.', 'The match was a draw.')).toBe(true);
+    expect(mirrored('You won the match!', 'Your opponent won the match.')).toBe(true);
+    expect(mirrored('Your opponent won the match.', 'You won the match!')).toBe(true);
+    // a page that never reached an end line is not a mirrored pair
+    expect(mirrored('', 'You won the match!')).toBe(false);
+    expect(mirrored('Waiting for opponent', 'You won the match!')).toBe(false);
+    expect(mirrored('You won the match!', '')).toBe(false);
+    expect(mirrored('', '')).toBe(false);
+    expect(mirrored('', 'The match was a draw.')).toBe(false);
+  });
+
   it('parses --runs, defaulting to 1 and ignoring other flags', () => {
     expect(parseArgs([])).toEqual({ runs: 1 });
     expect(parseArgs(['--mode', 'test'])).toEqual({ runs: 1 });

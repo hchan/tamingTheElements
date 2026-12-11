@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { LOC } from './tour-testkit';
 import { MAP_H, MAP_W, mapLayout, mapSummary, pinText } from './tour-map';
-
-const LOC = ['fire', 'earth', 'water', 'air', 'fire', 'earth', 'water', 'air', 'void'];
 
 describe('mapLayout', () => {
   it('places 9 distinct pins inside the picture', () => {

@@ -126,7 +126,7 @@ export function pushSlot(d: SlotDeps, slot: PushSlot, startMs: number): number {
   const st = d.readNightly();
   if (!st) { record(p, slot, 'not-run', '', false, ['no nightly status to pick a push target from']); return 0; }
   const opts = { wtRel: PUSH_SLOT_WT_REL, slot };
-  if (pushRoute({ st, usable: true }) === 'clean') pushCleanNight(p, st, startMs, false, opts);
+  if (pushRoute({ st, usable: true }) === 'clean') pushCleanNight(p, st, startMs, false, '', opts);
   else pushLastGreen(p, st.sha, startMs, opts);
   // The pickers can decline without writing a status; this slot still leaves its row.
   const s = readPushStatus(p.statusDir);

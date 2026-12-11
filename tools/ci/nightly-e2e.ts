@@ -10,7 +10,7 @@
  * launchd runs submit at 23:00 and collect at 02:00 (tools/ci/nightly-install.ts). Pure logic: nightly-status.ts.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { freemem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { diedBeforeReport } from './e2e-failure-detail';
@@ -27,8 +27,9 @@ import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
 import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
 import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
-import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
-import { decidePrecheckRetry, readRetryState, writeRetryState } from './nightly-precheck-retry';
+import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, precheckReason, readPrecheckChecked, writePrecheck } from './nightly-precheck';
+import { decidePrecheckRetry, readRetryState, readRetryStateChecked, writeRetryState } from './nightly-precheck-retry';
+import { bumpResubmitCount, decideResubmit, isJobLost, pcProbeUp, readResubmitCount } from './nightly-resubmit';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { restAlarmLine, restDeps } from './nightly-rest';
@@ -56,6 +57,8 @@ export interface Deps {
   alarm?: AlarmWriter;
   /** OS-minus-Node local clock shift in minutes (`osOffsetMin`); the retry quiet hours read local hours. Absent in fakes: 0. */
   localOffsetMin?: () => number;
+  /** PC probe override (nightly-resubmit.ts `pcProbeUp`); absent: `pnpm pc:probe` through `run`. */
+  pcProbeUp?: () => boolean;
 }
 
 export const WT_REL = join('.scratch', 'nightly-wt');
@@ -118,6 +121,12 @@ export function tierSpecs(tier: NightlyTier): string[] | undefined {
   return (tier === 'important' ? importantFiles(i) : restFiles(i)).map((f) => `tests/e2e/${f}`);
 }
 
+export const SUBMIT_TAIL_LINES = 20;
+/** Last SUBMIT_TAIL_LINES non-empty lines of the router's output, each through redact(). */
+export function routerTail(text: string): string[] {
+  return text.split('\n').map((l) => l.trimEnd()).filter(Boolean).slice(-SUBMIT_TAIL_LINES).map((l) => redact(l));
+}
+
 export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
   const d = tier === 'rest' ? restDeps(d0) : d0; // a rest run never touches the nightly status or starts its watcher
   for (const k of BLOCKING_ENV) {
@@ -159,14 +168,23 @@ export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
     const moved = now !== '' && now !== sha && d.run('git', ['checkout', '--detach', '--force', now], wt, d.env).code === 0;
     if (moved) sha = now;
     if (!moved || precheck(d, wt, sha) === 'fail') {
-      d.alarm?.(notRunAlarm(d.now(), `precheck failed at ${sha.slice(0, 7)}; not submitted`));
-      return fail(sha, null, `precheck failed at ${sha.slice(0, 7)}; not submitted`);
+      const saved = readPrecheckChecked(d.statusDir);
+      const base = precheckReason(sha, saved && !('kind' in saved) && saved.sha === sha ? (saved.failing ?? []) : []);
+      const reason = saved && 'kind' in saved ? `${base} (precheck result unreadable: ${saved.file}: ${saved.why})` : base;
+      d.alarm?.(notRunAlarm(d.now(), reason));
+      return fail(sha, null, reason);
     }
   }
   // A tier hands the router explicit spec files: --full keeps the full lane (hardSec 7 h), the files narrow the Playwright run.
   const r = routerCmd(d, wt, ['--full', '--pc-detach', ...(tierSpecs(tier) ?? [])], {});
   const rawId = parseRawId(`${r.stdout}\n${r.stderr}`);
-  if (r.code !== 0 || !rawId) return fail(sha, r.code === 0 ? null : r.code, rawId ? 'submit failed' : 'no job id from the router');
+  if (r.code !== 0 || !rawId) {
+    // Keep the router's last lines (redacted: no host, IP, user or key) so the not-run record says why, not only that it failed.
+    const tail = routerTail(`${r.stdout}\n${r.stderr}`);
+    const why = rawId ? 'submit failed' : 'no job id from the router';
+    if (tail.length > 0) d.err(`nightly: router output (last ${SUBMIT_TAIL_LINES} lines):\n${tail.map((l) => `  ${l}\n`).join('')}`);
+    return fail(sha, r.code === 0 ? null : r.code, tail.length > 0 ? `${why}; router tail: ${tail.join(' | ')}` : why);
+  }
   writeStatus(d.statusDir, pendingStatus(sha, rawId, started, undefined, tier === 'full' ? undefined : tier));
   e2eStart(d.statusDir, sha, rawId, started);
   d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}${tier === 'full' ? '' : ` (tier ${tier})`}\n`);
@@ -185,10 +203,19 @@ export function submitRetry(d: Deps, tier?: NightlyTier): number {
 
 function submitRetryOn(d: Deps, tier?: NightlyTier): number {
   const prev = readStatus(d.statusDir);
-  const st = readRetryState(d.statusDir);
+  // A lost PC job (exit 93) is resubmitted once when the PC is back (nightly-resubmit.ts); probe only for a lost job.
+  if (isJobLost(prev)) {
+    const rs = decideResubmit({ status: prev, probeUp: pcProbeUp(d), priorResubmits: readResubmitCount(d.statusDir, prev), now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0 });
+    d.out(`nightly: ${rs.reason}\n`);
+    if (rs.resubmit && prev) { bumpResubmitCount(d.statusDir, prev); return submit(d, tierOf(prev)); }
+    return 0;
+  }
+  const read = readRetryStateChecked(d.statusDir);
+  // An unreadable file counts as one retry used (fewer retries is the safe direction), never a silent reset of the cap.
+  const st = read.corrupt && prev ? { failedSha: prev.sha, count: 1, lastStartMs: undefined as number | undefined } : read.state;
   const same = st && prev && st.failedSha === prev.sha;
   const mainSha = d.run('git', ['rev-parse', 'main'], d.repo, d.env).stdout.trim();
-  const dec = decidePrecheckRetry({ status: prev, mainSha, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, retriesDone: same ? st.count : 0, ...(same ? { lastStartMs: st.lastStartMs } : {}) });
+  const dec = decidePrecheckRetry({ status: prev, mainSha, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, retriesDone: same ? st.count : 0, ...(same && st.lastStartMs !== undefined ? { lastStartMs: st.lastStartMs } : {}) });
   d.out(`nightly: ${dec.line}\n`);
   if (dec.action !== 'retry' || !prev) return 0;
   mkdirSync(d.statusDir, { recursive: true });
@@ -266,7 +293,18 @@ export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'e
     const o = d.run('git', ['remote', 'get-url', 'origin'], d.repo, d.env);
     const env = noPushEnv(d.env, originUrl(o));
     const inst = d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wt, env, PRECHECK_TIMEOUT_MS);
-    const g = inst.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit'], wt, env, PRECHECK_TIMEOUT_MS) : inst;
+    // The hook tests read slo-status.json from TTE_SLO_DIR; the live shared one can be stale (2026-12-09), so the gate child gets a fresh empty dir (removed after, even on throw), as nightly-push does.
+    let sloDir = '';
+    let g = inst;
+    try {
+      if (inst.code === 0) {
+        mkdirSync(join(d.repo, '.scratch'), { recursive: true });
+        sloDir = mkdtempSync(join(d.repo, '.scratch', 'precheck-gate-slo-'));
+        g = d.run('corepack', ['pnpm', 'gate:commit'], wt, { ...env, TTE_SLO_DIR: sloDir }, PRECHECK_TIMEOUT_MS);
+      }
+    } finally {
+      if (sloDir) rmSync(sloDir, { recursive: true, force: true });
+    }
     const s = makePrecheck(sha, g.code === 0, d.now().toISOString(), g);
     mkdirSync(d.statusDir, { recursive: true });
     writePrecheck(d.statusDir, s);
@@ -351,6 +389,8 @@ export function collect(d: Deps): number {
     try { addNotice(d.statusDir, { at: d.now(), sha: prev.sha, failed: ['nightly e2e died before report'], redmain: false, detail: died.slice(0, 11) }); } catch { /* a notice must never break collect */ }
   }
   for (const l of describeStatus(next, d.now().getTime())) d.out(`${l}\n`);
+  // A collect that ends "PC job lost" is no longer waiting for the 00:15/01:15 submit-retry: decideResubmit decides now (probe, one per night, 07:00 deadline).
+  if (isJobLost(next)) submitRetryOn(d, tierOf(next));
   return 0;
 }
 
@@ -401,7 +441,9 @@ export function status(d: Deps): number {
   const touchedSince = st && SHA_RE.test(st.sha) ? makeTouchedSince((args) => { const r = d.run('git', args, d.repo, d.env); if (r.code !== 0) throw new Error(r.stderr); return r.stdout; }, st.sha) : undefined;
   d.out(`${verdictLineOf(d)}\n`);
   for (const l of morningReport({ status: st, fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime(), touchedSince })) d.out(`${l}\n`);
-  const pre = readPrecheck(d.statusDir);
+  const checked = readPrecheckChecked(d.statusDir);
+  if (checked && 'kind' in checked) d.out(`precheck: unreadable ${checked.file}: ${checked.why}\n`);
+  const pre = checked && 'kind' in checked ? undefined : checked;
   for (const l of describePrecheck(pre)) d.out(`${l}\n`);
   if (pre && !pre.pass && SHA_RE.test(pre.sha)) {
     const r = d.run('git', ['rev-list', '--count', `${pre.sha}..main`], d.repo, d.env);

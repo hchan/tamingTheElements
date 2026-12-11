@@ -2,11 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { SimEventKind, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import {
   CUES, KIND_CUES, KO, SUPER_STARTED, MAX_VOICES, MIN_GAP_MS, NOISE, PITCH_VARY, SILENT, STINGERS, THUMP_GAIN, Voices, WEATHER_CUES,
-  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, heartbeatGap, pickCues, type CueName,
+  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, CROSS_HEAL_GAIN, heartbeatGap, pickCues, DIVERT_GAIN, DIVERT_PITCH, ROLL_GAIN, ROLL_PITCH, SUPER_JUMP_GAIN, SUPER_JUMP_PITCH, type CueName,
 } from './arcade-cues';
-
-type Kind = SimEvent['kind'];
-const ev = (kind: Kind, extra: Record<string, number> = {}, tick = 100, seq = 0): SimEvent => ({ ...extra, tick, sourceId: 1, kind, seq });
+import { ev } from './arcade-audio-testkit';
 
 /** The cues `e` plays, as [name, pitch, gain]. */
 function cues(e: SimEvent): [CueName, number, number][] {
@@ -18,11 +16,87 @@ function cues(e: SimEvent): [CueName, number, number][] {
 const names = Object.keys(SimEventKind) as (keyof typeof SimEventKind)[];
 const arcadeKinds = names.filter((n) => SimEventKind[n] >= 40);
 
+describe('super jump cue', () => {
+  const dashed = ev(SimEventKind.dashed, { dir: 2 });
+  const played = (jumping: (id: number) => boolean): [CueName, number, number][] => {
+    const out: [CueName, number, number][] = [];
+    pickCues(dashed, (n, p, g) => out.push([n, p, g]), () => false, jumping);
+    return out;
+  };
+  it('plays the dash whoosh lower and louder for a super jump, the plain one otherwise', () => {
+    expect(played(() => true)).toEqual([['dash', SUPER_JUMP_PITCH, SUPER_JUMP_GAIN]]);
+    expect(played(() => false)).toEqual([['dash', 1, 1]]);
+    expect(cues(dashed)).toEqual([['dash', 1, 1]]);
+    expect(SUPER_JUMP_PITCH).toBeLessThan(1);
+  });
+  it('asks about the dasher (the event source)', () => {
+    const asked: number[] = [];
+    pickCues({ ...dashed, sourceId: 5 }, () => undefined, () => false, (id) => { asked.push(id); return false; });
+    expect(asked).toEqual([5]);
+  });
+});
+
+describe('roll cue', () => {
+  const dashed = ev(SimEventKind.dashed, { dir: 2 });
+  const played = (jumping: (id: number) => boolean, rolling: (id: number) => boolean): [CueName, number, number][] => {
+    const out: [CueName, number, number][] = [];
+    pickCues(dashed, (n, p, g) => out.push([n, p, g]), () => false, jumping, rolling);
+    return out;
+  };
+  it('plays the dash whoosh at its own pitch and gain for a roll, apart from a super jump and a plain dash', () => {
+    expect(played(() => false, () => true)).toEqual([['dash', ROLL_PITCH, ROLL_GAIN]]);
+    expect(played(() => false, () => false)).toEqual([['dash', 1, 1]]);
+    expect(played(() => true, () => true)).toEqual([['dash', SUPER_JUMP_PITCH, SUPER_JUMP_GAIN]]);
+    expect(new Set([ROLL_PITCH, SUPER_JUMP_PITCH, 1]).size).toBe(3);
+    expect(ROLL_PITCH).toBeLessThan(1);
+    expect(ROLL_PITCH).toBeGreaterThan(SUPER_JUMP_PITCH);
+  });
+  it('asks about the dasher (the event source)', () => {
+    const asked: number[] = [];
+    pickCues({ ...dashed, sourceId: 7 }, () => undefined, () => false, () => false, (id) => { asked.push(id); return false; });
+    expect(asked).toEqual([7]);
+  });
+});
+
+describe('diverted shot cue', () => {
+  it('plays one quieter, higher dash whoosh and leaves a plain dash alone', () => {
+    expect(cues(ev(SimEventKind.projectileDiverted, { x: 1, y: 2 }))).toEqual([['dash', DIVERT_PITCH, DIVERT_GAIN]]);
+    expect(DIVERT_PITCH).toBeGreaterThan(1);
+    expect(DIVERT_GAIN).toBeLessThan(1);
+    expect(cues(ev(SimEventKind.dashed, { dir: 2 }))).toEqual([['dash', 1, 1]]);
+  });
+});
+
+describe('gem cues', () => {
+  it('plays a pickup per element and a fizzle on power -1, none for an unknown element', () => {
+    const gem = (element: number, power: number): CueName[] => cues(ev(SimEventKind.gemTaken, { element, power })).map(([n]) => n);
+    expect(gem(1, 0)).toEqual(['gemPickFire']);
+    expect(gem(2, 2)).toEqual(['gemPickWater']);
+    expect(gem(3, 1)).toEqual(['gemPickEarth']);
+    expect(gem(4, 0)).toEqual(['gemPickAir']);
+    expect(gem(1, -1)).toEqual(['gemFizzFire']);
+    expect(gem(4, -1)).toEqual(['gemFizzAir']);
+    expect(gem(0, 0)).toEqual([]);
+    expect(gem(5, 0)).toEqual([]);
+  });
+});
+
+describe('cross-heal chime', () => {
+  const pulse = (f: Record<string, number>): CueName[] => cues(ev(SimEventKind.otPulse, f)).map(([n]) => n);
+  it('plays heal softly for a heal from another hero', () => {
+    expect(cues(ev(SimEventKind.otPulse, { id: 1, source: 0, heal: 1 }))).toEqual([['heal', 1, CROSS_HEAL_GAIN]]);
+  });
+  it('is silent for self-mending and for a DoT pulse', () => {
+    expect(pulse({ id: 1, source: 1, heal: 1 })).toEqual([]);
+    expect(pulse({ id: 1, source: 0, heal: 0 })).toEqual([]);
+  });
+});
+
 describe('Arcade cue coverage', () => {
   it('gives every Arcade event kind a cue unless it is silent on purpose', () => {
     expect(arcadeKinds.length).toBeGreaterThan(15);
     for (const n of arcadeKinds) {
-      const played = cues(ev(SimEventKind[n], { strength: 1, weather: 1 })).length > 0;
+      const played = cues(ev(SimEventKind[n], { strength: 1, weather: 1, element: 1, power: 0 })).length > 0;
       expect({ kind: n, played }).toEqual({ kind: n, played: SILENT[n] === undefined });
     }
   });
@@ -32,7 +106,7 @@ describe('Arcade cue coverage', () => {
       guarded: 'guard', parried: 'parry', guardBroken: 'crack', dashed: 'dash', perfectDodge: 'dodge', clash: 'clang',
       superStarted: 'super', chargeStarted: 'dash', roundStarted: 'round', fight: 'fight', ko: 'ko', roundEnded: 'roundEnd',
       trapPlaced: 'trapSet', trapArmed: 'trapArm', trapTriggered: 'trapPop', elementalCast: 'elemental',
-      hazardWarn: 'hazardWarn', hazardStrike: 'hazardStrike', ccStarted: 'ccDaze', ccResisted: 'ccResist',
+      hazardWarn: 'hazardWarn', hazardStrike: 'hazardStrike', ccStarted: 'ccDaze', ccResisted: 'ccResist', apocalypse: 'eclipse',
     };
     const expected = Object.fromEntries(Object.entries(byName).map(([n, c]) => [String(SimEventKind[n as keyof typeof SimEventKind]), c]));
     expect(KIND_CUES).toEqual(expected);

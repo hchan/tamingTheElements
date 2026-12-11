@@ -47,7 +47,7 @@ describe('race', () => {
   });
   it('lists rows', () => {
     const ch = findRace('fiara');
-    expect(ch).toBeDefined();
+    expect(ch?.element).toBe('fire');
     if (ch) expect(raceRows(ch)).toContainEqual(['Abilities', 'Fire Heal, Fireball']);
   });
   it('names the Snag slot and says what it does (FUN-DESIGN 2.20)', () => {

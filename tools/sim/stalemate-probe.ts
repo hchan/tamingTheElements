@@ -32,9 +32,18 @@ export function parseProbeArgs(v: { 'ai-level'?: string; 'team-size'?: string })
 }
 
 
+/** Reads and parses a JSON file named by a flag; any failure throws one clean line naming the flag and path. */
+export function readJsonFile(path: string, flag: string): unknown {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch (e) {
+    throw new Error(`--${flag}: cannot read JSON from ${path}: ${(e as Error).message}`, { cause: e });
+  }
+}
+
 /** --find <tournament.json>: re-run the pairings that stalemated there (same base seed 1) and print their cases as JSON. */
 function findCases(path: string, aiLevel: number, teamSizeFlag: 1 | 2): Case[] {
-  const t = JSON.parse(readFileSync(path, 'utf8')) as { seedsPerPairing: number; pairs: { a: string; b: string; endReasons: { stalemate: number } }[] };
+  const t = readJsonFile(path, 'find') as { seedsPerPairing: number; pairs: { a: string; b: string; endReasons: { stalemate: number } }[] };
   const teamSize = teamSizeFlag;
   const out: Case[] = [];
   for (const p of t.pairs) {
@@ -59,6 +68,8 @@ interface Row {
   readonly quietTicks: number;
 }
 
+const USAGE = 'Usage: pnpm ai:stalemates [--find tournament.json [--team-size 1|2]] [--cases file.json] [--ai-level 1..5] [--json]';
+
 function main(): void {
   const { values } = parseArgs({
     options: { cases: { type: 'string' }, 'ai-level': { type: 'string' }, json: { type: 'boolean' }, find: { type: 'string' }, 'team-size': { type: 'string' } },
@@ -67,16 +78,22 @@ function main(): void {
   try {
     parsed = parseProbeArgs(values);
   } catch (e) {
-    console.error(`${(e as Error).message}\nUsage: pnpm ai:stalemates [--find tournament.json [--team-size 1|2]] [--cases file.json] [--ai-level 1..5] [--json]`);
+    console.error(`${(e as Error).message}\n${USAGE}`);
     process.exit(2);
   }
   const { aiLevel, teamSize: teamSizeFlag } = parsed;
   const file = values.cases ?? 'tests/fixtures/ai/stalemate-seeds.json';
-  if (values.find !== undefined) {
-    console.log(JSON.stringify({ cases: findCases(values.find, aiLevel, teamSizeFlag) }, null, 1));
-    process.exit(0);
+  let cases: Case[];
+  try {
+    if (values.find !== undefined) {
+      console.log(JSON.stringify({ cases: findCases(values.find, aiLevel, teamSizeFlag) }, null, 1));
+      process.exit(0);
+    }
+    cases = (readJsonFile(file, 'cases') as { cases: Case[] }).cases;
+  } catch (e) {
+    console.error(`${(e as Error).message}\n${USAGE}`);
+    process.exit(2);
   }
-  const cases = (JSON.parse(readFileSync(file, 'utf8')) as { cases: Case[] }).cases;
   const rows: Row[] = [];
   for (const c of cases) {
     let gap = 0;

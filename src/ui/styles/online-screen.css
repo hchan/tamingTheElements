@@ -156,21 +156,6 @@
   content: none;
 }
 
-/* Friend link: the two role buttons are a gold pair; main.css keeps its 52 px !important minimum. */
-/* main.css's rule for #onlineSetup buttons has three ids (via :has), so the role buttons repeat that to lay label over subline. */
-#menu .onlineP2p:has(#onlineStatus) #onlineSetup button.onlineBig.onlineRole {
-  display: flex;
-  margin: 0;
-}
-#menu .onlineP2p:has(#onlineStatus) #onlineSetup button.onlineBig.onlineRole[hidden] {
-  display: none;
-}
-#menu .onlineP2p #onlineSetup button.onlineBig.onlineRole.onlineDone {
-  background: #1f5a2e;
-  border-color: #6fd08a;
-}
-
-
 /* Phone landscape: no intro, small title, no sublines (still read aloud), selects in a row. */
 @media (orientation: landscape) and (max-height: 500px) {
   #menu .onlineScreen h1.heading {

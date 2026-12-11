@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
 import { isFrozen } from './merge-queue-pure';
 import { coordDir, readCoord } from './coord-state';
-import { EXIT_STALE_BASE, RUNNER_LOG, dedupeQueue, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, resolveBrief } from './mq-runner-pure';
+import { EXIT_STALE_BASE, RUNNER_LOG, dedupeQueue, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -30,7 +30,8 @@ async function main(): Promise<void> {
     const branch = queueBranch(line);
     const row = parseQueueLine(line);
     const subject = row.subject;
-    const drop = (): void => writeFileSync(q, lines.filter((l) => l !== line).map((l) => `${l}\n`).join(''));
+    // Reread at drop time: mq-add.sh may have appended rows during the merge (minutes); rewriting from the stale snapshot lost them.
+    const drop = (): void => writeFileSync(q, removeRow(readFileSync(q, 'utf8'), line));
     const ahead = spawnSync('git', ['rev-list', '--count', `main..${branch}`], { encoding: 'utf8' });
     if (ahead.status !== 0 || ahead.stdout.trim() === '0') {
       console.log(skipLine(branch));

@@ -2,7 +2,7 @@
  * Hidden matchmaking rating (MMR), separate from the visible ladder rating in rating-elo.ts. Pure: no clock, no storage,
  * no network. The visible rank may be soft-reset each season; the hidden rating is never shown and never reset, so
  * pairing stays honest. New players move fast (high K) and settle as games accumulate.
- * See ideas/brainstorm/wow-matchmaking-hidden-mmr.md.
+ * See ideas/done/wow-matchmaking-hidden-mmr.md.
  */
 import { expectedScore, RATING_FLOOR, RATING_START, type MatchResult } from './rating-elo';
 
@@ -11,7 +11,7 @@ export const MMR_START = RATING_START;
 export const MMR_K_PROVISIONAL = 48;
 export const MMR_K_SETTLED = 24;
 /** Games before the settled K applies. */
-const MMR_PROVISIONAL_GAMES = 10;
+export const MMR_PROVISIONAL_GAMES = 10;
 /** Pairing window: base half-width, plus growth per second waited, capped. */
 export const PAIR_BASE_WINDOW = 100;
 const PAIR_WINDOW_PER_SECOND = 10;
@@ -45,7 +45,8 @@ export function pairingDistance(a: number, b: number): number {
 
 /** Acceptable gap for a player who has waited `waitedSeconds`; widens so nobody queues forever. */
 export function pairingWindow(waitedSeconds: number): number {
-  const w = PAIR_BASE_WINDOW + PAIR_WINDOW_PER_SECOND * Math.max(0, Math.floor(waitedSeconds));
+  const waited = Number.isFinite(waitedSeconds) ? Math.max(0, Math.floor(waitedSeconds)) : 0;
+  const w = PAIR_BASE_WINDOW + PAIR_WINDOW_PER_SECOND * waited;
   return Math.min(PAIR_MAX_WINDOW, w);
 }
 

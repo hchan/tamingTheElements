@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { TAU } from '../fx/tau';
 
 /** Pure 2D-canvas painters for the Void stage band (no scene state; see void-stage.ts). */
 export type Ctx2D = NonNullable<ReturnType<Phaser.Textures.CanvasTexture['getContext']>>;
@@ -57,7 +58,7 @@ export function monolith(g: Ctx2D, cx: number, base: number, w: number, h: numbe
   if (voidHash(seed, 2) > 0.45 && h > 34) {
     g.strokeStyle = 'rgba(214,180,255,0.35)';
     g.beginPath();
-    g.arc(cx + tilt * 1.2, top + h * 0.42, w * 0.13, 0, Math.PI * 2);
+    g.arc(cx + tilt * 1.2, top + h * 0.42, w * 0.13, 0, TAU);
     g.moveTo(cx + tilt * 1.2, top + h * 0.42 - w * 0.2);
     g.lineTo(cx + tilt * 1.2, top + h * 0.42 + w * 0.2);
     g.stroke();
@@ -78,7 +79,7 @@ export function watcher(g: Ctx2D, x: number, base: number, s: number, shade: num
     glowAt(g, x + 5 * s, base - 15 * s, 8 * s, 8 * s, '226,200,255', 0.55);
     g.fillStyle = 'rgba(244,232,255,0.9)';
     g.beginPath();
-    g.arc(x + 5 * s, base - 15 * s, 1.1 * s, 0, Math.PI * 2);
+    g.arc(x + 5 * s, base - 15 * s, 1.1 * s, 0, TAU);
     g.fill();
   }
 }

@@ -9,11 +9,13 @@ Rules for all twelve: elemental and non-humanoid (beasts, growths, vents, cairns
 renderer; counterplay always exists (Guard, Dash, Cleanse, fire burns plant and web things); the thing dies on its owner's KO; a visible
 countdown ring. Ticks are 50 Hz game ticks (500 = 10 s). Numbers are first guesses for the balance pass.
 
+Implemented dark: Pax's Grave Tusks (`GRAVE_TUSKS_ENABLED = false` in `src/core/data/arcade-traps.ts`; `TRAP_TUSK_DEF` 0x104 in hit.ts; tests in trap-tusks.test.ts). Flag on, Pax's Spike does 20 damage, lives 160 ticks, cooldown 700, cap 1; the 70 tick stun is clamped to the 60 tick combo stun cap (`COMBO_STUN_CAP_TICKS`), since a longer plain stun would recover the victim instead. Constants are estimates.
+
 ## Table
 
 | Hero | Element | Name | Kind | Builds on | Cooldown (ticks) | Duration after arming (ticks) | Behaviour | Counterplay | Sim hook |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| curomo | water | Brine Leech | minion | Puddle (mobile) | 600 | 250 | A pale eel-leech slides along the floor toward the foe at 70% hero speed and latches on contact for 150 ticks: slow 30%, 1 hp per 10 ticks. Dies on any hit or at 12 hp. | Cleanse or Dash breaks the latch; any hit kills it; fire evaporates it; Guard blocks the latch | Trap entity gets a `chase` flag: each tick it steps toward the foe; on overlap it applies the Puddle slow plus a drip tick. 5 hp tithe on cast. |
+| curomo | water | Brine Leech | minion | Puddle (mobile) | 600 | 250 | A pale eel-leech slides along the floor toward the foe at 70% hero speed and latches on contact for 150 ticks: slow 30%, 1 hp per 10 ticks. Dies on any hit or at 12 hp. | Cleanse or Dash breaks the latch; any hit kills it; fire evaporates it; Guard blocks the latch | Trap entity gets a `chase` flag: each tick it steps toward the foe; on overlap it applies the Puddle slow plus a drip tick. 5 hp tithe on cast.  Dark slice in code: BRINE_LEECH_ENABLED=false (arcade-traps.ts). |
 | ishimi | water | Bloat Slime | trap | Puddle | 500 | 250 | A slime sac swells during arming, bursts on touch into three globs: foe slowed 50% for 120 ticks and the floor stays sticky for 60 ticks. | Dash through; Cleanse; burning the sac early (it pops for no damage) | Puddle with a longer linger and a splash radius; no new state. |
 | morblass | water | Rime Urchin | trap | Spike | 550 | 160 | A frozen urchin mine: spines extend when armed; touch freezes (stun 40 ticks) and deals 12. | Guard stops the freeze; Cleanse after; fire melts it in 20 ticks | Spike with shorter stun, a lower hit and a `freeze` status tag for the view. |
 | cyclonius | air | Dust Devil | minion | Gust (mobile) | 650 | 200 | A small whirl of grit drifts at the foe on a slight curve, shoving (light knockback every 40 ticks, no damage); pushes foes toward walls and traps. | Guard; Dash sideways; 10 hp of damage kills it | Gust with a `chase` flag and a repeating shove instead of a single one; curve from a deterministic offset by tick. |
@@ -49,3 +51,7 @@ with ripples and bubbles, Spike a ring of bone tusks heaving up, Gust a counter-
 segment at a time while the accents grow (`arm` 0 to 1, drawn dim); armed is the full ring pulsing; the last 40 ticks quicken the
 motion (`urgency`); reduced motion freezes the clock at a fixed pose. The trigger range is a faint dotted ground ellipse, not a box. Headless screenshots: `tests/e2e/trap-art.spec.ts`. The twelve signature things reuse these four
 painters first (Builds on column), then get their own painters when each is implemented.
+
+Dark sim for Sindarosa slot 3 (Ashen Maw) is behind `ASH_MAW_ENABLED = false`; flag on she plants a Spike variant (18 damage, 60 tick root, burning, cooldown 550, life 160). See ideas/done/signature-slot3-sindarosa-dark.md.
+
+Dark sim for Lavax slot 3 (Lava Crack) is behind `LAVA_CRACK_ENABLED = false`; flag on his Fire Bomb has cap 1, cooldown 600, life 120 after arming, erupts (22 damage, 112 px, burning) and leaves a lava pool for 100 ticks (1 damage per 10 ticks; a fireBomb table entry with armAt -1, no new TrapKind). See ideas/done/signature-slot3-lavax-dark.md.
