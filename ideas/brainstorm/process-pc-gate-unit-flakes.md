@@ -59,3 +59,7 @@ exceeded when the first lint lands on a busy worker. Cause class: load plus a ti
    `status: done` makes the precheck exit non-zero.
 
 Files: `tests/lint/core-bans.test.ts`, `vitest.config.ts`, `tools/ci/merge-queue*` (precheck), `tests/repo/ideas-queue.test.ts`.
+
+## Progress
+
+- 2026-12-11: core-bans item done. Deleted the four `60_000` overrides in `tests/lint/core-bans.test.ts`; added guard `tests/repo/no-low-test-timeouts.test.ts` (failed on the old code listing the four core-bans lines). 42 other files already carry lower per-test timeouts and are listed in the guard's `LEGACY` set (shrink-only follow-up).

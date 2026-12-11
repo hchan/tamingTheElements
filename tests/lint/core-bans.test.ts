@@ -99,11 +99,11 @@ describe('core purity lint bans', () => {
       ([ruleId, text]) => !messages.some((m) => m.ruleId === ruleId && m.message.includes(text)),
     );
     expect(missing).toEqual([]);
-  }, 60_000);
+  });
 
   it('accepts good.core.ts with zero messages', async () => {
     expect(await lint('good.core.ts')).toEqual([]);
-  }, 60_000);
+  });
 
   it('has an expectation for every bypass fixture', () => {
     const files = readdirSync(resolve(root, 'tests/lint/fixtures')).filter((f) => f.startsWith('bypass-'));
@@ -113,7 +113,7 @@ describe('core purity lint bans', () => {
   it.each(bypasses)('%s fails lint with %s (%s)', async (file, ruleId, text) => {
     const messages = await lint(file);
     expect(messages.filter((m) => m.ruleId === ruleId).map((m) => m.message)).toContainEqual(expect.stringContaining(text));
-  }, 60_000);
+  });
 
   it('applies the full ban lists to a real src/core file (flat config replaces rule options, so test the merged result)', async () => {
     const config = (await eslint.calculateConfigForFile(resolve(root, 'src/core/sim/step.ts'))) as {
@@ -130,5 +130,5 @@ describe('core purity lint bans', () => {
     for (const text of ['Math[...]', 'Math as a value', 'Math member', 'toLocaleString', 'sort()', 'await', 'async', 'toFixed']) {
       expect(options('no-restricted-syntax')).toContain(text);
     }
-  }, 60_000);
+  });
 });
