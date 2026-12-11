@@ -10,7 +10,7 @@ import { MUTE_STORAGE_KEY } from '../../src/game/audio/arena-audio';
 
 // World Tour (FUN-DESIGN 2.18) lives in its own key. It must not read or write the Classic save, the settings
 // (they share the save key), the mute or record-playtests settings, or the Tester (cheats) state.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const OTHER_KEYS = [SAVE_KEY, BACKUP_KEY, TESTER_STORAGE_KEY, MUTE_STORAGE_KEY, 'tte.recordPlaytests'];
 const HERO = ['fiara', 'rokcore', 'curomo'] as CharacterId[];
 
@@ -22,7 +22,12 @@ describe('Tour store isolation', () => {
   it('the source imports no save store, settings, tester or audio module and names no other key', () => {
     const src = readFileSync(resolve(root, 'src/game/app/tour-store.ts'), 'utf8');
     const imports = src.split('\n').filter((l) => l.startsWith('import '));
-    expect(imports).toEqual(["import { parseRun, serializeRun, type TourRun } from './tour-model';"]);
+    // safeLocalStorage is allowed: it is only a try/catch getter for globalThis.localStorage and holds no save-store,
+    // settings, tester or audio state, and no key.
+    expect(imports).toEqual([
+      "import { parseRun, serializeRun, type TourRun } from './tour-model';",
+      "import { safeLocalStorage } from '../platform/storage/local-save-store';",
+    ]);
     expect(src).not.toMatch(/sessionStorage|indexedDB/);
     for (const k of OTHER_KEYS) expect(src).not.toContain(k);
   });

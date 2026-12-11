@@ -1,0 +1,121 @@
+import type Phaser from 'phaser';
+import { describe, expect, it } from 'vitest';
+import { GEM_STRIDE, GEM_TEAM_BASE, GEM_WORLD_BASE, GEMS_LENGTH, GemF, GemT, GemW, SimEventKind, type RenderView, type SimEvent } from '@core/index';
+import { burstLife } from './gem-burst';
+import { BURST_DEPTH, BURST_VIEW_SCALE, gemViewState, mountGemView, untakenGems } from './gem-view';
+
+type Fn = () => void;
+class Emitter {
+  private readonly map = new Map<string, { fn: Fn; once: boolean }[]>();
+  on(n: string, fn: Fn): this { this.map.set(n, [...(this.map.get(n) ?? []), { fn, once: false }]); return this; }
+  once(n: string, fn: Fn): this { this.map.set(n, [...(this.map.get(n) ?? []), { fn, once: true }]); return this; }
+  off(n: string, fn: Fn): this { this.map.set(n, (this.map.get(n) ?? []).filter((l) => l.fn !== fn)); return this; }
+  emit(n: string): void {
+    const ls = this.map.get(n) ?? [];
+    this.map.set(n, ls.filter((l) => !l.once));
+    for (const l of ls) l.fn();
+  }
+  get count(): number { let c = 0; for (const l of this.map.values()) c += l.length; return c; }
+}
+
+function setup(): { scene: Phaser.Scene; events: Emitter; calls: { fills: number; glowAlphas: number[]; destroyed: boolean; made: number; rings: number } } {
+  const events = new Emitter();
+  const calls = { fills: 0, glowAlphas: [] as number[], destroyed: false, made: 0, rings: 0 };
+  const g: Record<string, unknown> = {
+    setDepth: () => g, clear: () => g, beginPath: () => g, moveTo: () => g, lineTo: () => g, closePath: () => g, strokePath: () => g, strokeCircle: () => { calls.rings++; return g; }, lineStyle: () => g,
+    fillStyle: (_c: number, a: number) => { calls.glowAlphas.push(a); return g; },
+    fillPath: () => { calls.fills++; return g; },
+    destroy: () => { calls.destroyed = true; },
+  };
+  const scene = { events, add: { graphics: () => { calls.made++; return g; } } } as unknown as Phaser.Scene;
+  return { scene, events, calls };
+}
+
+const block = (placed: number, taken: number[]): Int32Array => {
+  const a = new Int32Array(GEMS_LENGTH);
+  taken.forEach((t, i) => { a[i * GEM_STRIDE + GemF.x] = 100 + i; a[i * GEM_STRIDE + GemF.y] = 200; a[i * GEM_STRIDE + GemF.taken] = t; });
+  a[GEM_WORLD_BASE + GemW.placed] = placed;
+  return a;
+};
+const view = { tick: 10, arcade: () => ({ stage: 1 }), forEachCharacter: () => undefined } as unknown as RenderView;
+const taken = (power: number): SimEvent => ({ tick: 10, sourceId: 0, kind: SimEventKind.gemTaken, seq: 0, team: 0, gem: 0, element: 1, power, x: 50, y: 60 });
+
+describe('untakenGems', () => {
+  it('lists untaken gems only, and none when absent or unplaced', () => {
+    expect(untakenGems(undefined)).toEqual([]);
+    expect(untakenGems(new Int32Array(0))).toEqual([]);
+    expect(untakenGems(block(0, [0, 0, 0]))).toEqual([]);
+    expect(untakenGems(block(1, [0, 1, 0]))).toEqual([{ x: 100, y: 200 }, { x: 102, y: 200 }]);
+  });
+});
+
+describe('mountGemView', () => {
+  it('draws the gems present and nothing when there are none', () => {
+    const a = setup();
+    mountGemView(a.scene, view, () => block(1, [0, 0, 0]), () => false);
+    a.events.emit('postupdate');
+    expect(gemViewState(a.scene)?.gems).toHaveLength(3);
+    expect(a.calls.fills).toBe(3);
+    const b = setup();
+    mountGemView(b.scene, view, () => undefined, () => false);
+    b.events.emit('postupdate');
+    expect(b.calls.made).toBe(0);
+    expect(gemViewState(b.scene)?.gems).toEqual([]);
+  });
+
+  it('holds a steady glow under reduced motion', () => {
+    const run = (reduced: boolean, tick: number): number[] => {
+      const a = setup();
+      mountGemView(a.scene, { tick, arcade: () => ({ stage: 2 }), forEachCharacter: () => undefined } as unknown as RenderView, () => block(1, [0, 1, 1]), () => reduced);
+      a.events.emit('postupdate');
+      return a.calls.glowAlphas;
+    };
+    expect(run(true, 0)).toEqual(run(true, 33));
+    expect(run(false, 0)).not.toEqual(run(false, 30));
+  });
+
+  it('draws a burst for a gemTaken event and expires it', () => {
+    const a = setup();
+    const v = { tick: 10, arcade: () => ({ stage: 1 }), forEachCharacter: () => undefined };
+    const feed = mountGemView(a.scene, v as unknown as RenderView, () => undefined, () => false);
+    feed([taken(0)]);
+    a.events.emit('postupdate');
+    expect(gemViewState(a.scene)?.bursts).toBe(1);
+    expect(a.calls.fills).toBeGreaterThan(0);
+    v.tick = 10 + burstLife('pickup') + 1;
+    a.events.emit('postupdate');
+    expect(gemViewState(a.scene)?.bursts).toBe(0);
+  });
+
+  it('rings a Giant fighter and stops when the buff ends', () => {
+    const a = setup();
+    const gems = new Int32Array(GEMS_LENGTH);
+    gems[GEM_TEAM_BASE + GemT.active] = 3;
+    gems[GEM_TEAM_BASE + GemT.until] = 100;
+    const v = { tick: 10, arcade: () => ({ stage: 1, gameTick: v.tick }), forEachCharacter: (f: (c: unknown) => void) => { f({ team: 0, flags: 0, x: 0, y: 0, w: 40, h: 60 }); } };
+    mountGemView(a.scene, v as unknown as RenderView, () => gems, () => false);
+    a.events.emit('postupdate');
+    expect(gemViewState(a.scene)?.rings).toBe(1);
+    expect(a.calls.rings).toBe(1);
+    v.tick = 100;
+    a.events.emit('postupdate');
+    expect(gemViewState(a.scene)?.rings).toBe(0);
+  });
+
+  it('cleans up on shutdown', () => {
+    const a = setup();
+    mountGemView(a.scene, view, () => block(1, [0, 0, 0]), () => false);
+    a.events.emit('postupdate');
+    a.events.emit('shutdown');
+    expect(a.calls.destroyed).toBe(true);
+    expect(a.events.count).toBe(0);
+    expect(gemViewState(a.scene)).toBeUndefined();
+  });
+});
+
+describe('burst legibility minimums', () => {
+  it('draws bursts above fighters at no less than 3x the painter radius', () => {
+    expect(BURST_VIEW_SCALE).toBeGreaterThanOrEqual(3);
+    expect(BURST_DEPTH).toBeGreaterThan(0);
+  });
+});

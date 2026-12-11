@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { hash01, mute, toPts } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * Grim ground marks for the Arcade terrain patches (owner: the pads read as flat UI boxes). Each fire, water or air patch is a
@@ -23,7 +24,7 @@ function outline(x: number, y: number, w: number, h: number, seed: number, scale
   const cx = x + w / 2;
   const cy = y + h / 2;
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
+    const a = (i / n) * TAU;
     const c = Math.cos(a);
     const s = Math.sin(a);
     const k = (0.84 + hash01(i, seed) * 0.16) * scale;
@@ -84,7 +85,7 @@ export function drawPad(g: Gfx, stage: number, x: number, y: number, w: number, 
   // Element marks.
   if (stage === 1) {
     for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2 + hash01(k, seed) * 0.8;
+      const a = (k / 6) * TAU + hash01(k, seed) * 0.8;
       crack(g, cx + Math.cos(a) * 14, cy + Math.sin(a) * 14, cx + Math.cos(a) * w * 0.38, cy + Math.sin(a) * h * 0.38, seed + k * 3, look.mark, 0.95);
     }
     for (let k = 0; k < 7; k++) g.fillStyle(0xffb347, 0.8).fillRect(x + w * (0.2 + 0.6 * hash01(k, seed + 21)), y + h * (0.2 + 0.6 * hash01(k, seed + 22)), 2, 2);
@@ -93,7 +94,7 @@ export function drawPad(g: Gfx, stage: number, x: number, y: number, w: number, 
     g.fillStyle(look.rune, 0.07).fillEllipse(cx - w * 0.14, cy - h * 0.12, w * 0.3, h * 0.12);
   } else {
     for (let k = 0; k < 9; k++) {
-      const a = hash01(k, seed) * Math.PI * 2;
+      const a = hash01(k, seed) * TAU;
       const r0 = 18 + hash01(k, seed + 1) * 24;
       g.lineStyle(1, look.mark, 0.35).lineBetween(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0 * 0.8, cx + Math.cos(a + 0.5) * (r0 + 30), cy + Math.sin(a + 0.5) * (r0 + 30) * 0.8);
     }

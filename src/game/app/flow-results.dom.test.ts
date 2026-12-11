@@ -5,13 +5,16 @@ import type { UiFlags } from '../platform/flags';
 import { createLocalSaveStore } from '../platform/storage/local-save-store';
 import { createMemoryStorage, type Result, type SaveStore } from '../platform/storage/save-store';
 import type { ArenaLaunch } from '../scenes/launch';
+import { FORBIDDEN_WORDS_RE } from '@ui/forbidden-words-testkit';
+import { DOWNLOAD_REPLAY_ID } from '@ui/screens/arcade-versus-results';
+import { WIN_QUOTE_CLASS } from '@ui/screens/results';
 import { clock, createRigs, fakeGame, flush, freshSave, launchOf as launchOfKit, newSession, started as startedKit, uiFor, WIN, type Over, type Rig } from './flow-kit';
 
 const m = vi.hoisted(() => ({
   webgl: true,
   createGame: vi.fn(),
   persistence: vi.fn(),
-  download: vi.fn(),
+  download: vi.fn((): Promise<void> => Promise.resolve()),
 }));
 
 vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => m.webgl }));
@@ -20,7 +23,7 @@ vi.mock('../platform/storage/idb-save-store', () => ({ requestPersistence: m.per
 vi.mock('./download', () => ({ downloadReplay: m.download }));
 vi.mock('../platform/record-setting', () => ({ getRecordSetting: () => false }));
 
-const { AppFlow, enemyAgent, toCoreSetup } = await import('./flow');
+const { AppFlow, enemyAgent, RETRY_SAVE_ID, toCoreSetup } = await import('./flow');
 const { rig, pendingRig } = createRigs(AppFlow);
 const started = (): Promise<void> => startedKit(m);
 const launchOf = (): ArenaLaunch => launchOfKit(m);
@@ -34,7 +37,7 @@ beforeAll(async () => {
     import('../replay/playtest-recorder'),
     import('../boot/phaser-config'),
   ]);
-}, 60_000);
+});
 
 beforeEach(() => {
   m.webgl = true;
@@ -74,9 +77,10 @@ describe('results screen', () => {
     s.mount(page);
     expect(page.textContent).toContain('Victory!');
     expect(page.textContent).toContain('XP');
+    expect(page.querySelector(`.${WIN_QUOTE_CLASS}`)).not.toBeNull();
     expect(page.querySelectorAll('a.menuLink').length).toBe(3);
-    expect(page.querySelector('#retrySave')).toBeNull();
-    expect(page.querySelector('#downloadReplay')).toBeNull();
+    expect(page.querySelector(`#${RETRY_SAVE_ID}`)).toBeNull();
+    expect(page.querySelector(`#${DOWNLOAD_REPLAY_ID}`)).toBeNull();
     s.unmount();
     expect(page.querySelector('.menuPage')).toBeNull();
   });
@@ -93,9 +97,9 @@ describe('results screen', () => {
     const page = document.createElement('div');
     r.screens.victory(null).mount(page);
     expect(page.querySelector('[role=alert]')?.textContent).toContain('injected save failure');
-    page.querySelector<HTMLButtonElement>('#retrySave')?.click();
+    page.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`)?.click();
     await flush();
-    expect(page.querySelector('#retrySave')).toBeNull();
+    expect(page.querySelector(`#${RETRY_SAVE_ID}`)).toBeNull();
     expect(page.querySelector('[role=alert]')).toBeNull();
   });
 
@@ -117,9 +121,9 @@ describe('results screen', () => {
     const page = document.createElement('div');
     r.screens.victory(null).mount(page);
     expect(page.querySelector('[role=alert]')?.textContent).toContain('disk full');
-    page.querySelector<HTMLButtonElement>('#retrySave')?.click();
+    page.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`)?.click();
     await flush();
-    expect(page.querySelector('#retrySave')).not.toBeNull();
+    expect(page.querySelector(`#${RETRY_SAVE_ID}`)).not.toBeNull();
     expect(page.querySelector('[role=alert]')?.textContent).toContain('disk full');
   });
 
@@ -143,6 +147,20 @@ describe('results screen', () => {
     expect(page.querySelector('[role=alert]')?.textContent).toContain('kaboom');
   });
 
+  it('a snagged opponent is announced as Snagged, never Captured', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig({}, {});
+    r.screens.loading(null).mount(r.host);
+    await started();
+    launchOf().onEnd?.({ ...WIN, capturedIndices: [0] });
+    await flush();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    const line = [...page.querySelectorAll('p')].find((p) => /^Snagged /.test(p.textContent));
+    expect(line?.textContent).toMatch(/^Snagged .+!$/);
+    expect(page.textContent).not.toMatch(FORBIDDEN_WORDS_RE);
+  });
+
   it('tester results mention the real save when progress is kept', async () => {
     const session = newSession();
     session.enable();
@@ -157,7 +175,8 @@ describe('results screen', () => {
 describe('enemyAgent', () => {
   it('falls back to a bot with an empty roster and a scripted AI otherwise', async () => {
     const save = freshSave();
-    expect(await enemyAgent({ p1: [], p2: [] })).toBeDefined();
-    expect(await enemyAgent(toCoreSetup(uiFor(save), save, 1))).toBeDefined();
+    const { RandomBot, ScriptedAI } = await import('@core/lazy-index');
+    expect(await enemyAgent({ p1: [], p2: [] })).toBeInstanceOf(RandomBot);
+    expect(await enemyAgent(toCoreSetup(uiFor(save), save, 1))).toBeInstanceOf(ScriptedAI);
   });
 });

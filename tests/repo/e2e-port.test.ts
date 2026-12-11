@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { assertBrowserSlot, defaultE2ePort, e2eBuildDir, e2ePagesPort, e2ePort, reuseServer } from '../../tools/ci/e2e-port';
+import { assertBrowserSlot, defaultE2ePort, e2eBuildDir, e2ePagesPort, e2ePort, parseE2ePort, reuseServer } from '../../tools/ci/e2e-port';
+
+describe('parseE2ePort', () => {
+  it('accepts plain digits 1024..65535 only', () => {
+    expect(parseE2ePort('7946')).toBe(7946);
+    expect(parseE2ePort('1024')).toBe(1024);
+    expect(parseE2ePort('65535')).toBe(65535);
+    for (const bad of ['', 'abc', '7946x', '0x1F00', '1e4', '80', '70000', ' 7946']) {
+      expect(() => parseE2ePort(bad), JSON.stringify(bad)).toThrow(/E2E_PORT/);
+    }
+    expect(() => e2ePort('/x', { E2E_PORT: '7946x' })).toThrow(/E2E_PORT/);
+  });
+});
 
 describe('e2e ports', () => {
   it('is deterministic and inside 7000-7899', () => {

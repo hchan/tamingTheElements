@@ -30,6 +30,8 @@ export * from './data/release';
 export * from './data/text-ids';
 export * from './rules/new-game';
 export { ARCADE_SNAG_SLOT, METER_BAR, METER_BARS, METER_MAX } from './data/arcade';
+// Per-hero super specs (pure data; the hero panel reads `drainPm` for its super-drain chip). Same binding as `index.ts`.
+export { RACE_SUPERS } from './data/arcade-supers';
 export * from './rules/progression';
 export * from './rules/results';
 export * from './data/abilities-a';

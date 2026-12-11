@@ -1,7 +1,7 @@
 import { openDB, type DBSchema } from 'idb';
 import type { ReplayFile } from '@core/menu-index';
 
-export const REPLAY_DB = 'tte-replays';
+const REPLAY_DB = 'tte-replays';
 export const MAX_REPLAYS = 5;
 
 interface StoredReplay {
@@ -27,12 +27,29 @@ export interface ReplayStore {
 /** Local-only IndexedDB store (its own database, so the save database is untouched). Used only when recording is enabled. */
 export function createReplayStore(now: () => number, max: number = MAX_REPLAYS, name: string = REPLAY_DB): ReplayStore {
   let dbPromise: ReturnType<typeof openDB<ReplayDb>> | undefined;
-  const db = (): ReturnType<typeof openDB<ReplayDb>> =>
-    (dbPromise ??= openDB<ReplayDb>(name, 1, {
+  const db = (): ReturnType<typeof openDB<ReplayDb>> => {
+    if (dbPromise) return dbPromise;
+    const p = openDB<ReplayDb>(name, 1, {
       upgrade: (d) => {
         d.createObjectStore('replays', { autoIncrement: true });
       },
-    }));
+      // A newer tab wants to upgrade: release our connection and reopen on next use.
+      blocking: () => {
+        const old = dbPromise;
+        dbPromise = undefined;
+        void old?.then((d) => { d.close(); }, () => undefined);
+      },
+      terminated: () => {
+        dbPromise = undefined;
+      },
+    });
+    dbPromise = p;
+    // A failed open must not poison the store for the session: the next call retries.
+    p.catch(() => {
+      if (dbPromise === p) dbPromise = undefined;
+    });
+    return p;
+  };
   return {
     async add(replay) {
       const d = await db();

@@ -1,18 +1,10 @@
 import { Cmd, type ObservationView } from '@core/index';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BINDINGS, type KeyEffect, type KeyInput, rebind } from './key-map';
+import { DEFAULT_BINDINGS, type KeyEffect, rebind } from './key-map';
+import { keyInput as key } from './key-input-testkit';
 import { KeyboardAgent } from './keyboard-agent';
 
 const view = {} as ObservationView;
-const key = (type: KeyInput['type'], code: string, extra: Partial<KeyInput> = {}): KeyInput => ({
-  type,
-  code,
-  shiftKey: false,
-  ctrlKey: false,
-  repeat: false,
-  ...extra,
-});
-
 function make(capturable = false, cheatsEnabled = false) {
   const effects: KeyEffect[] = [];
   const agent = new KeyboardAgent({ capturable: () => capturable, cheatsEnabled, onEffect: (e) => effects.push(e) });

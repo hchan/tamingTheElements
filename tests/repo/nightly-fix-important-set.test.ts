@@ -10,7 +10,7 @@ describe('nightly-fix confirming run covers the important set (nightly-fix-impor
   it('submits exactly the important spec files after --full --pc-detach', () => {
     go({ mergedNames: WIDE });
     const [submit] = fullRunCalls();
-    expect(submit).toBeDefined();
+    expect(submit).toContain('run --full --pc-detach');
     const [head, files] = (submit ?? '').split(' -- ');
     expect(head).toContain('run --full --pc-detach');
     expect((files ?? '').split(' ')).toEqual(important());
@@ -18,7 +18,7 @@ describe('nightly-fix confirming run covers the important set (nightly-fix-impor
   it('TTE_NIGHTLY_FIX_FULL=1 runs the whole suite: no file list', () => {
     go({ mergedNames: WIDE, env: { TTE_NIGHTLY_FIX_FULL: '1' } });
     const [submit] = fullRunCalls();
-    expect(submit).toBeDefined();
+    expect(submit).toMatch(/run --full --pc-detach$/);
     expect(submit).not.toContain(' -- ');
     expect(submit).not.toContain('.spec.ts');
     expect(submit).toMatch(/--full --pc-detach$/);

@@ -27,14 +27,19 @@ export async function main(argv: readonly string[]): Promise<number> {
         json: { type: 'boolean', default: false },
       },
     });
+    const INT_FLAGS: readonly string[] = ['ticks', 'batch-every', 'delay', 'rollback', 'seed'];
+    const PCT_FLAGS: readonly string[] = ['dup', 'reorder', 'loss'];
     const num = (k: keyof typeof values, fallback?: number): number => {
       const raw = values[k];
       if (raw === undefined && fallback !== undefined) return fallback;
+      const isInt = INT_FLAGS.includes(k);
+      const shape = isInt ? /^\d+$/ : /^\d+(\.\d+)?$/;
+      if (typeof raw !== 'string' || !shape.test(raw)) throw new Error(`bad --${k}`);
       const v = Number(raw);
-      if (typeof raw !== 'string' || !Number.isFinite(v) || v < 0) throw new Error(`bad --${k}`);
+      if (!Number.isFinite(v) || (PCT_FLAGS.includes(k) && v > 100) || (k === 'batch-every' && v < 1)) throw new Error(`bad --${k}`);
       return v;
     };
-    const base = PROFILES[values.profile];
+    const base = (PROFILES as Readonly<Record<string, LinkProfile | undefined>>)[values.profile];
     if (base === undefined) throw new Error(`unknown --profile ${values.profile} (${Object.keys(PROFILES).join(', ')})`);
     const profile: LinkProfile = {
       latencyMs: num('latency', base.latencyMs),

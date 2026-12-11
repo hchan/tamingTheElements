@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { coordDir, parseQueue, readCoord } from './coord-state';
 
-export interface CancelInput {
+interface CancelInput {
   branch: string;
   headSha: string;
   mainSha: string;

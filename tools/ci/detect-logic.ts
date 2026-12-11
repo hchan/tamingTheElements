@@ -2,6 +2,7 @@
 // No clock, no I/O: `now` is an input. Any verdict that is missing, skipped,
 // not-run, cancelled or 124 counts as "no verdict", and no verdict is red.
 import config from './detect.json';
+import { DAY_MS, MIN_MS, pad2 } from './time-units';
 
 export type Span = readonly [string, string];
 export interface Beat { at: string; exit: number }
@@ -30,8 +31,8 @@ export interface DetectConfig {
   fixloopBy: string;
 }
 
-const MIN = 60_000;
-const DAY = 24 * 60 * MIN;
+const MIN = MIN_MS;
+const DAY = DAY_MS;
 const VERDICTS = new Set(['pass', 'red']);
 
 const ms = (iso: string): number => Date.parse(iso);
@@ -53,9 +54,8 @@ export function awakeMs(from: number, to: number, awake: readonly Span[]): numbe
 
 function localParts(t: number, tz: number): { date: string; minutes: number } {
   const d = new Date(t + tz * MIN);
-  const p = (n: number): string => String(n).padStart(2, '0');
   return {
-    date: `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`,
+    date: `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`,
     minutes: d.getUTCHours() * 60 + d.getUTCMinutes(),
   };
 }

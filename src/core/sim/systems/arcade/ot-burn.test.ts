@@ -35,9 +35,9 @@ const hit = (w: SimWorld, d: number): SimEvent[] => {
 };
 
 describe('OT1 burn rider', () => {
-  it('the table names two fire abilities, both burning, and both exist', () => {
+  it('the table names three fire abilities, both burning, and both exist', () => {
     const burners = OT_RIDERS.filter((r) => r.kind === OtKind.burning);
-    expect(burners.map((r) => r.slug)).toEqual(['crimson-fire', 'scorch-breath']);
+    expect(burners.map((r) => r.slug)).toEqual(['crimson-fire', 'scorch-breath', 'fire-blast']);
     for (const r of burners) {
       expect(r.kind).toBe(OtKind.burning);
       expect(def(r.slug)).toBeGreaterThanOrEqual(0);
@@ -45,7 +45,7 @@ describe('OT1 burn rider', () => {
   });
 
   it('flag on: crimson-fire and scorch-breath leave burning on a landed hit', () => {
-    for (const slug of ['crimson-fire', 'scorch-breath']) {
+    for (const slug of ['crimson-fire', 'scorch-breath', 'fire-blast']) {
       const w = duel(true);
       hit(w, def(slug));
       expect(hasStatus(w.state, VICTIM, StatusId.burning)).toBe(true);
@@ -67,5 +67,13 @@ describe('OT1 burn rider', () => {
     hit(w, def('crimson-fire'));
     hit(w, def('scorch-breath'));
     expect(hasStatus(w.state, VICTIM, StatusId.burning)).toBe(false);
+  });
+});
+
+describe('bleed rider default', () => {
+  it('BLEED_ENABLED is off: rock-pellet leaves nothing even with the flag on', () => {
+    const w = duel(true);
+    hit(w, def('rock-pellet'));
+    expect(hasStatus(w.state, VICTIM, StatusId.bleed)).toBe(false);
   });
 });

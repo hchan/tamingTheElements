@@ -1,17 +1,17 @@
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { main } from '../../tools/ci/run-ledger-verify';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+import { repoRoot as ROOT } from './helpers/repo-root';
+import { fakeSha } from './helpers/fake-sha';
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
 const scratch = mkdtempSync(join(ROOT, '.scratch/run-ledger-verify-'));
 afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });
 });
 let n = 0;
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const lines = (rows: object[]): string => rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '');
 
 /** A dir with a gate run g1 (ok), an e2e night n1 (red) in the ledger; the old files match unless `oldVerdict` differs. */
@@ -88,6 +88,19 @@ describe('runs:verify and runs:tail', () => {
     writeFileSync(join(d, 'runs.jsonl'), '');
     expect(run('verify', ['--json'], d).code).toBe(2);
   });
+  it('tail rejects a --n that is not an integer >= 1', () => {
+    const d = fixture();
+    expect(run('tail', ['--n', '1'], d).out).toHaveLength(1);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const bad of ['0', 'x', '-2', '1e1', '0x10', ' 5', '+5', '5.0', '']) {
+      const r = run('tail', ['--n', bad], d);
+      expect(r.code).toBe(2);
+      expect(r.out).toHaveLength(0);
+    }
+    expect(err).toHaveBeenCalledTimes(9);
+    err.mockRestore();
+  });
+
   it('tail filters by kind and machine', () => {
     const d = fixture();
     expect(run('tail', [], d).out).toHaveLength(2);

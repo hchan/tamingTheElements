@@ -18,7 +18,7 @@ const FRONT_DEPTH = CC_DEPTH + 0.01;
 /** Far half of an orbit: behind the hero (0), over the hero's shadow and aura. */
 const BEHIND_DEPTH = -0.2;
 const ADD = 1; // Phaser.BlendModes.ADD
-export const BENCHED_OR_DEAD = 16 | 32;
+export const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 export const SLOTS = 64;
 const STATUS_FREEZE = 5;
 const STATUS_SLOW = 6;

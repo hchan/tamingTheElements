@@ -7,7 +7,7 @@ import { hash01 } from './grim-fx';
  */
 export const CRIMSON_SPRITE = 'crimsonFire';
 export const CRIMSON_TICKS = 12;
-export const CRIMSON_COLOR = 0xd8481f;
+const CRIMSON_COLOR = 0xd8481f;
 const REACH = 80;
 const HALF_WIDTH = 20;
 

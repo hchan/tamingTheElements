@@ -1,4 +1,5 @@
 import { hash01 } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * Brazgor cast FX (roster24, fire melee), view only: Forge Gore gets an overhead anvil-strike arc with a ground-spark burst in
@@ -59,7 +60,7 @@ export function moltenHide(x: number, y: number, age: number, reduced: boolean):
   const r = 30 + 8 * Math.sin(t * Math.PI);
   const embers: { x: number; y: number; r: number }[] = [];
   for (let i = 0; i < 10; i++) {
-    const ang = (i / 10) * Math.PI * 2 + hash01(i, 61) * 0.5;
+    const ang = (i / 10) * TAU + hash01(i, 61) * 0.5;
     const rise = reduced ? 0 : t * (20 + hash01(i, 62) * 24);
     embers.push({ x: x + Math.cos(ang) * r, y: y - Math.sin(ang) * r * 0.8 - rise, r: 3 * (1 - t * 0.5) });
   }

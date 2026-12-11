@@ -33,7 +33,7 @@ export function applyWound(s: SimState, attacker: number, victim: number, def: A
 
 /**
  * Pull and throw riders, after the hit's own knockback: a pull drags the victim `pullPx` px back toward the caster (the
- * projectile's dir reversed), a grab throws it `grabThrowPx` px along `dir` (the caster-to-victim direction).
+ * projectile's dir reversed), a grab throws it `grabThrowPx` px along `dir` (the cast aim for a grab, SIM_VERSION 125: Wyrm Coil throws straight along the aim even when the foe overlaps the body).
  */
 export function displaceVictim(s: SimState, victim: number, dir: number, def: AbilityDefB, pullDir: number): void {
   if ((def.pullPx ?? 0) > 0) setLunge(s, victim, def.pullPx ?? 0, pullDir);

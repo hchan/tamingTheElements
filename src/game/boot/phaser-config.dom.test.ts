@@ -10,6 +10,7 @@ vi.mock('phaser', () => {
 import Phaser from 'phaser';
 import { Arena } from '../scenes/Arena';
 import { Boot } from '../scenes/Boot';
+import { Board } from '../scenes/Board';
 import { Cinematic } from '../scenes/Cinematic';
 import { Hud } from '../scenes/Hud';
 import { Preload } from '../scenes/Preload';
@@ -40,8 +41,14 @@ describe('createGameConfig', () => {
     expect(scale.autoCenter).toBe(Phaser.Scale.CENTER_BOTH);
   });
 
-  it('boots first and registers Preload, Arena, Hud and Cinematic in that order', () => {
+  it('boots first and registers Preload, Arena, Hud, Cinematic and Board in that order', () => {
     const cfg = createGameConfig(document.body, 1);
-    expect(cfg.scene).toEqual([Boot, Preload, Arena, Hud, Cinematic]);
+    expect(cfg.scene).toEqual([Boot, Preload, Arena, Hud, Cinematic, Board]);
+  });
+
+  it('does not autostart Board: Boot is the only first scene', () => {
+    const scenes = createGameConfig(document.body, 1).scene as unknown[];
+    expect(scenes[0]).toBe(Boot);
+    expect(scenes.indexOf(Board)).toBeGreaterThan(0);
   });
 });

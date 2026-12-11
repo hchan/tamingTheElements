@@ -87,3 +87,23 @@ export function ambientAt(stage: Element, seed: number, tick: number): AmbientSa
   const blend = index === 0 || into >= CROSSFADE_TICKS ? BLEND_FULL : Math.floor((into * BLEND_FULL) / CROSSFADE_TICKS);
   return { state, prev: blend === BLEND_FULL ? state : prev, blend };
 }
+
+/** The sim's ambient weather block as the view reads it (`ambientWeatherOf` in src/core): kind ints 0 clear, 1..9 in `SIM_KIND_NAMES` order, blend 0..BLEND_FULL. */
+export interface AmbientSim {
+  readonly kind: number;
+  readonly prev: number;
+  readonly blend: number;
+}
+
+/** Sim kind int -> view state, the order of the sim's `AmbientKind`. */
+const SIM_KIND_NAMES: readonly AmbientState[] = ['clear', 'heatHaze', 'ashFall', 'rain', 'storm', 'fog', 'dust', 'sandstorm', 'wind', 'lightning'];
+
+/** Converts the sim block to a sample; an unknown kind int reads as clear. */
+export function ambientFromSim(sim: AmbientSim): AmbientSample {
+  return { state: SIM_KIND_NAMES[sim.kind] ?? 'clear', prev: SIM_KIND_NAMES[sim.prev] ?? 'clear', blend: Math.max(0, Math.min(BLEND_FULL, sim.blend)) };
+}
+
+/** The ambient sample for this frame: the sim value when the sim carries one (flag `withWeather` on), else the view's own schedule. */
+export function sampleAmbient(stage: Element, seed: number, tick: number, sim?: AmbientSim): AmbientSample {
+  return sim ? ambientFromSim(sim) : ambientAt(stage, seed, tick);
+}

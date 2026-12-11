@@ -1,4 +1,7 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { overlapGates } from '../../tools/ci/gate-overlap';
 import { buildGateSummary, failingFiles, firstErrorLine } from '../../tools/ci/gate-pure';
 
 describe('gate summary', () => {
@@ -40,5 +43,37 @@ describe('in-progress summary', () => {
   it('complete:false is never a pass and records the running stages, free RAM and disk', () => {
     const s = buildGateSummary({ results: [{ name: 'typecheck', sec: 2, code: 0 }], totalSec: 2, head: 'h', finishedAt: '', complete: false, running: ['lint', 'test'], freeRamMb: 900, freeDiskGb: 30 });
     expect([s.pass, s.complete, s.running, s.freeRamMb, s.freeDiskGb]).toEqual([false, false, ['lint', 'test'], 900, 30]);
+  });
+});
+
+describe('load evidence', () => {
+  const base = { results: [], totalSec: 0, head: '', finishedAt: '' };
+  it('keeps load1 and overlapGates when given', () => {
+    const s = buildGateSummary({ ...base, load1: 3.25, overlapGates: 2 });
+    expect([s.load1, s.overlapGates]).toEqual([3.25, 2]);
+  });
+  it('is -1 when missing or NaN', () => {
+    const s = buildGateSummary(base);
+    expect([s.load1, s.overlapGates]).toEqual([-1, -1]);
+    const n = buildGateSummary({ ...base, load1: Number.NaN, overlapGates: Number.NaN });
+    expect([n.load1, n.overlapGates]).toEqual([-1, -1]);
+  });
+  it('overlapGates counts other live slot holders and returns -1 when unreadable', () => {
+    const root = mkdtempSync(join(process.cwd(), '.scratch', 'overlap-'));
+    try {
+      const mk = (name: string, pid: number): void => {
+        mkdirSync(join(root, `${name}.lock`));
+        writeFileSync(join(root, `${name}.lock`, 'owner.json'), JSON.stringify({ pid, startedAt: Date.now(), cmd: 'x' }));
+      };
+      mk('cpu-slot-1', process.pid);
+      mk('cpu-slot-2', process.pid);
+      mk('cpu-slot-3', 2 ** 22 + 12345);
+      const env = { TTE_CPU_LOCK_ROOT: root };
+      expect(overlapGates(process.cwd(), env)).toBe(2);
+      expect(overlapGates(process.cwd(), { ...env, TTE_CPU_SLOT_NAME: 'cpu-slot-1' })).toBe(1);
+      expect(overlapGates(process.cwd(), { TTE_CPU_LOCK_ROOT: join(root, 'missing') })).toBe(-1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

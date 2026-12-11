@@ -1,7 +1,5 @@
 /** UI/platform feature flags: default off; `?ff=a,b` overrides only in dev or test builds. */
 export interface UiFlags {
-  readonly debugOverlay: boolean;
-  readonly showFps: boolean;
   /** Enter the Phaser play path (temporary until the router has a play route). */
   readonly play: boolean;
   /** Pretend WebGL is unavailable, to exercise the error screen. */
@@ -12,6 +10,10 @@ export interface UiFlags {
   readonly arcade: boolean;
   /** Arcade matches play with crowd control on (`?ff=cc`, dev and test builds; sim flag withCrowdControl, default off; solo and Versus fights, never Online, where both peers must agree). */
   readonly cc: boolean;
+  /** The `arenaDemo` Arcade match plants the Ember Moth (`?ff=summons`, dev and test builds; sim flag withSummons, default off; demo only, never Versus, Tour or Online). */
+  readonly summons: boolean;
+  /** The Versus loading heading plays the vs montage steps (`?ff=vsMontage`, dev and test builds; no art yet). */
+  readonly vsMontage: boolean;
   /** Online matches use plain lockstep instead of the rollback default (`?ff=lockstep`, dev and test builds; docs/NETCODE.md). */
   readonly lockstep: boolean;
   /** An online match's local side is played by the Arcade scripted AI instead of the keyboard (`?ff=netbot`, dev and test builds; the two-context e2e proof). */
@@ -20,6 +22,10 @@ export interface UiFlags {
   readonly lobbyDemo: boolean;
   /** Play path starts the intro cinematic after Preload. */
   readonly cinematicDemo: boolean;
+  /** Play path draws the gem burst shard outlines per element on a canvas (`?ff=gemBurstPreview`, dev and test builds; no sim). */
+  readonly gemBurstPreview: boolean;
+  /** Play path starts the Board scene with a fresh run after Preload (`?ff=boardDemo`, dev and test builds only; no menu entry, owner-gated). */
+  readonly boardDemo: boolean;
   /** Record playtests (`?ff=record`, dev and test builds); production uses the Settings checkbox instead. */
   readonly record: boolean;
   /** Failure injection for the e2e suite (`?ff=failLoad|failSetup|failGame|failSave`, dev and test builds only). */
@@ -40,17 +46,19 @@ export interface UiFlags {
 }
 
 export const DEFAULT_UI_FLAGS: UiFlags = {
-  debugOverlay: false,
-  showFps: false,
   play: false,
   forceNoWebgl: false,
   arenaDemo: false,
   arcade: false,
   cc: false,
+  summons: false,
+  vsMontage: false,
   lockstep: false,
   netbot: false,
   lobbyDemo: false,
   cinematicDemo: false,
+  boardDemo: false,
+  gemBurstPreview: false,
   record: false,
   failLoad: false,
   failSetup: false,
@@ -78,23 +86,26 @@ export function parseUiFlags(search: string, env: FlagEnv): UiFlags {
   if (!(env.DEV || env.MODE === 'test')) return DEFAULT_UI_FLAGS;
   const raw = new URLSearchParams(search).get('ff') ?? '';
   const rawSeed = new URLSearchParams(search).get('seed');
-  const seed = rawSeed !== null && /^\d{1,10}$/.test(rawSeed) ? Number(rawSeed) >>> 0 : null;
+  const seedNum = rawSeed !== null && /^\d{1,10}$/.test(rawSeed) ? Number(rawSeed) : null;
+  const seed = seedNum !== null && seedNum <= 0xffffffff ? seedNum >>> 0 : null;
   const q = new URLSearchParams(search);
   const hero = slugParam(q, 'hero');
   const foe = slugParam(q, 'foe');
   const on = new Set(raw.split(',').map((s) => s.trim()));
   return {
-    debugOverlay: on.has('debugOverlay'),
-    showFps: on.has('showFps'),
     play: on.has('play'),
     forceNoWebgl: on.has('forceNoWebgl'),
     arenaDemo: on.has('arenaDemo'),
     arcade: on.has('arcade'),
     cc: on.has('cc'),
+    summons: on.has('summons'),
+    vsMontage: on.has('vsMontage'),
     lockstep: on.has('lockstep'),
     netbot: on.has('netbot'),
     lobbyDemo: q.get('lobbyDemo') === '1',
     cinematicDemo: on.has('cinematicDemo'),
+    boardDemo: on.has('boardDemo'),
+    gemBurstPreview: on.has('gemBurstPreview'),
     record: on.has('record'),
     failLoad: on.has('failLoad'),
     failSetup: on.has('failSetup'),

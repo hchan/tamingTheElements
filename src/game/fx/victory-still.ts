@@ -1,6 +1,8 @@
 import { getPrefs } from '../platform/a11y/prefs';
 import { CHARACTERS, characterId, type Element } from '@core/index';
+import { hex } from './color-css';
 import { cutinFlagOn, heroReleased } from './cutin-gate';
+import { VICTORY_LOOKS_LEFT } from './victory-facing';
 import { ELEMENT_COLORS } from './element-colors';
 import { RESULT_STILL_SIZE } from './ko-still';
 
@@ -19,7 +21,7 @@ export function victoryStillFor(hero: string, won: boolean, search: string, devB
 }
 
 /** Swaps the winner card's face for the still once it has loaded (a failed load keeps the face). `root` is the results view. */
-export function applyVictoryStill(root: HTMLElement, hero: string, url: string): void {
+function applyVictoryStill(root: HTMLElement, hero: string, url: string): void {
   const img = new Image();
   img.onload = () => {
     const face = root.querySelector<HTMLElement>('.matchEndMain .matchEndFace');
@@ -28,7 +30,7 @@ export function applyVictoryStill(root: HTMLElement, hero: string, url: string):
     img.alt = '';
     img.setAttribute('aria-hidden', 'true');
     img.dataset['hero'] = hero;
-    img.style.cssText = `${RESULT_STILL_SIZE};border-radius:14px;box-shadow:0 0 22px rgba(255,230,0,0.5)`;
+    img.style.cssText = `${RESULT_STILL_SIZE};border-radius:14px;box-shadow:0 0 22px rgba(255,230,0,0.5)${VICTORY_LOOKS_LEFT.has(hero) ? ';transform:scaleX(-1)' : ''}`;
     face.replaceWith(img);
   };
   img.src = url;
@@ -37,7 +39,7 @@ export function applyVictoryStill(root: HTMLElement, hero: string, url: string):
 /** Heroes with a cut-in but no approved victory still get a win flash and a scale-pop on the portrait instead (none now: Quarrak's still shipped, so the set is empty; add a slug here only while a hero has no still, and the flash is tinted by that hero's element). */
 export const FLASH_HEROES: ReadonlySet<string> = new Set();
 
-export const FLASH_MS = 700;
+const FLASH_MS = 700;
 export const POP_SCALE = 1.06;
 
 /** Whether `hero` gets the flash fallback: a win, no still for the hero, released or the flag on, and motion allowed (reduced motion keeps the plain portrait). */
@@ -51,11 +53,10 @@ export function flashElementOf(hero: string): Element {
   return CHARACTERS.find((c) => c.id === id)?.element ?? 'void';
 }
 
-const css = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 
 /** Keyframes for the winner portrait: a brief glow in the hero's element colour (ELEMENT_COLORS) that fades while the card pops to POP_SCALE and settles. */
 export function victoryFlashFrames(element: Element = 'void'): Keyframe[] {
-  const c = css(ELEMENT_COLORS[element]);
+  const c = hex(ELEMENT_COLORS[element]);
   return [
     { transform: 'scale(1)', filter: `brightness(1.9) drop-shadow(0 0 18px ${c})`, offset: 0 },
     { transform: `scale(${String(POP_SCALE)})`, filter: `brightness(1.35) drop-shadow(0 0 12px ${c})`, offset: 0.35 },
@@ -64,7 +65,7 @@ export function victoryFlashFrames(element: Element = 'void'): Keyframe[] {
 }
 
 export const CHIP_COUNT = 12;
-export const CHIP_MS = 800;
+const CHIP_MS = 800;
 const CHIP_COLORS: readonly string[] = ['#8a6a3a', '#b08a50', '#5e4a2c', '#cdb27a'];
 
 /** Burst vectors (fixed, so the look is the same every time): chips fan out and up from the portrait centre, then fall back under gravity. */
@@ -77,7 +78,7 @@ export function chipVectors(count: number = CHIP_COUNT): { dx: number; dy: numbe
 }
 
 /** A short rock-chip and dust burst around the portrait (earth heroes). Chips are removed when done. */
-export function applyChipBurst(face: HTMLElement): void {
+function applyChipBurst(face: HTMLElement): void {
   const host = face.parentElement;
   if (!host || typeof face.animate !== 'function') return;
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';

@@ -1,3 +1,4 @@
+import { ERR_BUSY } from '../net/ws/relay-errors';
 import type { MatchSetup } from '@core/index';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { MatchReporter } from '../net/ws/match-report';
@@ -38,7 +39,7 @@ export function reconnectAction(e: ReconnectedEvent, state: QuickState, hasMatch
 
 /** Whether an `error` frame is surfaced: a duplicate-queue answer after the queue was confirmed, or any error mid-match, is not. */
 export function errorShown(e: ErrorEvent, state: QuickState, queueConfirmed: boolean): boolean {
-  if (e.failure.kind === 'server' && e.failure.code === 5 && queueConfirmed) return false;
+  if (e.failure.kind === 'server' && e.failure.code === ERR_BUSY && queueConfirmed) return false;
   return state !== 'playing';
 }
 

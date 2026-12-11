@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const root = resolve(import.meta.dirname, '../..');
-const css = readFileSync(resolve(root, 'src/ui/styles/picker-min-text.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+import { repoRoot as root } from './helpers/repo-root';
+import { readCssNoComments } from './css-source';
+const css = readCssNoComments('src/ui/styles/picker-min-text.css');
 
 describe('Versus / World Tour picker text stays at least 14 px on desktop (picker QA sweep at 1280x720 and 1920x1080)', () => {
   it('floors the hero panel key hints, descriptions, group headers, chips and stack text', () => {

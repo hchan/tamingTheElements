@@ -24,6 +24,6 @@ describe('rollback correction smoother over a simulated online match', () => {
       expect(r.rawOver).toBeGreaterThan(0);
       expect(r.smoothOver).toBeLessThan(r.rawOver);
       expect(r.smoothMax).toBeLessThan(r.rawMax);
-    }, 60_000);
+    });
   }
 });

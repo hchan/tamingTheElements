@@ -9,7 +9,7 @@ Online play, e2e stability, test infrastructure, release and housekeeping.
 
 Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as one theme, in separate small work packages):
 
-- [online-play](../brainstorm/online-play.md)
+- [online-play](../done/online-play.md)
 - Retired WebRTC plan, history only ([docs/WEBRTC-PLAN.md](../../docs/WEBRTC-PLAN.md)):
   [01](../done/webrtc-01-proof-harness.md), [02](../done/webrtc-02-compact-codes.md),
   [03](../done/webrtc-03-share-link-qr.md), [04](../done/webrtc-04-ice-config.md),
@@ -18,7 +18,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
   [09](../done/webrtc-09-quality-desync-report.md), [10](../done/webrtc-10-relay-room-codes.md),
   [11](../done/webrtc-11-soak.md)
 - [online-rematch-e2e-flake-under-load](../done/online-rematch-e2e-flake-under-load.md)
-- [e2e-coverage-and-browsers](../brainstorm/e2e-coverage-and-browsers.md)
+- [e2e-coverage-and-browsers](../done/e2e-coverage-and-browsers.md)
 - [e2e-stability-runs](../done/e2e-stability-runs.md)
 - [test-dom-environment-for-menus](../done/test-dom-environment-for-menus.md)
 - [nightly-fun-gates](../done/nightly-fun-gates.md)
@@ -33,8 +33,8 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 
 Added so every brainstorm idea sits in an epic. Members stay in their own folder; cross-listed ideas also appear in another epic.
 
-- [online-lobby](../brainstorm/online-lobby.md): Online lobby (AWS backbone later)
-- [online-quick-join-slots](../brainstorm/online-quick-join-slots.md): Online quick join with digit slots 0-9
+- [online-lobby](../done/online-lobby.md): Online lobby (AWS backbone later)
+- [online-quick-join-slots](../done/online-quick-join-slots.md): Online quick join with digit slots 0-9
 - [e2e-webserver-health](../done/e2e-webserver-health.md): E2E webServer health: a dead preview must not cascade into hundreds of failures
 - [short-and-long-gate](../done/short-and-long-gate.md): Short gate on every merge, long gate once a day
 - [qa-r100-findings](../done/qa-r100-findings.md): QA round 100 findings
@@ -47,7 +47,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### OR-1 Online flow, lobby and quick join
 
-- Members: [online-play](../brainstorm/online-play.md), [online-lobby](../brainstorm/online-lobby.md), [online-quick-join-slots](../brainstorm/online-quick-join-slots.md), [sf-versus-join-in](../done/sf-versus-join-in.md), [qa-r102-findings](../done/qa-r102-findings.md)
+- Members: [online-play](../done/online-play.md), [online-lobby](../done/online-lobby.md), [online-quick-join-slots](../done/online-quick-join-slots.md), [sf-versus-join-in](../done/sf-versus-join-in.md), [qa-r102-findings](../done/qa-r102-findings.md)
 - Size: L
 - Shared files: src/game/net/*, src/core/net/*, src/core/relay/*, online UI, main.css
 - Flags: OWNER-GATED: quick join is parked (manual codes only, owner 2026-11-17); the lobby needs an AWS decision (outward-facing). Only the qa-r102 copy fixes are free to do now. needs browser/e2e
@@ -55,7 +55,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### OR-2 Short and long gate, e2e health, itch release
 
-- Members: [short-and-long-gate](../done/short-and-long-gate.md), [e2e-webserver-health](../done/e2e-webserver-health.md), [e2e-coverage-and-browsers](../brainstorm/e2e-coverage-and-browsers.md), [release-itch-pages](../done/release-itch-pages.md)
+- Members: [short-and-long-gate](../done/short-and-long-gate.md), [e2e-webserver-health](../done/e2e-webserver-health.md), [e2e-coverage-and-browsers](../done/e2e-coverage-and-browsers.md), [release-itch-pages](../done/release-itch-pages.md)
 - Size: M
 - Shared files: tools/ci/*, playwright.config.ts, tools/ci/size-budget.json, docs/TESTING.md, CLAUDE.md gate rule
 - Flags: Opus plan first; owner confirms the CLAUDE.md gate change; PC-offloadable (full e2e, repeat runs); needs browser/e2e

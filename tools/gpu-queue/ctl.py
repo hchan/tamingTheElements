@@ -1188,6 +1188,50 @@ def gc(days=None):
     return removed
 
 
+def remove_checks(args):
+    """The meta of the job `remove` may delete, else Exit. Run again under queue_lock right before the delete."""
+    m = read_meta(args.id)
+    if not m:
+        raise Exit(2, "no such job")
+    if m["owner"] != args.owner:
+        raise Exit(77, "not your job")
+    if m["state"] not in FINAL:
+        raise Exit(2, f"job is {m['state']}, only final jobs can be removed")
+    if set(m.get("followers") or {}) - {args.owner}:
+        raise Exit(2, "job is shared with other owners")
+    return m
+
+
+def cmd_remove(args):
+    """Owner-scoped removal of ONE final job directory. Dry run unless --yes. --yes needs --referenced=<ids> (the client's reference
+    scan: nightly status, pc:gate, known-red, red inbox, recent ledger rows); an id in it is refused (78). The delete runs under
+    queue_lock (the lock submit-raw takes to join a duplicate) after the checks are repeated, and reports removed only when the dir is gone."""
+    refs = None if args.referenced is None else {x for x in args.referenced.split(",") if x}
+    if args.yes and refs is None:
+        raise Exit(2, "--yes needs --referenced=<ids from the client reference scan>")
+    if refs is not None and args.id in refs:
+        raise Exit(78, "job is referenced (nightly status, pc:gate, known-red, red inbox or recent ledger rows)")
+    m = remove_checks(args)
+    if not args.yes:
+        paths = [jdir(m["id"])] + ([offload_dir(m["job"])] if m.get("kind") == "raw" and m.get("job") else [])
+        emit({"id": m["id"], "state": m["state"], "removed": False, "dry_run": True, "would_remove": [os.path.basename(p) for p in paths]})
+        return 0
+    with queue_lock():
+        m = remove_checks(args)  # a concurrent submit-raw may have joined the job as a follower since the first read
+        paths = [jdir(m["id"])] + ([offload_dir(m["job"])] if m.get("kind") == "raw" and m.get("job") else [])
+        for p in paths:
+            try:
+                if os.path.exists(p):
+                    shutil.rmtree(p)
+            except OSError as e:
+                raise Exit(1, f"could not remove {os.path.basename(p)}: {e.strerror or type(e).__name__}")
+        left = [os.path.basename(p) for p in paths if os.path.exists(p)]
+        if left:
+            raise Exit(1, f"still present after remove: {', '.join(left)}")
+    emit({"id": m["id"], "state": m["state"], "removed": True, "dry_run": False})
+    return 0
+
+
 def cmd_pause(args, resume):
     p = pause_state()
     p["admin"] = not resume
@@ -1264,6 +1308,7 @@ def build_parser():
     rr = sp.add_parser("run-raw"); rr.add_argument("id")
     g = sp.add_parser("run-gpu"); g.add_argument("id")
     c = sp.add_parser("cancel"); c.add_argument("--owner", required=True); c.add_argument("--force", action="store_true"); c.add_argument("id")
+    rm = sp.add_parser("remove"); rm.add_argument("--owner", required=True); rm.add_argument("--yes", action="store_true"); rm.add_argument("--referenced", default=None); rm.add_argument("id")
     l = sp.add_parser("list"); l.add_argument("--owner", default=""); l.add_argument("--all", action="store_true")
     lg = sp.add_parser("log"); lg.add_argument("id"); lg.add_argument("--offset", type=int, default=0); lg.add_argument("--owner", default="")
     f = sp.add_parser("fetch"); f.add_argument("id")
@@ -1308,6 +1353,8 @@ def main(argv=None, stdin=None):
             return cmd_submit_raw(args, stdin)
         if args.verb == "cancel":
             return cmd_cancel(args, is_admin)
+        if args.verb == "remove":
+            return cmd_remove(args)
         if args.verb == "status":
             return cmd_status(args)
         if args.verb == "list":

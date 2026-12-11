@@ -2,12 +2,14 @@ import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { installTabWrap } from '@ui/tab-wrap';
 import { arcadePickView, arcadeResultsView, raceLabel } from '@ui/screens/arcade-versus';
+import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import type { Screen } from '@ui/screens/screen';
+import { screenBackdrop } from '@ui/screens/screen-backdrop';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
+import { applyBackdrop } from '../platform/splash-art';
 import { getUiFlags, type UiFlags } from '../platform/flags';
-import { controlsHint, P2_BINDINGS } from '../input/local-two';
-import { getBindings } from '../platform/input/bindings';
+import { keysHint } from './arcade-keys-hint';
 import { afterArenaCreate, firstRunHint, firstRunPickArgs } from './first-run-hint';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
 import { getRecordSetting } from '../platform/record-setting';
@@ -21,6 +23,7 @@ import type { ArcadeHero, ArcadeResult } from './arcade-setup';
 import { downloadReplay } from './download';
 import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
+import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
 import { canJoinIn, joinedPick, mountJoinIn } from './join-in-screen';
 
 /**
@@ -45,42 +48,6 @@ let lastPick: ArcadePick = DEFAULT_PICK;
 const DEV_BUILD = import.meta.env.DEV || import.meta.env.MODE === 'test';
 /** `?hero=` / `?foe=` (dev and test builds) start the real Versus fight once per page load, on the hero's own stage. */
 let flagStarted = false;
-
-/** How long the battle key hint stays before it fades out (the keys stay on the pause screen and Help). */
-const KEYS_HINT_MS = 8000;
-/** Shows the hint anyway when no FIGHT! banner ever ends (a round that starts mid-way); same as the first-run card's fallback. */
-const KEYS_HINT_FALLBACK_MS = 7000;
-
-/**
- * Both players' keys as words, along the bottom-left of a local two-player battle, just above the action bar (the bar is 80 of
- * the 720 logical px high, so a percentage keeps it clear at any size). Fades out after `KEYS_HINT_MS`.
- */
-export function keysHint(fadeMs = KEYS_HINT_MS): HTMLElement {
-  // One line per player, core keys only (the full list stays on the pause screen and Help): at Smallest it was six wrapped lines.
-  const p = el('p', undefined, '');
-  p.append(el('span', undefined, controlsHint('Player 1', getBindings(), true)), el('br', undefined, ''), el('span', undefined, controlsHint('Player 2', P2_BINDINGS, true)));
-  p.id = 'arcadeKeysHint';
-  p.style.cssText =
-    'position:absolute;left:4px;bottom:34%;max-width:56%;width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(10,10,14,.92);border-radius:4px;z-index:4;font-size:14px;font-size:max(14px,11px);line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';
-  // Hidden under the FIGHT! banner (at the Smallest display size it wraps to 6 lines and covers it); it shows when the banner has
-  // run out and fades `fadeMs` later. The event name is a literal (as in round-view.ts) to keep first-run-hint out of this chunk.
-  p.style.visibility = 'hidden';
-  let shown = false;
-  const reveal = (): void => {
-    if (shown) return;
-    shown = true;
-    window.removeEventListener('tte:fight-over', reveal);
-    window.clearTimeout(fallback);
-    p.style.visibility = '';
-    // Harmless if the battle view has gone by then (the timer only touches this detached node).
-    window.setTimeout(() => {
-      p.style.opacity = '0';
-    }, fadeMs);
-  };
-  const fallback = window.setTimeout(reveal, KEYS_HINT_FALLBACK_MS);
-  window.addEventListener('tte:fight-over', reveal);
-  return p;
-}
 
 /** "Sindarosa (fire) 45% left, Pax (earth) knocked out": one team's heroes at the end of a 2v2 or 3v3 match. */
 const team = (heroes: readonly ArcadeHero[], t: number): string =>
@@ -126,18 +93,18 @@ function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
   // Roster24 victory still for the winner (render only; lazy chunk, gated inside fx/victory-still).
   if (r.outcome === 'win' || (r.pick.local && r.outcome !== 'draw')) {
     const hero = heroesOf(r).winner.id;
-    void import('../fx/victory-still').then((m) => { m.showVictoryStill(root, hero, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); });
+    void import('../fx/victory-still').then((m) => { m.showVictoryStill(root, hero, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
   }
   // Roster24 heroes with no KO art: the loser's card slumps and greys (render only, gated inside fx/ko-fallback).
   if (r.outcome === 'win' || r.outcome === 'lose') {
     const win = r.outcome === 'win';
     const loser = win ? r.pick.enemy : r.pick.player;
     const side = !win && !r.pick.local ? 'main' : 'side';
-    void import('../fx/ko-fallback').then((m) => { m.showKoFallback(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test'); });
+    void import('../fx/ko-fallback').then((m) => { m.showKoFallback(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test'); }, () => undefined);
     // KO still for the loser (the 14 approved heroes, see fx/ko-still.ts; lazy chunk, gated inside fx/ko-still).
-    void import('../fx/ko-still').then((m) => { m.showKoStill(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); });
+    void import('../fx/ko-still').then((m) => { m.showKoStill(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
     // Procedural flame/dust collapse for Fiara and Cyclonius (render only; lazy chunk, gated inside fx/ko-collapse).
-    void import('../fx/ko-collapse').then((m) => { m.showKoCollapse(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); });
+    void import('../fx/ko-collapse').then((m) => { m.showKoCollapse(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
   }
 }
 
@@ -163,7 +130,7 @@ function resultsScreenView(r: ArcadeResult, onRematch: () => void, onChange: () 
     stats: r.rounds ? [`Rounds ${String(r.rounds[0])}-${String(r.rounds[1])}`] : [],
     onRematch,
     onChange,
-    ...(replay ? { onDownload: () => { void downloadReplay(replay); } } : {}),
+    ...(replay ? { onDownload: () => { downloadReplay(replay).catch(() => undefined); } } : {}),
   });
 }
 
@@ -180,6 +147,7 @@ function battleLaunch(
     onView: (v) => { watchTouch(buttons, v); },
     cheats: tester.enabled,
     cc: deps.flags.cc,
+    aiConcede: pick.local !== true,
     record: deps.flags.record || getRecordSetting(),
     replays: deps.replays,
     onRestart: hooks.onRestart,
@@ -251,6 +219,46 @@ function buildBattle(
   appendBattleExtras(host, game, pick, buttons);
 }
 
+/** Escape returns to the menu and Tab wraps inside `getView()`; returns the remover. */
+function listenEscapeAndTab(navigate: ArcadeVersusDeps['navigate'], getView: () => HTMLElement | null, extra?: (e: KeyboardEvent) => void): () => void {
+  const onKey = (e: KeyboardEvent): void => {
+    escapeToMenu(e, navigate);
+    extra?.(e);
+  };
+  document.addEventListener('keydown', onKey);
+  const offTab = installTabWrap(getView);
+  return () => {
+    document.removeEventListener('keydown', onKey);
+    offTab();
+  };
+}
+
+/** Fill `battle` with the Loading heading (returns the montage cancel function), or the WebGL error (false) when the browser has no WebGL. */
+function showLoadingOrWebglError(battle: HTMLElement, deps: ArcadeVersusDeps, pick: ArcadePick): (() => void) | false {
+  const stage = pick.stage;
+  if (!detectWebgl(deps.flags.forceNoWebgl)) {
+    showWebglError(battle);
+    return false;
+  }
+  const heading = el('h1', 'heading', 'Loading...');
+  // A chosen stage wears its arena-intro art; Random keeps the rotating loading splash.
+  if (stage) void applyBackdrop(heading, 'intro', stage);
+  else screenBackdrop(heading, 'loading');
+  battle.append(heading);
+  focusHeading(battle);
+  return wireVsMontage(heading, pick.player, pick.enemy, { flags: deps.flags, stage: stage ?? '' });
+}
+
+/** The match builder (`arcade-setup`, WP-arcade-tag-view) is its own chunk, loaded with Phaser. */
+async function loadBattleModules(): Promise<{
+  arcadeLaunch: typeof import('./arcade-setup').arcadeLaunch;
+  createGame: typeof import('../boot/phaser-config').createGame;
+}> {
+  const { arcadeLaunch } = await import('./arcade-setup');
+  const { createGame } = await import('../boot/phaser-config');
+  return { arcadeLaunch, createGame };
+}
+
 export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   let container: HTMLElement | undefined;
   let view: HTMLElement | undefined;
@@ -259,6 +267,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   let epoch = 0;
   let offKeys: (() => void) | undefined;
   let offJoin: (() => void) | undefined;
+  let offMontage: (() => void) | undefined;
 
   const show = (next: HTMLElement): void => {
     epoch++;
@@ -266,6 +275,8 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     offKeys = undefined;
     offJoin?.();
     offJoin = undefined;
+    offMontage?.();
+    offMontage = undefined;
     // Phaser removes its canvas a frame later; destroyGame drops the old battle node once it has.
     if (game) destroyGame(game, view);
     else view?.remove();
@@ -276,16 +287,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   };
 
   const listenEscape = (extra?: (e: KeyboardEvent) => void): void => {
-    const onKey = (e: KeyboardEvent): void => {
-      escapeToMenu(e, deps.navigate);
-      extra?.(e);
-    };
-    document.addEventListener('keydown', onKey);
-    const offTab = installTabWrap(() => view ?? null);
-    offKeys = () => {
-      document.removeEventListener('keydown', onKey);
-      offTab();
-    };
+    offKeys = listenEscapeAndTab(deps.navigate, () => view ?? null, extra);
   };
 
   const showPick = (): void => {
@@ -299,20 +301,23 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     listenEscape();
   };
 
+  /** Join-in: a second player picks a hero and the match restarts (on `matchSeed` when given) with them on the AI's side. */
+  const joinIn = (parent: HTMLElement, mine: number, base: ArcadePick, matchSeed?: number): (() => void) =>
+    mountJoinIn(parent, ARCADE_RACES, raceLabel, (hero) => {
+      if (epoch !== mine) return;
+      lastPick = joinedPick(base, hero);
+      startBattle(matchSeed);
+    });
+
   const showResults = (r: ArcadeResult): void => {
     show(resultsScreenView(r, startBattle, showPick));
     if (view) loadResultFx(view, r);
+    const word = view?.querySelector<HTMLElement>('.matchEndWord');
+    if (word) offMontage = wireMatchEndMontage(word, r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'lose', r.outcome === 'draw' ? undefined : heroesOf(r).winner.id, { flags: deps.flags });
     // Join-in from the results: a second player presses J, picks a hero, and the rematch starts with them on the AI's side.
-    if (view && canJoinIn(r.pick)) {
-      const mine = epoch;
-      offJoin = mountJoinIn(view, ARCADE_RACES, raceLabel, (hero) => {
-        if (epoch !== mine) return;
-        lastPick = joinedPick(r.pick, hero);
-        startBattle();
-      });
-    }
+    if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick);
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
-    view?.querySelector<HTMLElement>('#arcadeRematch')?.focus({ preventScroll: true });
+    view?.querySelector<HTMLElement>(`#${ARCADE_REMATCH_ID}`)?.focus({ preventScroll: true });
     listenEscape(blockActionRepeat);
   };
 
@@ -322,16 +327,12 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     battle.id = 'battle';
     show(battle);
     const mine = epoch;
-    if (!detectWebgl(deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
-      showWebglError(battle);
-      return;
-    }
-    battle.append(el('h1', 'heading', 'Loading...'));
-    focusHeading(battle);
+    const off = showLoadingOrWebglError(battle, deps, lastPick);
+    if (off === false) return;
+    offMontage = off;
     const pick = lastPick;
-    // The match builder (`arcade-setup`, WP-arcade-tag-view) is its own chunk, loaded with Phaser.
-    import('./arcade-setup')
-      .then(({ arcadeLaunch }) => import('../boot/phaser-config').then(({ createGame }) => {
+    loadBattleModules()
+      .then(({ arcadeLaunch, createGame }) => {
         if (epoch !== mine) return;
         buildBattle(arcadeLaunch, createGame, deps, battle, pick, seed, {
           onRestart: () => { if (epoch === mine) startBattle(); },
@@ -339,15 +340,9 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
             if (epoch === mine) showResults(r);
           },
           onGame: (g) => { game = g; },
-          onHost: (host, matchSeed) => {
-            offJoin = mountJoinIn(host, ARCADE_RACES, raceLabel, (hero) => {
-              if (epoch !== mine) return;
-              lastPick = joinedPick(pick, hero);
-              startBattle(matchSeed);
-            });
-          },
+          onHost: (host, matchSeed) => { offJoin = joinIn(host, mine, pick, matchSeed); },
         });
-      }))
+      })
       .catch((e: unknown) => {
         if (epoch !== mine) return;
         if (game) destroyGame(game, undefined);
@@ -375,6 +370,8 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       if (flagMount && !game) flagStarted = false;
       flagMount = false;
       epoch++;
+      offMontage?.();
+      offMontage = undefined;
       offKeys?.();
       offKeys = undefined;
       destroyGame(game, view);

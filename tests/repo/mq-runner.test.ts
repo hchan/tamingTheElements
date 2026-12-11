@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
-import { EXIT_STALE_BASE, MAX_BASE_BEHIND, briefSlug, dedupeQueue, isStaleBase, resolveBrief, staleBaseArgs } from '../../tools/ci/mq-runner-pure';
+import { EXIT_STALE_BASE, MAX_BASE_BEHIND, briefSlug, dedupeQueue, isStaleBase, removeRow, resolveBrief, staleBaseArgs } from '../../tools/ci/mq-runner-pure';
 
 vi.mock('node:child_process', async (orig) => {
   const actual = await orig<typeof import('node:child_process')>();
@@ -13,6 +13,15 @@ vi.mock('node:child_process', async (orig) => {
 describe('mq-runner dedupe', () => {
   it('keeps the first line per branch and drops blanks', () => {
     expect(dedupeQueue(['a\tone', '', 'b\ttwo', 'a\tone again', 'b\tx'])).toEqual(['a\tone', 'b\ttwo']);
+  });
+});
+
+describe('mq-runner removeRow', () => {
+  it('removes only the finished row and keeps rows appended after the snapshot', () => {
+    const snapshot = 'a\tone\nb\ttwo\n';
+    const current = `${snapshot}c\tappended during merge\n`;
+    expect(removeRow(current, 'a\tone')).toBe('b\ttwo\nc\tappended during merge\n');
+    expect(removeRow(current, 'zzz')).toBe(current);
   });
 });
 

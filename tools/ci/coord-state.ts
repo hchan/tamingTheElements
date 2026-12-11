@@ -27,8 +27,8 @@ import { overdueText } from './pc-channel-overdue';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 import { parseRedmainStatus } from './redmain-fix-logic';
 
-export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
-export type CoordFile = (typeof COORD_FILES)[number];
+const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
+type CoordFile = (typeof COORD_FILES)[number];
 /** `UNREADABLE: <msg>` for an error other than a missing file (ENOENT), else undefined: a corrupt state file must never read as all-clear. */
 export function unreadableMsg(e: unknown): string | undefined {
   if ((e as { code?: string } | null)?.code === 'ENOENT') return undefined;
@@ -277,9 +277,16 @@ export function pcOverdueText(common: string, nowMs: number, localMinutes: numbe
 /** `== slo ==` body: one line per non-ok finding of tte-gate/slo-status.json (written by `pnpm slo:check`), or `(ok)`. */
 export function sloText(common: string): string {
   try {
-    const st = JSON.parse(readFileSync(join(common, 'tte-gate', 'slo-status.json'), 'utf8')) as { at?: string; findings?: { stage: string; missed: number; level: string; cause: string; next: string; acked?: boolean }[] };
-    const bad = (st.findings ?? []).filter((f) => f.level !== 'ok');
-    if (bad.length === 0) return `(ok, checked ${st.at ?? '?'})`;
+    const st = JSON.parse(readFileSync(join(common, 'tte-gate', 'slo-status.json'), 'utf8')) as unknown;
+    const bad_ = 'UNREADABLE: slo-status.json has no findings array';
+    if (typeof st !== 'object' || st === null || Array.isArray(st)) return bad_;
+    const rec = st as { at?: unknown; findings?: unknown };
+    if (!Array.isArray(rec.findings)) return bad_;
+    if (!rec.findings.every((f: unknown) => typeof f === 'object' && f !== null && typeof (f as { level?: unknown }).level === 'string' && typeof (f as { stage?: unknown }).stage === 'string')) return bad_;
+    const findings = rec.findings as { stage: string; missed: number; level: string; cause: string; next: string; acked?: boolean }[];
+    const at = typeof rec.at === 'string' ? rec.at : undefined;
+    const bad = findings.filter((f) => f.level !== 'ok');
+    if (bad.length === 0) return `(ok, checked ${at ?? '?'})`;
     return bad.map((f) => `SLO ${f.level.toUpperCase()} ${f.stage} x${String(f.missed)}${f.acked ? ' (acked)' : ''}: ${f.cause}; next: ${f.next}`).join('\n');
   } catch (e) {
     const u = unreadableMsg(e);

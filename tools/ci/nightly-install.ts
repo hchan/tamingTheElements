@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 export interface Job {
   readonly label: string;
   readonly script: string;
-  readonly subcommand: 'submit' | 'submit-retry' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample' | 'tick' | 'watch' | 'diagnose';
+  readonly subcommand: 'submit' | 'submit-retry' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample' | 'tick' | 'watch' | 'diagnose' | 'push-slot';
   readonly hour: number;
   readonly minute: number;
   /** Extra CLI arguments after the subcommand (rendered as ProgramArguments strings). */
@@ -38,6 +38,12 @@ export const PRECHECK_RETRY_JOBS: readonly Job[] = [
   { label: 'dev.tte.nightly-e2e-submit-retry1', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 0, minute: 15, args: ['--tier', 'important'] },
   { label: 'dev.tte.nightly-e2e-submit-retry2', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 1, minute: 15, args: ['--tier', 'important'] },
 ];
+
+/** Push-and-deploy slots (push-slot.ts --slot HH; owner 2026-12-11: main is pushed and Pages deployed at 23:00, 02:00 and 05:00). Only the 23:00 slot is a LaunchAgent of its own; the 02:00 and 05:00 slots ride the collect and diagnose jobs. Installed by default, not in JOBS (which pins the nightly slots). Own template, no AbandonProcessGroup. */
+export const PUSH_SLOT_JOBS: readonly Job[] = [
+  { label: 'dev.tte.nightly-push-2300', script: 'tools/ci/push-slot.ts', subcommand: 'push-slot', hour: 23, minute: 0, args: ['--slot', '23'] },
+];
+export const PUSH_SLOT_TMPL = 'tools/ci/launchd/dev.tte.nightly-push-2300.plist.tmpl';
 
 /** Opt-in 00:30 flake slice (`--with-flake`); not in JOBS so a plain install never schedules it. It skips itself unless `.claude/flake-nightly.on` exists. */
 export const FLAKE_JOB: Job = { label: 'dev.tte.nightly-flake', script: 'tools/ci/nightly-flake.ts', subcommand: 'run', hour: 0, minute: 30 };
@@ -108,7 +114,7 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
 
 /** Every job a plain install (plus the given opt-ins) defines. */
 export function plannedJobs(argv: readonly string[]): Job[] {
-  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, DETECT_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, ...PUSH_SLOT_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, DETECT_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
 }
 
 /** Labels in `launchctl list` output (`PID\tStatus\tLabel`, one header row). */
@@ -117,8 +123,8 @@ export function parseLaunchctlList(out: string): Set<string> {
 }
 
 /** Template text for a job (each job kind has its own template). */
-export function templateFor(job: Job, t: { nightly: string; metrics: string; pcGate: string; disk: string; detect: string }): string {
-  return job === DETECT_JOB ? t.detect : job === DISK_GUARD_JOB ? t.disk : job === PC_GATE_JOB || job === REDMAIN_JOB ? t.pcGate : job === METRICS_JOB || job === WATCH_JOB ? t.metrics : t.nightly;
+export function templateFor(job: Job, t: { nightly: string; metrics: string; pcGate: string; disk: string; detect: string; push?: string }): string {
+  return PUSH_SLOT_JOBS.includes(job) && t.push !== undefined ? t.push : job === DETECT_JOB ? t.detect : job === DISK_GUARD_JOB ? t.disk : job === PC_GATE_JOB || job === REDMAIN_JOB ? t.pcGate : job === METRICS_JOB || job === WATCH_JOB ? t.metrics : t.nightly;
 }
 
 export const CHECK_RED_EXIT = 3;
@@ -153,7 +159,7 @@ function runCheck(argv: readonly string[]): number {
   const repo = resolve(import.meta.dirname, '../..');
   const home = homedir();
   const rd = (f: string): string => readFileSync(join(repo, f), 'utf8');
-  const t = { nightly: rd('tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl'), metrics: rd(METRICS_TMPL), pcGate: rd(PC_GATE_TMPL), disk: rd(DISK_GUARD_TMPL), detect: rd(DETECT_TMPL) };
+  const t = { nightly: rd('tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl'), metrics: rd(METRICS_TMPL), pcGate: rd(PC_GATE_TMPL), disk: rd(DISK_GUARD_TMPL), detect: rd(DETECT_TMPL), push: rd(PUSH_SLOT_TMPL) };
   const corepack = sh('command -v corepack');
   const jobs = plannedJobs(argv);
   const byLabel = new Map(jobs.map((j) => [j.label, j]));
@@ -196,6 +202,7 @@ export function main(argv: readonly string[]): number {
   const pcGateTmpl = readFileSync(join(repo, PC_GATE_TMPL), 'utf8');
   const diskTmpl = readFileSync(join(repo, DISK_GUARD_TMPL), 'utf8');
   const detectTmpl = readFileSync(join(repo, DETECT_TMPL), 'utf8');
+  const pushTmpl = readFileSync(join(repo, PUSH_SLOT_TMPL), 'utf8');
   const jobs = plannedJobs(argv);
   for (const job of jobs) {
     const file = join(agents, `${job.label}.plist`);
@@ -208,7 +215,7 @@ export function main(argv: readonly string[]): number {
       }
       continue;
     }
-    const text = render(templateFor(job, { nightly: tmpl, metrics: metricsTmpl, pcGate: pcGateTmpl, disk: diskTmpl, detect: detectTmpl }), varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
+    const text = render(templateFor(job, { nightly: tmpl, metrics: metricsTmpl, pcGate: pcGateTmpl, disk: diskTmpl, detect: detectTmpl, push: pushTmpl }), varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
     if (dry) {
       process.stdout.write(`--- ${file}\n${text}\n`);
       continue;

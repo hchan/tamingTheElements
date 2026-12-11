@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { join } from 'node:path';
+import { parseJsonl } from './jsonl-read';
 
 export const SAMPLE_INTERVAL_SEC = 300;
 
@@ -21,19 +22,13 @@ export interface Sample {
 
 /** Parse JSONL leniently: bad or malformed lines are skipped. */
 export function parseSamples(text: string): Sample[] {
-  const out: Sample[] = [];
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    try {
-      const o = JSON.parse(line) as Partial<Sample>;
-      if (typeof o.t === 'string' && Number.isFinite(Date.parse(o.t)) && typeof o.load1 === 'number' && Number.isFinite(o.load1)) {
-        out.push({ t: o.t, load1: o.load1, worktrees: typeof o.worktrees === 'number' ? o.worktrees : 0, mainRed: o.mainRed === 'unknown' ? 'unknown' : o.mainRed === true });
-      }
-    } catch {
-      /* skip */
+  return parseJsonl<Sample>(text, (v) => {
+    const o = v as Partial<Sample>;
+    if (typeof o.t === 'string' && Number.isFinite(Date.parse(o.t)) && typeof o.load1 === 'number' && Number.isFinite(o.load1)) {
+      return { t: o.t, load1: o.load1, worktrees: typeof o.worktrees === 'number' ? o.worktrees : 0, mainRed: o.mainRed === 'unknown' ? 'unknown' : o.mainRed === true };
     }
-  }
-  return out;
+    return undefined;
+  }).rows;
 }
 
 /** Nearest-rank percentile (p in 0..100) of a number list; 0 for an empty list. */
@@ -82,18 +77,13 @@ export interface LaunchRow {
 export const MIN_LAUNCH_ROWS = 5;
 
 export function parseLaunchRows(text: string): LaunchRow[] {
-  const out: LaunchRow[] = [];
-  for (const line of text.split('\n')) {
-    try {
-      const o = JSON.parse(line) as Record<string, unknown>;
-      if (typeof o.launchAt === 'string' && typeof o.load1Before === 'number' && typeof o.load1After2min === 'number') {
-        out.push({ launchAt: o.launchAt, load1Before: o.load1Before, load1After2min: o.load1After2min });
-      }
-    } catch {
-      /* skip blank or corrupt lines */
+  return parseJsonl<LaunchRow>(text, (v) => {
+    const o = v as Record<string, unknown>;
+    if (typeof o.launchAt === 'string' && typeof o.load1Before === 'number' && typeof o.load1After2min === 'number') {
+      return { launchAt: o.launchAt, load1Before: o.load1Before, load1After2min: o.load1After2min };
     }
-  }
-  return out;
+    return undefined;
+  }).rows;
 }
 
 /** Per-launch load1 deltas (measurement). `enough` is false below MIN_LAUNCH_ROWS: do not change the cap yet. */

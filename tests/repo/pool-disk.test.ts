@@ -1,9 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EMERGENCY_FLOOR_GB, EXIT_DISK_LOW, FAKE_FREE_ENV, LAUNCH_FLOOR_GB, diskVerdict, freeGb, parseDfGb } from '../../tools/ci/pool-disk';
+import { EMERGENCY_FLOOR_GB, EXIT_DISK_LOW, FAKE_FREE_ENV, LAUNCH_FLOOR_GB, diskVerdict, freeGb, parseDfGb, parseWant } from '../../tools/ci/pool-disk';
 
 describe('pool disk floor', () => {
+  it('parseWant: 1 when absent, N for a positive integer, else undefined', () => {
+    expect(parseWant(undefined)).toBe(1);
+    expect(parseWant('3')).toBe(3);
+    for (const bad of ['-3', '2.5', 'abc', '0', '', '--x']) expect(parseWant(bad)).toBeUndefined();
+  });
   it('launches all above the floor, at most one below', () => {
     expect(diskVerdict(LAUNCH_FLOOR_GB, 5)).toMatchObject({ low: false, maxLaunch: 5 });
     expect(diskVerdict(LAUNCH_FLOOR_GB - 0.1, 5)).toMatchObject({ low: true, maxLaunch: 1 });
@@ -36,5 +41,5 @@ describe('pool disk floor', () => {
     };
     expect(run('5')).toBe(EXIT_DISK_LOW);
     expect(run('500')).toBe(0);
-  }, 60_000);
+  });
 });

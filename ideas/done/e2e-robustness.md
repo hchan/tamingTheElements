@@ -1,9 +1,5 @@
 ---
-<<<<<<<< HEAD:ideas/done/e2e-robustness.md
 status: done
-========
-status: in-progress
->>>>>>>> wt-idea-e2e2:ideas/in-progress/e2e-robustness.md
 added: 2026-11-18
 ---
 

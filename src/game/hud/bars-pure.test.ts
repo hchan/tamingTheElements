@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { BAR_LINE, BAR_LINE_MAX, BENCH_LINE, BENCH_LINE_MAX, BENCH_SPRITE, HUD_HEIGHT, HUD_WIDTH, barFill, benchBar, elementCue, elementGlyph, fillSegments, fraction, mainBar, shade, sideOffset } from './bars';
+import { BAR_LINE, BAR_LINE_MAX, BENCH_LINE, BENCH_LINE_MAX, BENCH_SPRITE, HUD_HEIGHT, HUD_WIDTH, barFill, benchBar, clampFraction, elementCue, elementGlyph, fillSegments, fraction, mainBar, shade, sideOffset } from './bars';
 
 describe('fraction', () => {
   it('is value over max, clamped to 0..1', () => {
     expect(fraction(50, 200)).toBe(0.25);
     expect(fraction(300, 200)).toBe(1);
     expect(fraction(-5, 200)).toBe(0);
+    expect(fraction(150, 100)).toBe(1);
+    expect(fraction(-5, 100)).toBe(0);
+    expect(fraction(50, 100)).toBe(0.5);
+    expect(fraction(1, 0)).toBe(0);
   });
 
   it('is 0 when max is not positive', () => {
@@ -114,5 +118,14 @@ describe('HUD bar geometry invariants', () => {
     expect(mainBar(sideOffset(1)).minX).toBeGreaterThanOrEqual(HUD_WIDTH / 2);
     expect(benchBar(0, 0).maxX).toBe(mainBar(0).maxX);
     expect(benchBar(0, 0).minX).toBeGreaterThan(HUD_HEIGHT * 2);
+  });
+});
+
+describe('clampFraction', () => {
+  it('counts NaN as full and clamps to 0..1', () => {
+    expect(clampFraction(Number.NaN)).toBe(1);
+    expect(clampFraction(-1)).toBe(0);
+    expect(clampFraction(2)).toBe(1);
+    expect(clampFraction(0.4)).toBe(0.4);
   });
 });

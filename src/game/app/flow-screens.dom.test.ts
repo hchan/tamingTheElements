@@ -6,7 +6,7 @@ const m = vi.hoisted(() => ({
   webgl: true,
   createGame: vi.fn(),
   persistence: vi.fn(),
-  download: vi.fn(),
+  download: vi.fn((): Promise<void> => Promise.resolve()),
 }));
 
 vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => m.webgl }));
@@ -15,7 +15,7 @@ vi.mock('../platform/storage/idb-save-store', () => ({ requestPersistence: m.per
 vi.mock('./download', () => ({ downloadReplay: m.download }));
 vi.mock('../platform/record-setting', () => ({ getRecordSetting: () => false }));
 
-const { AppFlow } = await import('./flow');
+const { AppFlow, CINEMATIC_ID } = await import('./flow');
 const { rig } = createRigs(AppFlow);
 
 // flow.ts lazy-loads these chunks with import(). The first import transforms the module in real time (slow under CPU
@@ -27,7 +27,7 @@ beforeAll(async () => {
     import('../replay/playtest-recorder'),
     import('../boot/phaser-config'),
   ]);
-}, 60_000);
+});
 
 beforeEach(() => {
   m.webgl = true;
@@ -53,17 +53,31 @@ describe('AppFlow.screens', () => {
     expect(() => {
       s.unmount();
     }).not.toThrow();
+    expect(r.host.children).toHaveLength(0);
   });
 
   it('mounts and unmounts the objectives, settings, key-binding and replay screens', async () => {
     const r = await rig();
-    for (const k of ['currentObjectives', 'settings', 'keyBindings', 'replay'] as const) {
+    const expected = [
+      ['currentObjectives', 'Objectives'],
+      ['settings', 'Settings'],
+      ['keyBindings', 'Key Bindings'],
+      ['replay', 'Replay viewer'],
+    ] as const;
+    const seen = new Set<string>();
+    for (const [k, text] of expected) {
+      expect(r.host.children).toHaveLength(0);
       const s = r.screens[k](null);
       expect(() => {
         s.mount(r.host);
       }).not.toThrow();
+      expect(r.host.children.length).toBeGreaterThan(0);
+      expect(r.host.textContent).toContain(text);
+      seen.add(r.host.innerHTML);
       s.unmount();
+      expect(r.host.children).toHaveLength(0);
     }
+    expect(seen.size).toBe(expected.length);
   });
 
   it('the recording flag hands the replay screen the store', async () => {
@@ -80,10 +94,10 @@ describe('cinematic screens', () => {
     const r = await rig();
     const s = r.screens.storyMode(null);
     s.mount(r.host);
-    expect(r.host.querySelector('#cinematic')).not.toBeNull();
+    expect(r.host.querySelector(`#${CINEMATIC_ID}`)).not.toBeNull();
     expect(m.createGame).not.toHaveBeenCalled();
     s.unmount();
-    expect(r.host.querySelector('#cinematic')).toBeNull();
+    expect(r.host.querySelector(`#${CINEMATIC_ID}`)).toBeNull();
   });
 
   it('story mode creates the game and navigates to main once when the chain ends', async () => {
@@ -93,7 +107,7 @@ describe('cinematic screens', () => {
     const s = r.screens.storyMode(null);
     s.mount(r.host);
     await flush();
-    expect(r.host.querySelector('#cinematic #game')).not.toBeNull();
+    expect(r.host.querySelector(`#${CINEMATIC_ID} #game`)).not.toBeNull();
     const opts = m.createGame.mock.calls[0]?.[2] as { onEnd: () => void };
     opts.onEnd();
     opts.onEnd();
@@ -102,7 +116,7 @@ describe('cinematic screens', () => {
     s.unmount();
     expect(g.destroy).toHaveBeenCalledWith(true);
     await flush();
-    expect(r.host.querySelector('#cinematic')).toBeNull();
+    expect(r.host.querySelector(`#${CINEMATIC_ID}`)).toBeNull();
   });
 
   it('ignores onEnd after unmount', async () => {
@@ -136,7 +150,7 @@ describe('cinematic screens', () => {
 
   it('shows an error screen when createGame throws a non-Error', async () => {
     m.createGame.mockImplementation(() => {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- test rejects with a non-Error value on purpose
       throw 'boom';
     });
     const r = await rig();
@@ -156,5 +170,31 @@ describe('cinematic screens', () => {
     expect(r.navigate).toHaveBeenCalledWith('garrison');
     const loaded = await r.store.load();
     expect(loaded.ok && loaded.value.garrison.length).toBeGreaterThan(0);
+  });
+  it('new game shows the error and stays put when the save fails', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await rig();
+    vi.spyOn(r.store, 'save').mockResolvedValue({ ok: false, error: { kind: 'storage', message: 'quota' } });
+    r.screens.newGame(null).mount(r.host);
+    await flush();
+    (m.createGame.mock.calls[0]?.[2] as { onEnd: () => void }).onEnd();
+    await flush();
+    expect(r.navigate).not.toHaveBeenCalledWith('garrison');
+    expect(r.host.textContent).toContain('quota');
+  });
+
+  it('new game does not navigate when unmounted before the save resolves', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await rig();
+    let done: (v: Awaited<ReturnType<typeof r.store.save>>) => void = () => undefined;
+    vi.spyOn(r.store, 'save').mockReturnValue(new Promise((res) => { done = res; }));
+    const s = r.screens.newGame(null);
+    s.mount(r.host);
+    await flush();
+    (m.createGame.mock.calls[0]?.[2] as { onEnd: () => void }).onEnd();
+    s.unmount();
+    done({ ok: false, error: { kind: 'storage', message: 'late' } });
+    await flush();
+    expect(r.navigate).not.toHaveBeenCalledWith('garrison');
   });
 });

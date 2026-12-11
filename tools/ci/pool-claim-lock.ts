@@ -6,8 +6,8 @@ export const LOCK_STALE_MS = 30_000;
 /** Longest a claimer waits for the lock before giving up. */
 export const LOCK_WAIT_MS = 20_000;
 
-/** Exit code pool:check returns when the claim lock stays busy (19 is pacing, 18 battery, 17 gated). */
-export const EXIT_CLAIM_LOCK_BUSY = 20;
+/** Exit code pool:check returns when the claim lock stays busy (24; it was 20, which collided with EXIT_BLOCKED_BY; 19 is pacing, 18 battery, 17 gated). */
+export const EXIT_CLAIM_LOCK_BUSY = 24;
 
 /** The claim lock could not be had within the wait bound. */
 export class ClaimLockBusyError extends Error {}
