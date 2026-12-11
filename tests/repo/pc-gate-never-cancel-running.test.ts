@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { unknownStateMessage } from '../../tools/gpu-queue/client-pure';
 import { CtlError } from '../../tools/gpu-queue/client';
 import { RUNNING_CANCEL_MS, mayCancelPending } from '../../tools/ci/pc-gate-logic';
 import { CALL_TIMEOUT_MS, abortAfter } from '../../tools/ci/pc-gate-real';
@@ -17,13 +18,13 @@ const MIN = 60_000;
 const NOON = new Date(2026, 10, 27, 12, 0);
 
 /** Pending job on main itself, submitted `ageMin` ago; `queued` says whether it still waits behind others. */
-async function run(ageMin: number, queued: boolean, server?: 'queued' | 'running' | 'final' | 'missing', runningSince?: number): Promise<{ cancelled: string[]; submitted: number }> {
+async function run(ageMin: number, queued: boolean, server?: 'queued' | 'running' | 'final' | 'missing', runningSince?: number, pollError?: string): Promise<{ cancelled: string[]; submitted: number }> {
   const cancelled: string[] = [];
   let submitted = 0;
   const q: GateQueue = {
     ready: () => Promise.resolve(true),
     submit: () => { submitted++; return Promise.resolve('raw-new'); },
-    poll: () => Promise.resolve(undefined),
+    poll: () => (pollError ? Promise.reject(new Error(pollError)) : Promise.resolve(undefined)),
     queued: () => Promise.resolve(queued),
     ...(server ? { state: () => Promise.resolve(server) } : {}),
     fetch: () => Promise.resolve(),
@@ -59,6 +60,13 @@ describe('pc-gate never cancels a running job', () => {
   });
   it('without a server state, a job submitted 121 min ago is not cancelled on its first running sighting', async () => {
     expect((await run(121, false)).cancelled).toEqual([]);
+  });
+  it('a lost (unknown-state) poll error is recorded not-run and the tick resubmits on main; other poll errors keep it pending', async () => {
+    const r = await run(200, false, undefined, undefined, unknownStateMessage('raw-old', 'unknown'));
+    expect(r).toEqual({ cancelled: [], submitted: 1 });
+    expect(readStored(dir)).toMatchObject({ state: 'pending', rawId: 'raw-new' });
+    expect(await run(200, false, undefined, undefined, 'ssh timeout')).toEqual({ cancelled: [], submitted: 0 });
+    expect(readStored(dir)).toMatchObject({ state: 'pending', rawId: 'raw-old' });
   });
   it('mayCancelPending pins the 45 min running limit', () => {
     expect(mayCancelPending(false, RUNNING_CANCEL_MS)).toBe(false);
