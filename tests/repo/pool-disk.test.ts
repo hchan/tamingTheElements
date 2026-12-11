@@ -41,5 +41,5 @@ describe('pool disk floor', () => {
     };
     expect(run('5')).toBe(EXIT_DISK_LOW);
     expect(run('500')).toBe(0);
-  }, 60_000);
+  });
 });

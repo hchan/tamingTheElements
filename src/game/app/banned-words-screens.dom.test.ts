@@ -53,7 +53,7 @@ function expectClean(name: string, root: Element): void {
 
 beforeAll(async () => {
   await Promise.all([import('@core/lazy-index'), import('../replay/playtest-recorder'), import('../boot/phaser-config')]);
-}, 60_000);
+});
 beforeEach(() => {
   m.webgl = true;
   m.createGame.mockReset();
