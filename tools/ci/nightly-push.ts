@@ -103,7 +103,12 @@ export interface PushStatus {
   readonly gateNote?: string;
   /** Which history views fed the PC-blocker read: mode, a fallback reason when the ledger was unavailable, and the `push source:` lines. */
   readonly readSource?: { readonly mode: PushReadMode; readonly fallback?: string; readonly diff: readonly string[] };
+  /** The push slot (23:00, 02:00, 05:00 local) that made this attempt (tools/ci/push-slot.ts); absent for the legacy 02:00 chain. */
+  readonly slot?: PushSlot;
 }
+export type PushSlot = '23' | '02' | '05';
+/** Where a push attempt runs its gate and which slot it records (defaults: the nightly worktree, no slot). */
+export interface PushRunOpts { readonly wtRel?: string; readonly slot?: PushSlot }
 
 /**
  * Note for a PC gate red that does not block the push (flaky class, or its sha outside the push range: not a descendant of origin/main
@@ -165,7 +170,7 @@ export const pushStatusPath = (dir: string): string => join(dir, 'nightly-push-s
 
 /** Dual-write one 'push' row to the run ledger after a push status write (never throws; the status file stays the source of truth). */
 export function appendPushRun(dir: string, s: PushStatus): void {
-  appendRunSafe(dir, { runId: `push-${(s.pushedSha ?? s.sha).slice(0, 12)}-${s.finishedAt}`, kind: 'push', sha: s.pushedSha ?? s.sha, startedAt: s.finishedAt, endedAt: s.finishedAt, verdict: s.verdict, code: 0, pushed: s.pushed, blockers: [...s.blockers], reason: s.reason ?? '', logRef: 'nightly-push-status.json' });
+  appendRunSafe(dir, { runId: `push-${(s.pushedSha ?? s.sha).slice(0, 12)}-${s.finishedAt}${s.slot ? `-${s.slot}` : ''}`, kind: 'push', sha: s.pushedSha ?? s.sha, startedAt: s.finishedAt, endedAt: s.finishedAt, verdict: s.verdict, code: 0, pushed: s.pushed, blockers: [...s.blockers], reason: s.reason ?? '', logRef: 'nightly-push-status.json', ...(s.slot ? { slot: s.slot } : {}) });
 }
 
 const blockerKey = (b: string): string => b.split(' (run ')[0] ?? b;
@@ -305,7 +310,8 @@ export const pushOutcomeOk = (o: PushOutcome): boolean => o.kind === 'pushed' ||
 export const pushOutcomeBlocker = (o: PushOutcome): string => (o.kind === 'push-failed' ? `git push failed (not forced)${o.reason.replace(/^git push failed \(not forced\)/, '')}` : `${o.kind}: ${o.reason}`);
 
 /** Check the preconditions (sha-based, `d.repo` is only used for refs) and push the tested commit when none blocks. Writes the push status; returns 0. */
-export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number, secondChance = false): number {
+export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number, secondChance = false, opts: PushRunOpts = {}): number {
+  const wtRel = opts.wtRel ?? NIGHTLY_WT_REL;
   let st = st0;
   const git = (...a: string[]): { code: number; stdout: string } => d.run('git', a, d.repo, d.env);
   let verdict = nightVerdict(st);
@@ -320,7 +326,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   const pcNote = (): PcGateNote => (pcGate ??= pcGateNote(d.statusDir, tested || st.sha, mac, (a, b) => git('merge-base', '--is-ancestor', a, b).code === 0, d.now()));
   const tailOf = (r: { stdout: string; stderr: string }): string[] => `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() !== '').slice(-GATE_TAIL_LINES);
   const finish = (pushed: boolean, blockers: string[]): number => {
-    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), ...(gateNote ? { gateNote } : {}), ...(readSource ? { readSource } : {}), finishedAt: d.now().toISOString() };
+    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), ...(gateNote ? { gateNote } : {}), ...(readSource ? { readSource } : {}), ...(opts.slot ? { slot: opts.slot } : {}), finishedAt: d.now().toISOString() };
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
     appendPushRun(d.statusDir, s);
@@ -401,14 +407,14 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   }
   const origin = d.run('git', ['remote', 'get-url', 'origin'], d.repo, d.env);
   const gateEnv = noPushEnv(d.env, originUrl(origin));
-  const wt = join(d.repo, NIGHTLY_WT_REL);
+  const wt = join(d.repo, wtRel);
   const capped = (): number => capTimeout(GATE_TIMEOUT_MS, startMs, d.now());
   // Gate in the nightly worktree (same-tree stamp: a hit when the precheck passed), never in the main checkout.
   // Git env redirects (GIT_DIR, GIT_WORK_TREE, ...) must never point these calls at another checkout.
   const wtEnv = Object.fromEntries(Object.entries(d.env).filter(([k]) => !GIT_REDIRECT_ENV.test(k)));
   const here = d.run('git', ['rev-parse', 'HEAD'], wt, wtEnv);
   // reset --hard / clean must only ever touch a LINKED worktree rooted at wt: a plain directory (or a leaked env) would resolve to the main checkout.
-  if (here.code === 0 && !isLinkedWorktree(d, wt, wtEnv)) return finish(false, [`${NIGHTLY_WT_REL} is not a linked git worktree of this repo (it would resolve to another checkout); refusing to reset or clean it`]);
+  if (here.code === 0 && !isLinkedWorktree(d, wt, wtEnv)) return finish(false, [`${wtRel} is not a linked git worktree of this repo (it would resolve to another checkout); refusing to reset or clean it`]);
   let ready = { code: 0, stdout: '', stderr: '' };
   if (caseA || here.code !== 0 || here.stdout.trim() !== tested) {
     mkdirSync(join(d.repo, '.scratch'), { recursive: true });
@@ -455,7 +461,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
  * pushed when all its reds were already red in the previous run (`carriedOverRed`, treated as known-red for this push only; the
  * status reason says so). Returns false when there is neither.
  */
-export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number): boolean {
+export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number, opts: PushRunOpts = {}): boolean {
   let text = '';
   try {
     text = readFileSync(join(d.statusDir, 'nightly-history.jsonl'), 'utf8');
@@ -468,7 +474,7 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   const cmp = comparePicks(d, lines, (l) => secondChancePick(l, tonightSha, d), (p) => `${p.kind} ${p.sha.slice(0, 7)}`);
   const pick = cmp.pick;
   const refuse = (sha: string, verdict: NightVerdict, why: string): void => {
-    const s: PushStatus = { schema: 1, verdict, sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(), blockers: [why], reason: pushReason(false, [why]), readSource: cmp.readSource };
+    const s: PushStatus = { schema: 1, verdict, sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(), blockers: [why], reason: pushReason(false, [why]), readSource: cmp.readSource, ...(opts.slot ? { slot: opts.slot } : {}) };
     mkdirSync(d.statusDir, { recursive: true }); writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`); appendPushRun(d.statusDir, s);
     for (const l of describePush(s)) d.out(`${l}\n`);
   };
@@ -483,17 +489,17 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   const run = pick.run;
   if (pick.kind === 'unrelated' && run) {
     d.out(`push second chance: reds at ${run.sha.slice(0, 7)} are unrelated to the changes since the last green run\n`);
-    pushCleanNight(d, { ...run, unrecorded: [], reason: `${run.reason}; every red unrelated to the diff since the last green run` }, startMs, true);
+    pushCleanNight(d, { ...run, unrecorded: [], reason: `${run.reason}; every red unrelated to the diff since the last green run` }, startMs, true, opts);
     return true;
   }
   if (pick.kind === 'last-green' && run) {
     d.out(`push second chance: last green full run ${run.sha.slice(0, 7)}\n`);
-    pushCleanNight(d, run, startMs, true);
+    pushCleanNight(d, run, startMs, true, opts);
     return true;
   }
   if (pick.kind === 'carried' && run) {
     d.out(`push second chance: no clean run; reds at ${run.sha.slice(0, 7)} were all red in the previous run too\n`);
-    pushCleanNight(d, { ...run, unrecorded: [], reason: `${run.reason}; every red carried over from the previous run` }, startMs, true);
+    pushCleanNight(d, { ...run, unrecorded: [], reason: `${run.reason}; every red carried over from the previous run` }, startMs, true, opts);
     return true;
   }
   if (pick.kind === 'stale' && run) {
