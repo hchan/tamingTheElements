@@ -20,3 +20,8 @@ Measured (nightly-push-status.json, collect log): nights 2026-12-10T09:01:20Z an
 3. S: nightly status should say "stale target, fix on main" rather than "gate:commit failed on the tested commit" when the failing sha is behind main (the `nightly:status` line already hints at this).
 
 No sim files. Never push by hand; the 02:00 job pushes.
+
+## Done (2026-12-11)
+
+- Fallback sha is chosen in `secondChancePick` (tools/ci/nightly-push-history.ts, `lastCleanRun`/`lastPushableRun`), called by `pushLastGreen` (nightly-push.ts). Now a last green run older than `STALE_TARGET_MAX_AGE_MS` (48 h) is replaced by the PC-gate `lastGreenSha` when that descends origin/main, contains the old sha and is contained in main; otherwise the pick is `stale` with `staleTarget`, and the blocker reads "stale target: ... fix on main, a fresh green full run is needed". Test: tests/repo/nightly-push-stale-target.test.ts.
+- Cause of "submit failed" for 401ebbf (read from `~/Library/Logs/dev.tte.nightly-e2e-submit.log`, lines 42-43): target 401ebbf was a fresh PC green (precheck skipped), the router returned a job id but a non-zero exit. The router stdout/stderr is not logged by `nightly-e2e.ts` (the `fail()` call at the submit site keeps only rc and a short text), so the real cause is unreadable. Follow-up: log the router tail in the not-run status so the next failure is diagnosable. Not done here (no PC contact allowed).

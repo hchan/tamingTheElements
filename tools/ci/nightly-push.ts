@@ -47,7 +47,7 @@ export interface PushDeps {
 /** Start the Pages build (ci.yml `workflow_dispatch`) after a successful push; only a push that moved origin/main gets here. */
 export const DISPATCH_PAGES_ARGS: readonly string[] = ['workflow', 'run', 'ci.yml', '--ref', 'main'];
 
-import { lastPushableRun, nightVerdict, secondChancePick, tonightNotRun, type NightVerdict } from './nightly-push-history';
+import { lastPushableRun, nightVerdict, secondChancePick, STALE_TARGET_MAX_AGE_MS, tonightNotRun, type NightVerdict } from './nightly-push-history';
 // Moved to nightly-push-history.ts (T8 A); re-exported so importers (nightly-e2e.ts, nightly-push-dry.ts, tests) keep their path.
 export { carriedOverRed, lastCleanRun, lastPushableRun, nightVerdict, readImportsFrom, secondChancePick, tonightNotRun, unrelatedRed } from './nightly-push-history';
 export type { NightVerdict, SecondChanceKind, SecondChancePick } from './nightly-push-history';
@@ -392,7 +392,7 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   const lines = text.split('\n').filter(Boolean);
   d.run('git', ['fetch', 'origin', 'main'], d.repo, d.env);
   // The pick chain (tonight not run, unrelated reds, last green, carried-over reds, stale) lives in nightly-push-history.ts.
-  const cmp = comparePicks(d, lines, (l) => secondChancePick(l, tonightSha, d), (p) => `${p.kind} ${p.sha.slice(0, 7)}`);
+  const cmp = comparePicks(d, lines, (l) => secondChancePick(l, tonightSha, d, { now: d.now(), pcGreen: readPcStatus(d.statusDir).lastGreenSha }), (p) => `${p.kind} ${p.sha.slice(0, 7)}`);
   const pick = cmp.pick;
   const refuse = (sha: string, verdict: NightVerdict, why: string): void => {
     const s: PushStatus = { schema: 1, verdict, sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(), blockers: [why], reason: pushReason(false, [why]), readSource: cmp.readSource };
@@ -432,6 +432,10 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
       // Say what tonight's run really was: a green or known-red-only run reaches here when it finished before this job started (not collected by this job, so the clean route refused it).
       const what = tv === 'new-red' ? 'had new reds' : tv === 'not-run' ? 'has no results' : `was ${tv} (no new reds) but finished before this job started, so the clean route did not take it`;
       refuse(tonightSha, tv, `no fresh target: tonight's full run at ${tonightSha.slice(0, 7)} ${what} and the last green full run ${run.sha.slice(0, 7)} is already contained in origin/main (nothing to push); a fresh green full run of current main is needed`);
+      return false;
+    }
+    if (pick.staleTarget) {
+      refuse(tonightSha, nightVerdict(run), `stale target: last green full run ${run.sha.slice(0, 7)} is older than ${String(STALE_TARGET_MAX_AGE_MS / 3_600_000)} h and no fresher PC-green sha descends origin/main; its gate:commit would fail on reds main already fixed; fix on main, a fresh green full run is needed`);
       return false;
     }
     refuse(run.sha, nightVerdict(run), `last green full run ${run.sha.slice(0, 7)} diverged from origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`);
