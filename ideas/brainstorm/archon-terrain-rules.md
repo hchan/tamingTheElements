@@ -42,3 +42,5 @@ Progress 2026-12-10 (later): the `projectileDiverted` event (kind 89) landed dar
 Progress 2026-12-10 (audio): `projectileDiverted` has its cue, the dash whoosh at 1.3x pitch and 0.5 gain ([done](../done/diverted-shot-audio-cue.md)); the flag flip, bump and fire hurt remain.
 
 Progress 2026-12-10 (air divert measured): flag ON gives GO (marginal) in both gates, 1v1 41.3-57.2%, 2v2 max fiara -4.9pp; air stages only (about 25% of matches) ([done](../done/terrain-air-divert-measure.md)).
+
+Progress 2026-12-10 (fire burn measured): flag ON (with withOverTime) is neutral in 1v1 (max 1.4pp) but 2v2 ishimi +7.2pp, and the withOverTime control is itself out of the 40-60% gate, so NO-GO for now; fire stages only (about 25% of matches) ([done](../done/terrain-fire-burn-measure.md)).
