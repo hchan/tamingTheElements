@@ -46,3 +46,7 @@ Progress 2026-12-10 (air divert measured): flag ON gives GO (marginal) in both g
 Progress 2026-12-10 (fire burn measured): flag ON (with withOverTime) is neutral in 1v1 (max 1.4pp) but 2v2 ishimi +7.2pp, and the withOverTime control is itself out of the 40-60% gate, so NO-GO for now; fire stages only (about 25% of matches) ([done](../done/terrain-fire-burn-measure.md)).
 
 Progress 2026-12-11 (air divert 64-seed 2v2): GO, max move lavax -3.9pp on/off, stalemates and timeouts 0 to 0; the earlier fiara -4.9pp was 8-seed noise ([done](../done/terrain-air-divert-2v2-64seed.md)); flip, bump and re-records remain.
+
+Progress 2026-12-11 (slow split, dark): water slow and air slow each have a default-false constant (`TERRAIN_WATER_SLOW_ENABLED`, `TERRAIN_AIR_SLOW_ENABLED`; `terrainSpeedPm` picks per stage through `slowOn`, `TERRAIN_SLOW_ENABLED` is kept but no longer read by `terrainSpeedPm`); SIM_VERSION unchanged (terrain-slow-split-dark).
+
+Owner decisions open: (1) go-live order: air divert alone is the only measured GO; water slow and fire burn stay dark. (2) One flag flip per SIM_VERSION bump, so each rebaseline is separate. (3) Divert direction: +1 for both teams, or by team sign (terrain.ts:136). (4) Whether to delete `TERRAIN_SLOW_ENABLED` once the per-element flags exist.

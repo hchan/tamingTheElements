@@ -254,6 +254,9 @@ export const TERRAIN_TELEGRAPH_TICKS = 30;
  * another element whose centre is on a water or air patch moves at TERRAIN_SLOW_PM speed (estimate, not measured).
  */
 export const TERRAIN_SLOW_ENABLED = false;
+/** Per-element halves of the slow, so water and air can ship separately (both dark; they replace TERRAIN_SLOW_ENABLED as the default of terrainSpeedPm, which is kept for tests). */
+export const TERRAIN_WATER_SLOW_ENABLED = false;
+export const TERRAIN_AIR_SLOW_ENABLED = false;
 export const TERRAIN_SLOW_PM = 700;
 /**
  * Slice C (fire half) of archon-terrain-rules, built DARK: while TERRAIN_FIRE_BURN_ENABLED is false nothing changes. When

@@ -6,7 +6,7 @@
 import { WEATHER_ELEMENTS } from '../../../data/arcade';
 import { CHARACTERS } from '../../../data/characters';
 import type { Element } from '../../../data/elements';
-import { TERRAIN_AIR_PM, TERRAIN_CAP_PM, TERRAIN_FIRE_BURN_ENABLED, TERRAIN_FIRE_PM, TERRAIN_SLOW_ENABLED, TERRAIN_SLOW_PM } from '../../arcade-numbers';
+import { TERRAIN_AIR_PM, TERRAIN_CAP_PM, TERRAIN_FIRE_BURN_ENABLED, TERRAIN_FIRE_PM, TERRAIN_AIR_SLOW_ENABLED, TERRAIN_SLOW_PM, TERRAIN_WATER_SLOW_ENABLED } from '../../arcade-numbers';
 import { SimEventKind, type EventSink } from '../../events';
 import { ARCADE_WORLD_BASE, ArcadeW, type SimState } from '../../state';
 
@@ -72,14 +72,21 @@ export function capDamage(charted: number, pm: number, plain: number): number {
 
 /**
  * Speed pm of `id` on an air patch (FUN-DESIGN 2.15), capped; 1000 elsewhere. A dash sets its own speed (no stacking).
- * With `slow` on (dark, TERRAIN_SLOW_ENABLED), a hero of another element whose centre is on a water or air patch gets
- * TERRAIN_SLOW_PM instead; matching heroes keep the rules above.
+ * With the slow on (dark), a hero of another element whose centre is on a water or air patch gets TERRAIN_SLOW_PM
+ * instead; matching heroes keep the rules above. `slow` undefined picks the per-stage flag (TERRAIN_WATER_SLOW_ENABLED
+ * or TERRAIN_AIR_SLOW_ENABLED); an explicit true or false overrides both.
  */
-export function terrainSpeedPm(s: SimState, id: number, slow: boolean = TERRAIN_SLOW_ENABLED): number {
+export function terrainSpeedPm(s: SimState, id: number, slow?: boolean): number {
   const stage = stageOf(s);
   if (stage === 4 && onPatch(s, id)) return Math.min(TERRAIN_AIR_PM, TERRAIN_CAP_PM);
-  if (slow && (stage === 2 || stage === 4) && kindOf(s, id) !== stage && centreOnPatch(s, id)) return TERRAIN_SLOW_PM;
+  const on = slow ?? slowOn(stage, TERRAIN_WATER_SLOW_ENABLED, TERRAIN_AIR_SLOW_ENABLED);
+  if (on && (stage === 2 || stage === 4) && kindOf(s, id) !== stage && centreOnPatch(s, id)) return TERRAIN_SLOW_PM;
   return 1000;
+}
+
+/** Slow flag of one stage (2 = water, 4 = air): `water` on the water stage, `air` on the air stage, false elsewhere. */
+export function slowOn(stage: number, water: boolean, air: boolean): boolean {
+  return stage === 2 ? water : stage === 4 ? air : false;
 }
 
 /**
