@@ -121,6 +121,12 @@ export function tierSpecs(tier: NightlyTier): string[] | undefined {
   return (tier === 'important' ? importantFiles(i) : restFiles(i)).map((f) => `tests/e2e/${f}`);
 }
 
+export const SUBMIT_TAIL_LINES = 20;
+/** Last SUBMIT_TAIL_LINES non-empty lines of the router's output, each through redact(). */
+export function routerTail(text: string): string[] {
+  return text.split('\n').map((l) => l.trimEnd()).filter(Boolean).slice(-SUBMIT_TAIL_LINES).map((l) => redact(l));
+}
+
 export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
   const d = tier === 'rest' ? restDeps(d0) : d0; // a rest run never touches the nightly status or starts its watcher
   for (const k of BLOCKING_ENV) {
@@ -172,7 +178,13 @@ export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
   // A tier hands the router explicit spec files: --full keeps the full lane (hardSec 7 h), the files narrow the Playwright run.
   const r = routerCmd(d, wt, ['--full', '--pc-detach', ...(tierSpecs(tier) ?? [])], {});
   const rawId = parseRawId(`${r.stdout}\n${r.stderr}`);
-  if (r.code !== 0 || !rawId) return fail(sha, r.code === 0 ? null : r.code, rawId ? 'submit failed' : 'no job id from the router');
+  if (r.code !== 0 || !rawId) {
+    // Keep the router's last lines (redacted: no host, IP, user or key) so the not-run record says why, not only that it failed.
+    const tail = routerTail(`${r.stdout}\n${r.stderr}`);
+    const why = rawId ? 'submit failed' : 'no job id from the router';
+    if (tail.length > 0) d.err(`nightly: router output (last ${SUBMIT_TAIL_LINES} lines):\n${tail.map((l) => `  ${l}\n`).join('')}`);
+    return fail(sha, r.code === 0 ? null : r.code, tail.length > 0 ? `${why}; router tail: ${tail.join(' | ')}` : why);
+  }
   writeStatus(d.statusDir, pendingStatus(sha, rawId, started, undefined, tier === 'full' ? undefined : tier));
   e2eStart(d.statusDir, sha, rawId, started);
   d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}${tier === 'full' ? '' : ` (tier ${tier})`}\n`);
