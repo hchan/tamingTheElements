@@ -44,3 +44,5 @@ Progress 2026-12-10 (audio): `projectileDiverted` has its cue, the dash whoosh a
 Progress 2026-12-10 (air divert measured): flag ON gives GO (marginal) in both gates, 1v1 41.3-57.2%, 2v2 max fiara -4.9pp; air stages only (about 25% of matches) ([done](../done/terrain-air-divert-measure.md)).
 
 Progress 2026-12-10 (fire burn measured): flag ON (with withOverTime) is neutral in 1v1 (max 1.4pp) but 2v2 ishimi +7.2pp, and the withOverTime control is itself out of the 40-60% gate, so NO-GO for now; fire stages only (about 25% of matches) ([done](../done/terrain-fire-burn-measure.md)).
+
+Progress 2026-12-11 (air divert 64-seed 2v2): GO, max move lavax -3.9pp on/off, stalemates and timeouts 0 to 0; the earlier fiara -4.9pp was 8-seed noise ([done](../done/terrain-air-divert-2v2-64seed.md)); flip, bump and re-records remain.
