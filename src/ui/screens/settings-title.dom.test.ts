@@ -1,25 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { newEmptyState } from '@core/menu-index';
-import type { SaveStore } from '../../game/platform/storage/save-store';
 import { settingsScreen } from './settings';
 import { settingsRankRow, settingsTitleRow } from './settings-title';
 import type { Screen } from './screen';
-
-const storeFor = (chapter: number, ladder = newEmptyState().ladder): SaveStore => {
-  const st = { ...newEmptyState(), chapter, ladder };
-  return {
-    load: () => Promise.resolve({ ok: true as const, value: st }),
-    save: (s) => Promise.resolve({ ok: true as const, value: s }),
-    clear: () => Promise.resolve(),
-    exportJson: () => Promise.resolve({ ok: true as const, value: '{}' }),
-    importJson: () => Promise.reject(new Error('unused')),
-  };
-};
-
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-};
+import { fakeStore, flush } from './settings-kit';
 
 let screen: Screen | undefined;
 afterEach(() => {
@@ -44,7 +29,7 @@ describe('Settings screen title', () => {
   it('shows the title of the saved chapter', async () => {
     const root = document.createElement('div');
     document.body.append(root);
-    screen = settingsScreen(storeFor(3));
+    screen = settingsScreen(fakeStore({ ...newEmptyState(), chapter: 3 }));
     screen.mount(root);
     await flush();
     expect(root.querySelector('#settingsPlayerTitle')?.textContent).toBe('Title: Tide Caller');
@@ -62,7 +47,7 @@ describe('Settings rank title', () => {
     for (const [season, expected] of [['2026-S4', 'Rank: Tide Caller'], ['', undefined]] as const) {
       const root = document.createElement('div');
       document.body.append(root);
-      screen = settingsScreen(storeFor(3, { season, rating: 1650, wins: 1, losses: 0 }));
+      screen = settingsScreen(fakeStore({ ...newEmptyState(), chapter: 3, ladder: { season, rating: 1650, wins: 1, losses: 0 } }));
       screen.mount(root);
       await flush();
       expect(root.querySelector('#settingsRankTitle')?.textContent).toBe(expected);

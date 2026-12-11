@@ -1,4 +1,4 @@
-import { TRAP_TEAM_MAX, type Element } from '@core/index';
+import { TICK_MS, TRAP_TEAM_MAX, type Element } from '@core/index';
 import {
   BLOCK_STUN_TICKS,
   DASH_INVULN_FROM,
@@ -20,7 +20,7 @@ import { elementalShown } from './cleanse-info';
  */
 
 /** Sim ticks per second (50 Hz). */
-const TPS = 50;
+const TPS = 1000 / TICK_MS;
 
 export const secs = (ticks: number): string => `${String(Math.round((ticks / TPS) * 10) / 10)} s`;
 

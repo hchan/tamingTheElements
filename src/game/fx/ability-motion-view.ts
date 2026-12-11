@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
+import { SimEventKind, TICK_MS, type RenderView, type SimEvent } from '@core/index';
 import { lcg, unit } from '../views/pose-vfx-math';
 import { toPts } from './grim-fx';
 import { HOOF_COLOR, HOOF_FILL, HOOF_RING_COLOR, HOOF_RING_W, fxPos, HOOF_SPRITE, LURE_OUTLINE_COLOR, LURE_SPRITE, hoofShockwave, lureRings, RAKE_CORE_COLOR, RAKE_OUTLINE_COLOR, RAKE_SPRITE, ROCK_COLOR, ROCK_SPRITE, rakeSlashes, rockDebris } from './ability-aura';
@@ -27,7 +27,7 @@ import { SMOOTH_KIND, THROW_RAMP_MS, smoothKindForDef, throwBlend, type SmoothKi
  * ends, exactly zero at t >= R, and drawn is always between p0 and sim (never passes it). Reduced motion: no shift at all.
  */
 
-export const TICK_MS = 20;
+export { TICK_MS };
 const DEPTH = 5;
 /** Floor rings sit above the shadows (-0.6) and terrain, below every fighter (depth 0). */
 const GROUND_DEPTH = -0.2;

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { TOUR_AGAIN_ID, TOUR_ENDING_ID } from '@ui/screens/tour';
 import { ARCADE_RACES } from './arcade-pick';
 import { bonusResultCard, lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { advance, buildTour, startRun, TOUR_CONTINUES, TOUR_STAGES, type TourRun, type TourStage } from './tour-model';
@@ -30,6 +31,19 @@ describe('tour cards', () => {
     expect(onFight).toHaveBeenCalledTimes(1);
   });
 
+  it('splashView shows the title card: fights left, and the boss card on the last stage', () => {
+    const r = run();
+    const stages = buildTour(r.hero, r.seed);
+    const first = splashView(r, stages[0] as TourStage);
+    expect(first.querySelector('h1')?.textContent).toBe(`Stage 1 of ${String(TOUR_STAGES)}`);
+    expect(first.querySelector('.vsStageSub')?.textContent).toBe('8 fights until the Void.');
+    expect(first.dataset['boss']).toBeUndefined();
+    const last = splashView(r, stages[TOUR_STAGES - 1] as TourStage);
+    expect(last.querySelector('h1')?.textContent).toBe('Final stage');
+    expect(last.dataset['boss']).toBe('true');
+    expect(last.querySelector('.vsStageSub')?.textContent).toBe('The last boss waits alone. There is no second chance.');
+  });
+
   it('splashView names the stage number and both sides', () => {
     const r = run();
     const stage = firstStage(r);
@@ -43,8 +57,8 @@ describe('tour cards', () => {
   it('victoryCard shows the ending and Play again fires onAgain', () => {
     const onAgain = vi.fn();
     const card = victoryCard(run({ status: 'won', stage: TOUR_STAGES - 1 }), onAgain);
-    expect(card.id).toBe('tourEnding');
-    btn(card, 'tourAgain').click();
+    expect(card.id).toBe(TOUR_ENDING_ID);
+    btn(card, TOUR_AGAIN_ID).click();
     expect(onAgain).toHaveBeenCalledTimes(1);
   });
 
@@ -53,7 +67,7 @@ describe('tour cards', () => {
     const card = overCard(run({ status: 'over', continues: 0 }), 'Stage 4', onAgain);
     expect(card.querySelector('h1')?.textContent).toBe('Game over');
     expect(card.textContent).toContain('The tour ended at Stage 4');
-    btn(card, 'tourAgain').click();
+    btn(card, TOUR_AGAIN_ID).click();
     expect(onAgain).toHaveBeenCalledTimes(1);
   });
 
@@ -69,7 +83,7 @@ describe('tour cards', () => {
     expect(onGiveUp).toHaveBeenCalledTimes(1);
     const none = lostCard(run({ status: 'lost', continues: 0 }), 'Stage 2', onContinue, onGiveUp);
     expect(btn(none, 'tourContinue').disabled).toBe(true);
-    expect(none.textContent).toContain('None left: the tour is over.');
+    expect(none.textContent).toContain('No continues left: the tour is over.');
     btn(none, 'tourContinue').click();
     expect(onContinue).toHaveBeenCalledTimes(1);
   });

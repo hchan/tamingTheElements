@@ -3,7 +3,7 @@
  * and save it back. No opponent rating is known online yet, so the opponent counts as RATING_START.
  * Step 2 of ideas/done/ladder-rating-persist-for-titles.md. Never throws: a failed load or save skips the update.
  */
-import { resultsRankRow } from '@ui/screens/results-title';
+import { RESULTS_RANK_TITLE_ID, resultsRankRow } from '@ui/screens/results-title';
 import type { SaveStore } from '../platform/storage/save-store';
 import { RATING_START, recordMatch, seasonId, type MatchResult } from './rating-elo';
 
@@ -20,7 +20,7 @@ type LadderRecorder = (matchId: number, side: 0 | 1, winner: number | null) => P
 
 /** Shows the rank title row on `root` from the ladder saved after the match; replaces an earlier row, adds none without a title. */
 export function showRankRow(root: HTMLElement, ladder: Ladder | null): void {
-  root.querySelector('#resultsRankTitle')?.remove();
+  root.querySelector(`#${RESULTS_RANK_TITLE_ID}`)?.remove();
   const row = ladder === null ? null : resultsRankRow(ladder);
   if (row) root.append(row);
 }

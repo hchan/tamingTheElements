@@ -1,4 +1,5 @@
 import type { Element } from '@core/index';
+import { clamp01 } from '../views/pose-math';
 
 /** Pure view-only hit-feel rules (element spark shapes, KO punch-in). No Phaser, no sim state. */
 
@@ -42,7 +43,7 @@ export function koPunchZoom(ageMs: number, reduced: boolean): number {
 /** KO desaturation wash: the picture drains toward grey on the final blow, then colour seeps back. */
 export const KO_WASH_MS = 1100;
 export const KO_WASH_PEAK = 0.7;
-const KO_WASH_RISE_MS = 120;
+export const KO_WASH_RISE_MS = 120;
 
 /** Desaturation 0..KO_WASH_PEAK `ageMs` after the KO: a fast drain, then a slow ease back; 0 outside the window or when reduced. */
 export function koWashStrength(ageMs: number, reduced: boolean): number {
@@ -86,6 +87,9 @@ export function ringFrame(ageMs: number, weight: number): RingFrame | null {
 export const SUPER_NUMBER_COLOR = '#d9b24c';
 export const SUPER_NUMBER_POOL = 3;
 export const SUPER_NUMBER_MS = 900;
+/** A gold number landing within this many ms and px of a live one merges into it (one number per spot, r19). */
+export const SUPER_NUMBER_MERGE_MS = 600;
+export const SUPER_NUMBER_MERGE_PX = 140;
 /** Life share assumed when the victim's max life is unknown. */
 export const SUPER_FRACTION_FALLBACK = 0.15;
 /** Extra gold sparks thrown with a super hit. */
@@ -94,7 +98,7 @@ export const SUPER_GOLD_SPARKS = 12;
 /** Share of the victim's max life a hit took, 0..1 (SUPER_FRACTION_FALLBACK without a usable max). */
 export function lifeFraction(amount: number, maxLife: number | undefined): number {
   if (maxLife === undefined || !Number.isFinite(maxLife) || maxLife <= 0 || !Number.isFinite(amount)) return SUPER_FRACTION_FALLBACK;
-  return Math.min(1, Math.max(0, amount / maxLife));
+  return clamp01(amount / maxLife);
 }
 
 /** Font size in logical px of the super number: 44 up to 92 as the hit takes 0 to 30+ percent of the victim's life. */
@@ -172,7 +176,7 @@ const STREAK_REACH = [58, 78, 104, 136] as const;
 export function streakFrame(ageMs: number, strength: number, unit: number): StreakFrame | null {
   if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs >= STREAK_MS) return null;
   const s = Math.min(3, Math.max(0, Math.floor(Number.isFinite(strength) ? strength : 0)));
-  const reach = (STREAK_REACH[s] ?? 34) * (0.7 + 0.3 * Math.min(1, Math.max(0, unit)));
+  const reach = (STREAK_REACH[s] ?? 34) * (0.7 + 0.3 * clamp01(unit));
   const t = ageMs / STREAK_MS;
   const head = 1 - (1 - Math.min(1, t * 2.2)) ** 3;
   const tail = t * t;
@@ -231,7 +235,7 @@ export function shakeBoost(strength: number): number {
 
 /** Contact core (QA r38, r39: smaller and element-tinted, so it no longer hides the foe's face): an additive flash at the impact point for the first frames of a hit, by strength. */
 export const CORE_MS = 130;
-export const CORE_RADIUS = [20, 26, 34, 44] as const;
+const CORE_RADIUS = [20, 26, 34, 44] as const;
 
 export interface CoreFrame {
   /** Radius in logical px. */
@@ -249,7 +253,7 @@ export function coreFrame(ageMs: number, strength: number): CoreFrame | null {
 
 /** Mixes `color` towards white by `k` 0..1 (the core's pale tint of the element colour). */
 export function tintTowardsWhite(color: number, k: number): number {
-  const m = (c: number): number => Math.round(c + (255 - c) * Math.min(1, Math.max(0, k)));
+  const m = (c: number): number => Math.round(c + (255 - c) * clamp01(k));
   return (m((color >> 16) & 255) << 16) | (m((color >> 8) & 255) << 8) | m(color & 255);
 }
 
@@ -272,10 +276,10 @@ export function lungeOffset(ageTicks: number, strength: number, dirX: number, re
 /** Damage pop (QA r38): a larger copy of the plain hit number that punches in on contact, then gives way to the HUD number. */
 export const POP_MS = 640;
 /** A pop landing within this many ms and px of a live one merges into it (one growing total, not a stack of overlapping numbers). */
-export const POP_MERGE_MS = 420;
-export const POP_MERGE_PX = 110;
+const POP_MERGE_MS = 420;
+const POP_MERGE_PX = 110;
 export const POP_POOL = 6;
-export const POP_SIZE = [38, 44, 52, 0] as const;
+const POP_SIZE = [38, 44, 52, 0] as const;
 
 export interface PopFrame {
   /** Scale on the base size: starts big and settles to 1. */

@@ -13,7 +13,8 @@ import {
 } from '@core/index';
 import { CALM_RELAY, FakeRelay, type RelayConditions } from './fake-relay';
 import { botScripts, referenceHash } from './net-match';
-import { medianRtt } from '../../game/net/link-quality';
+import { TICK_MS } from '../../core/data/types';
+import { medianRtt, RTT_WINDOW } from '../../game/net/link-quality';
 import { NetsimTransport, type NetsimConfig } from '../../game/net/netsim';
 import { WebSocketTransport } from '../../game/net/ws/transport';
 import { encodeText } from '../../game/net/ws/text-codec';
@@ -30,7 +31,6 @@ const SETUP: MatchSetup = {
 };
 const LIMIT = 500;
 const SCRIPT = botScripts(SETUP, LIMIT + 200);
-const TICK_MS = 20;
 
 interface Run {
   readonly cond?: RelayConditions;
@@ -150,9 +150,9 @@ describe('WebSocketTransport unit behaviour', () => {
     const seqs = relay.a.sent.map((m) => decodeFrame(m)).map((f) => [f?.t, (f as { seq?: number }).seq]);
     expect(seqs).toEqual([['batch', 0], ['hash', 0], ['batch', 1], ['desync', 0], ['pause', 2], ['result', 0], ['batch', 3]]);
     relay.advance();
-    expect(b.receive()).toBeDefined();
-    expect(b.receive()).toBeDefined();
-    expect(b.receive()).toBeDefined(); // The batches arrive without waiting 40 ms for a missing number.
+    expect(b.receive()).toEqual(pkt(0));
+    expect(b.receive()).toEqual(pkt(1));
+    expect(b.receive()).toEqual(pkt(2)); // The batches arrive without waiting 40 ms for a missing number.
     expect(b.peerPause).toEqual({ matchId: 0, flags: 1 });
     clock.ms = 0;
     expect(b.receive()).toBeUndefined();
@@ -178,7 +178,7 @@ describe('WebSocketTransport unit behaviour', () => {
     a.send(encodePacket({ match: 2, flags: 0, ack: 0, firstTick: 0, inputs: [1], hashes: [] }));
     relay.advance();
     expect(relay.a.sent.filter((m) => m[0] === 0x40).map((m) => (decodeFrame(m) as { seq: number }).seq).at(-1)).toBe(0);
-    expect(b.receive()).toBeDefined();
+    expect(b.receive()).toEqual(encodePacket({ match: 2, flags: 0, ack: 0, firstTick: 0, inputs: [1], hashes: [] }));
     a.control.send(Uint8Array.of(5));
     relay.advance();
     b.tick();
@@ -196,15 +196,15 @@ describe('WebSocketTransport unit behaviour', () => {
     const batch = (seq: number) => encodeFrame({ t: 'batch', seq, packet: pkt(seq) });
     const feed = (bytes: Uint8Array) => { relay.b.deliver(encodeText(bytes)); };
     feed(batch(0));
-    expect(b.receive()).toBeDefined();
+    expect(b.receive()).toEqual(pkt(0));
     feed(batch(2)); // Seq 1 is lost: no 40 ms hold for a BATCH.
-    expect(b.receive()).toBeDefined();
+    expect(b.receive()).toEqual(pkt(2));
     feed(batch(2));
     expect(b.receive()).toBeUndefined();
     clock.ms = 40;
     expect(b.receive()).toBeUndefined();
     feed(batch(1)); // Late: still delivered once.
-    expect(b.receive()).toBeDefined();
+    expect(b.receive()).toEqual(pkt(1));
     feed(batch(1));
     expect(b.receive()).toBeUndefined();
   });
@@ -215,8 +215,8 @@ describe('WebSocketTransport unit behaviour', () => {
     feed({ t: 'batch', seq: 0, packet: pkt(0) });
     feed({ t: 'pause', seq: 2, matchId: 0, flags: 1 });
     feed({ t: 'batch', seq: 3, packet: pkt(3) });
-    expect(b.receive()).toBeDefined();
-    expect(b.receive()).toBeDefined();
+    expect(b.receive()).toEqual(pkt(0));
+    expect(b.receive()).toEqual(pkt(3));
     expect(b.receive()).toBeUndefined();
     expect(b.peerPause).toBeUndefined();
     clock.ms = 40;
@@ -232,7 +232,7 @@ describe('WebSocketTransport unit behaviour', () => {
     expect(medianRtt(a.rtts)).toBe(30);
     for (let i = 0; i < 8; i++) a.ping();
     relay.advance();
-    expect(a.rtts.length).toBeLessThanOrEqual(5);
+    expect(a.rtts.length).toBeLessThanOrEqual(RTT_WINDOW);
     a.sendPause(0, 1);
     relay.advance();
     b.receive();

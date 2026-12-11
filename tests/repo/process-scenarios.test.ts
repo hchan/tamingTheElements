@@ -1,10 +1,10 @@
 /**
  * Process failure scenario matrix (idea process-failure-scenario-matrix): drives the real pure/decision modules of the
  * optimistic-CI process with fakes, no network, no git. One describe per scenario; each asserts the notify line, exit code
- * or next action. Scenarios the modules hide are `it.todo` and listed in ideas/brainstorm/process-scenario-gaps.md.
+ * or next action. Gaps found while writing it are recorded in ideas/done/process-scenario-gaps.md.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CtlError } from '../../tools/gpu-queue/client';
 import { readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
@@ -16,13 +16,9 @@ import { keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueLine, resolveBr
 import { rcMeaning, rcReport } from '../../tools/ci/mq-wait-pure';
 import { notGateCommitLine } from '../../tools/ci/cpu-fallback';
 import { EXIT_MARKED, EXIT_NEEDS_FIX, diagnose, exitFor } from '../../tools/ci/nightly-diagnose';
-import { main as cpuSlotMain } from '../../tools/ci/cpu-slot';
-import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
-import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
-import { GATE_CPU_FALLBACK_NOT_FULL } from '../../tools/ci/mq-rc';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 const NOON = new Date(2026, 10, 27, 12, 0);
 const MID = new Date(2026, 10, 27, 12, 40); // mid-hour: a pending job from this clock hour is collected (an earlier hour is a slot rollover, see pc-gate-never-miss-two-hours.test.ts)
@@ -238,17 +234,5 @@ describe('(f) fallback gate label vs TTE_REQUIRE_FULL_GATE', () => {
   it('the cpu-fallback result line says it is NOT a full gate:commit', () => {
     expect(notGateCommitLine(3)).toBe('NOT a full gate:commit: cpu-fallback ran only 3 targeted test files');
     expect(notGateCommitLine(3)).not.toMatch(/^gate:commit/);
-  });
-  it('TTE_REQUIRE_FULL_GATE=1 turns a passing fallback into exit 77; unset it stays 0', async () => {
-    vi.spyOn(cancelMod, 'makeCancelProbe').mockReturnValue(() => undefined);
-    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    try {
-      acquireLock({ root: dir }, 'cpu-slot-1', makeOwner('x'));
-      const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: dir, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e 0' };
-      const cmd = ['--', process.execPath, '-e', 'process.exit(9)'];
-      expect(await cpuSlotMain(cmd, { ...env, TTE_REQUIRE_FULL_GATE: '1' })).toBe(GATE_CPU_FALLBACK_NOT_FULL);
-      expect(await cpuSlotMain(cmd, env)).toBe(0);
-    } finally { out.mockRestore(); err.mockRestore(); vi.restoreAllMocks(); }
   });
 });

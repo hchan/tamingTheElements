@@ -7,6 +7,10 @@ import type { Screen } from './screen';
 import { lossQuote, winQuote } from './win-quotes';
 import '../styles/win-quotes.css';
 
+export const WIN_QUOTE_CLASS = 'winQuote';
+export const RESULT_XP_CLASS = 'resultXp';
+export const RESULT_BANNER_CLASS = 'resultBanner';
+
 export interface ResultsContext {
   readonly report: MatchReport;
   /** Chapter of the save after the match was applied. */
@@ -97,14 +101,14 @@ function renderView(page: HTMLElement, view: ResultsView, victory: boolean, chap
     avatar.dataset['character'] = view.avatarName;
     page.append(avatar);
   }
-  if (view.quote !== '') page.append(el('p', 'winQuote', `“${view.quote}”`));
-  for (const line of view.xpLines) page.append(el('p', 'resultXp', line));
+  if (view.quote !== '') page.append(el('p', WIN_QUOTE_CLASS, `“${view.quote}”`));
+  for (const line of view.xpLines) page.append(el('p', RESULT_XP_CLASS, line));
   if (view.captured.length > 0) {
     page.append(el('p', 'resultCapturedHeading', 'Snagged:'));
     for (const c of view.captured) page.append(el('p', 'resultCaptured', c.text));
   }
   if (view.banner !== null) {
-    const banner = el('p', 'resultBanner', view.banner);
+    const banner = el('p', RESULT_BANNER_CLASS, view.banner);
     banner.setAttribute('role', 'status');
     page.append(banner);
   }

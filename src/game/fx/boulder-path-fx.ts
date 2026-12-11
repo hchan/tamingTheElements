@@ -10,10 +10,10 @@ import { DUST_COLOR, ROLL_TICKS } from './quarrak-fx';
  */
 export const PATH_START = 60;
 export const PATH_END = 300;
-export const PATH_DASH = 16;
-export const PATH_GAP = 10;
-export const PATH_PULSE_TICKS = 12;
-export const PATH_STEADY_ALPHA = 0.6;
+const PATH_DASH = 16;
+const PATH_GAP = 10;
+const PATH_PULSE_TICKS = 12;
+const PATH_STEADY_ALPHA = 0.6;
 
 export interface PathFx {
   /** Dashes as [x0, y0, x1, y1]. */

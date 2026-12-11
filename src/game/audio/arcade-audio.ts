@@ -2,7 +2,11 @@ import type Phaser from 'phaser';
 import type { SimEvent } from '@core/index';
 import type { ArenaAudio } from './arena-audio';
 import type { AudioManager } from './audio-manager';
-import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, Voices, WAVES, pickCues, type CueName, type Layer } from './arcade-cues';
+import { whiteNoise } from './white-noise';
+import { createSynth, type SfxContext, type Synth } from './element-sfx';
+import { heroCueOf, playHeroCue, heroResolverOf, type HeroResolver, type HeroView } from './hero-voice';
+import { onSceneEnd } from '../views/scene-end';
+import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, ChimeRippleWatch, Voices, WAVES, pickCues, type CueName, type IsRolling, type IsSuperJump, type Layer, type RippleTrap } from './arcade-cues';
 
 /**
  * Web Audio side of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): short synthesised cues
@@ -128,7 +132,7 @@ function installRefusals(audio: AudioManager, synth: SynthContext, stamp: () => 
 }
 
 /** Adds the layers to `audio` and returns their teardown. `hidden` reads whether the tab is hidden. */
-export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1): () => void {
+export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1, heroes?: HeroResolver, jumping?: IsSuperJump, rolling?: IsRolling, chimeTraps?: () => readonly RippleTrap[] | undefined): () => void {
   const synth = audio.ctx as unknown as SynthContext;
   const out = synth.createGain();
   out.gain.value = LEVEL;
@@ -140,6 +144,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
   let cutUntil = 0;
   let nextBeat = 0;
   const reload = new ReloadChime();
+  const ripple = new ChimeRippleWatch();
   let now = 0;
 
   /**
@@ -166,6 +171,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     for (const [w, f0, f1, ms, g, delay = 0] of cue) voice(w, f0 * pitch, f1 * pitch, ms, g * gain, delay);
   };
 
+  const heroVoice: Synth | undefined = heroes ? createSynth(synth as unknown as SfxContext, out) : undefined;
   installRefusals(audio, synth, () => (now = synth.currentTime), hidden, play);
 
   const base = audio.consume.bind(audio);
@@ -183,10 +189,15 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
       if (e.kind === SUPER_STARTED) audio.duckUntil = Math.max(audio.duckUntil, ms + SUPER_DUCK_MS);
       if (e.kind === ELEMENTAL_CAST && e['team'] === READY_TEAM) reload.arm(e['element'] ?? 0, ms);
       else if (e.kind === ROUND_STARTED) reload.reset();
-      if (on) pickCues(e, play, sudden);
+      if (on) pickCues(e, play, sudden, jumping, rolling);
+      // Per-hero signature (hurt, KO, tag-in) over the element's voice, on the same sfx bus node.
+      const hc = on && heroes && heroVoice ? heroCueOf(e, heroes) : undefined;
+      if (hc && heroVoice) playHeroCue(heroVoice, hc.hero, hc.cue, hc.cue === 'hurt' ? 0.7 : 1);
     }
     // Reload chime: the player's elemental is ready again (spent, not queued, while silenced by mute, lock or hidden tab).
     if (reload.due(ms) && on) play('ready', 1, 1);
+    // Resonance Chime stage 2 (view-detected; the provider is optional and a flag-off match never reports a stage).
+    if (chimeTraps && ripple.step(chimeTraps()) && on) play('chimeRipple', 1, 1);
     // Low-life heartbeat: the gap shortens as the active hero's life runs down (`life` reads 1 outside a fight).
     const gap = on ? heartbeatGap(life()) : 0;
     if (gap > 0 && ms >= nextBeat) {
@@ -222,26 +233,15 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
 }
 
 /**
- * Half a second of white noise, made once per battle and shared by every noise voice. View-only and never observed by a
- * test or the sim, so `Math.random` is fine here (the hit pitch, which a test pins, uses a fixed cycle).
- */
-function whiteNoise(ctx: SynthContext): unknown {
-  const buf = ctx.createBuffer(1, ctx.sampleRate >> 1, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  return buf;
-}
-
-/**
  * Mounts the layers on the Arena's battle audio if `held` (read when the battle mounted its Arcade view) is still the
  * Arena's when the chunk arrives, and takes them off when the Arena shuts down or is destroyed.
  */
-export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaAudio }, held: ArenaAudio | undefined, sudden?: () => boolean, life?: () => number): void {
+export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaAudio }, held: ArenaAudio | undefined, sudden?: () => boolean, life?: () => number, heroView?: HeroView, jumping?: IsSuperJump, rolling?: IsRolling): void {
   if (!held || arena.audio !== held) return;
-  const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, life);
+  const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, life, heroView && heroResolverOf(heroView), jumping, rolling);
   const off = (): void => {
     arena.events.off('shutdown', off).off('destroy', off);
     dispose();
   };
-  arena.events.once('shutdown', off).once('destroy', off);
+  onSceneEnd(arena, off);
 }

@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RING_ART } from '../../src/game/fx/status-ring-art';
 
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 
 describe('status ring plates', () => {
   it('plates cover freeze, slow, speed, tide and daze', () => {

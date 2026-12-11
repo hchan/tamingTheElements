@@ -33,8 +33,8 @@ export const CORRECTION_MAX_PX = 160;
  * software-rendered pages) ran at most 5 ticks per frame, about 7 ticks/s against 50 needed, so a 300-tick match took 22 to 58 s, and the
  * peer, waiting on our inputs beyond its rollback window, stalled and gave up ("Connection lost"). Online we repay up to 1 s (50 ticks).
  */
-export const ONLINE_MAX_FRAME_MS = 1000;
-export const ONLINE_MAX_STEPS_PER_FRAME = 50;
+const ONLINE_MAX_FRAME_MS = 1000;
+const ONLINE_MAX_STEPS_PER_FRAME = 50;
 
 /** Driver limits for a match: no fields keep the driver defaults (offline). */
 export const driverLimits = (online: boolean): { maxFrameMs?: number; maxStepsPerFrame?: number } =>

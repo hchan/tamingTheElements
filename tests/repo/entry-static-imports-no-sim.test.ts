@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * `export ... from` only (not `import()`, not type-only). The sim chunk is the SIM_CHUNK regex in vite.config.ts, plus
  * the eager `src/core/index.ts` barrel (it re-exports sim modules).
  */
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const ALIASES: Record<string, string> = {
   '@core': 'src/core',
   '@game': 'src/game',

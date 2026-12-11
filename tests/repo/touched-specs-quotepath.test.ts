@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-const ROOT = resolve(__dirname, '../..');
+import { repoRoot as ROOT } from './helpers/repo-root';
 const scratch = join(ROOT, '.scratch', 'touched-specs-quotepath');
 mkdirSync(scratch, { recursive: true });
 const repo = mkdtempSync(join(scratch, 'repo-'));

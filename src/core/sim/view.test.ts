@@ -8,12 +8,15 @@ import { EventSink } from './events';
 import { isSlowMoHold, now } from './clock';
 import { hash } from './hash';
 import { createMatch, type MatchSetup } from './match';
-import { ABILITY_DEFS } from './systems/projectile';
+import { ABILITY_DEFS, tableFalloffStep } from './systems/projectile';
 import { applyArcadeHit } from './systems/arcade/hit';
 import { chargedWeather, skipIntro } from './systems/arcade/round-testkit';
 import { step } from './step';
 import { abilitySlugAt, createRenderView, type RenderCharacter } from './view';
 import { SIM_VERSION } from '../version';
+import { falloffAlphaPm, FIRE_BLAST_ALPHA_FLOOR_PM, PROJECTILE_FALLOFF } from './arcade-numbers';
+import { allocEntity } from './alloc';
+import { EntityFlag, EntityKind } from './state';
 
 function match(arcade: boolean): MatchSetup {
   return {
@@ -208,5 +211,58 @@ describe('RenderProjectile Fire Blast falloff fields (FUN-DESIGN 2.27)', () => {
   });
   it('Classic: neutral values', () => {
     expect(fly(false, 30)).toEqual({ alphaPm: 1000, growPx: 0 });
+  });
+});
+
+describe('RenderView.ambientWeather (weather-renderview-accessor-slice)', () => {
+  const weatherMatch = (on: boolean): MatchSetup => ({ ...match(true), flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withWeather: on } });
+
+  it('is undefined while the weather block is empty (flag off, and Classic)', () => {
+    expect(createRenderView(createMatch(weatherMatch(false))).ambientWeather()).toBeUndefined();
+    expect(createRenderView(createMatch(match(false))).ambientWeather()).toBeUndefined();
+  });
+
+  it('reads the sim block with withWeather on, reusing one object', () => {
+    const w = createMatch(weatherMatch(true));
+    skipIntro(w);
+    step(w, [0, 0]);
+    const v = createRenderView(w);
+    const a = v.ambientWeather();
+    expect(a).toBeDefined();
+    expect(a).toEqual({ stage: w.state.weather[0], kind: w.state.weather[1], prev: w.state.weather[2], blend: w.state.weather[3] });
+    expect(v.ambientWeather()).toBe(a);
+  });
+});
+
+describe('RenderView projectile falloff alpha (dark flag)', () => {
+  const slug = 'icicles';
+  const spec = PROJECTILE_FALLOFF[slug] ?? { fullTicks: 0, decayPm: 0, floorPm: 1000 };
+  function icicleAlpha(viewOn: boolean): number {
+    const world = createMatch(match(true));
+    skipIntro(world);
+    const s = world.state;
+    const id = allocEntity(s);
+    s.kind[id] = EntityKind.projectile;
+    s.flags[id] = EntityFlag.alive;
+    s.defId[id] = ABILITY_DEFS.findIndex((d) => d.id === slug);
+    s.spawnTick[id] = 0;
+    s.hp[id] = ABILITY_DEFS[s.defId[id] ?? 0]?.damage ?? 0;
+    for (let tick = 1; tick <= spec.fullTicks + 20; tick++) tableFalloffStep(world, id, tick, true);
+    let alpha = -1;
+    createRenderView(world, viewOn).forEachProjectile((p) => { alpha = p.alphaPm ?? 1000; });
+    return alpha;
+  }
+  it('fades an icicle past fullTicks, never under the alpha floor', () => {
+    const a = icicleAlpha(true);
+    expect(a).toBeLessThan(1000);
+    expect(a).toBeGreaterThanOrEqual(FIRE_BLAST_ALPHA_FLOOR_PM);
+  });
+  it('stays 1000 while the flag is off', () => {
+    expect(icicleAlpha(false)).toBe(1000);
+  });
+  it('falloffAlphaPm is 1000 at full share and floors at the table floor', () => {
+    expect(falloffAlphaPm(100, 100, spec)).toBe(1000);
+    expect(falloffAlphaPm(1, 100, spec)).toBe(FIRE_BLAST_ALPHA_FLOOR_PM);
+    expect(falloffAlphaPm(5, 0, spec)).toBe(1000);
   });
 });

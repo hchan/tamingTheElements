@@ -3,7 +3,7 @@
 /** Most failing files that still count as load flakiness; 3+ is a real regression. */
 export const MAX_RERUN_FILES = 2;
 
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- matches the ESC byte of ANSI colour codes
 const ANSI = /\u001b\[[0-9;]*m/g;
 
 /** Distinct test files with a FAIL line in vitest output (`FAIL  path > suite > test`, or `FAIL  path [ project ]`). */

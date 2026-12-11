@@ -11,7 +11,7 @@ describe('snagLash', () => {
   it('is undefined before the cast and after the lash is over', () => {
     expect(snagLash(0, 0, 0, -1, false)).toBeUndefined();
     expect(snagLash(0, 0, 0, LASH_TICKS + 1, false)).toBeUndefined();
-    expect(snagLash(0, 0, 0, LASH_TICKS, false)).toBeDefined();
+    expect(snagLash(0, 0, 0, LASH_TICKS, false)?.pts.length).toBeGreaterThan(0);
   });
 
   it('reduced motion draws the full length straight along dir8 and stays still', () => {

@@ -713,7 +713,7 @@ The Hard AI (level 4) melee wall hold adds a per-hero drawn-overhang allowance s
 | abyssor | 10 |
 | vortigal | 20 |
 
-MEASUREMENT (wall-pin probe, level 4, 16 seeds, idle P1): drawn overlap % main -> branch: curomo 75.5 -> 1.3, wispera 80.5 -> 4.5, brazgor 80.4 -> 12.4 (refit 22), durrok 96.8 -> 35.1, ouroth 84.6 -> 86.1. The median wall gap moves about 1.0x the applied extra for curomo, wispera and brazgor. Durrok is limited by the staleness gate and ouroth is not hold-limited (ideas/brainstorm/wall-hold-stale-gate-durrok.md, wall-hold-ouroth-vortigal-pax-echo.md).
+MEASUREMENT (wall-pin probe, level 4, 16 seeds, idle P1): drawn overlap % main -> branch: curomo 75.5 -> 1.3, wispera 80.5 -> 4.5, brazgor 80.4 -> 12.4 (refit 22), durrok 96.8 -> 35.1, ouroth 84.6 -> 86.1. The median wall gap moves about 1.0x the applied extra for curomo, wispera and brazgor. Durrok is limited by the staleness gate and ouroth is not hold-limited (ideas/done/wall-hold-stale-gate-durrok.md, wall-hold-ouroth-vortigal-pax-echo.md).
 
 MEASUREMENT (Hard tournament, `sim:match --ruleset arcade --ai-level 4 --tournament`): 12-hero roster, 16 seeds: mean |delta winRate| 0.94 pp, max 2.3 pp (treenoc), median pair length 75.9 -> 75.8 s, stalemates 0 -> 0. Full 24-race roster, 4 seeds: mean |delta| 1.64 pp (noise about +/-5 pp).
 
@@ -737,3 +737,31 @@ All cells are MEASUREMENT (measured 2026-11-2x with `tools/sim/balance.ts`, outp
 Levers: `SANDSTORM_SHOT_SPEED_PM` 900 (shots spawned under Sandstorm) and `GALE_KNOCKBACK_PM` 1100 (every knockback set under Gale, before the size weight). Arcade only, both teams; Classic bit-identical.
 
 MEASUREMENT (`balance:compare --ruleset arcade`, 1v1): largest deltas ouroth -2.5 pp, pax +1.4, wispera +1.4, cyclonius -1.1, sindarosa +1.1; stalemates 3 -> 3. 2v2 (`--team-size 2`, small fixed sample, chaotic as noted under v122): kindrel +4.4, pax +4.4, echo -4.3, sindarosa -3.9, vortigal +3.3; stalemates 1 -> 1. Baselines re-recorded.
+
+## Arcade 1v1 life retune after the push-apart (SIM_VERSION 127)
+
+Cause: the v126 hero push-apart (fighters no longer stack) took the stacked-hit advantage from melee. Baselines at v126: brazgor 63.3, glimmaw 67.3, pax 61.1, morblass 60.9 (too high); nykra 33.2, durrok 34.2, curomo 37.0, treenoc 37.8 (too low); melee-vs-ranged cross 38.9 % (gate .42).
+
+Change: 12 `hpPm` rows only (nykra 6250 -> 7502, durrok 5532 -> 6528, curomo 6233 -> 7172, treenoc 6282 -> 6789, kindrel 7487 -> 8011, abyssor 5707 -> 6109, wispera 8028 -> 8347, vortigal 6598 -> 6860, ouroth 7312 -> 7600, pax 5380 -> 4953, brazgor 5942 -> 5348, glimmaw 7200 -> 6335), each with an exact `ARCADE_2V2_LIFE_PM` offset so 2v2 and 3v3 team life is bit-identical (`arcade-numbers-team-life.test.ts`). Damage, supers and morblass untouched (life barely moves it; the other changes take about 2 pp off it).
+
+MEASUREMENT (TTE_MODS what-if before the edit, one round, no refit): M1 `balance.ts --ruleset arcade` (8 seeds): every hero 40.2-59.0 % (nykra 52.7, durrok 50.5, curomo 49.2, treenoc 40.2, brazgor 45.4, pax 43.8, glimmaw 55.8, morblass 59.0), cross 38.9 -> 43.8 %, stalemates 4 -> 4, timeouts 0. M2 `run-match --tournament` (16 seeds, seed 41): every hero 42.7-56.3 % (treenoc 42.7, wispera 43.5, glimmaw 56.3), melee-vs-ranged cross .476, 0 timeouts.
+
+The 2v2 outlier (abyssor 65.2 %) is left to ideas/done/arcade-2v2-life-refit-after-stun-v124.md; its `it.fails` stays. The pinned stalemate hyalia vs umbrel seed 3986495513 stays a documented residual (neither hero changed).
+
+## Umbrel trap damage cap (SIM_VERSION 128)
+
+A Fire Bomb or Spike hit takes `min(damagePm, TRAP_PM_CAP 1540)`; only Umbrel (2032) is above it among fire and earth heroes (Kindrel 1537 and Fiara 1470 are untouched). MEASUREMENT (`TRAP_ROSTER=full tools/sim/trap-ablation/trapstats.mts 8 <level>`, 2208 matches per level, before -> after): Umbrel trap damage share 15.1% -> 11.7% at Normal (next owner Ouroth 7.3% -> 7.2%) and 14.4% -> 11.5% at Hard (next Fiara 8.1%, unchanged); Umbrel Spike damage per hit about 39.3 -> 30.1 (-23%). Every other hero's trap damage moved by under 1.5% (seed-order noise only; pax and kindrel shift by a few hits). The 10.5% share target was not met: Umbrel still places the most traps (about 1050 against 700 to 1250) and its Spike stuns; a lower cap would also trim Kindrel, Fiara and Pax.
+
+`balance:compare --ruleset arcade` (1v1, before -> after): umbrel 56.1% -> 55.6% (-0.5pp), kindrel +0.3, wispera +0.3, fiara +0.2, rokcore -0.2, all others +0.0; stalemates 4 -> 4, timeouts 0 -> 0, melee vs ranged 43.8% -> 43.9%. Only the `arcade-roster24-b3` golden (Ouroth + Umbrel) changed content; every other golden changed only its `simVersion` header. The Arcade 1v1, full-roster and 2v2 baselines were re-recorded.
+
+## Arcade 2v2 life re-fit (SIM_VERSION 132)
+
+After the stun retune (v124) and the push-apart (v126) the 2v2 spread was 39.7 % (morblass) to 60.7 % (glimmaw) at 16 seeds, outside the .424-.584 target. 10 `ARCADE_2V2_LIFE_PM` rows were re-fit with the `tools/sim/team-weakness/mods.mts` what-if (TTE_MODS `life:<race>=<pm>`, 16 seeds, released roster, 2208 matches x 2): round 1 gave 42.9-61.7 % (wispera overshot at 590), round 2 (the committed values) 42.4 % (sindarosa) to 57.6 % (wispera). Abyssor 2v2: 59.8 % -> 50.5 %. morblass 842 -> 960, umbrel 660 -> 720, kindrel 642 -> 660, quarrak 625 -> 640, wispera 555 -> 570, durrok 472 -> 490, glimmaw 682 -> 650, abyssor 453 -> 420, lavax 826 -> 780, pax 593 -> 580. 1v1 is untouched; the same table sets 3v3 life, so 3v3 life moves for those heroes (not measured).
+
+## Void boss retune (SIM_VERSION 131)
+
+`ARCADE_RACE_NUMBERS['eternal-void']` hpPm 580 -> 775 (damage 1000 unchanged). Measured with `tools/sim/boss-probe.ts 24 <hpPm>` (lone Void, 96 matches per cell, hero wins Easy/Normal/Hard): 580 46/84/98%; 700 28/71/97%; 775 20/47/94%; 850 13/41/95% (24 seeds, re-measured on main v130; the v128 run gave 580 48/90/100%, 750 20/53/94%, 800 16/40/86%). Void+2 stand-in at 775: 0/2/6%. Target was Normal lone 40-50%; after drift since v86 the Void was too weak (84%), not too strong. Classic and every tournament roster bit-identical (`balance:compare` +0.0 pp); every replay golden changed only its simVersion header.
+
+## Ouroth Wyrm Coil dead zone (SIM_VERSION 152)
+
+Wyrm Coil's box now starts at Ouroth's centre line (`fromCentre`, `centreBox` in `melee.ts`), so a foe overlapping the 200 px body is grabbed instead of whiffing, and the grab throws along the aim. MEASUREMENT (record at v133, before = main v131 baselines): Ouroth 1v1 51.6% -> 53.0% (+1.4pp), full roster 51.6% -> 53.0%, 2v2 before the v132 life refit 51.1% -> 60.3% (+9.2pp, 0.3pp over the band); at v152 (after main v151, element gems on by default) the 2v2 baseline (8 seeds) reads .527 and a 16-seed re-measure reads Ouroth .524, inside the .424-.584 target (spread cyclonius .427 to brazgor .573). 1v1 and full roster Ouroth .543 (inside .40-.60). Classic is bit-identical (golden headers only).

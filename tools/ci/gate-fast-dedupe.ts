@@ -69,7 +69,7 @@ export async function dedupeFast(cmd: readonly string[], root: string, env: Reco
   const ctx: Ctx | undefined = makeCtx(process.cwd(), baseOf(cmd));
   if (!ctx) return undefined;
   const name = `fast-run-${cacheKey(ctx.tree, ctx.baseTree, 'fast', ctx.fp)}`;
-  const opts = { root, maxAgeMs: INFLIGHT_MAX_AGE_MS };
+  const opts = { root, maxAgeMs: INFLIGHT_MAX_AGE_MS, log };
   const r = await dedupeLoop({
     lookup: () => lookup(ctx, 'fast'),
     claim: () => acquireLock(opts, name, makeOwner(cmd.join(' '))),

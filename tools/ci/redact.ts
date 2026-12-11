@@ -21,6 +21,6 @@ export function redact(s: string): string {
     .replace(/(?<![\w.-])[\w.-]+@(?=(?:\d{1,3}\.){3}\d{1,3}(?![\w.]))/g, '<user>@')
     .replace(/(?<![\w.])(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\w.])/g, '<addr>')
     .replace(/(?<![\w.-])[\w.-]+@[\w-]+(?:\.[\w-]+)+/g, '<user@host>')
-    .replace(/\/home\/[\w.-]+\//g, '~/')
-    .replace(/\/Users\/[\w.-]+\//g, '~/');
+    .replace(/\/home\/[\w.-]+(?:\/|(?=$|[\s"':]))/gm, (m) => (m.endsWith('/') ? '~/' : '~'))
+    .replace(/\/Users\/[\w.-]+(?:\/|(?=$|[\s"':]))/gm, (m) => (m.endsWith('/') ? '~/' : '~'));
 }

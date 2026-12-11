@@ -9,6 +9,7 @@ import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { type FunReport, type RosterName, funReport, parseRoster, raceWinRates } from '../sim/fun-report';
+import { parseIntFlag } from '../sim/cli-flags';
 
 export interface Gate {
   readonly metric: string;
@@ -107,7 +108,9 @@ export function main(argv: readonly string[]): number {
       options: { seeds: { type: 'string' }, seed: { type: 'string' }, 'team-sizes': { type: 'string' }, out: { type: 'string' }, 'no-fail': { type: 'boolean' }, roster: { type: 'string' } },
     });
     const roster = parseRoster(values.roster);
-    const runs = parseTeamSizes(values['team-sizes'] ?? '1,2').map((t) => runGates(t, Number(values.seeds ?? 8), Number(values.seed ?? 1), roster));
+    const seeds = parseIntFlag('seeds', values.seeds, 8, 1, 10000);
+    const seed = parseIntFlag('seed', values.seed, 1, 0, 2147483647);
+    const runs = parseTeamSizes(values['team-sizes'] ?? '1,2').map((t) => runGates(t, seeds, seed, roster));
     for (const r of runs) {
       console.log(formatGates(`arcade ${String(r.teamSize)}v${String(r.teamSize)}`, r.results));
       console.log(`  ${r.latencyOk ? 'ok ' : 'OUT'} latency ${r.msPerSimSecond.toFixed(2)} ms per sim second (ceiling ${String(LATENCY_CEILING_MS_PER_SIM_SECOND)})`);

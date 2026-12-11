@@ -54,7 +54,7 @@ The menu shows `v0.1.0 (a25cc33f)` under the buttons in this dev build; confirm 
 ## Close-out (2026-11-27)
 
 - 1 call-outs vs chip: fixed (`src/game/fx/defence-callouts.ts` lifts call-outs clear of the HUD chips).
-- 2 long stuns: partly fixed (caps shortened, stun timer on chip); open part is the mash-out, in `ideas/brainstorm/qa-r109-stun-mashout.md`.
+- 2 long stuns: partly fixed (caps shortened, stun timer on chip); open part is the mash-out, in `ideas/done/qa-r109-stun-mashout.md` (parked for the release cut).
 - 3 Run home: fixed (Run in the Tour Controls row, Help Gamepad rows and touch buttons).
 - 4, 5, 6 phone layouts: obsolete (phone and portrait work dropped by owner decision, 2026-11-18/19).
 - 7 clash halos: dimming shipped; check open, `ideas/brainstorm/qa-r109-clash-halo-check.md`.

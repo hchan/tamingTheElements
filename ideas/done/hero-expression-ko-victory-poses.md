@@ -10,7 +10,7 @@ Goal: per-hero hurt, angry and smug expression variants for portraits, plus a KO
 Why: heroes currently only show a neutral portrait; KO and win moments lack character (see [sf-win-quotes](../done/sf-win-quotes.md), [round-result-banner](../done/round-result-banner.md)).
 
 - Size: L (24 heroes, 2-3 images each).
-- Dependencies: final portraits and rigs ([hero-rigs](../brainstorm/hero-rigs.md), [roster24-art-redo](./roster24-art-redo.md)); feeds [splash-and-montage-art](../brainstorm/splash-and-montage-art.md).
+- Dependencies: final portraits and rigs ([hero-rigs](hero-rigs.md), [roster24-art-redo](./roster24-art-redo.md)); feeds [splash-and-montage-art](../brainstorm/splash-and-montage-art.md).
 - GPU-suitable: yes (image generation plus cleanup), consistency checked against the originals.
 - Owner-gated: yes (art look; show a sheet first).
 

@@ -12,10 +12,11 @@ import type { E2eResult } from './e2e-result';
 import { NO_GATE_LOG, defaultGateLog } from './gate-fast-log';
 import { staleSrcTests } from './e2e-durations';
 import { buildTestsIn } from './touched-specs';
+import { flagValue } from './flag-arg';
 
-export const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
+const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
 /** Sixth line, written since builder-result-clean-recheck; older five-line files still parse. */
-export const STATUS_HASH_KEY = 'status hash';
+const STATUS_HASH_KEY = 'status hash';
 export const RESULT_FILE = join('.scratch', 'builder-result.txt');
 
 export const GATE_LABELS = ['gate:commit', 'gate:fast', 'check:builder', 'check:pc', 'fallback', 'skipped'] as const;
@@ -237,8 +238,13 @@ function listProcesses(): string {
 }
 
 function arg(argv: string[], name: string): string | undefined {
-  const i = argv.indexOf(`--${name}`);
-  return i >= 0 ? argv[i + 1] : undefined;
+  return flagValue(argv, `--${name}`);
+}
+
+/** Pure: a gate exit code from the `--exit` text: plain decimal digits only, 0..255; NaN otherwise (empty, `1e0`, `0x0`, ` 3`, `-1`, `256`, absent). */
+export function parseExitCode(v: string | undefined): number {
+  const n = v !== undefined && /^\d+$/.test(v) ? Number(v) : NaN;
+  return n <= 255 ? n : NaN;
 }
 
 /** Pure: the usage error; names each missing or invalid required flag and shows a one-line example. */
@@ -249,7 +255,7 @@ export function usageMessage(badGate: boolean, badExit: boolean): string {
 
 function main(): number {
   const argv = process.argv.slice(2);
-  const exit = Number(arg(argv, 'exit'));
+  const exit = parseExitCode(arg(argv, 'exit'));
   const gateArg = arg(argv, 'gate') ?? '';
   const git = (a: string[]): string => execFileSync('git', a, { encoding: 'utf8' });
   const given = arg(argv, 'gate-log');
@@ -263,8 +269,8 @@ function main(): number {
   const log = noLog ? { text: '', error: null } : loadGateLog(gateArg, logPath);
   const label = resolveGateLabel(gateArg, log.text, arg(argv, 'reason') ?? arg(argv, 'skip-reason') ?? '');
   const gate = label && noLog ? `${label} (${NO_GATE_LOG})` : label;
-  if (!gate || !Number.isInteger(exit)) {
-    console.error(usageMessage(gate === null, !Number.isInteger(exit)));
+  if (!gate || Number.isNaN(exit)) {
+    console.error(usageMessage(gate === null, Number.isNaN(exit)));
     return 2;
   }
   if (log.error) {

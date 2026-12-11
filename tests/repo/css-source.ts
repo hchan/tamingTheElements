@@ -15,6 +15,16 @@ export function readCssBundle(file: string, read: Reader = (p) => readFileSync(p
   );
 }
 
+/** Removes every block comment from `css` (comments are dropped whole, the newlines inside them go too). */
+export function stripCssComments(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+/** The CSS file at `repoRelPath` (relative to the repo root) with its comments stripped. */
+export function readCssNoComments(repoRelPath: string): string {
+  return stripCssComments(readFileSync(resolve(import.meta.dirname, '../..', repoRelPath), 'utf8'));
+}
+
 /** src/ui/styles/main.css with its partials inlined (main.css is an import list; the rules live in src/ui/styles/main/NN-*.css). */
 export function readMainCss(): string {
   return readCssBundle(resolve(import.meta.dirname, '../../src/ui/styles/main.css'));

@@ -1,0 +1,71 @@
+import { BOARD_ROSTER, NEXUS_HOLD_TURNS, type BoardBand, type BoardElement, type EndedBy } from '../../core';
+
+/** Board events that get a live-region announcer line (docs/design/archon-board.md slice D). */
+export type BoardLineEvent =
+  | { readonly kind: 'cursor'; readonly band: BoardBand; readonly hero?: string; readonly health?: number }
+  | { readonly kind: 'selected'; readonly hero: string; readonly targets: number }
+  | { readonly kind: 'step'; readonly hero: string; readonly band: BoardBand }
+  | { readonly kind: 'contest'; readonly attacker: string; readonly defender: string; readonly band: BoardBand }
+  | { readonly kind: 'reach'; readonly hero: string; readonly squares: number; readonly contests: number }
+  | { readonly kind: 'pass' }
+  | { readonly kind: 'nexus-hold'; readonly turns: number }
+  | { readonly kind: 'power-point'; readonly element: BoardElement; readonly hero: string }
+  | { readonly kind: 'tie' }
+  | { readonly kind: 'concede'; readonly side: 0 | 1 }
+  | { readonly kind: 'win'; readonly endedBy: EndedBy; readonly winner: 0 | 1 };
+
+function capital(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function heroName(id: string): string {
+  const known = BOARD_ROSTER.find((h) => h.id === id);
+  return capital(known ? known.id : id);
+}
+
+function bandName(band: BoardBand): string {
+  return band === 'void' ? 'the Nexus' : `${band} square`;
+}
+
+function plural(n: number, word: string): string {
+  return `${String(n)} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** One short player-facing sentence for a board event; pure, always ends with a period. */
+export function boardLine(e: BoardLineEvent): string {
+  switch (e.kind) {
+    case 'cursor':
+      return e.hero === undefined
+        ? `${capital(bandName(e.band))}, empty.`
+        : `${capital(bandName(e.band))}, ${heroName(e.hero)}, ${String(e.health ?? 0)} health.`;
+    case 'selected':
+      return `${heroName(e.hero)} selected, ${plural(e.targets, 'target')}.`;
+    case 'step':
+      return `${heroName(e.hero)} moves to ${bandName(e.band)}.`;
+    case 'contest':
+      return `${heroName(e.attacker)} attacks ${heroName(e.defender)} on ${bandName(e.band)}.`;
+    case 'reach':
+      if (e.squares === 0) return `${heroName(e.hero)} has nowhere to go.`;
+      return e.contests === 0
+        ? `${heroName(e.hero)} can reach ${plural(e.squares, 'square')}.`
+        : `${heroName(e.hero)} can reach ${plural(e.squares, 'square')}, ${String(e.contests)} with a fight.`;
+    case 'pass':
+      return 'Turn passed.';
+    case 'nexus-hold':
+      return `Nexus held for ${plural(e.turns, 'turn')} of ${String(NEXUS_HOLD_TURNS)}.`;
+    case 'power-point': {
+      const held = `${heroName(e.hero)} holds ${e.element === 'air' || e.element === 'earth' ? 'an' : 'a'} ${e.element} power point`;
+      return e.element === 'fire' || e.element === 'air' ? `${held}, plus 1 reach.` : `${held} and heals.`;
+    }
+    case 'concede':
+      return e.side === 0 ? 'Player one concedes, player two wins.' : 'Player two concedes, player one wins.';
+    case 'tie':
+      return 'Draw at the round limit, equal health.';
+    case 'win': {
+      const side = e.winner === 0 ? 'Player one' : 'Player two';
+      if (e.endedBy === 'wipe') return `${side} wins by wiping out the other team.`;
+      if (e.endedBy === 'nexus') return `${side} wins by holding the Nexus.`;
+      return `${side} wins at the round limit.`;
+    }
+  }
+}

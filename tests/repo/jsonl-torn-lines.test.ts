@@ -5,8 +5,8 @@ import { readEvidenceCounted, type EvidenceRow } from '../../tools/ci/evidence';
 import { parseFallbacksCounted, readFallbacksCounted } from '../../tools/ci/fallback-log';
 import { parseJsonl, resetTornWarnings } from '../../tools/ci/jsonl-read';
 import { readRunsCounted, type RunRow } from '../../tools/ci/run-ledger';
+import { repoRoot as ROOT } from './helpers/repo-root';
 
-const ROOT = join(__dirname, '..', '..');
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
 const scratch = mkdtempSync(join(ROOT, '.scratch/jsonl-torn-'));
 let n = 0;

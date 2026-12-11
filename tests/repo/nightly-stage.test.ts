@@ -1,12 +1,14 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main, type FixDeps } from '../../tools/ci/nightly-fix';
 import { earlyExitStatus, type PushStatus } from '../../tools/ci/nightly-push';
-import { collectResult, precheckResult, pushResult, STAGES_FILE, type PrecheckOutcome } from '../../tools/ci/nightly-stage';
+import { appendStages, collectResult, precheckResult, pushResult, stageLine, STAGES_FILE, type PrecheckOutcome, type StageLine } from '../../tools/ci/nightly-stage';
+import { result } from '../../tools/ci/result';
 import { pendingStatus, type NightlyState } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 const NOW = (): Date => new Date(2026, 10, 20, 2, 0, 0);
 const ISO = NOW().toISOString();
 
@@ -55,5 +57,58 @@ describe('collect-and-fix writes one stages line per stage', () => {
     expect(lines.map((l) => l.stage)).toEqual(['precheck', 'collect', 'push']);
     main(['collect-and-fix'], d);
     expect(readFileSync(join(gate, STAGES_FILE), 'utf8').trim().split('\n')).toHaveLength(6);
+  });
+});
+
+describe('stageLine', () => {
+  it('copies stage, at, verdict and coverage; ranOn only when defined', () => {
+    expect(stageLine('push', result('ok', 'partial'), ISO)).toEqual({ stage: 'push', at: ISO, verdict: 'ok', coverage: 'partial' });
+    const withRan = stageLine('collect', result('red', 'full', 'pc'), ISO);
+    expect(withRan).toEqual({ stage: 'collect', at: ISO, verdict: 'red', coverage: 'full', ranOn: 'pc' });
+    expect('ranOn' in stageLine('precheck', result('infra-lost'), ISO)).toBe(false);
+  });
+  it('keeps an empty-string ranOn and maps every verdict through', () => {
+    expect(stageLine('collect', result('not-run', 'full', ''), ISO).ranOn).toBe('');
+    for (const v of ['ok', 'red', 'infra-lost', 'not-run', 'usage'] as const) expect(stageLine('precheck', result(v), ISO).verdict).toBe(v);
+  });
+});
+
+describe('appendStages', () => {
+  const root = (() => {
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    return mkdtempSync(join(resolve('.scratch'), 'append-stages-'));
+  })();
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const l = (stage: StageLine['stage']): StageLine => stageLine(stage, result('ok'), ISO);
+
+  it('creates the dir, writes one JSON line per stage, newline terminated', () => {
+    const d = join(root, 'a', 'b');
+    appendStages(d, [l('precheck'), l('push')]);
+    const raw = readFileSync(join(d, STAGES_FILE), 'utf8');
+    expect(raw.endsWith('\n')).toBe(true);
+    expect(raw.trim().split('\n').map((x) => JSON.parse(x) as StageLine)).toEqual([l('precheck'), l('push')]);
+  });
+  it('appends without clobbering existing lines', () => {
+    const d = join(root, 'c');
+    mkdirSync(d, { recursive: true });
+    appendFileSync(join(d, STAGES_FILE), 'old line\n');
+    appendStages(d, [l('collect')]);
+    appendStages(d, [l('push')]);
+    const lines = readFileSync(join(d, STAGES_FILE), 'utf8').split('\n');
+    expect(lines[0]).toBe('old line');
+    expect(lines).toHaveLength(4);
+    expect((JSON.parse(lines[2] as string) as StageLine).stage).toBe('push');
+  });
+  it('writes nothing for no lines and never throws when the dir is unusable', () => {
+    const d = join(root, 'e');
+    appendStages(d, []);
+    expect(readFileSync(join(d, STAGES_FILE), 'utf8')).toBe('');
+    const blocker = join(root, 'file');
+    writeFileSync(blocker, 'x');
+    expect(() => {
+      appendStages(join(blocker, 'sub'), [l('push')]);
+    }).not.toThrow();
   });
 });

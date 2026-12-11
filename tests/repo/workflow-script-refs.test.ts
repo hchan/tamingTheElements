@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const ROOT = resolve(__dirname, '../..');
+import { repoRoot as ROOT } from './helpers/repo-root';
 const BUILTINS = new Set([
   'install', 'i', 'add', 'remove', 'rm', 'update', 'up', 'exec', 'dlx', 'run', 'audit', 'store',
   'config', 'list', 'ls', 'outdated', 'prune', 'rebuild', 'link', 'unlink', 'pack', 'publish',

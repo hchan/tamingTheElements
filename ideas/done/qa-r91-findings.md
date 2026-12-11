@@ -39,5 +39,5 @@ Done: menu, Versus picker, hero select, 1v1 on all four stages (desktop), 2v2 wi
 
 ## Triage 2026-11-21 (code-checked)
 
-Fixed: whole portrait HUD names, Versus footer, first-run card vs super banner (r92), Help chips (r92 to r97). Dropped (phone/portrait): rotate gate before Tour fight, empty portrait sky, More-below chip, Help chip clipping. Art/design only, tracked: super cut-in banner (`ideas/brainstorm/sf-super-cinematics.md`), Sindarosa wings (`ideas/brainstorm/qa-r128-fire-stage-hero-blend.md`).
+Fixed: whole portrait HUD names, Versus footer, first-run card vs super banner (r92), Help chips (r92 to r97). Dropped (phone/portrait): rotate gate before Tour fight, empty portrait sky, More-below chip, Help chip clipping. Art/design only, tracked: super cut-in banner (`ideas/done/sf-super-cinematics.md`), Sindarosa wings (`ideas/brainstorm/qa-r128-fire-stage-hero-blend.md`).
 Open: none.

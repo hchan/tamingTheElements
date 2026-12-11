@@ -2,8 +2,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { COLLECT_CORRUPT_STATUS, collect, main, readStatus, status, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'b'.repeat(40);
+const SHA = fakeSha('b');
 let dir: string;
 let calls: { cmd: string; args: string[]; env: Record<string, string | undefined> }[];
 let out: string;
@@ -66,6 +67,20 @@ describe('nightly-e2e submit', () => {
     expect(readStatus(join(dir, 'gate'))?.state).toBe('not-run');
     expect(err).toContain('not-run');
   });
+  it('keeps the last 20 redacted router lines in the not-run record and the submit log', () => {
+    const lines = Array.from({ length: 25 }, (_, i) => `router line ${String(i + 1)}`);
+    lines[24] = 'ssh: connect to host 192.168.1.50 as henry@192.168.1.50 failed';
+    const run = (cmd: string, args: readonly string[]): RunResult =>
+      cmd === 'corepack' && args.includes('--pc-detach') ? { code: 94, stdout: '', stderr: `${lines.join('\n')}\n` } : submitRun()(cmd, args);
+    expect(submit(deps(run))).toBe(0);
+    const reason = readStatus(join(dir, 'gate'))?.reason ?? '';
+    expect(reason).toContain('router line 6');
+    expect(reason).not.toContain('router line 5 ');
+    expect(reason).toContain('<user>@<addr>');
+    expect(reason).not.toMatch(/192\.168|henry/);
+    expect(err).toContain('router line 25'.replace('25', '24'));
+    expect(err).not.toMatch(/192\.168|henry/);
+  });
   it('refuses with a Mac-forcing or CI env and touches nothing', () => {
     for (const k of ['CI', 'TTE_E2E_LOCAL', 'TTE_ALLOW_MAC_E2E']) expect(submit(deps(submitRun(), { [k]: '1' }))).toBe(2);
     expect(calls).toHaveLength(0);
@@ -111,6 +126,15 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)'
     status(deps(() => ok()));
     expect(out).toContain('precheck gate:commit at bbbbbbb: FAIL');
     expect(out).toContain('| lint error');
+  });
+  it('a red gate names the failing test file in the not-run reason and keeps the precheck failed prefix', () => {
+    const run = (cmd: string, args: readonly string[]): RunResult =>
+      cmd === 'corepack' && args.includes('gate:commit') ? { code: 1, stdout: ' FAIL  tests/repo/x.test.ts > a\n', stderr: '' } : submitRun()(cmd, args);
+    expect(submit(deps(run))).toBe(0);
+    const reason = readStatus(join(dir, 'gate'))?.reason ?? '';
+    expect(reason).toContain('tests/repo/x.test.ts');
+    expect(reason.startsWith('precheck failed')).toBe(true);
+    expect(err).toContain('tests/repo/x.test.ts');
   });
   it('a red gate on a sha main has since left is retested once on the new tip, and submits when that passes', () => {
     const NEW = 'c'.repeat(40);

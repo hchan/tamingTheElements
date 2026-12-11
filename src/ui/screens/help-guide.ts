@@ -1,3 +1,4 @@
+import { TICK_MS } from '@core/menu-index';
 import { CC_DR_RESET_TICKS } from '../../game/platform/cc-dr-window';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
@@ -8,10 +9,10 @@ interface HelpLesson {
   readonly text: string;
 }
 
-/** Sim ticks per second (50 Hz); the repeat-stun reset is shown in seconds. */
-const TICKS_PER_SECOND = 50;
+/** Sim ticks per second (from TICK_MS); the repeat-stun reset is shown in seconds. */
+const TICKS_PER_SECOND = 1000 / TICK_MS;
 /** Seconds until a stun chain forgets itself, from the tracker's constant so the copy cannot drift. */
-export const REPEAT_STUN_RESET_SECONDS = CC_DR_RESET_TICKS / TICKS_PER_SECOND;
+const REPEAT_STUN_RESET_SECONDS = CC_DR_RESET_TICKS / TICKS_PER_SECOND;
 
 /** The core loop in the order a new fighter needs it; each lesson is one or two plain sentences. */
 export const LESSONS: readonly HelpLesson[] = [
@@ -23,8 +24,8 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Run', text: 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.' },
   { title: 'Weather', text: 'Fills as you fight. Spend it to turn the sky on your enemy.' },
   { title: 'Sky', text: 'A SKY badge names the weather of the stage. Your Weather cast takes the badge over.' },
-  { title: 'Changing sky', text: 'The sky can change during a fight. Watch the SKY badge for the new weather.' },
-  { title: 'Super', text: 'Fills as you hit and get hit. At full, one blow turns the fight.' },
+  { title: 'Changing sky', text: 'Sky shifts mid-fight: rain shortens burning, gale pushes shots. Watch the SKY badge.' },
+  { title: 'Super', text: 'Fills as you hit and get hit. At full, it turns the fight; late on, it hits every enemy.' },
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
   { title: 'Trap and Element', text: "Trap: let the enemy walk into it. Element: your hero's own power." },
   {

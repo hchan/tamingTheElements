@@ -14,7 +14,7 @@ const WORLD_W = 1920;
 const Y0 = 230;
 const Y1 = 700;
 /** Over the lift wash (-0.78) and the water props (-0.76), under the patches (-0.7) and the heroes. */
-export const CLOUD_DEPTH = -0.75;
+const CLOUD_DEPTH = -0.75;
 const SHADOW = 0x121a3c;
 const SKY = 0x9db8ee;
 const SKY_ALPHA = 0.045;

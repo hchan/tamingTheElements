@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { duplicateIdeas, moveBlocker, progressStillOpen, STALE_SECONDS, staleIdeas } from '../../tools/ci/ideas-stale';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { duplicateIdeas, moveBlocker, moveToBrainstorm, progressStillOpen, STALE_SECONDS, staleIdeas } from '../../tools/ci/ideas-stale';
 
 describe('ideas-stale', () => {
   const now = 1_000_000;
@@ -25,5 +28,50 @@ describe('ideas-stale', () => {
     expect(progressStillOpen(open)).toBe(true);
     expect(progressStillOpen('# x\n## Progress\n- done\n## Notes\nStill open here\n')).toBe(false);
     expect(moveBlocker('a', open, [], [], 'in-progress')).toMatch(/Still open/);
+  });
+});
+
+describe('returnedToBrainstormText', () => {
+  it('sets status: idea and appends the note', async () => {
+    const { returnedToBrainstormText } = await import('../../tools/ci/ideas-stale');
+    const out = returnedToBrainstormText('---\nstatus: in-progress\npriority: low\n---\n\n# x\n', '- note');
+    expect(out).toMatch(/^status: idea$/m);
+    expect(out).not.toMatch(/in-progress/);
+    expect(out).toMatch(/- note\n$/);
+  });
+  it('treats "- OPEN slice" in Progress as still open', () => {
+    expect(progressStillOpen('# x\n## Progress\n- OPEN slice A (sim no): foo\n')).toBe(true);
+  });
+});
+
+describe('moveToBrainstorm (apply step)', () => {
+  const run = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8' });
+  const mk = (): string => {
+    const root = mkdtempSync(join(resolve('.scratch'), 'idea-move-'));
+    run(root, 'init', '-q');
+    run(root, 'config', 'user.email', 't@t');
+    run(root, 'config', 'user.name', 't');
+    mkdirSync(join(root, 'ideas/in-progress'), { recursive: true });
+    mkdirSync(join(root, 'ideas/brainstorm'), { recursive: true });
+    for (const s of ['a', 'b']) writeFileSync(join(root, `ideas/in-progress/${s}.md`), `---\nstatus: in-progress\n---\n# ${s}\n`);
+    run(root, 'add', '.');
+    run(root, 'commit', '-qm', 'init');
+    return root;
+  };
+  it('stages the note and status so nothing is left unstaged', () => {
+    const root = mk();
+    expect(moveToBrainstorm(root, 'a', '- NOTE-X')).toBe('moved');
+    const cached = run(root, 'diff', '--cached');
+    expect(cached).toContain('NOTE-X');
+    expect(cached).toContain('status: idea');
+    expect(run(root, 'diff')).toBe('');
+  });
+  it('skips a slug already in brainstorm and still moves the next one', () => {
+    const root = mk();
+    writeFileSync(join(root, 'ideas/brainstorm/a.md'), '---\nstatus: idea\n---\n# dup\n');
+    expect(moveToBrainstorm(root, 'a')).toBe('skipped');
+    expect(moveToBrainstorm(root, 'b')).toBe('moved');
+    expect(existsSync(join(root, 'ideas/in-progress/a.md'))).toBe(true);
+    expect(readFileSync(join(root, 'ideas/brainstorm/a.md'), 'utf8')).toContain('# dup');
   });
 });
