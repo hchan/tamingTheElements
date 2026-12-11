@@ -15,11 +15,18 @@ const AT02 = new Date(2026, 11, 12, 2, 0, 0).getTime();
 const at = (h: number, m = 0, day = 11): string => new Date(2026, 11, day, h, m, 0).toISOString();
 
 let dir = '';
+let savedPlatform: string | undefined;
 beforeEach(() => {
+  // The run ledger only appends on the Mac (tools/ci/run-ledger.ts); pin it so the Linux PC gate writes runs.jsonl too.
+  savedPlatform = process.env['TTE_PLATFORM'];
+  process.env['TTE_PLATFORM'] = 'darwin';
   mkdirSync(resolve('.scratch'), { recursive: true });
   dir = mkdtempSync(join(resolve('.scratch'), 'push-slot-'));
 });
-afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+  if (savedPlatform === undefined) delete process.env['TTE_PLATFORM']; else process.env['TTE_PLATFORM'] = savedPlatform;
+});
 
 const writeJson = (name: string, v: unknown): void => { writeFileSync(join(dir, name), `${JSON.stringify(v)}\n`); };
 const precheck = (o: { sha?: string; pass?: boolean; finishedAt?: string } = {}): void => { writeJson('nightly-precheck.json', { schema: 1, sha: o.sha ?? SHA, pass: o.pass ?? true, finishedAt: o.finishedAt ?? at(23, 3) }); };
