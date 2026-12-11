@@ -21,3 +21,6 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - Progress (2026-12-10, signature-slot3-fiara-water-douse): water dousing built dark: `douseFlutters` in trap-flutter.ts, called from projectile.ts before `flutterPops` (TrapReason.doused, no burst, no damage). Still open: flag flip, 5 hp tithe, AI rule, painter, Help text, balance.
 - Progress (2026-12-10, ai-ember-flutter-rule): AI usage rule built dark (`flutterPlantWanted`, `ARCADE_AI_FLUTTER_ON = false`); see [ai-ember-flutter-rule](../done/ai-ember-flutter-rule.md). Still open: flag flip, 5 hp tithe, painter, Help text, balance.
 - Progress (2026-12-10, fiara-flutter-tithe): 5 hp tithe built dark (`FLUTTER_TITHE_HP`, never below 1, only with `EMBER_FLUTTER_ENABLED`); see [fiara-flutter-tithe](../done/fiara-flutter-tithe.md). Still open: flag flip, painter, Help text, balance.
+- Progress (2026-12-10, ember-moth-trap-painter): painter built, `paintEmberMoth` now at `TRAP_PAINTERS[5]`; see [ember-moth-trap-painter](../done/ember-moth-trap-painter.md). Still open: flag flip, Help text, balance.
+
+- Progress (2026-12-10): balance measurement done, see [fiara-ember-flutter-balance-measure](../done/fiara-ember-flutter-balance-measure.md): 1v1 Fiara +0.0pp GO; 2v2 (64 seeds) Fiara +4.1pp vs 64-seed control, GO with watch (gate 5.0pp).

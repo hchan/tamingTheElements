@@ -37,3 +37,4 @@ Sliced follow-ups (in ideas/brainstorm/; sim ones queue behind the single sim cl
 - [support-entry-boost](support-entry-boost-slice.md)
 - [support-partner-cleanse](support-partner-cleanse.md)
 - [support-bench-hud](../done/support-bench-hud.md)
+- 2026-12-10: AI flag ARCADE_AI_BENCH_HEAL_ON measured at 64 seeds 2v2: GO, max move -2.8pp (sindarosa), see [bench-heal-ai-64seed-measure](bench-heal-ai-64seed-measure.md).
