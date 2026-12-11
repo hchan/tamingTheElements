@@ -17,7 +17,7 @@ Why: the menu and select screens are the first thing players see and read bland 
 - Size: L (art M, screen logic and sequencing M).
 - Dependencies: roster24 art decisions ([roster24-art-redo](../done/roster24-art-redo.md)) for the 12 new heroes; extends [menu-and-graphics-animation-everywhere](../done/menu-and-graphics-animation-everywhere.md) (stills and layered motion).
 - GPU-suitable: yes for the art stills (see [remote-gpu-offload](../done/remote-gpu-offload.md)); the screen logic and montage timing are render-only (no sim change) and need no GPU.
-- Owner-gated: yes for the art (show a contact sheet first, as with roster24); the layout and reveal logic are pre-approved.
+- Art: contact sheet first (as with roster24); the layout and reveal logic are pre-approved. Owner approved the code-only S6 slice (vs-montage-play.ts, no art, not wired) on 2026-12-11.
 - Player-facing text: Play, Versus, Online, Settings, Help only; never Classic, Arcade, ruleset or Capture (Snag).
 
 ## Remaining (2026-12-10 triage)
