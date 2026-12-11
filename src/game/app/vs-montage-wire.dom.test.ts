@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { wireVsMontage } from './vs-montage-wire';
+import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
 import type { Schedule } from './vs-montage-play';
 import type { CharacterId } from '@core/index';
 
@@ -56,5 +56,55 @@ describe('wireVsMontage', () => {
     expect(s.pending).toHaveLength(1);
     s.run();
     expect(node.dataset.montageStep).toBe('intro');
+  });
+});
+
+describe('wireMatchEndMontage', () => {
+  const on = { vsMontage: true };
+  it('flag off schedules no steps', () => {
+    const s = fakeScheduler();
+    const node = document.createElement('h1');
+    const off = wireMatchEndMontage(node, 'win', SIN, { flags: { vsMontage: false }, montage: s, reducedMotion: () => false });
+    expect(s.pending).toHaveLength(0);
+    expect(() => { off(); }).not.toThrow();
+  });
+
+  it('flag on plays backdrop then intro in order', () => {
+    const s = fakeScheduler();
+    const node = document.createElement('h1');
+    wireMatchEndMontage(node, 'win', SIN, { flags: on, montage: s, reducedMotion: () => false });
+    const times = s.pending.map((p) => p.ms);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    const seen: string[] = [];
+    for (const p of [...s.pending]) { p.fn(); seen.push(node.dataset.montageStep ?? ''); }
+    expect(seen).toEqual(['backdrop', 'intro']);
+  });
+
+  it('cancel stops pending steps', () => {
+    const s = fakeScheduler();
+    const node = document.createElement('h1');
+    const off = wireMatchEndMontage(node, 'lose', PAX, { flags: on, montage: s, reducedMotion: () => false });
+    off();
+    expect(s.pending).toHaveLength(0);
+    s.run();
+    expect(node.dataset.montageStep).toBeUndefined();
+  });
+
+  it('reduced motion plays the static plan', () => {
+    const s = fakeScheduler();
+    const node = document.createElement('h1');
+    wireMatchEndMontage(node, 'win', SIN, { flags: on, montage: s, reducedMotion: () => true });
+    expect(s.pending).toHaveLength(1);
+    s.run();
+    expect(node.dataset.montageStep).toBe('intro');
+  });
+
+  it('draw has no backdrop', () => {
+    const s = fakeScheduler();
+    const node = document.createElement('h1');
+    wireMatchEndMontage(node, 'draw', undefined, { flags: on, montage: s, reducedMotion: () => false });
+    const seen: string[] = [];
+    for (const p of [...s.pending]) { p.fn(); seen.push(node.dataset.montageStep ?? ''); }
+    expect(seen).toEqual(['intro']);
   });
 });
