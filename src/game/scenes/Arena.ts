@@ -167,7 +167,9 @@ export class Arena extends Phaser.Scene {
     // `?hero=` and `?foe=` (flags.ts) pick both sides of a demo fight, so QA can test any hero.
     const uf = dev ? getUiFlags(window.location.search) : undefined;
     const hero = dev ? (uf?.hero ?? new URLSearchParams(window.location.search).get('p1')) : null;
-    const demo = demoMatch(DEMO_SETUP, hero, ff, uf?.foe ?? null, uf?.cc === true);
+    const plain = demoMatch(DEMO_SETUP, hero, ff, uf?.foe ?? null, uf?.cc === true);
+    // `?ff=arenaDemo,arcade,summons` plants the Ember Moth in the dev demo only (a headless run can then show it).
+    const demo = ff && uf?.summons ? { ...plain, flags: { ...plain.flags, withSummons: true } } : plain;
     const setup = this.launch?.setup ?? demo;
     const world = cursor?.world ?? createMatch(setup);
     this.world = world;

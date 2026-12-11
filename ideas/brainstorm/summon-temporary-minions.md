@@ -17,3 +17,4 @@ Open, one item: re-decide go-live of `withSummons` after retuning the moth (Ouro
 Retune measured 2026-12-10 (moth damage 14, step 3): still NO-GO, see done/summon-moth-retune-measure.md. No further retune.
 
 Progress 2026-12-10: Guide trap variants show the Ember Moth for fire when withSummons is on (done/guide-ember-moth-variant.md).
+- Progress: ?ff=summons demo hook done (ideas/done/ff-summons-demo-hook.md); screenshot spec still open.
