@@ -69,5 +69,5 @@ describe('pool:check running-gate skip (CLI, fake gate state)', () => {
     put('.git/tte-gate/pc-gate-status.json', JSON.stringify({ state: 'pass' }));
     expect(run(['--next']).stdout).toContain('candidate wait-gate');
     expect(run(['wait-gate', '--claim', '--no-wait']).status).toBe(0);
-  }, 60_000);
+  });
 });

@@ -52,5 +52,5 @@ describe('disk-guard tier 1 skip reasons', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 60000);
+  });
 });

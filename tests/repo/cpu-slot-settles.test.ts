@@ -89,5 +89,5 @@ describe('cpu-slot wrapper always settles (never exit 13)', () => {
       expect(exit, err).toBe('code=143 signal=null');
       expect(err).toContain('terminated while still queued');
     } finally { child.kill('SIGKILL'); }
-  }, 60_000);
+  });
 });

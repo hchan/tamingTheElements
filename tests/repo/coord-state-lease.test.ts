@@ -48,5 +48,5 @@ describe('writeCoord lease', () => {
     rmSync(sp, { force: true });
     expect(codes).toEqual([0, 0]);
     expect(/^(a+|b+)$/.test(readCoord(d, 'queue.md'))).toBe(true);
-  }, 90_000);
+  });
 });

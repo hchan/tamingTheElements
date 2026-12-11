@@ -72,5 +72,5 @@ describe('disk guard reclaims finished agents locked by the live coordinator pid
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 90000);
+  });
 });

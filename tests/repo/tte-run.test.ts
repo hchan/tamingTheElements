@@ -67,7 +67,7 @@ describe('tte-run.sh', () => {
     expect((readBeat(l) as Beat | undefined)?.exit).toBe(124);
     const pgid = Number(readFileSync(pidFile, 'utf8').trim());
     expect(groupAlive(pgid)).toBe(false);
-  }, 30000);
+  });
 
   // The PC gate runs Linux where sh is dash: `set -m` fails there without a tty and the command never starts its own group.
   it('does not rely on shell job control (set -m)', () => {

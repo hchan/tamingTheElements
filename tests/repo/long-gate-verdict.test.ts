@@ -67,9 +67,9 @@ describe('long-gate-verdict', () => {
       expect(r.stdout).toMatch(/^::warning::/);
       expect(readFileSync(out, 'utf8')).toMatch(new RegExp(`^deploy=true\\nsha=${HEAD}\\nreason=shadow mode`));
       expect(readFileSync(sum, 'utf8')).toContain('Long gate verdict');
-    }, 60_000);
+    });
     it('rejects a non-hex GITHUB_SHA with exit 1', () => {
       expect(runCli({ GITHUB_SHA: 'main' }).status).toBe(1);
-    }, 60_000);
+    });
   });
 });

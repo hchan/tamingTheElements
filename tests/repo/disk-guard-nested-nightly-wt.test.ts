@@ -41,5 +41,5 @@ describe('disk-guard protection is matched below the repo, not on ancestors', ()
     } finally {
       rmSync(outer, { recursive: true, force: true });
     }
-  }, 60000);
+  });
 });

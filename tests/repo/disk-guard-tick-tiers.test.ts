@@ -130,7 +130,7 @@ describe('disk-guard tier loop', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 60000);
+  });
 });
 
 describe('disk-guard tier 1 under the launch floor', () => {
@@ -187,17 +187,17 @@ describe('disk-guard tier 1 under the launch floor', () => {
 
   it('below the floor removes a clean merged worktree of any age but keeps busy, dirty, unmerged and fresh ones', () => {
     expect(scenario(10).removed).toEqual({ merged: true, busy: false, dirty: false, unmerged: false, fresh: false });
-  }, 60000);
+  });
 
   it('above the floor the age filter still protects a recently touched merged worktree', () => {
     expect(scenario(30).removed.merged).toBe(false);
-  }, 60000);
+  });
 
   it('removes a clean merged worktree whose lock names a live pid but which has been idle (stale session lock)', () => {
     expect(scenario(10, true, true).removed.merged).toBe(true);
-  }, 60000);
+  });
 
   it('keeps a locked worktree with a live pid that had a file change in the last 30 minutes', () => {
     expect(scenario(10, true, false).removed.merged).toBe(false);
-  }, 60000);
+  });
 });

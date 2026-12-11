@@ -66,7 +66,7 @@ describe('ScriptedAI vs random-bot (sanity, not parity)', () => {
         if (play(id, bot, seed).winner === 1) wins++;
       }
       expect(wins / MATCHES).toBeGreaterThanOrEqual(MIN_WIN_RATE[element as keyof typeof AI_BY_ELEMENT]);
-    }, 120_000);
+    });
   }
 
   it('is deterministic per seed', () => {

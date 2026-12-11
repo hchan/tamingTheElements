@@ -15,36 +15,14 @@ const POLL_HELPER = /\b(?:poll|waitFor\w*)\(/;
 
 /** Files that already pass a lower timeout (or a match like it, e.g. a spawn option) when this guard was added; shrink, never grow. */
 const LEGACY = new Set([
-  'src/core/agents/scripted-ai/index.test.ts',
   'tests/repo/browser-slot.test.ts',
-  'tests/repo/coord-state-lease.test.ts',
-  'tests/repo/cpu-slot-settles.test.ts',
-  'tests/repo/disk-guard-finished-agents.test.ts',
-  'tests/repo/disk-guard-nested-nightly-wt.test.ts',
-  'tests/repo/disk-guard-prune-tier1.test.ts',
-  'tests/repo/disk-guard-real-prune.test.ts',
-  'tests/repo/disk-guard-tick-tiers.test.ts',
-  'tests/repo/disk-guard-tier1-skip-reasons.test.ts',
   'tests/repo/gpu-client-review.test.ts',
-  'tests/repo/long-gate-verdict.test.ts',
   'tests/repo/pc-remote-upload-timeout.test.ts',
-  'tests/repo/pool-check-blocked-by-deps.test.ts',
-  'tests/repo/pool-check-running-gate.test.ts',
-  'tests/repo/pool-claim-launched.test.ts',
-  'tests/repo/pool-claim-lock.test.ts',
-  'tests/repo/pool-claim-no-wait-record.test.ts',
-  'tests/repo/pool-next-body-blocker.test.ts',
-  'tests/repo/pool-next-subject-on-unmerged-branch.test.ts',
   'tests/repo/portrait-body-plans-py.test.ts',
   'tests/repo/portrait-mesh-py.test.ts',
   'tests/repo/pre-push-hook.test.ts',
   'tests/repo/rm-merged-worktrees-live.test.ts',
-  'tests/repo/run-ledger.test.ts',
-  'tests/repo/scout-already-done-check.test.ts',
-  'tests/repo/smoke-budget.test.ts',
   'tests/repo/tick-lock.test.ts',
-  'tests/repo/tracked-write-guard.test.ts',
-  'tests/repo/tte-run.test.ts',
 ]);
 
 describe('per-test timeouts', () => {

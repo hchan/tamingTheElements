@@ -46,5 +46,5 @@ describe('pool:check --next (CLI in a temp repo)', () => {
     expect(out).not.toContain('candidate body-blocked');
     expect(out).not.toContain('candidate done-elsewhere');
     expect(out).toContain('blocked-by body-blocked: Blocked until free-one ships.');
-  }, 60_000);
+  });
 });

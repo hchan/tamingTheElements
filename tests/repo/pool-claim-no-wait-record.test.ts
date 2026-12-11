@@ -32,5 +32,5 @@ describe('pool:check --claim --no-wait under launch pacing', () => {
     expect(run(['sim-a', '--sim', 'yes', '--claim', '--no-wait', '--launched']).status).toBe(0);
     expect(run(['sim-b', '--sim', 'yes', '--claim', '--no-wait']).status).toBe(12);
     expect(claims().some((c) => c.includes('sim-b'))).toBe(false);
-  }, 120_000);
+  });
 });

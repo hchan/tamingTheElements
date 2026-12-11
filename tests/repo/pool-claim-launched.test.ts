@@ -45,5 +45,5 @@ describe('pool:check --claim --launched (claim kept despite launch pacing)', () 
     expect(run(['shared-b', '--shared', 'docs/REPO-MAP.md', '--sim', 'no', '--claim', '--no-wait', '--launched']).status).toBe(11);
     expect(run(['sim-a', '--sim', 'yes', '--claim', '--no-wait', '--launched']).status).toBe(0);
     expect(run(['sim-b', '--sim', 'yes', '--claim', '--no-wait', '--launched']).status).toBe(12);
-  }, 120_000);
+  });
 });

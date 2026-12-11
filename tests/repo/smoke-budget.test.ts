@@ -30,7 +30,7 @@ describe('@smoke set', () => {
   let specs: ListedSpec[] = [];
   beforeAll(() => {
     specs = listSmoke();
-  }, 120_000);
+  });
 
   it('has 10-15 tests in at most 15 files', () => {
     expect(specs.length).toBeGreaterThanOrEqual(10);

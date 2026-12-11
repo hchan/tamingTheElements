@@ -45,14 +45,14 @@ describe('tracked-write guard (globalSetup of the repo project)', () => {
     expect(r.out).toContain('tracked-write-guard');
     expect(r.out).toContain('tracked.txt');
     expect(r.status).not.toBe(0);
-  }, 120_000);
+  });
 
   it('passes a run that writes only untracked files', () => {
     const dir = fixture(`import { writeFileSync } from 'node:fs';\nimport { it } from 'vitest';\nit('writes', () => { writeFileSync('new.txt', 'x'); });\n`);
     const r = runFixture(dir);
     expect(r.out).not.toContain('tracked-write-guard');
     expect(r.status).toBe(0);
-  }, 120_000);
+  });
 
   it('changedBetween reports only differing paths', () => {
     const a = new Map([['x', '1'], ['y', '2']]);
