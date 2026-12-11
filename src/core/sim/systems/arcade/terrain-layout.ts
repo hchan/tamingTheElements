@@ -1,8 +1,8 @@
-import { ARCADE_P1_START_X, ARCADE_P2_START_X, ARCADE_START_Y } from '../../../data/arcade';
+import { ARCADE_P1_START_X, ARCADE_P2_START_X, ARCADE_START_Y, OtKind } from '../../../data/arcade';
 import { CHARACTER_HEIGHT, CHARACTER_WIDTH } from '../../../data/chapters';
 import { seedSfc32 } from '../../../rng/seed';
 import {
-  TERRAIN_COUNT_MIN, TERRAIN_COUNT_SPAN, TERRAIN_DRAWS, TERRAIN_GAP, TERRAIN_SIDE_MIN, TERRAIN_SIDE_STEP,
+  TERRAIN_COUNT_MIN, TERRAIN_FIRE_BURN_ENABLED, TERRAIN_COUNT_SPAN, TERRAIN_DRAWS, TERRAIN_GAP, TERRAIN_SIDE_MIN, TERRAIN_SIDE_STEP,
   TERRAIN_SIDE_STEPS, TERRAIN_TELEGRAPH_TICKS, TERRAIN_TRIES, TERRAIN_WATER_EVERY, TERRAIN_WATER_HEAL_PM,
 } from '../../arcade-numbers';
 import { inFight, now } from '../../clock';
@@ -13,8 +13,9 @@ import {
 } from '../../state';
 import type { SimWorld } from '../../world';
 import { controlledId } from '../movement';
-import { douseBurn, healFactorPm } from './over-time';
-import { onPatch, stageOf } from './terrain';
+import { applyOt, douseBurn, healFactorPm } from './over-time';
+import { fireBurns, onPatch, stageOf } from './terrain';
+import { StatusId, statusSlot } from '../status';
 
 /**
  * Terrain layout, swap and per-tick pass (FUN-DESIGN 2.15, WP-arcade-terrain); the queries are in terrain.ts.
@@ -137,9 +138,9 @@ export function castTerrain(s: SimState, sink: EventSink, kind: number, g: numbe
  * The terrain pass of the `input` slot (unfrozen ticks, after the weather pass): a swap whose telegraph ran out lands
  * with a new layout; then for each team's controlled hero `patchEntered`/`patchLeft {team, stage}` when it steps on or off
  * a patch of its element, and in the fight a water hero on a patch heals TERRAIN_WATER_HEAL_PM of its max HP every
- * TERRAIN_WATER_EVERY game ticks (`patchHeal {amount}`).
+ * TERRAIN_WATER_EVERY game ticks (`patchHeal {amount}`). With `fireBurn` (dark, TERRAIN_FIRE_BURN_ENABLED) a non-fire hero on a fire patch burns.
  */
-export function terrainTick(world: SimWorld, sink: EventSink): void {
+export function terrainTick(world: SimWorld, sink: EventSink, fireBurn: boolean = TERRAIN_FIRE_BURN_ENABLED): void {
   const s = world.state;
   const a = s.arcade;
   const g = now(s);
@@ -155,6 +156,7 @@ export function terrainTick(world: SimWorld, sink: EventSink): void {
     const on = onPatch(s, id) ? 1 : 0;
     if (on !== (a[flag] ?? 0)) sink.emit(id, on === 1 ? SimEventKind.patchEntered : SimEventKind.patchLeft, { team, stage: stageOf(s) });
     a[flag] = on;
+    if (fireBurns(s, id, fireBurn) && inFight(s) && statusSlot(s, id, StatusId.burning) < 0) applyOt(world, sink, id, id, OtKind.burning);
     const max = s.maxHp[id] ?? 0;
     if (on === 0 || stageOf(s) !== 2 || !inFight(s) || g % TERRAIN_WATER_EVERY !== 0) continue;
     if ((s.hp[id] ?? 0) > 0) douseBurn(s, sink, id);

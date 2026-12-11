@@ -1,4 +1,5 @@
 import type { SimEvent, SimEventKind } from '@core/index';
+import { plural } from '../platform/text';
 
 /**
  * Pure rules of the round and match result card ("YOU WIN" / "YOU LOSE" / "DRAW" with the score and what happened),
@@ -19,7 +20,7 @@ const TRAP_TRIGGERED: Kinds['trapTriggered'] = 72;
 const SNAG_ROOTED = 0;
 const TRAP_OVERLAP = 0;
 
-/** The round card stays 1.2 s (view ticks, the sim's ROUND_END_TICKS) so "ROUND 2" then has the whole 1.4 s intro; the match card holds until the results screen replaces it. */
+/** The round card stays 1.2 s (view ticks, the sim's ROUND_END_TICKS; tests/repo/round-result-ticks-drift.test.ts pins them equal) so "ROUND 2" then has the whole 1.4 s intro; the match card holds until the results screen replaces it. */
 export const RESULT_TICKS = 60;
 
 export type Tone = 'win' | 'lose' | 'draw';
@@ -131,7 +132,6 @@ const HOW: Readonly<Record<How, string>> = { '': '', ko: 'K.O.', double: 'DOUBLE
 
 export const toneOf = (winner: number): Tone => (winner === 0 ? 'win' : winner === 1 ? 'lose' : 'draw');
 
-const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`;
 
 /** The card for a finished round (`round` > 0) or match (`round` 0). */
 export function resultCard(i: ResultInput): ResultCard {

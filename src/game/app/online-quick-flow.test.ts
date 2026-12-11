@@ -74,3 +74,25 @@ describe('handleQuickEvent', () => {
     expect(k.say).toHaveBeenCalledWith(OPPONENT_AWAY_TEXT);
   });
 });
+
+describe('startQuickArena', () => {
+  it('shows a failure and leaves playing when the arena fails to launch', async () => {
+    vi.resetModules();
+    vi.doMock('./online-ladder', () => ({ showRankRow: vi.fn() }));
+    vi.doMock('./online-arena', () => ({ launchOnlineArena: () => Promise.reject(new Error('chunk failed')) }));
+    const { startQuickArena } = await import('./online-quick-flow');
+    const { ARENA_START_FAIL_TEXT } = await import('./online-quick-model');
+    const k = kit('matched');
+    const fail = vi.fn();
+    const h = k.h as unknown as Record<string, unknown>;
+    h.current = { matchId: 7, simVersion: 1, slot: 0, inputDelay: 2, batchEvery: 1, seed: 1 };
+    h.client = { transport: {} };
+    h.deps = { simVersion: 1, now: () => 0, wallNow: () => 0 };
+    h.view = { root: {}, fail, say: k.say };
+    await expect(startQuickArena(k.h, 1, {} as never)).resolves.toBeUndefined();
+    expect(fail).toHaveBeenLastCalledWith(ARENA_START_FAIL_TEXT);
+    expect(k.set).toHaveBeenLastCalledWith('failed', ARENA_START_FAIL_TEXT);
+    vi.doUnmock('./online-arena');
+    vi.doUnmock('./online-ladder');
+  });
+});

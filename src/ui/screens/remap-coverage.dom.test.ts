@@ -7,6 +7,7 @@ import {
   setBindings,
 } from '../../game/platform/input/bindings';
 import { PAD_ROWS, setPadOverrides } from '../../game/platform/input/pad-bindings';
+import { FORBIDDEN_WORDS_SUBSTRING_RE as BANNED } from '../forbidden-words-testkit';
 import { KEY_BINDINGS, keyBindingsScreen } from './key-bindings';
 import type { Screen } from './screen';
 
@@ -14,7 +15,6 @@ import type { Screen } from './screen';
 
 /** Actions deliberately absent from the screen: none (Snag is listed). */
 const NOT_ON_SCREEN: ReadonlySet<string> = new Set();
-const BANNED = /classic|arcade|ruleset|capture/i;
 
 let screen: Screen | undefined;
 let root: HTMLElement;

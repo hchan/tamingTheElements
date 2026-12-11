@@ -8,7 +8,7 @@ import { sizeLifePm, sizeOfSlug } from '../data/size';
 import { DEFAULT_SIM_FLAGS } from '../flags';
 import { compareStrings } from '../math/compare';
 import { combatantStats } from '../rules/progression';
-import { ARCADE_COOLDOWN_TICKS, ARCADE_RACE_DEFAULT, ARCADE_2V2_LIFE_DEFAULT_PM, ARCADE_2V2_LIFE_PM, ARCADE_2V2_LIFE_SCALE_PM, ARCADE_RACE_NUMBERS, arcadeLifePm, arcadeRaceNumbers, ARCADE_SUPER_PM, arcadeSuperPm, cooldownTicksFor, FIRE_BLAST_ABILITY, fireBlastAlphaPm, fireBlastFadePm } from './arcade-numbers';
+import { ARCADE_3V3_LIFE_ADJ_PM, ARCADE_COOLDOWN_TICKS, ARCADE_RACE_DEFAULT, ARCADE_2V2_LIFE_DEFAULT_PM, ARCADE_2V2_LIFE_PM, ARCADE_2V2_LIFE_SCALE_PM, ARCADE_RACE_NUMBERS, arcadeLifePm, arcadeRaceNumbers, ARCADE_SUPER_PM, arcadeSuperPm, cooldownTicksFor, FIRE_BLAST_ABILITY, fireBlastAlphaPm, fireBlastFadePm } from './arcade-numbers';
 import { createMatch, type MatchSetup } from './match';
 
 /** The 12 playable races (Arcade Versus and the tournaments): every character but the void ones. */
@@ -48,10 +48,10 @@ describe('Arcade numbers table (FUN-DESIGN 2.13, WP-arcade-numbers)', () => {
     expect(arcadeRaceNumbers('sindarosa')).toBe(ARCADE_RACE_NUMBERS['sindarosa']);
   });
 
-  it('the Tour boss is a lone 580 HP Void with legacy damage (FUN-DESIGN 2.18, boss probe)', () => {
-    expect(arcadeRaceNumbers(BOSS)).toEqual([580, 1000]);
+  it('the Tour boss is a lone 775 HP Void with legacy damage (FUN-DESIGN 2.18, boss probe)', () => {
+    expect(arcadeRaceNumbers(BOSS)).toEqual([775, 1000]);
     // At 0 XP, as the Tour sets up every fighter (arcadeSetup); Classic keeps the legacy 1000.
-    expect(createMatch(setup(BOSS, true, 0)).state.maxHp[0]).toBe(580);
+    expect(createMatch(setup(BOSS, true, 0)).state.maxHp[0]).toBe(775);
     expect(createMatch(setup(BOSS, false, 0)).state.maxHp[0]).toBe(1000);
   });
 
@@ -85,16 +85,16 @@ describe('Arcade numbers table (FUN-DESIGN 2.13, WP-arcade-numbers)', () => {
   });
 });
 
-describe('SIM_VERSION 120 retune (supersedes the v113-v118 pins; sindarosa is the unchanged v118 row)', () => {
+describe('SIM_VERSION 127 retune (supersedes the v120 pins; sindarosa is the unchanged v118 row)', () => {
   it('pins the retuned [life, damage] rows and the 2v2 team-life per-mille of the moved heroes', () => {
-    expect(arcadeRaceNumbers('brazgor')).toEqual([5942, 850]);
-    expect(arcadeRaceNumbers('ouroth')).toEqual([7312, 1264]);
-    expect(arcadeRaceNumbers('kindrel')).toEqual([7487, 1537]);
-    expect(arcadeRaceNumbers('nykra')).toEqual([6250, 1215]);
+    expect(arcadeRaceNumbers('brazgor')).toEqual([5348, 850]);
+    expect(arcadeRaceNumbers('ouroth')).toEqual([7600, 1264]);
+    expect(arcadeRaceNumbers('kindrel')).toEqual([8011, 1537]);
+    expect(arcadeRaceNumbers('nykra')).toEqual([7502, 1215]);
     expect(arcadeRaceNumbers('sindarosa')).toEqual([2708, 760]);
-    expect([1, 3, 2].map((n) => arcadeLifePm(arcadeRaceNumbers('sindarosa')[0], n, 'sindarosa'))).toEqual([2708, 2269, 2949]);
-    expect([1, 3, 2].map((n) => arcadeLifePm(arcadeRaceNumbers('brazgor')[0], n, 'brazgor'))).toEqual([5942, 2240, 2912]);
-    expect(ARCADE_2V2_LIFE_PM['kindrel']).toBe(687);
+    expect([1, 3, 2].map((n) => arcadeLifePm(arcadeRaceNumbers('sindarosa')[0], n, 'sindarosa'))).toEqual([2708, 2359, 2949]);
+    expect([1, 3, 2].map((n) => arcadeLifePm(arcadeRaceNumbers('brazgor')[0], n, 'brazgor'))).toEqual([5348, 2240, 2912]);
+    expect(ARCADE_2V2_LIFE_PM['kindrel']).toBe(660);
     expect(ARCADE_2V2_LIFE_PM['ishimi']).toBe(729);
   });
 });
@@ -108,7 +108,7 @@ describe('Arcade 2v2 life (WP-arcade-2v2-tune)', () => {
       expect(pm).toBeGreaterThanOrEqual(300);
       expect(pm).toBeLessThanOrEqual(1200);
       const team = Math.floor((hp * pm) / 1000);
-      expect(arcadeLifePm(hp, 3, race)).toBe(team);
+      expect(arcadeLifePm(hp, 3, race)).toBe(Math.floor((team * (ARCADE_3V3_LIFE_ADJ_PM[race] ?? 1000)) / 1000));
       expect(arcadeLifePm(hp, 2, race)).toBe(Math.floor((team * ARCADE_2V2_LIFE_SCALE_PM) / 1000));
       expect(arcadeLifePm(hp, 2, race)).toBeGreaterThan(arcadeLifePm(hp, 3, race));
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RUN_COOLDOWN_TICKS, RUN_TICKS, RunEnd } from '../../../data/arcade';
+import { RUN_COOLDOWN_TICKS, RUN_INVULN_TICKS, RUN_TICKS, RunEnd } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
 import { now } from '../../clock';
@@ -8,13 +8,14 @@ import { SimEventKind, type SimEvent } from '../../events';
 import { hash } from '../../hash';
 import { createMatch, type MatchSetup } from '../../match';
 import { createSnapshotBuf, restore, snapshot } from '../../snapshot';
-import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag } from '../../state';
+import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag, EntityKind, MAX_ENTITIES } from '../../state';
 import { step } from '../../step';
 import type { SimWorld } from '../../world';
 import { skipIntro } from './round-testkit';
 import { applyTickCheats } from '../../../tester/cheats';
 import { createRenderView } from '../../view';
 import { runDirection } from './run-move';
+import { isInvulnerable } from './stun';
 
 const R = Cmd.run;
 const E = (id: number, f: number): number => id * ARCADE_E + f;
@@ -293,5 +294,68 @@ describe('run view and cheats', () => {
     world.state.arcade[E(0, ArcadeE.runReadyAt)] = 500;
     applyTickCheats(world, { godMode: false, instantSwap: false, arcadeMeter: false, arcadeNoCooldowns: true });
     expect(world.state.arcade[E(0, ArcadeE.runReadyAt)]).toBe(0);
+  });
+});
+
+describe('run away start invulnerability (SIM_VERSION 125)', () => {
+  const live = (world: SimWorld): number => {
+    for (let id = 0; id < MAX_ENTITIES; id++) {
+      if (world.state.kind[id] === EntityKind.projectile && ((world.state.flags[id] ?? 0) & EntityFlag.alive) !== 0) return id;
+    }
+    return -1;
+  };
+
+  it('a Run Away is invulnerable for RUN_INVULN_TICKS ticks, Run Towards is not', () => {
+    const away = duel('fiara');
+    const g = now(away.state);
+    step(away, [R, 0]);
+    expect(away.state.arcade[E(0, ArcadeE.invulnUntil)]).toBe(g + RUN_INVULN_TICKS);
+    const flags: boolean[] = [isInvulnerable(away.state, 0)];
+    for (let i = 1; i < RUN_INVULN_TICKS + 2; i++) { step(away, IDLE); flags.push(isInvulnerable(away.state, 0)); }
+    expect(flags.indexOf(false)).toBe(RUN_INVULN_TICKS - 1);
+    const towards = duel('pax');
+    step(towards, [R, 0]);
+    expect(towards.state.arcade[E(0, ArcadeE.invulnUntil)] ?? 0).toBe(0);
+    expect(isInvulnerable(towards.state, 0)).toBe(false);
+  });
+
+  it('never shortens a longer invulnerability (tag or KO window)', () => {
+    const world = duel('fiara');
+    const longer = now(world.state) + 100;
+    world.state.arcade[E(0, ArcadeE.invulnUntil)] = longer;
+    step(world, [R, 0]);
+    expect(world.state.arcade[E(0, ArcadeE.invulnUntil)]).toBe(longer);
+  });
+
+  it('a shot overlapping the runner in the window passes through and lands once it ends', () => {
+    const world = duel('fiara', 700, 'sindarosa');
+    const s = world.state;
+    step(world, [R, Cmd.primary]);
+    const p = live(world);
+    expect(p).toBeGreaterThanOrEqual(0);
+    const hp0 = s.hp[0] ?? 0;
+    const hits: number[] = [];
+    for (let i = 1; i < RUN_INVULN_TICKS + 4; i++) {
+      s.x[p] = s.x[0] ?? 0;
+      s.y[p] = s.y[0] ?? 0;
+      const tick = i;
+      if (step(world, IDLE).some((e) => e.kind === SimEventKind.hitConfirmed)) hits.push(tick);
+      if (hits.length > 0) break;
+    }
+    expect(hits).toEqual([RUN_INVULN_TICKS]);
+    expect(s.hp[0] ?? 0).toBeLessThan(hp0);
+  });
+
+  it('a snapshot taken mid-window restores to the same hash and invulnerability', () => {
+    const world = duel('fiara');
+    step(world, [R, 0]);
+    idle(world, 2);
+    const buf = createSnapshotBuf(world.state);
+    snapshot(world.state, buf);
+    const h = hash(world.state);
+    idle(world, 10);
+    restore(world.state, buf);
+    expect(hash(world.state)).toBe(h);
+    expect(isInvulnerable(world.state, 0)).toBe(true);
   });
 });

@@ -45,7 +45,7 @@ export const HERO_PARAMS: Readonly<Record<string, FinishParams>> = {
   pax: { rim: [226, 238, 255], strength: 0.45 },
   cyclonius: { avoidRed: true },
 };
-export const DEFAULT_STRENGTH = 0.35;
+const DEFAULT_STRENGTH = 0.35;
 const SPECK_ALPHA = 12;
 /** Silhouette mask: alpha at or above this is "inside" (ghosts are faint, so lower). */
 const MASK_SOLID = 128;

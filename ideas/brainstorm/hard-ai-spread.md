@@ -3,6 +3,7 @@ status: idea
 added: 2026-11-28
 sim: yes
 blocked-by: nightly pushed + SIM_VERSION work
+priority: medium
 ---
 
 # Hard-AI spread: Hard (ai-level 5) win rates are wide for nearly all heroes
@@ -32,7 +33,7 @@ Kindrel's own table gives a field range of 27.7 to 82.1 on 2v2 Hard. Standard er
 
 ## Proposal
 
-1. S: measure 1v1 and 2v2 Hard for all 24 heroes on two seed sets (16 seeds each, `tools/sim/run-match.ts --tournament --json --ruleset arcade --roster full --team-size {1,2} --ai-level 5`), report spread (sd, min, max) and which heroes the AI over- or under-plays. No sim change.
+1. [x] (done 2026-12-10, see Measured 2026-12-10 all-24 below) S: measure 1v1 and 2v2 Hard for all 24 heroes on two seed sets (16 seeds each, `tools/sim/run-match.ts --tournament --json --ruleset arcade --roster full --team-size {1,2} --ai-level 5`), report spread (sd, min, max) and which heroes the AI over- or under-plays. No sim change.
 2. M: AI pass on level 5 (hero-specific ability use, not hero stats), bump SIM_VERSION, re-record goldens and baselines with a stated reason, re-measure. Owner-gated where it touches released heroes.
 
 Size: S then M. Blocked until the nightly has pushed and the SIM_VERSION work is settled.
@@ -44,3 +45,115 @@ Size: S then M. Blocked until the nightly has pushed and the SIM_VERSION work is
 - [balance-24-report-ishimi](../done/balance-24-report-ishimi.md)
 - [balance-2v2-echo-pax-r37](../done/balance-2v2-echo-pax-r37.md)
 - [balance-1v1-hard-echo-pax-high](../done/balance-1v1-hard-echo-pax-high.md)
+
+## Remaining
+
+Done: [hard-ai-ease-flag-slice](../done/hard-ai-ease-flag-slice.md) added the dark `ARCADE_AI_HARD_EASE_ON` flag (reflex 600, floor 250, estimates). Remaining: measure with the flag on, tune the row, owner decision to turn it on (SIM bump and re-record then).
+
+Measured 2026-12-10 ([hard-ai-ease-measure-slice](../done/hard-ai-ease-measure-slice.md)): `ARCADE_AI_HARD_EASE_ON` has NO effect worth shipping. Arcade 1v1, full roster (24), `--ai-level 4` (levels 4 and 5 are the same Hard row), 16 seeds x seed sets 1001 and 2001 (4416 matches per run, per-hero win rate averaged over both sets; measurement). Flag OFF: sd 23.69 pp, min 12.8 (quarrak), max 86.2 (echo), echo 86.2, pax 84.4, ishimi 39.0. Flag ON: sd 22.99 pp, min 11.5 (quarrak), max 85.0 (echo), echo 85.0, pax 84.5, ishimi 38.2. sd change 0.70 pp, standard error of the difference about 4.9 pp (sd of 24 heroes, SE = sd/sqrt(2(n-1)) each; estimate), z 0.14. Normal (level 3) reference: sd 3.94, range 42.4 to 57.2. Almost every hero sits outside its Normal band in both runs. Verdict NO-GO: the spread did not shrink by more than 2 SE. The ease row (reflex 600, floor 250) is too small a lever; the spread needs the hero-specific AI pass (Proposal step 2). Flag stays off.
+
+## Step 1 measured 2026-12-10 (all 24 heroes, 1v1 and 2v2)
+
+Measurement ([hard-ai-spread-measure-slice](../done/hard-ai-spread-measure-slice.md)). No sim change. Command per cell: `corepack pnpm exec tsx tools/sim/run-match.ts --tournament --json --ruleset arcade --roster full --team-size {1,2} --ai-level 5 --seeds 16 --seed {1001,2001}` (4416 matches each, rc 0). Win rate is the tournament `ranking[].winRate` in percent.
+
+Spread (sd over 24 heroes, pp):
+
+- 1v1: seed 1001 sd 24.82 (min 12.5 quarrak, max 87.2 echo); seed 2001 sd 23.99 (min 12.0 quarrak, max 85.1 echo); average sd 24.39, range 12.3 to 86.2.
+- 2v2: seed 1001 sd 17.96 (min 26.4 glimmaw, max 80.2 kindrel); seed 2001 sd 17.54 (min 28.5 lavax, max 81.5 curomo); average sd 17.71, range 28.1 (lavax) to 80.4 (curomo).
+
+Over-played (above 65 on both sets) / under-played (below 35 on both sets) by the level-5 AI:
+
+- 1v1 over: echo, pax, curomo, brazgor, wispera, treenoc, ouroth. Under: lavax, umbrel, sindarosa, cyclonius, rokcore, zephra, hyalia, quarrak. (abyssor 65.5 avg and nykra 64.0 sit just under the line.)
+- 2v2 over: curomo, kindrel, treenoc, vortigal. Under: nykra, abyssor, hyalia, sindarosa, fiara, glimmaw, lavax.
+
+Conclusions: the spread is wide in both modes and reproduces across seed sets (per-hero difference between sets mostly under 5 pp), so it is not noise. 1v1 is much wider than 2v2 (sd 24.4 vs 17.7) and agrees with the earlier ease-measure run (sd 23.69). Only echo, pax, curomo, treenoc and (partly) brazgor/wispera are strong in both modes; hero ordering differs a lot between modes (vortigal 55.7 in 1v1, 71.0 in 2v2; fiara 41.1 vs 28.4), so a single hero stat retune would not fix it. Step 2 (hero-specific AI pass on level 5, SIM-bumping) stays open.
+
+Per-hero tables:
+
+## 1v1
+1001: sd 24.82 min 12.5 (quarrak) max 87.2 (echo)
+2001: sd 23.99 min 12.0 (quarrak) max 85.1 (echo)
+avg: sd 24.39 min 12.3 (quarrak) max 86.2 (echo)
+| hero | 1001 | 2001 | avg |
+|---|---|---|---|
+| echo over | 87.2 | 85.1 | 86.2 |
+| pax over | 84.8 | 81.8 | 83.3 |
+| curomo over | 82.9 | 82.6 | 82.8 |
+| brazgor over | 78.8 | 78.5 | 78.7 |
+| wispera over | 77.2 | 78.3 | 77.8 |
+| treenoc over | 76.9 | 73.4 | 75.2 |
+| ouroth over | 74.5 | 71.7 | 73.1 |
+| abyssor | 64.7 | 66.3 | 65.5 |
+| nykra | 64.7 | 63.3 | 64.0 |
+| durrok | 63.9 | 63.6 | 63.8 |
+| vortigal | 54.9 | 56.5 | 55.7 |
+| kindrel | 53.8 | 54.9 | 54.4 |
+| fiara | 39.4 | 42.9 | 41.1 |
+| morblass | 41.6 | 40.5 | 41.0 |
+| ishimi | 38.3 | 40.8 | 39.5 |
+| glimmaw | 38.0 | 37.2 | 37.6 |
+| lavax under | 34.5 | 33.2 | 33.9 |
+| umbrel under | 28.5 | 29.6 | 29.0 |
+| sindarosa under | 24.7 | 24.5 | 24.6 |
+| cyclonius under | 22.3 | 22.6 | 22.5 |
+| rokcore under | 19.8 | 24.5 | 22.1 |
+| zephra under | 19.8 | 19.0 | 19.4 |
+| hyalia under | 16.3 | 17.4 | 16.9 |
+| quarrak under | 12.5 | 12.0 | 12.3 |
+## 2v2
+1001: sd 17.96 min 26.4 (glimmaw) max 80.2 (kindrel)
+2001: sd 17.54 min 28.5 (lavax) max 81.5 (curomo)
+avg: sd 17.71 min 28.1 (lavax) max 80.4 (curomo)
+| hero | 1001 | 2001 | avg |
+|---|---|---|---|
+| curomo over | 79.3 | 81.5 | 80.4 |
+| kindrel over | 80.2 | 78.0 | 79.1 |
+| treenoc over | 72.6 | 70.9 | 71.8 |
+| vortigal over | 70.9 | 71.2 | 71.0 |
+| brazgor | 69.0 | 64.9 | 67.0 |
+| ishimi | 62.0 | 66.3 | 64.2 |
+| echo | 62.2 | 64.4 | 63.3 |
+| wispera | 63.6 | 62.2 | 62.9 |
+| quarrak | 62.2 | 61.4 | 61.8 |
+| umbrel | 62.0 | 59.0 | 60.5 |
+| zephra | 57.6 | 53.3 | 55.5 |
+| pax | 54.1 | 54.1 | 54.1 |
+| ouroth | 40.2 | 45.7 | 43.0 |
+| durrok | 39.7 | 41.3 | 40.5 |
+| rokcore | 38.3 | 41.8 | 40.0 |
+| morblass | 40.5 | 38.9 | 39.7 |
+| cyclonius | 38.0 | 36.4 | 37.2 |
+| nykra under | 32.6 | 33.2 | 32.9 |
+| abyssor under | 30.7 | 30.2 | 30.4 |
+| hyalia under | 31.3 | 28.8 | 30.0 |
+| sindarosa under | 31.0 | 29.1 | 30.0 |
+| fiara under | 28.0 | 28.8 | 28.4 |
+| glimmaw under | 26.4 | 30.2 | 28.3 |
+| lavax under | 27.7 | 28.5 | 28.1 |
+
+## No-sidestep measured 2026-12-10
+
+Measured ([hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)): dark flag `ARCADE_AI_HARD_NO_SIDESTEP_ON` (Hard dodge dashes toward the foe instead of `sidestepBit`). Same command as step 1 (1v1, `--ai-level 5`, 16 seeds, seed sets 1001 and 2001, 4416 matches each, rc 0). Flag OFF (step 1 numbers, same command and tree behaviour): 1001 sd 24.82 min 12.5 max 87.2; 2001 sd 23.99 min 12.0 max 85.1; avg sd 24.39 min 12.3 (quarrak) max 86.2 (echo). Flag ON: 1001 sd 24.93 min 10.6 max 85.3; 2001 sd 24.39 min 11.1 max 84.8; avg sd 24.64 min 10.85 (quarrak) max 85.05 (echo). sd change +0.25 pp (wider), SE of the difference about 5 pp (estimate, as in the ease slice). Verdict NO-GO (spread did not shrink by more than 2 SE). Parked behind the flag, no retune.
+
+2026-12-10 (coordinator): [hard-ai-usage-l5-vs-l3](../done/hard-ai-usage-l5-vs-l3.md) shows cast rate is not the gap (casts/min L5 vs L3: under-played heroes 49.0 vs 58.3, over-played 13.4 vs 20.3); the likely lever is value per cast (hypothesis). [hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md) was NO-GO (sd 24.39 to 24.64), flag parked.
+
+2026-12-10 (builder): [hard-ai-damage-per-cast-column](../done/hard-ai-damage-per-cast-column.md) adds `damagePerCast` to `tools/sim/ability-usage.ts` rows, table and JSON, plus `compareLevels(a, b)` for the L5 vs L3 delta. The measurement itself is a follow-up. Parent stays open.
+
+## Progress 2026-12-10 (hard-ai-damage-per-cast-measure)
+
+[hard-ai-damage-per-cast-measure](../done/hard-ai-damage-per-cast-measure.md): L5 minus L3 damagePerCast (estimates, 4 seeds, full roster). Under-played heroes lose 5.1 damage per cast on average (11 damage slots; ishimi circus-of-slime -24.5, hyalia bell-pulse -15.5, quarrak hurl-rock -10.7), over-played heroes gain 0.4 (9 slots). So yes, value per cast tracks the spread: Hard casts more but the weak ranged and projectile kits land less per cast, while strong melee and control kits are unchanged. Correlation only; next step is to split by range and hit rate (aim or spacing at L5), then a dark-flag test. Parent stays open.
+
+## Progress 2026-12-10 (hard-ai-damage-split-by-range)
+
+[hard-ai-damage-split-by-range](../done/hard-ai-damage-split-by-range.md): L5 vs L3, 8 seeds, full roster (estimates). The damagePerCast drop (mean -3.63 over 39 damage slots) is hit rate (-3.93); damage per hit is flat (+0.30) and cast distance rises only about 25 units. Weak ranged kits go from about 0.5 to about 0.2 hits per cast. Likely target-side dodging when both fighters are Hard (hypothesis). Next step: add an asymmetric level option to `tools/sim/ability-usage.ts` (per-team AI level) and run Hard shooter vs L3 target and the reverse; if the drop follows the target level, try a dark flag that stops Hard from dashing when a projectile is not yet in flight, else none. Parent stays open.
+
+## Progress 2026-12-10 (hard-ai-asymmetric-level-measure)
+
+[hard-ai-asymmetric-level-measure](../done/hard-ai-asymmetric-level-measure.md): `ability-usage.ts` now has `--level-a/--level-b/--track`. 8 seeds, full roster, shooter hit/cast over 39 damage slots (estimates): L3 v L3 0.935, Hard v Hard 0.714, Hard shooter v L3 target 0.938, L3 shooter v Hard target 0.707. The drop follows the TARGET's level, not the shooter's: Hard shoots as well as L3, Hard targets dodge more. Next step: the dark-flag test that stops Hard from dashing when a projectile is not yet in flight (see [hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)), judged by the Hard-target hit rate. Parent stays open.
+
+## Progress 2026-12-10 (hard-ai-target-avoidance-by-plan)
+
+[hard-ai-target-avoidance-by-plan](../done/hard-ai-target-avoidance-by-plan.md): 8 seeds, full roster (estimates). Shot hit rate L3 target 50.6
+## Progress 2026-12-10 (hard-ai-target-avoidance-by-plan)
+
+[hard-ai-target-avoidance-by-plan](../done/hard-ai-target-avoidance-by-plan.md): 8 seeds, full roster (estimates). Shot hit rate L3 target 50.6%, Hard target 18.8%; guard-reacted shots are alike (12-13% hit), move-only shots drop 68.6% to 33.1% and far fewer shots threaten a Hard target (152931 vs 204826), dash is rare. Hard targets win by movement, not dash or guard. Parent stays open.

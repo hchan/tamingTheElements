@@ -1,4 +1,5 @@
 import { hash01 } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * Glimmaw cast FX (roster24, water ranged), view only: Lure Orb lights the anglerfish lure. A curved stalk arcs up and forward
@@ -48,7 +49,7 @@ export function lureOrb(x: number, y: number, dir: number, age: number, reduced:
   }
   const motes: { x: number; y: number; r: number }[] = [];
   for (let i = 0; i < 9; i++) {
-    const ang = hash01(i, 72) * Math.PI * 2;
+    const ang = hash01(i, 72) * TAU;
     const d = 12 + hash01(i, 73) * 34;
     const drift = reduced ? 0 : t * (8 + hash01(i, 74) * 12);
     motes.push({ x: bx + Math.cos(ang) * d, y: by + Math.sin(ang) * d * 0.8 - drift, r: 1.4 + hash01(i, 75) * 1.4 });

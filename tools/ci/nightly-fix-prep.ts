@@ -5,8 +5,8 @@ import { loadKnownRed } from './known-red';
 import { gateRedLine, takeGateReds } from './nightly-fix-gate-reds';
 import { readStatus } from './nightly-e2e';
 import {
-  blockingReds, buildPrompt, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures, LOCK_STALE_MS,
-  GATE_TIMEOUT_MS, knownRedProposal, mergeSubject, noPushEnv, redsVerdict, RERUN_TIMEOUT_MS, rerunStops, shouldRun, specPath, statusUsable,
+  blockingReds, buildPrompt, claudeEnv, preflightArgs, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures, LOCK_STALE_MS,
+  GATE_TIMEOUT_MS, knownRedProposal, mergeSubject, noPushEnv, redsVerdict, RERUN_TIMEOUT_MS, rerunStops, shouldRun, specPath, statusIsThisNights, statusUsable,
   type ClassifiedRed, type Failure, type FailureResult, type FixState, type FixStatus, type RetryOutcome,
 } from './nightly-fix-logic';
 import { errTails, FIX_WT, MERGE_WT, pcRetryEnv, readFixStatus, rerunArgs, writeFixStatus } from './nightly-fix-state';
@@ -89,7 +89,9 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
     d.out(`nightly:fix: nothing to do (${st ? `${st.state}, ${String(st.unrecorded.length)} unrecorded` : 'no status'})\n`);
     return nothingToFix(d, dry, st, results, '', opts.notBefore);
   }
-  if (!statusUsable(st, d.now().getTime(), opts.notBefore)) {
+  // Same rule as the clean-push route: with a job start, the status must belong to this night (23:00 slot onward), not merely finish after the job began.
+  const fresh = opts.notBefore === undefined ? statusUsable(st, d.now().getTime()) : statusIsThisNights(st, d.now().getTime(), new Date(opts.notBefore), d.localOffsetMin?.() ?? 0);
+  if (!fresh) {
     d.out('nightly:fix: the status is stale or was not collected by this run; nothing to do\n');
     return nothingToFix(d, dry, st, results, 'status is stale or was not collected by this run', opts.notBefore);
   }
@@ -119,7 +121,7 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   if (dry) {
     printDryRun(d, st.sha, failures, branch, fixWt, mergeWt);
     // Cheap auth probe (same call as the real preflight, cwd = repo); prints no output of claude, so no credentials can leak.
-    const pf = d.run('claude', [...PREFLIGHT_ARGS], d.repo, claudeEnv(d.env), capTimeout(120_000, startMs, d.now(), off));
+    const pf = d.run('claude', preflightArgs(d.env['HOME']), d.repo, claudeEnv(d.env), capTimeout(120_000, startMs, d.now(), off));
     d.out(preflightBlocker(pf) === '' ? 'auth: ok\n' : 'auth: FAILED (re-authenticate claude)\n');
     return 0;
   }

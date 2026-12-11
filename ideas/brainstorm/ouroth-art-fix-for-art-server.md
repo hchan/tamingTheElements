@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-29
+priority: medium
 ---
 
 # Ouroth (snake hero) artwork needs fixing, for the art session

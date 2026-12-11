@@ -52,29 +52,33 @@ describe('gradeHeroRgba', () => {
   });
 });
 
+/** Minimal scene stub exposing only the texture manager calls gradedHeroTexture uses. */
+const texScene = (exists: (k: string) => boolean, get?: () => object): Phaser.Scene =>
+  ({ textures: { exists, get } }) as unknown as Phaser.Scene;
+
 describe('gradedHeroTexture', () => {
   afterEach(() => { setSavedPrefs({}); });
 
   it('falls back to the plain key with no canvas path, and reuses an existing graded copy', () => {
-    const none = { textures: { exists: () => false, get: () => ({}) } } as unknown as Phaser.Scene;
+    const none = texScene(() => false, () => ({}));
     expect(gradedHeroTexture(none, 'map:fiara')).toBe('map:fiara');
-    const have = { textures: { exists: (k: string) => k === grimKey('map:fiara') } } as unknown as Phaser.Scene;
+    const have = texScene((k) => k === grimKey('map:fiara'));
     expect(gradedHeroTexture(have, 'map:fiara')).toBe('map:fiara~grim');
   });
 
   it('is off in high-contrast mode', () => {
     setSavedPrefs({ highContrast: true });
-    const have = { textures: { exists: () => true } } as unknown as Phaser.Scene;
+    const have = texScene(() => true);
     expect(gradedHeroTexture(have, 'map:fiara')).toBe('map:fiara');
   });
 
   it('never grades the painted portrait heroes (strip, sheet or HUD picture)', () => {
-    const have = { textures: { exists: () => true } } as unknown as Phaser.Scene;
+    const have = texScene(() => true);
     for (const k of ['map:pax', 'sheet:sindarosa', 'map:curomo', 'map:rokcore', 'sheet:echo']) expect(gradedHeroTexture(have, k)).toBe(k);
   });
 
   it('never grades Treenoc (its sheet carries its own baked grade; no mint rim or grey lift)', () => {
-    const have = { textures: { exists: () => true } } as unknown as Phaser.Scene;
+    const have = texScene(() => true);
     for (const k of ['map:treenoc', 'sheet:treenoc']) expect(gradedHeroTexture(have, k)).toBe(k);
   });
 });

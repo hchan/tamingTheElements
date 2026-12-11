@@ -1,10 +1,9 @@
-import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const DIR = 'public/assets/img/victory';
 const PROV = 'tools/assets/victory-gen/provenance';
-const sha = (p: string): string => createHash('sha256').update(readFileSync(p)).digest('hex');
+import { sha256File as sha } from './helpers/sha256-file';
 
 // hero -> approved source file in PROV, its sha256, the installed still's sha256 (tools/assets/victory-gen/victory-key.py)
 const STILLS: Record<string, { src: string; srcSha: string; outSha: string; facing: string }> = {

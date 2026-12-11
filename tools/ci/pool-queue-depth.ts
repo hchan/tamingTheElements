@@ -6,10 +6,11 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { queuePosition, slotCount } from './cpu-slot';
+import { flagValue } from './flag-arg';
 
 /** ESTIMATE, not a measurement (idea queue-depth-cap-measure: gate wait versus depth over a day is still owed). At or above this many waiting gates a launch only deepens the queue: launch at most QUEUE_DEPTH_MAX_LAUNCH. */
 export const QUEUE_DEPTH_CAP = 4;
-export const QUEUE_DEPTH_MAX_LAUNCH = 1;
+const QUEUE_DEPTH_MAX_LAUNCH = 1;
 
 /** Owner 2026-12-01 (token efficiency; hard max raised 15 to 20 the same day on owner request): the pool follows cpu-slot capacity. Builders beyond slots + POOL_BUFFER only queue (measured: 15 builders on 2 slots gave an 11-deep queue). */
 export const POOL_BUFFER = 5;
@@ -23,7 +24,7 @@ export function poolTarget(slots: number): number {
 }
 
 /** Pure: a positive integer string clamped to POOL_HARD_MAX, else undefined (empty, non-numeric, zero, negative, decimal). */
-export function parseTarget(text: string | undefined): number | undefined {
+function parseTarget(text: string | undefined): number | undefined {
   const t = (text ?? '').trim();
   if (!/^\d+$/.test(t)) return undefined;
   const n = Number(t);
@@ -75,6 +76,13 @@ export function atCap(depth: number): boolean {
   return depth >= QUEUE_DEPTH_CAP;
 }
 
+/** Pure: the `--want` value of argv. 0 when absent; null when it is not a non-negative integer (the CLI then exits 2). */
+export function parseWant(argv: readonly string[]): number | null {
+  if (!argv.includes('--want') && !argv.some((a) => a.startsWith('--want='))) return 0;
+  const v = flagValue(argv, '--want');
+  return v !== undefined && /^\d+$/.test(v) ? Number(v) : null;
+}
+
 if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('--at-cap')) {
   let d = 0;
   try { d = queueDepth(lockRoot()); } catch { /* no git: depth 0 */ }
@@ -82,9 +90,13 @@ if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('-
 } else if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('--target')) {
   process.stdout.write(`${String(resolvePoolTarget(slotCount(process.env), process.env['TTE_POOL_TARGET'], readTargetFile()))}\n`);
 } else if (process.argv[1]?.endsWith('pool-queue-depth.ts')) {
-  const wi = process.argv.indexOf('--want');
-  const want = wi > 0 ? Number(process.argv[wi + 1]) : 0;
-  let depth = 0;
-  try { depth = queueDepth(lockRoot()); } catch { /* no git: depth 0 */ }
-  process.stdout.write(`${JSON.stringify({ depth, cap: QUEUE_DEPTH_CAP, maxLaunch: launchCap(want, depth) })}\n`);
+  const want = parseWant(process.argv);
+  if (want === null) {
+    process.stderr.write('usage: pool-queue-depth.ts [--want N] (N a non-negative integer) | --target | --at-cap\n');
+    process.exitCode = 2;
+  } else {
+    let depth = 0;
+    try { depth = queueDepth(lockRoot()); } catch { /* no git: depth 0 */ }
+    process.stdout.write(`${JSON.stringify({ depth, cap: QUEUE_DEPTH_CAP, maxLaunch: launchCap(want, depth) })}\n`);
+  }
 }

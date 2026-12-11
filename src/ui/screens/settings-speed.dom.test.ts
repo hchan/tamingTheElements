@@ -33,7 +33,7 @@ describe('gameSpeedControls', () => {
     const root = gameSpeedControls(memStore());
     document.body.append(root);
     const id = root.getAttribute('aria-describedby');
-    expect(id).toBeTruthy();
+    expect(id).toBe(`${root.id}-hint`);
     expect(document.getElementById(id ?? '')?.textContent).toContain('Online matches always use Normal');
     root.remove();
   });

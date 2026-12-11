@@ -85,7 +85,7 @@ export default defineConfig({
       },
       {
         resolve: { alias },
-        test: { name: 'repo', environment: 'node', setupFiles: ['tests/setup/clean-git-env.ts'], testTimeout: TEST_TIMEOUT_MS, hookTimeout: TEST_TIMEOUT_MS, include: ['tests/{repo,lint,sim}/**/*.test.ts'] },
+        test: { name: 'repo', environment: 'node', setupFiles: ['tests/setup/clean-git-env.ts'], globalSetup: ['tests/setup/global-tracked-guard.ts'], testTimeout: TEST_TIMEOUT_MS, hookTimeout: TEST_TIMEOUT_MS, include: ['tests/{repo,lint,sim}/**/*.test.ts'] },
       },
       {
         resolve: { alias },

@@ -13,6 +13,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOCK_STALE_MS } from './nightly-fix-logic-schedule';
@@ -65,11 +66,15 @@ export interface DiagInput {
   /** When origin/main last moved (reflog of refs/remotes/origin/main); undefined when unknown. */
   readonly originMovedAt?: Date;
   readonly mainAhead: boolean;
+  /** True only when the ahead count (origin/main..main) was read and is 0: nothing to push, so a pushed:false status is not a missed push (it stays a note). Unknown (no origin) leaves it unset. */
+  readonly nothingToPush?: boolean;
   /** The fix loop holds its lock: interim pushed:false statuses are ignored. */
   readonly lockHeld?: boolean;
   /** Night key already marked, if any. */
   readonly marker?: string;
   readonly logPath: string;
+  /** mtime (ms) of ~/.config/tte/claude-env, undefined when the file is missing. Newer than a status's finishedAt means the owner's fix has not had a run yet. */
+  readonly claudeEnvMtimeMs?: number;
   /** PC gate note read from the PC status file; used when the push status carries none. Label only: never changes needsFix. */
   readonly pcGate?: PcGateNote;
   /** Status files that exist but failed to parse (file name plus parse error); the cause names them instead of saying "no nightly status". */
@@ -85,6 +90,8 @@ export interface Diagnosis {
   readonly brief: string;
   /** One PC-gate line ('' when no note is known). */
   readonly pcLine: string;
+  /** Blockers of a pushed:false status that is not a missed push because nothing is ahead of origin/main ('' otherwise). */
+  readonly note: string;
 }
 
 const ymd = (d: Date): string => `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -123,6 +130,17 @@ export const exitWithUnreadable = (code: number, unreadable: readonly unknown[])
 /** The stderr RED line for one unreadable status file. */
 export const unreadableLine = (u: { readonly file: string; readonly error: string }): string => `RED nightly:diagnose: status unreadable ${u.file}: ${u.error.replace(/\s+/g, ' ')}`;
 
+/** Appended to a precheck blocker when claude-env changed after the status was written. */
+export const STALE_PRECHECK_NOTE = ' (claude-env changed after this run; stale, re-run pnpm nightly:claude-check)';
+/** mtime (ms) of the claude-env file; only the mtime is read, never the contents. Undefined when missing. */
+export function claudeEnvMtime(p: string): number | undefined {
+  try {
+    return statSync(p).mtimeMs;
+  } catch {
+    return undefined;
+  }
+}
+
 export function diagnose(i: DiagInput): Diagnosis {
   const off = i.localOffsetMin ?? 0;
   const night = nightKey(i.now, off);
@@ -134,15 +152,21 @@ export function diagnose(i: DiagInput): Diagnosis {
   const pushedTonight = !!fix?.pushed || !!fix?.pushedSha || !!push?.pushed;
   const lines: string[] = [];
   let cause = '';
+  let note = '';
   const red = [fix, push].flatMap((s) => (s && !s.pushed ? [s] : []));
   if (pushedTonight || i.lockHeld) {
     cause = '';
   } else if (red.length > 0) {
     // A pushed:false status is judged by its own fields: blockers or untested local commits mean unpushed work.
-    if (red.some((s) => (s.blockers ?? []).length > 0 || (s.untestedLocal ?? 0) > 0)) {
+    const unpushed = red.some((s) => (s.blockers ?? []).length > 0 || (s.untestedLocal ?? 0) > 0);
+    if (unpushed && i.nothingToPush) {
+      note = `a nightly status for ${night} has pushed:false but main has 0 commits ahead of origin/main, so nothing was missed: ${red.flatMap((s) => (s.blockers ?? []).map((b) => redact(b))).join(' | ')}`;
+    } else if (unpushed) {
       cause = `a nightly status for ${night} has pushed:false with blockers or untested local commits`;
       for (const s of red) {
-        lines.push(...(s.blockers ?? []).map((b) => `blocker: ${redact(b)}`));
+        lines.push(...(s.blockers ?? []).map((b) => (b.startsWith('precheck:')
+          ? `blocker: ${redact(b)} (recorded ${s.finishedAt}; recheck now with: pnpm nightly:claude-check)${i.claudeEnvMtimeMs !== undefined && i.claudeEnvMtimeMs > new Date(s.finishedAt).getTime() ? STALE_PRECHECK_NOTE : ''}`
+          : `blocker: ${redact(b)}`)));
         for (const r of (s.results ?? []).filter((x) => x.outcome !== 'fixed' && x.outcome !== 'flaky')) {
           lines.push(redact(`failing: ${r.file ?? '?'} ${r.title ?? ''} (${r.outcome ?? '?'}): ${r.reason ?? ''}`.trimEnd()));
           lines.push(...(r.errorTail ?? []).slice(-3).map((e) => `    ${redact(e)}`));
@@ -168,7 +192,7 @@ export function diagnose(i: DiagInput): Diagnosis {
       'Constraints: never git push or tag; diagnose the cause, fix it in a worktree with a test that fails without the fix; start from the PC-gate line above and the nightly logs; do not re-run gate:commit to reproduce (it runs on the Mac, pc:gate on the PC, and they can disagree).',
     ].join('\n')
     : '';
-  return { needsFix, night, slug, cause, alreadyMarked, brief, pcLine };
+  return { needsFix, night, slug, cause, alreadyMarked, brief, pcLine, note };
 }
 
 function readJson<T>(p: string, bad?: { file: string; error: string }[]): T | undefined {
@@ -247,6 +271,7 @@ export function main(argv: readonly string[], git: (args: string[]) => string | 
   const lock = lockFacts(join(dir, 'nightly-fix.lock'));
   const head = git(['rev-parse', 'main']) ?? '';
   const off = offsetFromEnv(process.env, () => osOffsetMin(osLocalMinutes(), new Date()));
+  const envMtime = claudeEnvMtime(join(homedir(), '.config', 'tte', 'claude-env'));
   const d = diagnose({
     now: new Date(),
     localOffsetMin: off,
@@ -256,14 +281,16 @@ export function main(argv: readonly string[], git: (args: string[]) => string | 
     ...(moved ? { originMovedAt: moved } : {}),
     ...(unreadable.length > 0 ? { unreadable } : {}),
     mainAhead: Number(count ?? '0') > 0,
+    ...(count !== undefined && Number(count) === 0 ? { nothingToPush: true } : {}),
     lockHeld: lockHeld(lock.mtime, Date.now(), lock.pid, undefined, off),
     marker: readJson<{ night?: string }>(markerPath)?.night,
     logPath: '~/Library/Logs/dev.tte.nightly-e2e-collect.log',
+    ...(envMtime !== undefined ? { claudeEnvMtimeMs: envMtime } : {}),
   });
   for (const u of unreadable) process.stderr.write(`${unreadableLine(u)}\n`);
   const code = exitWithUnreadable(exitFor(d, argv), unreadable);
   if (code === EXIT_UNAVAILABLE) process.stdout.write('nightly:diagnose: UNAVAILABLE, a status file is unreadable (see the RED line on stderr); state unknown, not fine\n');
-  else if (code === 0) process.stdout.write('nightly:diagnose: night is fine (pushed, nothing to push, or not yet due)\n');
+  else if (code === 0) process.stdout.write(`nightly:diagnose: night is fine (pushed, nothing to push, or not yet due)\n${d.note ? `NOTE: ${d.note}\n` : ''}`);
   else if (argv.includes('--mark')) {
     mkdirSync(dir, { recursive: true });
     writeFileSync(markerPath, `${JSON.stringify({ night: d.night, markedAt: new Date().toISOString() })}\n`);

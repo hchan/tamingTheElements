@@ -22,13 +22,14 @@ const at = (h: number, m = 0): Date => new Date(2026, 10, 29, h, m, 0, 0);
 const st = (o: Record<string, unknown>): NightlyStatus => o as unknown as NightlyStatus;
 
 describe('nightly-fix-logic-schedule', () => {
-  it('deadlineFor: 07:00 for a night start, 22:00 for a day start, unchanged from 22:00', () => {
+  it('deadlineFor: 07:00 for a night start, 22:00 for a day start, 07:00 next morning from 22:00', () => {
     expect(deadlineFor(at(2, 10)).getTime()).toBe(at(7).getTime());
     expect(deadlineFor(at(7)).getTime()).toBe(at(22).getTime());
     expect(deadlineFor(at(21, 59)).getTime()).toBe(at(22).getTime());
-    expect(deadlineFor(at(22)).getTime()).toBe(at(22).getTime());
-    expect(deadlineFor(at(22, 30)).getTime()).toBe(at(22, 30).getTime());
-    expect(deadlineFor(at(23, 30)).getTime()).toBe(at(23, 30).getTime());
+    const next7 = new Date(2026, 10, 30, 7, 0, 0, 0).getTime();
+    expect(deadlineFor(at(22)).getTime()).toBe(next7);
+    expect(deadlineFor(at(23)).getTime()).toBe(next7);
+    expect(deadlineFor(at(23, 30)).getTime()).toBe(next7);
   });
 
   it('deadlineReached: by deadline or by max run length', () => {

@@ -4,7 +4,9 @@ import { EntityFlag } from '../../sim/state';
 import type { ArcadeView, FighterView, ObservationView, RockView } from '../agent';
 import { footsieStep } from './arcade-footsies';
 import { AI_EASY, AI_HARD, AI_NORMAL, ARCADE_AI_EASY_TRAP_BLIND, ARCADE_AI_KNOBS, RUSHDOWN, centreDist, hazardExit, hazardKeepOut, toward, trapDashable, trapNudge, trapOnStep, wallHold, zoneStep, type ArcadeAiLevel } from './arcade-ai';
+import { chimeEscape } from './arcade-chime';
 import { Mem, type Memory } from './arcade-memory';
+import { ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS } from './arcade-ai-knobs';
 import { ARCADE_AI_RUN_FAR_PX, ARCADE_AI_RUN_NEAR_PX, ARCADE_AI_RUN_STILL_TICKS, ARCADE_AI_SLIDE_TICKS, ARCADE_AI_STALE_TICKS, ARCADE_AI_WALL_PROBE, ATTACK, MOVE, hitsRock, rockOnLine, runCornered, stepOf, sweptHits } from './arcade-steer';
 
 /** Movement rules (zone, footsies, wall hold, run, hazard, rock slide, trap avoidance) of the Arcade scripted AI (split from arcade.ts, no logic change). */
@@ -56,7 +58,10 @@ export function wallHoldStep(level: ArcadeAiLevel, mem: Memory, view: Observatio
   const opp = view.opponent;
   if (self === undefined || opp === undefined || level < AI_HARD || a.phase !== RoundPhase.fight) return cmd;
   if (a.selfStun !== 0 || a.superActive || (self.flags & EntityFlag.frozen) !== 0) return cmd;
-  if (view.tick - mem[Mem.hpChangeAt] >= ARCADE_AI_STALE_TICKS || (cmd & (Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap)) !== 0) return cmd;
+  // SIM_VERSION 152: a melee hold outlives the 8 s staleness gate (an idle pinned foe never changes hp) but still ends after ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS
+  // (an unbounded hold re-created the nykra vs vortigal clinch stalemate); ranged keeps the 8 s escape.
+  const staleAfter = a.chargeIn !== -1 ? ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS : ARCADE_AI_STALE_TICKS;
+  if (view.tick - mem[Mem.hpChangeAt] >= staleAfter || (cmd & (Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap)) !== 0) return cmd;
   return wallHold(self, opp, cmd, arcadePlayfield(), a.chargeIn === -1, a.wallExtra ?? 0);
 }
 
@@ -187,6 +192,8 @@ export function avoidTraps(level: ArcadeAiLevel, mem: Memory, view: ObservationV
   if (level === AI_EASY && (view.tick & 255) >= ARCADE_AI_EASY_TRAP_BLIND) return cmd;
   // A stale fight walks on through foe traps: two sides stepping round traps can otherwise never trade a hit.
   if (view.tick - mem[Mem.hpChangeAt] >= ARCADE_AI_STALE_TICKS) return cmd;
+  const esc = chimeEscape(level, self, a.traps, arcadePlayfield());
+  if (esc !== undefined) return esc;
   const t = trapOnStep(self, a.traps, cmd);
   if (t === undefined) return cmd;
   if (a.dashIn === 0 && a.selfStun === 0 && trapDashable(level, t)) return Cmd.dash | (cmd & MOVE);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStale, newestActivity, STALE_HOURS } from '../../tools/coord/idea-audit';
+import { branchMatchesSlug, isStale, newestActivity, STALE_HOURS } from '../../tools/coord/idea-audit';
 
 const H = 3600;
 describe('idea-audit age rule', () => {
@@ -18,5 +18,17 @@ describe('idea-audit age rule', () => {
   it('newestActivity picks the max and ignores nulls', () => {
     expect(newestActivity([null, 5, 9, 2])).toBe(9);
     expect(newestActivity([null])).toBeNull();
+  });
+});
+
+describe('idea-audit branchMatchesSlug', () => {
+  it('matches the slug itself or a -<slug> suffix', () => {
+    expect(branchMatchesSlug('chat-lobby', 'chat-lobby')).toBe(true);
+    expect(branchMatchesSlug('wt-idea-chat-lobby', 'chat-lobby')).toBe(true);
+    expect(branchMatchesSlug('wt-gap-red-triage', 'red-triage')).toBe(true);
+  });
+  it('does not match a longer slug that merely contains it', () => {
+    expect(branchMatchesSlug('wt-idea-chat-lobby-01-prematch-dock', 'chat-lobby')).toBe(false);
+    expect(branchMatchesSlug('red-triage-overlap-score-test', 'red-triage')).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { decodeFrame, encodeFrame, FrameType, MAX_BATCH_BYTES, MAX_SETUP_BODY, type Frame } from './wire';
 import { encodePacket, MAX_HASHES_PER_PACKET, MAX_INPUTS_PER_PACKET } from '@core/index';
+import { ERR_BAD_FRAME, ERR_RESTING } from './relay-errors';
 
 const packet = (n: number, m: number): Uint8Array =>
   encodePacket({
@@ -23,7 +24,7 @@ const FRAMES: Frame[] = [
   { t: 'result', seq: 7, matchId: 2, winner: 1, reason: 3, ticks: 4500, finalHash: 0x80000000 },
   { t: 'ping', nonce: 9 },
   { t: 'pong', nonce: 0xabcdef01 },
-  { t: 'error', code: 0x000b, retryAfterSec: 3600, detail: 0 },
+  { t: 'error', code: ERR_RESTING, retryAfterSec: 3600, detail: 0 },
 ];
 
 describe('ws wire', () => {
@@ -38,7 +39,7 @@ describe('ws wire', () => {
     expect(encodeFrame({ t: 'desync', seq: 0, matchId: 0, tick: 0, localHash: 0, remoteHash: 0 })).toHaveLength(18);
     expect(encodeFrame({ t: 'pause', seq: 0, matchId: 0, flags: 0 })).toHaveLength(7);
     expect(encodeFrame({ t: 'result', seq: 0, matchId: 0, winner: 0, reason: 0, ticks: 0, finalHash: 0 })).toHaveLength(16);
-    expect(encodeFrame({ t: 'error', code: 1, retryAfterSec: 0, detail: 0 })).toHaveLength(7);
+    expect(encodeFrame({ t: 'error', code: ERR_BAD_FRAME, retryAfterSec: 0, detail: 0 })).toHaveLength(7);
     expect(encodeFrame({ t: 'ping', nonce: 1 })[0]).toBe(FrameType.ping);
     expect(MAX_BATCH_BYTES).toBe(305);
     expect(encodeFrame({ t: 'batch', seq: 1, packet: packet(MAX_INPUTS_PER_PACKET, MAX_HASHES_PER_PACKET) })).toHaveLength(305);

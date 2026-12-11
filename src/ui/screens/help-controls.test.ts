@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, bindSteal } from '../../game/platform/input/bindings';
 import { padBind, type PadOverrides } from '../../game/platform/input/pad-bindings';
-import { controlSections, gamepadRows, player1Rows } from './help-controls';
+import { FORBIDDEN_WORDS_SUBSTRING_RE as BANNED } from '../forbidden-words-testkit';
+import { PAD_SHARED_NOTES, controlSections, gamepadRows, player1Rows } from './help-controls';
 
-const BANNED = /classic|arcade|ruleset|capture/i;
 
 describe('help controls', () => {
   it('lists the default Player 1 keys including Trap, Dash, Guard, Weather, Charge, Super, Tag', () => {
@@ -21,7 +21,7 @@ describe('help controls', () => {
     for (const title of ['Gamepad']) {
       const rows = controlSections(DEFAULT_BINDINGS).find((s) => s.title === title)?.rows ?? [];
       const row = rows.find((r) => r.action === 'Run Away / Run Towards');
-      expect(row, title).toBeDefined();
+      expect(row?.action, title).toBe('Run Away / Run Towards');
       expect(`${row?.action ?? ''} ${row?.keys ?? ''}`).not.toMatch(/classic|arcade|ruleset|capture/i);
     }
   });
@@ -43,9 +43,9 @@ describe('help gamepad rows follow rebinds', () => {
   it('shows the default buttons, with Snag and Tag 2 rows', () => {
     const r = by({});
     expect(r['Attack']).toBe('A');
-    expect(r['Snag (some heroes)']).toBe('Y');
+    expect(r['Snag (some heroes)']).toMatch(/^Y \(/);
     expect(r['Tag']).toBe('Left bumper');
-    expect(r['Tag 2']).toBe('Right bumper');
+    expect(r['Tag 2']).toMatch(/^Right bumper \(/);
     expect(r['Move']).toBe('Left stick or d-pad');
   });
   it('shows a rebound button', () => {
@@ -54,7 +54,28 @@ describe('help gamepad rows follow rebinds', () => {
     expect(by(padBind({}, 'primary', 2).overrides)['Weather']).toBe('A');
   });
   it('shows a rebound Snag and Tag 2', () => {
-    expect(by(padBind({}, 'capture', 20).overrides)['Snag (some heroes)']).toBe('Button 20');
-    expect(by(padBind({}, 'swap2', 21).overrides)['Tag 2']).toBe('Button 21');
+    expect(by(padBind({}, 'capture', 20).overrides)['Snag (some heroes)']).toMatch(/^Button 20 \(/);
+    expect(by(padBind({}, 'swap2', 21).overrides)['Tag 2']).toMatch(/^Button 21 \(/);
+  });
+});
+
+describe('help gamepad shared buttons say so', () => {
+  const r = Object.fromEntries(gamepadRows({}).map((x) => [x.action, x.keys]));
+  it('Snag and Trap, Tag 2 and Dash share a button and each row names the other job', () => {
+    expect(r['Snag (some heroes)']).toContain('Trap');
+    expect(r['Trap']).toContain('Snag');
+    expect(r['Dash']).toContain('Tag 2');
+    expect(r['Tag 2']).toContain('Dash');
+  });
+  it('the notes avoid banned words', () => {
+    expect(Object.values(PAD_SHARED_NOTES).join(' ')).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+});
+
+describe('help Move row with an unbound direction', () => {
+  it('names the unbound direction instead of leaving a blank gap', () => {
+    const move = player1Rows({ ...DEFAULT_BINDINGS, left: [] }).find((r) => r.action.startsWith('Move'))?.keys ?? '';
+    expect(move).not.toContain(', ,');
+    expect(move).toContain('unbound');
   });
 });

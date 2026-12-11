@@ -1,11 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { findBareRaw as findBare } from '../../.claude/hooks/bare-sleep-loop.mjs';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+import { repoRoot as ROOT } from './helpers/repo-root';
 const HELPER = join(ROOT, 'tools/ci/wait-until.sh');
 const HELPER_REL = relative(ROOT, HELPER);
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });

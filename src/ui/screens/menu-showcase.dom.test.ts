@@ -2,11 +2,12 @@
 // @vitest-environment-options { "settings": { "handleDisabledFileLoadingAsSuccess": true } }
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mainMenuScreen } from './main-menu';
-import { mountShowcase, slotsFor } from './menu-showcase';
+import { MENU_SHOWCASE_ID, mountShowcase, slotsFor } from './menu-showcase';
 
 afterEach(() => {
   document.body.replaceChildren();
   document.head.querySelector('#menuShowcaseCss')?.remove();
+  vi.unstubAllEnvs();
 });
 
 describe('menu showcase', () => {
@@ -34,14 +35,14 @@ describe('menu showcase', () => {
     document.body.append(host);
     const before = document.head.children.length;
     const off = mountShowcase(host);
-    const layer = host.querySelector('#menuShowcase');
+    const layer = host.querySelector(`#${MENU_SHOWCASE_ID}`);
     expect(layer?.getAttribute('aria-hidden')).toBe('true');
     expect(layer?.querySelectorAll('img').length).toBeGreaterThan(0);
     expect(layer?.querySelectorAll('a, button, input, [tabindex]').length).toBe(0);
     expect([...(layer?.querySelectorAll('img') ?? [])].every((i) => i.alt === '')).toBe(true);
     expect(layer?.textContent).toBe('');
     off();
-    expect(host.querySelector('#menuShowcase')).toBeNull();
+    expect(host.querySelector(`#${MENU_SHOWCASE_ID}`)).toBeNull();
     expect(document.head.children.length).toBe(before);
   });
 
@@ -57,10 +58,10 @@ describe('menu showcase', () => {
       'Settings',
       'Help',
     ]);
-    await expect.poll(() => host.querySelector('#menuShowcase') !== null).toBe(true);
+    await expect.poll(() => host.querySelector(`#${MENU_SHOWCASE_ID}`) !== null).toBe(true);
     expect(host.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
     s.unmount();
-    expect(host.querySelector('#menuShowcase')).toBeNull();
+    expect(host.querySelector(`#${MENU_SHOWCASE_ID}`)).toBeNull();
     expect(host.children.length).toBe(0);
   });
 });
@@ -75,5 +76,38 @@ describe('menu showcase flank fit (idea-b65)', () => {
     const css = readFileSync('public/assets/css/menu-showcase.css', 'utf8');
     expect(css).toMatch(/--sc-room:\s*calc\(\(50vw - 13em\)/);
     expect(css).toMatch(/\.scSlot-left,\s*\.scSlot-right\s*\{[^}]*--sc-h:\s*min\(/);
+  });
+});
+
+describe('menu showcase SD art srcset fallback', () => {
+  async function firstImage(sdArt: '0' | '1'): Promise<HTMLImageElement> {
+    vi.stubEnv('VITE_SD_ART', sdArt);
+    vi.resetModules();
+    const mod = await import('./menu-showcase');
+    const host = document.createElement('div');
+    document.body.append(host);
+    mod.mountShowcase(host);
+    const img = host.querySelector('img');
+    if (!img) throw new Error('no showcase image');
+    return img;
+  }
+
+  it('with SD art on, a failed webp falls back to the original png exactly once', async () => {
+    const img = await firstImage('1');
+    expect(img.getAttribute('srcset')).toContain('-512.webp');
+    img.dispatchEvent(new Event('error'));
+    expect(img.hasAttribute('srcset')).toBe(false);
+    expect(img.getAttribute('src')).toMatch(/Large\.png$/);
+    const fallback = img.getAttribute('src');
+    img.src = 'changed-after-fallback.png';
+    img.dispatchEvent(new Event('error'));
+    expect(img.getAttribute('src')).toBe('changed-after-fallback.png');
+    expect(fallback).not.toBe('changed-after-fallback.png');
+  });
+
+  it('with SD art off, images have no srcset', async () => {
+    const img = await firstImage('0');
+    expect(img.hasAttribute('srcset')).toBe(false);
+    expect(img.getAttribute('src')).toMatch(/Large\.png$/);
   });
 });

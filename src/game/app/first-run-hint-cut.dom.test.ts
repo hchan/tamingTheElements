@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CARD_WAIT_CAP_POLLS, CARD_WAIT_KEYS, FIGHT_OVER_EVENT, IDLE_POLL_MS, afterArenaCreate, arenaBusy, bannerUp, whenIdle, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, firstRunHint } from './first-run-hint';
+import { CARD_WAIT_CAP_POLLS, FIRST_RUN_HINT_ID, CARD_WAIT_KEYS, FIGHT_OVER_EVENT, IDLE_POLL_MS, afterArenaCreate, arenaBusy, bannerUp, whenIdle, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, firstRunHint, INTRO_FALLBACK_MS } from './first-run-hint';
+import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
+import { TICK_MS } from '@core/index';
 import { CUT_KEY } from '../hud/banner-lanes';
 import { TAG_CALL_KEY } from '../hud/arcade-hud';
 import { PRELOAD_READY } from '../scenes/launch';
@@ -153,7 +155,7 @@ describe('HINT-CUT-1: the card waits for a live super cut or tag call', () => {
     f.events.emit(PRELOAD_READY);
     window.dispatchEvent(new Event(SUPER_CUT_EVENT));
     fightOver();
-    expect(document.getElementById('firstRunHint')).toBeNull();
+    expect(document.getElementById(FIRST_RUN_HINT_ID)).toBeNull();
   });
 
   it('a tag call before the reveal drops the card too', () => {
@@ -222,11 +224,15 @@ describe('HINT-CUT-1: the card waits for a live super cut or tag call', () => {
     expect(go).toHaveBeenCalledTimes(1);
   });
 
-  it('the 7 s fallback path goes through the same gate', () => {
+  it('the intro fallback outlasts the FIGHT! banner window', () => {
+    expect(INTRO_FALLBACK_MS).toBeGreaterThan(FIGHT_BANNER_TICKS * TICK_MS);
+  });
+
+  it('the intro fallback path goes through the same gate', () => {
     vi.useFakeTimers();
     const { go, reg } = arm();
     reg.set(CARD_WAIT_KEYS.banner, true);
-    vi.advanceTimersByTime(7000);
+    vi.advanceTimersByTime(INTRO_FALLBACK_MS);
     expect(go).not.toHaveBeenCalled();
     reg.set(CARD_WAIT_KEYS.banner, false);
     vi.advanceTimersByTime(IDLE_POLL_MS);

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import vm from 'node:vm';
 import { ORACLE_PRIVATE } from '../../src/testing/legacy/oracle';
+import { repoRoot as root } from '../repo-root';
 
 type Frames = [number, number][];
 export interface SpriteEntry {
@@ -28,7 +29,6 @@ export interface LegacyManifest {
   sfxSamples: SoundEntry[];
 }
 
-const root = resolve(import.meta.dirname, '../..');
 const srcDir = resolve(ORACLE_PRIVATE, 'src');
 
 function load(file: string, name: string): unknown {

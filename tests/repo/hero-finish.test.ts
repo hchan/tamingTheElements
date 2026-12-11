@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { LEGACY_RACES } from '../../src/core/data/characters';
 import { finishFrame, HERO_PARAMS, ringMap } from '../../tools/assets/hero-finish';
 
 const W = 40;
@@ -119,5 +121,21 @@ describe('hero-finish', () => {
     expect(lum(finishFrame(mk(120), w, h, { rim, lightenOnly: true }))).toBeGreaterThan(120);
     expect(lum(finishFrame(mk(230), w, h, { rim, lightenOnly: true }))).toBe(230);
     expect(lum(finishFrame(mk(40), w, h, { rim, lightenOnly: true, minBodyLuma: 80 }))).toBe(40);
+  });
+});
+
+describe('hero-finish roster', () => {
+  it('RELEASED in hero-finish-preview matches LEGACY_RACES', () => {
+    // Read as text: importing the preview script would run it.
+    const src = readFileSync('tools/assets/hero-finish-preview.ts', 'utf8');
+    const m = /export const RELEASED\s*=\s*\[([^\]]*)\]/.exec(src);
+    expect(m, 'RELEASED array not found').not.toBeNull();
+    const released = [...((m as RegExpExecArray)[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1] as string);
+    expect([...released].sort()).toEqual([...LEGACY_RACES].sort());
+  });
+
+  it('every HERO_PARAMS key is a legacy race', () => {
+    const races = new Set<string>(LEGACY_RACES);
+    for (const k of Object.keys(HERO_PARAMS)) expect(races.has(k), k).toBe(true);
   });
 });

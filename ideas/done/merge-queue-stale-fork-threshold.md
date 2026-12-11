@@ -5,7 +5,7 @@ added: 2026-11-28
 
 # Merge queue and chain scripts refuse stale-fork branches
 
-Problem: a builder branch forked many commits before main can merge cleanly but silently revert newer main work (the hurl-rock and ouroth cases in [efficiency-2026-11-23](../brainstorm/efficiency-2026-11-23.md)). `efficiency-2026-11-23` item 1 adds a fork-point check at launch only; it has no commit-count threshold and the chain scripts do not check the base.
+Problem: a builder branch forked many commits before main can merge cleanly but silently revert newer main work (the hurl-rock and ouroth cases in [efficiency-2026-11-23](efficiency-2026-11-23.md)). `efficiency-2026-11-23` item 1 adds a fork-point check at launch only; it has no commit-count threshold and the chain scripts do not check the base.
 
 Proposed fix: `pnpm merge:queue` rejects a branch whose `git merge-base` with main is more than N commits behind main (N in one constant, default 20, set in the merge module, not hard-coded per call), and prints the command to rebase. The chain scripts run `git merge-base --is-ancestor <base> <branch>` before each merge and stop with the same message.
 

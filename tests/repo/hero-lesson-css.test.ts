@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const root = resolve(__dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const src = readFileSync(resolve(root, 'src/ui/screens/hero-lesson.ts'), 'utf8');
 const css = ['07-hero-grid.css', '08-hero-panel.css']
   .map((f) => readFileSync(resolve(root, 'src/ui/styles/main', f), 'utf8'))

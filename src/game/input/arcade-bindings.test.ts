@@ -168,7 +168,7 @@ describe('weather key and pad button (WP-arcade-weather-view): R and pad X, rebi
     expect(ACTION_LABELS.weather).toBe('Weather');
     expect(ACTION_COMMAND.weather).toBe(Cmd.weather);
   });
-  it('rebinding detects conflicts both ways and moves a stolen key', () => {
+  it('rebinding detects conflicts both ways and moves a stolen key (weather)', () => {
     expect(tryBind(DEFAULT_BINDINGS, 'weather', 0, 'KeyE')).toEqual({ ok: false, reason: 'conflict', with: 'dash' });
     expect(tryBind(DEFAULT_BINDINGS, 'weather', 0, 'KeyX')).toEqual({ ok: false, reason: 'conflict', with: 'super' });
     expect(tryBind(DEFAULT_BINDINGS, 'up', 1, 'KeyR')).toEqual({ ok: false, reason: 'conflict', with: 'weather' });

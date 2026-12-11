@@ -8,7 +8,7 @@ type Table = Record<string, () => { mount: (c: HTMLElement) => void; unmount: ()
 
 const m = vi.hoisted(() => ({
   webgl: true,
-  flags: {} as Record<string, unknown>, // eslint-disable-line @typescript-eslint/no-unnecessary-type-assertion
+  flags: {} as Record<string, unknown>, // eslint-disable-line @typescript-eslint/no-unnecessary-type-assertion -- the hoisted mock needs the wide record type
   startRouter: vi.fn(),
   createGame: vi.fn(),
   installTestHook: vi.fn(),
@@ -63,11 +63,12 @@ const baseFlags = {
   arenaDemo: false,
   lobbyDemo: false,
   cinematicDemo: false,
+  boardDemo: false,
   forceNoWebgl: false,
   cheats: false,
 };
 
-async function boot(flags: Record<string, unknown> = {}, withRoot = true): Promise<void> {
+async function boot(flags: Record<string, unknown> = {}, withRoot = true): Promise<typeof import('./main')> {
   vi.resetModules();
   m.flags = { ...baseFlags, ...flags };
   document.body.replaceChildren();
@@ -76,7 +77,7 @@ async function boot(flags: Record<string, unknown> = {}, withRoot = true): Promi
     app.id = 'app';
     document.body.append(app);
   }
-  await import('./main');
+  return import('./main');
 }
 
 const table = (): Table => m.startRouter.mock.calls[0]?.[1] as Table;
@@ -163,8 +164,8 @@ describe('main menu path', () => {
       return 1;
     });
     vi.stubGlobal('requestIdleCallback', ric);
-    await boot();
-    expect(ric).toHaveBeenCalled();
+    const { SIM_PREFETCH_IDLE_TIMEOUT_MS } = await boot();
+    expect(ric).toHaveBeenCalledWith(expect.any(Function), { timeout: SIM_PREFETCH_IDLE_TIMEOUT_MS });
     delete (document as unknown as { readyState?: string }).readyState;
   });
 
@@ -173,12 +174,22 @@ describe('main menu path', () => {
     Object.defineProperty(document, 'readyState', { value: 'loading', configurable: true });
     const add = vi.spyOn(window, 'addEventListener');
     delete (window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback;
-    await boot();
+    const { SIM_PREFETCH_FALLBACK_MS } = await boot();
     const loadCall = add.mock.calls.find(([t]) => t === 'load');
-    expect(loadCall).toBeDefined();
-    (loadCall?.[1] as () => void)();
-    await vi.advanceTimersByTimeAsync(1100);
-    vi.useRealTimers();
+    expect(loadCall?.[1]).toBeTypeOf('function');
+    try {
+      expect(loadCall?.[2]).toEqual({ once: true });
+      const before = vi.getTimerCount();
+      (loadCall?.[1] as () => void)();
+      // No requestIdleCallback: exactly one new timer, firing after SIM_PREFETCH_FALLBACK_MS (not before).
+      expect(vi.getTimerCount()).toBe(before + 1);
+      await vi.advanceTimersByTimeAsync(SIM_PREFETCH_FALLBACK_MS - 1);
+      expect(vi.getTimerCount()).toBe(before + 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(vi.getTimerCount()).toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
     delete (document as unknown as { readyState?: string }).readyState;
   });
 });
@@ -234,6 +245,24 @@ describe('play path', () => {
     expect(m.applyUiScale).toHaveBeenCalledWith({ fake: true });
     expect(m.createGame).toHaveBeenCalledWith('game', true, false);
     expect(m.startRouter).not.toHaveBeenCalled();
+  });
+
+  it('starts the Board scene with a seeded run for ?ff=boardDemo', async () => {
+    m.createGame.mockReturnValue({});
+    await boot({ boardDemo: true, seed: 7 });
+    await vi.waitFor(() => { expect(m.createGame).toHaveBeenCalled(); }, { timeout: 5000 });
+    expect(document.getElementById('menu')).toBeNull();
+    expect(m.createGame).toHaveBeenCalledWith('game', false, false, expect.objectContaining({ seed: 7, fights: 0 }));
+  });
+
+  it('shows an error screen when Phaser fails to start', async () => {
+    m.createGame.mockImplementation(() => {
+      throw new Error('chunk failed');
+    });
+    await boot({ play: true, arenaDemo: true });
+    await tick();
+    await tick();
+    expect(document.getElementById('app')?.textContent).toContain('could not start');
   });
 
   it('shows the WebGL error when WebGL is missing', async () => {

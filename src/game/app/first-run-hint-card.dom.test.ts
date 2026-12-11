@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FIRST_RUN_KEY, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, anySnag, firstRunHint, firstRunLines, firstRunSeen, firstRunShortLine, markFirstRunSeen } from './first-run-hint';
+import { FIRST_RUN_HINT_ID, FIRST_RUN_KEY, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, anySnag, firstRunHint, firstRunLines, firstRunSeen, firstRunShortLine, markFirstRunSeen } from './first-run-hint';
 import { labelsFromBindings } from '../hud/action-bar';
 import { DEFAULT_BINDINGS, actionKeyLabel } from '../platform/input/bindings';
 import { memory } from './first-run-hint-kit';
@@ -28,7 +28,7 @@ describe('firstRunHint', () => {
     expect(card?.textContent).toContain('First blood');
     expect(card?.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
     card?.querySelector('button')?.click();
-    expect(document.getElementById('firstRunHint')).toBeNull();
+    expect(document.getElementById(FIRST_RUN_HINT_ID)).toBeNull();
     expect(store.data.get(FIRST_RUN_KEY)).toBe('1');
     expect(firstRunSeen(store)).toBe(true);
     expect(firstRunHint(store)).toBeNull();
@@ -154,7 +154,7 @@ describe('firstRunHint', () => {
     expect(text).toContain('press 9.');
     expect(text).toContain('Tag with 3 ');
     expect(text).toContain('press = to Cleanse');
-    for (const a of ['slot1', 'dash', 'guard', 'super', 'slot3', 'cleanse'] as const) expect(actionKeyLabel(DEFAULT_BINDINGS, a)).toBeDefined();
+    for (const a of ['slot1', 'dash', 'guard', 'super', 'slot3', 'cleanse'] as const) expect(actionKeyLabel(DEFAULT_BINDINGS, a)).toMatch(/\S/);
     expect(Object.values(labelsFromBindings(DEFAULT_BINDINGS))).toEqual(expect.arrayContaining(['7', '8', '9', '=']));
   });
 
@@ -180,23 +180,6 @@ describe('firstRunHint', () => {
     const curomo = firstRunLines(DEFAULT_BINDINGS, true, 1).join(' ');
     expect(curomo).toContain('Snag with C or 2');
     expect(curomo).toContain('Attack with 1 or Space');
-  });
-
-  it('stays unfaded while the rotate overlay is up', () => {
-    vi.useFakeTimers();
-    const overlay = document.createElement('div');
-    overlay.id = 'rotateOverlay';
-    document.body.append(overlay);
-    const card = firstRunHint(memory(), 100) as HTMLElement;
-    document.body.append(card);
-    vi.advanceTimersByTime(1000);
-    expect(card.classList.contains('firstRunFade')).toBe(false);
-    overlay.hidden = true;
-    vi.advanceTimersByTime(1000);
-    expect(card.classList.contains('firstRunFade')).toBe(true);
-    overlay.remove();
-    card.remove();
-    vi.useRealTimers();
   });
 });
 

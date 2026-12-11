@@ -1,6 +1,6 @@
 # Stun meter (dizzy bar): sim brief
 
-Status: brief only, no sim change yet (sim hold). Idea: `ideas/brainstorm/sf-stun-dizzy-bar.md`. The view-model already exists
+Status: brief only, no sim change yet (sim hold). Idea: `ideas/done/sf-stun-dizzy-bar.md`. The view-model already exists
 in `src/game/app/stun-bar-model.ts` and reads a `StunMeterReading`; this brief says what the sim must expose so that
 interface is filled without changing it.
 
@@ -77,5 +77,5 @@ Constants live in one module (`src/core/data/arcade.ts`, next to `HIT_STUN_TICKS
 ## Open
 
 - Per-character meter size (heavy heroes sturdier)? Default no.
-- Overlap with the AI step-apart work in `ideas/brainstorm/ai-stunned-overlap-open-field.md`, which is blocked on the same
+- Overlap with the AI step-apart work in `ideas/done/ai-stunned-overlap-open-field.md`, which is blocked on the same
   sim slot: schedule the two together or in order, never in parallel.

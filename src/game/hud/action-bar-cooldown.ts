@@ -1,3 +1,4 @@
+import { clamp01 } from '../views/pose-math';
 export const COOLDOWN_ALPHA = 0.52;
 
 /**
@@ -5,7 +6,7 @@ export const COOLDOWN_ALPHA = 0.52;
  * and sweeping clockwise as `progress` grows 0..1.
  */
 export function cooldownSweep(progress: number, x: number, y: number, size: number): number[] {
-  const p = Math.min(1, Math.max(0, progress));
+  const p = clamp01(progress);
   const half = size / 2;
   const pts = [x + half, y, x + half, y + half];
   const right = x + size;
@@ -29,6 +30,13 @@ export const READY_FLASH_MS = 350;
 export const READY_FLASH_COLOR = 0xe0d8c6;
 export const READY_FLASH_ALPHA = 0.45;
 
+/** The square box a cooldown is drawn over: top-left corner and side length. */
+export interface CooldownBox {
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
+}
+
 /** What the one shared cooldown renderer draws for a box. */
 export interface CooldownLook {
   /** The shaded not-yet-ready region as flat x,y pairs; undefined when the box is ready. */
@@ -45,7 +53,8 @@ export interface CooldownLook {
  * (`flashAgeMs` since it did, -1 for none). A disabled box is shaded whole. Reduced motion: a static whole-box shade while cooling and no flash.
  * Pure; `ActionBarView.drawCooldown` is its only drawer.
  */
-export function cooldownLook(progress: number, disabled: boolean, x: number, y: number, size: number, flashAgeMs: number, reduced: boolean): CooldownLook {
+export function cooldownLook(progress: number, disabled: boolean, box: CooldownBox, flashAgeMs: number, reduced: boolean): CooldownLook {
+  const { x, y, size } = box;
   const whole = [x, y, x + size, y, x + size, y + size, x, y + size];
   const shaded = disabled || progress < 1;
   const fill = !shaded ? undefined : disabled || reduced ? whole : cooldownSweep(progress, x, y, size);

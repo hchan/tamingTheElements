@@ -44,4 +44,4 @@ Open (c, all low, render-only): (1) Void has no element tint on the cast bar or 
 
 - Already fixed (kept as is): CC chips and overlay, first-run card (harness artifact), tester panel. Dropped per owner: phone portrait, 667x375 picker, demo HUD text.
 - Still open, now filed: Void cast-bar and chip tint, `ideas/brainstorm/void-cast-bar-element-tint.md`; second TAG slot stub, `ideas/brainstorm/tag-second-slot-empty-stub.md`.
-- Already tracked elsewhere, not refiled: Kindrel basic hit spark (`ideas/brainstorm/fx-ingame-scale-tweaks.md`); CC body cue and daze pose (`ideas/brainstorm/crowd-control-animations.md`, `sf-stun-dizzy-bar.md`); repeated WATER +HP pickup labels (`ideas/brainstorm/grim-hud-pass.md`); Nykra on Void floor and Wispera halo (`ideas/brainstorm/roster24-redo-candidates.md`).
+- Already tracked elsewhere, not refiled: Kindrel basic hit spark (`ideas/brainstorm/fx-ingame-scale-tweaks.md`); CC body cue and daze pose (`ideas/brainstorm/crowd-control-animations.md`, `sf-stun-dizzy-bar.md`); repeated WATER +HP pickup labels (`ideas/brainstorm/grim-hud-pass.md`); Nykra on Void floor and Wispera halo (`ideas/done/roster24-redo-candidates.md`).
