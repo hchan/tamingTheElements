@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-11
 priority: high
 sim: no
@@ -12,3 +12,5 @@ Measured 2026-12-11 (coordinator): the 23:00 submit on the night of 2026-12-10 (
 Cause: unknown, because the reason is not logged (no stderr or exit code of the submit call in `dev.tte.nightly-e2e-submit.log` or `tte-gate/nightly.log`).
 
 Proposal (S, tools/ci): (1) log the submit error text (redacted) and exit code with the not-run line; (2) let the 00:15 and 01:15 retry jobs also retry a failed submit once when the PC probe is up; (3) test: a failing submit dep records the reason and the retry submits. Check the PC-gate/pc:probe history around 23:00 MST on 2026-12-10 for the cause.
+
+Result (2026-12-11): the not-run reason now carries the router exit code plus redacted tail (the tail was already kept); submit-retry (00:15/01:15) resubmits a failed submit once when the PC probe is up (isSubmitFailed in tools/ci/nightly-resubmit.ts); test tests/repo/nightly-submit-failed-retry.test.ts. Cause of the 12-10 failure still unknown (reason was not logged then).
