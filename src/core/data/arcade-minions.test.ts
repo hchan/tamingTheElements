@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MINION_CAP_PER_TEAM, MINION_LIFE_TICKS, MINION_SUMMON_COST, MINION_UPKEEP_INTERVAL_TICKS, MINION_UPKEEP_PER_SECOND,
+  MINION_CAP_PER_TEAM, MINION_HP, MINION_LIFE_TICKS, MINION_SUMMON_COST, MINION_UPKEEP_INTERVAL_TICKS, MINION_UPKEEP_PER_SECOND,
   canSummonMinion, minionExpired, minionExpiryTick, minionUpkeepAt,
   MINIONS_ENABLED, MINIONS_DEFAULT, MINION_HERO_ROWS, MINION_ROWS, NO_MINIONS, type MinionRow,
 } from './arcade-minions';
@@ -41,6 +41,7 @@ describe('minion foundation rows (dark)', () => {
     for (const row of MINION_ROWS) for (const v of Object.values(row)) expect(Number.isInteger(v)).toBe(true);
     expect(Object.values(MINION_ROWS[0] as MinionRow).every((v) => v === 0)).toBe(true);
     const row = MINION_ROWS[1] as MinionRow;
+    expect(row.hp).toBe(MINION_HP);
     expect(row.cooldown).toBeGreaterThanOrEqual(500);
     expect(row.cooldown).toBeLessThanOrEqual(700);
     expect(row.cap).toBeGreaterThanOrEqual(1);

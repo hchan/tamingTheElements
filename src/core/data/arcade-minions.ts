@@ -41,7 +41,7 @@ export function minionUpkeepAt(liveCount: number, nowTick: number): number {
  */
 export const MINIONS_ENABLED = false;
 
-/** One minion row (integers; game ticks and px): lifetime after arming, cast cooldown, live-trap cap per team, HP tithe at cast, step per axis, chase on. */
+/** One minion row (integers; game ticks and px): lifetime after arming, cast cooldown, live-trap cap per team, HP tithe at cast, step per axis, chase on, hp. */
 export interface MinionRow {
   readonly life: number;
   readonly cooldown: number;
@@ -49,12 +49,14 @@ export interface MinionRow {
   readonly tithe: number;
   readonly stepPx: number;
   readonly chase: number;
+  /** Hit points while armed (shots and swings take their damage off it; 0 on the empty row). */
+  readonly hp: number;
 }
 
 /** Row 0 is empty (no minion); row 1 is the generic chaser. */
 export const MINION_ROWS: readonly MinionRow[] = [
-  { life: 0, cooldown: 0, cap: 0, tithe: 0, stepPx: 0, chase: 0 },
-  { life: MINION_LIFE_TICKS, cooldown: 600, cap: MINION_CAP_PER_TEAM, tithe: 5, stepPx: 3, chase: 1 },
+  { life: 0, cooldown: 0, cap: 0, tithe: 0, stepPx: 0, chase: 0, hp: 0 },
+  { life: MINION_LIFE_TICKS, cooldown: 600, cap: MINION_CAP_PER_TEAM, tithe: 5, stepPx: 3, chase: 1, hp: MINION_HP },
 ];
 
 /** Owner hero id -> row index into MINION_ROWS. Ships empty. */

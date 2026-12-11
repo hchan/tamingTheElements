@@ -13,6 +13,7 @@ import * as flutter from './arcade-flutter';
 import * as lava from './arcade-lava';
 import * as leech from './arcade-leech';
 import * as maw from './arcade-maw';
+import * as minion from './arcade-minion';
 import * as shell from './arcade-shell';
 import * as slime from './arcade-slime';
 import { SETUP } from './arcade-test-kit';
@@ -37,6 +38,7 @@ const RULES: Rule[] = [
   { name: 'flutter', owner: 'fiara', spy: on(flutter, 'flutterPlantWanted') },
   { name: 'tusks', owner: 'pax', spy: on(tusks, 'tusksPlantWanted') },
   { name: 'devil', owner: 'cyclonius', spy: on(devil, 'devilPlantWanted') },
+  { name: 'minion', owner: 'fiara', spy: on(minion, 'minionPlantWanted') },
 ];
 const TICKS = 60;
 
