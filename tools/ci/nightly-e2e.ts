@@ -27,6 +27,8 @@ import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
 import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
 import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
+import { exitToResult } from './exit-result';
+import type { Verdict } from './result';
 import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, precheckReason, readPrecheckChecked, writePrecheck } from './nightly-precheck';
 import { decidePrecheckRetry, readRetryState, readRetryStateChecked, writeRetryState } from './nightly-precheck-retry';
 import { bumpResubmitCount, decideResubmit, isJobLost, isSubmitFailed, pcProbeUp, readResubmitCount } from './nightly-resubmit';
@@ -319,6 +321,14 @@ export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'e
   }
 }
 
+/** Evidence verdict of a collected run (shadow): pass/red as stated; a run with no report is infra-lost or not-run by its exit code (exitToResult), never blindly not-run. */
+export function collectVerdict(state: string, exit: number | null): Verdict {
+  if (state === 'pass') return 'ok';
+  if (state === 'red') return 'red';
+  const v = exit === null ? 'not-run' : exitToResult(exit).verdict;
+  return v === 'infra-lost' ? 'infra-lost' : 'not-run';
+}
+
 /** `git rev-parse <sha>^{tree}`; '' on any failure (the evidence writer then skips the row). */
 function treeOf(d: Deps, sha: string): string {
   const r = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env);
@@ -371,7 +381,7 @@ export function collect(d: Deps): number {
   writeStatus(d.statusDir, next);
   if (next.state !== 'pending') {
     const knownRed = next.state === 'red' && next.failed.length > 0 && next.unrecorded.length === 0;
-    recordEvidence(d.statusDir, { sha: next.sha, check: 'e2e-full', verdict: next.state === 'pass' ? 'ok' : next.state === 'red' ? 'red' : 'not-run', coverage: tierOf(next), ranOn: next.ranOn !== '' ? next.ranOn : 'pc', at: next.finishedAt, logRef: 'nightly-results.json', ...(knownRed ? { knownRed: true } : {}) }, () => treeOf(d, next.sha));
+    recordEvidence(d.statusDir, { sha: next.sha, check: 'e2e-full', verdict: collectVerdict(next.state, next.exit), coverage: tierOf(next), ranOn: next.ranOn !== '' ? next.ranOn : 'pc', at: next.finishedAt, logRef: 'nightly-results.json', ...(knownRed ? { knownRed: true } : {}) }, () => treeOf(d, next.sha));
   }
   e2eEnd(d.statusDir, next);
   if (next.state !== 'pending') {
