@@ -28,7 +28,7 @@ describe('claim exclusive lock', () => {
       const codes = await Promise.all([spawnClaim(repo, 'race-a'), spawnClaim(repo, 'race-b')]);
       expect(codes.slice().sort((a, b) => a - b)).toEqual([0, EXIT_SIM_BUSY]);
     } finally { rmSync(repo, { recursive: true, force: true }); }
-  }, 60_000);
+  });
   it('recovers a lock whose holder pid is dead and one that is too old; keeps a live fresh one', () => {
     mkdirSync(scratch, { recursive: true });
     const base = mkdtempSync(join(scratch, 'lock-'));

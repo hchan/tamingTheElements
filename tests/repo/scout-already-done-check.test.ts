@@ -34,5 +34,5 @@ describe('scout-brief-check CLI', () => {
     const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/scout-brief-check.ts', f], { encoding: 'utf8' });
     expect(r.stdout).toContain('WARN zz-not-a-real-slug-adc');
     expect(r.status).toBe(0);
-  }, 60000);
+  });
 });

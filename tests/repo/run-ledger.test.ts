@@ -43,7 +43,7 @@ for (let i = 0; i < 200; i++) appendRun(dir, { v: 1, runId: tag + String(i), eve
     expect(codes).toEqual([0, 0]);
     expect(readFileSync(runsPath(d), 'utf8').split('\n').filter(Boolean)).toHaveLength(400);
     expect(readRuns(d)).toHaveLength(400);
-  }, 120_000);
+  });
 
   it('later rows win in fold and notes merge', () => {
     const folded = foldRuns([

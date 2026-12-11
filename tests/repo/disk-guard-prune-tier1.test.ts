@@ -82,7 +82,7 @@ describe('disk-guard tier 1 prune tool and tte-e2e-build', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 60000);
+  });
 
   it('tier 1 loops worktree:prune until the free-space goal, a round that removes nothing, or the round cap', () => {
     const { dir, repo, run } = setup();
@@ -111,7 +111,7 @@ describe('disk-guard tier 1 prune tool and tte-e2e-build', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 60000);
+  });
 
   it('worktree count over WT_CAP triggers tier 1 with space free, and the batch loop runs until the count is back under the cap', () => {
     const { dir, repo, run, mk } = setup();
@@ -140,7 +140,7 @@ describe('disk-guard tier 1 prune tool and tte-e2e-build', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 60000);
+  });
 
   it('tiers 5 and 6 drop <gitdir>/tte-e2e-build of finished and merged worktrees only', () => {
     const { dir, repo, git, run, mk, gitdir } = setup();
@@ -164,5 +164,5 @@ describe('disk-guard tier 1 prune tool and tte-e2e-build', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 60000);
+  });
 });

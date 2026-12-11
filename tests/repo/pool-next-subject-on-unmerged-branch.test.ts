@@ -27,5 +27,5 @@ describe('pool:check --next: built on an unmerged branch without a done file', (
     const r = spawnSync(join(process.cwd(), 'node_modules/.bin/tsx'), [join(process.cwd(), 'tools/ci/pool-check.ts'), '--next'], { cwd: repo, encoding: 'utf8', env });
     expect(r.stdout).toContain('candidate slug-b');
     expect(r.stdout).not.toContain('candidate slug-a');
-  }, 60_000);
+  });
 });

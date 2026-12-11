@@ -68,5 +68,5 @@ describe('disk-guard tier 1 runs the REAL worktree:prune against a throwaway rep
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 60_000);
+  });
 });
