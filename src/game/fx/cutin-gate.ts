@@ -1,4 +1,5 @@
 import { isReleased, characterId } from '@core/index';
+import { clamp01 } from '../views/pose-math';
 
 /**
  * The roster24 super cut-in composites (public/assets/img/cutin/<hero>.png, 1344x768; tools/assets/cutin-comp/README): the pure
@@ -31,12 +32,11 @@ export const cutinUrl = (base: string, hero: string): string => `${base.endsWith
 
 /** Total length (ms), fade-in, fade-out, peak opacity (the fight stays faintly visible) and slide distance (logical px; the image is drawn this much wider per side). */
 export const CUTIN_MS = 600;
-export const CUTIN_IN_MS = 120;
-export const CUTIN_OUT_MS = 180;
+const CUTIN_IN_MS = 120;
+const CUTIN_OUT_MS = 180;
 export const CUTIN_ALPHA = 0.92;
 export const CUTIN_SLIDE = 32;
 
-const clamp01 = (t: number): number => Math.min(1, Math.max(0, t));
 
 /** One frame `ms` into the cut-in: opacity and the horizontal offset (logical px, towards `side` -1 left or 1 right while sliding in). Reduced motion fades only. */
 export function cutinFrame(ms: number, reduced: boolean, side: -1 | 1, out: { alpha: number; dx: number }): { alpha: number; dx: number } {

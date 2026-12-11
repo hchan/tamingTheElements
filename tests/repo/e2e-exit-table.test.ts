@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { E2E_EXITS } from '../../tools/ci/e2e-result';
 
-const root = resolve(__dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const read = (p: string): string => readFileSync(resolve(root, p), 'utf8');
 
 /** Router-internal codes that never reach a builder (not in E2E_EXITS). */

@@ -19,6 +19,8 @@ export function decodeShareText(text: string): ShareDecode {
   const t = text.trim();
   if (t === '') return { ok: false, message: 'Paste replay text first.' };
   if (t.startsWith('{')) return { ok: true, json: t };
+  const at = t.indexOf('#replay?');
+  if (at >= 0) return readShareLink(t.slice(at)) ?? { ok: false, message: 'Not replay text.' };
   if (!t.startsWith(SHARE_PREFIX)) return { ok: false, message: 'Not replay text.' };
   try {
     const bin = atob(t.slice(SHARE_PREFIX.length).replace(/\s+/g, ''));
@@ -45,5 +47,6 @@ export function readShareLink(hash: string): ShareDecode | undefined {
   if (!m) return undefined;
   const value = new URLSearchParams(m[1]).get(LINK_PARAM);
   if (value === null) return undefined;
-  return decodeShareText(value);
+  // URLSearchParams reads a literal + as a space; base64 has no spaces, so restore it.
+  return decodeShareText(value.replace(/ /g, '+'));
 }

@@ -1,0 +1,42 @@
+import { el } from '@ui/dom';
+import { controlsHint, P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
+import { getBindings } from '../platform/input/bindings';
+import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
+
+/** DOM id of the battle key hint paragraph. */
+export const ARCADE_KEYS_HINT_ID = 'arcadeKeysHint';
+/** How long the battle key hint stays before it fades out (the keys stay on the pause screen and Help). */
+const KEYS_HINT_MS = 8000;
+/** Shows the hint anyway when no FIGHT! banner ever ends (a round that starts mid-way); same as the first-run card's fallback. */
+const KEYS_HINT_FALLBACK_MS = 7000;
+
+/**
+ * Both players' keys as words, along the bottom-left of a local two-player battle, just above the action bar (the bar is 80 of
+ * the 720 logical px high, so a percentage keeps it clear at any size). Fades out after `KEYS_HINT_MS`.
+ */
+export function keysHint(fadeMs = KEYS_HINT_MS): HTMLElement {
+  // One line per player, core keys only (the full list stays on the pause screen and Help): at Smallest it was six wrapped lines.
+  const p = el('p', undefined, '');
+  p.append(el('span', undefined, controlsHint('Player 1', playerOneForLocalTwo(getBindings()), true)), el('br', undefined, ''), el('span', undefined, controlsHint('Player 2', P2_BINDINGS, true)));
+  p.id = ARCADE_KEYS_HINT_ID;
+  p.style.cssText =
+    'position:absolute;left:4px;bottom:34%;max-width:56%;width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(10,10,14,.92);border-radius:4px;z-index:4;font-size:14px;font-size:max(14px,11px);line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';
+  // Hidden under the FIGHT! banner (at the Smallest display size it wraps to 6 lines and covers it); it shows when the banner has
+  // run out and fades `fadeMs` later. The event name comes from the platform leaf module, which keeps first-run-hint out of this chunk.
+  p.style.visibility = 'hidden';
+  let shown = false;
+  const reveal = (): void => {
+    if (shown) return;
+    shown = true;
+    window.removeEventListener(FIGHT_OVER_EVENT, reveal);
+    window.clearTimeout(fallback);
+    p.style.visibility = '';
+    // Harmless if the battle view has gone by then (the timer only touches this detached node).
+    window.setTimeout(() => {
+      p.style.opacity = '0';
+    }, fadeMs);
+  };
+  const fallback = window.setTimeout(reveal, KEYS_HINT_FALLBACK_MS);
+  window.addEventListener(FIGHT_OVER_EVENT, reveal);
+  return p;
+}

@@ -19,6 +19,7 @@ import { avatarCss, garrisonScreen } from '@ui/screens/garrison';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import { loadSave } from '@ui/screens/main-menu';
 import type { Screen } from '@ui/screens/screen';
+import { WIN_QUOTE_CLASS } from '@ui/screens/results';
 import { winQuote } from '@ui/screens/win-quotes';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
@@ -38,6 +39,12 @@ import { replayViewerScreen } from './replay-viewer';
 
 import { enemyAgent, toCoreSetup, toOutcome } from './flow-helpers';
 export { slugOf, toCoreSetup, toOutcome, enemyAgent } from './flow-helpers';
+
+/** DOM id of the "Retry saving" button on the results screen. */
+export const RETRY_SAVE_ID = 'retrySave';
+
+/** DOM id of the story-mode cinematic mount node. */
+export const CINEMATIC_ID = 'cinematic';
 
 export interface FlowDeps {
   readonly store: SaveStore;
@@ -125,16 +132,26 @@ export class AppFlow {
 
   /** Legacy order: the intro chain plays first and the new save is written when it ends or is skipped. */
   private newGameScreen(): Screen {
-    return this.cinematicScreen(() => {
+    return this.cinematicScreen((life, node) => {
       const meta = seedSfc32(this.deps.now() >>> 0, 'meta');
-      void this.deps.store.save(newGame(meta, { now: this.deps.now })).then(() => {
-        this.deps.navigate('garrison');
-      });
+      const fail = (message: string): void => {
+        if (!life.disposed) showErrorScreen(node, 'Could not start a new game', message);
+      };
+      this.deps.store
+        .save(newGame(meta, { now: this.deps.now }))
+        .then((r) => {
+          if (life.disposed) return;
+          if (r.ok) this.deps.navigate('garrison');
+          else fail(describeError(r.error));
+        })
+        .catch((e: unknown) => {
+          fail(e instanceof Error ? e.message : String(e));
+        });
     });
   }
 
   /** Plays the story chain in a Phaser game that lives only as long as the screen; `onEnd` runs once. */
-  private cinematicScreen(onEnd: () => void): Screen {
+  private cinematicScreen(onEnd: (life: { disposed: boolean }, node: HTMLElement) => void): Screen {
     let node: HTMLElement | undefined;
     let game: GameHandle | undefined;
     const life = { disposed: false };
@@ -142,9 +159,9 @@ export class AppFlow {
       mount: (container) => {
         const mountNode = el('div');
         node = mountNode;
-        mountNode.id = 'cinematic';
+        mountNode.id = CINEMATIC_ID;
         container.append(mountNode);
-        if (!detectWebgl(this.deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
+        if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
           showWebglError(mountNode);
           return;
         }
@@ -161,7 +178,7 @@ export class AppFlow {
               onEnd: () => {
                 if (ended || life.disposed) return;
                 ended = true;
-                onEnd();
+                onEnd(life, mountNode);
               },
             });
           })
@@ -200,7 +217,7 @@ export class AppFlow {
         node = mountNode;
         mountNode.id = 'battle';
         container.append(mountNode);
-        if (!detectWebgl(this.deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
+        if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
           showWebglError(mountNode);
           return;
         }
@@ -387,7 +404,7 @@ export class AppFlow {
       warn.setAttribute('role', 'alert');
       const retry = el('button', 'menuButton', 'Retry saving');
       retry.type = 'button';
-      retry.id = 'retrySave';
+      retry.id = RETRY_SAVE_ID;
       retry.addEventListener('click', () => {
         void this.persist(unsaved).then((ok) => {
           if (ok) {
@@ -409,7 +426,7 @@ export class AppFlow {
       const lvl = r.xp.leveledUp ? ` Level up! ${String(r.xp.levelBefore)} to ${String(r.xp.levelAfter)}.` : '';
       page.append(el('p', undefined, `${r.xp.characterName} gained ${String(r.xp.gained)} XP.${lvl}`));
     }
-    for (const c of r.captured) page.append(el('p', undefined, `Captured ${c.characterName}!`));
+    for (const c of r.captured) page.append(el('p', undefined, `Snagged ${c.characterName}!`));
     if (r.victory && this.objectivesChapter !== undefined) {
       const note = el(
         'p',
@@ -422,7 +439,7 @@ export class AppFlow {
       page.append(note);
     }
     if (r.victory) {
-      const q = el('p', 'winQuote', `“${winQuote(r.xp?.characterName ?? null, r.xp?.after ?? 0, this.opponentName)}”`);
+      const q = el('p', WIN_QUOTE_CLASS, `“${winQuote(r.xp?.characterName ?? null, r.xp?.after ?? 0, this.opponentName)}”`);
       page.append(q);
     }
     if (r.gameCompleted) page.append(el('p', undefined, 'You completed the game!'));

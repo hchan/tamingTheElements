@@ -7,8 +7,8 @@ import { ORACLE_WAR, ORACLE_PRIVATE, oracleAvailable } from '../../src/testing/l
 import { characterId } from '../../src/core/data/ids';
 import { isReleased } from '../../src/core/data/release';
 import manifest from '../../src/game/assets/manifest.generated.json' with { type: 'json' };
+import { repoRoot as root } from '../repo-root';
 
-const root = resolve(import.meta.dirname, '../..');
 const legacyDir = ORACLE_PRIVATE;
 const outDir = resolve(root, 'public/assets');
 

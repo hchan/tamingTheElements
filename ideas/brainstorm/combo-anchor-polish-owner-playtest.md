@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-29
+priority: medium
 ---
 
 # Combo anchor polish needs an owner playtest

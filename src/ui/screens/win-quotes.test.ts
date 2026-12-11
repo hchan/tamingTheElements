@@ -8,7 +8,7 @@ describe('win quotes', () => {
   it('every hero in the text table has 2-3 short quotes', () => {
     for (const name of HEROES) {
       const q = WIN_QUOTES[name];
-      expect(q, name).toBeDefined();
+      expect(Array.isArray(q), name).toBe(true);
       expect(q?.length).toBeGreaterThanOrEqual(2);
       expect(q?.length).toBeLessThanOrEqual(3);
     }

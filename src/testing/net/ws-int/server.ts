@@ -124,6 +124,9 @@ export class WsServer {
   }
   notify(): void { for (const w of [...this.watchers]) w(); }
 
+  /** Resolves once every frame handler started so far has finished. */
+  async settled(): Promise<void> { await Promise.all([...this.pending]); }
+
   /** Moves the clock; with the relay backend also runs RelayCore.sweep. */
   async advance(ms: number): Promise<void> {
     await Promise.all([...this.pending]);

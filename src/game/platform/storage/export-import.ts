@@ -1,7 +1,7 @@
 import { migrate, type SaveError, type SaveV2 } from '@core/menu-index';
-import type { SaveStore, StoreError } from './save-store';
+import { isRecord, type SaveStore, type StoreError } from './save-store';
 
-export const EXPORT_FORMAT = 'tte-save';
+const EXPORT_FORMAT = 'tte-save';
 
 export interface ExportEnvelope {
   format: typeof EXPORT_FORMAT;
@@ -19,10 +19,6 @@ export type ImportOutcome =
   | { status: 'imported'; save: SaveV2 }
   | { status: 'cancelled' }
   | { status: 'error'; message: string };
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
 
 export function exportFilename(savedAt: number): string {
   return `tte-save-${String(Math.trunc(savedAt))}.json`;
@@ -56,6 +52,15 @@ export function describeError(error: StoreError | SaveError): string {
   }
 }
 
+const FORMAT_ECHO_MAX = 40;
+
+/** Error for a wrong `format` value: echoes only a string, cut short, so a huge or odd value cannot flood the screen. */
+function describeFormat(format: unknown): string {
+  if (typeof format !== 'string') return 'This file is not a Taming the Elements save.';
+  const shown = format.length > FORMAT_ECHO_MAX ? `${format.slice(0, FORMAT_ECHO_MAX)}...` : format;
+  return `Unrecognised file format "${shown}".`;
+}
+
 /**
  * Pure: parses import text (an envelope or a bare legacy/v1 save), validates and migrates it.
  * Does not persist anything.
@@ -70,7 +75,7 @@ export function parseImport(text: string): { ok: true; value: SaveV2 } | { ok: f
   if (!isRecord(raw)) return { ok: false, message: 'The file does not contain a save object.' };
   let payload: unknown = raw;
   if ('format' in raw) {
-    if (raw.format !== EXPORT_FORMAT) return { ok: false, message: `Unrecognised file format "${String(raw.format)}".` };
+    if (raw.format !== EXPORT_FORMAT) return { ok: false, message: describeFormat(raw.format) };
     if (!isRecord(raw.data)) return { ok: false, message: 'The save file has no "data" section.' };
     payload = raw.data;
   }

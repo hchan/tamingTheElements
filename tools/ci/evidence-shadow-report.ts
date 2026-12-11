@@ -40,11 +40,11 @@ export function reportFile(path: string): string[] {
   return existsSync(path) ? shadowReport(parseShadowRows(readFileSync(path, 'utf8'))) : ['no shadow rows yet'];
 }
 
-function defaultPath(): string {
+export function defaultShadowPath(): string {
   const r = spawnSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' });
   return join(resolve(r.stdout.trim() === '' ? '.git' : r.stdout.trim()), 'tte-gate', 'evidence-shadow.jsonl');
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.stdout.write(`${reportFile(process.argv[2] ?? defaultPath()).join('\n')}\n`);
+  process.stdout.write(`${reportFile(process.argv[2] ?? defaultShadowPath()).join('\n')}\n`);
 }

@@ -168,3 +168,58 @@ describe('training page dummy clip', () => {
     }
   });
 });
+
+/** Phaser-like emitter: on/once/off chain, plus emit and a listener count. */
+class FakeEmitter {
+  private readonly ls = new Map<string, { fn: () => void; once: boolean }[]>();
+  on(e: string, fn: () => void, once = false): this { this.ls.set(e, [...(this.ls.get(e) ?? []), { fn, once }]); return this; }
+  once(e: string, fn: () => void): this { return this.on(e, fn, true); }
+  off(e: string, fn: () => void): this { this.ls.set(e, (this.ls.get(e) ?? []).filter((l) => l.fn !== fn)); return this; }
+  emit(e: string): void { for (const l of [...(this.ls.get(e) ?? [])]) { if (l.once) this.off(e, l.fn); l.fn(); } }
+  listenerCount(e: string): number { return (this.ls.get(e) ?? []).length; }
+}
+
+// Last in the file: resetModules in setup would split later tests from the statically imported TrainingDummy class.
+describe('training page view probes', () => {
+  afterEach(() => { vi.doUnmock('./training-setup'); });
+
+  // The real session hook also mounts Phaser-bound fx, so the session is faked down to the page's own probe hook.
+  const setup = async (): Promise<{ page: Awaited<ReturnType<typeof mountFresh>>; arena: FakeEmitter; hits: { n: number } }> => {
+    const arena = new FakeEmitter();
+    const hits = { n: 3 };
+    const view = { actionBar: () => undefined, arcade: () => ({ active: () => -1, comboHits: [hits.n], comboDamage: [hits.n * 10] }) };
+    vi.resetModules();
+    vi.doMock('./training-setup', () => ({
+      trainingSession: (_run: unknown, _seed: number, _o: unknown, onScene: (a: unknown, v: unknown, al: unknown) => void) => {
+        onScene({ events: arena }, view, () => 0);
+        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, reset: () => undefined, start: () => undefined };
+      },
+    }));
+    const page = await mountFresh();
+    await vi.waitFor(() => { expect(arena.listenerCount('update')).toBe(1); });
+    return { page, arena, hits };
+  };
+  const mountFresh = async (): Promise<ReturnType<typeof createTrainingPage>> => {
+    const { createTrainingPage: create } = await import('./training');
+    const page = create(document, () => ({ run: () => undefined, stop: () => undefined }), { list: () => Promise.resolve([]) });
+    pages.push(page);
+    return page;
+  };
+
+  it('stops updating the panel after dispose and removes its update listener', async () => {
+    const { page, arena, hits } = await setup();
+    arena.emit('update');
+    expect(page.root.textContent).toContain('3 hits');
+    page.dispose();
+    hits.n = 5;
+    arena.emit('update');
+    expect(page.root.textContent).not.toContain('5 hits');
+    expect(arena.listenerCount('update')).toBe(0);
+  });
+
+  it('removes the update listener when the arena shuts down', async () => {
+    const { arena } = await setup();
+    arena.emit('shutdown');
+    expect(arena.listenerCount('update')).toBe(0);
+  });
+});

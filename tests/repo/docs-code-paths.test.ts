@@ -1,34 +1,55 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** Docs cite repo files as `tools/...ts`, `src/...`, `docs/...md`; every cited path must exist. */
-const root = resolve(import.meta.dirname, '../..');
-const walk = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : [],
-  );
+import { repoRoot as root } from './helpers/repo-root';
+import { walkFiles } from './helpers/walk-files';
 
 /** Docs kept as history that name files which no longer exist; each needs a reason. */
 const HISTORY_DOCS: Record<string, string> = {
   'docs/WEBRTC-PLAN.md': 'retired 2026-11-19; banner says the files it names no longer exist',
 };
 
+const CODE_PATH_RE = /`((?:tools|tests|src|docs)\/[A-Za-z0-9._/-]+\.(?:ts|mts|cjs|tsx|py|txt|yml|md|json|sh|mjs))`/g;
+
 const stripFences = (text: string): string => text.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, '');
 
 describe('docs code paths', () => {
-  it('every backtick tools|tests|src|docs path in README, CLAUDE.md and docs/**/*.md exists', () => {
-    const files = [join(root, 'README.md'), join(root, 'CLAUDE.md'), ...walk(join(root, 'docs'))].filter(
-      (f) => existsSync(f) && !(f.slice(root.length + 1) in HISTORY_DOCS),
-    );
+  const findMissing = (files: string[]): string[] => {
     const missing: string[] = [];
     for (const file of files) {
       const text = stripFences(readFileSync(file, 'utf8'));
-      for (const m of text.matchAll(/`((?:tools|tests|src|docs)\/[A-Za-z0-9._/-]+\.(?:ts|md|json|sh|mjs))`/g)) {
+      for (const m of text.matchAll(CODE_PATH_RE)) {
         const path = m[1] ?? '';
         if (!existsSync(join(root, path))) missing.push(`${file.slice(root.length + 1)}: ${path}`);
       }
     }
-    expect(missing).toEqual([]);
+    return missing;
+  };
+
+  it('every backtick tools|tests|src|docs path in README, CLAUDE.md and docs/**/*.md exists', () => {
+    const files = [join(root, 'README.md'), join(root, 'CLAUDE.md'), ...walkFiles(join(root, 'docs'), '.md')].filter(
+      (f) => existsSync(f) && !(f.slice(root.length + 1) in HISTORY_DOCS),
+    );
+    expect(findMissing(files)).toEqual([]);
+  });
+
+  it('every backtick path in .claude/rules, .claude/skills/**/SKILL.md and .claude/agents exists', () => {
+    const claude = join(root, '.claude');
+    const files = [
+      ...walkFiles(join(claude, 'rules'), '.md'),
+      ...walkFiles(join(claude, 'agents'), '.md'),
+      ...walkFiles(join(claude, 'skills'), 'SKILL.md'),
+    ];
+    expect(files.length).toBeGreaterThan(0);
+    expect(findMissing(files)).toEqual([]);
+  });
+
+  it('the path regex covers mts, cjs, tsx, py, txt and yml references', () => {
+    for (const ext of ['mts', 'cjs', 'tsx', 'py', 'txt', 'yml']) {
+      const hit = [...`see \`tools/x/y.${ext}\``.matchAll(CODE_PATH_RE)].map((m) => m[1]);
+      expect(hit).toEqual([`tools/x/y.${ext}`]);
+    }
   });
 });

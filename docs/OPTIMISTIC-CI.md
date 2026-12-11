@@ -5,7 +5,7 @@ Diagrams of the whole flow: [PROCESS-FLOW.md](PROCESS-FLOW.md).
 Plan: `ideas/done/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running (raised to 10 on 2026-11-28), let the PC gate hourly and fix reds). Everything here is **opt-in** behind a gitignored `.claude/*.on` file (`.gitignore` lists `.claude/*.on`) and
 is **off by default**. Delete the file to switch a part off. The switch files are on; the launchd job for metrics is not installed; `dev.tte.pc-gate-tick` (every 300 s) and `dev.tte.redmain-fix-tick` (every 600 s, `redmain-fix.ts tick`, daytime-only guard inside) are installed by `pnpm nightly:install` (see "Known gaps"). A missed slot is counted by the [SLO](#slo).
 
-The origin side does not change: only the 02:00 job pushes (after a green or known-red-only full run), Pages deploys origin/main only,
+The origin side does not change: main is pushed at 23:00, 02:00 and 05:00 through `tools/ci/push-slot.ts` (owner, 2026-12-11; 02:00 after a green or known-red-only full run), Pages deploys origin/main only,
 and the pre-push hook stays. A buggy local main costs at most one day without a deploy.
 
 ## Cadence (canonical)
@@ -21,7 +21,7 @@ Owner decision 2026-11-30. One table; other docs link here instead of restating 
 | 23:00 | important-tier `pnpm e2e` (`nightly-e2e.ts submit --tier important`: P0/P1 plus cheap open reds, budget 4800 s; the weekly Sunday 10:00 job runs `--tier rest`; the full suite by hand is `pnpm nightly:submit` with no `--tier`) of the newest PC-gate green sha (at most 6 h old, any number of commits behind main (age is the only limit), an ancestor of main; no Mac precheck), else main's tip + Mac precheck; skipped when that sha is the one last night tested (`tools/ci/nightly-target.ts`; `TTE_NIGHTLY_TARGET=tip` restores tip + precheck) | PC | failures fixed or recorded in `known-red.json` |
 | Sunday 10:00 | weekly `--tier rest` e2e (the files outside the important set; 03:00 collides with the 02:00 collect retries until 04:30 and the 05:00 diagnose slot) | PC | failures fixed or recorded in `known-red.json` |
 | Every 5 min | `pnpm detect:tick` (red detector; writes `tte-gate/detect-runs.json`) | Mac | no run for 10 min or no file: `slo:check` detect breach |
-| 02:00 | push of main | nightly job | pushes on green or known-red-only; a freeze blocks the push |
+| 23:00, 02:00, 05:00 | push of main (`push-slot.ts --slot 23\|02\|05`) | nightly job | 23:00 pushes the precheck-green tip only if the PC gate is green at that sha and no new nightly red; 02:00 pushes on green or known-red-only; 05:00 runs after the fix loop; one attempt per run, Pages dispatch only on a real push; a freeze blocks the push |
 
 The hourly PC gate is always submitted `--priority high` (ahead of queued builder `gate:fast` jobs in `cpu-short`, behind running jobs and jobs queued 30 min or more; no server change, builder jobs stay normal). An hourly slot that ends with no pass or red verdict is a miss ([SLO](#slo)).
 
@@ -38,7 +38,7 @@ Each stage below has a cadence from the table above and a miss count. `pnpm slo:
 |---|---|---|---|---|---|---|---|
 | gate | Hourly, 07:00-22:30, only if main changed | pc-gate tick (launchd) submits gate:commit on main; a pass or red verdict finished inside the slot serves it | coordinator | warn | breach | escalate | `pnpm pc:gate status` |
 | nightly | 23:00 | nightly e2e submit + collect; must be collected by 07:00, and by day a pending job older than maxRunH is a miss | coordinator | warn | breach | escalate | `pnpm nightly:status` |
-| push | 02:00 | nightly push job; pnpm nightly:diagnose exit 20 or 21 means the night is not pushed | coordinator | warn | breach | escalate | `pnpm nightly:diagnose` |
+| push | 23:00, 02:00, 05:00 | nightly push job; pnpm nightly:diagnose exit 20 or 21 means the night is not pushed | coordinator | warn | breach | escalate | `pnpm nightly:diagnose` |
 | merge | Every merge | merge:queue; a merge lock held longer than mergeLockMin is stuck | coordinator | warn | breach | escalate | `pnpm coord:show` |
 | lanes | Hourly, 07:00-22:30, only if main changed | PC job-server lanes (status unknown until the lane snapshot exists) | coordinator | warn | breach | escalate | `pnpm pc:probe` |
 | rest | Sunday 10:00 | weekly rest-tier e2e submit + 14:00 collect (own status dir tte-gate/rest); no pass or red status started since the slot by slot + restWaitH is a miss | coordinator | warn | breach | escalate | `pnpm nightly:install --check` |
@@ -66,7 +66,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
 
 - **Metrics** (`tools/ci/always5-metrics.ts`, `pnpm always5:metrics [sample|report]`): appends `{t, load1, worktrees, mainRed}` to
   `<git common dir>/tte-gate/always5-metrics.jsonl`; `report` prints median and p95 load and red minutes. Writes only under `tte-gate/`.
-- **Mac load caps** (`tools/ci/cpu-slot.ts`, `gate-cache.ts`, `check-builder.ts`): heavy checks take one of `TTE_CPU_SLOTS` (default 2) locks
+- **Mac load caps** (`tools/ci/cpu-slot.ts`, `gate-cache.ts`, `check-builder.ts`): heavy checks take one of `TTE_CPU_SLOTS` (default 2, or 3 when the env is unset and load1 < 20) locks
   and wait while load is above the cap (wait timeout exit 75); `pnpm check:builder` is the builder-only targeted check (vitest related,
   `tsc -b`, eslint of changed files); risky paths get the same cheap check (the nightly `gate:commit` is the full check). `gate:fast` and `check:builder` skip on a stamp for an
   unchanged tree.
@@ -75,7 +75,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   server (`pnpm gpu:*`), no Mac fallback, and only cancels its own job id. Quiet 22:30-07:00 (the nightly owns the PC). Status:
   `<git common dir>/tte-gate/pc-gate-status.json` plus a history file. The first red verdict **freezes** main (canonical; today's code still ages a red 90 minutes or 3 failing files before it freezes); a pass clears it, and a freeze blocks the 02:00 push. A pending job whose sha is no longer main is superseded (cancelled, fresh run on main in
   the same tick) after 30 min (`SUPERSEDE_PENDING_MS`) only if it is still queued behind other jobs; the tick polls first, collects a
-  finished job and leaves an executing one to its 60 min limit (`STALE_PENDING_MS`, which cancels any pending job). Supersede runs inside
+  finished job and leaves an executing one alone until it has run 45 min (`RUNNING_CANCEL_MS`); past that a superseded or stale running job may be cancelled too, and at 60 min (`STALE_PENDING_MS`) any pending job is cancelled. Supersede runs inside
   the 22:30-07:00 window too (a pending job is always collected or expired), but the fresh submit on main waits for 07:00. An age-based
   freeze is lifted while a fresh run on a newer sha is in flight; a verdict clears or re-sets it, and a not-run or unreachable result
   re-freezes it (no verdict, no unfrozen main).
@@ -165,6 +165,7 @@ Start a fresh coordinator session once a day, suggested at 07:00 after the night
 - The `always5-metrics.on` switch is not read by the sampler yet.
 - `redmain:fix` has only been run with `--dry-run`.
 - Review loop is capped: fix only Blockers and Majors, Minors and nits go into one idea file per branch, a fix gets a regression-only check, at most 2 review rounds per branch, and a "NOT a full gate:commit" (cpu-fallback) result never counts as the full check; the hourly PC `gate:commit` is the full check (coordinator-loop rule 9).
+- Stale target (`tools/ci/nightly-push.ts`, owner idea process-nightly-tests-stale-pc-green): when `gate:commit` fails on the tested sha (an old PC green) while main's tip is ahead, the push records `stale-target: ... (<lint rule> in <file>)` in the blockers and retries ONCE on the tip with `gate:fast`; only a passing tip is pushed (never an untested sha). If the tip fails too, the blocker names both failing rules instead of the generic text.
 - The 02:00 push status carries a `pcGate` note (`tools/ci/nightly-pc-gate.ts`: PC gate verdict for the pushed sha next to the Mac `gate:commit` result, labelled e.g. `pc-only-red` or `mac-only-red`); it is a note only and changes no push or block decision.
 - Guarded re-run (`tools/ci/nightly-case-a.ts`, owner sign-off 2026-12-01): when the 23:00 Mac precheck `gate:commit` is red but the PC gate passed that exact sha (state green at it, or `lastGreenSha`), the 02:00 push may re-run `gate:commit` ONCE on the Mac after a clean install (marker `tte-gate/nightly-case-a-rerun.json`); the push still needs that re-run green. Any other case keeps the rule that a red precheck is final.
 - Handoff dir: `.claude/hooks/stop-agent-pool.sh` appends the ESCALATE stuck note to the newest `*.md` in `$TTE_HANDOFF_DIR` (default `$HOME/claudetmp/handoff`). The default stays outside the repo on purpose (decided 2026-11-30): handoff files are per-session runtime data written by the coordinator, they must outlive worktrees (which the disk guard removes) and must not be committed. Set `TTE_HANDOFF_DIR` to override; with no file there the hook writes nothing.

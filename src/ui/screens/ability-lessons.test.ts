@@ -1,20 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { ARCADE_SNAG_SLOT, CHARACTERS, ROSTER_24_CHARACTERS, characterId, isLegacyCharacter, isReleased } from '@core/index';
 import { DEFAULT_BINDINGS, rebind } from '../../game/platform/input/bindings';
-import { ABILITY_LESSONS, SNAG_LESSON, lessonsFor, promptFor } from './ability-lessons';
+import { FORBIDDEN_WORDS_RE as BANNED } from '../forbidden-words-testkit';
+import { ABILITY_LESSONS, LESSON_LIST, SNAG_LESSON, lessonsFor, promptFor } from './ability-lessons';
 
 /** The legacy 14 plus RELEASED_ROSTER24 (src/core/data/release.ts). */
 const RELEASED = CHARACTERS.filter((c) => isLegacyCharacter(c.id) || isReleased(c.id));
-const BANNED = /\b(classic|arcade|ruleset|capture)\b/i;
 
 describe('ability lessons', () => {
+  it('has one lesson row per ability id (a duplicate would silently shadow the earlier row)', () => {
+    const ids = LESSON_LIST.map((l) => l.abilityId);
+    const dupes = ids.filter((id, i) => ids.indexOf(id) !== i);
+    expect(dupes).toEqual([]);
+    expect(ABILITY_LESSONS.size).toBe(ids.length);
+  });
+
   it('covers every ability of every released hero', () => {
     expect(RELEASED.length).toBeGreaterThanOrEqual(14);
     for (const c of RELEASED) {
       const lessons = lessonsFor(c.id);
       expect(lessons).toHaveLength(c.abilities.length);
       for (const l of lessons) {
-        expect(l, c.id).toBeDefined();
+        expect(typeof l?.line, c.id).toBe('string');
         expect(l?.line.length, c.id).toBeGreaterThan(0);
         expect(l?.tip.length, c.id).toBeGreaterThan(0);
       }

@@ -37,8 +37,11 @@ function fakeScene(): Fake {
       off: () => scene.events,
     },
   };
-  return { scene: scene as unknown as Phaser.Scene, draw: () => { draw(); }, images: () => images };
+  return { scene: asScene(scene), draw: () => { draw(); }, images: () => images };
 }
+
+/** The one cast for fake scenes: keeps the fake's own members (such as draw) typed. */
+const asScene = <T extends object>(s: T): Phaser.Scene & T => s as unknown as Phaser.Scene & T;
 
 const hero = (id: number): RenderCharacter =>
   ({ id, team: id & 1, flags: 0, x: 400 + id * 600, y: 500, px: 400 + id * 600, py: 500, w: 80, h: 160 }) as unknown as RenderCharacter;
@@ -87,9 +90,10 @@ describe('cc view hard-CC statuses', () => {
       const st = { tick: 100 };
       let on = true;
       const view = fakeView(st);
-      (view as unknown as { arcade: () => unknown }).arcade = () => undefined;
-      (view as unknown as { forEachStatus: (id: number, fn: (s: unknown) => void) => void }).forEachStatus =
-        (id, fn) => { if (on && id === 0) fn({ id: sid, expireTick: st.tick + 30 }); };
+      Object.assign(view, {
+        arcade: () => undefined,
+        forEachStatus: (id: number, fn: (s: unknown) => void) => { if (on && id === 0) fn({ id: sid, expireTick: st.tick + 30 }); },
+      });
       mountCcView(f.scene, view, () => 0.5, () => false, () => false);
       const scene = f.scene;
       st.tick++; f.draw();
@@ -103,7 +107,7 @@ describe('cc view hard-CC statuses', () => {
 });
 
 /** A scene whose Images and Graphics log every coordinate they are given (setPosition, lineBetween). */
-function recordingScene(log: number[]): Phaser.Scene {
+function recordingScene(log: number[]): ReturnType<typeof asScene<{ draw: () => void }>> {
   const rec = (): Record<string, unknown> => {
     const o: Record<string, unknown> = { frame: { name: '' }, depth: 0 };
     const self: Record<string, unknown> = new Proxy(o, {
@@ -122,7 +126,7 @@ function recordingScene(log: number[]): Phaser.Scene {
     events: { on: (_n: string, f: () => void) => { draw = f; return scene.events; }, once: () => scene.events, off: () => scene.events },
     draw: () => { draw(); },
   };
-  return scene as unknown as Phaser.Scene;
+  return asScene(scene);
 }
 
 describe('cc view position fraction', () => {
@@ -134,7 +138,7 @@ describe('cc view position fraction', () => {
     view.forEachCharacter((c) => { c.px = c.x - 40; });
     if (pos === undefined) mountCcView(scene, view, () => alpha, () => false, () => false);
     else mountCcView(scene, view, () => alpha, () => false, () => false, () => pos);
-    (scene as unknown as { draw: () => void }).draw();
+    scene.draw();
     return log;
   };
   it('anchors on pos, not alpha, so a held clock keeps the overlay still', () => {

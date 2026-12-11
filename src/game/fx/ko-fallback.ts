@@ -27,7 +27,7 @@ export function koFallbackFrames(reduced: boolean): Keyframe[] {
 }
 
 /** Plays the KO on the loser's portrait. `side` is the card: 'main' (`.matchEndMain`) or 'side' (`.matchEndSide`). */
-export function applyKoFallback(root: HTMLElement, hero: string, side: 'main' | 'side', reduced: boolean): void {
+function applyKoFallback(root: HTMLElement, hero: string, side: 'main' | 'side', reduced: boolean): void {
   const face = root.querySelector<HTMLElement>(`.${side === 'main' ? 'matchEndMain' : 'matchEndSide'} .matchEndFace`);
   if (!face || typeof face.animate !== 'function') return;
   face.dataset['koFallback'] = hero;

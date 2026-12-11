@@ -6,8 +6,9 @@ import {
   CONNECTION_LOST_TEXT, netStatusText, RECONNECTING_PREFIX, OPPONENT_AWAY_TEXT, OPPONENT_LEFT_TEXT, reconnectText, REST_KEY, resetRestMemory, restStore, rejectText, UPDATE_TEXT,
   WAITING_PICK_TEXT, waitText, GATEWAY_NOTICE_TEXT, type QuickState,
 } from './online-quick-model';
+import { memoryStorage } from './online-quick-kit';
+import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from '@ui/forbidden-words-testkit';
 
-const FORBIDDEN = /\b(classic|arcade|ruleset|capture|room|friend)\b/i;
 const STATES: readonly QuickState[] = ['idle', 'connecting', 'queued', 'matched', 'waiting-pick', 'checking', 'playing', 'ended', 'resting', 'update', 'busy', 'failed', 'unavailable'];
 
 const match = (o: Partial<{ slot: number; inputDelay: number; batchEvery: number; simVersion: number }> = {}) => ({
@@ -87,14 +88,10 @@ describe('online quick match model', () => {
 });
 
 describe('rest store', () => {
-  const mem = (): Storage => {
-    const m = new Map<string, string>();
-    return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: (k) => { m.delete(k); }, clear: () => { m.clear(); }, key: () => null, length: 0 };
-  };
   beforeEach(resetRestMemory);
 
   it('rests for the failure retry time, then clears itself', () => {
-    const s = mem();
+    const s = memoryStorage();
     const store = restStore(s);
     expect(store.remainingMs(1000)).toBe(0);
     store.rest({ retryAfterSec: 60 }, 1000);
@@ -105,13 +102,13 @@ describe('rest store', () => {
   });
 
   it('uses the default hour for an unknown retry time', () => {
-    const store = restStore(mem());
+    const store = restStore(memoryStorage());
     store.rest({ retryAfterSec: 0 }, 0);
     expect(store.remainingMs(0)).toBe(DEFAULT_RESTING_SEC * 1000);
   });
 
   it('drops corrupt or absurd values', () => {
-    const s = mem();
+    const s = memoryStorage();
     s.setItem(REST_KEY, 'abc');
     expect(restStore(s).remainingMs(0)).toBe(0);
     expect(s.getItem(REST_KEY)).toBeNull();
@@ -121,8 +118,21 @@ describe('rest store', () => {
     expect(restStore(s).remainingMs(0)).toBe(0);
   });
 
+  it('accepts digits only: hex, exponent, signed and padded values are corrupt', () => {
+    for (const bad of ['0x10', '1e3', '-5', ' 5', '5 ', '1.5', '+5']) {
+      const s = memoryStorage();
+      s.setItem(REST_KEY, bad);
+      expect(restStore(s).remainingMs(0), bad).toBe(0);
+      expect(s.getItem(REST_KEY), bad).toBeNull();
+    }
+    const s = memoryStorage();
+    s.setItem(REST_KEY, '5000');
+    expect(restStore(s).remainingMs(1000)).toBe(4000);
+    expect(s.getItem(REST_KEY)).toBe('5000');
+  });
+
   it('falls back to memory when storage throws or is missing', () => {
-    const base = mem();
+    const base = memoryStorage();
     const boom: Storage = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); }, removeItem: () => { throw new Error('no'); }, clear: () => { base.clear(); }, key: () => null, length: 0 };
     const a = restStore(boom);
     a.rest({ retryAfterSec: 10 }, 0);

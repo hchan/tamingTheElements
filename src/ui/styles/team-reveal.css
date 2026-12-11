@@ -1,0 +1,40 @@
+/* Team slot reveal: a hero locking in slides in and glows in its element colour. data-reveal is the still cue;
+   the animation is added (class tsReveal) only when motion is allowed, so reduced motion shows the glow with no movement. */
+.teamStack .tsRow[data-reveal] {
+  --reveal: #ffd678;
+  box-shadow: 0 0 0.9em 0.1em var(--reveal);
+}
+.teamStack .tsRow[data-reveal='fire'] {
+  --reveal: #ff7a3c;
+}
+.teamStack .tsRow[data-reveal='water'] {
+  --reveal: #4aa8ff;
+}
+.teamStack .tsRow[data-reveal='air'] {
+  --reveal: #c9e6f2;
+}
+.teamStack .tsRow[data-reveal='earth'] {
+  --reveal: #b08a52;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .teamStack .tsRow.tsReveal {
+    animation: tsRevealIn 520ms ease-out both;
+  }
+}
+@keyframes tsRevealIn {
+  0% {
+    transform: translateX(-1.5em);
+    opacity: 0.2;
+    box-shadow: 0 0 1.6em 0.4em var(--reveal);
+  }
+  60% {
+    transform: translateX(0);
+    opacity: 1;
+    box-shadow: 0 0 1.4em 0.3em var(--reveal);
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+    box-shadow: 0 0 0.9em 0.1em var(--reveal);
+  }
+}

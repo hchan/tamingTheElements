@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { HUD_WIDTH } from './bars';
 import { SLIM_H, SCRIM_BOTTOM } from './slim-hud';
 import { edgeGrainFlecks } from './hud-math';
+import { CHROME_BACK, CHROME_FRONT } from './hud-depths';
 
 /** What the chrome needs from the Hud scene: only the Graphics factory (the draw depths are fixed here, below the HUD layers). */
 interface HudChromeContext {
@@ -23,7 +24,7 @@ export class HudChrome {
 
   /** Arcade: a dark top band over the crowd (the terrain owns it), fading out down to the floor. */
   drawScrim(): void {
-    const g = this.ctx.add.graphics().setDepth(96);
+    const g = this.ctx.add.graphics().setDepth(CHROME_BACK);
     g.fillStyle(0x14122a, 0.8).fillRect(-SCRIM_OVERSCAN, 0, HUD_WIDTH + 2 * SCRIM_OVERSCAN, SLIM_H + 2);
     // Dense over the crowd band (about y 115-180), a short fade into the floor at about y 182.
     // Lighter and shorter than before: the crowd shows through under the HUD instead of a dead dark band.
@@ -43,7 +44,7 @@ export class HudChrome {
       return;
     }
     if (!this.grainGfx) {
-      const g = this.ctx.add.graphics().setDepth(97);
+      const g = this.ctx.add.graphics().setDepth(CHROME_FRONT);
       for (const f of edgeGrainFlecks()) g.fillStyle(f.color, f.alpha).fillRect(f.x, f.y, 2, 2);
       this.grainGfx = g;
     }

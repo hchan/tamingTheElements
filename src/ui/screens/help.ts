@@ -41,10 +41,32 @@ export const HELP_LINKS: readonly HelpLink[] = [
 ];
 
 /** Small label above the page-link chips, so they read as a second group apart from the Jump to chips. */
-export const HELP_MORE_LABEL = 'More help';
+const HELP_MORE_LABEL = 'More help';
 
 /** One plain line under the heading: what is here and how to read it. */
 export const HELP_INTRO = 'How to fight, the keys and the arena, one short idea at a time. Open a section to read it.';
+
+/** The page-link chips; `done` is the Practice-finished flag, passed in so this stays pure. */
+export function helpLinkList(done: boolean): HTMLUListElement {
+  const list = el('ul', 'helpLinks');
+  for (const l of HELP_LINKS) {
+    const li = el('li');
+    li.dataset.route = l.route;
+    const a = el('a', 'menuButton clickable', l.label);
+    a.setAttribute('href', `#${l.route}`);
+    li.append(a);
+    // A finished Practice keeps a Done chip (the flag lives in localStorage, so it survives a reload).
+    if (l.route === 'tutorial') {
+      const chip = el('span', 'helpDoneChip', done ? 'Done' : 'Start here');
+      chip.setAttribute('data-testid', done ? 'practiceDone' : 'practiceStart');
+      // Done stays inside the link (existing layout); the nudge sits beside it so the link text stays "Practice".
+      if (done) a.append(' ', chip);
+      else li.append(chip);
+    }
+    list.append(li);
+  }
+  return list;
+}
 
 export function helpScreen(): Screen {
   let node: HTMLElement | null = null;
@@ -62,24 +84,7 @@ export function helpScreen(): Screen {
       head.append(backTop, title);
       helpBackdrop(head);
       node.append(head);
-      const list = el('ul', 'helpLinks');
-      for (const l of HELP_LINKS) {
-        const li = el('li');
-        li.dataset.route = l.route;
-        const a = el('a', 'menuButton clickable', l.label);
-        a.setAttribute('href', `#${l.route}`);
-        li.append(a);
-        // A finished Practice keeps a Done chip (the flag lives in localStorage, so it survives a reload).
-        if (l.route === 'tutorial') {
-          const done = getTutorialDone();
-          const chip = el('span', 'helpDoneChip', done ? 'Done' : 'Start here');
-          chip.setAttribute('data-testid', done ? 'practiceDone' : 'practiceStart');
-          // Done stays inside the link (existing layout); the nudge sits beside it so the link text stays "Practice".
-          if (done) a.append(' ', chip);
-          else li.append(chip);
-        }
-        list.append(li);
-      }
+      const list = helpLinkList(getTutorialDone());
       node.append(el('p', 'helpIntro', HELP_INTRO), jumpNav(), el('p', 'helpMoreLabel', HELP_MORE_LABEL), list);
       // Order: fight first, then the keys, then the team, then the extras. Two columns on wide screens (CSS), one on phones.
       const cols = el('div', 'helpColumns');
@@ -101,9 +106,10 @@ export function helpScreen(): Screen {
 }
 
 /** In-page jump targets. Buttons, not `#id` anchors: the hash router owns location.hash, so an anchor would leave the page. */
-export const HELP_SECTIONS: readonly { readonly label: string; readonly id: string }[] = [
+export const HELP_CONTROLS_HEADING_ID = 'helpControlsHeading';
+const HELP_SECTIONS: readonly { readonly label: string; readonly id: string }[] = [
   { label: 'How to fight', id: 'helpLessonsHeading' },
-  { label: 'Controls', id: 'helpControlsHeading' },
+  { label: 'Controls', id: HELP_CONTROLS_HEADING_ID },
   { label: 'Choosing your heroes', id: 'helpPickerHeading' },
   { label: 'Moves', id: 'helpMovesHeading' },
   { label: 'Ways to play', id: 'helpModesHeading' },
@@ -182,7 +188,12 @@ function howToFight(b: Bindings = getBindings()): HTMLElement {
   const bar = el('ul', 'helpBar');
   for (const k of actionBarKeys(b)) {
     const li = el('li');
-    if (k.alt !== undefined) li.append(keyChip(k.alt), ' / ');
+    if (k.alt !== undefined) {
+      li.append(keyChip(k.alt));
+      const aw = KEY_WORDS[k.alt];
+      if (aw) li.append(el('span', 'srOnly', ` (${aw})`));
+      li.append(' / ');
+    }
     li.append(keyChip(k.key));
     const w = KEY_WORDS[k.key];
     if (w) li.append(el('span', 'srOnly', ` (${w})`));
@@ -260,5 +271,5 @@ function controlsSection(b: Bindings = getBindings()): HTMLElement {
     table.append(thead, tbody);
     body.push(table);
   }
-  return collapsible('helpControls', 'helpControlsHeading', 'Controls', false, body);
+  return collapsible('helpControls', HELP_CONTROLS_HEADING_ID, 'Controls', false, body);
 }

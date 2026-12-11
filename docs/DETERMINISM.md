@@ -54,6 +54,7 @@ is `ai.arcade.p1, ai.arcade.p2`. Each stream is seeded by `seedSfc32` (`src/core
 ([ADR 0003](adr/0003-sfc32-rng-streams.md)). `Sfc32.int(n)` is exact because `u32 * n < 2^53` for `n <= 2^21`.
 
 - Sim code draws only from the stream that names its purpose; adding a draw to a stream changes every later draw in it.
+- `tests/repo/sim-feed-no-wallclock.test.ts` bans `Math.random(`, `Date.now(` and `new Date(` in the modules that feed the sim input stream (`src/game/net`, `loop`, `replay`, `input`, `platform/input`); ESLint covers `src/core` only.
 - Cosmetic code (fx, shake, particles) must never draw from a sim stream. `src/game/fx/event-fx.ts` uses its own private
   generator for that reason.
 - The sim stream words live in `SimState.rng`, so they are part of the snapshot and the hash. The agent streams do not
@@ -158,7 +159,7 @@ one `* scalePm / 1000` on the Classic float damage (skipped at 1000 pm, so unsca
 combo damage total is an Int32 in Q4 (`Math.round(amount * 16)`). The hyper meter (`arcade/meter.ts`) is an Int32 per
 team: each gain is `Math.floor(dealt * pm / maxHp)` on the Classic float health removed (IEEE-exact multiply and divide,
 no transcendental) or a fixed integer (+20 per cast), capped at 3000. A super (`arcade/super.ts`) spends 1000 and
-sets the same `freezeUntil` deadline for 40 ticks (`freezeKind` 2); its band is an `effect` entity whose timing is in
+sets the same `freezeUntil` deadline for 16 ticks (`freezeKind` 2); its band is an `effect` entity whose timing is in
 game ticks (`spawnTick`, `expireTick`), and the team's `superState` holds its id + 1, so both snapshot and hash with
 the rest of the state. The input buffer (`arcade/buffer.ts`) is state too: the team block holds the last command
 (`prevCmd`, masked to the Arcade input bits), the game tick of each press edge plus one (`pressTick`) and the used
@@ -190,7 +191,7 @@ Terrain (`arcade/terrain*.ts`, SIM_VERSION 21) is Int32 in the hashed Arcade blo
 `patchCount`, 5 rectangles of 4 ints, and each team's `inPatch` flag). Each layout draw seeds its own sfc32 from the match seed and
 the stored draw counter (`seedSfc32(seed, 'terrain.<n>')`), so no `SimState.rng` word moves and Classic hashes are unchanged; the
 draw loops are bounded (64 tries per patch pair, 8 redraws) and use `rng.int`, integer geometry and the mirror `2c - x - w`
-only. The fire modifier is a Float64 `* pm / 1000` (the cap `min(.., plain * 2500 / 1000)`), skipped when the pm is 1000.
+only. Rock cover for area blasts (`blastCover`, the Fire Bomb only; SIM_VERSION 134) is integer compares and cross products on state values, no new state. The fire modifier is a Float64 `* pm / 1000` (the cap `min(.., plain * 2500 / 1000)`), skipped when the pm is 1000.
 Weather (`arcade/weather.ts`) is Int32 in the hashed blocks: the world slot (`weather` kind, `weatherUntil` game tick,
 `weatherTeam`), each team's `weatherCharge` (0..1000 per mille, WP 35: integer adds of `WEATHER_CHARGE_CAST` per cast or
 `WEATHER_CHARGE_STEP` per moved tick, capped, spent to 0 by a cast, reset each round; no RNG, no division) and each character's
@@ -262,6 +263,12 @@ SIM_VERSION 122 (Arcade only; Classic bit-identical): morblass-only super damage
 
 SIM_VERSION 123 (Arcade only; Classic bit-identical): weather side effects. A projectile spawned while the cast weather is Sandstorm gets `speed * SANDSTORM_SHOT_SPEED_PM / 1000` (900; `spawnBulletId`, spawn time only, exact float like `damagePm`, `vx`/`vy` follow the scaled speed). `setKnockback` under Gale uses `Math.trunc(speedQ4 * GALE_KNOCKBACK_PM / 1000)` (1100) before the size weight; `setLunge` is untouched. Both teams. The unread weather effects table and its switch are removed. Goldens `arcade-weather` and `arcade-roster24-b2` change; every other golden changes only in the simVersion header; the three Arcade baselines are re-recorded. Details: docs/BALANCE.md "Weather side effects (SIM_VERSION 123)".
 
+SIM_VERSION 125 (Arcade only; Classic bit-identical): a Run Away starts invulnerable (`RUN_INVULN_TICKS` 6 in `src/core/data/arcade.ts`; `startRun` sets `invulnUntil` to max(current, now + 6); Run Towards unchanged). Arcade goldens/baselines with a Run press are re-recorded; Classic goldens change only in the simVersion header.
+
+SIM_VERSION 126 (Arcade only; Classic bit-identical): hero push-apart (`pushApart` in `src/core/sim/systems/arcade/push-apart.ts`, called at the end of `movementSystem`; `PUSH_APART_PX` 2 in `src/core/data/arcade.ts`; FUN-DESIGN 2.3b). Overlapping fighters slide apart by integer px (equal centres: team 0 low, team 1 high); no RNG, no event. Arcade goldens/baselines are re-recorded; Classic goldens change only in the simVersion header.
+
+SIM_VERSION 127 (Arcade only; Classic bit-identical): 1v1 life retune after the v126 push-apart. 12 `hpPm` rows in `ARCADE_RACE_NUMBERS` changed with exact `ARCADE_2V2_LIFE_PM` offsets (pinned 3v3 and 2v2 team life bit-identical, `arcade-numbers-team-life.test.ts`); damage and supers untouched. The Arcade 1v1 and run goldens and the Arcade 1v1/full-roster baselines are re-recorded; the team goldens change only their version header; Classic hashes unchanged.
+
 ## Changing the contract or data
 
 Any change to this contract, to a system or its order in `src/core/sim/step.ts`, to a state layout, or to any sim data value
@@ -279,3 +286,15 @@ A changed golden without a bump, or a bump without a golden diff, is a blocker.
 2. `pnpm lint` (the bans) and `pnpm test` (replay, snapshot and property tests such as `src/core/sim/sim-property-*.test.ts`).
 3. Millisecond values divide into ticks; randomness from named streams only; new state is in `SimState`.
 4. `SIM_VERSION` and goldens move together.
+
+SIM_VERSION 152 (Arcade only; Classic bit-identical): Wyrm Coil's melee box is built by `centreBox` (ability flag `fromCentre`: it starts at the caster's centre line, so a foe overlapping the body is hit) and a grab throws along the cast aim (`s.dir` of the melee) rather than `knockbackDir`. Integer/half-integer box arithmetic only; no new state, no RNG. Arcade goldens with a Wyrm Coil and the Arcade baselines were re-recorded because Arcade behaviour changed on purpose.
+
+SIM_VERSION 128 (Arcade only; Classic bit-identical): a Fire Bomb or Spike hit takes `min(damagePm, TRAP_PM_CAP)` of the owner race's
+damagePm (`Math.max((base * Math.min(pm, 1540)) / 1000, TRAP_HIT_FLOOR)` in `hit.ts`: an integer from a table, one IEEE multiply and divide by
+1000). Only Umbrel (2032) is above the cap among fire and earth heroes. No new state, no RNG. Arcade goldens that fire an Umbrel trap and the
+Arcade baselines were re-recorded because Arcade behaviour changed on purpose.
+
+SIM_VERSION 132 (Arcade only; Classic bit-identical): 10 integer rows of `ARCADE_2V2_LIFE_PM` re-fit (data only; no new state, no RNG, no
+float change: `arcadeLifePm` is unchanged). 1v1 `hpPm` and damage are untouched; 3v3 life reads the same table, so it moves for those 10
+heroes. Arcade goldens with a 2v2 or 3v3 roster of a moved hero and the Arcade 2v2 baseline were re-recorded because Arcade behaviour
+changed on purpose.

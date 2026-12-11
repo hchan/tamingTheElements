@@ -31,9 +31,20 @@ describe('simEventBridge', () => {
     expect(details).toEqual([{ kind: 'hit', ability: 4, strength: 0, amount: 9, attacker: -1, target: -1 }]);
   });
 
-  it('does nothing without a host dispatcher', () => {
+  it('builds no CustomEvent without a host dispatcher', () => {
+    let constructed = 0;
     vi.stubGlobal('dispatchEvent', undefined);
-    expect(() => { simEventBridge(ev(SimEventKind.superStarted)); }).not.toThrow();
+    vi.stubGlobal('CustomEvent', class { readonly built = ++constructed; });
+    simEventBridge(ev(SimEventKind.superStarted));
+    expect(constructed).toBe(0);
+  });
+
+  it('does not dispatch without a host CustomEvent', () => {
+    const dispatch = vi.fn(() => true);
+    vi.stubGlobal('dispatchEvent', dispatch);
+    vi.stubGlobal('CustomEvent', undefined);
+    simEventBridge(ev(SimEventKind.superStarted));
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });
 
@@ -42,7 +53,8 @@ describe('lessonBridge', () => {
     const { details } = hostSpy();
     lessonBridge(ev(SimEventKind.weatherChanged, { stage: 2 }));
     lessonBridge(ev(SimEventKind.projectileBlocked));
-    expect(details).toEqual([{ kind: 'weather', stage: 2 }, { kind: 'blocked', stage: 0 }]);
+    lessonBridge(ev(SimEventKind.blastBlocked));
+    expect(details).toEqual([{ kind: 'weather', stage: 2 }, { kind: 'blocked', stage: 0 }, { kind: 'blocked', stage: 0 }]);
   });
 
   it('ignores other kinds and non-player-1 teams', () => {

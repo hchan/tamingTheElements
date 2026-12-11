@@ -90,3 +90,11 @@
   letter-spacing: 0.12em;
   text-align: left;
 }
+
+/* Online lobby backdrop (applyBackdrop sets --splash-bg and data-splash): art under a dark scrim; absent art = no rule. */
+.onlineLobby[data-splash="online"] {
+  background:
+    linear-gradient(rgb(8 8 14 / 0.62), rgb(8 8 14 / 0.82)),
+    var(--splash-bg) center / cover no-repeat;
+  border-radius: 8px;
+}

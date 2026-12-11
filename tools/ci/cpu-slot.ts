@@ -3,16 +3,16 @@
  * locks (gate-locks.ts) under <git common dir>/tte-cpu-slots, waits while all are held or load1 is above the cap, then runs
  * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI, TTE_CPU_SLOT_SKIP=1 (unattended nightly/PC gates) and an ancestor-held slot are
  * pass-through. TTE_CPU_SLOT_QUEUE=1 (set by merge-queue.ts only) may also take one extra reserved lock `cpu-slot-q`, so builder gates
- * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and runs the fallback at once (TTE_CPU_LOAD_WAIT=1 restores the wait; gate:commit run from a builder worktree under .claude/worktrees waits by default, TTE_CPU_LOAD_WAIT=0 opts out; see loadWaitDefault). TTE_REQUIRE_FULL_GATE=1 (ignored when TTE_CPU_SLOT_QUEUE=1) turns a passing fallback into exit 77 (GATE_CPU_FALLBACK_NOT_FULL, mq-rc.ts). Wait timeout (builder-worktree gate:commit 25 min at high load; else 3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). TTE_CPU_SLOT_PRIORITY=high (process-epic gates) lets a waiter go ahead of normal waiters, which defer to it at most PRIORITY_MAX_DEFER_MS (10 min), so none starve. Long balance/sim runs (TTE_CPU_SLOT_LONG=1 or a balance or sim:match command) take at most slots-1 slots, so a short gate:fast always finds one free (isLongJob). TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
+ * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and exits 75 at once (TTE_CPU_LOAD_WAIT=1 restores the wait; gate:commit run from a builder worktree under .claude/worktrees waits by default, TTE_CPU_LOAD_WAIT=0 opts out; see loadWaitDefault). Wait timeout (builder-worktree gate:commit 25 min at high load; else 3 min at high load, else 30 min) exits 75 with `cpu-slot: wait timed out after N s, command NOT run` and runs nothing else (no fallback; tools/ci/cpu-fallback.ts stays a manual tool). While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). TTE_CPU_SLOT_PRIORITY=high (process-epic gates) lets a waiter go ahead of normal waiters, which defer to it at most PRIORITY_MAX_DEFER_MS (10 min), so none starve. Long balance/sim runs (TTE_CPU_SLOT_LONG=1 or a balance or sim:match command) take at most slots-1 slots, so a short gate:fast always finds one free (isLongJob). TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { SLOT_ENV } from './cpu-slot-release';
-import { currentPlatform } from './platform';
+import { sleep } from '../sleep';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { parseCommand, pidAlive } from './browser-slot';
-import { GATE_CPU_FALLBACK_NOT_FULL } from './mq-rc';
+import { positiveMs } from './browser-slot-args';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from './gate-locks';
 
 export const EXIT_CPU_SLOT_TIMEOUT = 75;
@@ -50,12 +50,20 @@ export function loadWaitMs(cmd: readonly string[], cwd: string, env: Env): numbe
   return loadWaitDefault(cmd, cwd, env) && isBuilderGate(cmd, cwd) ? CPU_BUILDER_LOAD_WAIT_MS : CPU_LOAD_WAIT_MS;
 }
 
-/** Slot count from TTE_CPU_SLOTS: unset -> 2, 0 -> 0 (passthrough), garbage -> 2. */
-export function slotCount(env: Env): number {
+/** Mac load1 below this allows one extra slot when TTE_CPU_SLOTS is not set. */
+export const CPU_ADAPTIVE_LOAD1 = 20;
+
+/** Slot count from TTE_CPU_SLOTS: unset -> 2 (3 when load1 < 20), 0 -> 0 (passthrough), garbage -> 2. An explicit env value always wins. */
+export function slotCount(env: Env, load1?: number): number {
   const raw = env['TTE_CPU_SLOTS'];
-  if (raw === undefined || raw === '') return 2;
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 0 ? n : 2;
+  if (raw === undefined || raw === '') return typeof load1 === 'number' && Number.isFinite(load1) && load1 >= 0 && load1 < CPU_ADAPTIVE_LOAD1 ? 3 : 2;
+  return /^\d+$/.test(raw) ? Number(raw) : 2;
+}
+
+/** Load cap from TTE_CPU_LOAD_CAP: plain decimal only, else 1.5 * cores. An explicit '0' disables the guard. */
+export function loadCapOf(env: Env, cores: number): number {
+  const raw = env['TTE_CPU_LOAD_CAP'];
+  return raw !== undefined && /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : 1.5 * cores;
 }
 
 /** Pure load guard: wait while load1 is above the cap (cap <= 0 disables the guard). */
@@ -69,25 +77,10 @@ export function decideWait(load1: number, cap: number, waitedMs: number, loadWai
   return waitedMs >= limit ? 'run-manual-fallback' : 'wait';
 }
 
-/** Printed on exit 75 so a builder does not stall or skip checks silently: run the gate:fast pieces by hand and say so in the report. */
-/** Printed when the automatic fallback passed in place of the full gate. */
-export const FALLBACK_PASS_LINE = 'NOT a full gate:commit: cpu-fallback pass only (manual fallback, targeted checks)';
-
-/** Exit when `--pc-only` was requested but the cpu-slot wait timed out (the PC never ran the checks); same code as the router's PC-down 94. */
-export const EXIT_PC_ONLY_NOT_RUN = 94;
-
-/** Pure: the RED line when a `--pc-only` command would otherwise be replaced by the Mac cpu-fallback; null when the fallback is fine. */
-export function pcOnlyFallbackRed(cmd: readonly string[]): string | null {
-  return cmd.includes('--pc-only') ? 'RED check: pc-only requested but ran cpu-fallback: waited too long for a CPU slot, the PC never ran the checks (exit 94, not a pass)' : null;
+/** The single line printed on a wait timeout (exit 75): the command did not run and no fallback ran. */
+export function timeoutLine(timeoutMs: number): string {
+  return `cpu-slot: wait timed out after ${String(Math.round(timeoutMs / 1000))} s, command NOT run`;
 }
-
-export const MANUAL_FALLBACK = [
-  'cpu-slot: manual fallback (state it in your report): run by hand, one after another,',
-  '  corepack pnpm exec eslint <changed files>',
-  '  corepack pnpm typecheck',
-  '  corepack pnpm depcruise',
-  '  corepack pnpm exec vitest related --run <changed files>',
-].join('\n');
 
 export function isPassthrough(env: Env): boolean {
   return slotCount(env) === 0 || Boolean(env['CI']) || env['TTE_CPU_SLOT_SKIP'] === '1' || env['TTE_CPU_SLOT_HELD'] === '1';
@@ -153,14 +146,20 @@ export function formatHolders(h: readonly { name: string; pid: number; startedAt
 /** Printed on SIGTERM/SIGHUP (exit 143/129 style) while still queued: the gate did not fail and did not run. */
 export const STILL_QUEUED_LINE = 'cpu-slot: terminated while still queued for a CPU slot; this is NOT a gate failure and the gate did not run (do not read 143/144 as a hang; rerun and keep waiting)';
 
-function currentHolders(w: SlotWait): string {
+/** Pure: `oldest holder: slot-1 pid 123 up 95m (cmd)` for the longest-running holder, '' when none. */
+export function oldestHolderLine(h: readonly { name: string; pid: number; startedAt: number; cmd: string }[], nowMs: number): string {
+  const o = [...h].sort((a, b) => a.startedAt - b.startedAt)[0];
+  return o ? `cpu-slot: oldest holder: ${o.name} pid ${String(o.pid)} up ${String(Math.round(Math.max(0, nowMs - o.startedAt) / 60_000))}m (${o.cmd.slice(0, 80)})` : '';
+}
+
+function holderList(w: SlotWait): { name: string; pid: number; startedAt: number; cmd: string }[] {
   const names = [...Array.from({ length: w.slots }, (_, i) => `cpu-slot-${String(i + 1)}`), RESERVED_SLOT];
   const hs: { name: string; pid: number; startedAt: number; cmd: string }[] = [];
   for (const name of names) {
     const o = lockHolder({ root: w.root }, name);
     if (o && alive(o.pid)) hs.push({ name, pid: o.pid, startedAt: o.startedAt, cmd: o.cmd });
   }
-  return formatHolders(hs, w.now());
+  return hs;
 }
 
 /** True for long balance/sim runs (TTE_CPU_SLOT_LONG=1 or a balance:* / sim:match command): they leave one slot for short gates. */
@@ -199,7 +198,9 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
         if (w.now() - lastLog >= (w.logEveryMs ?? WAIT_LOG_MS)) {
           lastLog = w.now();
           const q = queuePosition(w.root, process.pid);
-          w.log(waitMessage(q.pos, q.total, w.now() - start, w.load(), w.cap, currentHolders(w)));
+          const hs = holderList(w);
+          const oldest = oldestHolderLine(hs, w.now());
+          w.log(waitMessage(q.pos, q.total, w.now() - start, w.load(), w.cap, formatHolders(hs, w.now())) + (oldest ? '\n' + oldest : ''));
         }
       }
       await w.sleep(w.pollMs);
@@ -256,19 +257,25 @@ function reclaimLogger(root: string, line: string): void {
   try { appendFileSync(join(root, LEASE_LOG), `${new Date().toISOString()} ${line}\n`); } catch { /* log only */ }
 }
 
+/** Poll, slot-timeout and load-timeout ms from env; NaN, empty, zero or negative values fall back to the defaults. */
+export function slotWaitMs(env: Env, cmd: readonly string[], cwd: string): { pollMs: number; timeoutMs: number; loadTimeoutMs: number } {
+  return {
+    pollMs: positiveMs(env['TTE_CPU_SLOT_POLL_MS'], CPU_POLL_MS),
+    timeoutMs: positiveMs(env['TTE_CPU_SLOT_TIMEOUT_MS'], CPU_WAIT_TIMEOUT_MS),
+    loadTimeoutMs: positiveMs(env['TTE_CPU_LOAD_TIMEOUT_MS'], loadWaitMs(cmd, cwd, env)),
+  };
+}
+
 async function withSlot(cmd: readonly string[], env: Env, root: string): Promise<number> {
   let queued = true;
   const onTerm = (sig: NodeJS.Signals): void => { if (queued) { process.stderr.write(STILL_QUEUED_LINE + '\n'); process.exit(sig === 'SIGHUP' ? 129 : 143); } };
   for (const s of ['SIGTERM', 'SIGHUP'] as const) process.once(s, onTerm);
-  const capEnv = Number(env['TTE_CPU_LOAD_CAP']);
-  const cap = Number.isFinite(capEnv) && env['TTE_CPU_LOAD_CAP'] ? capEnv : 1.5 * cpus().length;
+  const cap = loadCapOf(env, cpus().length);
   const name = await acquireSlot({
-    root, slots: slotCount(env), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', long: isLongJob(cmd, env), priority: env['TTE_CPU_SLOT_PRIORITY'] === 'high' ? 'high' : undefined, load: () => loadavg()[0] ?? 0, now: Date.now,
-    pollMs: Number(env['TTE_CPU_SLOT_POLL_MS'] ?? CPU_POLL_MS),
-    timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
+    root, slots: slotCount(env, loadavg()[0]), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', long: isLongJob(cmd, env), priority: env['TTE_CPU_SLOT_PRIORITY'] === 'high' ? 'high' : undefined, load: () => loadavg()[0] ?? 0, now: Date.now,
+    ...slotWaitMs(env, cmd, process.cwd()),
     skipLoadWait: !loadWaitDefault(cmd, process.cwd(), env),
-    loadTimeoutMs: Number(env['TTE_CPU_LOAD_TIMEOUT_MS'] ?? loadWaitMs(cmd, process.cwd(), env)),
-    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    sleep,
     log: (m) => process.stderr.write(m + '\n'),
     reclaimLog: (m) => reclaimLogger(root, m),
     cancel: env['TTE_CPU_SLOT_NO_CANCEL'] === '1' ? undefined : (await import('./cpu-slot-cancel')).makeCancelProbe(process.cwd(), env['TTE_CPU_SLOT_QUEUE'] === '1'),
@@ -278,18 +285,9 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
   for (const s of ['SIGTERM', 'SIGHUP'] as const) process.removeListener(s, onTerm);
   if (name === CANCELLED) return EXIT_CPU_SLOT_CANCELLED;
   if (!name) {
-    process.stderr.write('cpu-slot: waited long enough for a CPU slot; running the manual fallback now (state it in your report)\n' + MANUAL_FALLBACK + '\n');
-    const fb = env['TTE_CPU_FALLBACK_CMD'];
-    if (fb === '') return EXIT_CPU_SLOT_TIMEOUT; // tests only: no fallback
-    const red = pcOnlyFallbackRed(cmd);
-    if (red) { process.stdout.write(red + '\n'); return EXIT_PC_ONLY_NOT_RUN; }
-    const code = await run(fb ? fb.split(' ') : ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/cpu-fallback.ts'], { ...env, TTE_CPU_SLOT_HELD: '1', TTE_CPU_FALLBACK_AUTO: '1' });
-    if (!fb && currentPlatform() === 'darwin') (await import('./pc-run-ledger')).recordMacRun(process.cwd(), { kind: 'gate-fast', verdict: 'not-run', code, stage: 'cpu-fallback' });
-    // Exit 0 only when the fallback passed, and always say it was the fallback, never the full gate.
-    if (code === 0) process.stdout.write(FALLBACK_PASS_LINE + '\n');
-    // TTE_REQUIRE_FULL_GATE=1 (builder briefs; never merge:queue): a fallback pass is never a pass, so it gets its own nonzero code.
-    if (code === 0 && env['TTE_REQUIRE_FULL_GATE'] === '1' && env['TTE_CPU_SLOT_QUEUE'] !== '1') return GATE_CPU_FALLBACK_NOT_FULL;
-    return code;
+    // Timeout: the wrapped command did NOT run and nothing else runs in its place (no fallback checks); never read this as a pass.
+    process.stderr.write(timeoutLine(slotWaitMs(env, cmd, process.cwd()).timeoutMs) + '\n');
+    return EXIT_CPU_SLOT_TIMEOUT;
   }
   const rel = (): void => { releaseLock({ root }, name); };
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(s, () => { rel(); process.exit(128); });

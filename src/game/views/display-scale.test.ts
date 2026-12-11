@@ -14,4 +14,7 @@ describe('display scale', () => {
     for (const n of ['fiara', 'abyssor', 'treenoc']) expect(displayScaleOf(n)).toBe(1);
     expect(Object.keys(DISPLAY_SCALE)).toEqual(['zephra', 'wispera']);
   });
+  it('returns 1 for prototype keys and the empty name', () => {
+    for (const n of ['constructor', 'toString', '']) expect(displayScaleOf(n)).toBe(1);
+  });
 });

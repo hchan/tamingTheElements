@@ -5,6 +5,7 @@
  * `gate:commit` on main. Docs/TESTING.md "Fast gate".
  */
 import { registerBgjob } from './e2e-bgjob';
+import { changedFiles, parseBase as parseBaseShared } from './changed-files';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -16,9 +17,9 @@ import { execFileSync } from 'node:child_process';
 import { redBlock } from './gate-red';
 import { writeStamp } from './gate-git';
 import { buildGateSummary } from './gate-pure';
-import { writeGateResult } from './gate-result';
+import { redDetailFromReport, writeGateResult } from './gate-result';
 import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
-import { DOCS_ONLY_ENV, DOCS_ONLY_TESTS } from './gate-docs-only';
+import { DOCS_ONLY_ENV, DOCS_ONLY_TESTS, IDEAS_PIN_TESTS } from './gate-docs-only';
 import { GATE_FAST_LOG, gateFastLogText } from './gate-fast-log';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 
@@ -35,7 +36,7 @@ export function repoNeedsFull(changed: readonly string[]): boolean {
 }
 
 /** Pin tests of the ideas/ tree; run first (and by name) whenever a file under ideas/ changed, so a dangling link or a bad status line fails fast. */
-export const IDEAS_TESTS = ['tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts'] as const;
+export const IDEAS_TESTS = IDEAS_PIN_TESTS;
 export function ideasChanged(changed: readonly string[]): boolean {
   return changed.some((p) => p.startsWith('ideas/'));
 }
@@ -60,10 +61,7 @@ export function fastEnv(env: NodeJS.ProcessEnv = process.env, cores: number = cp
   return env['VITEST_MAX_WORKERS'] ? env : { ...env, VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(cores / 4))) };
 }
 
-export function parseBase(argv: readonly string[]): string {
-  const i = argv.indexOf('--base');
-  return i >= 0 ? (argv[i + 1] ?? 'HEAD~1') : 'HEAD~1';
-}
+export const parseBase = (argv: readonly string[]): string => parseBaseShared(argv, 'HEAD~1');
 
 export interface FastStep {
   name: string;
@@ -146,7 +144,7 @@ async function main(): Promise<number> {
     const rc = await runOnPc(realPcDeps(repoRoot()));
     if (rc !== undefined) return rc;
   }
-  const changed = execFileSync('git', ['diff', '--no-renames', '--name-only', base], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  const changed = changedFiles(base);
   const plan: FastPlan = process.env[DOCS_ONLY_ENV] === '1'
     ? { parallel: [], chain: [{ name: 'test:docs', args: ['exec', 'vitest', 'run', '--project', 'repo', ...DOCS_ONLY_TESTS] }] }
     : planSteps(changed, base);
@@ -200,7 +198,7 @@ if (process.argv[1]?.endsWith('gate-fast.ts')) {
       mkdirSync(resolve(process.cwd(), '.scratch'), { recursive: true });
       writeFileSync(resolve(process.cwd(), GATE_FAST_LOG), gateFastLogText(captured, c));
     } catch { /* evidence only */ }
-    if (!skipped) writeGateResult(process.cwd(), 'fast', c, startedMs);
+    if (!skipped) writeGateResult(process.cwd(), 'fast', c, startedMs, c !== 0 ? redDetailFromReport(captured) : undefined);
     process.exit(c);
   });
 }

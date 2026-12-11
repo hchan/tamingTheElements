@@ -21,25 +21,27 @@ describe('cooldownSweep', () => {
   });
 });
 
+const BOX = { x: 0, y: 0, size: 40 };
+
 describe('cooldownLook', () => {
   it('has no fill and no flash for a ready box with no flash pending', () => {
-    expect(cooldownLook(1, false, 0, 0, 40, -1, false)).toEqual({ fill: undefined, fillAlpha: COOLDOWN_ALPHA, flashAlpha: 0, pulse: 0 });
+    expect(cooldownLook(1, false, BOX, -1, false)).toEqual({ fill: undefined, fillAlpha: COOLDOWN_ALPHA, flashAlpha: 0, pulse: 0 });
   });
   it('sweeps while cooling and shades whole when disabled or reduced', () => {
-    expect(cooldownLook(0.5, false, 0, 0, 40, -1, false).fill).toEqual(cooldownSweep(0.5, 0, 0, 40));
+    expect(cooldownLook(0.5, false, BOX, -1, false).fill).toEqual(cooldownSweep(0.5, 0, 0, 40));
     const whole = [0, 0, 40, 0, 40, 40, 0, 40];
-    expect(cooldownLook(1, true, 0, 0, 40, -1, false).fill).toEqual(whole);
-    expect(cooldownLook(0.5, false, 0, 0, 40, -1, true).fill).toEqual(whole);
+    expect(cooldownLook(1, true, BOX, -1, false).fill).toEqual(whole);
+    expect(cooldownLook(0.5, false, BOX, -1, true).fill).toEqual(whole);
   });
   it('flash starts at full alpha, eases out and ends at READY_FLASH_MS', () => {
-    expect(cooldownLook(1, false, 0, 0, 40, 0, false)).toMatchObject({ flashAlpha: READY_FLASH_ALPHA, pulse: 1 });
-    const mid = cooldownLook(1, false, 0, 0, 40, READY_FLASH_MS / 2, false);
+    expect(cooldownLook(1, false, BOX, 0, false)).toMatchObject({ flashAlpha: READY_FLASH_ALPHA, pulse: 1 });
+    const mid = cooldownLook(1, false, BOX, READY_FLASH_MS / 2, false);
     expect(mid.pulse).toBeCloseTo(0.125);
     expect(mid.flashAlpha).toBeCloseTo(READY_FLASH_ALPHA * 0.125);
-    expect(cooldownLook(1, false, 0, 0, 40, READY_FLASH_MS, false).pulse).toBe(0);
+    expect(cooldownLook(1, false, BOX, READY_FLASH_MS, false).pulse).toBe(0);
   });
   it('no flash under reduced motion or when disabled', () => {
-    expect(cooldownLook(1, false, 0, 0, 40, 0, true).flashAlpha).toBe(0);
-    expect(cooldownLook(1, true, 0, 0, 40, 0, false).flashAlpha).toBe(0);
+    expect(cooldownLook(1, false, BOX, 0, true).flashAlpha).toBe(0);
+    expect(cooldownLook(1, true, BOX, 0, false).flashAlpha).toBe(0);
   });
 });

@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SIM_FLAGS } from '@core/index';
 import { SAVE_KEY, createMemoryStorage, type SaveStore } from '../storage/save-store';
-import { DEFAULT_TESTER_OPTIONS, FULL_CHEAT_OPTIONS, TESTER_STORAGE_KEY, TesterSession, createTesterStore, parsePersisted } from './session';
+import { DEFAULT_TESTER_OPTIONS, FULL_CHEAT_OPTIONS, TESTER_STORAGE_KEY, TesterSession, activeSaveStorage, createTesterStore, parsePersisted, tester } from './session';
 
 const emptySave = { schemaVersion: 2 as const, savedAt: 1, chapter: 1, garrisonSortOrder: 1, difficulty: 1, displaySettings: 1, garrison: [], ladder: { season: "", rating: 1500, wins: 0, losses: 0 }, tourClears: 0 };
 
@@ -93,7 +93,7 @@ describe('TesterSession', () => {
     });
     session.enable();
     const off = session.attachArena({ cheat: () => undefined, bench: () => [] });
-    expect(session.arena).toBeDefined();
+    expect(session.arena?.bench()).toEqual([]);
     off();
     expect(session.arena).toBeUndefined();
     expect(n).toBeGreaterThanOrEqual(3);
@@ -125,5 +125,31 @@ describe('Full cheat preset', () => {
     session.setOption('keepProgress', true);
     session.applyFullCheat();
     expect(session.options.keepProgress).toBe(false);
+  });
+});
+
+describe('activeSaveStorage with blocked localStorage', () => {
+  const blockLocalStorage = (): void => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get: () => {
+        throw new Error('SecurityError');
+      },
+    });
+  };
+  afterEach(() => {
+    tester.disable();
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  });
+
+  it('returns an empty reader instead of throwing', () => {
+    blockLocalStorage();
+    expect(activeSaveStorage().getItem(SAVE_KEY)).toBeNull();
+  });
+
+  it('still returns the throwaway slot while tester mode is on', () => {
+    blockLocalStorage();
+    tester.enable();
+    expect(activeSaveStorage()).toBe(tester.slotStorage());
   });
 });

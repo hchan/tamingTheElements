@@ -10,7 +10,10 @@ import { ArcadeE, EntityFlag, STATUS_SLOTS, STATUS_STRIDE, cooldownIdx } from '.
 import { step } from '../../step';
 import { ABILITY_DEFS } from '../projectile';
 import { HIT_STUN } from './hit';
-import { applyStun, canAct, isInvulnerable, isStunned } from './stun';
+import { SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, SHORT_SUPER_STUN_ENABLED, SHORT_SUPER_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SHORT_SNAG_ROOT_ENABLED, SHORT_SNAG_ROOT_PM, SNAG_ROOT_TICKS, SNAG_ROOT_BREAKS_ON_HIT_ENABLED } from '../../../data/arcade-traps';
+import { SIZE_ONE } from '../../../data/size';
+import { breakRootOnHit, snagRootTicks } from './snag';
+import { applyStun, canAct, hitStunTicks, superStunTicks, isInvulnerable, isStunned, recoveryInvulnTicks, rootStunSeed } from './stun';
 import { E, GAME_TICK, duel, firstHit, slug, stunOf } from './stun-testkit';
 
 describe('stun and knockback tables (FUN-DESIGN 2.3)', () => {
@@ -186,5 +189,92 @@ describe('hit-stun', () => {
     expect((s.flags[1] ?? 0) & EntityFlag.frozen).toBe(0);
     for (let t = 0; t < 10; t++) step(world, [0, 0]);
     expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBe(game + 60); // one root per cast, not renewed by the hit box
+  });
+});
+
+describe('Snag root counts into the stun budget (parked lever, off)', () => {
+  it('is off in the shipped data (NO-GO: streak target missed)', () => {
+    expect(SNAG_ROOT_COUNTS_IN_STUN_BUDGET).toBe(false);
+  });
+
+  it('when enabled the root ticks left seed the budget, capped, never the fresh full root', () => {
+    expect(rootStunSeed(20, 60, true)).toBe(20);
+    expect(rootStunSeed(60, 60, true)).toBe(0);
+    expect(rootStunSeed(0, 60, true)).toBe(0);
+    expect(rootStunSeed(70, 90, true)).toBe(COMBO_STUN_CAP_TICKS);
+    expect(rootStunSeed(20, 60, false)).toBe(0);
+  });
+});
+
+describe('Long post-cap invulnerability (parked lever 5, off)', () => {
+  it('is off in the shipped data and off returns RECOVERY_INVULN_TICKS', () => {
+    expect(LONG_RECOVERY_INVULN_ENABLED).toBe(false);
+    expect(recoveryInvulnTicks()).toBe(RECOVERY_INVULN_TICKS);
+    expect(recoveryInvulnTicks(false)).toBe(RECOVERY_INVULN_TICKS);
+  });
+  it('when enabled the longer value applies', () => {
+    expect(recoveryInvulnTicks(true)).toBe(LONG_RECOVERY_INVULN_TICKS);
+    expect(LONG_RECOVERY_INVULN_TICKS).toBeGreaterThan(RECOVERY_INVULN_TICKS);
+  });
+});
+
+describe('Shorter per-hit stun (parked lever 3, off)', () => {
+  it('is off in the shipped data and off leaves the juggle formula unchanged', () => {
+    expect(SHORT_HIT_STUN_ENABLED).toBe(false);
+    expect(hitStunTicks(20, 0)).toBe(20);
+    expect(hitStunTicks(20, 2)).toBe(12);
+    expect(hitStunTicks(20, 9)).toBe(MIN_HIT_STUN_TICKS);
+    expect(hitStunTicks(20, 2, false)).toBe(12);
+  });
+  it('when enabled the stun is scaled and floored at MIN_HIT_STUN_TICKS', () => {
+    expect(hitStunTicks(20, 0, true)).toBe(Math.floor((20 * SHORT_HIT_STUN_PM) / 1000));
+    expect(hitStunTicks(20, 9, true)).toBe(MIN_HIT_STUN_TICKS);
+    expect(SHORT_HIT_STUN_PM).toBeLessThan(1000);
+  });
+});
+
+describe('Shorter Snag root (parked lever 4, off)', () => {
+  it('is off in the shipped data and off keeps the full root', () => {
+    expect(SHORT_SNAG_ROOT_ENABLED).toBe(false);
+    expect(snagRootTicks(SIZE_ONE)).toBe(SNAG_ROOT_TICKS);
+    expect(snagRootTicks(SIZE_ONE, false)).toBe(SNAG_ROOT_TICKS);
+  });
+  it('when enabled the root is scaled down', () => {
+    expect(snagRootTicks(SIZE_ONE, true)).toBe(Math.floor((SNAG_ROOT_TICKS * SHORT_SNAG_ROOT_PM) / 1000));
+    expect(SHORT_SNAG_ROOT_PM).toBeLessThan(1000);
+  });
+});
+
+describe('Snag root breaks on first hit (parked lever 6, off)', () => {
+  const rooted = () => {
+    const s = duel('fiara', 'treenoc').state;
+    s.arcade[E(1, ArcadeE.rootUntil)] = now(s) + 1000;
+    return s;
+  };
+  const sink = new EventSink(0);
+  it('is off in the shipped data and off leaves the root', () => {
+    expect(SNAG_ROOT_BREAKS_ON_HIT_ENABLED).toBe(false);
+    const s = rooted();
+    breakRootOnHit(s, sink, 0, 1);
+    expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBe(now(s) + 1000);
+  });
+  it('when enabled the root ends', () => {
+    const s = rooted();
+    breakRootOnHit(s, sink, 0, 1, true);
+    expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBe(0);
+  });
+});
+
+describe('Shorter super stun (parked lever 7, off)', () => {
+  it('is off in the shipped data and off keeps the super stun', () => {
+    expect(SHORT_SUPER_STUN_ENABLED).toBe(false);
+    expect(superStunTicks(40, true)).toBe(40);
+    expect(superStunTicks(40, true, false)).toBe(40);
+  });
+  it('when enabled only a super is scaled, floored at MIN_HIT_STUN_TICKS', () => {
+    expect(superStunTicks(40, true, true)).toBe(Math.floor((40 * SHORT_SUPER_STUN_PM) / 1000));
+    expect(superStunTicks(1, true, true)).toBe(MIN_HIT_STUN_TICKS);
+    expect(superStunTicks(40, false, true)).toBe(40);
+    expect(SHORT_SUPER_STUN_PM).toBeLessThan(1000);
   });
 });

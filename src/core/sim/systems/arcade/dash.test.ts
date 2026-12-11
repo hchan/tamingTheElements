@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   BUFFER_TICKS, DASH_CANCEL_TICKS, DASH_COOLDOWN_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS,
-  DASH_CURVE_PM, DASH_SPEED_MULT, DASH_TICKS, DOUBLE_TAP_TICKS, METER_PERFECT_DODGE,
+  DASH_CURVE_PM, ROLL_COOLDOWN_TICKS, DASH_SPEED_MULT, DASH_TICKS, DOUBLE_TAP_TICKS, METER_PERFECT_DODGE,
 } from '../../../data/arcade';
 import { CHARACTERS } from '../../../data/characters';
 import { characterId } from '../../../data/ids';
@@ -20,7 +20,7 @@ import {
 import { step } from '../../step';
 import type { SimWorld } from '../../world';
 import { skipIntro } from './round-testkit';
-import { canAct, dashTick, isInvulnerable } from './stun';
+import { canAct, dashTick, isInvulnerable, isRoll } from './stun';
 
 const D = Cmd.dash;
 const R = Cmd.right;
@@ -339,7 +339,7 @@ describe('dash properties', () => {
         const hashes: number[] = [];
         for (const [p, q] of inputs) {
           const g = now(s);
-          const pre = [0, 1].map((id) => [dashTick(s, id), s.arcade[E(id, ArcadeE.dashReadyAt)] ?? 0] as const);
+          const pre = [0, 1].map((id) => [isRoll(s, id) ? 0 : dashTick(s, id), s.arcade[E(id, ArcadeE.dashReadyAt)] ?? 0] as const); // a roll has no i-frames
           const evs = step(world, [p, q]);
           hashes.push(hash(s));
           for (const e of evs) {
@@ -350,7 +350,7 @@ describe('dash properties', () => {
             } else if (e.kind === SimEventKind.dashed) {
               dashes++;
               expect(g).toBeGreaterThanOrEqual(ready);
-              expect(s.arcade[E(e.sourceId, ArcadeE.dashReadyAt)]).toBe(g + DASH_COOLDOWN_TICKS);
+              expect(s.arcade[E(e.sourceId, ArcadeE.dashReadyAt)]).toBe(g + (isRoll(s, e.sourceId) ? ROLL_COOLDOWN_TICKS : DASH_COOLDOWN_TICKS));
               dodged.set(e.sourceId, false);
             } else if (e.kind === SimEventKind.perfectDodge) {
               dodges++;

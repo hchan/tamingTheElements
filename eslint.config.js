@@ -152,7 +152,6 @@ export default tseslint.config(
       '.scratch/**',
       '**/dist/**',
       'dist-pages/**',
-      'dist-itch/**',
       'coverage/**',
       'node_modules/**',
       '.oracle/**',

@@ -9,15 +9,15 @@ import { WALL_Y } from './terrain-stage-layout';
  * against instead of a darker one. Reduced motion: the shafts hold still at a fixed strength. High contrast: nothing is drawn.
  * Two generated textures (made once per game), a fixed pool of images, nothing allocated per frame.
  */
-export const EARTH_LIGHT_DEPTH = -0.6;
+const EARTH_LIGHT_DEPTH = -0.6;
 /** Warm gold of the wash and shafts. */
-export const EARTH_GOLD = 0xffd98a;
+const EARTH_GOLD = 0xffd98a;
 /** Shaft count across the arena and the peak alpha of each (kept low: a glow, never a fog). */
 export const SHAFTS = 7;
 export const SHAFT_ALPHA = 0.42;
-export const WASH_ALPHA = 0.13;
+const WASH_ALPHA = 0.13;
 /** Slant of a shaft (radians from vertical). */
-export const SHAFT_TILT = 0.42;
+const SHAFT_TILT = 0.42;
 const SHAFT_W = 190;
 const SHAFT_H = 560;
 const WASH_KEY = 'earth-light:wash';

@@ -3,10 +3,10 @@
  * file, or on a branch whose name contains the slug, e.g. wt-<slug>). Dry-run by default; --apply git mv's them back to
  * ideas/brainstorm with a note.
  */
-import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { moveBlocker } from '../ci/ideas-stale';
+import { moveBlocker, moveToBrainstorm } from '../ci/ideas-stale';
 
 export const STALE_HOURS = 6;
 
@@ -29,9 +29,14 @@ function lastCommit(file: string): number | null {
   return s ? Number(s) : null;
 }
 
+/** A branch is activity for a slug only if it equals the slug or ends with `-<slug>` (wt-idea-<slug>, wt-gap-<slug>). */
+export function branchMatchesSlug(branch: string, slug: string): boolean {
+  return branch === slug || branch.endsWith(`-${slug}`);
+}
+
 function branchActivity(slug: string): number | null {
   const out = git('for-each-ref', '--format=%(committerdate:unix) %(refname:short)', 'refs/heads');
-  return newestActivity(out.split('\n').filter((l) => l.split(' ')[1]?.includes(slug)).map((l) => Number(l.split(' ')[0])));
+  return newestActivity(out.split('\n').filter((l) => branchMatchesSlug(l.split(' ')[1] ?? '', slug)).map((l) => Number(l.split(' ')[0])));
 }
 
 if (process.argv[1]?.endsWith('idea-audit.ts')) {
@@ -51,14 +56,13 @@ if (process.argv[1]?.endsWith('idea-audit.ts')) {
     if (!isStale(last, now)) continue;
     const why = moveBlocker(slug, readFileSync(join(dir, f), 'utf8'), done, [], 'in-progress');
     if (why) { console.log(`${slug}: skipped, ${why}`); continue; }
-    stale++;
     const hrs = Math.floor((now - (last as number)) / 3600);
-    console.log(`${slug}: idle ${hrs} h${apply ? ' -> brainstorm' : ''}`);
     if (apply) {
-      const dst = `ideas/brainstorm/${f}`;
-      git('mv', rel, dst);
-      appendFileSync(join(root, dst), `\n- Returned to brainstorm by idea:audit: no activity for ${hrs} h (limit ${STALE_HOURS} h).\n`);
+      const note = `- Returned to brainstorm by idea:audit: no activity for ${hrs} h (limit ${STALE_HOURS} h).`;
+      if (moveToBrainstorm(root, slug, note) === 'skipped') { console.log(`${slug}: skipped, already in ideas/brainstorm`); continue; }
     }
+    stale++;
+    console.log(`${slug}: idle ${hrs} h${apply ? ' -> brainstorm' : ''}`);
   }
   console.log(`${stale} stale of ${files.length} in progress${apply ? '' : ' (dry run, pass --apply to move)'}`);
 }

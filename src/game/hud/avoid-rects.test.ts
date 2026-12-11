@@ -31,6 +31,12 @@ describe('avoid-rects', () => {
     expect(v).toBeGreaterThan(5);
     expect(v).toBeLessThan(7);
   });
+  it('easeToward stays finite for zero tau and non-finite dt', () => {
+    expect(easeToward(0, 10, 0, false, 0.5, 0)).toBe(10);
+    expect(easeToward(0, 10, 16, false, 0.5, 0)).toBe(10);
+    expect(easeToward(0, 10, NaN, false, 0.5, 35)).toBe(0);
+    expect(easeToward(0, 10, Infinity, false, 0.5, 35)).toBe(0);
+  });
   it('rect builders honour the origin', () => {
     const o = { x: 0, y: 0, w: 0, h: 0 };
     expect(originRect(o, 100, 50, 0.5, 1, 40, 20)).toEqual({ x: 80, y: 30, w: 40, h: 20 });

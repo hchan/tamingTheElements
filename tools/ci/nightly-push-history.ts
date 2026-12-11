@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { redsAreUnrelated } from './nightly-red-unrelated';
-import { validateStatus, type NightlyStatus } from './nightly-status';
+import { tierOf, validateStatus, type NightlyStatus } from './nightly-status';
 
 /** Structural subset of PushDeps: just what the git probes need. */
 export interface HistoryGit {
@@ -18,8 +18,9 @@ export interface HistoryGit {
 
 export type NightVerdict = 'green' | 'known-red' | 'new-red' | 'not-run';
 
-/** What the collected full run says: pass, red with every failure known-red, red with a new failure, or nothing learned. */
+/** What the collected full run says: pass, red with every failure known-red, red with a new failure, or nothing learned. A rest-tier run is not the full run, so it learns nothing (not-run). */
 export function nightVerdict(s: NightlyStatus | undefined): NightVerdict {
+  if (s && tierOf(s) === 'rest') return 'not-run';
   if (s?.state === 'pass') return 'green';
   if (s?.state === 'red') return s.unrecorded.length === 0 ? 'known-red' : 'new-red';
   return 'not-run';
@@ -114,6 +115,16 @@ export function tonightNotRun(lines: readonly string[], sha: string): boolean {
   return state === 'not-run' || state === 'pending';
 }
 
+/** A last green full run older than this is a stale target: it predates fixes on main and its gate:commit cannot be trusted (2026-12-10/11: c83d951, 99 h old, failed lint twice). */
+export const STALE_TARGET_MAX_AGE_MS = 48 * 3_600_000;
+
+export interface SecondChanceOpts {
+  /** Clock for the staleness check; without it no run is treated as stale. */
+  readonly now?: Date;
+  /** PC-gate `lastGreenSha`: a fresher target when the last green full run is stale. */
+  readonly pcGreen?: string | null;
+}
+
 export type SecondChanceKind = 'not-run' | 'unrelated' | 'last-green' | 'carried' | 'stale' | 'none';
 export interface SecondChancePick {
   readonly kind: SecondChanceKind;
@@ -125,6 +136,8 @@ export interface SecondChancePick {
   readonly rule?: string;
   /** For 'stale': the run is already contained in origin/main (true) or diverged from it (false). */
   readonly staleBehind?: boolean;
+  /** For 'stale': the green run is too old (STALE_TARGET_MAX_AGE_MS) and no fresher PC-green sha could replace it. */
+  readonly staleTarget?: boolean;
 }
 
 /**
@@ -132,8 +145,18 @@ export interface SecondChancePick {
  * the diff since the last green run, the last green run that origin/main can fast-forward to, tonight's carried-over reds, a stale
  * green run (needs a fresh run), or nothing. Runs git probes (a fetch, merge-base, diff) only through `git`.
  */
-export function secondChancePick(lines: readonly string[], tonightSha: string, git: HistoryGit): SecondChancePick {
-  if (tonightNotRun(lines, tonightSha)) return { kind: 'not-run', sha: tonightSha };
+export function secondChancePick(lines: readonly string[], tonightSha: string, git: HistoryGit, opts: SecondChanceOpts = {}): SecondChancePick {
+  if (tonightNotRun(lines, tonightSha)) {
+    // Tonight has no results, but an older green run has e2e evidence: when origin/main is its ancestor the push is a plain fast-forward.
+    // Only 'last-green' qualifies (unrelated/carried need tonight's results); anything else stays not-run.
+    const pick = pickFromRuns(lines, tonightSha, git, opts);
+    const moves = pick.kind === 'last-green' && git.run('git', ['merge-base', '--is-ancestor', pick.sha, 'origin/main'], git.repo, git.env).code !== 0;
+    return moves ? pick : { kind: 'not-run', sha: tonightSha };
+  }
+  return pickFromRuns(lines, tonightSha, git, opts);
+}
+
+function pickFromRuns(lines: readonly string[], tonightSha: string, git: HistoryGit, opts: SecondChanceOpts): SecondChancePick {
   const newest = lastCleanRun(lines, tonightSha);
   // Prefer the newest clean run that origin/main can fast-forward to: a green sha on a side branch (forked before origin/main) is skipped.
   let last = lastPushableRun(git, lines, tonightSha) ?? newest;
@@ -154,6 +177,16 @@ export function secondChancePick(lines: readonly string[], tonightSha: string, g
       stale = last;
       last = undefined;
     }
+  }
+  if (last && opts.now && opts.now.getTime() - Date.parse(last.finishedAt) > STALE_TARGET_MAX_AGE_MS) {
+    // Stale target: prefer a fresher PC-green sha that origin/main can fast-forward to and main contains; else refuse, never repeat the old sha.
+    const pc = opts.pcGreen;
+    const anc = (a: string, b: string): boolean => git.run('git', ['merge-base', '--is-ancestor', a, b], git.repo, git.env).code === 0;
+    if (pc && /^[0-9a-f]{40}$/.test(pc) && pc !== last.sha && anc('origin/main', pc) && anc(last.sha, pc) && anc(pc, 'main')) {
+      const fresher = { ...last, sha: pc, reason: `${last.reason}; stale target ${last.sha.slice(0, 7)} replaced by PC green ${pc.slice(0, 7)}` };
+      return { kind: 'last-green', sha: pc, run: fresher, rule: `push rule: stale target ${last.sha.slice(0, 7)} is older than ${String(STALE_TARGET_MAX_AGE_MS / 3_600_000)} h; using PC green ${pc.slice(0, 7)}\n` };
+    }
+    return { kind: 'stale', sha: last.sha, run: last, staleBehind: false, staleTarget: true, ...ruleOnly };
   }
   if (last) return { kind: 'last-green', sha: last.sha, run: last, ...ruleOnly };
   const carried = carriedOverRed(lines, tonightSha);

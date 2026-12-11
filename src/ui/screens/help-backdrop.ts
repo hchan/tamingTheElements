@@ -1,13 +1,15 @@
-import { applyBackdrop, loadSplashIndex } from '../../game/platform/splash-art';
+import { STAGE_ELEMENT_LIST, applyBackdrop, loadSplashIndex } from '../../game/platform/splash-art';
 
 /** sessionStorage key of the Help header rotation counter (idea split-splash-screens, S5). UI only: never touches the sim. */
 export const HELP_SPLASH_COUNTER_KEY = 'tte.helpSplash';
-const FALLBACK_ELEMENTS: readonly string[] = ['fire', 'water', 'earth', 'air'];
+/** Stored counters above this reset to 0 (a float near 2^53 or '1e21' would stop `cur + 1` changing the value). */
+const MAX_COUNT = 1e6;
+const FALLBACK_ELEMENTS: readonly string[] = STAGE_ELEMENT_LIST;
 
 function nextCount(): number {
   try {
     const n = Number(sessionStorage.getItem(HELP_SPLASH_COUNTER_KEY) ?? '0');
-    const cur = Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+    const cur = Number.isFinite(n) && n >= 0 && n <= MAX_COUNT ? Math.floor(n) : 0;
     sessionStorage.setItem(HELP_SPLASH_COUNTER_KEY, String(cur + 1));
     return cur;
   } catch {

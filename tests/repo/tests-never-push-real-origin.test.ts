@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { stripAmbientGitEnv } from '../setup/git-env';
 
 /**
- * Owner rule: only the 02:00 job pushes. A test that spawns a REAL `git push` (not a fake-runner string assertion) must run it against a
+ * Owner rule: only the nightly push slots (23:00, 02:00, 05:00) push. A test that spawns a REAL `git push` (not a fake-runner string assertion) must run it against a
  * temp bare repo it creates itself, never the project's origin (nightly precheck e580ded: a fixture push failed). The setup file also
  * rewrites pushes to the real origin URL to a dead path (tests/setup/git-env.ts); this audit is the second line.
  */

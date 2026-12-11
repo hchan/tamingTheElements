@@ -2,37 +2,35 @@ import type Phaser from 'phaser';
 import { PRELOAD_READY } from '../scenes/launch';
 import { el } from '@ui/dom';
 import { ARCADE_SNAG_SLOT } from '@core/index';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { leadAbilityNames } from './lead-names';
-import { actionKeyLabel, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
+import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT } from '../platform/battle-window-events';
+import { actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
+
+export { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT };
 
 /** First-run battle hint: a short, dismissible card shown in the first battle only (flag kept in localStorage, never the save). */
 
-/** Fired on `window` when a round ends (K.O. or time over): the card leaves at once instead of covering the result. */
-export const ROUND_OVER_EVENT = 'tte:round-over';
-/** Fired on `window` when a super cut-in starts: the card leaves at once (quickly, not on the slow fade) so it never sits on the cut-in band. */
-export const SUPER_CUT_EVENT = 'tte:super-cut';
-/** Fired on `window` when a tag call starts (from the tag view): the card leaves at once so it never sits on the action bar mid-swap. */
-export const TAG_CALL_EVENT = 'tte:tag-call';
-/** Fired on `window` once the FIGHT! banner has run out (tick based, from the round view): the card may then appear. */
-export const FIGHT_OVER_EVENT = 'tte:fight-over';
-/** Fired on `window` 125 fight ticks (2.5 s) after FIGHT_OVER_EVENT, from the round view: the card fades on fight time, not wall clock. */
-export const FIGHT_SETTLED_EVENT = 'tte:fight-settled';
 /** The faded card is removed from the DOM after this long (past the 1.5 s CSS fade), so no invisible Got it stays tappable. */
 export const FIRST_RUN_REMOVE_MS = 1600;
 export const FIRST_RUN_KEY = 'tte.firstRunHint';
+/** DOM id of the first-run hint card (CSS and e2e specs select on it). */
+export const FIRST_RUN_HINT_ID = 'firstRunHint';
 /** After this long the card fades and counts as seen; Got it marks it seen at once. */
 export const FIRST_RUN_MS = 2500;
-/** Windows this short or shorter get the compact card (smaller text, no footer line). */
-export const COMPACT_BELOW = 800;
+/** Phaser scene status 4 = CREATING (5 = RUNNING); the value is not imported so unit tests run without Phaser. */
+const SCENE_STATUS_CREATING = 4;
+/** True while the scene has not started creating, so its 'create' event is still to come. */
+export function arenaCreatePending(status: number): boolean {
+  return status < SCENE_STATUS_CREATING;
+}
+/** Windows this short or shorter get the compact card (smaller text, no footer line); matches the `max-height: 800px` media query checked by tests/repo/first-run-hint-css.test.ts. */
+const COMPACT_BELOW = 800;
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 function defaultStore(): Store | undefined {
-  try {
-    return typeof window === 'undefined' ? undefined : window.localStorage;
-  } catch {
-    return undefined;
-  }
+  return safeLocalStorage();
 }
 
 export function firstRunSeen(store: Store | undefined = defaultStore()): boolean {
@@ -56,8 +54,6 @@ export function markFirstRunSeen(store: Store | undefined = defaultStore()): voi
   markSeen(store);
 }
 
-/** The key as the action bar labels it (one source: `actionKeyLabel`), so the card and the bar agree. */
-const key = (b: Bindings, a: GameAction): string => actionKeyLabel(b, a) ?? 'unbound';
 
 /** The action-bar key, plus the other key bound to the same action when there is one ("1 or Space"), so the card and the Versus key list read the same. */
 function keyAlso(b: Bindings, a: GameAction): string {
@@ -97,12 +93,6 @@ export function firstRunPickArgs(player: string, partner?: string, partner2?: st
 export function firstRunShortLine(b: Bindings, snag = true, partner = true, names?: readonly [string, string]): string {
   const parts = [`${names?.[0] ?? 'Attack'} ${key(b, 'slot1')}`, `${names?.[1] ?? 'Second attack'} ${key(b, 'slot2')}`, ...(snag ? [`Snag ${key(b, 'capture')}`] : []), `Dash ${key(b, 'dash')}`, `Guard ${key(b, 'guard')} (hold)`, `Super ${key(b, 'super')}`, ...(partner ? [`Tag ${key(b, 'slot3')}`] : [])];
   return `Move ${moveKeys(b)}. ${parts.join(', ')}.`;
-}
-
-/** True while the portrait "rotate your device" overlay covers the arena (the card stays hidden and untimed until it is dismissed). */
-function rotateBlocked(): boolean {
-  const o = typeof document === 'undefined' ? null : document.getElementById('rotateOverlay');
-  return o !== null && !o.hidden;
 }
 
 /** Fallback when no FIGHT_OVER_EVENT arrives (a replay, a round that starts mid-way): the card still shows after this long. */
@@ -209,8 +199,8 @@ export function afterArenaCreate(game: object): (go: (busy?: () => boolean) => v
         cancelIntro = stop;
         window.addEventListener(FIGHT_OVER_EVENT, reveal);
       };
-      // Status 4 = CREATING, 5 = RUNNING: the arena is already being built, so its 'create' event may have fired.
-      if (scene && scene.sys.settings.status < 4) {
+      // From CREATING on the arena is already being built, so its 'create' event may have fired.
+      if (scene && arenaCreatePending(scene.sys.settings.status)) {
         const sceneEvents = scene.events;
         sceneEvents.once('create', later);
         cancelIntro = () => sceneEvents.off('create', later);
@@ -239,8 +229,8 @@ export function afterArenaCreate(game: object): (go: (busy?: () => boolean) => v
 
 /** The card element with its text and Got it button (listeners are wired by `firstRunHint`). */
 function buildCard(snag: boolean, snagSlot: number | undefined, partner: boolean, names: readonly [string, string] | undefined): { card: HTMLElement; done: HTMLElement } {
-  const card = el('div', 'firstRunHint');
-  card.id = 'firstRunHint';
+  const card = el('div', FIRST_RUN_HINT_ID);
+  card.id = FIRST_RUN_HINT_ID;
   card.setAttribute('role', 'note');
   card.append(el('h2', undefined, 'First blood'));
   // On a short window (1280x720) the card shrinks and drops its footer so it ends above the hero's wings instead of covering them.
@@ -329,9 +319,8 @@ export function firstRunHint(
     // The cut and tag listeners stay until the card is gone: a tap on Super starts this fade first, and the card (still on screen for 1.5 s) must leave at once when the cut-in starts (QA r91).
     removeAfterFade(card, removeCard);
   };
-  /** The fight has run FIGHT_SETTLED_TICKS past FIGHT!: fade on fight time. Under the rotate overlay it is ignored; the wall-clock timer stays the fallback. */
+  /** The fight has run FIGHT_SETTLED_TICKS past FIGHT!: fade on fight time. The wall-clock timer stays the fallback. */
   const onSettled = (): void => {
-    if (rotateBlocked()) return;
     fade();
   };
   /** A super cut-in or tag call covers the arena: the card is removed on the spot, not faded (a 0.12 s fade still showed in qa-r49/r50 screenshots). */
@@ -343,8 +332,6 @@ export function firstRunHint(
     // Tab, Escape and modifier keys alone are not a move; a click on Got it is handled by the button.
     if (isNonMoveKey(e)) return;
     if (e.target instanceof Node && card.contains(e.target)) return;
-    // A tap on the rotate overlay (Play anyway) is not the player's first move in the arena.
-    if (rotateBlocked()) return;
     fade();
   };
   let timer = 0;
@@ -354,11 +341,7 @@ export function firstRunHint(
     card.classList.remove('firstRunWait');
     // A super cut or tag call that begins after the reveal (its event can lag the registry key) removes the card on the spot.
     if (busy) watchBusy(busy, () => ended, fadeNow);
-    // The fade clock starts once the rotate overlay (if any) is gone, so the card is never timed out unseen behind it.
-    const arm = (): void => {
-      timer = window.setTimeout(rotateBlocked() ? arm : fade, rotateBlocked() ? 250 : fadeMs);
-    };
-    arm();
+    timer = window.setTimeout(fade, fadeMs);
     window.addEventListener('keydown', onInput, true);
     window.addEventListener('pointerdown', onInput, true);
     // The round ends before the card has timed out: it leaves at once instead of covering the result.

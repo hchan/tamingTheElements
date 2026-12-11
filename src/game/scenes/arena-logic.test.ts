@@ -153,7 +153,7 @@ describe('demoMatch', () => {
     expect(demoMatch(base, null, false, 'rokcore').p1).toBe(base.p1);
   });
   it('turns the Arcade ruleset on', () => {
-    expect(demoMatch(base, null, true).flags).toEqual({ ...DEFAULT_SIM_FLAGS, rulesetArcade: true });
+    expect(demoMatch(base, null, true).flags).toEqual({ ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withWeather: true });
     expect(base.flags.rulesetArcade).toBeFalsy();
   });
 });

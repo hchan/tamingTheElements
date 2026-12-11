@@ -1,19 +1,11 @@
 import { Cmd, type ObservationView } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import type { PadSnapshot } from './gamepad';
-import { type KeyInput } from './key-map';
+import { keyInput as key } from './key-input-testkit';
 import { KeyboardAgent, SWAP_RETRY_TICKS } from './keyboard-agent';
 
 /** The Arcade swap press (FUN-DESIGN 2.6): one swap per press, latched to the next tick, retried while the clock is held. */
 const view = {} as ObservationView;
-const key = (type: KeyInput['type'], code: string, extra: Partial<KeyInput> = {}): KeyInput => ({
-  type,
-  code,
-  shiftKey: false,
-  ctrlKey: false,
-  repeat: false,
-  ...extra,
-});
 const swap = (c: number): number => c & Cmd.swap1;
 
 function clocked(gamepad?: () => PadSnapshot | null) {

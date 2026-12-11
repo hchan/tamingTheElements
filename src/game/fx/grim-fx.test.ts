@@ -1,5 +1,7 @@
+import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { embers, glowPair, gradeRgba, hash01, mute, softFill, toPts } from './grim-fx';
+import { embers, glowPair, gradeRgba, hash01, mute, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
+import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
 describe('grim fx helpers', () => {
   it('mute desaturates and darkens, keeping the colour channels ordered', () => {
@@ -35,17 +37,9 @@ describe('grim fx helpers', () => {
   });
 
   describe('toPts, glowPair, softFill', () => {
-    type Call = { op: string; args: unknown[] };
-    const fake = (): { g: never; calls: Call[] } => {
-      const calls: Call[] = [];
-      const g: Record<string, unknown> = {};
-      for (const op of ['fillStyle', 'fillPoints', 'setBlendMode']) {
-        g[op] = (...args: unknown[]): unknown => {
-          calls.push({ op, args });
-          return g;
-        };
-      }
-      return { g: g as never, calls };
+    const fake = (): { g: Phaser.GameObjects.Graphics; calls: GfxCall[] } => {
+      const { gfx, calls } = recordGfx();
+      return { g: gfx, calls };
     };
 
     it('toPts pairs numbers and drops a trailing odd value', () => {
@@ -58,15 +52,16 @@ describe('grim fx helpers', () => {
       const u = fake();
       const w = fake();
       const r = glowPair(u.g, w.g);
-      expect(r).toEqual({ under: u.g, glow: w.g });
-      expect(w.calls).toEqual([{ op: 'setBlendMode', args: [1] }]);
+      expect(r.under).toBe(u.g);
+      expect(r.glow).toBe(w.g);
+      expect(w.calls).toEqual([{ fn: 'setBlendMode', args: [1] }]);
       expect(u.calls).toEqual([]);
     });
     it('softFill stacks 4 closed layers, the last at 0.34 scale with alpha 0.07 x alpha', () => {
       const { g, calls } = fake();
       softFill(g, [0, 0, 10, 0, 10, 10, 0, 10], 0xabcdef, 0.5);
-      const styles = calls.filter((c) => c.op === 'fillStyle');
-      const fills = calls.filter((c) => c.op === 'fillPoints');
+      const styles = calls.filter((c) => c.fn === 'fillStyle');
+      const fills = calls.filter((c) => c.fn === 'fillPoints');
       expect(fills).toHaveLength(4);
       expect(styles).toHaveLength(4);
       for (const s of styles) {
@@ -82,5 +77,61 @@ describe('grim fx helpers', () => {
       expect(last[0]?.y).toBeCloseTo(3.3, 10);
       expect(last[2]?.x).toBeCloseTo(6.7, 10);
     });
+  });
+});
+
+describe('softStroke and paintEmbers', () => {
+  const pts = toPts([0, 0, 10, 0, 10, 10]);
+  const strokeRun = (closed: boolean, alpha: number, scale?: number): { under: GfxCall<number>[]; glow: GfxCall<number>[] } => {
+    const u = recordGfx<number>();
+    const g = recordGfx<number>();
+    softStroke({ under: u.gfx, glow: g.gfx }, pts, closed, 0xff7a1a, alpha, scale);
+    return { under: u.calls, glow: g.calls };
+  };
+  const styles = (c: GfxCall<number>[]): number[][] => c.filter((x) => x.fn === 'lineStyle').map((x) => x.args);
+
+  it('softStroke draws 2 black passes under and 4 colour passes in glow, each followed by strokePoints', () => {
+    const { under, glow } = strokeRun(true, 1);
+    expect(under.map((c) => c.fn)).toEqual(['lineStyle', 'strokePoints', 'lineStyle', 'strokePoints']);
+    expect(glow.map((c) => c.fn)).toEqual(Array(4).fill(['lineStyle', 'strokePoints']).flat());
+    expect(styles(under).map((a) => a[1])).toEqual([0, 0]);
+    expect(styles(glow).slice(0, 3).map((a) => a[1])).toEqual([0xff7a1a, 0xff7a1a, 0xff7a1a]);
+    const core = styles(glow)[3]?.[1] ?? 0;
+    expect(core).toBe(mute(0xff7a1a, 0.5, 1.15));
+    expect(core).not.toBe(0xffffff);
+  });
+  it('softStroke widths scale with scale (default 1) and alphas with alpha', () => {
+    expect(styles(strokeRun(false, 1).under).map((a) => a[0])).toEqual([14, 6]);
+    const s = strokeRun(false, 1, 2);
+    expect(styles(s.under).map((a) => a[0])).toEqual([28, 12]);
+    expect(styles(s.glow).map((a) => a[0])).toEqual([32, 18, 8, 3]);
+    const full = styles(strokeRun(false, 1).glow).map((a) => a[2] ?? 0);
+    const half = styles(strokeRun(false, 0.5).glow).map((a) => a[2] ?? 0);
+    half.forEach((v, i) => { expect(v).toBeCloseTo((full[i] ?? 0) / 2, 10); });
+    expect(styles(strokeRun(false, 1).under).map((a) => a[2])).toEqual([0.16, 0.2]);
+  });
+  it('softStroke passes the closed flag and the points to every strokePoints', () => {
+    for (const closed of [true, false]) {
+      const { under, glow } = strokeRun(closed, 1);
+      const strokes = [...under, ...glow].filter((c) => c.fn === 'strokePoints');
+      expect(strokes).toHaveLength(6);
+      for (const c of strokes) expect(c.args).toEqual([pts, closed]);
+    }
+  });
+
+  it('paintEmbers draws a faint halo circle at 2.2r then a core circle at r per ember', () => {
+    const { gfx, calls } = recordGfx<number>();
+    paintEmbers(gfx, [{ x: 1, y: 2, r: 5, a: 0.8 }, { x: 3, y: 4, r: 2, a: 0.5 }], 0x6aa0a8, 0.5);
+    const circles = calls.filter((c) => c.fn === 'fillCircle').map((c) => c.args);
+    expect(circles).toEqual([[1, 2, 11], [1, 2, 5], [3, 4, 4.4], [3, 4, 2]]);
+    const fills = calls.filter((c) => c.fn === 'fillStyle').map((c) => c.args);
+    expect(fills).toHaveLength(4);
+    expect(fills[0]).toEqual([0x6aa0a8, 0.8 * 0.5 * 0.5]);
+    expect(fills[1]).toEqual([mute(0x6aa0a8, 0.5, 1.2), 0.8 * 0.5]);
+  });
+  it('paintEmbers with an empty list makes no calls', () => {
+    const { gfx, calls } = recordGfx<number>();
+    paintEmbers(gfx, [], 0xffffff, 1);
+    expect(calls).toEqual([]);
   });
 });

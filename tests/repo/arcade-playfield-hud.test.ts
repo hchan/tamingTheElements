@@ -10,6 +10,7 @@ import { PLAYFIELD_INSET_BOTTOM, PLAYFIELD_INSET_TOP, arcadePlayfield } from '..
 function constant(file: string, name: string): number {
   const src = readFileSync(new URL(`../../src/game/${file}`, import.meta.url), 'utf8');
   const m = new RegExp(`const ${name} = ([^;]+);`).exec(src);
+  if (m?.[1] === undefined && name === 'LOGICAL_HEIGHT' && file !== 'boot/viewport.ts') return constant('boot/viewport.ts', name); // re-exported
   if (m?.[1] === undefined) throw new Error(`${name} not found in ${file}`);
   const term = (t: string): number => (/^\d+$/.test(t) ? Number(t) : constant(file, t));
   const [a, b] = m[1].split(' - ').map((t) => term(t.trim()));
@@ -24,7 +25,7 @@ describe('Arcade playfield vs the HUD', () => {
     expect(barY).toBe(640);
     expect(pf.y + pf.h).toBe(barY);
     expect(PLAYFIELD_INSET_BOTTOM).toBe(constant('hud/action-bar-layout.ts', 'ACTION_BAR_HEIGHT'));
-    expect(pf.y + pf.h + PLAYFIELD_INSET_BOTTOM).toBe(constant('hud/action-bar-layout.ts', 'LOGICAL_HEIGHT'));
+    expect(pf.y + pf.h + PLAYFIELD_INSET_BOTTOM).toBe(constant('boot/viewport.ts', 'LOGICAL_HEIGHT'));
     expect(constant('hud/tag-view.ts', 'TAG_SLOT_Y')).toBe(barY);
   });
 

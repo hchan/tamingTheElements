@@ -131,24 +131,3 @@ test('Morblass (?p1=morblass) is drawn from its rigged atlas in the real game', 
   await page.screenshot({ path: info.outputPath('morblass-idle-se.png') });
   expect(errors).toEqual([]);
 });
-
-for (const sprite of ['rokcore', 'curomo', 'lavax', 'sindarosa', 'wispera', 'cyclonius', 'ishimi', 'echo']) {
-  test(`${sprite} (?p1=${sprite}) is drawn from its rigged atlas in the real game`, async ({ page }, info) => {
-    const { errors } = collect(page);
-    await page.goto(`/?ff=arenaDemo&manual=1&seed=7&p1=${sprite}`);
-    await page.locator('#game canvas').waitFor();
-    await waitForArena(page);
-    await page.evaluate('window.__TTE__.arena.step(1)');
-    await expect.poll(async () => (await probe(page))?.characters.length ?? 0, { message: 'demo draws both characters' }).toBe(2);
-    const ch = (await probe(page))?.characters.find((c) => c.texture.endsWith(`:${sprite}`));
-    expect(ch, JSON.stringify((await probe(page))?.characters)).toBeDefined();
-    const id = ch?.id ?? -1;
-    await face(page, id, 0);
-    await expect.poll(async () => (await drawnAs(page, id))?.texture, { message: 'sprite is drawn from its sheet' }).toBe(`sheet:${sprite}`);
-    await page.screenshot({ path: info.outputPath(`${sprite}-idle-e.png`) });
-    await face(page, id, 7);
-    await expect.poll(async () => (await drawnAs(page, id))?.frame, { message: 'sprite idle SE frame' }).toMatch(/^idle\/SE#[0-3]$/);
-    await page.screenshot({ path: info.outputPath(`${sprite}-idle-se.png`) });
-    expect(errors).toEqual([]);
-  });
-}

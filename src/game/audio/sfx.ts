@@ -1,11 +1,12 @@
 import type { Element } from '@core/index';
 import { readVolumes } from '../platform/volume-setting';
+import { SFX_MUTE_KEY } from './mute-key';
 import type { SfxContext, SfxKind, Synth } from './element-sfx';
 import type { SampleContext, Sampler } from './sample-sfx';
 
 /**
  * `playSfx(kind, element)`: the one call UI clicks, sim-event views and future abilities (a Cleanse, see
- * ideas/brainstorm/elemental-cleanse.md) use for the elemental sound vocabulary. This file is tiny and eager; the
+ * ideas/done/elemental-cleanse.md) use for the elemental sound vocabulary. This file is tiny and eager; the
  * synth is the lazy `element-sfx` chunk, fetched on the first gesture. Nothing is created before a user gesture
  * (autoplay policy): until then `playSfx` is a silent no-op, and the first pointer, key or touch creates and resumes
  * the AudioContext and loads the synth (that gesture's own cue is skipped). Honours the saved mute flag and the
@@ -14,8 +15,8 @@ import type { SampleContext, Sampler } from './sample-sfx';
  */
 export type { SfxKind } from './element-sfx';
 
-/** Same key as `arena-audio.ts` (a test pins it); duplicated so this eager file does not pull the asset manifest. */
-export const SFX_MUTE_KEY = 'Taming the Elements.muted';
+/** The one mute key literal lives in `mute-key.ts` (tiny, DOM-free), shared with `arena-audio.ts`. */
+export { SFX_MUTE_KEY };
 
 type Ctx = SfxContext & { resume?(): Promise<void> | void };
 type Target = {
@@ -51,11 +52,12 @@ export function createSfx(deps: SfxDeps): Sfx {
   const detach = (): void => { for (const g of GESTURES) deps.target?.removeEventListener(g, unlock, { capture: true }); };
   function unlock(): void {
     if (loading || disposed) return;
-    const ctx = deps.makeContext();
+    let ctx: Ctx | undefined;
+    try { ctx = deps.makeContext(); } catch { return; /* a refused AudioContext must not escape the gesture listener */ }
     if (!ctx) return;
     loading = true;
     detach();
-    void Promise.resolve(ctx.resume?.()).catch(() => undefined);
+    try { void Promise.resolve(ctx.resume?.()).catch(() => undefined); } catch { /* a throwing resume must not stop the synth load */ }
     deps.loadSynth().then((m) => { if (!disposed) synth = m.createSynth(ctx); }).catch(() => undefined);
     deps.loadSamples?.(ctx).then((s) => { if (!disposed) sampler = s; }).catch(() => undefined);
   }

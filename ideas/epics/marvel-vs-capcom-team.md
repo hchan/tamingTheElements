@@ -13,11 +13,10 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [mvc-variable-assist](../brainstorm/mvc-variable-assist.md)
 - [mvc-variable-counter](../brainstorm/mvc-variable-counter.md)
 - [mvc-team-meter-and-dhc](../brainstorm/mvc-team-meter-and-dhc.md)
-- [mvc-delayed-hyper](../brainstorm/mvc-delayed-hyper.md)
 - [mvc-snapback](../brainstorm/mvc-snapback.md)
 - [mvc-air-launchers](../done/mvc-air-launchers.md)
 - [mvc-dash-roll-cancel](../brainstorm/mvc-dash-roll-cancel.md)
-- [mvc-3v3-select-and-regen](../brainstorm/mvc-3v3-select-and-regen.md)
+- [mvc-3v3-select-and-regen](../done/mvc-3v3-select-and-regen.md)
 - [mvc-match-end-rules](../done/mvc-match-end-rules.md)
 - [mvc-training-mode-assists](../brainstorm/mvc-training-mode-assists.md)
 - [tag-swap-forced-vs-voluntary](../done/tag-swap-forced-vs-voluntary.md)
@@ -43,7 +42,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### MV-2 Team meter, hypers and match rules
 
-- Members: [mvc-team-meter-and-dhc](../brainstorm/mvc-team-meter-and-dhc.md), [mvc-delayed-hyper](../brainstorm/mvc-delayed-hyper.md), [mvc-match-end-rules](../done/mvc-match-end-rules.md), [mvc-3v3-select-and-regen](../brainstorm/mvc-3v3-select-and-regen.md), [team-mode-3v3-spread](../done/team-mode-3v3-spread.md)
+- Members: [mvc-team-meter-and-dhc](../brainstorm/mvc-team-meter-and-dhc.md), [mvc-match-end-rules](../done/mvc-match-end-rules.md), [mvc-3v3-select-and-regen](../done/mvc-3v3-select-and-regen.md), [team-mode-3v3-spread](../done/team-mode-3v3-spread.md)
 - Size: L
 - Shared files: src/core/sim/*, src/core/rules/*, picker UI for 3v3
 - Flags: SIM, PC, needs browser/e2e for the picker

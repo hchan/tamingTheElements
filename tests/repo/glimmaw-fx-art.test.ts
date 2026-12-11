@@ -1,14 +1,12 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { HEROES, verify } from '../../tools/assets/integrate-roster24-fx-art';
 
-const sha = (p: string): string => createHash('sha256').update(readFileSync(p)).digest('hex');
+import { sha256File as sha } from './helpers/sha256-file';
 
 describe('Glimmaw abyssFlash and lureOrb cast sprites (tools/assets/integrate-roster24-fx-art.ts)', () => {
   it('the committed approval and source verify, and the shipped fx file is the approved one', () => {
     const h = HEROES.glimmaw;
-    expect(h).toBeDefined();
+    expect(Object.keys(h?.fx ?? {}).sort()).toEqual(['abyssFlash', 'lureOrb']);
     if (!h) return;
     expect(verify('glimmaw')).toEqual(['abyssFlash', 'lureOrb']);
     for (const [name, pin] of Object.entries(h.fx)) {

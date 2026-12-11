@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadTiers, type TierData } from './test-tiers';
+import { repoRoot } from '../repo-root';
 
 export interface NightlySetConfig {
   budgetSec: number;
@@ -28,7 +29,7 @@ export interface RedRow {
 export const DEFAULT_SPEC_SEC = 60;
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, '..', '..');
+const root = repoRoot;
 
 const base = (f: string): string => f.replace(/^.*\//, '');
 
