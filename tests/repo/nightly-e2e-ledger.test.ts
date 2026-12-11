@@ -12,10 +12,10 @@ const T1 = '2026-11-20T03:30:00Z';
 const scratch = resolve(__dirname, '../../.scratch/nightly-e2e-ledger-direct-test');
 let dir: string;
 
-const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
-/** The ledger writer is Mac-only (appendRun refuses off darwin); pin the platform so the tests are hermetic on the Linux PC. */
-const pinDarwin = (): void => { Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true }); };
-const restorePlatform = (): void => { if (realPlatform) Object.defineProperty(process, 'platform', realPlatform); };
+const realPlatform = process.env['TTE_PLATFORM'];
+/** The ledger writer is Mac-only (appendRun refuses off darwin); pin TTE_PLATFORM (which wins over process.platform) so the tests are hermetic on the Linux PC and under an exported TTE_PLATFORM. */
+const pinDarwin = (): void => { process.env['TTE_PLATFORM'] = 'darwin'; };
+const restorePlatform = (): void => { if (realPlatform === undefined) delete process.env['TTE_PLATFORM']; else process.env['TTE_PLATFORM'] = realPlatform; };
 
 beforeEach(() => {
   pinDarwin();
