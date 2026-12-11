@@ -15,3 +15,8 @@ Two unconfirmed doubts from the Archon result-card slice, now testable with the 
 Files: `src/game/app/Board.ts` (single writer), its dom test, one e2e spec reusing `tests/e2e/board-contest-card.spec.ts`. No sim change.
 
 Acceptance: a spec that fails without the fix for each confirmed defect; a doubt that does not reproduce is recorded as not a bug and closed with no code change.
+
+## Result (2026-12-11)
+
+1. Short key tap: NOT A BUG. keydown pushes to `pressed`, which update() reads, so a tap shorter than a frame still dismisses the card (spec "closes on a key tap shorter than one frame" passed on the PC without any fix; kept as a guard).
+2. Announcer.flush: CONFIRMED and fixed. A second line inside the 1.5 s gap stayed queued (spec failed before the fix); Board.update now calls announcer.flush() every frame.
