@@ -46,15 +46,16 @@ describe('cpu-slot wrapper always settles (never exit 13)', () => {
     expect(r.status, r.stderr).toBe(7);
   });
 
-  it('slots full, wait cap reached: runs the fallback command and exits with its code', () => {
+  it('slots full, wait cap reached: exits 75 with the NOT run line, no fallback', () => {
     const root = freshRoot();
     expect(acquireLock({ root, maxAgeMs: 3600_000 }, 'cpu-slot-1', makeOwner('held by test', Date.now()))).toBe(true);
     const r = spawnSync(TSX, wrapperArgs(['node', '-e', 'process.exit(0)']), {
       cwd: ROOT, encoding: 'utf8', timeout: 60_000,
       env: env(root, { TTE_CPU_SLOTS: '1', TTE_CPU_SLOT_POLL_MS: '20', TTE_CPU_SLOT_TIMEOUT_MS: '150', TTE_CPU_FALLBACK_CMD: 'node -e process.exit(5)' }),
     });
-    expect(r.status, r.stderr).toBe(5);
-    expect(r.stderr).toContain('running the manual fallback');
+    expect(r.status, r.stderr).toBe(75);
+    expect(r.stderr).toContain('command NOT run');
+    expect(r.stderr).not.toContain('manual fallback');
   });
 
   it('slots full, wait cap reached, no fallback command: documented timeout exit 75', () => {
