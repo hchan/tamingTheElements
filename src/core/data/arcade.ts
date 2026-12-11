@@ -541,8 +541,9 @@ export const ROLL_ENABLED: boolean = false;
 export const ROLL_TRIGGER_PX = 90;
 export const ROLL_LAND_PX = 24;
 export const ROLL_MAX_PX = 320;
-export const ROLL_RECOVERY_TICKS = 22;
-export const ROLL_COOLDOWN_TICKS = 120;
+/** Estimate (roll-retune-measure): 36 / 240 measured 2 of 24 beyond 5pp with the roll on (shipped 22 / 120: 3 of 24). Dark. */
+export const ROLL_RECOVERY_TICKS = 36;
+export const ROLL_COOLDOWN_TICKS = 240;
 /**
  * Super jump (FUN-DESIGN 2.7, mvc-super-jump-slice, DARK): the game is top-down with no height axis, so the MvC2 super jump
  * is a committed leap: a dash pressed with `Cmd.up` AND `Cmd.down` both held (the vertical axis cancels, the x component
