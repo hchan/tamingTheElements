@@ -8,7 +8,7 @@ export interface ProbeContest {
 }
 
 /**
- * Finds a contest for the side to move (test builds only; ideas/brainstorm/archon-board-contest-test-hook.md). When none is
+ * Finds a contest for the side to move (test builds only; ideas/done/archon-board-contest-test-hook.md). When none is
  * legal yet, the first piece to move is put on an empty square next to an enemy, which makes one legal.
  */
 export function probeContest(run: BoardRun): ProbeContest | undefined {
