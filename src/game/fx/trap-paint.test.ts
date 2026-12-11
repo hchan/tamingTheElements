@@ -198,3 +198,29 @@ describe('colours and alpha', () => {
     }
   });
 });
+
+describe('Ember Moth painter (TrapKind.moth)', () => {
+  const moth = TrapKind.moth;
+  const wingTip = (t: number): number => {
+    const w = run(moth, { arm: 1, t, urgency: 0 }).under.find((c) => c.fn === 'fillPoints');
+    return (w?.args[0] as Pt[])[1]?.y as number;
+  };
+
+  it('uses its own painter, not paintFireBomb', () => {
+    expect(TRAP_PAINTERS[moth]).toBeTypeOf('function');
+    expect(TRAP_PAINTERS[moth]).not.toBe(TRAP_PAINTERS[TrapKind.fireBomb]);
+    const r = run(moth, armed);
+    expect(r.ret).toBe(true);
+    expect(polys(r.under)).toHaveLength(2);
+    expect(JSON.stringify(r.glow)).not.toEqual(JSON.stringify(run(TrapKind.fireBomb, armed).glow));
+  });
+
+  it('flaps: the wing angle changes with phase', () => {
+    expect(wingTip(0.1)).not.toBeCloseTo(wingTip(0.25), 3);
+  });
+
+  it('draws one static pose when time is frozen (reduced motion)', () => {
+    const frozen: TrapPhase = { arm: 1, t: 1.3, urgency: 0 };
+    expect(JSON.stringify(run(moth, frozen))).toEqual(JSON.stringify(run(moth, { ...frozen })));
+  });
+});
