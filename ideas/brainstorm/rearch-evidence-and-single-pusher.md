@@ -25,3 +25,5 @@ Next slices (each owned by the builder of the file touched):
 - Progress 2026-12-10 (caller wiring, nightly-fix-land): `bindEvidence` is wired in tools/ci/nightly-fix-land.ts as opt-in (`TTE_BIND_EVIDENCE=1`), still off; slice 5h has no evidence yet (shadow ledger 0 rows). push-main.ts and nightly-push.ts untouched (done/nightly-fix-land-bind-evidence-opt-in.md).
 - Progress 2026-12-10 (caller wiring, push-main): `bindEvidence` is wired in tools/ci/push-main.ts as opt-in (`TTE_BIND_EVIDENCE=1`), still off by default; nightly-push.ts still untouched (done/push-main-bind-evidence-opt-in.md).
 - Progress 2026-12-10 (slice 5h caveat): evidence-shadow-scan now prints `vacuous: 0 shadow lines, ledger <absent|0 rows>` instead of the clean line when it saw nothing (done/evidence-shadow-scan-vacuous).
+
+- Progress 2026-12-11 (slice 5i): added `tools/ci/exit-result.ts` (`exitToResult`, total and pure: only integer 0 is ok; null, NaN, fractions and unknown codes are red; code lists for not-run and infra-lost) with tests/repo/exit-result.test.ts. Remaining: rows appended by nightly and pc-gate (gate.ts already does), knownRed marking review, binding single pusher (5h).
