@@ -4,7 +4,6 @@ added: 2026-12-11
 priority: low
 sim: yes
 size: S
-blocked-by: sim slot free
 ---
 
 # Burning retune: milder arm aimed at glimmaw 52 to 55
