@@ -7,10 +7,15 @@ import type { DrawItem } from '../app/board-draw';
 import { nthPad } from '../input/gamepad';
 import { finishFight } from '../app/board-fight';
 import { boardLine } from '../app/board-lines';
+import { boardCardLayout, boardResultCard } from '../app/board-result-card';
 import { browserTourStorage } from '../app/tour-store';
 import type { Move } from '../../core';
-import { runBoardFight, type BoardFightRunner } from './board-fight-runner';
+import { runBoardFight, type BoardFightResult, type BoardFightRunner } from './board-fight-runner';
 import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer';
+
+/** The card stays at least this long before a key dismisses it, and at most this long. */
+const CARD_MIN_MS = 300;
+const CARD_MAX_MS = 5000;
 
 /** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. Registered in the boot config but not autostarted (Boot is the first scene); opens only through the dev `?ff=boardDemo` flag, with no menu entry yet (owner-gated). */
 export class Board extends Phaser.Scene {
@@ -24,6 +29,10 @@ export class Board extends Phaser.Scene {
   private announcer: Announcer | undefined;
   private pending: Move | undefined;
   private fighting = false;
+  private pendingFight: FightRequest | undefined;
+  /** The result card on screen after a fight; input waits on it until a key or the timeout. */
+  private cardText: Phaser.GameObjects.Text | undefined;
+  private cardAt: number | undefined;
   /** Plays a board fight headless; replaceable in tests. */
   fightRunner: BoardFightRunner = runBoardFight;
 
@@ -65,11 +74,17 @@ export class Board extends Phaser.Scene {
     this.padDown = polled.down;
     const pressed = this.pressed;
     this.pressed = [];
+    if (this.cardText !== undefined) {
+      this.cardAt ??= time;
+      if (time - this.cardAt >= CARD_MIN_MS && (pressed.length > 0 || (polled.pad?.pressed.length ?? 0) > 0 || time - this.cardAt >= CARD_MAX_MS)) this.hideCard();
+      else return;
+    }
     const { items, line, fight, pending } = frameStep(this.model, { held: this.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad });
     draw(this.gfx, items);
     if (line !== undefined) this.events.emit('board-line', line);
     if (fight !== undefined && !this.fighting) {
       this.pending = pending;
+      this.pendingFight = fight;
       this.events.emit('board-fight', { fight, pending });
       this.runFight(fight, pending).catch(() => { this.pending = undefined; });
     }
@@ -79,20 +94,49 @@ export class Board extends Phaser.Scene {
   private async runFight(fight: FightRequest, move: Move | undefined): Promise<void> {
     this.fighting = true;
     try {
-      const attackerWins = await this.fightRunner(fight);
-      if (this.pending === move) this.resolveFight(attackerWins);
+      const result = await this.fightRunner(fight);
+      if (this.pending === move) this.resolveFight(result.attackerWins, result);
     } finally {
       this.fighting = false;
     }
   }
 
   /** Finishes the contest kept from the last `board-fight` event: plays it, saves the run, announces it. Does nothing when none is pending. */
-  resolveFight(attackerWins: boolean): void {
+  resolveFight(attackerWins: boolean, result?: BoardFightResult): void {
     if (this.model === undefined || this.pending === undefined) return;
     const move = this.pending;
+    const fight = this.pendingFight;
     this.pending = undefined;
+    this.pendingFight = undefined;
+    const mover = this.model.run.state.pieces.find((p) => p.id === move.pieceId);
     const event = finishFight(this.model.run, move, attackerWins, browserTourStorage());
     this.events.emit('board-line', boardLine(event));
+    if (fight !== undefined && mover !== undefined && event.kind !== 'step') {
+      this.showCard(boardResultCard(event, {
+        attackerHero: fight.attackerHero, defenderHero: fight.defenderHero, attackerSide: mover.side, attackerWins,
+        attackerHp: result?.attackerHp ?? 0, defenderHp: result?.defenderHp ?? 0, band: fight.stage,
+      }));
+    }
+  }
+
+  /** Draws the result card over the board: one panel in the Graphics, one centred Text. */
+  private showCard(card: ReturnType<typeof boardResultCard>): void {
+    if (this.gfx === undefined) return;
+    this.hideCard();
+    const lay = boardCardLayout(card, this.scale.width, this.scale.height);
+    const { x, y, w, h } = lay.rect;
+    this.gfx.fillStyle(lay.color, 0.92);
+    this.gfx.fillRect(x, y, w, h);
+    this.gfx.lineStyle(3, 0xffffff, 1);
+    this.gfx.strokeRect(x, y, w, h);
+    this.cardText = this.add.text(x, y + 16, lay.lines.join('\n\n'), { color: '#ffffff', fontSize: '16px', align: 'center', fixedWidth: w });
+    this.cardAt = undefined;
+  }
+
+  private hideCard(): void {
+    this.cardText?.destroy();
+    this.cardText = undefined;
+    this.cardAt = undefined;
   }
 
   shutdown(): void {
@@ -108,6 +152,8 @@ export class Board extends Phaser.Scene {
     this.gfx = undefined;
     this.model = undefined;
     this.pending = undefined;
+    this.pendingFight = undefined;
+    this.hideCard();
     this.fighting = false;
     this.held.clear();
     this.pressed = [];

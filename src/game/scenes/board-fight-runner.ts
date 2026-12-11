@@ -9,8 +9,15 @@ export const BOARD_FIGHT_MAX_TICKS = 3000;
 /** XP both fighters start with, so a board fight depends on the heroes and the seed only. */
 const BOARD_FIGHT_XP = 0;
 
-/** Runs a board fight headless; resolves true when the attacker (team 0) wins. */
-export type BoardFightRunner = (req: FightRequest) => Promise<boolean>;
+/** What a headless board fight reports: the winner and the health each side had left. */
+export interface BoardFightResult {
+  readonly attackerWins: boolean;
+  readonly attackerHp: number;
+  readonly defenderHp: number;
+}
+
+/** Runs a board fight headless; `attackerWins` is true when the attacker (team 0) wins. */
+export type BoardFightRunner = (req: FightRequest) => Promise<BoardFightResult>;
 
 /** Attacker result from the match end: a decided match follows its winner; otherwise more health wins, and a tie holds for the defender. */
 export function attackerWinsFrom(winner: number | undefined, attackerHp: number, defenderHp: number): boolean {
@@ -58,5 +65,7 @@ export const runBoardFight: BoardFightRunner = async (req) => {
     }
   }
   const s = world.state;
-  return attackerWinsFrom(winner, teamHp(s.hp, s.kind, s.team, 0), teamHp(s.hp, s.kind, s.team, 1));
+  const attackerHp = teamHp(s.hp, s.kind, s.team, 0);
+  const defenderHp = teamHp(s.hp, s.kind, s.team, 1);
+  return { attackerWins: attackerWinsFrom(winner, attackerHp, defenderHp), attackerHp, defenderHp };
 };
