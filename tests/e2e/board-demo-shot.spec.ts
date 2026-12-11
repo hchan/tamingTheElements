@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { START } from './parity/helpers';
 
-// `?ff=boardDemo` (ideas/brainstorm/board-layer-phaser-scene.md): the Board scene mounts, an arrow key moves the cursor and R shows the
+// `?ff=boardDemo` (ideas/done/board-layer-phaser-scene.md): the Board scene mounts, an arrow key moves the cursor and R shows the
 // reach preview. Shot goes to .scratch/board-demo/ (or $SHOT_DIR).
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/board-demo';
 const frames = (page: import('@playwright/test').Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
