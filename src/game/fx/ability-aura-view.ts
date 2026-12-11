@@ -1,7 +1,8 @@
+import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { LaneWait, centreBusy } from '../hud/banner-lanes';
 import { arcadeHeroScale, visualBox } from '../views/hero-scale';
-import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
+import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { embers, glowPair, mute, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
 import { popWordStyle } from './pop-word-style';
 import { clearOfRectLists, popCeil, popLaneLift } from './pop-lanes';
@@ -20,7 +21,7 @@ import { AURAS, LASH_TICKS, SNAG_ROPE_COLOR, SNAG_SPRITE, auraPolys, POP_TICKS, 
  * the sim is paused. Fire Heal has no sim event, so a cast is a rise of the action-bar slot's `readyTick`. Removed with the scene.
  */
 const DEPTH = 6;
-const BENCHED_OR_DEAD = 16 | 32;
+const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 
 export interface AbilityFxProbe {
   readonly auras: readonly { id: number; kind: string; shape: string }[];
@@ -227,7 +228,7 @@ function updatePop(arena: Phaser.Scene, st: AuraState, p: Pop, anchor: Anchors, 
   // SNAG is a pale parchment with a thick dark outline (it was a dim tan that read grey over the lava floor, QA r77).
   const style = popWordStyle(p.word);
   p.text ??= arena.add
-    .text(p.x, p.y, style.label, { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '20px', fontStyle: 'bold', color: style.color, stroke: style.stroke, strokeThickness: style.strokeThickness })
+    .text(p.x, p.y, style.label, { fontFamily: SERIF_FONT, fontSize: '20px', fontStyle: 'bold', color: style.color, stroke: style.stroke, strokeThickness: style.strokeThickness })
     .setOrigin(0.5, 1)
     .setDepth(DEPTH + 1);
   const head = anchor.get(p.team);

@@ -53,7 +53,9 @@ export interface MorningInput {
 export function morningReport(i: MorningInput): string[] {
   const { status } = i;
   // A status file left over from an earlier night (another sha) must not speak for tonight's run.
-  const fix = status && i.fix && i.fix.sha !== status.sha ? undefined : i.fix;
+  // A needs-human fix status older than a later green run of the same status is history, not a to-do.
+  const staleHuman = (f: FixStatus): boolean => f.state === 'needs-human' && status?.state === 'pass' && Date.parse(f.finishedAt) < Date.parse(status.finishedAt);
+  const fix = status && i.fix && (i.fix.sha !== status.sha || staleHuman(i.fix)) ? undefined : i.fix;
   const push = status && i.push && i.push.sha !== status.sha ? undefined : i.push;
   let head: string;
   if (push?.pushed) head = `PUSHED ${push.sha.slice(0, 7)} to origin/main`;

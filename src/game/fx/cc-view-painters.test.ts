@@ -6,7 +6,7 @@ import { CELL } from './cc-view-atlas';
 import { FlashGate } from './flash-gate';
 import { mute } from './grim-fx';
 import {
-  BENCHED_OR_DEAD, CC_DEPTH, SLOTS, drawCrack, drawLines, drawPuff, drawRing, onMelee, onStatus, onTeam, visitHero,
+  BENCHED_OR_DEAD, CC_DEPTH, SLOTS, drawCrack, drawLines, drawPuff, drawRing, onMelee, onStatus, onTeam, resetCcPaint, visitHero,
   type CcPaint, type CcRow,
 } from './cc-view-painters';
 
@@ -22,8 +22,7 @@ function recGraphics(): Rec {
     lineStyle: (w: number, color: number, a: number) => { cur = { w, color, a }; return o; },
     lineBetween: (...args: unknown[]) => { calls.push({ fn: 'lineBetween', args }); style.push(cur); return o; },
     strokeEllipse: (...args: unknown[]) => { calls.push({ fn: 'strokeEllipse', args }); style.push(cur); return o; },
-    setDepth: () => o,
-    setBlendMode: () => o,
+    setDepth: () => o, setBlendMode: () => o,
   };
   return { calls, style, g: o as unknown as Phaser.GameObjects.Graphics };
 }
@@ -54,8 +53,7 @@ function fakeArena(): { scene: Phaser.Scene; imgs: ImgRec[]; gfx: Rec[] } {
       },
       graphics: () => {
         const g = recGraphics();
-        gfx.push(g);
-        return g.g;
+        gfx.push(g); return g.g;
       },
     },
   };
@@ -88,6 +86,8 @@ function makePaint(o: Opts = {}): { s: CcPaint; arena: ReturnType<typeof fakeAre
 function putLine(s: CcPaint, i: number, v: [number, number, number, number, number, number]): void {
   s.out.lines.set(v, i * CC_LINE_STRIDE);
 }
+const st = (id: number, expireTick: number): RenderStatus => ({ id, expireTick }) as unknown as RenderStatus;
+const proj = (team: number): RenderProjectile => ({ team }) as unknown as RenderProjectile;
 const hero = (over: Partial<RenderCharacter> = {}): RenderCharacter =>
   ({ id: 0, team: 0, flags: 0, x: 400, y: 500, px: 400, py: 500, w: 80, h: 160, ...over }) as unknown as RenderCharacter;
 
@@ -276,7 +276,6 @@ describe('drawPuff', () => {
 });
 
 describe('status and team read-outs', () => {
-  const st = (id: number, expireTick: number): RenderStatus => ({ id, expireTick }) as unknown as RenderStatus;
   it('maps status ids to the read, remaining ticks from the current tick, floored at 1 for timed ones', () => {
     const { s } = makePaint();
     s.tick = 100;
@@ -299,8 +298,8 @@ describe('status and team read-outs', () => {
 
   it('melee marks only teams 0 and 1; onTeam records the centre x of live heroes only', () => {
     const { s } = makePaint();
-    onMelee(s, { team: 1 } as unknown as RenderProjectile);
-    onMelee(s, { team: 7 } as unknown as RenderProjectile);
+    onMelee(s, proj(1));
+    onMelee(s, proj(7));
     expect([...s.meleeLive]).toEqual([0, 1]);
     onTeam(s, hero({ team: 1, x: 300, w: 80 }));
     expect(s.teamX[1]).toBe(340);
@@ -322,7 +321,7 @@ describe('visitHero', () => {
   });
 
   it('benched heroes reset their tracker slot and draw nothing', () => {
-    const { s, arena } = makePaint({ statuses: [{ id: 11, expireTick: 200 } as unknown as RenderStatus] });
+    const { s, arena } = makePaint({ statuses: [st(11, 200)] });
     s.tick = 10;
     visitHero(s, hero({ id: 3 }), still, still);
     expect(s.tracker.state(3).kind).not.toBe('none');
@@ -334,7 +333,7 @@ describe('visitHero', () => {
   });
 
   it('an iced hero gets parts and lines from the first frame, a row, depth-sorted images and one shared graphics pair', () => {
-    const { s, arena } = makePaint({ statuses: [{ id: 11, expireTick: 200 } as unknown as RenderStatus] });
+    const { s, arena } = makePaint({ statuses: [st(11, 200)] });
     s.tick = 10;
     visitHero(s, hero({ id: 1, team: 1 }), still, still);
     visitHero(s, hero({ id: 0 }), still, still);
@@ -351,7 +350,7 @@ describe('visitHero', () => {
   });
 
   it('look parts become images sized 1.7x the part size over the atlas cell, with the part tint and a depth by side', () => {
-    const { s, arena } = makePaint({ statuses: [{ id: 11, expireTick: 200 } as unknown as RenderStatus] });
+    const { s, arena } = makePaint({ statuses: [st(11, 200)] });
     s.tick = 10;
     visitHero(s, hero(), still, still);
     const parts = s.out.parts.slice(0, s.out.nParts).filter((p) => p.alpha > 0.01);
@@ -377,5 +376,28 @@ describe('visitHero', () => {
     expect(arena.imgs.filter((i) => i.frame === 'puff')).toHaveLength(2);
     visitHero(s, hero({ id: 0, team: 0, x: 400 }), still, still);
     expect(s.sPuff).toBe(1);
+  });
+});
+
+describe('resetCcPaint', () => {
+  it('clears the tracker and every per-hero latch, leaving team and counter state alone', () => {
+    const { s } = makePaint({ statuses: [st(11, 200)] });
+    s.tick = 10;
+    visitHero(s, hero({ id: 3 }), () => 1, () => 1);
+    expect(s.tracker.state(3).kind).not.toBe('none');
+    s.ringBorn[3] = 7;
+    s.puffBorn[3] = 8;
+    s.wallPrev[3] = 1;
+    s.ringSeq[3] = 4;
+    s.crackSeq[3] = 5;
+    s.teamSeen[1] = 1;
+    resetCcPaint(s);
+    expect(s.tracker.state(3).kind).toBe('none');
+    expect(s.ringBorn.every((v) => v === -1e9)).toBe(true);
+    expect(s.puffBorn.every((v) => v === -1e9)).toBe(true);
+    expect(s.wallPrev.every((v) => v === 0)).toBe(true);
+    expect(s.ringSeq.every((v) => v === 0)).toBe(true);
+    expect(s.crackSeq.every((v) => v === 0)).toBe(true);
+    expect(s.teamSeen[1]).toBe(1);
   });
 });

@@ -6,6 +6,7 @@ import { ARCADE_RACES } from './arcade-pick';
 import { TOUR_KEY } from './tour-store';
 import { serializeRun, startRun, type TourRun } from './tour-model';
 import { tourScreen } from './tour';
+import { TOUR_AGAIN_ID, TOUR_ENDING_ID } from '@ui/screens/tour';
 
 // Mirrors tests/e2e/tour-win.spec.ts: the victory screen of a saved won run (tour.ts showRun, status 'won').
 const [A, B, C] = ARCADE_RACES;
@@ -43,24 +44,24 @@ afterEach(() => {
 
 describe('won tour summary', () => {
   it('shows stages cleared and continues used', () => {
-    const text = mountWon().host.querySelector('#tourEnding')?.textContent ?? '';
+    const text = mountWon().host.querySelector(`#${TOUR_ENDING_ID}`)?.textContent ?? '';
     expect(text).toContain('Stages cleared: 9 of 9');
     expect(text).toContain('Continues used: 2 of 3');
   });
 
   it('Main Menu links to #main', () => {
-    const menu = [...mountWon().host.querySelectorAll<HTMLAnchorElement>('#tourEnding a')].find((a) => a.textContent === 'Main Menu');
+    const menu = [...mountWon().host.querySelectorAll<HTMLAnchorElement>(`#${TOUR_ENDING_ID} a`)].find((a) => a.textContent === 'Main Menu');
     expect(menu?.getAttribute('href')).toBe('#main');
   });
 
   it('Play again is focused, clears the saved run and shows the picker', () => {
     const { host, data } = mountWon();
-    const again = host.querySelector<HTMLElement>('#tourAgain');
+    const again = host.querySelector<HTMLElement>(`#${TOUR_AGAIN_ID}`);
     expect(again).not.toBeNull();
     expect(document.activeElement).toBe(again);
     again?.click();
     expect(data.has(TOUR_KEY)).toBe(false);
     expect(host.querySelector('#tourPick')).not.toBeNull();
-    expect(host.querySelector('#tourEnding')).toBeNull();
+    expect(host.querySelector(`#${TOUR_ENDING_ID}`)).toBeNull();
   });
 });

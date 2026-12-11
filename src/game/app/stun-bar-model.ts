@@ -1,7 +1,9 @@
 /**
- * Pure view-model of the stun (dizzy) bar under the health bar (ideas/in-progress/sf-stun-dizzy-bar.md).
+ * Pure view-model of the stun (dizzy) bar under the health bar (ideas/done/sf-stun-dizzy-bar.md).
  * The sim has no stun meter yet, so this is written against a small reader interface; no DOM, no Phaser.
  */
+import { clamp01 } from '../views/pose-math';
+
 export interface StunMeterReading {
   /** Current meter value, integer, 0..max. */
   readonly value: number;
@@ -25,8 +27,6 @@ export interface StunBarView {
 
 /** Fill at or above this shows the warning state. */
 export const STUN_WARNING_FRACTION = 0.75;
-
-const clamp01 = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 
 export function stunBarView(r: StunMeterReading): StunBarView {
   if (r.dizzyTicks > 0) {

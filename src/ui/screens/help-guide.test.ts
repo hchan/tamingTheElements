@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TICK_MS } from '@core/index';
 import { DEFAULT_BINDINGS, codeLabel } from '../../game/platform/input/bindings';
 import { CC_DR_RESET_TICKS } from '../../game/platform/cc-dr-window';
 import { LESSONS, PICKER_STEPS, actionBarKeys } from './help-guide';
@@ -47,7 +48,7 @@ describe('help guide data', () => {
 
   it('has a Changing sky lesson saying weather changes during a fight', () => {
     const t = LESSONS.find((l) => l.title === 'Changing sky');
-    expect(t?.text).toMatch(/change during a fight/);
+    expect(t?.text).toMatch(/Sky shifts mid-fight/);
     expect(t?.text).toMatch(/SKY badge/);
   });
 
@@ -65,6 +66,6 @@ describe('help guide data', () => {
     const t = LESSONS.find((l) => l.title === 'Repeat stuns');
     expect(t?.text).toMatch(/\bHALF\b/);
     expect(t?.text).toMatch(/\bIMMUNE\b/);
-    expect(t?.text).toContain(`about ${String(CC_DR_RESET_TICKS / 50)} s`);
+    expect(t?.text).toContain(`about ${String(CC_DR_RESET_TICKS / (1000 / TICK_MS))} s`);
   });
 });

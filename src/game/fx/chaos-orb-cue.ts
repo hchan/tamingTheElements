@@ -1,4 +1,5 @@
 import { hash01 } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * Chaos Orb cast cue (view only): a violet gather flash at the caster's hand before the orb appears. Violet motes are drawn in
@@ -8,7 +9,7 @@ import { hash01 } from './grim-fx';
  */
 export const CHAOS_SPRITE = 'chaosOrb';
 export const CHAOS_TICKS = 14;
-export const CHAOS_COLOR = 0xa99cc4;
+const CHAOS_COLOR = 0xa99cc4;
 
 export interface ChaosGather {
   /** Hand point the motes gather on. */
@@ -29,7 +30,7 @@ export function chaosGather(x: number, y: number, dir: number, age: number, redu
   const motes: { x: number; y: number; r: number }[] = [];
   if (!reduced) {
     for (let i = 0; i < 8; i++) {
-      const ang = (i / 8) * Math.PI * 2 + hash01(i, 91) * 0.6;
+      const ang = (i / 8) * TAU + hash01(i, 91) * 0.6;
       const d = (1 - t) * (26 + hash01(i, 92) * 14);
       motes.push({ x: hand.x + Math.cos(ang) * d, y: hand.y + Math.sin(ang) * d, r: 1.5 + hash01(i, 93) * 1.2 });
     }

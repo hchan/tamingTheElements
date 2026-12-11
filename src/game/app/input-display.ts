@@ -1,4 +1,6 @@
 import { el } from '@ui/dom';
+import { plural } from '../platform/text';
+import { DIR_ARROWS } from './training-input-model';
 
 /**
  * Input display for the replay viewer: the recent commands of both fighters as direction plus button chips. Pure
@@ -31,16 +33,17 @@ export const INPUT_BUTTONS: readonly { readonly bit: number; readonly label: str
   { bit: 1 << 16, label: 'R', name: 'run' },
 ];
 
-const ARROWS: Record<string, readonly [string, string]> = {
-  '0,0': ['', 'neutral'],
-  '0,-1': ['↑', 'up'],
-  '0,1': ['↓', 'down'],
-  '-1,0': ['←', 'left'],
-  '1,0': ['→', 'right'],
-  '-1,-1': ['↖', 'up-left'],
-  '1,-1': ['↗', 'up-right'],
-  '-1,1': ['↙', 'down-left'],
-  '1,1': ['↘', 'down-right'],
+/** Spoken direction name by "x,y" axis pair; the glyphs live in `DIR_ARROWS` (training-input-model.ts). */
+const DIR_NAMES: Readonly<Record<string, string>> = {
+  '0,0': 'neutral',
+  '0,-1': 'up',
+  '0,1': 'down',
+  '-1,0': 'left',
+  '1,0': 'right',
+  '-1,-1': 'up-left',
+  '1,-1': 'up-right',
+  '-1,1': 'down-left',
+  '1,1': 'down-right',
 };
 
 export interface CommandText {
@@ -54,7 +57,9 @@ export interface CommandText {
 export function describeCommand(cmd: number): CommandText {
   const x = ((cmd & RIGHT) !== 0 ? 1 : 0) - ((cmd & LEFT) !== 0 ? 1 : 0);
   const y = ((cmd & DOWN) !== 0 ? 1 : 0) - ((cmd & UP) !== 0 ? 1 : 0);
-  const [arrow, dir] = ARROWS[`${String(x)},${String(y)}`] as readonly [string, string];
+  const key = `${String(x)},${String(y)}`;
+  const arrow = DIR_ARROWS[key] as string;
+  const dir = DIR_NAMES[key] as string;
   const pressed = INPUT_BUTTONS.filter((b) => (cmd & b.bit) !== 0);
   const text = [arrow, pressed.map((b) => b.label).join('+')].filter((s) => s !== '').join(' ');
   const spoken = [...(dir === 'neutral' ? [] : [dir]), ...pressed.map((b) => b.name)].join(', ');
@@ -72,6 +77,7 @@ export interface InputRun {
  * first. Adjacent RLE entries with the same value merge into one run.
  */
 export function recentRuns(rle: Rle, tick: number, limit: number): InputRun[] {
+  if (!Number.isFinite(limit) || limit <= 0) return [];
   const spans: { cmd: number; ticks: number }[] = [];
   let end = 0;
   for (let i = 0; i + 1 < rle.length && end < tick; i += 2) {
@@ -96,15 +102,34 @@ export interface InputDisplay {
   setVisible(visible: boolean): void;
 }
 
+/** Accessible name of the input display group (also the training panel's toggle label). */
+export const INPUT_DISPLAY_LABEL = 'Input display';
+/** DOM id of the input display root (the training panel's toggle points `aria-controls` at it). */
+export const INPUT_DISPLAY_ID = 'inputDisplay';
+
 const ROWS = 6;
 /** Run entries kept per side in live use; older ones are dropped. */
 const LIVE_RUNS = 32;
 
+/** Appends one tick of `cmd` to a live RLE stream: extends the last run or starts a new one, dropping the oldest run past `maxRuns`. */
+export function pushLiveCmd(rle: number[], cmd: number, maxRuns = LIVE_RUNS): void {
+  if (rle.length >= 2 && rle[rle.length - 2] === cmd) rle[rle.length - 1] = (rle[rle.length - 1] as number) + 1;
+  else {
+    rle.push(cmd, 1);
+    if (rle.length > maxRuns * 2) rle.splice(0, 2);
+  }
+}
+
+/** Total ticks covered by an RLE stream (the sum of its counts). */
+export function rleTicks(rle: readonly number[]): number {
+  return rle.reduce((n, v, i) => (i % 2 === 1 ? n + v : n), 0);
+}
+
 export function createInputDisplay(): InputDisplay {
   const root = el('div');
-  root.id = 'inputDisplay';
+  root.id = INPUT_DISPLAY_ID;
   root.setAttribute('role', 'group');
-  root.setAttribute('aria-label', 'Input display');
+  root.setAttribute('aria-label', INPUT_DISPLAY_LABEL);
   let inputs: readonly [Rle, Rle] | undefined;
   let tickNow = 0;
 
@@ -133,7 +158,7 @@ export function createInputDisplay(): InputDisplay {
           const d = describeCommand(r.cmd);
           const li = el('li', i === 0 ? 'inputRun inputNow' : 'inputRun');
           li.dataset['cmd'] = String(r.cmd);
-          li.setAttribute('aria-label', `${d.spoken}, ${String(r.ticks)} ticks`);
+          li.setAttribute('aria-label', `${d.spoken}, ${plural(r.ticks, 'tick')}`);
           li.append(el('span', 'inputKeys', d.text), el('span', 'inputTicks', `×${String(r.ticks)}`));
           return li;
         }),
@@ -160,15 +185,9 @@ export function createInputDisplay(): InputDisplay {
       inputs = liveRle;
       const live: number[][] = liveRle;
       live.forEach((rle, side) => {
-        const cmd = cmds[side as 0 | 1];
-        if (rle.length >= 2 && rle[rle.length - 2] === cmd) rle[rle.length - 1] = (rle[rle.length - 1] as number) + 1;
-        else {
-          rle.push(cmd, 1);
-          if (rle.length > LIVE_RUNS * 2) rle.splice(0, 2);
-        }
+        pushLiveCmd(rle, cmds[side as 0 | 1]);
       });
-      const sum = (rle: number[]): number => rle.reduce((n, v, i) => (i % 2 === 1 ? n + v : n), 0);
-      update(Math.max(sum(live[0] as number[]), sum(live[1] as number[])));
+      update(Math.max(rleTicks(live[0] as number[]), rleTicks(live[1] as number[])));
     },
     setVisible: (visible) => {
       root.hidden = !visible;

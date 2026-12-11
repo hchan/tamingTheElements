@@ -21,7 +21,6 @@ const HEAD_PAD = 12;
 const FEET_PAD = 24;
 /** The caster counts this much against the foe when the band cannot clear both (it then crosses the foe). */
 export const CASTER_WEIGHT = 3;
-export const AVOID_PAD = 8;
 /** The weather badge row's lower edge: a band reaching above it hides the badge (`tte.band`). */
 const WEATHER_LINE_Y = 240;
 

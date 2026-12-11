@@ -55,4 +55,16 @@ describe('bonus rewards store', () => {
     s.setItem(BONUS_KEY, 'nope');
     expect(loadRewards(s).gold).toBe(0);
   });
+  it('moves focus to the next enabled target after a smash, else the field', () => {
+    const t = manual();
+    const { view } = bonusStageView({ element: 'fire', schedule: t.schedule, onDone: () => undefined });
+    document.body.append(view);
+    const targets = [...view.querySelectorAll<HTMLButtonElement>('.bonusTarget')];
+    targets[0]?.focus();
+    targets[0]?.click();
+    expect(document.activeElement).toBe(targets[1]);
+    targets.slice(1).forEach((b) => { b.click(); });
+    expect(document.activeElement).toBe(view.querySelector('.bonusField'));
+    view.remove();
+  });
 });

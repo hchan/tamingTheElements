@@ -4,9 +4,9 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { claimDoneReason } from '../../tools/ci/pool-check';
 import { blockerLines } from '../../tools/ci/pool-check-next';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 const TSX = resolve('node_modules/.bin/tsx');
 const SCRIPT = resolve('tools/ci/pool-check.ts');

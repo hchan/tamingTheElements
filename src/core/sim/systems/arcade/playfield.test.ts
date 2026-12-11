@@ -70,11 +70,13 @@ describe('playfield rectangle', () => {
     expect((s.x[0] ?? 0) - PF.x).toBe(PF.x + PF.w - (s.x[2] ?? 0) - CHARACTER_WIDTH);
   });
 
-  it('spawns stand on the old 1280 span, centred in the wide arena (160 px in from its ends)', () => {
+  it('spawns stand on the 1280 span, centred in the wide arena (320 px in from its ends, 480 px apart)', () => {
     const s = match(true, true).state;
     const span = (PF.w - ARENA_WIDTH) / 2;
     expect([s.x[0], s.x[2]]).toEqual([ARCADE_P1_START_X, ARCADE_P2_START_X]);
-    expect([ARCADE_P1_START_X, ARCADE_P2_START_X]).toEqual([span + 160, span + ARENA_WIDTH - 160 - CHARACTER_WIDTH]);
+    expect([ARCADE_P1_START_X, ARCADE_P2_START_X]).toEqual([span + 320, span + ARENA_WIDTH - 320 - CHARACTER_WIDTH]);
+    // SIM_VERSION 149: local Versus starts close; the gap between the hero boxes is at most 480 px.
+    expect(ARCADE_P2_START_X - ARCADE_P1_START_X - CHARACTER_WIDTH).toBeLessThanOrEqual(480);
   });
 });
 

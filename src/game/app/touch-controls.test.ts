@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHARACTERS, HERO_STYLE, characterId, type RenderView } from '@core/index';
 import { setBindings, DEFAULT_BINDINGS, getBindings } from '../platform/input/bindings';
 import { RANGED } from '../../core';
-import { TOUCH, isMeleeRace, setTouchText, touchButton, touchButtons, touchKeyLabel, touchStatus } from './touch-controls';
+import { MIN_KEY_HOLD_MS, TOUCH, isMeleeRace, setTouchText, touchButton, touchButtons, touchKeyLabel, touchStatus } from './touch-controls';
 
 type Listener = (e: { pointerId: number; preventDefault: () => void; key?: string; repeat?: boolean; stopPropagation?: () => void }) => void;
 
@@ -21,6 +21,12 @@ function fakeButton(): Record<string, unknown> {
     setAttribute: (k: string, v: string) => { attrs[k] = v; },
   };
 }
+
+type FakeBtn = { listeners: Map<string, Listener>; setPointerCapture: ReturnType<typeof vi.fn>; textContent: string; attrs: Record<string, string> };
+/** touchButton as the fakeButton shape. */
+const btn = (label: Parameters<typeof touchButton>[0]): FakeBtn => touchButton(label) as unknown as FakeBtn;
+/** A partial view as a RenderView. */
+const viewOf = (partial: object): RenderView => partial as unknown as RenderView;
 
 function stubDom(coarse: boolean): { sent: string[] } {
   const sent: string[] = [];
@@ -58,7 +64,7 @@ describe('touch controls', () => {
 
   it('holds the bound key while the finger is down and releases it once', () => {
     const { sent } = stubDom(true);
-    const b = touchButton('Super') as unknown as { listeners: Map<string, Listener>; setPointerCapture: ReturnType<typeof vi.fn> };
+    const b = btn('Super');
     const down = b.listeners.get('pointerdown');
     const e = { pointerId: 7, preventDefault: vi.fn() };
     down?.(e);
@@ -84,7 +90,7 @@ describe('keyboard activation', () => {
   it('Enter or Space holds the bound key like a finger and releases it on keyup, ignoring auto-repeat', () => {
     for (const k of ['Enter', ' ']) {
       const { sent } = stubDom(true);
-      const b = touchButton('Dash') as unknown as { listeners: Map<string, Listener> };
+      const b = btn('Dash');
       const e = key(k);
       b.listeners.get('keydown')?.(e);
       b.listeners.get('keydown')?.(key(k, true));
@@ -92,15 +98,17 @@ describe('keyboard activation', () => {
       expect(e.preventDefault).toHaveBeenCalled();
       expect(e.stopPropagation).toHaveBeenCalled();
       b.listeners.get('keyup')?.(key(k));
-      // A quick tap is held for at least 100 ms, so the sim sees the key down for a few ticks.
+      // A quick tap is held for at least MIN_KEY_HOLD_MS, so the sim sees the key down for a few ticks.
       expect(sent).toEqual([`keydown:${String(getBindings().dash[0])}`]);
-      vi.advanceTimersByTime(100);
+      vi.advanceTimersByTime(MIN_KEY_HOLD_MS - 1);
+      expect(sent).toEqual([`keydown:${String(getBindings().dash[0])}`]);
+      vi.advanceTimersByTime(1);
       expect(sent).toEqual([`keydown:${String(getBindings().dash[0])}`, `keyup:${String(getBindings().dash[0])}`]);
     }
   });
   it('a finger and a key hold the action separately: letting go of one does not release the other', () => {
     const { sent } = stubDom(true);
-    const b = touchButton('Dash') as unknown as { listeners: Map<string, Listener> };
+    const b = btn('Dash');
     const code = String(getBindings().dash[0]);
     b.listeners.get('pointerdown')?.({ pointerId: 1, preventDefault: vi.fn() });
     b.listeners.get('keydown')?.(key('Enter'));
@@ -112,7 +120,7 @@ describe('keyboard activation', () => {
   });
   it('ignores other keys and releases on blur', () => {
     const { sent } = stubDom(true);
-    const b = touchButton('Guard') as unknown as { listeners: Map<string, Listener> };
+    const b = btn('Guard');
     b.listeners.get('keydown')?.(key('a'));
     expect(sent).toEqual([]);
     b.listeners.get('keydown')?.(key('Enter'));
@@ -137,10 +145,10 @@ describe('numbered action row', () => {
   });
 
   it('reads the Element state as on, seconds left or ready, blank for a hero without one', () => {
-    const view = (tick: number, e?: { readyTick: number; activeUntil: number }): RenderView => ({
+    const view = (tick: number, e?: { readyTick: number; activeUntil: number }) => viewOf({
       arcade: () => undefined,
       actionBar: () => ({ tick, elemental: e && { name: 'Gale', kind: 4, cooldownTicks: 1750, ...e } }),
-    }) as unknown as RenderView;
+    });
     expect(touchStatus('Element', view(100, { readyTick: 1850, activeUntil: 350 }))).toBe('on');
     expect(touchStatus('Element', view(400, { readyTick: 1850, activeUntil: 350 }))).toBe('29s');
     expect(touchStatus('Element', view(1850, { readyTick: 1850, activeUntil: 350 }))).toBe('ready');
@@ -164,19 +172,19 @@ describe('numbered action row', () => {
 
   it('puts the state in words on a second line and in the accessible name', () => {
     stubDom(false);
-    const b = touchButton('Super');
-    setTouchText(b, 'Super', '40%');
+    const b = btn('Super');
+    setTouchText(b as never, 'Super', '40%');
     expect(b.textContent).toBe('9\nSuper\n40%');
-    expect((b as unknown as { attrs: Record<string, string> }).attrs['aria-label']).toBe('9 Super, 40%');
-    setTouchText(b, 'Super');
+    expect(b.attrs['aria-label']).toBe('9 Super, 40%');
+    setTouchText(b as never, 'Super');
     expect(b.textContent).toBe('9\nSuper');
   });
 
   it('reads ready or a percentage for Super and Weather and the swap cooldown for Tag', () => {
-    const view = (meter: number, charge: number, tick: number, ready: number): RenderView => ({
+    const view = (meter: number, charge: number, tick: number, ready: number) => viewOf({
       arcade: () => ({ meter: [meter, 0], weatherCharge: [charge, 0] }),
       actionBar: () => ({ tick, swapReadyTick: ready }),
-    }) as unknown as RenderView;
+    });
     expect(touchStatus('Super', view(1000, 0, 0, 0))).toBe('ready');
     expect(touchStatus('Super', view(250, 0, 0, 0))).toBe('25%');
     expect(touchStatus('Weather', view(0, 500, 0, 0))).toBe('50%');
@@ -186,9 +194,9 @@ describe('numbered action row', () => {
   });
 
   it('reads the Dash and Charge cooldowns in seconds and the Guard meter in words; blank for a ranged Charge or no hero', () => {
-    const view = (dash: number, charge: number, guard: number, guarding: boolean, id = 2): RenderView => ({
+    const view = (dash: number, charge: number, guard: number, guarding: boolean, id = 2) => viewOf({
       arcade: () => ({ active: () => id, dashIn: () => dash, chargeIn: () => charge, guard: () => guard, guarding: () => guarding }),
-    }) as unknown as RenderView;
+    });
     expect(touchStatus('Dash', view(0, 0, 1000, false))).toBe('ready');
     expect(touchStatus('Dash', view(30, 0, 1000, false))).toBe('1s');
     expect(touchStatus('Charge', view(0, 120, 1000, false))).toBe('3s');
@@ -198,7 +206,7 @@ describe('numbered action row', () => {
     expect(touchStatus('Guard', view(0, 0, 400, false))).toBe('40%');
     expect(touchStatus('Guard', view(0, 0, 400, true))).toBe('guarding');
     expect(touchStatus('Dash', view(0, 0, 1000, false, -1))).toBe('');
-    expect(touchStatus('Dash', { arcade: () => undefined } as unknown as RenderView)).toBe('');
+    expect(touchStatus('Dash', viewOf({ arcade: () => undefined }))).toBe('');
   });
 
   it('classifies a race as melee by HERO_STYLE, like the sim does for Charge (roster WP 0.4: Rokcore ranged, Wispera melee)', () => {
@@ -214,14 +222,14 @@ describe('numbered action row', () => {
   });
 
   it('names the Run button for the hero (Run Away ranged, Run Towards melee) and reads on, seconds or ready', () => {
-    const view = (tick: number, run?: { away: boolean; readyTick: number; activeUntil: number }): RenderView => ({ arcade: () => undefined, actionBar: () => ({ tick, run }) }) as unknown as RenderView;
+    const view = (tick: number, run?: { away: boolean; readyTick: number; activeUntil: number }) => viewOf({ arcade: () => undefined, actionBar: () => ({ tick, run }) });
     const run = { away: true, readyTick: 700, activeUntil: 350 };
     expect(touchStatus('Run', view(100, run))).toBe('on');
     expect(touchStatus('Run', view(400, run))).toBe('6s');
     expect(touchStatus('Run', view(700, run))).toBe('ready');
     expect(touchStatus('Run', view(100))).toBe('');
     stubDom(true);
-    const b = touchButton('Run') as unknown as { textContent: string; attrs: Record<string, string> };
+    const b = btn('Run');
     expect(b.textContent).toBe('`\nRun');
     setTouchText(b as never, 'Run', '3s', true);
     expect(b.attrs['aria-label']).toBe('` Run Away, 3s');

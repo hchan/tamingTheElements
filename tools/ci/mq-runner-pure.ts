@@ -75,3 +75,11 @@ export function resolveBrief(branch: string, subject: string, rc: number, existi
 /** Runner log file name (inside ~/claudetmp); the skip line is appended here as well as printed. */
 export const RUNNER_LOG = 'mq-runner.log';
 export const skipLine = (branch: string): string => `mq: skip ${branch} (0 ahead or missing)`;
+
+/** New queue file text with the finished row removed from the CURRENT file contents, so rows appended during a long merge survive (blank lines dropped). */
+export const removeRow = (currentRaw: string, line: string): string =>
+  currentRaw
+    .split('\n')
+    .filter((l) => l.trim() && l !== line)
+    .map((l) => `${l}\n`)
+    .join('');

@@ -2,12 +2,14 @@ import type Phaser from 'phaser';
 import type { Element, RenderView } from '@core/index';
 import { arcadePlayfield } from '@core/index';
 import { emittersFrozen } from './weather-particles';
+import { STAGE_ELEMENTS } from './terrain-fx';
+import { LOGICAL_HEIGHT } from '../boot/viewport';
 import { overlayLayers, overlayStateFor } from './ambient-overlays';
 import { setAmbientOverlay } from './ambient-overlays-view';
 import { createWeatherParticles } from './weather-particles-view';
 import { SKY_TINTS, TICK_MS } from './weather-fx';
 import { darkness, lightPhaseAt, lightTint, type LightSample } from './light-cycle';
-import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, ambientAt, type AmbientSample, type AmbientState } from './ambient-weather';
+import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, sampleAmbient, type AmbientSim, type AmbientSample, type AmbientState } from './ambient-weather';
 
 /**
  * Phaser side of the ambient (stage-driven) sky weather, brief D1 of dynamic-weather-during-match: mounts the pure schedule
@@ -21,18 +23,17 @@ import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, ambientAt, type AmbientSam
 /** Stage element to the existing weather particle kind (1 Sun/fire .. 4 Gale/air). */
 export const STAGE_KIND: Readonly<Record<Element, number>> = { fire: 1, water: 2, earth: 3, air: 4, void: 0 };
 /** RenderArcade.stage 1..4 to its element. */
-const STAGES: readonly Element[] = ['fire', 'water', 'earth', 'air'];
+const STAGES: readonly Element[] = STAGE_ELEMENTS;
 /** How strongly each state shows, per mille: the stage's weather kind is shared, so states differ by intensity for now. */
 export const STATE_INTENSITY: Readonly<Record<AmbientState, number>> = {
   clear: 0, heatHaze: 500, ashFall: 800, rain: 600, storm: 1000, fog: 400, dust: 500, sandstorm: 1000, wind: 600, lightning: 900,
 };
 /** Ambient is lighter than a cast: its tint and particles top out at this share of the cast weather's. */
-export const AMBIENT_SHARE = 0.6;
+const AMBIENT_SHARE = 0.6;
 /** Under the cast weather's sky tint (-0.75). */
 const SKY_DEPTH = -0.76;
 /** The day/night tint sits just under the ambient tint. */
 const LIGHT_DEPTH = -0.77;
-const ARENA_H = 720;
 const TALL_EXTRA = 2000;
 
 /**
@@ -116,7 +117,7 @@ export function ambientState(arena: Phaser.Scene): AmbientViewState | undefined 
   return states.get(arena)?.();
 }
 
-export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, seed: number, reduced: () => boolean): void {
+export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, seed: number, reduced: () => boolean, sim?: () => AmbientSim | undefined): void {
   const sky = arena.add.graphics().setDepth(SKY_DEPTH);
   const lightSky = arena.add.graphics().setDepth(LIGHT_DEPTH);
   let lightKey = '';
@@ -154,12 +155,12 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
     if (lk !== lightKey) {
       lightKey = lk;
       lightSky.clear();
-      if (light) lightSky.fillStyle(lt.color, lt.alpha).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, ARENA_H + 2 * TALL_EXTRA);
+      if (light) lightSky.fillStyle(lt.color, lt.alpha).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, LOGICAL_HEIGHT + 2 * TALL_EXTRA);
     }
     let s: AmbientSample = { state: 'clear', prev: 'clear', blend: BLEND_FULL };
     let d = BLEND_FULL;
     if (ar && element && active) {
-      s = ambientAt(element, seed, tick);
+      s = sampleAmbient(element, seed, tick, sim?.());
       d = duck.step(tick, ar.weather !== 0, r);
       held = { kind: STAGE_KIND[element], base: (ambientWeight(s, r) * d) / BLEND_FULL };
     } else if (f === 0 || !held) {
@@ -186,7 +187,7 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
     const key = `${String(kind)}:${tint.toFixed(4)}`;
     if (key === lastKey) return;
     lastKey = key;
-    sky.clear().fillStyle(tintDef[0], tint).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, ARENA_H + 2 * TALL_EXTRA);
+    sky.clear().fillStyle(tintDef[0], tint).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, LOGICAL_HEIGHT + 2 * TALL_EXTRA);
   };
 
   const off = (): void => {

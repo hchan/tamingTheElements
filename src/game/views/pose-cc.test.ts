@@ -4,7 +4,7 @@ import { shareCcTracker } from '../fx/cc-share';
 import { FROZEN_TINT } from './character-view-parts';
 import { PoseCc } from './pose-cc';
 import { CC_DOWNED_ROT, CC_ROT_MAX } from './cc-pose';
-import { resetPose } from './pose-math';
+import { freshPose as fresh } from './pose-math-kit';
 import { char, rig, FakeImage } from './pose-layer-test-kit';
 
 class TintImage extends FakeImage {
@@ -19,7 +19,6 @@ function setup(): { cc: PoseCc; t: CcTracker; img: TintImage } {
   shareCcTracker(scene, t);
   return { cc: new PoseCc(scene), t, img: new TintImage() };
 }
-const fresh = (): ReturnType<typeof resetPose> => resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
 
 describe('PoseCc wiring', () => {
   it('does nothing without a shared tracker', () => {

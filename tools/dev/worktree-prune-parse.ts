@@ -50,7 +50,7 @@ export function parseArgs(argv: string[]): PruneOptions {
   const o: PruneOptions = { apply: false, minAge: DEFAULT_MIN_AGE_MIN, max: DEFAULT_MAX, salvage: false, classes: false };
   const num = (flag: string, s: string | undefined): number => {
     const x = Number(s);
-    if (s === undefined || !Number.isFinite(x) || x < 0) throw new Error(`${flag} needs a number >= 0`);
+    if (s === undefined || !/^\d+(\.\d+)?$/.test(s) || !Number.isFinite(x)) throw new Error(`${flag} needs a number >= 0`);
     return x;
   };
   for (let i = 0; i < argv.length; i++) {

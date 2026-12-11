@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { ELEMENT_COLORS } from '../fx/element-colors';
 import { mute } from '../fx/grim-fx';
-import { barGrain } from './hud-math';
+import { HUD_INK, barGrain } from './hud-math';
 import { lifeTicks, readyGlow, superRimLayers } from './arcade-hud';
 import { MAX_COLOR, REST_COLOR, barFill, criticalPulse, dashSegments, grimHealthColor, healthCue, shade, fillSegments, type BarGeometry, type HudCharacter } from './bars';
 import { LOW_FLASH_AT, TRAIL_COLOR, lifeFill, stepTrail, type Trail } from './slim-hud';
@@ -95,7 +95,7 @@ export class HudBarPainter {
   private drawTicks(gfx: Phaser.GameObjects.Graphics, g: BarGeometry, maxHp: number, main: boolean): void {
     if (!this.flags.arcade || !main) return;
     const w = g.lineMax < 8 ? 1 : 2;
-    gfx.lineStyle(w, 0x0a0806, this.flags.highContrast ? 0.8 : 0.45);
+    gfx.lineStyle(w, HUD_INK, this.flags.highContrast ? 0.8 : 0.45);
     for (const x of g.mirror ? lifeTicks(maxHp, g.maxX, g.minX) : lifeTicks(maxHp, g.minX, g.maxX)) gfx.lineBetween(x, g.y - g.lineMax / 2, x, g.y + g.lineMax / 2);
   }
 

@@ -14,7 +14,7 @@ Sound effects, music and generated sound.
 
 Member ideas, in suggested priority order (work them as separate small work packages):
 
-- [audio-and-music](../brainstorm/audio-and-music.md) (in progress): Music and sound layers. Per-stage music, KO music cut, adaptive intensity at low life, ability-specific sounds, volume sliders per bus.
+- [audio-and-music](../done/audio-and-music.md) (in progress): Music and sound layers. Per-stage music, KO music cut, adaptive intensity at low life, ability-specific sounds, volume sliders per bus.
 - [ai-generated-sound](../done/ai-generated-sound.md) (in progress): AI-generated sound effects and music. Today every cue is synthesised in the browser (src/game/audio/element-sfx.ts:
 
 ## Bundles (2026-11-17)
@@ -25,7 +25,7 @@ Only two members: one small bundle.
 
 ### AU-1 Music and generated sound
 
-- Members: [audio-and-music](../brainstorm/audio-and-music.md), [ai-generated-sound](../done/ai-generated-sound.md)
+- Members: [audio-and-music](../done/audio-and-music.md), [ai-generated-sound](../done/ai-generated-sound.md)
 - Size: M
 - Shared files: src/game/audio/*, tools/audio-gen/*, asset manifest, tools/ci/size-budget.json
 - Flags: PC-offloadable (generation); no sim impact; no browser needed except one smoke

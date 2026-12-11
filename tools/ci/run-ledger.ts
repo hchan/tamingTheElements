@@ -35,6 +35,8 @@ export interface RunRow {
   pushed?: boolean;
   blockers?: string[];
   note?: RunNote;
+  /** Push slot (23, 02 or 05) of a 'push' row. */
+  slot?: '23' | '02' | '05';
 }
 export type FoldedRun = Omit<RunRow, 'event'> & { events: RunRow['event'][] };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SPARK_STYLE, KO_PUNCH_MS, KO_PUNCH_ZOOM, SPARK_STYLE, koPunchZoom, sparkStyleFor, KO_WASH_MS, KO_WASH_PEAK, koWashStrength, KO_SPLIT_MS, KO_SPLIT_PEAK, koSplitAmount, RING_MS, ringFrame, ringReach, SUPER_FLASH_MS, SUPER_FLASH_PEAK, SUPER_FRACTION_FALLBACK, SUPER_NUMBER_MS, lifeFraction, superFlashAlpha, superNumberFrame, superNumberSize, STREAKS_BY_STRENGTH, STREAK_MS, streakFrame, RECOIL_TICKS, NO_RECOIL, CORE_MS, coreFrame, POP_MS, popFrame, popSize, recoilPose, POSE_HOLD_MS, SHAKE_BOOST, poseHoldMs, shakeBoost, LUNGE_TICKS, lungeOffset, popMerges, popNear, popStaggerY, POP_STAGGER_PX, POP_STAGGER_MAX, tintTowardsWhite } from './hit-feel';
+import { DEFAULT_SPARK_STYLE, KO_PUNCH_MS, KO_PUNCH_ZOOM, SPARK_STYLE, koPunchZoom, sparkStyleFor, KO_WASH_MS, KO_WASH_PEAK, KO_WASH_RISE_MS, koWashStrength, KO_SPLIT_MS, KO_SPLIT_PEAK, koSplitAmount, RING_MS, ringFrame, ringReach, SUPER_FLASH_MS, SUPER_FLASH_PEAK, SUPER_FRACTION_FALLBACK, SUPER_NUMBER_MS, lifeFraction, superFlashAlpha, superNumberFrame, superNumberSize, STREAKS_BY_STRENGTH, STREAK_MS, streakFrame, RECOIL_TICKS, NO_RECOIL, CORE_MS, coreFrame, POP_MS, popFrame, popSize, recoilPose, POSE_HOLD_MS, SHAKE_BOOST, poseHoldMs, shakeBoost, LUNGE_TICKS, lungeOffset, popMerges, popNear, popStaggerY, POP_STAGGER_PX, POP_STAGGER_MAX, tintTowardsWhite } from './hit-feel';
 
 describe('sparkStyleFor', () => {
   it('has a distinct style per element and a default', () => {
@@ -33,7 +33,8 @@ describe('koWashStrength', () => {
     expect(koWashStrength(KO_WASH_MS, false)).toBe(0);
     expect(koWashStrength(Number.NaN, false)).toBe(0);
     expect(koWashStrength(300, true)).toBe(0);
-    expect(koWashStrength(120, false)).toBeCloseTo(KO_WASH_PEAK, 6);
+    expect(koWashStrength(KO_WASH_RISE_MS, false)).toBeCloseTo(KO_WASH_PEAK, 6);
+    expect(koWashStrength(KO_WASH_RISE_MS / 2, false)).toBeCloseTo(KO_WASH_PEAK / 2, 6);
     expect(koWashStrength(500, false)).toBeLessThan(KO_WASH_PEAK);
     expect(koWashStrength(500, false)).toBeGreaterThan(koWashStrength(900, false));
   });

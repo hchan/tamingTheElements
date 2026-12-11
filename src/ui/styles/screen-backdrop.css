@@ -1,0 +1,32 @@
+/* Credits (About) and Settings header splash backdrops (applyBackdrop sets --splash-bg and data-splash): art under a scrim that
+   darkens toward the bottom so the mid-teal lower third of the water art keeps the heading readable; absent art = no rule. */
+#menu .menuPage > .heading[data-splash="credits"],
+#menu .menuPage > .heading[data-splash="settings"],
+#battle > .heading[data-splash="loading"],
+#battle > .heading[data-splash="intro"] {
+  background:
+    linear-gradient(rgb(8 8 14 / 0.5), rgb(8 8 14 / 0.9)),
+    var(--splash-bg) center / cover no-repeat;
+  border-radius: 8px;
+  padding: 14px 14px;
+  /* The gold-leaf rule (02-menu-controls.css) clips its gradient to the glyphs and makes the fill transparent; the shorthand above
+     resets that clip, so without a solid fill the heading is an empty dark bar. Draw the lettering as plain gold on the scrim. */
+  -webkit-text-fill-color: var(--color-heading);
+  color: var(--color-heading);
+  filter: none;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+}
+
+/* About body text sits on a dark card (same family as the Online lobby card) so the full-brightness page art never runs under it. */
+#menu .menuPage > .aboutPanel {
+  box-sizing: border-box;
+  margin: 0.8em 0;
+  padding: 0.4em 1em;
+  border-radius: 8px;
+  background: rgba(10, 10, 30, 0.82);
+  color: #fff;
+}
+#menu .menuPage > .aboutPanel p:first-child,
+#menu .menuPage > .aboutPanel h2:first-child {
+  margin-top: 0.4em;
+}

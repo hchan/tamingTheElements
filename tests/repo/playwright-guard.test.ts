@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const CONFIGS = ['playwright.config.ts', 'playwright.pages.config.ts', 'playwright.itch.config.ts', 'playwright.visual.config.ts'];
+const CONFIGS = ['playwright.config.ts', 'playwright.pages.config.ts', 'playwright.visual.config.ts'];
 
 describe('playwright configs take a browser slot', () => {
   it('every config calls the guard', () => {
@@ -43,7 +43,7 @@ describe('playwright configs take a browser slot', () => {
 
   it('a bare playwright run is refused; --list and a held slot are allowed', () => {
     const run = (args: string[], held: string) =>
-      spawnSync('node_modules/.bin/playwright', ['test', '--config', 'playwright.itch.config.ts', ...args], {
+      spawnSync('node_modules/.bin/playwright', ['test', '--config', 'playwright.pages.config.ts', ...args], {
         encoding: 'utf8',
         env: { ...process.env, CI: '', TTE_BROWSER_SLOT_HELD: held },
       });

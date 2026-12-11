@@ -63,6 +63,13 @@ describe('terrain fx: every terrain event gives its feedback (fake sink, feedbac
     expect(f.lines).toEqual([]);
   });
 
+  it('blastBlocked (a rock covers a Fire Bomb blast) sparks at the point and says "Rock blocks the shot"', () => {
+    const f = fakeSink();
+    new TerrainFx(f.sink).consume([ev(SimEventKind.blastBlocked, 5, { x: 120, y: 340 })]);
+    expect(f.calls).toEqual(['blocked 120 340']);
+    expect(f.lines).toEqual([BLOCKED_LINE]);
+  });
+
   it('projectileBlocked sparks at the point and says "Rock blocks the shot"', () => {
     const f = fakeSink();
     new TerrainFx(f.sink).consume([ev(SimEventKind.projectileBlocked, 5, { x: 300, y: 400 })]);

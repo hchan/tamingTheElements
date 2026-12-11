@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { levelFromXp, newEmptyState, type SaveV2 } from '@core/menu-index';
-import type { Result, SaveStore } from '../../game/platform/storage/save-store';
-import { objectivesScreen, type ObjectivesDeps } from './objectives';
+import type { Result } from '../../game/platform/storage/save-store';
+import { CAPTURE_NOTICE_ID, objectivesScreen, type ObjectivesDeps } from './objectives';
+import { fakeStore, type FakeStore } from './settings-kit';
 
 const member = (xp: number): SaveV2['garrison'][number] => ({
   id: 'a',
@@ -23,22 +24,11 @@ function chapter2Met(): SaveV2 {
   return { ...newEmptyState(), chapter: 2, garrison };
 }
 
-function store(
-  initial: Result<SaveV2>,
-  saveResult: Result<SaveV2> | null = null,
-): SaveStore & { saved: SaveV2[] } {
-  const saved: SaveV2[] = [];
-  return {
-    saved,
-    load: () => Promise.resolve(initial),
-    save: (s) => {
-      saved.push(s);
-      return Promise.resolve(saveResult ?? { ok: true as const, value: s });
-    },
-    clear: () => Promise.resolve(),
-    exportJson: () => Promise.resolve({ ok: true as const, value: '{}' }),
-    importJson: () => Promise.reject(new Error('unused')),
-  };
+function store(initial: Result<SaveV2>, saveResult: Result<SaveV2> | null = null): FakeStore {
+  const s = fakeStore();
+  s.loadResult = initial;
+  s.saveResult = saveResult;
+  return s;
 }
 
 let host: HTMLElement | null = null;
@@ -103,14 +93,24 @@ describe('objectives screen in the DOM', () => {
     const h = await mount({ store: s, navigate, captureKey: () => 'Q' });
     advance(h)?.click();
     await vi.waitFor(() => {
-      expect(h.querySelector('#captureNotice')).not.toBeNull();
+      expect(h.querySelector(`#${CAPTURE_NOTICE_ID}`)).not.toBeNull();
     });
     expect(s.saved.map((x) => x.chapter)).toEqual([2]);
-    expect(h.querySelector('#captureNotice')?.textContent).toContain('Snag unlocked!');
-    expect(h.querySelector('#captureNotice')?.textContent).toContain('Press Q');
+    expect(h.querySelector(`#${CAPTURE_NOTICE_ID}`)?.textContent).toContain('Snag unlocked!');
+    expect(h.querySelector(`#${CAPTURE_NOTICE_ID}`)?.textContent).toContain('Press Q');
     expect(h.querySelector('#continueToGarrison')?.getAttribute('href')).toBe('#garrison');
     expect(h.querySelector('h1')?.textContent).toBe('Chapter 2 Objectives');
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('advancing to chapter 2 moves focus to the Continue to the Garrison link', async () => {
+    const s = store({ ok: true, value: save(1, 5) });
+    const h = await mount({ store: s, navigate: vi.fn(), captureKey: () => 'Q' });
+    advance(h)?.click();
+    await vi.waitFor(() => {
+      expect(h.querySelector('#continueToGarrison')).not.toBeNull();
+    });
+    expect(document.activeElement?.id).toBe('continueToGarrison');
   });
 
   it('advancing from a later chapter goes straight to the battleground', async () => {
@@ -141,6 +141,53 @@ describe('objectives screen in the DOM', () => {
       expect(s.saved).toHaveLength(1);
       expect(btn?.disabled).toBe(false);
     });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(document.querySelector('#saveStatus[role=status]')?.textContent).toContain('Could not save');
+  });
+
+  it('a rejecting save re-enables the button and shows the message', async () => {
+    const s = store({ ok: true, value: chapter2Met() });
+    s.save = () => Promise.reject(new Error('boom'));
+    const navigate = vi.fn();
+    const h = await mount({ store: s, navigate, captureKey: () => 'C' });
+    const btn = advance(h);
+    btn?.click();
+    await vi.waitFor(() => {
+      expect(btn?.disabled).toBe(false);
+    });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(document.querySelector('#saveStatus[role=status]')?.textContent).toContain('Could not save');
+  });
+
+  it('a rejecting load degrades to the empty view and clears aria-busy', async () => {
+    const s = store({ ok: true, value: newEmptyState() });
+    s.load = () => Promise.reject(new Error('boom'));
+    const h = await mount({ store: s, navigate: vi.fn() });
+    expect(h.querySelector('.menuPage')?.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('unmounting while the advance save is pending does not navigate', async () => {
+    const s = store({ ok: true, value: chapter2Met() });
+    let resolveSave: (r: Result<SaveV2>) => void = () => undefined;
+    s.save = (st) =>
+      new Promise<Result<SaveV2>>((res) => {
+        resolveSave = (r) => {
+          res(r.ok ? { ok: true, value: st } : r);
+        };
+      });
+    const navigate = vi.fn();
+    host = document.createElement('div');
+    document.body.append(host);
+    const screen = objectivesScreen({ store: s, navigate, captureKey: () => 'C' });
+    screen.mount(host);
+    await vi.waitFor(() => {
+      expect(advance(host as HTMLElement)).not.toBeNull();
+    });
+    advance(host)?.click();
+    screen.unmount();
+    resolveSave({ ok: true, value: chapter2Met() });
+    await Promise.resolve();
+    await Promise.resolve();
     expect(navigate).not.toHaveBeenCalled();
   });
 

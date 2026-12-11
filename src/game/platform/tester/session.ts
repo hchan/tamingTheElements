@@ -5,7 +5,7 @@
  */
 import type { ArenaCheat, BenchRow, SimFlags, TickCheats } from '@core/menu-index';
 import { SAVE_KEY, createMemoryStorage, type SaveStore, type StorageAdapter } from '../storage/save-store';
-import { createLocalSaveStore } from '../storage/local-save-store';
+import { createLocalSaveStore, safeLocalStorage } from '../storage/local-save-store';
 
 export interface TesterOptions {
   /** Capture (and every other ability) usable in any chapter: sets the recorded `testerCapture` sim flag. */
@@ -227,7 +227,7 @@ export class TesterSession {
   }
 }
 
-/** The app-wide session: sessionStorage for the state and the throwaway save, localStorage only as the seed. */
+/** The app-wide session: state is never stored and the throwaway slot is in memory; localStorage is only the seed. */
 export const tester = new TesterSession(
   browserMem(() => globalThis.sessionStorage),
   browserMem(() => globalThis.localStorage),
@@ -251,7 +251,10 @@ export function createTesterStore(real: SaveStore, session: TesterSession, now: 
   };
 }
 
+/** Stands in for blocked localStorage: an empty save. */
+const EMPTY_READER: Pick<Storage, 'getItem'> = { getItem: () => null };
+
 /** Save storage for the synchronous menu readers (main menu, garrison, settings). */
 export function activeSaveStorage(): Pick<Storage, 'getItem'> {
-  return tester.saveStorage(globalThis.localStorage);
+  return tester.saveStorage(safeLocalStorage() ?? EMPTY_READER);
 }

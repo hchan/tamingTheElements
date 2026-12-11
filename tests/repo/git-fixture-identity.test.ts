@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // The PC has no global git identity: a fixture repo that commits, rebases or merges needs a repo-local one
-// (tests/repo/helpers/git-fixture.ts `gitInit`, or an explicit local `user.email`).
+// (tests/repo/helpers/git-fixture.ts `gitInit`, tests/repo/scratch-git-testkit.ts `scratchGit`, which passes `-c user.email`, or an explicit local `user.email`).
 const DIR = __dirname;
 const INITS = /'init'|"init"|\bgit init\b/;
-const OK = /helpers\/git-fixture|user\.email|GIT_COMMITTER_EMAIL/;
+const OK = /helpers\/git-fixture|scratch-git-testkit|user\.email|GIT_COMMITTER_EMAIL/;
 
 function filesMissingIdentity(files: { name: string; text: string }[]): string[] {
   return files.filter((f) => INITS.test(f.text) && !OK.test(f.text)).map((f) => f.name);

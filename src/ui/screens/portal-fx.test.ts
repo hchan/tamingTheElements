@@ -60,6 +60,24 @@ describe('portal-fx', () => {
     expect(list).toHaveLength(0);
   });
 
+  it.each([
+    { name: 'rng 0', v: 0, x: 0, maxLife: 20, size: 2, vy: -0.8 },
+    { name: 'rng 0.999', v: 0.999, x: 99.9, maxLife: 49, size: 5.996, vy: -2.798 },
+  ])('spawnEmber stays in range at $name', ({ v, x, maxLife, size, vy }) => {
+    const e = spawnEmber(100, 50, () => v);
+    expect(e.y).toBe(50);
+    expect(e.life).toBe(0);
+    expect(e.maxLife).toBeGreaterThanOrEqual(20);
+    expect(e.maxLife).toBeLessThanOrEqual(49);
+    expect(e.maxLife).toBe(maxLife);
+    expect(e.size).toBeGreaterThanOrEqual(2);
+    expect(e.size).toBeLessThan(6);
+    expect(e.size).toBeCloseTo(size, 6);
+    expect(e.vy).toBeLessThan(0);
+    expect(e.vy).toBeCloseTo(vy, 6);
+    expect(e.x).toBeCloseTo(x, 6);
+  });
+
   it('animates on hover and stops on leave', () => {
     const { fx, target, frames, cancelled } = setup(false);
     expect(fx.running).toBe(false);

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hermetic } from './disk-guard-hermetic';
+import { scratchGit } from './scratch-git-testkit';
 
 const GUARD = join(process.cwd(), 'tools/ci/disk-guard-90pct.sh');
 const RM = join(process.cwd(), 'tools/ci/rm-merged-worktrees.sh');
@@ -22,8 +23,7 @@ function fixture(): Fixture {
   const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dg90-'));
   const repo = join(dir, 'repo');
   mkdirSync(repo, { recursive: true });
-  const git = (cwd: string, ...a: string[]): string =>
-    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+  const git = (cwd: string, ...a: string[]): string => scratchGit(cwd)(...a);
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'base');
   return { dir, repo, wt: (n) => join(repo, '.claude', 'worktrees', n), git };

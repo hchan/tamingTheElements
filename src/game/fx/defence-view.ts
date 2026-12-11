@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { drawnBox } from '../views/hero-scale';
-import { SimEventKind, type RenderArcade, type RenderCharacter, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
+import { ROLL_ENABLED, SimEventKind, type RenderArcade, type RenderCharacter, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { createPopBoard } from './defence-pops';
 import { TRAIL_SLOTS, createDefenceTrail } from './defence-trail';
@@ -121,7 +121,7 @@ export function mountDefenceView(
   const clash = mountClashView(scene, view, prefs);
   const echo = mountEchoAfterimage(scene, view, fighters, prefs);
   // Prefs are read on defence events (and once a second for the trails and the shield rim), never per frame.
-  const fx = new DefenceFx(sink, { reducedMotion: () => prefs().reduceMotion, teamOf });
+  const fx = new DefenceFx(sink, { reducedMotion: () => prefs().reduceMotion, teamOf, superJump: (id) => view.arcade()?.superJump(id) === true, roll: (id) => ROLL_ENABLED && view.arcade()?.roll(id) === true });
 
   const sampleProjectile = (p: RenderProjectile): void => {
     if (p.id >= SLOTS) return;

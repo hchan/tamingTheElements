@@ -103,3 +103,13 @@ describe('unreachable tolerance', () => {
     expect(await a.q.waitRaw('raw-x')).toBe(0);
   });
 });
+
+describe('unknown state', () => {
+  it('ends with exit 93 after a few polls instead of polling forever', async () => {
+    const a = setup(`case "$*" in *version*) echo '{"proto":1,"caps":[]}';; *log*) echo '{"proto":1,"state":"unknown","text":"","offset":"x"}';; esac`);
+    await expect(a.q.waitRaw('raw-x')).rejects.toMatchObject({ code: 93 });
+    const logs = a.lines().filter((l) => l.includes(' log '));
+    expect(logs.length).toBe(3);
+    expect(logs.every((l) => l.includes('--offset 0'))).toBe(true);
+  }, 10_000);
+});

@@ -2,6 +2,7 @@
 status: idea
 blocked-by: open slices touch the frozen merge-queue and gate.ts
 added: 2026-11-30
+priority: medium
 ---
 # Shared lease primitive for gate locks (re-architecture slice 2)
 
@@ -21,3 +22,4 @@ One lease (name, holder pid, token, heartbeat, hard deadline) in a lock director
 - CHECKED 2026-12-01 (rearch-lease-system builder): no open 2b slice is available to this builder. The only OPEN ones are merge-queue (frozen until after the 02:00 push) and gate.ts (owned by another builder today). No code changed.
 - DONE slice 2b-browser-slot: `tryAcquire`/`release` in `browser-slot.ts` now take a `<dir>.lease` via `acquireLease` (hard deadline owner.startedAt + STALE_AGE_MS), keep the dir + owner.json mirror, and reclaim a stale dir by rename-aside (a fresh lock that slipped in is put back, not deleted); optional `log` arg on `tryAcquire` receives reclaim reasons (callers do not pass it yet). Tests in `tests/repo/browser-slot.test.ts` ("browser-slot lease"). gate.ts has no lock of its own (nothing to wire). Still OPEN: merge-queue (frozen until after the 02:00 push). Also note: idea-claim.ts claims are permanent mkdir claims, not leases.
 - DONE slice 2b-3 (cpu-slot): the slot lease clock is now the wait's own `now` (`SLOT_MAX_AGE_MS` 4 h hard deadline, `pidAlive` for dead-pid reclaim); reclaim reasons already reach `cpu-slot-lease.log`. New tests (past-deadline reclaim with a live pid, live holder blocks) in `tests/repo/cpu-slot.test.ts`.
+- DONE slice 2b-2a (gate-lock-reclaim-log-callers): `dedupeFast` and `redmain:fix` now pass a `log` to gate-locks so lease reclaim reasons are logged; tests in `tests/repo/gate-fast-dedupe.test.ts` and `tests/repo/redmain-fix.test.ts`. See `ideas/done/gate-lock-reclaim-log-callers.md`.

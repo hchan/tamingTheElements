@@ -4,7 +4,7 @@ import { ELEMENT_IDLE_DEFAULTS, IDLE_LOOKS } from '../platform/idle-look';
 import type { Box } from '../views/hero-scale';
 import { AURAS } from './ability-aura';
 import {
-  BOX_MARGIN, INNER_ALPHA_MAX, LINES, LINE_STRIDE, MAX_PARTS_TOTAL, PARTS, StrikeBudget, TIER_CAPS, IDLE_SHAPES,
+  BOX_MARGIN, HIGH_CONTRAST_PARTS, INNER_ALPHA_MAX, LINES, LINE_STRIDE, MAX_PARTS_TOTAL, PARTS, StrikeBudget, TIER_CAPS, IDLE_SHAPES,
   fxTier, IDLE_FRAMES, idleLines, idleParts, makeCtx, makeParts, strikeAge, wallFade, type IdleCtx, type IdleTier,
 } from './idle-aura';
 import { STATUS_LOOKS } from './status-fx';
@@ -36,6 +36,23 @@ describe('tier caps', () => {
     const look = ELEMENT_IDLE_DEFAULTS.fire;
     const c = ctx({ age: 10 });
     expect(idleParts(look, SMALL, c, PARTS, 0)).toBeLessThan(idleParts(look, BIG, c, PARTS, 0));
+  });
+  it('high contrast caps every element and tier at HIGH_CONTRAST_PARTS, while the full tier writes more without it', () => {
+    expect(HIGH_CONTRAST_PARTS).toBe(6);
+    const maxFor = (look: IdleLook, tier: IdleTier, highContrast: boolean): number => {
+      let m = 0;
+      for (let age = 0; age < 400; age += 13) m = Math.max(m, idleParts(look, BIG, ctx({ tier, age, salt: age, highContrast }), PARTS, 0));
+      return m;
+    };
+    let uncappedFull = 0;
+    for (const el of ELS) {
+      const look = ELEMENT_IDLE_DEFAULTS[el];
+      for (const tier of ['full', 'phone', 'min'] as IdleTier[]) {
+        expect(maxFor(look, tier, true), `${el} ${tier}`).toBeLessThanOrEqual(HIGH_CONTRAST_PARTS);
+        if (tier === 'full') uncappedFull = Math.max(uncappedFull, maxFor(look, tier, false));
+      }
+    }
+    expect(uncappedFull).toBeGreaterThan(HIGH_CONTRAST_PARTS);
   });
   it('none element or zero amount writes nothing', () => {
     expect(idleParts({ element: 'none', signature: 'none', motif: 'none', amount: 0 }, BIG, ctx(), PARTS, 0)).toBe(0);

@@ -1,4 +1,7 @@
+import { TICK_MS } from '@core/menu-index';
 import { mute } from './grim-fx';
+
+export { TICK_MS };
 
 export type CcKind = 'reel' | 'stagger' | 'recoil' | 'gust' | 'locked' | 'drag' | 'mired' | 'snared' | 'flung' | 'iced' | 'downed' | 'silenced' | 'dazed';
 export type CcKindOrNone = CcKind | 'none';
@@ -51,7 +54,6 @@ export const RELEASE_MS: Readonly<Record<Exclude<CcRelease, 'none'>, number>> = 
   shake: 140, snap: 60, settle: 100, unwind: 200, crack: 100, slack: 250, burst: 250, dissolve: 150, lighten: 120, glob: 200, rise: 200,
 };
 export const REDUCED_RELEASE_MS = 120;
-export const TICK_MS = 20;
 export const HOLD_IN_TICKS = 4;
 export const SLOW_DRAG_GAIT = 0.75;
 export const MIRE_GAIT = 0.6;
