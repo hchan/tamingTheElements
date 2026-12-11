@@ -43,3 +43,4 @@ Source of the idea: Archon II. Concentric element bands (Fire, Air, Water, Earth
 2026-12-10: slice D scene resolve, [board-scene-resolve-fight](../done/board-scene-resolve-fight.md): `Board.resolveFight(attackerWins)` finishes the pending contest (`finishFight`), emits `board-line`. Still open in D: the caller that runs the Arena fight.
 
 2026-12-10: slice D fight caller, [board-scene-fight-caller](../done/board-scene-fight-caller.md): `src/game/scenes/board-fight-runner.ts` runs the headless fight and `Board` calls `resolveFight` with the result. Still open in D: registering the scene, the menu entry.
+2026-12-11: slice D Phaser scene confirmed complete on main (Board.ts, registered, `?ff=boardDemo`, announcer, fight caller, pad polling, dom tests, board-demo-shot spec green on PC). Nothing left to build in D except the owner-gated menu entry: [board-scene-slice-d-verified](../done/board-scene-slice-d-verified.md). Parent stays open.
