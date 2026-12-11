@@ -31,7 +31,12 @@ export interface PushStatus {
   readonly gateNote?: string;
   /** Which history views fed the PC-blocker read: mode, a fallback reason when the ledger was unavailable, and the `push source:` lines. */
   readonly readSource?: { readonly mode: PushReadMode; readonly fallback?: string; readonly diff: readonly string[] };
+  /** The push slot (23:00, 02:00, 05:00 local) that made this attempt (tools/ci/push-slot.ts); absent for the legacy 02:00 chain. */
+  readonly slot?: PushSlot;
 }
+export type PushSlot = '23' | '02' | '05';
+/** Where a push attempt runs its gate and which slot it records (defaults: the nightly worktree, no slot). */
+export interface PushRunOpts { readonly wtRel?: string; readonly slot?: PushSlot }
 
 /**
  * Note for a PC gate red that does not block the push (flaky class, or its sha outside the push range: not a descendant of origin/main
@@ -77,7 +82,7 @@ export const pushStatusPath = (dir: string): string => join(dir, 'nightly-push-s
 
 /** Dual-write one 'push' row to the run ledger after a push status write (never throws; the status file stays the source of truth). */
 export function appendPushRun(dir: string, s: PushStatus): void {
-  appendRunSafe(dir, { runId: `push-${(s.pushedSha ?? s.sha).slice(0, 12)}-${s.finishedAt}`, kind: 'push', sha: s.pushedSha ?? s.sha, startedAt: s.finishedAt, endedAt: s.finishedAt, verdict: s.verdict, code: 0, pushed: s.pushed, blockers: [...s.blockers], reason: s.reason ?? '', logRef: 'nightly-push-status.json' });
+  appendRunSafe(dir, { runId: `push-${(s.pushedSha ?? s.sha).slice(0, 12)}-${s.finishedAt}${s.slot ? `-${s.slot}` : ''}`, kind: 'push', sha: s.pushedSha ?? s.sha, startedAt: s.finishedAt, endedAt: s.finishedAt, verdict: s.verdict, code: 0, pushed: s.pushed, blockers: [...s.blockers], reason: s.reason ?? '', logRef: 'nightly-push-status.json', ...(s.slot ? { slot: s.slot } : {}) });
 }
 
 export function describePush(s: PushStatus | undefined): string[] {
