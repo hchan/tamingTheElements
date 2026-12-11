@@ -138,3 +138,22 @@ Measured ([hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)): dark
 2026-12-10 (coordinator): [hard-ai-usage-l5-vs-l3](../done/hard-ai-usage-l5-vs-l3.md) shows cast rate is not the gap (casts/min L5 vs L3: under-played heroes 49.0 vs 58.3, over-played 13.4 vs 20.3); the likely lever is value per cast (hypothesis). [hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md) was NO-GO (sd 24.39 to 24.64), flag parked.
 
 2026-12-10 (builder): [hard-ai-damage-per-cast-column](../done/hard-ai-damage-per-cast-column.md) adds `damagePerCast` to `tools/sim/ability-usage.ts` rows, table and JSON, plus `compareLevels(a, b)` for the L5 vs L3 delta. The measurement itself is a follow-up. Parent stays open.
+
+## Progress 2026-12-10 (hard-ai-damage-per-cast-measure)
+
+[hard-ai-damage-per-cast-measure](../done/hard-ai-damage-per-cast-measure.md): L5 minus L3 damagePerCast (estimates, 4 seeds, full roster). Under-played heroes lose 5.1 damage per cast on average (11 damage slots; ishimi circus-of-slime -24.5, hyalia bell-pulse -15.5, quarrak hurl-rock -10.7), over-played heroes gain 0.4 (9 slots). So yes, value per cast tracks the spread: Hard casts more but the weak ranged and projectile kits land less per cast, while strong melee and control kits are unchanged. Correlation only; next step is to split by range and hit rate (aim or spacing at L5), then a dark-flag test. Parent stays open.
+
+## Progress 2026-12-10 (hard-ai-damage-split-by-range)
+
+[hard-ai-damage-split-by-range](../done/hard-ai-damage-split-by-range.md): L5 vs L3, 8 seeds, full roster (estimates). The damagePerCast drop (mean -3.63 over 39 damage slots) is hit rate (-3.93); damage per hit is flat (+0.30) and cast distance rises only about 25 units. Weak ranged kits go from about 0.5 to about 0.2 hits per cast. Likely target-side dodging when both fighters are Hard (hypothesis). Next step: add an asymmetric level option to `tools/sim/ability-usage.ts` (per-team AI level) and run Hard shooter vs L3 target and the reverse; if the drop follows the target level, try a dark flag that stops Hard from dashing when a projectile is not yet in flight, else none. Parent stays open.
+
+## Progress 2026-12-10 (hard-ai-asymmetric-level-measure)
+
+[hard-ai-asymmetric-level-measure](../done/hard-ai-asymmetric-level-measure.md): `ability-usage.ts` now has `--level-a/--level-b/--track`. 8 seeds, full roster, shooter hit/cast over 39 damage slots (estimates): L3 v L3 0.935, Hard v Hard 0.714, Hard shooter v L3 target 0.938, L3 shooter v Hard target 0.707. The drop follows the TARGET's level, not the shooter's: Hard shoots as well as L3, Hard targets dodge more. Next step: the dark-flag test that stops Hard from dashing when a projectile is not yet in flight (see [hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)), judged by the Hard-target hit rate. Parent stays open.
+
+## Progress 2026-12-10 (hard-ai-target-avoidance-by-plan)
+
+[hard-ai-target-avoidance-by-plan](../done/hard-ai-target-avoidance-by-plan.md): 8 seeds, full roster (estimates). Shot hit rate L3 target 50.6
+## Progress 2026-12-10 (hard-ai-target-avoidance-by-plan)
+
+[hard-ai-target-avoidance-by-plan](../done/hard-ai-target-avoidance-by-plan.md): 8 seeds, full roster (estimates). Shot hit rate L3 target 50.6%, Hard target 18.8%; guard-reacted shots are alike (12-13% hit), move-only shots drop 68.6% to 33.1% and far fewer shots threaten a Hard target (152931 vs 204826), dash is rare. Hard targets win by movement, not dash or guard. Parent stays open.

@@ -72,6 +72,7 @@
     "battle-failures.spec.ts": "P0",
     "battle-teardown.spec.ts": "P0",
     "bench-heal-notice.spec.ts": "P2",
+    "bench-heal-pip-shot.spec.ts": "P2",
     "callout-pop-lanes.spec.ts": "P2",
     "cast-tint.spec.ts": "P2",
     "clash-halo-shot.spec.ts": "P2",

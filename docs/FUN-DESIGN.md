@@ -1857,3 +1857,23 @@ Tag rule 4 in section 2.31 (written by the assists and Tag slice; read the swap 
 (60, ESTIMATE) and the pure `snapbackAllowed`. It is refused in a super, while invulnerable, with no living bench hero, or with the
 meter short of the cost. The forced swap books no cooldown on the victim. Nothing in `src/core/sim` imports it, so there is no
 SIM_VERSION bump and goldens are unchanged.
+
+### 2.33 Dark Archon quirk flags (all off; idea `archon-special-piece-behaviours`)
+
+Three quirks from Archon II are built dark: each flag is `false`, so nothing changes, there is no SIM_VERSION bump and goldens are
+unchanged. Turning one on is a sim change (bump and re-record, with a stated reason). All are Arcade only.
+`tests/repo/archon-quirks-doc.test.ts` pins the names, the `false` values and the tick count below.
+
+- **Siren stand-still: `STILL_CAST_ENABLED`** (`src/core/sim/arcade-numbers.ts`, about line 283). When on, the caster of an
+  ability with the data field `stillCastTicks` cannot walk or start a Dash for that many game ticks from the cast (read by
+  `movementSystem` and `startDash`). Current entries: Fire Blast only, `STILL_CAST_TICKS` = 25 ticks (0.5 s, an ESTIMATE, not
+  measured; defined in `src/core/data/abilities-a.ts`). Off.
+- **Firebird abort: `CAST_ABORT_ENABLED`** (`src/core/sim/systems/arcade/cast-abort.ts`, about line 15). When on, a Guard press
+  during a melee wind-up cancels the swing if it has not hit yet: the swing is removed, the caster can move again, and the
+  cooldown stays spent. It applies to any melee ability with a wind-up (`delayAfterAttackTicks` above 0); there is no per-ability
+  table. Off.
+- **Kraken distance falloff: `PROJECTILE_FALLOFF_ENABLED` + `PROJECTILE_FALLOFF`** (`arcade-numbers.ts`, about lines 217-218).
+  When on, projectile damage in Arcade fades by ability slug after `fullTicks` steps, at `decayPm` per step down to `floorPm`
+  (`falloffPm`); the render view fades the sprite alpha to match (`falloffAlphaPm`). Current entries: `icicles` only (30 full
+  steps, -10 pm per step, 500 pm floor; an example entry). Fire Blast is not in the table: it already has its own always-on
+  growth and fade (`fireBlastFadePm`), which this flag does not change. Off.

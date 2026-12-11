@@ -20,3 +20,7 @@ Remaining: dark slice done ([signature-slot3-curomo-dark](../done/signature-slot
 - Progress 2026-12-10: tithe (LEECH_TITHE_HP = 5) and Dash break built, flag still off ([signature-slot3-curomo-leech-dash-break-and-tithe](../done/signature-slot3-curomo-leech-dash-break-and-tithe.md)); left: 30% slow (stun.ts), AI use, view, flag on with SIM_VERSION bump.
 - Progress 2026-12-10: AI usage rule built, dark (ARCADE_AI_LEECH_ON = false) ([ai-brine-leech-rule](../done/ai-brine-leech-rule.md)); left: 30% slow (stun.ts), view, flag on with SIM_VERSION bump.
 - Progress 2026-12-10: 30% slow built, dark (LEECH_SLOW_PM = 700, stun.ts trapSlowPm, [curomo-leech-slow-dark](../done/curomo-leech-slow-dark.md)); left: view, flag on with SIM_VERSION bump.
+- Progress (2026-12-10): balance measured with both flags on, see [curomo-brine-leech-balance-measure](../done/curomo-brine-leech-balance-measure.md): 1v1 passes (Curomo +0.8pp), 2v2 8-seed fails on Curomo +5.4pp (64-seed check owed; may be noise).
+
+## 2v2 64-seed result (measurement, 2026-12-10)
+The 8-seed +5.4pp did not hold: on 64 seeds Curomo is 52.1 -> 50.8 (-1.3pp) with both leech flags on, max hero move 1.8pp (kindrel), stalemates and timeouts 0. Verdict GO, no retune. See [curomo-leech-2v2-64seed](../done/curomo-leech-2v2-64seed.md).

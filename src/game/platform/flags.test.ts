@@ -37,6 +37,11 @@ describe('ui flags', () => {
     expect(parseUiFlags('?seed=abc', { DEV: true, MODE: 'development' }).seed).toBeNull();
     expect(parseUiFlags('?seed=42', { DEV: false, MODE: 'production' }).seed).toBeNull();
   });
+  it('reads ff=boardDemo in dev and test builds only', () => {
+    expect(parseUiFlags('?ff=boardDemo', { DEV: false, MODE: 'test' }).boardDemo).toBe(true);
+    expect(parseUiFlags('?ff=arenaDemo', { DEV: true, MODE: 'development' }).boardDemo).toBe(false);
+    expect(parseUiFlags('?ff=boardDemo', { DEV: false, MODE: 'production' }).boardDemo).toBe(false);
+  });
   it('reads ff=netbot in dev and test builds only', () => {
     expect(parseUiFlags('?ff=arcade,netbot', { DEV: false, MODE: 'test' }).netbot).toBe(true);
     expect(parseUiFlags('?ff=arcade', { DEV: true, MODE: 'development' }).netbot).toBe(false);
@@ -71,6 +76,13 @@ describe('ui flags', () => {
     expect(parseUiFlags('?ff=cc', { DEV: false, MODE: 'test' }).cc).toBe(true);
     expect(parseUiFlags('?ff=arcade', { DEV: true, MODE: 'development' }).cc).toBe(false);
     expect(parseUiFlags('?ff=cc', { DEV: false, MODE: 'production' }).cc).toBe(false);
+  });
+
+  it('reads ?ff=summons (Ember Moth demo) in dev and test builds only', () => {
+    expect(parseUiFlags('?ff=summons', { DEV: true, MODE: 'development' }).summons).toBe(true);
+    expect(parseUiFlags('?ff=summons', { DEV: false, MODE: 'test' }).summons).toBe(true);
+    expect(parseUiFlags('?ff=arcade', { DEV: true, MODE: 'development' }).summons).toBe(false);
+    expect(parseUiFlags('?ff=summons', { DEV: false, MODE: 'production' }).summons).toBe(false);
   });
 
   it('reads ?hero and ?foe slugs in dev and test builds only, and they no longer imply arenaDemo', () => {

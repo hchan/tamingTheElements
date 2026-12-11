@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEAD_PER_MIN, compareLevels, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, report, type SlotUsage } from '../../tools/sim/ability-usage';
+import { DEAD_PER_MIN, compareLevels, foeDistance, formatCompare, splitDelta, parseUsageRows, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, raceLevels, report, type SlotUsage, type UsageRow } from '../../tools/sim/ability-usage';
 import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { RACES } from '../../tools/sim/run-match';
 
@@ -17,6 +17,37 @@ describe('damage per cast', () => {
     const hi = judge([slot({ race: 'r', slot: 1, casts: 2, damage: 20 }), slot({ race: 'r', casts: 2, damage: 6 })]);
     const d = compareLevels(lo, hi);
     expect(d.map((x) => [x.race, x.slot, x.a, x.b, x.delta])).toEqual([['r', 0, 5, 3, -2], ['r', 1, 4, 10, 6]]);
+  });
+});
+
+describe('split by range', () => {
+  it('splits the damage-per-cast change exactly into hit-rate and damage-per-hit parts', () => {
+    const a = judge([slot({ casts: 10, hits: 5, damage: 50, distSum: 1000 })])[0] as UsageRow;
+    const b = judge([slot({ casts: 10, hits: 2, damage: 30, distSum: 1500 })])[0] as UsageRow;
+    const d = splitDelta(a, b);
+    expect(d.fromHitRate + d.fromDamagePerHit).toBeCloseTo(d.dDamagePerCast);
+    expect(d.dDamagePerCast).toBeCloseTo(-2);
+    expect(d.dHitRate).toBeCloseTo(-0.3);
+    expect(d.dDamagePerHit).toBeCloseTo(5);
+    expect(d.dDistance).toBeCloseTo(50);
+  });
+
+  it('measures the distance to the nearest other fighter', () => {
+    expect(foeDistance([0, 3, 100], [0, 4, 0], 0, [0, 1, 2])).toBe(5);
+    expect(foeDistance([0], [0], 0, [0])).toBe(0);
+  });
+});
+
+describe('--compare path', () => {
+  it('reads rows from a written JSON file and prints one line per paired slot plus the mean', () => {
+    const base = judge([slot({ race: 'r', casts: 2, damage: 10 }), slot({ race: 'r', slot: 1, casts: 1, damage: 4 })]);
+    const cur = judge([slot({ race: 'r', casts: 2, damage: 6 }), slot({ race: 'r', slot: 1, casts: 2, damage: 20 })]);
+    const lines = formatCompare(compareLevels(parseUsageRows(JSON.stringify({ rows: base })), cur));
+    expect(lines).toHaveLength(4);
+    expect(lines[1]).toMatch(/r\s+0\s+a\s+5\.0\s+3\.0\s+-2\.0$/);
+    expect(lines[2]).toMatch(/\+6\.0$/);
+    expect(lines[3]).toContain('over 2 slots: 4.00');
+    expect(() => parseUsageRows('{}')).toThrow(/rows/);
   });
 });
 
@@ -121,5 +152,18 @@ describe('ability usage --seed, --ai-level, --ruleset', () => {
     [{ ruleset: 'clasic' }, /--ruleset/],
   ])('rejects %j naming the flag', (values, re) => {
     expect(() => parseUsageArgs(values)).toThrow(re);
+  });
+});
+
+describe('per-side AI level', () => {
+  it('gives each race the level of the side it plays', () => {
+    expect(raceLevels(true, 5, 3)).toEqual({ a: 5, b: 3 });
+    expect(raceLevels(false, 5, 3)).toEqual({ a: 3, b: 5 });
+  });
+
+  it('parses --level-a, --level-b and --track, and keeps the --ai-level default', () => {
+    expect(parseUsageArgs({ 'level-a': '5', 'level-b': '3', track: 'a' })).toEqual({ seed: 1, aiLevel: 5, ruleset: 'arcade', levelB: 3, track: 'a' });
+    expect(parseUsageArgs({})).toEqual({ seed: 1, aiLevel: 3, ruleset: 'arcade' });
+    expect(() => parseUsageArgs({ 'level-b': '9' })).toThrow('--level-b');
   });
 });

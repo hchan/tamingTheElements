@@ -294,9 +294,11 @@ export const DEVIL_SWAY_PX = 1;
  * slot-3 Fire Bomb (TrapKind.fireBomb, unchanged kind; separate from the withSummons TrapKind.moth) flutters FLUTTER_STEP_PX per axis toward the
  * foe, bursts for FLUTTER_DAMAGE in a FLUTTER_BLAST_PX square when the foe touches that square or FLUTTER_LIFE_TICKS after arming, and any foe
  * shot that overlaps it pops it early (TrapReason.broken) for FLUTTER_HALF_DAMAGE in a FLUTTER_HALF_BLAST_PX square. Cooldown FLUTTER_COOLDOWN_TICKS.
- * A Water hero's shot douses it (TrapReason.doused, no burst). Not built yet: the 5 hp tithe. Estimates.
+ * A Water hero's shot douses it (TrapReason.doused, no burst). Casting costs Fiara FLUTTER_TITHE_HP (never below 1 hp). Estimates.
  */
 export const EMBER_FLUTTER_ENABLED = false;
+/** hp Fiara pays to cast the Ember Flutter, never below 1 (as LEECH_TITHE_HP). Estimate. */
+export const FLUTTER_TITHE_HP = 5;
 export const FLUTTER_OWNER = 'fiara';
 export const FLUTTER_STEP_PX = 3;
 export const FLUTTER_BLAST_PX = 56;

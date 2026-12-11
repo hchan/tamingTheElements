@@ -9,6 +9,7 @@ import type { HudCharacter } from './bars';
 import { chipBar, chipRect, slimPortrait } from './slim-hud';
 import type { HudFlags } from './hud-ctx';
 import type { HudBarPainter } from './hud-bar-painter';
+import { BENCH_HEAL_PIP_ALPHA, benchHealPip, benchHealPlus } from './bench-heal-ready';
 import { layoutMarkerGlyphs } from './bench-marker-shapes';
 import { BENCH_LABEL_PX, markerLabelSlot, type SupportMarker } from './bench-support-markers';
 import type { RawBenchSupport } from './bench-support-events';
@@ -123,10 +124,26 @@ export class HudPortraits {
       gfx.lineBetween(r.x + 4, r.y + r.size - 4, r.x + r.size - 4, r.y + 4);
     }
     this.drawMarkers(gfx, team, i, r);
+    this.drawHealPip(gfx, view, team, c, r);
     const cb = chipBar(team, i);
     this.bars.drawBar(gfx, cb, c, false);
     // The same lost-life ghost as the main bar (a hero hit just before it tagged out keeps its trail on the bench chip).
     this.bars.drawTrail(gfx, cb, c);
+  }
+
+  /** Small heal plus in the chip's top corner: bright when the bench heal is ready, dim while cooling (static; white under high contrast). */
+  private drawHealPip(gfx: Phaser.GameObjects.Graphics, view: RenderView | undefined, team: number, c: HudCharacter, r: { x: number; y: number; size: number }): void {
+    const arcade = view?.arcade();
+    if (!arcade) return;
+    const st = arcade.benchHealState(team);
+    const pip = benchHealPip({ readyIn: arcade.supportReadyIn(team), hasPartner: st.hasPartner, full: st.full, dead: c.dead });
+    if (!pip) return;
+    const cx = r.x + r.size - 8;
+    const cy = r.y + 8;
+    const a = BENCH_HEAL_PIP_ALPHA[pip];
+    gfx.fillStyle(PORTRAIT_BACK, 0.9 * a).fillCircle(cx, cy, 8);
+    gfx.lineStyle(3, this.flags.highContrast ? 0xffffff : 0x6fd37a, a);
+    for (const [x1, y1, x2, y2] of benchHealPlus(cx, cy, 4)) gfx.lineBetween(x1, y1, x2, y2);
   }
 
   /** Heart, arrow or drop glyphs on a bench chip (shape-coded; the reduced-motion variant is already static in the markers). */

@@ -22,6 +22,8 @@ export interface TrainingPanelHandle {
   dispatch(action: TrainingPanelAction): void;
   /** Show the phases of the last move of `team` (0 the player, 1 the foe; `label` names the move). */
   setFrameData(fd: (FrameData & { readonly label?: string }) | undefined, team?: number): void;
+  /** Show the Assist frame-data row for the player's hero (undefined hides it, as `assistFrameData` is while assists are off). */
+  setAssistFrameData(fd: FrameData | undefined): void;
   /** Show the live or last finished combo (undefined clears it). */
   setCombo(c: ComboReadout | undefined): void;
   /** Show the dummy clip slot (only rendered when `onClipRequest` was given). */
@@ -95,6 +97,13 @@ function frameLine(fd: (FrameData & { readonly label?: string }) | undefined, ro
   return p;
 }
 
+function assistLine(fd: FrameData): HTMLElement {
+  const p = el('div', 'trainingFrameData', `Assist: ${frameDataText(fd)}`);
+  p.dataset.row = 'frameDataAssist';
+  p.setAttribute('role', 'status');
+  return p;
+}
+
 export const TRAINING_PANEL_ID = 'trainingPanel';
 
 /** DOM view of the training panel model: one button per row, re-labelled after each press. */
@@ -106,6 +115,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
   let state = o.initial;
   let frameData: (FrameData & { readonly label?: string }) | undefined;
   let foeFrameData: (FrameData & { readonly label?: string }) | undefined;
+  let assistFd: FrameData | undefined;
   let combo: ComboReadout | undefined;
   let clip: ClipSlot = EMPTY_CLIP_SLOT;
   let drill: DrillProgress = { drill: undefined, best: 0, clears: 0 };
@@ -129,6 +139,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
       }),
       frameLine(frameData, 'frameData', ''),
       ...(foeFrameData ? [frameLine(foeFrameData, 'frameDataFoe', 'Foe ')] : []),
+      ...(assistFd ? [assistLine(assistFd)] : []),
       comboLine(combo),
       ...clipRowsFor(clip, o.onClipRequest),
       ...drillRowsFor(drill, o.onDrillCycle),
@@ -152,6 +163,10 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
     setFrameData(fd, team = 0) {
       if (team === 0) frameData = fd;
       else foeFrameData = fd;
+      render();
+    },
+    setAssistFrameData(fd) {
+      assistFd = fd;
       render();
     },
     setCombo(c) {

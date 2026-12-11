@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
+import { assistFrameData } from './training-frame-data';
 import { clipRowsFor, trainingPanel } from './training-panel-view';
 
 const btn = (root: HTMLElement, id: string): HTMLButtonElement => {
@@ -141,5 +142,19 @@ describe('clipRowsFor', () => {
     rows[1]?.click();
     rows[2]?.click();
     expect(request.mock.calls).toEqual([['record'], ['clear']]);
+  });
+});
+
+describe('trainingPanel assist row', () => {
+  const rules = { enabled: true, cooldownTicks: 300, table: [{ hero: 'fiara', stayTicks: 80 }] };
+  it('shows a labelled Assist row with active and recovery frames under the rules override', () => {
+    const { p } = make();
+    p.setAssistFrameData(assistFrameData('fiara', rules));
+    expect(p.root.querySelector('[data-row=frameDataAssist]')?.textContent).toBe('Assist: Startup n/a / Active 80f / Recovery 300f (total 380f)');
+  });
+  it('has no Assist row with the real rules (assists off)', () => {
+    const { p } = make();
+    p.setAssistFrameData(assistFrameData('fiara'));
+    expect(p.root.querySelector('[data-row=frameDataAssist]')).toBeNull();
   });
 });
