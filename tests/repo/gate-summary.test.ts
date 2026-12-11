@@ -13,7 +13,7 @@ describe('gate summary', () => {
     const s = buildGateSummary({ results: [], totalSec: 0, head: '', finishedAt: '', node: 'v22.1.0', platform: 'linux', arch: 'x64' });
     expect([s.node, s.platform, s.arch]).toEqual(['v22.1.0', 'linux', 'x64']);
     const d = buildGateSummary({ results: [], totalSec: 0, head: '', finishedAt: '' });
-    expect([d.node, d.platform, d.arch]).toEqual([process.version, process.platform, process.arch]);
+    expect([d.node, d.platform, d.arch]).toEqual([process.version, process.env['TTE_PLATFORM'] ?? process.platform, process.arch]);
   });
   it('builds per-step ok/fail with seconds and failing files', () => {
     const s = buildGateSummary({
