@@ -8,6 +8,16 @@ describe('redact', () => {
     expect(redact('999.1.1.1')).toBe('999.1.1.1');
   });
 
+  it('hides bare home dirs without a trailing slash', () => {
+    expect(redact('cd /home/alice')).toBe('cd ~');
+    expect(redact('HOME=/Users/bob\n')).toBe('HOME=~\n');
+    expect(redact('"/home/alice"')).toBe('"~"');
+    expect(redact("'/Users/bob' x")).toBe("'~' x");
+    expect(redact('/home/alice: no such file')).toBe('~: no such file');
+    expect(redact('/home/alice/x /Users/bob y')).toBe('~/x ~ y');
+    expect(redact('/homestead/alice')).toBe('/homestead/alice');
+  });
+
   it('hides user@host', () => {
     expect(redact('ssh bob@box.example.com ok')).toBe('ssh <user@host> ok');
   });

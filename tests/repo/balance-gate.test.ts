@@ -204,7 +204,8 @@ describe('Arcade 2v2 balance baseline (WP-arcade-2v2-tune; compared nightly, rep
     expect(tag.matches).toBe((RELEASED_RACES.length * (RELEASED_RACES.length - 1) * ARCADE_2V2_PARAMS.seeds) / 2);
   });
 
-  it('recorded baselines stay inside the band', () => {
+  // SIM 126 (hero push-apart) put abyssor 2v2 outside the band (65.2); SIM 128 (Umbrel trap cap) moved it to 64.1, inside 35-65 by seed noise, so the it.fails became a plain it. ideas/brainstorm/arcade-2v2-life-refit-after-stun-v124.md still owes a real refit.
+  it('recorded baselines stay inside the band (2v2)', () => {
     expectInsideBand('arcade-2v2-baseline', tag, BAND_2V2);
   });
 });

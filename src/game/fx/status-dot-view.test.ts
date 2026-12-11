@@ -2,26 +2,14 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { DOT_LOOP_STATUSES, drawDotLoop } from './status-dot-view';
 import { glowPair } from './grim-fx';
+import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
-interface Call {
-  readonly op: string;
-  readonly args: readonly unknown[];
-}
+type Call = GfxCall;
 
-/** Recording stand-in for Phaser Graphics: every call is logged and chainable. */
-function fakeGfx(): { g: Phaser.GameObjects.Graphics; calls: Call[] } {
-  const calls: Call[] = [];
-  const g = new Proxy(
-    {},
-    {
-      get: (_t, op: string) => (...args: unknown[]) => {
-        calls.push({ op, args });
-        return g;
-      },
-    },
-  ) as unknown as Phaser.GameObjects.Graphics;
-  return { g, calls };
-}
+const fakeGfx = (): { g: Phaser.GameObjects.Graphics; calls: Call[] } => {
+  const { gfx, calls } = recordGfx();
+  return { g: gfx, calls };
+};
 
 const BODY = { x: 100, y: 200, w: 40, h: 80 };
 const COLOR = 0x884422;
@@ -37,9 +25,9 @@ function run(status: number, opts: { now?: number; a?: number; reduced?: boolean
 }
 
 const total = (r: ReturnType<typeof run>): number => r.all.length;
-const circles = (r: ReturnType<typeof run>): Call[] => r.glow.filter((c) => c.op === 'fillCircle');
-const strokes = (r: ReturnType<typeof run>): Call[] => r.under.filter((c) => c.op === 'strokePoints');
-const fills = (r: ReturnType<typeof run>): Call[] => r.gfx.filter((c) => c.op === 'fillPoints');
+const circles = (r: ReturnType<typeof run>): Call[] => r.glow.filter((c) => c.fn === 'fillCircle');
+const strokes = (r: ReturnType<typeof run>): Call[] => r.under.filter((c) => c.fn === 'strokePoints');
+const fills = (r: ReturnType<typeof run>): Call[] => r.gfx.filter((c) => c.fn === 'fillPoints');
 const pointsOf = (c: Call): { x: number; y: number }[] => c.args[0] as { x: number; y: number }[];
 
 describe('DOT_LOOP_STATUSES', () => {
@@ -68,7 +56,7 @@ describe('drawDotLoop', () => {
     const r = run(19);
     expect(strokes(r)).toHaveLength(6 * 2);
     expect(circles(r)).toHaveLength(6);
-    const pool = r.glow.filter((c) => c.op === 'fillEllipse');
+    const pool = r.glow.filter((c) => c.fn === 'fillEllipse');
     expect(pool).toHaveLength(1);
     expect(pool[0]?.args[1]).toBe(BODY.y + BODY.h - 2);
   });
@@ -111,13 +99,13 @@ describe('drawDotLoop', () => {
   });
 
   it('paints in the given colour (glow fills use it)', () => {
-    const fillStyles = run(15).glow.filter((c) => c.op === 'fillStyle');
+    const fillStyles = run(15).glow.filter((c) => c.fn === 'fillStyle');
     expect(fillStyles.every((c) => c.args[0] === COLOR)).toBe(true);
   });
 
   it('scales alpha with a: zero alpha paints fully transparent shapes', () => {
     const r = run(15, { a: 0 });
-    for (const c of r.glow.filter((x) => x.op === 'fillStyle')) expect(c.args[1]).toBe(0);
+    for (const c of r.glow.filter((x) => x.fn === 'fillStyle')) expect(c.args[1]).toBe(0);
   });
 
   it('keeps ring-based statuses inside the body width and around the body centre', () => {

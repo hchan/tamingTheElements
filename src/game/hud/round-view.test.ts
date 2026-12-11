@@ -4,35 +4,10 @@ import { RoundPhase, SimEventKind, type RenderArcade, type RenderView, type SimE
 import type { Announcement } from '../a11y/announcer';
 import { defenceState } from '../fx/defence-view';
 import { weatherState } from '../fx/weather-view';
-import { FIGHT_BANNER_TICKS } from './round-announcer';
+import { Emitter } from '../fx/terrain-view-testkit';
+import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT } from '../platform/battle-window-events';
+import { FIGHT_BANNER_TICKS, LOW_TIMER_COLOR } from './round-announcer';
 import { FIGHT_SETTLED_TICKS, mountRoundView, roundState } from './round-view';
-
-/** Minimal chainable emitter (on, once, off, emit) that counts its listeners. */
-class Emitter {
-  private readonly map = new Map<string, { fn: (...a: unknown[]) => void; once: boolean }[]>();
-  on(name: string, fn: (...a: unknown[]) => void): this {
-    this.map.set(name, [...(this.map.get(name) ?? []), { fn, once: false }]);
-    return this;
-  }
-  once(name: string, fn: (...a: unknown[]) => void): this {
-    this.map.set(name, [...(this.map.get(name) ?? []), { fn, once: true }]);
-    return this;
-  }
-  off(name: string, fn: (...a: unknown[]) => void): this {
-    this.map.set(name, (this.map.get(name) ?? []).filter((l) => l.fn !== fn));
-    return this;
-  }
-  emit(name: string, ...args: unknown[]): void {
-    const ls = this.map.get(name) ?? [];
-    this.map.set(name, ls.filter((l) => !l.once));
-    for (const l of ls) l.fn(...args);
-  }
-  get count(): number {
-    let n = 0;
-    for (const ls of this.map.values()) n += ls.length;
-    return n;
-  }
-}
 
 interface FakeObject {
   text: string;
@@ -78,7 +53,7 @@ function fakeView(): { view: RenderView; arcade: RenderArcade; setTick: (t: numb
   let tick = 0;
   const arcade = {
     frozen: false, gameTick: 0, slowHold: false, comboHits: [0, 0], comboDamage: [0, 0], meter: [0, 0], round: 0, phase: RoundPhase.intro, timer: 0, sudden: false,
-    roundsWon: [0, 0], stunned: () => false, swapBlock: () => 0, invulnerable: () => false, aim: () => 0, guard: () => 1000, guarding: () => false, rooted: () => false, stunLeft: () => 0, rootLeft: () => 0, rootImmuneLeft: () => 0, mireLeft: () => 0, kbSpeed: () => 0, wallBounced: () => false, chargeIn: () => 0, dashIn: () => 0, runIn: () => 0, running: () => false, active: () => 0, weather: 0, weatherLeft: 0, weatherCharge: [0, 0], stage: 0, swapLeft: 0, swapTo: 0, patchCount: 0, patches: [], traps: [], hazard: [],
+    roundsWon: [0, 0], stunned: () => false, swapBlock: () => 0, supportReadyIn: () => 0, benchHealState: () => ({ down: false, hasPartner: false, full: false }), invulnerable: () => false, aim: () => 0, guard: () => 1000, guarding: () => false, rooted: () => false, stunLeft: () => 0, rootLeft: () => 0, rootImmuneLeft: () => 0, mireLeft: () => 0, kbSpeed: () => 0, wallBounced: () => false, chargeIn: () => 0, dashIn: () => 0, runIn: () => 0, running: () => false, superJump: () => false, roll: () => false, active: () => 0, heroId: () => 'pax', weather: 0, weatherLeft: 0, weatherCharge: [0, 0], stage: 0, swapLeft: 0, swapTo: 0, patchCount: 0, patches: [], traps: [], hazard: [],
   } as RenderArcade;
   const view = { get tick() { return tick; }, arcade: () => arcade, forEachCharacter: () => undefined } as unknown as RenderView;
   return { view, arcade, setTick: (t) => { tick = t; } };
@@ -103,7 +78,7 @@ describe('round view (Phaser side, fake scenes)', () => {
     expect(roundState(hud.scene)).toMatchObject({ timer: 'SUDDEN 02', timerColor: '#c07ab0' });
     v.arcade.sudden = false;
     hud.events.emit('update');
-    expect(roundState(hud.scene)).toMatchObject({ timer: '02', timerColor: '#d98a78' });
+    expect(roundState(hud.scene)).toMatchObject({ timer: '02', timerColor: LOW_TIMER_COLOR });
   });
 
   it('writes a WINS caption under each side pair, centred on it', () => {
@@ -137,7 +112,7 @@ describe('round view (Phaser side, fake scenes)', () => {
     v.arcade.timer = 450;
     hud.events.emit('update');
     expect(roundState(hud.scene)).toMatchObject({ main: 'FIGHT!', visible: true, timer: '09' });
-    expect(hud.made[2]?.color).toBe('#d98a78');
+    expect(hud.made[2]?.color).toBe(LOW_TIMER_COLOR);
     v.setTick(91 + FIGHT_BANNER_TICKS - 1);
     hud.events.emit('update');
     expect(roundState(hud.scene)?.visible).toBe(true);
@@ -169,7 +144,7 @@ describe('round view (Phaser side, fake scenes)', () => {
   it('sends tte:fight-settled once, FIGHT_SETTLED_TICKS after the FIGHT! banner ends (fight time, PHONE-2)', () => {
     const seen: string[] = [];
     const target = new EventTarget();
-    for (const n of ['tte:fight-over', 'tte:fight-settled']) target.addEventListener(n, () => seen.push(n));
+    for (const n of [FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT]) target.addEventListener(n, () => seen.push(n));
     vi.stubGlobal('window', target);
     try {
       const arena = fakeScene(true);
@@ -188,16 +163,16 @@ describe('round view (Phaser side, fake scenes)', () => {
       expect(seen).toEqual([]);
       v.setTick(over);
       hud.events.emit('update');
-      expect(seen).toEqual(['tte:fight-over']);
+      expect(seen).toEqual([FIGHT_OVER_EVENT]);
       v.setTick(over + FIGHT_SETTLED_TICKS - 1);
       hud.events.emit('update');
-      expect(seen).toEqual(['tte:fight-over']);
+      expect(seen).toEqual([FIGHT_OVER_EVENT]);
       v.setTick(over + FIGHT_SETTLED_TICKS);
       hud.events.emit('update');
-      expect(seen).toEqual(['tte:fight-over', 'tte:fight-settled']);
+      expect(seen).toEqual([FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT]);
       v.setTick(over + FIGHT_SETTLED_TICKS + 50);
       hud.events.emit('update');
-      expect(seen).toEqual(['tte:fight-over', 'tte:fight-settled']);
+      expect(seen).toEqual([FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT]);
       expect(FIGHT_SETTLED_TICKS * 20).toBe(2500);
     } finally {
       vi.unstubAllGlobals();

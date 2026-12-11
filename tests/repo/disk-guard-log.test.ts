@@ -52,7 +52,7 @@ describe('disk-guard tick wrapper', () => {
   const TICK = join(process.cwd(), 'tools/ci/disk-guard-tick.sh');
 
   it('is executable and passes the mode through to disk-guard.sh', () => {
-    expect(statSync(TICK).mode & 0o100).toBeTruthy();
+    expect(statSync(TICK).mode & 0o100).toBe(0o100);
     const out = execFileSync('sh', [TICK, 'line'], {
       encoding: 'utf8',
       env: { ...hermetic(process.env), NOW_ISO: 'T', FREE_GB: '5', USED_PCT: '9', REMOVED: '0' },

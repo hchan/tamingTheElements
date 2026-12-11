@@ -1,16 +1,19 @@
 import { el } from '@ui/dom';
+import { TICK_MS } from '@core/menu-index';
 import { getBindings } from '../platform/input/bindings';
 import { commandFromHeld } from '../input/key-map';
-import { createInputDisplay } from './input-display';
+import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
 import { heldInput } from './training-input-model';
 import { listGhostChoices, pickGhostAgent, type GhostPickEntry } from './training-ghost-pick';
 import { createReplayStore, type ReplayStore } from '../platform/storage/replay-store';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { createClipController } from './training-clip';
 import { ComboTracker } from './training-combo';
+import { cycleDrill, DrillTracker } from './training-drills';
 import { LastCastTracker } from './training-frame-data';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
+import { showErrorScreen } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags } from '../platform/flags';
 import type { ArenaLaunch } from '../scenes/launch';
@@ -22,7 +25,7 @@ import '../../ui/styles/training-layout.css';
  * The `#training` route (Help > Training), its own chunk: the practice options panel plus a read-only display of the keys
  * you are holding, so you can check what the game reads from your keyboard. A live match against a TrainingDummy runs above
  * the panel (Phaser loads lazily, and only where WebGL exists); nothing is saved or recorded. The panel's dummy mode and
- * Reset reach that match; "Infinite meter" needs a sim hook and is not wired yet.
+ * Reset reach that match; "Infinite meter" refills team 0's hyper meter each tick through the launch's tickCheats.
  */
 export interface TrainingPage {
   readonly root: HTMLElement;
@@ -32,6 +35,11 @@ export interface TrainingPage {
 
 /** Returns the function that mounts each launch into `host`, replacing the previous match. */
 export type TrainingRunner = (host: HTMLElement) => { run: (l: ArenaLaunch) => void; stop: () => void };
+
+/** A lazy chunk failed to load: say so instead of leaving the page without a fight (as Practice does). */
+function failStart(node: HTMLElement, err: unknown): void {
+  showErrorScreen(node, 'Training could not start', err instanceof Error ? err.message : String(err));
+}
 
 const phaserRunner: TrainingRunner = (host) => {
   let game: GameHandle | undefined;
@@ -47,6 +55,9 @@ const phaserRunner: TrainingRunner = (host) => {
         node.id = 'game';
         host.append(node);
         game = createGame(node, launch);
+      }, (err: unknown) => {
+        // Only while this run is still current (stop() bumps the epoch on dispose).
+        if (epoch === mine) failStart(host, err);
       });
     },
     stop: () => {
@@ -57,6 +68,58 @@ const phaserRunner: TrainingRunner = (host) => {
     },
   };
 };
+
+/** The read-only "Keys held" group: the container and the `output` its text is written to. */
+function buildKeysDisplay(): { display: HTMLElement; keys: HTMLElement } {
+  const display = el('div', 'trainingInput');
+  display.id = 'trainingInput';
+  display.setAttribute('role', 'group');
+  display.setAttribute('aria-label', INPUT_DISPLAY_LABEL);
+  const keys = el('output', 'trainingInputKeys', '·');
+  keys.id = 'trainingInputKeys';
+  keys.dataset['empty'] = 'true';
+  display.append(el('div', 'trainingInputTitle', 'Keys held'), keys);
+  return { display, keys };
+}
+
+type SceneHook = NonNullable<ArenaLaunch['arcadeView']>;
+
+/** View-only: the panel's Hitboxes toggle, and the frame data of the last moves cast (polled per frame). */
+function attachViewProbes(
+  drills: DrillTracker,
+  arena: Parameters<SceneHook>[0],
+  view: Parameters<SceneHook>[1],
+  alpha: Parameters<SceneHook>[2],
+  panel: ReturnType<typeof trainingPanel>,
+  isDisposed: () => boolean,
+): void {
+  const casts = new LastCastTracker();
+  const foeCasts = new LastCastTracker(1);
+  const combos = new ComboTracker();
+  let lastHits = 0;
+  void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
+    if (!isDisposed()) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
+  }, () => undefined); // optional decoration: carry on without the overlay if its chunk fails
+  const onUpdate = (): void => {
+    if (isDisposed()) { stop(); return; }
+    const fd = casts.poll(view);
+    if (fd) panel.setFrameData(fd, 0);
+    const foeFd = foeCasts.poll(view);
+    if (foeFd) panel.setFrameData(foeFd, 1);
+    const combo = combos.poll(view);
+    if (combo) {
+      panel.setCombo(combo);
+      panel.setDrill(drills.record(combo, combo.hits >= lastHits ? lastHits : 0));
+      lastHits = combo.hits;
+    }
+  };
+  const stop = (): void => {
+    arena.events.off('update', onUpdate).off('shutdown', stop).off('destroy', stop);
+  };
+  arena.events.on('update', onUpdate);
+  arena.events.once('shutdown', stop);
+  arena.events.once('destroy', stop);
+}
 
 export function createTrainingPage(
   doc: Document = document,
@@ -83,10 +146,12 @@ export function createTrainingPage(
     // The picked replay's ghost; an empty list gives a standing dummy (pickGhostAgent).
     session?.setGhost(list.length > 0 && side !== 'off' ? () => pickGhostAgent(list, id, side) : undefined);
   };
+  const drills = new DrillTracker();
   const panel = trainingPanel({
     initial: DEFAULT_TRAINING_PANEL,
     onChange: (s) => {
       session?.setMode(clips.mode(s.dummyMode));
+      session?.setInfiniteMeter(s.infiniteMeter);
       if (s.ghost !== ghost || s.ghostReplayId !== ghostId) {
         ghost = s.ghost;
         ghostId = s.ghostReplayId;
@@ -95,19 +160,19 @@ export function createTrainingPage(
       history.setVisible(s.showInputs);
     },
     onClipRequest: (req) => { clips.request(req); },
+    onDrillCycle: () => {
+      const next = cycleDrill(drills.progress().drill);
+      drills.select(next);
+      panel.setDrill(drills.progress());
+      session?.setForceHitStun(next?.forceHitStun === true);
+      if (next) panel.dispatch({ type: 'setDummyMode', mode: next.dummy });
+    },
     onReset: () => { session?.reset(); },
   });
   const arena = el('div', 'trainingArena');
   arena.id = 'trainingArena';
 
-  const display = el('div', 'trainingInput');
-  display.id = 'trainingInput';
-  display.setAttribute('role', 'group');
-  display.setAttribute('aria-label', 'Input display');
-  const keys = el('output', 'trainingInputKeys', '·');
-  keys.id = 'trainingInputKeys';
-  keys.dataset['empty'] = 'true';
-  display.append(el('div', 'trainingInputTitle', 'Keys held'), keys);
+  const { display, keys } = buildKeysDisplay();
 
   // Recent-commands history of your fighter (left) beside the dummy (right, idle), sampled at the sim's 50 Hz.
   const history = createInputDisplay();
@@ -125,10 +190,7 @@ export function createTrainingPage(
   };
   const down = (e: KeyboardEvent): void => { held.add(e.code); show(); };
   const up = (e: KeyboardEvent): void => { held.delete(e.code); show(); };
-  const clear = (): void => {
-    held.clear();
-    show();
-  };
+  const clear = (): void => { held.clear(); show(); };
   doc.addEventListener('keydown', down);
   doc.addEventListener('keyup', up);
   window.addEventListener('blur', clear);
@@ -138,7 +200,7 @@ export function createTrainingPage(
     const cmd = commandFromHeld(getBindings(), held, true, true);
     history.sample([cmd, 0]);
     clips.sample(cmd);
-  }, 20);
+  }, TICK_MS);
   void replays.list().then((l) => {
     entries = l;
     if (!disposed && l.length > 0) panel.dispatch({ type: 'setGhostReplays', replays: listGhostChoices(l) });
@@ -150,27 +212,16 @@ export function createTrainingPage(
     void import('./training-setup').then(({ trainingSession }) => {
       if (disposed) return;
       session = trainingSession(match.run, seed, undefined, (arena, view, alpha) => {
-        // View-only: the panel's Hitboxes toggle, and the frame data of the last move the player cast (polled per frame).
-        const casts = new LastCastTracker();
-        const foeCasts = new LastCastTracker(1);
-        const combos = new ComboTracker();
-        void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
-          if (!disposed) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
-        });
-        arena.events.on('update', () => {
-          const fd = casts.poll(view);
-          if (fd) panel.setFrameData(fd, 0);
-          const foeFd = foeCasts.poll(view);
-          if (foeFd) panel.setFrameData(foeFd, 1);
-          const combo = combos.poll(view);
-          if (combo) panel.setCombo(combo);
-        });
+        attachViewProbes(drills, arena, view, alpha, panel, () => disposed);
       });
       // Hand over what the panel chose while the session was loading.
       clips.flush();
       session.setMode(clips.mode(panel.state().dummyMode));
+      session.setInfiniteMeter(panel.state().infiniteMeter);
       if (ghost !== 'off') applyGhost();
       session.start();
+    }, (err: unknown) => {
+      if (!disposed) failStart(root, err);
     });
   }
   return {

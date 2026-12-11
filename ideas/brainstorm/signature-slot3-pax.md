@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-13
+priority: medium
 ---
 
 # Pax slot 3: Grave Tusks (trap, earth)
@@ -14,3 +15,9 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Sim hook:** Spike with a longer stun and cap 1.
 - **View:** reuse the Spike painter in `src/game/fx/trap-paint.ts`, then a dedicated painter with cast, idle, trigger, death and a reduced-motion static pose; one Web Audio synth cue.
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
+
+- **Remaining (2026-12-10):** dark sim done behind `GRAVE_TUSKS_ENABLED = false` (see [signature-slot3-pax-dark](../done/signature-slot3-pax-dark.md)); still to do: flip the flag with SIM_VERSION bump and re-recorded goldens, AI usage rule, view painter, Help text, balance pass.
+
+- Progress (2026-12-10): balance measured with the flag on, see [pax-tusks-balance-measure](../done/pax-tusks-balance-measure.md): 1v1 passes (Pax -1.6pp), 2v2 8-seed fails on zephra +9.3pp (likely noise, 64-seed check owed).
+- Progress (2026-12-10): AI usage rule built dark (`tusksPlantWanted`, `ARCADE_AI_TUSKS_ON = false`; [ai-grave-tusks-rule](../done/ai-grave-tusks-rule.md)).
+- Progress (2026-12-10): 2v2 64-seed check done, verdict GO (flag on minus off: max hero move zephra -1.1pp, Pax +0.7pp; the 8-seed zephra +9.3pp was baseline noise), see [pax-tusks-2v2-64seed](../done/pax-tusks-2v2-64seed.md).

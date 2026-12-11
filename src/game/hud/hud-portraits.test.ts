@@ -4,26 +4,46 @@ vi.mock('phaser', () => ({ default: { Math: { Vector2: class { constructor(publi
 
 import type { HudCharacter } from './bars';
 import { newHudFlags } from './hud-ctx';
-import { HudPortraits } from './hud-portraits';
+import { HUD_TEXT } from './hud-depths';
+import { HudPortraits, READY_PULSE_ALPHA, RING_ALPHA, RING_MUTE_LIGHT, RING_MUTE_SAT } from './hud-portraits';
 
-interface FakeImage { visible: boolean; alpha: number; destroyed: boolean }
+describe('ring tint consts', () => {
+  it('pins the ring mute and alpha values', () => {
+    expect([RING_MUTE_SAT, RING_MUTE_LIGHT, RING_ALPHA]).toEqual([0.55, 0.72, 0.9]);
+    expect(READY_PULSE_ALPHA).toBe(0.95);
+  });
+});
 
-function fakeScene(): { scene: never; images: FakeImage[] } {
+interface FakeImage { visible: boolean; alpha: number; destroyed: boolean; depth?: number }
+
+function fakeScene(): { scene: never; images: FakeImage[]; texts: FakeImage[] } {
   const images: FakeImage[] = [];
+  const texts: FakeImage[] = [];
   const add = {
     image: (): FakeImage => {
       const im: FakeImage = { visible: true, alpha: 1, destroyed: false };
       const self = im as unknown as Record<string, unknown>;
       self['setOrigin'] = (): unknown => im;
-      self['setDepth'] = (): unknown => im;
+      self['setDepth'] = (d: number): unknown => { im.depth = d; return im; };
       self['setVisible'] = (v: boolean): unknown => { im.visible = v; return im; };
       self['setAlpha'] = (a: number): unknown => { im.alpha = a; return im; };
       self['destroy'] = (): void => { im.destroyed = true; };
       images.push(im);
       return im;
     },
+    text: (): FakeImage => {
+      const t: FakeImage = { visible: true, alpha: 1, destroyed: false };
+      const self = t as unknown as Record<string, unknown>;
+      for (const m of ['setOrigin', 'setText', 'setPosition']) self[m] = (): unknown => t;
+      self['setDepth'] = (d: number): unknown => { t.depth = d; return t; };
+      self['setAlpha'] = (): unknown => t;
+      self['setVisible'] = (): unknown => t;
+      self['destroy'] = (): void => { t.destroyed = true; };
+      texts.push(t);
+      return t;
+    },
   };
-  return { scene: { add } as never, images };
+  return { scene: { add } as never, images, texts };
 }
 
 interface Call { m: string; args: unknown[] }
@@ -60,6 +80,18 @@ function frameAlpha(frame: number, reduceMotion: boolean): number {
 describe('HudPortraits', () => {
   it('create() pools 10 images: 2 active plus 2 x 4 bench', () => {
     expect(make().images).toHaveLength(10);
+  });
+
+  it('portrait images sit at depth 99 and the bench label at HUD_TEXT', () => {
+    const { scene, images, texts } = fakeScene();
+    const p = new HudPortraits(scene, newHudFlags(), bars as never, () => undefined);
+    p.create();
+    expect(images.map((im) => im.depth)).toEqual(Array<number>(10).fill(99));
+    const row = p.benchMarkers[0];
+    if (row) row[0] = [{ kind: 'heal', shape: 'heart', label: '3', alpha: 1, scale: 1, ariaLabel: 'heal' }];
+    p.drawChip(fakeGfx().gfx, undefined, 0, 0, hero());
+    expect(texts.length).toBeGreaterThan(0);
+    expect(texts.every((t) => t.depth === HUD_TEXT)).toBe(true);
   });
 
   it('hideTeam(1) hides exactly index 1 and 6..9', () => {

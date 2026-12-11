@@ -8,12 +8,13 @@
  */
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin, shiftLocal } from './pc-gate-logic';
+import { repoRoot } from '../repo-root';
 
-export const MAX_TESTS = 150;
-export const REPEAT_EACH = 3;
+const MAX_TESTS = 150;
+const REPEAT_EACH = 3;
 export const MAX_REDS = 3;
 export const MIN_GAP_MS = 3_600_000;
 export const HOLD_EXITS: readonly number[] = [89, 94, 95, 96];
@@ -179,7 +180,7 @@ export const routerSubmit: Submitter = (specs, repeatEach) => {
 };
 
 async function main(argv: readonly string[]): Promise<number> {
-  const repo = resolve(import.meta.dirname, '../..');
+  const repo = repoRoot;
   const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
   const dir = join(common, 'tte-gate');
   const [cmd, ...rest] = argv;

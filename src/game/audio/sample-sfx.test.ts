@@ -1,29 +1,32 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VOLUME_KEY } from '../platform/volume-setting';
+import { settle } from './audio-testkit';
 import { MAX_SAMPLE_VOICES, createSampler, fetchAsset, type SampleContext } from './sample-sfx';
 import { SFX_MUTE_KEY, createSfx } from './sfx';
 
-function fakeCtx() {
+function fakeCtx(opts: { startThrows?: () => boolean } = {}) {
   const started: { buffer: unknown; gain: number }[] = [];
+  const disconnects = { n: 0 };
   const live: { onended: (() => void) | null }[] = [];
   const ctx: SampleContext & { resume(): Promise<void> } = {
     destination: { kind: 'dest' },
-    createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }),
+    createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() { disconnects.n++; } }),
     createBufferSource() {
       let gainNode: { gain: { value: number } } | undefined;
       const src = {
         buffer: null as unknown,
         onended: null as (() => void) | null,
         connect(d: unknown) { gainNode = d as { gain: { value: number } }; },
-        disconnect() {},
-        start() { started.push({ buffer: src.buffer, gain: gainNode?.gain.value ?? -1 }); live.push(src); },
+        disconnect() { disconnects.n++; },
+        start() {
+          if (opts.startThrows?.()) throw new Error('InvalidStateError'); started.push({ buffer: src.buffer, gain: gainNode?.gain.value ?? -1 }); live.push(src); },
       };
       return src;
     },
     decodeAudioData: (data) => Promise.resolve({ duration: data.byteLength }),
     resume: () => Promise.resolve(),
   };
-  return { ctx, started, live };
+  return { ctx, started, live, disconnects };
 }
 
 const bytes = (n: number): Promise<ArrayBuffer> => Promise.resolve(new ArrayBuffer(n));
@@ -59,12 +62,32 @@ describe('sampler', () => {
     live[0]?.onended?.();
     expect(s.play('hit', 'water', 1)).toBe(true);
   });
+
+  it('returns false without throwing when start throws, and releases the nodes', async () => {
+    const { ctx, started, disconnects } = fakeCtx({ startThrows: () => true });
+    const s = createSampler(ctx, () => bytes(1), ENTRIES);
+    await s.settled;
+    expect(() => s.play('hit', 'water', 1)).not.toThrow();
+    expect(s.play('hit', 'water', 1)).toBe(false);
+    expect(started).toEqual([]);
+    expect(disconnects.n).toBe(4); // source and gain, twice
+  });
+
+  it('gives the voice back when start throws, so later samples still play', async () => {
+    let fail = true;
+    const { ctx, started } = fakeCtx({ startThrows: () => fail });
+    const s = createSampler(ctx, () => bytes(1), ENTRIES);
+    await s.settled;
+    for (let i = 0; i < MAX_SAMPLE_VOICES * 2; i++) expect(s.play('hit', 'water', 1)).toBe(false);
+    fail = false;
+    expect(s.play('hit', 'water', 1)).toBe(true);
+    expect(started).toHaveLength(1);
+  });
 });
 
 describe('playSfx with samples', () => {
-  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
-  function setup(store: Record<string, string> = {}, samplesFail = false) {
-    const { ctx, started } = fakeCtx();
+  function setup(store: Record<string, string> = {}, samplesFail = false, startThrows?: () => boolean) {
+    const { ctx, started } = fakeCtx({ startThrows });
     const listeners = new Map<string, () => void>();
     const synthPlays: string[] = [];
     const sfx = createSfx({
@@ -109,6 +132,15 @@ describe('playSfx with samples', () => {
     t.listeners.get('keydown')?.();
     await settle();
     t.sfx.play('hit', 'water');
+    expect(t.started).toEqual([]);
+    expect(t.synthPlays).toEqual(['hit:water']);
+  });
+
+  it('falls back to the synth when the sampler start throws', async () => {
+    const t = setup({}, false, () => true);
+    t.listeners.get('keydown')?.();
+    await settle();
+    expect(() => { t.sfx.play('hit', 'water'); }).not.toThrow();
     expect(t.started).toEqual([]);
     expect(t.synthPlays).toEqual(['hit:water']);
   });

@@ -35,7 +35,7 @@ describe('chat emote row', () => {
   it('renders labelled, focusable buttons in the chat panel', () => {
     expect(btns().map((b) => b.textContent)).toEqual(['GG', 'Nice!', 'Rematch?', 'Well played']);
     for (const b of btns()) {
-      expect(b.getAttribute('aria-label')).toBeTruthy();
+      expect(b.getAttribute('aria-label')).toBe(`Say ${b.textContent}`);
       expect(b.tabIndex).toBeGreaterThanOrEqual(0);
       expect(b.type).toBe('button');
     }
@@ -81,5 +81,15 @@ describe('createChatEmoteRow (standalone)', () => {
     expect(buttons.every((b) => b.disabled)).toBe(true);
     row.setEnabled(true);
     expect(buttons.every((b) => !b.disabled)).toBe(true);
+  });
+  it('setEnabled(false) moves focus to the root when a button is focused', () => {
+    const row = createChatEmoteRow(() => undefined);
+    document.body.append(row.root);
+    const first = row.root.querySelector('button');
+    first?.focus();
+    expect(document.activeElement).toBe(first);
+    row.setEnabled(false);
+    expect(document.activeElement).toBe(row.root);
+    expect(document.activeElement).not.toBe(document.body);
   });
 });

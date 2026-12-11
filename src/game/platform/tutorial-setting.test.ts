@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { memoryStore } from './memory-store-kit';
 import { getTutorialDone, setTutorialDone } from './tutorial-setting';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
-const memory = (): Store => {
-  const d = new Map<string, string>();
-  return { getItem: (k) => d.get(k) ?? null, setItem: (k, v) => void d.set(k, v) };
-};
 
 describe('tutorialDone flag', () => {
   it('defaults to false and round-trips', () => {
-    const s = memory();
+    const s = memoryStore();
     expect(getTutorialDone(s)).toBe(false);
     setTutorialDone(true, s);
     expect(getTutorialDone(s)).toBe(true);

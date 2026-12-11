@@ -8,7 +8,6 @@ priority: medium
 
 Part of [signature-slot3-fiara](../brainstorm/signature-slot3-fiara.md).
 
-- **Built:** `paintEmberMoth` in `src/game/fx/trap-paint.ts`: a scorch decal, two flapping wings (angle from `phase.t`, faster with urgency, folded small while arming), a pulsing glow core and a drifting ember trail. Registered as `TRAP_PAINTERS[5]`. Reduced motion arrives as a frozen `phase.t`, so the pose is static. Sim unchanged.
-- **Premise correction:** `TRAP_PAINTERS` had only indices 0-4 (no entry 5 pointing at `paintFireBomb`), and `TrapKind` has no kind 5, so the slot was added, not repointed. The "unknown kind" test now uses 6.
-- **Verified:** `vitest run src/game/fx/trap-paint.test.ts` (24 pass, 3 new: own painter, wing angle changes with phase, frozen phase gives identical static draw), `tsc --noEmit`, eslint on both files, `pnpm depcruise`.
-- **Not verified:** no real-game screenshot. The sim never emits trap kind 5 (no `TrapKind.emberMoth`, no data row), so nothing can show the moth in a game until the sim slice lands.
+- **Built:** `paintEmberMoth` in `src/game/fx/trap-paint.ts`: a scorch decal, two flapping wings (angle from `phase.t`, faster with urgency, folded small while arming), a pulsing glow core and a drifting ember trail. `TRAP_PAINTERS[TrapKind.moth]` (kind 5) now points at it instead of `paintFireBomb`. Reduced motion arrives as a frozen `phase.t`, so the pose is static. Sim unchanged.
+- **Verified:** `vitest run src/game/fx/trap-paint.test.ts` (24 pass; 3 added: kind 5 uses its own painter, wing angle changes with phase, frozen phase draws an identical static pose), `tsc --noEmit`, eslint on both files, `pnpm depcruise`.
+- **Not verified:** no real-game screenshot. `withSummons` is only a sim flag; no URL or dev flag turns it on in the arena (`arcadeSetup` and `demoMatch` hardcode their flags), so a headless run cannot plant a moth without an app change outside this brief. Follow-up: a dev-only `?ff=` hook for `withSummons`, then a screenshot spec.

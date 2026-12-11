@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const ROOT = resolve(import.meta.dirname, '../..');
+import { repoRoot as ROOT } from './helpers/repo-root';
 const sha = (p: string): string => createHash('sha256').update(readFileSync(resolve(ROOT, p))).digest('hex');
 const prov = JSON.parse(readFileSync(resolve(ROOT, 'tools/assets/loop-proc/cinder-r1012.json'), 'utf8')) as {
   source: string; sourceSha256: string; output: string; outputSha256: string; frames: number; frame: number; frameSha256: string[];

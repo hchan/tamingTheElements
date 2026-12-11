@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aiIconKey, wearAiIcon } from './ability-icon-art';
+import { aiIconKey, aiIconKeyOfSprite, wearAiIcon } from './ability-icon-art';
 
 type IconArg = Parameters<typeof wearAiIcon>[0];
 type TexArg = Parameters<typeof wearAiIcon>[2];
@@ -22,6 +22,19 @@ const id = (n: number): number => n;
 describe('aiIconKey', () => {
   it('prefixes the slot name', () => {
     expect(aiIconKey('gust')).toBe('hud:ability:gust');
+  });
+});
+
+describe('aiIconKeyOfSprite', () => {
+  it('maps bar sprite keys to their icon texture keys', () => {
+    expect(aiIconKeyOfSprite('emberBite')).toBe(aiIconKey('ember_bite'));
+    expect(aiIconKeyOfSprite('talonRake')).toBe(aiIconKey('talon_rake'));
+  });
+  it('is undefined for an unknown sprite', () => {
+    expect(aiIconKeyOfSprite('noSuchSprite')).toBeUndefined();
+  });
+  it('is undefined for an inherited Object.prototype name', () => {
+    expect(aiIconKeyOfSprite('toString')).toBeUndefined();
   });
 });
 

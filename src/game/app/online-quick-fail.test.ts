@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ERR_BUSY, ERR_NO_ROOM, ERR_SIM_MISMATCH } from '../net/ws/relay-errors';
 import type { OnlineFailure } from '../net/ws/online-client';
 import { failurePlan, rejectState, restSeconds, restText } from './online-quick-fail';
 import { rejectText, UPDATE_TEXT } from './online-quick-model';
@@ -11,12 +12,12 @@ describe('failurePlan', () => {
     expect(failurePlan(f({ kind: 'bad-response' })).closeClient).toBe(true);
     expect(failurePlan(f({ kind: 'not-configured' })).closeClient).toBe(true);
     expect(failurePlan(f({ kind: 'update-needed' })).closeClient).toBe(true);
-    expect(failurePlan(f({ kind: 'server', code: 10, retryAfterSec: 0, status: 0 })).closeClient).toBe(true);
+    expect(failurePlan(f({ kind: 'server', code: ERR_SIM_MISMATCH, retryAfterSec: 0, status: 0 })).closeClient).toBe(true);
   });
 
   it('keeps the connection for busy and generic server failures', () => {
-    expect(failurePlan(f({ kind: 'server', code: 5, retryAfterSec: 0, status: 0 })).closeClient).toBe(false);
-    expect(failurePlan(f({ kind: 'server', code: 6, retryAfterSec: 0, status: 0 })).closeClient).toBe(false);
+    expect(failurePlan(f({ kind: 'server', code: ERR_BUSY, retryAfterSec: 0, status: 0 })).closeClient).toBe(false);
+    expect(failurePlan(f({ kind: 'server', code: ERR_NO_ROOM, retryAfterSec: 0, status: 0 })).closeClient).toBe(false);
   });
 
   it('shows resting as failed', () => {

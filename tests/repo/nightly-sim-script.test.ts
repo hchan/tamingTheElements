@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+import { repoRoot as ROOT } from './helpers/repo-root';
 
 describe('nightly:sim npm script', () => {
   it('exists and points at an existing file', () => {
@@ -11,7 +10,7 @@ describe('nightly:sim npm script', () => {
       scripts: Record<string, string>;
     };
     const cmd = pkg.scripts['nightly:sim'];
-    expect(cmd).toBeDefined();
+    expect(cmd).toMatch(/^tsx \S+$/);
     const file = /^tsx (\S+)$/.exec(cmd ?? '')?.[1] ?? '';
     expect(file, 'script is `tsx <file>`').not.toBe('');
     expect(existsSync(join(ROOT, file))).toBe(true);

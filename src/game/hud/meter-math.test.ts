@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { METER_BAR, METER_BARS } from '@core/index';
 import {
-  METER_INSET, METER_PULSE_MS, METER_W, SEGMENT_GAP, SEGMENT_W, meterBarsOf, meterCaption, meterFlashAlpha, meterLabel, meterLabelY, meterSegments, meterX,
+  METER_INSET, METER_PULSE_MS, METER_W, SEGMENT_GAP, SEGMENT_W, fillPercent, meterBarsOf, meterCaption, meterFlashAlpha, meterLabel, meterLabelY, meterSegments, meterX,
   readyGlow, superRimLayers,
 } from './meter-math';
 
 describe('meter-math', () => {
+  it('fillPercent clamps to 0..100 and rounds down', () => {
+    expect([fillPercent(-5, 100), fillPercent(37, 100), fillPercent(150, 100), fillPercent(1, 3)]).toEqual([0, 37, 100, 33]);
+  });
+
   it('counts full bars, capped at METER_BARS', () => {
     expect([0, METER_BAR - 1, METER_BAR, METER_BAR * 10].map(meterBarsOf)).toEqual([0, 0, 1, METER_BARS]);
   });

@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { appendEvidence, type EvidenceRow } from '../../tools/ci/evidence';
 import { pushToMain, type PusherDeps } from '../../tools/ci/pusher';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const TREE = 'b'.repeat(40);
 const ok = { code: 0, stdout: '', stderr: '' };
 const scratch = (): string => {

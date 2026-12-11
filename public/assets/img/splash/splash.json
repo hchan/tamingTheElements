@@ -1,8 +1,33 @@
 {
+  "credits": {
+    "air": "img/splash/credits-air.webp",
+    "earth": "img/splash/credits-earth.webp",
+    "fire": "img/splash/credits-fire.webp",
+    "water": "img/splash/credits-water.webp"
+  },
   "help": {
     "air": "img/splash/help-air.webp",
+    "earth": "img/splash/help-earth.webp",
     "fire": "img/splash/help-fire.webp",
     "water": "img/splash/help-water.webp"
+  },
+  "hero": {
+    "air": "img/splash/hero-air.webp",
+    "earth": "img/splash/hero-earth.webp",
+    "fire": "img/splash/hero-fire.webp",
+    "water": "img/splash/hero-water.webp"
+  },
+  "intro": {
+    "air": "img/splash/intro-air.webp",
+    "earth": "img/splash/intro-earth.webp",
+    "fire": "img/splash/intro-fire.webp",
+    "water": "img/splash/intro-water.webp"
+  },
+  "loading": {
+    "air": "img/splash/loading-air.webp",
+    "earth": "img/splash/loading-earth.webp",
+    "fire": "img/splash/loading-fire.webp",
+    "water": "img/splash/loading-water.webp"
   },
   "lose": {
     "air": "img/splash/lose-air.webp",
@@ -10,17 +35,35 @@
     "fire": "img/splash/lose-fire.webp",
     "water": "img/splash/lose-water.webp"
   },
+  "online": {
+    "air": "img/splash/online-air.webp",
+    "earth": "img/splash/online-earth.webp",
+    "fire": "img/splash/online-fire.webp",
+    "water": "img/splash/online-water.webp"
+  },
   "plate": {
     "air": "img/splash/plate-air.webp",
     "earth": "img/splash/plate-earth.webp",
     "fire": "img/splash/plate-fire.webp",
     "water": "img/splash/plate-water.webp"
   },
+  "settings": {
+    "air": "img/splash/settings-air.webp",
+    "earth": "img/splash/settings-earth.webp",
+    "fire": "img/splash/settings-fire.webp",
+    "water": "img/splash/settings-water.webp"
+  },
   "team": {
     "air": "img/splash/team-air.webp",
     "earth": "img/splash/team-earth.webp",
     "fire": "img/splash/team-fire.webp",
     "water": "img/splash/team-water.webp"
+  },
+  "vs": {
+    "air": "img/splash/vs-air.webp",
+    "earth": "img/splash/vs-earth.webp",
+    "fire": "img/splash/vs-fire.webp",
+    "water": "img/splash/vs-water.webp"
   },
   "win": {
     "air": "img/splash/win-air.webp",

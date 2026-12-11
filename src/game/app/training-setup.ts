@@ -17,7 +17,11 @@ export interface TrainingLaunchOptions extends Pick<ArcadeLaunchOptions, 'onView
   /** Hands the caller the dummy so a menu can switch its mode while the match runs. */
   readonly onDummy?: (d: TrainingDummy) => void;
   /** Called once per match with the Arena scene, the render view and the frame alpha (view-only mounts, e.g. the hitbox overlay). */
+  /** Read every tick: true keeps team 0's hyper meter full (the panel's Infinite meter). */
+  readonly infiniteMeter?: () => boolean;
   readonly onScene?: NonNullable<ArenaLaunch['arcadeView']>;
+  /** Sets the sim flag xTrainingHitStun: a plain hit always stuns the dummy (combo drills). Default off. */
+  readonly forceHitStun?: boolean;
 }
 
 /** The Versus launch with the foe swapped for a TrainingDummy; nothing is recorded and no store is reachable. */
@@ -35,7 +39,9 @@ export function trainingLaunch(pick: ArcadePick, seed: number, o: TrainingLaunch
     base.arcadeView?.(arena, v, alpha);
     o.onScene?.(arena, v, alpha);
   };
-  return { ...base, arcadeView, enemy: dummy };
+  const tickCheats = o.infiniteMeter ? () => ({ godMode: false, instantSwap: false, arcadeMeter: o.infiniteMeter?.() === true }) : undefined;
+  const setup = o.forceHitStun === true ? { ...base.setup, flags: { ...base.setup.flags, xTrainingHitStun: true } } : base.setup;
+  return { ...base, setup, arcadeView, enemy: dummy, ...(tickCheats ? { tickCheats } : {}) };
 }
 
 export interface TrainingSession {
@@ -47,6 +53,10 @@ export interface TrainingSession {
   setClip(clip: readonly Command[]): void;
   /** Replays this agent through the dummy (undefined returns to the chosen mode); kept for every restart. Restarts the match so the replay begins at tick 0. */
   setGhost(make: (() => Agent) | undefined): void;
+  /** The panel's Infinite meter: refilled every tick of the live match and kept for every restart. */
+  setInfiniteMeter(on: boolean): void;
+  /** A drill's forced hit-stun (sim flag xTrainingHitStun): a flag is fixed at match start, so a change restarts the match; no change does nothing. */
+  setForceHitStun(on: boolean): void;
   /** The panel's Reset: a fresh match, same seed and pick. A finished match restarts the same way (no results screen here). */
   reset(): void;
 }
@@ -62,14 +72,24 @@ export function trainingSession(
   let mode = DEFAULT_DUMMY_MODE;
   let clip: readonly Command[] = [];
   let ghost: (() => Agent) | undefined;
+  let infinite = false;
+  let hitStun = false;
   const launch = (): void => {
-    run(trainingLaunch(pick, seed, { mode, clip, ...(ghost ? { ghost: ghost() } : {}), onDummy: (d) => { dummy = d; }, ...(onScene ? { onScene } : {}), onResult: launch, onRestart: launch }));
+    run(trainingLaunch(pick, seed, { mode, clip, ...(ghost ? { ghost: ghost() } : {}), onDummy: (d) => { dummy = d; }, infiniteMeter: () => infinite, ...(hitStun ? { forceHitStun: true } : {}), ...(onScene ? { onScene } : {}), onResult: launch, onRestart: launch }));
   };
   return {
     start: launch,
     setMode: (m) => {
       mode = m;
       dummy?.setMode(m);
+    },
+    setInfiniteMeter: (on) => {
+      infinite = on;
+    },
+    setForceHitStun: (on) => {
+      if (on === hitStun) return;
+      hitStun = on;
+      launch();
     },
     setClip: (c) => {
       clip = c;

@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
-import { RoundPhase, type RenderArcade, type RenderView } from '../../core';
+import { Cmd, RoundPhase, type RenderArcade, type RenderView } from '../../core';
 import type { Announcer } from '../a11y/announcer';
 import { SWAP_BUSY_LINE, SWAP_BUSY_TICKS, SwapNotice, busySwapDue, elementalNotice, swapRefusalLine, swapSlotOf } from '../hud/swap-notice';
+import { benchHealNotice } from '../hud/bench-heal-notice';
 import { screenBox } from '../hud/screen-box';
 import { getPrefs } from '../platform/a11y/prefs';
 import { actionRefusal, chargeLineFor, runLineFor } from './arena-logic';
@@ -84,7 +85,10 @@ export class SwapFeedback {
     const arcade = view?.arcade();
     const side = this.side();
     if (!arcade || arcade.phase !== RoundPhase.fight || arcade.frozen) return;
-    const line = actionRefusal(
+    // Elemental with Down held and a bench partner is the bench-heal chord, not the element ability: explain its refusal instead.
+    const heal = (bits & Cmd.elemental) !== 0 ? arcade.benchHealState(side) : undefined;
+    const healLine = heal?.down && heal.hasPartner ? benchHealNotice({ ...heal, readyIn: arcade.supportReadyIn(side) }) : undefined;
+    const line = heal?.down && heal.hasPartner ? healLine : actionRefusal(
       bits,
       { phase: arcade.phase, frozen: arcade.frozen, meter0: arcade.meter[side], weatherCharge0: arcade.weatherCharge[side] },
       () => this.chargeLine(arcade),

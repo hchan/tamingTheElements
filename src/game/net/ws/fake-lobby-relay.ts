@@ -10,9 +10,17 @@ import {
 } from './lobby-protocol';
 import { decodeFrame, encodeFrame } from './wire';
 
-export const FAKE_LOBBY_LIST_GAP_MS = 2000;
+/**
+ * A raw WELCOME frame (type 0x02, 9 bytes) as `decodeLobby` reads it: `ver` at byte 1, session id (u32 big-endian, fixed 1) at bytes 2-5,
+ * resumed flag (0) at byte 6, `caps` at byte 7, one reserved byte. The caller passes PROTOCOL_VERSION as `ver`.
+ */
+export function fakeWelcome(caps: number, ver: number): Uint8Array {
+  return Uint8Array.of(0x02, ver, 0, 0, 0, 1, 0, caps, 0);
+}
+
+const FAKE_LOBBY_LIST_GAP_MS = 2000;
 export const FAKE_ROOM_CREATED_TYPE = 0x21;
-export const FAKE_ROOM_TTL_SEC = 600;
+const FAKE_ROOM_TTL_SEC = 600;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export interface FakeLobbyOptions {
@@ -26,7 +34,7 @@ export interface FakeLobbyOptions {
 }
 
 export const FAKE_MATCH_START_TYPE = 0x30;
-export const FAKE_SIM_VERSION = SIM_VERSION;
+const FAKE_SIM_VERSION = SIM_VERSION;
 
 interface Room { readonly code: string; readonly element: number; readonly flags: number; readonly pingHint: number; readonly name: Uint8Array; readonly openedMs: number; readonly host: FakeLobbyConnection; guest?: FakeLobbyConnection }
 
@@ -185,7 +193,7 @@ function validName(b: Uint8Array): boolean {
   if (b.length < 1 || b.length > LOBBY_NAME_MAX) return false;
   let s: string;
   try { s = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return false; }
-  // eslint-disable-next-line no-control-regex
+  // eslint-disable-next-line no-control-regex -- rejects C0/C1 control characters in lobby text
   return !/[\u0000-\u001f\u007f-\u009f]/.test(s) && s.trim().length > 0;
 }
 

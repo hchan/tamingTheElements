@@ -1,3 +1,4 @@
+import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { WEATHER_CHARGE_FULL, arcadePlayfield } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
@@ -7,6 +8,7 @@ import { LOGICAL_WIDTH, coreDisplayWidth, resolutionOf } from '../boot/viewport'
 import { CHIP_RECTS_KEY, type HudRect } from '../hud/arcade-hud';
 import { mute } from './grim-fx';
 import { clearOfChips } from './pop-lanes';
+import { GLYPH, glyph, paintParticle } from './weather-glyph';
 import { emittersFrozen } from './weather-particles';
 import type { createWeatherParticles } from './weather-particles-view';
 import {
@@ -22,7 +24,7 @@ import {
 
 /** Tint over the background (-1), under the trails (-0.5) and the fighters (0); particles over the fighters, under the shields (3). */
 export const SKY_DEPTH = -0.75;
-export const FALL_DEPTH = 2;
+const FALL_DEPTH = 2;
 /** Over the HUD (100-102), like the round banners (110). */
 export const HUD_DEPTH = 110;
 /** LOGICAL_HEIGHT (boot/viewport.ts), kept here so the phaser-config chunk need not export it. */
@@ -36,7 +38,7 @@ export const TALL_EXTRA = 2000;
 export const BADGE_X = LOGICAL_WIDTH / 2;
 export const BADGE_Y = 146;
 export const LABEL_PX = 28;
-export const GLYPH = 26;
+export { GLYPH, glyph, paintParticle };
 export const BAR_H = 6;
 /** Time-bar notches every 2 s: the bar reads by its length and pattern, not colour. */
 export const NOTCHES = 5;
@@ -44,8 +46,8 @@ export const NOTCHES = 5;
  * Weather-charge chip (WP-arcade-weather-charge): team 0's charge ("WEATHER 60%" and a bar notched in quarters, or
  * "WEATHER READY" with a blinking border) always shown, centred under the badge's slot.
  */
-export const CHARGE_Y = 160;
-export const CHARGE_PX = 18;
+const CHARGE_Y = 160;
+const CHARGE_PX = 18;
 export const CHARGE_BAR_W = 130;
 /** The weather badge sits on the same row as the chip, to its right, so the two read as one tucked-in strip. */
 export const BADGE_SHIFT = 190;
@@ -53,7 +55,7 @@ export const BADGE_SHIFT = 190;
  * The called line sits right under the weather badge (one cluster with it, x of the badge, qa-r110 #8) instead of floating
  * mid-arena: CALL_GAP below the badge plate, clear of the round banners (y 320). Its half height is added at the origin.
  */
-export const CALL_GAP = 6;
+const CALL_GAP = 6;
 export const CALL_PX = 30;
 
 /** The view's Phaser objects, made on the first frame the Hud runs. */
@@ -76,13 +78,12 @@ export interface Box {
   h: number;
 }
 
-export const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 
 /** A Hud text in the grim serif style, hidden until used. */
-export function weatherText(hud: Phaser.Scene, px: number, stroke: number): Phaser.GameObjects.Text {
+function weatherText(hud: Phaser.Scene, px: number, stroke: number): Phaser.GameObjects.Text {
   return hud.add
     .text(0, 0, '', {
-      fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(px)}px`, fontStyle: 'normal', color: '#cfc8b8', stroke: '#0a0806', strokeThickness: stroke,
+      fontFamily: SERIF_FONT, fontSize: `${String(px)}px`, fontStyle: 'normal', color: '#cfc8b8', stroke: '#0a0806', strokeThickness: stroke,
       resolution: resolutionOf(hud),
     })
     .setDepth(HUD_DEPTH)
@@ -144,21 +145,6 @@ export function paintCharge(
   for (let q = 1; q < 4; q++) g.lineBetween(x + (q * CHARGE_BAR_W) / 4, by, x + (q * CHARGE_BAR_W) / 4, by + BAR_H);
 }
 
-/** Draws one weather particle (`pt`) of `kind` at `fade`: nothing for the sun, a rimmed grain or mote, or a dark-backed streak. */
-export function paintParticle(fall: Phaser.GameObjects.Graphics, kind: number, color: number, pt: Particle, fade: number): void {
-  // No drawn sun ray: three hard-edged diagonal wedges read as a stray beam across the fire stage (QA r28). The warm sky tint, the
-  // badge and the ember/haze particle layer carry the sun; the ray paths stay in weather-fx for tests.
-  if (kind === 1) return;
-  if (pt.r > 0) {
-    // A dark rim, then the grain or mote: readable on light and dark arenas alike.
-    fall.fillStyle(0x000000, pt.a * fade * 0.22).fillCircle(pt.x, pt.y, pt.r + 2);
-    fall.fillStyle(kind === 5 ? 0x3a1f66 : mute(color), pt.a * fade * 0.8).fillCircle(pt.x, pt.y, pt.r);
-  } else {
-    fall.lineStyle(4, 0x000000, pt.a * fade * 0.15).lineBetween(pt.x, pt.y, pt.x + pt.dx, pt.y + pt.dy);
-    fall.lineStyle(1.5, mute(color), pt.a * fade * 0.8).lineBetween(pt.x, pt.y, pt.x + pt.dx, pt.y + pt.dy);
-  }
-}
-
 /**
  * The Hud boxes of the charge chip and the badge, published under CHIP_RECTS_KEY (slot 2) so call-outs (PARRY, BLOCK) stay
  * clear of them (QA r109), and the two teams' status chips read back from the same key.
@@ -204,48 +190,6 @@ export function layoutSkyBadge(
   const top = clearOfChips(chips, x, x + w, BADGE_Y - 4, badgeBox.h);
   badgeBox.y = top;
   return { x, w, top };
-}
-
-/**
- * The weather's glyph in a GLYPH box centred on (x, y): a sun with rays, three rain drops, blown sand lines and grains,
- * three wind lines, an eclipsed sun (a dark disc in a bright ring). Shape, not colour, tells them apart.
- */
-export function glyph(g: Phaser.GameObjects.Graphics, kind: number, x: number, y: number, color: number): void {
-  const r = GLYPH / 2;
-  switch (kind) {
-    case 1:
-      g.fillStyle(color, 1).fillCircle(x, y, r * 0.5);
-      g.lineStyle(3, color, 1);
-      for (let k = 0; k < 8; k++) {
-        const a = (k * Math.PI) / 4;
-        g.lineBetween(x + Math.cos(a) * r * 0.68, y + Math.sin(a) * r * 0.68, x + Math.cos(a) * r, y + Math.sin(a) * r);
-      }
-      break;
-    case 2:
-      g.fillStyle(color, 1);
-      for (const [dx, dy] of [[-0.55, -0.2], [0.05, 0.25], [0.6, -0.25]] as const) {
-        const cx = x + dx * r;
-        const cy = y + dy * r;
-        g.fillTriangle(cx, cy - r * 0.6, cx - r * 0.25, cy, cx + r * 0.25, cy).fillCircle(cx, cy, r * 0.25);
-      }
-      break;
-    case 3:
-      g.lineStyle(3, color, 1);
-      for (let k = -1; k <= 1; k++) g.lineBetween(x - r, y + k * r * 0.6, x + r * (0.4 - 0.3 * k), y + k * r * 0.6);
-      g.fillStyle(color, 1).fillCircle(x + r * 0.8, y - r * 0.3, 2).fillCircle(x + r * 0.9, y + r * 0.3, 2);
-      break;
-    case 4:
-      g.lineStyle(3, color, 1);
-      for (let k = -1; k <= 1; k++) {
-        const ly = y + k * r * 0.6;
-        g.lineBetween(x - r, ly, x + r * (0.7 - 0.25 * Math.abs(k)), ly);
-        g.strokeCircle(x + r * (0.7 - 0.25 * Math.abs(k)), ly - r * 0.2, r * 0.2);
-      }
-      break;
-    default:
-      g.fillStyle(color, 1).fillCircle(x, y, r);
-      g.fillStyle(0x10061e, 1).fillCircle(x + r * 0.15, y, r * 0.78);
-  }
 }
 
 /** The view's draw caches: what the last frame painted (the test probe reads them; a draw repaints only when one changes). */

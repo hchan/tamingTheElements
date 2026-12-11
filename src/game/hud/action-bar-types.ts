@@ -32,6 +32,8 @@ export interface ActionSlot {
   readonly disabled: boolean;
   /** Second line under the key: the box's name and state in words ("Trap 7s", "Super 40%", "Dash"), else ''. */
   readonly note: string;
+  /** Trap slot only: the hero's signature trap name when its flag is on (`signatureTrapName`), else absent (the element's trap name is used). */
+  readonly trapName?: string;
   /** Run slot only: true for Run Away (a ranged hero), false for Run Towards (names the box and its tip). */
   readonly runAway?: boolean;
 }

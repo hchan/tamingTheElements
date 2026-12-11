@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { GROUND_SHADOW_MAX_ALPHA, groundShadowAlpha, groundShadowWidth } from './character-view-parts';
+import * as characterViewParts from './character-view-parts';
+import { groundShadowAlpha, groundShadowWidth } from './character-view-parts';
+import { SHADOW_ALPHA_CAP } from './pose-depth';
 
 describe('ground shadow per floor element', () => {
   it('water and air get a darker, wider shadow', () => {
-    expect(groundShadowAlpha(0.55, 'water')).toBeCloseTo(0.715);
-    expect(groundShadowAlpha(0.55, 'air')).toBeCloseTo(0.825);
+    expect(groundShadowAlpha(0.4, 'water')).toBeCloseTo(0.52);
+    expect(groundShadowAlpha(0.4, 'air')).toBeCloseTo(0.6);
     expect(groundShadowWidth('water')).toBe(1.15);
     expect(groundShadowWidth('air')).toBe(1.2);
   });
@@ -15,6 +17,11 @@ describe('ground shadow per floor element', () => {
     }
   });
   it('the boost is clamped', () => {
-    expect(groundShadowAlpha(0.95, 'air')).toBe(GROUND_SHADOW_MAX_ALPHA);
+    expect(groundShadowAlpha(0.95, 'air')).toBeLessThanOrEqual(SHADOW_ALPHA_CAP);
+    expect(groundShadowAlpha(0.95, 'air')).toBe(SHADOW_ALPHA_CAP);
+  });
+  it('shares one cap with the per-pose clamp (no second constant)', () => {
+    expect(SHADOW_ALPHA_CAP).toBe(0.7);
+    expect(characterViewParts).not.toHaveProperty('GROUND_SHADOW_MAX_ALPHA');
   });
 });

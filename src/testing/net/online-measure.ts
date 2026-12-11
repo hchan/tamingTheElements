@@ -1,3 +1,4 @@
+import { TICK_MS } from '../../core/data/types';
 import { ROLLBACK_WINDOW } from '../../core/net/limits';
 import { CatchUp } from '../../core/net/pacing';
 import { LockstepSession } from '../../core/net/session';
@@ -20,6 +21,7 @@ import { createMatch, type MatchSetup } from '../../core/sim/match';
 import type { SimWorld } from '../../core/sim/world';
 import { SIM_VERSION } from '../../core/version';
 import { linkQuality, medianRtt, type LinkQuality } from '../../game/net/link-quality';
+import { PING_MS } from '../../game/net/ws/online-client-parts';
 import { WebSocketTransport } from '../../game/net/ws/transport';
 import { FakeSocket } from './fake-relay';
 import { botScripts, referenceHash } from './net-match';
@@ -99,8 +101,6 @@ export interface MeasureReport {
   readonly estimates: typeof ESTIMATES;
 }
 
-const TICK_MS = 20;
-const PING_MS = 2000;
 const BATCH = 0x40;
 const SLOT_CONN = ['a', 'b'] as const;
 

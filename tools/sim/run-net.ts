@@ -27,9 +27,16 @@ export function main(argv: readonly string[]): number {
         json: { type: 'boolean', default: false },
       },
     });
+    const PROBABILITIES: readonly string[] = ['loss', 'dup', 'reorder'];
+    const WHOLE: readonly string[] = ['ticks', 'delay', 'rollback', 'seed'];
     const num = (k: keyof typeof values): number => {
-      const v = Number(values[k]);
+      const raw = String(values[k]);
+      if (raw.trim() === '') throw new Error(`bad --${k}`);
+      if (WHOLE.includes(k) && !/^\d+$/.test(raw)) throw new Error(`bad --${k}`);
+      const v = Number(raw);
       if (!Number.isFinite(v) || v < 0) throw new Error(`bad --${k}`);
+      if (PROBABILITIES.includes(k) && v > 1) throw new Error(`bad --${k}`);
+      if (WHOLE.includes(k) && !Number.isInteger(v)) throw new Error(`bad --${k}`);
       return v;
     };
     const ticks = num('ticks');

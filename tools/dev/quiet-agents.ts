@@ -21,15 +21,18 @@ export function findQuiet(entries: { name: string; mtimeMs: number }[], nowMs: n
 
 export function parseArgs(argv: string[], env: Record<string, string | undefined>): { dir: string | null; minutes: number } {
   let raw: string | undefined;
-  let dir: string | null = env.TTE_AGENT_TASKS_DIR ?? null;
+  let dir: string | null = env.TTE_AGENT_TASKS_DIR ? env.TTE_AGENT_TASKS_DIR : null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
-    if (a === '--minutes') raw = argv[++i];
-    else if (a.startsWith('--minutes=')) raw = a.slice(10);
-    else if (!a.startsWith('--')) dir = a;
+    if (a === '--minutes') {
+      const nx = argv[i + 1];
+      if (nx !== undefined && !nx.startsWith('--')) { raw = nx; i++; }
+    } else if (a.startsWith('--minutes=')) raw = a.slice(10);
+    else if (a.startsWith('--')) throw new Error(`Unknown argument: ${a}`);
+    else dir = a;
   }
   // Only plain decimals above zero (7 or 7.5); empty, 0, negative, hex, exponent fall back to 15.
-  const minutes = raw !== undefined && /^\d+(\.\d+)?$/.test(raw) && Number(raw) > 0 ? Number(raw) : 15;
+  const minutes = raw !== undefined && /^\d+(\.\d+)?$/.test(raw) && Number.isFinite(Number(raw)) && Number(raw) > 0 ? Number(raw) : 15;
   return { dir, minutes };
 }
 
@@ -64,7 +67,15 @@ function newestTasksDir(root: string): string | null {
 }
 
 function main(): void {
-  const { dir: given, minutes } = parseArgs(process.argv.slice(2), process.env);
+  let parsed: ReturnType<typeof parseArgs>;
+  try {
+    parsed = parseArgs(process.argv.slice(2), process.env);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exitCode = 2;
+    return;
+  }
+  const { dir: given, minutes } = parsed;
   const dir = given ?? newestTasksDir('/private/tmp');
   if (dir === null) {
     console.log('no tasks dir found');

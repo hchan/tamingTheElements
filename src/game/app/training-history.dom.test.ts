@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TICK_MS } from '@core/menu-index';
+import { INPUT_DISPLAY_ID } from './input-display';
 import { createTrainingPage } from './training';
 
 const key = (type: 'keydown' | 'keyup', code: string): void => {
@@ -13,11 +15,11 @@ describe('training page input history', () => {
     vi.useFakeTimers();
     const page = createTrainingPage(document, () => ({ run: () => undefined, stop: () => undefined }));
     const list = page.root.querySelector('#inputList1') as HTMLElement;
-    vi.advanceTimersByTime(60);
+    vi.advanceTimersByTime(3 * TICK_MS);
     key('keydown', 'KeyD');
-    vi.advanceTimersByTime(40);
+    vi.advanceTimersByTime(2 * TICK_MS);
     key('keyup', 'KeyD');
-    vi.advanceTimersByTime(20);
+    vi.advanceTimersByTime(TICK_MS);
     const runs = [...list.querySelectorAll('li')];
     expect(runs[0]?.dataset['cmd']).toBe('0');
     expect(runs[1]?.querySelector('.inputKeys')?.textContent).toBe('→');
@@ -30,7 +32,7 @@ describe('training page input history', () => {
 
   it('hides and shows the history from the panel toggle', () => {
     const page = createTrainingPage(document, () => ({ run: () => undefined, stop: () => undefined }));
-    const chips = page.root.querySelector('#inputDisplay') as HTMLElement;
+    const chips = page.root.querySelector(`#${INPUT_DISPLAY_ID}`) as HTMLElement;
     // The panel re-renders its buttons on every press, so look the row up each time.
     const btn = (): HTMLElement => page.root.querySelector('[data-row=showInputs]') as HTMLElement;
     expect(chips.hidden).toBe(false);

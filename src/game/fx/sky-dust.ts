@@ -3,6 +3,8 @@
  * horizon glow and a drifting field of motes (embers, spray, spores, wisps) that thins out upward, so the band reads as air, not as
  * an empty gradient. Pure numbers plus a 2D-canvas painter; no Phaser here.
  */
+import { rgbCsv } from './color-css';
+import { TAU } from './tau';
 
 /** Per stage (fire, water, earth, air): mote colour and horizon glow colour (the same family as terrain-ambient's LOOK table). */
 export const SKY_LOOK: Readonly<Record<string, { readonly mote: number; readonly glow: number }>> = {
@@ -45,18 +47,18 @@ export function paintSkyDust(ctx: CanvasRenderingContext2D, element: string): vo
   ctx.clearRect(0, 0, DUST_W, DUST_H);
   if (!look) return;
   const rnd = stream(0x5eed + element.length * 977 + (element.codePointAt(0) ?? 0));
-  const rgb = `${String((look.mote >> 16) & 255)},${String((look.mote >> 8) & 255)},${String(look.mote & 255)}`;
+  const rgb = rgbCsv(look.mote);
   for (let i = 0; i < COUNT; i++) {
     const m = dustMote(rnd);
     const reps = m.x < 6 ? [m.x, m.x + DUST_W] : m.x > DUST_W - 6 ? [m.x, m.x - DUST_W] : [m.x];
     for (const x of reps) {
       ctx.fillStyle = `rgba(${rgb},${String(m.a * 0.22)})`;
       ctx.beginPath();
-      ctx.arc(x, m.y, m.r * 3, 0, Math.PI * 2);
+      ctx.arc(x, m.y, m.r * 3, 0, TAU);
       ctx.fill();
       ctx.fillStyle = `rgba(${rgb},${String(m.a)})`;
       ctx.beginPath();
-      ctx.arc(x, m.y, m.r, 0, Math.PI * 2);
+      ctx.arc(x, m.y, m.r, 0, TAU);
       ctx.fill();
     }
   }

@@ -1,7 +1,9 @@
 import type Phaser from 'phaser';
 import { TRAP_BOX_PX, TrapKind } from '@core/index';
 import { hash01, mute } from './grim-fx';
+import { TAU } from './tau';
 import type { TrapPhase } from './trap-fx';
+import { trapContrast } from './trap-contrast';
 
 /**
  * Per-kind trap painters (view only). Every trap is a flat ground decal in the floor's perspective (an ellipse, 0.6 tall): a dark
@@ -13,10 +15,9 @@ import type { TrapPhase } from './trap-fx';
 type Gfx = Phaser.GameObjects.Graphics;
 
 const HALF = TRAP_BOX_PX / 2;
-const TAU = Math.PI * 2;
 /** Ground perspective: decals are ellipses this much flatter than they are wide. */
 const FLAT = 0.6;
-const SEGMENTS = 12;
+export const SPIKE_RING_SEGMENTS = 12;
 /** Decal radius (px, horizontal). */
 export const TRAP_DECAL_R = 31;
 const R = TRAP_DECAL_R;
@@ -54,16 +55,18 @@ function arcPts(cx: number, cy: number, rx: number, ry: number, a0: number, a1: 
  * The shared ground decal: soft shadow, dark stain, a dim inlay ring (always there, so the spot reads before it works) and the
  * 12 rune segments that light one by one while arming, then pulse together once armed. `spin` turns the segments slowly.
  */
-function runeRing(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, col: number, spin: number): void {
+function runeRing(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, col: number, spin: number, kind: number): void {
   const ry = R * FLAT;
-  const lit = p.arm >= 1 ? SEGMENTS : Math.floor(p.arm * SEGMENTS);
+  const c = trapContrast(kind);
+  const lit = p.arm >= 1 ? SPIKE_RING_SEGMENTS : Math.floor(p.arm * SPIKE_RING_SEGMENTS);
   const pulse = 0.65 + 0.35 * Math.sin(p.t * (3 + p.urgency * 12));
-  under.fillStyle(0x000000, 0.34 * a).fillEllipse(cx, cy + 2, R * 2.2, ry * 2.3);
-  under.fillStyle(0x0c0907, 0.55 * a).fillEllipse(cx, cy, R * 2, ry * 2);
+  under.fillStyle(0x000000, c.shadowAlpha * a).fillEllipse(cx, cy + 2, R * 2.2, ry * 2.3);
+  under.fillStyle(0x0c0907, c.stainAlpha * a).fillEllipse(cx, cy, R * 2, ry * 2);
+  under.lineStyle(c.outlineWidth, c.outlineColor, c.outlineAlpha * a).strokeEllipse(cx, cy, R * 2.1, ry * 2.1);
   under.lineStyle(2, tone(col, 0.35, 0.3), 0.7 * a).strokePoints(arcPts(cx, cy, R, ry, 0, TAU, 28), true);
   under.lineStyle(1, tone(col, 0.3, 0.22), 0.6 * a).strokePoints(arcPts(cx, cy, R * 0.62, ry * 0.62, 0, TAU, 20), true);
-  const seg = TAU / SEGMENTS;
-  for (let i = 0; i < SEGMENTS; i++) {
+  const seg = TAU / SPIKE_RING_SEGMENTS;
+  for (let i = 0; i < SPIKE_RING_SEGMENTS; i++) {
     const a0 = spin + i * seg + seg * 0.12;
     const pts = arcPts(cx, cy, R, ry, a0, a0 + seg * 0.62, 4);
     if (i >= lit) {
@@ -86,7 +89,7 @@ function tongue(glow: Gfx, x: number, y: number, h: number, w: number, col: numb
 /** Fire Bomb (flame vent): a scorched ring, glowing cracks and tongues that grow while arming and lick when armed. */
 function paintFireBomb(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, base: number): void {
   const hot = tone(base, 0.85, 1.05);
-  runeRing(under, glow, cx, cy, p, a, base, p.t * 0.25);
+  runeRing(under, glow, cx, cy, p, a, base, p.t * 0.25, TrapKind.fireBomb);
   poly(under, blob(cx, cy, 14, 9, 3, 0.015, p.t), tone(0x1c100b, 0.5, 0.8), 0.85 * a);
   const heat = (0.2 + 0.8 * p.arm) * (0.6 + 0.4 * Math.sin(p.t * (4 + p.urgency * 14))) * a;
   for (let i = 0; i < 7; i++) {
@@ -113,7 +116,7 @@ function paintFireBomb(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPha
 /** Puddle (ice and water patch): a dark mere with a frosted rim, ripples spreading and the odd bubble. */
 function paintPuddle(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, base: number): void {
   const k = 0.5 + 0.5 * p.arm;
-  runeRing(under, glow, cx, cy, p, a, base, -p.t * 0.2);
+  runeRing(under, glow, cx, cy, p, a, base, -p.t * 0.2, TrapKind.puddle);
   poly(under, blob(cx, cy, 21 * k, 12.5 * k, 12, 0.03, p.t * 0.8), tone(base, 0.5, 0.42), 0.85 * a);
   poly(under, blob(cx + 2, cy + 1, 13 * k, 7.5 * k, 13, 0.04, p.t * 0.6), tone(base, 0.4, 0.26), 0.85 * a);
   for (let i = 0; i < 8; i++) {
@@ -137,7 +140,7 @@ function paintPuddle(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase
 
 /** Spike (thorn burst): a cracked ring of earth with bone tusks heaving up round it; they stand and jitter as the end nears. */
 function paintSpike(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, base: number): void {
-  runeRing(under, glow, cx, cy, p, a, base, p.t * 0.15);
+  runeRing(under, glow, cx, cy, p, a, base, p.t * 0.15, TrapKind.spike);
   for (let i = 0; i < 8; i++) {
     const ang = hash01(i, 22) * TAU;
     const rr = 5 + hash01(i, 23) * 18;
@@ -167,7 +170,7 @@ function paintSpike(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase,
 
 /** Gust (air glyph): a pale ring whose three arms spiral round a hollow eye, grit flecks on the wind. */
 function paintGust(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, base: number): void {
-  runeRing(under, glow, cx, cy, p, a, base, p.t * (0.4 + p.urgency));
+  runeRing(under, glow, cx, cy, p, a, base, p.t * (0.4 + p.urgency), TrapKind.gust);
   const k = 0.45 + 0.55 * p.arm;
   const spin = p.t * (1.6 + p.urgency * 3);
   for (let arm = 0; arm < 3; arm++) {

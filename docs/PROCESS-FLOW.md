@@ -47,7 +47,7 @@ flowchart TD
 ```
 
 - Tick: `tools/ci/pc-gate.ts` with pure decisions in `tools/ci/pc-gate-logic.ts`; opt-in via `.claude/pc-gate.on`. The job is a `kind: gate` unit job on the `cpu-short` lane (`tools/ci/pc-gate-real.ts`) and only cancels its own job id.
-- Window and timers: cadence (hourly, only if main changed, quiet 22:30 to 07:00) is in [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md#cadence). Code constants: `WINDOW_START_MIN` 22:30 (the nightly owns the PC); `SUPERSEDE_PENDING_MS` 30 min and `STALE_PENDING_MS` 60 min for a pending job.
+- Window and timers: cadence (hourly, only if main changed, quiet 22:30 to 07:00) is in [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md#cadence). Code constants: `WINDOW_START_MIN` 22:30 (the nightly owns the PC); `SUPERSEDE_PENDING_MS` 30 min and `STALE_PENDING_MS` 60 min for a pending job; a running job is cancelled only once it has run `RUNNING_CANCEL_MS` 45 min.
 - Freeze: the first red verdict freezes main at once (reason `red on main`; only `--fix` merges land, see the [cadence](OPTIMISTIC-CI.md#cadence) table); a pass clears it; the merge queue reads it through `isFrozen` (`tools/ci/merge-queue-pure.ts`). Exits 93, 94, 97 are not-run, never red.
 - Lanes: raw job lanes are `cpu-short` (unit gate jobs, lane `unit` on `cpu-short`) and `cpu-full` (full e2e, default via the queue; `RawLane` in `tools/gpu-queue/client.ts`); short e2e lane choice is `pickLane` in `tools/ci/e2e-route-lanes.ts`; `gpu` is not a raw lane (art jobs go through the GPU queue script); rules in `.claude/rules/gpu-pc.md`, setup in `tools/dev/pc-setup.sh`. Reach the PC only through `pnpm gpu:*`.
 - Router: `tools/ci/e2e-route.ts` is PC first; lane by test count (`pickLane` in `tools/ci/e2e-route-lanes.ts`, over 150 tests is full); placement data is `tools/ci/offload-routes.json`; probe with `pnpm pc:probe`. Policy details in [TESTING.md](TESTING.md) "Routing e2e to the PC".
@@ -56,7 +56,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A23["23:00 nightly:submit"] --> Q1["Queue full e2e on cpu-full"]
+  A23["23:00 nightly:submit"] --> Q1["Queue important-tier e2e on cpu-full<br>(--tier important)"]
   Q1 --> PRE["Precheck: gate:commit on the tip<br>result in nightly-precheck.json"]
   PRE --> A02["02:00 collect-and-fix"]
   A02 --> CC["Collect: pass, red or not-run"]
@@ -72,7 +72,7 @@ flowchart TD
   FX2 -->|"green on merged sha"| PG
 ```
 
-- 23:00: `tools/ci/nightly-e2e.ts submit` (launchd template `tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl`, installed by `pnpm nightly:install`) checks out the tip of local main in `.scratch/nightly-wt`, queues the full suite, then runs the precheck (`tools/ci/nightly-precheck.ts`, 90 min cap, never changes the submit exit code).
+- 23:00: `tools/ci/nightly-e2e.ts submit` (launchd template `tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl`, installed by `pnpm nightly:install`) checks out the tip of local main in `.scratch/nightly-wt`, queues the `important` tier (`--tier important`; the `rest` tier runs weekly, Sunday 10:00, `WEEKLY_REST_JOB`; the full suite only by hand), then runs the precheck (`tools/ci/nightly-precheck.ts`, 90 min cap, never changes the submit exit code).
 - 02:00: `tools/ci/nightly-fix.ts collect-and-fix` waits for the run (retries to 04:30), then `pushRoute` picks clean push or fix loop (`tools/ci/nightly-push.ts`). `pushCleanNight` runs `gate:commit --full --force` on the tested sha and pushes exactly that sha, plain, never forced.
 - Second chance: `pushLastGreen` pushes only the newest clean run that origin/main can fast-forward to, never the tip; `tonightNotRun` (not-run or pending) means nothing is pushed.
 - 05:00: `tools/ci/nightly-diagnose-slot.ts` runs `nightly:diagnose`; on exit 20 or 21 it runs `nightly-fix.ts run --resume-night`. 07:00 is the hard stop (`deadlineFor` in `tools/ci/nightly-fix-logic-schedule.ts`); fixes stay on a local branch after it. Spend cap and no-progress stops: [TESTING.md](TESTING.md) "Nightly loop stops".

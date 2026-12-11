@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { classedCandidates, mergedUnmoved } from '../../tools/ci/pool-check';
 
-const root = resolve(__dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const git = (a: readonly string[]): string => execFileSync('git', [...a], { cwd: root, encoding: 'utf8' });
 
 describe('merged-but-unmoved sweep (pool-next-merged-unmoved-sweep)', () => {

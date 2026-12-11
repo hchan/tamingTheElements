@@ -73,7 +73,7 @@ describe('nightly fun gates (tools/ci/fun-gates.ts)', () => {
     expect(band('round median s')?.min).toBeLessThanOrEqual(65.6);
     expect(band('round median s')?.max).toBeGreaterThanOrEqual(67.7);
     expect(band('time-over rate')?.max).toBeGreaterThanOrEqual(0.036);
-    // Measured 3v3 (2026-11-30, 8 seeds, seeds 1 and 9): the bands must hold the numbers and be tighter than the old 2v2 copies.
+    // Measured 3v3 (2026-11-30, 8 seeds, seeds 1 and 9; race bands re-measured at SIM_VERSION 135, 16 seeds): the bands must hold the numbers and be tighter than the old 2v2 copies.
     const within = (m: string, lo: number, hi: number): void => {
       expect(band(m)?.min, m).toBeLessThanOrEqual(lo);
       expect(band(m)?.max, m).toBeGreaterThanOrEqual(hi);
@@ -84,8 +84,10 @@ describe('nightly fun gates (tools/ci/fun-gates.ts)', () => {
     within('hits per minute', 86.788, 89.674);
     within('comeback rate', 0.856, 0.856);
     within('multi-hit combo share', 0.185, 0.186);
-    within('worst race win rate', 0.216, 0.261);
-    within('best race win rate', 0, 0.818);
+    within('worst race win rate', 0.432, 0.432);
+    expect(band('worst race win rate')?.min).toBeGreaterThan(0.25);
+    within('best race win rate', 0, 0.602);
+    expect(band('best race win rate')?.max).toBeLessThan(0.8);
     expect(band('first hit median s')?.max).toBeLessThan(3);
     expect(band('hits per minute')?.min).toBeGreaterThan(60);
     expect(band('multi-hit combo share')?.max).toBeLessThan(0.5);

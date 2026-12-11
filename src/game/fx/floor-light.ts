@@ -8,8 +8,8 @@ import type Phaser from 'phaser';
  */
 export const FLOOR_LIGHT_DEPTH = -0.77;
 /** The normal map and the base sheet are small and stretched over the arena. */
-export const LIGHT_TEX_W = 320;
-export const LIGHT_TEX_H = 180;
+const LIGHT_TEX_W = 320;
+const LIGHT_TEX_H = 180;
 /** Fighters that carry a light at once (the Lights plugin holds 10 by default). */
 export const MAX_FLOOR_LIGHTS = 4;
 /** Per stage (1 fire, 2 water, 3 earth, 4 air): sheet alpha (the cap on how bright the floor gets), ambient, light colour, radius, intensity. */
@@ -121,7 +121,8 @@ export function mountFloorLight(scene: Phaser.Scene, w: number, h: number): Floo
         try {
           build(host, stage);
           kind = stage;
-        } catch {
+        } catch (err) {
+          console.debug('floor light unavailable', err);
           sheet = undefined;
           broken = true;
           visible = false;

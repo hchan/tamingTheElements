@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   RoundPhase, TRAP_ARM_TICKS, TRAP_BLAST_PX, TRAP_BOX_PX, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TRAP_FIRE_DAMAGE,
-  TRAP_GUST_KB_Q4, TRAP_HIT_FLOOR, TRAP_LIFE_TICKS, TRAP_MIN_GAP_PX, TRAP_PLACE_PX, TRAP_PUDDLE_LINGER_TICKS,
+  TRAP_GUST_KB_Q4, TRAP_HIT_FLOOR, TRAP_LIFE_TICKS, TRAP_PM_CAP, TRAP_MIN_GAP_PX, TRAP_PLACE_PX, TRAP_PUDDLE_LINGER_TICKS,
   TRAP_PUDDLE_SLOW_PM, TRAP_SPIKE_DAMAGE, TRAP_TEAM_MAX, TRAP_TRIGGER_PX, TrapKind, TrapReason,
 } from '../../../data/arcade';
+import { CHARACTERS } from '../../../data/characters';
 import { characterId } from '../../../data/ids';
+import { arcadeRaceNumbers } from '../../arcade-numbers';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
 import { now } from '../../clock';
 import { Cmd, type Command } from '../../commands';
@@ -58,9 +60,9 @@ const toArm = (world: SimWorld): SimEvent[] => run(world, TRAP_ARM_TICKS - 1);
 describe('Trap data (WP 39)', () => {
   it('has the design numbers', () => {
     expect([TRAP_PLACE_PX, TRAP_CAST_TICKS, TRAP_ARM_TICKS, TRAP_BOX_PX, TRAP_TRIGGER_PX, TRAP_BLAST_PX]).toEqual([72, 14, 30, 56, 24, 112]);
-    expect([...TRAP_LIFE_TICKS]).toEqual([0, 120, 250, 160, 150]);
+    expect([...TRAP_LIFE_TICKS]).toEqual([0, 120, 250, 160, 150, 200]);
     expect([TRAP_COOLDOWN_TICKS, TRAP_TEAM_MAX, TRAP_MIN_GAP_PX, TRAP_PUDDLE_SLOW_PM, TRAP_PUDDLE_LINGER_TICKS]).toEqual([500, 2, 64, 500, 60]);
-    expect([TRAP_FIRE_DAMAGE, TRAP_SPIKE_DAMAGE, TRAP_HIT_FLOOR, TRAP_GUST_KB_Q4]).toEqual([22, 18, 20, 288]);
+    expect([TRAP_FIRE_DAMAGE, TRAP_SPIKE_DAMAGE, TRAP_HIT_FLOOR, TRAP_GUST_KB_Q4, TRAP_PM_CAP]).toEqual([22, 18, 20, 288, 1540]);
   });
 
   it('plants the hero element, else the stage element, else a Fire Bomb', () => {
@@ -198,6 +200,24 @@ describe('Trap fuse and triggers', () => {
     expect(sindarosa).toBeGreaterThan(0);
     expect(bombHit('lavax')).toBe(sindarosa); // 22 x 870 pm = 19.1, floored at 20
     expect(bombHit('fiara') / sindarosa).toBeCloseTo((TRAP_FIRE_DAMAGE * 1470) / 1000 / TRAP_HIT_FLOOR, 9); // 30.2, above it
+  });
+
+  it('a trap hit takes at most TRAP_PM_CAP of the owner damagePm: Umbrel Spike vs Treenoc Spike (v128)', () => {
+    const spikeHit = (hero: string): number => {
+      const world = duel(hero, 'pax', 420);
+      const evs = run(world, 1, [Cmd.trap, 0]).concat(toArm(world), step(world, [0, 0]));
+      return (of(evs, SimEventKind.hitConfirmed)[0]?.['amount'] ?? 0) / (world.state.dmgMult[0] ?? 1); // each hero's own size multiplier removed
+    };
+    const pmT = arcadeRaceNumbers('treenoc')[1];
+    expect(arcadeRaceNumbers('umbrel')[1]).toBeGreaterThan(TRAP_PM_CAP);
+    expect(spikeHit('umbrel') / spikeHit('treenoc')).toBeCloseTo((TRAP_SPIKE_DAMAGE * TRAP_PM_CAP) / Math.max(TRAP_SPIKE_DAMAGE * pmT, TRAP_HIT_FLOOR * 1000), 9);
+  });
+
+  it('no fire or earth hero other than Umbrel has a damagePm above TRAP_PM_CAP (the cap moves only Umbrel)', () => {
+    const over = CHARACTERS
+      .filter((c) => (c.element === 'fire' || c.element === 'earth') && arcadeRaceNumbers(c.id)[1] > TRAP_PM_CAP)
+      .map((c) => c.id);
+    expect(over).toEqual(['umbrel']);
   });
 
   it('a Gust shoves the foe away without damage', () => {

@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { SIM_VERSION } from '@core/menu-index';
-import { FakeLobbyRelay, type FakeLobbyConnection } from './fake-lobby-relay';
-import { LOBBY_POLL_MIN_MS, nameText } from './lobby-protocol';
+import { FakeLobbyRelay, fakeWelcome, type FakeLobbyConnection } from './fake-lobby-relay';
+import { LOBBY_POLL_MIN_MS, ROOM_LIFE_SEC, nameText } from './lobby-protocol';
 import { LOBBY_AGING_SEC, initialLobbyState, isAgingRow, lobbyStep, openGames, type LobbyConfig, type LobbyEvent, type LobbyState } from './lobby-state';
 import { PROTOCOL_VERSION } from './online-client';
+import { ERR_BUSY, ERR_FULL, ERR_NO_ROOM, ERR_RATE_LIMITED, ERR_SIM_MISMATCH } from './relay-errors';
+import { privateStep } from './lobby-private';
 import { encodeFrame } from './wire';
 
 const cfg: LobbyConfig = { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 };
-const welcome = (ver: number, caps: number): Uint8Array => Uint8Array.of(0x02, ver, 0, 0, 0, 1, 0, caps, 0);
+const LIFE_MS = ROOM_LIFE_SEC * 1000;
+const welcome = (ver: number, caps: number): Uint8Array => fakeWelcome(caps, ver);
 
 /** One client wired to a fake relay connection with an injected clock. */
 function rig(relay: FakeLobbyRelay, clock: { t: number }) {
@@ -50,8 +53,8 @@ describe('lobby state', () => {
     expect(h.state.rows).toHaveLength(1);
     expect(openGames(h.state)).toHaveLength(0);
     clock.t = 599_999; h.push({ t: 'tick', nowMs: clock.t });
-    expect(h.state.hosted).toBeDefined();
-    clock.t = 600_000; h.push({ t: 'tick', nowMs: clock.t });
+    expect(h.state.hosted?.expiresMs).toBe(LIFE_MS);
+    clock.t = LIFE_MS; h.push({ t: 'tick', nowMs: clock.t });
     expect(h.state.hosted).toBeUndefined();
     expect(h.state.expired).toBe(true);
     h.push({ t: 'host', nowMs: clock.t, name: 'again', element: 1, pingHint: 0 });
@@ -63,12 +66,14 @@ describe('lobby state', () => {
 
   it('a rejected name is an issue and the link stays usable', () => {
     const clock = { t: 0 };
-    const h = rig(new FakeLobbyRelay(), clock);
+    const relay = new FakeLobbyRelay();
+    const h = rig(relay, clock);
     h.push({ t: 'host', nowMs: 0, name: '   ', element: 1, pingHint: 0 });
     expect(h.state.issue).toBe('name-rejected');
     expect(h.state.opening).toBe(false);
     h.push({ t: 'host', nowMs: 0, name: 'ok', element: 1, pingHint: 0 });
-    expect(h.state.hosted).toBeDefined();
+    expect(h.state.hosted?.code).toBe(relay.roomCodes()[0]);
+    expect(h.state.issue).toBeUndefined();
   });
 
   it('joining an unknown code ends in no-room and drops the row', () => {
@@ -83,7 +88,7 @@ describe('lobby state', () => {
   it('ERROR 9 backs the poll off by retryAfterSec, never below the floor', () => {
     const clock = { t: 0 };
     const c = rig(new FakeLobbyRelay({ now: () => clock.t }), clock);
-    c.conn.sent.push(encodeFrame({ t: 'error', code: 9, retryAfterSec: 30, detail: 0 }));
+    c.conn.sent.push(encodeFrame({ t: 'error', code: ERR_RATE_LIMITED, retryAfterSec: 30, detail: 0 }));
     c.push({ t: 'tick', nowMs: 100 });
     expect(c.state.nextPollMs).toBe(30_000);
     c.push({ t: 'tick', nowMs: 29_999 });
@@ -91,7 +96,7 @@ describe('lobby state', () => {
     c.push({ t: 'tick', nowMs: 29_999 });
     expect(c.conn.sent.length).toBe(n);
     clock.t = 40_000;
-    c.conn.sent.push(encodeFrame({ t: 'error', code: 9, retryAfterSec: 1, detail: 0 }));
+    c.conn.sent.push(encodeFrame({ t: 'error', code: ERR_RATE_LIMITED, retryAfterSec: 1, detail: 0 }));
     c.push({ t: 'tick', nowMs: 40_000 });
     expect(c.state.nextPollMs).toBe(45_000);
   });
@@ -103,7 +108,7 @@ describe('lobby state', () => {
     const ok = lobbyStep(initialLobbyState(), { t: 'frame', nowMs: 0, bytes: welcome(PROTOCOL_VERSION, 2) }, cfg).state;
     const match = new Uint8Array(11); match[0] = 0x30; new DataView(match.buffer).setUint16(8, SIM_VERSION + 1);
     expect(lobbyStep(ok, { t: 'frame', nowMs: 0, bytes: match }, cfg).state.mismatch).toBe('sim');
-    const e10 = lobbyStep(ok, { t: 'frame', nowMs: 0, bytes: encodeFrame({ t: 'error', code: 10, retryAfterSec: 0, detail: 0 }) }, cfg).state;
+    const e10 = lobbyStep(ok, { t: 'frame', nowMs: 0, bytes: encodeFrame({ t: 'error', code: ERR_SIM_MISMATCH, retryAfterSec: 0, detail: 0 }) }, cfg).state;
     expect(e10.mismatch).toBe('sim');
   });
 
@@ -126,7 +131,7 @@ describe('lobby state', () => {
     expect(c.state.joining).toBe(code);
     // A second guest wins the race for the same room: the relay answers 7.
     relay.connect().send(Uint8Array.of(0x22, ...Array.from(code, (ch) => ch.charCodeAt(0))));
-    c.conn.sent.push(encodeFrame({ t: 'error', code: 7, retryAfterSec: 0, detail: 0 }));
+    c.conn.sent.push(encodeFrame({ t: 'error', code: ERR_FULL, retryAfterSec: 0, detail: 0 }));
     c.push({ t: 'tick', nowMs: 0 });
     expect(c.state.joining).toBeUndefined();
     expect(c.state.issue).toBe('room-full');
@@ -157,11 +162,10 @@ describe('lobby state', () => {
     expect(h.conn.sent).toHaveLength(0);
     h.push({ t: 'host', nowMs: 0, name: 'mine', element: 2, pingHint: 3 });
     h.push({ t: 'rehost', nowMs: 0 });
-    clock.t = 600_000; h.push({ t: 'tick', nowMs: clock.t });
+    clock.t = LIFE_MS; h.push({ t: 'tick', nowMs: clock.t });
     expect(h.state.expired).toBe(true);
     h.push({ t: 'rehost', nowMs: clock.t });
     expect(h.state.expired).toBe(false);
-    expect(h.state.hosted).toBeDefined();
     expect(relay.roomCodes()).toContain(h.state.hosted?.code);
     expect(h.state.hosted?.expiresMs).toBe(1_200_000);
   });
@@ -170,17 +174,21 @@ describe('lobby state', () => {
     const clock = { t: 0 };
     const h = rig(new FakeLobbyRelay({ now: () => clock.t }), clock);
     h.push({ t: 'host', nowMs: 0, name: 'mine', element: 1, pingHint: 0 });
-    h.conn.sent.push(encodeFrame({ t: 'error', code: 6, retryAfterSec: 0, detail: 0 }));
+    h.conn.sent.push(encodeFrame({ t: 'error', code: ERR_NO_ROOM, retryAfterSec: 0, detail: 0 }));
     h.push({ t: 'tick', nowMs: 0 });
     expect(h.state.expired).toBe(true);
     h.push({ t: 'join', nowMs: 0, code: 'ABCDEF' });
-    h.conn.sent.push(encodeFrame({ t: 'error', code: 5, retryAfterSec: 0, detail: 0 }));
+    h.conn.sent.push(encodeFrame({ t: 'error', code: ERR_BUSY, retryAfterSec: 0, detail: 0 }));
     h.push({ t: 'tick', nowMs: 0 });
     expect(h.state.joining).toBeUndefined();
   });
 });
 
 describe('isAgingRow', () => {
+  it('ages rows at three quarters of the room life', () => {
+    expect(LOBBY_AGING_SEC).toBe(ROOM_LIFE_SEC * 0.75);
+  });
+
   it('turns true at LOBBY_AGING_SEC of age, counting time since the list, before the row is stale', () => {
     const r = { code: 'AAAA', element: 0, pingHint: 0, ageSec: 10, name: new Uint8Array() };
     const s = { ...initialLobbyState(), rows: [r], rowsAtMs: 5000 };
@@ -197,5 +205,77 @@ describe('isAgingRow', () => {
     const created = Uint8Array.of(0x21, ...Array.from('ABC234', (c) => c.charCodeAt(0)), 0x01, 0x2c);
     const host = lobbyStep(opened, { t: 'frame', nowMs: 5, bytes: created }, cfg).state;
     expect(host.hosted?.private).toBe(false);
+  });
+});
+
+describe('stale room-created after cancel', () => {
+  const frame = (s: LobbyState, bytes: Uint8Array): LobbyState => lobbyStep(s, { t: 'frame', nowMs: 5, bytes }, cfg).state;
+  const created = (code: string): Uint8Array => Uint8Array.of(0x21, ...Array.from(code, (c) => c.charCodeAt(0)), 0x01, 0x2c);
+  const hostEv: LobbyEvent = { t: 'host', nowMs: 1, name: 'duel', element: 1, pingHint: 2 };
+  const opening = (): LobbyState => {
+    let s = frame(initialLobbyState(), welcome(PROTOCOL_VERSION, 3));
+    s = lobbyStep(s, hostEv, cfg).state;
+    expect(s.opening).toBe(true);
+    return lobbyStep(s, { t: 'leave', nowMs: 2 }, cfg).state;
+  };
+
+  it('ignores the late ROOM_CREATED of an open I cancelled', () => {
+    const s = frame(opening(), created('ABC234'));
+    expect(s.hosted).toBeUndefined();
+    expect(s.opening).toBe(false);
+    expect(s.staleCreates).toBe(0);
+  });
+
+  it('takes the second CREATED, not the stale one, after hosting again', () => {
+    let s = lobbyStep(opening(), hostEv, cfg).state;
+    s = frame(s, created('AAA222'));
+    expect(s.hosted).toBeUndefined();
+    expect(s.opening).toBe(true);
+    s = frame(s, created('BBB333'));
+    expect(s.hosted?.code).toBe('BBB333');
+  });
+
+  it('a stale ERROR 8 does not clear the new open', () => {
+    let s = lobbyStep(opening(), hostEv, cfg).state;
+    s = frame(s, encodeFrame({ t: 'error', code: 8, retryAfterSec: 0, detail: 0 }));
+    expect(s.opening).toBe(true);
+    expect(s.issue).toBeUndefined();
+    expect(s.staleCreates).toBe(0);
+  });
+});
+
+describe('busy answer to an open', () => {
+  const frame = (s: LobbyState, bytes: Uint8Array): LobbyState => lobbyStep(s, { t: 'frame', nowMs: 5, bytes }, cfg).state;
+  const busy = encodeFrame({ t: 'error', code: ERR_BUSY, retryAfterSec: 0, detail: 0 });
+  const hostEv: LobbyEvent = { t: 'host', nowMs: 1, name: 'duel', element: 1, pingHint: 2 };
+  const connected = (): LobbyState => frame(initialLobbyState(), welcome(PROTOCOL_VERSION, 3));
+
+  it('clears opening and openingPrivate and reports already-open', () => {
+    const s = frame(lobbyStep(connected(), hostEv, cfg).state, busy);
+    expect(s.opening).toBe(false);
+    expect(s.openingPrivate).toBe(false);
+    expect(s.issue).toBe('already-open');
+  });
+
+  it('lets Host send ROOM_OPEN again afterwards', () => {
+    const s = frame(lobbyStep(connected(), hostEv, cfg).state, busy);
+    expect(lobbyStep(s, hostEv, cfg).send).toHaveLength(1);
+  });
+
+  it('lets Create private send again afterwards', () => {
+    let s = privateStep(connected(), { t: 'create', nowMs: 1 }, cfg).state;
+    expect(s.openingPrivate).toBe(true);
+    s = frame(s, busy);
+    expect(s.openingPrivate).toBe(false);
+    expect(privateStep(s, { t: 'create', nowMs: 2 }, cfg).send).toHaveLength(1);
+  });
+
+  it('a busy for a cancelled open uses up the stale count and leaves the issue alone', () => {
+    let s = lobbyStep(connected(), hostEv, cfg).state;
+    s = lobbyStep(s, { t: 'leave', nowMs: 2 }, cfg).state;
+    expect(s.staleCreates).toBe(1);
+    s = frame(s, busy);
+    expect(s.staleCreates).toBe(0);
+    expect(s.issue).toBeUndefined();
   });
 });

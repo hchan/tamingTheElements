@@ -4,7 +4,7 @@ import { heroGrid, heroPanel, type HeroPanel } from './hero-panel';
 import * as model from './pick-model';
 import { create as createInput, type PickInputHandlers } from './pick-input';
 import { heroLife, raceLabel, shortName } from './roster-hero-info';
-import { renderTiles, sideNameOf, stackRows, tagRows } from './roster-render';
+import { renderTiles, sideNameOf, stackRows, tagRows, VS_CURSORS_CLASS, VS_FLAGS_CLASS } from './roster-render';
 import { nextCursor } from './roster-cursor';
 import { teamStack, type TeamStack, type TeamStackProps } from './team-stack';
 
@@ -288,9 +288,9 @@ function bindInput(c: Ctx): void {
 
 /** Adds the cursor and pick-chip slots to a grid tile and wires hover, focus and click. */
 function decorateTile(t: HTMLButtonElement, i: number, ctx: () => Ctx): void {
-  const flags = el('span', 'vsFlags');
+  const flags = el('span', VS_FLAGS_CLASS);
   flags.hidden = true;
-  const cur = el('span', 'vsCursors');
+  const cur = el('span', VS_CURSORS_CLASS);
   cur.setAttribute('aria-hidden', 'true');
   t.append(flags, cur);
   const look = (): void => {

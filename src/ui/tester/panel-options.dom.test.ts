@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SAVE_KEY, createMemoryStorage } from '../../game/platform/storage/save-store';
-import { DEFAULT_TESTER_OPTIONS, TesterSession, type TesterAwareStore, type TesterOptionKey } from '../../game/platform/tester/session';
+import { createLocalSaveStore } from '../../game/platform/storage/local-save-store';
+import { DEFAULT_TESTER_OPTIONS, TesterSession, createTesterStore, type TesterAwareStore, type TesterOptionKey } from '../../game/platform/tester/session';
 import { ARCADE_OPTION_DEFS, OPTION_DEFS, buildOptionBoxes, changeKeep, createOptionRow, type OptionDef, type OptionDeps } from './panel-options';
 
 afterEach(() => { document.body.replaceChildren(); });
@@ -205,5 +206,51 @@ describe('buildOptionBoxes', () => {
     });
     expect(b.confirm).toHaveBeenCalledTimes(1);
     expect(b.showGod).not.toHaveBeenCalled();
+  });
+});
+
+describe('panel-options helpers', () => {
+  function realRig() {
+    const real = createMemoryStorage({ [SAVE_KEY]: '{"a":1}' });
+    const session = new TesterSession(undefined, real);
+    session.enable();
+    const store = createTesterStore(createLocalSaveStore(real, () => 7), session, () => 7);
+    return { session, store };
+  }
+
+  it('buildOptionBoxes builds the Options and Arcade fieldsets with the same ids, wired to the session', () => {
+    const { session, store } = realRig();
+    const status = document.createElement('p');
+    const fullBtn = document.createElement('button');
+    const showGod = vi.fn();
+    const confirm = vi.fn<(m: string) => boolean>(() => true);
+    const refresh = vi.fn<() => void>();
+    const { options, arcadeBox, inputs } = buildOptionBoxes({ session, store, confirm, refresh }, { status, showGod, fullBtn });
+    expect(options.querySelector('legend')?.textContent).toBe('Options');
+    expect(options.children[1]).toBe(fullBtn);
+    expect(arcadeBox.id).toBe('testerArcadeOptions');
+    expect(inputs.size).toBe(OPTION_DEFS.length + ARCADE_OPTION_DEFS.length);
+    const god = inputs.get('godMode');
+    if (!god) throw new Error('godMode row missing');
+    expect(god.id).toBe('tester-opt-godMode');
+    expect(god.getAttribute('aria-describedby')).toBe('tester-opt-godMode-hint');
+    god.checked = !god.checked;
+    god.dispatchEvent(new Event('change'));
+    expect(session.options.godMode).toBe(god.checked);
+    expect(showGod).toHaveBeenCalled();
+    expect(status.textContent).toMatch(/^God mode .*: (on|off)\.$/);
+  });
+
+  it('changeKeep declined leaves the box unticked and the real save untouched', async () => {
+    const { session, store } = realRig();
+    const confirm = vi.fn<(m: string) => boolean>(() => false);
+    const refresh = vi.fn<() => void>();
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = true;
+    await changeKeep({ session, store, confirm, refresh }, document.createElement('p'), input);
+    expect(input.checked).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

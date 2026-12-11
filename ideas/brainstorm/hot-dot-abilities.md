@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-14
+priority: medium
 ---
 
 # New abilities: heal over time (HoT) and damage over time (DoT)
@@ -14,3 +15,13 @@ Owner idea (2026-11-14): create new abilities, including HoT (heal over time) an
 - Check the existing status-effect and Snag/root code first and reuse it; follow the add-ability skill. Queue behind other sim-changing work (only one sim agent at a time).
 
 Status: core over-time shipped (withOverTime burning/venom/mending, ab55b06c, d9b11be5); remaining: more per-element DoT/HoT abilities for the 24 roster. (triaged 2026-11-27)
+
+## Remaining (trimmed 2026-12-10)
+
+Shipped (all dark, default false): burning rider on fire-blast (withOverTime), bleed (`BLEED_ENABLED`, rock-pellet), static (`STATIC_ENABLED`, static-mote), HoT rider on steal-health (`HOT_ENABLED`), tag-partner mending (`HOT_PARTNER_ENABLED`, 1f6b67dba), rider wiring tests. Measured 2026-12-10 (hot-dot-bleed-static-measure-slice): bleed NO-GO (1v1 rokcore +7.3pp, treenoc 39.1%), static NO-GO on 2v2 (zephra +13.6pp, pax +10.9pp, 8 seeds); milder static (1 dmg / 60 ticks) re-measured at 16 seeds: GO (2v2 zephra +4.1pp, pax +2.8pp; hot-dot-static-milder-measure-slice), flag still off. HoT measured (hot-dot-hot-measure-slice, re-measured at 24 seeds x 2 sets in hot-dot-hot-2v2-seeds-measure-slice): HOT_ENABLED alone GO (max wispera +3.7pp; the 8-seed umbrel result was noise), partner mending NO-GO (wispera +5.5 / +7.6pp). Left: retune bleed, retune partner mending for wispera, HoT abilities for sustain melee, hero opt-in, then the flag flips with SIM_VERSION bump and golden re-record.
+- Milder bleed (duration 100 to 50) re-measured 2026-12-10 (hot-dot-bleed-milder-measure-slice): still NO-GO (rokcore +4.0pp, treenoc 38.9%); do not retune bleed again before the control (burning/venom) drift is addressed.
+- Control drift split 2026-12-10 (overtime-control-drift-split-measure): burning alone causes the drift (lavax +11.4, ouroth +6.0, sindarosa +4.2 1v1; glimmaw +16.3, quarrak -7.6 2v2); venom alone max 4.4pp. Next retune target: burning (per fire ability, stack cap or damage).
+- Burning retune measured 2026-12-10 (burning-rider-retune-measure): 1 dmg per pulse cuts lavax 1v1 +11.4 to +3.3 and glimmaw 2v2 +16.3 to +9.5, still NO-GO (glimmaw +9.5 over 5pp); stack cap 1 not yet measured.
+- Progress (2026-12-10 follow-up, not yet measured): burning-rider retune still owes three runs: stack cap 1 (t2), a 1 dmg cap-2 mix, and a 16-seed flag-on 2v2 control. Source: [burning-rider-retune-measure](../done/burning-rider-retune-measure.md).
+- Progress (2026-12-10, hot-partner-mending-wispera-retune): `PARTNER_MEND_PM = 500` (partner pulses heal half) re-measured 2v2, 24 seeds x 2 sets: partner mending now GO (wispera +4.6 / +1.1pp, max 4.6pp; HOT alone wispera +5.0 / +3.4). Flags still off. Source: [hot-partner-mending-wispera-retune](../done/hot-partner-mending-wispera-retune.md).
+- Progress (2026-12-10, hot-dot-abilities-retune): burning stack cap 1 and cap 3 (current), flag on, 2v2 16 seeds: 5 to 6 races over 5pp each (ishimi +9.8 / +11.2, wispera -8.2 / -9.5); cap 2 / 1 HP not run; flag stays off. Source: [hot-dot-abilities-retune-nogo](../done/hot-dot-abilities-retune-nogo.md).

@@ -2,7 +2,9 @@ import type Phaser from 'phaser';
 import { CALL_TICKS, FLASH_TICKS, GLINT_ALPHA, barFlashRect, callFit, callPose, dashes, pillFrame, flashPose, type Bar } from './tag-fx';
 import { TAG_OUT_TICKS, tagOutPose } from './tag-out-fx';
 import { PILL_BAR_H, PILL_W, tagPill } from './slim-hud';
-import { resolutionOf } from '../boot/viewport';
+import { HUD_EDGE_DIM, HUD_INK } from './hud-math';
+import { LOGICAL_WIDTH, resolutionOf } from '../boot/viewport';
+import { TINT_FILL } from '../views/character-view-parts';
 
 /** Draw helpers of the Arcade tag view (split out of tag-view.ts, no behaviour change). */
 
@@ -18,7 +20,6 @@ export interface HudBox { x: number; y: number; w: number; h: number }
 export type Out = { img: Phaser.GameObjects.Image; x: number; y: number; h: number };
 export type Flash = { x: number; y: number; h: number; team: number; from: number; ko: boolean; out?: Out };
 
-const TINT_FILL = 1; // Phaser.TintModes.FILL (type-only Phaser import keeps this loadable in Node tests)
 const GHOST_TINT = 0xcfe3ff;
 
 /** Pose the clone like the hero's drawn sprite `src` (texture, frame, facing, scale, spot), tinted and just behind it. */
@@ -80,7 +81,7 @@ export function drawActiveFrame(g: Phaser.GameObjects.Graphics, main: Bar, highC
   const frame = [main.minX - 2, main.y - 11, main.maxX - main.minX + 4, 22] as const;
   if (highContrast) g.lineStyle(3, 0xffffff, 1).strokeRect(...frame);
   else {
-    g.lineStyle(3, 0x0a0806, 0.85).strokeRect(...frame);
+    g.lineStyle(3, HUD_INK, 0.85).strokeRect(...frame);
     g.lineStyle(1, GOLD, 0.9).strokeRect(...frame);
   }
 }
@@ -99,23 +100,23 @@ export function drawTagPill(g: Phaser.GameObjects.Graphics, team: number, fill: 
   const bx = pill.x;
   const tagY = pill.barY;
   const pf = pillFrame(team);
-  g.fillStyle(0x0a0806, 0.6).fillRect(pf.x, pf.y, pf.w, pf.h);
-  g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : fill >= 1 ? GOLD : 0x6b6558, 0.9).strokeRect(pf.x, pf.y, pf.w, pf.h);
-  g.fillStyle(0x0a0806, 0.75).fillRect(bx, tagY, PILL_W, PILL_BAR_H);
+  g.fillStyle(HUD_INK, 0.6).fillRect(pf.x, pf.y, pf.w, pf.h);
+  g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : fill >= 1 ? GOLD : HUD_EDGE_DIM, 0.9).strokeRect(pf.x, pf.y, pf.w, pf.h);
+  g.fillStyle(HUD_INK, 0.75).fillRect(bx, tagY, PILL_W, PILL_BAR_H);
   if (fill >= 1) g.fillStyle(highContrast ? 0xffffff : GOLD, 0.85).fillRect(bx, tagY, PILL_W, PILL_BAR_H);
   else {
     g.lineStyle(PILL_BAR_H, highContrast ? 0xffffff : ASH, highContrast ? 0.9 : 0.6);
     for (const [x0, x1] of dashes(bx, bx + fill * PILL_W, [5, 3])) g.lineBetween(x0, tagY + PILL_BAR_H / 2, x1, tagY + PILL_BAR_H / 2);
   }
-  g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : 0x6b6558, 1).strokeRect(bx, tagY, PILL_W, PILL_BAR_H);
+  g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : HUD_EDGE_DIM, 1).strokeRect(bx, tagY, PILL_W, PILL_BAR_H);
 }
 
 /** Keeps the whole call on screen (at its live scale, so the entrance pop-in is covered too): a long name near either edge slides in. */
 export function clampCall(call: Phaser.GameObjects.Text): void {
-  const room = 1280 - 2 * CALL_MARGIN;
+  const room = LOGICAL_WIDTH - 2 * CALL_MARGIN;
   if (call.displayWidth > room) call.setScale(call.scaleX * (room / call.displayWidth));
   const half = call.displayWidth / 2;
-  call.x = Math.max(CALL_MARGIN + half, Math.min(1280 - CALL_MARGIN - half, call.x));
+  call.x = Math.max(CALL_MARGIN + half, Math.min(LOGICAL_WIDTH - CALL_MARGIN - half, call.x));
 }
 
 /** Publishes the call's rect (w 0 when gone) so damage numbers keep clear of it. */

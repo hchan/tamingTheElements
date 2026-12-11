@@ -72,7 +72,7 @@ function project(r: FoldedRun, legacy: ReadonlyMap<string, NightlyStatus>): Nigh
   const c = r.counts;
   const dur = r.endedAt ? Math.max(0, ms(r.endedAt) - ms(r.startedAt)) : NaN;
   return {
-    schema: 1, state, sha: r.sha, rawId, startedAt: r.startedAt, finishedAt: r.endedAt ?? '', exit: r.code ?? null, ranOn: r.ranOn ?? '',
+    schema: 1, ...(match?.tier ? { tier: match.tier } : {}), state, sha: r.sha, rawId, startedAt: r.startedAt, finishedAt: r.endedAt ?? '', exit: r.code ?? null, ranOn: r.ranOn ?? '',
     failed, flaky, unrecorded, reason: r.reason ?? '',
     ...(c ? { counts: { total: c.total, passed: c.passed, failed: c.failed, flaky: c.flaky, skipped: c.skipped, knownRed: c.knownRed } } : {}),
     ...(Number.isFinite(dur) ? { durationMs: dur } : {}),

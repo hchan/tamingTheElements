@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NET, PROTOCOL_VERSION, RESTING_CODE, RelayHttp, SESSION_SKEW_MS, SocketHub, fail, hello, ok } from './online-handshake';
 import { decodeText } from './text-codec';
 import type { FetchLike, FetchResponseLike, OnlineDeps, WsLike } from './online-types';
+import { ERR_FULL } from './relay-errors';
 
 interface Call { url: string; method: string; headers: Record<string, string>; body?: string }
 
@@ -95,8 +96,8 @@ describe('RelayHttp.post', () => {
     expect(await http.post('/p', {})).toEqual(fail(NET));
   });
   it('maps non-2xx to a server failure with code and Retry-After header', async () => {
-    const { http } = setup([res(429, { code: 7 }, { 'Retry-After': '12' })]);
-    expect(await http.post('/p', {})).toEqual(fail({ kind: 'server', code: 7, retryAfterSec: 12, status: 429 }));
+    const { http } = setup([res(429, { code: ERR_FULL }, { 'Retry-After': '12' })]);
+    expect(await http.post('/p', {})).toEqual(fail({ kind: 'server', code: ERR_FULL, retryAfterSec: 12, status: 429 }));
   });
   it('prefers body retryAfterSec and tolerates a non-json body', async () => {
     const { http } = setup([res(500, { retryAfterSec: 3 }, { 'Retry-After': '99' }), res(502, undefined)]);
@@ -115,6 +116,27 @@ describe('RelayHttp.post', () => {
     expect(http.restingLeftSec()).toBe(20);
     clock.t += 20_000;
     expect(http.restingLeftSec()).toBe(0);
+  });
+});
+
+describe('RelayHttp.post retry sanitising', () => {
+  it.each(['-5', '12abc', '', '1.5', ' 7'])('ignores Retry-After header %j', async (h) => {
+    const { http } = setup([res(500, {}, { 'Retry-After': h })]);
+    expect(await http.post('/p', {})).toEqual(fail({ kind: 'server', code: 0, retryAfterSec: 0, status: 500 }));
+  });
+  it.each([-3, 2.5])('ignores body retryAfterSec %j', async (v) => {
+    const { http } = setup([res(500, { retryAfterSec: v })]);
+    expect(await http.post('/p', {})).toEqual(fail({ kind: 'server', code: 0, retryAfterSec: 0, status: 500 }));
+  });
+  it('falls back to a valid header when the body value is invalid', async () => {
+    const { http } = setup([res(500, { retryAfterSec: -3 }, { 'Retry-After': '9' })]);
+    expect(await http.post('/p', {})).toEqual(fail({ kind: 'server', code: 0, retryAfterSec: 9, status: 500 }));
+  });
+  it('caps a huge resting wait at one day', async () => {
+    const { http } = setup([res(503, { code: RESTING_CODE, retryAfterSec: 1e9 })]);
+    await http.post('/p', {});
+    expect(http.restingLeftSec()).toBeLessThanOrEqual(86_400);
+    expect(http.restingLeftSec()).toBeGreaterThan(0);
   });
 });
 
@@ -163,6 +185,19 @@ describe('RelayHttp.session', () => {
     expect(await http.session({}, false)).toEqual(fail({ kind: 'bad-response' }));
     expect(await http.session({}, false)).toEqual(fail({ kind: 'bad-response' }));
     expect(await http.session({}, false)).toMatchObject({ ok: false, failure: { kind: 'server', status: 500 } });
+  });
+  it.each([-5, 0])('falls back to the 60 s default for expiresIn %d (one /session, ttl kept)', async (bad) => {
+    const saved: [string, number][] = [];
+    const store = { load: () => undefined, save: (v: string, t: number) => void saved.push([v, t]), clear: () => undefined };
+    const { http, calls, clock } = setup([res(200, { session: 'a', expiresIn: bad }), res(200, { session: 'b', expiresIn: bad })], { guestStore: store });
+    expect(await http.session({}, false)).toEqual(ok('a'));
+    expect(await http.session({}, false)).toEqual(ok('a'));
+    expect(calls).toHaveLength(1);
+    expect(saved).toEqual([['a', 60_000]]);
+    clock.t += 30_000 - 1; // 60 s ttl, skew capped at half
+    expect(await http.session({}, false)).toEqual(ok('a'));
+    clock.t += 1;
+    expect(await http.session({}, false)).toEqual(ok('b'));
   });
   it('caps the skew at half a short ttl', async () => {
     const { http, calls, clock } = setup([res(200, { session: 'a', expiresIn: 20 }), res(200, { session: 'b', expiresIn: 20 })]);

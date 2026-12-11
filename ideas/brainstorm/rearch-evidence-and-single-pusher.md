@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-30
+priority: medium
 ---
 
 # Evidence ledger and single pusher (re-architecture slice 5)
@@ -11,11 +12,15 @@ Next slices (each owned by the builder of the file touched):
 - Have `gate.ts`, the nightly collect and `pc-gate.ts` append rows (sha, tree, check, verdict, coverage, ranOn, logRef); a mapper from existing exit codes (89/94/95/96, infra-lost) to `Result`.
 - Mark `knownRed` on e2e-full rows from `tools/ci/known-red.json` at collect time.
 - Make one pusher (02:00 job and 05:00 fix loop both call it) that pushes only when `pushable(...)` and prints `explainPush` otherwise.
-- Decide ledger pruning (rows are small; none needed yet).
+- [x] Decide ledger pruning: done, `pruneEvidenceFile` runs after each gate row (evidence-ledger-prune-wired).
 
-- OPEN slice: slice 5b onward (callers appending rows, knownRed marking, single pusher) is not built; the merge shipped only the 5a ledger module.
+- Slices 5b to 5g (row writers, knownRed marking, single pusher, shadow mode) are built, see the progress lines below.
 
 - Progress 2026-11-30 (slice 5g): writers and knownRed marking were already built (evidence-writers test); `pushToMain` is already the single pusher for the 02:00 job and the fix loop. Added shadow mode: when `evidencePath` is set the pusher prints `evidence (shadow): would allow/refuse ...` before the push and never blocks (tests/repo/pusher-shadow-evidence.test.ts).
-- OPEN slice 5h: make the shadow verdict binding (refuse a push when `explainPush` is non-empty) after a few nights of shadow lines show no false refusals; then decide ledger pruning.
+- OPEN slice 5h binding verdict gate: not yet evidenced (2026-12-10): `corepack pnpm exec tsx tools/ci/evidence-shadow-scan.ts` printed `No would-refuse lines` (2026-12-10, read-only, exit 0): no night with a would-refuse line, so no false shadow refusal. Caveat measured the same run: the shadow ledger (`evidence-shadow.jsonl`) has 0 rows (file absent) and the nightly collect log (312 lines) has 0 `evidence (shadow)` lines, so the clean result is vacuous and does not meet the gate; the first bound night is the real test. Opt-in `bindEvidence` exists (done/pusher-evidence-binding-opt-in.md, tools/ci/pusher.ts:178).
+- OPEN slice (caller wiring): turn `bindEvidence` on in callers: nightly-push.ts (frozen), nightly-fix-land.ts, push-main.ts.
+- DONE slice 5h-prune 2026-12-09: pure `pruneEvidence(rows, nowIso, keepDays = 30)` in tools/ci/evidence.ts (keeps newest row per check, unreadable dates kept, order preserved; no I/O, no caller; tests/repo/evidence-prune.test.ts). Binding verdict gate not yet evidenced (see slice 5h above).
 
 - Progress 2026-12-01 (slice 5b): added `resultFromExit` (tools/ci/result.ts; 89/94/95/96 and 9 not-run, 3/92/93/124/255 infra-lost, other nonzero red) and `recordGateEvidence` (tools/ci/gate-evidence.ts), called at the end of `gate.ts main` for gate:commit (check gate-commit) and gate:push (e2e-specs); dirty tree is partial. Shadow only; tests/repo/gate-evidence.test.ts. pc-gate.ts, merge-queue and nightly-push untouched.
+- Progress 2026-12-10 (caller wiring, nightly-fix-land): `bindEvidence` is wired in tools/ci/nightly-fix-land.ts as opt-in (`TTE_BIND_EVIDENCE=1`), still off; slice 5h has no evidence yet (shadow ledger 0 rows). push-main.ts and nightly-push.ts untouched (done/nightly-fix-land-bind-evidence-opt-in.md).
+- Progress 2026-12-10 (caller wiring, push-main): `bindEvidence` is wired in tools/ci/push-main.ts as opt-in (`TTE_BIND_EVIDENCE=1`), still off by default; nightly-push.ts still untouched (done/push-main-bind-evidence-opt-in.md).

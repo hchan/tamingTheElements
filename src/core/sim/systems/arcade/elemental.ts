@@ -6,6 +6,7 @@ import type { SimWorld } from '../../world';
 import { cleanseSlows } from '../debuffs';
 import { controlledId } from '../movement';
 import { pending, Press, usePress } from './buffer';
+import { isBenchHealChord } from './bench-heal';
 import { cleanseCc, primeKindled } from './cc';
 import { isSilenced } from './cc-state';
 import { freeRoot } from './snag';
@@ -34,6 +35,7 @@ export function castElemental(world: SimWorld, sink: EventSink, team: number): v
   const s = world.state;
   const id = controlledId(world, team);
   if (id < 0 || !pending(s, team, Press.elemental) || !inFight(s) || !isFree(s, id) || isSilenced(s, id)) return;
+  if (isBenchHealChord(world, team)) return; // the down chord is the bench heal (bench-heal.ts), never the self ability
   const kind = kindOf(s, id);
   const cooldown = ELEMENTAL_COOLDOWN_TICKS[kind] ?? 0;
   const e = id * ARCADE_E;

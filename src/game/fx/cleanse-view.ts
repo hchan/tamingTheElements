@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import { mute } from './grim-fx';
+import { BLEND_ADD } from './blend';
 import { CLEANSE_TICKS, CleanseFx, CleanseShape, cleanseParts, elementOfCleanse, parts } from './cleanse-fx';
 
 /**
@@ -9,7 +10,6 @@ import { CLEANSE_TICKS, CleanseFx, CleanseShape, cleanseParts, elementOfCleanse,
  * first cast and redrawn on `postupdate`. Ages count view ticks, so a pause holds the frame. Removed with the scene.
  */
 const DEPTH = 5.8;
-const ADD = 1; // Phaser.BlendModes.ADD
 type Gfx = Phaser.GameObjects.Graphics;
 
 export interface CleanseProbe {
@@ -91,7 +91,7 @@ export function mountCleanseView(arena: Phaser.Scene, view: RenderView, prefs: (
     const reduced = prefs().reduceMotion;
     wasReduced = reduced;
     const u = (under ??= arena.add.graphics().setDepth(DEPTH));
-    const g = (glow ??= arena.add.graphics().setDepth(DEPTH + 0.1).setBlendMode(ADD));
+    const g = (glow ??= arena.add.graphics().setDepth(DEPTH + 0.1).setBlendMode(BLEND_ADD));
     u.clear();
     g.clear();
     drawn = [];
@@ -111,7 +111,7 @@ export function mountCleanseView(arena: Phaser.Scene, view: RenderView, prefs: (
   const consume = (events: readonly SimEvent[]): void => {
     for (const e of events) {
       if (e.kind !== SimEventKind.cleanse) continue;
-      let element = elementOfCleanse((e as unknown as { element: number }).element);
+      let element = elementOfCleanse(e['element'] ?? 0);
       view.forEachCharacter((c: RenderCharacter) => {
         if (c.id === e.sourceId) element = c.element;
       });

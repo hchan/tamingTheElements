@@ -11,9 +11,9 @@ function entry(characterName: string, experience: number): GarrisonEntry {
 describe('characterDetails', () => {
   it('scales health by level and lists abilities with descriptions', () => {
     const def = CHARACTERS.find((c) => c.id === 'fiara');
-    expect(def).toBeDefined();
+    expect(def?.id).toBe('fiara');
     const v = characterDetails(entry('Fiara', 12), 1);
-    expect(v).toBeDefined();
+    expect(v?.level).toBeGreaterThanOrEqual(1);
     expect(v?.level).toBe(levelFromXp(12));
     expect(v?.maxHealth).toBe(scaledMaxHealth(def?.maxHealth ?? 0, levelFromXp(12)));
     expect(v?.element).toBe('fire');

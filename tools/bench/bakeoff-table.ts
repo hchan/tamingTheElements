@@ -1,5 +1,5 @@
 /**
- * Bake-off table builder (ideas/in-progress/gpu-vs-mac-bakeoff.md). Pure: takes two result files
+ * Bake-off table builder (ideas/done/gpu-vs-mac-bakeoff.md). Pure: takes two result files
  * (one per machine, produced by whoever ran the timings) and prints job / Mac median / PC median /
  * ratio / routing. It runs nothing and knows no host. Usage:
  *   node --experimental-strip-types tools/bench/bakeoff-table.ts mac.json pc.json
@@ -21,9 +21,9 @@ export interface Row {
 }
 
 /** Jobs where the PC must win by this factor to be routed there (the Mac is the default home). */
-export const PC_WIN_FACTOR = 1 / 1.2;
+const PC_WIN_FACTOR = 1 / 1.2;
 /** Within this band the machines are treated as equal. */
-export const TIE_BAND = 1.2;
+const TIE_BAND = 1.2;
 
 export function median(xs: number[]): number | null {
   if (xs.length === 0) return null;

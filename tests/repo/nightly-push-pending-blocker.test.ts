@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { pendingBlocker, pushRoute, pushStatusPath, recordEarlyExit } from '../../tools/ci/nightly-push';
 import { pendingStatus, type NightlyStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const STILL = 'still running at 02:30: not collected yet (job r1 is not cancelled; collect again later)';
 const pending = pendingStatus(SHA, 'r1', '2026-12-02T00:00:00Z', STILL);
 const pass: NightlyStatus = { ...pending, state: 'pass', exit: 0, finishedAt: 'f', reason: '' };

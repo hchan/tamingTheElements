@@ -1,15 +1,8 @@
 /** Which heroes' "Learn this hero" lessons were read: local only (localStorage, synchronous), default none. */
+import { safeLocalStorage } from './storage/local-save-store';
 const KEY = 'tte.heroLessonsDone';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
-
-function defaultStore(): Store | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
 
 function read(store: Store | undefined): string[] {
   try {
@@ -20,11 +13,11 @@ function read(store: Store | undefined): string[] {
   }
 }
 
-export function isHeroLessonDone(id: string, store: Store | undefined = defaultStore()): boolean {
+export function isHeroLessonDone(id: string, store: Store | undefined = safeLocalStorage()): boolean {
   return read(store).includes(id);
 }
 
-export function markHeroLessonDone(id: string, store: Store | undefined = defaultStore()): void {
+export function markHeroLessonDone(id: string, store: Store | undefined = safeLocalStorage()): void {
   const done = read(store);
   if (done.includes(id)) return;
   try {

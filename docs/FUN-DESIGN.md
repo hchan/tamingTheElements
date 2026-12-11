@@ -159,7 +159,7 @@ These are not bugs for Classic: most are legacy behaviour that parity requires. 
 | 49 | `meterLevel` | `team, bars` (only when the bar count changes) | arcade/meter |
 | 50 | `superStarted` | `caster, superId` | arcade/super |
 | 51 | `superEnded` | `caster` | arcade/super |
-| 52 | `tagIn` | `from, to, team, entrance` (1 when the entrance attack was cast) | swap (Arcade branch, `arcade/tag.ts`) |
+| 52 | `tagIn` | `from, to, team, entrance, boost` (entrance 1 when the entrance attack was cast; boost 1 when a support entry boost was consumed) | swap (Arcade branch, `arcade/tag.ts`) |
 | 53 | `roundStarted` | `round` | arcade/round |
 | 54 | `fight` | none | arcade/round |
 | 55 | `ko` | `team, perfect` | arcade/round |
@@ -244,6 +244,16 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
   recovery and casts at once; the dash cooldown is unchanged.
 - Classic keeps the instant walk. Probe: `pnpm exec tsx tools/sim/move-probe.ts`.
 
+### 2.3b Hero push-apart (sim, SIM_VERSION 126)
+
+- Arcade only (QA r3: heroes stacked on one spot in melee). At the end of the `movement` slot, when the two fighters' boxes
+  overlap (touching edges do not count), each slides `min(PUSH_APART_PX, ceil(overlap / 2))` px (`PUSH_APART_PX` 2) away
+  from the other along the axis with the smaller overlap (`pushApart` in `push-apart.ts`). Two fighters stacked 10 px
+  apart separate by 4 px a tick.
+- Equal centres: team 0 goes left or up, team 1 right or down. A fighter held by the arena wall or by a rock (`rockStop`,
+  earth stage) does not move and passes its share to the other. Skipped while either fighter dashes or charges. No event.
+- Classic keeps stacked heroes (bit-identical).
+
 ### 2.4 Combo counter and damage scaling (sim)
 
 - A hit on a victim with `stunUntil > gameTick` raises the attacker team's `comboHits`; any other hit resets it to 1.
@@ -272,7 +282,7 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
   each cast +20, a parry +150, a perfect dodge +100, a clash +50 each. Owner: `arcade/meter.ts`, called from the hit path.
 - Super input: `Cmd.super` (default keys X / pad RT), or primary and secondary pressed within 3 ticks (from the buffer
   WP on). Needs `meter >= 1000` and `canAct`.
-- Sequence: `superStarted` freezes the game for 40 ticks (the cinematic freeze; only the view animates), during which
+- Sequence: `superStarted` freezes the game for 16 ticks (the cinematic freeze; only the view animates), during which
   the caster is invulnerable. Invulnerability lasts 8 ticks past the freeze. Then the super's hitboxes run as `effect`
   entities with a super def id; `superEnded` follows.
 - Four element archetypes; each race gets a named variant (data table, same code):
@@ -302,7 +312,7 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
 - Built in WP 8 (`systems/arcade/super.ts` in the `health` slot, table in `data/arcade.ts`): `Cmd.super` (bit 13; Classic
   masks it, and the system returns at once) starts a super while held, like the ability buttons, when the controlled
   character can act, its team has no super running and has 1000 meter. It spends the bar (`meterLevel`), emits
-  `superStarted {caster, superId 0}` and then `hitStop {40, cause 2}` (the freeze), and sets `invulnUntil` to 8 game ticks
+  `superStarted {caster, superId 0}` and then `hitStop {16, cause 2}` (the freeze), and sets `invulnUntil` to 8 game ticks
   past the freeze. Every race gets the generic Elemental Burst (the view tints it by the caster's element): an
   `effect` entity with def `SUPER_DEF` (pinned at 0x100, out of the ability index range), a 160 px band from the caster's centre to the
   wall on its facing side (vertical when facing north or south), active for the 30 game ticks after the freeze, with a
@@ -364,6 +374,8 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
   +100 meter (at most once per dash).
 - **Dash curve and attack cancel** (SIM_VERSION 66): the 12 ticks follow `DASH_CURVE_PM` (section 2.3a), and a primary or
   secondary press from dash tick 10 cancels the rest into the attack.
+- **Roll to cross** (SIM_VERSION 150, shipped OFF: `ROLL_ENABLED` false): a dash pressed with a held direction toward a foe within `ROLL_TRIGGER_PX` is a roll that lands `ROLL_LAND_PX` behind it (travel capped at `ROLL_MAX_PX`), with no i-frames, no attack cancel, `ROLL_RECOVERY_TICKS` of rest and `ROLL_COOLDOWN_TICKS` of cooldown (`rollMark`, `isRoll`). Off by balance: see ideas/done/mvc-roll-cross-slice.md.
+- **Super jump** (no SIM_VERSION bump, DARK: `SUPER_JUMP_ENABLED` false): the arena is top-down with no height axis, so the MvC2 super jump is a committed leap. A dash pressed with `Cmd.up` and `Cmd.down` both held (the x component still aims it) runs the dash curve at `SUPER_JUMP_SPEED_MULT_PM` per mille of the step (a longer reach), with no i-frames, no attack cancel, `SUPER_JUMP_RECOVERY_TICKS` of rest (punishable) and `SUPER_JUMP_COOLDOWN_TICKS` of cooldown. It reuses `rollMark` as the negated dash end (`isSuperJump`), so no state layout change. Air time stays `DASH_TICKS`; the commitment is the recovery. See ideas/done/mvc-super-jump-slice.md.
 - **Cancels:** on a confirmed hit, a dash can cancel the attacker's remaining melee recovery within 10 ticks of the
   confirm (the dash-cancel combo route).
 - Built in WP 15 (`systems/arcade/dash.ts`, table in `data/arcade.ts`): `Cmd.dash` is bit 11 (Classic masks it); its
@@ -720,7 +732,7 @@ element gets a bonus while standing on a patch. Stages are Archon-style terrain 
   data row decide (the owner's 1 HP per second is the default for a 100 HP hero).
 - **Earth patch:** a solid rock: heroes of other elements cannot enter it (movement is clamped like a wall), an earth hero
   walks over it, and projectiles stop at it (owner decision 2026-11-10: rock stops projectiles; a shot that hits a rock
-  ends there, with a small spark; an earth hero's own shots pass over its rocks). Rocks give cover, so the symmetric layout
+  ends there, with a small spark; an earth hero's own shots pass over its rocks; SIM_VERSION 134: a Fire Bomb blast hits nothing with a rock between its centre and the foe and emits `blastBlocked {x, y}` 86, earth owners exempt; supers still pass rocks: a clip of the Hellfire Lance band moved 2v2 hyalia -5.5pp, over tolerance, so it was not shipped). Rocks give cover, so the symmetric layout
   and the no-trap spacing matter.
 - **Air patch:** an air hero in it moves at double speed (x2, data row 2000 per mille); it does not stack with a dash (the
   larger applies).
@@ -1212,7 +1224,7 @@ from 149 to 71 (1v1) and from 84 to 54 (2v2) over those three seeds, through the
 `ideas/done/trap-balance-findings.md`). These are the lives after arming (`TRAP_LIFE_TICKS`): Fire Bomb 120 ticks (was 150),
 Puddle 250 (300), Spike 160 (200) and Gust 150 (200). A Puddle slows to 500 pm (was 600) and lingers 60 ticks (40). A Gust
 shoves at 288 Q4 (224), about 171 px. A Fire Bomb (22) or Spike (18) hit is its base times the owner race's Arcade
-`damagePm`, floored at `TRAP_HIT_FLOOR` 20 before the element chart. Before this, Sindarosa's and Rokcore's traps hit
+`damagePm` (at most `TRAP_PM_CAP` 1540 since SIM_VERSION 128, which trims only Umbrel), floored at `TRAP_HIT_FLOOR` 20 before the element chart. Before this, Sindarosa's and Rokcore's traps hit
 for 13 to 14 and Fiara's for 33.
 
 ### 2.24 Elemental ability (Arcade, sim, SIM_VERSION 39)
@@ -1260,7 +1272,7 @@ One more button for every hero, picked by the hero's element and always there: n
 
 ### 2.26 Cleanse (Arcade, sim, SIM_VERSION 47)
 
-A common button for all 12 heroes, the same whatever the element (idea file `ideas/brainstorm/elemental-cleanse.md`):
+A common button for all 12 heroes, the same whatever the element (idea file `ideas/done/elemental-cleanse.md`):
 `Cmd.cleanse` (bit 9, the third swap's bit, which a 3-hero Arcade team never uses; buffered as Press 9) ends the caster's
 own debuffs at once, on a 500-tick (10 s) cooldown. Cast in `src/core/sim/systems/arcade/cleanse.ts`, number in `data/arcade.ts`.
 
@@ -1331,7 +1343,7 @@ are unchanged by construction. Phaser `timeScale` is never used for gameplay tim
 | Trails (fixes V10; built in WP 17) | projectiles, `dashed` | 3 afterimages at alpha 0.5/0.3/0.15 and an additive glow on projectiles | 60 | No afterimages; glow kept for readability |
 | Clash burst | `clash` | Two-colour ring, winner element on top | 30 | Static ring |
 | Announcer text | round events | Large centred text, 600 ms scale-in | 50 | No scale-in; live-region lines always |
-| Audio punch layers | strength events | Existing `damage` cue plus a synthesized low thump (WebAudio oscillator, 60 ms, gain by strength), plus or minus 5% pitch from the cosmetic RNG; parry "ping"; music duck on super and KO (`DUCK_MS`) | 90 | Every audio cue has a visual counterpart; mute (Ctrl-M) covers all layers |
+| Audio punch layers | strength events | Existing `damage` cue plus a synthesized low thump (WebAudio oscillator, 60 ms, gain by strength), plus or minus 5% pitch from the cosmetic RNG; parry "ping"; music duck on super and KO (`SUPER_DUCK_MS` 800 ms, `KO_DUCK_MS` 600 ms) | 90 | Every audio cue has a visual counterpart; mute (Ctrl-M) covers all layers |
 | Character motion (view only, no art) | idle, `cast`, `tagIn` | `pose-anim.ts` pure triangle-wave helpers inside the pose layer (2.16 step 1): idle bob (1.2 px, 1.8 s, fades with walking), 5 px cast lunge towards the facing on top of the squash-and-stretch, tag-in pop (up to 1.14x) on top of the slide; hurt tilt and flash and hit-stop jitter unchanged | 40, none | Off: `breathe` and `applyPose` are not reached for the bob and lunge, and a tag-in only fades |
 | Ability VFX (view only, WP-ability-vfx) | `superStarted`, `chargeStarted`, a projectile first seen, a projectile gone | `pose-vfx.ts` (pooled additive motes, 80, plus one glow per character; in the pose-layer chunk) with `pose-vfx-math.ts` (per-element table, LCG, glow envelope): a super's wind-up is a swelling element glow with motes converging on the caster through the hit-stop freeze (the VFX clock ignores `frozen`, only a real pause stops it), ending in a ring and radial burst; every cast gets a 150 ms release flare (the sim fires on the press tick, so a regular cast has no wind-up to show: the flare is the anticipation stand-in); projectile trails and the impact burst differ per element (fire rising embers, water sagging droplets, earth heavy falling chunks, air thin fast streaks, void inward-pulled motes); a projectile's element is its nearest same-team caster's; Arcade only | 330, pool of 80 | No particles or trails: each effect is one static glow fading in 150 ms |
 | Input feedback | own command | A 1-frame press flash on the action-bar slot even when the action is buffered | 20 | Kept |
@@ -1370,7 +1382,7 @@ the 390x844 phone canvas), placed under the fighters unless the caster is in tha
 and a camera punch-in to 1.15 about the caster over 100 ms and back over 200 ms (sized for the 16-tick freeze since
 SIM_VERSION 58). Reduced motion: no slide (the band fades
 in) and no punch-in; dim, band, name and element stay. The `superStarted` sound cue (`whoosh`) ducks the music for
-`DUCK_MS`. Input: the **Super (Arcade)** binding (plain X; Shift-X stays the tester cheat) and pad RT (`ARCADE_PAD`; Classic
+`SUPER_DUCK_MS` (800 ms, the 16-tick freeze). Input: the **Super (Arcade)** binding (plain X; Shift-X stays the tester cheat) and pad RT (`ARCADE_PAD`; Classic
 keeps RT as the fourth swap) send `Cmd.super` only when the `KeyboardAgent` runs an Arcade match. The band of the super's
 hitboxes is not drawn yet (its hits show as sparks); the race names come with WPs 21 and 22.
 
@@ -1469,7 +1481,7 @@ arpeggio, falling Rain drops, a Sandstorm hiss, a Gale gust, a low Eclipse drone
 `roundEnded` and `matchEnded` stingers (the match one lower after a loss or draw, over the sound map's victory or death
 sample). Silent on purpose, each with its reason in `SILENT` and a coverage test over every Arcade event kind:
 `hitStop`, `comboEnded`, `meterLevel`, `superEnded`, `timeOver` (its `roundEnded` comes on the same tick), `recovered`
-and `weatherEnded`. On a `ko` the music bus is cut to 0 for 300 ms, then ducked to the end of `DUCK_MS` (600 ms). The
+and `weatherEnded`. On a `ko` the music bus is cut to 0 for 300 ms, then ducked to the end of `KO_DUCK_MS` (600 ms). The
 layers wrap the battle `AudioManager`'s `consume` (so they hear each live tick once, after the sound map), play at half
 level into its `sfx` bus (bus volume, master and Ctrl-M mute apply; reduced motion does not silence them), stay silent
 before the first gesture unlocks audio, while muted and while the tab is hidden, and keep at most 10 synth voices (one per
@@ -1700,7 +1712,7 @@ Packages 26 and 27 hang off 6 and 3 and can go anywhere after them. 28 packages 
      it.
   3. Each sim WP bumps the version, so old local playtest replays stop loading (already the policy; the replay store
      keeps 5).
-  4. Command bit reuse: bit 14 is `weather` (WP 29); bit 15 stays reserved for a future assist call.
+  4. Command bit reuse: bit 14 is `weather` (WP 29); bit 15 is `charge` (2.17) and bit 16 is `run` (2.29); the assist call (2.31) needs a new bit 17, which widens `CMD_MAX` (a SIM_VERSION bump).
   5. Design risk: stun plus freeze abilities could make infinites. The juggle and stun caps and the property test guard
      against it.
   6. The fun gates can be gamed by tuning bots instead of the game. Rule: a WP that changes the AI and the gates must not
@@ -1753,11 +1765,13 @@ and invulnerability were not changed.
 
 Update (SIM_VERSION 78): the 2v2 round median had slipped to 44.3 s at v77 (nightly band 50-85 s); `ARCADE_2V2_LIFE_SCALE_PM` = 1300 brings it to 62.2 s, see [BALANCE.md](BALANCE.md) "Arcade 2v2 round length".
 
-### 2.29 Run Away / Run Towards (Tab; layout only so far, SIM_VERSION 87)
+### 2.29 Run Away / Run Towards (Tab)
 
 `Cmd.run` (bit 16, `CMD_MAX` 0x1ffff) is reserved for the Run key. This round only widens the command, the press buffer (`Press` bits move so
 `pressUsed` bit 10 is Run's) and adds `ArcadeT.dirRise`; there is no Run behaviour yet and no key is bound. Classic goldens change only in the header.
 Plan: `ideas/done/run-away-run-towards.md`.
+
+SIM_VERSION 125: a Run Away is invulnerable for its first `RUN_INVULN_TICKS` (6) ticks (`invulnUntil`, never shortening a longer tag or KO window); projectiles pass and melee, charge, traps and hazards do not touch it. Run Towards gets nothing.
 
 ### 2.30 Strategic board: paper prototype (design only, no code; idea `archon-board-paper-prototype`)
 
@@ -1802,3 +1816,64 @@ Air band is the third ring.
 acceptance of the rules. GO for `archon-board-ai` only after the layer exists (the greedy mover here is not an AI to ship).**
 Not verified: that real fights honour the weighted coin used here (a 50 Hz measurement is a later step), and whether people enjoy the
 board turns at all (needs a human paper game).
+
+### 2.31 Assist call (design only; flag `ASSIST_ENABLED` false; idea `mvc-assists-and-tag`)
+
+Source: Marvel vs Capcom 2. The benched partner jumps in for one move while the active hero stays in control. Data lives in
+`src/core/data/arcade-assist.ts` (dark: no sim system imports it). All numbers are ESTIMATES until a balance slice measures them.
+
+- **Input.** A new Arcade-only command bit 17 (`assist`). Bits 15 (`charge`) and 16 (`run`) are taken, so the old "bit 15
+  reserved for assist" line is gone. Masked off in Classic by `inputMaskFor`. Keyboard `4`, pad RB, touch button "Assist". The
+  press is an edge latched until the next tick, like the tag press (2.6).
+- **What is called.** The first living benched hero of the caller's team (2v2: the partner). It appears at the screen edge
+  nearest its team start, casts the ability slot named in its table row once, stays `stayTicks` game ticks and leaves. It is not
+  controlled and does not change the active slot, `restCap` or red life. With no living benched hero, or while the partner is
+  entering, the press does nothing.
+- **Cooldown.** One shared team cooldown, `ASSIST_COOLDOWN_TICKS` = 600 ticks (12 s), booked on a call (a refused press books
+  nothing). Tagging does not reset it. The assistant's own ability cooldown is not booked, like a tag entrance (2.6).
+- **Who may call.** The active hero must be free (`isFree`, 2.6). A super freeze blocks the call; hit-stop does not (the press
+  buffers). A guarding hero may call. A tag and an assist on the same tick: the tag wins.
+- **Damage taken by the assistant.** While on screen it takes `ASSIST_DAMAGE_TAKEN_PM` = 1500 per mille (x1.5), from its own
+  bench HP, and is knocked away without stun; the hit does not feed `comboHits` or start a juggle. Damage floors at 1 HP (the DoT
+  floor rule), so an assist never KOs a hero. Hits on it give the opponent meter at the normal rate.
+- **Tag rules that later ideas depend on.** (1) Tag swaps the active slot and books `TAG_COOLDOWN_TICKS` (150); the entrance
+  attack is free. (2) A tag-in hero is invulnerable `TAG_INVULN_TICKS` (20; 60 after a KO). (3) The benched hero heals toward
+  `restCap` (red life). (4) A forced swap (`mvc-snapback`) reuses the tag-in path with the entrance attack, books no cooldown on
+  the victim and is ignored while the victim is in a super or invulnerable. (5) A counter-swap out of block
+  (`mvc-variable-counter`) is a tag allowed while block-stunned, costs meter and runs the entrance attack as a hit; it is the only
+  tag that ignores `isFree` for block-stun (wired dark in `swapAllowed`/`swapSystem` behind `COUNTER_SWAP_ENABLED`, false). (6) A delayed hyper (`mvc-delayed-hyper`) cannot be called as an assist while it
+  runs. All of these need a living benched hero. None is built; they only need these rules to stay true.
+- **AI.** Calls an assist only on a free tick, cooldown ready, opponent within range; no new RNG. Easy never calls.
+- **Training mode** (`mvc-training-mode-assists`) records the assist as an ordinary command bit; the clip model needs no change
+  beyond showing the cooldown.
+- **Remaining.** Sim wiring, the command bit and mask, the view, AI, go-live and balance. Turning the flag on is a SIM_VERSION
+  bump with new goldens.
+
+### 2.32 Snapback (data only, dark; idea `mvc-snapback`)
+
+A meter move that forces the opponent to swap to their next Tag hero, breaking momentum or saving a low-life partner. It follows
+Tag rule 4 in section 2.31 (written by the assists and Tag slice; read the swap and cooldown rules there). This slice is data only:
+`src/core/data/arcade-snapback.ts` holds `SNAPBACK_ENABLED = false`, `SNAPBACK_COST` (one bar, ESTIMATE), `SNAPBACK_RECOVERY_TICKS`
+(60, ESTIMATE) and the pure `snapbackAllowed`. It is refused in a super, while invulnerable, with no living bench hero, or with the
+meter short of the cost. The forced swap books no cooldown on the victim. Nothing in `src/core/sim` imports it, so there is no
+SIM_VERSION bump and goldens are unchanged.
+
+### 2.33 Dark Archon quirk flags (all off; idea `archon-special-piece-behaviours`)
+
+Three quirks from Archon II are built dark: each flag is `false`, so nothing changes, there is no SIM_VERSION bump and goldens are
+unchanged. Turning one on is a sim change (bump and re-record, with a stated reason). All are Arcade only.
+`tests/repo/archon-quirks-doc.test.ts` pins the names, the `false` values and the tick count below.
+
+- **Siren stand-still: `STILL_CAST_ENABLED`** (`src/core/sim/arcade-numbers.ts`, about line 283). When on, the caster of an
+  ability with the data field `stillCastTicks` cannot walk or start a Dash for that many game ticks from the cast (read by
+  `movementSystem` and `startDash`). Current entries: Fire Blast only, `STILL_CAST_TICKS` = 25 ticks (0.5 s, an ESTIMATE, not
+  measured; defined in `src/core/data/abilities-a.ts`). Off.
+- **Firebird abort: `CAST_ABORT_ENABLED`** (`src/core/sim/systems/arcade/cast-abort.ts`, about line 15). When on, a Guard press
+  during a melee wind-up cancels the swing if it has not hit yet: the swing is removed, the caster can move again, and the
+  cooldown stays spent. It applies to any melee ability with a wind-up (`delayAfterAttackTicks` above 0); there is no per-ability
+  table. Off.
+- **Kraken distance falloff: `PROJECTILE_FALLOFF_ENABLED` + `PROJECTILE_FALLOFF`** (`arcade-numbers.ts`, about lines 217-218).
+  When on, projectile damage in Arcade fades by ability slug after `fullTicks` steps, at `decayPm` per step down to `floorPm`
+  (`falloffPm`); the render view fades the sprite alpha to match (`falloffAlphaPm`). Current entries: `icicles` only (30 full
+  steps, -10 pm per step, 500 pm floor; an example entry). Fire Blast is not in the table: it already has its own always-on
+  growth and fade (`fireBlastFadePm`), which this flag does not change. Off.

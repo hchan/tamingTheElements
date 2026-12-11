@@ -1,26 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { TRAP_BOX_PX, TrapKind } from '@core/index';
-import { TRAP_DECAL_R, TRAP_PAINTERS, paintTrap } from './trap-paint';
+import { SPIKE_RING_SEGMENTS as N, TRAP_DECAL_R, TRAP_PAINTERS, paintTrap } from './trap-paint';
 import type { TrapPhase } from './trap-fx';
+import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
-type Call = { fn: string; args: unknown[] };
-
-/** A chainable recording stand-in for Phaser Graphics: every method logs its call and returns the same object. */
-function fakeGfx(): { g: never; calls: Call[] } {
-  const calls: Call[] = [];
-  const g: unknown = new Proxy(
-    {},
-    {
-      get:
-        (_t, fn: string) =>
-        (...args: unknown[]) => {
-          calls.push({ fn, args });
-          return g;
-        },
-    },
-  );
-  return { g: g as never, calls };
-}
+type Call = GfxCall;
 
 interface Run {
   ret: boolean;
@@ -29,14 +13,14 @@ interface Run {
 }
 
 function run(kind: number, phase: TrapPhase, alpha = 1, base = 0xc04020, x = 100, y = 200): Run {
-  const u = fakeGfx();
-  const w = fakeGfx();
-  const ret = paintTrap(u.g, w.g, kind, x, y, phase, alpha, base);
+  const u = recordGfx();
+  const w = recordGfx();
+  const ret = paintTrap(u.gfx, w.gfx, kind, x, y, phase, alpha, base);
   return { ret, under: u.calls, glow: w.calls };
 }
 
 const armed: TrapPhase = { arm: 1, t: 0.4, urgency: 0 };
-const kinds = [TrapKind.fireBomb, TrapKind.puddle, TrapKind.spike, TrapKind.gust];
+const kinds = [TrapKind.fireBomb, TrapKind.puddle, TrapKind.spike, TrapKind.gust, TrapKind.moth];
 const count = (calls: Call[], fn: string, first?: number): number => calls.filter((c) => c.fn === fn && (first === undefined || c.args[0] === first)).length;
 const alphas = (calls: Call[]): number[] => calls.filter((c) => c.fn === 'fillStyle' || c.fn === 'lineStyle').map((c) => c.args[c.fn === 'fillStyle' ? 1 : 2] as number);
 const colours = (calls: Call[]): number[] => calls.filter((c) => c.fn === 'fillStyle' || c.fn === 'lineStyle').map((c) => c.args[c.fn === 'fillStyle' ? 0 : 1] as number);
@@ -87,16 +71,16 @@ describe('arming: lit rune segments', () => {
   const lit = (arm: number): number => count(run(TrapKind.spike, { arm, t: 0, urgency: 0 }).glow, 'lineStyle', 2.2);
   const dim = (arm: number): number => run(TrapKind.spike, { arm, t: 0, urgency: 0 }).under.filter((c) => c.fn === 'lineStyle' && c.args[0] === 2 && c.args[2] === 0.55).length;
 
-  it('lights none at arm 0, floor(arm * 12) mid-way and all 12 when armed', () => {
+  it('lights none at arm 0, floor(arm * N) mid-way and all N when armed', () => {
     expect(lit(0)).toBe(0);
-    expect(lit(0.25)).toBe(3);
-    expect(lit(0.5)).toBe(6);
-    expect(lit(0.99)).toBe(11);
-    expect(lit(1)).toBe(12);
+    expect(lit(0.25)).toBe(Math.floor(0.25 * N));
+    expect(lit(0.5)).toBe(Math.floor(0.5 * N));
+    expect(lit(0.99)).toBe(Math.floor(0.99 * N));
+    expect(lit(1)).toBe(N);
   });
 
-  it('keeps the unlit segments dim so lit plus dim is always 12', () => {
-    for (const arm of [0, 0.3, 0.5, 0.99, 1]) expect(lit(arm) + dim(arm)).toBe(12);
+  it('keeps the unlit segments dim so lit plus dim is always every segment', () => {
+    for (const arm of [0, 0.3, 0.5, 0.99, 1]) expect(lit(arm) + dim(arm)).toBe(N);
     expect(dim(1)).toBe(0);
   });
 });
@@ -215,8 +199,8 @@ describe('colours and alpha', () => {
   });
 });
 
-describe('Ember Moth painter (kind 5)', () => {
-  const moth = 5;
+describe('Ember Moth painter (TrapKind.moth)', () => {
+  const moth = TrapKind.moth;
   const wingTip = (t: number): number => {
     const w = run(moth, { arm: 1, t, urgency: 0 }).under.find((c) => c.fn === 'fillPoints');
     return (w?.args[0] as Pt[])[1]?.y as number;
