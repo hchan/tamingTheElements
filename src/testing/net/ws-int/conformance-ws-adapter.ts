@@ -49,6 +49,12 @@ export interface WsConformanceDeps {
   readonly WebSocket?: new (url: string) => WebSocket;
   readonly now?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
+  /**
+   * Awaited after every frame is written to a socket. A local server uses it to wait until the frame has been received and handled, so
+   * frames sent back to back from two sockets are handled in the order they were sent (otherwise a starved worker can reorder them).
+   * A remote run has no such signal and leaves it out.
+   */
+  readonly afterSend?: () => Promise<void>;
 }
 
 export interface WsConformanceOptions {
@@ -158,8 +164,8 @@ export function createWsConformance(o: WsConformanceOptions): {
       last = now();
     };
     const client: ConformanceClient = {
-      sendText: async (t) => { await pace(); ws.send(t); },
-      ...(o.noBinary === true ? {} : { sendBinary: async (b: Uint8Array): Promise<void> => { await pace(); ws.send(b); } }),
+      sendText: async (t) => { await pace(); ws.send(t); await d.afterSend?.(); },
+      ...(o.noBinary === true ? {} : { sendBinary: async (b: Uint8Array): Promise<void> => { await pace(); ws.send(b); await d.afterSend?.(); } }),
       onText: (cb) => { onText = cb; for (const t of early.splice(0)) cb(t); },
       onClose: (cb) => { onClose = cb; if (closed !== undefined) cb(closed); },
       close: () => { ws.close(); },
