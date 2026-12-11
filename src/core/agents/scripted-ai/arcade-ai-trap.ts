@@ -82,12 +82,12 @@ export function stepY(cmd: Command): number {
   return ((cmd & Cmd.down) !== 0 ? ARCADE_AI_TRAP_LOOK_PX : 0) - ((cmd & Cmd.up) !== 0 ? ARCADE_AI_TRAP_LOOK_PX : 0);
 }
 
-/** The first foe trap that the movement of `cmd` steps into (from outside its trigger square), or undefined. */
+/** The first foe trap (never a foe minion, which chases and is not a trigger square) that the movement of `cmd` steps into (from outside its trigger square), or undefined. */
 export function trapOnStep(self: Aabb, traps: readonly TrapView[], cmd: Command): TrapView | undefined {
   const dx = stepX(cmd);
   const dy = stepY(cmd);
   if (dx === 0 && dy === 0) return undefined;
-  for (const t of traps) if (!t.own && !inTrigger(self, t, 0, 0) && inTrigger(self, t, dx, dy)) return t;
+  for (const t of traps) if (!t.own && t.kind !== TrapKind.minion && !inTrigger(self, t, 0, 0) && inTrigger(self, t, dx, dy)) return t;
   return undefined;
 }
 

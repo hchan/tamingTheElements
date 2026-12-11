@@ -21,6 +21,7 @@ import { canAct, isInvulnerable } from './arcade/stun';
 import { releaseCount, slotAbility } from './ability-info';
 import { snagHit } from './arcade/snag';
 import { devilMeleeHit } from './arcade/trap-devil';
+import { minionMeleeHit } from './arcade/trap-minion';
 import { cooldownTicksFor } from '../arcade-numbers';
 import { castDir } from './arcade/aim';
 import { setLunge } from './arcade/knockback';
@@ -247,6 +248,7 @@ function updateMelee(world: SimWorld, sink: EventSink, id: number, tick: number)
     s.y[id] = b.y;
   }
   if (isArcade(s)) devilMeleeHit(s, sink, id);
+  if (isArcade(s)) minionMeleeHit(s, sink, id);
   const victim = controlledId(world, 1 - (s.team[id] ?? 0));
   if (victim < 0) return;
   const box: Aabb = { x: s.x[victim] ?? 0, y: s.y[victim] ?? 0, w: s.w[victim] ?? 0, h: s.h[victim] ?? 0 };

@@ -2,7 +2,7 @@ import { MINIONS_DEFAULT } from '../../../data/arcade-minions';
 import { TRAP_BOX_PX, TrapKind, TrapReason } from '../../../data/arcade-traps';
 import { inFight, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
-import { ARCADE_WORLD_BASE, TRAP_STRIDE, TRAP_TABLE, TrapF, type SimState } from '../../state';
+import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, TRAP_STRIDE, TRAP_TABLE, TRAP_WORLD_MAX, TrapF, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
 import { controlledId } from '../movement';
 import { minionRowOf } from './trap-minion-row';
@@ -24,7 +24,7 @@ function end(s: SimState, sink: EventSink, slot: number, reason: number): void {
 /**
  * One minion tick (the caller routes only `TrapKind.minion` slots here). In order: the owner at 0 hp ends it (`doused`); on the arming
  * tick it emits `trapArmed`; before arming or outside the fight it stops; at `endAt` it ends (`timeout`); else, when its row's `chase`
- * is on, it steps up to `stepPx` per axis toward the foe's centre (integer maths, clamped to the arena). It deals no damage yet.
+ * is on, it steps up to `stepPx` per axis toward the foe's centre (integer maths, clamped to the arena). It deals no damage yet. On the arming tick `armAt` becomes -hp (row hp, 1 when the row is missing).
  */
 export function stepMinion(world: SimWorld, sink: EventSink, slot: number, minions: Readonly<Record<string, number>> = MINIONS_DEFAULT): void {
   const s = world.state;
@@ -37,8 +37,13 @@ export function stepMinion(world: SimWorld, sink: EventSink, slot: number, minio
     return;
   }
   const armAt = a[b + TrapF.armAt] ?? 0;
-  if (g === armAt) sink.emit(owner, SimEventKind.trapArmed, { slot, trap: TrapKind.minion });
-  if (g < armAt || !inFight(s)) return;
+  if (armAt >= 0) {
+    if (g < armAt) return;
+    if (g === armAt) sink.emit(owner, SimEventKind.trapArmed, { slot, trap: TrapKind.minion });
+    // Armed: the slot's armAt now holds -hp (as stepShell does), so shots and swings can wear it down.
+    a[b + TrapF.armAt] = -Math.max(1, minionRowOf(s, owner, minions)?.hp ?? 1);
+  }
+  if (!inFight(s)) return;
   if (g >= (a[b + TrapF.endAt] ?? 0)) {
     end(s, sink, slot, TrapReason.timeout);
     return;
@@ -53,4 +58,62 @@ export function stepMinion(world: SimWorld, sink: EventSink, slot: number, minio
   const dy = Math.trunc((s.y[foe] ?? 0) + (s.h[foe] ?? 0) / 2 - (y + TRAP_BOX_PX / 2));
   a[b + TrapF.x] = Math.min(Math.max(x + Math.min(Math.max(dx, -row.stepPx), row.stepPx), ar.x), ar.x + ar.w - TRAP_BOX_PX);
   a[b + TrapF.y] = Math.min(Math.max(y + Math.min(Math.max(dy, -row.stepPx), row.stepPx), ar.y), ar.y + ar.h - TRAP_BOX_PX);
+}
+
+/** Takes `damage` (whole number, at least 1) off the armed minion in `slot`; ends it `broken` at 0. */
+function hurt(s: SimState, sink: EventSink, slot: number, damage: number): void {
+  const b = slotBase(slot);
+  const left = -(s.arcade[b + TrapF.armAt] ?? 0) - Math.max(1, Math.trunc(damage));
+  if (left <= 0) end(s, sink, slot, TrapReason.broken);
+  else s.arcade[b + TrapF.armAt] = -left;
+}
+
+/** True when `slot` holds a live (armed) minion of the team opposing `team`. */
+function liveFoeMinion(s: SimState, slot: number, team: number): boolean {
+  const b = slotBase(slot);
+  return s.arcade[b + TrapF.kind] === TrapKind.minion && (s.arcade[b + TrapF.armAt] ?? 0) < 0 && s.arcade[b + TrapF.team] !== team;
+}
+
+/**
+ * Shot `id` against every armed other-team minion (Arcade only, called by the projectile pass): true when it overlaps one, the caller
+ * removes the shot. The minion loses the shot's damage (at least 1, whole number) and breaks at 0. Emits `projectileBlocked`.
+ */
+export function minionBlocks(s: SimState, sink: EventSink, id: number): boolean {
+  if (s.arcade.length === 0) return false;
+  const sx = s.x[id] ?? 0;
+  const sy = s.y[id] ?? 0;
+  for (let slot = 0; slot < TRAP_WORLD_MAX; slot++) {
+    if (!liveFoeMinion(s, slot, s.team[id] ?? 0)) continue;
+    const b = slotBase(slot);
+    const tx = s.arcade[b + TrapF.x] ?? 0;
+    const ty = s.arcade[b + TrapF.y] ?? 0;
+    if (!(sx < tx + TRAP_BOX_PX && tx < sx + (s.w[id] ?? 0) && sy < ty + TRAP_BOX_PX && ty < sy + (s.h[id] ?? 0))) continue;
+    sink.emit(id, SimEventKind.projectileBlocked, { x: sx, y: sy });
+    hurt(s, sink, slot, s.hp[id] ?? 0);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Melee `meleeId` (Arcade only, called by the melee pass) against every armed other-team minion its box touches. The minion loses the
+ * melee's damage once per melee entity (the first hit tick plus one is kept in its `rollMark`) and breaks at 0. The melee stays alive.
+ */
+export function minionMeleeHit(s: SimState, sink: EventSink, meleeId: number): void {
+  if (s.arcade.length === 0) return;
+  const a = s.arcade;
+  const mark = meleeId * ARCADE_E + ArcadeE.rollMark;
+  const mx = s.x[meleeId] ?? 0;
+  const my = s.y[meleeId] ?? 0;
+  for (let slot = 0; slot < TRAP_WORLD_MAX; slot++) {
+    if (!liveFoeMinion(s, slot, s.team[meleeId] ?? 0)) continue;
+    const b = slotBase(slot);
+    const tx = a[b + TrapF.x] ?? 0;
+    const ty = a[b + TrapF.y] ?? 0;
+    if (!(mx < tx + TRAP_BOX_PX && tx < mx + (s.w[meleeId] ?? 0) && my < ty + TRAP_BOX_PX && ty < my + (s.h[meleeId] ?? 0))) continue;
+    if ((a[mark] ?? 0) !== 0) return;
+    a[mark] = now(s) + 1;
+    hurt(s, sink, slot, s.hp[meleeId] ?? 0);
+    return;
+  }
 }

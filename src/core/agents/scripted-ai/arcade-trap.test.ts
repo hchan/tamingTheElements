@@ -182,6 +182,7 @@ describe('trap avoidance (WP 39c)', () => {
     expect(trapOnStep(ME, [t], 0)).toBeUndefined();
     expect(trapOnStep(ME, [{ ...t, own: true }], Cmd.right)).toBeUndefined();
     expect(trapOnStep(ME, [{ ...t, x: 260 }], Cmd.right)).toBeUndefined(); // inside: walks out as it is
+    expect(trapOnStep(ME, [{ ...t, kind: TrapKind.minion }], Cmd.right)).toBeUndefined(); // a foe minion is no trigger square
   });
 
   it('trapNudge: sideways to the nearer edge, with the blocked move when that is free, else stands', () => {
