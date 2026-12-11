@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-10
 sim: no
 priority: low
@@ -22,3 +22,7 @@ Gaps 2 and 3 done in the tool (unseen-inclusive hit rate, `tallyTick` with `idRe
 ## Progress 2026-12-10 (hard-avoidance-parry-split)
 
 Parried shots are now counted apart from guarded ones (`parried` per bucket row, `blocked` stays the total, new `parry%` column); see ideas/done/hard-avoidance-parry-split.md. Open: the per-AI-plan split.
+
+## Result 2026-12-10 (hard-avoidance-guard-plan-split)
+
+Last gap closed: guard presses are split into inferred plans (reflex, parry, guard, early); see hard-avoidance-guard-plan-split.md. All three gaps done.
