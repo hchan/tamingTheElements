@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_ABILITIES, CHARACTERS, Cmd, type RenderActionBar } from '@core/index';
-import { abilityNameOfSprite, abilityShortOfSprite, trapNameOfElement, trapShortOfElement, trapTextOfElement } from './kit-names';
+import { abilityNameOfSprite, abilityShortOfSprite, trapNameOfElement, trapShortOfElement, trapTextOfElement, signatureTrapName } from './kit-names';
 import { abilityNote, buildSlots, slotTip, trapNote, DEFAULT_KEY_LABELS, type ArcadeBar } from './action-bar';
 
 const SPRITES: Record<string, string> = Object.fromEntries(ALL_ABILITIES.map((d) => [d.id, d.sprite]));
@@ -73,5 +73,44 @@ describe('kit names', () => {
     const slots = buildSlots(bar('ice-shock', 'shards-of-ice', 2));
     expect(slots.find((s) => s.kind === 'trap')?.note).toBe('Trap 0/2');
     expect(slots.find((s) => s.kind === 'ability')?.note).toBe('');
+  });
+});
+
+describe('signatureTrapName', () => {
+  const heroes = ['pax', 'curomo', 'sindarosa', 'lavax', 'fiara', 'ishimi', 'morblass'];
+  const off = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false };
+  it('real flags (all dark) name nothing', () => {
+    for (const h of heroes) expect(signatureTrapName(h)).toBeUndefined();
+  });
+  it('an injected flag names only its owner', () => {
+    const cases: [keyof typeof off, string, string][] = [
+      ['tusks', 'pax', 'Grave Tusks'], ['leech', 'curomo', 'Brine Leech'], ['maw', 'sindarosa', 'Ashen Maw'], ['lava', 'lavax', 'Lava Crack'],
+      ['slime', 'ishimi', 'Bloat Slime'], ['urchin', 'morblass', 'Rime Urchin'],
+    ];
+    for (const [flag, owner, name] of cases) {
+      const flags = { ...off, [flag]: true };
+      for (const h of heroes) expect(signatureTrapName(h, flags)).toBe(h === owner ? name : undefined);
+    }
+  });
+});
+
+describe('signatureTrapName, remaining five', () => {
+  const heroes = ['echo', 'rokcore', 'cyclonius', 'fiara', 'treenoc', 'pax', 'ishimi'];
+  const off = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false };
+  const cases: ['chime' | 'shell' | 'devil' | 'flutter' | 'gnarl', string, string][] = [
+    ['chime', 'echo', 'Resonance Chime'], ['shell', 'rokcore', 'Stone Shell'], ['devil', 'cyclonius', 'Dust Devil'],
+    ['flutter', 'fiara', 'Ember Flutter'], ['gnarl', 'treenoc', 'Gnarlroot'],
+  ];
+  it('each new flag on names only its owner', () => {
+    for (const [flag, owner, name] of cases) {
+      const flags = { ...off, [flag]: true };
+      for (const h of heroes) expect(signatureTrapName(h, flags), `${flag} ${h}`).toBe(h === owner ? name : undefined);
+    }
+  });
+  it('default and six-flag objects name nothing for any of them', () => {
+    for (const h of heroes) {
+      expect(signatureTrapName(h)).toBeUndefined();
+      expect(signatureTrapName(h, off)).toBeUndefined();
+    }
   });
 });

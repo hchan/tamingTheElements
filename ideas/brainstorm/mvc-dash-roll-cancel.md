@@ -20,3 +20,12 @@ Source of the idea: Marvel vs Capcom 2. Cancel a dash into an attack or a roll t
 2026-12-10 (mvc-super-jump-training-data-slice): Training frame-data readout labels the super jump (superJumpFrameData in src/game/app/training-frame-data.ts), hidden while SUPER_JUMP_ENABLED is false. Remaining: go-live only (balance run, SIM_VERSION bump).
 
 2026-12-10 (super-jump-balance-measure-slice): measured with flags on: NO-GO (1v1 full roster 11 of 24 beyond 5pp, 8 outside 40-60%; 2v2 15 of 24 beyond 5pp). Remaining: retune, re-measure, then go-live. See ideas/done/super-jump-balance-measure-slice.md.
+
+2026-12-10 (coordinator): the roll-to-cross half is built DARK as `ROLL_ENABLED` (false) in src/core/data/arcade.ts and dash.ts; see [mvc-roll-cross-slice](../done/mvc-roll-cross-slice.md), [roll-ai-dark](../done/roll-ai-dark.md) and [roll-training-frame-data-row](../done/roll-training-frame-data-row.md). Balance check was NO-GO. Remaining: re-record the stale 2v2 baseline, retune roll cooldown and recovery, go-live, a roll cue.
+2026-12-10 (roll-audio-cue-slice): roll audio cue done (`rolling` parameter on pickCues: dash whoosh at 0.85x pitch, 1.15 gain; wired with ROLL_ENABLED so nothing extra plays while it is false; no sim change). Remaining: retune and go-live.
+2026-12-10 (roll-launch-ring-cue): roll launch ring done (`ROLL_COLOR` ring on a roll dash, static under reduced motion, wired with ROLL_ENABLED; no sim change). See [roll-launch-ring-cue](../done/roll-launch-ring-cue.md). Remaining: retune and go-live.
+
+2026-12-10 (roll-balance-measure): measured with roll flags on: NO-GO (1v1 full roster 3 of 24 beyond 5pp, ishimi -13.8pp; 2v2 6 of 24, on a stale baseline). See [roll-balance-measure](../done/roll-balance-measure.md). Remaining: refresh 2v2 baseline, retune, go-live.
+2026-12-10 (balance-hard-tournament): super jump can now be measured at Hard: `pnpm balance:compare --ruleset arcade --roster full --ai-level hard` against the new Hard baseline (flags off). See [balance-hard-tournament](../done/balance-hard-tournament.md). Remaining: run it with the flags on, retune, go-live.
+
+2026-12-10 (super-jump-hard-measure): measured at Hard with the flags on versus the flags-off Hard baseline: NO-GO (10 of 24 heroes beyond 5 pp, morblass -18.4, lavax -16.6, quarrak +15.0, umbrel +14.7). See [super-jump-hard-measure](../done/super-jump-hard-measure.md). Remaining: retune, re-measure, go-live.

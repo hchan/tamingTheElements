@@ -91,6 +91,30 @@ describe('RematchWire (fake socket)', () => {
     const w = new RematchWire({ send: (f) => { sent.push([...f]); return sendOk; } }, caps, () => undefined, () => t);
     return { w, sent, at: (ms: number) => { t = ms; } };
   }
+  it('a withdraw inside the relay 1 s gap is delayed, not sent or dropped', () => {
+    const sent: number[][] = [];
+    const later: { ms: number; fn: () => void }[] = [];
+    let t = 0;
+    const w = new RematchWire({ send: (f) => { sent.push([...f]); return true; } }, 4, () => undefined, () => t,
+      (ms, fn) => { later.push({ ms, fn }); });
+    w.again();
+    t = 300;
+    w.leave();
+    expect(sent).toEqual([[0x28, 1]]);
+    expect(later.map((l) => l.ms)).toEqual([700]);
+    later[0]?.fn();
+    expect(sent).toEqual([[0x28, 1], [0x28, 0]]);
+  });
+  it('a withdraw after the gap goes out at once', () => {
+    const sent: number[][] = [];
+    let t = 0;
+    const w = new RematchWire({ send: (f) => { sent.push([...f]); return true; } }, 4, () => undefined, () => t,
+      () => { throw new Error('no delay expected'); });
+    w.again();
+    t = 1000;
+    w.leave();
+    expect(sent).toEqual([[0x28, 1], [0x28, 0]]);
+  });
   it('offer then peer offer then MATCH_START', () => {
     const { w, sent, at } = wire();
     w.again();

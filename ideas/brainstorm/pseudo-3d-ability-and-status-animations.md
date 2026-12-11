@@ -22,6 +22,6 @@ Goal: heroes feel dimensional when they cast a special or ability and when they 
 
 Open design calls for the planner: which of these stays inside the art budget and Fiara's painterly look, whether any real 3D is worth it, and performance on phones. Presentation only, no `src/core` change. Single-owner shared files: `pose-layer.ts`, `src/game/fx/*`.
 
-Related: [hero-rigs](../brainstorm/hero-rigs.md), [move-animation-wings-knees](../done/move-animation-wings-knees.md), [sf-stun-dizzy-bar](../done/sf-stun-dizzy-bar.md).
+Related: [hero-rigs](../done/hero-rigs.md), [move-animation-wings-knees](../done/move-animation-wings-knees.md), [sf-stun-dizzy-bar](../done/sf-stun-dizzy-bar.md).
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27

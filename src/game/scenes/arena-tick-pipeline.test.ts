@@ -9,7 +9,7 @@ const rec = (name: string, ...args: unknown[]): void => {
 };
 
 vi.mock('./arena-feeds', () => ({
-  feedCleanse: (_v: unknown, events: unknown, sound: unknown) => { rec('cleanse', events, sound); },
+  feedCleanse: (_v: unknown, events: unknown, sound: unknown, _fx: unknown, _notice: unknown, side: unknown) => { rec('cleanse', events, sound, side); },
   playCasts: (casts: unknown) => { rec('casts', casts); },
   announceEvents: (_a: unknown, _w: unknown, events: unknown) => { rec('announce', events); },
   feedCcDr: (_t: unknown, events: unknown) => { rec('ccDr', events); },
@@ -52,6 +52,13 @@ describe('TickPipeline', () => {
     new TickPipeline(makeHost()).consume([], REPLAY_TICK);
     expect(order).toEqual(REPLAY);
     expect(got.cleanse?.[1]).toBe(false);
+  });
+
+  it('passes the host side to the cleanse feed (default 0, guest 1) so a team-1 tag-in clears the notice', () => {
+    new TickPipeline(makeHost()).consume([], LIVE_TICK);
+    expect(got.cleanse?.[2]).toBe(0);
+    new TickPipeline(makeHost({ side: () => 1 })).consume([], LIVE_TICK);
+    expect(got.cleanse?.[2]).toBe(1);
   });
 
   it('live passes sound=true to cleanse', () => {

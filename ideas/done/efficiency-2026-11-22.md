@@ -25,7 +25,7 @@ Related ideas:
 - [run-unit-gate-on-pc](../done/run-unit-gate-on-pc.md)
 - [short-and-long-gate](../done/short-and-long-gate.md)
 - [nightly-fix-loop](../done/nightly-fix-loop.md)
-- [test-pyramid-shift-e2e-down](../brainstorm/test-pyramid-shift-e2e-down.md)
+- [test-pyramid-shift-e2e-down](test-pyramid-shift-e2e-down.md)
 - [flake-hunt-load-testing](../done/flake-hunt-load-testing.md)
 
 The multiplayer session wrote its own review, in `.scratch/efficiency-2026-11-22.md` of the main checkout.
@@ -265,7 +265,7 @@ The jump came with merge bd4d5060 of eabe3e4d ("30 s lost grace"), at 11-20 04:4
 
 **Flag:** report-only (test selection and coverage). Size L, medium risk.
 
-This continues [test-pyramid-shift-e2e-down](../brainstorm/test-pyramid-shift-e2e-down.md); S1 (bc5e3e39), S2 (2c0a7810) and the S moves (9faef481) are done.
+This continues [test-pyramid-shift-e2e-down](test-pyramid-shift-e2e-down.md); S1 (bc5e3e39), S2 (2c0a7810) and the S moves (9faef481) are done.
 
 **Change:** start with combo-anchor (440 s), stage-hazards (256 s) and idle-aura (255 s) (m). Move their pure logic and layout assertions into core or dom tests, and keep one smoke path per spec.
 

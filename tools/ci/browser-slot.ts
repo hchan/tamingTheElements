@@ -151,7 +151,7 @@ export async function acquireAny(dirs: readonly string[], owner: Owner, opts: Wa
   let lastLog = start;
   let first = true;
   for (;;) {
-    for (const d of dirs) if (tryAcquire(d, owner, clock)) return d;
+    for (const d of dirs) if (tryAcquire(d, owner, clock, opts.log)) return d;
     const t = clock.now();
     if (first || t - lastLog >= 60_000) {
       first = false;

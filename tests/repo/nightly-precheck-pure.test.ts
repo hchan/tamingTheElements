@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { describePrecheck, failureLines, makePrecheck, precheckNote, precheckPath, readPrecheck, tailLines, writePrecheck } from '../../tools/ci/nightly-precheck';
+import { describePrecheck, failureLines, makePrecheck, precheckNote, precheckPath, readPrecheck, readPrecheckChecked, tailLines, writePrecheck } from '../../tools/ci/nightly-precheck';
 import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
@@ -83,5 +83,26 @@ describe('nightly-precheck pure helpers', () => {
       expect(precheckNote(red(), sha)).toBe(want);
       expect(precheckNote(red([]), sha)).toBe(want);
     });
+  });
+});
+
+describe('corrupt precheck file is unknown, never all-clear (nightly-precheck-corrupt-file-unknown)', () => {
+  it('readPrecheckChecked: missing is undefined, a torn or wrong-schema file is corrupt and names the file', () => {
+    const d = tmp();
+    expect(readPrecheckChecked(d)).toBeUndefined();
+    writeFileSync(precheckPath(d), '{"schema":1,"sha":"ab');
+    expect(readPrecheckChecked(d)).toMatchObject({ kind: 'corrupt', file: precheckPath(d) });
+    writeFileSync(precheckPath(d), JSON.stringify({ schema: 2, sha: 'a' }));
+    expect(readPrecheckChecked(d)).toMatchObject({ kind: 'corrupt' });
+    writePrecheck(d, makePrecheck('abcdef0', false, 't'));
+    expect(readPrecheckChecked(d)).toMatchObject({ sha: 'abcdef0', pass: false });
+  });
+
+  it('precheckNote states an unreadable precheck file with its name, stays empty when missing or passing', () => {
+    const note = precheckNote({ kind: 'corrupt', file: '/x/nightly-precheck.json', why: 'bad json' }, 'abcdef0123');
+    expect(note).toContain('unreadable');
+    expect(note).toContain('nightly-precheck.json');
+    expect(precheckNote(undefined, 'abcdef0123')).toBe('');
+    expect(precheckNote(makePrecheck('abcdef0123', true, 't'), 'abcdef0123')).toBe('');
   });
 });

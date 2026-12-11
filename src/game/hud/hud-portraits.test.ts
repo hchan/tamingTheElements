@@ -56,7 +56,7 @@ function fakeGfx(): { gfx: never; calls: Call[] } {
 
 const hero = (over: Partial<HudCharacter> = {}): HudCharacter => ({ id: 0, sprite: 'none', element: 'fire', hp: 5, maxHp: 10, restCap: 10, dead: false, benched: false, ...over });
 const bars = { drawBar: vi.fn(), drawTrail: vi.fn() };
-const readyView = { actionBar: () => ({ swapReadyTick: 0, tick: 10 }) } as never;
+const readyView = { actionBar: () => ({ swapReadyTick: 0, tick: 10 }), arcade: () => undefined } as never;
 
 function make(): { p: HudPortraits; images: FakeImage[]; flags: ReturnType<typeof newHudFlags> } {
   const { scene, images } = fakeScene();

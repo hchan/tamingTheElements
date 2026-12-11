@@ -38,7 +38,7 @@ describe('training page', () => {
 
   it('mounts the panel and a live input display, and unmounts cleanly', () => {
     mountTraining(document.body);
-    expect(document.querySelectorAll(`#${TRAINING_PANEL_ID} button`)).toHaveLength(7);
+    expect(document.querySelectorAll(`#${TRAINING_PANEL_ID} button`)).toHaveLength(8);
     const out = document.getElementById('trainingInputKeys') as HTMLElement;
     expect(out.textContent).toBe('·');
     key('keydown', 'ArrowRight');
@@ -124,6 +124,46 @@ describe('training page when the hitbox overlay chunk fails to load', () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(rejections).toEqual([]);
     expect(page.root.querySelector('[role="alert"]')).toBeNull();
+    page.dispose();
+  });
+});
+
+describe('training page Assist row', () => {
+  const fakeRunner: TrainingRunner = () => ({ run: () => undefined, stop: () => undefined });
+  const session = { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, reset: () => undefined, start: () => undefined };
+  const row = (page: { root: HTMLElement }): Element | null => page.root.querySelector('[data-row="frameDataAssist"]');
+  afterEach(() => {
+    vi.doUnmock('./training-setup');
+    document.body.replaceChildren();
+  });
+  const open = async (opts: import('./training').TrainingPageOptions): Promise<{ root: HTMLElement; dispose: () => void }> => {
+    vi.resetModules();
+    vi.doMock('./training-setup', () => ({ trainingSession: () => session }));
+    const { createTrainingPage } = await import('./training');
+    const page = createTrainingPage(document, fakeRunner, { list: () => Promise.resolve([]) }, opts);
+    document.body.append(page.root);
+    await new Promise((r) => setTimeout(r, 20));
+    return page;
+  };
+
+  it('has no row with the real rules, even with a partner', async () => {
+    const page = await open({ pick: { player: 'sindarosa', enemy: 'rokcore', level: 'normal', partner: 'fiara' } as never });
+    expect(row(page)).toBeNull();
+    page.dispose();
+  });
+
+  it('shows the partner row with assists on', async () => {
+    const { ASSIST_COOLDOWN_TICKS, ASSIST_TABLE } = await import('@core/index');
+    const assistRules = { enabled: true, cooldownTicks: ASSIST_COOLDOWN_TICKS, table: ASSIST_TABLE };
+    const page = await open({ pick: { player: 'sindarosa', enemy: 'rokcore', level: 'normal', partner: 'fiara' } as never, assistRules });
+    expect(row(page)?.textContent).toMatch(/^Assist: /);
+    page.dispose();
+  });
+
+  it('has no row when the pick has no partner, assists on', async () => {
+    const { ASSIST_COOLDOWN_TICKS, ASSIST_TABLE } = await import('@core/index');
+    const page = await open({ assistRules: { enabled: true, cooldownTicks: ASSIST_COOLDOWN_TICKS, table: ASSIST_TABLE } });
+    expect(row(page)).toBeNull();
     page.dispose();
   });
 });

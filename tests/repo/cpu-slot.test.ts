@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, loadCapOf, loadWaitDefault, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, PRIORITY_MAX_DEFER_MS, type SlotWait } from '../../tools/ci/cpu-slot';
+import { acquireSlot, isPassthrough, oldestHolderLine, EXIT_CPU_SLOT_TIMEOUT, decideWait, loadCapOf, loadWaitDefault, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, PRIORITY_MAX_DEFER_MS, type SlotWait } from '../../tools/ci/cpu-slot';
 import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
 import { cancelReason } from '../../tools/ci/cpu-slot-cancel';
 import { CANCELLED, EXIT_CPU_SLOT_CANCELLED } from '../../tools/ci/cpu-slot';
@@ -212,26 +212,28 @@ describe('cpu-slot', () => {
     expect(decideWait(5, 21, 31 * 60_000)).toBe('run-manual-fallback');
   });
 
-  it('main runs the manual fallback (not a silent 75) when the wait is over', async () => {
+  it('a wait timeout exits 75, prints one line, and runs neither the wrapped command nor any fallback', async () => {
     acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
-    const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e process.exit(7)' };
-    expect(await main(node('process.exit(0)'), env)).toBe(7);
+    const marker = join(root, 'ran');
+    const sh = `require('fs').writeFileSync(${JSON.stringify(marker)}, 'x')`;
+    const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e ' + JSON.stringify(sh) };
+    const err: string[] = [];
+    const out: string[] = [];
+    const e = vi.spyOn(process.stderr, 'write').mockImplementation((c) => { err.push(String(c)); return true; });
+    const o = vi.spyOn(process.stdout, 'write').mockImplementation((c) => { out.push(String(c)); return true; });
+    try {
+      expect(await main(['--', process.execPath, '-e', sh], env)).toBe(EXIT_CPU_SLOT_TIMEOUT);
+    } finally { e.mockRestore(); o.mockRestore(); }
+    expect(existsSync(marker)).toBe(false);
+    expect(err.join('')).toContain('cpu-slot: wait timed out after 0 s, command NOT run\n');
+    expect(err.join('')).not.toContain('manual fallback');
+    expect(out.join('')).toBe('');
   });
 
-  it('main exits 0 and prints the fallback-pass line only when the automatic fallback passes', async () => {
-    acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
-    const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e 0' };
-    const out: string[] = [];
-    const spy = vi.spyOn(process.stdout, 'write').mockImplementation((c) => { out.push(String(c)); return true; });
-    try {
-      expect(await main(node('process.exit(9)'), env)).toBe(0);
-      expect(out.join('')).toContain(FALLBACK_PASS_LINE);
-      expect(out.join('').split('\n').filter((l) => l.trim()).pop()).toMatch(/^NOT a full gate:commit/);
-      out.length = 0;
-      expect(await main(node('process.exit(9)'), { ...env, TTE_CPU_FALLBACK_CMD: process.execPath + ' -e process.exit(7)' })).toBe(7);
-      expect(out.join('')).not.toContain(FALLBACK_PASS_LINE);
-    } finally { spy.mockRestore(); }
-    expect(FALLBACK_PASS_LINE).toBe('NOT a full gate:commit: cpu-fallback pass only (manual fallback, targeted checks)');
+  it('oldestHolderLine names the longest-running holder with command and age', () => {
+    const h = [{ name: 'cpu-slot-2', pid: 2, startedAt: 9_000_000, cmd: 'new' }, { name: 'cpu-slot-1', pid: 1, startedAt: 0, cmd: 'tsx sim:match --tournament' }];
+    expect(oldestHolderLine(h, 95 * 60_000)).toBe('cpu-slot: oldest holder: cpu-slot-1 pid 1 up 95m (tsx sim:match --tournament)');
+    expect(oldestHolderLine([], 0)).toBe('');
   });
 
   it('main exits 75 when every slot is held and no fallback is configured', async () => {
@@ -283,12 +285,6 @@ describe('cpu-slot', () => {
     expect(cancelReason({ ...base, branch: 'main', headInMain: true })).toBeUndefined();
     expect(cancelReason({ ...base, branch: '', headInMain: true })).toBeUndefined();
   });
-
-  it('exit 75 documents the manual fallback', () => {
-    expect(MANUAL_FALLBACK).toContain('eslint');
-    expect(MANUAL_FALLBACK).toContain('typecheck');
-    expect(MANUAL_FALLBACK).toContain('depcruise');
-  });
 });
 
 describe('loadWaitDefault (gate-commit-wait-for-slot-default)', () => {
@@ -325,18 +321,6 @@ describe('cpu-slot fallback is not a gate (cpu-slot-fallback-not-a-gate)', () =>
     const g = GATE_CODES.map((c) => c.code);
     expect(new Set(g).size).toBe(g.length);
     for (const c of g.filter((x) => x === 77)) expect(RC_TABLE.some((e) => e.code === c) || MQ_ADD_CODES.some((e) => e.code === c)).toBe(false);
-  });
-  it('a passing fallback exits 77 when TTE_REQUIRE_FULL_GATE=1, 0 otherwise', async () => {
-    acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
-    const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e 0' };
-    const spy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    try {
-      expect(await main(node('process.exit(9)'), { ...env, TTE_REQUIRE_FULL_GATE: '1' })).toBe(GATE_CPU_FALLBACK_NOT_FULL);
-      expect(await main(node('process.exit(9)'), env)).toBe(0);
-      acquireLock({ root }, 'cpu-slot-q', makeOwner('y'));
-      expect(await main(node('process.exit(9)'), { ...env, TTE_REQUIRE_FULL_GATE: '1', TTE_CPU_SLOT_QUEUE: '1' })).toBe(0);
-      expect(await main(node('process.exit(9)'), { ...env, TTE_REQUIRE_FULL_GATE: '1', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e process.exit(7)' })).toBe(7);
-    } finally { spy.mockRestore(); }
   });
 });
 

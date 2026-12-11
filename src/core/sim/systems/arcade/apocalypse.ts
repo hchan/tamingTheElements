@@ -15,6 +15,10 @@ import { hitStop } from './hit';
 import { meterOf, spendMeter } from './meter';
 import { canAct, isInvulnerable } from './stun';
 
+/** Dark flag: the Apocalypse needs the Super button held APOCALYPSE_HOLD_TICKS game ticks (arcade/super.ts) instead of a press. */
+export const APOCALYPSE_HOLD_ENABLED: boolean = false;
+export const APOCALYPSE_HOLD_TICKS = 30;
+
 const worldInt = (s: SimState, f: number): number => s.arcade[ARCADE_WORLD_BASE + f] ?? 0;
 const usedIndex = (team: number): number => ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.pressUsed;
 

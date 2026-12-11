@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_ABILITIES, CHARACTERS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, type RenderView,
+  ALL_ABILITIES, ASSIST_COOLDOWN_TICKS, ASSIST_TABLE, CHARACTERS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
 } from '@core/index';
 import { FRAME_TRACE, type TraceRow } from './training-frame-trace.generated';
 import {
@@ -8,6 +8,8 @@ import {
   frameDataFor,
   guardFrameData,
   superJumpFrameData,
+  rollFrameData,
+  assistFrameData,
   LastCastTracker,
 } from './training-frame-data';
 
@@ -72,6 +74,7 @@ interface Fake {
   capture?: { sprite: string; readyTick: number; cooldownTicks: number };
   arcade?: boolean;
   superJump?: boolean;
+  roll?: boolean;
 }
 const fullView = (f: Fake, slots: { sprite: string; readyTick: number; cooldownTicks: number }[] = []) =>
   asView({
@@ -79,7 +82,7 @@ const fullView = (f: Fake, slots: { sprite: string; readyTick: number; cooldownT
     arcade: () =>
       f.arcade === false
         ? undefined
-        : { active: () => 3, dashIn: () => f.dash ?? 0, guarding: () => f.guarding ?? false, superJump: () => f.superJump ?? false },
+        : { active: () => 3, dashIn: () => f.dash ?? 0, guarding: () => f.guarding ?? false, superJump: () => f.superJump ?? false, roll: () => f.roll ?? false },
   });
 
 describe('Dash and Guard frame data', () => {
@@ -198,5 +201,95 @@ describe('Super jump frame data', () => {
     const off = new LastCastTracker(0, { ...on, enabled: false });
     off.poll(fullView({ dash: 0, superJump: true }));
     expect(off.poll(fullView({ dash: 30, superJump: true }))).toMatchObject({ label: 'Dash' });
+  });
+});
+
+describe('Roll frame data', () => {
+  const on = { enabled: true, dashTicks: DASH_TICKS, recoveryTicks: ROLL_RECOVERY_TICKS };
+  it('is hidden while the core flag is off (the shipped data)', () => {
+    expect(rollFrameData()).toBe(ROLL_ENABLED ? expect.anything() : undefined);
+  });
+  it('flag off hides the row; flag on shows it, with the numbers it is given', () => {
+    expect(rollFrameData({ ...on, enabled: false })).toBeUndefined();
+    expect(rollFrameData(on)).toEqual({ startup: 0, active: DASH_TICKS, recovery: ROLL_RECOVERY_TICKS, startupKnown: true });
+    expect(rollFrameData({ ...on, recoveryTicks: ROLL_RECOVERY_TICKS + 5 })?.recovery).toBe(ROLL_RECOVERY_TICKS + 5);
+  });
+  it('the tracker labels a roll when enabled, a plain Dash otherwise', () => {
+    const live = new LastCastTracker(0, undefined, on);
+    live.poll(fullView({ dash: 0, roll: true }));
+    expect(live.poll(fullView({ dash: 30, roll: true }))).toEqual({ ...rollFrameData(on), label: 'Roll', team: 0 });
+    const off = new LastCastTracker(0, undefined, { ...on, enabled: false });
+    off.poll(fullView({ dash: 0, roll: true }));
+    expect(off.poll(fullView({ dash: 30, roll: true }))).toMatchObject({ label: 'Dash' });
+  });
+});
+
+describe('Elemental and Trap casts', () => {
+  const elemView = (
+    id: number,
+    el?: { name: string; readyTick: number; cooldownTicks: number; activeUntil: number },
+    trap?: { readyTick: number; cooldownTicks: number },
+  ) =>
+    asView({
+      actionBar: () => ({ abilities: [], elemental: el, trap }),
+      arcade: () => ({ active: () => id, dashIn: () => 0, guarding: () => false, superJump: () => false }),
+    });
+  const ember = (readyTick: number, activeUntil: number) => ({ name: 'Ember', readyTick, cooldownTicks: 1000, activeUntil });
+  it('reports an elemental cast with the buff as active', () => {
+    const t = new LastCastTracker();
+    expect(t.poll(elemView(3, ember(0, 0)))).toBeUndefined();
+    expect(t.poll(elemView(3, ember(1500, 700)))).toEqual({
+      startup: 0, active: 200, recovery: 800, startupKnown: false, label: 'Ember', team: 0,
+    });
+    expect(t.poll(elemView(3, ember(1500, 700)))).toBeUndefined();
+  });
+  it('treats a tag swap as a first sight', () => {
+    const t = new LastCastTracker();
+    t.poll(elemView(3, ember(0, 0)));
+    expect(t.poll(elemView(4, ember(900, 0)))).toBeUndefined();
+  });
+  it('reports a trap cast with the arm time as startup', () => {
+    const t = new LastCastTracker();
+    expect(t.poll(elemView(3, undefined, { readyTick: 0, cooldownTicks: 400 }))).toBeUndefined();
+    expect(t.poll(elemView(3, undefined, { readyTick: 450, cooldownTicks: 400 }))).toEqual({
+      startup: TRAP_ARM_TICKS, active: 0, recovery: 400 - TRAP_ARM_TICKS, startupKnown: true, label: 'Trap', team: 0,
+    });
+  });
+});
+
+describe('Run casts', () => {
+  const runView = (id: number, run: { away: boolean; readyTick: number; cooldownTicks: number; activeUntil: number }) =>
+    asView({
+      actionBar: () => ({ abilities: [], run }),
+      arcade: () => ({ active: () => id, dashIn: () => 0, guarding: () => false, superJump: () => false }),
+    });
+  it('reports a Run Away start with the run as active', () => {
+    const t = new LastCastTracker();
+    expect(t.poll(runView(3, { away: true, readyTick: 0, cooldownTicks: 400, activeUntil: 0 }))).toBeUndefined();
+    expect(t.poll(runView(3, { away: true, readyTick: 650, cooldownTicks: 400, activeUntil: 250 }))).toEqual({
+      startup: 0, active: RUN_TICKS, recovery: 400, startupKnown: false, label: 'Run Away', team: 0,
+    });
+    expect(t.poll(runView(3, { away: true, readyTick: 650, cooldownTicks: 400, activeUntil: 250 }))).toBeUndefined();
+  });
+  it('labels a melee hero run as Run Towards and ignores the run ending', () => {
+    const t = new LastCastTracker();
+    t.poll(runView(3, { away: false, readyTick: 0, cooldownTicks: 400, activeUntil: 0 }));
+    expect(t.poll(runView(3, { away: false, readyTick: 650, cooldownTicks: 400, activeUntil: 250 }))?.label).toBe('Run Towards');
+    expect(t.poll(runView(3, { away: false, readyTick: 650, cooldownTicks: 400, activeUntil: 0 }))).toBeUndefined();
+  });
+});
+
+describe('assistFrameData', () => {
+  const first = ASSIST_TABLE[0];
+  if (!first) throw new Error('empty assist table');
+  const on = { enabled: true, cooldownTicks: ASSIST_COOLDOWN_TICKS, table: ASSIST_TABLE };
+  it('is hidden with the real rules (ASSIST_ENABLED is false)', () => {
+    expect(assistFrameData(first.hero)).toBeUndefined();
+  });
+  it('is a row with startup unknown, stay as active and the team cooldown as recovery when enabled', () => {
+    expect(assistFrameData(first.hero, on)).toEqual({ startup: 0, active: first.stayTicks, recovery: ASSIST_COOLDOWN_TICKS, startupKnown: false });
+  });
+  it('is undefined for an unknown hero', () => {
+    expect(assistFrameData('nobody', on)).toBeUndefined();
   });
 });

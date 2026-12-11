@@ -9,9 +9,22 @@ import {
   stateRecord, type AgentState, type ArcadeView, type FighterView, type ObservationView, type RockView,
 } from '../agent';
 import { aiWantsApocalypse } from './arcade-ai-knobs';
+import { gnarlKiteDir } from './arcade-gnarl';
+import { flutterPlantWanted } from './arcade-flutter';
+import { lavaPlantWanted } from './arcade-lava';
+import { mawPlantWanted } from './arcade-maw';
+import { slimePlantWanted } from './arcade-slime';
+import { leechPlantWanted } from './arcade-leech';
+import { shellPlantWanted } from './arcade-shell';
+import { chimePlantWanted } from './arcade-chime';
+import { tusksPlantWanted } from './arcade-tusks';
+import { urchinPlantWanted } from './arcade-urchin';
+import { devilPlantWanted } from './arcade-devil';
 import { benchHeal, elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
 import { gemWalk } from './arcade-gems';
+import { counterSwap } from './arcade-counter-swap';
+import { roll } from './arcade-roll';
 import { superJump } from './arcade-super-jump';
 import { avoidTraps, footsies, hazard, runStep, slide, wallHoldStep, zone } from './arcade-movement';
 import {
@@ -23,7 +36,7 @@ import { easedFatigueScale, knobsFor } from './arcade-ai-ease';
 import {
   AI_EASY, AI_NORMAL, ARCADE_AI_DODGE_AT, ARCADE_AI_FAR_PX, ARCADE_AI_FATIGUE_REFLEX_MAX, ARCADE_AI_FATIGUE_RESET_TICKS, ARCADE_AI_FATIGUE_WINDOW, ARCADE_AI_GUARD_AT,
   ARCADE_AI_LOOKAHEAD, ARCADE_AI_PRESS_GUST_TICKS, ARCADE_AI_PRESS_PUDDLE_TICKS, ARCADE_AI_PRESS_RANGED_PX,
-  ARCADE_AI_BENCH_HEAL_ON, ARCADE_AI_STYLES, ARCADE_AI_TRAP_RATE, DODGE, AI_HARD, NO_PLAN, PARRY, RUSHDOWN, TRAP_NONE, TRAP_ROOT, TURTLE,
+  ARCADE_AI_BENCH_HEAL_ON, ARCADE_AI_HARD_NO_SIDESTEP_ON, ARCADE_AI_HARD_NO_STILL_DODGE_ON, ARCADE_AI_TRANSLUCENT_BLIND_ON, ARCADE_AI_STYLES, ARCADE_AI_TRAP_RATE, DODGE, AI_HARD, NO_PLAN, PARRY, RUSHDOWN, TRAP_NONE, TRAP_ROOT, TURTLE,
   centreDist, ARCADE_AI_EASY_OPENING_MASK, ARCADE_AI_EASY_READY_DELAY, easyOpening, easyPaceReady, ccAvoidImmune, ccEscape, chargeSensible, foeInOwnPuddle, guardReflex, sidestepBit, soonestShot, spacingBit, stepApart, tagChoice, toward, 
   trapReason, trapSpotFree, trapToDouse, weatherSensible, type ArcadeAiLevel, type KitKind, type Style,
 } from './arcade-ai';
@@ -112,6 +125,12 @@ export class ArcadeTactics {
     private readonly kit: readonly [KitKind, KitKind] = ['none', 'none'],
     /** Whether the AI casts the bench heal (default `ARCADE_AI_BENCH_HEAL_ON`, parked off). */
     private readonly benchHealOn: boolean = ARCADE_AI_BENCH_HEAL_ON,
+    /** Whether a translucent foe is unseen: no aimed attack or Snag throw at it (default `ARCADE_AI_TRANSLUCENT_BLIND_ON`, dark). */
+    private readonly translucentBlind: boolean = ARCADE_AI_TRANSLUCENT_BLIND_ON,
+    /** Whether a Hard dodge dashes toward the foe instead of side-stepping (default `ARCADE_AI_HARD_NO_SIDESTEP_ON`, dark). */
+    private readonly noSidestep: boolean = ARCADE_AI_HARD_NO_SIDESTEP_ON,
+    /** Whether a Hard dodge ignores a shot that is not yet in flight (default `ARCADE_AI_HARD_NO_STILL_DODGE_ON`, dark). */
+    private readonly noStillDodge: boolean = ARCADE_AI_HARD_NO_STILL_DODGE_ON,
   ) {}
 
   /**
@@ -119,6 +138,11 @@ export class ArcadeTactics {
    * is the attack bit of a projectile slot that can fire now (0: none), used for a diagonal shot.
    */
   apply(view: ObservationView, base: Command, shot: Command = 0): Command {
+    const out = this.applyInner(view, base, shot);
+    return this.translucentBlind && view.opponent !== undefined && (view.opponent.flags & EntityFlag.translucent) !== 0 ? out & ~ATTACK : out;
+  }
+
+  private applyInner(view: ObservationView, base: Command, shot: Command): Command {
     const a = view.arcade;
     if (a === undefined) return base;
     // Easy opening grace (SIM_VERSION 97): starts on each round's first fight tick, ends early when the AI hero is hit.
@@ -126,7 +150,7 @@ export class ArcadeTactics {
     else if (view.self !== undefined && view.self.hp < this.mem[Mem.lastHp]) this.mem[Mem.openAt] = -1000;
     const cmd = avoidTraps(this.level, this.mem, view, a, kitUse(this.kit, this.mem, view, a, this.decide(view, a, base, shot)));
     const out = avoidChord(a, a.rocks.length === 0 || view.self === undefined || view.opponent === undefined ? cmd : this.slide(view.tick, view.self, view.opponent, a.rocks, cmd, a.partnerPm >= 0));
-    const zoned = gemWalk(this.level, view, a, superJump(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out)))))));
+    const zoned = gemWalk(this.level, view, a, counterSwap(this.level, view, a, superJump(this.level, view, a, roll(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out)))))))));
     // A held charge bit never makes a new press: one pressed in the intro (no action then) is dropped, and holding it on makes both
     // melee heroes stand forever (1v1 Arcade stalemates from tick 0). Release for a tick after a press so the next one is an edge.
     const released = (zoned & Cmd.charge) !== 0 && (a.prevCmd & Cmd.charge) !== 0 ? zoned & ~Cmd.charge : zoned;
@@ -218,6 +242,7 @@ export class ArcadeTactics {
     const line = shot === 0 || (base & ATTACK) !== 0 ? 0 : diagonalLine(self, opp);
     const axisShot = (base & ATTACK) !== 0 && (base & (Cmd.left | Cmd.right)) !== 0;
     let cmd = line !== 0 ? (base & ~MOVE) | line | shot : axisShot ? base & ~(Cmd.up | Cmd.down) : base;
+    cmd = gnarlKiteDir(a.selfHero, self, opp, a.traps) || cmd; // Gnarlroot kite (dark, both flags): back toward the sapling
     const far = Math.abs(opp.x - self.x) + Math.abs(opp.y - self.y);
     const free = a.selfStun === 0 && !a.superActive && (self.flags & EntityFlag.frozen) === 0;
     // Apocalypse (flag APOCALYPSE_ENABLED; `apocalypseLeft` is absent while off): a full meter in the window casts it (Normal last 3 s, Hard from the start).
@@ -236,6 +261,17 @@ export class ArcadeTactics {
     const soon = soonestShot(self, a.shots, ARCADE_AI_LOOKAHEAD);
     const t = soon?.t ?? ARCADE_AI_LOOKAHEAD + 1;
     const threat = soon !== undefined;
+    // Stone Shell (dark, both flags): Rokcore plants slot 3 when a foe shot is about to land.
+    if (free && shellPlantWanted(a.selfHero, soon?.t, a.traps) && this.canPlant(self, opp, a)) return plant(cmd);
+    if (free && lavaPlantWanted(a.selfHero, dist, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Lava Crack (dark, both flags)
+    if (free && mawPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.oppRooted, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ashen Maw (dark, both flags)
+    if (free && slimePlantWanted(a.selfHero, dist, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Bloat Slime (dark, both flags)
+    if (free && leechPlantWanted(a.selfHero, self, opp, a.oppGuarding, self.hp, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Brine Leech (dark, both flags)
+    if (free && urchinPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Rime Urchin (dark, both flags)
+    if (free && tusksPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Grave Tusks (dark, both flags)
+    if (free && devilPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Dust Devil (dark, both flags)
+    if (free && chimePlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Resonance Chime (dark, both flags)
+    if (free && flutterPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ember Flutter (dark, both flags)
     if (!threat) {
       m[Mem.threatSince] = -1;
       if (view.tick - m[Mem.fatigueAt] >= ARCADE_AI_FATIGUE_RESET_TICKS) m[Mem.fatigue] = 0;
@@ -261,9 +297,10 @@ export class ArcadeTactics {
         m[Mem.guardAt] = plan === PARRY ? 2 + draw(k[5]) : plan === DODGE ? ARCADE_AI_DODGE_AT : ARCADE_AI_GUARD_AT;
       }
       if (free && m[Mem.plan] < NO_PLAN && view.tick - m[Mem.threatSince] >= m[Mem.threatReact]) {
-        if (t <= m[Mem.guardAt]) {
+        const stillShot = this.noStillDodge && this.level >= AI_HARD && soon.shot.vx === 0 && soon.shot.vy === 0;
+        if (t <= m[Mem.guardAt] && !(stillShot && m[Mem.plan] === DODGE)) {
           if (m[Mem.plan] !== DODGE || a.dashIn !== 0) return Cmd.guard;
-          const side = this.level >= AI_HARD ? sidestepBit(self, soon.shot, arcadePlayfield()) : 0;
+          const side = this.level >= AI_HARD && !this.noSidestep ? sidestepBit(self, soon.shot, arcadePlayfield()) : 0;
           return Cmd.dash | (side !== 0 ? side : toward(self, opp));
         }
       }

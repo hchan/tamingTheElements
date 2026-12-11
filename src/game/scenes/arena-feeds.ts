@@ -26,12 +26,13 @@ export function feedCleanse(
   sound: boolean,
   cleanseFx: ((events: readonly SimEvent[]) => void) | undefined,
   swapNotice: SwapFeedback | undefined,
+  side: 0 | 1 = 0,
 ): void {
   if (!view || events.length === 0) return;
   cleanseClockOf(view).consume(events, view.tick);
   cleanseFx?.(events);
   // A tag-in landed: the swap-refused line (if one is still up) is stale, and would sit under the arriving hero's banner.
-  if (events.some((e) => e.kind === SimEventKind.tagIn && (e['team'] ?? 0) === 0)) {
+  if (events.some((e) => e.kind === SimEventKind.tagIn && (e['team'] ?? 0) === side)) {
     swapNotice?.clearOnTagIn();
   }
   if (!sound) return;
@@ -82,9 +83,10 @@ export function pollLowHealth(
   view: RenderView,
   watch: LowHealthWatch,
   vignette: LowLifeVignette | undefined,
+  side: 0 | 1 = 0,
 ): LowLifeVignette | undefined {
   if (!announcer) return vignette;
-  const hero = collectSide(view, 0).active;
+  const hero = collectSide(view, side).active;
   const fraction = hero === undefined ? undefined : hero.hp / Math.max(1, hero.maxHp);
   const lowLife = vignette ?? new LowLifeVignette(scene.cameras.main, () => getPrefs().reduceMotion, (st) => {
     (scene.scene.get(HUD_SCENE) as Hud | undefined)?.edgeGrain(st);

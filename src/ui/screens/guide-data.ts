@@ -1,12 +1,26 @@
 import {
+  ASH_MAW_ENABLED,
   BEATS,
+  BLOAT_SLIME_ENABLED,
+  BRINE_LEECH_ENABLED,
+  GRAVE_TUSKS_ENABLED,
+  LAVA_CRACK_ENABLED,
+  LAVA_OWNER,
+  LEECH_OWNER,
+  MAW_OWNER,
   METER_BAR,
+  RIME_URCHIN_ENABLED,
+  SLIME_OWNER,
+  TUSK_OWNER,
+  URCHIN_OWNER,
+  SIGNATURE_TRAP_TEXT,
   TAG_COOLDOWN_TICKS,
   TRAP_COOLDOWN_TICKS,
   TRAP_DESCRIPTIONS,
   TRAP_NAMES,
   WEATHER_ELEMENTS,
   WEATHER_TICKS,
+  DEFAULT_SIM_FLAGS,
   computeDamage,
   type Element,
 } from '@core/index';
@@ -75,17 +89,57 @@ export interface AbilityCard {
 }
 
 export interface AbilityVariant {
-  readonly element: Element;
+  /** Set for the element traps. */
+  readonly element?: Element;
+  /** Set for a hero's signature trap. */
+  readonly heroId?: string;
   readonly name: string;
   readonly effect: string;
 }
 
 /** What each element plants with Trap, in element order (fire, water, earth, air: the `TrapKind` order), from the data tables. */
-export function trapVariants(): readonly AbilityVariant[] {
+export function trapVariants(summons: boolean = DEFAULT_SIM_FLAGS.withSummons): readonly AbilityVariant[] {
   const out: AbilityVariant[] = [];
   TRAP_ELEMENTS.forEach((element, i) => {
-    out.push({ element, name: TRAP_NAMES[i + 1] ?? '', effect: TRAP_DESCRIPTIONS[i + 1] ?? '' });
+    // With withSummons on, fire plants the Ember Moth (TrapKind 5) instead of the Fire Bomb.
+    const kind = summons && element === 'fire' ? 5 : i + 1;
+    out.push({ element, name: TRAP_NAMES[kind] ?? '', effect: TRAP_DESCRIPTIONS[kind] ?? '' });
   });
+  return out;
+}
+
+export interface SignatureTrapVariant {
+  readonly heroId: string;
+  readonly name: string;
+  readonly effect: string;
+}
+
+/** Which signature-trap flags are on (same shape as the HUD's flag object; src/ui may not import the HUD kit names). */
+export interface SignatureFlags { readonly tusks: boolean; readonly leech: boolean; readonly maw: boolean; readonly lava: boolean; readonly slime: boolean; readonly urchin: boolean }
+const REAL: SignatureFlags = { tusks: GRAVE_TUSKS_ENABLED, leech: BRINE_LEECH_ENABLED, maw: ASH_MAW_ENABLED, lava: LAVA_CRACK_ENABLED, slime: BLOAT_SLIME_ENABLED, urchin: RIME_URCHIN_ENABLED };
+
+/** Owner hero ids whose signature-trap flag is on. Chime, shell, devil, flutter and gnarl have no exported flags, so they are left out. */
+export function enabledSignatureHeroes(flags: SignatureFlags = REAL): readonly string[] {
+  const out: string[] = [];
+  if (flags.tusks) out.push(TUSK_OWNER);
+  if (flags.leech) out.push(LEECH_OWNER);
+  if (flags.maw) out.push(MAW_OWNER);
+  if (flags.lava) out.push(LAVA_OWNER);
+  if (flags.slime) out.push(SLIME_OWNER);
+  if (flags.urchin) out.push(URCHIN_OWNER);
+  return out;
+}
+
+/**
+ * Signature slot-3 traps for the heroes whose flags are on (`enabled` = hero ids). Nothing enabled gives an empty list, so the Trap card
+ * stays as it is until a flag is turned on; unknown ids are skipped. Order follows `enabled`, without repeats.
+ */
+export function signatureTrapVariants(enabled: readonly string[]): readonly SignatureTrapVariant[] {
+  const out: SignatureTrapVariant[] = [];
+  for (const heroId of new Set(enabled)) {
+    const t = Object.hasOwn(SIGNATURE_TRAP_TEXT, heroId) ? SIGNATURE_TRAP_TEXT[heroId] : undefined;
+    if (t !== undefined) out.push({ heroId, name: t.name, effect: t.effect });
+  }
   return out;
 }
 
@@ -95,7 +149,7 @@ const TRAP_ELEMENTS: readonly Element[] = STAGE_ELEMENT_LIST;
 const keyOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' / ') || 'unbound';
 
 /** Abilities every fighter has, with numbers read from the data tables. */
-export function commonAbilities(b: Bindings): readonly AbilityCard[] {
+export function commonAbilities(b: Bindings, flags: SignatureFlags = REAL): readonly AbilityCard[] {
   return [
     {
       id: 'dash',
@@ -136,7 +190,7 @@ export function commonAbilities(b: Bindings): readonly AbilityCard[] {
       cooldown: secs(TRAP_COOLDOWN_TICKS),
       effect: COMMON_EFFECT.trap,
       icon: 'trap',
-      variants: trapVariants(),
+      variants: [...trapVariants(), ...signatureTrapVariants(enabledSignatureHeroes(flags))],
     },
     {
       id: 'cleanse',

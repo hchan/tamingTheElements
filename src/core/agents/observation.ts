@@ -3,7 +3,7 @@ import { GEMS_PER_ROUND, GEM_KINDS } from '../data/gems';
 import { gemTeamIdx } from '../sim/systems/arcade/gem-power';
 import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, GemF, GEM_STRIDE, GemT, HazardF, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, World, type SimState } from '../sim/state';
 import type { SimWorld } from '../sim/world';
-import { APOCALYPSE_ENABLED, APOCALYPSE_USED_FLAG, APOCALYPSE_WINDOW_TICKS, ARCADE_SNAG_SLOT, RoundPhase, CC_RIDERS, CcKind, ELEMENTAL_COOLDOWN_TICKS, SNAG_FIRE_ABILITIES } from '../data/arcade';
+import { CHIME_OWNER, TrapKind, APOCALYPSE_ENABLED, APOCALYPSE_USED_FLAG, APOCALYPSE_WINDOW_TICKS, ARCADE_SNAG_SLOT, RoundPhase, CC_RIDERS, CcKind, ELEMENTAL_COOLDOWN_TICKS, FREEZE_RIDER_ENABLED, SNAG_FIRE_ABILITIES } from '../data/arcade';
 import { CHARACTERS } from '../data/characters';
 import { drawnExtraOfSlug } from '../data/size';
 import { isArcade, now, roundPhase } from '../sim/clock';
@@ -67,6 +67,8 @@ export interface ArcadeView {
   readonly meter: number;
   readonly oppMeter: number;
   readonly selfStun: number;
+  /** Game ticks left of this side's block-stun (counter-swap-ai-dark); absent reads as 0. */
+  readonly selfBlockStun?: number;
   readonly oppStun: number;
   readonly freeze: number;
   /** Live combo hits of this side (on the opponent) and of the opponent (on this side). */
@@ -123,6 +125,8 @@ export interface ArcadeView {
    * partner is already at its `restCap`).
    */
   readonly benchHealIn?: number;
+  /** Slug of this side's active hero ('' with none); the AI's bench-heal skip list reads it. */
+  readonly selfHero?: string;
   /**
    * The rocks (FUN-DESIGN 2.15) this side cannot cross: the earth patches when the stage is earth and this side's
    * fighter is not of the earth element, else none. Fresh plain rectangles.
@@ -225,6 +229,11 @@ export interface TrapView {
   readonly own: boolean;
   readonly armIn: number;
   readonly left: number;
+  /**
+   * Set only for a Resonance Chime waiting on its second ring (an Echo-owned Gust with armAt < 0; a Dust Devil is also a Gust with armAt < 0
+   * but its owner is not Echo): game ticks until ring 2. Absent on every other trap, so a flag-off view is unchanged.
+   */
+  readonly ringIn?: number;
 }
 
 /** One rock as `ArcadeView.rocks` lists it; plain numbers. */
@@ -268,7 +277,7 @@ function ccOf(s: SimState, f: FighterView | undefined, g: number): CcView {
 }
 
 /** The CcKind each ability slug's hit rider applies. */
-const RIDER_KIND = new Map<string, number>(CC_RIDERS.map((r) => [r.slug, r.kind]));
+const RIDER_KIND = new Map<string, number>(CC_RIDERS.filter((r) => r.kind !== CcKind.frozen || FREEZE_RIDER_ENABLED).map((r) => [r.slug, r.kind]));
 
 function slotKinds(s: SimState, self: FighterView | undefined): readonly [number, number] {
   const abil = self === undefined ? undefined : CHARACTERS[s.defId[self.id] ?? 0]?.abilities;
@@ -350,6 +359,7 @@ function arcadeViewOf(
     meter: team(side, ArcadeT.meter),
     oppMeter: team(1 - side, ArcadeT.meter),
     selfStun: left(self, ArcadeE.stunUntil),
+    selfBlockStun: left(self, ArcadeE.blockUntil),
     oppStun: left(opp, ArcadeE.stunUntil),
     freeze: Math.max(
       0,
@@ -376,6 +386,7 @@ function arcadeViewOf(
     tagIn: Math.max(0, (s.teams[side * TEAM_STRIDE + TeamField.swapCooldownUntil] ?? 0) - g),
     ...partnersPm(s, members, self),
     benchHealIn: benchHealIn(s, side, members, self, g),
+    selfHero: self === undefined ? '' : CHARACTERS[s.defId[self.id] ?? 0]?.id ?? '',
     rocks: stageOf(s) === 3 && self !== undefined && kindOf(s, self.id) !== 3 ? patchRects(s) : [],
     snagSlot: self === undefined ? -1 : (ARCADE_SNAG_SLOT[CHARACTERS[s.defId[self.id] ?? 0]?.id ?? ''] ?? -1),
     oppGuarding: opp !== undefined && isGuarding(s, opp.id),
@@ -442,13 +453,16 @@ function trapsOf(s: SimState, side: number, g: number): TrapView[] {
   for (let slot = 0; slot < TRAP_WORLD_MAX; slot++) {
     const kind = trapField(s, slot, TrapF.kind);
     if (kind === 0) continue;
+    const armAt = trapField(s, slot, TrapF.armAt);
+    const ring = kind === TrapKind.gust && armAt < 0 && CHARACTERS[s.defId[trapField(s, slot, TrapF.owner)] ?? 0]?.id === CHIME_OWNER;
     out.push({
       kind,
       x: trapField(s, slot, TrapF.x),
       y: trapField(s, slot, TrapF.y),
       own: trapField(s, slot, TrapF.team) === side,
-      armIn: Math.max(0, trapField(s, slot, TrapF.armAt) - g),
+      armIn: Math.max(0, armAt - g),
       left: Math.max(0, trapField(s, slot, TrapF.endAt) - g),
+      ...(ring && { ringIn: Math.max(0, trapField(s, slot, TrapF.endAt) - g) }),
     });
   }
   return out;

@@ -11,6 +11,25 @@ export const AI_NORMAL = 1;
 export const AI_HARD = 2;
 export type ArcadeAiLevel = typeof AI_EASY | typeof AI_NORMAL | typeof AI_HARD;
 
+/**
+ * Wraith blind (idea archon-wraith-invisible), built dark: when on, the AI does not see through a translucent foe's shimmer,
+ * so it makes no aimed attack (primary or secondary, Snag throw included) at it; it still moves and defends.
+ */
+export const ARCADE_AI_TRANSLUCENT_BLIND_ON = false;
+
+/**
+ * Hard AI no sidestep (idea hard-ai-no-sidestep-dark), built dark: when on, a Hard AI's dodge dash goes toward the foe
+ * instead of the `sidestepBit` side step. Measurement only; never committed on.
+ */
+export const ARCADE_AI_HARD_NO_SIDESTEP_ON = false;
+
+/**
+ * Hard AI no still dodge (idea hard-ai-dash-avoid-flag), built dark: when on, a Hard AI's dodge plan does not dash for a
+ * shot that is not yet in flight (zero velocity: a cast still winding up or a melee box), so Hard avoidance reacts only
+ * to moving projectiles. Measurement only; never committed on.
+ */
+export const ARCADE_AI_HARD_NO_STILL_DODGE_ON = false;
+
 /** Easy opening grace (SIM_VERSION 97, QA r110 #12): Easy drops these offensive bits for this many ticks after each round's FIGHT (3.5 s). */
 export const ARCADE_AI_EASY_OPENING_TICKS = 175;
 export const ARCADE_AI_EASY_OPENING_MASK: Command =
@@ -134,7 +153,28 @@ export const ARCADE_AI_FAR_PX = 360;
 export const ARCADE_AI_SUPER_JUMP_ON: boolean = false;
 export const ARCADE_AI_SUPER_JUMP_MIN_PX = 300;
 export const ARCADE_AI_SUPER_JUMP_MAX_PX = 540;
-export const ARCADE_AI_SUPER_JUMP_LANE_PX = 120;
+export const ARCADE_AI_SUPER_JUMP_LANE_PX = 60;
+/**
+ * Gentler leap trigger (super-jump-ai-gentler-dark; the first measurement, with Normal and Hard leaping at a 120 px lane at any
+ * tick, moved 11 of 24 heroes beyond 5pp): Hard only, and only in the first ARCADE_AI_SUPER_JUMP_WINDOW_TICKS of every
+ * ARCADE_AI_SUPER_JUMP_PERIOD_TICKS ticks (`view.tick % period`, about 1 in 6).
+ */
+export const ARCADE_AI_SUPER_JUMP_MIN_LEVEL: ArcadeAiLevel = AI_HARD;
+export const ARCADE_AI_SUPER_JUMP_PERIOD_TICKS = 150;
+export const ARCADE_AI_SUPER_JUMP_WINDOW_TICKS = 25;
+/**
+ * Roll behind the foe (roll-ai-dark, DARK): the AI dashes toward a foe within the sim's ROLL_TRIGGER_PX only with this on AND the
+ * sim's ROLL_ENABLED true; the dash is then a roll that lands behind the foe. The foe must also be within ARCADE_AI_ROLL_LANE_PX
+ * along y (centre to centre, estimate).
+ */
+export const ARCADE_AI_ROLL_ON: boolean = false;
+export const ARCADE_AI_ROLL_LANE_PX = 80;
+
+/**
+ * Counter-swap (counter-swap-ai-dark, DARK): Normal and Hard tag out of block-stun only with this on AND the sim's
+ * COUNTER_SWAP_ENABLED true. Easy never does.
+ */
+export const ARCADE_AI_COUNTER_SWAP_ON: boolean = false;
 
 /**
  * Hard ease (hard-ai-ease-flag-slice, DARK): Hard parries, dodges and guards nearly every ranged shot yet never defends against

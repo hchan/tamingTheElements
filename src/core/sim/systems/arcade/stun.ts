@@ -1,15 +1,17 @@
 import {
   CHARGE_TICKS, ChargeEnd, COMBO_STUN_CAP_TICKS, SUPER_COMBO_STUN_CAP_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, ROLL_RECOVERY_TICKS, SUPER_JUMP_RECOVERY_TICKS, JUGGLE_LIMIT, JUGGLE_STUN_STEP,
-  MIN_HIT_STUN_TICKS, RECOVERY_INVULN_TICKS, RecoveredReason, STUN_IMMUNE_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TRAP_PUDDLE_SLOW_PM,
+  MIN_HIT_STUN_TICKS, RECOVERY_INVULN_TICKS, RecoveredReason, STUN_IMMUNE_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TRAP_PUDDLE_SLOW_PM, TrapKind,
   WEATHER_COOLDOWN_TICKS, WEATHER_RECOVERY_TICKS,
 } from '../../../data/arcade';
-import { SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
+import { ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, CHIME_COOLDOWN_TICKS, CHIME_OWNER, DEVIL_COOLDOWN_TICKS, DEVIL_OWNER, DUST_DEVIL_ENABLED, EMBER_FLUTTER_ENABLED, FLUTTER_COOLDOWN_TICKS, FLUTTER_OWNER, GNARLROOT_ENABLED, GNARL_COOLDOWN_TICKS, GNARL_OWNER, GRAVE_TUSKS_ENABLED, LAVA_COOLDOWN_TICKS, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_COOLDOWN_TICKS, LEECH_OWNER, MAW_COOLDOWN_TICKS, MAW_OWNER, RESONANCE_CHIME_ENABLED, RIME_URCHIN_ENABLED, SHELL_COOLDOWN_TICKS, SHELL_OWNER, SLIME_COOLDOWN_TICKS, SLIME_OWNER, STONE_SHELL_ENABLED, TUSK_COOLDOWN_TICKS, TUSK_OWNER, URCHIN_COOLDOWN_TICKS, URCHIN_OWNER, LEECH_SLOW_PM, SHORT_SUPER_STUN_ENABLED, SHORT_SUPER_STUN_PM, SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
 import { SIZE_ONE, sizeOfDef, sizeRootPm } from '../../../data/size';
+import { CHARACTERS } from '../../../data/characters';
+import { flagBit } from '../../../flags';
 import { inFight, isArcade, now } from '../../clock';
 import { Cmd } from '../../commands';
 import { SimEventKind, type EventSink } from '../../events';
 import {
-  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag, MAX_ENTITIES, type SimState,
+  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, EntityFlag, MAX_ENTITIES, TRAP_STRIDE, TRAP_TABLE, TRAP_WORLD_MAX, TrapF, World as W, type SimState,
 } from '../../state';
 import type { SimWorld } from '../../world';
 import { ccHeld } from './cc-state';
@@ -18,6 +20,16 @@ import { endCharge } from './charge-move';
 /** True while an Arcade hit-stun holds `id` (`stunUntil` is in game ticks). Never true in Classic. */
 export function isStunned(s: SimState, id: number): boolean {
   return isArcade(s) && (s.arcade[id * ARCADE_E + ArcadeE.stunUntil] ?? 0) > now(s);
+}
+
+const TRAINING_HIT_STUN_BIT = flagBit('xTrainingHitStun');
+
+/**
+ * True when a plain hit on `id` skips the stun-immune window: flag xTrainingHitStun on (training only, default off) and `id` is on
+ * team 1, the practice dummy. Reads the hashed world flag bit, so it is false in every normal match.
+ */
+export function forcedHitStun(s: SimState, id: number): boolean {
+  return ((s.world[W.flags] ?? 0) & TRAINING_HIT_STUN_BIT) !== 0 && s.team[id] === 1;
 }
 
 /**
@@ -101,13 +113,59 @@ export function inSuper(s: SimState, id: number): boolean {
 export const inWeatherRecovery = (s: SimState, id: number): boolean =>
   now(s) < (s.arcade[id * ARCADE_E + ArcadeE.weatherReadyAt] ?? 0) - WEATHER_COOLDOWN_TICKS + WEATHER_RECOVERY_TICKS;
 
-/** True in `id`'s TRAP_CAST_TICKS after it plants a trap (arcade/trap.ts): it may not walk. Read from `trapReadyAt`. */
-export const inTrapRecovery = (s: SimState, id: number): boolean =>
-  now(s) < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) - TRAP_COOLDOWN_TICKS + TRAP_CAST_TICKS;
+/** Dark trap kinds by owner hero id: the cooldown `castTrap` (arcade/trap.ts) sets and the flag default that turns the kind on. */
+const TRAP_KIND_COOLDOWNS: readonly { readonly owner: string; readonly ticks: number; readonly on: boolean }[] = [
+  { owner: GNARL_OWNER, ticks: GNARL_COOLDOWN_TICKS, on: GNARLROOT_ENABLED },
+  { owner: FLUTTER_OWNER, ticks: FLUTTER_COOLDOWN_TICKS, on: EMBER_FLUTTER_ENABLED },
+  { owner: DEVIL_OWNER, ticks: DEVIL_COOLDOWN_TICKS, on: DUST_DEVIL_ENABLED },
+  { owner: SHELL_OWNER, ticks: SHELL_COOLDOWN_TICKS, on: STONE_SHELL_ENABLED },
+  { owner: TUSK_OWNER, ticks: TUSK_COOLDOWN_TICKS, on: GRAVE_TUSKS_ENABLED },
+  { owner: CHIME_OWNER, ticks: CHIME_COOLDOWN_TICKS, on: RESONANCE_CHIME_ENABLED },
+  { owner: URCHIN_OWNER, ticks: URCHIN_COOLDOWN_TICKS, on: RIME_URCHIN_ENABLED },
+  { owner: MAW_OWNER, ticks: MAW_COOLDOWN_TICKS, on: ASH_MAW_ENABLED },
+  { owner: LEECH_OWNER, ticks: LEECH_COOLDOWN_TICKS, on: BRINE_LEECH_ENABLED },
+  { owner: LAVA_OWNER, ticks: LAVA_COOLDOWN_TICKS, on: LAVA_CRACK_ENABLED },
+  { owner: SLIME_OWNER, ticks: SLIME_COOLDOWN_TICKS, on: BLOAT_SLIME_ENABLED },
+];
 
-/** `id`'s walk speed per mille from a Puddle trap: TRAP_PUDDLE_SLOW_PM while its `trapSlowUntil` runs, else 1000. */
-export const trapSlowPm = (s: SimState, id: number): number =>
-  now(s) < (s.arcade[id * ARCADE_E + ArcadeE.trapSlowUntil] ?? 0) ? TRAP_PUDDLE_SLOW_PM : 1000;
+/**
+ * The cooldown `castTrap` (arcade/trap.ts) set for the trap `id` planted: the dark kind's own cooldown (TUSK, SHELL, GNARL, ...) when that
+ * owner's flag is on, else TRAP_COOLDOWN_TICKS. `thorn` (default GNARLROOT_ENABLED) is the Gnarlroot flag; `flags` (owner hero id -> on, default
+ * each kind's flag constant) overrides the others (tests). Keyed by owner only, like the cast; the cast also needs the trap kind to match (Lavax
+ * with `withSummons` plants a Moth, not Lava), which this does not model.
+ */
+export function trapCooldownTicks(s: SimState, id: number, thorn: boolean = GNARLROOT_ENABLED, flags: Readonly<Record<string, boolean>> = {}): number {
+  const hero = CHARACTERS[s.defId[id] ?? 0]?.id;
+  for (const k of TRAP_KIND_COOLDOWNS) {
+    if (k.owner !== hero) continue;
+    const on = k.owner === GNARL_OWNER ? thorn : (flags[k.owner] ?? k.on);
+    return on ? k.ticks : TRAP_COOLDOWN_TICKS;
+  }
+  return TRAP_COOLDOWN_TICKS;
+}
+
+/** True in `id`'s TRAP_CAST_TICKS after it plants a trap (arcade/trap.ts): it may not walk. Read from `trapReadyAt` minus the planted trap's cooldown. */
+export const inTrapRecovery = (s: SimState, id: number, thorn: boolean = GNARLROOT_ENABLED, flags: Readonly<Record<string, boolean>> = {}): boolean =>
+  now(s) < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) - trapCooldownTicks(s, id, thorn, flags) + TRAP_CAST_TICKS;
+
+/** True when a Brine Leech (Curomo's armed-then-latched Puddle, `armAt` < 0) of the other team rides `id`. */
+function leechLatched(s: SimState, id: number): boolean {
+  const a = s.arcade;
+  for (let slot = 0; slot < TRAP_WORLD_MAX; slot++) {
+    const b = ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE;
+    if ((a[b + TrapF.kind] ?? 0) !== TrapKind.puddle || (a[b + TrapF.armAt] ?? 0) >= 0) continue;
+    if (a[b + TrapF.team] === (s.team[id] ?? 0)) continue;
+    if (CHARACTERS[s.defId[a[b + TrapF.owner] ?? 0] ?? 0]?.id === LEECH_OWNER) return true;
+  }
+  return false;
+}
+
+/**
+ * `id`'s walk speed per mille from a Puddle trap: TRAP_PUDDLE_SLOW_PM while its `trapSlowUntil` runs, else 1000. With `leech` (the dark
+ * BRINE_LEECH_ENABLED flag) on and a Brine Leech latched on `id` it is LEECH_SLOW_PM instead (a 30% slow).
+ */
+export const trapSlowPm = (s: SimState, id: number, leech: boolean = BRINE_LEECH_ENABLED): number =>
+  now(s) < (s.arcade[id * ARCADE_E + ArcadeE.trapSlowUntil] ?? 0) ? (leech && leechLatched(s, id) ? LEECH_SLOW_PM : TRAP_PUDDLE_SLOW_PM) : 1000;
 
 /**
  * `canAct` without the cast recovery (the `frozen` flag) and the guard: not stunned nor block-stunned, not casting a
@@ -157,6 +215,11 @@ export function recoveryInvulnTicks(enabled: boolean = LONG_RECOVERY_INVULN_ENAB
 export function hitStunTicks(base: number, juggle: number, enabled: boolean = SHORT_HIT_STUN_ENABLED): number {
   const t = Math.max(MIN_HIT_STUN_TICKS, base - JUGGLE_STUN_STEP * juggle);
   return enabled ? Math.max(MIN_HIT_STUN_TICKS, Math.floor((t * SHORT_HIT_STUN_PM) / 1000)) : t;
+}
+
+/** Stun ticks a super hit applies: unchanged, or (parked lever 7, `enabled`) scaled by SHORT_SUPER_STUN_PM and floored at MIN_HIT_STUN_TICKS. Plain hits pass `sup` false. Default off. */
+export function superStunTicks(ticks: number, sup: boolean, enabled: boolean = SHORT_SUPER_STUN_ENABLED): number {
+  return enabled && sup ? Math.max(MIN_HIT_STUN_TICKS, Math.floor((ticks * SHORT_SUPER_STUN_PM) / 1000)) : ticks;
 }
 
 /** Ends the victim's combo early: no stun, a fresh juggle and stun budget, RECOVERY_INVULN_TICKS of invulnerability. */
@@ -237,7 +300,7 @@ export function applyStun(world: SimWorld, sink: EventSink, source: number, vict
     // A super's hits count juggle only up to the limit (the next plain hit recovers either way), so it never exceeds JUGGLE_LIMIT.
     a[e + ArcadeE.juggle] = Math.min(JUGGLE_LIMIT, (a[e + ArcadeE.juggle] ?? 0) + 1);
   }
-  const ticks = hitStunTicks(base, a[e + ArcadeE.juggle] ?? 0);
+  const ticks = superStunTicks(hitStunTicks(base, a[e + ArcadeE.juggle] ?? 0), sup);
   const added = g + ticks - Math.max(until, g);
   if (added <= 0) return;
   const prior = a[e + ArcadeE.comboStunTotal] ?? 0;

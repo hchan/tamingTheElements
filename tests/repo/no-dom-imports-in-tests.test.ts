@@ -9,8 +9,8 @@ import { describe, expect, it } from 'vitest';
 // Adding a module here means you checked it is DOM-free, transitively.
 import { repoRoot as root } from './helpers/repo-root';
 const SAFE = new Set([
-  'src/game/app/tour-model', 'src/game/app/tour-store', 'src/game/assets/manifest.generated.json', 'src/game/assets/native-facing', 'src/game/fx/gem-burst', 'src/game/fx/ambient-weather', 'src/game/fx/victory-facing', 'src/game/fx/hazard-look', 'src/game/assets/sheet-frames',
-  'src/game/assets/sheet-spec', 'src/game/audio/arcade-cues', 'src/game/audio/mute-key', 'src/game/fx/fx-font', 'src/game/audio/arena-audio', 'src/game/audio/sample-sfx',
+  'src/game/app/tour-model', 'src/game/app/tour-store', 'src/game/assets/manifest.generated.json', 'src/game/assets/native-facing', 'src/game/app/gem-powerups', 'src/game/fx/gem-burst', 'src/game/fx/ambient-weather', 'src/game/fx/victory-facing', 'src/game/fx/hazard-look', 'src/game/assets/sheet-frames',
+  'src/game/assets/sheet-spec', 'src/game/app/training-frame-trace.generated', 'src/game/audio/arcade-cues', 'src/game/audio/mute-key', 'src/game/fx/fx-font', 'src/game/audio/arena-audio', 'src/game/audio/sample-sfx',
   'src/game/cinematics/scripts/call-of-the-tamer', 'src/game/cinematics/scripts/disturbance', 'src/game/cinematics/scripts/pria',
   'src/game/cinematics/scripts/restoring-balance', 'src/game/fx/status-ring-art', 'src/game/hud/ability-icon-art',
   'src/game/hud/bars', 'src/game/hud/bench-support-markers', 'src/game/hud/cancel-window', 'src/game/hud/cc-dr-tracker', 'src/game/hud/round-result', 'src/game/net/match-end', 'src/game/hud/slim-hud', 'src/game/input/gamepad', 'src/game/input/local-two', 'src/game/net/relay', 'src/game/net/ws/chat-rules',

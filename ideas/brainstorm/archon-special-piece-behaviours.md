@@ -10,6 +10,9 @@ Source of the idea: Archon II. Chimeras switch ranged and melee, krakens' shots 
 
 ## Progress
 
+- 2026-12-10: the three dark quirk flags are documented in FUN-DESIGN 2.33 and pinned by a test (see [archon-quirk-flags-doc](../done/archon-quirk-flags-doc.md)).
+- 2026-12-10: slice C view step done dark: `falloffAlphaPm` feeds `alphaPm` in the render view (see [projectile-falloff-view-alpha](../done/projectile-falloff-view-alpha.md)).
+
 Gap table (read-only audit 2026-11-29, main 2f143c912; no code changed). "Sim" means a change under src/core and a SIM_VERSION bump; "presentation" means src/game or src/ui only.
 
 | Archon II quirk | State | Evidence | Kind of change |
@@ -26,6 +29,6 @@ Result: every missing or partial row is sim work, so nothing here is buildable w
 Follow-up slices (these are slices of this idea; each gets its own file when taken):
 
 - DONE slice A (merge 1c35680da; shipped in `src/ui/screens/hero-panel.ts`, `hero-panel.dom.test.ts`; progress 2026-12-08: verified, dom test green) (was: sim no, ready brief): "Quirks" line in the hero panel. Goal: show the existing per-hero quirks (Fire Blast falloff, super drain share, slow sources) as a one-line chip row so players learn them. Files: `src/ui/` hero-panel module and its dom test only (read `FIRE_BLAST_FALLOFF` and `ARCADE_SUPERS` through `@core/menu-index`; if a needed export is missing, stop and file an idea, since `src/core` is off limits). Tests: dom project test asserting the chip row for fiara (falloff) and wispera (drain), and none for a hero with no quirk. Acceptance: `pnpm gate:fast`, `pnpm exec vitest run --project dom`, a real-game screenshot of the panel; never show the words Classic, Arcade, ruleset or Capture.
-- OPEN slice B (sim yes, blocked by the sim hold): Siren stand-still. A per-ability `stillCastTicks` (cast root: the caster cannot move for N ticks around the cast; stronger damage in return), as sim data on one existing hero first, with SIM_VERSION bump, an `it.fails`-free characterization test, balance:compare and golden:record with a stated reason. Needs the single sim slot.
-- OPEN slice C (sim yes, blocked by the sim hold): generalise distance falloff beyond Fire Blast (a `falloffPm` field on projectile defs reusing `fireBlastFadePm`) so a Kraken-style hero can opt in; the renderer already reads `alphaPm`, so the presentation side is free once the field exists. Chimera, Gorgon speed transfer and Firebird abort stay as later slices after B and C.
+- PARTIAL slice B (dark flag shipped, see ideas/done/siren-still-cast-dark.md: `STILL_CAST_ENABLED = false`, `stillCastTicks` on Fire Blast, `isStillCast`; Remaining: flip the flag, choose real entries and a hero whose slot is not replaced by Snag, SIM_VERSION bump, golden:record and balance:compare with a stated reason). Original text: Siren stand-still. A per-ability `stillCastTicks` (cast root: the caster cannot move for N ticks around the cast; stronger damage in return), as sim data on one existing hero first, with SIM_VERSION bump, an `it.fails`-free characterization test, balance:compare and golden:record with a stated reason. Needs the single sim slot.
+- PARTIAL slice C (dark table shipped, see ideas/done/projectile-falloff-table-dark.md: `PROJECTILE_FALLOFF_ENABLED = false`, per-slug `PROJECTILE_FALLOFF`, `falloffPm`): Remaining (sim yes, needs a SIM_VERSION bump): flip the flag on, choose real entries (a Kraken-style hero), re-record goldens/baseline, and read the fade into the renderer `alphaPm`. Firebird abort: dark flag shipped (ideas/done/firebird-cast-abort-dark.md, `CAST_ABORT_ENABLED = false`, melee wind-up only; Remaining: flip the flag, projectile casts, SIM_VERSION bump, goldens). Chimera and Gorgon speed transfer stay as later slices after B and C.
 

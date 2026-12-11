@@ -172,3 +172,50 @@ describe('teamStack', () => {
     expect(onRowRemove).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('lock-in reveal', () => {
+  // stub answers every query alike; getPrefs() reads the reduce query, so reduced = !motion ok
+  const mm = (ok: boolean) => vi.stubGlobal('matchMedia', () => ({ matches: !ok }));
+  const lockRows = (): StackRow[] => [
+    { state: 'mine', hero: { ...pax, element: 'earth' }, id: 'a' },
+    { state: 'empty', id: 'b' },
+  ];
+  const emptyRows = (): StackRow[] => [
+    { state: 'empty', id: 'a' },
+    { state: 'empty', id: 'b' },
+  ];
+
+  it('sets data-reveal on the newly locked slot only, with the animation class', () => {
+    mm(true);
+    const { s } = make(emptyRows());
+    expect(btn(s, 0).dataset['reveal']).toBeUndefined();
+    s.update(props(lockRows()));
+    expect(btn(s, 0).dataset['reveal']).toBe('earth');
+    expect(btn(s, 0).classList.contains('tsReveal')).toBe(true);
+    expect(btn(s, 1).dataset['reveal']).toBeUndefined();
+    s.update(props(emptyRows()));
+    expect(btn(s, 0).dataset['reveal']).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+
+  it('does not animate on first render and gives no animation class under reduced motion', () => {
+    mm(false);
+    const { s } = make(lockRows());
+    expect(btn(s, 0).dataset['reveal']).toBeUndefined();
+    s.update(props(emptyRows()));
+    s.update(props(lockRows()));
+    expect(btn(s, 0).dataset['reveal']).toBe('earth');
+    expect(btn(s, 0).classList.contains('tsReveal')).toBe(false);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('assist chip', () => {
+  it('draws the assist text only when the prop is set', () => {
+    const { s } = make([{ state: 'mine', hero: { ...pax, assist: 'Assist: Anti-air' } }]);
+    const chip = s.el.querySelector('.tsAssist');
+    expect(chip?.textContent).toBe('Assist: Anti-air');
+    s.update(props([{ state: 'mine', hero: pax }]));
+    expect(s.el.querySelector('.tsAssist')).toBeNull();
+  });
+});

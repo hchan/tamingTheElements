@@ -1,0 +1,20 @@
+---
+status: idea
+added: 2026-12-10
+sim: no
+priority: low
+---
+
+# Board layer Phaser scene
+
+Goal: No Phaser scene mounts the board frame yet; add a thin scene that mounts it. Parent: archon-board-layer.
+
+Files: src/game/board-frame.ts, src/game/board-controller.ts, one new scene file.
+
+Test: A dom or unit test that the scene creates and destroys the board frame cleanly.
+
+Acceptance: The scene mounts the board frame and tears down without leaks.
+
+Progress: 2026-12-10 board-scene-dark added src/game/scenes/Board.ts (unregistered, no menu entry) with a dom test; registering it and a menu entry remain.
+Progress: 2026-12-10 board-scene-register added Board to the scene list in phaser-config.ts (not autostarted); menu entry remains.
+Progress: 2026-12-10 board-scene-demo-flag added dev/test-only `?ff=boardDemo` (createGame starts Board with `newBoardRun(seed ?? 1)` after Preload). Still NO menu entry (owner-gated); this is only a step toward it.

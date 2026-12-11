@@ -7,7 +7,7 @@ import { ACTION_COMMAND } from '../input/key-map';
 import { gradeRgba } from '../fx/grim-fx';
 import { CLEANSE_COOLDOWN } from './cleanse-clock';
 import { elementalShown } from '../platform/cleanse-info';
-import { abilityShortOfSprite, trapShortOfElement } from './kit-names';
+import { abilityShortOfSprite, REAL_TRAP_FLAGS, signatureTrapName, trapShortOfElement, type SignatureTrapFlags } from './kit-names';
 import { ceilSecs, stunWord } from './stun-secs';
 import { fillPercent } from './meter-math';
 import { SNAG_SPRITE, type ActionSlot, type TouchName } from './action-bar-types';
@@ -157,6 +157,8 @@ export interface ArcadeBar {
   readonly runBlock?: RunBlock;
   /** Game ticks of stun left on the active hero (QA r119); absent when not stunned. */
   readonly stunTicks?: number;
+  /** The active hero's id (for its signature trap name); absent when the view does not know it, which keeps the element's trap name. */
+  readonly hero?: string;
 }
 
 /** Why a Run press does nothing besides its cooldown: a Snag root or a stun. */
@@ -182,6 +184,7 @@ export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, 
     chargeIn: id < 0 ? -1 : ar.chargeIn(id),
     cleanseIn: id < 0 ? 0 : cleanseIn(id),
     keepCharge,
+    ...(id >= 0 ? { hero: ar.heroId(id) } : {}),
   };
 }
 
@@ -242,7 +245,7 @@ export function arcadeMeterSlots(arcade: ArcadeBar): [SlotInit, number][] {
  * Every box of a bar, left to right: primary, secondary, Snag, the other heroes (Tag), then in Arcade (`arcade` given) Charge, Weather,
  * Dash, Guard and Super, then Trap and Element. `k` (CSS px per logical px) lets small windows grow the boxes to a finger's size.
  */
-export function buildSlots(bar: RenderActionBar, labels: KeyLabels = DEFAULT_KEY_LABELS, arcade?: ArcadeBar, k?: number): ActionSlot[] {
+export function buildSlots(bar: RenderActionBar, labels: KeyLabels = DEFAULT_KEY_LABELS, arcade?: ArcadeBar, k?: number, trapFlags: SignatureTrapFlags = REAL_TRAP_FLAGS): ActionSlot[] {
   const out: ActionSlot[] = [];
   const kk = arcade ? k : undefined;
   const add = (s: SlotInit, at: number = s.cmd, also?: string): void => {
@@ -287,10 +290,12 @@ export function buildSlots(bar: RenderActionBar, labels: KeyLabels = DEFAULT_KEY
     const t = bar.trap;
     // On the Arcade bar the trap wears its own name (Fire Bomb, Puddle, Spike, Gust: the hero's element) and that element's edge colour.
     const el = arcade ? bar.elemental?.kind : undefined;
+    const sig = arcade?.hero === undefined ? undefined : signatureTrapName(arcade.hero, trapFlags);
     add({
       kind: 'trap', cmd: Cmd.trap, sprite: '', icon: ACTION_ICON.trap, touch: arcade ? 'Trap' : '', highlight: false, disabled: false,
       ...(el !== undefined ? { element: el } : {}),
-      progress: cooldownProgress(bar.tick, t.readyTick, t.cooldownTicks), note: trapNote(bar.tick, t, trapShortOfElement(el)),
+      ...(sig !== undefined ? { trapName: sig } : {}),
+      progress: cooldownProgress(bar.tick, t.readyTick, t.cooldownTicks), note: trapNote(bar.tick, t, sig ?? trapShortOfElement(el)),
     }, TRAP_LABEL);
   }
   if (bar.elemental) {

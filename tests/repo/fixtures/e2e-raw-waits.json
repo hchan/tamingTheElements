@@ -429,7 +429,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 38
+    "expects": 36
   },
   "roster24-shot.spec.ts": {
     "poll": 0,
@@ -549,7 +549,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 78
+    "expects": 75
   },
   "tour-fight-match.spec.ts": {
     "poll": 0,

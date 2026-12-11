@@ -14,7 +14,7 @@ import { integrateMain, keepMerged, pushMerged } from './nightly-fix-land';
 import type { PrepCtx } from './nightly-fix-prep';
 import { hhmm, NO_BLOCK, pcRetryEnv, readSpent, rerunArgs, TRAILER, visualTouched, writeSpent } from './nightly-fix-state';
 import type { FixRun, Ref } from './nightly-fix-types';
-import { precheckNote, readPrecheck } from './nightly-precheck';
+import { precheckNote, readPrecheckChecked } from './nightly-precheck';
 import { GATE_TAIL_LINES } from './nightly-push';
 import { parseRawId, parseResults, type Results } from './nightly-status';
 import { redact } from './redact';
@@ -24,7 +24,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
   const { d, st, json, results, life, stamp, branch, startMs, fixWt, mergeWt, sh, git, done, todo } = ctx;
   const off = d.localOffsetMin?.() ?? 0;
   let seq = 0;
-  const gateNote = precheckNote(readPrecheck(d.statusDir), st.sha);
+  const gateNote = precheckNote(readPrecheckChecked(d.statusDir), st.sha);
   /** Re-run one spec on the PC (never the Mac) and read its JSON: green = exit 0 and the title ended `passed` (not skipped). */
   const rerun = (cwd: string, f: Ref): { stop: boolean; green: boolean; code: number; tail: string; error: string; timedOut: boolean } => {
     const jsonOut = join(d.statusDir, `nightly-fix-rerun-${String(++seq)}.json`);

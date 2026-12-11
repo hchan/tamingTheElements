@@ -87,7 +87,8 @@ function card(c: AbilityCard, extraClass: string): HTMLElement {
     const ul = el('ul', 'guideVariants');
     for (const v of c.variants) {
       const row = el('li', 'guideVariant');
-      row.dataset.element = v.element;
+      if (v.element !== undefined) row.dataset.element = v.element;
+      if (v.heroId !== undefined) row.dataset.hero = v.heroId;
       row.append(el('strong', 'guideVariantName', v.name), document.createTextNode(`: ${v.effect}`));
       ul.append(row);
     }

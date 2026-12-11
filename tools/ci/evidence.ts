@@ -3,7 +3,7 @@
  * JSONL rows at `<git common dir>/tte-gate/evidence.jsonl` (outside the tree, so never committed).
  * `pushable`, `explain` and `explainPush` are pure.
  */
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Coverage, Verdict } from './result';
 
@@ -133,7 +133,7 @@ export function explainPush(rc: ReleaseCandidate, ev: Evidence, originMainIsAnce
 }
 
 /**
- * Ledger pruning (pure; no caller yet). Drops rows older than `keepDays` before `nowIso`, but always keeps the newest row
+ * Ledger pruning (pure; pruneEvidenceFile applies it to the file). Drops rows older than `keepDays` before `nowIso`, but always keeps the newest row
  * (latest `at`, later row on ties) of each check type. Rows with an unreadable date are kept. Input order is preserved.
  */
 export function pruneEvidence(rows: readonly EvidenceRow[], nowIso: string, keepDays = 30): EvidenceRow[] {
@@ -149,4 +149,28 @@ export function pruneEvidence(rows: readonly EvidenceRow[], nowIso: string, keep
     const t = Date.parse(r.at);
     return Number.isNaN(t) || Number.isNaN(cutoff) || t >= cutoff || newest.get(r.check) === i;
   });
+}
+
+/**
+ * Applies pruneEvidence to the ledger file. Unreadable (torn) lines are kept as they are, in place. Writes a temp file then
+ * renames it; does nothing when no row is dropped. Returns the number of rows dropped.
+ */
+export function pruneEvidenceFile(path: string, nowIso: string, keepDays = 30): number {
+  if (!existsSync(path)) return 0;
+  const lines = readFileSync(path, 'utf8').split('\n').filter((l) => l.trim() !== '');
+  const parsed = lines.map((line): EvidenceRow | string => {
+    try {
+      const v: unknown = JSON.parse(line);
+      return isRow(v) ? v : line;
+    } catch { return line; }
+  });
+  const rows = parsed.filter((p): p is EvidenceRow => typeof p !== 'string');
+  const kept = new Set<EvidenceRow>(pruneEvidence(rows, nowIso, keepDays));
+  const dropped = rows.length - kept.size;
+  if (dropped === 0) return 0;
+  const out = parsed.filter((p) => typeof p === 'string' || kept.has(p)).map((p) => (typeof p === 'string' ? p : JSON.stringify(p)));
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${out.join('\n')}\n`);
+  renameSync(tmp, path);
+  return dropped;
 }

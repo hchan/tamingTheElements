@@ -48,7 +48,7 @@ describe('help guide data', () => {
 
   it('has a Changing sky lesson saying weather changes during a fight', () => {
     const t = LESSONS.find((l) => l.title === 'Changing sky');
-    expect(t?.text).toMatch(/changes during a fight/);
+    expect(t?.text).toMatch(/Sky shifts mid-fight/);
     expect(t?.text).toMatch(/SKY badge/);
   });
 

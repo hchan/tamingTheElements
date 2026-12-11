@@ -6,7 +6,7 @@ added: 2026-12-10
 
 # Stun retune lever 3 (per-hit stun x 0.7) NO-GO, parked
 
-Twin of ideas/brainstorm/stun-retune-snag-streak-levers.md. Lever 3 built behind `SHORT_HIT_STUN_ENABLED = false` / `SHORT_HIT_STUN_PM = 700`
+Twin of ideas/done/stun-retune-snag-streak-levers.md. Lever 3 built behind `SHORT_HIT_STUN_ENABLED = false` / `SHORT_HIT_STUN_PM = 700`
 (data/arcade-traps.ts) with `hitStunTicks()` in stun.ts (floored at MIN_HIT_STUN_TICKS); off is byte-identical (no SIM_VERSION bump, no re-record).
 
 Measurement (`tools/sim/control-streaks.mts 24 120 1 --level=N`, 24 seeds, SIM_VERSION 153, flag forced on locally):

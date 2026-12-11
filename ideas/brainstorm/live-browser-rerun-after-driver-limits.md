@@ -21,3 +21,4 @@ Attempt 2026-11-29 (builder): blocked. `TTE_RELAY_URL` is unset in the builder e
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: the live browser rerun itself, blocked on TTE_RELAY_URL in the environment.
+- OPEN slice, 12-run bar (Merged 2026-12-10: live-browser-run-on-pc): the fps verdict has shipped (`fpsVerdict` in tools/live-browser-match-lib.ts, see [live-browser-fps-verdict](../done/live-browser-fps-verdict.md)). The transport bar for the browser path is 12 runs on the GPU PC (hardware GL preferred) or a quiet Mac, headless, one at a time, with `TTE_RELAY_URL` from the env only. Record pass count, fps and receive gaps in live-browser-match-stalls.

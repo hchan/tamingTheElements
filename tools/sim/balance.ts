@@ -36,7 +36,15 @@ export const ARCADE_2V2_PARAMS = { ...ARCADE_PARAMS, seeds: 8, maxTicks: ARCADE_
  */
 export const ARCADE_FULL_PARAMS = { ...ARCADE_PARAMS, roster: 'full' } as const;
 
-export type BalanceParams = typeof FULL_PARAMS | typeof ARCADE_PARAMS | typeof ARCADE_2V2_PARAMS | typeof ARCADE_FULL_PARAMS;
+/**
+ * The report-only Hard-AI full-roster Arcade 1v1 tournament (`--ai-level hard`): `ARCADE_FULL_PARAMS` with the Arcade AI at
+ * Hard (`aiLevel` 5), so Hard-only behaviour (the super-jump leap) can be measured. Its own object: the pinned params above
+ * stay as they are.
+ */
+export const ARCADE_HARD_PARAMS = { ...ARCADE_FULL_PARAMS, aiLevel: 5 } as const;
+
+export type BalanceParams =
+  | typeof FULL_PARAMS | typeof ARCADE_PARAMS | (Omit<typeof ARCADE_2V2_PARAMS, 'seeds'> & { readonly seeds: number }) | typeof ARCADE_FULL_PARAMS | typeof ARCADE_HARD_PARAMS;
 
 /** A race may move by at most this much (absolute, 0.05 = 5 percentage points) before the compare fails. */
 export const DEFAULT_TOLERANCE = 0.05;
@@ -47,6 +55,8 @@ export const ARCADE_BASELINE_PATH = 'tests/fixtures/balance/arcade-baseline.json
 export const ARCADE_2V2_BASELINE_PATH = 'tests/fixtures/balance/arcade-2v2-baseline.json';
 
 export const ARCADE_FULL_BASELINE_PATH = 'tests/fixtures/balance/arcade-full-baseline.json';
+
+export const ARCADE_HARD_BASELINE_PATH = 'tests/fixtures/balance/arcade-hard-baseline.json';
 
 export interface BalanceReport {
   readonly params: BalanceParams;
@@ -116,13 +126,20 @@ export function parseTolerance(raw: string | undefined): number {
   return Number(raw);
 }
 
+/** `--seeds-2v2` value: a positive integer; undefined keeps the fixed ARCADE_2V2_PARAMS seeds. */
+export function parseSeeds2v2(raw: string | undefined): number {
+  if (raw === undefined) return ARCADE_2V2_PARAMS.seeds;
+  if (!/^[1-9]\d*$/.test(raw)) throw new Error(`--seeds-2v2 must be a positive integer, got "${raw}"`);
+  return Number(raw);
+}
+
 export function main(argv: readonly string[]): number {
   try {
     const { values } = parseArgs({
       args: [...argv],
       options: {
         record: { type: 'boolean' }, out: { type: 'string' }, baseline: { type: 'string' }, tolerance: { type: 'string' },
-        ruleset: { type: 'string' }, 'team-size': { type: 'string' }, roster: { type: 'string' },
+        ruleset: { type: 'string' }, 'ai-level': { type: 'string' }, 'team-size': { type: 'string' }, 'seeds-2v2': { type: 'string' }, roster: { type: 'string' },
       },
     });
     if (values.ruleset !== undefined && values.ruleset !== 'classic' && values.ruleset !== 'arcade') {
@@ -137,10 +154,17 @@ export function main(argv: readonly string[]): number {
     }
     const full = values.roster === 'full';
     if (full && (!arcade || teamSize !== '1')) throw new Error('--roster full needs --ruleset arcade and team size 1');
+    if (values['ai-level'] !== undefined && values['ai-level'] !== 'normal' && values['ai-level'] !== 'hard') {
+      throw new Error(`--ai-level must be normal|hard, got "${values['ai-level']}"`);
+    }
+    const hard = values['ai-level'] === 'hard';
+    if (hard && !full) throw new Error('--ai-level hard needs --ruleset arcade --roster full');
     const tag = arcade && teamSize === '2';
-    const params = full ? ARCADE_FULL_PARAMS : tag ? ARCADE_2V2_PARAMS : arcade ? ARCADE_PARAMS : FULL_PARAMS;
+    const seeds2v2 = parseSeeds2v2(values['seeds-2v2']);
+    if (values['seeds-2v2'] !== undefined && !tag) throw new Error('--seeds-2v2 needs --ruleset arcade --team-size 2');
+    const params = hard ? ARCADE_HARD_PARAMS : full ? ARCADE_FULL_PARAMS : tag ? { ...ARCADE_2V2_PARAMS, seeds: seeds2v2 } : arcade ? ARCADE_PARAMS : FULL_PARAMS;
     const baselinePath =
-      values.baseline ?? (full ? ARCADE_FULL_BASELINE_PATH : tag ? ARCADE_2V2_BASELINE_PATH : arcade ? ARCADE_BASELINE_PATH : BASELINE_PATH);
+      values.baseline ?? (hard ? ARCADE_HARD_BASELINE_PATH : full ? ARCADE_FULL_BASELINE_PATH : tag ? ARCADE_2V2_BASELINE_PATH : arcade ? ARCADE_BASELINE_PATH : BASELINE_PATH);
     const tolerance = parseTolerance(values.tolerance);
     const current = toReport(runTournament(params, full ? FULL_RACES : arcade ? RELEASED_RACES : RACES, true), params);
     if (values.record === true) {
@@ -165,13 +189,13 @@ export function main(argv: readonly string[]): number {
       writeFileSync(values.out, `${JSON.stringify({ tolerance, failed, baseline: base, current, deltas: rows }, null, 2)}\n`);
     }
     if (failed) {
-      const record = `pnpm balance:record${full ? ' --ruleset arcade --roster full' : tag ? ' --ruleset arcade --team-size 2' : arcade ? ' --ruleset arcade' : ''}`;
+      const record = `pnpm balance:record${hard ? ' --ruleset arcade --roster full --ai-level hard' : full ? ' --ruleset arcade --roster full' : tag ? ' --ruleset arcade --team-size 2' : arcade ? ' --ruleset arcade' : ''}`;
       console.error(`Balance moved beyond tolerance. If intended, run \`${record}\` and say why in the commit.`);
     }
     return failed ? 1 : 0;
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
-    console.error('usage: pnpm balance:compare [--ruleset classic|arcade] [--team-size 1|2] [--roster default|full] [--out report.json] [--tolerance 0.05] | pnpm balance:record [--ruleset classic|arcade] [--team-size 1|2]');
+    console.error('usage: pnpm balance:compare [--ruleset classic|arcade] [--team-size 1|2] [--seeds-2v2 N] [--roster default|full] [--ai-level normal|hard] [--out report.json] [--tolerance 0.05] | pnpm balance:record [--ruleset classic|arcade] [--team-size 1|2]');
     return 2;
   }
 }

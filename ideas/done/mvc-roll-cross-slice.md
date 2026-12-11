@@ -13,4 +13,4 @@ Result: NO-GO, shipped OFF (`ROLL_ENABLED` false in `src/core/data/arcade.ts`). 
 ## Remaining
 - Super jump (the other half of mvc-dash-roll-cancel).
 - Turn the roll on: re-record the 2v2 baseline on main first, then retune only roll cooldown/recovery (rounds 2 and 3 were not run), then set `ROLL_ENABLED` true and re-record goldens.
-- AI use of the roll, a roll cue (no new events were added) and training frame data.
+- A roll cue (no new events were added). AI use of the roll: ideas/done/roll-ai-dark.md (dark). Training frame data: ideas/done/roll-training-frame-data-row.md.

@@ -1,7 +1,7 @@
 // A tiny TCP front for the e2e preview port: it holds incoming connections while the
 // upstream (vite preview) is down or restarting, so a test inside a restart window waits
 // instead of failing with ERR_CONNECTION_REFUSED. Pure Node, no Playwright.
-// Wired into e2e-server.ts opt-in through TTE_E2E_HOLD_FRONT=1 (not default); see ideas/done/e2e-connection-holding-front.md.
+// Wired into e2e-server.ts by default (opt out with TTE_E2E_HOLD_FRONT=0; holdFrontOn); see ideas/done/e2e-connection-holding-front.md.
 import net from 'node:net';
 
 export interface HoldFrontOptions {

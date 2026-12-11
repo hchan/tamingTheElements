@@ -45,7 +45,8 @@
   font-style: italic;
   color: #ffe14d;
 }
-#tourSplash .vsStageName {
+#tourSplash .vsStageName,
+#tourSplash .vsStageSub {
   margin: 0 0 8px;
   text-align: center;
   font-size: 1.1em;
@@ -64,3 +65,54 @@
   }
 }
 
+/* Boss card (heading, stage name, subtitle, two fighters with benches, skip hint) must fit a 1280x720 frame: a taller card is centred and
+   clips its heading above the viewport (idea boss-splash-final-stage-heading-missing). Teammates sit in a wrapped row, faces shrink with height. */
+#tourSplash .vsBench {
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#tourSplash .vsBench li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.7em;
+}
+#tourSplash .vsBenchLabel,
+#tourSplash .vsFighter .vsName {
+  margin-block: 0;
+}
+/* Element backdrop (applyBackdrop 'vs' sets --splash-bg and data-splash): art under a dark scrim so names stay readable; Void = no rule. */
+#tourSplash[data-splash='vs'] {
+  position: relative;
+  isolation: isolate;
+}
+/* The art and scrim live on a viewport-sized layer behind the card, so no page margin or unscrimmed art shows around or below it. */
+#tourSplash[data-splash='vs']::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgb(8 8 14 / 0.5), rgb(8 8 14 / 0.68)),
+    var(--splash-bg) center / cover no-repeat;
+  pointer-events: none;
+}
+@media (max-height: 800px) {
+  #tourSplash .vsFighter .heroFace {
+    width: clamp(72px, 15vh, 120px);
+    height: clamp(72px, 15vh, 120px);
+  }
+  #tourSplash .vsName {
+    font-size: 1.15em;
+  }
+  #tourSplash .heading,
+  #tourSplash .vsStageName,
+  #tourSplash .vsStageSub {
+    margin-block: 0 4px;
+  }
+}

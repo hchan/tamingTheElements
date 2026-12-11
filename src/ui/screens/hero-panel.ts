@@ -1,4 +1,5 @@
 import { CHARACTERS, RACE_SUPERS, getCharacter, type CharacterId } from '@core/menu-index';
+import { applyBackdrop } from '../../game/platform/splash-art';
 import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { el } from '../dom';
 import { ELEMENT_MARKS } from '../element-marks';
@@ -137,6 +138,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
     const p = heroProfile(id, lifeOf?.(id));
     node.textContent = '';
     node.dataset['element'] = p.element;
+    void applyBackdrop(node, 'hero', p.element); // decoration only: a failed index fetch leaves the plain panel
     const face = el('span', 'heroPortrait heroFace');
     face.style.backgroundImage = faceUrl(id);
     face.setAttribute('aria-hidden', 'true');

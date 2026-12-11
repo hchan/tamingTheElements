@@ -8,7 +8,7 @@ added: 2026-12-08
 
 Goal: a generated table of per-hero basic-attack timing (command, first spawn/hit, ready) measured by a headless seeded duel, read by training-frame-data.ts. No src/core change.
 
-Twin of [training-frame-data-accuracy](../brainstorm/training-frame-data-accuracy.md). sim: no (read-only; no src/core change, no golden or SIM_VERSION movement).
+Twin of [training-frame-data-accuracy](training-frame-data-accuracy.md). sim: no (read-only; no src/core change, no golden or SIM_VERSION movement).
 
 Done: `tools/gen/gen-frame-trace.ts` runs a seeded headless Arcade duel per hero (foe at 90/260/420 px, nearest where the basic lands) and writes `src/game/app/training-frame-trace.generated.ts` (command to first spawn, first hit, slot ready). `frameDataFor` uses the measured startup and ready tick when a row has them. `tests/repo/frame-trace-table.test.ts` fails when the table is stale (mutation proven).
 

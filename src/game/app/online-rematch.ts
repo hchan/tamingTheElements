@@ -3,7 +3,7 @@
  * `RematchWire`, which binds it to relay frames 0x28/0x29 (docs/ONLINE-PROTOCOL.md 4c). No DOM, no clock of its own (the caller
  * passes `nowMs`). Words: "Play again" only.
  */
-import { REMATCH_NO_REMATCH, decodeRematchNotice, encodeRematchOffer, rematchSupported } from '../net/ws/rematch-protocol';
+import { REMATCH_NO_REMATCH, REMATCH_OFFER_MIN_GAP_MS, decodeRematchNotice, encodeRematchOffer, rematchSupported } from '../net/ws/rematch-protocol';
 
 export type RematchPhase =
   /** Results shown, nothing pressed. */
@@ -132,14 +132,35 @@ export interface RematchWireSocket { send(frame: Uint8Array): boolean }
 export class RematchWire implements RematchTransport {
   readonly flow: RematchFlow;
   private readonly supported: boolean;
-  constructor(private readonly sock: RematchWireSocket, caps: number, onChange: (s: RematchState) => void, private readonly now: () => number) {
+  private lastSendMs = Number.NEGATIVE_INFINITY;
+  /**
+   * `after` (optional) schedules a deferred send. The relay rejects an offer/withdraw less than REMATCH_OFFER_MIN_GAP_MS after the
+   * previous one (ERROR 9, offer stays standing), so a withdraw inside that gap is delayed, never dropped: the relay ends in the
+   * same state as the UI. Without `after` it is sent at once.
+   */
+  constructor(private readonly sock: RematchWireSocket, caps: number, onChange: (s: RematchState) => void, private readonly now: () => number,
+    private readonly after?: (ms: number, fn: () => void) => unknown) {
     this.supported = rematchSupported(caps);
     this.flow = new RematchFlow(this, onChange);
   }
   /** False when the relay has no rematch: hide the button. */
   get available(): boolean { return this.supported; }
-  sendOffer(): boolean { return this.supported && this.sock.send(encodeRematchOffer(true)); }
-  sendWithdraw(): void { if (this.supported) this.sock.send(encodeRematchOffer(false)); }
+  sendOffer(): boolean {
+    if (!this.supported) return false;
+    this.lastSendMs = this.now();
+    return this.sock.send(encodeRematchOffer(true));
+  }
+  sendWithdraw(): void {
+    if (!this.supported) return;
+    const wait = this.lastSendMs + REMATCH_OFFER_MIN_GAP_MS - this.now();
+    if (wait > 0 && this.after !== undefined) {
+      this.lastSendMs += REMATCH_OFFER_MIN_GAP_MS;
+      this.after(wait, () => { this.sock.send(encodeRematchOffer(false)); });
+      return;
+    }
+    this.lastSendMs = this.now();
+    this.sock.send(encodeRematchOffer(false));
+  }
   again(): void { this.flow.feed({ kind: 'again' }, this.now()); }
   leave(): void { this.flow.feed({ kind: 'leave' }, this.now()); }
   tick(): void { this.flow.feed({ kind: 'tick' }, this.now()); }

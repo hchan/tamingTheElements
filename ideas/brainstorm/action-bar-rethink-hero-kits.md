@@ -38,3 +38,9 @@ Design table with durations and sim hooks: [docs/design/signature-traps.md](../.
 
 ## Progress (kit-named bar, presentation slice)
 - 2026-11-14: Arcade bar boxes now carry kit words (view only, no sim change): each hero's two ability boxes show the ability's own short name with whole seconds left while cooling (`Ice Shock`, `Shards 3s`), the Trap box shows the trap its element really plants (Bomb, Puddle, Spike, Gust, with 0/2 count and cooldown seconds) in that element's edge colour, and tooltips use the full names and per-trap lines. `src/game/hud/kit-names.ts` (+ test); headless screenshots via `tests/e2e/action-bar-kits-shot.spec.ts` (`SHOT_DIR`). Still open: the 12 unique slot-3 traps and minions (sim), common-slot model, hotkey rebind, Guide/Help text.
+
+## Progress (signature trap labels)
+- 2026-12-10: `signatureTrapName(hero, flags)` in `src/game/hud/kit-names.ts` names the four dark slot-3 traps when their flag is on (all off today). See [kit-names-signature-trap-labels](../done/kit-names-signature-trap-labels.md). 2026-12-10: the Trap box label and tooltip now use it (`buildSlots` / `slotTip`, injected flags in tests; Bloat Slime and Rime Urchin owners added), but `arcadeBarOf` cannot set `ArcadeBar.hero` until the view exposes a hero id. See [signature-trap-label-wire](../done/signature-trap-label-wire.md).
+
+## Progress (hero id for trap labels)
+- 2026-12-10: `RenderArcade.heroId` feeds `ArcadeBar.hero`, so flagged signature traps (Rime Urchin, Bloat Slime, ...) label the slot-3 Trap box; see [action-bar-hero-kit-labels](../done/action-bar-hero-kit-labels.md).

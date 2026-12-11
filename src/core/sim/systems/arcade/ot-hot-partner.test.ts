@@ -9,15 +9,16 @@ import { createMatch, type MatchSetup } from '../../match';
 import { EntityFlag } from '../../state';
 import { step } from '../../step';
 import { teamMembers } from '../swap';
-import { hasStatus, StatusId } from '../status';
+import { hasStatus, StatusField, StatusId, statusBase, statusSlot } from '../status';
 import type { SimWorld } from '../../world';
-import { mendTarget, otRiders, riderTable } from './over-time';
+import { mendTarget, otRiders, overTimeSystem, PARTNER_MEND_PM, riderTable } from './over-time';
 import { skipIntro } from './round-testkit';
 
 const spec = OT_SPECS[OtKind.mending];
 if (spec === undefined) throw new Error('mending spec');
 const steal = ALL_ABILITIES.findIndex((d) => d.id === 'steal-health');
 const table = riderTable(false, false, true);
+const PERIOD = spec.periodTicks;
 
 function duo(): { w: SimWorld; a: number; p: number; foe: number } {
   const setup: MatchSetup = {
@@ -80,4 +81,49 @@ describe('mending rider heals the tag partner (dark)', () => {
     expect(hasStatus(w.state, a, StatusId.mending)).toBe(true);
     expect(hasStatus(w.state, p, StatusId.mending)).toBe(false);
   });
+
+  it('PARTNER_MEND_PM is below 1000', () => {
+    expect(PARTNER_MEND_PM).toBeLessThan(1000);
+  });
+
+  it('partner-target pulse heals the scaled amount', () => {
+    const { w, a, p, foe } = duo();
+    w.state.hp[a] = (w.state.maxHp[a] ?? 0) - 2;
+    w.state.hp[p] = (w.state.maxHp[p] ?? 0) - 10;
+    rider(w, a, foe, true);
+    const before = w.state.hp[p] ?? 0;
+    pulseAtFirstPeriod(w);
+    expect((w.state.hp[p] ?? 0) - before).toBe(Math.trunc((spec.amount * PARTNER_MEND_PM) / 1000));
+  });
+
+  it('self-target pulse heals the full amount', () => {
+    const { w, a, foe } = duo();
+    w.state.hp[a] = (w.state.maxHp[a] ?? 0) - 10;
+    rider(w, a, foe, false);
+    const before = w.state.hp[a] ?? 0;
+    pulseAtFirstPeriod(w);
+    expect((w.state.hp[a] ?? 0) - before).toBe(spec.amount);
+  });
+
+  it('flag off: partner is not mended and the attacker pulse is unscaled', () => {
+    const { w, a, p, foe } = duo();
+    w.state.hp[a] = (w.state.maxHp[a] ?? 0) - 10;
+    w.state.hp[p] = (w.state.maxHp[p] ?? 0) - 10;
+    rider(w, a, foe, false);
+    const pBefore = w.state.hp[p] ?? 0;
+    const aBefore = w.state.hp[a] ?? 0;
+    pulseAtFirstPeriod(w, 1000);
+    expect(w.state.hp[p]).toBe(pBefore);
+    expect((w.state.hp[a] ?? 0) - aBefore).toBe(spec.amount);
+  });
 });
+
+/** Back-dates every held mending so its age is one period now, then runs the over-time system once (no other system runs). */
+function pulseAtFirstPeriod(w: SimWorld, partnerPm: number = PARTNER_MEND_PM): void {
+  const s = w.state;
+  for (let id = 0; id < s.hp.length; id++) {
+    const slot = statusSlot(s, id, StatusId.mending);
+    if (slot >= 0) s.status[statusBase(id, slot) + StatusField.start] = now(s) - PERIOD;
+  }
+  overTimeSystem(w, undefined, new EventSink(now(s)), false, partnerPm);
+}

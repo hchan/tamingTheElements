@@ -192,15 +192,47 @@ export const FIRE_BLAST_ALPHA_FLOOR_PM = 350;
 
 /** Fire Blast damage in pm of its spawn damage after `age` projectile steps (1000 up to FIRE_BLAST_FULL_TICKS). */
 export function fireBlastFadePm(age: number): number {
-  if (age <= FIRE_BLAST_FULL_TICKS) return 1000;
-  return Math.max(FIRE_BLAST_FLOOR_PM, 1000 - FIRE_BLAST_DECAY_PM * (age - FIRE_BLAST_FULL_TICKS));
+  return falloffPm(FIRE_BLAST_FALLOFF_SPEC, age);
 }
+
+/** A distance falloff: full damage for `fullTicks` steps, then `decayPm` less per step down to `floorPm`. */
+export interface FalloffSpec {
+  readonly fullTicks: number;
+  readonly decayPm: number;
+  readonly floorPm: number;
+}
+
+const FIRE_BLAST_FALLOFF_SPEC: FalloffSpec = { fullTicks: FIRE_BLAST_FULL_TICKS, decayPm: FIRE_BLAST_DECAY_PM, floorPm: FIRE_BLAST_FLOOR_PM };
+
+/** Damage in pm of spawn damage after `age` projectile steps under `spec` (1000 up to fullTicks). Integer math only. */
+export function falloffPm(spec: FalloffSpec, age: number): number {
+  if (age <= spec.fullTicks) return 1000;
+  return Math.max(spec.floorPm, 1000 - spec.decayPm * (age - spec.fullTicks));
+}
+
+/**
+ * Dark flag (no SIM_VERSION bump while false): per-ability-slug falloff table applied in Arcade by projectile.ts. Fire Blast
+ * keeps its own growth and fade (fireBlastFadePm); Sonar and Fireball are untouched. One example entry.
+ */
+export const PROJECTILE_FALLOFF_ENABLED = false;
+export const PROJECTILE_FALLOFF: Readonly<Record<string, FalloffSpec>> = {
+  icicles: { fullTicks: 30, decayPm: 10, floorPm: 500 },
+};
 
 /** View only: sprite alpha in pm for a Fire Blast holding `hp` of its `base` damage (clash cuts fade it too). */
 export function fireBlastAlphaPm(hp: number, base: number): number {
   const ratio = base > 0 ? Math.min(1000, Math.floor((hp * 1000) / base)) : 1000;
   const t = Math.max(0, ratio - FIRE_BLAST_FLOOR_PM);
   return FIRE_BLAST_ALPHA_FLOOR_PM + Math.floor(((1000 - FIRE_BLAST_ALPHA_FLOOR_PM) * t) / (1000 - FIRE_BLAST_FLOOR_PM));
+}
+
+/** View only: sprite alpha in pm for a table-falloff projectile holding `hp` of its `base` damage; the share runs spec.floorPm..1000 onto the alpha floor..1000. */
+export function falloffAlphaPm(hp: number, base: number, spec: FalloffSpec): number {
+  const ratio = base > 0 ? Math.min(1000, Math.floor((hp * 1000) / base)) : 1000;
+  const span = 1000 - spec.floorPm;
+  if (span <= 0) return 1000;
+  const t = Math.max(0, ratio - spec.floorPm);
+  return FIRE_BLAST_ALPHA_FLOOR_PM + Math.floor(((1000 - FIRE_BLAST_ALPHA_FLOOR_PM) * t) / span);
 }
 
 /**
@@ -218,6 +250,18 @@ export const TERRAIN_AIR_PM = 2000;
 export const TERRAIN_CAP_PM = 2500;
 export const TERRAIN_TELEGRAPH_TICKS = 30;
 /**
+ * Slice B of archon-terrain-rules, built DARK: while TERRAIN_SLOW_ENABLED is false nothing changes. When on, a hero of
+ * another element whose centre is on a water or air patch moves at TERRAIN_SLOW_PM speed (estimate, not measured).
+ */
+export const TERRAIN_SLOW_ENABLED = false;
+export const TERRAIN_SLOW_PM = 700;
+/**
+ * Slice C (fire half) of archon-terrain-rules, built DARK: while TERRAIN_FIRE_BURN_ENABLED is false nothing changes. When
+ * on, a hero of another element whose centre is on a fire patch in the fight gets the existing burning over-time status
+ * (applyOt, burn rules unchanged; re-applied only once it is gone, so it never stacks from the patch).
+ */
+export const TERRAIN_FIRE_BURN_ENABLED = false;
+/**
  * Patch layout: 3 to 5 patches (TERRAIN_COUNT_MIN + int(TERRAIN_COUNT_SPAN)), sides TERRAIN_SIDE_MIN + k * TERRAIN_SIDE_STEP
  * for k below TERRAIN_SIDE_STEPS, every patch at least one hero (TERRAIN_GAP) from the walls, from each other and from
  * every hero, spawn and projectile; TERRAIN_TRIES draws per patch (pair). The centre patch goes first, and a layout
@@ -231,3 +275,17 @@ export const TERRAIN_SIDE_STEPS = 5;
 export const TERRAIN_GAP = 80;
 export const TERRAIN_TRIES = 64;
 export const TERRAIN_DRAWS = 8;
+/**
+ * Siren stand-still (slice B of archon-special-piece-behaviours), built DARK: while STILL_CAST_ENABLED is false nothing
+ * changes. When on, the caster of an ability with `stillCastTicks` (data field; Fire Blast first) cannot walk or start
+ * a Dash for that many game ticks from the cast. STILL_CAST_TICKS is an estimate (not measured), 25 ticks = 0.5 s.
+ */
+export const STILL_CAST_ENABLED = false;
+export { STILL_CAST_TICKS } from '../data/abilities-a';
+
+/**
+ * Cast-phase trace (training-frame-data-sim-cast-phase-slice), built DARK: while CAST_PHASE_TRACE_ENABLED is false
+ * `castPhase` (sim/systems/arcade/cast-phase.ts) reports no phase and nothing else reads it. When on, it names the phase
+ * (startup, active, recovery) a slot's last cast is in, from the cooldown booking, so Training can show true startup.
+ */
+export const CAST_PHASE_TRACE_ENABLED = false;

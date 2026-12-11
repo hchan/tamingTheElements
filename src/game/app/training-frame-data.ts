@@ -1,5 +1,5 @@
 import {
-  ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, type RenderView,
+  ALL_ABILITIES, ASSIST_COOLDOWN_TICKS, ASSIST_ENABLED, ASSIST_TABLE, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
 } from '@core/index';
 import { FRAME_TRACE } from './training-frame-trace.generated';
 import type { FrameData } from './training-panel-model';
@@ -67,6 +67,44 @@ export function superJumpFrameData(rules: SuperJumpRules = REAL_SUPER_JUMP): Fra
   return { startup: 0, active: rules.dashTicks, recovery: rules.recoveryTicks, startupKnown: true };
 }
 
+/** The core constants the roll row reads; a parameter so a test can flip them (the defaults are the real data). */
+export interface RollRules {
+  readonly enabled: boolean;
+  readonly dashTicks: number;
+  readonly recoveryTicks: number;
+}
+const REAL_ROLL: RollRules = { enabled: ROLL_ENABLED, dashTicks: DASH_TICKS, recoveryTicks: ROLL_RECOVERY_TICKS };
+
+/**
+ * Roll (dash toward a foe within ROLL_TRIGGER_PX, FUN-DESIGN 2.7): no startup, no invulnerability, no attack cancel, so the
+ * whole DASH_TICKS crossing is the active part and the recovery is ROLL_RECOVERY_TICKS. Undefined while ROLL_ENABLED is
+ * false (a dash is then never a roll), so the row is hidden.
+ */
+export function rollFrameData(rules: RollRules = REAL_ROLL): FrameData | undefined {
+  if (!rules.enabled) return undefined;
+  return { startup: 0, active: rules.dashTicks, recovery: rules.recoveryTicks, startupKnown: true };
+}
+
+/** The assist data the assist row reads; a parameter so a test can flip it (the defaults are the real data). */
+export interface AssistRules {
+  readonly enabled: boolean;
+  readonly cooldownTicks: number;
+  readonly table: readonly { readonly hero: string; readonly stayTicks: number }[];
+}
+const REAL_ASSIST: AssistRules = { enabled: ASSIST_ENABLED, cooldownTicks: ASSIST_COOLDOWN_TICKS, table: ASSIST_TABLE };
+
+/**
+ * Assist call (FUN-DESIGN 2.31): the hero's move time inside its stay is not tabled, so startup is unknown (`startupKnown`
+ * false), active is the hero's `stayTicks` and recovery is the team cooldown. Undefined while ASSIST_ENABLED is false or
+ * for an unknown hero, so the row is hidden. Not wired into the panel yet.
+ */
+export function assistFrameData(hero: string, rules: AssistRules = REAL_ASSIST): FrameData | undefined {
+  if (!rules.enabled) return undefined;
+  const row = rules.table.find((r) => r.hero === hero);
+  if (!row) return undefined;
+  return { startup: 0, active: row.stayTicks, recovery: rules.cooldownTicks, startupKnown: false };
+}
+
 export function guardFrameData(): FrameData {
   return { startup: 0, active: PARRY_TICKS, recovery: PARRY_LOCK_TICKS, startupKnown: true };
 }
@@ -79,7 +117,7 @@ export function guardFrameData(): FrameData {
 export class LastCastTracker {
   private readonly seen = new Map<string, number>();
 
-  constructor(private readonly team = 0, private readonly jumpRules: SuperJumpRules = REAL_SUPER_JUMP) {}
+  constructor(private readonly team = 0, private readonly jumpRules: SuperJumpRules = REAL_SUPER_JUMP, private readonly rollRules: RollRules = REAL_ROLL) {}
 
   /** The frame data of a cast seen this call, else undefined (keep showing the previous one). */
   poll(view: RenderView): CastFrameData | undefined {
@@ -99,11 +137,28 @@ export class LastCastTracker {
     });
     const ar = view.arcade();
     const id = ar?.active(this.team) ?? -1;
+    const el = bar.elemental;
+    // Keyed by the character (its elemental differs), so a tag swap is a first sight, not a cast.
+    if (el && note(`elem:${String(id)}`, el.readyTick)) {
+      const active = Math.min(el.cooldownTicks, Math.max(0, el.activeUntil - (el.readyTick - el.cooldownTicks)));
+      out = { startup: 0, active, recovery: el.cooldownTicks - active, startupKnown: false, label: el.name, team: this.team };
+    }
+    const run = bar.run;
+    // Keyed by the character; a run's start lifts activeUntil from 0 (an early stop only clears it), so a tag swap is a first sight.
+    if (run && note(`run:${String(id)}`, run.activeUntil)) {
+      // The cooldown counts from the run's end (readyTick = end + cooldown), so the run itself is RUN_TICKS and recovery the cooldown.
+      out = { startup: 0, active: RUN_TICKS, recovery: run.cooldownTicks, startupKnown: false, label: run.away ? 'Run Away' : 'Run Towards', team: this.team };
+    }
+    if (bar.trap && note('trap', bar.trap.readyTick)) {
+      const startup = Math.min(TRAP_ARM_TICKS, bar.trap.cooldownTicks);
+      out = { startup, active: 0, recovery: bar.trap.cooldownTicks - startup, startupKnown: true, label: 'Trap', team: this.team };
+    }
     if (ar && id >= 0) {
       // Keyed by the character too, so a tag swap is a first sight, not a cast.
       if (note(`dash:${String(id)}`, ar.dashIn(id))) {
         const jump = this.jumpRules.enabled && ar.superJump(id) ? superJumpFrameData(this.jumpRules) : undefined;
-        out = jump ? { ...jump, label: 'Super jump', team: this.team } : { ...dashFrameData(), label: 'Dash', team: this.team };
+        const roll = this.rollRules.enabled && ar.roll(id) ? rollFrameData(this.rollRules) : undefined;
+        out = jump ? { ...jump, label: 'Super jump', team: this.team } : roll ? { ...roll, label: 'Roll', team: this.team } : { ...dashFrameData(), label: 'Dash', team: this.team };
       }
       if (note(`guard:${String(id)}`, ar.guarding(id) ? 1 : 0)) out = { ...guardFrameData(), label: 'Guard', team: this.team };
     }

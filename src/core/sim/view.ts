@@ -10,7 +10,7 @@ import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, Arcad
 import { arcadeE, hazardField, trapField } from './arcade-read';
 import { castDir } from './systems/arcade/aim';
 import { RANGED } from './systems/arcade/meter';
-import { isGuarding, isInvulnerable, isStunned, isSuperJump } from './systems/arcade/stun';
+import { isGuarding, isInvulnerable, isRoll, isStunned, isSuperJump } from './systems/arcade/stun';
 import { isRooted } from './systems/arcade/snag';
 import { isRunning, runsAway } from './systems/arcade/run-move';
 import { kindOf } from './systems/arcade/terrain';
@@ -20,12 +20,15 @@ import { slotAbility } from './systems/ability-info';
 import { controlledId } from './systems/movement';
 import { StatusId, listStatuses } from './systems/status';
 import { ABILITY_DEFS } from './systems/projectile';
-import { SWAP_COOLDOWN_TICKS, swapAllowed, tagTargets, teamMembers } from './systems/swap';
+import { SWAP_COOLDOWN_TICKS, partnerId, swapAllowed, tagTargets, teamMembers } from './systems/swap';
+import { benchHealAmount } from './systems/arcade/bench-heal';
+import { supportReadyAt } from './systems/arcade/support';
+import { Cmd } from './commands';
 
 /** Capture sits after the character's own two ability slots (see systems/capture.ts). */
 const CAPTURE_SLOT = 2;
 import type { SimWorld } from './world';
-import { cooldownTicksFor, FIRE_BLAST_ABILITY, fireBlastAlphaPm } from './arcade-numbers';
+import { cooldownTicksFor, falloffAlphaPm, FIRE_BLAST_ABILITY, fireBlastAlphaPm, PROJECTILE_FALLOFF, PROJECTILE_FALLOFF_ENABLED } from './arcade-numbers';
 import { ambientWeatherOf } from './systems/arcade/ambient-weather-step';
 import { isArcade, isFrozen, isSlowMoHold, now } from './clock';
 
@@ -83,6 +86,10 @@ export interface RenderArcade {
   stunned(id: number): boolean;
   /** `SwapBlock` bits for `team`'s swap right now (0 = a tag is allowed): the sim's own `swapAllowed`, so the HUD cannot disagree. `slot` (0..3) adds the partner check for that swap slot, as `swapSystem` does for a press. */
   swapBlock(team: number, slot?: number): number;
+  /** Game ticks until `team`'s shared support pool is ready (0: now); read-only, for the bench-heal refusal line. */
+  supportReadyIn(team: number): number;
+  /** The bench-heal chord as the HUD needs it for a refusal line: Down held last tick, a living bench partner exists, and that partner is already at its `restCap`. Read-only. */
+  benchHealState(team: number): { readonly down: boolean; readonly hasPartner: boolean; readonly full: boolean };
   invulnerable(id: number): boolean;
   /** The 8-way cast facing (dir8, 0 = east, then counter-clockwise on screen) of character `id`. */
   aim(id: number): number;
@@ -110,8 +117,12 @@ export interface RenderArcade {
   running(id: number): boolean;
   /** True while character `id`'s latest dash (and its recovery) is a super jump (`isSuperJump`); read-out only, so the view can cue it. */
   superJump(id: number): boolean;
+  /** True while character `id`'s latest dash (and its recovery) is a roll (`isRoll`); read-out only, so the Training panel can label it. */
+  roll(id: number): boolean;
   /** The team's active (controlled) character id, or -1 with none; read-out only. */
   active(team: number): number;
+  /** The character def id (`CharacterDef.id`, e.g. `pax`) of character `id`; read-out only, so the HUD can name a hero's own slot-3 trap. */
+  heroId(id: number): string;
   /** The weather up (a `Weather` kind, 0 none) and the game ticks it has left (0 with none), FUN-DESIGN 2.14. */
   weather: number;
   weatherLeft: number;
@@ -237,7 +248,7 @@ export interface RenderView {
   ambientWeather(): RenderAmbientWeather | undefined;
 }
 
-export function createRenderView(world: SimWorld): RenderView {
+export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTILE_FALLOFF_ENABLED): RenderView {
   const s = world.state;
   const scratch: RenderCharacter = { id: 0, team: 0, sprite: '', dir: 0, flags: 0, x: 0, y: 0, px: 0, py: 0, w: 0, h: 0, hp: 0, maxHp: 0, restCap: 0, element: 'void' };
   const aw: RenderAmbientWeather = { stage: 0, kind: 0, prev: 0, blend: 1000 };
@@ -257,7 +268,8 @@ export function createRenderView(world: SimWorld): RenderView {
       pScratch.w = s.w[i] ?? 0;
       pScratch.h = s.h[i] ?? 0;
       const fb = kind === EntityKind.projectile && isArcade(s) && def?.id === FIRE_BLAST_ABILITY;
-      pScratch.alphaPm = fb ? fireBlastAlphaPm(s.hp[i] ?? 0, def.damage ?? 0) : 1000;
+      const spec = falloffOn && !fb && kind === EntityKind.projectile && isArcade(s) ? PROJECTILE_FALLOFF[def?.id ?? ''] : undefined;
+      pScratch.alphaPm = fb ? fireBlastAlphaPm(s.hp[i] ?? 0, def.damage ?? 0) : spec !== undefined ? falloffAlphaPm(s.hp[i] ?? 0, def?.damage ?? 0, spec) : 1000;
       pScratch.growPx = fb ? Math.max(0, (s.h[i] ?? 0) - (def.h ?? 0) * CHARACTER_HEIGHT) : 0;
       visit(pScratch);
     }
@@ -266,7 +278,13 @@ export function createRenderView(world: SimWorld): RenderView {
     frozen: false, gameTick: 0, slowHold: false, comboHits: [0, 0], comboDamage: [0, 0], meter: [0, 0], round: 0, phase: 0, timer: 0, sudden: false, roundsWon: [0, 0],
     weather: 0, weatherLeft: 0, weatherCharge: [0, 0], stage: 0, swapLeft: 0, swapTo: 0, patchCount: 0, patches: new Array<number>(PATCH_MAX * 4).fill(0),
     traps: new Array<number>(TRAP_WORLD_MAX * TRAP_VIEW_STRIDE).fill(0), hazard: new Array<number>(HAZARD_VIEW_STRIDE).fill(0),
-    stunned: (id) => isStunned(s, id), swapBlock: (team, slot) => swapAllowed(world, team, slot), invulnerable: (id) => isInvulnerable(s, id), aim: (id) => castDir(s, id),
+    stunned: (id) => isStunned(s, id), swapBlock: (team, slot) => swapAllowed(world, team, slot),
+    supportReadyIn: (team) => Math.max(0, supportReadyAt(s, team) - now(s)),
+    benchHealState: (team) => {
+      const p = partnerId(world, team);
+      const held = s.arcade[ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.prevCmd] ?? 0;
+      return { down: (held & Cmd.down) !== 0, hasPartner: p >= 0, full: p >= 0 && benchHealAmount(world, p) <= 0 };
+    }, invulnerable: (id) => isInvulnerable(s, id), aim: (id) => castDir(s, id),
     guard: (id) => GUARD_MAX - (arcadeE(s, id, ArcadeE.guardDrain)), guarding: (id) => isGuarding(s, id),
     rooted: (id) => isRooted(s, id),
     stunLeft: (id) => Math.max(0, (arcadeE(s, id, ArcadeE.stunUntil)) - now(s)),
@@ -279,7 +297,9 @@ export function createRenderView(world: SimWorld): RenderView {
     runIn: (id) => Math.max(0, (arcadeE(s, id, ArcadeE.runReadyAt)) - now(s)),
     running: (id) => isRunning(s, id),
     superJump: (id) => isSuperJump(s, id),
+    roll: (id) => isRoll(s, id),
     active: (team) => controlledId(world, team),
+    heroId: (id) => CHARACTERS[s.defId[id] ?? 0]?.id ?? '',
     chargeIn: (id) => (RANGED[s.defId[id] ?? 0] ? -1 : Math.max(0, (arcadeE(s, id, ArcadeE.chargeReadyAt)) - now(s))),
   };
   const status: RenderStatus = { id: 0, startTick: 0, expireTick: 0 };

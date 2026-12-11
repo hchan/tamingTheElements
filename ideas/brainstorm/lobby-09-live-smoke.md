@@ -20,10 +20,20 @@ Offline part done: `tools/live-lobby-smoke.ts` (`pnpm online:live-match --lobby`
 
 Join slice done offline: `runLobbyJoinSmoke` in `tools/live-lobby-smoke.ts` (host opens, guest ROOM_JOIN, both get MATCH_START with slots 0/1 and one match id; 2 frames per run), tested against FakeLobbyRelay with `matchOnJoin` in `tests/repo/live-lobby-smoke.test.ts` (plus a failing case when no MATCH_START arrives). Nothing was run against the live relay.
 
-Owner-only live steps left: (1) wire a `--lobby-join` flag in `tools/live-match.ts` (same `linkOf`; kept out to leave the live runner untouched), (2) the 12-run live pass for `--lobby` and the join variant once lobby-08 turns the lobby flag ON, one live runner at a time, address from env.
+The `--lobby-join` flag is on main (tools/live-match.ts:124-158, done/lobby-join-flag-live-match.md). Owner-only live step left: the 12-run live pass for `--lobby` and the join variant once lobby-08 turns the lobby flag ON, one live runner at a time, address from env.
 
 ## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: the live run against the backend (blocked-by backend-session); only the offline part is done.
+
+## Run steps
+
+Merged 2026-12-10: lobby-live-match-join-flag-owner-run
+
+1. Set the relay address in the environment only (never print or commit it); one live runner at a time.
+2. `pnpm online:live-match --lobby` runs the 12-run lobby pass (`LOBBY_PASS_RUNS` in `tools/live-match-constants.ts`); expect exit 0.
+3. `pnpm online:live-match --lobby-join` runs one host/guest join (2 frames); it prints `lobby-join: OK`.
+4. Client-sent frames stay at or under 150/s total. Add `--trace` only for debugging (redacts tokens).
+5. Report both results back; then close this idea. The live run is shared with lobby-10b-live-screenshot-and-join-accept.

@@ -1,5 +1,5 @@
 import { ALL_ABILITIES } from '../../data/abilities-all';
-import { cooldownTicksFor, FIRE_BLAST_ABILITY, FIRE_BLAST_GROW_PX, FIRE_BLAST_GROW_TICKS, fireBlastFadePm } from '../arcade-numbers';
+import { cooldownTicksFor, FIRE_BLAST_ABILITY, FIRE_BLAST_GROW_PX, FIRE_BLAST_GROW_TICKS, falloffPm, fireBlastFadePm, PROJECTILE_FALLOFF, PROJECTILE_FALLOFF_ENABLED } from '../arcade-numbers';
 import { CHARACTER_HEIGHT, CHARACTER_WIDTH } from '../../data/chapters';
 import { CHARACTERS } from '../../data/characters';
 import type { AbilityDef } from '../../data/types';
@@ -25,7 +25,10 @@ import { releaseCount, slotAbility, SUPER_BULLET } from './ability-info';
 import { castDir } from './arcade/aim';
 import { gemHoming, gemOnSpawn, gemPower, shardGrace } from './arcade/gem-effects';
 import { gemPierce, gemPierced } from './arcade/gem-earth-air';
-import { kindOf, shotBlocked } from './arcade/terrain';
+import { kindOf, shotBlocked, shotDiverted } from './arcade/terrain';
+import { devilBlocks } from './arcade/trap-devil';
+import { douseFlutters, flutterPops } from './arcade/trap-flutter';
+import { shellBlocks } from './arcade/trap-shell';
 import { freeRoot } from './arcade/snag';
 import { initSteer, steerStep } from './arcade/steer';
 import { douseMoths, douseTraps } from './arcade/trap';
@@ -197,15 +200,30 @@ function fireBlastStep(world: SimWorld, id: number, tick: number): void {
   if (pmNow !== pmPrev) s.hp[id] = ((s.hp[id] ?? 0) * pmNow) / pmPrev;
 }
 
+/** Table falloff (PROJECTILE_FALLOFF): Arcade only and only while `enabled`; scales hp by the step's fade ratio. */
+export function tableFalloffStep(world: SimWorld, id: number, tick: number, enabled: boolean): void {
+  const s = world.state;
+  if (!enabled || !isArcade(s)) return;
+  const spec = PROJECTILE_FALLOFF[ABILITY_DEFS[s.defId[id] ?? 0]?.id ?? ''];
+  if (spec === undefined) return;
+  const age = tick - (s.spawnTick[id] ?? 0);
+  const pmNow = falloffPm(spec, age);
+  const pmPrev = falloffPm(spec, age - 1);
+  if (pmNow !== pmPrev) s.hp[id] = ((s.hp[id] ?? 0) * pmNow) / pmPrev;
+}
+
 /** One Delay step of Sonar Blast (decays) or Fireball (grows), and the Arcade Fire Blast falloff. Alpha is cosmetic. */
-function shrinkStep(world: SimWorld, id: number, tick: number): void {
+function shrinkStep(world: SimWorld, id: number, tick: number, falloffOn: boolean): void {
   const s = world.state;
   const slug = ABILITY_DEFS[s.defId[id] ?? 0]?.id;
   if (slug === FIRE_BLAST_ABILITY) {
     if (isArcade(s)) fireBlastStep(world, id, tick);
     return;
   }
-  if (slug !== SONAR && slug !== FIREBALL) return;
+  if (slug !== SONAR && slug !== FIREBALL) {
+    tableFalloffStep(world, id, tick, falloffOn);
+    return;
+  }
   const newH = (s.h[id] ?? 0) * 1.015;
   if (newH < GROW_H_LIMIT) s.h[id] = newH;
   else s.w[id] = (s.w[id] ?? 0) * 1.015;
@@ -214,13 +232,13 @@ function shrinkStep(world: SimWorld, id: number, tick: number): void {
   s.hp[id] = (s.hp[id] ?? 0) * (slug === SONAR ? 0.98 : 1.02);
 }
 
-export function projectileSystem(world: SimWorld, cmds: readonly [Command, Command], sink: EventSink): void {
+export function projectileSystem(world: SimWorld, cmds: readonly [Command, Command], sink: EventSink, falloffOn: boolean = PROJECTILE_FALLOFF_ENABLED): void {
   const s = world.state;
   const a = world.arena;
   const tick = now(s);
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (s.kind[id] !== EntityKind.projectile || ((s.flags[id] ?? 0) & EntityFlag.alive) === 0) continue;
-    shrinkStep(world, id, tick);
+    shrinkStep(world, id, tick, falloffOn);
     gemHoming(world, id);
     if (isArcade(s)) {
       const sd: AbilityDefB | undefined = ALL_ABILITIES[s.defId[id] ?? 0];
@@ -247,6 +265,25 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }
+    // Arcade only, dark (STONE_SHELL_ENABLED): an armed enemy Stone Shell ends the shot and takes its damage.
+    if (isArcade(s) && shellBlocks(s, sink, id)) {
+      despawn(world, id, s.owner[id] ?? 0);
+      continue;
+    }
+    // Arcade only, dark (DUST_DEVIL_ENABLED): an armed enemy Dust Devil ends the shot and takes its damage.
+    if (isArcade(s) && devilBlocks(s, sink, id)) {
+      despawn(world, id, s.owner[id] ?? 0);
+      continue;
+    }
+    // Arcade only, dark (EMBER_FLUTTER_ENABLED): a Water hero's shot douses an armed enemy Ember Flutter (no burst) before it can pop.
+    if (isArcade(s) && kindOf(s, s.owner[id] ?? 0) === 2) douseFlutters(s, sink, s.team[id] ?? 0, x, y, s.w[id] ?? 0, s.h[id] ?? 0);
+    // Arcade only, dark (EMBER_FLUTTER_ENABLED): an armed enemy Ember Flutter pops on the shot (half burst) and ends it.
+    if (isArcade(s) && flutterPops(world, sink, id)) {
+      despawn(world, id, s.owner[id] ?? 0);
+      continue;
+    }
+    // Arcade only, dark (TERRAIN_AIR_DIVERT_ENABLED): an air patch bends a non-air shot's velocity by a fixed step.
+    if (isArcade(s)) shotDiverted(s, sink, id);
     // Arcade only: fire douses enemy Puddle and Gust traps (arcade/trap.ts) and flies on.
     if (isArcade(s) && SNAG_FIRE_ABILITIES.includes(ABILITY_DEFS[s.defId[id] ?? 0]?.id ?? '')) {
       douseTraps(s, sink, s.team[id] ?? 0, x, y, s.w[id] ?? 0, s.h[id] ?? 0);

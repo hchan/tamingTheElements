@@ -78,6 +78,16 @@ describe('helpScreen (DOM)', () => {
     expect(root.querySelector('h1')?.textContent).toBe('Help');
     const items = [...root.querySelectorAll<HTMLElement>('li[data-route]')];
     expect(items.map((li) => li.dataset['route'])).toEqual(HELP_LINKS.map((l) => l.route));
+    // Literal list (was hard-coded in tests/e2e/responsive.spec.ts); a new or reordered chip fails here by name.
+    expect(items.map((li) => li.dataset['route'])).toEqual([
+      'keyBindings',
+      'guide',
+      'tutorial',
+      'training',
+      'wiki',
+      'storyMode',
+      'about',
+    ]);
     for (const l of HELP_LINKS) {
       const a = root.querySelector(`li[data-route="${l.route}"] a`);
       expect(a?.getAttribute('href')).toBe(`#${l.route}`);
@@ -181,6 +191,15 @@ describe('helpScreen (DOM)', () => {
     expect(rows).toContain('X / 9 Super');
     expect(rows).toContain('E / 7 Dash');
     expect(root.querySelector('.helpPicker')?.textContent).toMatch(/x button/);
+  });
+
+  it('announces a symbol alt key on the action bar as a word', () => {
+    setBindings({ ...DEFAULT_BINDINGS, charge: ['Semicolon', 'Digit5'] });
+    const root = document.createElement('div');
+    helpScreen().mount(root);
+    const row = [...root.querySelectorAll('.helpBar li')].find((li) => li.textContent.includes('Charge'));
+    expect(row?.textContent).toContain('(semicolon)');
+    expect(row?.querySelector('kbd')?.textContent).toBe(';');
   });
 
   it('every controls table has a caption, column headers with scope and row headers', () => {

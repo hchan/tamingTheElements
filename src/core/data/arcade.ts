@@ -192,6 +192,15 @@ export const CLASH_LOSER_DIV = 2;
 export const CLASH_FLOOR_DIV = 4;
 
 /**
+ * Lavax clash-immune shot (ideas/brainstorm/lavax-clash-immune-shot.md; DARK: nothing uses it while this is false).
+ * Flag on: a projectile owned by LAVAX_CLASH_OWNER never loses a clash against another race's projectile (it wins as if
+ * advantaged, with `clashHp`); two Lavax projectiles cannot meet (same team) and a Lavax mirror falls back to the
+ * elements. Softens the 0 of 51 shots Lavax wins against water.
+ */
+export const LAVAX_CLASH_IMMUNE_ENABLED = false;
+export const LAVAX_CLASH_OWNER = 'lavax';
+
+/**
  * Super (FUN-DESIGN 2.5, WP 8): costs SUPER_COST meter and `canAct`; freezes the game SUPER_FREEZE_TICKS (the
  * cinematic) with the caster invulnerable through it and SUPER_INVULN_AFTER_TICKS game ticks past it. The generic
  * "Elemental Burst" (every race until the archetype WPs) is the Fire Inferno Beam shape: a SUPER_BAND_PX band from the
@@ -448,12 +457,19 @@ export const CcResist = { immune: 0, busy: 1, full: 2 } as const;
  * Which CC kind a hit rider applies, per ability slug (flag withCrowdControl; systems/arcade/cc.ts builds the def-index
  * table). CB1: a Tornado hit dazes (replacing its 60-tick Arcade stun); CB2 adds the water ice hits (`chilled`: only on a foe already chilled by Ice Blast, TIDE or a Puddle); CB3 adds Pax's Ground Shock (knockdown, the only host).
  */
+/**
+ * Freeze rider switch (default OFF, like BLEED_ENABLED; ideas/done/freeze-rider-ability-dark.md): true adds a CC_RIDERS row so a landed,
+ * unguarded, non-super Kelp Lash hit freezes its victim (CcKind.frozen, CC_FREEZE_TICKS) while withCrowdControl is on. Off: readers (cc.ts, observation.ts) skip the row
+ * so every sim and AI read behaves exactly as before. Kelp Lash is no ice rider, so it never overlaps the iced rows.
+ */
+export const FREEZE_RIDER_ENABLED: boolean = false;
 export const CC_RIDERS: readonly { readonly slug: string; readonly kind: number; readonly ticks: number; readonly chilled?: boolean }[] = [
   { slug: 'tornado', kind: CcKind.daze, ticks: DAZE_TICKS },
   { slug: 'ice-blast', kind: CcKind.iced, ticks: ICED_TICKS, chilled: true },
   { slug: 'icicles', kind: CcKind.iced, ticks: ICED_TICKS, chilled: true },
   { slug: 'ice-shock', kind: CcKind.iced, ticks: ICED_TICKS, chilled: true },
   { slug: 'ground-shock', kind: CcKind.downed, ticks: DOWN_TICKS },
+  { slug: 'kelp-lash', kind: CcKind.frozen, ticks: CC_FREEZE_TICKS }, // dropped by every reader while FREEZE_RIDER_ENABLED is false
 ];
 
 /** Over-time kinds (flag withOverTime; systems/arcade/over-time.ts maps them to status ids 18-22). */
@@ -476,7 +492,7 @@ export const OT_SPECS: readonly OtSpec[] = [
   { periodTicks: 25, durationTicks: 100, amount: 2, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // burning
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // venom
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: true }, // mending
-  { periodTicks: 25, durationTicks: 100, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks)
+  { periodTicks: 25, durationTicks: 50, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks; milder 50-tick duration, hot-dot-bleed-milder-measure-slice)
   { periodTicks: 20, durationTicks: 60, amount: 1, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // static (air shock: refresh, no stack; milder tuning, hot-dot-static-milder-measure-slice)
 ];
 /** Which over-time a landed, unguarded, non-super hit of an ability leaves on its victim (flag withOverTime). */
@@ -542,12 +558,12 @@ export const SUPER_JUMP_COOLDOWN_TICKS = 100;
 export const DASH_CURVE_SUM_PM = 12050;
 
 /**
- * Apocalypse (docs/FUN-DESIGN.md "Apocalypse", ideas/done/apocalypse-core-sim-dark-slice.md; default OFF like ROLL_ENABLED, so
+ * Apocalypse (docs/FUN-DESIGN.md "Apocalypse", ideas/done/apocalypse-core-sim-dark-slice.md; ON since SIM 155 (ideas/done/apocalypse-golive-flip.md); was OFF like ROLL_ENABLED, so
  * goldens and balance stay put): in the last APOCALYPSE_WINDOW_TICKS of a normal round (not sudden death) a Super command
  * with a full meter spends it all and hits every living enemy for APOCALYPSE_DAMAGE_PM of its max life, never below 1 HP,
  * once per team per round. All values are design estimates until balance runs.
  */
-export const APOCALYPSE_ENABLED: boolean = false;
+export const APOCALYPSE_ENABLED: boolean = true;
 export const APOCALYPSE_WINDOW_TICKS = 500;
 export const APOCALYPSE_DAMAGE_PM = 350;
 /** `pressUsed` bit (above CHORD_FLAG): the team already used its Apocalypse this round; the round reset clears `pressUsed`. */

@@ -1,5 +1,7 @@
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { type EvidenceCheck, type EvidenceRow, pruneEvidence } from '../../tools/ci/evidence';
+import { type EvidenceCheck, type EvidenceRow, pruneEvidence, pruneEvidenceFile } from '../../tools/ci/evidence';
 
 const NOW = '2026-12-09T00:00:00.000Z';
 const row = (check: EvidenceCheck, at: string, sha = 'a'): EvidenceRow => ({
@@ -47,5 +49,32 @@ describe('pruneEvidence', () => {
       row('gate-commit', '2026-12-08T12:00:00Z', 'b'),
     ];
     expect(pruneEvidence(rows, NOW).map((r) => r.sha)).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('pruneEvidenceFile', () => {
+  const ledger = (): string => {
+    const base = join(process.cwd(), '.scratch');
+    mkdirSync(base, { recursive: true });
+    return join(mkdtempSync(join(base, 'evprune-')), 'evidence.jsonl');
+  };
+
+  it('drops old rows, keeps a torn line, and a second run is byte-identical', () => {
+    const p = ledger();
+    const lines = [
+      JSON.stringify(row('unit', '2026-01-01T00:00:00Z', 'old')),
+      '{"torn":',
+      JSON.stringify(row('unit', '2026-12-08T00:00:00Z', 'new')),
+    ];
+    writeFileSync(p, `${lines.join('\n')}\n`);
+    expect(pruneEvidenceFile(p, NOW)).toBe(1);
+    const first = readFileSync(p, 'utf8');
+    expect(first).toBe([lines[1], lines[2], ''].join('\n'));
+    expect(pruneEvidenceFile(p, NOW)).toBe(0);
+    expect(readFileSync(p, 'utf8')).toBe(first);
+  });
+
+  it('is a no-op for a missing file', () => {
+    expect(pruneEvidenceFile(join(ledger(), 'nope'), NOW)).toBe(0);
   });
 });

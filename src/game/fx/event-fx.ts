@@ -72,6 +72,8 @@ const CLASSIC_SPARK = 0xffddaa;
 export const SPARKS_BY_STRENGTH = [6, 10, 16, 24] as const;
 /** Arcade shake by hit strength: a small nudge for light (QA r34), then medium, heavy, super; KO has its own. */
 export const SHAKE_BY_STRENGTH: readonly ([number, number] | null)[] = [[55, 0.0016], [70, 0.0026], [110, 0.0045], [250, 0.008]];
+/** The Apocalypse shake: longer and heavier than the KO shake. */
+export const APOCALYPSE_SHAKE: readonly [number, number] = [500, 0.014];
 export const KO_SHAKE: readonly [number, number] = [300, 0.01];
 /** `hitStop.cause` of the super freeze and of the KO stop (src/core/data/arcade.ts HitStopCause). */
 const SUPER_CAUSE = 2;
@@ -126,6 +128,7 @@ export class EventFx {
   consume(events: readonly SimEvent[]): void {
     for (const e of events) {
       const k = e.kind; lessonBridge(e);
+      if (k === SimEventKind.apocalypse) { if (this.deduper.firstSeen(e)) this.apocalypse(); continue; }
       if (k === SimEventKind.superStarted) { this.superId = e['superId'] ?? 0; if (this.deduper.firstSeen(e)) simEventBridge(e); }
       if (k === SimEventKind.damage ? this.opts.arcade === true : k !== SimEventKind.hitConfirmed && k !== SimEventKind.hitStop) continue;
       if (!this.deduper.firstSeen(e)) continue;
@@ -133,6 +136,13 @@ export class EventFx {
       if (k === SimEventKind.damage) this.classicHit(e['target'] ?? -1, e['amount'] ?? 5, e['attacker'] ?? -1);
       else if (k === SimEventKind.hitConfirmed) { simEventBridge(e); this.arcadeHit(e); } else this.hitStop(e);
     }
+  }
+
+  /** The Apocalypse (kind 88): one heavy shake and the screen wash; reduced motion drops both (the sound still plays). */
+  private apocalypse(): void {
+    if (this.opts.reducedMotion()) return;
+    this.sink.shake(APOCALYPSE_SHAKE[0], APOCALYPSE_SHAKE[1]);
+    this.sink.koWash?.();
   }
 
   private fill(count: number): Float32Array {

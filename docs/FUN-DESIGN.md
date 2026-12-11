@@ -1712,7 +1712,7 @@ Packages 26 and 27 hang off 6 and 3 and can go anywhere after them. 28 packages 
      it.
   3. Each sim WP bumps the version, so old local playtest replays stop loading (already the policy; the replay store
      keeps 5).
-  4. Command bit reuse: bit 14 is `weather` (WP 29); bit 15 stays reserved for a future assist call.
+  4. Command bit reuse: bit 14 is `weather` (WP 29); bit 15 is `charge` (2.17) and bit 16 is `run` (2.29); the assist call (2.31) needs a new bit 17, which widens `CMD_MAX` (a SIM_VERSION bump).
   5. Design risk: stun plus freeze abilities could make infinites. The juggle and stun caps and the property test guard
      against it.
   6. The fun gates can be gamed by tuning bots instead of the game. Rule: a WP that changes the AI and the gates must not
@@ -1816,3 +1816,64 @@ Air band is the third ring.
 acceptance of the rules. GO for `archon-board-ai` only after the layer exists (the greedy mover here is not an AI to ship).**
 Not verified: that real fights honour the weighted coin used here (a 50 Hz measurement is a later step), and whether people enjoy the
 board turns at all (needs a human paper game).
+
+### 2.31 Assist call (design only; flag `ASSIST_ENABLED` false; idea `mvc-assists-and-tag`)
+
+Source: Marvel vs Capcom 2. The benched partner jumps in for one move while the active hero stays in control. Data lives in
+`src/core/data/arcade-assist.ts` (dark: no sim system imports it). All numbers are ESTIMATES until a balance slice measures them.
+
+- **Input.** A new Arcade-only command bit 17 (`assist`). Bits 15 (`charge`) and 16 (`run`) are taken, so the old "bit 15
+  reserved for assist" line is gone. Masked off in Classic by `inputMaskFor`. Keyboard `4`, pad RB, touch button "Assist". The
+  press is an edge latched until the next tick, like the tag press (2.6).
+- **What is called.** The first living benched hero of the caller's team (2v2: the partner). It appears at the screen edge
+  nearest its team start, casts the ability slot named in its table row once, stays `stayTicks` game ticks and leaves. It is not
+  controlled and does not change the active slot, `restCap` or red life. With no living benched hero, or while the partner is
+  entering, the press does nothing.
+- **Cooldown.** One shared team cooldown, `ASSIST_COOLDOWN_TICKS` = 600 ticks (12 s), booked on a call (a refused press books
+  nothing). Tagging does not reset it. The assistant's own ability cooldown is not booked, like a tag entrance (2.6).
+- **Who may call.** The active hero must be free (`isFree`, 2.6). A super freeze blocks the call; hit-stop does not (the press
+  buffers). A guarding hero may call. A tag and an assist on the same tick: the tag wins.
+- **Damage taken by the assistant.** While on screen it takes `ASSIST_DAMAGE_TAKEN_PM` = 1500 per mille (x1.5), from its own
+  bench HP, and is knocked away without stun; the hit does not feed `comboHits` or start a juggle. Damage floors at 1 HP (the DoT
+  floor rule), so an assist never KOs a hero. Hits on it give the opponent meter at the normal rate.
+- **Tag rules that later ideas depend on.** (1) Tag swaps the active slot and books `TAG_COOLDOWN_TICKS` (150); the entrance
+  attack is free. (2) A tag-in hero is invulnerable `TAG_INVULN_TICKS` (20; 60 after a KO). (3) The benched hero heals toward
+  `restCap` (red life). (4) A forced swap (`mvc-snapback`) reuses the tag-in path with the entrance attack, books no cooldown on
+  the victim and is ignored while the victim is in a super or invulnerable. (5) A counter-swap out of block
+  (`mvc-variable-counter`) is a tag allowed while block-stunned, costs meter and runs the entrance attack as a hit; it is the only
+  tag that ignores `isFree` for block-stun (wired dark in `swapAllowed`/`swapSystem` behind `COUNTER_SWAP_ENABLED`, false). (6) A delayed hyper (`mvc-delayed-hyper`) cannot be called as an assist while it
+  runs. All of these need a living benched hero. None is built; they only need these rules to stay true.
+- **AI.** Calls an assist only on a free tick, cooldown ready, opponent within range; no new RNG. Easy never calls.
+- **Training mode** (`mvc-training-mode-assists`) records the assist as an ordinary command bit; the clip model needs no change
+  beyond showing the cooldown.
+- **Remaining.** Sim wiring, the command bit and mask, the view, AI, go-live and balance. Turning the flag on is a SIM_VERSION
+  bump with new goldens.
+
+### 2.32 Snapback (data only, dark; idea `mvc-snapback`)
+
+A meter move that forces the opponent to swap to their next Tag hero, breaking momentum or saving a low-life partner. It follows
+Tag rule 4 in section 2.31 (written by the assists and Tag slice; read the swap and cooldown rules there). This slice is data only:
+`src/core/data/arcade-snapback.ts` holds `SNAPBACK_ENABLED = false`, `SNAPBACK_COST` (one bar, ESTIMATE), `SNAPBACK_RECOVERY_TICKS`
+(60, ESTIMATE) and the pure `snapbackAllowed`. It is refused in a super, while invulnerable, with no living bench hero, or with the
+meter short of the cost. The forced swap books no cooldown on the victim. Nothing in `src/core/sim` imports it, so there is no
+SIM_VERSION bump and goldens are unchanged.
+
+### 2.33 Dark Archon quirk flags (all off; idea `archon-special-piece-behaviours`)
+
+Three quirks from Archon II are built dark: each flag is `false`, so nothing changes, there is no SIM_VERSION bump and goldens are
+unchanged. Turning one on is a sim change (bump and re-record, with a stated reason). All are Arcade only.
+`tests/repo/archon-quirks-doc.test.ts` pins the names, the `false` values and the tick count below.
+
+- **Siren stand-still: `STILL_CAST_ENABLED`** (`src/core/sim/arcade-numbers.ts`, about line 283). When on, the caster of an
+  ability with the data field `stillCastTicks` cannot walk or start a Dash for that many game ticks from the cast (read by
+  `movementSystem` and `startDash`). Current entries: Fire Blast only, `STILL_CAST_TICKS` = 25 ticks (0.5 s, an ESTIMATE, not
+  measured; defined in `src/core/data/abilities-a.ts`). Off.
+- **Firebird abort: `CAST_ABORT_ENABLED`** (`src/core/sim/systems/arcade/cast-abort.ts`, about line 15). When on, a Guard press
+  during a melee wind-up cancels the swing if it has not hit yet: the swing is removed, the caster can move again, and the
+  cooldown stays spent. It applies to any melee ability with a wind-up (`delayAfterAttackTicks` above 0); there is no per-ability
+  table. Off.
+- **Kraken distance falloff: `PROJECTILE_FALLOFF_ENABLED` + `PROJECTILE_FALLOFF`** (`arcade-numbers.ts`, about lines 217-218).
+  When on, projectile damage in Arcade fades by ability slug after `fullTicks` steps, at `decayPm` per step down to `floorPm`
+  (`falloffPm`); the render view fades the sprite alpha to match (`falloffAlphaPm`). Current entries: `icicles` only (30 full
+  steps, -10 pm per step, 500 pm floor; an example entry). Fire Blast is not in the table: it already has its own always-on
+  growth and fade (`fireBlastFadePm`), which this flag does not change. Off.

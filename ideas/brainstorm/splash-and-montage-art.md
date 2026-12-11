@@ -12,7 +12,7 @@ Status: S4 shipped (match-end win/lose backdrop, src/ui/styles/match-end-backdro
 
 Goal: a set of originals-style (Fiara/Treenoc look, not the scrapped grim redesigns) key-art stills and short montage sequences: title and menu backdrop, Help header art, hero-select splash per hero, win and loss splashes, and an SF/MvC-style team-select montage (team slots, hero reveal animation as each fighter is locked in, a vs/intro montage, and an end-of-match montage). Owner request 2026-11-16.
 
-Why: the menu and select screens are the first thing players see and read bland (see [qa-menu-bland](../done/qa-menu-bland.md), [mvc-3v3-select-and-regen](mvc-3v3-select-and-regen.md), [tour-select-screen-redesign](../done/tour-select-screen-redesign.md)).
+Why: the menu and select screens are the first thing players see and read bland (see [qa-menu-bland](../done/qa-menu-bland.md), [mvc-3v3-select-and-regen](../done/mvc-3v3-select-and-regen.md), [tour-select-screen-redesign](../done/tour-select-screen-redesign.md)).
 
 - Size: L (art M, screen logic and sequencing M).
 - Dependencies: roster24 art decisions ([roster24-art-redo](../done/roster24-art-redo.md)) for the 12 new heroes; extends [menu-and-graphics-animation-everywhere](../done/menu-and-graphics-animation-everywhere.md) (stills and layered motion).
@@ -22,4 +22,8 @@ Why: the menu and select screens are the first thing players see and read bland 
 
 ## Remaining (2026-12-10 triage)
 Shipped: S1 helper, S3 select backdrops, S4 win/lose backdrop, S5 Help header, and splash.json groups hero, vs, intro, online, settings, credits, loading ([splash-hero-group](../done/splash-hero-group.md), [vs-backdrops-integrate](../done/vs-backdrops-integrate.md), [splash-intro-online-groups](../done/splash-intro-online-groups.md)); art is the art session's.
+Progress: the team-select lock-in reveal shipped ([team-reveal-shot](../done/team-reveal-shot.md)); the rest of S6 remains.
 One item left (S6): wire the hero, vs and intro groups into hero-select, Versus and arena-intro screens, plus the team-select reveal and vs/end-of-match montage sequencing (no reveal code in src/ui yet). Verify with real-game screenshots. Files: src/ui/screens, splash CSS.
+Progress: the Tour pre-fight splash now wears the vs backdrop ([tour-splash-vs-backdrop](../done/tour-splash-vs-backdrop.md)); Versus and arena-intro wiring remain.
+Progress: the Tour victory and Game over cards now wear the win/lose backdrop ([tour-ending-result-backdrop](../done/tour-ending-result-backdrop.md)); Versus and arena-intro wiring remain.
+Progress: the Versus Loading heading now wears the arena-intro art for a chosen stage ([versus-loading-intro-backdrop](../done/versus-loading-intro-backdrop.md)); hero-select and any remaining montage wiring remain.

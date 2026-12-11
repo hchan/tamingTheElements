@@ -1,16 +1,22 @@
 import '../styles/team-stack.css';
+import '../styles/team-reveal.css';
+import { getPrefs } from '../../game/platform/a11y/prefs';
 
 /** One numbered team stack ("1 Starter / 2 Tag / 3 Tag"), rendered from plain props. No pick-model import. */
 
 interface StackHero {
   id: string;
   name: string;
+  /** Element id (fire, water, air, earth); tints the lock-in reveal. */
+  element?: string;
   /** Short text such as "Melee, 120 life"; optional. */
   stats?: string;
   /** Ability chips: a short mark plus the full text for the title. */
   abilities?: readonly { mark: string; title: string }[];
   /** Spoken summary, set as the title of the ability group. */
   abilitiesTitle?: string;
+  /** Assist type text such as "Assist: Anti-air"; set only while assists are on. */
+  assist?: string;
 }
 
 type StackRowState = 'mine' | 'suggested' | 'empty';
@@ -120,6 +126,7 @@ function fillDetail(d: HTMLElement, row: StackRow): void {
     }
     d.append(abil);
   }
+  if (hero.assist) d.append(el('span', 'vsAbility tsAssist', hero.assist));
   if (row.state === 'mine') {
     const rm = el('span', 'tsRemove', 'Remove');
     d.append(rm);
@@ -148,6 +155,27 @@ function paintRow(v: RowView, row: StackRow, i: number): void {
   fillDetail(v.detail, row);
 }
 
+function endReveal(b: HTMLElement): void {
+  delete b.dataset['reveal'];
+  b.classList.remove('tsReveal');
+}
+
+/** Mark a slot as just locked. data-reveal is the still cue (glow); the animation class only when motion is allowed. */
+function startReveal(b: HTMLElement, element?: string): void {
+  b.dataset['reveal'] = element ?? 'neutral';
+  b.classList.remove('tsReveal');
+  if (getPrefs().reduceMotion) return;
+  b.getBoundingClientRect(); // restart the animation if the class was just removed
+  b.classList.add('tsReveal');
+  b.addEventListener(
+    'animationend',
+    () => {
+      b.classList.remove('tsReveal');
+    },
+    { once: true },
+  );
+}
+
 export function teamStack(initial: TeamStackProps): TeamStack {
   const root = el('div', 'teamStack');
   root.setAttribute('role', 'group');
@@ -162,6 +190,8 @@ export function teamStack(initial: TeamStackProps): TeamStack {
 
   const views: RowView[] = [];
   let props = initial;
+  /** Last painted lock per row ("" when not locked); the first update only records, so a fresh render never animates. */
+  let locked: string[] | null = null;
 
   list.addEventListener('click', (e) => {
     const i = views.findIndex((v) => v.btn.contains(e.target as Node));
@@ -184,9 +214,16 @@ export function teamStack(initial: TeamStackProps): TeamStack {
       list.append(v.li);
     }
     while (views.length > next.rows.length) views.pop()?.li.remove();
+    const prev = locked;
+    const now = next.rows.map((r) => (r.state === 'mine' && r.hero ? r.hero.id : ''));
+    locked = now;
     next.rows.forEach((row, i) => {
       const v = views[i];
-      if (v) paintRow(v, row, i);
+      if (!v) return;
+      paintRow(v, row, i);
+      const id = now[i] ?? '';
+      if (prev !== null && id !== '' && prev[i] !== id) startReveal(v.btn, row.hero?.element);
+      else if (id === '') endReveal(v.btn);
     });
     side.textContent = next.side;
     aimTag.hidden = !next.aimed;

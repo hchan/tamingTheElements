@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:f
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { viteBinPath } from '../../tools/ci/e2e-server';
+import { holdFrontOn, viteBinPath } from '../../tools/ci/e2e-server';
 
 // Not the tsx CLI launcher: on SIGTERM it waits 30 ms for the child to ack, then re-sends SIGTERM and SIGKILLs (tsx cli relaySignals),
 // so under load the supervisor was killed before it could log `stop: SIGTERM` (test B flake). `--import tsx` keeps one process.
@@ -209,8 +209,8 @@ describe('e2e-server supervisor (fake vite)', () => {
   };
 
   for (const [name, env] of [
-    ['', {}],
-    [' (first preview start is slow, as on a loaded machine)', { FAKE_MODE: 'slow-first', FAKE_SLOW_MS: '4500' }],
+    ['', { TTE_E2E_HOLD_FRONT: '0' }],
+    [' (first preview start is slow, as on a loaded machine)', { TTE_E2E_HOLD_FRONT: '0', FAKE_MODE: 'slow-first', FAKE_SLOW_MS: '4500' }],
   ] as const) {
     it(`E: a port that stays taken is reported (holder named), backed off, then given up on${name}`, async () => {
       const holder = await takePort();
@@ -228,4 +228,12 @@ describe('e2e-server supervisor (fake vite)', () => {
       }
     });
   }
+});
+
+describe('e2e-server hold front default', () => {
+  it('is on when unset or 1 and off only for 0', () => {
+    expect(holdFrontOn({})).toBe(true);
+    expect(holdFrontOn({ TTE_E2E_HOLD_FRONT: '1' })).toBe(true);
+    expect(holdFrontOn({ TTE_E2E_HOLD_FRONT: '0' })).toBe(false);
+  });
 });

@@ -9,7 +9,10 @@ import { createReplayStore, type ReplayStore } from '../platform/storage/replay-
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { createClipController } from './training-clip';
 import { ComboTracker } from './training-combo';
-import { LastCastTracker } from './training-frame-data';
+import { cycleDrill, DrillTracker } from './training-drills';
+import { assistFrameData, LastCastTracker, type AssistRules } from './training-frame-data';
+import { DEFAULT_PICK, type ArcadePick } from './arcade-pick';
+import type { FrameData } from './training-panel-model';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
 import { showErrorScreen } from '../boot/error-screen';
@@ -85,6 +88,7 @@ type SceneHook = NonNullable<ArenaLaunch['arcadeView']>;
 
 /** View-only: the panel's Hitboxes toggle, and the frame data of the last moves cast (polled per frame). */
 function attachViewProbes(
+  drills: DrillTracker,
   arena: Parameters<SceneHook>[0],
   view: Parameters<SceneHook>[1],
   alpha: Parameters<SceneHook>[2],
@@ -94,6 +98,7 @@ function attachViewProbes(
   const casts = new LastCastTracker();
   const foeCasts = new LastCastTracker(1);
   const combos = new ComboTracker();
+  let lastHits = 0;
   void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
     if (!isDisposed()) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
   }, () => undefined); // optional decoration: carry on without the overlay if its chunk fails
@@ -104,7 +109,11 @@ function attachViewProbes(
     const foeFd = foeCasts.poll(view);
     if (foeFd) panel.setFrameData(foeFd, 1);
     const combo = combos.poll(view);
-    if (combo) panel.setCombo(combo);
+    if (combo) {
+      panel.setCombo(combo);
+      panel.setDrill(drills.record(combo, combo.hits >= lastHits ? lastHits : 0));
+      lastHits = combo.hits;
+    }
   };
   const stop = (): void => {
     arena.events.off('update', onUpdate).off('shutdown', stop).off('destroy', stop);
@@ -114,10 +123,21 @@ function attachViewProbes(
   arena.events.once('destroy', stop);
 }
 
+/** The panel's Assist row: the frame data of the pick's off-field partner (FUN-DESIGN 2.31); undefined without a partner or with assists off. */
+export function assistRowFor(pick: Pick<ArcadePick, 'partner'>, rules?: AssistRules): FrameData | undefined {
+  return pick.partner === undefined ? undefined : assistFrameData(pick.partner, rules);
+}
+
+export interface TrainingPageOptions {
+  readonly pick?: ArcadePick;
+  readonly assistRules?: AssistRules;
+}
+
 export function createTrainingPage(
   doc: Document = document,
   runner?: TrainingRunner,
   replays: Pick<ReplayStore, 'list'> = createReplayStore(() => Date.now()),
+  opts: TrainingPageOptions = {},
 ): TrainingPage {
   const root = el('div', 'menuPage trainingPage');
   const title = el('h1', 'heading', 'Training');
@@ -139,6 +159,7 @@ export function createTrainingPage(
     // The picked replay's ghost; an empty list gives a standing dummy (pickGhostAgent).
     session?.setGhost(list.length > 0 && side !== 'off' ? () => pickGhostAgent(list, id, side) : undefined);
   };
+  const drills = new DrillTracker();
   const panel = trainingPanel({
     initial: DEFAULT_TRAINING_PANEL,
     onChange: (s) => {
@@ -152,6 +173,13 @@ export function createTrainingPage(
       history.setVisible(s.showInputs);
     },
     onClipRequest: (req) => { clips.request(req); },
+    onDrillCycle: () => {
+      const next = cycleDrill(drills.progress().drill);
+      drills.select(next);
+      panel.setDrill(drills.progress());
+      session?.setForceHitStun(next?.forceHitStun === true);
+      if (next) panel.dispatch({ type: 'setDummyMode', mode: next.dummy });
+    },
     onReset: () => { session?.reset(); },
   });
   const arena = el('div', 'trainingArena');
@@ -197,12 +225,13 @@ export function createTrainingPage(
     void import('./training-setup').then(({ trainingSession }) => {
       if (disposed) return;
       session = trainingSession(match.run, seed, undefined, (arena, view, alpha) => {
-        attachViewProbes(arena, view, alpha, panel, () => disposed);
+        attachViewProbes(drills, arena, view, alpha, panel, () => disposed);
       });
       // Hand over what the panel chose while the session was loading.
       clips.flush();
       session.setMode(clips.mode(panel.state().dummyMode));
       session.setInfiniteMeter(panel.state().infiniteMeter);
+      panel.setAssistFrameData(assistRowFor(opts.pick ?? DEFAULT_PICK, opts.assistRules));
       if (ghost !== 'off') applyGhost();
       session.start();
     }, (err: unknown) => {

@@ -1,5 +1,5 @@
 import {
-  CC_DR_RESET_TICKS, CC_FREEZE_BREAK_PM, CC_GUST_PUSH_PX, CC_RIDERS, ChargeEnd, CcBucket, CcEnd, CcKind, CcResist, DAZE_GRACE_TICKS, DAZE_MASH_TICKS,
+  CC_DR_RESET_TICKS, CC_FREEZE_BREAK_PM, CC_GUST_PUSH_PX, FREEZE_RIDER_ENABLED, CC_RIDERS, ChargeEnd, CcBucket, CcEnd, CcKind, CcResist, DAZE_GRACE_TICKS, DAZE_MASH_TICKS,
   DAZE_MIN_TICKS, ICE_GRACE_TICKS, ICE_SHATTER_PM, QUICK_RISE_TICKS, QUICK_RISE_WINDOW_TICKS, SILENCE_TICKS,
   WAKE_INVULN_TICKS, Weather,
 } from '../../../data/arcade';
@@ -26,7 +26,7 @@ import { endCharge } from './charge-move';
  */
 
 /** CC_RIDERS per ability def index (set A then set B, as HIT_STUN), resolved once: [defIdx, kind, ticks] triples. */
-const RIDER_TABLE: readonly (readonly [number, number, number, boolean])[] = CC_RIDERS.map((r) => {
+const RIDER_TABLE: readonly (readonly [number, number, number, boolean])[] = CC_RIDERS.filter((r) => r.kind !== CcKind.frozen || FREEZE_RIDER_ENABLED).map((r) => {
   const def = ALL_ABILITIES.findIndex((d) => d.id === r.slug);
   if (def < 0) throw new Error(`CC_RIDERS: unknown ability ${r.slug}`);
   return [def, r.kind, r.ticks, r.chilled === true] as const;

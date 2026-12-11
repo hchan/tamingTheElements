@@ -38,7 +38,7 @@ export function elementalNote(tick: number, e: { name: string; readyTick: number
 }
 
 /** The tooltip for a box: its plain name and a one-line effect (the Guide's own text, so the two never disagree). */
-export function slotTip(s: Pick<ActionSlot, 'kind' | 'cmd' | 'element'> & { sprite?: string; runAway?: boolean }): { title: string; text: string } {
+export function slotTip(s: Pick<ActionSlot, 'kind' | 'cmd' | 'element' | 'trapName'> & { sprite?: string; runAway?: boolean }): { title: string; text: string } {
   switch (s.kind) {
     case 'ability':
       if (s.sprite === SNAG_SPRITE) return { title: KIND_TITLE.capture, text: COMMON_EFFECT.snag };
@@ -49,7 +49,7 @@ export function slotTip(s: Pick<ActionSlot, 'kind' | 'cmd' | 'element'> & { spri
       return { title: abilityTitle(s.cmd), text: s.cmd === Cmd.primary ? HERO_EFFECT.primary : HERO_EFFECT.secondary };
     case 'capture': return { title: KIND_TITLE.capture, text: COMMON_EFFECT.snag };
     case 'swap': return { title: KIND_TITLE.swap, text: COMMON_EFFECT.tag };
-    case 'trap': return { title: trapNameOfElement(s.element), text: trapTextOfElement(s.element) ?? COMMON_EFFECT.trap };
+    case 'trap': return { title: s.trapName ?? trapNameOfElement(s.element), text: trapTextOfElement(s.element) ?? COMMON_EFFECT.trap };
     case 'elemental': return { title: elementalTitle(s.element ?? 0) || KIND_TITLE.elemental, text: elementalEffect(ELEMENT_BY_KIND[s.element ?? 0] ?? 'void') };
     case 'super': return { title: KIND_TITLE.super, text: COMMON_EFFECT.super };
     case 'guard': return { title: KIND_TITLE.guard, text: COMMON_EFFECT.guard };

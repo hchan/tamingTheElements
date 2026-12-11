@@ -11,6 +11,8 @@ import { endCharge } from './arcade/charge-move';
 import { canAct, chargeTick, dashTick, inTrapRecovery, trapSlowPm } from './arcade/stun';
 import { dirToward, isDiagonal8, setAim } from './arcade/aim';
 import { isRooted } from './arcade/snag';
+import { isStillCast } from './arcade/still-cast';
+import { STILL_CAST_ENABLED } from '../arcade-numbers';
 import { isRunning, runDirection, runsAway, runTick } from './arcade/run-move';
 import { chargeWeather } from './arcade/meter';
 import { rockStop, terrainSpeedPm } from './arcade/terrain';
@@ -78,7 +80,7 @@ function restoreAtWall(world: SimWorld, id: number, team: number): void {
  * way for the other elements. An air patch speeds the input step up (`terrainSpeedPm`). The held input also sets the 8-way
  * aim (arcade/aim.ts).
  */
-function arcadeMove(world: SimWorld, id: number, team: number, cmd: Command, sink: EventSink): void {
+function arcadeMove(world: SimWorld, id: number, team: number, cmd: Command, sink: EventSink, still: boolean): void {
   const s = world.state;
   stepKnockback(world, id);
   runTick(s, sink, id);
@@ -119,7 +121,7 @@ function arcadeMove(world: SimWorld, id: number, team: number, cmd: Command, sin
     s.dir[id] = facingFor(ax, ay, s.dir[id] ?? EAST);
     if (d >= 0) setAim(s, id, d);
   }
-  if (isRooted(s, id) || inTrapRecovery(s, id)) { // a Snag root or a trap cast: turn and aim, no step (FUN-DESIGN 2.20)
+  if (isRooted(s, id) || inTrapRecovery(s, id) || isStillCast(s, id, still)) { // a Snag root, a trap cast or a cast root (dark): turn and aim, no step (FUN-DESIGN 2.20)
     s.vx[id] = 0;
     s.vy[id] = 0;
     return;
@@ -164,7 +166,7 @@ function arcadeMove(world: SimWorld, id: number, team: number, cmd: Command, sin
   sink.emit(id, stuck ? SimEventKind.blocked : SimEventKind.moved, { x: s.x[id] ?? 0, y: s.y[id] ?? 0 });
 }
 
-export function movementSystem(world: SimWorld, cmds: readonly [Command, Command], sink: EventSink): void {
+export function movementSystem(world: SimWorld, cmds: readonly [Command, Command], sink: EventSink, still: boolean = STILL_CAST_ENABLED): void {
   const s = world.state;
   const arcade = isArcade(s);
   for (let team = 0; team < TEAM_COUNT; team++) {
@@ -173,7 +175,7 @@ export function movementSystem(world: SimWorld, cmds: readonly [Command, Command
     s.px[id] = s.x[id] ?? 0;
     s.py[id] = s.y[id] ?? 0;
     if (arcade) {
-      arcadeMove(world, id, team, cmds[team] ?? 0, sink);
+      arcadeMove(world, id, team, cmds[team] ?? 0, sink, still);
       continue;
     }
     if (!canAct(world, id)) continue;

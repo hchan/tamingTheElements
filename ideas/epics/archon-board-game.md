@@ -11,14 +11,14 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 
 - [archon-bits](../done/archon-bits.md)
 - [archon-board-layer](../brainstorm/archon-board-layer.md)
-- [archon-board-ai](../brainstorm/archon-board-ai.md)
+- [archon-board-ai](../done/archon-board-ai.md)
 - [archon-terrain-rules](../brainstorm/archon-terrain-rules.md)
-- [archon-light-dark-cycle](../brainstorm/archon-light-dark-cycle.md)
+- [archon-light-dark-cycle](../done/archon-light-dark-cycle.md)
 - [archon-magic-resource](../brainstorm/archon-magic-resource.md)
 - [archon-power-points](../brainstorm/archon-power-points.md)
 - [archon-adept-summons](../done/archon-adept-summons.md)
 - [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md)
-- [archon-wraith-invisible](../brainstorm/archon-wraith-invisible.md)
+- [archon-wraith-invisible](../done/archon-wraith-invisible.md)
 - [archon-apocalypse](../done/archon-apocalypse.md)
 - [archon-draw-both-die](../done/archon-draw-both-die.md)
 - [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md)
@@ -35,7 +35,7 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 
 ### AR-1 Board core and rules
 
-- Members: [archon-bits](../done/archon-bits.md), [archon-board-layer](../brainstorm/archon-board-layer.md), [archon-terrain-rules](../brainstorm/archon-terrain-rules.md), [archon-light-dark-cycle](../brainstorm/archon-light-dark-cycle.md), [archon-magic-resource](../brainstorm/archon-magic-resource.md)
+- Members: [archon-bits](../done/archon-bits.md), [archon-board-layer](../brainstorm/archon-board-layer.md), [archon-terrain-rules](../brainstorm/archon-terrain-rules.md), [archon-light-dark-cycle](../done/archon-light-dark-cycle.md), [archon-magic-resource](../brainstorm/archon-magic-resource.md)
 - Size: L
 - Shared files: new src/core/board/* files, src/core/index.ts, docs/REPO-MAP.md
 - Flags: SIM (new subsystem: Opus plan, own golden fixtures, existing goldens untouched), OWNER-GATED (menu placement)
@@ -43,7 +43,7 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 
 ### AR-2 Pieces, power points and summons
 
-- Members: [archon-power-points](../brainstorm/archon-power-points.md), [archon-adept-summons](../done/archon-adept-summons.md), [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md), [archon-wraith-invisible](../brainstorm/archon-wraith-invisible.md), [summon-temporary-minions](../brainstorm/summon-temporary-minions.md)
+- Members: [archon-power-points](../brainstorm/archon-power-points.md), [archon-adept-summons](../done/archon-adept-summons.md), [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md), [archon-wraith-invisible](../done/archon-wraith-invisible.md), [summon-temporary-minions](../brainstorm/summon-temporary-minions.md)
 - Size: L
 - Shared files: src/core/board/*, src/core/data/*
 - Flags: SIM, OWNER-GATED
@@ -59,15 +59,15 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 
 ### AR-4 Board AI, steering and sound
 
-- Members: [archon-board-ai](../brainstorm/archon-board-ai.md), [archon-projectile-steering](../done/archon-projectile-steering.md), [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
+- Members: [archon-board-ai](../done/archon-board-ai.md), [archon-projectile-steering](../done/archon-projectile-steering.md), [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
 - Size: M
 - Shared files: src/core/board/*, src/core/agents/*, src/game/audio/*
 - Flags: SIM, OWNER-GATED
 - Parallel: After AR-2.
 
 Status: stalled 2026-11-28 (no member idea in in-progress; no recent commits)
-- [archon-board-ai](../brainstorm/archon-board-ai.md)
+- [archon-board-ai](../done/archon-board-ai.md)
 - [archon-draw-both-die](../done/archon-draw-both-die.md)
 - [archon-projectile-steering](../done/archon-projectile-steering.md)
 - Members: [archon-apocalypse](../done/archon-apocalypse.md), [archon-draw-both-die](../done/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../done/archon-handicap-and-concede.md)
-- Members: [archon-board-ai](../brainstorm/archon-board-ai.md), [archon-projectile-steering](../done/archon-projectile-steering.md), [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
+- Members: [archon-board-ai](../done/archon-board-ai.md), [archon-projectile-steering](../done/archon-projectile-steering.md), [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)

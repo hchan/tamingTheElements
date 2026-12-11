@@ -64,7 +64,7 @@ pkill -f -- 'sleep [12][0-9]{5,6}; :$' 2>/dev/null
 pkill -f -- '^sleep [12][0-9]{5,6}$' 2>/dev/null
 :`;
 
-export const GATE_COMMAND = 'env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm gate:commit --keep-going';
+export const GATE_COMMAND = 'env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm gate:commit --keep-going --full';
 
 /** The cheap gate:fast job; same env as GATE_COMMAND. */
 export const GATE_FAST_COMMAND = 'env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm gate:fast';

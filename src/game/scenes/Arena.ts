@@ -167,7 +167,9 @@ export class Arena extends Phaser.Scene {
     // `?hero=` and `?foe=` (flags.ts) pick both sides of a demo fight, so QA can test any hero.
     const uf = dev ? getUiFlags(window.location.search) : undefined;
     const hero = dev ? (uf?.hero ?? new URLSearchParams(window.location.search).get('p1')) : null;
-    const demo = demoMatch(DEMO_SETUP, hero, ff, uf?.foe ?? null, uf?.cc === true);
+    const plain = demoMatch(DEMO_SETUP, hero, ff, uf?.foe ?? null, uf?.cc === true);
+    // `?ff=arenaDemo,arcade,summons` plants the Ember Moth in the dev demo only (a headless run can then show it).
+    const demo = ff && uf?.summons ? { ...plain, flags: { ...plain.flags, withSummons: true } } : plain;
     const setup = this.launch?.setup ?? demo;
     const world = cursor?.world ?? createMatch(setup);
     this.world = world;
@@ -329,6 +331,7 @@ export class Arena extends Phaser.Scene {
     view: () => this.view, world: () => this.world, fx: () => this.fx, cleanseFx: () => this.cleanseFx, swapNotice: () => this.swapNotice,
     audio: () => this.audio, announcer: () => this.announcer, rounds: () => this.rounds, terrain: () => this.terrain, poses: () => this.poses,
     ccFeed: () => this.ccFeed, gemFx: () => this.gemFx, ccDr: () => this.ccDr, motion: () => this.motion, benchSupport: () => this.benchFeed,
+    side: () => this.localSide(),
   });
   /** Per-frame sampling and draw callbacks (arena-draw.ts). */
   private readonly draw = new ArenaDraw({
@@ -402,7 +405,7 @@ export class Arena extends Phaser.Scene {
     if (!driver || !view || !pool || !projPool) return;
     this.keyboard?.pollPad();
     this.announcer?.flush();
-    if (++this.frames % LOW_HEALTH_POLL_FRAMES === 0) this.lowLife = pollLowHealth(this, this.announcer, view, this.lowHealth, this.lowLife);
+    if (++this.frames % LOW_HEALTH_POLL_FRAMES === 0) this.lowLife = pollLowHealth(this, this.announcer, view, this.lowHealth, this.lowLife, this.localSide());
     // Phaser's rAF timestamp for this frame (loop.now, the performance.now clock; `update`'s own argument is game time, not that)
     // rather than a second wall-clock read per frame; the driver then snaps its jitter to the display period.
     const raf = this.game.loop.now;

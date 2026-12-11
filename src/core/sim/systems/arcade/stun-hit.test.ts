@@ -10,8 +10,10 @@ import { ArcadeE, EntityFlag, STATUS_SLOTS, STATUS_STRIDE, cooldownIdx } from '.
 import { step } from '../../step';
 import { ABILITY_DEFS } from '../projectile';
 import { HIT_STUN } from './hit';
-import { SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET } from '../../../data/arcade-traps';
-import { applyStun, canAct, hitStunTicks, isInvulnerable, isStunned, recoveryInvulnTicks, rootStunSeed } from './stun';
+import { SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, SHORT_SUPER_STUN_ENABLED, SHORT_SUPER_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SHORT_SNAG_ROOT_ENABLED, SHORT_SNAG_ROOT_PM, SNAG_ROOT_TICKS, SNAG_ROOT_BREAKS_ON_HIT_ENABLED } from '../../../data/arcade-traps';
+import { SIZE_ONE } from '../../../data/size';
+import { breakRootOnHit, snagRootTicks } from './snag';
+import { applyStun, canAct, hitStunTicks, superStunTicks, isInvulnerable, isStunned, recoveryInvulnTicks, rootStunSeed } from './stun';
 import { E, GAME_TICK, duel, firstHit, slug, stunOf } from './stun-testkit';
 
 describe('stun and knockback tables (FUN-DESIGN 2.3)', () => {
@@ -228,5 +230,51 @@ describe('Shorter per-hit stun (parked lever 3, off)', () => {
     expect(hitStunTicks(20, 0, true)).toBe(Math.floor((20 * SHORT_HIT_STUN_PM) / 1000));
     expect(hitStunTicks(20, 9, true)).toBe(MIN_HIT_STUN_TICKS);
     expect(SHORT_HIT_STUN_PM).toBeLessThan(1000);
+  });
+});
+
+describe('Shorter Snag root (parked lever 4, off)', () => {
+  it('is off in the shipped data and off keeps the full root', () => {
+    expect(SHORT_SNAG_ROOT_ENABLED).toBe(false);
+    expect(snagRootTicks(SIZE_ONE)).toBe(SNAG_ROOT_TICKS);
+    expect(snagRootTicks(SIZE_ONE, false)).toBe(SNAG_ROOT_TICKS);
+  });
+  it('when enabled the root is scaled down', () => {
+    expect(snagRootTicks(SIZE_ONE, true)).toBe(Math.floor((SNAG_ROOT_TICKS * SHORT_SNAG_ROOT_PM) / 1000));
+    expect(SHORT_SNAG_ROOT_PM).toBeLessThan(1000);
+  });
+});
+
+describe('Snag root breaks on first hit (parked lever 6, off)', () => {
+  const rooted = () => {
+    const s = duel('fiara', 'treenoc').state;
+    s.arcade[E(1, ArcadeE.rootUntil)] = now(s) + 1000;
+    return s;
+  };
+  const sink = new EventSink(0);
+  it('is off in the shipped data and off leaves the root', () => {
+    expect(SNAG_ROOT_BREAKS_ON_HIT_ENABLED).toBe(false);
+    const s = rooted();
+    breakRootOnHit(s, sink, 0, 1);
+    expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBe(now(s) + 1000);
+  });
+  it('when enabled the root ends', () => {
+    const s = rooted();
+    breakRootOnHit(s, sink, 0, 1, true);
+    expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBe(0);
+  });
+});
+
+describe('Shorter super stun (parked lever 7, off)', () => {
+  it('is off in the shipped data and off keeps the super stun', () => {
+    expect(SHORT_SUPER_STUN_ENABLED).toBe(false);
+    expect(superStunTicks(40, true)).toBe(40);
+    expect(superStunTicks(40, true, false)).toBe(40);
+  });
+  it('when enabled only a super is scaled, floored at MIN_HIT_STUN_TICKS', () => {
+    expect(superStunTicks(40, true, true)).toBe(Math.floor((40 * SHORT_SUPER_STUN_PM) / 1000));
+    expect(superStunTicks(1, true, true)).toBe(MIN_HIT_STUN_TICKS);
+    expect(superStunTicks(40, false, true)).toBe(40);
+    expect(SHORT_SUPER_STUN_PM).toBeLessThan(1000);
   });
 });

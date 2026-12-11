@@ -1,7 +1,7 @@
 import { ALL_ABILITIES } from '../../../data/abilities-all';
 import {
   CHARGE_STUN_TICKS, GUARD_CHIP_PM, HIT_STOP_TICKS, HIT_STUN_TICKS, HitStopCause, HitStrength, CORNER_PUSH_RANGE_PX, KNOCKBACK_Q4, KO_HIT_STOP_TICKS,
-  PARRY_HIT_STOP_TICKS, TRAP_HIT_FLOOR, TRAP_PM_CAP, TRAP_SPIKE_STUN_TICKS, comboScalePm, hitStrengthFor, hitStunFor, type HitStrengthValue,
+  PARRY_HIT_STOP_TICKS, TRAP_HIT_FLOOR, TRAP_PM_CAP, TRAP_SPIKE_STUN_TICKS, TUSK_STUN_TICKS, URCHIN_STUN_TICKS, COMBO_STUN_CAP_TICKS, comboScalePm, hitStrengthFor, hitStunFor, type HitStrengthValue,
 } from '../../../data/arcade';
 import { CHARACTERS } from '../../../data/characters';
 import { arcadeRaceNumbers, arcadeSuperPm } from '../../arcade-numbers';
@@ -21,8 +21,10 @@ import { blockHit, parry } from './guard';
 import { gemBubbleAbsorb, gemHitPm, gemTidalSlow } from './gem-effects';
 import { gemGustPull, gemSkinPm } from './gem-earth-air';
 import { elementalDamagePm } from './elemental-buff';
-import { applyStun, chargeTick, isGuarding, stunImmune } from './stun';
+import { breakRootOnHit } from './snag';
+import { applyStun, chargeTick, forcedHitStun, isGuarding, stunImmune } from './stun';
 import { capDamage, terrainDamagePm } from './terrain';
+import { lightCycleDamage } from './light-cycle';
 import { weatherDamage } from './weather';
 
 /** Strength tier per ability def index (set A then set B: the ABILITY_DEFS order of projectile.ts and melee.ts). */
@@ -45,6 +47,17 @@ export const CHARGE_DEF = 0x101;
 /** Def ids of the Fire Bomb blast and the Spike (arcade/trap.ts, WP 39): medium strength; the Spike stuns longer. */
 export const TRAP_BOMB_DEF = 0x102;
 export const TRAP_SPIKE_DEF = 0x103;
+/** Def id of the Grave Tusks hit (arcade/trap.ts, dark flag GRAVE_TUSKS_ENABLED): a Spike hit with TUSK_STUN_TICKS of stun. */
+export const TRAP_TUSK_DEF = 0x104;
+/** Def id of the Rime Urchin hit (dark flag RIME_URCHIN_ENABLED): a Spike hit with URCHIN_STUN_TICKS of plain hit-stun and no TRAP_HIT_FLOOR. */
+export const TRAP_URCHIN_DEF = 0x105;
+/** Def id of the Resonance Chime ring (dark flag RESONANCE_CHIME_ENABLED): a medium trap hit with plain hit-stun and no TRAP_HIT_FLOOR. */
+export const TRAP_CHIME_DEF = 0x106;
+/** Ash Maw bite (Sindarosa slot 3): a medium trap hit that roots and burns but never stuns (design: a root instead of a stun). */
+export const TRAP_MAW_DEF = 0x107;
+
+/** Def index of the Snag throw (entangling-vines): its own hit never breaks the root it just set (parked lever 6). */
+const SNAG_DEF = ALL_ABILITIES.findIndex((d) => d.id === 'entangling-vines');
 
 const FREEZE_UNTIL = ARCADE_WORLD_BASE + ArcadeW.freezeUntil;
 const FREEZE_KIND = ARCADE_WORLD_BASE + ArcadeW.freezeKind;
@@ -89,7 +102,7 @@ export function applyArcadeHit(
   const s = world.state;
   const team = s.team[source] ?? 0;
   const strength = defIdx === SUPER_DEF ? HitStrength.super : defIdx === CHARGE_DEF ? HitStrength.medium
-    : defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF ? HitStrength.medium : (HIT_STRENGTH[defIdx] ?? HitStrength.light);
+    : defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF || defIdx === TRAP_TUSK_DEF || defIdx === TRAP_URCHIN_DEF || defIdx === TRAP_CHIME_DEF || defIdx === TRAP_MAW_DEF ? HitStrength.medium : (HIT_STRENGTH[defIdx] ?? HitStrength.light);
   // Supers are unblockable (FUN-DESIGN 2.8).
   const sup = strength === HitStrength.super;
   // A grab (roster batch 3) beats Guard and Parry like a super.
@@ -114,11 +127,13 @@ export function applyArcadeHit(
   // The attacker race's Arcade damage pm (FUN-DESIGN 2.13), a super takes arcadeSuperPm (1000 unless listed). A trap hit takes it on its base,
   // floored at TRAP_HIT_FLOOR, before the chart (WP 39e), so a low-damagePm race's trap is not worth 13 HP.
   const pm = sup ? arcadeSuperPm(attDef?.id ?? '') : arcadeRaceNumbers(attDef?.id ?? '')[1];
-  const trap = defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF;
-  const hitBase = trap ? Math.max((base * Math.min(pm, TRAP_PM_CAP)) / 1000, TRAP_HIT_FLOOR) : base;
+  const trap = defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF || defIdx === TRAP_TUSK_DEF || defIdx === TRAP_URCHIN_DEF || defIdx === TRAP_CHIME_DEF || defIdx === TRAP_MAW_DEF;
+  const hitBase = trap ? Math.max((base * Math.min(pm, TRAP_PM_CAP)) / 1000, defIdx === TRAP_URCHIN_DEF || defIdx === TRAP_CHIME_DEF ? 0 : TRAP_HIT_FLOOR) : base;
   const racePm = trap ? 1000 : pm;
   const input = { base: hitBase, attackerMult: s.dmgMult[attacker] ?? 1, attEl, defEl, defReductionPct: damageDecreasePct(s, victim) };
   let charted = weatherDamage(s, computeDamage(input), attEl);
+  // Light/dark cycle (dark flag, estimate +10% for the favoured element); an identity while the flag is false.
+  charted = lightCycleDamage(charted, now(s), attEl);
   // Stage terrain (FUN-DESIGN 2.15): the attacker's patch bonus, the total modifier capped against the plain hit.
   const tpm = terrainDamagePm(s, attacker);
   if (tpm !== 1000) charted = capDamage(charted, tpm, computeDamage({ ...input, attEl: 'void', defEl: 'void' }));
@@ -179,9 +194,10 @@ export function applyArcadeHit(
   if (!guard && !armoured) gemGustPull(s, attacker, victim); // Pulling gust (gem): after the knockback, so the pull wins
   const dealt = damageDealt(before, amount);
   const stun = defIdx === CHARGE_DEF ? CHARGE_STUN_TICKS
-    : defIdx === TRAP_SPIKE_DEF ? TRAP_SPIKE_STUN_TICKS : (HIT_STUN[defIdx] ?? HIT_STUN_TICKS[strength]);
+    : defIdx === TRAP_TUSK_DEF ? Math.min(TUSK_STUN_TICKS, COMBO_STUN_CAP_TICKS) : defIdx === TRAP_SPIKE_DEF ? TRAP_SPIKE_STUN_TICKS : defIdx === TRAP_URCHIN_DEF ? URCHIN_STUN_TICKS : (HIT_STUN[defIdx] ?? HIT_STUN_TICKS[strength]);
+  if (!guard && defIdx !== SNAG_DEF) breakRootOnHit(s, sink, source, victim);
   if (guard) blockHit(world, sink, source, victim, dealt);
-  else if (!armoured && rid?.replaceStun !== true && (sup || !stunImmune(s, victim))) applyStun(world, sink, source, victim, counter ? Math.max(stun, HIT_STUN_TICKS[Math.min(strength + 1, 3)] ?? stun) : stun, sup);
+  else if (!armoured && defIdx !== TRAP_MAW_DEF && rid?.replaceStun !== true && (sup || forcedHitStun(s, victim) || !stunImmune(s, victim))) applyStun(world, sink, source, victim, counter ? Math.max(stun, HIT_STUN_TICKS[Math.min(strength + 1, 3)] ?? stun) : stun, sup);
   meterOnHit(s, sink, source, team, victim, dealt);
   return dealt;
 }
