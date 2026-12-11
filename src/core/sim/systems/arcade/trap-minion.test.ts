@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { MINION_ROWS, type MinionRow } from '../../../data/arcade-minions';
+import { TRAP_ARM_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TrapKind, TrapReason } from '../../../data/arcade';
+import { characterId } from '../../../data/ids';
+import { DEFAULT_SIM_FLAGS } from '../../../flags';
+import { advanceGameClock, now } from '../../clock';
+import { EventSink, SimEventKind } from '../../events';
+import { createMatch, type MatchSetup } from '../../match';
+import { ARCADE_E, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, TRAP_STRIDE, TRAP_TABLE, TrapF } from '../../state';
+import type { SimWorld } from '../../world';
+import { Press } from './buffer';
+import { skipIntro } from './round-testkit';
+import { inTrapRecovery, trapCooldownTicks } from './stun';
+import { castTrap, stepTraps } from './trap';
+import { minionRowOf } from './trap-minion';
+
+const ROW = MINION_ROWS[1] as MinionRow;
+const FIARA = { fiara: 1 };
+const T = (slot: number, f: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE + f;
+const A = (w: SimWorld, f: number, slot = 0): number => w.state.arcade[T(slot, f)] ?? 0;
+
+function duel(): SimWorld {
+  const setup: MatchSetup = {
+    simVersion: 149, seed: 9, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
+    p1: [{ character: characterId('fiara'), xp: 1 }],
+    p2: [{ character: characterId('cyclonius'), xp: 1 }],
+  };
+  const world = skipIntro(createMatch(setup));
+  const s = world.state;
+  s.arcade[ARCADE_WORLD_BASE + ArcadeW.stage] = 0;
+  s.arcade[ARCADE_WORLD_BASE + ArcadeW.patchCount] = 0;
+  s.x[0] = 300; s.y[0] = 300; s.dir[0] = 0;
+  s.x[1] = 900; s.y[1] = 360; s.dir[1] = 4;
+  s.hp[1] = 10_000;
+  return world;
+}
+
+/** Presses Trap for team 0 and casts with the given minion map (every dark flag at its default). */
+function plant(w: SimWorld, minions?: Readonly<Record<string, number>>): void {
+  const s = w.state;
+  s.arcade[ARCADE_TEAM_BASE + ArcadeT.pressTick + Press.trap] = now(s) + 1;
+  s.arcade[ARCADE_TEAM_BASE + ArcadeT.pressUsed] = (s.arcade[ARCADE_TEAM_BASE + ArcadeT.pressUsed] ?? 0) & ~(1 << Press.trap);
+  const U = undefined;
+  castTrap(w, new EventSink(now(s)), 0, U, U, U, U, U, U, U, U, U, U, U, minions);
+}
+
+function run(w: SimWorld, sink: EventSink = new EventSink(now(w.state)), minions: Readonly<Record<string, number>> = FIARA): void {
+  const U = undefined;
+  stepTraps(w, sink, U, U, U, U, U, U, U, U, U, U, U, minions);
+}
+
+function armed(): SimWorld {
+  const w = duel();
+  plant(w, FIARA);
+  for (let i = 0; i <= TRAP_ARM_TICKS; i++) { run(w); advanceGameClock(w.state); }
+  return w;
+}
+
+describe('minion step (dark kind 6)', () => {
+  it('finds a row only through the map', () => {
+    const w = duel();
+    expect(minionRowOf(w.state, 0, FIARA)).toBe(ROW);
+    expect(minionRowOf(w.state, 0, {})).toBeUndefined();
+    expect(minionRowOf(w.state, 0)).toBeUndefined();
+    expect(minionRowOf(w.state, 0, { fiara: 0 })).toBeUndefined();
+  });
+
+  it('moves exactly stepPx toward the foe and stays in the arena', () => {
+    const w = armed();
+    const x0 = A(w, TrapF.x);
+    const y0 = A(w, TrapF.y);
+    run(w);
+    expect(A(w, TrapF.x)).toBe(x0 + ROW.stepPx);
+    expect(A(w, TrapF.y)).toBe(y0 + ROW.stepPx);
+    w.state.x[1] = 99_999; w.state.y[1] = 99_999;
+    for (let i = 0; i < 30; i++) { run(w); advanceGameClock(w.state); }
+    const ar = w.arena;
+    expect(A(w, TrapF.x)).toBeLessThanOrEqual(ar.x + ar.w);
+    expect(A(w, TrapF.y)).toBeLessThanOrEqual(ar.y + ar.h);
+    expect(A(w, TrapF.kind)).toBe(TrapKind.minion);
+  });
+
+  it('does not move before arming and announces arming once', () => {
+    const w = duel();
+    plant(w, FIARA);
+    const x0 = A(w, TrapF.x);
+    const sink = new EventSink(now(w.state));
+    for (let i = 0; i < TRAP_ARM_TICKS; i++) { run(w, sink); advanceGameClock(w.state); }
+    expect(A(w, TrapF.x)).toBe(x0);
+    expect(sink.events.some((e) => e.kind === SimEventKind.trapArmed)).toBe(false);
+    run(w, sink);
+    expect(sink.events.filter((e) => e.kind === SimEventKind.trapArmed)).toHaveLength(1);
+  });
+
+  it('is freed with timeout at endAt', () => {
+    const w = armed();
+    const sink = new EventSink(now(w.state));
+    while (now(w.state) < A(w, TrapF.endAt)) { run(w, sink); advanceGameClock(w.state); }
+    run(w, sink);
+    expect(A(w, TrapF.kind)).toBe(0);
+    expect(sink.events.find((e) => e.kind === SimEventKind.trapTriggered)?.['reason']).toBe(TrapReason.timeout);
+  });
+
+  it('is freed with doused when its owner is at 0 hp', () => {
+    const w = armed();
+    w.state.hp[0] = 0;
+    const sink = new EventSink(now(w.state));
+    run(w, sink);
+    expect(A(w, TrapF.kind)).toBe(0);
+    expect(sink.events.find((e) => e.kind === SimEventKind.trapTriggered)?.['reason']).toBe(TrapReason.doused);
+  });
+});
+
+describe('minion cast wiring (dark)', () => {
+  it('a row plants kind 6 with row life, cooldown and tithe', () => {
+    const w = duel();
+    const g = now(w.state);
+    const hp = w.state.hp[0] ?? 0;
+    plant(w, FIARA);
+    expect(A(w, TrapF.kind)).toBe(TrapKind.minion);
+    expect(A(w, TrapF.endAt)).toBe(g + TRAP_ARM_TICKS + ROW.life);
+    expect(w.state.arcade[0 * ARCADE_E + ArcadeE.trapReadyAt]).toBe(g + ROW.cooldown);
+    expect(w.state.hp[0]).toBe(hp - ROW.tithe);
+  });
+
+  it('the tithe never drops the owner below 1 hp', () => {
+    const w = duel();
+    w.state.hp[0] = 3;
+    plant(w, FIARA);
+    expect(A(w, TrapF.kind)).toBe(TrapKind.minion);
+    expect(w.state.hp[0]).toBe(1);
+  });
+
+  it('is refused at the cap of live traps', () => {
+    const w = duel();
+    for (let slot = 0; slot < Math.min(ROW.cap, 2); slot++) {
+      w.state.arcade[T(slot, TrapF.kind)] = TrapKind.puddle;
+      w.state.arcade[T(slot, TrapF.team)] = 0;
+      w.state.arcade[T(slot, TrapF.x)] = 1500 + slot * 200;
+      w.state.arcade[T(slot, TrapF.y)] = 900;
+    }
+    const hp = w.state.hp[0] ?? 0;
+    plant(w, FIARA);
+    expect(A(w, TrapF.kind, Math.min(ROW.cap, 2))).toBe(0);
+    expect(w.state.hp[0]).toBe(hp);
+  });
+
+  it('the same call with an empty map plants the Fire Bomb and leaves hp alone', () => {
+    const w = duel();
+    const hp = w.state.hp[0] ?? 0;
+    plant(w, {});
+    expect(A(w, TrapF.kind)).toBe(TrapKind.fireBomb);
+    expect(w.state.hp[0]).toBe(hp);
+    expect(w.state.arcade[0 * ARCADE_E + ArcadeE.trapReadyAt]).toBe(now(w.state) + TRAP_COOLDOWN_TICKS);
+  });
+
+  it('cooldown and the walk lock follow the row only with the map', () => {
+    const w = duel();
+    const s = w.state;
+    expect(trapCooldownTicks(s, 0, undefined, undefined, FIARA)).toBe(ROW.cooldown);
+    expect(trapCooldownTicks(s, 0)).toBe(TRAP_COOLDOWN_TICKS);
+    s.arcade[ArcadeE.trapReadyAt] = now(s) + ROW.cooldown;
+    expect(inTrapRecovery(s, 0, undefined, undefined, FIARA)).toBe(true);
+    s.arcade[ArcadeE.trapReadyAt] = now(s) + ROW.cooldown - TRAP_CAST_TICKS;
+    expect(inTrapRecovery(s, 0, undefined, undefined, FIARA)).toBe(false);
+  });
+});

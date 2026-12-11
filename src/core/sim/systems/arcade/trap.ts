@@ -9,6 +9,7 @@ import {
   RIME_URCHIN_ENABLED, URCHIN_COOLDOWN_TICKS, URCHIN_DAMAGE, URCHIN_LIFE_TICKS, URCHIN_OWNER,
   RESONANCE_CHIME_ENABLED, STONE_SHELL_ENABLED, DUST_DEVIL_ENABLED, EMBER_FLUTTER_ENABLED, GNARLROOT_ENABLED, GNARL_COOLDOWN_TICKS, GNARL_LIFE_TICKS, FLUTTER_COOLDOWN_TICKS, FLUTTER_LIFE_TICKS, DEVIL_COOLDOWN_TICKS, DEVIL_LIFE_TICKS, SHELL_COOLDOWN_TICKS, SHELL_LIFE_TICKS, SHELL_TEAM_MAX, CHIME_OWNER, CHIME_DAMAGE, CHIME_RING_GAP_TICKS, CHIME_RING2_PM, CHIME_LIFE_TICKS, CHIME_COOLDOWN_TICKS,
 } from '../../../data/arcade';
+import { MINIONS_DEFAULT } from '../../../data/arcade-minions';
 import { flagBit } from '../../../flags';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../../math/dir8';
 import { inFight, isArcade, now } from '../../clock';
@@ -25,6 +26,8 @@ import { pending, Press, usePress } from './buffer';
 import { isShell, stepShell } from './trap-shell';
 import { isDevil, stepDevil } from './trap-devil';
 import { isFlutter, stepFlutter } from './trap-flutter';
+import { stepMinion } from './trap-minion';
+import { minionRowOf } from './trap-minion-row';
 import { burnGnarl, isGnarl, stepGnarl } from './trap-gnarl';
 import { stepAmbientWeather } from './ambient-weather-step';
 import { stepGems } from './gems';
@@ -126,7 +129,7 @@ function freeSlot(s: SimState, x: number, y: number): number {
  * inside an earth rock, or within TRAP_MIN_GAP_PX of another trap. A rooted or guarding fighter may plant. Emits
  * `trapPlaced {slot, trap, x, y, team}` (trap: the TrapKind) and starts the cooldown (and the TRAP_CAST_TICKS walk lock, `inTrapRecovery`).
  */
-export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED, lava: boolean = LAVA_CRACK_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, shell: boolean = STONE_SHELL_ENABLED, devil: boolean = DUST_DEVIL_ENABLED, flutter: boolean = EMBER_FLUTTER_ENABLED, thorn: boolean = GNARLROOT_ENABLED): void {
+export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED, lava: boolean = LAVA_CRACK_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, shell: boolean = STONE_SHELL_ENABLED, devil: boolean = DUST_DEVIL_ENABLED, flutter: boolean = EMBER_FLUTTER_ENABLED, thorn: boolean = GNARLROOT_ENABLED, minions: Readonly<Record<string, number>> = MINIONS_DEFAULT): void {
   const s = world.state;
   const id = controlledId(world, team);
   const g = now(s);
@@ -142,7 +145,8 @@ export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: 
   const dv = isDevil(s, id, trapKindOf(s, id), devil);
   const fl = isFlutter(s, id, trapKindOf(s, id), flutter);
   const gn = isGnarl(s, id, trapKindOf(s, id), thorn);
-  if (g < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) || trapCount(s, team) >= (sh ? SHELL_TEAM_MAX : tusk ? TUSK_TEAM_MAX : lv ? LAVA_TEAM_MAX : TRAP_TEAM_MAX)) return;
+  const mr = minionRowOf(s, id, minions);
+  if (g < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) || trapCount(s, team) >= (mr ? Math.min(mr.cap, 2) : sh ? SHELL_TEAM_MAX : tusk ? TUSK_TEAM_MAX : lv ? LAVA_TEAM_MAX : TRAP_TEAM_MAX)) return;
   const d = castDir(s, id);
   const ar = world.arena;
   const cx = (s.x[id] ?? 0) + (s.w[id] ?? 0) / 2 + (DIR8_X[d] ?? 0) * TRAP_PLACE_PX;
@@ -152,7 +156,7 @@ export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: 
   if (stageOf(s) === EARTH && patchOver(s, x, y, TRAP_BOX_PX, TRAP_BOX_PX) >= 0) return;
   const slot = freeSlot(s, x, y);
   if (slot < 0) return;
-  const kind = mw || ur ? TrapKind.spike : trapKindOf(s, id);
+  const kind = mr ? TrapKind.minion : mw || ur ? TrapKind.spike : trapKindOf(s, id);
   const b = slotBase(slot);
   const a = s.arcade;
   a[b + TrapF.kind] = kind;
@@ -160,10 +164,11 @@ export function castTrap(world: SimWorld, sink: EventSink, team: number, tusks: 
   a[b + TrapF.y] = y;
   a[b + TrapF.team] = team;
   a[b + TrapF.armAt] = g + TRAP_ARM_TICKS;
-  a[b + TrapF.endAt] = g + TRAP_ARM_TICKS + (gn ? GNARL_LIFE_TICKS : fl ? FLUTTER_LIFE_TICKS : dv ? DEVIL_LIFE_TICKS : sh ? SHELL_LIFE_TICKS : tusk ? TUSK_LIFE_TICKS : ch ? CHIME_LIFE_TICKS : ur ? URCHIN_LIFE_TICKS : mw ? MAW_LIFE_TICKS : lch ? LEECH_LIFE_TICKS : lv ? LAVA_LIFE_TICKS : sl ? SLIME_LIFE_TICKS : TRAP_LIFE_TICKS[kind] ?? 0);
+  a[b + TrapF.endAt] = g + TRAP_ARM_TICKS + (mr ? mr.life : gn ? GNARL_LIFE_TICKS : fl ? FLUTTER_LIFE_TICKS : dv ? DEVIL_LIFE_TICKS : sh ? SHELL_LIFE_TICKS : tusk ? TUSK_LIFE_TICKS : ch ? CHIME_LIFE_TICKS : ur ? URCHIN_LIFE_TICKS : mw ? MAW_LIFE_TICKS : lch ? LEECH_LIFE_TICKS : lv ? LAVA_LIFE_TICKS : sl ? SLIME_LIFE_TICKS : TRAP_LIFE_TICKS[kind] ?? 0);
   a[b + TrapF.owner] = id;
-  a[id * ARCADE_E + ArcadeE.trapReadyAt] = g + (gn ? GNARL_COOLDOWN_TICKS : fl ? FLUTTER_COOLDOWN_TICKS : dv ? DEVIL_COOLDOWN_TICKS : sh ? SHELL_COOLDOWN_TICKS : tusk ? TUSK_COOLDOWN_TICKS : ch ? CHIME_COOLDOWN_TICKS : ur ? URCHIN_COOLDOWN_TICKS : mw ? MAW_COOLDOWN_TICKS : lch ? LEECH_COOLDOWN_TICKS : lv ? LAVA_COOLDOWN_TICKS : sl ? SLIME_COOLDOWN_TICKS : TRAP_COOLDOWN_TICKS);
-  if (lch || fl) s.hp[id] = Math.max(1, (s.hp[id] ?? 0) - (fl ? FLUTTER_TITHE_HP : LEECH_TITHE_HP));
+  a[id * ARCADE_E + ArcadeE.trapReadyAt] = g + (mr ? mr.cooldown : gn ? GNARL_COOLDOWN_TICKS : fl ? FLUTTER_COOLDOWN_TICKS : dv ? DEVIL_COOLDOWN_TICKS : sh ? SHELL_COOLDOWN_TICKS : tusk ? TUSK_COOLDOWN_TICKS : ch ? CHIME_COOLDOWN_TICKS : ur ? URCHIN_COOLDOWN_TICKS : mw ? MAW_COOLDOWN_TICKS : lch ? LEECH_COOLDOWN_TICKS : lv ? LAVA_COOLDOWN_TICKS : sl ? SLIME_COOLDOWN_TICKS : TRAP_COOLDOWN_TICKS);
+  if (mr) s.hp[id] = Math.max(1, (s.hp[id] ?? 0) - mr.tithe);
+  else if (lch || fl) s.hp[id] = Math.max(1, (s.hp[id] ?? 0) - (fl ? FLUTTER_TITHE_HP : LEECH_TITHE_HP));
   usePress(s, team, Press.trap);
   sink.emit(id, SimEventKind.trapPlaced, { slot, trap: kind, x, y, team });
 }
@@ -429,7 +434,7 @@ export function douseMoths(s: SimState, sink: EventSink, team: number, x: number
  * the Puddle, which slows it (its `trapSlowUntil` becomes now + TRAP_PUDDLE_LINGER_TICKS) and stays; a trap at its
  * `endAt` fires where it stands (`timeout`; a Puddle just dries up). Nothing fires outside the fight phase.
  */
-export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED, lava: boolean = LAVA_CRACK_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, shell: boolean = STONE_SHELL_ENABLED, devil: boolean = DUST_DEVIL_ENABLED, flutter: boolean = EMBER_FLUTTER_ENABLED, thorn: boolean = GNARLROOT_ENABLED): void {
+export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRAVE_TUSKS_ENABLED, leech: boolean = BRINE_LEECH_ENABLED, maw: boolean = ASH_MAW_ENABLED, lava: boolean = LAVA_CRACK_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, shell: boolean = STONE_SHELL_ENABLED, devil: boolean = DUST_DEVIL_ENABLED, flutter: boolean = EMBER_FLUTTER_ENABLED, thorn: boolean = GNARLROOT_ENABLED, minions: Readonly<Record<string, number>> = MINIONS_DEFAULT): void {
   const s = world.state;
   const a = s.arcade;
   const g = now(s);
@@ -442,6 +447,10 @@ export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRA
     const armAt = a[b + TrapF.armAt] ?? 0;
     if (kind === TrapKind.fireBomb && armAt < 0) {
       stepLavaPool(world, sink, slot, controlledId(world, 1 - (a[b + TrapF.team] ?? 0)), fight);
+      continue;
+    }
+    if (kind === TrapKind.minion) {
+      stepMinion(world, sink, slot, minions);
       continue;
     }
     if (armAt < 0 && isChime(s, a[b + TrapF.owner] ?? 0, kind, chime)) {
