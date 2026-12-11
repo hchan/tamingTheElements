@@ -37,11 +37,17 @@ async function run(args: readonly string[], delivery: Delivery = 'text', closeCo
   return { code, out, err };
 }
 
+/** Ids of failed cases; used as the assertion message so the one-line gate log detail names them. */
+function failingCases(report: { results?: { id: string; status: string }[] }): string[] {
+  return (report.results ?? []).filter((x) => x.status === 'fail' || x.status === 'failed').map((x) => x.id);
+}
+
 describe('relay:conformance runner', () => {
   it('passes the whole suite over real sockets (remote-only cases skip) and counts text delivery', async () => {
     const r = await run(FAST);
-    const j = JSON.parse(r.out) as { report: { ok: boolean; failed: number; skipped: number; passed: number }; delivery: { text: number; binary: number } };
+    const j = JSON.parse(r.out) as { report: { ok: boolean; failed: number; skipped: number; passed: number; results?: { id: string; status: string }[] }; delivery: { text: number; binary: number } };
     expect(r.err).toBe('');
+    expect(failingCases(j.report), `failing cases: ${failingCases(j.report).join(', ')}`).toEqual([]);
     expect(j.report.failed).toBe(0);
     expect(j.report.passed).toBeGreaterThan(0);
     expect(j.report.skipped).toBeGreaterThan(0);
