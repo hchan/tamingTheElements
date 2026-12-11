@@ -15,7 +15,12 @@ test.describe('bench heal pip shot', () => {
     await page.getByLabel('AI race').selectOption('fiara');
     await page.getByRole('button', { name: /^Fight/ }).click();
     await waitForArena(page, { timeout: 90_000 });
-    await page.evaluate(`window.__TTE__.arena.step(110)`);
+    // The partner starts at its restCap (pip hidden: nothing to heal), so fight a while, then tag: the hurt hero is the bench partner.
+    await page.evaluate(`window.__TTE__.arena.step(500)`);
+    await page.keyboard.down('Digit3');
+    await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
+    await page.keyboard.up('Digit3');
+    await page.evaluate(`window.__TTE__.arena.step(40)`);
     await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
     const png = await page.screenshot();
     await testInfo.attach('bench-heal-pip', { body: png, contentType: 'image/png' });
