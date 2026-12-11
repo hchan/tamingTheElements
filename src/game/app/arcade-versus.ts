@@ -23,6 +23,7 @@ import type { ArcadeHero, ArcadeResult } from './arcade-setup';
 import { downloadReplay } from './download';
 import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
+import { wireVsMontage } from './vs-montage-wire';
 import { canJoinIn, joinedPick, mountJoinIn } from './join-in-screen';
 
 /**
@@ -232,9 +233,10 @@ function listenEscapeAndTab(navigate: ArcadeVersusDeps['navigate'], getView: () 
   };
 }
 
-/** Fill `battle` with the Loading heading, or the WebGL error (false) when the browser has no WebGL. */
-function showLoadingOrWebglError(battle: HTMLElement, forceNoWebgl: boolean, stage: string | undefined): boolean {
-  if (!detectWebgl(forceNoWebgl)) {
+/** Fill `battle` with the Loading heading (returns the montage cancel function), or the WebGL error (false) when the browser has no WebGL. */
+function showLoadingOrWebglError(battle: HTMLElement, deps: ArcadeVersusDeps, pick: ArcadePick): (() => void) | false {
+  const stage = pick.stage;
+  if (!detectWebgl(deps.flags.forceNoWebgl)) {
     showWebglError(battle);
     return false;
   }
@@ -244,7 +246,7 @@ function showLoadingOrWebglError(battle: HTMLElement, forceNoWebgl: boolean, sta
   else screenBackdrop(heading, 'loading');
   battle.append(heading);
   focusHeading(battle);
-  return true;
+  return wireVsMontage(heading, pick.player, pick.enemy, { flags: deps.flags, stage: stage ?? '' });
 }
 
 /** The match builder (`arcade-setup`, WP-arcade-tag-view) is its own chunk, loaded with Phaser. */
@@ -265,6 +267,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   let epoch = 0;
   let offKeys: (() => void) | undefined;
   let offJoin: (() => void) | undefined;
+  let offMontage: (() => void) | undefined;
 
   const show = (next: HTMLElement): void => {
     epoch++;
@@ -272,6 +275,8 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     offKeys = undefined;
     offJoin?.();
     offJoin = undefined;
+    offMontage?.();
+    offMontage = undefined;
     // Phaser removes its canvas a frame later; destroyGame drops the old battle node once it has.
     if (game) destroyGame(game, view);
     else view?.remove();
@@ -320,7 +325,9 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     battle.id = 'battle';
     show(battle);
     const mine = epoch;
-    if (!showLoadingOrWebglError(battle, deps.flags.forceNoWebgl, lastPick.stage)) return;
+    const off = showLoadingOrWebglError(battle, deps, lastPick);
+    if (off === false) return;
+    offMontage = off;
     const pick = lastPick;
     loadBattleModules()
       .then(({ arcadeLaunch, createGame }) => {
@@ -361,6 +368,8 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       if (flagMount && !game) flagStarted = false;
       flagMount = false;
       epoch++;
+      offMontage?.();
+      offMontage = undefined;
       offKeys?.();
       offKeys = undefined;
       destroyGame(game, view);
