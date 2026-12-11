@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { acquireLease } from '../../tools/ci/lease';
 import { PUSH_LEASE, pushToMain, pushToMainSync, type PusherDeps } from '../../tools/ci/pusher';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const scratch = (): string => {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
   return mkdtempSync(join(process.cwd(), '.scratch', 'pusher-'));

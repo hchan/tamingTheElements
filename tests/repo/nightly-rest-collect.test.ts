@@ -7,8 +7,9 @@ import { REST_SUBDIR } from '../../tools/ci/nightly-rest';
 import { notRunStatus } from '../../tools/ci/nightly-status';
 import { readNotices } from '../../tools/ci/red-notices';
 import { evaluate, type SloFacts, type SloTable } from '../../tools/ci/slo-logic';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'd'.repeat(40);
+const SHA = fakeSha('d');
 let dir: string;
 let jsonTo: string | undefined;
 let alarms: string[];

@@ -110,9 +110,6 @@
   font-weight: bold;
   background: var(--color-ready);
 }
-#arcadePick .vsBothReady .vsSide {
-  box-shadow: 0 0 0 2px var(--color-gold);
-}
 #arcadePick button:focus-visible,
 #arcadePick a:focus-visible,
 #arcadePick select:focus-visible {

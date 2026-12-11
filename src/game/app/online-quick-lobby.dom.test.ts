@@ -5,25 +5,27 @@ import { expectTabWraps } from '@ui/tab-wrap-kit';
 import { FakeLobbyRelay } from '../net/ws/fake-lobby-relay';
 import { PROTOCOL_VERSION } from '../net/ws/online-client';
 import type { LobbyDeps } from './online-lobby';
+import { DISPLAY_NAME_ID, DISPLAY_NAME_MSG_CLASS } from './display-name-control';
+import { relayLink, welcomeFrame } from './lobby-link-testkit';
 import { click, frames, memoryStorage, q, rig } from './online-quick-kit';
+import { LOBBY_HOST_ID } from './online-lobby-view';
+import { QUICK_BACK_ID } from './online-quick-view';
 import type { TestWs } from '../../testing/net/fake-online-service';
 
 function lobbyDeps(): { deps: LobbyDeps; relay: FakeLobbyRelay; welcome: () => void } {
   const clock = { t: 10_000 };
   const relay = new FakeLobbyRelay({ now: () => clock.t, lobby: true });
   const conn = relay.connect();
-  let listener: ((b: Uint8Array) => void) | undefined;
-  let seen = 0;
-  const flush = (): void => { while (seen < conn.sent.length) listener?.(conn.sent[seen++] as Uint8Array); };
+  const { link, deliver } = relayLink(conn);
   const deps: LobbyDeps = {
-    link: { send: (f) => { conn.send(f); flush(); }, onFrame: (fn) => { listener = fn; return () => { listener = undefined; }; } },
+    link,
     cfg: { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 },
     now: () => clock.t,
     after: () => () => undefined,
     name: () => 'Wren',
     element: () => 1,
   };
-  const welcome = (): void => { listener?.(Uint8Array.of(0x02, PROTOCOL_VERSION, 0, 0, 0, 1, 0, relay.caps, 0)); };
+  const welcome = (): void => { deliver(welcomeFrame(relay.caps)); };
   return { deps, relay, welcome };
 }
 
@@ -34,7 +36,7 @@ describe('quick match screen with the open games list', () => {
     const r = rig(lobbyDeps().deps);
     const n = r.mount();
     const list = q(n, 'lobby');
-    expect(list.nextElementSibling).toBe(q(n, 'quickBack'));
+    expect(list.nextElementSibling).toBe(q(n, QUICK_BACK_ID));
     expectTabWraps(n);
     r.unmounts.forEach((u) => { u(); });
   });
@@ -61,7 +63,7 @@ describe('quick match screen with the open games list', () => {
     const r = rig(deps);
     const n = r.mount();
     welcome();
-    q(n, 'lobbyHost').click();
+    q(n, LOBBY_HOST_ID).click();
     expect(relay.roomCount).toBe(1);
     r.unmounts.forEach((u) => { u(); });
     expect(relay.roomCount).toBe(0);
@@ -82,14 +84,14 @@ describe('quick match screen with the open games list', () => {
     const r = rig(deps, undefined, store);
     const n = r.mount();
     welcome();
-    const input = n.querySelector<HTMLInputElement>('#displayName');
+    const input = n.querySelector<HTMLInputElement>(`#${DISPLAY_NAME_ID}`);
     expect(input?.value).toBe('Wren');
-    expect(n.querySelector('#displayName')?.closest('label')?.nextElementSibling).toBe(q(n, 'lobby'));
+    expect(n.querySelector(`#${DISPLAY_NAME_ID}`)?.closest('label')?.nextElementSibling).toBe(q(n, 'lobby'));
     if (!input) return;
     input.value = 'Ash Kid';
     input.dispatchEvent(new Event('change'));
     expect(store.getItem('tte.displayName')).toBe('Ash Kid');
-    q(n, 'lobbyHost').click();
+    q(n, LOBBY_HOST_ID).click();
     expect(openName(sent)).toBe('Ash Kid');
     r.unmounts.forEach((u) => { u(); });
   });
@@ -100,13 +102,13 @@ describe('quick match screen with the open games list', () => {
     const r = rig(deps, undefined, store);
     const n = r.mount();
     welcome();
-    const input = n.querySelector<HTMLInputElement>('#displayName');
+    const input = n.querySelector<HTMLInputElement>(`#${DISPLAY_NAME_ID}`);
     if (!input) throw new Error('no name field');
     input.value = 'fuck';
     input.dispatchEvent(new Event('change'));
-    expect(n.querySelector('.display-name-msg')?.textContent).not.toBe('');
+    expect(n.querySelector(`.${DISPLAY_NAME_MSG_CLASS}`)?.textContent).not.toBe('');
     expect(store.getItem('tte.displayName')).toBeNull();
-    q(n, 'lobbyHost').click();
+    q(n, LOBBY_HOST_ID).click();
     expect(openName(sent)).toBe('Wren');
     r.unmounts.forEach((u) => { u(); });
   });

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { START, characters, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Round-gap measurement (ideas/brainstorm/round-transition-pacing.md): per-phase presentation durations between round 1's KO and
+// Round-gap measurement (ideas/done/round-transition-pacing.md): per-phase presentation durations between round 1's KO and
 // round 2's FIGHT!, in ms, attached as a test annotation and JSON. Read-only: it asserts only that the phases appear in order.
 // Manual stepping (?manual=1 not needed: the Versus arena is stepped via __TTE__.arena.step), one view tick = 20 ms (50 Hz).
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { readMainCss } from './css-source';
+import { readMainCss, stripCssComments } from './css-source';
 
-const css = readMainCss().replace(/\/\*[\s\S]*?\*\//g, '');
+const css = stripCssComments(readMainCss());
 
 describe('desktop hero picker at 1920x1080 (qa-r46 #3)', () => {
   const block = /@media \(min-width: 1600px\) and \(min-height: 900px\) and \(pointer: fine\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';

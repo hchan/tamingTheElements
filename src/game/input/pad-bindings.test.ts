@@ -3,6 +3,8 @@ import { Cmd } from '@core/index';
 import { ARCADE_PAD, DEFAULT_PAD, commandFromPad, padButtonsFor, padConfigFor, pauseEdge, type PadSnapshot } from './gamepad';
 import {
   PAD_BINDINGS_KEY,
+  PAD_DEADZONE_DEFAULT,
+  PAD_MAX_BUTTON,
   PAD_ROWS,
   isDefaultPad,
   padBind,
@@ -10,8 +12,10 @@ import {
   padButtonLabel,
   padOwner,
   parsePadOverrides,
+  readPadDeadzone,
   readPadOverrides,
   setPadOverrides,
+  writePadDeadzone,
   writePadOverrides,
 } from '../platform/input/pad-bindings';
 
@@ -50,6 +54,9 @@ describe('pad rows', () => {
     expect(padButtonLabel(0)).toBe('A');
     expect(padButtonLabel(9)).toBe('Start');
     expect(padButtonLabel(20)).toBe('Button 20');
+    expect(padButtonLabel(Number.NaN)).toBe('Button ?');
+    expect(padButtonLabel(-1)).toBe('Button ?');
+    expect(padButtonLabel(1.5)).toBe('Button ?');
   });
 });
 
@@ -117,6 +124,21 @@ describe('storage', () => {
     expect(readPadOverrides(store)).toEqual({});
     expect(readPadOverrides(undefined)).toEqual({});
   });
+
+  it('survives a store whose getItem and setItem throw (private mode, full quota)', () => {
+    const boom = (): never => {
+      throw new Error('SecurityError');
+    };
+    const store = { getItem: boom, setItem: boom };
+    expect(readPadOverrides(store)).toEqual({});
+    expect(() => {
+      writePadOverrides({ primary: 18 }, store);
+    }).not.toThrow();
+    expect(readPadDeadzone(store)).toBe(PAD_DEADZONE_DEFAULT);
+    expect(() => {
+      writePadDeadzone(0.6, store);
+    }).not.toThrow();
+  });
 });
 
 describe('padConfigFor', () => {
@@ -145,5 +167,21 @@ describe('padConfigFor', () => {
     expect(padButtonFor({}, 'constructor')).toBe(unknown);
     expect(padButtonFor({}, '__proto__')).toBe(unknown);
     expect(padButtonFor({}, 'toString')).toBe(unknown);
+  });
+});
+
+describe('padBind range check', () => {
+  it('leaves overrides unchanged for out-of-range or non-integer buttons', () => {
+    for (const bad of [PAD_MAX_BUTTON + 1, 40, -1, 2.5, Number.NaN]) {
+      const r = padBind({}, 'charge', bad);
+      expect(r.overrides).toEqual({});
+      expect(r.swappedWith).toBeUndefined();
+    }
+  });
+
+  it('still binds the highest valid button and round-trips', () => {
+    const r = padBind({}, 'charge', PAD_MAX_BUTTON);
+    expect(padButtonFor(r.overrides, 'charge')).toBe(PAD_MAX_BUTTON);
+    expect(parsePadOverrides(JSON.parse(JSON.stringify(r.overrides)))).toEqual(r.overrides);
   });
 });

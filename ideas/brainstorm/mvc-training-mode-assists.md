@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-12
 sim: no (training UI and replay tooling) | size: medium | blocked-by: mvc-variable-assist
+priority: medium
 ---
 
 # Assist and team training
@@ -17,3 +18,11 @@ Source of the idea: Marvel vs Capcom 2. Training mode records and replays a dumm
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: assist frame data and team hyper readout (blocked-by mvc-variable-assist).
+
+## Progress (2026-12-10, mvc-training-assist-frame-data-slice)
+
+- Done: `assistFrameData(hero, rules)` in `src/game/app/training-frame-data.ts` (startup unknown, active = stayTicks, recovery = ASSIST_COOLDOWN_TICKS; undefined while ASSIST_ENABLED is false). Not wired into the panel. Open: team hyper readout.
+
+## Progress (2026-12-10, training-assist-row-wire)
+
+- Done: `assistRowFor(pick, rules?)` in `src/game/app/training.ts` (the call comes from the off-field partner, FUN-DESIGN 2.31) feeds `panel.setAssistFrameData` once after the session starts, from `DEFAULT_PICK` (no partner, so the row stays hidden today; also hidden while ASSIST_ENABLED is false). Open: team hyper readout.

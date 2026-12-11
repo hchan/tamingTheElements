@@ -1,4 +1,5 @@
 import { hash01 } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * Kindrel cast FX (roster24, fire melee), view only: Ember Bite gets a claw-slash arc with a spark burst in front of the caster,
@@ -65,7 +66,7 @@ export function cinderSpray(x: number, y: number, age: number, reduced: boolean)
   const r = 22 + 70 * (1 - (1 - t) * (1 - t));
   const embers: { x: number; y: number; r: number }[] = [];
   for (let i = 0; i < 12; i++) {
-    const ang = (i / 12) * Math.PI * 2 + hash01(i, 41) * 0.4;
+    const ang = (i / 12) * TAU + hash01(i, 41) * 0.4;
     const d = r * (0.85 + hash01(i, 42) * 0.3);
     embers.push({ x: x + Math.cos(ang) * d, y: y - Math.sin(ang) * d - (reduced ? 0 : t * 12), r: 3.5 - t * 1.5 });
   }

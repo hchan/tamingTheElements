@@ -57,10 +57,10 @@ export const DEFAULT_BINDINGS: Bindings = {
   // Arcade only (FUN-DESIGN 2.24): the elemental ability. V next to Z X C; Minus after Digit0, as the digit row is full.
   // Shares the sim's command bit 10 with the fourth swap, which Arcade (three heroes at most) never has.
   elemental: ['KeyV', 'Minus'],
-  // Arcade only (ideas/in-progress/elemental-cleanse.md): the common Cleanse, clearing your own bad statuses. Equal, next to Minus.
+  // Arcade only (ideas/done/elemental-cleanse.md): the common Cleanse, clearing your own bad statuses. Equal, next to Minus.
   // Shares the sim's command bit 9 with the third swap, which Arcade (three heroes at most) never has.
   cleanse: ['Equal'],
-  // Arcade only (ideas/in-progress/run-away-towards.md): Run Away (ranged) / Run Towards (melee). Backquote; Tab also runs in a live match (keyboard-agent `tabRun`, not a binding: Tab stays reserved).
+  // Arcade only (ideas/done/run-away-run-towards.md): Run Away (ranged) / Run Towards (melee). Backquote; Tab also runs in a live match (keyboard-agent `tabRun`, not a binding: Tab stays reserved).
   run: ['Backquote'],
 };
 
@@ -150,6 +150,9 @@ export function actionKeyLabel(bindings: Bindings, action: GameAction, arcade = 
   return code === undefined ? undefined : codeLabel(code);
 }
 
+/** `actionKeyLabel`, or the word `unbound` for hint text when the action has no key. */
+export const actionKeyOrUnbound = (b: Bindings, a: GameAction): string => actionKeyLabel(b, a) ?? 'unbound';
+
 
 /** The action a code is bound to, if any. */
 export function actionForCode(bindings: Bindings, code: string): GameAction | undefined {
@@ -173,6 +176,13 @@ export const SLOTS_PER_ACTION = 2;
 
 function withSlot(keys: readonly string[], slot: number, code: string): string[] {
   const next = [...keys];
+  const held = next.indexOf(code);
+  // The code already sits in the other slot of this action: swap the two instead of dropping the old key.
+  if (held >= 0 && held !== slot && slot < next.length) {
+    next[held] = next[slot] as string;
+    next[slot] = code;
+    return next;
+  }
   while (next.length < slot) next.push(code);
   next[slot] = code;
   return next.filter((c, i) => next.indexOf(c) === i);
@@ -242,8 +252,9 @@ export function bindingsToSave(bindings: Bindings): Record<string, string[]> | u
 /**
  * Sanitises whatever the save holds. Unknown actions, non-strings, reserved or malformed codes and codes
  * already claimed by an earlier action are dropped; an action left with no key falls back to its default
- * (unless that default is claimed, in which case the whole map falls back to the defaults; an action the save does not
- * name, such as one added after it was written, stays unbound instead so the player's keys survive).
+ * (unless that default is claimed, in which case the action stays unbound, `[]`, exactly like an action the save does not
+ * name, such as one added after it was written; a Key Bindings steal can leave an action empty, and the player's other keys
+ * must survive a reload).
  */
 export function parseBindings(raw: unknown): Bindings {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return DEFAULT_BINDINGS;
@@ -264,10 +275,7 @@ export function parseBindings(raw: unknown): Bindings {
   for (const a of GAME_ACTIONS) {
     if (out[a].length > 0) continue;
     const fallback = DEFAULT_BINDINGS[a].filter((c) => !taken.has(c) || (a === 'charge' && c === SHARED_CODE && out.slot5.includes(c)));
-    if (fallback.length === 0) {
-      if (a in src) return DEFAULT_BINDINGS;
-      continue;
-    }
+    if (fallback.length === 0) continue;
     out[a] = fallback;
     for (const c of fallback) taken.add(c);
   }

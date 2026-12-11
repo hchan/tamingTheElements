@@ -1,4 +1,5 @@
 import { hash01 } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * Zephra cast FX (roster24, air), view only: Skitter is a quick hop backward (def `skitter`, lunge 140 px, no hit box), so the
@@ -41,7 +42,7 @@ export function skitterHop(x: number, y: number, dir: number, age: number, reduc
   const motes: { x: number; y: number; r: number }[] = [];
   const grown = Math.min(1, t * 1.6);
   for (let i = 0; i < 12; i++) {
-    const ang = (i / 12) * Math.PI * 2 + hash01(i, 54) * 0.5;
+    const ang = (i / 12) * TAU + hash01(i, 54) * 0.5;
     const d = (18 + 40 * grown) * (0.7 + hash01(i, 55) * 0.6);
     motes.push({ x: ex + Math.cos(ang) * d, y: y + 18 + Math.sin(ang) * d * 0.45 - (reduced ? 0 : t * 8), r: 5 - t * 2 });
   }

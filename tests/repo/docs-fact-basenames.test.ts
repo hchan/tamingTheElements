@@ -2,10 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { repoRoot as root } from './helpers/repo-root';
 
 // Every backticked `*.ts` inside a `[fact: ...]` tag in docs/*.md must name a git-tracked file
 // (by full path or basename), so a renamed or deleted source file cannot leave a stale citation.
-const root = join(import.meta.dirname, '..', '..');
 const tracked = execFileSync('git', ['ls-files', '*.ts'], { cwd: root, encoding: 'utf8' })
   .split('\n')
   .filter(Boolean);

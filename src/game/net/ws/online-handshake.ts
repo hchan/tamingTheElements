@@ -1,19 +1,27 @@
 import type { SocketLike } from './transport';
 import type { FetchResponseLike, OnlineDeps, OnlineFailure, OnlineResult, WsLike } from './online-types';
 import { restingSec } from './failure-text';
+import { ERR_RESTING } from './relay-errors';
 import { encodeText } from './text-codec';
 
 /** Connect plumbing of `OnlineClient` (docs/ONLINE-PROTOCOL.md section 3, 5): HELLO bytes, the socket hub and the session/ticket HTTP calls. */
 export const PROTOCOL_VERSION = 3;
 /** Error code "relay resting" (`ErrorCode.resting` in src/core/relay/constants.ts; game code cannot import the relay package, a ws-int test pins the two equal). */
-export const RESTING_CODE = 0x000b;
+export const RESTING_CODE = ERR_RESTING;
 /** [choice] Clock-skew margin: a cached session counts as expired this long (at most half its life) before the server says so. */
 export const SESSION_SKEW_MS = 60_000;
 
 export const NET: OnlineFailure = { kind: 'network' };
 export const fail = (failure: OnlineFailure): { ok: false; failure: OnlineFailure } => ({ ok: false, failure });
 export const ok = <T>(value: T): { ok: true; value: T } => ({ ok: true, value });
+/** [choice] Longest resting window honoured, one day (online-quick-model.ts MAX_REST_MS is the same value in ms). */
+const MAX_REST_SEC = 86_400;
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+/** Body value if a non-negative integer, else the header if plain digits, else 0. */
+const retryAfter = (body: unknown, header: string | null): number => {
+  if (typeof body === 'number' && Number.isInteger(body) && body > 0) return body;
+  return header !== null && /^\d+$/.test(header) ? Number.parseInt(header, 10) : 0;
+};
 const rec = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {});
 
 export function hello(simVersion: number, resume: number): string {
@@ -49,6 +57,7 @@ export class RelayHttp {
   }
 
   rest(retryAfterSec: number): OnlineFailure {
+    retryAfterSec = Math.min(Math.max(0, retryAfterSec), MAX_REST_SEC);
     this.restUntil = this.d.now() + restingSec({ retryAfterSec }) * 1000;
     return { kind: 'resting', retryAfterSec };
   }
@@ -70,7 +79,7 @@ export class RelayHttp {
     } catch {
       // Body missing or not JSON: callers validate the fields they need.
     }
-    const retry = num(json['retryAfterSec']) || Number.parseInt(res.headers.get('Retry-After') ?? '', 10) || 0;
+    const retry = retryAfter(json['retryAfterSec'], res.headers.get('Retry-After'));
     if (num(json['code']) === RESTING_CODE) return fail(this.rest(retry));
     if (res.status < 200 || res.status > 299) return fail({ kind: 'server', code: num(json['code']), retryAfterSec: retry, status: res.status });
     return ok(json);
@@ -89,7 +98,8 @@ export class RelayHttp {
     if (!r.ok) return r;
     const value = r.value['session'];
     if (typeof value !== 'string' || value === '') return fail({ kind: 'bad-response' });
-    const ttlMs = (num(r.value['expiresIn']) || 60) * 1000;
+    const expiresIn = num(r.value['expiresIn']);
+    const ttlMs = (expiresIn > 0 ? expiresIn : 60) * 1000; // a zero or negative ttl would expire the token at once and re-mint a guest per call
     this.token = { value, until: this.d.now() + ttlMs - Math.min(SESSION_SKEW_MS, ttlMs / 2) };
     this.d.guestStore?.save(value, ttlMs);
     return ok(value);

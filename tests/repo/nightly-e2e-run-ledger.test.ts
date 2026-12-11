@@ -3,8 +3,9 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { collect, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
 import { foldRuns, readRuns } from '../../tools/ci/run-ledger';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 let dir: string;
 let jsonTo: string | undefined;
 

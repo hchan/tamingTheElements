@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { EntityFlag, type RenderCharacter, type RenderView } from '@core/index';
 import { mute } from './grim-fx';
+import { BLEND_ADD } from './blend';
 import { OWN_COLORS, Shape, fillParts, healTick, ownElementKind, parts, pulseLook } from './own-element-fx';
 
 /**
@@ -11,7 +12,6 @@ import { OWN_COLORS, Shape, fillParts, healTick, ownElementKind, parts, pulseLoo
  * count view ticks, so they hold while the sim is paused. Removed with the scene.
  */
 const DEPTH = 5.9;
-const ADD = 1; // Phaser.BlendModes.ADD
 type Gfx = Phaser.GameObjects.Graphics;
 
 export interface OwnElementProbe {
@@ -116,7 +116,7 @@ export function mountOwnElementView(arena: Phaser.Scene, view: RenderView, reduc
     wasReduced = reduced;
     const now = view.tick;
     const u = (under ??= arena.add.graphics().setDepth(DEPTH));
-    const g = (glow ??= arena.add.graphics().setDepth(DEPTH + 0.1).setBlendMode(ADD));
+    const g = (glow ??= arena.add.graphics().setDepth(DEPTH + 0.1).setBlendMode(BLEND_ADD));
     u.clear();
     g.clear();
     drawn = [];

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
+import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { arcadeHeroScale, visualBox } from '../views/hero-scale';
 import { mute, toPts } from './grim-fx';
 import { StatusTracker, expireLook, loopAlpha, ringFraction } from './status-fx';
@@ -12,7 +12,7 @@ import { RING_STATUSES, ringFrame, stackRings, type RingArgs, type RingBody, typ
  */
 const BACK_DEPTH = -0.2;
 const FRONT_DEPTH = 6.15;
-const BENCHED_OR_DEAD = 16 | 32;
+const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 
 export interface StatusRingProbe {
   readonly rings: readonly { id: number; status: number; scale: number }[];

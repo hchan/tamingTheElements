@@ -3,7 +3,7 @@
 Status: design plus a view-only prototype. No `src/core` change. Source idea:
 [ideas/brainstorm/action-bar-rethink-hero-kits.md](../../ideas/brainstorm/action-bar-rethink-hero-kits.md). Related ideas:
 [bomb-traps](../../ideas/done/bomb-traps.md), [summon-temporary-minions](../../ideas/brainstorm/summon-temporary-minions.md),
-[elemental-cleanse](../../ideas/brainstorm/elemental-cleanse.md). Game code names (Arcade ruleset, `Cmd.trap`) never reach players;
+[elemental-cleanse](../../ideas/done/elemental-cleanse.md). Game code names (Arcade ruleset, `Cmd.trap`) never reach players;
 the player-facing word for the third slot is the hero's own thing name below.
 
 ## 1. What exists today (read from `src/core/data`, `src/game/hud/action-bar.ts`)
@@ -28,7 +28,7 @@ Four common slots, identical for every hero (same key, same icon family, same re
 | Group | Slot | Notes |
 | --- | --- | --- |
 | COMMON | Guard | as today (hold; meter 0..1000) |
-| COMMON | Cleanse | new, 10 s (500 ticks) for all four elements, per [elemental-cleanse](../../ideas/brainstorm/elemental-cleanse.md); water drop, fire burn-off, earth shell break, air gust |
+| COMMON | Cleanse | new, 10 s (500 ticks) for all four elements, per [elemental-cleanse](../../ideas/done/elemental-cleanse.md); water drop, fire burn-off, earth shell break, air gust |
 | COMMON | Elemental | the element's own ability (Ember, Stoneskin, Gale; water's Cleanse is then the common Cleanse, so water gets a new common elemental, proposed: Undertow, a short pull toward the caster, same 1250 tick cooldown) |
 | COMMON | Weather | change weather with its animation (today a charge meter, `WEATHER_CHARGE_FULL`) |
 | HERO | 1, 2 | the two signature abilities, unchanged |

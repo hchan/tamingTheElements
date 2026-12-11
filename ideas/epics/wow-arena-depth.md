@@ -21,7 +21,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [wow-arena-ladder-seasons](../done/wow-arena-ladder-seasons.md)
 - [wow-rewards-and-titles](../done/wow-rewards-and-titles.md)
 - [wow-arena-spectator-and-replays](../done/wow-arena-spectator-and-replays.md)
-- [giant-heroes-size-for-speed](../brainstorm/giant-heroes-size-for-speed.md)
+- [giant-heroes-size-for-speed](../done/giant-heroes-size-for-speed.md)
 
 ## Bundles (2026-11-17)
 
@@ -39,7 +39,7 @@ All three bundles come after the fight-side SIM bundles (AB, GF, SF, MV).
 
 ### WA-2 Arena layout and cooldowns
 
-- Members: [wow-cooldown-trading](../done/wow-cooldown-trading.md), [wow-line-of-sight-and-pillars](../done/wow-line-of-sight-and-pillars.md), [wow-battleground-objectives](../done/wow-battleground-objectives.md), [giant-heroes-size-for-speed](../brainstorm/giant-heroes-size-for-speed.md)
+- Members: [wow-cooldown-trading](../done/wow-cooldown-trading.md), [wow-line-of-sight-and-pillars](../done/wow-line-of-sight-and-pillars.md), [wow-battleground-objectives](../done/wow-battleground-objectives.md), [giant-heroes-size-for-speed](../done/giant-heroes-size-for-speed.md)
 - Size: L
 - Shared files: src/core/sim/*, src/core/rules/*, Arena.ts
 - Flags: SIM, needs browser/e2e for pillars

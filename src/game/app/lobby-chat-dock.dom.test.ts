@@ -5,8 +5,8 @@ import { encodeRoomOpen, nameBytes } from '../net/ws/lobby-protocol';
 import { initialLobbyState, type LobbyState } from '../net/ws/lobby-state';
 import type { OnlineClient } from '../net/ws/online-client';
 import { lobbyChatState, mountLobbyChatDock, type LobbyChatDock } from './lobby-chat-dock';
+import { FORBIDDEN_WORDS_RE as FORBIDDEN } from '@ui/forbidden-words-testkit';
 
-const FORBIDDEN = /\b(classic|arcade|ruleset|capture)\b/i;
 
 /** Two chat clients joined back to back (the fake lobby relay does not carry chat). */
 class Peer {

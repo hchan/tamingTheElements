@@ -14,9 +14,13 @@ describe('advanceKonami', () => {
   it('resets on a wrong key', () => {
     expect(advanceKonami(5, 'KeyZ')).toBe(0);
   });
-  it('a wrong key that is the first key restarts at 1 ; a stray key before the sequence is harmless', () => {
-    expect(advanceKonami(2, 'ArrowUp')).toBe(1);
+  it('a wrong key that is the first key falls back by prefix overlap ; a stray key before the sequence is harmless', () => {
+    expect(advanceKonami(2, 'ArrowUp')).toBe(2);
     expect(run(['KeyZ', ...KONAMI])).toBe(KONAMI.length);
+  });
+  it('unlocks with an extra leading Up (overlap fallback)', () => {
+    expect(run(['ArrowUp', ...KONAMI])).toBe(KONAMI.length);
+    expect(run(['ArrowUp', 'ArrowUp', ...KONAMI])).toBe(KONAMI.length);
   });
   it('does not complete with a missing final key', () => {
     expect(run(KONAMI.slice(0, -1))).toBe(KONAMI.length - 1);

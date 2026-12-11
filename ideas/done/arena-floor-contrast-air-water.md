@@ -31,3 +31,4 @@ Extend the floor/hero luminance contrast test (`floor-hero-contrast-test` family
 ## Progress
 
 - 2026-12-01 (arena-floor-contrast-air-water): follow-up a floor veil done (air 0.5 to 0.58, water 0 to 0.4, pinned in terrain-tiles.test.ts). Still open: rim light or contact shadow for Echo and Curomo, b, c, d, e (and terrain-floor.ts held by another builder).
+- 2026-12-08 (merged branch worktree-agent-afa3261327df3e8cd onto main): kept main's veil alphas (fire 0.14, water 0.4, air 0.6) and `GALE_WARN`; added the darker, less saturated veil colours (`FLOOR_VEIL_COLORS`, `floorVeilColor`), firmer water and air telegraph borders (`WARN_OUTLINE`, hazard-look.ts) and a cool contact pool under each fighter on air (stage-shade.ts, `AIR_SHADE_*`); test `src/game/fx/floor-contrast-air-water.test.ts`. Still open: Curomo contact shadow or rim light on water, c (edge slabs), d (earth crystal), e (decor alpha under telegraphs).

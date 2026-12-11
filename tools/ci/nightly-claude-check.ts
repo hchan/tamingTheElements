@@ -2,7 +2,7 @@
 // Run: node --import tsx tools/ci/nightly-claude-check.ts   (a pnpm script `nightly:claude-check` is a follow-up: package.json is shared).
 // Prints only the verdict line (the blocker text is already redacted); never prints env values.
 import { spawnSync } from 'node:child_process';
-import { claudeEnv, preflightBlocker, PREFLIGHT_ARGS } from './nightly-fix-logic';
+import { claudeEnv, claudeEnvDiagnosis, preflightBlocker, preflightArgs } from './nightly-fix-logic';
 
 /** What launchd gives a job: HOME, USER, LOGNAME, TMPDIR, a short fixed PATH and the shell, nothing else (plus the optional claude-env file location). */
 export function launchdEnv(real: Readonly<Record<string, string | undefined>>): Record<string, string | undefined> {
@@ -17,13 +17,16 @@ export function launchdEnv(real: Readonly<Record<string, string | undefined>>): 
 
 if (process.argv[1]?.endsWith('nightly-claude-check.ts')) {
   const env = claudeEnv(launchdEnv(process.env));
-  const r = spawnSync('claude', [...PREFLIGHT_ARGS], { env, encoding: 'utf8', timeout: 120_000, cwd: process.cwd() });
-  const blocker = preflightBlocker({
-    code: r.status ?? 1,
-    stdout: r.stdout ?? '',
-    stderr: `${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}`,
-    timedOut: r.error?.message.includes('ETIMEDOUT') ?? false,
-  });
+  const r = spawnSync('claude', preflightArgs(env['HOME']), { env, encoding: 'utf8', timeout: 120_000, cwd: process.cwd() });
+  const blocker = preflightBlocker(
+    {
+      code: r.status ?? 1,
+      stdout: r.stdout ?? '',
+      stderr: `${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}`,
+      timedOut: r.error?.message.includes('ETIMEDOUT') ?? false,
+    },
+    claudeEnvDiagnosis(launchdEnv(process.env)),
+  );
   process.stdout.write(blocker ? `FAIL ${blocker}\n` : 'OK claude authenticated under the launchd-like env\n');
   process.exit(blocker ? 1 : 0);
 }

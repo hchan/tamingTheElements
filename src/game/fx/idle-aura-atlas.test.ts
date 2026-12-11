@@ -82,7 +82,7 @@ describe('ensureAtlas', () => {
     const f = fake({ px });
     ensureAtlas(f.scene);
     const d = f.put?.data;
-    expect(d).toBeDefined();
+    expect(d?.length).toBe(W * H * 4);
     if (!d) return;
     const a0 = Math.round(255 * (0.72 + 0.28 * hash01(0, 21)));
     const l0 = Math.round(205 + 50 * hash01(0, 22));

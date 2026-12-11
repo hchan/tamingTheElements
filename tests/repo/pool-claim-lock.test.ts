@@ -48,14 +48,14 @@ describe('claim exclusive lock', () => {
       expect(existsSync(join(root, 'claims.lock'))).toBe(false);
     } finally { rmSync(base, { recursive: true, force: true }); }
   });
-  it('a busy live lock throws ClaimLockBusyError (named exit code 20), not a bare Error', () => {
+  it('a busy live lock throws ClaimLockBusyError (named exit code 24), not a bare Error', () => {
     mkdirSync(scratch, { recursive: true });
     const root = mkdtempSync(join(scratch, 'busy-'));
     try {
       mkdirSync(join(root, 'claims.lock'));
       writeFileSync(join(root, 'claims.lock', 'owner.json'), JSON.stringify(makeOwner('busy')));
       expect(() => withClaimLock(root, () => 'x', 60)).toThrow(ClaimLockBusyError);
-      expect(EXIT_CLAIM_LOCK_BUSY).toBe(20);
+      expect(EXIT_CLAIM_LOCK_BUSY).toBe(24);
       expect(existsSync(join(root, 'claims.lock'))).toBe(true);
     } finally { rmSync(root, { recursive: true, force: true }); }
   });

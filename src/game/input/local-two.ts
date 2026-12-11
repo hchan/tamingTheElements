@@ -1,4 +1,4 @@
-import { GAME_ACTIONS, codeLabel, type Bindings, type GameAction } from '../platform/input/bindings';
+import { DEFAULT_BINDINGS, GAME_ACTIONS, codeLabel, type Bindings, type GameAction } from '../platform/input/bindings';
 
 /**
  * Local two-player Arcade Versus (two humans, one keyboard): Player 2's fixed key set, on the right-hand block so it never
@@ -40,9 +40,25 @@ const COMPACT: readonly (readonly [GameAction, string])[] = [
 /** "Player 2: I J K L move, U attack, ...": the keys of one binding set, in words (never colour). `compact` keeps the core keys only. */
 export function controlsHint(who: string, b: Bindings, compact = false): string {
   const keys = (a: GameAction): string => b[a].map(codeLabel).join('/');
-  const move = (['up', 'left', 'down', 'right'] as const).map((a) => (b[a][b[a].length - 1] ? codeLabel(b[a][b[a].length - 1] as string) : '')).join(' ');
+  const move = (['up', 'left', 'down', 'right'] as const).flatMap((a) => { const last = b[a][b[a].length - 1]; return last ? [codeLabel(last)] : []; }).join(' ');
   return `${who}: ${move} move, ${(compact ? COMPACT : HINT).filter(([a]) => b[a].length > 0).map(([a, w]) => `${keys(a)} ${w}`).join(', ')}`;
 }
 
 /** Every key bound in a set, for the conflict checks. */
 export const boundCodes = (b: Bindings): string[] => GAME_ACTIONS.flatMap((a) => [...b[a]]);
+
+/**
+ * Player 1's keys for a local two-player match: every code Player 2 uses is dropped from them, so one key never drives both
+ * players (the fighting-game preset puts P1 on J K L I U O N M, which are P2's). P1 keeps its other keys (Space, Enter, the number
+ * row); an action left with none falls back to the default keys that P2 does not use. Returns `b` itself when nothing clashes.
+ */
+export function playerOneForLocalTwo(b: Bindings): Bindings {
+  const p2 = new Set(boundCodes(P2_BINDINGS));
+  if (!boundCodes(b).some((c) => p2.has(c))) return b;
+  const out: Record<GameAction, readonly string[]> = { ...b };
+  for (const a of GAME_ACTIONS) {
+    const kept = b[a].filter((c) => !p2.has(c));
+    out[a] = kept.length > 0 || b[a].length === 0 ? kept : DEFAULT_BINDINGS[a].filter((c) => !p2.has(c));
+  }
+  return out;
+}

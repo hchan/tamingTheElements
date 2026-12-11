@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readRuns } from '../../tools/ci/run-ledger';
 import { pushStatusPath, recordEarlyExit } from '../../tools/ci/nightly-push';
+import { fakeSha } from './helpers/fake-sha';
 
 const hooks = vi.hoisted(() => ({ throwNext: false }));
 vi.mock('../../tools/ci/run-ledger', async (orig) => {
@@ -16,7 +17,7 @@ vi.mock('../../tools/ci/run-ledger', async (orig) => {
   };
 });
 
-const SHA = 'd'.repeat(40);
+const SHA = fakeSha('d');
 const NB = '2026-11-30T02:00:00.000Z';
 
 describe('push dual-writes the run ledger', () => {

@@ -7,7 +7,8 @@ import { waitForArena } from './support/wait';
 const WEATHER = 1 << 14;
 const INTRO = 91;
 const CASES: ReadonlyArray<readonly [string, string, number]> = [['water', 'curomo', 2], ['air', 'echo', 4]];
-interface Marker { kind: number; phase: 'warn' | 'active'; x: number; y: number; w: number; h: number }
+interface Marker { kind: number; phase: 'warn' | 'active'; x: number; y: number; w: number; h: number; chip?: { rect: Box; foes: Box[] } }
+interface Box { x: number; y: number; w: number; h: number }
 
 const frames = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
 const hazard = async (page: Page): Promise<Marker | undefined> => {
@@ -40,7 +41,14 @@ for (const [element, hero, stage] of CASES) {
     const lane = (await hazard(page)) ?? m;
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [, foe] = a.characters(); a.place(foe.id, ${String(Math.round(lane.x + lane.w / 2))}, ${String(Math.round(lane.y + lane.h / 2))}, 4); })()`);
     await frames(page);
-    expect((await hazard(page))?.kind).toBe(stage);
+    const placed = await hazard(page);
+    expect(placed?.kind).toBe(stage);
+    // The gust chip label (chipClearY/chipClearX) must clear every fighter's padded box, not just look clear in the shot.
+    if (placed?.chip) {
+      const c = placed.chip.rect;
+      const hits = placed.chip.foes.filter((r) => c.x + c.w > r.x && c.x < r.x + r.w && c.y + c.h > r.y && c.y < r.y + r.h);
+      expect(hits).toEqual([]);
+    } else if (stage === 4) throw new Error('gust warning chip not reported by the probe');
     expect((await page.locator('#game canvas').screenshot({ path: info.outputPath(`foe-overlap-${element}-foe.png`) })).length).toBeGreaterThan(2000);
     expect(errors).toEqual([]);
   });

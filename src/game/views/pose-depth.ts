@@ -18,8 +18,8 @@ export const CAST_HOLD_MS = 220;
 export const PROJ_CAST_Z = 0.25;
 export const PROJ_CAST_GAP_MS = 400;
 /** Fast in, slow out; no overshoot. */
-export const TAU_IN_MS = 60;
-export const TAU_OUT_MS = 140;
+const TAU_IN_MS = 60;
+const TAU_OUT_MS = 140;
 export const SHADOW_GROW = 0.1;
 export const SHADOW_DARKEN = 0.2;
 export const SHADOW_ALPHA_CAP = 0.7;

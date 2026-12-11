@@ -27,9 +27,9 @@ describe('terrain data rows (FUN-DESIGN 2.15)', () => {
     expect([w.state.x[0], w.state.x[1]]).toEqual([ARCADE_P1_START_X, ARCADE_P2_START_X]);
     // WP 38d: the old 1280 spawns, centred in the 1920 arena.
     const span = (arcadePlayfield().w - ARENA_WIDTH) / 2;
-    expect(ARCADE_P2_START_X).toBe(span + 1280 - 160 - CHARACTER_WIDTH);
-    expect(ARCADE_P1_START_X).toBe(span + 160);
-    expect([ARCADE_P1_START_X, ARCADE_P2_START_X]).toEqual([480, 1360]);
+    expect(ARCADE_P2_START_X).toBe(span + 1280 - 320 - CHARACTER_WIDTH);
+    expect(ARCADE_P1_START_X).toBe(span + 320);
+    expect([ARCADE_P1_START_X, ARCADE_P2_START_X]).toEqual([640, 1200]);
   });
 
   it('1 HP per 50 ticks is 10 pm of a 100 HP hero', () => {

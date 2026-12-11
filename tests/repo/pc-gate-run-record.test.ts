@@ -1,13 +1,13 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SUMMARY_FETCH, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
 import { EMPTY_STATUS } from '../../tools/ci/pc-gate-logic';
 import { readNotices } from '../../tools/ci/red-notices';
 import { LEDGER_FILE, readLedger } from '../../tools/ci/pc-run-ledger';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 const NOON = new Date(2026, 10, 30, 12, 0);
 let dir: string;

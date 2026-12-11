@@ -43,5 +43,5 @@ P3. Super cut-in is still a thin banner versus MvC full-screen portrait slam (ca
 
 ## Triage 2026-11-21 (code-checked)
 
-Fixed: arcade-tag selector (`tests/e2e/arcade-tag.spec.ts:145,208` now use `.matchEndSummary`), result word contrast and loss/draw portraits (r93), duplicate Rounds text (r94), first-run card (r93), Help chips (r94). Dropped (phone/portrait): sky band, Online copy at 360, 390 wrapping. Design, tracked: super cut-in banner (`ideas/brainstorm/sf-super-cinematics.md`); later match-end polish is in `ideas/done/qa-r107-findings.md`.
+Fixed: arcade-tag selector (`tests/e2e/arcade-tag.spec.ts:145,208` now use `.matchEndSummary`), result word contrast and loss/draw portraits (r93), duplicate Rounds text (r94), first-run card (r93), Help chips (r94). Dropped (phone/portrait): sky band, Online copy at 360, 390 wrapping. Design, tracked: super cut-in banner (`ideas/done/sf-super-cinematics.md`); later match-end polish is in `ideas/done/qa-r107-findings.md`.
 Open: none.

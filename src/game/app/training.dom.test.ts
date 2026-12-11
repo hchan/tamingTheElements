@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_BINDINGS } from '../platform/input/bindings';
 import { HELP_LINKS } from '@ui/screens/help';
 import { resolveRoute, routeTitle } from '@ui/router';
 import { heldInput } from './training-input-model';
-import { mountTraining, unmountTraining } from './training';
+import { mountTraining, unmountTraining, type TrainingRunner } from './training';
+import { TRAINING_PANEL_ID } from './training-panel-view';
 
 const key = (type: 'keydown' | 'keyup', code: string): void => {
   document.dispatchEvent(new KeyboardEvent(type, { code }));
@@ -37,7 +38,7 @@ describe('training page', () => {
 
   it('mounts the panel and a live input display, and unmounts cleanly', () => {
     mountTraining(document.body);
-    expect(document.querySelectorAll('#trainingPanel button')).toHaveLength(7);
+    expect(document.querySelectorAll(`#${TRAINING_PANEL_ID} button`)).toHaveLength(8);
     const out = document.getElementById('trainingInputKeys') as HTMLElement;
     expect(out.textContent).toBe('·');
     key('keydown', 'ArrowRight');
@@ -49,6 +50,120 @@ describe('training page', () => {
     unmountTraining();
     key('keydown', 'KeyE');
     expect(out.textContent).toBe('·');
-    expect(document.getElementById('trainingPanel')).toBeNull();
+    expect(document.getElementById(TRAINING_PANEL_ID)).toBeNull();
+  });
+});
+
+describe('training page when the session chunk fails to load', () => {
+  const fakeRunner: TrainingRunner = () => ({
+    run: () => undefined,
+    stop: () => undefined,
+  });
+  const load = async (): Promise<typeof import('./training')> => {
+    vi.resetModules();
+    vi.doMock('./training-setup', () => {
+      throw new Error('chunk gone');
+    });
+    return import('./training');
+  };
+  afterEach(() => {
+    vi.doUnmock('./training-setup');
+    document.body.replaceChildren();
+  });
+
+  it('shows an error screen while the page is mounted', async () => {
+    const { createTrainingPage } = await load();
+    const page = createTrainingPage(document, fakeRunner, { list: () => Promise.resolve([]) });
+    document.body.append(page.root);
+    await vi.waitFor(() => {
+      expect(page.root.querySelector('h1')?.textContent).toBe('Training could not start');
+    });
+    expect(page.root.querySelector('[role="alert"] a')?.getAttribute('href')).toBe('#main');
+    page.dispose();
+  });
+
+  it('shows nothing once disposed', async () => {
+    const { createTrainingPage } = await load();
+    const page = createTrainingPage(document, fakeRunner, { list: () => Promise.resolve([]) });
+    document.body.append(page.root);
+    page.dispose();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(page.root.querySelector('[role="alert"]')).toBeNull();
+    expect(page.root.querySelector('h1')?.textContent).toBe('Training');
+  });
+});
+
+const proc = (globalThis as unknown as { process: { on: (e: string, f: (r: unknown) => void) => void; off: (e: string, f: (r: unknown) => void) => void } }).process;
+describe('training page when the hitbox overlay chunk fails to load', () => {
+  const fakeRunner: TrainingRunner = () => ({ run: () => undefined, stop: () => undefined });
+  const rejections: unknown[] = [];
+  const onReject = (e: unknown): void => { rejections.push(e); };
+  afterEach(() => {
+    proc.off('unhandledRejection', onReject);
+    vi.doUnmock('./training-setup');
+    vi.doUnmock('../fx/hitbox-overlay');
+    document.body.replaceChildren();
+  });
+
+  it('carries on without the overlay and raises no unhandled rejection', async () => {
+    rejections.length = 0;
+    proc.on('unhandledRejection', onReject);
+    vi.resetModules();
+    const events = { on: vi.fn(), once: vi.fn() };
+    vi.doMock('./training-setup', () => ({
+      trainingSession: (_run: unknown, _seed: number, _o: unknown, onScene: (a: unknown, v: unknown, al: unknown) => void) => {
+        onScene({ events }, {}, 1);
+        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, reset: () => undefined, start: () => undefined };
+      },
+    }));
+    vi.doMock('../fx/hitbox-overlay', () => { throw new Error('chunk gone'); });
+    const { createTrainingPage } = await import('./training');
+    const page = createTrainingPage(document, fakeRunner, { list: () => Promise.resolve([]) });
+    document.body.append(page.root);
+    await vi.waitFor(() => { expect(events.on).toHaveBeenCalled(); });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(rejections).toEqual([]);
+    expect(page.root.querySelector('[role="alert"]')).toBeNull();
+    page.dispose();
+  });
+});
+
+describe('training page Assist row', () => {
+  const fakeRunner: TrainingRunner = () => ({ run: () => undefined, stop: () => undefined });
+  const session = { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, reset: () => undefined, start: () => undefined };
+  const row = (page: { root: HTMLElement }): Element | null => page.root.querySelector('[data-row="frameDataAssist"]');
+  afterEach(() => {
+    vi.doUnmock('./training-setup');
+    document.body.replaceChildren();
+  });
+  const open = async (opts: import('./training').TrainingPageOptions): Promise<{ root: HTMLElement; dispose: () => void }> => {
+    vi.resetModules();
+    vi.doMock('./training-setup', () => ({ trainingSession: () => session }));
+    const { createTrainingPage } = await import('./training');
+    const page = createTrainingPage(document, fakeRunner, { list: () => Promise.resolve([]) }, opts);
+    document.body.append(page.root);
+    await new Promise((r) => setTimeout(r, 20));
+    return page;
+  };
+
+  it('has no row with the real rules, even with a partner', async () => {
+    const page = await open({ pick: { player: 'sindarosa', enemy: 'rokcore', level: 'normal', partner: 'fiara' } as never });
+    expect(row(page)).toBeNull();
+    page.dispose();
+  });
+
+  it('shows the partner row with assists on', async () => {
+    const { ASSIST_COOLDOWN_TICKS, ASSIST_TABLE } = await import('@core/index');
+    const assistRules = { enabled: true, cooldownTicks: ASSIST_COOLDOWN_TICKS, table: ASSIST_TABLE };
+    const page = await open({ pick: { player: 'sindarosa', enemy: 'rokcore', level: 'normal', partner: 'fiara' } as never, assistRules });
+    expect(row(page)?.textContent).toMatch(/^Assist: /);
+    page.dispose();
+  });
+
+  it('has no row when the pick has no partner, assists on', async () => {
+    const { ASSIST_COOLDOWN_TICKS, ASSIST_TABLE } = await import('@core/index');
+    const page = await open({ assistRules: { enabled: true, cooldownTicks: ASSIST_COOLDOWN_TICKS, table: ASSIST_TABLE } });
+    expect(row(page)).toBeNull();
+    page.dispose();
   });
 });

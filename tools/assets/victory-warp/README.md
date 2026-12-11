@@ -2,7 +2,7 @@
 
 Scripts behind the approved roster24 victory stills (flat #808080 backdrop, 1024x1024). Run from the repo root.
 Python: `~/claudetmp/venv/bin/python -I <script>`; rembg script: `~/claudetmp/rembg-venv/bin/python -I`.
-Inputs and outputs live in the gitignored `.scratch/` (mattes in `.scratch/matte/`, made by `tools/assets/matte/matte.py`).
+Inputs and outputs live in the gitignored `.scratch/` (mattes in `.scratch/matte/`, made by a matte script that is no longer in the tree).
 
 | Script | Produces | Inputs |
 | --- | --- | --- |

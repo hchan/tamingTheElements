@@ -1,14 +1,18 @@
 import { getCharacter, type CharacterId } from '@core/index';
 import { raceLabel } from '@ui/screens/arcade-versus';
-import { tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
+import { TOUR_AGAIN_ID, tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
 import { elementGlyph, mapLayout, tourMapView } from '@ui/screens/tour-map';
 import { getBindings } from '../platform/input/bindings';
+import { resultBackdrop } from '@ui/screens/select-backdrop';
+import { applyBackdrop } from '../platform/splash-art';
 import { getPrefs } from '../platform/a11y/prefs';
+import { plural } from '../platform/text';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { anySnag, firstRunSeen } from './first-run-hint';
 import { tourKeysDesktop } from './tour-controls';
 import { locationName } from './tour-match';
 import { TOUR_CONTINUES, TOUR_STAGES, buildTour, type TourRun, type TourStage } from './tour-model';
+import { tourTitleCard } from './tour-title-card';
 import { tourHour } from './tour-hour';
 import { bonusTierLabel, type bonusTier } from './bonus-stage-model';
 import { bonusResultLines } from './bonus-stage-view';
@@ -56,43 +60,54 @@ export function splashView(r: TourRun, stage: TourStage): HTMLElement {
     const id = ids[0] as CharacterId;
     return { ...member(id), who, bench: ids.slice(1).map(member) };
   };
-  return tourSplashView(
-    `Stage ${String(stage.index + 1)} of ${String(TOUR_STAGES)}`,
+  const title = tourTitleCard(stage);
+  const view = tourSplashView(
+    title.kicker,
     lead(r.hero, 'You'),
     lead(stage.opponents, 'Opponent'),
     (e) => elementGlyph(e, 32),
     stage.location === 'void' ? locationName(stage) : `${locationName(stage)} arena`,
+    title.subtitle,
+    title.boss,
   );
+  // Decoration only: a Void stage has no element art, so applyBackdrop leaves the plain screen.
+  void applyBackdrop(view, 'vs', stage.location);
+  return view;
 }
 
 /** Card for a finished (won) tour: heroes, a two-line summary and Play again. */
 export function victoryCard(r: TourRun, onAgain: () => void): HTMLElement {
   const sum = runSummary(r, raceLabel);
-  return tourVictoryView({
+  const view = tourVictoryView({
     heroes: r.hero.map((id) => ({ id, name: raceLabel(id) })),
     lines: sum.lines.slice(0, 2),
     onAgain,
   });
+  resultBackdrop(view, 'win', r.hero[0]); // decoration only
+  return view;
 }
 
 export function overCard(r: TourRun, n: string, onAgain: () => void): HTMLElement {
   const sum = runSummary(r, raceLabel);
-  return tourCardView({
+  const view = tourCardView({
     id: 'tourOver',
     heading: 'Game over',
     lines: [`The tour ended at ${n}: no continues were left or you gave up.`, ...sum.lines],
-    actions: [{ id: 'tourAgain', label: 'Play again', onClick: onAgain }],
+    actions: [{ id: TOUR_AGAIN_ID, label: 'Play again', onClick: onAgain }],
   });
+  resultBackdrop(view, 'loss', r.hero[0]); // decoration only
+  return view;
 }
 
 export function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp: () => void): HTMLElement {
-  const left = `${String(r.continues)} of ${String(TOUR_CONTINUES)} continues left`;
+  const none = r.continues === 0;
+  const left = none ? 'No continues left: the tour is over.' : `${String(r.continues)} of ${String(TOUR_CONTINUES)} continues left.`;
   return tourCardView({
     id: 'tourLost',
     heading: `Defeat at ${n}`,
-    lines: [`${left}.${r.continues === 0 ? ' None left: the tour is over.' : ''}`],
+    lines: [left],
     actions: [
-      { id: 'tourContinue', label: `Continue (${String(r.continues)} left)`, disabled: r.continues === 0, onClick: onContinue },
+      { id: 'tourContinue', label: none ? 'Continue' : `Continue (${String(r.continues)} left)`, disabled: none, onClick: onContinue },
       { id: 'tourGiveUp', label: 'Give up', onClick: onGiveUp },
     ],
   });
@@ -104,7 +119,7 @@ export function resumeCard(saved: TourRun, onResume: () => void, onNew: () => vo
     id: 'tourResume',
     heading: 'World Tour',
     lines: [
-      `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${String(saved.continues)} continues left, team ${saved.hero.map(raceLabel).join(', ')}.`,
+      `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${plural(saved.continues, 'continue')} left, team ${saved.hero.map(raceLabel).join(', ')}.`,
     ],
     actions: [
       { id: 'tourResumeRun', label: 'Resume', onClick: onResume },

@@ -8,6 +8,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseJsonl } from './jsonl-read';
 
 export const SNAPSHOT_FILE = '.scratch/progress-snapshot.jsonl';
 export const IDEA_FOLDERS = ['brainstorm', 'in-progress', 'done', 'epics'] as const;
@@ -64,19 +65,13 @@ export function buildSnapshot(hour: string, logs: { merges: string; done: string
 
 /** Parse snapshot JSONL leniently: bad lines are skipped. */
 export function parseSnapshots(text: string): Snapshot[] {
-  const out: Snapshot[] = [];
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    try {
-      const o = JSON.parse(line) as Partial<Snapshot>;
-      if (typeof o.hour === 'string' && Number.isFinite(Date.parse(o.hour)) && typeof o.merges === 'number' && typeof o.ideasDone === 'number') {
-        out.push({ hour: o.hour, merges: o.merges, ideasDone: o.ideasDone, folders: o.folders ?? {} });
-      }
-    } catch {
-      /* skip */
+  return parseJsonl<Snapshot>(text, (v) => {
+    const o = v as Partial<Snapshot>;
+    if (typeof o.hour === 'string' && Number.isFinite(Date.parse(o.hour)) && typeof o.merges === 'number' && typeof o.ideasDone === 'number') {
+      return { hour: o.hour, merges: o.merges, ideasDone: o.ideasDone, folders: o.folders ?? {} };
     }
-  }
-  return out;
+    return undefined;
+  }).rows;
 }
 
 /** Insert or replace the snapshot for its hour, keep lines in hour order, and return the new file text. */

@@ -1,3 +1,4 @@
+import { focusHeading } from '@ui/keyboard';
 import { onNotice } from '../platform/storage/notices';
 
 /**
@@ -13,9 +14,13 @@ export function mountNoticeBanner(doc: Document = document): () => void {
   const dismiss = doc.createElement('button');
   dismiss.type = 'button';
   dismiss.textContent = 'Dismiss';
+  dismiss.setAttribute('aria-label', 'Dismiss notice');
   dismiss.addEventListener('click', () => {
+    // A hidden button cannot keep focus; hand it to the screen heading instead of letting it fall to <body>.
+    const hadFocus = doc.activeElement === dismiss;
     banner.hidden = true;
     text.textContent = '';
+    if (hadFocus) focusHeading(doc);
   });
   banner.append(text, ' ', dismiss);
   doc.body.prepend(banner);

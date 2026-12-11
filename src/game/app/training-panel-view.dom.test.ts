@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
-import { trainingPanel } from './training-panel-view';
+import { assistFrameData } from './training-frame-data';
+import { clipRowsFor, trainingPanel } from './training-panel-view';
 
 const btn = (root: HTMLElement, id: string): HTMLButtonElement => {
   const b = root.querySelector<HTMLButtonElement>(`[data-row=${id}]`);
@@ -125,5 +126,35 @@ describe('trainingPanel', () => {
     expect(p.state()).toMatchObject({ ghostReplayId: 4, ghost: 'p1' });
     expect(btn(p.root, 'ghost').textContent).toBe('Ghost: Replay 2 of 2 (1970‑01‑01) P1');
     expect(onChange).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('clipRowsFor', () => {
+  it('returns no rows without a request callback', () => {
+    expect(clipRowsFor({ phase: 'empty' })).toEqual([]);
+  });
+
+  it('a ready clip with a request gives a status line plus Record and Clear buttons', () => {
+    const request = vi.fn();
+    const rows = clipRowsFor({ phase: 'ready', ticks: 50 }, request);
+    expect(rows.map((r) => r.dataset.row)).toEqual(['clipStatus', 'clipRecord', 'clipClear']);
+    expect(rows[0]?.textContent).toBe('Dummy clip: 50f (1.0s)');
+    rows[1]?.click();
+    rows[2]?.click();
+    expect(request.mock.calls).toEqual([['record'], ['clear']]);
+  });
+});
+
+describe('trainingPanel assist row', () => {
+  const rules = { enabled: true, cooldownTicks: 300, table: [{ hero: 'fiara', stayTicks: 80 }] };
+  it('shows a labelled Assist row with active and recovery frames under the rules override', () => {
+    const { p } = make();
+    p.setAssistFrameData(assistFrameData('fiara', rules));
+    expect(p.root.querySelector('[data-row=frameDataAssist]')?.textContent).toBe('Assist: Startup n/a / Active 80f / Recovery 300f (total 380f)');
+  });
+  it('has no Assist row with the real rules (assists off)', () => {
+    const { p } = make();
+    p.setAssistFrameData(assistFrameData('fiara'));
+    expect(p.root.querySelector('[data-row=frameDataAssist]')).toBeNull();
   });
 });

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { runSlot } from '../../tools/ci/nightly-diagnose-slot';
 import { pendingStatus, notRunStatus, stillRunningStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const RAW = 'raw-20261130-230000-full-abc';
 const pend = pendingStatus(SHA, RAW, '2026-11-30T23:00:00.000Z');
 

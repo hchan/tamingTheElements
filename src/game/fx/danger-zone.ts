@@ -10,8 +10,8 @@
 export const DANGER_FLASH_TICKS = 12;
 /** Alpha once the strong phase is over. */
 export const DANGER_STEADY_ALPHA = 0.55;
-export const DASH_PX = 14;
-export const GAP_PX = 8;
+const DASH_PX = 14;
+const GAP_PX = 8;
 export const BRACKET_PX = 22;
 
 /** Outline alpha by age in ticks. Normal motion: bright and pulsing for the first DANGER_FLASH_TICKS, then steady. Reduced: steady. */

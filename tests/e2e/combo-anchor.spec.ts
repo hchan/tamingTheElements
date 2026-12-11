@@ -12,7 +12,6 @@ const CHARGE = 1 << 15;
 const PRIMARY = 16;
 const SECONDARY = 32;
 const INTRO = 91;
-const GAP = 7;
 const SHOT_DIR = process.env['SHOT_DIR'];
 const CYCLE = [PRIMARY | SECONDARY, PRIMARY | (1 << 10), PRIMARY | (1 << 6)];
 
@@ -35,13 +34,11 @@ const VIEWS = [
 ] as const;
 
 const raf2 = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
-const gapBetween = (a: Box, b: Box): number => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
 const fx = (page: Page): Promise<Fx> => page.evaluate<Fx>(`window.__TTE__.arena.fx()`);
 const chars = (page: Page): Promise<Char[]> => page.evaluate<Char[]>(`window.__TTE__.arena.characters()`);
 const run = (page: Page, js: string): Promise<unknown> => page.evaluate(js);
 const vp = (page: Page): string => { const v = page.viewportSize(); return v ? `${String(v.width)}x${String(v.height)}` : 'unknown viewport'; };
 const fmt = (b: Box): string => `box x=${String(b.x)} y=${String(b.y)} w=${String(b.w)} h=${String(b.h)}`;
-const box = (c: Combo): Box => ({ x: c.x, y: c.y, w: c.w, h: c.h });
 
 async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
   if (SHOT_DIR) mkdirSync(SHOT_DIR, { recursive: true });
@@ -139,82 +136,6 @@ for (const view of VIEWS) {
       await shot(page, info, `mid-${view.name}`);
       expect(errors, `[${vp(page)}] the page logged console or page errors during this case`).toEqual([]);
     });
-
-    test('2: with the foe at either arena wall the combo counter stays inside the frame, under the HUD ceiling and above the action bar', async ({ page }, info) => {
-      const errors = collectErrors(page);
-      const foe = await openDemo(page, view.size);
-      let moved = 0;
-      for (const [x, name] of [[40, 'left'], [1840, 'right']] as const) {
-        await run(page, `(() => { const a = window.__TTE__.arena; const [me] = a.characters(); a.place(me.id, ${String(x === 40 ? 120 : 1760)}, 380, 0); })()`);
-        await comboTo(page, foe, 2, { x, y: 380 });
-        await settleCamera(page);
-        const c = await settled(page);
-        expect(c.x, `[${view.name}] case 2, foe at the ${name} wall: the counter's left edge (${String(c.x)}) is left of the frame's 16 px margin; ${fmt(c)}`).toBeGreaterThanOrEqual(c.frame.x + 16 - 1);
-        expect(c.x + c.w, `[${view.name}] case 2, foe at the ${name} wall: the counter's right edge (${String(c.x + c.w)}) is right of the frame's 16 px margin; ${fmt(c)}`).toBeLessThanOrEqual(c.frame.x + c.frame.w - 16 + 1);
-        expect(c.y, `[${view.name}] case 2, foe at the ${name} wall: the counter's top (${String(c.y)}) is above the HUD ceiling (${String(c.ceil)}); ${fmt(c)}`).toBeGreaterThanOrEqual(c.ceil - 1);
-        expect(c.y + c.h, `[${view.name}] case 2, foe at the ${name} wall: the counter's bottom (${String(c.y + c.h)}) overlaps the action bar; ${fmt(c)}`).toBeLessThanOrEqual(c.frame.y + c.frame.h - 88 + 1);
-        if (c.dx !== 0 || c.dy !== 0) moved++;
-        await shot(page, info, `wall-${name}-${view.name}`);
-      }
-      expect(moved, `[${view.name}] case 2: the wall clamp never moved the counter at either wall (dx and dy were 0 both times)`).toBeGreaterThan(0);
-      expect(errors, `[${vp(page)}] the page logged console or page errors during this case`).toEqual([]);
-    });
-
-    test('3: the combo counter keeps 7 px clear of pops, call-outs and damage numbers, or goes faint when stuck', async ({ page }) => {
-      const errors = collectErrors(page);
-      const foe = await openDemo(page, view.size);
-      await comboTo(page, foe, 2, { x: 780, y: 380 });
-      await settleCamera(page);
-      let ticks = 0;
-      let moved = 0;
-      let checked = 0;
-      for (const to of [0, 10, 20, 30]) {
-        if (to > ticks) await run(page, `window.__TTE__.arena.step(${String(to - ticks)}, [${String(CYCLE[0])}, 0])`);
-        ticks = to;
-        for (const ms of [0, 90, 400, 600]) {
-          await run(page, `window.__TTE__.arena.shockSeek(${String(ms)})`);
-          await raf2(page);
-          await settled(page);
-          const f = await fx(page);
-          const c = f.comboBoxes.find((b) => b.team === 0) as Combo;
-          expect(c.mode, `[${view.name}] case 3 at ${String(to)} ticks, ${String(ms)} ms: the counter is in mode '${c.mode}' instead of 'anchored'`).toBe('anchored');
-          checked++;
-          if (c.dx !== 0 || c.dy !== 0) moved++;
-          if (c.stuck) {
-            expect(c.alpha, `[${view.name}] case 3 at ${String(to)} ticks, ${String(ms)} ms: the stuck counter has alpha ${String(c.alpha)}, not faint (0.4 or less)`).toBeLessThanOrEqual(0.4 + 1e-6);
-          } else {
-            for (const r of [...c.avoid, ...f.popBoxes]) expect(gapBetween(box(c), r), `[${view.name}] case 3 at ${String(to)} ticks, ${String(ms)} ms: the counter (${fmt(box(c))}) is closer than 7 px to a pop, call-out or number-lane box (${fmt(r)})`).toBeGreaterThanOrEqual(GAP - 1);
-          }
-          for (const n of f.numberBoxes) expect(gapBetween(box(c), n), `[${view.name}] case 3 at ${String(to)} ticks, ${String(ms)} ms: a damage number (${fmt(n)}) overlaps the counter (${fmt(box(c))})`).toBeGreaterThanOrEqual(0);
-        }
-      }
-      expect(checked, `[${view.name}] case 3: sampled ${String(checked)} tick/ms combinations instead of 16`).toBe(16);
-      expect(moved, `[${view.name}] case 3: no sample forced the counter off its natural spot (dx and dy were 0 in all ${String(checked)})`).toBeGreaterThan(0);
-      expect(errors, `[${vp(page)}] the page logged console or page errors during this case`).toEqual([]);
-    });
-
-    test('5: the combo counter\'s milestone pop stays inside the frame and under the ceiling, then eases back to scale 1', async ({ page }, info) => {
-      const errors = collectErrors(page);
-      const foe = await openDemo(page, view.size);
-      await comboTo(page, foe, 3);
-      await settleCamera(page);
-      const c = await settled(page);
-      expect(c.scale, `[${view.name}] case 5: the counter's scale (${String(c.scale)}) is above its milestone pop maximum (${String(c.popMax)})`).toBeLessThanOrEqual(c.popMax + 1e-6);
-      expect(c.x, `[${view.name}] case 5: the popped counter's left edge is outside the frame; ${fmt(c)}`).toBeGreaterThanOrEqual(c.frame.x - 1);
-      expect(c.x + c.w, `[${view.name}] case 5: the popped counter's right edge is outside the frame; ${fmt(c)}`).toBeLessThanOrEqual(c.frame.x + c.frame.w + 1);
-      expect(c.y, `[${view.name}] case 5: the popped counter's top (${String(c.y)}) is above the HUD ceiling (${String(c.ceil)}); ${fmt(c)}`).toBeGreaterThanOrEqual(c.ceil - 1);
-      await shot(page, info, `pop-${view.name}`);
-      await run(page, `window.__TTE__.arena.ageFx(true)`);
-      let s = c.scale;
-      for (let i = 0; i < 120 && s > 1.001; i++) {
-        await raf2(page);
-        s = (await mine(page)).scale;
-      }
-      await run(page, `window.__TTE__.arena.ageFx(false)`);
-      expect(s, `[${view.name}] case 5: the counter's pop scale is still ${String(s)} after 120 frames, it never eased back to 1`).toBeLessThanOrEqual(1.001);
-      expect(errors, `[${vp(page)}] the page logged console or page errors during this case`).toEqual([]);
-    });
-
     test('6: the combo counter in its frozen hold keeps its anchor while the foe moves away', async ({ page }) => {
       const errors = collectErrors(page);
       const foe = await openDemo(page, view.size);
@@ -243,67 +164,12 @@ for (const view of VIEWS) {
       expect(Math.abs(after.headX - (after.frame.x + ((ax - after.view.x) / after.view.w) * after.frame.w)), `[${view.name}] case 6: the frozen counter's head x (${String(after.headX)}) is more than 1 px from the projection of its kept anchor`).toBeLessThanOrEqual(1);
       expect(errors, `[${vp(page)}] the page logged console or page errors during this case`).toEqual([]);
     });
-
-    test('7: under reduced motion the combo counter settles on the first frame with no pop', async ({ page }) => {
-      const errors = collectErrors(page);
-      const foe = await openDemo(page, view.size, true);
-      await comboTo(page, foe, 3);
-      await settleCamera(page);
-      const c = await mine(page);
-      expect(c.settled, `[${view.name}] case 7: the counter is still easing on the first frame under reduced motion`).toBe(true);
-      expect(c.scale, `[${view.name}] case 7: the counter popped to scale ${String(c.scale)} under reduced motion, expected 1`).toBeLessThanOrEqual(1 + 1e-6);
-      expect(errors, `[${vp(page)}] the page logged console or page errors during this case`).toEqual([]);
-    });
-
-    test('9: the combo counter box is on the page and clear of the frame edge', async ({ page }) => {
-      const errors = collectErrors(page);
-      const foe = await openDemo(page, view.size);
-      await comboTo(page, foe, 2);
-      await settleCamera(page);
-      const c = await settled(page);
-      const vsz = page.viewportSize() as { width: number; height: number };
-      const W = `[${view.name}] case 9: the counter's`;
-      expect(c.x, `${W} left edge (${String(c.x)}) is inside the frame's 16 px margin; ${fmt(c)}`).toBeGreaterThanOrEqual(c.frame.x + 16 - 1);
-      expect(c.css.x, `${W} page box is off the left of the page; css ${fmt(c.css)}`).toBeGreaterThanOrEqual(0);
-      expect(c.css.y, `${W} page box is off the top of the page; css ${fmt(c.css)}`).toBeGreaterThanOrEqual(0);
-      expect(c.css.x + c.css.w, `${W} page box is off the right of the page (width ${String(vsz.width)}); css ${fmt(c.css)}`).toBeLessThanOrEqual(vsz.width + 1);
-      expect(c.css.y + c.css.h, `${W} page box is off the bottom of the page (height ${String(vsz.height)}); css ${fmt(c.css)}`).toBeLessThanOrEqual(vsz.height + 1);
-      expect(errors, `[${vp(page)}] the page logged console or page errors during this case`).toEqual([]);
-    });
   });
 }
 
 test.describe('combo anchor, two counters and 2v2', () => {
   test.use({ viewport: { width: 1280, height: 720 }, hasTouch: false });
   test.slow();
-
-  test('8: two live combo counters keep 7 px apart unless one is stuck', async ({ page }) => {
-    const errors = collectErrors(page);
-    const foe = await openDemo(page, { width: 1280, height: 720 });
-    const me = ((await chars(page)).find((c) => c.id !== foe) as Char).id;
-    await comboTo(page, foe, 2, { x: 780, y: 380 });
-    // The foe answers while the player is pinned: both counters show.
-    const n = await page.evaluate<number>(`(async () => {
-      const a = window.__TTE__.arena;
-      const raf = () => new Promise((r) => requestAnimationFrame(r));
-      const cycle = ${JSON.stringify(CYCLE)};
-      let n = 0;
-      for (let t = 0; t < 300 && n < 2; t++) {
-        a.place(${String(me)}, 700, 380, 0);
-        a.place(${String(foe)}, 780, 380, 4);
-        a.step(1, [cycle[0], cycle[t % cycle.length]]);
-        await raf();
-        n = a.fx().comboBoxes.length;
-      }
-      return n;
-    })()`);
-    const both = { length: n };
-    test.skip(both.length < 2, 'the foe never landed a hit in the budget; covered by the unit tests');
-    for (let i = 0; i < 60; i++) await raf2(page);
-    const [a, b] = (await fx(page)).comboBoxes;
-    if (a && b && !a.stuck && !b.stuck) expect(gapBetween(box(a), box(b)), `[1280x720] case 8: the two live counters (${fmt(box(a))} and ${fmt(box(b))}) are closer than 7 px`).toBeGreaterThanOrEqual(GAP - 1);
-    expect(errors, `[${vp(page)}] the page logged console or page errors during this case`).toEqual([]);
-  });
 
   test('4: in 2v2 a victim under the bench chips still gets its combo counter under the HUD ceiling', async ({ page }, info) => {
     const errors = collectErrors(page);

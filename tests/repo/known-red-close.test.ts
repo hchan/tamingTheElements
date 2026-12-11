@@ -3,8 +3,9 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { greenRunsWithCorrupt, main } from '../../tools/ci/known-red';
 import { gitInit } from './helpers/git-fixture';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const valid = JSON.stringify({ state: 'pass', sha: SHA, finishedAt: '2026-12-01T00:00:00Z' });
 const dir = resolve('.scratch', 'known-red-history-test');
 

@@ -11,7 +11,10 @@ test('Training shows a live dummy match and Reset restarts it', async ({ page },
   await page.locator('li[data-route="training"] a').click();
   await waitForRoute(page, '#training');
   await expect(page.locator('#trainingArena canvas')).toHaveCount(1);
-  await page.locator('[data-row=dummyMode]').click();
+  const dummyModeRow = page.locator('[data-row=dummyMode]');
+  const modeBefore = await dummyModeRow.innerText();
+  await dummyModeRow.click();
+  await expect(dummyModeRow).not.toHaveText(modeBefore);
   await page.locator('[data-row=reset]').click();
   await expect(page.locator('#trainingArena canvas')).toHaveCount(1);
   await waitFor(page, 'the training match to run 50 ticks', `!!window.__TTE__ && !!window.__TTE__.arena && window.__TTE__.arena.tick >= 50`);

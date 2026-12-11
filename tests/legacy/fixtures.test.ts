@@ -37,6 +37,6 @@ describe('recorded legacy fixtures', () => {
   it('has the recorded legacy save snapshots', () => {
     const saves = readdirSync(resolve(DIR, 'saves')).filter((f) => f.endsWith('.json'));
     expect(saves.length).toBeGreaterThanOrEqual(8);
-    for (const f of saves) expect(parse(resolve(DIR, 'saves', f))).toBeTruthy();
+    for (const f of saves) expect(Object.keys(parse(resolve(DIR, 'saves', f)) as object).length, f).toBeGreaterThan(0);
   });
 });

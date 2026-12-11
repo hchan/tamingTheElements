@@ -1,0 +1,4 @@
+{
+"icicles": {"approved": "fx_iciclesBody_r10_65002_1536x512.png", "reviewer": "art-director", "date": "2026-12-09", "score": "4/5", "crop": "310,30,916,482", "erode": 1, "size": "80x42"},
+"water": {"approved": "fx_water_i2i_a_64001_d0.7.png", "reviewer": "art-director", "date": "2026-12-09", "score": "4.5/5", "crop": "40,40,940,940", "lo": 10, "hi": 40, "erode": 1, "size": "80x80"}
+}
