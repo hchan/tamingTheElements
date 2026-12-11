@@ -34,7 +34,7 @@ async function openBoard(page: import('@playwright/test').Page): Promise<import(
   return canvas;
 }
 
-// Doubt 1 (ideas/brainstorm/archon-board-input-and-announcer-checks.md): a tap shorter than one frame must still dismiss the card.
+// Doubt 1 (ideas/done/archon-board-input-and-announcer-checks.md): a tap shorter than one frame must still dismiss the card.
 test('board result card closes on a key tap shorter than one frame', async ({ page }) => {
   const canvas = await openBoard(page);
   expect(await page.evaluate('window.__TTE__.board.contest(true, 37, 0)')).toBe(true);
