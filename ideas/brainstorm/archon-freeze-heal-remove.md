@@ -40,3 +40,5 @@ Summary: only self heal ships. Targeted ally heal, enemy freeze and remove are a
 
 
 Remaining: slice B go-live (flip FREEZE_RIDER_ENABLED, SIM_VERSION bump, goldens, balance; the dark row shipped in ideas/done/freeze-rider-ability-dark.md) and slice C (ally heal via support-bench-heal.md; remove parked until a summon or trap entity exists). Slice A is done.
+
+- MEASURED 2026-12-10 (ideas/done/freeze-rider-golive-measure.md, measurement): freeze rider on vs cc alone moves only Nykra, +3.9pp 1v1 and +4.8pp 2v2, no hero over 5.0pp, verdict GO; pax and morblass miss 40-60% already without it.
