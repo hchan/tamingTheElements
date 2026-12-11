@@ -84,6 +84,7 @@ export class Board extends Phaser.Scene {
 
   override update(time: number): void {
     if (this.model === undefined || this.gfx === undefined) return;
+    this.announcer?.flush(); // releases a line queued inside the announcer gap, also while the card waits
     const pads = typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : null;
     const polled = padFrameInput(nthPad(pads, 0), this.padDown);
     this.padDown = polled.down;

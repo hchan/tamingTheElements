@@ -22,3 +22,41 @@ test('board result card shows after a resolved contest', async ({ page }, info) 
   expect(png.length).toBeGreaterThan(2000);
   expect(errors).toEqual([]);
 });
+
+const raf2 = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))';
+
+async function openBoard(page: import('@playwright/test').Page): Promise<import('@playwright/test').Locator> {
+  await page.goto(`${START}&ff=boardDemo&seed=1`);
+  const canvas = page.locator('#game canvas');
+  await canvas.waitFor();
+  await page.waitForFunction('window.__TTE__?.board !== undefined');
+  return canvas;
+}
+
+// Doubt 1 (ideas/brainstorm/archon-board-input-and-announcer-checks.md): a tap shorter than one frame must still dismiss the card.
+test('board result card closes on a key tap shorter than one frame', async ({ page }) => {
+  const canvas = await openBoard(page);
+  expect(await page.evaluate('window.__TTE__.board.contest(true, 37, 0)')).toBe(true);
+  await page.evaluate(raf2);
+  const withCard = await canvas.screenshot();
+  await page.waitForTimeout(450); // past the 300 ms minimum the card stays up
+  // keydown and keyup in one synchronous task: the key is never held across a frame.
+  await page.evaluate(`(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ', bubbles: true }));
+  })()`);
+  await page.evaluate(raf2);
+  await page.evaluate(raf2);
+  const after = await canvas.screenshot();
+  expect(after.equals(withCard)).toBe(false);
+});
+
+// Doubt 2: a second announcer line inside the gap is queued; the scene must flush it.
+test('board announcer line queued inside the gap is spoken later', async ({ page }) => {
+  await openBoard(page);
+  expect(await page.evaluate('window.__TTE__.board.contest(true, 37, 0)')).toBe(true);
+  await expect.poll(async () => page.locator('#liveRegion').textContent(), { timeout: 2000 }).not.toBe('');
+  const first = await page.locator('#liveRegion').textContent();
+  expect(await page.evaluate('window.__TTE__.board.contest(false, 0, 20)')).toBe(true);
+  await expect.poll(async () => page.locator('#liveRegion').textContent(), { timeout: 4000 }).not.toBe(first);
+});
