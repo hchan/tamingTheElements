@@ -31,6 +31,8 @@ export const UNKNOWN_STATE_POLLS = 3;
 export const unknownStreak = (state: string, prev: number): number => (KNOWN_STATES.has(state) ? 0 : prev + 1);
 /** One-line message for the unknown-state give-up (exit 93). */
 export const unknownStateMessage = (id: string, state: string): string => `job ${id}: server reports unrecognised state "${state}" ${String(UNKNOWN_STATE_POLLS)} polls in a row; treating it as lost`;
+/** True when a poll error text is the unknown-state give-up from `unknownStateMessage`. */
+export const isUnknownStateError = (text: string): boolean => text.includes('server reports unrecognised state') && text.includes('treating it as lost');
 /** Next log offset: only an integer >= prev is accepted (a string, NaN, negative or backwards value keeps prev, so `--offset NaN` is never sent). */
 export const nextOffset = (raw: unknown, prev: number): number => (typeof raw === 'number' && Number.isInteger(raw) && raw >= prev ? raw : prev);
 

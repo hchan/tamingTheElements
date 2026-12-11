@@ -45,4 +45,10 @@ describe('createGameConfig', () => {
     const cfg = createGameConfig(document.body, 1);
     expect(cfg.scene).toEqual([Boot, Preload, Arena, Hud, Cinematic, Board]);
   });
+
+  it('does not autostart Board: Boot is the only first scene', () => {
+    const scenes = createGameConfig(document.body, 1).scene as unknown[];
+    expect(scenes[0]).toBe(Boot);
+    expect(scenes.indexOf(Board)).toBeGreaterThan(0);
+  });
 });

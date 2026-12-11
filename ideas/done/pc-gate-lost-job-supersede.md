@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-10
 sim: no
 priority: high
@@ -16,3 +16,5 @@ Fix: in the catch, when the error is the unknown-state/lost one, record the stor
 Test: a pc-gate unit test with a fake queue whose poll throws the unknown-state error; it must fail without the change (tick leaves the job pending) and pass with it (state not-run, new submit on main).
 
 Files: tools/ci/pc-gate.ts, its existing test file, tools/gpu-queue/client-pure.ts (export an `isUnknownStateError` helper only if needed).
+
+Result (2026-12-10): pc-gate.ts catches the unknown-state error (new `isUnknownStateError` in tools/gpu-queue/client-pure.ts), records the job not-run and resubmits on main in the same tick. Test in tests/repo/pc-gate-never-cancel-running.test.ts fails without the change (submitted 0) and passes with it; other poll errors still leave the job pending.

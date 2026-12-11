@@ -12,7 +12,7 @@ import type { Move } from '../../core';
 import { runBoardFight, type BoardFightRunner } from './board-fight-runner';
 import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer';
 
-/** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. Not registered in the boot config yet. */
+/** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. Registered in the boot config but not autostarted (Boot is the first scene); opens only through the dev `?ff=boardDemo` flag, with no menu entry yet (owner-gated). */
 export class Board extends Phaser.Scene {
   private model: BoardFrameModel | undefined;
   private gfx: Phaser.GameObjects.Graphics | undefined;
