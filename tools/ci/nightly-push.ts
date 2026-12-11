@@ -82,6 +82,16 @@ export function cleanPushBlockers(i: CleanPushInput): string[] {
   return out;
 }
 
+/** The first lint rule (with file:line when printed just above it) or failing test named in a gate output tail, so a blocker explains itself. Pure. */
+export function failingRule(tail: readonly string[]): string {
+  const i = tail.findIndex((l) => /\b(?:no-[\w-]+|@typescript-eslint\/[\w-]+)\b/.test(l));
+  if (i >= 0) {
+    const loc = tail.slice(0, i + 1).reverse().find((l) => /\S+\.tsx?/.test(l));
+    return `${(tail[i] ?? '').trim()}${loc ? ` in ${loc.trim()}` : ''}`.slice(0, 220);
+  }
+  return (tail.find((l) => /^\s*(FAIL|error)/i.test(l)) ?? tail[tail.length - 1] ?? 'no output').trim().slice(0, 220);
+}
+
 export interface PushStatus {
   readonly schema: 1;
   readonly verdict: NightVerdict;
@@ -421,11 +431,9 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     const rs = d.run('git', ['reset', '--hard', tested], wt, wtEnv);
     ready = rs.code === 0 ? d.run('git', ['clean', '-fd'], wt, wtEnv) : rs;
   }
-  const g = ready.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, gateEnv, capped()) : ready;
-  const gateOk = g.code === 0;
-  mac = gateOk ? 'green' : 'red';
+  let g = ready.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, gateEnv, capped()) : ready;
+  let gateOk = g.code === 0;
   if (!gateOk) {
-    gateTail = tailOf(g);
     try {
       mkdirSync(d.statusDir, { recursive: true });
       writeFileSync(gateLogPath(d.statusDir), redact(`gate:commit at ${tested} (exit ${String(g.code)})\n${g.stdout}\n${g.stderr}\n`));
@@ -433,8 +441,37 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
       /* best effort; the tail is in the status */
     }
   }
+  let staleBlocker: string | undefined;
+  let cheapOver: Partial<CleanPushInput> = {};
+  if (!gateOk && tested !== '' && tipSha !== '' && tested !== tipSha && ancestor(tested, tipSha)) {
+    // Stale target: the gate failed on an older commit while main is ahead. Name the failing rule, then retry ONCE on main's tip,
+    // which is pushed only if it passes gate:fast itself (an untested sha is never pushed).
+    const rule = failingRule(tailOf(g));
+    staleBlocker = `stale-target: gate:commit failed on ${tested.slice(0, 7)} (${rule}) while main is ahead; retried on tip ${tipSha.slice(0, 7)}`;
+    d.out(`nightly push: ${staleBlocker}\n`);
+    gateTail = tailOf(g);
+    const co = d.run('git', ['checkout', '--detach', '--force', tipSha], wt, wtEnv);
+    const inst = co.code === 0 ? d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wt, gateEnv, capped()) : co;
+    const retry = inst.code === 0 ? d.run('corepack', ['pnpm', 'gate:fast'], wt, gateEnv, capped()) : inst;
+    if (retry.code === 0) {
+      tested = tipSha;
+      g = retry;
+      gateOk = true;
+      gateTail = [];
+      cheapOver = { originIsAncestor: ancestor('origin/main', tipSha), testedBehindOrigin: ancestor(tipSha, 'origin/main'), hasCommits: num(git('rev-list', '--count', `origin/main..${tipSha}`)) > 0 };
+      untested = Math.max(0, num(git('rev-list', '--count', `${st.sha}..${tipSha}`)) || 0);
+      staleBlocker = undefined;
+    } else {
+      staleBlocker += `; gate:fast on the tip failed too (${failingRule(tailOf(retry))}); nothing pushed`;
+    }
+  }
+  mac = gateOk ? 'green' : 'red';
+  if (!gateOk && staleBlocker) return finish(false, ['gate:commit failed on the tested commit', staleBlocker]);
+  if (!gateOk) {
+    gateTail = tailOf(g);
+  }
   // Re-check ancestry so nothing that changed meanwhile is pushed.
-  const after = cleanPushBlockers({ ...cheap, gateCommitOk: gateOk, testedIsAncestor: testedOk() });
+  const after = cleanPushBlockers({ ...cheap, ...cheapOver, gateCommitOk: gateOk, testedIsAncestor: testedOk() });
   if (after.length) return finish(false, after);
   pcNote();
   if (deadlineReached(startMs, d.now())) return finish(false, ['hard stop reached after gate:commit; nothing pushed']);
