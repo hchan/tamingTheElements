@@ -71,7 +71,8 @@ describe('relay:conformance runner', () => {
     const r = await run(FAST);
     const j = JSON.parse(r.out) as { report: { ok: boolean; failed: number; skipped: number; passed: number; results: { id: string; status: string; message?: string }[] }; delivery: { text: number; binary: number } };
     expect(r.err).toBe('');
-    expect(j.report.results.filter((x) => x.status === 'fail').map((x) => `${x.id}: ${x.message ?? ''}`)).toEqual([]);
+    const fails = j.report.results.filter((x) => x.status === 'fail').map((x) => `${x.id}: ${x.message ?? ''}`);
+    expect(fails, `failing cases: ${fails.join(', ')}`).toEqual([]);
     expect(j.report.failed).toBe(0);
     expect(j.report.passed).toBeGreaterThan(0);
     expect(j.report.skipped).toBeGreaterThan(0);
@@ -84,7 +85,8 @@ describe('relay:conformance runner', () => {
     lagOn = true; // before the fix: hash.consumed (RESULT order) and queue.leave (QUEUE_LEAVE before the peer's QUEUE_JOIN) failed
     const r = await run(['--only', 'hash.consumed,queue.leave', ...FAST]);
     const j = JSON.parse(r.out) as { report: { passed: number; results: { id: string; status: string; message?: string }[] } };
-    expect(j.report.results.filter((x) => x.status === 'fail').map((x) => `${x.id}: ${x.message ?? ''}`)).toEqual([]);
+    const fails = j.report.results.filter((x) => x.status === 'fail').map((x) => `${x.id}: ${x.message ?? ''}`);
+    expect(fails, `failing cases: ${fails.join(', ')}`).toEqual([]);
     expect(j.report.passed).toBe(2);
   });
 
