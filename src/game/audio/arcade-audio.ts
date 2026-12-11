@@ -6,7 +6,7 @@ import { whiteNoise } from './white-noise';
 import { createSynth, type SfxContext, type Synth } from './element-sfx';
 import { heroCueOf, playHeroCue, heroResolverOf, type HeroResolver, type HeroView } from './hero-voice';
 import { onSceneEnd } from '../views/scene-end';
-import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, Voices, WAVES, pickCues, type CueName, type IsRolling, type IsSuperJump, type Layer } from './arcade-cues';
+import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, ChimeRippleWatch, Voices, WAVES, pickCues, type CueName, type IsRolling, type IsSuperJump, type Layer, type RippleTrap } from './arcade-cues';
 
 /**
  * Web Audio side of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): short synthesised cues
@@ -132,7 +132,7 @@ function installRefusals(audio: AudioManager, synth: SynthContext, stamp: () => 
 }
 
 /** Adds the layers to `audio` and returns their teardown. `hidden` reads whether the tab is hidden. */
-export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1, heroes?: HeroResolver, jumping?: IsSuperJump, rolling?: IsRolling): () => void {
+export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1, heroes?: HeroResolver, jumping?: IsSuperJump, rolling?: IsRolling, chimeTraps?: () => readonly RippleTrap[] | undefined): () => void {
   const synth = audio.ctx as unknown as SynthContext;
   const out = synth.createGain();
   out.gain.value = LEVEL;
@@ -144,6 +144,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
   let cutUntil = 0;
   let nextBeat = 0;
   const reload = new ReloadChime();
+  const ripple = new ChimeRippleWatch();
   let now = 0;
 
   /**
@@ -195,6 +196,8 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     }
     // Reload chime: the player's elemental is ready again (spent, not queued, while silenced by mute, lock or hidden tab).
     if (reload.due(ms) && on) play('ready', 1, 1);
+    // Resonance Chime stage 2 (view-detected; the provider is optional and a flag-off match never reports a stage).
+    if (chimeTraps && ripple.step(chimeTraps()) && on) play('chimeRipple', 1, 1);
     // Low-life heartbeat: the gap shortens as the active hero's life runs down (`life` reads 1 outside a fight).
     const gap = on ? heartbeatGap(life()) : 0;
     if (gap > 0 && ms >= nextBeat) {

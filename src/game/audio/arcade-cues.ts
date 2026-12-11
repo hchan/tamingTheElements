@@ -73,6 +73,8 @@ export const CUES = {
   gemFizzAir: FIZZLE.air.layers,
   /** Heal (view-detected hp gain, see fx/heal-fx.ts): a soft rising two-note chime, quieter than `ready`. */
   heal: [[0, 784, 784, 140, 0.14], [0, 1175, 1175, 200, 0.1, 80]],
+  /** Resonance Chime moving into stage 2 (the ripple before ring 2): a short soft rising shimmer, two detuned sines, the second a little lower. */
+  chimeRipple: [[0, 520, 780, 220, 0.1], [0, 494, 740, 260, 0.07, 70]],
   /** Low-life heartbeat: a soft double thud (lub-dub) while the player's hero is in the red. */
   heartbeat: [[0, 70, 45, 110, 0.55], [0, 62, 40, 130, 0.4, 150]],
   /** Reload chime (ideas/done/archon-turn-sound-chimes): the player's elemental ability is ready again; two soft high notes. */
@@ -218,6 +220,36 @@ export class ReloadChime {
     if (nowMs < this.at) return false;
     this.at = Infinity;
     return true;
+  }
+}
+
+/** `TrapKind.gust` as a number (no core import at run time). */
+const TRAP_GUST = 4;
+
+/** The part of an observation `TrapView` the ripple watch reads. */
+export interface RippleTrap {
+  readonly kind: number;
+  readonly ringIn?: number;
+}
+
+/**
+ * Resonance Chime ripple cue, view side: compared frame to frame by trap slot, a Gust whose `ringIn` appears (stage 1 to
+ * stage 2) is one ripple. No sim event; a view without a chime (the flag is off) never has `ringIn`, so it stays silent.
+ */
+export class ChimeRippleWatch {
+  private staged: boolean[] = [];
+
+  /** True once for each frame in which a trap entered stage 2 (`undefined`: no view, forgets every slot). */
+  step(traps: readonly RippleTrap[] | undefined): boolean {
+    const next: boolean[] = [];
+    let rippled = false;
+    traps?.forEach((t, i) => {
+      const now = t.kind === TRAP_GUST && t.ringIn !== undefined;
+      next[i] = now;
+      if (now && !this.staged[i]) rippled = true;
+    });
+    this.staged = next;
+    return rippled;
   }
 }
 
