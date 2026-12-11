@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-10
 sim: no
 priority: medium
@@ -15,3 +15,7 @@ Three measurement builders (freeze-rider, Echo chime, terrain fire-burn; 2026-12
 2. S: print the oldest holder and its command next to the queue position, so a waiter can tell minutes from hours.
 
 Check first that `tools/ci/cpu-slot.ts` is not in `tools/ci/pool-frozen.ts` (frozen files need the owner).
+
+## Done (2026-12-10)
+
+A wait timeout in `tools/ci/cpu-slot.ts` now exits 75 (the existing `EXIT_CPU_SLOT_TIMEOUT`, distinct from 76 cancelled, 77 and 94) with `cpu-slot: wait timed out after N s, command NOT run`, running nothing else. Removed the cpu-fallback launch, `MANUAL_FALLBACK`, `FALLBACK_PASS_LINE`, `pcOnlyFallbackRed`; the wait log now adds an `oldest holder` line (`oldestHolderLine`). `tools/ci/cpu-slot.ts` is not in pool-frozen. Tests: cpu-slot.test.ts, cpu-slot-pc-only, cpu-slot-settles, process-scenarios updated. Follow-up: `.claude/agents/wp-implementer.md` / hooks mention no fallback; `tools/ci/pc-gate-fallbacks.ts` RERUN_ENV still sets now-no-op `TTE_CPU_FALLBACK_CMD`/`TTE_REQUIRE_FULL_GATE`.

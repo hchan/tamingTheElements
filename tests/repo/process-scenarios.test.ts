@@ -16,10 +16,6 @@ import { keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueLine, resolveBr
 import { rcMeaning, rcReport } from '../../tools/ci/mq-wait-pure';
 import { notGateCommitLine } from '../../tools/ci/cpu-fallback';
 import { EXIT_MARKED, EXIT_NEEDS_FIX, diagnose, exitFor } from '../../tools/ci/nightly-diagnose';
-import { main as cpuSlotMain } from '../../tools/ci/cpu-slot';
-import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
-import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
-import { GATE_CPU_FALLBACK_NOT_FULL } from '../../tools/ci/mq-rc';
 import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
@@ -238,17 +234,5 @@ describe('(f) fallback gate label vs TTE_REQUIRE_FULL_GATE', () => {
   it('the cpu-fallback result line says it is NOT a full gate:commit', () => {
     expect(notGateCommitLine(3)).toBe('NOT a full gate:commit: cpu-fallback ran only 3 targeted test files');
     expect(notGateCommitLine(3)).not.toMatch(/^gate:commit/);
-  });
-  it('TTE_REQUIRE_FULL_GATE=1 turns a passing fallback into exit 77; unset it stays 0', async () => {
-    vi.spyOn(cancelMod, 'makeCancelProbe').mockReturnValue(() => undefined);
-    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    try {
-      acquireLock({ root: dir }, 'cpu-slot-1', makeOwner('x'));
-      const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: dir, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e 0' };
-      const cmd = ['--', process.execPath, '-e', 'process.exit(9)'];
-      expect(await cpuSlotMain(cmd, { ...env, TTE_REQUIRE_FULL_GATE: '1' })).toBe(GATE_CPU_FALLBACK_NOT_FULL);
-      expect(await cpuSlotMain(cmd, env)).toBe(0);
-    } finally { out.mockRestore(); err.mockRestore(); vi.restoreAllMocks(); }
   });
 });
