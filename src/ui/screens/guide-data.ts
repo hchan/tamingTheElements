@@ -20,6 +20,7 @@ import {
   TRAP_NAMES,
   WEATHER_ELEMENTS,
   WEATHER_TICKS,
+  DEFAULT_SIM_FLAGS,
   computeDamage,
   type Element,
 } from '@core/index';
@@ -97,10 +98,12 @@ export interface AbilityVariant {
 }
 
 /** What each element plants with Trap, in element order (fire, water, earth, air: the `TrapKind` order), from the data tables. */
-export function trapVariants(): readonly AbilityVariant[] {
+export function trapVariants(summons: boolean = DEFAULT_SIM_FLAGS.withSummons): readonly AbilityVariant[] {
   const out: AbilityVariant[] = [];
   TRAP_ELEMENTS.forEach((element, i) => {
-    out.push({ element, name: TRAP_NAMES[i + 1] ?? '', effect: TRAP_DESCRIPTIONS[i + 1] ?? '' });
+    // With withSummons on, fire plants the Ember Moth (TrapKind 5) instead of the Fire Bomb.
+    const kind = summons && element === 'fire' ? 5 : i + 1;
+    out.push({ element, name: TRAP_NAMES[kind] ?? '', effect: TRAP_DESCRIPTIONS[kind] ?? '' });
   });
   return out;
 }

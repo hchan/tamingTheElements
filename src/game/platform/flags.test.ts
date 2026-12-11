@@ -78,6 +78,13 @@ describe('ui flags', () => {
     expect(parseUiFlags('?ff=cc', { DEV: false, MODE: 'production' }).cc).toBe(false);
   });
 
+  it('reads ?ff=summons (Ember Moth demo) in dev and test builds only', () => {
+    expect(parseUiFlags('?ff=summons', { DEV: true, MODE: 'development' }).summons).toBe(true);
+    expect(parseUiFlags('?ff=summons', { DEV: false, MODE: 'test' }).summons).toBe(true);
+    expect(parseUiFlags('?ff=arcade', { DEV: true, MODE: 'development' }).summons).toBe(false);
+    expect(parseUiFlags('?ff=summons', { DEV: false, MODE: 'production' }).summons).toBe(false);
+  });
+
   it('reads ?hero and ?foe slugs in dev and test builds only, and they no longer imply arenaDemo', () => {
     const f = parseUiFlags('?hero=curomo&foe=rokcore', { DEV: false, MODE: 'test' });
     expect(f).toMatchObject({ hero: 'curomo', foe: 'rokcore', arenaDemo: false });
