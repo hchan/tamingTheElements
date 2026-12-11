@@ -263,9 +263,10 @@ describe('gpu CLI against the fake PC', () => {
     writeFileSync(calls, '');
     process.env['FAKE_SSH_DOWN'] = '1';
     process.env['FAKE_SSH_CALLS'] = calls;
-    const timer = setInterval(() => {
+    const dropDown = (): void => {
       if (readFileSync(calls, 'utf8').split('\n').length > 16) delete process.env['FAKE_SSH_DOWN']; // over the old 10-poll cap
-    }, 2);
+    };
+    const timer = setInterval(dropDown, 2);
     try {
       expect((await gpu(['wait', id], { TTE_JOBS_UNREACHABLE_MS: '60000' })).code).toBe(0);
     } finally {
@@ -307,7 +308,7 @@ describe('gpu CLI against the fake PC', () => {
     } finally {
       spy.mockRestore();
     }
-  }, 5000);
+  });
 
   it('sends the token on stdin, never in the command line', async () => {
     await setup();

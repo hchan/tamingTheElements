@@ -63,3 +63,4 @@ Files: `tests/lint/core-bans.test.ts`, `vitest.config.ts`, `tools/ci/merge-queue
 ## Progress
 
 - 2026-12-11: core-bans item done. Deleted the four `60_000` overrides in `tests/lint/core-bans.test.ts`; added guard `tests/repo/no-low-test-timeouts.test.ts` (failed on the old code listing the four core-bans lines). 42 other files already carry lower per-test timeouts and are listed in the guard's `LEGACY` set (shrink-only follow-up).
+- 2026-12-11: shrank the `LEGACY` set in `tests/repo/no-low-test-timeouts.test.ts` by 13 (42 to 29): deleted the sub-global overrides in 10 non-core files (4 flow dom tests, view-jump, ai-hard-stalemate-edge-dither, arcade-stale-seeds, overlap-stalemate, disk-guard-tier6, pool-disk) and in gpu-jobs-cli; the guard now ignores `{ timeout }` on `poll`/`waitFor*` helpers (fixes e2e-raw-waits, main.dom false positives). Remaining: src/core entry and tests/repo files.

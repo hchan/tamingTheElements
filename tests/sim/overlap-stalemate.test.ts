@@ -7,9 +7,9 @@ describe('overlapped corner stalemates are gone (Arcade)', () => {
   it('Lavax vs Wispera 1v1, seed 372467515', () => {
     const { results } = runPairing({ ...base, a: 'lavax', b: 'wispera', teamSize: 1 });
     expect(results.filter((r) => r.endReason === 'stalemate')).toEqual([]);
-  }, 120000);
+  });
   it('Lavax vs Rokcore 2v2, seed 3149153258', () => {
     const { results } = runPairing({ ...base, a: 'lavax', b: 'rokcore', teamSize: 2 });
     expect(results.filter((r) => r.endReason === 'stalemate')).toEqual([]);
-  }, 120000);
+  });
 });

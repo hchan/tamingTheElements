@@ -17,7 +17,7 @@ describe('pinned Normal-level Arcade stalemates (SIM 78) resolve after the escal
     it.skipIf(RESIDUAL.has(key))(`${c.a} vs ${c.b} seed ${String(c.seed)}`, () => {
       const r = runMatch({ raceA: c.a, raceB: c.b, agentA: 'scripted', agentB: 'scripted', seed: c.seed, level: 1, difficulty: 1, aIsTeam0: c.aIsTeam0 ?? true, ruleset: 'arcade', aiLevel: 3, teamSize: c.teamSize ?? 1 });
       expect(r.endReason).not.toBe('stalemate');
-    }, 60000);
+    });
   }
 });
 
@@ -26,6 +26,6 @@ describe('pinned Hard-level Arcade stalemates (SIM 82) resolve with the swept ro
     it(`${c.a} vs ${c.b} seed ${String(c.seed)} (aiLevel 4)`, () => {
       const r = runMatch({ raceA: c.a, raceB: c.b, agentA: 'scripted', agentB: 'scripted', seed: c.seed, level: 1, difficulty: 1, aIsTeam0: c.aIsTeam0 ?? true, ruleset: 'arcade', aiLevel: 4, teamSize: c.teamSize ?? 1 });
       expect(r.endReason).toBe('ko');
-    }, 60000);
+    });
   }
 });

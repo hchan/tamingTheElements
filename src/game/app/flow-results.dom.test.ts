@@ -37,7 +37,7 @@ beforeAll(async () => {
     import('../replay/playtest-recorder'),
     import('../boot/phaser-config'),
   ]);
-}, 60_000);
+});
 
 beforeEach(() => {
   m.webgl = true;

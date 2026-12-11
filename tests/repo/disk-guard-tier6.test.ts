@@ -60,5 +60,5 @@ describe('disk-guard tier 6 (e2e scratch of merged agent worktrees)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 60000);
+  });
 });
