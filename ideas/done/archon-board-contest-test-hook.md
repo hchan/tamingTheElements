@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-11
 priority: medium
 sim: no
@@ -14,4 +14,6 @@ Goal: add a small test-build-only hook (in `src/game/test-hook.ts` or the Board 
 
 Related open questions from the same report (unconfirmed in a real page): a key tap shorter than one frame may be lost because the Board scene reads only the held-key set; `Announcer.flush` is never called by the Board scene, so queued announcer lines may never be spoken. File separate slices if the screenshot run confirms them.
 
-Status 2026-12-11: hook shipped on main (`__TTE__.board.contest` in src/game/scenes/Board.ts); spec tests/e2e/board-contest-card.spec.ts is awaiting a PC rerun after its latest edits (835fb0441), so this idea stays here until that run passes.
+## Result (2026-12-11)
+
+Hook `__TTE__.board.contest` is on main (src/game/scenes/Board.ts); spec tests/e2e/board-contest-card.spec.ts passed 3 of 3 on the PC at snapshot fe92d47 of HEAD 2907c7d (the run exited 99 only because the snapshot included a dirty .claude/settings.local.json; see ideas/brainstorm/e2e-router-reuses-stale-job.md).

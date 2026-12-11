@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { START } from './parity/helpers';
 import { waitFor } from './support/wait';
 
-// `__TTE__.board.contest` (ideas/brainstorm/archon-board-contest-test-hook.md): resolves one contest so the result card shows.
+// `__TTE__.board.contest` (ideas/done/archon-board-contest-test-hook.md): resolves one contest so the result card shows.
 // Shot goes to .scratch/board-demo/ (or $SHOT_DIR).
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/board-demo';
 
