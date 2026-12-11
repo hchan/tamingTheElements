@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { mountQuickExtras } from './online-quick-mount';
-import { createQuickView } from './online-quick-view';
+import { createQuickView, QUICK_BACK_ID } from './online-quick-view';
 import type { QuickDeps } from './online-quick-deps';
+import { DISPLAY_NAME_ID } from './display-name-control';
 
 const noop = (): void => undefined;
 
@@ -28,7 +29,7 @@ afterEach(() => { document.body.replaceChildren(); });
 describe('mountQuickExtras', () => {
   it('without a name store or lobby adds no name field and no lobby', () => {
     const { view, x } = build();
-    expect(view.root.querySelector('#displayName')).toBeNull();
+    expect(view.root.querySelector(`#${DISPLAY_NAME_ID}`)).toBeNull();
     expect(x.lobby).toBeUndefined();
     x.offTab();
   });
@@ -37,9 +38,9 @@ describe('mountQuickExtras', () => {
     const data = new Map<string, string>();
     const nameStorage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
     const { view, x, names } = build({ nameStorage, liveLobby: { name: () => 'Wren' } });
-    const input = view.root.querySelector<HTMLInputElement>('#displayName');
+    const input = view.root.querySelector<HTMLInputElement>(`#${DISPLAY_NAME_ID}`);
     expect(input?.value).toBe('Wren');
-    expect(view.root.querySelector('#quickBack')?.previousElementSibling?.contains(input)).toBe(true);
+    expect(view.root.querySelector(`#${QUICK_BACK_ID}`)?.previousElementSibling?.contains(input)).toBe(true);
     if (input) { input.value = 'Fern'; input.dispatchEvent(new Event('change')); }
     expect(names).toEqual(['Fern']);
     x.offTab();
@@ -48,7 +49,7 @@ describe('mountQuickExtras', () => {
   it('a name store alone (no lobby of either kind) still adds no name field', () => {
     const nameStorage = { getItem: () => null, setItem: noop };
     const { view, x } = build({ nameStorage });
-    expect(view.root.querySelector('#displayName')).toBeNull();
+    expect(view.root.querySelector(`#${DISPLAY_NAME_ID}`)).toBeNull();
     x.offTab();
   });
 

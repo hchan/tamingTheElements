@@ -2,12 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { readChatReports, type ChatReportStorage } from '../net/ws/chat-report';
 import type { ChatLine } from '../net/ws/chat-channel';
 import { reportPeerLines } from './online-chat-report';
+import { memoryStorage } from './online-quick-kit';
 
 const line = (id: number, own: boolean, text: string): ChatLine => ({ id, own, seq: id, text, failure: undefined });
-function mem(): ChatReportStorage {
-  const d = new Map<string, string>();
-  return { getItem: (k) => d.get(k) ?? null, setItem: (k, v) => void d.set(k, v) };
-}
+const mem = (): ChatReportStorage => memoryStorage();
 
 describe('reportPeerLines', () => {
   it('stores only opponent lines', () => {

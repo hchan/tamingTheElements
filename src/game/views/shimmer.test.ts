@@ -37,4 +37,11 @@ describe('shimmer', () => {
     expect(shimmerEndFlash(3)).toBeLessThan(shimmerEndFlash(1));
     expect(shimmerEndFlash(SHIMMER_FLASH_TICKS)).toBe(0);
   });
+  it('treats non-finite input as steady / no flash', () => {
+    expect(shimmerAlpha(NaN, false)).toBe(SHIMMER_STEADY);
+    expect(shimmerAlpha(Infinity, false)).toBe(SHIMMER_STEADY);
+    expect(shimmerEndFlash(NaN)).toBe(0);
+    expect(shimmerEndFlash(Infinity)).toBe(0);
+    expect(shimmerEndFlash(-Infinity)).toBe(0);
+  });
 });

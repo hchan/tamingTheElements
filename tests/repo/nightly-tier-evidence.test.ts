@@ -5,8 +5,9 @@ import { explainPush, pushable, readEvidence, type EvidenceRow } from '../../too
 import { proposeClose } from '../../tools/ci/known-red';
 import { main, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
 import { pendingStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 let dir: string;
 
 function deps(): Deps {

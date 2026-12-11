@@ -7,7 +7,8 @@ export const INFRA_TAIL_LINES = 40;
 const SIGNATURES: readonly (readonly [RegExp, string])[] = [
   [/tar: Write error/i, 'tar: Write error'],
   [/no space left on device/i, 'no space left on device'],
-  [/(?=[\s\S]*\bssh\b)[\s\S]*\b(?:exit(?: status| code)?|exited with|rc)[ =:]+255\b/i, 'ssh exit 255'],
+  // ssh and the 255 exit must share a line, or the 255 sits on the line right after the ssh line (never anywhere in the tail).
+  [/\bssh\b[^\n]*\n?[^\n]*\b(?:exit(?: status| code)?|exited with|rc)[ =:]+255\b/i, 'ssh exit 255'],
 ];
 
 /** The signature name found in the last INFRA_TAIL_LINES lines of `log`, or undefined (a real test failure). */

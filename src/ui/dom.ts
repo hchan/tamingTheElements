@@ -10,6 +10,43 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** An `el` that is a polite live region (role=status). */
+export function statusEl<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string): HTMLElementTagNameMap[K] {
+  const node = el(tag, className);
+  node.setAttribute('role', 'status');
+  return node;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** Create an SVG element with attributes and optional text (textContent, never innerHTML). */
+export function svgEl(
+  tag: string,
+  attrs: Readonly<Record<string, string>>,
+  text?: string,
+): SVGElement {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+/** A `menuButton`-styled `<button type="button">`; the id and click handler are optional. */
+export function menuButton(label: string, onClick?: () => void, id?: string): HTMLButtonElement {
+  const b = el('button', 'menuButton', label);
+  b.type = 'button';
+  if (id !== undefined) b.id = id;
+  if (onClick !== undefined) b.addEventListener('click', onClick);
+  return b;
+}
+
+/** The shared Back link: `<a class="menuLink" href="#main">Back</a>`; href and class are overridable. */
+export function backLink(href = '#main', cls = 'menuLink'): HTMLAnchorElement {
+  const a = el('a', cls, 'Back');
+  a.setAttribute('href', href);
+  return a;
+}
+
 /** Routes to a hash route (`navigateHash('main')` or `'#main'`); the router follows hashchange. */
 export function navigateHash(route: string): void {
   window.location.hash = route.startsWith('#') ? route : `#${route}`;
@@ -50,4 +87,14 @@ export function jumpToFightChip(targets: readonly HTMLButtonElement[]): HTMLButt
     (targets.find((t) => !t.disabled) ?? targets[0])?.focus();
   });
   return chip;
+}
+
+/** Appends `<link rel=stylesheet id=...>` for `assets/css/<file>` to the head once; a second call with the same id adds nothing. */
+export function ensureCss(id: string, file: string): void {
+  if (document.getElementById(id)) return;
+  const link = el('link');
+  link.id = id;
+  link.rel = 'stylesheet';
+  link.href = `${import.meta.env.BASE_URL}assets/css/${file}`;
+  document.head.append(link);
 }

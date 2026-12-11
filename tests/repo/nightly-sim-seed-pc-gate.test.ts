@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { seedPcGate } from '../../tools/ci/nightly-sim';
+import { fakeSha } from './helpers/fake-sha';
 
 const SCRATCH = fileURLToPath(new URL('../../.scratch/nightly-sim-seed-pc-gate-test', import.meta.url));
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const AT = '2026-12-02T02:00:00.000Z';
 let dir = '';
 const file = (): string => join(dir, 'pc-gate-status.json');

@@ -1,14 +1,11 @@
 import { BEATS, ELEMENTS } from '@core/menu-index';
 import type { Element } from '@core/menu-index';
+import { cap } from '../../game/platform/text';
 import { el } from '../dom';
 import type { Screen } from './screen';
 
 /** Advantage factor: attacker damage x1.25, defender damage taken /1.25. */
 export const ELEMENT_FACTOR = 1.25;
-
-function cap(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
 
 function pct(): number {
   return Math.round((ELEMENT_FACTOR - 1) * 100);

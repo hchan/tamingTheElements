@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START, collectErrors } from './parity/helpers';
 
-// Buff/debuff animation (ideas/in-progress/buff-debuff-animation.md): every status gets an apply burst, a loop and an expiry fade on
+// Buff/debuff animation (ideas/done/buff-debuff-animation.md): every status gets an apply burst, a loop and an expiry fade on
 // the hero, and a chip with a shape icon on the HUD. SHOT_DIR=<dir> saves screenshots (headless; never needed to pass).
 
 interface FxProbe {

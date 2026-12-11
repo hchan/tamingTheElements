@@ -4,6 +4,8 @@ import { DEFAULT_PAD, commandFromPad, padConfigFor } from './gamepad';
 import {
   PAD_DEADZONE_DEFAULT,
   PAD_DEADZONE_KEY,
+  PAD_DEADZONE_MAX,
+  PAD_DEADZONE_MIN,
   clampDeadzone,
   readPadDeadzone,
   setPadDeadzone,
@@ -31,19 +33,19 @@ describe('stick deadzone option', () => {
   });
 
   it('clamps and sanitises', () => {
-    expect(clampDeadzone(0)).toBe(0.1);
-    expect(clampDeadzone(5)).toBe(0.8);
+    expect(clampDeadzone(0)).toBe(PAD_DEADZONE_MIN);
+    expect(clampDeadzone(5)).toBe(PAD_DEADZONE_MAX);
     expect(clampDeadzone(0.333)).toBe(0.33);
-    expect(clampDeadzone('x')).toBe(0.4);
-    expect(clampDeadzone(NaN)).toBe(0.4);
+    expect(clampDeadzone('x')).toBe(PAD_DEADZONE_DEFAULT);
+    expect(clampDeadzone(NaN)).toBe(PAD_DEADZONE_DEFAULT);
   });
 
   it('round-trips through the store and survives junk', () => {
     const s = store();
     writePadDeadzone(0.25, s);
     expect(readPadDeadzone(s)).toBe(0.25);
-    expect(readPadDeadzone(store('not json'))).toBe(0.4);
-    expect(readPadDeadzone(store('99'))).toBe(0.8);
+    expect(readPadDeadzone(store('not json'))).toBe(PAD_DEADZONE_DEFAULT);
+    expect(readPadDeadzone(store('99'))).toBe(PAD_DEADZONE_MAX);
     expect(PAD_DEADZONE_KEY).toBe('tte.padDeadzone');
   });
 

@@ -58,22 +58,24 @@ export function slugOf(spec: string): string {
 }
 
 export function ideaText(spec: string, last: readonly Night[], today: string): string {
+  const pct = String(Math.round(MIN_RATE * 100));
   const rows = last.map((n) => `| ${n.date} | ${String(n.passes)}/${String(n.runs)} | ${((100 * n.passes) / n.runs).toFixed(0)}% |`);
   return [
     '---',
     'status: idea',
     `added: ${today}`,
+    'priority: low',
     '---',
     '',
     `# Flaky spec: ${spec}`,
     '',
-    `Filed automatically: \`${spec}\` passed under 90% on each of its last ${String(STREAK)} nights.`,
+    `Filed automatically: \`${spec}\` passed under ${pct}% on each of its last ${String(STREAK)} nights.`,
     '',
     '| Night | Passes | Rate |',
     '| --- | --- | --- |',
     ...rows,
     '',
-    'Reproduce and fix per [docs/TESTING.md](../../docs/TESTING.md) (flake loop). Acceptance: 3 clean nights above 90%.',
+    `Reproduce and fix per [docs/TESTING.md](../../docs/TESTING.md) (flake loop). Acceptance: ${String(STREAK)} clean nights above ${pct}%.`,
     '',
   ].join('\n');
 }

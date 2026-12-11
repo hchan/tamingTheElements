@@ -35,8 +35,8 @@ export function darkness(s: LightSample, reducedMotion: boolean): number {
 }
 
 /** Day and night tint colours and the alpha each reaches (night is the stronger one). */
-export const DAY_TINT = { color: 0xffe2a8, alpha: 0.05 } as const;
-export const NIGHT_TINT = { color: 0x0c1440, alpha: 0.32 } as const;
+const DAY_TINT = { color: 0xffe2a8, alpha: 0.05 } as const;
+const NIGHT_TINT = { color: 0x0c1440, alpha: 0.32 } as const;
 
 /** The mixed tint at `dark` (0..1000). */
 export function lightTint(dark: number): { color: number; alpha: number } {

@@ -9,14 +9,10 @@ import {
   LOBBY_NAME_DETAIL, LOBBY_POLL_MIN_MS, LOBBY_RATE_LIMITED, ROOM_JOIN_TYPE, ROOM_LIFE_SEC, decodeLobbyRows, encodeLobbyList, encodeRoomJoin, encodeRoomLeave, encodeRoomOpen, lobbySupported, nameBytes,
   type LobbyRow,
 } from './lobby-protocol';
+import { ERR_BUSY, ERR_FULL, ERR_NO_ROOM, ERR_SIM_MISMATCH, ERR_VERSION_MISMATCH } from './relay-errors';
 import { decodeFrame } from './wire';
 
 export { ROOM_JOIN_TYPE };
-const ERR_BUSY = 5;
-const ERR_FULL = 7;
-const ERR_NO_ROOM = 6;
-const ERR_VERSION = 3;
-const ERR_SIM = 10;
 
 export interface LobbyConfig {
   /** Versions this client speaks; a different WELCOME version or MATCH simVersion is a mismatch. */
@@ -51,6 +47,8 @@ export interface LobbyState {
   readonly opening: boolean;
   /** The pending open is a private ROOM_CREATE (set by privateStep); ROOM_CREATED then yields a private hosted game. */
   readonly openingPrivate: boolean;
+  /** Opens I left (ROOM_LEAVE) before their answer came; each late ROOM_CREATED, error 8 or name ERROR 1 is swallowed against this. */
+  readonly staleCreates: number;
   /** Code of a ROOM_JOIN awaiting its answer. */
   readonly joining: string | undefined;
   /** My room's TTL ran out or the relay no longer knows it. */
@@ -72,7 +70,7 @@ export type LobbyEvent =
 export interface LobbyStep { readonly state: LobbyState; readonly send: readonly Uint8Array[] }
 
 export function initialLobbyState(): LobbyState {
-  return { connected: false, supported: false, mismatch: undefined, rows: [], rowsAtMs: 0, lastHost: undefined, hosted: undefined, opening: false, openingPrivate: false, joining: undefined, expired: false, match: undefined, issue: undefined, nextPollMs: 0 };
+  return { connected: false, supported: false, mismatch: undefined, rows: [], rowsAtMs: 0, lastHost: undefined, hosted: undefined, opening: false, openingPrivate: false, staleCreates: 0, joining: undefined, expired: false, match: undefined, issue: undefined, nextPollMs: 0 };
 }
 
 /** Rows to show: everyone's open games except my own. */
@@ -104,7 +102,8 @@ export function lobbyStep(s: LobbyState, e: LobbyEvent, cfg: LobbyConfig): Lobby
     case 'rehost': return s.lastHost && s.expired ? host(s, s.lastHost, cfg) : { state: s, send: [] };
     case 'leave': {
       if (!s.hosted && !s.opening) return { state: s, send: [] };
-      return { state: { ...s, hosted: undefined, opening: false, openingPrivate: false, expired: false }, send: [encodeRoomLeave()] };
+      const stale = s.opening && !s.hosted ? s.staleCreates + 1 : s.staleCreates;
+      return { state: { ...s, hosted: undefined, opening: false, openingPrivate: false, staleCreates: stale, expired: false }, send: [encodeRoomLeave()] };
     }
     default: {
       const code = e.code.toUpperCase();
@@ -144,7 +143,9 @@ function onFrame(s: LobbyState, b: Uint8Array, nowMs: number, cfg: LobbyConfig):
     case 'welcome':
       if (l.ver !== cfg.protocol) return none({ ...s, mismatch: 'protocol' });
       return none({ ...s, connected: true, supported: lobbySupported(l.caps) });
-    case 'room-created': return none({ ...s, opening: false, openingPrivate: false, expired: false, hosted: { code: l.code, expiresMs: nowMs + l.ttlSec * 1000, peerJoined: false, private: s.openingPrivate } });
+    case 'room-created':
+      if (s.staleCreates > 0) return none({ ...s, staleCreates: s.staleCreates - 1 });
+      return none({ ...s, opening: false, openingPrivate: false, expired: false, hosted: { code: l.code, expiresMs: nowMs + l.ttlSec * 1000, peerJoined: false, private: s.openingPrivate } });
     case 'room-peer': return none(s.hosted ? { ...s, hosted: { ...s.hosted, peerJoined: l.joined } } : s);
     case 'match':
       if (l.simVersion !== cfg.sim) return none({ ...s, mismatch: 'sim' });
@@ -155,8 +156,8 @@ function onFrame(s: LobbyState, b: Uint8Array, nowMs: number, cfg: LobbyConfig):
 
 function onError(s: LobbyState, code: number, retryAfterSec: number, detail: number, nowMs: number): LobbyState {
   switch (code) {
-    case ERR_VERSION: return { ...s, mismatch: 'protocol' };
-    case ERR_SIM: return { ...s, mismatch: 'sim' };
+    case ERR_VERSION_MISMATCH: return { ...s, mismatch: 'protocol' };
+    case ERR_SIM_MISMATCH: return { ...s, mismatch: 'sim' };
     case LOBBY_RATE_LIMITED: return { ...s, issue: 'rate-limited', nextPollMs: nowMs + Math.max(retryAfterSec * 1000, LOBBY_POLL_MIN_MS) };
     case ERR_NO_ROOM:
       // Unknown or expired code: a failed join drops that row; with no join pending it was my own room that went.
@@ -165,9 +166,14 @@ function onError(s: LobbyState, code: number, retryAfterSec: number, detail: num
     case ERR_FULL:
       // The room filled between the list and my join: drop the row, the player may pick another.
       return s.joining ? { ...s, joining: undefined, issue: 'room-full', rows: s.rows.filter((r) => r.code !== s.joining) } : s;
-    case 8: return { ...s, opening: false, issue: 'full' };
-    case ERR_BUSY: return { ...s, joining: undefined, issue: 'already-open' };
-    case 1: return detail === LOBBY_NAME_DETAIL ? { ...s, opening: false, issue: 'name-rejected' } : s;
+    case 8: return s.staleCreates > 0 ? { ...s, staleCreates: s.staleCreates - 1 } : { ...s, opening: false, issue: 'full' };
+    case ERR_BUSY:
+      if (s.joining) return { ...s, joining: undefined, issue: 'already-open' };
+      // No join pending: the relay refused my ROOM_OPEN / ROOM_CREATE (or one I already cancelled); free the Host buttons.
+      return s.staleCreates > 0 ? { ...s, staleCreates: s.staleCreates - 1 } : { ...s, opening: false, openingPrivate: false, issue: 'already-open' };
+    case 1:
+      if (detail !== LOBBY_NAME_DETAIL) return s;
+      return s.staleCreates > 0 ? { ...s, staleCreates: s.staleCreates - 1 } : { ...s, opening: false, issue: 'name-rejected' };
     default: return s;
   }
 }

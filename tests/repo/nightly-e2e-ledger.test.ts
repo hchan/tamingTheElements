@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { e2eEnd, e2eNotRun, e2eRunId, e2eStart, precheckRow, precheckRunId } from '../../tools/ci/nightly-e2e-ledger';
 import { foldRuns, readRuns } from '../../tools/ci/run-ledger';
 import type { NightlyStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'd'.repeat(40);
+const SHA = fakeSha('d');
 const T0 = '2026-11-20T02:00:00Z';
 const T1 = '2026-11-20T03:30:00Z';
 const scratch = resolve(__dirname, '../../.scratch/nightly-e2e-ledger-direct-test');

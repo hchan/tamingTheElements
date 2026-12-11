@@ -31,6 +31,32 @@ describe('guideScreen (lazy shell)', () => {
     expect(inner.unmount).toHaveBeenCalledOnce();
   });
 
+  it('a failed chunk load notifies once and returns to #help; nothing after unmount', async () => {
+    vi.resetModules();
+    vi.doMock('./guide', () => {
+      throw new Error('chunk gone');
+    });
+    const notices = await import('../../game/platform/storage/notices');
+    const spy = vi.spyOn(notices, 'notify').mockImplementation(() => undefined);
+    const { guideScreen: fresh } = await import('./guide-lazy');
+    window.location.hash = '#other';
+    fresh().mount(document.createElement('div'));
+    await flush();
+    expect(spy).toHaveBeenCalledExactlyOnceWith('Guide could not load. Reload the page.');
+    expect(window.location.hash).toBe('#help');
+
+    spy.mockClear();
+    window.location.hash = '#other';
+    const s = fresh();
+    s.mount(document.createElement('div'));
+    s.unmount();
+    await flush();
+    expect(spy).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe('#other');
+    vi.doUnmock('./guide');
+    spy.mockRestore();
+  });
+
   it('unmounting before the load finishes cancels the mount', async () => {
     inner.mount.mockClear();
     inner.unmount.mockClear();

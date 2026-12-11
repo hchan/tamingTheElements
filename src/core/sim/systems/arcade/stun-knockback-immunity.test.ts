@@ -13,12 +13,14 @@ describe('knockback', () => {
   it('travels 21, 45, 105 and 136 px for light, medium, heavy and super, and moves a stunned victim', () => {
     const got = KNOCKBACK_Q4.map((q) => {
       const world = duel('sindarosa', 'pax');
+      world.state.x[0] = 50; // behind the victim: a slide through the attacker would be pushed apart (SIM_VERSION 126)
       world.state.x[1] = 400;
       setKnockback(world.state, 1, q, EAST);
       return slide(world)[0];
     });
     expect(got).toEqual([21, 45, 105, 136]);
     const world = duel('sindarosa', 'pax');
+    world.state.x[0] = 1000; // well clear of the south-west slide (no push-apart)
     world.state.arcade[E(1, ArcadeE.stunUntil)] = 1000;
     setKnockback(world.state, 1, KNOCKBACK_Q4[HitStrength.light], 5); // dir8 5: south-west
     expect(slide(world)).toEqual([-21, 21]);

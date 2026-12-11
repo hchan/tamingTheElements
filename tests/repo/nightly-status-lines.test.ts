@@ -16,6 +16,23 @@ describe('nightly-status-lines', () => {
     expect(lines.ageText({ finishedAt: 'x', startedAt: '' }, NOW)).toBe('age unknown');
   });
 
+  it('ageOf handles garbage, future skew, tolerance and rounding', () => {
+    expect(lines.ageOf('garbage', NOW)).toBe('age unknown');
+    const over = new Date(NOW + lines.FUTURE_SKEW_TOLERANCE_MS + 1000).toISOString();
+    expect(lines.ageOf(over, NOW)).toBe('age unknown (timestamp in the future)');
+    const inside = new Date(NOW + lines.FUTURE_SKEW_TOLERANCE_MS - 1000).toISOString();
+    expect(lines.ageOf(inside, NOW)).toBe('0 h old');
+    expect(lines.ageOf(new Date(NOW - 2.6 * 3600_000).toISOString(), NOW)).toBe('3 h old');
+  });
+
+  it('otherErrorsNote is empty, singular, plural and clips to 120 chars', () => {
+    expect(lines.otherErrorsNote({})).toBe('');
+    expect(lines.otherErrorsNote({ otherErrors: [] })).toBe('');
+    expect(lines.otherErrorsNote({ otherErrors: ['a'] })).toBe(' (+1 other error: a)');
+    expect(lines.otherErrorsNote({ otherErrors: ['a', 'b'] })).toBe(' (+2 other errors: a; b)');
+    expect(lines.otherErrorsNote({ otherErrors: ['x'.repeat(200)] })).toBe(` (+1 other error: ${'x'.repeat(120)})`);
+  });
+
   it('staleRedNote is silent at main HEAD and pluralises commits', () => {
     expect(lines.staleRedNote('a'.repeat(40), '2026-12-02T09:00:00Z', 0, NOW)).toBeUndefined();
     expect(lines.staleRedNote('a'.repeat(40), '2026-12-02T09:00:00Z', 1, NOW)).toContain('main is 1 commit ahead');

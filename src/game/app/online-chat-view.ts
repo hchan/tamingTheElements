@@ -1,8 +1,9 @@
-// DOM chat dock for online matches. No network knowledge: the glue feeds lines and state in and
-// takes sends, mute and filter changes out. Text goes in with textContent only.
+// DOM chat dock for online matches. No network knowledge beyond reading the wire byte limit: the glue
+// feeds lines and state in and takes sends, mute and filter changes out. Text goes in with textContent only.
 import '@ui/styles/online-chat.css';
+import { CHAT_MAX_BYTES } from '../net/ws/chat-rules';
 
-export const CHAT_MAX_BYTES = 120;
+export { CHAT_MAX_BYTES };
 export const CHAT_LOG_CAP = 100;
 
 export type ChatSide = 'you' | 'opponent';
@@ -131,6 +132,42 @@ function appendChatLine(log: HTMLElement, side: 'you' | 'opponent', text: string
   return line;
 }
 
+/** Unread badge text (capped at 9+) and the toggle's aria label. */
+export function unreadLook(n: number): { badge: string; label: string } {
+  return {
+    badge: n <= 0 ? '' : n > 9 ? '9+' : String(n),
+    label: n > 0 ? `Chat, ${String(n)} unread` : 'Chat',
+  };
+}
+
+/** Byte counter text, over-limit flag and whether Send is disabled for the typed text. */
+export function countLook(
+  value: string,
+  enabled: boolean,
+): { text: string; over: boolean; sendDisabled: boolean } {
+  const n = bytesOf(value);
+  const over = n > CHAT_MAX_BYTES;
+  return {
+    text: `${String(n)}/${String(CHAT_MAX_BYTES)}`,
+    over,
+    sendDisabled: !enabled || over || value.trim() === '',
+  };
+}
+
+function writeUnread(badge: HTMLElement, toggle: HTMLElement, n: number): void {
+  const look = unreadLook(n);
+  badge.textContent = look.badge;
+  toggle.setAttribute('aria-label', look.label);
+}
+
+function writeCount(els: { count: HTMLElement; input: HTMLInputElement; send: HTMLButtonElement }, enabled: boolean): void {
+  const look = countLook(els.input.value, enabled);
+  els.count.textContent = look.text;
+  els.count.classList.toggle('over', look.over);
+  els.input.setAttribute('aria-invalid', String(look.over));
+  els.send.disabled = look.sendDisabled;
+}
+
 export function createChatView(): ChatView {
   const { dock, toggle, unreadBadge, panel, filter, mute, log, input, send, count, note } = buildDock();
   let unread = 0;
@@ -140,17 +177,8 @@ export function createChatView(): ChatView {
   let muteCb: (muted: boolean) => void = () => undefined;
   let filterCb: (on: boolean) => void = () => undefined;
 
-  const renderUnread = (): void => {
-    unreadBadge.textContent = unread <= 0 ? '' : unread > 9 ? '9+' : String(unread);
-    toggle.setAttribute('aria-label', unread > 0 ? `Chat, ${String(unread)} unread` : 'Chat');
-  };
-  const renderCount = (): void => {
-    const n = bytesOf(input.value);
-    count.textContent = `${String(n)}/${String(CHAT_MAX_BYTES)}`;
-    count.classList.toggle('over', n > CHAT_MAX_BYTES);
-    input.setAttribute('aria-invalid', String(n > CHAT_MAX_BYTES));
-    send.disabled = !enabled || n > CHAT_MAX_BYTES || input.value.trim() === '';
-  };
+  const renderUnread = (): void => { writeUnread(unreadBadge, toggle, unread); };
+  const renderCount = (): void => { writeCount({ count, input, send }, enabled); };
   const setOpen = (next: boolean): void => {
     open = next;
     panel.hidden = !open;

@@ -26,7 +26,7 @@ describe('roster idle coverage', () => {
     const elements = new Map(playable.map((c) => [c.sprite, c.element]));
     for (const s of ELEMENT_DEFAULT_EXEMPT) {
       const el = elements.get(s);
-      expect(el, `stale exemption ${s}`).toBeDefined();
+      expect(el, `stale exemption ${s}`).toBeTypeOf('string');
       expect(s in IDLE_LOOKS, `${s} has a row now; remove the exemption`).toBe(false);
       expect(ELEMENT_IDLE_DEFAULTS[el as keyof typeof ELEMENT_IDLE_DEFAULTS].element).toBe(el);
     }

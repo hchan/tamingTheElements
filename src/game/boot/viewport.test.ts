@@ -7,13 +7,13 @@ import type Phaser from 'phaser';
 const sceneOf = (width: number, height: number): Phaser.Scene => ({ scale: { width, height } }) as unknown as Phaser.Scene;
 
 describe('resolutionOf and viewHeight', () => {
-  it('is height/720 for the normal and wide views', () => {
+  it(`is height/${String(LOGICAL_HEIGHT)} for the normal and wide views`, () => {
     expect(resolutionOf(sceneOf(1920, 1080))).toBe(1.5);
     expect(resolutionOf(sceneOf(2463, 1080))).toBe(1.5);
-    expect(viewHeight(sceneOf(1920, 1080))).toBe(720);
-    expect(viewHeight(sceneOf(2463, 1080))).toBe(720);
+    expect(viewHeight(sceneOf(1920, 1080))).toBe(LOGICAL_HEIGHT);
+    expect(viewHeight(sceneOf(2463, 1080))).toBe(LOGICAL_HEIGHT);
   });
-  it('is width/1280 for the tall view', () => {
+  it(`is width/${String(LOGICAL_WIDTH)} for the tall view`, () => {
     expect(resolutionOf(sceneOf(1280, 1944))).toBe(1);
     expect(viewHeight(sceneOf(1280, 1944))).toBe(1944);
     expect(viewHeight(sceneOf(1536, 2332))).toBeCloseTo(1944, -1);

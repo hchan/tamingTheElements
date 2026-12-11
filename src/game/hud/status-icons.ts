@@ -1,19 +1,21 @@
+import { clamp01 } from '../views/pose-math';
 import type { Element, RenderView } from '@core/index';
 import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, StatusId, TRAP_PUDDLE_LINGER_TICKS, WEATHER_ELEMENTS, WEATHER_TICKS } from '@core/index';
 import { buffColor, elapsedFraction, HOSTILE_STATUS } from './buffs';
 import { mainBar } from './bars';
-import { stunWord } from './stun-secs';
+import { ceilSecs, stunWord } from './stun-secs';
+import { gemBuffChip } from './gem-buff-chip';
 import { CC_DR_RESET_TICKS, type CcDrState } from './cc-dr-tracker';
 
 /**
- * Arcade status chips (ideas/brainstorm/health-bar-status-icons): every buff and debuff on a hero as one small chip under its
+ * Arcade status chips (ideas/done/health-bar-status-icons): every buff and debuff on a hero as one small chip under its
  * health bar. Pure (no Phaser) and read-only: it reads statuses, the Arcade read-outs, the weather and the elemental buff
  * from the RenderView and invents nothing the sim does not already expose. A chip is a shape (plus for a buff, cross for a
  * debuff), a short word and the seconds left, so it never relies on colour; the time bar under it drains as the effect runs out.
  */
 
 /** Sim ticks per second (docs/DETERMINISM.md: a fixed 50 Hz step). */
-export const TICKS_PER_SEC = 50;
+export { TICKS_PER_SEC } from './stun-secs';
 export const CHIP_W = 96;
 const CHIP_H = 16;
 export const CHIP_GAP = 3;
@@ -113,9 +115,13 @@ export const STATUS_WORD: Readonly<Record<number, string>> = {
   [StatusId.iced]: 'ICED',
   [StatusId.downed]: 'DOWN',
   [StatusId.silenced]: 'SILENCED',
+  [StatusId.blinded]: 'BLIND',
+  [StatusId.frozen]: 'FROZEN',
   // Over time (flag withOverTime): burn and venom hurt, mend heals.
   [StatusId.burning]: 'BURN',
   [StatusId.venom]: 'VENOM',
+  [StatusId.bleed]: 'BLEED',
+  [StatusId.static]: 'SHOCK',
   [StatusId.mending]: 'MEND',
   // Wound bleeds (hostile); thorns reflects melee damage (friendly).
   [StatusId.wound]: 'WOUND',
@@ -131,7 +137,7 @@ export function ccDrRaws(dr: readonly CcDrState[]): Raw[] {
   dr.forEach((d, i) => {
     const word = DR_WORD[i];
     if (word === undefined || d.level === 0) return;
-    out.push({ key: `dr${String(i)}`, label: `${word} ${d.level === 1 ? 'HALF' : 'IMMUNE'}`, hostile: false, ticksLeft: d.ticksLeft, remaining: Math.min(1, Math.max(0, d.ticksLeft / CC_DR_RESET_TICKS)) });
+    out.push({ key: `dr${String(i)}`, label: `${word} ${d.level === 1 ? 'HALF' : 'IMMUNE'}`, hostile: false, ticksLeft: d.ticksLeft, remaining: clamp01(d.ticksLeft / CC_DR_RESET_TICKS) });
   });
   return out;
 }
@@ -141,7 +147,7 @@ export const WEATHER_WORD: readonly string[] = ['SUN', 'RAIN', 'SAND', 'GALE', '
 
 /** Seconds left for `ticks` game ticks, rounded up so a running effect never shows 0s. */
 export function secsLeft(ticks: number): number {
-  return Math.max(0, Math.ceil(ticks / TICKS_PER_SEC));
+  return ceilSecs(ticks);
 }
 
 /** The chip text: `▲ ADREN 12s` for a buff, `▼ SLOW 3s` for a debuff, no time for a state without one. */
@@ -174,7 +180,7 @@ export interface Raw {
  * The chips for the active hero `id` of `team` whose element is `element`, left to right from its bar's start, at most
  * CHIP_MAX (the overflow is one `+N` chip). `stunTotal` is the game ticks the current hit-stun started with (the Hud latches it; 0: unknown, the stun bar then stays full). Timed statuses use the game clock (the Arcade clock stops during hit-stop).
  */
-export function collectStatusChips(view: RenderView, team: number, id: number, element: Element, xOffset: number, highContrast = false, layout: ChipLayout = DEFAULT_CHIP_LAYOUT, stunTotal = 0, dr?: readonly CcDrState[]): StatusChip[] {
+export function collectStatusChips(view: RenderView, team: number, id: number, element: Element, xOffset: number, highContrast = false, layout: ChipLayout = DEFAULT_CHIP_LAYOUT, stunTotal = 0, dr?: readonly CcDrState[], gems?: Int32Array): StatusChip[] {
   const raw: Raw[] = [];
   const bar = view.actionBar(team);
   const clock = bar?.tick ?? view.tick;
@@ -185,7 +191,7 @@ export function collectStatusChips(view: RenderView, team: number, id: number, e
   });
   const ar = view.arcade();
   if (ar) {
-    const unit = (left: number, total: number): number => Math.min(1, Math.max(0, left / total));
+    const unit = (left: number, total: number): number => clamp01(left / total);
     if (ar.rooted(id)) {
       const left = ar.rootLeft(id);
       raw.push({ key: 'root', label: 'SNAGGED', hostile: true, ticksLeft: left, remaining: unit(left, SNAG_ROOT_TICKS) });
@@ -208,6 +214,8 @@ export function collectStatusChips(view: RenderView, team: number, id: number, e
   if (elem && elem.activeUntil > clock) {
     raw.push({ key: 'elem', label: elem.name.toUpperCase(), hostile: false, ticksLeft: elem.activeUntil - clock, remaining: 1 });
   }
+  const gem = gemBuffChip(gems, team, ar?.stage ?? 0, clock);
+  if (gem) raw.push(gem);
   if (dr) raw.push(...ccDrRaws(dr));
   const { minX, maxX } = mainBar(xOffset);
   const w = Math.round(CHIP_W * layout.scale);

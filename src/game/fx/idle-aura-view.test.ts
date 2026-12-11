@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import type { RenderCharacter, RenderView } from '@core/index';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+vi.mock('./own-element-view', () => { throw new Error('chunk failed'); });
+
 import { haloAlpha, mountIdleAuraView } from './idle-aura-view';
 
 /** A scene whose Images log every setPosition (the halo is the first image placed: the hero's box centre). */
@@ -48,7 +50,7 @@ describe('idle aura position fraction', () => {
   it('keeps the aura anchor on pos while alpha only drives timing', () => {
     const a = firstAnchor(0.2, 1);
     const b = firstAnchor(0.7, 1);
-    expect(a).toBeDefined();
+    expect(a).toHaveLength(2);
     expect(a).toEqual(b);
     expect(firstAnchor(0.5, 0)).not.toEqual(firstAnchor(0.5, 1));
   });
@@ -63,5 +65,24 @@ describe('halo alpha per element', () => {
     expect(earth).toBeLessThan(haloAlpha('fire', 1, 1, 1, false));
     expect(earth).toBeGreaterThan(0);
     expect(haloAlpha('earth', 1, 1, 1, true)).toBe(earth * 0.5);
+  });
+});
+
+const proc = (globalThis as unknown as { process: { on: (e: string, f: (x: unknown) => void) => void; off: (e: string, f: (x: unknown) => void) => void } }).process;
+
+describe('own-element chunk failure', () => {
+  it('swallows a rejected own-element-view import and still draws the aura', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown): void => { unhandled.push(e); };
+    proc.on('unhandledRejection', onUnhandled);
+    const log: number[][] = [];
+    const f = recordingScene(log);
+    const v = { ...view(), arcade: () => ({}) } as unknown as RenderView;
+    mountIdleAuraView(f.scene, v, () => 0.5, () => false, () => false);
+    await new Promise((r) => setTimeout(r, 20));
+    f.draw();
+    proc.off('unhandledRejection', onUnhandled);
+    expect(unhandled).toEqual([]);
+    expect(log.length).toBeGreaterThan(0);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AURA_ALPHA, AURA_TINT, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_FLOOR_ALPHA, FOE_FLOOR_H, FOE_FLOOR_SCALE_W, FOE_FLOOR_TINT, FOE_PIP_ALPHA, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, FOE_MARK_KEY, FOE_RING_KEY, foeCueTextures } from './character-view-parts';
+import { AURA_ALPHA, AURA_TINT, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_FLOOR_ALPHA, FOE_FLOOR_H, FOE_FLOOR_SCALE_W, FOE_FLOOR_TINT, FOE_PIP_ALPHA, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, FOE_MARK_KEY, FOE_RING_KEY, TINT_FILL, TINT_MULTIPLY, foeCueTextures } from './character-view-parts';
 
 type Rgb = readonly [number, number, number];
 const rgb = (c: number): Rgb => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -63,5 +63,12 @@ describe('mirror readability: the two sides of a same-hero match are told apart 
     expect(FOE_RING_KEY).not.toBe(FOE_MARK_KEY);
     const scene = { textures: { exists: () => false, createCanvas: () => null } };
     expect(foeCueTextures(scene as never)).toBe(false);
+  });
+});
+
+describe('Phaser tint mode constants', () => {
+  it('match Phaser.TintModes MULTIPLY and FILL', () => {
+    expect(TINT_MULTIPLY).toBe(0);
+    expect(TINT_FILL).toBe(1);
   });
 });

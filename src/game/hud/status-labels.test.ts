@@ -23,7 +23,7 @@ describe('every shown StatusId has a chip label and classification', () => {
   for (const id of shown) {
     it(`status ${String(id)} has a label and hostile flag matching isHostile`, () => {
       const chip = chipFor(id);
-      expect(chip).toBeDefined();
+      expect(chip).toMatchObject({ key: `s${String(id)}` });
       expect(chip?.label.trim().length).toBeGreaterThan(0);
       expect(chip?.hostile).toBe(isHostile(id));
       expect(chip?.glyph).toBe(isHostile(id) ? 'cross' : 'plus');

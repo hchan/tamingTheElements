@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FALLBACK_LABEL, isBuilderResultStale, statusHash, SKIP_REASON_MAX, cleanSkipReason, RESULT_FILE, formatBuilderResult, parseBuilderResult, renderE2eResult, resolveGateLabel, writeResultAtomic } from '../../tools/ci/builder-result';
 import { briefSkeleton } from '../../tools/ci/pool-launch';
+import { scratchGit } from './scratch-git-testkit';
 
 const parsed = (text: string) => {
   const r = parseBuilderResult(text);
@@ -72,9 +73,9 @@ describe('builder result file', () => {
     mkdirSync(resolve('.scratch'), { recursive: true });
     const root = mkdtempSync(join(resolve('.scratch'), 'br-root-'));
     try {
-      const git = (args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
-      git(['init', '-q']);
-      git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x']);
+      const git = scratchGit(root);
+      git('init', '-q');
+      git('commit', '-q', '--allow-empty', '-m', 'x');
       mkdirSync(join(root, 'sub', 'deep'), { recursive: true });
       execFileSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/builder-result.ts'), '--gate', 'skipped', '--reason', 'test', '--exit', '0'], {
         cwd: join(root, 'sub', 'deep'),

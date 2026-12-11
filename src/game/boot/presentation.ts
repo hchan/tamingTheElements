@@ -1,8 +1,5 @@
 import type Phaser from 'phaser';
 
-/** Game event emitted when a full-screen DOM overlay starts or stops blocking the arena (true = blocked). */
-export const BLOCKED_EVENT = 'tte:blocked';
-
 function button(id: string, label: string, text: string): HTMLButtonElement {
   const b = document.createElement('button');
   b.id = id;
@@ -13,7 +10,7 @@ function button(id: string, label: string, text: string): HTMLButtonElement {
 }
 
 /** True when the key event comes from a field the player types into (input, textarea, select, contenteditable). */
-export function isTypingTarget(t: EventTarget | null): boolean {
+function isTypingTarget(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
   if (!el || typeof el.tagName !== 'string') return false;
   const ce = el.getAttribute('contenteditable');

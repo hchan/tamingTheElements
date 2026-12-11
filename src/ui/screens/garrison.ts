@@ -1,6 +1,6 @@
 import { seedSfc32 } from '@core/menu-index';
 import type { SaveV2 } from '@core/menu-index';
-import { el, navigateHash } from '../dom';
+import { backLink, el, navigateHash } from '../dom';
 import { activeSaveStorage } from '../../game/platform/tester/session';
 import { loadSave } from './main-menu';
 import { createPortalFx, type PortalFx } from './portal-fx';
@@ -98,6 +98,8 @@ function buildRow(entry: GarrisonRow, sel: Selection, d: GarrisonDeps, toggleRow
   row.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
+      // Holding the key auto-repeats; only the first press toggles.
+      if (e.repeat) return;
       toggle();
     }
   });
@@ -159,8 +161,7 @@ export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
         node = page;
         container.append(page);
         page.append(el('h1', 'heading', 'Garrison'));
-        const back = el('a', 'menuLink', 'Back');
-        back.setAttribute('href', '#main');
+        const back = backLink();
         if (save === null || save.garrison.length === 0) {
           page.append(el('div', undefined, 'No heroes yet.'), back);
           return;

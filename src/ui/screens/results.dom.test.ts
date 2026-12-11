@@ -2,7 +2,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MatchReport } from '@core/menu-index';
 import { OPPONENT_QUOTES } from './win-quotes';
-import { defeatScreen, setPendingResult, victoryScreen } from './results';
+import {
+  RESULT_BANNER_CLASS,
+  RESULT_XP_CLASS,
+  WIN_QUOTE_CLASS,
+  defeatScreen,
+  setPendingResult,
+  victoryScreen,
+} from './results';
 import { pressTab } from '../tab-wrap-kit';
 
 const win: MatchReport = {
@@ -54,10 +61,10 @@ describe('results screens in the DOM', () => {
     expect(h.querySelector('h1')?.textContent).toBe('Victory!');
     expect(h.querySelector('h1')?.className).toContain('victory');
     expect(h.querySelector<HTMLElement>('.resultAvatar')?.dataset['character']).toBe('Fiara');
-    expect(h.querySelector('.resultXp')?.textContent).toContain('max XP');
-    expect(h.querySelector('.winQuote')?.textContent).toMatch(/^“.+”$/);
+    expect(h.querySelector(`.${RESULT_XP_CLASS}`)?.textContent).toContain('max XP');
+    expect(h.querySelector(`.${WIN_QUOTE_CLASS}`)?.textContent).toMatch(/^“.+”$/);
     expect(h.querySelector('.resultCaptured')?.textContent).toMatch(/^Aqua Level : \d+$/);
-    expect(h.querySelector('.resultBanner')?.textContent).toContain(
+    expect(h.querySelector(`.${RESULT_BANNER_CLASS}`)?.textContent).toContain(
       'Snag is unlocked in chapter 2',
     );
     expect(h.querySelector('a.menuLink')?.getAttribute('href')).toBe('#main');
@@ -68,20 +75,20 @@ describe('results screens in the DOM', () => {
     const h = mount(victoryScreen());
     const lines = (OPPONENT_QUOTES['Fiara>Curomo'] ?? []).map((l) => `“${l}”`);
     expect(lines.length).toBeGreaterThan(0);
-    expect(lines).toContain(h.querySelector('.winQuote')?.textContent);
+    expect(lines).toContain(h.querySelector(`.${WIN_QUOTE_CLASS}`)?.textContent);
   });
 
   it('continues to the garrison when the objectives are not met', () => {
     setPendingResult({ report: win, chapter: 1, objectivesMet: false });
     const h = mount(victoryScreen());
-    expect(h.querySelector('.resultBanner')).toBeNull();
+    expect(h.querySelector(`.${RESULT_BANNER_CLASS}`)).toBeNull();
     expect(h.querySelector('a.menuLink')?.getAttribute('href')).toBe('#garrison');
   });
 
   it('victory without a pending result still shows a heading and a way out', () => {
     const h = mount(victoryScreen());
     expect(h.querySelector('h1')?.textContent).toBe('Victory!');
-    expect(h.querySelector('.resultXp')).toBeNull();
+    expect(h.querySelector(`.${RESULT_XP_CLASS}`)).toBeNull();
     expect(h.querySelector('a.menuLink')?.getAttribute('href')).toBe('#garrison');
   });
 
@@ -90,11 +97,11 @@ describe('results screens in the DOM', () => {
     const d = mount(defeatScreen());
     expect(d.querySelector('h1')?.textContent).toBe('You have been defeated...');
     expect(d.querySelector('h1')?.className).toContain('defeat');
-    expect(d.querySelector('.resultXp')).toBeNull();
-    expect(d.querySelector('.winQuote')?.textContent).not.toBe('');
+    expect(d.querySelector(`.${RESULT_XP_CLASS}`)).toBeNull();
+    expect(d.querySelector(`.${WIN_QUOTE_CLASS}`)?.textContent).not.toBe('');
     d.remove();
     const v = mount(victoryScreen());
-    expect(v.querySelector('.resultXp')).toBeNull();
+    expect(v.querySelector(`.${RESULT_XP_CLASS}`)).toBeNull();
   });
 
   it('labels the page region and announces the objectives banner', () => {
@@ -103,7 +110,7 @@ describe('results screens in the DOM', () => {
     const page = h.querySelector('.menuPage');
     expect(page?.getAttribute('role')).toBe('region');
     expect(page?.getAttribute('aria-label')).toBe('Victory!');
-    expect(h.querySelector('.resultBanner')?.getAttribute('role')).toBe('status');
+    expect(h.querySelector(`.${RESULT_BANNER_CLASS}`)?.getAttribute('role')).toBe('status');
   });
 
   it('unmount removes the page', () => {

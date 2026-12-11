@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Element } from '@core/index';
 import {
   AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, FIRST_CLEAR_MAX_TICKS, FIRST_CLEAR_MIN_TICKS, MAX_NON_CLEAR_RUN,
-  STATE_MAX_TICKS, STATE_MIN_TICKS, ambientAt,
+  STATE_MAX_TICKS, STATE_MIN_TICKS, ambientAt, ambientFromSim, sampleAmbient,
 } from './ambient-weather';
 
 const STAGES: readonly Element[] = ['fire', 'water', 'earth', 'air'];
@@ -100,5 +100,22 @@ describe('ambientAt', () => {
 
   it('negative ticks read as settled clear', () => {
     expect(ambientAt('air', 5, -1)).toEqual({ state: 'clear', prev: 'clear', blend: BLEND_FULL });
+  });
+});
+
+describe('sampleAmbient (sim value wins, own schedule is the fallback)', () => {
+  it('returns the view schedule unchanged without a sim value', () => {
+    for (const stage of STAGES) for (const t of [0, 900, 1700, 4000]) expect(sampleAmbient(stage, 5, t)).toEqual(ambientAt(stage, 5, t));
+  });
+
+  it('maps every sim kind int to the matching view state and prefers it over the schedule', () => {
+    const names = ['clear', 'heatHaze', 'ashFall', 'rain', 'storm', 'fog', 'dust', 'sandstorm', 'wind', 'lightning'];
+    names.forEach((n, k) => { expect(sampleAmbient('fire', 5, 0, { kind: k, prev: 0, blend: 1000 }).state).toBe(n); });
+    expect(sampleAmbient('water', 5, 0, { kind: 4, prev: 3, blend: 250 })).toEqual({ state: 'storm', prev: 'rain', blend: 250 });
+  });
+
+  it('clamps blend and reads an unknown kind as clear', () => {
+    expect(ambientFromSim({ kind: 99, prev: -1, blend: 5000 })).toEqual({ state: 'clear', prev: 'clear', blend: BLEND_FULL });
+    expect(ambientFromSim({ kind: 3, prev: 3, blend: -4 }).blend).toBe(0);
   });
 });

@@ -8,9 +8,9 @@ import { SLOTS, type PoseClock } from './pose-layer-types';
 import { easeOutCubic, follow, shortestArc } from './pose-math';
 
 const SPAWN_MS = 60;
-const SPAWN_FROM = 0.6;
+export const SPAWN_FROM = 0.6;
 /** Spawn ease-in never dims a bolt below this alpha (a fully transparent first frames hid thin sprites such as Strangling Branches). */
-const SPAWN_ALPHA_FLOOR = 0.55;
+export const SPAWN_ALPHA_FLOOR = 0.55;
 const ROT_TAU_MS = 45;
 
 /**

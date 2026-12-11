@@ -1,13 +1,12 @@
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { appendRun, foldRuns, gateHistory, MAX_LINE_BYTES, nightlyHistory, readRuns, rotate, runsPath, type RunRow } from '../../tools/ci/run-ledger';
 
 import { appendRunSafe } from '../../tools/ci/run-ledger-safe';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+import { repoRoot as ROOT } from './helpers/repo-root';
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
 const scratch = mkdtempSync(join(ROOT, '.scratch/run-ledger-'));
 afterAll(() => {

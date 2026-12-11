@@ -5,7 +5,7 @@ added: 2026-11-27
 
 # Element gems: design note (G0)
 
-Settles the open questions of [element-gems-powerups](../brainstorm/element-gems-powerups.md). Owner pre-approved design and balance (2026-11-27), so these are decisions, not proposals. Builders G1 to G5 follow this note and do not re-decide. Numbers marked "estimate" are first values to tune with `balance:compare`; they are not measurements.
+Settles the open questions of [element-gems-powerups](../done/element-gems-powerups.md). Owner pre-approved design and balance (2026-11-27), so these are decisions, not proposals. Builders G1 to G5 follow this note and do not re-decide. Numbers marked "estimate" are first values to tune with `balance:compare`; they are not measurements.
 
 ## Decisions
 

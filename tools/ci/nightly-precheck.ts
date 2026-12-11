@@ -67,7 +67,8 @@ export function precheckReason(sha: string, failing: readonly string[]): string 
 }
 
 /** One line for the fixer prompt and the needs-human note: the failing names of a red precheck at `sha`, else ''. */
-export function precheckNote(s: PrecheckStatus | undefined, sha: string): string {
+export function precheckNote(s: PrecheckStatus | PrecheckCorrupt | undefined, sha: string): string {
+  if (s && 'kind' in s) return `the 23:00 precheck result is unreadable (${s.file}: ${s.why}); its state at ${sha.slice(0, 7)} is UNKNOWN, not clear`;
   if (!s || s.pass || s.sha !== sha) return '';
   const names = s.failing ?? [];
   return `the 23:00 precheck gate:commit FAILED at ${sha.slice(0, 7)}${names.length ? `: ${names.join('; ')}` : ' (no test names parsed; see nightly-precheck.json tail)'}`;
@@ -80,6 +81,31 @@ export function makePrecheck(sha: string, pass: boolean, finishedAt: string, out
 
 export function writePrecheck(dir: string, s: PrecheckStatus): void {
   writeFileSync(precheckPath(dir), `${JSON.stringify(s, null, 2)}\n`);
+}
+
+/** A precheck file that exists but cannot be used (torn JSON, wrong schema): unknown, never all-clear. */
+export interface PrecheckCorrupt {
+  readonly kind: 'corrupt';
+  readonly file: string;
+  readonly why: string;
+}
+
+/** Like readPrecheck, but a present-and-unusable file is `{kind:'corrupt'}` naming it; only a missing file is undefined. */
+export function readPrecheckChecked(dir: string): PrecheckStatus | PrecheckCorrupt | undefined {
+  const file = precheckPath(dir);
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : { kind: 'corrupt', file, why: `unreadable: ${(e as Error).message}` };
+  }
+  try {
+    const v = JSON.parse(text) as Partial<PrecheckStatus>;
+    if (v.schema === 1 && typeof v.sha === 'string' && typeof v.pass === 'boolean' && typeof v.finishedAt === 'string') return v as PrecheckStatus;
+    return { kind: 'corrupt', file, why: 'not a schema 1 precheck status' };
+  } catch (e) {
+    return { kind: 'corrupt', file, why: `invalid JSON: ${(e as Error).message}` };
+  }
 }
 
 export function readPrecheck(dir: string): PrecheckStatus | undefined {

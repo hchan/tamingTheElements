@@ -1,15 +1,8 @@
 import { SimEventKind, TrapReason, type SimEvent } from '@core/index';
 import { describe, expect, it } from 'vitest';
+import { ev } from './a11y-event-kit';
 import { Announcer, LOW_HEALTH, LowHealthWatch, MATCH_START, announcementsFor, tagNotReady } from './announcer';
 import { nextFocusIndex } from './pause-dialog';
-
-const ev = (kind: SimEvent['kind'], extra: Record<string, number> = {}): SimEvent => ({
-  ...extra,
-  tick: 1,
-  sourceId: 0,
-  kind,
-  seq: 0,
-});
 
 describe('announcementsFor', () => {
   it('announces win, lose, draw, capture and deaths; stays silent on hits and moves', () => {
@@ -101,6 +94,19 @@ describe('announcementsFor', () => {
     const [foe] = announcementsFor([ev(SimEventKind.elementalCast, { team: 1, element: 4 })]);
     expect(mine?.important).toBe(false);
     expect(mine?.key).not.toBe(foe?.key);
+  });
+});
+
+describe('gem pickups', () => {
+  const gem = (team: number, element: number, power: number): string | undefined =>
+    announcementsFor([ev(SimEventKind.gemTaken, { team, element, power, x: 0, y: 0 })])[0]?.text;
+  it('read the element and the power-up in words, per side', () => {
+    expect(gem(0, 1, 0)).toBe('Your Fire gem: Homing shot.');
+    expect(gem(1, 4, 1)).toBe('Enemy Air gem: Tailwind.');
+    expect(gem(0, 3, -1)).toBe('Your Earth gem fizzled.');
+    expect(gem(0, 5, 0)).toBeUndefined();
+    const [a] = announcementsFor([ev(SimEventKind.gemTaken, { team: 0, element: 1, power: 0 })]);
+    expect(a?.important).toBe(false);
   });
 });
 
