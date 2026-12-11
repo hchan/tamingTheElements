@@ -20,3 +20,4 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - 2026-12-10 closing check: built dark in src/core/data/arcade-traps.ts (`BLOAT_SLIME_ENABLED = false`, default OFF), stepped in src/core/sim/systems/arcade/trap.ts. Still open: flag flip with SIM_VERSION bump and golden re-record, dedicated painter, Help text, balance pass. Stays in brainstorm until the flip.
 - Progress: AI usage rule built dark, see [ai-bloat-slime-rule](../done/ai-bloat-slime-rule.md) (ARCADE_AI_SLIME_ON = false).
 - Progress: balance measured with both flags on, GO vs 5pp (ishimi 1v1 -3.5pp, none over 5pp, control exact), see [ishimi-bloat-slime-balance-measure](../done/ishimi-bloat-slime-balance-measure.md).
+- Progress (2026-12-11): 2v2 re-checked at 64 seeds, GO vs 5pp (largest on-off move ishimi -1.1pp, stalemates 0, timeouts 0), see [ishimi-bloat-slime-2v2-64seed](../done/ishimi-bloat-slime-2v2-64seed.md).
