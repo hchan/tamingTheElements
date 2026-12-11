@@ -64,3 +64,29 @@ export function boardResultCard(event: BoardLineEvent, f: BoardFightOutcome): Bo
     line: boardLine(event),
   };
 }
+
+export interface BoardCardLayout {
+  /** Panel rectangle in screen pixels, centred in the view. */
+  readonly rect: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  /** Panel fill colour. */
+  readonly color: number;
+  /** Text lines, top to bottom: headline, health left, announcer line, dismiss hint. */
+  readonly lines: readonly string[];
+}
+
+const CARD_W = 420;
+const CARD_H = 150;
+
+/** Pure layout and text of the result card for a view of `width` x `height`; the scene only draws it. */
+export function boardCardLayout(card: BoardResultCard, width: number, height: number): BoardCardLayout {
+  const w = Math.min(CARD_W, width);
+  const h = Math.min(CARD_H, height);
+  const detail = card.winner
+    ? `${capital(card.winner.hero)} has ${String(card.hpLeft)} health left`
+    : `${capital(card.attacker.hero)} and ${capital(card.defender.hero)} are level`;
+  return {
+    rect: { x: Math.floor((width - w) / 2), y: Math.floor((height - h) / 2), w, h },
+    color: 0x101820,
+    lines: [card.headline, detail, card.line, 'Press any key'],
+  };
+}

@@ -5,6 +5,7 @@ vi.mock('phaser', () => ({
 }));
 
 import { Board } from './Board';
+import type { BoardFightResult } from './board-fight-runner';
 import { newBoardRun, type BoardRun } from '../app/board-run';
 import type { BoardFrameModel } from '../app/board-frame';
 import { legalMoves, type Piece } from '../../core';
@@ -20,12 +21,14 @@ function make() {
     off: vi.fn((ev: string, fn: unknown) => { handlers.get(ev)?.delete(fn); }),
   };
   const emit = vi.fn();
+  const cardText = { setText: vi.fn(), destroy: vi.fn() };
+  const addText = vi.fn(() => cardText);
   const scene = new Board();
-  scene.fightRunner = () => new Promise<boolean>(() => undefined);
-  Object.assign(scene, { add: { graphics: () => gfx, text: () => ({ setText: vi.fn(), destroy: vi.fn() }) }, input: { keyboard }, events: { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit }, scale: { width: 800, height: 600 } });
+  scene.fightRunner = () => new Promise<BoardFightResult>(() => undefined);
+  Object.assign(scene, { add: { graphics: () => gfx, text: addText }, input: { keyboard }, events: { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit }, scale: { width: 800, height: 600 } });
   const listeners = (): number => [...handlers.values()].reduce((n, s) => n + s.size, 0);
   const press = (code: string): void => { for (const fn of handlers.get('keydown') ?? []) (fn as (e: { code: string }) => void)({ code }); };
-  return { scene, gfx, listeners, emit, press };
+  return { scene, gfx, listeners, emit, press, cardText, addText };
 }
 
 describe('Board scene', () => {
@@ -93,10 +96,38 @@ describe('Board scene', () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
+  it('shows the result card after a fight resolves, holds input, then returns to the grid', async () => {
+    localStorage.clear();
+    const { scene, gfx, press, cardText, addText } = make();
+    scene.fightRunner = () => Promise.resolve({ attackerWins: true, attackerHp: 33, defenderHp: 0 });
+    scene.create(newBoardRun(1));
+    const m = (scene as unknown as { model: BoardFrameModel }).model;
+    const { piece, targets } = contestFor(m.run);
+    m.cursor = { ...m.cursor, x: targets[0]?.x ?? 0, y: targets[0]?.y ?? 0, selected: piece.id, targets };
+    press('Enter');
+    scene.update(0);
+    await Promise.resolve();
+    await Promise.resolve();
+    const shown = addText.mock.calls.filter((c) => String((c as unknown[])[2]).includes('33 health left'));
+    expect(shown).toHaveLength(1);
+    expect(String((shown[0] as unknown[])[2])).toMatch(/wins on .* stage/);
+    gfx.clear.mockClear();
+    scene.update(100);
+    scene.update(200);
+    press('Enter');
+    scene.update(300);
+    expect(cardText.destroy).not.toHaveBeenCalled();
+    expect(gfx.clear).not.toHaveBeenCalled();
+    press('Space');
+    scene.update(600);
+    expect(cardText.destroy).toHaveBeenCalledTimes(1);
+    expect(gfx.clear).toHaveBeenCalledTimes(1);
+  });
+
   it('runs the fight for a confirmed contest, once, and resolves it with the result', async () => {
     localStorage.clear();
     const { scene, emit, press } = make();
-    const runner = vi.fn(() => Promise.resolve(false));
+    const runner = vi.fn(() => Promise.resolve({ attackerWins: false, attackerHp: 0, defenderHp: 40 }));
     scene.fightRunner = runner;
     scene.create(newBoardRun(1));
     const m = (scene as unknown as { model: BoardFrameModel }).model;

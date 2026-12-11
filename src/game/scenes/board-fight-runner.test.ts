@@ -27,10 +27,11 @@ describe('board fight runner', () => {
     expect(BOARD_FIGHT_MAX_TICKS).toBeGreaterThan(0);
   });
 
-  it('is deterministic for one request and returns a boolean', async () => {
+  it('is deterministic for one request and returns the result with health', async () => {
     const a = await runBoardFight(req(5));
     const b = await runBoardFight(req(5));
-    expect(typeof a).toBe('boolean');
-    expect(b).toBe(a);
+    expect(typeof a.attackerWins).toBe('boolean');
+    expect(a.attackerHp).toBeGreaterThanOrEqual(0);
+    expect(b).toEqual(a);
   });
 });
