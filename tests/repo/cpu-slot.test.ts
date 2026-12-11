@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
 const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, loadWaitDefault, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, PRIORITY_MAX_DEFER_MS, type SlotWait } from '../../tools/ci/cpu-slot';
+import { isLongJob, acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, loadWaitDefault, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, PRIORITY_MAX_DEFER_MS, type SlotWait } from '../../tools/ci/cpu-slot';
 import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
 import { cancelReason } from '../../tools/ci/cpu-slot-cancel';
 import { CANCELLED, EXIT_CPU_SLOT_CANCELLED } from '../../tools/ci/cpu-slot';
@@ -26,6 +26,16 @@ const wait = (over: Partial<SlotWait> = {}): SlotWait => {
 const node = (code: string): string[] => ['--', process.execPath, '-e', code];
 
 describe('cpu-slot', () => {
+  it('long jobs leave one of 3 slots free so a gate job still gets a slot', async () => {
+    const long = (): SlotWait => wait({ slots: 3, long: true, timeoutMs: 50 });
+    expect(await acquireSlot(long(), 'balance:compare')).toBe('cpu-slot-1');
+    expect(await acquireSlot(long(), 'balance:compare')).toBe('cpu-slot-2');
+    expect(await acquireSlot(long(), 'balance:compare')).toBeUndefined(); // third long job waits
+    expect(await acquireSlot(wait({ slots: 3 }), 'gate:fast')).toBe('cpu-slot-3');
+    expect(isLongJob(['pnpm', 'balance:record'], {})).toBe(true);
+    expect(isLongJob(['pnpm', 'gate:fast'], {})).toBe(false);
+  });
+
   it('a slot held by a dead pid is reclaimed and the reclaim is logged', async () => {
     acquireLock({ root }, 'cpu-slot-1', { ...makeOwner('dead', Date.now()), pid: 999999 });
     const lines: string[] = [];
