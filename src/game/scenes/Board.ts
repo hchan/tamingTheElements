@@ -11,6 +11,7 @@ import { boardCardLayout, boardResultCard } from '../app/board-result-card';
 import { browserTourStorage } from '../app/tour-store';
 import type { Move } from '../../core';
 import { runBoardFight, type BoardFightResult, type BoardFightRunner } from './board-fight-runner';
+import { probeContest } from '../app/board-probe';
 import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer';
 
 /** The card stays at least this long before a key dismisses it, and at most this long. */
@@ -65,6 +66,20 @@ export class Board extends Phaser.Scene {
     this.input.keyboard?.on('keydown', this.onDown);
     this.input.keyboard?.on('keyup', this.onUp);
     this.events.once('shutdown', () => { this.shutdown(); });
+    if ((import.meta.env.DEV || import.meta.env.MODE === 'test') && window.__TTE__) {
+      window.__TTE__.board = { contest: (attackerWins, attackerHp, defenderHp) => this.testContest(attackerWins, attackerHp, defenderHp) };
+    }
+  }
+
+  /** Test-build hook (`__TTE__.board.contest`): starts a contest for the side to move and resolves it with the given result, so the card shows. */
+  private testContest(attackerWins: boolean, attackerHp: number, defenderHp: number): boolean {
+    if (this.model === undefined || this.pending !== undefined) return false;
+    const c = probeContest(this.model.run);
+    if (c === undefined) return false;
+    this.pending = c.move;
+    this.pendingFight = c.fight;
+    this.resolveFight(attackerWins, { attackerWins, attackerHp, defenderHp });
+    return true;
   }
 
   override update(time: number): void {
@@ -154,6 +169,7 @@ export class Board extends Phaser.Scene {
     this.pending = undefined;
     this.pendingFight = undefined;
     this.hideCard();
+    if (window.__TTE__) delete window.__TTE__.board;
     this.fighting = false;
     this.held.clear();
     this.pressed = [];
