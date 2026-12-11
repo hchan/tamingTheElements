@@ -14,7 +14,7 @@ describe('exitToResult', () => {
     expect(exitToResult(c).verdict).toBe('infra-lost');
   });
   it.each([1, 7, 42, 137, 254, -1, 1.5, Number.NaN, null, undefined])('unknown %s maps to a failure, never ok', (c) => {
-    const r = exitToResult(c as number);
+    const r = exitToResult(c);
     expect(r.verdict).not.toBe('ok');
   });
   it('every code 1..255 is non-ok', () => {
