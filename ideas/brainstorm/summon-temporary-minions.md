@@ -18,3 +18,4 @@ Retune measured 2026-12-10 (moth damage 14, step 3): still NO-GO, see done/summo
 
 Progress 2026-12-10: Guide trap variants show the Ember Moth for fire when withSummons is on (done/guide-ember-moth-variant.md).
 - Progress: ?ff=summons demo hook done (ideas/done/ff-summons-demo-hook.md); screenshot spec still open.
+- Progress: screenshot spec done (ideas/done/summon-moth-trap-art-shot.md): tests/e2e/trap-art.spec.ts lays the Ember Moth with ?ff=summons and saves arming and armed PNGs.
