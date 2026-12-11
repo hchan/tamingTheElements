@@ -29,7 +29,7 @@ import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, precheckReason, readPrecheckChecked, writePrecheck } from './nightly-precheck';
 import { decidePrecheckRetry, readRetryState, readRetryStateChecked, writeRetryState } from './nightly-precheck-retry';
-import { bumpResubmitCount, decideResubmit, isJobLost, pcProbeUp, readResubmitCount } from './nightly-resubmit';
+import { bumpResubmitCount, decideResubmit, isJobLost, isSubmitFailed, pcProbeUp, readResubmitCount } from './nightly-resubmit';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { restAlarmLine, restDeps } from './nightly-rest';
@@ -181,7 +181,7 @@ export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
   if (r.code !== 0 || !rawId) {
     // Keep the router's last lines (redacted: no host, IP, user or key) so the not-run record says why, not only that it failed.
     const tail = routerTail(`${r.stdout}\n${r.stderr}`);
-    const why = rawId ? 'submit failed' : 'no job id from the router';
+    const why = `${rawId ? 'submit failed' : 'no job id from the router'} (exit ${String(r.code)})`;
     if (tail.length > 0) d.err(`nightly: router output (last ${SUBMIT_TAIL_LINES} lines):\n${tail.map((l) => `  ${l}\n`).join('')}`);
     return fail(sha, r.code === 0 ? null : r.code, tail.length > 0 ? `${why}; router tail: ${tail.join(' | ')}` : why);
   }
@@ -204,7 +204,7 @@ export function submitRetry(d: Deps, tier?: NightlyTier): number {
 function submitRetryOn(d: Deps, tier?: NightlyTier): number {
   const prev = readStatus(d.statusDir);
   // A lost PC job (exit 93) is resubmitted once when the PC is back (nightly-resubmit.ts); probe only for a lost job.
-  if (isJobLost(prev)) {
+  if (isJobLost(prev) || isSubmitFailed(prev)) {
     const rs = decideResubmit({ status: prev, probeUp: pcProbeUp(d), priorResubmits: readResubmitCount(d.statusDir, prev), now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0 });
     d.out(`nightly: ${rs.reason}\n`);
     if (rs.resubmit && prev) { bumpResubmitCount(d.statusDir, prev); return submit(d, tierOf(prev)); }

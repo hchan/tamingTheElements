@@ -31,12 +31,15 @@ export interface ResubmitDecision {
 /** A lost job (infra), not a red run and not a precheck failure. */
 export const isJobLost = (s: NightlyStatus | undefined): boolean => s?.state === 'not-run' && (s.exit === JOB_LOST_EXIT || /PC job lost/i.test(s.reason));
 
-/** Pure: resubmit once when the PC job was lost and the PC is back, never after the night's hard stop (07:00; 22:00 for a daytime run). */
+/** The router submit itself failed (nightly-e2e.ts `submit`: reason starts with "submit failed" or "no job id from the router"); no PC job exists, so a retry is safe. */
+export const isSubmitFailed = (s: NightlyStatus | undefined): boolean => s?.state === 'not-run' && /^(submit failed|no job id from the router)/.test(s.reason);
+
+/** Pure: resubmit once when the PC job was lost or the submit failed and the PC is back, never after the night's hard stop (07:00; 22:00 for a daytime run). */
 export function decideResubmit(i: ResubmitInput): ResubmitDecision {
   const no = (reason: string): ResubmitDecision => ({ resubmit: false, reason });
   const s = i.status;
   if (!s) return no('skip resubmit: no readable nightly status');
-  if (!isJobLost(s)) return no(`skip resubmit: run is ${s.state} (exit ${String(s.exit)}), not a lost job`);
+  if (!isJobLost(s) && !isSubmitFailed(s)) return no(`skip resubmit: run is ${s.state} (exit ${String(s.exit)}), not a lost job`);
   if (i.priorResubmits >= MAX_RESUBMITS_PER_NIGHT) return no(`skip resubmit: already resubmitted ${String(i.priorResubmits)} time(s) this night`);
   const start = new Date(s.startedAt);
   if (!Number.isFinite(start.getTime())) return no('skip resubmit: status has no valid startedAt');
@@ -44,7 +47,7 @@ export function decideResubmit(i: ResubmitInput): ResubmitDecision {
   if (i.now.getTime() >= stop.getTime()) return no(`skip resubmit: past the hard stop ${stop.toISOString()}`);
   if (i.now.getTime() + FULL_RUN_MS > stop.getTime()) return no(`skip resubmit: margin too small, a full run (~2.5 h) cannot finish before the hard stop ${stop.toISOString()}`);
   if (!i.probeUp) return no('skip resubmit: PC probe is down');
-  return { resubmit: true, reason: `resubmit: PC job lost (exit ${String(s.exit)}), PC probe up, before hard stop ${stop.toISOString()}` };
+  return { resubmit: true, reason: `resubmit: ${isSubmitFailed(s) ? 'submit failed' : 'PC job lost'} (exit ${String(s.exit)}), PC probe up, before hard stop ${stop.toISOString()}` };
 }
 
 /** Marker file in the status dir; lives outside nightly-status.json because submit overwrites that file. */
