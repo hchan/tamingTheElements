@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { diagnoseLine, logPathFromPlist, notifyFile, runSlot, stoppedLoopExit } from '../../tools/ci/nightly-diagnose-slot';
 import type { FixStatus } from '../../tools/ci/nightly-fix-logic-types';
-import { JOBS, METRICS_JOB, PC_GATE_JOB, PC_GATE_TMPL, REDMAIN_JOB, METRICS_TMPL, render, varsFor } from '../../tools/ci/nightly-install';
+import { JOBS, METRICS_JOB, PUSH_SLOT_JOBS, PUSH_SLOT_TMPL, PC_GATE_JOB, PC_GATE_TMPL, REDMAIN_JOB, METRICS_TMPL, render, varsFor } from '../../tools/ci/nightly-install';
 
 const tmpl = readFileSync('tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl', 'utf8');
 
@@ -131,5 +131,19 @@ describe('nightly launchd template', () => {
     expect(JOBS).not.toContain(REDMAIN_JOB);
     const dry = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { encoding: 'utf8' });
     expect(dry.stdout).toContain('dev.tte.redmain-fix-tick.plist');
+  });
+  it('push slot 23:00 is a calendar job running push-slot.ts --slot 23, kept out of JOBS, installed by default', () => {
+    const job = PUSH_SLOT_JOBS[0];
+    expect(job).toMatchObject({ label: 'dev.tte.nightly-push-2300', script: 'tools/ci/push-slot.ts', hour: 23, minute: 0, args: ['--slot', '23'] });
+    const m = readFileSync(PUSH_SLOT_TMPL, 'utf8');
+    expect(m).not.toMatch(/\/Users\/|\.ssh|\b\d{1,3}(?:\.\d{1,3}){3}\b|@/);
+    const text = render(m, varsFor(job as (typeof PUSH_SLOT_JOBS)[number], { repo: '/r', corepack: '/c/corepack', path: '/a', home: '/h', log: '/l.log' }));
+    expect(text).toContain('<string>tools/ci/push-slot.ts</string>');
+    expect(text).toMatch(/<string>--slot<\/string>\s*<string>23<\/string>/);
+    expect(text).toMatch(/<key>Hour<\/key>\s*<integer>23<\/integer>\s*<key>Minute<\/key>\s*<integer>0<\/integer>/);
+    expect(JOBS).not.toContain(job);
+    const dry = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { encoding: 'utf8' });
+    expect(dry.stdout).toContain('dev.tte.nightly-push-2300.plist');
+    expect(dry.stdout).toContain('/Library/Logs/dev.tte.nightly-push-2300.log');
   });
 });
