@@ -11,12 +11,19 @@ import { defaultShadowPath, parseShadowRows, type ShadowRow } from './evidence-s
 
 export interface NightScan { night: string; refusals: number; pushed: boolean }
 
+const SHADOW = 'evidence (shadow):';
 const REFUSE = 'evidence (shadow): would refuse';
 const DATE = /\b(20\d\d-\d\d-\d\d)/;
 const PUSHED = /\bpushed [0-9a-f]{7,40} to origin\/main/;
 
 /** Night = the latest ISO date seen on a preceding log line (`unknown` before any). A night is `pushed` when a push line follows one of its refusals. */
 export function scanLog(text: string): NightScan[] {
+  return scanLogCounted(text).nights;
+}
+
+/** Like `scanLog`, also counting every shadow line (allow, refuse, unavailable) so an empty scan can be told from a vacuous one. */
+export function scanLogCounted(text: string): { nights: NightScan[]; shadowLines: number } {
+  let shadowLines = 0;
   const nights = new Map<string, NightScan>();
   let date = 'unknown';
   let open: NightScan | undefined;
@@ -26,6 +33,7 @@ export function scanLog(text: string): NightScan[] {
       date = d[1];
       open = undefined;
     }
+    if (l.includes(SHADOW)) shadowLines += 1;
     if (l.includes(REFUSE)) {
       open = nights.get(date) ?? { night: date, refusals: 0, pushed: false };
       open.refusals += 1;
@@ -35,7 +43,7 @@ export function scanLog(text: string): NightScan[] {
       open = undefined;
     }
   }
-  return [...nights.values()];
+  return { nights: [...nights.values()], shadowLines };
 }
 
 /** Refuse rows of the ledger per day (`at` prefix). */
@@ -45,8 +53,16 @@ export function ledgerRefusals(rows: readonly ShadowRow[]): Map<string, number> 
   return m;
 }
 
-export function scanReport(nights: readonly NightScan[], ledger: ReadonlyMap<string, number> = new Map()): string[] {
-  if (nights.length === 0 && ledger.size === 0) return ['no would-refuse lines'];
+/** What the scan could see: shadow log lines, ledger rows (-1 = ledger file absent). */
+export interface ScanInput { shadowLines: number; ledgerRows: number }
+
+export function scanReport(nights: readonly NightScan[], ledger: ReadonlyMap<string, number>, input: ScanInput): string[] {
+  if (nights.length === 0 && ledger.size === 0) {
+    if (input.shadowLines === 0 && input.ledgerRows <= 0) {
+      return [`vacuous: 0 shadow lines, ledger ${input.ledgerRows < 0 ? 'absent' : '0 rows'}`];
+    }
+    return ['no would-refuse lines'];
+  }
   const lines = nights.map((n) => `${n.night}: ${String(n.refusals)} would-refuse, ${n.pushed ? 'PUSHED (false refusal)' : 'not pushed'}`);
   for (const [day, c] of ledger) lines.push(`ledger ${day}: ${String(c)} refuse row(s)`);
   const fr = nights.filter((n) => n.pushed).length;
@@ -57,7 +73,8 @@ export function scanReport(nights: readonly NightScan[], ledger: ReadonlyMap<str
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const log = process.argv[2] ?? join(homedir(), 'Library', 'Logs', 'dev.tte.nightly-e2e-collect.log');
   const ledgerPath = process.argv[3] ?? defaultShadowPath();
-  const nights = existsSync(log) ? scanLog(readFileSync(log, 'utf8')) : [];
-  const ledger = existsSync(ledgerPath) ? ledgerRefusals(parseShadowRows(readFileSync(ledgerPath, 'utf8'))) : new Map<string, number>();
-  process.stdout.write(`${scanReport(nights, ledger).join('\n')}\n`);
+  const { nights, shadowLines } = existsSync(log) ? scanLogCounted(readFileSync(log, 'utf8')) : { nights: [], shadowLines: 0 };
+  const rows = existsSync(ledgerPath) ? parseShadowRows(readFileSync(ledgerPath, 'utf8')) : undefined;
+  const ledger = rows === undefined ? new Map<string, number>() : ledgerRefusals(rows);
+  process.stdout.write(`${scanReport(nights, ledger, { shadowLines, ledgerRows: rows?.length ?? -1 }).join('\n')}\n`);
 }
