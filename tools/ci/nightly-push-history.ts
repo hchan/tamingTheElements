@@ -178,6 +178,19 @@ function pickFromRuns(lines: readonly string[], tonightSha: string, git: History
       last = undefined;
     }
   }
+  if (last && opts.now && opts.pcGreen) {
+    // A PC green sha that descends the last green run and origin/main, is on main and is within the age cap beats the last green run at any age
+    // (2026-12-11: c83d951, 20 h old, was reused although it failed gate:commit lint). Unknown commit age keeps the old rule.
+    const pc = opts.pcGreen;
+    const anc = (a: string, b: string): boolean => git.run('git', ['merge-base', '--is-ancestor', a, b], git.repo, git.env).code === 0;
+    if (/^[0-9a-f]{40}$/.test(pc) && pc !== last.sha && anc('origin/main', pc) && anc(last.sha, pc) && anc(pc, 'main')) {
+      const committed = Number(git.run('git', ['show', '-s', '--format=%ct', pc], git.repo, git.env).stdout.trim());
+      if (Number.isFinite(committed) && committed > 0 && opts.now.getTime() - committed * 1000 <= STALE_TARGET_MAX_AGE_MS) {
+        const fresher = { ...last, sha: pc, reason: `${last.reason}; target ${last.sha.slice(0, 7)} replaced by PC green ${pc.slice(0, 7)}` };
+        return { kind: 'last-green', sha: pc, run: fresher, rule: `push rule: PC green ${pc.slice(0, 7)} descends the last green run ${last.sha.slice(0, 7)}; using the PC green\n` };
+      }
+    }
+  }
   if (last && opts.now && opts.now.getTime() - Date.parse(last.finishedAt) > STALE_TARGET_MAX_AGE_MS) {
     // Stale target: prefer a fresher PC-green sha that origin/main can fast-forward to and main contains; else refuse, never repeat the old sha.
     const pc = opts.pcGreen;
