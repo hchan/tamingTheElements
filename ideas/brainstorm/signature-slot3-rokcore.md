@@ -22,3 +22,5 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Progress (2026-12-10):** Help text text and helper landed, see [signature-trap-guide-text](../done/signature-trap-guide-text.md).
 - **Progress (2026-12-10):** HUD trap names for the five remaining owners landed, see [kit-names-signature-trap-remaining-five](../done/kit-names-signature-trap-remaining-five.md).
 - **Progress (2026-12-10):** balance measured with both flags flipped locally: GO against the 5pp gate in 1v1 and 2v2 (rokcore +3.6pp 1v1, the biggest move), see [rokcore-stone-shell-balance-measure](../done/rokcore-stone-shell-balance-measure.md); still open: flag flip with SIM bump and goldens, ability-usage coverage test, view.
+
+- 2026-12-11: Stone Shell 2v2 at 64 seeds: GO, largest move rokcore +1.7pp, stalemates 0, timeouts 0 ([rokcore-stone-shell-2v2-64seed](../done/rokcore-stone-shell-2v2-64seed.md)).
