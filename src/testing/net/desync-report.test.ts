@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { characterId, DEFAULT_SIM_FLAGS, parseReplay, playReplay, rleDecode, serializeReplay, SIM_VERSION, type MatchSetup } from '@core/index';
+import { characterId, DEFAULT_SIM_FLAGS, HASH_INTERVAL, parseReplay, playReplay, rleDecode, serializeReplay, SIM_VERSION, type MatchSetup } from '@core/index';
 import { botScripts, runNetMatch } from './net-match';
+import type { LockstepSession } from '@core/index';
 import { buildDesyncReport } from '../../game/net/desync-report';
 
 const SETUP: MatchSetup = {
@@ -63,5 +64,44 @@ describe('desync report', () => {
     expect(report.replay.end).toEqual(end);
     expect(playReplay(parseReplay(serializeReplay(report.replay)), SIM_VERSION).ok).toBe(true);
     expect(buildDesyncReport(SETUP, m.sessions[0]).end).toBeUndefined();
+  });
+
+  describe('stops at the last consecutive checkpoint', () => {
+    type Ev = Parameters<typeof buildDesyncReport>[1];
+    const fake = (ticks: readonly number[], logLen: readonly [number, number], simTick: number): Ev => ({
+      side: 0,
+      desync: undefined,
+      stats: {} as LockstepSession['stats'],
+      checkpoints: () => ticks.filter((t) => t > 0).map((t) => [t, 1000 + t] as const),
+      commandLog: () => [new Array<number>(logLen[0]).fill(0), new Array<number>(logLen[1]).fill(0)] as never,
+      simTick,
+    });
+    const H = HASH_INTERVAL;
+
+    it('a checkpoint missing mid-run ends the replay before the gap', () => {
+      const r = buildDesyncReport(SETUP, fake([0, H, 3 * H], [4 * H, 4 * H], 4 * H)).replay;
+      expect(r.hashes).toHaveLength(2);
+      expect(r.header.tickCount).toBe(H);
+      expect(r.finalHash).toBe(r.hashes[1]);
+      expect(r.finalHash).toBe(1000 + H);
+      expect(rleDecode(r.inputs[0])).toHaveLength(H);
+      expect(rleDecode(r.inputs[1])).toHaveLength(H);
+    });
+
+    it('simTick below both command logs caps the replay', () => {
+      const r = buildDesyncReport(SETUP, fake([0, H, 2 * H, 3 * H], [5 * H, 5 * H], 2 * H + 7)).replay;
+      expect(r.hashes).toHaveLength(3);
+      expect(r.header.tickCount).toBe(2 * H);
+      expect(r.finalHash).toBe(1000 + 2 * H);
+      expect(rleDecode(r.inputs[0])).toHaveLength(2 * H);
+      expect(rleDecode(r.inputs[1])).toHaveLength(2 * H);
+    });
+
+    it('the shorter command log caps the replay', () => {
+      const r = buildDesyncReport(SETUP, fake([0, H, 2 * H, 3 * H], [3 * H, H + 3], 9 * H)).replay;
+      expect(r.header.tickCount).toBe(H);
+      expect(r.hashes).toHaveLength(2);
+      expect(rleDecode(r.inputs[1])).toHaveLength(H);
+    });
   });
 });

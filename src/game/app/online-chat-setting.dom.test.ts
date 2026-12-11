@@ -26,4 +26,21 @@ describe('chat setting', () => {
     expect(chat.prefs().chatOn).toBe(false);
     chat.destroy();
   });
+  it('shows a hint per mode linked by aria-describedby', () => {
+    const parent = document.createElement('div');
+    document.body.append(parent);
+    const chat = mountOnlineChat(parent, () => 0);
+    const row = createChatSetting(chat);
+    parent.append(row);
+    const sel = row.querySelector('select') as HTMLSelectElement;
+    const hintText = (): string => document.getElementById(sel.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
+    expect(hintText()).not.toBe('');
+    sel.value = 'off';
+    sel.dispatchEvent(new Event('change'));
+    expect(hintText()).toMatch(/off/i);
+    sel.value = 'emotes';
+    sel.dispatchEvent(new Event('change'));
+    expect(hintText()).toMatch(/emote/i);
+    chat.destroy();
+  });
 });

@@ -3,8 +3,9 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fileAlarmWriter, lostAlarm, notRunAlarm } from '../../tools/ci/nightly-alarm';
 import { collect, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'd'.repeat(40);
+const SHA = fakeSha('d');
 const MATCH = /RED|GREEN|HEARTBEAT|MISSED|SLO BREACH|silence/;
 let dir: string;
 let jsonTo: string | undefined;

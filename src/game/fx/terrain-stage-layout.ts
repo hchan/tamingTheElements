@@ -2,6 +2,7 @@
  * Pure numbers of the Arcade stage backdrop (view only): the atlas layout `public/assets/img/stagebg.png` (written by
  * tools/assets/stage-gen/stagebg.py, which keeps the same constants) and the parallax and animation maths. No Phaser here.
  */
+import { hashU32 } from './int-hash';
 
 export { PAINT_TEXTURE, PAINT_URL, STAGE_TEXTURE, STAGE_URL } from '../scenes/launch';
 
@@ -60,7 +61,7 @@ export function crowdIndex(ms: number, still: boolean, roused = false): number {
 
 /** How long the crowd stays roused by a hit, a super and a KO (view ms), and how far it hops (px, peak). */
 export const ROUSE_MS = { hit: 260, super: 1000, ko: 2400 } as const;
-export const ROUSE_HOP = { hit: 3, super: 6, ko: 10 } as const;
+const ROUSE_HOP = { hit: 3, super: 6, ko: 10 } as const;
 export type RouseKind = keyof typeof ROUSE_MS;
 
 /** The crowd's hop in px (upwards, 0 at rest) `age` ms after a `kind` event: a decaying bounce; 0 when still or over. */
@@ -88,7 +89,7 @@ export function flyIndex(ms: number, which: number, still: boolean): number {
  * shards (fire), reeds (water), rocks with grass (earth) and wind-bent grass (air). Stage order as STAGE_ELEMENTS.
  */
 export const FG_COUNT = 22;
-export const FG_FACTOR = 1.25;
+const FG_FACTOR = 1.25;
 /** World y of the foreground's baseline (the Hud ability bar starts at 640 of the 720 high canvas) and its tallest tuft. */
 export const FG_BASE_Y = 640;
 export const FG_MAX_H = 44;
@@ -113,21 +114,14 @@ export interface FgTuft {
   readonly tone: 0 | 1;
 }
 
-/** A small integer hash (no Math.random): the same inputs always give the same tuft. */
-function mix(a: number, b: number): number {
-  let h = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b + 7, 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
-  return (h ^ (h >>> 12)) >>> 0;
-}
-
 /** The foreground tufts of `stage` (1 fire, 2 water, 3 earth, 4 air; anything else gives none), evenly spread with jitter. */
 export function foregroundTufts(stage: number): FgTuft[] {
   if (!Number.isInteger(stage) || stage < 1 || stage > 4) return [];
   const out: FgTuft[] = [];
   const step = FG_SPAN / FG_COUNT;
   for (let i = 0; i < FG_COUNT; i++) {
-    const a = mix(stage, i);
-    const b = mix(i, stage * 31);
+    const a = hashU32(stage, i);
+    const b = hashU32(i, stage * 31);
     const rock = stage === 3 && i % 5 === 0;
     const h = rock ? 14 + (a % 8) : 16 + (a % (FG_MAX_H - 15));
     const w = rock ? 26 + (b % 14) : stage === 1 ? 14 + (b % 10) : 6 + (b % 8);

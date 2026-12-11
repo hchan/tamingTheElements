@@ -12,7 +12,7 @@ import { localDate } from './local-date';
 
 export interface RedNotice { id: string; at: string; sha: string; failed: string[]; acked: boolean; redmain: boolean; /** Stage, cause and parsed failing lines (max 10, redacted). */ detail?: string[] }
 
-export const noticeFile = (dir: string): string => join(dir, 'red-notices.jsonl');
+const noticeFile = (dir: string): string => join(dir, 'red-notices.jsonl');
 const key = (failed: readonly string[]): string => [...failed].sort().join('|');
 
 /** Notices plus the count of lines that were not valid JSON (a torn line must stay visible). */
@@ -55,7 +55,7 @@ export function briefLine(n: RedNotice): string {
   return `${n.id} ${n.at} PC gate red at ${n.sha}: ${n.failed.join(', ')}${own}${detail}`;
 }
 
-export function noticesText(dir: string): string {
+function noticesText(dir: string): string {
   const open = readNotices(dir).filter((n) => !n.acked);
   return open.length === 0 ? '(none)' : open.map(briefLine).join('\n');
 }
@@ -72,7 +72,7 @@ export function briefText(n: RedNotice): string {
 /** Write ideas/brainstorm/red-<id>-<sha>.md for a notice; returns the path. Frontmatter starts with `---`, status: idea. */
 export function writeIdea(n: RedNotice, brainstormDir: string, today: Date = new Date()): string {
   const file = join(brainstormDir, `red-${n.id}-${n.sha}.md`);
-  const body = `---\nstatus: idea\nsize: S\nadded: ${localDate(today)}\n---\n# Red ${n.id}: PC gate failures at ${n.sha}\n\n${briefText(n)}`;
+  const body = `---\nstatus: idea\nsize: S\nadded: ${localDate(today)}\npriority: high\n---\n# Red ${n.id}: PC gate failures at ${n.sha}\n\n${briefText(n)}`;
   mkdirSync(brainstormDir, { recursive: true });
   writeFileSync(file, body);
   return file;
@@ -94,7 +94,7 @@ export function writeRunBrief(r: PcRun, brainstormDir: string, today: Date = new
   const file = join(brainstormDir, `${slug}.md`);
   if (existsSync(file)) return null;
   mkdirSync(brainstormDir, { recursive: true });
-  writeFileSync(file, `---\nstatus: idea\nsize: S\nadded: ${localDate(today)}\n---\n# Red run ${redact(r.runId)}: failures at ${r.sha.slice(0, 7)}\n\n${runBriefText(r)}`);
+  writeFileSync(file, `---\nstatus: idea\nsize: S\nadded: ${localDate(today)}\npriority: high\n---\n# Red run ${redact(r.runId)}: failures at ${r.sha.slice(0, 7)}\n\n${runBriefText(r)}`);
   return slug;
 }
 

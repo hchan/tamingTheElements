@@ -1,5 +1,6 @@
 import { mute } from './grim-fx';
 import type { HudRect } from '../hud/arcade-hud';
+import { clamp01 } from '../views/pose-math';
 
 /** Constants and pure helpers of the Arcade stage hazard view (split from hazard-view.ts, which re-exports them). No Phaser. */
 /** The chip never rides higher than this screen y: the HUD's WEATHER meter and badge strip end near 195, and the HUD draws over the arena. */
@@ -21,6 +22,15 @@ export const HAZARD_COLORS: readonly number[] = [0xffffff, 0xc4481c, 0x2f7394, 0
  */
 export const GALE_WARN = { fillAlpha: 0.4, edgeAlpha: 0.6, edgeWidth: 3, chevronAlpha: 0.16 } as const;
 
+/**
+ * Warning outline per hazard kind (index 0 unused): dark underlay width and alpha, then the coloured line width and alpha. Water (2) and
+ * air (4) sat on a busy pale or blue floor with a thin border (old: water 6 / 0.5 / 3 / 1), so they are firmer now; the gale line keeps
+ * GALE_WARN's width and alpha because its rails cut across fighters (qa-r33).
+ */
+export const WARN_OUTLINE: readonly (readonly [number, number, number, number])[] = [
+  [6, 0.5, 3, 1], [6, 0.5, 3, 1], [8, 0.75, 4, 1], [6, 0.5, 3, 1], [8, 0.6, GALE_WARN.edgeWidth, GALE_WARN.edgeAlpha],
+];
+
 export interface HazardMarker {
   readonly kind: number;
   /** 'warn' before the strike, 'active' after it. */
@@ -36,11 +46,15 @@ export interface HazardMarker {
   readonly chevrons: number;
   /** The warning chip text this frame (e.g. `LAVA 2s`), '' once it strikes. */
   readonly label: string;
+  /** Test probe: the chip rectangle and the padded foe boxes it was kept clear of this frame (world px); absent without a chip. */
+  readonly chip?: { readonly rect: Rect; readonly foes: readonly Rect[] };
 }
+
+interface Rect { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 
 /** Warning outline alpha: firms from 0.35 to 0.8 as `warnLeft` runs down from `warnTotal`, blinking every 6 ticks unless `reduced`. */
 export function hazardWarnAlpha(warnLeft: number, warnTotal: number, tick: number, reduced: boolean): number {
-  const ramp = 0.35 + 0.45 * (1 - Math.min(1, Math.max(0, warnLeft / Math.max(1, warnTotal))));
+  const ramp = 0.35 + 0.45 * (1 - clamp01(warnLeft / Math.max(1, warnTotal)));
   if (reduced) return ramp;
   return Math.floor(tick / 6) % 2 === 0 ? ramp : ramp * 0.55;
 }
@@ -83,7 +97,7 @@ export function edgeCues(view: { x: number; y: number; width: number; height: nu
   return out;
 }
 /** Warning progress 0..1 as `warnLeft` runs down from `warnTotal` (the countdown the rockfall ring and the fire fill follow). */
-export const warnProgress = (warnLeft: number, warnTotal: number): number => 1 - Math.min(1, Math.max(0, warnLeft / Math.max(1, warnTotal)));
+export const warnProgress = (warnLeft: number, warnTotal: number): number => 1 - clamp01(warnLeft / Math.max(1, warnTotal));
 
 /** The slot of HUD_AVOID_KEY the warning chip publishes to (slot 0 is the terrain badge). */
 export const HAZARD_AVOID_SLOT = 1;

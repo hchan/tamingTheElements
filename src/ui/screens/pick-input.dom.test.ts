@@ -125,6 +125,23 @@ describe('pick-input pads', () => {
     frame();
     expect(calls).toEqual(['pick0', 'cancel1', 'pick0']);
   });
+  it('buttons already down at mount do not fire until released and pressed again', () => {
+    const p = mkPad();
+    press(p, 0, true);
+    press(p, 9, true);
+    pads = [p, null];
+    off();
+    frames = [];
+    off = create(handlers());
+    frame();
+    expect(calls).toEqual([]);
+    press(p, 0, false);
+    press(p, 9, false);
+    frame();
+    press(p, 0, true);
+    frame();
+    expect(calls).toEqual(['pick0']);
+  });
   it('D-pad, stick, Y and Start', () => {
     const p = mkPad();
     pads = [p, null];

@@ -4,13 +4,13 @@
  * Gate slots are OS-local clock hours (07:00-22:00 starts); `localOffsetMin` is the OS-minus-Node shift (`osOffsetMin`).
  */
 import { hourStartMs, inNightlyWindow, shiftLocal } from './pc-gate-logic';
+import { HOUR_MS } from './time-units';
 
 export type Level = 'ok' | 'warn' | 'breach' | 'escalate';
-export const EXIT_OK = 0;
-export const EXIT_WARN = 30;
+const EXIT_OK = 0;
+const EXIT_WARN = 30;
 export const EXIT_BREACH = 31;
 export const EXIT_ESCALATE = 32;
-const HOUR_MS = 3_600_000;
 /** How many clock hours back gate slots are looked at. */
 const LOOKBACK_H = 72;
 

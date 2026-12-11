@@ -6,6 +6,7 @@ import { attachRelayCore } from '../../testing/net/relay-core-service';
 import { ACK_STATUS, HASH_REPORT_MS, type ReportSession } from '../net/ws/match-report';
 import { CONNECTION_LOST_TEXT, RESULT_DISAGREE_TEXT, resetRestMemory } from './online-quick-model';
 import { click, frames, play, rig, run, say, sessionWith, shown, type Rig } from './online-quick-kit';
+import { QUICK_BACK_ID, QUICK_FAILURE_ID } from './online-quick-view';
 
 const h$ = vi.hoisted(() => ({
   created: [] as Array<{ host: HTMLElement; launch: ArenaLaunch; destroyed: boolean }>,
@@ -157,8 +158,8 @@ describe('online end line after a timeout', () => {
     await run(r, 300_000);
     expect(say(a)).toBe(CONNECTION_LOST_TEXT); // redial notes must not overwrite the end line
     expect(say(a)).not.toMatch(/keeps dropping/);
-    expect(shown(a, 'quickFailure')).toBe(false);
-    expect(shown(a, 'quickBack')).toBe(true);
+    expect(shown(a, QUICK_FAILURE_ID)).toBe(false);
+    expect(shown(a, QUICK_BACK_ID)).toBe(true);
     expect(count(r, 0, 0x10)).toBe(q0);
     r.unmounts.forEach((u) => { u(); });
   });

@@ -20,7 +20,7 @@ added: 2026-11-30
 
 # Training: hand panel state to the session once it loads
 
-Slice of [replays-and-training](../brainstorm/replays-and-training.md). The Training session loads async (`src/game/app/training.ts`), so a dummy mode, ghost or clip chosen before it loads is dropped (`session?.setMode/setGhost/setClip`). On load, push the current panel state (mode, ghost, clip) into the session.
+Slice of [replays-and-training](replays-and-training.md). The Training session loads async (`src/game/app/training.ts`), so a dummy mode, ghost or clip chosen before it loads is dropped (`session?.setMode/setGhost/setClip`). On load, push the current panel state (mode, ghost, clip) into the session.
 Files: src/game/app/training.ts, src/game/app/training-clip.ts, new src/game/app/training-clip.test.ts. Size S. Sim: no.
 Test: record and stop a clip with no session, then the session appears: setClip and setMode are called. Fails without the change.
 
@@ -32,7 +32,7 @@ added: 2026-11-30
 
 # Tag-out stinger (render only)
 
-Slice of [sf-super-cinematics](../brainstorm/sf-super-cinematics.md) (tag-in stinger already ships in tag-view.ts). On `tagIn`, the outgoing hero gets a short fade and slide-out ghost toward its side. Reduced motion: fade only.
+Slice of [sf-super-cinematics](../done/sf-super-cinematics.md) (tag-in stinger already ships in tag-view.ts). On `tagIn`, the outgoing hero gets a short fade and slide-out ghost toward its side. Reduced motion: fade only.
 Files: new src/game/hud/tag-out-fx.ts + test, hook in src/game/hud/tag-view.ts (415 lines). Size S. Sim: no.
 Test: pure pose curve, end tick and reduced-motion branch. Real-game 2v2 tag screenshot required.
 
@@ -79,7 +79,7 @@ added: 2026-11-30
 
 # Portrait atlas frame check in Node
 
-Slice of [test-pyramid-shift-e2e-down](../brainstorm/test-pyramid-shift-e2e-down.md) item 1. Check in Node that each portrait hero's atlas has every action/direction frame the hero-portrait-shot e2e looks for (FRAME_NAME), as a first step to a cheaper spec (about 940 s). Check that no sprite-sheet test already covers it.
+Slice of [test-pyramid-shift-e2e-down](test-pyramid-shift-e2e-down.md) item 1. Check in Node that each portrait hero's atlas has every action/direction frame the hero-portrait-shot e2e looks for (FRAME_NAME), as a first step to a cheaper spec (about 940 s). Check that no sprite-sheet test already covers it.
 Files: new tests/repo/portrait-atlas-frames.test.ts. Size S. Sim: no.
 Test: a missing frame key in a fixture copy fails it.
 

@@ -6,13 +6,13 @@
  * Exit: 0 ok/nothing, 6 locked, 10 needs-human, 11 stopped/not-run, 2 usage. Pure parts: redmain-fix-logic.ts.
  */
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { loadKnownRed } from './known-red';
 import { lockRootFor } from './merge-queue-pure';
 import { integrateMain, type LandDeps } from './nightly-fix-land';
 import {
-  canStartRound, capTimeout, childFailed, claudeEnv, localDay, noPushEnv, parseNulList, PREFLIGHT_ARGS, preflightBlocker, ROUND_TIMEOUT_MS, scrub, RERUN_TIMEOUT_MS, GATE_TIMEOUT_MS,
+  canStartRound, capTimeout, childFailed, claudeEnv, localDay, noPushEnv, parseNulList, preflightArgs, preflightBlocker, ROUND_TIMEOUT_MS, scrub, RERUN_TIMEOUT_MS, GATE_TIMEOUT_MS,
 } from './nightly-fix-logic';
 import { lockDead, parseLockPid } from './nightly-lock';
 import { osOffsetMin } from './pc-gate-logic';
@@ -28,6 +28,7 @@ import {
 import { bisect, readRedmainStatus, suspectsSince, writeRedmainStatus, type Git } from './redmain-fix-parts';
 import { osLocalMinutes } from './os-local-clock';
 import { localDate } from './local-date';
+import { repoRoot } from '../repo-root';
 import { acquireRedmain, decide, isKnownFailure, MAX_ROUNDS, redmainEnabled, revertArgvs, revertSubject, type Culprit } from './redmain-state';
 
 export { readRedmainStatus, writeRedmainStatus };
@@ -115,7 +116,7 @@ function tickInner(d: RedmainDeps, o: { dryRun: boolean }, wrote: { v: boolean }
   };
   if (!enabled) return quiet(rm.state, 'off (.claude/red-main.on absent)');
   if (!inFixerWindow(now, localMinutes)) return quiet(rm.state, 'outside the 07:00-22:00 window');
-  const release = acquireRedmain(d.lockRoot, 'redmain:fix');
+  const release = acquireRedmain(d.lockRoot, 'redmain:fix', { log: (m) => d.out(`${m}\n`) });
   if (!release) return { code: 6, state: rm.state, reason: 'another redmain:fix run holds the lock' };
   try {
     const contains = (sha: string | null): boolean => !!sha && !!tested && git(d.repo, 'merge-base', '--is-ancestor', sha, tested).code === 0;
@@ -159,7 +160,7 @@ function tickInner(d: RedmainDeps, o: { dryRun: boolean }, wrote: { v: boolean }
     if (stop) return save(rm.rounds >= MAX_ROUNDS ? 'needs-human' : 'stopped', stop);
     if (!canStartRound(startMs, now, off)) return save('stopped', 'too close to 22:00 to start a round');
     // Same auth preflight as the nightly fix job: fail once with a clear blocker before a round is counted or a worktree made.
-    const pf = d.run('claude', [...PREFLIGHT_ARGS], d.repo, claudeEnv(d.env), 120_000);
+    const pf = d.run('claude', preflightArgs(d.env['HOME']), d.repo, claudeEnv(d.env), 120_000);
     const blocker = preflightBlocker(pf);
     if (blocker) return save('stopped', blocker);
     return fixRound(d, { rm, T, fixable, startMs, wt, git, save, step: step.reason });
@@ -220,7 +221,7 @@ function fixRound(d: RedmainDeps, c: RoundCtx): TickResult {
     round, failures: before.map((b) => ({ file: b.file, error: b.tail })), previous: before.map((b) => b.tail).join('\n'),
     culprit: culprit ? { sha: culprit.sha, subject: culprit.subject, paths: culprit.paths, diff: cdiff } : null,
   });
-  const argv = redmainClaudeArgv(prompt);
+  const argv = redmainClaudeArgv(prompt, d.env['HOME']);
   const cr = d.run(argv[0] ?? 'claude', argv.slice(1), wt, claudeEnv(d.env), capTimeout(ROUND_TIMEOUT_MS, c.startMs, d.now(), offNow(d)));
   if (childFailed(cr)) return fin('stopped', `claude exited ${String(cr.code)}${cr.signal ? ` (${cr.signal})` : ''}${cr.timedOut ? ' (timeout)' : ''}`);
   const headMoved = git(wt, 'rev-parse', 'HEAD').stdout.trim() !== T;
@@ -291,7 +292,7 @@ function land(d: RedmainDeps, c: RoundCtx, x: { names: string[]; branch: string;
 }
 
 export function realDeps(): RedmainDeps {
-  const repo = resolve(import.meta.dirname, '../..');
+  const repo = repoRoot;
   const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
   const helper = join(repo, 'tools/ci/group-run.ts');
   const run: RedmainDeps['run'] = (cmd, args, cwd, env, timeoutMs) => {

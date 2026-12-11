@@ -52,7 +52,9 @@ export function applyPrefsToSave(save: SaveV2, chosen: A11yPrefs, os: OsA11y): S
 type MatchMedia = (query: string) => { readonly matches: boolean };
 
 export function readOsPrefs(
-  matchMedia: MatchMedia | undefined = typeof window === 'undefined' ? undefined : window.matchMedia.bind(window),
+  matchMedia: MatchMedia | undefined = typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+      ? undefined
+      : window.matchMedia.bind(window),
 ): OsA11y {
   if (matchMedia === undefined) return { reduceMotion: false, highContrast: false };
   return {

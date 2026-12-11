@@ -2,36 +2,28 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { EntityFlag, SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { Emitter } from '../fx/terrain-view-testkit';
 import { CALL_TICKS, FLASH_TICKS, pillFrame } from './tag-fx';
 import { PILL_BAR_H, tagPill } from './slim-hud';
-import { mountTagView, tagState } from './tag-view';
+import { mountTagView, tagScale, tagState } from './tag-view';
 
-/** Minimal chainable emitter (on, once, off, emit) that counts its listeners. */
-class Emitter {
-  private readonly map = new Map<string, { fn: (...a: unknown[]) => void; once: boolean }[]>();
-  on(name: string, fn: (...a: unknown[]) => void): this {
-    this.map.set(name, [...(this.map.get(name) ?? []), { fn, once: false }]);
-    return this;
-  }
-  once(name: string, fn: (...a: unknown[]) => void): this {
-    this.map.set(name, [...(this.map.get(name) ?? []), { fn, once: true }]);
-    return this;
-  }
-  off(name: string, fn: (...a: unknown[]) => void): this {
-    this.map.set(name, (this.map.get(name) ?? []).filter((l) => l.fn !== fn));
-    return this;
-  }
-  emit(name: string, ...args: unknown[]): void {
-    const ls = this.map.get(name) ?? [];
-    this.map.set(name, ls.filter((l) => !l.once));
-    for (const l of ls) l.fn(...args);
-  }
-  get count(): number {
-    let n = 0;
-    for (const ls of this.map.values()) n += ls.length;
-    return n;
-  }
-}
+describe('tagScale', () => {
+  it('is 1 at and above the reference width, and for width 0', () => {
+    expect(tagScale(1280).boost).toBe(1);
+    expect(tagScale(900).boost).toBe(1);
+    expect(tagScale(0).boost).toBe(1);
+  });
+  it('clamps to 1.3 on narrow displays', () => {
+    expect(tagScale(600).boost).toBe(1.3);
+  });
+  it('row height is the rounded line height plus 5', () => {
+    for (const w of [0, 600, 900, 1280]) {
+      const { boost, rowH } = tagScale(w);
+      expect(rowH).toBe(Math.round(16 * boost) + 5);
+    }
+    expect(tagScale(900).rowH).toBe(21);
+  });
+});
 
 interface Fake {
   kind: string;

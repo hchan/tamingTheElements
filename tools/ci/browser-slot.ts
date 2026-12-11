@@ -12,7 +12,8 @@ import { pickPort, portFree, portHolders } from './browser-slot-port';
 import { headedFlag, parseCommand, positiveMs } from './browser-slot-args';
 import { basename, dirname, join, resolve } from 'node:path';
 import { type Lease, acquireLease, releaseLease } from './lease';
-import { defaultE2ePort } from './e2e-port';
+import { sleep as realSleep } from '../sleep';
+import { defaultE2ePort, parseE2ePort } from './e2e-port';
 
 export { portFree, portHolders, pickPort, parseCommand, headedFlag, positiveMs };
 
@@ -143,14 +144,14 @@ export interface WaitOptions {
 /** Waits for one of `dirs` (tried in order). Returns the taken dir, or undefined on timeout. */
 export async function acquireAny(dirs: readonly string[], owner: Owner, opts: WaitOptions = {}): Promise<string | undefined> {
   const clock = opts.clock ?? realClock;
-  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const sleep = opts.sleep ?? realSleep;
   const pollMs = opts.pollMs ?? POLL_MS;
   const timeoutMs = opts.timeoutMs ?? WAIT_TIMEOUT_MS;
   const start = clock.now();
   let lastLog = start;
   let first = true;
   for (;;) {
-    for (const d of dirs) if (tryAcquire(d, owner, clock)) return d;
+    for (const d of dirs) if (tryAcquire(d, owner, clock, opts.log)) return d;
     const t = clock.now();
     if (first || t - lastLog >= 60_000) {
       first = false;
@@ -196,6 +197,14 @@ function runChild(cmd: readonly string[], env: NodeJS.ProcessEnv): Promise<numbe
   });
 }
 
+/** Slot count from TTE_BROWSER_SLOTS: plain digits 1..8, anything else (hex, decimals, Infinity, huge, 0) -> 2. */
+export function browserSlotCount(env: NodeJS.ProcessEnv): number {
+  const raw = env['TTE_BROWSER_SLOTS'];
+  if (raw === undefined || !/^\d+$/.test(raw)) return 2;
+  const n = Number(raw);
+  return n >= 1 && n <= 8 ? n : 2;
+}
+
 export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
   const cmd = parseCommand(argv);
   if (cmd.length === 0) {
@@ -209,12 +218,20 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
   }
   if (env['CI'] || env['TTE_BROWSER_SLOT_HELD'] === '1') return runChild(cmd, env);
 
+  let explicitPort: number | undefined;
+  try {
+    if (env['E2E_PORT']) explicitPort = parseE2ePort(env['E2E_PORT']);
+  } catch (e) {
+    process.stderr.write(`browser-slot: ${e instanceof Error ? e.message : String(e)}\n`);
+    return 2;
+  }
+
   const cwd = process.cwd();
   const owner: Owner = { pid: process.pid, startedAt: Date.now(), cwd, cmd: cmd.join(' ').slice(0, 200) };
   const timeoutMs = positiveMs(env['TTE_BROWSER_SLOT_TIMEOUT_MS'], WAIT_TIMEOUT_MS);
   const pollMs = positiveMs(env['TTE_BROWSER_SLOT_POLL_MS'], POLL_MS);
   const log = (m: string): void => void process.stderr.write(`${m}\n`);
-  const n = Math.max(1, Number(env['TTE_BROWSER_SLOTS'] ?? 2) || 2);
+  const n = browserSlotCount(env);
 
   // TTE_BROWSER_LOCK_ROOT relocates all locks (tests only).
   const lockRoot = env['TTE_BROWSER_LOCK_ROOT'];
@@ -241,8 +258,8 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
     if (!slot) return EXIT_SLOT_TIMEOUT;
     held.push(slot);
 
-    const wanted = env['E2E_PORT'] ? Number(env['E2E_PORT']) : defaultE2ePort(cwd);
-    const explicit = Boolean(env['E2E_PORT']);
+    const wanted = explicitPort ?? defaultE2ePort(cwd);
+    const explicit = explicitPort !== undefined;
     if (explicit && !(await portFree(wanted))) {
       // An explicit E2E_PORT is a request for exactly that port: fail early, naming the holder, instead of drifting.
       log(`browser-slot: E2E_PORT ${String(wanted)} is already in use by ${portHolders(wanted)}; free it or pick another port`);

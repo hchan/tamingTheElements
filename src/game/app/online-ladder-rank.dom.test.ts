@@ -3,6 +3,7 @@ import { newEmptyState, type SaveV2 } from '@core/menu-index';
 import type { Result, SaveStore } from '../platform/storage/save-store';
 import { createLadderRecorder, showRankRow } from './online-ladder';
 import { RATING_START } from './rating-elo';
+import { RESULTS_RANK_TITLE_ID } from '@ui/screens/results-title';
 import { titleForRating } from '@ui/screens/titles';
 
 const NOW = Date.UTC(2026, 10, 30);
@@ -34,12 +35,12 @@ describe('online results rank row', () => {
     const l = await createLadderRecorder(() => store, () => NOW)(1, 0, 0);
     showRankRow(root, l);
     showRankRow(root, l);
-    const rows = root.querySelectorAll('#resultsRankTitle');
+    const rows = root.querySelectorAll(`#${RESULTS_RANK_TITLE_ID}`);
     const title = titleForRating(RATING_START + 16);
     expect(title).not.toBeNull();
     expect(rows).toHaveLength(1);
     expect(rows[0]?.textContent).toBe(`Rank: ${String(title)}`);
     showRankRow(root, null);
-    expect(root.querySelector('#resultsRankTitle')).toBeNull();
+    expect(root.querySelector(`#${RESULTS_RANK_TITLE_ID}`)).toBeNull();
   });
 });

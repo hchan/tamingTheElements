@@ -22,6 +22,15 @@ describe('pc gate re-gate after a fix (open red, main moved)', () => {
     expect(decide({ now: new Date(2026, 10, 30, 23, 0, 0), mainSha: 'fix2', status: redStatus, nightly: 'idle', optIn: true }).action).toBe('skip');
     expect(decide({ now, mainSha: 'fix2', status: { ...redStatus, state: 'pending', pendingSince: now.getTime() - 1000 }, nightly: 'pending', optIn: true }).action).toBe('collect');
   });
+  it('inside the window: re-gates an open red only late and with the nightly idle', () => {
+    const at = (h: number): Date => new Date(2026, 10, 30, h, 0, 0);
+    expect(decide({ now: at(3), mainSha: 'fix2', status: redStatus, nightly: 'idle', optIn: true })).toMatchObject({ action: 'run', priority: 'high' });
+    expect(decide({ now: at(3), mainSha: 'fix2', status: redStatus, nightly: 'pending', optIn: true }).action).toBe('skip');
+    expect(decide({ now: at(3), mainSha: 'red1', status: redStatus, nightly: 'idle', optIn: true }).action).toBe('skip');
+    expect(decide({ now: at(23), mainSha: 'fix2', status: redStatus, nightly: 'idle', optIn: true }).action).toBe('skip');
+    const pass = base({ sha: 'g1', state: 'pass', lastGreenSha: 'g1' });
+    expect(decide({ now: at(3), mainSha: 'g2', status: pass, nightly: 'idle', optIn: true }).action).toBe('skip');
+  });
   it('no open red keeps the gap and normal priority', () => {
     const pass = base({ sha: 'g1', state: 'pass', lastGreenSha: 'g1', lastSubmitAt: now.getTime() - 5 * 60_000 });
     expect(decide({ now, mainSha: 'g2', status: pass, nightly: 'idle', optIn: true }).action).toBe('skip');

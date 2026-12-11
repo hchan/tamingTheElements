@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hermetic } from './disk-guard-hermetic';
+import { scratchGit } from './scratch-git-testkit';
 
 const ROOT = process.cwd();
 
@@ -11,8 +12,7 @@ describe('DISK_GUARD_DRY_RUN never prunes', () => {
     mkdirSync(join(ROOT, '.scratch'), { recursive: true });
     const dir = mkdtempSync(join(ROOT, '.scratch', 'dgdry-'));
     const repo = join(dir, 'tamingTheElements');
-    const git = (...a: string[]): string =>
-      execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: repo, encoding: 'utf8' });
+    const git = scratchGit(repo);
     try {
       mkdirSync(repo, { recursive: true });
       git('init', '-q', '-b', 'main');

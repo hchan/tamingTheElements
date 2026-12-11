@@ -113,6 +113,14 @@ describe('terrain view (fake scenes)', () => {
     expect(m.state().sparks).toBe(MAX_SPARKS);
   });
 
+  it('a rock-covered Fire Bomb blast sparks once and says "Rock blocks the shot."', () => {
+    const m = mount({ stage: 3 });
+    m.feed(110, [ev(SimEventKind.blastBlocked, 110, { x: 300, y: 300 })]);
+    m.frame();
+    expect(m.state().sparks).toBe(1);
+    expect(m.lines.at(-1)?.text).toBe('Rock blocks the shot.');
+  });
+
   it('a water heal pulses the badge; a stage swap landing on a new layout and a same-stage redraw both keep it up', () => {
     const m = mount({ stage: 2, element: 'water' });
     m.frame();
@@ -148,7 +156,7 @@ describe('terrain view (fake scenes)', () => {
     const m = mount();
     m.frame();
     const n = m.state().noise;
-    expect(n).toBeDefined();
+    expect(n).toBeTypeOf('object');
     expect(typeof n.made).toBe('boolean');
     expect(typeof n.visible).toBe('boolean');
     expect(typeof n.alpha).toBe('number');

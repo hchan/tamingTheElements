@@ -12,6 +12,10 @@ import '../styles/picker-min-text.css';
  * work without new CSS; every state is stated in words (never colour alone). Lazy-loaded with the Tour (`src/game/app/tour.ts`).
  */
 
+/** Element ids of the victory screen and its Play again button (CSS and e2e select them by these strings). */
+export const TOUR_ENDING_ID = 'tourEnding';
+export const TOUR_AGAIN_ID = 'tourAgain';
+
 export interface TourAction {
   readonly id: string;
   readonly label: string;
@@ -101,7 +105,7 @@ export interface TourVictoryOptions {
  */
 export function tourVictoryView(o: TourVictoryOptions): HTMLElement {
   const page = el('div', 'menuPage tourVictory');
-  page.id = 'tourEnding';
+  page.id = TOUR_ENDING_ID;
   const team = el('ul', 'tourVictoryTeam');
   for (const h of o.heroes) {
     const li = el('li');
@@ -115,7 +119,7 @@ export function tourVictoryView(o: TourVictoryOptions): HTMLElement {
   stats.append(...o.lines.map((t) => el('p', undefined, t)));
   const again = el('button', 'menuButton tourFightCta', 'Play again');
   again.type = 'button';
-  again.id = 'tourAgain';
+  again.id = TOUR_AGAIN_ID;
   again.addEventListener('click', o.onAgain);
   const menu = el('a', 'menuButton', 'Main Menu');
   menu.href = '#main';
@@ -185,9 +189,12 @@ export function tourSplashView(
   foe: SplashSide,
   glyph: (element: string) => SVGElement,
   stageName?: string,
+  subtitle?: string,
+  boss = false,
 ): HTMLElement {
   const page = el('div', 'menuPage');
   page.id = 'tourSplash';
+  if (boss) page.dataset['boss'] = 'true';
   const side = (s: SplashSide): HTMLElement => {
     const d = el('div', 'vsFighter');
     d.dataset['element'] = s.element;
@@ -223,6 +230,7 @@ export function tourSplashView(
   row.append(side(you), el('strong', 'vsVs', 'VS'), side(foe));
   page.append(el('h1', 'heading', stage));
   if (stageName !== undefined) page.append(el('p', 'vsStageName', stageName));
+  if (subtitle !== undefined) page.append(el('p', 'vsStageSub', subtitle));
   page.append(row, el('p', undefined, 'Press Enter, Space or tap to skip.'));
   return page;
 }

@@ -1,7 +1,8 @@
-import { CLEANSE_COOLDOWN_TICKS } from '../../../data/arcade';
+import { CLEANSE_COOLDOWN_TICKS, ENTRY_BOOST_EXPIRE_TICKS, SUPPORT_CAST_TICKS } from '../../../data/arcade';
 import { inFight, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
-import { ARCADE_E, ArcadeE } from '../../state';
+import { Cmd } from '../../commands';
+import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT } from '../../state';
 import type { SimWorld } from '../../world';
 import { cleanseSlows } from '../debuffs';
 import { controlledId } from '../movement';
@@ -10,6 +11,8 @@ import { cleanseCc, cleansableCc } from './cc';
 import { cleanseOt, cleansableOt } from './over-time';
 import { freeRoot } from './snag';
 import { isFree } from './stun';
+import { SupportResult, startSupport, supportReadyAt } from './support';
+import { partnerId } from '../swap';
 import { kindOf } from './terrain';
 
 /**
@@ -18,6 +21,13 @@ import { kindOf } from './terrain';
  * `ArcadeE.cleanseReadyAt`. Cleansable: the Snag root (the usual post-root immunity follows), the Puddle slow and the Ice
  * Blast and tidal slows; with the flags on also silence (withCrowdControl) and burning and venom (withOverTime). Stun is
  * not a debuff Cleanse can end.
+ *
+ * Partner cleanse (support slice D): the press with `Cmd.down` held, while a living bench partner exists, cleanses the
+ * PARTNER with the same helpers instead of the caster. The caster is open to hits for SUPPORT_CAST_TICKS (`supportCastUntil`,
+ * not `isFree`); the cooldown is shared: the caster's own `cleanseReadyAt` and the team's support pool (support.ts) both
+ * stamp CLEANSE_COOLDOWN_TICKS, and both must be ready. Without a partner (1v1, partner down) the press is the plain
+ * self Cleanse. Statuses keep running on a benched hero (they are absolute game ticks, and the over-time and status
+ * passes visit every live entity), so a bench partner can arrive burning or rooted and this is how to fix that.
  */
 
 /** Number of debuffs on `id` that Cleanse would end now. */
@@ -33,7 +43,7 @@ export function cleansableCount(world: SimWorld, id: number): number {
 
 /**
  * `team`'s controlled hero casts on a pending cleanse press. Refused (the press stays buffered) outside the fight, while
- * not `isFree`, or on cooldown. A rooted or guarding hero may cast. Emits `cleanse {element, team, cleared}` (element:
+ * not `isFree`, or on cooldown. A rooted or guarding hero may cast. Emits `cleanse {element, team, cleared}` (the partner branch adds `target` (the partner id) and `boost` 1, the entry boost it armed; element:
  * the hero's kind, 1..4 or 5 for void; cleared: debuffs ended, possibly 0).
  */
 export function castCleanse(world: SimWorld, sink: EventSink, team: number): void {
@@ -43,6 +53,11 @@ export function castCleanse(world: SimWorld, sink: EventSink, team: number): voi
   const e = id * ARCADE_E;
   const g = now(s);
   if (g < (s.arcade[e + ArcadeE.cleanseReadyAt] ?? 0)) return;
+  const held = s.arcade[ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.prevCmd] ?? 0;
+  if ((held & Cmd.down) !== 0 && partnerId(world, team) >= 0) {
+    castPartnerCleanse(world, sink, team, id, e, g);
+    return;
+  }
   s.arcade[e + ArcadeE.cleanseReadyAt] = g + CLEANSE_COOLDOWN_TICKS;
   let cleared = 0;
   if ((s.arcade[e + ArcadeE.rootUntil] ?? 0) > g) cleared++;
@@ -54,4 +69,25 @@ export function castCleanse(world: SimWorld, sink: EventSink, team: number): voi
   cleared += cleanseOt(world, sink, id);
   usePress(s, team, Press.cleanse);
   sink.emit(id, SimEventKind.cleanse, { element: kindOf(s, id), team, cleared });
+}
+
+/** Partner branch of `castCleanse`: refused (press kept) while the support pool cools; else it books both cooldowns and the cast. */
+function castPartnerCleanse(world: SimWorld, sink: EventSink, team: number, id: number, e: number, g: number): void {
+  const s = world.state;
+  if (g < supportReadyAt(s, team) || startSupport(world, team, CLEANSE_COOLDOWN_TICKS) !== SupportResult.ok) return;
+  const target = partnerId(world, team);
+  s.arcade[e + ArcadeE.cleanseReadyAt] = g + CLEANSE_COOLDOWN_TICKS;
+  s.arcade[e + ArcadeE.supportCastUntil] = g + SUPPORT_CAST_TICKS;
+  const t = target * ARCADE_E;
+  s.arcade[t + ArcadeE.entryBoostUntil] = g + ENTRY_BOOST_EXPIRE_TICKS;
+  let cleared = 0;
+  if ((s.arcade[t + ArcadeE.rootUntil] ?? 0) > g) cleared++;
+  freeRoot(s, sink, id, target);
+  if ((s.arcade[t + ArcadeE.trapSlowUntil] ?? 0) > g) cleared++;
+  s.arcade[t + ArcadeE.trapSlowUntil] = 0;
+  cleared += cleanseSlows(world, target);
+  cleared += cleanseCc(world, sink, target);
+  cleared += cleanseOt(world, sink, target);
+  usePress(s, team, Press.cleanse);
+  sink.emit(id, SimEventKind.cleanse, { element: kindOf(s, id), team, cleared, target, boost: 1 });
 }

@@ -57,6 +57,8 @@ export interface NightlyStatus {
   readonly reason: string;
   /** Optional (schema 1 files written before these fields existed lack them). */
   readonly durationMs?: number;
+  /** Playwright's own `stats.duration` (run time); `durationMs` is submit-to-collect, so the gap is queue and collect time. */
+  readonly playwrightMs?: number;
   readonly counts?: Counts;
   /** Total specs of the previous run in nightly-history.jsonl, when known. */
   readonly prevTotal?: number;
@@ -85,6 +87,8 @@ export interface Results {
   readonly flaky: readonly TestRef[];
   /** Playwright `stats.skipped`; optional so older callers need not set it. */
   readonly skipped?: number;
+  /** Playwright `stats.duration` in ms, when the report has it. */
+  readonly durationMs?: number;
 }
 
 interface PwTest {
@@ -132,7 +136,8 @@ export function parseResults(json: unknown): Results {
   const un = (root.stats as { unexpected?: unknown } | undefined)?.unexpected;
   if (typeof un === 'number' && Number.isFinite(un) && un > failed.length) failed.push({ file: '', title: '<unlisted>', times: un - failed.length });
   const sk = root.stats?.skipped;
-  return { passed, failed, flaky, skipped: typeof sk === 'number' && Number.isFinite(sk) && sk >= 0 ? sk : 0 };
+  const du = (root.stats as { duration?: unknown } | undefined)?.duration;
+  return { passed, failed, flaky, skipped: typeof sk === 'number' && Number.isFinite(sk) && sk >= 0 ? sk : 0, ...(typeof du === 'number' && Number.isFinite(du) && du >= 0 ? { durationMs: Math.round(du) } : {}) };
 }
 
 /** Lines mentioning `preview EXITED` or `gave up` (written by tools/ci/e2e-server.ts) across the given log texts. */
@@ -212,7 +217,7 @@ export function validateStatus(v: unknown): NightlyStatus | undefined {
   const dbr = o['diedBeforeReport'];
   if (dbr !== undefined && !(Array.isArray(dbr) && dbr.every((l) => typeof l === 'string'))) return undefined;
   if (o['tier'] !== undefined && !NIGHTLY_TIERS.includes(o['tier'] as NightlyTier)) return undefined;
-  for (const k of ['durationMs', 'prevTotal', 'previewExited']) if (o[k] !== undefined && typeof o[k] !== 'number') return undefined;
+  for (const k of ['durationMs', 'playwrightMs', 'prevTotal', 'previewExited']) if (o[k] !== undefined && typeof o[k] !== 'number') return undefined;
   const c = o['counts'];
   if (c !== undefined && (typeof c !== 'object' || c === null || !['total', 'passed', 'failed', 'flaky', 'skipped', 'knownRed'].every((k) => typeof (c as Record<string, unknown>)[k] === 'number'))) return undefined;
   return o as unknown as NightlyStatus;
@@ -264,7 +269,7 @@ export function finishStatus(prev: NightlyStatus, exit: number, results: Results
   };
   const state = stateFromExit(exit, true);
   const reason = state === 'pass' ? '' : state === 'red' ? `${String(results.failed.length)} failed` : exitReason(exit);
-  return { ...base, state, failed: dedupeByTitle(results.failed), flaky: dedupeByTitle(results.flaky), unrecorded, reason, counts, ...(prevTotal !== undefined ? { prevTotal } : {}) };
+  return { ...base, ...(results.durationMs !== undefined ? { playwrightMs: results.durationMs } : {}), state, failed: dedupeByTitle(results.failed), flaky: dedupeByTitle(results.flaky), unrecorded, reason, counts, ...(prevTotal !== undefined ? { prevTotal } : {}) };
 }
 
 /** `1h12m`, `45m`, `3m20s` style duration. */
@@ -280,7 +285,9 @@ export function formatDuration(ms: number): string {
 export function summaryLine(s: NightlyStatus): string | undefined {
   const c = s.counts;
   if (!c) return undefined;
-  const dur = s.durationMs !== undefined ? `${formatDuration(s.durationMs)}, ` : '';
+  const pw = s.playwrightMs !== undefined ? `playwright ${formatDuration(s.playwrightMs)}` : '';
+  const sc = s.durationMs !== undefined ? `${pw ? 'submit-to-collect ' : ''}${formatDuration(s.durationMs)}` : '';
+  const dur = pw || sc ? `${[pw, sc].filter(Boolean).join(' / ')}, ` : '';
   const prev = s.prevTotal !== undefined ? ` (prev ${String(s.prevTotal)})` : '';
   return `${tierOf(s)} e2e: ${dur}${String(c.total)} tests: ${String(c.passed)} passed, ${String(c.failed)} failed (${String(c.knownRed)} known-red), ${String(c.flaky)} flaky, ${String(c.skipped)} skipped${prev}`;
 }
@@ -356,7 +363,7 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
   if (s.diedBeforeReport?.length) for (const l of s.diedBeforeReport) out.push(`  ${l}`);
   const sum = summaryLine(s);
   if (sum) out.push(`  ${sum}`);
-  if (s.counts && s.prevTotal !== undefined && s.counts.total < s.prevTotal) out.push(`  WARNING: ${String(s.counts.total)} specs ran, fewer than the previous run (${String(s.prevTotal)}); specs may be missing`);
+  if (s.counts && s.prevTotal !== undefined && s.counts.total < s.prevTotal) out.push(`  WARNING: ${String(s.counts.total)} specs ran, fewer than the previous run (${String(s.prevTotal)}); specs may be missing; a closed known-red entry also drops its file from the important set, so compare \`tsx tools/ci/e2e-nightly-set.ts important\` at both shas`);
   if (s.previewExited !== undefined) out.push(`  preview server exits: ${String(s.previewExited)}${s.previewExited ? ' (see e2e-server.log)' : ''}`);
   if (s.flaky.length) out.push(`  ${String(s.flaky.length)} flaky`);
   if (s.state !== 'pending' && isStale(s, nowMs)) out.push(`nightly e2e: STALE, older than ${String(STALE_HOURS)} h; treat as not-run (warning only)`);

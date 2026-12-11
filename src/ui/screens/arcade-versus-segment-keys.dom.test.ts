@@ -57,4 +57,17 @@ describe('segmented radio-group keys', () => {
     expect(blocked.defaultPrevented).toBe(false);
     expect(checked()).toBe('2');
   });
+
+  it.each(['altKey', 'ctrlKey', 'metaKey', 'shiftKey'] as const)('ignores navigation keys while %s is held', (mod) => {
+    mount(undefined, { size: '2' });
+    const focused = teamGroup().querySelector('[data-value="2"]') as HTMLElement;
+    focused.focus();
+    for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+      const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, [mod]: true });
+      focused.dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(false);
+      expect(checked()).toBe('2');
+      expect(document.activeElement).toBe(focused);
+    }
+  });
 });

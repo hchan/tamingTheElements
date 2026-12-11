@@ -7,8 +7,11 @@ import { startWsServer, type Delivery, type WsServer } from './server';
 
 /** The relay:conformance runner against the in-process RelayCore server: no real backend, loopback only. Real timers, short waits. */
 
-/** [choice] Short waits for the loopback server (real milliseconds). */
-const FAST = ['--timeout-ms', '3000', '--settle-ms', '30', '--json'] as const;
+/**
+ * [choice] Wait for an expected frame, real ms. A wait only costs its full length when a case fails, so it is generous: the 1900-file unit
+ * run starves this worker and 3000 ms timed out two cases (PC job raw-20261211-042758-unit-8cbae4). Settle stays short (loopback).
+ */
+const FAST = ['--timeout-ms', '30000', '--settle-ms', '30', '--json'] as const;
 
 let srv: WsServer | undefined;
 afterEach(async () => {

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 
 /**
  * Test-only probe (phaser4-effects step 2): a SpriteGPULayer "rain" of `count` streaks, all animated on the GPU
@@ -12,8 +13,8 @@ export interface GpuLayerProbe {
 }
 
 const TEX = 'gpu-layer-probe-streak';
-const W = 1280;
-const H = 720;
+const W = LOGICAL_WIDTH;
+const H = LOGICAL_HEIGHT;
 
 /** Small deterministic LCG so the probe layout is stable (not sim code). */
 function lcg(seed: number): () => number {

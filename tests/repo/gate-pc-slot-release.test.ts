@@ -1,13 +1,13 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PC_DOWN_CHECK_MS, PC_POLL_MS, runOnPc, type PcDeps } from '../../tools/ci/gate-pc';
 import { SLOT_ENV, releaseCpuSlotFromEnv } from '../../tools/ci/cpu-slot-release';
 import { acquireLock, lockHolder, makeOwner } from '../../tools/ci/gate-locks';
 import type { GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'gate-pc-slot-')); });
@@ -77,5 +77,15 @@ describe('gate:fast PC wait', () => {
     expect(releaseCpuSlotFromEnv(env)).toBe(true);
     expect(lockHolder({ root: dir }, 'cpu-slot-1')).toBeUndefined();
     expect(releaseCpuSlotFromEnv(env)).toBe(true);
+  });
+
+  it('releaseCpuSlotFromEnv takes digits-only pids: padded, hex, exponent, signed, fractional and unsafe values are refused', () => {
+    const calls: number[] = [];
+    const rel = ((_l: unknown, _n: string, pid: number) => { calls.push(pid); }) as unknown as typeof import('../../tools/ci/gate-locks').releaseLock;
+    const at = (pid: string) => releaseCpuSlotFromEnv({ [SLOT_ENV.name]: 'cpu-slot-1', [SLOT_ENV.root]: dir, [SLOT_ENV.pid]: pid }, rel);
+    for (const bad of [' 12', '12 ', '0x10', '1e3', '+12', '-12', '1.5', '', '0', '99999999999999999999']) expect(at(bad), JSON.stringify(bad)).toBe(false);
+    expect(calls).toEqual([]);
+    expect(at('4242')).toBe(true);
+    expect(calls).toEqual([4242]);
   });
 });

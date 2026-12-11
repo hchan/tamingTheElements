@@ -5,7 +5,7 @@ import { firstFailure } from '../../tools/ci/check-pc';
 /**
  * Fixtures are REAL tsc / eslint / vitest output captured locally from one deliberately broken test file
  * (tests/fixtures/check-pc, paths normalised to /work/repo), standing in for the PC log until the live PC run
- * (ideas/brainstorm/check-pc-live-run-and-brief-switch.md) can happen.
+ * (ideas/done/check-pc-live-run-and-brief-switch.md) can happen.
  */
 const log = (n: string): string => readFileSync(`tests/fixtures/check-pc/${n}.log`, 'utf8');
 

@@ -19,6 +19,7 @@ export function lazyScreen<M>(
   return () => {
     chunk ??= load();
     const mine = chunk;
+    let gone = false;
     return {
       mount: (c) => {
         mine.then(
@@ -28,11 +29,12 @@ export function lazyScreen<M>(
           () => {
             if (chunk === mine) chunk = undefined;
             notify(`${label} could not load. Reload the page.`);
-            navigateHash('main');
+            if (!gone) navigateHash('main');
           },
         );
       },
       unmount: () => {
+        gone = true;
         mine.then(
           (m) => {
             unmount(m);

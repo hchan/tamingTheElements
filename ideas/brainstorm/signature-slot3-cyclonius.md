@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-13
+priority: medium
 ---
 
 # Cyclonius slot 3: Dust Devil (minion, air)
@@ -14,3 +15,8 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Sim hook:** Gust with a `chase` flag and a repeating shove instead of a single one; curve from a deterministic offset by tick.
 - **View:** reuse the Gust painter in `src/game/fx/trap-paint.ts`, then a dedicated painter with cast, idle, trigger, death and a reduced-motion static pose; one Web Audio synth cue.
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
+
+- **Remaining (2026-12-10):** dark sim done behind `DUST_DEVIL_ENABLED = false` (see [signature-slot3-cyclonius-dark](../done/signature-slot3-cyclonius-dark.md)); still to do: flip the flag with SIM_VERSION bump and re-recorded goldens, melee damage to the devil, AI usage rule, view painter, Help text, balance pass.
+- **Progress (2026-12-10):** melee damage to the devil done dark (`devilMeleeHit`, once per melee entity; see [signature-slot3-cyclonius-melee-devil](../done/signature-slot3-cyclonius-melee-devil.md)); flag flip, AI rule, painter, Help text, balance pass remain.
+- **Progress (2026-12-10):** AI usage rule done dark (`devilPlantWanted`, `ARCADE_AI_DEVIL_ON = false`; see [ai-dust-devil-rule](../done/ai-dust-devil-rule.md)); flag flip, painter, Help text, balance pass remain.
+- **Progress (2026-12-10):** balance measured with both flags on (see [cyclonius-dust-devil-balance-measure](../done/cyclonius-dust-devil-balance-measure.md)): 2v2 nykra +5.9pp FAIL (8 seeds, maybe noise), control exact, 1v1 not yet measured; flag flip, painter, Help text remain.

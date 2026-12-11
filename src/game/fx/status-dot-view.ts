@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { glowPair, hash01, paintEmbers, embers, softFill, softStroke, toPts } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * In-world loops for the over-time and roster statuses (burning 18, venom 19, mending 20, wound 17, thorns 16), the caster-side
@@ -80,7 +81,7 @@ export function drawDotLoop(pair: Pair, gfx: Phaser.GameObjects.Graphics, glow: 
       const n = 10;
       const s = 1 + (reduced ? 0 : Math.sin(t * 0.1) * 0.12);
       for (let i = 0; i < n; i++) {
-        const ang = (i / n) * Math.PI * 2 + hash01(i, id) * 0.2;
+        const ang = (i / n) * TAU + hash01(i, id) * 0.2;
         const px = Math.cos(ang);
         const py = Math.sin(ang) * 0.9;
         const r0 = b.w * 0.42;
@@ -95,7 +96,7 @@ export function drawDotLoop(pair: Pair, gfx: Phaser.GameObjects.Graphics, glow: 
       softStroke(pair, toPts(ring(cx, fy, b.w * 0.55, b.h * 0.08)), true, color, 0.9 * a, 1.1);
       softStroke(pair, toPts(ring(cx, fy, b.w * 0.4, b.h * 0.055)), true, color, 0.65 * a, 0.8);
       for (let i = 0; i < 6; i++) {
-        const ang = (i / 6) * Math.PI * 2 + t * 0.02;
+        const ang = (i / 6) * TAU + t * 0.02;
         glow.fillStyle(color, 0.95 * a).fillCircle(cx + Math.cos(ang) * b.w * 0.55, fy + Math.sin(ang) * b.h * 0.08, 2.8);
       }
       break;
@@ -124,6 +125,6 @@ export function drawDotLoop(pair: Pair, gfx: Phaser.GameObjects.Graphics, glow: 
 
 function ring(cx: number, cy: number, rx: number, ry: number, n = 16, rot = 0): number[] {
   const o: number[] = [];
-  for (let i = 0; i < n; i++) o.push(cx + Math.cos((i / n) * Math.PI * 2 + rot) * rx, cy + Math.sin((i / n) * Math.PI * 2 + rot) * ry);
+  for (let i = 0; i < n; i++) o.push(cx + Math.cos((i / n) * TAU + rot) * rx, cy + Math.sin((i / n) * TAU + rot) * ry);
   return o;
 }

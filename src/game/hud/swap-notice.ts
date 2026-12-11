@@ -3,6 +3,7 @@ import { Cmd, SwapBlock, type Command } from '@core/index';
 import { elementalShown } from '../platform/cleanse-info';
 import { resolutionOf } from '../boot/viewport';
 import { styleCombatText } from './combat-text';
+import { HUD_NOTICE } from './hud-depths';
 
 /**
  * View-only feedback for a swap press the sim will refuse (FUN-DESIGN 2.6): a line of text above the action bar, never
@@ -16,7 +17,7 @@ export function swapSlotOf(cmd: Command): number {
 }
 
 /** Seconds as the tag word shows them ("2.4s"), rounded up to a tenth so the line never reads ready early. */
-export const swapSeconds = (ticks: number): string => `${(Math.ceil(ticks / 5) / 10).toFixed(1)}s`;
+export const swapSeconds = (ticks: number): string => (Number.isFinite(ticks) ? `${(Math.ceil(Math.max(0, ticks) / 5) / 10).toFixed(1)}s` : '0.0s');
 
 /**
  * The refusal line for a swap press from the sim's `SwapBlock` bits, hardest reason first; undefined when only `busy` (or
@@ -91,7 +92,7 @@ export class SwapNotice {
     // The same engraved bone serif and thin dark outline as the other HUD call-outs (QA r36: it was a plain yellow sans).
     this.text = styleCombatText(scene.add.text(NOTICE_INSET_X, 604, '', { fontSize: '24px', fontStyle: 'bold', resolution: resolutionOf(scene) }), 'number')
       .setOrigin(0, 1)
-      .setDepth(103)
+      .setDepth(HUD_NOTICE)
       .setVisible(false);
   }
 

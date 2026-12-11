@@ -5,12 +5,23 @@ describe('ui flags', () => {
   it('default off with no query', () => {
     expect(parseUiFlags('', { DEV: true, MODE: 'development' })).toEqual(DEFAULT_UI_FLAGS);
   });
+  it('has no dead debugOverlay or showFps fields (the FPS overlay reads the URL itself)', () => {
+    expect(Object.keys(DEFAULT_UI_FLAGS)).not.toContain('debugOverlay');
+    expect(Object.keys(DEFAULT_UI_FLAGS)).not.toContain('showFps');
+    const on = parseUiFlags('?ff=debugOverlay,showFps', { DEV: false, MODE: 'test' });
+    expect(Object.keys(on)).not.toContain('debugOverlay');
+    expect(Object.keys(on)).not.toContain('showFps');
+  });
+  it('gemBurstPreview is on in test builds and off in production', () => {
+    expect(parseUiFlags('?ff=gemBurstPreview', { DEV: false, MODE: 'test' }).gemBurstPreview).toBe(true);
+    expect(parseUiFlags('?ff=gemBurstPreview', { DEV: false, MODE: 'production' }).gemBurstPreview).toBe(false);
+  });
   it('honours ?ff in dev and test', () => {
-    expect(parseUiFlags('?ff=showFps', { DEV: true, MODE: 'development' }).showFps).toBe(true);
-    expect(parseUiFlags('?ff=debugOverlay,showFps', { DEV: false, MODE: 'test' })).toEqual({
+    expect(parseUiFlags('?ff=arcade', { DEV: true, MODE: 'development' }).arcade).toBe(true);
+    expect(parseUiFlags('?ff=arcade,play', { DEV: false, MODE: 'test' })).toEqual({
       ...DEFAULT_UI_FLAGS,
-      debugOverlay: true,
-      showFps: true,
+      arcade: true,
+      play: true,
     });
     expect(parseUiFlags('?ff=forceNoWebgl', { DEV: true, MODE: 'development' }).forceNoWebgl).toBe(true);
     expect(parseUiFlags('?ff=arenaDemo,arcade', { DEV: false, MODE: 'test' })).toMatchObject({ arenaDemo: true, arcade: true });
@@ -21,8 +32,15 @@ describe('ui flags', () => {
   });
   it('parses ?seed only in dev and test', () => {
     expect(parseUiFlags('?seed=42', { DEV: false, MODE: 'test' }).seed).toBe(42);
+    expect(parseUiFlags('?seed=4294967295', { DEV: false, MODE: 'test' }).seed).toBe(4294967295);
+    expect(parseUiFlags('?seed=4294967296', { DEV: false, MODE: 'test' }).seed).toBeNull();
     expect(parseUiFlags('?seed=abc', { DEV: true, MODE: 'development' }).seed).toBeNull();
     expect(parseUiFlags('?seed=42', { DEV: false, MODE: 'production' }).seed).toBeNull();
+  });
+  it('reads ff=boardDemo in dev and test builds only', () => {
+    expect(parseUiFlags('?ff=boardDemo', { DEV: false, MODE: 'test' }).boardDemo).toBe(true);
+    expect(parseUiFlags('?ff=arenaDemo', { DEV: true, MODE: 'development' }).boardDemo).toBe(false);
+    expect(parseUiFlags('?ff=boardDemo', { DEV: false, MODE: 'production' }).boardDemo).toBe(false);
   });
   it('reads ff=netbot in dev and test builds only', () => {
     expect(parseUiFlags('?ff=arcade,netbot', { DEV: false, MODE: 'test' }).netbot).toBe(true);
@@ -30,7 +48,7 @@ describe('ui flags', () => {
     expect(parseUiFlags('?ff=netbot', { DEV: false, MODE: 'production' }).netbot).toBe(false);
   });
   it('ignores ?ff in production', () => {
-    expect(parseUiFlags('?ff=showFps', { DEV: false, MODE: 'production' })).toEqual(DEFAULT_UI_FLAGS);
+    expect(parseUiFlags('?ff=arcade', { DEV: false, MODE: 'production' })).toEqual(DEFAULT_UI_FLAGS);
   });
 
   it('reads ?cheats=1 in dev and test builds only', () => {
@@ -58,6 +76,13 @@ describe('ui flags', () => {
     expect(parseUiFlags('?ff=cc', { DEV: false, MODE: 'test' }).cc).toBe(true);
     expect(parseUiFlags('?ff=arcade', { DEV: true, MODE: 'development' }).cc).toBe(false);
     expect(parseUiFlags('?ff=cc', { DEV: false, MODE: 'production' }).cc).toBe(false);
+  });
+
+  it('reads ?ff=summons (Ember Moth demo) in dev and test builds only', () => {
+    expect(parseUiFlags('?ff=summons', { DEV: true, MODE: 'development' }).summons).toBe(true);
+    expect(parseUiFlags('?ff=summons', { DEV: false, MODE: 'test' }).summons).toBe(true);
+    expect(parseUiFlags('?ff=arcade', { DEV: true, MODE: 'development' }).summons).toBe(false);
+    expect(parseUiFlags('?ff=summons', { DEV: false, MODE: 'production' }).summons).toBe(false);
   });
 
   it('reads ?hero and ?foe slugs in dev and test builds only, and they no longer imply arenaDemo', () => {

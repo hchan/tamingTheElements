@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkDisplayName, DISPLAY_NAME_KEY, ensureDisplayName, loadDisplayName, NAME_MAX, randomDisplayName, saveDisplayName } from './display-name';
 import { rot13 } from '../net/ws/chat-filter';
 import words from '../net/ws/chat-words.json';
-
-const mem = (init?: string) => {
-  const data = new Map<string, string>();
-  if (init !== undefined) data.set(DISPLAY_NAME_KEY, init);
-  return { data, getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
-};
+import { memoryStore } from '../platform/memory-store-kit';
 
 describe('display name filter', () => {
   it('accepts plain names and tidies spaces', () => {
@@ -30,13 +25,15 @@ describe('display name filter', () => {
 
 describe('display name storage', () => {
   it('ensure creates, saves and then reuses', () => {
-    const s = mem();
+    const s = memoryStore();
     const a = ensureDisplayName(s, () => 1);
     expect(s.data.get(DISPLAY_NAME_KEY)).toBe(a);
     expect(ensureDisplayName(s, () => 3)).toBe(a);
   });
   it('ignores a bad stored value and never throws', () => {
-    expect(loadDisplayName(mem('<script>'))).toBeNull();
+    const bad = memoryStore();
+    bad.data.set(DISPLAY_NAME_KEY, '<script>');
+    expect(loadDisplayName(bad)).toBeNull();
     expect(loadDisplayName({ getItem: () => { throw new Error('x'); }, setItem: () => undefined })).toBeNull();
     expect(saveDisplayName({ getItem: () => null, setItem: () => { throw new Error('q'); } }, 'Okay Name')).toMatchObject({ ok: true, saved: false });
   });

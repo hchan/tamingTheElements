@@ -2,8 +2,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { COLLECT_CORRUPT_STATUS, collect, main, readStatus, status, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'b'.repeat(40);
+const SHA = fakeSha('b');
 let dir: string;
 let calls: { cmd: string; args: string[]; env: Record<string, string | undefined> }[];
 let out: string;
@@ -125,6 +126,15 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)'
     status(deps(() => ok()));
     expect(out).toContain('precheck gate:commit at bbbbbbb: FAIL');
     expect(out).toContain('| lint error');
+  });
+  it('a red gate names the failing test file in the not-run reason and keeps the precheck failed prefix', () => {
+    const run = (cmd: string, args: readonly string[]): RunResult =>
+      cmd === 'corepack' && args.includes('gate:commit') ? { code: 1, stdout: ' FAIL  tests/repo/x.test.ts > a\n', stderr: '' } : submitRun()(cmd, args);
+    expect(submit(deps(run))).toBe(0);
+    const reason = readStatus(join(dir, 'gate'))?.reason ?? '';
+    expect(reason).toContain('tests/repo/x.test.ts');
+    expect(reason.startsWith('precheck failed')).toBe(true);
+    expect(err).toContain('tests/repo/x.test.ts');
   });
   it('a red gate on a sha main has since left is retested once on the new tip, and submits when that passes', () => {
     const NEW = 'c'.repeat(40);

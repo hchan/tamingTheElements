@@ -27,6 +27,10 @@ describe('mode scaling', () => {
     expect(scaleAmount('worldTour', 'heal', -5)).toBe(0);
     expect(scaleAmount('worldTour', 'heal', 0)).toBe(0);
   });
+  it('returns 0 for non-finite amounts', () => {
+    expect(scaleAmount('versus', 'damage', NaN)).toBe(0);
+    expect(scaleAmount('versus', 'damage', Infinity)).toBe(0);
+  });
   it('floors to an integer', () => {
     expect(Number.isInteger(scaleAmount('versus', 'heal', 33))).toBe(true);
   });

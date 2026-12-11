@@ -1,4 +1,6 @@
-import { elementCue, healthCue, lifeReadout, type HudCharacter } from './bars';
+import { LOGICAL_WIDTH } from '../boot/viewport';
+import { clampFraction, elementCue, healthCue, lifeReadout, type HudCharacter } from './bars';
+import { NOMINAL_FRAME_MS } from './hud-ctx';
 
 /**
  * The slim Arcade top bar (Street Fighter / MvC style): a big life bar per side with the hero portrait at its outer end, a name
@@ -25,7 +27,7 @@ export const CHIP_Y = 58;
 const CHIP_BAR_Y = CHIP_Y + CHIP_SIZE + 5;
 const CHIP_BAR_LINE = 6;
 /** Left edge of the tag pill for team 0 (right edge 550: a clear gap to the round pips and the timer, qa-r15). */
-const PILL_X0 = 506;
+export const PILL_X0 = 506;
 /** Bottom of the lowest bench life bar: the status-chip row starts under it when a side has a bench. */
 export const CHIP_BOTTOM = CHIP_BAR_Y + CHIP_BAR_LINE / 2 + 2;
 export const PILL_W = 44;
@@ -52,7 +54,7 @@ interface SlimBar {
 }
 
 /** Mirror a left-side x range for team 1 (the right side of the 1280 frame). */
-export const mirrorX = (team: number, x: number, w: number): number => (team === 0 ? x : 1280 - x - w);
+export const mirrorX = (team: number, x: number, w: number): number => (team === 0 ? x : LOGICAL_WIDTH - x - w);
 
 /** Team 0's bar spans 120..580, team 1's 700..1160 (team 0 fills from the left edge, team 1 from the right edge: both drain toward the outer edge), 120 px apart round the timer. */
 export function slimBar(team: number): SlimBar {
@@ -131,7 +133,7 @@ const lerpRgb = (a: number, b: number, k: number): number => {
  * by a quarter. `pulse` (0..1) lifts a critical bar toward a bright red, the low-health flash. Pure.
  */
 export function lifeFill(elementColor: number, fractionValue: number, pulse = 0): number {
-  const p = Number.isNaN(fractionValue) ? 1 : Math.min(1, Math.max(0, fractionValue));
+  const p = clampFraction(fractionValue);
   if (p <= LOW_FLASH_AT) return lerpRgb(EMBER, 0xe0402e, pulse);
   if (p >= 0.5) return elementColor;
   return lerpRgb(EMBER, WOUND, (p - LOW_FLASH_AT) / (0.5 - LOW_FLASH_AT));
@@ -154,7 +156,7 @@ export interface Trail {
  * Steps a hero's ghost trail by `dtMs` (frame-rate independent): it jumps to any gain, holds TRAIL_HOLD_MS after a loss, then
  * drains to the current life. With reduced motion it holds and then vanishes (no gliding). Returns the lagging life to draw up to.
  */
-export function stepTrail(t: Trail, hp: number, maxHp: number, reduced: boolean, dtMs = 1000 / 60): number {
+export function stepTrail(t: Trail, hp: number, maxHp: number, reduced: boolean, dtMs = NOMINAL_FRAME_MS): number {
   if (hp >= t.v) {
     t.v = hp;
     t.hold = TRAIL_HOLD_MS;

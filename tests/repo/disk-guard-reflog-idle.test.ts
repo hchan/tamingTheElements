@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hermetic } from './disk-guard-hermetic';
+import { scratchGit } from './scratch-git-testkit';
 
 const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
 
@@ -23,8 +24,7 @@ describe('disk-guard idle detection ignores the reflog file mtime', () => {
     const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dgrl-'));
     const repo = join(dir, 'tamingTheElements');
     const wt = join(repo, '.claude', 'worktrees');
-    const git = (cwd: string, ...a: string[]): string =>
-      execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+    const git = (cwd: string, ...a: string[]): string => scratchGit(cwd)(...a);
     try {
       mkdirSync(wt, { recursive: true });
       git(repo, 'init', '-q', '-b', 'main');

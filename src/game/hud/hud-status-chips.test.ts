@@ -4,7 +4,7 @@ import type { RenderView } from '@core/index';
 import { StatusId } from '@core/index';
 
 vi.mock('phaser', () => ({ default: {} }));
-vi.mock('../boot/viewport', () => ({ phoneBoost: () => 1, crisp: (_s: unknown, st: unknown) => st }));
+vi.mock('../boot/viewport', () => ({ LOGICAL_WIDTH: 1280, LOGICAL_HEIGHT: 720, phoneBoost: () => 1, crisp: (_s: unknown, st: unknown) => st }));
 
 import { HudStatusChips } from './hud-status-chips';
 import { BUFF_SLOT, FRIENDLY_COLOR, HOSTILE_COLOR, HC_FRIENDLY_COLOR } from './buffs';

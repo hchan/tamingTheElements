@@ -3,8 +3,8 @@ import type { SaveV2 } from '@core/menu-index';
 import { codeLabel, getBindings } from '../../game/platform/input/bindings';
 import { browserStorage, createLocalSaveStore } from '../../game/platform/storage/local-save-store';
 import { createMemoryStorage } from '../../game/platform/storage/save-store';
-import type { SaveStore } from '../../game/platform/storage/save-store';
-import { el, navigateHash } from '../dom';
+import type { Result, SaveStore } from '../../game/platform/storage/save-store';
+import { backLink, el, navigateHash } from '../dom';
 import type { Screen } from './screen';
 import { titleForChapter } from './titles';
 
@@ -35,9 +35,9 @@ export interface AbilityNotice {
 }
 
 /**
- * Legacy TODO "show the Capture icon as a new ability on chapter 2 objectives". Capture is granted from chapter 2
- * (`abilitiesFor`); the notice is headed "Snag unlocked!" in chapter 2 and stays as a reminder afterwards.
- * `keyLabel` is the live binding of the Capture slot (default C).
+ * The Snag ability notice shown on the objectives screen, with the Snag icon (sprite 'capture'). Snag is granted from
+ * chapter 2 (`abilitiesFor`); the notice is headed "Snag unlocked!" in chapter 2 and stays as a reminder afterwards.
+ * `keyLabel` is the live binding of the Snag slot (default C). Returns null before chapter 2.
  */
 export function captureNotice(chapter: number, keyLabel: string): AbilityNotice | null {
   if (chapter < 2) return null;
@@ -60,8 +60,14 @@ export interface ObjectivesDeps {
   readonly captureKey?: () => string;
 }
 
+/** Label for the Snag key: the first bound key, or wording for an unbound slot. */
+export function snagKeyLabel(codes: readonly string[]): string {
+  const first = codes[0];
+  return first === undefined ? 'the Snag key (unbound)' : codeLabel(first);
+}
+
 function liveCaptureKey(): string {
-  return codeLabel(getBindings().capture[0] ?? 'KeyC');
+  return snagKeyLabel(getBindings().capture);
 }
 
 function browserDeps(): ObjectivesDeps {
@@ -71,9 +77,11 @@ function browserDeps(): ObjectivesDeps {
   };
 }
 
+export const CAPTURE_NOTICE_ID = 'captureNotice';
+
 function noticeBox(n: AbilityNotice): HTMLElement {
   const box = el('div', 'abilityNotice');
-  box.id = 'captureNotice';
+  box.id = CAPTURE_NOTICE_ID;
   box.setAttribute('role', 'status');
   const icon = el('img', 'abilityNoticeIcon');
   icon.src = new URL(`assets/img/${n.sprite}.png`, document.baseURI).href;
@@ -116,31 +124,46 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         if (notice) page.append(noticeBox(notice));
         if (view.canAdvance && save !== null) {
           const btn = el('button', 'clickable', view.advanceLabel);
+          btn.type = 'button';
+          const saveStatus = el('p', 'saveStatus');
+          saveStatus.id = 'saveStatus';
+          saveStatus.setAttribute('role', 'status');
           btn.addEventListener('click', () => {
             btn.disabled = true;
+            saveStatus.textContent = '';
             const next = advancedSave(save);
-            void d.store.save(next).then((s) => {
-              if (!s.ok) btn.disabled = false;
+            const failed: Result<SaveV2> = { ok: false, error: { kind: 'storage', message: 'save rejected' } };
+            // A rejecting store is treated like a failed save so the button never stays disabled.
+            void d.store.save(next).catch(() => failed).then((s) => {
+              // Unmounted while the save was pending: nothing to update or navigate from.
+              if (node !== page) return;
+              if (!s.ok) {
+                btn.disabled = false;
+                saveStatus.textContent = 'Could not save. Try again.';
+              }
               // Chapter 2 is where Capture is gained: stay here so the notice is seen, then continue to the garrison.
               else if (next.chapter === 2) show(next, true);
               else d.navigate('battleground');
             });
           });
-          page.append(btn);
+          page.append(btn, saveStatus);
         }
         if (justAdvanced) {
           const go = el('a', 'menuLink', 'Continue to the Garrison');
           go.id = 'continueToGarrison';
           go.setAttribute('href', '#garrison');
           page.append(go);
+          // The clicked button was just removed: put focus on the next step instead of dropping it to the body.
+          go.focus();
         }
-        const back = el('a', 'menuLink', 'Back');
-        back.setAttribute('href', '#main');
-        page.append(back);
+        page.append(backLink());
       };
-      void d.store.load().then((r) => {
+      void d.store.load().then(
+        (r) => (r.ok ? r.value : null),
+        () => null,
+      ).then((loaded) => {
         if (node !== page) return;
-        show(r.ok ? r.value : null, false);
+        show(loaded, false);
       });
     },
     unmount() {

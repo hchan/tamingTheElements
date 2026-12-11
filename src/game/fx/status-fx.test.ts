@@ -10,7 +10,7 @@ describe('status looks', () => {
     const icons = new Set<string>();
     for (let id = 1; id <= 9; id++) {
       const l = STATUS_LOOKS[id];
-      expect(l?.label).toBeTruthy();
+      expect(l?.label).toBe(['RUSH', 'FIRE', 'ROCK', 'VEIL', 'FREEZE', 'SLOW', 'FAST', 'GUARD', 'TIDE'][id - 1]);
       expect((l?.icon.length ?? 1) % 2).toBe(0);
       icons.add((l?.icon ?? []).join(','));
     }
@@ -29,7 +29,7 @@ describe('over-time and roster status looks (CC audit gaps 5-7)', () => {
     for (let id = 1; id <= 20; id++) {
       if (id >= 10 && id < 16) continue;
       const l = STATUS_LOOKS[id];
-      expect(l?.label, String(id)).toBeTruthy();
+      expect(l?.label, String(id)).toMatch(/^[A-Z]{4,6}$/);
       icons.add((l?.icon ?? []).join(','));
     }
     expect(icons.size).toBe(14);
@@ -42,7 +42,7 @@ describe('over-time and roster status looks (CC audit gaps 5-7)', () => {
   it('plays a hit / cast voice for each', () => {
     expect(statusCue(18, 'apply')).toEqual({ kind: 'hit', element: 'fire' });
     expect(statusCue(20, 'expire')?.kind).toBe('click');
-    for (const id of ids) expect(statusCue(id, 'apply')?.element).toBeTruthy();
+    expect(ids.map((id) => statusCue(id, 'apply')?.element)).toEqual(['earth', 'air', 'fire', 'earth', 'water']);
   });
   it('keeps the kindled prime hidden (no chip look, no sound) but drawn on the caster', () => {
     expect(STATUS_LOOKS[15]).toBeUndefined();
@@ -127,7 +127,7 @@ describe('status sound cues', () => {
       const hostile = STATUS_LOOKS[id]?.hostile === true;
       expect(statusCue(id, 'apply')?.kind).toBe(hostile ? 'hit' : 'cast');
       expect(statusCue(id, 'expire')?.kind).toBe(hostile ? 'cleanse' : 'click');
-      expect(statusCue(id, 'apply')?.element).toBeTruthy();
+      expect(statusCue(id, 'apply')?.element).toBe(['air', 'fire', 'earth', 'air', 'water', 'earth', 'air', 'earth', 'water'][id - 1]);
     }
     expect(statusCue(0, 'apply')).toBeUndefined();
   });

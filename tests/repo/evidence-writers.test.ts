@@ -5,8 +5,9 @@ import { readEvidence } from '../../tools/ci/evidence';
 import { collect, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
 import { recordEvidence } from '../../tools/ci/nightly-precheck';
 import { tick, type Deps as PcDeps, type GateQueue } from '../../tools/ci/pc-gate';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'b'.repeat(40);
+const SHA = fakeSha('b');
 const TREE = 'c'.repeat(40);
 let dir: string;
 beforeEach(() => {

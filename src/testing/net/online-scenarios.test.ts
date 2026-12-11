@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { characterId } from '../../core/data/ids';
+import { TICK_MS } from '../../core/data/types';
 import { DEFAULT_SIM_FLAGS } from '../../core/flags';
 import {
   DEFAULT_PAUSE_TIMEOUT_TICKS,
@@ -35,7 +36,6 @@ import { botScripts, type Script } from './net-match';
  * Online scenarios on a virtual 50 Hz clock: two LockstepSessions over WebSocketTransport, the real RelayCore, InMemoryStore and
  * LoopbackSender (no network, no real addresses). Figures are measurements of this harness, not of a backend.
  */
-const TICK_MS = 20;
 const BASE = 1_000_000;
 const TICKS = 300;
 const TIMEOUT_TICKS = DEFAULT_TIMEOUT_TICKS;

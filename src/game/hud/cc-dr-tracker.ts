@@ -1,5 +1,5 @@
 /**
- * Crowd-control diminishing-returns tracker (ideas/brainstorm/cc-dr-view-indicator). Pure and read-only: it folds the
+ * Crowd-control diminishing-returns tracker (ideas/done/cc-dr-view-indicator). Pure and read-only: it folds the
  * `ccStarted` and `ccResisted` events of the sim into the DR level of each victim per bucket, as the sim's hidden ward
  * does (one ward per victim; the buckets share its expiry). It is a stop-gap until the render view carries the level:
  * it misses events skipped on a rewind or a spectator join, so callers `reset()` on a new round or a resync.

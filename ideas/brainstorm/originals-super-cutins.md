@@ -4,6 +4,7 @@ added: 2026-11-26
 sim: no
 size: big
 blocked-by: art-director approval of the cut-in composites
+priority: medium
 ---
 
 # Super cut-ins for the 12 original heroes

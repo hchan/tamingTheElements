@@ -1,32 +1,12 @@
 import type Phaser from 'phaser';
 import { CC_FRAMES } from './cc-fx';
 import { hash01 } from './grim-fx';
+import { blob, poly, type Ctx2D } from './atlas-paint-kit';
 
 /** Runtime-painted white atlas for the crowd-control overlay (split from cc-view.ts, move only). */
 export const ATLAS_KEY = 'cc-fx';
 export const CELL = 32;
 const COLS = 3;
-
-type Ctx2D = NonNullable<ReturnType<Phaser.Textures.CanvasTexture['getContext']>>;
-
-function blob(g: Ctx2D, x: number, y: number, r: number, core: number, a: number): void {
-  const grd = g.createRadialGradient(x, y, 0, x, y, r);
-  grd.addColorStop(0, `rgba(255,255,255,${String(a)})`);
-  grd.addColorStop(core, `rgba(255,255,255,${String(a * 0.6)})`);
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd;
-  g.fillRect(x - r, y - r, r * 2, r * 2);
-}
-function poly(g: Ctx2D, ox: number, oy: number, pts: readonly number[], a = 1): void {
-  g.fillStyle = `rgba(255,255,255,${String(a)})`;
-  g.beginPath();
-  for (let i = 0; i < pts.length; i += 2) {
-    if (i === 0) g.moveTo(ox + (pts[i] ?? 0), oy + (pts[i + 1] ?? 0));
-    else g.lineTo(ox + (pts[i] ?? 0), oy + (pts[i + 1] ?? 0));
-  }
-  g.closePath();
-  g.fill();
-}
 
 /** One atlas cell in white, centred at (cx, cy): angular grit, soft motes and dust, lumpy muck. Never outlined. */
 function paintCell(g: Ctx2D, name: string, cx: number, cy: number): void {

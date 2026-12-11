@@ -13,10 +13,15 @@ function fakeImage(): FakeImage {
   return img;
 }
 
+/** One cast for every minimal scene stub. */
+function fakeScene(stub: object): Phaser.Scene {
+  return stub as unknown as Phaser.Scene;
+}
+
 describe('ProjectileView melee placement', () => {
   it('draws a melee box at its own position even though its px/py are unset', () => {
     const pos: number[][] = [];
-    const scene = {
+    const scene = fakeScene({
       add: {
         image: () => {
           const i = fakeImage();
@@ -24,7 +29,7 @@ describe('ProjectileView melee placement', () => {
           return i;
         },
       },
-    } as unknown as Phaser.Scene;
+    });
     const view = new ProjectileView(scene);
     view.apply({ id: 1, team: 0, sprite: 'no-such-sprite', dir: 0, x: 300, y: 200, px: 0, py: 0, w: 240, h: 40 }, 0.5, true);
     expect(pos[0]).toEqual([420, 220]);
@@ -35,7 +40,7 @@ describe('ProjectileView procedural melee', () => {
   it('keeps the sprite hidden for talonRake and hoofCrash melee boxes, but not for other sprites', () => {
     const imgs: FakeImage[] = [];
     const vis: boolean[] = [];
-    const scene = { add: { image: () => { const i = fakeImage(); i.setVisible = (v: boolean) => { vis.push(v); return i; }; imgs.push(i); return i; } } } as unknown as Phaser.Scene;
+    const scene = fakeScene({ add: { image: () => { const i = fakeImage(); i.setVisible = (v: boolean) => { vis.push(v); return i; }; imgs.push(i); return i; } } });
     const view = new ProjectileView(scene);
     for (const sprite of ['talonRake', 'hoofCrash']) {
       vis.length = 0;
@@ -51,7 +56,7 @@ describe('ProjectileView procedural melee', () => {
 describe('ProjectileView alpha', () => {
   it('resets image and glow alpha every frame, so a pose-layer ease-in cannot dim a pooled bolt for good', () => {
     const imgs: FakeImage[] = [];
-    const scene = { add: { image: () => { const i = fakeImage(); imgs.push(i); return i; } } } as unknown as Phaser.Scene;
+    const scene = fakeScene({ add: { image: () => { const i = fakeImage(); imgs.push(i); return i; } } });
     const view = new ProjectileView(scene);
     const p = { id: 1, team: 0, sprite: 'no-such-sprite', dir: 0, x: 0, y: 0, px: 0, py: 0, w: 20, h: 10 };
     for (let f = 0; f < 6; f++) {
@@ -70,11 +75,11 @@ describe('ProjectileView Fire Blast falloff (FUN-DESIGN 2.27)', () => {
   const base = { id: 1, team: 0, sprite: 'fireBlast', dir: 0, x: 100, y: 100, px: 100, py: 100, w: 115, h: 55 };
   function setup(): { view: ProjectileView; sizes: number[][] } {
     const sizes: number[][] = [];
-    const scene = {
+    const scene = fakeScene({
       add: { image: () => { const i = fakeImage(); i.setDisplaySize = (w: number, h: number) => { sizes.push([w, h]); return i; }; return i; } },
       textures: { get: () => ({ has: () => true, add: () => undefined }), exists: () => false },
       time: { now: 0 },
-    } as unknown as Phaser.Scene;
+    });
     return { view: new ProjectileView(scene), sizes };
   }
   it('fades image and glow with alphaPm, and an absent alphaPm leaves them at full', () => {
@@ -134,10 +139,10 @@ describe('Snag rope art by caster element', () => {
   });
   it('swaps the pooled view texture when the caster element changes', () => {
     const tex: string[] = [];
-    const scene = {
+    const scene = fakeScene({
       add: { image: () => { const i = fakeImage(); i.setTexture = (k: string) => { tex.push(k); return i; }; return i; } },
       textures: { get: () => ({ has: () => true, add: () => undefined }) },
-    } as unknown as Phaser.Scene;
+    });
     const view = new ProjectileView(scene);
     const p = { id: 1, team: 0, sprite: 'entanglingVines', dir: 0, x: 0, y: 0, px: 0, py: 0, w: 200, h: 40 };
     view.apply(p, 1, true, 'water');
@@ -150,10 +155,10 @@ describe('Snag rope art by caster element', () => {
 describe("SPRITE_BOOST contrast entries (ability audit open defects)", () => {
   it("keeps Stick readable on bright floors: bigger, dark normal-blend outline; others stay additive", () => {
     const blends: number[] = [];
-    const scene = {
+    const scene = fakeScene({
       add: { image: () => { const i = fakeImage(); i.setBlendMode = (b: number) => { blends.push(b); return i; }; return i; } },
       textures: { get: () => ({ has: () => true }), exists: () => false },
-    } as unknown as Phaser.Scene;
+    });
     const view = new ProjectileView(scene);
     blends.length = 0;
     view.apply({ id: 1, team: 0, sprite: "stick", dir: 0, x: 0, y: 0, px: 0, py: 0, w: 25, h: 10 }, 1);
@@ -190,7 +195,7 @@ describe('ProjectileView ability smoothing (optional clock, shift, reduced)', ()
     const pos: number[][] = [];
     const sizes: number[][] = [];
     const angles: number[] = [];
-    const scene = {
+    const scene = fakeScene({
       add: {
         image: () => {
           const i = fakeImage();
@@ -202,7 +207,7 @@ describe('ProjectileView ability smoothing (optional clock, shift, reduced)', ()
       },
       textures: { get: () => ({ has: () => true, add: () => undefined }), exists: () => false },
       time: { now: 0 },
-    } as unknown as Phaser.Scene;
+    });
     return { view: new ProjectileView(scene), pos, sizes, angles };
   }
   const box = (sprite: string, id = 1) => ({ id, team: 0, sprite, dir: 0, x: 100, y: 50, px: 0, py: 0, w: 100, h: 40 });

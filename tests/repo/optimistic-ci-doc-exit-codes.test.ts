@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { POOL_BUFFER, POOL_DEFAULT_TARGET } from '../../tools/ci/pool-queue-depth';
+import { POOL_BUFFER, POOL_DEFAULT_TARGET, POOL_HARD_MAX } from '../../tools/ci/pool-queue-depth';
 
 const doc = readFileSync('docs/OPTIMISTIC-CI.md', 'utf8');
 const sources = ['tools/ci/pool-check.ts', 'tools/ci/pool-disk.ts', 'tools/ci/pool-battery.ts'];
@@ -21,5 +21,13 @@ describe('OPTIMISTIC-CI.md pool:check exit-code table', () => {
   it('names the Stop hook pool target (slots + buffer)', () => {
     expect(doc).toContain(`keeps slots + ${String(POOL_BUFFER)} builders alive (${String(POOL_DEFAULT_TARGET)} at 2 cpu slots)`);
     expect(doc).not.toMatch(/keeps (10|15) builders/);
+  });
+  it('quotes the pool hard max (clamped to N ... max N) equal to POOL_HARD_MAX', () => {
+    const nums = [...doc.matchAll(/\(clamped to (\d+)\)[^\n]*?, max (\d+)\)/g)];
+    expect(nums.length, 'pool-max phrase missing from docs/OPTIMISTIC-CI.md').toBeGreaterThan(0);
+    for (const m of nums) {
+      expect(Number(m[1])).toBe(POOL_HARD_MAX);
+      expect(Number(m[2])).toBe(POOL_HARD_MAX);
+    }
   });
 });

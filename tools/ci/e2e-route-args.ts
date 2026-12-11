@@ -2,7 +2,7 @@
 import type { LaneName } from './pc-job';
 import type { Policy } from './pc-decide';
 
-export type Kind = 'run' | 'smoke' | 'pages' | 'itch' | 'flake';
+export type Kind = 'run' | 'smoke' | 'pages' | 'flake';
 export interface Parsed {
   kind: Kind;
   mode: 'auto' | 'pc' | 'local';
@@ -22,7 +22,7 @@ export interface Parsed {
 }
 export type Env = Readonly<Record<string, string | undefined>>;
 
-const KINDS: readonly Kind[] = ['run', 'smoke', 'pages', 'itch', 'flake'];
+const KINDS: readonly Kind[] = ['run', 'smoke', 'pages', 'flake'];
 export class UsageError extends Error {}
 /** A `file.spec.ts:LINE` filter: the router cannot count it, so it is refused up front (exit LINE_FILTER_EXIT). */
 export class LineFilterError extends UsageError {}
@@ -66,8 +66,8 @@ export function parseArgs(argv: readonly string[]): Parsed {
     else if (a === '--pc-cancel') p.cancel = val(i++, a);
     else if (a === '--workers' && p.kind !== 'flake') {
       const raw = val(i++, a);
-      const n = /^\d+$/.test(raw) ? Number(raw) : 0;
-      if (n < 1) throw new UsageError('--workers needs a positive integer');
+      const n = /^[1-9]\d*$/.test(raw) ? Number(raw) : 0;
+      if (!Number.isSafeInteger(n) || n < 1) throw new UsageError('--workers needs a positive integer');
       p.workers = n;
     } else {
       if (LINE_FILTER.test(a)) throw new LineFilterError(`spec path ${a} has a :LINE suffix, which the router cannot count; pass the whole spec file or use -g <title> (exit ${String(LINE_FILTER_EXIT)})`);
