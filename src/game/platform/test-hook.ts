@@ -262,6 +262,8 @@ export interface TestHook {
   /** The Tour stage 1 wind-up ring as last drawn (test builds only). */
   windup?: { visible: boolean; radius: number; alpha: number };
   cinematic?: CinematicProbe;
+  /** Board scene hook (test builds only, `?ff=boardDemo`): resolves a contest for the side to move so the result card shows; false when none could start. */
+  board?: { contest(attackerWins: boolean, attackerHp: number, defenderHp: number): boolean };
   /** Feeds the bench chips' support markers (test builds only; set while the Hud scene runs): raw events `{ tick, team, benchSlot, effect: heal|boost|cleanse, value }`. */
   benchSupport?: (raw: readonly { tick: number; team: number; benchSlot: number; effect: string; value: number }[]) => void;
   /** Texts of the bench support number labels currently visible (test builds only). */

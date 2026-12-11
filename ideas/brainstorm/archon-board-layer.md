@@ -47,3 +47,5 @@ Source of the idea: Archon II. Concentric element bands (Fire, Air, Water, Earth
 2026-12-11: slice E pure part, [archon-board-result-card-slice-e](../done/archon-board-result-card-slice-e.md): `src/game/app/board-result-card.ts` (winner, loser, stage, hp left, announcer line from board-lines). Slice E is pure-only: scene wiring and the e2e move-to-fight round trip stay open.
 
 2026-12-11: slice E scene wiring: after `resolveFight` the Board scene shows the result card (`boardCardLayout`, panel + Text over the grid; a key or 5 s returns to the grid), runner now reports health left; dom test for resolve -> card -> grid. Open: the e2e move-to-fight round trip: a Playwright key replay (PC, tried 14 runs) did not reach the contest, the cursor oscillated Earth to Nexus and ignored the planned keys, cause not found. Idea stays in brainstorm: menu entry is owner-gated.
+
+2026-12-11: test hook `__TTE__.board.contest(attackerWins, atkHp, defHp)` (test builds, `?ff=boardDemo`) resolves a contest so the result card shows; spec `tests/e2e/board-contest-card.spec.ts` saves `.scratch/board-demo/board-result-card.png` (archon-board-contest-test-hook).
