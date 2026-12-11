@@ -13,6 +13,7 @@
     "min-text-shots.spec.ts": "P2",
     "tutorial-hint-contrast-shot.spec.ts": "P2",
     "hit-debris-shot.spec.ts": "P2",
+    "board-demo-shot.spec.ts": "P2",
     "icicles-fx-shot.spec.ts": "P2",
     "gpu-layer-cost.spec.ts": "P2",
     "chat-screenshot.spec.ts": "P2",
