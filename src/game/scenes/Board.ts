@@ -66,8 +66,8 @@ export class Board extends Phaser.Scene {
     this.input.keyboard?.on('keydown', this.onDown);
     this.input.keyboard?.on('keyup', this.onUp);
     this.events.once('shutdown', () => { this.shutdown(); });
-    if ((import.meta.env.DEV || import.meta.env.MODE === 'test') && window.__TTE__) {
-      window.__TTE__.board = { contest: (attackerWins, attackerHp, defenderHp) => this.testContest(attackerWins, attackerHp, defenderHp) };
+    if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
+      if (window.__TTE__) window.__TTE__.board = { contest: (attackerWins, attackerHp, defenderHp) => this.testContest(attackerWins, attackerHp, defenderHp) };
     }
   }
 
@@ -170,7 +170,9 @@ export class Board extends Phaser.Scene {
     this.pending = undefined;
     this.pendingFight = undefined;
     this.hideCard();
-    if (window.__TTE__) delete window.__TTE__.board;
+    if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
+      if (window.__TTE__) delete window.__TTE__.board;
+    }
     this.fighting = false;
     this.held.clear();
     this.pressed = [];

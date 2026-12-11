@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { START } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 // `__TTE__.board.contest` (ideas/brainstorm/archon-board-contest-test-hook.md): resolves one contest so the result card shows.
 // Shot goes to .scratch/board-demo/ (or $SHOT_DIR).
@@ -12,7 +13,7 @@ test('board result card shows after a resolved contest', async ({ page }, info) 
   await page.goto(`${START}&ff=boardDemo&seed=1`);
   const canvas = page.locator('#game canvas');
   await canvas.waitFor();
-  await page.waitForFunction('window.__TTE__?.board !== undefined');
+  await waitFor(page, 'the Board test hook', 'window.__TTE__?.board !== undefined');
   const started = await page.evaluate('window.__TTE__.board.contest(true, 37, 0)');
   expect(started).toBe(true);
   await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
@@ -29,7 +30,7 @@ async function openBoard(page: import('@playwright/test').Page): Promise<import(
   await page.goto(`${START}&ff=boardDemo&seed=1`);
   const canvas = page.locator('#game canvas');
   await canvas.waitFor();
-  await page.waitForFunction('window.__TTE__?.board !== undefined');
+  await waitFor(page, 'the Board test hook', 'window.__TTE__?.board !== undefined');
   return canvas;
 }
 
@@ -39,7 +40,7 @@ test('board result card closes on a key tap shorter than one frame', async ({ pa
   expect(await page.evaluate('window.__TTE__.board.contest(true, 37, 0)')).toBe(true);
   await page.evaluate(raf2);
   const withCard = await canvas.screenshot();
-  await page.waitForTimeout(450); // past the 300 ms minimum the card stays up
+  await page.evaluate('new Promise((r) => setTimeout(r, 450))'); // past the 300 ms minimum the card stays up
   // keydown and keyup in one synchronous task: the key is never held across a frame.
   await page.evaluate(`(() => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true }));
@@ -55,8 +56,8 @@ test('board result card closes on a key tap shorter than one frame', async ({ pa
 test('board announcer line queued inside the gap is spoken later', async ({ page }) => {
   await openBoard(page);
   expect(await page.evaluate('window.__TTE__.board.contest(true, 37, 0)')).toBe(true);
-  await expect.poll(async () => page.locator('#liveRegion').textContent(), { timeout: 2000 }).not.toBe('');
+  await expect.poll(async () => page.locator('#liveRegion').textContent(), { timeout: 2000, message: 'live region speaks the contest result' }).not.toBe('');
   const first = await page.locator('#liveRegion').textContent();
   expect(await page.evaluate('window.__TTE__.board.contest(false, 0, 20)')).toBe(true);
-  await expect.poll(async () => page.locator('#liveRegion').textContent(), { timeout: 4000 }).not.toBe(first);
+  await expect.poll(async () => page.locator('#liveRegion').textContent(), { timeout: 4000, message: 'live region updates for the next contest' }).not.toBe(first);
 });
