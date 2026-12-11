@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Cmd } from '../../src/core/sim/commands';
 import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
-import { classifyTick, emptyTally, formatTally, parseLevels, parseSeedStart, reactionOf, strongest, tallyTick, threatens, type Bucket, type Box, type Shot } from '../../tools/sim/hard-target-avoidance';
+import { classifyTick, emptyTally, formatTally, notePress, planOf, PARRY_MAX_TICKS, parseLevels, parseSeedStart, reactionOf, strongest, tallyTick, threatens, type Bucket, type Box, type Shot } from '../../tools/sim/hard-target-avoidance';
 
 const target: Box = { x: 100, y: 100, w: 20, h: 40 };
 const toward: Shot = { x: 0, y: 110, w: 10, h: 10, vx: 5, vy: 0 };
@@ -89,5 +89,24 @@ describe('tallyTick fixture traces', () => {
     expect(tally.idReuse).toBe(0);
     tallyTick(new Map([[4, 'move']]), prev, new Map([[4, { ...toward, x: 400 }]]), [], 3, tally);
     expect(tally.idReuse).toBe(1);
+  });
+});
+
+describe('guard presses by inferred plan', () => {
+  it('counts one press per window in its own plan and leaves bucket totals alone', () => {
+    const tally = emptyTally();
+    const pressed = new Set<number>();
+    const tgt: Box = { x: 100, y: 100, w: 20, h: 40 };
+    // Shot speed 1: ticks to impact is about the gap to the target's left edge.
+    const at = (gap: number): Shot => ({ x: 100 - 10 - gap, y: 110, w: 10, h: 10, vx: 1, vy: 0 });
+    const gaps = [2, PARRY_MAX_TICKS - 1, 15, 40];
+    gaps.forEach((g, i) => { notePress(pressed, i, at(g), tgt, Cmd.guard, tally); });
+    notePress(pressed, 0, at(2), tgt, Cmd.guard, tally); // same shot again: not counted twice
+    notePress(pressed, 9, at(2), tgt, Cmd.dash, tally); // no guard: ignored
+    expect(tally.guardPlans).toEqual({ reflex: 1, parry: 1, guard: 1, early: 1 });
+    expect(planOf(3)).toBe('reflex');
+    expect(tally.shots).toEqual(emptyTally().shots);
+    expect(tally.ticks).toEqual(emptyTally().ticks);
+    expect(formatTally('x', tally).join('\n')).toContain('plan (inferred from ticks to impact): reflex 1, parry 1, guard 1, early 1');
   });
 });
