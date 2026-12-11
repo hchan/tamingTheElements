@@ -209,3 +209,13 @@ describe('lock-in reveal', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('assist chip', () => {
+  it('draws the assist text only when the prop is set', () => {
+    const { s } = make([{ state: 'mine', hero: { ...pax, assist: 'Assist: Anti-air' } }]);
+    const chip = s.el.querySelector('.tsAssist');
+    expect(chip?.textContent).toBe('Assist: Anti-air');
+    s.update(props([{ state: 'mine', hero: pax }]));
+    expect(s.el.querySelector('.tsAssist')).toBeNull();
+  });
+});

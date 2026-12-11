@@ -1,4 +1,5 @@
 import { getCharacter, type CharacterId } from '@core/index';
+import { assistLabel } from './assist-label';
 import { el } from '../dom';
 import { abilitiesSpeech, abilityChips } from './hero-abilities';
 import type * as model from './pick-model';
@@ -51,6 +52,7 @@ export function stackRows(c: RenderView, s: SideIx): StackRow[] {
         stats: `HP ${String(heroLife(hero, size))} · Spd ${String(getCharacter(hero).speed)}`,
         abilities: abilityChips(hero).map((a) => ({ mark: a.mark, title: `${a.name} (${a.kind})` })),
         abilitiesTitle: abilitiesSpeech(hero),
+        assist: assistLabel(hero),
       },
     };
   });

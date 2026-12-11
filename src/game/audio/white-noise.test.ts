@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type NoiseContext, whiteNoise } from './white-noise';
 
 function fakeCtx(sampleRate: number) {
@@ -38,5 +38,18 @@ describe('whiteNoise', () => {
       expect(v).toBeLessThan(1);
     }
     expect(new Set(d).size).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps the worst-case draw (just under 1) strictly below 1 after the float32 store', () => {
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(1 - 2 ** -53);
+    try {
+      const { ctx, data } = fakeCtx(48000);
+      whiteNoise(ctx);
+      const d = data.get(0);
+      if (!d) throw new Error('channel 0 not requested');
+      for (const v of d) expect(v).toBeLessThan(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

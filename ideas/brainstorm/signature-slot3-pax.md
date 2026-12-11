@@ -20,3 +20,4 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 
 - Progress (2026-12-10): balance measured with the flag on, see [pax-tusks-balance-measure](../done/pax-tusks-balance-measure.md): 1v1 passes (Pax -1.6pp), 2v2 8-seed fails on zephra +9.3pp (likely noise, 64-seed check owed).
 - Progress (2026-12-10): AI usage rule built dark (`tusksPlantWanted`, `ARCADE_AI_TUSKS_ON = false`; [ai-grave-tusks-rule](../done/ai-grave-tusks-rule.md)).
+- Progress (2026-12-10): 2v2 64-seed check done, verdict GO (flag on minus off: max hero move zephra -1.1pp, Pax +0.7pp; the 8-seed zephra +9.3pp was baseline noise), see [pax-tusks-2v2-64seed](../done/pax-tusks-2v2-64seed.md).

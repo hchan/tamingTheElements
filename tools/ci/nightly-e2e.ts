@@ -10,7 +10,7 @@
  * launchd runs submit at 23:00 and collect at 02:00 (tools/ci/nightly-install.ts). Pure logic: nightly-status.ts.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { freemem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { diedBeforeReport } from './e2e-failure-detail';
@@ -281,7 +281,18 @@ export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'e
     const o = d.run('git', ['remote', 'get-url', 'origin'], d.repo, d.env);
     const env = noPushEnv(d.env, originUrl(o));
     const inst = d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wt, env, PRECHECK_TIMEOUT_MS);
-    const g = inst.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit'], wt, env, PRECHECK_TIMEOUT_MS) : inst;
+    // The hook tests read slo-status.json from TTE_SLO_DIR; the live shared one can be stale (2026-12-09), so the gate child gets a fresh empty dir (removed after, even on throw), as nightly-push does.
+    let sloDir = '';
+    let g = inst;
+    try {
+      if (inst.code === 0) {
+        mkdirSync(join(d.repo, '.scratch'), { recursive: true });
+        sloDir = mkdtempSync(join(d.repo, '.scratch', 'precheck-gate-slo-'));
+        g = d.run('corepack', ['pnpm', 'gate:commit'], wt, { ...env, TTE_SLO_DIR: sloDir }, PRECHECK_TIMEOUT_MS);
+      }
+    } finally {
+      if (sloDir) rmSync(sloDir, { recursive: true, force: true });
+    }
     const s = makePrecheck(sha, g.code === 0, d.now().toISOString(), g);
     mkdirSync(d.statusDir, { recursive: true });
     writePrecheck(d.statusDir, s);
@@ -366,6 +377,8 @@ export function collect(d: Deps): number {
     try { addNotice(d.statusDir, { at: d.now(), sha: prev.sha, failed: ['nightly e2e died before report'], redmain: false, detail: died.slice(0, 11) }); } catch { /* a notice must never break collect */ }
   }
   for (const l of describeStatus(next, d.now().getTime())) d.out(`${l}\n`);
+  // A collect that ends "PC job lost" is no longer waiting for the 00:15/01:15 submit-retry: decideResubmit decides now (probe, one per night, 07:00 deadline).
+  if (isJobLost(next)) submitRetryOn(d, tierOf(next));
   return 0;
 }
 

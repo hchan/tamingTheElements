@@ -1,4 +1,5 @@
-import { CHIME_RING2_PM, TRAP_BOX_PX, TRAP_TRIGGER_PX } from '../../data/arcade';
+import { CHIME_RING2_PM, TRAP_BOX_PX, TRAP_TRIGGER_PX, TrapKind } from '../../data/arcade';
+import { CHIME_OWNER, RESONANCE_CHIME_ENABLED, TRAP_PLACE_PX } from '../../data/arcade-traps';
 import type { Aabb } from '../../math/aabb';
 import { Cmd, type Command } from '../../sim/commands';
 import type { TrapView } from '../agent';
@@ -40,4 +41,25 @@ export function chimeEscape(
     return best ?? Cmd.guard;
   }
   return undefined;
+}
+
+/** Dark (AI usage rule for the Resonance Chime, signature-slot3-echo): Echo's AI plants the chime where a closing foe will step. */
+export const ARCADE_AI_CHIME_ON = false;
+/** Nearest and farthest foe centre distance (px, Chebyshev) that still plants: the chime lands TRAP_PLACE_PX ahead; the far edge adds its box and trigger margin. Estimate. */
+export const ARCADE_AI_CHIME_MIN_PX = TRAP_PLACE_PX;
+export const ARCADE_AI_CHIME_MAX_PX = TRAP_PLACE_PX + TRAP_BOX_PX + TRAP_TRIGGER_PX;
+
+/**
+ * True when Echo (`selfHero === CHIME_OWNER`) should plant slot 3 now: both flags on, the foe is not guarding (the ring is guardable),
+ * no own Gust (the chime's trap kind) is live, and the foe is between ARCADE_AI_CHIME_MIN_PX and ARCADE_AI_CHIME_MAX_PX of self.
+ * The caller still checks canPlant. The flags default to the constants (test seam).
+ */
+export function chimePlantWanted(
+  selfHero: string | undefined, self: Aabb, opp: Aabb, oppGuarding: boolean, traps: readonly TrapView[],
+  chimeFlag: boolean = RESONANCE_CHIME_ENABLED, aiFlag: boolean = ARCADE_AI_CHIME_ON,
+): boolean {
+  if (!chimeFlag || !aiFlag || selfHero !== CHIME_OWNER || oppGuarding) return false;
+  if (traps.some((t) => t.own && t.kind === TrapKind.gust)) return false;
+  const d = Math.max(Math.abs(opp.x + opp.w / 2 - (self.x + self.w / 2)), Math.abs(opp.y + opp.h / 2 - (self.y + self.h / 2)));
+  return d >= ARCADE_AI_CHIME_MIN_PX && d <= ARCADE_AI_CHIME_MAX_PX;
 }

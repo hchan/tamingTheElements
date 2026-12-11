@@ -150,3 +150,10 @@ Measured ([hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)): dark
 ## Progress 2026-12-10 (hard-ai-asymmetric-level-measure)
 
 [hard-ai-asymmetric-level-measure](../done/hard-ai-asymmetric-level-measure.md): `ability-usage.ts` now has `--level-a/--level-b/--track`. 8 seeds, full roster, shooter hit/cast over 39 damage slots (estimates): L3 v L3 0.935, Hard v Hard 0.714, Hard shooter v L3 target 0.938, L3 shooter v Hard target 0.707. The drop follows the TARGET's level, not the shooter's: Hard shoots as well as L3, Hard targets dodge more. Next step: the dark-flag test that stops Hard from dashing when a projectile is not yet in flight (see [hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)), judged by the Hard-target hit rate. Parent stays open.
+
+## Progress 2026-12-10 (hard-ai-target-avoidance-by-plan)
+
+[hard-ai-target-avoidance-by-plan](../done/hard-ai-target-avoidance-by-plan.md): 8 seeds, full roster (estimates). Shot hit rate L3 target 50.6
+## Progress 2026-12-10 (hard-ai-target-avoidance-by-plan)
+
+[hard-ai-target-avoidance-by-plan](../done/hard-ai-target-avoidance-by-plan.md): 8 seeds, full roster (estimates). Shot hit rate L3 target 50.6%, Hard target 18.8%; guard-reacted shots are alike (12-13% hit), move-only shots drop 68.6% to 33.1% and far fewer shots threaten a Hard target (152931 vs 204826), dash is rare. Hard targets win by movement, not dash or guard. Parent stays open.

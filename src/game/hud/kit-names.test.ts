@@ -93,3 +93,24 @@ describe('signatureTrapName', () => {
     }
   });
 });
+
+describe('signatureTrapName, remaining five', () => {
+  const heroes = ['echo', 'rokcore', 'cyclonius', 'fiara', 'treenoc', 'pax', 'ishimi'];
+  const off = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false };
+  const cases: ['chime' | 'shell' | 'devil' | 'flutter' | 'gnarl', string, string][] = [
+    ['chime', 'echo', 'Resonance Chime'], ['shell', 'rokcore', 'Stone Shell'], ['devil', 'cyclonius', 'Dust Devil'],
+    ['flutter', 'fiara', 'Ember Flutter'], ['gnarl', 'treenoc', 'Gnarlroot'],
+  ];
+  it('each new flag on names only its owner', () => {
+    for (const [flag, owner, name] of cases) {
+      const flags = { ...off, [flag]: true };
+      for (const h of heroes) expect(signatureTrapName(h, flags), `${flag} ${h}`).toBe(h === owner ? name : undefined);
+    }
+  });
+  it('default and six-flag objects name nothing for any of them', () => {
+    for (const h of heroes) {
+      expect(signatureTrapName(h)).toBeUndefined();
+      expect(signatureTrapName(h, off)).toBeUndefined();
+    }
+  });
+});

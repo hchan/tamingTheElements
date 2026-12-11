@@ -1,4 +1,4 @@
-import { bandOf, legalMoves, passTurn, pieceAt, type Move } from '../../core';
+import { bandOf, type BoardElement, legalMoves, passTurn, pieceAt, type Move } from '../../core';
 import { cancel, confirm, moveCursor, select, type BoardCursor, type BoardDir } from './board-cursor';
 import { boardLine } from './board-lines';
 import { fightFor, playMove, type BoardRun, type FightRequest } from './board-run';
@@ -8,11 +8,17 @@ export type BoardAction =
   | { readonly kind: 'dir'; readonly dir: BoardDir }
   | { readonly kind: 'confirm' }
   | { readonly kind: 'cancel' }
-  | { readonly kind: 'pass' };
+  | { readonly kind: 'pass' }
+  | { readonly kind: 'concede' };
+
+/** A power point square (local type, not core's). */
+export interface BoardPoint { readonly x: number; readonly y: number; readonly element: BoardElement }
 
 export interface BoardInput {
   readonly run: BoardRun;
   readonly cursor: BoardCursor;
+  /** Power point squares; when given, a step onto one announces it. */
+  readonly points?: readonly BoardPoint[];
 }
 
 export interface BoardInputResult {
@@ -35,11 +41,13 @@ function cursorLine(run: BoardRun, c: BoardCursor): string {
 
 function endLine(run: BoardRun): string | undefined {
   const s = run.state;
-  return s.endedBy !== null && s.winner !== -1 ? boardLine({ kind: 'win', endedBy: s.endedBy, winner: s.winner }) : undefined;
+  if (s.endedBy === null) return undefined;
+  if (s.winner === -1) return s.endedBy === 'cap' ? boardLine({ kind: 'tie' }) : undefined;
+  return boardLine({ kind: 'win', endedBy: s.endedBy, winner: s.winner });
 }
 
 export function boardInput(input: BoardInput, action: BoardAction): BoardInputResult {
-  const { run, cursor } = input;
+  const { run, cursor, points } = input;
   switch (action.kind) {
     case 'dir': {
       const next = moveCursor(cursor, action.dir);
@@ -51,6 +59,15 @@ export function boardInput(input: BoardInput, action: BoardAction): BoardInputRe
       if (run.state.endedBy !== null || legalMoves(run.state).length > 0) return { cursor, boardLine: undefined, ...NONE };
       passTurn(run.state);
       return { cursor: cancel(cursor), boardLine: boardLine({ kind: 'pass' }), ...NONE };
+    }
+    case 'concede': {
+      const s = run.state;
+      if (s.endedBy !== null) return { cursor, boardLine: undefined, ...NONE };
+      const side = s.turn;
+      // No core end reason for a concession (src/core is untouched): the other side wins, recorded as 'wipe'; the line says concede.
+      s.winner = side === 0 ? 1 : 0;
+      s.endedBy = 'wipe';
+      return { cursor: cancel(cursor), boardLine: boardLine({ kind: 'concede', side }), ...NONE };
     }
     case 'confirm': {
       const m = confirm(cursor, run.state);
@@ -64,7 +81,12 @@ export function boardInput(input: BoardInput, action: BoardAction): BoardInputRe
         playMove(run, m);
         const step = boardLine({ kind: 'step', hero: mover?.hero.id ?? '', band: bandOf(m.x, m.y) });
         const end = endLine(run);
-        return { cursor: cancel(cursor), boardLine: end === undefined ? step : `${step} ${end}`, ...NONE };
+        const held = mover === undefined || run.state.endedBy !== null ? 0 : run.state.hold[mover.side];
+        const hold = held > 0 ? boardLine({ kind: 'nexus-hold', turns: held }) : undefined;
+        const pt = mover === undefined ? undefined : points?.find((q) => q.x === m.x && q.y === m.y);
+        const point = pt === undefined || mover === undefined ? undefined : boardLine({ kind: 'power-point', element: pt.element, hero: mover.hero.id });
+        const text = [step, point, hold, end].filter((l) => l !== undefined).join(' ');
+        return { cursor: cancel(cursor), boardLine: text, ...NONE };
       }
       const sel = select(cursor, run.state);
       if (sel === cursor) return { cursor, boardLine: undefined, ...NONE };

@@ -10,6 +10,7 @@ Source of the idea: Archon II. Chimeras switch ranged and melee, krakens' shots 
 
 ## Progress
 
+- 2026-12-10: the three dark quirk flags are documented in FUN-DESIGN 2.33 and pinned by a test (see [archon-quirk-flags-doc](../done/archon-quirk-flags-doc.md)).
 - 2026-12-10: slice C view step done dark: `falloffAlphaPm` feeds `alphaPm` in the render view (see [projectile-falloff-view-alpha](../done/projectile-falloff-view-alpha.md)).
 
 Gap table (read-only audit 2026-11-29, main 2f143c912; no code changed). "Sim" means a change under src/core and a SIM_VERSION bump; "presentation" means src/game or src/ui only.

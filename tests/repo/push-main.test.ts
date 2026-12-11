@@ -54,7 +54,41 @@ describe('push:main CLI', () => {
     const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
     const d = realDeps();
     expect(d.evidencePath).toBe(join(common, 'tte-gate', 'evidence.jsonl'));
-    expect(d.bindEvidence).toBeUndefined();
+    expect(d.bindEvidence).toBe(false);
+  });
+  it('TTE_BIND_EVIDENCE=1 turns bindEvidence on in real deps', () => {
+    const prev = process.env.TTE_BIND_EVIDENCE;
+    try {
+      process.env.TTE_BIND_EVIDENCE = '1';
+      expect(realDeps().bindEvidence).toBe(true);
+      process.env.TTE_BIND_EVIDENCE = '0';
+      expect(realDeps().bindEvidence).toBe(false);
+    } finally {
+      if (prev === undefined) delete process.env.TTE_BIND_EVIDENCE;
+      else process.env.TTE_BIND_EVIDENCE = prev;
+    }
+  });
+  it('a refusing ledger blocks the push only when the flag is set', async () => {
+    const refusing = async (flag: string | undefined): Promise<{ code: number; pushed: boolean }> => {
+      const prev = process.env.TTE_BIND_EVIDENCE;
+      if (flag === undefined) delete process.env.TTE_BIND_EVIDENCE;
+      else process.env.TTE_BIND_EVIDENCE = flag;
+      try {
+        const calls: string[][] = [];
+        const d = deps('main', '', calls);
+        const run = d.run;
+        const r = await runCli([SHA], {
+          ...d, bindEvidence: realDeps().bindEvidence, evidencePath: join(scratch(), 'evidence.jsonl'), out: () => undefined,
+          run: (c, a, w, e) => (a[0] === 'rev-parse' ? { ...ok, stdout: 'tree1\n' } : run(c, a, w, e)),
+        });
+        return { code: r.code, pushed: calls.some((a) => a[0] === 'push') };
+      } finally {
+        if (prev === undefined) delete process.env.TTE_BIND_EVIDENCE;
+        else process.env.TTE_BIND_EVIDENCE = prev;
+      }
+    };
+    expect(await refusing(undefined)).toEqual({ code: 0, pushed: true });
+    expect(await refusing('1')).toEqual({ code: EXIT_BY_KIND.blocked, pushed: false });
   });
   it('a ledger that would refuse still pushes (shadow only) and logs a shadow row', async () => {
     const calls: string[][] = [];
