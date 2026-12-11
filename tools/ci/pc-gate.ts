@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { join, resolve } from 'node:path';
+import { isUnknownStateError } from '../gpu-queue/client-pure';
 import { releaseLease } from './lease';
 import { acquireTickLease } from './tick-lock';
 import { newId } from './e2e-route-remote';
@@ -213,6 +214,16 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
             if (rc === undefined && d.queue.state) srv = await d.queue.state(s.rawId);
             else if (rc === undefined) srv = (await d.queue.queued?.(s.rawId)) === true ? 'queued' : 'running';
           } catch (e) {
+            if (isUnknownStateError(errText(e))) {
+              // The server reports a state it does not know (lost job): record it not-run so the tick resubmits on main.
+              s = { ...expireStale(s, d.now(), { rollover: dec.slotRollover === true }), failure: s.failure, rawId: null, jobId: null, runningSince: null, updatedAt: d.now().toISOString() };
+              recordRun(d, s, noJobId(s), dec.reason);
+              recordNotRunEvidence(d, s, noJobId(s));
+              d.out(`pc-gate: ${dec.reason}: server reports the job as lost (${errText(e)}), recorded not-run\n`);
+              writeStored(d.dir, s);
+              o = { force: false };
+              continue;
+            }
             d.out(`pc-gate: superseded check failed, job stays pending (${errText(e)})\n`);
             break;
           }
