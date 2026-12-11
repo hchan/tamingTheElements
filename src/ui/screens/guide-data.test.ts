@@ -76,6 +76,18 @@ describe('trapVariants', () => {
     expect(variants[0]?.name).toBe(TRAP_NAMES[1]);
     expect(variants[0]?.effect).toBe(TRAP_DESCRIPTIONS[1]);
   });
+
+  it('summons off is the default and shows the Fire Bomb', () => {
+    expect(trapVariants(false)).toEqual(variants);
+    expect(variants[0]?.name).toBe('Fire Bomb');
+  });
+
+  it('summons on swaps only the fire row for the Ember Moth', () => {
+    const on = trapVariants(true);
+    expect(on[0]).toEqual({ element: 'fire', name: 'Ember Moth', effect: TRAP_DESCRIPTIONS[5] });
+    expect(on.slice(1)).toEqual(variants.slice(1));
+    expect(JSON.stringify(on)).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
 });
 
 describe('guide text is shared with the action-bar tooltips', () => {
