@@ -32,3 +32,34 @@ export function minionUpkeepAt(liveCount: number, nowTick: number): number {
   if (nowTick <= 0 || nowTick % MINION_UPKEEP_INTERVAL_TICKS !== 0) return 0;
   return liveCount * MINION_UPKEEP_PER_SECOND;
 }
+
+/**
+ * Minion foundation (ideas/brainstorm/archon-adept-minion-foundation.md, DARK slice): a minion is trap-table kind
+ * `TrapKind.minion` (6) in the existing seven TrapF ints, whose per-hero row is looked up by owner hero id. `MINIONS_ENABLED` is
+ * the default of the trailing `minions` parameter of castTrap, stepTraps, trapCooldownTicks and inTrapRecovery. With it false
+ * (the shipped value) the map is `NO_MINIONS` and nothing plants or steps a minion. `MINION_HERO_ROWS` ships EMPTY: no hero has a row.
+ */
+export const MINIONS_ENABLED = false;
+
+/** One minion row (integers; game ticks and px): lifetime after arming, cast cooldown, live-trap cap per team, HP tithe at cast, step per axis, chase on. */
+export interface MinionRow {
+  readonly life: number;
+  readonly cooldown: number;
+  readonly cap: number;
+  readonly tithe: number;
+  readonly stepPx: number;
+  readonly chase: number;
+}
+
+/** Row 0 is empty (no minion); row 1 is the generic chaser. */
+export const MINION_ROWS: readonly MinionRow[] = [
+  { life: 0, cooldown: 0, cap: 0, tithe: 0, stepPx: 0, chase: 0 },
+  { life: MINION_LIFE_TICKS, cooldown: 600, cap: MINION_CAP_PER_TEAM, tithe: 5, stepPx: 3, chase: 1 },
+];
+
+/** Owner hero id -> row index into MINION_ROWS. Ships empty. */
+export const MINION_HERO_ROWS: Readonly<Record<string, number>> = Object.freeze({});
+export const NO_MINIONS: Readonly<Record<string, number>> = Object.freeze({});
+/** The default of the `minions` parameter. */
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the shipped flag is a constant false until go-live
+export const MINIONS_DEFAULT: Readonly<Record<string, number>> = MINIONS_ENABLED ? MINION_HERO_ROWS : NO_MINIONS;

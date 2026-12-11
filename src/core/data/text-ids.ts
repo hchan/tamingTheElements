@@ -99,7 +99,7 @@ export const FIRE_BLAST_FALLOFF = 'Hits hardest up close: the flame spreads wide
 
 /** Traps (WP 39): the button word, and the name and line of each kind, indexed by `TrapKind` (data/arcade.ts; 0 = none). */
 export const TRAP_WORD = 'Trap';
-export const TRAP_NAMES: readonly string[] = ['', 'Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Ember Moth'];
+export const TRAP_NAMES: readonly string[] = ['', 'Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Ember Moth', 'Familiar'];
 export const TRAP_DESCRIPTIONS: readonly string[] = [
   '',
   'Plants a bomb ahead that arms after a moment, then blasts a foe who steps near, or blows up when its fuse runs out.',
@@ -107,6 +107,7 @@ export const TRAP_DESCRIPTIONS: readonly string[] = [
   'Plants a spike ahead that stabs a foe who steps on it, stunning longer than a normal hit.',
   'Plants a gust ahead that shoves a foe who steps near it far away. Fire burns it.',
   'Summons an ember moth that drifts to a foe and bursts on them, or fades when its time runs out.',
+  'Calls a familiar that follows a foe for a while, then fades. Costs a little health.',
 ];
 
 /**

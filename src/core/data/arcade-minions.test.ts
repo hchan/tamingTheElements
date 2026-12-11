@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   MINION_CAP_PER_TEAM, MINION_LIFE_TICKS, MINION_SUMMON_COST, MINION_UPKEEP_INTERVAL_TICKS, MINION_UPKEEP_PER_SECOND,
   canSummonMinion, minionExpired, minionExpiryTick, minionUpkeepAt,
+  MINIONS_ENABLED, MINIONS_DEFAULT, MINION_HERO_ROWS, MINION_ROWS, NO_MINIONS, type MinionRow,
 } from './arcade-minions';
+import { TrapKind } from './arcade-traps';
 
 describe('temporary minion helpers', () => {
   it('expires exactly MINION_LIFE_TICKS after the summon', () => {
@@ -24,5 +26,24 @@ describe('temporary minion helpers', () => {
     expect(minionUpkeepAt(2, MINION_UPKEEP_INTERVAL_TICKS + 1)).toBe(0);
     expect(minionUpkeepAt(0, MINION_UPKEEP_INTERVAL_TICKS)).toBe(0);
     expect(minionUpkeepAt(2, 0)).toBe(0);
+  });
+});
+
+describe('minion foundation rows (dark)', () => {
+  it('adds TrapKind.minion as 6 and ships the flag off with no hero rows', () => {
+    expect(TrapKind.minion).toBe(6);
+    expect(MINIONS_ENABLED).toBe(false);
+    expect(Object.keys(MINION_HERO_ROWS)).toHaveLength(0);
+    expect(MINIONS_DEFAULT).toBe(NO_MINIONS);
+  });
+
+  it('keeps every row integer, row 0 empty and the generic row in range', () => {
+    for (const row of MINION_ROWS) for (const v of Object.values(row)) expect(Number.isInteger(v)).toBe(true);
+    expect(Object.values(MINION_ROWS[0] as MinionRow).every((v) => v === 0)).toBe(true);
+    const row = MINION_ROWS[1] as MinionRow;
+    expect(row.cooldown).toBeGreaterThanOrEqual(500);
+    expect(row.cooldown).toBeLessThanOrEqual(700);
+    expect(row.cap).toBeGreaterThanOrEqual(1);
+    expect(row.cap).toBeLessThanOrEqual(2);
   });
 });

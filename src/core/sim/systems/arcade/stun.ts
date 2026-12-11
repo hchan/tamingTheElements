@@ -6,6 +6,7 @@ import {
 import { ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, CHIME_COOLDOWN_TICKS, CHIME_OWNER, DEVIL_COOLDOWN_TICKS, DEVIL_OWNER, DUST_DEVIL_ENABLED, EMBER_FLUTTER_ENABLED, FLUTTER_COOLDOWN_TICKS, FLUTTER_OWNER, GNARLROOT_ENABLED, GNARL_COOLDOWN_TICKS, GNARL_OWNER, GRAVE_TUSKS_ENABLED, LAVA_COOLDOWN_TICKS, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_COOLDOWN_TICKS, LEECH_OWNER, MAW_COOLDOWN_TICKS, MAW_OWNER, RESONANCE_CHIME_ENABLED, RIME_URCHIN_ENABLED, SHELL_COOLDOWN_TICKS, SHELL_OWNER, SLIME_COOLDOWN_TICKS, SLIME_OWNER, STONE_SHELL_ENABLED, TUSK_COOLDOWN_TICKS, TUSK_OWNER, URCHIN_COOLDOWN_TICKS, URCHIN_OWNER, LEECH_SLOW_PM, SHORT_SUPER_STUN_ENABLED, SHORT_SUPER_STUN_PM, SHORT_HIT_STUN_ENABLED, SHORT_HIT_STUN_PM, LONG_RECOVERY_INVULN_ENABLED, LONG_RECOVERY_INVULN_TICKS, SNAG_ROOT_COUNTS_IN_STUN_BUDGET, SNAG_ROOT_TICKS } from '../../../data/arcade-traps';
 import { SIZE_ONE, sizeOfDef, sizeRootPm } from '../../../data/size';
 import { CHARACTERS } from '../../../data/characters';
+import { MINIONS_DEFAULT } from '../../../data/arcade-minions';
 import { flagBit } from '../../../flags';
 import { inFight, isArcade, now } from '../../clock';
 import { Cmd } from '../../commands';
@@ -15,6 +16,7 @@ import {
 } from '../../state';
 import type { SimWorld } from '../../world';
 import { ccHeld } from './cc-state';
+import { minionRowOf } from './trap-minion-row';
 import { endCharge } from './charge-move';
 
 /** True while an Arcade hit-stun holds `id` (`stunUntil` is in game ticks). Never true in Classic. */
@@ -134,7 +136,9 @@ const TRAP_KIND_COOLDOWNS: readonly { readonly owner: string; readonly ticks: nu
  * each kind's flag constant) overrides the others (tests). Keyed by owner only, like the cast; the cast also needs the trap kind to match (Lavax
  * with `withSummons` plants a Moth, not Lava), which this does not model.
  */
-export function trapCooldownTicks(s: SimState, id: number, thorn: boolean = GNARLROOT_ENABLED, flags: Readonly<Record<string, boolean>> = {}): number {
+export function trapCooldownTicks(s: SimState, id: number, thorn: boolean = GNARLROOT_ENABLED, flags: Readonly<Record<string, boolean>> = {}, minions: Readonly<Record<string, number>> = MINIONS_DEFAULT): number {
+  const mr = minionRowOf(s, id, minions);
+  if (mr) return mr.cooldown;
   const hero = CHARACTERS[s.defId[id] ?? 0]?.id;
   for (const k of TRAP_KIND_COOLDOWNS) {
     if (k.owner !== hero) continue;
@@ -145,8 +149,8 @@ export function trapCooldownTicks(s: SimState, id: number, thorn: boolean = GNAR
 }
 
 /** True in `id`'s TRAP_CAST_TICKS after it plants a trap (arcade/trap.ts): it may not walk. Read from `trapReadyAt` minus the planted trap's cooldown. */
-export const inTrapRecovery = (s: SimState, id: number, thorn: boolean = GNARLROOT_ENABLED, flags: Readonly<Record<string, boolean>> = {}): boolean =>
-  now(s) < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) - trapCooldownTicks(s, id, thorn, flags) + TRAP_CAST_TICKS;
+export const inTrapRecovery = (s: SimState, id: number, thorn: boolean = GNARLROOT_ENABLED, flags: Readonly<Record<string, boolean>> = {}, minions: Readonly<Record<string, number>> = MINIONS_DEFAULT): boolean =>
+  now(s) < (s.arcade[id * ARCADE_E + ArcadeE.trapReadyAt] ?? 0) - trapCooldownTicks(s, id, thorn, flags, minions) + TRAP_CAST_TICKS;
 
 /** True when a Brine Leech (Curomo's armed-then-latched Puddle, `armAt` < 0) of the other team rides `id`. */
 function leechLatched(s: SimState, id: number): boolean {

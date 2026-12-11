@@ -51,7 +51,7 @@ export const SnagEvent = { rooted: 0, guarded: 1, freed: 2, expired: 3 } as cons
  * until its life ends), 3 Spike (one hit, longer stun), 4 Gust (a heavy shove, no damage). TrapReason is the
  * `trapTriggered` reason.
  */
-export const TrapKind = { none: 0, fireBomb: 1, puddle: 2, spike: 3, gust: 4, moth: 5 } as const;
+export const TrapKind = { none: 0, fireBomb: 1, puddle: 2, spike: 3, gust: 4, moth: 5, minion: 6 } as const;
 export const TrapReason = { overlap: 0, timeout: 1, doused: 2, broken: 3 } as const;
 export const TRAP_PLACE_PX = 72;
 export const TRAP_CAST_TICKS = 14;
