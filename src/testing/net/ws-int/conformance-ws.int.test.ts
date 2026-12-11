@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BASE } from '../fake-online-service';
 import { CONF, runConformanceCli, type WsConformanceDeps } from './conformance-ws-adapter';
-import { LOCAL_HTTP_SCHEME, LOCAL_WS_SCHEME, LOOPBACK_HOST } from './constants';
+import { DELIVERY_CAP_MS, LOCAL_HTTP_SCHEME, LOCAL_WS_SCHEME, LOOPBACK_HOST } from './constants';
 import type { RelayOptions } from '../../../core/relay/core';
 import { startWsServer, type Delivery, type WsServer } from './server';
 
@@ -11,16 +11,23 @@ import { startWsServer, type Delivery, type WsServer } from './server';
  * [choice] Wait for an expected frame, real ms. A wait only costs its full length when a case fails, so it is generous: the 1900-file unit
  * run starves this worker and 3000 ms timed out two cases (PC job raw-20261211-042758-unit-8cbae4). Settle stays short (loopback).
  */
+/** [choice] Test-only: every second client frame leaves its socket this many real ms late, modelling a starved worker. Wider than the few ms two sends need to cross. */
+const LAG_MS = 15;
+let lagOn = false;
+let sentN = 0;
+
 const FAST = ['--timeout-ms', '30000', '--settle-ms', '30', '--json'] as const;
 
 let srv: WsServer | undefined;
 afterEach(async () => {
+  lagOn = false;
   await srv?.close();
   srv = undefined;
 });
 
 /** Maps the service address to the local server; any other host throws, so no real network is reachable. */
 function localDeps(s: WsServer): WsConformanceDeps {
+  sentN = 0;
   const map = (url: string, scheme: string): string => {
     const u = new URL(url);
     if (u.host !== new URL(BASE).host) throw new Error('only the service host is reachable');
@@ -28,8 +35,27 @@ function localDeps(s: WsServer): WsConformanceDeps {
   };
   class Local extends WebSocket {
     constructor(url: string) { super(map(url, LOCAL_WS_SCHEME)); }
+    override send(data: Parameters<WebSocket['send']>[0]): void {
+      if (this.readyState === WebSocket.OPEN) sentN++;
+      const lag = lagOn && sentN % 2 === 0 ? LAG_MS : 0;
+      if (lag === 0) super.send(data); else setTimeout(() => { super.send(data); }, lag);
+    }
   }
-  return { fetch: (input, init) => fetch(map(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, LOCAL_HTTP_SCHEME), init), WebSocket: Local };
+  /** Resolves when the server has received every frame the client wrote and handled it (or the server closed the socket, which drops the frame). */
+  const afterSend = (): Promise<void> => new Promise<void>((resolve) => {
+    const received = (): number => s.conns.reduce((n, c) => n + c.received.length, 0);
+    let off: () => void = () => undefined;
+    const cap = setTimeout(() => { off(); resolve(); }, DELIVERY_CAP_MS);
+    const check = (): void => {
+      if (received() < sentN) return;
+      off();
+      clearTimeout(cap);
+      void s.settled().then(resolve);
+    };
+    off = s.watch(check);
+    check();
+  });
+  return { afterSend, fetch: (input, init) => fetch(map(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, LOCAL_HTTP_SCHEME), init), WebSocket: Local };
 }
 
 async function run(args: readonly string[], delivery: Delivery = 'text', closeCodeOverride?: number, relayOptions?: RelayOptions): Promise<{ code: number; out: string; err: string }> {
@@ -43,14 +69,23 @@ async function run(args: readonly string[], delivery: Delivery = 'text', closeCo
 describe('relay:conformance runner', () => {
   it('passes the whole suite over real sockets (remote-only cases skip) and counts text delivery', async () => {
     const r = await run(FAST);
-    const j = JSON.parse(r.out) as { report: { ok: boolean; failed: number; skipped: number; passed: number }; delivery: { text: number; binary: number } };
+    const j = JSON.parse(r.out) as { report: { ok: boolean; failed: number; skipped: number; passed: number; results: { id: string; status: string; message?: string }[] }; delivery: { text: number; binary: number } };
     expect(r.err).toBe('');
+    expect(j.report.results.filter((x) => x.status === 'fail').map((x) => `${x.id}: ${x.message ?? ''}`)).toEqual([]);
     expect(j.report.failed).toBe(0);
     expect(j.report.passed).toBeGreaterThan(0);
     expect(j.report.skipped).toBeGreaterThan(0);
     expect(j.delivery.text).toBeGreaterThan(0);
     expect(j.delivery.binary).toBe(0);
     expect(r.code).toBe(CONF.exit.ok);
+  });
+
+  it('frames sent back to back from two sockets are handled in send order even when one sender lags', async () => {
+    lagOn = true; // before the fix: hash.consumed (RESULT order) and queue.leave (QUEUE_LEAVE before the peer's QUEUE_JOIN) failed
+    const r = await run(['--only', 'hash.consumed,queue.leave', ...FAST]);
+    const j = JSON.parse(r.out) as { report: { passed: number; results: { id: string; status: string; message?: string }[] } };
+    expect(j.report.results.filter((x) => x.status === 'fail').map((x) => `${x.id}: ${x.message ?? ''}`)).toEqual([]);
+    expect(j.report.passed).toBe(2);
   });
 
   it('counts binary delivery and still passes when ASCII binary is accepted', async () => {

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-11
 sim: no
 priority: high
@@ -23,3 +23,16 @@ Acceptance: a test or measurement that fails before the change under load and pa
 passes without the fix proves nothing); `pnpm gate:fast`; then a PC gate run (via the router, PC only) on merged main with this file green.
 
 Files: `src/testing/net/ws-int/conformance-ws.int.test.ts`, `conformance-ws-adapter.ts`, `constants.ts` (all under `src/testing`, not `src/core`).
+
+## Result (2026-12-11)
+
+Cause: the runner sends frames from two sockets back to back (`hash.consumed`: RESULT from a then b, `queue.leave`: QUEUE_LEAVE from a then
+QUEUE_JOIN from b) and `send` returned once the frame was written locally, not once the server had it. A starved worker lets the two frames
+reach the server in the other order: `hash.consumed` got `status: expected 0, got 1`, `queue.leave` timed out waiting for QUEUE_STATE. It is
+not the wait length (so the 30000 ms fix could not help) and not a clock (the server clock is virtual).
+
+Fix: `WsConformanceDeps.afterSend` (adapter), which the local test uses to wait until the server received and handled the frame
+(`WsServer.settled`); remote runs leave it out. The failing case messages now print in the test's assertion.
+
+Measured (Mac): not reproducible by CPU load alone (8 runs beside 28 busy loops, 12 runs beside a full `pnpm test`, 150 repeats of four cases: all green).
+With a deterministic 15 ms lag on every second client frame (new test in the file): before the fix 5 of 5 runs red (those two cases), after 5 of 5 green.
