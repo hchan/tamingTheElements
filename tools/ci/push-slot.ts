@@ -2,8 +2,10 @@
  * Push slot (owner 2026-12-11: main is pushed and Pages deployed at 23:00, 02:00 and 05:00 local every night): ONE push attempt per
  * run, `tsx tools/ci/push-slot.ts --slot 23|02|05`. Never forced, never an untested sha, never another branch.
  *   - A live nightly-fix lock means the fix loop holds the night: skip and record `holds the night` (any slot).
- *   - Slot 23 waits (bounded, tools/ci/wait-until.sh, at most 100 min) for tonight's precheck row (nightly-precheck.json), then pushes
- *     that precheck-green sha only if the PC gate is also green at exactly that sha and the newest nightly has no new unrecorded red.
+ *   - Slot 23 pushes tonight's precheck-green sha when the PC gate is green at exactly that sha, else the newest PC green (`lastGreenSha`:
+ *     on main, descends origin/main, not on origin, at most 48 h old; tools/ci/push-slot-pick.ts), and only when the newest nightly has no
+ *     new unrecorded red. It waits (bounded, tools/ci/wait-until.sh, at most 100 min) for tonight's precheck row only while no PC-green
+ *     candidate exists. A PC freeze does not block this push.
  *   - Slots 02 and 05 use the existing pickers (`pushCleanNight` for a clean run, else `pushLastGreen`) in their own worktree
  *     `.scratch/push-slot-wt`, so they never fight the 23:00 nightly worktree.
  * The push lands through `pushThroughPusher` (push-main lease; lease-held is recorded, never retried with force). Pages is dispatched
@@ -19,6 +21,7 @@ import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
 import { readPcStatus } from './nightly-case-a';
 import { readStatus } from './nightly-e2e';
+import { pickSlot23Sha, type SlotPick } from './push-slot-pick';
 import { readPrecheck, type PrecheckStatus } from './nightly-precheck';
 import { appendPushRun, dispatchPages, describePush, nightVerdict, pushCleanNight, pushLastGreen, pushOutcomeBlocker, pushOutcomeOk, pushReason, pushRoute, pushStatusPath, pushThroughPusher, readPushStatus, type PushDeps, type PushSlot, type PushStatus } from './nightly-push';
 import type { NightVerdict } from './nightly-push-history';
@@ -79,35 +82,45 @@ function record(d: PushDeps, slot: PushSlot, verdict: NightVerdict, sha: string,
   for (const l of describePush(s)) d.out(`${l}\n`);
 }
 
-/** Slot 23: push tonight's precheck-green sha when the PC gate is green at it too and the newest nightly has no new red. Returns 0. */
+/** Slot 23 target: tonight's precheck-green sha, else the newest PC green (pickSlot23Sha). Reads status files and git; no push. */
+function pick23(p: PushDeps): SlotPick {
+  const pre0 = readPrecheck(p.statusDir);
+  const pre = precheckIsTonight(pre0, p.now().getTime()) ? pre0 : undefined;
+  const pc = readPcStatus(p.statusDir);
+  const git = (...a: string[]): { code: number; stdout: string } => p.run('git', a, p.repo, p.env);
+  git('fetch', 'origin', 'main');
+  const g = pc?.lastGreenSha ?? null;
+  // The status keeps no green clock: the commit time of the green sha stands in for its age.
+  const ct = g ? Date.parse(git('show', '-s', '--format=%cI', g).stdout.trim()) : NaN;
+  return pickSlot23Sha({
+    pre, pcState: pc?.state ?? null, pcSha: pc?.sha ?? null, pcLastGreen: g, pcGreenFinishedAt: Number.isNaN(ct) ? undefined : ct, now: p.now().getTime(),
+    isAncestor: (a, b) => git('merge-base', '--is-ancestor', a, b).code === 0, originSha: 'origin/main',
+  });
+}
+
+/** Slot 23: push tonight's precheck-green sha, else the newest PC green, unless the newest nightly has a new red. Returns 0. */
 function attempt23(d: SlotDeps): number {
   const p = d.push;
   const st = d.readNightly();
   const verdict = nightVerdict(st);
-  const pre = readPrecheck(p.statusDir);
-  const sha = pre?.sha ?? st?.sha ?? '';
-  const fail = (...b: string[]): number => { record(p, '23', verdict, sha, false, b); return 0; };
-  if (!precheckIsTonight(pre, p.now().getTime())) return fail('no precheck row finished tonight; never pushing an untested sha');
-  if (!pre.pass) return fail(`tonight's precheck gate:commit failed at ${pre.sha.slice(0, 7)}`);
-  const pc = readPcStatus(p.statusDir);
-  if (pc?.state !== 'pass' || pc.sha !== pre.sha) return fail(`PC gate is not green at ${pre.sha.slice(0, 7)} (state ${pc?.state ?? 'unknown'} at ${(pc?.sha ?? 'none').slice(0, 7)})`);
+  const pick = pick23(p);
+  const fail = (...b: string[]): number => { record(p, '23', verdict, 'sha' in pick ? pick.sha : (readPrecheck(p.statusDir)?.sha ?? st?.sha ?? ''), false, b); return 0; };
+  if ('blocker' in pick) return fail(pick.blocker);
+  const sha = pick.sha;
   if (verdict === 'new-red') return fail('the newest nightly has a new unrecorded red; not pushing');
-  const git = (...a: string[]): { code: number; stdout: string } => p.run('git', a, p.repo, p.env);
-  git('fetch', 'origin', 'main');
-  if (git('merge-base', '--is-ancestor', 'origin/main', pre.sha).code !== 0) return fail(`origin/main is not an ancestor of ${pre.sha.slice(0, 7)}; not a fast-forward`);
-  if (git('merge-base', '--is-ancestor', pre.sha, 'main').code !== 0) return fail(`${pre.sha.slice(0, 7)} is not on main`);
-  const out = pushThroughPusher(p, pre.sha, deadlineStartMs(p.now().getTime()), 'push slot 23');
+  const out = pushThroughPusher(p, sha, deadlineStartMs(p.now().getTime()), `push slot 23 (${pick.source})`);
   if (!pushOutcomeOk(out)) return fail(pushOutcomeBlocker(out));
   // Pages only when origin/main actually moved.
   if (out.kind === 'pushed') dispatchPages(p);
-  record(p, '23', 'green', pre.sha, true, []);
+  record(p, '23', 'green', sha, true, []);
   return 0;
 }
 
 /** One push attempt for `slot`. Returns 0 (the outcome is in the slot-tagged status and ledger row). */
 export function pushSlot(d: SlotDeps, slot: PushSlot, startMs: number): number {
   const p = d.push;
-  const precheckDone = (): boolean => precheckIsTonight(readPrecheck(p.statusDir), p.now().getTime());
+  // A PC-green candidate ends the wait too: waiting for a precheck that the PC freeze never produces cost the 23:00 slot.
+  const precheckDone = (): boolean => precheckIsTonight(readPrecheck(p.statusDir), p.now().getTime()) || (slot === '23' && 'sha' in pick23(p));
   let waitedMs = 0;
   for (;;) {
     const dec = slotDecision({ slot, lockLive: d.lockLive(), precheckDone: precheckDone(), waitedMs });
