@@ -47,6 +47,8 @@ export const CUES = {
   brineLeech: [[NOISE, 900, 260, 170, 0.22], [3, 140, 70, 150, 0.16, 20], [0, 220, 90, 60, 0.35, 190]],
   /** A fire shot or blast putting out an enemy Puddle or Gust: a short hiss, not the blast pop. */
   trapDouse: [[NOISE, 3200, 900, 140, 0.25]],
+  /** Grave Tusks (GRAVE_TUSKS_ENABLED, replaces Pax's Spike plant and trigger cues): a low earth crack, then a dry bone clack (0.5 s). */
+  graveTusks: [[0, 110, 40, 260, 0.9], [NOISE, 500, 120, 200, 0.35, 10], [1, 900, 420, 70, 0.3, 300], [NOISE, 3200, 1500, 60, 0.3, 310]],
   /** Elemental ability (FUN-DESIGN 2.24): a short rising chime as the hero calls on its element. */
   elemental: [[1, 440, 880, 160, 0.22], [0, 1320, 1760, 140, 0.12, 80]],
   /** Elemental ability by element (fire 1, water 2, earth 3, air 4): a roaring ember rush, a falling drop, a low stone knock, a bright gust. `elemental` is the fallback. */
@@ -147,6 +149,9 @@ const TRAP_TIMEOUT = 1;
 const TRAP_DOUSED = 2;
 const TRAP_OVERLAP = 0;
 const TRAP_PUDDLE = 2;
+const TRAP_SPIKE = 3;
+/** Pax's hero id, a literal so the chunk imports no core value (pinned to `TUSK_OWNER` by a test). */
+export const TUSK_OWNER = 'pax';
 
 /** Weather stinger per `Weather` kind (1 Sun .. 5 Eclipse). */
 export const WEATHER_CUES: readonly CueName[] = ['sun', 'rain', 'sand', 'gale', 'eclipse'];
@@ -323,8 +328,11 @@ const PROJECTILE_DIVERTED: Kinds['projectileDiverted'] = 89;
 export type PlayCue = (name: CueName, pitch: number, gain: number) => void;
 
 /** Calls `play` for each cue of event `e` (none for a silent or Classic event); `sudden` says a round starting is the sudden-death one. */
-export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false, rolling: IsRolling = () => false, leech: boolean = false): void {
-  if (leech && e['trap'] === TRAP_PUDDLE && (e.kind === TRAP_PLACED || (e.kind === TRAP_TRIGGERED && e['reason'] === TRAP_OVERLAP))) {
+export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false, rolling: IsRolling = () => false, leech: boolean = false, heroOf: (id: number) => string | undefined = () => undefined, tusks: boolean = false): void {
+  if (tusks && e['trap'] === TRAP_SPIKE && (e.kind === TRAP_PLACED || (e.kind === TRAP_TRIGGERED && e['reason'] === TRAP_OVERLAP)) && heroOf(e.sourceId) === TUSK_OWNER) {
+    // Grave Tusks (flag on, Pax's Spike): the plant thunk and the trigger pop become the earth crack and bone clack
+    play('graveTusks', 1, 1);
+  } else if (leech && e['trap'] === TRAP_PUDDLE && (e.kind === TRAP_PLACED || (e.kind === TRAP_TRIGGERED && e['reason'] === TRAP_OVERLAP))) {
     // Brine Leech (flag on): the Puddle's plant thunk and latch pop become the leech's slither and latch
     play('brineLeech', 1, 1);
   } else if (e.kind === ROUND_STARTED && sudden()) {

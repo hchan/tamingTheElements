@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SimEventKind, TrapKind, TrapReason, type SimEvent } from '@core/index';
+import { SimEventKind, TUSK_OWNER as CORE_TUSK_OWNER, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import {
   CUES, KIND_CUES, KO, SUPER_STARTED, MAX_VOICES, MIN_GAP_MS, NOISE, PITCH_VARY, SILENT, STINGERS, THUMP_GAIN, Voices, WEATHER_CUES,
-  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, CROSS_HEAL_GAIN, heartbeatGap, pickCues, DIVERT_GAIN, DIVERT_PITCH, ROLL_GAIN, ROLL_PITCH, SUPER_JUMP_GAIN, SUPER_JUMP_PITCH, type CueName,
+  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, CROSS_HEAL_GAIN, heartbeatGap, pickCues, TUSK_OWNER, DIVERT_GAIN, DIVERT_PITCH, ROLL_GAIN, ROLL_PITCH, SUPER_JUMP_GAIN, SUPER_JUMP_PITCH, type CueName,
 } from './arcade-cues';
 import { ev } from './arcade-audio-testkit';
 
@@ -197,6 +197,34 @@ describe('Brine Leech cue', () => {
     expect(Math.max(...layers.map((l) => (l[5] ?? 0) + l[3]))).toBeLessThanOrEqual(300);
     expect(Math.max(...layers.map((l) => l[4]))).toBeLessThanOrEqual(0.4);
     expect(layers[0][0]).toBe(NOISE);
+  });
+});
+
+describe('Grave Tusks cue', () => {
+  const play = (e: SimEvent, tusks: boolean, hero: string | null = 'pax'): CueName[] => {
+    const out: CueName[] = [];
+    pickCues(e, (n) => out.push(n), () => false, () => false, () => false, false, () => hero ?? undefined, tusks);
+    return out;
+  };
+  const placed = ev(SimEventKind.trapPlaced, { trap: TrapKind.spike });
+  const hit = ev(SimEventKind.trapTriggered, { trap: TrapKind.spike, reason: TrapReason.overlap });
+
+  it('flag on and Pax planting the Spike plays graveTusks on plant and trigger', () => {
+    expect(play(placed, true)).toEqual(['graveTusks']);
+    expect(play(hit, true)).toEqual(['graveTusks']);
+  });
+
+  it('another owner, flag off or another trap keeps the old cues', () => {
+    expect(play(placed, true, 'fiara')).toEqual(['trapSet']);
+    expect(play(placed, true, null)).toEqual(['trapSet']);
+    expect(play(placed, false)).toEqual(['trapSet']);
+    expect(play(hit, false)).toEqual(['trapPop']);
+    expect(play(ev(SimEventKind.trapPlaced, { trap: TrapKind.puddle }), true)).toEqual(['trapSet']);
+  });
+
+  it('the owner id is the core one, and the cue is short', () => {
+    expect(TUSK_OWNER).toBe(CORE_TUSK_OWNER);
+    expect(Math.max(...CUES.graveTusks.map((l) => (l[5] ?? 0) + l[3]))).toBeLessThanOrEqual(700);
   });
 });
 
