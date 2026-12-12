@@ -46,10 +46,10 @@ for (const reduce of ['no-preference', 'reduce'] as const) {
       await expect(probe).toHaveCSS('-webkit-text-fill-color', 'rgb(255, 243, 214)');
       await expect(probe).toHaveCSS('text-shadow', /rgb\(0, 0, 0\)/);
       await expect(probe).toHaveCSS('background-image', /rgba\(0, 0, 0, 0\.5\)/);
+      await page.evaluate(SETTLE);
       const box = await page.evaluate<{ left: number; right: number; width: number }>(TEXT_BOX);
       expect(box.left, `${name} heading text inside the viewport`).toBeGreaterThanOrEqual(8);
       expect(box.right, `${name} heading text inside the viewport`).toBeLessThanOrEqual(box.width - 8);
-      await page.evaluate(SETTLE);
       await probe.screenshot({ path: info.outputPath(`montage-${reduce}-${name}.png`) });
     }
     expect(errors).toEqual([]);
