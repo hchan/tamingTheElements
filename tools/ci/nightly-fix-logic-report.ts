@@ -52,6 +52,8 @@ export interface MorningInput {
   readonly touchedSince?: TouchedSince;
   /** Optional: reds already fixed on main by a done idea merged after the run. */
   readonly fixedBy?: FixedBy;
+  /** Optional: drops stored blocker lines made stale by a later PC green (nightly-pc-gate dropSupersededRedBlockers). */
+  readonly pruneBlockers?: (blockers: readonly string[]) => string[];
 }
 /** The one-screen morning report (report file and `nightly:status` print the same text): PUSHED/NOT PUSHED, red table, Do next, gate tail, untested-local count. */
 export function morningReport(i: MorningInput): string[] {
@@ -59,8 +61,11 @@ export function morningReport(i: MorningInput): string[] {
   // A status file left over from an earlier night (another sha) must not speak for tonight's run.
   // A needs-human fix status older than a later green run of the same status is history, not a to-do.
   const staleHuman = (f: FixStatus): boolean => f.state === 'needs-human' && status?.state === 'pass' && Date.parse(f.finishedAt) < Date.parse(status.finishedAt);
-  const fix = status && i.fix && (i.fix.sha !== status.sha || staleHuman(i.fix)) ? undefined : i.fix;
-  const push = status && i.push && i.push.sha !== status.sha ? undefined : i.push;
+  const prune = i.pruneBlockers;
+  const fix0 = status && i.fix && (i.fix.sha !== status.sha || staleHuman(i.fix)) ? undefined : i.fix;
+  const push0 = status && i.push && i.push.sha !== status.sha ? undefined : i.push;
+  const fix = fix0 && prune ? { ...fix0, blockers: prune(fix0.blockers) } : fix0;
+  const push = push0 && prune ? { ...push0, blockers: prune(push0.blockers) } : push0;
   let head: string;
   if (push?.pushed) head = `PUSHED ${push.sha.slice(0, 7)} to origin/main`;
   else if (fix?.pushed || fix?.pushedSha) head = `PUSHED ${(fix.pushedSha ?? fix.sha).slice(0, 7)} to origin/main`;

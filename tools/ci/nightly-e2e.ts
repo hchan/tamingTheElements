@@ -27,6 +27,8 @@ import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
 import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
 import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
+import { dropSupersededRedBlockers } from './nightly-pc-gate';
+import { loadLedger, pcRows } from './nightly-push-source';
 import { exitToResult } from './exit-result';
 import type { Verdict } from './result';
 import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, precheckReason, readPrecheckChecked, writePrecheck } from './nightly-precheck';
@@ -467,6 +469,16 @@ function readDoneIdeas(d: Deps, sinceIso: string): DoneIdea[] {
   return out;
 }
 
+/** Stored "open PC gate red" blockers whose red a later PC green descends from are history; ledger unreadable keeps them. */
+function pruneStaleRedBlockers(d: Deps, blockers: readonly string[]): string[] {
+  try {
+    const legacy = readLedger(join(d.statusDir, LEDGER_FILE));
+    const led = loadLedger(d.statusDir);
+    const rows = led.ok ? pcRows(legacy, led).rows : legacy;
+    return dropSupersededRedBlockers(blockers, rows, (a, b) => d.run('git', ['merge-base', '--is-ancestor', a, b], d.repo, d.env).code === 0);
+  } catch { return [...blockers]; }
+}
+
 export function status(d: Deps): number {
   let fx: FixStatus | undefined;
   try {
@@ -480,7 +492,7 @@ export function status(d: Deps): number {
   const touchedSince = st && SHA_RE.test(st.sha) ? makeTouchedSince((args) => { const r = d.run('git', args, d.repo, d.env); if (r.code !== 0) throw new Error(r.stderr); return r.stdout; }, st.sha) : undefined;
   const fixedBy = st?.state === 'red' ? makeFixedBy(readDoneIdeas(d, st.finishedAt), st.finishedAt) : undefined;
   d.out(`${verdictLineOf(d)}\n`);
-  for (const l of morningReport({ status: st, fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime(), touchedSince, fixedBy })) d.out(`${l}\n`);
+  for (const l of morningReport({ status: st, fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime(), touchedSince, fixedBy, pruneBlockers: (bs) => pruneStaleRedBlockers(d, bs) })) d.out(`${l}\n`);
   const checked = readPrecheckChecked(d.statusDir);
   if (checked && 'kind' in checked) d.out(`precheck: unreadable ${checked.file}: ${checked.why}\n`);
   const pre = checked && 'kind' in checked ? undefined : checked;

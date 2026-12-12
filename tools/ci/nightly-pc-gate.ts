@@ -150,6 +150,25 @@ export function pcGateRedBlockers(allRows: readonly PushBlockRow[], tested: stri
   return out;
 }
 
+/** Matches the blocker text built by pcGateRedBlockers; group 1 is the 7-char red sha. */
+export const OPEN_RED_BLOCKER_RE = /^open PC gate red ([0-9a-f]{7}) /;
+
+/**
+ * Stored blocker lines (nightly-fix/push status files, written at run time) go stale when a PC green lands later. Drops every
+ * "open PC gate red <sha7>" line whose red now has a green PC gate row at a descendant (any time, not only inside the push range).
+ * Other lines pass through. Pure given `isAncestor`; `rows` as for pcGateRedBlockers.
+ */
+export function dropSupersededRedBlockers(blockers: readonly string[], rows: readonly PushBlockRow[], isAncestor: IsAncestor): string[] {
+  const greens = rows.filter(isPcRow).filter((r) => r.kind.startsWith('gate') && r.verdict === 'ok' && r.sha !== '');
+  return blockers.filter((b) => {
+    const m = OPEN_RED_BLOCKER_RE.exec(b);
+    const red = m?.[1];
+    if (!red) return true;
+    const reds = rows.filter((r) => r.sha.startsWith(red));
+    return !reds.some((r) => greens.some((g) => g.sha !== r.sha && isAncestor(r.sha, g.sha)));
+  });
+}
+
 /** The status file's latest sha when its red class is exempt (flaky); empty set otherwise. Never throws. */
 export function exemptRedShas(statusDir: string): Set<string> {
   const s = readPcGateFile(statusDir) as (PcFileStatus & { redClass?: { verdict?: string } | null }) | undefined;
