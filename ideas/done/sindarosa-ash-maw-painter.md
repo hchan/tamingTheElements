@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 sim: no
 added: 2026-12-11
@@ -13,3 +13,5 @@ Parent: [signature-slot3-sindarosa](signature-slot3-sindarosa.md). Dedicated pai
 - Gate: `ASH_MAW_ENABLED` and owner `sindarosa` on a `TrapKind.spike`; flag off or other owner keeps the Spike look.
 - Poses: cast, idle (smouldering buried jaws), trigger (bite), death, reduced-motion static pose.
 - Acceptance: unit tests per phase, gating and reduced motion.
+
+Follow-up for the live slice (src/core view): the bite pose needs a view flag passed as `latched` for a Sindarosa spike that has just triggered (the trap may vanish at once, so a short hold of the bite may be needed).
