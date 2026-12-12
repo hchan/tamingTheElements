@@ -34,6 +34,9 @@ for (const reduce of ['no-preference', 'reduce'] as const) {
       await page.evaluate(mark(kind, attrs));
       const probe = page.locator('#montageProbe');
       await expect(probe).toHaveCSS('box-shadow', /rgb/);
+      // Heading stays readable: a dark halo text-shadow is set on every step (the scrim is the background-image layer).
+      await expect(probe).toHaveCSS('text-shadow', /rgb\(0, 0, 0\)/);
+      await expect(probe).toHaveCSS('background-image', /rgba\(0, 0, 0, 0\.5\)/);
       await page.evaluate(SETTLE);
       await probe.screenshot({ path: info.outputPath(`montage-${reduce}-${name}.png`) });
     }
