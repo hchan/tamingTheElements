@@ -7,7 +7,7 @@ test('the hero panel shows a Trap row on key 3', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Your race').selectOption('rokcore');
-  const panel = page.locator('.heroPanel');
+  const panel = page.locator('.heroPanel').first();
   await expect(panel.locator('.heroName')).toHaveText(/rokcore/i);
   await panel.locator('.heroDetails summary').click();
   const row = panel.locator('.heroAbilities .heroTrap');
