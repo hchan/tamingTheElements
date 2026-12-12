@@ -2,6 +2,7 @@ import {
   ALL_ABILITIES, ABILITY_NAMES, ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, DUST_DEVIL_ENABLED, EMBER_FLUTTER_ENABLED, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER,
   RESONANCE_CHIME_ENABLED, RIME_URCHIN_ENABLED, SIGNATURE_TRAP_TEXT, SLIME_OWNER, TRAP_DESCRIPTIONS, TRAP_NAMES, TUSK_OWNER, URCHIN_OWNER,
 } from '@core/index';
+import { GNARLROOT_VIEW_ENABLED, GNARL_VIEW_OWNER, HUSK_OWNER, STONE_HUSK_VIEW_ENABLED } from '../platform/signature-view-flags';
 /**
  * Kit-specific words for the action bar (ideas/brainstorm/action-bar-rethink-hero-kits.md, presentation slice): each hero's two ability
  * boxes wear the ability's own name and the Trap box wears the trap its element really plants, instead of the generic Attack, Special
@@ -88,8 +89,8 @@ export interface SignatureTrapFlags {
 export const REAL_TRAP_FLAGS: SignatureTrapFlags = {
   tusks: GRAVE_TUSKS_ENABLED, leech: BRINE_LEECH_ENABLED, maw: ASH_MAW_ENABLED, lava: LAVA_CRACK_ENABLED, slime: BLOAT_SLIME_ENABLED, urchin: RIME_URCHIN_ENABLED,
   chime: RESONANCE_CHIME_ENABLED, devil: DUST_DEVIL_ENABLED, flutter: EMBER_FLUTTER_ENABLED,
-  // shell/gnarl stay absent (off) until src/core/index.ts re-exports STONE_SHELL_ENABLED,
-  // GNARLROOT_ENABLED and the *_OWNER ids (an import from @core/data is lint-restricted).
+  // shell/gnarl follow the view mirror (platform/signature-view-flags), pinned to the core flags by a test.
+  shell: STONE_HUSK_VIEW_ENABLED, gnarl: GNARLROOT_VIEW_ENABLED,
 };
 
 /** Player-facing name of a hero signature slot-3 trap when that hero flag is on, else undefined. */
@@ -100,7 +101,7 @@ export function signatureTrapName(hero: string, flags: SignatureTrapFlags = REAL
   if (flags.lava && hero === LAVA_OWNER) return 'Lava Crack';
   if (flags.slime && hero === SLIME_OWNER) return 'Bloat Slime';
   if (flags.urchin && hero === URCHIN_OWNER) return 'Rime Urchin';
-  const CHIME_OWNER = 'echo', SHELL_OWNER = 'rokcore', DEVIL_OWNER = 'cyclonius', FLUTTER_OWNER = 'fiara', GNARL_OWNER = 'treenoc';
+  const CHIME_OWNER = 'echo', SHELL_OWNER = HUSK_OWNER, DEVIL_OWNER = 'cyclonius', FLUTTER_OWNER = 'fiara', GNARL_OWNER = GNARL_VIEW_OWNER;
   const text = (owner: string): string | undefined => SIGNATURE_TRAP_TEXT[owner]?.name;
   if (flags.chime === true && hero === CHIME_OWNER) return text(hero);
   if (flags.shell === true && hero === SHELL_OWNER) return text(hero);
