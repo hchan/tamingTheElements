@@ -282,6 +282,15 @@ const splitFm = (t: string): { fm: string[]; body: string[] } => {
   return m ? { fm: (m[1] as string).split('\n'), body: (m[2] as string).split('\n') } : { fm: [], body: t.split('\n') };
 };
 
+/** Line with markdown link targets blanked, so a repointed link compares equal. */
+const looseKey = (l: string): string => l.trim().replace(/\]\([^)]*\)/g, '](#)');
+/** Text before the first markdown link (only when long enough to identify the line); undefined for a line without one. */
+const linkPrefix = (l: string): string | undefined => {
+  const i = l.indexOf('[');
+  const p = i > 0 && /\]\([^)]*\)/.test(l) ? l.slice(0, i).trim() : '';
+  return p.length >= 20 ? p : undefined;
+};
+
 /**
  * Union of two sides of a conflicted ideas/ file: our front matter (plus keys only theirs has), `status:` forced to match the
  * destination folder, our body followed by every non-blank line of theirs that ours lacks. `path` is e.g. `ideas/done/x.md`.
@@ -301,7 +310,14 @@ export function mergeIdeaSides(path: string, ours: string, theirs: string): stri
     else fm.unshift(`status: ${want}`);
   }
   const have = new Set(o.body.map((l) => l.trim()));
-  const extra = t.body.filter((l) => l.trim() && !have.has(l.trim()));
+  const haveLoose = new Set(o.body.map((l) => looseKey(l)));
+  const havePrefix = new Set(o.body.map((l) => linkPrefix(l)).filter((p): p is string => p !== undefined));
+  const extra = t.body.filter((l) => {
+    const s = l.trim();
+    if (!s || have.has(s) || haveLoose.has(looseKey(l))) return false;
+    const p = linkPrefix(l);
+    return p === undefined || !havePrefix.has(p);
+  });
   const body = [...o.body];
   while (body.length && body[body.length - 1] === '') body.pop();
   const text = [...body, ...extra].join('\n') + '\n';
