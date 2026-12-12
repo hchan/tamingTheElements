@@ -51,7 +51,7 @@ import { EXIT_PACING, heldByWorktree, pacingVerdict, recentOwnClaim } from './po
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
 import { parallelCap, parallelCapLine } from './pool-parallel-cap';
 import { untestedSkipSlugs } from './pool-untested';
-import { hasOwnOpenIdea, orderNextLines, staleIdeasLine, staleFixLine, heldDoneLine, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, inflightLines, simMismatch, splitStaleClaims, type StaleClaimProbe, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
+import { hasOwnOpenIdea, orderNextLines, staleIdeasLine, staleFixLine, heldDoneLine, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, isClaudeOnly, inflightLines, simMismatch, splitStaleClaims, type StaleClaimProbe, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -348,10 +348,11 @@ export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (re
 }
 
 /** `--next` output: the ready.md slug, else one `candidate <slug>` line per launchable brainstorm idea, else `none`. */
-export function nextOutput(ready: string | undefined, candidates: readonly (string | { slug: string; cls: IdeaClass; kind?: BlockerKind; sim?: SimFlag })[]): string {
+export function nextOutput(ready: string | undefined, candidates: readonly (string | { slug: string; cls: IdeaClass; kind?: BlockerKind; sim?: SimFlag; notBuilder?: string })[]): string {
   if (ready) return ready;
-  const line = (c: string | { slug: string; cls: IdeaClass; kind?: BlockerKind; sim?: SimFlag }): string => (typeof c === 'string' ? `candidate ${c}` : `candidate ${c.slug} [${c.cls}]${c.kind ? ` kind=${c.kind}` : ''}${c.sim ? ` sim=${c.sim}` : ''}`);
-  return candidates.length ? candidates.map(line).join('\n') : 'none';
+  const line = (c: string | { slug: string; cls: IdeaClass; kind?: BlockerKind; sim?: SimFlag; notBuilder?: string }): string => (typeof c === 'string' ? `candidate ${c}` : `${c.notBuilder ? 'not-builder' : 'candidate'} ${c.slug}${c.notBuilder ? ` (${c.notBuilder})` : ''} [${c.cls}]${c.kind ? ` kind=${c.kind}` : ''}${c.sim ? ` sim=${c.sim}` : ''}`);
+  const nb = (c: string | { notBuilder?: string }): boolean => typeof c !== 'string' && c.notBuilder !== undefined;
+  return candidates.length ? [...candidates.filter((c) => !nb(c)), ...candidates.filter(nb)].map(line).join('\n') : 'none';
 }
 
 /** Brief text that needs the PC (e2e specs, Playwright or real-game screenshots). */
@@ -565,7 +566,8 @@ function main(seams: PoolCheckSeams = {}): number {
       || queuedDone(slug) !== undefined
       || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
       (slug) => blockedByReason(readTop(`ideas/brainstorm/${slug}.md`) ?? '', mainIdeas.doneOnMain, mainIdeas.isIdeaOnMain) !== undefined || frozenPath(readTop(`ideas/brainstorm/${slug}.md`) ?? '') !== undefined, process.argv.includes('--all'),
-      (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
+      (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''),
+      (slug) => isClaudeOnly(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
     let pcState: string | undefined;
     try { pcState = readCache(cacheFile(top), Date.now(), 600)?.state; } catch { /* no probe: hide nothing */ }
     const gatesUp = runningGates(join(common, 'tte-gate'));
@@ -574,7 +576,7 @@ function main(seams: PoolCheckSeams = {}): number {
     part.shown = gateWait.filter((w) => !w.why).map((w) => w.c);
     const pcPart = hidePcBound(part.shown, pcState, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '');
     const out = { candidates: nextOutput(undefined, pcPart.shown), blocked: [] as string[], summary: [] as string[], rest: [] as string[] };
-    out.summary.push(parallelCapLine(parallelCap(pcPart.shown.map((c) => ({ slug: c.slug, text: readTop(`ideas/brainstorm/${c.slug}.md`) ?? '' })), SHARED_FILES)));
+    out.summary.push(parallelCapLine(parallelCap(pcPart.shown.filter((c) => !c.notBuilder).map((c) => ({ slug: c.slug, text: readTop(`ideas/brainstorm/${c.slug}.md`) ?? '' })), SHARED_FILES)));
     out.summary.push(hiddenLine(part.hidden) + (pcPart.hidden ? `${part.hidden && Object.values(part.hidden).some((n) => n > 0) ? '; ' : ' '}${String(pcPart.hidden)} pc-bound (PC ${pcState ?? '?'})` : ''));
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) out.rest.push(`${c.slug}: ${st}`); }
     const staleSlugs: string[] = [];
@@ -603,7 +605,7 @@ function main(seams: PoolCheckSeams = {}): number {
       return b && claimDone(i.slug) === q ? [{ slug: i.slug, branch: b }] : [];
     });
     for (const l of orderNextLines({ ...out, stale: staleIdeasLine(staleSlugs), held: heldDoneLine(held) })) console.log(l);
-    return part.shown.length ? 0 : 1;
+    return part.shown.some((c) => !c.notBuilder) ? 0 : 1;
   }
   if (process.argv[2] === '--ideas') {
     const names = (d: string): string[] => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : []);
