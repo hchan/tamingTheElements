@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-11
 priority: high
 sim: no
@@ -51,6 +51,8 @@ Skips are by design, not failures: `pc-gate.log` lines `skip (nightly window 22:
 - `nightly-push-status.json` (12-11T09:00Z) then tested `c83d951`, the newest sha with a passing nightly e2e, 393 first-parent commits behind main; `gate:commit --full` lint failed in 2 s on `arcade-audio-cues.test.ts:41` and `arcade-audio-testkit.ts:82`. Its `pcGate` block says `pcSha 401ebbf`, `shaMatch none`, label `no-pc-verdict`: the PC verdict was for another sha. The PC gate had passed `c83d951` because its lint covers changed files only (unverified detail; the rule is in `CLAUDE.md`), while the nightly runs the full lint.
 - So "no green since `c83d951`" was really "no nightly e2e green since `c83d951`", caused by one PC-unreachable submit at 23:00 with no re-submit, plus the quiet window that stops PC gate submits until 07:00.
 
-Items 1 and 2 (stale-target retry on the tip) already cover the push; the remaining gap is the missing e2e re-submit, filed as `process-nightly-e2e-resubmit-on-94`.
+Items 1 and 2 (stale-target retry on the tip) already cover the push; the remaining gap, the missing e2e re-submit after exit 94, is covered by 2aa5ce3ea ("Record submit failure exit and retry a failed nightly submit once", `tools/ci/nightly-resubmit.ts` `isSubmitFailed`); no separate idea is filed.
 
 **Progress (push-slots-forecast, 2026-12-11 midday):** forecast in `.scratch/push-slots-forecast.md`. Slot 23 will NOT push tonight: with the PC gate red the 23:00 target is the last PC green with no Mac precheck, so no `nightly-precheck.json` row is written tonight (the file is from 12-07), `attempt23` waits up to 100 min then fails at push-slot.ts:90, and even with a row line 93 needs pc-gate-status.sha equal to the precheck sha, which the 22:30-07:00 window skip makes unreachable. Slots 02 and 05 can push (02:00 `pushCleanNight` of 00fd2d0 if tonight's e2e and the Mac full gate:commit pass; 05:00 pushes main's tip or the PC-green second chance); the code never consults freeze, contrary to the cadence doc. Only one 23:00 submit failed (12-10 local, exit 94, PC unreachable about 10 min); it can recur, and since 2aa5ce3ea the 00:15/01:15 submit-retry resubmits. Smallest fix: `attempt23` falls back to the newest PC green (descendant of origin/main, ancestor of main, at most 48 h old) via a new pure `tools/ci/push-slot-pick.ts` with `tests/repo/push-slot-pick.test.ts`, and skips the precheck wait when a candidate exists.
+
+Result (2026-12-11): done; items 1-3 built (ebde75fef, 908086daf), e2e re-submit covered by 2aa5ce3ea.
