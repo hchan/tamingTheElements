@@ -112,6 +112,11 @@ describe('pc-gate collect evidence', () => {
     await tick(pd(q(1)));
     expect(readEvidence(join(dir, 'gate', 'evidence.jsonl')).map((r) => r.verdict)).toEqual(['red']);
   });
+  it('writes infra-lost for an infra-lost rc (124)', async () => {
+    await tick(pd(q(124)));
+    await tick(pd(q(124)));
+    expect(readEvidence(join(dir, 'gate', 'evidence.jsonl')).map((r) => r.verdict)).toEqual(['infra-lost']);
+  });
   it('writes a not-run row for a stale pending job that is cancelled', async () => {
     const pending: GateQueue = { ...q(0), poll: () => Promise.resolve(undefined), queued: () => Promise.resolve(true) };
     let at = new Date(2026, 10, 27, 12, 0);

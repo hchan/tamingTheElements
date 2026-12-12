@@ -8,6 +8,7 @@ import { classifyRed, type RedClass } from './pc-gate-fallbacks';
 import { analyzeFailure, failureLines, parseSummary, type FailureInfo, isUnreachableError, finish, submitted, type PcGateStatus } from './pc-gate-logic';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
+import { exitToResult } from './exit-result';
 import { addNotice } from './red-notices';
 import { fromGate, type PcRun } from './pc-run';
 import { appendRunSafe } from './run-ledger-safe';
@@ -120,7 +121,7 @@ export async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   }
   if (rc !== undefined && s.sha) {
     const sha = s.sha;
-    recordEvidence(d.dir, { sha, check: 'gate-commit', verdict: rc === 0 ? 'ok' : rc === 1 ? 'red' : 'not-run', coverage: 'full', ranOn: 'pc', at: d.now().toISOString(), logRef: `pc-gate/${s.jobId ?? rawId}` }, () => d.treeOf?.(sha) ?? '');
+    recordEvidence(d.dir, { sha, check: 'gate-commit', verdict: rc === 0 ? 'ok' : rc === 1 ? 'red' : exitToResult(rc).verdict === 'infra-lost' ? 'infra-lost' : 'not-run', coverage: 'full', ranOn: 'pc', at: d.now().toISOString(), logRef: `pc-gate/${s.jobId ?? rawId}` }, () => d.treeOf?.(sha) ?? '');
   }
   d.out(`pc-gate: ${rawId} finished rc ${String(rc)} -> ${next.state ?? '?'}\n`);
   const out: StoredStatus = { ...next, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), redClass, updatedAt: d.now().toISOString() };
