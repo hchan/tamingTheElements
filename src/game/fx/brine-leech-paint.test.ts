@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { LEECH_JOINTS, LEECH_STATIC_T, leechPose, paintBrineLeech, type LeechState } from './brine-leech-paint';
+import { BRINE_LEECH_ENABLED, TRAP_BOX_PX, TrapKind } from '@core/index';
+import { LEECH_JOINTS, LEECH_STATIC_T, leechPose, leechStateOf, paintBrineLeech, paintBrineLeechTrap, type LeechState } from './brine-leech-paint';
+import { paintTrap } from './trap-paint';
 import type { TrapPhase } from './trap-fx';
 import { recordGfx } from './record-gfx-testkit';
 
@@ -54,5 +56,35 @@ describe('paintBrineLeech', () => {
     };
     expect(run()).toBe(run());
     expect(run()).toBeGreaterThan(1000);
+  });
+});
+
+describe('Puddle path switch (BRINE_LEECH_ENABLED)', () => {
+  const armed = ph(0.4);
+  const draw = (kind: number, leech?: boolean, phase: TrapPhase = armed): string => {
+    const u = recordGfx();
+    const g = recordGfx();
+    if (leech === undefined) paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, 0x3aa0ff);
+    else paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, 0x3aa0ff, leech);
+    return JSON.stringify([u.calls, g.calls]);
+  };
+  it('is off in the shipped data, so the default Puddle look is unchanged', () => {
+    expect(BRINE_LEECH_ENABLED).toBe(false);
+    expect(draw(TrapKind.puddle)).toBe(draw(TrapKind.puddle, false));
+  });
+  it('flag on draws the leech for the Puddle kind, flag off the Puddle', () => {
+    expect(draw(TrapKind.puddle, true)).not.toBe(draw(TrapKind.puddle, false));
+    const u = recordGfx();
+    const g = recordGfx();
+    paintBrineLeechTrap(u.gfx, g.gfx, 100 + TRAP_BOX_PX / 2, 200 + TRAP_BOX_PX / 2, armed, 1, 0x3aa0ff);
+    expect(draw(TrapKind.puddle, true)).toBe(JSON.stringify([u.calls, g.calls]));
+  });
+  it('other kinds ignore the flag', () => {
+    for (const k of [TrapKind.fireBomb, TrapKind.spike, TrapKind.gust, TrapKind.moth]) expect(draw(k, true)).toBe(draw(k, false));
+  });
+  it('maps arm and urgency to cast, idle and death', () => {
+    expect(leechStateOf(ph(0.4, 0.5)).state).toBe('cast');
+    expect(leechStateOf(ph(0.4)).state).toBe('idle');
+    expect(leechStateOf({ arm: 1, t: 0.4, urgency: 0.75 })).toEqual({ state: 'death', fade: 0.25 });
   });
 });

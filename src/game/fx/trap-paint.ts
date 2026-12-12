@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { TRAP_BOX_PX, TrapKind } from '@core/index';
+import { BRINE_LEECH_ENABLED, TRAP_BOX_PX, TrapKind } from '@core/index';
+import { paintBrineLeechTrap } from './brine-leech-paint';
 import { hash01, mute } from './grim-fx';
 import { TAU } from './tau';
 import type { TrapPhase } from './trap-fx';
@@ -227,8 +228,9 @@ export type TrapPainter = (under: Gfx, glow: Gfx, cx: number, cy: number, phase:
 export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust, paintEmberMoth];
 
 /** Draws one trap of `kind` with its top-left at (x, y); false when the kind has no painter. */
-export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number): boolean {
-  const fn = TRAP_PAINTERS[kind];
+export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED): boolean {
+  // Dark flag (BRINE_LEECH_ENABLED): the Puddle trap kind is the Brine Leech, so it gets the leech painter.
+  const fn = leech && kind === TrapKind.puddle ? paintBrineLeechTrap : TRAP_PAINTERS[kind];
   if (!fn || kind === TrapKind.none) return false;
   fn(under, glow, x + HALF, y + HALF, phase, alpha, base);
   return true;

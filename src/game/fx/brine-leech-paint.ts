@@ -6,8 +6,8 @@ import type { TrapPhase } from './trap-fx';
  * Brine Leech view (Curomo slot 3, water minion; design row in docs/design/signature-traps.md): a pale eel-leech that slides along
  * the floor toward the foe and latches onto the legs. View only. Four poses: `cast` (it wells up out of the brine, growing with
  * `phase.arm`), `idle` (a slither along a travelling sine spine), `latch` (it bunches tight round the legs and its drip pulses) and
- * `death` (it flattens and fades; `fade` 1 to 0). Reduced motion freezes the clock, so every state is one static pose. The sim has
- * no leech trap kind yet, so nothing calls `paintBrineLeech` until the sim row lands (it matches the `TrapPainter` signature).
+ * `death` (it flattens and fades; `fade` 1 to 0). Reduced motion freezes the clock, so every state is one static pose. `paintTrap` uses it for the Puddle kind when
+ * BRINE_LEECH_ENABLED is on.
  */
 type Gfx = Phaser.GameObjects.Graphics;
 
@@ -87,4 +87,21 @@ export function paintBrineLeech(
   under.lineStyle(1, pale, 0.7 * k).strokeEllipse(hx, hy, 5.6, 4.2);
   if (pose.drip > 0) glow.fillStyle(tone(base, 0.8, 1.1), 0.5 * pose.drip * k).fillCircle(hx, hy + 5 + pose.drip * 3, 1.4);
   glow.fillStyle(tone(base, 0.6, 1), 0.1 * k).fillEllipse(cx, cy, LEN * 0.9, 9);
+}
+
+/**
+ * The leech as a `TrapPainter` (what the Puddle painter path calls when the leech flag is on): arming is the cast pose, the last
+ * ticks of life (`phase.urgency` 0 to 1) are the death pose fading out, otherwise it slithers. The trap view carries no latch
+ * state, so the latch pose is reached only by calling `paintBrineLeech` with `'latch'`.
+ */
+export function leechStateOf(phase: TrapPhase): { state: LeechState; fade: number } {
+  if (phase.arm < 1) return { state: 'cast', fade: 1 };
+  if (phase.urgency > 0) return { state: 'death', fade: 1 - phase.urgency };
+  return { state: 'idle', fade: 1 };
+}
+
+export function paintBrineLeechTrap(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, base: number): void {
+  const { state, fade } = leechStateOf(p);
+  // Reduced motion arrives as the frozen clock (t = LEECH_STATIC_T) with no urgency; the pose helper then matches the static pose.
+  paintBrineLeech(under, glow, cx, cy, p, a, base, state, p.t === LEECH_STATIC_T, fade);
 }
