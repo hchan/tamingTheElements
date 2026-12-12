@@ -24,3 +24,5 @@ Remaining: dark slice done ([signature-slot3-curomo-dark](../done/signature-slot
 
 ## 2v2 64-seed result (measurement, 2026-12-10)
 The 8-seed +5.4pp did not hold: on 64 seeds Curomo is 52.1 -> 50.8 (-1.3pp) with both leech flags on, max hero move 1.8pp (kindrel), stalemates and timeouts 0. Verdict GO, no retune. See [curomo-leech-2v2-64seed](../done/curomo-leech-2v2-64seed.md).
+
+- Progress (2026-12-11): view painter done in `src/game/fx/brine-leech-paint.ts` (poses cast/idle/latch/death, static under reduced motion, pure `leechPose` + unit test). Not wired: the sim has no leech trap kind yet (only the generic `minion` kind 6, no painter), so it waits for the sim row; the Web Audio cue and an e2e screenshot are also left for then (no hook without a src/core change).
