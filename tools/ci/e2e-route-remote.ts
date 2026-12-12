@@ -39,6 +39,8 @@ export interface Deps {
   fetchRetry?: { retries?: number; delayMs?: number; sleep?: (ms: number) => Promise<void> };
   /** Git tree of a commit (default: `git rev-parse <sha>^{tree}` from the job dir); undefined when unknown. Tests inject one. */
   treeOf?: (sha: string, cwd: string) => string | undefined;
+  /** Parent commit of a sha (default: `git rev-parse <sha>^`); names the snapshot base on the exit-99 line. Tests inject one. */
+  parentOf?: (sha: string, cwd: string) => string | undefined;
   /** Job dir cap in MB for the queue path (default 1024, the server's RAW_CAP). */
   rawCapMb?: number;
 }

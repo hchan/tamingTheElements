@@ -117,12 +117,14 @@ const git1 = (cwd: string, ...a: string[]): string | undefined => {
   return g.status === 0 ? g.stdout.trim() : undefined;
 };
 const headOf = (cwd: string): string | undefined => git1(cwd, 'rev-parse', 'HEAD');
+/** The parent (base) of the tested snapshot commit; undefined when unknown (not in this clone, or a root commit). */
+const baseOf = (d: Deps, cwd: string, ran: string | undefined): string | undefined => (ran ? (d.parentOf ?? ((s: string) => git1(cwd, 'rev-parse', `${s}^`)))(ran, cwd) : undefined);
 
 /** Prints the WARN when the tested sha is not the worktree HEAD (a snapshot of the same tree is fine). */
 function warnHead(d: Deps, cwd: string, ran: string | undefined): boolean {
   const head = headOf(cwd);
   const treeRan = ran ? (d.treeOf ?? ((s: string) => git1(cwd, 'rev-parse', `${s}^{tree}`)))(ran, cwd) : undefined;
-  const w = headWarn(ran, head, treeRan !== undefined && treeRan === git1(cwd, 'rev-parse', 'HEAD^{tree}'));
+  const w = headWarn(ran, head, treeRan !== undefined && treeRan === git1(cwd, 'rev-parse', 'HEAD^{tree}'), baseOf(d, cwd, ran));
   if (w) d.err.write(`${w}\n`);
   return w !== undefined;
 }
@@ -203,7 +205,7 @@ async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: A
     if (info.badSha) info.badRanSha = note.ran;
     code = shaGate(code, info.badSha);
   }
-  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info?.badRanSha ? headMismatchTag(note.ran, headOf(cwd)) : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
+  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info?.badRanSha ? headMismatchTag(note.ran, headOf(cwd), baseOf(d, cwd, note.ran)) : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
   return code;
 }
 
@@ -322,7 +324,7 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     if (note.id) lastId = note.id;
     info.badSha = warnHead(d, cwd, note.ran) || !!note.shaMismatch || unknownSha(note, x);
     info.badRanSha = info.badSha ? note.ran : undefined;
-    ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info.badRanSha ? headMismatchTag(note.ran, headOf(cwd)) : ''}`;
+    ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info.badRanSha ? headMismatchTag(note.ran, headOf(cwd), baseOf(d, cwd, note.ran)) : ''}`;
     io.noteExit(x);
     code = x;
     h.last = { where: 'pc', exit: x, ...(note.stage ? { stage: note.stage } : {}) };
