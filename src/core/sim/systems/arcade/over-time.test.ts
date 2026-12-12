@@ -146,17 +146,17 @@ describe('over-time core (flag withOverTime)', () => {
     const s = w.state;
     s.hp[VICTIM] = (s.maxHp[VICTIM] ?? 0) - 1;
     apply(w, OtKind.mending);
-    const ps = pulses(run(w, 60));
+    const ps = pulses(run(w, 80));
     expect(ps).toHaveLength(1);
     expect(ps[0]?.['amount']).toBe(1);
     expect(ps[0]?.['heal']).toBe(1);
 
     const v = duel(true);
     v.state.hp[VICTIM] = 10;
-    apply(v, OtKind.mending);
+    applyOt(v, sink(v), VICTIM, VICTIM, OtKind.mending); // a self mend (a mend from another source is the partner share, 500 per mille)
     apply(v, OtKind.venom);
     expect(healFactorPm(v.state, VICTIM)).toBe(500);
-    const vp = pulses(run(v, 60)).filter((e) => e['heal'] === 1);
+    const vp = pulses(run(v, 80)).filter((e) => e['heal'] === 1);
     expect(vp[0]?.['amount']).toBe(1);
   });
 

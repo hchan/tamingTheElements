@@ -36,7 +36,7 @@ function run(w: SimWorld, n: number): SimEvent[] {
   return out;
 }
 
-describe('mending rider (HoT, dark)', () => {
+describe('mending rider (HoT, live)', () => {
   it('steal-health is a mending row of OT_RIDERS', () => {
     expect(OT_RIDERS).toContainEqual({ slug: 'steal-health', kind: OtKind.mending });
     expect(spec.heal).toBe(true);
@@ -65,12 +65,12 @@ describe('mending rider (HoT, dark)', () => {
     expect(hasStatus(v.state, ATT, StatusId.mending)).toBe(false);
   });
 
-  it('flag off: HOT_ENABLED is false and a landed steal-health through the real hit path leaves no mending', () => {
-    expect(HOT_ENABLED).toBe(false);
+  it('HOT_ENABLED is true and a landed steal-health through the real hit path leaves mending on the attacker only', () => {
+    expect(HOT_ENABLED).toBe(true);
     const w = duel(true);
     w.state.hp[ATT] = (w.state.maxHp[ATT] ?? 0) - 3;
     applyArcadeHit(w, new EventSink(now(w.state)), ATT, ATT, VICTIM, 10, def('steal-health'), 0);
-    expect(hasStatus(w.state, ATT, StatusId.mending)).toBe(false);
+    expect(hasStatus(w.state, ATT, StatusId.mending)).toBe(true);
     expect(hasStatus(w.state, VICTIM, StatusId.mending)).toBe(false);
   });
 });

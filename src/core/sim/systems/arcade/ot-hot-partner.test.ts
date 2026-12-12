@@ -35,9 +35,9 @@ const rider = (w: SimWorld, a: number, foe: number, on: boolean): void => {
   otRiders(w, new EventSink(now(w.state)), a, foe, steal, table, on);
 };
 
-describe('mending rider heals the tag partner (dark)', () => {
-  it('HOT_PARTNER_ENABLED defaults to false', () => {
-    expect(HOT_PARTNER_ENABLED).toBe(false);
+describe('mending rider heals the tag partner (live)', () => {
+  it('HOT_PARTNER_ENABLED is true (live in Arcade since SIM_VERSION 160)', () => {
+    expect(HOT_PARTNER_ENABLED).toBe(true);
   });
 
   it('flag on: a partner hurt more than the attacker gets the mending and heals', () => {
