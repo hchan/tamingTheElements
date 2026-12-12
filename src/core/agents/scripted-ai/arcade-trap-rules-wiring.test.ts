@@ -34,7 +34,7 @@ const RULES: Rule[] = [
   { name: 'maw', owner: 'sindarosa', spy: on(maw, 'mawPlantWanted'), live: true, gap: 110 }, // live since SIM_VERSION 162,
   { name: 'slime', owner: 'ishimi', spy: on(slime, 'slimePlantWanted') },
   { name: 'leech', owner: 'curomo', spy: on(leech, 'leechPlantWanted') },
-  { name: 'urchin', owner: 'morblass', spy: on(urchin, 'urchinPlantWanted') },
+  { name: 'urchin', owner: 'morblass', spy: on(urchin, 'urchinPlantWanted'), live: true, gap: 110 }, // live since SIM_VERSION 163
   { name: 'flutter', owner: 'fiara', spy: on(flutter, 'flutterPlantWanted'), live: true }, // live since SIM_VERSION 156
   { name: 'tusks', owner: 'pax', spy: on(tusks, 'tusksPlantWanted'), live: true }, // live since SIM_VERSION 161,
   { name: 'devil', owner: 'cyclonius', spy: on(devil, 'devilPlantWanted') },

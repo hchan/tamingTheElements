@@ -2,8 +2,8 @@ import { TrapKind } from '../../data/arcade';
 import { RIME_URCHIN_ENABLED, TRAP_BOX_PX, TRAP_PLACE_PX, TRAP_TRIGGER_PX, URCHIN_OWNER } from '../../data/arcade-traps';
 import type { TrapView } from '../observation';
 
-/** Dark (AI usage rule for the Rime Urchin, signature-slot3-morblass): Morblass's AI plants the urchin where an approaching foe will step. */
-export const ARCADE_AI_URCHIN_ON = false;
+/** Live since SIM_VERSION 163 (AI usage rule for the Rime Urchin, signature-slot3-morblass): Morblass's AI plants the urchin where an approaching foe will step. */
+export const ARCADE_AI_URCHIN_ON = true;
 
 /** Nearest foe centre distance (px, Chebyshev) that still plants: the urchin lands TRAP_PLACE_PX ahead, so a closer foe is already past it. Estimate. */
 export const ARCADE_AI_URCHIN_MIN_PX = TRAP_PLACE_PX;

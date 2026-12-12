@@ -34,4 +34,4 @@ Notes:
 - Style: melee mean 0.507 OFF vs 0.510 ON; report-only.
 - Raw reports: worktree `.scratch/on.json` and `off.json` (not committed).
 
-Verdict: GO against the 5pp gate for the 2v2 urchin measurement. Remaining for the flip is unchanged: flags on with SIM_VERSION bump, golden and baseline re-record (record the 2v2 baseline at 64 seeds with that reason). Parent: ../brainstorm/signature-slot3-morblass.md.
+Verdict: GO against the 5pp gate for the 2v2 urchin measurement. Remaining for the flip is unchanged: flags on with SIM_VERSION bump, golden and baseline re-record (record the 2v2 baseline at 64 seeds with that reason). Parent: ../done/signature-slot3-morblass.md.

@@ -10,10 +10,10 @@ const want = (opp = box(400 + 110), o: { guard?: boolean; traps?: (typeof spike)
   urchinPlantWanted(o.hero ?? URCHIN_OWNER, self, opp, o.guard ?? false, o.traps ?? [], true, true);
 
 describe('urchinPlantWanted', () => {
-  it('is dark by default', () => {
-    expect(ARCADE_AI_URCHIN_ON).toBe(false);
-    expect(urchinPlantWanted(URCHIN_OWNER, self, box(510), false, [], true)).toBe(false);
-    expect(urchinPlantWanted(URCHIN_OWNER, self, box(510), false, [])).toBe(false);
+  it('is live by default', () => {
+    expect(ARCADE_AI_URCHIN_ON).toBe(true);
+    expect(urchinPlantWanted(URCHIN_OWNER, self, box(510), false, [])).toBe(true);
+    expect(urchinPlantWanted(URCHIN_OWNER, self, box(510), false, [], false, false)).toBe(false);
   });
   it('is false with either flag off', () => {
     expect(urchinPlantWanted(URCHIN_OWNER, self, box(510), false, [], false, true)).toBe(false);

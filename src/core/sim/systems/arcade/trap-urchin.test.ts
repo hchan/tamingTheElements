@@ -62,9 +62,9 @@ function touch(urchin?: boolean, guard = false): SimWorld {
   return w;
 }
 
-describe('Rime Urchin (Morblass slot 3, dark flag)', () => {
-  it('ships dark', () => {
-    expect(RIME_URCHIN_ENABLED).toBe(false);
+describe('Rime Urchin (Morblass slot 3, live)', () => {
+  it('ships live', () => {
+    expect(RIME_URCHIN_ENABLED).toBe(true);
   });
 
   it('flag on: arms as a Spike with life 160 and cooldown 550', () => {
@@ -103,8 +103,8 @@ describe('Rime Urchin (Morblass slot 3, dark flag)', () => {
     }
   });
 
-  it('flag off: state hash equals the no-flag run and the Puddle numbers are plain', () => {
-    expect(hash(touch(false).state)).toBe(hash(touch().state));
+  it('the default call is the live flag (same state hash as flag on); flag off the Puddle numbers are plain', () => {
+    expect(hash(touch(true).state)).toBe(hash(touch().state));
     const w = duel('morblass');
     const g = now(w.state);
     plant(w, false);

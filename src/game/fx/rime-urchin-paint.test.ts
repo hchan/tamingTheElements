@@ -60,10 +60,9 @@ describe('Spike path switch (RIME_URCHIN_ENABLED)', () => {
     else paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, ICE, undefined, owner, burst, undefined, false, urchin);
     return JSON.stringify([u.calls, g.calls]);
   };
-  it('is off in the shipped data, so the default Spike look is unchanged', () => {
-    expect(RIME_URCHIN_ENABLED).toBe(false);
-    expect(draw(TrapKind.spike)).toBe(draw(TrapKind.spike, false));
-    expect(draw(TrapKind.spike, undefined, armed, URCHIN_OWNER)).toBe(draw(TrapKind.spike, false));
+  it('is live in the shipped data, and an ownerless default Spike look is unchanged', () => {
+    expect(RIME_URCHIN_ENABLED).toBe(true);
+    expect(draw(TrapKind.spike)).toBe(draw(TrapKind.spike, false)); // no owner given: a plain Spike
   });
   it('flag on: a Morblass Spike is the urchin, drawn at the box centre', () => {
     expect(draw(TrapKind.spike, true)).not.toBe(draw(TrapKind.spike, false));

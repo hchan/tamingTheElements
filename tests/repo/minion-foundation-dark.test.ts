@@ -18,7 +18,7 @@ describe('minion foundation stays dark (archon-adept-minion-foundation)', () => 
   it('ships off with the version unchanged and no hero rows', () => {
     expect(MINIONS_ENABLED).toBe(false);
     expect(Object.keys(NO_MINIONS)).toHaveLength(0);
-    expect(SIM_VERSION).toBe(162); // 162: Ash Maw go-live (sindarosa-maw-golive), not the minion foundation
+    expect(SIM_VERSION).toBe(163); // 163: Rime Urchin go-live (signature-slot3-morblass), not the minion foundation
   });
 
   it('flag off: the arcade-traps golden still verifies', () => {

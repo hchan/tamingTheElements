@@ -232,11 +232,11 @@ export const ELEMENTAL_SPEED_PM = 1300;
 export const ELEMENTAL_NAMES: readonly string[] = ['', 'Ember', 'Cleanse', 'Stoneskin', 'Gale', ''];
 
 /**
- * Rime Urchin (Morblass slot 3, ideas/brainstorm/signature-slot3-morblass.md; DARK: nothing uses it while this is false). Flag on: Morblass plants a
+ * Rime Urchin (Morblass slot 3, ideas/done/signature-slot3-morblass.md; live since SIM_VERSION 163). Flag on: Morblass plants a
  * Spike variant (TrapKind.spike, unchanged) that deals URCHIN_DAMAGE (no TRAP_HIT_FLOOR) and plain hit-stun URCHIN_STUN_TICKS (hit def TRAP_URCHIN_DEF,
  * guardable); life URCHIN_LIFE_TICKS after arming, cooldown URCHIN_COOLDOWN_TICKS. Fire douses it instantly like the Puddle. Estimates.
  */
-export const RIME_URCHIN_ENABLED = false;
+export const RIME_URCHIN_ENABLED = true;
 export const URCHIN_OWNER = 'morblass';
 export const URCHIN_DAMAGE = 12;
 export const URCHIN_STUN_TICKS = 36;
@@ -244,7 +244,7 @@ export const URCHIN_LIFE_TICKS = 160;
 export const URCHIN_COOLDOWN_TICKS = 550;
 
 /**
- * Resonance Chime (Echo slot 3, ideas/brainstorm/signature-slot3-echo.md; DARK: nothing uses it while this is false). Flag on: Echo's Gust
+ * Resonance Chime (Echo slot 3, ideas/brainstorm/signature-slot3-echo.md; live since SIM_VERSION 163). Flag on: Echo's Gust
  * (TrapKind.gust, unchanged kind) rings twice: the first ring (touch or timeout with a foe in the trigger box) deals CHIME_DAMAGE (hit def
  * TRAP_CHIME_DEF, guardable, no knockback); the slot then stays as stage 2 (armAt -1, endAt = ring 1 + CHIME_RING_GAP_TICKS) and rings again on
  * `endAt` over a square CHIME_RING2_PM per mille as wide, dealing CHIME_DAMAGE more unless the foe left, guards or is invulnerable. Life
@@ -259,7 +259,7 @@ export const CHIME_LIFE_TICKS = 150;
 export const CHIME_COOLDOWN_TICKS = 500;
 
 /**
- * Stone Shell (Rokcore slot 3, ideas/brainstorm/signature-slot3-rokcore.md; DARK: nothing uses it while this is false). Flag on: Rokcore's
+ * Stone Shell (Rokcore slot 3, ideas/brainstorm/signature-slot3-rokcore.md; live since SIM_VERSION 163). Flag on: Rokcore's
  * Spike (TrapKind.spike, unchanged kind) becomes a shell that deals no damage, follows its owner SHELL_FRONT_PX ahead along the owner's facing
  * once armed, and ends every foe shot that overlaps it (`projectileBlocked`). It breaks (TrapReason.broken) once blocked shots have dealt
  * SHELL_HP damage, else expires SHELL_LIFE_TICKS after arming; cooldown SHELL_COOLDOWN_TICKS, one live shell per team. The remaining hp is
