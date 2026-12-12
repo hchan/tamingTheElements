@@ -216,13 +216,24 @@ def read_meta(jid):
         return None
 
 
+def atomic_json(path, obj):
+    """Write JSON via a per-writer unique tmp name, then os.replace. A fixed tmp name let two concurrent writers race: the
+    second os.replace found the tmp already moved and raised, killing the runner (jobs lost with rc 93, 2026-12-11)."""
+    tmp = f"{path}.{os.getpid()}.{secrets.token_hex(4)}.tmp"
+    try:
+        with open(tmp, "w") as f:
+            json.dump(obj, f)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
 def write_meta(meta):
     d = jdir(meta["id"])
     os.makedirs(d, exist_ok=True)
-    tmp = os.path.join(d, "meta.json.tmp")
-    with open(tmp, "w") as f:
-        json.dump(meta, f)
-    os.replace(tmp, os.path.join(d, "meta.json"))
+    atomic_json(os.path.join(d, "meta.json"), meta)
 
 
 def all_meta():
@@ -357,10 +368,7 @@ def pause_state():
 
 
 def save_pause(p):
-    tmp = os.path.join(home(), "pause.json.tmp")
-    with open(tmp, "w") as f:
-        json.dump(p, f)
-    os.replace(tmp, os.path.join(home(), "pause.json"))
+    atomic_json(os.path.join(home(), "pause.json"), p)
 
 
 def mark_gpu_retry(reason, delay_s):
