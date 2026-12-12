@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: high
 added: 2026-12-12
 ---
@@ -17,3 +17,7 @@ Add `dropSupersededRedBlockers` (nightly-pc-gate.ts, pure given an ancestor prob
 ## Test
 
 tests/repo/nightly-status-superseded-gate-red.test.ts: red at A with green at descendant B gives no blocker; green only at a non-descendant, or a Mac green, keeps it; morningReport prints the line without the hook and not with it. It fails before the fix (the export does not exist).
+
+## Done
+
+2026-12-12: implemented in f9718b7a9 (merged by 87447eabb): `dropSupersededRedBlockers` in tools/ci/nightly-pc-gate.ts, `pruneBlockers` hook in `morningReport` (tools/ci/nightly-fix-logic-report.ts), wired in `nightly:status` (tools/ci/nightly-e2e.ts `pruneStaleRedBlockers`); tests/repo/nightly-status-superseded-gate-red.test.ts passes (4 tests). Evidence: `pnpm nightly:status` now prints no "open PC gate red" line for d5b25a8 or e1a7a37 (grep for both shas and "open PC gate red" finds nothing; only "blocked: gate:commit failed on the tested commit" remains).
