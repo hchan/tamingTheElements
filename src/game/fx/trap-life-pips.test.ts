@@ -24,6 +24,11 @@ describe('pipFractions', () => {
     expect(pipFractions(slot(TrapKind.fireBomb, 0, 0, TRAP_BLINK_TICKS), 0)[0]?.urgent).toBe(true);
     expect(pipFractions(slot(TrapKind.fireBomb, 0, 0, TRAP_BLINK_TICKS + 1), 0)[0]?.urgent).toBe(false);
   });
+  it('skips a kind with no life entry (minion, kind 6): no pip', () => {
+    expect(TRAP_LIFE_TICKS[TrapKind.minion]).toBeUndefined();
+    expect(pipFractions(slot(TrapKind.minion, 0, 0, 100), 0)).toEqual([]);
+    expect(pipFractions([...slot(TrapKind.minion, 0, 0, 100), ...slot(TrapKind.gust, 0, 0, 50)], 0)).toHaveLength(1);
+  });
   it('keeps only the asked team', () => {
     const traps = [...slot(TrapKind.gust, 1, 0, 50), ...slot(TrapKind.gust, 0, 0, 50)];
     expect(pipFractions(traps, 0)).toHaveLength(1);
