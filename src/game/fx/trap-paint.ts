@@ -301,9 +301,9 @@ export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: num
     paintGnarlrootTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched);
     return true;
   }
-  // Dark flag (BLOAT_SLIME_ENABLED): only a Puddle planted by SLIME_OWNER (Ishimi) is the Bloat Slime.
+  // Dark flag (BLOAT_SLIME_ENABLED): only a Puddle planted by SLIME_OWNER (Ishimi) is the Bloat Slime; `latched` then means it burst (sticky floor, see trap-view).
   if (slime && kind === TrapKind.puddle && owner === SLIME_OWNER) {
-    paintBloatSlimeTrap(under, glow, x + HALF, y + HALF, phase, alpha, base);
+    paintBloatSlimeTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched);
     return true;
   }
   // Dark flag (BRINE_LEECH_ENABLED): only a Puddle planted by LEECH_OWNER (Curomo) is the Brine Leech; any other owner's Puddle stays a Puddle.

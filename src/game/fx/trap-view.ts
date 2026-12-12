@@ -1,10 +1,11 @@
 import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
-import { TRAP_BOX_PX, TRAP_VIEW_STRIDE, arcadePlayfield, type RenderView } from '@core/index';
+import { SLIME_OWNER, TRAP_BOX_PX, TRAP_VIEW_STRIDE, TrapKind, arcadePlayfield, type RenderView } from '@core/index';
 import { clampSpanX } from '../views/hero-scale';
 import { resolutionOf } from '../boot/viewport';
 import { mute } from './grim-fx';
 import { TRAP_DECAL_R, paintTrap } from './trap-paint';
+import { slimeBurstLatched } from './bloat-slime-paint';
 import { mountTrapLifePips } from './trap-life-pips';
 import { TRAP_COLORS, TRAP_DECAL_HALF_PX, labelX, trapAlpha, trapLabel, trapPhase, trapRangeDashes } from './trap-fx';
 
@@ -40,6 +41,8 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
   if (hud) mountTrapLifePips(arena, hud, view, reduceMotion);
   let parts: { g: Phaser.GameObjects.Graphics; glow: Phaser.GameObjects.Graphics; labels: Phaser.GameObjects.Text[] } | undefined;
   let markers: TrapMarker[] = [];
+  const slimeLife: number[] = [];
+  const slimeBurst: boolean[] = [];
 
   const label = (i: number): Phaser.GameObjects.Text => {
     const made = parts?.labels[i];
@@ -64,6 +67,8 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
     for (let i = 0; i * TRAP_VIEW_STRIDE < ar.traps.length; i++) {
       const [kind = 0, x = 0, y = 0, team = 0, armLeft = 0, lifeLeft = 0] = ar.traps.slice(i * TRAP_VIEW_STRIDE, (i + 1) * TRAP_VIEW_STRIDE);
       if (kind === 0) {
+        slimeLife[i] = -1;
+        slimeBurst[i] = false;
         parts.labels[i]?.setVisible(false);
         continue;
       }
@@ -74,7 +79,12 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
       const cy = y + TRAP_BOX_PX / 2;
       const tuck = clampSpanX(cx - TRAP_DECAL_HALF_PX, cx + TRAP_DECAL_HALF_PX, pf.x, pf.x + pf.w);
       // Each kind has its own silhouette and motion (trap-paint.ts); the label and the range outline below carry the reading.
-      paintTrap(g, parts.glow, kind, x + tuck, y, trapPhase(armLeft, lifeLeft, view.tick, reduced), alpha, TRAP_COLORS[kind] ?? 0xffffff, undefined, ar.trapOwner[i] ?? '', (ar.trapLatched[i] ?? 0) !== 0);
+      const slimeNow = kind === TrapKind.puddle && ar.trapOwner[i] === SLIME_OWNER;
+      const burst = slimeNow && slimeBurstLatched(slimeLife[i] ?? -1, slimeBurst[i] ?? false, lifeLeft, armLeft);
+      slimeLife[i] = slimeNow ? lifeLeft : -1;
+      slimeBurst[i] = burst;
+      const phase = trapPhase(armLeft, lifeLeft, view.tick, reduced);
+      paintTrap(g, parts.glow, kind, x + tuck, y, burst ? { ...phase, urgency: reduced ? 0 : Math.max(0, Math.min(1, 1 - lifeLeft / 20)) } : phase, alpha, TRAP_COLORS[kind] ?? 0xffffff, undefined, ar.trapOwner[i] ?? '', burst || (ar.trapLatched[i] ?? 0) !== 0);
       // The trigger range: a dark outline under a thin ash one (element-muted), so it reads on any floor; thin while arming, firmer once armed.
       // (A faint dotted ground ellipse, not a box: dashes on the floor plane, brighter once armed.)
       const col = mute(TRAP_COLORS[kind] ?? 0xffffff, 0.35, 0.8);
