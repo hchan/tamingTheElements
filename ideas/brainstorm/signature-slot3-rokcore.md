@@ -25,3 +25,4 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 
 - 2026-12-11: Stone Shell 2v2 at 64 seeds: GO, largest move rokcore +1.7pp, stalemates 0, timeouts 0 ([rokcore-stone-shell-2v2-64seed](../done/rokcore-stone-shell-2v2-64seed.md)).
 - 2026-12-11 progress: Guide text is built (`SIGNATURE_TRAP_TEXT` in src/core/data/text-ids.ts, src/ui/screens/guide-data.ts, done idea [signature-trap-guide-text](../done/signature-trap-guide-text.md)); of the Help text item only counterplay wording ([signature-trap-guide-counterplay](signature-trap-guide-counterplay.md)) and the flag exports ([trap-flags-core-export](trap-flags-core-export.md)) remain.
+- 2026-12-11 progress: standalone Stone Husk painter `src/game/fx/stone-husk-paint.ts` (poses cast/idle/trigger/death, death fade, static reduced-motion pose) landed unhooked (work package rokcore-trap-painter); still open: hook into `paintTrap` (held), view wiring.
