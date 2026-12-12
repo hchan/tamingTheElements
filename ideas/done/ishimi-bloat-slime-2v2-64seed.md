@@ -29,4 +29,4 @@ The other 17 heroes move 0.4pp or less. Style melee vs ranged 51.4% (off) -> 51.
 - Baseline is noisy: against the recorded 8-seed `arcade-2v2-baseline.json`, even the flag-off control fails for zephra (+5.4) and the flag-on run fails for zephra (+6.1); also pax -4.1/-4.4 and quarrak -4.5/-4.4. Same cause as in the pax-tusks note, not the flags. The 2v2 baseline should be re-recorded at 64 seeds with a stated reason when a flag is flipped.
 - Raw reports were `.scratch/on.json` and `.scratch/off.json` in the worktree (not committed).
 
-Remaining: the flip itself still needs a SIM_VERSION bump and re-recorded goldens/baselines. Parent: ../brainstorm/signature-slot3-ishimi.md.
+Remaining: the flip itself still needs a SIM_VERSION bump and re-recorded goldens/baselines. Parent: signature-slot3-ishimi.md.
