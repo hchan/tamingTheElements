@@ -12,4 +12,4 @@ Slice F follow-ups 1 and 2 of [../brainstorm/archon-board-layer.md](../brainstor
 ## Progress
 
 - 2026-12-12: `src/ui/screens/board-toggle.ts` (checkbox row, existing classes); `PickValues.board`; Versus and World Tour pickers take `boardOption`; callers in src/game/app pass `boardMenuOption(getUiFlags(...))`. DOM tests in board-toggle.dom.test.ts.
-- Next: follow-up 3, routing the started run from the `board` value in main.ts. Not done here; the idea stays in brainstorm.
+- 2026-12-12: routing done (follow-up 3): board-run-routing (ideas/done/board-run-routing.md); the Board value now opens the Board scene from Versus and World Tour.
