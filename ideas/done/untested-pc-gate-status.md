@@ -8,12 +8,12 @@ added: 2026-12-12
 
 ## Problem
 
-TODO
+tools/ci/pc-gate-status.ts had no unit test.
 
 ## Proposed fix
 
-TODO
+Export its pure helpers and cover them with unit tests.
 
 ## Test
 
-TODO
+The new unit test file for pc-gate-status under tests/repo or tools.

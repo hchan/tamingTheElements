@@ -63,7 +63,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   cleanse: ['Equal'],
   // Arcade only (ideas/done/run-away-run-towards.md): Run Away (ranged) / Run Towards (melee). Backquote; Tab also runs in a live match (keyboard-agent `tabRun`, not a binding: Tab stays reserved).
   run: ['Backquote'],
-  // Arcade only (ideas/in-progress/bench-heal-dedicated-key.md): the bench heal as one key, the same command bits as the Element + Down chord. Every letter is taken, so BracketLeft.
+  // Arcade only (ideas/done/bench-heal-dedicated-key.md): the bench heal as one key, the same command bits as the Element + Down chord. Every letter is taken, so BracketLeft.
   benchHeal: ['BracketLeft'],
 };
 
