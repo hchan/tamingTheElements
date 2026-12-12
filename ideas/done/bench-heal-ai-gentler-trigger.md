@@ -14,4 +14,4 @@ Measurement (2v2, 16 seeds instead of the baseline's 8, flag forced on locally, 
 - 300 / 360: max 5.4pp (kindrel), 1 hero past 5.0pp, umbrel +4.9pp (57.1%).
 - 300 / 480 (shipped): max 5.1pp (ouroth), 1 hero past 5.0pp, umbrel +0.2pp (52.4%), stalemates 0, timeouts 0.
 
-Verdict: much closer but still marginal (one hero at 5.1pp), so the flag stays OFF (NO-GO to flip). Parent: [support-bench-heal](../brainstorm/support-bench-heal.md).
+Verdict: much closer but still marginal (one hero at 5.1pp), so the flag stays OFF (NO-GO to flip). Parent: [support-bench-heal](../done/support-bench-heal.md).

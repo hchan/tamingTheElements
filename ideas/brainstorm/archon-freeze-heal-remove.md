@@ -15,7 +15,7 @@ Gap audit 2026-11-29 (read-only, non-sim slice; main `2f143c912`). Player-facing
 | Piece | State | Evidence | Layer |
 | --- | --- | --- | --- |
 | Self heal ability | exists | `kind: 'heal'` in `src/core/data/abilities-b.ts:118` (fire-heal) and `abilities-c.ts:32` (mycelium-mend); cast in `src/core/sim/systems/abilities.ts:33-38`; AI use `scripted-ai/arcade-kit.ts:38` | sim (done) |
-| Heal an ally (bench partner) | missing; designed | `ideas/brainstorm/support-bench-heal.md` (slice B, SIM_VERSION bump), parent `backline-support-abilities.md`, needs `hot-dot-abilities.md` | sim |
+| Heal an ally (bench partner) | missing; designed | `ideas/done/support-bench-heal.md` (slice B, SIM_VERSION bump), parent `backline-support-abilities.md`, needs `hot-dot-abilities.md` | sim |
 | Freeze / immobilise the enemy | partial | Snag root exists (`rootUntil`, `src/core/sim/state.ts:59,69`; clear in `systems/arcade/cleanse.ts:29,48`); stun in `systems/arcade/cc.ts:101`; `EntityFlag.frozen` is hit-stop and recovery, not a spell (`arcade/combo.ts:51`). No cooldown ability applies a timed freeze to the foe (`'debuff'` only on projectile ice-blast, `abilities-b.ts:110`) | sim |
 | Archon "upkeep shifts to caster" | missing, and out of scope: no upkeep concept in the sim | n/a | drop |
 | Remove a summoned piece | missing | no summon entities in the sim (`git grep summon src/core/sim` has no hit); only super `effect` boxes (`arcade/super.ts:223`) | sim, blocked on summons/traps |
