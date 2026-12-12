@@ -9,8 +9,9 @@ test('the hero panel shows a Trap row on key 3', async ({ page }) => {
   await page.getByLabel('Your race').selectOption('rokcore');
   const panel = page.locator('.heroPanel');
   await expect(panel.locator('.heroName')).toHaveText(/rokcore/i);
+  await panel.locator('.heroDetails summary').click();
   const row = panel.locator('.heroAbilities .heroTrap');
-  await expect(row).toHaveCount(1);
+  await expect(row).toBeVisible();
   await expect(row.locator('.heroAbilityName b')).toHaveText(/^Trap: /);
   await expect(row.locator('.heroKey')).toHaveText('3');
   await page.evaluate(`window.__TTE__.settled()`);
