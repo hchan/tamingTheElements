@@ -22,7 +22,7 @@ import { osOffsetMin } from './pc-gate-logic';
 import { readPcStatus } from './nightly-case-a';
 import { readStatus } from './nightly-e2e';
 import { pickSlot23Sha, type SlotPick } from './push-slot-pick';
-import { readPrecheck, type PrecheckStatus } from './nightly-precheck';
+import { readPrecheckChecked, type PrecheckCorrupt, type PrecheckStatus } from './nightly-precheck';
 import { appendPushRun, dispatchPages, describePush, nightVerdict, pushCleanNight, pushLastGreen, pushOutcomeBlocker, pushOutcomeOk, pushReason, pushRoute, pushStatusPath, pushThroughPusher, readPushStatus, type PushDeps, type PushSlot, type PushStatus } from './nightly-push';
 import type { NightVerdict } from './nightly-push-history';
 import type { NightlyStatus } from './nightly-status';
@@ -82,9 +82,23 @@ function record(d: PushDeps, slot: PushSlot, verdict: NightVerdict, sha: string,
   for (const l of describePush(s)) d.out(`${l}\n`);
 }
 
+/** The precheck row, or undefined when missing OR unusable (callers that must tell the two apart use precheckCorrupt). */
+function readPrecheckOnly(dir: string): PrecheckStatus | undefined {
+  const c = readPrecheckChecked(dir);
+  return c && 'kind' in c ? undefined : c;
+}
+
+const precheckUnusable = (c: PrecheckCorrupt): string => `precheck file unusable: ${c.why} (${c.file})`;
+
+/** The blocker text for a present-but-unusable precheck file, else undefined. A torn file is UNKNOWN, never "no precheck". */
+export function precheckCorrupt(dir: string): string | undefined {
+  const c = readPrecheckChecked(dir);
+  return c && 'kind' in c ? precheckUnusable(c) : undefined;
+}
+
 /** Slot 23 target: tonight's precheck-green sha, else the newest PC green (pickSlot23Sha). Reads status files and git; no push. */
 function pick23(p: PushDeps): SlotPick {
-  const pre0 = readPrecheck(p.statusDir);
+  const pre0 = readPrecheckOnly(p.statusDir);
   const pre = precheckIsTonight(pre0, p.now().getTime()) ? pre0 : undefined;
   const pc = readPcStatus(p.statusDir);
   const git = (...a: string[]): { code: number; stdout: string } => p.run('git', a, p.repo, p.env);
@@ -104,7 +118,7 @@ function attempt23(d: SlotDeps): number {
   const st = d.readNightly();
   const verdict = nightVerdict(st);
   const pick = pick23(p);
-  const fail = (...b: string[]): number => { record(p, '23', verdict, 'sha' in pick ? pick.sha : (readPrecheck(p.statusDir)?.sha ?? st?.sha ?? ''), false, b); return 0; };
+  const fail = (...b: string[]): number => { record(p, '23', verdict, 'sha' in pick ? pick.sha : (readPrecheckOnly(p.statusDir)?.sha ?? st?.sha ?? ''), false, b); return 0; };
   if ('blocker' in pick) return fail(pick.blocker);
   const sha = pick.sha;
   if (verdict === 'new-red') return fail('the newest nightly has a new unrecorded red; not pushing');
@@ -120,7 +134,7 @@ function attempt23(d: SlotDeps): number {
 export function pushSlot(d: SlotDeps, slot: PushSlot, startMs: number): number {
   const p = d.push;
   // A PC-green candidate ends the wait too: waiting for a precheck that the PC freeze never produces cost the 23:00 slot.
-  const precheckDone = (): boolean => precheckIsTonight(readPrecheck(p.statusDir), p.now().getTime()) || (slot === '23' && 'sha' in pick23(p));
+  const precheckDone = (): boolean => precheckIsTonight(readPrecheckOnly(p.statusDir), p.now().getTime()) || precheckCorrupt(p.statusDir) !== undefined || (slot === '23' && 'sha' in pick23(p));
   let waitedMs = 0;
   for (;;) {
     const dec = slotDecision({ slot, lockLive: d.lockLive(), precheckDone: precheckDone(), waitedMs });
@@ -135,6 +149,9 @@ export function pushSlot(d: SlotDeps, slot: PushSlot, startMs: number): number {
     }
     break;
   }
+  // Fail closed: an unusable precheck file gates every slot's push (it is UNKNOWN, not clear). A missing file is unchanged.
+  const bad = precheckCorrupt(p.statusDir);
+  if (bad) { const st0 = d.readNightly(); record(p, slot, nightVerdict(st0), st0?.sha ?? '', false, [bad]); return 0; }
   if (slot === '23') return attempt23(d);
   const st = d.readNightly();
   if (!st) { record(p, slot, 'not-run', '', false, ['no nightly status to pick a push target from']); return 0; }
@@ -161,7 +178,7 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
   const repo = resolve(import.meta.dirname, '../..');
   const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
   const statusDir = join(common, 'tte-gate');
-  if (argv.includes('--probe')) return precheckIsTonight(readPrecheck(statusDir), Date.now()) ? 0 : 1;
+  if (argv.includes('--probe')) return precheckIsTonight(readPrecheckOnly(statusDir), Date.now()) || precheckCorrupt(statusDir) !== undefined ? 0 : 1;
   const push: PushDeps = {
     env: process.env, repo, statusDir, now: () => new Date(), out: (s) => void process.stdout.write(s),
     run: (cmd, args, cwd, env, timeout) => {
