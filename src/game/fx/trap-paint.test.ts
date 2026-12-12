@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { TRAP_BOX_PX, TrapKind } from '@core/index';
-import { SPIKE_RING_SEGMENTS as N, TRAP_DECAL_R, TRAP_PAINTERS, paintTrap } from './trap-paint';
+import { BLOAT_SLIME_ENABLED, GRAVE_TUSKS_ENABLED, SLIME_OWNER, TRAP_BOX_PX, TUSK_OWNER, TrapKind } from '@core/index';
+import type Phaser from 'phaser';
+import { paintStoneHuskTrap } from './stone-husk-paint';
+import { paintGraveTusksTrap } from './grave-tusks-paint';
+import { paintBloatSlimeTrap } from './bloat-slime-paint';
+import { paintGnarlrootTrap } from './gnarlroot-paint';
+import { GNARLROOT_VIEW_ENABLED, GNARL_VIEW_OWNER, HUSK_OWNER, SPIKE_RING_SEGMENTS as N, STONE_HUSK_VIEW_ENABLED, TRAP_DECAL_R, TRAP_PAINTERS, paintTrap } from './trap-paint';
 import type { TrapPhase } from './trap-fx';
 import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
 type Call = GfxCall;
+type Gfx = Phaser.GameObjects.Graphics;
 
 interface Run {
   ret: boolean;
@@ -223,4 +229,44 @@ describe('Ember Moth painter (TrapKind.moth)', () => {
     const frozen: TrapPhase = { arm: 1, t: 1.3, urgency: 0 };
     expect(JSON.stringify(run(moth, frozen))).toEqual(JSON.stringify(run(moth, { ...frozen })));
   });
+});
+
+describe('signature trap painters hook-up (Stone Husk, Grave Tusks, Bloat Slime, Gnarlroot)', () => {
+  const draw = (kind: number, owner: string, flags: { husk?: boolean; tusks?: boolean; slime?: boolean; gnarl?: boolean }): string => {
+    const u = recordGfx();
+    const g = recordGfx();
+    paintTrap(u.gfx, g.gfx, kind, 100, 200, armed, 1, 0xc04020, undefined, owner, false, undefined, undefined, undefined, undefined, -1, undefined, flags.husk ?? false, flags.tusks ?? false, flags.slime ?? false, flags.gnarl ?? false);
+    return JSON.stringify([u.calls, g.calls]);
+  };
+  const direct = (fn: (u: Gfx, g: Gfx) => void): string => {
+    const u = recordGfx();
+    const g = recordGfx();
+    fn(u.gfx, g.gfx);
+    return JSON.stringify([u.calls, g.calls]);
+  };
+  const cx = 100 + TRAP_BOX_PX / 2;
+  const cy = 200 + TRAP_BOX_PX / 2;
+  const cases = [
+    { name: 'Stone Husk', kind: TrapKind.spike, owner: HUSK_OWNER, flag: 'husk' as const, paint: (u: Gfx, g: Gfx): void => { paintStoneHuskTrap(u, g, cx, cy, armed, 1, 0xc04020, false); } },
+    { name: 'Grave Tusks', kind: TrapKind.spike, owner: TUSK_OWNER, flag: 'tusks' as const, paint: (u: Gfx, g: Gfx): void => { paintGraveTusksTrap(u, g, cx, cy, armed, 1, 0xc04020); } },
+    { name: 'Bloat Slime', kind: TrapKind.puddle, owner: SLIME_OWNER, flag: 'slime' as const, paint: (u: Gfx, g: Gfx): void => { paintBloatSlimeTrap(u, g, cx, cy, armed, 1, 0xc04020); } },
+    { name: 'Gnarlroot', kind: TrapKind.spike, owner: GNARL_VIEW_OWNER, flag: 'gnarl' as const, paint: (u: Gfx, g: Gfx): void => { paintGnarlrootTrap(u, g, cx, cy, armed, 1, 0xc04020, false); } },
+  ];
+  it('the shipped flags are off, so defaults draw the plain trap', () => {
+    expect([STONE_HUSK_VIEW_ENABLED, GRAVE_TUSKS_ENABLED, BLOAT_SLIME_ENABLED, GNARLROOT_VIEW_ENABLED]).toEqual([false, false, false, false]);
+    for (const c of cases) {
+      const u = recordGfx();
+      const g = recordGfx();
+      paintTrap(u.gfx, g.gfx, c.kind, 100, 200, armed, 1, 0xc04020, undefined, c.owner);
+      expect(JSON.stringify([u.calls, g.calls])).toBe(draw(c.kind, '', {}));
+    }
+  });
+  for (const c of cases) {
+    it(`${c.name}: dispatched for its owner when on, plain trap when off or for another owner`, () => {
+      const on = draw(c.kind, c.owner, { [c.flag]: true });
+      expect(on).toBe(direct(c.paint));
+      expect(on).not.toBe(draw(c.kind, c.owner, {}));
+      expect(draw(c.kind, 'nobody', { [c.flag]: true })).toBe(draw(c.kind, '', {}));
+    });
+  }
 });
