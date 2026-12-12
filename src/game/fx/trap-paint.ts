@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
-import { BRINE_LEECH_ENABLED, LEECH_OWNER, TRAP_BOX_PX, TrapKind } from '@core/index';
+import { BRINE_LEECH_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, TRAP_BOX_PX, TrapKind } from '@core/index';
 import { paintBrineLeechTrap } from './brine-leech-paint';
+import { paintMagmaVentTrap } from './magma-vent-paint';
 import { hash01, mute } from './grim-fx';
 import { TAU } from './tau';
 import type { TrapPhase } from './trap-fx';
@@ -228,7 +229,12 @@ export type TrapPainter = (under: Gfx, glow: Gfx, cx: number, cy: number, phase:
 export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust, paintEmberMoth];
 
 /** Draws one trap of `kind` with its top-left at (x, y); false when the kind has no painter. */
-export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false): boolean {
+export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false, lava: boolean = LAVA_CRACK_ENABLED): boolean {
+  // Dark flag (LAVA_CRACK_ENABLED): only a Fire Bomb planted by LAVA_OWNER (Lavax) is the Magma Vent; `latched` then means the lava pool stage.
+  if (lava && kind === TrapKind.fireBomb && owner === LAVA_OWNER) {
+    paintMagmaVentTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched);
+    return true;
+  }
   // Dark flag (BRINE_LEECH_ENABLED): only a Puddle planted by LEECH_OWNER (Curomo) is the Brine Leech; any other owner's Puddle stays a Puddle.
   const isLeech = leech && kind === TrapKind.puddle && owner === LEECH_OWNER;
   const fn = isLeech ? paintBrineLeechTrap : TRAP_PAINTERS[kind];
