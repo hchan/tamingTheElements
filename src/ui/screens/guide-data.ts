@@ -27,7 +27,7 @@ import { GEM_BUFF_TICKS, GEM_POWERUPS } from '../../game/platform/gem-guide-info
 import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { COMMON_EFFECT, elementalEffect, secs } from '../../game/platform/ability-text';
 import type { Bindings, GameAction } from '../../game/platform/input/bindings';
-import { codeLabel } from '../../game/platform/input/bindings';
+import { actionKeyLabel, codeLabel } from '../../game/platform/input/bindings';
 import { CLEANSE_COOLDOWN } from '../../game/platform/cleanse-info';
 import { elementalShown } from '../../game/platform/cleanse-info';
 
@@ -100,7 +100,12 @@ export function trapVariants(summons: boolean = DEFAULT_SIM_FLAGS.withSummons): 
 /** Element of `TrapKind` 1..4. */
 const TRAP_ELEMENTS: readonly Element[] = STAGE_ELEMENT_LIST;
 
-const keyOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' / ') || 'unbound';
+/** The name the action bar's box wears first (`actionKeyLabel`: 3 for Trap, not Z), then any other bound keys; `unbound` for none. */
+export function keyOf(b: Bindings, a: GameAction): string {
+  const first = actionKeyLabel(b, a);
+  if (first === undefined) return 'unbound';
+  return [first, ...b[a].map(codeLabel).filter((k) => k !== first)].join(' / ');
+}
 
 /** Abilities every fighter has, with numbers read from the data tables. */
 export function commonAbilities(b: Bindings, flags: SignatureFlags = REAL_SIGNATURE_FLAGS): readonly AbilityCard[] {
