@@ -43,6 +43,32 @@ describe('planSource', () => {
     expect(p.bytes).toBe(0);
   });
 
+  it('ignores local edits to the tracked .claude/settings.local.json', () => {
+    mkdirSync(join(work, '.claude'), { recursive: true });
+    writeFileSync(join(work, '.claude', 'settings.local.json'), '{}\n');
+    git(work, 'add', '-f', '.claude/settings.local.json');
+    git(work, 'commit', '-q', '-m', 'settings');
+    git(work, 'push', '-q', 'origin', 'main');
+    writeFileSync(join(work, '.claude', 'settings.local.json'), '{"x":1}\n');
+    const p = planSource(work, 'j-local');
+    expect(p.sha).toBe(git(work, 'rev-parse', 'HEAD').trim());
+    expect(p.bundle).toBeUndefined();
+  });
+
+  it('keeps local settings at HEAD inside a snapshot of other edits', () => {
+    mkdirSync(join(work, '.claude'), { recursive: true });
+    writeFileSync(join(work, '.claude', 'settings.local.json'), '{}\n');
+    git(work, 'add', '-f', '.claude/settings.local.json');
+    git(work, 'commit', '-q', '-m', 'settings');
+    git(work, 'push', '-q', 'origin', 'main');
+    writeFileSync(join(work, '.claude', 'settings.local.json'), '{"x":1}\n');
+    writeFileSync(join(work, 'a.txt'), 'two\n');
+    const p = planSource(work, 'j-local2');
+    expect(p.bundle).toBeDefined();
+    expect(git(work, 'show', `${p.tree}:.claude/settings.local.json`)).toBe('{}\n');
+    expect(git(work, 'show', `${p.tree}:a.txt`)).toBe('two\n');
+  });
+
   it('bundles a dirty tree with untracked files; HEAD, index and tree stay untouched', () => {
     writeFileSync(join(work, 'a.txt'), 'two\n');
     writeFileSync(join(work, 'new.spec.ts'), 'x\n');
