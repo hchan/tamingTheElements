@@ -66,7 +66,7 @@ re-run `tools/sim/board-paper.ts` as the rules acceptance.
 
 ## How power points sit on the board
 
-[archon-power-points](../../ideas/brainstorm/archon-power-points.md) is blocked on this design and fits as a second layer on the same
+[archon-power-points](../../ideas/done/archon-power-points.md) is blocked on this design and fits as a second layer on the same
 grid; the first board slices leave room and do not build it:
 
 - A power point is a flagged square (data, not a piece): six of them, one in each ring position chosen from the seed, mirrored for fairness.
