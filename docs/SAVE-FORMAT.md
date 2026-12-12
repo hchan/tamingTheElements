@@ -35,7 +35,9 @@ Retired: `turnServer` (the old WebRTC TURN relay setting, which could hold a pas
 
 Settings writes `reduceMotion`/`highContrast` only when the choice differs from the OS value; the Key Bindings screen
 writes `keyBindings` only when it differs from the defaults. `parseBindings` drops unknown actions, reserved or malformed
-codes and duplicates, and refills empty actions from the defaults when the default key is free (otherwise the action stays unbound). See [ACCESSIBILITY.md](ACCESSIBILITY.md). A change
+codes and duplicates, and refills empty actions from the defaults when the default key is free (otherwise the action stays unbound). See [ACCESSIBILITY.md](ACCESSIBILITY.md). The stored record also carries a version marker, `_v: ['2']` (not an action, so no schema bump):
+a record without it is from before the 2026-12-12 hotkey remap, and `migrateBindings` (run by `parseBindings`) replaces every action whose list equals its old default with the new default,
+keeps custom lists, and lets custom keys win collisions; `bindingsToSave` always writes the marker. A change
 that needs a different shape (not just a new optional field) must bump `schemaVersion` and add a migration.
 
 ## v2 (current)

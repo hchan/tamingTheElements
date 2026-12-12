@@ -138,6 +138,7 @@ const ARCADE_DIGIT: Readonly<Partial<Record<GameAction, number>>> = { super: 5, 
  * The one key name an action wears on its action-bar box, and so in every hint that names it (the first-run card reads this too, so the two cannot drift).
  * The numbered action row (3 Trap, 4 Weather, 5 Super, 6 Guard, 7 Dash, 8 Charge, 9 Tag, 0 Tag 2): a box wears its number while that number key is bound to it, else its first key.
  */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept so action-bar-layout callers need no change; the label no longer depends on the mode
 export function actionKeyLabel(bindings: Bindings, action: GameAction, _arcade = false): string | undefined {
   const digit = ARCADE_DIGIT[action];
   const keys = bindings[action];
@@ -243,7 +244,47 @@ export function bindingsToSave(bindings: Bindings): Record<string, string[]> | u
   if (sameBindings(bindings, DEFAULT_BINDINGS)) return undefined;
   const out: Record<string, string[]> = {};
   for (const a of GAME_ACTIONS) out[a] = [...bindings[a]];
+  out[BINDINGS_VERSION_KEY] = [BINDINGS_VERSION];
   return out;
+}
+
+/** Marker inside the stored record (not an action): its presence means the keys were written against the current default map. */
+export const BINDINGS_VERSION_KEY = '_v';
+export const BINDINGS_VERSION = '2';
+
+/** The default keys before the 2026-12-12 remap (trap 3, weather 4, super 5, guard 6, dash 7, charge 8, Tag 9/0); only actions whose default changed. */
+export const OLD_DEFAULT_BINDINGS: Readonly<Partial<Record<GameAction, readonly string[]>>> = {
+  slot3: ['Digit3'],
+  slot4: ['Digit4'],
+  slot5: ['Digit5'],
+  super: ['KeyX', 'Digit9'],
+  guard: ['KeyQ', 'Digit8'],
+  weather: ['KeyR', 'Digit6'],
+  charge: ['KeyH', 'Digit5'],
+  trap: ['KeyZ', 'Digit0'],
+};
+
+function sameList(a: unknown, b: readonly string[]): boolean {
+  return Array.isArray(a) && a.length === b.length && b.every((c, i) => a[i] === c);
+}
+
+/**
+ * One-time migration of a stored record without the version marker: each action whose list equals its OLD default becomes the NEW default;
+ * custom lists are kept. Returns the migrated record and the migrated actions (parseBindings gives their keys the lowest claim priority, so a custom key wins a collision).
+ * A record that carries the marker is returned untouched, so migrating twice is a no-op.
+ */
+export function migrateBindings(raw: Record<string, unknown>): { readonly src: Record<string, unknown>; readonly migrated: ReadonlySet<string> } {
+  const migrated = new Set<string>();
+  if (BINDINGS_VERSION_KEY in raw) return { src: raw, migrated };
+  const src: Record<string, unknown> = { ...raw, [BINDINGS_VERSION_KEY]: [BINDINGS_VERSION] };
+  for (const a of GAME_ACTIONS) {
+    const old = OLD_DEFAULT_BINDINGS[a];
+    if (old !== undefined && sameList(raw[a], old)) {
+      src[a] = [...DEFAULT_BINDINGS[a]];
+      migrated.add(a);
+    }
+  }
+  return { src, migrated };
 }
 
 /**
@@ -255,10 +296,11 @@ export function bindingsToSave(bindings: Bindings): Record<string, string[]> | u
  */
 export function parseBindings(raw: unknown): Bindings {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return DEFAULT_BINDINGS;
-  const src = raw as Record<string, unknown>;
+  const { src, migrated } = migrateBindings(raw as Record<string, unknown>);
   const taken = new Set<string>();
   const out = {} as Record<GameAction, readonly string[]>;
-  for (const a of GAME_ACTIONS) {
+  // Custom lists claim their keys before migrated defaults, so a custom key wins a collision with a new default.
+  for (const a of [...GAME_ACTIONS.filter((x) => !migrated.has(x)), ...GAME_ACTIONS.filter((x) => migrated.has(x))]) {
     const list = Array.isArray(src[a]) ? (src[a] as unknown[]) : [];
     const keys: string[] = [];
     for (const c of list) {
