@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TrapKind } from '@core/index';
-import { CUES, ChimeRippleWatch, NOISE, type RippleTrap } from './arcade-cues';
+import { CUES, ChimeRippleWatch, NOISE, chimeRipples, type RippleTrap } from './arcade-cues';
 
 const gust = (ringIn?: number): RippleTrap => ({ kind: TrapKind.gust, ...(ringIn !== undefined && { ringIn }) });
 
@@ -35,5 +35,28 @@ describe('Resonance Chime ripple cue', () => {
     expect(w.step([])).toBe(false);
     expect(w.step(undefined)).toBe(false);
     expect(w.step([gust()])).toBe(false);
+  });
+});
+
+describe('chimeRipples (render view to ripple watch input)', () => {
+  const view = (rings: number[]): { traps: number[]; trapRing: number[] } => ({
+    traps: rings.flatMap(() => [TrapKind.gust, 0, 0, 0, 0, 0]),
+    trapRing: rings,
+  });
+
+  it('sets ringIn only where trapRing >= 0, and the watch rings once on stage 2', () => {
+    const w = new ChimeRippleWatch();
+    expect(chimeRipples(undefined)).toBeUndefined();
+    expect(w.step(chimeRipples(view([-1, -1])))).toBe(false);
+    const on = chimeRipples(view([-1, 50]));
+    expect(on?.[0]?.ringIn).toBeUndefined();
+    expect(on?.[1]?.ringIn).toBe(50);
+    expect(w.step(on)).toBe(true);
+    expect(w.step(chimeRipples(view([-1, 49])))).toBe(false);
+  });
+
+  it('flag off (every entry -1): no ripple ever', () => {
+    const w = new ChimeRippleWatch();
+    for (let i = 0; i < 20; i++) expect(w.step(chimeRipples(view([-1, -1, -1])))).toBe(false);
   });
 });
