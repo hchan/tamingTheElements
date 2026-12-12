@@ -102,6 +102,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   | 17 | `--claim` of an owner/soak/verify-only gated idea (waits, not done) |
   | 18 | `--battery`, or `--claim`: battery at or below 20 % |
   | 19 | `--claim` refused by launch pacing; retry after the printed time |
+  | 25 | `--claim` from a clean worktree whose base is a strict ancestor of main and more than the merge queue's stale-base limit behind: run `git reset --hard main` (with own commits or edits it only warns) |
   | 23 | `--claim --files`: the files overlap a running claim held by another slug |
 
   Claims live in `<git common dir>/tte-locks/claims/`, expire
