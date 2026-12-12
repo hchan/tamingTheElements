@@ -159,7 +159,7 @@ function restFinding(f: SloFacts, t: SloTable, row: SloRow): Finding {
   const cause = served ? 'weekly rest run collected'
     : !r ? 'MISSED weekly rest run: no rest status (job not installed or never ran)'
       : r.startedMs < slot ? 'MISSED weekly rest run: last rest status is older than the latest slot'
-        : r.state === 'not-run' ? `MISSED weekly rest run: not-run (submit did not run${r.reason ? `: ${r.reason}` : ''}); the next try is next week's slot`
+        : r.state === 'not-run' ? `MISSED weekly rest run: not-run (submit did not run${r.reason ? `: ${r.reason}` : ''}); that record is from the ${new Date(r.startedMs).toISOString().slice(0, 10)} slot (a past week, not a fresh run on an old sha), the next try is next week's slot`
           : `MISSED weekly rest run: status ${r.state} ${String(p.restWaitH)} h after the slot (not collected)`;
   return { stage: row.stage, missed, level: levelFor(missed, row), cause, next: row.next, acked: false };
 }
