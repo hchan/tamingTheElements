@@ -302,7 +302,7 @@ describe('Ember Flutter hook-up (Fiara Fire Bomb draws the Ember Moth)', () => {
       const xs = polys(u.calls).flat().map((q) => q.x);
       expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(76);
       const rim = g.calls.find((c) => c.fn === 'lineStyle');
-      expect(rim?.args[2] as number).toBeGreaterThanOrEqual(0.85);
+      expect(rim?.args[2] as number).toBeCloseTo(MOTH_RIM_ALPHA, 5);
     }
   });
   it('each wing is a curved two-lobe shape: the upper lobe is taller than the lower, both with many points', () => {
