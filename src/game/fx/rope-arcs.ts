@@ -38,3 +38,20 @@ export function revealSegs(grow: number, k: number): number {
   const u = clamp01(grow * 2 - k);
   return Math.ceil(HALF_SEGS * u);
 }
+
+/** View ticks of one slow tighten pulse once the loops are closed. */
+export const ROPE_PULSE_TICKS = 100;
+/** How far the loops squeeze in at the deepest point of the pulse (fraction of the radius). */
+export const ROPE_PULSE_DEPTH = 0.07;
+
+/**
+ * Radius scale for the slow tighten pulse: 1 while the loops grow in, then a triangle wave between 1 and 1 - ROPE_PULSE_DEPTH
+ * (integer maths, no trig). Reduced motion is a static 1.
+ */
+export function ropePulse(age: number, reduced: boolean): number {
+  if (reduced || age < ROPE_GROW_TICKS) return 1;
+  const p = (age - ROPE_GROW_TICKS) % ROPE_PULSE_TICKS;
+  const half = ROPE_PULSE_TICKS / 2;
+  const u = p < half ? p / half : (ROPE_PULSE_TICKS - p) / half;
+  return 1 - ROPE_PULSE_DEPTH * u;
+}

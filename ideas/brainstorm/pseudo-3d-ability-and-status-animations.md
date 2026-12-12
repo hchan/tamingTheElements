@@ -3,7 +3,7 @@ status: idea
 added: 2026-11-15
 sim: no
 size: big
-blocked-by: owner design call on whether per-part depth or filter tricks fit the art budget
+blocked-by: owner design call on whether per-part depth or filter tricks fit the art budget (coordinator decided 2026-12-11 that the rooted/snagged slice goes ahead: the slow tighten pulse, ropePulse in src/game/fx/rope-arcs.ts)
 priority: medium
 ---
 
@@ -25,3 +25,5 @@ Open design calls for the planner: which of these stays inside the art budget an
 Related: [hero-rigs](../done/hero-rigs.md), [move-animation-wings-knees](../done/move-animation-wings-knees.md), [sf-stun-dizzy-bar](../done/sf-stun-dizzy-bar.md).
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress 2026-12-11: Snag rope already had the tilted-ellipse coil, depth split and reduced-motion static pose (P3D-3); added the missing slow tighten pulse (`ropePulse`, triangle wave, static 1 under reduced motion). Per-part depth / filters still need the owner call.

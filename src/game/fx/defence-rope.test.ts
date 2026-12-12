@@ -3,14 +3,14 @@ import type Phaser from 'phaser';
 import { ROPE_COLOR } from './defence-fx';
 import { drawRope } from './defence-rope';
 
-interface Rec { styles: number[]; lines: number; strokes: number }
+interface Rec { styles: number[]; lines: number; strokes: number; xs: number[] }
 
 function fakeGraphics(): { g: Phaser.GameObjects.Graphics; rec: Rec } {
-  const rec: Rec = { styles: [], lines: 0, strokes: 0 };
+  const rec: Rec = { styles: [], lines: 0, strokes: 0, xs: [] };
   const g = {
     lineStyle: (_w: number, color: number) => { rec.styles.push(color); return g; },
     beginPath: () => g,
-    moveTo: () => g,
+    moveTo: (x: number) => { rec.xs.push(x); return g; },
     lineTo: () => { rec.lines++; return g; },
     strokePath: () => { rec.strokes++; return g; },
   };
@@ -47,5 +47,13 @@ describe('drawRope', () => {
       expect(rec.styles).toContain(ROPE_COLOR);
       expect(rec.styles.lastIndexOf(RIM)).toBeLessThan(rec.styles.indexOf(ROPE_COLOR));
     }
+  });
+
+  it('a pulse below 1 pulls the loops in toward the centre', () => {
+    const wide = fakeGraphics();
+    const tight = fakeGraphics();
+    drawRope(wide.g, wide.g, 100, 50, 60, 80, 1, false, 1);
+    drawRope(tight.g, tight.g, 100, 50, 60, 80, 1, false, 0.9);
+    expect(Math.abs((tight.rec.xs[0] ?? 0) - 100)).toBeLessThan(Math.abs((wide.rec.xs[0] ?? 0) - 100));
   });
 });

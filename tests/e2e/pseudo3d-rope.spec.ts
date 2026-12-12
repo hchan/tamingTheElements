@@ -99,3 +99,23 @@ test.describe('high contrast', () => {
     await page.evaluate(`window.__TTE__.settled()`);
   });
 });
+
+// Separate capture (SHOT_DIR only): about 60 ticks after the Snag, past the damage flash, the loops are at the deepest point of the
+// slow tighten pulse. Not part of the timed loop above.
+test('a Snag rope is still closed at the pulse low point', async ({ page }) => {
+  await start(page);
+  await page.evaluate(`window.__TTE__.arena.step(1, [${String(SNAG)}, 0])`);
+  let d = await defence(page);
+  for (let i = 0; i < 12 && d.roots === 0; i++) {
+    await page.evaluate(`window.__TTE__.arena.step(1)`);
+    d = await defence(page);
+  }
+  expect(d.roots).toBeGreaterThan(0); // first seen rooted: the view starts the age here
+  await page.evaluate(`window.__TTE__.arena.step(58)`);
+  d = await defence(page);
+  expect(d.roots).toBeGreaterThan(0);
+  expect(d.rootBack).toBe(FULL);
+  expect(d.rootFront).toBe(FULL);
+  await shot(page, 'snag-pulse');
+  await page.evaluate(`window.__TTE__.settled()`);
+});
