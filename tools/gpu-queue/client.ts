@@ -110,9 +110,10 @@ export function parseReply(raw: Raw): Reply {
   return r;
 }
 
-export async function ask(c: Ctx, args: string[], opts: { admin?: boolean; body?: Buffer; signal?: AbortSignal } = {}): Promise<Reply> {
+export async function ask(c: Ctx, args: string[], opts: { admin?: boolean; body?: Buffer; signal?: AbortSignal; noRetry?: boolean } = {}): Promise<Reply> {
   // A Buffer body can be resent; a stream body is consumed by the first try, so only the former retries.
-  const retriable = !opts.body || Buffer.isBuffer(opts.body);
+  // `noRetry`: the wait loop counts its own failures over the unreachable window, so a per-call retry must not stretch it.
+  const retriable = !opts.noRetry && (!opts.body || Buffer.isBuffer(opts.body));
   const raw = retriable
     ? await retryConnect(async () => {
         const r = await call(c, args, tokenLine(c, opts.admin), opts.body, undefined, opts.signal);
@@ -184,7 +185,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
       while (sub.live > 0) {
         let r: Reply;
         try {
-          r = await ask(c, ['log', rawName(rawId), '--offset', String(offset), ...((await capList()).includes('raw-dedupe') ? ['--owner', c.owner] : [])]);
+          r = await ask(c, ['log', rawName(rawId), '--offset', String(offset), ...((await capList()).includes('raw-dedupe') ? ['--owner', c.owner] : [])], { noRetry: true });
           downSince = 0;
         } catch (e) {
           if (!(e instanceof CtlError) || e.code !== EXIT.unreachable) throw e;
