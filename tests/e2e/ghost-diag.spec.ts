@@ -65,11 +65,15 @@ async function ghostPixels(page: Page, region = { x: 700, y: 10, w: 460, h: 20 }
 
 test('diag', async ({ page }) => {
   await hitFoe(page, false, async () => {});
-  const t0 = Date.now();
-  for (let k = 0; k < 25; k++) {
-    const r = await page.evaluate(`new Promise((res) => { const a = performance.now(); requestAnimationFrame(() => res(performance.now() - a)); })`);
-    let n = -1;
-    try { n = await ghostPixels(page); } catch (e) { n = -2; }
-    console.log('DIAG', k, Date.now() - t0, 'raf ms', r, 'px', n);
+  for (let k = 0; k < 6; k++) {
+    const a = Date.now();
+    const box = await page.locator('#game canvas').boundingBox();
+    const b = Date.now();
+    const png = await page.screenshot({ clip: { x: box!.x + 700, y: box!.y + 10, width: 460, height: 20 } });
+    const c = Date.now();
+    const full = await page.screenshot();
+    const d = Date.now();
+    const cv = await page.evaluate(`(() => { const t = performance.now(); const c = document.querySelector('#game canvas'); return [c.width, c.height, window.devicePixelRatio, performance.now() - t]; })()`);
+    console.log('DIAG', k, 'box', b - a, 'clipshot', c - b, 'fullshot', d - c, png.length, full.length, JSON.stringify(cv));
   }
 });
