@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TrapKind } from '@core/index';
 import { TRAP_BLINK_TICKS, TRAP_COLORS, TRAP_DECAL_HALF_PX, TRAP_RANGE_PX, TRAP_WORDS, WALL_MARGIN, labelX, trapAlpha, trapLabel, trapPhase, trapRangeDashes } from './trap-fx';
 import { TRAP_DECAL_R } from './trap-paint';
 import { clampSpanX } from '../views/hero-scale';
@@ -16,8 +17,22 @@ describe('trapLabel', () => {
     expect(trapLabel(9, 0, 0)).toBe('');
   });
   it('every kind has a distinct word and colour', () => {
-    expect(new Set(TRAP_WORDS.slice(1)).size).toBe(5);
-    expect(new Set(TRAP_COLORS.slice(1)).size).toBe(5);
+    const n = Object.keys(TrapKind).length - 1;
+    expect(new Set(TRAP_WORDS.slice(1)).size).toBe(n);
+    expect(new Set(TRAP_COLORS.slice(1)).size).toBe(n);
+  });
+  it('every sim trap kind has a word and a colour (a future kind fails here)', () => {
+    for (const kind of Object.values(TrapKind)) {
+      if (kind === TrapKind.none) continue;
+      expect(TRAP_WORDS[kind], `word for kind ${String(kind)}`).toBeTruthy();
+      expect(TRAP_COLORS[kind], `colour for kind ${String(kind)}`).toBeTypeOf('number');
+    }
+    expect(TRAP_WORDS.length).toBe(Object.keys(TrapKind).length);
+    expect(TRAP_COLORS.length).toBe(Object.keys(TrapKind).length);
+  });
+  it('kind 6 is the Familiar', () => {
+    expect(TRAP_WORDS[TrapKind.minion]).toBe('Familiar');
+    expect(trapLabel(TrapKind.minion, 1, 0)).toBe('Foe Familiar');
   });
 });
 
