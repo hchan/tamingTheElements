@@ -21,7 +21,7 @@ import { ALLOW_STALE_ENV } from './gate-stale-base';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, GATE_TIMEOUT_MS, MAX_RUN_MS, noPushEnv, originUrl } from './nightly-fix-logic';
 import { exemptRedShas, pcGateNote, pcGateRedBlockers, readPcGateFile, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
 import { caseARerunAllowed, caseAUsedTonight, readPcStatus, writeCaseAMarker } from './nightly-case-a';
-import { readPrecheck } from './nightly-precheck';
+import { readPrecheckChecked } from './nightly-precheck';
 import { defaultEvidencePath } from './evidence';
 import { pushToMainSync, type PushOutcome } from './pusher';
 import { LEDGER_FILE, readLedger } from './pc-run-ledger';
@@ -95,9 +95,11 @@ export function failingRule(tail: readonly string[]): string {
 export function recordEarlyExit(d: Pick<PushDeps, 'statusDir' | 'now' | 'out'>, sha: string, reason: string, notBeforeIso: string): void {
   try {
     if (!needsEarlyReason(readPushStatus(d.statusDir), notBeforeIso)) return;
-    const pre = readPrecheck(d.statusDir);
+    const checked = readPrecheckChecked(d.statusDir);
+    const pre = checked && 'kind' in checked ? undefined : checked;
     const mac: MacVerdict = pre && pre.sha === sha ? (pre.pass ? 'green' : 'red') : 'unknown';
-    const s = earlyExitStatus(sha, reason, d.now().toISOString(), pcGateNote(d.statusDir, sha, mac, undefined, d.now()));
+    const why = checked && 'kind' in checked ? `${reason}; precheck file unusable: ${checked.why}` : reason;
+    const s = earlyExitStatus(sha, why, d.now().toISOString(), pcGateNote(d.statusDir, sha, mac, undefined, d.now()));
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
     appendPushRun(d.statusDir, s);
@@ -309,7 +311,10 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   if (first.length) return finish(false, first);
   if (deadlineReached(startMs, d.now())) return finish(false, ['hard stop reached before gate:commit; nothing pushed']);
   // The 23:00 precheck already ran gate:commit on this very sha: a recorded failure is final (no second run).
-  const pre = readPrecheck(d.statusDir);
+  const checked = readPrecheckChecked(d.statusDir);
+  // A present-but-unusable precheck file is UNKNOWN, never "no precheck": fail closed and name it.
+  if (checked && 'kind' in checked) return finish(false, [`precheck file unusable: ${checked.why} (${checked.file})`]);
+  const pre = checked;
   // Exception (guarded Case A, nightly-case-a.ts): the PC gate passed this exact sha, so ONE Mac re-run after a clean install is allowed.
   const preRed = !!pre && pre.sha === tested && !pre.pass;
   let caseA = caseARerunAllowed({ tested, precheck: preRed ? 'red' : 'none', pc: readPcStatus(d.statusDir), rerunUsedTonight: caseAUsedTonight(d.statusDir, d.now()) });
