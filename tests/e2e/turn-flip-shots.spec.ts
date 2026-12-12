@@ -9,6 +9,9 @@ const SHOT_DIR = process.env['SHOT_DIR'];
 
 // Each sampled step costs about 0.8 s on the PC (SwiftShader), so sampling stops as soon as the flip has dipped and recovered.
 test('turn flip squashes the hero mid-flip and restores it after 90 ms', async ({ page }, info) => {
+  // Every step waits two real frames; the spec takes 28 s on a quiet PC but passed the 60 s default in the full nightly run
+  // (job 20261212-101447-full-c1ba55 timed out in the settle loop's frame wait, turn-flip-shots-red), so give it the usual slow budget.
+  test.setTimeout(240_000);
   await page.goto('/?manual=1&seed=7&hero=fiara&foe=brazgor');
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
