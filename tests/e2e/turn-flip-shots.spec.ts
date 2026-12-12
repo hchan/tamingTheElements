@@ -8,6 +8,8 @@ import { waitForArena } from './support/wait';
 const SHOT_DIR = process.env['SHOT_DIR'];
 
 test('turn flip squashes the hero mid-flip and restores it after 90 ms', async ({ page }, info) => {
+  const t0 = Date.now();
+  const lap = (what: string): void => { info.annotations.push({ type: 'lap', description: `${what} ${String(Date.now() - t0)} ms` }); console.log(`lap ${what} ${String(Date.now() - t0)} ms`); };
   await page.goto('/?manual=1&seed=7&hero=fiara&foe=brazgor');
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
@@ -28,6 +30,7 @@ test('turn flip squashes the hero mid-flip and restores it after 90 ms', async (
     await page.evaluate('window.__TTE__.arena.stepLive(1)');
     await frame();
   }
+  lap('settled');
   const base = await width();
   expect(base).toBeGreaterThan(20);
 
@@ -40,7 +43,7 @@ test('turn flip squashes the hero mid-flip and restores it after 90 ms', async (
   const sample = (stopBelow: number): Promise<number[]> =>
     page.evaluate(
       `(async () => {
-        const out = [];
+        const out = []; const t = performance.now();
         for (let i = 0; i < 40; i++) {
           window.__TTE__.arena.stepLive(1);
           await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -50,10 +53,14 @@ test('turn flip squashes the hero mid-flip and restores it after 90 ms', async (
           out.push(w);
           if (w < ${String(stopBelow)}) break;
         }
+        out.push(-Math.round(performance.now() - t));
         return out;
       })()`,
     );
-  const widths = await sample(-1);
+  lap('flip start');
+  const widthsRaw = await sample(-1);
+  lap(`sampled steps ${String(widthsRaw.length - 1)} in-page ms ${String(-(widthsRaw.pop() ?? 0))}`);
+  const widths = widthsRaw;
   const narrowest = Math.min(base, ...widths);
   expect(narrowest, `widths ${widths.join(',')}`).toBeLessThan(base * 0.6);
   // Well past 90 ms (40 frames): the scale is exactly 1 again, so the box is back to full width.
@@ -62,6 +69,7 @@ test('turn flip squashes the hero mid-flip and restores it after 90 ms', async (
   // Turn back and stop on the first narrow frame: the sim then stalls, the pose clock freezes, and the shot shows the squash.
   await page.evaluate(`window.__TTE__.arena.place(${String(them?.id)}, 1000, 300, 0)`);
   const caught = await sample(base * 0.6);
+  lap(`caught steps ${String(caught.length - 1)} in-page ms ${String(-(caught.pop() ?? 0))}`);
   expect(caught[caught.length - 1] ?? Number.NaN, `widths ${caught.join(',')}`).toBeLessThan(base * 0.6);
   await page.locator('#game canvas').screenshot({ path: `${dir}/turn-flip-narrowest.png` });
 });
