@@ -5,7 +5,7 @@ import { paintStoneHuskTrap } from './stone-husk-paint';
 import { paintGraveTusksTrap } from './grave-tusks-paint';
 import { paintBloatSlimeTrap } from './bloat-slime-paint';
 import { paintGnarlrootTrap } from './gnarlroot-paint';
-import { GNARLROOT_VIEW_ENABLED, GNARL_VIEW_OWNER, HUSK_OWNER, SPIKE_RING_SEGMENTS as N, STONE_HUSK_VIEW_ENABLED, MOTH_SCALE, TRAP_DECAL_R, TRAP_PAINTERS, paintTrap } from './trap-paint';
+import { GNARLROOT_VIEW_ENABLED, GNARL_VIEW_OWNER, HUSK_OWNER, SPIKE_RING_SEGMENTS as N, STONE_HUSK_VIEW_ENABLED, MOTH_SCALE, TRAP_DECAL_R, mothWingLobes, TRAP_PAINTERS, paintTrap } from './trap-paint';
 import type { TrapPhase } from './trap-fx';
 import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
@@ -217,7 +217,7 @@ describe('Ember Moth painter (TrapKind.moth)', () => {
     expect(TRAP_PAINTERS[moth]).not.toBe(TRAP_PAINTERS[TrapKind.fireBomb]);
     const r = run(moth, armed);
     expect(r.ret).toBe(true);
-    expect(polys(r.under)).toHaveLength(2);
+    expect(polys(r.under)).toHaveLength(10);
     expect(JSON.stringify(r.glow)).not.toEqual(JSON.stringify(run(TrapKind.fireBomb, armed).glow));
   });
 
@@ -303,6 +303,44 @@ describe('Ember Flutter hook-up (Fiara Fire Bomb draws the Ember Moth)', () => {
       const rim = g.calls.find((c) => c.fn === 'lineStyle');
       expect(rim?.args[2] as number).toBeGreaterThanOrEqual(0.85);
     }
+  });
+  it('each wing is a curved two-lobe shape: the upper lobe is taller than the lower, both with many points', () => {
+    const { upper, lower } = mothWingLobes(100, 100, MOTH_SCALE, 1, 1);
+    const h = (pts: Pt[]): number => Math.max(...pts.map((q) => q.y)) - Math.min(...pts.map((q) => q.y));
+    expect(h(upper)).toBeGreaterThan(h(lower) * 1.5);
+    expect(upper.length).toBeGreaterThanOrEqual(10);
+    expect(lower.length).toBeGreaterThanOrEqual(10);
+  });
+  it('the body ellipse and antenna strokes are drawn after every wing fill and stroke', () => {
+    const u = recordGfx();
+    const g = recordGfx();
+    TRAP_PAINTERS[TrapKind.moth]?.(u.gfx, g.gfx, 100, 100, armed, 1, 0xc04020);
+    const lastWing = u.calls.map((c) => c.fn).lastIndexOf('fillPoints');
+    const body = u.calls.findIndex((c, i) => i > lastWing && c.fn === 'fillEllipse' && c.args[2] as number < (c.args[3] as number));
+    expect(lastWing).toBeGreaterThan(0);
+    expect(body).toBeGreaterThan(lastWing);
+    const strokes = g.calls.filter((c) => c.fn === 'strokePoints');
+    const wingStrokes = strokes.filter((c) => c.args[1] === true);
+    const antennae = strokes.filter((c) => c.args[1] === false);
+    expect(wingStrokes.length).toBeGreaterThanOrEqual(4);
+    expect(antennae).toHaveLength(2);
+    expect(g.calls.indexOf(antennae[0] as GfxCall)).toBeGreaterThan(g.calls.indexOf(wingStrokes[wingStrokes.length - 1] as GfxCall));
+  });
+  it('wings use stacked orange-to-ember fills of rising brightness', () => {
+    const u = recordGfx();
+    TRAP_PAINTERS[TrapKind.moth]?.(u.gfx, recordGfx().gfx, 100, 100, armed, 1, 0xc04020);
+    expect(u.calls.filter((c) => c.fn === 'fillPoints').length).toBeGreaterThanOrEqual(10);
+    const tones = new Set(u.calls.filter((c, i) => c.fn === 'fillStyle' && u.calls[i + 1]?.fn === 'fillPoints').map((c) => c.args[0]));
+    expect(tones.size).toBeGreaterThanOrEqual(3);
+  });
+  it('the flap pose follows the tick-driven phase: different ticks give different poses, equal phase equal pose', () => {
+    const at = (t: number): string => {
+      const u = recordGfx();
+      TRAP_PAINTERS[TrapKind.moth]?.(u.gfx, recordGfx().gfx, 100, 100, { arm: 1, t, urgency: 0 }, 1, 0xc04020);
+      return JSON.stringify(u.calls);
+    };
+    expect(at(0.4)).not.toBe(at(0.52));
+    expect(at(0.4)).toBe(at(0.4));
   });
   it('another owner, another kind or the flag off gets the plain painter', () => {
     const plain = draw(TrapKind.fireBomb, '', false);

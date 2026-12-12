@@ -202,8 +202,25 @@ function paintGust(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, 
   }
 }
 
+/** Points of an ellipse (closed outline, 14 segments). */
+function ellipsePts(cx: number, cy: number, rx: number, ry: number): { x: number; y: number }[] {
+  const pts: { x: number; y: number }[] = [];
+  for (let i = 0; i < 14; i++) pts.push({ x: cx + Math.cos((i / 14) * TAU) * rx, y: cy + Math.sin((i / 14) * TAU) * ry });
+  return pts;
+}
+
+const flat = (pts: readonly { x: number; y: number }[]): number[] => pts.flatMap((q) => [q.x, q.y]);
+
+/** One Ember Moth wing as two rounded lobes: a larger upper lobe (raised by the flap `lift`) and a smaller lower lobe. */
+export function mothWingLobes(cx: number, my: number, k: number, lift: number, side: number): { upper: { x: number; y: number }[]; lower: { x: number; y: number }[] } {
+  return {
+    upper: ellipsePts(cx + side * 13 * k, my - 10 * k * lift, 14 * k, 17 * k * lift),
+    lower: ellipsePts(cx + side * 9 * k, my + 10 * k, 8 * k, 9 * k),
+  };
+}
+
 /**
- * Ember Moth (fire minion): a faint scorch under a hovering moth. Two wings flap (angle from `phase.t`, faster as urgency
+ * Ember Moth (fire minion): a faint scorch under a hovering moth. Two wings of two lobes each flap (angle from `phase.t`, faster as urgency
  * rises, folded small while arming), a glowing core pulses between them and an ember trail drifts down behind. A frozen
  * `phase.t` (reduced motion) therefore gives one static pose.
  */
@@ -222,17 +239,31 @@ function paintEmberMoth(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPh
   }
   const lift = 0.7 + 0.3 * flap;
   const rim = 0xffd890;
+  glow.fillStyle(hot, 0.16 * a).fillEllipse(cx, my, 70 * k, 46 * k);
+  glow.fillStyle(hot, 0.14 * a).fillEllipse(cx, my, 44 * k, 30 * k);
   for (const side of [-1, 1]) {
-    const tipX = cx + side * 18 * k;
-    const tipY = my - 22 * k * lift;
-    const lowX = cx + side * 12 * k;
-    const lowY = my + 10 * k;
-    poly(under, [cx, my, tipX, tipY, tipX + side * 2 * k, tipY + 7 * k, lowX, lowY], tone(base, 0.35, 0.4), 0.95 * a);
-    glow.fillStyle(hot, 0.4 * a).fillPoints([{ x: cx, y: my }, { x: tipX, y: tipY }, { x: lowX, y: lowY }] as Phaser.Math.Vector2[], true);
-    glow.lineStyle(3, rim, 0.9 * a).strokePoints([{ x: cx, y: my }, { x: tipX, y: tipY }, { x: tipX + side * 2 * k, y: tipY + 7 * k }, { x: lowX, y: lowY }, { x: cx, y: my }] as Phaser.Math.Vector2[], false);
+    const { upper, lower } = mothWingLobes(cx, my, k, lift, side);
+    // Stacked fills stand in for a gradient: dark ember at the edge, orange mid, bright core near the body.
+    poly(under, flat(lower), tone(base, 0.35, 0.4), 0.95 * a);
+    poly(under, flat(upper), tone(base, 0.35, 0.4), 0.95 * a);
+    poly(under, flat(mothWingLobes(cx, my, k * 0.78, lift, side).upper), tone(0xe07018, 0.7, 0.8), 0.9 * a);
+    poly(under, flat(mothWingLobes(cx, my, k * 0.78, lift, side).lower), tone(0xe07018, 0.7, 0.8), 0.9 * a);
+    poly(under, flat(mothWingLobes(cx, my, k * 0.5, lift, side).upper), tone(0xffa030, 0.8, 1), 0.85 * a);
+    glow.fillStyle(hot, 0.25 * a).fillPoints(upper as Phaser.Math.Vector2[], true);
+    glow.lineStyle(3, rim, 0.9 * a).strokePoints(upper as Phaser.Math.Vector2[], true);
+    glow.lineStyle(2.4, rim, 0.85 * a).strokePoints(lower as Phaser.Math.Vector2[], true);
   }
-  under.fillStyle(0x0c0907, 0.95 * a).fillEllipse(cx, my + 2 * k, 4 * k, 12 * k);
-  for (const side of [-1, 1]) glow.lineStyle(1.5, rim, 0.85 * a).strokePoints([{ x: cx, y: my - 4 * k }, { x: cx + side * 6 * k, y: my - 4 * k - 5 * k }] as Phaser.Math.Vector2[], false);
+  // Body and antennae last, so they sit on top of the wings.
+  under.fillStyle(0x0c0907, 0.97 * a).fillEllipse(cx, my + 1 * k, 7 * k, 22 * k);
+  under.fillStyle(0x0c0907, 0.97 * a).fillEllipse(cx, my - 10 * k, 5 * k, 5 * k);
+  for (const side of [-1, 1]) {
+    const ant: { x: number; y: number }[] = [];
+    for (let i = 0; i <= 6; i++) {
+      const f = i / 6;
+      ant.push({ x: cx + side * (2 + 12 * f) * k, y: my - 12 * k - 14 * k * Math.sin(f * 1.5) + 4 * k * f * f });
+    }
+    glow.lineStyle(3, rim, 0.9 * a).strokePoints(ant as Phaser.Math.Vector2[], false);
+  }
   const pulse = 0.7 + 0.3 * Math.sin(p.t * (5 + p.urgency * 10));
   glow.fillStyle(hot, 0.2 * pulse * a).fillCircle(cx, my, 9 * k);
   glow.fillStyle(tone(0xffc060, 0.6, 1.1), 0.9 * pulse * a).fillCircle(cx, my, 3 * k);
