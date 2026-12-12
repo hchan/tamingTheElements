@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { arcadePlayfield, HAZARD_GUST_H, HAZARD_LAVA_W, HAZARD_ROCK_PX, HAZARD_WARN_TICKS, RoundPhase } from '../../data/arcade';
 import { characterId } from '../../data/ids';
 import { getCharacter } from '../../data/characters';
@@ -15,6 +15,9 @@ import { collectCommands, createObservationView, type ArcadeView, type FighterVi
 import { ArcadeTactics } from './arcade';
 import { AI_EASY, AI_HARD, AI_NORMAL, ARCADE_AI_KNOBS, hazardExit, hazardKeepOut, TURTLE } from './arcade-ai';
 import { ScriptedAI, scriptedProfileFor } from './index';
+
+// Ember Flutter pinned off: the hazard dodge is measured on fiara's hp, and a live Ember Flutter cast costs her 5 hp (SIM_VERSION 156).
+vi.mock('../../data/arcade-traps', (orig) => orig<typeof import('../../data/arcade-traps')>().then((m) => ({ ...m, EMBER_FLUTTER_ENABLED: false })));
 
 const PF = arcadePlayfield();
 const HZ = (f: number): number => ARCADE_WORLD_BASE + HAZARD_BASE + f;

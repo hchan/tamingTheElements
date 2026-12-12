@@ -462,5 +462,11 @@
  * 155: Arcade only (Classic hashes unchanged). Apocalypse goes live (ideas/done/apocalypse-golive-flip.md): `APOCALYPSE_ENABLED` true, so in the last 500 ticks of a normal round a Super command with a full meter casts the Apocalypse (every living enemy loses 35 percent max life, once per team per round) and the scripted AI uses it (Normal last 150 ticks, Hard from the window start, Easy never).
  *    Re-record reason: Arcade behaviour changes on purpose (new damage move and AI use), so Arcade goldens and the Arcade baselines are re-recorded; balance measured GO first (see the done twin).
  * (Unnumbered, no bump: the minion foundation, ideas/brainstorm/archon-adept-minion-foundation.md, adds TrapKind.minion 6, `MINIONS_ENABLED` false and an empty `MINION_HERO_ROWS`; with them off nothing plants or steps a minion, so no hash moves.)
+ * 156: Arcade only (Classic hashes unchanged). Ember Moth go-live (signature-slot3-fiara; the sim names it the Ember Flutter): `EMBER_FLUTTER_ENABLED` and
+ *    `ARCADE_AI_FLUTTER_ON` flip to true, so Fiara's slot-3 Fire Bomb chases the foe and bursts (20 damage, 56 px), a shot pops it for half, a Water
+ *    shot douses it, casting costs 5 hp (never below 1) and the cooldown is 500 ticks; the scripted AI plants it at 56-300 px. No state layout change.
+ *    Re-record reason: Ember Moth go-live (signature-slot3-fiara); Arcade behaviour changes on purpose, so Arcade goldens and the Arcade baselines are
+ *    re-recorded; balance measured GO first (1v1 Fiara +0.0pp, 2v2 +4.1pp, ideas/done/fiara-ember-flutter-balance-measure.md); Classic goldens change only in the simVersion header.
+ *    The Arcade baselines also take in the bench-heal AI flip (79edfc750, merged without a 2v2 re-record).
  */
-export const SIM_VERSION = 155;
+export const SIM_VERSION = 156;

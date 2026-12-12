@@ -56,9 +56,33 @@ function armed(): SimWorld {
   return w;
 }
 
-describe('Ember Flutter (Fiara slot 3, dark flag)', () => {
-  it('ships dark', () => {
-    expect(EMBER_FLUTTER_ENABLED).toBe(false);
+describe('Ember Flutter (Fiara slot 3, live since SIM_VERSION 156)', () => {
+  it('ships live', () => {
+    expect(EMBER_FLUTTER_ENABLED).toBe(true);
+  });
+
+  it('live defaults (no flag argument): casting takes the tithe, sets the flutter cooldown, and the bomb chases', () => {
+    const w = duel();
+    const before = w.state.hp[0] ?? 0;
+    const g = now(w.state);
+    plant(w);
+    expect(w.state.hp[0]).toBe(before - FLUTTER_TITHE_HP);
+    expect(w.state.arcade[0 * ARCADE_E + ArcadeE.trapReadyAt]).toBe(g + FLUTTER_COOLDOWN_TICKS);
+    for (let i = 0; i <= TRAP_ARM_TICKS + 20; i++) { stepTraps(w, new EventSink(now(w.state))); advanceGameClock(w.state); }
+    expect(A(w, TrapF.kind)).toBe(TrapKind.fireBomb);
+    expect(A(w, TrapF.x)).toBeGreaterThan(300);
+  });
+
+  it('live defaults: a water shot douses it and another shot pops it, without a flag argument', () => {
+    const w = armed();
+    const sink = new EventSink(now(w.state));
+    douseFlutters(w.state, sink, 1, A(w, TrapF.x) + 5, A(w, TrapF.y) + 5, 10, 10);
+    expect(A(w, TrapF.kind)).toBe(0);
+    expect(sink.events.some((e) => e.kind === SimEventKind.trapTriggered && e['reason'] === TrapReason.doused)).toBe(true);
+    const f = armed();
+    f.state.team[2] = 1; f.state.owner[2] = 1; f.state.w[2] = 10; f.state.h[2] = 10;
+    f.state.x[2] = A(f, TrapF.x) + 5; f.state.y[2] = A(f, TrapF.y) + 5;
+    expect(flutterPops(f, new EventSink(0), 2)).toBe(true);
   });
 
   it('flag on: a fire bomb with life 200 and cooldown 500', () => {
@@ -139,12 +163,12 @@ describe('Ember Flutter (Fiara slot 3, dark flag)', () => {
     expect(f.state.hp[1]).toBeLessThan(10_000);
   });
 
-  it('flag off: plain Fire Bomb, shots pass, hash equals the no-flag run', () => {
+  it('flag off: plain Fire Bomb, shots pass, hash differs from the live (default) run', () => {
     const w = duel();
     plant(w, false);
     const x = duel();
     plant(x);
-    expect(hash(w.state)).toBe(hash(x.state));
+    expect(hash(w.state)).not.toBe(hash(x.state));
     expect(w.state.arcade[0 * ARCADE_E + ArcadeE.trapReadyAt]).toBe(now(w.state) + TRAP_COOLDOWN_TICKS);
     expect(flutterPops(w, new EventSink(0), 2, false)).toBe(false);
   });

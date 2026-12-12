@@ -12,6 +12,9 @@ import { AI_NORMAL, ZONER } from '../../src/core/agents/scripted-ai/arcade-ai';
 import * as rules from '../../src/core/agents/scripted-ai/arcade-minion';
 import { SETUP } from '../../src/core/agents/scripted-ai/arcade-test-kit';
 
+// Ember Flutter pinned off: the minion rule is tested alone; the live Ember Flutter rule (SIM_VERSION 156) would also plant for fiara.
+vi.mock('../../src/core/data/arcade-traps', (orig) => orig<typeof import('../../src/core/data/arcade-traps')>().then((m) => ({ ...m, EMBER_FLUTTER_ENABLED: false })));
+
 // The minion map is every hero on row 1 when `map.on` (the Proxy pattern of tests/repo/minion-foundation-dark.test.ts).
 const map = vi.hoisted(() => ({ on: false }));
 vi.mock('../../src/core/data/arcade-minions', async (orig) => {

@@ -18,28 +18,28 @@
   "timeouts": 0,
   "winRates": {
     "abyssor": 0.424,
-    "brazgor": 0.478,
+    "brazgor": 0.484,
     "curomo": 0.503,
     "cyclonius": 0.549,
-    "durrok": 0.508,
-    "echo": 0.484,
+    "durrok": 0.505,
+    "echo": 0.473,
     "fiara": 0.514,
     "glimmaw": 0.53,
     "hyalia": 0.541,
-    "ishimi": 0.527,
-    "kindrel": 0.484,
+    "ishimi": 0.522,
+    "kindrel": 0.492,
     "lavax": 0.549,
-    "morblass": 0.579,
+    "morblass": 0.582,
     "nykra": 0.495,
     "ouroth": 0.543,
-    "pax": 0.443,
+    "pax": 0.44,
     "quarrak": 0.478,
-    "rokcore": 0.44,
+    "rokcore": 0.448,
     "sindarosa": 0.55,
     "treenoc": 0.413,
     "umbrel": 0.546,
     "vortigal": 0.457,
-    "wispera": 0.424,
+    "wispera": 0.421,
     "zephra": 0.542
   },
   "styleSummary": {
@@ -55,13 +55,13 @@
         },
         {
           "games": 2304,
-          "winRate": 0.445
+          "winRate": 0.444
         }
       ],
       [
         {
           "games": 2304,
-          "winRate": 0.555
+          "winRate": 0.556
         },
         {
           "games": 2112,
@@ -71,7 +71,7 @@
     ],
     "crossMeleeVsRanged": {
       "games": 2304,
-      "winRate": 0.445,
+      "winRate": 0.444,
       "stdErr": 0.01
     },
     "meanWinRate": {
@@ -84,19 +84,19 @@
     },
     "byElement": {
       "air": {
-        "melee": 0.455,
+        "melee": 0.45,
         "ranged": 0.544,
-        "gap": -0.089
+        "gap": -0.094
       },
       "earth": {
-        "melee": 0.455,
-        "ranged": 0.488,
-        "gap": -0.033
+        "melee": 0.453,
+        "ranged": 0.491,
+        "gap": -0.038
       },
       "fire": {
-        "melee": 0.502,
+        "melee": 0.506,
         "ranged": 0.538,
-        "gap": -0.036
+        "gap": -0.032
       },
       "water": {
         "melee": 0.474,

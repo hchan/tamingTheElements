@@ -1,5 +1,5 @@
 import {
-  ALL_ABILITIES, ABILITY_NAMES, ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER,
+  ALL_ABILITIES, ABILITY_NAMES, ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, EMBER_FLUTTER_ENABLED, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER,
   RIME_URCHIN_ENABLED, SIGNATURE_TRAP_TEXT, SLIME_OWNER, TRAP_DESCRIPTIONS, TRAP_NAMES, TUSK_OWNER, URCHIN_OWNER,
 } from '@core/index';
 /**
@@ -79,7 +79,7 @@ export function trapTextOfElement(kind: number | undefined): string | undefined 
   return t === '' ? undefined : t;
 }
 
-/** Which signature-trap flags are on; `REAL_TRAP_FLAGS` mirrors the dark sim flags (all false today). */
+/** Which signature-trap flags are on; `REAL_TRAP_FLAGS` mirrors the sim flags (flutter is live, the rest dark). */
 export interface SignatureTrapFlags {
   readonly tusks: boolean; readonly leech: boolean; readonly maw: boolean; readonly lava: boolean; readonly slime: boolean; readonly urchin: boolean;
   /** Optional so callers that build the older six-flag object keep compiling; absent means off. */
@@ -87,8 +87,9 @@ export interface SignatureTrapFlags {
 }
 export const REAL_TRAP_FLAGS: SignatureTrapFlags = {
   tusks: GRAVE_TUSKS_ENABLED, leech: BRINE_LEECH_ENABLED, maw: ASH_MAW_ENABLED, lava: LAVA_CRACK_ENABLED, slime: BLOAT_SLIME_ENABLED, urchin: RIME_URCHIN_ENABLED,
-  // chime/shell/devil/flutter/gnarl stay absent (off) until src/core/index.ts re-exports RESONANCE_CHIME_ENABLED, STONE_SHELL_ENABLED,
-  // DUST_DEVIL_ENABLED, EMBER_FLUTTER_ENABLED, GNARLROOT_ENABLED and the *_OWNER ids (an import from @core/data is lint-restricted).
+  flutter: EMBER_FLUTTER_ENABLED,
+  // chime/shell/devil/gnarl stay absent (off) until src/core/index.ts re-exports RESONANCE_CHIME_ENABLED, STONE_SHELL_ENABLED,
+  // DUST_DEVIL_ENABLED, GNARLROOT_ENABLED and the *_OWNER ids (an import from @core/data is lint-restricted).
 };
 
 /** Player-facing name of a hero signature slot-3 trap when that hero flag is on, else undefined. */

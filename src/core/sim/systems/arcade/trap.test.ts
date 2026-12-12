@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   RoundPhase, TRAP_ARM_TICKS, TRAP_BLAST_PX, TRAP_BOX_PX, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TRAP_FIRE_DAMAGE,
   TRAP_GUST_KB_Q4, TRAP_HIT_FLOOR, TRAP_LIFE_TICKS, TRAP_PM_CAP, TRAP_MIN_GAP_PX, TRAP_PLACE_PX, TRAP_PUDDLE_LINGER_TICKS,
@@ -20,6 +20,9 @@ import type { SimWorld } from '../../world';
 import { skipIntro } from './round-testkit';
 import { inTrapRecovery, isStunned, trapSlowPm } from './stun';
 import { trapCount, trapKindOf } from './trap';
+
+// Ember Flutter pinned off: these tests cover the plain Fire Bomb, and fiara (the default fire hero here) plants the Ember Flutter since SIM_VERSION 156.
+vi.mock('../../../data/arcade-traps', (orig) => orig<typeof import('../../../data/arcade-traps')>().then((m) => ({ ...m, EMBER_FLUTTER_ENABLED: false })));
 
 const E = (id: number, f: number): number => id * ARCADE_E + f;
 const AW = (f: number): number => ARCADE_WORLD_BASE + f;
