@@ -20,8 +20,6 @@ const LEGACY = new Set([
   'tests/repo/pc-remote-upload-timeout.test.ts',
   'tests/repo/portrait-body-plans-py.test.ts',
   'tests/repo/portrait-mesh-py.test.ts',
-  'tests/repo/pre-push-hook.test.ts',
-  'tests/repo/rm-merged-worktrees-live.test.ts',
   'tests/repo/tick-lock.test.ts',
 ]);
 
