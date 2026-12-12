@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { START } from './parity/helpers';
 import { waitFor } from './support/wait';
 
-// Power points enabled in `?ff=boardDemo` (ideas/brainstorm/archon-power-points.md): the held readout shows. Shot goes to
+// Power points enabled in `?ff=boardDemo` (ideas/done/archon-power-points.md): the held readout shows. Shot goes to
 // .scratch/board-power-points/ (or $SHOT_DIR).
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/board-power-points';
 
