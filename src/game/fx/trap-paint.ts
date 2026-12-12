@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { ASH_MAW_ENABLED, BRINE_LEECH_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, TRAP_BOX_PX, TrapKind } from '@core/index';
+import { ASH_MAW_ENABLED, BRINE_LEECH_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, RIME_URCHIN_ENABLED, TRAP_BOX_PX, TrapKind, URCHIN_OWNER } from '@core/index';
+import { paintRimeUrchinTrap } from './rime-urchin-paint';
 import { paintAshMawTrap } from './ash-maw-paint';
 import { paintBrineLeechTrap } from './brine-leech-paint';
 import { paintMagmaVentTrap } from './magma-vent-paint';
@@ -230,7 +231,12 @@ export type TrapPainter = (under: Gfx, glow: Gfx, cx: number, cy: number, phase:
 export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust, paintEmberMoth];
 
 /** Draws one trap of `kind` with its top-left at (x, y); false when the kind has no painter. */
-export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false, lava: boolean = LAVA_CRACK_ENABLED, maw: boolean = ASH_MAW_ENABLED): boolean {
+export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false, lava: boolean = LAVA_CRACK_ENABLED, maw: boolean = ASH_MAW_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED): boolean {
+  // Dark flag (RIME_URCHIN_ENABLED): only a Spike planted by URCHIN_OWNER (Morblass) is the Rime Urchin; `latched` then means the burst pose.
+  if (urchin && kind === TrapKind.spike && owner === URCHIN_OWNER) {
+    paintRimeUrchinTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched);
+    return true;
+  }
   // Dark flag (ASH_MAW_ENABLED): only a Spike planted by MAW_OWNER (Sindarosa) is the Ash Maw; `latched` then means the bite pose.
   if (maw && kind === TrapKind.spike && owner === MAW_OWNER) {
     paintAshMawTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched);
