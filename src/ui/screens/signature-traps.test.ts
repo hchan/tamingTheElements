@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SIGNATURE_TRAP_TEXT } from '@core/menu-index';
-import { enabledSignatureHeroes, signatureTrapVariants } from './signature-traps';
+import { enabledSignatureHeroes, SIGNATURE_TRAP_COUNTERPLAY, signatureTrapVariants } from './signature-traps';
 
 const BANNED = /classic|arcade|ruleset|capture/i;
 const ALL_FLAGS = { tusks: true, leech: true, maw: true, lava: true, slime: true, urchin: true, chime: true, devil: true, flutter: true };
@@ -21,6 +21,14 @@ describe('signature traps', () => {
   it('uses no banned player-facing words', () => {
     for (const v of variants) expect(`${v.name} ${v.effect}`).not.toMatch(BANNED);
     for (const t of Object.values(SIGNATURE_TRAP_TEXT)) expect(JSON.stringify(t)).not.toMatch(BANNED);
+  });
+
+  it('the six counterplay heroes show a counterplay word in their effect', () => {
+    for (const id of ['curomo', 'sindarosa', 'lavax', 'ishimi', 'pax', 'echo']) {
+      const v = variants.find((x) => x.heroId === id);
+      expect(v?.effect, id).toMatch(/Guard|Dash|Cleanse|leave|water|fire/i);
+      expect(v?.effect, id).toContain(SIGNATURE_TRAP_COUNTERPLAY[id] ?? 'missing');
+    }
   });
 
   it('nothing enabled gives nothing, and unknown ids and repeats are skipped', () => {

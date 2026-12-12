@@ -31,6 +31,19 @@ export function enabledSignatureHeroes(flags: SignatureFlags = REAL_SIGNATURE_FL
 }
 
 /**
+ * One counterplay sentence per hero, appended to the Guide effect line. Each is backed by sim code or a sim test (trap-leech, trap-maw,
+ * trap-lava, trap-slime, trap-chime, applyArcadeHit guard); Dash, Cleanse and water claims the sim does not back are left out.
+ */
+export const SIGNATURE_TRAP_COUNTERPLAY: Readonly<Record<string, string>> = {
+  curomo: 'Dash, Cleanse or any hit breaks the latch; Guard blocks it.',
+  sindarosa: 'Cleanse frees the root.',
+  lavax: 'Guard stops the pool drip.',
+  ishimi: 'Cleanse clears the slow.',
+  pax: 'Guard cuts the hit to chip damage.',
+  echo: 'Leave the ring before the second chime or Guard it.',
+};
+
+/**
  * Signature slot-3 traps for the heroes whose flags are on (`enabled` = hero ids). Nothing enabled gives an empty list, so the Trap card
  * stays as it is until a flag is turned on; unknown ids are skipped. Order follows `enabled`, without repeats.
  */
@@ -38,7 +51,9 @@ export function signatureTrapVariants(enabled: readonly string[]): readonly Sign
   const out: SignatureTrapVariant[] = [];
   for (const heroId of new Set(enabled)) {
     const t = Object.hasOwn(SIGNATURE_TRAP_TEXT, heroId) ? SIGNATURE_TRAP_TEXT[heroId] : undefined;
-    if (t !== undefined) out.push({ heroId, name: t.name, effect: t.effect });
+    if (t === undefined) continue;
+    const c = Object.hasOwn(SIGNATURE_TRAP_COUNTERPLAY, heroId) ? SIGNATURE_TRAP_COUNTERPLAY[heroId] : undefined;
+    out.push({ heroId, name: t.name, effect: c === undefined ? t.effect : `${t.effect} ${c}` });
   }
   return out;
 }
