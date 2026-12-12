@@ -1,0 +1,56 @@
+import { test } from '@playwright/test';
+import { HEROES, INTRO, KO_TO_ROUND_END, foeOf, ids, open1v1, open2v2, place, raf, setup, shooter, step } from './support/facing-shots';
+
+// Hero facing in the round-end and tag states (idea hero-facing-wrong-direction-1212, slice hero-facing-uncovered-states-1212):
+// victory and KO on the field and on the result card (the approved stills), and the tag-in entrance, for the hero on the left
+// and on the right of its foe. Asserts nothing about pixels; judged by eye (SHOT_DIR=<dir> saves them, else the test output dir).
+const SIDES = [['left', 500, 700], ['right', 700, 500]] as const;
+
+for (const slug of HEROES) {
+  const other = foeOf(slug);
+  test(`facing victory and KO ${slug}`, async ({ page }, info) => {
+    test.setTimeout(420_000);
+    const shot = shooter(page, 'end', slug, info.outputDir);
+    // Won and lost: the foe (then the hero) is set to 0 hp in rounds 1 and 2, so the match ends 2-0 and the result card shows the still.
+    for (const [kind, loser] of [['victory', 1], ['ko', 0]] as const) {
+      await open1v1(page, slug, other);
+      const me = await ids(page, 0);
+      const them = await ids(page, 1);
+      for (const [i, [side, meX, foeX]] of SIDES.entries()) {
+        await setup(page, me, them, meX, foeX);
+        await page.evaluate(`window.__TTE__.arena.setHp(${loser === 1 ? them : me}, 0)`);
+        await step(page, 26);
+        await shot(`${side}-${kind}-a`);
+        await step(page, 50);
+        await shot(`${side}-${kind}-b`);
+        if (i === 0) await step(page, KO_TO_ROUND_END + INTRO);
+      }
+      await step(page, 200);
+      // The result card: wait for the approved still when this hero has one (heroes without one keep the portrait card).
+      await page.locator('.matchEndMain').waitFor({ timeout: 5_000 }).catch(() => undefined);
+      await page.locator('.matchEndStill, .matchEndKoStill').first().waitFor({ timeout: 5_000 }).catch(() => undefined);
+      await raf(page);
+      await shot(`${kind}-card`, true);
+    }
+  });
+
+  test(`facing tag-in ${slug}`, async ({ page }, info) => {
+    test.setTimeout(420_000);
+    const shot = shooter(page, 'tag', slug, info.outputDir);
+    for (const [side, meX, foeX] of SIDES) {
+      // The hero is the partner: the lead is KO'd and the hero steps in at once.
+      await open2v2(page, other, slug, other === 'fiara' ? 'brazgor' : 'fiara');
+      const lead = await ids(page, 0);
+      const foe = await ids(page, 1);
+      await place(page, foe, foeX, 300);
+      await place(page, lead, meX, 300);
+      await page.evaluate(`window.__TTE__.arena.setHp(${lead}, 0)`);
+      await step(page, 1);
+      await place(page, await ids(page, 0), meX, 300);
+      await step(page, 1);
+      await shot(`${side}-tagin-a`);
+      await step(page, 8);
+      await shot(`${side}-tagin-b`);
+    }
+  });
+}
