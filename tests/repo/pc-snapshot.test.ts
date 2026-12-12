@@ -65,8 +65,9 @@ describe('planSource', () => {
     writeFileSync(join(work, 'a.txt'), 'two\n');
     const p = planSource(work, 'j-local2');
     expect(p.bundle).toBeDefined();
-    expect(git(work, 'show', `${p.tree}:.claude/settings.local.json`)).toBe('{}\n');
-    expect(git(work, 'show', `${p.tree}:a.txt`)).toBe('two\n');
+    const tree = String(p.tree);
+    expect(git(work, 'show', `${tree}:.claude/settings.local.json`)).toBe('{}\n');
+    expect(git(work, 'show', `${tree}:a.txt`)).toBe('two\n');
   });
 
   it('bundles a dirty tree with untracked files; HEAD, index and tree stay untouched', () => {
