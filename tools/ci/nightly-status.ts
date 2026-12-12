@@ -1,6 +1,6 @@
 // Nightly full e2e on the PC: the recorded status and its pure logic. No fs, no git, no clock (callers inject them).
 // The status file lives in `<git common dir>/tte-gate/nightly-status.json`; see tools/ci/nightly-e2e.ts and docs/TESTING.md.
-import { errorLinesOf } from './e2e-report';
+import { errorLinesOf, stripAnsi } from './e2e-report';
 import { redact } from './redact';
 import { ageText, briefLine, otherErrorsNote, type TouchedSince } from './nightly-status-lines';
 
@@ -20,9 +20,20 @@ export interface TestRef {
   /** Spec line and first error line of a failed test (from the JSON report); absent in older statuses. */
   readonly line?: number;
   readonly error?: string;
+  /** First EXCERPT_MAX chars of the first failing attempt's full message (ANSI stripped, redacted); absent in older statuses. */
+  readonly excerpt?: string;
   /** Distinct first-error lines of collapsed repeats that differ from `error` (dedupeByTitle); absent when all repeats agree. */
   readonly otherErrors?: readonly string[];
 }
+
+export const EXCERPT_MAX = 600;
+/** Bounded, ANSI-stripped, redacted head of a Playwright error message; undefined when empty. */
+export function errorExcerpt(message: string | undefined): string | undefined {
+  const t = redact(stripAnsi(message ?? '')).trim().slice(0, EXCERPT_MAX);
+  return t === '' ? undefined : t;
+}
+/** The excerpt on one line (newlines folded to spaces), for status output. */
+export const excerptLine = (t: TestRef): string => (t.excerpt ?? '').replace(/\s*\n\s*/g, ' ');
 
 /** `file:line` plus the first error line, e.g. for "Do next" lines; just the file when no detail was recorded. */
 export function refWhere(t: TestRef): string {
@@ -120,7 +131,8 @@ export function parseResults(json: unknown): Results {
       const base = { file: spec.file ?? f, title: [...path, spec.title ?? ''].filter(Boolean).join(' > ') };
       const failRes = (spec.tests ?? []).flatMap((t) => t.results ?? []).find((r) => r.status !== 'passed' && r.status !== 'skipped' && r.error?.message);
       const err = errorLinesOf(failRes?.error?.message)[0];
-      const ref: TestRef = { ...base, ...(spec.line ? { line: spec.line } : {}), ...(err ? { error: redact(err).slice(0, 200) } : {}) };
+      const exc = errorExcerpt(failRes?.error?.message);
+      const ref: TestRef = { ...base, ...(spec.line ? { line: spec.line } : {}), ...(err ? { error: redact(err).slice(0, 200) } : {}), ...(exc ? { excerpt: exc } : {}) };
       const statuses = (spec.tests ?? []).map((t) => t.status);
       // One entry per test (a spec runs once per project/repeat): Playwright's stats count tests, so the list must too.
       const bad = statuses.filter((x) => x === 'unexpected').length;
@@ -350,6 +362,7 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
       const since = unrec ? touchedSince?.(t.file) : undefined;
       out.push(`  [${unrec ? 'NEW' : 'known-red'}] ${t.file}${t.line ? `:${String(t.line)}` : ''}: ${t.title}${t.times ? ` (x${String(t.times)})` : ''}${since ? ` (touched since: ${since})` : ''}`);
       if (t.error) out.push(`    error: ${t.error}`);
+      if (t.excerpt) out.push(`    excerpt: ${excerptLine(t)}`);
       if (unrec) out.push(`    brief: ${briefLine(t, since)}`);
     }
   } else out.push(`nightly e2e: not-run (${s.reason}) for ${short}`);
@@ -366,6 +379,7 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
   if (s.counts && s.prevTotal !== undefined && s.counts.total < s.prevTotal) out.push(`  WARNING: ${String(s.counts.total)} specs ran, fewer than the previous run (${String(s.prevTotal)}); specs may be missing; a closed known-red entry also drops its file from the important set, so compare \`tsx tools/ci/e2e-nightly-set.ts important\` at both shas`);
   if (s.previewExited !== undefined) out.push(`  preview server exits: ${String(s.previewExited)}${s.previewExited ? ' (see e2e-server.log)' : ''}`);
   if (s.flaky.length) out.push(`  ${String(s.flaky.length)} flaky`);
+  for (const t of s.flaky) if (t.excerpt) out.push(`    flaky ${t.file}${t.line ? `:${String(t.line)}` : ''}: ${excerptLine(t)}`);
   if (s.state !== 'pending' && isStale(s, nowMs)) out.push(`nightly e2e: STALE, older than ${String(STALE_HOURS)} h; treat as not-run (warning only)`);
   return out;
 }
