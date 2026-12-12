@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRINE_LEECH_ENABLED, TRAP_BOX_PX, TrapKind } from '@core/index';
+import { BRINE_LEECH_ENABLED, LEECH_OWNER, TRAP_BOX_PX, TrapKind } from '@core/index';
 import { LEECH_JOINTS, LEECH_STATIC_T, leechPose, leechStateOf, paintBrineLeech, paintBrineLeechTrap, type LeechState } from './brine-leech-paint';
 import { paintTrap } from './trap-paint';
 import type { TrapPhase } from './trap-fx';
@@ -61,11 +61,11 @@ describe('paintBrineLeech', () => {
 
 describe('Puddle path switch (BRINE_LEECH_ENABLED)', () => {
   const armed = ph(0.4);
-  const draw = (kind: number, leech?: boolean, phase: TrapPhase = armed): string => {
+  const draw = (kind: number, leech?: boolean, phase: TrapPhase = armed, owner = LEECH_OWNER, latched = false): string => {
     const u = recordGfx();
     const g = recordGfx();
     if (leech === undefined) paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, 0x3aa0ff);
-    else paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, 0x3aa0ff, leech);
+    else paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, 0x3aa0ff, leech, owner, latched);
     return JSON.stringify([u.calls, g.calls]);
   };
   it('is off in the shipped data, so the default Puddle look is unchanged', () => {
@@ -78,6 +78,20 @@ describe('Puddle path switch (BRINE_LEECH_ENABLED)', () => {
     const g = recordGfx();
     paintBrineLeechTrap(u.gfx, g.gfx, 100 + TRAP_BOX_PX / 2, 200 + TRAP_BOX_PX / 2, armed, 1, 0x3aa0ff);
     expect(draw(TrapKind.puddle, true)).toBe(JSON.stringify([u.calls, g.calls]));
+  });
+  it('flag on: a Puddle owned by anyone but Curomo stays a Puddle', () => {
+    expect(draw(TrapKind.puddle, true, armed, 'fiara')).toBe(draw(TrapKind.puddle, false));
+    expect(draw(TrapKind.puddle, true, armed, '')).toBe(draw(TrapKind.puddle, false));
+    expect(draw(TrapKind.puddle, true, armed, 'fiara', true)).toBe(draw(TrapKind.puddle, false));
+  });
+  it('a latched Curomo leech draws the latch pose, not the idle slither', () => {
+    expect(leechStateOf(ph(0.4), true).state).toBe('latch');
+    expect(leechStateOf(ph(0.4, 0.5), true).state).toBe('cast');
+    const u = recordGfx();
+    const g = recordGfx();
+    paintBrineLeech(u.gfx, g.gfx, 100 + TRAP_BOX_PX / 2, 200 + TRAP_BOX_PX / 2, armed, 1, 0x3aa0ff, 'latch');
+    expect(draw(TrapKind.puddle, true, armed, LEECH_OWNER, true)).toBe(JSON.stringify([u.calls, g.calls]));
+    expect(draw(TrapKind.puddle, true, armed, LEECH_OWNER, true)).not.toBe(draw(TrapKind.puddle, true));
   });
   it('other kinds ignore the flag', () => {
     for (const k of [TrapKind.fireBomb, TrapKind.spike, TrapKind.gust, TrapKind.moth]) expect(draw(k, true)).toBe(draw(k, false));

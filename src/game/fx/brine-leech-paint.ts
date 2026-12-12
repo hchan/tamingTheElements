@@ -91,17 +91,18 @@ export function paintBrineLeech(
 
 /**
  * The leech as a `TrapPainter` (what the Puddle painter path calls when the leech flag is on): arming is the cast pose, the last
- * ticks of life (`phase.urgency` 0 to 1) are the death pose fading out, otherwise it slithers. The trap view carries no latch
- * state, so the latch pose is reached only by calling `paintBrineLeech` with `'latch'`.
+ * ticks of life (`phase.urgency` 0 to 1) are the death pose fading out, a latched leech (`RenderArcade.trapLatched`) shows the latch
+ * pose, otherwise it slithers.
  */
-export function leechStateOf(phase: TrapPhase): { state: LeechState; fade: number } {
+export function leechStateOf(phase: TrapPhase, latched = false): { state: LeechState; fade: number } {
   if (phase.arm < 1) return { state: 'cast', fade: 1 };
+  if (latched) return { state: 'latch', fade: 1 };
   if (phase.urgency > 0) return { state: 'death', fade: 1 - phase.urgency };
   return { state: 'idle', fade: 1 };
 }
 
-export function paintBrineLeechTrap(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, base: number): void {
-  const { state, fade } = leechStateOf(p);
+export function paintBrineLeechTrap(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, base: number, latched = false): void {
+  const { state, fade } = leechStateOf(p, latched);
   // Reduced motion arrives as the frozen clock (t = LEECH_STATIC_T) with no urgency; the pose helper then matches the static pose.
   paintBrineLeech(under, glow, cx, cy, p, a, base, state, p.t === LEECH_STATIC_T, fade);
 }
