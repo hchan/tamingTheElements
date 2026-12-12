@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveIdeasRebase } from '../../tools/ci/merge-queue-pure';
+import { mergeIdeaSides, resolveIdeasRebase } from '../../tools/ci/merge-queue-pure';
 
 const idea = (extra: string): string => `---\nstatus: idea\n---\n# x\n${extra}\n`;
 
@@ -64,5 +64,30 @@ describe('resolveIdeasRebase (ideas-only rebase conflicts)', () => {
     const f = 'ideas/brainstorm/a.md';
     const { d } = deps([[f]], { [f]: [undefined, idea('x')] });
     expect(resolveIdeasRebase({ ...d, moved: () => ({ path: 'src/a.md', text: 'x' }) })).toBe(false);
+  });
+});
+
+describe('mergeIdeaSides link-target repeats', () => {
+  const doc = (l: string): string => `---\nstatus: idea\n---\n# x\n${l}\n`;
+  const P = 'ideas/brainstorm/x.md';
+  it('does not re-add a theirs line that differs only in a link target', () => {
+    const out = mergeIdeaSides(P, doc('See [plan](docs/new.md) for details'), doc('See [plan](docs/old.md) for details'));
+    expect(out.match(/See \[plan\]/g)).toHaveLength(1);
+    expect(out).toContain('docs/new.md');
+  });
+  it('does not re-add a line with the same text before the first link', () => {
+    const out = mergeIdeaSides(P, doc('Related work is tracked in [a](n.md)'), doc('Related work is tracked in [b](o.md) and more'));
+    expect(out.match(/Related work is tracked/g)).toHaveLength(1);
+  });
+  it('still appends a genuinely new theirs line', () => {
+    const out = mergeIdeaSides(P, doc('See [plan](docs/new.md)'), doc('A brand new line'));
+    expect(out).toContain('A brand new line');
+  });
+  it('is idempotent when merged repeatedly', () => {
+    const ours = doc('See [plan](docs/new.md) for details');
+    const theirs = doc('See [plan](docs/old.md) for details\nExtra');
+    const once = mergeIdeaSides(P, ours, theirs);
+    expect(mergeIdeaSides(P, once, theirs)).toBe(once);
+    expect(mergeIdeaSides(P, once, ours)).toBe(once);
   });
 });
