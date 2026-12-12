@@ -138,8 +138,7 @@ const ARCADE_DIGIT: Readonly<Partial<Record<GameAction, number>>> = { super: 5, 
  * The one key name an action wears on its action-bar box, and so in every hint that names it (the first-run card reads this too, so the two cannot drift).
  * The numbered action row (3 Trap, 4 Weather, 5 Super, 6 Guard, 7 Dash, 8 Charge, 9 Tag, 0 Tag 2): a box wears its number while that number key is bound to it, else its first key.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept so action-bar-layout callers need no change; the label no longer depends on the mode
-export function actionKeyLabel(bindings: Bindings, action: GameAction, _arcade = false): string | undefined {
+export function actionKeyLabel(bindings: Bindings, action: GameAction): string | undefined {
   const digit = ARCADE_DIGIT[action];
   const keys = bindings[action];
   const numberKey = digit !== undefined ? `Digit${String(digit)}` : action === 'elemental' ? 'Minus' : action === 'cleanse' ? 'Equal' : undefined;
