@@ -44,3 +44,4 @@ export type { Agent } from './agents/agent';
 export type { MatchSetup } from './sim/match';
 export type { ReplayFile } from './replay/format';
 export type { ArenaCheat, BenchRow, TickCheats } from './tester/cheats';
+export { ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, CHIME_OWNER, DEVIL_OWNER, DUST_DEVIL_ENABLED, EMBER_FLUTTER_ENABLED, FLUTTER_OWNER, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, RESONANCE_CHIME_ENABLED, RIME_URCHIN_ENABLED, SLIME_OWNER, TUSK_OWNER, URCHIN_OWNER } from './data/arcade-traps';
