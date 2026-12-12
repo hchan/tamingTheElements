@@ -182,6 +182,7 @@
     "tutorial-hero-drill.spec.ts": "P2",
     "tour.spec.ts": "P0",
     "trap-art.spec.ts": "P2",
+    "trap-slime-shot.spec.ts": "P2",
     "versus-desktop-grid.spec.ts": "P1",
     "water-props-shot.spec.ts": "P2",
     "versus-hero-pick.spec.ts": "P0",
