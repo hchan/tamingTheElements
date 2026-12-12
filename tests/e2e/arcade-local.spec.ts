@@ -111,9 +111,9 @@ test('Two players is a 3v3 duel: three hero selects each, both players tag with 
   expect(start[0]?.slice(0, 3)).toEqual(['IN Sindarosa', expect.stringMatching(/^BENCH Pax [▲≈■●◆] 100%$/), expect.stringMatching(/^BENCH Curomo [▲≈■●◆] 100%$/)]);
   expect(start[1]?.slice(0, 3)).toEqual(['IN Fiara', expect.stringMatching(/^BENCH Echo [▲≈■●◆] 100%$/), expect.stringMatching(/^BENCH Lavax [▲≈■●◆] 100%$/)]);
   // Player 1 tags with 4 (Tag 2): Curomo in. Player 2 tags with Period (Tag): Echo in.
-  await page.keyboard.down('Digit4');
+  await page.keyboard.down('Digit0');
   await stepLive(page, 1);
-  await page.keyboard.up('Digit4');
+  await page.keyboard.up('Digit0');
   await page.keyboard.down('Period');
   await stepLive(page, 1);
   await page.keyboard.up('Period');

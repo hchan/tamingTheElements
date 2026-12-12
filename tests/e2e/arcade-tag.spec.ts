@@ -102,9 +102,9 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance', async ({ p
   // A tag pressed during FIGHT! is not swallowed: the call waits for the banner at most BANNER_WAIT_TICKS (15 view ticks), then plays in full.
   const [lead] = await characters(page, 0);
   await page.evaluate(`window.__TTE__.arena.setHp(${String(lead?.id)}, ${String(Math.round((lead?.maxHp ?? 0) * 0.4))})`);
-  await page.keyboard.down('Digit3');
+  await page.keyboard.down('Digit9');
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-  await page.keyboard.up('Digit3');
+  await page.keyboard.up('Digit9');
   const tagged = await tag(page);
   expect(tagged).toMatchObject({ call: 'TAG!', flashes: 1, ko: false });
   expect(tagged?.callScale).toBeGreaterThan(1);
@@ -206,9 +206,9 @@ test('3v3: the third hero only in 3v3, a BENCH line each, Tag 2 on the 4 key, th
   expect(start?.lines[1]).toHaveLength(4);
   expect(start?.lines[1]?.[0]).toBe('IN Fiara');
   // Tag 2 (the 4 key) brings the third hero in; the bench reads in roster order.
-  await page.keyboard.down('Digit4');
+  await page.keyboard.down('Digit0');
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-  await page.keyboard.up('Digit4');
+  await page.keyboard.up('Digit0');
   const tagged = await tag(page);
   expect(tagged).toMatchObject({ call: 'TAG!', flashes: 1 });
   expect(tagged?.lines[0]?.slice(0, 3)).toEqual(['IN Curomo', expect.stringMatching(/^BENCH Sindarosa [▲≈■●◆] 100%$/), expect.stringMatching(/^BENCH Pax [▲≈■●◆] 100%$/)]);
@@ -240,10 +240,10 @@ test('3v3: the third hero only in 3v3, a BENCH line each, Tag 2 on the 4 key, th
 test('reduced motion keeps the call at full size; 1v1 builds no tag view and no Tag button', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await fight2v2(page);
-  await page.keyboard.down('Digit3');
+  await page.keyboard.down('Digit9');
   await frames(page);
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-  await page.keyboard.up('Digit3');
+  await page.keyboard.up('Digit9');
   expect(await tag(page)).toMatchObject({ call: 'TAG!', callScale: 1, flashes: 1 });
 
   await page.goto('about:blank');
@@ -262,19 +262,19 @@ test('swap press: one tag per press (a held key does not chain), and a press in 
   await fight2v2(page);
   const notice = (): Promise<string> => page.evaluate<string>(`window.__TTE__.arena.swapNotice()`);
   const press = async (): Promise<void> => {
-    await page.keyboard.down('Digit3');
+    await page.keyboard.down('Digit9');
     await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-    await page.keyboard.up('Digit3');
+    await page.keyboard.up('Digit9');
   };
   expect(await notice()).toBe('');
-  await page.keyboard.down('Digit3');
+  await page.keyboard.down('Digit9');
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
   expect((await tag(page))?.lines[0]?.[0]).toBe('IN Pax');
   expect(await notice()).toBe(''); // the tag went through: no refusal
   // Still held through the cooldown and past it: no second tag.
   await page.evaluate(`window.__TTE__.arena.stepLive(200)`);
   expect((await tag(page))?.lines[0]?.[0]).toBe('IN Pax');
-  await page.keyboard.up('Digit3');
+  await page.keyboard.up('Digit9');
   // A fresh press once ready tags back; the next one, inside the cooldown, is refused with a visible line.
   // The Arcade AI may stun the hero meanwhile (a swap is refused while stunned), so a press retries until it is not stunned.
   const pressUntil = async (done: () => Promise<boolean>): Promise<void> => {
@@ -360,9 +360,9 @@ test('swap flash: a glint stripe on the bar, the rest of the bar not dimmed', as
   await fight2v2(page);
   await step(page, 1);
   const canvas = page.locator('#game canvas');
-  await page.keyboard.down('Digit3');
+  await page.keyboard.down('Digit9');
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-  await page.keyboard.up('Digit3');
+  await page.keyboard.up('Digit9');
   await frames(page);
   await step(page, 1);
   await frames(page);

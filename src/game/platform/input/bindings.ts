@@ -35,26 +35,26 @@ export const DEFAULT_BINDINGS: Bindings = {
   right: ['ArrowRight', 'KeyD'],
   slot1: ['Digit1', 'Space'],
   slot2: ['Digit2', 'Enter'],
-  slot3: ['Digit3'],
-  slot4: ['Digit4'],
-  slot5: ['Digit5'],
+  // Tag 1 and Tag 2 close the number row (9, 0); hero slots are 1, 2 and 3 (the signature trap), then Weather, Super, Guard, Dash, Charge.
+  slot3: ['Digit9'],
+  slot4: ['Digit0'],
+  // Tag 3 is the fourth hero, which only a Classic party has: no number key left, so Backslash.
+  slot5: ['Backslash'],
   capture: ['KeyC'],
   // Arcade only (key-map drops it in Classic). Plain X: Shift-X stays the tester cheat.
-  // The numbered action row (Charge 5, Weather 6, Dash 7, Guard 8, Super 9, after Tag 3 / Tag 2 4) adds a DigitN alternate
+  // The numbered action row (Trap 3, Weather 4, Super 5, Guard 6, Dash 7, Charge 8, then Tag 9 / Tag 2 0) adds a DigitN alternate
   // to each Arcade action; the letter keys stay as the primary.
-  super: ['KeyX', 'Digit9'],
+  super: ['KeyX', 'Digit5'],
   // Arcade only too (FUN-DESIGN 2.7, 2.8). Plain Q: Shift-Q stays the tester cheat.
   dash: ['KeyE', 'Digit7'],
-  guard: ['KeyQ', 'Digit8'],
+  guard: ['KeyQ', 'Digit6'],
   // Arcade only (FUN-DESIGN 2.14): calls the weather of the fighter's element.
-  weather: ['KeyR', 'Digit6'],
+  weather: ['KeyR', 'Digit4'],
   // Arcade only (FUN-DESIGN 2.17): the melee Charge. H, because F is the fullscreen toggle.
-  // Digit5 is also Swap 3 (slot5): the one deliberately shared default code (SHARED_CODE). Swap 3 is the fourth hero, which
-  // only a Classic party has; Arcade has at most three heroes, so there key-map reads Digit5 as Charge and Classic as Swap 3.
-  charge: ['KeyH', 'Digit5'],
-  // Arcade only (WP 39): the Trap. Z, because F is the fullscreen toggle; Digit0 ends the numbered row (Charge 5 .. Super 9).
+  charge: ['KeyH', 'Digit8'],
+  // Arcade only (WP 39): the Trap, hero slot 3 on the number row. Z, because F is the fullscreen toggle.
   // Shares the sim's command bit 6 with Capture, which Arcade does not have (key-map reads it as Trap there only).
-  trap: ['KeyZ', 'Digit0'],
+  trap: ['KeyZ', 'Digit3'],
   // Arcade only (FUN-DESIGN 2.24): the elemental ability. V next to Z X C; Minus after Digit0, as the digit row is full.
   // Shares the sim's command bit 10 with the fourth swap, which Arcade (three heroes at most) never has.
   elemental: ['KeyV', 'Minus'],
@@ -66,12 +66,6 @@ export const DEFAULT_BINDINGS: Bindings = {
   // Arcade only (ideas/done/bench-heal-dedicated-key.md): the bench heal as one key, the same command bits as the Element + Down chord. Every letter is taken, so BracketLeft.
   benchHeal: ['BracketLeft'],
 };
-
-/** Digit5 may drive both Swap 3 (Classic) and Charge (Arcade) at once; every other code drives one action. */
-export const SHARED_CODE = 'Digit5';
-function shared(a: GameAction, b: GameAction, code: string): boolean {
-  return code === SHARED_CODE && ((a === 'slot5' && b === 'charge') || (a === 'charge' && b === 'slot5'));
-}
 
 export const ACTION_LABELS: Readonly<Record<GameAction, string>> = {
   up: 'Move Up',
@@ -129,6 +123,7 @@ export function codeLabel(code: string): string {
   if (code === 'Equal') return '=';
   if (code === 'Backquote') return '`';
   if (code === 'Slash') return '/';
+  if (code === 'Backslash') return '\\';
   if (code === 'BracketLeft') return '[';
   if (code === 'BracketRight') return ']';
   if (code === 'Semicolon') return ';';
@@ -137,21 +132,18 @@ export function codeLabel(code: string): string {
 }
 
 /** The number key each Arcade action wears on its box (FUN-DESIGN 2.17); Element wears the key after 0 (Minus, shown as -) while it is bound, else its first key. */
-const ARCADE_DIGIT: Readonly<Partial<Record<GameAction, number>>> = { super: 9, guard: 8, dash: 7, weather: 6, charge: 5, trap: 0 };
+const ARCADE_DIGIT: Readonly<Partial<Record<GameAction, number>>> = { super: 5, guard: 6, dash: 7, weather: 4, charge: 8, trap: 3 };
 
 /**
  * The one key name an action wears on its action-bar box, and so in every hint that names it (the first-run card reads this too, so the two cannot drift).
- * The numbered action row (3 Tag ... 9 Super, 0 Trap): a box wears its number while that number key is bound to it, else its first key.
+ * The numbered action row (3 Trap, 4 Weather, 5 Super, 6 Guard, 7 Dash, 8 Charge, 9 Tag, 0 Tag 2): a box wears its number while that number key is bound to it, else its first key.
  */
-export function actionKeyLabel(bindings: Bindings, action: GameAction, arcade = false): string | undefined {
+export function actionKeyLabel(bindings: Bindings, action: GameAction, _arcade = false): string | undefined {
   const digit = ARCADE_DIGIT[action];
   const keys = bindings[action];
   const numberKey = digit !== undefined ? `Digit${String(digit)}` : action === 'elemental' ? 'Minus' : action === 'cleanse' ? 'Equal' : undefined;
   // The number only labels a box on the default letter layout; under a preset whose primary is another letter (J K L ...), that letter is the name.
-  // Digit5 is Tag 3 and also Charge's alternate: the box says Tag 3 owns it, so Charge reads its own key (H), never a shared 5.
-  // In Arcade there is no third Tag box (at most three heroes), so Charge wears its 5.
-  const sharedWithTag = !arcade && numberKey === SHARED_CODE && bindings.slot5.includes(SHARED_CODE);
-  const wearsNumber = numberKey !== undefined && !sharedWithTag && keys.includes(numberKey) && keys[0] === DEFAULT_BINDINGS[action][0];
+  const wearsNumber = numberKey !== undefined && keys.includes(numberKey) && keys[0] === DEFAULT_BINDINGS[action][0];
   const code = wearsNumber ? numberKey : keys[0];
   return code === undefined ? undefined : codeLabel(code);
 }
@@ -168,7 +160,7 @@ export function actionForCode(bindings: Bindings, code: string): GameAction | un
 /** Rebinds one action to exactly `codes`. A code can drive one action, so it is removed from all others. */
 export function rebind(bindings: Bindings, action: GameAction, codes: readonly string[]): Bindings {
   const out = {} as Record<GameAction, readonly string[]>;
-  for (const a of GAME_ACTIONS) out[a] = a === action ? [...codes] : bindings[a].filter((c) => !codes.includes(c) || shared(a, action, c));
+  for (const a of GAME_ACTIONS) out[a] = a === action ? [...codes] : bindings[a].filter((c) => !codes.includes(c));
   return out;
 }
 
@@ -200,7 +192,7 @@ function withSlot(keys: readonly string[], slot: number, code: string): string[]
  */
 export function tryBind(bindings: Bindings, action: GameAction, slot: number, code: string): BindResult {
   if (!isBindableCode(code)) return { ok: false, reason: 'reserved' };
-  const owner = GAME_ACTIONS.find((a) => a !== action && bindings[a].includes(code) && !shared(a, action, code));
+  const owner = GAME_ACTIONS.find((a) => a !== action && bindings[a].includes(code));
   if (owner !== undefined && owner !== action) return { ok: false, reason: 'conflict', with: owner };
   return { ok: true, bindings: rebind(bindings, action, withSlot(bindings[action], slot, code)) };
 }
@@ -224,16 +216,15 @@ export const SF_PRESET_BINDINGS: Bindings = {
   slot1: ['KeyJ', 'Space'],
   slot2: ['KeyK', 'Enter'],
   // Tag on the row under the attacks (N M ,), Trap beside Super, Element and Cleanse on the right hand too; the number row stays as the alternate.
-  slot3: ['KeyN', 'Digit3'],
-  slot4: ['KeyM', 'Digit4'],
-  slot5: ['Comma', 'Digit5'],
+  slot3: ['KeyN', 'Digit9'],
+  slot4: ['KeyM', 'Digit0'],
+  slot5: ['Comma', 'Backslash'],
   dash: ['KeyL', 'Digit7'],
-  guard: ['KeyI', 'Digit8'],
-  super: ['KeyO', 'Digit9'],
-  weather: ['KeyU', 'Digit6'],
-  // Digit5 is Tag 3 here (slot5 keeps it as its alternate), so Charge takes B as its own alternate: no shared key, and its box reads H.
-  charge: ['KeyH', 'KeyB'],
-  trap: ['KeyP', 'Digit0'],
+  guard: ['KeyI', 'Digit6'],
+  super: ['KeyO', 'Digit5'],
+  weather: ['KeyU', 'Digit4'],
+  charge: ['KeyH', 'Digit8'],
+  trap: ['KeyP', 'Digit3'],
   elemental: ['KeyY', 'Minus'],
   cleanse: ['Semicolon', 'Equal'],
 };
@@ -272,7 +263,7 @@ export function parseBindings(raw: unknown): Bindings {
     const keys: string[] = [];
     for (const c of list) {
       if (typeof c !== 'string' || !isBindableCode(c) || keys.includes(c)) continue;
-      if (taken.has(c) && !(a === 'charge' && c === SHARED_CODE && out.slot5.includes(c))) continue;
+      if (taken.has(c)) continue;
       if (keys.length < SLOTS_PER_ACTION) keys.push(c);
     }
     for (const c of keys) taken.add(c);
@@ -280,7 +271,7 @@ export function parseBindings(raw: unknown): Bindings {
   }
   for (const a of GAME_ACTIONS) {
     if (out[a].length > 0) continue;
-    const fallback = DEFAULT_BINDINGS[a].filter((c) => !taken.has(c) || (a === 'charge' && c === SHARED_CODE && out.slot5.includes(c)));
+    const fallback = DEFAULT_BINDINGS[a].filter((c) => !taken.has(c));
     if (fallback.length === 0) continue;
     out[a] = fallback;
     for (const c of fallback) taken.add(c);

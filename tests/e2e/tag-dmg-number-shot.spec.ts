@@ -19,9 +19,9 @@ test.describe('tag damage number shot', () => {
     await waitForArena(page, { timeout: 90_000 });
     await page.evaluate(`window.__TTE__.arena.step(110)`);
     const raf = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
-    await page.keyboard.down('Digit3');
+    await page.keyboard.down('Digit9');
     await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-    await page.keyboard.up('Digit3');
+    await page.keyboard.up('Digit9');
     // The incoming hit lands on the freshly tagged-in hero while the call shows; world coords of the arena centre.
     await page.evaluate(`window.__TTE__.arena.step(2)`);
     const c = await page.evaluate<{ x: number; y: number }>(`(() => { const a = window.__TTE__.arena.characters().find((q) => q.team === 0); return { x: a.x, y: a.y }; })()`);

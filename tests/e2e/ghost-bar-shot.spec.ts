@@ -100,9 +100,9 @@ test('bench chip keeps the ghost trail after a tag-out', async ({ page }, info) 
   expect(await ghostPixels(page, chip)).toBe(0);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const c = a.characters().find((x) => x.team === 0); a.setHp(c.id, Math.round(c.maxHp * 0.5)); })()`);
   await frames(page);
-  await page.keyboard.down('Digit3');
+  await page.keyboard.down('Digit9');
   await page.evaluate('window.__TTE__.arena.stepLive(1)');
-  await page.keyboard.up('Digit3');
+  await page.keyboard.up('Digit9');
   await frames(page);
   const name = 'ghost-bench-chip.png';
   await page.screenshot({ path: shotDir ? `${shotDir}/${name}` : info.outputPath(name) });

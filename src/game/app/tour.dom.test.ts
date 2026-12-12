@@ -221,7 +221,7 @@ describe('stage card controls fact', () => {
     const facts = [...r.host.querySelectorAll('p.tourFact')];
     expect(facts.at(-1)?.getAttribute('data-fact')).toBe('controls');
     expect(facts.at(-1)?.classList.contains('tourKeys')).toBe(true);
-    expect(kbds(r.host)).toEqual(expect.arrayContaining(['W', 'A', 'S', 'D', '1', '2', '7', '8', '9', '3']));
+    expect(kbds(r.host)).toEqual(expect.arrayContaining(['W', 'A', 'S', 'D', '1', '2', '7', '6', '5', '9']));
   });
   it('names the controls once, until Fight is pressed', () => {
     vi.useFakeTimers();

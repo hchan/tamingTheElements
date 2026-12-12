@@ -18,9 +18,9 @@ test.describe('tag bench cooldown shot', () => {
     await page.getByRole('button', { name: /^Fight/ }).click();
     await waitForArena(page, { timeout: 90_000 });
     await page.evaluate(`window.__TTE__.arena.step(110)`);
-    await page.keyboard.down('Digit3');
+    await page.keyboard.down('Digit9');
     await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-    await page.keyboard.up('Digit3');
+    await page.keyboard.up('Digit9');
     await page.evaluate(`window.__TTE__.arena.step(40)`);
     await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
     const t = await page.evaluate<{ lines: string[][] } | undefined>(`window.__TTE__.arena.tag()`);
