@@ -13,3 +13,5 @@ Follow-up of [fiara-ember-moth-followups](../done/fiara-ember-moth-followups.md)
 
 - Make the moth larger and brighter (wing silhouette readable at 1280x720), keeping Fiara's rigged and baked look.
 - Art session (tte-art-gpu-server) owns the art; the art-director agent approves; re-shoot with the same spec.
+
+2026-12-12 audit: open: the moth is still a tiny faint ember mark at 1280x720 (merge 9f2a167aa only filed this idea); needs the larger, brighter wing silhouette, art-director approval and a re-shoot with fiara-ember-moth-shot.spec.ts.
