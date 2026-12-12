@@ -15,6 +15,7 @@ import { runBoardFight, type BoardFightResult, type BoardFightRunner } from './b
 import { boardSplitFlash } from '../app/board-split-flash';
 import { getPrefs } from '../platform/a11y/prefs';
 import { probeContest } from '../app/board-probe';
+import { powerBannerFrame, powerBannerSide } from '../app/board-power-banner';
 import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer';
 
 /** The card stays at least this long before a key dismisses it, and at most this long. */
@@ -32,6 +33,9 @@ export class Board extends Phaser.Scene {
   private padDown: boolean[] = [];
   private caption: Phaser.GameObjects.Text | undefined;
   private heldText: Phaser.GameObjects.Text | undefined;
+  private bannerText: Phaser.GameObjects.Text | undefined;
+  private bannerSide: 0 | 1 | undefined;
+  private bannerAt: number | undefined;
   private live: LiveRegion | undefined;
   private announcer: Announcer | undefined;
   private pending: Move | undefined;
@@ -113,6 +117,7 @@ export class Board extends Phaser.Scene {
     const { items, held, line, fight, pending } = frameStep(this.model, { held: this.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad, points: this.points });
     draw(this.gfx, items);
     this.heldText?.setText(held ?? '');
+    this.drawBanner(time);
     if (line !== undefined) this.events.emit('board-line', line);
     if (fight !== undefined && !this.fighting) {
       this.pending = pending;
@@ -121,6 +126,16 @@ export class Board extends Phaser.Scene {
       this.events.emit('board-fight', { fight, pending });
       this.runFight(fight, pending).catch(() => { this.pending = undefined; });
     }
+  }
+
+  /** Shows the banner once when a side takes all six power points; it fades out by itself. */
+  private drawBanner(time: number): void {
+    const side = this.model === undefined ? undefined : powerBannerSide(this.points, this.model.run.state.pieces);
+    if (side !== this.bannerSide) { this.bannerSide = side; this.bannerAt = side === undefined ? undefined : time; }
+    const frame = side === undefined || this.bannerAt === undefined ? undefined : powerBannerFrame(time - this.bannerAt, side, this.scale.width, this.scale.height, getPrefs().reduceMotion);
+    if (frame === undefined) { this.bannerText?.destroy(); this.bannerText = undefined; return; }
+    this.bannerText ??= this.add.text(0, 0, '', { color: '#ffffff', fontSize: '28px', backgroundColor: '#000000', align: 'center' }).setDepth(11);
+    this.bannerText.setText(frame.text).setFixedSize(frame.rect.w, frame.rect.h).setPosition(frame.rect.x, frame.rect.y).setAlpha(frame.alpha);
   }
 
   private startFlash(fight: FightRequest): void {
@@ -194,14 +209,15 @@ export class Board extends Phaser.Scene {
     this.events.off('board-line', this.onLine);
     this.caption?.destroy();
     this.caption = undefined;
+    this.bannerText?.destroy();
+    this.bannerText = this.bannerSide = this.bannerAt = undefined;
     this.live?.destroy();
     this.live = undefined;
     this.announcer = undefined;
     this.gfx?.destroy();
     this.flashGfx?.destroy();
     this.flashGfx = undefined;
-    this.flashBand = undefined;
-    this.flashAt = undefined;
+    this.flashBand = this.flashAt = undefined;
     this.gfx = undefined;
     this.model = undefined;
     this.points = undefined;
