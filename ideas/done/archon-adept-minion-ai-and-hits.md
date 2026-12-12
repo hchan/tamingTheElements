@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 sim: yes
 size: S
@@ -17,3 +17,5 @@ Done: minion hp in `MinionRow`, `armAt = -hp` on arming, `minionBlocks` and `min
 Deferred: Snag hold (T2, owner choice), `trapKindOf` (trap.ts:58), `trapToDouse` (arcade-ai-trap.ts:157) plus douseTraps/douseMoths, view.ts:358 row cooldown, trap-life-pips.ts:26 (shared fx file), painters, minion hp in TrapView, AI attacking foe minions, damage/upkeep slice C, Charge shove, area-attack kills.
 
 Owner decisions: Snag damage-only, hold or destroy; shots blocked vs pass-through; AI gate map vs separate flag; AI hp floor and distance numbers; tithe vs drain; the hero row map; the name 'Familiar'; the go-live SIM_VERSION bump.
+
+Done 2026-12-12: merged into archon-adept-minion-foundation.
