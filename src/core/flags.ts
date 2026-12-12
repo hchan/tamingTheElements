@@ -40,7 +40,7 @@ export interface SimFlags {
   readonly withCrowdControl: boolean;
   /**
    * Arcade only (ideas/brainstorm/hot-dot-abilities.md): over-time statuses burning 18, venom 19 and mending 20 with a pulse
-   * system (systems/arcade/over-time.ts). Off in real play; with it off no over-time path touches state, so hashes are
+   * system (systems/arcade/over-time.ts). Live in Arcade matches since SIM_VERSION 159 (burning only; the other riders are dark); with it off no over-time path touches state, so hashes are
    * unchanged. Sorts after withCrowdControl ("wiO" > "wiC"), so no existing flag bit moves.
    */
   readonly withOverTime: boolean;
