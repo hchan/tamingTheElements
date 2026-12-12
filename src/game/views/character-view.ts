@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { EntityFlag, arcadePlayfield, type Element, type RenderCharacter } from '@core/index';
 import { gradedHeroTexture } from '../fx/hero-grade';
 import { LUNGE_TICKS, RECOIL_TICKS, lungeOffset, recoilPose } from '../fx/hit-feel';
-import { HERO_IMAGE_NAME, arcadeHeroScale, boxSpanX, clampSpanX, visualBox, type Box, type SpanX } from './hero-scale';
+import { HERO_IMAGE_NAME, arcadeHeroScale, boxSpanX, visualBox, wallSettleX, type Box, type SpanX } from './hero-scale';
 import { displayScaleOf } from './display-scale';
 import { getPrefs } from '../platform/a11y/prefs';
 import { ghostAlpha, shimmerEndFlash } from './shimmer';
@@ -79,6 +79,9 @@ export class CharacterView {
   /** Scratch for the drawn body box and its rotated x-span (no per-frame allocation). */
   private readonly vbScratch: Box = { x: 0, y: 0, w: 0, h: 0 };
   private readonly spanScratch: SpanX = { min: 0, max: 0 };
+  /** The sim box's x edges this frame (for the wall settle). */
+  private simMin = 0;
+  private simMax = 0;
 
   /**
    * `scale` is the display scale over the sim box (feet-anchored). With `fit` (Arcade) it is chosen per body from its box
@@ -170,6 +173,8 @@ export class CharacterView {
     const k = this.scale * displayScaleOf(c.sprite);
     const vb = visualBox(x, y, c.w, c.h, k, this.vbScratch, this.fit ? arcadePlayfield().w : undefined);
     // `shift` (throw/pull smoothing, MotionSmoother.shiftFor) moves the drawn body only; attachments, hit boxes and the sim stay put.
+    this.simMin = x;
+    this.simMax = x + c.w;
     this.image.setPosition(vb.x + (shift?.dx ?? 0), vb.y + (shift?.dy ?? 0));
     this.image.setDisplaySize(vb.w, vb.h);
     const ghost = (c.flags & EntityFlag.translucent) !== 0;
@@ -233,7 +238,7 @@ export class CharacterView {
     if (!this.fit || !i.visible) return;
     const pf = arcadePlayfield();
     const span = boxSpanX(i, i.rotation, this.spanScratch);
-    const dx = clampSpanX(span.min, span.max, pf.x, pf.x + pf.w);
+    const dx = wallSettleX(span.min, span.max, pf.x, pf.x + pf.w, this.simMin, this.simMax);
     if (dx !== 0) i.x += dx;
   }
 

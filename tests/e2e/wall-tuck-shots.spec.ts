@@ -23,7 +23,7 @@ for (const [name, meX, meDir, foeX, foeDir] of [['left', 0, 0, 260, 4], ['right'
     const edge = name === 'left' ? (row?.boxL ?? 999) : 1920 - (row?.boxR ?? -999);
     await testInfo.attach(`wall-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
     expect(edge, `${name} box edge distance from the wall`).toBeGreaterThanOrEqual(-0.5);
-    expect(edge, `${name} gap`).toBeLessThanOrEqual(8);
+    expect(edge, `${name} gap ${JSON.stringify(row)}`).toBeLessThanOrEqual(8);
     expect(errors).toEqual([]);
   });
 }

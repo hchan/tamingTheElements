@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMERA_ZOOM_MIN, idealFraming } from '../fx/arena-camera';
-import { ARCADE_HERO_MAX_H, ARCADE_HERO_MIN_SCALE, ARCADE_HERO_SCALE, arcadeHeroScale, bodyAnchor, boxSpanX, clampSpanX, drawnBox, setFrameBox, visualBox, wallTuck, type BoxedImage, type Box } from './hero-scale';
+import { ARCADE_HERO_MAX_H, ARCADE_HERO_MIN_SCALE, ARCADE_HERO_SCALE, arcadeHeroScale, bodyAnchor, boxSpanX, clampSpanX, wallSettleX, drawnBox, setFrameBox, visualBox, wallTuck, type BoxedImage, type Box } from './hero-scale';
 
 describe('hero-scale', () => {
   it('scales a normal hero 2x and caps giants', () => {
@@ -111,5 +111,20 @@ describe('hero size on screen (moved from the hero-scale e2e)', () => {
   });
   it('pins the scale constants', () => {
     expect([ARCADE_HERO_SCALE, ARCADE_HERO_MAX_H, ARCADE_HERO_MIN_SCALE]).toEqual([2, 200, 1.25]);
+  });
+});
+
+describe('wallSettleX (wall-tuck-shots-right-gap-red)', () => {
+  it('pulls a padded span out to the wall when the sim box is at it', () => {
+    expect(wallSettleX(1791, 1896, 0, 1920, 1840, 1920)).toBe(24);
+    expect(wallSettleX(24, 130, 0, 1920, 0, 80)).toBe(-24);
+  });
+  it('fades the pull with the sim box distance and is zero mid-arena', () => {
+    expect(wallSettleX(1791, 1896, 0, 1920, 1828, 1908)).toBe(12);
+    expect(wallSettleX(1791, 1896, 0, 1920, 1800, 1880)).toBe(0);
+    expect(wallSettleX(800, 900, 0, 1920, 800, 880)).toBe(0);
+  });
+  it('still clamps inward', () => {
+    expect(wallSettleX(-7, 70, 0, 1920, 0, 80)).toBe(7);
   });
 });
