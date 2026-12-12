@@ -23,7 +23,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [super-air-1](../done/super-air-1.md) (in progress): SUPER-AIR-1: super title contrast at the cut-out. QA r73 item 4: the pale Air super name faded with the band, and its dark rim faded with it, so it read about 1.1:1 over the pale Air floor.
 - [hero-special-move-presentation-art](../done/hero-special-move-presentation-art.md): Unique special (super) move presentation art per hero. Goal: for all 24 heroes (12 originals + 12 roster24) a unique special/super presentation:
 - [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md): Rethink the action bar: common slots plus a per-hero kit with a signature trap or minion (HIGH PRIORITY, TONS of work). Owner request (2026-11-13): "your action bars still need rethinking ...
-- [signature-slot3-fiara](../brainstorm/signature-slot3-fiara.md): Fiara slot 3: Ember Moth (minion, fire). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
+- [signature-slot3-fiara](../done/signature-slot3-fiara.md): Fiara slot 3: Ember Moth (minion, fire). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md): Treenoc slot 3: Gnarlroot (minion, earth). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-cyclonius](../brainstorm/signature-slot3-cyclonius.md): Cyclonius slot 3: Dust Devil (minion, air). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-wispera](../done/signature-slot3-wispera.md): Wispera slot 3: Mote Swarm (minion, air). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
@@ -65,7 +65,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SC-3 Signature slot 3, batch A
 
-- Members: [signature-slot3-fiara](../brainstorm/signature-slot3-fiara.md), [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md), [signature-slot3-cyclonius](../brainstorm/signature-slot3-cyclonius.md), [signature-slot3-wispera](../done/signature-slot3-wispera.md)
+- Members: [signature-slot3-fiara](../done/signature-slot3-fiara.md), [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md), [signature-slot3-cyclonius](../brainstorm/signature-slot3-cyclonius.md), [signature-slot3-wispera](../done/signature-slot3-wispera.md)
 - Size: L
 - Shared files: src/core/data/*, abilities sim, action-bar.ts, signature-view.ts, goldens
 - Flags: SIM (Opus plan, one hero per merge, balance:compare each), PC
