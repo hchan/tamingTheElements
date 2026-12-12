@@ -15,7 +15,7 @@ function make() {
     off: vi.fn(),
   };
   const scene = new Board();
-  Object.assign(scene, { add: { graphics: () => gfx, text: () => ({ setText: vi.fn(), destroy: vi.fn() }) }, input: { keyboard }, events: { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit: vi.fn() }, scale: { width: 800, height: 600 } });
+  Object.assign(scene, { add: { graphics: () => gfx, text: () => { const t: Record<string, unknown> = { setText: vi.fn(() => t), destroy: vi.fn() }; for (const k of ['setOrigin', 'setDepth', 'setColor', 'setPosition', 'setVisible']) t[k] = () => t; return t; } }, input: { keyboard }, events: { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit: vi.fn() }, scale: { width: 800, height: 600 } });
   const run = newBoardRun(1);
   scene.create(run);
   return { scene, run, press: (code: string) => { handlers.get('keydown')?.({ code }); } };

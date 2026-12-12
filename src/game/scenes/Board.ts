@@ -4,7 +4,9 @@ import { enableDemoPowerPoints } from '../app/board-demo-points';
 import { newCursor } from '../app/board-cursor';
 import { padFrameInput } from '../app/board-pad-poll';
 import type { BoardRun, FightRequest } from '../app/board-run';
-import { itemStyle, type DrawItem, type DrawPoint } from '../app/board-draw';
+import type { DrawPoint } from '../app/board-draw';
+import { pieceLabels } from '../app/board-piece-label';
+import { paintItems, PieceLabelPool } from './board-paint';
 import { nthPad } from '../input/gamepad';
 import { finishFight } from '../app/board-fight';
 import { boardLine } from '../app/board-lines';
@@ -28,6 +30,7 @@ export class Board extends Phaser.Scene {
   /** Power points of the demo run (seeded); drawn on the board and counted in the held readout. */
   private points: readonly DrawPoint[] | undefined;
   private gfx: Phaser.GameObjects.Graphics | undefined;
+  private labels: PieceLabelPool | undefined;
   private readonly held = new Set<string>();
   private pressed: string[] = [];
   private padDown: boolean[] = [];
@@ -73,6 +76,7 @@ export class Board extends Phaser.Scene {
     this.points = enableDemoPowerPoints(run);
     this.model = newBoardFrameModel(run, newCursor());
     this.gfx = this.add.graphics();
+    this.labels = new PieceLabelPool(this);
     this.flashGfx = this.add.graphics().setDepth(10);
     this.caption = this.add.text(8, 8, '', { color: '#ffffff', fontSize: '16px' });
     this.heldText = this.add.text(8, 32, '', { color: '#ffffff', fontSize: '20px', stroke: '#000000', strokeThickness: 3 });
@@ -115,7 +119,8 @@ export class Board extends Phaser.Scene {
       else return;
     }
     const { items, held, line, fight, pending } = frameStep(this.model, { held: this.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad, points: this.points });
-    draw(this.gfx, items);
+    paintItems(this.gfx, items);
+    this.labels?.sync(this.gfx, pieceLabels(items, this.model.run.state.pieces));
     this.heldText?.setText(held ?? '');
     this.drawBanner(time);
     if (line !== undefined) this.events.emit('board-line', line);
@@ -214,6 +219,8 @@ export class Board extends Phaser.Scene {
     this.live?.destroy();
     this.live = undefined;
     this.announcer = undefined;
+    this.labels?.destroy();
+    this.labels = undefined;
     this.gfx?.destroy();
     this.flashGfx?.destroy();
     this.flashGfx = undefined;
@@ -231,28 +238,5 @@ export class Board extends Phaser.Scene {
     this.held.clear();
     this.pressed = [];
     this.padDown = [];
-  }
-}
-
-function draw(g: Phaser.GameObjects.Graphics, items: readonly DrawItem[]): void {
-  g.clear();
-  for (const it of items) {
-    const { x, y, w, h } = it.rect;
-    if (it.kind === 'cursor' || it.kind === 'target') {
-      g.lineStyle(3, it.kind === 'cursor' ? 0xffffff : it.color, 1);
-      g.strokeRect(x, y, w, h);
-    } else {
-      const st = itemStyle(it);
-      const dx = w * st.inset;
-      const dy = h * st.inset;
-      g.fillStyle(it.color, st.alpha);
-      if (st.round) g.fillEllipse(x + w / 2, y + h / 2, w - 2 * dx, h - 2 * dy, 24);
-      else g.fillRect(x + dx, y + dy, w - 2 * dx, h - 2 * dy);
-      if (st.outline !== undefined) {
-        g.lineStyle(3, st.outline, 1);
-        if (st.round) g.strokeEllipse(x + w / 2, y + h / 2, w - 2 * dx, h - 2 * dy, 24);
-        else g.strokeRect(x + dx, y + dy, w - 2 * dx, h - 2 * dy);
-      }
-    }
   }
 }
