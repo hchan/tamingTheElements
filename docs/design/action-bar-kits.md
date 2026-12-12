@@ -76,7 +76,7 @@ Ticks are 50 Hz game ticks (500 ticks = 10 s). Base damage numbers are before th
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | curomo | Brine Leech | minion | A pale eel-like leech crawls at 70% hero speed to the foe, latches for 150 ticks: slow 30% and 1 hp per 10 ticks; dies after 250 ticks or 12 hp | 5 hp tithe, 600 ticks, 1 | Cleanse or Dash breaks the latch; any hit kills it; fire evaporates it | Rises from a puddle, ripples, coils on the foe, collapses to brine | Wet slap, low gurgle loop |
 | ishimi | Bloat Slime | trap | A slime sac swells during arming (30 ticks), bursts on touch into 3 globs: foe is slowed 50% for 120 ticks and the arena floor stays sticky 60 ticks (extends the Puddle) | none, 500 ticks, 2 | Dash through, Cleanse, burning the sac early (burns for no damage) | Sac pulses larger, pops with a splat, gloop decal | Squelch, wet pop |
-| morblass | Rime Urchin | trap | Frozen urchin mine, spikes extend on arming; touch freezes (stun 40 ticks) and 12 damage; one hit | none, 550 ticks, 2 | Guard stops the freeze, Cleanse after, fire melts it in 20 ticks | Frost crystals grow, shatter into shards | Ice crackle, glassy ting |
+| morblass | Rime Urchin | trap | Frozen urchin mine, spikes extend on arming; touch stuns for 36 ticks (plain hit-stun) and 12 damage; one hit | none, 550 ticks, 2 | Guard blocks the stun (Cleanse does not end hit-stun), fire melts it in 20 ticks | Frost crystals grow, shatter into shards | Ice crackle, glassy ting |
 
 ### Air
 
