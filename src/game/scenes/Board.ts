@@ -4,7 +4,7 @@ import { enableDemoPowerPoints } from '../app/board-demo-points';
 import { newCursor } from '../app/board-cursor';
 import { padFrameInput } from '../app/board-pad-poll';
 import type { BoardRun, FightRequest } from '../app/board-run';
-import type { DrawItem, DrawPoint } from '../app/board-draw';
+import { itemStyle, type DrawItem, type DrawPoint } from '../app/board-draw';
 import { nthPad } from '../input/gamepad';
 import { finishFight } from '../app/board-fight';
 import { boardLine } from '../app/board-lines';
@@ -75,7 +75,7 @@ export class Board extends Phaser.Scene {
     this.gfx = this.add.graphics();
     this.flashGfx = this.add.graphics().setDepth(10);
     this.caption = this.add.text(8, 8, '', { color: '#ffffff', fontSize: '16px' });
-    this.heldText = this.add.text(8, 30, '', { color: '#ffffff', fontSize: '14px' });
+    this.heldText = this.add.text(8, 32, '', { color: '#ffffff', fontSize: '20px', stroke: '#000000', strokeThickness: 3 });
     const live = createLiveRegion();
     this.live = live;
     this.announcer = new Announcer((text, assertive) => { live.speak(text, assertive); }, () => performance.now());
@@ -84,7 +84,7 @@ export class Board extends Phaser.Scene {
     this.input.keyboard?.on('keyup', this.onUp);
     this.events.once('shutdown', () => { this.shutdown(); });
     if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-      if (window.__TTE__) window.__TTE__.board = { contest: (attackerWins, attackerHp, defenderHp) => this.testContest(attackerWins, attackerHp, defenderHp) };
+      if (window.__TTE__) window.__TTE__.board = { contest: (attackerWins, attackerHp, defenderHp) => this.testContest(attackerWins, attackerHp, defenderHp), heldText: () => this.heldText?.text ?? '' };
     }
   }
 
@@ -242,8 +242,17 @@ function draw(g: Phaser.GameObjects.Graphics, items: readonly DrawItem[]): void 
       g.lineStyle(3, it.kind === 'cursor' ? 0xffffff : it.color, 1);
       g.strokeRect(x, y, w, h);
     } else {
-      g.fillStyle(it.color, it.kind === 'reach' ? 0.5 : 1);
-      g.fillRect(x, y, w, h);
+      const st = itemStyle(it);
+      const dx = w * st.inset;
+      const dy = h * st.inset;
+      g.fillStyle(it.color, st.alpha);
+      if (st.round) g.fillEllipse(x + w / 2, y + h / 2, w - 2 * dx, h - 2 * dy, 24);
+      else g.fillRect(x + dx, y + dy, w - 2 * dx, h - 2 * dy);
+      if (st.outline !== undefined) {
+        g.lineStyle(3, st.outline, 1);
+        if (st.round) g.strokeEllipse(x + w / 2, y + h / 2, w - 2 * dx, h - 2 * dy, 24);
+        else g.strokeRect(x + dx, y + dy, w - 2 * dx, h - 2 * dy);
+      }
     }
   }
 }
