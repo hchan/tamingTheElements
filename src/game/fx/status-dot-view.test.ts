@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { DOT_LOOP_STATUSES, drawDotLoop } from './status-dot-view';
+import { STATUS_LOOKS } from './status-fx';
 import { glowPair } from './grim-fx';
 import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
@@ -31,8 +32,36 @@ const fills = (r: ReturnType<typeof run>): Call[] => r.gfx.filter((c) => c.fn ==
 const pointsOf = (c: Call): { x: number; y: number }[] => c.args[0] as { x: number; y: number }[];
 
 describe('DOT_LOOP_STATUSES', () => {
-  it('is exactly the eight looped statuses', () => {
-    expect([...DOT_LOOP_STATUSES].sort((a, b) => a - b)).toEqual([8, 14, 15, 16, 17, 18, 19, 20]);
+  it('is exactly the ten looped statuses', () => {
+    expect([...DOT_LOOP_STATUSES].sort((a, b) => a - b)).toEqual([8, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
+  });
+});
+
+describe('bleed and static', () => {
+  it('draw non-zero in normal and reduced mode', () => {
+    for (const s of [21, 22]) {
+      expect(total(run(s)), String(s)).toBeGreaterThan(0);
+      expect(total(run(s, { reduced: true })), String(s)).toBeGreaterThan(0);
+    }
+  });
+
+  it('have looks with labels unique across all statuses', () => {
+    expect(STATUS_LOOKS[21]?.label).toBe('BLEED');
+    expect(STATUS_LOOKS[22]?.label).toBe('SHOCK');
+    const labels = Object.values(STATUS_LOOKS).map((l) => l.label);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it('bleed is three cuts with drips, not the wound slash', () => {
+    const r = run(21);
+    expect(strokes(r)).toHaveLength(3 * 2 * 2);
+    expect(circles(r)).toHaveLength(3);
+  });
+
+  it('static is mote dots and straight two-point ticks only (no bolt polylines)', () => {
+    const r = run(22);
+    expect(circles(r).length).toBeGreaterThan(0);
+    for (const c of strokes(r)) expect(pointsOf(c)).toHaveLength(2);
   });
 });
 
@@ -42,7 +71,7 @@ describe('drawDotLoop', () => {
   });
 
   it('draws nothing for a status outside the set', () => {
-    for (const s of [0, 1, 7, 9, 13, 21, 99]) expect(total(run(s)), String(s)).toBe(0);
+    for (const s of [0, 1, 7, 9, 13, 23, 99]) expect(total(run(s)), String(s)).toBe(0);
   });
 
   it('burning: five tongues (soft fills of 4 layers) plus ember glow', () => {
@@ -137,7 +166,7 @@ describe('drawDotLoop', () => {
     for (const s of DOT_LOOP_STATUSES) {
       expect(run(s, { now: 120 }).all, String(s)).toEqual(run(s, { now: 120 }).all);
     }
-    for (const s of [18, 19, 20, 17, 14, 15]) {
+    for (const s of [18, 19, 20, 17, 14, 15, 21, 22]) {
       expect(run(s, { now: 10 }).all, String(s)).not.toEqual(run(s, { now: 400 }).all);
     }
   });
