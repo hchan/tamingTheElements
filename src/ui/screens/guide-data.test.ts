@@ -110,9 +110,10 @@ describe('guide gem text (element gems G5)', () => {
 describe('signatureTrapVariants', () => {
   const ALL = ['pax', 'curomo', 'sindarosa', 'lavax', 'ishimi', 'morblass', 'echo', 'rokcore', 'cyclonius', 'fiara', 'treenoc'];
 
-  it('is empty with nothing enabled, and the Trap card is unchanged', () => {
+  it('is empty with nothing enabled, and the Trap card is unchanged with every signature flag off', () => {
     expect(signatureTrapVariants([])).toEqual([]);
-    const trap = commonAbilities(DEFAULT_BINDINGS).find((c) => c.id === 'trap');
+    const none = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false, flutter: false };
+    const trap = commonAbilities(DEFAULT_BINDINGS, none).find((c) => c.id === 'trap');
     expect(trap?.variants).toEqual(trapVariants());
   });
 
@@ -151,8 +152,39 @@ describe('Trap card signature rows', () => {
     expect(v.some((x) => x.heroId === 'pax' && x.name === 'Grave Tusks')).toBe(true);
   });
 
-  it('with the real flags the Trap card lists exactly the four element traps', () => {
-    expect(trapOf()?.variants).toEqual(trapVariants());
-    expect(trapOf()?.variants).toHaveLength(4);
+  it('with the six-flag object (flutter absent) the Trap card lists exactly the four element traps', () => {
+    expect(trapOf(off)?.variants).toEqual(trapVariants());
+    expect(trapOf(off)?.variants).toHaveLength(4);
+  });
+
+  it('with the real flags the Trap card adds the live Ember Flutter row for fiara after the four element traps', () => {
+    expect(enabledSignatureHeroes()).toEqual(['fiara']);
+    const v = trapOf()?.variants ?? [];
+    expect(v.slice(0, 4)).toEqual(trapVariants());
+    expect(v.slice(4).map((x) => [x.heroId, x.name])).toEqual([['fiara', 'Ember Flutter']]);
+    expect(v[4]?.effect).toMatch(/water puts it out/);
+    expect(v[4]?.effect).not.toMatch(/Classic|Arcade|ruleset|Capture/);
+  });
+
+  it('devil on gives cyclonius, ahead of flutter', () => {
+    expect(enabledSignatureHeroes({ ...off, devil: true })).toEqual(['cyclonius']);
+    expect(enabledSignatureHeroes({ ...off, devil: true, flutter: true })).toEqual(['cyclonius', 'fiara']);
+  });
+
+  it('devil on adds a Dust Devil Trap-card variant; devil off leaves the four element traps', () => {
+    const v = trapOf({ ...off, devil: true } as typeof off)?.variants ?? [];
+    expect(v.some((x) => x.heroId === 'cyclonius' && x.name === 'Dust Devil')).toBe(true);
+    expect(trapOf({ ...off, devil: false } as typeof off)?.variants).toEqual(trapVariants());
+  });
+
+  it('chime on gives echo, ahead of devil and flutter', () => {
+    expect(enabledSignatureHeroes({ ...off, chime: true })).toEqual(['echo']);
+    expect(enabledSignatureHeroes({ ...off, chime: true, devil: true, flutter: true })).toEqual(['echo', 'cyclonius', 'fiara']);
+  });
+
+  it('chime on adds a Resonance Chime Trap-card variant; chime off leaves the four element traps', () => {
+    const v = trapOf({ ...off, chime: true } as typeof off)?.variants ?? [];
+    expect(v.some((x) => x.heroId === 'echo' && x.name === 'Resonance Chime')).toBe(true);
+    expect(trapOf({ ...off, chime: false } as typeof off)?.variants).toEqual(trapVariants());
   });
 });

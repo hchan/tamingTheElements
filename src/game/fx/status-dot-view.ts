@@ -16,7 +16,7 @@ interface Body {
 }
 
 /** Statuses drawn by `drawDotLoop`. */
-export const DOT_LOOP_STATUSES: ReadonlySet<number> = new Set([8, 14, 15, 16, 17, 18, 19, 20]);
+export const DOT_LOOP_STATUSES: ReadonlySet<number> = new Set([8, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
 
 export function drawDotLoop(pair: Pair, gfx: Phaser.GameObjects.Graphics, glow: Phaser.GameObjects.Graphics, status: number, color: number, b: Body, now: number, a: number, reduced: boolean, id: number): void {
   const cx = b.x + b.w / 2;
@@ -76,6 +76,12 @@ export function drawDotLoop(pair: Pair, gfx: Phaser.GameObjects.Graphics, glow: 
       glow.fillStyle(color, (1 - d) * 0.8 * a).fillCircle(cx + b.w * 0.1, y1 + d * b.h * 0.35, 2);
       break;
     }
+    case 21:
+      drawBleed(pair, glow, color, b, t, a, reduced, id);
+      break;
+    case 22:
+      drawStatic(pair, glow, color, b, t, a, reduced, id);
+      break;
     case 16: {
       // THORNS: short spikes bristling from the body outline, breathing outwards.
       const n = 10;
@@ -127,4 +133,33 @@ function ring(cx: number, cy: number, rx: number, ry: number, n = 16, rot = 0): 
   const o: number[] = [];
   for (let i = 0; i < n; i++) o.push(cx + Math.cos((i / n) * TAU + rot) * rx, cy + Math.sin((i / n) * TAU + rot) * ry);
   return o;
+}
+
+function drawBleed(pair: Pair, glow: Phaser.GameObjects.Graphics, color: number, b: Body, t: number, a: number, reduced: boolean, id: number): void {
+  // BLEED: three small cuts (short ticks) on the flank, each seeping a thin dark drip that runs down and fades; no big slash.
+  for (let i = 0; i < 3; i++) {
+    const x = b.x + b.w * (0.25 + 0.25 * i + (hash01(i, id + 4) - 0.5) * 0.1);
+    const y = b.y + b.h * (0.3 + hash01(i, id + 5) * 0.25);
+    softStroke(pair, toPts([x - 2.5, y - 1.5, x + 2.5, y + 1.5]), false, color, 0.55 * a, 0.3);
+    const u = reduced ? 0.4 + i * 0.1 : (t * (0.009 + hash01(i, id + 6) * 0.006) + hash01(i, id + 7)) % 1;
+    const len = b.h * 0.22 * u;
+    softStroke(pair, toPts([x, y + 1, x, y + 1 + len]), false, color, 0.8 * a * (1 - u * 0.6), 0.3);
+    glow.fillStyle(color, 0.7 * a * (1 - u * 0.5)).fillCircle(x, y + 2 + len, 1.6);
+  }
+}
+
+function drawStatic(pair: Pair, glow: Phaser.GameObjects.Graphics, color: number, b: Body, t: number, a: number, reduced: boolean, id: number): void {
+  const cx = b.x + b.w / 2;
+  const cy = b.y + b.h / 2;
+  // STATIC: crackling motes hopping around the body, plus short jittering ticks between them; dots and straight ticks only, no bolt zigzags.
+  const step = reduced ? 0 : Math.floor(t / 4);
+  for (let i = 0; i < 7; i++) {
+    const ang = hash01(i, id + 8 + step) * TAU;
+    const rr = 0.35 + hash01(i, id + 9 + step) * 0.25;
+    const x = cx + Math.cos(ang) * b.w * rr;
+    const y = cy + Math.sin(ang) * b.h * rr * 0.9;
+    glow.fillStyle(color, 0.25 * a).fillCircle(x, y, 4);
+    glow.fillStyle(color, 0.9 * a).fillCircle(x, y, 1.6);
+    if (i % 2 === 0) softStroke(pair, toPts([x - 3, y, x + 3, y]), false, color, 0.6 * a, 0.3);
+  }
 }

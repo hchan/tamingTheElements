@@ -10,6 +10,7 @@ import {
   superJumpFrameData,
   rollFrameData,
   assistFrameData,
+  teamHyperFrameData,
   LastCastTracker,
 } from './training-frame-data';
 
@@ -291,5 +292,15 @@ describe('assistFrameData', () => {
   });
   it('is undefined for an unknown hero', () => {
     expect(assistFrameData('nobody', on)).toBeUndefined();
+  });
+});
+
+describe('teamHyperFrameData', () => {
+  it('is undefined while the feature is off (the default)', () => {
+    expect(teamHyperFrameData()).toBeUndefined();
+    expect(teamHyperFrameData({ enabled: false, windowTicks: 50 })).toBeUndefined();
+  });
+  it('maps the chain window to active, startup unknown, recovery 0', () => {
+    expect(teamHyperFrameData({ enabled: true, windowTicks: 50 })).toEqual({ startup: 0, active: 50, recovery: 0, startupKnown: false });
   });
 });

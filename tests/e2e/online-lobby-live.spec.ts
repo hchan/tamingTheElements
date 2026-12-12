@@ -5,7 +5,7 @@ import { decodeText, encodeText } from '../../src/game/net/ws/text-codec';
 import { freePort } from './support/free-port';
 import { waitUp } from './support/wait-up';
 
-// LOBBY-10B (ideas/brainstorm/lobby-10b-live-screenshot-and-join-accept.md): the real build on the Online screen with the live open-games
+// LOBBY-10B (ideas/done/lobby-10b-live-screenshot-and-join-accept.md): the real build on the Online screen with the live open-games
 // list against FakeLobbyRelay behind a Playwright WebSocket interception (placeholder host, nothing leaves the machine). Host on page a,
 // list + Join on page b, MATCH_START arrives on the list socket and both pages reach the hero pick. Screenshots are attached to the test result.
 // The same Join check against the real relay is `pnpm online:live-match --lobby` (needs TTE_RELAY_URL in the environment).

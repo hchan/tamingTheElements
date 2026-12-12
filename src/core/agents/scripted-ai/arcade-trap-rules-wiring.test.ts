@@ -24,7 +24,7 @@ import * as urchin from './arcade-urchin';
 // become a plant command. The flags are module consts ScriptedAI cannot reach, so each `<x>PlantWanted` export is spied
 // (vitest spies the module namespace, which is the binding arcade.ts imports; no src edit needed).
 type Wanted = (...args: never[]) => boolean;
-interface Rule { name: string; owner: string; spy: () => MockInstance<Wanted> }
+interface Rule { name: string; owner: string; spy: () => MockInstance<Wanted>; live?: boolean }
 const on = <M extends object>(mod: M, fn: keyof M & string): Rule['spy'] =>
   () => vi.spyOn(mod as Record<string, Wanted>, fn);
 
@@ -35,7 +35,7 @@ const RULES: Rule[] = [
   { name: 'slime', owner: 'ishimi', spy: on(slime, 'slimePlantWanted') },
   { name: 'leech', owner: 'curomo', spy: on(leech, 'leechPlantWanted') },
   { name: 'urchin', owner: 'morblass', spy: on(urchin, 'urchinPlantWanted') },
-  { name: 'flutter', owner: 'fiara', spy: on(flutter, 'flutterPlantWanted') },
+  { name: 'flutter', owner: 'fiara', spy: on(flutter, 'flutterPlantWanted'), live: true }, // live since SIM_VERSION 156
   { name: 'tusks', owner: 'pax', spy: on(tusks, 'tusksPlantWanted') },
   { name: 'devil', owner: 'cyclonius', spy: on(devil, 'devilPlantWanted') },
   { name: 'minion', owner: 'fiara', spy: on(minion, 'minionPlantWanted') },
@@ -64,7 +64,7 @@ function duel(owner: string): number {
   return plants;
 }
 
-describe.each(RULES)('ArcadeTactics wires the $name trap rule', ({ owner, spy }) => {
+describe.each(RULES)('ArcadeTactics wires the $name trap rule', ({ owner, spy, live = false }) => {
   it('forced true: the tactics call it with the owner hero and issue a plant command', () => {
     const s = spy();
     s.mockReturnValue(true);
@@ -74,11 +74,11 @@ describe.each(RULES)('ArcadeTactics wires the $name trap rule', ({ owner, spy })
     expect(plants).toBeGreaterThan(0);
   });
 
-  it('default (dark) rule: called with the owner hero but never answers true', () => {
+  it('default rule: called with the owner hero; a dark rule never answers true, a live one does', () => {
     const s = spy();
     duel(owner);
     expect(s.mock.calls.length).toBeGreaterThan(0);
     expect(s.mock.calls.every((c) => (c as unknown[])[0] === owner)).toBe(true);
-    expect(s.mock.results.every((r) => r.value === false)).toBe(true);
+    expect(s.mock.results.some((r) => r.value === true)).toBe(live);
   });
 });

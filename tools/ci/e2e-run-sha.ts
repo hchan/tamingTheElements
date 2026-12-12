@@ -55,12 +55,15 @@ export function localStamp(d: Date): string {
 export const ranOnTail = (sha: string | undefined, now: Date = new Date(), reason?: string, snapshotOf?: string): string =>
   `sha ${sha ? sha.slice(0, 7) : `unknown${reason ? ` (${reason})` : ''}`}${sha && snapshotOf ? ` = snapshot of HEAD ${snapshotOf.slice(0, 7)}` : ''}, ${localStamp(now)}`;
 
+/** ` (snapshot base <parent7>)` when the tested snapshot's parent sha is known, else empty: a snapshot-of-HEAD mismatch then reads at a glance. */
+const snapBase = (base: string | undefined): string => (base ? ` (snapshot base ${base.slice(0, 7)})` : '');
+
 /** WARN text when the tested sha is not the worktree HEAD (and not the same tree); undefined when they agree or either is unknown. */
-export function headWarn(ran: string | undefined, head: string | undefined, sameTree = false): string | undefined {
+export function headWarn(ran: string | undefined, head: string | undefined, sameTree = false, base?: string): string | undefined {
   if (!ran || !head || sameTree || !shaMismatch(head, ran)) return undefined;
-  return `WARN: e2e tested sha ${ran.slice(0, 7)} but the worktree HEAD is ${head.slice(0, 7)}; this run is NOT proof for HEAD`;
+  return `WARN: e2e tested sha ${ran.slice(0, 7)}${snapBase(base)} but the worktree HEAD is ${head.slice(0, 7)}; this run is NOT proof for HEAD`;
 }
 
 /** Loud tag for the `e2e ran on:` line when the tested sha is neither HEAD nor a same-tree snapshot of it (idea e2e-router-sha-mismatch); empty when the sha is unknown. */
-export const headMismatchTag = (ran: string | undefined, head: string | undefined): string =>
-  ran && head ? ` [MISMATCH: tested ${ran.slice(0, 7)}, HEAD is ${head.slice(0, 7)}; NOT proof for HEAD]` : '';
+export const headMismatchTag = (ran: string | undefined, head: string | undefined, base?: string): string =>
+  ran && head ? ` [MISMATCH: tested ${ran.slice(0, 7)}${snapBase(base)}, HEAD is ${head.slice(0, 7)}; NOT proof for HEAD]` : '';

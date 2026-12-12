@@ -225,3 +225,17 @@ describe('heroPanel backdrop', () => {
     expect(panel.node.style.getPropertyValue('--splash-bg')).toContain('arena-art/arena-');
   });
 });
+
+describe('heroPanel Trap row', () => {
+  it('shows the element trap name and description on key 3', () => {
+    const p = heroPanel();
+    const id = RACES[0] as CharacterId;
+    p.show(id);
+    const row = p.node.querySelector('.heroAbilities .heroTrap');
+    const trap = heroProfile(id).trap;
+    expect(trap).toBeDefined();
+    expect(row?.querySelector('b')?.textContent).toBe(`Trap: ${trap?.name}`);
+    expect(row?.querySelector('.heroKey')?.textContent).toBe('3');
+    expect(row?.querySelector('.heroAbilityDesc')?.textContent).toBe(trap?.description);
+  });
+});

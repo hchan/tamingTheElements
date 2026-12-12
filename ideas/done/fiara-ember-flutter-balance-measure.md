@@ -17,4 +17,4 @@ Result (measurement, 2026-12-10):
 - 64-seed flags-off control (`off2v2`, 17664 matches, stalemates 0, timeouts 0): confirms the zephra/quarrak/pax moves are baseline noise (control alone has zephra 54.3, quarrak 50.9, pax 50.2). Flag on minus flag off (the real effect, pp): fiara +4.1 (50.7 -> 54.8), hyalia +2.3, cyclonius -1.0, abyssor -0.8, sindarosa -0.8, all others within 0.7. Stalemates 0 -> 1, timeouts 0 -> 0, melee vs ranged 51.4% -> 51.1%.
 
 Verdict: GO against the 5.0pp per-hero gate, with a watch. Fiara's own 2v2 gain is +4.1pp (flag-attributable, 0.9pp under the gate); 1v1 is +0.0pp. In 2v2 the flutter helps Fiara noticeably, so a future retune should lean on the 2v2 number (hyalia +2.3 is likely noise, unverified). No other hero moves beyond 1.0pp.
-Remaining: flip both flags with SIM_VERSION bump and re-recorded goldens/baselines (separate sim brief; record the 2v2 baseline at more seeds). Parent: ../brainstorm/signature-slot3-fiara.md.
+Remaining: flip both flags with SIM_VERSION bump and re-recorded goldens/baselines (separate sim brief; record the 2v2 baseline at more seeds). Parent: ../done/signature-slot3-fiara.md.

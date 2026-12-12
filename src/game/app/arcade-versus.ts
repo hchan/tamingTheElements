@@ -9,6 +9,9 @@ import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { applyBackdrop } from '../platform/splash-art';
 import { getUiFlags, type UiFlags } from '../platform/flags';
+import { boardMenuOption } from './board-menu-option';
+import { routeForStart } from './board-route';
+import { launchBoard } from './board-open';
 import { keysHint } from './arcade-keys-hint';
 import { afterArenaCreate, firstRunHint, firstRunPickArgs } from './first-run-hint';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
@@ -115,6 +118,7 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
     current: pickCurrent(lastPick),
     onStart,
+    boardOption: boardMenuOption(getUiFlags(window.location.search), 'versus'),
   });
 }
 
@@ -293,9 +297,11 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   const showPick = (): void => {
     show(
       pickScreenView((v) => {
+        const route = routeForStart(v as { readonly board?: boolean }, deps.flags);
         if (!isCompletePick(v)) return;
         lastPick = parsePick(v);
-        startBattle();
+        if (route === 'board') startBoard();
+        else startBattle();
       }),
     );
     listenEscape();
@@ -320,6 +326,16 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     view?.querySelector<HTMLElement>(`#${ARCADE_REMATCH_ID}`)?.focus({ preventScroll: true });
     listenEscape(blockActionRepeat);
   };
+
+  /** Board toggle on: the Board scene replaces the fight; leaving goes through the same teardown as a battle. */
+  function startBoard(): void {
+    const battle = el('div');
+    battle.id = 'battle';
+    show(battle);
+    listenEscape(); // show() dropped the picker's keys; Escape on the Board returns to the menu
+    const mine = epoch;
+    launchBoard(battle, deps.flags.seed ?? deps.now() >>> 0, { forceNoWebgl: deps.flags.forceNoWebgl, current: () => epoch === mine, onGame: (g) => { game = g; } });
+  }
 
   /** `seed` is set only by join-in: the match restarts on the same seed with the human on the AI's side. */
   function startBattle(seed?: number): void {

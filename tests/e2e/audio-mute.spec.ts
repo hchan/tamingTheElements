@@ -1,9 +1,21 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { waitFor, waitForArena } from './support/wait';
-import { collectErrors, fixture, seedViaGameMaster, startBattle } from './parity/helpers';
+import { fixture, seedViaGameMaster, startBattle } from './parity/helpers';
+
+/** Same filter as parity/helpers collectErrors, but each entry keeps its source, text and location. */
+function collectDetailedErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() !== 'error' && !/has no frame|missing frame/i.test(m.text())) return;
+    const loc = m.location();
+    errors.push(`console.${m.type()}: ${m.text()} @ ${loc.url}:${String(loc.lineNumber)}:${String(loc.columnNumber)}`);
+  });
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.name}: ${e.message}\n${e.stack ?? ''}`));
+  return errors;
+}
 
 test('Ctrl-M toggles mute in a battle, the first key press unlocks audio, and the choice persists', async ({ page }) => {
-  const errors = collectErrors(page);
+  const errors = collectDetailedErrors(page);
   await seedViaGameMaster(page, fixture('v0-ch3'));
   await page.goto('/?seed=7');
   await startBattle(page, 'enterPracticeContainer');
@@ -22,5 +34,5 @@ test('Ctrl-M toggles mute in a battle, the first key press unlocks audio, and th
   await page.evaluate(`window.location.hash = '#main'`);
   await page.evaluate(`window.__TTE__.settled()`);
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(0);
-  expect(errors).toEqual([]);
+  expect(errors, `console/page errors: ${JSON.stringify(errors)}`).toEqual([]);
 });

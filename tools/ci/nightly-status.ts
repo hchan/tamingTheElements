@@ -1,8 +1,8 @@
 // Nightly full e2e on the PC: the recorded status and its pure logic. No fs, no git, no clock (callers inject them).
 // The status file lives in `<git common dir>/tte-gate/nightly-status.json`; see tools/ci/nightly-e2e.ts and docs/TESTING.md.
-import { errorLinesOf } from './e2e-report';
+import { errorLinesOf, stripAnsi } from './e2e-report';
 import { redact } from './redact';
-import { ageText, briefLine, otherErrorsNote, type TouchedSince } from './nightly-status-lines';
+import { ageText, briefLine, fixedText, otherErrorsNote, type FixedBy, type TouchedSince } from './nightly-status-lines';
 
 export * from './nightly-status-lines';
 
@@ -20,9 +20,20 @@ export interface TestRef {
   /** Spec line and first error line of a failed test (from the JSON report); absent in older statuses. */
   readonly line?: number;
   readonly error?: string;
+  /** First EXCERPT_MAX chars of the first failing attempt's full message (ANSI stripped, redacted); absent in older statuses. */
+  readonly excerpt?: string;
   /** Distinct first-error lines of collapsed repeats that differ from `error` (dedupeByTitle); absent when all repeats agree. */
   readonly otherErrors?: readonly string[];
 }
+
+export const EXCERPT_MAX = 600;
+/** Bounded, ANSI-stripped, redacted head of a Playwright error message; undefined when empty. */
+export function errorExcerpt(message: string | undefined): string | undefined {
+  const t = redact(stripAnsi(message ?? '')).trim().slice(0, EXCERPT_MAX);
+  return t === '' ? undefined : t;
+}
+/** The excerpt on one line (newlines folded to spaces), for status output. */
+export const excerptLine = (t: TestRef): string => (t.excerpt ?? '').replace(/\s*\n\s*/g, ' ');
 
 /** `file:line` plus the first error line, e.g. for "Do next" lines; just the file when no detail was recorded. */
 export function refWhere(t: TestRef): string {
@@ -120,7 +131,8 @@ export function parseResults(json: unknown): Results {
       const base = { file: spec.file ?? f, title: [...path, spec.title ?? ''].filter(Boolean).join(' > ') };
       const failRes = (spec.tests ?? []).flatMap((t) => t.results ?? []).find((r) => r.status !== 'passed' && r.status !== 'skipped' && r.error?.message);
       const err = errorLinesOf(failRes?.error?.message)[0];
-      const ref: TestRef = { ...base, ...(spec.line ? { line: spec.line } : {}), ...(err ? { error: redact(err).slice(0, 200) } : {}) };
+      const exc = errorExcerpt(failRes?.error?.message);
+      const ref: TestRef = { ...base, ...(spec.line ? { line: spec.line } : {}), ...(err ? { error: redact(err).slice(0, 200) } : {}), ...(exc ? { excerpt: exc } : {}) };
       const statuses = (spec.tests ?? []).map((t) => t.status);
       // One entry per test (a spec runs once per project/repeat): Playwright's stats count tests, so the list must too.
       const bad = statuses.filter((x) => x === 'unexpected').length;
@@ -332,7 +344,7 @@ export function reconcileStatus(s: NightlyStatus, results: Results | undefined):
 }
 
 /** Human lines for status output and later banners. Stale or not-run only warn (owner decision). */
-export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touchedSince?: TouchedSince): string[] {
+export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touchedSince?: TouchedSince, fixedBy?: FixedBy): string[] {
   if (!s) return ['nightly e2e: no status recorded (not-run); run `pnpm nightly:submit` or install the schedule (`pnpm nightly:install`)'];
   const short = s.sha.slice(0, 7);
   const out: string[] = [];
@@ -341,15 +353,18 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
   else if (s.state === 'red') {
     const listed = s.failed.reduce((n, t) => n + (t.times ?? 1), 0);
     const total = s.counts?.failed ?? listed;
-    const known = s.failed.filter((t) => !s.unrecorded.some((u) => u.file === t.file && u.title === t.title)).reduce((n, t) => n + (t.times ?? 1), 0);
+    const fixedOf = (t: NightlyStatus['failed'][number]) => (s.unrecorded.some((u) => u.file === t.file && u.title === t.title) ? fixedBy?.(t) : undefined);
+    const known = s.failed.filter((t) => !s.unrecorded.some((u) => u.file === t.file && u.title === t.title) || fixedOf(t)).reduce((n, t) => n + (t.times ?? 1), 0);
     out.push(`nightly e2e: RED at ${short} (${ageText(s, nowMs)}): ${String(total)} failed in ${String(s.failed.length)} listed specs, ${String(total - known)} not recorded as known-red`);
     if (total !== listed && s.collapsedRepeatsUnknown) out.push(`  counts include collapsed repeats from an older status (${String(total)} counted, ${String(listed)} listed); run nightly:collect`);
     else if (total !== listed) out.push(`  WARNING: ${String(total)} failures counted but ${String(listed)} listed; the list is incomplete`);
     for (const t of s.failed) {
-      const unrec = s.unrecorded.some((u) => u.file === t.file && u.title === t.title);
+      const fixed = fixedOf(t);
+      const unrec = s.unrecorded.some((u) => u.file === t.file && u.title === t.title) && !fixed;
       const since = unrec ? touchedSince?.(t.file) : undefined;
-      out.push(`  [${unrec ? 'NEW' : 'known-red'}] ${t.file}${t.line ? `:${String(t.line)}` : ''}: ${t.title}${t.times ? ` (x${String(t.times)})` : ''}${since ? ` (touched since: ${since})` : ''}`);
+      out.push(`  [${unrec ? 'NEW' : fixed ? 'fixed' : 'known-red'}] ${t.file}${t.line ? `:${String(t.line)}` : ''}: ${t.title}${t.times ? ` (x${String(t.times)})` : ''}${since ? ` (touched since: ${since})` : ''}${fixed ? ` (${fixedText(fixed)})` : ''}`);
       if (t.error) out.push(`    error: ${t.error}`);
+      if (t.excerpt) out.push(`    excerpt: ${excerptLine(t)}`);
       if (unrec) out.push(`    brief: ${briefLine(t, since)}`);
     }
   } else out.push(`nightly e2e: not-run (${s.reason}) for ${short}`);
@@ -366,6 +381,7 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
   if (s.counts && s.prevTotal !== undefined && s.counts.total < s.prevTotal) out.push(`  WARNING: ${String(s.counts.total)} specs ran, fewer than the previous run (${String(s.prevTotal)}); specs may be missing; a closed known-red entry also drops its file from the important set, so compare \`tsx tools/ci/e2e-nightly-set.ts important\` at both shas`);
   if (s.previewExited !== undefined) out.push(`  preview server exits: ${String(s.previewExited)}${s.previewExited ? ' (see e2e-server.log)' : ''}`);
   if (s.flaky.length) out.push(`  ${String(s.flaky.length)} flaky`);
+  for (const t of s.flaky) if (t.excerpt) out.push(`    flaky ${t.file}${t.line ? `:${String(t.line)}` : ''}: ${excerptLine(t)}`);
   if (s.state !== 'pending' && isStale(s, nowMs)) out.push(`nightly e2e: STALE, older than ${String(STALE_HOURS)} h; treat as not-run (warning only)`);
   return out;
 }

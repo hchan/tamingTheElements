@@ -48,8 +48,12 @@ describe('help gamepad rows follow rebinds', () => {
     expect(r['Tag 2']).toMatch(/^Right bumper \(/);
     expect(r['Move']).toBe('Left stick or d-pad');
   });
+  it('lists Bench Heal on button 17 and follows a rebind', () => {
+    expect(by({})['Bench Heal']).toBe('Button 17');
+    expect(by(padBind({}, 'benchHeal', 20).overrides)['Bench Heal']).toBe('Button 20');
+  });
   it('shows a rebound button', () => {
-    expect(by(padBind({}, 'weather', 17).overrides)['Weather']).toBe('Button 17');
+    expect(by(padBind({}, 'weather', 20).overrides)['Weather']).toBe('Button 20');
     expect(by(padBind({}, 'primary', 2).overrides)['Attack']).toBe('X');
     expect(by(padBind({}, 'primary', 2).overrides)['Weather']).toBe('A');
   });

@@ -1,7 +1,7 @@
 /**
  * Client for the shared GPU job server on the PC (tools/gpu-queue/ctl.py). One CLI, `pnpm gpu:<verb>`:
  *   gpu:submit <queue.json> [--with <path>]... [--now] [--wait]   upload and queue (--now is admin only)
- *   gpu:status | gpu:ram-summary [--last N] | gpu:list [--all] | gpu:cancel <id> [--force] | gpu:log <id> [--follow] | gpu:wait <id>
+ *   gpu:status | gpu:ram-summary [--last N] | gpu:list [--all] [--newest N] | gpu:cancel <id> [--force] | gpu:log <id> [--follow] | gpu:wait <id>
  *   gpu:remove <id> [--yes]       delete ONE final job of this owner; dry run unless --yes; refuses a job named by the nightly status, pc:gate, known-red, the red inbox or the last 14 days of the pc-run ledger (exit 78, also from the server)
  *   gpu:fetch <id> <dest-dir>      results (out/, meta.jsonl, progress.log)
  *   gpu:setup [--rotate]           upload ctl.py + gpu-queue.py, create tokens (the admin token is printed once, never stored)
@@ -23,7 +23,7 @@ import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, finalExit, ID_R
 export { CtlError, ID_RE, ownerId, UsageError, userToken, type Ctx, type Env, type Reply };
 const HERE = dirname(new URL(import.meta.url).pathname);
 
-type Flags = { pos: string[]; json: boolean; now: boolean; wait: boolean; all: boolean; force: boolean; yes: boolean; follow: boolean; rotate: boolean; with: string[]; before?: string; last?: string };
+type Flags = { pos: string[]; json: boolean; now: boolean; wait: boolean; all: boolean; force: boolean; yes: boolean; follow: boolean; rotate: boolean; with: string[]; before?: string; last?: string; newest?: string };
 export function parseArgs(argv: string[]): Flags {
   const f: Flags = { pos: [], json: false, now: false, wait: false, all: false, force: false, yes: false, follow: false, rotate: false, with: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -36,11 +36,12 @@ export function parseArgs(argv: string[]): Flags {
     else if (a === '--yes') f.yes = true;
     else if (a === '--follow') f.follow = true;
     else if (a === '--rotate') f.rotate = true;
-    else if (a === '--with' || a === '--before' || a === '--last') {
+    else if (a === '--with' || a === '--before' || a === '--last' || a === '--newest') {
       const v = argv[++i];
       if (!v) throw new UsageError(`${a} needs a value`);
       if (a === '--with') f.with.push(v);
       else if (a === '--last') f.last = v;
+      else if (a === '--newest') f.newest = v;
       else f.before = v;
     } else if (a.startsWith('--')) throw new UsageError(`unknown flag ${a}`);
     else f.pos.push(a);
@@ -90,6 +91,11 @@ async function submit(c: Ctx, f: Flags): Promise<number> {
   const id = String(r['id']);
   print(c, f, r, `queued ${id}: place ${String(r['place'])} (${String(r['ahead'])} ahead), start ${String(r['start'])}, ${String(r['eta'] ?? '')}`.trim());
   return f.wait ? await wait(c, { ...f, pos: [id] }) : 0;
+}
+
+/** The server lists jobs oldest first; `--newest N` keeps the last N, newest first. */
+export function newestJobs<T>(rows: T[], n: number): T[] {
+  return rows.slice(-n).reverse();
 }
 
 /** Milliseconds from an env string: digits only, else the default (NaN would spin the poll or never end the outage budget). */
@@ -224,8 +230,11 @@ export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.Wri
       return 0;
     }
     case 'list': {
+      if (f.newest !== undefined && !/^[1-9][0-9]{0,3}$/.test(f.newest)) throw new UsageError('usage: gpu:list [--all] [--newest N]');
       const r = await ask(c, ['list', '--owner', c.owner, ...(f.all ? ['--all'] : [])]);
-      const rows = (r['jobs'] as Record<string, unknown>[]) ?? [];
+      const all = (r['jobs'] as Record<string, unknown>[]) ?? [];
+      const rows = f.newest ? newestJobs(all, Number(f.newest)) : all;
+      if (f.newest) r['jobs'] = rows;
       print(c, f, r, rows.length ? rows.map((j) => `${String(j['id'])}  ${String(j['owner'])}  ${String(j['state'])}${j['place'] ? `  place ${String(j['place'])}` : ''}`).join('\n') : 'no jobs');
       return 0;
     }

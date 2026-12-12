@@ -50,7 +50,7 @@ export async function status(d: Deps): Promise<number> {
   } catch {
     head = undefined;
   }
-  const stale0 = freshSubmitHint(st, head) !== null || tickStale(d.now(), st, d.localOffsetMin?.() ?? 0) !== null;
+  const stale0 = freshSubmitHint(st, head, d.now()) !== null || tickStale(d.now(), st, d.localOffsetMin?.() ?? 0) !== null;
   const down = await downLine(d);
   if (down) d.out(`pc-gate: PC down (same verdict as pc:probe): ${down}\n`);
   if (!down && (st.state === 'pending' || st.state === 'unreachable' || stale0)) {
@@ -79,7 +79,7 @@ export async function status(d: Deps): Promise<number> {
   const ok = passesOnMain(st, head, d.isAncestor);
   if (ok) d.out(`pc-gate: already passes on main ${ok.slice(0, 7)} (a later green run contains the failed sha ${(st.sha ?? '').slice(0, 7)}); the red above is not live\n`);
   // PC down: "start fresh" and "no tick" hints would send the reader to a submit that cannot run; the down line above is the answer.
-  const fresh = down ? null : freshSubmitHint(st, head);
+  const fresh = down ? null : freshSubmitHint(st, head, d.now());
   if (fresh) d.out(`${fresh}\n`);
   const stale = down ? null : tickStale(d.now(), st, d.localOffsetMin?.() ?? 0);
   if (stale) d.out(`${stale}\n`);

@@ -25,7 +25,7 @@ import { advance, initialProgress, TUTORIAL_STEPS, type TutorialEvent, type Tuto
 export const SIM_EVENT = 'tte:sim-event';
 /** How often the ring follows the action bar (CSS px can change on resize). */
 const RING_POLL_MS = 100;
-const EVENT_KINDS: ReadonlySet<string> = new Set(['super', 'weather', 'cleanse', 'patch', 'patchLeft', 'heal', 'blocked']);
+const EVENT_KINDS: ReadonlySet<string> = new Set(['super', 'weather', 'cleanse', 'patch', 'patchLeft', 'heal', 'blocked', 'diverted']);
 
 /** The part of the Arena's action bar the ring needs (a narrow view of a private member; the bar already exposes both). */
 interface BarProbe {

@@ -124,7 +124,7 @@ export const SIGNATURE_TRAP_TEXT: Readonly<Record<string, { readonly name: strin
   echo: { name: 'Resonance Chime', effect: 'Plants a chime that rings twice, hurting a foe who stays in range for the second ring. Fire burns it.' },
   rokcore: { name: 'Stone Shell', effect: 'Raises a shell that follows you and stops enemy shots until it breaks. It deals no damage.' },
   cyclonius: { name: 'Dust Devil', effect: 'Releases a whirl that drifts at the foe and shoves them. Shots that hit it can break it.' },
-  fiara: { name: 'Ember Flutter', effect: 'Releases a fluttering ember that chases the foe and bursts on them. A shot pops it early for less.' },
+  fiara: { name: 'Ember Flutter', effect: 'Releases a fluttering ember that chases the foe and bursts on them. A shot pops it early for less, water puts it out. Costs a little health.' },
   treenoc: { name: 'Gnarlroot', effect: 'Plants a sapling that whips a foe nearby and roots them on repeat hits. Fire burns it down.' },
 };
 

@@ -26,6 +26,8 @@ export interface UiFlags {
   readonly gemBurstPreview: boolean;
   /** Play path starts the Board scene with a fresh run after Preload (`?ff=boardDemo`, dev and test builds only; no menu entry, owner-gated). */
   readonly boardDemo: boolean;
+  /** Shows the Board toggle in the Versus and World Tour menus (`?ff=boardMenu`, dev and test builds only; off by default, owner-gated). */
+  readonly boardMenu: boolean;
   /** Record playtests (`?ff=record`, dev and test builds); production uses the Settings checkbox instead. */
   readonly record: boolean;
   /** Failure injection for the e2e suite (`?ff=failLoad|failSetup|failGame|failSave`, dev and test builds only). */
@@ -58,6 +60,7 @@ export const DEFAULT_UI_FLAGS: UiFlags = {
   lobbyDemo: false,
   cinematicDemo: false,
   boardDemo: false,
+  boardMenu: false,
   gemBurstPreview: false,
   record: false,
   failLoad: false,
@@ -105,6 +108,7 @@ export function parseUiFlags(search: string, env: FlagEnv): UiFlags {
     lobbyDemo: q.get('lobbyDemo') === '1',
     cinematicDemo: on.has('cinematicDemo'),
     boardDemo: on.has('boardDemo'),
+    boardMenu: on.has('boardMenu'),
     gemBurstPreview: on.has('gemBurstPreview'),
     record: on.has('record'),
     failLoad: on.has('failLoad'),

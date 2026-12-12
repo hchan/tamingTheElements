@@ -97,6 +97,7 @@ const PAD_HELP_ROWS: readonly (readonly [string, string])[] = [
   ['Trap', 'capture'],
   ['Element', 'elemental'],
   ['Cleanse', 'cleanse'],
+  ['Bench Heal', 'benchHeal'],
   ['Tag', 'swap1'],
   ['Tag 2', 'swap2'],
   ['Run Away / Run Towards', 'run'],

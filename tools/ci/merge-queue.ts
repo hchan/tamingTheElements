@@ -7,7 +7,7 @@
  * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; after a green merge removes the branch worktree by default (tracked edits keep it, untracked files go to .scratch/wt-archive/, `branch -d` only; `--keep-worktree` opts out, `--cleanup` is a no-op alias) and prints one `worktree:` line. Pure helpers are tested by tests/repo/merge-queue.test.ts.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
@@ -116,7 +116,11 @@ async function main(): Promise<number> {
     return EXIT_PC_FROZEN;
   }
   const root = lockRootFor(common0);
-  const r = await withMergeLockAsync({ root }, `merge:queue ${args.branch}`, () => mergeGuarded(args));
+  const reclaimLog = (line: string): void => {
+    process.stderr.write(`merge-lock: ${line}\n`);
+    try { appendFileSync(resolve(root, 'merge-lease.log'), `${new Date().toISOString()} ${line}\n`); } catch { /* log only */ }
+  };
+  const r = await withMergeLockAsync({ root, log: reclaimLog }, `merge:queue ${args.branch}`, () => mergeGuarded(args));
   if (r.locked) {
     console.error(`merge:queue: ${r.message}`);
     return EXIT_MERGE_LOCKED;

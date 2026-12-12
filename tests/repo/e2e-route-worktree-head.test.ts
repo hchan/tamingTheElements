@@ -66,3 +66,27 @@ describe('router exits 99 when the PC job tested another sha than HEAD', () => {
     expect((await run(head, head)).code).toBe(0);
   });
 });
+
+// idea e2e-router-reuses-stale-job: the mismatch line names the snapshot's base (parent) sha.
+describe('exit-99 mismatch line names the snapshot base', () => {
+  it('headWarn and headMismatchTag print `snapshot base <parent>` when known, nothing when not', async () => {
+    const { headWarn, headMismatchTag } = await import('../../tools/ci/e2e-run-sha');
+    expect(headWarn('80174aaaa', '613afd5bb', false, '9999999ccc')).toBe('WARN: e2e tested sha 80174aa (snapshot base 9999999) but the worktree HEAD is 613afd5; this run is NOT proof for HEAD');
+    expect(headWarn('80174aaaa', '613afd5bb')).not.toContain('base');
+    expect(headMismatchTag('80174aaaa', '613afd5bb', '9999999ccc')).toBe(' [MISMATCH: tested 80174aa (snapshot base 9999999), HEAD is 613afd5; NOT proof for HEAD]');
+  });
+
+  it('the router WARN carries the base from parentOf', async () => {
+    const root = resolve(mkdtempSync(join('.scratch', 'wthb-')));
+    try {
+      const err = sink();
+      const body = `${okNoShaBody}\necho '{"sha":"abcdef0123456789"}' > out/meta.json`;
+      const d = { ...makeDeps({ alias: `wthb-${String(Math.random()).slice(2)}`, distro: 'Ubuntu', ssh: FAKE }, body, sink(), err), plan: () => ({ sha: 'abcdef0123456789', bytes: 0 }), treeOf: () => 'other-tree', parentOf: () => '1234567deadbeef' };
+      mkdirSync(join(root, 'home'));
+      expect(await runRouted(P('run'), {}, root, d, fakeIo([UP]))).toBe(99);
+      expect(err.text()).toContain('tested sha abcdef0 (snapshot base 1234567)');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

@@ -1,7 +1,7 @@
 import { actionFromKey, actionFromPad, DirRepeat, type BoardAction } from './board-keys';
 import { boardInput, type BoardAction as ControllerAction } from './board-controller';
 import { dirFromKeys, dirFromPad, type BoardCursor } from './board-cursor';
-import { boardDrawList, type DrawItem, type DrawPoint } from './board-draw';
+import { boardDrawList, heldText, type DrawItem, type DrawPoint } from './board-draw';
 import { layoutBoard } from './board-layout';
 import type { BoardRun, FightRequest } from './board-run';
 import { boardLine } from './board-lines';
@@ -34,6 +34,8 @@ export interface FrameInput {
 
 export interface FrameResult {
   readonly items: DrawItem[];
+  /** Power points held per side, e.g. "Power points held: 1 - 0 of 6"; undefined when no points were passed. */
+  readonly held?: string;
   /** Announcer lines of this frame joined with a space; undefined when none. */
   readonly line?: string;
   /** Set when a contest was confirmed; the caller runs the fight. */
@@ -78,5 +80,6 @@ export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResul
   }
   const items = boardDrawList(layoutBoard(input.width, input.height, model.cursor), { pieces: model.run.state.pieces, points: input.points, reach: model.showReach ? reachSquares(model.run.state, model.cursor.x, model.cursor.y) : undefined });
   const line = lines.length > 0 ? lines.join(' ') : undefined;
-  return { items, ...(line !== undefined && { line }), ...(fight !== undefined && { fight, pending }) };
+  const held = heldText(input.points, model.run.state.pieces);
+  return { items, ...(held !== undefined && { held }), ...(line !== undefined && { line }), ...(fight !== undefined && { fight, pending }) };
 }
