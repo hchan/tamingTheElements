@@ -119,6 +119,40 @@ class Base(unittest.TestCase):
         self.save_pstate(s)
 
 
+class AtomicWrite(Base):
+    """Concurrent writers of one record must never raise (fixed meta.json.tmp raced: FileNotFoundError, jobs lost rc 93)."""
+
+    def test_concurrent_write_meta_same_job(self):
+        import threading
+        errs = []
+
+        def work(n):
+            try:
+                for i in range(150):
+                    ctl.write_meta({"id": "race1", "owner": "a", "state": "queued", "created": 1, "n": n * 1000 + i})
+            except BaseException as e:  # noqa: BLE001
+                errs.append(repr(e))
+
+        ts = [threading.Thread(target=work, args=(n,)) for n in range(6)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        self.assertEqual(errs, [])
+        self.assertEqual(ctl.read_meta("race1")["id"], "race1")
+        self.assertEqual([n for n in os.listdir(ctl.jdir("race1")) if n.endswith(".tmp")], [])
+
+    def test_no_fixed_tmp_name_and_cleanup_on_failure(self):
+        src = open(os.path.join(HERE, "ctl.py")).read()
+        for fixed in ("meta.json.tmp", "pause.json.tmp"):
+            self.assertNotIn(fixed, src)
+        d = os.path.join(self.tmp, "x")
+        os.makedirs(d)
+        with self.assertRaises(TypeError):
+            ctl.atomic_json(os.path.join(d, "a.json"), {"bad": object()})
+        self.assertEqual(os.listdir(d), [])
+
+
 class Clock(unittest.TestCase):
     def test_window(self):
         from datetime import datetime as D
