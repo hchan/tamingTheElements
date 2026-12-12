@@ -23,7 +23,8 @@ export function pipFractions(traps: readonly number[], team: number): TrapPip[] 
   for (let i = 0; (i + 1) * TRAP_VIEW_STRIDE <= traps.length; i++) {
     const [kind = 0, , , owner = 0, armLeft = 0, lifeLeft = 0] = traps.slice(i * TRAP_VIEW_STRIDE, (i + 1) * TRAP_VIEW_STRIDE);
     if (kind === 0 || owner !== team) continue;
-    const total = TRAP_LIFE_TICKS[kind] ?? 0;
+    const total = TRAP_LIFE_TICKS[kind];
+    if (total === undefined) continue; // no life entry (minion, kind 6): nothing to drain, so no pip
     const arming = armLeft > 0;
     const frac = arming || total <= 0 ? 1 : clamp01(lifeLeft / total);
     out.push({ kind, frac, arming, urgent: !arming && lifeLeft <= TRAP_BLINK_TICKS });
