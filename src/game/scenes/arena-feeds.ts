@@ -73,7 +73,7 @@ export function announceEvents(announcer: Announcer | undefined, world: SimWorld
     const sprite = CHARACTERS[defId?.[id] ?? -1]?.sprite;
     return sprite === undefined ? undefined : heroName(sprite);
   };
-  for (const a of announcementsFor(events, (id) => team?.[id] ?? 0, nameOf)) announcer.say(a);
+  for (const a of announcementsFor(events, (id) => team?.[id] ?? 0, nameOf, (id) => CHARACTERS[defId?.[id] ?? -1]?.id)) announcer.say(a);
 }
 
 /** Low-health watch: polled every few frames rather than every 50 Hz tick; returns the (lazily made) vignette. */

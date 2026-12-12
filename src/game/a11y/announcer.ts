@@ -4,6 +4,7 @@ import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
 import { GEM_POWERUPS } from '../app/gem-powerups';
 import { gemTakenView } from '../hud/gem-taken-view';
+import { signatureTrapName } from '../hud/kit-names';
 
 /** A line for the screen-reader live region. `important` lines bypass throttling and are assertive. */
 export interface Announcement {
@@ -21,6 +22,7 @@ export function announcementsFor(
   events: readonly SimEvent[],
   teamOf: (entity: number) => number = () => 0,
   nameOf: (entity: number) => string | undefined = () => undefined,
+  heroIdOf: (entity: number) => string | undefined = () => undefined,
 ): Announcement[] {
   const out: Announcement[] = [];
   for (const e of events) {
@@ -66,7 +68,7 @@ export function announcementsFor(
       case SimEventKind.trapPlaced:
       case SimEventKind.trapArmed:
       case SimEventKind.trapTriggered: {
-        const a = trapAnnouncement(e, teamOf);
+        const a = trapAnnouncement(e, teamOf, heroIdOf);
         if (a) out.push(a);
         break;
       }
@@ -102,10 +104,12 @@ export function announcementsFor(
  * triggered, doused and broken, not armed or expired (chatter). Keys carry the side, the trap kind and the step (two kinds never silence each other), so the Announcer's repeat window
  * (6 s per key) and 3-line queue keep a trap spam quiet.
  */
-function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number): Announcement | undefined {
+function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number, heroIdOf: (entity: number) => string | undefined): Announcement | undefined {
   // trapArmed carries no team: its sourceId is the owner entity.
   const mine = (e['team'] ?? teamOf(e.sourceId)) === 0;
-  const name = TRAP_WORDS[e['trap'] ?? 0] ?? 'trap';
+  // A live signature trap wears the name the bar and hero panel show (Fiara's is the Fire Bomb kind, so the kind alone would say "Fire Bomb").
+  const hero = heroIdOf(e.sourceId);
+  const name = (hero === undefined ? undefined : signatureTrapName(hero)) ?? TRAP_WORDS[e['trap'] ?? 0] ?? 'trap';
   const who = mine ? 'Your' : 'Enemy';
   const kind = String(e['trap'] ?? 0);
   const side = mine ? `trapMine${kind}` : `trapFoe${kind}`;
