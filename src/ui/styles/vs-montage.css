@@ -6,6 +6,8 @@
   --montage-scrim: linear-gradient(rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.5));
   /* Readable heading over the live menu: warm bone colour, a dark halo, then the element glow. */
   /* The global gold-leaf rule (main/02-menu-controls.css) clips the fill to the glyphs and makes it transparent: undo both. */
+  /* Inset so left/right-aligned reveal text never touches or crops at a viewport edge. */
+  padding-inline: max(1.5em, 24px);
   color: #fff3d6;
   -webkit-text-fill-color: #fff3d6;
   -webkit-background-clip: border-box;
