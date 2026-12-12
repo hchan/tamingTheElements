@@ -14,6 +14,8 @@ export const ALLOWED_COPIES: Record<string, string> = {
   'CARD_WAIT_KEYS.cut': 'mirror of CUT_KEY',
   'CARD_WAIT_KEYS.tagCall': 'mirror of TAG_CALL_KEY',
   'CARD_WAIT_KEYS.banner': 'mirror of BANNER_KEY',
+  // keys-moved-note.ts reads the first-run flag without importing first-run-hint.ts (the menu entry avoids the sim barrel); a test pins equality.
+  FIRST_RUN_FLAG: 'mirror of FIRST_RUN_KEY',
 };
 
 export function collectKeys(src: string): Array<{ name: string; value: string }> {
