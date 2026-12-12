@@ -72,3 +72,16 @@ describe('board draw list', () => {
     expect(heldText(undefined, s.pieces)).toBeUndefined();
   });
 });
+
+describe('itemStyle', () => {
+  const rect = { x: 0, y: 0, w: 80, h: 80 };
+  it('insets and outlines power points and pieces so they stay visible on a same-colour band', () => {
+    const pt = itemStyle({ kind: 'point', rect, color: 1, element: 'fire' });
+    const pc = itemStyle({ kind: 'piece', rect, color: 1, text: 'x 1', pieceId: 1, side: 0 });
+    for (const st of [pt, pc]) { expect(st.inset).toBeGreaterThan(0); expect(st.outline).toBeDefined(); }
+    expect(pc.round).toBe(true);
+  });
+  it('fills cells and bands edge to edge', () => {
+    expect(itemStyle({ kind: 'cell', rect, color: 1, cx: 0, cy: 0 })).toMatchObject({ inset: 0, outline: undefined });
+  });
+});

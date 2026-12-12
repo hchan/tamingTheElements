@@ -61,3 +61,11 @@ export function heldText(points: readonly DrawPoint[] | undefined, pieces: Board
   const [a, b] = heldCounts(points, pieces);
   return `Power points held: ${String(a)} - ${String(b)} of ${String(points.length)}`;
 }
+
+/** How the scene paints one item (view only): marks sit inset in their cell with an outline so a point or piece never melts into the band colour it shares. */
+export interface ItemStyle { readonly inset: number; readonly round: boolean; readonly outline: number | undefined; readonly alpha: number }
+export function itemStyle(it: DrawItem): ItemStyle {
+  if (it.kind === 'point') return { inset: 0.28, round: false, outline: 0xffffff, alpha: 1 };
+  if (it.kind === 'piece') return { inset: 0.16, round: true, outline: it.side === 0 ? 0x24202c : 0xf2e6c8, alpha: 1 };
+  return { inset: 0, round: false, outline: undefined, alpha: it.kind === 'reach' ? 0.5 : 1 };
+}
