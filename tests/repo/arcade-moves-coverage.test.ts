@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CcEnd, CcKind, RunEnd, SUPER_FREEZE_TICKS } from '../../src/core/data/arcade';
+import { characterId } from '../../src/core/data/ids';
+import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
+import { createObservationView } from '../../src/core/agents/agent';
+import { ArcadeTactics } from '../../src/core/agents/scripted-ai/arcade';
+import { AI_NORMAL, ZONER } from '../../src/core/agents/scripted-ai/arcade-ai';
+import { SETUP } from '../../src/core/agents/scripted-ai/arcade-test-kit';
+import { skipIntro } from '../../src/core/sim/systems/arcade/round-testkit';
 import { Cmd } from '../../src/core/sim/commands';
 import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { createMatch } from '../../src/core/sim/match';
@@ -268,5 +275,30 @@ describe('scripted Arcade goldens: every mechanic fires', () => {
       const committed = readFileSync(new URL(`${script.file}.replay.json`, DIR), 'utf8');
       expect(serializeReplay(recordArcadeScript(script))).toBe(committed);
     }
+  });
+});
+
+// Rime Urchin (signature-slot3-morblass, live since SIM_VERSION 163): the scripted goldens above plant only the element traps, so the
+// Morblass AI is driven here against a motionless foe 110 px away; the urchin must be planted (a trap command, a trapPlaced event) and arm.
+describe('Morblass plants the Rime Urchin', () => {
+  it('the AI plants it and it arms', () => {
+    const w = skipIntro(createMatch({
+      ...SETUP, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
+      p1: [{ character: characterId('morblass'), xp: 1 }],
+      p2: [{ character: characterId('fiara'), xp: 1 }],
+    }));
+    const s = w.state;
+    s.x[0] = 400; s.y[0] = 300; s.x[1] = 510; s.y[1] = 300; s.hp[0] = 10_000; s.hp[1] = 10_000;
+    const ai = new ArcadeTactics(AI_NORMAL, ZONER);
+    const events: SimEvent[] = [];
+    let plantCmds = 0;
+    for (let i = 0; i < 400; i++) {
+      const cmd = ai.apply(createObservationView(w, 0), 0);
+      if ((cmd & Cmd.trap) !== 0) plantCmds++;
+      events.push(...step(w, [cmd, 0]));
+    }
+    expect(plantCmds).toBeGreaterThan(0);
+    expect(of(K.trapPlaced, events).length).toBeGreaterThan(0);
+    expect(of(K.trapArmed, events).length).toBeGreaterThan(0);
   });
 });

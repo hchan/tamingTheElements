@@ -3,7 +3,7 @@ import type { Layer } from './arcade-cues';
 import { NOISE } from './white-noise';
 
 /**
- * Synth cue model of Morblass's Rime Urchin (ideas/brainstorm/signature-slot3-morblass.md): an icy spine click when the
+ * Synth cue model of Morblass's Rime Urchin (ideas/done/signature-slot3-morblass.md): an icy spine click when the
  * trap arms and a frosty shatter when it triggers. Pure data in the `Layer` format of `arcade-cues.ts`, fixed
  * descriptors, no randomness. Imports nothing from core at run time (type-only), so the chunk stays free of Vite's preload list.
  */

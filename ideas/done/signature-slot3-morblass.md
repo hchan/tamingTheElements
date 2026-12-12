@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 priority: medium
 ---
@@ -57,9 +57,10 @@ Follow-ups (max 2):
 - Progress (2026-12-10): balance measured with both urchin flags on, see [morblass-rime-urchin-balance-measure](../done/morblass-rime-urchin-balance-measure.md): 1v1 and 2v2 both pass the 5pp gate (Morblass -0.8pp / -2.2pp), control exact; flip with SIM bump is the remaining step.
 - 2026-12-11 progress: 2v2 re-measured at 64 seeds, flags on vs off: GO, Morblass +1.1pp (the 8-seed -2.2pp was baseline noise), largest move durrok +3.8pp, 0 stalemates and timeouts; see [morblass-rime-urchin-2v2-64seed](../done/morblass-rime-urchin-2v2-64seed.md).
 - 2026-12-11 progress: dedicated painter built dark (`src/game/fx/rime-urchin-paint.ts`, hooked in `paintTrap`, gated on RIME_URCHIN_ENABLED + owner morblass); see [morblass-rime-urchin-painter](../done/morblass-rime-urchin-painter.md).
-- 2026-12-11 progress: Guide text is built (`SIGNATURE_TRAP_TEXT` in src/core/data/text-ids.ts, src/ui/screens/guide-data.ts, done idea [signature-trap-guide-text](../done/signature-trap-guide-text.md)); of the Help text item only counterplay wording ([signature-trap-guide-counterplay](../done/signature-trap-guide-counterplay.md)) and the flag exports ([trap-flags-core-export](trap-flags-core-export.md)) remain.
+- 2026-12-11 progress: Guide text is built (`SIGNATURE_TRAP_TEXT` in src/core/data/text-ids.ts, src/ui/screens/guide-data.ts, done idea [signature-trap-guide-text](../done/signature-trap-guide-text.md)); of the Help text item only counterplay wording ([signature-trap-guide-counterplay](../done/signature-trap-guide-counterplay.md)) and the flag exports ([trap-flags-core-export](../brainstorm/trap-flags-core-export.md)) remain.
 
 - Refresh 2026-12-12: verified shipped, dark: painter (painter hooked in `paintTrap` (src/game/fx/trap-paint.ts) with [rime-urchin-paint.ts](../../src/game/fx/rime-urchin-paint.ts)), AI rule ([ai-rime-urchin-rule](../done/ai-rime-urchin-rule.md), match tests [ai-lava-maw-urchin-match-tests](../done/ai-lava-maw-urchin-match-tests.md)), balance GO ([morblass-rime-urchin-2v2-64seed](../done/morblass-rime-urchin-2v2-64seed.md)), Guide text in `SIGNATURE_TRAP_TEXT` (src/core/data/text-ids.ts, [signature-trap-guide-text](../done/signature-trap-guide-text.md)), Help via `RIME_URCHIN_ENABLED`. Open: flip the flag with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit).
 - 2026-12-12 progress: audio cue recipe built standalone (`src/game/audio/rime-urchin-cue.ts`, `urchinCueOf`; arm click + frost shatter); hook-up into arcade-cues waits for the grave-tusks cue branch.
 - 2026-12-12 progress: urchin cue hooked into `pickCues` (`urchin` flag after `tusks`, passed by arcade-setup from RIME_URCHIN_ENABLED; arm and trigger replace the Spike cues for Morblass); flag still off, so no change in play.
 - 2026-12-12 progress: Help counterplay text added (`morblass` in SIGNATURE_TRAP_COUNTERPLAY); design table now says stun 36 ticks, Guard blocks, no Cleanse.
+- 2026-12-12 go-live: flags flipped (RIME_URCHIN_ENABLED, ARCADE_AI_URCHIN_ON true), SIM_VERSION 163; Arcade only, 12 damage, stun 36, cooldown 550, instant fire douse. Balance baselines re-recorded; see the commit.

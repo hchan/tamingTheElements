@@ -11,12 +11,12 @@ import { AI_NORMAL, ZONER } from './arcade-ai';
 import * as urchin from './arcade-urchin';
 import { SETUP } from './arcade-test-kit';
 
-// ArcadeTactics has no constructor seam for the dark urchin rule (the flags are module constants read as default
-// arguments), so the call it makes is wrapped: `gate.on` supplies both flags, off leaves the real defaults (dark).
+// ArcadeTactics has no constructor seam for the urchin rule (the flags are module constants read as default
+// arguments), so the call it makes is wrapped: `gate.on` supplies both flags, off supplies both false (live since SIM_VERSION 163).
 const gate = { on: false };
 const real = urchin.urchinPlantWanted;
 vi.spyOn(urchin, 'urchinPlantWanted').mockImplementation((hero, self, opp, guarding, traps) =>
-  gate.on ? real(hero, self, opp, guarding, traps, true, true) : real(hero, self, opp, guarding, traps));
+  gate.on ? real(hero, self, opp, guarding, traps, true, true) : real(hero, self, opp, guarding, traps, false, false));
 
 const TICKS = 120;
 const GAP_PX = 100; // foe centre distance: between ARCADE_AI_URCHIN_MIN_PX (72) and ARCADE_AI_URCHIN_MAX_PX (152)

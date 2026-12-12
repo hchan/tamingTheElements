@@ -7,7 +7,7 @@ added: 2026-12-11
 
 # Morblass Rime Urchin painter (view only)
 
-Parent: [signature-slot3-morblass](../brainstorm/signature-slot3-morblass.md). Dedicated painter for the Rime Urchin trap, following the Ash Maw, Brine Leech and Magma Vent precedents (`src/game/fx/ash-maw-paint.ts`). No src/core change.
+Parent: [signature-slot3-morblass](../done/signature-slot3-morblass.md). Dedicated painter for the Rime Urchin trap, following the Ash Maw, Brine Leech and Magma Vent precedents (`src/game/fx/ash-maw-paint.ts`). No src/core change.
 
 - Files: `src/game/fx/rime-urchin-paint.ts`, hook in `src/game/fx/trap-paint.ts`, `src/game/fx/rime-urchin-paint.test.ts`.
 - Gate: `RIME_URCHIN_ENABLED` and owner `morblass` (`URCHIN_OWNER`) on a `TrapKind.spike`; flag off or other owner (including sindarosa's maw) keeps the current look.
