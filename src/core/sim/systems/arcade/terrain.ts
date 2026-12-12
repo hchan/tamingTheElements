@@ -124,14 +124,14 @@ export function shotBlocked(s: SimState, sink: EventSink, id: number): boolean {
   return true;
 }
 
-/** Dark flag (archon-terrain-rules slice C, open half): off, so `shotDiverted` is a no-op until the live slice. */
-export const TERRAIN_AIR_DIVERT_ENABLED = false;
+/** Live flag (archon-terrain-rules slice C, SIM_VERSION 157): on, so a non-air shot inside an air patch bends. */
+export const TERRAIN_AIR_DIVERT_ENABLED = true;
 /** Whole-number bend added to a diverted shot's vertical velocity per tick while inside an air patch. */
 export const AIR_DIVERT_STEP = 1;
 
 /**
- * Air patch divert (dark): while a shot of a non-air owner is inside an air patch its velocity bends by a fixed
- * whole-number step (integer only, no trig). True when it bent. `on` defaults to the dark flag. Emits
+ * Air patch divert (live since SIM_VERSION 157): while a shot of a non-air owner is inside an air patch its velocity bends by a fixed
+ * whole-number step (integer only, no trig). True when it bent. `on` defaults to the flag. Emits
  * `projectileDiverted {x, y}` on the tick the shot enters a patch (its previous position `px, py` was outside every patch).
  */
 export function shotDiverted(s: SimState, sink: EventSink, id: number, on: boolean = TERRAIN_AIR_DIVERT_ENABLED): boolean {

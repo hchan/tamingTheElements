@@ -288,7 +288,7 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }
-    // Arcade only, dark (TERRAIN_AIR_DIVERT_ENABLED): an air patch bends a non-air shot's velocity by a fixed step.
+    // Arcade only (TERRAIN_AIR_DIVERT_ENABLED, live since SIM_VERSION 157): an air patch bends a non-air shot's velocity by a fixed step.
     if (isArcade(s)) shotDiverted(s, sink, id);
     // Arcade only: fire douses enemy Puddle and Gust traps (arcade/trap.ts) and flies on.
     if (isArcade(s) && SNAG_FIRE_ABILITIES.includes(ABILITY_DEFS[s.defId[id] ?? 0]?.id ?? '')) {

@@ -315,7 +315,7 @@ export const ROLL_GAIN = 1.15;
 /** Whether fighter `id`'s dash is a roll (the view's `RenderArcade.roll`, gated by ROLL_ENABLED where it is wired). */
 export type IsRolling = (id: number) => boolean;
 
-/** A shot bent by an air patch (`projectileDiverted`, only with TERRAIN_AIR_DIVERT_ENABLED) plays the dash whoosh higher and quieter: a gust, not a leap. */
+/** A shot bent by an air patch (`projectileDiverted`, Arcade air stages) plays the dash whoosh higher and quieter: a gust, not a leap. */
 export const DIVERT_PITCH = 1.3;
 export const DIVERT_GAIN = 0.5;
 const PROJECTILE_DIVERTED: Kinds['projectileDiverted'] = 89;

@@ -468,5 +468,10 @@
  *    Re-record reason: Ember Moth go-live (signature-slot3-fiara); Arcade behaviour changes on purpose, so Arcade goldens and the Arcade baselines are
  *    re-recorded; balance measured GO first (1v1 Fiara +0.0pp, 2v2 +4.1pp, ideas/done/fiara-ember-flutter-balance-measure.md); Classic goldens change only in the simVersion header.
  *    The Arcade baselines also take in the bench-heal AI flip (79edfc750, merged without a 2v2 re-record).
+ * 157: Arcade only (Classic hashes unchanged). Air divert goes live (archon-terrain-rules slice C): `TERRAIN_AIR_DIVERT_ENABLED` flips to true, so on an
+ *    air stage a non-air hero's shot inside an air patch gains AIR_DIVERT_STEP (1) vertical velocity per tick (same +1 for both teams, current direction
+ *    kept) and emits `projectileDiverted` on patch entry. Water slow and fire burn stay dark. No state layout change.
+ *    Re-record reason: air divert live (archon-terrain-rules); Arcade behaviour changes on purpose, so Arcade goldens and the Arcade baselines are
+ *    re-recorded; balance measured GO first (1v1 41.3-57.2%, 2v2 64-seed max move lavax -3.9pp, stalemates/timeouts 0, ideas/done/terrain-air-divert-2v2-64seed.md).
  */
-export const SIM_VERSION = 156;
+export const SIM_VERSION = 157;
