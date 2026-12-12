@@ -205,7 +205,7 @@ function weatherScript(): ArcadeScript {
   // WP 38d: on the wide arena the water stage's patches lie off Curomo's lap, so it visits the right-hand one.
   p2.step('onto the water patch', right, WATER_VISIT).step('back from the patch', left, WATER_VISIT);
   lap(p2, p2.tick, left, right);
-  p2.tap('swap to air', swap1).tap('gale (air)', weather);
+  p2.tap('swap to air', swap1);
   const e = p1.tick;
   // A hit under the eclipse: the void bolt crosses the arena and lands with the weather's damage factor.
   p1.until(e + 24).tap('chaos bolt', primary);
@@ -215,6 +215,9 @@ function weatherScript(): ArcadeScript {
   p2.until(e + 180).tap('cone', secondary);
   p1.until(e + 280).tap('swap to fire', swap1).until(e + 300).tap('fireball', secondary);
   p2.until(e + 300).tap('cone', secondary);
+  // SIM_VERSION 157 (air divert live): the gale comes after the two clashes, so the void bolt and the fireball do not
+  // bend in an air patch on their way to the cone; its telegraph ends before the second sandstorm.
+  p2.until(e + 340).tap('gale (air)', weather);
   p1.until(e + 480);
   // Stage terrain (WP-arcade-terrain): the stage is water from the seed, fire after the sun, air after the gale. Rokcore
   // charges up again and calls the sandstorm: the stage turns to earth after the telegraph (the patches become rocks).

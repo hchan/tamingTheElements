@@ -54,7 +54,8 @@ describe('crowd control core (flag withCrowdControl)', () => {
       const cmds = [Cmd.primary | Cmd.right, Cmd.secondary | Cmd.left, Cmd.dash, Cmd.cleanse, Cmd.super, Cmd.weather];
       for (let t = 0; t < 1500; t++) {
         const evs = step(w, [cmds[(t + seed) % cmds.length] ?? 0, cmds[(t * 3 + seed) % cmds.length] ?? 0]);
-        for (const e of evs) expect(e.kind).toBeLessThan(79);
+        // projectileDiverted (89, air divert, live since SIM_VERSION 157) is a terrain event, not crowd control.
+        for (const e of evs) if (e.kind !== SimEventKind.projectileDiverted) expect(e.kind).toBeLessThan(79);
         for (let id = 0; id < 2; id++) for (const x of listStatuses(w.state, id)) expect(x.id).toBeLessThan(10);
       }
     }

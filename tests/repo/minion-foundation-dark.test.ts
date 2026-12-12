@@ -18,7 +18,7 @@ describe('minion foundation stays dark (archon-adept-minion-foundation)', () => 
   it('ships off with the version unchanged and no hero rows', () => {
     expect(MINIONS_ENABLED).toBe(false);
     expect(Object.keys(NO_MINIONS)).toHaveLength(0);
-    expect(SIM_VERSION).toBe(156); // 156: Ember Flutter go-live (signature-slot3-fiara), not the minion foundation
+    expect(SIM_VERSION).toBe(157); // 157: air divert go-live (archon-terrain-rules), not the minion foundation
   });
 
   it('flag off: the arcade-traps golden still verifies', () => {

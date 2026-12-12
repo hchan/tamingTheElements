@@ -9,9 +9,9 @@ import { AIR, duel, run, terrain } from './terrain-testkit';
 const shotId = (s: SimState): number =>
   Array.from({ length: MAX_ENTITIES }, (_, i) => i).find((i) => s.kind[i] === EntityKind.projectile && ((s.flags[i] ?? 0) & EntityFlag.alive) !== 0) ?? -1;
 
-describe('air patch divert (dark)', () => {
-  it('ships off', () => {
-    expect(TERRAIN_AIR_DIVERT_ENABLED).toBe(false);
+describe('air patch divert', () => {
+  it('ships on (SIM_VERSION 157)', () => {
+    expect(TERRAIN_AIR_DIVERT_ENABLED).toBe(true);
     expect(Number.isInteger(AIR_DIVERT_STEP)).toBe(true);
   });
 
@@ -46,12 +46,12 @@ describe('air patch divert (dark)', () => {
     expect(shotDiverted(w.state, new EventSink(0), shotId(w.state), true)).toBe(false);
   });
 
-  it('flag off (default): the state hash is unchanged by the call', () => {
+  it('flag off: the state hash is unchanged by the call', () => {
     const w = duel('sindarosa', 'curomo');
     terrain(w, AIR, [[0, 0, 2000, 2000]]);
     run(w, 6, [Cmd.primary, 0]);
     const before = stateHash(w.state);
-    expect(shotDiverted(w.state, new EventSink(0), shotId(w.state))).toBe(false);
+    expect(shotDiverted(w.state, new EventSink(0), shotId(w.state), false)).toBe(false);
     expect(stateHash(w.state)).toBe(before);
   });
 
