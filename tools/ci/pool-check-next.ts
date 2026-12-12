@@ -15,6 +15,12 @@ export function pickNext(rows: readonly ReadyRow[], verdict: (r: ReadyRow) => nu
   return rows.find((r) => verdict(r) === 0);
 }
 
+/** A ready.md slug is launchable by `--next` only with its own open idea file (brainstorm or in-progress) and none in done/; a slug named only inside other ideas' text is a ghost. */
+export function hasOwnOpenIdea(slug: string, exists: (rel: string) => boolean): boolean {
+  if (exists(`ideas/done/${slug}.md`)) return false;
+  return exists(`ideas/brainstorm/${slug}.md`) || exists(`ideas/in-progress/${slug}.md`);
+}
+
 export interface PoolLogEntry {
   ts: number; slug: string; toolCalls: number; files: number; checks: string; alreadyDone: boolean; outcome: string;
 }
