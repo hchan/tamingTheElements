@@ -39,6 +39,7 @@ describe('per-test timeouts', () => {
 
   it('flags an unmarked low override and accepts one with the timeout-floor-ok marker', () => {
     expect(lowOverrides('  }, 20_000);', 240_000)).toEqual(['1 20000 ms']);
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-template-expression -- split so this file's own scan does not match the sample
     expect(lowOverrides(`it("x", () => {}, { ${'timeout'}: 5_000 });`, 240_000)).toEqual(['1 5000 ms']);
     expect(lowOverrides('  }, 20_000); // timeout-floor-ok: fails fast on purpose', 240_000)).toEqual([]);
     expect(lowOverrides('  }, 240_000);', 240_000)).toEqual([]);

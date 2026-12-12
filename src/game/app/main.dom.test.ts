@@ -36,7 +36,10 @@ vi.mock('../platform/a11y/prefs', () => ({ applyPrefsToDocument: m.applyPrefs, g
 vi.mock('../platform/flags', () => ({ getUiFlags: () => m.flags }));
 vi.mock('../platform/storage/notices', () => ({ notify: m.notify }));
 vi.mock('../platform/storage/replay-store', () => ({ createReplayStore: () => ({}) }));
-vi.mock('../platform/input/bindings', () => ({ setBindings: m.setBindings }));
+vi.mock('../platform/input/bindings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../platform/input/bindings')>()),
+  setBindings: m.setBindings,
+}));
 vi.mock('../platform/storage/create-save-store', () => ({ createSaveStore: () => createLocalSaveStore(createMemoryStorage(), () => 1) }));
 vi.mock('../platform/tester/session', () => ({
   tester: m.tester,
