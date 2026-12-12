@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as barrel from '../../tools/ci/pool-check-next';
-import { UNTESTED_CAP, readTsTree, untestedLines, untestedModules } from '../../tools/ci/pool-untested';
+import { UNTESTED_CAP, readTsTree, untestedLines, untestedModules, untestedToolFiles } from '../../tools/ci/pool-untested';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -29,6 +29,21 @@ describe('pool-untested (split from pool-check-next)', () => {
       ['tests/x.test.ts', 'import { a } from "../src/ui/used";'],
     ]);
     expect(untestedModules(files)).toEqual(['src/ui/gap.ts']);
+  });
+
+  it('untestedToolFiles covers every tools/<dir>, not only tools/ci', () => {
+    const body = (n: number): string => Array.from({ length: n }, (_, i) => `export const v${String(i)} = ${String(i)};`).join('\n');
+    const files = new Map([
+      ['tools/sim/run-match-sim.ts', body(60)],
+      ['tools/ci/pc-gate-status.ts', body(60)],
+      ['tools/ci/tested-one.ts', body(60)],
+      ['tools/sim/tiny.ts', body(10)],
+      ['tools/gen/record-golden.ts', body(60)],
+      ['tools/assets/gen-art.ts', body(60)],
+      ['tests/repo/t.test.ts', "import { v0 } from '../../tools/ci/tested-one';"],
+    ]);
+    expect(untestedToolFiles(files)).toEqual(['tools/ci/pc-gate-status.ts', 'tools/sim/run-match-sim.ts']);
+    expect(untestedModules(files)).toContain('tools/sim/run-match-sim.ts');
   });
 
   it('readTsTree reads .ts files and skips node_modules and dot dirs', () => {

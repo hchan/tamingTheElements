@@ -61,8 +61,28 @@ export function untestedModules(files: ReadonlyMap<string, string>): string[] {
     const src = files.get(p) ?? '';
     return !/^export\s+(?:async\s+)?(?:const|let|var|function|class|enum|default|\{|\*)/m.test(src); // script wrapper or types-only
   };
-  return [...known].filter((p) => UNTESTED_DIRS.some((d) => p.startsWith(`${d}/`))
-    && !isTestFile(p) && !isHelperFile(p) && !p.endsWith('.d.ts') && !p.endsWith('/index.ts') && !covered(p)).sort();
+  const loose = [...known].filter((p) => UNTESTED_DIRS.some((d) => p.startsWith(`${d}/`))
+    && !isTestFile(p) && !isHelperFile(p) && !p.endsWith('.d.ts') && !p.endsWith('/index.ts') && !covered(p));
+  return [...new Set([...loose, ...untestedToolFiles(files)])].sort();
+}
+
+/** Thin CLI wrappers below this many lines are not suggested. */
+export const TOOL_MIN_LINES = 40;
+const toolExcluded = (p: string): boolean => p.startsWith('tools/assets/') || p === 'tools/gen/record-golden.ts' || /golden|baseline/.test(p);
+
+/**
+ * Pure: every `tools/<dir>/<name>.ts` (any dir, not only tools/ci) of at least TOOL_MIN_LINES lines that no *.test.ts under
+ * tests/ or tools/ imports by its `<dir>/<name>` path. Skips tools/assets, record-golden and golden/baseline files.
+ */
+export function untestedToolFiles(files: ReadonlyMap<string, string>): string[] {
+  const testText = [...files].filter(([p]) => isTestFile(p) && (p.startsWith('tests/') || p.startsWith('tools/'))).map(([, t]) => t).join('\n');
+  const imported = new Set<string>();
+  for (const m of testText.matchAll(/(?:from|import)\s*\(?\s*['"][^'"]*?([\w-]+\/[\w.-]+?)(?:\.[jt]s)?['"]/g)) imported.add(m[1] as string);
+  return [...files].filter(([p, src]) => {
+    const m = /^tools\/([^/]+)\/([^/]+)\.ts$/.exec(p);
+    if (!m || isTestFile(p) || p.endsWith('.d.ts') || toolExcluded(p)) return false;
+    return src.split('\n').length >= TOOL_MIN_LINES && !imported.has(`${m[1] as string}/${m[2] as string}`);
+  }).map(([p]) => p).sort();
 }
 
 /** Reads every .ts under src, tests and tools (skips node_modules and dot dirs). */
