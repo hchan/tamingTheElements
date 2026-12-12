@@ -1,6 +1,6 @@
 /**
- * `corepack pnpm exec tsx tools/ci/idea-move-stale.ts [--dry-run | --commit]`: move ideas in ideas/brainstorm whose slug appears in a
- * `Merge <slug> (` commit subject on main to ideas/done (git mv, `status: done`, links and doc citations repointed by
+ * `corepack pnpm exec tsx tools/ci/idea-move-stale.ts [--dry-run | --commit]`: move ideas in ideas/brainstorm whose slug is the exact WP id of a
+ * `Merge <slug> (<slug>)` or `(<slug>-wp)` commit subject (slice merges never match) on main to ideas/done (git mv, `status: done`, links and doc citations repointed by
  * the idea-move planner). Skips files with uncommitted changes and claimed ideas (claim lock present). Idempotent: a second run finds nothing.
  * Leaves the rename staged; the caller commits it (through merge:queue).
  * `--commit`: only in a linked worktree (refused in the main checkout, nothing changed); when something moved, commits the
@@ -18,10 +18,13 @@ const git = (root: string, ...a: string[]): string => execFileSync('git', ['-C',
 const walkMd = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkMd(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []));
 
-/** Slugs named by `Merge <slug> (` subjects. */
+/**
+ * Slugs named by `Merge <slug> (<id>)` subjects where the WP id is exactly `<slug>` or `<slug>-wp`. A slice merge
+ * (`Merge <slug> (<slug>-<slice>)`) or a prefix-sharing branch does not count.
+ */
 export function mergedSlugs(subjects: string[]): Set<string> {
   const out = new Set<string>();
-  for (const s of subjects) { const m = /^Merge (\S+) \(/.exec(s); if (m) out.add(m[1]!); }
+  for (const s of subjects) { const m = /^Merge (\S+) \(([^()\s]+)\)/.exec(s); if (m && (m[2] === m[1] || m[2] === `${m[1]}-wp`)) out.add(m[1]!); }
   return out;
 }
 
