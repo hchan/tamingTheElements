@@ -6,7 +6,7 @@ priority: medium
 
 # Ember Moth trap painter
 
-Part of [signature-slot3-fiara](../brainstorm/signature-slot3-fiara.md).
+Part of [signature-slot3-fiara](signature-slot3-fiara.md).
 
 - **Built:** `paintEmberMoth` in `src/game/fx/trap-paint.ts`: a scorch decal, two flapping wings (angle from `phase.t`, faster with urgency, folded small while arming), a pulsing glow core and a drifting ember trail. `TRAP_PAINTERS[TrapKind.moth]` (kind 5) now points at it instead of `paintFireBomb`. Reduced motion arrives as a frozen `phase.t`, so the pose is static. Sim unchanged.
 - **Verified:** `vitest run src/game/fx/trap-paint.test.ts` (24 pass; 3 added: kind 5 uses its own painter, wing angle changes with phase, frozen phase draws an identical static pose), `tsc --noEmit`, eslint on both files, `pnpm depcruise`.
