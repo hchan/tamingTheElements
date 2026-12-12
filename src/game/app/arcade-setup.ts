@@ -12,6 +12,9 @@ import {
   type RenderView,
   type ReplayFile,
   BRINE_LEECH_ENABLED,
+  ASH_MAW_ENABLED,
+  GRAVE_TUSKS_ENABLED,
+  RIME_URCHIN_ENABLED,
   ROLL_ENABLED,
 } from '@core/index';
 import { ScriptedAI, scriptedProfileFor } from '@core/lazy-index';
@@ -197,7 +200,7 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
       mountArenaPan(arena, v, alpha, () => getPrefs().reduceMotion, alpha);
       if (o.aiConcede === true && !local) mountAiConcede(arena.events, v, () => { o.onResult({ outcome: 'win', pick }); });
       const held = arena.audio;
-      void import('../audio/arcade-audio').then((m) => { m.mountArcadeAudio(arena, held, () => v.arcade()?.sudden === true, () => activeLife(v), v, (id) => v.arcade()?.superJump(id) === true, (id) => ROLL_ENABLED && v.arcade()?.roll(id) === true, () => v.arcade(), BRINE_LEECH_ENABLED); }, () => undefined); // optional audio: continue silently if its chunk fails
+      void import('../audio/arcade-audio').then((m) => { m.mountArcadeAudio(arena, held, () => v.arcade()?.sudden === true, () => activeLife(v), v, (id) => v.arcade()?.superJump(id) === true, (id) => ROLL_ENABLED && v.arcade()?.roll(id) === true, () => v.arcade(), BRINE_LEECH_ENABLED, GRAVE_TUSKS_ENABLED, RIME_URCHIN_ENABLED, ASH_MAW_ENABLED); }, () => undefined); // optional audio: continue silently if its chunk fails
     },
     ...(o.onRestart ? { onRestart: o.onRestart } : {}),
     // Give up: a loss for Player 1 with no sim winner invented, so no replay is attached (a forfeit is never a recorded win).

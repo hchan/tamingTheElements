@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SimEventKind, TrapKind, TrapReason, type SimEvent } from '@core/index';
+import { SimEventKind, TUSK_OWNER as CORE_TUSK_OWNER, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import {
   CUES, KIND_CUES, KO, SUPER_STARTED, MAX_VOICES, MIN_GAP_MS, NOISE, PITCH_VARY, SILENT, STINGERS, THUMP_GAIN, Voices, WEATHER_CUES,
-  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, CROSS_HEAL_GAIN, heartbeatGap, pickCues, DIVERT_GAIN, DIVERT_PITCH, ROLL_GAIN, ROLL_PITCH, SUPER_JUMP_GAIN, SUPER_JUMP_PITCH, type CueName,
+  BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, CROSS_HEAL_GAIN, heartbeatGap, pickCues, TUSK_OWNER, DIVERT_GAIN, DIVERT_PITCH, ROLL_GAIN, ROLL_PITCH, SUPER_JUMP_GAIN, SUPER_JUMP_PITCH, type CueName,
 } from './arcade-cues';
 import { ev } from './arcade-audio-testkit';
 
@@ -197,6 +197,80 @@ describe('Brine Leech cue', () => {
     expect(Math.max(...layers.map((l) => (l[5] ?? 0) + l[3]))).toBeLessThanOrEqual(300);
     expect(Math.max(...layers.map((l) => l[4]))).toBeLessThanOrEqual(0.4);
     expect(layers[0][0]).toBe(NOISE);
+  });
+});
+
+describe('Grave Tusks cue', () => {
+  const play = (e: SimEvent, tusks: boolean, hero: string | null = 'pax'): CueName[] => {
+    const out: CueName[] = [];
+    pickCues(e, (n) => out.push(n), () => false, () => false, () => false, false, () => hero ?? undefined, tusks);
+    return out;
+  };
+  const placed = ev(SimEventKind.trapPlaced, { trap: TrapKind.spike });
+  const hit = ev(SimEventKind.trapTriggered, { trap: TrapKind.spike, reason: TrapReason.overlap });
+
+  it('flag on and Pax planting the Spike plays graveTusks on plant and trigger', () => {
+    expect(play(placed, true)).toEqual(['graveTusks']);
+    expect(play(hit, true)).toEqual(['graveTusks']);
+  });
+
+  it('another owner, flag off or another trap keeps the old cues', () => {
+    expect(play(placed, true, 'fiara')).toEqual(['trapSet']);
+    expect(play(placed, true, null)).toEqual(['trapSet']);
+    expect(play(placed, false)).toEqual(['trapSet']);
+    expect(play(hit, false)).toEqual(['trapPop']);
+    expect(play(ev(SimEventKind.trapPlaced, { trap: TrapKind.puddle }), true)).toEqual(['trapSet']);
+  });
+
+  it('the owner id is the core one, and the cue is short', () => {
+    expect(TUSK_OWNER).toBe(CORE_TUSK_OWNER);
+    expect(Math.max(...CUES.graveTusks.map((l) => (l[5] ?? 0) + l[3]))).toBeLessThanOrEqual(700);
+  });
+});
+
+describe('Rime Urchin and Ash Maw cue hook-up', () => {
+  const play = (e: SimEvent, flags: { urchin?: boolean; maw?: boolean; tusks?: boolean }, hero: string | null): CueName[] => {
+    const out: CueName[] = [];
+    pickCues(e, (n) => out.push(n), () => false, () => false, () => false, false, () => hero ?? undefined, flags.tusks ?? false, flags.urchin ?? false, flags.maw ?? false);
+    return out;
+  };
+  const placed = ev(SimEventKind.trapPlaced, { trap: TrapKind.spike });
+  const armed = ev(SimEventKind.trapArmed, { trap: TrapKind.spike });
+  const hit = ev(SimEventKind.trapTriggered, { trap: TrapKind.spike, reason: TrapReason.overlap });
+
+  it('urchin on and Morblass: arm and trigger get the urchin cues, plant keeps trapSet', () => {
+    expect(play(armed, { urchin: true }, 'morblass')).toEqual(['urchinArm']);
+    expect(play(hit, { urchin: true }, 'morblass')).toEqual(['urchinShatter']);
+    expect(play(placed, { urchin: true }, 'morblass')).toEqual(['trapSet']);
+  });
+
+  it('maw on and Sindarosa: plant and overlap trigger get the maw cues, arm keeps trapArm', () => {
+    expect(play(placed, { maw: true }, 'sindarosa')).toEqual(['mawPlant']);
+    expect(play(hit, { maw: true }, 'sindarosa')).toEqual(['mawBite']);
+    expect(play(armed, { maw: true }, 'sindarosa')).toEqual(['trapArm']);
+    expect(play(ev(SimEventKind.trapTriggered, { trap: TrapKind.spike, reason: TrapReason.timeout }), { maw: true }, 'sindarosa')).toEqual(['trapPop']);
+  });
+
+  it('flag off, other owner or other trap keeps the old cues', () => {
+    expect(play(hit, {}, 'morblass')).toEqual(['trapPop']);
+    expect(play(armed, {}, 'morblass')).toEqual(['trapArm']);
+    expect(play(placed, {}, 'sindarosa')).toEqual(['trapSet']);
+    expect(play(hit, { urchin: true }, null)).toEqual(['trapPop']);
+    const puddle = ev(SimEventKind.trapArmed, { trap: TrapKind.puddle });
+    expect(play(puddle, { urchin: true, maw: true }, 'morblass')).toEqual(['trapArm']);
+  });
+
+  it('the three owners never cross', () => {
+    const all = { tusks: true, urchin: true, maw: true };
+    expect(play(placed, all, 'pax')).toEqual(['graveTusks']);
+    expect(play(armed, all, 'pax')).toEqual(['trapArm']);
+    expect(play(hit, all, 'morblass')).toEqual(['urchinShatter']);
+    expect(play(placed, all, 'morblass')).toEqual(['trapSet']);
+    expect(play(placed, all, 'sindarosa')).toEqual(['mawPlant']);
+    expect(play(armed, all, 'sindarosa')).toEqual(['trapArm']);
+    expect(play(hit, { tusks: true, maw: true }, 'morblass')).toEqual(['trapPop']);
+    expect(play(placed, { tusks: true, urchin: true }, 'sindarosa')).toEqual(['trapSet']);
+    expect(play(hit, { urchin: true, maw: true }, 'pax')).toEqual(['trapPop']);
   });
 });
 
