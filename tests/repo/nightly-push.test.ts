@@ -182,6 +182,13 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     expect(pushes()).toEqual([`git push origin ${OTHER}:main`]);
     expect(pushStatus()).toMatchObject({ pushed: true, pushedSha: OTHER });
   });
+  it('stale target with the 2026-12-11 lint red (no-floating-promises): the fixed tip is pushed, not the old tested sha', () => {
+    const lint = 'src/game/audio/arcade-audio-cues.test.ts\n  41:3  error  Promises must be awaited  @typescript-eslint/no-floating-promises\n';
+    main(['collect-and-fix'], deps({ gate: 1, gateOut: lint, fast: 0 }));
+    expect(pushes()).toEqual([`git push origin ${OTHER}:main`]);
+    expect(pushes().join(' ')).not.toContain(SHA);
+    expect(pushStatus()).toMatchObject({ pushed: true, pushedSha: OTHER, blockers: [] });
+  });
   it('a red gate:commit keeps the last 40 lines, not fewer', () => {
     expect(GATE_TAIL_LINES).toBe(40);
     main(['collect-and-fix'], deps({ gate: 1, gateOut: Array.from({ length: 60 }, (_, i) => `line ${String(i + 1)}`).join('\n') }));
