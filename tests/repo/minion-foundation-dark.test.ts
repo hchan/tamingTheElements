@@ -18,7 +18,7 @@ describe('minion foundation stays dark (archon-adept-minion-foundation)', () => 
   it('ships off with the version unchanged and no hero rows', () => {
     expect(MINIONS_ENABLED).toBe(false);
     expect(Object.keys(NO_MINIONS)).toHaveLength(0);
-    expect(SIM_VERSION).toBe(158); // 158: Bloat Slime go-live (signature-slot3-ishimi), not the minion foundation
+    expect(SIM_VERSION).toBe(159); // 159: burning go-live (hot-dot-burning-cap2-flip), not the minion foundation
   });
 
   it('flag off: the arcade-traps golden still verifies', () => {

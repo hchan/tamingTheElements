@@ -156,7 +156,7 @@ describe('scripted Arcade goldens: every mechanic fires', () => {
       `a stage hazard of element ${String(h)} is warned and strikes`,
       () => of(K.hazardWarn).filter((e) => e['hazard'] === h).length * of(K.hazardStrike).filter((e) => e['hazard'] === h).length,
     ]),
-    ['a stacked burn pulse (amount above one stack)', () => otPulses(18).filter((e) => Number(e['amount']) > 2).length],
+    ['a stacked burn pulse (amount above one stack)', () => otPulses(18).filter((e) => Number(e['amount']) > 1).length],
     ['a venom pulse', () => otPulses(19).length],
     ['a mending pulse halved by venom', () => { const m = otPulses(20); return m.some((e) => e['amount'] === 1) && m.some((e) => Number(e['amount']) > 1) ? 1 : 0; }],
     ['Cleanse ends burning (otEnded cleansed)', () => of(K.otEnded, otRun).filter((e) => e['status'] === 18 && e['reason'] === 1).length],

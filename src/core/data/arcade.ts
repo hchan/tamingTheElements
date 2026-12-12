@@ -489,7 +489,7 @@ export interface OtSpec {
 }
 /** Indexed by OtKind. */
 export const OT_SPECS: readonly OtSpec[] = [
-  { periodTicks: 25, durationTicks: 100, amount: 2, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // burning
+  { periodTicks: 25, durationTicks: 100, amount: 1, maxStacks: 2, refresh: OtRefresh.stack, heal: false }, // burning (1 dmg per pulse, cap 2 stacks; hot-dot-burning-cap2-flip)
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // venom
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: true }, // mending
   { periodTicks: 25, durationTicks: 50, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks; milder 50-tick duration, hot-dot-bleed-milder-measure-slice)

@@ -95,14 +95,14 @@ describe('over-time core (flag withOverTime)', () => {
     // 25 game ticks apart, no hit-stop here so event ticks are game ticks plus a constant.
     expect(ps.map((e) => e.tick - (ps[0]?.tick ?? 0))).toEqual([0, 25, 50, 75]);
     expect(ps).toHaveLength(Math.floor(SPEC(OtKind.burning).durationTicks / SPEC(OtKind.burning).periodTicks));
-    for (const p of ps) expect(p['amount']).toBe(2);
+    for (const p of ps) expect(p['amount']).toBe(1);
     expect(hasStatus(w.state, VICTIM, StatusId.burning)).toBe(false);
     // Each pulse also emits the ordinary damage event (lifebars and floaters read it).
     const dmg = evs.filter((e) => e.kind === SimEventKind.damage && e['target'] === VICTIM);
     expect(dmg).toHaveLength(4);
   });
 
-  it('burning stacks to 3 (a 4th stays 3), extends the end and keeps the start', () => {
+  it('burning stacks to 2 (a 3rd and 4th stay 2), extends the end and keeps the start', () => {
     const w = duel(true);
     apply(w, OtKind.burning);
     const start = field(w, StatusId.burning, StatusField.start);
@@ -110,11 +110,11 @@ describe('over-time core (flag withOverTime)', () => {
     apply(w, OtKind.burning);
     apply(w, OtKind.burning);
     apply(w, OtKind.burning);
-    expect(field(w, StatusId.burning, StatusField.mag)).toBe(3);
+    expect(field(w, StatusId.burning, StatusField.mag)).toBe(2);
     expect(field(w, StatusId.burning, StatusField.start)).toBe(start);
     expect(field(w, StatusId.burning, StatusField.expire)).toBe(now(w.state) + SPEC(OtKind.burning).durationTicks);
     const ps = pulses(run(w, 16));
-    expect(ps[0]?.['amount']).toBe(6);
+    expect(ps[0]?.['amount']).toBe(2);
   });
 
   it('venom refresh extends but never stacks, keeps start', () => {
