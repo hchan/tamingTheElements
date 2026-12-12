@@ -9,13 +9,16 @@ import { join } from 'node:path';
 
 const FOLDERS = ['brainstorm', 'in-progress'];
 
-/** Slugs named in the trailing `(<slug>)` of each `Merge ...` subject line. */
+/** Slugs named in the trailing `(<slug>)` or `(<slug>-wp)` of each `Merge ...` subject line. */
 export function mergedSlugs(gitLog: string): Set<string> {
   const out = new Set<string>();
   for (const line of gitLog.split('\n')) {
     if (!line.startsWith('Merge')) continue;
     const m = /\(([a-z0-9][a-z0-9._-]*)\)\s*$/i.exec(line.trim());
-    if (m) out.add(m[1]!);
+    if (!m) continue;
+    out.add(m[1]!);
+    // `(<slug>-wp)` is the work-package merge subject for idea `<slug>`; only an exact `-wp` suffix is stripped, so `foo-bar` never matches `foo`.
+    if (m[1]!.endsWith('-wp') && m[1]!.length > 3) out.add(m[1]!.slice(0, -3));
   }
   return out;
 }
