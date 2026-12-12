@@ -1,9 +1,9 @@
 import { SIGNATURE_TRAP_TEXT } from '@core/index';
 import { describe, expect, it } from 'vitest';
-import { GNARLROOT_ENABLED, GNARL_OWNER, SHELL_OWNER, STONE_SHELL_ENABLED } from '../../core/data/arcade-traps';
-import { GNARLROOT_VIEW_ENABLED, GNARL_VIEW_OWNER, HUSK_OWNER, STONE_HUSK_VIEW_ENABLED } from './signature-view-flags';
-import { signatureTrapName } from '../hud/kit-names';
-import { enabledSignatureHeroes, REAL_SIGNATURE_FLAGS, signatureTrapVariants } from '../../ui/screens/signature-traps';
+import { GNARLROOT_ENABLED, GNARL_OWNER, SHELL_OWNER, STONE_SHELL_ENABLED } from '../../src/core/data/arcade-traps';
+import { GNARLROOT_VIEW_ENABLED, GNARL_VIEW_OWNER, HUSK_OWNER, STONE_HUSK_VIEW_ENABLED } from '../../src/game/platform/signature-view-flags';
+import { signatureTrapName } from '../../src/game/hud/kit-names';
+import { enabledSignatureHeroes, REAL_SIGNATURE_FLAGS, signatureTrapVariants } from '../../src/ui/screens/signature-traps';
 
 describe('signature view flag mirror', () => {
   it('equals the core flags and owner ids', () => {
