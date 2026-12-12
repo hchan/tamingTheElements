@@ -5,7 +5,7 @@ added: 2026-12-10
 
 # Power points wired into the board turn change
 
-Slice of [archon-power-points](../brainstorm/archon-power-points.md), follows [power-points-turn-perks](power-points-turn-perks.md).
+Slice of [archon-power-points](archon-power-points.md), follows [power-points-turn-perks](power-points-turn-perks.md).
 
 `BoardState` gets two optional fields, absent by default (flag off, behaviour unchanged): `turnStart` (hook) and `reachBonus` (per side). `endTurn` in `src/core/board/board.ts` calls the hook after the normal heal for the side starting its turn and stores the result; `legalMoves` adds the side's `reachBonus` to its reach. `enablePowerPoints(state, points)` in `power-points.ts` sets the hook to `applyTurnStartPerks`, so board.ts has no runtime import of power-points (no cycle). The board is not part of the 50 Hz sim hash; no sim change.
 
