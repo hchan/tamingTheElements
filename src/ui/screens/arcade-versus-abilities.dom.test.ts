@@ -46,7 +46,7 @@ describe('Versus slot card abilities, from the real roster data', () => {
         onStart: vi.fn(),
       }),
     );
-    const names = (): string[] => [...document.querySelectorAll('.heroPanel .heroAbilityName b')].map((e) => e.textContent);
+    const names = (): string[] => [...document.querySelectorAll('.heroPanel .heroAbilities > :not(.heroTrap) .heroAbilityName b')].map((e) => e.textContent);
     const expectedFor = (id: string): string[] =>
       (CHARACTERS.find((c) => c.id === id)?.abilities ?? []).flatMap((aid, slot) => (slot === ARCADE_SNAG_SLOT[id as CharacterId] ? ['Snag'] : (ABILITY_NAMES.get(aid) ?? [])));
     const tiles = [...document.querySelectorAll<HTMLButtonElement>('.heroTile')];

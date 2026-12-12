@@ -17,6 +17,7 @@ import {
 } from '@core/menu-index';
 import type { AbilityDef, AbilityDefB, CharacterId, HeroStyle } from '@core/menu-index';
 import { cap } from '../../game/platform/text';
+import { enabledSignatureHeroes, signatureTrapVariants } from './guide-data';
 import { KIND_MARKS, KIND_WORDS } from './hero-abilities';
 
 /**
@@ -134,7 +135,7 @@ interface AbilityInfo {
   readonly description: string;
 }
 
-/** The Trap slot row of the hero panel: key 3, the element's trap (never a hero's signature trap). */
+/** The Trap slot row of the hero panel: key 3, the element's trap (a hero's live signature trap when it has one, else the element's). */
 interface TrapInfo {
   readonly name: string;
   readonly key: string;
@@ -164,7 +165,7 @@ interface HeroProfile {
   readonly sprite: string;
   readonly stats: readonly (readonly [label: string, value: string])[];
   readonly abilities: readonly AbilityInfo[];
-  /** The element's Trap (key 3); separate from `abilities` so Help and the hero lesson are unchanged. */
+  /** The Trap (key 3): the hero's live signature trap, else the element's; separate from `abilities` so Help and the hero lesson are unchanged. */
   readonly trap?: TrapInfo;
 }
 
@@ -213,7 +214,8 @@ export function heroProfile(id: CharacterId, life?: number): HeroProfile {
       description: isSnag ? SNAG_DESCRIPTION : describeAbilityLine(def),
     });
   });
-  const trap = elementTrapInfo(ch.element);
+  const sig = enabledSignatureHeroes().includes(id) ? signatureTrapVariants([id])[0] : undefined;
+  const trap: TrapInfo | undefined = sig ? { name: sig.name, key: '3', keyP2: 'M', description: sig.effect } : elementTrapInfo(ch.element);
   return {
     id,
     name: CHARACTER_TEXT.get(id)?.name ?? (id),

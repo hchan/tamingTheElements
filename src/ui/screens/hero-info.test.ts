@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ABILITIES_A, ALL_ABILITIES, CHARACTERS, FIRE_BLAST_FALLOFF, HERO_STYLE, getCharacter, sizeOfSlug } from '@core/menu-index';
 import type { CharacterId } from '@core/menu-index';
 import { TRAP_NAMES } from '@core/menu-index';
+import { SIGNATURE_TRAP_TEXT } from '@core/menu-index';
+import { enabledSignatureHeroes } from './guide-data';
 import { ELEMENT_ORDER, elementTrapInfo, HERO_COLUMNS, describeAbilityLine, heroProfile, heroStyle, heroesByElement, lifeSpreadHint, sizeWord } from './hero-info';
 
 const PLAYABLE = CHARACTERS.slice(0, 14).filter((c) => ELEMENT_ORDER.includes(c.element)).map((c) => c.id);
@@ -141,7 +143,7 @@ describe('element trap on the hero profile', () => {
   const NAME_BY_ELEMENT: Record<string, string> = { fire: 'Fire Bomb', water: 'Puddle', earth: 'Spike', air: 'Gust' };
   for (const [element, name] of Object.entries(NAME_BY_ELEMENT)) {
     it(`${element} heroes show ${name} on key 3, apart from the abilities`, () => {
-      const id = PLAYABLE.find((h) => getCharacter(h).element === element) as CharacterId;
+      const id = PLAYABLE.find((h) => getCharacter(h).element === element && !enabledSignatureHeroes().includes(h)) as CharacterId;
       const p = heroProfile(id);
       expect(p.trap?.name).toBe(name);
       expect(TRAP_NAMES).toContain(name);
@@ -151,6 +153,27 @@ describe('element trap on the hero profile', () => {
       expect(`${p.trap?.name} ${p.trap?.description}`).not.toMatch(FORBIDDEN);
     });
   }
+
+  it('fiara shows her live signature trap, Ember Flutter, with its effect', () => {
+    const p = heroProfile('fiara' as CharacterId);
+    expect(p.trap?.name).toBe('Ember Flutter');
+    expect(p.trap?.description).toBe(SIGNATURE_TRAP_TEXT.fiara?.effect);
+    expect(p.trap?.key).toBe('3');
+    expect(`${p.trap?.name} ${p.trap?.description}`).not.toMatch(FORBIDDEN);
+  });
+
+  it('heroes without a live signature trap keep their element trap', () => {
+    const live = enabledSignatureHeroes();
+    for (const id of PLAYABLE) {
+      if (live.includes(id)) continue;
+      const el = getCharacter(id).element;
+      expect(heroProfile(id).trap?.name).toBe(elementTrapInfo(el)?.name);
+    }
+    for (const id of ['pax', 'curomo', 'ishimi']) {
+      if (live.includes(id)) continue;
+      expect(heroProfile(id as CharacterId).trap?.name).toBe(elementTrapInfo(getCharacter(id as CharacterId).element)?.name);
+    }
+  });
 
   it('fire plants the Ember Moth when summons are on', () => {
     expect(elementTrapInfo('fire', true)?.name).toBe('Ember Moth');
