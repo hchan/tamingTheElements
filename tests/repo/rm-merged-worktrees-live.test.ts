@@ -47,5 +47,5 @@ describe('rm-merged-worktrees keeps live and young locked worktrees', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 90000);
+  });
 });

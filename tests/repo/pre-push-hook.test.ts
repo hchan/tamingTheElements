@@ -172,5 +172,5 @@ describe('pre-push-local-ci.sh', () => {
     const r = run('git push', { TTE_PUSH_HOOK_BUDGET_SEC: '1', FAKE_SLEEP: '30' });
     expect(r.code).toBe(2);
     expect(r.err).toContain('passed the hook budget');
-  }, 30000);
+  });
 });
