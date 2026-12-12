@@ -19,7 +19,7 @@ import {
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
 import { cutUp } from '../hud/banner-lanes';
 import {
-  MAX_PATCHES, PATCH_COLORS, PATCH_WORDS, TICK_MS,
+  GUST_COLOR, GUST_TICKS, MAX_GUSTS, MAX_PATCHES, PATCH_COLORS, PATCH_WORDS, TICK_MS,
   TerrainFx, chipLayout, chipOwner, glowAlpha, patchAlpha, progress, type Particle,
 } from './terrain-fx';
 
@@ -46,6 +46,24 @@ const states = new WeakMap<Phaser.Scene, () => TerrainState>();
 /** The terrain view's last frame in `arena` (test probe), or undefined before it mounts or after teardown. */
 export function terrainState(arena: Phaser.Scene): TerrainState | undefined {
   return states.get(arena)?.();
+}
+
+/** Paints the live gust swirls of the pool (a ring of MAX_GUSTS slots): two pale-cyan arcs that turn and fade; reduced motion draws a still mark. */
+function paintGusts(f: Phaser.GameObjects.Graphics, pool: ReturnType<typeof createSparkPool>, clock: number, reduced: boolean): void {
+  for (let g = 0; g < MAX_GUSTS; g++) {
+    const age = clock - (pool.at[g] ?? 0);
+    if (age < 0 || age >= GUST_TICKS) continue;
+    const x = pool.x[g] ?? 0;
+    const y = pool.y[g] ?? 0;
+    const a = reduced ? 0.9 : 1 - progress(age, 0, GUST_TICKS);
+    const r = reduced ? 12 : 6 + age * 0.9;
+    const turn = reduced ? 0 : age * 0.35;
+    for (let arm = 0; arm < 2; arm++) {
+      const from = turn + arm * Math.PI;
+      f.lineStyle(4, 0x000000, a * 0.4).beginPath().arc(x, y, r, from, from + 2).strokePath();
+      f.lineStyle(2, GUST_COLOR, a).beginPath().arc(x, y, r, from, from + 2).strokePath();
+    }
+  }
 }
 
 /** The drawn fighters' padded boxes (16 at most), rebuilt each frame; the chips keep clear of them. Preallocated. */
@@ -210,7 +228,7 @@ export function mountTerrainView(
   const drawn = { stage: -1, count: -1, rects: new Array<number>(MAX_PATCHES * 4).fill(-1), alpha: 1, glow: 0, particles: 0, badge: '', backdrop: '', nextBackdrop: 0 };
   const labels: string[] = [];
   const pt: Particle = { x: 0, y: 0, len: 0, r: 0, a: 0 };
-  const sparks = createSparkPool();
+  const sparks = createSparkPool(); const gusts = createSparkPool();
   const hero = createHeroFinder();
   // FLOOR-TAGS-1: each chip has a base slot and an alternate on the patch's other side (see createChipArrays).
   const chipArrays = createChipArrays();
@@ -230,7 +248,7 @@ export function mountTerrainView(
   const fx = new TerrainFx({
     swap: () => { made(); },
     changed: (stage, _count, from) => { made(); if (from !== 0 && stage !== from) landedAt = now(); },
-    blocked: (x, y) => { addSpark(sparks, x, y, now()); },
+    blocked: (x, y) => { addSpark(sparks, x, y, now()); }, diverted: (x, y) => { addSpark(gusts, x, y, now()); },
     // The badge follows the hero's position each frame (the sim's rule); the event only wakes the view.
     stood: () => { made(); },
     healed: () => { healAt = now(); },
@@ -282,7 +300,7 @@ export function mountTerrainView(
     // Particles (motion only) and sparks.
     const f = p.fx.clear();
     drawn.particles = paintParticles(f, stage, count, clock, ar.patches, drawn.alpha, reduced, highContrast, pt);
-    drawSparks(sparks, f, clock, reduced);
+    drawSparks(sparks, f, clock, reduced); paintGusts(f, gusts, clock, reduced);
     // The buff badge: the player's hero standing in a patch of its own element.
     const label = heroBadge(hero, view, stage, ar.patches, count);
     if (label !== drawn.badge) {

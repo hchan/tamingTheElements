@@ -17,6 +17,7 @@ function fakeSink(): { sink: TerrainSink; calls: string[]; lines: Announcement[]
     swap: (stage, ticks) => calls.push(`swap ${String(stage)} ${String(ticks)}`),
     changed: (stage, count, from) => calls.push(`changed ${String(stage)} ${String(count)} ${String(from)}`),
     blocked: (x, y) => calls.push(`blocked ${String(x)} ${String(y)}`),
+    diverted: (x, y) => calls.push(`diverted ${String(x)} ${String(y)}`),
     stood: (team, stage, on) => calls.push(`stood ${String(team)} ${String(stage)} ${String(on)}`),
     healed: (amount) => calls.push(`healed ${String(amount)}`),
     say: (l) => lines.push(l),
@@ -68,6 +69,16 @@ describe('terrain fx: every terrain event gives its feedback (fake sink, feedbac
     new TerrainFx(f.sink).consume([ev(SimEventKind.blastBlocked, 5, { x: 120, y: 340 })]);
     expect(f.calls).toEqual(['blocked 120 340']);
     expect(f.lines).toEqual([BLOCKED_LINE]);
+  });
+
+  it('projectileDiverted gusts at the point once, silently; a re-delivered event is skipped', () => {
+    const f = fakeSink();
+    const fx = new TerrainFx(f.sink);
+    const e = ev(SimEventKind.projectileDiverted, 6, { x: 1, y: 2 });
+    fx.consume([e]);
+    fx.consume([e]);
+    expect(f.calls).toEqual(['diverted 1 2']);
+    expect(f.lines).toEqual([]);
   });
 
   it('projectileBlocked sparks at the point and says "Rock blocks the shot"', () => {
