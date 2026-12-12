@@ -79,7 +79,7 @@ describe('pool:check --next filtering', () => {
   it('hides done, sim (under hold) and art ideas and counts them by reason', () => {
     const p = partitionNext(all, (s) => s === 'e', true);
     expect(p.shown.map((x) => x.slug)).toEqual(['a']);
-    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0, 'sim-yes': 0, owner: 0, relay: 0 });
+    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0, 'sim-yes': 0, owner: 0, relay: 0, 'claude-only': 0 });
     expect(hiddenLine(p.hidden)).toBe('hidden 4: 1 done, 2 sim-held, 1 art');
   });
   it('hides Archon and gems ideas by slug, even when small', () => {
