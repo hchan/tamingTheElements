@@ -17,7 +17,7 @@ import {
 } from '@core/menu-index';
 import type { AbilityDef, AbilityDefB, CharacterId, HeroStyle } from '@core/menu-index';
 import { cap } from '../../game/platform/text';
-import { enabledSignatureHeroes, signatureTrapVariants } from './guide-data';
+import { enabledSignatureHeroes, signatureTrapVariants } from './signature-traps';
 import { KIND_MARKS, KIND_WORDS } from './hero-abilities';
 
 /**
