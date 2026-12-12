@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
 import { redact } from '../ci/redact';
+import { retryConnect } from '../ci/ssh-retry';
 import { EXIT, sshArgs, type Remote } from '../ci/pc-remote';
 import { FINAL, POLL_MS_QUEUED, UNKNOWN_STATE_POLLS, finalExit, nextOffset, unknownStateMessage, unknownStreak, graceMsOf, pollMsOf, submitPlan, type RawLane, type RawPriority } from './client-pure';
 
@@ -44,7 +45,8 @@ export function userToken(env: Env): string | undefined {
   }
 }
 
-export type Raw = { code: number; stdout: Buffer };
+/** `stderr`: redacted ssh stderr (also written to c.err), for classification only. */
+export type Raw = { code: number; stdout: Buffer; stderr?: string };
 /** One remote call: stdin line 1 is the token(s) (never argv), then an optional byte stream. */
 export const call = (c: Ctx, args: string[], tokenLine: string, body?: Buffer | Readable, stdoutTo?: NodeJS.WritableStream, signal?: AbortSignal): Promise<Raw> =>
   callRemote(c, ['python3', CTL, ...args], tokenLine, body, stdoutTo, signal);
@@ -53,11 +55,16 @@ export function callRemote(c: Ctx, cmd: string[], tokenLine: string | undefined,
   return new Promise((resolveRun) => {
     const p = spawn(c.remote.ssh, sshArgs(c.remote, cmd), { stdio: ['pipe', 'pipe', 'pipe'], ...(signal ? { signal, killSignal: 'SIGKILL' as const } : {}) });
     const chunks: Buffer[] = [];
+    let errText = '';
     if (stdoutTo) p.stdout.pipe(stdoutTo);
     else p.stdout.on('data', (d: Buffer) => chunks.push(d));
-    p.stderr.on('data', (d: Buffer) => c.err.write(redact(d.toString('utf8'))));
-    p.on('error', () => resolveRun({ code: EXIT.ssh, stdout: Buffer.alloc(0) }));
-    p.on('close', (code) => resolveRun({ code: code ?? EXIT.ssh, stdout: Buffer.concat(chunks) }));
+    p.stderr.on('data', (d: Buffer) => {
+      const t = redact(d.toString('utf8'));
+      errText = (errText + t).slice(-2000);
+      c.err.write(t);
+    });
+    p.on('error', () => resolveRun({ code: EXIT.ssh, stdout: Buffer.alloc(0), stderr: errText }));
+    p.on('close', (code) => resolveRun({ code: code ?? EXIT.ssh, stdout: Buffer.concat(chunks), stderr: errText }));
     p.stdin.on('error', () => undefined);
     if (tokenLine !== undefined) p.stdin.write(`${tokenLine}\n`);
     if (body && !Buffer.isBuffer(body)) body.pipe(p.stdin);
@@ -235,8 +242,12 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
   return {
     hasCap: async (cap) => (await capList()).includes(cap),
     async caps() {
+      // Retry a transient ssh connect failure; one that survives is "unreachable" (thrown), never "lacks raw-e2e".
+      const raw = await retryConnect(() => call(c, ['version'], tokenLine(c)), EXIT.ssh, {
+        onRetry: (n, t) => c.err.write(`caps check: ssh connect failed; retry ${String(n)}/${String(t - 1)}\n`),
+      });
+      if (raw.code === EXIT.ssh) throw new CtlError('PC unreachable (ssh failed)', EXIT.unreachable);
       try {
-        const raw = await call(c, ['version'], tokenLine(c));
         if (raw.code !== 0) return false;
         const caps = parseReply(raw)['caps'];
         return Array.isArray(caps) && caps.includes('raw-e2e');
