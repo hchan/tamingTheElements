@@ -1,6 +1,6 @@
 # Strategic board between fights (design, first slice)
 
-Status: design only, no code and no sim edit. Source idea: [archon-board-layer](../../ideas/brainstorm/archon-board-layer.md); epic
+Status: design only, no code and no sim edit. Source idea: [archon-board-layer](../../ideas/done/archon-board-layer.md); epic
 [archon-board-game](../../ideas/epics/archon-board-game.md). The rules sheet, paper simulation and GO verdict already live in
 [FUN-DESIGN.md](../FUN-DESIGN.md) section 2.30 (script `tools/sim/board-paper.ts`); this file turns them into a build plan and does not
 repeat the numbers. Owner pre-approved design and balance; numbers here are first drafts for playtest.

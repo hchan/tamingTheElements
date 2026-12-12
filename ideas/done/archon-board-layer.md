@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 sim: no (new layer above the fight sim, design first) | size: big | blocked-by: none (design approved by the owner, docs/design/archon-board.md)
 priority: medium
@@ -51,3 +51,5 @@ Source of the idea: Archon II. Concentric element bands (Fire, Air, Water, Earth
 2026-12-12: slice F pure part: `src/game/app/board-menu-option.ts` (`boardMenuOption`: "Board" toggle with plain-words sub per screen, null unless the new off-by-default `boardMenu` flag, `?ff=boardMenu`, dev and test builds, in `src/game/platform/flags.ts`); tests `board-menu-option.test.ts` (banned words) and `flags.test.ts`. Status of C to F: C done (`src/game/app/board-run.ts`, `board-fight.ts`, board-run.test.ts, [archon-board-slice-c](../done/archon-board-slice-c.md)); D done (`src/game/scenes/Board.ts` plus `src/game/app/board-*.ts`); E pure plus scene wiring done (`board-result-card.ts`, Board.ts), e2e move-to-fight round trip still open; F: flag and option model only. F next steps: (1) render the toggle in `src/ui/screens/arcade-versus.ts` team-select (364 lines, call `boardMenuOption(flags,'versus')`, carry a `board` value in `PickValues`) with a DOM test; (2) same for the World Tour screen; (3) route a started board run to `newBoardRun` in `src/game/app/main.ts` (`enterPlay`); (4) a repo test that the shipped menu copy has no banned words. Menu placement stays owner-gated.
 
 2026-12-11: test hook `__TTE__.board.contest(attackerWins, atkHp, defHp)` (test builds, `?ff=boardDemo`) resolves a contest so the result card shows; spec `tests/e2e/board-contest-card.spec.ts` saves `.scratch/board-demo/board-result-card.png` (archon-board-contest-test-hook).
+
+2026-12-12: closed. Slices A to F are built (see the log above, [board-menu-toggle-ui](board-menu-toggle-ui.md), [board-run-routing](board-run-routing.md)) and the e2e move-to-fight round trip is green on the PC (board-move-to-fight-e2e). The only remainder is the owner-gated menu placement: [../brainstorm/board-menu-placement-owner.md](../brainstorm/board-menu-placement-owner.md). Note: the split-flash screenshot of the contest cannot be taken headless, because the fight resolves within the 400 ms flash; the result card screenshot (`board-contest-card.spec.ts`) covers the visible outcome.
