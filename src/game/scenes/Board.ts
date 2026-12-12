@@ -28,6 +28,7 @@ export class Board extends Phaser.Scene {
   private pressed: string[] = [];
   private padDown: boolean[] = [];
   private caption: Phaser.GameObjects.Text | undefined;
+  private heldText: Phaser.GameObjects.Text | undefined;
   private live: LiveRegion | undefined;
   private announcer: Announcer | undefined;
   private pending: Move | undefined;
@@ -66,6 +67,7 @@ export class Board extends Phaser.Scene {
     this.gfx = this.add.graphics();
     this.flashGfx = this.add.graphics().setDepth(10);
     this.caption = this.add.text(8, 8, '', { color: '#ffffff', fontSize: '16px' });
+    this.heldText = this.add.text(8, 30, '', { color: '#ffffff', fontSize: '14px' });
     const live = createLiveRegion();
     this.live = live;
     this.announcer = new Announcer((text, assertive) => { live.speak(text, assertive); }, () => performance.now());
@@ -104,8 +106,9 @@ export class Board extends Phaser.Scene {
       if (time - this.cardAt >= CARD_MIN_MS && (pressed.length > 0 || (polled.pad?.pressed.length ?? 0) > 0 || time - this.cardAt >= CARD_MAX_MS)) this.hideCard();
       else return;
     }
-    const { items, line, fight, pending } = frameStep(this.model, { held: this.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad });
+    const { items, held, line, fight, pending } = frameStep(this.model, { held: this.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad });
     draw(this.gfx, items);
+    this.heldText?.setText(held ?? '');
     if (line !== undefined) this.events.emit('board-line', line);
     if (fight !== undefined && !this.fighting) {
       this.pending = pending;
