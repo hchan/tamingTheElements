@@ -51,6 +51,16 @@ describe('paintTrap dispatch', () => {
     }
   });
 
+  it('paints TrapKind.minion (kind 6) as a safe no-op: no throw, false, nothing drawn', () => {
+    expect(TrapKind.minion).toBe(6);
+    for (const ph of [armed, { arm: 0.5, t: 0, urgency: 0 }]) {
+      const r = run(TrapKind.minion, ph);
+      expect(r.ret).toBe(false);
+      expect(r.under).toHaveLength(0);
+      expect(r.glow).toHaveLength(0);
+    }
+  });
+
   it('returns false and draws nothing for none and unknown kinds', () => {
     for (const k of [TrapKind.none, 6, -1, 99]) {
       const r = run(k, armed);

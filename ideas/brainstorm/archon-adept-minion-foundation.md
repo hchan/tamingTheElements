@@ -21,7 +21,7 @@ Minion hp in `MinionRow`, `armAt = -hp` on arming, `minionBlocks` and `minionMel
 ## OPEN (each item once)
 
 - Slice C: damage and upkeep rhythm (a minion deals no damage and costs only the one-off tithe today).
-- Code that ignores kind 6 before go-live: `trapKindOf` (trap.ts:58); `src/core/agents/scripted-ai/arcade-ai-trap.ts` (~157: `trapToDouse`, plus douseTraps/douseMoths); `src/core/sim/view.ts` (~358, row cooldown); `src/game/fx/trap-fx.ts` TRAP_WORDS/TRAP_COLORS (done 2026-12-12: kind 6 'Familiar', test in trap-fx.test.ts); `src/game/fx/trap-life-pips.ts` (done 2026-12-12: `pipFractions` skips a kind with no `TRAP_LIFE_TICKS` entry, test in trap-life-pips.test.ts; `trap-view.ts` and `trap-paint.ts` already fall back safely on kind 6); `src/core/agents/observation.ts` (~451-468); the trap painters; minion hp in TrapView.
+- Code that ignores kind 6 before go-live: `trapKindOf` (trap.ts:58); `src/core/agents/scripted-ai/arcade-ai-trap.ts` (~157: `trapToDouse`, plus douseTraps/douseMoths); `src/core/sim/view.ts` (~358, row cooldown); `src/game/fx/trap-fx.ts` TRAP_WORDS/TRAP_COLORS (done 2026-12-12: kind 6 'Familiar', test in trap-fx.test.ts); `src/game/fx/trap-life-pips.ts` (done 2026-12-12: `pipFractions` skips a kind with no `TRAP_LIFE_TICKS` entry, test in trap-life-pips.test.ts; `trap-view.ts` and `trap-paint.ts` already fall back safely on kind 6); `src/core/agents/observation.ts` (~451-468); the trap painters (done 2026-12-12: `paintTrap` returns false and draws nothing for kind 6, pinned by `trap-paint.test.ts`; `trap-view.ts` passes it through); minion hp in TrapView.
 - Snag hold on minions (T2, owner choice).
 - AI attacking foe minions.
 - Charge shove and area-attack kills of minions.
@@ -32,3 +32,5 @@ Minion hp in `MinionRow`, `armAt = -hp` on arming, `minionBlocks` and `minionMel
 
 Split from archon-adept-summons slice C (added 2026-11-30, sim yes, size S, medium). It waited on the same owner decisions and go-live bump, so it is folded here; its shipped and open lists are above. Moved to done/.
 
+
+- 2026-12-12: trap painters ticked off the kind 6 list (see above); remaining open items unchanged.
