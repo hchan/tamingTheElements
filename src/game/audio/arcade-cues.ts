@@ -232,6 +232,28 @@ export interface RippleTrap {
   readonly ringIn?: number;
 }
 
+/** The part of the render view's `RenderArcade` that `chimeRipples` reads (`traps` stride 6, kind first; `trapRing` per slot). */
+export interface ChimeRingView {
+  readonly traps: readonly number[];
+  readonly trapRing: readonly number[];
+}
+
+const RIPPLE_SCRATCH: { kind: number; ringIn?: number }[] = [];
+
+/** Maps the render view's trap table to ripple-watch input: `ringIn` is set only where `trapRing` >= 0. The array is reused. */
+export function chimeRipples(v: ChimeRingView | undefined): readonly RippleTrap[] | undefined {
+  if (!v) return undefined;
+  const n = v.trapRing.length;
+  RIPPLE_SCRATCH.length = n;
+  for (let i = 0; i < n; i++) {
+    const e = (RIPPLE_SCRATCH[i] ??= { kind: 0 });
+    e.kind = v.traps[i * 6] ?? 0;
+    const r = v.trapRing[i] ?? -1;
+    if (r >= 0) e.ringIn = r; else delete e.ringIn;
+  }
+  return RIPPLE_SCRATCH;
+}
+
 /**
  * Resonance Chime ripple cue, view side: compared frame to frame by trap slot, a Gust whose `ringIn` appears (stage 1 to
  * stage 2) is one ripple. No sim event; a view without a chime (the flag is off) never has `ringIn`, so it stays silent.

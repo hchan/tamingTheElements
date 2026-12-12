@@ -1,6 +1,7 @@
 import {
   ELEMENTAL_COOLDOWN_TICKS, ELEMENTAL_NAMES, GUARD_MAX, Q4_ONE, RUN_COOLDOWN_TICKS, TAG_COOLDOWN_TICKS, TRAP_COOLDOWN_TICKS, TRAP_TEAM_MAX,
 } from '../data/arcade';
+import { CHIME_OWNER, TrapKind } from '../data/arcade-traps';
 import { CHARACTER_HEIGHT } from '../data/chapters';
 import { CHARACTERS } from '../data/characters';
 import type { Element } from '../data/elements';
@@ -144,6 +145,11 @@ export interface RenderArcade {
    */
   readonly traps: number[];
   /**
+   * Resonance Chime stage-2 field (dark flag): TRAP_WORLD_MAX ints, one per trap slot, the game ticks until the second ring for a
+   * chime waiting on it, else -1 (every other trap, and every slot while the chime flag is off). The array is reused.
+   */
+  readonly trapRing: number[];
+  /**
    * The stage hazard (systems/arcade/hazard.ts), HAZARD_VIEW_STRIDE ints: kind (0 none, else 1 fire .. 4 air), x, y, w, h
    * (its box), dir (-1 or 1 for a tide or gust, else 0), game ticks until it strikes (0 once active) and game ticks until
    * it ends. The array is reused: copy what you keep.
@@ -277,7 +283,7 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
   const ar: RenderArcade = {
     frozen: false, gameTick: 0, slowHold: false, comboHits: [0, 0], comboDamage: [0, 0], meter: [0, 0], round: 0, phase: 0, timer: 0, sudden: false, roundsWon: [0, 0],
     weather: 0, weatherLeft: 0, weatherCharge: [0, 0], stage: 0, swapLeft: 0, swapTo: 0, patchCount: 0, patches: new Array<number>(PATCH_MAX * 4).fill(0),
-    traps: new Array<number>(TRAP_WORLD_MAX * TRAP_VIEW_STRIDE).fill(0), hazard: new Array<number>(HAZARD_VIEW_STRIDE).fill(0),
+    traps: new Array<number>(TRAP_WORLD_MAX * TRAP_VIEW_STRIDE).fill(0), trapRing: new Array<number>(TRAP_WORLD_MAX).fill(-1), hazard: new Array<number>(HAZARD_VIEW_STRIDE).fill(0),
     stunned: (id) => isStunned(s, id), swapBlock: (team, slot) => swapAllowed(world, team, slot),
     supportReadyIn: (team) => Math.max(0, supportReadyAt(s, team) - now(s)),
     benchHealState: (team) => {
@@ -442,6 +448,10 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
         ar.traps[o + 3] = trapField(s, i, TrapF.team);
         ar.traps[o + 4] = kind === 0 ? 0 : Math.max(0, (trapField(s, i, TrapF.armAt)) - now(s));
         ar.traps[o + 5] = kind === 0 ? 0 : Math.max(0, (trapField(s, i, TrapF.endAt)) - now(s));
+        // stage 2 of a Resonance Chime: an Echo-owned Gust with armAt < 0 (-1 also marks stage 2 of other traps, and Stone Shell stores -hp)
+        const armAt = trapField(s, i, TrapF.armAt);
+        const ring = kind === TrapKind.gust && armAt < 0 && CHARACTERS[s.defId[trapField(s, i, TrapF.owner)] ?? 0]?.id === CHIME_OWNER;
+        ar.trapRing[i] = ring ? Math.max(0, trapField(s, i, TrapF.endAt) - now(s)) : -1;
       }
       const hk = hazardField(s, HazardF.kind);
       const strikeAt = hazardField(s, HazardF.strikeAt);

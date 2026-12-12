@@ -6,7 +6,7 @@ import { whiteNoise } from './white-noise';
 import { createSynth, type SfxContext, type Synth } from './element-sfx';
 import { heroCueOf, playHeroCue, heroResolverOf, type HeroResolver, type HeroView } from './hero-voice';
 import { onSceneEnd } from '../views/scene-end';
-import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, ChimeRippleWatch, Voices, WAVES, pickCues, type CueName, type IsRolling, type IsSuperJump, type Layer, type RippleTrap } from './arcade-cues';
+import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, ChimeRippleWatch, Voices, WAVES, pickCues, type CueName, type IsRolling, type IsSuperJump, type Layer, type RippleTrap, type ChimeRingView, chimeRipples } from './arcade-cues';
 
 /**
  * Web Audio side of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): short synthesised cues
@@ -236,9 +236,9 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
  * Mounts the layers on the Arena's battle audio if `held` (read when the battle mounted its Arcade view) is still the
  * Arena's when the chunk arrives, and takes them off when the Arena shuts down or is destroyed.
  */
-export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaAudio }, held: ArenaAudio | undefined, sudden?: () => boolean, life?: () => number, heroView?: HeroView, jumping?: IsSuperJump, rolling?: IsRolling): void {
+export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaAudio }, held: ArenaAudio | undefined, sudden?: () => boolean, life?: () => number, heroView?: HeroView, jumping?: IsSuperJump, rolling?: IsRolling, chimeView?: () => ChimeRingView | undefined): void {
   if (!held || arena.audio !== held) return;
-  const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, life, heroView && heroResolverOf(heroView), jumping, rolling);
+  const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, life, heroView && heroResolverOf(heroView), jumping, rolling, chimeView && (() => chimeRipples(chimeView())));
   const off = (): void => {
     arena.events.off('shutdown', off).off('destroy', off);
     dispose();
