@@ -180,7 +180,11 @@ test('Arcade Versus: Q guards and E dashes, the touch Guard and Dash buttons too
   await page.keyboard.up('KeyE');
   await page.evaluate(`window.__TTE__.arena.stepLive(3)`);
   expect((await defence(page))?.ghosts).toBeGreaterThan(0);
-  // The touch Guard button holds the guard key while pressed.
+  // The touch Guard button holds the guard key while pressed. The live AI has had its turns by now (it may have frozen or hit the
+  // player, and a stunned fighter cannot guard): put both fighters apart again before the 40 live ticks that cool the dash down.
+  const [mine] = await characters(page, 0);
+  const [theirs] = await characters(page, 1);
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(mine?.id)}, 300, 360, 0); a.place(${String(theirs?.id)}, 1100, 360, 4); })()`);
   await page.evaluate(`window.__TTE__.arena.stepLive(40)`);
   await page.locator('#arcadeGuard').hover();
   await page.mouse.down();
