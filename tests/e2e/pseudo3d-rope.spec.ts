@@ -103,13 +103,14 @@ test.describe('high contrast', () => {
 // Separate capture (SHOT_DIR only, never in a timed loop): the hit flash and damage number are frame-timed, so after stepping the sim the
 // test lets view effects age on real frames (arena.ageFx) until the flash is gone, with the sim still paused and the root still held.
 // One shot at the pulse high point (loops just closed) and one at the low point (about 58 ticks later, loops squeezed in).
-const FLASH_FRAMES = 40; // rAF frames; the flash is 10 rendered frames, the damage number a little longer
+const FLASH_FRAMES = 150; // rAF frames; SwiftShader renders slowly, and the flash, rings and damage number are frame-timed
 const settleFx = async (page: Page): Promise<void> => {
   await page.evaluate(`window.__TTE__.arena.ageFx(true)`);
   for (let i = 0; i < FLASH_FRAMES; i++) await frames(page);
   await page.evaluate(`window.__TTE__.arena.ageFx(false)`);
 };
 test('a Snag rope is still closed at the pulse high and low points', async ({ page }) => {
+  test.setTimeout(240_000);
   await start(page);
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(SNAG)}, 0])`);
   let d = await defence(page);
