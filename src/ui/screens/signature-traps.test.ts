@@ -23,8 +23,8 @@ describe('signature traps', () => {
     for (const t of Object.values(SIGNATURE_TRAP_TEXT)) expect(JSON.stringify(t)).not.toMatch(BANNED);
   });
 
-  it('the six counterplay heroes show a counterplay word in their effect', () => {
-    for (const id of ['curomo', 'sindarosa', 'lavax', 'ishimi', 'pax', 'echo']) {
+  it('the seven counterplay heroes show a counterplay word in their effect', () => {
+    for (const id of ['curomo', 'sindarosa', 'lavax', 'ishimi', 'pax', 'echo', 'morblass']) {
       const v = variants.find((x) => x.heroId === id);
       expect(v?.effect, id).toMatch(/Guard|Dash|Cleanse|leave|water|fire/i);
       expect(v?.effect, id).toContain(SIGNATURE_TRAP_COUNTERPLAY[id] ?? 'missing');

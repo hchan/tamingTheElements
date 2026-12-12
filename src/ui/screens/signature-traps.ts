@@ -44,6 +44,7 @@ export const SIGNATURE_TRAP_COUNTERPLAY: Readonly<Record<string, string>> = {
   ishimi: 'Cleanse clears the slow.',
   pax: 'Guard cuts the hit to chip damage.',
   echo: 'Leave the ring before the second chime or Guard it.',
+  morblass: 'Guard stops the stun.',
 };
 
 /**
