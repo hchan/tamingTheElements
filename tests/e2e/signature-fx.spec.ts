@@ -28,11 +28,9 @@ for (const hero of ['fiara', 'cyclonius']) {
       await page.evaluate(`window.__TTE__.arena.stepLive(3)`);
       await frames(page);
       const hp = (await page.evaluate<{ id: number; hp: number }[]>(`window.__TTE__.arena.characters()`)).find((c) => c.id === foe?.id)?.hp ?? 0;
-      if (hp < (foe?.hp ?? 0)) {
-        if (shotDir) await page.screenshot({ path: `${shotDir}/signature-${hero}.png` });
-        shot = true;
-      }
+      if (hp < (foe?.hp ?? 0)) shot = true;
     }
+    if (shot && shotDir) await page.screenshot({ path: `${shotDir}/signature-${hero}.png` }); // one shot after the loop, not inside it
     await page.keyboard.up('Digit1');
     await page.keyboard.up('Digit2');
     expect(shot).toBe(true);
