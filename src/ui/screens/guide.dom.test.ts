@@ -28,14 +28,15 @@ describe('guide screen (DOM)', () => {
     expect(root.children).toHaveLength(0);
   });
 
-  it('lists what each element plants on the Trap card, in element order', () => {
+  it('lists what each element plants on the Trap card, in element order, then the live signature traps', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const s = guideContent();
     s.mount(root);
     const rows = [...root.querySelectorAll('[data-id="trap"] .guideVariant')];
-    expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual(['Fire Bomb', 'Puddle', 'Spike', 'Gust']);
-    expect(rows.map((r) => (r as HTMLElement).dataset.element)).toEqual(['fire', 'water', 'earth', 'air']);
+    expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual(['Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Ember Flutter']);
+    expect(rows.map((r) => (r as HTMLElement).dataset.element)).toEqual(['fire', 'water', 'earth', 'air', undefined]);
+    expect((rows[4] as HTMLElement | undefined)?.dataset.hero).toBe('fiara'); // live since SIM_VERSION 156
     expect(rows[1]?.textContent).toContain('slows a foe');
     s.unmount();
   });

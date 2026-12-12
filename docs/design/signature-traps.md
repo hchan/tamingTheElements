@@ -11,6 +11,8 @@ countdown ring. Ticks are 50 Hz game ticks (500 = 10 s). Numbers are first guess
 
 Implemented dark: Pax's Grave Tusks (`GRAVE_TUSKS_ENABLED = false` in `src/core/data/arcade-traps.ts`; `TRAP_TUSK_DEF` 0x104 in hit.ts; tests in trap-tusks.test.ts). Flag on, Pax's Spike does 20 damage, lives 160 ticks, cooldown 700, cap 1; the 70 tick stun is clamped to the 60 tick combo stun cap (`COMBO_STUN_CAP_TICKS`), since a longer plain stun would recover the victim instead. Constants are estimates.
 
+Live (SIM_VERSION 156, Arcade only): Fiara's Ember Moth, named Ember Flutter in the Guide and HUD (`EMBER_FLUTTER_ENABLED = true`, AI rule `ARCADE_AI_FLUTTER_ON = true`; logic in `src/core/sim/systems/arcade/trap-flutter.ts`). Her Fire Bomb chases at 3 px per axis per tick, bursts for 20 in 56 px, a shot pops it for half, a Water shot douses it, casting costs 5 hp (never below 1), cooldown 500. The view still draws it with the Fire Bomb painter.
+
 ## Table
 
 | Hero | Element | Name | Kind | Builds on | Cooldown (ticks) | Duration after arming (ticks) | Behaviour | Counterplay | Sim hook |
