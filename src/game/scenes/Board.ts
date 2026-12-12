@@ -11,6 +11,8 @@ import { boardCardLayout, boardResultCard } from '../app/board-result-card';
 import { browserTourStorage } from '../app/tour-store';
 import type { Move } from '../../core';
 import { runBoardFight, type BoardFightResult, type BoardFightRunner } from './board-fight-runner';
+import { boardSplitFlash } from '../app/board-split-flash';
+import { getPrefs } from '../platform/a11y/prefs';
 import { probeContest } from '../app/board-probe';
 import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer';
 
@@ -36,6 +38,10 @@ export class Board extends Phaser.Scene {
   private cardAt: number | undefined;
   /** Plays a board fight headless; replaceable in tests. */
   fightRunner: BoardFightRunner = runBoardFight;
+  /** Split flash on a contest start: its own Graphics, the start time and the band. */
+  private flashGfx: Phaser.GameObjects.Graphics | undefined;
+  private flashAt: number | undefined;
+  private flashBand: FightRequest['stage'] | undefined;
 
   constructor() {
     super('Board');
@@ -58,6 +64,7 @@ export class Board extends Phaser.Scene {
   create(run: BoardRun): void {
     this.model = newBoardFrameModel(run, newCursor());
     this.gfx = this.add.graphics();
+    this.flashGfx = this.add.graphics().setDepth(10);
     this.caption = this.add.text(8, 8, '', { color: '#ffffff', fontSize: '16px' });
     const live = createLiveRegion();
     this.live = live;
@@ -78,12 +85,14 @@ export class Board extends Phaser.Scene {
     if (c === undefined) return false;
     this.pending = c.move;
     this.pendingFight = c.fight;
+    this.startFlash(c.fight);
     this.resolveFight(attackerWins, { attackerWins, attackerHp, defenderHp });
     return true;
   }
 
   override update(time: number): void {
     if (this.model === undefined || this.gfx === undefined) return;
+    this.drawFlash(time);
     this.announcer?.flush(); // releases a line queued inside the announcer gap, also while the card waits
     const pads = typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : null;
     const polled = padFrameInput(nthPad(pads, 0), this.padDown);
@@ -101,9 +110,26 @@ export class Board extends Phaser.Scene {
     if (fight !== undefined && !this.fighting) {
       this.pending = pending;
       this.pendingFight = fight;
+      this.startFlash(fight);
       this.events.emit('board-fight', { fight, pending });
       this.runFight(fight, pending).catch(() => { this.pending = undefined; });
     }
+  }
+
+  private startFlash(fight: FightRequest): void {
+    this.flashAt = undefined;
+    this.flashBand = fight.stage;
+  }
+
+  /** Draws the split flash over the board for its short life; the first frame stamps the start time. */
+  private drawFlash(time: number): void {
+    const g = this.flashGfx;
+    if (g === undefined || this.flashBand === undefined) return;
+    this.flashAt ??= time;
+    const frame = boardSplitFlash(time - this.flashAt, this.scale.width, this.scale.height, this.flashBand, getPrefs().reduceMotion);
+    g.clear();
+    if (frame === undefined) { this.flashBand = undefined; this.flashAt = undefined; return; }
+    for (const r of frame.rects) { g.fillStyle(r.color, frame.alpha); g.fillRect(r.x, r.y, r.w, r.h); }
   }
 
   /** The caller of `resolveFight`: runs the headless fight for the pending contest and hands the result back. One fight at a time. */
@@ -165,6 +191,10 @@ export class Board extends Phaser.Scene {
     this.live = undefined;
     this.announcer = undefined;
     this.gfx?.destroy();
+    this.flashGfx?.destroy();
+    this.flashGfx = undefined;
+    this.flashBand = undefined;
+    this.flashAt = undefined;
     this.gfx = undefined;
     this.model = undefined;
     this.pending = undefined;
