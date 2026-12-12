@@ -151,7 +151,7 @@ describe('element trap on the hero profile', () => {
       expect(p.trap?.key).toBe('3');
       expect(p.trap?.description.length).toBeGreaterThan(10);
       expect(p.abilities.some((a) => a.name === name)).toBe(false);
-      expect(`${p.trap?.name} ${p.trap?.description}`).not.toMatch(FORBIDDEN);
+      expect(`${String(p.trap?.name)} ${String(p.trap?.description)}`).not.toMatch(FORBIDDEN);
     });
   }
 
@@ -160,7 +160,7 @@ describe('element trap on the hero profile', () => {
     expect(p.trap?.name).toBe('Ember Flutter');
     expect(p.trap?.description).toBe(SIGNATURE_TRAP_TEXT.fiara?.effect);
     expect(p.trap?.key).toBe('3');
-    expect(`${p.trap?.name} ${p.trap?.description}`).not.toMatch(FORBIDDEN);
+    expect(`${String(p.trap?.name)} ${String(p.trap?.description)}`).not.toMatch(FORBIDDEN);
   });
 
   it('heroes without a live signature trap keep their element trap', () => {
