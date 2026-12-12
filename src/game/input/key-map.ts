@@ -37,6 +37,8 @@ export const ACTION_COMMAND: Readonly<Record<GameAction, Command>> = {
   elemental: Cmd.elemental,
   cleanse: Cmd.cleanse,
   run: Cmd.run,
+  // The bench heal chord's own bits (Element + Down), on one key; no sim change.
+  benchHeal: Cmd.elemental | Cmd.down,
 };
 
 /** The Arcade-only command bits (dash 11, guard 12, super 13, weather 14, charge 15, run 16): every bit from the dash up. */
@@ -46,7 +48,7 @@ export const ARCADE_ONLY = Cmd.dash;
  * Trap shares command bit 6 with Capture and the elemental ability bit 10 and Cleanse bit 9 with the fourth and third swaps: both Arcade-only, though
  * their bits are below ARCADE_ONLY.
  */
-const arcadeOnly = (a: GameAction): boolean => a === 'trap' || a === 'elemental' || a === 'cleanse' || ACTION_COMMAND[a] >= ARCADE_ONLY;
+const arcadeOnly = (a: GameAction): boolean => a === 'trap' || a === 'elemental' || a === 'cleanse' || a === 'benchHeal' || ACTION_COMMAND[a] >= ARCADE_ONLY;
 
 /**
  * The action a held code drives. In Arcade an Arcade-only action that lists the code wins (so Digit5 is Charge there, while
