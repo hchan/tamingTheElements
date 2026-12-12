@@ -103,8 +103,8 @@ export function heroStatsList(stats: HeroProfileData['stats'], rosterLives: read
   return dl;
 }
 
-/** The `<ul class="heroAbilities">`: one item per ability (icon, name, kind, key with the Player 2 key as title, description). */
-export function heroAbilityList(abilities: HeroProfileData['abilities']): HTMLElement {
+/** The `<ul class="heroAbilities">`: one item per ability (icon, name, kind, key with the Player 2 key as title, description), then the element's Trap row (key 3). */
+export function heroAbilityList(abilities: HeroProfileData['abilities'], trap?: HeroProfileData['trap']): HTMLElement {
   const ul = el('ul', 'heroAbilities');
   for (const a of abilities) {
     const li = el('li', 'heroAbility');
@@ -115,6 +115,17 @@ export function heroAbilityList(abilities: HeroProfileData['abilities']): HTMLEl
     title.append(el('b', undefined, a.name), ` (${a.kind}) `, key);
     text.append(title, el('p', 'heroAbilityDesc', a.description));
     li.append(abilityIcon(a.mark, a.sprite), text);
+    ul.append(li);
+  }
+  if (trap) {
+    const li = el('li', 'heroAbility heroTrap');
+    const key = el('span', 'heroKey', trap.key);
+    key.title = `Player 2: ${trap.keyP2}`;
+    const text = el('div', 'heroAbilityText');
+    const title = el('p', 'heroAbilityName');
+    title.append(el('b', undefined, `Trap: ${trap.name}`), ' ', key);
+    text.append(title, el('p', 'heroAbilityDesc', trap.description));
+    li.append(text);
     ul.append(li);
   }
   return ul;
@@ -158,7 +169,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
       quirkList.setAttribute('aria-label', 'Quirks');
       for (const q of quirks) quirkList.append(el('li', 'heroQuirk', q));
     }
-    const abil = heroAbilityList(p.abilities);
+    const abil = heroAbilityList(p.abilities, p.trap);
     const lesson = heroLessonBlock(id);
     const top = el('div', 'heroTop');
     top.append(face, head);
