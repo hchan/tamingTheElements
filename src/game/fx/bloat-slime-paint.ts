@@ -19,7 +19,7 @@ export const SLIME_GLOBS = 3;
 export const SLIME_STATIC_T = 1.3;
 const FLAT = 0.6;
 /** Sac radius (px) at full size. */
-const RADIUS = 30;
+const RADIUS = 42;
 
 export interface SlimePose {
   /** Sac size 0..1 of full (0 once burst). */
@@ -81,7 +81,9 @@ export function paintBloatSlime(
     const rx = RADIUS * pose.sac * (1 + sq);
     const ry = RADIUS * pose.sac * (1 - sq) * 0.85;
     under.fillStyle(murk, 0.4 * k).fillEllipse(cx, cy + 4, rx * 2.1, rx * 2.1 * FLAT * 0.7);
-    under.fillStyle(sick, 0.9 * k).fillEllipse(cx, cy - ry * 0.3, rx * 2, ry * 2);
+    under.fillStyle(murk, 0.9 * k).fillEllipse(cx, cy - ry * 0.3, rx * 2.14, ry * 2.14);
+    under.fillStyle(sick, k).fillEllipse(cx, cy - ry * 0.3, rx * 2, ry * 2);
+    under.fillStyle(goo, 0.55 * k).fillEllipse(cx, cy - ry * 0.1, rx * 1.2, ry * 1.1);
     glow.fillStyle(sheen, 0.4 * k).fillEllipse(cx - rx * 0.3, cy - ry * 0.7, rx * 0.7, ry * 0.4);
   }
   if (pose.globs > 0) {
@@ -91,9 +93,9 @@ export function paintBloatSlime(
     for (const [i, d] of dirs.entries()) {
       const gx = cx + d.x * spread;
       const gy = cy + d.y * spread * FLAT;
-      under.fillStyle(murk, 0.85 * k).fillCircle(gx, gy + 2, 15 - i * 2);
-      under.fillStyle(goo, 0.95 * k).fillCircle(gx, gy, 13 - i * 2);
-      glow.fillStyle(sheen, 0.5 * k).fillCircle(gx - 2.5, gy - 3, 4.5);
+      under.fillStyle(murk, 0.85 * k).fillCircle(gx, gy + 2, 22 - i * 2);
+      under.fillStyle(goo, 0.95 * k).fillCircle(gx, gy, 19 - i * 2);
+      glow.fillStyle(sheen, 0.5 * k).fillCircle(gx - 3, gy - 4, 6);
     }
   }
 }
