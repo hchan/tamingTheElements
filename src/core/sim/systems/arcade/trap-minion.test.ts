@@ -41,7 +41,7 @@ function plant(w: SimWorld, minions?: Readonly<Record<string, number>>): void {
   s.arcade[ARCADE_TEAM_BASE + ArcadeT.pressTick + Press.trap] = now(s) + 1;
   s.arcade[ARCADE_TEAM_BASE + ArcadeT.pressUsed] = (s.arcade[ARCADE_TEAM_BASE + ArcadeT.pressUsed] ?? 0) & ~(1 << Press.trap);
   const U = undefined;
-  castTrap(w, new EventSink(now(s)), 0, U, U, U, U, U, U, U, U, U, U, U, minions);
+  castTrap(w, new EventSink(now(s)), 0, U, U, U, U, U, U, U, U, U, false, U, minions); // Ember Flutter off (live since 156): plain Fire Bomb
 }
 
 function run(w: SimWorld, sink: EventSink = new EventSink(now(w.state)), minions: Readonly<Record<string, number>> = FIARA): void {

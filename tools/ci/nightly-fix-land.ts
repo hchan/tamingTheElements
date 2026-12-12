@@ -9,7 +9,7 @@
  * and keepMerged; integrateMain also refuses under BLOCKING_ENV before any git call. Tests: tests/repo/nightly-fix-land.test.ts (fake
  * runner) and tests/repo/nightly-fix-land-real-git.test.ts (real git).
  */
-import { existsSync, realpathSync } from 'node:fs';
+import { appendFileSync, existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { defaultEvidencePath } from './evidence';
@@ -55,12 +55,20 @@ const envBlocked = (env: LandDeps['env']): boolean => BLOCKING_ENV.some((k) => e
 /** Neutral input for `integrationRefusals`, used to get the shared wording for a single early refusal. */
 const NEUTRAL = { msLeft: Number.MAX_SAFE_INTEGER, mainCheckedOutHere: true, headIsMain: true, trackedClean: true, operationsInProgress: [], testedIsAncestor: true, mergeTreeClean: undefined, markersClean: undefined, forbidden: [] } as const;
 
+/** Merge-lock reclaim log: `<tte-locks>/merge-lease.log` (timestamped) plus stderr, like cpu-slot's. */
+export const MERGE_LEASE_LOG = 'merge-lease.log';
+export const mergeLockLog = (root: string) => (line: string): void => {
+  process.stderr.write(`merge-lock: ${line}\n`);
+  try { appendFileSync(join(root, MERGE_LEASE_LOG), `${new Date().toISOString()} ${line}\n`); } catch { /* log only */ }
+};
+
 /** Merge M into local main (the repo checkout) when safe. `tested` is T; `date` names the merge subject. */
 export function integrateMain(d: LandDeps, M: string, tested: string, date: string, startMs: number): IntegrateResult {
   const gitDir = join(d.repo, '.git');
   // Same lock as merge:queue; skipped only when the checkout has no .git directory (fake-runner tests).
   if (!existsSync(gitDir)) return integrateMainLocked(d, M, tested, date, startMs);
-  const r = withMergeLock({ root: lockRootFor(gitDir) }, 'nightly-fix integrateMain', () => integrateMainLocked(d, M, tested, date, startMs));
+  const lockRoot = lockRootFor(gitDir);
+  const r = withMergeLock({ root: lockRoot, log: mergeLockLog(lockRoot) }, 'nightly-fix integrateMain', () => integrateMainLocked(d, M, tested, date, startMs));
   return r.locked ? { how: 'refused', refusals: [r.message], main: '', postFailures: [], changed: [] } : r.value;
 }
 

@@ -230,10 +230,33 @@ def atomic_json(path, obj):
         raise
 
 
+@contextlib.contextmanager
+def meta_lock(d):
+    """Per-job flock so a recheck-then-write (reconcile) cannot interleave with the runner's write."""
+    os.makedirs(d, exist_ok=True)
+    fd = os.open(os.path.join(d, "meta.lock"), os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)  # closing releases the flock
+
+
 def write_meta(meta):
     d = jdir(meta["id"])
-    os.makedirs(d, exist_ok=True)
-    atomic_json(os.path.join(d, "meta.json"), meta)
+    with meta_lock(d):
+        atomic_json(os.path.join(d, "meta.json"), meta)
+
+
+def write_meta_if_unchanged(snap, meta):
+    """Compare-and-swap for reconcile: write only when the record on disk still equals `snap` (what reconcile read). A newer
+    write by the runner (final result) wins; reconcile's stale decision is dropped. Returns True when written."""
+    d = jdir(meta["id"])
+    with meta_lock(d):
+        if read_meta(meta["id"]) != snap:
+            return False
+        atomic_json(os.path.join(d, "meta.json"), meta)
+        return True
 
 
 def all_meta():
@@ -258,26 +281,27 @@ def reconcile(st=None, metas=None):
     for m in (all_meta() if metas is None else metas):
         if m["state"] in FINAL:
             continue
+        snap = dict(m)
         t = tasks.get(m.get("tid"))
         if t is None:
             m.update(state="lost", reason="task vanished from pueue")
-            write_meta(m)
+            write_meta_if_unchanged(snap, m)
             continue
         if m["state"] == "queued" and t["kind"] == "Running":
             m["state"] = "running"
-            write_meta(m)
+            write_meta_if_unchanged(snap, m)
         elif m["state"] == "retry-wait" and t["kind"] == "Done":
             at = datetime.fromtimestamp(m.get("retry_at", time.time()))
             pq("restart", "--in-place", "--stashed", m["tid"])
             pq("enqueue", "--delay", fmt_dt(at), m["tid"])
             m["state"] = "queued"
-            write_meta(m)
+            write_meta_if_unchanged(snap, m)
         elif m["state"] in ("queued", "running", "cancelling") and t["kind"] == "Done":
             if m["state"] == "cancelling":
                 m["state"] = "cancelled"
             else:
                 m.update(state="lost", reason=m.get("reason") or "task ended without a result")
-            write_meta(m)
+            write_meta_if_unchanged(snap, m)
     return st
 
 

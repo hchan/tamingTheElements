@@ -77,6 +77,15 @@
       "note": "flagged by the p1-specs-flake-check run (idea is done); spec stays recorded open until a nightly passes, load-dependent flake, watch the nightly; 2026-11-30 PC rerun (job 20261130-073135-short-a3dccc, main 0efbd0406): this test passed, kept open until a green nightly",
       "closedBy": "d5c4fba57bcfecbea473f19bee9b7ee12937c65e",
       "closedAt": "2026-12-08T07:28:41.654Z"
+    },
+    {
+      "file": "tests/e2e/audio-mute.spec.ts",
+      "titleIncludes": "Ctrl-M toggles mute in a battle",
+      "tier": "P2",
+      "firstSeen": "2026-12-12",
+      "idea": "ideas/done/nightly-red-audio-mute-2026-12-12.md",
+      "status": "open",
+      "note": "nightly 2026-12-12 on 078f5c6: failed first attempt at audio-mute.spec.ts:25 (expect(errors).toEqual([])), passed on retry; error text not kept. PC reruns 2026-12-12: 3/3 (job 20261212-074928-short-3bc9b7) and 5/5 (job raw-20261212-080214-short-5f8ea2, HEAD acec2b5) pass; flake, capture the errors array on the next failure"
     }
   ]
 }

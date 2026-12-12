@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DETECT_JOB, DISK_GUARD_JOB, FLAKE_JOB, JOBS, METRICS_JOB, PC_GATE_JOB, PRECHECK_RETRY_JOBS, REDMAIN_JOB,
-  WATCH_JOB, WEEKLY_REST_COLLECT_JOB, WEEKLY_REST_JOB,
+  WATCH_JOB, WEEKLY_REST_COLLECT_JOB, WEEKLY_REST_JOB, WEEKLY_REST_RETRY_JOB,
 } from '../../tools/ci/nightly-install';
 
 /**
@@ -70,7 +70,7 @@ describe('launchd template references', () => {
   }
 
   it('every installer job script (the template {{SCRIPT}}) exists', () => {
-    const jobs = [...JOBS, ...PRECHECK_RETRY_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_COLLECT_JOB, FLAKE_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, DETECT_JOB, METRICS_JOB];
+    const jobs = [...JOBS, ...PRECHECK_RETRY_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_RETRY_JOB, WEEKLY_REST_COLLECT_JOB, FLAKE_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, DETECT_JOB, METRICS_JOB];
     const missing = jobs.filter((j) => !existsSync(join(root, j.script))).map((j) => `tools/ci/nightly-install.ts job ${j.label} missing file ${j.script}`);
     expect(missing).toEqual([]);
   });

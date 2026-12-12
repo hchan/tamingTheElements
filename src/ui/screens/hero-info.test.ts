@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ABILITIES_A, ALL_ABILITIES, CHARACTERS, FIRE_BLAST_FALLOFF, HERO_STYLE, getCharacter, sizeOfSlug } from '@core/menu-index';
 import type { CharacterId } from '@core/menu-index';
-import { ELEMENT_ORDER, HERO_COLUMNS, describeAbilityLine, heroProfile, heroStyle, heroesByElement, lifeSpreadHint, sizeWord } from './hero-info';
+import { TRAP_NAMES } from '@core/menu-index';
+import { ELEMENT_ORDER, elementTrapInfo, HERO_COLUMNS, describeAbilityLine, heroProfile, heroStyle, heroesByElement, lifeSpreadHint, sizeWord } from './hero-info';
 
 const PLAYABLE = CHARACTERS.slice(0, 14).filter((c) => ELEMENT_ORDER.includes(c.element)).map((c) => c.id);
 const FORBIDDEN = /classic|arcade|ruleset|capture/i;
@@ -133,5 +134,26 @@ describe('lifeSpreadHint edges', () => {
   it('below the lower cut reads low', () => {
     expect(lifeSpreadHint(29, roster)).toBe('low');
     expect(lifeSpreadHint(10, roster)).toBe('low');
+  });
+});
+
+describe('element trap on the hero profile', () => {
+  const NAME_BY_ELEMENT: Record<string, string> = { fire: 'Fire Bomb', water: 'Puddle', earth: 'Spike', air: 'Gust' };
+  for (const [element, name] of Object.entries(NAME_BY_ELEMENT)) {
+    it(`${element} heroes show ${name} on key 3, apart from the abilities`, () => {
+      const id = PLAYABLE.find((h) => getCharacter(h).element === element) as CharacterId;
+      const p = heroProfile(id);
+      expect(p.trap?.name).toBe(name);
+      expect(TRAP_NAMES).toContain(name);
+      expect(p.trap?.key).toBe('3');
+      expect(p.trap?.description.length).toBeGreaterThan(10);
+      expect(p.abilities.some((a) => a.name === name)).toBe(false);
+      expect(`${p.trap?.name} ${p.trap?.description}`).not.toMatch(FORBIDDEN);
+    });
+  }
+
+  it('fire plants the Ember Moth when summons are on', () => {
+    expect(elementTrapInfo('fire', true)?.name).toBe('Ember Moth');
+    expect(elementTrapInfo('none')).toBeUndefined();
   });
 });

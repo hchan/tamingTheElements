@@ -33,7 +33,7 @@ describe('pc-remote upload time bound', () => {
     expect(err).toBeInstanceOf(PcError);
     expect((err as PcError).message).toMatch(/timed out/);
     expect(Date.now() - t0).toBeLessThan(10_000);
-  }, 20_000);
+  }, 20_000); // timeout-floor-ok: asserts a hung upload fails fast (under 10 s), so the cap is the point
 });
 
 describe('uploadTimeoutMs env parsing', () => {

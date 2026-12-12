@@ -27,6 +27,7 @@ import { pushToMainSync, type PushOutcome } from './pusher';
 import { LEDGER_FILE, readLedger } from './pc-run-ledger';
 import { comparePicks, diffLines, loadLedger, modeWarning, pcRows, readMode, unavailableLine, type PushReadMode } from './nightly-push-source';
 import { redact } from './redact';
+import { pickGateGreen } from './nightly-gate-green-pick';
 import type { NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -377,25 +378,23 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   let staleBlocker: string | undefined;
   let cheapOver: Partial<CleanPushInput> = {};
   if (!gateOk && tested !== '' && tipSha !== '' && tested !== tipSha && ancestor(tested, tipSha)) {
-    // Stale target: the gate failed on an older commit while main is ahead. Name the failing rule, then retry ONCE on main's tip,
-    // which is pushed only if it passes gate:fast itself (an untested sha is never pushed).
+    // Stale target: the gate failed on an older commit while main is ahead. Name the failing rule, then switch to the newest sha the PC
+    // gate passed with gate:commit (no laptop gate: gate:fast refuses under no-laptop-gates). Nothing untested is ever pushed.
     const rule = failingRule(tailOf(g));
-    staleBlocker = `stale-target: gate:commit failed on ${tested.slice(0, 7)} (${rule}) while main is ahead; retried on tip ${tipSha.slice(0, 7)}`;
-    d.out(`nightly push: ${staleBlocker}\n`);
+    const pick = pickGateGreen({ tested, pcGreen: readPcStatus(d.statusDir).lastGreenSha, anc: ancestor });
+    staleBlocker = `stale-target: gate:commit failed on ${tested.slice(0, 7)} (${rule}) while main is ahead`;
     gateTail = tailOf(g);
-    const co = d.run('git', ['checkout', '--detach', '--force', tipSha], wt, wtEnv);
-    const inst = co.code === 0 ? d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wt, gateEnv, capped()) : co;
-    const retry = inst.code === 0 ? d.run('corepack', ['pnpm', 'gate:fast'], wt, gateEnv, capped()) : inst;
-    if (retry.code === 0) {
-      tested = tipSha;
-      g = retry;
+    if (pick) {
+      d.out(`nightly push: ${staleBlocker}; using ${pick.rule}\n`);
+      tested = pick.sha;
       gateOk = true;
       gateTail = [];
-      cheapOver = { originIsAncestor: ancestor('origin/main', tipSha), testedBehindOrigin: ancestor(tipSha, 'origin/main'), hasCommits: num(git('rev-list', '--count', `origin/main..${tipSha}`)) > 0 };
-      untested = Math.max(0, num(git('rev-list', '--count', `${st.sha}..${tipSha}`)) || 0);
+      cheapOver = { originIsAncestor: ancestor('origin/main', tested), testedBehindOrigin: ancestor(tested, 'origin/main'), hasCommits: num(git('rev-list', '--count', `origin/main..${tested}`)) > 0 };
+      untested = Math.max(0, num(git('rev-list', '--count', `${st.sha}..${tested}`)) || 0);
       staleBlocker = undefined;
     } else {
-      staleBlocker += `; gate:fast on the tip failed too (${failingRule(tailOf(retry))}); nothing pushed`;
+      staleBlocker += '; no newer PC gate:commit green on main to push instead (PC verdict only, no laptop gate); nothing pushed';
+      d.out(`nightly push: ${staleBlocker}\n`);
     }
   }
   mac = gateOk ? 'green' : 'red';

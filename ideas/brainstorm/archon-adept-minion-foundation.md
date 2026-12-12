@@ -14,6 +14,21 @@ One `minion` trap-table kind with a `chase` flag, per-kind life and cooldown tab
 
 Landed dark: `TrapKind.minion` 6, `MINIONS_ENABLED = false`, `MinionRow` / `MINION_ROWS` / empty `MINION_HERO_ROWS` (`src/core/data/arcade-minions.ts`), `minionRowOf` (`trap-minion-row.ts`), `stepMinion` (`trap-minion.ts`), the trailing `minions` parameter on `castTrap`, `stepTraps`, `trapCooldownTicks` and `inTrapRecovery`, placeholder text 'Familiar', and `tests/repo/minion-foundation-dark.test.ts`. Stays in brainstorm; remaining work:
 
+## Shipped (from ai-and-hits, minion-ai-hits-dark, 2026-12-11, dark, SIM_VERSION still 155)
+
+Minion hp in `MinionRow`, `armAt = -hp` on arming, `minionBlocks` and `minionMeleeHit` hooks (projectile and melee), AI rule `minionPlantWanted` plus the `canPlant` hp floor, and `trapOnStep` ignoring a foe minion.
+
+## OPEN (each item once)
+
 - Slice C: damage and upkeep rhythm (a minion deals no damage and costs only the one-off tithe today).
-- Code that ignores kind 6 before go-live: `trapKindOf` (trap.ts), `src/core/agents/scripted-ai/arcade-ai-trap.ts` (~157), `src/core/sim/view.ts` (~358), `src/game/fx/trap-life-pips.ts` (~26), `src/core/agents/observation.ts` (~451-468), the trap painters (the projectile and melee hooks landed dark in minion-ai-hits-dark).
-- Owner decisions: tithe one-off vs drain; hero-to-row map vs a kind range; whether the six dark kinds move onto rows; benched owner in tag modes; the placeholder name; the go-live SIM_VERSION flip.
+- Code that ignores kind 6 before go-live: `trapKindOf` (trap.ts:58); `src/core/agents/scripted-ai/arcade-ai-trap.ts` (~157: `trapToDouse`, plus douseTraps/douseMoths); `src/core/sim/view.ts` (~358, row cooldown); `src/game/fx/trap-life-pips.ts` (~26, shared fx file); `src/core/agents/observation.ts` (~451-468); the trap painters; minion hp in TrapView.
+- Snag hold on minions (T2, owner choice).
+- AI attacking foe minions.
+- Charge shove and area-attack kills of minions.
+- Per-hero rows, one element family per batch (`docs/design/action-bar-kits.md:120`); board-form summoning stays in epic AR-2.
+- Owner decisions: tithe one-off vs drain; hero-to-row map vs a kind range (the hero row map); whether the six dark kinds move onto rows; benched owner in tag modes; the placeholder name ('Familiar'); the go-live SIM_VERSION flip; Snag damage-only, hold or destroy; shots blocked vs pass-through; AI gate map vs separate flag; AI hp floor and distance numbers.
+
+## Merged from archon-adept-minion-ai-and-hits (2026-12-12)
+
+Split from archon-adept-summons slice C (added 2026-11-30, sim yes, size S, medium). It waited on the same owner decisions and go-live bump, so it is folded here; its shipped and open lists are above. Moved to done/.
+

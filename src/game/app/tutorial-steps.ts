@@ -49,7 +49,7 @@ export const TUTORIAL_SCENES: Readonly<Record<TutorialSceneKey, TutorialScene>> 
  */
 export type TutorialEvent =
   | { readonly kind: 'hit'; readonly ability: number }
-  | { readonly kind: 'super' | 'weather' | 'cleanse' | 'guard' | 'patch' | 'patchLeft' | 'heal' | 'blocked' };
+  | { readonly kind: 'super' | 'weather' | 'cleanse' | 'guard' | 'patch' | 'patchLeft' | 'heal' | 'blocked' | 'diverted' };
 
 export interface TutorialProgress {
   /** Index into `TUTORIAL_STEPS`; equal to its length once every lesson is done. */
@@ -70,6 +70,15 @@ export const TUTORIAL_FOE = TUTORIAL_SCENES.fire.foe;
 /** Lesson 4: how many hits on the weaker element show the bonus. */
 export const ELEMENT_HITS = 2;
 
+/** Dark flag (view side of the air-divert sim flag, which goes live in its own merge): when true, lesson 10 also says shots bend in air patches. */
+export const AIR_DIVERT_VIEW_ENABLED = false;
+
+/** The air-patch lesson text (pure, so a test can build it with the flag on). */
+export function patchAirPrompt(divert: boolean): string {
+  const base = 'On an air stage, an air hero standing on a patch moves faster. Walk onto a patch and feel the speed.';
+  return divert ? `${base} Shots that cross an air patch bend away.` : base;
+}
+
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   { id: 'attack', scene: 'fire', title: 'Lesson 1: Attack', prompt: 'Hit the training foe with the highlighted attack: face it and press the key or button.', target: { kind: 'ability', which: 'secondary' } },
   { id: 'ability', scene: 'fire', title: 'Lesson 2: Abilities', prompt: 'Use a different attack and land it too. Walk up close to the foe and use Melee (H); the ring shows how far it reaches.', target: null, reachRing: { kind: 'melee', radiusPx: MELEE_REACH_PX } },
@@ -80,7 +89,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   { id: 'guard', scene: 'fire', title: 'Lesson 7: Guard', prompt: 'Guard cuts the damage you take while it is held, and the bar drains as it takes hits. Hold the highlighted Guard slot.', target: { kind: 'guard' } },
   { id: 'patchFire', scene: 'fire', title: 'Lesson 8: Fire patch', prompt: 'On a fire stage, a fire hero standing on a glowing patch burns hotter: attacks deal double damage. Walk onto a patch and land a hit.', target: null },
   { id: 'patchWater', scene: 'water', title: 'Lesson 9: Water patch', prompt: 'On a water stage, a water hero standing on a patch heals a little every second. Walk onto a patch.', target: null },
-  { id: 'patchAir', scene: 'air', title: 'Lesson 10: Air patch', prompt: 'On an air stage, an air hero standing on a patch moves faster. Walk onto a patch and feel the speed.', target: null },
+  { id: 'patchAir', scene: 'air', title: 'Lesson 10: Air patch', prompt: patchAirPrompt(AIR_DIVERT_VIEW_ENABLED), target: null },
   { id: 'patchEarth', scene: 'earth', title: 'Lesson 11: Rock patch', prompt: 'On an earth stage, the rocks block everyone but earth heroes: they stop walkers and shots. Fire an attack into a rock.', target: null },
 ];
 
@@ -117,8 +126,9 @@ export function advance(p: TutorialProgress, e: TutorialEvent): TutorialProgress
       return e.kind === 'guard' ? next(p) : p;
     case 'patchFire':
       return e.kind === 'hit' && p.onPatch ? next(p, { onPatch: false }) : p;
-    case 'patchWater':
     case 'patchAir':
+      return e.kind === 'patch' || e.kind === 'diverted' ? next(p, { onPatch: false }) : p;
+    case 'patchWater':
       return e.kind === 'patch' ? next(p, { onPatch: false }) : p;
     case 'patchEarth':
       return e.kind === 'blocked' ? next(p) : p;

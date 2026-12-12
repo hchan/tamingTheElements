@@ -28,7 +28,7 @@ export interface StunLock {
   readonly perRace?: Record<string, number>;
 }
 
-function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: readonly string[] = RACES, aiLevel = 3, perRace = false): StunLock {
+export function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: readonly string[] = RACES, aiLevel = 3, perRace = false): StunLock {
   const rs = new Map<string, { stunned: number; total: number }>();
   let stunned = 0;
   let total = 0;

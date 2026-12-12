@@ -83,3 +83,40 @@ export const removeRow = (currentRaw: string, line: string): string =>
     .filter((l) => l.trim() && l !== line)
     .map((l) => `${l}\n`)
     .join('');
+
+/** Queue text with duplicate branches and blank lines dropped, applied to whatever the file holds now. */
+export const dedupeRaw = (currentRaw: string): string =>
+  dedupeQueue(currentRaw.split('\n'))
+    .map((l) => `${l}\n`)
+    .join('');
+
+/** File access for {@link rewriteQueue}; the runner passes real fs calls, tests pass an in-memory fake. */
+export interface QueueIo {
+  read: () => string;
+  /** Byte size of the live queue file right now. */
+  size: () => number;
+  /** Writes the text to a temp file in the queue's directory. */
+  writeTmp: (text: string) => void;
+  /** Renames the temp file over the queue. */
+  commit: () => void;
+}
+
+export const REWRITE_ATTEMPTS = 10;
+
+/**
+ * Concurrent-append-safe queue rewrite: re-reads the CURRENT file, applies `transform` to it (never to an older snapshot), writes a temp file,
+ * and renames it over the queue only if the file did not grow meanwhile (mq-add.sh appends with a plain `>>`); otherwise retries.
+ * Returns false when the text did not change (nothing written) or when every attempt lost the race (queue left untouched).
+ */
+export function rewriteQueue(io: QueueIo, transform: (currentRaw: string) => string, attempts: number = REWRITE_ATTEMPTS): boolean {
+  for (let i = 0; i < attempts; i++) {
+    const cur = io.read();
+    const next = transform(cur);
+    if (next === cur) return false;
+    io.writeTmp(next);
+    if (io.size() !== Buffer.byteLength(cur)) continue;
+    io.commit();
+    return true;
+  }
+  return false;
+}

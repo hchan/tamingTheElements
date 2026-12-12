@@ -82,7 +82,7 @@ export function boardCardLayout(card: BoardResultCard, width: number, height: nu
   const w = Math.min(CARD_W, width);
   const h = Math.min(CARD_H, height);
   const detail = card.winner
-    ? `${capital(card.winner.hero)} has ${String(card.hpLeft)} health left`
+    ? `${capital(card.winner.hero)} has ${String(Math.ceil(card.hpLeft))} health left`
     : `${capital(card.attacker.hero)} and ${capital(card.defender.hero)} are level`;
   return {
     rect: { x: Math.floor((width - w) / 2), y: Math.floor((height - h) / 2), w, h },

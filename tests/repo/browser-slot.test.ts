@@ -235,7 +235,7 @@ describe('browser-slot', () => {
     }
     expect(readdirSync(join(root, 'tte-locks'))).toEqual([]);
     expect(existsSync(join(root, 'tte-e2e.lock'))).toBe(false);
-  }, 60_000);
+  });
 });
 
 describe('browser-slot lease', () => {

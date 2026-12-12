@@ -119,6 +119,18 @@ export const skipVerdict = (): { line: string; code: number } => ({
  */
 export const isBuilderWorktree = (root: string): boolean => /[\\/]\.claude[\\/]worktrees[\\/]/.test(`${root.replace(/[\\/]+$/, '')}/`);
 
+/** Pure: the single skip decision (builder worktree and no-laptop-gates on); the entry runs it before any cpu-slot wait. */
+export const shouldSkipBuilder = (d: { linked: boolean; root: string; noLaptopGates: () => boolean }): boolean =>
+  d.linked && isBuilderWorktree(d.root) && d.noLaptopGates();
+
+/** The skip decision against the real repo. */
+export const builderSkipNow = (): boolean =>
+  shouldSkipBuilder({
+    linked: isLinkedWorktree(repoRoot()),
+    root: repoRoot(),
+    noLaptopGates: () => noLaptopGatesOn(dirname(resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim()))),
+  });
+
 /** Set when a builder-worktree run is skipped (no-laptop-gates): no gate result is written for it. */
 let skipped = false;
 
@@ -134,7 +146,7 @@ async function main(): Promise<number> {
     return 0;
   }
   const linked = isLinkedWorktree(repoRoot());
-  if (linked && isBuilderWorktree(repoRoot()) && noLaptopGatesOn(dirname(resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim())))) {
+  if (builderSkipNow()) {
     const v = skipVerdict();
     console.log(v.line);
     skipped = true;

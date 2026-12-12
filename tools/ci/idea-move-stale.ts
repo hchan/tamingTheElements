@@ -1,14 +1,17 @@
 /**
- * `corepack pnpm exec tsx tools/ci/idea-move-stale.ts [--dry-run]`: move ideas in ideas/brainstorm whose slug appears in a
+ * `corepack pnpm exec tsx tools/ci/idea-move-stale.ts [--dry-run | --commit]`: move ideas in ideas/brainstorm whose slug appears in a
  * `Merge <slug> (` commit subject on main to ideas/done (git mv, `status: done`, links and doc citations repointed by
  * the idea-move planner). Skips files with uncommitted changes and claimed ideas (claim lock present). Idempotent: a second run finds nothing.
  * Leaves the rename staged; the caller commits it (through merge:queue).
+ * `--commit`: only in a linked worktree (refused in the main checkout, nothing changed); when something moved, commits the
+ * staged renames as `Move merged ideas to done (pool-next-auto-move-merged-ideas)` and prints the merge:queue command.
+ * Queueing stays manual.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lockDirFor } from './idea-claim';
-import { IDEA_FOLDERS, planMove, rewriteDocPaths } from './idea-move';
+import { loadIdeaFiles, planMove, rewriteDocPaths } from './idea-move';
 
 const git = (root: string, ...a: string[]): string => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', maxBuffer: 64 << 20 });
 
@@ -39,11 +42,7 @@ export function moveMergedIdeas(root: string, opts: { ref?: string; dryRun?: boo
     if (dirty.has(`ideas/brainstorm/${n}`)) { result.skippedDirty.push(slug); continue; }
     if (existsSync(join(claimDir, slug))) { result.skippedClaimed.push(slug); continue; }
     if (opts.dryRun) { result.moved.push(slug); continue; }
-    const files: Record<string, string> = {};
-    for (const d of IDEA_FOLDERS) {
-      if (!existsSync(join(ideas, d))) continue;
-      for (const f of readdirSync(join(ideas, d)).filter((x) => x.endsWith('.md'))) files[`${d}/${f}`] = readFileSync(join(ideas, d, f), 'utf8');
-    }
+    const files = loadIdeaFiles(ideas);
     const plan = planMove(files, slug, 'done');
     git(root, 'mv', join('ideas', plan.from), join('ideas', plan.to));
     for (const [k, t] of Object.entries(plan.files)) if (t !== files[k === plan.to ? plan.from : k]) writeFileSync(join(ideas, k), t);
@@ -58,8 +57,28 @@ export function moveMergedIdeas(root: string, opts: { ref?: string; dryRun?: boo
   return result;
 }
 
+export const COMMIT_SUBJECT = 'Move merged ideas to done (pool-next-auto-move-merged-ideas)';
+
+/** True when `root` is the main checkout (its git dir is the common git dir). */
+export function isMainCheckout(root: string): boolean {
+  const abs = (flag: string): string => git(root, 'rev-parse', '--path-format=absolute', flag).trim();
+  return abs('--git-dir') === abs('--git-common-dir');
+}
+
 if (process.argv[1]?.endsWith('idea-move-stale.ts')) {
   const root = git(process.cwd(), 'rev-parse', '--show-toplevel').trim();
+  const commit = process.argv.includes('--commit');
+  if (commit && process.argv.includes('--dry-run')) { console.error('idea-move-stale: --commit and --dry-run are mutually exclusive'); process.exit(2); }
+  if (commit && isMainCheckout(root)) {
+    console.error('idea-move-stale: --commit refused in the main checkout; run it in a linked worktree (git worktree add). Nothing changed.');
+    process.exit(2);
+  }
   const r = moveMergedIdeas(root, { dryRun: process.argv.includes('--dry-run') });
   console.log(`idea-move-stale: moved ${r.moved.length}${r.moved.length ? ` (${r.moved.join(', ')})` : ''}; skipped dirty ${r.skippedDirty.length}; skipped claimed ${r.skippedClaimed.length}`);
+  if (commit && r.moved.length) {
+    git(root, 'add', '-A', ...['ideas', 'docs'].filter((d) => existsSync(join(root, d))));
+    git(root, 'commit', '-q', '-m', COMMIT_SUBJECT);
+    const branch = git(root, 'rev-parse', '--abbrev-ref', 'HEAD').trim();
+    console.log(`next: corepack pnpm merge:queue ${branch}`);
+  }
 }

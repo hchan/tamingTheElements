@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
-import { assistFrameData } from './training-frame-data';
+import { assistFrameData, teamHyperFrameData } from './training-frame-data';
 import { clipRowsFor, trainingPanel } from './training-panel-view';
 
 const btn = (root: HTMLElement, id: string): HTMLButtonElement => {
@@ -156,5 +156,18 @@ describe('trainingPanel assist row', () => {
     const { p } = make();
     p.setAssistFrameData(assistFrameData('fiara'));
     expect(p.root.querySelector('[data-row=frameDataAssist]')).toBeNull();
+  });
+});
+
+describe('trainingPanel team hyper row', () => {
+  it('shows a labelled Team hyper row under the rules override', () => {
+    const { p } = make();
+    p.setTeamHyperFrameData(teamHyperFrameData({ enabled: true, windowTicks: 50 }));
+    expect(p.root.querySelector('[data-row=frameDataTeamHyper]')?.textContent).toBe('Team hyper: Startup n/a / Active 50f / Recovery 0f (total 50f)');
+  });
+  it('has no Team hyper row with the default rules (feature off)', () => {
+    const { p } = make();
+    p.setTeamHyperFrameData(teamHyperFrameData());
+    expect(p.root.querySelector('[data-row=frameDataTeamHyper]')).toBeNull();
   });
 });

@@ -9,15 +9,15 @@ const ropePt: [number, number] = [0, 0];
 /**
  * Snag (FUN-DESIGN 2.20): two rope loops round the feet of the fighter drawn in box (`cx` centre, `by` top, `w`, `h`), a dark rim
  * under the rope colour (a shape cue). Pseudo-3D (P3D-3): the far half of each loop goes to `back` (behind the body), the near
- * half to `front`. `grow` is the ropeGrow progress. Returns the rope-coloured segments drawn per half.
+ * half to `front`. `grow` is the ropeGrow progress, `pulse` the ropePulse radius scale. Returns the rope-coloured segments drawn per half.
  */
-export function drawRope(back: Phaser.GameObjects.Graphics, front: Phaser.GameObjects.Graphics, cx: number, by: number, w: number, h: number, grow: number, highContrast: boolean): number {
+export function drawRope(back: Phaser.GameObjects.Graphics, front: Phaser.GameObjects.Graphics, cx: number, by: number, w: number, h: number, grow: number, highContrast: boolean, pulse = 1): number {
   let segs = 0;
   const fy = by + h * 0.88;
   for (const [k, color, lw] of ROPE_LOOPS) {
     const n = revealSegs(grow, k);
     if (n <= 0) continue;
-    const rx = (w * (0.9 - k * 0.15)) / 2;
+    const rx = (w * (0.9 - k * 0.15) * pulse) / 2;
     const ry = (h * 0.22) / 2;
     const ey = fy - k * h * 0.12;
     const lineW = highContrast ? lw + 2 : lw;

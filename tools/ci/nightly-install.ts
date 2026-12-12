@@ -39,6 +39,9 @@ export const PRECHECK_RETRY_JOBS: readonly Job[] = [
   { label: 'dev.tte.nightly-e2e-submit-retry2', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 1, minute: 15, args: ['--tier', 'important'] },
 ];
 
+/** Retry of a failed weekly rest precheck, Sunday 11:30 (nightly-rest.ts decideRestRetry): a no-op unless this week's rest status is `not-run` with a failed precheck, so it never resubmits after a real submit. 11:30 leaves the 14:00 rest collect time to see the run. Installed by default, not in JOBS or PRECHECK_RETRY_JOBS (those pin the nightly slots and the important tier). */
+export const WEEKLY_REST_RETRY_JOB: Job = { label: 'dev.tte.nightly-e2e-weekly-rest-retry', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 11, minute: 30, weekday: 0, args: ['--tier', 'rest'] };
+
 /** Push-and-deploy slots (push-slot.ts --slot HH; owner 2026-12-11: main is pushed and Pages deployed at 23:00, 02:00 and 05:00). Only the 23:00 slot is a LaunchAgent of its own; the 02:00 and 05:00 slots ride the collect and diagnose jobs. Installed by default, not in JOBS (which pins the nightly slots). Own template, no AbandonProcessGroup. */
 export const PUSH_SLOT_JOBS: readonly Job[] = [
   { label: 'dev.tte.nightly-push-2300', script: 'tools/ci/push-slot.ts', subcommand: 'push-slot', hour: 23, minute: 0, args: ['--slot', '23'] },
@@ -114,7 +117,7 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
 
 /** Every job a plain install (plus the given opt-ins) defines. */
 export function plannedJobs(argv: readonly string[]): Job[] {
-  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, ...PUSH_SLOT_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, DETECT_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, ...PUSH_SLOT_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_RETRY_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, DETECT_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
 }
 
 /** Labels in `launchctl list` output (`PID\tStatus\tLabel`, one header row). */

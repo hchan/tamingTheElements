@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { POOL_BUFFER, POOL_DEFAULT_TARGET, POOL_HARD_MAX } from '../../tools/ci/pool-queue-depth';
 
 const doc = readFileSync('docs/OPTIMISTIC-CI.md', 'utf8');
-const sources = ['tools/ci/pool-check.ts', 'tools/ci/pool-disk.ts', 'tools/ci/pool-battery.ts'];
+const sources = ['tools/ci/pool-check.ts', 'tools/ci/pool-disk.ts', 'tools/ci/pool-battery.ts', 'tools/ci/pool-stale-base.ts'];
 
 /** Every `export const EXIT_X = <n>` in the pool-check family, parsed from source text. */
 const exits = sources.flatMap((f) =>

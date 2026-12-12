@@ -8,10 +8,9 @@ const bomb = { kind: TrapKind.fireBomb, x: 0, y: 0, own: true, armIn: 0, left: 5
 const want = (dx = 150, guard = false, traps = [] as (typeof bomb)[], hero: string = FLUTTER_OWNER) => flutterPlantWanted(hero, box(0), box(dx), guard, traps, true, true);
 
 describe('flutterPlantWanted', () => {
-  it('is dark by default', () => {
-    expect(ARCADE_AI_FLUTTER_ON).toBe(false);
-    expect(flutterPlantWanted(FLUTTER_OWNER, box(0), box(150), false, [], true)).toBe(false);
-    expect(flutterPlantWanted(FLUTTER_OWNER, box(0), box(150), false, [])).toBe(false);
+  it('is live by default', () => {
+    expect(ARCADE_AI_FLUTTER_ON).toBe(true);
+    expect(flutterPlantWanted(FLUTTER_OWNER, box(0), box(150), false, [])).toBe(true);
   });
   it('is false with either flag off', () => {
     expect(flutterPlantWanted(FLUTTER_OWNER, box(0), box(150), false, [], false, true)).toBe(false);

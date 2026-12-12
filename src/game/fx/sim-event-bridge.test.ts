@@ -71,4 +71,11 @@ describe('lessonBridge', () => {
     lessonBridge(ev(SimEventKind.cleanse, { seq: 1 }));
     expect(details).toHaveLength(2);
   });
+
+  it('bridges projectileDiverted as diverted once and skips a repeat delivery', () => {
+    const { details } = hostSpy();
+    lessonBridge(ev(SimEventKind.projectileDiverted));
+    lessonBridge(ev(SimEventKind.projectileDiverted));
+    expect(details).toEqual([{ kind: 'diverted', stage: 0 }]);
+  });
 });

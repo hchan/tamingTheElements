@@ -3,6 +3,9 @@ import {
   ABILITY_NAMES,
   ARCADE_SNAG_SLOT,
   CHARACTER_TEXT,
+  DEFAULT_SIM_FLAGS,
+  TRAP_DESCRIPTIONS,
+  TRAP_NAMES,
   FIRE_BLAST_FALLOFF,
   SNAG_DESCRIPTION,
   SNAG_NAME,
@@ -131,6 +134,25 @@ interface AbilityInfo {
   readonly description: string;
 }
 
+/** The Trap slot row of the hero panel: key 3, the element's trap (never a hero's signature trap). */
+interface TrapInfo {
+  readonly name: string;
+  readonly key: string;
+  readonly keyP2: string;
+  readonly description: string;
+}
+
+/** `TrapKind` each element plants (fire bomb 1, puddle 2, spike 3, gust 4; the moth is 5). */
+const ELEMENT_TRAP_KIND: Readonly<Record<string, number>> = { fire: 1, water: 2, earth: 3, air: 4 };
+
+/** The element's trap for the hero panel, or undefined for an element without one. Fire plants the Ember Moth when summons are on. */
+export function elementTrapInfo(element: string, summons: boolean = DEFAULT_SIM_FLAGS.withSummons): TrapInfo | undefined {
+  const base = ELEMENT_TRAP_KIND[element];
+  if (base === undefined) return undefined;
+  const kind = summons && element === 'fire' ? 5 : base;
+  return { name: TRAP_NAMES[kind] ?? '', key: '3', keyP2: 'M', description: TRAP_DESCRIPTIONS[kind] ?? '' };
+}
+
 interface HeroProfile {
   readonly id: CharacterId;
   readonly name: string;
@@ -142,6 +164,8 @@ interface HeroProfile {
   readonly sprite: string;
   readonly stats: readonly (readonly [label: string, value: string])[];
   readonly abilities: readonly AbilityInfo[];
+  /** The element's Trap (key 3); separate from `abilities` so Help and the hero lesson are unchanged. */
+  readonly trap?: TrapInfo;
 }
 
 /** The first sentence of the lore text, trimmed for the panel. */
@@ -189,6 +213,7 @@ export function heroProfile(id: CharacterId, life?: number): HeroProfile {
       description: isSnag ? SNAG_DESCRIPTION : describeAbilityLine(def),
     });
   });
+  const trap = elementTrapInfo(ch.element);
   return {
     id,
     name: CHARACTER_TEXT.get(id)?.name ?? (id),
@@ -204,5 +229,6 @@ export function heroProfile(id: CharacterId, life?: number): HeroProfile {
       ['Alignment', ch.alignment],
     ],
     abilities,
+    ...(trap ? { trap } : {}),
   };
 }

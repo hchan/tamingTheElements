@@ -5,7 +5,7 @@ added: 2026-11-29
 
 # Shrink chat-lobby.md to a blocked-by-backend stub
 
-Files: ideas/brainstorm/chat-lobby.md
+Files: ideas/done/chat-lobby.md
 Sim: no
 Size: S
 

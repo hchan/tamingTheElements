@@ -4,13 +4,13 @@
  * ahead of main, runs `pnpm merge:queue`, and on rc 4, 5, 7, 8 or 10 (rc 6 and 13 keep the row and wait; a third field `--fix` makes the row run `merge:queue --fix`) appends a resolve-and-requeue brief to ready.md.
  */
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { mqDir } from './mq-dir';
 import { join, resolve } from 'node:path';
 import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
 import { isFrozen } from './merge-queue-pure';
 import { coordDir, readCoord } from './coord-state';
-import { EXIT_STALE_BASE, RUNNER_LOG, dedupeQueue, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
+import { EXIT_STALE_BASE, RUNNER_LOG, dedupeQueue, dedupeRaw, rewriteQueue, type QueueIo, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -18,10 +18,13 @@ async function main(): Promise<void> {
   const q = process.argv[2] ?? join(mqDir(), 'mq.queue');
   if (!existsSync(q)) writeFileSync(q, '');
   const common = resolve(spawnSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).stdout.trim());
+  // Every rewrite re-reads the live file and renames a temp over it, so a plain `>>` append from mq-add.sh is never lost.
+  const tmp = `${q}.rewrite.tmp`;
+  const io: QueueIo = { read: () => readFileSync(q, 'utf8'), size: () => statSync(q).size, writeTmp: (t) => writeFileSync(tmp, t), commit: () => renameSync(tmp, q) };
   for (;;) {
     const raw = readFileSync(q, 'utf8').split('\n');
     const lines = dedupeQueue(raw);
-    if (lines.length !== raw.filter(Boolean).length) writeFileSync(q, lines.map((l) => `${l}\n`).join(''));
+    if (lines.length !== raw.filter(Boolean).length) rewriteQueue(io, dedupeRaw);
     const line = nextRow(lines, isFrozen(common));
     if (!line) {
       await sleep(15000);
@@ -31,7 +34,7 @@ async function main(): Promise<void> {
     const row = parseQueueLine(line);
     const subject = row.subject;
     // Reread at drop time: mq-add.sh may have appended rows during the merge (minutes); rewriting from the stale snapshot lost them.
-    const drop = (): void => writeFileSync(q, removeRow(readFileSync(q, 'utf8'), line));
+    const drop = (): void => void rewriteQueue(io, (cur) => removeRow(cur, line));
     const ahead = spawnSync('git', ['rev-list', '--count', `main..${branch}`], { encoding: 'utf8' });
     if (ahead.status !== 0 || ahead.stdout.trim() === '0') {
       console.log(skipLine(branch));

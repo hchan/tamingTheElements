@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHARGE_TICKS, characterId, getCharacter } from '@core/index';
 import { ARCADE_RACES } from './arcade-pick';
-import { advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, MELEE_REACH_PX, TUTORIAL_STEPS, type TutorialEvent } from './tutorial-steps';
+import { AIR_DIVERT_VIEW_ENABLED, patchAirPrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, MELEE_REACH_PX, TUTORIAL_STEPS, type TutorialEvent } from './tutorial-steps';
 
 const hit = (ability: number): TutorialEvent => ({ kind: 'hit', ability });
 const SUPER: TutorialEvent = { kind: 'super' };
@@ -56,6 +56,23 @@ describe('tutorial steps', () => {
     expect(currentStep(p)?.id).toBe('patchEarth');
     p = advance(p, { kind: 'blocked' });
     expect(isFinished(p)).toBe(true);
+  });
+
+  it('completes the air-patch lesson on a diverted shot', () => {
+    const at = { ...initialProgress(), index: TUTORIAL_STEPS.findIndex((s) => s.id === 'patchAir') };
+    expect(currentStep(advance(at, { kind: 'blocked' }))?.id).toBe('patchAir');
+    expect(currentStep(advance(at, { kind: 'diverted' }))?.id).toBe('patchEarth');
+    const water = { ...initialProgress(), index: TUTORIAL_STEPS.findIndex((s) => s.id === 'patchWater') };
+    expect(currentStep(advance(water, { kind: 'diverted' }))?.id).toBe('patchWater');
+  });
+
+  it('adds the divert sentence to the air lesson only when the view flag is on', () => {
+    expect(AIR_DIVERT_VIEW_ENABLED).toBe(false);
+    const air = TUTORIAL_STEPS.find((s) => s.id === 'patchAir');
+    expect(air?.prompt).not.toMatch(/bend/i);
+    expect(patchAirPrompt(false)).toBe(air?.prompt);
+    expect(patchAirPrompt(true)).toMatch(/shots.*bend/i);
+    expect(patchAirPrompt(true)).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 
   it('teaches the real element table, and the hero beats the foe', () => {

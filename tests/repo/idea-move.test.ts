@@ -1,5 +1,7 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { planMove, rewriteDocPaths, suggestRepoint } from '../../tools/ci/idea-move';
+import { loadIdeaFiles, planMove, rewriteDocPaths, suggestRepoint } from '../../tools/ci/idea-move';
 
 const files = {
   'brainstorm/a.md': '---\nstatus: idea\n---\nsee [b](b.md) and [self](a.md#x)\n```\n[k](a.md)\n```\n',
@@ -45,5 +47,43 @@ describe('idea:move rewriteDocPaths', () => {
     const t = 'see `ideas/brainstorm/a.md` and `ideas/brainstorm/a.md#x` but not `ideas/brainstorm/ab.md` or `ideas/done/a.md`\n';
     expect(rewriteDocPaths(t, 'brainstorm/a.md', 'done/a.md')).toBe(
       'see `ideas/done/a.md` and `ideas/done/a.md#x` but not `ideas/brainstorm/ab.md` or `ideas/done/a.md`\n');
+  });
+});
+
+describe('idea:move epics and bare path references', () => {
+  const start = {
+    'brainstorm/a.md': '---\nstatus: idea\n---\nbody\n',
+    'epics/e.md': '- [a](../brainstorm/a.md): x\n- Members: [a](../brainstorm/a.md), [b](../done/b.md)\n',
+    'done/c.md': '---\nstatus: done\nparent: ../brainstorm/a.md\n---\nRemaining: x. Parent: ../brainstorm/a.md. Not `../brainstorm/a.md` or ../brainstorm/ab.md\n',
+    'done/b.md': 'x\n',
+  };
+  const p = planMove(start, 'a', 'done');
+  it('repoints links in ideas/epics', () => {
+    expect(p.files['epics/e.md']).toBe('- [a](../done/a.md): x\n- Members: [a](../done/a.md), [b](../done/b.md)\n');
+  });
+  it('repoints front-matter and prose path references, not code or other files', () => {
+    expect(p.files['done/c.md']).toContain('parent: a.md\n');
+    expect(p.files['done/c.md']).toContain('Parent: a.md. Not `../brainstorm/a.md` or ../brainstorm/ab.md');
+  });
+  it('never treats an epic as the move source', () => {
+    expect(() => planMove({ 'epics/z.md': 'x\n' }, 'z', 'done')).toThrow(/not found/);
+  });
+});
+
+describe('idea:move loadIdeaFiles', () => {
+  it('loads ideas/epics scan-only: epic links are repointed and the epic is never a move source', () => {
+    const tmp = join(process.cwd(), '.scratch', 'idea-move-loader-test');
+    rmSync(tmp, { recursive: true, force: true });
+    for (const d of ['brainstorm', 'done', 'epics']) mkdirSync(join(tmp, d), { recursive: true });
+    writeFileSync(join(tmp, 'brainstorm', 'x.md'), '# X\n');
+    writeFileSync(join(tmp, 'epics', 'e.md'), '# E\n[x](../brainstorm/x.md)\n');
+    try {
+      const loaded = loadIdeaFiles(tmp);
+      expect(Object.keys(loaded).sort()).toEqual(['brainstorm/x.md', 'epics/e.md']);
+      const p = planMove(loaded, 'x', 'done');
+      expect(p.files['epics/e.md']).toBe('# E\n[x](../done/x.md)\n');
+      expect(p.from).toBe('brainstorm/x.md');
+      expect(() => planMove(loaded, 'e', 'done')).toThrow(/not found/);
+    } finally { rmSync(tmp, { recursive: true, force: true }); }
   });
 });

@@ -5,7 +5,7 @@ added: 2026-12-10
 ---
 # Bench heal AI (ARCADE_AI_BENCH_HEAL_ON) 2v2 at 64 seeds
 
-Measurement only: no committed change to `src/` or `tools/`, no SIM_VERSION bump, no baseline re-record. Goal: GO or NO-GO for `ARCADE_AI_BENCH_HEAL_ON` (src/core/agents/scripted-ai/arcade-ai.ts), which the parent ([support-bench-heal](../brainstorm/support-bench-heal.md) / [backline-support-abilities](backline-support-abilities.md)) said needs 64+ seeds to separate signal from noise.
+Measurement only: no committed change to `src/` or `tools/`, no SIM_VERSION bump, no baseline re-record. Goal: GO or NO-GO for `ARCADE_AI_BENCH_HEAL_ON` (src/core/agents/scripted-ai/arcade-ai.ts), which the parent ([support-bench-heal](../done/support-bench-heal.md) / [backline-support-abilities](backline-support-abilities.md)) said needs 64+ seeds to separate signal from noise.
 
 Method (2026-12-10): two scratch copies of the tree (`src`, `tools`, `tests/fixtures`, after fast-forward to main), `.scratch/on` and `.scratch/off`; only `ARCADE_AI_BENCH_HEAL_ON` differs (`Boolean(1)` vs `Boolean(0)`). The worktree `src` and `tools` were not edited. Both runs detached in their own session, under cpu-slot:
 `TTE_CPU_LOAD_WAIT=1 TTE_CPU_SLOT_NO_CANCEL=1 TTE_CPU_SLOT_TIMEOUT_MS=14400000 tsx tools/ci/cpu-slot.ts -- tsx tools/sim/balance.ts --ruleset arcade --team-size 2 --seeds-2v2 64 --out ../<on|off>.json`

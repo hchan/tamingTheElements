@@ -12,6 +12,8 @@ import { tester } from '../platform/tester/session';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { arcadeLaunch as ArcadeLaunchFn } from './arcade-setup';
 import { destroyGame, type GameHandle } from './game-handle';
+import { routeForStart } from './board-route';
+import { launchBoard } from './board-open';
 import { markFirstRunSeen } from './first-run-hint';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
 import { getPrefs } from '../platform/a11y/prefs';
@@ -162,7 +164,8 @@ class TourController {
     this.show(
       pickCard((v) => {
         const team = parseCompleteTeam(v);
-        if (team) this.set(startRun(team, this.deps.flags.seed ?? this.deps.randomSeed()));
+        if (team && routeForStart(v, this.deps.flags) === 'board') this.startBoard();
+        else if (team) this.set(startRun(team, this.deps.flags.seed ?? this.deps.randomSeed()));
       }),
     );
   }
@@ -245,6 +248,15 @@ class TourController {
     document.addEventListener('keydown', onKey);
     view2.addEventListener('click', go);
     this.offSplash = cleanup;
+  }
+
+  /** Board toggle on: the Board scene replaces the Tour run (own save key; the Tour run is untouched). */
+  private startBoard(): void {
+    const battle = el('div');
+    battle.id = 'battle';
+    this.show(battle);
+    const mine = this.epoch;
+    launchBoard(battle, this.deps.flags.seed ?? this.deps.randomSeed(), { forceNoWebgl: this.deps.flags.forceNoWebgl, current: () => this.epoch === mine, onGame: (g) => { this.game = g; } });
   }
 
   private startBattle(): void {

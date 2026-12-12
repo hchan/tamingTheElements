@@ -28,6 +28,13 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 
 - OPEN slice: the live run against the backend (blocked-by backend-session); only the offline part is done.
 
+- OPEN slice: guest-HUD live check (from online-p2-live-verify): two headless clients on one match; on the guest (side 1) Tag during bench cooldown, refused Swap, empty-meter Super, stunned Charge and Run on cooldown must show the guest's own hero, meter and clock; repeat on the host (side 0 unchanged); screenshot both HUDs.
+- OPEN slice: lobby screenshot and Join accept (from lobby-10b): real-game screenshot of the Online open-games list once the relay lobby flag is on, plus `--lobby` and `--lobby-join` confirming MATCH_START on the list socket and the pick screen following (offline spec and screenshots already done).
+- OPEN slice: backend ask, pre-match chat channel (from chat-lobby): CHAT 0x70 is match-scoped, so lobby chat needs a relay matchId or channel id for room chat.
+- OPEN slice: backend ask, per-player mute token (from chat-lobby): needs a stable relay peer token in ROOM_PEER or MATCH_START.
+
+Merged from (2026-12-12): chat-lobby, online-p2-live-verify, lobby-10b-live-screenshot-and-join-accept
+
 ## Run steps
 
 Merged 2026-12-10: lobby-live-match-join-flag-owner-run

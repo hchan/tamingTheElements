@@ -6,6 +6,7 @@ import { el, jumpToFightChip, markMoreBelow } from '../dom';
 import { leadBackdrop } from './select-backdrop';
 import { fightHintText, stageHintText } from './arcade-versus-hints';
 import { heroLife, raceLabel, rosterView } from './roster-view';
+import { boardToggleRow, isBoardOn, type BoardToggleSpec } from './board-toggle';
 import '../styles/picker-compact.css';
 import '../styles/picker-min-text.css';
 
@@ -49,6 +50,8 @@ export interface PickValues {
   readonly stage?: string;
   /** 'even' (default), 'player-up' (You up) or 'enemy-up' (Foe up): a Versus handicap against the computer. */
   readonly handicap?: string;
+  /** The Board toggle (`boardMenu` flag on only): true plays the match as turns on a board. Absent while the flag is off. */
+  readonly board?: boolean;
 }
 
 export interface PickViewOptions {
@@ -56,6 +59,8 @@ export interface PickViewOptions {
   readonly levels: readonly { readonly value: string; readonly label: string }[];
   readonly current: PickValues;
   readonly onStart: (v: PickValues) => void;
+  /** The Board toggle to show (null or absent: none; the caller passes it only while the `boardMenu` flag is on). */
+  readonly boardOption?: BoardToggleSpec | null;
 }
 
 /** A labelled select with id `arcade<Name>`; `name` is the `PickValues` key it fills. */
@@ -320,7 +325,8 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   });
   const { hints, stageHint, teamHint } = pickHints();
   const legend = el('legend', 'srOnly', 'Fighters');
-  set.append(legend, ...optionsStrip(o, refreshers), ...heroSelects(o), roster.node, hints);
+  const toggle = o.boardOption ? boardToggleRow(o.boardOption, o.current.board === true) : null;
+  set.append(legend, ...optionsStrip(o, refreshers), ...(toggle ? [toggle] : []), ...heroSelects(o), roster.node, hints);
   const { actions, random, fightHint } = pickActions(start, () => {
     roster.randomAimed();
   });
@@ -357,7 +363,9 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (roster.empties() > 0) return;
-    o.onStart(Object.fromEntries(new FormData(form)) as unknown as PickValues);
+    const values = Object.fromEntries(new FormData(form)) as unknown as PickValues;
+    const board = isBoardOn(form, o.boardOption);
+    o.onStart(board === undefined ? values : { ...values, board });
   });
   page.append(form);
   return page;

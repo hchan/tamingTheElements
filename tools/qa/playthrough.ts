@@ -12,6 +12,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, type Page } from '@playwright/test';
 import { e2ePort } from '../ci/e2e-port';
+import { roundsWon, shotPath, superScript, swingScript, tagSwapError, type Size } from './playthrough-pure';
 
 const SUPER = 1 << 13;
 const PRIMARY = 16; // Cmd.primary
@@ -21,7 +22,6 @@ const SIZES = [{ width: 1280, height: 720 }]; // desktop only (owner dropped pho
 const OUT = resolve(process.cwd(), '.scratch/qa');
 const ARENA_READY = `window.__TTE__ && window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena && window.__TTE__.arena.viewsReady()`;
 
-type Size = { width: number; height: number };
 const frames = (p: Page): Promise<unknown> => p.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const step = (p: Page, n: number): Promise<unknown> => p.evaluate(`window.__TTE__.arena.step(${String(n)})`);
 const chars = (p: Page, team: number): Promise<{ id: number }[]> =>
@@ -55,7 +55,7 @@ async function superOn(page: Page, ko: boolean, ticks: number): Promise<void> {
   const [me] = await chars(page, 0);
   const [foe] = await chars(page, 1);
   if (!me || !foe) throw new Error('both fighters must be in the arena');
-  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(me.id)}, 300, 360, 0); a.place(${String(foe.id)}, 900, 360, 4); a.setMeter(0, 1000); ${ko ? `a.setHp(${String(foe.id)}, 1);` : ''} a.step(1, [${String(SUPER)}, 0]); a.step(${String(ticks)}); })()`);
+  await page.evaluate(superScript(me.id, foe.id, ko, SUPER, ticks));
 }
 
 /** Forces super KOs (retrying, as a super pressed in recovery is ignored) until the player has `wins` round wins or the results are up. */
@@ -64,7 +64,7 @@ async function winRound(page: Page, wins: number): Promise<void> {
     await superOn(page, true, 90 + KO_TO_ROUND_END);
     if (await page.locator('#arcadeResults').isVisible()) return;
     const r = await page.evaluate<{ won: number[] } | undefined>(`window.__TTE__.arena.rounds()`);
-    if ((r?.won[0] ?? 0) >= wins) return;
+    if (roundsWon(r, wins)) return;
     await step(page, 60);
   }
   throw new Error(`round ${String(wins)} not won`);
@@ -73,7 +73,7 @@ async function winRound(page: Page, wins: number): Promise<void> {
 async function run(page: Page, base: string): Promise<string[]> {
   const shots: string[] = [];
   const shot = async (name: string, size: Size): Promise<void> => {
-    const path = `${OUT}/${name}-${String(size.width)}x${String(size.height)}.png`;
+    const path = shotPath(OUT, name, size);
     await page.screenshot({ path });
     shots.push(path);
   };
@@ -98,14 +98,15 @@ async function run(page: Page, base: string): Promise<string[]> {
     await page.keyboard.up('Digit3');
     await frames(page);
     const tag = await page.evaluate<{ call: string } | undefined>(`window.__TTE__.arena.tag()`);
-    if (tag?.call !== 'TAG!') throw new Error(`tag swap not reached at ${String(size.width)}x${String(size.height)}: ${JSON.stringify(tag)}`);
+    const tagErr = tagSwapError(tag, size);
+    if (tagErr) throw new Error(tagErr);
     await shot('tag-swap', size);
     // 3) The Tag slot after a melee swing: the hero is frozen in cast recovery, and the slot must stay enabled (no STUN word).
     await openFight(page, size, base, 2, 'curomo');
     const [mine] = await chars(page, 0);
     const [foe] = await chars(page, 1);
     if (!mine || !foe) throw new Error('both fighters must be in the arena');
-    await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(mine.id)}, 300, 360, 0); a.place(${String(foe.id)}, 900, 360, 4); a.step(1, [${String(PRIMARY)}, 0]); a.step(1); })()`);
+    await page.evaluate(swingScript(mine.id, foe.id, PRIMARY));
     await frames(page);
     await shot('tag-slot-recovery', size);
   }

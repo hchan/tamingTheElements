@@ -23,7 +23,7 @@ const oracleAvailable = (): boolean => existsSync(resolve(oracleDir, 'war/WEB-IN
 // stretch 10x or more past the old 60 s, then fail although they pass alone. The timeout only guards against hangs, so it is
 // generous; it asserts nothing. hookTimeout (vitest default 10 s) gets the same value: beforeEach hooks that build real git
 // repos (nightly-fix-land and nightly-push real-git, pc-snapshot) take well under 1 s alone but hit 10 s under load. (Wall-clock assertions in tests/repo/sim-perf.test.ts are separate and use medians/minimums.)
-const TEST_TIMEOUT_MS = 240_000;
+export const TEST_TIMEOUT_MS = 240_000;
 
 // Default worker cap (always-5 S1): many agents share one Mac, so vitest gets 4 workers unless VITEST_MAX_WORKERS says otherwise.
 const DEFAULT_MAX_WORKERS = 4;

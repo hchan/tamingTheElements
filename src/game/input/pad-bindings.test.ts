@@ -28,8 +28,8 @@ describe('pad Run (gamepad-run idea)', () => {
     const held = { axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 16 })) };
     expect(commandFromPad(held, true, ARCADE_PAD) & Cmd.run).toBe(Cmd.run);
     expect(commandFromPad(held, true, DEFAULT_PAD) & Cmd.run).toBe(0);
-    const o = padBind({}, 'run', 17).overrides;
-    expect(padButtonsFor(o, true)[17]).toBe(Cmd.run);
+    const o = padBind({}, 'run', 18).overrides;
+    expect(padButtonsFor(o, true)[18]).toBe(Cmd.run);
     expect(padButtonsFor(o, true)[16]).toBeUndefined();
   });
 });
@@ -57,6 +57,19 @@ describe('pad rows', () => {
     expect(padButtonLabel(Number.NaN)).toBe('Button ?');
     expect(padButtonLabel(-1)).toBe('Button ?');
     expect(padButtonLabel(1.5)).toBe('Button ?');
+  });
+});
+
+describe('pad Bench Heal row', () => {
+  it('sits on button 17, sends Element + Down in the partner game only, and is rebindable', () => {
+    expect(padButtonsFor({}, true)[17]).toBe(Cmd.elemental | Cmd.down);
+    expect(padButtonsFor({}, false)[17]).toBeUndefined();
+    expect(PAD_ROWS.find((r) => r.id === 'benchHeal')?.label).toBe('Bench Heal');
+    const o = padBind({}, 'benchHeal', 20).overrides;
+    expect(padButtonsFor(o, true)[20]).toBe(Cmd.elemental | Cmd.down);
+    expect(padButtonsFor(o, true)[17]).toBeUndefined();
+    expect(parsePadOverrides({ benchHeal: 20 })).toEqual({ benchHeal: 20 });
+    expect(parsePadOverrides({ benchHeal: 16 })).toEqual({});
   });
 });
 

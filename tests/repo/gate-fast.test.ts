@@ -20,7 +20,7 @@ describe('gate-fast skip is never green', () => {
     expect(isBuilderWorktree('/r/tamingTheElements')).toBe(false);
     expect(isBuilderWorktree('/r/claudetmp/wt-collect')).toBe(false);
     const src = readFileSync('tools/ci/gate-fast.ts', 'utf8');
-    expect(src).toMatch(/linked && isBuilderWorktree\(repoRoot\(\)\) && noLaptopGatesOn\(/);
+    expect(src).toMatch(/d\.linked && isBuilderWorktree\(d\.root\) && d\.noLaptopGates\(\)/);
   });
 });
 
@@ -79,6 +79,6 @@ describe('gate-fast worker cap and cpu slot', () => {
   });
   it('runs the gate:fast script under the cpu slot', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
-    expect(pkg.scripts['gate:fast']).toBe('tsx tools/ci/cpu-slot.ts -- tsx tools/ci/gate-fast.ts');
+    expect(pkg.scripts['gate:fast']).toBe('tsx tools/ci/gate-fast-entry.ts');
   });
 });

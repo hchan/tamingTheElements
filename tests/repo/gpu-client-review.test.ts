@@ -111,5 +111,5 @@ describe('unknown state', () => {
     const logs = a.lines().filter((l) => l.includes(' log '));
     expect(logs.length).toBe(3);
     expect(logs.every((l) => l.includes('--offset 0'))).toBe(true);
-  }, 10_000);
+  });
 });

@@ -12,9 +12,31 @@ const walkMd = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkMd(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []));
 
 export const IDEA_FOLDERS = ['brainstorm', 'in-progress', 'done'] as const;
+/** Folders whose files get their links repointed (epics link to ideas but are never move targets). */
+export const IDEA_SCAN_FOLDERS = [...IDEA_FOLDERS, 'epics'] as const;
 const STATUS: Record<string, string> = { brainstorm: 'idea', 'in-progress': 'in-progress', done: 'done' };
 
 export interface MovePlan { from: string; to: string; files: Record<string, string> }
+
+/** Read every ideas md (scan folders) keyed `folder/name.md`. */
+export function loadIdeaFiles(ideas: string): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const d of IDEA_SCAN_FOLDERS) {
+    if (!existsSync(join(ideas, d))) continue;
+    for (const n of readdirSync(join(ideas, d)).filter((x) => x.endsWith('.md'))) files[`${d}/${n}`] = readFileSync(join(ideas, d, n), 'utf8');
+  }
+  return files;
+}
+
+/** Repoint bare `./x.md` / `../dir/x.md` path references (front matter `parent:`, "Parent: ../x.md" prose) that are not inside a markdown link. */
+function rewriteBare(seg: string, oldPath: string, newPath: string, moved: (p: string) => string | null): string {
+  return seg.replace(/(?<![\w/.(\]-])(\.\.?\/[A-Za-z0-9._/-]*?\.md)(?![A-Za-z0-9_-])/g, (all, path: string) => {
+    const target = moved(posix.normalize(posix.join(posix.dirname(oldPath), path)));
+    if (target === null || posix.normalize(posix.join(posix.dirname(newPath), path)) === target) return all;
+    const rel = posix.relative(posix.dirname(newPath), target);
+    return path.startsWith('./') && !rel.startsWith('.') ? `./${rel}` : rel;
+  });
+}
 
 /** Rewrite relative links of one file (outside code fences and inline code). `moved` maps an old target path to its new path, or null. */
 function rewriteLinks(text: string, oldPath: string, newPath: string, moved: (p: string) => string | null): string {
@@ -22,7 +44,7 @@ function rewriteLinks(text: string, oldPath: string, newPath: string, moved: (p:
   return text.split('\n').map((line) => {
     if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return line; }
     if (fenced) return line;
-    return line.split(/(`[^`]*`)/).map((seg, i) => i % 2 === 1 ? seg : seg.replace(
+    return line.split(/(`[^`]*`)/).map((seg, i) => i % 2 === 1 ? seg : rewriteBare(seg.replace(
       /\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/g,
       (all, href: string, title: string) => {
         if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#') || href.startsWith('/')) return all;
@@ -36,7 +58,7 @@ function rewriteLinks(text: string, oldPath: string, newPath: string, moved: (p:
         if (posix.normalize(posix.join(posix.dirname(newPath), path)) === target) return all;
         const rel = posix.relative(posix.dirname(newPath), target);
         return `](${rel}${m?.[2] ?? ''}${title})`;
-      })).join('');
+      }), oldPath, newPath, moved)).join('');
   }).join('\n');
 }
 
@@ -53,7 +75,7 @@ export function withStatus(text: string, status: string, today = localDate()): s
 /** Pure plan: `files` is every ideas md keyed `folder/name.md`. Returns the new file map (moved file under its new key). */
 export function planMove(files: Record<string, string>, slug: string, folder: string): MovePlan {
   if (!(IDEA_FOLDERS as readonly string[]).includes(folder)) throw new Error(`bad folder: ${folder}`);
-  const from = Object.keys(files).find((k) => k.endsWith(`/${slug}.md`));
+  const from = Object.keys(files).find((k) => k.endsWith(`/${slug}.md`) && !k.startsWith('epics/'));
   if (!from) throw new Error(`${slug}: not found in ideas/`);
   const to = `${folder}/${slug}.md`;
   if (from === to) return { from, to, files: { ...files } };
@@ -87,11 +109,7 @@ if (process.argv[1]?.endsWith('idea-move.ts')) {
   if (!slug || !folder) { console.error('usage: pnpm idea:move <slug> <folder>'); process.exit(2); }
   const git = (...a: string[]): string => execFileSync('git', a, { encoding: 'utf8' }).trim();
   const ideas = join(git('rev-parse', '--show-toplevel'), 'ideas');
-  const files: Record<string, string> = {};
-  for (const d of IDEA_FOLDERS) {
-    if (!existsSync(join(ideas, d))) continue;
-    for (const n of readdirSync(join(ideas, d)).filter((x) => x.endsWith('.md'))) files[`${d}/${n}`] = readFileSync(join(ideas, d, n), 'utf8');
-  }
+  const files = loadIdeaFiles(ideas);
   try {
     const plan = planMove(files, slug, folder);
     if (plan.from !== plan.to) git('mv', join(ideas, plan.from), join(ideas, plan.to));
