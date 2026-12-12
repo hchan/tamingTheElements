@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as barrel from '../../tools/ci/pool-check-next';
-import { UNTESTED_CAP, readTsTree, untestedLines, untestedModules, untestedToolFiles } from '../../tools/ci/pool-untested';
+import { UNTESTED_CAP, readTsTree, untestedLines, untestedModules, untestedSkipSlugs, untestedToolFiles } from '../../tools/ci/pool-untested';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -55,5 +55,30 @@ describe('pool-untested (split from pool-check-next)', () => {
     writeFileSync(join(top, 'src', 'node_modules', 'b.ts'), 'x');
     writeFileSync(join(top, 'src', '.hidden', 'c.ts'), 'x');
     expect([...readTsTree(top).keys()]).toEqual(['src/a.ts']);
+  });
+
+  const longBody = `export const x = 1;\n${'// pad\n'.repeat(45)}`;
+  it('untestedToolFiles skips a tool whose sibling -summarize module a test imports (tour-opening-damage)', () => {
+    const files = new Map([
+      ['tools/sim/tour-opening-damage.ts', longBody],
+      ['tools/sim/tour-opening-damage-summarize.ts', longBody],
+      ['tools/sim/other-gap.ts', longBody],
+      ['tests/repo/tour-opening-damage.test.ts', "import { s } from '../../tools/sim/tour-opening-damage-summarize';"],
+    ]);
+    expect(untestedToolFiles(files)).toEqual(['tools/sim/other-gap.ts']);
+  });
+
+  it('untestedModules skips slugs with a done or brainstorm idea or a live claim', () => {
+    const files = new Map([['tools/sim/tour-opening-damage.ts', longBody], ['tools/qa/playthrough.ts', longBody]]);
+    expect(untestedModules(files)).toHaveLength(2);
+    expect(untestedModules(files, new Set(['untested-tour-opening-damage']))).toEqual(['tools/qa/playthrough.ts']);
+    const top = mkdtempSync(join(process.cwd(), '.scratch', 'untested-'));
+    dirs.push(top);
+    mkdirSync(join(top, 'ideas/done'), { recursive: true });
+    mkdirSync(join(top, 'ideas/brainstorm'), { recursive: true });
+    writeFileSync(join(top, 'ideas/done/untested-tour-opening-damage.md'), '---\nstatus: done\n---\n');
+    writeFileSync(join(top, 'ideas/brainstorm/untested-playthrough.md'), '---\nstatus: idea\n---\n');
+    expect([...untestedSkipSlugs(top, ['untested-claimed', 'other'])].sort())
+      .toEqual(['untested-claimed', 'untested-playthrough', 'untested-tour-opening-damage']);
   });
 });

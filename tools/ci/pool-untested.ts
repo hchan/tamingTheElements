@@ -23,7 +23,7 @@ function resolveImport(from: string, spec: string, files: ReadonlySet<string>): 
  * Pure: modules under UNTESTED_DIRS that no test imports, directly or through a test-kit/helper file (helpers are followed
  * transitively; ordinary modules reached stop the walk). `files` maps repo-relative .ts path -> source text.
  */
-export function untestedModules(files: ReadonlyMap<string, string>): string[] {
+export function untestedModules(files: ReadonlyMap<string, string>, skipSlugs: ReadonlySet<string> = new Set()): string[] {
   const known = new Set(files.keys());
   const tested = new Set<string>();
   const seen = new Set<string>();
@@ -63,8 +63,10 @@ export function untestedModules(files: ReadonlyMap<string, string>): string[] {
   };
   const loose = [...known].filter((p) => UNTESTED_DIRS.some((d) => p.startsWith(`${d}/`))
     && !isTestFile(p) && !isHelperFile(p) && !p.endsWith('.d.ts') && !p.endsWith('/index.ts') && !covered(p));
-  return [...new Set([...loose, ...untestedToolFiles(files)])].sort();
+  return [...new Set([...loose, ...untestedToolFiles(files)])].filter((p) => !skipSlugs.has(`untested-${toolBase(p)}`)).sort();
 }
+
+const toolBase = (p: string): string => (p.split('/').pop() as string).replace(/\.ts$/, '');
 
 /** Thin CLI wrappers below this many lines are not suggested. */
 export const TOOL_MIN_LINES = 40;
@@ -81,8 +83,21 @@ export function untestedToolFiles(files: ReadonlyMap<string, string>): string[] 
   return [...files].filter(([p, src]) => {
     const m = /^tools\/([^/]+)\/([^/]+)\.ts$/.exec(p);
     if (!m || isTestFile(p) || p.endsWith('.d.ts') || toolExcluded(p)) return false;
-    return src.split('\n').length >= TOOL_MIN_LINES && !imported.has(`${m[1] as string}/${m[2] as string}`);
+    const own = `${m[1] as string}/${m[2] as string}`;
+    // A test importing a sibling `<name>-pure` / `<name>-summarize` module covers the tool too.
+    return src.split('\n').length >= TOOL_MIN_LINES && !imported.has(own) && ![...imported].some((i) => i.startsWith(`${own}-`));
   }).map(([p]) => p).sort();
+}
+
+/** Slugs that already own an `untested-<name>` idea (ideas/done, ideas/brainstorm) or a live claim; their modules are not suggested again. */
+export function untestedSkipSlugs(top: string, claimSlugs: Iterable<string> = []): Set<string> {
+  const out = new Set<string>();
+  for (const d of ['ideas/done', 'ideas/brainstorm']) {
+    if (!existsSync(join(top, d))) continue;
+    for (const f of readdirSync(join(top, d))) if (f.startsWith('untested-') && f.endsWith('.md')) out.add(f.slice(0, -3));
+  }
+  for (const s of claimSlugs) if (s.startsWith('untested-')) out.add(s);
+  return out;
 }
 
 /** Reads every .ts under src, tests and tools (skips node_modules and dot dirs). */
