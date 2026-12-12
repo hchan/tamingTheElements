@@ -15,6 +15,7 @@ import { TAU } from './tau';
 import type { TrapPhase } from './trap-fx';
 import { MOTH_RIM_COLOR, paintMothWing } from './moth-wing';
 import { trapContrast } from './trap-contrast';
+import { STONE_HUSK_VIEW_ENABLED, GNARLROOT_VIEW_ENABLED, HUSK_OWNER, GNARL_VIEW_OWNER } from '../platform/signature-view-flags';
 
 /**
  * Per-kind trap painters (view only). Every trap is a flat ground decal in the floor's perspective (an ellipse, 0.6 tall): a dark
@@ -246,15 +247,8 @@ function paintEmberMoth(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPh
 
 export type TrapPainter = (under: Gfx, glow: Gfx, cx: number, cy: number, phase: TrapPhase, alpha: number, base: number) => void;
 
-/**
- * View-side flags for painters whose sim constants (STONE_SHELL_ENABLED / SHELL_OWNER, GNARLROOT_ENABLED / GNARL_OWNER in
- * src/core/data/arcade-traps.ts) are not exported from `@core/index` yet. Off, so nothing changes; once core exports them, key on those.
- */
-export const STONE_HUSK_VIEW_ENABLED = false;
-export const GNARLROOT_VIEW_ENABLED = false;
-const HUSK_OWNER = 'rokcore';
-const GNARL_VIEW_OWNER = 'treenoc';
-export { HUSK_OWNER, GNARL_VIEW_OWNER };
+// View-side signature flags live in platform/signature-view-flags (one constant per hero); re-exported for existing importers.
+export { STONE_HUSK_VIEW_ENABLED, GNARLROOT_VIEW_ENABLED, HUSK_OWNER, GNARL_VIEW_OWNER };
 
 /** Painter per `TrapKind` (index 0 unused). */
 export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust, paintEmberMoth];
