@@ -332,6 +332,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     const battle = el('div');
     battle.id = 'battle';
     show(battle);
+    listenEscape(); // show() dropped the picker's keys; Escape on the Board returns to the menu
     const mine = epoch;
     launchBoard(battle, deps.flags.seed ?? deps.now() >>> 0, { forceNoWebgl: deps.flags.forceNoWebgl, current: () => epoch === mine, onGame: (g) => { game = g; } });
   }
