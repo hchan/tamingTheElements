@@ -23,3 +23,5 @@ Fixed offenders: `move-wings-knees` (samples the drawn pose through the `sheets(
 ## Status
 
 done
+
+Note (2026-12-12): allowlist entries for ghost-bar-shot, turn-flip-shots and wall-tuck-shots dropped; all three pass the scan.
