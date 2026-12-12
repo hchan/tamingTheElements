@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 priority: medium
 ---
@@ -19,3 +19,5 @@ Known gap: touch-controls still hardcodes team 0 (phone work is dropped).
 
 ## Progress (guest side feeds)
 - 2026-12-10: `feedCleanse` and `pollLowHealth` now follow the local side (guest hears its own low-health warning, its own tag-in clears the swap notice); see ideas/done/online-guest-side-feeds.md. Live two-client check still open.
+
+Done 2026-12-12: merged into lobby-09-live-smoke (the remaining items are live-relay or backend only).

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 priority: medium
 ---
@@ -29,3 +29,5 @@ Status stays `idea`, blocked-by: backend. Acceptance on reply: the 12-run live p
 ## Remaining (swept 2026-12-08)
 
 Client side is complete on main (see above). Left, both blocked on the backend (relay) reply: (1) a pre-match chat channel, (2) a stable relay peer token for per-player mute. Then the 12-run live pass (lobby-09).
+
+Done 2026-12-12: merged into lobby-09-live-smoke (the remaining items are live-relay or backend only).
