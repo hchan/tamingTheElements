@@ -53,7 +53,7 @@ vi.mock('./flow', () => ({
     }
   },
 }));
-vi.mock('@core/lazy-index', () => ({}));
+vi.mock('@core/lazy-index', async (importOriginal) => await importOriginal<typeof import('@core/lazy-index')>());
 vi.mock('./arcade-versus', () => m.arcade);
 vi.mock('./online-quick', () => m.online);
 vi.mock('./tour', () => m.tour);
