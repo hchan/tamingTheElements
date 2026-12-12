@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ARENA_NOTES, ARENA_PATCHES } from '../../src/ui/screens/help-guide';
+import { ARENA_AIR_DIVERT, ARENA_NOTES, ARENA_PATCHES } from '../../src/ui/screens/help-guide';
 
 // Help copy duplicates the floor-patch and badge words (the ui layer cannot import game/fx); this pins them to the real ones.
 // The source is read as text: importing terrain-fx would drag DOM types into the node-only test project.
@@ -22,5 +22,13 @@ describe('Help "Reading the arena" words', () => {
     for (const w of patch) expect(patches).toContain(w);
     const notes = ARENA_NOTES.join(' | ');
     for (const w of buff) expect(notes).toContain(w);
+  });
+
+  it('tells players about the air divert, in plain words', () => {
+    expect(ARENA_NOTES).toContain(ARENA_AIR_DIVERT);
+    expect(ARENA_AIR_DIVERT).toMatch(/air stage/);
+    expect(ARENA_AIR_DIVERT).toMatch(/not air/);
+    expect(ARENA_AIR_DIVERT).toMatch(/bend downward/);
+    expect(ARENA_AIR_DIVERT).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 });
