@@ -176,4 +176,15 @@ describe('Trap card signature rows', () => {
     expect(v.some((x) => x.heroId === 'cyclonius' && x.name === 'Dust Devil')).toBe(true);
     expect(trapOf({ ...off, devil: false } as typeof off)?.variants).toEqual(trapVariants());
   });
+
+  it('chime on gives echo, ahead of devil and flutter', () => {
+    expect(enabledSignatureHeroes({ ...off, chime: true })).toEqual(['echo']);
+    expect(enabledSignatureHeroes({ ...off, chime: true, devil: true, flutter: true })).toEqual(['echo', 'cyclonius', 'fiara']);
+  });
+
+  it('chime on adds a Resonance Chime Trap-card variant; chime off leaves the four element traps', () => {
+    const v = trapOf({ ...off, chime: true } as typeof off)?.variants ?? [];
+    expect(v.some((x) => x.heroId === 'echo' && x.name === 'Resonance Chime')).toBe(true);
+    expect(trapOf({ ...off, chime: false } as typeof off)?.variants).toEqual(trapVariants());
+  });
 });

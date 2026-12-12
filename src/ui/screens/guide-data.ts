@@ -3,6 +3,7 @@ import {
   BEATS,
   BLOAT_SLIME_ENABLED,
   BRINE_LEECH_ENABLED,
+  CHIME_OWNER,
   DEVIL_OWNER,
   DUST_DEVIL_ENABLED,
   EMBER_FLUTTER_ENABLED,
@@ -13,6 +14,7 @@ import {
   LEECH_OWNER,
   MAW_OWNER,
   METER_BAR,
+  RESONANCE_CHIME_ENABLED,
   RIME_URCHIN_ENABLED,
   SLIME_OWNER,
   TUSK_OWNER,
@@ -119,10 +121,10 @@ export interface SignatureTrapVariant {
 }
 
 /** Which signature-trap flags are on (same shape as the HUD's flag object; src/ui may not import the HUD kit names). */
-export interface SignatureFlags { readonly tusks: boolean; readonly leech: boolean; readonly maw: boolean; readonly lava: boolean; readonly slime: boolean; readonly urchin: boolean; readonly devil?: boolean; readonly flutter?: boolean }
-const REAL: SignatureFlags = { tusks: GRAVE_TUSKS_ENABLED, leech: BRINE_LEECH_ENABLED, maw: ASH_MAW_ENABLED, lava: LAVA_CRACK_ENABLED, slime: BLOAT_SLIME_ENABLED, urchin: RIME_URCHIN_ENABLED, devil: DUST_DEVIL_ENABLED, flutter: EMBER_FLUTTER_ENABLED };
+export interface SignatureFlags { readonly tusks: boolean; readonly leech: boolean; readonly maw: boolean; readonly lava: boolean; readonly slime: boolean; readonly urchin: boolean; readonly chime?: boolean; readonly devil?: boolean; readonly flutter?: boolean }
+const REAL: SignatureFlags = { tusks: GRAVE_TUSKS_ENABLED, leech: BRINE_LEECH_ENABLED, maw: ASH_MAW_ENABLED, lava: LAVA_CRACK_ENABLED, slime: BLOAT_SLIME_ENABLED, urchin: RIME_URCHIN_ENABLED, chime: RESONANCE_CHIME_ENABLED, devil: DUST_DEVIL_ENABLED, flutter: EMBER_FLUTTER_ENABLED };
 
-/** Owner hero ids whose signature-trap flag is on. Chime, shell and gnarl have no exported flags, so they are left out. */
+/** Owner hero ids whose signature-trap flag is on. Shell and gnarl have no exported flags, so they are left out. */
 export function enabledSignatureHeroes(flags: SignatureFlags = REAL): readonly string[] {
   const out: string[] = [];
   if (flags.tusks) out.push(TUSK_OWNER);
@@ -131,6 +133,7 @@ export function enabledSignatureHeroes(flags: SignatureFlags = REAL): readonly s
   if (flags.lava) out.push(LAVA_OWNER);
   if (flags.slime) out.push(SLIME_OWNER);
   if (flags.urchin) out.push(URCHIN_OWNER);
+  if (flags.chime === true) out.push(CHIME_OWNER);
   if (flags.devil === true) out.push(DEVIL_OWNER);
   if (flags.flutter === true) out.push(FLUTTER_OWNER);
   return out;
