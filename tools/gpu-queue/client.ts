@@ -20,7 +20,13 @@ export const ID_RE = /^[A-Za-z0-9_-]{1,48}$/;
 
 export type Env = Record<string, string | undefined>;
 export type Reply = Record<string, unknown> & { proto?: number };
-export type Ctx = { remote: Remote; owner: string; token: string; admin?: string; env: Env; cwd: string; out: NodeJS.WritableStream; err: NodeJS.WritableStream };
+export type Ctx = { remote: Remote; owner: string; token: string; admin?: string; env: Env; cwd: string; out: NodeJS.WritableStream; err: NodeJS.WritableStream; sleep?: (ms: number) => Promise<void> };
+
+/** Connect-retry options for one call: a transient ssh failure (timeout, reset, banner drop) is retried; refused, denied and resolve stay final. */
+const connectRetry = (c: Ctx, what: string): Parameters<typeof retryConnect>[2] => ({
+  ...(c.sleep ? { sleep: c.sleep } : {}),
+  onRetry: (n, t) => c.err.write(`${what}: ssh connect failed; retry ${String(n)}/${String(t - 1)}\n`),
+});
 
 export function ownerId(env: Env, cwd: string): string {
   const e = env['TTE_JOBS_OWNER']?.trim();
@@ -105,7 +111,14 @@ export function parseReply(raw: Raw): Reply {
 }
 
 export async function ask(c: Ctx, args: string[], opts: { admin?: boolean; body?: Buffer; signal?: AbortSignal } = {}): Promise<Reply> {
-  const raw = await call(c, args, tokenLine(c, opts.admin), opts.body, undefined, opts.signal);
+  // A Buffer body can be resent; a stream body is consumed by the first try, so only the former retries.
+  const retriable = !opts.body || Buffer.isBuffer(opts.body);
+  const raw = retriable
+    ? await retryConnect(async () => {
+        const r = await call(c, args, tokenLine(c, opts.admin), opts.body, undefined, opts.signal);
+        return opts.signal?.aborted ? { ...r, stderr: 'aborted' } : r; // an abort kills ssh: never retry it
+      }, EXIT.ssh, connectRetry(c, 'poll'))
+    : await call(c, args, tokenLine(c, opts.admin), opts.body, undefined, opts.signal);
   if (raw.code === EXIT.ssh) throw new CtlError('PC unreachable (ssh failed)', EXIT.unreachable);
   if (raw.code !== 0) throw new CtlError(`ctl exited ${String(raw.code)}`, raw.code);
   return parseReply(raw);
@@ -145,7 +158,7 @@ const realClock: Clock = { now: () => Date.now(), sleep: (ms) => new Promise((re
 export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.WritableStream, clock: Clock = realClock): AheadClient {
   const scrub = (s: string): string => redact(s.split(remote.alias).join('<pc>'));
   const quiet = { write: (s: string | Uint8Array): boolean => err.write(scrub(String(s))) } as NodeJS.WritableStream;
-  const c: Ctx = { remote, owner: ownerId(env, cwd), token: userToken(env) ?? '', env, cwd, out: quiet, err: quiet };
+  const c: Ctx = { remote, owner: ownerId(env, cwd), token: userToken(env) ?? '', env, cwd, out: quiet, err: quiet, sleep: (ms) => clock.sleep(ms) };
   const guarded = async <T>(f: () => Promise<T>): Promise<T> => {
     try {
       return await f();
@@ -265,7 +278,12 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
           more = plan.flags;
           useLane = plan.lane;
         }
-        const { raw, tcode } = await uploadTar(c, dir, ['python3', CTL, 'submit-raw', '--owner', c.owner, '--lane', useLane, ...more, ...(force ? ['--force'] : []), ...(opts.detach ? ['--detach'] : []), ...(opts.kind ? ['--kind', opts.kind] : []), rawName(id)], tokenLine(c));
+        // Each try re-packs the dir (uploadTar spawns a fresh tar), so a retry resends the whole upload.
+        const cmd = ['python3', CTL, 'submit-raw', '--owner', c.owner, '--lane', useLane, ...more, ...(force ? ['--force'] : []), ...(opts.detach ? ['--detach'] : []), ...(opts.kind ? ['--kind', opts.kind] : []), rawName(id)];
+        const { raw, tcode } = await retryConnect(async () => {
+          const r = await uploadTar(c, dir, cmd, tokenLine(c));
+          return { ...r, code: r.raw.code, ...(r.raw.stderr === undefined ? {} : { stderr: r.raw.stderr }) };
+        }, EXIT.ssh, connectRetry(c, 'submit'));
         if (raw.code === EXIT.ssh) throw new CtlError('PC unreachable (ssh failed)', EXIT.unreachable);
         if (raw.code !== 0) throw new CtlError(`submit-raw exited ${String(raw.code)}`, raw.code);
         if (tcode !== 0) throw new CtlError('could not pack the job dir', 1);
