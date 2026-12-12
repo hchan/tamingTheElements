@@ -47,7 +47,7 @@ import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check
 import { EXIT_PACING, heldByWorktree, pacingVerdict, recentOwnClaim } from './pool-pacing';
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
 import { parallelCap, parallelCapLine } from './pool-parallel-cap';
-import { orderNextLines, staleIdeasLine, staleFixLine, heldDoneLine, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, inflightLines, simMismatch, splitStaleClaims, type StaleClaimProbe, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
+import { hasOwnOpenIdea, orderNextLines, staleIdeasLine, staleFixLine, heldDoneLine, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, inflightLines, simMismatch, splitStaleClaims, type StaleClaimProbe, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -534,6 +534,7 @@ function main(seams: PoolCheckSeams = {}): number {
     const readMain = (rel: string): string | undefined => (mainFiles.has(rel) ? readOnMain(rel) : undefined);
     const next = pickNext(parseReady(readCoord(coordDir(common), 'ready.md')), (r) => {
       const b: Brief = { slug: r.slug, files: r.files, shared: r.shared, sim: r.sim };
+      if (!hasOwnOpenIdea(r.slug, (p) => existsSync(join(topEarly, p)))) return EXIT_DONE; // ghost slug (text-only) or done: never launchable
       return readyDoneReason(r.slug, r.probe, git, (p) => existsSync(join(topEarly, p)), readTopEarly)
         || claimDoneReason(r.slug, r.probe, git, existsMain, readMain, undefined, queuedEarly) ? EXIT_DONE : lockVerdict(b, claims).code;
     });
