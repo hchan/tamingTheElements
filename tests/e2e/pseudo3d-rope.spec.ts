@@ -100,9 +100,17 @@ test.describe('high contrast', () => {
   });
 });
 
-// Separate capture (SHOT_DIR only): about 60 ticks after the Snag, past the damage flash, the loops are at the deepest point of the
-// slow tighten pulse. Not part of the timed loop above.
-test('a Snag rope is still closed at the pulse low point', async ({ page }) => {
+// Separate capture (SHOT_DIR only, never in a timed loop): the hit flash and damage number are frame-timed, so after stepping the sim the
+// test lets view effects age on real frames (arena.ageFx) until the flash is gone, with the sim still paused and the root still held.
+// One shot at the pulse high point (loops just closed) and one at the low point (about 58 ticks later, loops squeezed in).
+const FLASH_FRAMES = 150; // rAF frames; SwiftShader renders slowly, and the flash, rings and damage number are frame-timed
+const settleFx = async (page: Page): Promise<void> => {
+  await page.evaluate(`window.__TTE__.arena.ageFx(true)`);
+  for (let i = 0; i < FLASH_FRAMES; i++) await frames(page);
+  await page.evaluate(`window.__TTE__.arena.ageFx(false)`);
+};
+test('a Snag rope is still closed at the pulse high and low points', async ({ page }) => {
+  test.setTimeout(240_000);
   await start(page);
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(SNAG)}, 0])`);
   let d = await defence(page);
@@ -111,11 +119,18 @@ test('a Snag rope is still closed at the pulse low point', async ({ page }) => {
     d = await defence(page);
   }
   expect(d.roots).toBeGreaterThan(0); // first seen rooted: the view starts the age here
-  await page.evaluate(`window.__TTE__.arena.step(58)`);
+  await page.evaluate(`window.__TTE__.arena.step(10)`);
+  await settleFx(page);
+  d = await defence(page);
+  expect(d.rootBack).toBe(FULL);
+  expect(d.rootFront).toBe(FULL);
+  await shot(page, 'snag-pulse-high');
+  await page.evaluate(`window.__TTE__.arena.step(48)`);
+  await settleFx(page);
   d = await defence(page);
   expect(d.roots).toBeGreaterThan(0);
   expect(d.rootBack).toBe(FULL);
   expect(d.rootFront).toBe(FULL);
-  await shot(page, 'snag-pulse');
+  await shot(page, 'snag-pulse-low');
   await page.evaluate(`window.__TTE__.settled()`);
 });
