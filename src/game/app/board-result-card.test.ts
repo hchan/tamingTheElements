@@ -75,4 +75,11 @@ describe('boardCardLayout', () => {
     expect(l.lines[0]).toBe('Draw on Fire stage');
     expect(l.lines[1]).toBe('Pax and Fiara are level');
   });
+
+  it('rounds a fractional health up so a living hero never shows 0', () => {
+    const l = boardCardLayout(boardResultCard(contest, { ...base, attackerHp: 35.052097076956365 }), 800, 600);
+    expect(l.lines[1]).toBe('Pax has 36 health left');
+    const low = boardCardLayout(boardResultCard(contest, { ...base, attackerHp: 0.2 }), 800, 600);
+    expect(low.lines[1]).toBe('Pax has 1 health left');
+  });
 });

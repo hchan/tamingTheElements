@@ -7,7 +7,7 @@ priority: medium
 
 # Archon board, slice B: paper runner on the model
 
-Slice B of [archon-board-layer](../brainstorm/archon-board-layer.md), per [docs/design/archon-board.md](../../docs/design/archon-board.md).
+Slice B of [archon-board-layer](./archon-board-layer.md), per [docs/design/archon-board.md](../../docs/design/archon-board.md).
 
 Done: `tools/sim/board-paper.ts` drops its own roster, grid and rules and plays through `src/core/board/board.ts` (`newBoard`, `legalMoves`,
 `applyMove`, `passTurn`, 40-round cap); it keeps its own LCG, `winProb` and greedy mover, and `parseBoardPaperArgs`. `tests/repo/board-paper-roster.test.ts`

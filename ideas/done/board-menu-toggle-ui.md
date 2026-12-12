@@ -7,7 +7,7 @@ sim: no
 
 # Board toggle on the Versus and World Tour screens
 
-Slice F follow-ups 1 and 2 of [../brainstorm/archon-board-layer.md](../brainstorm/archon-board-layer.md) (design: docs/design/archon-board.md). Renders the `boardMenuOption` toggle (src/game/app/board-menu-option.ts) behind the off-by-default `boardMenu` flag.
+Slice F follow-ups 1 and 2 of [../brainstorm/archon-board-layer.md](./archon-board-layer.md) (design: docs/design/archon-board.md). Renders the `boardMenuOption` toggle (src/game/app/board-menu-option.ts) behind the off-by-default `boardMenu` flag.
 
 ## Progress
 
