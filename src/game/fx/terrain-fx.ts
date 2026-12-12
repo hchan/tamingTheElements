@@ -38,6 +38,11 @@ export const MAX_PATCHES = 5;
 export const PARTICLES_PER_PATCH = 4;
 export const MAX_PARTICLES = MAX_PATCHES * PARTICLES_PER_PATCH;
 export const MAX_SPARKS = 6;
+/** Gust swirl pool size, and how long a gust lives in view ticks. */
+export const MAX_GUSTS = 6;
+export const GUST_TICKS = 16;
+/** Gust swirl colour: pale cyan, the air patch colour. */
+export const GUST_COLOR = 0xc8f0ff;
 /** A block spark lives this many view ticks. */
 export const SPARK_TICKS = 14;
 
@@ -72,6 +77,8 @@ export interface TerrainSink {
   changed(stage: number, count: number, from: number): void;
   /** A projectile (or a Fire Bomb blast) was stopped by a rock at (x, y). */
   blocked(x: number, y: number): void;
+  /** An air patch bent a shot at (x, y) (`projectileDiverted`, only with TERRAIN_AIR_DIVERT_ENABLED). No announcer line. */
+  diverted?(x: number, y: number): void;
   /** A hero of `team` stepped on (`on`) or off a patch of its element. */
   stood(team: number, stage: number, on: boolean): void;
   /** A water hero healed `amount` HP. */
@@ -97,7 +104,7 @@ export class TerrainFx {
 
   consume(events: readonly SimEvent[]): void {
     for (const e of events) {
-      if (e.kind !== SimEventKind.blastBlocked && (e.kind < SimEventKind.terrainChanged || e.kind > SimEventKind.projectileBlocked)) continue;
+      if (e.kind !== SimEventKind.blastBlocked && e.kind !== SimEventKind.projectileDiverted && (e.kind < SimEventKind.terrainChanged || e.kind > SimEventKind.projectileBlocked)) continue;
       if (e.tick < this.lastTick || (e.tick === this.lastTick && e.seq <= this.lastSeq)) continue;
       this.lastTick = e.tick;
       this.lastSeq = e.seq;
@@ -119,6 +126,9 @@ export class TerrainFx {
         case SimEventKind.blastBlocked: // a rock covers a Fire Bomb blast: the same spark and line
           this.sink.blocked(e['x'] ?? 0, e['y'] ?? 0);
           this.sink.say(BLOCKED_LINE);
+          break;
+        case SimEventKind.projectileDiverted:
+          this.sink.diverted?.(e['x'] ?? 0, e['y'] ?? 0);
           break;
         case SimEventKind.patchEntered:
         case SimEventKind.patchLeft: {
