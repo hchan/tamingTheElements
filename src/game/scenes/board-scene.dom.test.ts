@@ -10,6 +10,9 @@ import { newBoardRun, type BoardRun } from '../app/board-run';
 import type { BoardFrameModel } from '../app/board-frame';
 import { legalMoves, type Piece } from '../../core';
 
+/** Chainable Text stand-in: the piece label pool calls setOrigin/setDepth/setColor/setPosition/setVisible. */
+const chain = <T extends object>(o: T): T => { for (const k of ['setOrigin', 'setDepth', 'setColor', 'setPosition', 'setVisible']) (o as Record<string, unknown>)[k] = () => o; return o; };
+
 function make() {
   const gfx = { clear: vi.fn(), fillStyle: vi.fn(), fillRect: vi.fn(), lineStyle: vi.fn(), strokeRect: vi.fn(), fillEllipse: vi.fn(), strokeEllipse: vi.fn(), destroy: vi.fn(), setDepth: () => gfx };
   const handlers = new Map<string, Set<unknown>>();
@@ -21,7 +24,7 @@ function make() {
     off: vi.fn((ev: string, fn: unknown) => { handlers.get(ev)?.delete(fn); }),
   };
   const emit = vi.fn();
-  const cardText = { setText: vi.fn(), destroy: vi.fn() };
+  const cardText = chain({ setText: vi.fn(() => cardText), destroy: vi.fn() });
   const addText = vi.fn(() => cardText);
   const flashGfx = { ...gfx, clear: vi.fn(), destroy: vi.fn(), setDepth: () => flashGfx };
   let nGfx = 0;
