@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FORBIDDEN_ONLINE_WORDS_RE } from '../../ui/forbidden-words-testkit';
+import { FORBIDDEN_ONLINE_WORDS_RE } from '@ui/forbidden-words-testkit';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import { boardMenuOption } from './board-menu-option';
 

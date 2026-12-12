@@ -83,7 +83,7 @@
       "titleIncludes": "Ctrl-M toggles mute in a battle",
       "tier": "P2",
       "firstSeen": "2026-12-12",
-      "idea": "ideas/brainstorm/nightly-red-audio-mute-2026-12-12.md",
+      "idea": "ideas/done/nightly-red-audio-mute-2026-12-12.md",
       "status": "open",
       "note": "nightly 2026-12-12 on 078f5c6: failed first attempt at audio-mute.spec.ts:25 (expect(errors).toEqual([])), passed on retry; error text not kept. PC reruns 2026-12-12: 3/3 (job 20261212-074928-short-3bc9b7) and 5/5 (job raw-20261212-080214-short-5f8ea2, HEAD acec2b5) pass; flake, capture the errors array on the next failure"
     }
