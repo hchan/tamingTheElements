@@ -740,7 +740,7 @@ element gets a bonus while standing on a patch. Stages are Archon-style terrain 
   patch, its vertical velocity gains a whole +1 every tick (`AIR_DIVERT_STEP`), so it bends downward more the longer it stays in;
   an air hero's own shots are not bent, and nothing happens outside a patch. One `projectileDiverted {x, y}` (89) fires on the tick
   a shot enters a patch. Help ("Reading the arena") says: "On the air stage, shots from a hero who is not air bend downward more
-  each moment while they cross an air patch." (`ARENA_AIR_DIVERT`).
+  and more in an air patch." (`ARENA_AIR_DIVERT`).
 - **Stacking:** all modifiers multiply with the weather and element chart, then are capped (data row, default x2.5 total)
   so Sun plus a fire patch cannot blow up a round.
 - **View:** each patch has a distinct pattern and a text/icon label (not colour alone), a soft element glow, a small

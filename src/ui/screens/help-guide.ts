@@ -115,7 +115,7 @@ export const ARENA_PATCHES: readonly string[] = [
   'AIR x2: double speed.',
 ];
 /** Air divert (sim: shotDiverted, live since SIM_VERSION 157): only on the air stage, for shots of any non-air hero. */
-export const ARENA_AIR_DIVERT = 'On the air stage, shots from a hero who is not air bend downward more each moment while they cross an air patch.';
+export const ARENA_AIR_DIVERT = 'On the air stage, shots from a hero who is not air bend downward more and more in an air patch.';
 export const ARENA_NOTES: readonly string[] = [
   ARENA_AIR_DIVERT,
   'A badge shows while you stand in your patch: FIRE x2, HEAL, ROCK PASS or AIR x2.',
