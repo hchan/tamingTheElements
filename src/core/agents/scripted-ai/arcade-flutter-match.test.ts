@@ -11,13 +11,13 @@ import { AI_NORMAL, ZONER } from './arcade-ai';
 import * as rules from './arcade-flutter';
 import { SETUP } from './arcade-test-kit';
 
-// ArcadeTactics has no constructor seam for the dark flutter rule (the flags are module constants read as default
-// arguments), so the call it makes is wrapped: `rule.on` appends both flags, off leaves the real defaults (dark).
+// ArcadeTactics has no constructor seam for the flutter rule (the flags are module constants read as default
+// arguments), so the call it makes is wrapped: `rule.on` uses the real defaults (live since SIM_VERSION 156), off appends both flags false.
 const rule = { on: false };
 type Wanted = (...args: unknown[]) => boolean;
 const realWanted = rules.flutterPlantWanted as unknown as Wanted;
 vi.spyOn(rules, 'flutterPlantWanted').mockImplementation((...args: unknown[]) =>
-  rule.on ? realWanted(...args, true, true) : realWanted(...args));
+  rule.on ? realWanted(...args) : realWanted(...args, false, false));
 
 const TICKS = 120;
 const FOE_DX = 200;
@@ -43,7 +43,7 @@ function play(on: boolean): { plants: number; firstPlant: number } {
   return { plants, firstPlant };
 }
 
-describe('the Arcade AI Ember Flutter plant over a stepped 1v1 match (rule forced on through the flutterPlantWanted call)', () => {
+describe('the Arcade AI Ember Flutter plant over a stepped 1v1 match (live defaults; off forced through the flutterPlantWanted call)', () => {
   it('flag on: fiara issues a plant command within the window; flag off: never', () => {
     const on = play(true);
     expect(on.plants).toBeGreaterThan(0);

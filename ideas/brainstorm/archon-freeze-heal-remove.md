@@ -15,7 +15,7 @@ Gap audit 2026-11-29 (read-only, non-sim slice; main `2f143c912`). Player-facing
 | Piece | State | Evidence | Layer |
 | --- | --- | --- | --- |
 | Self heal ability | exists | `kind: 'heal'` in `src/core/data/abilities-b.ts:118` (fire-heal) and `abilities-c.ts:32` (mycelium-mend); cast in `src/core/sim/systems/abilities.ts:33-38`; AI use `scripted-ai/arcade-kit.ts:38` | sim (done) |
-| Heal an ally (bench partner) | missing; designed | `ideas/brainstorm/support-bench-heal.md` (slice B, SIM_VERSION bump), parent `backline-support-abilities.md`, needs `hot-dot-abilities.md` | sim |
+| Heal an ally (bench partner) | missing; designed | `ideas/done/support-bench-heal.md` (slice B, SIM_VERSION bump), parent `backline-support-abilities.md`, needs `hot-dot-abilities.md` | sim |
 | Freeze / immobilise the enemy | partial | Snag root exists (`rootUntil`, `src/core/sim/state.ts:59,69`; clear in `systems/arcade/cleanse.ts:29,48`); stun in `systems/arcade/cc.ts:101`; `EntityFlag.frozen` is hit-stop and recovery, not a spell (`arcade/combo.ts:51`). No cooldown ability applies a timed freeze to the foe (`'debuff'` only on projectile ice-blast, `abilities-b.ts:110`) | sim |
 | Archon "upkeep shifts to caster" | missing, and out of scope: no upkeep concept in the sim | n/a | drop |
 | Remove a summoned piece | missing | no summon entities in the sim (`git grep summon src/core/sim` has no hit); only super `effect` boxes (`arcade/super.ts:223`) | sim, blocked on summons/traps |
@@ -36,9 +36,9 @@ Summary: only self heal ships. Targeted ally heal, enemy freeze and remove are a
 - DARK slice B (2026-12-10, ideas/done/freeze-rider-ability-dark.md: Kelp Lash row behind FREEZE_RIDER_ENABLED=false; still open: flip the flag, SIM_VERSION bump, goldens, balance). Was: Timed enemy freeze ability, one data row plus a cc.ts hook.
   - Goal: a cooldown ability that roots/stuns the foe for a short window (about 40 ticks, estimate), a different pool from Snag (its own immunity so it never chains). Needs a SIM_VERSION bump, goldens and baselines re-recorded with a stated reason, tournament balance check.
   - Files: `src/core/data/abilities-*.ts`, `src/core/sim/systems/arcade/cc.ts`, `rules/describe.ts`.
-- OPEN slice C (sim: yes, blocked): Ally heal is `support-bench-heal.md`; take that idea, do not duplicate. Remove stays parked until a summon or trap entity exists; file it then.
+- OPEN slice C (sim: yes, blocked): Ally heal is `../done/support-bench-heal.md`; take that idea, do not duplicate. Remove stays parked until a summon or trap entity exists; file it then.
 
 
-Remaining: slice B go-live (flip FREEZE_RIDER_ENABLED, SIM_VERSION bump, goldens, balance; the dark row shipped in ideas/done/freeze-rider-ability-dark.md) and slice C (ally heal via support-bench-heal.md; remove parked until a summon or trap entity exists). Slice A is done.
+Remaining: slice B go-live (flip FREEZE_RIDER_ENABLED, SIM_VERSION bump, goldens, balance; the dark row shipped in ideas/done/freeze-rider-ability-dark.md) and slice C (ally heal via ../done/support-bench-heal.md; remove parked until a summon or trap entity exists). Slice A is done.
 
 - MEASURED 2026-12-10 (ideas/done/freeze-rider-golive-measure.md, measurement): freeze rider on vs cc alone moves only Nykra, +3.9pp 1v1 and +4.8pp 2v2, no hero over 5.0pp, verdict GO; pax and morblass miss 40-60% already without it.

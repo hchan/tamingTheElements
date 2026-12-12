@@ -8,6 +8,7 @@
     linear-gradient(rgb(8 8 14 / 0.5), rgb(8 8 14 / 0.9)),
     var(--splash-bg) center / cover no-repeat;
   border-radius: 8px;
+  box-sizing: border-box; /* .heading is width: 100%: the padding must not push the page wider than the viewport (nightly responsive red, 2026-12-12) */
   padding: 14px 14px;
   /* The gold-leaf rule (02-menu-controls.css) clips its gradient to the glyphs and makes the fill transparent; the shorthand above
      resets that clip, so without a solid fill the heading is an empty dark bar. Draw the lettering as plain gold on the scrim. */

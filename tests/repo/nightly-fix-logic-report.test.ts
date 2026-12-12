@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { describeFix, errorTail, finalState, mergeSubject, morningReport, slug } from '../../tools/ci/nightly-fix-logic-report';
 import type { FailureResult, FixStatus, Outcome } from '../../tools/ci/nightly-fix-logic-types';
-import type { NightlyStatus } from '../../tools/ci/nightly-status';
+import { describeStatus, findDoneIdea, makeFixedBy, type DoneIdea, type NightlyStatus } from '../../tools/ci/nightly-status';
 import type { PushStatus } from '../../tools/ci/nightly-push';
 
 const res = (outcome: Outcome, over: Partial<FailureResult> = {}): FailureResult => ({ file: 'a.spec.ts', title: 'does a thing', outcome, rounds: 1, reason: 'why', ...over });
@@ -126,5 +126,49 @@ describe('morningReport otherErrors', () => {
     const t = { file: 'menu.spec.ts', title: 'opens', line: 4, error: 'first boom', otherErrors: ['second boom'] };
     const lines = morningReport({ status: night({ failed: [t], unrecorded: [t] }), fix: undefined, push: undefined, nowMs: NOW });
     expect(lines.slice(lines.indexOf('Do next:')).join('\n')).toContain('first error: first boom (+1 other error: second boom))');
+  });
+});
+
+describe('reds already fixed by a done idea', () => {
+  const idea = (over: Partial<DoneIdea> = {}): DoneIdea => ({
+    slug: 'nightly-red-x', sha: 'c0ffee1', mergedAt: '2026-11-29T03:00:00Z',
+    text: 'Nightly red: `tests/e2e/a.spec.ts:5`, title "fl|aky one".', ...over,
+  });
+  const ref = { file: 'a.spec.ts', title: 'fl|aky one', line: 5 };
+  const runAt = '2026-11-29T02:00:00Z';
+
+  it('findDoneIdea matches a newer idea by file:line or by title, not an older or unrelated one', () => {
+    expect(findDoneIdea(ref, [idea()], runAt)).toEqual({ slug: 'nightly-red-x', sha: 'c0ffee1' });
+    expect(findDoneIdea({ ...ref, line: undefined }, [idea()], runAt)?.slug).toBe('nightly-red-x');
+    expect(findDoneIdea({ ...ref, title: 'other' }, [idea()], runAt)?.slug).toBe('nightly-red-x'); // by line
+    expect(findDoneIdea({ ...ref, title: 'other', line: 9 }, [idea()], runAt)).toBeUndefined();
+    expect(findDoneIdea(ref, [], runAt)).toBeUndefined();
+    expect(findDoneIdea(ref, [idea({ mergedAt: '2026-11-29T01:00:00Z' })], runAt)).toBeUndefined();
+    expect(findDoneIdea(ref, [idea({ text: 'tests/e2e/b.spec.ts:5 "fl|aky one"' })], runAt)).toBeUndefined();
+  });
+
+  it('describeStatus labels a fixed red and drops it from the not-recorded count', () => {
+    const t = { file: 'a.spec.ts', title: 'fl|aky one', line: 5 };
+    const s = night({ failed: [t], unrecorded: [t], counts: { total: 10, passed: 9, failed: 1, flaky: 0, skipped: 0, knownRed: 0 } });
+    const fixed = describeStatus(s, NOW, undefined, makeFixedBy([idea()], runAt)).join('\n');
+    expect(fixed).toContain('0 not recorded as known-red');
+    expect(fixed).toContain('[fixed] a.spec.ts:5: fl|aky one (fixed on main by ideas/done/nightly-red-x.md (commit c0ffee1), awaiting a green run)');
+    expect(fixed).not.toContain('brief:');
+    const plain = describeStatus(s, NOW, undefined, makeFixedBy([], runAt)).join('\n');
+    expect(plain).toContain('1 not recorded as known-red');
+    expect(plain).toContain('[NEW]');
+  });
+
+  it('describeFix and the unclassified Do next say fixed instead of add to known-red', () => {
+    const f = fix({ results: [res('flaky', { file: 'tests/e2e/a.spec.ts', title: 'fl|aky one' })] });
+    const withIdea = describeFix(f, makeFixedBy([idea()], runAt)).join('\n');
+    expect(withIdea).toContain('  - fl|aky one: fixed on main by ideas/done/nightly-red-x.md (commit c0ffee1), awaiting a green run');
+    expect(withIdea).not.toContain('add to known-red.json');
+    expect(describeFix(f, makeFixedBy([idea({ mergedAt: '2026-11-28T00:00:00Z' })], runAt)).join('\n')).toContain('add to known-red.json');
+
+    const t = { file: 'a.spec.ts', title: 'fl|aky one', line: 5 };
+    const m = morningReport({ status: night({ failed: [t], unrecorded: [t] }), fix: undefined, push: undefined, nowMs: NOW, fixedBy: makeFixedBy([idea()], runAt) }).join('\n');
+    expect(m).toContain('  - fl|aky one: fixed on main by ideas/done/nightly-red-x.md');
+    expect(m).not.toContain('corepack pnpm e2e -- tests/e2e/a.spec.ts');
   });
 });

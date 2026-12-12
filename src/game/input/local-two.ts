@@ -26,6 +26,7 @@ export const P2_BINDINGS: Bindings = {
   elemental: ['Semicolon'], // Element (FUN-DESIGN 2.24), beside L
   cleanse: ['Quote'], // Cleanse, beside Element
   run: ['Slash'], // Run Away / Run Towards, bottom right
+  benchHeal: ['BracketRight'], // Bench Heal, beside Cleanse's row end
 };
 
 const HINT: readonly (readonly [GameAction, string])[] = [

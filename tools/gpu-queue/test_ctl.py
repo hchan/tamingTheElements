@@ -153,6 +153,36 @@ class AtomicWrite(Base):
         self.assertEqual(os.listdir(d), [])
 
 
+class ReconcileStaleWrite(Base):
+    """reconcile reads meta, the runner then writes a final result: reconcile's write must be dropped (rc 93 lost jobs)."""
+
+    def stale_case(self, pueue_kind_done, final):
+        _, o, _ = self.submit("a")
+        stale = ctl.read_meta(o["id"])  # what reconcile read
+        fin = dict(stale, state=final, rc=0)
+        ctl.write_meta(fin)  # runner writes after reconcile's read
+        if pueue_kind_done:
+            self.set_status(stale["tid"], {"Done": "Success"})
+        else:
+            s = self.pstate(); s["tasks"] = {}; self.save_pstate(s)
+        ctl.reconcile(metas=[stale])
+        return ctl.read_meta(o["id"]), fin
+
+    def test_vanished_task_does_not_clobber_final(self):
+        got, fin = self.stale_case(False, "done")
+        self.assertEqual(got, fin)
+
+    def test_done_task_does_not_mark_lost_over_final(self):
+        got, fin = self.stale_case(True, "done")
+        self.assertEqual(got, fin)
+
+    def test_unchanged_record_still_reconciled(self):
+        _, o, _ = self.submit("a")
+        s = self.pstate(); s["tasks"] = {}; self.save_pstate(s)
+        ctl.reconcile()
+        self.assertEqual(ctl.read_meta(o["id"])["state"], "lost")
+
+
 class Clock(unittest.TestCase):
     def test_window(self):
         from datetime import datetime as D

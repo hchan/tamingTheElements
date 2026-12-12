@@ -14,33 +14,33 @@
     "roster": "full"
   },
   "matches": 4416,
-  "stalemates": 2,
+  "stalemates": 1,
   "timeouts": 0,
   "winRates": {
-    "abyssor": 0.424,
-    "brazgor": 0.478,
-    "curomo": 0.503,
-    "cyclonius": 0.549,
-    "durrok": 0.508,
-    "echo": 0.484,
-    "fiara": 0.514,
-    "glimmaw": 0.53,
-    "hyalia": 0.541,
-    "ishimi": 0.527,
+    "abyssor": 0.421,
+    "brazgor": 0.486,
+    "curomo": 0.508,
+    "cyclonius": 0.563,
+    "durrok": 0.511,
+    "echo": 0.473,
+    "fiara": 0.505,
+    "glimmaw": 0.514,
+    "hyalia": 0.55,
+    "ishimi": 0.511,
     "kindrel": 0.484,
-    "lavax": 0.549,
-    "morblass": 0.579,
-    "nykra": 0.495,
-    "ouroth": 0.543,
-    "pax": 0.443,
-    "quarrak": 0.478,
-    "rokcore": 0.44,
-    "sindarosa": 0.55,
-    "treenoc": 0.413,
-    "umbrel": 0.546,
-    "vortigal": 0.457,
-    "wispera": 0.424,
-    "zephra": 0.542
+    "lavax": 0.519,
+    "morblass": 0.56,
+    "nykra": 0.492,
+    "ouroth": 0.557,
+    "pax": 0.424,
+    "quarrak": 0.495,
+    "rokcore": 0.443,
+    "sindarosa": 0.565,
+    "treenoc": 0.424,
+    "umbrel": 0.549,
+    "vortigal": 0.448,
+    "wispera": 0.429,
+    "zephra": 0.569
   },
   "styleSummary": {
     "styles": [
@@ -84,24 +84,24 @@
     },
     "byElement": {
       "air": {
-        "melee": 0.455,
-        "ranged": 0.544,
-        "gap": -0.089
+        "melee": 0.45,
+        "ranged": 0.561,
+        "gap": -0.111
       },
       "earth": {
-        "melee": 0.455,
-        "ranged": 0.488,
-        "gap": -0.033
+        "melee": 0.453,
+        "ranged": 0.496,
+        "gap": -0.043
       },
       "fire": {
-        "melee": 0.502,
-        "ranged": 0.538,
-        "gap": -0.036
+        "melee": 0.509,
+        "ranged": 0.53,
+        "gap": -0.021
       },
       "water": {
         "melee": 0.474,
-        "ranged": 0.545,
-        "gap": -0.071
+        "ranged": 0.528,
+        "gap": -0.054
       }
     },
     "top6": {

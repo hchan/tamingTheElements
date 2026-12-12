@@ -137,7 +137,11 @@ export function cheapCheckSteps(changed: readonly string[], exists: (p: string) 
 
 /** The steps after a merge per mode. no-laptop-gates keeps only the typecheck (three test-file type errors reached main without it, 2026-11-30). */
 export function postMergeSteps(mode: PostMergeMode['mode'], changed: readonly string[], exists: (p: string) => boolean): string[][] {
-  if (mode === 'skip') return [['pnpm', 'typecheck']];
+  if (mode === 'skip') {
+    // Metadata-only ratchets (ideas/, docs/ text checks, about 2.5 s) still run: an empty `status:` in ideas/done reached main at e1a7a37 on 2026-12-11 because skip mode ran the typecheck alone.
+    const ratchets = ratchetTestsFor(changed.filter((p) => /^(ideas|docs)\//.test(p)));
+    return ratchets.length ? [['pnpm', 'typecheck'], ['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...ratchets]] : [['pnpm', 'typecheck']];
+  }
   return mode === 'optimistic' ? cheapCheckSteps(changed, exists) : [['pnpm', 'gate:fast']];
 }
 
@@ -181,12 +185,17 @@ export function invalidJsonFiles(files: readonly { path: string; text: string }[
 }
 
 /** Changed-path prefix -> the fast tests/repo ratchets it can break (a new e2e spec once broke three of them past the cheap check). */
+/** Repo tests that fail when an idea path cited by a spec or doc no longer exists. */
+export const IDEA_PATH_TESTS = ['tests/repo/e2e-idea-paths.test.ts', 'tests/repo/docs-idea-paths.test.ts'] as const;
+
 export const RATCHET_TESTS_BY_PATH: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^tests\/e2e\//, ['tests/repo/e2e-raw-waits.test.ts', 'tests/repo/e2e-screenshot-paths.test.ts', 'tests/repo/test-tiers.test.ts', 'tests/repo/test-file-size.test.ts']],
   [/^src\//, ['tests/repo/file-size.test.ts', 'tests/repo/tte-hook-guard.test.ts']],
   [/^docs\/REPO-MAP\.md$/, ['tests/repo/repo-map.test.ts']],
   // Metadata edits that reached main red four times on 2026-11-30 (ideas links/status, durations canonical form, ledger count); the four files run in about 2.5 s.
-  [/^ideas\//, ['tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts']],
+  [/^ideas\//, ['tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts', ...IDEA_PATH_TESTS]],
+  // An idea moved or renamed leaves a spec citing the old path, and a spec edit can cite a missing path (two PC-gate reds, 2026-12-11).
+  [/^tests\/e2e\//, [...IDEA_PATH_TESTS, 'tests/repo/ideas-queue.test.ts']],
   [/^tools\/ci\/e2e-durations(\.json|\.ts)$/, ['tests/repo/touched-specs.test.ts']],
   [/^tests\/e2e\/.*\.spec\.ts$/, ['tests/repo/touched-specs.test.ts']],
   [/^tools\/ci\/owed-reruns(\.json|\.ts)$/, ['tests/repo/owed-reruns.test.ts']],

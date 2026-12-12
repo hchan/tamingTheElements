@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { mergedSlugs as mergedSlugsOfMover } from '../../tools/ci/idea-move-stale';
 import { mergedSlugs, staleIdeas } from '../../tools/ci/ideas-shipped';
 
 describe('ideas:shipped', () => {
@@ -15,5 +16,23 @@ describe('ideas:shipped', () => {
     const log = 'Merge Merge Do thing (shipped-one)\nMerge Other (shipped-two)\nMerge branch foo\nPlain (not-yet)\n';
     expect(mergedSlugs(log)).toEqual(new Set(['shipped-one', 'shipped-two']));
     expect(staleIdeas(root, log)).toEqual(['ideas/brainstorm/shipped-one.md', 'ideas/in-progress/shipped-two.md']);
+  });
+
+  it('matches (<slug>-wp) subjects but not a slug that merely shares a prefix', () => {
+    const log = 'Merge close out (archon-board-layer-closeout-wp)\nMerge Other (foo-bar)\nMerge Third (foo-wp-extra)\n';
+    const merged = mergedSlugs(log);
+    expect(merged.has('archon-board-layer-closeout')).toBe(true);
+    expect(merged.has('foo')).toBe(false);
+    expect(merged.has('foo-wp')).toBe(false);
+  });
+
+  it('the mover (which writes) does not trust the trailing (<slug>) of a slice or filing merge', () => {
+    // 2026-12-12: the widened mover would have moved 14 open ideas, e.g. a parent whose slice A merged under its slug
+    // and an idea that was only filed. ideas:shipped (report only) may match them; the mover stays on `Merge <slug> (`.
+    const log = ['Merge Merge heal and freeze presentation fx slice A (archon-freeze-heal-remove)', 'Merge Ember Moth visibility follow-up idea (ember-moth-visibility-wp)', 'Merge done-idea (x-wp)'];
+    const moved = mergedSlugsOfMover(log);
+    expect(moved.has('archon-freeze-heal-remove')).toBe(false);
+    expect(moved.has('ember-moth-visibility')).toBe(false);
+    expect(moved.has('done-idea')).toBe(true);
   });
 });

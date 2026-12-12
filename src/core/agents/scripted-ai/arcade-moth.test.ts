@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TrapKind } from '../../data/arcade';
 import { getCharacter } from '../../data/characters';
 import { characterId } from '../../data/ids';
@@ -11,6 +11,9 @@ import { createObservationView, type ArcadeView, type FighterView, type Observat
 import { ArcadeTactics } from './arcade';
 import { AI_HARD, ZONER } from './arcade-ai';
 import { ScriptedAI, scriptedProfileFor } from './index';
+
+// Ember Flutter pinned off: the pinned command-stream digest is the withSummons-off stream without the Ember Flutter (live since SIM_VERSION 156).
+vi.mock('../../data/arcade-traps', (orig) => orig<typeof import('../../data/arcade-traps')>().then((m) => ({ ...m, EMBER_FLUTTER_ENABLED: false })));
 
 /** Ember Moth AI use (dark, withSummons): the fire hero plants it like a trap, and never a second while its own one lives. */
 

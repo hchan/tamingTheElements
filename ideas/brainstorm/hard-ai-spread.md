@@ -157,3 +157,7 @@ Measured ([hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)): dark
 ## Progress 2026-12-10 (hard-ai-target-avoidance-by-plan)
 
 [hard-ai-target-avoidance-by-plan](../done/hard-ai-target-avoidance-by-plan.md): 8 seeds, full roster (estimates). Shot hit rate L3 target 50.6%, Hard target 18.8%; guard-reacted shots are alike (12-13% hit), move-only shots drop 68.6% to 33.1% and far fewer shots threaten a Hard target (152931 vs 204826), dash is rare. Hard targets win by movement, not dash or guard. Parent stays open.
+
+## Progress 2026-12-12 (hard-spread-report-tool)
+
+[hard-spread-report-tool](../done/hard-spread-report-tool.md): `tsx tools/sim/hard-spread.ts [--title T] a.json b.json` reads saved `sim:match --tournament --json` outputs (one per seed set) and prints sd/min/max per set and averaged, the per-hero table and the over (above 65 on every set) / under (below 35) lists in the format of the tables above, so they can be reproduced after the step 2 AI pass. sd is the population sd over heroes. Parent stays open.

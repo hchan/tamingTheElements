@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HALF_SEGS, ROPE_GROW_TICKS, halfPoint, revealSegs, ropeGrow } from './rope-arcs';
+import { HALF_SEGS, ROPE_GROW_TICKS, ROPE_PULSE_DEPTH, ROPE_PULSE_TICKS, halfPoint, revealSegs, ropeGrow, ropePulse } from './rope-arcs';
 
 describe('rope arcs', () => {
   const p: [number, number] = [0, 0];
@@ -47,5 +47,19 @@ describe('rope arcs', () => {
       expect(n).toBeGreaterThanOrEqual(last);
       last = n;
     }
+  });
+});
+
+describe('ropePulse', () => {
+  it('is 1 while growing and under reduced motion', () => {
+    expect(ropePulse(0, false)).toBe(1);
+    expect(ropePulse(ROPE_GROW_TICKS - 1, false)).toBe(1);
+    expect(ropePulse(ROPE_GROW_TICKS + 30, true)).toBe(1);
+  });
+  it('squeezes to the depth at mid period and returns, never growing past 1', () => {
+    const mid = ROPE_GROW_TICKS + ROPE_PULSE_TICKS / 2;
+    expect(ropePulse(mid, false)).toBeCloseTo(1 - ROPE_PULSE_DEPTH, 9);
+    expect(ropePulse(ROPE_GROW_TICKS + ROPE_PULSE_TICKS, false)).toBe(1);
+    for (let a = 0; a < 300; a++) expect(ropePulse(a, false)).toBeLessThanOrEqual(1);
   });
 });

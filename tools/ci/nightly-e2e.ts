@@ -12,7 +12,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { freemem } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { diedBeforeReport } from './e2e-failure-detail';
 import { addNotice } from './red-notices';
 import { fromNightly, fromNightlySkip } from './pc-run';
@@ -27,6 +27,8 @@ import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
 import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
 import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
+import { dropSupersededRedBlockers } from './nightly-pc-gate';
+import { loadLedger, pcRows } from './nightly-push-source';
 import { exitToResult } from './exit-result';
 import type { Verdict } from './result';
 import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, precheckReason, readPrecheckChecked, writePrecheck } from './nightly-precheck';
@@ -34,8 +36,8 @@ import { decidePrecheckRetry, readRetryState, readRetryStateChecked, writeRetryS
 import { bumpResubmitCount, decideResubmit, isJobLost, isSubmitFailed, pcProbeUp, readResubmitCount } from './nightly-resubmit';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
-import { restAlarmLine, restDeps } from './nightly-rest';
-import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tierOf, NIGHTLY_TIERS, type NightlyTier, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
+import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps } from './nightly-rest';
+import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tierOf, NIGHTLY_TIERS, type NightlyTier, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus, type DoneIdea } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export interface RunResult {
@@ -212,6 +214,11 @@ function submitRetryOn(d: Deps, tier?: NightlyTier): number {
     if (rs.resubmit && prev) { bumpResubmitCount(d.statusDir, prev); return submit(d, tierOf(prev)); }
     return 0;
   }
+  if (tier === 'rest') {
+    const dec = decideRestRetry({ status: prev, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0 });
+    d.out(`nightly: ${dec.line}\n`);
+    return dec.action === 'retry' ? submit(d, 'rest') : 0;
+  }
   const read = readRetryStateChecked(d.statusDir);
   // An unreadable file counts as one retry used (fewer retries is the safe direction), never a silent reset of the cap.
   const st = read.corrupt && prev ? { failedSha: prev.sha, count: 1, lastStartMs: undefined as number | undefined } : read.state;
@@ -237,16 +244,17 @@ function submitRetryOn(d: Deps, tier?: NightlyTier): number {
 /** Facts for chooseTarget: PC-gate lastGreenSha (pc-gate-status.json, read only), its age, distance and ancestry, and the previous finished night's sha. A failed lookup leaves the field out (falls back to tip). */
 function targetInput(d: Deps, tip: string, tier: NightlyTier = 'full'): Parameters<typeof chooseTarget>[0] {
   const out: Parameters<typeof chooseTarget>[0] = { tip, tier, ...(d.env[TARGET_ENV] ? { mode: d.env[TARGET_ENV] } : {}) };
+  const gateDir = basename(d.statusDir) === REST_SUBDIR ? dirname(d.statusDir) : d.statusDir; // PC-gate files live in tte-gate, not in the rest tier's subdir
   const prev = readStatus(d.statusDir);
   if (prev && (prev.state === 'pass' || prev.state === 'red') && SHA_RE.test(prev.sha)) { out.prevNightSha = prev.sha; out.prevNightTier = tierOf(prev); }
   try {
     // A red PC gate: chooseTarget prefers the last PC green over the red tip (both lookups below leave it set).
-    const g = JSON.parse(readFileSync(join(d.statusDir, 'pc-gate-status.json'), 'utf8')) as { state?: string | null; sha?: string | null };
+    const g = JSON.parse(readFileSync(join(gateDir, 'pc-gate-status.json'), 'utf8')) as { state?: string | null; sha?: string | null };
     if (g.state === 'red' && g.sha && SHA_RE.test(g.sha)) out.gateRedSha = g.sha;
   } catch { /* no PC-gate status: no red fact */ }
   try {
     // The run ledger (the pc:greens table) first: it keeps rows the status history rotates out. Ledger rows are PC runs only (PcRun.machine is always 'pc').
-    const row = newestGreen(d.now(), readLedger(join(d.statusDir, LEDGER_FILE)));
+    const row = newestGreen(d.now(), readLedger(join(gateDir, LEDGER_FILE)));
     if (row && SHA_RE.test(row.sha)) {
       out.lastGreen = row.sha;
       out.isAncestor = d.run('git', ['merge-base', '--is-ancestor', row.sha, tip], d.repo, d.env).code === 0;
@@ -258,7 +266,7 @@ function targetInput(d: Deps, tip: string, tier: NightlyTier = 'full'): Paramete
     }
   } catch { /* unreadable ledger: old lookup */ }
   try {
-    const st = JSON.parse(readFileSync(join(d.statusDir, 'pc-gate-status.json'), 'utf8')) as { lastGreenSha?: string | null; sha?: string | null; state?: string | null; updatedAt?: string };
+    const st = JSON.parse(readFileSync(join(gateDir, 'pc-gate-status.json'), 'utf8')) as { lastGreenSha?: string | null; sha?: string | null; state?: string | null; updatedAt?: string };
     const g = st.lastGreenSha;
     if (!g || !SHA_RE.test(g)) return out;
     out.lastGreen = g;
@@ -268,7 +276,7 @@ function targetInput(d: Deps, tip: string, tier: NightlyTier = 'full'): Paramete
     // When the gate passed it: the status record if it is that sha, else the newest passing history row for it.
     let at = st.state === 'pass' && st.sha === g ? st.updatedAt : undefined;
     if (!at) {
-      for (const l of readFileSync(join(d.statusDir, 'pc-gate-history.jsonl'), 'utf8').split('\n').reverse()) {
+      for (const l of readFileSync(join(gateDir, 'pc-gate-history.jsonl'), 'utf8').split('\n').reverse()) {
         try { const h = JSON.parse(l) as { sha?: string; state?: string; updatedAt?: string }; if (h.sha === g && h.state === 'pass') { at = h.updatedAt; break; } } catch { /* torn line */ }
       }
     }
@@ -316,6 +324,7 @@ export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'e
     return s.pass ? 'pass' : 'fail';
   } catch (e) {
     d.err(`nightly: precheck gate:commit not recorded (${e instanceof Error ? e.message : String(e)})\n`);
+    recordEvidence(d.statusDir, { sha, check: 'gate-commit', verdict: 'infra-lost', coverage: 'partial', ranOn: 'mac-nightly', at: d.now().toISOString(), logRef: 'nightly-precheck.json' }, () => treeOf(d, sha));
     precheckRow(d.statusDir, 'end', sha, pStart, { endedAt: d.now().toISOString(), pass: false, reason: 'precheck error' });
     return 'error';
   }
@@ -331,6 +340,7 @@ export function collectVerdict(state: string, exit: number | null): Verdict {
 
 /** `git rev-parse <sha>^{tree}`; '' on any failure (the evidence writer then skips the row). */
 function treeOf(d: Deps, sha: string): string {
+  if (sha === '') return ''; // never build a bare `^{tree}` from an unresolved sha
   const r = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env);
   return r.code === 0 ? r.stdout.trim() : '';
 }
@@ -352,6 +362,9 @@ export function collect(d: Deps): number {
   if (bad) {
     // Never overwrite the file: it may be the only record of a pending PC job.
     d.err(`nightly: corrupt status ${statusPath(d.statusDir)}: ${bad.slice(0, 200)}; not collecting (exit ${String(COLLECT_CORRUPT_STATUS)})\n`);
+    // Shadow evidence: the run's result is unreadable, so it is infra-lost with partial coverage (never ok, never red). The sha is main's tip (the pending sha is in the corrupt file).
+    const sha = d.run('git', ['rev-parse', 'main'], d.repo, d.env).stdout.trim();
+    recordEvidence(d.statusDir, { sha, check: 'e2e-full', verdict: 'infra-lost', coverage: 'partial', ranOn: 'pc', at: d.now().toISOString(), logRef: 'nightly-status.json' }, () => treeOf(d, sha));
     return COLLECT_CORRUPT_STATUS;
   }
   if (!prev || prev.state !== 'pending') {
@@ -438,6 +451,34 @@ function verdictLineOf(d: Deps): string {
   });
 }
 
+/** ideas/done/*.md touched since the run (one git log; newest commit per file wins); git failure gives none, so the reds stay unclassified. */
+function readDoneIdeas(d: Deps, sinceIso: string): DoneIdea[] {
+  const r = d.run('git', ['log', `--since=${sinceIso}`, '--name-only', '--format=%x01%h %cI', '--', 'ideas/done'], d.repo, d.env);
+  if (r.code !== 0) return [];
+  const seen = new Map<string, { sha: string; mergedAt: string }>();
+  for (const block of r.stdout.split('\x01').slice(1)) {
+    const [head = '', ...files] = block.split('\n');
+    const [sha, mergedAt] = head.trim().split(' ');
+    if (!sha || !mergedAt) continue;
+    for (const f of files.map((x) => x.trim()).filter((x) => x.endsWith('.md'))) if (!seen.has(f)) seen.set(f, { sha, mergedAt });
+  }
+  const out: DoneIdea[] = [];
+  for (const [f, v] of seen) {
+    try { out.push({ slug: basename(f, '.md'), text: readFileSync(join(d.repo, f), 'utf8'), ...v }); } catch { /* deleted or unreadable */ }
+  }
+  return out;
+}
+
+/** Stored "open PC gate red" blockers whose red a later PC green descends from are history; ledger unreadable keeps them. */
+function pruneStaleRedBlockers(d: Deps, blockers: readonly string[]): string[] {
+  try {
+    const legacy = readLedger(join(d.statusDir, LEDGER_FILE));
+    const led = loadLedger(d.statusDir);
+    const rows = led.ok ? pcRows(legacy, led).rows : legacy;
+    return dropSupersededRedBlockers(blockers, rows, (a, b) => d.run('git', ['merge-base', '--is-ancestor', a, b], d.repo, d.env).code === 0);
+  } catch { return [...blockers]; }
+}
+
 export function status(d: Deps): number {
   let fx: FixStatus | undefined;
   try {
@@ -449,8 +490,9 @@ export function status(d: Deps): number {
   // The same one-screen text as nightly-morning-report.md.
   const st = readStatus(d.statusDir);
   const touchedSince = st && SHA_RE.test(st.sha) ? makeTouchedSince((args) => { const r = d.run('git', args, d.repo, d.env); if (r.code !== 0) throw new Error(r.stderr); return r.stdout; }, st.sha) : undefined;
+  const fixedBy = st?.state === 'red' ? makeFixedBy(readDoneIdeas(d, st.finishedAt), st.finishedAt) : undefined;
   d.out(`${verdictLineOf(d)}\n`);
-  for (const l of morningReport({ status: st, fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime(), touchedSince })) d.out(`${l}\n`);
+  for (const l of morningReport({ status: st, fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime(), touchedSince, fixedBy, pruneBlockers: (bs) => pruneStaleRedBlockers(d, bs) })) d.out(`${l}\n`);
   const checked = readPrecheckChecked(d.statusDir);
   if (checked && 'kind' in checked) d.out(`precheck: unreadable ${checked.file}: ${checked.why}\n`);
   const pre = checked && 'kind' in checked ? undefined : checked;

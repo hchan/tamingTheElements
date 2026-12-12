@@ -1,0 +1,97 @@
+/* Versus montage steps (idea splash-and-montage-art, S6; dev flag ?ff=vsMontage). playMontage sets class montage-step-<kind> and
+   data-montage-* on the heading; the arena-intro / win / lose art already comes from screen-backdrop.css (splash.json groups), so
+   these rules only add a scrim, an element glow and the reveal side. No new art. Reduced motion shows the same cues with no movement. */
+.heading[data-montage-step] {
+  --montage: #ffd678;
+  --montage-scrim: linear-gradient(rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.5));
+  /* Readable heading over the live menu: warm bone colour, a dark halo, then the element glow. */
+  /* The global gold-leaf rule (main/02-menu-controls.css) clips the fill to the glyphs and makes it transparent: undo both. */
+  /* Inset so left/right-aligned reveal text never touches or crops at a viewport edge. */
+  /* .heading is width:100%: with content-box the padding would push the box past the edge. */
+  box-sizing: border-box;
+  padding-inline: max(1.5em, 24px);
+  color: #fff3d6;
+  -webkit-text-fill-color: #fff3d6;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  filter: none;
+  background-image: var(--montage-scrim);
+  text-shadow:
+    0 0 2px #000,
+    0 2px 4px #000,
+    0 0 0.6em rgb(0 0 0 / 0.9),
+    0 0 0.4em var(--montage);
+  box-shadow:
+    inset 0 0 4em 0.5em rgb(0 0 0 / 0.55),
+    inset 0 0 3em 0.2em var(--montage);
+}
+.heading[data-montage-element='fire'] {
+  --montage: #ff7a3c;
+}
+.heading[data-montage-element='water'] {
+  --montage: #4aa8ff;
+}
+.heading[data-montage-element='air'] {
+  --montage: #c9e6f2;
+}
+.heading[data-montage-element='earth'] {
+  --montage: #b08a52;
+}
+.heading.montage-step-backdrop {
+  filter: saturate(1.15);
+}
+.heading.montage-step-reveal {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--montage) 45%, transparent), transparent 55%), var(--montage-scrim);
+  text-align: left;
+}
+.heading.montage-step-reveal[data-montage-side='right'] {
+  background-image:
+    linear-gradient(to left, color-mix(in srgb, var(--montage) 45%, transparent), transparent 55%), var(--montage-scrim);
+  text-align: right;
+}
+.heading.montage-step-intro {
+  letter-spacing: 0.08em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heading.montage-step-backdrop {
+    animation: montageFade 600ms ease-out both;
+  }
+  .heading.montage-step-reveal {
+    animation: montageSlideL 450ms ease-out both;
+  }
+  .heading.montage-step-reveal[data-montage-side='right'] {
+    animation-name: montageSlideR;
+  }
+  .heading.montage-step-intro {
+    animation: montageFade 900ms ease-out both;
+  }
+}
+@keyframes montageFade {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes montageSlideL {
+  from {
+    transform: translateX(-2em);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes montageSlideR {
+  from {
+    transform: translateX(2em);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}

@@ -44,3 +44,20 @@ export function boardDrawList(layout: BoardLayout, state: DrawState): DrawItem[]
   for (const c of layout.cells) if (c.cursor) items.push({ kind: 'cursor', rect: c.rect, color: BAND_COLORS[c.band] });
   return items;
 }
+
+/** Power points held per side (a living piece of that side on the square); the same rule as core's heldPoints, on the local point type. */
+export function heldCounts(points: readonly DrawPoint[], pieces: BoardState['pieces']): readonly [number, number] {
+  const n: [number, number] = [0, 0];
+  for (const q of points) {
+    const p = pieces.find((pc) => pc.hp > 0 && pc.x === q.x && pc.y === q.y);
+    if (p !== undefined) n[p.side] += 1;
+  }
+  return n;
+}
+
+/** Readout text for the board corner; undefined when there are no power points (the readout stays dark). */
+export function heldText(points: readonly DrawPoint[] | undefined, pieces: BoardState['pieces']): string | undefined {
+  if (points === undefined || points.length === 0) return undefined;
+  const [a, b] = heldCounts(points, pieces);
+  return `Power points held: ${String(a)} - ${String(b)} of ${String(points.length)}`;
+}

@@ -33,7 +33,7 @@ Design decisions (proposed, owner autoapprove in force):
 
 Sliced follow-ups (in ideas/brainstorm/; sim ones queue behind the single sim claim, bump SIM_VERSION, goldens/baselines re-recorded with a stated reason):
 - [support-partner-target-helper](support-partner-target-helper.md)
-- [support-bench-heal](../brainstorm/support-bench-heal.md)
+- [support-bench-heal](../done/support-bench-heal.md)
 - [support-entry-boost](support-entry-boost-slice.md)
 - [support-partner-cleanse](support-partner-cleanse.md)
 - [support-bench-hud](../done/support-bench-hud.md)

@@ -60,7 +60,7 @@ describe('optimistic merge switch', () => {
     expect(ratchetTestsFor(['src/game/a.ts'])).toEqual(['tests/repo/file-size.test.ts', 'tests/repo/tte-hook-guard.test.ts']);
     expect(ratchetTestsFor(['docs/REPO-MAP.md'])).toEqual(['tests/repo/repo-map.test.ts']);
     expect(ratchetTestsFor(['docs/x.md', 'tools/a.ts'])).toEqual([]);
-    expect(ratchetTestsFor(['ideas/done/a.md'])).toEqual(['tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts']);
+    expect(ratchetTestsFor(['ideas/done/a.md'])).toEqual(['tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts', 'tests/repo/e2e-idea-paths.test.ts', 'tests/repo/docs-idea-paths.test.ts']);
     const dur = ratchetTestsFor(['tools/ci/e2e-durations.json']);
     expect(dur).toEqual(expect.arrayContaining(['tests/repo/touched-specs.test.ts', 'tests/repo/e2e-p0.test.ts']));
     expect(new Set(dur).size).toBe(dur.length);

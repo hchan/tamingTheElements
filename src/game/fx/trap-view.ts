@@ -74,7 +74,7 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
       const cy = y + TRAP_BOX_PX / 2;
       const tuck = clampSpanX(cx - TRAP_DECAL_HALF_PX, cx + TRAP_DECAL_HALF_PX, pf.x, pf.x + pf.w);
       // Each kind has its own silhouette and motion (trap-paint.ts); the label and the range outline below carry the reading.
-      paintTrap(g, parts.glow, kind, x + tuck, y, trapPhase(armLeft, lifeLeft, view.tick, reduced), alpha, TRAP_COLORS[kind] ?? 0xffffff);
+      paintTrap(g, parts.glow, kind, x + tuck, y, trapPhase(armLeft, lifeLeft, view.tick, reduced), alpha, TRAP_COLORS[kind] ?? 0xffffff, undefined, ar.trapOwner[i] ?? '', (ar.trapLatched[i] ?? 0) !== 0);
       // The trigger range: a dark outline under a thin ash one (element-muted), so it reads on any floor; thin while arming, firmer once armed.
       // (A faint dotted ground ellipse, not a box: dashes on the floor plane, brighter once armed.)
       const col = mute(TRAP_COLORS[kind] ?? 0xffffff, 0.35, 0.8);

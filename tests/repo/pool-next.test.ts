@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { classedCandidates, nextOutput, doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { orderNextLines, hasDoneTwin, blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, hasSimYes, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { orderNextLines, hasDoneTwin, blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, hasSimYes, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, hasOwnOpenIdea, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
@@ -36,6 +36,26 @@ describe('pool:check --next', () => {
   });
 });
 
+describe('--next needs a real open idea file', () => {
+  const files = (...xs: string[]) => (p: string) => xs.includes(p);
+  it('accepts a slug with its own brainstorm or in-progress file', () => {
+    expect(hasOwnOpenIdea('a', files('ideas/brainstorm/a.md'))).toBe(true);
+    expect(hasOwnOpenIdea('a', files('ideas/in-progress/a.md'))).toBe(true);
+  });
+  it('rejects a slug that only appears in text (no file of its own)', () => {
+    expect(hasOwnOpenIdea('resolve-e2e-connection-holding-front', files('ideas/brainstorm/other.md'))).toBe(false);
+  });
+  it('rejects a slug whose idea is in done/, even with a stale brainstorm copy', () => {
+    expect(hasOwnOpenIdea('a', files('ideas/done/a.md'))).toBe(false);
+    expect(hasOwnOpenIdea('a', files('ideas/done/a.md', 'ideas/brainstorm/a.md'))).toBe(false);
+  });
+  it('pickNext with that verdict skips the ghost slug', () => {
+    const rows = parseReady(['- ghost | size:S | files:a | shared: | sim:no | probe:', '- real | size:S | files:b | shared: | sim:no | probe:'].join('\n'));
+    const ex = files('ideas/brainstorm/real.md');
+    expect(pickNext(rows, (r) => (hasOwnOpenIdea(r.slug, ex) ? 0 : EXIT_DONE))?.slug).toBe('real');
+  });
+});
+
 describe('done twins', () => {
   it('matches the same slug or a whole-segment prefix variant, not unrelated slugs', () => {
     const done = new Set(['verify-arcade-pan-scrollx', 'a-b']);
@@ -59,7 +79,7 @@ describe('pool:check --next filtering', () => {
   it('hides done, sim (under hold) and art ideas and counts them by reason', () => {
     const p = partitionNext(all, (s) => s === 'e', true);
     expect(p.shown.map((x) => x.slug)).toEqual(['a']);
-    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0, 'sim-yes': 0, owner: 0, relay: 0 });
+    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0, 'sim-yes': 0, owner: 0, relay: 0, 'claude-only': 0 });
     expect(hiddenLine(p.hidden)).toBe('hidden 4: 1 done, 2 sim-held, 1 art');
   });
   it('hides Archon and gems ideas by slug, even when small', () => {

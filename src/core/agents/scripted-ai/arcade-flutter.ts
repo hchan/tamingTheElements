@@ -2,8 +2,8 @@ import { TrapKind } from '../../data/arcade';
 import { EMBER_FLUTTER_ENABLED, FLUTTER_BLAST_PX, FLUTTER_OWNER, TRAP_PLACE_PX } from '../../data/arcade-traps';
 import type { TrapView } from '../observation';
 
-/** Dark (AI usage rule for the Ember Flutter, signature-slot3-fiara): Fiara's AI plants the flutter when the foe is inside its chase reach. */
-export const ARCADE_AI_FLUTTER_ON = false;
+/** Live since SIM_VERSION 156 (AI usage rule for the Ember Flutter, signature-slot3-fiara): Fiara's AI plants the flutter when the foe is inside its chase reach. */
+export const ARCADE_AI_FLUTTER_ON = true;
 
 /** Nearest foe centre distance (px, Chebyshev) that still plants: the flutter lands TRAP_PLACE_PX ahead, so a closer foe is already inside its blast. Estimate. */
 export const ARCADE_AI_FLUTTER_MIN_PX = TRAP_PLACE_PX - FLUTTER_BLAST_PX;

@@ -7,7 +7,7 @@ import { extractSelectorNames, sourceTokens } from './css-selectors';
 const ROOT = resolve(import.meta.dirname, '../..');
 
 /** Class names built at runtime as `<prefix>${...}` in src (no literal token exists). */
-const RUNTIME_PREFIXES = ['el-', 'element-', 'preview-', 'chat-', 'testerBench-'];
+const RUNTIME_PREFIXES = ['el-', 'element-', 'preview-', 'chat-', 'testerBench-', 'montage-step-'];
 
 function tsFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

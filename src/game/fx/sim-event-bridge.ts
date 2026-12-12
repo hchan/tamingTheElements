@@ -24,6 +24,7 @@ const LESSON_KINDS: Readonly<Record<number, string>> = {
   [SimEventKind.patchHeal]: 'heal',
   [SimEventKind.projectileBlocked]: 'blocked',
   [SimEventKind.blastBlocked]: 'blocked',
+  [SimEventKind.projectileDiverted]: 'diverted',
 };
 const seen = new Set<string>();
 let maxTick = 0;

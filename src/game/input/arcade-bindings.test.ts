@@ -328,3 +328,12 @@ describe('C throws Snag in Arcade (QA r11)', () => {
     expect(commandFromHeld(DEFAULT_BINDINGS, new Set(['KeyC', 'KeyZ']), true, true, Cmd.secondary)).toBe(Cmd.secondary | Cmd.trap);
   });
 });
+
+describe('bench heal key', () => {
+  it('Arcade: the dedicated key sends the Element + Down chord bits; Classic sends nothing', () => {
+    const held = new Set([DEFAULT_BINDINGS.benchHeal[0] as string]);
+    expect(commandFromHeld(DEFAULT_BINDINGS, held, true, true)).toBe(Cmd.elemental | Cmd.down);
+    expect(commandFromHeld(DEFAULT_BINDINGS, held, true, false)).toBe(0);
+    expect(ACTION_LABELS.benchHeal).toBe('Bench Heal');
+  });
+});

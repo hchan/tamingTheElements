@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { scratchDir } from './helpers/scratch-root';
 import { duplicateIdeas, moveBlocker, moveToBrainstorm, progressStillOpen, STALE_SECONDS, staleIdeas } from '../../tools/ci/ideas-stale';
 
 describe('ideas-stale', () => {
@@ -47,7 +48,7 @@ describe('returnedToBrainstormText', () => {
 describe('moveToBrainstorm (apply step)', () => {
   const run = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8' });
   const mk = (): string => {
-    const root = mkdtempSync(join(resolve('.scratch'), 'idea-move-'));
+    const root = scratchDir('idea-move-');
     run(root, 'init', '-q');
     run(root, 'config', 'user.email', 't@t');
     run(root, 'config', 'user.name', 't');

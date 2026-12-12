@@ -1,6 +1,7 @@
 import type { CharacterId } from '@core/index';
 import { el, jumpToFightChip, markMoreBelow } from '../dom';
 import { select } from './arcade-versus';
+import { boardToggleRow, isBoardOn, type BoardToggleSpec } from './board-toggle';
 import { faceUrl } from './hero-panel';
 import { raceLabel, rosterView } from './roster-view';
 import '../styles/tour-pick.css';
@@ -242,7 +243,11 @@ export const TOUR_INTRO = 'Pick three heroes, then fight through nine stages. Yo
 export interface TourPickOptions {
   readonly races: readonly CharacterId[];
   readonly current: readonly [string, string, string];
-  readonly onStart: (v: { hero1: string; hero2: string; hero3: string }) => void;
+  readonly onStart: (v: { hero1: string; hero2: string; hero3: string; board?: boolean }) => void;
+  /** The Board toggle to show (null or absent: none; the caller passes it only while the `boardMenu` flag is on). */
+  readonly boardOption?: BoardToggleSpec | null;
+  /** The toggle's starting state. */
+  readonly board?: boolean;
 }
 
 const NAMES = ['hero1', 'hero2', 'hero3'] as const;
@@ -299,7 +304,7 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
   const actions = el('div', 'heroActions');
   actions.append(random, start, hint, back);
   const scroll = el('div', 'pickScroll');
-  scroll.append(intro, hidden, roster.node);
+  scroll.append(intro, ...(o.boardOption ? [boardToggleRow(o.boardOption, o.board === true)] : []), hidden, roster.node);
   form.append(jumpToFightChip([start, random]), scroll, actions);
   const more = markMoreBelow(scroll);
   const sync = (): void => {
@@ -323,7 +328,9 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
       if (live) live.textContent = 'Pick all three heroes first.';
       return;
     }
-    o.onStart(Object.fromEntries(new FormData(form)) as { hero1: string; hero2: string; hero3: string });
+    const values = Object.fromEntries(new FormData(form)) as { hero1: string; hero2: string; hero3: string };
+    const board = isBoardOn(form, o.boardOption);
+    o.onStart(board === undefined ? values : { ...values, board });
   });
   page.append(form);
   return page;
