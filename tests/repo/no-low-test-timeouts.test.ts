@@ -13,30 +13,34 @@ const OVERRIDE = /^\s*\},\s*([\d_]+)\);?\s*$|\{\s*timeout:\s*([\d_]+)\s*\}/;
 /** Polling-helper timeouts (`expect.poll`, `vi.waitFor`, `page.waitFor*`) are not per-test timeouts. */
 const POLL_HELPER = /\b(?:poll|waitFor\w*)\(/;
 
-/** Files that already pass a lower timeout (or a match like it, e.g. a spawn option) when this guard was added; shrink, never grow. */
-const LEGACY = new Set([
-  'tests/repo/browser-slot.test.ts',
-  'tests/repo/gpu-client-review.test.ts',
-  'tests/repo/pc-remote-upload-timeout.test.ts',
-  'tests/repo/portrait-body-plans-py.test.ts',
-  'tests/repo/portrait-mesh-py.test.ts',
-  'tests/repo/tick-lock.test.ts',
-]);
+/** A same-line `timeout-floor-ok: <reason>` comment keeps a deliberate low override. */
+const FLOOR_OK = /timeout-floor-ok:/;
+
+/** Lines of `text` that carry a per-test timeout below `floorMs`, as `<line> <ms> ms`. */
+export function lowOverrides(text: string, floorMs: number): string[] {
+  const low: string[] = [];
+  text.split('\n').forEach((line, i) => {
+    const m = OVERRIDE.exec(line);
+    const ms = Number((m?.[1] ?? m?.[2] ?? '').replaceAll('_', ''));
+    if (m && !FLOOR_OK.test(line) && !(m[2] !== undefined && POLL_HELPER.test(line)) && ms < floorMs) low.push(`${String(i + 1)} ${String(ms)} ms`);
+  });
+  return low;
+}
 
 describe('per-test timeouts', () => {
   it('no test file sets a timeout below the global one', () => {
     expect(globalMs).toBeGreaterThan(0);
     const files = execFileSync('git', ['ls-files', 'tests', 'src'], { cwd: ROOT, encoding: 'utf8' })
       .split('\n')
-      .filter((f) => f.endsWith('.test.ts') && !LEGACY.has(f));
-    const low: string[] = [];
-    for (const f of files) {
-      readFileSync(join(ROOT, f), 'utf8').split('\n').forEach((line, i) => {
-        const m = OVERRIDE.exec(line);
-        const ms = Number((m?.[1] ?? m?.[2] ?? '').replaceAll('_', ''));
-        if (m && !(m[2] !== undefined && POLL_HELPER.test(line)) && ms < globalMs) low.push(`${f}:${String(i + 1)} ${String(ms)} ms`);
-      });
-    }
-    expect(low, 'delete the override so the global timeout in vitest.config.ts applies').toEqual([]);
+      .filter((f) => f.endsWith('.test.ts'));
+    const low = files.flatMap((f) => lowOverrides(readFileSync(join(ROOT, f), 'utf8'), globalMs).map((l) => `${f}:${l}`));
+    expect(low, 'delete the override so the global timeout in vitest.config.ts applies, or mark the line `timeout-floor-ok: <reason>`').toEqual([]);
+  });
+
+  it('flags an unmarked low override and accepts one with the timeout-floor-ok marker', () => {
+    expect(lowOverrides('  }, 20_000);', 240_000)).toEqual(['1 20000 ms']);
+    expect(lowOverrides(`it("x", () => {}, { ${'timeout'}: 5_000 });`, 240_000)).toEqual(['1 5000 ms']);
+    expect(lowOverrides('  }, 20_000); // timeout-floor-ok: fails fast on purpose', 240_000)).toEqual([]);
+    expect(lowOverrides('  }, 240_000);', 240_000)).toEqual([]);
   });
 });
