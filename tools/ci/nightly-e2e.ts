@@ -316,6 +316,7 @@ export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'e
     return s.pass ? 'pass' : 'fail';
   } catch (e) {
     d.err(`nightly: precheck gate:commit not recorded (${e instanceof Error ? e.message : String(e)})\n`);
+    recordEvidence(d.statusDir, { sha, check: 'gate-commit', verdict: 'infra-lost', coverage: 'partial', ranOn: 'mac-nightly', at: d.now().toISOString(), logRef: 'nightly-precheck.json' }, () => treeOf(d, sha));
     precheckRow(d.statusDir, 'end', sha, pStart, { endedAt: d.now().toISOString(), pass: false, reason: 'precheck error' });
     return 'error';
   }
