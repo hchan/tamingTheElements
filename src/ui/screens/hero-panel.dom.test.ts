@@ -238,4 +238,10 @@ describe('heroPanel Trap row', () => {
     expect(row?.querySelector('.heroKey')?.textContent).toBe('3');
     expect(row?.querySelector('.heroAbilityDesc')?.textContent).toBe(trap?.description);
   });
+
+  it('shows Fiara\'s live signature trap, Ember Flutter', () => {
+    const p = heroPanel();
+    p.show('fiara' as CharacterId);
+    expect(p.node.querySelector('.heroAbilities .heroTrap b')?.textContent).toBe('Trap: Ember Flutter');
+  });
 });
