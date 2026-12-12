@@ -128,8 +128,8 @@ describe('labelsFromBindings', () => {
   });
   it('Charge wears 8 by default, and its own key once rebound away from Digit8', () => {
     expect(labelsFromBindings(DEFAULT_BINDINGS)[Cmd.charge]).toBe('8');
-    expect(labelsFromBindings(DEFAULT_BINDINGS, true)[Cmd.charge]).toBe('8');
-    expect(labelsFromBindings(bindSteal(DEFAULT_BINDINGS, 'charge', 0, 'KeyJ'), true)[Cmd.charge]).toBe('J');
+    expect(labelsFromBindings(DEFAULT_BINDINGS)[Cmd.charge]).toBe('8');
+    expect(labelsFromBindings(bindSteal(DEFAULT_BINDINGS, 'charge', 0, 'KeyJ'))[Cmd.charge]).toBe('J');
   });
   it('follows a rebinding', () => {
     const b = bindSteal(DEFAULT_BINDINGS, 'capture', 0, 'KeyV');

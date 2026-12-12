@@ -13,6 +13,7 @@ import { applyPrefsToDocument, getPrefs } from '../platform/a11y/prefs';
 import { getUiFlags } from '../platform/flags';
 import { createReplayStore } from '../platform/storage/replay-store';
 import { setBindings } from '../platform/input/bindings';
+import { decideKeysMovedNote } from '../platform/input/keys-moved-note';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import { createTesterStore, tester } from '../platform/tester/session';
 import { installTesterUi } from '@ui/tester/install';
@@ -60,6 +61,7 @@ function initAccessibility(): void {
   const save = loadSave();
   applyA11y(save);
   applyUiScale(save.displaySettings);
+  decideKeysMovedNote(save.keyBindings);
   setBindings(bindingsFromSave(save));
   applyTouchLayout();
   for (const q of ['(prefers-reduced-motion: reduce)', '(prefers-contrast: more)']) {

@@ -103,7 +103,7 @@ function createActionBar(ctx: ArenaInputContext, keyboard: KeyboardAgent): Actio
   let labelled: { bindings: Bindings; labels: KeyLabels } | undefined;
   const labels = (): KeyLabels => {
     const b = keyboard.currentBindings();
-    if (labelled?.bindings !== b) labelled = { bindings: b, labels: labelsFromBindings(b, arcade) };
+    if (labelled?.bindings !== b) labelled = { bindings: b, labels: labelsFromBindings(b) };
     return labelled.labels;
   };
   return new ActionBarView(

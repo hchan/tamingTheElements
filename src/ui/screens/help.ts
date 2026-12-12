@@ -4,6 +4,7 @@ import { installTabWrap } from '../tab-wrap';
 import { getPrefs } from '../../game/platform/a11y/prefs';
 import { getTutorialDone } from '../../game/platform/tutorial-setting';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
+import { dismissKeysMovedNote, keysMovedNoteDue, keysMovedText } from '../../game/platform/input/keys-moved-note';
 import { controlSections } from './help-controls';
 import {
   ARENA_NOTES,
@@ -174,9 +175,23 @@ function keyChip(k: string): HTMLElement {
   return kbd;
 }
 
+/** The one-time note that the number keys moved; Got it (or leaving the card) dismisses it for good. */
+function movedNote(b: Bindings): HTMLElement {
+  const note = el('p', 'helpKeysMoved', keysMovedText(b));
+  const ok = el('button', 'helpKeysMovedOk', 'Got it');
+  ok.type = 'button';
+  ok.addEventListener('click', () => {
+    dismissKeysMovedNote();
+    note.remove();
+  });
+  note.append(' ', ok);
+  return note;
+}
+
 /** First lessons: the fight loop as a numbered list, then the numbered action bar. */
 function howToFight(b: Bindings = getBindings()): HTMLElement {
   const body: Node[] = [];
+  if (keysMovedNoteDue()) body.push(movedNote(b));
   const ol = el('ol', 'helpSteps');
   for (const l of LESSONS) {
     const li = el('li');
