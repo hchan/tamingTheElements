@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { mergeLockLog, MERGE_LEASE_LOG } from '../../tools/ci/nightly-fix-land';
 import { afterEach, describe, expect, it } from 'vitest';
 import { acquireLock, DEFAULT_MAX_AGE_MS, makeOwner } from '../../tools/ci/gate-locks';
 import { lockedMessage, lockRootFor, MERGE_LOCK, MERGE_LOCK_MAX_AGE_MS, riskLaneLine, withMergeLock } from '../../tools/ci/merge-queue-pure';
@@ -57,5 +58,25 @@ describe('risk lane shadow line', () => {
   it('names the reason for risky and safe diffs', () => {
     expect(riskLaneLine(['src/core/sim.ts'])).toBe('risk lane: risky - sim core (src/core): src/core/sim.ts');
     expect(riskLaneLine(['docs/a.md'])).toBe('risk lane: safe - no risk path touched');
+  });
+});
+
+describe('merge lock reclaim log', () => {
+  it('records one reclaim reason in merge-lease.log for a dead-pid lock', () => {
+    const r = root();
+    expect(acquireLock({ root: r }, MERGE_LOCK, { ...makeOwner('dead'), pid: 2 ** 22 + 12345 })).toBe(true);
+    const reasons: string[] = [];
+    const write = mergeLockLog(r);
+    const res = withMergeLock({ root: r, log: (m) => { reasons.push(m); write(m); } }, 'new', () => 1);
+    expect(res.locked).toBe(false);
+    expect(reasons).toHaveLength(1);
+    expect(existsSync(join(r, MERGE_LEASE_LOG))).toBe(true);
+    expect(readFileSync(join(r, MERGE_LEASE_LOG), 'utf8')).toMatch(/^\d{4}-\d\d-\d\dT\S+ .+\n$/);
+  });
+  it('both callers pass a log in their lock options', () => {
+    const q = readFileSync(join(__dirname, '../../tools/ci/merge-queue.ts'), 'utf8');
+    const n = readFileSync(join(__dirname, '../../tools/ci/nightly-fix-land.ts'), 'utf8');
+    expect(q).toMatch(/withMergeLockAsync\(\{ root, log: /);
+    expect(n).toMatch(/withMergeLock\(\{ root: lockRoot, log: /);
   });
 });

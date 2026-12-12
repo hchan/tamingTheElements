@@ -1,10 +1,9 @@
 ---
-status: idea
+status: done
 priority: medium
 added: 2026-12-12
 sim: no
 size: S
-blocked-by: after 02:00 push (merge-queue* frozen)
 ---
 
 # merge-lock-reclaim-log
