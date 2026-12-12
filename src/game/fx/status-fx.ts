@@ -26,7 +26,7 @@ const hex = (n: number, r = 1): number[] => {
   return o;
 };
 
-/** Keyed by StatusId (adrenaline 1 .. superSlow 9, thorns 16 .. mending 20). Distinct silhouettes: bolt, flame, plate, veil ring, spokes, weight, streaks, shield, waves. */
+/** Keyed by StatusId (adrenaline 1 .. superSlow 9, thorns 16 .. mending 20, bleed 21, static 22). Distinct silhouettes: bolt, flame, plate, veil ring, spokes, weight, streaks, shield, waves. */
 export const STATUS_LOOKS: Readonly<Record<number, StatusLook>> = {
   1: { label: 'RUSH', hostile: false, color: 0x9a8a52, closed: false, icon: [-0.3, -1, 0.5, -0.1, -0.1, 0.05, 0.4, 1] },
   2: { label: 'FIRE', hostile: false, color: 0xa4573a, closed: true, icon: [0, -1, 0.55, -0.1, 0.4, 0.7, 0, 1, -0.4, 0.7, -0.55, -0.1] },
@@ -42,6 +42,8 @@ export const STATUS_LOOKS: Readonly<Record<number, StatusLook>> = {
   17: { label: 'WOUND', hostile: true, color: 0x8c4a46, closed: false, icon: [-0.8, -0.9, 0.8, 0.9, -0.2, -0.9, 0.9, 0.5, 0.5, 0.5, 0.5, 1] },
   18: { label: 'BURN', hostile: true, color: 0xb0643a, closed: true, icon: [0, -1, 0.3, -0.4, 0.7, -0.6, 0.6, 0.4, 0, 1, -0.6, 0.4, -0.7, -0.6, -0.3, -0.4] },
   19: { label: 'VENOM', hostile: true, color: 0x6f8a4a, closed: true, icon: [0, -1, 0.6, 0, 0.5, 0.7, 0, 1, -0.5, 0.7, -0.6, 0] },
+  21: { label: 'BLEED', hostile: true, color: 0x7a3a36, closed: false, icon: [0, -1, 0.5, -0.1, 0.55, 0.5, 0, 1, -0.55, 0.5, -0.5, -0.1, 0, -1, 0, 0.2] },
+  22: { label: 'SHOCK', hostile: true, color: 0x8a96a0, closed: false, icon: [-0.8, 0, 0.8, 0, 0, -0.8, 0, 0.8, -0.55, -0.55, 0.55, 0.55, -0.55, 0.55, 0.55, -0.55] },
   20: { label: 'MEND', hostile: false, color: 0x7a9a78, closed: false, icon: [0, -0.9, 0, 0.9, -0.9, 0, 0.9, 0, -0.5, -0.5, 0.5, 0.5] },
 };
 /** Hidden Ember prime (kindled, 15): drawn on the caster only, never a chip or a sound, so it is not in STATUS_LOOKS. */
@@ -55,7 +57,7 @@ export type StatusCueKind = 'cast' | 'hit' | 'cleanse' | 'click';
 export type StatusCueElement = 'water' | 'fire' | 'air' | 'earth';
 
 /** Element voice per StatusId (rush/veil/fast air, fire fire, rock/guard/slow earth, freeze/tide water). */
-const CUE_ELEMENT: Readonly<Record<number, StatusCueElement>> = { 1: 'air', 2: 'fire', 3: 'earth', 4: 'air', 5: 'water', 6: 'earth', 7: 'air', 8: 'earth', 9: 'water', 16: 'earth', 17: 'air', 18: 'fire', 19: 'earth', 20: 'water' };
+const CUE_ELEMENT: Readonly<Record<number, StatusCueElement>> = { 1: 'air', 2: 'fire', 3: 'earth', 4: 'air', 5: 'water', 6: 'earth', 7: 'air', 8: 'earth', 9: 'water', 16: 'earth', 17: 'air', 18: 'fire', 19: 'earth', 20: 'water', 21: 'earth', 22: 'air' };
 
 /** Existing playSfx voice for a status starting or ending: buffs cast and fade with a click; debuffs hit and end with a cleanse. */
 export function statusCue(status: number, phase: 'apply' | 'expire'): { kind: StatusCueKind; element: StatusCueElement } | undefined {
