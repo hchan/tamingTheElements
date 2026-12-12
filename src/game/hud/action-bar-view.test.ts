@@ -106,7 +106,7 @@ describe('ActionBarView', () => {
     const r = rig({ bar: bar() });
     r.v.update();
     expect(r.v.currentSlots.map((s) => s.kind)).toEqual(['ability', 'ability', 'swap']);
-    expect(r.texts.map((t) => t.text)).toEqual(['1', '2', '3']);
+    expect(r.texts.map((t) => t.text)).toEqual(['1', '2', '9']);
     const [back, g] = r.gfx;
     // slot 1 is cooling, slot 2 is a dead swap: two shaded polygons; slot 0 is ready.
     expect(g?.calls.filter((c) => c === 'fillPath')).toHaveLength(2);
@@ -135,7 +135,7 @@ describe('ActionBarView', () => {
     expect(trap.images[3]?.visible).toBe(true);
     expect(trap.images[3]?.texture.key).toBe(ACTION_SHEET);
     expect(trap.images[3]?.frame.name).toBe(`a${String(ACTION_ICON.trap)}`);
-    expect(trap.texts[3]?.text).toBe('0\nTrap 1/2');
+    expect(trap.texts[3]?.text).toBe('3\nTrap 1/2');
     expect(trap.gfx[1]?.calls).not.toContain('strokeCircle');
   });
 
@@ -171,7 +171,7 @@ describe('ActionBarView', () => {
     r.v.update();
     const keys = r.texts.filter((t, n) => n % 2 === 0).map((t) => t.text);
     const words = r.texts.filter((t, n) => n % 2 === 1).map((t) => t.text);
-    expect(keys.slice(0, 3)).toEqual(['1', '2', '3']);
+    expect(keys.slice(0, 3)).toEqual(['1', '2', '9']);
     expect(words.slice(0, 3)).toEqual(['Attack', 'Special', 'Tag']);
     expect(words[3]).toBe('Trap 1/2');
     expect(r.texts.every((t) => !t.text.includes('\n'))).toBe(true);

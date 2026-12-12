@@ -65,7 +65,7 @@ describe('firstRunHint', () => {
     window.dispatchEvent(new Event(ROUND_OVER_EVENT));
     expect(card?.classList.contains('firstRunFade')).toBe(true);
     expect(firstRunSeen(store)).toBe(true);
-    expect(firstRunLines(DEFAULT_BINDINGS, true, undefined, true).join(' ')).toContain('Tag with 3');
+    expect(firstRunLines(DEFAULT_BINDINGS, true, undefined, true).join(' ')).toContain('Tag with 9');
     expect(firstRunLines(DEFAULT_BINDINGS, true, undefined, false).join(' ')).not.toMatch(/Tag/);
   });
 
@@ -132,7 +132,7 @@ describe('firstRunHint', () => {
 
   it('has a one-line short form that keeps the key names and drops Snag or Tag when absent (QA r31)', () => {
     const line = firstRunShortLine(DEFAULT_BINDINGS);
-    expect(line).toMatch(/Attack 1.*Dash 7.*Guard 8.*Super 9.*Tag 3/);
+    expect(line).toMatch(/Attack 1.*Dash 7.*Guard 6.*Super 5.*Tag 9/);
     expect(line).toMatch(/Snag C/);
     expect(firstRunShortLine(DEFAULT_BINDINGS, false, false)).not.toMatch(/Snag|Tag/);
   });
@@ -141,7 +141,7 @@ describe('firstRunHint', () => {
     expect(firstRunLines({ ...DEFAULT_BINDINGS, dash: ['KeyV'] }).join(' ')).toContain('Dash with V');
   });
 
-  it('names every key exactly as the action bar labels it (Dash 7, Guard 8, Super 9, Tag 3, Cleanse =)', () => {
+  it('names every key exactly as the action bar labels it (Dash 7, Guard 6, Super 5, Tag 9, Cleanse =)', () => {
     const text = firstRunLines(DEFAULT_BINDINGS).join(' ');
     expect(text).toContain('Attack with 1 or Space.');
     expect(text).toContain('Second attack with 2 or Enter.');
@@ -150,12 +150,12 @@ describe('firstRunHint', () => {
     expect(named).not.toMatch(/Strike|Special/);
     expect(text).toContain('Snag with C');
     expect(text).toContain('Dash with 7;');
-    expect(text).toContain('hold 8 to Guard');
-    expect(text).toContain('press 9.');
-    expect(text).toContain('Tag with 3 ');
+    expect(text).toContain('hold 6 to Guard');
+    expect(text).toContain('press 5.');
+    expect(text).toContain('Tag with 9 ');
     expect(text).toContain('press = to Cleanse');
     for (const a of ['slot1', 'dash', 'guard', 'super', 'slot3', 'cleanse'] as const) expect(actionKeyLabel(DEFAULT_BINDINGS, a)).toMatch(/\S/);
-    expect(Object.values(labelsFromBindings(DEFAULT_BINDINGS))).toEqual(expect.arrayContaining(['7', '8', '9', '=']));
+    expect(Object.values(labelsFromBindings(DEFAULT_BINDINGS))).toEqual(expect.arrayContaining(['7', '6', '5', '=']));
   });
 
   it('describes the live keys and uses no banned word', () => {

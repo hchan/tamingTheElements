@@ -21,9 +21,9 @@ test('tag-in at the left wall with the foe in contact enters from above', async 
   const [foe] = await characters(page, 1);
   await page.evaluate(`window.__TTE__.arena.place(${String(lead?.id)}, 80, 380, 1)`);
   await page.evaluate(`window.__TTE__.arena.place(${String(foe?.id)}, 180, 380, -1)`);
-  await page.keyboard.down('Digit3');
+  await page.keyboard.down('Digit9');
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-  await page.keyboard.up('Digit3');
+  await page.keyboard.up('Digit9');
   await frames(page);
   await testInfo.attach('tag-left-wall', { body: await page.screenshot(), contentType: 'image/png' });
   // The wall entry starts a full body height above rest, so the incoming sprite clears the foe's sprite instead of overlapping the wall side.

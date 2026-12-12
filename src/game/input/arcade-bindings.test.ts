@@ -1,7 +1,7 @@
 import { Cmd, type ObservationView } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import {
-  ACTION_LABELS, DEFAULT_BINDINGS, GAME_ACTIONS, RESERVED_CODES, SHARED_CODE, actionForCode, bindSteal, parseBindings, tryBind,
+  ACTION_LABELS, DEFAULT_BINDINGS, GAME_ACTIONS, RESERVED_CODES, actionForCode, bindSteal, parseBindings, tryBind,
 } from '../platform/input/bindings';
 import { ARCADE_PAD, DEFAULT_PAD, PadButton, commandFromPad, type PadSnapshot } from './gamepad';
 import { ACTION_COMMAND, ARCADE_ONLY, commandFromHeld, snagCommand, type KeyInput } from './key-map';
@@ -20,10 +20,9 @@ const bitsOf = (c: Record<number, number>): number[] => Object.values(c);
 
 describe('super key binding: no conflicts', () => {
   it('defaults to plain X, a bindable key that no other action uses', () => {
-    expect(DEFAULT_BINDINGS.super).toEqual(['KeyX', 'Digit9']);
+    expect(DEFAULT_BINDINGS.super).toEqual(['KeyX', 'Digit5']);
     expect(RESERVED_CODES.has('KeyX')).toBe(false);
-    // Digit5 is the one shared default code: Swap 3 in Classic, Charge in Arcade (bindings.ts SHARED_CODE).
-    const codes = GAME_ACTIONS.flatMap((a) => [...DEFAULT_BINDINGS[a]]).filter((c) => c !== SHARED_CODE);
+    const codes = GAME_ACTIONS.flatMap((a) => [...DEFAULT_BINDINGS[a]]);
     expect(new Set(codes).size).toBe(codes.length);
     expect(actionForCode(DEFAULT_BINDINGS, 'KeyX')).toBe('super');
     expect(ACTION_LABELS.super).toBe('Super');
@@ -46,8 +45,8 @@ describe('super key binding: no conflicts', () => {
     const b = parseBindings({ capture: ['KeyX'], up: ['KeyI'] });
     expect(b.capture).toEqual(['KeyX']);
     expect(b.up).toEqual(['KeyI']);
-    expect(b.super).toEqual(['Digit9']);
-    expect(parseBindings({ up: ['KeyI'] }).super).toEqual(['KeyX', 'Digit9']);
+    expect(b.super).toEqual(['Digit5']);
+    expect(parseBindings({ up: ['KeyI'] }).super).toEqual(['KeyX', 'Digit5']);
   });
 });
 
@@ -107,7 +106,7 @@ describe('super pad button: RT in Arcade, Classic pad unchanged', () => {
 describe('dash and guard keys (WP-arcade-defence-view): E and Q, rebindable, Arcade only', () => {
   it('default to plain E and Q, bindable keys no other action uses, labelled as Arcade actions', () => {
     expect(DEFAULT_BINDINGS.dash).toEqual(['KeyE', 'Digit7']);
-    expect(DEFAULT_BINDINGS.guard).toEqual(['KeyQ', 'Digit8']);
+    expect(DEFAULT_BINDINGS.guard).toEqual(['KeyQ', 'Digit6']);
     for (const c of ['KeyE', 'KeyQ']) expect(RESERVED_CODES.has(c)).toBe(false);
     expect(actionForCode(DEFAULT_BINDINGS, 'KeyE')).toBe('dash');
     expect(actionForCode(DEFAULT_BINDINGS, 'KeyQ')).toBe('guard');
@@ -125,7 +124,7 @@ describe('dash and guard keys (WP-arcade-defence-view): E and Q, rebindable, Arc
     expect(r.ok).toBe(false);
     const moved = bindSteal(DEFAULT_BINDINGS, 'dash', 0, 'KeyQ');
     expect(moved.dash).toEqual(['KeyQ', 'Digit7']);
-    expect(moved.guard).toEqual(['Digit8']);
+    expect(moved.guard).toEqual(['Digit6']);
     const ok = tryBind(DEFAULT_BINDINGS, 'guard', 1, 'KeyG');
     expect(ok.ok && ok.bindings.guard).toEqual(['KeyQ', 'KeyG']);
   });
@@ -134,8 +133,8 @@ describe('dash and guard keys (WP-arcade-defence-view): E and Q, rebindable, Arc
     expect(b.slot1).toEqual(['KeyE']);
     expect(b.capture).toEqual(['KeyQ']);
     expect(b.dash).toEqual(['Digit7']);
-    expect(b.guard).toEqual(['Digit8']);
-    expect(parseBindings({ up: ['KeyI'] })).toMatchObject({ dash: ['KeyE', 'Digit7'], guard: ['KeyQ', 'Digit8'] });
+    expect(b.guard).toEqual(['Digit6']);
+    expect(parseBindings({ up: ['KeyI'] })).toMatchObject({ dash: ['KeyE', 'Digit7'], guard: ['KeyQ', 'Digit6'] });
   });
   it('held E and Q send dash and guard in Arcade only, and Shift-Q stays the tester cheat', () => {
     const held = new Set(['KeyE', 'KeyQ']);
@@ -162,7 +161,7 @@ describe('dash and guard keys (WP-arcade-defence-view): E and Q, rebindable, Arc
 
 describe('weather key and pad button (WP-arcade-weather-view): R and pad X, rebindable, Arcade only', () => {
   it('defaults to plain R, a bindable key no other action uses, labelled as an Arcade action', () => {
-    expect(DEFAULT_BINDINGS.weather).toEqual(['KeyR', 'Digit6']);
+    expect(DEFAULT_BINDINGS.weather).toEqual(['KeyR', 'Digit4']);
     expect(RESERVED_CODES.has('KeyR')).toBe(false);
     expect(actionForCode(DEFAULT_BINDINGS, 'KeyR')).toBe('weather');
     expect(ACTION_LABELS.weather).toBe('Weather');
@@ -174,16 +173,16 @@ describe('weather key and pad button (WP-arcade-weather-view): R and pad X, rebi
     expect(tryBind(DEFAULT_BINDINGS, 'up', 1, 'KeyR')).toEqual({ ok: false, reason: 'conflict', with: 'weather' });
     expect(tryBind(DEFAULT_BINDINGS, 'weather', 0, 'KeyF')).toEqual({ ok: false, reason: 'reserved' });
     const moved = bindSteal(DEFAULT_BINDINGS, 'weather', 0, 'KeyQ');
-    expect(moved.weather).toEqual(['KeyQ', 'Digit6']);
-    expect(moved.guard).toEqual(['Digit8']);
+    expect(moved.weather).toEqual(['KeyQ', 'Digit4']);
+    expect(moved.guard).toEqual(['Digit6']);
     const ok = tryBind(DEFAULT_BINDINGS, 'weather', 1, 'KeyT');
     expect(ok.ok && ok.bindings.weather).toEqual(['KeyR', 'KeyT']);
   });
   it('a save from before keeps the player keys: R already in use leaves the weather unbound', () => {
     const b = parseBindings({ slot3: ['KeyR'] });
     expect(b.slot3).toEqual(['KeyR']);
-    expect(b.weather).toEqual(['Digit6']);
-    expect(parseBindings({ up: ['KeyI'] }).weather).toEqual(['KeyR', 'Digit6']);
+    expect(b.weather).toEqual(['Digit4']);
+    expect(parseBindings({ up: ['KeyI'] }).weather).toEqual(['KeyR', 'Digit4']);
   });
   it('held R sends the weather in Arcade only, from the keyboard agent too', () => {
     const held = new Set(['KeyR']);
@@ -208,7 +207,7 @@ describe('weather key and pad button (WP-arcade-weather-view): R and pad X, rebi
 
 describe('charge key and pad button (WP-arcade-charge): H and pad R3, rebindable, Arcade only', () => {
   it('defaults to plain H, bindable, labelled as an Arcade action; F stays the reserved fullscreen key', () => {
-    expect(DEFAULT_BINDINGS.charge).toEqual(['KeyH', 'Digit5']);
+    expect(DEFAULT_BINDINGS.charge).toEqual(['KeyH', 'Digit8']);
     expect(actionForCode(DEFAULT_BINDINGS, 'KeyH')).toBe('charge');
     expect(ACTION_LABELS.charge).toBe('Charge');
     expect(ACTION_COMMAND.charge).toBe(Cmd.charge);
@@ -228,43 +227,43 @@ describe('charge key and pad button (WP-arcade-charge): H and pad R3, rebindable
   });
 });
 
-describe('numbered action row keys (5 Charge, 6 Weather, 7 Dash, 8 Guard, 9 Super)', () => {
-  const digits: [string, number][] = [['Digit5', Cmd.charge], ['Digit6', Cmd.weather], ['Digit7', Cmd.dash], ['Digit8', Cmd.guard], ['Digit9', Cmd.super]];
+describe('numbered action row keys (3 Trap, 4 Weather, 5 Super, 6 Guard, 7 Dash, 8 Charge, 9 Tag, 0 Tag 2)', () => {
+  const digits: [string, number][] = [['Digit3', Cmd.trap], ['Digit4', Cmd.weather], ['Digit5', Cmd.super], ['Digit6', Cmd.guard], ['Digit7', Cmd.dash], ['Digit8', Cmd.charge]];
   it('send the Arcade action in Arcade', () => {
     for (const [code, bit] of digits) expect(commandFromHeld(DEFAULT_BINDINGS, new Set([code]), true, true), code).toBe(bit);
   });
-  it('Classic is unchanged: Digit5 is Swap 3, Digit6 to 9 send nothing', () => {
-    expect(commandFromHeld(DEFAULT_BINDINGS, new Set(['Digit5']), true, false)).toBe(Cmd.swap3);
-    expect(commandFromHeld(DEFAULT_BINDINGS, new Set(['Digit5']), true)).toBe(Cmd.swap3);
-    for (const [code] of digits.slice(1)) expect(commandFromHeld(DEFAULT_BINDINGS, new Set([code]), true, false), code).toBe(0);
-    // The Classic keys keep their bits with the Arcade flag on (Digit3 and 4 are still Tag and Tag 2).
-    expect(commandFromHeld(DEFAULT_BINDINGS, new Set(['Digit3', 'Digit4']), true, true)).toBe(Cmd.swap1 | Cmd.swap2);
+  it('Classic: Digit9 and Digit0 are Tag and Tag 2, Digit3 to 8 send nothing', () => {
+    expect(commandFromHeld(DEFAULT_BINDINGS, new Set(['Digit9']), true, false)).toBe(Cmd.swap1);
+    expect(commandFromHeld(DEFAULT_BINDINGS, new Set(['Digit0']), true)).toBe(Cmd.swap2);
+    for (const [code] of digits) expect(commandFromHeld(DEFAULT_BINDINGS, new Set([code]), true, false), code).toBe(0);
+    // The Classic keys keep their bits with the Arcade flag on (Digit9 and 0 are still Tag and Tag 2).
+    expect(commandFromHeld(DEFAULT_BINDINGS, new Set(['Digit9', 'Digit0']), true, true)).toBe(Cmd.swap1 | Cmd.swap2);
   });
-  it('the keyboard agent reads Digit5 as Charge in Arcade and Swap 3 in Classic', () => {
+  it('the keyboard agent reads Digit8 as Charge and Digit9 as Tag, in both rulesets', () => {
     for (const arcade of [true, false]) {
       const agent = new KeyboardAgent({ capturable: () => false, arcade });
-      agent.handle(key('down', 'Digit5'));
+      agent.handle(key('down', 'Digit8'));
       agent.handle(key('down', 'Digit9'));
-      expect(agent.observe(view)).toBe(arcade ? Cmd.charge | Cmd.super : Cmd.swap3);
+      expect(agent.observe(view)).toBe(arcade ? Cmd.charge | Cmd.swap1 : Cmd.swap1);
     }
   });
-  it('a player who rebinds Charge away from Digit5 keeps Swap 3 on it', () => {
+  it('a player who rebinds Charge away from Digit8 can give Digit8 to another action', () => {
     const b = bindSteal(DEFAULT_BINDINGS, 'charge', 0, 'KeyJ');
-    expect(b.charge).toEqual(['KeyJ', 'Digit5']);
-    expect(commandFromHeld(b, new Set(['Digit5']), true, true)).toBe(Cmd.charge);
+    expect(b.charge).toEqual(['KeyJ', 'Digit8']);
+    expect(commandFromHeld(b, new Set(['Digit8']), true, true)).toBe(Cmd.charge);
     const c = tryBind(b, 'charge', 1, 'KeyK');
-    expect(c.ok && commandFromHeld(c.bindings, new Set(['Digit5']), true, true)).toBe(Cmd.swap3);
+    expect(c.ok && commandFromHeld(c.bindings, new Set(['Digit8']), true, true)).toBe(0);
   });
 });
 
-describe('Trap input (WP 39): Z, 0 and pad Y, Arcade only', () => {
-  it('Z and 0 send the Trap bit in Arcade, and Capture\'s C sends nothing there', () => {
-    for (const code of ['KeyZ', 'Digit0']) expect(commandFromHeld(DEFAULT_BINDINGS, new Set([code]), true, true), code).toBe(Cmd.trap);
+describe('Trap input (WP 39): Z, 3 and pad Y, Arcade only', () => {
+  it('Z and 3 send the Trap bit in Arcade, and Capture\'s C sends nothing there', () => {
+    for (const code of ['KeyZ', 'Digit3']) expect(commandFromHeld(DEFAULT_BINDINGS, new Set([code]), true, true), code).toBe(Cmd.trap);
     expect(commandFromHeld(DEFAULT_BINDINGS, new Set(['KeyC']), true, true)).toBe(0);
   });
-  it('Classic: C is Capture as before, Z and 0 send nothing', () => {
+  it('Classic: C is Capture as before, Z and 3 send nothing', () => {
     expect(commandFromHeld(DEFAULT_BINDINGS, new Set(['KeyC']), true, false)).toBe(Cmd.capture);
-    for (const code of ['KeyZ', 'Digit0']) expect(commandFromHeld(DEFAULT_BINDINGS, new Set([code]), true, false), code).toBe(0);
+    for (const code of ['KeyZ', 'Digit3']) expect(commandFromHeld(DEFAULT_BINDINGS, new Set([code]), true, false), code).toBe(0);
   });
   it('is not F (fullscreen), has a label, and conflicts with other keys like any action', () => {
     expect(DEFAULT_BINDINGS.trap).not.toContain('KeyF');
@@ -309,7 +308,7 @@ describe('Element input (FUN-DESIGN 2.24): V, minus and pad L3, Arcade only, a h
     agent.handle(key('up', 'KeyV'));
     expect(agent.observe(view)).toBe(0);
     const swapper = new KeyboardAgent({ capturable: () => false, arcade: false });
-    swapper.handle(key('down', 'Digit4'));
+    swapper.handle(key('down', 'Digit0'));
     expect(swapper.observe(view)).toBe(Cmd.swap2);
     expect(swapper.observe(view)).toBe(0);
   });

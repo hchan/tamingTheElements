@@ -23,15 +23,15 @@ describe('KeyboardAgent', () => {
 
   it('a tap released before the next observation still counts, once', () => {
     const { agent } = make();
-    agent.handle(key('down', 'Digit3'));
-    agent.handle(key('up', 'Digit3'));
+    agent.handle(key('down', 'Digit9'));
+    agent.handle(key('up', 'Digit9'));
     expect(agent.observe(view) & Cmd.swap1).toBe(Cmd.swap1);
     expect(agent.observe(view) & Cmd.swap1).toBe(0);
   });
 
   it('a blur drops a pending tap', () => {
     const { agent } = make();
-    agent.handle(key('down', 'Digit3'));
+    agent.handle(key('down', 'Digit9'));
     agent.releaseAll();
     expect(agent.observe(view)).toBe(0);
   });
@@ -41,7 +41,7 @@ describe('KeyboardAgent', () => {
     agent.handle(key('down', 'Space'));
     agent.handle(key('down', 'Enter'));
     expect(agent.observe(view)).toBe(Cmd.primary | Cmd.secondary);
-    agent.handle(key('down', 'Digit3'));
+    agent.handle(key('down', 'Digit9'));
     expect(agent.observe(view) & Cmd.swap1).toBe(Cmd.swap1);
   });
 

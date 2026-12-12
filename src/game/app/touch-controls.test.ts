@@ -49,8 +49,8 @@ describe('touch controls', () => {
     for (const n of [1, 2, 3] as const) expect(touchButtons(n)).toHaveLength(n + 8);
     const b = touchButtons(3);
     expect(b.map((x) => x.id)).toEqual(TOUCH.map((l) => `arcade${l}`));
-    expect(b[6]?.textContent).toBe('4\nTag 2');
-    expect(b[7]?.textContent).toBe('0\nTrap');
+    expect(b[6]?.textContent).toBe('0\nTag 2');
+    expect(b[7]?.textContent).toBe('3\nTrap');
     expect(b[8]?.textContent).toBe('-\nElement');
     expect(b[9]?.textContent).toBe('=\nCleanse');
     expect(b[10]?.id).toBe('arcadeRun');
@@ -130,9 +130,9 @@ describe('keyboard activation', () => {
 });
 
 describe('numbered action row', () => {
-  it('labels each button with its key number, Charge H, Weather 6 to Super 9, Tag 3 and 4', () => {
+  it('labels each button with its key number, Charge 8, Trap 3 to Dash 7, Tag 9 and 0', () => {
     stubDom(true);
-    expect(touchButtons(3).map((b) => b.textContent)).toEqual(['9\nSuper', '8\nGuard', '7\nDash', '6\nWeather', 'H\nCharge', '3\nTag', '4\nTag 2', '0\nTrap', '-\nElement', '=\nCleanse', '`\nRun']);
+    expect(touchButtons(3).map((b) => b.textContent)).toEqual(['5\nSuper', '6\nGuard', '7\nDash', '4\nWeather', '8\nCharge', '9\nTag', '0\nTag 2', '3\nTrap', '-\nElement', '=\nCleanse', '`\nRun']);
   });
 
   it('Element wears the - key (after 0) and follows a rebinding', () => {
@@ -158,7 +158,7 @@ describe('numbered action row', () => {
   it('leaves Charge out when no hero is melee, keeps the other numbers and closes the gap in the layout', () => {
     stubDom(true);
     const b = touchButtons(2, [false, false]);
-    expect(b.map((x) => x.textContent)).toEqual(['9\nSuper', '8\nGuard', '7\nDash', '6\nWeather', '3\nTag', '0\nTrap', '-\nElement', '=\nCleanse', '`\nRun']);
+    expect(b.map((x) => x.textContent)).toEqual(['5\nSuper', '6\nGuard', '7\nDash', '4\nWeather', '9\nTag', '3\nTrap', '-\nElement', '=\nCleanse', '`\nRun']);
     expect(touchButtons(2, [false, true])).toHaveLength(10);
     expect(touchButtons(1)).toHaveLength(9);
   });
@@ -174,10 +174,10 @@ describe('numbered action row', () => {
     stubDom(false);
     const b = btn('Super');
     setTouchText(b as never, 'Super', '40%');
-    expect(b.textContent).toBe('9\nSuper\n40%');
-    expect(b.attrs['aria-label']).toBe('9 Super, 40%');
+    expect(b.textContent).toBe('5\nSuper\n40%');
+    expect(b.attrs['aria-label']).toBe('5 Super, 40%');
     setTouchText(b as never, 'Super');
-    expect(b.textContent).toBe('9\nSuper');
+    expect(b.textContent).toBe('5\nSuper');
   });
 
   it('reads ready or a percentage for Super and Weather and the swap cooldown for Tag', () => {

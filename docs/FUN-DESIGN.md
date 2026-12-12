@@ -920,10 +920,10 @@ Warcraft warrior's Charge. It gives melee heroes a gap closer, the way weather a
 
 - **Who:** Arcade-only action for heroes whose primary ability is melee (the same ranged/melee rule as the weather charge).
   Own input bit (masked in Classic), key H (F is the fullscreen toggle) / pad R3 by default, rebindable, with a touch button (`#arcadeCharge`).
-  **Numbered action row:** the Arcade actions also have number keys beside their letters, 5 Charge, 6 Weather, 7 Dash, 8 Guard, 9 Super
-  (Tag and Tag 2 are 3 and 4), and the touch buttons wear them (`5 Charge`, with the ready state in words: `ready`, a percentage or seconds;
-  Dash, Guard and Charge have no read-out yet). Digit5 is also Swap 3, the fourth hero a Classic party has: in Arcade (at most three
-  heroes) `key-map` reads Digit5 as Charge, in Classic it stays Swap 3, bit for bit. The Charge button is left out when none of the
+  **Numbered action row (remapped 2026-12-12):** the Arcade actions also have number keys beside their letters, 3 Trap, 4 Weather, 5 Super,
+  6 Guard, 7 Dash, 8 Charge (Tag and Tag 2 close the row at 9 and 0), and the touch buttons wear them (`8 Charge`, with the ready state in
+  words: `ready`, a percentage or seconds; Dash, Guard and Charge have no read-out yet). No two defaults share a key now (Tag 3, the fourth
+  hero a Classic party has, sits on Backslash). The Charge button is left out when none of the
   player's heroes is melee; the other buttons keep their numbers. Saves that already name an action keep their own keys.
 - **Move:** the hero rushes toward the opponent along the straight line (8-way snapped, 12 ticks at 5x speed, up to 360 px),
   stopping when it touches the opponent. Not invulnerable (unlike dash); it is interrupted by a stun or freeze, and it

@@ -19,9 +19,9 @@ test.describe('tag-out stinger shot', () => {
     await waitForArena(page, { timeout: 90_000 });
     await page.evaluate(`window.__TTE__.arena.step(110)`);
     const raf = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
-    await page.keyboard.down('Digit3');
+    await page.keyboard.down('Digit9');
     await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-    await page.keyboard.up('Digit3');
+    await page.keyboard.up('Digit9');
     // Ticks 10 and 12 after the tag: the ghost is mid-slide while the entrance flash has faded.
     let at = 0;
     for (const tick of [10, 12]) {

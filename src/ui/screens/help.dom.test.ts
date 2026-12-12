@@ -185,16 +185,16 @@ describe('helpScreen (DOM)', () => {
     expect(root.querySelector('#helpLessonsHeading')?.textContent).toBe('How to fight');
     expect(root.querySelector('#helpPickerHeading')?.textContent).toBe('Choosing your heroes');
     const keys = [...root.querySelectorAll('.helpBar kbd')].map((k) => k.textContent);
-    expect(keys).toEqual(['1', '2', '3', '4', 'H', '5', 'R', '6', 'E', '7', 'Q', '8', 'X', '9', 'Z', '0', 'V', '-', '=', '`']);
+    expect(keys).toEqual(['1', '2', 'Z', '3', 'R', '4', 'X', '5', 'Q', '6', 'E', '7', 'H', '8', '9', '0', 'V', '-', '=', '`']);
     const rows = [...root.querySelectorAll('.helpBar li')].map((li) => li.textContent);
-    expect(rows).toContain('H / 5 Charge');
-    expect(rows).toContain('X / 9 Super');
+    expect(rows).toContain('H / 8 Charge');
+    expect(rows).toContain('X / 5 Super');
     expect(rows).toContain('E / 7 Dash');
     expect(root.querySelector('.helpPicker')?.textContent).toMatch(/x button/);
   });
 
   it('announces a symbol alt key on the action bar as a word', () => {
-    setBindings({ ...DEFAULT_BINDINGS, charge: ['Semicolon', 'Digit5'] });
+    setBindings({ ...DEFAULT_BINDINGS, charge: ['Semicolon', 'Digit8'] });
     const root = document.createElement('div');
     helpScreen().mount(root);
     const row = [...root.querySelectorAll('.helpBar li')].find((li) => li.textContent.includes('Charge'));
@@ -265,7 +265,7 @@ describe('helpScreen (DOM)', () => {
     const row = [...root.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('th')?.textContent === 'Element');
     expect(row?.querySelector('td')?.textContent).toBe('V or - (minus)');
     const trap = [...root.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('th')?.textContent === 'Trap');
-    expect(trap?.querySelector('td')?.textContent).toBe('Z or 0');
+    expect(trap?.querySelector('td')?.textContent).toBe('Z or 3');
   });
 
   it('explains the ways to play and the arena in words, without banned words, in open or closed sections', () => {

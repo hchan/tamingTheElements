@@ -56,7 +56,7 @@ describe('heldInput', () => {
     expect(heldInput(['KeyW'], moved).arrow).toBe('');
   });
 
-  it('resolves the shared Digit5 code to the first action only', () => {
-    expect(heldInput(['Digit5'], DEFAULT_BINDINGS).buttons).toEqual(['slot5']);
+  it('resolves a number key to its one action', () => {
+    expect(heldInput(['Digit9'], DEFAULT_BINDINGS).buttons).toEqual(['slot3']);
   });
 });

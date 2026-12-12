@@ -9,9 +9,9 @@ describe('Trap slot', () => {
   it('comes after the swaps with its own key label (not Capture\'s)', () => {
     const slots = buildSlots(bar({ trap: t }));
     const last = slots[slots.length - 1];
-    expect([last?.kind, last?.cmd, last?.label, last?.note]).toEqual(['trap', Cmd.trap, '0', 'Trap 1/2']);
+    expect([last?.kind, last?.cmd, last?.label, last?.note]).toEqual(['trap', Cmd.trap, '3', 'Trap 1/2']);
     expect(slots[2]?.label).toBe('C');
-    expect(labelsFromBindings(DEFAULT_BINDINGS)[TRAP_LABEL]).toBe('0');
+    expect(labelsFromBindings(DEFAULT_BINDINGS)[TRAP_LABEL]).toBe('3');
   });
   it('says the seconds left while cooling and "full" at the cap', () => {
     expect(trapNote(100, { ...t, readyTick: 151 })).toBe('Trap 2s');
@@ -102,8 +102,8 @@ describe('buildSlots', () => {
       ['ability', Cmd.primary, '1'],
       ['ability', Cmd.secondary, '2'],
       ['capture', Cmd.capture, 'C'],
-      ['swap', Cmd.swap1, '3'],
-      ['swap', Cmd.swap2, '4'],
+      ['swap', Cmd.swap1, '9'],
+      ['swap', Cmd.swap2, '0'],
     ]);
     expect(slots[1]?.progress).toBe(0.5);
     expect(slots[2]?.disabled).toBe(true);
@@ -120,15 +120,15 @@ describe('buildSlots', () => {
 });
 
 describe('labelsFromBindings', () => {
-  it('follows the default bindings: capture is C, swaps are 3 to 5', () => {
+  it('follows the default bindings: capture is C, Tag 1 is 9, Tag 2 is 0, Tag 3 is Backslash', () => {
     const l = labelsFromBindings(DEFAULT_BINDINGS);
     expect([l[Cmd.primary], l[Cmd.secondary], l[Cmd.capture], l[Cmd.swap1], l[Cmd.swap2], l[Cmd.swap3]]).toEqual([
-      '1', '2', 'C', '3', '4', '5',
+      '1', '2', 'C', '9', '0', '\\',
     ]);
   });
-  it('Arcade Charge wears 5 by default, and its own key once rebound away from Digit5', () => {
-    expect(labelsFromBindings(DEFAULT_BINDINGS)[Cmd.charge]).toBe('H');
-    expect(labelsFromBindings(DEFAULT_BINDINGS, true)[Cmd.charge]).toBe('5');
+  it('Charge wears 8 by default, and its own key once rebound away from Digit8', () => {
+    expect(labelsFromBindings(DEFAULT_BINDINGS)[Cmd.charge]).toBe('8');
+    expect(labelsFromBindings(DEFAULT_BINDINGS, true)[Cmd.charge]).toBe('8');
     expect(labelsFromBindings(bindSteal(DEFAULT_BINDINGS, 'charge', 0, 'KeyJ'), true)[Cmd.charge]).toBe('J');
   });
   it('follows a rebinding', () => {

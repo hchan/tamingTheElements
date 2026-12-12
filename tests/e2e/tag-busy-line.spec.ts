@@ -31,9 +31,9 @@ test('a Tag pressed in the same tick as a Charge is refused as busy and says so'
   expect(await notice(page)).toBe('');
   // Charge (H) and Tag (3) in one tick: the charge starts, the swap is skipped as busy.
   await page.keyboard.down('KeyH');
-  await page.keyboard.down('Digit3');
+  await page.keyboard.down('Digit9');
   await run(page, `window.__TTE__.arena.stepLive(1)`);
-  await page.keyboard.up('Digit3');
+  await page.keyboard.up('Digit9');
   await page.keyboard.up('KeyH');
   expect(await notice(page)).toBe(''); // armed, not yet shown: the grace runs in game ticks
   await run(page, `window.__TTE__.arena.stepLive(8)`);

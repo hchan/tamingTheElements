@@ -162,8 +162,8 @@ describe('touchButton (real DOM events)', () => {
     expect(b.id).toBe('arcadeTag2');
     expect(b.type).toBe('button');
     expect(b.className).toBe('menuButton touchBtn touchBtn-Tag2');
-    expect(b.textContent).toBe('4\nTag 2');
-    expect(b.getAttribute('aria-label')).toBe('4 Tag 2');
+    expect(b.textContent).toBe('0\nTag 2');
+    expect(b.getAttribute('aria-label')).toBe('0 Tag 2');
   });
 });
 
@@ -178,16 +178,16 @@ describe('touchButtons / setTouchText (real DOM)', () => {
     const b = touchButton('Super');
     b.textContent = 'garbled';
     setTouchText(b, 'Super');
-    expect(b.textContent).toBe('9\nSuper');
+    expect(b.textContent).toBe('5\nSuper');
   });
 
   it('setTouchText writes the status and the accessible name, and clears them', () => {
     const b = touchButton('Super');
     setTouchText(b, 'Super', 'ready');
-    expect(b.textContent).toBe('9\nSuper\nready');
-    expect(b.getAttribute('aria-label')).toBe('9 Super, ready');
+    expect(b.textContent).toBe('5\nSuper\nready');
+    expect(b.getAttribute('aria-label')).toBe('5 Super, ready');
     setTouchText(b, 'Super');
-    expect(b.getAttribute('aria-label')).toBe('9 Super');
+    expect(b.getAttribute('aria-label')).toBe('5 Super');
   });
 });
 
@@ -217,10 +217,10 @@ describe('watchTouch', () => {
       const view = { arcade: () => ({ meter: [meter, 0] }), actionBar: () => undefined } as unknown as RenderView;
       watchTouch([b], view);
       vi.advanceTimersByTime(250);
-      expect(b.textContent).toBe('9\nSuper\n25%');
+      expect(b.textContent).toBe('5\nSuper\n25%');
       meter = 1000;
       vi.advanceTimersByTime(250);
-      expect(b.textContent).toBe('9\nSuper\nready');
+      expect(b.textContent).toBe('5\nSuper\nready');
       b.remove();
       vi.advanceTimersByTime(250);
       expect(vi.getTimerCount()).toBe(0);
@@ -233,8 +233,8 @@ describe('watchTouch', () => {
 describe('key labels follow the fighting-game preset (screen-reader list and bar agree)', () => {
   it('names the preset primaries, not the default numbers', () => {
     setBindings(SF_PRESET_BINDINGS);
-    expect(TOUCH.map((l) => touchKeyLabel(l))).toEqual(['O', 'I', 'L', 'U', 'H', 'N', 'M', 'P', 'Y', ';', '`']);
+    expect(TOUCH.map((l) => touchKeyLabel(l))).toEqual(['O', 'I', 'L', 'U', '8', 'N', 'M', 'P', 'Y', ';', '`']);
     setBindings(DEFAULT_BINDINGS);
-    expect(TOUCH.map((l) => touchKeyLabel(l))).toEqual(['9', '8', '7', '6', 'H', '3', '4', '0', '-', '=', '`']);
+    expect(TOUCH.map((l) => touchKeyLabel(l))).toEqual(['5', '6', '7', '4', '8', '9', '0', '3', '-', '=', '`']);
   });
 });

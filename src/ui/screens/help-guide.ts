@@ -37,7 +37,7 @@ export const LESSONS: readonly HelpLesson[] = [
 
 interface BarKey {
   readonly key: string;
-  /** The action's other (first-listed) key when the box wears a different digit, e.g. H for Charge 5. */
+  /** The action's other (first-listed) key when the box wears a different digit, e.g. H for Charge 8. */
   readonly alt?: string;
   readonly name: string;
 }
@@ -46,14 +46,14 @@ interface BarKey {
 const BAR: readonly (readonly [string, GameAction, string])[] = [
   ['Attack', 'slot1', 'Digit1'],
   ['Second attack', 'slot2', 'Digit2'],
-  ['Tag', 'slot3', 'Digit3'],
-  ['Tag 2', 'slot4', 'Digit4'],
-  ['Charge', 'charge', 'Digit5'],
-  ['Weather', 'weather', 'Digit6'],
+  ['Trap', 'trap', 'Digit3'],
+  ['Weather', 'weather', 'Digit4'],
+  ['Super', 'super', 'Digit5'],
+  ['Guard', 'guard', 'Digit6'],
   ['Dash', 'dash', 'Digit7'],
-  ['Guard', 'guard', 'Digit8'],
-  ['Super', 'super', 'Digit9'],
-  ['Trap', 'trap', 'Digit0'],
+  ['Charge', 'charge', 'Digit8'],
+  ['Tag', 'slot3', 'Digit9'],
+  ['Tag 2', 'slot4', 'Digit0'],
   ['Element', 'elemental', 'Minus'],
   ['Cleanse', 'cleanse', 'Equal'],
   ['Run', 'run', 'Backquote'],

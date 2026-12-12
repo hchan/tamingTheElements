@@ -51,8 +51,8 @@ export const ARCADE_ONLY = Cmd.dash;
 const arcadeOnly = (a: GameAction): boolean => a === 'trap' || a === 'elemental' || a === 'cleanse' || a === 'benchHeal' || ACTION_COMMAND[a] >= ARCADE_ONLY;
 
 /**
- * The action a held code drives. In Arcade an Arcade-only action that lists the code wins (so Digit5 is Charge there, while
- * Swap 3 is the fourth hero, which only Classic has); outside Arcade this is plain `actionForCode` (Digit5 stays Swap 3).
+ * The action a held code drives. In Arcade an Arcade-only action that lists the code wins (Trap beats Capture, Cleanse beats Swap 3,
+ * which only a Classic party has); outside Arcade this is plain `actionForCode`.
  */
 function resolveAction(bindings: Bindings, code: string, arcade: boolean): GameAction | undefined {
   if (arcade) {

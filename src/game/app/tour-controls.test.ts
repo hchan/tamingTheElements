@@ -10,7 +10,7 @@ describe('tourKeysDesktop', () => {
   it('default bindings: two rows, the numbered action keys, arrows noted', () => {
     const rows = tourKeysDesktop(DEFAULT_BINDINGS, 'sindarosa', true);
     expect(rows).toHaveLength(2);
-    expect(caps(rows)).toEqual(['W', 'A', 'S', 'D', '1', '2', 'C', '7', '8', '9', '`', 'Tab', '3', '4']);
+    expect(caps(rows)).toEqual(['W', 'A', 'S', 'D', '1', '2', 'C', '7', '6', '5', '`', 'Tab', '9', '0']);
     expect(actions(rows)).toEqual(['Move', 'Blast', 'Flame', 'Snag', 'Dash', 'Guard (hold)', 'Super', 'Run', 'Tag']);
     expect(rows[0]?.[3]).toEqual({ keys: ['C'], action: 'Snag' });
     expect(rows[0]?.[0]?.note).toBe('(or arrows)');

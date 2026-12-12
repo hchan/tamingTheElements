@@ -20,6 +20,7 @@ Owner request (2026-11-13): "your action bars still need rethinking ... like com
 3. Sim + view + audio per hero: 12 signature traps/minions, 3-4 heroes per batch (one element family at a time), each with animation and sound, AI usage, ability-usage coverage test.
 4. Guide screen, Help, Tour ability info (trap line: done 2026-12-12, hero select and Tour pick panel show the element's Trap on key 3; signature trap names: done 2026-12-12, heroProfile takes a live signature trap's name and effect, Fiara reads Ember Flutter), balance pass.
    - 2026-12-12: the screen-reader announcer names a live signature trap like the bar (Fiara's Ember Flutter placement carries the Fire Bomb kind, so the kind word said "Fire Bomb"); `announcementsFor` takes a `heroIdOf` and uses `signatureTrapName`. Tested in src/game/a11y/a11y.test.ts. The in-world trap-marker label (`TRAP_WORDS`) is unchanged.
+   - 2026-12-12: hotkey defaults remapped in `DEFAULT_BINDINGS` (Trap 3, Weather 4, Super 5, Guard 6, Dash 7, Charge 8, Tag 9, Tag 2 0; letters, Minus and Equal unchanged; Tag 3 on Backslash so no default is shared); Help table, tests and e2e key presses updated. Migration of saved custom bindings is a follow-up, not done.
 
 ## Status note (2026-11-13)
 WP1 done: design doc [docs/design/action-bar-kits.md](../../docs/design/action-bar-kits.md) (12-hero table, common slots, hotkey map) and a view-only grouped bar behind `?ff=barGroups` (dev/test only; `src/game/hud/bar-groups.ts`). WP2 to WP4 still open.
