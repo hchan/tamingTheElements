@@ -66,12 +66,12 @@ describe('tutorial steps', () => {
     expect(currentStep(advance(water, { kind: 'diverted' }))?.id).toBe('patchWater');
   });
 
-  it('adds the divert sentence to the air lesson only when the view flag is on', () => {
-    expect(AIR_DIVERT_VIEW_ENABLED).toBe(false);
+  it('adds the divert sentence to the air lesson now the view flag is on', () => {
+    expect(AIR_DIVERT_VIEW_ENABLED).toBe(true);
     const air = TUTORIAL_STEPS.find((s) => s.id === 'patchAir');
-    expect(air?.prompt).not.toMatch(/bend/i);
-    expect(patchAirPrompt(false)).toBe(air?.prompt);
-    expect(patchAirPrompt(true)).toMatch(/shots.*bend/i);
+    expect(air?.prompt).toContain('Shots that cross an air patch bend away.');
+    expect(patchAirPrompt(true)).toBe(air?.prompt);
+    expect(patchAirPrompt(false)).not.toMatch(/bend/i);
     expect(patchAirPrompt(true)).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 

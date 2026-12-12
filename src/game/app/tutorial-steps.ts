@@ -70,8 +70,8 @@ export const TUTORIAL_FOE = TUTORIAL_SCENES.fire.foe;
 /** Lesson 4: how many hits on the weaker element show the bonus. */
 export const ELEMENT_HITS = 2;
 
-/** Dark flag (view side of the air-divert sim flag, which goes live in its own merge): when true, lesson 10 also says shots bend in air patches. */
-export const AIR_DIVERT_VIEW_ENABLED = false;
+/** View side of the air-divert sim flag (TERRAIN_AIR_DIVERT_ENABLED, live since SIM_VERSION 157): lesson 10 also says shots bend in air patches. */
+export const AIR_DIVERT_VIEW_ENABLED = true;
 
 /** The air-patch lesson text (pure, so a test can build it with the flag on). */
 export function patchAirPrompt(divert: boolean): string {
