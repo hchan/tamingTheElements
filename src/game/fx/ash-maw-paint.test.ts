@@ -57,9 +57,9 @@ describe('Spike path switch (ASH_MAW_ENABLED)', () => {
     else paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, FIRE, undefined, owner, bite, undefined, maw);
     return JSON.stringify([u.calls, g.calls]);
   };
-  it('is off in the shipped data, so the default Spike look is unchanged', () => {
-    expect(ASH_MAW_ENABLED).toBe(false);
-    expect(draw(TrapKind.spike)).toBe(draw(TrapKind.spike, false));
+  it('is live in the shipped data, and an ownerless default Spike look is unchanged', () => {
+    expect(ASH_MAW_ENABLED).toBe(true);
+    expect(draw(TrapKind.spike)).toBe(draw(TrapKind.spike, false)); // no owner given: a plain Spike
   });
   it('flag on: a Sindarosa Spike is the maw, drawn at the box centre', () => {
     expect(draw(TrapKind.spike, true)).not.toBe(draw(TrapKind.spike, false));

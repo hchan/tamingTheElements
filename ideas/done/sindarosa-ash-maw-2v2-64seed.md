@@ -29,4 +29,4 @@ The other 14 heroes move 0.3pp or less (cyclonius -0.3, echo -0.3, ouroth +0.3, 
 - Abyssor -3.8pp at 8 seeds shrinks to -1.5pp at 64: the 8-seed figure was mostly noise. Sindarosa herself, the Maw owner, is -1.2pp (44.3 -> 43.1), the second largest move.
 - Tool output vs the 8-seed `arcade-2v2-baseline.json` fails the tolerance for both copies (it is a noisy 8-seed sample, same as in the Pax run); only the on-minus-off comparison above is the gate.
 
-Remaining: flip with SIM_VERSION bump and re-recorded goldens/baselines (re-record the 2v2 baseline at more seeds, with a stated reason), view painter, Help text. Parent: ../brainstorm/signature-slot3-sindarosa.md.
+Remaining: flip with SIM_VERSION bump and re-recorded goldens/baselines (re-record the 2v2 baseline at more seeds, with a stated reason), view painter, Help text. Parent: signature-slot3-sindarosa.md.

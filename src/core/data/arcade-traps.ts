@@ -120,11 +120,11 @@ export const LEECH_COOLDOWN_TICKS = 600;
 export const LEECH_TITHE_HP = 5;
 
 /**
- * Ashen Maw (Sindarosa slot 3, ideas/brainstorm/signature-slot3-sindarosa.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * Ashen Maw (Sindarosa slot 3, ideas/done/signature-slot3-sindarosa.md, docs/design/signature-traps.md; DARK: nothing uses it while this
  * is false). Flag on: Sindarosa plants a Spike (TrapKind.spike, unchanged) that deals MAW_DAMAGE, roots the foe MAW_ROOT_TICKS (the Snag root)
  * and burns it (applyOt, needs withOverTime); cooldown MAW_COOLDOWN_TICKS, life MAW_LIFE_TICKS after arming. Estimates.
  */
-export const ASH_MAW_ENABLED = false;
+export const ASH_MAW_ENABLED = true;
 export const MAW_OWNER = 'sindarosa';
 export const MAW_DAMAGE = 18;
 export const MAW_ROOT_TICKS = 60;

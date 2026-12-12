@@ -10,10 +10,10 @@ const want = (opp = box(400 + 110), o: { guard?: boolean; root?: number; traps?:
   mawPlantWanted(o.hero ?? MAW_OWNER, self, opp, o.guard ?? false, o.root ?? 0, o.traps ?? [], true, true);
 
 describe('mawPlantWanted', () => {
-  it('is dark by default', () => {
-    expect(ARCADE_AI_MAW_ON).toBe(false);
-    expect(mawPlantWanted(MAW_OWNER, self, box(510), false, 0, [], true)).toBe(false);
-    expect(mawPlantWanted(MAW_OWNER, self, box(510), false, 0, [])).toBe(false);
+  it('is live by default', () => {
+    expect(ARCADE_AI_MAW_ON).toBe(true);
+    expect(mawPlantWanted(MAW_OWNER, self, box(510), false, 0, [])).toBe(true);
+    expect(mawPlantWanted(MAW_OWNER, self, box(510), false, 0, [], false, false)).toBe(false);
   });
   it('is false with either flag off', () => {
     expect(mawPlantWanted(MAW_OWNER, self, box(510), false, 0, [], false, true)).toBe(false);

@@ -11,12 +11,12 @@ import { AI_NORMAL, ZONER } from './arcade-ai';
 import * as maw from './arcade-maw';
 import { SETUP } from './arcade-test-kit';
 
-// ArcadeTactics has no constructor seam for the dark maw rule (the flags are module constants read as default
-// arguments), so the call it makes is wrapped: `gate.on` supplies both flags, off leaves the real defaults (dark).
+// ArcadeTactics has no constructor seam for the maw rule (the flags are module constants read as default
+// arguments), so the call it makes is wrapped: `gate.on` supplies both flags true, off supplies both false (live since SIM_VERSION 162).
 const gate = { on: false };
 const real = maw.mawPlantWanted;
 vi.spyOn(maw, 'mawPlantWanted').mockImplementation((hero, self, opp, guarding, rooted, traps) =>
-  gate.on ? real(hero, self, opp, guarding, rooted, traps, true, true) : real(hero, self, opp, guarding, rooted, traps));
+  gate.on ? real(hero, self, opp, guarding, rooted, traps, true, true) : real(hero, self, opp, guarding, rooted, traps, false, false));
 
 const TICKS = 120;
 const GAP_PX = 100; // foe centre distance: between ARCADE_AI_MAW_MIN_PX (72) and ARCADE_AI_MAW_MAX_PX (152)

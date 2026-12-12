@@ -79,8 +79,8 @@ describe('kit names', () => {
 describe('signatureTrapName', () => {
   const heroes = ['pax', 'curomo', 'sindarosa', 'lavax', 'fiara', 'ishimi', 'morblass'];
   const off = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false };
-  it('real flags name only the live Grave Tusks (pax), Ember Flutter (fiara) and Bloat Slime (ishimi)', () => {
-    for (const h of heroes) expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : undefined);
+  it('real flags name only the live Grave Tusks (pax), Ashen Maw (sindarosa), Ember Flutter (fiara) and Bloat Slime (ishimi)', () => {
+    for (const h of heroes) expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'sindarosa' ? 'Ashen Maw' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : undefined);
   });
   it('an injected flag names only its owner', () => {
     const cases: [keyof typeof off, string, string][] = [
@@ -107,9 +107,9 @@ describe('signatureTrapName, remaining five', () => {
       for (const h of heroes) expect(signatureTrapName(h, flags), `${flag} ${h}`).toBe(h === owner ? name : undefined);
     }
   });
-  it('default flags name only pax, fiara and ishimi (live); the six-flag object names nothing', () => {
+  it('default flags name only pax, sindarosa, fiara and ishimi (live); the six-flag object names nothing', () => {
     for (const h of heroes) {
-      expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : undefined);
+      expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'sindarosa' ? 'Ashen Maw' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : undefined);
       expect(signatureTrapName(h, off)).toBeUndefined();
     }
   });

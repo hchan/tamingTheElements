@@ -34,11 +34,12 @@ describe('guide screen (DOM)', () => {
     const s = guideContent();
     s.mount(root);
     const rows = [...root.querySelectorAll('[data-id="trap"] .guideVariant')];
-    expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual(['Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Grave Tusks', 'Bloat Slime', 'Ember Flutter']);
-    expect(rows.map((r) => (r as HTMLElement).dataset.element)).toEqual(['fire', 'water', 'earth', 'air', undefined, undefined, undefined]);
+    expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual(['Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Grave Tusks', 'Ashen Maw', 'Bloat Slime', 'Ember Flutter']);
+    expect(rows.map((r) => (r as HTMLElement).dataset.element)).toEqual(['fire', 'water', 'earth', 'air', undefined, undefined, undefined, undefined]);
     expect((rows[4] as HTMLElement | undefined)?.dataset.hero).toBe('pax'); // live since SIM_VERSION 161
-    expect((rows[5] as HTMLElement | undefined)?.dataset.hero).toBe('ishimi'); // live since SIM_VERSION 158
-    expect((rows[6] as HTMLElement | undefined)?.dataset.hero).toBe('fiara'); // live since SIM_VERSION 156
+    expect((rows[5] as HTMLElement | undefined)?.dataset.hero).toBe('sindarosa'); // live since SIM_VERSION 162
+    expect((rows[6] as HTMLElement | undefined)?.dataset.hero).toBe('ishimi'); // live since SIM_VERSION 158
+    expect((rows[7] as HTMLElement | undefined)?.dataset.hero).toBe('fiara'); // live since SIM_VERSION 156
     expect(rows[1]?.textContent).toContain('slows a foe');
     s.unmount();
   });
