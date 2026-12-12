@@ -5,7 +5,7 @@ import { EntityFlag, arcadePlayfield, GUARD_MAX, type RenderCharacter, type Rend
 import type { DefenceTrail } from './defence-trail';
 import { hidesSporeSprite } from './spore-specks';
 import { drawRope } from './defence-rope';
-import { ropeGrow } from './rope-arcs';
+import { ropeGrow, ropePulse } from './rope-arcs';
 import {
   AFTERIMAGE_ALPHA, AFTERIMAGE_GAP, BREAK_COLOR, FLASH_TICKS, GUARD_COLOR, GUARD_LOW_PM, RING_TICKS, SPARK_TICKS,
   ghostAlpha, guardFill, progress, ringRadius,
@@ -317,7 +317,8 @@ export function drawRoot(ropeBack: Gfx, over: Gfx, since: Float64Array, slot: nu
     return;
   }
   if ((since[slot] ?? -1) < 0) since[slot] = tick;
-  const segs = drawRope(ropeBack, over, box.cx, box.by, box.w, box.h, ropeGrow(tick - (since[slot] ?? tick), reduced), highContrast);
+  const age = tick - (since[slot] ?? tick);
+  const segs = drawRope(ropeBack, over, box.cx, box.by, box.w, box.h, ropeGrow(age, reduced), highContrast, ropePulse(age, reduced));
   d.rootBack += segs;
   d.rootFront += segs;
   d.roots++;
