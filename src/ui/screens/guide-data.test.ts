@@ -1,7 +1,7 @@
 import { BEATS, TRAP_DESCRIPTIONS, TRAP_NAMES, WEATHER_ELEMENTS } from '@core/index';
 import { WEATHER_PM } from '@core/lazy-index';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
+import { DEFAULT_BINDINGS, SF_PRESET_BINDINGS, actionKeyLabel } from '../../game/platform/input/bindings';
 import { GEM_GUIDE_INTRO, gemCards, commonAbilities, damageFactor, elementalAbilities, enabledSignatureHeroes, multText, signatureTrapVariants, trapVariants, weatherCards, wheelArrows } from './guide-data';
 import { COMMON_EFFECT, elementalEffect } from '../../game/platform/ability-text';
 import { ICON_NAMES } from './guide-icons';
@@ -186,5 +186,26 @@ describe('Trap card signature rows', () => {
     const v = trapOf({ ...off, chime: true } as typeof off)?.variants ?? [];
     expect(v.some((x) => x.heroId === 'echo' && x.name === 'Resonance Chime')).toBe(true);
     expect(trapOf({ ...off, chime: false } as typeof off)?.variants).toEqual(trapVariants());
+  });
+});
+
+describe('Guide key labels match the action bar', () => {
+  const key = (b: typeof DEFAULT_BINDINGS, id: string): string | undefined => commonAbilities(b).find((c) => c.id === id)?.key;
+  it('lead with the numbered row name, then the letter', () => {
+    expect(key(DEFAULT_BINDINGS, 'trap')).toBe('3 / Z');
+    expect(key(DEFAULT_BINDINGS, 'weather')).toBe('4 / R');
+    expect(key(DEFAULT_BINDINGS, 'super')).toBe('5 / X');
+    expect(key(DEFAULT_BINDINGS, 'guard')).toBe('6 / Q (hold)');
+    expect(key(DEFAULT_BINDINGS, 'dash')).toBe('7 / E');
+    expect(key(DEFAULT_BINDINGS, 'charge')).toBe('8 / H');
+    expect(key(DEFAULT_BINDINGS, 'tag')).toBe('9 / 0');
+    expect(elementalAbilities(DEFAULT_BINDINGS)[0]?.key).toBe('- / V');
+  });
+  it('every card starts with actionKeyLabel under the default and the fighting-game layout', () => {
+    for (const b of [DEFAULT_BINDINGS, SF_PRESET_BINDINGS]) {
+      expect(key(b, 'trap')?.startsWith(actionKeyLabel(b, 'trap') ?? '?')).toBe(true);
+      expect(key(b, 'dash')?.startsWith(actionKeyLabel(b, 'dash') ?? '?')).toBe(true);
+    }
+    expect(key(SF_PRESET_BINDINGS, 'trap')).toBe('P / 3');
   });
 });
