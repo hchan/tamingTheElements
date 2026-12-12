@@ -120,8 +120,12 @@ for (const vp of VIEWPORTS) {
             `route ${route} is mounted`,
             `window.__TTE__.state().mountedRoute === '${route}'`,
           );
-          const s = await page.evaluate<Scroll>(SCROLL);
-          expect(s.sw, `${route} scrollWidth`).toBeLessThanOrEqual(s.iw);
+          // The first visit after a cold boot can sample mid-layout (nightly 2026-12-12: 20 px over at #settings, only on the
+          // first run per worker, gone on retry); a lasting overflow still fails after the settle window.
+          await expect(async () => {
+            const s = await page.evaluate<Scroll>(SCROLL);
+            expect(s.sw, `${route} scrollWidth`).toBeLessThanOrEqual(s.iw);
+          }).toPass({ timeout: 10_000, intervals: [100, 250, 500, 1000] });
         }
       });
       await test.step('help page links stay compact (QA r87 P3) and inside the viewport', async () => {
