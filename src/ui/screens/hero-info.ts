@@ -17,6 +17,7 @@ import {
 } from '@core/menu-index';
 import type { AbilityDef, AbilityDefB, CharacterId, HeroStyle } from '@core/menu-index';
 import { cap } from '../../game/platform/text';
+import { DEFAULT_BINDINGS, actionKeyLabel, codeLabel } from '../../game/platform/input/bindings';
 import { enabledSignatureHeroes, signatureTrapVariants } from './signature-traps';
 import { KIND_MARKS, KIND_WORDS } from './hero-abilities';
 
@@ -75,7 +76,14 @@ export function heroesByElement(races: readonly CharacterId[]): CharacterId[] {
 }
 
 /** Keys of the two ability slots on the keyboard (Player 1's defaults, Player 2's fixed keys; `src/game/input`). */
-const SLOT_KEYS: readonly (readonly [p1: string, p2: string])[] = [['Space', 'U'], ['Enter', 'O']];
+/** P1 labels come from the default bindings (the second key of each slot: Space, Enter); P2 has no binding table, so U and O stay literal. */
+export const SLOT_KEYS: readonly (readonly [p1: string, p2: string])[] = [
+  [codeLabel(DEFAULT_BINDINGS.slot1[1] ?? ''), 'U'],
+  [codeLabel(DEFAULT_BINDINGS.slot2[1] ?? ''), 'O'],
+];
+/** The Trap's action-bar key name (3) from the default bindings, as the Guide's `keyOf` leads with; P2's M is literal. */
+export const TRAP_KEY: string = actionKeyLabel(DEFAULT_BINDINGS, 'trap') ?? '';
+export const TRAP_KEY_P2 = 'M';
 
 const DEFS: ReadonlyMap<string, AbilityDef | AbilityDefB> = new Map(ALL_ABILITIES.map((a) => [a.id as string, a]));
 
@@ -151,7 +159,7 @@ export function elementTrapInfo(element: string, summons: boolean = DEFAULT_SIM_
   const base = ELEMENT_TRAP_KIND[element];
   if (base === undefined) return undefined;
   const kind = summons && element === 'fire' ? 5 : base;
-  return { name: TRAP_NAMES[kind] ?? '', key: '3', keyP2: 'M', description: TRAP_DESCRIPTIONS[kind] ?? '' };
+  return { name: TRAP_NAMES[kind] ?? '', key: TRAP_KEY, keyP2: TRAP_KEY_P2, description: TRAP_DESCRIPTIONS[kind] ?? '' };
 }
 
 interface HeroProfile {
@@ -215,7 +223,7 @@ export function heroProfile(id: CharacterId, life?: number): HeroProfile {
     });
   });
   const sig = enabledSignatureHeroes().includes(id) ? signatureTrapVariants([id])[0] : undefined;
-  const trap: TrapInfo | undefined = sig ? { name: sig.name, key: '3', keyP2: 'M', description: sig.effect } : elementTrapInfo(ch.element);
+  const trap: TrapInfo | undefined = sig ? { name: sig.name, key: TRAP_KEY, keyP2: TRAP_KEY_P2, description: sig.effect } : elementTrapInfo(ch.element);
   return {
     id,
     name: CHARACTER_TEXT.get(id)?.name ?? (id),
