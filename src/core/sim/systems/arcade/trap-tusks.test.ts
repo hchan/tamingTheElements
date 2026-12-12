@@ -44,9 +44,9 @@ function plant(world: SimWorld, tusks: boolean): readonly { kind: number; trap?:
   return sink.events;
 }
 
-describe('Grave Tusks (Pax slot 3, dark flag)', () => {
-  it('ships dark', () => {
-    expect(GRAVE_TUSKS_ENABLED).toBe(false);
+describe('Grave Tusks (Pax slot 3, live)', () => {
+  it('ships live', () => {
+    expect(GRAVE_TUSKS_ENABLED).toBe(true);
     expect(ARCADE_T).toBeGreaterThan(0);
   });
 

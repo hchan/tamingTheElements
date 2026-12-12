@@ -263,10 +263,10 @@ describe('signature trap painters hook-up (Stone Husk, Grave Tusks, Bloat Slime,
     { name: 'Bloat Slime', kind: TrapKind.puddle, owner: SLIME_OWNER, flag: 'slime' as const, paint: (u: Gfx, g: Gfx): void => { paintBloatSlimeTrap(u, g, cx, cy, armed, 1, 0xc04020); } },
     { name: 'Gnarlroot', kind: TrapKind.spike, owner: GNARL_VIEW_OWNER, flag: 'gnarl' as const, paint: (u: Gfx, g: Gfx): void => { paintGnarlrootTrap(u, g, cx, cy, armed, 1, 0xc04020, false); } },
   ];
-  it('the shipped flags are off except the live Bloat Slime, so defaults draw the plain trap (slime: its painter)', () => {
-    expect([STONE_HUSK_VIEW_ENABLED, GRAVE_TUSKS_ENABLED, BLOAT_SLIME_ENABLED, GNARLROOT_VIEW_ENABLED]).toEqual([false, false, true, false]);
+  it('the shipped flags are off except the live Bloat Slime and Grave Tusks, so defaults draw the plain trap (live ones: their painter)', () => {
+    expect([STONE_HUSK_VIEW_ENABLED, GRAVE_TUSKS_ENABLED, BLOAT_SLIME_ENABLED, GNARLROOT_VIEW_ENABLED]).toEqual([false, true, true, false]);
     for (const c of cases) {
-      if (c.flag === 'slime') {
+      if (c.flag === 'slime' || c.flag === 'tusks') {
         const us = recordGfx();
         const gs = recordGfx();
         paintTrap(us.gfx, gs.gfx, c.kind, 100, 200, armed, 1, 0xc04020, undefined, c.owner);

@@ -11,13 +11,13 @@ import { AI_NORMAL, ZONER } from './arcade-ai';
 import * as rules from './arcade-tusks';
 import { SETUP } from './arcade-test-kit';
 
-// ArcadeTactics has no constructor seam for the dark tusks rule (the flags are module constants read as default
-// arguments), so the call it makes is wrapped: `rule.on` appends both flags, off leaves the real defaults (dark).
+// ArcadeTactics has no constructor seam for the tusks rule (the flags are module constants read as default
+// arguments), so the call it makes is wrapped: `rule.on` appends both flags true, off appends both false (the flags are live since SIM_VERSION 161).
 const rule = { on: false };
 type Wanted = (...args: unknown[]) => boolean;
 const realWanted = rules.tusksPlantWanted as unknown as Wanted;
 vi.spyOn(rules, 'tusksPlantWanted').mockImplementation((...args: unknown[]) =>
-  rule.on ? realWanted(...args, true, true) : realWanted(...args));
+  rule.on ? realWanted(...args, true, true) : realWanted(...args, false, false));
 
 const TICKS = 120;
 const FOE_DX = 110;
