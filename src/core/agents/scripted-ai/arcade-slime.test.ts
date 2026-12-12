@@ -7,10 +7,10 @@ const puddle = { kind: TrapKind.puddle, x: 0, y: 0, own: true, armIn: 0, left: 5
 const want = (dist = 60, guard = false, traps = [] as (typeof puddle)[], hero: string = SLIME_OWNER) => slimePlantWanted(hero, dist, guard, traps, true, true);
 
 describe('slimePlantWanted', () => {
-  it('is dark by default', () => {
-    expect(ARCADE_AI_SLIME_ON).toBe(false);
-    expect(slimePlantWanted(SLIME_OWNER, 60, false, [], true)).toBe(false);
-    expect(slimePlantWanted(SLIME_OWNER, 60, false, [])).toBe(false);
+  it('is live by default (SIM_VERSION 158)', () => {
+    expect(ARCADE_AI_SLIME_ON).toBe(true);
+    expect(slimePlantWanted(SLIME_OWNER, 60, false, [], true)).toBe(true);
+    expect(slimePlantWanted(SLIME_OWNER, 60, false, [])).toBe(true);
   });
   it('is false with either flag off', () => {
     expect(slimePlantWanted(SLIME_OWNER, 60, false, [], false, true)).toBe(false);

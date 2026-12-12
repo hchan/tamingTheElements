@@ -148,12 +148,12 @@ export const LAVA_POOL_DRIP_TICKS = 10;
 export const LAVA_POOL_DRIP_HP = 1;
 
 /**
- * Bloat Slime (Ishimi slot 3, ideas/brainstorm/signature-slot3-ishimi.md, docs/design/signature-traps.md; DARK: nothing uses it while this
- * is false). Flag on: Ishimi's Puddle (TrapKind.puddle, unchanged) has cooldown SLIME_COOLDOWN_TICKS and life SLIME_LIFE_TICKS after arming;
+ * Bloat Slime (Ishimi slot 3, ideas/brainstorm/signature-slot3-ishimi.md, docs/design/signature-traps.md; live since SIM_VERSION 158, Arcade only; was dark while
+ * the flag was false). Flag on: Ishimi's Puddle (TrapKind.puddle, unchanged) has cooldown SLIME_COOLDOWN_TICKS and life SLIME_LIFE_TICKS after arming;
  * on touch it bursts: a foe in the SLIME_SPLASH_PX square is slowed SLIME_SLOW_TICKS (50%, the Puddle slow) and the slot becomes a sticky floor
  * (a puddle entry with armAt -1, endAt the floor end) that keeps a foe standing in it slowed for SLIME_LINGER_TICKS. Timeout just dries up. Estimates.
  */
-export const BLOAT_SLIME_ENABLED = false;
+export const BLOAT_SLIME_ENABLED = true;
 export const SLIME_OWNER = 'ishimi';
 export const SLIME_LIFE_TICKS = 250;
 export const SLIME_COOLDOWN_TICKS = 500;

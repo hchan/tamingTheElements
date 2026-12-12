@@ -34,9 +34,10 @@ describe('guide screen (DOM)', () => {
     const s = guideContent();
     s.mount(root);
     const rows = [...root.querySelectorAll('[data-id="trap"] .guideVariant')];
-    expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual(['Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Ember Flutter']);
-    expect(rows.map((r) => (r as HTMLElement).dataset.element)).toEqual(['fire', 'water', 'earth', 'air', undefined]);
-    expect((rows[4] as HTMLElement | undefined)?.dataset.hero).toBe('fiara'); // live since SIM_VERSION 156
+    expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual(['Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Bloat Slime', 'Ember Flutter']);
+    expect(rows.map((r) => (r as HTMLElement).dataset.element)).toEqual(['fire', 'water', 'earth', 'air', undefined, undefined]);
+    expect((rows[4] as HTMLElement | undefined)?.dataset.hero).toBe('ishimi'); // live since SIM_VERSION 158
+    expect((rows[5] as HTMLElement | undefined)?.dataset.hero).toBe('fiara'); // live since SIM_VERSION 156
     expect(rows[1]?.textContent).toContain('slows a foe');
     s.unmount();
   });

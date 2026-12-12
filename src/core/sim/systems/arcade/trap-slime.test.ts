@@ -58,9 +58,9 @@ function burst(slime?: boolean): SimWorld {
   return w;
 }
 
-describe('Bloat Slime (Ishimi slot 3, dark flag)', () => {
-  it('ships dark', () => {
-    expect(BLOAT_SLIME_ENABLED).toBe(false);
+describe('Bloat Slime (Ishimi slot 3, live flag)', () => {
+  it('ships live', () => {
+    expect(BLOAT_SLIME_ENABLED).toBe(true);
   });
 
   it('flag on: life 250 and cooldown 500', () => {
@@ -91,10 +91,9 @@ describe('Bloat Slime (Ishimi slot 3, dark flag)', () => {
     expect(s.arcade[SLOW]).toBeGreaterThan(now(s));
   });
 
-  it('flag off: state hash equals the no-flag run and the Puddle numbers are plain', () => {
+  it('flag off: the Puddle numbers are plain, and the no-flag call is the flag-on run', () => {
     const off = burst(false);
-    const plain = burst();
-    expect(hash(off.state)).toBe(hash(plain.state));
+    expect(hash(burst(true).state)).toBe(hash(burst().state));
     expect(off.state.arcade[T(0, TrapF.armAt)]).not.toBe(-1);
     const w = duel('ishimi');
     const g = now(w.state);
