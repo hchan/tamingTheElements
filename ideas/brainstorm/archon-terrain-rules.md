@@ -54,3 +54,5 @@ Progress 2026-12-12 (air divert live): `TERRAIN_AIR_DIVERT_ENABLED = true`, SIM_
 Owner decisions open (1)-(3) decided 2026-12-12 as above: (1) go-live order: air divert alone is the only measured GO; water slow and fire burn stay dark. (2) One flag flip per SIM_VERSION bump, so each rebaseline is separate. (3) Divert direction: +1 for both teams, or by team sign (terrain.ts:136). (4) Whether to delete `TERRAIN_SLOW_ENABLED` once the per-element flags exist.
 
 Progress 2026-12-12 (air divert view): `AIR_DIVERT_VIEW_ENABLED = true`, lesson 10 now says "Shots that cross an air patch bend away." and advances on the `diverted` event (bridged from `projectileDiverted`, same event the gust fx uses); no src/core change (air-divert-view).
+
+Progress 2026-12-12 (air divert help): Help "Reading the arena" and FUN-DESIGN 2.15 now describe the air divert (archon-terrain-rules-air-divert-help).
