@@ -85,6 +85,9 @@ export function biggestUntracked(cwd: string, n = 5): { path: string; bytes: num
 export const isStaleShots = (p: string): boolean => /^(\.\/)?\.scratch\/pc-shots(\/|$)/.test(p);
 export const dropStaleShots = (paths: readonly string[]): string[] => paths.filter((p) => !isStaleShots(p));
 
+/** Tracked but locally edited per machine; never part of a snapshot. */
+const LOCAL_SETTINGS = '.claude/settings.local.json';
+
 export function planSource(cwdIn: string, id: string, opts: PlanOptions = {}): SourcePlan {
   if (!JOB_ID_RE.test(id)) throw new Error(`bad job id: ${id}`);
   const cwd = resolve(cwdIn);
@@ -92,7 +95,7 @@ export function planSource(cwdIn: string, id: string, opts: PlanOptions = {}): S
   const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
   const head = git(cwd, ['rev-parse', 'HEAD']).trim();
   const hasOrigin = gitOk(cwd, ['rev-parse', '--verify', '-q', 'origin/main']);
-  const clean = git(cwd, ['status', '--porcelain', '--', '.', ':(exclude).scratch']).trim() === '';
+  const clean = git(cwd, ['status', '--porcelain', '--', '.', ':(exclude).scratch', `:(exclude)${LOCAL_SETTINGS}`]).trim() === '';
   if (clean && include.length === 0 && hasOrigin && gitOk(cwd, ['merge-base', '--is-ancestor', 'HEAD', 'origin/main'])) {
     return { sha: head, bytes: 0, tree: git(cwd, ['rev-parse', `${head}^{tree}`]).trim() };
   }
@@ -114,6 +117,7 @@ export function planSource(cwdIn: string, id: string, opts: PlanOptions = {}): S
   try {
     git(cwd, ['read-tree', 'HEAD'], env);
     git(cwd, ['add', '-A', '--', '.'], env);
+    git(cwd, ['reset', '-q', 'HEAD', '--', LOCAL_SETTINGS], env);
     git(cwd, ['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', '.scratch'], env);
     if (include.length > 0) git(cwd, ['add', '-A', '-f', '--', ...include], env);
     const tree = git(cwd, ['write-tree'], env).trim();
