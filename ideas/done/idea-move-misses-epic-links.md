@@ -19,3 +19,5 @@ Planner loads `epics` as a scan-only folder (shared `loadIdeaFiles`, never a mov
 ## Test
 
 tests/repo/idea-move.test.ts, "epics and bare path references": epic links, front-matter `parent:` and prose reference repointed; fails without the fix.
+
+Loader test: tests/repo/idea-move.test.ts "idea:move loadIdeaFiles" builds a fixture ideas/ tree with an epic and fails if `epics` leaves IDEA_SCAN_FOLDERS.
