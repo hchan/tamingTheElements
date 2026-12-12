@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-11
 priority: high
 sim: no
@@ -17,3 +17,5 @@ Facts (measured, `~/Library/Logs/dev.tte.nightly-e2e-submit.log`): five consecut
 
 ## Progress
 - 2026-12-11: investigated, no code cause; no code change. Closing with the finding.
+
+Outcome 2026-12-11: merged (41c228eb0 / a1c827398); no code cause found, main was frozen, no change needed.

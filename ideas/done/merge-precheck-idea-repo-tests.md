@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-11
 priority: medium
 sim: no
@@ -18,3 +18,5 @@ Two PC-gate reds on 2026-12-11 came from merges that moved an idea without re-ru
 tests/repo/merge-queue-idea-repo-tests.test.ts: a fixture diff (an idea moved to done/) selects the idea-path tests; a spec edit selects them too.
 
 Parent: ideas/brainstorm/process-pc-gate-unit-flakes.md
+
+Outcome 2026-12-11: shipped in a578dff47 (ratchet runs idea-path repo tests on ideas/ and tests/e2e/ diffs).

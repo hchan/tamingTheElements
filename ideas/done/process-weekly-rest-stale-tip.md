@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-11
 priority: high
 sim: no
@@ -14,3 +14,5 @@ Cause: `restDeps` (tools/ci/nightly-rest.ts:15-17) moves `statusDir` to `tte-gat
 Fix: read the PC-gate files from the parent of the rest subdir; test `tests/repo/nightly-rest-target.test.ts`.
 
 Progress: fixed in worktree branch, see commit `(process-weekly-rest-stale-tip)`.
+
+Outcome 2026-12-11: merged as dbb39b8d4; restDeps now reads PC-gate files from the parent dir (tests/repo/nightly-rest-target.test.ts).
