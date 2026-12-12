@@ -34,7 +34,7 @@ import { decidePrecheckRetry, readRetryState, readRetryStateChecked, writeRetryS
 import { bumpResubmitCount, decideResubmit, isJobLost, isSubmitFailed, pcProbeUp, readResubmitCount } from './nightly-resubmit';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
-import { REST_SUBDIR, restAlarmLine, restDeps } from './nightly-rest';
+import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps } from './nightly-rest';
 import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tierOf, NIGHTLY_TIERS, type NightlyTier, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus, type DoneIdea } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -211,6 +211,11 @@ function submitRetryOn(d: Deps, tier?: NightlyTier): number {
     d.out(`nightly: ${rs.reason}\n`);
     if (rs.resubmit && prev) { bumpResubmitCount(d.statusDir, prev); return submit(d, tierOf(prev)); }
     return 0;
+  }
+  if (tier === 'rest') {
+    const dec = decideRestRetry({ status: prev, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0 });
+    d.out(`nightly: ${dec.line}\n`);
+    return dec.action === 'retry' ? submit(d, 'rest') : 0;
   }
   const read = readRetryStateChecked(d.statusDir);
   // An unreadable file counts as one retry used (fewer retries is the safe direction), never a silent reset of the cap.
