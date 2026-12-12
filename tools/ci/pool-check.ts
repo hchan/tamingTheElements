@@ -14,6 +14,7 @@
  * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0); else `candidate <slug> [sim|art|epic|small]` lines for launchable brainstorm ideas (done, ghost and sim-blocked ones skipped) (exit 0); else `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, a probe symbol found by git log -S, or with --claim/--next an idea file saying done or whose H1 title equals a commit subject on main),
+ * 25 `--claim` from a clean worktree whose HEAD is a strict ancestor of main and more than the merge queue's MAX_BASE_BEHIND first-parent commits behind it (prints `git reset --hard main`; with own commits or edits it only warns; pool-stale-base.ts),
  * 23 `--claim --files <glob,...>` overlaps another live claim's files/globs (holder named; claims without --files never overlap),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
  * 13 `--claim` with no ideas/{brainstorm,in-progress}/<slug>.md on main or in the claiming worktree (ghost claim; a done file only on the caller's own branch/worktree counts as present, a done file on main stays exit 10), 14 `--claim` of an idea whose Sim-blocked section says yes
@@ -28,6 +29,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { abandonedClaims, coordDir, nightlyLine, parseLive, parseReady, readCoord } from './coord-state';
 import { releaseAbandonedLine, releaseVerdicts, worktreeActivity } from './pool-release-abandoned';
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
+import { EXIT_STALE_WORKTREE_BASE, staleBaseVerdict } from './pool-stale-base';
 import { EXIT_DISK_LOW, diskVerdict, freeGb, parseWant } from './pool-disk';
 import { isValidSlug, scaffoldIdea } from './pool-scaffold-idea';
 import { localDate } from './local-date';
@@ -620,6 +622,19 @@ function main(seams: PoolCheckSeams = {}): number {
   if (bv?.low) {
     console.log(JSON.stringify({ slug: p.brief.slug, code: EXIT_BATTERY_LOW, sim: isSimBrief(p.brief), reason: bv.line }));
     return EXIT_BATTERY_LOW;
+  }
+  if (p.claim && !p.force) {
+    // Before the idea scaffold below: a scaffolded file would make the worktree dirty.
+    const count = (args: string[]): number => Number(git(args).trim());
+    try {
+      const sv = staleBaseVerdict({ behind: count(['rev-list', '--count', '--first-parent', 'HEAD..main']), ownCommits: count(['rev-list', '--count', 'main..HEAD']), clean: git(['status', '--porcelain']).trim() === '' }, git(['rev-parse', '--short=7', 'HEAD']).trim());
+      if (sv.action === 'refuse') {
+        console.error(sv.line);
+        console.log(JSON.stringify({ slug: p.brief.slug, code: EXIT_STALE_WORKTREE_BASE, sim: isSimBrief(p.brief), reason: sv.line }));
+        return EXIT_STALE_WORKTREE_BASE;
+      }
+      if (sv.action === 'warn') console.error(sv.line);
+    } catch { /* no local main or not a repo: nothing to measure */ }
   }
   const root = lockRootFor(common);
   if (p.claim && !p.force && p.scaffold !== undefined && readIdea(`ideas/in-progress/${p.brief.slug}.md`) === undefined && readIdea(`ideas/brainstorm/${p.brief.slug}.md`) === undefined
