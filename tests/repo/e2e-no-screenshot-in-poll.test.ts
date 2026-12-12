@@ -11,11 +11,8 @@ import { repoRoot as ROOT } from './helpers/repo-root';
 
 /** `file:line` keys that may keep a screenshot in a loop, each with a one-line reason. */
 const ALLOW: Record<string, string> = {
-  'tests/e2e/ghost-bar-shot.spec.ts': 'fixed by its own builder (dc9a128bd, branch ghost-bar-shot-settle-timeout); drop this entry once merged',
   'tests/e2e/damage-number-shot.spec.ts': 'manual=1 stepping: the sim is frozen between steps, so a slow shot cannot skew the sampling',
   'tests/e2e/move-backward.spec.ts': 'SHOT_DIR-only documentation shots after the sampling; no assertion depends on them',
-  'tests/e2e/turn-flip-shots.spec.ts': 'fixed by its own builder',
-  'tests/e2e/wall-tuck-shots.spec.ts': 'fixed by its own builder',
 };
 
 const E2E = join(ROOT, 'tests/e2e');
