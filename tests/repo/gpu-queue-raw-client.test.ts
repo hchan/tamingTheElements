@@ -96,7 +96,7 @@ describe('raw-job queue client', () => {
   const mkClient = (): { q: QueueClient; err: ReturnType<typeof sink> } => {
     const err = sink();
     const env: Env = { ...process.env };
-    return { q: queueClient({ alias: process.env['TTE_REMOTE'] as string, distro: 'Ubuntu', ssh: FAKE_SSH }, env, process.cwd(), err as never), err };
+    return { q: queueClient({ alias: process.env['TTE_REMOTE'] as string, distro: 'Ubuntu', ssh: FAKE_SSH }, env, process.cwd(), err as never, { now: () => Date.now(), sleep: () => Promise.resolve() }), err };
   };
   const jobDir = (script: string): string => {
     const d = join(root, `jobsrc-${String(n++)}`);
@@ -166,7 +166,7 @@ describe('raw-job queue client', () => {
     expect(await q.caps()).toBe(false);
     process.env['FAKE_SSH_DOWN'] = '1';
     await expect(q.submitRaw('cpu-full', 'r7', jobDir('exit 0\n'))).rejects.toMatchObject({ code: 94 });
-    expect(await q.caps()).toBe(false);
+    await expect(q.caps()).rejects.toMatchObject({ code: 94 }); // ssh down: unreachable, never 'lacks raw-e2e'
     expect(err.text()).not.toContain(process.env['TTE_REMOTE'] as string);
   });
 

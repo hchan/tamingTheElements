@@ -39,6 +39,8 @@ export interface Deps {
   fetchRetry?: { retries?: number; delayMs?: number; sleep?: (ms: number) => Promise<void> };
   /** Git tree of a commit (default: `git rev-parse <sha>^{tree}` from the job dir); undefined when unknown. Tests inject one. */
   treeOf?: (sha: string, cwd: string) => string | undefined;
+  /** Parent commit of a sha (default: `git rev-parse <sha>^`); names the snapshot base on the exit-99 line. Tests inject one. */
+  parentOf?: (sha: string, cwd: string) => string | undefined;
   /** Job dir cap in MB for the queue path (default 1024, the server's RAW_CAP). */
   rawCapMb?: number;
 }
@@ -287,7 +289,16 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
   if (!q) throw new UsageError('queue client missing');
   refuseInteractive(p);
   if (!userToken(env)) throw new PcError('no job-server token: run pnpm gpu:setup or set TTE_JOBS_TOKEN', 97);
-  if (!(await q.caps())) {
+  let hasCaps: boolean;
+  try {
+    hasCaps = await q.caps();
+  } catch (e) {
+    if (!(e instanceof CtlError) || e.code !== pc.EXIT.unreachable) throw e;
+    // The capability check itself could not reach the PC (after retries): not "lacks raw-e2e".
+    if (o.lane === 'short') throw new QueueUnavailable('PC unreachable on the caps check (ssh failed after retries)');
+    throw new PcError('PC unreachable (ssh failed after retries)', pc.EXIT.unreachable);
+  }
+  if (!hasCaps) {
     if (o.lane === 'short') throw new QueueUnavailable('job server lacks raw-e2e');
     throw new PcError('PC unreachable or job server too old (no raw-e2e): run pnpm gpu:setup', pc.EXIT.unreachable);
   }

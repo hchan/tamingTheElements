@@ -25,3 +25,5 @@ Progress (support-bench-heal-match-test, 2026-12-10): match-level test `arcade-b
 Progress (bench-heal-ready-pip, 2026-12-10): HUD cue shipped: a heal plus on the bench chip, bright when ready, dim while cooling (see ../done/bench-heal-ready-pip.md). Remaining: a dedicated button, the hero-aware retune.
 
 Progress (2026-12-10): AI flag measured at 64 seeds 2v2, GO (max move 2.8pp); see [bench-heal-ai-64seed-measure](../done/bench-heal-ai-64seed-measure.md).
+
+Progress (support-bench-heal, 2026-12-11): `ARCADE_AI_BENCH_HEAL_ON` flipped to true after the 64-seed GO. No golden or baseline change, no SIM bump; the parked-off test now asserts on by default. Remaining: a dedicated button instead of the down chord.

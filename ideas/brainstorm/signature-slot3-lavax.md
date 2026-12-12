@@ -18,3 +18,4 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - **Progress:** dark AI usage rule done (ideas/done/ai-lava-crack-rule.md); still needs the live slice and an ability-usage coverage test.
 - **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
 - **Progress (2026-12-10):** balance measured with both lava flags on, see [lavax-lava-crack-balance-measure](../done/lavax-lava-crack-balance-measure.md): 1v1 and 2v2 both pass the 5pp gate (Lavax +0.5pp / +0.5pp), control exact; flip with SIM bump is the remaining step.
+- **Progress (2026-12-11):** Magma Vent painter done (view only, dark behind LAVA_CRACK_ENABLED), see [lavax-magma-vent-painter](../done/lavax-magma-vent-painter.md). Pool stage needs the view to flag it for a Lavax fireBomb with armAt < 0 (like `trapLatched`) in the live slice; the trigger pose is exported but waits on an eruption flag.

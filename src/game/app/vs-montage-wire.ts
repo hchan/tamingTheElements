@@ -1,4 +1,5 @@
 // Wires the versus montage onto the Versus loading heading (idea splash-and-montage-art, S6). Dev flag `?ff=vsMontage`, default off; no art.
+import '@ui/styles/vs-montage.css';
 import { getCharacter, type CharacterId } from '@core/index';
 import { getPrefs } from '../platform/a11y/prefs';
 import type { UiFlags } from '../platform/flags';
