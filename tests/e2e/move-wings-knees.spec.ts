@@ -17,7 +17,7 @@ async function frames(page: Page, hero: string, tag: string): Promise<string[]> 
   const poses: string[] = [];
   for (let i = 0; i < 6; i++) {
     poses.push(
-      await page.evaluate<string>(`(() => { const t = window.__TTE__.arena; const me = t.characters().find((c) => c.team === 0); const c = t.sheets()?.characters.find((x) => x.id === (me && me.id)); return c ? [c.frame, c.rotation, c.motifRot, c.boxL, c.boxR].join('|') : 'none'; })()`),
+      await page.evaluate<string>(`(async () => { const t = window.__TTE__.arena; const me = t.characters().find((c) => c.team === 0); const c = (await t.sheets())?.characters.find((x) => x.id === (me && me.id)); return c ? [c.frame, c.rotation, c.motifRot, c.boxL, c.boxR].join('|') : 'none'; })()`),
     );
     await page.evaluate('new Promise((r) => { let k = 0; const f = () => (++k >= 6 ? r(0) : requestAnimationFrame(f)); requestAnimationFrame(f); })');
   }
