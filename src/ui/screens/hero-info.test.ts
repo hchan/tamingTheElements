@@ -4,7 +4,8 @@ import type { CharacterId } from '@core/menu-index';
 import { TRAP_NAMES } from '@core/menu-index';
 import { SIGNATURE_TRAP_TEXT } from '@core/menu-index';
 import { enabledSignatureHeroes } from './guide-data';
-import { ELEMENT_ORDER, elementTrapInfo, HERO_COLUMNS, describeAbilityLine, heroProfile, heroStyle, heroesByElement, lifeSpreadHint, sizeWord } from './hero-info';
+import { DEFAULT_BINDINGS, actionKeyLabel, codeLabel } from '../../game/platform/input/bindings';
+import { SLOT_KEYS, TRAP_KEY, TRAP_KEY_P2, ELEMENT_ORDER, elementTrapInfo, HERO_COLUMNS, describeAbilityLine, heroProfile, heroStyle, heroesByElement, lifeSpreadHint, sizeWord } from './hero-info';
 
 const PLAYABLE = CHARACTERS.slice(0, 14).filter((c) => ELEMENT_ORDER.includes(c.element)).map((c) => c.id);
 const FORBIDDEN = /classic|arcade|ruleset|capture/i;
@@ -150,7 +151,7 @@ describe('element trap on the hero profile', () => {
       expect(p.trap?.key).toBe('3');
       expect(p.trap?.description.length).toBeGreaterThan(10);
       expect(p.abilities.some((a) => a.name === name)).toBe(false);
-      expect(`${p.trap?.name} ${p.trap?.description}`).not.toMatch(FORBIDDEN);
+      expect(`${String(p.trap?.name)} ${String(p.trap?.description)}`).not.toMatch(FORBIDDEN);
     });
   }
 
@@ -159,7 +160,7 @@ describe('element trap on the hero profile', () => {
     expect(p.trap?.name).toBe('Ember Flutter');
     expect(p.trap?.description).toBe(SIGNATURE_TRAP_TEXT.fiara?.effect);
     expect(p.trap?.key).toBe('3');
-    expect(`${p.trap?.name} ${p.trap?.description}`).not.toMatch(FORBIDDEN);
+    expect(`${String(p.trap?.name)} ${String(p.trap?.description)}`).not.toMatch(FORBIDDEN);
   });
 
   it('heroes without a live signature trap keep their element trap', () => {
@@ -178,5 +179,19 @@ describe('element trap on the hero profile', () => {
   it('fire plants the Ember Moth when summons are on', () => {
     expect(elementTrapInfo('fire', true)?.name).toBe('Ember Moth');
     expect(elementTrapInfo('none')).toBeUndefined();
+  });
+});
+
+describe('hero info keys come from the default bindings', () => {
+  it('slot and trap keys equal the binding-derived labels and today\'s literals', () => {
+    expect(SLOT_KEYS[0]).toEqual([codeLabel(DEFAULT_BINDINGS.slot1[1] ?? ''), 'U']);
+    expect(SLOT_KEYS[1]).toEqual([codeLabel(DEFAULT_BINDINGS.slot2[1] ?? ''), 'O']);
+    expect(SLOT_KEYS).toEqual([['Space', 'U'], ['Enter', 'O']]);
+    expect(TRAP_KEY).toBe(actionKeyLabel(DEFAULT_BINDINGS, 'trap'));
+    expect([TRAP_KEY, TRAP_KEY_P2]).toEqual(['3', 'M']);
+    const p = heroProfile(PLAYABLE[0] as CharacterId);
+    expect(p.trap?.key).toBe(TRAP_KEY);
+    expect(p.trap?.keyP2).toBe('M');
+    expect(p.abilities.map((a) => [a.key, a.keyP2])).toEqual(SLOT_KEYS.slice(0, p.abilities.length));
   });
 });

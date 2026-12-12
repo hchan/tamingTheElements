@@ -1,12 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, setBindings } from '../../game/platform/input/bindings';
-import { FIRST_RUN_KEY } from '../../game/app/first-run-hint';
 import { FIRST_RUN_FLAG, decideKeysMovedNote, keysMovedText } from '../../game/platform/input/keys-moved-note';
 import { helpScreen } from './help';
 
 function played(): void {
-  localStorage.setItem(FIRST_RUN_KEY, '1');
+  localStorage.setItem(FIRST_RUN_FLAG, '1');
 }
 
 function mountHelp(): HTMLElement {
@@ -54,10 +53,6 @@ describe('keys-moved note', () => {
   it('does not treat a versioned save as migrated', () => {
     decideKeysMovedNote({ _v: ['2'] });
     expect(mountHelp().querySelector('.helpKeysMoved')).toBeNull();
-  });
-
-  it('keeps the first-run flag name in step', () => {
-    expect(FIRST_RUN_FLAG).toBe(FIRST_RUN_KEY);
   });
 
   it('text names the action row from the bindings', () => {

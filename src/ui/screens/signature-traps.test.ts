@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { SIGNATURE_TRAP_TEXT } from '@core/menu-index';
+import { enabledSignatureHeroes, signatureTrapVariants } from './signature-traps';
+
+const BANNED = /classic|arcade|ruleset|capture/i;
+const ALL_FLAGS = { tusks: true, leech: true, maw: true, lava: true, slime: true, urchin: true, chime: true, devil: true, flutter: true };
+
+describe('signature traps', () => {
+  const heroes = enabledSignatureHeroes(ALL_FLAGS);
+  const variants = signatureTrapVariants(heroes);
+
+  it('every enabled hero has a variant with a non-empty name and effect', () => {
+    expect(heroes.length).toBeGreaterThan(0);
+    expect(variants.map((v) => v.heroId)).toEqual(heroes);
+    for (const v of variants) {
+      expect(v.name.trim()).not.toBe('');
+      expect(v.effect.trim()).not.toBe('');
+    }
+  });
+
+  it('uses no banned player-facing words', () => {
+    for (const v of variants) expect(`${v.name} ${v.effect}`).not.toMatch(BANNED);
+    for (const t of Object.values(SIGNATURE_TRAP_TEXT)) expect(JSON.stringify(t)).not.toMatch(BANNED);
+  });
+
+  it('nothing enabled gives nothing, and unknown ids and repeats are skipped', () => {
+    expect(signatureTrapVariants([])).toEqual([]);
+    expect(signatureTrapVariants(['nobody'])).toEqual([]);
+    expect(signatureTrapVariants([heroes[0] ?? '', heroes[0] ?? '']).length).toBe(1);
+  });
+});
