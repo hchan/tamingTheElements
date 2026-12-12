@@ -19,8 +19,16 @@ const mark = (kind: string, attrs: Record<string, string>): string => `(() => {
   h.dataset.montageStep = '${kind}';
   h.textContent = 'Loading...';
   for (const [k, v] of Object.entries(${JSON.stringify(attrs)})) h.setAttribute(k, v);
-  h.style.cssText = 'position:fixed;inset:20% 10%;z-index:9999;margin:0;background-color:#222;color:#fff';
+  h.style.cssText = 'position:fixed;inset:20% 0;z-index:9999;margin:0;background-color:#222;color:#fff';
   document.body.append(h);
+})()`;
+// Bounding box of the heading's text (not the box): must sit fully inside the viewport with a small margin.
+const TEXT_BOX = `(() => {
+  const h = document.getElementById('montageProbe');
+  const r = document.createRange();
+  r.selectNodeContents(h);
+  const b = r.getBoundingClientRect();
+  return { left: b.left, right: b.right, width: innerWidth };
 })()`;
 const SETTLE = `Promise.all(document.getElementById('montageProbe').getAnimations().map((a) => a.finished)).then(() => true)`;
 
@@ -39,6 +47,9 @@ for (const reduce of ['no-preference', 'reduce'] as const) {
       await expect(probe).toHaveCSS('text-shadow', /rgb\(0, 0, 0\)/);
       await expect(probe).toHaveCSS('background-image', /rgba\(0, 0, 0, 0\.5\)/);
       await page.evaluate(SETTLE);
+      const box = await page.evaluate<{ left: number; right: number; width: number }>(TEXT_BOX);
+      expect(box.left, `${name} heading text inside the viewport`).toBeGreaterThanOrEqual(8);
+      expect(box.right, `${name} heading text inside the viewport`).toBeLessThanOrEqual(box.width - 8);
       await probe.screenshot({ path: info.outputPath(`montage-${reduce}-${name}.png`) });
     }
     expect(errors).toEqual([]);
