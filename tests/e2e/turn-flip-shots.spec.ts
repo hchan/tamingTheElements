@@ -58,7 +58,7 @@ test('turn flip squashes the hero mid-flip and restores it after 90 ms', async (
   expect(narrowest, `widths ${widths.join(',')}`).toBeLessThan(base * 0.6);
   // Well past 90 ms (40 frames): the scale is exactly 1 again, so the box is back to full width.
   expect(Math.abs((widths[widths.length - 1] ?? Number.NaN) - base), `widths ${widths.join(',')}`).toBeLessThan(base * 0.15);
-  await page.locator('#game canvas').screenshot({ path: `${dir}/turn-flip-after.png` });
+  // No screenshot before this point: after one, the page's frames crawl on the PC (the sampling hung past the test timeout).
   // Turn back and stop on the first narrow frame: the sim then stalls, the pose clock freezes, and the shot shows the squash.
   await page.evaluate(`window.__TTE__.arena.place(${String(them?.id)}, 1000, 300, 0)`);
   const caught = await sample(base * 0.6);
