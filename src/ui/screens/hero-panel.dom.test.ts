@@ -234,7 +234,7 @@ describe('heroPanel Trap row', () => {
     const row = p.node.querySelector('.heroAbilities .heroTrap');
     const trap = heroProfile(id).trap;
     expect(trap).toBeDefined();
-    expect(row?.querySelector('b')?.textContent).toBe(`Trap: ${trap?.name}`);
+    expect(row?.querySelector('b')?.textContent).toBe(`Trap: ${String(trap?.name)}`);
     expect(row?.querySelector('.heroKey')?.textContent).toBe('3');
     expect(row?.querySelector('.heroAbilityDesc')?.textContent).toBe(trap?.description);
   });
