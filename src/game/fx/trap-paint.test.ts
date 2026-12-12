@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOAT_SLIME_ENABLED, GRAVE_TUSKS_ENABLED, SLIME_OWNER, TRAP_BOX_PX, TUSK_OWNER, TrapKind } from '@core/index';
+import { BLOAT_SLIME_ENABLED, EMBER_FLUTTER_ENABLED, FLUTTER_OWNER, GRAVE_TUSKS_ENABLED, SLIME_OWNER, TRAP_BOX_PX, TUSK_OWNER, TrapKind } from '@core/index';
 import type Phaser from 'phaser';
 import { paintStoneHuskTrap } from './stone-husk-paint';
 import { paintGraveTusksTrap } from './grave-tusks-paint';
@@ -269,4 +269,33 @@ describe('signature trap painters hook-up (Stone Husk, Grave Tusks, Bloat Slime,
       expect(draw(c.kind, 'nobody', { [c.flag]: true })).toBe(draw(c.kind, '', {}));
     });
   }
+});
+
+describe('Ember Flutter hook-up (Fiara Fire Bomb draws the Ember Moth)', () => {
+  const draw = (kind: number, owner: string, flutter?: boolean): string => {
+    const u = recordGfx();
+    const g = recordGfx();
+    paintTrap(u.gfx, g.gfx, kind, 100, 200, armed, 1, 0xc04020, undefined, owner, false, undefined, undefined, undefined, undefined, -1, undefined, undefined, undefined, undefined, undefined, flutter);
+    return JSON.stringify([u.calls, g.calls]);
+  };
+  const moth = (): string => {
+    const u = recordGfx();
+    const g = recordGfx();
+    TRAP_PAINTERS[TrapKind.moth]?.(u.gfx, g.gfx, 100 + TRAP_BOX_PX / 2, 200 + TRAP_BOX_PX / 2, armed, 1, 0xc04020);
+    return JSON.stringify([u.calls, g.calls]);
+  };
+  it('is on in the shipped build', () => {
+    expect(EMBER_FLUTTER_ENABLED).toBe(true);
+    expect(draw(TrapKind.fireBomb, FLUTTER_OWNER)).toBe(draw(TrapKind.fireBomb, FLUTTER_OWNER, true));
+  });
+  it("with the flag on, Fiara's Fire Bomb dispatches to paintEmberMoth", () => {
+    expect(draw(TrapKind.fireBomb, FLUTTER_OWNER, true)).toBe(moth());
+    expect(draw(TrapKind.fireBomb, FLUTTER_OWNER, true)).not.toBe(draw(TrapKind.fireBomb, '', true));
+  });
+  it('another owner, another kind or the flag off gets the plain painter', () => {
+    const plain = draw(TrapKind.fireBomb, '', false);
+    expect(draw(TrapKind.fireBomb, 'nobody', true)).toBe(plain);
+    expect(draw(TrapKind.fireBomb, FLUTTER_OWNER, false)).toBe(plain);
+    expect(draw(TrapKind.puddle, FLUTTER_OWNER, true)).toBe(draw(TrapKind.puddle, '', false));
+  });
 });

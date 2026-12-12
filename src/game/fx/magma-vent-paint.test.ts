@@ -87,9 +87,9 @@ describe('Fire Bomb path switch (LAVA_CRACK_ENABLED)', () => {
     expect(draw(TrapKind.fireBomb, true, ph(0.4))).not.toBe(draw(TrapKind.fireBomb, true, ph(VENT_STATIC_T)));
   });
   it('flag on: a Fire Bomb owned by anyone but Lavax stays a Fire Bomb', () => {
-    expect(draw(TrapKind.fireBomb, true, armed, 'fiara')).toBe(draw(TrapKind.fireBomb, false));
+    expect(draw(TrapKind.fireBomb, true, armed, 'rokcore')).toBe(draw(TrapKind.fireBomb, false));
     expect(draw(TrapKind.fireBomb, true, armed, '')).toBe(draw(TrapKind.fireBomb, false));
-    expect(draw(TrapKind.fireBomb, true, armed, 'fiara', true)).toBe(draw(TrapKind.fireBomb, false));
+    expect(draw(TrapKind.fireBomb, true, armed, 'rokcore', true)).toBe(draw(TrapKind.fireBomb, false));
   });
   it('other kinds ignore the flag', () => {
     for (const k of [TrapKind.puddle, TrapKind.spike, TrapKind.gust, TrapKind.moth]) expect(draw(k, true)).toBe(draw(k, false));

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, CHIME_OWNER, DEVIL_OWNER, DUST_DEVIL_ENABLED, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, RESONANCE_CHIME_ENABLED, RIME_URCHIN_ENABLED, SLIME_OWNER, TRAP_BOX_PX, TUSK_OWNER, TrapKind, URCHIN_OWNER } from '@core/index';
+import { ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, CHIME_OWNER, DEVIL_OWNER, DUST_DEVIL_ENABLED, EMBER_FLUTTER_ENABLED, FLUTTER_OWNER, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, RESONANCE_CHIME_ENABLED, RIME_URCHIN_ENABLED, SLIME_OWNER, TRAP_BOX_PX, TUSK_OWNER, TrapKind, URCHIN_OWNER } from '@core/index';
 import { paintRimeUrchinTrap } from './rime-urchin-paint';
 import { paintResonanceChimeTrap } from './resonance-chime-paint';
 import { paintDustDevilTrap } from './dust-devil-paint';
@@ -247,7 +247,12 @@ export { HUSK_OWNER, GNARL_VIEW_OWNER };
 export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust, paintEmberMoth];
 
 /** Draws one trap of `kind` with its top-left at (x, y); false when the kind has no painter. */
-export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false, lava: boolean = LAVA_CRACK_ENABLED, maw: boolean = ASH_MAW_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, ringIn = -1, devil: boolean = DUST_DEVIL_ENABLED, husk: boolean = STONE_HUSK_VIEW_ENABLED, tusks: boolean = GRAVE_TUSKS_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED, gnarl: boolean = GNARLROOT_VIEW_ENABLED): boolean {
+export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false, lava: boolean = LAVA_CRACK_ENABLED, maw: boolean = ASH_MAW_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, ringIn = -1, devil: boolean = DUST_DEVIL_ENABLED, husk: boolean = STONE_HUSK_VIEW_ENABLED, tusks: boolean = GRAVE_TUSKS_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED, gnarl: boolean = GNARLROOT_VIEW_ENABLED, flutter: boolean = EMBER_FLUTTER_ENABLED): boolean {
+  // Dark flag (EMBER_FLUTTER_ENABLED): only a Fire Bomb planted by FLUTTER_OWNER (Fiara) is the fluttering Ember Moth; any other owner's Fire Bomb stays a Fire Bomb.
+  if (flutter && kind === TrapKind.fireBomb && owner === FLUTTER_OWNER) {
+    paintEmberMoth(under, glow, x + HALF, y + HALF, phase, alpha, base);
+    return true;
+  }
   // Dark flag (DUST_DEVIL_ENABLED): only a Gust planted by DEVIL_OWNER (Cyclonius) is the Dust Devil; `latched` then means a shove firing (trigger pose).
   if (devil && kind === TrapKind.gust && owner === DEVIL_OWNER) {
     paintDustDevilTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched);
