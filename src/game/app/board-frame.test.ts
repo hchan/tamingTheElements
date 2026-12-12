@@ -169,4 +169,12 @@ describe('frameStep', () => {
       expect(m.run.state.winner).toBe(winner);
     });
   });
+
+  it('reports points held only when points are passed', () => {
+    const m = model(0, 0);
+    const p = m.run.state.pieces[0] as Piece;
+    const withPt = frameStep(m, { ...base, held: [], pressed: [], nowMs: 0, points: [{ x: p.x, y: p.y, element: 'fire' }] });
+    expect(withPt.held).toBe(p.side === 0 ? 'Power points held: 1 - 0 of 1' : 'Power points held: 0 - 1 of 1');
+    expect(frameStep(m, { ...base, held: [], pressed: [], nowMs: 1 }).held).toBeUndefined();
+  });
 });

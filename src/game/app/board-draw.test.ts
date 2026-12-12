@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOARD_SIZE, newBoard } from '../../core';
 import { moveCursor, newCursor, select } from './board-cursor';
-import { BAND_COLORS, boardDrawList } from './board-draw';
+import { BAND_COLORS, boardDrawList, heldCounts, heldText } from './board-draw';
 import { layoutBoard } from './board-layout';
 
 describe('board draw list', () => {
@@ -52,5 +52,23 @@ describe('board draw list', () => {
     const l = layoutBoard(1280, 720, moveCursor(cur, 'n'), 20);
     expect(boardDrawList(l, { ...s, points: [] })).toEqual(boardDrawList(l, s));
     expect(list.some((i) => i.kind === 'point')).toBe(false);
+  });
+
+  it('counts power points held per side and words the readout; dark without points', () => {
+    const live = s.pieces.filter((p) => p.hp > 0);
+    const a = live.find((p) => p.side === 0);
+    const b = live.find((p) => p.side === 1);
+    if (a === undefined || b === undefined) throw new Error('need both sides');
+    const points = [
+      { x: a.x, y: a.y, element: 'fire' as const },
+      { x: b.x, y: b.y, element: 'water' as const },
+      { x: 4, y: 4, element: 'air' as const },
+    ];
+    const empty = points.filter((q) => !live.some((p) => p.x === q.x && p.y === q.y));
+    expect(heldCounts(points, s.pieces)).toEqual([1, 1]);
+    expect(heldCounts(empty, s.pieces)).toEqual([0, 0]);
+    expect(heldText(points, s.pieces)).toBe('Power points held: 1 - 1 of 3');
+    expect(heldText([], s.pieces)).toBeUndefined();
+    expect(heldText(undefined, s.pieces)).toBeUndefined();
   });
 });
