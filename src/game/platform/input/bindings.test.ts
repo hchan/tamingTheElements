@@ -7,6 +7,8 @@ import {
   actionForCode,
   bindSteal,
   bindingsToSave,
+  migrateBindings,
+  OLD_DEFAULT_BINDINGS,
   clearAlternate,
   codeLabel,
   parseBindings,
@@ -175,5 +177,47 @@ describe('the fighting-game preset', () => {
     expect(actionKeyLabel(DEFAULT_BINDINGS, 'slot3')).toBe('9');
     expect(actionKeyLabel(DEFAULT_BINDINGS, 'trap')).toBe('3');
     expect(actionKeyLabel(DEFAULT_BINDINGS, 'super')).toBe('5');
+  });
+});
+
+describe('migrateBindings (hotkey remap 2026-12-12)', () => {
+  const oldSave = (): Record<string, string[]> => {
+    const o: Record<string, string[]> = {};
+    for (const a of GAME_ACTIONS) o[a] = [...(OLD_DEFAULT_BINDINGS[a] ?? DEFAULT_BINDINGS[a])];
+    return o;
+  };
+  it('old defaults with a custom KeyZ for trap migrate to the new map and KeyZ survives', () => {
+    const b = parseBindings({ ...oldSave(), capture: ['KeyZ'], trap: ['KeyB'] });
+    expect(b.capture).toEqual(['KeyZ']);
+    expect(b.slot3).toEqual(['Digit9']);
+    expect(b.weather).toEqual(['KeyR', 'Digit4']);
+    const c = parseBindings({ ...oldSave(), trap: ['KeyZ'] });
+    expect(c.trap).toEqual(['KeyZ']);
+    expect(c.slot3).toEqual(['Digit9']);
+    expect(c.super).toEqual(['KeyX', 'Digit5']);
+    expect(parseBindings(oldSave())).toEqual(DEFAULT_BINDINGS);
+  });
+  it('a custom Digit3 for slot3 stays and wins the conflict with the new trap default', () => {
+    const b = parseBindings({ ...oldSave(), slot3: ['Digit3', 'KeyB'] });
+    expect(b.slot3).toEqual(['Digit3', 'KeyB']);
+    expect(b.trap).toEqual(['KeyZ']);
+  });
+  it('a custom key wins even when its action comes after the migrated one', () => {
+    const b = parseBindings({ ...oldSave(), run: ['Digit4'] });
+    expect(b.run).toEqual(['Digit4']);
+    expect(b.weather).toEqual(['KeyR']);
+  });
+  it('is idempotent and a marked save is untouched', () => {
+    const once = migrateBindings(oldSave()).src;
+    expect(migrateBindings(once).src).toBe(once);
+    const marked = { ...oldSave(), _v: ['2'] };
+    expect(parseBindings(marked).slot3).toEqual(['Digit3']);
+    expect(bindingsToSave(parseBindings(oldSave()))).toBeUndefined();
+  });
+  it('bindingsToSave writes the marker and it survives a round trip', () => {
+    const custom = bindSteal(DEFAULT_BINDINGS, 'capture', 0, 'KeyV');
+    const saved = bindingsToSave(custom);
+    expect(saved?._v).toEqual(['2']);
+    expect(parseBindings(JSON.parse(JSON.stringify(saved)) as unknown)).toEqual(custom);
   });
 });
