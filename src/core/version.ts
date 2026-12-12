@@ -473,5 +473,9 @@
  *    kept) and emits `projectileDiverted` on patch entry. Water slow and fire burn stay dark. No state layout change.
  *    Re-record reason: air divert live (archon-terrain-rules); Arcade behaviour changes on purpose, so Arcade goldens and the Arcade baselines are
  *    re-recorded; balance measured GO first (1v1 41.3-57.2%, 2v2 64-seed max move lavax -3.9pp, stalemates/timeouts 0, ideas/done/terrain-air-divert-2v2-64seed.md).
+ * 158: Arcade only (Classic hashes unchanged). Bloat Slime go-live (signature-slot3-ishimi): `BLOAT_SLIME_ENABLED` and `ARCADE_AI_SLIME_ON` flip to true, so Ishimi's slot-3
+ *    Puddle bursts on touch (foe in 112 px slowed 50 percent for 120 ticks, sticky floor 60 ticks), cooldown 500, life 250, and the scripted AI plants it when the foe is within 112 px. No state layout change.
+ *    Re-record reason: Bloat Slime goes live; Arcade behaviour changes on purpose (the trap now spawns in Arcade), so Arcade goldens and the Arcade baselines are
+ *    re-recorded; balance measured GO first (ideas/done/ishimi-bloat-slime-2v2-64seed.md); Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 157;
+export const SIM_VERSION = 158;

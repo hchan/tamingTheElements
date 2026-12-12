@@ -13,6 +13,8 @@ Implemented dark: Pax's Grave Tusks (`GRAVE_TUSKS_ENABLED = false` in `src/core/
 
 Live (SIM_VERSION 156, Arcade only): Fiara's Ember Moth, named Ember Flutter in the Guide and HUD (`EMBER_FLUTTER_ENABLED = true`, AI rule `ARCADE_AI_FLUTTER_ON = true`; logic in `src/core/sim/systems/arcade/trap-flutter.ts`). Her Fire Bomb chases at 3 px per axis per tick, bursts for 20 in 56 px, a shot pops it for half, a Water shot douses it, casting costs 5 hp (never below 1), cooldown 500. The view still draws it with the Fire Bomb painter.
 
+Live (SIM_VERSION 158, Arcade only): Ishimi's Bloat Slime (`BLOAT_SLIME_ENABLED = true`, AI rule `ARCADE_AI_SLIME_ON = true`; Puddle with cooldown 500, life 250; a touch bursts it, a foe within 112 px is slowed 50% for 120 ticks and the floor stays sticky 60 ticks). The view draws it with the Bloat Slime painter, and the Guide and HUD name it.
+
 ## Table
 
 | Hero | Element | Name | Kind | Builds on | Cooldown (ticks) | Duration after arming (ticks) | Behaviour | Counterplay | Sim hook |

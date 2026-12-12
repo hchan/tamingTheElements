@@ -12,12 +12,12 @@ import * as rules from './arcade-slime';
 import { SETUP } from './arcade-test-kit';
 
 // ArcadeTactics has no constructor seam for the dark slime rule (the flags are module constants read as default
-// arguments), so the call it makes is wrapped: `rule.on` appends both flags, off leaves the real defaults (dark).
+// arguments), so the call it makes is wrapped: `rule.on` appends both flags, off passes both flags false (the defaults are live since SIM_VERSION 158).
 const rule = { on: false };
 type Wanted = (...args: unknown[]) => boolean;
 const realWanted = rules.slimePlantWanted as unknown as Wanted;
 vi.spyOn(rules, 'slimePlantWanted').mockImplementation((...args: unknown[]) =>
-  rule.on ? realWanted(...args, true, true) : realWanted(...args));
+  rule.on ? realWanted(...args, true, true) : realWanted(...args, false, false));
 
 const TICKS = 120;
 const FOE_DX = 80;

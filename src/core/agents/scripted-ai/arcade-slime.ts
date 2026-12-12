@@ -2,8 +2,8 @@ import { TrapKind } from '../../data/arcade';
 import { BLOAT_SLIME_ENABLED, SLIME_OWNER, SLIME_SPLASH_PX } from '../../data/arcade-traps';
 import type { TrapView } from '../observation';
 
-/** Dark (AI usage rule for Bloat Slime, signature-slot3-ishimi): Ishimi's AI plants the slime when the foe stands close. */
-export const ARCADE_AI_SLIME_ON = false;
+/** Live since SIM_VERSION 158 (AI usage rule for Bloat Slime, signature-slot3-ishimi): Ishimi's AI plants the slime when the foe stands close. */
+export const ARCADE_AI_SLIME_ON = true;
 
 /** The foe's centre must be within this many px of Ishimi's: the SLIME_SPLASH_PX (112) burst square, so a plant beside Ishimi splashes it. Estimate. */
 export const ARCADE_AI_SLIME_RANGE_PX = SLIME_SPLASH_PX;
