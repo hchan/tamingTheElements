@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
-import { ASH_MAW_ENABLED, BRINE_LEECH_ENABLED, CHIME_OWNER, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, RESONANCE_CHIME_ENABLED, RIME_URCHIN_ENABLED, TRAP_BOX_PX, TrapKind, URCHIN_OWNER } from '@core/index';
+import { ASH_MAW_ENABLED, BRINE_LEECH_ENABLED, CHIME_OWNER, DEVIL_OWNER, DUST_DEVIL_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, RESONANCE_CHIME_ENABLED, RIME_URCHIN_ENABLED, TRAP_BOX_PX, TrapKind, URCHIN_OWNER } from '@core/index';
 import { paintRimeUrchinTrap } from './rime-urchin-paint';
 import { paintResonanceChimeTrap } from './resonance-chime-paint';
+import { paintDustDevilTrap } from './dust-devil-paint';
 import { paintAshMawTrap } from './ash-maw-paint';
 import { paintBrineLeechTrap } from './brine-leech-paint';
 import { paintMagmaVentTrap } from './magma-vent-paint';
@@ -232,7 +233,12 @@ export type TrapPainter = (under: Gfx, glow: Gfx, cx: number, cy: number, phase:
 export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust, paintEmberMoth];
 
 /** Draws one trap of `kind` with its top-left at (x, y); false when the kind has no painter. */
-export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false, lava: boolean = LAVA_CRACK_ENABLED, maw: boolean = ASH_MAW_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, ringIn = -1): boolean {
+export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false, lava: boolean = LAVA_CRACK_ENABLED, maw: boolean = ASH_MAW_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, ringIn = -1, devil: boolean = DUST_DEVIL_ENABLED): boolean {
+  // Dark flag (DUST_DEVIL_ENABLED): only a Gust planted by DEVIL_OWNER (Cyclonius) is the Dust Devil; `latched` then means a shove firing (trigger pose).
+  if (devil && kind === TrapKind.gust && owner === DEVIL_OWNER) {
+    paintDustDevilTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched);
+    return true;
+  }
   // Dark flag (RESONANCE_CHIME_ENABLED): only a Gust planted by CHIME_OWNER (Echo) is the Resonance Chime; `latched` then means the second
   // ring firing, `ringIn` (RenderArcade.trapRing, ticks to ring 2, else -1) the stage 2 ripple pose.
   if (chime && kind === TrapKind.gust && owner === CHIME_OWNER) {
