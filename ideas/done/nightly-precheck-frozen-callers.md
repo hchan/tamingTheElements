@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 source: builder report c4
 priority: medium
@@ -21,7 +21,9 @@ Existing nightly tests plus one per caller for the unreadable case.
 
 sim: no
 size: S
-blocked-by: after 02:00 push (do not touch nightly scripts before the live push).
 
 ## Progress (2026-12-10)
 nightly-e2e.ts callers (not-run reason, `status()`) now use readPrecheckChecked (WP nightly-precheck-checked-e2e-callers, ideas/done). Still open: tools/ci/nightly-push.ts callers at lines 89, 143(?), 301, 379; that file is frozen until after the live 02:00 push.
+
+## Done (2026-12-12)
+nightly-push.ts callers (recordEarlyExit, pushCleanNight) use readPrecheckChecked; corrupt = named reason / blocker. Follow-up: push-slot.ts still uses readPrecheck at :87, :107, :123, :164.
