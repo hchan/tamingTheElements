@@ -17,7 +17,7 @@ describe('Board scene announcer', () => {
   it('a board-line event sets the caption and speaks once; shutdown removes the listener and destroys the Text', () => {
     const handlers = new Map<string, (line: string) => void>();
     const text = { setText: vi.fn(), destroy: vi.fn() };
-    const gfx = { clear: vi.fn(), destroy: vi.fn() };
+    const gfx = { clear: vi.fn(), destroy: vi.fn(), setDepth: () => gfx };
     const events = {
       once: vi.fn(),
       on: vi.fn((ev: string, fn: (line: string) => void) => { handlers.set(ev, fn); }),

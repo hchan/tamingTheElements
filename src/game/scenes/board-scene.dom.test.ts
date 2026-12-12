@@ -11,7 +11,7 @@ import type { BoardFrameModel } from '../app/board-frame';
 import { legalMoves, type Piece } from '../../core';
 
 function make() {
-  const gfx = { clear: vi.fn(), fillStyle: vi.fn(), fillRect: vi.fn(), lineStyle: vi.fn(), strokeRect: vi.fn(), destroy: vi.fn() };
+  const gfx = { clear: vi.fn(), fillStyle: vi.fn(), fillRect: vi.fn(), lineStyle: vi.fn(), strokeRect: vi.fn(), destroy: vi.fn(), setDepth: () => gfx };
   const handlers = new Map<string, Set<unknown>>();
   const keyboard = {
     on: vi.fn((ev: string, fn: unknown) => {
@@ -23,9 +23,11 @@ function make() {
   const emit = vi.fn();
   const cardText = { setText: vi.fn(), destroy: vi.fn() };
   const addText = vi.fn(() => cardText);
+  const flashGfx = { ...gfx, clear: vi.fn(), destroy: vi.fn(), setDepth: () => flashGfx };
+  let nGfx = 0;
   const scene = new Board();
   scene.fightRunner = () => new Promise<BoardFightResult>(() => undefined);
-  Object.assign(scene, { add: { graphics: () => gfx, text: addText }, input: { keyboard }, events: { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit }, scale: { width: 800, height: 600 } });
+  Object.assign(scene, { add: { graphics: () => (nGfx++ % 2 === 0 ? gfx : flashGfx), text: addText }, input: { keyboard }, events: { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit }, scale: { width: 800, height: 600 } });
   const listeners = (): number => [...handlers.values()].reduce((n, s) => n + s.size, 0);
   const press = (code: string): void => { for (const fn of handlers.get('keydown') ?? []) (fn as (e: { code: string }) => void)({ code }); };
   return { scene, gfx, listeners, emit, press, cardText, addText };
