@@ -124,7 +124,7 @@ export class ArcadeTactics {
     private readonly unfavourable = false,
     /** What the hero's two ability slots do (omni, heal, hop, hide); absent or `none`: left as the Classic AI chose. */
     private readonly kit: readonly [KitKind, KitKind] = ['none', 'none'],
-    /** Whether the AI casts the bench heal (default `ARCADE_AI_BENCH_HEAL_ON`, parked off). */
+    /** Whether the AI casts the bench heal (default `ARCADE_AI_BENCH_HEAL_ON`, on). */
     private readonly benchHealOn: boolean = ARCADE_AI_BENCH_HEAL_ON,
     /** Whether a translucent foe is unseen: no aimed attack or Snag throw at it (default `ARCADE_AI_TRANSLUCENT_BLIND_ON`, dark). */
     private readonly translucentBlind: boolean = ARCADE_AI_TRANSLUCENT_BLIND_ON,
