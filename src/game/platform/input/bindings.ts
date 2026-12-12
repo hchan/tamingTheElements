@@ -21,6 +21,7 @@ export const GAME_ACTIONS = [
   'elemental',
   'cleanse',
   'run',
+  'benchHeal',
 ] as const;
 export type GameAction = (typeof GAME_ACTIONS)[number];
 
@@ -62,6 +63,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   cleanse: ['Equal'],
   // Arcade only (ideas/done/run-away-run-towards.md): Run Away (ranged) / Run Towards (melee). Backquote; Tab also runs in a live match (keyboard-agent `tabRun`, not a binding: Tab stays reserved).
   run: ['Backquote'],
+  // Arcade only (ideas/in-progress/bench-heal-dedicated-key.md): the bench heal as one key, the same command bits as the Element + Down chord. Every letter is taken, so BracketLeft.
+  benchHeal: ['BracketLeft'],
 };
 
 /** Digit5 may drive both Swap 3 (Classic) and Charge (Arcade) at once; every other code drives one action. */
@@ -90,6 +93,7 @@ export const ACTION_LABELS: Readonly<Record<GameAction, string>> = {
   elemental: 'Element',
   cleanse: 'Cleanse',
   run: 'Run Away / Run Towards',
+  benchHeal: 'Bench Heal',
 };
 
 /** Keys that can never be bound: they drive the browser or the app shell. */
@@ -125,6 +129,8 @@ export function codeLabel(code: string): string {
   if (code === 'Equal') return '=';
   if (code === 'Backquote') return '`';
   if (code === 'Slash') return '/';
+  if (code === 'BracketLeft') return '[';
+  if (code === 'BracketRight') return ']';
   if (code === 'Semicolon') return ';';
   if (code.startsWith('Numpad')) return `Num ${code.slice(6)}`;
   return code;
