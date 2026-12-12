@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-11
 priority: high
 sim: no
@@ -24,7 +24,7 @@ The rerun of 00fd2d0c9 (20261211-173805-unit-be63ca) was green with no code chan
 ## Grouped
 
 1. **conformance-ws (3 of 5 reds, aca472f46, b18d20786, aae17e172)**: already recorded and fixed, not duplicated here.
-   [ws-conformance-load-red](../done/ws-conformance-load-red.md) (wait length) and [ws-conformance-load-red-2](../done/ws-conformance-load-red-2.md)
+   [ws-conformance-load-red](ws-conformance-load-red.md) (wait length) and [ws-conformance-load-red-2](ws-conformance-load-red-2.md)
    (cause: two sockets' frames reach the server out of send order when the worker is starved; fix `afterSend`, commit 862f1c4a8, 2026-12-11 07:52
    local, with a deterministic lag test at `conformance-ws.int.test.ts:13-14,32-35`). All three reds ran before that commit; none of the later
    runs (e300a7ab2, 00fd2d0c9) failed it. Action: none, watch the next 10 submits; reopen only if it fails again with a failing case id printed
@@ -70,8 +70,9 @@ Files: `tests/lint/core-bans.test.ts`, `vitest.config.ts`, `tools/ci/merge-queue
 - 2026-12-11 status check (numbers from commands run this day): `grep -c 60_000 tests/lint/core-bans.test.ts` = 0, so proposal 1 is done; `tests/repo/no-low-test-timeouts.test.ts` exists and passes with `tests/lint/core-bans.test.ts` (25 tests). `LEGACY` lists 8 files and the list is not stale: each of the 8 still holds one sub-global override (counted with the guard's own pattern); 12 test files in tests/ and src/ match that pattern in all, the other 4 are poll/waitFor helpers or timeouts at or above the global. The raw `git grep -nE '\}, [0-9_]+\)' tests src` gives 220 lines, almost all `foo({..}, 10)` call arguments, so it is not a usable count; the guard is. Remaining on proposal 1: the 8 listed files (shrink-only, 3 are timeout-about tests that may stay).
 - Proposal 2 (conformance-ws): watch only; no failure since 862f1c4a8. Optional gate-log case-id summary not done.
 - Proposal 3: the ideas-queue half is covered: `tools/ci/mq-ideas-check-pure.ts` (`IDEAS_TESTS`, used by `mq-add`) runs `ideas-queue` and `ideas-links` for idea-only branches, and `RATCHET_TESTS_BY_PATH` in `tools/ci/merge-queue-pure.ts:189` maps `ideas/` to both (see `ideas/done/chain-merge-precheck-idea-slug.md`, which is about slug refusals, not this). NOT covered: `tests/repo/e2e-idea-paths.test.ts` is in neither map (`ideas/` and `tests/e2e/` rows list other tests), so a rename of an idea cited by a spec still passes the precheck. Fix needs an edit to `tools/ci/merge-queue-pure.ts` (frozen); left open until the freeze lifts. Idea stays in brainstorm.
-- 2026-12-11: proposal 1 closed as [core-bans-timeout-override](../done/core-bans-timeout-override.md); builder run found the code and guard already on main, only the done file was missing.
+- 2026-12-11: proposal 1 closed as [core-bans-timeout-override](core-bans-timeout-override.md); builder run found the code and guard already on main, only the done file was missing.
 - 2026-12-11: dropped the 30000 override in pre-push-hook.test.ts and the 90000 override in rm-merged-worktrees-live.test.ts; both off LEGACY (8 -> 6) (process-pc-gate-unit-flakes).
 
 - 2026-12-11 progress: part 1 (core-bans) done in branch: removed 48 per-test timeouts below TEST_TIMEOUT_MS across 36 test files (not only core-bans), added tests/repo/test-timeout-floor.test.ts (TEST_TIMEOUT_MS now exported from vitest.config.ts; two deliberate short caps carry a timeout-floor-ok comment). Part 3 still open.
 - 2026-12-11 verification (builder, no code change): on rebased main the 5 specs (conformance-ws, ideas-queue, e2e-idea-paths, test-timeout-floor, no-low-test-timeouts) pass, 4423 tests; core-bans 24 pass (0 `60_000`); conformance-ws (11 tests, real sockets) passed in one run taking 96 s on this loaded Mac, not reproduced as a failure. No new deterministic fix is evident from code. Only proposal 3 (e2e-idea-paths in the merge-queue precheck, `tools/ci/merge-queue-pure.ts`, frozen) stays open; idea stays in brainstorm.
+- 2026-12-12: done: the precheck runs `tests/repo/e2e-idea-paths.test.ts` on idea and spec diffs (`IDEA_PATH_TESTS` rows in `RATCHET_TESTS_BY_PATH`, and `IDEAS_TESTS` in `mq-ideas-check-pure.ts` for idea-only branches), guarded by `tests/repo/merge-queue-e2e-idea-paths-ratchet.test.ts`; the core-bans timeout fix and `tests/repo/no-low-test-timeouts.test.ts` are already on main.
