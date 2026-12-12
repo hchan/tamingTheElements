@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { frameStep, newBoardFrameModel, type BoardFrameModel } from '../app/board-frame';
+import { enableDemoPowerPoints } from '../app/board-demo-points';
 import { newCursor } from '../app/board-cursor';
 import { padFrameInput } from '../app/board-pad-poll';
 import type { BoardRun, FightRequest } from '../app/board-run';
-import type { DrawItem } from '../app/board-draw';
+import type { DrawItem, DrawPoint } from '../app/board-draw';
 import { nthPad } from '../input/gamepad';
 import { finishFight } from '../app/board-fight';
 import { boardLine } from '../app/board-lines';
@@ -23,6 +24,8 @@ const CARD_MAX_MS = 5000;
 /** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. Registered in the boot config but not autostarted (Boot is the first scene); opens only through the dev `?ff=boardDemo` flag, with no menu entry yet (owner-gated). */
 export class Board extends Phaser.Scene {
   private model: BoardFrameModel | undefined;
+  /** Power points of the demo run (seeded); drawn on the board and counted in the held readout. */
+  private points: readonly DrawPoint[] | undefined;
   private gfx: Phaser.GameObjects.Graphics | undefined;
   private readonly held = new Set<string>();
   private pressed: string[] = [];
@@ -63,6 +66,7 @@ export class Board extends Phaser.Scene {
   };
 
   create(run: BoardRun): void {
+    this.points = enableDemoPowerPoints(run);
     this.model = newBoardFrameModel(run, newCursor());
     this.gfx = this.add.graphics();
     this.flashGfx = this.add.graphics().setDepth(10);
@@ -106,7 +110,7 @@ export class Board extends Phaser.Scene {
       if (time - this.cardAt >= CARD_MIN_MS && (pressed.length > 0 || (polled.pad?.pressed.length ?? 0) > 0 || time - this.cardAt >= CARD_MAX_MS)) this.hideCard();
       else return;
     }
-    const { items, held, line, fight, pending } = frameStep(this.model, { held: this.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad });
+    const { items, held, line, fight, pending } = frameStep(this.model, { held: this.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad, points: this.points });
     draw(this.gfx, items);
     this.heldText?.setText(held ?? '');
     if (line !== undefined) this.events.emit('board-line', line);
@@ -200,6 +204,7 @@ export class Board extends Phaser.Scene {
     this.flashAt = undefined;
     this.gfx = undefined;
     this.model = undefined;
+    this.points = undefined;
     this.pending = undefined;
     this.pendingFight = undefined;
     this.hideCard();

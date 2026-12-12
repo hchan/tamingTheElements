@@ -85,3 +85,4 @@ export {
   type Piece, type BoardState, boardFromDraft, newBoard, pieceAt, type Move, legalMoves, isLegalMove, contestBand, attackerWinsByHealth, sideHealth,
   applyMove, passTurn,
 } from './board/board';
+export { powerPointsFor, enablePowerPoints } from './board/power-points';
