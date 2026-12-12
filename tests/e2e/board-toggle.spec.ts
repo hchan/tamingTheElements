@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { waitFor } from './support/wait';
 
-// Long gate (visual, needs the Phaser chunk; ideas/brainstorm/board-run-browser-check.md): with `?ff=boardMenu` a player ticks Board on Versus, starts, lands on the Board scene,
+// Long gate (visual, needs the Phaser chunk; ideas/done/board-run-browser-check.md): with `?ff=boardMenu` a player ticks Board on Versus, starts, lands on the Board scene,
 // and Escape returns to the menu. The screenshot goes to the test output (and `info.attach`).
 test('Versus with Board ticked opens the Board scene, and Escape returns to the menu', async ({ page }, info) => {
   const errors: string[] = [];
