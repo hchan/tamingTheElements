@@ -418,7 +418,7 @@ export function blockerKind(text: string, slug = ''): BlockerKind {
   if (classifyIdea(text) === 'sim') return 'sim';
   return 'none';
 }
-export { UNTESTED_CAP, UNTESTED_DIRS, readTsTree, untestedLines, untestedModules } from './pool-untested';
+export { UNTESTED_CAP, UNTESTED_DIRS, readTsTree, untestedLines, untestedModules, untestedToolFiles } from './pool-untested';
 
 /** Stale-ideas summary: one line for the merged-but-unmoved ideas, printed first by `--next`; undefined when there are none. */
 export function staleIdeasLine(slugs: readonly string[]): string | undefined {
