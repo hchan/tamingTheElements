@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 priority: medium
 sim: no
@@ -17,3 +17,5 @@ Progress 2026-11-28: local half done. tests/e2e/online-lobby-live.spec.ts (long 
 Progress 2026-11-29: re-checked. TTE_RELAY_URL was again unset in the agent environment, so the live run (`pnpm online:live-match --lobby`, then `--lobby-join`, at most 150 client frames/s, one live runner) is still owed; nothing else is left in this idea. The offline spec and screenshots from 2026-11-28 stand. Next step for whoever has the env var: run both modes, then mark this idea Shipped.
 
 The live `--lobby` / `--lobby-join` run is shared with lobby-09-live-smoke (see its `## Run steps`); do it once for both.
+
+Done 2026-12-12: merged into lobby-09-live-smoke (the remaining items are live-relay or backend only).
