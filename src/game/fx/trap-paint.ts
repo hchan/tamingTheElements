@@ -13,6 +13,7 @@ import { paintMagmaVentTrap } from './magma-vent-paint';
 import { hash01, mute } from './grim-fx';
 import { TAU } from './tau';
 import type { TrapPhase } from './trap-fx';
+import { MOTH_RIM_COLOR, paintMothWing } from './moth-wing';
 import { trapContrast } from './trap-contrast';
 
 /**
@@ -202,22 +203,7 @@ function paintGust(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, 
   }
 }
 
-/** Points of an ellipse (closed outline, 14 segments). */
-function ellipsePts(cx: number, cy: number, rx: number, ry: number): { x: number; y: number }[] {
-  const pts: { x: number; y: number }[] = [];
-  for (let i = 0; i < 14; i++) pts.push({ x: cx + Math.cos((i / 14) * TAU) * rx, y: cy + Math.sin((i / 14) * TAU) * ry });
-  return pts;
-}
-
-const flat = (pts: readonly { x: number; y: number }[]): number[] => pts.flatMap((q) => [q.x, q.y]);
-
-/** One Ember Moth wing as two rounded lobes: a larger upper lobe (raised by the flap `lift`) and a smaller lower lobe. */
-export function mothWingLobes(cx: number, my: number, k: number, lift: number, side: number): { upper: { x: number; y: number }[]; lower: { x: number; y: number }[] } {
-  return {
-    upper: ellipsePts(cx + side * 13 * k, my - 10 * k * lift, 14 * k, 17 * k * lift),
-    lower: ellipsePts(cx + side * 9 * k, my + 10 * k, 8 * k, 9 * k),
-  };
-}
+export { mothWingLobes } from './moth-wing';
 
 /**
  * Ember Moth (fire minion): a faint scorch under a hovering moth. Two wings of two lobes each flap (angle from `phase.t`, faster as urgency
@@ -238,21 +224,10 @@ function paintEmberMoth(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPh
     glow.fillStyle(hot, (1 - life) * 0.75 * a).fillCircle(cx + Math.sin(p.t * 3 + i * 2) * 5, my + 6 + life * 34, (1.8 * (1 - life) + 0.5) * 1.6);
   }
   const lift = 0.7 + 0.3 * flap;
-  const rim = 0xffd890;
+  const rim = MOTH_RIM_COLOR;
   glow.fillStyle(hot, 0.16 * a).fillEllipse(cx, my, 70 * k, 46 * k);
   glow.fillStyle(hot, 0.14 * a).fillEllipse(cx, my, 44 * k, 30 * k);
-  for (const side of [-1, 1]) {
-    const { upper, lower } = mothWingLobes(cx, my, k, lift, side);
-    // Stacked fills stand in for a gradient: dark ember at the edge, orange mid, bright core near the body.
-    poly(under, flat(lower), tone(base, 0.35, 0.4), 0.95 * a);
-    poly(under, flat(upper), tone(base, 0.35, 0.4), 0.95 * a);
-    poly(under, flat(mothWingLobes(cx, my, k * 0.78, lift, side).upper), tone(0xe07018, 0.7, 0.8), 0.9 * a);
-    poly(under, flat(mothWingLobes(cx, my, k * 0.78, lift, side).lower), tone(0xe07018, 0.7, 0.8), 0.9 * a);
-    poly(under, flat(mothWingLobes(cx, my, k * 0.5, lift, side).upper), tone(0xffa030, 0.8, 1), 0.85 * a);
-    glow.fillStyle(hot, 0.25 * a).fillPoints(upper as Phaser.Math.Vector2[], true);
-    glow.lineStyle(3, rim, 0.9 * a).strokePoints(upper as Phaser.Math.Vector2[], true);
-    glow.lineStyle(2.4, rim, 0.85 * a).strokePoints(lower as Phaser.Math.Vector2[], true);
-  }
+  for (const side of [-1, 1]) paintMothWing(under, glow, cx, my, k, lift, side, a);
   // Body and antennae last, so they sit on top of the wings.
   under.fillStyle(0x0c0907, 0.97 * a).fillEllipse(cx, my + 1 * k, 7 * k, 22 * k);
   under.fillStyle(0x0c0907, 0.97 * a).fillEllipse(cx, my - 10 * k, 5 * k, 5 * k);

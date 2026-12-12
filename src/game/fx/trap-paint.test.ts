@@ -7,6 +7,7 @@ import { paintBloatSlimeTrap } from './bloat-slime-paint';
 import { paintGnarlrootTrap } from './gnarlroot-paint';
 import { GNARLROOT_VIEW_ENABLED, GNARL_VIEW_OWNER, HUSK_OWNER, SPIKE_RING_SEGMENTS as N, STONE_HUSK_VIEW_ENABLED, MOTH_SCALE, TRAP_DECAL_R, mothWingLobes, TRAP_PAINTERS, paintTrap } from './trap-paint';
 import type { TrapPhase } from './trap-fx';
+import { MOTH_FILL_ALPHA, MOTH_RIM_ALPHA, MOTH_VEIN_COLOR, MOTH_WING_INNER, MOTH_WING_MID, MOTH_WING_OUTER } from './moth-wing';
 import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
 type Call = GfxCall;
@@ -332,6 +333,25 @@ describe('Ember Flutter hook-up (Fiara Fire Bomb draws the Ember Moth)', () => {
     expect(u.calls.filter((c) => c.fn === 'fillPoints').length).toBeGreaterThanOrEqual(10);
     const tones = new Set(u.calls.filter((c, i) => c.fn === 'fillStyle' && u.calls[i + 1]?.fn === 'fillPoints').map((c) => c.args[0]));
     expect(tones.size).toBeGreaterThanOrEqual(3);
+  });
+  it('wing fills are opaque (effective alpha >= 0.85, also arming at 0.5 trap alpha scaled) in raw orange-to-ember colours, rim about 0.7, dark veins', () => {
+    for (const t of [0, 0.7, 1.3]) {
+      const u = recordGfx();
+      const g = recordGfx();
+      TRAP_PAINTERS[TrapKind.moth]?.(u.gfx, g.gfx, 100, 100, { arm: 1, t, urgency: 0 }, 1, 0xff9a3a);
+      const fills = u.calls.map((c, i) => ({ c, n: u.calls[i + 1] })).filter((x) => x.c.fn === 'fillStyle' && x.n?.fn === 'fillPoints').map((x) => x.c.args as number[]);
+      expect(fills).toHaveLength(10);
+      for (const [, alpha] of fills) expect(alpha).toBeGreaterThanOrEqual(0.85);
+      expect(MOTH_FILL_ALPHA).toBeGreaterThanOrEqual(0.85);
+      expect(new Set(fills.map((f) => f[0]))).toEqual(new Set([MOTH_WING_OUTER, MOTH_WING_MID, MOTH_WING_INNER]));
+      // darker ember towards the body: the first fill of each wing is the brightest stack and the last the darkest
+      const lum = (c: number): number => ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11;
+      expect(lum(MOTH_WING_OUTER)).toBeGreaterThan(lum(MOTH_WING_MID));
+      expect(lum(MOTH_WING_MID)).toBeGreaterThan(lum(MOTH_WING_INNER));
+      expect(u.calls.filter((c) => c.fn === 'lineStyle' && c.args[1] === MOTH_VEIN_COLOR).length).toBeGreaterThanOrEqual(6);
+      const rims = g.calls.filter((c) => c.fn === 'lineStyle' && c.args[2] === MOTH_RIM_ALPHA);
+      expect(rims.length).toBeGreaterThanOrEqual(4);
+    }
   });
   it('the flap pose follows the tick-driven phase: different ticks give different poses, equal phase equal pose', () => {
     const at = (t: number): string => {
