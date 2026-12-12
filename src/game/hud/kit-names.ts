@@ -1,5 +1,5 @@
 import {
-  ALL_ABILITIES, ABILITY_NAMES, ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, EMBER_FLUTTER_ENABLED, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER,
+  ALL_ABILITIES, ABILITY_NAMES, ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, DUST_DEVIL_ENABLED, EMBER_FLUTTER_ENABLED, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER,
   RIME_URCHIN_ENABLED, SIGNATURE_TRAP_TEXT, SLIME_OWNER, TRAP_DESCRIPTIONS, TRAP_NAMES, TUSK_OWNER, URCHIN_OWNER,
 } from '@core/index';
 /**
@@ -87,9 +87,9 @@ export interface SignatureTrapFlags {
 }
 export const REAL_TRAP_FLAGS: SignatureTrapFlags = {
   tusks: GRAVE_TUSKS_ENABLED, leech: BRINE_LEECH_ENABLED, maw: ASH_MAW_ENABLED, lava: LAVA_CRACK_ENABLED, slime: BLOAT_SLIME_ENABLED, urchin: RIME_URCHIN_ENABLED,
-  flutter: EMBER_FLUTTER_ENABLED,
-  // chime/shell/devil/gnarl stay absent (off) until src/core/index.ts re-exports RESONANCE_CHIME_ENABLED, STONE_SHELL_ENABLED,
-  // DUST_DEVIL_ENABLED, GNARLROOT_ENABLED and the *_OWNER ids (an import from @core/data is lint-restricted).
+  devil: DUST_DEVIL_ENABLED, flutter: EMBER_FLUTTER_ENABLED,
+  // chime/shell/gnarl stay absent (off) until src/core/index.ts re-exports RESONANCE_CHIME_ENABLED, STONE_SHELL_ENABLED,
+  // GNARLROOT_ENABLED and the *_OWNER ids (an import from @core/data is lint-restricted).
 };
 
 /** Player-facing name of a hero signature slot-3 trap when that hero flag is on, else undefined. */
