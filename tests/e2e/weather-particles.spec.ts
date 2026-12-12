@@ -30,7 +30,7 @@ test('each element weather runs its textured particle layers and fades out with 
   test.setTimeout(180_000); // four 60-tick steps plus 30 frames each, and a 500-tick fade: slow on a loaded SwiftShader PC
   const errors = collectErrors(page);
   await demo(page);
-  for (let kind = 1; kind <= 4; kind++) {
+  for (const kind of [1, 2, 3, 4]) { // enumerates the four kinds, one shot each, after a manual step
     await page.evaluate(`window.__TTE__.arena.setWeather(${String(kind)}, 0)`);
     await step(page, 60);
     await frames(page, 30);
