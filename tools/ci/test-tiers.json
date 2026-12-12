@@ -16,6 +16,7 @@
     "board-demo-shot.spec.ts": "P2",
     "board-toggle.spec.ts": "P2",
     "board-contest-card.spec.ts": "P2",
+    "board-move-to-fight.spec.ts": "P2",
     "icicles-fx-shot.spec.ts": "P2",
     "gpu-layer-cost.spec.ts": "P2",
     "chat-screenshot.spec.ts": "P2",
