@@ -35,7 +35,7 @@ import { bumpResubmitCount, decideResubmit, isJobLost, isSubmitFailed, pcProbeUp
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { REST_SUBDIR, restAlarmLine, restDeps } from './nightly-rest';
-import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tierOf, NIGHTLY_TIERS, type NightlyTier, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
+import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tierOf, NIGHTLY_TIERS, type NightlyTier, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus, type DoneIdea } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export interface RunResult {
@@ -443,6 +443,24 @@ function verdictLineOf(d: Deps): string {
   });
 }
 
+/** ideas/done/*.md touched since the run (one git log; newest commit per file wins); git failure gives none, so the reds stay unclassified. */
+function readDoneIdeas(d: Deps, sinceIso: string): DoneIdea[] {
+  const r = d.run('git', ['log', `--since=${sinceIso}`, '--name-only', '--format=%x01%h %cI', '--', 'ideas/done'], d.repo, d.env);
+  if (r.code !== 0) return [];
+  const seen = new Map<string, { sha: string; mergedAt: string }>();
+  for (const block of r.stdout.split('\x01').slice(1)) {
+    const [head = '', ...files] = block.split('\n');
+    const [sha, mergedAt] = head.trim().split(' ');
+    if (!sha || !mergedAt) continue;
+    for (const f of files.map((x) => x.trim()).filter((x) => x.endsWith('.md'))) if (!seen.has(f)) seen.set(f, { sha, mergedAt });
+  }
+  const out: DoneIdea[] = [];
+  for (const [f, v] of seen) {
+    try { out.push({ slug: basename(f, '.md'), text: readFileSync(join(d.repo, f), 'utf8'), ...v }); } catch { /* deleted or unreadable */ }
+  }
+  return out;
+}
+
 export function status(d: Deps): number {
   let fx: FixStatus | undefined;
   try {
@@ -454,8 +472,9 @@ export function status(d: Deps): number {
   // The same one-screen text as nightly-morning-report.md.
   const st = readStatus(d.statusDir);
   const touchedSince = st && SHA_RE.test(st.sha) ? makeTouchedSince((args) => { const r = d.run('git', args, d.repo, d.env); if (r.code !== 0) throw new Error(r.stderr); return r.stdout; }, st.sha) : undefined;
+  const fixedBy = st?.state === 'red' ? makeFixedBy(readDoneIdeas(d, st.finishedAt), st.finishedAt) : undefined;
   d.out(`${verdictLineOf(d)}\n`);
-  for (const l of morningReport({ status: st, fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime(), touchedSince })) d.out(`${l}\n`);
+  for (const l of morningReport({ status: st, fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime(), touchedSince, fixedBy })) d.out(`${l}\n`);
   const checked = readPrecheckChecked(d.statusDir);
   if (checked && 'kind' in checked) d.out(`precheck: unreadable ${checked.file}: ${checked.why}\n`);
   const pre = checked && 'kind' in checked ? undefined : checked;

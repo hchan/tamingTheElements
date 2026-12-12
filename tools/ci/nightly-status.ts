@@ -2,7 +2,7 @@
 // The status file lives in `<git common dir>/tte-gate/nightly-status.json`; see tools/ci/nightly-e2e.ts and docs/TESTING.md.
 import { errorLinesOf, stripAnsi } from './e2e-report';
 import { redact } from './redact';
-import { ageText, briefLine, otherErrorsNote, type TouchedSince } from './nightly-status-lines';
+import { ageText, briefLine, fixedText, otherErrorsNote, type FixedBy, type TouchedSince } from './nightly-status-lines';
 
 export * from './nightly-status-lines';
 
@@ -344,7 +344,7 @@ export function reconcileStatus(s: NightlyStatus, results: Results | undefined):
 }
 
 /** Human lines for status output and later banners. Stale or not-run only warn (owner decision). */
-export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touchedSince?: TouchedSince): string[] {
+export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touchedSince?: TouchedSince, fixedBy?: FixedBy): string[] {
   if (!s) return ['nightly e2e: no status recorded (not-run); run `pnpm nightly:submit` or install the schedule (`pnpm nightly:install`)'];
   const short = s.sha.slice(0, 7);
   const out: string[] = [];
@@ -353,14 +353,16 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
   else if (s.state === 'red') {
     const listed = s.failed.reduce((n, t) => n + (t.times ?? 1), 0);
     const total = s.counts?.failed ?? listed;
-    const known = s.failed.filter((t) => !s.unrecorded.some((u) => u.file === t.file && u.title === t.title)).reduce((n, t) => n + (t.times ?? 1), 0);
+    const fixedOf = (t: NightlyStatus['failed'][number]) => (s.unrecorded.some((u) => u.file === t.file && u.title === t.title) ? fixedBy?.(t) : undefined);
+    const known = s.failed.filter((t) => !s.unrecorded.some((u) => u.file === t.file && u.title === t.title) || fixedOf(t)).reduce((n, t) => n + (t.times ?? 1), 0);
     out.push(`nightly e2e: RED at ${short} (${ageText(s, nowMs)}): ${String(total)} failed in ${String(s.failed.length)} listed specs, ${String(total - known)} not recorded as known-red`);
     if (total !== listed && s.collapsedRepeatsUnknown) out.push(`  counts include collapsed repeats from an older status (${String(total)} counted, ${String(listed)} listed); run nightly:collect`);
     else if (total !== listed) out.push(`  WARNING: ${String(total)} failures counted but ${String(listed)} listed; the list is incomplete`);
     for (const t of s.failed) {
-      const unrec = s.unrecorded.some((u) => u.file === t.file && u.title === t.title);
+      const fixed = fixedOf(t);
+      const unrec = s.unrecorded.some((u) => u.file === t.file && u.title === t.title) && !fixed;
       const since = unrec ? touchedSince?.(t.file) : undefined;
-      out.push(`  [${unrec ? 'NEW' : 'known-red'}] ${t.file}${t.line ? `:${String(t.line)}` : ''}: ${t.title}${t.times ? ` (x${String(t.times)})` : ''}${since ? ` (touched since: ${since})` : ''}`);
+      out.push(`  [${unrec ? 'NEW' : fixed ? 'fixed' : 'known-red'}] ${t.file}${t.line ? `:${String(t.line)}` : ''}: ${t.title}${t.times ? ` (x${String(t.times)})` : ''}${since ? ` (touched since: ${since})` : ''}${fixed ? ` (${fixedText(fixed)})` : ''}`);
       if (t.error) out.push(`    error: ${t.error}`);
       if (t.excerpt) out.push(`    excerpt: ${excerptLine(t)}`);
       if (unrec) out.push(`    brief: ${briefLine(t, since)}`);
