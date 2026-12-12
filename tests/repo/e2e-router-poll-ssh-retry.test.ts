@@ -67,3 +67,27 @@ describe('queueClient tolerates a transient ssh connect failure after submit', (
     expect(t.slept).toEqual([]);
   });
 });
+
+describe('submit upload retry that finds the job already stored', () => {
+  // Fake ctl.py: the first call "stores" the job (marker) then the link drops (exit 255, no stderr); later calls see it and exit 2 like cmd_submit_raw.
+  // `preStored` simulates a job that existed before this submit (first-attempt exit 2).
+  const ctl = (home: string, preStored: boolean): void => {
+    const bin = join(home, 'tte-jobs', 'bin');
+    mkdirSync(bin, { recursive: true });
+    const marker = join(home, 'stored');
+    if (preStored) writeFileSync(marker, '');
+    writeFileSync(join(bin, 'ctl.py'), `import os, sys\nm = ${JSON.stringify(marker)}\nif os.path.exists(m):\n    sys.stderr.write('job ' + sys.argv[-1] + ' already exists\\n')\n    sys.exit(2)\nopen(m, 'w').close()\nsys.exit(255)\n`);
+  };
+  it('a retry that gets "already exists" for the same id succeeds and returns the id', async () => {
+    const t = mk(0);
+    ctl(join(t.dir, 'home'), false);
+    await expect(t.q.submitRaw('cpu-full', 'job4', join(t.dir, 'job'))).resolves.toBe('job4');
+    expect(t.count()).toBe(2);
+  });
+  it('"already exists" on the first attempt is still a failed submit (exit 2)', async () => {
+    const t = mk(0);
+    ctl(join(t.dir, 'home'), true);
+    await expect(t.q.submitRaw('cpu-full', 'job5', join(t.dir, 'job'))).rejects.toMatchObject({ code: 2 });
+    expect(t.count()).toBe(1);
+  });
+});
