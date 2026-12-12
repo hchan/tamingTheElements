@@ -165,4 +165,15 @@ describe('Trap card signature rows', () => {
     expect(v[4]?.effect).toMatch(/water puts it out/);
     expect(v[4]?.effect).not.toMatch(/Classic|Arcade|ruleset|Capture/);
   });
+
+  it('devil on gives cyclonius, ahead of flutter', () => {
+    expect(enabledSignatureHeroes({ ...off, devil: true })).toEqual(['cyclonius']);
+    expect(enabledSignatureHeroes({ ...off, devil: true, flutter: true })).toEqual(['cyclonius', 'fiara']);
+  });
+
+  it('devil on adds a Dust Devil Trap-card variant; devil off leaves the four element traps', () => {
+    const v = trapOf({ ...off, devil: true } as typeof off)?.variants ?? [];
+    expect(v.some((x) => x.heroId === 'cyclonius' && x.name === 'Dust Devil')).toBe(true);
+    expect(trapOf({ ...off, devil: false } as typeof off)?.variants).toEqual(trapVariants());
+  });
 });

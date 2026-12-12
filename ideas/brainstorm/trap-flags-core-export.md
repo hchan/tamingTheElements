@@ -10,6 +10,8 @@ priority: medium
 
 `src/core/index.ts` line 81 re-exports only the original six trap flags and owners from `./data/arcade-traps` (ASH_MAW, BLOAT_SLIME, BRINE_LEECH, GRAVE_TUSKS, LAVA_CRACK, RIME_URCHIN flags; LAVA, LEECH, MAW, SLIME, TUSK, URCHIN owners). `RESONANCE_CHIME_ENABLED`, `STONE_SHELL_ENABLED`, `DUST_DEVIL_ENABLED`, `EMBER_FLUTTER_ENABLED`, `GNARLROOT_ENABLED` and the owners `CHIME_OWNER`, `SHELL_OWNER`, `DEVIL_OWNER`, `FLUTTER_OWNER`, `GNARL_OWNER` exist in `src/core/data/arcade-traps.ts` but are not exported. The Guide (`src/ui/screens/guide-data.ts`) and `REAL_TRAP_FLAGS` in `src/game/hud/kit-names.ts` therefore cannot read them: eslint `no-restricted-imports` and depcruise reject deep imports of `@core/data/arcade-traps`.
 
+Scope narrowed 2026-12-12: devil is wired (see signature-slot3-cyclonius); the open part is shell and gnarl.
+
 ## Slice
 
 1. One export line in `src/core/index.ts` adding the ten names (needs the owner, shared file).
