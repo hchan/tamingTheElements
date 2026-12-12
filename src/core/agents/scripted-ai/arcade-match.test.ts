@@ -63,7 +63,9 @@ function play(seed: number, level: ArcadeAiLevel, styles: readonly [Style, Style
       if ((c & Cmd.dash) !== 0 && a.dashIn !== 0) bad('dash on cooldown');
       if ((c & Cmd.weather) !== 0 && a.weatherIn !== 0) bad('weather on cooldown');
       if ((c & Cmd.trap) !== 0 && (a.trapIn !== 0 || a.trapCount >= TRAP_TEAM_MAX)) bad('trap on cooldown or at the team cap');
-      if ((c & Cmd.elemental) !== 0 && a.elemIn !== 0) bad('elemental not ready');
+      // elemental + down with the bench heal ready is the bench heal (its own pool, benchHealIn), not the elemental
+      const benchHeal = (c & Cmd.down) !== 0 && a.benchHealIn === 0;
+      if ((c & Cmd.elemental) !== 0 && a.elemIn !== 0 && !benchHeal) bad('elemental not ready');
       if ((c & Cmd.cleanse) !== 0 && (a.cleanseIn !== 0 || (a.selfRooted === 0 && !a.selfSlowed))) bad('cleanse not ready or nothing to cleanse');
       if ((c & Cmd.run) !== 0 && (a.runIn !== 0 || a.running === true)) bad('run on cooldown or while running');
       if ((c & Cmd.super) !== 0 && (a.meter < SUPER_COST || a.meter > METER_MAX)) bad('super without a bar');

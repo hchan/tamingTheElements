@@ -30,6 +30,7 @@ export const CHARGE_SOURCE = 'charge';
 /** Damage source names of Arcade trap hits (`ability === TRAP_BOMB_DEF` / `TRAP_SPIKE_DEF`, outside ABILITY_DEFS). */
 export const TRAP_BOMB_SOURCE = 'trap-bomb';
 export const TRAP_SPIKE_SOURCE = 'trap-spike';
+export const TRAP_MAW_SOURCE = 'trap-maw';
 export const TRAP_TUSK_SOURCE = 'trap-tusks';
 
 export const DEFAULT_MAX_TICKS = 9000; // 3 minutes

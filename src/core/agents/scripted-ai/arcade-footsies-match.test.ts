@@ -57,5 +57,5 @@ describe('Easy and Hard command streams do not move with the Normal footsies (SI
     expect(fnv(runPair(11, 'brazgor', 'sindarosa', AI_HARD, AI_HARD, 600).cmds)).toBe(HARD_HASH);
   });
 });
-const EASY_HASH = 4149844661; // re-pinned at 149: closer Arcade start columns
-const HARD_HASH = 1527976297; // re-pinned at 149: closer Arcade start columns
+const EASY_HASH = 1882012955; // re-pinned at 162: Sindarosa plants the Ash Maw (the AI rule is live)
+const HARD_HASH = 4215598579; // re-pinned at 162: Sindarosa plants the Ash Maw (the AI rule is live)

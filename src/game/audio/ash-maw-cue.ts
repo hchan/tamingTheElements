@@ -2,7 +2,7 @@ import type { Layer } from './arcade-cues';
 import { NOISE } from './white-noise';
 
 /**
- * Synth cues of Ashen Maw (Sindarosa slot 3, ideas/brainstorm/signature-slot3-sindarosa.md): a muffled ash crunch when it is planted
+ * Synth cues of Ashen Maw (Sindarosa slot 3, ideas/done/signature-slot3-sindarosa.md): a muffled ash crunch when it is planted
  * and a jaw snap plus ember hiss when it bites ("a bite, not a blast": short, dry, no boom). Pure data in the `Layer` format of
  * `arcade-cues.ts`; not hooked up yet (the hook-up waits for the grave-tusks cue branch). Type-only import: no core value at run time.
  */

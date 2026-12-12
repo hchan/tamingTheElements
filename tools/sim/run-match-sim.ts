@@ -8,7 +8,7 @@ import { createMatch, type MatchSetup } from '../../src/core/sim/match';
 import { EntityKind, MAX_ENTITIES } from '../../src/core/sim/state';
 import { step } from '../../src/core/sim/step';
 import { RANGED } from '../../src/core/sim/systems/arcade/meter';
-import { CHARGE_DEF, SUPER_DEF, TRAP_BOMB_DEF, TRAP_SPIKE_DEF, TRAP_TUSK_DEF } from '../../src/core/sim/systems/arcade/hit';
+import { CHARGE_DEF, SUPER_DEF, TRAP_BOMB_DEF, TRAP_MAW_DEF, TRAP_SPIKE_DEF, TRAP_TUSK_DEF } from '../../src/core/sim/systems/arcade/hit';
 import { ABILITY_DEFS } from '../../src/core/sim/systems/projectile';
 import { reduceFunMetrics } from './fun-metrics';
 import { makeTeamAgent, withoutTraps } from './run-match-agents';
@@ -20,6 +20,7 @@ import {
   RACES,
   SUPER_SOURCE,
   TRAP_BOMB_SOURCE,
+  TRAP_MAW_SOURCE,
   TRAP_SPIKE_SOURCE,
   TRAP_TUSK_SOURCE,
   UNATTRIBUTED,
@@ -121,7 +122,7 @@ export function runMatch(o: MatchOptions): MatchResult {
       if (arcade) log.push(e);
       if (arcade && e.kind === SimEventKind.hitConfirmed) {
         // Arcade names the ability on every hit (melee included), so nothing is approximated for hits.
-        const name = e['ability'] === SUPER_DEF ? SUPER_SOURCE : e['ability'] === CHARGE_DEF ? CHARGE_SOURCE : e['ability'] === TRAP_BOMB_DEF ? TRAP_BOMB_SOURCE : e['ability'] === TRAP_SPIKE_DEF ? TRAP_SPIKE_SOURCE : e['ability'] === TRAP_TUSK_DEF ? TRAP_TUSK_SOURCE : (ABILITY_DEFS[e['ability'] ?? -1]?.id ?? 'unknown');
+        const name = e['ability'] === SUPER_DEF ? SUPER_SOURCE : e['ability'] === CHARGE_DEF ? CHARGE_SOURCE : e['ability'] === TRAP_BOMB_DEF ? TRAP_BOMB_SOURCE : e['ability'] === TRAP_SPIKE_DEF ? TRAP_SPIKE_SOURCE : e['ability'] === TRAP_TUSK_DEF ? TRAP_TUSK_SOURCE : e['ability'] === TRAP_MAW_DEF ? TRAP_MAW_SOURCE : (ABILITY_DEFS[e['ability'] ?? -1]?.id ?? 'unknown');
         recordDamage(acc, name, e['amount'] ?? 0, s.team[e['target'] ?? 0] ?? 0, teamA);
       } else if (arcade && e.kind === SimEventKind.damage) {
         continue; // counted through its hitConfirmed

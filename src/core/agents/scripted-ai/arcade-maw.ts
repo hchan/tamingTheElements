@@ -3,7 +3,7 @@ import { ASH_MAW_ENABLED, MAW_OWNER, TRAP_BOX_PX, TRAP_PLACE_PX, TRAP_TRIGGER_PX
 import type { TrapView } from '../observation';
 
 /** Dark (AI usage rule for the Ashen Maw, signature-slot3-sindarosa): Sindarosa's AI plants the maw where the foe will step. */
-export const ARCADE_AI_MAW_ON = false;
+export const ARCADE_AI_MAW_ON = true;
 
 /** Nearest foe centre distance (px, Chebyshev) that still plants: the maw lands TRAP_PLACE_PX ahead, so a foe closer than that is already past it. Estimate. */
 export const ARCADE_AI_MAW_MIN_PX = TRAP_PLACE_PX;

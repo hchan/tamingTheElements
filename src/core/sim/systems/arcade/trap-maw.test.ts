@@ -57,9 +57,9 @@ function bite(hero: string, maw: boolean): SimWorld {
   return w;
 }
 
-describe('Ashen Maw (Sindarosa slot 3, dark flag)', () => {
-  it('ships dark', () => {
-    expect(ASH_MAW_ENABLED).toBe(false);
+describe('Ashen Maw (Sindarosa slot 3, live)', () => {
+  it('ships live', () => {
+    expect(ASH_MAW_ENABLED).toBe(true);
   });
 
   it('flag on: Sindarosa plants a Spike, life 160 after arming, cooldown 550', () => {

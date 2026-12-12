@@ -483,5 +483,7 @@
  *    Re-record reason: mending goes live; Arcade behaviour changes on purpose, so Arcade goldens and the Arcade baselines are re-recorded; balance measured GO first (arm C, 2v2 64 seeds max 2.1pp, ideas/done/hot-dot-partner-mending-retune-2026-12-12.md); Classic goldens change only in the simVersion header.
  * 161: Arcade only (Classic hashes unchanged). Grave Tusks go live (signature-slot3-pax): `GRAVE_TUSKS_ENABLED` and `ARCADE_AI_TUSKS_ON` flip to true, so Pax's slot-3 trap bursts on touch (20 damage, stun 70 ticks, cooldown 700, duration 160 after arming, cap 1) and the scripted AI plants it. No state layout change.
  *    Re-record reason: Grave Tusks go live; Arcade behaviour changes on purpose (the trap now spawns in Arcade), so Arcade goldens and the Arcade baselines are re-recorded; balance measured GO first (ideas/done/pax-tusks-2v2-64seed.md, pax-tusks-balance-measure.md); Classic goldens change only in the simVersion header.
+ * 162: Arcade only (Classic hashes unchanged). Ash Maw goes live (signature-slot3-sindarosa): `ASH_MAW_ENABLED` and `ARCADE_AI_MAW_ON` flip to true, so Sindarosa's slot-3 trap bites on touch (18 damage, 60 tick root, burning, cooldown 550, duration 160 after arming) and the scripted AI plants it. No state layout change.
+ *    Re-record reason: Ash Maw go-live; Arcade behaviour changes on purpose (the trap now spawns in Arcade), so Arcade goldens and the Arcade baselines are re-recorded; balance measured GO first (ideas/done/sindarosa-ash-maw-2v2-64seed.md, sindarosa-ash-maw-balance-measure.md); Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 161;
+export const SIM_VERSION = 162;

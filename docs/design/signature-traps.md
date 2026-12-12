@@ -56,7 +56,7 @@ segment at a time while the accents grow (`arm` 0 to 1, drawn dim); armed is the
 motion (`urgency`); reduced motion freezes the clock at a fixed pose. The trigger range is a faint dotted ground ellipse, not a box. Headless screenshots: `tests/e2e/trap-art.spec.ts`. The twelve signature things reuse these four
 painters first (Builds on column), then get their own painters when each is implemented.
 
-Dark sim for Sindarosa slot 3 (Ashen Maw) is behind `ASH_MAW_ENABLED = false`; flag on she plants a Spike variant (18 damage, 60 tick root, burning, cooldown 550, life 160). See ideas/done/signature-slot3-sindarosa-dark.md.
+Dark sim for Sindarosa slot 3 (Ashen Maw) is live (`ASH_MAW_ENABLED = true`, Arcade only); she plants a Spike variant (18 damage, 60 tick root, burning, cooldown 550, life 160). See ideas/done/signature-slot3-sindarosa-dark.md.
 
 Dark sim for Lavax slot 3 (Lava Crack) is behind `LAVA_CRACK_ENABLED = false`; flag on his Fire Bomb has cap 1, cooldown 600, life 120 after arming, erupts (22 damage, 112 px, burning) and leaves a lava pool for 100 ticks (1 damage per 10 ticks; a fireBomb table entry with armAt -1, no new TrapKind). See ideas/done/signature-slot3-lavax-dark.md.
 

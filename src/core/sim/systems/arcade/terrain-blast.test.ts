@@ -26,7 +26,7 @@ describe('Fire Bomb blast against a rock (FUN-DESIGN 2.15)', () => {
   });
 
   it('a Fire Bomb with a rock between its blast and the foe deals no damage and emits blastBlocked', () => {
-    const w = duel('sindarosa', 'curomo');
+    const w = duel('lavax', 'curomo'); // lavax: a plain Fire Bomb (sindarosa plants the Ash Maw since 162)
     terrain(w, EARTH, [[440, 200, 4, 300]]);
     w.state.x[1] = 446;
     const hp = w.state.hp[1];

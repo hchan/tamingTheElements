@@ -57,7 +57,7 @@ describe('Spike path switch (RIME_URCHIN_ENABLED)', () => {
     const u = recordGfx();
     const g = recordGfx();
     if (urchin === undefined) paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, ICE);
-    else paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, ICE, undefined, owner, burst, undefined, undefined, urchin);
+    else paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, ICE, undefined, owner, burst, undefined, false, urchin);
     return JSON.stringify([u.calls, g.calls]);
   };
   it('is off in the shipped data, so the default Spike look is unchanged', () => {
