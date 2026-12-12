@@ -24,6 +24,8 @@ export interface TrainingPanelHandle {
   setFrameData(fd: (FrameData & { readonly label?: string }) | undefined, team?: number): void;
   /** Show the Assist frame-data row for the player's hero (undefined hides it, as `assistFrameData` is while assists are off). */
   setAssistFrameData(fd: FrameData | undefined): void;
+  /** Show the Team hyper frame-data row (undefined hides it, as `teamHyperFrameData` is while the feature is off). */
+  setTeamHyperFrameData(fd: FrameData | undefined): void;
   /** Show the live or last finished combo (undefined clears it). */
   setCombo(c: ComboReadout | undefined): void;
   /** Show the dummy clip slot (only rendered when `onClipRequest` was given). */
@@ -104,6 +106,13 @@ function assistLine(fd: FrameData): HTMLElement {
   return p;
 }
 
+function teamHyperLine(fd: FrameData): HTMLElement {
+  const p = el('div', 'trainingFrameData', `Team hyper: ${frameDataText(fd)}`);
+  p.dataset.row = 'frameDataTeamHyper';
+  p.setAttribute('role', 'status');
+  return p;
+}
+
 export const TRAINING_PANEL_ID = 'trainingPanel';
 
 /** DOM view of the training panel model: one button per row, re-labelled after each press. */
@@ -116,6 +125,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
   let frameData: (FrameData & { readonly label?: string }) | undefined;
   let foeFrameData: (FrameData & { readonly label?: string }) | undefined;
   let assistFd: FrameData | undefined;
+  let teamHyperFd: FrameData | undefined;
   let combo: ComboReadout | undefined;
   let clip: ClipSlot = EMPTY_CLIP_SLOT;
   let drill: DrillProgress = { drill: undefined, best: 0, clears: 0 };
@@ -140,6 +150,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
       frameLine(frameData, 'frameData', ''),
       ...(foeFrameData ? [frameLine(foeFrameData, 'frameDataFoe', 'Foe ')] : []),
       ...(assistFd ? [assistLine(assistFd)] : []),
+      ...(teamHyperFd ? [teamHyperLine(teamHyperFd)] : []),
       comboLine(combo),
       ...clipRowsFor(clip, o.onClipRequest),
       ...drillRowsFor(drill, o.onDrillCycle),
@@ -167,6 +178,10 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
     },
     setAssistFrameData(fd) {
       assistFd = fd;
+      render();
+    },
+    setTeamHyperFrameData(fd) {
+      teamHyperFd = fd;
       render();
     },
     setCombo(c) {

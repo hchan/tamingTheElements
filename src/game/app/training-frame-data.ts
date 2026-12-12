@@ -105,6 +105,27 @@ export function assistFrameData(hero: string, rules: AssistRules = REAL_ASSIST):
   return { startup: 0, active: row.stayTicks, recovery: rules.cooldownTicks, startupKnown: false };
 }
 
+/** The delayed-hyper data the team hyper row reads (mirrors `src/core/data/arcade-delayed-hyper.ts`). */
+export interface TeamHyperRules {
+  readonly enabled: boolean;
+  readonly windowTicks: number;
+}
+/**
+ * Off by default: `DELAYED_HYPER_*` is not exported through `@core/index` (idea `delayed-hyper-core-export`, blocked on the
+ * owner), so the real window cannot be read yet and the row stays hidden until the export lands and this default reads it.
+ */
+const REAL_TEAM_HYPER: TeamHyperRules = { enabled: false, windowTicks: 0 };
+
+/**
+ * Team hyper (delayed hyper chain, FUN-DESIGN 2.31 rule 6): the data only tables the chain window, so startup is unknown
+ * (`startupKnown` false), active is the window in which the benched hero's hyper may be called and recovery is 0 (none
+ * tabled). Undefined while the feature is off, so the row is hidden.
+ */
+export function teamHyperFrameData(rules: TeamHyperRules = REAL_TEAM_HYPER): FrameData | undefined {
+  if (!rules.enabled) return undefined;
+  return { startup: 0, active: rules.windowTicks, recovery: 0, startupKnown: false };
+}
+
 export function guardFrameData(): FrameData {
   return { startup: 0, active: PARRY_TICKS, recovery: PARRY_LOCK_TICKS, startupKnown: true };
 }
