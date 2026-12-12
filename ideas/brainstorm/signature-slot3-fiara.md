@@ -24,3 +24,4 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - Progress (2026-12-10, ember-moth-trap-painter): painter built, `paintEmberMoth` now at `TRAP_PAINTERS[5]`; see [ember-moth-trap-painter](../done/ember-moth-trap-painter.md). Still open: flag flip, Help text, balance.
 
 - Progress (2026-12-10): balance measurement done, see [fiara-ember-flutter-balance-measure](../done/fiara-ember-flutter-balance-measure.md): 1v1 Fiara +0.0pp GO; 2v2 (64 seeds) Fiara +4.1pp vs 64-seed control, GO with watch (gate 5.0pp).
+- 2026-12-11 progress: Guide text is built (`SIGNATURE_TRAP_TEXT` in src/core/data/text-ids.ts, src/ui/screens/guide-data.ts, done idea [signature-trap-guide-text](../done/signature-trap-guide-text.md)); of the Help text item only counterplay wording ([signature-trap-guide-counterplay](signature-trap-guide-counterplay.md)) and the flag exports ([trap-flags-core-export](trap-flags-core-export.md)) remain.
