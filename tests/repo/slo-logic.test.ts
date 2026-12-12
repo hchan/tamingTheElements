@@ -175,3 +175,13 @@ describe('slo detect stage', () => {
     expect(detect({ lastRunMs: ms(now) - 60_000, maxAgeMs }).level).toBe('ok');
   });
 });
+
+describe('slo rest finding cause', () => {
+  it('a not-run rest status names the failed submit and its reason, not "not collected"', () => {
+    const f = facts('2026-12-12T03:30', { rest: { state: 'not-run', startedMs: ms('2026-12-06T10:00'), reason: 'precheck failed at c7e7fa5; not submitted' } });
+    const r = pick(f, 'rest');
+    expect(r.missed).toBeGreaterThan(0);
+    expect(r.cause).toContain('not-run (submit did not run: precheck failed at c7e7fa5; not submitted)');
+    expect(r.cause).not.toContain('not collected');
+  });
+});
