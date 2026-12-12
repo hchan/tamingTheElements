@@ -31,6 +31,8 @@ export const SPIKE_RING_SEGMENTS = 12;
 /** Decal radius (px, horizontal). */
 export const TRAP_DECAL_R = 31;
 const R = TRAP_DECAL_R;
+/** Ember Moth size factor over the first version (wing span was about 36 px, now about 85 px when armed). */
+export const MOTH_SCALE = 2.3;
 /** Mute levels: the tones stay close to the element but ashy. */
 const tone = (c: number, keep: number, dark: number): number => mute(c, keep, dark);
 
@@ -207,28 +209,33 @@ function paintGust(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, 
  */
 function paintEmberMoth(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, base: number): void {
   const hot = tone(base, 0.85, 1.05);
-  const k = 0.45 + 0.55 * p.arm;
+  const k = (0.45 + 0.55 * p.arm) * MOTH_SCALE;
   const flap = Math.sin(p.t * (9 + p.urgency * 14));
-  const hover = Math.sin(p.t * 2.4) * 2;
-  const my = cy - 12 + hover;
-  under.fillStyle(0x000000, 0.3 * a).fillEllipse(cx, cy + 2, 26 * k, 8 * k);
-  under.fillStyle(0x0c0907, 0.5 * a).fillEllipse(cx, cy, 34 * k, 12 * k);
+  const hover = Math.sin(p.t * 2.4) * 5;
+  const my = cy - 18 + hover;
+  under.fillStyle(0x000000, 0.5 * a).fillEllipse(cx, my, 60 * k, 30 * k);
+  under.fillStyle(0x000000, 0.4 * a).fillEllipse(cx, cy + 2, 26 * k, 8 * k);
+  under.fillStyle(0x0c0907, 0.6 * a).fillEllipse(cx, cy, 34 * k, 12 * k);
   for (let i = 0; i < 6; i++) {
     const life = (p.t * 0.6 + i / 6) % 1;
-    glow.fillStyle(hot, (1 - life) * 0.6 * a * k).fillCircle(cx + Math.sin(p.t * 3 + i * 2) * 3, my + 4 + life * 20, 1.8 * (1 - life) + 0.5);
+    glow.fillStyle(hot, (1 - life) * 0.75 * a).fillCircle(cx + Math.sin(p.t * 3 + i * 2) * 5, my + 6 + life * 34, (1.8 * (1 - life) + 0.5) * 1.6);
   }
-  const lift = 0.35 + 0.65 * flap;
+  const lift = 0.7 + 0.3 * flap;
+  const rim = 0xffd890;
   for (const side of [-1, 1]) {
     const tipX = cx + side * 18 * k;
-    const tipY = my - 14 * k * lift;
+    const tipY = my - 22 * k * lift;
     const lowX = cx + side * 12 * k;
-    const lowY = my + 6 * k * (1 - lift * 0.4);
-    poly(under, [cx, my, tipX, tipY, tipX + side * 2, tipY + 7 * k, lowX, lowY], tone(base, 0.45, 0.5), 0.85 * a);
-    glow.lineStyle(1.4, hot, 0.6 * a).strokePoints([{ x: cx, y: my }, { x: tipX, y: tipY }, { x: lowX, y: lowY }] as Phaser.Math.Vector2[], false);
+    const lowY = my + 10 * k;
+    poly(under, [cx, my, tipX, tipY, tipX + side * 2 * k, tipY + 7 * k, lowX, lowY], tone(base, 0.35, 0.4), 0.95 * a);
+    glow.fillStyle(hot, 0.4 * a).fillPoints([{ x: cx, y: my }, { x: tipX, y: tipY }, { x: lowX, y: lowY }] as Phaser.Math.Vector2[], true);
+    glow.lineStyle(3, rim, 0.9 * a).strokePoints([{ x: cx, y: my }, { x: tipX, y: tipY }, { x: tipX + side * 2 * k, y: tipY + 7 * k }, { x: lowX, y: lowY }, { x: cx, y: my }] as Phaser.Math.Vector2[], false);
   }
+  under.fillStyle(0x0c0907, 0.95 * a).fillEllipse(cx, my + 2 * k, 4 * k, 12 * k);
+  for (const side of [-1, 1]) glow.lineStyle(1.5, rim, 0.85 * a).strokePoints([{ x: cx, y: my - 4 * k }, { x: cx + side * 6 * k, y: my - 4 * k - 5 * k }] as Phaser.Math.Vector2[], false);
   const pulse = 0.7 + 0.3 * Math.sin(p.t * (5 + p.urgency * 10));
-  glow.fillStyle(hot, 0.14 * pulse * a).fillCircle(cx, my, 9 * k);
-  glow.fillStyle(tone(0xffc060, 0.6, 1.1), 0.75 * pulse * a).fillCircle(cx, my, 3 * k);
+  glow.fillStyle(hot, 0.2 * pulse * a).fillCircle(cx, my, 9 * k);
+  glow.fillStyle(tone(0xffc060, 0.6, 1.1), 0.9 * pulse * a).fillCircle(cx, my, 3 * k);
 }
 
 export type TrapPainter = (under: Gfx, glow: Gfx, cx: number, cy: number, phase: TrapPhase, alpha: number, base: number) => void;

@@ -26,5 +26,10 @@ test('Fiara Ember Flutter: the planted Fire Bomb flutters toward the foe as a mo
   const out = process.env['SHOT_DIR'];
   const shot = await page.locator('#game canvas').screenshot({ path: out ? `${out}/fiara-ember-moth.png` : info.outputPath('fiara-ember-moth.png') });
   expect(shot.length).toBeGreaterThan(2000);
+  // A second frame a few ticks later (a different flap phase), stepped through the arena hook, no timers.
+  await page.evaluate('window.__TTE__.arena.step(6, [0, 0])');
+  await page.evaluate(frames);
+  const shot2 = await page.locator('#game canvas').screenshot({ path: out ? `${out}/fiara-ember-moth-b.png` : info.outputPath('fiara-ember-moth-b.png') });
+  expect(shot2.length).toBeGreaterThan(2000);
   expect(errors).toEqual([]);
 });

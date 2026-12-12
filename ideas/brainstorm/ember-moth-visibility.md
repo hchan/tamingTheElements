@@ -15,3 +15,7 @@ Follow-up of [fiara-ember-moth-followups](../done/fiara-ember-moth-followups.md)
 - Art session (tte-art-gpu-server) owns the art; the art-director agent approves; re-shoot with the same spec.
 
 2026-12-12 audit: open: the moth is still a tiny faint ember mark at 1280x720 (merge 9f2a167aa only filed this idea); needs the larger, brighter wing silhouette, art-director approval and a re-shoot with fiara-ember-moth-shot.spec.ts.
+
+2026-12-12 (builder, branch ember-moth-vis): code-only pass in paintEmberMoth: MOTH_SCALE 1.8 (wing span about 36 to about 65 px armed), higher wing alpha, filled glow wing plus a strong rim, bigger trail and hover; wing-span bounds test added. Needs the re-shoot and art-director verdict.
+
+2026-12-12: visibility pass merged (MOTH_SCALE 2.3, halo, rim; art-director: size and visibility OK). Still open (art-director round 2): moth silhouette reads as a bow-tie; draw curved two-lobe wings (larger upper, smaller lower) with orange-to-ember fill, a visible thick dark body and two curved ~3 px antennae in front, warm glow behind; check the flap phase is tick-driven (two frames 6 ticks apart showed the same pose).
