@@ -354,6 +354,9 @@ export function collect(d: Deps): number {
   if (bad) {
     // Never overwrite the file: it may be the only record of a pending PC job.
     d.err(`nightly: corrupt status ${statusPath(d.statusDir)}: ${bad.slice(0, 200)}; not collecting (exit ${String(COLLECT_CORRUPT_STATUS)})\n`);
+    // Shadow evidence: the run's result is unreadable, so it is infra-lost with partial coverage (never ok, never red). The sha is main's tip (the pending sha is in the corrupt file).
+    const sha = d.run('git', ['rev-parse', 'main'], d.repo, d.env).stdout.trim();
+    recordEvidence(d.statusDir, { sha, check: 'e2e-full', verdict: 'infra-lost', coverage: 'partial', ranOn: 'pc', at: d.now().toISOString(), logRef: 'nightly-status.json' }, () => treeOf(d, sha));
     return COLLECT_CORRUPT_STATUS;
   }
   if (!prev || prev.state !== 'pending') {
