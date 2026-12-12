@@ -16,4 +16,4 @@ Builder worktrees cut from origin/main lag local main by 200+ commits (measured 
 
 ## Test
 
-TODO
+tests/repo/pool-stale-base.test.ts: a clean strict-ancestor worktree behind main by more than MAX_BASE_BEHIND is refused with exit 25; a dirty one only warns.
