@@ -51,9 +51,10 @@ describe('the Arcade AI uses the bench heal (support slice B)', () => {
     expect(benchHeal(AI_NORMAL, ov, ov.arcade as ArcadeView, true, [])).toBe(CAST); // empty skip: heals
   });
 
-  it('is parked off by default (balance NO-GO): no cast without the explicit flag', () => {
+  it('is on by default (64-seed GO): casts without the explicit flag, and not when the flag is passed off', () => {
     const v = view({ benchHealIn: 0, partnerPm: 250 });
-    expect(new ArcadeTactics(AI_NORMAL, ZONER).apply(v, 0) & CAST).not.toBe(CAST);
+    expect(new ArcadeTactics(AI_NORMAL, ZONER).apply(v, 0) & CAST).toBe(CAST);
+    expect(new ArcadeTactics(AI_NORMAL, ZONER, false, undefined, false).apply(v, 0) & CAST).not.toBe(CAST);
   });
 
   it('the observation reports the pool and refuses at restCap; the AI then heals the real partner', () => {
