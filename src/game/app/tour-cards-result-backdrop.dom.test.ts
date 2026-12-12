@@ -3,7 +3,8 @@ import { getCharacter, type CharacterId } from '@core/index';
 import { ARCADE_RACES } from './arcade-pick';
 
 const h = vi.hoisted(() => ({ calls: [] as unknown[][] }));
-vi.mock('../platform/splash-art', () => ({
+vi.mock('../platform/splash-art', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../platform/splash-art')>()),
   applyBackdrop: (node: { dataset: Record<string, string> }, slot: string, element: string) => {
     h.calls.push([slot, element]);
     node.dataset['splash'] = slot;
