@@ -9,7 +9,7 @@ size: S
 
 # Ember Moth bomb barely visible in flight
 
-Follow-up of [fiara-ember-moth-followups](fiara-ember-moth-followups.md). The real-game shot (PC e2e, `tests/e2e/fiara-ember-moth-shot.spec.ts`, 2026-12-12) shows the moth painter drawing (scorch and rim instead of the plain bomb), but at full frame the moth is a tiny faint ember mark inside the orange blast-warning square beside Fiara. It does not read as a moth.
+Follow-up of [fiara-ember-moth-followups](../done/fiara-ember-moth-followups.md). The real-game shot (PC e2e, `tests/e2e/fiara-ember-moth-shot.spec.ts`, 2026-12-12) shows the moth painter drawing (scorch and rim instead of the plain bomb), but at full frame the moth is a tiny faint ember mark inside the orange blast-warning square beside Fiara. It does not read as a moth.
 
 - Make the moth larger and brighter (wing silhouette readable at 1280x720), keeping Fiara's rigged and baked look.
 - Art session (tte-art-gpu-server) owns the art; the art-director agent approves; re-shoot with the same spec.
