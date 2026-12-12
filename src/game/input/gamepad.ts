@@ -69,7 +69,7 @@ export const ARCADE_PAD: PadConfig = {
   ...DEFAULT_PAD,
   arcade: true,
   // RT, RB, LT, X, R3, Y (Trap shares Capture's bit 6), L3, Back, Home
-  buttons: { ...DEFAULT_PAD.buttons, 7: Cmd.super, 5: Cmd.dash, 6: Cmd.guard, 2: Cmd.weather, 11: Cmd.charge, 3: Cmd.trap, 10: Cmd.elemental, 8: Cmd.cleanse, 16: Cmd.run },
+  buttons: { ...DEFAULT_PAD.buttons, 7: Cmd.super, 5: Cmd.dash, 6: Cmd.guard, 2: Cmd.weather, 11: Cmd.charge, 3: Cmd.trap, 10: Cmd.elemental, 8: Cmd.cleanse, 16: Cmd.run, 17: Cmd.elemental | Cmd.down },
 };
 
 /** Per rebindable row: the command bit it sends in the one-hero game and in the partner game (undefined: not there). */
@@ -86,6 +86,8 @@ const ROW_CMDS: Readonly<Record<string, readonly [Command | undefined, Command |
   elemental: [undefined, Cmd.elemental],
   cleanse: [undefined, Cmd.cleanse],
   run: [undefined, Cmd.run],
+  // The bench heal chord (Element + Down on one button), as key-map.ts benchHeal does; partner game only.
+  benchHeal: [undefined, Cmd.elemental | Cmd.down],
   up: [Cmd.up, Cmd.up],
   down: [Cmd.down, Cmd.down],
   left: [Cmd.left, Cmd.left],

@@ -28,6 +28,7 @@ export const PAD_ROWS: readonly PadRow[] = [
   { id: 'down', label: 'Move Down', def: 13 },
   { id: 'left', label: 'Move Left', def: 14 },
   { id: 'right', label: 'Move Right', def: 15 },
+  { id: 'benchHeal', label: 'Bench Heal', def: 17 },
   { id: 'pause', label: 'Pause', def: 9 },
 ];
 

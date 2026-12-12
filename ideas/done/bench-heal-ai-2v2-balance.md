@@ -8,7 +8,7 @@ size: S
 
 # Bench-heal AI flip (79edfc750) vs the 5 pp 2v2 rule: GO
 
-Measurement only: no source change, no SIM_VERSION bump, no baseline re-record. Parent: [support-bench-heal](../brainstorm/support-bench-heal.md); earlier 64-seed run: [bench-heal-ai-64seed-measure](bench-heal-ai-64seed-measure.md).
+Measurement only: no source change, no SIM_VERSION bump, no baseline re-record. Parent: [support-bench-heal](../done/support-bench-heal.md); earlier 64-seed run: [bench-heal-ai-64seed-measure](bench-heal-ai-64seed-measure.md).
 
 ## Method
 
