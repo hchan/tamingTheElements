@@ -16,6 +16,14 @@ describe('announcementsFor', () => {
     expect(text(ev(SimEventKind.died, { team: 1 }))).toMatch(/Enemy/);
     expect(announcementsFor([ev(SimEventKind.damage), ev(SimEventKind.moved), ev(SimEventKind.swapped)])).toEqual([]);
   });
+  it('names a live signature trap as the bar does: Fiara\'s Fire Bomb kind reads Ember Flutter, a hero with no live one keeps the kind word', () => {
+    const heroOf = (id: number): string | undefined => (id === 7 ? 'fiara' : 'treenoc');
+    const from = (id: number, e: SimEvent): SimEvent => ({ ...e, sourceId: id });
+    const say = (e: SimEvent): string | undefined => announcementsFor([e], () => 0, () => undefined, heroOf)[0]?.text;
+    expect(say(from(7, ev(SimEventKind.trapPlaced, { team: 0, trap: 1 })))).toBe('Your Ember Flutter placed.');
+    expect(say(from(7, ev(SimEventKind.trapTriggered, { team: 1, trap: 1, reason: TrapReason.overlap })))).toBe('Enemy Ember Flutter triggered.');
+    expect(say(from(3, ev(SimEventKind.trapPlaced, { team: 0, trap: 1 })))).toBe('Your Fire Bomb placed.');
+  });
   it('announces traps in words, politely: yours placed, armed, triggered, expired, doused; the foe\'s placed, triggered, doused only', () => {
     const text = (e: SimEvent): string | undefined => announcementsFor([e])[0]?.text;
     const placed = (team: number, trap: number): SimEvent => ev(SimEventKind.trapPlaced, { team, trap });
