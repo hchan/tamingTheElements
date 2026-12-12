@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: medium
 added: 2026-12-12
 sim: no
@@ -16,3 +16,5 @@ Files: ideas/brainstorm/archon-board-layer.md, ideas/brainstorm/board-menu-place
 Test: tests/repo ideas-queue and ideas-links tests pass (they check moved links).
 
 Acceptance: the brainstorm count falls by 1 net (−1 parent, +1 owner idea, which is hidden from builders); no code edits.
+
+Done (2026-12-12): the work was done by merge 780c1c53b (Merge board closeout and HP rounding, archon-board-layer-closeout-wp).
