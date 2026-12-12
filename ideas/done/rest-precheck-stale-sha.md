@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: medium
 added: 2026-12-12
 ---
@@ -20,3 +20,7 @@ slo-logic.ts restFinding: the not-run cause names the slot date of the record. N
 ## Test
 
 tests/repo/slo-logic.test.ts "a not-run rest cause dates the record" (fails before: no date in the cause).
+
+## Outcome
+
+No stale sha; the record is from the 12-06 slot (wording fixed in slo-logic.ts, aa6726e80).
