@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lockDirFor } from './idea-claim';
+import { mergedSlugs as trailingSlugs } from './ideas-shipped';
 import { IDEA_FOLDERS, planMove, rewriteDocPaths } from './idea-move';
 
 const git = (root: string, ...a: string[]): string => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', maxBuffer: 64 << 20 });
@@ -15,10 +16,11 @@ const git = (root: string, ...a: string[]): string => execFileSync('git', ['-C',
 const walkMd = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkMd(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []));
 
-/** Slugs named by `Merge <slug> (` subjects. */
+/** Slugs named by `Merge <slug> (` subjects, plus the trailing `(<slug>)` / `(<slug>-wp)` of any Merge subject (same matcher as ideas:shipped). */
 export function mergedSlugs(subjects: string[]): Set<string> {
   const out = new Set<string>();
   for (const s of subjects) { const m = /^Merge (\S+) \(/.exec(s); if (m) out.add(m[1]!); }
+  for (const slug of trailingSlugs(subjects.join('\n'))) out.add(slug);
   return out;
 }
 

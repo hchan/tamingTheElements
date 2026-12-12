@@ -36,9 +36,9 @@ Summary: only self heal ships. Targeted ally heal, enemy freeze and remove are a
 - DARK slice B (2026-12-10, ideas/done/freeze-rider-ability-dark.md: Kelp Lash row behind FREEZE_RIDER_ENABLED=false; still open: flip the flag, SIM_VERSION bump, goldens, balance). Was: Timed enemy freeze ability, one data row plus a cc.ts hook.
   - Goal: a cooldown ability that roots/stuns the foe for a short window (about 40 ticks, estimate), a different pool from Snag (its own immunity so it never chains). Needs a SIM_VERSION bump, goldens and baselines re-recorded with a stated reason, tournament balance check.
   - Files: `src/core/data/abilities-*.ts`, `src/core/sim/systems/arcade/cc.ts`, `rules/describe.ts`.
-- OPEN slice C (sim: yes, blocked): Ally heal is `support-bench-heal.md`; take that idea, do not duplicate. Remove stays parked until a summon or trap entity exists; file it then.
+- OPEN slice C (sim: yes, blocked): Ally heal is `../done/support-bench-heal.md`; take that idea, do not duplicate. Remove stays parked until a summon or trap entity exists; file it then.
 
 
-Remaining: slice B go-live (flip FREEZE_RIDER_ENABLED, SIM_VERSION bump, goldens, balance; the dark row shipped in ideas/done/freeze-rider-ability-dark.md) and slice C (ally heal via support-bench-heal.md; remove parked until a summon or trap entity exists). Slice A is done.
+Remaining: slice B go-live (flip FREEZE_RIDER_ENABLED, SIM_VERSION bump, goldens, balance; the dark row shipped in ideas/done/freeze-rider-ability-dark.md) and slice C (ally heal via ../done/support-bench-heal.md; remove parked until a summon or trap entity exists). Slice A is done.
 
 - MEASURED 2026-12-10 (ideas/done/freeze-rider-golive-measure.md, measurement): freeze rider on vs cc alone moves only Nykra, +3.9pp 1v1 and +4.8pp 2v2, no hero over 5.0pp, verdict GO; pax and morblass miss 40-60% already without it.
