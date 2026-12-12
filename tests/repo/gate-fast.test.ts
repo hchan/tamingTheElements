@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EXIT_NOT_VERIFIED, fastEnv, planSteps, skipVerdict } from '../../tools/ci/gate-fast';
+import { EXIT_NOT_VERIFIED, fastEnv, isBuilderWorktree, planSteps, skipVerdict } from '../../tools/ci/gate-fast';
 
 describe('gate-fast skip is never green', () => {
   it('a no-laptop-gates skip prints NOT VERIFIED and exits 3', () => {
@@ -12,6 +12,15 @@ describe('gate-fast skip is never green', () => {
   it('the skip branch of main() returns the verdict code, not 0', () => {
     const src = readFileSync('tools/ci/gate-fast.ts', 'utf8');
     expect(src).toMatch(/skipVerdict\(\);[\s\S]{0,120}return v\.code;/);
+  });
+  it('skips only builder worktrees under .claude/worktrees, never the nightly push worktree (.scratch/nightly-wt)', () => {
+    expect(isBuilderWorktree('/r/tamingTheElements/.claude/worktrees/agent-abc')).toBe(true);
+    expect(isBuilderWorktree('/r/tamingTheElements/.claude/worktrees/agent-abc/')).toBe(true);
+    expect(isBuilderWorktree('/r/tamingTheElements/.scratch/nightly-wt')).toBe(false);
+    expect(isBuilderWorktree('/r/tamingTheElements')).toBe(false);
+    expect(isBuilderWorktree('/r/claudetmp/wt-collect')).toBe(false);
+    const src = readFileSync('tools/ci/gate-fast.ts', 'utf8');
+    expect(src).toMatch(/linked && isBuilderWorktree\(repoRoot\(\)\) && noLaptopGatesOn\(/);
   });
 });
 
