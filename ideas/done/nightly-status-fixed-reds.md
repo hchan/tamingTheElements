@@ -8,15 +8,15 @@ added: 2026-12-12
 
 ## Problem
 
-TODO
+`nightly:status` told the coordinator to add reds to known-red even when a done idea had already fixed them on main.
 
 ## Proposed fix
 
-TODO
+Reclassify such a red as fixed on main by the done idea, awaiting a green run.
 
 ## Test
 
-TODO
+tests/repo/nightly-fix-logic-report.test.ts covers findDoneIdea and makeFixedBy.
 
 ## Resolution (2026-12-12)
 
