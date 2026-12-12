@@ -9,5 +9,5 @@ describe.skipIf(!hasLibs)('tools/assets/portrait-rig mesh.py unittest suite', ()
   it('passes', () => {
     const r = spawnSync('python3', ['-m', 'unittest', 'discover', '-s', 'tools/assets/portrait-rig', '-p', 'test_mesh.py'], { encoding: 'utf8', timeout: 120_000 });
     expect(r.status, r.stderr).toBe(0);
-  }, 150_000);
+  });
 });

@@ -8,5 +8,5 @@ describe.skipIf(!hasPython)('tools/assets/portrait-rig body_plans unittest suite
   it('passes', () => {
     const r = spawnSync('python3', ['-m', 'unittest', 'discover', '-s', 'tools/assets/portrait-rig', '-p', 'test_plan_*.py'], { encoding: 'utf8', timeout: 120_000 });
     expect(r.status, r.stderr).toBe(0);
-  }, 150_000);
+  });
 });
