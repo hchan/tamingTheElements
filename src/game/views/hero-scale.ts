@@ -187,6 +187,24 @@ export function clampSpanX(min: number, max: number, lo: number, hi: number): nu
   return 0;
 }
 
+/**
+ * The shift for a drawn span `[min, max]` against the world `[lo, hi]` when the sim box `[simMin, simMax]` presses a wall: the inward
+ * clamp of `clampSpanX`, and outward the transparent padding between the span and the wall (a flapping portrait frame leaves a gap
+ * the box tuck cannot see). The pull fades from the full gap at the wall to zero once the sim box is a gap away, so a walking hero
+ * does not snap. 0 away from the walls.
+ */
+export function wallSettleX(min: number, max: number, lo: number, hi: number, simMin: number, simMax: number): number {
+  const inward = clampSpanX(min, max, lo, hi);
+  if (inward !== 0 || max - min >= hi - lo) return inward;
+  const gapR = hi - max;
+  const dR = Math.max(0, hi - simMax);
+  if (gapR > dR) return gapR - dR;
+  const gapL = min - lo;
+  const dL = Math.max(0, simMin - lo);
+  if (gapL > dL) return -(gapL - dL);
+  return 0;
+}
+
 /** Where chip sparks, rings and word pops anchor on a body: the drawn centre, half size and head top. */
 interface BodyAnchor {
   x: number;
