@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: done
 added: 2026-12-11
 sim: no
 size: S

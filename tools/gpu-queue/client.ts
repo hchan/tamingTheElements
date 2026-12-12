@@ -280,11 +280,18 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
         }
         // Each try re-packs the dir (uploadTar spawns a fresh tar), so a retry resends the whole upload.
         const cmd = ['python3', CTL, 'submit-raw', '--owner', c.owner, '--lane', useLane, ...more, ...(force ? ['--force'] : []), ...(opts.detach ? ['--detach'] : []), ...(opts.kind ? ['--kind', opts.kind] : []), rawName(id)];
+        let tries = 0;
         const { raw, tcode } = await retryConnect(async () => {
+          tries++;
           const r = await uploadTar(c, dir, cmd, tokenLine(c));
           return { ...r, code: r.raw.code, ...(r.raw.stderr === undefined ? {} : { stderr: r.raw.stderr }) };
         }, EXIT.ssh, connectRetry(c, 'submit'));
         if (raw.code === EXIT.ssh) throw new CtlError('PC unreachable (ssh failed)', EXIT.unreachable);
+        // A retry only happens after a lost link: if the first upload had reached the server, the retry meets its own job ("already exists", exit 2). The id is the same, so the job is queued: success.
+        if (tries > 1 && raw.code === 2 && /already exists/i.test(raw.stderr ?? '')) {
+          c.err.write(`submit: retry found job ${id} already on the PC (first upload landed); continuing\n`);
+          return id;
+        }
         if (raw.code !== 0) throw new CtlError(`submit-raw exited ${String(raw.code)}`, raw.code);
         if (tcode !== 0) throw new CtlError('could not pack the job dir', 1);
         return String(parseReply(raw)['id']);
