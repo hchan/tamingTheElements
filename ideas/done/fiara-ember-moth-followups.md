@@ -14,7 +14,7 @@ From the go-live builder (branch db9ae906c, SIM_VERSION 156, 2026-12-11):
 2. A real-game screenshot of the moving bomb is owed (PC e2e only).
 3. Watch Fiara's 2v2 win rate: a 64-seed run past +5 pp means a retune (damage 20 to 16, or cooldown 500 to 600).
 
-Parent: [signature-slot3-fiara](signature-slot3-fiara.md).
+Parent: [signature-slot3-fiara](../brainstorm/signature-slot3-fiara.md).
 
 Progress 2026-12-12 (builder fiara-ember-moth-followups):
 - Item 1 done earlier (painter hook, e6c0b5219).
