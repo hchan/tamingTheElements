@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SLIME_STATIC_T, paintBloatSlime, paintBloatSlimeTrap, slimePose, slimeStateOf, type SlimeState } from './bloat-slime-paint';
+import { SLIME_STATIC_T, paintBloatSlime, slimeBurstLatched, paintBloatSlimeTrap, slimePose, slimeStateOf, type SlimeState } from './bloat-slime-paint';
 import type { TrapPhase } from './trap-fx';
 import { recordGfx } from './record-gfx-testkit';
 
@@ -72,5 +72,23 @@ describe('paintBloatSlime', () => {
     const g = recordGfx();
     paintBloatSlimeTrap(u.gfx, g.gfx, 50, 60, ph(0.4, 0.5), 1, WATER);
     expect(JSON.stringify([u.calls, g.calls])).toBe(draw('cast', ph(0.4, 0.5)));
+  });
+});
+
+describe('slimeBurstLatched', () => {
+  it('latches on a life drop into the sticky span and holds while it counts down', () => {
+    expect(slimeBurstLatched(200, false, 60, 0)).toBe(true);
+    expect(slimeBurstLatched(60, true, 59, 0)).toBe(true);
+    expect(slimeBurstLatched(55, true, 55, 0)).toBe(true);
+    expect(slimeBurstLatched(60, false, 59, 0)).toBe(false);
+    expect(slimeBurstLatched(-1, false, 50, 0)).toBe(false);
+    expect(slimeBurstLatched(200, false, 60, 5)).toBe(false);
+    expect(slimeBurstLatched(1, true, 0, 0)).toBe(false);
+  });
+  it('a burst paints a smear and globs under the victim, and still draws when armed with latched true', () => {
+    const u = recordGfx();
+    const g = recordGfx();
+    paintBloatSlimeTrap(u.gfx, g.gfx, 50, 60, ph(0.4), 1, WATER, true);
+    expect(u.calls.length).toBeGreaterThan(8);
   });
 });
