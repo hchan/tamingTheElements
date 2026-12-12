@@ -66,8 +66,8 @@ describe('OT2 mending on heal abilities', () => {
       overTimeSystem(w, null, sk);
       pulses += sk.events.filter((e) => e.kind === SimEventKind.otPulse).length;
     }
-    expect(pulses).toBe(5);
-    expect(w.state.hp[HEALER]).toBe(before + 5 * (MEND?.amount ?? 0));
+    expect(pulses).toBe(3);
+    expect(w.state.hp[HEALER]).toBe(before + 3 * (MEND?.amount ?? 0));
   });
 
   it('flag on: mycelium-mend heals half now and mends', () => {

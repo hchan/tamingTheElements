@@ -110,8 +110,8 @@ describe('OT3 venom rider', () => {
     // First pulse tick: the mending pulse is +2 clean, +1 under venom (the venom's own DoT is separate: it started the same tick).
     const c0 = hpOf(clean);
     const evs: SimEvent[] = [];
-    for (let i = 0; i < 50; i++) evs.push(...pulseTick(sick));
-    for (let i = 0; i < 50; i++) pulseTick(clean);
+    for (let i = 0; i < 75; i++) evs.push(...pulseTick(sick));
+    for (let i = 0; i < 75; i++) pulseTick(clean);
     expect(hpOf(clean) - c0).toBe(2);
     const mendPulse = of(evs, SimEventKind.otPulse).filter((e) => e['heal'] === 1);
     expect(mendPulse).toMatchObject([{ amount: 1 }]);

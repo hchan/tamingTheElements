@@ -491,7 +491,7 @@ export interface OtSpec {
 export const OT_SPECS: readonly OtSpec[] = [
   { periodTicks: 25, durationTicks: 100, amount: 1, maxStacks: 2, refresh: OtRefresh.stack, heal: false }, // burning (1 dmg per pulse, cap 2 stacks; hot-dot-burning-cap2-flip)
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // venom
-  { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: true }, // mending
+  { periodTicks: 75, durationTicks: 225, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: true }, // mending (3 pulses; arm C of hot-dot-partner-mending-retune, hot-dot-partner-mending-flip)
   { periodTicks: 25, durationTicks: 50, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks; milder 50-tick duration, hot-dot-bleed-milder-measure-slice)
   { periodTicks: 20, durationTicks: 60, amount: 1, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // static (air shock: refresh, no stack; milder tuning, hot-dot-static-milder-measure-slice)
 ];
@@ -519,10 +519,10 @@ export const STATIC_ENABLED: boolean = false;
 export const WEATHER_EFFECTS_ENABLED: boolean = true;
 export const WEATHER_RAIN_BURN_TRIM_EVERY = 25;
 export const WEATHER_WIND_DRIFT_EVERY = 5;
-/** Mending (HoT) rider switch (default OFF, like STATIC_ENABLED): false drops every mending row of OT_RIDERS (steal-health leaves its attacker mending on a landed hit) so goldens and balance stay put. */
-export const HOT_ENABLED: boolean = false;
-/** Tag-partner mending switch (default OFF, like HOT_ENABLED): true makes a mending rider heal the attacker's living tag partner instead, when the partner is hurt more (2v2 and 3v3). Only matters while HOT_ENABLED is on. */
-export const HOT_PARTNER_ENABLED: boolean = false;
+/** Mending (HoT) rider switch (live in Arcade since SIM_VERSION 160; Classic never sets withOverTime): false drops every mending row of OT_RIDERS (steal-health leaves its attacker mending on a landed hit) so goldens and balance stay put. */
+export const HOT_ENABLED: boolean = true;
+/** Tag-partner mending switch (live in Arcade since SIM_VERSION 160): true makes a mending rider heal the attacker's living tag partner instead, when the partner is hurt more (2v2 and 3v3). Only matters while HOT_ENABLED is on. */
+export const HOT_PARTNER_ENABLED: boolean = true;
 /** Heals (mending pulses, heal abilities, the water patch) are scaled by this per mille under venom. */
 export const OT_VENOM_HEAL_PM = 500;
 /** A DoT pulse never takes a hero below this many HP (it cannot KO). */

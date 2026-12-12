@@ -479,5 +479,7 @@
  *    re-recorded; balance measured GO first (ideas/done/ishimi-bloat-slime-2v2-64seed.md); Classic goldens change only in the simVersion header.
  * 159: Arcade only (Classic hashes unchanged). Burning goes live (hot-dot-burning-cap2-flip): Arcade matches (arcadeSetup, demoMatch, sim tools, Arcade goldens) set `withOverTime`, so fire-blast burns its victim; burning is tuned to 1 damage per 25-tick pulse, 100 ticks, stack cap 2 (was 2 damage, cap 3). Venom, mending, bleed and static stay off (their riders are dark). No state layout change.
  *    Re-record reason: burning goes live; Arcade behaviour changes on purpose, so Arcade goldens and the Arcade baselines are re-recorded; balance measured GO first (2v2 64 seeds max 3.4pp, 1v1 16 seeds max 4.1pp, ideas/done/hot-dot-burning-cap2-64-seeds-2026-12-12.md); Classic goldens change only in the simVersion header.
+ * 160: Arcade only (Classic hashes unchanged). Mending (HoT) and partner mending go live (hot-dot-partner-mending-flip): HOT_ENABLED and HOT_PARTNER_ENABLED are true, so steal-health leaves mending on its attacker (or the hurt living tag partner at PARTNER_MEND_PM 500) in Arcade matches that set `withOverTime`; mending is retuned to a 75-tick period, 225-tick duration (3 pulses, was 50 / 250). Venom, bleed and static stay off. No state layout change.
+ *    Re-record reason: mending goes live; Arcade behaviour changes on purpose, so Arcade goldens and the Arcade baselines are re-recorded; balance measured GO first (arm C, 2v2 64 seeds max 2.1pp, ideas/done/hot-dot-partner-mending-retune-2026-12-12.md); Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 159;
+export const SIM_VERSION = 160;
