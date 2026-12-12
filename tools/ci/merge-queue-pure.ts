@@ -137,7 +137,11 @@ export function cheapCheckSteps(changed: readonly string[], exists: (p: string) 
 
 /** The steps after a merge per mode. no-laptop-gates keeps only the typecheck (three test-file type errors reached main without it, 2026-11-30). */
 export function postMergeSteps(mode: PostMergeMode['mode'], changed: readonly string[], exists: (p: string) => boolean): string[][] {
-  if (mode === 'skip') return [['pnpm', 'typecheck']];
+  if (mode === 'skip') {
+    // Metadata-only ratchets (ideas/, docs/ text checks, about 2.5 s) still run: an empty `status:` in ideas/done reached main at e1a7a37 on 2026-12-11 because skip mode ran the typecheck alone.
+    const ratchets = ratchetTestsFor(changed.filter((p) => /^(ideas|docs)\//.test(p)));
+    return ratchets.length ? [['pnpm', 'typecheck'], ['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...ratchets]] : [['pnpm', 'typecheck']];
+  }
   return mode === 'optimistic' ? cheapCheckSteps(changed, exists) : [['pnpm', 'gate:fast']];
 }
 
