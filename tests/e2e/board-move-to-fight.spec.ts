@@ -1,6 +1,5 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { START } from './parity/helpers';
 import { waitFor } from './support/wait';
 
 // archon-board-layer slice E: one keyboard round trip on `?ff=boardDemo` (ideas/done/board-move-to-fight-e2e.md).
@@ -30,7 +29,7 @@ async function line(page: Page): Promise<string> {
 test('board: move a piece into a contest, the result card shows, a key returns to the grid', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${START}&ff=boardDemo&seed=1`);
+  await page.goto('/?manual=1&seed=1&ff=boardDemo'); // not START: its seed=7 would clash with the seed the plan assumes
   const canvas = page.locator('#game canvas');
   await canvas.waitFor();
   await waitFor(page, 'the Board test hook', 'window.__TTE__?.board !== undefined');
