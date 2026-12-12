@@ -26,3 +26,6 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 
 - Refresh 2026-12-12: verified shipped, dark: painter (painter hooked in `paintTrap` (src/game/fx/trap-paint.ts) with [grave-tusks-paint.ts](../../src/game/fx/grave-tusks-paint.ts); the hook-up is done, the tusks branch is in `paintTrap`), AI rule ([ai-grave-tusks-rule](../done/ai-grave-tusks-rule.md), match tests [ai-slime-leech-flutter-tusks-devil-match-tests](../done/ai-slime-leech-flutter-tusks-devil-match-tests.md)), balance GO ([pax-tusks-2v2-64seed](../done/pax-tusks-2v2-64seed.md)), Guide text in `SIGNATURE_TRAP_TEXT` (src/core/data/text-ids.ts, [signature-trap-guide-text](../done/signature-trap-guide-text.md)), Help via `GRAVE_TUSKS_ENABLED`. Stale: AI rule, painter, Help text, balance pass. Open: flip the flag with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit); a real-game screenshot.
 - 2026-12-12 progress: audio cue built (`graveTusks` in src/game/audio/arcade-cues.ts, `pickCues` `heroOf`/`tusks` args, wired via `addArcadeLayer` and `GRAVE_TUSKS_ENABLED` in arcade-setup.ts; slice grave-tusks-audio-cue).
+
+## Done 2026-12-12
+Grave Tusks live in Arcade, SIM_VERSION 161 (merge c698330ad, pax-tusks-golive). 1v1 Pax +4.4 pp (within 5 pp); full-roster and 2v2 compares on 161 and a real-game screenshot not run.
