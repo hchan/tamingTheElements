@@ -551,10 +551,11 @@ export const ROLL_COOLDOWN_TICKS = 240;
  * longer reach), is not invulnerable, cannot cancel into an attack, rests SUPER_JUMP_RECOVERY_TICKS afterwards (punishable)
  * and its next dash is ready SUPER_JUMP_COOLDOWN_TICKS after the start. SUPER_JUMP_ENABLED false: the chord is a plain dash.
  */
+/** Estimates (super-jump-retune-measure, one Hard run per set): 1500 / 24 / 300 = 6 of 24 beyond 5pp (shipped 1800 / 24 / 100: 10 of 24). Still NO-GO at Hard. Dark. */
 export const SUPER_JUMP_ENABLED: boolean = false;
-export const SUPER_JUMP_SPEED_MULT_PM = 1800;
+export const SUPER_JUMP_SPEED_MULT_PM = 1500;
 export const SUPER_JUMP_RECOVERY_TICKS = 24;
-export const SUPER_JUMP_COOLDOWN_TICKS = 100;
+export const SUPER_JUMP_COOLDOWN_TICKS = 300;
 /** Sum of DASH_CURVE_PM: the dash travels this per mille of one step vector. */
 export const DASH_CURVE_SUM_PM = 12050;
 
