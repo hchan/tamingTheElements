@@ -5,6 +5,10 @@ import { waitForArena } from './support/wait';
 // Life-bar ghost segment (QA r39): a hit drops the bar at once and a pale segment lingers, then drains. Shots to $SHOT_DIR when set.
 const shotDir = process.env['SHOT_DIR'];
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+// One page.screenshot costs about 11 s on the SwiftShader PC (measured 2026-12-12), so a screenshot poll gets two tries in 20 s and the
+// test hits its timeout. The drain is HUD-frame driven (hold 500 ms, then at most 50 ms of dt per frame), so wait on frames, then shoot once.
+const DRAIN_FRAMES = 120;
+const drained = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => { let n = 0; const f = () => (++n >= ${String(DRAIN_FRAMES)} ? r(0) : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
 
 async function hitFoe(page: Page, two: boolean, beforeHit: () => Promise<void>): Promise<void> {
   await page.goto(`${START}&ff=arcade#arcade`);
@@ -66,6 +70,7 @@ async function ghostPixels(page: Page, region = { x: 700, y: 10, w: 460, h: 20 }
 for (const [width, height] of [[1280, 720]] as const) {
   test.describe(`${String(width)}x${String(height)}`, () => {
     test.use({ viewport: { width, height } });
+    test.setTimeout(180_000); // four SwiftShader screenshots at about 11 s each plus the hit search
     for (const two of [false, true]) {
       test(`ghost segment after a hit (${two ? '2v2' : '1v1'})`, async ({ page }, info) => {
         await hitFoe(page, two, async () => {
@@ -78,7 +83,8 @@ for (const [width, height] of [[1280, 720]] as const) {
         // Just after the hit the pale segment shows...
         expect(await ghostPixels(page)).toBeGreaterThanOrEqual(40);
         // ...and it drains away after the hold.
-        await expect.poll(() => ghostPixels(page), { timeout: 20_000, message: 'ghost bar pixels settle to zero' }).toBe(0);
+        await drained(page);
+        expect(await ghostPixels(page), 'ghost bar pixels settle to zero').toBe(0);
       });
     }
   });
@@ -86,6 +92,7 @@ for (const [width, height] of [[1280, 720]] as const) {
 
 // Bench chip ghost: a hero hit and then tagged out keeps its lost-life segment on the mini bar under its bench portrait (team 0, chip 0: x 434-502, y 131).
 test('bench chip keeps the ghost trail after a tag-out', async ({ page }, info) => {
+  test.setTimeout(180_000);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Team').selectOption('2');
   await page.getByLabel('Your race').selectOption('sindarosa');
@@ -107,5 +114,6 @@ test('bench chip keeps the ghost trail after a tag-out', async ({ page }, info) 
   const name = 'ghost-bench-chip.png';
   await page.screenshot({ path: shotDir ? `${shotDir}/${name}` : info.outputPath(name) });
   expect(await ghostPixels(page, chip)).toBeGreaterThanOrEqual(8);
-  await expect.poll(() => ghostPixels(page, chip), { timeout: 20_000, message: 'chip ghost bar pixels settle to zero' }).toBe(0);
+  await drained(page);
+  expect(await ghostPixels(page, chip), 'chip ghost bar pixels settle to zero').toBe(0);
 });
