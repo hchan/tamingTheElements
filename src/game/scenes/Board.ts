@@ -84,7 +84,7 @@ export class Board extends Phaser.Scene {
     this.input.keyboard?.on('keyup', this.onUp);
     this.events.once('shutdown', () => { this.shutdown(); });
     if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-      if (window.__TTE__) window.__TTE__.board = { contest: (attackerWins, attackerHp, defenderHp) => this.testContest(attackerWins, attackerHp, defenderHp) };
+      if (window.__TTE__) window.__TTE__.board = { contest: (attackerWins, attackerHp, defenderHp) => this.testContest(attackerWins, attackerHp, defenderHp), heldText: () => this.heldText?.text ?? '' };
     }
   }
 
