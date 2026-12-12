@@ -113,6 +113,12 @@ export const skipVerdict = (): { line: string; code: number } => ({
   code: EXIT_NOT_VERIFIED,
 });
 
+/**
+ * Pure: a builder worktree lives under `.claude/worktrees/`. Other linked worktrees (the nightly push's `.scratch/nightly-wt`, whose
+ * stale-target retry pushes only on a real gate:fast pass) must run the gate, never get the NOT VERIFIED skip (2026-12-11).
+ */
+export const isBuilderWorktree = (root: string): boolean => /[\\/]\.claude[\\/]worktrees[\\/]/.test(`${root.replace(/[\\/]+$/, '')}/`);
+
 /** Set when a builder-worktree run is skipped (no-laptop-gates): no gate result is written for it. */
 let skipped = false;
 
@@ -128,7 +134,7 @@ async function main(): Promise<number> {
     return 0;
   }
   const linked = isLinkedWorktree(repoRoot());
-  if (linked && noLaptopGatesOn(dirname(resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim())))) {
+  if (linked && isBuilderWorktree(repoRoot()) && noLaptopGatesOn(dirname(resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim())))) {
     const v = skipVerdict();
     console.log(v.line);
     skipped = true;

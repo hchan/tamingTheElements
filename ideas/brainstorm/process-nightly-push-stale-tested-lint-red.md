@@ -14,3 +14,5 @@ Measured 2026-12-11 (nightly-e2e-collect log, nightly:status):
 
 Cause: push source is the newest full-run green, which is not lint-clean and is far behind main.
 Fix candidates: parked branch worktree-agent-a1519d311fea45a65 (fcb42649e, tools/ci/nightly-stale-tested.ts, touches frozen nightly-push.ts); merge it after a gate:commit pass in its worktree. Alternative: push source = newest sha whose gate:commit passed, not the newest full e2e green.
+
+- 2026-12-11 (coordinator): the stale-target retry's `gate:fast` ran in `.scratch/nightly-wt`, a linked worktree, and with `.claude/no-laptop-gates.on` set it exited 3 (NOT VERIFIED), so the retry could never push. `tools/ci/gate-fast.ts` now skips only builder worktrees under `.claude/worktrees/` (`isBuilderWorktree`, test in `tests/repo/gate-fast.test.ts`).
