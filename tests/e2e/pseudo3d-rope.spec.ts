@@ -105,8 +105,14 @@ test.describe('high contrast', () => {
 test('a Snag rope is still closed at the pulse low point', async ({ page }) => {
   await start(page);
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(SNAG)}, 0])`);
-  await page.evaluate(`window.__TTE__.arena.step(60)`);
-  const d = await defence(page);
+  let d = await defence(page);
+  for (let i = 0; i < 12 && d.roots === 0; i++) {
+    await page.evaluate(`window.__TTE__.arena.step(1)`);
+    d = await defence(page);
+  }
+  expect(d.roots).toBeGreaterThan(0); // first seen rooted: the view starts the age here
+  await page.evaluate(`window.__TTE__.arena.step(58)`);
+  d = await defence(page);
   expect(d.roots).toBeGreaterThan(0);
   expect(d.rootBack).toBe(FULL);
   expect(d.rootFront).toBe(FULL);
