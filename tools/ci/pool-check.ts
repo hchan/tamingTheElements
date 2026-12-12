@@ -38,6 +38,7 @@ import { lockRootFor } from './merge-queue-pure';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
 import { mainIdeaLookup } from './pool-main-ideas';
+import { isOpenParent } from './pool-open-parent';
 import { frozenPath } from './pool-frozen';
 import { EXIT_BLOCKED_BY, blockedByReason, blockedByValue, blockerDeps, progressBlocked, unmergedDeps } from './pool-check-deps';
 import { withLogGrepCache } from './pool-git-cache';
@@ -549,7 +550,11 @@ function main(seams: PoolCheckSeams = {}): number {
     const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined);
     const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
     const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
-    const unmoved = (slug: string): string | undefined => mergedUnmoved(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', git);
+    const linkers = ['ideas/done', 'docs/design'].flatMap((d) => (existsSync(join(top, d)) ? readdirSync(join(top, d)).filter((f) => f.endsWith('.md')).map((f) => readFileSync(join(top, d, f), 'utf8')) : []));
+    const unmoved = (slug: string): string | undefined => {
+      const text = readTop(`ideas/brainstorm/${slug}.md`) ?? '';
+      return isOpenParent(slug, text, linkers) ? undefined : mergedUnmoved(slug, text, git);
+    };
     const queuedDone = queuedDoneChecker(git(['branch', '--show-current']).trim(), git);
     const claimDone = (slug: string): string | undefined => claimDoneReason(slug, [], git, existsMain, readMain, undefined, queuedDone);
     const part = partitionNext(all, (slug) => claimDone(slug) !== undefined || doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined
