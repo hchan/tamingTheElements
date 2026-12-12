@@ -10,7 +10,7 @@ import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { createClipController } from './training-clip';
 import { ComboTracker } from './training-combo';
 import { cycleDrill, DrillTracker } from './training-drills';
-import { assistFrameData, LastCastTracker, type AssistRules } from './training-frame-data';
+import { assistFrameData, LastCastTracker, teamHyperFrameData, type AssistRules, type TeamHyperRules } from './training-frame-data';
 import { DEFAULT_PICK, type ArcadePick } from './arcade-pick';
 import type { FrameData } from './training-panel-model';
 import { trainingPanel } from './training-panel-view';
@@ -131,6 +131,7 @@ export function assistRowFor(pick: Pick<ArcadePick, 'partner'>, rules?: AssistRu
 export interface TrainingPageOptions {
   readonly pick?: ArcadePick;
   readonly assistRules?: AssistRules;
+  readonly teamHyperRules?: TeamHyperRules;
 }
 
 export function createTrainingPage(
@@ -232,6 +233,7 @@ export function createTrainingPage(
       session.setMode(clips.mode(panel.state().dummyMode));
       session.setInfiniteMeter(panel.state().infiniteMeter);
       panel.setAssistFrameData(assistRowFor(opts.pick ?? DEFAULT_PICK, opts.assistRules));
+      panel.setTeamHyperFrameData(teamHyperFrameData(opts.teamHyperRules));
       if (ghost !== 'off') applyGhost();
       session.start();
     }, (err: unknown) => {
