@@ -11,7 +11,7 @@ import type { BoardFrameModel } from '../app/board-frame';
 import { legalMoves, type Piece } from '../../core';
 
 function make() {
-  const gfx = { clear: vi.fn(), fillStyle: vi.fn(), fillRect: vi.fn(), lineStyle: vi.fn(), strokeRect: vi.fn(), destroy: vi.fn(), setDepth: () => gfx };
+  const gfx = { clear: vi.fn(), fillStyle: vi.fn(), fillRect: vi.fn(), lineStyle: vi.fn(), strokeRect: vi.fn(), fillEllipse: vi.fn(), strokeEllipse: vi.fn(), destroy: vi.fn(), setDepth: () => gfx };
   const handlers = new Map<string, Set<unknown>>();
   const keyboard = {
     on: vi.fn((ev: string, fn: unknown) => {

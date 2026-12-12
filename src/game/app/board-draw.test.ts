@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOARD_SIZE, newBoard } from '../../core';
 import { moveCursor, newCursor, select } from './board-cursor';
-import { BAND_COLORS, boardDrawList, heldCounts, heldText } from './board-draw';
+import { BAND_COLORS, boardDrawList, heldCounts, heldText, itemStyle } from './board-draw';
 import { layoutBoard } from './board-layout';
 
 describe('board draw list', () => {

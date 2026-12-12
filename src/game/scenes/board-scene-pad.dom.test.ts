@@ -8,7 +8,7 @@ import { Board } from './Board';
 import { newBoardRun } from '../app/board-run';
 
 function make() {
-  const gfx = { clear: vi.fn(), fillStyle: vi.fn(), fillRect: vi.fn(), lineStyle: vi.fn(), strokeRect: vi.fn(), destroy: vi.fn(), setDepth: () => gfx };
+  const gfx = { clear: vi.fn(), fillStyle: vi.fn(), fillRect: vi.fn(), lineStyle: vi.fn(), strokeRect: vi.fn(), fillEllipse: vi.fn(), strokeEllipse: vi.fn(), destroy: vi.fn(), setDepth: () => gfx };
   const handlers = new Map<string, (e: { code: string }) => void>();
   const keyboard = {
     on: vi.fn((ev: string, fn: (e: { code: string }) => void) => { handlers.set(ev, fn); }),
