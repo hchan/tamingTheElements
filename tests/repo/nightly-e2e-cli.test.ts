@@ -180,7 +180,14 @@ describe('nightly-e2e collect', () => {
     expect(err).toContain('corrupt status');
     expect(out).not.toContain('nothing to collect');
     expect(readFileSync(p).equals(before)).toBe(true);
-    expect(calls).toEqual([]);
+    // Only the shadow-evidence sha lookup runs; no router, install or tree call (the fake returns an empty sha).
+    expect(calls.map((c) => c.args.join(' '))).toEqual(['rev-parse main']);
+  });
+  it('an empty rev-parse main result never produces a ^{tree} call', () => {
+    mkdirSync(join(dir, 'gate'), { recursive: true });
+    writeFileSync(join(dir, 'gate', 'nightly-status.json'), '{"schema":1,"state":"pend');
+    expect(collect(deps(() => ok()))).toBe(COLLECT_CORRUPT_STATUS);
+    expect(calls.some((c) => c.args.some((a) => a.includes('^{tree}')))).toBe(false);
   });
   it('a missing status file is still nothing to collect, exit 0', () => {
     expect(collect(deps(() => ok()))).toBe(0);

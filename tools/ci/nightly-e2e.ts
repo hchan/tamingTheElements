@@ -333,6 +333,7 @@ export function collectVerdict(state: string, exit: number | null): Verdict {
 
 /** `git rev-parse <sha>^{tree}`; '' on any failure (the evidence writer then skips the row). */
 function treeOf(d: Deps, sha: string): string {
+  if (sha === '') return ''; // never build a bare `^{tree}` from an unresolved sha
   const r = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env);
   return r.code === 0 ? r.stdout.trim() : '';
 }
