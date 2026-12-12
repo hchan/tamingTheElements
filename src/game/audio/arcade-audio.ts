@@ -132,7 +132,7 @@ function installRefusals(audio: AudioManager, synth: SynthContext, stamp: () => 
 }
 
 /** Adds the layers to `audio` and returns their teardown. `hidden` reads whether the tab is hidden. */
-export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1, heroes?: HeroResolver, jumping?: IsSuperJump, rolling?: IsRolling, chimeTraps?: () => readonly RippleTrap[] | undefined, leech: boolean = false, tusks: boolean = false): () => void {
+export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1, heroes?: HeroResolver, jumping?: IsSuperJump, rolling?: IsRolling, chimeTraps?: () => readonly RippleTrap[] | undefined, leech: boolean = false, tusks: boolean = false, urchin: boolean = false, maw: boolean = false): () => void {
   const synth = audio.ctx as unknown as SynthContext;
   const out = synth.createGain();
   out.gain.value = LEVEL;
@@ -189,7 +189,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
       if (e.kind === SUPER_STARTED) audio.duckUntil = Math.max(audio.duckUntil, ms + SUPER_DUCK_MS);
       if (e.kind === ELEMENTAL_CAST && e['team'] === READY_TEAM) reload.arm(e['element'] ?? 0, ms);
       else if (e.kind === ROUND_STARTED) reload.reset();
-      if (on) pickCues(e, play, sudden, jumping, rolling, leech, heroes && ((id) => heroes.ofEntity(id)), tusks);
+      if (on) pickCues(e, play, sudden, jumping, rolling, leech, heroes && ((id) => heroes.ofEntity(id)), tusks, urchin, maw);
       // Per-hero signature (hurt, KO, tag-in) over the element's voice, on the same sfx bus node.
       const hc = on && heroes && heroVoice ? heroCueOf(e, heroes) : undefined;
       if (hc && heroVoice) playHeroCue(heroVoice, hc.hero, hc.cue, hc.cue === 'hurt' ? 0.7 : 1);
@@ -236,9 +236,9 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
  * Mounts the layers on the Arena's battle audio if `held` (read when the battle mounted its Arcade view) is still the
  * Arena's when the chunk arrives, and takes them off when the Arena shuts down or is destroyed.
  */
-export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaAudio }, held: ArenaAudio | undefined, sudden?: () => boolean, life?: () => number, heroView?: HeroView, jumping?: IsSuperJump, rolling?: IsRolling, chimeView?: () => ChimeRingView | undefined, leech: boolean = false, tusks: boolean = false): void {
+export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaAudio }, held: ArenaAudio | undefined, sudden?: () => boolean, life?: () => number, heroView?: HeroView, jumping?: IsSuperJump, rolling?: IsRolling, chimeView?: () => ChimeRingView | undefined, leech: boolean = false, tusks: boolean = false, urchin: boolean = false, maw: boolean = false): void {
   if (!held || arena.audio !== held) return;
-  const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, life, heroView && heroResolverOf(heroView), jumping, rolling, chimeView && (() => chimeRipples(chimeView())), leech, tusks);
+  const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, life, heroView && heroResolverOf(heroView), jumping, rolling, chimeView && (() => chimeRipples(chimeView())), leech, tusks, urchin, maw);
   const off = (): void => {
     arena.events.off('shutdown', off).off('destroy', off);
     dispose();

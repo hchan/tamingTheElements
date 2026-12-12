@@ -1,6 +1,8 @@
 import type { SimEvent, SimEventKind } from '@core/index';
 import { NOISE } from './white-noise';
 import { FIZZLE, PICKUP } from './gem-cues';
+import { URCHIN_ARM_CUE, URCHIN_SHATTER_CUE, urchinCueOf } from './rime-urchin-cue';
+import { MAW_BITE, MAW_PLANT, mawCueOf } from './ash-maw-cue';
 
 /**
  * Pure rules of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): which synthesised cue each
@@ -49,6 +51,12 @@ export const CUES = {
   trapDouse: [[NOISE, 3200, 900, 140, 0.25]],
   /** Grave Tusks (GRAVE_TUSKS_ENABLED, replaces Pax's Spike plant and trigger cues): a low earth crack, then a dry bone clack (0.5 s). */
   graveTusks: [[0, 110, 40, 260, 0.9], [NOISE, 500, 120, 200, 0.35, 10], [1, 900, 420, 70, 0.3, 300], [NOISE, 3200, 1500, 60, 0.3, 310]],
+  /** Rime Urchin (RIME_URCHIN_ENABLED, Morblass's Spike): an icy spine click on arming, a frosty shatter on the trigger (rime-urchin-cue.ts). */
+  urchinArm: URCHIN_ARM_CUE.layers,
+  urchinShatter: URCHIN_SHATTER_CUE.layers,
+  /** Ash Maw (ASH_MAW_ENABLED, Sindarosa's Spike): a muffled ash crunch on the plant, a jaw snap and ember hiss on the bite (ash-maw-cue.ts). */
+  mawPlant: MAW_PLANT,
+  mawBite: MAW_BITE,
   /** Elemental ability (FUN-DESIGN 2.24): a short rising chime as the hero calls on its element. */
   elemental: [[1, 440, 880, 160, 0.22], [0, 1320, 1760, 140, 0.12, 80]],
   /** Elemental ability by element (fire 1, water 2, earth 3, air 4): a roaring ember rush, a falling drop, a low stone knock, a bright gust. `elemental` is the fallback. */
@@ -328,10 +336,18 @@ const PROJECTILE_DIVERTED: Kinds['projectileDiverted'] = 89;
 export type PlayCue = (name: CueName, pitch: number, gain: number) => void;
 
 /** Calls `play` for each cue of event `e` (none for a silent or Classic event); `sudden` says a round starting is the sudden-death one. */
-export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false, rolling: IsRolling = () => false, leech: boolean = false, heroOf: (id: number) => string | undefined = () => undefined, tusks: boolean = false): void {
+export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false, rolling: IsRolling = () => false, leech: boolean = false, heroOf: (id: number) => string | undefined = () => undefined, tusks: boolean = false, urchin: boolean = false, maw: boolean = false): void {
+  const urchinCue = urchin ? urchinCueOf(e, heroOf, true) : undefined;
+  const mawCue = maw ? mawCueOf(e, heroOf, true) : undefined;
   if (tusks && e['trap'] === TRAP_SPIKE && (e.kind === TRAP_PLACED || (e.kind === TRAP_TRIGGERED && e['reason'] === TRAP_OVERLAP)) && heroOf(e.sourceId) === TUSK_OWNER) {
     // Grave Tusks (flag on, Pax's Spike): the plant thunk and the trigger pop become the earth crack and bone clack
     play('graveTusks', 1, 1);
+  } else if (urchinCue) {
+    // Rime Urchin (flag on, Morblass's Spike): the arming click and the trigger pop become the spine click and the frost shatter
+    play(urchinCue === URCHIN_ARM_CUE ? 'urchinArm' : 'urchinShatter', 1, 1);
+  } else if (mawCue) {
+    // Ash Maw (flag on, Sindarosa's Spike): the plant thunk and the trigger pop become the ash crunch and the jaw snap
+    play(mawCue === MAW_PLANT ? 'mawPlant' : 'mawBite', 1, 1);
   } else if (leech && e['trap'] === TRAP_PUDDLE && (e.kind === TRAP_PLACED || (e.kind === TRAP_TRIGGERED && e['reason'] === TRAP_OVERLAP))) {
     // Brine Leech (flag on): the Puddle's plant thunk and latch pop become the leech's slither and latch
     play('brineLeech', 1, 1);

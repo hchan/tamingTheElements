@@ -228,6 +228,52 @@ describe('Grave Tusks cue', () => {
   });
 });
 
+describe('Rime Urchin and Ash Maw cue hook-up', () => {
+  const play = (e: SimEvent, flags: { urchin?: boolean; maw?: boolean; tusks?: boolean }, hero: string | null): CueName[] => {
+    const out: CueName[] = [];
+    pickCues(e, (n) => out.push(n), () => false, () => false, () => false, false, () => hero ?? undefined, flags.tusks ?? false, flags.urchin ?? false, flags.maw ?? false);
+    return out;
+  };
+  const placed = ev(SimEventKind.trapPlaced, { trap: TrapKind.spike });
+  const armed = ev(SimEventKind.trapArmed, { trap: TrapKind.spike });
+  const hit = ev(SimEventKind.trapTriggered, { trap: TrapKind.spike, reason: TrapReason.overlap });
+
+  it('urchin on and Morblass: arm and trigger get the urchin cues, plant keeps trapSet', () => {
+    expect(play(armed, { urchin: true }, 'morblass')).toEqual(['urchinArm']);
+    expect(play(hit, { urchin: true }, 'morblass')).toEqual(['urchinShatter']);
+    expect(play(placed, { urchin: true }, 'morblass')).toEqual(['trapSet']);
+  });
+
+  it('maw on and Sindarosa: plant and overlap trigger get the maw cues, arm keeps trapArm', () => {
+    expect(play(placed, { maw: true }, 'sindarosa')).toEqual(['mawPlant']);
+    expect(play(hit, { maw: true }, 'sindarosa')).toEqual(['mawBite']);
+    expect(play(armed, { maw: true }, 'sindarosa')).toEqual(['trapArm']);
+    expect(play(ev(SimEventKind.trapTriggered, { trap: TrapKind.spike, reason: TrapReason.timeout }), { maw: true }, 'sindarosa')).toEqual(['trapPop']);
+  });
+
+  it('flag off, other owner or other trap keeps the old cues', () => {
+    expect(play(hit, {}, 'morblass')).toEqual(['trapPop']);
+    expect(play(armed, {}, 'morblass')).toEqual(['trapArm']);
+    expect(play(placed, {}, 'sindarosa')).toEqual(['trapSet']);
+    expect(play(hit, { urchin: true }, null)).toEqual(['trapPop']);
+    const puddle = ev(SimEventKind.trapArmed, { trap: TrapKind.puddle });
+    expect(play(puddle, { urchin: true, maw: true }, 'morblass')).toEqual(['trapArm']);
+  });
+
+  it('the three owners never cross', () => {
+    const all = { tusks: true, urchin: true, maw: true };
+    expect(play(placed, all, 'pax')).toEqual(['graveTusks']);
+    expect(play(armed, all, 'pax')).toEqual(['trapArm']);
+    expect(play(hit, all, 'morblass')).toEqual(['urchinShatter']);
+    expect(play(placed, all, 'morblass')).toEqual(['trapSet']);
+    expect(play(placed, all, 'sindarosa')).toEqual(['mawPlant']);
+    expect(play(armed, all, 'sindarosa')).toEqual(['trapArm']);
+    expect(play(hit, { tusks: true, maw: true }, 'morblass')).toEqual(['trapPop']);
+    expect(play(placed, { tusks: true, urchin: true }, 'sindarosa')).toEqual(['trapSet']);
+    expect(play(hit, { urchin: true, maw: true }, 'pax')).toEqual(['trapPop']);
+  });
+});
+
 describe('hit thump', () => {
   it('scales the gain with strength and uses the impact for a super-strength hit', () => {
     const played = [0, 1, 2, 3].map((strength) => cues(ev(SimEventKind.hitConfirmed, { strength, combo: 1 }))[0]);
