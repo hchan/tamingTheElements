@@ -47,3 +47,23 @@ describe('idea:move rewriteDocPaths', () => {
       'see `ideas/done/a.md` and `ideas/done/a.md#x` but not `ideas/brainstorm/ab.md` or `ideas/done/a.md`\n');
   });
 });
+
+describe('idea:move epics and bare path references', () => {
+  const start = {
+    'brainstorm/a.md': '---\nstatus: idea\n---\nbody\n',
+    'epics/e.md': '- [a](../brainstorm/a.md): x\n- Members: [a](../brainstorm/a.md), [b](../done/b.md)\n',
+    'done/c.md': '---\nstatus: done\nparent: ../brainstorm/a.md\n---\nRemaining: x. Parent: ../brainstorm/a.md. Not `../brainstorm/a.md` or ../brainstorm/ab.md\n',
+    'done/b.md': 'x\n',
+  };
+  const p = planMove(start, 'a', 'done');
+  it('repoints links in ideas/epics', () => {
+    expect(p.files['epics/e.md']).toBe('- [a](../done/a.md): x\n- Members: [a](../done/a.md), [b](../done/b.md)\n');
+  });
+  it('repoints front-matter and prose path references, not code or other files', () => {
+    expect(p.files['done/c.md']).toContain('parent: a.md\n');
+    expect(p.files['done/c.md']).toContain('Parent: a.md. Not `../brainstorm/a.md` or ../brainstorm/ab.md');
+  });
+  it('never treats an epic as the move source', () => {
+    expect(() => planMove({ 'epics/z.md': 'x\n' }, 'z', 'done')).toThrow(/not found/);
+  });
+});

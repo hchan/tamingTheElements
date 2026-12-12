@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lockDirFor } from './idea-claim';
-import { IDEA_FOLDERS, planMove, rewriteDocPaths } from './idea-move';
+import { loadIdeaFiles, planMove, rewriteDocPaths } from './idea-move';
 
 const git = (root: string, ...a: string[]): string => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', maxBuffer: 64 << 20 });
 
@@ -42,11 +42,7 @@ export function moveMergedIdeas(root: string, opts: { ref?: string; dryRun?: boo
     if (dirty.has(`ideas/brainstorm/${n}`)) { result.skippedDirty.push(slug); continue; }
     if (existsSync(join(claimDir, slug))) { result.skippedClaimed.push(slug); continue; }
     if (opts.dryRun) { result.moved.push(slug); continue; }
-    const files: Record<string, string> = {};
-    for (const d of IDEA_FOLDERS) {
-      if (!existsSync(join(ideas, d))) continue;
-      for (const f of readdirSync(join(ideas, d)).filter((x) => x.endsWith('.md'))) files[`${d}/${f}`] = readFileSync(join(ideas, d, f), 'utf8');
-    }
+    const files = loadIdeaFiles(ideas);
     const plan = planMove(files, slug, 'done');
     git(root, 'mv', join('ideas', plan.from), join('ideas', plan.to));
     for (const [k, t] of Object.entries(plan.files)) if (t !== files[k === plan.to ? plan.from : k]) writeFileSync(join(ideas, k), t);
