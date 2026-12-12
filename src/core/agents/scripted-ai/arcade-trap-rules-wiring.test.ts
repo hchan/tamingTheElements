@@ -36,7 +36,7 @@ const RULES: Rule[] = [
   { name: 'leech', owner: 'curomo', spy: on(leech, 'leechPlantWanted') },
   { name: 'urchin', owner: 'morblass', spy: on(urchin, 'urchinPlantWanted') },
   { name: 'flutter', owner: 'fiara', spy: on(flutter, 'flutterPlantWanted'), live: true }, // live since SIM_VERSION 156
-  { name: 'tusks', owner: 'pax', spy: on(tusks, 'tusksPlantWanted') },
+  { name: 'tusks', owner: 'pax', spy: on(tusks, 'tusksPlantWanted'), live: true }, // live since SIM_VERSION 161,
   { name: 'devil', owner: 'cyclonius', spy: on(devil, 'devilPlantWanted') },
   { name: 'minion', owner: 'fiara', spy: on(minion, 'minionPlantWanted') },
 ];

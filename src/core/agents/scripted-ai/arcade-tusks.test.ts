@@ -10,10 +10,10 @@ const want = (opp = box(400 + 110), o: { guard?: boolean; traps?: (typeof spike)
   tusksPlantWanted(o.hero ?? TUSK_OWNER, self, opp, o.guard ?? false, o.traps ?? [], true, true);
 
 describe('tusksPlantWanted', () => {
-  it('is dark by default', () => {
-    expect(ARCADE_AI_TUSKS_ON).toBe(false);
-    expect(tusksPlantWanted(TUSK_OWNER, self, box(510), false, [], true)).toBe(false);
-    expect(tusksPlantWanted(TUSK_OWNER, self, box(510), false, [])).toBe(false);
+  it('is live by default', () => {
+    expect(ARCADE_AI_TUSKS_ON).toBe(true);
+    expect(tusksPlantWanted(TUSK_OWNER, self, box(510), false, [])).toBe(true);
+    expect(tusksPlantWanted(TUSK_OWNER, self, box(510), false, [], false, false)).toBe(false);
   });
   it('is false with either flag off', () => {
     expect(tusksPlantWanted(TUSK_OWNER, self, box(510), false, [], false, true)).toBe(false);

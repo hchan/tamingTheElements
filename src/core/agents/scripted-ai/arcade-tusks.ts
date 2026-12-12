@@ -3,7 +3,7 @@ import { GRAVE_TUSKS_ENABLED, TRAP_BOX_PX, TRAP_PLACE_PX, TRAP_TRIGGER_PX, TUSK_
 import type { TrapView } from '../observation';
 
 /** Dark (AI usage rule for Grave Tusks, signature-slot3-pax): Pax's AI plants the tusks where an approaching foe will step. */
-export const ARCADE_AI_TUSKS_ON = false;
+export const ARCADE_AI_TUSKS_ON = true;
 
 /** Nearest foe centre distance (px, Chebyshev) that still plants: the tusks land TRAP_PLACE_PX ahead, so a closer foe is already past them. Estimate. */
 export const ARCADE_AI_TUSKS_MIN_PX = TRAP_PLACE_PX;

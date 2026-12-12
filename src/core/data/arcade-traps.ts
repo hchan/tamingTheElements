@@ -89,7 +89,7 @@ export const TRAP_MIN_GAP_PX = 64;
  * is false). Flag on: Pax's Spike (TrapKind.spike, unchanged) does TUSK_DAMAGE and a TUSK_STUN_TICKS stun (hit def TRAP_TUSK_DEF),
  * lives TUSK_LIFE_TICKS after arming, has a TUSK_COOLDOWN_TICKS cooldown and a cap of TUSK_TEAM_MAX live traps. Estimates.
  */
-export const GRAVE_TUSKS_ENABLED = false;
+export const GRAVE_TUSKS_ENABLED = true;
 export const TUSK_OWNER = 'pax';
 export const TUSK_DAMAGE = 20;
 export const TUSK_STUN_TICKS = 70;
