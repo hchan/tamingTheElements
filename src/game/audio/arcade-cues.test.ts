@@ -169,6 +169,37 @@ describe('trap trigger cue', () => {
   });
 });
 
+describe('Brine Leech cue', () => {
+  const play = (e: SimEvent, leech: boolean): CueName[] => {
+    const out: CueName[] = [];
+    pickCues(e, (n) => out.push(n), () => false, () => false, () => false, leech);
+    return out;
+  };
+  const placed = ev(SimEventKind.trapPlaced, { trap: TrapKind.puddle });
+  const latched = ev(SimEventKind.trapTriggered, { trap: TrapKind.puddle, reason: TrapReason.overlap });
+
+  it('flag on swaps the Puddle plant and latch cues for the leech cue', () => {
+    expect(play(placed, true)).toEqual(['brineLeech']);
+    expect(play(latched, true)).toEqual(['brineLeech']);
+  });
+
+  it('flag off keeps the Puddle cues, and other kinds and reasons are untouched', () => {
+    expect(play(placed, false)).toEqual(['trapSet']);
+    expect(play(latched, false)).toEqual(['trapPop']);
+    expect(play(ev(SimEventKind.trapPlaced, { trap: TrapKind.fireBomb }), true)).toEqual(['trapSet']);
+    expect(play(ev(SimEventKind.trapTriggered, { trap: TrapKind.puddle, reason: TrapReason.doused }), true)).toEqual(['trapDouse']);
+    expect(play(ev(SimEventKind.trapTriggered, { trap: TrapKind.puddle, reason: TrapReason.timeout }), true)).toEqual([]);
+  });
+
+  it('is short, grim and within the voice limit', () => {
+    const layers = CUES.brineLeech;
+    expect(layers.length).toBeLessThanOrEqual(3);
+    expect(Math.max(...layers.map((l) => (l[5] ?? 0) + l[3]))).toBeLessThanOrEqual(300);
+    expect(Math.max(...layers.map((l) => l[4]))).toBeLessThanOrEqual(0.4);
+    expect(layers[0][0]).toBe(NOISE);
+  });
+});
+
 describe('hit thump', () => {
   it('scales the gain with strength and uses the impact for a super-strength hit', () => {
     const played = [0, 1, 2, 3].map((strength) => cues(ev(SimEventKind.hitConfirmed, { strength, combo: 1 }))[0]);

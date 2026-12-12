@@ -43,6 +43,8 @@ export const CUES = {
   trapSet: [[0, 180, 90, 90, 0.4]],
   trapArm: [[1, 1320, 1320, 40, 0.15]],
   trapPop: [[NOISE, 1400, 250, 180, 0.5], [0, 110, 40, 140, 0.5]],
+  /** Brine Leech (BRINE_LEECH_ENABLED, replaces the Puddle's plant and latch cues): a wet noise slither sliding down, then a low sucking click as it latches (0.28 s). */
+  brineLeech: [[NOISE, 900, 260, 170, 0.22], [3, 140, 70, 150, 0.16, 20], [0, 220, 90, 60, 0.35, 190]],
   /** A fire shot or blast putting out an enemy Puddle or Gust: a short hiss, not the blast pop. */
   trapDouse: [[NOISE, 3200, 900, 140, 0.25]],
   /** Elemental ability (FUN-DESIGN 2.24): a short rising chime as the hero calls on its element. */
@@ -139,9 +141,11 @@ const SNAG: Kinds['snag'] = 69;
 /** `SnagEvent.expired` (data/arcade.ts): a root running out is silent; rooted, guarded and freed whip the rope. */
 const SNAG_EXPIRED = 3;
 const TRAP_TRIGGERED: Kinds['trapTriggered'] = 72;
+const TRAP_PLACED: Kinds['trapPlaced'] = 70;
 /** `TrapReason` (systems/arcade/trap.ts) and `TrapKind.puddle`, as numbers (no core import at run time). */
 const TRAP_TIMEOUT = 1;
 const TRAP_DOUSED = 2;
+const TRAP_OVERLAP = 0;
 const TRAP_PUDDLE = 2;
 
 /** Weather stinger per `Weather` kind (1 Sun .. 5 Eclipse). */
@@ -319,8 +323,11 @@ const PROJECTILE_DIVERTED: Kinds['projectileDiverted'] = 89;
 export type PlayCue = (name: CueName, pitch: number, gain: number) => void;
 
 /** Calls `play` for each cue of event `e` (none for a silent or Classic event); `sudden` says a round starting is the sudden-death one. */
-export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false, rolling: IsRolling = () => false): void {
-  if (e.kind === ROUND_STARTED && sudden()) {
+export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false, rolling: IsRolling = () => false, leech: boolean = false): void {
+  if (leech && e['trap'] === TRAP_PUDDLE && (e.kind === TRAP_PLACED || (e.kind === TRAP_TRIGGERED && e['reason'] === TRAP_OVERLAP))) {
+    // Brine Leech (flag on): the Puddle's plant thunk and latch pop become the leech's slither and latch
+    play('brineLeech', 1, 1);
+  } else if (e.kind === ROUND_STARTED && sudden()) {
     play('sudden', 1, 1);
   } else if (e.kind === DASHED && jumping(e.sourceId)) {
     play('dash', SUPER_JUMP_PITCH, SUPER_JUMP_GAIN);
