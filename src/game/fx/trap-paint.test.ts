@@ -292,14 +292,14 @@ describe('Ember Flutter hook-up (Fiara Fire Bomb draws the Ember Moth)', () => {
     expect(draw(TrapKind.fireBomb, FLUTTER_OWNER, true)).toBe(moth());
     expect(draw(TrapKind.fireBomb, FLUTTER_OWNER, true)).not.toBe(draw(TrapKind.fireBomb, '', true));
   });
-  it('the moth wing span is readable (at least 56 px armed, up from about 36) and wing alpha is strong, also in the static reduced-motion pose', () => {
-    expect(MOTH_SCALE).toBeGreaterThanOrEqual(1.6);
+  it('the moth wing span is readable (at least 76 px armed, up from about 36) and wing alpha is strong, also in the static reduced-motion pose', () => {
+    expect(MOTH_SCALE).toBeGreaterThanOrEqual(2.2);
     for (const t of [0, 0.4, 1.3]) {
       const u = recordGfx();
       const g = recordGfx();
       TRAP_PAINTERS[TrapKind.moth]?.(u.gfx, g.gfx, 100, 100, { arm: 1, t, urgency: 0 }, 1, 0xc04020);
       const xs = polys(u.calls).flat().map((q) => q.x);
-      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(56);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(76);
       const rim = g.calls.find((c) => c.fn === 'lineStyle');
       expect(rim?.args[2] as number).toBeGreaterThanOrEqual(0.85);
     }
