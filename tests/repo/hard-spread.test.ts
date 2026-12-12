@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { buildReport, formatReport, statsOf, type TournamentLike } from '../../tools/sim/hard-spread-pure';
+
+const t = (rates: Record<string, number>): TournamentLike => ({
+  ranking: Object.entries(rates).map(([race, winRate]) => ({ race, winRate })),
+});
+// Set A 90/50/10: mean 50, population sd sqrt(3200/3) = 32.66. Set B 80/40/20 gives 24.94; the per-hero average 85/45/15 gives 28.67.
+const a = t({ echo: 0.9, fiara: 0.5, quarrak: 0.1 });
+const b = t({ echo: 0.8, fiara: 0.4, quarrak: 0.2 });
+
+describe('hard-spread-pure', () => {
+  it('computes sd, min and max per set (fails if the spread maths breaks)', () => {
+    const r = buildReport([
+      { label: 'A', tournament: a },
+      { label: 'B', tournament: b },
+    ]);
+    expect(r.sets[0]).toMatchObject({ sd: 32.66, min: 10, minHero: 'quarrak', max: 90, maxHero: 'echo' });
+    expect(r.sets[1]).toMatchObject({ sd: 24.94, min: 20, max: 80 });
+    expect(r.avg).toMatchObject({ sd: 28.67, min: 15, max: 85 });
+  });
+  it('flags over and under only when every set agrees', () => {
+    const r = buildReport([
+      { label: 'A', tournament: t({ echo: 0.9, fiara: 0.7, quarrak: 0.1, pax: 0.5 }) },
+      { label: 'B', tournament: t({ echo: 0.8, fiara: 0.6, quarrak: 0.2, pax: 0.5 }) },
+    ]);
+    expect(r.over).toEqual(['echo']);
+    expect(r.under).toEqual(['quarrak']);
+  });
+  it('rejects sets with different heroes and empty input', () => {
+    expect(() =>
+      buildReport([
+        { label: 'A', tournament: a },
+        { label: 'B', tournament: t({ echo: 0.5 }) },
+      ]),
+    ).toThrow(/differs/);
+    expect(() => buildReport([])).toThrow();
+    expect(() => statsOf('x', new Map())).toThrow();
+  });
+  it('formats like the hand-built tables', () => {
+    const out = formatReport(
+      buildReport([
+        { label: '1001', tournament: a },
+        { label: '2001', tournament: b },
+      ]),
+      '1v1',
+    );
+    expect(out).toContain('## 1v1\n1001: sd 32.66 min 10.0 (quarrak) max 90.0 (echo)');
+    expect(out).toContain('| hero | 1001 | 2001 | avg |');
+    expect(out).toContain('| echo over | 90.0 | 80.0 | 85.0 |');
+    expect(out).toContain('| quarrak under | 10.0 | 20.0 | 15.0 |');
+  });
+});
