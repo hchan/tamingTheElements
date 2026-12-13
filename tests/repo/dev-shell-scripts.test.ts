@@ -1,4 +1,6 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SCRIPTS = [
@@ -60,5 +62,44 @@ describe('dev shell scripts contract', () => {
         expect(existsSync(p), `${p} in ${script}`).toBe(true);
       }
     });
+  });
+});
+
+describe('play-local.sh argument validation', () => {
+  const root = process.cwd();
+  const script = join(root, 'tools/dev/play-local.sh');
+
+  function run(args: string[]): { status: number | null; out: string; err: string; marker: boolean } {
+    const dir = mkdtempSync(join(root, '.scratch', 'play-local-'));
+    try {
+      const marker = join(dir, 'marker');
+      const bin = join(dir, 'bin');
+      mkdirSync(bin);
+      for (const cmd of ['corepack', 'open']) {
+        writeFileSync(join(bin, cmd), `#!/bin/sh\necho ${cmd} >> '${marker}'\nexit 1\n`);
+        chmodSync(join(bin, cmd), 0o755);
+      }
+      const r = spawnSync('sh', [script, ...args], {
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, NO_OPEN: '1', PLAY_LOCAL_LOG: join(dir, 'log') },
+      });
+      return { status: r.status, out: r.stdout, err: r.stderr, marker: existsSync(marker) };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it.each(['--help', '-h'])('%s prints usage, exits 0, starts nothing', (flag) => {
+    const r = run([flag]);
+    expect(r.status).toBe(0);
+    expect(r.out).toMatch(/Usage:/);
+    expect(r.marker).toBe(false);
+  });
+
+  it.each([[['prview']], [['dev', 'abc']], [['preview', '80x']]])('rejects %j with exit 2', (args) => {
+    const r = run(args);
+    expect(r.status).toBe(2);
+    expect(r.err).toMatch(/Usage:/);
+    expect(r.marker).toBe(false);
   });
 });
