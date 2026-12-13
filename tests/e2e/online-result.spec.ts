@@ -1,11 +1,9 @@
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type RelayEvent, type RelayOptions, type Sender } from '../../src/core/relay';
 import { DISCONNECT_GRACE_MS } from '../../src/core/relay/constants';
 import { InMemoryStore } from '../../src/core/relay/testing';
 import { fixtureText } from './parity/helpers';
-import { freePort } from './support/free-port';
-import { waitUp } from './support/wait-up';
+import { type PreviewServer, startPreview } from './support/preview-server';
 
 // ONLINE-RESULT-E2E (tests/e2e/online-quick.spec.ts is the setup-handshake sibling): two pages play a short online match to the end
 // against the in-repo RelayCore (behind a Playwright interception of a placeholder host, nothing leaves the machine). The game
@@ -22,24 +20,20 @@ const MATCH_TICKS = 300; // 6 s of sim at 50 Hz.
 
 test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } });
 
-let preview: ChildProcess | undefined;
+let server: PreviewServer | undefined;
 let origin = '';
 const opened: BrowserContext[] = [];
 
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);
-  const build = spawnSync('corepack', ['pnpm', 'exec', 'vite', 'build', '--mode', 'test', '--outDir', OUT_DIR, '--emptyOutDir'], { env: BUILD_ENV, stdio: 'inherit' });
-  if (build.status !== 0) throw new Error(`vite build failed (status ${String(build.status)})`);
-  const port = await freePort();
-  preview = spawn('corepack', ['pnpm', 'exec', 'vite', 'preview', '--outDir', OUT_DIR, '--port', String(port), '--strictPort'], { stdio: 'inherit' });
-  origin = `http://localhost:${String(port)}`;
-  await waitUp(origin);
+  server = await startPreview(OUT_DIR, BUILD_ENV);
+  origin = server.origin;
 });
 
 test.afterAll(() => {
-  preview?.kill('SIGTERM');
-  preview = undefined;
+  server?.stop();
+  server = undefined;
 });
 
 test.afterEach(async () => {
