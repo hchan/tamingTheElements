@@ -97,4 +97,21 @@ describe('open games list', () => {
     expect(r.matches).toEqual([]);
     r.lobby.stop();
   });
+
+  it('a stop during a tick leaves no timer pending', () => {
+    const pending = new Set<() => void>();
+    const root = document.createElement('div');
+    document.body.append(root);
+    const box: { lobby?: MountedLobby } = {};
+    box.lobby = mountLobby(root, {
+      link: { send: () => undefined, onFrame: () => () => undefined },
+      cfg: { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 }, now: () => 10_000,
+      after: (_ms, fn) => { pending.add(fn); return () => { pending.delete(fn); }; },
+      name: () => 'Wren', element: () => 1,
+      onState: () => { box.lobby?.stop(); },
+    });
+    expect(pending.size).toBe(1);
+    [...pending].forEach((f) => { pending.delete(f); f(); });
+    expect(pending.size).toBe(0);
+  });
 });

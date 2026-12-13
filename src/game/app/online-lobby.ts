@@ -34,6 +34,7 @@ export function mountLobby(container: HTMLElement, d: LobbyDeps): MountedLobby {
   let state = initialLobbyState();
   let matched = false;
   let stopped = false;
+  const isStopped = (): boolean => stopped; // push can reach stop(); a helper keeps the flag from narrowing
   const push = (e: LobbyEvent): void => {
     const r = lobbyStep(state, e, d.cfg);
     state = r.state;
@@ -56,6 +57,7 @@ export function mountLobby(container: HTMLElement, d: LobbyDeps): MountedLobby {
   const tick = (): void => {
     if (stopped) return;
     push({ t: 'tick', nowMs: d.now() });
+    if (isStopped()) return;
     cancelTimer = d.after(LOBBY_TICK_MS, tick);
   };
   view.render(state);
