@@ -16,6 +16,10 @@ for (const [width, height] of [[1280, 720], [800, 500]] as const) {
     console.log(JSON.stringify(r));
     expect(r.intro, 'picker intro box').not.toBeNull();
     expect(r.bar, 'picker action bar box').not.toBeNull();
-    if (r.intro && r.bar) expect(r.intro[3], `intro bottom ${String(r.intro[3])} must be at or above bar top ${String(r.bar[1])}`).toBeLessThanOrEqual(r.bar[1]);
+    const introBottom = r.intro?.[3];
+    const barTop = r.bar?.[1];
+    expect(introBottom, 'picker intro bottom edge').toBeDefined();
+    expect(barTop, 'picker action bar top edge').toBeDefined();
+    if (introBottom !== undefined && barTop !== undefined) expect(introBottom, `intro bottom ${String(introBottom)} must be at or above bar top ${String(barTop)}`).toBeLessThanOrEqual(barTop);
   });
 }
