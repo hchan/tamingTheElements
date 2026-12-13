@@ -30,14 +30,14 @@ afterEach(() => {
   current = null;
 });
 
-function mount(s: SaveV2 | null, extra: Partial<GarrisonDeps> = {}): Harness {
+async function mount(s: SaveV2 | null, extra: Partial<GarrisonDeps> = {}): Promise<Harness> {
   const alert = vi.fn<(m: string) => void>();
   const navigate = vi.fn<(r: string) => void>();
   const onMatch = vi.fn<(s: MatchSetup) => void>();
   const host = document.createElement('div');
   document.body.append(host);
   const screen = garrisonScreen({
-    load: () => s,
+    load: () => Promise.resolve(s),
     navigate,
     alert,
     seed: () => 7,
@@ -46,6 +46,7 @@ function mount(s: SaveV2 | null, extra: Partial<GarrisonDeps> = {}): Harness {
     ...extra,
   })(null);
   screen.mount(host);
+  await new Promise((r) => setTimeout(r, 0));
   current = { host, screen, alert, navigate, onMatch };
   return current;
 }
@@ -59,9 +60,9 @@ const btn = (h: Harness, id: string): HTMLButtonElement | null =>
   h.host.querySelector<HTMLButtonElement>(`#${id}`);
 
 describe('garrison screen in the DOM', () => {
-  it('shows an empty message and a Back link when there is no save or no heroes', () => {
+  it('shows an empty message and a Back link when there is no save or no heroes', async () => {
     for (const s of [null, save(1, 0)]) {
-      const h = mount(s);
+      const h = await mount(s);
       expect(h.host.textContent).toContain('No heroes yet.');
       expect(h.host.querySelector('#garrisonTable')).toBeNull();
       expect(h.host.querySelector('a.menuLink')?.getAttribute('href')).toBe('#main');
@@ -70,8 +71,8 @@ describe('garrison screen in the DOM', () => {
     }
   });
 
-  it('renders each hero as a keyboard-operable toggle button', () => {
-    const h = mount(save(1, 2));
+  it('renders each hero as a keyboard-operable toggle button', async () => {
+    const h = await mount(save(1, 2));
     const r = row(h, 'h0');
     expect(r.tabIndex).toBe(0);
     expect(r.getAttribute('role')).toBe('button');
@@ -79,8 +80,8 @@ describe('garrison screen in the DOM', () => {
     expect(r.textContent).toContain('Fiara');
   });
 
-  it('chapter 1 is single-select: choosing another hero replaces the first, clicking again clears', () => {
-    const h = mount(save(1, 2));
+  it('chapter 1 is single-select: choosing another hero replaces the first, clicking again clears', async () => {
+    const h = await mount(save(1, 2));
     row(h, 'h0').click();
     expect(row(h, 'h0').getAttribute('aria-pressed')).toBe('true');
     row(h, 'h1').click();
@@ -91,8 +92,8 @@ describe('garrison screen in the DOM', () => {
     expect(h.host.querySelectorAll('.teamSlot')).toHaveLength(1);
   });
 
-  it('Enter and Space select a row and keep focus on it; other keys do nothing', () => {
-    const h = mount(save(1, 2));
+  it('Enter and Space select a row and keep focus on it; other keys do nothing', async () => {
+    const h = await mount(save(1, 2));
     row(h, 'h0').focus();
     row(h, 'h0').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
     expect(row(h, 'h0').getAttribute('aria-pressed')).toBe('false');
@@ -107,8 +108,8 @@ describe('garrison screen in the DOM', () => {
     expect(row(h, 'h0').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it.each(['Enter', ' '])('held %j (auto-repeat) does not flip the selection', (key) => {
-    const h = mount(save(1, 2));
+  it.each(['Enter', ' '])('held %j (auto-repeat) does not flip the selection', async (key) => {
+    const h = await mount(save(1, 2));
     row(h, 'h0').focus();
     row(h, 'h0').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     expect(row(h, 'h0').getAttribute('aria-pressed')).toBe('true');
@@ -121,23 +122,23 @@ describe('garrison screen in the DOM', () => {
     expect(document.activeElement?.id).toBe('h0');
   });
 
-  it('Enter Battleground with nothing selected alerts and does not start a match', () => {
-    const h = mount(save(1, 2));
+  it('Enter Battleground with nothing selected alerts and does not start a match', async () => {
+    const h = await mount(save(1, 2));
     btn(h, 'enterBattlegroundContainer')?.click();
     expect(h.alert).toHaveBeenCalledWith('No hero has been selected yet!');
     expect(h.onMatch).not.toHaveBeenCalled();
     expect(h.navigate).not.toHaveBeenCalled();
   });
 
-  it('marks a not-ready mode aria-disabled and clears it once a hero is selected', () => {
-    const h = mount(save(1, 2));
+  it('marks a not-ready mode aria-disabled and clears it once a hero is selected', async () => {
+    const h = await mount(save(1, 2));
     expect(btn(h, 'enterBattlegroundContainer')?.getAttribute('aria-disabled')).toBe('true');
     row(h, 'h1').click();
     expect(btn(h, 'enterBattlegroundContainer')?.hasAttribute('aria-disabled')).toBe(false);
   });
 
-  it('a selected hero starts a battle: hands over the setup then navigates to loading', () => {
-    const h = mount(save(1, 2));
+  it('a selected hero starts a battle: hands over the setup then navigates to loading', async () => {
+    const h = await mount(save(1, 2));
     row(h, 'h1').click();
     btn(h, 'enterBattlegroundContainer')?.click();
     expect(h.alert).not.toHaveBeenCalled();
@@ -149,8 +150,8 @@ describe('garrison screen in the DOM', () => {
     expect(h.navigate).toHaveBeenCalledWith('loading');
   });
 
-  it('practice is allowed with a single hero in a later chapter, but battle needs three', () => {
-    const h = mount(save(3, 4));
+  it('practice is allowed with a single hero in a later chapter, but battle needs three', async () => {
+    const h = await mount(save(3, 4));
     row(h, 'h0').click();
     btn(h, 'enterBattlegroundContainer')?.click();
     expect(h.alert).toHaveBeenCalledWith(
@@ -160,8 +161,8 @@ describe('garrison screen in the DOM', () => {
     expect(h.onMatch.mock.calls[0]?.[0].mode).toBe('practice');
   });
 
-  it('later chapters keep battle order and a fourth pick evicts the third slot', () => {
-    const h = mount(save(3, 4));
+  it('later chapters keep battle order and a fourth pick evicts the third slot', async () => {
+    const h = await mount(save(3, 4));
     for (const id of ['h2', 'h0', 'h1']) row(h, id).click();
     expect(row(h, 'h2').textContent).toContain('Slot 1');
     expect(row(h, 'h1').textContent).toContain('Slot 3');
@@ -172,17 +173,17 @@ describe('garrison screen in the DOM', () => {
     expect(h.onMatch.mock.calls[0]?.[0].heroes.map((x) => x.id)).toEqual(['h2', 'h0', 'h3']);
   });
 
-  it('the portal button only exists from chapter 4', () => {
-    const h3 = mount(save(3, 3));
+  it('the portal button only exists from chapter 4', async () => {
+    const h3 = await mount(save(3, 3));
     expect(btn(h3, 'enterPortalContainer')).toBeNull();
     h3.screen.unmount();
     h3.host.remove();
-    const h4 = mount(save(4, 3));
+    const h4 = await mount(save(4, 3));
     expect(btn(h4, 'enterPortalContainer')).not.toBeNull();
   });
 
-  it('tester team mode allows a 1 to 3 hero team in chapter 1', () => {
-    const h = mount(save(1, 3), { testerTeam: () => true });
+  it('tester team mode allows a 1 to 3 hero team in chapter 1', async () => {
+    const h = await mount(save(1, 3), { testerTeam: () => true });
     expect(h.host.querySelectorAll('.teamSlot')).toHaveLength(3);
     row(h, 'h0').click();
     row(h, 'h1').click();
@@ -192,8 +193,8 @@ describe('garrison screen in the DOM', () => {
     expect(h.onMatch.mock.calls[0]?.[0].heroes).toHaveLength(2);
   });
 
-  it('unmount removes the page', () => {
-    const h = mount(save(1, 2));
+  it('unmount removes the page', async () => {
+    const h = await mount(save(1, 2));
     h.screen.unmount();
     expect(h.host.children).toHaveLength(0);
   });

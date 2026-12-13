@@ -1,8 +1,7 @@
 import { seedSfc32 } from '@core/menu-index';
 import type { SaveV2 } from '@core/menu-index';
 import { backLink, el, navigateHash } from '../dom';
-import { activeSaveStorage } from '../../game/platform/tester/session';
-import { loadSave } from './main-menu';
+import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { createPortalFx, type PortalFx } from './portal-fx';
 import type { ScreenFactory } from './screen';
 import {
@@ -17,7 +16,8 @@ import {
 import type { MatchMode, MatchSetup, Selection } from './garrison-model';
 
 export interface GarrisonDeps {
-  readonly load: () => SaveV2 | null;
+  /** Reads the real save (the IndexedDB store, not the local-storage mirror); null when absent or unreadable. */
+  readonly load: () => Promise<SaveV2 | null>;
   readonly navigate: (route: string) => void;
   readonly alert: (message: string) => void;
   /** Seed for the opponent draw; the platform supplies it (core never reads a clock). */
@@ -35,8 +35,13 @@ export function avatarCss(sprite: string): string {
 }
 
 function browserDeps(): GarrisonDeps {
+  const store = createSaveStore(() => Date.now());
   return {
-    load: () => loadSave(activeSaveStorage()),
+    load: () =>
+      store.load().then(
+        (r) => (r.ok ? r.value : null),
+        () => null,
+      ),
     navigate: navigateHash,
     alert: (m) => {
       window.alert(m);
@@ -156,11 +161,30 @@ export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
     return {
       mount(container) {
         const d = deps ?? browserDeps();
-        const save = d.load();
         const page = el('div', 'menuPage');
         node = page;
         container.append(page);
         page.append(el('h1', 'heading', 'Garrison'));
+        page.setAttribute('aria-busy', 'true');
+        const loading = el('div', undefined, 'Loading heroes...');
+        loading.setAttribute('role', 'status');
+        page.append(loading);
+        // Drop the result when the screen was unmounted while the save was loading.
+        void d.load().catch(() => null).then((save) => {
+          if (node !== page) return;
+          loading.remove();
+          page.setAttribute('aria-busy', 'false');
+          showSave(d, page, save);
+        });
+      },
+      unmount() {
+        for (const fx of fxs.splice(0)) fx.dispose();
+        node?.remove();
+        node = null;
+      },
+    };
+
+    function showSave(d: GarrisonDeps, page: HTMLElement, save: SaveV2 | null): void {
         const back = backLink();
         if (save === null || save.garrison.length === 0) {
           page.append(el('div', undefined, 'No heroes yet.'), back);
@@ -200,12 +224,6 @@ export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
           }
         };
         render();
-      },
-      unmount() {
-        for (const fx of fxs.splice(0)) fx.dispose();
-        node?.remove();
-        node = null;
-      },
-    };
+    }
   };
 }
