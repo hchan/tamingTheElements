@@ -1,6 +1,7 @@
 # wall-tuck-shots right gap red
 
 status: done
+added: 2026-12-12
 priority: high
 
 Red: full PC run of main 23b4d5455, wall-tuck-shots.spec.ts:9 right gap 52.3 (> 8).

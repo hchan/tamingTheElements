@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-29
 ---
 # pool-check: a merged audit subject marks the whole idea done
 

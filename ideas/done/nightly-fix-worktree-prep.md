@@ -3,6 +3,7 @@ status: done
 sim: no
 size: small
 blocked-by: none
+added: 2026-11-29
 ---
 # Nightly fix: a prep-only failure must not close the sha
 

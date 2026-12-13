@@ -1,6 +1,7 @@
 ---
 title: pool:check --claim returned launchable for slugs already done
 status: done
+added: 2026-11-30
 ---
 
 # pool:check --claim returned launchable for slugs already done

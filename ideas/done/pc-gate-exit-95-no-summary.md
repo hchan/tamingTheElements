@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-30
 ---
 # pc:gate exit 95 "died before summary" is really the PC load guard giving up
 

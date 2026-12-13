@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-10
 ---
 # Curomo Brine Leech 2v2 64-seed on/off measurement
 

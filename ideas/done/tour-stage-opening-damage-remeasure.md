@@ -2,6 +2,7 @@
 status: done
 merge: 4365c9d71
 size: S
+added: 2026-11-28
 ---
 # Re-measure Tour stage 1 opening damage
 

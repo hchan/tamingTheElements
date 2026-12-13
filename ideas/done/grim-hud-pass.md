@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-12
 ---
 # Grim pass on the HUD (health bars, action bar, banners, pads)
 

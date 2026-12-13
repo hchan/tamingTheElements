@@ -1,6 +1,7 @@
 ---
 status: done
 size: S
+added: 2026-11-29
 ---
 # picker-bar spec still expects the More below tab above the bar
 

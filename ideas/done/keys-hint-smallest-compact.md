@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-02
 ---
 # Versus keys hint: compact at Smallest
 

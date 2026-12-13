@@ -2,6 +2,7 @@
 status: done
 sim: no
 size: S
+added: 2026-12-02
 ---
 # storenotice-bottom-pin-shot
 

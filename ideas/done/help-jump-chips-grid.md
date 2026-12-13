@@ -1,6 +1,7 @@
 ---
 status: done
 size: S
+added: 2026-11-29
 ---
 # Help Jump-to chips as an even grid
 

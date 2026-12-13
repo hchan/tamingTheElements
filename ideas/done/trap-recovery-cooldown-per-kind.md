@@ -1,6 +1,7 @@
 # Trap recovery cooldown per dark kind
 
 status: done
+added: 2026-12-10
 priority: low
 
 `trapCooldownTicks` / `inTrapRecovery` (src/core/sim/systems/arcade/stun.ts) now look up each dark trap kind's own cooldown by owner hero

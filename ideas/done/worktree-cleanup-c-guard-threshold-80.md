@@ -2,6 +2,7 @@
 status: done
 priority: HIGH
 size: S
+added: 2026-11-29
 ---
 # worktree-cleanup-c-guard-threshold-80
 

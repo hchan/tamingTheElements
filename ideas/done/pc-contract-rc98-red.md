@@ -2,6 +2,7 @@
 status: done
 sim: no
 size: S
+added: 2026-12-01
 ---
 # pc-contract test red: fake job ends rc 98
 

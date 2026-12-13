@@ -2,6 +2,7 @@
 status: done
 priority: high
 size: S
+added: 2026-11-29
 ---
 # e2e stages that die before Playwright reports, and nightly-status wiring
 

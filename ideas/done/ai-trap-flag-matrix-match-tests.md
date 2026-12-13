@@ -1,6 +1,7 @@
 # AI trap flag matrix over stepped matches (slime, leech, flutter, tusks, devil)
 
 status: done
+added: 2026-12-10
 priority: medium
 
 New file `src/core/agents/scripted-ai/arcade-trap-flag-matrix-match.test.ts` (test only, no shared file touched). For each of the five

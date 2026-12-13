@@ -2,6 +2,7 @@
 status: done
 sim: no
 size: S
+added: 2026-12-02
 ---
 # World Tour intro line is ellipsis-clipped with no title
 

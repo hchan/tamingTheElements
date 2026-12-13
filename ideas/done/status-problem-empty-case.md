@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-02
 ---
 # Restore the statusProblem empty-object case
 

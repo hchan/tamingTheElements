@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-29
 ---
 # pool:check --next prints the blocker kind
 

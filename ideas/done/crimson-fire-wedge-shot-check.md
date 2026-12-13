@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-29
 ---
 # Crimson Fire wedge: real-game shot check
 

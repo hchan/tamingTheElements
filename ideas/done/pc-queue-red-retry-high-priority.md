@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-30
 ---
 # PC queue: a retry of a red runs first
 

@@ -1,6 +1,7 @@
 ---
 priority: low
 status: done
+added: 2026-12-08
 ---
 # sfx-mute-key-single-source
 

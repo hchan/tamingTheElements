@@ -2,6 +2,7 @@
 status: done
 sim: no
 size: S
+added: 2026-12-08
 ---
 
 # Delete the dead second name validator in net/ws/display-name.ts

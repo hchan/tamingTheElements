@@ -2,6 +2,7 @@
 status: done
 sim: no
 size: S
+added: 2026-12-08
 ---
 
 # Unexport file-local constants in a11y and app modules

@@ -2,6 +2,7 @@
 status: done
 priority: high
 size: S
+added: 2026-11-29
 ---
 # pc:gate status labels each red list with its sha
 

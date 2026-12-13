@@ -1,6 +1,7 @@
 ---
 priority: medium
 status: done
+added: 2026-12-08
 ---
 # repo-tests-red-after-hint-merge
 

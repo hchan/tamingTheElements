@@ -2,6 +2,7 @@
 status: done
 priority: HIGH
 size: M
+added: 2026-11-29
 ---
 # worktree-cleanup-d-merge-queue-removes-worktree
 

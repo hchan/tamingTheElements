@@ -1,6 +1,7 @@
 ---
 status: done
 sim: no (rig/bake, atlas manifest) | size: large | blocked-by: none (Phase 1 shipped)
+added: 2026-11-15
 ---
 # Baked backward-walk rows (Phase 2 of backward-walk-animation)
 

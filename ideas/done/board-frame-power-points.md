@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-10
 ---
 
 # Board frame passes power points to the controller

@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-08
 ---
 # Share the stage element list in src/game
 

@@ -3,6 +3,7 @@ status: done
 sim: no
 size: small
 blocked-by: none
+added: 2026-11-29
 ---
 # Nightly fix 07:54Z: "could not prepare the fix worktree" with no reason
 

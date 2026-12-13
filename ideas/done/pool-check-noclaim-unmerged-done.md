@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-02
 ---
 # pool:check without --claim misses work done on an unmerged branch
 

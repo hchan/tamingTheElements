@@ -2,6 +2,7 @@
 status: done
 priority: high
 size: S
+added: 2026-11-29
 ---
 # Re-run help-controls, arcade-rounds, procedural-fx-shots on the PC (verify-fix loop)
 
