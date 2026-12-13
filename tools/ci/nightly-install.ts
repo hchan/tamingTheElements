@@ -132,6 +132,11 @@ export function templateFor(job: Job, t: { nightly: string; metrics: string; pcG
 
 export const CHECK_RED_EXIT = 3;
 
+/** Replaces the `<string>` after `<key>PATH</key>` with a fixed token, so a differing shell PATH is not "stale". */
+export function normalisePlistPath(plist: string): string {
+  return plist.replace(/(<key>PATH<\/key>\s*<string>)[^<]*(<\/string>)/g, '$1PATH$2');
+}
+
 /**
  * Read-only: one `RED nightly-install: <label> not loaded|stale` line per defined job that is not loaded, or whose installed plist
  * (`installed(label)`, undefined when absent) differs from `expected(label)`. Exit 3 if any RED, else 0. Never loads or unloads.
@@ -145,7 +150,7 @@ export function checkLoaded(
   const loaded = parseLaunchctlList(list());
   let red = 0;
   for (const l of labels) {
-    const state = !loaded.has(l) ? 'not loaded' : plist && plist.installed(l) !== plist.expected(l) ? 'stale' : '';
+    const state = !loaded.has(l) ? 'not loaded' : plist && normalisePlistPath(plist.installed(l) ?? '\0') !== normalisePlistPath(plist.expected(l)) ? 'stale' : '';
     if (!state) continue;
     red++;
     out(`RED nightly-install: ${l} ${state}\n`);

@@ -34,6 +34,20 @@ describe('nightly:install --check', () => {
   });
 });
 
+describe('nightly:install --check PATH normalisation', () => {
+  const mk = (path: string, label = 'dev.tte.x', hour = '2'): string =>
+    `<dict>\n<key>Label</key>\n<string>${label}</string>\n<key>StartCalendarInterval</key>\n<dict><key>Hour</key><integer>${hour}</integer></dict>\n<key>EnvironmentVariables</key>\n<dict>\n    <key>PATH</key>\n    <string>${path}</string>\n    <key>HOME</key>\n    <string>/h</string>\n</dict>\n</dict>`;
+  const run = (installed: string, expected: string): number =>
+    checkLoaded(['dev.tte.x'], () => listOf(['dev.tte.x']), () => undefined, { installed: () => installed, expected: () => expected });
+  it('does not flag plists that differ only in the PATH value', () => {
+    expect(run(mk('/a:/b'), mk('/c:/d:/e'))).toBe(0);
+  });
+  it('still flags a differing Label or schedule', () => {
+    expect(run(mk('/a'), mk('/a', 'dev.tte.y'))).toBe(3);
+    expect(run(mk('/a'), mk('/b', 'dev.tte.x', '3'))).toBe(3);
+  });
+});
+
 describe('detect-tick launchd job', () => {
   it('is a planned default job and renders through tte-run.sh with the detect-tick beat label', () => {
     expect(labels).toContain('dev.tte.detect-tick');
