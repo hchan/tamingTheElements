@@ -171,6 +171,12 @@ describe('selectSpecs on the real rules', () => {
     expect(s.specs).toEqual(expect.arrayContaining(['tour.spec.ts', 'tour-fight-match.spec.ts', 'tour-win.spec.ts']));
     expect(s.noE2e).toBe(false);
   });
+  it('the hotkey remap file list (7fcd01811) selects the a11y-features and help-controls specs', () => {
+    const files = ['src/game/input/key-map.ts', 'src/game/platform/input/bindings.ts', 'src/ui/screens/help-guide.ts', 'src/game/input/keyboard-agent.test.ts', 'src/ui/screens/help-controls.test.ts'];
+    expect(real(files).specs).toEqual(expect.arrayContaining(['a11y-features.spec.ts', 'help-controls.spec.ts']));
+    expect(real(['src/game/input/key-map.ts']).specs).toEqual(expect.arrayContaining(['a11y-features.spec.ts', 'help-controls.spec.ts']));
+    expect(real(['src/game/platform/input/bindings.ts']).specs).toEqual(expect.arrayContaining(['a11y-features.spec.ts', 'help-controls.spec.ts']));
+  });
   it('a docs-only change selects nothing', () => {
     expect(real(['docs/TESTING.md', 'ideas/brainstorm/x.md', '.claude/agents/a.md']).noE2e).toBe(true);
   });
