@@ -50,21 +50,34 @@ export function createSfx(deps: SfxDeps): Sfx {
   let loading = false;
   let disposed = false;
   const detach = (): void => { for (const g of GESTURES) deps.target?.removeEventListener(g, unlock, { capture: true }); };
+  const attach = (): void => { if (!disposed) for (const g of GESTURES) deps.target?.addEventListener(g, unlock, { capture: true }); };
+  let ctx: Ctx | undefined;
+  /** Asks the one context to run. `gesture` listeners are detached while it is pending and re-armed if the resume is refused. */
+  const resume = (gesture: boolean): void => {
+    if (!ctx) return;
+    if (gesture) detach();
+    const refused = (): void => { if (gesture) attach(); };
+    try {
+      void Promise.resolve(ctx.resume?.()).catch(refused);
+    } catch { refused(); /* a throwing resume must not stop the synth load */ }
+  };
   function unlock(): void {
-    if (loading || disposed) return;
-    let ctx: Ctx | undefined;
-    try { ctx = deps.makeContext(); } catch { return; /* a refused AudioContext must not escape the gesture listener */ }
+    if (disposed) return;
+    if (loading) { resume(true); return; }
+    try { ctx ??= deps.makeContext(); } catch { return; /* a refused AudioContext must not escape the gesture listener */ }
     if (!ctx) return;
     loading = true;
-    detach();
-    try { void Promise.resolve(ctx.resume?.()).catch(() => undefined); } catch { /* a throwing resume must not stop the synth load */ }
-    deps.loadSynth().then((m) => { if (!disposed) synth = m.createSynth(ctx); }).catch(() => undefined);
-    deps.loadSamples?.(ctx).then((s) => { if (!disposed) sampler = s; }).catch(() => undefined);
+    const c = ctx;
+    resume(true);
+    deps.loadSynth().then((m) => { if (!disposed) synth = m.createSynth(c); }).catch(() => undefined);
+    deps.loadSamples?.(c).then((s) => { if (!disposed) sampler = s; }).catch(() => undefined);
   }
-  for (const g of GESTURES) deps.target?.addEventListener(g, unlock, { capture: true });
+  attach();
   return {
     get ready() { return synth !== undefined; },
     play(kind, element) {
+      // Safari can suspend or interrupt the context after unlock (tab switch); nothing else would resume it.
+      if (ctx && (ctx as { state?: string }).state !== 'running') resume(false);
       if (!synth && !sampler) return;
       let muted = false;
       try { muted = deps.storage?.getItem(SFX_MUTE_KEY) === '1'; } catch { /* treat as unmuted */ }

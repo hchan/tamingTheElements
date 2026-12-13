@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { settle } from './audio-testkit';
 import { SFX_MUTE_KEY, createSfx, type SfxDeps } from './sfx';
 
@@ -84,5 +84,33 @@ describe('sfx gesture unlock failure paths', () => {
     await settle();
     t.sfx.play('click', 'fire');
     expect(t.plays).toEqual([]);
+  });
+
+  it('keeps the gesture listeners after a refused resume and retries on the next gesture with one context', async () => {
+    const ctx = { state: 'suspended', resume: vi.fn() } as unknown as { state: string; resume: ReturnType<typeof vi.fn> };
+    ctx.resume.mockRejectedValueOnce(new Error('no activation')).mockImplementation(() => { ctx.state = 'running'; });
+    const makeContext = vi.fn(() => ctx as unknown as Ctx);
+    const t = setup({ makeContext });
+    t.listeners.get('pointerdown')?.();
+    await settle();
+    expect(t.listeners.has('pointerdown')).toBe(true);
+    t.listeners.get('pointerdown')?.();
+    await settle();
+    expect(ctx.resume).toHaveBeenCalledTimes(2);
+    expect(makeContext).toHaveBeenCalledTimes(1);
+    expect(t.listeners.has('pointerdown')).toBe(false);
+  });
+
+  it('resumes a context that was suspended after a successful unlock when a cue is played', async () => {
+    const ctx = { state: 'running', resume: vi.fn(() => Promise.resolve()) };
+    const t = setup({ makeContext: () => ctx as unknown as Ctx });
+    t.listeners.get('pointerdown')?.();
+    await settle();
+    expect(ctx.resume).toHaveBeenCalledTimes(1);
+    ctx.state = 'suspended';
+    t.sfx.play('click', 'water');
+    await settle();
+    expect(ctx.resume).toHaveBeenCalledTimes(2);
+    expect(t.plays).toHaveLength(1);
   });
 });
