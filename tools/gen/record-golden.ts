@@ -145,8 +145,8 @@ function isEnoent(e: unknown): boolean {
  * All-or-nothing write of the whole set. Every golden is first staged as `<path>.new` (itself written atomically), each original is
  * copied to `<path>.bak`, then each staged file is renamed over its target: one atomic replace, so a target path never goes missing.
  * On any failure the backups are renamed back in reverse order and every `.new`, `.new.tmp` and `.bak` file is removed (also on success).
- * If a rollback rename itself fails, the original failure is rethrown, the remaining `.bak` files are left for a manual restore and
- * the set can be mixed.
+ * Each target is restored on its own; if a rollback rename fails, the other targets are still restored, an error line lists each
+ * failed `<path>.bak` to restore by hand (the set may be mixed), only those `.bak` files are kept and the original failure is rethrown.
  */
 function commitAll(outs: readonly GoldenOutput[], fs: GoldenFs = nodeFs): void {
   const paths = outs.map((o) => fileURLToPath(o.url));
@@ -168,16 +168,27 @@ function commitAll(outs: readonly GoldenOutput[], fs: GoldenFs = nodeFs): void {
       swapped.add(p);
     }
   } catch (e) {
-    try {
-      // Reverse order; a swapped target with no backup was newly created, so removing it restores the original state.
-      for (const p of [...paths].reverse()) {
-        if (!swapped.has(p)) continue;
+    // Reverse order; a swapped target with no backup was newly created, so removing it restores the original state.
+    // Each target has its own try so one failed restore does not strand the rest.
+    const failed: string[] = [];
+    for (const p of [...paths].reverse()) {
+      if (!swapped.has(p)) continue;
+      try {
         if (backed.has(p)) fs.renameSync(`${p}.bak`, p);
         else fs.rmSync(p, { force: true });
+      } catch {
+        failed.push(`${p}.bak`);
       }
-      cleanup();
+    }
+    if (failed.length > 0) {
+      console.error(`golden set may be mixed: rollback failed, restore by hand from: ${failed.join(', ')}`);
+    }
+    try {
+      for (const p of paths) {
+        for (const x of [`${p}.new`, `${p}.new.tmp`, `${p}.bak`]) if (!failed.includes(x)) fs.rmSync(x, { force: true });
+      }
     } catch {
-      // rollback failed: keep the .bak files and report the original failure
+      // cleanup is best effort
     }
     throw e;
   }

@@ -117,6 +117,38 @@ describe('golden:record argv and atomic writes', () => {
     expect(readdirSync(dir).sort()).toEqual(['a.json', 'b.json']);
   });
 
+  it('a failing rollback rename keeps going: other targets restored, the failed .bak kept and named, original error rethrown', () => {
+    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'golden-'));
+    const [a, b, c] = ['a.json', 'b.json', 'c.json'].map((n) => join(dir, n)) as [string, string, string];
+    for (const [p, v] of [[a, 'old-a'], [b, 'old-b'], [c, 'old-c']] as const) writeFileSync(p, v);
+    const fs: GoldenFs = {
+      ...nodeFs,
+      renameSync: (from, to) => {
+        if (String(from) === `${c}.new`) throw new Error('swap failed');
+        if (String(from) === `${b}.bak`) throw new Error('rollback failed');
+        nodeFs.renameSync(from, to);
+      },
+    };
+    const build = () => [
+      { url: pathToFileURL(a), text: 'new-a', ticks: 1 },
+      { url: pathToFileURL(b), text: 'new-b', ticks: 1 },
+      { url: pathToFileURL(c), text: 'new-c', ticks: 1 },
+    ];
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(() => main([], { build, fs })).toThrow('swap failed');
+      const lines = err.mock.calls.map((x) => String(x[0]));
+      expect(lines.some((l) => l.includes(`${b}.bak`) && !l.includes(`${a}.bak`))).toBe(true);
+    } finally {
+      err.mockRestore();
+    }
+    expect(readFileSync(a, 'utf8')).toBe('old-a');
+    expect(readFileSync(c, 'utf8')).toBe('old-c');
+    expect(readFileSync(b, 'utf8')).toBe('new-b');
+    expect(readFileSync(`${b}.bak`, 'utf8')).toBe('old-b');
+    expect(readdirSync(dir).sort()).toEqual(['a.json', 'b.json', 'b.json.bak', 'c.json']);
+  });
+
   it('balance.ts and record-golden.ts write only through writeAtomic', () => {
     for (const f of ['tools/sim/balance.ts', 'tools/gen/record-golden.ts']) {
       const src = readFileSync(f, 'utf8');
