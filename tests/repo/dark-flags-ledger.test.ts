@@ -74,7 +74,9 @@ describe('dark flags ledger', () => {
 
   it('every relative link in the doc resolves', () => {
     const bad: string[] = [];
-    for (const m of doc.matchAll(/\]\((\.\.?\/[^)#]+)(?:#[^)]*)?\)/g)) {
+    const links = [...doc.matchAll(/\]\((\.\.?\/[^)#]+)(?:#[^)]*)?\)/g)];
+    expect(links.length, 'no relative links matched, the check would pass vacuously').toBeGreaterThan(0);
+    for (const m of links) {
       if (!existsSync(join(dirname(DOC), (m[1] ?? '')))) bad.push((m[1] ?? ''));
     }
     expect(bad).toEqual([]);
