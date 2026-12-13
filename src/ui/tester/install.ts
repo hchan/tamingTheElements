@@ -2,7 +2,7 @@ import type { TesterAwareStore, TesterSession } from '../../game/platform/tester
 import { mountTesterBadge } from './badge';
 import { mountBenchPanel } from './bench-panel';
 import { advanceKonami, KONAMI } from './code';
-import { openTesterPanel } from './panel';
+import { closeTesterPanel, openTesterPanel } from './panel';
 
 interface TesterUiDeps {
   readonly session: TesterSession;
@@ -62,6 +62,7 @@ export function installTesterUi(deps: TesterUiDeps): () => void {
   };
   window.addEventListener('keydown', onKey);
   return () => {
+    closeTesterPanel();
     window.removeEventListener('keydown', onKey);
     offBadge();
     offBench();
