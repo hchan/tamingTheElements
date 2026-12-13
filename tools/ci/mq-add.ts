@@ -13,9 +13,9 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mqDir } from './mq-dir';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { ideasCheck } from './mq-ideas-check-pure';
-import { EXIT_STALE_FORK, MAX_FORK_BEHIND, forkBehind } from './merge-queue-pure';
+import { EXIT_STALE_FORK, MAX_FORK_BEHIND, forkBehind, isFrozen } from './merge-queue-pure';
 import { EXIT_FORK_TOO_FAR, forkPrecheck } from './mq-add-fork-pure';
 import { MQ_ADD_DUPLICATE, MQ_ADD_HEAD_NOT_MAIN, MQ_ADD_IDENTICAL, MQ_ADD_LINT, MQ_ADD_NOTE_ONLY, MQ_ADD_NO_COMMITS, MQ_ADD_SCRATCH, MQ_ADD_SLUG_MISMATCH, MQ_ADD_USAGE } from './mq-rc';
 import { deriveWpId } from './mq-wp-id-pure';
@@ -111,6 +111,10 @@ export interface MqDeps {
   /** Persists the status text for a branch (file under MQ_STATUS_DIR); undefined skips. */
   writeStatus?: (branch: string, text: string) => void;
   log: (line: string) => void;
+  /** Stderr warning line; undefined falls back to `log`. */
+  warn?: (line: string) => void;
+  /** True while the PC gate freeze is on (isFrozen of the git common dir); undefined skips the warning. */
+  frozen?: () => boolean;
   /** Queues the branch for the serial runner and blocks until its result; undefined on timeout (--wait only). */
   enqueueAndWait?: (branch: string, subject: string, timeoutMs: number, fix?: boolean) => { rc: number; line: string } | undefined;
 }
@@ -179,6 +183,9 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
       d.log(`refused ${a.branch}: eslint failed (rc ${String(lrc)}) on changed files`);
       return EXIT_LINT;
     }
+  }
+  if (!a.passthrough.includes('--fix') && d.frozen?.()) {
+    (d.warn ?? d.log)(`warning: PC gate freeze is on; the runner refuses non-\`--fix\` rows under a freeze. Re-run with \`--fix\` if ${a.branch} is a red fix.`);
   }
   d.log(`queued ${a.branch}`);
   const stat = d.stat?.(a.branch);
@@ -267,6 +274,8 @@ const real: MqDeps = {
   zeroAheadFacts: (b) => gitZeroAheadFacts(b),
   writeStatus: (b, text) => { writeStatusFile(b, text); },
   log: (l) => { console.log(l); },
+  warn: (l) => { console.error(l); },
+  frozen: () => isFrozen(resolve(spawnSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).stdout.trim())),
   enqueueAndWait: (branch, subject, timeoutMs, fix) => {
     const dir = mqDir();
     const queue = join(dir, 'mq.queue');
