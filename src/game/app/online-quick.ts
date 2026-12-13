@@ -269,6 +269,7 @@ class QuickScreen implements Screen, QuickHost {
   private readonly cancel = (): void => {
     if (this.state === 'queued') this.client?.leaveQueue();
     this.gen++;
+    this.dropMatch(); // A deferred Play again keeps the hidden arena (dropPending); Cancel must destroy it.
     this.closeClient();
     this.set('idle', IDLE_TEXT);
     this.startLive();
