@@ -18,8 +18,14 @@ const { canAct, isStunned } = await import(R + 'src/core/sim/systems/arcade/stun
 const { cooldownIdx, countIdx } = await import(R + 'src/core/sim/state.ts');
 const { now } = await import(R + 'src/core/sim/clock.ts');
 const { ELEMENTS } = await import(R + 'src/core/data/elements.ts');
+const { CHARACTERS } = await import(R + 'src/core/data/characters.ts');
+const { parseIntArg } = await import(R + 'tools/sim/cli-int.mts');
+const usage = 'usage: tsx tools/sim/team-weakness/trace.mts A B seeds [level=3]';
 const [A, B, seedsS, lvl] = process.argv.slice(2) as [string, string, string, string | undefined];
-const seeds = Number(seedsS), level = Number(lvl ?? 3);
+const die = (msg: string): never => { console.error(`${msg}\n${usage}`); process.exit(2); };
+if (!A || !B || seedsS === undefined) die('missing argument');
+for (const c of [A, B]) if (!CHARACTERS.some((d: { id: string }) => d.id === c)) die(`unknown character: ${c}`);
+const seeds = parseIntArg(seedsS, 'seeds', { min: 1, fail: die }), level = parseIntArg(lvl, 'level', { min: 1, max: 5, fallback: 3, fail: die });
 const side = () => ({ fired: {} as Record<string, number>, clashWin: 0, clashLose: 0, clashBoth: 0, hits: {} as Record<string, number>, dmg: 0, dist: 0, dy: 0, nShot: 0, hitDist: 0, nHit: 0, guarded: 0, fightTicks: 0, ready: 0, readyAligned: 0, cantAct: 0, stunned: 0, capped: 0 });
 const S = { a: side(), b: side() };
 const inc = (o: Record<string, number>, k: string, v = 1) => { o[k] = (o[k] ?? 0) + v; };
