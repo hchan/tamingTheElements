@@ -9,7 +9,7 @@ import { readMainCss } from './css-source';
 // in a class string would silently show nothing hidden, so the scan below requires every spelling to be exactly `srOnly`.
 const files = execFileSync('git', ['ls-files', 'src/ui', 'src/game'], {
   cwd: root,
-  encoding: 'utf8',
+  encoding: 'utf8', timeout: 30_000,
 })
   .split('\n')
   .filter((f) => f.endsWith('.ts') && !/\.test\.ts$/.test(f));

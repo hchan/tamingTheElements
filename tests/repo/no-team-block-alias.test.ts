@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 // TEAM_STRIDE / TeamField offsets). Both are Int32Array, so the compiler cannot tell them apart. This guard fails when
 // a `.team[...]` index expression looks like a per-team block offset. Use `.teams[...]` for those.
 import { repoRoot as root } from './helpers/repo-root';
-const files = execFileSync('git', ['ls-files', 'src', 'tests'], { cwd: root, encoding: 'utf8' })
+const files = execFileSync('git', ['ls-files', 'src', 'tests'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
   .split('\n')
   .filter((f) => f.endsWith('.ts') && !f.endsWith('no-team-block-alias.test.ts'));
 

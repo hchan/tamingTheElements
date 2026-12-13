@@ -32,7 +32,7 @@ function lineCount(file: string): number {
 
 const files = execFileSync('git', ['ls-files', 'src/ui', 'src/game'], {
   cwd: root,
-  encoding: 'utf8',
+  encoding: 'utf8', timeout: 30_000,
 })
   .split('\n')
   .filter((f) => f.endsWith('.ts') && !/\.(test|spec)\.ts$/.test(f) && !f.endsWith('.d.ts'));

@@ -28,7 +28,7 @@ export function collectKeys(src: string): Array<{ name: string; value: string }>
 }
 
 function sourceFiles(): string[] {
-  return execFileSync('git', ['ls-files', 'src'], { encoding: 'utf8' })
+  return execFileSync('git', ['ls-files', 'src'], { encoding: 'utf8', timeout: 30_000 })
     .split('\n')
     .filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f) && !f.startsWith('src/core/'));
 }

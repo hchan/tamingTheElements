@@ -22,7 +22,7 @@ describe('beats folder isolation', () => {
 
   it('every test file that uses beatsDir, readBeat or tte-run.sh sets TTE_BEATS_DIR', () => {
     const files = execFileSync('git', ['grep', '-lE', 'beatsDir|readBeat|spawnSync.*tte-run', '--', 'tests'], {
-      encoding: 'utf8',
+      encoding: 'utf8', timeout: 30_000,
     })
       .split('\n')
       .filter((f) => f && !f.endsWith('beats-dir-guard.test.ts'));

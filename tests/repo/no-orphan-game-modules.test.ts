@@ -6,7 +6,7 @@ import { repoRoot as root } from './helpers/repo-root';
 
 // A module under src/game or src/ui that only tests import is dead code that still looks live. This guard fails
 // when such a module appears, and when an allowlisted one gains a production importer (stale entry).
-const all = execFileSync('git', ['ls-files', 'src', 'tests'], { cwd: root, encoding: 'utf8' })
+const all = execFileSync('git', ['ls-files', 'src', 'tests'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
   .split('\n')
   .filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.d.ts'));
 const isTest = (f: string): boolean =>
