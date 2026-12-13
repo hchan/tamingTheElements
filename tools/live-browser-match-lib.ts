@@ -5,13 +5,13 @@ import type { RateSummary } from './live-rate';
 
 export interface BrowserArgs { readonly runs: number }
 
-/** `--runs N` (or `--runs=N`), a whole number in 1..LIVE_BROWSER_MAX_RUNS; anything else is a bad-config error string. Other flags are ignored. */
+/** `--runs N` (or `--runs=N`), a whole number in 1..LIVE_BROWSER_MAX_RUNS; anything else is a bad-config error string. `--help` is accepted; any other argument is an `unknown option` error. */
 export function parseArgs(argv: readonly string[]): BrowserArgs | string {
   let runs = LIVE_BROWSER_DEFAULT_RUNS;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
     let v: string | undefined;
-    if (a === '--runs') { v = argv[++i]; } else if (a.startsWith('--runs=')) { v = a.slice(7); } else { continue; }
+    if (a === '--runs') { v = argv[++i]; } else if (a.startsWith('--runs=')) { v = a.slice(7); } else if (a === '--help') { continue; } else { return `unknown option ${a}`; }
     if (v === undefined || !/^\d+$/.test(v)) return '--runs needs a whole number';
     runs = Number(v);
     if (runs < 1 || runs > LIVE_BROWSER_MAX_RUNS) return `--runs must be 1..${String(LIVE_BROWSER_MAX_RUNS)}`;

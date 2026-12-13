@@ -28,9 +28,15 @@ describe('live browser match helpers', () => {
 
   it('parses --runs, defaulting to 1 and ignoring other flags', () => {
     expect(parseArgs([])).toEqual({ runs: 1 });
-    expect(parseArgs(['--mode', 'test'])).toEqual({ runs: 1 });
+    expect(parseArgs(['--help'])).toEqual({ runs: 1 });
+    expect(parseArgs(['--runs', '3'])).toEqual({ runs: 3 });
     expect(parseArgs(['--runs', '12'])).toEqual({ runs: 12 });
     expect(parseArgs(['--runs=3'])).toEqual({ runs: 3 });
+  });
+  it('rejects an unknown option or stray positional', () => {
+    expect(parseArgs(['--bogus'])).toBe('unknown option --bogus');
+    expect(parseArgs(['foo'])).toBe('unknown option foo');
+    expect(typeof parseArgs(['--runs', '2', '--mode', 'test'])).toBe('string');
   });
   it('rejects a bad --runs', () => {
     for (const bad of [['--runs'], ['--runs', 'x'], ['--runs', '0'], ['--runs', '1.5'], ['--runs', String(LIVE_BROWSER_MAX_RUNS + 1)]]) expect(typeof parseArgs(bad)).toBe('string');
