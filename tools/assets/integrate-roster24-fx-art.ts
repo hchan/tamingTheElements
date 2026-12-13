@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { repoRoot as ROOT } from '../repo-root';
+import { exitUsage } from './bake-rig-args';
 
 export interface FxPin {
   /** File name in the provenance dir (and the name the approval must name). */
@@ -147,13 +148,28 @@ export function verify(hero: string, srcDir?: string): string[] {
   return names;
 }
 
+/** Parses argv (after node and the script): <hero> [srcDir] [--check], at most one --check and one positional srcDir; anything else is null. */
+export function parseIntegrateArgs(argv: readonly string[]): { hero: string; srcDir: string | undefined; check: boolean } | null {
+  const pos: string[] = [];
+  let check = false;
+  for (const a of argv) {
+    if (a === '--check') {
+      if (check) return null;
+      check = true;
+    } else if (a.startsWith('-')) return null;
+    else pos.push(a);
+  }
+  const [hero, srcDir] = pos;
+  if (hero === undefined || pos.length > 2) return null;
+  return { hero, srcDir, check };
+}
+
 if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
-  const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-  const check = process.argv.includes('--check');
-  const hero = args[0] ?? '';
-  const h = HEROES[hero];
-  if (!h) throw new Error(`usage: integrate-roster24-fx-art.ts <${Object.keys(HEROES).join('|')}> [srcDir] [--check]`);
-  const srcDir = resolve(ROOT, args[1] ?? h.provenance);
+  const parsed = parseIntegrateArgs(process.argv.slice(2));
+  const h = parsed ? HEROES[parsed.hero] : undefined;
+  if (!parsed || !h) exitUsage(`integrate-roster24-fx-art.ts <${Object.keys(HEROES).join('|')}> [srcDir] [--check]`);
+  const { hero, check } = parsed;
+  const srcDir = resolve(ROOT, parsed.srcDir ?? h.provenance);
   for (const name of verify(hero, srcDir)) {
     const pin = h.fx[name];
     if (!pin) continue;
