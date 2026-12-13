@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import { captureSummary, visualArgs } from '../../tools/visual/run-modes';
@@ -9,9 +11,20 @@ describe('visualArgs', () => {
   it('returns just the projects without extras', () => {
     expect(visualArgs(['pacing'])).toEqual({ args: ['--project=pacing'] });
   });
-  it('errors on an unknown or missing mode', () => {
+  it('errors on an unknown mode', () => {
     expect(visualArgs(['nope', '--x'])).toHaveProperty('error');
-    expect(visualArgs([])).toHaveProperty('error');
+  });
+  it('returns help for --help or -h in any position, or a missing mode', () => {
+    for (const argv of [['capture', '--help'], ['--help'], ['-h'], ['regress', '--grep', 'x', '-h'], ['nope', '--help'], []]) {
+      expect(visualArgs(argv)).toHaveProperty('help');
+      expect(visualArgs(argv)).not.toHaveProperty('args');
+    }
+  });
+  it('run.ts handles help before the clean step', () => {
+    const src = readFileSync('tools/visual/run.ts', 'utf8');
+    expect(src.indexOf("'help' in parsed")).toBeGreaterThan(-1);
+    expect(src.indexOf("'help' in parsed")).toBeLessThan(src.indexOf('rmSync('));
+    expect(src.indexOf("'help' in parsed")).toBeLessThan(src.indexOf('spawnSync('));
   });
 });
 

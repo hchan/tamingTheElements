@@ -8,6 +8,10 @@ import { captureSummary, cleansOutput, visualArgs } from './run-modes';
 
 const mode = process.argv[2] ?? '';
 const parsed = visualArgs(process.argv.slice(2));
+if ('help' in parsed) {
+  console.log(parsed.help);
+  process.exit(0);
+}
 if ('error' in parsed) {
   console.error(parsed.error);
   process.exit(2);
