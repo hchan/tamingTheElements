@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // QA r109 #7: a real clash burst (two opposing projectiles overlapping) must leave both hero silhouettes readable.
@@ -47,6 +47,15 @@ async function clashed(page: Page, ids: { me: number; foe: number }, cmds: [numb
   })()`);
 }
 
+test.describe('clash halo', () => {
+  let errors: string[] = [];
+  test.beforeEach(({ page }) => {
+    errors = collectErrors(page);
+  });
+  test.afterEach(() => {
+    expect(errors).toEqual([]);
+  });
+
 for (const p of PAIRS) {
   test(`clash between ${p.me} and ${p.foe} leaves both heroes readable`, async ({ page }, info) => {
     const ids = await open(page, p);
@@ -59,3 +68,4 @@ for (const p of PAIRS) {
     await page.screenshot({ path: info.outputPath(`clash-${p.me}-${p.foe}.png`) });
   });
 }
+});

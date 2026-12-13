@@ -1,7 +1,5 @@
 [
-  "a11y.spec.ts",
   "battle-failures.spec.ts",
-  "clash-halo-shot.spec.ts",
   "combo-super-cutin.spec.ts",
   "display-size.spec.ts",
   "garrison-hover-shot.spec.ts",
