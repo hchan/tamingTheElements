@@ -312,14 +312,14 @@ const TRAP_WALK_AT = 40;
 const TRAP_WALK = 90;
 
 /**
- * Traps (WP 39, 39e): one of each kind fires on a foe. p1 tags through Fiara, Curomo and Treenoc, plants each hero's trap
+ * Traps (WP 39, 39e): one of each kind fires on a foe. p1 tags through Fiara, Nykra (a water hero with the plain Puddle: Curomo's is the Brine Leech since SIM_VERSION 165) and Treenoc, plants each hero's trap
  * between the pair, and Cyclonius walks into it: a Fire Bomb hit, a Puddle slow (the Puddle stays and times out), a
  * Spike hit and stun. Cyclonius' Gust shoves Treenoc, who walks into it, and Fiara's Fireball douses the next one.
  */
 function trapsScript(): ArcadeScript {
   const setup: MatchSetup = {
     simVersion: SIM_VERSION, seed: 0x7a95, flags: ARCADE_FLAGS, chapter: 1, difficulty: 1,
-    p1: [{ character: characterId('fiara'), xp: 1 }, { character: characterId('curomo'), xp: 1 }, { character: characterId('treenoc'), xp: 1 }],
+    p1: [{ character: characterId('fiara'), xp: 1 }, { character: characterId('nykra'), xp: 1 }, { character: characterId('treenoc'), xp: 1 }],
     p2: [{ character: characterId('cyclonius'), xp: 1 }],
   };
   const p1 = new Track();
@@ -329,7 +329,7 @@ function trapsScript(): ArcadeScript {
   p1.until(h).tap('fire bomb', trap);
   walkIn(p2, h, left);
   h = home(p1, p2, Math.max(p1.tick, p2.tick) + 20, 100);
-  p1.until(h).tap('tag 1: curomo', swap1).wait(20).tap('puddle', trap);
+  p1.until(h).tap('tag 1: nykra', swap1).wait(20).tap('puddle', trap);
   walkIn(p2, h + 22, left);
   h = home(p1, p2, Math.max(p1.tick, p2.tick) + 20, 100);
   p1.until(h).tap('tag 2: treenoc', swap2).wait(20).tap('spike', trap);
