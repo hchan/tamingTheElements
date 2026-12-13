@@ -329,8 +329,18 @@ export function parseUsageArgs(values: { seed?: string; 'ai-level'?: string; rul
   return { seed: Number(seedRaw), aiLevel, ruleset, ...(levelB !== undefined ? { levelB } : {}), ...(track !== undefined ? { track } : {}) };
 }
 
+function parseCli() {
+  return parseArgs({ options: { ruleset: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, 'level-a': { type: 'string' }, 'level-b': { type: 'string' }, track: { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' }, compare: { type: 'string' } } }).values;
+}
+
 function main(): void {
-  const { values } = parseArgs({ options: { ruleset: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, 'level-a': { type: 'string' }, 'level-b': { type: 'string' }, track: { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' }, compare: { type: 'string' } } });
+  let values: ReturnType<typeof parseCli>;
+  try {
+    values = parseCli();
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(2);
+  }
   let seeds: number;
   let args: UsageArgs;
   try {
