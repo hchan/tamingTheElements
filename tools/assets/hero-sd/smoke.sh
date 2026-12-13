@@ -1,9 +1,16 @@
 #!/bin/sh
 # Smoke check for the numpy+Pillow hero-sd scripts on a tiny synthetic image. No torch, no models.
 # Usage: tools/assets/hero-sd/smoke.sh   (venv: ~/claudetmp/venvs/hero-sd, override with HERO_SD_VENV)
-set -u
+set -eu
+case "${1-}" in
+  "") ;;
+  -h|--help) echo "usage: tools/assets/hero-sd/smoke.sh   (no arguments; venv: HERO_SD_VENV)"; exit 0 ;;
+  *) echo "usage: tools/assets/hero-sd/smoke.sh   (no arguments)" >&2; exit 2 ;;
+esac
+[ "$#" -le 1 ] || { echo "usage: tools/assets/hero-sd/smoke.sh   (no arguments)" >&2; exit 2; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
+[ -n "$ROOT" ] && [ -d "$ROOT" ] || { echo "cannot resolve repo root" >&2; exit 2; }
 PY=${HERO_SD_VENV:-$HOME/claudetmp/venvs/hero-sd}/bin/python
 [ -x "$PY" ] || { echo "missing venv; see README (venv section)"; exit 2; }
 S="$ROOT/.scratch/hero-sd-smoke"
