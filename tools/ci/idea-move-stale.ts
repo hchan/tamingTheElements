@@ -69,14 +69,19 @@ export function isMainCheckout(root: string): boolean {
 }
 
 if (process.argv[1]?.endsWith('idea-move-stale.ts')) {
+  const USAGE = 'usage: corepack pnpm exec tsx tools/ci/idea-move-stale.ts [--dry-run | --commit | --help]';
+  const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) { console.log(USAGE); process.exit(0); }
+  const unknown = args.filter((a) => a !== '--commit' && a !== '--dry-run');
+  if (unknown.length) { console.error(`idea-move-stale: unknown argument(s): ${unknown.join(' ')}\n${USAGE}`); process.exit(2); }
   const root = git(process.cwd(), 'rev-parse', '--show-toplevel').trim();
-  const commit = process.argv.includes('--commit');
-  if (commit && process.argv.includes('--dry-run')) { console.error('idea-move-stale: --commit and --dry-run are mutually exclusive'); process.exit(2); }
+  const commit = args.includes('--commit');
+  if (commit && args.includes('--dry-run')) { console.error('idea-move-stale: --commit and --dry-run are mutually exclusive'); process.exit(2); }
   if (commit && isMainCheckout(root)) {
     console.error('idea-move-stale: --commit refused in the main checkout; run it in a linked worktree (git worktree add). Nothing changed.');
     process.exit(2);
   }
-  const r = moveMergedIdeas(root, { dryRun: process.argv.includes('--dry-run') });
+  const r = moveMergedIdeas(root, { dryRun: args.includes('--dry-run') });
   console.log(`idea-move-stale: moved ${r.moved.length}${r.moved.length ? ` (${r.moved.join(', ')})` : ''}; skipped dirty ${r.skippedDirty.length}; skipped claimed ${r.skippedClaimed.length}`);
   if (commit && r.moved.length) {
     git(root, 'add', '-A', ...['ideas', 'docs'].filter((d) => existsSync(join(root, d))));
