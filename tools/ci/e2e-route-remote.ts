@@ -340,7 +340,11 @@ async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawI
   const sleep = o.sleep ?? ((s: number) => sharedSleep(s * 1000));
   let waited = 0;
   for (;;) {
-    const n = await ahead(rawId).catch(() => 0);
+    // A failed depth query is unknown, not clear: report it and count one job ahead (fail-safe, the busy limit still applies).
+    const n = await ahead(rawId).catch((e: unknown) => {
+      d.err.write(`queue depth query failed (treated as busy): ${redact(e instanceof Error ? e.message : String(e))}\n`);
+      return 1;
+    });
     if (n <= 0 || signal?.aborted) return;
     if (waited >= (o.maxWaitSec ?? 0)) {
       await q.cancelRaw(rawId).catch((e: unknown) => d.err.write(`${redact((e as Error).message)}\ncancel failed: pnpm e2e:remote -- --pc-cancel ${rawId}\n`));

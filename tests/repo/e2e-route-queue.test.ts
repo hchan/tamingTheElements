@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runPc, runRouted, type Deps } from '../../tools/ci/e2e-route';
+import { runPc, runQueued, runRouted, type Deps } from '../../tools/ci/e2e-route';
 import type { Remote } from '../../tools/ci/pc-remote';
 import { CtlError, type QueueClient } from '../../tools/gpu-queue/client';
 import { FAKE, fakeIo, makeDeps, okBody, P, ranOn, sink, UP } from './e2e-route-testkit';
@@ -32,6 +32,7 @@ describe('runPc against the fake ssh', () => {
       interface FQ extends QueueClient {
         submits: string[];
         cancels: string[];
+        ahead?: (rawId: string) => Promise<number>;
       }
       const fakeQueue = (o: { caps?: boolean; rc?: number; waitThrows?: number; fetchFails?: boolean } = {}): FQ => {
         const q: FQ = {
@@ -201,6 +202,20 @@ describe('runPc against the fake ssh', () => {
         expect(await runPc(P('run', '--pc-cancel', 'raw-20261119-101010-full-abc123'), ENV, root, d)).toBe(0);
         expect(q.cancels).toEqual(['raw-20261119-101010-full-abc123']);
         expect(`${out.text()}${err.text()}`).not.toContain('tok-secret');
+      });
+
+      it('a failed queue-depth query is unknown, not clear: stderr is written and the job is cancelled as busy', async () => {
+        const q = fakeQueue();
+        q.ahead = () => Promise.reject(new Error('depth query broke'));
+        const err = sink();
+        const d = { ...deps(okBody, sink(), err), queue: q };
+        const slept: number[] = [];
+        await expect(
+          runQueued(P('run', 'a.spec.ts'), ENV, root, d, {}, undefined, { lane: 'short', maxWaitSec: 60, pollSec: 30, sleep: (s) => { slept.push(s); return Promise.resolve(); } }),
+        ).rejects.toThrow(/queue busy/);
+        expect(q.cancels).toHaveLength(1);
+        expect(slept).toEqual([30, 30]);
+        expect(err.text()).toContain('depth query broke');
       });
 
       it('--headed with the flag is a usage error before any queue call', async () => {
