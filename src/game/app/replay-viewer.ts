@@ -336,10 +336,15 @@ async function openReplay(ctx: ViewerCtx, candidate: ReplayFile): Promise<void> 
   session.game = createGame(mountPoint, { setup: setupFromHeader(replay.header), playback: playbackOptions(ctx, replay) });
 }
 
+/** Opens a replay without dropping a rejection: any failure lands on the status line. */
+function safeOpen(status: StatusLine, open: Open, replay: ReplayFile): void {
+  open(replay).catch((e: unknown) => { reportInvalid(status, e); });
+}
+
 function openInitial(ctx: ViewerCtx, open: Open): void {
   const first = ctx.deps.initial?.();
   if (first) {
-    void open(first);
+    safeOpen(ctx.status, open, first);
     return;
   }
   const linked = readShareLink(ctx.deps.hash?.() ?? location.hash);
@@ -377,7 +382,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
 
       void deps.replays?.list().then((entries) => {
         if (life.disposed || entries.length === 0) return;
-        bar.append(recentList(entries, (r) => { void open(r); }));
+        bar.append(recentList(entries, (r) => { safeOpen(status, open, r); }));
       }, () => undefined);
     },
     unmount: () => {
