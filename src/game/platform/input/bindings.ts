@@ -127,6 +127,9 @@ export function codeLabel(code: string): string {
   if (code === 'BracketLeft') return '[';
   if (code === 'BracketRight') return ']';
   if (code === 'Semicolon') return ';';
+  if (code === 'Comma') return ',';
+  if (code === 'Period') return '.';
+  if (code === 'Quote') return "'";
   if (code.startsWith('Numpad')) return `Num ${code.slice(6)}`;
   return code;
 }
