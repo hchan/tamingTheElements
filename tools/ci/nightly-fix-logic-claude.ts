@@ -175,6 +175,9 @@ export function preflightBlocker(r: { code: number; stdout: string; stderr: stri
   // The CLI reached the model and spent its turns: it is logged in (a login failure never gets that far).
   if (!r.timedOut && /Reached max turns/i.test(text) && !/not logged in|\/login/i.test(text)) return '';
   const flat = scrub(text.replace(/\s+/g, ' ').trim());
+  if (/managed settings/i.test(flat) && /forceLoginOrgUUID|apiKeyHelper|first-party login/i.test(flat)) {
+    return `claude blocked by managed settings (forceLoginOrgUUID needs a first-party login, the nightly env uses an apiKeyHelper): remove apiKeyHelper from the nightly claude settings (~/.config/tte/claude-env)${diagnosis ? diagnosisSuffix(diagnosis) : ''}`;
+  }
   const shown = /azureADTokenProvider/.test(flat) ? azureClause(flat) : flat.slice(0, 160);
   return `claude not authenticated in the nightly env (see ~/.config/tte/claude-env): ${shown}${diagnosis ? diagnosisSuffix(diagnosis) : ''}`;
 }
