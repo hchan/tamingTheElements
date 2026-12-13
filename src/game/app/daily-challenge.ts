@@ -1,4 +1,5 @@
 /** Daily challenge seed helper. Pure: integer math only, no Date, no Math.random. Not wired to any menu yet. */
+import { isDailyDate } from '../platform/daily-challenge-record';
 
 export interface DailyChallenge {
   readonly seed: number;
@@ -19,11 +20,8 @@ function fnv1a(text: string): number {
 
 /** Seed and label for a UTC date `YYYY-MM-DD`; identical on every machine. Throws on a malformed date. */
 export function dailyChallenge(dateUtc: string): DailyChallenge {
-  const m = DATE_RE.exec(dateUtc);
-  if (!m) throw new Error(`dailyChallenge: bad date "${dateUtc}", want YYYY-MM-DD`);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) {
+  if (!DATE_RE.test(dateUtc)) throw new Error(`dailyChallenge: bad date "${dateUtc}", want YYYY-MM-DD`);
+  if (!isDailyDate(dateUtc)) {
     throw new Error(`dailyChallenge: bad date "${dateUtc}", month or day out of range`);
   }
   return { seed: fnv1a(dateUtc), label: `Daily Challenge ${dateUtc}` };

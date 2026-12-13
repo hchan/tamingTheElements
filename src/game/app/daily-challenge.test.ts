@@ -25,3 +25,9 @@ describe('dailyChallenge', () => {
   });
 });
 const PINNED = 3256950789;
+
+describe('dailyChallenge calendar dates', () => {
+  it('throws on an impossible calendar date', () => {
+    expect(() => dailyChallenge('2026-02-30')).toThrow('month or day out of range');
+  });
+});
