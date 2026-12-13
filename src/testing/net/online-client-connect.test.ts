@@ -3,6 +3,7 @@ import { FakeRelay } from './fake-relay';
 import { onlineConfig, parseOnlineUrl } from '../../game/net/ws/config';
 import { friendlyMessage, OnlineClient, PROTOCOL_VERSION } from '../../game/net/ws/online-client';
 import { decodeFrame, encodeFrame } from '../../game/net/ws/wire';
+import type { OnlineEvent } from '../../game/net/ws/online-types';
 import { ascii, BASE, BATCH, ctor, errorFrame, Harness, matchStart, pkt, reply, SESSION_ID, TestWs } from './fake-online-service';
 
 describe('config', () => {
@@ -329,6 +330,45 @@ describe('OnlineClient', () => {
     expect((await r).ok).toBe(false);
     expect(h.svc.sockets.every((s) => s.readyState === 3)).toBe(true);
     expect(events.filter((e) => e.t === 'closed')).toEqual([{ t: 'closed', failure: undefined }]);
+  });
+
+  it('close() while the /ticket fetch is pending: no socket opens, no HELLO, one closed event', async () => {
+    const h = new Harness();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => { release = r; });
+    const base = h.svc.fetch;
+    const c = new OnlineClient(h.deps(true, { fetch: async (u, i) => { if (u.endsWith('/ticket')) await gate; return base(u, i); } }));
+    const events: OnlineEvent[] = [];
+    c.onEvent = (e) => { events.push(e); };
+    const r = c.connect();
+    await h.flush();
+    c.close();
+    release();
+    await h.flush();
+    expect((await r).ok).toBe(false);
+    expect(h.svc.sockets.length).toBe(0);
+    expect(h.svc.hellos).toEqual([]);
+    expect(events.filter((e) => e.t === 'closed').length).toBe(1);
+  });
+
+  it('close() while a reconnect ticket is pending: no HELLO with the old session id reaches the relay', async () => {
+    const h = new Harness();
+    let release: () => void = () => undefined;
+    let hold = false;
+    const gate = new Promise<void>((r) => { release = r; });
+    const base = h.svc.fetch;
+    const c = new OnlineClient(h.deps(true, { fetch: async (u, i) => { if (hold && u.endsWith('/ticket')) await gate; return base(u, i); } }));
+    await Promise.all([c.connect(), h.flush()]);
+    const hellos = h.svc.hellos.length;
+    hold = true;
+    (h.svc.sockets[0] as TestWs).drop(1006);
+    await h.step(0);
+    c.close();
+    release();
+    await h.flush();
+    await h.step(5000);
+    expect(h.svc.hellos.length).toBe(hellos);
+    expect(h.svc.hellos.some((x) => x.resume !== 0)).toBe(false);
   });
 
   it('close() after the socket opens but before WELCOME: connect fails, the socket is closed, one closed event', async () => {
