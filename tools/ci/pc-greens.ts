@@ -144,9 +144,18 @@ function git(cwd: string, args: string[]): string | null {
   try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; }
 }
 
+const USAGE = 'usage: pc-greens.ts [--n 24] [--json] [--all] [--greens-only]\n';
+
+/** True when every argument is a known flag, or the value token right after a bare --n. */
+function argsKnown(argv: readonly string[]): boolean {
+  return argv.every((a, i) => a === '--json' || a === '--all' || a === '--greens-only' || a === '--n' || a.startsWith('--n=') || (i > 0 && argv[i - 1] === '--n'));
+}
+
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
+  if (argv.includes('--help') || argv.includes('-h')) { process.stdout.write(USAGE); return 0; }
+  if (!argsKnown(argv)) { process.stderr.write(USAGE); return 2; }
   const n = argv.some((a) => a === '--n' || a.startsWith('--n=')) ? intFlagValue(argv, '--n') : DEFAULT_N; // a bare or non-digit --n is a usage error, not the default
-  if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: pc-greens.ts [--n 24] [--json] [--all] [--greens-only]\n'); return 2; }
+  if (!Number.isInteger(n) || n < 1) { process.stderr.write(USAGE); return 2; }
   const common = commonDir(cwd);
   const rows = readLedger(ledgerPath(common));
   const nightly = new Set<string>();
