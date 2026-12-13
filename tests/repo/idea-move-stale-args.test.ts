@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = join(__dirname, '..', '..');
 const TSX = join(ROOT, 'node_modules', '.bin', 'tsx');
-const run = (...args: string[]) => spawnSync(TSX, ['tools/ci/idea-move-stale.ts', ...args], { cwd: ROOT, encoding: 'utf8' });
-const ideasStatus = (): string => execFileSync('git', ['-C', ROOT, 'status', '--porcelain', '--', 'ideas', 'docs'], { encoding: 'utf8' });
+const run = (...args: string[]) => spawnSync(TSX, ['tools/ci/idea-move-stale.ts', ...args], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
+const ideasStatus = (): string => execFileSync('git', ['-C', ROOT, 'status', '--porcelain', '--', 'ideas', 'docs'], { encoding: 'utf8', timeout: 60_000 });
 
 describe('idea-move-stale argument parsing', () => {
   for (const bad of ['--dryrun', '--dry_run', '--comit', 'stray']) {

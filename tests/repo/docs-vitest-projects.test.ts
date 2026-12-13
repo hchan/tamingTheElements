@@ -13,7 +13,7 @@ export function projectWords(text: string): string[] {
 }
 
 function docFiles(): string[] {
-  const out = execFileSync('git', ['ls-files', 'docs', 'README.md', 'CONTRIBUTING.md', 'CLAUDE.md', '.claude/skills'], { encoding: 'utf8' });
+  const out = execFileSync('git', ['ls-files', 'docs', 'README.md', 'CONTRIBUTING.md', 'CLAUDE.md', '.claude/skills'], { encoding: 'utf8', timeout: 60_000 });
   return out.split('\n').filter((f) => f.endsWith('.md'));
 }
 

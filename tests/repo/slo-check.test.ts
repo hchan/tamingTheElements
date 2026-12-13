@@ -19,7 +19,7 @@ beforeEach(() => {
   mkdirSync(scratch, { recursive: true });
   repo = mkdtempSync(join(scratch, 'slo-check-'));
   gitInit(repo, ['-b', 'main']);
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo, timeout: 60_000 });
   gateDir = join(repo, '.git', 'tte-gate');
   // The weekly rest run (slot Sun 2026-11-29 10:00) is served, so the exit-code cases below are about the stage under test.
   mkdirSync(join(gateDir, 'rest'), { recursive: true });
@@ -95,7 +95,7 @@ describe('slo-check unreadable inputs', () => {
     expect(inputs()).toEqual([]);
   });
   it('warns when git cannot read main', () => {
-    execFileSync('git', ['update-ref', '-d', 'refs/heads/main'], { cwd: repo });
+    execFileSync('git', ['update-ref', '-d', 'refs/heads/main'], { cwd: repo, timeout: 60_000 });
     expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
     expect(inputs()).toEqual(['slo-inputs: git log main unreadable']);
   });
