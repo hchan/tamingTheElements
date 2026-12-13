@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, characters, collectErrors } from './parity/helpers';
+import { START, characters, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // QA r12: the round-end panel was never reached by hand. Force the KO deterministically (setHp, then stepped ticks) and
 // screenshot the panel; the wording is asserted on the result card and the page text.
@@ -11,7 +12,7 @@ const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.
 async function koRound(page: Page, team: number): Promise<void> {
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await step(page, 101);
   const [who] = await characters(page, team);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setHp(${String(who?.id)}, 0); a.step(1); })()`);

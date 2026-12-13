@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Roster 24 batches 1-3 (b1 Kindrel, Nykra, Quarrak, Hyalia; b2 Brazgor, Glimmaw, Durrok, Zephra; b3 Ouroth, Abyssor, Vortigal, Umbrel) behind ?ff=roster24: each hero faces Fiara on the Arcade stage and renders from
@@ -21,7 +21,7 @@ for (const race of HEROES) {
     await page.getByLabel('Your race').selectOption(race);
     await page.getByLabel('AI race').selectOption('fiara');
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     const card = page.getByRole('button', { name: 'Got it' });
     if (await card.isVisible()) await card.click();
     await page.evaluate(`window.__TTE__.arena.step(91)`);
