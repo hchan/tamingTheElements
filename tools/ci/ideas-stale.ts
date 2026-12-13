@@ -61,7 +61,13 @@ export function moveToBrainstorm(root: string, slug: string, note = ''): 'moved'
 const slugsIn = (dir: string): string[] =>
   existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : [];
 
+const USAGE = 'usage: corepack pnpm exec tsx tools/ci/ideas-stale.ts [--apply] [--help]';
+
 if (process.argv[1]?.endsWith('ideas-stale.ts')) {
+  const args = process.argv.slice(2);
+  if (args.includes('--help')) { console.log(USAGE); process.exit(0); }
+  const bad = args.find((a) => a !== '--apply');
+  if (bad) { console.error(`ideas-stale: unknown argument ${bad}\n${USAGE}`); process.exit(2); }
   const git = (...a: string[]): string => execFileSync('git', a, { encoding: 'utf8' }).trim();
   const root = git('rev-parse', '--show-toplevel');
   const prog = slugsIn(join(root, 'ideas/in-progress'));
