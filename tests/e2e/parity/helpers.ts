@@ -6,12 +6,13 @@ import { ARENA_READY, waitFor, waitForArena } from '../support/wait';
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
 export { ARENA_READY };
 /**
- * Skips the World Tour versus splash by a tap, tolerating that it may already be gone: the splash auto-advances after 1.2 s, and under
- * CPU load the tap's actionability checks can outlast that, leaving `locator.tap()` waiting 30 s for an element that has left. A failed
- * tap is fine only if the arena then comes up (the caller waits on ARENA_READY).
+ * Skips the World Tour versus splash by a tap, tapping only while it is visible: the splash auto-advances after 1.2 s, and under
+ * CPU load the tap's actionability checks can outlast that, leaving `locator.tap()` waiting 30 s for an element that has left.
+ * The caller waits on ARENA_READY.
  */
 export async function tapTourSplash(page: Page): Promise<void> {
-  await page.locator('#tourSplash').tap({ timeout: 3_000 }).catch(() => undefined);
+  const splash = page.locator('#tourSplash');
+  if (await splash.isVisible()) await splash.tap({ timeout: 3_000 });
 }
 export const SAVE_KEY = 'Taming the Elements';
 export const BACKUP_KEY = 'Taming the Elements.v0.bak';
