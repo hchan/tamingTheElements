@@ -390,6 +390,8 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       offMontage = undefined;
       offKeys?.();
       offKeys = undefined;
+      offJoin?.();
+      offJoin = undefined;
       destroyGame(game, view);
       game = undefined;
       view = undefined;
