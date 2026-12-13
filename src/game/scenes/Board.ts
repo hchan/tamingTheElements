@@ -91,7 +91,14 @@ export class Board extends Phaser.Scene {
     this.input.keyboard?.on('keydown', this.onDown);
     this.input.keyboard?.on('keyup', this.onUp);
     this.game.events.on('blur', this.onBlur);
-    this.events.once('shutdown', () => { this.shutdown(); });
+    // game.destroy(true) sends DESTROY and never SHUTDOWN: run the teardown once for either (as Hud.ts does).
+    const teardown = (): void => {
+      this.events.off('shutdown', teardown);
+      this.events.off('destroy', teardown);
+      this.shutdown();
+    };
+    this.events.once('shutdown', teardown);
+    this.events.once('destroy', teardown);
     if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
       if (window.__TTE__) window.__TTE__.board = { contest: (attackerWins, attackerHp, defenderHp) => this.testContest(attackerWins, attackerHp, defenderHp), heldText: () => this.heldText?.text ?? '' };
     }
