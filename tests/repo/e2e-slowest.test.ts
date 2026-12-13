@@ -40,6 +40,9 @@ describe('parseTop', () => {
   it('uses a valid --top', () => {
     expect(parseTop(['--from', 'r.json', '--top', '5'])).toBe(5);
   });
+  it('accepts the --top=N form', () => {
+    expect(parseTop(['--from', 'r.json', '--top=5'])).toBe(5);
+  });
   it('old inline expression gave NaN (documents the bug)', () => {
     const argv = ['--from', 'r.json'];
     const old = Number(argv[argv.indexOf('--top') + 1] ?? 15);
