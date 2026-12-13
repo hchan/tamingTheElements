@@ -1,7 +1,8 @@
 /** Reference scan for `gpu:remove <id>`: a job named by evidence the repo still uses is never removed. Pure matcher plus a file loader (no PC calls). */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
+import { CtlError } from './client';
 
 export type RefSource = { name: string; text: string };
 const LEDGER_DAYS = 14;
@@ -33,8 +34,10 @@ export function referencesOf(id: string, sources: readonly RefSource[], now: num
 const read = (p: string): string => {
   try {
     return readFileSync(p, 'utf8');
-  } catch {
-    return '';
+  } catch (e) {
+    // Only a missing file means "no references"; any other failure must not look like an empty source (it would let a referenced job be removed).
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return '';
+    throw new CtlError(`cannot read ${basename(p)} (${(e as NodeJS.ErrnoException).code ?? 'error'}); not removing anything`, 78);
   }
 };
 

@@ -23,11 +23,12 @@ import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, finalExit, ID_R
 export { CtlError, ID_RE, ownerId, UsageError, userToken, type Ctx, type Env, type Reply };
 const HERE = dirname(new URL(import.meta.url).pathname);
 
-type Flags = { pos: string[]; json: boolean; now: boolean; wait: boolean; all: boolean; force: boolean; yes: boolean; follow: boolean; rotate: boolean; with: string[]; before?: string; last?: string; newest?: string };
+type Flags = { pos: string[]; json: boolean; now: boolean; wait: boolean; all: boolean; force: boolean; yes: boolean; follow: boolean; rotate: boolean; with: string[]; given: string[]; before?: string; last?: string; newest?: string };
 export function parseArgs(argv: string[]): Flags {
-  const f: Flags = { pos: [], json: false, now: false, wait: false, all: false, force: false, yes: false, follow: false, rotate: false, with: [] };
+  const f: Flags = { pos: [], json: false, now: false, wait: false, all: false, force: false, yes: false, follow: false, rotate: false, with: [], given: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
+    if (a.startsWith('--')) f.given.push(a);
     if (a === '--json') f.json = true;
     else if (a === '--now') f.now = true;
     else if (a === '--wait') f.wait = true;
@@ -47,6 +48,30 @@ export function parseArgs(argv: string[]): Flags {
     else f.pos.push(a);
   }
   return f;
+}
+
+/** Per verb: max positionals and the flags it reads (`--json` is always fine). */
+const VERB_ARGS: Record<string, { pos: number; flags: string[] }> = {
+  submit: { pos: 1, flags: ['--with', '--now', '--wait'] },
+  status: { pos: 0, flags: [] },
+  'ram-summary': { pos: 0, flags: ['--last'] },
+  list: { pos: 0, flags: ['--all', '--newest'] },
+  cancel: { pos: 1, flags: ['--force'] },
+  remove: { pos: 1, flags: ['--yes'] },
+  log: { pos: 1, flags: ['--follow'] },
+  fetch: { pos: 2, flags: [] },
+  wait: { pos: 1, flags: [] },
+  setup: { pos: 0, flags: ['--rotate'] },
+  admin: { pos: 2, flags: ['--before'] },
+};
+
+/** Rejects extra positionals and flags the verb ignores (UsageError, exit 2), before any side effect. */
+export function checkVerbArgs(verb: string, f: Flags): void {
+  const spec = VERB_ARGS[verb];
+  if (!spec) return;
+  if (f.pos.length > spec.pos) throw new UsageError(`unexpected argument "${f.pos[spec.pos] as string}" for gpu:${verb}`);
+  const bad = f.given.find((g) => g !== '--json' && !spec.flags.includes(g));
+  if (bad) throw new UsageError(`flag ${bad} does not apply to gpu:${verb}`);
 }
 
 const need = (f: Flags, n: number, usage: string): void => {
@@ -194,6 +219,7 @@ export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.Wri
   const verb = argv[0];
   if (!verb) throw new UsageError('usage: gpu:<submit|status|ram-summary|list|cancel|remove|log|fetch|wait|setup|admin> ...');
   const f = parseArgs(argv.slice(1));
+  checkVerbArgs(verb, f);
   const alias = remoteAlias(env, cwd);
   if (!alias) throw new UsageError('no PC configured (git config tte.remote <ssh alias> or TTE_REMOTE)');
   const remote: Remote = { alias, distro: env['TTE_REMOTE_DISTRO'] || 'Ubuntu', ssh: env['TTE_SSH'] || 'ssh' };
