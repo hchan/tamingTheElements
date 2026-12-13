@@ -106,7 +106,7 @@ describe('raw-job queue client', () => {
   };
   const rawMetaPath = (id: string): string => join(jobsDir(), `raw-${id}`, 'meta.json');
   const runRaw = (id: string): void => {
-    const r = spawnSync('python3', [join(home, 'tte-jobs', 'bin', 'ctl.py'), 'run-raw', id], { env: { ...process.env, TTE_JOBS_GRACE: '0' }, encoding: 'utf8' });
+    const r = spawnSync('python3', [join(home, 'tte-jobs', 'bin', 'ctl.py'), 'run-raw', id], { env: { ...process.env, TTE_JOBS_GRACE: '0' }, encoding: 'utf8', timeout: 60_000 });
     expect(r.error).toBeUndefined();
   };
 

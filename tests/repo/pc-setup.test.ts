@@ -15,7 +15,7 @@ beforeEach(() => {
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 const sh = (cmd: string, args: string[], env: Record<string, string> = {}) =>
-  spawnSync(cmd, args, { encoding: 'utf8', env: { ...process.env, ...env } });
+  spawnSync(cmd, args, { encoding: 'utf8', timeout: 60_000, env: { ...process.env, ...env } });
 
 describe('pc scripts', () => {
   it('parse with bash -n', () => {

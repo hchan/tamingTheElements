@@ -57,7 +57,7 @@ const mkClones = (): void => {
   for (const l of Object.values(LANES)) mkdirSync(join(home, 'tte-offload', l.clone, '.git'), { recursive: true });
 };
 const run = (arg?: string): string =>
-  execFileSync('bash', ['-s', ...(arg ? [arg] : [])], { input: probeScript(), encoding: 'utf8', env: { ...process.env, HOME: home } });
+  execFileSync('bash', ['-s', ...(arg ? [arg] : [])], { input: probeScript(), encoding: 'utf8', timeout: 60_000, env: { ...process.env, HOME: home } });
 
 describe('parseProbe', () => {
   it('classifies a healthy PC as up', () => {
@@ -106,7 +106,7 @@ describe('probeScript', () => {
     const s = probeScript();
     const f = join(root, 'p.sh');
     writeFileSync(f, s);
-    expect(spawnSync('bash', ['-n', f], { encoding: 'utf8' }).status).toBe(0);
+    expect(spawnSync('bash', ['-n', f], { encoding: 'utf8', timeout: 60_000 }).status).toBe(0);
     for (const [n, l] of Object.entries(LANES)) expect(s).toContain(`lane ${n} ${l.clone} ${l.lock}`);
     expect(s).not.toMatch(/\/Users\/|\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b|@/);
     expect(() => probeScript({ short: { ...LANES.short, clone: 'a b' }, full: LANES.full, unit: LANES.unit })).toThrow(/unsafe/);
@@ -321,7 +321,7 @@ describe('cache', () => {
     expect(readCache(f, now + 2, 60)).toMatchObject({ state: 'up', key: 'k1' });
   });
   it('lives in the git common dir', () => {
-    const common = execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim();
+    const common = execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8', timeout: 60_000 }).trim();
     expect(cacheFile(process.cwd())).toBe(join(resolve(process.cwd(), common), 'tte-pc-probe.json'));
   });
 });

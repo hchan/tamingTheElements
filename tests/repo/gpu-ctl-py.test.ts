@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
-const hasPython = spawnSync('python3', ['--version']).status === 0;
+const hasPython = spawnSync('python3', ['--version'], { timeout: 60_000 }).status === 0;
 
 // 53 tests, each spawning fake pueue/nvidia-smi subprocesses: about 32 s alone, 242 s once under heavy load. The limits are hang
 // guards only (the spawn limit is below the vitest one so a hang reports stderr); they assert nothing.

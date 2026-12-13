@@ -25,7 +25,7 @@ const base = (over: Partial<JobSpec> = {}): JobSpec => ({
 const bashN = (script: string): void => {
   const f = join(root, 's.sh');
   writeFileSync(f, script);
-  const r = spawnSync('bash', ['-n', f], { encoding: 'utf8' });
+  const r = spawnSync('bash', ['-n', f], { encoding: 'utf8', timeout: 60_000 });
   expect(r.stderr).toBe('');
   expect(r.status).toBe(0);
 };
@@ -115,7 +115,7 @@ describe('renderJob', () => {
 
   it('round-trips argv through shell quoting', () => {
     const argv = ['--grep', 'a b $x', "it's", '$(touch pwned)', '`x`', '"q"', '', 'a\\b', 'multi\nline'];
-    const out = execFileSync('bash', ['-c', `printf '%s\\0' ${argv.map(shellQuote).join(' ')}`], { encoding: 'utf8', cwd: root });
+    const out = execFileSync('bash', ['-c', `printf '%s\\0' ${argv.map(shellQuote).join(' ')}`], { encoding: 'utf8', cwd: root, timeout: 60_000 });
     expect(out.split('\0').slice(0, -1)).toEqual(argv);
     const { jobSh } = renderJob(base({ command: ['x', ...argv] }));
     expect(jobSh).toContain(argv.map(shellQuote).join(' '));
