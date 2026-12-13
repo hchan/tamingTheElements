@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseArgs, rateLines, tickLine, summarizeRuns, summaryLine, fpsVerdict, framesPerSec, mirrored } from '../../tools/live-browser-match-lib';
+import { main } from '../../tools/live-browser-match';
+import { parseArgs, USAGE, rateLines, tickLine, summarizeRuns, summaryLine, fpsVerdict, framesPerSec, mirrored } from '../../tools/live-browser-match-lib';
 import { LIVE_BROWSER_MAX_RUNS } from '../../tools/live-browser-match-constants';
 import { GRANT_FRAMES_PER_SEC } from '../../tools/live-match-constants';
 import type { RateSummary } from '../../tools/live-rate';
@@ -27,11 +28,32 @@ describe('live browser match helpers', () => {
   });
 
   it('parses --runs, defaulting to 1 and ignoring other flags', () => {
-    expect(parseArgs([])).toEqual({ runs: 1 });
-    expect(parseArgs(['--help'])).toEqual({ runs: 1 });
-    expect(parseArgs(['--runs', '3'])).toEqual({ runs: 3 });
-    expect(parseArgs(['--runs', '12'])).toEqual({ runs: 12 });
-    expect(parseArgs(['--runs=3'])).toEqual({ runs: 3 });
+    expect(parseArgs([])).toEqual({ runs: 1, help: false });
+    expect(parseArgs(['--runs', '3'])).toEqual({ runs: 3, help: false });
+    expect(parseArgs(['--runs', '12'])).toEqual({ runs: 12, help: false });
+    expect(parseArgs(['--runs=3'])).toEqual({ runs: 3, help: false });
+  });
+  it('--help and -h set help, wherever they appear', () => {
+    expect(parseArgs(['--help'])).toEqual({ runs: 1, help: true });
+    expect(parseArgs(['-h'])).toEqual({ runs: 1, help: true });
+    expect(parseArgs(['--runs', '2', '--help'])).toEqual({ runs: 2, help: true });
+  });
+  it('main on --help/-h prints usage, exits 0 and never runs a match', async () => {
+    for (const argv of [['--help'], ['-h'], ['--runs', '3', '--help']]) {
+      let calls = 0; const lines: string[] = [];
+      const rc = await main({}, (l) => { lines.push(l); }, argv, () => { calls++; return Promise.resolve(0); });
+      expect(rc).toBe(0); expect(calls).toBe(0); expect(lines).toEqual([USAGE]);
+    }
+  });
+  it('main on an unknown flag prints usage, exits 2 and never runs a match', async () => {
+    let calls = 0; const lines: string[] = [];
+    const rc = await main({}, (l) => { lines.push(l); }, ['--bogus'], () => { calls++; return Promise.resolve(0); });
+    expect(rc).toBe(2); expect(calls).toBe(0); expect(lines).toEqual(['unknown option --bogus', USAGE]);
+  });
+  it('main without --help still runs the injected match once', async () => {
+    let calls = 0;
+    const rc = await main({}, () => undefined, [], () => { calls++; return Promise.resolve(0); });
+    expect(rc).toBe(0); expect(calls).toBe(1);
   });
   it('rejects an unknown option or stray positional', () => {
     expect(parseArgs(['--bogus'])).toBe('unknown option --bogus');

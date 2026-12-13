@@ -3,20 +3,23 @@ import { GRANT_FRAMES_PER_SEC } from './live-match-constants';
 import { LIVE_BROWSER_DEFAULT_RUNS, LIVE_BROWSER_MAX_RUNS, LIVE_BROWSER_MIN_FPS } from './live-browser-match-constants';
 import type { RateSummary } from './live-rate';
 
-export interface BrowserArgs { readonly runs: number }
+export interface BrowserArgs { readonly runs: number; readonly help: boolean }
 
-/** `--runs N` (or `--runs=N`), a whole number in 1..LIVE_BROWSER_MAX_RUNS; anything else is a bad-config error string. `--help` is accepted; any other argument is an `unknown option` error. */
+export const USAGE = 'usage: pnpm online:live-browser [--runs N] [--help]  (N whole number 1..' + String(LIVE_BROWSER_MAX_RUNS) + '; --help/-h prints this and exits 0 without a build or a connection)';
+
+/** `--runs N` (or `--runs=N`), a whole number in 1..LIVE_BROWSER_MAX_RUNS; anything else is a bad-config error string. `--help` / `-h` sets `help` (the caller must print usage and stop before any build or connection); any other argument is an `unknown option` error. */
 export function parseArgs(argv: readonly string[]): BrowserArgs | string {
   let runs = LIVE_BROWSER_DEFAULT_RUNS;
+  let help = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? '';
     let v: string | undefined;
-    if (a === '--runs') { v = argv[++i]; } else if (a.startsWith('--runs=')) { v = a.slice(7); } else if (a === '--help') { continue; } else { return `unknown option ${a}`; }
+    if (a === '--runs') { v = argv[++i]; } else if (a.startsWith('--runs=')) { v = a.slice(7); } else if (a === '--help' || a === '-h') { help = true; continue; } else { return `unknown option ${a}`; }
     if (v === undefined || !/^\d+$/.test(v)) return '--runs needs a whole number';
     runs = Number(v);
     if (runs < 1 || runs > LIVE_BROWSER_MAX_RUNS) return `--runs must be 1..${String(LIVE_BROWSER_MAX_RUNS)}`;
   }
-  return { runs };
+  return { runs, help };
 }
 
 export interface RunsSummary { readonly runs: number; readonly failures: number; readonly minS: number; readonly medianS: number; readonly maxS: number }
