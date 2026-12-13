@@ -21,9 +21,5 @@
   "smooth-movement.spec.ts",
   "stage-ambient.spec.ts",
   "storage-guards.spec.ts",
-  "terrain-chips-water.spec.ts",
-  "tour-map-regions.spec.ts",
-  "tour-tile-name-size.spec.ts",
-  "turn-flip-shots.spec.ts",
-  "tutorial-hint-contrast-shot.spec.ts"
+  "terrain-chips-water.spec.ts"
 ]

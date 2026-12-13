@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 
 // World Tour map regions strip (sf-world-map-tour slice 2): element regions with a status word each and the path to the boss.
 // Long gate: visual check, one page load, not core path.
 test('World Tour map lists element regions with words for status and the path to the boss', async ({ page }) => {
+  const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#tour`);
   await page.getByLabel('Hero 1 (lead)').selectOption('fiara');
   await page.getByLabel('Hero 2').selectOption('rokcore');
@@ -19,9 +20,11 @@ test('World Tour map lists element regions with words for status and the path to
   expect(box?.width ?? 0).toBeGreaterThan(100);
   expect(box?.height ?? 0).toBeGreaterThan(50);
   await page.locator('#tourStage').screenshot({ path: '.scratch/tour-map-svg/stage1.png' });
+  expect(errors).toEqual([]);
 });
 
 test('World Tour map picture stays visible mid-tour with regions cleared', async ({ page }) => {
+  const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#main`);
   await page.evaluate(`localStorage.setItem('tte.tour.v1', '{"v":1,"seed":7,"hero":["fiara","rokcore","curomo"],"stage":4,"continues":2,"status":"playing"}')`);
   await page.goto(`${START}&ff=arcade#tour`);
@@ -31,4 +34,5 @@ test('World Tour map picture stays visible mid-tour with regions cleared', async
   expect(box?.width ?? 0).toBeGreaterThan(100);
   expect(box?.height ?? 0).toBeGreaterThan(50);
   await page.locator('#tourStage').screenshot({ path: '.scratch/tour-map-svg/mid.png' });
+  expect(errors).toEqual([]);
 });

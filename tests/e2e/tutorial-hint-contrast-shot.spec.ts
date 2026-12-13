@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // The in-match tutorial card (#tutorialCard) on a fire and an earth arena: shots, plus its text colour against the card plate
@@ -39,6 +39,7 @@ async function contrast(page: Page): Promise<{ ratio: number; bg: Rgba; fg: Rgba
 
 for (const s of SCENES) {
   test(`tutorial hint card reads on the ${s.name} arena`, async ({ page }, info: TestInfo) => {
+    const errors = collectErrors(page);
     await page.goto(`${START}${s.hash}`);
     await waitForArena(page);
     await page.evaluate('window.__TTE__.arena.step(160)');
@@ -49,5 +50,6 @@ for (const s of SCENES) {
     const c = await contrast(page);
     expect(c.bg[3], 'the card has a mostly opaque dark plate').toBeGreaterThanOrEqual(0.8);
     expect(c.ratio, `prompt text vs plate over white: ${JSON.stringify(c)}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    expect(errors).toEqual([]);
   });
 }
