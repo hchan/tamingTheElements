@@ -1,7 +1,7 @@
 // PR-sample balance gate: hard invariants only, fast (a few seconds). The full tournament lives in
 // tests/fixtures/balance/baseline.json and is diffed by `pnpm balance:compare` (nightly). See docs/BALANCE.md.
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
 import { collectCommands } from '../../src/core/agents/agent';
 import { getCharacter } from '../../src/core/data/characters';
 import { characterId } from '../../src/core/data/ids';
@@ -9,9 +9,15 @@ import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
 import { createMatch } from '../../src/core/sim/match';
 import { cooldownIdx } from '../../src/core/sim/state';
 import { step } from '../../src/core/sim/step';
-import { ARCADE_2V2_BASELINE_PATH, ARCADE_2V2_PARAMS, ARCADE_BASELINE_PATH, ARCADE_FULL_BASELINE_PATH, ARCADE_PARAMS, BASELINE_PATH, FULL_PARAMS, compareReports, type BalanceReport } from '../../tools/sim/balance';
+import { ARCADE_2V2_BASELINE_PATH, main as balanceMain, ARCADE_2V2_PARAMS, ARCADE_BASELINE_PATH, ARCADE_FULL_BASELINE_PATH, ARCADE_PARAMS, BASELINE_PATH, FULL_PARAMS, compareReports, type BalanceReport } from '../../tools/sim/balance';
 import { DEFAULT_MAX_TICKS, RACES, RELEASED_RACES, makeAgent, partnerOffsets, runPairing, runTournament } from '../../tools/sim/run-match';
 import { styleGateFindings } from '../../tools/sim/style-summary';
+
+// Delegates to the real tournament except where a test queues a stub with mockImplementationOnce.
+vi.mock('../../tools/sim/run-match', async (orig) => {
+  const actual = await orig<typeof import('../../tools/sim/run-match')>();
+  return { ...actual, runTournament: vi.fn(actual.runTournament) };
+});
 
 /** PR sample: every pairing, 2 seeds (one per side assignment), level 1, scripted vs scripted. */
 const SAMPLE = { agents: ['scripted', 'scripted'], seeds: 2, seed: 1, level: 1, difficulty: 1, maxTicks: DEFAULT_MAX_TICKS } as const;
@@ -234,5 +240,39 @@ describe('style report (roster WP 0.2; report only, never fails on a number)', (
     expect(s?.heroCount).toEqual({ melee: 5, ranged: 7 });
     // Report only: the findings are printed; the hard gates arrive after roster batch B3.
     console.log('style findings (report only):', s ? styleGateFindings(s) : []);
+  });
+});
+
+describe('balance:compare params check', () => {
+  const stubSummary = () =>
+    ({ matches: 1, ranking: [{ race: 'a', winRate: 0.5 }], pairs: [{ endReasons: { stalemate: 0, timeout: 0 } }] }) as unknown as ReturnType<typeof runTournament>;
+  const run = (baseParams: object, name: string) => {
+    const dir = '.scratch/balance-compare-params-mismatch';
+    mkdirSync(dir, { recursive: true });
+    const base = { params: baseParams, matches: 1, stalemates: 0, timeouts: 0, winRates: { a: 0.5 } };
+    writeFileSync(`${dir}/${name}-base.json`, JSON.stringify(base));
+    vi.mocked(runTournament).mockImplementationOnce(stubSummary);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const code = balanceMain(['--baseline', `${dir}/${name}-base.json`, '--out', `${dir}/${name}-out.json`]);
+    const warnings = err.mock.calls.map((c) => String(c[0]));
+    err.mockRestore();
+    log.mockRestore();
+    const out = JSON.parse(readFileSync(`${dir}/${name}-out.json`, 'utf8')) as { paramsMatch: boolean };
+    return { code, warnings, out };
+  };
+
+  it('warns and records paramsMatch false when the baseline was recorded with other params, exit unchanged', () => {
+    const r = run({ ...FULL_PARAMS, seeds: 3 }, 'mismatch');
+    expect(r.out.paramsMatch).toBe(false);
+    expect(r.warnings.some((w) => w.includes('params') && w.includes('seeds'))).toBe(true);
+    expect(r.code).toBe(0);
+  });
+
+  it('matching params keep paramsMatch true and print no warning', () => {
+    const r = run(FULL_PARAMS, 'match');
+    expect(r.out.paramsMatch).toBe(true);
+    expect(r.warnings).toEqual([]);
+    expect(r.code).toBe(0);
   });
 });
