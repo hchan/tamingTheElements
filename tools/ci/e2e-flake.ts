@@ -159,8 +159,20 @@ export function parseArgs(argv: readonly string[]): FlakeArgs {
   return { repeat, summaryJson, pass };
 }
 
+/** One-line failure text when Playwright produced no report (e.g. it rejected an unknown option); no stack trace. */
+export function noReportLine(message: string, r: { error?: Error | undefined; status: number | null; signal: string | null }): string {
+  return `e2e-flake: ${message}; playwright exited with status ${String(r.status)}, signal ${String(r.signal)}, spawn error: ${r.error?.message ?? 'none'}`;
+}
+
 function main(): void {
-  const { repeat, summaryJson, pass } = parseArgs(process.argv.slice(2));
+  let parsed: FlakeArgs;
+  try {
+    parsed = parseArgs(process.argv.slice(2));
+  } catch (e) {
+    process.stderr.write(`e2e-flake: ${(e as Error).message}\n`);
+    process.exit(2);
+  }
+  const { repeat, summaryJson, pass } = parsed;
   const dir = process.env['TTE_RESULTS'] ?? '.scratch/e2e-flake';
   mkdirSync(dir, { recursive: true });
   const out = resolve(dir, `e2e-flake-${String(Date.now())}.json`);
@@ -174,7 +186,8 @@ function main(): void {
     report = loadReport((f) => readFileSync(f, 'utf8'), out, r.stdout?.toString() ?? '');
   } catch (e) {
     process.stdout.write(r.stdout ?? '');
-    throw new Error(`${(e as Error).message}; spawn error: ${r.error?.message ?? 'none'}, status ${String(r.status)}, signal ${String(r.signal)}`, { cause: e });
+    process.stderr.write(`${noReportLine((e as Error).message, r)}\n`);
+    process.exit(2);
   }
   const rows = tally(report);
   if (summaryJson) {
