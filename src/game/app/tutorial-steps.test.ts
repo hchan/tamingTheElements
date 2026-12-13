@@ -58,6 +58,16 @@ describe('tutorial steps', () => {
     expect(isFinished(p)).toBe(true);
   });
 
+  it('keeps standing on a patch from the guard lesson into the fire-patch lesson, and clears it on a scene change', () => {
+    let p = { ...initialProgress(), index: TUTORIAL_STEPS.findIndex((s) => s.id === 'guard') };
+    p = advance(advance(p, { kind: 'patch' }), { kind: 'guard' });
+    expect(currentStep(p)?.id).toBe('patchFire');
+    expect(p.onPatch).toBe(true);
+    p = advance(p, hit(3));
+    expect(currentStep(p)?.id).toBe('patchWater');
+    expect(p.onPatch).toBe(false);
+  });
+
   it('completes the air-patch lesson on a diverted shot', () => {
     const at = { ...initialProgress(), index: TUTORIAL_STEPS.findIndex((s) => s.id === 'patchAir') };
     expect(currentStep(advance(at, { kind: 'blocked' }))?.id).toBe('patchAir');
