@@ -83,13 +83,6 @@ const LEGACY_OFFENDERS: Record<string, number> = {
   'test-timeout-floor.test.ts': 1,
   'tests-never-push-real-origin.test.ts': 2,
   'touched-specs-quotepath.test.ts': 2,
-  'touched-specs.test.ts': 2,
-  'tracked-write-guard.test.ts': 2,
-  'visual-run-args.test.ts': 1,
-  'wait-until.test.ts': 2,
-  'worktree-prune-cli.test.ts': 1,
-  'worktree-prune.test.ts': 3,
-  'wt-sync.test.ts': 1,
 };
 
 /** Returns the source text of each spawn call that has no `timeout` in its argument list. */

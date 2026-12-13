@@ -50,7 +50,7 @@ describe('tools/ci/wait-until.sh', () => {
   // pgrep -f also matched the shells whose command line merely contains the text, and zombies
   // (a Z entry is reaped by init, not a leak), which can linger on a runner without a reaping init.
   const liveSleeps = (secs: string): string | undefined => {
-    const out = spawnSync('ps', ['-eo', 'pid=,ppid=,pgid=,stat=,comm=,args='], { encoding: 'utf8' }).stdout;
+    const out = spawnSync('ps', ['-eo', 'pid=,ppid=,pgid=,stat=,comm=,args='], { encoding: 'utf8', timeout: 60_000 }).stdout;
     return out.split('\n').find((line) => {
       const [, stat = 'Z', comm = '', args = ''] = /^\s*\d+\s+\d+\s+\d+\s+(\S+)\s+(\S+)\s+(.*)$/.exec(line) ?? [];
       return !stat.startsWith('Z') && comm === 'sleep' && args.trim() === `sleep ${secs}`;
@@ -106,7 +106,7 @@ describe('tools/ci/wait-until.sh', () => {
 // The detector is shared with the PreToolUse hook .claude/hooks/reject-bare-sleep-loops.mjs.
 
 describe('no bare wait loops in instructions', () => {
-  const files = spawnSync('git', ['ls-files', '.claude', 'docs'], { encoding: 'utf8', cwd: ROOT })
+  const files = spawnSync('git', ['ls-files', '.claude', 'docs'], { encoding: 'utf8', cwd: ROOT, timeout: 60_000 })
     .stdout.split('\n')
     .filter((f) => /\.(md|sh|json)$/.test(f) && !f.startsWith('.claude/worktrees/') && f !== HELPER_REL);
 

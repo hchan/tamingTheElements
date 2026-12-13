@@ -8,7 +8,7 @@ import { buildImporters, buildTestsIn, globToRegExp, grepFor, listSpecs, loadDur
 const rules = loadRules();
 const durations = loadDurations();
 const allSpecs = listSpecs();
-const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n').filter(Boolean);
+const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60_000 }).split('\n').filter(Boolean);
 
 const real = (changed: string[], over: { budgetSec?: number; maxTests?: number } = {}) =>
   selectSpecs(changed, rules, durations, allSpecs, { budgetSec: over.budgetSec ?? rules.budgetSec, maxTests: over.maxTests ?? rules.maxTests, importers: buildImporters(), testsIn: () => 0 });
@@ -339,7 +339,7 @@ describe('parsePositive', () => {
 
 describe('tools/ci/touched-specs.ts argv', () => {
   it('exits 2 with a usage line on an unknown flag', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/touched-specs.ts', '--jsno'], { encoding: 'utf8' });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/touched-specs.ts', '--jsno'], { encoding: 'utf8', timeout: 120_000 });
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/usage/);
   });
