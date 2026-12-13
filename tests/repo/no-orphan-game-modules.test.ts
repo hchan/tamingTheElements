@@ -1,0 +1,90 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, posix } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { repoRoot as root } from './helpers/repo-root';
+
+// A module under src/game or src/ui that only tests import is dead code that still looks live. This guard fails
+// when such a module appears, and when an allowlisted one gains a production importer (stale entry).
+const all = execFileSync('git', ['ls-files', 'src', 'tests'], { cwd: root, encoding: 'utf8' })
+  .split('\n')
+  .filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.d.ts'));
+const isTest = (f: string): boolean =>
+  f.startsWith('tests/') || f.startsWith('src/testing/') || /\.(test|spec)\.tsx?$/.test(f);
+const candidates = all.filter(
+  (f) => !isTest(f) && (f.startsWith('src/game/') || f.startsWith('src/ui/')),
+);
+const exts = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
+const set = new Set(all);
+
+function resolveSpec(from: string, spec: string): string | undefined {
+  let base: string;
+  if (spec.startsWith('@game/')) base = `src/game/${spec.slice(6)}`;
+  else if (spec.startsWith('@ui/')) base = `src/ui/${spec.slice(4)}`;
+  else if (spec.startsWith('.')) base = posix.join(dirname(from), spec);
+  else return undefined;
+  base = base.replace(/\.js$/, '');
+  return exts.map((e) => base + e).find((p) => set.has(p));
+}
+
+const SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
+const prodImporters = new Map<string, number>();
+for (const f of all) {
+  if (isTest(f)) continue;
+  for (const m of readFileSync(`${root}/${f}`, 'utf8').matchAll(SPEC)) {
+    const target = resolveSpec(f, m[1] ?? '');
+    if (target && target !== f) prodImporters.set(target, (prodImporters.get(target) ?? 0) + 1);
+  }
+}
+
+// path -> one-line reason it has no production importer.
+const ALLOWED: Record<string, string> = {
+  'src/game/app/daily-best-line.ts': 'dark helper, not wired into a screen yet',
+  'src/game/app/hidden-mmr.ts': 'dark helper, not wired yet',
+  'src/game/app/mode-scaling.ts': 'dark helper, not wired yet',
+  'src/game/fx/cover-line.ts': 'dark helper, not wired yet',
+  'src/game/hud/cast-lock.ts': 'dark helper, not wired yet',
+  'src/game/hud/hit-tier-label.ts': 'dark helper, not wired yet',
+  'src/game/hud/input-history.ts': 'dark helper, not wired yet',
+  'src/game/hud/stun-bar-geometry.ts': 'dark helper, not wired yet',
+  'src/game/app/main.ts': 'entry point, loaded by index.html',
+  'src/game/a11y/a11y-event-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/aria-idrefs-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/first-run-hint-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/flow-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/lobby-link-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/online-quick-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/audio/arcade-audio-testkit.ts':
+    'test helper (kit/rig), imported only by tests by design',
+  'src/game/audio/audio-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/fx/defence-view-rig.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/fx/event-fx-test-helpers.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/fx/record-gfx-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/fx/terrain-view-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/hud/action-bar-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/input/key-input-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/platform/memory-store-kit.ts':
+    'test helper (kit/rig), imported only by tests by design',
+  'src/game/views/pose-layer-test-kit.ts':
+    'test helper (kit/rig), imported only by tests by design',
+  'src/game/views/pose-math-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/ui/dom-nav-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/ui/forbidden-words-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/ui/screens/arcade-versus-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/ui/screens/settings-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/ui/screens/splash-backdrop-testkit.ts':
+    'test helper (kit/rig), imported only by tests by design',
+  'src/ui/screens/tour-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/ui/tab-wrap-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+};
+
+describe('no src/game or src/ui module is imported only by tests', () => {
+  it('has no new test-only module', () => {
+    const orphans = candidates.filter((f) => !prodImporters.has(f) && !(f in ALLOWED));
+    expect(orphans).toEqual([]);
+  });
+  it('has no stale allowlist entry', () => {
+    const stale = Object.keys(ALLOWED).filter((f) => !set.has(f) || prodImporters.has(f));
+    expect(stale).toEqual([]);
+  });
+});
