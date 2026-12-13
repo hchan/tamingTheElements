@@ -82,4 +82,17 @@ describe('tte-run.sh', () => {
     });
     expect(r.status).toBe(7);
   });
+
+  it.each([['abc'], ['0'], ['-5'], ['1.5'], ['']])('rejects --timeout %j with exit 2 and no beat', (t) => {
+    const l = label('badtimeout');
+    const r = spawnSync('sh', [script, '--label', l, '--timeout', t, '--', 'true'], { encoding: 'utf8' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('usage');
+    expect(existsSync(join(beatsDir(), `${l}.json`))).toBe(false);
+  });
+
+  it('rejects a missing value for --timeout or --label with exit 2', () => {
+    expect(spawnSync('sh', [script, '--label', 'x', '--timeout'], { encoding: 'utf8', timeout: 20000 }).status).toBe(2);
+    expect(spawnSync('sh', [script, '--timeout', '5', '--label'], { encoding: 'utf8', timeout: 20000 }).status).toBe(2);
+  });
 });
