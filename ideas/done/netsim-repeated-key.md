@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-13
 priority: low
 ---
@@ -14,3 +14,6 @@ priority: low
 - test: add `'lat:10,lat:20'` and `'seed:1,seed:2'` to the bad inputs at test line 37; confirm they fail first.
 - acceptance: new cases return undefined, valid inputs unchanged.
 - sim: no. size: XS.
+
+## Fix
+Confirmed by test (lat:10,lat:20 gave lat 20). parseNetsim now keeps a seen set and returns undefined on a repeated key: src/game/net/netsim.ts, tests in src/game/net/netsim.test.ts.
