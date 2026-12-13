@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/** Docs cite `pnpm <script>`; renaming a package.json script must not leave stale references. */
+/** Docs cite `pnpm <script>`; renaming a package.json script must not leave stale references. Tool READMEs (every tracked README*.md under tools) are in scope. */
 import { repoRoot as root } from './helpers/repo-root';
 const BUILTINS = new Set(['exec', 'install', 'add', 'run', 'dlx', 'test', 'version', 'in', 'i', 'pack', 'audit', 'is', 'pinned']);
 import { walkFiles } from './helpers/walk-files';
@@ -11,12 +12,17 @@ describe('docs pnpm script names', () => {
   it('every `pnpm <name>` in the docs is a package.json script or a pnpm builtin', () => {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
     const scripts = new Set(Object.keys(pkg.scripts));
+    const toolReadmes = execFileSync('git', ['ls-files', 'tools'], { cwd: root, encoding: 'utf8' })
+      .split('\n')
+      .filter((f) => /(^|\/)README[^/]*\.md$/.test(f) && !f.includes('node_modules'))
+      .map((f) => join(root, f));
     const files = [
       join(root, 'README.md'),
       join(root, 'CLAUDE.md'),
       ...walkFiles(join(root, 'docs'), '.md'),
       ...walkFiles(join(root, '.claude/rules'), '.md'),
       ...walkFiles(join(root, '.claude/skills'), '.md'),
+      ...toolReadmes,
     ];
     const stale: string[] = [];
     for (const file of files) {

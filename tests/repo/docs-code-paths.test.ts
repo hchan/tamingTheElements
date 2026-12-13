@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/** Docs cite repo files as `tools/...ts`, `src/...`, `docs/...md`; every cited path must exist. */
+/** Docs cite repo files as `tools/...ts`, `src/...`, `docs/...md`; every cited path must exist. Tool READMEs (every tracked README*.md under tools) are in scope. */
 import { repoRoot as root } from './helpers/repo-root';
 import { walkFiles } from './helpers/walk-files';
 
@@ -42,6 +43,16 @@ describe('docs code paths', () => {
       ...walkFiles(join(claude, 'agents'), '.md'),
       ...walkFiles(join(claude, 'skills'), 'SKILL.md'),
     ];
+    expect(files.length).toBeGreaterThan(0);
+    expect(findMissing(files)).toEqual([]);
+  });
+
+  it('every backtick path in git-tracked tools/**/README*.md exists', () => {
+    const files = execFileSync('git', ['ls-files', 'tools'], { cwd: root, encoding: 'utf8' })
+      .split('\n')
+      .filter((f) => /(^|\/)README[^/]*\.md$/.test(f) && !f.includes('node_modules'))
+      .map((f) => join(root, f))
+      .filter((f) => existsSync(f));
     expect(files.length).toBeGreaterThan(0);
     expect(findMissing(files)).toEqual([]);
   });
