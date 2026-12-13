@@ -160,6 +160,9 @@ export function pushLineFromFile(path: string, source: string): PushLine | undef
 }
 
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
+  // Accepted: --json, --n <value>, --n=<value>; anything else is a typo and is rejected.
+  const unknown = argv.some((a, i) => !(a === '--json' || a === '--n' || a.startsWith('--n=') || argv[i - 1] === '--n'));
+  if (unknown) { process.stderr.write('usage: commit-pipeline.ts [--n 24] [--json]\n'); return 2; }
   const hasN = argv.includes('--n') || argv.some((a) => a.startsWith('--n='));
   const n = hasN ? intFlagValue(argv, '--n') : DEFAULT_N;
   if (!Number.isSafeInteger(n) || n < 1) { process.stderr.write('usage: commit-pipeline.ts [--n 24] [--json]\n'); return 2; }
