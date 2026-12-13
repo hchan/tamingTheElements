@@ -12,8 +12,8 @@ export const GEM_GUIDE_LIVE: boolean = true;
 export const GEM_POWERUPS: Readonly<Record<string, readonly GuidePower[]>> = {
   fire: [
     { id: 'fire-homing', name: 'Homing shot', blurb: 'Your fire shot steers toward the foe.' },
-    { id: 'fire-double', name: 'Double missile', blurb: 'Your shot is twice as big and twice as strong.' },
-    { id: 'fire-giant', name: 'Giant', blurb: 'You grow to twice the size and strength.' },
+    { id: 'fire-double', name: 'Double missile', blurb: 'Your shot is 70 percent bigger and stronger.' },
+    { id: 'fire-giant', name: 'Giant', blurb: 'You hit 70 percent harder and grow up to 50 percent bigger.' },
   ],
   water: [
     { id: 'water-shards', name: 'Splitting shards', blurb: 'Your ice shot splits into three shards.' },
@@ -22,12 +22,12 @@ export const GEM_POWERUPS: Readonly<Record<string, readonly GuidePower[]>> = {
   ],
   earth: [
     { id: 'earth-boulder', name: 'Rolling boulder', blurb: 'Your shot rolls through the foe.' },
-    { id: 'earth-skin', name: 'Stone skin', blurb: 'You take 30 percent less damage.' },
+    { id: 'earth-skin', name: 'Stone skin', blurb: 'You take 20 percent less damage.' },
     { id: 'earth-quake', name: 'Quake step', blurb: 'Landings and dashes shake and stagger the foe.' },
   ],
   air: [
     { id: 'air-gust', name: 'Pulling gust', blurb: 'Your shot pulls the foe toward you.' },
-    { id: 'air-tailwind', name: 'Tailwind', blurb: 'You move 25 percent faster.' },
+    { id: 'air-tailwind', name: 'Tailwind', blurb: 'You move 15 percent faster.' },
     { id: 'air-slipstream', name: 'Slipstream', blurb: 'Abilities recover 50 percent faster.' },
   ],
 };

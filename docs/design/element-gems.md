@@ -26,8 +26,8 @@ All effects are integer permille or sign-step steering; no trigonometry.
 |---|---|---|---|
 | Fire | Homing shot (sign-step steering toward foe each tick) | Double missile (hit size and damage 1700 pm) | Giant (see size cap) |
 | Water | Splitting shards (3 shards on hit or at max range) | Tidal slow (stronger slow on hit) | Bubble guard (absorbs one hit) |
-| Earth | Rolling boulder (pierces the foe once) | Stone skin (damage taken -30 %, estimate) | Quake step (landing or dash shockwave staggers) |
-| Air | Pulling gust (pulls foe toward caster) | Tailwind (+25 % move speed, estimate) | Slipstream (cooldowns recover 50 % faster, estimate) |
+| Earth | Rolling boulder (pierces the foe once) | Stone skin (damage taken -20 %, GEM_SKIN_PM 800) | Quake step (landing or dash shockwave staggers) |
+| Air | Pulling gust (pulls foe toward caster) | Tailwind (+15 % move speed, GEM_TAILWIND_PM 1150) | Slipstream (cooldowns recover 50 % faster, estimate) |
 
 ## Readability (view, G4)
 
