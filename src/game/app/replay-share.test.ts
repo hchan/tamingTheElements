@@ -58,6 +58,13 @@ describe('replay share link', () => {
     expect(decodeShareText('  ' + link + '\n')).toEqual({ ok: true, json });
   });
 
+  it('decodeShareText accepts a link wrapped in other text', () => {
+    const link = encodeShareLink('https://x.test/tte/', json) ?? '';
+    expect(decodeShareText('look ' + link + ' gg')).toEqual({ ok: true, json });
+    expect(decodeShareText(link + '\nnice game')).toEqual({ ok: true, json });
+    expect(decodeShareText('look ' + link + ' gg')).toEqual(decodeShareText(link));
+  });
+
   it('decodeShareText still rejects other links and junk', () => {
     expect(decodeShareText('https://x.test/#main').ok).toBe(false);
     expect(decodeShareText('junk')).toEqual({ ok: false, message: 'Not replay text.' });

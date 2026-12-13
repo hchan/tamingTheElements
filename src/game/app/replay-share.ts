@@ -20,7 +20,8 @@ export function decodeShareText(text: string): ShareDecode {
   if (t === '') return { ok: false, message: 'Paste replay text first.' };
   if (t.startsWith('{')) return { ok: true, json: t };
   const at = t.indexOf('#replay?');
-  if (at >= 0) return readShareLink(t.slice(at)) ?? { ok: false, message: 'Not replay text.' };
+  // A real link has no raw whitespace (encodeURIComponent), so cut at the first space or newline of chat around it.
+  if (at >= 0) return readShareLink(t.slice(at).split(/\s/)[0] ?? '') ?? { ok: false, message: 'Not replay text.' };
   if (!t.startsWith(SHARE_PREFIX)) return { ok: false, message: 'Not replay text.' };
   try {
     const bin = atob(t.slice(SHARE_PREFIX.length).replace(/\s+/g, ''));
