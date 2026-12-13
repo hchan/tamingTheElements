@@ -18,6 +18,22 @@
 | [ONLINE-CLIENT.md](ONLINE-CLIENT.md) | The Online client: lobby, connection and play flow |
 | [ONLINE-PROTOCOL.md](ONLINE-PROTOCOL.md) | The Online WebSocket protocol |
 | [WEBRTC-PLAN.md](WEBRTC-PLAN.md) | Retired WebRTC plan, kept as history only |
+| [ART-REFERENCES.md](ART-REFERENCES.md) | Art references to study, not copy |
+| [BALANCE-24-REPORT.md](BALANCE-24-REPORT.md) | Balance report for all 24 heroes (measurement only) |
+| [CC-ANIMATION-AUDIT.md](CC-ANIMATION-AUDIT.md) | Crowd-control and status animation audit (2026-11-28) |
+| [CLAUDE-SETUP.md](CLAUDE-SETUP.md) | Claude Code setup for this repo |
+| [GPU-ART.md](GPU-ART.md) | The GPU art box and how to reach it |
+| [MULTIPLAYER-DESIGN.md](MULTIPLAYER-DESIGN.md) | Multiplayer design |
+| [NETCODE.md](NETCODE.md) | Netcode |
+| [ONLINE-LIVE-LOBBY-RUNBOOK.md](ONLINE-LIVE-LOBBY-RUNBOOK.md) | Owner runbook for the live lobby pass (lobby-09 / lobby-join) |
+| [ONLINE-MEASURE.md](ONLINE-MEASURE.md) | Online measurement harness (WP-ONLINE-4c) |
+| [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md) | Optimistic CI and the always-5 agent pool, with the gate cadence |
+| [PERFORMANCE.md](PERFORMANCE.md) | Performance budgets |
+| [PROCESS-FLOW.md](PROCESS-FLOW.md) | Process flow: builder, merge queue, PC gate, nightly |
+| [RELAY-PACKAGE.md](RELAY-PACKAGE.md) | The relay package |
+| [ROUND-PACING.md](ROUND-PACING.md) | Round pacing |
+| [SECURITY-GATES.md](SECURITY-GATES.md) | Security and quality gates |
+| [VISUAL-QA.md](VISUAL-QA.md) | Visual QA |
 | [REPO-MAP.md](REPO-MAP.md) | Where every directory and module lives |
 | [adr/README.md](adr/README.md) | Architecture decision records index |
 | [legacy/ARCHIVE.md](legacy/ARCHIVE.md) | Legacy game retired: git tag, `oracle:restore`, re-recording fixtures |
