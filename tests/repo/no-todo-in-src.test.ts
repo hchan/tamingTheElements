@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 // Shipped features must not keep a TODO or FIXME marker in src/game or src/ui. Track follow-ups as files in ideas/.
 import { repoRoot as root } from './helpers/repo-root';
-const files = execFileSync('git', ['ls-files', 'src/game', 'src/ui'], { cwd: root, encoding: 'utf8' })
+const files = execFileSync('git', ['ls-files', 'src/game', 'src/ui'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
   .split('\n')
   .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
 
