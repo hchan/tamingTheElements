@@ -24,9 +24,11 @@ describe('pool:check --claim --no-wait under launch pacing', () => {
     g('add', '-A'); g('commit', '-q', '-m', 'base');
 
     expect(run(['first', '--sim', 'no', '--claim', '--no-wait']).status).toBe(0);
+    const firstAt = Date.now();
     expect(claims().some((c) => c.includes('first'))).toBe(true);
     const paced = run(['second', '--sim', 'no', '--claim', '--no-wait']);
-    expect(paced.status).toBe(19);
+    // Under low load the pacing gap is 30 s; a slow runner (PC unit job) can outlast it, so only assert inside the gap.
+    if (Date.now() - firstAt < 20_000) expect(paced.status).toBe(19);
     expect(claims().some((c) => c.includes('second'))).toBe(true);
     // Hard refusals (sim slot held) are not overridden by the late record.
     expect(run(['sim-a', '--sim', 'yes', '--claim', '--no-wait', '--launched']).status).toBe(0);

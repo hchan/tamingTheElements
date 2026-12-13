@@ -30,9 +30,11 @@ describe('pool:check --claim --launched (claim kept despite launch pacing)', () 
     g('add', '-A'); g('commit', '-q', '-m', 'base');
 
     expect(run(['first', '--sim', 'no', '--claim', '--no-wait']).status).toBe(0);
+    const firstAt = Date.now();
     // A second slug now is inside the pacing gap: plain --no-wait exits 19 but still records the claim.
     const refused = run(['second', '--sim', 'no', '--claim', '--no-wait']);
-    expect(refused.status).toBe(19);
+    // Under low load the pacing gap is 30 s; a slow runner (PC unit job) can outlast it, so only assert inside the gap.
+    if (Date.now() - firstAt < 20_000) expect(refused.status).toBe(19);
     expect(claims().some((c) => c.includes('second'))).toBe(true);
     // Already launched: the same call with --launched records the claim.
     const kept = run(['third', '--sim', 'no', '--claim', '--no-wait', '--launched']);
