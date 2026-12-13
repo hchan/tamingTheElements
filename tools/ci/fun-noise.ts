@@ -9,14 +9,15 @@ import { funReport } from '../sim/fun-report';
 import { metricValues, tightGates } from './fun-gates';
 import { funNoiseOutPath, noiseLine, noiseRow, parseFunNoiseArgs } from './fun-noise-pure';
 
-const { values } = parseArgs({
-  options: { blocks: { type: 'string' }, 'block-size': { type: 'string' }, 'team-size': { type: 'string' }, 'ai-level': { type: 'string' }, out: { type: 'string' } },
-});
+let values: Record<string, string | undefined>;
 let parsed;
 try {
+  ({ values } = parseArgs({
+    options: { blocks: { type: 'string' }, 'block-size': { type: 'string' }, 'team-size': { type: 'string' }, 'ai-level': { type: 'string' }, out: { type: 'string' } },
+  }) as { values: Record<string, string | undefined> });
   parsed = parseFunNoiseArgs(values);
 } catch (e) {
-  console.error((e as Error).message);
+  console.error(`${(e as Error).message.split('\n')[0]}\nusage: tsx tools/ci/fun-noise.ts [--blocks N] [--block-size N] [--team-size N] [--ai-level N] [--out path]`);
   process.exit(2);
 }
 const { blocks, blockSize: size, teamSize: ts, aiLevel } = parsed;
