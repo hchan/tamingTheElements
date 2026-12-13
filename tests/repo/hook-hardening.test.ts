@@ -18,7 +18,7 @@ describe('pre-push-local-ci.sh docs-only rule and fail-closed', () => {
     const r = spawnSync(
       'git',
       ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a],
-      { encoding: 'utf8', env: cleanEnv() },
+      { encoding: 'utf8', env: cleanEnv(), timeout: 60_000 },
     );
     expect(r.status, r.stderr).toBe(0);
   };
@@ -55,7 +55,7 @@ describe('pre-push-local-ci.sh docs-only rule and fail-closed', () => {
   const mkRepo = (origin = true) => {
     const repo = join(base, `repo${String(n++)}`);
     mkdirSync(join(repo, 'tools/ci'), { recursive: true });
-    expect(spawnSync('git', ['init', '-q', '-b', 'main', repo], { env: cleanEnv() }).status).toBe(0);
+    expect(spawnSync('git', ['init', '-q', '-b', 'main', repo], { env: cleanEnv(), timeout: 60_000 }).status).toBe(0);
     writeFileSync(join(repo, 'tools/ci/gate.ts'), '');
     commit(repo, 'src/x.ts');
     if (origin) git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');

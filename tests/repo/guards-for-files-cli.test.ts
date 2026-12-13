@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
-const run = (arg: string) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/guards-for-files.ts', arg], { encoding: 'utf8' });
+const run = (arg: string) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/guards-for-files.ts', arg], { encoding: 'utf8', timeout: 120_000 });
 
 describe('tools/ci/guards-for-files.ts arguments', () => {
   it('--help prints usage and exits 0', () => {
