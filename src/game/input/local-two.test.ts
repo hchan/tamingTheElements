@@ -1,6 +1,6 @@
 import { Cmd } from '@core/index';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BINDINGS, GAME_ACTIONS, SF_PRESET_BINDINGS, isBindableCode, type GameAction } from '../platform/input/bindings';
+import { DEFAULT_BINDINGS, GAME_ACTIONS, SF_PRESET_BINDINGS, bindSteal, isBindableCode, tryBind, type GameAction } from '../platform/input/bindings';
 import { nthPad, type PadSnapshot } from './gamepad';
 import { commandFromHeld } from './key-map';
 import { KeyboardAgent } from './keyboard-agent';
@@ -62,6 +62,14 @@ describe('local two-player key sets', () => {
     expect(hint).toMatch(/^Player 1: S D move, /);
     expect(hint).not.toMatch(/ {2}/);
   });
+});
+
+it('local-two fallback keys never duplicate a code already kept by another Player 1 action', () => {
+  const b = bindSteal(DEFAULT_BINDINGS, 'slot1', 0, 'KeyE');
+  const r = tryBind(b, 'dash', 0, 'KeyL');
+  if (!r.ok) throw new Error('bind refused');
+  const codes = boundCodes(playerOneForLocalTwo(r.bindings));
+  expect(new Set(codes).size).toBe(codes.length);
 });
 
 describe('nthPad', () => {
