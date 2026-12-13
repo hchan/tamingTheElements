@@ -10,6 +10,10 @@ export const GEM_BUFF_TICKS = 600;
 /** Giant buff: full strength factor and the hurtbox cap, in permille (decision 8; estimate). */
 export const GIANT_SCALE_PM = 1700;
 export const GIANT_HURTBOX_CAP_PM = 1500;
+/** View copies of GEM_DOUBLE_PM, GEM_SKIN_PM and GEM_TAILWIND_PM; the blurbs state them (tests/repo/gem-view-constants.test.ts pins them to core). */
+export const DOUBLE_PM = 1700;
+export const SKIN_PM = 800;
+export const TAILWIND_PM = 1150;
 
 export interface PowerUp { readonly id: string; readonly name: string; readonly blurb: string }
 
@@ -17,8 +21,8 @@ export interface PowerUp { readonly id: string; readonly name: string; readonly 
 export const GEM_POWERUPS: Readonly<Partial<Record<Element, readonly [PowerUp, PowerUp, PowerUp]>>> = {
   fire: [
     { id: 'fire-homing', name: 'Homing shot', blurb: 'Your fire shot steers toward the foe.' },
-    { id: 'fire-double', name: 'Double missile', blurb: 'Your shot is twice as big and twice as strong.' },
-    { id: 'fire-giant', name: 'Giant', blurb: 'You grow to twice the size and strength.' },
+    { id: 'fire-double', name: 'Double missile', blurb: 'Your shot is 70 percent bigger and stronger.' },
+    { id: 'fire-giant', name: 'Giant', blurb: 'You hit 70 percent harder and grow up to 50 percent bigger.' },
   ],
   water: [
     { id: 'water-shards', name: 'Splitting shards', blurb: 'Your ice shot splits into three shards.' },
@@ -27,12 +31,12 @@ export const GEM_POWERUPS: Readonly<Partial<Record<Element, readonly [PowerUp, P
   ],
   earth: [
     { id: 'earth-boulder', name: 'Rolling boulder', blurb: 'Your shot rolls through the foe.' },
-    { id: 'earth-skin', name: 'Stone skin', blurb: 'You take 30 percent less damage.' },
+    { id: 'earth-skin', name: 'Stone skin', blurb: 'You take 20 percent less damage.' },
     { id: 'earth-quake', name: 'Quake step', blurb: 'Landings and dashes shake and stagger the foe.' },
   ],
   air: [
     { id: 'air-gust', name: 'Pulling gust', blurb: 'Your shot pulls the foe toward you.' },
-    { id: 'air-tailwind', name: 'Tailwind', blurb: 'You move 25 percent faster.' },
+    { id: 'air-tailwind', name: 'Tailwind', blurb: 'You move 15 percent faster.' },
     { id: 'air-slipstream', name: 'Slipstream', blurb: 'Abilities recover 50 percent faster.' },
   ],
 };
