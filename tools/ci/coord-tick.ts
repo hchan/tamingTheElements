@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { defaultShadowPath, reportFile } from './evidence-shadow-report';
+import { pcJobLine } from './coord-tick-pcjob';
 import { agentBranchLines, collectAgentBranches, type AgentBranch, type AgentBranchError } from './coord-tick-branches';
 
 export interface StepResult {
@@ -26,6 +27,8 @@ export interface TickDeps {
   liveClaims?: () => string;
   /** Optional: evidence-shadow report lines (`reportFile`), for the one summary line. */
   shadowReport?: () => string[];
+  /** Optional: the pending PC job's log text (null when none or unreadable), for the progress part of the PC line. */
+  pcJobLog?: () => string | null;
 }
 
 /** One line from the evidence-shadow report: its summary line (`N rows, A allow, R refuse, ...`) or `no shadow rows yet`. */
@@ -170,11 +173,16 @@ export function tick(deps: TickDeps): string[] {
   const sloWord = slo.code === 0 ? 'SLO ok' : slo.code === 30 ? `SLO warn ${String(Math.max(sloBad.length, 1))}` : `SLO BREACH ${String(Math.max(sloBad.length, 1))}`;
   const overdue = show.out.split('\n').find((l) => /OVERDUE/.test(l));
   if (overdue) details.push(`ACTION ${overdue.trim()}`);
+  let jobPart = '';
+  try {
+    const jl = deps.pcJobLog ? pcJobLine(deps.pcJobLog()) : undefined;
+    if (jl) jobPart = ` | ${jl}`;
+  } catch { /* unreadable job log: print nothing extra */ }
   const l1 = deps.load1();
   const summary = [
     `load1 ${l1.toFixed(1)}${l1 >= 28 ? ' (>= 28: launch nothing)' : ''}`,
     ...(deps.liveClaims ? [agentCountsLine(deps.liveClaims())] : []),
-    `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)} | ${sloWord}`,
+    `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)}${jobPart} | ${sloWord}`,
     mergesLine(deps.mergesSinceLastTick()),
     `nightly:diagnose exit ${String(diag.code)}: ${verdict}`,
     ...(deps.shadowReport ? [shadowLine(deps.shadowReport())] : []),
@@ -191,6 +199,20 @@ function shell(cmd: string): StepResult {
   return { code: p.status ?? 1, out: `${p.stdout}${p.stderr}`, ...(timedOut ? { timedOut } : {}) };
 }
 
+/** Log of the pending PC gate job via `pnpm gpu:log <id>` (job id from the pc-gate status file); null when no job is pending or anything fails. */
+function realPcJobLog(): string | null {
+  try {
+    const common = shell('git rev-parse --path-format=absolute --git-common-dir').out.trim();
+    const st = JSON.parse(readFileSync(`${common}/tte-gate/pc-gate-status.json`, 'utf8')) as { state?: string; jobId?: string | null; rawId?: string | null };
+    const id = st.jobId ?? st.rawId;
+    if (st.state !== 'pending' || !id || !/^[\w.-]+$/.test(id)) return null;
+    const r = shell(`corepack pnpm -s gpu:log ${id}`);
+    return r.code === 0 ? r.out : null;
+  } catch {
+    return null;
+  }
+}
+
 function realMerges(): MergeCount {
   const stamp = '.scratch/coord-tick-last-sha';
   const head = shell('git rev-parse main').out.trim();
@@ -202,7 +224,7 @@ function realMerges(): MergeCount {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()) });
+  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog });
   for (const line of lines) console.log(line);
   if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
 }
