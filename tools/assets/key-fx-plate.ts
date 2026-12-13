@@ -16,6 +16,8 @@ export interface KeyOpts {
 export function keyPlate(buf: Uint8Array, outW: number, outH: number, o: KeyOpts = {}): Uint8Array {
   const src = decodePng(buf);
   const [cx, cy, cw, ch] = o.crop ?? [0, 0, src.width, src.height];
+  if (cx + cw > src.width || cy + ch > src.height)
+    throw new Error(`--crop ${cx},${cy},${cw},${ch} exceeds source ${src.width}x${src.height}`);
   const lo = o.lo ?? 14;
   const hi = o.hi ?? 60;
   const a = new Float32Array(cw * ch);
@@ -70,18 +72,62 @@ export function keyPlate(buf: Uint8Array, outW: number, outH: number, o: KeyOpts
   return encodePng({ width: outW, height: outH, data: out });
 }
 
-function main(argv: string[]): void {
+const USAGE = 'usage: key-fx-plate.ts <src.png> <out.png> <outW> <outH> [--crop x,y,w,h] [--lo N] [--hi N] [--erode N]';
+
+function int(s: string | undefined, what: string): number {
+  if (s === undefined || !/^\d+$/.test(s)) throw new Error(`${what} must be a non-negative integer, got ${JSON.stringify(s)}`);
+  return Number(s);
+}
+
+export interface KeyArgs {
+  src: string;
+  dst: string;
+  outW: number;
+  outH: number;
+  opt: KeyOpts;
+}
+
+/** Strict argv parser: throws on any malformed value. */
+export function parseKeyArgs(argv: string[]): KeyArgs {
   const [src, dst, w, h, ...rest] = argv;
-  if (!src || !dst || !w || !h) throw new Error('usage: key-fx-plate.ts <src.png> <out.png> <outW> <outH> [--crop x,y,w,h] [--lo N] [--hi N] [--erode N]');
+  if (!src || !dst) throw new Error(USAGE);
+  const outW = int(w, 'outW');
+  const outH = int(h, 'outH');
+  if (outW < 1 || outH < 1) throw new Error('outW and outH must be at least 1');
   const opt: KeyOpts = {};
   for (let i = 0; i < rest.length; i += 2) {
-    const v = rest[i + 1] ?? '';
-    if (rest[i] === '--crop') opt.crop = v.split(',').map(Number) as [number, number, number, number];
-    else if (rest[i] === '--lo') opt.lo = Number(v);
-    else if (rest[i] === '--hi') opt.hi = Number(v);
-    else if (rest[i] === '--erode') opt.erode = Number(v);
-    else throw new Error(`unknown option ${rest[i]}`);
+    const flag = rest[i];
+    const v = rest[i + 1];
+    if (flag === '--crop') {
+      const parts = (v ?? '').split(',');
+      if (parts.length !== 4) throw new Error('--crop needs exactly 4 integers x,y,w,h');
+      const c = parts.map((p) => int(p, '--crop value'));
+      if ((c[2] ?? 0) < 1 || (c[3] ?? 0) < 1) throw new Error('--crop w and h must be at least 1');
+      opt.crop = c as [number, number, number, number];
+    } else if (flag === '--lo') opt.lo = int(v, '--lo');
+    else if (flag === '--hi') opt.hi = int(v, '--hi');
+    else if (flag === '--erode') opt.erode = int(v, '--erode');
+    else throw new Error(`unknown option ${flag}`);
   }
-  writeFileSync(dst, keyPlate(readFileSync(src), Number(w), Number(h), opt));
+  if ((opt.lo ?? 14) >= (opt.hi ?? 60)) throw new Error('--lo must be less than --hi');
+  return { src, dst, outW, outH, opt };
+}
+
+function main(argv: string[]): void {
+  let args: KeyArgs;
+  try {
+    args = parseKeyArgs(argv);
+  } catch (e) {
+    console.error(`${(e as Error).message}\n${USAGE}`);
+    process.exit(2);
+  }
+  let png: Uint8Array;
+  try {
+    png = keyPlate(readFileSync(args.src), args.outW, args.outH, args.opt);
+  } catch (e) {
+    console.error(`${(e as Error).message}\n${USAGE}`);
+    process.exit(2);
+  }
+  writeFileSync(args.dst, png);
 }
 if (process.argv[1]?.endsWith('key-fx-plate.ts')) main(process.argv.slice(2));
