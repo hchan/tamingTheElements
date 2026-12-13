@@ -1,12 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import { frames, waitFor, waitForArena } from './support/wait';
 import { START, collectErrors } from './parity/helpers';
+import { SIGNATURE_TRAP_TEXT, TRAP_NAMES } from '../../src/core/data/text-ids';
 
 // A11y of Arcade traps (idea a11y-trap-announcements): laying a trap is spoken in the polite live region.
 // Page-side code is passed as strings (no DOM lib in tsconfig.node).
 
 /** Round 1's intro (FUN-DESIGN 2.10): nobody acts until tick 91. */
 const INTRO = 91;
+
+/** Every spoken trap name: the base kinds plus each hero's signature trap (Pax plants Grave Tusks). */
+const TRAP_NAME_ALTERNATION = [...TRAP_NAMES.filter((n) => n !== ''), ...Object.values(SIGNATURE_TRAP_TEXT).map((t) => t.name)].join('|');
 
 const polite = (page: Page): Promise<string> => page.evaluate<string>(`document.getElementById('liveRegion')?.textContent ?? ''`);
 
@@ -28,7 +32,7 @@ test('laying a trap is spoken politely in words; no listener left behind', async
   await page.keyboard.up('KeyZ');
   await page.evaluate(`window.__TTE__.arena.stepLive(4)`);
   await frames(page);
-  await expect.poll(() => polite(page), { message: 'polite live region announces the placed trap', timeout: 5000 }).toMatch(/^Your (Fire Bomb|Puddle|Spike|Gust) placed\.$/);
+  await expect.poll(() => polite(page), { message: 'polite live region announces the placed trap', timeout: 5000 }).toMatch(new RegExp(`^Your (${TRAP_NAME_ALTERNATION}) placed\\.$`));
   await expect(page.locator('#liveRegion')).toHaveAttribute('aria-live', 'polite');
   // The arming tick follows (TRAP_ARM_TICKS); it is spoken after the throttle gap.
   await page.evaluate(`window.__TTE__.arena.stepLive(40)`);
