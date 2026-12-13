@@ -123,12 +123,17 @@ export const HEROES: Readonly<Record<string, HeroFx>> = {
   },
 };
 
+/** Own-key lookup: 'constructor', 'toString', '__proto__' are not heroes. */
+export function heroFx(hero: string): HeroFx | undefined {
+  return Object.hasOwn(HEROES, hero) ? HEROES[hero] : undefined;
+}
+
 const sha = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
 interface Entry { approved?: string | null; reviewer?: string; beats_shipped?: boolean }
 
 /** Verifies every sprite of a hero against its approval and pin; returns the fx names. */
 export function verify(hero: string, srcDir?: string): string[] {
-  const h = HEROES[hero];
+  const h = heroFx(hero);
   if (!h) throw new Error(`unknown hero ${hero}`);
   const dir = resolve(ROOT, srcDir ?? h.provenance);
   const approval = JSON.parse(readFileSync(resolve(dir, 'approval.json'), 'utf8')) as Record<string, Entry> & Entry;
@@ -166,7 +171,7 @@ export function parseIntegrateArgs(argv: readonly string[]): { hero: string; src
 
 if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
   const parsed = parseIntegrateArgs(process.argv.slice(2));
-  const h = parsed ? HEROES[parsed.hero] : undefined;
+  const h = parsed ? heroFx(parsed.hero) : undefined;
   if (!parsed || !h) exitUsage(`integrate-roster24-fx-art.ts <${Object.keys(HEROES).join('|')}> [srcDir] [--check]`);
   const { hero, check } = parsed;
   const srcDir = resolve(ROOT, parsed.srcDir ?? h.provenance);
