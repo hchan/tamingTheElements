@@ -28,6 +28,8 @@ export interface TrainingPanelHandle {
   setTeamHyperFrameData(fd: FrameData | undefined): void;
   /** Show the live or last finished combo (undefined clears it). */
   setCombo(c: ComboReadout | undefined): void;
+  /** Show the dash-cancel window text ("Cancel 7"; empty clears it). Re-renders only when the text changes. */
+  setCancel(text: string): void;
   /** Show the dummy clip slot (only rendered when `onClipRequest` was given). */
   setClipSlot(slot: ClipSlot): void;
   /** Show the combo drill status (only rendered when `onDrillCycle` was given). */
@@ -91,6 +93,13 @@ function comboLine(combo: ComboReadout | undefined): HTMLElement {
   return p;
 }
 
+function cancelLine(text: string): HTMLElement {
+  const p = el('div', 'trainingCombo', text);
+  p.dataset.row = 'cancel';
+  p.setAttribute('role', 'status');
+  return p;
+}
+
 function frameLine(fd: (FrameData & { readonly label?: string }) | undefined, row: string, who: string): HTMLElement {
   const text = frameDataText(fd);
   const p = el('div', 'trainingFrameData', fd?.label ? `${who}${fd.label}: ${text}` : `${who}${text}`);
@@ -127,6 +136,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
   let assistFd: FrameData | undefined;
   let teamHyperFd: FrameData | undefined;
   let combo: ComboReadout | undefined;
+  let cancel = '';
   let clip: ClipSlot = EMPTY_CLIP_SLOT;
   let drill: DrillProgress = { drill: undefined, best: 0, clears: 0 };
 
@@ -152,6 +162,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
       ...(assistFd ? [assistLine(assistFd)] : []),
       ...(teamHyperFd ? [teamHyperLine(teamHyperFd)] : []),
       comboLine(combo),
+      cancelLine(cancel),
       ...clipRowsFor(clip, o.onClipRequest),
       ...drillRowsFor(drill, o.onDrillCycle),
     );
@@ -186,6 +197,11 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
     },
     setCombo(c) {
       combo = c;
+      render();
+    },
+    setCancel(text) {
+      if (text === cancel) return;
+      cancel = text;
       render();
     },
     setClipSlot(slot) {

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { assistFrameData, teamHyperFrameData } from './training-frame-data';
+import { CancelWindowTracker, cancelWindowText, LINK_WINDOW_TICKS } from '../hud/cancel-window';
 import { clipRowsFor, trainingPanel } from './training-panel-view';
 
 const btn = (root: HTMLElement, id: string): HTMLButtonElement => {
@@ -169,5 +170,30 @@ describe('trainingPanel team hyper row', () => {
     const { p } = make();
     p.setTeamHyperFrameData(teamHyperFrameData());
     expect(p.root.querySelector('[data-row=frameDataTeamHyper]')).toBeNull();
+  });
+});
+
+describe('trainingPanel cancel row', () => {
+  const text = (root: HTMLElement): string | undefined => root.querySelector('[data-row=cancel]')?.textContent;
+  it('setCancel shows the text and clears it', () => {
+    const { p } = make();
+    expect(text(p.root)).toBe('');
+    p.setCancel('Cancel 7');
+    expect(text(p.root)).toBe('Cancel 7');
+    p.setCancel('');
+    expect(text(p.root)).toBe('');
+  });
+  it('tracker-fed text appears when the combo rises and clears after the window', () => {
+    const { p } = make();
+    const tr = new CancelWindowTracker();
+    const feed = (tick: number, hits: number): void => { p.setCancel(cancelWindowText(tr.update(0, tick, hits))); };
+    feed(100, 0);
+    expect(text(p.root)).toBe('');
+    feed(101, 1);
+    expect(text(p.root)).toBe(`Cancel ${String(LINK_WINDOW_TICKS)}`);
+    feed(104, 1);
+    expect(text(p.root)).toBe(`Cancel ${String(LINK_WINDOW_TICKS - 3)}`);
+    feed(101 + LINK_WINDOW_TICKS + 1, 1);
+    expect(text(p.root)).toBe('');
   });
 });
