@@ -9,17 +9,19 @@ case "$port" in 4173|4373|4473|4573|4673|4773) echo "reserved port $port" >&2; e
 if pid=$(lsof -ti tcp:"$port" -sTCP:LISTEN 2>/dev/null | head -1) && [ -n "$pid" ]; then
   echo "already running: http://localhost:$port/$query (pid $pid)"; [ -z "${NO_OPEN:-}" ] && open "http://localhost:$port/$query"; exit 0
 fi
-mkdir -p ~/claudetmp; log=~/claudetmp/play-local.log
+mkdir -p ~/claudetmp; log="${PLAY_LOCAL_LOG:-$HOME/claudetmp/play-local.log}"
 if [ "$mode" = preview ]; then
   corepack pnpm build >"$log" 2>&1 || { tail -20 "$log"; exit 1; }
   nohup corepack pnpm preview --port "$port" --strictPort >>"$log" 2>&1 &
 else
   nohup corepack pnpm dev --port "$port" --strictPort >"$log" 2>&1 &
 fi
-for _ in $(seq 1 60); do
-  curl -fs "http://localhost:$port/" >/dev/null 2>&1 && break; sleep 0.5
+answered=
+for _ in $(seq 1 "${PLAY_LOCAL_POLLS:-60}"); do
+  curl -fs --max-time 2 "http://localhost:$port/" >/dev/null 2>&1 && { answered=1; break; }; sleep 0.5
 done
+[ -n "$answered" ] || { echo "server on port $port never answered HTTP; log tail:" >&2; tail -20 "$log" >&2; exit 1; }
 pid=$(lsof -ti tcp:"$port" -sTCP:LISTEN | head -1)
-[ -n "$pid" ] || { tail -20 "$log"; exit 1; }
+[ -n "$pid" ] || { tail -20 "$log" >&2; exit 1; }
 [ -z "${NO_OPEN:-}" ] && open "http://localhost:$port/$query"
 echo "up: http://localhost:$port/$query (pid $pid, log $log)"
