@@ -11,7 +11,7 @@ import { decodeText } from '../src/core/relay/text-codec';
 import { encodeText as encodeWsText, decodeText as decodeWsText } from '../src/game/net/ws/text-codec';
 import { runLobbyJoinSmoke, runLobbyPass, type LobbyLink, type LobbyRig } from './live-lobby-smoke';
 import { parseOnlineUrl } from '../src/game/net/ws/config';
-import { parseBatches } from './live-match-args';
+import { classifyArgv, parseBatches } from './live-match-args';
 import { BATCH_GAP_MS, DRAIN_MAX_MS, INPUT_GAP_MS, LOBBY_PASS_RUNS, STEP_TIMEOUT_MS } from './live-match-constants';
 import { badVersion, HELP, runPaired, SCENARIOS, type Peer, type Rig, type Scenario } from './live-match-scenarios';
 import { OnlineClient, type FetchLike, type OnlineEvent, type WsCtor } from '../src/game/net/ws/online-client';
@@ -151,6 +151,9 @@ async function waitFor<T>(label: string, f: () => T | undefined): Promise<T> {
 
 export async function main(env: Readonly<Record<string, string | undefined>>, out: (l: string) => void): Promise<number> {
   const argv = process.argv.slice(2);
+  const kind = classifyArgv(argv);
+  if (kind === 'help') { out(HELP); return 0; }
+  if (kind === 'bad') { out(`bad args (see --help): ${redact(argv.join(' '))}`); return 2; }
   const scripted = argv.includes('--inputs');
   const flags = argv.filter((x) => x.startsWith('--'));
   const traceFlag = flags.includes('--trace');
