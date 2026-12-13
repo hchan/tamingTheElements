@@ -1,8 +1,7 @@
 import type { CharacterId } from '@core/index';
 import { el } from '@ui/dom';
 import { titleForChapter } from '@ui/screens/titles';
-import { browserStorage, createLocalSaveStore } from '../platform/storage/local-save-store';
-import { createMemoryStorage } from '../platform/storage/save-store';
+import { createSaveStore } from '../platform/storage/create-save-store';
 import { plural } from '../platform/text';
 import { TOUR_CONTINUES, TOUR_STAGES, type TourRun } from './tour-model';
 
@@ -25,7 +24,7 @@ export async function appendEarnedTitle(
 }
 
 async function loadSavedChapter(): Promise<number | null> {
-  const store = createLocalSaveStore(browserStorage() ?? createMemoryStorage(), () => Date.now());
+  const store = createSaveStore(() => Date.now());
   const res = await store.load();
   return res.ok ? res.value.chapter : null;
 }
