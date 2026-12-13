@@ -80,12 +80,17 @@ export function countSource(source: string): Counts {
   return c;
 }
 
-/** Sleeps in the spec's own (Node) code: `new Promise(...)` whose body calls `setTimeout` (bare or as a member, e.g. `globalThis.setTimeout`). */
+/** String-form page code (`page.evaluate('new Promise((r) => setTimeout(r, 450))')`) that sleeps with setTimeout. */
+const STRING_SLEEP = /new Promise[\s\S]*setTimeout\s*\(/;
+
+/** Sleeps in the spec's own (Node) code: `new Promise(...)` whose body calls `setTimeout` (bare or as a member, e.g. `globalThis.setTimeout`), and the same inside a string or template literal (page-side code). */
 export function countSleeps(source: string): number {
   const parser = tseslint.parser as unknown as { parseForESLint: (code: string, opts: object) => { ast: unknown } };
   const { ast } = parser.parseForESLint(source, { sourceType: 'module' });
   let sleeps = 0;
   walk(ast as Node, (n) => {
+    if (n.type === 'Literal' && typeof n.value === 'string' && STRING_SLEEP.test(n.value)) sleeps++;
+    if (n.type === 'TemplateLiteral' && STRING_SLEEP.test((n.quasis as { value: { raw: string } }[]).map((q) => q.value.raw).join(' '))) sleeps++;
     if (n.type !== 'NewExpression' || name(n.callee) !== 'Promise') return;
     const calls: string[] = [];
     for (const a of n.arguments as unknown[]) {
@@ -209,6 +214,9 @@ describe('e2e raw waits (sleep counter)', () => {
   it('counts new Promise setTimeout sleeps but not test.setTimeout or other promises', () => {
     expect(countSleeps('await new Promise((r) => setTimeout(r, 100));')).toBe(1);
     expect(countSleeps('await new Promise((r) => globalThis.setTimeout(r, 100));')).toBe(1);
+    expect(countSleeps("await page.evaluate('new Promise((r) => setTimeout(r, 450))');")).toBe(1);
+    expect(countSleeps('await page.evaluate(`new Promise((r) => { const t = setTimeout(r, 150); r(t); })`);')).toBe(1);
+    expect(countSleeps("await page.evaluate('new Promise((r) => requestAnimationFrame(r))');")).toBe(0);
     expect(countSleeps('test.setTimeout(60000); const p = new Promise((r) => r(1));')).toBe(0);
   });
 });

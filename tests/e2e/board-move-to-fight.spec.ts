@@ -74,7 +74,8 @@ test('board: move a piece into a contest, the result card shows, a key returns t
   await info.attach('board-move-to-fight-card', { body: card, contentType: 'image/png' });
 
   // The card stays at least 300 ms, then any key returns to the grid.
-  await page.evaluate('new Promise((r) => setTimeout(r, 450))');
+  await page.evaluate('window.__cardAt = performance.now()');
+  await waitFor(page, 'the result card has been up 450 ms', 'performance.now() - window.__cardAt >= 450');
   await hold(page, ['Space']);
   await page.evaluate(raf2);
   const grid = await canvas.screenshot({ path: `${DIR}/board-move-to-fight-grid.png` });
