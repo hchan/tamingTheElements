@@ -10,7 +10,13 @@ describe('codeLabel punctuation and numpad', () => {
   });
   it('prefixes numpad keys and passes unknown codes through', () => {
     expect(codeLabel('Numpad7')).toBe('Num 7');
-    expect(codeLabel('Period')).toBe('Period');
+    expect(codeLabel('IntlRo')).toBe('IntlRo');
+  });
+  it('maps Comma, Period and Quote to glyphs so the P1 bar matches the P2 bar', () => {
+    expect(codeLabel('Comma')).toBe(',');
+    expect(codeLabel('Period')).toBe('.');
+    expect(codeLabel('Quote')).toBe("'");
+    expect(actionKeyLabel(SF_PRESET_BINDINGS, 'slot5')).toBe(',');
   });
 });
 

@@ -166,7 +166,7 @@ describe('the fighting-game preset', () => {
   });
   it('moves Tag, Trap and Cleanse off the default keys and the hints name the bound key', () => {
     const name = (a: Parameters<typeof actionKeyLabel>[1]): string | undefined => actionKeyLabel(SF_PRESET_BINDINGS, a);
-    expect([name('slot3'), name('slot4'), name('slot5')]).toEqual(['N', 'M', 'Comma']);
+    expect([name('slot3'), name('slot4'), name('slot5')]).toEqual(['N', 'M', ',']);
     expect([name('trap'), name('cleanse'), name('elemental')]).toEqual(['P', ';', 'Y']);
     expect([name('super'), name('dash'), name('guard'), name('weather')]).toEqual(['O', 'L', 'I', 'U']);
     // Charge keeps its 8 on its box under the preset, and Semicolon reads as the glyph.
