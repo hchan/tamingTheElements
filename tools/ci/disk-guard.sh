@@ -22,6 +22,7 @@
 #   <ISO UTC time> free=<N>G used=<N>% worktrees_removed=<N>
 # A failed action prints `FAILED: <what> (exit N): <first error line>` (git's own message: locked, dirty, ...); failed
 # `git worktree remove` reasons are counted and printed as `N x <reason>` before `free after`.
+# Exit status (go mode only): 1 when an action FAILED, a tier stalled, or free space after is still under FLOOR_GB; dry, report, try, line: 0.
 # Lock: `go` takes $HOME/claudetmp/disk-guard.lock (mkdir + pid); a second `go` prints one line and exits 0 at once.
 # Time limit: each tier body runs in a background subshell for at most DISK_GUARD_TIER_SEC (default 300) seconds;
 # past that it is killed, `tier N stalled` is logged and the next tier runs.
@@ -62,7 +63,9 @@ log_trend() {  # append this run's line; never let logging fail the guard
 }
 LOCKD=$HOME/claudetmp/disk-guard.lock; have_lock=0
 FAILF=$HOME/claudetmp/disk-guard.failed.$$
-cleanup() { log_trend; rm -f "$FAILF"; [ "$have_lock" = 1 ] && rm -rf "$LOCKD"; return 0; }
+FAILN=$HOME/claudetmp/disk-guard.failcount.$$  # one byte per failed action or stalled tier; a file survives the tier subshells
+note_fail() { printf x >> "$FAILN" 2>/dev/null; return 0; }
+cleanup() { log_trend; rm -f "$FAILF" "$FAILN"; [ "$have_lock" = 1 ] && rm -rf "$LOCKD"; return 0; }
 trap cleanup EXIT
 trap 'exit 143' TERM INT
 TIER_SEC=${DISK_GUARD_TIER_SEC:-300}; RMF=$HOME/claudetmp/disk-guard.removed.$$
@@ -73,7 +76,7 @@ run_body() {  # run_body <fn>: run a tier body with the time limit; a stalled on
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     if [ "$t" -ge "$TIER_SEC" ]; then
-      pkill -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null
+      pkill -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null; note_fail
       echo "tier $tier_n stalled (over ${TIER_SEC}s), moving on"
       trend_append "$(printf '%s tier=%s stalled=%ss' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tier_n" "$TIER_SEC")"
       break
@@ -114,7 +117,7 @@ act() {  # act <description> <command...>; on failure print WHY (the command's o
     out=$("$@" 2>&1); rc=$?
     if [ "$rc" = 0 ]; then echo "done: $d"; else
       out=$(printf '%s\n' "$out" | head -n 1 | cut -c1-300)  # git's first stderr line is the reason
-      echo "FAILED: $d (exit $rc): ${out:-no error text}"
+      echo "FAILED: $d (exit $rc): ${out:-no error text}"; note_fail
       case "$d" in "git worktree remove "*)  # reason with quoted paths blanked, counted in the summary
         printf '%s\n' "$(printf '%s' "${out:-no error text}" | sed "s/'[^']*'/PATH/g")" >> "$FAILF" 2>/dev/null;; esac
     fi
@@ -217,7 +220,7 @@ tier1_prune() {  # the prune tool owns tier 1 when present; returns 0 only when 
     out=$(cd "$REPO" && corepack pnpm worktree:prune $PRUNE_ARGS 2>&1); rc=$?
     if [ "$rc" != 0 ]; then
       echo "FAILED: worktree:prune (exit $rc): $(printf '%s\n' "$out" | tail -n 1 | cut -c1-300); falling back to the loop"
-      [ "$round" -gt 1 ] && return 0; return 1
+      [ "$round" -gt 1 ] && { note_fail; return 0; }; return 1
     fi
     echo "done: worktree:prune $PRUNE_ARGS (round $round)"; printf '%s\n' "$out" | tail -n 5
     printf '%s\n' "$out" | grep -q '^removed ' || break  # a round that removes nothing ends the loop
@@ -374,4 +377,12 @@ top_worktrees() {  # the five largest worktrees (du), so a human sees where the 
   du -sk "$WT"/* 2>/dev/null | sort -rn | head -n 5 | awk '{printf "  %.1fG %s\n", $1/1048576, $2}'
 }
 top_worktrees
-if [ "$MODE" = go ]; then fail_summary; echo "free after: $(free_gb)G (was ${avail}G)"; fi
+if [ "$MODE" = go ]; then
+  fail_summary; free_end=$(free_gb); echo "free after: ${free_end}G (was ${avail}G)"
+  # Honest exit status: a failed action, a stalled tier or free space still under the launch floor is exit 1 (go mode only).
+  nfail=$(wc -c < "$FAILN" 2>/dev/null | tr -d ' '); nfail=${nfail:-0}
+  if [ "$nfail" -gt 0 ]; then echo "disk-guard: ${nfail} failed action(s) or stalled tier(s)"; exit 1; fi
+  # Tests stub free space (DISK_GUARD_FREE_SEQ) at low values on purpose: the floor check is off there unless DISK_GUARD_CHECK_FLOOR=1.
+  if [ "$free_end" -lt "$FLOOR" ] && { [ -z "${DISK_GUARD_FREE_SEQ:-}" ] || [ -n "${DISK_GUARD_CHECK_FLOOR:-}" ]; }; then echo "disk-guard: ${free_end}G free is still under the floor (${FLOOR}G)"; exit 1; fi
+fi
+exit 0
