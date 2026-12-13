@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 // Never spawn ideas-stale with --apply: it moves files.
 const run = (tool: string, arg: string) =>
-  spawnSync('corepack', ['pnpm', 'exec', 'tsx', `tools/ci/${tool}.ts`, arg], { encoding: 'utf8' });
+  spawnSync('corepack', ['pnpm', 'exec', 'tsx', `tools/ci/${tool}.ts`, arg], { encoding: 'utf8', timeout: 60_000 });
 
 describe.each([
   ['ideas-stale', 'stale in-progress'],

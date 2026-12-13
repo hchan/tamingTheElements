@@ -25,11 +25,11 @@ afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 describe('tools/ci/idea-relink.ts arguments', () => {
   it('rejects an unknown flag with exit 2 and writes nothing; --help exits 0 and writes nothing', () => {
     const md = setup();
-    const bad = spawnSync(tsx, [tool, '--chek'], { cwd: root, encoding: 'utf8' });
+    const bad = spawnSync(tsx, [tool, '--chek'], { cwd: root, encoding: 'utf8', timeout: 60_000 });
     expect(bad.status).toBe(2);
     expect(bad.stderr).toContain('--chek');
     expect(readFileSync(md, 'utf8')).toBe(LINK);
-    const help = spawnSync(tsx, [tool, '--help'], { cwd: root, encoding: 'utf8' });
+    const help = spawnSync(tsx, [tool, '--help'], { cwd: root, encoding: 'utf8', timeout: 60_000 });
     expect(help.status).toBe(0);
     expect(help.stdout).toContain('usage: idea-relink.ts [--check]');
     expect(readFileSync(md, 'utf8')).toBe(LINK);
