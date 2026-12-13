@@ -39,8 +39,10 @@ run gaps "$PY" -I "$HERE/gaps.py" "$S/blockin" "$S/brief.json"
 # blockin.py determinism: two runs of the real brazgor brief into the default (gitignored) out dir, hash every output file.
 BO="$ROOT/imgWorkArea/hero-sd/brazgor/blockin"
 blockin_hash() { "$PY" -I "$HERE/blockin.py" brazgor >/dev/null && (cd "$BO" && find . -type f ! -name preview.png | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256); }
-if h1=$(blockin_hash) && h2=$(blockin_hash); then
-  if [ "$h1" = "$h2" ] && [ -n "$h1" ]; then echo "PASS blockin determinism"; else echo "FAIL blockin determinism (two runs differ)"; rc=1; fi
+blockin_count() { find "$BO" -type f ! -name preview.png 2>/dev/null | wc -l | tr -d ' '; }
+if h1=$(blockin_hash) && n1=$(blockin_count) && h2=$(blockin_hash); then
+  if [ "$n1" = "0" ]; then echo "FAIL blockin determinism (no output files)"; rc=1
+  elif [ "$h1" = "$h2" ] && [ -n "$h1" ]; then echo "PASS blockin determinism"; else echo "FAIL blockin determinism (two runs differ)"; rc=1; fi
 else
   echo "FAIL blockin (run failed)"; rc=1
 fi
