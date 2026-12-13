@@ -5,6 +5,7 @@ import { FIRST_RUN_KEY } from './first-run-hint';
 import { ARCADE_RACES } from './arcade-pick';
 import { TOUR_KEY, loadRun } from './tour-store';
 import { serializeRun, startRun, type TourRun } from './tour-model';
+import { createPauseDialog } from '../a11y/pause-dialog';
 import { tourScreen, type TourDeps } from './tour';
 import { TOUR_AGAIN_ID, TOUR_ENDING_ID } from '@ui/screens/tour';
 import { setSavedPrefs } from '../platform/a11y/prefs';
@@ -263,6 +264,20 @@ describe('versus splash and battle start', () => {
     expect(r.host.querySelector('#tourSplash')).toBeNull();
     expect(r.host.querySelector('#battle')).not.toBeNull();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('Escape in a battle pauses instead of leaving to the menu', () => {
+    vi.useFakeTimers();
+    const r = toStage();
+    $('tourFight').click();
+    vi.advanceTimersByTime(1200);
+    expect(r.host.querySelector('#battle')).not.toBeNull();
+    const onPause = vi.fn();
+    const dialog = createPauseDialog({ onPause, onResume: vi.fn() });
+    press('Escape');
+    expect(r.navigate).not.toHaveBeenCalled();
+    expect(onPause).toHaveBeenCalledTimes(1);
+    dialog.destroy();
   });
 
   it.each([['Enter'], [' ']])('%j skips the splash at once', (k) => {
