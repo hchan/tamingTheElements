@@ -180,13 +180,35 @@ export function srcTestsStaleLines(changed: string[], durations: Parameters<type
   return [...stale.map((r) => `error: stale srcTests in tools/ci/e2e-durations.json: ${r.spec} recorded ${String(r.recorded ?? 'none')}, tree has ${r.actual}`), `fix: ${SRC_TESTS_FIX} (then commit tools/ci/e2e-durations.json)`];
 }
 
-/** Reads the branch diff against main and the durations file; any git or read failure checks nothing (this guard never blocks on its own errors). */
-function checkSrcTestsInBranch(): string[] {
+/** Real readers for the srcTests guard; tests inject failing ones. */
+export const srcTestsReaders = {
+  changed: (): string[] => execFileSync('git', ['diff', '--name-only', 'main...HEAD'], { encoding: 'utf8' }).split('\n').filter(Boolean),
+  durations: (): Parameters<typeof staleSrcTests>[0] => JSON.parse(readFileSync('tools/ci/e2e-durations.json', 'utf8')) as Parameters<typeof staleSrcTests>[0],
+};
+
+/**
+ * Reads the branch diff against main and the durations file. A git or read failure checks nothing and never blocks (the exit code is unchanged),
+ * but prints one stderr line `guard skipped: <what> unreadable` so a builder does not report clean on a silently disabled guard.
+ */
+export function checkSrcTestsInBranch(readers: typeof srcTestsReaders = srcTestsReaders, warn: (line: string) => void = (l) => console.error(l)): string[] {
+  let changed: string[];
   try {
-    const changed = execFileSync('git', ['diff', '--name-only', 'main...HEAD'], { encoding: 'utf8' }).split('\n').filter(Boolean);
-    const durations = JSON.parse(readFileSync('tools/ci/e2e-durations.json', 'utf8')) as Parameters<typeof staleSrcTests>[0];
+    changed = readers.changed();
+  } catch {
+    warn('guard skipped: git diff main...HEAD unreadable');
+    return [];
+  }
+  let durations: Parameters<typeof staleSrcTests>[0];
+  try {
+    durations = readers.durations();
+  } catch {
+    warn('guard skipped: tools/ci/e2e-durations.json unreadable');
+    return [];
+  }
+  try {
     return srcTestsStaleLines(changed, durations, buildTestsIn());
   } catch {
+    warn('guard skipped: spec test counts unreadable');
     return [];
   }
 }
