@@ -1,4 +1,7 @@
-// usage: tsx h.mts A B seeds [flags: void,flat,pA=0..2,pB=0..2,level=N]
+// usage: tsx h.mts A B seeds [flags: void,flat,detail,pA=0..2,pB=0..2,level=1..5]
+import { parseIntArg } from '../cli-int.mts';
+const USAGE = 'usage: tsx tools/sim/low-races/h.mts A B seeds [level=1..5] [pA=0..2] [pB=0..2] [flat] [void] [detail]';
+const usageFail = (msg: string): never => { console.error(msg); console.error(USAGE); process.exit(2); };
 const R = process.cwd() + '/';
 const rm = await import(R + 'tools/sim/run-match.ts');
 const { collectCommands } = await import(R + 'src/core/agents/agent.ts');
@@ -15,12 +18,15 @@ const { ABILITY_DEFS } = await import(R + 'src/core/sim/systems/projectile.ts');
 const by: Record<string, number> = {};
 const cnt: Record<string, number> = {};
 const [A, B, seedsS, ...fl] = process.argv.slice(2);
-const seeds = Number(seedsS);
+if (!A || !B) usageFail('missing hero argument');
+for (const f of fl) if (!/^(level|pA|pB)=/.test(f) && !['flat', 'void', 'detail'].includes(f)) usageFail(`unknown flag: ${f}`);
+const seeds = parseIntArg(seedsS, 'seeds', { min: 1, max: 100000, fail: usageFail });
 const flag = (n: string) => fl.find((f) => f.startsWith(n + '='))?.split('=')[1];
+const pol = (n: string) => (flag(n) === undefined ? undefined : parseIntArg(flag(n), n, { min: 0, max: 2, fail: usageFail }));
 const origEl = new Map<any, string>();
-const level = Number(flag('level') ?? 3);
-const pA = flag('pA') === undefined ? undefined : Number(flag('pA'));
-const pB = flag('pB') === undefined ? undefined : Number(flag('pB'));
+const level = parseIntArg(flag('level'), 'level', { min: 1, max: 5, fallback: 3, fail: usageFail });
+const pA = pol('pA');
+const pB = pol('pB');
 if (fl.includes('flat')) for (const k of Object.keys(ARCADE_RACE_NUMBERS)) (ARCADE_RACE_NUMBERS as any)[k] = [4000, 1000];
 let w = 0, d = 0, ticks = 0, firstA = 0, firstN = 0, dealA = 0, dealB = 0, dashA = 0, dashB = 0, _fhA = 0, _fhB = 0;
 for (let k = 0; k < seeds; k++) {
