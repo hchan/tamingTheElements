@@ -8,6 +8,7 @@ import { restingSec, type OnlineClient, type OnlineEvent, type OnlineFailure } f
 import { downloadReport } from './download';
 import { createLadderRecorder, showRankRow } from './online-ladder';
 import { createSaveStore } from '../platform/storage/create-save-store';
+import type { SaveStore } from '../platform/storage/save-store';
 import { destroyGame } from './game-handle';
 import { ONLINE_LIVE_CLASS, type OnlineArena } from './online-arena';
 import {
@@ -36,6 +37,9 @@ import { createQuickView, type QuickView } from './online-quick-view';
  * (or a client that was replaced) never touches the page again. Network, clocks and storage come in through `QuickDeps`.
  */
 export type { QuickDeps };
+
+/** One ladder save store for the whole tab: a new store per match result leaked a BroadcastChannel each time. */
+let ladderStore: SaveStore | undefined;
 
 class QuickScreen implements Screen, QuickHost {
   gen = 0;
@@ -66,7 +70,7 @@ class QuickScreen implements Screen, QuickHost {
   lastEnd: MatchEndRecord | undefined;
   /** A resting notice that arrived during a match: shown when it ends. */
   restAfter = false;
-  private readonly ladder = createLadderRecorder(() => createSaveStore(() => this.deps.wallNow()), () => this.deps.wallNow());
+  private readonly ladder = createLadderRecorder(() => (ladderStore ??= createSaveStore(() => this.deps.wallNow())),() => this.deps.wallNow());
   /** Records the match, then (read back from what was saved) shows the new rank title if this match is still the one on screen. */
   rank(g: number, m: MatchEvent, winner: number | null): void {
     void this.ladder(m.matchId, this.side, winner).then((l) => { if (g === this.gen && this.current === m) showRankRow(this.view?.root ?? document.body, l); });

@@ -60,6 +60,14 @@ export function idbAvailable(): boolean {
   }
 }
 
+let tabSenderId: string | undefined;
+
+/** One sender id per tab (module-level), so every store in this tab recognises its siblings' saves as its own. */
+function tabId(now: () => number): string {
+  tabSenderId ??= typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(now());
+  return tabSenderId;
+}
+
 /** Warns when another tab saves (BroadcastChannel also reaches other stores in this same tab; only other tabs are worth a warning). */
 function warnOnOtherTabSave(channel: ChannelLike | null | undefined, self: string, say: (text: string) => void): void {
   channel?.addEventListener('message', (e) => {
@@ -130,7 +138,7 @@ export function createIdbSaveStore(
     });
     return p;
   };
-  const self = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(now());
+  const self = tabId(now);
   const channel = options.channel === undefined ? defaultChannel() : options.channel;
   warnOnOtherTabSave(channel, self, say);
   const local = mirror ? createLocalSaveStore(mirror, now) : undefined;
