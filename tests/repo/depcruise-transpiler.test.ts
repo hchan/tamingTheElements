@@ -16,7 +16,7 @@ describe('.dependency-cruiser.cjs transpiler setup', () => {
     const run = spawnSync(
       process.execPath,
       ['node_modules/dependency-cruiser/bin/dependency-cruiser.mjs', 'src/core/rng', '--config', '.dependency-cruiser.cjs'],
-      { encoding: 'utf8' },
+      { encoding: 'utf8', timeout: 120_000 },
     );
     expect(run.stdout + run.stderr).not.toContain('missing-tsc-transpiler');
     expect(run.status).toBe(0);

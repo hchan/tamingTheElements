@@ -17,7 +17,7 @@ const git = scratchGit(() => repo);
 function run(call: string): string[] {
   const script = join(SCRATCH, 'run.mts');
   writeFileSync(script, `import { changedFiles } from ${JSON.stringify(MODULE)};\nprocess.stdout.write(JSON.stringify(${call}));\n`);
-  return (JSON.parse(execFileSync(TSX, [script], { cwd: repo, encoding: 'utf8' })) as string[]).sort();
+  return (JSON.parse(execFileSync(TSX, [script], { cwd: repo, encoding: 'utf8', timeout: 60_000 })) as string[]).sort();
 }
 
 beforeEach(() => {

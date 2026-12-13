@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 const root = resolve(__dirname, '../..');
 const gen = join(root, 'tools/gen/gen-ability-sounds.mjs');
 const build = join(root, 'tools/relay-package/build.mjs');
-const run = (script: string, args: string[]) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+const run = (script: string, args: string[]) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', timeout: 60_000 });
 
 const scratch = join(root, '.scratch/mjs-tools-argv');
 mkdirSync(scratch, { recursive: true });

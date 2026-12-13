@@ -53,7 +53,7 @@ describe('install-ability-icons.py fails closed', () => {
     }
     const file = join(work, 'approval.json');
     writeFileSync(file, JSON.stringify(approvals));
-    const r = spawnSync('python3', ['-I', TOOL, src, file, '--check'], { encoding: 'utf8' });
+    const r = spawnSync('python3', ['-I', TOOL, src, file, '--check'], { encoding: 'utf8', timeout: 60_000 });
     return { status: r.status, out: `${r.stdout}${r.stderr}` };
   };
   it('accepts the real approval with its candidates', () => {

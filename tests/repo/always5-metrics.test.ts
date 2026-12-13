@@ -77,7 +77,7 @@ describe('unknown subcommand', () => {
     expect(main([])).toBe(0);
   });
   it('the script exits 2 with usage on stderr for a bogus subcommand', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/always5-metrics.ts', 'bogus'], { encoding: 'utf8' });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/always5-metrics.ts', 'bogus'], { encoding: 'utf8', timeout: 60_000 });
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('usage');
   });
