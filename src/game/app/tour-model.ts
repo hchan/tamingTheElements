@@ -138,8 +138,10 @@ export function parseRun(raw: string | null | undefined): TourRun | undefined {
   const base = { seed: r.seed, hero: hero as CharacterId[], stage: r.stage, continues: r.continues, status };
   if (r.v === 1) return base;
   const roster = r.roster;
-  const known = (id: unknown): boolean => CHARACTERS.some((c) => c.id === id);
-  if (!Array.isArray(roster) || roster.length < TOUR_TEAM_SIZE || !roster.every(known)) return undefined;
+  const known = (id: unknown): boolean => ARCADE_RACES.some((h) => h === id);
+  if (!Array.isArray(roster) || roster.length < TOUR_TEAM_SIZE || new Set(roster).size !== roster.length || !roster.every(known)) {
+    return undefined;
+  }
   if (!PLAYABLE_ELEMENTS.every((e) => roster.some((id) => elementOf(id as CharacterId) === e))) return undefined;
   return { ...base, roster: roster as CharacterId[] };
 }

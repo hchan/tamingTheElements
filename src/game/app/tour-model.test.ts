@@ -120,4 +120,11 @@ describe('roster pin', () => {
     expect(parseRun(serializeRun({ ...run, roster: ['fiara', 'nope', 'rokcore'] as CharacterId[] }))).toBeUndefined();
     expect(parseRun(serializeRun({ ...run, roster: HERO }))).toBeUndefined();
   });
+
+  it('rejects a roster with a repeated hero or the Void boss', () => {
+    const run = startRun(HERO, 5);
+    const roster = run.roster ?? [];
+    expect(parseRun(serializeRun({ ...run, roster: [...roster, roster[0] as CharacterId] }))).toBeUndefined();
+    expect(parseRun(serializeRun({ ...run, roster: [...roster, 'eternal-void' as CharacterId] }))).toBeUndefined();
+  });
 });
