@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { gitInit } from './helpers/git-fixture';
 
 const scratch = join(process.cwd(), '.scratch');
 mkdirSync(scratch, { recursive: true });
@@ -15,7 +16,7 @@ function setup(): string {
   mkdirSync(join(root, 'ideas/brainstorm'), { recursive: true });
   writeFileSync(join(root, 'ideas/done/x.md'), '# x\n');
   writeFileSync(join(root, 'ideas/done/y.md'), LINK);
-  spawnSync('git', ['init', '-q'], { cwd: root });
+  gitInit(root);
   return join(root, 'ideas/done/y.md');
 }
 
