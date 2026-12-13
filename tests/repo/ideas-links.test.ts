@@ -12,12 +12,23 @@ function all(): string[] {
 
 /** Relative markdown links in ideas/*.md outside code fences that do not resolve. */
 function dangling(): string[] {
+  return scan(root, DIRS).bad;
+}
+
+/** Scan `<base>/ideas/<dir>` for each dir; reports missing dirs and the number of .md files scanned. */
+function scan(base: string, dirs: string[]): { bad: string[]; scanned: number; missing: string[] } {
   const bad: string[] = [];
-  for (const d of DIRS) {
-    const dir = join(root, 'ideas', d);
-    if (!existsSync(dir)) continue;
+  const missing: string[] = [];
+  let scanned = 0;
+  for (const d of dirs) {
+    const dir = join(base, 'ideas', d);
+    if (!existsSync(dir)) {
+      missing.push(d);
+      continue;
+    }
     for (const f of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
       const file = join(dir, f);
+      scanned++;
       let fenced = false;
       for (const line of readFileSync(file, 'utf8').split('\n')) {
         if (/^\s*(```|~~~)/.test(line)) {
@@ -39,11 +50,23 @@ function dangling(): string[] {
       }
     }
   }
-  return bad;
+  return { bad, scanned, missing };
 }
 
 describe('ideas links', () => {
   it('every relative markdown link in ideas/{brainstorm,in-progress,done} resolves', () => {
     expect(dangling()).toEqual([]);
+  });
+
+  it('scans real files in every expected ideas subdir (no vacuous pass)', () => {
+    const r = scan(root, DIRS);
+    expect(r.missing).toEqual([]);
+    expect(r.scanned).toBeGreaterThan(0);
+  });
+
+  it('a scan over missing dirs reports them and scans nothing', () => {
+    const r = scan(join(root, 'does-not-exist'), DIRS);
+    expect(r.missing).toEqual(DIRS);
+    expect(r.scanned).toBe(0);
   });
 });
