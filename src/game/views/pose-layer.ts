@@ -124,7 +124,7 @@ export class PoseLayer {
         }
         case SimEventKind.dashed: {
           const d = e['dir'] ?? 0;
-          this.start(e.sourceId & (SLOTS - 1), PoseKind.dash, d === 0 || d === 1 || d === 7 ? 1 : -1, 1);
+          this.start(e.sourceId & (SLOTS - 1), PoseKind.dash, this.leanSide(e.sourceId & (SLOTS - 1), d), 1);
           break;
         }
         case SimEventKind.tagIn:
@@ -184,6 +184,12 @@ export class PoseLayer {
     this.projectiles.endFrame();
     this.ghosts.fade();
     this.shake.update(this.deps.scene);
+  }
+
+  /** Lean side (+1 right, -1 left) of an 8-way dir; straight up or down (no x part) uses the hero's facing, right if that is vertical too. */
+  private leanSide(slot: number, dir: number): number {
+    const sign = (d: number): number => (d === 0 || d === 1 || d === 7 ? 1 : d >= 3 && d <= 5 ? -1 : 0);
+    return sign(dir) || sign(this.s.face[slot] ?? 0) || 1;
   }
 
   private start(slot: number, kind: number, dir: number, power: number): void {
@@ -284,7 +290,7 @@ export class PoseLayer {
   /** The cast pose, depth pulse and release flare for the caster `best` of `p`. */
   private castFrom(best: number, p: RenderProjectile): void {
     if (this.clk.fxMs - (this.depth.castAt[best] ?? -1e9) >= PROJ_CAST_GAP_MS) this.depth.castPulse(best, PROJ_CAST_Z);
-    this.start(best, PoseKind.cast, p.dir === 0 || p.dir === 1 || p.dir === 7 ? 1 : -1, 1);
+    this.start(best, PoseKind.cast, this.leanSide(best, p.dir), 1);
     this.vfx.release(best);
   }
 
