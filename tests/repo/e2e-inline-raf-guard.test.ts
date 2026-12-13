@@ -6,7 +6,7 @@ import { repoRoot as ROOT } from './helpers/repo-root';
 /**
  * E2E specs use the shared two-frame helper `frames` from tests/e2e/support/wait.ts instead of inlining
  * `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`. The files below have not been migrated yet;
- * the list only shrinks (a migrated file must be removed from it, and a new inline copy fails the test).
+ * the list only shrinks (it also holds the N-frame form, `framesN`) (a migrated file must be removed from it, and a new inline copy fails the test).
  */
 const NOT_YET_MIGRATED: readonly string[] = [
   'ability-cue-shots.spec.ts',
@@ -84,6 +84,7 @@ const NOT_YET_MIGRATED: readonly string[] = [
   'idle-motif.spec.ts',
   'ko-fx-shot.spec.ts',
   'life-readout.spec.ts',
+  'light-cycle.spec.ts',
   'manual-fx-age.spec.ts',
   'nykra-void-rim.spec.ts',
   'own-element-fx.spec.ts',
@@ -118,6 +119,8 @@ const NOT_YET_MIGRATED: readonly string[] = [
   'turn-flip-shots.spec.ts',
   'tutorial.spec.ts',
   'wall-tuck-shots.spec.ts',
+  'weather-d5-badge.spec.ts',
+  'weather-particles.spec.ts',
   'water-props-shot.spec.ts',
   'wipe-pop-shots.spec.ts',
 ];
@@ -125,6 +128,9 @@ const NOT_YET_MIGRATED: readonly string[] = [
 const E2E = join(ROOT, 'tests/e2e');
 const HELPER = 'support/wait.ts';
 const INLINE = /new Promise\(\(?r\)?\s*=>\s*requestAnimationFrame\(\(\)\s*=>\s*requestAnimationFrame\(r\)\)\)/;
+
+/** The N-frame variant (`let n = ...; const f = () => (--n <= 0 ? r() : requestAnimationFrame(f))`): use `framesN` from support/wait.ts. */
+const INLINE_N = /--n\s*<=\s*0\s*\?\s*r\(\)\s*:\s*requestAnimationFrame\(f\)/;
 
 function tsFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -136,7 +142,7 @@ function tsFiles(dir: string): string[] {
 
 const inlined = tsFiles(E2E)
   .map((p) => relative(E2E, p))
-  .filter((rel) => rel !== HELPER && INLINE.test(readFileSync(join(E2E, rel), 'utf8')))
+  .filter((rel) => rel !== HELPER && (INLINE.test(readFileSync(join(E2E, rel), 'utf8')) || INLINE_N.test(readFileSync(join(E2E, rel), 'utf8'))))
   .sort();
 
 describe('e2e inline rAF guard', () => {
@@ -145,7 +151,7 @@ describe('e2e inline rAF guard', () => {
     expect(inlined.length).toBeGreaterThan(0);
   });
 
-  it('no e2e file outside the allowlist inlines the two-frame rAF promise (use `frames` from support/wait.ts)', () => {
+  it('no e2e file outside the allowlist inlines an rAF wait (use `frames` or `framesN` from support/wait.ts)', () => {
     expect(inlined.filter((f) => !NOT_YET_MIGRATED.includes(f))).toEqual([]);
   });
 
@@ -153,7 +159,9 @@ describe('e2e inline rAF guard', () => {
     expect(NOT_YET_MIGRATED.filter((f) => !inlined.includes(f))).toEqual([]);
   });
 
-  it('the shared helper exists', () => {
-    expect(readFileSync(join(E2E, HELPER), 'utf8')).toContain('export const frames');
+  it('the shared helpers exist', () => {
+    const src = readFileSync(join(E2E, HELPER), 'utf8');
+    expect(src).toContain('export const frames');
+    expect(src).toContain('export const framesN');
   });
 });

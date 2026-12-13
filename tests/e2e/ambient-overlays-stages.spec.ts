@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
-import { waitFor, waitForArena } from './support/wait';
+import { framesN, waitFor, waitForArena } from './support/wait';
 
 // Ambient weather overlays on the element stages (follow-up to weather-haze-shot-check, view only): each hero calls its own
 // weather (setWeatherCharge + weather command) so the stage swaps to that element's floor, then every overlay state is
@@ -11,8 +11,6 @@ const STATES = ['heatHaze', 'fog', 'sandstorm', 'ashFall', 'rain', 'storm'] as c
 const CASES: ReadonlyArray<readonly [string, string, number]> = [['fire', 'sindarosa', 1], ['water', 'curomo', 2], ['earth', 'rokcore', 3], ['air', 'echo', 4]];
 const SHOT_DIR = process.env['SHOT_DIR'];
 
-const frames = (page: Page, n = 2): Promise<unknown> =>
-  page.evaluate(`new Promise((r) => { let n = ${String(n)}; const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
 const step = (page: Page, n: number, cmd = 0): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)}, [${String(cmd)}, 0])`);
 const overlay = (page: Page, state?: string): Promise<{ state: string; particles: number } | undefined> =>
   page.evaluate(`window.__TTE__.arena.ambientOverlay(${state === undefined ? '' : JSON.stringify(state)})`);
@@ -38,7 +36,7 @@ for (const [element, hero, stage] of CASES) {
       for (const state of STATES) {
         await overlay(page, state);
         await step(page, 20);
-        await frames(page, 10);
+        await framesN(page, 10);
         const s = await overlay(page);
         expect(s?.state).toBe(state);
         if (SHOT_DIR) {
