@@ -19,12 +19,13 @@ function run(freeGb: number, extra: Record<string, string>, args: string[] = ['g
   try {
     const r = spawnSync('bash', [SCRIPT, ...args], {
       encoding: 'utf8',
+      timeout: 120_000,
       env: { ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
         T1_GB: '40', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', T7_GB: '40', ...extra },
     });
     return { status: r.status, out: r.stdout + r.stderr };
   } finally {
-    spawnSync('chmod', ['-R', 'u+w', dir]);
+    spawnSync('chmod', ['-R', 'u+w', dir], { timeout: 60_000 });
     rmSync(dir, { recursive: true, force: true });
   }
 }

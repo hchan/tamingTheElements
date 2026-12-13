@@ -17,6 +17,7 @@ function setup() {
     writeFileSync(join(dir, 'free.txt'), '10\n');
     return execFileSync('bash', [SCRIPT, mode], {
       encoding: 'utf8',
+      timeout: 120_000,
       env: {
         ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
         T1_GB: '50', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', T7_GB: '0', IDLE_MIN: '0', ...tiers,
@@ -73,7 +74,7 @@ describe('disk-guard tier 1 prune tool and tte-e2e-build', () => {
       // script present, success: the tool is invoked with the flags and the loop is skipped
       const out1 = run('go', {}, path);
       expect(out1).toContain('done: worktree:prune --apply --salvage --max 40 --min-age 120');
-      expect(execFileSync('cat', [marker], { encoding: 'utf8' })).toContain('pnpm worktree:prune --apply --salvage --max 40 --min-age 120');
+      expect(execFileSync('cat', [marker], { encoding: 'utf8', timeout: 60_000 })).toContain('pnpm worktree:prune --apply --salvage --max 40 --min-age 120');
       expect(existsSync(merged2)).toBe(true);
       // script present, failing: falls back to the loop
       const out2 = run('go', { FAKE_RC: '3' }, path);

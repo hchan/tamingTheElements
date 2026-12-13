@@ -22,10 +22,11 @@ describe('disk-guard tier 7 (harder reclaim)', () => {
       mkdirSync(join(dir, 'Library', 'Logs'), { recursive: true });
       writeFileSync(join(dir, 'Library', 'Logs', 'old.log'), 'x');
       writeFileSync(join(dir, 'Library', 'Logs', 'dev.tte.keep.log'), 'x');
-      execFileSync('touch', ['-t', '202001010000', join(dir, 'Library', 'Logs', 'old.log'), join(dir, 'Library', 'Logs', 'dev.tte.keep.log')]);
+      execFileSync('touch', ['-t', '202001010000', join(dir, 'Library', 'Logs', 'old.log'), join(dir, 'Library', 'Logs', 'dev.tte.keep.log')], { timeout: 60_000 });
       writeFileSync(join(dir, 'free.txt'), '10\n');
       const out = execFileSync('bash', [SCRIPT, 'go'], {
         encoding: 'utf8',
+        timeout: 120_000,
         env: { ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
           T1_GB: '50', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', T7_GB: '50', IDLE_MIN: '0' },
       });
