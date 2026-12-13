@@ -30,7 +30,7 @@ describe('parseBoardPaperArgs', () => {
     if ('error' in r) expect(r.error).toContain('--ai');
   });
   it('exits 2 on an unknown --ai value', () => {
-    const r = spawnSync(process.execPath, ['--import', 'tsx', 'tools/sim/board-paper.ts', '--ai', 'bogus'], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, ['--import', 'tsx', 'tools/sim/board-paper.ts', '--ai', 'bogus'], { encoding: 'utf8', timeout: 60_000 });
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('--ai');
   });
@@ -44,7 +44,7 @@ describe('parseBoardPaperArgs', () => {
     expect('error' in r).toBe(true);
   });
   it('exits 2 on an unknown flag, 0 with --power-points and prints the held line only then', () => {
-    const run = (...a: string[]) => spawnSync(process.execPath, ['--import', 'tsx', 'tools/sim/board-paper.ts', ...a], { encoding: 'utf8' });
+    const run = (...a: string[]) => spawnSync(process.execPath, ['--import', 'tsx', 'tools/sim/board-paper.ts', ...a], { encoding: 'utf8', timeout: 60_000 });
     expect(run('--bogus', '5', '6').status).toBe(2);
     const on = run('30', '--power-points');
     expect(on.status).toBe(0);

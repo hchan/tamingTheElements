@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
 const run = (script: string, ...a: string[]) =>
-  spawnSync('corepack', ['pnpm', 'exec', 'tsx', `tools/sim/team-weakness/${script}.mts`, ...a], { encoding: 'utf8' });
+  spawnSync('corepack', ['pnpm', 'exec', 'tsx', `tools/sim/team-weakness/${script}.mts`, ...a], { encoding: 'utf8', timeout: 60_000 });
 
 describe.each(['timeline', 'trace'])('team-weakness %s args', (script) => {
   it.each([[[]], [['fiara']], [['fiara', 'treenoc']]])('exits 2 with usage on missing args %j', (a) => {

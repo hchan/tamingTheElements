@@ -17,7 +17,7 @@ describe('hazard-dodge-probe --seeds', () => {
 
 describe('hazard-dodge-probe unknown flag', () => {
   it('prints Usage and exits 2 on --bogus', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/sim/hazard-dodge-probe.ts', '--bogus'], { encoding: 'utf8' });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/sim/hazard-dodge-probe.ts', '--bogus'], { encoding: 'utf8', timeout: 60_000 });
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('Usage:');
   });

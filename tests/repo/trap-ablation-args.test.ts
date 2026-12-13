@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const run = (cmd: string, args: string[]) =>
-  spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8' });
+  spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
 const TSX = ROOT + 'node_modules/.bin/tsx';
 
 describe('trap-ablation arg checks', () => {

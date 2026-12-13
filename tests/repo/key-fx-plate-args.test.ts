@@ -45,7 +45,7 @@ describe('key-fx-plate write failure', () => {
     const r = spawnSync(
       'corepack',
       ['pnpm', 'exec', 'tsx', 'tools/assets/key-fx-plate.ts', 'public/assets/img/fx/abyssFlash.png', dst, '16', '16'],
-      { encoding: 'utf8' },
+      { encoding: 'utf8', timeout: 60_000 },
     );
     expect(r.status).not.toBe(0);
     const lines = r.stderr.trim().split('\n');
