@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { branchMatchesSlug, isStale, newestActivity, STALE_HOURS } from '../../tools/coord/idea-audit';
 
@@ -18,6 +19,24 @@ describe('idea-audit age rule', () => {
   it('newestActivity picks the max and ignores nulls', () => {
     expect(newestActivity([null, 5, 9, 2])).toBe(9);
     expect(newestActivity([null])).toBeNull();
+  });
+});
+
+describe('idea-audit argv', () => {
+  const run = (...args: string[]) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/coord/idea-audit.ts', ...args], { encoding: 'utf8' });
+  it('exits 2 on an unknown flag, naming it, before any output', () => {
+    const r = run('--aply');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('--aply');
+    expect(r.stderr).toContain('Usage');
+    expect(r.stdout).toBe('');
+  });
+  it('--help and -h print usage and exit 0', () => {
+    for (const f of ['--help', '-h']) {
+      const r = run(f);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('Usage');
+    }
   });
 });
 
