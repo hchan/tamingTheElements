@@ -9,20 +9,27 @@ export interface DailyResult {
   readonly timeSec: number;
 }
 
-/** Same check as `dailyChallenge` in src/game/app/daily-challenge.ts (platform is a leaf layer and cannot import app). */
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-function validDate(dateUtc: string): boolean {
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/** True for a real Gregorian calendar date `YYYY-MM-DD` (integer math only, no Date). */
+export function isDailyDate(dateUtc: string): boolean {
   const m = DATE_RE.exec(dateUtc);
   if (!m) return false;
+  const year = Number(m[1]);
   const month = Number(m[2]);
   const day = Number(m[3]);
-  return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+  if (month < 1 || month > 12 || day < 1) return false;
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return day <= (month === 2 && leap ? 29 : (MONTH_DAYS[month - 1] ?? 0));
 }
+
+const validDate = isDailyDate;
 
 function isResult(v: unknown): v is DailyResult {
   if (typeof v !== 'object' || v === null) return false;
   const r = v as Record<string, unknown>;
-  return typeof r.won === 'boolean' && typeof r.timeSec === 'number' && Number.isFinite(r.timeSec);
+  return typeof r.won === 'boolean' && typeof r.timeSec === 'number' && Number.isFinite(r.timeSec) && r.timeSec >= 0;
 }
 
 function read(store: Store | undefined): Record<string, DailyResult> {
