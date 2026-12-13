@@ -318,7 +318,16 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
         const back = el('a', 'menuLink', 'Back');
         back.href = '#main';
         keepHeadingOnly(page, heading);
-        page.append(msg, back);
+        // Import is the way out of an unreadable save; the form and Save stay hidden so nothing overwrites it.
+        const recover = transferControls(
+          store,
+          (imported) => {
+            if (alive) renderForm(page, heading, imported, 'Save imported.');
+          },
+          '',
+          false,
+        );
+        page.append(msg, recover, back);
       };
       void store.load().then((r) => {
         if (!alive) return;
