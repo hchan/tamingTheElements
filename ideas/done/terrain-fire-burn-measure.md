@@ -6,7 +6,7 @@ added: 2026-12-10
 
 # Measure the dark fire-burn terrain flag (measure only, no retune)
 
-Slice C fire half of [archon-terrain-rules](../brainstorm/archon-terrain-rules.md): `TERRAIN_FIRE_BURN_ENABLED` (src/core/sim/arcade-numbers.ts)
+Slice C fire half of [archon-terrain-rules](archon-terrain-rules.md): `TERRAIN_FIRE_BURN_ENABLED` (src/core/sim/arcade-numbers.ts)
 gives a non-fire hero standing on a fire patch the existing burning over-time status. Burning needs `withOverTime`, which the
 tournament harness does not set, so the CONTROL is withOverTime alone and the TEST is withOverTime plus the flag. Both edits were
 local only (`withOverTime: true` added to the Arcade flags in tools/sim/run-match-sim.ts; the flag flipped in a scratch copy of

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ARENA_AIR_DIVERT, ARENA_NOTES, ARENA_PATCHES } from '../../src/ui/screens/help-guide';
+import { TERRAIN_FIRE_BURN_ENABLED } from '../../src/core/sim/arcade-numbers';
+import { ARENA_AIR_DIVERT, ARENA_FIRE_BURN, ARENA_NOTES, ARENA_PATCHES } from '../../src/ui/screens/help-guide';
 
 // Help copy duplicates the floor-patch and badge words (the ui layer cannot import game/fx); this pins them to the real ones.
 // The source is read as text: importing terrain-fx would drag DOM types into the node-only test project.
@@ -30,5 +31,11 @@ describe('Help "Reading the arena" words', () => {
     expect(ARENA_AIR_DIVERT).toMatch(/not air/);
     expect(ARENA_AIR_DIVERT).toMatch(/bend downward/);
     expect(ARENA_AIR_DIVERT).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+
+  it('tells players about the fire burn, in plain words', () => {
+    expect(ARENA_FIRE_BURN).toBe('A hero of another element standing on a fire patch is burned.');
+    expect(TERRAIN_FIRE_BURN_ENABLED).toBe(true);
+    expect(ARENA_NOTES).toContain(ARENA_FIRE_BURN);
   });
 });

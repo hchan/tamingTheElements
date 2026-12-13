@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -58,3 +58,4 @@ Progress 2026-12-12 (air divert view): `AIR_DIVERT_VIEW_ENABLED = true`, lesson 
 Progress 2026-12-12 (air divert help): Help "Reading the arena" and FUN-DESIGN 2.15 now describe the air divert (archon-terrain-rules-air-divert-help).
 - Progress 2026-12-12: fire-burn flag re-measured against the live SIM 163 baseline, GO for a SIM_VERSION-bump flip: [terrain-fire-burn-remeasure-1212](../done/terrain-fire-burn-remeasure-1212.md).
 - Progress 2026-12-12 (fire burn live): `TERRAIN_FIRE_BURN_ENABLED = true`, SIM_VERSION 164; Arcade goldens and baselines re-recorded (reason: fire-burn terrain go-live, SIM_VERSION 164).
+- Progress 2026-12-13 (fire burn help): Help "Reading the arena" and lesson 8 say "A hero of another element standing on a fire patch is burned."; FUN-DESIGN 2.15 updated (archon-terrain-rules).

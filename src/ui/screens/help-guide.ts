@@ -117,8 +117,11 @@ export const ARENA_PATCHES: readonly string[] = [
 ];
 /** Air divert (sim: shotDiverted, live since SIM_VERSION 157): only on the air stage, for shots of any non-air hero. */
 export const ARENA_AIR_DIVERT = 'On the air stage, shots from a hero who is not air bend downward more and more in an air patch.';
+/** Fire burn (sim: TERRAIN_FIRE_BURN_ENABLED, live since SIM_VERSION 164). */
+export const ARENA_FIRE_BURN = 'A hero of another element standing on a fire patch is burned.';
 export const ARENA_NOTES: readonly string[] = [
   ARENA_AIR_DIVERT,
+  ARENA_FIRE_BURN,
   'A badge shows while you stand in your patch: FIRE x2, HEAL, ROCK PASS or AIR x2.',
   'Weather (SUN, RAIN, SAND, GALE, ECLIPSE) shows how long it lasts.',
   'When the SUPER meter is full, your Super is ready.',
