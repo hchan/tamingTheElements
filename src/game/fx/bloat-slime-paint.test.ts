@@ -92,3 +92,20 @@ describe('slimeBurstLatched', () => {
     expect(u.calls.length).toBeGreaterThan(8);
   });
 });
+
+describe('burst frames hold for the whole sticky floor', () => {
+  it('draws the smear and three globs from the first floor tick to the last, static under reduced motion', () => {
+    const calls = (life: number, reduced: boolean): string => {
+      const u = recordGfx();
+      const g = recordGfx();
+      const phase = reduced ? ph(SLIME_STATIC_T) : ph(0.4, 1, 0);
+      paintBloatSlimeTrap(u.gfx, g.gfx, 50, 60, phase, 1, WATER, slimeBurstLatched(200, false, life, 0));
+      return JSON.stringify([u.calls, g.calls]);
+    };
+    for (const life of [60, 30, 1]) {
+      expect(calls(life, false)).toBe(calls(60, false));
+      expect(calls(life, false).length).toBeGreaterThan(400);
+    }
+    expect(calls(60, true)).toBe(calls(30, true));
+  });
+});
