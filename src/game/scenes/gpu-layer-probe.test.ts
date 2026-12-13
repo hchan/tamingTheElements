@@ -31,6 +31,7 @@ describe('mountGpuLayerProbe', () => {
   it('members stay in range and loop on the GPU', () => {
     const f = fakeScene();
     mountGpuLayerProbe(f.scene, 50);
+    expect(f.members).toHaveLength(50);
     for (const m of f.members) {
       expect(m.x).toBeGreaterThanOrEqual(0);
       expect(m.x).toBeLessThan(1280);

@@ -28,14 +28,17 @@ describe('cueFor', () => {
 
   it('only names sounds that exist in the asset manifest, on a known bus', () => {
     const ids = new Set(manifest.sounds.map((s) => s.id));
+    let checked = 0;
     for (const k of Object.values(SimEventKind)) {
       for (const winner of [0, 1]) {
         const cue = cueFor(ev(k, { winner }));
         if (cue) {
+          checked++;
           expect(ids.has(cue.id)).toBe(true);
           expect(['music', 'sfx', 'ui']).toContain(cue.bus);
         }
       }
     }
+    expect(checked).toBeGreaterThanOrEqual(5);
   });
 });
