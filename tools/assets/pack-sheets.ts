@@ -2,8 +2,10 @@
 // and writes src/game/assets/sheets.generated.json. Characters or rows without art follow the fallback order of sheet-spec.ts.
 // Run: pnpm assets:sheets (writes) or pnpm assets:sheets --check (fails if the committed outputs are stale). Deterministic and idempotent.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import * as nodeFs from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { writeAtomic, type AtomicFs } from './write-atomic';
 import { exitUsage, parseCheckOnlyArgs } from './bake-rig-args';
 import { decodePng, encodePng, type Image } from './png-lite';
 import {
@@ -241,6 +243,24 @@ export function readSources(dir = resolve(root, SOURCE_DIR)): SourceFiles {
   return new Map(walk(dir).map((rel) => [rel, new Uint8Array(readFileSync(join(dir, rel)))]));
 }
 
+/** Writes every sheet PNG, removes outputs no longer wanted, and the manifest LAST, so a crash never leaves a manifest ahead of its PNGs. */
+export function writeSheetOutputs(
+  res: Pick<PackResult, 'pngs'>,
+  outDir: string,
+  json: string,
+  manifestPath = SHEETS_MANIFEST_PATH,
+  fs: AtomicFs & Pick<typeof nodeFs, 'mkdirSync'> = nodeFs,
+): void {
+  for (const [sprite, png] of res.pngs) {
+    const p = join(outDir, `${sprite}.png`);
+    fs.mkdirSync(dirname(p), { recursive: true });
+    writeAtomic(p, png, fs);
+  }
+  const wanted = new Set([...res.pngs.keys()].map((s) => `${s}.png`));
+  for (const f of existsSync(outDir) ? readdirSync(outDir) : []) if (!wanted.has(f)) fs.rmSync(join(outDir, f), { force: true });
+  writeAtomic(manifestPath, json, fs);
+}
+
 if (import.meta.main) {
   const { check } = parseCheckOnlyArgs(process.argv.slice(2)) ?? exitUsage('tsx tools/assets/pack-sheets.ts [--check]');
   const res = packSheets(readSources());
@@ -264,12 +284,7 @@ if (import.meta.main) {
       process.exit(1);
     }
   } else {
-    writeFileSync(SHEETS_MANIFEST_PATH, json);
-    for (const [sprite, png] of res.pngs) {
-      mkdirSync(dirname(join(outDir, `${sprite}.png`)), { recursive: true });
-      writeFileSync(join(outDir, `${sprite}.png`), png);
-    }
-    for (const f of existsSync(outDir) ? readdirSync(outDir) : []) if (!wanted.has(f)) rmSync(join(outDir, f));
+    writeSheetOutputs(res, outDir, json);
   }
   console.log(`${res.pngs.size} sheet(s) packed, ${res.manifest.sheets.length - res.pngs.size} character(s) on legacy fallback${check ? ' (check ok)' : ''}`);
 }

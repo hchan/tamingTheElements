@@ -8,7 +8,9 @@
 // with Q8 skin weights (on a regular grid, or on a free-form `verts`/`tris` mesh whose duplicated vertices are seams), per-direction static offsets, wave/noise deformers, alpha/bright channels and additive parts. Rigs that do
 // not opt in bake byte-identically to before.
 // Run: pnpm assets:bake (writes frames and imgWorkArea/rigs/bake.lock.json) or pnpm assets:bake --check (fails when a bake is stale).
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import * as nodeFs from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { writeAtomic, type AtomicFs } from './write-atomic';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { readSources, type SourceFiles } from './pack-sheets';
@@ -219,7 +221,12 @@ export function staleFiles(res: BakeResult, prevLock: string | undefined, readOu
   return stale;
 }
 
-export function runBake(opts: { readonly check: boolean; readonly rigsDir?: string; readonly sheetsDir?: string }): { code: number; message: string } {
+export function runBake(opts: {
+  readonly check: boolean;
+  readonly rigsDir?: string;
+  readonly sheetsDir?: string;
+  readonly fs?: AtomicFs & Pick<typeof nodeFs, 'mkdirSync'>;
+}): { code: number; message: string } {
   const rigsDir = opts.rigsDir ?? resolve(root, RIGS_DIR);
   const sheetsDir = opts.sheetsDir ?? resolve(root, SOURCE_DIR);
   const lockPath = join(rigsDir, LOCK_NAME);
@@ -236,13 +243,15 @@ export function runBake(opts: { readonly check: boolean; readonly rigsDir?: stri
     return stale.length === 0
       ? { code: 0, message: `assets:bake: ${summary} up to date (check ok)` }
       : { code: 1, message: `stale baked frames (run pnpm assets:bake, then pnpm assets:sheets):\n${stale.map(full).join('\n')}` };
-  for (const rel of stale) {
+  const fs = opts.fs ?? nodeFs;
+  // The lock goes LAST: a crash mid-loop leaves the old lock, so the next --check still reports the stale frames.
+  for (const rel of [...stale.filter((r) => r !== LOCK_NAME), ...stale.filter((r) => r === LOCK_NAME)]) {
     const p = full(rel);
     const bytes = rel === LOCK_NAME ? (res.lock === undefined ? undefined : new TextEncoder().encode(res.lock)) : res.outputs.get(rel);
-    if (bytes === undefined) rmSync(p, { force: true });
+    if (bytes === undefined) fs.rmSync(p, { force: true });
     else {
-      mkdirSync(dirname(p), { recursive: true });
-      writeFileSync(p, bytes);
+      fs.mkdirSync(dirname(p), { recursive: true });
+      writeAtomic(p, bytes, fs);
     }
   }
   return { code: 0, message: `assets:bake: ${summary}, ${String(stale.length)} written or removed; now run pnpm assets:sheets` };
