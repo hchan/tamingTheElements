@@ -8,17 +8,19 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { asTournament, buildReport, formatReport } from './hard-spread-pure';
 
-function main(argv: readonly string[]): number {
-  const { values, positionals } = parseArgs({
-    args: [...argv],
-    allowPositionals: true,
-    options: { title: { type: 'string' }, json: { type: 'boolean' } },
-  });
-  if (positionals.length === 0) {
-    console.error('usage: tsx tools/sim/hard-spread.ts [--title T] [--json] <tournament.json>...');
-    return 2;
-  }
+export function main(argv: readonly string[]): number {
   try {
+    const { values, positionals } = parseArgs({
+      args: [...argv],
+      allowPositionals: true,
+      options: { title: { type: 'string' }, json: { type: 'boolean' } },
+    });
+    if (positionals.length === 0) {
+      console.error(
+        'usage: tsx tools/sim/hard-spread.ts [--title T] [--json] <tournament.json>...',
+      );
+      return 2;
+    }
     const inputs = positionals.map((p) => {
       const label = basename(p, '.json');
       return { label, tournament: asTournament(label, JSON.parse(readFileSync(p, 'utf8'))) };
