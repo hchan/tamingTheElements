@@ -38,3 +38,8 @@ export function openingDamage(runSeed: number, player: PlayerKind, rush: boolean
   }
   return { seed: runSeed, damage: start - teamHp() };
 }
+
+/** One CLI output line: the player kind, rush flag, summary JSON and the per-seed damages. Throws on empty rows. */
+export function openingLine(player: PlayerKind, rush: boolean, rows: readonly OpeningDamage[]): string {
+  return `${player} rush=${String(rush)} ${JSON.stringify(summarize(rows))} ${rows.map((r) => r.damage).join(' ')}`;
+}
