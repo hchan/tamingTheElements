@@ -35,12 +35,22 @@ export function verifySleepLog(log: string, jobRunning: boolean): SleepVerdict {
 
 if (process.argv[1]?.endsWith('nightly-watch-sleep-verify.ts')) {
   const args = process.argv.slice(2).filter((a) => a !== '--');
+  const usage = 'usage: nightly-watch-sleep-verify.ts <nightly-watch.log> [--job-running]\n';
+  const unknown = args.filter((a) => a.startsWith('--') && a !== '--job-running');
   const file = args.find((a) => !a.startsWith('--'));
-  if (!file) {
-    process.stderr.write('usage: nightly-watch-sleep-verify.ts <nightly-watch.log> [--job-running]\n');
+  if (!file || unknown.length > 0) {
+    if (unknown.length > 0) process.stderr.write(`unknown flag: ${unknown.join(' ')}\n`);
+    process.stderr.write(usage);
     process.exit(2);
   }
-  const v = verifySleepLog(readFileSync(file, 'utf8'), args.includes('--job-running'));
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (e) {
+    process.stderr.write(`cannot read ${file}: ${(e as NodeJS.ErrnoException).code ?? 'error'}\n`);
+    process.exit(2);
+  }
+  const v = verifySleepLog(text, args.includes('--job-running'));
   process.stdout.write(`${v.ok ? 'PASS' : 'FAIL'}: ${v.message}\n`);
   process.exit(v.code);
 }
