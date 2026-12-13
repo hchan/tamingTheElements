@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Desktop fight HUD shots (1v1 and 2v2 at 1280x720). Shots go to $SHOT_DIR when set (before/after review).
 const shotDir = process.env['SHOT_DIR'];
@@ -20,7 +21,7 @@ async function enterFight(page: Page, team = 1): Promise<void> {
     await page.getByLabel('AI race').selectOption('fiara');
   }
   await page.getByRole('button', { name: /^Fight/ }).click();
-  await page.waitForFunction(ARENA_READY, undefined, { timeout: 90_000 });
+  await waitForArena(page, { timeout: 90_000 });
   // The card is held back until ROUND 1 / FIGHT! has cleared (FIGHT_OVER_EVENT, QA r34/r35). START boots with manual=1, so the sim is
   // paused: step it past the intro (about 95 ticks) instead of waiting on the 7 s wall-clock fallback, then wait for the reveal.
   await page.evaluate(`window.__TTE__.arena.step(110)`);

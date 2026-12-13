@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { expect, test } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Fire Blast trail and impact fade with the damage falloff (FUN-DESIGN 2.27, view only): Sindarosa casts a blast across the
 // arena; a screenshot early in flight (full strength) and late (faded) land in the test output dir for a visual check.
@@ -16,7 +17,7 @@ test('Fire Blast: early and late flight render without page errors', async ({ pa
   await page.getByLabel('Your race').selectOption('sindarosa');
   await page.getByLabel('AI race').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(${String(INTRO)}); const [me, foe] = a.characters(); a.place(me.id, 100, 360, 0); a.place(foe.id, 1800, 360, 4); })()`);
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
   let at = 1;
