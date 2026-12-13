@@ -534,7 +534,7 @@ export function main(argv: readonly string[], d: Deps): number {
     return 2;
   }
   const ti = args.findIndex((a) => a === '--tier' || a.startsWith('--tier='));
-  const raw = ti < 0 ? 'full' : (args[ti] as string).startsWith('--tier=') ? (args[ti] as string).slice(7) : args[ti + 1];
+  const raw = ti < 0 ? 'important' : (args[ti] as string).startsWith('--tier=') ? (args[ti] as string).slice(7) : args[ti + 1];
   if (!NIGHTLY_TIERS.includes(raw as NightlyTier)) {
     d.err('nightly: --tier is full, important or rest\n');
     return 2;
