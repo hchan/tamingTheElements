@@ -38,7 +38,7 @@ Lockstep hides latency only through input delay. With `rollbackWindow > 0` (the 
 | 80 ms | 4005 / 1005 | 3004 / 3 / 279 / 873 / 6 |
 | 120 ms | 5084 / 2084 | 3016 / 15 / 280 / 963 / 6 |
 
-Rollback removes nearly all stalls (lockstep slows to 60-70% speed at 80-120 ms). Resim cost is about 0.3 extra ticks per tick on average at 120 ms (max 6 ticks in one frame), far under the 0.5 ms/tick sim budget. Decision: production defaults to window 6; `?ff=lockstep` (dev/test) turns it off; both modes pass the two-context e2e proofs.
+Rollback removes nearly all stalls (lockstep slows to 60-70% speed at 80-120 ms). Resim cost is about 0.3 extra ticks per tick on average at 120 ms (max 6 ticks in one frame), far under the 0.5 ms/tick sim budget. Decision: production defaults to window 8 (was 6); `?ff=lockstep` (dev/test) turns it off; both modes pass the two-context e2e proofs.
 
 Bookkeeping is bounded: per-tick inputs below `confirmed` (and local inputs below the peer's ack) are dropped in batches, and hash history keeps the last 64 ticks, so a hash older than that is ignored.
 
@@ -63,12 +63,12 @@ Bookkeeping is bounded: per-tick inputs below `confirmed` (and local inputs belo
 - [x] Two-session bot-vs-bot tests at 0, 10, 30 percent loss, property test over network conditions
 - [x] Headless `pnpm sim:net`
 - [x] Session snapshot hook for rollback
-- [x] Rollback with input prediction and event de-duplication (the Arena default, window 6; `?ff=lockstep` opts out)
+- [x] Rollback with input prediction and event de-duplication (the Arena default, window 8; `?ff=lockstep` opts out)
 - [x] Match-setup protocol over a reliable pipe: `src/core/net/handshake.ts` (simVersion, flags, seed, rosters; cheats refused) and `control.ts` (`SetupHandshake`: HELLO, READY, REJECT, never throws on junk)
 - [x] Online hero pick exchange, real MatchSetup in the handshake
 - [x] Results text and Rematch on the same link (match number in every packet drops the old match's late packets)
-- [ ] Lobby
-- [ ] Lobby / rematch UI, connection quality indicator, reconnect
+- [x] Lobby (lobby-01..11)
+- [x] Lobby / rematch UI, connection quality indicator (`src/game/net/link-quality.ts`), reconnect (rejoin)
 - [x] Browser e2e: `tests/e2e/online-quick.spec.ts` plays a quick match through the relay. Dev/test URL switches: `?ff=netbot` (Arcade scripted AI plays the local side), `?ff=lockstep`, `?matchticks=N`, `?netsim=lat:60,jitter:20,loss:10` (seeded one-way delay, jitter, loss on each side's input receive path); probe `__TTE__.net()`
 - [ ] Clock sync / frame pacing so both peers run the same wall rate (today each peer stalls to the slower one)
 - [ ] Spectators and replay upload (the replay format already fits)

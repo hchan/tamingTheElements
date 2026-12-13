@@ -244,7 +244,7 @@ Client codec: `src/game/net/ws/rematch-protocol.ts`; wiring: `RematchWire` in `s
 One lost TCP segment holds every later frame until it is retransmitted (round trip plus retransmit timer; no figure is measured here). The relay does not mask this; the existing
 session does:
 
-1. Frames queue behind the stuck one. When the delayed BATCH finally arrives the session sees inputs for ticks it needed earlier. With rollback (default window 6 [fact]) it had predicted
+1. Frames queue behind the stuck one. When the delayed BATCH finally arrives the session sees inputs for ticks it needed earlier. With rollback (default window 8 [fact]) it had predicted
    the remote command, steps on, and on a wrong guess restores the snapshot and re-simulates (`reconcile`, stat `rollbacks`) [fact].
 2. If the lateness exceeds the window it stalls (`waiting`) exactly as plain lockstep does, and `timeoutTicks` still bounds a dead link [fact].
 3. When the backlog flushes, several BATCHes arrive in one burst. Each is idempotent (redundant inputs, acks only move forward), so processing them in `seq` order, or in any order, is
@@ -266,7 +266,7 @@ burst-after-stall behaviour of TCP; a WebSocket-style netsim mode that holds all
 | Billed messages with `batchEvery = 3` | 2 x 16.7 x 2 = **about 67 msgs/s per match** | **estimate**, cost model unverified |
 | One-way latency through the relay | **90-120 ms** typical | **estimate**, to measure per region (client to backend to client) |
 | Extra latency from `batchEvery = 3` | up to 2 ticks = 40 ms, avg 20 ms | estimate (arithmetic) |
-| Input delay needed at 120 ms one way | about 6 ticks at 50 Hz would hide it in plain lockstep; rollback window 6 covers it | estimate; NETCODE.md measured only up to 120 ms with its fake network |
+| Input delay needed at 120 ms one way | about 6 ticks at 50 Hz would hide it in plain lockstep; rollback window 8 covers it | estimate; NETCODE.md measured only up to 120 ms with its fake network |
 | Match length | about 90 s | estimate |
 
 **Recommended relay options: `batchEvery` 3 with `inputDelay` 4** (owner review 2026-11-20; the package default `DEFAULT_BATCH_EVERY` stays 1, because changing it is a major package bump, so the host passes the options to `RelayCore`; the client reads both from MATCH_START and needs no change). At `batchEvery` 1 one match is about 103 inbound frames/s (BATCH 50/s per player, HASH 1/s, PING 0.5/s; computed, harness 103-105/s), 3 gives about 36/s and 8 about 15.5/s, so the stage throttle (placeholder rate 10, burst 20) cannot carry even one match at any allowed setting: it must rise to roughly 40 req/s per concurrent match, burst at least 2x [estimate]. Stalls depend on `inputDelay + rollbackWindow` only (harness). `batchEvery = 3` needs `inputDelay >= 4` or a bigger rollback window: a harness run (3000 ticks, window 6) gave, typical link: 6 stalls at `batchEvery 1`/delay 2, 10 at 3/2, 10 at 3/4; bad profile: 770 at 1/2, 1530 at 3/2, 447 at 3/4 [measurement, local harness, virtual clock, my run of the current code; the reviewer's earlier figures differed, so treat all as indicative; see ONLINE-MEASURE.md]. Using `batchEvery > 1` needs a decision on the input delay floor (open question 2). The session option `LockstepOptions.batchEvery` now exists (default 1); measured costs are in [ONLINE-MEASURE.md](ONLINE-MEASURE.md).
@@ -276,7 +276,7 @@ Each input is a 4-byte u32 (section 4), so `batchEvery = 3` still fits 64 inputs
 
 1. **Concurrency and order.** If the backend delivers sends from one invocation after another, or gives no per-connection serial order at all, sections 1 and 6 hold; if it also drops
    frames without error (rare), redundancy covers BATCH but not SETUP/RESULT, which then rely on sender retries. Needs a test against the real backend.
-2. **Latency budget.** 90-120 ms one way [estimate] plus `batchEvery = 3` leaves little room under rollback window 6 (120 ms). It may force `inputDelay` 4+ for everyone or `batchEvery = 2`.
+2. **Latency budget.** 90-120 ms one way [estimate] plus `batchEvery = 3` leaves little room under rollback window 8 (160 ms). It may force `inputDelay` 4+ for everyone or `batchEvery = 2`.
    Measure RTT through the chosen backend per region before fixing the numbers.
 3. **Message billing.** About 67 billed messages/s per match [estimate] may be too expensive or hit per-connection rate limits (a common cap is tens of messages per second per connection;
    unverified). If so, raise `batchEvery`, or only the player's own side's inputs need relaying (they already are).
