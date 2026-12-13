@@ -48,10 +48,23 @@ export function acquireWatchLock(d: WatchDeps): boolean {
         continue;
       }
       if (Number.isInteger(held) && held > 0 && d.alive(held)) return false;
-      rmSync(p, { force: true });
+      // Remove only the dead pid we judged; a racing watcher may already have replaced it with its own live pid.
+      try {
+        if (Number(readFileSync(p, 'utf8').trim()) === held) rmSync(p, { force: true });
+      } catch { /* gone already */ }
     }
   }
   return false;
+}
+
+/** Removes the lock only when it still names this process (or is unreadable or absent); never another watcher's live lock. */
+export function releaseWatchLock(d: WatchDeps): void {
+  const p = watchLockPath(d.statusDir);
+  try {
+    const held = Number(readFileSync(p, 'utf8').trim());
+    if (Number.isInteger(held) && held > 0 && held !== d.pid) return;
+  } catch { /* unreadable or absent: nothing of another watcher's to protect */ }
+  rmSync(p, { force: true });
 }
 
 export function watch(d: WatchDeps): number {
@@ -100,7 +113,7 @@ export function watch(d: WatchDeps): number {
     d.out(`nightly:watch: collect-and-fix exit ${String(c.code)}\n`);
     return c.code;
   } finally {
-    rmSync(watchLockPath(d.statusDir), { force: true });
+    releaseWatchLock(d);
   }
 }
 

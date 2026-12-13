@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JOBS, render, varsFor, WATCH_INTERVAL_SEC, WATCH_JOB } from '../../tools/ci/nightly-install';
 import { submit, type RunResult } from '../../tools/ci/nightly-e2e';
 import { pendingStatus } from '../../tools/ci/nightly-status';
-import { acquireWatchLock, MAX_RUN_H, watch, watchLockPath, type WatchDeps } from '../../tools/ci/nightly-watch';
+import { acquireWatchLock, MAX_RUN_H, releaseWatchLock, watch, watchLockPath, type WatchDeps } from '../../tools/ci/nightly-watch';
 
 let dir: string;
 let calls: string[];
@@ -105,6 +105,21 @@ describe('nightly watcher', () => {
     expect(watch(deps([0], { alive: true }))).toBe(0);
     expect(calls).toEqual([]);
     expect(acquireWatchLock(deps([], { alive: false }))).toBe(true);
+  });
+  it('release leaves a lock another watcher took over, and removes its own', () => {
+    const p = watchLockPath(join(dir, 'gate'));
+    expect(acquireWatchLock(deps([]))).toBe(true);
+    writeFileSync(p, '9999\n');
+    releaseWatchLock(deps([]));
+    expect(readFileSync(p, 'utf8')).toBe('9999\n');
+    writeFileSync(p, '4242\n');
+    releaseWatchLock(deps([]));
+    expect(existsSync(p)).toBe(false);
+  });
+  it('watch finally does not delete a lock replaced by another watcher during the wait', () => {
+    setPending();
+    watch(deps([0], { onWait: () => { writeFileSync(watchLockPath(join(dir, 'gate')), '9999\n'); } }));
+    expect(readFileSync(watchLockPath(join(dir, 'gate')), 'utf8')).toBe('9999\n');
   });
   it('skips collect-and-fix when another trigger collected the run while it waited', () => {
     setPending();

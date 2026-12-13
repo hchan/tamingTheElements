@@ -138,7 +138,12 @@ export function releaseLock(d: FixDeps): void {
   const l = held.get(d.statusDir);
   held.delete(d.statusDir);
   if (l) releaseLease(l);
-  rmSync(lockPath(d.statusDir), { force: true });
+  const p = lockPath(d.statusDir);
+  try {
+    const owner = parseLockPid(readFileSync(p, 'utf8'));
+    if (owner !== undefined && owner !== process.pid) return; // another run's mirror: leave it
+  } catch { /* unreadable or absent */ }
+  rmSync(p, { force: true });
 }
 
 /** Image, style or snapshot changes: landed locally, never pushed unseen. */
