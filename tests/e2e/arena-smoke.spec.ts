@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
-import { ARENA_READY } from './support/wait';
+import { waitForArena } from './support/wait';
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
 const CHARS = `window.__TTE__.arena.characters()`;
@@ -16,7 +16,7 @@ interface Ch {
 async function openArena(page: Page): Promise<void> {
   await page.goto('/?ff=arenaDemo&manual=1');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
 }
 
 /** Opens a fresh arena (same seed), steps 100 ticks with the given commands, returns [hash before, hash after]. */

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors, newGameToGarrison } from './parity/helpers';
-import { ARENA_READY } from './support/wait';
+import { waitForArena } from './support/wait';
 
 
 test('starting and exiting a battle 3 times leaves 0 listeners each time and no errors', async ({ page }) => {
@@ -13,7 +13,7 @@ test('starting and exiting a battle 3 times leaves 0 listeners each time and no 
   for (let i = 0; i < 3; i++) {
     await page.locator('#garrisonTable .garrisonRow').first().click();
     await page.locator('#enterPracticeContainer').click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBeGreaterThan(0);
 
     await page.evaluate(`window.location.hash = '#main'`);
