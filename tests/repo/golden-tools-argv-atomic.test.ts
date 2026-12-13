@@ -2,9 +2,8 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { main } from '../../tools/gen/record-golden';
+import { main, type GoldenFs } from '../../tools/gen/record-golden';
 import * as nodeFs from 'node:fs';
-import type { AtomicFs } from '../../tools/assets/write-atomic';
 
 function quiet<T>(f: () => T): T {
   const spies = [vi.spyOn(console, 'log').mockImplementation(() => undefined), vi.spyOn(console, 'error').mockImplementation(() => undefined)];
@@ -33,7 +32,7 @@ describe('golden:record argv and atomic writes', () => {
     const dir = mkdtempSync(join(process.cwd(), '.scratch', 'golden-'));
     const a = join(dir, 'a.json');
     writeFileSync(a, 'old-a');
-    const fs: AtomicFs = { ...nodeFs };
+    const fs: GoldenFs = { ...nodeFs };
     const writes = vi.spyOn(fs, 'writeFileSync');
     const build = () => {
       throw new Error('record failed');
@@ -48,7 +47,7 @@ describe('golden:record argv and atomic writes', () => {
     const dir = mkdtempSync(join(process.cwd(), '.scratch', 'golden-'));
     const a = join(dir, 'a.json');
     writeFileSync(a, 'old-a');
-    const fs: AtomicFs = { ...nodeFs, renameSync: () => { throw new Error('rename failed'); } };
+    const fs: GoldenFs = { ...nodeFs, renameSync: () => { throw new Error('rename failed'); } };
     const build = () => [{ url: pathToFileURL(a), text: 'new-a', ticks: 1 }];
     expect(() => quiet(() => main([], { build, fs }))).toThrow('rename failed');
     expect(readFileSync(a, 'utf8')).toBe('old-a');
@@ -61,7 +60,7 @@ describe('golden:record argv and atomic writes', () => {
     const b = join(dir, 'b.json');
     writeFileSync(a, 'old-a');
     writeFileSync(b, 'old-b');
-    const fs: AtomicFs = {
+    const fs: GoldenFs = {
       ...nodeFs,
       renameSync: (from, to) => {
         if (/b\.json\.(new|tmp)$/.test(String(from))) throw new Error('rename failed');
@@ -90,6 +89,31 @@ describe('golden:record argv and atomic writes', () => {
     expect(quiet(() => main([], { build }))).toBe(0);
     expect(readFileSync(a, 'utf8')).toBe('new-a');
     expect(readFileSync(b, 'utf8')).toBe('new-b');
+    expect(readdirSync(dir).sort()).toEqual(['a.json', 'b.json']);
+  });
+
+  it('a target path is never absent during the swap, and failure leaves only the goldens', () => {
+    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'golden-'));
+    const a = join(dir, 'a.json');
+    const b = join(dir, 'b.json');
+    writeFileSync(a, 'old-a');
+    writeFileSync(b, 'old-b');
+    const absent: string[] = [];
+    const fs: GoldenFs = {
+      ...nodeFs,
+      renameSync: (from, to) => {
+        for (const t of [a, b]) if (!nodeFs.existsSync(t)) absent.push(`${String(from)}->${String(to)}`);
+        if (String(from) === `${b}.new`) throw new Error('rename failed');
+        nodeFs.renameSync(from, to);
+      },
+    };
+    const build = () => [
+      { url: pathToFileURL(a), text: 'new-a', ticks: 1 },
+      { url: pathToFileURL(b), text: 'new-b', ticks: 1 },
+    ];
+    expect(() => quiet(() => main([], { build, fs }))).toThrow('rename failed');
+    expect(absent).toEqual([]);
+    expect(readFileSync(a, 'utf8')).toBe('old-a');
     expect(readdirSync(dir).sort()).toEqual(['a.json', 'b.json']);
   });
 

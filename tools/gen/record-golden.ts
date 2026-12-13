@@ -128,9 +128,12 @@ export function buildOutputs(ruleset: 'classic' | 'arcade'): GoldenOutput[] {
   return outs;
 }
 
+/** The fs surface the recorder needs: writeAtomic's plus copyFileSync for the backups. */
+export type GoldenFs = AtomicFs & Pick<typeof nodeFs, 'copyFileSync'>;
+
 export interface GoldenDeps {
   readonly build?: (ruleset: 'classic' | 'arcade') => GoldenOutput[];
-  readonly fs?: AtomicFs;
+  readonly fs?: GoldenFs;
 }
 
 /** True when a thrown value is a missing-file error (a golden that does not exist yet has nothing to back up). */
@@ -139,15 +142,16 @@ function isEnoent(e: unknown): boolean {
 }
 
 /**
- * All-or-nothing write of the whole set. Every golden is first staged as `<path>.new` (itself written atomically), then each target is
- * moved to `<path>.bak` and its staged file renamed over it. A rename cannot be made atomic across files, so on any failure the
- * backups are renamed back and every staged and backup file is removed: the goldens end byte-identical to before. Only a failure
- * of the rollback renames themselves (a dying disk) can leave a mixed set; the backups then stay on disk for a manual restore.
+ * All-or-nothing write of the whole set. Every golden is first staged as `<path>.new` (itself written atomically), each original is
+ * copied to `<path>.bak`, then each staged file is renamed over its target: one atomic replace, so a target path never goes missing.
+ * On any failure the backups are renamed back in reverse order and every `.new`, `.new.tmp` and `.bak` file is removed (also on success).
+ * If a rollback rename itself fails, the original failure is rethrown, the remaining `.bak` files are left for a manual restore and
+ * the set can be mixed.
  */
-function commitAll(outs: readonly GoldenOutput[], fs: AtomicFs = nodeFs): void {
+function commitAll(outs: readonly GoldenOutput[], fs: GoldenFs = nodeFs): void {
   const paths = outs.map((o) => fileURLToPath(o.url));
-  const backed: string[] = []; // targets whose original sits in `<path>.bak`
-  const swapped: string[] = []; // targets that now hold the new bytes
+  const backed = new Set<string>(); // targets whose original sits in `<path>.bak`
+  const swapped = new Set<string>(); // targets that now hold the new bytes
   const cleanup = (): void => {
     for (const p of paths) for (const x of [`${p}.new`, `${p}.new.tmp`, `${p}.bak`]) fs.rmSync(x, { force: true });
   };
@@ -155,24 +159,25 @@ function commitAll(outs: readonly GoldenOutput[], fs: AtomicFs = nodeFs): void {
     outs.forEach((o, i) => writeAtomic(`${paths[i]}.new`, o.text, fs));
     for (const p of paths) {
       try {
-        fs.renameSync(p, `${p}.bak`);
-        backed.push(p);
+        fs.copyFileSync(p, `${p}.bak`);
+        backed.add(p);
       } catch (e) {
         if (!isEnoent(e)) throw e;
       }
       fs.renameSync(`${p}.new`, p);
-      swapped.push(p);
+      swapped.add(p);
     }
   } catch (e) {
-    // Restore in reverse; a target with no backup was newly created, so removing it restores the original state.
-    for (const p of [...paths].reverse()) {
-      if (backed.includes(p)) fs.renameSync(`${p}.bak`, p);
-      else if (swapped.includes(p)) fs.rmSync(p, { force: true });
-    }
     try {
+      // Reverse order; a swapped target with no backup was newly created, so removing it restores the original state.
+      for (const p of [...paths].reverse()) {
+        if (!swapped.has(p)) continue;
+        if (backed.has(p)) fs.renameSync(`${p}.bak`, p);
+        else fs.rmSync(p, { force: true });
+      }
       cleanup();
     } catch {
-      // the original failure is the one worth reporting
+      // rollback failed: keep the .bak files and report the original failure
     }
     throw e;
   }
