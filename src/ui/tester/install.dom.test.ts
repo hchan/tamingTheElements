@@ -143,6 +143,23 @@ describe('installTesterUi', () => {
     expect(isTesterPanelOpen()).toBe(false);
   });
 
+  it('teardown closes an open panel: no backdrop, no key capture, and a fresh install can open it again', () => {
+    const s = setup();
+    s.enable();
+    requestOpenTesterPanel();
+    expect(isTesterPanelOpen()).toBe(true);
+    off?.();
+    off = undefined;
+    expect(isTesterPanelOpen()).toBe(false);
+    expect(document.getElementById('testerPanelBackdrop')).toBeNull();
+    const esc = new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(esc);
+    expect(esc.defaultPrevented).toBe(false);
+    setup().enable();
+    requestOpenTesterPanel();
+    expect(document.getElementById('testerPanel')).not.toBeNull();
+  });
+
   it('requestOpenTesterPanel(true) also applies the Full cheat preset', () => {
     const s = setup();
     s.enable();
