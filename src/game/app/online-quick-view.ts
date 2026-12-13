@@ -14,6 +14,8 @@ export const QUICK_FAILURE_ID = 'quickFailure';
 
 /** Id of the status line. */
 export const QUICK_STATUS_ID = 'quickStatus';
+/** Id of the screen root, the panel the match menu icon controls. */
+export const QUICK_PANEL_ID = 'quickPanel';
 /** Id of the back button. */
 export const QUICK_BACK_ID = 'quickBack';
 
@@ -100,12 +102,21 @@ function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel
   menu.id = 'quickMenu';
   menu.setAttribute('aria-label', 'Match menu');
   menu.setAttribute('aria-expanded', 'false');
+  root.id = QUICK_PANEL_ID;
+  menu.setAttribute('aria-controls', QUICK_PANEL_ID);
   menu.hidden = true;
   const setPanel = (open: boolean): void => {
     root.classList.toggle('panelOpen', open);
     menu.setAttribute('aria-expanded', String(open));
   };
   menu.addEventListener('click', () => { setPanel(!root.classList.contains('panelOpen')); });
+  // Escape closes the open panel and returns focus to the icon; closed, it is left alone for the global back handler.
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !root.classList.contains('panelOpen')) return;
+    e.preventDefault();
+    setPanel(false);
+    menu.focus();
+  });
   return { menu, setPanel };
 }
 
