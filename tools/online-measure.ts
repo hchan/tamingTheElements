@@ -44,7 +44,9 @@ export async function main(argv: readonly string[]): Promise<number> {
       if (!Number.isFinite(v) || (PCT_FLAGS.includes(k) && v > 100) || (k === 'batch-every' && v < 1)) throw new Error(`bad --${k}`);
       return v;
     };
-    const base = (PROFILES as Readonly<Record<string, LinkProfile | undefined>>)[values.profile];
+    const base = Object.hasOwn(PROFILES, values.profile)
+      ? (PROFILES as Readonly<Record<string, LinkProfile | undefined>>)[values.profile]
+      : undefined;
     if (base === undefined) throw new Error(`unknown --profile ${values.profile} (${Object.keys(PROFILES).join(', ')})`);
     const profile: LinkProfile = {
       latencyMs: num('latency', base.latencyMs),

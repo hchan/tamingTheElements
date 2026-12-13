@@ -23,6 +23,12 @@ describe('online-measure CLI argument errors', () => {
     expect(String(err.mock.calls[0]?.[0])).toMatch(/^bad --(ticks|seed)$/);
   });
 
+  it.each(['toString', 'constructor', '__proto__'])('rejects inherited object key %s as a profile', async (name) => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await main(['--profile', name, '--ticks', '10'])).toBe(2);
+    expect(String(err.mock.calls[0]?.[0])).toMatch(/^unknown --profile /);
+  });
+
   it.each([
     ['non-numeric --latency', ['--latency', 'x']],
     ['negative --dup', ['--dup', '-1']],
