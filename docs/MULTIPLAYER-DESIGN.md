@@ -578,7 +578,7 @@ flowchart TD
 
 | # | Question | Owner |
 | 1 | Does the chosen backend deliver sends in order, and does it drop frames silently? If so, SETUP and RESULT lean on sender retries | backend adapter owner |
-| 2 | Latency budget: 90 to 120 ms one way [estimate] plus `batchEvery` 3 against rollback window 6; may force `inputDelay` 4 or `batchEvery` 2 | netcode owner, after a real measurement |
+| 2 | Latency budget: 90 to 120 ms one way [estimate] plus `batchEvery` 3 against rollback window 8; may force `inputDelay` 4 or `batchEvery` 2 | netcode owner, after a real measurement |
 | 3 | Message billing at about 67 msgs/s per match [estimate] and per-connection rate limits | backend adapter owner |
 | 4 | A TCP-shaped netsim mode (hold all frames behind one delayed frame) to test head-of-line bursts | netcode owner (new work package) |
 | 5 | Platform caps on connection lifetime and idle time; queue waits need reconnect-in-queue | backend adapter owner |

@@ -25,6 +25,14 @@ describe('rollback window in the netcode docs matches ROLLBACK_WINDOW', () => {
     });
   }
 
+  it('MULTIPLAYER-DESIGN.md names no stale rollback window outside measurement rows', () => {
+    const stale = read('docs/MULTIPLAYER-DESIGN.md')
+      .split('\n')
+      .filter((l) => /window (\d+)/.test(l) && !/\| measurement \(/.test(l))
+      .filter((l) => [...l.matchAll(/window (\d+)/g)].some((x) => x[1] !== W));
+    expect(stale).toEqual([]);
+  });
+
   it('NETCODE.md ticks the shipped lobby, quality and reconnect items', () => {
     const doc = read('docs/NETCODE.md');
     expect(doc).not.toMatch(/- \[ \] Lobby\b/);
