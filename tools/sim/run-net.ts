@@ -28,7 +28,7 @@ export function main(argv: readonly string[]): number {
       },
     });
     const PROBABILITIES: readonly string[] = ['loss', 'dup', 'reorder'];
-    const WHOLE: readonly string[] = ['ticks', 'delay', 'rollback', 'seed'];
+    const WHOLE: readonly string[] = ['ticks', 'delay', 'rollback', 'seed', 'latency', 'jitter'];
     const num = (k: keyof typeof values): number => {
       const raw = String(values[k]);
       if (raw.trim() === '') throw new Error(`bad --${k}`);
@@ -36,7 +36,7 @@ export function main(argv: readonly string[]): number {
       const v = Number(raw);
       if (!Number.isFinite(v) || v < 0) throw new Error(`bad --${k}`);
       if (PROBABILITIES.includes(k) && v > 1) throw new Error(`bad --${k}`);
-      if (WHOLE.includes(k) && !Number.isInteger(v)) throw new Error(`bad --${k}`);
+      if (WHOLE.includes(k) && !Number.isSafeInteger(v)) throw new Error(`bad --${k}`);
       return v;
     };
     const ticks = num('ticks');
