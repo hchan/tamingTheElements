@@ -4,11 +4,12 @@
  */
 import { el } from '@ui/dom';
 import { titleForTourClears } from '@ui/screens/titles';
-import { browserStorage, createLocalSaveStore } from '../platform/storage/local-save-store';
-import { createMemoryStorage, type SaveStore } from '../platform/storage/save-store';
+import { createSaveStore } from '../platform/storage/create-save-store';
+import type { SaveStore } from '../platform/storage/save-store';
 
+/** The player's real save (IndexedDB, mirrored to localStorage), as the rest of the app uses it. */
 function defaultStore(): SaveStore {
-  return createLocalSaveStore(browserStorage() ?? createMemoryStorage(), () => Date.now());
+  return createSaveStore(() => Date.now());
 }
 
 /** Adds one clear to the saved counter; resolves to the new count, or null when the save could not be read or written. */
