@@ -1,4 +1,5 @@
 ---
+added: 2026-12-13
 status: done
 priority: medium
 size: S
