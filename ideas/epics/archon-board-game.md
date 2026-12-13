@@ -12,7 +12,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [archon-bits](../done/archon-bits.md)
 - [archon-board-layer](../done/archon-board-layer.md)
 - [archon-board-ai](../done/archon-board-ai.md)
-- [archon-terrain-rules](../brainstorm/archon-terrain-rules.md)
+- [archon-terrain-rules](../done/archon-terrain-rules.md)
 - [archon-light-dark-cycle](../done/archon-light-dark-cycle.md)
 - [archon-magic-resource](../brainstorm/archon-magic-resource.md)
 - [archon-power-points](../done/archon-power-points.md)
@@ -35,7 +35,7 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 
 ### AR-1 Board core and rules
 
-- Members: [archon-bits](../done/archon-bits.md), [archon-board-layer](../done/archon-board-layer.md), [archon-terrain-rules](../brainstorm/archon-terrain-rules.md), [archon-light-dark-cycle](../done/archon-light-dark-cycle.md), [archon-magic-resource](../brainstorm/archon-magic-resource.md)
+- Members: [archon-bits](../done/archon-bits.md), [archon-board-layer](../done/archon-board-layer.md), [archon-terrain-rules](../done/archon-terrain-rules.md), [archon-light-dark-cycle](../done/archon-light-dark-cycle.md), [archon-magic-resource](../brainstorm/archon-magic-resource.md)
 - Size: L
 - Shared files: new src/core/board/* files, src/core/index.ts, docs/REPO-MAP.md
 - Flags: SIM (new subsystem: Opus plan, own golden fixtures, existing goldens untouched), OWNER-GATED (menu placement)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHARGE_TICKS, characterId, getCharacter } from '@core/index';
 import { ARCADE_RACES } from './arcade-pick';
-import { AIR_DIVERT_VIEW_ENABLED, patchAirPrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, MELEE_REACH_PX, TUTORIAL_STEPS, type TutorialEvent } from './tutorial-steps';
+import { AIR_DIVERT_VIEW_ENABLED, FIRE_BURN_LINE, FIRE_BURN_VIEW_ENABLED, patchAirPrompt, patchFirePrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, MELEE_REACH_PX, TUTORIAL_STEPS, type TutorialEvent } from './tutorial-steps';
 
 const hit = (ability: number): TutorialEvent => ({ kind: 'hit', ability });
 const SUPER: TutorialEvent = { kind: 'super' };
@@ -73,6 +73,17 @@ describe('tutorial steps', () => {
     expect(patchAirPrompt(true)).toBe(air?.prompt);
     expect(patchAirPrompt(false)).not.toMatch(/bend/i);
     expect(patchAirPrompt(true)).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+
+  it('adds the burn sentence to the fire lesson only when the flag is on', () => {
+    // Pinned by literal: mirrors TERRAIN_FIRE_BURN_ENABLED (true since SIM_VERSION 164); tests/repo/help-arena-words.test.ts checks the core flag.
+    expect(FIRE_BURN_VIEW_ENABLED).toBe(true);
+    expect(FIRE_BURN_LINE).toBe('A hero of another element standing on a fire patch is burned.');
+    const fire = TUTORIAL_STEPS.find((s) => s.id === 'patchFire');
+    expect(fire?.prompt).toContain(FIRE_BURN_LINE);
+    expect(patchFirePrompt(true)).toBe(fire?.prompt);
+    expect(patchFirePrompt(false)).not.toMatch(/burned/i);
+    expect(patchFirePrompt(true)).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 
   it('teaches the real element table, and the hero beats the foe', () => {

@@ -15,6 +15,14 @@ afterEach(() => {
 });
 
 describe('helpScreen (DOM)', () => {
+  it('says a hero of another element on a fire patch is burned', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    expect(root.textContent).toContain('A hero of another element standing on a fire patch is burned.');
+  });
+
+
   it('lays the Jump to chips out as an even grid with the label on its own row', async () => {
     const root = document.createElement('div');
     document.body.append(root);

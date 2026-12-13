@@ -79,6 +79,16 @@ export function patchAirPrompt(divert: boolean): string {
   return divert ? `${base} Shots that cross an air patch bend away.` : base;
 }
 
+/** View side of the fire-burn sim flag (TERRAIN_FIRE_BURN_ENABLED, live since SIM_VERSION 164): lesson 8 and Help also say a fire patch burns other elements. */
+export const FIRE_BURN_VIEW_ENABLED = true;
+export const FIRE_BURN_LINE = 'A hero of another element standing on a fire patch is burned.';
+
+/** The fire-patch lesson text (pure, so a test can build it with the flag on or off). */
+export function patchFirePrompt(burn: boolean): string {
+  const base = 'On a fire stage, a fire hero standing on a glowing patch burns hotter: attacks deal double damage. Walk onto a patch and land a hit.';
+  return burn ? `${base} ${FIRE_BURN_LINE}` : base;
+}
+
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   { id: 'attack', scene: 'fire', title: 'Lesson 1: Attack', prompt: 'Hit the training foe with the highlighted attack: face it and press the key or button.', target: { kind: 'ability', which: 'secondary' } },
   { id: 'ability', scene: 'fire', title: 'Lesson 2: Abilities', prompt: 'Use a different attack and land it too. Walk up close to the foe and use Melee (H); the ring shows how far it reaches.', target: null, reachRing: { kind: 'melee', radiusPx: MELEE_REACH_PX } },
@@ -87,7 +97,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   { id: 'weather', scene: 'fire', title: 'Lesson 5: Weather', prompt: 'Casting attacks fills the Weather bar. When the Weather slot lights up, press it: the sky changes for a while and favours one element.', target: { kind: 'weather' } },
   { id: 'cleanse', scene: 'fire', title: 'Lesson 6: Cleanse', prompt: 'Cleanse removes slows, roots and other debuffs from you, and it has its own cooldown. Press the highlighted Cleanse slot.', target: { kind: 'cleanse' } },
   { id: 'guard', scene: 'fire', title: 'Lesson 7: Guard', prompt: 'Guard cuts the damage you take while it is held, and the bar drains as it takes hits. Hold the highlighted Guard slot.', target: { kind: 'guard' } },
-  { id: 'patchFire', scene: 'fire', title: 'Lesson 8: Fire patch', prompt: 'On a fire stage, a fire hero standing on a glowing patch burns hotter: attacks deal double damage. Walk onto a patch and land a hit.', target: null },
+  { id: 'patchFire', scene: 'fire', title: 'Lesson 8: Fire patch', prompt: patchFirePrompt(FIRE_BURN_VIEW_ENABLED), target: null },
   { id: 'patchWater', scene: 'water', title: 'Lesson 9: Water patch', prompt: 'On a water stage, a water hero standing on a patch heals a little every second. Walk onto a patch.', target: null },
   { id: 'patchAir', scene: 'air', title: 'Lesson 10: Air patch', prompt: patchAirPrompt(AIR_DIVERT_VIEW_ENABLED), target: null },
   { id: 'patchEarth', scene: 'earth', title: 'Lesson 11: Rock patch', prompt: 'On an earth stage, the rocks block everyone but earth heroes: they stop walkers and shots. Fire an attack into a rock.', target: null },

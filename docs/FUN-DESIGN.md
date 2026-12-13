@@ -727,7 +727,9 @@ element gets a bonus while standing on a patch. Stages are Archon-style terrain 
   centre so neither side gets a better layout, never overlapping the spawn points, never closer than a hero width to each
   other or the walls, so nothing can trap a hero. State in `SimState.arcade` (kind, rects), integer geometry only.
 - **Fire patch:** a fire hero standing in it deals double damage (owner: "200%... double", so x2, data row 2000 per mille).
-  Later idea, not in the first slice: an opponent standing in a fire patch burns.
+  **Fire burn (SIM_VERSION 164, `TERRAIN_FIRE_BURN_ENABLED`):** a hero of another element whose centre is on a fire patch of a fire
+  stage gets the burning over-time status (Arcade matches with `withOverTime`). Help and lesson 8 say: "A hero of another element
+  standing on a fire patch is burned." (`ARENA_FIRE_BURN`, `FIRE_BURN_LINE`).
 - **Water patch:** a water hero in it heals 1 HP per second (every 50 ticks). Scale it per mille of max HP, and let the
   data row decide (the owner's 1 HP per second is the default for a 100 HP hero).
 - **Earth patch:** a solid rock: heroes of other elements cannot enter it (movement is clamped like a wall), an earth hero
