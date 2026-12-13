@@ -25,6 +25,7 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Weather', text: 'Fills as you fight. Spend it to turn the sky on your enemy.' },
   { title: 'Sky', text: 'A SKY badge names the weather of the stage. Your Weather cast takes the badge over.' },
   { title: 'Changing sky', text: 'Sky shifts mid-fight: rain shortens burning, gale pushes shots. Watch the SKY badge.' },
+  { title: 'Burn and Mend', text: 'BURN hurts over time; rain shortens it. MEND heals over time.' },
   { title: 'Super', text: 'Fills as you hit and get hit. At full, it turns the fight; late on, it hits every enemy.' },
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
   { title: 'Trap and Element', text: "Trap: let the enemy walk into it. Element: your hero's own power." },

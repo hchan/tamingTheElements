@@ -37,6 +37,27 @@ describe('createQuickView behaviour', () => {
     expect(menu?.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('Escape closes the open match panel and refocuses the icon; closed, it is left alone', () => {
+    const v = view();
+    document.body.append(v.root);
+    const menu = v.root.querySelector<HTMLButtonElement>('#quickMenu');
+    expect(menu?.getAttribute('aria-controls')).toBe(v.root.id);
+    v.show('playing');
+    const press = (): KeyboardEvent => {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      v.root.querySelector<HTMLElement>('#quickLeave')?.dispatchEvent(e);
+      return e;
+    };
+    expect(press().defaultPrevented).toBe(false);
+    menu?.click();
+    expect(v.root.classList.contains('panelOpen')).toBe(true);
+    expect(press().defaultPrevented).toBe(true);
+    expect(v.root.classList.contains('panelOpen')).toBe(false);
+    expect(menu?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(menu);
+    v.root.remove();
+  });
+
   it('fail, report, pick and lockPick', () => {
     const v = view();
     v.fail('bad');
