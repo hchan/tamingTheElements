@@ -20,11 +20,13 @@ export function cleansOutput(mode: string): boolean {
   return mode === 'capture';
 }
 
-/** Playwright arguments for `argv` = [mode, ...extra]: mode projects plus forwarded extra args, or an error message. */
-export function visualArgs(argv: readonly string[]): { args: readonly string[] } | { error: string } {
+/** Playwright arguments for `argv` = [mode, ...extra]: mode projects plus forwarded extra args, a help text (`--help`/`-h` anywhere, or no mode; never cleans or spawns), or an error message. */
+export function visualArgs(argv: readonly string[]): { args: readonly string[] } | { help: string } | { error: string } {
   const mode = argv[0] ?? '';
+  const usage = `usage: tsx tools/visual/run.ts <${VISUAL_MODES.join('|')}> [playwright args]`;
+  if (argv.length === 0 || argv.includes('--help') || argv.includes('-h')) return { help: usage };
   const projects = visualPlaywrightArgs(mode);
-  if (projects === undefined) return { error: `usage: tsx tools/visual/run.ts <${VISUAL_MODES.join('|')}>` };
+  if (projects === undefined) return { error: usage };
   return { args: [...projects, ...argv.slice(1)] };
 }
 
