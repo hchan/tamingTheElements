@@ -3,6 +3,7 @@ import { TICK_MS } from '@core/menu-index';
 import { getBindings } from '../platform/input/bindings';
 import { commandFromHeld } from '../input/key-map';
 import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
+import { collapseHistory, formatHistory } from '../hud/input-history';
 import { heldInput } from './training-input-model';
 import { listGhostChoices, pickGhostAgent, type GhostPickEntry } from './training-ghost-pick';
 import { createReplayStore, type ReplayStore } from '../platform/storage/replay-store';
@@ -138,6 +139,19 @@ export interface TrainingPageOptions {
   readonly teamHyperRules?: TeamHyperRules;
 }
 
+const MOTION_SAMPLES = 40;
+/** dir8 index (0 east, counter-clockwise, y down; see core math/dir8) by right-left x and down-up y, indexed (y+1)*3+(x+1). */
+const DIR8_BY_SIGNS: readonly number[] = [3, 2, 1, 4, -1, 0, 5, 6, 7];
+/** Screen-relative notation (facing 1): 6 is screen-right. Cmd bits: up 1, down 2, left 4, right 8. */
+function dirOfCmd(cmd: number): number {
+  const x = ((cmd & 8) !== 0 ? 1 : 0) - ((cmd & 4) !== 0 ? 1 : 0);
+  const y = ((cmd & 2) !== 0 ? 1 : 0) - ((cmd & 1) !== 0 ? 1 : 0);
+  return DIR8_BY_SIGNS[(y + 1) * 3 + x + 1] as number;
+}
+function motionText(dirs: readonly number[]): string {
+  return `Motion: ${formatHistory(collapseHistory(dirs), { skipNeutral: true })}`;
+}
+
 export function createTrainingPage(
   doc: Document = document,
   runner?: TrainingRunner,
@@ -176,6 +190,7 @@ export function createTrainingPage(
         applyGhost();
       }
       history.setVisible(s.showInputs);
+      motion.hidden = !s.showInputs;
     },
     onClipRequest: (req) => { clips.request(req); },
     onDrillCycle: () => {
@@ -196,7 +211,12 @@ export function createTrainingPage(
   const history = createInputDisplay();
   history.root.classList.add('trainingHistory');
 
-  root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, history.root, back);
+  const motion = el('p', 'trainingMotion');
+  const dirs: number[] = [];
+  const showMotion = (): void => { motion.textContent = motionText(dirs); };
+  showMotion();
+
+  root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, history.root, motion, back);
 
   let disposed = false;
   const held = new Set<string>();
@@ -217,6 +237,9 @@ export function createTrainingPage(
     if (disposed) return;
     const cmd = commandFromHeld(getBindings(), held, true, true);
     history.sample([cmd, 0]);
+    dirs.push(dirOfCmd(cmd));
+    if (dirs.length > MOTION_SAMPLES) dirs.shift();
+    showMotion();
     clips.sample(cmd);
   }, TICK_MS);
   void replays.list().then((l) => {
