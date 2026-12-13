@@ -98,6 +98,27 @@ describe('character details screen in the DOM', () => {
     }
   });
 
+  it('shows a load error with Retry and Back, not "Unknown character", when the load rejects', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    let calls = 0;
+    const screen = characterDetailsScreen({
+      load: () => (++calls === 1 ? Promise.reject(new Error('idb down')) : Promise.resolve(save(1, ['Fiara']))),
+    })('h0');
+    screen.mount(host);
+    current = { screen, host };
+    await new Promise((r) => setTimeout(r, 0));
+    expect(host.textContent).toContain('Could not load your heroes. Try again.');
+    expect(host.textContent).not.toContain('Unknown character');
+    const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Retry');
+    expect(retry).toBeDefined();
+    expect(host.querySelector('a.menuLink')?.getAttribute('href')).toBe('#garrison');
+    retry?.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(host.querySelector('h1')?.textContent).toBe('Fiara');
+    expect(host.textContent).not.toContain('Could not load');
+  });
+
   it('keeps the Back link to the garrison on a found hero and removes the page on unmount', async () => {
     const host = await mount(save(1, ['Terra']), 'h0');
     expect(host.querySelector('a.menuLink')?.getAttribute('href')).toBe('#garrison');
