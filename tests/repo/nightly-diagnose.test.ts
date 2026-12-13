@@ -416,3 +416,11 @@ describe('nightly:diagnose CLI main()', () => {
     expect(diagnose({ ...base, ...stale, now: at(4, 10) }).needsFix).toBe(false);
   });
 });
+
+describe('tools/ci/nightly-diagnose.ts argv', () => {
+  it('exits 2 with a usage line on an unknown flag', () => {
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-diagnose.ts', '--mrak'], { encoding: 'utf8' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/usage/);
+  });
+});

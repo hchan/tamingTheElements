@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { redBlock } from '../../tools/ci/gate-red';
@@ -328,5 +328,13 @@ describe('parsePositive', () => {
   });
   it('rejects a missing value', () => {
     expect(() => parsePositive('--max-tests', undefined)).toThrow(/--max-tests/);
+  });
+});
+
+describe('tools/ci/touched-specs.ts argv', () => {
+  it('exits 2 with a usage line on an unknown flag', () => {
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/touched-specs.ts', '--jsno'], { encoding: 'utf8' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/usage/);
   });
 });

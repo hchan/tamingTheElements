@@ -278,8 +278,29 @@ export function changedFiles(base?: string): string[] {
 }
 
 
+const USAGE = 'tsx tools/ci/touched-specs.ts [--json] [--budget SEC] [--max-tests N] [--base REF]';
+
+/** First unknown flag or stray positional (a value after --budget, --max-tests or --base is allowed), else undefined. */
+export function badArg(args: readonly string[]): string | undefined {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    if (a === '--json') continue;
+    if (a === '--budget' || a === '--max-tests' || a === '--base') {
+      i++;
+      continue;
+    }
+    return a;
+  }
+  return undefined;
+}
+
 function main(argv: string[]): number {
   const args = argv[0] === '--' ? argv.slice(1) : argv;
+  const bad = badArg(args);
+  if (bad !== undefined) {
+    console.error(`unknown argument: ${bad}\nusage: ${USAGE}`);
+    return 2;
+  }
   const val = (flag: string): string | undefined => {
     const i = args.indexOf(flag);
     return i >= 0 ? args[i + 1] : undefined;

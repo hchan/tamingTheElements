@@ -247,7 +247,13 @@ export function offsetFromEnv(env: NodeJS.ProcessEnv, os: () => number): number 
   return raw !== undefined && /^-?\d+$/.test(raw.trim()) ? Number(raw.trim()) : os();
 }
 
+const USAGE = 'tsx tools/ci/nightly-diagnose.ts [--mark]';
+
 export function main(argv: readonly string[], git: (args: string[]) => string | undefined = gitRun): number {
+  if (argv.some((a) => a !== '--mark')) {
+    process.stderr.write(`nightly:diagnose: unknown argument: ${argv.find((a) => a !== '--mark') as string}\nusage: ${USAGE}\n`);
+    return 2;
+  }
   const common = git(['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (!common) {
     process.stderr.write('nightly:diagnose: git failed (rev-parse --git-common-dir); cannot read the status files\n');

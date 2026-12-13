@@ -3,8 +3,5 @@
   "ci/gate-fast-entry.ts",
   "ci/gate-fast.ts",
   "ci/mq-runner.ts",
-  "ci/nightly-diagnose.ts",
-  "ci/nightly-install.ts",
-  "ci/touched-specs.ts",
   "relay-conformance/run.ts"
 ]

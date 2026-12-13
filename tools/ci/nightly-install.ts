@@ -191,7 +191,15 @@ function runCheck(argv: readonly string[]): number {
   );
 }
 
+const USAGE = 'tsx tools/ci/nightly-install.ts [--check | [--dry-run] [--uninstall]] [--with-flake] [--with-metrics]';
+const KNOWN_FLAGS = new Set(['--check', '--dry-run', '--uninstall', '--with-flake', '--with-metrics']);
+
 export function main(argv: readonly string[]): number {
+  const bad = argv.find((a) => !KNOWN_FLAGS.has(a));
+  if (bad !== undefined) {
+    process.stderr.write(`nightly:install: unknown argument: ${bad}\nusage: ${USAGE}\n`);
+    return 2;
+  }
   if (argv.includes('--check')) return runCheck(argv);
   const uninstall = argv.includes('--uninstall');
   const dry = argv.includes('--dry-run');
