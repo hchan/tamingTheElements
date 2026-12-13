@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { HEROES, INTRO, KO_TO_ROUND_END, foeOf, ids, open1v1, open2v2, place, raf, settleCamera, setup, shooter, step } from './support/facing-shots';
 
 // Hero facing in the round-end and tag states (idea hero-facing-wrong-direction-1212, slice hero-facing-uncovered-states-1212):
@@ -17,6 +17,8 @@ for (const slug of HEROES) {
       await open1v1(page, slug, other);
       const me = await ids(page, 0);
       const them = await ids(page, 1);
+      // Guard: a live fight has both teams, so a blank page fails.
+      expect([me, them]).not.toContain('undefined');
       for (const [i, [side, meX, foeX]] of SIDES.entries()) {
         await setup(page, me, them, meX, foeX);
         await settleCamera(page);
@@ -45,6 +47,7 @@ for (const slug of HEROES) {
       await open2v2(page, other, slug, other === 'fiara' ? 'brazgor' : 'fiara');
       const lead = await ids(page, 0);
       const foe = await ids(page, 1);
+      expect([lead, foe]).not.toContain('undefined');
       await place(page, foe, foeX, 300);
       await place(page, lead, meX, 300);
       await page.evaluate(`window.__TTE__.arena.setHp(${lead}, 0)`);

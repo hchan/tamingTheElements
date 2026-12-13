@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { waitForArena } from './support/wait';
 
 // Hero facing while moving (idea hero-facing-wrong-direction-1212): one test per hero, shots of the hero as P1 on the left and on the
@@ -23,6 +23,8 @@ for (const slug of HEROES) {
     const chars = await page.evaluate<{ id: number; team: number }[]>('window.__TTE__.arena.characters()');
     const me = String(chars.find((c) => c.team === 0)?.id);
     const them = String(chars.find((c) => c.team === 1)?.id);
+    // Guard: a live fight has both teams, so a blank page fails.
+    expect(chars.some((c) => c.team === 0) && chars.some((c) => c.team === 1)).toBe(true);
     const dir = SHOT_DIR ?? info.outputDir;
     mkdirSync(dir, { recursive: true });
     const put = (mx: number, my: number, fx: number): Promise<unknown> =>
