@@ -49,7 +49,9 @@ export function duplicateSlugGroups(branches: OpenBranch[], knownSlugs: Readonly
 
 export const formatGroup = (g: DuplicateGroup): string => `duplicate slug ${g.slug}: ${g.branches.join(', ')}`;
 
-function git(args: string[]): string {
+export type GitRunner = (args: string[]) => string;
+
+function defaultGit(args: string[]): string {
   const r = spawnSync('git', args, { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed`);
   return r.stdout;
@@ -59,7 +61,7 @@ const lines = (s: string): string[] => s.split('\n').filter(Boolean);
 const baseName = (p: string): string => p.replace(/^.*\//, '').replace(/\.md$/, '');
 
 /** Gathers worktree-* branches ahead of main, plus the slugs of every ideas file on main. */
-export function collectOpenBranches(): { branches: OpenBranch[]; mainSlugs: Set<string> } {
+export function collectOpenBranches(git: GitRunner = defaultGit): { branches: OpenBranch[]; mainSlugs: Set<string> } {
   const refs = lines(git(['for-each-ref', '--format=%(refname)', 'refs/heads/worktree-*']));
   const open: { name: string; ref: string; tip: string }[] = [];
   for (const ref of refs) {
@@ -81,13 +83,30 @@ export function collectOpenBranches(): { branches: OpenBranch[]; mainSlugs: Set<
   return { branches, mainSlugs };
 }
 
-function main(): number {
-  const { branches, mainSlugs } = collectOpenBranches();
-  const known = new Set(mainSlugs);
-  for (const b of branches) for (const p of b.ideaPaths) known.add(baseName(p));
-  const groups = duplicateSlugGroups(branches, known);
-  for (const g of groups) console.log(formatGroup(g));
-  return groups.length > 0 ? 1 : 0;
+export function parseArgs(argv: string[]): { ok: true } | { ok: false; bad: string } {
+  return argv.length === 0 ? { ok: true } : { ok: false, bad: argv[0] ?? '' };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) process.exit(main());
+/** CLI body with injectable git runner and output sinks. Exit 0 clean, 1 duplicates, 2 bad arg, 3 git failure. */
+export function runCli(argv: string[], run: GitRunner, out: (s: string) => void, err: (s: string) => void): number {
+  const a = parseArgs(argv);
+  if (!a.ok) {
+    err(`open-branch-duplicate-slugs: unknown argument ${a.bad}; usage: open-branch-duplicate-slugs (takes no arguments)`);
+    return 2;
+  }
+  try {
+    const { branches, mainSlugs } = collectOpenBranches(run);
+    const known = new Set(mainSlugs);
+    for (const b of branches) for (const p of b.ideaPaths) known.add(baseName(p));
+    const groups = duplicateSlugGroups(branches, known);
+    for (const g of groups) out(formatGroup(g));
+    return groups.length > 0 ? 1 : 0;
+  } catch (e) {
+    err(`open-branch-duplicate-slugs: ${e instanceof Error ? e.message : String(e)}`);
+    return 3;
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  process.exit(runCli(process.argv.slice(2), defaultGit, (s) => console.log(s), (s) => console.error(s)));
+}
