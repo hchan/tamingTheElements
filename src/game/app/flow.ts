@@ -15,6 +15,7 @@ import { objectivesScreen } from '@ui/screens/objectives';
 import { keyBindingsScreen } from '@ui/screens/key-bindings';
 import { gameMasterScreen } from '@ui/screens/game-master';
 import { settingsScreen } from '@ui/screens/settings';
+import { characterDetailsScreen } from '@ui/screens/character-details';
 import { avatarCss, garrisonScreen } from '@ui/screens/garrison';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import type { Screen } from '@ui/screens/screen';
@@ -109,6 +110,13 @@ export class AppFlow {
         ? { gameMaster: () => gameMasterScreen(this.deps.store) }
         : {}),
       keyBindings: () => keyBindingsScreen(this.deps.store),
+      character: characterDetailsScreen({
+        load: () =>
+          this.deps.store.load().then(
+            (r) => (r.ok ? r.value : null),
+            () => null,
+          ),
+      }),
       garrison: garrisonScreen({
         load: () =>
           this.deps.store.load().then(
