@@ -1,5 +1,5 @@
 import { type CharacterId } from '@core/index';
-import { el } from '../dom';
+import { el, statusEl } from '../dom';
 import { faceUrl } from './hero-panel';
 import { resultBackdrop } from './select-backdrop';
 import '../styles/match-end.css';
@@ -28,7 +28,8 @@ export interface ResultsViewOptions {
   /** Short stat chips such as `Rounds 2-0`. */
   readonly stats?: readonly string[];
   /** Present when a replay was recorded. */
-  readonly onDownload?: () => void;
+  /** May return a promise; a rejection is announced as a failed download. */
+  readonly onDownload?: () => Promise<void> | void;
 }
 
 export function arcadeResultsView(o: ResultsViewOptions): HTMLElement {
@@ -72,11 +73,28 @@ export function arcadeResultsView(o: ResultsViewOptions): HTMLElement {
   actions.setAttribute('role', 'group');
   actions.setAttribute('aria-label', 'Match actions');
   actions.append(button(ARCADE_REMATCH_ID, 'Rematch', o.onRematch, 'menuButton matchEndCta'), button(ARCADE_CHANGE_ID, 'Change fighters', o.onChange));
-  if (o.onDownload) actions.append(button(DOWNLOAD_REPLAY_ID, 'Download replay', o.onDownload));
+  const dl = o.onDownload;
+  const dlStatus = dl ? statusEl('p', 'matchEndDownloadStatus') : null;
+  if (dl && dlStatus) {
+    actions.append(
+      button(DOWNLOAD_REPLAY_ID, 'Download replay', () => {
+        dlStatus.textContent = '';
+        const fail = (): void => {
+          dlStatus.textContent = 'Download failed. Try again.';
+        };
+        try {
+          void Promise.resolve(dl()).catch(fail);
+        } catch {
+          fail();
+        }
+      }),
+    );
+  }
   const menu = el('a', 'menuButton', 'Main Menu');
   menu.href = '#main';
   actions.append(menu);
   page.append(actions);
+  if (dlStatus) page.append(dlStatus);
   resultBackdrop(page, o.tone, o.winner?.id);
   return page;
 }
