@@ -503,8 +503,11 @@ export function status(d: Deps): number {
   const checked = readPrecheckChecked(d.statusDir);
   if (checked && 'kind' in checked) d.out(`precheck: unreadable ${checked.file}: ${checked.why}\n`);
   const pre = checked && 'kind' in checked ? undefined : checked;
-  for (const l of describePrecheck(pre)) d.out(`${l}\n`);
-  if (pre && !pre.pass && SHA_RE.test(pre.sha)) {
+  const named = pre && !pre.pass ? precheckTestFiles(pre.failing) : [];
+  const gone = named.length > 0 && named.every((f) => !existsSync(join(d.repo, f)));
+  if (gone) d.out('precheck: stale: failing test file deleted (' + named.join(', ') + ')\n');
+  else for (const l of describePrecheck(pre)) d.out(`${l}\n`);
+  if (pre && !pre.pass && !gone && SHA_RE.test(pre.sha)) {
     const r = d.run('git', ['rev-list', '--count', `${pre.sha}..main`], d.repo, d.env);
     const n = r.code === 0 ? Number.parseInt(r.stdout.trim(), 10) : Number.NaN;
     const note = staleRedNote(pre.sha, pre.finishedAt, Number.isFinite(n) ? n : undefined, d.now().getTime());
@@ -520,6 +523,16 @@ export function status(d: Deps): number {
 export function main(argv: readonly string[], d: Deps): number {
   const args = argv.filter((a) => a !== '--');
   const cmd = args[0];
+  const USAGE = 'usage: nightly-e2e.ts <submit|submit-retry|collect|status> [--tier full|important|rest]\n';
+  // Only --tier (and its value) may follow the command: --dry-run or --help must never fall through to a real submit.
+  const rest = args.slice(1);
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i] as string;
+    if (a.startsWith('--tier=')) continue;
+    if (a === '--tier' && i + 1 < rest.length) { i++; continue; }
+    d.err(USAGE);
+    return 2;
+  }
   const ti = args.findIndex((a) => a === '--tier' || a.startsWith('--tier='));
   const raw = ti < 0 ? 'full' : (args[ti] as string).startsWith('--tier=') ? (args[ti] as string).slice(7) : args[ti + 1];
   if (!NIGHTLY_TIERS.includes(raw as NightlyTier)) {
@@ -532,7 +545,7 @@ export function main(argv: readonly string[], d: Deps): number {
   if (cmd === 'submit-retry') return submitRetry(d, ti < 0 ? undefined : tier);
   if (cmd === 'collect') return tier === 'rest' ? collectRest(d) : collect(d);
   if (cmd === 'status') return status(d);
-  d.err('usage: nightly-e2e.ts <submit|submit-retry|collect|status> [--tier full|important|rest]\n');
+  d.err(USAGE);
   return 2;
 }
 
