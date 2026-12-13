@@ -10,6 +10,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import { e2ePort } from '../ci/e2e-port';
 import { roundsWon, shotPath, superScript, swingScript, tagSwapError, type Size } from './playthrough-pure';
@@ -113,7 +114,45 @@ async function run(page: Page, base: string): Promise<string[]> {
   return shots;
 }
 
-async function main(): Promise<void> {
+export const USAGE = `Usage: tsx tools/qa/playthrough.ts [-h|--help]
+Drives real Arcade fights headlessly and screenshots beats to .scratch/qa/. Takes no other arguments (QA_BASE_URL and E2E_PORT are env).`;
+
+export type Parsed = { kind: 'run' } | { kind: 'help' } | { kind: 'error'; message: string };
+
+/** Pure argv check (argv excludes node and the script). Only -h/--help exist; anything else is an error. */
+export function parseArgs(argv: readonly string[]): Parsed {
+  const bad = argv.find((a) => a !== '-h' && a !== '--help');
+  if (bad !== undefined) return { kind: 'error', message: bad.startsWith('-') ? `unknown flag: ${bad}` : `unexpected argument: ${bad}` };
+  return argv.length > 0 ? { kind: 'help' } : { kind: 'run' };
+}
+
+export interface Deps {
+  start: () => Promise<void>;
+  out: (line: string) => void;
+  err: (line: string) => void;
+}
+
+/** Validates argv before `deps.start` (server, browser) is ever called. Returns the exit code. */
+export async function main(argv: readonly string[], deps: Deps): Promise<number> {
+  const parsed = parseArgs(argv);
+  if (parsed.kind === 'help') {
+    deps.out(USAGE);
+    return 0;
+  }
+  if (parsed.kind === 'error') {
+    deps.err(`${parsed.message}\n${USAGE}`);
+    return 2;
+  }
+  try {
+    await deps.start();
+    return 0;
+  } catch (e) {
+    deps.err(e instanceof Error ? e.message : String(e));
+    return 1;
+  }
+}
+
+async function playthrough(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   let server: ChildProcess | undefined;
   let base = process.env['QA_BASE_URL'] ?? '';
@@ -136,10 +175,6 @@ async function main(): Promise<void> {
   }
 }
 
-main().then(
-  () => process.exit(0),
-  (e: unknown) => {
-    console.error(e instanceof Error ? e.message : e);
-    process.exit(1);
-  },
-);
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  void main(process.argv.slice(2), { start: playthrough, out: console.log, err: console.error }).then((code) => process.exit(code));
+}
