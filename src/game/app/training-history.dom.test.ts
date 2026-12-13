@@ -43,4 +43,19 @@ describe('training page input history', () => {
     expect(chips.hidden).toBe(false);
     page.dispose();
   });
+
+  it('shows a numpad motion line and hides it with the Inputs toggle', () => {
+    vi.useFakeTimers();
+    const page = createTrainingPage(document, () => ({ run: () => undefined, stop: () => undefined }));
+    const line = page.root.querySelector('.trainingMotion') as HTMLElement;
+    for (const codes of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD']]) {
+      for (const c of ['KeyS', 'KeyD']) key('keyup', c);
+      for (const c of codes) key('keydown', c);
+      vi.advanceTimersByTime(2 * TICK_MS);
+    }
+    expect(line.textContent).toBe('Motion: 2 3 6');
+    (page.root.querySelector('[data-row=showInputs]') as HTMLElement).click();
+    expect(line.hidden).toBe(true);
+    page.dispose();
+  });
 });

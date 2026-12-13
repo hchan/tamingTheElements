@@ -17,7 +17,12 @@ const { SimEventKind: K } = await import(R + 'src/core/sim/events.ts');
 const { ARCADE_E, ArcadeE } = await import(R + 'src/core/sim/state.ts');
 const { now } = await import(R + 'src/core/sim/clock.ts');
 const { StunRunCounter } = await import(R + 'tools/sim/stun-run.ts');
+const USAGE = 'usage (repo root): tsx tools/sim/naive-bot-probe.mts <naiveRace> <aiRace> <aiLevel 1..5> <seeds=32>';
+if (process.argv.slice(2).some((a) => a === '--help' || a === '-h')) { console.log(USAGE); process.exit(0); }
 const nr = process.argv[2] ?? 'fiara', ar = process.argv[3] ?? 'rokcore';
+for (const a of [nr, ar]) {
+  if (!(rm.FULL_RACES as readonly string[]).includes(a)) { console.error(`unknown race "${a}" (not in the roster)\n${USAGE}`); process.exit(2); }
+}
 const level = parseIntArg(process.argv[4], 'aiLevel', { min: 1, max: 5, fallback: 1 }), seeds = parseIntArg(process.argv[5], 'seeds', { min: 1, fallback: 32 });
 const xp = rm.xpForLevel(1);
 let wins = 0, losses = 0, draws = 0, dealt = 0, taken = 0, ticksSum = 0, longW = 0, longG = 0;

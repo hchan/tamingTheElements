@@ -1,6 +1,6 @@
 // Reads the JSON that tools/sim/ai-measure.sh wrote and prints what the AI-variety work is judged on: stalemates, per-hero win
 // spread, who stalls most, and whether Classic moved. Usage: pnpm ai:summary <dir> [<other dir>]  (two dirs: before / after)
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -53,9 +53,25 @@ export function classicVerdict(x: string, y: string): string {
 }
 
 function main(): void {
-  const dirs = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const usage = 'usage: ai:summary <dir> [<other dir>]';
+  if (args.includes('--help')) {
+    console.log(usage);
+    return;
+  }
+  const flag = args.find((a) => a.startsWith('--'));
+  if (flag !== undefined) {
+    console.error(`unknown option ${flag}\n${usage}`);
+    process.exit(2);
+  }
+  const dirs = args;
   if (dirs.length === 0) {
-    console.error('usage: ai:summary <dir> [<other dir>]');
+    console.error(usage);
+    process.exit(2);
+  }
+  const absent = dirs.find((d) => !existsSync(d));
+  if (absent !== undefined) {
+    console.error(`no such folder: ${absent}`);
     process.exit(2);
   }
   for (const dir of dirs) {

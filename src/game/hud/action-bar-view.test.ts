@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { Cmd, RoundPhase, type Command, type RenderActionBar, type RenderView } from '@core/index';
+import { Cmd, RoundPhase, StatusId, type Command, type RenderActionBar, type RenderView } from '@core/index';
 import { ACTION_ICON, ACTION_SHEET, gradedTexture, BAR_Y, CAPTURE_NOTICE_TICKS, SLOT_SIDE, slotX } from './action-bar';
 import { ActionBarView, type ScreenBox } from './action-bar-view';
 import { PANEL_W, PANEL_X } from './hud-chrome';
@@ -45,7 +45,7 @@ function asScene(stub: object): Phaser.Scene {
 
 type PointerFn = (p: { x: number; y: number; worldX: number; worldY: number }) => void;
 
-function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?: () => ScreenBox; width?: number; haveTexture?: boolean; arcade?: unknown; cam?: { zoom: number; scrollX: number; scrollY: number; width: number; height: number } }) {
+function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?: () => ScreenBox; width?: number; haveTexture?: boolean; arcade?: unknown; statuses?: { id: number; startTick: number; expireTick: number }[]; cam?: { zoom: number; scrollX: number; scrollY: number; width: number; height: number } }) {
   const gfx: Fake[] = [];
   const images: Fake[] = [];
   const texts: Fake[] = [];
@@ -74,7 +74,7 @@ function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?:
     },
   });
   const emitted: Command[] = [];
-  const view = { actionBar: () => state.bar, arcade: () => opts.arcade } as unknown as RenderView;
+  const view = { tick: 100, actionBar: () => state.bar, arcade: () => opts.arcade, forEachStatus: (_id: number, f: (s: { id: number; startTick: number; expireTick: number }) => void) => { (opts.statuses ?? []).forEach(f); } } as unknown as RenderView;
   const v = new ActionBarView(scene, view, (c) => { emitted.push(c); }, 0, undefined, opts.styled ?? false, opts.place);
   return {
     v, gfx, images, texts, emitted, frames, state,
@@ -280,6 +280,29 @@ describe('one cooldown renderer for every kind of box', () => {
     // every box that is cooling (progress < 1) got exactly one fill through the one drawer
     expect(fills.length).toBe(slots.filter((s) => s.progress < 1 || s.disabled).length);
     expect(fills.length).toBeGreaterThan(8);
+  });
+});
+
+describe('silence banner (cast-lock)', () => {
+  const ar = (over: Record<string, unknown> = {}) => ({
+    meter: [0, 0], weatherCharge: [0, 0], active: (t: number) => (t === 0 ? 1 : -1), heroId: () => 'pax', guard: () => 0, guarding: () => false, dashIn: () => 0, chargeIn: () => 0, phase: RoundPhase.fight, stunned: () => false, swapBlock: () => 0, rooted: () => false, stunLeft: () => 0, ...over,
+  });
+  const silenced = [{ id: StatusId.silenced, startTick: 80, expireTick: 130 }];
+  const banner = (r: ReturnType<typeof rig>): string | undefined => r.texts.find((t) => t.visible && /SILENCED|Stunned/.test(t.text))?.text;
+  it('shows SILENCED with the seconds left while silenced', () => {
+    const r = rig({ bar: bar(), arcade: ar(), statuses: silenced });
+    r.v.update();
+    expect(banner(r)).toBe('SILENCED 0.6s');
+  });
+  it('shows no banner without a silence', () => {
+    const r = rig({ bar: bar(), arcade: ar(), statuses: [{ id: StatusId.dazed, startTick: 80, expireTick: 130 }] });
+    r.v.update();
+    expect(banner(r)).toBeUndefined();
+  });
+  it('keeps the stun line when stunned and silenced', () => {
+    const r = rig({ bar: bar(), arcade: ar({ stunned: () => true, stunLeft: () => 30 }), statuses: silenced });
+    r.v.update();
+    expect(banner(r)).toMatch(/^Stunned/);
   });
 });
 

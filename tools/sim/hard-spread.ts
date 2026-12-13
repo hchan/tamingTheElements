@@ -6,25 +6,37 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { buildReport, formatReport, type TournamentLike } from './hard-spread-pure';
+import { asTournament, buildReport, formatReport } from './hard-spread-pure';
 
-function main(argv: readonly string[]): number {
-  const { values, positionals } = parseArgs({
-    args: [...argv],
-    allowPositionals: true,
-    options: { title: { type: 'string' }, json: { type: 'boolean' } },
-  });
-  if (positionals.length === 0) {
-    console.error('usage: tsx tools/sim/hard-spread.ts [--title T] [--json] <tournament.json>...');
+export function main(argv: readonly string[]): number {
+  try {
+    const { values, positionals } = parseArgs({
+      args: [...argv],
+      allowPositionals: true,
+      options: { title: { type: 'string' }, json: { type: 'boolean' } },
+    });
+    if (positionals.length === 0) {
+      console.error(
+        'usage: tsx tools/sim/hard-spread.ts [--title T] [--json] <tournament.json>...',
+      );
+      return 2;
+    }
+    const inputs = positionals.map((p) => {
+      const label = basename(p, '.json');
+      return { label, tournament: asTournament(label, JSON.parse(readFileSync(p, 'utf8'))) };
+    });
+    const report = buildReport(inputs);
+    console.log(
+      values.json === true
+        ? JSON.stringify(report, null, 2)
+        : formatReport(report, values.title ?? 'spread'),
+    );
+    return 0;
+  } catch (e) {
+    console.error(`hard-spread: ${e instanceof Error ? e.message : String(e)}`);
     return 2;
   }
-  const inputs = positionals.map((p) => ({
-    label: basename(p, '.json'),
-    tournament: JSON.parse(readFileSync(p, 'utf8')) as TournamentLike,
-  }));
-  const report = buildReport(inputs);
-  console.log(values.json === true ? JSON.stringify(report, null, 2) : formatReport(report, values.title ?? 'spread'));
-  return 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) process.exit(main(process.argv.slice(2)));
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)
+  process.exit(main(process.argv.slice(2)));

@@ -100,7 +100,13 @@ export function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: reado
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const { values } = parseArgs({ options: { seeds: { type: 'string' }, 'team-size': { type: 'string' }, 'ai-level': { type: 'string' }, 'per-race': { type: 'boolean' }, roster: { type: 'string' } } });
+  let values: ReturnType<typeof parseArgs<{ options: { seeds: { type: 'string' }; 'team-size': { type: 'string' }; 'ai-level': { type: 'string' }; 'per-race': { type: 'boolean' }; roster: { type: 'string' } } }>>['values'];
+  try {
+    ({ values } = parseArgs({ options: { seeds: { type: 'string' }, 'team-size': { type: 'string' }, 'ai-level': { type: 'string' }, 'per-race': { type: 'boolean' }, roster: { type: 'string' } } }));
+  } catch (e) {
+    console.error((e as Error).message.split('\n')[0]);
+    process.exit(2);
+  }
   if (values.roster !== undefined && values.roster !== 'released' && values.roster !== 'legacy') {
     console.error(`unknown --roster ${values.roster} (legacy|released)`);
     process.exit(2);

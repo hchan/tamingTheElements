@@ -7,16 +7,17 @@ import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { funReport } from '../sim/fun-report';
 import { metricValues, tightGates } from './fun-gates';
-import { noiseRow, parseFunNoiseArgs } from './fun-noise-pure';
+import { funNoiseOutPath, noiseLine, noiseRow, parseFunNoiseArgs } from './fun-noise-pure';
 
-const { values } = parseArgs({
-  options: { blocks: { type: 'string' }, 'block-size': { type: 'string' }, 'team-size': { type: 'string' }, 'ai-level': { type: 'string' }, out: { type: 'string' } },
-});
+let values: Record<string, string | undefined>;
 let parsed;
 try {
+  ({ values } = parseArgs({
+    options: { blocks: { type: 'string' }, 'block-size': { type: 'string' }, 'team-size': { type: 'string' }, 'ai-level': { type: 'string' }, out: { type: 'string' } },
+  }) as { values: Record<string, string | undefined> });
   parsed = parseFunNoiseArgs(values);
 } catch (e) {
-  console.error((e as Error).message);
+  console.error(`${(e as Error).message.split('\n')[0]}\nusage: tsx tools/ci/fun-noise.ts [--blocks N] [--block-size N] [--team-size N] [--ai-level N] [--out path]`);
   process.exit(2);
 }
 const { blocks, blockSize: size, teamSize: ts, aiLevel } = parsed;
@@ -26,10 +27,9 @@ for (let b = 0; b < blocks; b++) {
 }
 const rows = tightGates(ts).map((g) => {
   const row = noiseRow(g, per);
-  const mean = row.mean;
-  console.log(`${String(ts)}v${String(ts)} ai${String(aiLevel)} ${g.metric.padEnd(20)} min ${row.min.toFixed(3)} mean ${mean.toFixed(3)} max ${row.max.toFixed(3)} band [${String(g.min)}, ${String(g.max)}] blocksOut ${String(row.blocksOut)}/${String(blocks)}`);
+  console.log(noiseLine(ts, aiLevel, row, blocks));
   return row;
 });
-const out = values.out ?? `out/fun-noise-${String(ts)}v${String(ts)}-ai${String(aiLevel)}.json`;
+const out = funNoiseOutPath(ts, aiLevel, values.out);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify({ teamSize: ts, aiLevel, blocks, blockSize: size, rows }, null, 2));

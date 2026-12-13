@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyBest, recordDailyResult } from './daily-challenge-record';
+import { dailyBest, isDailyDate, recordDailyResult } from './daily-challenge-record';
 
 function memStore(): Pick<Storage, 'getItem' | 'setItem'> & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -68,5 +68,21 @@ describe('daily challenge best record', () => {
     recordDailyResult('2026-13-01', { won: true, timeSec: 70 }, s);
     expect(s.data.size).toBe(0);
     expect(dailyBest('nope', s)).toBeUndefined();
+  });
+});
+
+describe('calendar-valid daily dates', () => {
+  it('isDailyDate follows days per month and the Gregorian leap rule', () => {
+    for (const d of ['2024-02-29', '2000-02-29', '2026-12-31']) expect(isDailyDate(d)).toBe(true);
+    for (const d of ['2025-02-29', '1900-02-29', '2026-02-30', '2026-04-31', '2026-13-01', 'x']) {
+      expect(isDailyDate(d)).toBe(false);
+    }
+  });
+
+  it('stores nothing for an impossible date or a negative time', () => {
+    const s = memStore();
+    recordDailyResult('2026-02-30', { won: true, timeSec: 5 }, s);
+    recordDailyResult(D, { won: true, timeSec: -1 }, s);
+    expect(s.data.size).toBe(0);
   });
 });

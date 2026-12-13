@@ -77,8 +77,9 @@ function run(stage: number, level: number, seed: number, dodge: boolean): void {
 }
 
 function main(): void {
-  const { values } = parseArgs({ options: { seeds: { type: 'string' }, json: { type: 'boolean' } } });
+  let values: { seeds?: string; json?: boolean };
   try {
+    values = parseArgs({ options: { seeds: { type: 'string' }, json: { type: 'boolean' } } }).values;
     SEEDS = parseSeeds(values.seeds);
   } catch (e) {
     process.stderr.write(`${(e as Error).message}\nUsage: tsx tools/sim/hazard-dodge-probe.ts [--seeds 32] [--json]\n`);

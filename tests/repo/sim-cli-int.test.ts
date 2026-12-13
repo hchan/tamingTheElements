@@ -28,4 +28,15 @@ describe('parseIntArg', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('top: expected an integer in [1,inf], got abc');
   });
+  it('summarize-partners prints usage on a missing file, no argument and --help', () => {
+    const run = (...a: string[]) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/sim/summarize-partners.mts', ...a], { encoding: 'utf8' });
+    const bad = run('--bogus');
+    expect(bad.status).toBe(2);
+    expect(bad.stderr).toContain('usage:');
+    expect(bad.stderr).not.toContain('node:fs');
+    expect(run().status).toBe(2);
+    const h = run('--help');
+    expect(h.status).toBe(0);
+    expect(h.stdout).toContain('usage:');
+  });
 });

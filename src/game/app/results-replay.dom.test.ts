@@ -34,11 +34,16 @@ describe('replayButtons', () => {
     expect(watch).not.toHaveBeenCalled();
   });
 
-  it('a rejected download is swallowed (vitest fails on unhandled rejections) and the button shows the failure', async () => {
+  it('a rejected download is swallowed (vitest fails on unhandled rejections) and announced through role=status', async () => {
     downloadReplay.mockRejectedValueOnce(new Error('chunk failed'));
-    const [, d] = replayButtons({} as ReplayFile, () => {});
+    const [, d, status] = replayButtons({} as ReplayFile, () => {});
+    expect(status?.id).toBe('downloadReplayStatus');
+    expect(status?.getAttribute('role')).toBe('status');
     d?.click();
     await new Promise((r) => setTimeout(r, 10));
-    expect(d?.textContent).toBe('Download failed');
+    expect(status?.textContent).toBe('Download failed. Try again.');
+    expect(d?.textContent).toBe('Download replay');
+    d?.click();
+    expect(status?.textContent).toBe('');
   });
 });

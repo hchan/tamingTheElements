@@ -1,6 +1,7 @@
 // New Arcade AI against the frozen previous one (tools/sim/arcade-ai-v1), same AI level on both sides, sides swapped on odd seeds.
 // Usage: pnpm ai:duel [--ai-level 1..5] [--seeds N] [--team-size 1|2] [--json]
 import { DuelArgsError, USAGE, parseDuelArgs } from './ai-duel-args';
+import { duelLine, duelSummary } from './ai-duel-summary';
 import { RACES, runMatch } from './run-match';
 
 let parsed: ReturnType<typeof parseDuelArgs>;
@@ -33,6 +34,4 @@ for (const raceA of RACES) {
     }
   }
 }
-const newWinRate = Math.round((newWins * 1000) / (newWins + oldWins || 1)) / 10;
-const out = { aiLevel, teamSize, matches: n, newWins, oldWins, draws, newWinRate, avgSeconds: Math.round(ticks / n / 50) };
-console.log(parsed.json ? JSON.stringify(out) : `new AI vs old AI (level ${aiLevel}): ${newWins}-${oldWins} (draws ${draws}) of ${n}; new win rate of decided ${newWinRate}%; avg ${out.avgSeconds}s`);
+console.log(duelLine(duelSummary({ aiLevel, teamSize, newWins, oldWins, draws, ticks, n }), parsed.json));

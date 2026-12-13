@@ -71,9 +71,19 @@ interface Row {
 const USAGE = 'Usage: pnpm ai:stalemates [--find tournament.json [--team-size 1|2]] [--cases file.json] [--ai-level 1..5] [--json]';
 
 function main(): void {
-  const { values } = parseArgs({
-    options: { cases: { type: 'string' }, 'ai-level': { type: 'string' }, json: { type: 'boolean' }, find: { type: 'string' }, 'team-size': { type: 'string' } },
-  });
+  let values: ReturnType<typeof parseArgs<{ options: { cases: { type: 'string' }; 'ai-level': { type: 'string' }; json: { type: 'boolean' }; find: { type: 'string' }; 'team-size': { type: 'string' }; help: { type: 'boolean' } } }>>['values'];
+  try {
+    values = parseArgs({
+      options: { cases: { type: 'string' }, 'ai-level': { type: 'string' }, json: { type: 'boolean' }, find: { type: 'string' }, 'team-size': { type: 'string' }, help: { type: 'boolean' } },
+    }).values;
+  } catch (e) {
+    console.error(`${(e as Error).message}\n${USAGE}`);
+    process.exit(2);
+  }
+  if (values.help === true) {
+    console.log(USAGE);
+    process.exit(0);
+  }
   let parsed: ReturnType<typeof parseProbeArgs>;
   try {
     parsed = parseProbeArgs(values);

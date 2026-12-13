@@ -19,3 +19,25 @@ export function visualPlaywrightArgs(mode: string): readonly string[] | undefine
 export function cleansOutput(mode: string): boolean {
   return mode === 'capture';
 }
+
+/** Playwright arguments for `argv` = [mode, ...extra]: mode projects plus forwarded extra args, or an error message. */
+export function visualArgs(argv: readonly string[]): { args: readonly string[] } | { error: string } {
+  const mode = argv[0] ?? '';
+  const projects = visualPlaywrightArgs(mode);
+  if (projects === undefined) return { error: `usage: tsx tools/visual/run.ts <${VISUAL_MODES.join('|')}>` };
+  return { args: [...projects, ...argv.slice(1)] };
+}
+
+/** Summary lines for a capture manifest, or one warning line when it is malformed. */
+export function captureSummary(raw: string, out: string): string[] {
+  let m: unknown;
+  try {
+    m = JSON.parse(raw);
+  } catch {
+    return ['visual:capture warning: manifest.json is not valid JSON'];
+  }
+  const entries = typeof m === 'object' && m !== null ? (m as { entries?: unknown }).entries : undefined;
+  if (!Array.isArray(entries)) return ['visual:capture warning: manifest.json has no entries array'];
+  const files = entries.map((e) => String((e as { file?: unknown } | null)?.file ?? '?'));
+  return [`\nvisual:capture wrote ${String(files.length)} screenshots to ${out}`, ...files.map((f) => `  ${f}`)];
+}

@@ -10,7 +10,7 @@ import type { FunMetrics } from './fun-metrics';
 /** The 12 playable races (the dummy target and the Eternal Void boss are excluded). */
 /** The roster the tournament and the partner offsets run over by default: the legacy 12 (`--roster legacy`), so Classic numbers never move. */
 export const RACES: readonly string[] = LEGACY_RACES.map((id) => id as string);
-/** The legacy 12 plus the released roster24 heroes (`--roster released`); equal to RACES while RELEASED_ROSTER24 is empty. */
+/** The legacy 12 plus the released roster24 heroes (`--roster released`); every roster-24 hero is released (RELEASED_ROSTER24), so it equals FULL_RACES. */
 export const RELEASED_RACES: readonly string[] = [...RACES, ...CHARACTERS.filter((c) => c.element !== 'void' && isReleased(c.id)).map((c) => c.id)];
 /** Every non-void hero of the full roster (`--roster full`); equal to RACES until the roster grows. */
 export const FULL_RACES: readonly string[] = CHARACTERS.filter((c) => c.element !== 'void').map((c) => c.id);

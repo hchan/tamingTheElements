@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noiseRow, parseFunNoiseArgs } from '../../tools/ci/fun-noise-pure';
+import { funNoiseOutPath, noiseLine, noiseRow, parseFunNoiseArgs } from '../../tools/ci/fun-noise-pure';
 
 const gate = { metric: 'm', min: 1, max: 3 };
 
@@ -33,5 +33,25 @@ describe('parseFunNoiseArgs', () => {
     ['ai-level', '-1'], ['ai-level', '0'], ['ai-level', '6'], ['ai-level', 'hard'],
   ])('rejects --%s %s naming the flag', (flag, v) => {
     expect(() => parseFunNoiseArgs({ [flag]: v })).toThrow(`--${flag}`);
+  });
+});
+
+describe('noiseLine', () => {
+  it('prints the exact line for a fixed row', () => {
+    const row = noiseRow({ metric: 'abc', min: 1, max: 3 }, [{ abc: 1 }, { abc: 2 }, { abc: 4 }]);
+    expect(noiseLine(2, 4, row, 3)).toBe(`2v2 ai4 ${'abc'.padEnd(20)} min 1.000 mean 2.333 max 4.000 band [1, 3] blocksOut 1/3`);
+  });
+  it('prints NaN for a missing metric', () => {
+    const row = noiseRow(gate, [{}]);
+    expect(noiseLine(1, 3, row, 1)).toContain('min NaN mean NaN max NaN');
+  });
+});
+
+describe('funNoiseOutPath', () => {
+  it('defaults to out/fun-noise-<ts>v<ts>-ai<level>.json', () => {
+    expect(funNoiseOutPath(2, 4)).toBe('out/fun-noise-2v2-ai4.json');
+  });
+  it('--out wins', () => {
+    expect(funNoiseOutPath(2, 4, 'x/y.json')).toBe('x/y.json');
   });
 });
