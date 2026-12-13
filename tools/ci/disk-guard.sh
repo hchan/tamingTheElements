@@ -38,6 +38,7 @@ MODE=${1:-dry}
 REPO=$HOME/tamingTheElements; WT=$REPO/.claude/worktrees
 LOG=$HOME/claudetmp/disk-log.tsv
 T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; T5=${T5_GB:-$T3}; T6=${T6_GB:-$T1}; T7=${T7_GB:-$T1}; FIN=${FINISHED_MIN:-15}; FLOOR=${FLOOR_GB:-20}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
+case "$IDLE" in ''|*[!0-9]*|0[0-9]*) echo "disk-guard: IDLE_MIN='$IDLE' is not an integer, using 60" >&2; IDLE=60;; esac
 DATA_VOL=/System/Volumes/Data; [ -d "$DATA_VOL" ] || DATA_VOL=/  # Linux (the PC gate lane) has no Data volume
 free_gb() {  # DISK_GUARD_FREE_SEQ (test only): file of GB values, one consumed per call, the last one repeats
   if [ -n "${DISK_GUARD_FREE_SEQ:-}" ]; then
@@ -141,11 +142,13 @@ if [ "$MODE" = try ]; then MODE=go; shift; act "$@"; fail_summary; exit 0; fi
 if [ "$MODE" = go ]; then  # single instance
   mkdir -p "$(dirname "$LOCKD")" 2>/dev/null
   if ! mkdir "$LOCKD" 2>/dev/null; then
+    [ -d "$LOCKD" ] || { echo "disk-guard: cannot create lock $LOCKD" >&2; trap - EXIT; exit 2; }
     op=$(cat "$LOCKD/pid" 2>/dev/null)
     if [ -n "$op" ] && kill -0 "$op" 2>/dev/null; then
       echo "disk-guard already running (pid $op), exiting"; trap - EXIT; exit 0
     fi
-    echo "note: removing stale lock (pid ${op:-?})"; rm -rf "$LOCKD"; mkdir "$LOCKD" 2>/dev/null
+    echo "note: removing stale lock (pid ${op:-?})"; rm -rf "$LOCKD"
+    mkdir "$LOCKD" 2>/dev/null || { echo "disk-guard: cannot take lock $LOCKD" >&2; trap - EXIT; exit 2; }
   fi
   have_lock=1; echo $$ > "$LOCKD/pid"
 fi
@@ -190,16 +193,21 @@ idle() {  # no file (outside node_modules) and no commit/checkout (last reflog e
   if [ -n "$gd" ]; then a=$(reflog_age_min "$gd"); [ -n "$a" ] && [ "$a" -lt "$IDLE" ] && return 1; fi
   [ -z "$(find "$1" -name node_modules -prune -o -mmin -"$IDLE" -print -quit 2>/dev/null)" ]
 }
-merged() {  # branch has nothing that main lacks (ancestor, or every commit patch-equivalent)
-  local b=$1
-  [ "$(git -C "$REPO" rev-list --count "main..$b" 2>/dev/null || echo 1)" = 0 ] && return 0
-  [ -z "$(git -C "$REPO" cherry main "$b" 2>/dev/null | grep '^+')" ]
+merged() {  # branch has nothing that main lacks (ancestor, or every commit patch-equivalent); fails closed: any git error = not merged
+  local b=$1 n c
+  n=$(git -C "$REPO" rev-list --count "main..$b" 2>/dev/null) || return 1
+  [ "$n" = 0 ] && return 0
+  c=$(git -C "$REPO" cherry main "$b" 2>/dev/null) || return 1
+  [ -z "$(printf '%s\n' "$c" | grep '^+')" ]
 }
 has_commits() {  # the worktree's HEAD reflog records at least one commit (a fresh zero-commit worktree has none)
   local gd; gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)
   [ -n "$gd" ] && grep -qE '[[:space:]]commit' "$gd/logs/HEAD" 2>/dev/null
 }
-clean() { [ -z "$(git -C "$1" status --porcelain 2>/dev/null | grep -v node_modules | head -1)" ]; }
+clean() {  # fails closed: a git status that errors (broken gitdir) is not clean
+  local o; o=$(git -C "$1" status --porcelain 2>/dev/null) || return 1
+  [ -z "$(printf '%s\n' "$o" | grep -v node_modules | head -1)" ]
+}
 
 # worktree list: "<path> <branch|DETACHED>"
 WTL=$(git -C "$REPO" worktree list --porcelain | awk '/^worktree /{p=$2} /^branch /{print p" "$2} /^detached/{print p" DETACHED"}' | grep "^$WT/")
