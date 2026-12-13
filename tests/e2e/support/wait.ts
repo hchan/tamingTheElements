@@ -23,6 +23,9 @@ export async function appSnapshot(page: Page, ms = 2_000): Promise<string> {
   }
 }
 
+/** Resolves after two animation frames (page-side), so a step or DOM change has been painted. Shared by the specs; do not inline it. */
+export const frames = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+
 export interface WaitOptions {
   /** Omit to keep the configured actionTimeout (30 s), exactly as a bare `page.waitForFunction`. */
   timeout?: number;

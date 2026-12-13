@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { waitForArena } from './wait';
+import { frames, waitForArena } from './wait';
 
 // Shared helpers of the hero facing shot specs (hero-facing-*-shots.spec.ts). Shots are judged by eye; nothing asserts pixels.
 export const HEROES = ['abyssor', 'brazgor', 'curomo', 'cyclonius', 'durrok', 'echo', 'fiara', 'glimmaw', 'hyalia', 'ishimi', 'kindrel', 'lavax',
@@ -12,7 +12,7 @@ export const CMD = { up: 1, down: 2, left: 4, right: 8, primary: 16, secondary: 
 export const INTRO = 91;
 export const KO_TO_ROUND_END = 30 + 120 + 60;
 
-export const raf = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+export const raf = frames;
 export const step = (page: Page, n: number, cmds: readonly [number, number] = [0, 0]): Promise<unknown> =>
   page.evaluate(`window.__TTE__.arena.step(${String(n)}, [${String(cmds[0])}, ${String(cmds[1])}])`);
 /** The other hero of a pair (the foe is fiara, or brazgor against fiara). */

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { waitFor, waitForArena } from './support/wait';
+import { frames, waitFor, waitForArena } from './support/wait';
 import { START, collectErrors } from './parity/helpers';
 
 // A11y of Arcade traps (idea a11y-trap-announcements): laying a trap is spoken in the polite live region.
@@ -8,7 +8,6 @@ import { START, collectErrors } from './parity/helpers';
 /** Round 1's intro (FUN-DESIGN 2.10): nobody acts until tick 91. */
 const INTRO = 91;
 
-const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const polite = (page: Page): Promise<string> => page.evaluate<string>(`document.getElementById('liveRegion')?.textContent ?? ''`);
 
 async function start(page: Page): Promise<void> {
