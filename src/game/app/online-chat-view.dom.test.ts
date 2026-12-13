@@ -210,4 +210,14 @@ describe('online chat view', () => {
     expect(q<HTMLInputElement>('chatInput').disabled).toBe(false);
     expect(q('chatNote').textContent).toBe('');
   });
+
+  it('hide() moves focus out of the dock and keeps the open state', () => {
+    const v = make();
+    v.setOpen(true);
+    v.focusInput();
+    expect(v.root.contains(document.activeElement)).toBe(true);
+    v.hide();
+    expect(v.root.contains(document.activeElement)).toBe(false);
+    expect(q('chatToggle').getAttribute('aria-expanded')).toBe('true');
+  });
 });

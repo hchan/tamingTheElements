@@ -179,6 +179,9 @@ export function createChatView(): ChatView {
 
   const renderUnread = (): void => { writeUnread(unreadBadge, toggle, unread); };
   const renderCount = (): void => { writeCount({ count, input, send }, enabled); };
+  const blurIfInDock = (): void => {
+    if (dock.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  };
   const setOpen = (next: boolean): void => {
     open = next;
     panel.hidden = !open;
@@ -187,7 +190,7 @@ export function createChatView(): ChatView {
       unread = 0;
       renderUnread();
       log.scrollTop = log.scrollHeight;
-    } else if (dock.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    } else blurIfInDock();
   };
   const doSend = (): void => {
     if (send.disabled) return;
@@ -212,7 +215,7 @@ export function createChatView(): ChatView {
   return {
     root: dock,
     show: () => { dock.hidden = false; },
-    hide: () => { dock.hidden = true; },
+    hide: () => { blurIfInDock(); dock.hidden = true; },
     isOpen: () => open,
     setOpen,
     focusInput: () => { input.focus(); },
