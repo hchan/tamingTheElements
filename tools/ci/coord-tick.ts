@@ -29,6 +29,9 @@ export interface TickDeps {
   shadowReport?: () => string[];
   /** Optional: the pending PC job's log text (null when none or unreadable), for the progress part of the PC line. */
   pcJobLog?: () => string | null;
+  /** Optional: start time (ms) of the pending PC job, for the stall signal. */
+  pcJobStartMs?: () => number | null;
+  now?: () => number;
 }
 
 /** One line from the evidence-shadow report: its summary line (`N rows, A allow, R refuse, ...`) or `no shadow rows yet`. */
@@ -175,7 +178,7 @@ export function tick(deps: TickDeps): string[] {
   if (overdue) details.push(`ACTION ${overdue.trim()}`);
   let jobPart = '';
   try {
-    const jl = deps.pcJobLog ? pcJobLine(deps.pcJobLog()) : undefined;
+    const jl = deps.pcJobLog ? pcJobLine(deps.pcJobLog(), deps.pcJobStartMs?.() ?? null, deps.now ? deps.now() : Date.now()) : undefined;
     if (jl) jobPart = ` | ${jl}`;
   } catch { /* unreadable job log: print nothing extra */ }
   const l1 = deps.load1();
@@ -213,6 +216,17 @@ function realPcJobLog(): string | null {
   }
 }
 
+/** Start (ms) of the pending PC gate job from the pc-gate status file; null when unknown. */
+function realPcJobStartMs(): number | null {
+  try {
+    const common = shell('git rev-parse --path-format=absolute --git-common-dir').out.trim();
+    const st = JSON.parse(readFileSync(`${common}/tte-gate/pc-gate-status.json`, 'utf8')) as { runningSince?: number | null; pendingSince?: number | null };
+    return st.runningSince ?? st.pendingSince ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function realMerges(): MergeCount {
   const stamp = '.scratch/coord-tick-last-sha';
   const head = shell('git rev-parse main').out.trim();
@@ -224,7 +238,7 @@ function realMerges(): MergeCount {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog });
+  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog, pcJobStartMs: realPcJobStartMs });
   for (const line of lines) console.log(line);
   if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
 }
