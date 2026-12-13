@@ -401,6 +401,8 @@ describe('arcade versus screen', () => {
     (host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
     await flush();
     expect(h.launches[1]?.pick).toEqual(first);
+    // The click event must not leak in as the seed (it would become seed 0 in arcadeSetup).
+    expect(typeof h.launches[1]?.seed).toBe('number');
     // The picker re-reads the remembered pick on "Change fighters" (happy-dom does not honour option.selected, so
     // the restored select values are covered by the e2e specs, not here).
     lastOpts().onResult(result());
