@@ -39,7 +39,9 @@ describe('arcadeResultsView (DOM)', () => {
       summary: 's',
       onRematch: vi.fn(),
       onChange: vi.fn(),
-      onDownload: () => calls.push('d'),
+      onDownload: () => {
+        calls.push('d');
+      },
     });
     document.body.append(withDl);
     withDl.querySelector<HTMLElement>(`#${DOWNLOAD_REPLAY_ID}`)?.click();
@@ -89,6 +91,34 @@ describe('arcadeResultsView (DOM)', () => {
     const draw = arcadeResultsView({ ...base, tone: 'draw' });
     expect(draw.querySelector(`.${MATCH_END_RIBBON_CLASS}`)?.textContent).toBe('≡No winner');
     expect(draw.dataset['player']).toBeUndefined();
+  });
+});
+
+describe('replay download failure status', () => {
+  const base = { heading: 'h', summary: 's', onRematch: vi.fn(), onChange: vi.fn() };
+  const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+  it('announces a rejected download politely and clears it on the next click', async () => {
+    let fail = true;
+    const page = arcadeResultsView({ ...base, onDownload: () => (fail ? Promise.reject(new Error('x')) : Promise.resolve()) });
+    document.body.append(page);
+    const status = page.querySelector<HTMLElement>('.matchEndDownloadStatus');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toBe('');
+    const btn = document.getElementById(DOWNLOAD_REPLAY_ID);
+    btn?.click();
+    await flush();
+    expect(status?.textContent).toBe('Download failed. Try again.');
+    fail = false;
+    btn?.click();
+    expect(status?.textContent).toBe('');
+    await flush();
+    expect(status?.textContent).toBe('');
+  });
+  it('has no status or button without onDownload, and tolerates a sync handler', () => {
+    expect(arcadeResultsView(base).querySelector('.matchEndDownloadStatus')).toBeNull();
+    const page = arcadeResultsView({ ...base, onDownload: () => undefined });
+    page.querySelector<HTMLElement>(`#${DOWNLOAD_REPLAY_ID}`)?.click();
+    expect(page.querySelector('.matchEndDownloadStatus')?.textContent).toBe('');
   });
 });
 

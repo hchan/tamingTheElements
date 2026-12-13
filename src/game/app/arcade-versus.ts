@@ -134,7 +134,7 @@ function resultsScreenView(r: ArcadeResult, onRematch: () => void, onChange: () 
     stats: r.rounds ? [`Rounds ${String(r.rounds[0])}-${String(r.rounds[1])}`] : [],
     onRematch,
     onChange,
-    ...(replay ? { onDownload: () => { downloadReplay(replay).catch(() => undefined); } } : {}),
+    ...(replay ? { onDownload: () => downloadReplay(replay) } : {}),
   });
 }
 
