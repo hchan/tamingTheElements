@@ -4,10 +4,11 @@ import * as nodeFs from 'node:fs';
 
 export type AtomicFs = Pick<typeof nodeFs, 'writeFileSync' | 'renameSync' | 'rmSync'>;
 
-export function writeAtomic(path: string, bytes: Uint8Array | string, fs: AtomicFs = nodeFs): void {
+export function writeAtomic(path: string, bytes: Uint8Array | string, fs: AtomicFs = nodeFs, opts: { mode?: number } = {}): void {
   const tmp = `${path}.tmp`;
   try {
-    fs.writeFileSync(tmp, bytes);
+    if (opts.mode === undefined) fs.writeFileSync(tmp, bytes);
+    else fs.writeFileSync(tmp, bytes, { mode: opts.mode });
     fs.renameSync(tmp, path);
   } catch (e) {
     try {

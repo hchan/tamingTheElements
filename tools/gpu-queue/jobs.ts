@@ -12,8 +12,9 @@
  * Exit codes: 0 ok, 1 job failed, 2 usage (also a remove of a non-final or shared job), 78 job still referenced, 6 invalid queue, 77 not yours / admin needed, 93 lost, 94 PC unreachable, 97 not set up / disk low.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
+import { writeAtomic, type AtomicFs } from '../assets/write-atomic';
 import { redact, remoteAlias } from '../ci/redact';
 import { EXIT, type Remote } from '../ci/pc-remote';
 import { loadRefSources, referencesOf } from './remove-refs';
@@ -185,6 +186,11 @@ async function fetchJob(c: Ctx, f: Flags): Promise<number> {
   return 0;
 }
 
+/** Crash-safe client token write: temp file (0600) in the same dir, then rename onto `token`. */
+export function saveToken(dir: string, token: string, fs?: AtomicFs): void {
+  writeAtomic(join(dir, 'token'), `${token}\n`, fs, { mode: 0o600 });
+}
+
 async function setup(c: Ctx, f: Flags): Promise<number> {
   const root = resolve(HERE, '..', '..');
   const files = [join(HERE, 'ctl.py'), join(root, 'tools', 'assets', 'roster24-art', 'gpu-queue.py')];
@@ -202,7 +208,7 @@ async function setup(c: Ctx, f: Flags): Promise<number> {
   if (init['initialized']) {
     const dir = configDir(c.env);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    writeFileSync(join(dir, 'token'), `${String(init['token'])}\n`, { mode: 0o600 });
+    saveToken(dir, String(init['token']));
     c.token = String(init['token']);
     c.out.write(`token saved to ${join(dir, 'token')}\nADMIN TOKEN (shown once, not stored; coordinator session only): ${String(init['admin'])}\nexport it as TTE_JOBS_ADMIN_TOKEN\n`);
   } else if (!userToken(c.env)) {
