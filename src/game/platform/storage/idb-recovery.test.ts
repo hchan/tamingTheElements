@@ -127,3 +127,38 @@ describe('notices', () => {
     expect(seen).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('backup recovery edge cases', () => {
+  it('still returns the good backup when writing it back to saves throws', async () => {
+    const s = createIdbSaveStore(createMemoryStorage(), () => 5, { channel: null, notify: () => undefined });
+    await s.save({ ...newEmptyState(), chapter: 3 });
+    const d = await openDB(DB_NAME);
+    await d.put('saves', { schemaVersion: 2, garrison: 'x' }, 'main');
+    d.close();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    try {
+      const r = await s.load();
+      expect(r.ok && r.value.chapter).toBe(3);
+      expect(warn).toHaveBeenCalled();
+    } finally {
+      put.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
+  it('loads the newest backup when saves is missing and the mirror is empty', async () => {
+    const mirror = createMemoryStorage();
+    const s = createIdbSaveStore(mirror, () => 5, { channel: null, notify: () => undefined });
+    await s.save({ ...newEmptyState(), chapter: 2 });
+    await s.save({ ...newEmptyState(), chapter: 3 });
+    const d = await openDB(DB_NAME);
+    await d.delete('saves', 'main');
+    d.close();
+    mirror.removeItem(SAVE_KEY);
+    const r = await s.load();
+    expect(r.ok && r.value.chapter).toBe(3);
+  });
+});
