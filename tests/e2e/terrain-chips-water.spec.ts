@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { START } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { framesN, waitForArena } from './support/wait';
 
 // Water (rain) stage floor chips (QA r40): the "WATER +HP" chips sit on dark plates under the fighters, read at full alpha when nobody is near,
 // and fade out of a fighter's way. The stage is forced by Curomo (water) calling its weather. Shots to $SHOT_DIR when set.
@@ -11,9 +11,7 @@ const shot = async (page: Page, name: string): Promise<void> => {
 };
 const WEATHER = 1 << 14;
 const INTRO = 91;
-// Two frames, but never wait on rAF alone: under PC load the page starves rAF and the evaluate timed out at 60 s. Cap each wait at 150 ms.
-const frames = (page: Page): Promise<unknown> =>
-  page.evaluate(`new Promise((r) => { const t = setTimeout(r, 150); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(undefined); })); })`);
+const frames = (page: Page): Promise<unknown> => framesN(page, 2);
 
 interface Box { x: number; y: number; w: number; h: number }
 interface Chip extends Box { alpha: number; slot: number }
