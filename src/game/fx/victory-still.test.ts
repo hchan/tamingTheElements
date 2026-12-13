@@ -3,7 +3,7 @@ import { ELEMENT_COLORS } from './element-colors';
 import { CHIP_COUNT, FLASH_HEROES, POP_SCALE, chipVectors, flashElementOf, VICTORY_HEROES, victoryFlashFor, victoryFlashFrames, victoryStillFor, victoryStillUrl } from './victory-still';
 
 describe('victory still gate', () => {
-  it('covers the twelve approved roster24 heroes', () => {
+  it('lists exactly the heroes with an approved victory still (files pinned in tests/repo/victory-frames)', () => {
     expect([...VICTORY_HEROES]).toEqual(['glimmaw', 'brazgor', 'kindrel', 'vortigal', 'zephra', 'nykra', 'hyalia', 'ouroth', 'umbrel', 'abyssor', 'durrok', 'quarrak', 'curomo', 'ishimi', 'sindarosa', 'morblass', 'wispera']);
   });
   it('needs a win, the hero, ?ff=roster24 and a dev or test build', () => {
