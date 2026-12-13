@@ -36,4 +36,4 @@ it('play-local.sh exits 1 with no "up:" line when the server never answers HTTP'
   spawnSync('bash', ['-c', `kill $(lsof -ti tcp:${String(port)} -sTCP:LISTEN) 2>/dev/null`]);
   expect(r.stdout).not.toContain('up:');
   expect(r.status).toBe(1);
-}, 25000);
+});
