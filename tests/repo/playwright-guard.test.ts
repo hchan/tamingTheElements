@@ -46,6 +46,7 @@ describe('playwright configs take a browser slot', () => {
       spawnSync('node_modules/.bin/playwright', ['test', '--config', 'playwright.pages.config.ts', ...args], {
         encoding: 'utf8',
         env: { ...process.env, CI: '', TTE_BROWSER_SLOT_HELD: held },
+        timeout: 120_000,
       });
     const bare = run([], '');
     expect(bare.status).not.toBe(0);

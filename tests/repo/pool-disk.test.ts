@@ -35,7 +35,7 @@ describe('pool disk floor', () => {
     writeFileSync('.scratch/pool-disk/.keep', '');
     const run = (gb: string): number => {
       try {
-        execFileSync('npx', ['tsx', 'tools/ci/pool-check.ts', '--disk', '--want', '3'], { env: { ...process.env, [FAKE_FREE_ENV]: gb }, stdio: 'pipe' });
+        execFileSync('npx', ['tsx', 'tools/ci/pool-check.ts', '--disk', '--want', '3'], { env: { ...process.env, [FAKE_FREE_ENV]: gb }, stdio: 'pipe', timeout: 120_000 });
         return 0;
       } catch (e) { return (e as { status: number }).status; }
     };
