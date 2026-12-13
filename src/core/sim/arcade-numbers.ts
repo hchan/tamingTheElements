@@ -259,11 +259,11 @@ export const TERRAIN_WATER_SLOW_ENABLED = false;
 export const TERRAIN_AIR_SLOW_ENABLED = false;
 export const TERRAIN_SLOW_PM = 700;
 /**
- * Slice C (fire half) of archon-terrain-rules, built DARK: while TERRAIN_FIRE_BURN_ENABLED is false nothing changes. When
+ * Slice C (fire half) of archon-terrain-rules, LIVE since SIM_VERSION 164 (false goes dark again). When
  * on, a hero of another element whose centre is on a fire patch in the fight gets the existing burning over-time status
  * (applyOt, burn rules unchanged; re-applied only once it is gone, so it never stacks from the patch).
  */
-export const TERRAIN_FIRE_BURN_ENABLED = false;
+export const TERRAIN_FIRE_BURN_ENABLED = true;
 /**
  * Patch layout: 3 to 5 patches (TERRAIN_COUNT_MIN + int(TERRAIN_COUNT_SPAN)), sides TERRAIN_SIDE_MIN + k * TERRAIN_SIDE_STEP
  * for k below TERRAIN_SIDE_STEPS, every patch at least one hero (TERRAIN_GAP) from the walls, from each other and from

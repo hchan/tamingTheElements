@@ -28,7 +28,7 @@ Today every patch kind is a bonus for a hero of the stage's own element (`onPatc
 
 ## Follow-up slices
 
-Remaining: slice C air-divert half only (shots turn inside an air patch, event `projectileDiverted` now emitted dark, kind 89). Slice A shipped, slice B built dark, fire-burn half built dark.
+Remaining: none for slice C (air divert live at SIM 157, fire burn live at SIM 164). Slice A shipped, slice B built dark (water slow stays dark).
 
 - DONE slice A (merge fc7a41df3; sim no): view and docs only. Rename the patch labels and badge hints to say what a patch does to the OTHER side once slices B and C land, and add the audit table's "present" rows to `docs/FUN-DESIGN.md` 2.15 as the Archon rule list. Can start now; touches `src/game/fx/terrain-fx.ts`, `terrain-view.ts` and the doc only.
 - DONE slice B, built dark (ideas/done/terrain-slow-patches-dark.md; TERRAIN_SLOW_ENABLED false): slow patches. Non-matching heroes in a water patch are slowed and non-matching heroes in an air patch are slowed (new `TERRAIN_SLOW_PM` row, applied in `terrainSpeedPm`, capped by `TERRAIN_CAP_PM`); matching heroes keep today's bonus. Bump `SIM_VERSION`, re-record Arcade goldens and the Arcade balance baseline with the reason, add a test that fails without it. Blocked while the sim hold is on. MEASURED 2026-12-10 (dark-flags-light-terrain-measure): flag ON gives NO-GO (1v1 treenoc 39.9% under 40%, ishimi -5.7pp; 2v2 ouroth +9.8pp); only about half of harness matches are water or air stages; stays dark, retune is a separate idea.
@@ -57,3 +57,4 @@ Progress 2026-12-12 (air divert view): `AIR_DIVERT_VIEW_ENABLED = true`, lesson 
 
 Progress 2026-12-12 (air divert help): Help "Reading the arena" and FUN-DESIGN 2.15 now describe the air divert (archon-terrain-rules-air-divert-help).
 - Progress 2026-12-12: fire-burn flag re-measured against the live SIM 163 baseline, GO for a SIM_VERSION-bump flip: [terrain-fire-burn-remeasure-1212](../done/terrain-fire-burn-remeasure-1212.md).
+- Progress 2026-12-12 (fire burn live): `TERRAIN_FIRE_BURN_ENABLED = true`, SIM_VERSION 164; Arcade goldens and baselines re-recorded (reason: fire-burn terrain go-live, SIM_VERSION 164).
