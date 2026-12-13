@@ -31,7 +31,17 @@ function readRepoTests(root: string): Record<string, string> {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const base = process.argv[2] ?? 'main';
+  const usage = 'usage: guards-for-files.ts [base=main] [files...]';
+  const first = process.argv[2];
+  if (first === '--help') {
+    console.log(usage);
+    process.exit(0);
+  }
+  if (first?.startsWith('-')) {
+    console.error(`guards-for-files: unknown option ${first}\n${usage}`);
+    process.exit(2);
+  }
+  const base = first ?? 'main';
   const root = join(fileURLToPath(import.meta.url), '..', '..', '..');
   const files = process.argv.length > 3 ? process.argv.slice(3) : changedFiles(base, { committedOnly: true });
   for (const t of guardsForFiles(files, readRepoTests(root))) console.log(t);
