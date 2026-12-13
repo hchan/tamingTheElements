@@ -37,7 +37,7 @@ describe('pool:check --next held-done line (CLI in a temp repo)', () => {
     const repo = mkdtempSync(join(scratch, 'repo-'));
     dirs.push(repo);
     const env = { ...process.env, GIT_CEILING_DIRECTORIES: scratch };
-    const g = (...a: string[]): void => { const r = spawnSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8', env }); if (r.status !== 0) throw new Error(r.stderr); };
+    const g = (...a: string[]): void => { const r = spawnSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8', env, timeout: 60_000 }); if (r.status !== 0) throw new Error(r.stderr); };
     const put = (rel: string, text: string): void => { mkdirSync(join(repo, rel, '..'), { recursive: true }); writeFileSync(join(repo, rel), text); };
     g('init', '-q', '-b', 'main');
     put('.claude/agent-pool.on', '');
@@ -52,8 +52,7 @@ describe('pool:check --next held-done line (CLI in a temp repo)', () => {
     return repo;
   };
   const next = (repo: string): string => spawnSync(join(process.cwd(), 'node_modules/.bin/tsx'), [join(process.cwd(), 'tools/ci/pool-check.ts'), '--next'], {
-    cwd: repo, encoding: 'utf8', env: { ...process.env, TTE_POOL_BATTERY: '90', GIT_CEILING_DIRECTORIES: scratch },
-  }).stdout;
+    cwd: repo, encoding: 'utf8', env: { ...process.env, TTE_POOL_BATTERY: '90', GIT_CEILING_DIRECTORIES: scratch }, timeout: 120_000 }).stdout;
 
   it('prints held-done 1 for a done file on an unmerged branch', () => {
     const out = next(make(true));

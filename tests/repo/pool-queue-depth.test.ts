@@ -69,8 +69,7 @@ describe('cpu-slot queue depth in refill decisions', () => {
     return spawnSync('bash', [resolve(import.meta.dirname, '../../.claude/hooks/stop-agent-pool.sh')], {
       input: '{"session_id":"s1"}',
       env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: out, TTE_LOCK_ROOT: tmp(), TTE_AGENT_OUTPUT_ROOT: out, TTE_POOL_LOAD1: '0', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '9', TTE_POOL_FAKE_FREE_GB: '500', TTE_CPU_LOCK_ROOT: locks, TTE_HANDOFF_DIR: out, TTE_SLO_DIR: slo },
-      encoding: 'utf8',
-    });
+      encoding: 'utf8', timeout: 120_000 });
   };
   it('Stop hook is silent at the cap (the queue is at its cap, no launch demand)', () => {
     // An empty SLO dir: independent of the real tte-gate/slo-status.json age or findings.
@@ -101,8 +100,7 @@ describe('pool target follows cpu-slot capacity', () => {
     const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'TTE_POOL_TARGET'));
     const run = (slots?: string): string => spawnSync(resolve(import.meta.dirname, '../../node_modules/.bin/tsx'), ['tools/ci/pool-queue-depth.ts', '--target'], {
       cwd: resolve(import.meta.dirname, '../..'), encoding: 'utf8',
-      env: { ...base, TTE_CPU_SLOTS: slots ?? '', TTE_POOL_TARGET_FILE: join(tmp(), 'absent.target') },
-    }).stdout.trim();
+      env: { ...base, TTE_CPU_SLOTS: slots ?? '', TTE_POOL_TARGET_FILE: join(tmp(), 'absent.target') }, timeout: 120_000 }).stdout.trim();
     expect(run()).toBe('7');
     expect(run('3')).toBe('8');
   });
@@ -117,7 +115,7 @@ describe('Stop hook queue-depth spawn', () => {
   });
   it('the alarm wrapper kills a hanging command', () => {
     const t0 = Date.now();
-    const r = spawnSync('perl', ['-e', 'alarm 1; exec @ARGV', 'sleep', '30']);
+    const r = spawnSync('perl', ['-e', 'alarm 1; exec @ARGV', 'sleep', '30'], { timeout: 60_000 });
     expect(r.status === 0).toBe(false);
     expect(Date.now() - t0).toBeLessThan(10000);
   });

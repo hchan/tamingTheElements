@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
-const hasPython = spawnSync('python3', ['--version']).status === 0;
-const hasLibs = hasPython && spawnSync('python3', ['-c', 'import numpy, PIL']).status === 0;
+const hasPython = spawnSync('python3', ['--version'], { timeout: 60_000 }).status === 0;
+const hasLibs = hasPython && spawnSync('python3', ['-c', 'import numpy, PIL'], { timeout: 60_000 }).status === 0;
 
 // tools/assets/portrait-rig/mesh.py (seam mesh + geodesic weights) is Python; its unittest suite uses synthetic RGBA.
 describe.skipIf(!hasLibs)('tools/assets/portrait-rig mesh.py unittest suite', () => {
