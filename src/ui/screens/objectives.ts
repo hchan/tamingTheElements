@@ -1,8 +1,7 @@
 import { advanceChapter, objectivesMet, progress } from '@core/menu-index';
 import type { SaveV2 } from '@core/menu-index';
 import { codeLabel, getBindings } from '../../game/platform/input/bindings';
-import { browserStorage, createLocalSaveStore } from '../../game/platform/storage/local-save-store';
-import { createMemoryStorage } from '../../game/platform/storage/save-store';
+import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import type { Result, SaveStore } from '../../game/platform/storage/save-store';
 import { backLink, el, navigateHash } from '../dom';
 import type { Screen } from './screen';
@@ -70,9 +69,10 @@ function liveCaptureKey(): string {
   return snagKeyLabel(getBindings().capture);
 }
 
-function browserDeps(): ObjectivesDeps {
+/** The real save is IndexedDB; the local-storage mirror is read back only when IndexedDB is empty. */
+export function browserDeps(): ObjectivesDeps {
   return {
-    store: createLocalSaveStore(browserStorage() ?? createMemoryStorage(), () => Date.now()),
+    store: createSaveStore(() => Date.now()),
     navigate: navigateHash,
   };
 }
