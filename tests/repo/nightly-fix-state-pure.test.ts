@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { acquireLock, hhmm, lockPath, readSpent, rerunArgs, TRAILER, visualTouched, writeSpent } from '../../tools/ci/nightly-fix-state';
+import { acquireLock, releaseLock, hhmm, lockPath, readSpent, rerunArgs, TRAILER, visualTouched, writeSpent } from '../../tools/ci/nightly-fix-state';
 import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
@@ -59,6 +59,17 @@ describe('nightly-fix-state pure helpers', () => {
 
 describe('nightly lock holds the pid and a dead one is taken over', () => {
   const deps = (dir: string, now: Date): Parameters<typeof acquireLock>[0] => ({ statusDir: dir, now: () => now }) as unknown as Parameters<typeof acquireLock>[0];
+  it('releaseLock keeps a mirror that names another pid, removes its own', () => {
+    const dir = tmp();
+    const now = new Date(2026, 10, 30, 3, 0, 0);
+    expect(acquireLock(deps(dir, now))).toBe(true);
+    writeFileSync(lockPath(dir), '2026-11-30T03:00:00.000Z\npid 999999\n');
+    releaseLock(deps(dir, now));
+    expect(readFileSync(lockPath(dir), 'utf8')).toContain('pid 999999');
+    writeFileSync(lockPath(dir), `2026-11-30T03:00:00.000Z\npid ${String(process.pid)}\n`);
+    releaseLock(deps(dir, now));
+    expect(existsSync(lockPath(dir))).toBe(false);
+  });
   it('acquireLock writes the pid; a second acquire while that pid lives is refused', () => {
     const dir = tmp();
     const now = new Date(2026, 10, 30, 3, 0, 0);
