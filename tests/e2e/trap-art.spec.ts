@@ -21,7 +21,8 @@ test('trap art: World Tour fight shows the lead hero traps as ground decals', as
   await page.getByRole('button', { name: 'Fight' }).click();
   await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
-  await page.getByRole('button', { name: 'Got it' }).click({ timeout: 1000 }).catch(() => undefined);
+  const gotIt = page.getByRole('button', { name: 'Got it' });
+  if (await gotIt.isVisible()) await gotIt.click();
   for (const x of [520, 760]) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, ${String(x)}, 560, 0); a.place(foe.id, 1700, 360, 4); })()`);
     await page.keyboard.down('KeyZ');
@@ -46,7 +47,8 @@ for (const [race, kind] of HEROES) {
     await waitForArena(page);
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 700, 360, 0); a.place(foe.id, 1700, 360, 4); })()`);
-    await page.getByRole('button', { name: 'Got it' }).click({ timeout: 1000 }).catch(() => undefined);
+    const gotIt = page.getByRole('button', { name: 'Got it' });
+    if (await gotIt.isVisible()) await gotIt.click();
     await page.keyboard.down('KeyZ');
     await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
     await page.keyboard.up('KeyZ');
@@ -73,7 +75,8 @@ test('trap art: the Ember Moth is laid and drawn with ?ff=summons, arming then a
   await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 700, 360, 0); a.place(foe.id, 1700, 360, 4); })()`);
-  await page.getByRole('button', { name: 'Got it' }).click({ timeout: 1000 }).catch(() => undefined);
+  const gotIt = page.getByRole('button', { name: 'Got it' });
+  if (await gotIt.isVisible()) await gotIt.click();
   await page.keyboard.down('KeyZ');
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
   await page.keyboard.up('KeyZ');
@@ -102,7 +105,8 @@ for (const side of ['left', 'right'] as const) {
     await page.getByRole('button', { name: 'Fight!' }).click();
     await waitForArena(page);
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
-    await page.getByRole('button', { name: 'Got it' }).click({ timeout: 1000 }).catch(() => undefined);
+    const gotIt = page.getByRole('button', { name: 'Got it' });
+    if (await gotIt.isVisible()) await gotIt.click();
     const meX = side === 'left' ? 40 : 1800;
     const foeX = side === 'left' ? 0 : 1860; // on the wall side, so the auto-face aims the trap at the wall; moved away right after the cast
     const face = side === 'left' ? 4 : 0;

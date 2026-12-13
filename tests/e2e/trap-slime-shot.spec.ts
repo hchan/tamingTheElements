@@ -20,7 +20,8 @@ test('trap art: Ishimi Bloat Slime arming, armed, then burst on a foe', async ({
   await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 700, 360, 0); a.place(foe.id, 1700, 360, 4); })()`);
-  await page.getByRole('button', { name: 'Got it' }).click({ timeout: 1000 }).catch(() => undefined);
+  const gotIt = page.getByRole('button', { name: 'Got it' });
+  if (await gotIt.isVisible()) await gotIt.click();
   await page.keyboard.down('KeyZ');
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
   await page.keyboard.up('KeyZ');
