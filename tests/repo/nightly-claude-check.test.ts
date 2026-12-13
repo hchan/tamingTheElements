@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { launchdEnv } from '../../tools/ci/nightly-claude-check';
+import { preflightBlocker } from '../../tools/ci/nightly-fix-logic';
 
 describe('nightly claude-check env', () => {
   it('keeps only launchd-like vars and drops provider keys and tokens', () => {
@@ -19,5 +20,14 @@ describe('nightly claude-check env', () => {
   it('is wired as the nightly:claude-check script in package.json', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
     expect(pkg.scripts['nightly:claude-check']).toBe('tsx tools/ci/nightly-claude-check.ts');
+  });
+  it('names the managed-settings first-party login conflict in one line with the next step', () => {
+    const text = "This machine's managed settings require a first-party login: they pin Anthropic sign-ins to your organization (forceLoginOrgUUID), and this session is configured with an apiKeyHelper that cannot satisfy it.";
+    const b = preflightBlocker({ code: 1, stdout: '', stderr: text });
+    expect(b).toContain('apiKeyHelper');
+    expect(b).toContain('forceLoginOrgUUID');
+    expect(b).toMatch(/remove apiKeyHelper/i);
+    expect(b).not.toContain('\n');
+    expect(b.length).toBeLessThan(260);
   });
 });
