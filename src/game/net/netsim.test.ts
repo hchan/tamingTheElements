@@ -34,7 +34,7 @@ describe('netsim parsing', () => {
     expect(parseNetsim('seed:7,dup:5')).toMatchObject({ seed: 7, dup: 5, lat: 0 });
   });
   it('rejects malformed or out-of-range values', () => {
-    for (const bad of [null, '', 'lat', 'lat:x', 'loss:101', 'foo:1', 'lat:1:2', 'lat:-1', 'lat:9999999']) expect(parseNetsim(bad)).toBeUndefined();
+    for (const bad of [null, '', 'lat', 'lat:x', 'loss:101', 'foo:1', 'lat:1:2', 'lat:-1', 'lat:9999999', 'lat:10,lat:20', 'seed:1,seed:2']) expect(parseNetsim(bad)).toBeUndefined();
   });
   it('is ignored outside dev and test builds', () => {
     expect(netsimFromSearch('?netsim=lat:10', false)).toBeUndefined();

@@ -21,9 +21,11 @@ const KEYS = new Set(['lat', 'jitter', 'loss', 'dup', 'seed']);
 export function parseNetsim(value: string | null): NetsimConfig | undefined {
   if (value === null || value === '') return undefined;
   const cfg: Record<string, number> = { lat: 0, jitter: 0, loss: 0, dup: 0, seed: 1 };
+  const seen = new Set<string>();
   for (const part of value.split(',')) {
     const [k, v, ...rest] = part.split(':');
-    if (k === undefined || v === undefined || rest.length > 0 || !KEYS.has(k) || !/^\d{1,5}$/.test(v)) return undefined;
+    if (k === undefined || v === undefined || rest.length > 0 || !KEYS.has(k) || seen.has(k) || !/^\d{1,5}$/.test(v)) return undefined;
+    seen.add(k);
     cfg[k] = Number(v);
   }
   const { lat = 0, jitter = 0, loss = 0, dup = 0, seed = 1 } = cfg;
