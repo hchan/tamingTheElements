@@ -44,6 +44,22 @@ describe('sfx gesture unlock failure paths', () => {
     expect(t.plays).toEqual([]);
   });
 
+  it('retries the synth load on the next gesture after a chunk load failure', async () => {
+    let calls = 0;
+    const t = setup({
+      loadSynth: () => (++calls === 1
+        ? Promise.reject(new Error('stale hash'))
+        : Promise.resolve({ createSynth: () => ({ active: () => 0, dispose: () => undefined, play: () => true }) })),
+    });
+    t.listeners.get('pointerdown')?.();
+    await settle();
+    expect(t.sfx.ready).toBe(false);
+    t.listeners.get('pointerdown')?.();
+    await settle();
+    expect(calls).toBe(2);
+    expect(t.sfx.ready).toBe(true);
+  });
+
   it('treats a throwing storage as unmuted', async () => {
     const t = setup({ storage: { getItem: () => { throw new Error('denied'); } } });
     t.listeners.get('keydown')?.();
