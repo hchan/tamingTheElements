@@ -56,3 +56,4 @@ Owner decisions open (1)-(3) decided 2026-12-12 as above: (1) go-live order: air
 Progress 2026-12-12 (air divert view): `AIR_DIVERT_VIEW_ENABLED = true`, lesson 10 now says "Shots that cross an air patch bend away." and advances on the `diverted` event (bridged from `projectileDiverted`, same event the gust fx uses); no src/core change (air-divert-view).
 
 Progress 2026-12-12 (air divert help): Help "Reading the arena" and FUN-DESIGN 2.15 now describe the air divert (archon-terrain-rules-air-divert-help).
+- Progress 2026-12-12: fire-burn flag re-measured against the live SIM 163 baseline, GO for a SIM_VERSION-bump flip: [terrain-fire-burn-remeasure-1212](../done/terrain-fire-burn-remeasure-1212.md).
