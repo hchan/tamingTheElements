@@ -199,6 +199,33 @@ describe('Board scene', () => {
     expect(emit).toHaveBeenCalledWith('board-line', expect.any(String));
     expect(m.run.fights).toBe(1);
   });
+
+  it('logs, announces and clears the contest when the fight runner rejects, without re-running it', async () => {
+    localStorage.clear();
+    const { scene, emit, press } = make();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const runner = vi.fn(() => Promise.reject(new Error('boom')));
+    scene.fightRunner = runner;
+    scene.create(newBoardRun(1));
+    const m = (scene as unknown as { model: BoardFrameModel }).model;
+    const { piece, targets } = contestFor(m.run);
+    m.cursor = { ...m.cursor, x: targets[0]?.x ?? 0, y: targets[0]?.y ?? 0, selected: piece.id, targets };
+    press('Enter');
+    scene.update(0);
+    emit.mockClear();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(err).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith('board-line', expect.stringContaining('could not finish'));
+    const priv = scene as unknown as { fighting: boolean; pending: unknown };
+    expect(priv.fighting).toBe(false);
+    expect(priv.pending).toBeUndefined();
+    scene.update(16);
+    scene.update(32);
+    expect(runner).toHaveBeenCalledTimes(1);
+    err.mockRestore();
+  });
 });
 
 /** Puts an enemy next to a piece of the side to move until a contest move exists. */

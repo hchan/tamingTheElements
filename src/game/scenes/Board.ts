@@ -140,7 +140,7 @@ export class Board extends Phaser.Scene {
       this.pendingFight = fight;
       this.startFlash(fight);
       this.events.emit('board-fight', { fight, pending });
-      this.runFight(fight, pending).catch(() => { this.pending = undefined; });
+      this.runFight(fight, pending).catch((e: unknown) => { this.failFight(e); });
     }
   }
 
@@ -179,6 +179,15 @@ export class Board extends Phaser.Scene {
     } finally {
       this.fighting = false;
     }
+  }
+
+  /** A fight runner or save that threw: logs it, tells the player, and clears the contest so the move can be tried again (it is not re-run by itself). */
+  private failFight(e: unknown): void {
+    console.error('board fight failed', e);
+    this.pending = undefined;
+    this.pendingFight = undefined;
+    this.flashBand = this.flashAt = undefined;
+    this.events.emit('board-line', 'The contest could not finish. Try the move again.');
   }
 
   /** Finishes the contest kept from the last `board-fight` event: plays it, saves the run, announces it. Does nothing when none is pending. */
