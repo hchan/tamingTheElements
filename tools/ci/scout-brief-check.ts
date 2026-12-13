@@ -130,8 +130,9 @@ export function spawnPoolVerdict(slug: string): PoolVerdict {
 
 if (process.argv[1]?.endsWith('scout-brief-check.ts')) {
   const file = process.argv[2];
-  if (!file) { console.error('usage: scout-brief-check.ts <file>'); process.exit(2); }
-  const text = readFileSync(file, 'utf8');
+  if (!file || file.startsWith('-')) { console.error('usage: scout-brief-check.ts <file>'); process.exit(2); }
+  let text: string;
+  try { text = readFileSync(file, 'utf8'); } catch { console.error(`cannot read ${file}`); process.exit(2); }
   const problems = scoutBriefProblems(text);
   const classes = classLines(classifySlugs(scoutSlugs(text), spawnPoolVerdict, readKnownWork(), scoutNewSlugs(text)));
   for (const p of [...problems, ...classes, ...scoutBriefWarnings(text, existsSync)]) console.log(p);

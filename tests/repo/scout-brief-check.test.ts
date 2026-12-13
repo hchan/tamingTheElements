@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { classifySlugs, commitMention, knownReason, scoutBriefProblems, type KnownWork } from '../../tools/ci/scout-brief-check';
 
@@ -55,5 +56,18 @@ describe('scoutBriefProblems', () => {
   });
   it('accepts exit 13 (new slug', () => {
     expect(scoutBriefProblems(brief('13 (new slug, no idea yet)'))).toEqual([]);
+  });
+});
+
+describe('scout-brief-check CLI argument errors', () => {
+  const run = (arg: string) =>
+    spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/scout-brief-check.ts', arg], { encoding: 'utf8' });
+  it.each(['/nonexistent', '--bogus'])('exits 2 without a stack trace for %s', (arg) => {
+    const r = run(arg);
+    expect(r.status).toBe(2);
+    expect(r.stderr).not.toMatch(/^\s+at /m);
+  });
+  it('names the unreadable path', () => {
+    expect(run('/nonexistent').stderr).toContain('cannot read /nonexistent');
   });
 });
