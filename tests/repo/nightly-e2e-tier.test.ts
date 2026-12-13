@@ -57,8 +57,8 @@ describe('nightly-e2e --tier', () => {
     expect(args.slice(args.indexOf('--pc-detach') + 1)).toEqual(restFiles(loadInputs()).map((f) => `tests/e2e/${f}`));
     expect(readStatus(join(dir, 'gate', 'rest'))?.tier).toBe('rest'); // the rest tier has its own status dir (nightly-rest.ts)
   });
-  it('default stays the full suite: no spec paths, no tier recorded', () => {
-    expect(main(['submit'], deps())).toBe(0);
+  it('--tier full: no spec paths, no tier recorded', () => {
+    expect(main(['submit', '--tier', 'full'], deps())).toBe(0);
     expect(routerArgs()).toEqual(expect.arrayContaining(['--full', '--pc-detach']));
     expect(routerArgs().some((a) => a.endsWith('.spec.ts'))).toBe(false);
     const st = readStatus(join(dir, 'gate'));
