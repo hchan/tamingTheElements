@@ -31,6 +31,8 @@ export interface Owner {
 }
 
 export function pidAlive(pid: number): boolean {
+  // kill(0, 0) and kill(-n, 0) address process groups and succeed; only a positive integer names one process.
+  if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
     process.kill(pid, 0);
     return true;

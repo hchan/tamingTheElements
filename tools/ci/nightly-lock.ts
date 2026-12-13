@@ -25,7 +25,7 @@ export interface LockFacts {
 }
 
 export function lockDead(f: LockFacts): boolean {
-  if (f.pid !== undefined && !(f.isAlive ?? pidAlive)(f.pid)) return true;
+  if (f.pid !== undefined && (!Number.isInteger(f.pid) || f.pid <= 0 || !(f.isAlive ?? pidAlive)(f.pid))) return true;
   if (f.nowMs - f.startedMs >= LOCK_STALE_MS) return true;
   const stop = deadlineFor(new Date(f.startedMs), f.localOffsetMin ?? 0).getTime();
   // A run begun at or after 22:00 stops at 07:00 the next morning (deadlineFor), like a night run.
