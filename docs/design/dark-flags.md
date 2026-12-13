@@ -15,8 +15,6 @@ Where the 8-seed 2v2 run was noisy it was redone at 64 seeds. The flip is one br
 
 | Flag | File | Parent idea | Latest verdict | Done note | Left |
 | --- | --- | --- | --- | --- | --- |
-| `BRINE_LEECH_ENABLED` | `src/core/data/arcade-traps.ts` | [signature-slot3-curomo](../../ideas/brainstorm/signature-slot3-curomo.md) | GO (64 seeds; the 8-seed run said NO-GO) | [curomo-leech-2v2-64seed](../../ideas/done/curomo-leech-2v2-64seed.md) | Flip with `ARCADE_AI_LEECH_ON`, SIM bump, goldens |
-| `ARCADE_AI_LEECH_ON` | `src/core/agents/scripted-ai/arcade-leech.ts` | [signature-slot3-curomo](../../ideas/brainstorm/signature-slot3-curomo.md) | GO (with `BRINE_LEECH_ENABLED`) | [curomo-brine-leech-balance-measure](../../ideas/done/curomo-brine-leech-balance-measure.md) | Flip with its trap flag |
 | `DUST_DEVIL_ENABLED` | `src/core/data/arcade-traps.ts` | [signature-slot3-cyclonius](../../ideas/brainstorm/signature-slot3-cyclonius.md) | GO (Cyclonius +4.2 pp in 2v2, close to the gate) | [dust-devil-balance-measure-followup](../../ideas/done/dust-devil-balance-measure-followup.md) | Flip with `ARCADE_AI_DEVIL_ON`, SIM bump, goldens |
 | `ARCADE_AI_DEVIL_ON` | `src/core/agents/scripted-ai/arcade-devil.ts` | [signature-slot3-cyclonius](../../ideas/brainstorm/signature-slot3-cyclonius.md) | GO (with `DUST_DEVIL_ENABLED`) | [cyclonius-dust-devil-balance-measure](../../ideas/done/cyclonius-dust-devil-balance-measure.md) | Flip with its trap flag |
 | `GNARLROOT_ENABLED` | `src/core/data/arcade-traps.ts` | [signature-slot3-treenoc](../../ideas/brainstorm/signature-slot3-treenoc.md) | GO (1v1 and 2v2 at 64 seeds) | [treenoc-gnarl-balance-measure](../../ideas/done/treenoc-gnarl-balance-measure.md) | Flip with `ARCADE_AI_GNARL_ON`, SIM bump, goldens |

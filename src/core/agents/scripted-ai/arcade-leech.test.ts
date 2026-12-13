@@ -10,10 +10,10 @@ const want = (opp = box(400 + 100), o: { guard?: boolean; hp?: number; traps?: (
   leechPlantWanted(o.hero ?? LEECH_OWNER, self, opp, o.guard ?? false, o.hp ?? 50, o.traps ?? [], true, true);
 
 describe('leechPlantWanted', () => {
-  it('is dark by default', () => {
-    expect(ARCADE_AI_LEECH_ON).toBe(false);
-    expect(leechPlantWanted(LEECH_OWNER, self, box(500), false, 50, [], true)).toBe(false);
-    expect(leechPlantWanted(LEECH_OWNER, self, box(500), false, 50, [])).toBe(false);
+  it('is live by default (SIM_VERSION 165)', () => {
+    expect(ARCADE_AI_LEECH_ON).toBe(true);
+    expect(leechPlantWanted(LEECH_OWNER, self, box(500), false, 50, [])).toBe(true);
+    expect(leechPlantWanted(LEECH_OWNER, self, box(900), false, 50, [])).toBe(false);
   });
   it('is false with either flag off', () => {
     expect(leechPlantWanted(LEECH_OWNER, self, box(500), false, 50, [], false, true)).toBe(false);

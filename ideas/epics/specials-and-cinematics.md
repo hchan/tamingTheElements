@@ -30,7 +30,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [signature-slot3-lavax](../brainstorm/signature-slot3-lavax.md): Lavax slot 3: Magma Vent (trap, fire). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-pax](../done/signature-slot3-pax.md): Pax slot 3: Grave Tusks (trap, earth). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-echo](../brainstorm/signature-slot3-echo.md): Echo slot 3: Resonance Chime (trap, air). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
-- [signature-slot3-curomo](../brainstorm/signature-slot3-curomo.md): Curomo slot 3: Brine Leech (minion, water). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
+- [signature-slot3-curomo](../done/signature-slot3-curomo.md): Curomo slot 3: Brine Leech (minion, water). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-ishimi](../done/signature-slot3-ishimi.md): Ishimi slot 3: Bloat Slime (trap, water). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-morblass](../done/signature-slot3-morblass.md): Morblass slot 3: Rime Urchin (trap, water). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-rokcore](../brainstorm/signature-slot3-rokcore.md): Rokcore slot 3: Stone Husk (minion, earth). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
@@ -73,7 +73,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SC-4 Signature slot 3, batch B
 
-- Members: [signature-slot3-lavax](../brainstorm/signature-slot3-lavax.md), [signature-slot3-pax](../done/signature-slot3-pax.md), [signature-slot3-echo](../brainstorm/signature-slot3-echo.md), [signature-slot3-curomo](../brainstorm/signature-slot3-curomo.md)
+- Members: [signature-slot3-lavax](../brainstorm/signature-slot3-lavax.md), [signature-slot3-pax](../done/signature-slot3-pax.md), [signature-slot3-echo](../brainstorm/signature-slot3-echo.md), [signature-slot3-curomo](../done/signature-slot3-curomo.md)
 - Size: L
 - Shared files: same as SC-3
 - Flags: SIM, PC

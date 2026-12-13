@@ -144,7 +144,12 @@ describe('element trap on the hero profile', () => {
   const NAME_BY_ELEMENT: Record<string, string> = { fire: 'Fire Bomb', water: 'Puddle', earth: 'Spike', air: 'Gust' };
   for (const [element, name] of Object.entries(NAME_BY_ELEMENT)) {
     it(`${element} heroes show ${name} on key 3, apart from the abilities`, () => {
-      const id = PLAYABLE.find((h) => getCharacter(h).element === element && !enabledSignatureHeroes().includes(h)) as CharacterId;
+      const found = PLAYABLE.find((h) => getCharacter(h).element === element && !enabledSignatureHeroes().includes(h));
+      if (found === undefined) { // every playable hero of this element has a live signature trap: check the element trap itself
+        expect(elementTrapInfo(element)?.name).toBe(name);
+        return;
+      }
+      const id = found as CharacterId;
       const p = heroProfile(id);
       expect(p.trap?.name).toBe(name);
       expect(TRAP_NAMES).toContain(name);

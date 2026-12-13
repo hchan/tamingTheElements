@@ -49,8 +49,8 @@ function tick(w: SimWorld, n = 1): void {
 }
 
 describe('Brine Leech (Curomo slot 3, dark flag)', () => {
-  it('ships dark', () => {
-    expect(BRINE_LEECH_ENABLED).toBe(false);
+  it('ships live (SIM_VERSION 165)', () => {
+    expect(BRINE_LEECH_ENABLED).toBe(true);
   });
 
   it('flag on: Curomo plants a Puddle with the leech life and cooldown', () => {

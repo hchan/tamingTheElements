@@ -11,13 +11,13 @@ import { AI_NORMAL, ZONER } from './arcade-ai';
 import * as rules from './arcade-leech';
 import { SETUP } from './arcade-test-kit';
 
-// ArcadeTactics has no constructor seam for the dark leech rule (the flags are module constants read as default
-// arguments), so the call it makes is wrapped: `rule.on` appends both flags, off leaves the real defaults (dark).
+// ArcadeTactics has no constructor seam for the leech rule (the flags are module constants read as default
+// arguments), so the call it makes is wrapped: `rule.on` appends both flags as given (on or off).
 const rule = { on: false };
 type Wanted = (...args: unknown[]) => boolean;
 const realWanted = rules.leechPlantWanted as unknown as Wanted;
 vi.spyOn(rules, 'leechPlantWanted').mockImplementation((...args: unknown[]) =>
-  rule.on ? realWanted(...args, true, true) : realWanted(...args));
+  realWanted(...args, rule.on, rule.on));
 
 const TICKS = 120;
 const FOE_DX = 100;
