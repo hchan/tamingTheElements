@@ -391,3 +391,16 @@ a.menuLink {
   border-radius: 6px;
 }
 
+/* Windows high contrast: borderless menu buttons keep a visible focus ring, and the selected garrison row differs by border, not only colour. */
+@media (forced-colors: active) {
+  .mainMenuList li button:focus-visible,
+  button.clickable:focus-visible,
+  button.menuButton:focus-visible,
+  a.menuButton:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .selectedGarrisonRow {
+    border: 2px solid Highlight;
+  }
+}
