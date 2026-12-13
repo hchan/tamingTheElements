@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Idle body motifs (idea idle-element-auras, IA3): a standing hero moves a little in its own way (treenoc sways, sindarosa
@@ -32,15 +33,18 @@ async function peak(page: Page, key: 'motifRot' | 'motifOy', ms = 1700, skipMs =
 }
 
 test('a standing treenoc sways within bounds', async ({ page }) => {
+  const errors = collectErrors(page);
   await start(page, 'treenoc');
   const [c] = await probe(page);
   expect(c?.motif).toBe('sway');
   const rot = await peak(page, 'motifRot');
   expect(rot).toBeGreaterThan(0.1);
   expect(rot).toBeLessThanOrEqual(1.5);
+  expect(errors).toEqual([]);
 });
 
 test('a standing sindarosa flexes its wings (rot and lift), within bounds', async ({ page }) => {
+  const errors = collectErrors(page);
   await start(page, 'sindarosa');
   const rot = await peak(page, 'motifRot');
   expect(rot).toBeGreaterThan(0.05);
@@ -48,9 +52,11 @@ test('a standing sindarosa flexes its wings (rot and lift), within bounds', asyn
   const [c] = await probe(page);
   expect(c?.motif).toBe('wingFlex');
   expect(Math.abs(c?.motifOy ?? 0)).toBeLessThanOrEqual(1.5);
+  expect(errors).toEqual([]);
 });
 
 test('a walking hero has no motif', async ({ page }) => {
+  const errors = collectErrors(page);
   await start(page, 'treenoc');
   expect(await peak(page, 'motifRot', 1600)).toBeGreaterThan(0.1); // the round intro holds it; it stands and sways
   await page.keyboard.down('KeyD');
@@ -69,13 +75,16 @@ test('a walking hero has no motif', async ({ page }) => {
   })()`);
   expect(await peak(page, 'motifRot', 1000)).toBeLessThan(0.5);
   await page.keyboard.up('KeyD');
+  expect(errors).toEqual([]);
 });
 
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
   test('no idle motif', async ({ page }) => {
+    const errors = collectErrors(page);
     await start(page, 'treenoc');
     expect(await peak(page, 'motifRot')).toBe(0);
     expect(await peak(page, 'motifOy')).toBe(0);
+    expect(errors).toEqual([]);
   });
 });

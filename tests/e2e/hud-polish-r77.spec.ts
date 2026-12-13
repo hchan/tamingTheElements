@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // QA r77 HUD polish: (1) the "WEATHER 0%" chip is not drawn while the charge is empty (it hung over the arena top edge and read as a
@@ -42,11 +42,14 @@ async function hudAt(page: Page, w: number, h: number): Promise<HudText[]> {
 
 for (const { w, h } of SIZES) {
   test(`${String(w)}x${String(h)}: no WEATHER 0% box`, async ({ page }) => {
+    const errors = collectErrors(page);
     const texts = await hudAt(page, w, h);
     expect(texts.filter((t) => t.text.startsWith('WEATHER')).map((t) => t.text), 'an empty weather charge draws nothing').toEqual([]);
+    expect(errors).toEqual([]);
   });
 
   test(`${String(w)}x${String(h)}: the WINS captions have a gap`, async ({ page }) => {
+    const errors = collectErrors(page);
     const texts = await hudAt(page, w, h);
     const wins = texts.filter((t) => t.text === 'WINS').sort((a, b) => a.x - b.x);
     expect(wins, 'one WINS caption per side').toHaveLength(2);
@@ -56,5 +59,6 @@ for (const { w, h } of SIZES) {
     expect(gap, `WINS captions ${JSON.stringify(l)} / ${JSON.stringify(r)}`).toBeGreaterThanOrEqual(4);
     // QA r79: the gap holds at a clear 10 px (screen).
     expect(gap, 'a clear gap, not just not-touching').toBeGreaterThanOrEqual(10);
+    expect(errors).toEqual([]);
   });
 }
