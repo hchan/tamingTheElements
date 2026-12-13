@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { DEAD_PER_MIN, compareLevels, foeDistance, formatCompare, splitDelta, parseUsageRows, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, raceLevels, report, type SlotUsage, type UsageRow } from '../../tools/sim/ability-usage';
 import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
@@ -165,5 +166,30 @@ describe('per-side AI level', () => {
     expect(parseUsageArgs({ 'level-a': '5', 'level-b': '3', track: 'a' })).toEqual({ seed: 1, aiLevel: 5, ruleset: 'arcade', levelB: 3, track: 'a' });
     expect(parseUsageArgs({})).toEqual({ seed: 1, aiLevel: 3, ruleset: 'arcade' });
     expect(() => parseUsageArgs({ 'level-b': '9' })).toThrow('--level-b');
+  });
+});
+
+describe('roster and compare validation', () => {
+  it('rejects an unknown --roster naming the flag and accepts the real set', () => {
+    expect(() => parseUsageArgs({ roster: 'fulll' })).toThrow('--roster');
+    expect(() => parseUsageArgs({ roster: 'legacy' })).not.toThrow();
+    expect(() => parseUsageArgs({ roster: 'released' })).not.toThrow();
+    expect(() => parseUsageArgs({ roster: 'full' })).not.toThrow();
+  });
+
+  const run = (args: string[]) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/sim/ability-usage.ts', ...args], { encoding: 'utf8', timeout: 120000 });
+
+  it('exits 2 for a missing --compare file before any measuring', () => {
+    const r = run(['--seeds', '1', '--compare', 'out/does-not-exist.json']);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('--compare');
+    expect(r.stdout).not.toContain('Ability usage');
+  });
+
+  it('exits 2 for an unknown --roster', () => {
+    const r = run(['--roster', 'fulll']);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('--roster');
+    expect(r.stdout).not.toContain('Ability usage');
   });
 });
