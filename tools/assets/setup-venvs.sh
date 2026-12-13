@@ -15,7 +15,16 @@ py="${PYTHON:-python3}"
 dry=0
 names=""
 for a in "$@"; do
-  if [ "$a" = "--dry-run" ]; then dry=1; else names="$names $a"; fi
+  case "$a" in
+    -h|--help) sed -n '2,5p' "$0"; exit 0 ;;
+  esac
+done
+for a in "$@"; do
+  case "$a" in
+    --dry-run) dry=1 ;;
+    venv|venv-rig|v|venv-cut|venv-rembg|sd/.venv|venvs/hero-sd) names="$names $a" ;;
+    *) echo "unknown venv or option: $a" >&2; exit 2 ;;
+  esac
 done
 [ -n "$names" ] || names="venv venv-rig venv-cut v venv-rembg"
 for n in $names; do
@@ -23,7 +32,6 @@ for n in $names; do
     venv|venv-rig|v) req=base.txt ;;
     venv-cut|venv-rembg) req=cut.txt ;;
     sd/.venv|venvs/hero-sd) req=sd.txt ;;
-    *) echo "unknown venv: $n" >&2; exit 2 ;;
   esac
   dir="$root/$n"
   if [ -x "$dir/bin/python" ]; then echo "keep $dir"; continue; fi
