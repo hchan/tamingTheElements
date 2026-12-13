@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { legalMoves } from '../../core';
+import { BOARD_SIZE, legalMoves } from '../../core';
 import {
   BOARD_KEY, clearBoardRun, fightFor, fightSeed, loadBoardRun, newBoardRun, parseBoardRun, playMove, saveBoardRun, serializeBoardRun,
 } from './board-run';
@@ -30,6 +30,32 @@ describe('board run (slice C)', () => {
     expect(parseBoardRun(JSON.stringify(o))).toBeUndefined();
     expect(loadBoardRun(undefined)).toBeUndefined();
     expect(saveBoardRun(undefined, newBoardRun(1))).toBe(false);
+  });
+
+  it('rejects off-board pieces and negative counters, one field at a time', () => {
+    interface Raw { round: number; fights: number; hold: number[]; pieces: [number, string, number, number, number, number][] }
+    const base = serializeBoardRun(newBoardRun(5));
+    const edit = (f: (o: Raw) => void): string => {
+      const o = JSON.parse(base) as Raw;
+      f(o);
+      return JSON.stringify(o);
+    };
+    const bad = [
+      edit((o) => { o.pieces[0]?.splice(4, 1, BOARD_SIZE); }),
+      edit((o) => { o.pieces[0]?.splice(5, 1, -1); }),
+      edit((o) => { o.pieces[0]?.splice(4, 1, -1); }),
+      edit((o) => { o.pieces[0]?.splice(5, 1, BOARD_SIZE); }),
+      edit((o) => { o.round = -1; }),
+      edit((o) => { o.round = 0; }),
+      edit((o) => { o.fights = -1; }),
+      edit((o) => { o.hold = [-1, 0]; }),
+      edit((o) => { o.hold = [0, -1]; }),
+    ];
+    for (const text of bad) expect(parseBoardRun(text)).toBeUndefined();
+    const corner = edit((o) => {
+      o.pieces = [[0, 'quarrak', 0, 1, BOARD_SIZE - 1, BOARD_SIZE - 1]];
+    });
+    expect(parseBoardRun(corner)).toBeDefined();
   });
 
   it('hands a contest to the fight and reads the result back into board health', () => {

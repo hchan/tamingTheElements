@@ -1,5 +1,5 @@
 import {
-  BOARD_ROSTER, applyMove, contestBand, isLegalMove, newBoard, passTurn, legalMoves,
+  BOARD_ROSTER, BOARD_SIZE, applyMove, contestBand, isLegalMove, newBoard, passTurn, legalMoves,
   type BoardBand, type BoardState, type Move, type Piece,
 } from '../../core';
 import type { TourStorage } from './tour-store';
@@ -61,20 +61,20 @@ const int = (n: unknown): n is number => typeof n === 'number' && Number.isInteg
 export function parseBoardRun(text: string | null | undefined): BoardRun | undefined {
   try {
     const o = JSON.parse(text ?? '') as Record<string, unknown>;
-    if (o['v'] !== 1 || !int(o['seed']) || !int(o['fights']) || !int(o['round']) || !Array.isArray(o['pieces']) || !Array.isArray(o['hold'])) return undefined;
+    if (o['v'] !== 1 || !int(o['seed']) || !int(o['fights']) || o['fights'] < 0 || !int(o['round']) || o['round'] < 1 || !Array.isArray(o['pieces']) || !Array.isArray(o['hold'])) return undefined;
     const turn = o['turn'];
     const winner = o['winner'];
     const endedBy = o['endedBy'];
     if ((turn !== 0 && turn !== 1) || (winner !== -1 && winner !== 0 && winner !== 1)) return undefined;
     if (endedBy !== null && endedBy !== 'wipe' && endedBy !== 'nexus' && endedBy !== 'cap') return undefined;
     const hold = o['hold'] as unknown[];
-    if (hold.length !== 2 || !int(hold[0]) || !int(hold[1])) return undefined;
+    if (hold.length !== 2 || !int(hold[0]) || !int(hold[1]) || hold[0] < 0 || hold[1] < 0) return undefined;
     const pieces: Piece[] = [];
     for (const row of o['pieces'] as unknown[]) {
       if (!Array.isArray(row) || row.length !== 6) return undefined;
       const [id, heroId, side, hp, x, y] = row as unknown[];
       const hero = BOARD_ROSTER.find((h) => h.id === heroId);
-      if (!hero || !int(id) || (side !== 0 && side !== 1) || !int(hp) || hp < 1 || hp > hero.maxHealth || !int(x) || !int(y)) return undefined;
+      if (!hero || !int(id) || (side !== 0 && side !== 1) || !int(hp) || hp < 1 || hp > hero.maxHealth || !int(x) || !int(y) || x < 0 || x >= BOARD_SIZE || y < 0 || y >= BOARD_SIZE) return undefined;
       if (pieces.some((p) => p.id === id || (p.x === x && p.y === y))) return undefined;
       pieces.push({ id, hero, side, hp, x, y });
     }
