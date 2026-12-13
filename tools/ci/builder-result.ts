@@ -253,8 +253,20 @@ export function usageMessage(badGate: boolean, badExit: boolean): string {
   return `error: missing or invalid ${missing}\nexample: builder:result --gate gate:fast --exit 3\nusage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>, required unless skipped] [--reason <why>, required for skipped] --exit <n> [--e2e <line>] [--followups a,b]`;
 }
 
+const KNOWN_FLAGS = ['gate', 'gate-log', 'reason', 'skip-reason', 'exit', 'e2e', 'e2e-result', 'followups'];
+
+/** Pure: the `--flag` tokens (name before any `=`) that are not in KNOWN_FLAGS. */
+export function unknownFlags(argv: readonly string[]): string[] {
+  return argv.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')[0] ?? '').filter((n) => !KNOWN_FLAGS.includes(n)).map((n) => `--${n}`);
+}
+
 function main(): number {
   const argv = process.argv.slice(2);
+  const unknown = unknownFlags(argv);
+  if (unknown.length) {
+    console.error(`error: unknown flag ${unknown.join(', ')}\n${usageMessage(false, false).split('\n').slice(1).join('\n')}`);
+    return 2;
+  }
   const exit = parseExitCode(arg(argv, 'exit'));
   const gateArg = arg(argv, 'gate') ?? '';
   const git = (a: string[]): string => execFileSync('git', a, { encoding: 'utf8' });
@@ -283,7 +295,14 @@ function main(): number {
     return 1;
   }
   const e2eResultPath = arg(argv, 'e2e-result');
-  const e2e = e2eResultPath ? renderE2eResult(readFileSync(e2eResultPath, 'utf8')) : (arg(argv, 'e2e') ?? '');
+  let e2eText = '';
+  if (e2eResultPath) {
+    try { e2eText = readFileSync(e2eResultPath, 'utf8'); } catch {
+      console.error(`--e2e-result ${e2eResultPath}: cannot read`);
+      return 2;
+    }
+  }
+  const e2e = e2eResultPath ? renderE2eResult(e2eText) : (arg(argv, 'e2e') ?? '');
   if (e2e === null) {
     console.error(`--e2e-result ${e2eResultPath}: not a typed e2e result JSON`);
     return 2;
