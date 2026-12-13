@@ -110,6 +110,8 @@ describe('pop lane, ceiling and clearance invariants (seeded sweep)', () => {
 
   it('popLaneLift stays on a lane (0..cap) and never lifts into a taken lane unless every lane is taken (S3, S5a)', () => {
     const r = rngFor(11);
+    let nearChecks = 0;
+    let lifted = 0;
     for (let i = 0; i < ROUNDS; i++) {
       const live = Array.from({ length: r.int(7) }, () => ({ x: r.int(300), y: 100 + r.int(40), ...(r.int(2) === 0 ? { lift: r.int(4) * POP_LANE_PX } : {}) }));
       const x = r.int(300);
@@ -118,15 +120,22 @@ describe('pop lane, ceiling and clearance invariants (seeded sweep)', () => {
       expect(lift).toBeGreaterThanOrEqual(0);
       expect(lift).toBeLessThanOrEqual(POP_MAX_LANES * POP_LANE_PX);
       expect(lift % POP_LANE_PX).toBe(0);
+      if (lift > 0) lifted++;
       if (lift < POP_MAX_LANES * POP_LANE_PX) {
         // The lane it took is free: no near live pop is drawn within half a lane of the new spot.
         for (const p of live) {
           const py = p.y - (p.lift ?? 0);
           const near = Math.abs(p.x - x) < POP_NEAR_X && Math.abs(py - y) < POP_NEAR_Y;
-          if (near) expect(Math.abs(py - (y - lift))).toBeGreaterThanOrEqual(POP_LANE_PX / 2);
+          if (near) {
+            nearChecks++;
+            expect(Math.abs(py - (y - lift))).toBeGreaterThanOrEqual(POP_LANE_PX / 2);
+          }
         }
       }
     }
+    // Guards: the fixed seed must reach the conditional branches, or the checks above pass silently.
+    expect(nearChecks).toBeGreaterThan(0);
+    expect(lifted).toBeGreaterThan(0);
   });
 
   it('stacking pops one by one fills lanes 0..cap in order, then reuses the top lane (S1)', () => {
@@ -145,6 +154,8 @@ describe('pop lane, ceiling and clearance invariants (seeded sweep)', () => {
 
   it('popCeil is never above the scrim and sits at or below every chip it passes behind (S5a)', () => {
     const r = rngFor(13);
+    let overlapping = 0;
+    let missed = 0;
     for (let i = 0; i < ROUNDS; i++) {
       const teams = [0, 1].map(() => Array.from({ length: r.int(5) }, () => box(r)));
       const x0 = r.int(900);
@@ -155,17 +166,24 @@ describe('pop lane, ceiling and clearance invariants (seeded sweep)', () => {
       for (const t of teams) for (const c of t) {
         const overlaps = x1 > c.x && x0 < c.x + c.w;
         if (overlaps) {
+          overlapping++;
           expect(ceil).toBeGreaterThanOrEqual(c.y + c.h + POP_CEIL_PAD);
           want = Math.max(want, c.y + c.h + POP_CEIL_PAD);
-        }
+        } else missed++;
       }
       expect(ceil).toBe(want);
     }
+    expect(overlapping).toBeGreaterThan(0);
+    expect(missed).toBeGreaterThan(0);
   });
 
   it('a call-out lifted by clearOfRectLists clears every pop rect and never moves down (S1, S3, S5b)', () => {
     const r = rngFor(14);
     const gap = 4;
+    let rectsChecked = 0;
+    let missingLists = 0;
+    let moved = 0;
+    let untouched = 0;
     for (let i = 0; i < ROUNDS; i++) {
       const lists = [0, 1].map(() => (r.int(5) === 0 ? undefined : Array.from({ length: r.int(4) }, () => box(r))));
       const cx = r.int(900);
@@ -174,8 +192,21 @@ describe('pop lane, ceiling and clearance invariants (seeded sweep)', () => {
       const bottom = 100 + r.int(300);
       const out = clearOfRectLists(cx, bottom, halfW, h, lists, gap);
       expect(out).toBeLessThanOrEqual(bottom);
-      for (const l of lists) for (const rc of l ?? []) expect(overlap(cx, out, halfW, h, rc, gap)).toBe(false);
-      if (!lists.some((l) => l?.some((rc) => overlap(cx, bottom, halfW, h, rc, gap)))) expect(out).toBe(bottom);
+      for (const l of lists) {
+        if (l === undefined) missingLists++;
+        for (const rc of l ?? []) {
+          rectsChecked++;
+          expect(overlap(cx, out, halfW, h, rc, gap)).toBe(false);
+        }
+      }
+      if (!lists.some((l) => l?.some((rc) => overlap(cx, bottom, halfW, h, rc, gap)))) {
+        untouched++;
+        expect(out).toBe(bottom);
+      } else if (out < bottom) moved++;
     }
+    expect(rectsChecked).toBeGreaterThan(0);
+    expect(missingLists).toBeGreaterThan(0);
+    expect(moved).toBeGreaterThan(0);
+    expect(untouched).toBeGreaterThan(0);
   });
 });
