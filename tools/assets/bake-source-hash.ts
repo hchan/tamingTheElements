@@ -32,8 +32,18 @@ export function bakerSourceHash(): string {
 export interface BakePin { bakeVersion: number; sourceHash: string }
 export const readPin = (): BakePin => JSON.parse(readFileSync(PIN_PATH, 'utf8')) as BakePin;
 
-if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url) && process.argv.includes('--record')) {
-  const pin: BakePin = { bakeVersion: BAKE_VERSION, sourceHash: bakerSourceHash() };
-  writeFileSync(PIN_PATH, `${JSON.stringify(pin, null, 2)}\n`);
-  console.log(`recorded bake source pin: version ${pin.bakeVersion}, ${pin.sourceHash}`);
+const USAGE = 'usage: tsx tools/assets/bake-source-hash.ts --record   (rewrites bake-source.pin.json; --help shows this)';
+
+if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  if (args.length === 1 && args[0] === '--help') {
+    console.log(USAGE);
+  } else if (args.length === 1 && args[0] === '--record') {
+    const pin: BakePin = { bakeVersion: BAKE_VERSION, sourceHash: bakerSourceHash() };
+    writeFileSync(PIN_PATH, `${JSON.stringify(pin, null, 2)}\n`);
+    console.log(`recorded bake source pin: version ${pin.bakeVersion}, ${pin.sourceHash}`);
+  } else {
+    console.error(USAGE);
+    process.exit(2);
+  }
 }
