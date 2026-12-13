@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ARENA_READY } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Redrawn arena floors (tools/assets/stage-gen/batch-h-floors.py): the Classic arena of each element loads the generated
 // img/floor/<element>.png (not the legacy img/background photo), and a real headless match with that element's hero casting
@@ -15,7 +15,7 @@ for (const [element, hero] of CASES) {
     page.on('response', (r) => { if (new RegExp(`/img/(floor|background)/${element}\\.png`).test(r.url())) loaded.push(`${String(r.status())} ${r.url().replace(/^.*\/assets\//, '')}`); });
     await page.goto(`/?ff=arenaDemo&manual=1&seed=7&p1=${hero}`);
     await page.locator('#game canvas').waitFor();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate(`(() => {
       const a = window.__TTE__.arena;
       const [me, foe] = a.characters();

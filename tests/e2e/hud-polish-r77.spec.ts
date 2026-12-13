@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START } from './parity/helpers';
+import { START } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // QA r77 HUD polish: (1) the "WEATHER 0%" chip is not drawn while the charge is empty (it hung over the arena top edge and read as a
 // debug box); (2) the two "WINS" captions under the round pips never touch, at any size.
@@ -23,7 +24,7 @@ interface HudText {
 async function enterFight(page: Page): Promise<void> {
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: /^Fight/ }).click();
-  await page.waitForFunction(ARENA_READY, undefined, { timeout: 90_000 });
+  await waitForArena(page, { timeout: 90_000 });
   // Past the round intro, so the pips and their captions are drawn.
   await page.evaluate(`window.__TTE__.arena.step(130)`);
   await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);

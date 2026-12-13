@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ARENA_READY } from './parity/helpers';
+import { waitForArena } from './support/wait';
 import { LUNGE_TICKS } from '../../src/game/fx/hit-feel';
 
 // Hit-feel capture (QA r37): both fighters at melee range without overlap, one light strike, a frame at view ticks 0,1,2,4,8,16
@@ -18,7 +18,7 @@ test(`plain hit frame sequence (${hero} vs ${foeName})`, async ({ page }, info) 
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`/?manual=1&seed=7&hero=${hero}&foe=${foeName}`);
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate('window.__TTE__.arena.step(260)');
   await page.evaluate(`document.querySelector('.firstRunDone')?.click()`);
   const chars = await page.evaluate<{ id: number; team: number; hp: number }[]>('window.__TTE__.arena.characters()');
