@@ -1,6 +1,6 @@
 # Signature slot-3 traps and minions (design table)
 
-Status: design. Refines section 4 of [action-bar-kits.md](action-bar-kits.md) with a duration column and the sim hook for each, so each
+Status: design; five of twelve are live (Ember Flutter, Bloat Slime, Grave Tusks, Ashen Maw, Rime Urchin), the others dark. Refines section 4 of [action-bar-kits.md](action-bar-kits.md) with a duration column and the sim hook for each, so each
 of the 12 can be built on the **existing trap system** (`src/core/sim/systems/arcade/trap.ts`: plant 72 px ahead, arm 30 ticks, trigger
 box 56 px plus 24 px, life by kind, team cap 2) with no new entity kind. A minion is a trap entity with a `chase` or `follow` flag, not a
 new world object. Follow-up files: one per hero in [ideas/brainstorm/](../../ideas/brainstorm/) (`signature-slot3-<hero>.md`).
@@ -9,7 +9,7 @@ Rules for all twelve: elemental and non-humanoid (beasts, growths, vents, cairns
 renderer; counterplay always exists (Guard, Dash, Cleanse, fire burns plant and web things); the thing dies on its owner's KO; a visible
 countdown ring. Ticks are 50 Hz game ticks (500 = 10 s). Numbers are first guesses for the balance pass.
 
-Implemented dark: Pax's Grave Tusks (`GRAVE_TUSKS_ENABLED = false` in `src/core/data/arcade-traps.ts`; `TRAP_TUSK_DEF` 0x104 in hit.ts; tests in trap-tusks.test.ts). Flag on, Pax's Spike does 20 damage, lives 160 ticks, cooldown 700, cap 1; the 70 tick stun is clamped to the 60 tick combo stun cap (`COMBO_STUN_CAP_TICKS`), since a longer plain stun would recover the victim instead. Constants are estimates.
+Live (SIM_VERSION 161, Arcade only): Pax's Grave Tusks (`GRAVE_TUSKS_ENABLED = true` in `src/core/data/arcade-traps.ts`; `TRAP_TUSK_DEF` 0x104 in hit.ts; tests in trap-tusks.test.ts). Pax's Spike does 20 damage, lives 160 ticks, cooldown 700, cap 1; the 70 tick stun is clamped to the 60 tick combo stun cap (`COMBO_STUN_CAP_TICKS`), since a longer plain stun would recover the victim instead. Constants are estimates.
 
 Live (SIM_VERSION 156, Arcade only): Fiara's Ember Moth, named Ember Flutter in the Guide and HUD (`EMBER_FLUTTER_ENABLED = true`, AI rule `ARCADE_AI_FLUTTER_ON = true`; logic in `src/core/sim/systems/arcade/trap-flutter.ts`). Her Fire Bomb chases at 3 px per axis per tick, bursts for 20 in 56 px, a shot pops it for half, a Water shot douses it, casting costs 5 hp (never below 1), cooldown 500. The view still draws it with the Fire Bomb painter.
 
@@ -56,7 +56,7 @@ segment at a time while the accents grow (`arm` 0 to 1, drawn dim); armed is the
 motion (`urgency`); reduced motion freezes the clock at a fixed pose. The trigger range is a faint dotted ground ellipse, not a box. Headless screenshots: `tests/e2e/trap-art.spec.ts`. The twelve signature things reuse these four
 painters first (Builds on column), then get their own painters when each is implemented.
 
-Dark sim for Sindarosa slot 3 (Ashen Maw) is live (`ASH_MAW_ENABLED = true`, Arcade only); she plants a Spike variant (18 damage, 60 tick root, burning, cooldown 550, life 160). See ideas/done/signature-slot3-sindarosa-dark.md.
+Sindarosa slot 3 (Ashen Maw) is live (SIM_VERSION 162, Arcade only; `ASH_MAW_ENABLED = true`, `ARCADE_AI_MAW_ON = true`); she plants a Spike variant (18 damage, 60 tick root, burning, cooldown 550, life 160). See ideas/done/signature-slot3-sindarosa-dark.md.
 
 Rime Urchin (Morblass slot 3) is live (`RIME_URCHIN_ENABLED = true`, Arcade only, SIM_VERSION 163); she plants a Spike variant (12 damage, 36 tick plain hit-stun that Guard stops, cooldown 550, life 160, fire douses it instantly). See ideas/done/signature-slot3-morblass.md.
 
