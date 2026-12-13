@@ -99,11 +99,20 @@ export function pathsChangedSince(good: string, cwd?: string): string[] {
 export function checkLongGate(opts: Options, statusFile: string = STATUS_FILE): void {
   if (opts.ignoreLongGate === true) return void console.warn('warning: --ignore-long-gate set, skipping the long gate check.');
   let status: { enforce?: unknown; lastGood?: { sha?: unknown } } = {};
+  let raw: string | undefined;
   try {
-    const parsed: unknown = JSON.parse(readFileSync(statusFile, 'utf8'));
-    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) status = parsed as typeof status;
+    raw = readFileSync(statusFile, 'utf8');
   } catch {
     /* missing or unreadable: treated as no lastGood */
+  }
+  if (raw !== undefined) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error(`Refusing to deploy: the long-gate status file is unparsable (${statusFile}). Fix or remove it, or use --ignore-long-gate to override.`);
+    }
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) status = parsed as typeof status;
   }
   const enforce = status.enforce === true;
   const good = status.lastGood?.sha;
