@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { START } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
 import { waitFor } from './support/wait';
 
 // WP M1: the main menu's decorative hero showcase. Seeded by ?seed= in test builds, so the same URL shows the same heroes.
@@ -18,6 +18,7 @@ const VIEWPORTS = [
 
 for (const vp of VIEWPORTS) {
   test(`showcase on ${vp.name}: ${String(vp.count)} loaded hero(es), inert, never over the buttons`, async ({ page }) => {
+    const errors = collectErrors(page);
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.goto(START);
     await layerReady(page);
@@ -32,19 +33,23 @@ for (const vp of VIEWPORTS) {
       expect(hit).toBe('BUTTON');
     }
     expect(await page.locator('body').innerText()).not.toMatch(/classic|arcade|ruleset|capture/i);
+    expect(errors).toEqual([]);
   });
 }
 
 test('the same seed shows the same heroes', async ({ page }) => {
+  const errors = collectErrors(page);
   await page.goto(START);
   await layerReady(page);
   const a = await page.evaluate<string[]>(HEROES);
   await page.reload();
   await layerReady(page);
   expect(await page.evaluate<string[]>(HEROES)).toEqual(a);
+  expect(errors).toEqual([]);
 });
 
 test('reduced motion (OS and in-app): nothing in the showcase animates', async ({ page }) => {
+  const errors = collectErrors(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(START);
   await layerReady(page);
@@ -60,4 +65,5 @@ test('reduced motion (OS and in-app): nothing in the showcase animates', async (
   await layerReady(page);
   const running = await page.evaluate<number>(RUNNING);
   expect(running).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
 });

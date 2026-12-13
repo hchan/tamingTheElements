@@ -1,6 +1,5 @@
 [
   "battle-failures.spec.ts",
-  "gpu-layer-cost.spec.ts",
   "hero-facing-action-shots.spec.ts",
   "hero-facing-end-shots.spec.ts",
   "hero-facing-move-shots.spec.ts",
@@ -8,7 +7,6 @@
   "hud-polish-r77.spec.ts",
   "idle-motif.spec.ts",
   "match-end.spec.ts",
-  "menu-showcase.spec.ts",
   "online-lobby-demo.spec.ts",
   "online-lobby-live.spec.ts",
   "online-lobby-shots.spec.ts",
@@ -18,8 +16,6 @@
   "perf.spec.ts",
   "pseudo3d-depth.spec.ts",
   "signature-fx.spec.ts",
-  "smooth-movement.spec.ts",
-  "stage-ambient.spec.ts",
   "storage-guards.spec.ts",
   "terrain-chips-water.spec.ts",
   "tour-map-regions.spec.ts",
