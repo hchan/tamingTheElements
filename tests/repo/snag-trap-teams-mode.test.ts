@@ -10,7 +10,7 @@ describe('parseSnagTrapMode', () => {
   it.each([undefined, '', 'snagg', '--bogus-zz', 'Snag'])('rejects mode %j', (m) => {
     const r = parseSnagTrapMode([m]);
     expect(r.ok).toBe(false);
-    expect(r.usage).toMatch(/usage/);
+    if (!r.ok) expect(r.usage).toMatch(/usage/);
   });
   it('rejects a flag-like output path', () => {
     expect(parseSnagTrapMode(['snag', '4', '--bogus']).ok).toBe(false);
