@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { waitForArena } from './support/wait';
 
 // Hero facing re-audit (idea hero-facing-reaudit-after-roster24-art): one real-game idle and attack frame per hero, as P1 (left)
@@ -21,6 +21,8 @@ for (const slug of HEROES) {
       await page.evaluate('window.__TTE__.arena.step(260)');
       await page.evaluate(`document.querySelector('.firstRunDone')?.click()`);
       const chars = await page.evaluate<{ id: number; team: number }[]>('window.__TTE__.arena.characters()');
+      // Guard: a live fight has both teams, so a blank page fails.
+      expect(chars.some((c) => c.team === 0) && chars.some((c) => c.team === 1)).toBe(true);
       const me = chars.find((c) => c.team === 0);
       const them = chars.find((c) => c.team === 1);
       await page.evaluate(`window.__TTE__.arena.place(${String(me?.id)}, 500, 300, 0); window.__TTE__.arena.place(${String(them?.id)}, 700, 300, 0); window.__TTE__.arena.step(1)`);

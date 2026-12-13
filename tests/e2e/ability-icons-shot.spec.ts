@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
@@ -16,6 +16,9 @@ for (const race of ['kindrel', 'quarrak', 'glimmaw', 'vortigal']) {
     const card = page.getByRole('button', { name: 'Got it' });
     if (await card.isVisible()) await card.click();
     await page.evaluate(`window.__TTE__.arena.step(120)`);
+    // Guard: the action bar must exist (it has slots) before the shot, so a blank page fails.
+    const slots = await page.evaluate<unknown[]>(`window.__TTE__.arena.actionBarScreen()`);
+    expect(slots.length).toBeGreaterThan(0);
     await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
     await info.attach(`${race}-bar`, { body: await page.screenshot(), contentType: 'image/png' });
     if (errors.length > 0) throw new Error(errors.join('\n'));
