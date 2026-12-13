@@ -2,7 +2,6 @@
 status: idea
 added: 2026-12-12
 priority: low
-blocked-by: sky-dust-orphan-remove
 ---
 
 # Repo test: no module under src/game or src/ui imported only by tests
