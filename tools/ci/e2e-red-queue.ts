@@ -179,9 +179,19 @@ export const routerSubmit: Submitter = (specs, repeatEach) => {
   return Promise.resolve(r.status ?? 2);
 };
 
-async function main(argv: readonly string[]): Promise<number> {
-  const repo = repoRoot;
-  const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
+/** Absolute git common dir of `repo`, or undefined when git fails or prints nothing. */
+export function gitCommonDir(repo: string): string | undefined {
+  const r = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' });
+  const out = (r.stdout ?? '').trim();
+  return r.status === 0 && out !== '' ? out : undefined;
+}
+
+export async function main(argv: readonly string[], repo: string = repoRoot): Promise<number> {
+  const common = gitCommonDir(repo);
+  if (common === undefined) {
+    process.stderr.write(`e2e-red-queue: cannot find the git common dir for ${repo}\n`);
+    return 1;
+  }
   const dir = join(common, 'tte-gate');
   const [cmd, ...rest] = argv;
   const s = loadState(dir);
