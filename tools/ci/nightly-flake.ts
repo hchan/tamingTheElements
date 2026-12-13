@@ -59,7 +59,8 @@ const sh = (cmd: string, args: string[], cwd: string, timeout?: number): number 
   spawnSync(cmd, args, { cwd, stdio: 'inherit', ...(timeout ? { timeout, killSignal: 'SIGKILL' as const } : {}) }).status ?? 1;
 
 export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = process.env, cwd = process.cwd(), now = new Date()): Promise<number> {
-  if (argv[0] !== 'run') {
+  // Only `run` and `--dry-run` are valid: a typo like `--dry-runn` must not start the real hunt.
+  if (argv[0] !== 'run' || argv.slice(1).some((a) => a !== '--dry-run')) {
     process.stderr.write('usage: nightly-flake.ts run [--dry-run]\n');
     return 2;
   }

@@ -113,7 +113,7 @@ export function loadInputs(): Inputs {
 
 export function main(argv: readonly string[]): number {
   const which = argv[0];
-  if (which !== 'important' && which !== 'rest') {
+  if ((which !== 'important' && which !== 'rest') || argv.slice(1).some((a) => a !== '--json')) {
     process.stderr.write('usage: e2e-nightly-set.ts important|rest [--json]\n');
     return 2;
   }
