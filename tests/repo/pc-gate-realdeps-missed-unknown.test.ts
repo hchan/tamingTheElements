@@ -10,7 +10,7 @@ let root: string;
 beforeEach(() => { mkdirSync(scratch, { recursive: true }); root = mkdtempSync(join(scratch, 'realdeps-missed-')); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
-const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv): string => execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim();
+const git = (cwd: string, args: string[], env: NodeJS.ProcessEnv): string => execFileSync('git', args, { cwd, env, encoding: 'utf8', timeout: 60_000 }).trim();
 
 describe('pc-gate realDeps wiring of the MISSED UNKNOWN alarm', () => {
   it('a main log read failure through the real gateFacts writes the UNKNOWN line', () => {

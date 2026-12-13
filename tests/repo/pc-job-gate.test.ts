@@ -39,7 +39,7 @@ describe('unit lane gate job', () => {
     const { jobSh } = renderJob(gate());
     const f = join(root, 'j.sh');
     writeFileSync(f, jobSh);
-    expect(spawnSync('bash', ['-n', f], { encoding: 'utf8' }).status).toBe(0);
+    expect(spawnSync('bash', ['-n', f], { encoding: 'utf8', timeout: 60_000 }).status).toBe(0);
     expect(GATE_COMMAND).toBe('env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm gate:commit --keep-going --full');
     expect(jobSh).toContain('timeout -k 30 1500 env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm gate:commit --keep-going --full');
     expect(jobSh).toContain('locks/unit.lock');

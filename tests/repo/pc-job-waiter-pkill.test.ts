@@ -40,11 +40,11 @@ describe('pc-job lane cleanup', () => {
       const m = /finish\(\) \{[\s\S]*?\n\}\n/.exec(jobSh);
       expect(m).not.toBeNull();
       const script = `PATH=${bin}:$PATH\nPGID=999999\nTMPDIR=${dir}\nSAMPLER=0\nHOLDING=0\nJOB=${dir}\nOUT=${dir}\nstatus() { :; }\nkill() { :; }\n${m?.[0] ?? ''}\nfinish 95\n`;
-      const r = spawnSync('bash', ['-c', script], { encoding: 'utf8' });
+      const r = spawnSync('bash', ['-c', script], { encoding: 'utf8', timeout: 60_000 });
       expect(r.status).toBe(95);
-      const held = spawnSync('bash', ['-c', script.replace('HOLDING=0', 'HOLDING=1')], { encoding: 'utf8' });
+      const held = spawnSync('bash', ['-c', script.replace('HOLDING=0', 'HOLDING=1')], { encoding: 'utf8', timeout: 60_000 });
       expect(held.status).toBe(95);
-      const out = spawnSync('bash', ['-c', `cat ${log}`], { encoding: 'utf8' }).stdout;
+      const out = spawnSync('bash', ['-c', `cat ${log}`], { encoding: 'utf8', timeout: 60_000 }).stdout;
       expect(out.trim().split('\n')).toHaveLength(1); // only the holder run
     } finally {
       rmSync(dir, { recursive: true, force: true });

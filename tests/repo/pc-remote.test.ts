@@ -223,6 +223,6 @@ describe('pc-remote', () => {
     const src = readFileSync('tools/ci/pc-remote.ts', 'utf8');
     expect(src).not.toMatch(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
     expect(src).not.toContain('/Users/');
-    expect(spawnSync('bash', ['-n', FAKE]).status).toBe(0);
+    expect(spawnSync('bash', ['-n', FAKE], { timeout: 60_000 }).status).toBe(0);
   });
 });

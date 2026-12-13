@@ -51,7 +51,7 @@ describe('push:main CLI', () => {
     expect(calls.flat()).not.toContain('--force');
   });
   it('real deps carry the shadow evidence path under the git common dir', () => {
-    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
+    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', timeout: 60_000 }).trim();
     const d = realDeps();
     expect(d.evidencePath).toBe(join(common, 'tte-gate', 'evidence.jsonl'));
     expect(d.bindEvidence).toBe(false);

@@ -94,9 +94,9 @@ describe('pushToMain', () => {
 
 describe('pushToMain with real git', () => {
   const ident = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
-  const git = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8', env: ident, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const git = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8', timeout: 60_000, env: ident, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const run: Run = (c, a, cwd) => {
-    const r = spawnSync(c, a, { cwd, encoding: 'utf8', env: ident });
+    const r = spawnSync(c, a, { cwd, encoding: 'utf8', timeout: 60_000, env: ident });
     return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
   };
 

@@ -3,13 +3,14 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const HOOK = resolve(import.meta.dirname, '../../.claude/hooks/pre-tool-pc-guard.sh');
-const hasJq = spawnSync('jq', ['--version']).status === 0;
+const hasJq = spawnSync('jq', ['--version'], { timeout: 60_000 }).status === 0;
 const ALIAS = 'fake-guard-alias';
 
 const run = (command: string, env: Record<string, string> = {}): { code: number | null; err: string } => {
   const r = spawnSync('bash', [HOOK], {
     input: JSON.stringify({ tool_input: { command } }),
     encoding: 'utf8',
+    timeout: 60_000,
     env: { ...process.env, TTE_REMOTE: ALIAS, TTE_PC_GUARD: '', TTE_PC_RAW: '', ...env },
   });
   return { code: r.status, err: r.stderr };
@@ -82,11 +83,12 @@ describe.skipIf(!hasJq)('pre-tool-pc-guard.sh', () => {
   });
 
   it('fails open without an alias or with a garbage payload', () => {
-    const r = spawnSync('bash', [HOOK], { input: 'not json', encoding: 'utf8', env: { ...process.env, TTE_REMOTE: ALIAS } });
+    const r = spawnSync('bash', [HOOK], { input: 'not json', encoding: 'utf8', timeout: 60_000, env: { ...process.env, TTE_REMOTE: ALIAS } });
     expect([r.status, r.stderr]).toEqual([0, '']);
     const noAlias = spawnSync('bash', [HOOK], {
       input: JSON.stringify({ tool_input: { command: 'ssh x wsl -- ls' } }),
       encoding: 'utf8',
+      timeout: 60_000,
       cwd: '/',
       env: { ...process.env, TTE_REMOTE: '', CLAUDE_PROJECT_DIR: '/', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
     });
