@@ -128,6 +128,21 @@ describe('online Play again with RESULT unanswered', () => {
   });
 });
 
+describe('online Cancel while Play again is deferred', () => {
+  it('destroys the hidden arena instead of keeping it pending', async () => {
+    const r = relayRig();
+    const [a] = await play(r);
+    for (const i of [0, 1]) statusOf(i, sessionWith(111));
+    endOf(0, 0);
+    await run(r, 200);
+    click(a, 'quickAgain'); // queued, join deferred (under PLAY_AGAIN_ACK_WAIT_MS)
+    click(a, 'quickCancel');
+    await run(r, 100);
+    expect(h$.created[0]?.destroyed).toBe(true);
+    r.unmounts.forEach((u) => { u(); });
+  });
+});
+
 describe('online end line after a timeout', () => {
   it('a "disagreed" ACK from a gone peer leaves the no-winner line and offers no report', async () => {
     const r = relayRig();
