@@ -1,8 +1,4 @@
 [
-  "ci/base-check.ts",
-  "ci/check-builder.ts",
-  "ci/check-pc.ts",
-  "ci/clean-tree-test.ts",
   "ci/e2e-p0.ts",
   "ci/e2e-port.ts",
   "ci/evidence-shadow-report.ts",

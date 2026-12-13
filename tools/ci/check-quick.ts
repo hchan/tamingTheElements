@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { changedFiles } from './changed-files';
+import { rejectUnknownFlags, usageExit } from './flag-arg';
 
 export interface QuickStep {
   name: string;
@@ -54,7 +55,14 @@ export function planQuick(changed: readonly string[]): QuickStep[] {
 
 const realRun: RunStep = (step) => spawnSync(step.cmd, step.args, { stdio: 'inherit' }).status ?? 1;
 
+export const QUICK_USAGE = 'usage: check:quick (takes no flags)';
+
+/** check:quick takes no flags: error text for any argument, else undefined. */
+export const quickArgsError = (argv: readonly string[]): string | undefined => rejectUnknownFlags(argv, []);
+
 if (process.argv[1] && /check-quick\.ts$/.test(process.argv[1])) {
+  const bad = usageExit(process.argv.slice(2), QUICK_USAGE, []);
+  if (bad) process.exit(bad);
   const r = runQuick(planQuick(changedFiles('main')), realRun, join(process.cwd(), '.scratch/check-quick'));
   console.log(r.summary);
   process.exit(r.code);

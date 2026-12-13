@@ -8,6 +8,7 @@
  * and exits 9, rebase by hand); a dirty worktree is never touched.
  */
 import { spawnSync } from 'node:child_process';
+import { rejectUnknownFlags, usageExit } from './flag-arg';
 
 export const EXIT_BASE_STALE = 9;
 
@@ -49,7 +50,14 @@ const git = (args: string[]): { rc: number; out: string } => {
   return { rc: r.status ?? 1, out: r.stdout.trim() };
 };
 
+export const BASE_USAGE = 'usage: base:check [--fix]';
+
+/** Error text for any argv token other than `--fix`, else undefined. */
+export const checkBaseArgs = (argv: readonly string[]): string | undefined => rejectUnknownFlags(argv, ['--fix']);
+
 if (process.argv[1]?.endsWith('base-check.ts')) {
+  const bad = usageExit(process.argv.slice(2), BASE_USAGE, ['--fix']);
+  if (bad) process.exit(bad);
   const count = (range: string): number => Number(git(['rev-list', '--count', range]).out);
   const v = classifyBase(count('main..HEAD'), count('HEAD..main'));
   const finish = (code: number): never => {
