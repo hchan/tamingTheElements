@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { create, type PickInputHandlers } from './pick-input';
 
 interface Pad {
+  connected?: boolean;
   axes: number[];
   buttons: { pressed: boolean }[];
 }
@@ -158,6 +159,22 @@ describe('pick-input pads', () => {
     press(p, 9, true);
     frame();
     expect(calls).toEqual(['move0:0,-1', 'move0:1,0', 'move0:0,1', 'random0', 'fight']);
+  });
+  it('slots count connected pads like the match: [null, padA] makes A be P1', () => {
+    const p = mkPad();
+    pads = [null, p];
+    press(p, 0, true);
+    frame();
+    frame();
+    expect(calls).toEqual(['pick0']);
+  });
+  it('a disconnected stale pad fires nothing', () => {
+    const p = { ...mkPad(), connected: false };
+    pads = [p, null];
+    press(p, 0, true);
+    frame();
+    frame();
+    expect(calls).toEqual([]);
   });
   it('a missing pad is skipped', () => {
     frame();
