@@ -118,4 +118,19 @@ describe('e2e-runs torn history is visible as rows', () => {
       expect(errs.join('')).toMatch(/nightly-history\.jsonl.*line 2/);
     } finally { spy.mockRestore(); out.mockRestore(); }
   });
+
+  it('--help exits 0 and an unknown flag exits 2, both before any git call', () => {
+    const git = vi.fn(() => null);
+    const io = { git, readFile: () => '' };
+    const errs: string[] = [];
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((s) => { errs.push(String(s)); return true; });
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      expect(main(['--help'], '.', io)).toBe(0);
+      expect(main(['-h'], '.', io)).toBe(0);
+      expect(main(['--bogus'], '.', io)).toBe(2);
+      expect(git).not.toHaveBeenCalled();
+      expect(errs.join('')).toMatch(/usage: e2e-runs\.ts/);
+    } finally { spy.mockRestore(); out.mockRestore(); }
+  });
 });
