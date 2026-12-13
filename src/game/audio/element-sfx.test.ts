@@ -84,4 +84,25 @@ describe('createSynth', () => {
     state.time = 10;
     expect(s.play('click', 'water', 1)).toBe(true);
   });
+
+  it('dispose disconnects the output and every live voice and silences the synth', () => {
+    const { ctx, state } = fakeCtx();
+    const all: { d: number }[] = [];
+    const fns = ctx as unknown as Record<string, () => { d: number }>;
+    const wrap = (k: string): void => {
+      const orig = fns[k]?.bind(ctx);
+      fns[k] = () => { const n = orig?.() ?? { d: 0 }; all.push(n); return n; };
+    };
+    wrap('createGain'); wrap('createOscillator'); wrap('createBufferSource'); wrap('createBiquadFilter');
+    const s = createSynth(ctx, {});
+    expect(s.play('hit', 'fire', 1)).toBe(true);
+    expect(s.active()).toBeGreaterThan(0);
+    expect(all.some((n) => n.d === 0)).toBe(true);
+    s.dispose();
+    expect(all.length).toBeGreaterThan(1);
+    for (const n of all) expect(n.d).toBeGreaterThanOrEqual(1);
+    expect(s.active()).toBe(0);
+    expect(s.play('hit', 'fire', 1)).toBe(false);
+    expect(state.starts.length).toBeGreaterThan(0);
+  });
 });

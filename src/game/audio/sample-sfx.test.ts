@@ -92,7 +92,7 @@ describe('playSfx with samples', () => {
     const synthPlays: string[] = [];
     const sfx = createSfx({
       makeContext: () => ctx as never,
-      loadSynth: () => Promise.resolve({ createSynth: () => ({ active: () => 0, play: (k, e) => { synthPlays.push(`${k}:${e}`); return true; } }) }),
+      loadSynth: () => Promise.resolve({ createSynth: () => ({ active: () => 0, dispose: () => undefined, play: (k, e) => { synthPlays.push(`${k}:${e}`); return true; } }) }),
       loadSamples: (c) => samplesFail ? Promise.reject(new Error('x')) : Promise.resolve(createSampler(c as unknown as SampleContext, () => bytes(1), ENTRIES)),
       storage: { getItem: (k) => store[k] ?? null },
       target: { addEventListener: (t, l) => { listeners.set(t, l); }, removeEventListener: (t) => { listeners.delete(t); } },

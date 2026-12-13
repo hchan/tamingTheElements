@@ -107,7 +107,7 @@ describe('playSfx gating', () => {
     let loaded = 0;
     const deps: SfxDeps = {
       makeContext: () => { made++; return ctx; },
-      loadSynth: () => { loaded++; return Promise.resolve({ createSynth: () => ({ active: () => 0, play: (k, e, g) => { plays.push([k, e, g]); return true; } }) }); },
+      loadSynth: () => { loaded++; return Promise.resolve({ createSynth: () => ({ active: () => 0, dispose: () => undefined, play: (k, e, g) => { plays.push([k, e, g]); return true; } }) }); },
       storage: { getItem: (k) => store[k] ?? null },
       target: {
         addEventListener: (t, l) => { listeners.set(t, l); },
