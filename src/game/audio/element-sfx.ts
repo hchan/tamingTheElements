@@ -97,6 +97,8 @@ export interface Synth {
   play(kind: SfxKind, element: Element, gain: number, tune?: Tune): boolean;
   /** Layers still sounding. */
   active(): number;
+  /** Disconnects the output and every voice still sounding; the synth plays nothing afterwards. */
+  dispose(): void;
 }
 
 /** A synth that plays into `dest` (default `ctx.destination`; the arcade layer passes its sfx-bus node). */
@@ -106,6 +108,8 @@ export function createSynth(ctx: SfxContext, dest: unknown = ctx.destination): S
   out.connect(dest);
   let ends: number[] = [];
   let noise: unknown;
+  let disposed = false;
+  const live = new Set<() => void>();
   const ramp = (p: Param, from: number, to: number, t: number, end: number): void => {
     p.setValueAtTime(from, t);
     p.exponentialRampToValueAtTime(to, end);
@@ -117,9 +121,15 @@ export function createSynth(ctx: SfxContext, dest: unknown = ctx.destination): S
   };
   return {
     active,
+    dispose() {
+      disposed = true;
+      for (const free of [...live]) free();
+      ends = [];
+      out.disconnect();
+    },
     play(kind, element, gain, tune) {
       const cue = (VOICES as Partial<Record<string, Voice>>)[element]?.[kind];
-      if (!cue || !(gain > 0) || active() + cue.length > MAX_SFX_VOICES) return false;
+      if (disposed || !cue || !(gain > 0) || active() + cue.length > MAX_SFX_VOICES) return false;
       const pitch = tune?.pitch ?? 1;
       const lowpass = tune?.filter ?? 1;
       const decay = tune?.decay ?? 1;
@@ -153,7 +163,9 @@ export function createSynth(ctx: SfxContext, dest: unknown = ctx.destination): S
         src.stop(end);
         ends.push(end);
         // Free the nodes once the voice has ended.
-        src.onended = () => { for (const n of [src, f, env]) n.disconnect(); };
+        const free = (): void => { live.delete(free); for (const n of [src, f, env]) n.disconnect(); };
+        live.add(free);
+        src.onended = free;
       }
       return true;
     },

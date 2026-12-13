@@ -15,7 +15,7 @@ function setup(opts: {
   const ctx = { resume: opts.resume ?? (() => Promise.resolve()) } as unknown as Ctx;
   const deps: SfxDeps = {
     makeContext: opts.makeContext ?? (() => ctx),
-    loadSynth: opts.loadSynth ?? (() => Promise.resolve({ createSynth: () => ({ active: () => 0, play: (k, e, g) => { plays.push([k, e, g]); return true; } }) })),
+    loadSynth: opts.loadSynth ?? (() => Promise.resolve({ createSynth: () => ({ active: () => 0, dispose: () => undefined, play: (k, e, g) => { plays.push([k, e, g]); return true; } }) })),
     storage: opts.storage ?? { getItem: () => null },
     target: {
       addEventListener: (t, l) => { listeners.set(t, l); },

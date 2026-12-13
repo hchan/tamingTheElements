@@ -229,6 +229,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     delete (audio as RefusalAudio).healed;
     states.delete(audio);
     voices.clear();
+    heroVoice?.dispose();
     out.disconnect();
     liveNodes--;
     cutUntil = 0;

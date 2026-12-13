@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { SimEventKind, type SimEvent } from '@core/index';
-import { arcadeAudioState, mountArcadeAudio } from './arcade-audio';
+import { addArcadeLayer, arcadeAudioState, mountArcadeAudio } from './arcade-audio';
 import { KO_CUT_MS, KO_DUCK_MS, MAX_VOICES } from './arcade-cues';
 import { OUT, SOUNDS, ev, fakeCtx, setup, synthSources, type FakeNode } from './arcade-audio-testkit';
 import type { ArenaAudio } from './arena-audio';
@@ -202,6 +202,20 @@ describe('reload chime on the sim clock', () => {
     s.audio.consume([]);
     expect(arcadeAudioState(s.audio).played).toBe(before + 1);
     s.dispose();
+  });
+});
+
+describe('hero voice teardown', () => {
+  it('disconnects every node the hero synth made, in-flight voices included', () => {
+    const { ctx, nodes } = fakeCtx();
+    const audio = new AudioManager({ ctx, buffers: new Map(SOUNDS.map((s) => [s, s])) });
+    void audio.unlock();
+    const dispose = addArcadeLayer(audio, () => false, undefined, undefined, { ofEntity: () => 'fiara', ofTeam: () => 'fiara' });
+    const before = nodes.length;
+    audio.consume([ev(SimEventKind.hitConfirmed, { strength: 1, combo: 1, target: 2 }, 120)]);
+    expect(nodes.length).toBeGreaterThan(before);
+    dispose();
+    for (const n of nodes.slice(OUT)) expect(n.outs.size, n.kind).toBe(0);
   });
 });
 
