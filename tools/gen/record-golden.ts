@@ -1,5 +1,6 @@
 // Regenerates the golden replay fixtures. Run (`pnpm golden:record`) ONLY when a simulation change is intended,
 // review the diff of tests/fixtures/replays/, and say why in the commit message.
+import * as nodeFs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { collectCommands } from '../../src/core/agents/agent';
@@ -132,6 +133,52 @@ export interface GoldenDeps {
   readonly fs?: AtomicFs;
 }
 
+/** True when a thrown value is a missing-file error (a golden that does not exist yet has nothing to back up). */
+function isEnoent(e: unknown): boolean {
+  return typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'ENOENT';
+}
+
+/**
+ * All-or-nothing write of the whole set. Every golden is first staged as `<path>.new` (itself written atomically), then each target is
+ * moved to `<path>.bak` and its staged file renamed over it. A rename cannot be made atomic across files, so on any failure the
+ * backups are renamed back and every staged and backup file is removed: the goldens end byte-identical to before. Only a failure
+ * of the rollback renames themselves (a dying disk) can leave a mixed set; the backups then stay on disk for a manual restore.
+ */
+function commitAll(outs: readonly GoldenOutput[], fs: AtomicFs = nodeFs): void {
+  const paths = outs.map((o) => fileURLToPath(o.url));
+  const backed: string[] = []; // targets whose original sits in `<path>.bak`
+  const swapped: string[] = []; // targets that now hold the new bytes
+  const cleanup = (): void => {
+    for (const p of paths) for (const x of [`${p}.new`, `${p}.new.tmp`, `${p}.bak`]) fs.rmSync(x, { force: true });
+  };
+  try {
+    outs.forEach((o, i) => writeAtomic(`${paths[i]}.new`, o.text, fs));
+    for (const p of paths) {
+      try {
+        fs.renameSync(p, `${p}.bak`);
+        backed.push(p);
+      } catch (e) {
+        if (!isEnoent(e)) throw e;
+      }
+      fs.renameSync(`${p}.new`, p);
+      swapped.push(p);
+    }
+  } catch (e) {
+    // Restore in reverse; a target with no backup was newly created, so removing it restores the original state.
+    for (const p of [...paths].reverse()) {
+      if (backed.includes(p)) fs.renameSync(`${p}.bak`, p);
+      else if (swapped.includes(p)) fs.rmSync(p, { force: true });
+    }
+    try {
+      cleanup();
+    } catch {
+      // the original failure is the one worth reporting
+    }
+    throw e;
+  }
+  cleanup();
+}
+
 /** Exit codes: 0 done or --help, 2 bad arguments (nothing written), 1 a record or write failure. */
 export function main(argv: readonly string[], deps: GoldenDeps = {}): number {
   let ruleset: 'classic' | 'arcade';
@@ -152,10 +199,8 @@ export function main(argv: readonly string[], deps: GoldenDeps = {}): number {
   }
   // Everything is recorded and serialized first, so a throw while recording touches no fixture.
   const outs = (deps.build ?? buildOutputs)(ruleset);
-  for (const o of outs) {
-    writeAtomic(fileURLToPath(o.url), o.text, deps.fs);
-    console.log(`wrote ${o.url.pathname} (${String(o.ticks)} ticks)`);
-  }
+  commitAll(outs, deps.fs);
+  for (const o of outs) console.log(`wrote ${o.url.pathname} (${String(o.ticks)} ticks)`);
   return 0;
 }
 
