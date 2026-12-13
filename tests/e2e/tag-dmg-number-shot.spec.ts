@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // idea tag-damage-number-overlaps-tag-call: a real-game 2v2 shot at 1280x720 of a tag with a damage number in flight. The number waits
@@ -10,6 +10,7 @@ test.describe('tag damage number shot', () => {
   test.setTimeout(170_000);
   test.use({ viewport: { width: 1280, height: 720 } });
   test('a number landing during the TAG! call is held back, then shows', async ({ page }, testInfo) => {
+    const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByLabel('Team').selectOption('2');
     await page.getByLabel('Your race').selectOption('sindarosa');
@@ -38,5 +39,6 @@ test.describe('tag damage number shot', () => {
     await page.evaluate(`new Promise((r) => { let n = 0; const f = () => (++n > 36 ? r(0) : requestAnimationFrame(f)); f(); })`);
     await testInfo.attach('tag-dmg-number-after-hold', { body: await page.screenshot(), contentType: 'image/png' });
     if (shotDir) await page.screenshot({ path: `${shotDir}/tag-dmg-number-after-hold.png` });
+    expect(errors).toEqual([]);
   });
 });

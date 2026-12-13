@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { ARENA_READY, waitFor } from './support/wait';
 
 const CANVAS_WIDTH = `document.querySelector('#game canvas').getBoundingClientRect().width`;
@@ -27,10 +28,12 @@ async function arenaWidthAndHash(page: import('@playwright/test').Page): Promise
 }
 
 test('display size changes the canvas CSS size but not the sim state hash; the canvas stays centred', async ({ page }) => {
+  const errors = collectErrors(page);
   await chooseSize(page, 'Smallest');
   const [smallW, smallHash] = await arenaWidthAndHash(page);
   await chooseSize(page, 'Largest');
   const [largeW, largeHash] = await arenaWidthAndHash(page);
   expect(smallW).toBeLessThan(largeW);
   expect(smallHash).toBe(largeHash);
+  expect(errors).toEqual([]);
 });
