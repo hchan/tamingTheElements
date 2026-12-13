@@ -45,6 +45,7 @@ describe('disk-guard idle detection ignores the reflog file mtime', () => {
       writeFileSync(join(dir, 'free.txt'), '10\n');
       const out = execFileSync('bash', [SCRIPT, 'go'], {
         encoding: 'utf8',
+        timeout: 120_000,
         env: { ...hermetic(process.env), PATH: `${bin}:${process.env.PATH ?? ''}`, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'),
           DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'), T1_GB: '50', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', T7_GB: '50' },
       });

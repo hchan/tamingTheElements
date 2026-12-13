@@ -35,6 +35,7 @@ describe('disk-guard fails closed', () => {
       writeFileSync(join(dir, 'free.txt'), '10\n');
       const run = (idleMin: string): string => execFileSync('bash', [SCRIPT, 'dry'], {
         encoding: 'utf8',
+        timeout: 120_000,
         stdio: ['ignore', 'pipe', 'pipe'],
         env: {
           ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
