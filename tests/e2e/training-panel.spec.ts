@@ -27,6 +27,7 @@ test('Help links to Training, which shows the panel and live keys', async ({ pag
     'showInputs|Input display: On',
     'ghost|Ghost: Play a match first to save a replay',
     'clipRecord|Record dummy',
+    'drillCycle|Next drill',
   ]);
   // Layout: at 1280x800 (the panel grew to 7 buttons; 784 px bottom measured) the panel and keys display sit beside the arena, inside the first screen.
   const arenaBox = await page.locator('#trainingArena').boundingBox();
@@ -110,7 +111,8 @@ test('Training Ghost row walks the saved replays once a replay is saved', async 
   const ghost = page.locator('[data-row=ghost]');
   await expect(ghost, 'Ghost row is enabled with the seeded replays').toHaveText('Ghost: Off', { timeout: 15_000 });
   await waitFor(page, 'the training match to run 50 ticks before the shots', `!!window.__TTE__ && !!window.__TTE__.arena && window.__TTE__.arena.tick >= 50`);
-  const walk = ['Ghost: Newest (2026-12-01) P1', 'Ghost: Newest (2026-12-01) P2', 'Ghost: Replay 2 of 2 (2026-11-30) P1', 'Ghost: Replay 2 of 2 (2026-11-30) P2', 'Ghost: Off'];
+  // The Ghost row dates use U+2011 non-breaking hyphens (00c5bfef0) so a date never wraps mid-date.
+  const walk = ['Ghost: Newest (2026‑12‑01) P1', 'Ghost: Newest (2026‑12‑01) P2', 'Ghost: Replay 2 of 2 (2026‑11‑30) P1', 'Ghost: Replay 2 of 2 (2026‑11‑30) P2', 'Ghost: Off'];
   for (const [i, text] of walk.entries()) {
     // Each Ghost choice restarts the match: before a shot, mark the old game node and wait for the fresh one to run (a restart is a black frame).
     const shoot = i === 0 || i === 2;
