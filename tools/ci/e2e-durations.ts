@@ -112,12 +112,38 @@ export function staleSrcTests(d: Durations, srcTestsOf: (spec: string) => number
 
 function main(argv: string[]): number {
   const args = argv[0] === '--' ? argv.slice(1) : argv;
+  const usage = 'usage: e2e:durations -- --from <results.json> [--write [--force]] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>] | --sync-src [--write]';
+  const VALUE_FLAGS = ['--from', '--sha', '--upper-bound'];
+  const KNOWN = [...VALUE_FLAGS, '--sync-src', '--write', '--force', '--orphans'];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    if (VALUE_FLAGS.includes(a)) {
+      const v = args[i + 1];
+      if (v === undefined || v.startsWith('--')) {
+        console.error(`e2e:durations: ${a} needs a value\n${usage}`);
+        return 2;
+      }
+      i++;
+    } else if (!KNOWN.includes(a)) {
+      console.error(`e2e:durations: unknown flag ${a}\n${usage}`);
+      return 2;
+    }
+  }
   const val = (flag: string): string | undefined => {
     const i = args.indexOf(flag);
     return i >= 0 ? args[i + 1] : undefined;
   };
+  const readJson = <T>(path: string): T | undefined => {
+    try {
+      return JSON.parse(readFileSync(path, 'utf8')) as T;
+    } catch {
+      console.error(`e2e:durations: cannot parse ${path}`);
+      return undefined;
+    }
+  };
   if (args.includes('--sync-src')) {
-    const cur = JSON.parse(readFileSync(durationsPath, 'utf8')) as Durations;
+    const cur = readJson<Durations>(durationsPath);
+    if (!cur) return 1;
     const all = listSpecs();
     const next = syncSrcTests(cur, buildTestsIn(), all);
     for (const a of missingSpecs(cur, all)) console.log(`added ${a} (sec estimated)`);
@@ -130,7 +156,7 @@ function main(argv: string[]): number {
   }
   const from = val('--from');
   if (!from) {
-    console.error('usage: e2e:durations -- --from <results.json> [--write [--force]] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>]');
+    console.error(usage);
     return 2;
   }
   const outPath = process.env.TTE_DURATIONS_PATH ?? durationsPath;
@@ -152,7 +178,8 @@ function main(argv: string[]): number {
   }
   const sha = val('--sha') ?? execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
   const upper = val('--upper-bound')?.split(',').filter(Boolean) ?? Object.entries(oldD?.specs ?? {}).filter(([, v]) => v.upperBound).map(([k]) => k);
-  const res = JSON.parse(readFileSync(from, 'utf8')) as PwResults;
+  const res = readJson<PwResults>(from);
+  if (!res) return 1;
   const source = basename(dirname(from)) || from;
   const next = summarize(res, { source, sha, recordedAt: new Date().toISOString() }, upper, buildTestsIn());
   const specCount = Object.keys(next.specs).length;
