@@ -4,7 +4,7 @@
  * pad D-pad or stick moves, A(0) picks, B(1) cancels, Y(3) random, Start(9) fights; the first
  * connected pad is P1 and the second P2 (nthPad, as in the match), edge-triggered. Escape leaves. Leaf module: no pick-model, no screen imports.
  */
-import { nthPad, type PadSnapshot } from '../../game/input/gamepad';
+import { nthPad, type PadSnapshot } from '../../game/platform/input/pad-select';
 
 export type Side = 0 | 1;
 
