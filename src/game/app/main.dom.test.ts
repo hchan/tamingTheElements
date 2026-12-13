@@ -237,6 +237,23 @@ describe('failed chunk loads', () => {
   });
 });
 
+describe('gem burst preview path', () => {
+  it('shows an error screen (vitest fails the run on an unhandled rejection) when the preview fails to start', async () => {
+    vi.resetModules();
+    vi.doMock('../fx/gem-burst-preview', () => ({
+      mountGemBurstPreview: () => {
+        throw new Error('boom');
+      },
+    }));
+    await boot({ gemBurstPreview: true });
+    await tick();
+    await tick();
+    const alert = document.querySelector('#app [role="alert"]');
+    expect(alert?.textContent).toContain('boom');
+    vi.doUnmock('../fx/gem-burst-preview');
+  });
+});
+
 describe('play path', () => {
   it('starts Phaser for ?ff=play without a menu', async () => {
     m.createGame.mockReturnValue({});

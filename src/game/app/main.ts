@@ -105,7 +105,9 @@ if (root) {
   installTesterUi({ session: tester, store, now: () => Date.now() });
   initAccessibility();
   if (flags.gemBurstPreview) {
-    void import('../fx/gem-burst-preview').then((m) => { m.mountGemBurstPreview(root); });
+    void import('../fx/gem-burst-preview')
+      .then((m) => { m.mountGemBurstPreview(root); })
+      .catch((e: unknown) => { showErrorScreen(root, 'The preview could not start', e instanceof Error ? e.message : String(e)); });
   } else if (flags.play || flags.arenaDemo || flags.cinematicDemo || flags.boardDemo || flags.forceNoWebgl) {
     void enterPlay(root);
   } else {
