@@ -25,9 +25,29 @@ function run(args: string[]): string {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 << 20 });
 }
 
+const USAGE = 'usage: dropped-test-cases.ts [base=main] [head=HEAD]';
+
 function main(): number {
-  const base = process.argv[2] ?? 'main';
-  const head = process.argv[3] ?? 'HEAD';
+  const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log(USAGE);
+    return 0;
+  }
+  const flag = args.find((a) => a.startsWith('-'));
+  if (flag) {
+    console.error(`dropped-test-cases: unknown argument ${flag}\n${USAGE}`);
+    return 2;
+  }
+  try {
+    return check(args[0] ?? 'main', args[1] ?? 'HEAD');
+  } catch (e) {
+    const msg = e instanceof Error ? e.message.split('\n')[0] : String(e);
+    console.error(`dropped-test-cases: git failed: ${msg}`);
+    return 2;
+  }
+}
+
+function check(base: string, head: string): number {
   const files = run(['diff', '--name-only', '--diff-filter=M', `${base}...${head}`, '--', 'tests'])
     .split('\n')
     .filter((f) => /\.test\.ts$/.test(f));
