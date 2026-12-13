@@ -94,6 +94,22 @@ describe('sfx gesture unlock failure paths', () => {
     expect(t.plays).toEqual([]);
   });
 
+  it.each([
+    ['throws', () => { throw new Error('refused'); }],
+    ['returns undefined', () => undefined],
+  ])('stops retrying and detaches the gesture listeners after 3 makeContext failures (%s)', (_n, impl) => {
+    const makeContext = vi.fn(impl);
+    const t = setup({ makeContext });
+    for (let i = 0; i < 10; i++) {
+      // Fire a gesture as a real target would: only while its listener is attached.
+      for (const g of ['pointerdown', 'keydown', 'touchstart']) t.listeners.get(g)?.();
+    }
+    expect(makeContext.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(makeContext).toHaveBeenCalledTimes(3);
+    expect(t.listeners.size).toBe(0);
+    expect(t.sfx.ready).toBe(false);
+  });
+
   it('still honours the mute flag after a failed resume', async () => {
     const t = setup({ resume: () => Promise.reject(new Error('x')), storage: { getItem: (k) => (k === SFX_MUTE_KEY ? '1' : null) } });
     t.listeners.get('pointerdown')?.();

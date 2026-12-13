@@ -42,7 +42,8 @@ export interface Sfx {
   readonly ready: boolean;
 }
 
-const GESTURES = ['pointerdown', 'keydown', 'touchstart'];
+const MAX_CONTEXT_FAILURES = 3;
+const GESTURES =['pointerdown', 'keydown', 'touchstart'];
 
 export function createSfx(deps: SfxDeps): Sfx {
   let synth: Synth | undefined;
@@ -52,6 +53,7 @@ export function createSfx(deps: SfxDeps): Sfx {
   const detach = (): void => { for (const g of GESTURES) deps.target?.removeEventListener(g, unlock, { capture: true }); };
   const attach = (): void => { if (!disposed) for (const g of GESTURES) deps.target?.addEventListener(g, unlock, { capture: true }); };
   let ctx: Ctx | undefined;
+  let contextFailures = 0;
   /** Asks the one context to run. `gesture` listeners are detached while it is pending and re-armed if the resume is refused. */
   const resume = (gesture: boolean): void => {
     if (!ctx) return;
@@ -64,8 +66,12 @@ export function createSfx(deps: SfxDeps): Sfx {
   function unlock(): void {
     if (disposed) return;
     if (loading) { resume(true); return; }
-    try { ctx ??= deps.makeContext(); } catch { return; /* a refused AudioContext must not escape the gesture listener */ }
-    if (!ctx) return;
+    try { ctx ??= deps.makeContext(); } catch { /* a refused AudioContext must not escape the gesture listener */ }
+    if (!ctx) {
+      // Bound the retries: a browser without a usable AudioContext would otherwise rebuild one on every gesture forever.
+      if (++contextFailures >= MAX_CONTEXT_FAILURES) detach();
+      return;
+    }
     loading = true;
     const c = ctx;
     resume(true);
