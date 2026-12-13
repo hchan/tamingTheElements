@@ -4,10 +4,12 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { repoRoot as root } from '../repo-root';
+import { restorePlan } from './restore-plan';
 
-const TAG = 'legacy-crafty-1.0';
-const out = process.env['TTE_ORACLE_DIR'] ?? resolve(root, '.oracle');
-const EXCLUDE = 'war/WEB-INF/user.properties';
+const plan = restorePlan(process.env, root);
+const TAG = plan.tag;
+const out = plan.out;
+const EXCLUDE = plan.exclude;
 
 try {
   execFileSync('git', ['rev-parse', '--verify', '--quiet', `refs/tags/${TAG}^{commit}`], { cwd: root, stdio: 'ignore' });
@@ -19,12 +21,12 @@ try {
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
-const archive = spawnSync('git', ['archive', '--format=tar', TAG, 'war'], { cwd: root, maxBuffer: 1 << 30 });
+const archive = spawnSync('git', [...plan.archiveArgs], { cwd: root, maxBuffer: 1 << 30 });
 if (archive.status !== 0) {
   console.error(archive.stderr.toString());
   process.exit(1);
 }
-const tar = spawnSync('tar', ['-x', '--exclude', EXCLUDE, '-C', out], { input: archive.stdout });
+const tar = spawnSync('tar', [...plan.tarArgs], { input: archive.stdout });
 if (tar.status !== 0) {
   console.error(tar.stderr.toString());
   process.exit(1);
