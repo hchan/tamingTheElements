@@ -17,9 +17,20 @@ function warnings(content: string): string[] {
 }
 
 describe('checkLongGate status file shape', () => {
-  it.each(['null', '[]', '42', '"x"', 'not json'])('%s gives the no-lastGood problem, no TypeError', (content) => {
+  it.each(['null', '[]', '42', '"x"'])('%s gives the no-lastGood problem, no TypeError', (content) => {
     const w = warnings(content);
     expect(w.join('\n')).toContain('the long gate has no lastGood recorded');
+  });
+  it.each(['{not json', '', '{"enforce":false,'])('an existing but unparsable status file (%j) throws even in shadow mode', (content) => {
+    const f = join(dir, 'corrupt.json');
+    writeFileSync(f, content);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(() => { checkLongGate(parseCliArgs([]), f); }).toThrow(/unparsable/);
+  });
+  it('a missing status file still only warns', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    checkLongGate(parseCliArgs([]), join(dir, 'absent.json'));
+    expect(warn.mock.calls.map((c) => String(c[0])).join('\n')).toContain('no lastGood recorded');
   });
   it('an enforcing object without lastGood still refuses', () => {
     const f = join(dir, 'enforce.json');
