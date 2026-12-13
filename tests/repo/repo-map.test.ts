@@ -27,6 +27,35 @@ describe('docs/REPO-MAP.md', () => {
     expect(repoMap).toContain(`src/${dir}/`);
   });
 
+  it('has one row per path cell', () => {
+    const cells = [...repoMap.matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1] as string);
+    const dupes = cells.filter((c, i) => cells.indexOf(c) !== i);
+    expect([...new Set(dupes)]).toEqual([]);
+  });
+
+  const trackedSubdirs = (parent: string): string[] => [
+    ...new Set(
+      execFileSync('git', ['ls-files', parent], { cwd: root, encoding: 'utf8' })
+        .split('\n')
+        .filter((f) => f.slice(parent.length + 1).includes('/'))
+        .map((f) => f.slice(0, f.indexOf('/', parent.length + 1))),
+    ),
+  ];
+  const workflows = readdirSync(resolve(root, '.github/workflows')).filter((f) =>
+    /\.ya?ml$/.test(f),
+  );
+
+  it.each(workflows)('names workflow %s', (file) => {
+    expect(repoMap).toContain(file);
+  });
+
+  it.each([...trackedSubdirs('src/core'), ...trackedSubdirs('tools')])(
+    'mentions folder %s/',
+    (dir) => {
+      expect(repoMap).toContain(`${dir}/`);
+    },
+  );
+
   it('only names backticked directories that exist', () => {
     const missing = [...repoMap.matchAll(/`([^`\s]+\/)`/g)]
       .map((m) => m[1] as string)
