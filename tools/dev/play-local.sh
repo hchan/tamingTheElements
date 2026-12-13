@@ -3,7 +3,11 @@
 # NO_OPEN=1 starts the server without opening a browser tab (for headless screenshot runs).
 # Prints one line: URL and PID. Stop with: kill <pid>. Never uses reserved e2e ports.
 set -u
+usage="Usage: tools/dev/play-local.sh [dev|preview] [port] [query]"
+case "${1:-}" in -h|--help) echo "$usage"; exit 0;; esac
 mode="${1:-dev}"; port="${2:-5173}"; query="${3:-}"
+case "$mode" in dev|preview) ;; *) echo "$usage" >&2; exit 2;; esac
+case "$port" in ''|*[!0-9]*) echo "port must be numeric" >&2; echo "$usage" >&2; exit 2;; esac
 cd "$(dirname "$0")/../.." || exit 1
 case "$port" in 4173|4373|4473|4573|4673|4773) echo "reserved port $port" >&2; exit 2;; esac
 if pid=$(lsof -ti tcp:"$port" -sTCP:LISTEN 2>/dev/null | head -1) && [ -n "$pid" ]; then
