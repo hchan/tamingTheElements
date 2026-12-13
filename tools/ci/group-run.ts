@@ -11,7 +11,8 @@ const [cwd, timeout, cmd, ...args] = process.argv.slice(2);
 const emit = (o: Record<string, unknown>): void => {
   process.stdout.write(`${JSON.stringify(o)}\n`);
 };
-if (!cwd || !timeout || !cmd) {
+// A non-numeric timeout would become NaN, which setTimeout fires after ~1 ms and kills the child at once.
+if (!cwd || !timeout || !cmd || !/^[1-9]\d*$/.test(timeout)) {
   emit({ code: 2, signal: null, timedOut: false, error: 'usage: group-run.ts <cwd> <timeoutMs> <cmd> [args...]', stdout: '', stderr: '' });
 } else {
   let out = '';
