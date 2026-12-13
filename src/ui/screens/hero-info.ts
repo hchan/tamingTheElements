@@ -75,13 +75,16 @@ export function heroesByElement(races: readonly CharacterId[]): CharacterId[] {
     .map((r) => r.id);
 }
 
-/** Keys of the two ability slots on the keyboard (Player 1's defaults, Player 2's fixed keys; `src/game/input`). */
-/** P1 labels come from the default bindings (the second key of each slot: Space, Enter); P2 has no binding table, so U and O stay literal. */
+/**
+ * Keys of the two ability slots on the keyboard. P1 labels come from the default bindings (the second key of each
+ * slot: Space, Enter); P2's U and O repeat `P2_BINDINGS` (`src/game/input`) because `src/ui` may not import it.
+ * `tests/repo/hero-info-p2-keys.test.ts` pins the copy.
+ */
 export const SLOT_KEYS: readonly (readonly [p1: string, p2: string])[] = [
   [codeLabel(DEFAULT_BINDINGS.slot1[1] ?? ''), 'U'],
   [codeLabel(DEFAULT_BINDINGS.slot2[1] ?? ''), 'O'],
 ];
-/** The Trap's action-bar key name (3) from the default bindings, as the Guide's `keyOf` leads with; P2's M is literal. */
+/** The Trap's action-bar key name (3) from the default bindings, as the Guide's `keyOf` leads with; P2's M repeats `P2_BINDINGS.trap` (pinned by the same test). */
 export const TRAP_KEY: string = actionKeyLabel(DEFAULT_BINDINGS, 'trap') ?? '';
 export const TRAP_KEY_P2 = 'M';
 
