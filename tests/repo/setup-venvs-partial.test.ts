@@ -33,7 +33,6 @@ describe('setup-venvs.sh with a failing pip', () => {
       expect(r.stdout).not.toContain('keep');
       expect(r.status).not.toBe(0);
       expect(existsSync(join(home, 'venv', 'bin', 'python'))).toBe(false);
-      expect(existsSync(join(home, 'venv.tmp'))).toBe(false);
     }
     rmSync(scratch, { recursive: true, force: true });
   });

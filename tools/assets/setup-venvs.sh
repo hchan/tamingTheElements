@@ -30,15 +30,11 @@ for n in $names; do
   echo "create $dir from $req"
   [ "$dry" = 1 ] && continue
   mkdir -p "$(dirname "$dir")"
-  # Build in "$dir.tmp" and move into place only on success, so a failed pip
-  # never leaves a half-built venv that the next run would "keep".
-  tmp="$dir.tmp"
-  rm -rf "$tmp"
-  if "$py" -m venv "$tmp" && "$tmp/bin/python" -m pip install --quiet -r "$here/venvs/$req"; then
+  # Build in place; on any failure remove "$dir" so a half-built venv is never
+  # "kept" by the next run (a venv is not relocatable, so no build-then-mv).
+  rm -rf "$dir"
+  if ! { "$py" -m venv "$dir" && "$dir/bin/python" -m pip install --quiet -r "$here/venvs/$req"; }; then
     rm -rf "$dir"
-    mv "$tmp" "$dir"
-  else
-    rm -rf "$tmp"
     echo "failed to build $dir" >&2
     exit 1
   fi
