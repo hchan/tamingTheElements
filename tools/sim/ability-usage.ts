@@ -307,10 +307,29 @@ export function parseSeeds(raw: string | undefined): number {
   return n;
 }
 
+/** Allowed `--roster` values; `legacy` is the default RACES set. */
+export const ROSTERS: readonly string[] = ['legacy', 'released', 'full'];
+
+/** Read and parse a `--compare` file up front, so a bad path fails before any measuring. */
+export function loadCompareRows(path: string): UsageRow[] {
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (e) {
+    throw new Error(`--compare file is not readable: ${path} (${(e as Error).message})`, { cause: e });
+  }
+  try {
+    return parseUsageRows(text);
+  } catch (e) {
+    throw new Error(`--compare file is not valid ability-usage JSON: ${path} (${(e as Error).message})`, { cause: e });
+  }
+}
+
 export interface UsageArgs { seed: number; aiLevel: number; ruleset: UsageRuleset; levelB?: number; track?: 'a' | 'b' }
 
 /** Validate `--seed` (digits), `--ai-level` (1..5) and `--ruleset` (arcade|classic); throws a message naming the flag. */
-export function parseUsageArgs(values: { seed?: string; 'ai-level'?: string; ruleset?: string; 'level-a'?: string; 'level-b'?: string; track?: string }): UsageArgs {
+export function parseUsageArgs(values: { seed?: string; 'ai-level'?: string; ruleset?: string; 'level-a'?: string; 'level-b'?: string; track?: string; roster?: string }): UsageArgs {
+  if (values.roster !== undefined && !ROSTERS.includes(values.roster)) throw new Error(`--roster must be one of ${ROSTERS.join(', ')}, got "${values.roster}"`);
   const seedRaw = values.seed ?? '1';
   if (!/^\d+$/.test(seedRaw.trim()) || !Number.isSafeInteger(Number(seedRaw))) throw new Error(`--seed must be a non-negative safe integer, got "${seedRaw}"`);
   const levelRaw = values['level-a'] ?? values['ai-level'] ?? '3';
@@ -350,12 +369,22 @@ function main(): void {
     console.error((e as Error).message);
     process.exit(2);
   }
+  let compareBase: UsageRow[] | undefined;
+  if (values.compare !== undefined) {
+    try {
+      compareBase = loadCompareRows(values.compare);
+    } catch (e) {
+      console.error((e as Error).message);
+      process.exit(2);
+    }
+  }
   const { ruleset } = args;
+  const rosterName = values.roster ?? 'legacy';
   const races = values.roster === 'full' ? FULL_RACES : values.roster === 'released' ? RELEASED_RACES : RACES;
   const moves = emptyMoves(races);
   const res = measure(ruleset, seeds, args.seed, args.aiLevel, races, moves, { ...(args.levelB !== undefined ? { levelB: args.levelB } : {}), ...(args.track !== undefined ? { track: args.track } : {}) });
   const { rows, dead, overused } = report(res);
-  console.log(`Ability usage (${ruleset}, ${String(seeds)} seeds x 66 pairings, scripted AI). casts/min = rises of the cooldown deadline per fighter-minute.`);
+  console.log(`Ability usage (${ruleset}, roster ${rosterName}, ${String(seeds)} seeds x 66 pairings, scripted AI). casts/min = rises of the cooldown deadline per fighter-minute.`);
   console.log('race            slot ability            kind    casts  /min  uptime  hits  hit/cast  dmg    dmg/cast share  verdict');
   for (const r of rows) {
     console.log(`${r.race.padEnd(15)} ${String(r.slot)}    ${r.ability.padEnd(18)} ${r.kind.padEnd(7)} ${String(r.casts).padStart(5)} ${r.castsPerMinute.toFixed(1).padStart(5)} ${(r.uptime * 100).toFixed(0).padStart(5)}% ${String(r.hits).padStart(5)} ${r.hitsPerCast.toFixed(2).padStart(8)} ${String(Math.round(r.damage)).padStart(6)} ${r.damagePerCast.toFixed(1).padStart(8)} ${(r.castShare * 100).toFixed(0).padStart(4)}%  ${r.verdict}`);
@@ -367,9 +396,9 @@ function main(): void {
   for (const m of moves.values()) {
     console.log(`${m.race.padEnd(15)} ${perMinute(m, m.dashes).toFixed(1).padStart(5)} ${perMinute(m, m.parries).toFixed(1).padStart(6)} ${perMinute(m, m.guards).toFixed(1).padStart(6)} ${perMinute(m, m.weather).toFixed(2).padStart(8)} ${perMinute(m, m.charges).toFixed(2).padStart(7)}`);
   }
-  if (values.compare !== undefined) {
+  if (values.compare !== undefined && compareBase !== undefined) {
     console.log(`\nCompare with ${values.compare} (delta = this run minus the file, damagePerCast):`);
-    const base = parseUsageRows(readFileSync(values.compare, 'utf8'));
+    const base = compareBase;
     for (const line of formatCompare(compareLevels(base, rows))) console.log(line);
     console.log('\nSplit of the damagePerCast delta (this minus file): hit/cast and dmg/hit changes, the part from each, mean cast distance change.');
     console.log('race            slot ability            d dmg/cast  from hit/cast  from dmg/hit  d hit/cast  d dmg/hit  d dist');
