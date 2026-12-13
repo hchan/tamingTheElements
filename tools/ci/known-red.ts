@@ -148,7 +148,9 @@ export function gitIsAfter(root: string): (passSha: string, redSha: string) => b
 
 /** `close [--rerun <spec> <sha> <iso-time>]`: close entries that the newest green nightly in the shared tte-gate history (or a recorded rerun) passed after their red. */
 export function main(argv: readonly string[], root = process.cwd()): void {
-  if (argv[0] !== 'close') {
+  const rest = argv.slice(1);
+  const rerunOk = rest.length === 4 && rest[0] === '--rerun' && rest.slice(1).every((a) => a !== '') && !Number.isNaN(Date.parse(rest[3] ?? ''));
+  if (argv[0] !== 'close' || (rest.length > 0 && !rerunOk)) {
     console.error('usage: known-red.ts close [--rerun <spec> <sha> <iso-time>]');
     process.exitCode = 2;
     return;
@@ -170,7 +172,7 @@ export function main(argv: readonly string[], root = process.cwd()): void {
     return;
   }
   const passes = hist.passes.reverse();
-  if (argv[1] === '--rerun' && argv[2] && argv[3] && argv[4]) passes.unshift({ spec: argv[2].replace(/\\/g, '/').replace(/^\.\//, ''), sha: argv[3], finishedAt: argv[4] });
+  if (rerunOk) passes.unshift({ spec: (rest[1] ?? '').replace(/\\/g, '/').replace(/^\.\//, ''), sha: rest[2] ?? '', finishedAt: rest[3] ?? '' });
   const closed = applyClose(root, passes, gitIsAfter(root));
   for (const e of closed) console.log(`closed\t${e.file}\t${e.titleIncludes}\tby ${e.closedBy ?? ''}`);
   console.log(`known-red: closed ${String(closed.length)}`);
