@@ -53,6 +53,12 @@ export function removeOwed(entries: readonly OwedRerun[], spec: string): OwedRer
 function main(argv: readonly string[]): void {
   const root = process.cwd();
   const [cmd, spec] = argv;
+  const okArgs = cmd === 'list' ? argv.length === 1 : (cmd === 'mark-done' || cmd === 'remove') && argv.length === 2 && !!spec && !spec.startsWith('--');
+  if (!okArgs) {
+    console.error('usage: owed-reruns.ts list | mark-done <spec> | remove <spec>');
+    process.exitCode = 2;
+    return;
+  }
   const entries = loadOwed(root);
   if (cmd === 'list') {
     for (const e of listOwed(entries)) console.log(`${e.spec}\t${e.added}\t${e.reason}`);

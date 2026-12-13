@@ -38,7 +38,7 @@ export function lockDirFor(top: string, commonDir: string): string {
 
 if (process.argv[1]?.endsWith('idea-claim.ts')) {
   const slug = process.argv[2];
-  if (!slug) { console.error('usage: pnpm idea:claim <slug>'); process.exit(2); }
+  if (!slug || slug.startsWith('-') || process.argv.length > 3) { console.error('usage: pnpm idea:claim <slug>'); process.exit(2); }
   const git = (...a: string[]): string => execFileSync('git', a, { encoding: 'utf8' }).trim();
   const top = git('rev-parse', '--show-toplevel');
   const r = claimIdea(join(top, 'ideas'), lockDirFor(top, git('rev-parse', '--path-format=absolute', '--git-common-dir')), slug);

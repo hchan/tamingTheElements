@@ -7,6 +7,7 @@ import { BEAT_CORRUPT, readBeat } from './beats';
 import { detect, type Beat, type GateEvent, type Snapshot, type Span } from './detect-logic';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 import { closeKey, inboxPath, openKey, openKeys } from './red-inbox';
+import { rejectArgs } from '../assets/bake-rig-args';
 
 export const INTERVAL_S = 300;
 /** A gap between this detector's own runs longer than twice the interval counts as asleep. */
@@ -155,6 +156,7 @@ export function realDeps(cwd: string = process.cwd()): Deps {
 }
 
 if (process.argv[1]?.endsWith('detect-tick.ts')) {
+  rejectArgs(process.argv.slice(2), 'pnpm detect:tick');
   const r = tick(realDeps(), inboxPath());
   console.log(`detect-tick: ${r.red.length} red, ${r.opened.length} opened, ${r.closed.length} closed${r.red.length ? `: ${r.red.join(', ')}` : ''}`);
 }

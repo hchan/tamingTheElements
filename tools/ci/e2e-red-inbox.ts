@@ -8,6 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { failuresFromJson } from './e2e-report';
 import { resultFiles } from './e2e-failure-detail';
+import { rejectArgs } from '../assets/bake-rig-args';
 
 export const INBOX_MAX_FILES = 10;
 export interface RedRow {
@@ -132,6 +133,7 @@ export function readE2eRedInbox(cwd: string, env: Env = process.env): RedRow[] {
 export const e2eRedInboxLines = (cwd: string, env: Env = process.env): string[] => readE2eRedInbox(cwd, env).map(redRowLine);
 
 if (process.argv[1]?.endsWith("e2e-red-inbox.ts")) {
+  rejectArgs(process.argv.slice(2), "tsx tools/ci/e2e-red-inbox.ts");
   const lines = e2eRedInboxLines(process.cwd());
   console.log(lines.length === 0 ? "e2e red inbox: empty" : lines.join("\n"));
 }
