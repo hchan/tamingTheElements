@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { describe as describeStatus, detailLines, downLine, passesOnMain, status, unreadableLine } from '../../tools/ci/pc-gate-status';
+import { describe as describeStatus, detailLines, downLine, passesOnMain, queuePlaceText, status, unreadableLine } from '../../tools/ci/pc-gate-status';
 import { EMPTY_STATUS } from '../../tools/ci/pc-gate-logic';
 import { statusFile, type StoredStatus } from '../../tools/ci/pc-gate-store';
 import type { Deps } from '../../tools/ci/pc-gate';
@@ -139,6 +139,24 @@ describe('status', () => {
     expect(text).toContain('failures from raw-9 on aaaaaaa');
     expect(text).toContain('  tests/x.test.ts:3 boom');
     expect(text).not.toContain('STALE');
+  });
+  it('pending job: stored running but the listing says place 2 prints queued 2', async () => {
+    write({ state: 'pending', sha: A, rawId: 'raw-1', sentPriority: 'top', queuePlace: 'running', updatedAt: NOON.toISOString() });
+    const { d, lines } = deps({ queue: { ready: () => Promise.resolve(true), ahead: () => Promise.resolve(1) } as unknown as Deps['queue'] });
+    await status(d);
+    expect(lines.join('')).toContain('queue place queued 2');
+  });
+  it('pending job: listing unavailable keeps the stored value marked stale', async () => {
+    write({ state: 'pending', sha: A, rawId: 'raw-1', sentPriority: 'top', queuePlace: 'running', updatedAt: NOON.toISOString() });
+    const { d, lines } = deps({ queue: { ready: () => Promise.resolve(true), ahead: () => Promise.reject(new Error('x')) } as unknown as Deps['queue'] });
+    await status(d);
+    expect(lines.join('')).toContain('queue place running (stale)');
+  });
+  it('queuePlaceText formats live, stale and unknown', () => {
+    expect(queuePlaceText('running', 0)).toBe('running');
+    expect(queuePlaceText('running', 3)).toBe('queued 4');
+    expect(queuePlaceText('queued', undefined)).toBe('queued (stale)');
+    expect(queuePlaceText(undefined, undefined)).toBe('unknown');
   });
   it('priority line says unknown queue place when absent', async () => {
     write({ state: 'pass', sha: A, sentPriority: 'low', updatedAt: NOON.toISOString() });

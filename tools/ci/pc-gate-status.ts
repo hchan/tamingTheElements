@@ -17,6 +17,12 @@ export const describe = (s: StoredStatus, mainSha?: string): string =>
   `${needsReportLine(s) ? ` NOT-RUN x${String(s.notRunStreak)}` : ''}` +
   `${mainSha && s.sha && s.sha !== mainSha ? ` STALE (main is ${mainSha.slice(0, 7)})` : ''}`;
 
+/** Queue place text at print time: live `ahead` (jobs waiting in front) gives 'queued N' (N = ahead + 1) or 'running'; no live reading keeps the stored value marked '(stale)'. */
+export function queuePlaceText(stored: StoredStatus['queuePlace'] | undefined, ahead: number | undefined): string {
+  if (ahead === undefined) return stored ? `${stored} (stale)` : 'unknown';
+  return ahead > 0 ? `queued ${String(ahead + 1)}` : 'running';
+}
+
 /** Detail block for `status`: the last non-green failure (red, not-run or a retry pending), never after a pass; stage, exit code, cause, parsed lines, then the gpu:log command. */
 export function detailLines(s: StoredStatus): string[] {
   if (s.state === 'pass') return [];
@@ -74,7 +80,13 @@ export async function status(d: Deps): Promise<number> {
   const bad = unreadableLine(st);
   if (bad) d.out(`${bad}\n`);
   d.out(`${describe(st, head)}\n`);
-  if (st.sentPriority) d.out(`pc-gate: last submit priority ${st.sentPriority}, queue place ${st.queuePlace ?? 'unknown'}\n`);
+  if (st.sentPriority) {
+    let ahead: number | undefined;
+    if (!down && st.state === 'pending' && st.rawId && d.queue.ahead) {
+      try { ahead = await withTimeout(d.queue.ahead(st.rawId), d.probeTimeoutMs ?? STATUS_PROBE_TIMEOUT_MS); } catch { ahead = undefined; }
+    }
+    d.out(`pc-gate: last submit priority ${st.sentPriority}, queue place ${queuePlaceText(st.queuePlace, ahead)}\n`);
+  }
   for (const l of detailLines(st)) d.out(`${l}\n`);
   const ok = passesOnMain(st, head, d.isAncestor);
   if (ok) d.out(`pc-gate: already passes on main ${ok.slice(0, 7)} (a later green run contains the failed sha ${(st.sha ?? '').slice(0, 7)}); the red above is not live\n`);
