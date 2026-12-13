@@ -78,10 +78,10 @@ function tourLaunch(
   return tester.enabled ? { ...rushed, tester: { session: tester, openPanel: requestOpenTesterPanel } } : rushed;
 }
 
-/** Escape goes back to the menu on every card (the route has no backHash: the battle lives here too), but a select keeps it. */
-function listenEscape(navigate: (route: string) => void): () => void {
+/** Escape goes back to the menu on every card (the route has no backHash: the battle lives here too), but a select keeps it. In a battle the pause dialog owns Escape, so it does nothing there. */
+function listenEscape(navigate: (route: string) => void, inBattle: () => boolean): () => void {
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement)) {
+    if (e.key === 'Escape' && !e.defaultPrevented && !inBattle() && !(e.target instanceof HTMLSelectElement)) {
       e.preventDefault();
       navigate('main');
     }
@@ -307,7 +307,7 @@ class TourController {
 
   mount(c: HTMLElement): void {
     this.container = c;
-    this.offKeys = listenEscape(this.deps.navigate);
+    this.offKeys = listenEscape(this.deps.navigate, () => this.view?.id === 'battle');
     const saved = loadRun(this.deps.storage);
     if (saved && (saved.status === 'playing' || saved.status === 'lost')) this.showResume(saved);
     else if (saved?.status === 'won') {
