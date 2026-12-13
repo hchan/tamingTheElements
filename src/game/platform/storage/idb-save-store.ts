@@ -72,6 +72,23 @@ function mirrorSave(mirror: StorageAdapter | undefined, state: SaveV2): void {
   }
 }
 
+/** Hand back a good backup; writing it into `saves` and the mirror is best effort (quota or an aborted txn must not lose it). */
+async function restoreBackup(
+  d: Db,
+  backup: SaveV2,
+  mirror: StorageAdapter | undefined,
+  say: (m: string) => void,
+): Promise<Result<SaveV2>> {
+  try {
+    await d.put('saves', backup, SLOT);
+    mirrorSave(mirror, backup); // menus read the mirror, which is usually corrupt too
+  } catch (e) {
+    console.warn('Could not write the restored backup back to the save store', e);
+  }
+  say('Your save could not be read, so the most recent backup was restored. Some recent progress may be missing.');
+  return { ok: true, value: backup };
+}
+
 function tabId(now: () => number): string {
   tabSenderId ??= typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(now());
   return tabSenderId;
@@ -187,16 +204,19 @@ export function createIdbSaveStore(
   const current = async (): Promise<Result<SaveV2> | undefined> => {
     const d = await db();
     const raw = await d.get('saves', SLOT);
-    if (raw === undefined) return undefined;
+    if (raw === undefined) {
+      // No live record. When the mirror has no save either, the backups are the only copy left.
+      if (mirror && mirror.getItem(SAVE_KEY) != null) return undefined;
+      const lost = await newestGoodBackup();
+      if (!lost) return undefined;
+      return restoreBackup(d, lost, mirror, say);
+    }
     const m = migrate(raw);
     if (m.ok || m.error.kind === 'future-version') return m;
     // The stored save is corrupt or fails validation: fall back to the newest good backup and say so.
     const backup = await newestGoodBackup();
     if (!backup) return m;
-    await d.put('saves', backup, SLOT);
-    mirrorSave(mirror, backup); // menus read the mirror, which is usually corrupt too
-    say('Your save could not be read, so the most recent backup was restored. Some recent progress may be missing.');
-    return { ok: true, value: backup };
+    return restoreBackup(d, backup, mirror, say);
   };
 
   /** First run: import whatever localStorage holds (migrating v0, backing it up raw). */
