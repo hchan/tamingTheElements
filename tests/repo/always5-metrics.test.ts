@@ -1,7 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildReport, formatReport, parseLaunchRows, parseSamples, percentile, readMainRed, summarizeLaunchDeltas } from '../../tools/ci/always5-metrics';
+import { buildReport, formatReport, main, parseLaunchRows, parseSamples, percentile, readMainRed, summarizeLaunchDeltas } from '../../tools/ci/always5-metrics';
 
 describe('launch load delta', () => {
   const row = (b: number, a: number): string => JSON.stringify({ launchAt: '2026-11-28T10:00:00.000Z', load1Before: b, load1After2min: a });
@@ -55,5 +56,29 @@ describe('readMainRed', () => {
     const r = buildReport(parseSamples([l('unknown'), l(false), l(true)].join('\n')));
     expect(r).toMatchObject({ redMinutes: 5, unknownMinutes: 5 });
     expect(formatReport(r)).toContain('unknown 5 min');
+  });
+});
+
+describe('unknown subcommand', () => {
+  it('main returns 2 with usage on stderr for an unknown argv[0]; --help exits 0; no args still reports', () => {
+    const chunks: string[] = [];
+    const orig = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((s: string | Uint8Array): boolean => {
+      chunks.push(String(s));
+      return true;
+    });
+    try {
+      expect(main(['sampel'])).toBe(2);
+    } finally {
+      process.stderr.write = orig;
+    }
+    expect(chunks.join('')).toContain('usage');
+    expect(main(['--help'])).toBe(0);
+    expect(main([])).toBe(0);
+  });
+  it('the script exits 2 with usage on stderr for a bogus subcommand', () => {
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/always5-metrics.ts', 'bogus'], { encoding: 'utf8' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('usage');
   });
 });
