@@ -197,6 +197,8 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   return {
     attach(c) {
       client = c;
+      reconnect = false; // a budget-exhausted reconnect never calls reconnected()
+      away = false;
       c.onChat = (m: ChatIn) => { if (client === c) channel.receive(m); };
       c.onChatError = (e: ChatRefused) => {
         if (client === c) handleRefusal(view, channel, e, updateInput);

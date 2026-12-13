@@ -201,6 +201,16 @@ describe('online chat glue', () => {
     expect(lines()).toEqual(['Opponent: fresh']);
   });
 
+  it('clears a stale reconnecting flag when a new client attaches', () => {
+    chat.reconnecting(); // budget ran out: the client closed and reconnected() never came
+    const next = new FakeClient();
+    attach(next);
+    chat.newMatch(2);
+    chat.show('playing');
+    expect(qi('chatInput').disabled).toBe(false);
+    expect(q('chatNote').textContent).toBe('');
+  });
+
   it('opens with T, keeps typed keys from the window, and Esc collapses', () => {
     const seen: string[] = [];
     const spy = (e: KeyboardEvent): void => { seen.push(e.code); };
