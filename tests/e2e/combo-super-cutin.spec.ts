@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // qa-r125: the combo counter must not draw over the super cut-in band (hud/combo-cut.ts). Long gate: visual, about 20 s.
@@ -13,6 +14,7 @@ interface Box { x: number; y: number; w: number; h: number; alpha: number; team:
 const raf2 = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 
 test('combo counter is hidden where it overlaps the super cut-in band', async ({ page }, testInfo) => {
+  const errors = collectErrors(page);
   test.setTimeout(180_000); // SwiftShader draws a frame in 100+ ms under load; the loop below awaits a few
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
@@ -68,4 +70,5 @@ test('combo counter is hidden where it overlaps the super cut-in band', async ({
     mkdirSync(SHOT_DIR, { recursive: true });
     await page.locator('#game canvas').screenshot({ path: `${SHOT_DIR}/combo-super-cutin.png` });
   }
+  expect(errors).toEqual([]);
 });

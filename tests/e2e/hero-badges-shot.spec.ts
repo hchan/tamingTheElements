@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 
 // hero-badges-overlap-shot: the hero tile "Locked" pill (CSS-only, `.heroTile[aria-disabled='true']::after`) and the "Done" chip (`.heroTileDone`,
 // added when the hero's "Learn this hero" block is opened) both sit at the 14 px floor, centred over the lower face. They must not cover the name, the weapon icon or the pick flags.
@@ -10,6 +10,7 @@ interface Box { x: number; y: number; width: number; height: number }
 const hit = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 test('Versus picker: Locked and Done tile badges do not cover the tile name (1280x720 screenshot)', async ({ page }, info) => {
+  const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   const tiles = page.locator('#arcadePick .heroGrid .heroTile');
   await expect(tiles.first()).toBeVisible();
@@ -56,4 +57,5 @@ test('Versus picker: Locked and Done tile badges do not cover the tile name (128
   const flags = await done.locator('.vsFlags').boundingBox();
   expect(flags).toBeTruthy();
   if (flags) expect(hit(chip, flags), `Done chip ${JSON.stringify(chip)} vs pick flags ${JSON.stringify(flags)}`).toBe(false);
+  expect(errors).toEqual([]);
 });
