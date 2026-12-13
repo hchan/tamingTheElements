@@ -13,7 +13,7 @@ Eternal Void boss.
 
 - **Four elements** plus void. Fire beats air, air beats earth, earth beats water, water beats fire (x1.25 damage; the
   reverse is divided by 1.25). Void is neutral.
-- **12 playable races**, each with its own abilities. Full tables are in [docs/GAME-DESIGN.md](docs/GAME-DESIGN.md).
+- **24 playable heroes**, each with its own abilities. Full tables are in [docs/GAME-DESIGN.md](docs/GAME-DESIGN.md).
 - **Capture** (Snag in the new menus) unlocks in chapter 2; the Eternal Void cannot be captured.
 - **Four chapters** with XP caps and objectives (chapter 5 is post-game).
 - **World Tour and Arcade Versus**: the main menu has five entries: World Tour, Versus, Online, Settings, Help (the old Classic routes still work as deep links). Arcade Versus is a faster, flashier ruleset against the Arcade AI, 1v1 or a 2v2 tag team (hit-stop, stun

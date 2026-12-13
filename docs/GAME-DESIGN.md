@@ -28,7 +28,7 @@ matters for exact parity.
 
 ## Characters
 
-14 entries: 12 playable races (one per element x alignment, though Morblass and Curomo are both water/good and legacy
+26 entries: 24 playable heroes (the original 12 races are one per element x alignment, though Morblass and Curomo are both water/good and legacy
 has no water/evil race, kept for parity), the Eternal Void boss (uncapturable) and the Dummy (practice, unselectable).
 Speed is px/tick at 50 Hz; HP is at level 0.
 
