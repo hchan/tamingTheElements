@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { lazyScreen } from './lazy-screen';
+import { onNotice, resetNotices } from '../platform/storage/notices';
 
 describe('lazyScreen', () => {
   it('loads once and runs mount, unmount, mount, unmount in order even when visits overlap', async () => {
@@ -95,5 +96,34 @@ describe('lazyScreen', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(load).toHaveBeenCalledTimes(2);
     expect(mount).toHaveBeenCalledTimes(1);
+  });
+
+  // Vitest fails the run on an unhandled rejection, so a leaked one would fail this test too.
+  it('reports a throwing mount, returns to the menu, and lets a later visit mount', async () => {
+    resetNotices();
+    const seen: string[] = [];
+    onNotice((m) => seen.push(m));
+    let boom = true;
+    const unmount = vi.fn();
+    const make = lazyScreen(
+      () => Promise.resolve({}),
+      'Versus',
+      (_m, c) => {
+        if (boom) throw new Error('boom');
+        c.textContent = 'ok';
+      },
+      unmount,
+    );
+    location.hash = '#versus';
+    make(null).mount(document.createElement('div'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(location.hash).toBe('#main');
+    expect(seen).toEqual(['Versus could not open. Reload the page.']);
+    expect(unmount).toHaveBeenCalledTimes(1);
+    boom = false;
+    const c = document.createElement('div');
+    make(null).mount(c);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(c.textContent).toBe('ok');
   });
 });

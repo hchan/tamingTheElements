@@ -25,7 +25,19 @@ export function lazyScreen<M>(
       mount: (c) => {
         mine.then(
           (m) => {
-            mount(m, c);
+            try {
+              mount(m, c);
+            } catch {
+              // The chunk stays cached, so a later visit can mount again.
+              notify(`${label} could not open. Reload the page.`);
+              try {
+                unmount(m);
+              } catch {
+                // best effort: the screen never finished mounting
+              }
+              if (!gone) navigateHash('main');
+              return;
+            }
             // The router's own focusHeading ran before this chunk loaded; redo it unless the screen moved focus itself.
             const a = document.activeElement;
             if (!gone && (a === null || a === document.body)) focusHeading(c);
