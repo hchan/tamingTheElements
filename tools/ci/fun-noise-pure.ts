@@ -57,3 +57,13 @@ export function parseFunNoiseArgs(values: Record<string, string | boolean | unde
     aiLevel: get('ai-level', 3, `an integer ${String(AI_LEVEL_MIN)}..${String(AI_LEVEL_MAX)}`, (n) => n >= AI_LEVEL_MIN && n <= AI_LEVEL_MAX),
   };
 }
+
+/** The per-metric console line of tools/ci/fun-noise.ts. */
+export function noiseLine(ts: number, aiLevel: number, row: NoiseRow, blocks: number): string {
+  return `${String(ts)}v${String(ts)} ai${String(aiLevel)} ${row.metric.padEnd(20)} min ${row.min.toFixed(3)} mean ${row.mean.toFixed(3)} max ${row.max.toFixed(3)} band [${String(row.band[0])}, ${String(row.band[1])}] blocksOut ${String(row.blocksOut)}/${String(blocks)}`;
+}
+
+/** Output path: `--out` when given, else out/fun-noise-<ts>v<ts>-ai<level>.json. */
+export function funNoiseOutPath(ts: number, aiLevel: number, out?: string): string {
+  return out ?? `out/fun-noise-${String(ts)}v${String(ts)}-ai${String(aiLevel)}.json`;
+}
