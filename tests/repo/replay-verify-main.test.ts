@@ -31,6 +31,23 @@ describe('replay-verify main', () => {
     expect(lines.some((l) => l.startsWith(`PASS ${good}: `))).toBe(true);
   });
 
+  it('prints usage on stdout and exits 0 for --help and -h', () => {
+    expect(main(['--help'])).toBe(0);
+    expect(main(['-h'])).toBe(0);
+    expect(lines).toHaveLength(2);
+    for (const l of lines) expect(l).toContain('usage: pnpm replay:verify');
+    expect(lines.some((l) => l.includes('FAIL'))).toBe(false);
+  });
+
+  it('exits 2 on an unknown flag without stdout or FAIL', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(main(['--bogus'])).toBe(2);
+    expect(lines).toHaveLength(0);
+    const msg = err.mock.calls.map((c) => String(c[0])).join('\n');
+    expect(msg).toContain('unknown flag');
+    expect(msg).toContain('usage:');
+  });
+
   it('exits 2 with no arguments', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(main([])).toBe(2);
