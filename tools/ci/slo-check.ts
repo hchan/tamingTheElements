@@ -119,6 +119,13 @@ export function detectLastRunMs(dir: string, bad: string[] = []): number | undef
   return runs.length > 0 ? Math.max(...runs) : undefined;
 }
 
+/** True for a parseable startedAt; otherwise records the file in `bad` so no NaN reaches evaluate. */
+function startedOk(startedAt: unknown, file: string, bad: string[]): boolean {
+  if (typeof startedAt === 'string' && Number.isFinite(Date.parse(startedAt))) return true;
+  bad.push(file);
+  return false;
+}
+
 function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date, bad: string[], osMinutes: number): SloFacts {
   checkJsonl(runsPath(dir), bad);
   checkJsonl(ledgerPath(common), bad);
@@ -144,8 +151,8 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
     localOffsetMin: osOffsetMin(osMinutes, now),
     mainLog: mainLog ?? [],
     verdicts,
-    nightly: ns?.state && ns.startedAt ? { state: ns.state, startedMs: Date.parse(ns.startedAt) } : undefined,
-    rest: rs?.state && rs.startedAt ? { state: rs.state, startedMs: Date.parse(rs.startedAt), ...(rs.reason ? { reason: rs.reason } : {}) } : undefined,
+    nightly: ns?.state && ns.startedAt && startedOk(ns.startedAt, 'tte-gate/nightly-status.json', bad) ? { state: ns.state, startedMs: Date.parse(ns.startedAt) } : undefined,
+    rest: rs?.state && rs.startedAt && startedOk(rs.startedAt, 'rest/nightly-status.json', bad) ? { state: rs.state, startedMs: Date.parse(rs.startedAt), ...(rs.reason ? { reason: rs.reason } : {}) } : undefined,
     nightlyNotRunStreak: notRunStreak(folded),
     lastNightlyPassMs: lastNightlyPassMs(readLines(join(dir, 'nightly-history.jsonl'))),
     diagnoseExit: dx,
@@ -180,6 +187,7 @@ function run(argv: readonly string[], repo: string, now: Date, osMinutes: number
     const stage = argv[a + 1];
     const note = argv[a + 2];
     const f = raw.find((x) => x.stage === stage);
+    if (stage?.startsWith('--') || note?.startsWith('--')) { console.error('usage: slo:check --ack <stage> "<what you did>" (a flag is not a stage or note)'); return 2; }
     if (!stage || !note) { console.error('usage: slo:check --ack <stage> "<what you did>"'); return 2; }
     if (!f) { console.error(`slo:check: no stage "${stage}"`); return 2; }
     acks[stage] = { missed: f.missed, note, at: now.toISOString() };
