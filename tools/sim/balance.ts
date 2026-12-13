@@ -133,6 +133,13 @@ export function parseSeeds2v2(raw: string | undefined): number {
   return Number(raw);
 }
 
+/** Keys whose values differ between two parameter sets (empty when they match). */
+export function paramDiffKeys(a: object, b: object): string[] {
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => JSON.stringify(x[k]) !== JSON.stringify(y[k])).sort();
+}
+
 export function main(argv: readonly string[]): number {
   try {
     const { values } = parseArgs({
@@ -176,6 +183,10 @@ export function main(argv: readonly string[]): number {
     const base = JSON.parse(readFileSync(baselinePath, 'utf8')) as BalanceReport;
     const rows = compareReports(base, current, tolerance);
     const failed = rows.some((r) => r.exceeds);
+    const paramsMatch = JSON.stringify(base.params) === JSON.stringify(current.params);
+    if (!paramsMatch) {
+      console.error(`warning: baseline params differ from current params (keys: ${paramDiffKeys(base.params ?? {}, current.params).join(', ')}); the comparison is not like for like`);
+    }
     console.log(formatDeltas(rows, tolerance));
     console.log(
       `stalemates ${String(base.stalemates)} -> ${String(current.stalemates)}, timeouts ${String(base.timeouts)} -> ${String(current.timeouts)}`,
@@ -186,7 +197,7 @@ export function main(argv: readonly string[]): number {
     }
     if (values.out !== undefined) {
       mkdirSync(dirname(values.out), { recursive: true });
-      writeFileSync(values.out, `${JSON.stringify({ tolerance, failed, baseline: base, current, deltas: rows }, null, 2)}\n`);
+      writeFileSync(values.out, `${JSON.stringify({ tolerance, failed, paramsMatch, baseline: base, current, deltas: rows }, null, 2)}\n`);
     }
     if (failed) {
       const record = `pnpm balance:record${hard ? ' --ruleset arcade --roster full --ai-level hard' : full ? ' --ruleset arcade --roster full' : tag ? ' --ruleset arcade --team-size 2' : arcade ? ' --ruleset arcade' : ''}`;
