@@ -107,7 +107,10 @@ export class Hud extends Phaser.Scene {
         hook.hudBars = () => hudBarRects(!!this.arcade);
       }
     }
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    // Game destroy (exit-to-menu) emits DESTROY rather than SHUTDOWN on a running scene; run the teardown once for either.
+    const teardown = (): void => {
+      this.events.off(Phaser.Scenes.Events.SHUTDOWN, teardown);
+      this.events.off(Phaser.Scenes.Events.DESTROY, teardown);
       this.gfx?.destroy();
       this.gfx = undefined;
       this.back?.destroy();
@@ -129,7 +132,9 @@ export class Hud extends Phaser.Scene {
       this.arcade = undefined;
       this.ccDr = undefined;
       this.flags.arcade = false;
-    });
+    };
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, teardown);
+    this.events.once(Phaser.Scenes.Events.DESTROY, teardown);
   }
 
   /** Test hook: the visible damage numbers' boxes in Hud px (origin is bottom centre). */
