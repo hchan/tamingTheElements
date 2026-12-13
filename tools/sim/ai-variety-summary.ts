@@ -10,12 +10,26 @@ export interface Tournament { matches: number; ranking: Rank[]; pairs: Pair[] }
 
 const FILES = ['arcade-hard-full', 'arcade-normal-full', 'arcade-easy-full', '2v2-hard'] as const;
 
+/** undefined only when the file does not exist; a corrupt or unreadable file throws (it must not look like a missing one). */
 export function load(dir: string, name: string): Tournament | undefined {
+  const file = join(dir, `${name}.json`);
   try {
-    const j = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as { tournament?: Tournament } & Tournament;
+    const j = JSON.parse(readFileSync(file, 'utf8')) as { tournament?: Tournament } & Tournament;
     return j.tournament ?? j;
-  } catch {
-    return undefined;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw new Error(`unreadable ${file}: ${(e as Error).message}`, { cause: e });
+  }
+}
+
+/** Like load, but a corrupt file is warned about on stderr, sets exit code 2 and yields 'unreadable'. */
+function loadSafe(dir: string, name: string): Tournament | undefined | 'unreadable' {
+  try {
+    return load(dir, name);
+  } catch (e) {
+    console.error(`warning: ${(e as Error).message}`);
+    process.exitCode = 2;
+    return 'unreadable';
   }
 }
 
@@ -46,7 +60,9 @@ function classicSig(dir: string): string {
 export function classicVerdict(x: string, y: string): string {
   for (const dir of [x, y]) {
     for (const f of ['classic-s2', 'classic-s6']) {
-      if (load(dir, f) === undefined) return `n/a (${f} missing in ${dir})`;
+      const t = loadSafe(dir, f);
+      if (t === 'unreadable') return `n/a (${f} unreadable in ${dir})`;
+      if (t === undefined) return `n/a (${f} missing in ${dir})`;
     }
   }
   return String(classicSig(x) === classicSig(y));
@@ -77,8 +93,8 @@ function main(): void {
   for (const dir of dirs) {
     console.log(`== ${dir}`);
     for (const f of FILES) {
-      const t = load(dir, f);
-      console.log(`${f.padEnd(20)} ${t === undefined ? 'missing' : describe(t)}`);
+      const t = loadSafe(dir, f);
+      console.log(`${f.padEnd(20)} ${t === undefined ? 'missing' : t === 'unreadable' ? 'unreadable' : describe(t)}`);
     }
   }
   if (dirs.length === 2) {
