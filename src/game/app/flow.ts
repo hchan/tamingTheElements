@@ -17,7 +17,6 @@ import { gameMasterScreen } from '@ui/screens/game-master';
 import { settingsScreen } from '@ui/screens/settings';
 import { avatarCss, garrisonScreen } from '@ui/screens/garrison';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
-import { loadSave } from '@ui/screens/main-menu';
 import type { Screen } from '@ui/screens/screen';
 import { WIN_QUOTE_CLASS } from '@ui/screens/results';
 import { winQuote } from '@ui/screens/win-quotes';
@@ -25,7 +24,7 @@ import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import type { UiFlags } from '../platform/flags';
 import { getRecordSetting } from '../platform/record-setting';
-import { activeSaveStorage, tester, type TesterSession } from '../platform/tester/session';
+import { tester, type TesterSession } from '../platform/tester/session';
 import { requestOpenTesterPanel } from '@ui/tester/install';
 import type { ReplayStore } from '../platform/storage/replay-store';
 import { requestPersistence } from '../platform/storage/idb-save-store';
@@ -111,7 +110,11 @@ export class AppFlow {
         : {}),
       keyBindings: () => keyBindingsScreen(this.deps.store),
       garrison: garrisonScreen({
-        load: () => loadSave(activeSaveStorage()),
+        load: () =>
+          this.deps.store.load().then(
+            (r) => (r.ok ? r.value : null),
+            () => null,
+          ),
         testerTeam: () => this.session.enabled && this.session.options.bigTeam,
         navigate,
         alert: (m) => {
