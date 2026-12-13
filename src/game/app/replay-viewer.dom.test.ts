@@ -295,6 +295,43 @@ describe('replay viewer screen', () => {
     expect(host.textContent).not.toContain('Recent');
   });
 
+  async function collectRejections(run: () => Promise<void>): Promise<unknown[]> {
+    const seen: unknown[] = [];
+    const onRejection = (reason: unknown): void => { seen.push(reason); };
+    const proc = (globalThis as unknown as { process: { on: (e: string, f: (r: unknown) => void) => void; off: (e: string, f: (r: unknown) => void) => void } }).process;
+    proc.on('unhandledRejection', onRejection);
+    try {
+      await run();
+      await new Promise((r) => setTimeout(r, 0));
+    } finally {
+      proc.off('unhandledRejection', onRejection);
+    }
+    return seen;
+  }
+
+  it('reports an initial replay that fails to open without an unhandled rejection', async () => {
+    h.validate = () => { throw new Error('boom'); };
+    const seen = await collectRejections(async () => {
+      mount({ initial: () => replayOf() as never });
+      await flush();
+    });
+    expect(seen).toEqual([]);
+    expect(host.querySelector('#replayStatus')?.textContent).toContain('Invalid replay: boom');
+  });
+
+  it('reports a recent replay that fails to open without an unhandled rejection', async () => {
+    h.validate = () => { throw new Error('boom'); };
+    const list = vi.fn(() => Promise.resolve([{ replay: replayOf() }]));
+    const seen = await collectRejections(async () => {
+      mount({ replays: { list } as unknown as ReplayStore });
+      await flush();
+      [...host.querySelectorAll('button')].find((b) => b.textContent.startsWith('#'))?.click();
+      await flush();
+    });
+    expect(seen).toEqual([]);
+    expect(host.querySelector('#replayStatus')?.textContent).toContain('Invalid replay: boom');
+  });
+
   it('shows no recent list and raises no unhandled rejection when the store list rejects', async () => {
     const seen: unknown[] = [];
     const onRejection = (reason: unknown): void => { seen.push(reason); };
