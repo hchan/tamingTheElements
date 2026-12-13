@@ -22,9 +22,17 @@ function fight(p1: string, p2: string): SimWorld {
 }
 const burning = (w: SimWorld, id: number): boolean => statusSlot(w.state, id, StatusId.burning) >= 0;
 
-describe('terrain fire burn (dark)', () => {
-  it('ships disabled', () => {
-    expect(TERRAIN_FIRE_BURN_ENABLED).toBe(false);
+describe('terrain fire burn (live)', () => {
+  it('ships enabled', () => {
+    expect(TERRAIN_FIRE_BURN_ENABLED).toBe(true);
+  });
+
+  it('default flag: stepping a sim run with a non-fire hero on a fire patch applies burn', () => {
+    const w = fight('curomo', 'fiara');
+    terrain(w, FIRE, covering);
+    expect(burning(w, 0)).toBe(false);
+    for (let i = 0; i < 3; i++) step(w, IDLE);
+    expect(burning(w, 0)).toBe(true);
   });
 
   it('flag on: a non-fire hero on a fire patch burns, a fire hero does not', () => {
@@ -59,12 +67,10 @@ describe('terrain fire burn (dark)', () => {
     const b = fight('curomo', 'fiara');
     terrain(a, FIRE, covering);
     terrain(b, FIRE, covering);
-    terrainTick(a, sink);
+    terrainTick(a, sink, false);
     terrainTick(b, sink, false);
     expect(burning(a, 0)).toBe(false);
     expect(hash(a.state)).toBe(hash(b.state));
-    for (let i = 0; i < 20; i++) { step(a, IDLE); step(b, IDLE); }
-    expect(burning(a, 0)).toBe(false);
     expect(hash(a.state)).toBe(hash(b.state));
   });
 });
