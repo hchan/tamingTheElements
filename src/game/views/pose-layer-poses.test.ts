@@ -276,3 +276,26 @@ describe('Attacker nudge on a landed hit (qa-r39 item 5)', () => {
     expect(r.dsx).toBeCloseTo(base.dsx, 5);
   });
 });
+
+describe('vertical dash and cast lean follow the hero facing', () => {
+  const lean = (aim: number, kind: 'dash' | 'cast', dir: number): number => {
+    const h = harness({ arcade: true, vx: 0 });
+    h.sim.aim = aim;
+    for (let i = 0; i < 30; i++) h.step(16);
+    if (kind === 'dash') h.consume([{ tick: 1, sourceId: 1, kind: SimEventKind.dashed, seq: 0, dir }]);
+    else h.projs.push({ id: 9, team: 0, sprite: 'fireball', dir, x: 300, y: 300, px: 300, py: 300, w: 20, h: 20 });
+    let best = 0;
+    for (let i = 0; i < 8; i++) { h.step(16); if (Math.abs(h.img.rotation) > Math.abs(best)) best = h.img.rotation; }
+    return best;
+  };
+  it('dash up or down leans toward the facing side', () => {
+    for (const dir of [2, 6]) {
+      expect(lean(0, 'dash', dir)).toBeGreaterThan(0);
+      expect(lean(4, 'dash', dir)).toBeLessThan(0);
+    }
+  });
+  it('a cast with a vertical projectile leans toward the facing side', () => {
+    expect(lean(0, 'cast', 2)).toBeGreaterThan(0);
+    expect(lean(4, 'cast', 2)).toBeLessThan(0);
+  });
+});
