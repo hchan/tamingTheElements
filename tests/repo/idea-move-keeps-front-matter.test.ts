@@ -36,8 +36,8 @@ describe('idea:move keeps front matter valid for ideas-queue.test.ts', () => {
     mkdirSync(join(tmp, 'ideas', 'done'), { recursive: true });
     writeFileSync(join(tmp, 'ideas', 'brainstorm', 'x.md'), '# X\n');
     gitInit(tmp);
-    execFileSync('git', ['add', '.'], { cwd: tmp });
-    execFileSync(join(root, 'node_modules/.bin/tsx'), [join(root, 'tools/ci/idea-move.ts'), 'x', 'done'], { cwd: tmp });
+    execFileSync('git', ['add', '.'], { cwd: tmp, timeout: 60_000 });
+    execFileSync(join(root, 'node_modules/.bin/tsx'), [join(root, 'tools/ci/idea-move.ts'), 'x', 'done'], { cwd: tmp, timeout: 60_000 });
     expect(status(readFileSync(join(tmp, 'ideas', 'done', 'x.md'), 'utf8'))).toBe('done');
     rmSync(tmp, { recursive: true, force: true });
   });

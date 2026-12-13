@@ -8,7 +8,7 @@ const repoMap = readFileSync(resolve(root, 'docs/REPO-MAP.md'), 'utf8');
 
 const topLevelDirs = [
   ...new Set(
-    execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' })
+    execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8', timeout: 60_000 })
       .split('\n')
       .filter((f) => f.includes('/'))
       .map((f) => f.slice(0, f.indexOf('/'))),
@@ -35,7 +35,7 @@ describe('docs/REPO-MAP.md', () => {
 
   const trackedSubdirs = (parent: string): string[] => [
     ...new Set(
-      execFileSync('git', ['ls-files', parent], { cwd: root, encoding: 'utf8' })
+      execFileSync('git', ['ls-files', parent], { cwd: root, encoding: 'utf8', timeout: 60_000 })
         .split('\n')
         .filter((f) => f.slice(parent.length + 1).includes('/'))
         .map((f) => f.slice(0, f.indexOf('/', parent.length + 1))),

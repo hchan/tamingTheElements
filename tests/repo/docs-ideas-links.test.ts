@@ -13,7 +13,7 @@ const refRe = /ideas\/([a-z][a-z0-9-]*)\/([A-Za-z0-9._-]+\.md)/g;
 
 /** Real `ideas/` subfolders, from tracked files (brainstorm, done, epics, ...; in-progress exists only while an idea is in it, the VCS does not track an empty folder). */
 function ideaFolders(): string[] {
-  const out = execFileSync('git', ['ls-files', '-z', 'ideas'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const out = execFileSync('git', ['ls-files', '-z', 'ideas'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
   const dirs = new Set<string>();
   for (const f of out.split('\0')) {
     const m = /^ideas\/([^/]+)\//.exec(f);
@@ -46,6 +46,7 @@ function trackedMarkdown(): string[] {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
+    timeout: 60_000,
   });
   return out.split('\0').filter((f) => f.endsWith('.md') && existsSync(join(root, f)));
 }

@@ -12,7 +12,7 @@ describe('docs pnpm script names', () => {
   it('every `pnpm <name>` in the docs is a package.json script or a pnpm builtin', () => {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
     const scripts = new Set(Object.keys(pkg.scripts));
-    const toolReadmes = execFileSync('git', ['ls-files', 'tools'], { cwd: root, encoding: 'utf8' })
+    const toolReadmes = execFileSync('git', ['ls-files', 'tools'], { cwd: root, encoding: 'utf8', timeout: 60_000 })
       .split('\n')
       .filter((f) => /(^|\/)README[^/]*\.md$/.test(f) && !f.includes('node_modules'))
       .map((f) => join(root, f));
