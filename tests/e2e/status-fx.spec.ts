@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Buff/debuff animation (ideas/done/buff-debuff-animation.md): every status gets an apply burst, a loop and an expiry fade on
 // the hero, and a chip with a shape icon on the HUD. SHOT_DIR=<dir> saves screenshots (headless; never needed to pass).
@@ -20,7 +21,7 @@ async function start(page: Page, race = 'fiara'): Promise<number> {
   await page.getByLabel('Your race').selectOption(race);
   await page.getByLabel('AI race').selectOption('rokcore');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   const card = page.getByRole('button', { name: 'Got it' });
   if (await card.isVisible()) await card.click();
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
