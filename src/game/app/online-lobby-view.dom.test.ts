@@ -45,6 +45,10 @@ describe('noteFor', () => {
     expect(noteFor({ ...all, mismatch: undefined, connected: true, supported: true, joining: undefined })).toBe('Your game timed out. Host it again to keep waiting.');
     expect(noteFor(live({ issue: 'full' }))).toBe('No more open games can be listed right now.');
     expect(noteFor(live())).toBe('');
+    expect(noteFor(live({ issue: 'room-full', expired: false }))).toBe('That game is already full. Pick another.');
+    expect(noteFor(live({ issue: 'room-full', expired: true }))).toBe('Your game timed out. Host it again to keep waiting.');
+    expect(noteFor(live({ issue: 'rate-limited' }))).not.toBe('');
+    expect(noteFor(live({ issue: undefined }))).toBe('');
   });
 });
 

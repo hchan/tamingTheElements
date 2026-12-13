@@ -114,7 +114,7 @@ export function lobbyStep(s: LobbyState, e: LobbyEvent, cfg: LobbyConfig): Lobby
       const code = e.code.toUpperCase();
       const f = encodeRoomJoin(code);
       if (!live(s) || s.joining || s.hosted || s.opening || s.match || !f) return { state: s, send: [] };
-      return { state: { ...s, joining: code, joiningAtMs: e.nowMs, issue: undefined }, send: [f] };
+      return { state: { ...s, joining: code, joiningAtMs: e.nowMs, issue: undefined, expired: false }, send: [f] };
     }
   }
 }
@@ -141,7 +141,8 @@ function onTick(s: LobbyState, nowMs: number, cfg: LobbyConfig): LobbyStep {
 function onFrame(s: LobbyState, b: Uint8Array, nowMs: number, cfg: LobbyConfig): LobbyStep {
   const none = (state: LobbyState): LobbyStep => ({ state, send: [] });
   const rows = decodeLobbyRows(b);
-  if (rows) return none({ ...s, rows, rowsAtMs: nowMs });
+  // A fresh list proves the poll got through, so a rate-limit note is stale; other issues stay until the player acts.
+  if (rows) return none({ ...s, rows, rowsAtMs: nowMs, issue: s.issue === 'rate-limited' ? undefined : s.issue });
   const err = decodeFrame(b);
   if (err?.t === 'error') return none(onError(s, err.code, err.retryAfterSec, err.detail, nowMs));
   const l = decodeLobby(b);

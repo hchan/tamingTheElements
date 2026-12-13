@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SIM_VERSION } from '@core/menu-index';
 import { FakeLobbyRelay, fakeWelcome, type FakeLobbyConnection } from './fake-lobby-relay';
-import { LOBBY_POLL_MIN_MS, ROOM_LIFE_SEC, nameText } from './lobby-protocol';
+import { LOBBY_POLL_MIN_MS, ROOM_LIFE_SEC, encodeLobbyRows, nameText } from './lobby-protocol';
 import { LOBBY_AGING_SEC, initialLobbyState, isAgingRow, lobbyStep, openGames, type LobbyConfig, type LobbyEvent, type LobbyState } from './lobby-state';
 import { PROTOCOL_VERSION } from './online-client';
 import { ERR_BUSY, ERR_FULL, ERR_NO_ROOM, ERR_RATE_LIMITED, ERR_SIM_MISMATCH } from './relay-errors';
@@ -181,6 +181,38 @@ describe('lobby state', () => {
     h.conn.sent.push(encodeFrame({ t: 'error', code: ERR_BUSY, retryAfterSec: 0, detail: 0 }));
     h.push({ t: 'tick', nowMs: 0 });
     expect(h.state.joining).toBeUndefined();
+  });
+
+  it('joining after an expired hosted game clears expired, so a failed join shows its own issue', () => {
+    const clock = { t: 0 };
+    const relay = new FakeLobbyRelay({ now: () => clock.t });
+    const h = rig(relay, clock);
+    h.push({ t: 'host', nowMs: 0, name: 'mine', element: 1, pingHint: 0 });
+    clock.t = 1000;
+    const other = rig(relay, clock); other.push({ t: 'host', nowMs: 1000, name: 'other', element: 1, pingHint: 0 });
+    clock.t = LIFE_MS - 1; h.push({ t: 'tick', nowMs: clock.t });
+    const code = h.state.rows.find((r) => r.code !== h.state.hosted?.code)?.code as string;
+    clock.t = LIFE_MS; h.push({ t: 'tick', nowMs: clock.t });
+    expect(h.state.expired).toBe(true);
+    h.push({ t: 'join', nowMs: clock.t, code });
+    expect(h.state.joining).toBe(code);
+    h.conn.sent.push(encodeFrame({ t: 'error', code: ERR_FULL, retryAfterSec: 0, detail: 0 }));
+    h.push({ t: 'tick', nowMs: clock.t });
+    expect(h.state.expired).toBe(false);
+    expect(h.state.issue).toBe('room-full');
+  });
+
+  it('a rows frame clears a stale rate-limited issue but keeps no-room and room-full', () => {
+    const up = lobbyStep(initialLobbyState(), { t: 'frame', nowMs: 0, bytes: welcome(PROTOCOL_VERSION, 3) }, cfg).state;
+    const limited = lobbyStep(up, { t: 'frame', nowMs: 0, bytes: encodeFrame({ t: 'error', code: ERR_RATE_LIMITED, retryAfterSec: 2, detail: 0 }) }, cfg).state;
+    expect(limited.issue).toBe('rate-limited');
+    const polled = lobbyStep(limited, { t: 'tick', nowMs: 5000 }, cfg);
+    expect(polled.send).toHaveLength(1);
+    const rows = encodeLobbyRows([]) as Uint8Array;
+    expect(lobbyStep(polled.state, { t: 'frame', nowMs: 5000, bytes: rows }, cfg).state.issue).toBeUndefined();
+    for (const issue of ['no-room', 'room-full'] as const) {
+      expect(lobbyStep({ ...up, issue }, { t: 'frame', nowMs: 5000, bytes: rows }, cfg).state.issue).toBe(issue);
+    }
   });
 });
 
