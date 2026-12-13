@@ -19,8 +19,9 @@ describe('nightly red keeps error text', () => {
     expect(parseResults(report('flaky')).flaky[0]?.excerpt).toContain('console error: boom');
   });
   it('old status files without excerpt still validate and print', () => {
-    const v = validateStatus({ ...base, failed: [{ file: 'a', title: 't' }], flaky: [{ file: 'b', title: 'u' }] });
-    expect(v).toBeDefined();
+    const input = { ...base, failed: [{ file: 'a', title: 't' }], flaky: [{ file: 'b', title: 'u' }] };
+    const v = validateStatus(input);
+    expect(v).toEqual(input);
     expect(describeStatus(v, 0).join('\n')).not.toContain('excerpt');
   });
   it('describeStatus prints the excerpt on one line for failed and flaky rows', () => {
