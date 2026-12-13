@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { repoRoot } from './helpers/repo-root';
 
 const NEEDLE = 'prefers-reduced-motion';
 
@@ -13,10 +14,16 @@ const ALLOW: Record<string, string> = {
 };
 
 describe('reduce-motion source guard', () => {
-  const hits = readdirSync('src', { recursive: true, encoding: 'utf8' })
+  const files = readdirSync(join(repoRoot, 'src'), { recursive: true, encoding: 'utf8' })
     .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
-    .map((f) => join('src', f))
-    .filter((f) => readFileSync(f, 'utf8').includes(NEEDLE));
+    .map((f) => join('src', f));
+  const scanned = files.length;
+  const hits = files
+    .filter((f) => readFileSync(join(repoRoot, f), 'utf8').includes(NEEDLE));
+
+  it('the scan covers the whole src tree', () => {
+    expect(scanned).toBeGreaterThan(50);
+  });
 
   it('no src .ts file reads the OS reduce-motion query outside the allowlist', () => {
     expect(hits.filter((f) => !(f in ALLOW))).toEqual([]);
