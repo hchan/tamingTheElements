@@ -1,6 +1,19 @@
 import { spawn } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { raceChildExit } from '../e2e/support/child-exit';
+import { describeBuildFailure } from '../e2e/support/preview-server';
+
+describe('e2e preview server: build failure message', () => {
+  it('names the spawn error when status is null', () => {
+    expect(describeBuildFailure({ status: null, error: new Error('spawn corepack ENOENT') })).toMatch(/spawn corepack ENOENT/);
+  });
+  it('names the signal', () => {
+    expect(describeBuildFailure({ status: null, signal: 'SIGKILL' })).toMatch(/SIGKILL/);
+  });
+  it('names the status', () => {
+    expect(describeBuildFailure({ status: 2 })).toMatch(/status 2/);
+  });
+});
 
 describe('e2e preview server helper: fail fast on early exit', () => {
   it('rejects naming the exit code when the child exits at once', async () => {

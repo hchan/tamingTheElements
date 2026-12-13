@@ -8,6 +8,14 @@ export interface PreviewServer {
   stop: () => void;
 }
 
+/** Message for a failed `vite build` spawn: includes the spawn error and the kill signal, not just the status. */
+export function describeBuildFailure(r: { status: number | null; signal?: NodeJS.Signals | null; error?: Error | undefined }): string {
+  const parts = [`status ${String(r.status)}`];
+  if (r.signal) parts.push(`signal ${r.signal}`);
+  if (r.error) parts.push(`error: ${r.error.message}`);
+  return `vite build failed (${parts.join(', ')})`;
+}
+
 /**
  * Builds the bundle into `outDir` (test mode) and serves it with `vite preview`; fails fast if the preview exits early.
  * `env` is passed to the build only (e.g. VITE_ONLINE_URL).
@@ -17,7 +25,7 @@ export async function startPreview(outDir: string, env?: NodeJS.ProcessEnv): Pro
     ...(env ? { env } : {}),
     stdio: 'inherit',
   });
-  if (build.status !== 0) throw new Error(`vite build failed (status ${String(build.status)})`);
+  if (build.status !== 0) throw new Error(describeBuildFailure(build));
   const port = await freePort();
   // Spawn vite itself (not corepack/pnpm), so stop() hits the server and no wrapper keeps the port.
   const child = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--outDir', outDir, '--port', String(port), '--strictPort'], { stdio: 'inherit' });
