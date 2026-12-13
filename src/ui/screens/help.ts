@@ -182,6 +182,12 @@ function movedNote(b: Bindings): HTMLElement {
   ok.type = 'button';
   ok.addEventListener('click', () => {
     dismissKeysMovedNote();
+    // The focused button is about to leave the DOM; park focus on the section heading, not <body>.
+    const h = document.getElementById('helpLessonsHeading');
+    if (h) {
+      h.setAttribute('tabindex', '-1');
+      h.focus({ preventScroll: true });
+    }
     note.remove();
   });
   note.append(' ', ok);
