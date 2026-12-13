@@ -12,6 +12,7 @@ const frame = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFr
 
 for (const c of CASES) {
   test(`${c.name} fx is visible at each stage`, async ({ page }) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
     const errors: string[] = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
