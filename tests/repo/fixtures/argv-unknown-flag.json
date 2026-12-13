@@ -1,8 +1,5 @@
 [
-  "ci/e2e-p0.ts",
   "ci/e2e-port.ts",
-  "ci/evidence-shadow-report.ts",
-  "ci/evidence-shadow-scan.ts",
   "ci/gate-fast-entry.ts",
   "ci/gate-fast.ts",
   "ci/mq-runner.ts",

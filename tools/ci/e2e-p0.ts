@@ -28,8 +28,8 @@ export function testCount(files: string[], d: Durations): number {
 }
 
 function main(argv: string[]): number {
-  if (!argv.includes('--dry-run')) {
-    console.log('e2e-p0: only --dry-run is supported');
+  if (argv.length !== 1 || argv[0] !== '--dry-run') {
+    console.error('usage: tsx tools/ci/e2e-p0.ts --dry-run (only --dry-run is supported)');
     return 2;
   }
   const files = specsOfTiers(listSpecs(), loadTiers());

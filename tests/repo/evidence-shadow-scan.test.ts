@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { ledgerRefusals, scanLog, scanLogCounted, scanReport } from '../../tools/ci/evidence-shadow-scan';
 
@@ -46,5 +47,16 @@ describe('evidence shadow scan', () => {
   });
   it('is not vacuous when the ledger has rows but the log is empty', () => {
     expect(scanReport([], none, { shadowLines: 0, ledgerRows: 3 })).toEqual(['no would-refuse lines']);
+  });
+});
+
+describe('evidence-shadow-scan argv', () => {
+  it('exits 2 on an unknown flag', () => {
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/evidence-shadow-scan.ts', '--foo'], { encoding: 'utf8' });
+    expect(r.status).toBe(2);
+  });
+  it('exits 2 on a stray extra argument', () => {
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/evidence-shadow-scan.ts', 'a', 'b', 'c'], { encoding: 'utf8' });
+    expect(r.status).toBe(2);
   });
 });
