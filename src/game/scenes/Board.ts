@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { frameStep, newBoardFrameModel, type BoardFrameModel } from '../app/board-frame';
 import { enableDemoPowerPoints } from '../app/board-demo-points';
 import { newCursor } from '../app/board-cursor';
+import { BoardKeys } from '../app/board-held';
 import { padFrameInput } from '../app/board-pad-poll';
 import type { BoardRun, FightRequest } from '../app/board-run';
 import type { DrawPoint } from '../app/board-draw';
@@ -31,8 +32,7 @@ export class Board extends Phaser.Scene {
   private points: readonly DrawPoint[] | undefined;
   private gfx: Phaser.GameObjects.Graphics | undefined;
   private labels: PieceLabelPool | undefined;
-  private readonly held = new Set<string>();
-  private pressed: string[] = [];
+  private readonly keys = new BoardKeys();
   private padDown: boolean[] = [];
   private caption: Phaser.GameObjects.Text | undefined;
   private heldText: Phaser.GameObjects.Text | undefined;
@@ -59,12 +59,16 @@ export class Board extends Phaser.Scene {
   }
 
   private readonly onDown = (e: { code: string }): void => {
-    if (!this.held.has(e.code)) this.pressed.push(e.code);
-    this.held.add(e.code);
+    this.keys.down(e.code);
   };
 
   private readonly onUp = (e: { code: string }): void => {
-    this.held.delete(e.code);
+    this.keys.up(e.code);
+  };
+
+  /** Window blur: Phaser resets its own keys without a keyup, so drop ours too. */
+  private readonly onBlur = (): void => {
+    this.keys.blur();
   };
 
   private readonly onLine = (line: string): void => {
@@ -86,6 +90,7 @@ export class Board extends Phaser.Scene {
     this.events.on('board-line', this.onLine);
     this.input.keyboard?.on('keydown', this.onDown);
     this.input.keyboard?.on('keyup', this.onUp);
+    this.game.events.on('blur', this.onBlur);
     this.events.once('shutdown', () => { this.shutdown(); });
     if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
       if (window.__TTE__) window.__TTE__.board = { contest: (attackerWins, attackerHp, defenderHp) => this.testContest(attackerWins, attackerHp, defenderHp), heldText: () => this.heldText?.text ?? '' };
@@ -111,14 +116,13 @@ export class Board extends Phaser.Scene {
     const pads = typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : null;
     const polled = padFrameInput(nthPad(pads, 0), this.padDown);
     this.padDown = polled.down;
-    const pressed = this.pressed;
-    this.pressed = [];
+    const pressed = this.keys.drain();
     if (this.cardText !== undefined) {
       this.cardAt ??= time;
       if (time - this.cardAt >= CARD_MIN_MS && (pressed.length > 0 || (polled.pad?.pressed.length ?? 0) > 0 || time - this.cardAt >= CARD_MAX_MS)) this.hideCard();
       else return;
     }
-    const { items, held, line, fight, pending } = frameStep(this.model, { held: this.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad, points: this.points });
+    const { items, held, line, fight, pending } = frameStep(this.model, { held: this.keys.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad, points: this.points });
     paintItems(this.gfx, items);
     this.labels?.sync(this.gfx, pieceLabels(items, this.model.run.state.pieces));
     this.heldText?.setText(held ?? '');
@@ -211,6 +215,7 @@ export class Board extends Phaser.Scene {
   shutdown(): void {
     this.input.keyboard?.off('keydown', this.onDown);
     this.input.keyboard?.off('keyup', this.onUp);
+    this.game.events.off('blur', this.onBlur);
     this.events.off('board-line', this.onLine);
     this.caption?.destroy();
     this.caption = undefined;
@@ -235,8 +240,7 @@ export class Board extends Phaser.Scene {
       if (window.__TTE__) delete window.__TTE__.board;
     }
     this.fighting = false;
-    this.held.clear();
-    this.pressed = [];
+    this.keys.blur();
     this.padDown = [];
   }
 }
