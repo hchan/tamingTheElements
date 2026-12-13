@@ -69,7 +69,11 @@ export function createSfx(deps: SfxDeps): Sfx {
     loading = true;
     const c = ctx;
     resume(true);
-    deps.loadSynth().then((m) => { if (!disposed) synth = m.createSynth(c); }).catch(() => undefined);
+    deps.loadSynth().then((m) => { if (!disposed) synth = m.createSynth(c); }).catch(() => {
+      // Offline or a stale deploy hash: allow the next gesture (not a loop) to retry the chunk import.
+      loading = false;
+      attach();
+    });
     deps.loadSamples?.(c).then((s) => { if (!disposed) sampler = s; }).catch(() => undefined);
   }
   attach();
