@@ -2,10 +2,9 @@
 // generous (SwiftShader is software rendering, CI machines are shared) so these catch only order-of-magnitude regressions.
 import { expect, test } from '@playwright/test';
 import { bestWindow } from './support/frame-stats';
-import { waitFor } from './support/wait';
+import { ARENA_READY, waitFor } from './support/wait';
 
 const READY = 'window.__TTE__ && window.__TTE__.ready === true';
-const ARENA_READY = `window.__TTE__ && window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena`;
 
 interface FrameStats {
   frames: number;

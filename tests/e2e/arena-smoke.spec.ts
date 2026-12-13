@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
+import { ARENA_READY } from './support/wait';
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
-const ARENA_READY = `window.__TTE__ && window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena`;
 const CHARS = `window.__TTE__.arena.characters()`;
 const RIGHT = 8;
 

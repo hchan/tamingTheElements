@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { waitFor } from './support/wait';
+import { ARENA_READY, waitFor } from './support/wait';
 
-const ARENA_READY = `window.__TTE__ && window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena`;
 const CANVAS_WIDTH = `document.querySelector('#game canvas').getBoundingClientRect().width`;
 /** Canvas centre minus the window centre, in CSS px: (0, 0) when the letterbox bands split evenly (VISUAL-QA V1). */
 const CENTRE_OFFSET = `(() => { const r = document.querySelector('#game canvas').getBoundingClientRect(); return [r.x + r.width / 2 - window.innerWidth / 2, r.y + r.height / 2 - window.innerHeight / 2]; })()`;
