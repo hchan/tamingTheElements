@@ -1,7 +1,8 @@
 // Phase 1 preview: cuts sample frames out of the packed hero atlases and writes before/A PNGs to .scratch/hero-finish/<hero>/.
 // Read-only on the repo (nothing under public/ or src/ is written). Run: pnpm exec tsx tools/assets/hero-finish-preview.ts [outDir]
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { exitUsage } from './bake-rig-args';
 import { decodePng, encodePng } from './png-lite.ts';
 import { finishFrame, HERO_PARAMS } from './hero-finish.ts';
 
@@ -12,8 +13,16 @@ const SAMPLES: readonly (readonly [string, number])[] = [['idle/E', 0], ['walk/E
 
 interface Sheet { sprite: string; url: string; frame?: number; rows: { key: string; frames: [number, number][] }[] }
 
-const out = process.argv[2] ?? '.scratch/hero-finish';
-const manifest = JSON.parse(readFileSync('src/game/assets/sheets.generated.json', 'utf8')) as { sheets: Sheet[] };
+const USAGE = 'tsx tools/assets/hero-finish-preview.ts [outDir]';
+const args = process.argv.slice(2);
+if (args.length > 1 || args.some((a) => a.startsWith('-'))) exitUsage(USAGE);
+const out = args[0] ?? '.scratch/hero-finish';
+const MANIFEST = 'src/game/assets/sheets.generated.json';
+if (!existsSync(MANIFEST)) {
+  console.error(`hero-finish-preview: ${MANIFEST} not found (run from the repo root after pnpm assets:sheets)`);
+  process.exit(1);
+}
+const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as { sheets: Sheet[] };
 for (const hero of RELEASED) {
   const sheet = manifest.sheets.find((s) => s.sprite === hero);
   if (!sheet?.url) throw new Error(`no sheet for ${hero}`);
