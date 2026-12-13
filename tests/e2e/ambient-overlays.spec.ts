@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
-import { waitFor, waitForArena } from './support/wait';
+import { framesN, waitFor, waitForArena } from './support/wait';
 
 // Ambient sky overlays (weather-d2-overlays-view, view only): each stage's non-clear ambient states run their particle
 // layers on that stage, storm and dry lightning flash through the FlashGate, and reduced motion draws nothing. Set
@@ -17,8 +17,6 @@ const CASES: ReadonlyArray<readonly [string, string, readonly string[]]> = [
 ];
 interface Overlay { state: string; emitters: number; particles: number; flashes: number; refused: number; flash: number }
 
-const frames = (page: Page, n = 2): Promise<unknown> =>
-  page.evaluate(`new Promise((r) => { let n = ${String(n)}; const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)}, [0, 0])`);
 const overlay = (page: Page, state?: string): Promise<Overlay | undefined> =>
   page.evaluate<Overlay | undefined>(`window.__TTE__.arena.ambientOverlay(${state === undefined ? '' : JSON.stringify(state)})`);
@@ -47,7 +45,7 @@ test.describe('ambient overlays', () => {
       for (const state of states) {
         await overlay(page, state);
         await step(page, 20);
-        await frames(page, 20);
+        await framesN(page, 20);
         const s = await overlay(page);
         expect(s?.state).toBe(state);
         expect(s?.emitters).toBeGreaterThan(1);
@@ -68,7 +66,7 @@ test.describe('ambient overlays', () => {
     let seen: Overlay | undefined;
     for (let i = 0; i < 400 && !(seen && seen.flash > 0); i++) {
       await step(page, 2);
-      await frames(page, 1);
+      await framesN(page, 1);
       seen = await overlay(page);
     }
     expect(seen?.flash).toBeGreaterThan(0);
@@ -84,7 +82,7 @@ test.describe('ambient overlays', () => {
     await open(page, 'curomo');
     await overlay(page, 'storm');
     await step(page, 400);
-    await frames(page, 4);
+    await framesN(page, 4);
     expect(await overlay(page)).toMatchObject({ state: 'storm', emitters: 0, flashes: 0, flash: 0 });
     expect(errors).toEqual([]);
   });

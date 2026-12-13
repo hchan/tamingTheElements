@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { framesN, waitForArena } from './support/wait';
 
 // Ambient stage weather crossfade (weather-d1-crossfade-view, view only): stepping a manual Arcade demo until the schedule is
 // mid-crossfade shows a partial tint and emitters; a cast weather ducks it to nothing; reduced motion shows the state as a
@@ -10,11 +10,9 @@ import { waitForArena } from './support/wait';
 const INTRO = 91;
 const SHOT_DIR = process.env['SHOT_DIR'];
 type Ambient = { state: string; blend: number; duck: number; weight: number; tint: number; emitters: number };
-const frames = (page: Page, n = 2): Promise<unknown> =>
-  page.evaluate(`new Promise((r) => { let n = ${String(n)}; const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)}, [0, 0])`);
 const ambient = async (page: Page): Promise<Ambient> => {
-  await frames(page);
+  await framesN(page, 2);
   return page.evaluate<Ambient>(`window.__TTE__.arena.ambientWeather()`);
 };
 
@@ -50,7 +48,7 @@ test('mid-crossfade shows a partial tint and particles; a cast weather ducks it;
   expect(a.weight).toBeLessThan(1);
   expect(a.tint).toBeGreaterThan(0);
   expect(a.emitters).toBeGreaterThan(0);
-  await frames(page, 20);
+  await framesN(page, 20);
   await shot(page, 'mid-crossfade');
   await page.evaluate(`window.__TTE__.arena.setWeather(2, 0)`);
   await step(page, 200);
@@ -70,15 +68,15 @@ test('the schedule drives the per-state overlay layers, and a cast weather clear
     await step(page, 25);
     a = await ambient(page);
   }
-  await frames(page, 5);
+  await framesN(page, 5);
   const o = await overlay();
   expect(o.state).toBe(a.state);
   expect(o.emitters).toBeGreaterThan(0);
-  await frames(page, 30);
+  await framesN(page, 30);
   await shot(page, 'overlay-state');
   await page.evaluate(`window.__TTE__.arena.setWeather(2, 0)`);
   await step(page, 200);
-  await frames(page, 5);
+  await framesN(page, 5);
   expect((await overlay()).state).toBe('clear');
   expect(errors).toEqual([]);
 });
@@ -117,7 +115,7 @@ for (const [label, stage] of STAGES) {
     expect(a.emitters).toBeGreaterThan(0);
     const t = await page.evaluate<{ stage: number } | undefined>(`window.__TTE__.arena.terrain()`);
     expect(t?.stage).toBe(stage);
-    await frames(page, 20);
+    await framesN(page, 20);
     await shot(page, `stage-${label.toLowerCase()}`);
     expect(errors).toEqual([]);
   });
