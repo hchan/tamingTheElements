@@ -1,9 +1,10 @@
 /**
  * Picker input for the two-player hero picker: keyboard and gamepad, mapped to side-based handlers.
  * Same rules as the arcade-versus onKey and pad poll: P1 WASD / Space / Q / E, P2 IJKL / U / O / P;
- * pad D-pad or stick moves, A(0) picks, B(1) cancels, Y(3) random, Start(9) fights; pads[0] is P1,
- * pads[1] is P2, edge-triggered. Escape leaves. Leaf module: no pick-model, no screen imports.
+ * pad D-pad or stick moves, A(0) picks, B(1) cancels, Y(3) random, Start(9) fights; the first
+ * connected pad is P1 and the second P2 (nthPad, as in the match), edge-triggered. Escape leaves. Leaf module: no pick-model, no screen imports.
  */
+import { nthPad, type PadSnapshot } from '../../game/platform/input/pad-select';
 
 export type Side = 0 | 1;
 
@@ -82,7 +83,7 @@ function makeKeyHandler(h: PickInputHandlers): (e: KeyboardEvent) => void {
   };
 }
 
-function padStates(pad: Gamepad): [string, boolean][] {
+function padStates(pad: PadSnapshot): [string, boolean][] {
   const ax = pad.axes[0] ?? 0;
   const ay = pad.axes[1] ?? 0;
   const down = (b: number): boolean => pad.buttons[b]?.pressed === true;
@@ -102,13 +103,15 @@ function makePadPoll(h: PickInputHandlers): () => void {
   const held = new Map<string, boolean>();
   const read = (): readonly (Gamepad | null)[] => (typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : []);
   // Buttons already down at creation (carried over from the previous screen) count as held.
-  read().forEach((pad, side) => {
+  const initial = read();
+  for (const side of [0, 1] as const) {
+    const pad = nthPad(initial, side);
     if (pad) for (const [name, on] of padStates(pad)) held.set(`${String(side)}${name}`, on);
-  });
+  }
   return () => {
     const pads = read();
     for (const side of [0, 1] as const) {
-      const pad = pads[side];
+      const pad = nthPad(pads, side);
       if (!pad) continue;
       for (const [name, on] of padStates(pad)) {
         const k = `${String(side)}${name}`;
