@@ -52,6 +52,13 @@ describe('help guide data', () => {
     expect(t?.text).toMatch(/SKY badge/);
   });
 
+  it('has a Burn and Mend lesson for the status chips, within 100 characters', () => {
+    const t = LESSONS.find((l) => l.title === 'Burn and Mend');
+    expect(t?.text).toMatch(/\bBURN\b.*over time.*rain shortens/);
+    expect(t?.text).toMatch(/\bMEND\b.*heals over time/);
+    expect(t?.text.length).toBeLessThanOrEqual(100);
+  });
+
   it('covers every lesson the idea names and the picker remove paths, without banned words', () => {
     const titles = LESSONS.map((l) => l.title).join(' ');
     for (const w of ['Move', 'Attack', 'Dash', 'Guard', 'Charge', 'Weather', 'Super', 'Tag']) expect(titles).toContain(w);
