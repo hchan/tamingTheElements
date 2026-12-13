@@ -11,6 +11,14 @@
 # .wslconfig, default: first /mnt/c/Users/*/.wslconfig), TTE_SETUP_SKIP_INSTALL=1 (skip pnpm install and playwright install).
 set -uo pipefail
 
+usage() { printf 'usage: pc-setup.sh [-h|--help]   (takes no arguments; run it inside WSL, see the header)\n'; }
+if [ "$#" -gt 0 ]; then
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+fi
+
 off=${TTE_OFFLOAD:-$HOME/tte-offload}
 fonts_src=${TTE_WIN_FONTS:-/mnt/c/Windows/Fonts}
 base=$off/tamingTheElements
