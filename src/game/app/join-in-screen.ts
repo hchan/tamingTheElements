@@ -21,8 +21,12 @@ export const JOIN_IN_TOP_PCT = Math.ceil((TIMER_BAND_BOTTOM * 100) / LOGICAL_HEI
 /** Only a 1v1 against a normal AI can be joined (benches and the boss fight are not offered). */
 export const canJoinIn = (pick: ArcadePick): boolean => !pick.local && !pick.partner && !pick.partner2 && pick.enemy !== VOID_BOSS;
 
-/** The pick the restarted match uses: the same Player 1, Player 2 is the human on the AI's side. */
-export const joinedPick = (pick: ArcadePick, hero: CharacterId): ArcadePick => ({ ...pick, enemy: hero, local: true, enemyBench: [] });
+/** The pick the restarted match uses: the same Player 1, Player 2 is the human on the AI's side. The handicap is AI-only, so it is dropped (difficulty 1, and Rematch keeps it even). */
+export const joinedPick = (pick: ArcadePick, hero: CharacterId): ArcadePick => {
+  const joined: { -readonly [K in keyof ArcadePick]: ArcadePick[K] } = { ...pick, enemy: hero, local: true, enemyBench: [] };
+  delete joined.handicap;
+  return joined;
+};
 
 /** What a key press does to the model (null = nothing): the join key opens, Escape cancels a pick. */
 export const joinInKeyEvent = (s: JoinInState, key: string): JoinInEvent | null => {
