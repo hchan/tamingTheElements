@@ -52,11 +52,11 @@ describe('evidence shadow scan', () => {
 
 describe('evidence-shadow-scan argv', () => {
   it('exits 2 on an unknown flag', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/evidence-shadow-scan.ts', '--foo'], { encoding: 'utf8' });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/evidence-shadow-scan.ts', '--foo'], { encoding: 'utf8', timeout: 120_000 });
     expect(r.status).toBe(2);
   });
   it('exits 2 on a stray extra argument', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/evidence-shadow-scan.ts', 'a', 'b', 'c'], { encoding: 'utf8' });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/evidence-shadow-scan.ts', 'a', 'b', 'c'], { encoding: 'utf8', timeout: 120_000 });
     expect(r.status).toBe(2);
   });
 });

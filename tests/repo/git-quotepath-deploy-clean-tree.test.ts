@@ -14,7 +14,7 @@ afterEach(() => {
 function repoWithChange(): string {
   mkdirSync(base, { recursive: true });
   dir = mkdtempSync(join(base, 'r-'));
-  const g = (...a: string[]): string => execFileSync('git', a, { cwd: dir, encoding: 'utf8' }).trim();
+  const g = (...a: string[]): string => execFileSync('git', a, { cwd: dir, encoding: 'utf8', timeout: 60_000 }).trim();
   g('init', '-q');
   g('config', 'user.email', 't@t');
   g('config', 'user.name', 't');

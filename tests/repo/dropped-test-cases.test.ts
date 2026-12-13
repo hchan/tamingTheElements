@@ -29,7 +29,7 @@ describe('dropped-test-cases in a temporary git repo', () => {
   const TWO = "it('one', () => {});\nit('two', () => {});\n";
 
   function git(cwd: string, ...args: string[]): void {
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, stdio: 'pipe' });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, stdio: 'pipe', timeout: 60_000 });
   }
   function scenario(change: (dir: string) => void): { status: number | null; out: string } {
     mkdirSync(join(root, '.scratch'), { recursive: true });
@@ -44,7 +44,7 @@ describe('dropped-test-cases in a temporary git repo', () => {
       change(dir);
       git(dir, 'add', '-A');
       git(dir, 'commit', '-q', '-m', 'change');
-      const r = spawnSync(tsx, [script, 'main', 'topic'], { cwd: dir, encoding: 'utf8' });
+      const r = spawnSync(tsx, [script, 'main', 'topic'], { cwd: dir, encoding: 'utf8', timeout: 60_000 });
       return { status: r.status, out: r.stdout };
     } finally {
       rmSync(dir, { recursive: true, force: true });

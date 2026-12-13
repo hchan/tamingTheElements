@@ -31,10 +31,10 @@ describe('git env isolation for repo tests', () => {
   });
 
   it('a git push to the real origin URL is rewritten to a dead path, never sent', () => {
-    const origin = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim();
-    const out = execFileSync('git', ['ls-remote', '--get-url', 'origin'], { encoding: 'utf8' }).trim();
+    const origin = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8', timeout: 60_000 }).trim();
+    const out = execFileSync('git', ['ls-remote', '--get-url', 'origin'], { encoding: 'utf8', timeout: 60_000 }).trim();
     expect(out).toBe(origin);
-    const push = execFileSync('git', ['remote', 'get-url', '--push', 'origin'], { encoding: 'utf8' }).trim();
+    const push = execFileSync('git', ['remote', 'get-url', '--push', 'origin'], { encoding: 'utf8', timeout: 60_000 }).trim();
     expect(push).toContain('tte-test-push-blocked');
   });
 
@@ -45,7 +45,7 @@ describe('git env isolation for repo tests', () => {
       gitInit(decoy, ['-b', 'main'], cleanGitEnv());
       const gd = join(decoy, '.git');
       const env = { ...process.env, GIT_DIR: gd, GIT_WORK_TREE: decoy, GIT_INDEX_FILE: join(gd, 'index') };
-      const r = execFileSync('corepack', ['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', 'tests/repo/worktree-prune.test.ts', '-t', 'removes a merged clean worktree'], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      const r = execFileSync('corepack', ['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', 'tests/repo/worktree-prune.test.ts', '-t', 'removes a merged clean worktree'], { env, encoding: 'utf8', timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
       expect(r).toContain('1 passed');
     } finally {
       rmSync(decoy, { recursive: true, force: true });

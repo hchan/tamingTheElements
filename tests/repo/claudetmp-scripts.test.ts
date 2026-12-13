@@ -11,7 +11,7 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
     it(`${s} exists, parses with sh -n and has no absolute user path`, () => {
       const f = resolve('tools/ci', s);
       expect(existsSync(f)).toBe(true);
-      expect(spawnSync('sh', ['-n', f]).status).toBe(0);
+      expect(spawnSync('sh', ['-n', f], { timeout: 60_000 }).status).toBe(0);
       expect(readFileSync(f, 'utf8')).not.toMatch(/\/Users\/|\/home\/\w/);
     });
   }
@@ -24,7 +24,7 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
   it('mq-add.sh refuses a branch 0 commits ahead of main and queues one that is ahead', () => {
     mkdirSync('.scratch', { recursive: true });
     const repo = mkdtempSync(join(resolve('.scratch'), 'claudetmp-mq-'));
-    const git = (...a: string[]) => execFileSync('git', a, { cwd: repo, stdio: 'pipe' });
+    const git = (...a: string[]) => execFileSync('git', a, { cwd: repo, stdio: 'pipe', timeout: 60_000 });
     git('init', '-q', '-b', 'main');
     git('config', 'user.email', 't@example.com');
     git('config', 'user.name', 't');
@@ -34,7 +34,7 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
     git('checkout', '-q', '-b', 'feat');
     git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-1)');
     const env = { ...process.env, TTE_MQ_DIR: repo, MQ_QUEUE_FILE: '' };
-    const run = (b: string) => spawnSync('sh', [resolve('tools/ci/mq-add.sh'), b], { cwd: repo, env, encoding: 'utf8' });
+    const run = (b: string) => spawnSync('sh', [resolve('tools/ci/mq-add.sh'), b], { cwd: repo, env, encoding: 'utf8', timeout: 60_000 });
     const refused = run('empty');
     expect(refused.status).toBe(69);
     expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
@@ -51,7 +51,7 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
       return d;
     };
     const mq = (d: string, ...a: string[]) =>
-      spawnSync('sh', [resolve('tools/ci/mq-add.sh'), ...a], { env: { ...process.env, TTE_MQ_DIR: d, MQ_QUEUE_FILE: '' }, encoding: 'utf8' });
+      spawnSync('sh', [resolve('tools/ci/mq-add.sh'), ...a], { env: { ...process.env, TTE_MQ_DIR: d, MQ_QUEUE_FILE: '' }, encoding: 'utf8', timeout: 60_000 });
     it('--status prints unknown, queued, rc=0, the latest rc!=0 and the skip rc', () => {
       const d = dir();
       expect(mq(d, '--status', 'nope').stdout.trim()).toBe('unknown');
@@ -70,9 +70,9 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
   });
 
   it('guard-merge-wait.sh denies a self-matching pgrep loop and allows other commands', () => {
-    if (spawnSync('jq', ['--version']).status !== 0) return;
+    if (spawnSync('jq', ['--version'], { timeout: 60_000 }).status !== 0) return;
     const run = (command: string) =>
-      spawnSync('sh', [resolve('tools/ci/guard-merge-wait.sh')], { input: JSON.stringify({ tool_input: { command } }), encoding: 'utf8' }).stdout;
+      spawnSync('sh', [resolve('tools/ci/guard-merge-wait.sh')], { input: JSON.stringify({ tool_input: { command } }), encoding: 'utf8', timeout: 60_000 }).stdout;
     expect(run('nohup sh -c "while pgrep -f merge:queue; do :; done"')).toContain('"permissionDecision":"deny"');
     expect(run('ls')).toBe('');
   });
