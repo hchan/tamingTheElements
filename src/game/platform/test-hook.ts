@@ -263,7 +263,7 @@ export interface TestHook {
   windup?: { visible: boolean; radius: number; alpha: number };
   cinematic?: CinematicProbe;
   /** Board scene hook (test builds only, `?ff=boardDemo`): resolves a contest for the side to move so the result card shows; false when none could start. */
-  board?: { contest(attackerWins: boolean, attackerHp: number, defenderHp: number): boolean; /** Text of the held-points readout as drawn. */ heldText(): string };
+  board?: { contest(attackerWins: boolean, attackerHp: number, defenderHp: number): boolean; /** Text of the held-points readout as drawn. */ heldText(): string; /** True while the result card is on screen. */ cardShown(): boolean };
   /** Feeds the bench chips' support markers (test builds only; set while the Hud scene runs): raw events `{ tick, team, benchSlot, effect: heal|boost|cleanse, value }`. */
   benchSupport?: (raw: readonly { tick: number; team: number; benchSlot: number; effect: string; value: number }[]) => void;
   /** Texts of the bench support number labels currently visible (test builds only). */
