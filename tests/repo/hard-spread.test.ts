@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { main } from '../../tools/sim/hard-spread';
 import {
   asTournament,
   buildReport,
@@ -85,5 +86,19 @@ describe('asTournament', () => {
       extra: 1,
     };
     expect(asTournament('x', j)).toBe(j);
+  });
+});
+
+describe('hard-spread main', () => {
+  it('returns 2 with a hard-spread: message on an unknown flag', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(main(['--bogus', 'x.json'])).toBe(2);
+    expect(String(err.mock.calls[0]?.[0])).toMatch(/^hard-spread: /);
+    err.mockRestore();
+  });
+  it('returns 2 with no inputs', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(main([])).toBe(2);
+    err.mockRestore();
   });
 });
