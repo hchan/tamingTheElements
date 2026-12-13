@@ -66,10 +66,11 @@ describe('nightly watcher', () => {
     expect(calls[1]).toMatch(/nightly-fix\.ts collect-and-fix$/);
     expect(existsSync(watchLockPath(join(dir, 'gate')))).toBe(false);
   });
-  it('treats a red job (gpu:wait exit 1) as ended and still collects', () => {
+  it('retries an unexpected gpu:wait exit (1) once, then collects when it recovers to 0', () => {
     setPending();
     watch(deps([1]));
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
+    expect(calls[2]).toMatch(/collect-and-fix/);
   });
   it('retries only exit 94 (PC unreachable, e.g. after Mac sleep), pausing between tries', () => {
     setPending();

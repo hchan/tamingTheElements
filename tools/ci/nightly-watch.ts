@@ -18,6 +18,8 @@ export const WATCH_RETRY_MS = 60_000;
 export const WATCH_MAX_MS = 14 * 3_600_000;
 /** Longest one `gpu:wait` may block (hours): a job still pending after this, or one the server reports lost, is collected once (recorded not-run). */
 export const MAX_RUN_H = 3;
+/** Extra tries after an unexpected gpu:wait exit (not 0, 93, 94, 124) before giving up without collecting. */
+export const WATCH_OTHER_RETRIES = 1;
 const UNREACHABLE = 94;
 const LOST = 93;
 const TIMED_OUT = 124;
@@ -65,8 +67,18 @@ export function watch(d: WatchDeps): number {
   try {
     const t0 = d.now().getTime();
     d.out(`nightly:watch: waiting for ${prev.rawId}\n`);
+    let otherFails = 0;
     for (;;) {
       const r: RunResult = d.run('corepack', ['pnpm', 'gpu:wait', prev.rawId], d.repo, d.env, MAX_RUN_H * 3_600_000);
+      if (r.code !== 0 && r.code !== UNREACHABLE && r.code !== LOST && r.code !== TIMED_OUT) {
+        // Unexpected exit (spawn error, usage error): the job may still run, so never collect on it.
+        if (++otherFails > WATCH_OTHER_RETRIES) {
+          d.err(`nightly:watch: gpu:wait failed with exit ${String(r.code)}; not collecting\n`);
+          return r.code;
+        }
+        d.sleep(WATCH_RETRY_MS);
+        continue;
+      }
       if (r.code !== UNREACHABLE) {
         const why = r.code === TIMED_OUT ? `still pending after ${String(MAX_RUN_H)} h` : r.code === LOST ? 'lost' : 'ended';
         d.out(`nightly:watch: ${prev.rawId} ${why} (gpu:wait exit ${String(r.code)}); collecting once\n`);
@@ -74,7 +86,7 @@ export function watch(d: WatchDeps): number {
       }
       if (d.now().getTime() - t0 > WATCH_MAX_MS) {
         d.err('nightly:watch: PC still unreachable after the wait limit; leaving it to the 02:00 job\n');
-        return 0;
+        return UNREACHABLE;
       }
       d.sleep(WATCH_RETRY_MS);
     }
