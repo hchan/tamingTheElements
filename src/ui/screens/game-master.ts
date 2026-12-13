@@ -97,6 +97,10 @@ interface Editor {
   status: HTMLElement;
   /** Marks the editor text as edited or replaced, so a slow first read (IndexedDB) cannot overwrite it. */
   touch(): void;
+  /** True while the first read failed and the user has not edited, reloaded or replaced the text: blank text is not a deliberate clear. */
+  readFailed(): boolean;
+  /** Called after a successful Reload. */
+  readOk(): void;
 }
 
 function buildEditor(store: SaveStore): Editor {
@@ -107,22 +111,34 @@ function buildEditor(store: SaveStore): Editor {
   area.cols = 80;
   /** Set once the editor text is edited or replaced, so a slow first read (IndexedDB) cannot overwrite it. */
   let touched = false;
+  let readFailed = false;
   area.addEventListener('input', () => {
     touched = true;
+    readFailed = false;
   });
   // fill() focuses before inserting; a read resolving in between would move the caret to the end.
   area.addEventListener('focus', () => {
     touched = true;
   });
-  void readStored(store).then((t) => {
-    if (!touched) area.value = t ?? '';
-  });
   const status = statusEl('div', 'settingsStatus');
+  void readStored(store).then((t) => {
+    if (t === undefined) {
+      readFailed = true;
+      status.textContent = 'Could not read the save.';
+      return;
+    }
+    if (!touched) area.value = t;
+  });
   return {
     area,
     status,
     touch() {
       touched = true;
+      readFailed = false;
+    },
+    readFailed: () => readFailed,
+    readOk() {
+      readFailed = false;
     },
   };
 }
@@ -152,6 +168,10 @@ function buildButtons(store: SaveStore, ed: Editor): HTMLElement[] {
         status.textContent = r.message;
         return;
       }
+      if (r.save === null && ed.readFailed()) {
+        status.textContent = 'Could not read the save.';
+        return;
+      }
       void write(r.save, r.save === null ? 'Save cleared.' : 'Save written.');
     }),
     menuButton('Reload', () => {
@@ -161,6 +181,7 @@ function buildButtons(store: SaveStore, ed: Editor): HTMLElement[] {
           return;
         }
         area.value = t;
+        ed.readOk();
         status.textContent = 'Reloaded.';
       });
     }),

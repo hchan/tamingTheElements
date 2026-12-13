@@ -234,6 +234,32 @@ describe('game master screen in the DOM', () => {
     });
   });
 
+  it('a failed first read shows an error and Apply JSON on the empty editor does not clear the save', async () => {
+    for (const exportJson of [
+      () => Promise.reject(new Error('boom')),
+      () => Promise.resolve({ ok: false as const, error: { kind: 'storage' as const, message: 'x' } }),
+    ]) {
+      const m = mount(SAVE, (s) => ({ ...s, exportJson }));
+      await vi.waitFor(() => {
+        expect(m.status.textContent).toBe('Could not read the save.');
+      });
+      m.button('Apply JSON').click();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(m.status.textContent).toBe('Could not read the save.');
+      expect(m.stored()).not.toBeNull();
+      // typing is a user edit: blank text after an edit may clear again
+      m.area.value = '  ';
+      m.area.dispatchEvent(new Event('input'));
+      m.button('Apply JSON').click();
+      await vi.waitFor(() => {
+        expect(m.status.textContent).toBe('Save cleared.');
+      });
+      expect(m.stored()).toBeNull();
+      current?.screen.unmount();
+      current?.host.remove();
+    }
+  });
+
   it('shows an empty editor when the export fails, and unmount removes the page', async () => {
     const m = mount(SAVE, (s) => ({
       ...s,
