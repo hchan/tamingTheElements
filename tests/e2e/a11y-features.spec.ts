@@ -139,12 +139,13 @@ test.describe('key rebinding', () => {
       .toMatchObject({ slot4: ['KeyG', 'KeyW'], up: ['ArrowUp'] });
 
     // Reserved keys are refused, Escape cancels.
+    // Tag 1 defaults to 9 since the 2026-12-12 remap (src/game/platform/input/bindings.ts).
     await page.locator('#bind-slot3-0').click();
     await page.keyboard.press('Tab');
-    await expect(page.locator('#bind-slot3-0')).toHaveText('3');
+    await expect(page.locator('#bind-slot3-0')).toHaveText('9');
     await page.locator('#bind-slot3-0').click();
     await page.keyboard.press('Escape');
-    await expect(page.locator('#bind-slot3-0')).toHaveText('3');
+    await expect(page.locator('#bind-slot3-0')).toHaveText('9');
     await waitFor(page, 'key bindings screen mounted', `window.__TTE__.state().mountedRoute === '#keyBindings'`);
 
     // The battle uses the saved bindings.
@@ -158,7 +159,7 @@ test.describe('key rebinding', () => {
     // Reset to defaults removes the field again.
     await goToHash(page, '#keyBindings');
     await page.locator('#resetBindings').click();
-    await expect(page.locator('#bind-slot4-0')).toHaveText('4');
+    await expect(page.locator('#bind-slot4-0')).toHaveText('0'); // default Tag 2 is 0
     await expect.poll(async () => 'keyBindings' in (await storedSave(page)), { message: 'saved key bindings are cleared' }).toBe(false);
   });
 
