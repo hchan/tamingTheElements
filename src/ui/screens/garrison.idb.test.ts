@@ -25,7 +25,7 @@ describe('garrison screen reads the IndexedDB save', () => {
     let t = 0;
     const store = createSaveStore(() => ++t);
     expect((await store.save(save(1))).ok).toBe(true);
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError');
     });
     expect((await store.save(save(2))).ok).toBe(true);
