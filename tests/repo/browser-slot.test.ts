@@ -135,6 +135,7 @@ describe('browser-slot', () => {
   it('a malformed E2E_PORT exits 2 before taking any lock', () => {
     for (const bad of ['abc', '7946x', '0x1F00', '70000']) {
       const r = spawnSync(process.execPath, [...SLOT_CMD, '--', process.execPath, '-e', '0'], {
+        timeout: 60_000,
         env: baseEnv({ E2E_PORT: bad }),
         encoding: 'utf8',
       });
@@ -150,6 +151,7 @@ describe('browser-slot', () => {
     const port = await new Promise<number>((res) => srv.listen(0, '127.0.0.1', () => { res((srv.address() as { port: number }).port); }));
     try {
       const r = spawnSync(process.execPath, [...SLOT_CMD, '--', process.execPath, '-e', '0'], {
+        timeout: 60_000,
         encoding: 'utf8',
         env: baseEnv({ E2E_PORT: String(port), TTE_BROWSER_SLOTS: '2' }),
       });
@@ -166,6 +168,7 @@ describe('browser-slot', () => {
     mkdirSync(join(root, 'tte-locks'));
     expect(tryAcquire(slot, owner(process.pid), clock(Date.now(), () => true))).toBe(true);
     const r = spawnSync(process.execPath, [...SLOT_CMD, '--', process.execPath, '-e', '0'], {
+        timeout: 60_000,
       encoding: 'utf8',
       env: baseEnv({ TTE_BROWSER_SLOTS: '1', TTE_BROWSER_SLOT_TIMEOUT_MS: '300', TTE_BROWSER_SLOT_POLL_MS: '50' }),
     });
