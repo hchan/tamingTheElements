@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import {
+  collectErrors,
   fixture,
   goToHash,
   killEnemy,
@@ -26,6 +27,14 @@ async function show(page: Page, hash: string): Promise<void> {
 }
 
 test.describe('axe-core audit of every DOM screen', () => {
+  let errors: string[] = [];
+  test.beforeEach(({ page }) => {
+    errors = collectErrors(page);
+  });
+  test.afterEach(() => {
+    expect(errors).toEqual([]);
+  });
+
   test('document has a language and a title', async ({ page }) => {
     await page.goto('/');
     expect(await page.evaluate<string>(`document.documentElement.lang`)).toBe('en');
