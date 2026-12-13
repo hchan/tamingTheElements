@@ -9,7 +9,7 @@ import { garrisonScreen } from './garrison';
 const save = (n: number): SaveV2 => ({
   ...newEmptyState(),
   chapter: 1,
-  garrison: ['Fiara', 'Aqua'].slice(0, n).map((characterName, i) => ({ id: `h${String(i)}`, experience: 0, characterName })),
+  garrison: ['Fiara', 'Lavax'].slice(0, n).map((characterName, i) => ({ id: `h${String(i)}`, experience: 0, characterName })),
 });
 
 beforeEach(() => {
@@ -22,7 +22,8 @@ afterEach(() => {
 
 describe('garrison screen reads the IndexedDB save', () => {
   it('shows the newer IndexedDB roster when the local-storage mirror write failed', async () => {
-    const store = createSaveStore(() => 1);
+    let t = 0;
+    const store = createSaveStore(() => ++t);
     expect((await store.save(save(1))).ok).toBe(true);
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError');
