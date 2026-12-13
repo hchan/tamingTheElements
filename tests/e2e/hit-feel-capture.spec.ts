@@ -14,6 +14,7 @@ const raf = (page: import('@playwright/test').Page): Promise<unknown> => page.ev
 test.describe.configure({ retries: 3 });
 
 test(`plain hit frame sequence (${hero} vs ${foeName})`, async ({ page }, info) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`/?manual=1&seed=7&hero=${hero}&foe=${foeName}`);
