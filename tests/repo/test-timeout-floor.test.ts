@@ -14,7 +14,7 @@ const MIN_TIMEOUT_MS = 1000;
 
 describe('per-test timeouts', () => {
   it('none is below the global TEST_TIMEOUT_MS', () => {
-    const files = execFileSync('git', ['ls-files', 'tests/**/*.test.ts', 'src/**/*.test.ts'], { cwd: root, encoding: 'utf8' })
+    const files = execFileSync('git', ['ls-files', 'tests/**/*.test.ts', 'src/**/*.test.ts'], { timeout: 60_000, cwd: root, encoding: 'utf8' })
       .split('\n')
       .filter(Boolean);
     const low: string[] = [];

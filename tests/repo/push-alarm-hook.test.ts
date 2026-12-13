@@ -12,7 +12,7 @@ const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(proc
 const T = (iso: string): number => Date.parse(iso);
 
 function git(repo: string, ...a: string[]): void {
-  const r = spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { env: cleanEnv() });
+  const r = spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { timeout: 60_000, env: cleanEnv() });
   if (r.status !== 0) throw new Error(`git ${a.join(' ')}: ${String(r.stderr)}`);
 }
 
@@ -45,7 +45,7 @@ function fixture(o: Opts = {}): string {
 function env(repo: string, now: string, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   return { ...cleanEnv(), TZ: 'UTC', TTE_NOW_MS: String(T(now)), CLAUDE_PROJECT_DIR: repo, TTE_AGENT_POOL: '', ...extra };
 }
-const runAlarm = (repo: string, now: string, extra: Record<string, string> = {}) => spawnSync('node', [alarm], { env: env(repo, now, extra), encoding: 'utf8' });
+const runAlarm = (repo: string, now: string, extra: Record<string, string> = {}) => spawnSync('node', [alarm], { timeout: 60_000, env: env(repo, now, extra), encoding: 'utf8' });
 const failed = { pushed: false, finishedAt: '2026-11-28T02:13:00Z', blockers: ['claude failed'] };
 
 afterEach(() => {
@@ -81,7 +81,7 @@ describe('push-alarm.mjs', () => {
   });
   it('says pushed since when the status sha is an ancestor of origin/main even if the move time is old, and names the nightly state', () => {
     const repo = fixture({ moved: '2026-11-28T01:00:00Z' });
-    const sha = spawnSync('git', ['-C', repo, 'rev-parse', 'origin/main'], { env: cleanEnv(), encoding: 'utf8' }).stdout.trim();
+    const sha = spawnSync('git', ['-C', repo, 'rev-parse', 'origin/main'], { timeout: 60_000, env: cleanEnv(), encoding: 'utf8' }).stdout.trim();
     mkdirSync(join(repo, '.git/tte-gate'), { recursive: true });
     writeFileSync(join(repo, '.git/tte-gate/nightly-fix-status.json'), JSON.stringify({ ...failed, sha }));
     writeFileSync(join(repo, '.git/tte-gate/nightly-status.json'), JSON.stringify({ state: 'pass' }));

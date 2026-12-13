@@ -9,7 +9,7 @@ mkdirSync(scratch, { recursive: true });
 const repo = mkdtempSync(join(scratch, 'repo-'));
 
 const git = (...args: string[]): string =>
-  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: repo, encoding: 'utf8' });
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { timeout: 60_000, cwd: repo, encoding: 'utf8' });
 
 afterAll(() => {
   rmSync(repo, { recursive: true, force: true });
@@ -34,7 +34,7 @@ describe('changedFiles with C-quoted paths', () => {
     unlinkSync(join(repo, 'src/gone.ts'));
     const mod = join(ROOT, 'tools/ci/touched-specs.ts');
     const script = `import { changedFiles } from ${JSON.stringify(mod)}; console.log(JSON.stringify(changedFiles('main')));`;
-    const out = execFileSync(join(ROOT, 'node_modules/.bin/tsx'), ['-e', script], { cwd: repo, encoding: 'utf8' });
+    const out = execFileSync(join(ROOT, 'node_modules/.bin/tsx'), ['-e', script], { timeout: 60_000, cwd: repo, encoding: 'utf8' });
     expect(JSON.parse(out)).toEqual(['src/gone.ts', 'src/untracked ü.ts', 'src/with space.ts', 'src/é.ts'].sort());
   });
 });
