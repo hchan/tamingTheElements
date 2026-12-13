@@ -5,6 +5,7 @@
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { rejectArgs } from '../assets/bake-rig-args';
 import { parseJsonl, warnTorn } from './jsonl-read';
 
 export const FALLBACK_LOG_ENV = 'TTE_GATE_FALLBACK_LOG';
@@ -73,6 +74,7 @@ export function reportLines(entries: readonly FallbackEntry[]): string[] {
 }
 
 if (process.argv[1]?.endsWith('fallback-log.ts')) {
+  rejectArgs(process.argv.slice(2), 'pnpm fallbacks:report');
   const file = fallbackLogFile(process.env);
   const rc = readFallbacksCounted(process.env);
   process.stdout.write(`gate fallbacks (${file ?? 'no log file'}):\n${reportLines(rc.entries).join('\n')}${rc.torn > 0 ? `\n${String(rc.torn)} torn line(s) skipped` : ''}\n`);
