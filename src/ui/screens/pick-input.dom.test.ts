@@ -225,3 +225,18 @@ describe('pick-input targets', () => {
     sum.remove();
   });
 });
+
+describe('pick-input pad slots stay pinned to Gamepad.index', () => {
+  it('after pad A unplugs, pad B keeps driving side 1 and side 0 gets nothing', () => {
+    off();
+    const padA = { ...mkPad(), index: 0 };
+    const padB = { ...mkPad(), index: 1 };
+    pads = [padA, padB];
+    off = create(handlers());
+    frame();
+    pads = [null, padB];
+    press(padB, 0, true);
+    frame();
+    expect(calls).toEqual(['pick1']);
+  });
+});
