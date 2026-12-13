@@ -52,7 +52,7 @@ describe('gate-cache pins', () => {
 
 describe('gate-cache with a real git repo', () => {
   let dir = '';
-  const sh = (...a: string[]): string => execFileSync('git', a, { cwd: dir, encoding: 'utf8' }).trim();
+  const sh = (...a: string[]): string => execFileSync('git', a, { timeout: 60_000, cwd: dir, encoding: 'utf8' }).trim();
   const ctxFor = (base: string): Ctx => ({ cwd: dir, tree: treeKey(dir, 'worktree'), baseTree: sh('rev-parse', `${base}^{tree}`), fp: 'fp', pnpm: '10' });
   beforeAll(() => {
     mkdirSync('.scratch', { recursive: true });

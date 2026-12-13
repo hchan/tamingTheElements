@@ -19,8 +19,8 @@ describe('withGateResult (gate:commit writes the result on every exit path)', ()
   const mk = (): string => {
     mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
     const d = mkdtempSync(join(process.cwd(), '.scratch', 'gr-'));
-    execFileSync('git', ['init', '-q'], { cwd: d });
-    execFileSync('git', ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x'], { cwd: d });
+    execFileSync('git', ['init', '-q'], { timeout: 60_000, cwd: d });
+    execFileSync('git', ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x'], { timeout: 60_000, cwd: d });
     return d;
   };
   const read = (d: string): { gate: string; exit: number; sha: string } => JSON.parse(readFileSync(join(d, '.scratch', 'gate-result.json'), 'utf8')) as { gate: string; exit: number; sha: string };

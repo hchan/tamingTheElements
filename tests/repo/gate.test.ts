@@ -133,6 +133,7 @@ describe('treeKey', () => {
   let root: string;
   const git = (...args: string[]): string =>
     execFileSync('git', args, {
+      timeout: 60_000,
       cwd: root,
       encoding: 'utf8',
       env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@x', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@x' },

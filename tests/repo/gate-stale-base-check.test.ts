@@ -6,7 +6,7 @@ import { ALLOW_STALE_ENV, checkStaleBase } from '../../tools/ci/gate-stale-base'
 import { MAX_FORK_BEHIND } from '../../tools/ci/merge-queue-pure';
 
 const sh = (cwd: string, args: string[]): void => {
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, stdio: 'ignore' });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { timeout: 60_000, cwd, stdio: 'ignore' });
 };
 
 const dirs: string[] = [];

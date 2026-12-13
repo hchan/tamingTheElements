@@ -13,7 +13,7 @@ import { repoRoot as root } from './helpers/repo-root';
 const base = join(root, '.scratch', 'gate-git-dirty-paths-stamp-test', `repo-${String(process.pid)}`);
 
 const sh = (args: string[]): void => {
-  const r = spawnSync('git', args, { cwd: base, encoding: 'utf8' });
+  const r = spawnSync('git', args, { timeout: 60_000, cwd: base, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
 };
 const put = (name: string, text: string): void => {

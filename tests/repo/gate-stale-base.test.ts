@@ -30,7 +30,7 @@ describe('gate:fast stale base verdict', () => {
 
 describe('gate:commit call site', () => {
   const sh = (cwd: string, args: string[]): void => {
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, stdio: 'ignore' });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { timeout: 60_000, cwd, stdio: 'ignore' });
   };
   const staleRepo = (): string => {
     mkdirSync('.scratch', { recursive: true });

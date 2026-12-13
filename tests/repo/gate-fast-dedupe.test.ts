@@ -9,7 +9,7 @@ import { INFLIGHT_POLL_MS, dedupeFast, dedupeLoop, isFastCmd, pollMsFromEnv, typ
 
 describe('gate:fast dedupe before the cpu-slot', () => {
   let dir = '';
-  const sh = (...a: string[]): string => execFileSync('git', a, { cwd: dir, encoding: 'utf8' }).trim();
+  const sh = (...a: string[]): string => execFileSync('git', a, { timeout: 60_000, cwd: dir, encoding: 'utf8' }).trim();
   const ctx = (): Ctx => ({ cwd: dir, tree: treeKey(dir, 'worktree'), baseTree: sh('rev-parse', 'HEAD^{tree}'), fp: 'fp', pnpm: '10' });
   const held = new Set<string>();
   let slots = 0;

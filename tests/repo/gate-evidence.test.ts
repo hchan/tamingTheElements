@@ -20,7 +20,7 @@ describe('recordGateEvidence', () => {
   beforeEach(() => {
     mkdirSync(resolve('.scratch'), { recursive: true });
     dir = mkdtempSync(join(resolve('.scratch'), 'gate-evidence-'));
-    const g = (...a: string[]): void => { execFileSync('git', a, { cwd: dir, stdio: 'ignore' }); };
+    const g = (...a: string[]): void => { execFileSync('git', a, { timeout: 60_000, cwd: dir, stdio: 'ignore' }); };
     g('init', '-q');
     g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x');
   });
@@ -29,7 +29,7 @@ describe('recordGateEvidence', () => {
 
   it('appends one row with sha, tree, check, verdict, coverage, ranOn, logRef', () => {
     recordGateEvidence(dir, 'gate-commit', 0);
-    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { timeout: 60_000, cwd: dir, encoding: 'utf8' }).trim();
     expect(rows()).toEqual([expect.objectContaining({ sha, check: 'gate-commit', verdict: 'ok', coverage: 'full', ranOn: 'mac-gate' })]);
     expect(rows()[0]?.logRef).toContain('gate-logs');
   });
