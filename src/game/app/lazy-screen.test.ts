@@ -26,6 +26,40 @@ describe('lazyScreen', () => {
     expect(log).toEqual(['mount a', 'unmount', 'mount b']);
   });
 
+  it('focuses the heading once the lazy mount adds it when focus was lost to body', async () => {
+    const make = lazyScreen(
+      () => Promise.resolve({}),
+      'X',
+      (_m, c) => { c.innerHTML = '<h1>T</h1><button>b</button>'; },
+      () => undefined,
+    );
+    const host = document.createElement('div');
+    document.body.append(host);
+    const old = document.createElement('button');
+    host.append(old);
+    old.focus();
+    old.remove();
+    const c = document.createElement('div');
+    host.append(c);
+    make(null).mount(c);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.activeElement).toBe(c.querySelector('h1'));
+  });
+
+  it('does not steal focus a screen moved itself', async () => {
+    const make = lazyScreen(
+      () => Promise.resolve({}),
+      'X',
+      (_m, c) => { c.innerHTML = '<h1>T</h1><button id="mine">b</button>'; c.querySelector<HTMLElement>('#mine')?.focus(); },
+      () => undefined,
+    );
+    const c = document.createElement('div');
+    document.body.append(c);
+    make(null).mount(c);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.activeElement?.id).toBe('mine');
+  });
+
   it('does not navigate to the menu when the visit was left before the load failed', async () => {
     let reject: (e: Error) => void = () => undefined;
     const load = () => new Promise<object>((_, rej) => { reject = rej; });
