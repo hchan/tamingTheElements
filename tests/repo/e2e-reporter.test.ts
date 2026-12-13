@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import E2eReporter, { lastStepOf } from '../../tools/ci/e2e-reporter';
+import E2eReporter, { lastStepOf, resolveSha } from '../../tools/ci/e2e-reporter';
 
 const dir = join(process.cwd(), '.scratch', 'e2e-reporter-test', String(process.pid));
 const step = (title: string, extra: object = {}): never => ({ title, category: 'pw:api', steps: [], ...extra }) as never;
@@ -75,5 +75,17 @@ describe('E2eReporter', () => {
     const rep = new E2eReporter();
     expect(() => { rep.onTestEnd({} as never, {} as never); }).not.toThrow();
     expect(() => { rep.onEnd({ status: 'passed', duration: 1 } as never); }).not.toThrow();
+  });
+});
+
+describe('resolveSha', () => {
+  it('prefers the env sha, then git, else unknown with one warning', () => {
+    const warns: string[] = [];
+    expect(resolveSha('abc', () => 'zzz', (m) => warns.push(m))).toBe('abc');
+    expect(resolveSha('', () => 'def\n', (m) => warns.push(m))).toBe('def');
+    expect(warns).toEqual([]);
+    expect(resolveSha(undefined, () => '', (m) => warns.push(m))).toBe('unknown');
+    expect(resolveSha(undefined, () => { throw new Error('no git'); }, (m) => warns.push(m))).toBe('unknown');
+    expect(warns).toHaveLength(2);
   });
 });

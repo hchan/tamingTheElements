@@ -19,6 +19,20 @@ const warn = (what: string, e: unknown): void => {
 const firstLine = (s: string | undefined): string => (s ?? '').split('\n').find((l) => l.trim() !== '') ?? '';
 
 /** Deepest failing step, else the last api/expect/test.step leaf. */
+/** Commit sha of the run: the job's, else git HEAD, else the literal `unknown` (never empty, so sha matching cannot pair it with a real commit). */
+export function resolveSha(envSha: string | undefined, git: () => string | null | undefined, warn: (m: string) => void): string {
+  if (envSha) return envSha;
+  let out = '';
+  try {
+    out = (git() ?? '').trim();
+  } catch {
+    out = '';
+  }
+  if (out) return out;
+  warn('e2e-reporter: could not resolve the commit sha (TTE_JOB_SHA unset, git rev-parse HEAD failed); using "unknown"');
+  return 'unknown';
+}
+
 export function lastStepOf(steps: readonly TestStep[]): string {
   let failing = '';
   let leaf = '';
@@ -130,7 +144,7 @@ export default class E2eReporter implements Reporter {
       const ideas = ideasOpen(root);
       const classified = rows.map((r) => classify(r, known, ideas));
       const v = verdict(classified, result.status);
-      const sha = process.env['TTE_JOB_SHA'] || spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim();
+      const sha = resolveSha(process.env['TTE_JOB_SHA'], () => spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout, (m) => process.stderr.write(`${m}\n`));
       const md = renderMarkdown(
         classified,
         {
