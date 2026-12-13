@@ -155,7 +155,13 @@ export function main(argv: readonly string[], root = process.cwd()): void {
     process.exitCode = 2;
     return;
   }
-  const common = (spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root, encoding: 'utf8' }).stdout ?? '').trim();
+  const r = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root, encoding: 'utf8' });
+  const common = (r.stdout ?? '').trim();
+  if (r.status !== 0 || common === '') {
+    console.error(`known-red: cannot find the git common dir for ${root}`);
+    process.exitCode = 1;
+    return;
+  }
   const histPath = join(common, 'tte-gate', 'nightly-history.jsonl');
   let lines: string[] = [];
   if (existsSync(histPath)) {
