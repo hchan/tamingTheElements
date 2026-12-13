@@ -4,12 +4,12 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { cleansOutput, VISUAL_MODES, visualPlaywrightArgs } from './run-modes';
+import { captureSummary, cleansOutput, visualArgs } from './run-modes';
 
 const mode = process.argv[2] ?? '';
-const projects = visualPlaywrightArgs(mode);
-if (projects === undefined) {
-  console.error(`usage: tsx tools/visual/run.ts <${VISUAL_MODES.join('|')}>`);
+const parsed = visualArgs(process.argv.slice(2));
+if ('error' in parsed) {
+  console.error(parsed.error);
   process.exit(2);
 }
 
@@ -19,13 +19,11 @@ if (cleansOutput(mode)) {
   rmSync(join(process.cwd(), 'test-results', 'visual-run'), { recursive: true, force: true });
 }
 
-const r = spawnSync('corepack', ['pnpm', 'exec', 'playwright', 'test', '--config', 'playwright.visual.config.ts', ...projects], {
+const r = spawnSync('corepack', ['pnpm', 'exec', 'playwright', 'test', '--config', 'playwright.visual.config.ts', ...parsed.args], {
   stdio: 'inherit',
 });
 
 if (mode === 'capture' && existsSync(join(out, 'manifest.json'))) {
-  const m = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8')) as { entries: { file: string; note: string }[] };
-  console.log(`\nvisual:capture wrote ${String(m.entries.length)} screenshots to ${out}`);
-  for (const e of m.entries) console.log(`  ${e.file}`);
+  for (const line of captureSummary(readFileSync(join(out, 'manifest.json'), 'utf8'), out)) console.log(line);
 }
 process.exit(r.status ?? 1);
