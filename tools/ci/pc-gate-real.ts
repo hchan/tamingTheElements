@@ -71,6 +71,8 @@ export interface GateQueue {
   cancel(rawId: string): Promise<void>;
   /** True when the job is still waiting behind others in its lane (not executing). Absent or throwing: unknown, treated as not queued. */
   queued?(rawId: string): Promise<boolean>;
+  /** Jobs waiting ahead of the job in its lane (0 = executing or next). Used by `status` to show the live place. */
+  ahead?(rawId: string): Promise<number>;
   /** The server's own state for the job; preferred over `queued` when present. */
   state?(rawId: string): Promise<'queued' | 'running' | 'final' | 'missing'>;
 }
@@ -93,5 +95,6 @@ export function realQueue(env: Readonly<Record<string, string | undefined>>, rep
     cancel: async (rawId) => abortAfter(q().cancelRaw(rawId), CALL_TIMEOUT_MS),
     state: async (rawId) => abortAfter(q().jobState?.(rawId) ?? Promise.reject(new CtlError('job state unsupported', NOT_RUN_UNREACHABLE)), CALL_TIMEOUT_MS),
     queued: async (rawId) => (await abortAfter(q().ahead(rawId), CALL_TIMEOUT_MS)) > 0,
+    ahead: async (rawId) => abortAfter(q().ahead(rawId), CALL_TIMEOUT_MS),
   };
 }
