@@ -7,5 +7,5 @@ describe('worktree-prune CLI bad argument', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('Unknown argument');
     expect(r.stderr).not.toContain('    at ');
-  }, 60000);
+  });
 });
