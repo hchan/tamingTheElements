@@ -63,13 +63,22 @@ export function readChatReports(storage: ChatReportStorage): ChatReport[] {
   }
 }
 
-/** Appends a report, dropping the oldest beyond the cap. Storage failure only loses persistence. */
-export function appendChatReport(storage: ChatReportStorage, report: ChatReport): ChatReport[] {
+function writeReports(storage: ChatReportStorage, report: ChatReport): { next: ChatReport[]; saved: boolean } {
   const next = [...readChatReports(storage), report].slice(-CHAT_REPORT_MAX_REPORTS);
   try {
     storage.setItem(CHAT_REPORT_KEY, JSON.stringify(next));
+    return { next, saved: true };
   } catch {
-    /* quota or disabled storage */
+    return { next, saved: false }; // quota or disabled storage
   }
-  return next;
+}
+
+/** Appends a report, dropping the oldest beyond the cap. Returns whether it was persisted. */
+export function tryAppendChatReport(storage: ChatReportStorage, report: ChatReport): boolean {
+  return writeReports(storage, report).saved;
+}
+
+/** Appends a report, dropping the oldest beyond the cap. Storage failure only loses persistence. */
+export function appendChatReport(storage: ChatReportStorage, report: ChatReport): ChatReport[] {
+  return writeReports(storage, report).next;
 }

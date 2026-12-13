@@ -118,6 +118,11 @@ export class ChatChannel {
     return this.log.map((x) => ({ id: x.id, own: x.own, seq: x.seq, text: this.filter ? maskRude(x.raw) : x.raw, failure: x.failure }));
   }
 
+  /** Same lines with the raw (bidi-stripped, unmasked) text, for reports; never rendered. */
+  rawLines(): readonly ChatLine[] {
+    return this.log.map((x) => ({ id: x.id, own: x.own, seq: x.seq, text: x.raw, failure: x.failure }));
+  }
+
   /** True after the relay's per-match limit (or the local one): sending stays off until `reset`. */
   limitReached(): boolean { return this.limited || this.ownSent >= CHAT_MAX_PER_SENDER; }
   muted(): boolean { return this.isMuted; }

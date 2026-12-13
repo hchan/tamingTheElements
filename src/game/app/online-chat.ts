@@ -24,6 +24,7 @@ const CHAT_TEXT = {
   undelivered: 'Opponent is away; not delivered',
   reported: 'Reported',
   nothingToReport: 'Nothing to report',
+  reportNotSaved: 'Could not save the report',
   emotesOnly: 'Emotes only',
   wait: (s: number): string => `Wait ${String(s)} s`,
 } as const;
@@ -89,14 +90,14 @@ function createLogRenderer(view: ChatView, channel: ChatChannel): { opened(): vo
   return { opened: () => { unread = 0; } };
 }
 
-/** The button files via `report` (true when something was filed) and shows the outcome in the note. */
-function mountReportButton(view: ChatView, report: () => boolean): void {
+/** The button files via `report` (returns the note to show). */
+function mountReportButton(view: ChatView, report: () => string): void {
   const b = el('button', 'chat-mute', 'Report');
   b.id = 'chatReport';
   b.type = 'button';
   b.setAttribute('aria-label', 'Report opponent chat');
   b.setAttribute('aria-describedby', 'chatNote');
-  b.addEventListener('click', () => { view.setNote(report() ? CHAT_TEXT.reported : CHAT_TEXT.nothingToReport); });
+  b.addEventListener('click', () => { view.setNote(report()); });
   view.root.querySelector('.chat-head')?.append(b);
 }
 
@@ -180,7 +181,10 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
     if (prefs.chatOn && chatVisibleIn(state) && client?.chatSupported() === true) view.show();
     else view.hide();
   };
-  mountReportButton(view, () => reportPeerLines(channel.lines(), matchId, now(), 'chat', storage) !== undefined);
+  mountReportButton(view, () => {
+    const r = reportPeerLines(channel.rawLines(), matchId, now(), 'chat', storage);
+    return r.kind === 'report' ? CHAT_TEXT.reported : r.kind === 'empty' ? CHAT_TEXT.nothingToReport : CHAT_TEXT.reportNotSaved;
+  });
   const log = createLogRenderer(view, channel);
   const open = (): void => {
     view.setOpen(true);
