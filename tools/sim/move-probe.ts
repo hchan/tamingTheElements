@@ -44,6 +44,20 @@ export function probeRace(race: string): string[] {
   return out;
 }
 
+export const USAGE = 'usage: pnpm exec tsx tools/sim/move-probe.ts [--help]';
+
+export type ProbeArgs = { kind: 'run' } | { kind: 'help' } | { kind: 'error'; message: string };
+
+/** Pure argument parser: no flags besides --help; anything else is an error. */
+export function parseProbeArgs(argv: readonly string[]): ProbeArgs {
+  const unknown = argv.filter((a) => a !== '--help');
+  if (unknown.length > 0) return { kind: 'error', message: `unknown argument ${unknown.map((a) => JSON.stringify(a)).join(', ')}\n${USAGE}` };
+  return argv.length > 0 ? { kind: 'help' } : { kind: 'run' };
+}
+
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const parsed = parseProbeArgs(process.argv.slice(2));
+  if (parsed.kind === 'help') { console.log(USAGE); process.exit(0); }
+  if (parsed.kind === 'error') { console.error(parsed.message); process.exit(2); }
   for (const race of PROBE_RACES) for (const line of probeRace(race)) console.log(line);
 }
