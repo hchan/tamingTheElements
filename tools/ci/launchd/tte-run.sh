@@ -3,17 +3,22 @@
 # Start beat, own process group, external timeout (TERM, then KILL after 10 s, exit 124), end beat.
 # Beats: <git common dir>/tte-gate/beats/<label>.json. The command's exit code passes through unchanged.
 label=""; timeout=""
+usage() { echo "usage: tte-run.sh --label L --timeout SEC -- cmd args..." >&2; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
-    --label) label="$2"; shift 2 ;;
-    --timeout) timeout="$2"; shift 2 ;;
+    --label|--timeout)
+      if [ $# -lt 2 ]; then echo "tte-run.sh: $1 needs a value" >&2; usage; fi
+      if [ "$1" = "--label" ]; then label="$2"; else timeout="$2"; fi
+      shift 2 ;;
     --) shift; break ;;
     *) echo "tte-run.sh: unknown argument $1" >&2; exit 2 ;;
   esac
 done
 if [ -z "$label" ] || [ -z "$timeout" ] || [ $# -eq 0 ]; then
-  echo "usage: tte-run.sh --label L --timeout SEC -- cmd args..." >&2; exit 2
+  usage
 fi
+case "$timeout" in *[!0-9]*) echo "tte-run.sh: --timeout must be a positive integer" >&2; usage ;; esac
+if [ "$timeout" -le 0 ]; then echo "tte-run.sh: --timeout must be a positive integer" >&2; usage; fi
 case "$label" in *[!A-Za-z0-9._-]*) echo "tte-run.sh: bad label" >&2; exit 2 ;; esac
 
 if [ -n "${TTE_BEATS_DIR:-}" ]; then
