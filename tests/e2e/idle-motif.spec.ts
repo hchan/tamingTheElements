@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Idle body motifs (idea idle-element-auras, IA3): a standing hero moves a little in its own way (treenoc sways, sindarosa
 // flexes its wings); walking and reduced motion add nothing. Checked through the sheets probe (wall-clock animation, so bounds
@@ -11,7 +11,7 @@ const probe = (page: Page): Promise<Drawn[]> =>
 async function start(page: Page, hero: string): Promise<void> {
   await page.goto(`/?ff=arenaDemo,arcade&seed=7&hero=${hero}&foe=dummy`);
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 }
 

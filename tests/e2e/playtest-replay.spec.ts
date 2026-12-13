@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { characters, collectErrors, newGameToGarrison, startBattle, waitForRoute } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 const START = '/?manual=1&seed=7&ff=record';
 
@@ -74,7 +75,7 @@ test('a recorded scripted playtest downloads and verifies in the replay viewer',
   // Load it in the viewer: it plays back the recorded commands and every checkpoint hash matches.
   await page.goto('/#replay');
   await page.locator('#replayFile').setInputFiles(file);
-  await page.waitForFunction(`window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena`);
+  await waitFor(page, 'replay viewer arena scene', `window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena`);
   await page.locator('#replay2x').click();
   await expect(page.locator('#replayStatus')).toContainText('OK', { timeout: 120_000 });
   expect(await page.evaluate<number>(`window.__TTE__.state().tick`)).toBe(replay.header.tickCount);

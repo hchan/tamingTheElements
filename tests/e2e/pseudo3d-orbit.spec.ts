@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Pseudo-3D stun orbit (P3D-2): a stun with no latch gives the reel look, four motes on a tilted ellipse, the far half drawn
 // behind the hero and the near half in front. Reduced motion holds still with two and two. SHOT_DIR=<dir> saves a frame strip
@@ -36,7 +37,7 @@ async function stunned(page: Page): Promise<void> {
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('AI race').selectOption(process.env['FOE'] ?? 'curomo');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   const card = page.getByRole('button', { name: 'Got it' });
   if (await card.isVisible()) await card.click();
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);

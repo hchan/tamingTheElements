@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Idle element auras (ideas/done/idle-element-auras.md, IA2): every active hero carries a faint element look (fire embers
 // and heat, air wisps and a rare spark, earth grit and pebbles, water motes and a sheen) that scales with its tier, stops
@@ -67,7 +68,7 @@ async function setup(page: Page, race: string): Promise<void> {
   await page.getByLabel('Your race').selectOption(race);
   await page.getByLabel('AI race').selectOption(race);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await step(page, INTRO);
   await step(page, 40);
   await frames(page);
