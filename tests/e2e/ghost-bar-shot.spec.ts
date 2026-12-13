@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Life-bar ghost segment (QA r39): a hit drops the bar at once and a pale segment lingers, then drains. Shots to $SHOT_DIR when set.
@@ -73,6 +73,7 @@ for (const [width, height] of [[1280, 720]] as const) {
     test.setTimeout(180_000); // four SwiftShader screenshots at about 11 s each plus the hit search
     for (const two of [false, true]) {
       test(`ghost segment after a hit (${two ? '2v2' : '1v1'})`, async ({ page }, info) => {
+        const errors = collectErrors(page);
         await hitFoe(page, two, async () => {
           // Before the hit the bar is a plain fill: no ghost-coloured pixels.
           expect(await ghostPixels(page)).toBe(0);
@@ -85,6 +86,7 @@ for (const [width, height] of [[1280, 720]] as const) {
         // ...and it drains away after the hold.
         await drained(page);
         expect(await ghostPixels(page), 'ghost bar pixels settle to zero').toBe(0);
+        expect(errors).toEqual([]);
       });
     }
   });
@@ -93,6 +95,7 @@ for (const [width, height] of [[1280, 720]] as const) {
 // Bench chip ghost: a hero hit and then tagged out keeps its lost-life segment on the mini bar under its bench portrait (team 0, chip 0: x 434-502, y 131).
 test('bench chip keeps the ghost trail after a tag-out', async ({ page }, info) => {
   test.setTimeout(180_000);
+  const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Team').selectOption('2');
   await page.getByLabel('Your race').selectOption('sindarosa');
@@ -116,4 +119,5 @@ test('bench chip keeps the ghost trail after a tag-out', async ({ page }, info) 
   expect(await ghostPixels(page, chip)).toBeGreaterThanOrEqual(8);
   await drained(page);
   expect(await ghostPixels(page, chip), 'chip ghost bar pixels settle to zero').toBe(0);
+  expect(errors).toEqual([]);
 });

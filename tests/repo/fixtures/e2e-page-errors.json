@@ -1,7 +1,5 @@
 [
   "battle-failures.spec.ts",
-  "garrison-hover-shot.spec.ts",
-  "ghost-bar-shot.spec.ts",
   "gpu-layer-cost.spec.ts",
   "hero-facing-action-shots.spec.ts",
   "hero-facing-end-shots.spec.ts",
@@ -17,7 +15,6 @@
   "online-p2-action-bar.spec.ts",
   "online-quick.spec.ts",
   "online-result.spec.ts",
-  "pause-menu.spec.ts",
   "perf.spec.ts",
   "pseudo3d-depth.spec.ts",
   "signature-fx.spec.ts",
