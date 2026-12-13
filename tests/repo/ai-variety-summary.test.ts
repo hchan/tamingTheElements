@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe as suite, expect, it } from 'vitest';
@@ -82,6 +83,30 @@ suite('ai-variety-summary', () => {
     it('compares when all four files loaded', () => {
       expect(classicVerdict(withClassic(500), withClassic(500))).toBe('true');
       expect(classicVerdict(withClassic(500), withClassic(501))).toBe('false');
+    });
+  });
+
+  suite('cli arguments', () => {
+    const run = (...args: string[]) =>
+      spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/sim/ai-variety-summary.ts', ...args], {
+        cwd: resolve(import.meta.dirname, '../..'),
+        encoding: 'utf8',
+      });
+
+    it('rejects an unknown flag with status 2 and prints no folder section', () => {
+      const r = run('--bogus');
+      expect(r.status).toBe(2);
+      expect(r.stdout + r.stderr).not.toContain('== --bogus');
+    });
+
+    it('prints usage and exits 0 for --help', () => {
+      const r = run('--help');
+      expect(r.status).toBe(0);
+      expect(r.stdout + r.stderr).toContain('usage');
+    });
+
+    it('exits 2 when a folder does not exist', () => {
+      expect(run('.scratch/ai-var-no-such-dir').status).toBe(2);
     });
   });
 });
