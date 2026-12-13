@@ -16,7 +16,7 @@ Arcade ruleset only, behind a data flag `GEMS_ON` (default false). With the flag
 | Duration | 600 ticks (12 s). A second pickup replaces the active one and restarts the timer (it can only be a different kind, by no-repeat) |
 | Placement | Dedicated sfc32 stream (separate from combat streams). Two gems drawn on one half and mirrored; the third on the centre line. Integer positions |
 | Placement limits (estimate) | >= 160 px from each spawn, >= 96 px from a hazard patch or other gem, on walkable ground (not pit or platform edge). Redraw up to 8 times, then use the fixed mirrored slot table in the data file |
-| Size cap | Giant scales damage and strength by `scalePm` 2000, hurtbox by at most 1500 pm (estimate); speed unchanged. Bigger is easier to hit, hits harder |
+| Size cap | Giant scales damage and strength by `scalePm` 1700, hurtbox by at most 1500 pm (estimate); speed unchanged. Bigger is easier to hit, hits harder |
 
 ## Power-ups
 
@@ -24,7 +24,7 @@ All effects are integer permille or sign-step steering; no trigonometry.
 
 | Element | 1 | 2 | 3 |
 |---|---|---|---|
-| Fire | Homing shot (sign-step steering toward foe each tick) | Double missile (hit size and damage 2000 pm) | Giant (see size cap) |
+| Fire | Homing shot (sign-step steering toward foe each tick) | Double missile (hit size and damage 1700 pm) | Giant (see size cap) |
 | Water | Splitting shards (3 shards on hit or at max range) | Tidal slow (stronger slow on hit) | Bubble guard (absorbs one hit) |
 | Earth | Rolling boulder (pierces the foe once) | Stone skin (damage taken -30 %, estimate) | Quake step (landing or dash shockwave staggers) |
 | Air | Pulling gust (pulls foe toward caster) | Tailwind (+25 % move speed, estimate) | Slipstream (cooldowns recover 50 % faster, estimate) |
