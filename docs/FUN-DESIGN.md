@@ -1568,8 +1568,9 @@ How each is measured with existing tools, and what is new:
   least once, no race at 0% or 100%, median round 30-120 s, re-run identical). It must stay under 15 s.
 - Nightly: `.github/workflows/nightly.yml` adds the Arcade balance compare and `fun:report` (a `fun:compare` is not built), and uploads
   `fun-report.json`.
-- Replays: `pnpm replay:verify` works unchanged. A new `pnpm fun:report --replay <file>` re-simulates a human playtest
-  replay and prints the same metrics, so owner playtests and bot runs are comparable.
+- Replays: `pnpm replay:verify` works unchanged. A replay mode for `fun:report` (re-simulating a human playtest replay and
+  printing the same metrics, so owner playtests and bot runs are comparable) is not built yet; until it is, use
+  `pnpm replay:verify <file>`.
 - e2e: extend `ArenaProbe` (`src/game/platform/test-hook.ts`) with `events(n)` (the last n event kinds and ticks) and
   `arcade()` (meter, combo, phase, timer). New `tests/e2e/arcade.spec.ts`: start an Arcade match with `?ff=arcade`, step
   scripted inputs, assert `hitConfirmed` and the fx calls in the same tick, a super's freeze length, and a round
@@ -1754,9 +1755,9 @@ Scorecard (1 to 5 each, Classic and Arcade): "I understood why I got hit", "Hits
 once", "The AI felt like a person", "I wanted another round". Plus yes or no: "Something felt cheap", with the round
 and roughly when, so the replay can be found.
 
-Hand over: the downloaded replays and the scorecard. The coordinator runs `pnpm replay:verify <file>` and
-`pnpm fun:report --replay <file>` and compares the human numbers (round length, first hit, combos, supers, comeback) with
-the bot tournament. Arcade passes the playtest when it beats Classic on at least 4 of 5 questions and "another round" is
+Hand over: the downloaded replays and the scorecard. The coordinator runs `pnpm replay:verify <file>` (a replay mode for
+`fun:report` is not built yet, so the human numbers come from the scorecard) and compares the human numbers (round length,
+first hit, combos, supers, comeback) with the bot tournament. Arcade passes the playtest when it beats Classic on at least 4 of 5 questions and "another round" is
 4 or more.
 
 ### WP-arcade-2v2-tune (SIM_VERSION 22): 2v2 rounds that finish
