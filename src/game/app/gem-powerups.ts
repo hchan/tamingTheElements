@@ -1,14 +1,14 @@
 import { clamp01 } from '../views/pose-math';
 import type { Element } from '@core/index';
 
-/** Element gems, presentation/data model (design: ideas/done/element-gems-design.md). Pure data and helpers; the sim is not wired yet. */
+/** Element gems, presentation/data model (design: ideas/done/element-gems-design.md). Pure data and helpers. The numeric constants are view copies of src/core/data/gems.ts and must match it (gem-powerups-consts.test.ts checks). */
 export const GEMS_ON = true;
 /** Gems placed per round (design decision 2). */
 export const GEMS_PER_ROUND = 3;
 /** Power-up length in ticks at 50 Hz, 12 s (decision 3; estimate). */
 export const GEM_BUFF_TICKS = 600;
 /** Giant buff: full strength factor and the hurtbox cap, in permille (decision 8; estimate). */
-export const GIANT_SCALE_PM = 2000;
+export const GIANT_SCALE_PM = 1700;
 export const GIANT_HURTBOX_CAP_PM = 1500;
 
 export interface PowerUp { readonly id: string; readonly name: string; readonly blurb: string }
