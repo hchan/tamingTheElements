@@ -9,7 +9,7 @@ const MATCH = resolve('.claude/hooks/push-match.mjs');
 const SCRATCH = resolve('.scratch');
 
 const parse = (command: string, cwd: string): string[] => {
-  const r = spawnSync('node', [MATCH, '--cli'], { input: JSON.stringify({ cwd, tool_input: { command } }), encoding: 'utf8' });
+  const r = spawnSync('node', [MATCH, '--cli'], { input: JSON.stringify({ cwd, tool_input: { command } }), encoding: 'utf8', timeout: 60_000 });
   expect(r.status).toBe(0);
   return r.stdout.split('\n').filter(Boolean);
 };
@@ -61,7 +61,7 @@ describe('push-match.mjs', () => {
   });
 
   it('exits non-zero on a payload that is not JSON', () => {
-    expect(spawnSync('node', [MATCH, '--cli'], { input: 'nope', encoding: 'utf8' }).status).not.toBe(0);
+    expect(spawnSync('node', [MATCH, '--cli'], { input: 'nope', encoding: 'utf8', timeout: 60_000 }).status).not.toBe(0);
   });
 });
 
@@ -89,8 +89,7 @@ describe('pre-push-local-ci.sh', () => {
         FAKE_BIN: bin,
         FAKE_RC: '0',
         ...env,
-      },
-    });
+      }, timeout: 120_000 });
     return { code: r.status, out: r.stdout, err: r.stderr };
   };
 

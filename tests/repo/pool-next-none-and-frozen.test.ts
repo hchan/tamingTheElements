@@ -41,9 +41,9 @@ describe('pool:check --next (CLI in a temp repo)', () => {
   mkdirSync(base, { recursive: true });
   const repo = mkdtempSync(join(base, 'repo-'));
   afterAll(() => { rmSync(repo, { recursive: true, force: true }); rmSync(base, { recursive: true, force: true }); });
-  const g = (...a: string[]): void => { const r = spawnSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); };
+  const g = (...a: string[]): void => { const r = spawnSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8', timeout: 60_000 }); if (r.status !== 0) throw new Error(r.stderr); };
   const put = (rel: string, text: string): void => { mkdirSync(join(repo, rel, '..'), { recursive: true }); writeFileSync(join(repo, rel), text); };
-  const run = (env: Record<string, string> = {}) => spawnSync(join(process.cwd(), 'node_modules/.bin/tsx'), [join(process.cwd(), 'tools/ci/pool-check.ts'), '--next'], { cwd: repo, encoding: 'utf8', env: { ...process.env, TTE_POOL_BATTERY: '90', ...env } });
+  const run = (env: Record<string, string> = {}) => spawnSync(join(process.cwd(), 'node_modules/.bin/tsx'), [join(process.cwd(), 'tools/ci/pool-check.ts'), '--next'], { cwd: repo, encoding: 'utf8', env: { ...process.env, TTE_POOL_BATTERY: '90', ...env }, timeout: 120_000 });
 
   it('none-for-phase-1 is a candidate; a body naming nightly-push.ts is blocked frozen', () => {
     g('init', '-q', '-b', 'main');

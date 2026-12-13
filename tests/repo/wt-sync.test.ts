@@ -6,7 +6,7 @@ import { syncToMain } from '../../tools/ci/wt-sync';
 
 /** Runs git; stderr is captured and must stay empty (no "adding embedded git repository" hint). */
 const g = (cwd: string, ...a: string[]) => {
-  const r = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+  const r = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8', timeout: 60_000 });
   expect(r.stderr, `git ${a.join(' ')}`).toBe('');
   expect(r.status, `git ${a.join(' ')}`).toBe(0);
   return r.stdout.trim();

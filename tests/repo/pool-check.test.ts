@@ -160,7 +160,7 @@ describe('pool-check', () => {
     mkdirSync(join(repo, 'ideas/brainstorm'), { recursive: true });
     mkdirSync(join(repo, 'ideas/in-progress'), { recursive: true });
     mkdirSync(join(repo, 'ideas/done'), { recursive: true });
-    const g = (...a: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8' });
+    const g = (...a: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8', timeout: 60_000 });
     g('init', '-q', '-b', 'main');
     writeFileSync(join(repo, 'ideas/brainstorm/s.md'), '# Something else\nopen work');
     writeFileSync(join(repo, 'ideas/in-progress/t.md'), '# Other\nopen work');
@@ -168,7 +168,7 @@ describe('pool-check', () => {
     g('commit', '-q', '--allow-empty', '-m', 'Merge Merge part one (s)');
     g('commit', '-q', '--allow-empty', '-m', 'Merge Merge part one (t)');
     const git = (a: string[]): string => g(...a);
-    const has = (p: string): boolean => { try { execFileSync('git', ['-C', repo, 'cat-file', '-e', `HEAD:${p}`], { stdio: 'ignore' }); return true; } catch { return false; } };
+    const has = (p: string): boolean => { try { execFileSync('git', ['-C', repo, 'cat-file', '-e', `HEAD:${p}`], { stdio: 'ignore', timeout: 60_000 }); return true; } catch { return false; } };
     expect(slugDoneReason('s', [], git, has, () => '# Something else\nopen work')).toBeUndefined();
     expect(slugDoneReason('t', [], git, has, () => '# Other\nopen work')).toBeUndefined();
     expect(slugDoneReason('s', [], git, has, () => '# x', 'merged: abc Merge Merge part one (s)')).toBeUndefined();
@@ -195,7 +195,7 @@ describe('pool-check', () => {
   it('queuedDoneReason: a done file on another unmerged branch is done, with an untracked brainstorm draft present; own branch is ignored', () => {
     const repo = join(root, 'q');
     mkdirSync(join(repo, 'ideas/done'), { recursive: true });
-    const g = (...a: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8' });
+    const g = (...a: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8', timeout: 60_000 });
     g('init', '-q', '-b', 'main');
     writeFileSync(join(repo, 'a.txt'), 'a');
     g('add', '-A'); g('commit', '-qm', 'init');
@@ -206,7 +206,7 @@ describe('pool-check', () => {
     mkdirSync(join(repo, 'ideas/brainstorm'), { recursive: true });
     writeFileSync(join(repo, 'ideas/brainstorm/s.md'), 'TODO');
     const git = (a: string[], input?: string, binary?: boolean): string =>
-      execFileSync('git', ['-C', repo, ...a], { encoding: binary ? 'latin1' : 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'] });
+      execFileSync('git', ['-C', repo, ...a], { encoding: binary ? 'latin1' : 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'], timeout: 60_000 });
     expect(queuedDoneReason('s', 'builder-2', git)).toMatch(/builder-1/);
     expect(queuedDoneReason('s', 'builder-1', git)).toBeUndefined();
     expect(queuedDoneReason('other', 'builder-2', git)).toBeUndefined();
@@ -217,7 +217,7 @@ describe('pool-check', () => {
 describe('battery floor', () => {
   const tsx = join(process.cwd(), 'node_modules/.bin/tsx');
   const script = join(process.cwd(), 'tools/ci/pool-check.ts');
-  const run = (cwd: string, batt: string, args: string[]) => spawnSync(tsx, [script, ...args], { cwd, encoding: 'utf8', env: { ...process.env, TTE_POOL_BATTERY: batt } });
+  const run = (cwd: string, batt: string, args: string[]) => spawnSync(tsx, [script, ...args], { cwd, encoding: 'utf8', timeout: 120_000, env: { ...process.env, TTE_POOL_BATTERY: batt } });
   it('verdict is low at or under the floor, ok above, and never low when unreadable', () => {
     expect(batteryVerdict(BATTERY_FLOOR_PCT).low).toBe(true);
     expect(batteryVerdict(BATTERY_FLOOR_PCT + 1).low).toBe(false);
@@ -229,7 +229,7 @@ describe('battery floor', () => {
     expect(parseBatteryPct('No batteries available')).toBeUndefined();
   });
   it('--claim exits 18 at 20% without claiming, proceeds at 21%; unreadable does not block', () => {
-    spawnSync('git', ['init', '-q'], { cwd: root });
+    spawnSync('git', ['init', '-q'], { cwd: root, timeout: 60_000 });
     mkdirSync(join(root, '.claude'), { recursive: true });
     writeFileSync(join(root, '.claude/agent-pool.on'), '');
     expect(run(root, '20', ['--battery']).status).toBe(EXIT_BATTERY_LOW);

@@ -12,7 +12,7 @@ const root = mkdtempSync(join(base, 'wtprune-'));
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 
 const g = (cwd: string, ...a: string[]): string =>
-  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
 
 const HOUR = 3_600_000;
 const opts = (o: Partial<PruneOptions> = {}): PruneOptions => ({ apply: false, minAge: 60, max: 25, salvage: false, classes: false, ...o });
@@ -41,7 +41,7 @@ beforeEach(() => {
 /** Rewrite every file mtime and the newest reflog entry epoch to `hoursAgo` (file mtime of logs/HEAD stays "now"). */
 function age(wt: string, hoursAgo: number): void {
   const t = new Date(Date.now() - hoursAgo * HOUR);
-  execFileSync('find', [wt, '-name', '.git', '-prune', '-o', '-exec', 'touch', '-h', '-t', fmt(t), '{}', '+']);
+  execFileSync('find', [wt, '-name', '.git', '-prune', '-o', '-exec', 'touch', '-h', '-t', fmt(t), '{}', '+'], { timeout: 60_000 });
   const gd = /gitdir: (.+)/.exec(readFileSync(join(wt, '.git'), 'utf8'))?.[1]?.trim() ?? '';
   const log = join(gd, 'logs', 'HEAD');
   const rows = readFileSync(log, 'utf8').split('\n');
@@ -310,7 +310,7 @@ describe('--expire-salvage', () => {
     const when = `${String(Math.floor((Date.now() - daysAgo * 86_400_000) / 1000))} +0000`;
     const tree = g(repo, 'rev-parse', 'HEAD^{tree}').trim();
     const env = { ...process.env, GIT_COMMITTER_DATE: when, GIT_AUTHOR_DATE: when };
-    const c = execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit-tree', tree, '-m', `salvage ${name}`], { cwd: repo, env, encoding: 'utf8' }).trim();
+    const c = execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit-tree', tree, '-m', `salvage ${name}`], { cwd: repo, env, encoding: 'utf8', timeout: 60_000 }).trim();
     g(repo, 'update-ref', `refs/salvage/${name}`, c);
   };
   const refs = (): string[] => g(repo, 'for-each-ref', '--format=%(refname)').split('\n').filter(Boolean);

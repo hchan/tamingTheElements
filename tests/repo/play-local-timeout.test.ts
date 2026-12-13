@@ -33,7 +33,7 @@ it('play-local.sh exits 1 with no "up:" line when the server never answers HTTP'
       PATH: `${dir}:${process.env.PATH ?? ''}`,
     },
   });
-  spawnSync('bash', ['-c', `kill $(lsof -ti tcp:${String(port)} -sTCP:LISTEN) 2>/dev/null`]);
+  spawnSync('bash', ['-c', `kill $(lsof -ti tcp:${String(port)} -sTCP:LISTEN) 2>/dev/null`], { encoding: 'utf8', timeout: 60_000 });
   expect(r.stdout).not.toContain('up:');
   expect(r.status).toBe(1);
 });

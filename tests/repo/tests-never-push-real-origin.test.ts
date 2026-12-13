@@ -34,8 +34,8 @@ describe('tests never push to the real origin', () => {
   it('flags a real push with no temp bare remote, or with cwd = the repo', () => {
     expect(unsafePushReasons("git(work, 'push', '-q', 'origin', 'main');")).toHaveLength(1);
     expect(unsafePushReasons("git(root,'init','--bare',b); git(work, 'push', '-q', 'origin', 'main');")).toEqual([]);
-    expect(unsafePushReasons("execSync('git push origin main'); x('--bare')")).toEqual([]);
-    expect(unsafePushReasons("execSync('git push origin main', { cwd: process.cwd() }); x('--bare')")).toHaveLength(1);
+    expect(unsafePushReasons("execSync('git push origin main', { timeout: 60_000 }); x('--bare')")).toEqual([]);
+    expect(unsafePushReasons("execSync('git push origin main', { cwd: process.cwd(), timeout: 60_000 }); x('--bare')")).toHaveLength(1);
     expect(unsafePushReasons("expect(calls).toEqual(['git push origin x:main'])")).toEqual([]);
   });
 

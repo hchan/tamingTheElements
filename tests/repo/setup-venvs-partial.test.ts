@@ -27,7 +27,7 @@ describe('setup-venvs.sh with a failing pip', () => {
     chmodSync(py, 0o755);
     const home = join(scratch, 'home');
     const env = { ...process.env, CLAUDETMP: home, PYTHON: py };
-    const run = () => spawnSync('sh', [script, 'venv'], { env, encoding: 'utf8' });
+    const run = () => spawnSync('sh', [script, 'venv'], { timeout: 60_000, env, encoding: 'utf8' });
     for (let i = 0; i < 2; i++) {
       const r = run();
       expect(r.stdout).not.toContain('keep');

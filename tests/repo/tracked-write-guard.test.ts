@@ -16,7 +16,7 @@ function fixture(testBody: string): string {
   mkdirSync(scratch, { recursive: true });
   const dir = mkdtempSync(join(scratch, 'guard-'));
   dirs.push(dir);
-  const run = (...a: string[]): void => void execFileSync('git', ['-C', dir, ...a], { stdio: 'ignore' });
+  const run = (...a: string[]): void => void execFileSync('git', ['-C', dir, ...a], { stdio: 'ignore', timeout: 60_000 });
   run('init', '-q');
   writeFileSync(join(dir, 'tracked.txt'), 'original\n');
   writeFileSync(join(dir, 'a.test.mjs'), testBody);
@@ -33,7 +33,7 @@ function runFixture(dir: string): { status: number | null; out: string } {
   const env = { ...process.env, TTE_TRACKED_GUARD_ROOT: dir };
   for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) Reflect.deleteProperty(env, k);
   const bin = join(repoRoot, 'node_modules/.bin/vitest');
-  const r = spawnSync(bin, ['run', '--root', dir, '--config', join(dir, 'vitest.config.mjs')], { cwd: dir, env, encoding: 'utf8' });
+  const r = spawnSync(bin, ['run', '--root', dir, '--config', join(dir, 'vitest.config.mjs')], { cwd: dir, env, encoding: 'utf8', timeout: 120_000 });
   return { status: r.status, out: r.stdout + r.stderr };
 }
 
