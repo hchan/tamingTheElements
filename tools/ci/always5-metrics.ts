@@ -114,7 +114,17 @@ export function readMainRed(dir: string): boolean | 'unknown' {
   return 'unknown';
 }
 
+const USAGE = 'usage: always5-metrics.ts [sample|launch]  (no argument prints the report; --help shows this)\n';
+
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
+  if (argv[0] === '--help' || argv[0] === '-h') {
+    process.stdout.write(USAGE);
+    return 0;
+  }
+  if (argv[0] !== undefined && argv[0] !== 'sample' && argv[0] !== 'launch') {
+    process.stderr.write(`unknown subcommand: ${argv[0]}\n${USAGE}`);
+    return 2;
+  }
   const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (!common) {
     process.stderr.write('not in a git repository\n');
