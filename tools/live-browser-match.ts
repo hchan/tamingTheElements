@@ -9,7 +9,7 @@ import { createServer } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import { parseOnlineUrl } from '../src/game/net/ws/config';
-import { type FrameSample, type NetSample, jumpStats, fpsVerdict, framesPerSec, tickLine, parseArgs, rateLines, summarizeRuns, summaryLine, mirrored } from './live-browser-match-lib';
+import { type FrameSample, type NetSample, jumpStats, fpsVerdict, framesPerSec, tickLine, parseArgs, rateLines, summarizeRuns, summaryLine, mirrored, USAGE } from './live-browser-match-lib';
 import { LIVE_BROWSER_RUN_GAP_MS, LIVE_BROWSER_MATCH_TICKS, LIVE_BROWSER_STEP_MS, LIVE_BROWSER_END_MS, LIVE_BROWSER_PAGE_ORIGIN } from './live-browser-match-constants';
 
 const OUT_DIR = '.scratch/live-browser-build';
@@ -148,15 +148,16 @@ export async function runOnce(env: Readonly<Record<string, string | undefined>>,
 }
 
 /** N sequential matches (`--runs`), stopping at the first failure; wall time per run and a summary are measurements. */
-export async function main(env: Readonly<Record<string, string | undefined>>, out: (l: string) => void, argv: readonly string[] = []): Promise<number> {
+export async function main(env: Readonly<Record<string, string | undefined>>, out: (l: string) => void, argv: readonly string[] = [], run: typeof runOnce = runOnce): Promise<number> {
   const args = parseArgs(argv);
-  if (typeof args === 'string') { out(args); return 2; }
+  if (typeof args === 'string') { out(args); out(USAGE); return 2; }
+  if (args.help) { out(USAGE); return 0; }
   const seconds: number[] = [];
   let failures = 0; let rc = 0;
   for (let i = 1; i <= args.runs; i++) {
     out(`== run ${String(i)}`);
     const t = performance.now();
-    rc = await runOnce(env, out);
+    rc = await run(env, out);
     const s = Math.round((performance.now() - t) / 100) / 10;
     out(`== run ${String(i)} exit ${String(rc)} ${String(s)}s`);
     if (rc === 2) return 2;
