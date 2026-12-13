@@ -12,7 +12,7 @@ afterAll(() => {
 });
 
 const git = (cwd: string, env: NodeJS.ProcessEnv, ...a: string[]): string =>
-  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { timeout: 60_000, cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 function repoWithOrigin(name: string): { work: string; bare: string } {
   const bare = join(root, `${name}.git`);

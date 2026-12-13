@@ -16,7 +16,7 @@ function repoWith(content: string): string {
   dirs.push(d);
   gitInit(d);
   writeFileSync(join(d, 'f.txt'), content);
-  spawnSync('git', ['add', 'f.txt'], { cwd: d });
+  spawnSync('git', ['add', 'f.txt'], { timeout: 60_000, cwd: d });
   return d;
 }
 
