@@ -66,10 +66,10 @@ export function measure(seeds: number, baseSeed: number, a: string, b: string, a
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { values } = parseArgs({ options: { seeds: { type: 'string' }, seed: { type: 'string' }, a: { type: 'string' }, b: { type: 'string' }, 'ai-level': { type: 'string' } } });
-  const a = values.a ?? RACES[0] ?? 'lavax';
-  const b = values.b ?? RACES[1] ?? 'lavax';
   try {
+    const { values } = parseArgs({ options: { seeds: { type: 'string' }, seed: { type: 'string' }, a: { type: 'string' }, b: { type: 'string' }, 'ai-level': { type: 'string' } } });
+    const a = values.a ?? RACES[0] ?? 'lavax';
+    const b = values.b ?? RACES[1] ?? 'lavax';
     const seeds = parseIntFlag('seeds', values.seeds, 6, 1, 10000);
     const seed = parseIntFlag('seed', values.seed, 1, 0, 0x7fffffff);
     const level = parseIntFlag('ai-level', values['ai-level'], 3, 0, 10);

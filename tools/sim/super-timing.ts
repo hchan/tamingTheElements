@@ -95,14 +95,20 @@ export function parseGaps(v: string): number[] {
 }
 
 function main(): void {
-  const { values } = parseArgs({
-    options: {
-      victim: { type: 'string', default: 'rokcore' },
-      gaps: { type: 'string', default: '0,150,300,500' },
-      level: { type: 'string', default: '1' },
-      json: { type: 'boolean', default: false },
-    },
-  });
+  let values: { victim: string; gaps: string; level: string; json: boolean };
+  try {
+    values = parseArgs({
+      options: {
+        victim: { type: 'string', default: 'rokcore' },
+        gaps: { type: 'string', default: '0,150,300,500' },
+        level: { type: 'string', default: '1' },
+        json: { type: 'boolean', default: false },
+      },
+    }).values as typeof values;
+  } catch (e) {
+    console.error(`usage error: ${(e as Error).message.split('\n')[0]}`);
+    process.exit(2);
+  }
   let gaps: number[];
   let level: number;
   try {
