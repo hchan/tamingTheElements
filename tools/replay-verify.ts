@@ -20,9 +20,21 @@ export function verifyReplayText(json: string): Verification {
   return { ok: false, message: v.kind === 'invalid' ? `ERROR ${v.message}` : v.message };
 }
 
+const USAGE = 'usage: pnpm replay:verify <file.replay.json...>';
+
 export function main(files: readonly string[]): number {
+  if (files.includes('--help') || files.includes('-h')) {
+    console.log(USAGE);
+    return 0;
+  }
+  const unknown = files.find((f) => f.startsWith('-'));
+  if (unknown !== undefined) {
+    console.error(`unknown flag: ${unknown}`);
+    console.error(USAGE);
+    return 2;
+  }
   if (files.length === 0) {
-    console.error('usage: pnpm replay:verify <file.replay.json...>');
+    console.error(USAGE);
     return 2;
   }
   let failed = 0;
