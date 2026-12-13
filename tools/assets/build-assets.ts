@@ -8,6 +8,7 @@ import { characterId } from '../../src/core/data/ids';
 import { isReleased } from '../../src/core/data/release';
 import manifest from '../../src/game/assets/manifest.generated.json' with { type: 'json' };
 import { repoRoot as root } from '../repo-root';
+import { rejectArgs } from './bake-rig-args';
 
 const legacyDir = ORACLE_PRIVATE;
 const outDir = resolve(root, 'public/assets');
@@ -41,6 +42,7 @@ export const isRoster24Url = (url: string): boolean => ROSTER24_HEROES.some((h) 
 const sha256 = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 if (import.meta.main) {
+  rejectArgs(process.argv.slice(2), 'tsx tools/assets/build-assets.ts');
   if (!oracleAvailable()) throw new Error('legacy tree not found: run `pnpm oracle:restore` first');
   let copied = 0;
   const skipped: string[] = [];

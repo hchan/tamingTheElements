@@ -13,3 +13,21 @@ export function exitUsage(usage: string): never {
   console.error(`usage: ${usage}`);
   process.exit(2);
 }
+
+/** For generators that take no arguments: --help/-h alone -> 'help', no arguments -> 'run', anything else -> null. */
+export function parseNoArgs(argv: readonly string[]): 'run' | 'help' | null {
+  if (argv.length === 0) return 'run';
+  if (argv.length === 1 && (argv[0] === '--help' || argv[0] === '-h')) return 'help';
+  return null;
+}
+
+/** Call before any work: --help prints usage and exits 0, any other argument prints usage and exits 2. */
+export function rejectArgs(argv: readonly string[], usage: string): void {
+  const mode = parseNoArgs(argv);
+  if (mode === 'run') return;
+  if (mode === 'help') {
+    console.log(`usage: ${usage} (takes no arguments)`);
+    process.exit(0);
+  }
+  exitUsage(`${usage} (takes no arguments)`);
+}
