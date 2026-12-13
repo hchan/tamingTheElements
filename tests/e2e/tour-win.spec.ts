@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 
 // qa-r25: a saved won Tour run reopens the victory screen (title, summary, Play again / Main Menu), not the team picker.
 const KEY = 'tte.tour.v1';
@@ -8,6 +8,7 @@ const shotDir = process.env['SHOT_DIR'];
 
 for (const vp of [{ width: 1280, height: 720 }]) {
   test(`saved won tour shows the victory screen at ${String(vp.width)}x${String(vp.height)}`, async ({ page }) => {
+    const errors = collectErrors(page);
     await page.setViewportSize(vp);
     await page.goto(`${START}&ff=arcade#main`);
     await page.evaluate(`localStorage.setItem('${KEY}', '${won}')`);
@@ -23,5 +24,6 @@ for (const vp of [{ width: 1280, height: 720 }]) {
     await page.getByRole('button', { name: 'Play again' }).click();
     await expect(page.locator('#tourPick')).toBeVisible();
     expect(await page.evaluate<string | null>(`localStorage.getItem('${KEY}')`)).toBeNull();
+    expect(errors).toEqual([]);
   });
 }

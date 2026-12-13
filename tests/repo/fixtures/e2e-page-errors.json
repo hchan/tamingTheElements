@@ -21,13 +21,9 @@
   "smooth-movement.spec.ts",
   "stage-ambient.spec.ts",
   "storage-guards.spec.ts",
-  "team-stack-text-size.spec.ts",
   "terrain-chips-water.spec.ts",
   "tour-map-regions.spec.ts",
-  "tour-splash-bench-layout.spec.ts",
   "tour-tile-name-size.spec.ts",
-  "tour-win.spec.ts",
   "turn-flip-shots.spec.ts",
-  "tutorial-hint-contrast-shot.spec.ts",
-  "versus-desktop-grid.spec.ts"
+  "tutorial-hint-contrast-shot.spec.ts"
 ]

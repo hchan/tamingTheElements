@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 
 // QA r80/r81: on a 1280x720 desktop the Versus option rows took about half the height, so the hero grid sat half behind the Fight bar and the
 // roster needed an awkward scroll. The whole first hero row must be on screen with the Fight button, with no scrolling.
 const SIZES: ReadonlyArray<readonly [number, number]> = [[1280, 720], [1366, 768]];
 for (const [width, height] of SIZES) {
   test(`Versus hero grid and Fight are both visible at ${String(width)}x${String(height)}`, async ({ page }, info) => {
+    const errors = collectErrors(page);
     await page.setViewportSize({ width, height });
     await page.goto(`${START}&ff=arcade#arcade`);
     const tiles = page.locator('#arcadePick .heroGrid .heroTile');
@@ -29,5 +30,6 @@ for (const [width, height] of SIZES) {
     expect(Math.max(...boxes.map((b) => b.y + b.height))).toBeLessThanOrEqual(bar.y + 0.5);
     const scrolled = await page.evaluate<number>(`document.querySelector('#arcadePick .pickScroll').scrollTop`);
     expect(scrolled).toBe(0);
+    expect(errors).toEqual([]);
   });
 }

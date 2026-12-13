@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 
 // idea-b114: at 1280x720 the Tour splash teammate strip must not overlap (labels or faces) and must stay inside the viewport.
 test('tour splash bench labels do not overlap at 1280x720', async ({ page }, testInfo) => {
+  const errors = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`${START}&ff=arcade,holdSplash#tour`);
   await page.getByLabel('Hero 1 (lead)').selectOption('fiara');
@@ -25,4 +26,5 @@ test('tour splash bench labels do not overlap at 1280x720', async ({ page }, tes
     }
   }
   await testInfo.attach('splash-1280x720', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(errors).toEqual([]);
 });
