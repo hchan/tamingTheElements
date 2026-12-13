@@ -276,6 +276,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
           });
         },
         finish: (focusId) => {
+          padSection?.cancel();
           stopCapture?.();
           stopCapture = null;
           s.capture = null;
@@ -287,6 +288,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
 
       const begin = (action: GameAction, slot: number, btn: HTMLElement): void => {
         let target = btn;
+        padSection?.cancel();
         if (stopCapture !== null) {
           // Switching from another capture: finish it with a re-render so its button reads its real label again.
           s.finish(null);
@@ -309,7 +311,9 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       const padSlot = el('div');
       void import('./pad-bindings-section').then((m) => {
         if (!padSlot.isConnected) return;
-        padSection = m.padBindingsSection();
+        padSection = m.padBindingsSection(() => {
+          if (stopCapture !== null) s.finish(null);
+        });
         padSlot.append(padSection.node);
       }, () => undefined);
 

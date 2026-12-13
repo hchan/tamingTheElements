@@ -299,3 +299,42 @@ describe('keyBindingsScreen (DOM)', () => {
     });
   });
 });
+
+describe('key and gamepad capture are exclusive', () => {
+  const open = async (): Promise<void> => {
+    screen = keyBindingsScreen();
+    screen.mount(root);
+    await flush();
+    await flush();
+  };
+  const capturing = (id: string): boolean => btn(id).classList.contains('keyCapturing');
+
+  it('key capture then pad capture: a key press is ignored and the pad button stays capturing', async () => {
+    await open();
+    const before = getBindings();
+    btn('bind-dash-0').click();
+    btn('pad-pause').click();
+    press('KeyJ');
+    expect(getBindings()).toEqual(before);
+    expect(capturing('bind-dash-0')).toBe(false);
+    expect(capturing('pad-pause')).toBe(true);
+  });
+
+  it('pad capture then key capture: the pad button stops capturing', async () => {
+    await open();
+    btn('pad-pause').click();
+    btn('bind-dash-0').click();
+    expect(capturing('pad-pause')).toBe(false);
+    expect(capturing('bind-dash-0')).toBe(true);
+  });
+
+  it('a key preset ends a pad capture, and the pad reset ends a key capture', async () => {
+    await open();
+    btn('pad-pause').click();
+    btn('presetFighting').click();
+    expect(capturing('pad-pause')).toBe(false);
+    btn('bind-dash-0').click();
+    btn('resetPadBindings').click();
+    expect(capturing('bind-dash-0')).toBe(false);
+  });
+});

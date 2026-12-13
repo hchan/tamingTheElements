@@ -20,6 +20,8 @@ export interface PadSection {
   readonly node: HTMLElement;
   /** Stops any capture in progress (call on unmount). */
   dispose(): void;
+  /** Ends a capture in progress (restores its button label); a no-op when none is live. */
+  cancel(): void;
 }
 
 /** DOM id of the stick deadzone slider (its hint is `${PAD_DEADZONE_ID}-hint`); not the storage key. */
@@ -145,7 +147,7 @@ function boundStatus(label: string, name: string, swappedWith: string | undefine
  * The gamepad part of the controls screen: one button per action; activate it (Enter or Space or a click), then press the
  * new button on the pad. Everything is announced in words through its own status region; Escape cancels, Tab leaves.
  */
-export function padBindingsSection(): PadSection {
+export function padBindingsSection(onCaptureStart?: () => void): PadSection {
   let overrides: PadOverrides = getPadOverrides();
   let stop: (() => void) | null = null;
   const node = el('section', 'padBindings');
@@ -191,6 +193,7 @@ export function padBindingsSection(): PadSection {
       finish(null);
       btn = document.getElementById(clicked.id) ?? clicked;
     }
+    onCaptureStart?.();
     btn.textContent = 'Press a button...';
     btn.classList.add('keyCapturing');
     status.textContent = captureStatus(label);
@@ -231,6 +234,7 @@ export function padBindingsSection(): PadSection {
   reset.addEventListener('click', () => {
     save({});
     status.textContent = 'Gamepad buttons reset to defaults.';
+    onCaptureStart?.();
     finish(null);
   });
 
@@ -239,6 +243,9 @@ export function padBindingsSection(): PadSection {
   node.append(heading, help, table, reset, dzBox, status);
   return {
     node,
+    cancel() {
+      if (stop !== null) finish(null);
+    },
     dispose() {
       stop?.();
       stop = null;
