@@ -150,5 +150,16 @@
 .heroTile:focus-visible {
   border-color: #d9c27a;
   box-shadow: 0 0 0 2px #d9c27a;
-  outline: 0;
+  /* Transparent, not 0: forced-colors drops box-shadow and repaints the outline, so the ring stays visible there. */
+  outline: 2px solid transparent;
+}
+@media (forced-colors: active) {
+  .heroTile:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  #arcadePick .vsCursor1,
+  #arcadePick .vsCursor2 {
+    border: 3px double Highlight;
+  }
 }
