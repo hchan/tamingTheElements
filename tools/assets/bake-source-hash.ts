@@ -14,6 +14,7 @@ const EXTRA = [
   'png-lite.ts',
   'sheet-spec.ts',
   'pack-sheets.ts',
+  'write-atomic.ts', // file output only (gained a mode option); hashed because bake-rig.ts imports it
   '../repo-root.ts',
   '../../src/game/assets/sheet-spec.ts', // the real values; tools/assets/sheet-spec.ts only re-exports it
 ];
