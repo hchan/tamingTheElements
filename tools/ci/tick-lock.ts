@@ -17,6 +17,9 @@ const defaultKill: Killer = (pid, signal) => {
   }
 };
 
+/** Only a real process id above 1 may be signalled (0 = own group, 1 = init, negatives and fractions are corrupt). */
+const isKillablePid = (pid: unknown): pid is number => typeof pid === 'number' && Number.isInteger(pid) && pid > 1;
+
 /** Acquire the lease; a live but reclaimable (over-deadline or stale) holder is killed first. */
 export function acquireTickLease(dir: string, name: string, opts: LeaseOpts, kill: Killer = defaultKill): ReturnType<typeof acquireLease> {
   const now = opts.now ?? Date.now;
@@ -27,7 +30,10 @@ export function acquireTickLease(dir: string, name: string, opts: LeaseOpts, kil
   } catch {
     cur = null;
   }
-  if (cur && typeof cur.pid === 'number' && cur.pid !== process.pid && alive(cur.pid) && isReclaimable(cur, now(), alive)) {
+  if (cur && !isKillablePid(cur.pid)) {
+    // A corrupt lease must never reach kill(): pid 1 with -pid is every process the user owns, 0 is our own group.
+    opts.log?.(`tick lock: invalid pid ${String(cur.pid)} in lease, reclaiming without kill`);
+  } else if (cur && cur.pid !== process.pid && alive(cur.pid) && isReclaimable(cur, now(), alive)) {
     try {
       kill(cur.pid, 'SIGKILL');
       opts.log?.(`tick lock: killed hung holder pid ${cur.pid}`);
