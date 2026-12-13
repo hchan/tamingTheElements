@@ -1,4 +1,4 @@
-import { SimEventKind, TrapReason } from '@core/index';
+import { SimEventKind, StatusId, TrapReason } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import { ev } from './a11y-event-kit';
 import { announcementsFor, tagNotReady } from './announcer';
@@ -43,5 +43,19 @@ describe('trap broken line', () => {
     expect(ended(1, TrapReason.timeout)).toEqual([]);
     expect(ended(0, TrapReason.overlap)[0]?.text).toBe('Your Gust triggered.');
     expect(ended(1, TrapReason.overlap)[0]?.text).toBe('Enemy Gust triggered.');
+  });
+});
+
+describe('burning pulse line', () => {
+  const teamOf = (id: number): number => (id === 0 ? 0 : 1);
+  const pulse = (id: number, status: number, heal: number) => announcementsFor([ev(SimEventKind.otPulse, { id, status, amount: 1, source: 1, heal })], teamOf);
+  it('says "You are burning." for a burning damage pulse on your own fighter, low importance, own key', () => {
+    expect(pulse(0, StatusId.burning, 0)).toEqual([{ key: 'burningMine', text: 'You are burning.', important: false, low: true }]);
+  });
+  it('is silent for the foe, for heal pulses and for other over-time kinds', () => {
+    expect(pulse(1, StatusId.burning, 0)).toEqual([]);
+    expect(pulse(0, StatusId.mending, 1)).toEqual([]);
+    expect(pulse(0, StatusId.burning, 1)).toEqual([]);
+    expect(pulse(0, StatusId.venom, 0)).toEqual([]);
   });
 });

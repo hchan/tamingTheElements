@@ -1,4 +1,4 @@
-import { SimEventKind, TrapReason, type SimEvent } from '@core/index';
+import { SimEventKind, StatusId, TrapReason, type SimEvent } from '@core/index';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
@@ -92,6 +92,10 @@ export function announcementsFor(
         out.push({ key: `cleanse${mine ? 'Mine' : 'Foe'}`, text, important: false });
         break;
       }
+      case SimEventKind.otPulse:
+        // `status` is a StatusId (over-time.ts emits the status id). Only a damage pulse of burning on your own fighter; the foe's burn and heal pulses stay silent.
+        if (e['status'] === StatusId.burning && e['heal'] === 0 && teamOf(e['id'] ?? -1) === 0) out.push({ key: 'burningMine', text: 'You are burning.', important: false, low: true });
+        break;
       default:
         break;
     }
