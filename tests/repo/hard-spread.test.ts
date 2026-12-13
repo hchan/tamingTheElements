@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildReport, formatReport, statsOf, type TournamentLike } from '../../tools/sim/hard-spread-pure';
+import {
+  asTournament,
+  buildReport,
+  formatReport,
+  statsOf,
+  type TournamentLike,
+} from '../../tools/sim/hard-spread-pure';
 
 const t = (rates: Record<string, number>): TournamentLike => ({
   ranking: Object.entries(rates).map(([race, winRate]) => ({ race, winRate })),
@@ -14,7 +20,13 @@ describe('hard-spread-pure', () => {
       { label: 'A', tournament: a },
       { label: 'B', tournament: b },
     ]);
-    expect(r.sets[0]).toMatchObject({ sd: 32.66, min: 10, minHero: 'quarrak', max: 90, maxHero: 'echo' });
+    expect(r.sets[0]).toMatchObject({
+      sd: 32.66,
+      min: 10,
+      minHero: 'quarrak',
+      max: 90,
+      maxHero: 'echo',
+    });
     expect(r.sets[1]).toMatchObject({ sd: 24.94, min: 20, max: 80 });
     expect(r.avg).toMatchObject({ sd: 28.67, min: 15, max: 85 });
   });
@@ -48,5 +60,30 @@ describe('hard-spread-pure', () => {
     expect(out).toContain('| hero | 1001 | 2001 | avg |');
     expect(out).toContain('| echo over | 90.0 | 80.0 | 85.0 |');
     expect(out).toContain('| quarrak under | 10.0 | 20.0 | 15.0 |');
+  });
+});
+
+describe('asTournament', () => {
+  const msg = /^x: not a tournament JSON \(want ranking\[\]\.race string, winRate 0\.\.1\)$/;
+  it.each([
+    ['empty object', {}],
+    ['ranking not an array', { ranking: 3 }],
+    ['string winRate', { ranking: [{ race: 'echo', winRate: '0.5' }] }],
+    ['winRate over 1', { ranking: [{ race: 'echo', winRate: 1.5 }] }],
+    ['missing winRate', { ranking: [{ race: 'echo' }] }],
+    ['non-string race', { ranking: [{ race: 3, winRate: 0.5 }] }],
+    ['null', null],
+  ])('rejects %s', (_n, json) => {
+    expect(() => asTournament('x', json)).toThrow(msg);
+  });
+  it('accepts a valid two-hero ranking unchanged', () => {
+    const j = {
+      ranking: [
+        { race: 'echo', winRate: 0.6 },
+        { race: 'fiara', winRate: 0.4 },
+      ],
+      extra: 1,
+    };
+    expect(asTournament('x', j)).toBe(j);
   });
 });

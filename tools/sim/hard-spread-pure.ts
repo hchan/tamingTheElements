@@ -6,6 +6,27 @@ export interface TournamentLike {
   readonly ranking: readonly { readonly race: string; readonly winRate: number }[];
 }
 
+/** Validate parsed JSON as a tournament output; returns it unchanged or throws one labelled line. */
+export function asTournament(label: string, json: unknown): TournamentLike {
+  const bad = (): never => {
+    throw new Error(`${label}: not a tournament JSON (want ranking[].race string, winRate 0..1)`);
+  };
+  const ranking = (json as { ranking?: unknown } | null)?.ranking;
+  if (!Array.isArray(ranking)) return bad();
+  for (const r of ranking as unknown[]) {
+    const e = r as { race?: unknown; winRate?: unknown } | null;
+    if (e === null || typeof e !== 'object' || typeof e.race !== 'string') return bad();
+    if (
+      typeof e.winRate !== 'number' ||
+      !Number.isFinite(e.winRate) ||
+      e.winRate < 0 ||
+      e.winRate > 1
+    )
+      return bad();
+  }
+  return json as TournamentLike;
+}
+
 export interface SetStats {
   readonly label: string;
   /** Population sd over heroes, in percentage points. */
@@ -59,7 +80,14 @@ export function statsOf(label: string, rates: ReadonlyMap<string, number>): SetS
     if (e[1] < lo[1]) lo = e;
     if (e[1] > hi[1]) hi = e;
   }
-  return { label, sd: r2(Math.sqrt(variance)), min: lo[1], minHero: lo[0], max: hi[1], maxHero: hi[0] };
+  return {
+    label,
+    sd: r2(Math.sqrt(variance)),
+    min: lo[1],
+    minHero: lo[0],
+    max: hi[1],
+    maxHero: hi[0],
+  };
 }
 
 /** Build the report. Every set must list the same heroes. Over = above `overLine` on every set, under = below `underLine` on every set. */
@@ -79,7 +107,11 @@ export function buildReport(
     const rates = perSet.map((m) => m.get(hero) ?? 0);
     const avg = Math.round((rates.reduce((s, v) => s + v, 0) / rates.length) * 10) / 10;
     avgRates.set(hero, avg);
-    const flag = rates.every((v) => v > overLine) ? 'over' : rates.every((v) => v < underLine) ? 'under' : '';
+    const flag = rates.every((v) => v > overLine)
+      ? 'over'
+      : rates.every((v) => v < underLine)
+        ? 'under'
+        : '';
     return { hero, rates, avg, flag };
   });
   rows.sort((a, b) => b.avg - a.avg || a.hero.localeCompare(b.hero));
@@ -100,7 +132,10 @@ const statLine = (s: SetStats): string =>
 /** Same layout as the tables in ideas/brainstorm/hard-ai-spread.md. */
 export function formatReport(r: SpreadReport, title: string): string {
   const out = [`## ${title}`, ...r.sets.map(statLine), statLine(r.avg)];
-  out.push(`| hero | ${[...r.labels, 'avg'].join(' | ')} |`, `|---|${'---|'.repeat(r.labels.length + 1)}`);
+  out.push(
+    `| hero | ${[...r.labels, 'avg'].join(' | ')} |`,
+    `|---|${'---|'.repeat(r.labels.length + 1)}`,
+  );
   for (const row of r.rows)
     out.push(
       `| ${row.hero}${row.flag === '' ? '' : ` ${row.flag}`} | ${[...row.rates, row.avg].map((v) => v.toFixed(1)).join(' | ')} |`,
