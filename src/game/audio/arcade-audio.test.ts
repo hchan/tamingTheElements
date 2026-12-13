@@ -189,6 +189,22 @@ class Emitter {
   }
 }
 
+describe('reload chime on the sim clock', () => {
+  it('stays silent while the audio clock runs on but the sim tick does not (pause, hidden tab)', () => {
+    let tick = 100;
+    const s = setup({ tick: () => tick });
+    s.audio.consume([ev(SimEventKind.elementalCast, { team: 0, element: 1, cleared: 0 }, 100)]);
+    const before = arcadeAudioState(s.audio).played;
+    s.ctx.currentTime = 40;
+    s.audio.consume([]);
+    expect(arcadeAudioState(s.audio).played).toBe(before);
+    tick = 100 + 1750;
+    s.audio.consume([]);
+    expect(arcadeAudioState(s.audio).played).toBe(before + 1);
+    s.dispose();
+  });
+});
+
 describe('mountArcadeAudio', () => {
   const arenaWith = (audio: ArenaAudio | undefined) => {
     const events = new Emitter();
