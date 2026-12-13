@@ -32,7 +32,8 @@ describe('builder:result with a missing gate log', () => {
   it('--gate skipped: gate log omitted, "none" or missing gives no warning and exit 0', () => {
     for (const extra of [[], ['--gate-log', 'none'], ['--gate-log', '.scratch/nope/missing.log']]) {
       const r = run('--gate', 'skipped', '--reason', 'test', ...extra);
-      expect(r.stderr).toBe('');
+      // The fixture repo has no tools/ci/e2e-durations.json, so the srcTests guard prints its documented skip notice; nothing else is allowed.
+      expect(r.stderr.trim()).toBe('guard skipped: tools/ci/e2e-durations.json unreadable');
       expect(r.status).toBe(0);
     }
   });
