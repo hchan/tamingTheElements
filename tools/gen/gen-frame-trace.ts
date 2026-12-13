@@ -3,6 +3,7 @@
 // Regenerate: pnpm exec tsx tools/gen/gen-frame-trace.ts   (writes src/game/app/training-frame-trace.generated.ts)
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { rejectArgs } from '../assets/bake-rig-args';
 import { CHARACTERS } from '../../src/core/data/characters';
 import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
@@ -119,6 +120,7 @@ export function renderTrace(table: Record<string, TraceRow> = traceTable()): str
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  rejectArgs(process.argv.slice(2), 'tsx tools/gen/gen-frame-trace.ts');
   writeFileSync(TRACE_PATH, renderTrace());
   console.log(`wrote ${TRACE_PATH}`);
 }
