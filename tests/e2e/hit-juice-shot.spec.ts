@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ARENA_READY } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Classic hit juice in a real headless browser: a projectile hit renders the hit frame without page errors and the
 // screenshot of it is nonblank. Page-side code is passed as strings (tsconfig.node has no DOM lib).
@@ -8,7 +8,7 @@ test('Classic: a hit frame renders with flash and spark and no page errors', asy
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?ff=arenaDemo&manual=1&seed=7');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   const foe = await page.evaluate<number>(`(() => {
     const a = window.__TTE__.arena;
     const [me, foe] = a.characters();
