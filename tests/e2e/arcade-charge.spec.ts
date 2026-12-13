@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
-import { waitFor, waitForArena } from './support/wait';
+import { frames, waitFor, waitForArena } from './support/wait';
 
 // Arcade melee Charge view (WP-arcade-charge, FUN-DESIGN 2.17): the CHARGE! pop, afterimages along the rush, the
 // live-region line, the H key and the touch Charge button; reduced motion keeps the word and the line and drops the
@@ -14,7 +14,6 @@ interface Defence {
 /** Round 1's intro (FUN-DESIGN 2.10): nobody acts until tick 91. */
 const INTRO = 91;
 
-const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const defence = async (page: Page): Promise<Defence | undefined> => {
   await frames(page);
   return page.evaluate<Defence | undefined>(`window.__TTE__.arena.defence()`);
