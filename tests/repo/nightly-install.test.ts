@@ -147,3 +147,11 @@ describe('nightly launchd template', () => {
     expect(dry.stdout).toContain('/Library/Logs/dev.tte.nightly-push-2300.log');
   });
 });
+
+describe('tools/ci/nightly-install.ts argv', () => {
+  it('exits 2 with a usage line on an unknown flag', () => {
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run', '--foo'], { encoding: 'utf8' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/usage/);
+  });
+});
