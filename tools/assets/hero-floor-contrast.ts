@@ -157,7 +157,13 @@ interface Out {
 }
 
 function main(): void {
-  const { values } = parseArgs({ options: { json: { type: 'boolean' }, 'all-floors': { type: 'boolean' }, min: { type: 'string' } } });
+  let values: { json?: boolean | undefined; 'all-floors'?: boolean | undefined; min?: string | undefined };
+  try {
+    values = parseArgs({ options: { json: { type: 'boolean' }, 'all-floors': { type: 'boolean' }, min: { type: 'string' } } }).values;
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(2);
+  }
   const MIN = parseMin(values.min);
   const floorPng = decodePng(readFileSync(resolve(ROOT, 'public/assets/img/arenafloor.png')));
   const floors = STAGES.map((_, i) => floorStats(floorPng, i));
