@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { START, characters } from './parity/helpers';
+import { START, characters, collectErrors } from './parity/helpers';
 import { waitFor, waitForArena } from './support/wait';
 
 // The Versus match-end beat (QA r90 P2): winner portrait and name, the result word, the stat chip and the buttons, reachable at
@@ -48,6 +48,7 @@ async function expectNamesAndTilesClean(page: Page): Promise<void> {
 for (const size of SIZES) {
   for (const [side, heading] of [['lose', 'Defeat']] as const) {
     test(`match end ${side} at ${String(size.width)}: own hero large, foe beside it`, async ({ page }) => {
+      const errors = collectErrors(page);
       await fightTo(page, size);
       await koRound(page, side);
       await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
@@ -59,6 +60,7 @@ for (const size of SIZES) {
       await expectNamesAndTilesClean(page);
       const dir = process.env['SHOT_DIR'];
       if (dir) await page.screenshot({ path: `${dir}/match-end-${side}-${String(size.width)}.png` });
+      expect(errors).toEqual([]);
     });
   }
 }
@@ -80,6 +82,7 @@ async function fightLocal(page: Page, size: { width: number; height: number }): 
 for (const size of SIZES) {
   for (const side of ['win', 'lose'] as const) {
     test(`local match end ${side} at ${String(size.width)}: names the winning player`, async ({ page }) => {
+      const errors = collectErrors(page);
       await fightLocal(page, size);
       await koRound(page, side);
       await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
@@ -92,6 +95,7 @@ for (const size of SIZES) {
       await expect(results.locator('.matchEndMain .matchEndName').first()).toContainText(side === 'win' ? 'Sindarosa' : 'Pax');
       const dir = process.env['SHOT_DIR'];
       if (dir) await page.screenshot({ path: `${dir}/match-end-local-p${n}-${String(size.width)}.png` });
+      expect(errors).toEqual([]);
     });
   }
 }
@@ -104,6 +108,7 @@ async function koBoth(page: Page, ids: readonly number[]): Promise<void> {
 
 for (const size of SIZES) {
   test(`match end draw at ${String(size.width)}: neutral ribbon, one DRAW cue`, async ({ page }) => {
+    const errors = collectErrors(page);
     await fightTo(page, size);
     const ids = [...(await characters(page, 0)), ...(await characters(page, 1))].map((c) => c.id);
     for (let i = 0; i < 6 && (await page.locator('#arcadeResults').count()) === 0; i++) {
@@ -116,11 +121,13 @@ for (const size of SIZES) {
     await expect(page.getByRole('heading', { level: 1, name: 'Draw' })).toBeVisible();
     const dir = process.env['SHOT_DIR'];
     if (dir) await page.screenshot({ path: `${dir}/match-end-draw-${String(size.width)}.png` });
+    expect(errors).toEqual([]);
   });
 }
 
 for (const size of SIZES) {
   test(`match end at ${String(size.width)}x${String(size.height)}: winner, result word, reachable buttons`, { tag: size.width === 1280 ? '@smoke' : [] }, async ({ page }) => {
+    const errors = collectErrors(page);
     await page.setViewportSize(size);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(`${START}&ff=arcade#arcade`);
@@ -151,5 +158,6 @@ for (const size of SIZES) {
         if (size.width === 1280) expect((box?.y ?? 0) + (box?.height ?? 0), `${sel} clears the bottom padding`).toBeLessThanOrEqual(size.height - 12);
       }).toPass();
     }
+    expect(errors).toEqual([]);
   });
 }
