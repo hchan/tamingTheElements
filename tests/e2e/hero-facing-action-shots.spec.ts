@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { CMD, HEROES, foeOf, ids, open1v1, setup, shooter, step } from './support/facing-shots';
+import { CMD, HEROES, foeOf, ids, open1v1, settleCamera, setup, shooter, step } from './support/facing-shots';
 
 // Hero facing in the action states the idle/attack/walk audits left out (idea hero-facing-wrong-direction-1212, slice
 // hero-facing-uncovered-states-1212): super, secondary cast, hurt, dash toward and away, run, for the hero on the left and on the right
@@ -16,6 +16,7 @@ for (const slug of HEROES) {
       const toward = side === 'left' ? CMD.right : CMD.left;
       const away = side === 'left' ? CMD.left : CMD.right;
       await setup(page, me, them, meX, foeX);
+      await settleCamera(page); // the pan camera eases to the new spot; frame the pair, not where the last side ended
       await page.evaluate(`window.__TTE__.arena.setMeter(0, 1000)`);
       await step(page, 1, [CMD.super, 0]);
       await step(page, 15);
