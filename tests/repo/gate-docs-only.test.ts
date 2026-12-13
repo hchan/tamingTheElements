@@ -26,7 +26,7 @@ describe('diffVsMergeBase untracked files', () => {
   it('counts an untracked .ts so a docs commit plus it is not docs-only', () => {
     mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
     const dir = mkdtempSync(join(process.cwd(), '.scratch', 'docs-only-'));
-    const git = (...a: string[]): void => { execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, stdio: 'ignore' }); };
+    const git = (...a: string[]): void => { execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { timeout: 60_000, cwd: dir, stdio: 'ignore' }); };
     try {
       git('init', '-q', '-b', 'main');
       git('commit', '-q', '--allow-empty', '-m', 'base');

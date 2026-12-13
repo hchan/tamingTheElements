@@ -93,7 +93,7 @@ describe('fallbacks:selftest', () => {
     expect(readFallbacks({ TTE_GATE_FALLBACK_LOG: join(root, 'gate-fallbacks.jsonl') })).toHaveLength(2);
   });
   it('the CLI exits 0 and prints one line per fallback', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/fallbacks-selftest.ts', root], { cwd: repo, encoding: 'utf8', env: { ...process.env, TTE_GATE_FALLBACK_LOG: '/nonexistent/never-used.jsonl' } });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/fallbacks-selftest.ts', root], { timeout: 120_000, cwd: repo, encoding: 'utf8', env: { ...process.env, TTE_GATE_FALLBACK_LOG: '/nonexistent/never-used.jsonl' } });
     expect(r.status).toBe(0);
     expect(r.stdout.trim().split('\n')).toHaveLength(2);
     expect(r.stdout).not.toContain('NOT fired');

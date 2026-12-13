@@ -10,11 +10,11 @@ const mk = (): string => {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
   const d = mkdtempSync(join(process.cwd(), '.scratch', 'grw-'));
   dirs.push(d);
-  execFileSync('git', ['init', '-q'], { cwd: d });
-  execFileSync('git', ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x'], { cwd: d });
+  execFileSync('git', ['init', '-q'], { timeout: 60_000, cwd: d });
+  execFileSync('git', ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x'], { timeout: 60_000, cwd: d });
   return d;
 };
-const head = (d: string): string => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: d, encoding: 'utf8' }).trim();
+const head = (d: string): string => execFileSync('git', ['rev-parse', 'HEAD'], { timeout: 60_000, cwd: d, encoding: 'utf8' }).trim();
 const file = (d: string): string => join(d, '.scratch', 'gate-result.json');
 const read = (d: string): Record<string, unknown> => JSON.parse(readFileSync(file(d), 'utf8')) as Record<string, unknown>;
 
