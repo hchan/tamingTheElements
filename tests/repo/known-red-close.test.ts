@@ -48,4 +48,21 @@ describe('known-red close history', () => {
     main(['close'], repoWith('valid'));
     expect(process.exitCode).toBeUndefined();
   });
+
+  it.each([
+    [['close', '--rerun', 'x']],
+    [['close', '--bogus']],
+    [['close', '--rerun-', 'x', SHA, '2026-12-01T00:00:00Z']],
+    [['close', '--rerun', 'x', SHA, 'not-a-time']],
+    [['close', '--rerun', 'x', SHA, '2026-12-01T00:00:00Z', 'extra']],
+    [['close', 'extra']],
+  ])('rejects bad close args %j with exit 2', (argv) => {
+    main(argv, repoWith('valid'));
+    expect(process.exitCode).toBe(2);
+  });
+
+  it('accepts a valid rerun', () => {
+    main(['close', '--rerun', 'x.spec.ts', SHA, '2026-12-01T00:00:00Z'], repoWith('valid'));
+    expect(process.exitCode).toBeUndefined();
+  });
 });
