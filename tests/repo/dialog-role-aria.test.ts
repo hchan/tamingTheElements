@@ -6,7 +6,7 @@ import { repoRoot as ROOT } from './helpers/repo-root';
 
 /** Non-test `src/**` TypeScript files tracked by git. */
 function sourceFiles(): string[] {
-  const out = execFileSync('git', ['ls-files', '--', 'src'], { cwd: ROOT, encoding: 'utf8' });
+  const out = execFileSync('git', ['ls-files', '--', 'src'], { cwd: ROOT, encoding: 'utf8', timeout: 30_000 });
   return out
     .split('\n')
     .filter((f) => f.endsWith('.ts') && !/\.(dom\.)?test\.ts$/.test(f) && !f.endsWith('.d.ts'));

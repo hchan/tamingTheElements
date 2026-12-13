@@ -6,7 +6,7 @@ import { repoRoot as root } from './helpers/repo-root';
 
 // Every backticked `*.ts` inside a `[fact: ...]` tag in docs/*.md must name a git-tracked file
 // (by full path or basename), so a renamed or deleted source file cannot leave a stale citation.
-const tracked = execFileSync('git', ['ls-files', '*.ts'], { cwd: root, encoding: 'utf8' })
+const tracked = execFileSync('git', ['ls-files', '*.ts'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
   .split('\n')
   .filter(Boolean);
 const baseNames = new Set(tracked.map((p) => p.slice(p.lastIndexOf('/') + 1)));

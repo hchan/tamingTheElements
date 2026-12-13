@@ -16,7 +16,7 @@ const ALLOWED = [
 
 describe('legacy arcade preview key stays unread', () => {
   it('is mentioned only by the allowlisted files', () => {
-    const files = execFileSync('git', ['ls-files', 'src', 'tests'], { encoding: 'utf8' })
+    const files = execFileSync('git', ['ls-files', 'src', 'tests'], { encoding: 'utf8', timeout: 30_000 })
       .split('\n')
       .filter((f) => /\.(ts|tsx)$/.test(f));
     expect(files.length).toBeGreaterThan(100);

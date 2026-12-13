@@ -17,7 +17,7 @@ const ORIGINAL = [
 const FILES = execFileSync(
   'git',
   ['ls-files', 'src/game/app/arcade*.ts', 'src/ui/screens/arcade*.ts', 'src/game/platform/arcade*.ts'],
-  { cwd: root, encoding: 'utf8' },
+  { cwd: root, encoding: 'utf8', timeout: 30_000 },
 )
   .split('\n')
   .filter((f) => f !== '' && !/\.test\.ts$/.test(f));

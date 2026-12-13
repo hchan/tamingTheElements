@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 // has a space or starts with a capital letter, e.g. 'Classic mode' or 'Capture'.
 import { repoRoot as root } from './helpers/repo-root';
 const BANNED = /\b(classic|arcade|rulesets?|capture[ds]?|capturing)\b/i;
-const files = execFileSync('git', ['ls-files', 'src/ui', 'src/game/hud', 'src/game/app'], { cwd: root, encoding: 'utf8' })
+const files = execFileSync('git', ['ls-files', 'src/ui', 'src/game/hud', 'src/game/app'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
   .split('\n')
   .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.includes('/tester/'));
 
@@ -94,7 +94,7 @@ function findBanned(text: string): string[] {
   return hits;
 }
 
-const cssFiles = execFileSync('git', ['ls-files', '*.css'], { cwd: root, encoding: 'utf8' })
+const cssFiles = execFileSync('git', ['ls-files', '*.css'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
   .split('\n')
   .filter((f) => f.length > 0 && (f.startsWith('src/') || f.startsWith('public/')));
 
