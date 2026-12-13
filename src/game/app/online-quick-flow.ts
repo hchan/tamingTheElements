@@ -148,7 +148,7 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       if (h.state === 'queued') h.set('queued', waitText(e.waitingSec));
       break;
     case 'match':
-      h.rematch.matchStart();
+      if (!e.resumed && e.matchId !== h.current?.matchId) h.rematch.matchStart(); // a resumed or duplicate MATCH_START is not a new match
       h.onMatch(e, g);
       break;
     case 'peer':

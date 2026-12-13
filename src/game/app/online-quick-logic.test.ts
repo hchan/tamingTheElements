@@ -28,6 +28,7 @@ describe('reconnectAction', () => {
     expect(reconnectAction(ev(false), 'connecting', false)).toBe('rejoin');
     expect(reconnectAction(ev(false), 'playing', true)).toBe('lost');
     expect(reconnectAction(ev(false), 'idle', false)).toBe('none');
+    expect(reconnectAction(ev(false), 'ended', true)).toBe('none'); // the result screen stands
   });
 });
 

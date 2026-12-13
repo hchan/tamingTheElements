@@ -114,4 +114,30 @@ describe('Play again with the same opponent (RematchWire)', () => {
     expect(shown(a, 'quickRetry')).toBe(false);
     r.unmounts.forEach((u) => { u(); });
   });
+
+  it('a redial with a non-resumed WELCOME after the end keeps the result screen', async () => {
+    const { r, a, ws } = await ended(0);
+    const before = say(a);
+    r.h.svc.resumeSessions = false;
+    ws.drop(1006);
+    await run(r, 5000);
+    expect(r.h.svc.sockets.length).toBeGreaterThan(1);
+    expect(shown(a, 'quickAgain')).toBe(true);
+    expect(say(a)).toBe(before);
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  it('a duplicate MATCH_START of the ended match leaves the end line and Play again alone', async () => {
+    const { r, a, ws } = await ended(REMATCH_CAP_BIT);
+    const before = say(a);
+    expect(before).not.toBe('');
+    ws.serve(matchStart(0, r.h.svc.matchNo, { simVersion: SIM_VERSION }));
+    await run(r, 100);
+    expect(say(a)).toBe(before);
+    const sent = frames(ws, 0x28);
+    click(a, 'quickAgain');
+    await run(r, 100);
+    expect(frames(ws, 0x28)).toBe(sent + 1);
+    r.unmounts.forEach((u) => { u(); });
+  });
 });

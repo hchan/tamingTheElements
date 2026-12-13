@@ -34,6 +34,7 @@ export function peerAction(e: PeerEvent, current: MatchEvent | undefined, state:
 export function reconnectAction(e: ReconnectedEvent, state: QuickState, hasMatch: boolean): 'note' | 'rejoin' | 'lost' | 'none' {
   if (e.resumed) return 'note';
   if (state === 'queued' || state === 'connecting') return 'rejoin';
+  if (state === 'ended') return 'none'; // the result screen stands; a redial must not replace it
   return hasMatch ? 'lost' : 'none'; // lost: the service dropped our match while we were away
 }
 
