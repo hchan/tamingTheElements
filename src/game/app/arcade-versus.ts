@@ -316,7 +316,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     });
 
   const showResults = (r: ArcadeResult): void => {
-    show(resultsScreenView(r, startBattle, showPick));
+    show(resultsScreenView(r, () => { startBattle(); }, showPick));
     if (view) loadResultFx(view, r);
     const word = view?.querySelector<HTMLElement>('.matchEndWord');
     if (word) offMontage = wireMatchEndMontage(word, r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'lose', r.outcome === 'draw' ? undefined : heroesOf(r).winner.id, { flags: deps.flags });
