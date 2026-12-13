@@ -25,7 +25,7 @@ afterAll(() => {
 });
 
 function sh(cwd: string, ...a: string[]): string {
-  const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8' });
+  const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8', timeout: 60_000 });
   expect(r.stderr, a.join(' ')).toBe('');
   expect(r.status, a.join(' ')).toBe(0);
   return r.stdout.trim();

@@ -26,6 +26,7 @@ describe('hero-sd smoke.sh', () => {
     const r = spawnSync('sh', [join(dir, 'smoke.sh')], {
       env: { ...process.env, HERO_SD_VENV: venv },
       encoding: 'utf8',
+      timeout: 60_000,
     });
     expect(r.stdout).toContain('FAIL blockin determinism');
     expect(r.stdout).not.toContain('PASS blockin determinism');

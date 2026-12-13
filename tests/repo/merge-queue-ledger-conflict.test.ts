@@ -7,7 +7,7 @@ import { parseOwed, removeOwed, type OwedRerun } from '../../tools/ci/owed-rerun
 
 const root = resolve('.scratch', 'merge-queue-ledger-conflict');
 const git = (cwd: string, ...a: string[]): string =>
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8', stdio: 'pipe' });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8', stdio: 'pipe', timeout: 60_000 });
 const entry = (spec: string): OwedRerun => ({ spec, reason: 'r', addedBy: 'c', added: '2026-11-30', status: 'owed' });
 const ledger = (specs: string[]): string => JSON.stringify({ entries: specs.map(entry) }, null, 2) + '\n';
 const specsOf = (t: string): string[] => parseOwed(JSON.parse(t) as unknown).map((e) => e.spec);
