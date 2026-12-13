@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: idea
 added: 2026-12-12
 priority: low
 ---
