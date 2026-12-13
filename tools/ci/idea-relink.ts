@@ -59,7 +59,12 @@ export function relinkIdeas(root: string, write = true): RelinkResult {
 }
 
 if (process.argv[1]?.endsWith('idea-relink.ts')) {
-  const check = process.argv.includes('--check');
+  const args = process.argv.slice(2);
+  const usage = 'usage: idea-relink.ts [--check]';
+  if (args.includes('--help')) { console.log(usage); process.exit(0); }
+  const bad = args.find((a) => a !== '--check');
+  if (bad !== undefined) { console.error(`unknown argument: ${bad}\n${usage}`); process.exit(2); }
+  const check = args.includes('--check');
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
   const r = relinkIdeas(root, !check);
   for (const f of r.fixed) console.log(`${check ? 'would fix' : 'fixed'} ${f}`);
