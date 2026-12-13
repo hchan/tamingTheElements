@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // idea-b116: a real-game 2v2 shot at 1280x720 of the tag cooldown pill after a tag (pill seconds are 17 px, pillFontPx).
@@ -10,6 +10,7 @@ const shotDir = process.env['SHOT_DIR'];
 test.describe('tag bench cooldown shot', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
   test('2v2 after a tag: the cooldown pill shows seconds', async ({ page }, testInfo) => {
+    const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByLabel('Team').selectOption('2');
     await page.getByLabel('Your race').selectOption('sindarosa');
@@ -28,5 +29,6 @@ test.describe('tag bench cooldown shot', () => {
     const png = await page.screenshot();
     await testInfo.attach('tag-bench-cooldown', { body: png, contentType: 'image/png' });
     if (shotDir) await page.screenshot({ path: `${shotDir}/tag-bench-cooldown.png` });
+    expect(errors).toEqual([]);
   });
 });
