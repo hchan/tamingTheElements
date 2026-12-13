@@ -15,6 +15,7 @@ import type { AbilityDef, AbilityDefB, ChapterNumber, Element, GarrisonEntry, Sa
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { el } from '../dom';
 import { avatarCss } from './garrison';
+import type { LoadFailure } from './garrison';
 import type { Screen, ScreenFactory } from './screen';
 
 export interface AbilityView {
@@ -103,17 +104,19 @@ export function characterDetails(entry: Member, chapter: ChapterNumber): Charact
 }
 
 export interface CharacterDetailsDeps {
-  /** Reads the real save (the IndexedDB store, not the local-storage mirror); null when absent or unreadable. */
-  readonly load: () => Promise<SaveV2 | null>;
+  /** Reads the real save (the IndexedDB store, not the local-storage mirror); null when absent, a LoadFailure (or a rejection) when unreadable. */
+  readonly load: () => Promise<SaveV2 | LoadFailure | null>;
 }
+
+const FAILED: LoadFailure = { loadFailed: true };
 
 function browserDeps(): CharacterDetailsDeps {
   const store = createSaveStore(() => Date.now());
   return {
     load: () =>
       store.load().then(
-        (r) => (r.ok ? r.value : null),
-        () => null,
+        (r): SaveV2 | LoadFailure | null => (r.ok ? r.value : FAILED),
+        (): LoadFailure => FAILED,
       ),
   };
 }
@@ -126,8 +129,25 @@ export function characterDetailsScreen(deps?: CharacterDetailsDeps): ScreenFacto
         const page = el('div', 'menuPage');
         node = page;
         container.append(page);
-        const draw = (save: SaveV2 | null): void => {
+        const backLink = (): HTMLElement => {
+          const back = el('a', 'menuLink', 'Back');
+          back.setAttribute('href', '#garrison');
+          return back;
+        };
+        const draw = (save: SaveV2 | LoadFailure | null): void => {
           if (node !== page) return;
+          if (save !== null && 'loadFailed' in save) {
+            const status = el('div', undefined, 'Could not load your heroes. Try again.');
+            status.setAttribute('role', 'status');
+            const retry = el('button', undefined, 'Retry');
+            retry.type = 'button';
+            retry.addEventListener('click', () => {
+              page.replaceChildren();
+              start();
+            });
+            page.append(status, retry, backLink());
+            return;
+          }
           const entry = save === null ? undefined : findGarrisonEntry(save, param);
           const v = save === null || entry === undefined ? undefined : characterDetails(entry, save.chapter as ChapterNumber);
           if (v === undefined) {
@@ -162,11 +182,13 @@ export function characterDetailsScreen(deps?: CharacterDetailsDeps): ScreenFacto
               page.append(box);
             }
           }
-          const back = el('a', 'menuLink', 'Back');
-          back.setAttribute('href', '#garrison');
-          page.append(back);
+          page.append(backLink());
         };
-        void (deps ?? browserDeps()).load().then(draw, () => { draw(null); });
+        const d = deps ?? browserDeps();
+        const start = (): void => {
+          void d.load().then(draw, () => { draw(FAILED); });
+        };
+        start();
       },
       unmount() {
         node?.remove();
