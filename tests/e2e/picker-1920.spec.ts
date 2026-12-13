@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 
 // qa-r46 #3: real-game 1920x1080 Versus picker. The wide-window block in 15-picker-720p.css scales the faces; no tile may be clipped or overflow.
 test('Versus picker at 1920x1080 has no clipped or overflowing tile', async ({ page }, info) => {
+  const errors = collectErrors(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(`${START}&ff=arcade#arcade`);
   const tiles = page.locator('#arcadePick .heroGrid .heroTile');
@@ -27,4 +28,5 @@ test('Versus picker at 1920x1080 has no clipped or overflowing tile', async ({ p
   expect(overflow).toBe(0);
   const pageOverflow = await page.evaluate<number>(`document.documentElement.scrollWidth - window.innerWidth`);
   expect(pageOverflow).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
 });
