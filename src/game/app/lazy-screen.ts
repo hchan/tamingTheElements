@@ -1,5 +1,6 @@
 import type { ScreenFactory } from '@ui/screens/screen';
 import { navigateHash } from '@ui/dom';
+import { focusHeading } from '@ui/keyboard';
 import { notify } from '../platform/storage/notices';
 
 /**
@@ -25,6 +26,9 @@ export function lazyScreen<M>(
         mine.then(
           (m) => {
             mount(m, c);
+            // The router's own focusHeading ran before this chunk loaded; redo it unless the screen moved focus itself.
+            const a = document.activeElement;
+            if (!gone && (a === null || a === document.body)) focusHeading(c);
           },
           () => {
             if (chunk === mine) chunk = undefined;
