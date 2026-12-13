@@ -73,6 +73,18 @@ describe('collectStatusChips', () => {
     expect(chips({ arcade: {} })).toEqual([]);
   });
 
+  it('skips a status whose expireTick has been reached (held clock) so no chip reads 0s', () => {
+    const slow = { id: StatusId.iceBlast, startTick: 0, expireTick: 100 };
+    expect(chips({ tick: 100, statuses: [slow] })).toEqual([]);
+    expect(chips({ tick: 150, statuses: [slow] })).toEqual([]);
+    const one = chips({ tick: 99, statuses: [{ ...slow, expireTick: 100 }] });
+    expect(one).toHaveLength(1);
+    expect(one[0]?.text).toBe('▼ SLOW 1s');
+    for (let t = 0; t <= 120; t++) {
+      for (const c of chips({ tick: t, statuses: [slow] })) expect(c.text).not.toMatch(/ 0s$/);
+    }
+  });
+
   it('lays chips out left to right from the bar start with a word, a time and a shape for buff or debuff', () => {
     const out = chips({
       tick: 50,
