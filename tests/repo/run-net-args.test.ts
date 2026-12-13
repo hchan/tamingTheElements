@@ -39,6 +39,9 @@ describe('sim:net main() argument handling', () => {
     ['--ticks', '2.5'],
     ['--delay', '1.5'],
     ['--rollback', '0.5'],
+    ['--latency', '1.5'],
+    ['--jitter', '0.5'],
+    ['--seed', '99999999999999999999'],
   ])('rejects %s %s', (flag, value) => {
     expect(main([flag, value])).toBe(2);
     expect(errors).toContain(`bad ${flag}`);
@@ -52,6 +55,9 @@ describe('sim:net main() argument handling', () => {
   ])('rejects %j as bad --%s', (args, flag) => {
     expect(main(args)).toBe(2);
     expect(errors).toContain(`bad --${flag}`);
+  });
+  it('still accepts whole --latency and --jitter', () => {
+    expect(main(['--ticks', '50', '--latency', '2', '--jitter', '1', '--json'])).toBe(0);
   });
   it('still accepts --loss 1 with whole ticks', () => {
     expect(main(['--ticks', '50', '--loss', '1', '--json'])).toBe(0);
