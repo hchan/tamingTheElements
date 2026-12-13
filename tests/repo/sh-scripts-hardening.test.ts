@@ -29,6 +29,7 @@ describe('sh scripts hardening', () => {
     const r = spawnSync('bash', [join(ROOT, 'tools/sim/low-races/mat.sh')], {
       encoding: 'utf8',
       env: { ...process.env, PATH: `${m.bin}:${process.env.PATH ?? ''}` },
+      timeout: 60_000,
     });
     expect(r.status).not.toBe(0);
     expect(existsSync(m.calls)).toBe(false);
@@ -40,6 +41,7 @@ describe('sh scripts hardening', () => {
     const r = spawnSync('bash', [join(ROOT, 'tools/sim/low-races/mat.sh'), out], {
       encoding: 'utf8',
       env: { ...process.env, PATH: `${m.bin}:${process.env.PATH ?? ''}` },
+      timeout: 60_000,
     });
     expect(r.status).not.toBe(0);
     expect(readFileSync(m.calls, 'utf8').trim().split('\n')).toHaveLength(1);
@@ -66,6 +68,7 @@ describe('sh scripts hardening', () => {
     const r = spawnSync('zsh', [join(ROOT, 'tools/sim/ai-measure.sh'), out], {
       encoding: 'utf8',
       env: { ...process.env, PATH: `${m.bin}:${process.env.PATH ?? ''}` },
+      timeout: 60_000,
     });
     expect(r.status).toBe(0);
     const log = readFileSync(join(out, 'status.log'), 'utf8');

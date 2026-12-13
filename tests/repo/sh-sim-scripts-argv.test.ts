@@ -27,6 +27,7 @@ function run(script: string, shell: string, args: string[]) {
   return spawnSync(shell, [join(repoRoot, script), ...args], {
     cwd: work,
     encoding: 'utf8',
+    timeout: 60_000,
     env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH ?? ''}` },
   });
 }

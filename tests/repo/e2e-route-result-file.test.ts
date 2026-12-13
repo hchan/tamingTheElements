@@ -9,7 +9,7 @@ import { DOWN, FAKE, fakeIo, makeDeps, okBody, P, sink, UP } from './e2e-route-t
 describe('router writes .scratch/e2e-result.json (e2e-router-writes-result)', () => {
   let root: string;
   let remote: Remote;
-  const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 60_000 }).trim();
   const read = (): Record<string, unknown> => JSON.parse(readFileSync(resolve(root, RESULT_FILE), 'utf8')) as Record<string, unknown>;
   beforeEach(() => {
     mkdirSync('.scratch', { recursive: true });

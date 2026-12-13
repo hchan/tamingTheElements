@@ -29,6 +29,7 @@ function run(script: string, args: string[], env: Record<string, string> = {}) {
   const r = spawnSync('sh', [script, ...args], {
     cwd: REPO,
     encoding: 'utf8',
+    timeout: 60_000,
     env: { PATH: `${stubBin}:${process.env.PATH ?? ''}`, HOME: tmp, ...env },
   });
   const log = existsSync(calls) ? readFileSync(calls, 'utf8') : '';
