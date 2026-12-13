@@ -7,8 +7,9 @@ import {
   newEmptyState,
 } from '@core/menu-index';
 import { VOLUME_KEY } from '../../game/platform/volume-setting';
+import { readTouchLayout } from '../../game/platform/a11y/touch-layout';
 import { expectTabWraps } from '../tab-wrap-kit';
-import { fakeStore, flush, useSettingsHarness } from './settings-kit';
+import { fakeStore, flush, useSettingsHarness, type FakeStore } from './settings-kit';
 import { RECORD_PLAYTESTS_ID, UNLOCK_GARRISON_ID } from './settings-sections';
 
 const h = useSettingsHarness();
@@ -221,6 +222,64 @@ describe('settings sections', () => {
     expect(
       document.getElementById('settingsAudio')?.querySelector('input[type="range"]'),
     ).not.toBeNull();
+  });
+});
+
+describe('settings save outlives the screen', () => {
+  function deferredStore(): { store: FakeStore; resolve: () => void } {
+    const store = fakeStore();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    store.save = async (st) => {
+      store.saved.push(st);
+      await gate;
+      return { ok: true as const, value: st };
+    };
+    return { store, resolve: release };
+  }
+
+  it('applies scale and the touch layout even when the screen is left before the write finishes', async () => {
+    const realMM = window.matchMedia.bind(window);
+    window.matchMedia = (() => ({ matches: true })) as unknown as typeof window.matchMedia;
+    try {
+      const { store, resolve } = deferredStore();
+      await h.mountWith(store);
+      const largest = h.radios('displaySettings').find((r) => r.value === String(DISPLAY_SCALE.Largest));
+      if (!largest) throw new Error('no radio');
+      largest.checked = true;
+      const compact = h.form().querySelector<HTMLInputElement>('input[name=touchSize][value=compact]');
+      const left = h.form().querySelector<HTMLInputElement>('input[name=touchSide][value=left]');
+      if (!compact || !left) throw new Error('no touch controls');
+      compact.checked = true;
+      left.checked = true;
+      h.submitNow();
+      await flush();
+      h.unmount();
+      document.documentElement.style.removeProperty('--ui-scale');
+      resolve();
+      await flush();
+      expect(document.documentElement.style.getPropertyValue('--ui-scale')).toBe(
+        String(DISPLAY_SCALE.Largest),
+      );
+      expect(readTouchLayout()).toMatchObject({ size: 'compact', side: 'left' });
+      expect(window.location.hash).toBe('');
+    } finally {
+      window.matchMedia = realMM;
+    }
+  });
+
+  it('ignores a second submit while one is in flight', async () => {
+    const { store, resolve } = deferredStore();
+    await h.mountWith(store);
+    h.submitNow();
+    await flush();
+    h.submitNow();
+    await flush();
+    expect(store.saved).toHaveLength(1);
+    resolve();
+    await flush();
   });
 });
 
