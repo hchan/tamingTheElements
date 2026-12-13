@@ -4,6 +4,7 @@
  * waited about 26 min behind balance runs only to be told the gate was skipped). Otherwise it runs cpu-slot plus gate-fast.
  */
 import { spawn } from 'node:child_process';
+import { usageExit } from './flag-arg';
 import { skipVerdict } from './gate-fast';
 
 export type EntryDeps = {
@@ -23,7 +24,14 @@ export async function entry(argv: string[], d: EntryDeps): Promise<number> {
   return d.runSlotted(argv);
 }
 
+/** The flags gate-fast.ts and gate-pc.ts read; anything else is a typo and exits 2 with a usage line (before the skip check or any slot wait). */
+export function gateFastArgsExit(argv: readonly string[]): 2 | undefined {
+  return usageExit(argv, 'usage: tsx tools/ci/gate-fast-entry.ts [--base <ref>] [--force] [--pc | --mac]', ['--force', '--pc', '--mac'], ['--base']);
+}
+
 if (process.argv[1]?.endsWith('gate-fast-entry.ts')) {
+  const bad = gateFastArgsExit(process.argv.slice(2));
+  if (bad) process.exit(bad);
   void import('./gate-fast').then(({ builderSkipNow }) =>
     entry(process.argv.slice(2), {
       skip: builderSkipNow,

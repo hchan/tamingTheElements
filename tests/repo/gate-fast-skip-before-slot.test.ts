@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { entry } from '../../tools/ci/gate-fast-entry';
+import { entry, gateFastArgsExit } from '../../tools/ci/gate-fast-entry';
 import { shouldSkipBuilder, skipVerdict } from '../../tools/ci/gate-fast';
 
 describe('gate:fast builder skip happens before any cpu-slot wait', () => {
@@ -22,5 +22,19 @@ describe('gate:fast builder skip happens before any cpu-slot wait', () => {
     expect(shouldSkipBuilder({ linked: true, root: b, noLaptopGates: () => false })).toBe(false);
     expect(shouldSkipBuilder({ linked: false, root: b, noLaptopGates: () => true })).toBe(false);
     expect(shouldSkipBuilder({ linked: true, root: '/r/.scratch/nightly-wt', noLaptopGates: () => true })).toBe(false);
+  });
+});
+
+describe('gate:fast entry rejects unknown flags before skip or slot', () => {
+  it('accepts the flags gate-fast.ts reads', () => {
+    expect(gateFastArgsExit(['--base', 'abc1234', '--force', '--pc', '--mac'])).toBeUndefined();
+    expect(gateFastArgsExit(['--base=abc1234'])).toBeUndefined();
+    expect(gateFastArgsExit([])).toBeUndefined();
+  });
+  it('rejects a typo flag with exit 2 and a usage line on stderr', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(gateFastArgsExit(['--forse'])).toBe(2);
+    expect(err.mock.calls.join('\n')).toContain('usage: tsx tools/ci/gate-fast-entry.ts');
+    err.mockRestore();
   });
 });
