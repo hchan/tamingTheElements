@@ -4,10 +4,11 @@
  * Format: `## <slug>` blocks (canonical) or `- <slug> ... pool:check exit <N>` bullets; see scout-format.ts.
  * The result (and `dropped`/`blocked` for 10/11/12/13) may be on the heading or any line of the block.
  * Soft flag: a block without an `already-done-check:` line prints a WARN (exit code unchanged).
+ * Soft flags too: a `files:` entry marked `(new)` that already exists, and a `*.test.ts` path no vitest project runs.
  * Usage: tsx tools/ci/scout-brief-check.ts <scout-output.md>  (exit 1 on problems)
  */
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { ALREADY_DONE_RE, E2E_SPEC_RE, FIELD_LINE_RE, RED_FIX_SLUG_RE, TOUCHED_SINCE_RE, parseScoutBriefs } from './scout-format';
 
 const BLOCK_EXITS = new Set([10, 11, 12, 13]);
@@ -33,13 +34,28 @@ export function scoutBriefProblems(text: string): string[] {
   return out;
 }
 
-/** Soft flags (never change the exit code): a brief without an `already-done-check:` line. */
-export function scoutBriefWarnings(text: string): string[] {
+const NEW_FILE_RE = /([\w@./-]+)\s*`?\s*\(new\)/g;
+const TEST_PATH_RE = /[\w@./-]+\.test\.ts/g;
+const RUNS_TESTS_RE = /^(src\/|tests\/(repo|lint|sim)\/)/;
+
+/** Field value text of a block's `key:` lines. */
+const fieldText = (lines: readonly string[], keys: readonly string[]): string[] =>
+  lines.map((l) => FIELD_LINE_RE.exec(l)).filter((m): m is RegExpExecArray => !!m && keys.includes(m[1] as string)).map((m) => m[2] as string);
+
+/** Soft flags (never change the exit code): no `already-done-check:` line, red-fix without touched-since, `(new)` file that exists (needs `exists`), test path outside the vitest projects. */
+export function scoutBriefWarnings(text: string, exists?: (path: string) => boolean): string[] {
   const out: string[] = [];
   for (const b of parseScoutBriefs(text)) {
     if (!b.lines.some((l) => ALREADY_DONE_RE.test(l))) out.push(`WARN ${b.slug}: no already-done-check: line (git log -S<symbol> / git grep result)`);
     const redFix = RED_FIX_SLUG_RE.test(b.slug) || b.lines.some((l) => E2E_SPEC_RE.test(l));
     if (redFix && !b.lines.some((l) => TOUCHED_SINCE_RE.test(l))) out.push(`WARN ${b.slug}: red-fix brief has no touched-since: line (git log <last-green>..main -- <spec> output)`);
+    if (exists) {
+      for (const v of fieldText(b.lines, ['files'])) {
+        for (const m of v.matchAll(NEW_FILE_RE)) if (exists(m[1] as string)) out.push(`WARN ${b.slug}: ${m[1]} is marked (new) but already exists`);
+      }
+    }
+    const tests = new Set(fieldText(b.lines, ['files', 'test']).flatMap((v) => v.match(TEST_PATH_RE) ?? []));
+    for (const t of tests) if (!RUNS_TESTS_RE.test(t.replace(/^\.\//, ''))) out.push(`WARN ${b.slug}: ${t} is outside src/ and tests/{repo,lint,sim}/, no vitest project runs it`);
   }
   return out;
 }
@@ -118,6 +134,6 @@ if (process.argv[1]?.endsWith('scout-brief-check.ts')) {
   const text = readFileSync(file, 'utf8');
   const problems = scoutBriefProblems(text);
   const classes = classLines(classifySlugs(scoutSlugs(text), spawnPoolVerdict, readKnownWork(), scoutNewSlugs(text)));
-  for (const p of [...problems, ...classes, ...scoutBriefWarnings(text)]) console.log(p);
+  for (const p of [...problems, ...classes, ...scoutBriefWarnings(text, existsSync)]) console.log(p);
   process.exit(problems.length || classes.some((l) => l.startsWith('DROP')) ? 1 : 0);
 }

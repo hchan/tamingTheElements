@@ -6,7 +6,7 @@ import { waitForArena } from './support/wait';
 // and screenshotted headless to the test output dir for a visual check. No page errors, kind and label as expected.
 
 const INTRO = 91;
-const HEROES: readonly [race: string, kind: number][] = [['sindarosa', 1], ['curomo', 2], ['pax', 3], ['cyclonius', 4]];
+const HEROES: readonly [race: string, kind: number][] = [['sindarosa', 3], ['curomo', 2], ['pax', 3], ['cyclonius', 4]];
 
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 
@@ -14,9 +14,9 @@ const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) 
 test('trap art: World Tour fight shows the lead hero traps as ground decals', async ({ page }, info) => {
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#tour`);
-  await page.getByLabel('Hero 1 (lead)').selectOption('fiara');
+  await page.getByLabel('Hero 1 (lead)').selectOption('curomo');
   await page.getByLabel('Hero 2').selectOption('rokcore');
-  await page.getByLabel('Hero 3').selectOption('curomo');
+  await page.getByLabel('Hero 3').selectOption('fiara');
   await page.getByRole('button', { name: 'Start tour' }).click();
   await page.getByRole('button', { name: 'Fight' }).click();
   await waitForArena(page);

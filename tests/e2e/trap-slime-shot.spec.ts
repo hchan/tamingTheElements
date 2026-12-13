@@ -47,5 +47,9 @@ test('trap art: Ishimi Bloat Slime arming, armed, then burst on a foe', async ({
   await page.evaluate(`window.__TTE__.arena.stepLive(20)`);
   await frames(page);
   await page.locator('#game canvas').screenshot({ path: info.outputPath('slime-sticky.png') });
+  // Floor life is 60 ticks: still painted about 45 ticks after the burst.
+  await page.evaluate(`window.__TTE__.arena.stepLive(20)`);
+  await frames(page);
+  await page.locator('#game canvas').screenshot({ path: info.outputPath('slime-sticky-late.png') });
   expect(errors).toEqual([]);
 });

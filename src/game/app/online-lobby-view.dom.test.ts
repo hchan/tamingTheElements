@@ -6,6 +6,7 @@ import { LOBBY_AGING_SEC, initialLobbyState, type LobbyIssue, type LobbyState } 
 import { PING_FAIR_MAX, PING_NEAR_MAX } from './lobby-ping';
 import { CONNECTING_TEXT } from './online-quick-model';
 import { createLobbyView, LOBBY_CANCEL_ID, LOBBY_ELEMENTS, LOBBY_HOST_ID, LOBBY_LIST_ID, LOBBY_LONG_ROWS, lobbyElementName, noteFor, pingWord } from './online-lobby-view';
+import { expectIdrefsResolve } from '@ui/aria-idrefs-testkit';
 import { FORBIDDEN_WORDS_RE as FORBIDDEN } from '@ui/forbidden-words-testkit';
 
 
@@ -49,6 +50,12 @@ describe('noteFor', () => {
 
 describe('createLobbyView render', () => {
   const handlers = () => ({ host: vi.fn(), cancel: vi.fn(), join: vi.fn() });
+
+  it('aria-labelledby resolves to the Open games heading', () => {
+    const v = createLobbyView(handlers());
+    expect(expectIdrefsResolve(v.root)).toEqual(['lobbyHeading']);
+    expect(v.root.querySelector('#lobbyHeading')?.textContent).toBe('Open games');
+  });
 
   it('shows element and ping word per row, and Join calls back with the code', () => {
     const h = handlers();
