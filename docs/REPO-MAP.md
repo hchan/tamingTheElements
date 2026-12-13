@@ -133,7 +133,7 @@ ADR index: [docs/adr/README.md](adr/README.md)
 | `src/ui/screens/hero-lesson.ts` | `heroLessonBlock`: the closed "Learn this hero" `<details>` under the hero panel's abilities, one row per ability with its line and `Try:` tip from `ability-lessons.ts`; undefined when the hero has no lesson text; test `hero-lesson.dom.test.ts` (closed by default, one row per lesson, mounted by `hero-panel.ts`) |
 | `src/ui/tester/` | Tester mode DOM: badge, tester panel, bench health panel, cheat-code matcher and installer |
 | `src/testing/` | Test-only helpers; `src/testing/legacy/` holds the Crafty/jQuery/DOM stubs, fake clock and seeded random used to run the restored legacy sources (`oracle.ts` locates `.oracle`) in `node:vm` |
-| `tests/` | Cross-cutting tests (`tests/repo/`, `tests/lint/`), recorded-fixture integrity (`tests/legacy/`), oracle characterization (`tests/oracle/`, needs `pnpm oracle:restore`), browser determinism (`tests/browser/`), Playwright e2e (`tests/e2e/`), Pages-subpath smoke (`tests/e2e-pages/`, `pnpm e2e:pages`), fixtures (`tests/fixtures/`); unit tests are colocated in `src/`. See [TESTING.md](TESTING.md) |
+| `tests/` | Cross-cutting tests (`tests/repo/`, `tests/lint/`), recorded-fixture integrity (`tests/legacy/`), oracle characterization (`tests/oracle/`, needs `pnpm oracle:restore`), browser determinism (`tests/browser/`), Playwright e2e (`tests/e2e/`), Pages-subpath smoke (`tests/e2e-pages/`, `pnpm e2e:pages`), fixtures (`tests/fixtures/`), sim-tool and pacing tests (`tests/sim/`), shared test doubles such as the fake lobby relay (`tests/support/`); unit tests are colocated in `src/`. See [TESTING.md](TESTING.md) |
 
 ## Where do I put X
 

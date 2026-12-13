@@ -49,12 +49,13 @@ describe('docs/REPO-MAP.md', () => {
     expect(repoMap).toContain(file);
   });
 
-  it.each([...trackedSubdirs('src/core'), ...trackedSubdirs('tools')])(
-    'mentions folder %s/',
-    (dir) => {
-      expect(repoMap).toContain(`${dir}/`);
-    },
-  );
+  it.each([
+    ...trackedSubdirs('src/core'),
+    ...trackedSubdirs('tools'),
+    ...trackedSubdirs('tests'),
+  ])('mentions folder %s/', (dir) => {
+    expect(repoMap).toContain(`${dir}/`);
+  });
 
   it('only names backticked directories that exist', () => {
     const missing = [...repoMap.matchAll(/`([^`\s]+\/)`/g)]
