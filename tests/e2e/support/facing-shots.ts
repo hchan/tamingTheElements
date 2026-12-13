@@ -56,6 +56,18 @@ export const setup = async (page: Page, me: string, them: string, meX: number, f
   await step(page, 1);
 };
 
+/** Steps until the pan camera has caught up with the fighters just placed (it eases toward them, so a shot straight after `place` frames the old spot). */
+export async function settleCamera(page: Page): Promise<void> {
+  let last = Number.NaN;
+  for (let i = 0; i < 60; i++) {
+    await step(page, 5);
+    await raf(page);
+    const { centerX } = await page.evaluate<{ centerX: number }>('window.__TTE__.arena.camera()');
+    if (Math.abs(centerX - last) < 0.5) return;
+    last = centerX;
+  }
+}
+
 /** A screenshot function writing `<prefix>-<slug>-<name>.png` to SHOT_DIR (else the output dir); `full` shoots the page, not just the canvas. */
 export function shooter(page: Page, prefix: string, slug: string, outputDir: string): (n: string, full?: boolean) => Promise<void> {
   const dir = SHOT_DIR ?? outputDir;
