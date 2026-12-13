@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { hasZsh } from './helpers/has-zsh';
 import { repoRoot as ROOT } from './helpers/repo-root';
 
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
@@ -59,7 +60,7 @@ describe('sh scripts hardening', () => {
     expect(readFileSync(join(ROOT, 'tools/dev/remote-run.sh'), 'utf8')).not.toContain('/tmp');
   });
 
-  it('ai-measure.sh reports a failed classic s2 run in a dir with a space', () => {
+  it.skipIf(!hasZsh)('ai-measure.sh reports a failed classic s2 run in a dir with a space', () => {
     const m = mockBin('ai', 'classic --seeds 2');
     const out = join(scratch, 'out dir');
     const r = spawnSync('zsh', [join(ROOT, 'tools/sim/ai-measure.sh'), out], {
