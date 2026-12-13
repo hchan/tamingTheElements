@@ -148,7 +148,9 @@ export class OnlineClient {
    */
   private async dial(resume: number): Promise<OnlineResult<Dialled>> {
     for (let attempt = 0; ; attempt++) {
+      if (this.over()) return fail(NET);
       const t = await this.http.ticket(false, resume === 0);
+      if (this.over()) return fail(NET); // close() ran during the ticket fetch: open no socket, send no HELLO.
       if (!t.ok) return t;
       const r = await this.handshake(t.value, resume);
       if (r.ok || r.failure.kind === 'update-needed' || r.failure.kind === 'resting' || attempt >= 1) return r;
