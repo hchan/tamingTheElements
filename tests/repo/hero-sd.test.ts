@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const DIR = 'tools/assets/hero-sd';
+const GEN_ROOT = 'imgWorkArea/hero-sd';
 
 interface Model {
   repo: string;
@@ -77,9 +78,9 @@ describe('hero-sd model lock', () => {
     expect(problems.some((p) => p.includes('deny list'))).toBe(true);
   });
 
-  it('every committed gen.json names only locked models', () => {
-    const root = 'imgWorkArea/hero-sd';
-    if (!existsSync(root)) return; // nothing committed yet; the helper is proven on fixtures below
+  // Skipped visibly (not a silent pass) while nothing is committed; the helper is proven on fixtures below.
+  it.skipIf(!existsSync(GEN_ROOT))('every committed gen.json names only locked models', () => {
+    const root = GEN_ROOT;
     const gens = readGens(root);
     const { checked, problems } = genProblems(lock, gens);
     expect(problems).toEqual([]);
