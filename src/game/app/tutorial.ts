@@ -39,10 +39,14 @@ export function slotIndex(slots: readonly Pick<ActionSlot, 'kind' | 'cmd'>[], ta
   return slots.findIndex((s) => s.kind === target.kind);
 }
 
-/** The end of the lessons: the plain ones set the how-to-play flag, a hero drill sets that hero's "Done" chip and goes back to Versus. */
-function finish(hero: CharacterId | undefined, overlay: TutorialOverlay | undefined): void {
+/** Saves the end of the lessons: the plain ones set the how-to-play flag, a hero drill sets that hero's "Done" chip. */
+function saveDone(hero: CharacterId | undefined): void {
   if (hero) markHeroLessonDone(hero);
   else setTutorialDone(true);
+}
+
+/** Shows the done card (a hero drill's button goes back to Versus). */
+function showDoneCard(hero: CharacterId | undefined, overlay: TutorialOverlay | undefined): void {
   const done = hero ? 'Drill done. Pick this hero in Versus and try it for real.' : 'You know the basics: attack, abilities, the Super, elements, Weather, Cleanse, Guard and the four terrain patches. Pick a hero in Versus to try them for real.';
   overlay?.showDone(done, hero ? 'Back to Versus' : undefined);
 }
@@ -138,6 +142,8 @@ export function mountTutorial(container: HTMLElement): void {
   let game: GameHandle | undefined;
   let battle: HTMLElement | undefined;
   let overlay: TutorialOverlay | undefined;
+  let saved = false;
+  let cardOn: TutorialOverlay | undefined;
   let bar: BarProbe | undefined, registry: Registry | undefined;
   let timer: number | undefined, canvasHost: HTMLElement | undefined;
 
@@ -145,7 +151,10 @@ export function mountTutorial(container: HTMLElement): void {
 
   const refresh = (): void => {
     overlay?.setLesson(currentStep(progress) ?? null, progress.index, steps.length);
-    if (isFinished(progress)) finish(drill, overlay);
+    if (!isFinished(progress)) return;
+    // Save once, and show the card once per overlay (a restarted battle has a fresh one); later hits must not refocus Skip.
+    if (!saved) { saved = true; saveDone(drill); }
+    if (overlay && cardOn !== overlay) { cardOn = overlay; showDoneCard(drill, overlay); }
   };
 
   const place = (): void => {
