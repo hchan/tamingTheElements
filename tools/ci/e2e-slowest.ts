@@ -42,7 +42,13 @@ function main(argv: string[]): number {
     console.error('usage: e2e-slowest.ts --from <results.json> [--top N]');
     return 2;
   }
-  const res = JSON.parse(readFileSync(from, 'utf8')) as PwResults;
+  let res: PwResults;
+  try {
+    res = JSON.parse(readFileSync(from, 'utf8')) as PwResults;
+  } catch (e) {
+    console.error(`e2e-slowest: cannot read ${from}: ${e instanceof Error ? e.message : String(e)}`);
+    return 2;
+  }
   console.log(renderSlowest(summarize(res, { source: from, sha: '', recordedAt: '' }), parseTop(argv)));
   return 0;
 }

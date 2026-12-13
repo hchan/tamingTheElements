@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { parseFrom, parseTop, renderSlowest } from '../../tools/ci/e2e-slowest';
 import type { Durations } from '../../tools/ci/touched-specs';
@@ -43,6 +44,17 @@ describe('parseTop', () => {
     const argv = ['--from', 'r.json'];
     const old = Number(argv[argv.indexOf('--top') + 1] ?? 15);
     expect(old).toBeNaN();
+  });
+});
+
+describe('cli', () => {
+  it('exits 2 with a one-line message for a missing --from file', () => {
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-slowest.ts', '--from', '.scratch/does-not-exist.json'], {
+      encoding: 'utf8',
+    });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('e2e-slowest: cannot read .scratch/does-not-exist.json');
+    expect(r.stderr).not.toContain('at readFileSync');
   });
 });
 
