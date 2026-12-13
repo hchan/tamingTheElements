@@ -4,11 +4,32 @@ import { describe, expect, it } from 'vitest';
 
 // A committed `.only` silently turns the rest of a file into no-ops; a bare `.skip` hides a test.
 // Only statements that start a line count (string fixtures in tooling tests do not).
-// Conditional `test.skip(cond, reason)` and `it.fails` are allowed.
+// Conditional `test.skip(cond, reason)` (reason required; `test.fixme` is flagged) and `it.fails` are allowed.
 const OWNERS = '(?:it|test|describe|test\\.describe)';
 const ONLY = new RegExp(`^\\s*${OWNERS}(?:\\.(?:serial|parallel))?\\.only\\(`);
 // Bare skip: no argument, or a string/template title as first argument (a condition is never a string).
 const SKIP = new RegExp(`^\\s*${OWNERS}(?:\\.(?:serial|parallel))?\\.skip\\(\\s*(?:\\)|['"\`])`);
+// fixme is a skip by another name; always flagged.
+const FIXME = new RegExp(`^\\s*${OWNERS}(?:\\.(?:serial|parallel))?\\.fixme\\(`);
+const SKIP_CALL = new RegExp(`^\\s*${OWNERS}(?:\\.(?:serial|parallel))?\\.skip\\((.*)$`);
+
+/** A conditional skip whose call closes on the same line with no second (reason) argument. */
+function skipWithoutReason(line: string): boolean {
+  const m = SKIP_CALL.exec(line);
+  if (!m) return false;
+  let depth = 0;
+  let quote = '';
+  for (const c of m[1] ?? '') {
+    if (quote) { if (c === quote) quote = ''; continue; }
+    if (c === "'" || c === '"' || c === '`') quote = c;
+    else if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ',' && depth === 0) return false;
+    else if (c === ')' || c === ']' || c === '}') { if (depth === 0) return true; depth--; }
+  }
+  return false; // call continues on the next line: not judged
+}
+
+const flagged = (line: string): boolean => ONLY.test(line) || SKIP.test(line) || FIXME.test(line) || skipWithoutReason(line);
 
 /** `file:line` entries that may match, each with a reason. */
 export const ALLOWLIST: Record<string, string> = {
@@ -23,7 +44,7 @@ export function findFocused(files: string[], read: (f: string) => string): strin
     if (f === SELF) continue;
     read(f).split('\n').forEach((line, i) => {
       const key = `${f}:${String(i + 1)}`;
-      if ((ONLY.test(line) || SKIP.test(line)) && !(key in ALLOWLIST)) hits.push(`${key}: ${line.trim()}`);
+      if (flagged(line) && !(key in ALLOWLIST)) hits.push(`${key}: ${line.trim()}`);
     });
   }
   return hits;
@@ -37,6 +58,9 @@ describe('no committed focused or bare-skipped tests', () => {
     expect(run("it.skip('a', () => {});")).toBe(1);
     expect(run("test.skip();")).toBe(1);
     expect(run("test.skip(!wanted('x'), 'why');")).toBe(0);
+    expect(run("test.fixme('a', () => {});")).toBe(1);
+    expect(run('test.skip(!x);')).toBe(1);
+    expect(run("test.skip(!x, 'why');")).toBe(0);
     expect(run("it.fails('a', () => {});")).toBe(0);
   });
 
@@ -44,7 +68,7 @@ describe('no committed focused or bare-skipped tests', () => {
     for (const key of Object.keys(ALLOWLIST)) {
       const i = key.lastIndexOf(':');
       const line = readFileSync(key.slice(0, i), 'utf8').split('\n')[Number(key.slice(i + 1)) - 1] ?? '';
-      expect(ONLY.test(line) || SKIP.test(line), key).toBe(true);
+      expect(flagged(line), key).toBe(true);
     }
   });
 
