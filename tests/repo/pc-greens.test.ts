@@ -1,8 +1,8 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LEDGER_FILE, readLedger, recordMacRun } from '../../tools/ci/pc-run-ledger';
-import { greensFrom, missedSlots, newestGreen, localStamp, osOffsetMin, submittedAtFromRunId, tableText } from '../../tools/ci/pc-greens';
+import { greensFrom, main, missedSlots, newestGreen, localStamp, osOffsetMin, submittedAtFromRunId, tableText } from '../../tools/ci/pc-greens';
 import type { PcRun } from '../../tools/ci/pc-run';
 import { gitInit } from './helpers/git-fixture';
 
@@ -130,5 +130,22 @@ describe('pc:greens Mac rows', () => {
     expect(greensFrom(rows, [], NOW).greens).toHaveLength(0);
     expect(greensFrom(rows, [], NOW, 24, {}, true).greens).toHaveLength(1);
     rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('pc-greens argument handling', () => {
+  it('--help prints usage and returns 0; an unknown flag returns 2, before any git or ledger read', () => {
+    const dir = join(process.cwd(), '.scratch', 'pc-greens-help', `t${String(process.pid)}`);
+    mkdirSync(dir, { recursive: true });
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(main(['--help'], dir)).toBe(0);
+      expect(out.mock.calls.map((c) => String(c[0])).join('')).toContain('usage: pc-greens.ts');
+      expect(main(['-h'], dir)).toBe(0);
+      expect(main(['--bogus'], dir)).toBe(2);
+      expect(err.mock.calls.map((c) => String(c[0])).join('')).toContain('usage: pc-greens.ts');
+      expect(main(['--n', '5', '--bogus'], dir)).toBe(2);
+    } finally { out.mockRestore(); err.mockRestore(); rmSync(dir, { recursive: true, force: true }); }
   });
 });
