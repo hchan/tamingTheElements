@@ -199,25 +199,25 @@
   },
   "element-marks.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 2
   },
   "elemental-heroes-shot.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 1
   },
   "fight-hud-shots.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 0
   },
   "fire-blast-fade-shot.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 2
   },

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Ishimi, Morblass and Echo as grim elemental beings (ideas/in-progress/elemental-heroes-grim): each hero faces a foil on the Arcade stage;
 // SHOT_DIR=<dir> saves headless screenshots for eyeballing (never needed to pass).
@@ -21,7 +22,7 @@ for (const p of PAIRS) {
     await page.getByLabel('Your race').selectOption(p.race);
     await page.getByLabel('AI race').selectOption(p.foe);
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     const card = page.getByRole('button', { name: 'Got it' });
     if (await card.isVisible()) await card.click();
     await page.evaluate(`window.__TTE__.arena.step(91)`);
