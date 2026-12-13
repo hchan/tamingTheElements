@@ -29,6 +29,24 @@ function run(freeGb: number, extra: Record<string, string>, args: string[] = ['g
   }
 }
 
+describe('disk-guard failure counter is quiet', () => {
+  it('prints no "No such file or directory" in a clean go run', () => {
+    const r = run(30, {});
+    expect(r.out).not.toContain('No such file or directory');
+  });
+
+  it('prints no "No such file or directory" in a failing-action go run', () => {
+    const r = run(30, {}, ['go'], (home) => {
+      const sub = join(home, '.Trash', 'locked');
+      mkdirSync(sub, { recursive: true });
+      writeFileSync(join(sub, 'f'), 'x');
+      chmodSync(sub, 0o555);
+    });
+    expect(r.out).toContain('FAILED: empty Trash');
+    expect(r.out).not.toContain('No such file or directory');
+  });
+});
+
 describe('disk-guard exit status is honest', () => {
   it('exits 0 for a clean go run with free space above the floor', () => {
     const r = run(30, {});

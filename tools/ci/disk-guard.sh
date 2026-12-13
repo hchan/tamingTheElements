@@ -65,6 +65,7 @@ log_trend() {  # append this run's line; never let logging fail the guard
 LOCKD=$HOME/claudetmp/disk-guard.lock; have_lock=0
 FAILF=$HOME/claudetmp/disk-guard.failed.$$
 FAILN=$HOME/claudetmp/disk-guard.failcount.$$  # one byte per failed action or stalled tier; a file survives the tier subshells
+mkdir -p "$HOME/claudetmp" 2>/dev/null; : > "$FAILN" 2>/dev/null  # create before use, so the read below never hits a missing file
 note_fail() { printf x >> "$FAILN" 2>/dev/null; return 0; }
 cleanup() { log_trend; rm -f "$FAILF" "$FAILN"; [ "$have_lock" = 1 ] && rm -rf "$LOCKD"; return 0; }
 trap cleanup EXIT
@@ -388,7 +389,7 @@ top_worktrees
 if [ "$MODE" = go ]; then
   fail_summary; free_end=$(free_gb); echo "free after: ${free_end}G (was ${avail}G)"
   # Honest exit status: a failed action, a stalled tier or free space still under the launch floor is exit 1 (go mode only).
-  nfail=$(wc -c < "$FAILN" 2>/dev/null | tr -d ' '); nfail=${nfail:-0}
+  nfail=0; [ -f "$FAILN" ] && nfail=$(wc -c < "$FAILN" 2>/dev/null | tr -d ' '); nfail=${nfail:-0}
   if [ "$nfail" -gt 0 ]; then echo "disk-guard: ${nfail} failed action(s) or stalled tier(s)"; exit 1; fi
   # Tests stub free space (DISK_GUARD_FREE_SEQ) at low values on purpose: the floor check is off there unless DISK_GUARD_CHECK_FLOOR=1.
   if [ "$free_end" -lt "$FLOOR" ] && { [ -z "${DISK_GUARD_FREE_SEQ:-}" ] || [ -n "${DISK_GUARD_CHECK_FLOOR:-}" ]; }; then echo "disk-guard: ${free_end}G free is still under the floor (${FLOOR}G)"; exit 1; fi
