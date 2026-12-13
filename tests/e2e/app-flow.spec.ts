@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors, newGameToGarrison } from './parity/helpers';
-import { waitFor } from './support/wait';
+import { ARENA_READY, waitFor } from './support/wait';
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
-const ARENA_READY = `window.__TTE__ && window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena`;
 
 test('garrison rows show a loaded avatar, and a selection fills a labelled slot', async ({ page }) => {
   const failed: string[] = [];
