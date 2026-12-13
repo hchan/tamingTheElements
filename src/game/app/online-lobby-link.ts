@@ -61,8 +61,20 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
   let mounted: MountedLobby | undefined;
   let over = false;
   let taken = false;
+  let failed = false;
+  const fail = (): void => {
+    if (failed) return;
+    failed = true;
+    mounted?.stop();
+    mounted = undefined;
+    holder.remove();
+    o.onFail();
+  };
   c.onEvent = (e) => {
-    if (over || taken || e.t !== 'match') return;
+    if (over || taken || failed) return;
+    // The socket ended (reconnect budget spent): the list would poll a dead link forever.
+    if (e.t === 'closed') { fail(); return; }
+    if (e.t !== 'match') return;
     taken = true;
     mounted?.stop(); // after a match the lobby leaves nothing open to close
     mounted = undefined;
@@ -70,8 +82,8 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
     o.adopt(c, e);
   };
   void c.connect().then((r) => {
-    if (over) return;
-    if (!r.ok) { o.onFail(); return; }
+    if (over || failed) return;
+    if (!r.ok) { failed = true; o.onFail(); return; }
     o.onConnected?.(c);
     mounted = mountLobby(holder, {
       link: clientLobbyLink(c), cfg: { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 }, now: o.now, after: o.after,
@@ -81,6 +93,7 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
   return {
     holder,
     stop() {
+      if (failed) return;
       over = true;
       mounted?.stop();
       mounted = undefined;

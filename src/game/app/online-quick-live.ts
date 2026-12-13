@@ -1,3 +1,4 @@
+import { el } from '@ui/dom';
 import type { OnlineClient, OnlineEvent } from '../net/ws/online-client';
 import type { QuickDeps } from './online-quick-deps';
 import { heroElementByte, showListButton, startQuickLobby, type QuickLobby } from './online-lobby-link';
@@ -25,7 +26,8 @@ export function openQuickLive(o: LiveOptions): QuickLobby {
     const ask = showListButton(() => { ask.remove(); o.onAsk(); });
     live = { holder: ask, stop: () => { ask.remove(); } };
   } else {
-    live = startQuickLobby({
+    let note: HTMLElement | undefined;
+    const inner = startQuickLobby({
       client: deps.client,
       now: deps.now,
       after: deps.after,
@@ -34,8 +36,15 @@ export function openQuickLive(o: LiveOptions): QuickLobby {
       onState: (s) => { o.dock()?.sync(s); },
       element: () => heroElementByte(view.pick().race),
       adopt: o.adopt,
-      onFail: () => { /* no list; Find an opponent still works */ },
+      onFail: () => {
+        // The list is gone (connect failed or the socket closed): say so and offer it again; Find an opponent still works.
+        const n = el('div', 'onlineNote', 'Open games unavailable');
+        n.append(showListButton(() => { n.remove(); note = undefined; o.onAsk(); }));
+        note = n;
+        view.root.querySelector(`#${QUICK_BACK_ID}`)?.before(n);
+      },
     });
+    live = { holder: inner.holder, stop: () => { inner.stop(); note?.remove(); note = undefined; } };
   }
   view.root.querySelector(`#${QUICK_BACK_ID}`)?.before(live.holder);
   return live;

@@ -50,4 +50,19 @@ describe('openQuickLive', () => {
     expect(live.holder).toBe(holder);
     expect(holder.nextElementSibling).toBe(back);
   });
+
+  it('onFail shows an unavailable note with the list button, which asks again', () => {
+    startQuickLobby.mockReset();
+    startQuickLobby.mockReturnValue({ holder: document.createElement('div'), stop: vi.fn() });
+    const { root, back, onAsk, opts } = setup(true);
+    openQuickLive(opts);
+    const o = startQuickLobby.mock.calls[0]?.[0] as { onFail: () => void };
+    o.onFail();
+    expect(root.textContent).toContain('Open games unavailable');
+    const btn = root.querySelector<HTMLButtonElement>('#lobbyShow');
+    expect(btn?.parentElement?.parentElement?.nextElementSibling).toBe(back);
+    btn?.click();
+    expect(onAsk).toHaveBeenCalledTimes(1);
+    expect(root.textContent).not.toContain('unavailable');
+  });
 });

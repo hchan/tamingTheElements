@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { showListButton } from './online-lobby-link';
+import type { OnlineClient, OnlineEvent } from '../net/ws/online-client';
+import { showListButton, startQuickLobby } from './online-lobby-link';
 
 describe('showListButton', () => {
   it('returns a wrapper with the lobbyShow button', () => {
@@ -15,5 +16,39 @@ describe('showListButton', () => {
     const btn = showListButton(onClick).querySelector('button') as HTMLButtonElement;
     btn.click();
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('startQuickLobby socket close', () => {
+  function rig() {
+    const timers = new Map<number, () => void>();
+    let id = 0;
+    const after = (_ms: number, fn: () => void): (() => void) => { const k = ++id; timers.set(k, fn); return () => { timers.delete(k); }; };
+    const c = {
+      onEvent: undefined as ((e: OnlineEvent) => void) | undefined,
+      connect: () => Promise.resolve({ ok: true }),
+      close: vi.fn(), sendFrame: vi.fn(() => false), onFrame: () => () => {}, welcomeFrame: () => undefined, rttMs: () => 0,
+    };
+    const onFail = vi.fn();
+    const q = startQuickLobby({
+      client: () => c as unknown as OnlineClient, now: () => 0, after, name: () => 'p', element: () => 0, adopt: vi.fn(), onFail,
+    });
+    document.body.append(q.holder);
+    return { c, q, timers, onFail };
+  }
+  const flush = async (): Promise<void> => { await Promise.resolve(); await Promise.resolve(); };
+
+  it('a closed event stops the list, detaches the holder and fails once', async () => {
+    const { c, q, timers, onFail } = rig();
+    await flush();
+    expect(timers.size).toBe(1);
+    c.onEvent?.({ t: 'closed', failure: { kind: 'network' } });
+    expect(timers.size).toBe(0);
+    expect(q.holder.isConnected).toBe(false);
+    expect(onFail).toHaveBeenCalledTimes(1);
+    c.onEvent?.({ t: 'closed', failure: { kind: 'network' } });
+    q.stop();
+    expect(onFail).toHaveBeenCalledTimes(1);
+    expect(timers.size).toBe(0);
   });
 });
