@@ -186,8 +186,8 @@ export function collectStatusChips(view: RenderView, team: number, id: number, e
   const clock = bar?.tick ?? view.tick;
   view.forEachStatus(id, (st) => {
     const word = STATUS_WORD[st.id];
-    if (word === undefined) return;
-    raw.push({ key: `s${String(st.id)}`, label: word, hostile: HOSTILE_STATUS.has(st.id), ticksLeft: Math.max(0, st.expireTick - clock), remaining: 1 - elapsedFraction(clock, st.startTick, st.expireTick) });
+    if (word === undefined || st.expireTick <= clock) return; // expired but not yet swept (held clock): never a 0s chip
+    raw.push({ key: `s${String(st.id)}`, label: word, hostile: HOSTILE_STATUS.has(st.id), ticksLeft: st.expireTick - clock, remaining: 1 - elapsedFraction(clock, st.startTick, st.expireTick) });
   });
   const ar = view.arcade();
   if (ar) {
