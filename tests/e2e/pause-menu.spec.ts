@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { waitFor, waitForArena } from './support/wait';
 
 // Pause menu in a local fight (QA r24): Escape pauses; Resume, Restart and Quit to menu.
@@ -12,6 +13,7 @@ async function enterFight(page: Page): Promise<void> {
 }
 
 test('Escape pauses a local fight and shows Resume, Restart and Quit to menu', { tag: '@smoke' }, async ({ page }) => {
+  const errors = collectErrors(page);
   await enterFight(page);
   await page.keyboard.press('Escape');
   await waitFor(page, 'game paused', `window.__TTE__.state().paused === true`);
@@ -31,9 +33,11 @@ test('Escape pauses a local fight and shows Resume, Restart and Quit to menu', {
   await page.keyboard.press('Escape');
   await waitFor(page, 'game unpaused', `window.__TTE__.state().paused === false`);
   await expect(dialog).toBeHidden();
+  expect(errors).toEqual([]);
 });
 
 test('Restart starts the fight again', async ({ page }) => {
+  const errors = collectErrors(page);
   await enterFight(page);
   await page.keyboard.press('Escape');
   await waitFor(page, 'game paused', `window.__TTE__.state().paused === true`);
@@ -41,11 +45,14 @@ test('Restart starts the fight again', async ({ page }) => {
   await waitForArena(page);
   await waitFor(page, 'game unpaused', `window.__TTE__.state().paused === false`);
   await expect(page.locator('#pauseOverlay')).toBeHidden();
+  expect(errors).toEqual([]);
 });
 
 test('Quit to menu leaves the fight', async ({ page }) => {
+  const errors = collectErrors(page);
   await enterFight(page);
   await page.keyboard.press('Escape');
   await page.locator('#pauseExit').click();
   await waitFor(page, 'main menu mounted', `window.__TTE__.state().mountedRoute === '#main'`);
+  expect(errors).toEqual([]);
 });

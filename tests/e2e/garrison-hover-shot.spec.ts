@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { fixture, goToHash, seedViaGameMaster, waitForRoute } from './parity/helpers';
+import { collectErrors, fixture, goToHash, seedViaGameMaster, waitForRoute } from './parity/helpers';
 
 // Garrison screen with a seeded 12-hero profile at 1280x720: hover and Tab-focus on a hero tile and on a locked (aria-disabled) mode button.
 test.use({ viewport: { width: 1280, height: 720 } });
 
 test('Garrison: hover and focus states with a seeded profile (screenshots)', async ({ page }, info) => {
+  const errors = collectErrors(page);
   await seedViaGameMaster(page, fixture('v0-complete'));
   await goToHash(page, '#garrison');
   await waitForRoute(page, '#garrison');
@@ -33,6 +34,7 @@ test('Garrison: hover and focus states with a seeded profile (screenshots)', asy
   await page.keyboard.press('Tab');
   await expect(locked).toBeFocused();
   await shot('4-locked-focus');
+  expect(errors).toEqual([]);
 });
 
 // Runs in the page (the e2e tsconfig has no DOM lib): per mode button, text/background contrast, opacity, box and wrap.
@@ -74,6 +76,7 @@ interface BtnBox {
 
 // Long gate: visual/measured, about 10 s.
 test('Garrison: mode buttons keep 4.5:1 text, a gap and one line (measured)', async ({ page }) => {
+  const errors = collectErrors(page);
   await seedViaGameMaster(page, fixture('v0-complete'));
   await goToHash(page, '#garrison');
   await waitForRoute(page, '#garrison');
@@ -90,4 +93,5 @@ test('Garrison: mode buttons keep 4.5:1 text, a gap and one line (measured)', as
     const gap = (m[i] as BtnBox).top - (m[i - 1] as BtnBox).bottom;
     expect(gap, 'gap between buttons').toBeGreaterThanOrEqual(6);
   }
+  expect(errors).toEqual([]);
 });
