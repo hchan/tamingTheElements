@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { Command, RenderView } from '@core/index';
+import { StatusId, type Command, type RenderView } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W, coreDisplayWidth, crisp, phoneBoost, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { HUD_WIDTH } from './bars';
 import { PANEL_W, PANEL_X } from './hud-chrome';
@@ -8,6 +8,7 @@ import { HUD_FONT } from './hud-ctx';
 import { HUD_LABEL, HUD_NOTICE } from './hud-depths';
 import { readyGlow } from './arcade-hud';
 import { stunLine } from './stun-line';
+import { castLockOf } from './cast-lock';
 import { mute } from '../fx/grim-fx';
 import { getPrefs } from '../platform/a11y/prefs';
 import { syncTouchOverlays } from './touch-overlay';
@@ -165,7 +166,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.drawHeaders(g, grouped?.headers ?? []);
     if (!this.mirror) {
       this.drawHint(bar?.tick ?? 0);
-      this.drawStun(extras, this.slots.some((s) => s.kind === 'swap'));
+      this.drawStun(extras, this.slots.some((s) => s.kind === 'swap'), ar ? this.silenceLabel(ar.active(this.team === 1 ? 1 : 0)) : undefined);
       this.drawTip(now);
       if (extras && this.frame % 5 === 1) syncTouchOverlays(this.screenSlots().map((r, i) => ({ ...r, touch: this.slots[i]?.touch ?? '' })), this.scene.game.canvas);
     }
@@ -363,8 +364,8 @@ export class ActionBarView extends ActionBarSlotArt {
   }
 
   /** Big "why can't I act" line centred above the bar while the active hero is stunned or rooted (QA r119). */
-  private drawStun(extras: ArcadeBar | undefined, hasTag: boolean): void {
-    const line = stunLine(extras, hasTag);
+  private drawStun(extras: ArcadeBar | undefined, hasTag: boolean, silence?: string): void {
+    const line = stunLine(extras, hasTag) ?? silence;
     if (line === undefined) {
       this.stunText?.setVisible(false);
       return;
@@ -375,6 +376,16 @@ export class ActionBarView extends ActionBarSlotArt {
     ).setDepth(104).setOrigin(0.5, 1);
     this.stunText.setVisible(true).setPosition(this.wx(LOGICAL_W / 2), this.wy(this.panelTop - 6)).setScale(this.box.scale);
     if (this.stunText.text !== line) this.stunText.setText(line);
+  }
+
+  /** `SILENCED 0.6s` while fighter `id` is silenced (cast-lock), else undefined. */
+  private silenceLabel(id: number): string | undefined {
+    if (id < 0) return undefined;
+    let label: string | undefined;
+    this.view.forEachStatus(id, (st) => {
+      if (st.id === StatusId.silenced) label = castLockOf(st.expireTick - this.view.tick, st.expireTick - st.startTick)?.label;
+    });
+    return label;
   }
 
   private drawHint(tick: number): void {
