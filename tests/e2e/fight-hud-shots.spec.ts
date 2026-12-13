@@ -1,5 +1,5 @@
-import { test, type Page } from '@playwright/test';
-import { ARENA_READY, START } from './parity/helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { ARENA_READY, START, collectErrors } from './parity/helpers';
 
 // Desktop fight HUD shots (1v1 and 2v2 at 1280x720). Shots go to $SHOT_DIR when set (before/after review).
 const shotDir = process.env['SHOT_DIR'];
@@ -35,8 +35,16 @@ test.describe('desktop fight HUD shots', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
   for (const team of [1, 2]) {
     test(`${String(team)}v${String(team)} HUD`, async ({ page }) => {
+      const errors = collectErrors(page);
       await enterFight(page, team);
       await page.evaluate(`window.__TTE__.arena.step(120)`);
+      const bars = await page.evaluate<{ life?: unknown; super?: unknown }[]>(`window.__TTE__.hudBars()`);
+      expect(bars, 'the HUD reports a life and a super bar rect per side').toHaveLength(2);
+      for (const side of bars) {
+        expect(side.life, 'life bar rect present').toBeTruthy();
+        expect(side.super, 'super bar rect present').toBeTruthy();
+      }
+      expect(errors).toEqual([]);
       await shot(page, `desk-${String(team)}v${String(team)}-hud`);
     });
   }
