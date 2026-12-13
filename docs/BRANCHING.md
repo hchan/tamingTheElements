@@ -80,7 +80,7 @@ Unfinished work merges dark. A flag is a plain constant or config entry, off on 
    unit (`git revert -m 1`), and its second parent gives the branch's age and size from git alone.
 4. **Delete the merged branch** (`git branch -d <branch>`) and its worktree (`git worktree remove`, then `git worktree prune`).
 
-Writers commit on their branch; the coordinating session runs the check and the merge. Pushing is not done by hand: the 02:00 nightly job pushes `main` after a green run (`gate:commit`).
+Writers commit on their branch; the coordinating session runs the check and the merge. Pushing is not done by hand: the nightly push slots do it (see [OPTIMISTIC-CI.md#cadence](OPTIMISTIC-CI.md#cadence)).
 
 GitHub Actions is not the per-commit check: `ci.yml` runs once a day (cron) or on manual dispatch, and its deploy job publishes the current `main` to Pages only if that run passes (owner, 2026-11-17, to save minutes). The per-merge check is `pnpm gate:fast`; the full browser suite (`pnpm e2e`, no e2e job in Actions) runs nightly on the GPU PC. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
