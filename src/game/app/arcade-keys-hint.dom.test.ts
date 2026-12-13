@@ -1,0 +1,47 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ARCADE_KEYS_HINT_ID, keysHint } from './arcade-keys-hint';
+import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
+
+describe('keysHint', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('renders one line per player, hidden until the banner is over', () => {
+    const p = keysHint();
+    expect(p.id).toBe(ARCADE_KEYS_HINT_ID);
+    const spans = p.querySelectorAll('span');
+    expect(spans).toHaveLength(2);
+    expect(spans[0]?.textContent).toMatch(/^Player 1: .+ move, /);
+    expect(spans[1]?.textContent).toMatch(/^Player 2: .+ move, /);
+    expect(p.style.visibility).toBe('hidden');
+  });
+
+  it('shows on the fight-over event, ignores later events, and fades after fadeMs', () => {
+    const p = keysHint(500);
+    window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
+    expect(p.style.visibility).toBe('');
+    vi.advanceTimersByTime(499);
+    expect(p.style.opacity).toBe('');
+    vi.advanceTimersByTime(1);
+    expect(p.style.opacity).toBe('0');
+    // The fallback timer was cleared: it must not schedule a second fade.
+    p.style.opacity = '1';
+    vi.advanceTimersByTime(20000);
+    expect(p.style.opacity).toBe('1');
+  });
+
+  it('shows by the fallback timer when no banner ever ends, and then drops the listener', () => {
+    const p = keysHint(500);
+    vi.advanceTimersByTime(6999);
+    expect(p.style.visibility).toBe('hidden');
+    vi.advanceTimersByTime(1);
+    expect(p.style.visibility).toBe('');
+    vi.advanceTimersByTime(500);
+    expect(p.style.opacity).toBe('0');
+    p.style.opacity = '1';
+    window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
+    vi.advanceTimersByTime(20000);
+    expect(p.style.opacity).toBe('1');
+  });
+});
