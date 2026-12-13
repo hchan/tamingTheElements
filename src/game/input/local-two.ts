@@ -57,9 +57,16 @@ export function playerOneForLocalTwo(b: Bindings): Bindings {
   const p2 = new Set(boundCodes(P2_BINDINGS));
   if (!boundCodes(b).some((c) => p2.has(c))) return b;
   const out: Record<GameAction, readonly string[]> = { ...b };
+  const taken = new Set<string>();
   for (const a of GAME_ACTIONS) {
-    const kept = b[a].filter((c) => !p2.has(c));
-    out[a] = kept.length > 0 || b[a].length === 0 ? kept : DEFAULT_BINDINGS[a].filter((c) => !p2.has(c));
+    out[a] = b[a].filter((c) => !p2.has(c));
+    for (const c of out[a]) taken.add(c);
+  }
+  // Fallbacks come after every kept key is known, so a default never doubles a key another action already keeps.
+  for (const a of GAME_ACTIONS) {
+    if (out[a].length > 0 || b[a].length === 0) continue;
+    out[a] = DEFAULT_BINDINGS[a].filter((c) => !p2.has(c) && !taken.has(c));
+    for (const c of out[a]) taken.add(c);
   }
   return out;
 }
