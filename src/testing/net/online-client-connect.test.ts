@@ -272,6 +272,30 @@ describe('OnlineClient', () => {
     expect(events.filter((e) => e.t === 'match').map((e) => (e as { resumed: boolean }).resumed)).toEqual([false, true, true]);
   });
 
+  it('close() during a backoff wait cancels the pending timer and emits one closed event', async () => {
+    const h = new Harness();
+    const pending = new Set<number>();
+    let nextId = 0;
+    const after = (ms: number, fn: () => void): (() => void) => {
+      const id = nextId++;
+      pending.add(id);
+      const cancel = h.after(ms, () => { pending.delete(id); fn(); });
+      return () => { pending.delete(id); cancel(); };
+    };
+    const c = new OnlineClient(h.deps(true, { after }));
+    const events: { t: string }[] = [];
+    c.onEvent = (e) => { events.push(e); };
+    await Promise.all([c.connect(), h.flush()]);
+    h.svc.refuseSockets = 4;
+    (h.svc.sockets[0] as TestWs).drop(1006);
+    await h.step(0);
+    await h.step(0);
+    c.close();
+    await h.flush();
+    expect(pending.size).toBe(0);
+    expect(events.filter((e) => e.t === 'closed').length).toBe(1);
+  });
+
   it('a throwing onEvent during reconnect ends the client with a network closed event, no unhandled rejection', async () => {
     const h = new Harness();
     const { c, events } = h.client();

@@ -59,6 +59,8 @@ export class OnlineClient {
   /** Read through a method so a flag flipped by `close()` during an await is not narrowed away. */
   private over(): boolean { return this.stopped; }
   private cancelPing: (() => void) | undefined;
+  private cancelBackoff: (() => void) | undefined;
+  private wakeBackoff: (() => void) | undefined;
   private readonly result: ResultPoll; // RESULT timers owned by the client, not the arena
   private readonly rawListeners = new Set<(b: Uint8Array) => void>();
   private welcome: Uint8Array | undefined;
@@ -288,7 +290,13 @@ export class OnlineClient {
     for (let n = 0; !this.over(); n++) {
       if (n > 0 && this.d.now() - start >= budget) break;
       const base = reconnectDelayMs(n, hintSec, this.abnormalStreak, BACKOFF_MS, BACKOFF_MAX_MS);
-      if (base > 0) await new Promise<void>((r) => { this.d.after(jitteredMs(base, this.d.random()), r); });
+      if (base > 0) {
+        await new Promise<void>((r) => {
+          this.wakeBackoff = r;
+          this.cancelBackoff = this.d.after(jitteredMs(base, this.d.random()), r);
+        });
+        this.cancelBackoff = this.wakeBackoff = undefined;
+      }
       if (this.over()) break;
       this.onEvent({ t: 'reconnecting', attempt: n + 1 });
       const r = await this.dial(this.sessionId);
@@ -328,6 +336,8 @@ export class OnlineClient {
     this.stopped = true;
     this.chatMatch = undefined;
     this.cancelPing?.();
+    this.cancelBackoff?.(); // Close during a backoff wait: drop the timer and wake the loop so it exits via over().
+    this.wakeBackoff?.();
     this.result.reset();
     const ws = this.hub.cur;
     try { ws?.close(1000); } catch { /* already closed */ }
