@@ -1,12 +1,10 @@
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { type Browser, type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type Sender } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
-import { freePort } from './support/free-port';
-import { waitUp } from './support/wait-up';
+import { type PreviewServer, startPreview } from './support/preview-server';
 
 // min-text-shots (ideas/done/min-text-shots.md): real-game screenshots and computed-style checks for the 14 px text floor on
 // the main-menu sub-labels, the Online screen big-button sub-labels, the first-run hint in short landscape, and the chat unread badge.
@@ -20,7 +18,7 @@ const MIN_PX = 14;
 
 test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } });
 
-let preview: ChildProcess | undefined;
+let server: PreviewServer | undefined;
 let origin = '';
 const opened: BrowserContext[] = [];
 
@@ -28,20 +26,13 @@ const opened: BrowserContext[] = [];
 test.beforeAll(async () => {
   test.setTimeout(240_000);
   mkdirSync(SHOT_DIR, { recursive: true });
-  const build = spawnSync('corepack', ['pnpm', 'exec', 'vite', 'build', '--mode', 'test', '--outDir', OUT_DIR, '--emptyOutDir'], {
-    env: { ...process.env, VITE_ONLINE_URL: ONLINE_URL },
-    stdio: 'inherit',
-  });
-  if (build.status !== 0) throw new Error(`vite build failed (status ${String(build.status)})`);
-  const port = await freePort();
-  preview = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--outDir', OUT_DIR, '--port', String(port), '--strictPort'], { stdio: 'inherit' });
-  origin = `http://localhost:${String(port)}`;
-  await waitUp(origin);
+  server = await startPreview(OUT_DIR, { ...process.env, VITE_ONLINE_URL: ONLINE_URL });
+  origin = server.origin;
 });
 
 test.afterAll(() => {
-  preview?.kill('SIGTERM');
-  preview = undefined;
+  server?.stop();
+  server = undefined;
 });
 
 test.afterEach(async () => {

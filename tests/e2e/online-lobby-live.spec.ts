@@ -1,9 +1,7 @@
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { FakeLobbyRelay, type FakeLobbyConnection } from '../../src/game/net/ws/fake-lobby-relay';
 import { decodeText, encodeText } from '../../src/game/net/ws/text-codec';
-import { freePort } from './support/free-port';
-import { waitUp } from './support/wait-up';
+import { type PreviewServer, startPreview } from './support/preview-server';
 
 // LOBBY-10B (ideas/done/lobby-10b-live-screenshot-and-join-accept.md): the real build on the Online screen with the live open-games
 // list against FakeLobbyRelay behind a Playwright WebSocket interception (placeholder host, nothing leaves the machine). Host on page a,
@@ -18,23 +16,19 @@ const BUILD_ENV = { ...process.env, VITE_ONLINE_URL: ONLINE_URL };
 
 test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } });
 
-let preview: ChildProcess | undefined;
+let server: PreviewServer | undefined;
 let origin = '';
 const opened: BrowserContext[] = [];
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);
-  const build = spawnSync('corepack', ['pnpm', 'exec', 'vite', 'build', '--mode', 'test', '--outDir', OUT_DIR, '--emptyOutDir'], { env: BUILD_ENV, stdio: 'inherit' });
-  if (build.status !== 0) throw new Error(`vite build failed (status ${String(build.status)})`);
-  const port = await freePort();
-  preview = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--outDir', OUT_DIR, '--port', String(port), '--strictPort'], { stdio: 'inherit' });
-  origin = `http://localhost:${String(port)}`;
-  await waitUp(origin);
+  server = await startPreview(OUT_DIR, BUILD_ENV);
+  origin = server.origin;
 });
 
 test.afterAll(() => {
-  preview?.kill('SIGTERM');
-  preview = undefined;
+  server?.stop();
+  server = undefined;
 });
 
 test.afterEach(async () => {
