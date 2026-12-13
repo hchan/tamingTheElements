@@ -7,3 +7,9 @@ export function parseBatches(raw: string | undefined): number | undefined {
   const n = Number(raw);
   return Number.isSafeInteger(n) && n > 0 ? n : undefined;
 }
+
+/** First pass over argv (no env, no network): help wins; any token that is not a `--flag` (positional, `-x`) is bad usage. */
+export function classifyArgv(argv: readonly string[]): 'help' | 'bad' | 'ok' {
+  if (argv.includes('--help') || argv.includes('-h')) return 'help';
+  return argv.every((x) => x.startsWith('--')) ? 'ok' : 'bad';
+}
