@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { CMD, HEROES, foeOf, ids, open1v1, settleCamera, setup, shooter, step } from './support/facing-shots';
 
 // Hero facing in the action states the idle/attack/walk audits left out (idea hero-facing-wrong-direction-1212, slice
@@ -11,6 +11,8 @@ for (const slug of HEROES) {
     await open1v1(page, slug, other);
     const me = await ids(page, 0);
     const them = await ids(page, 1);
+    // Guard: a live fight has both teams, so a blank page fails.
+    expect([me, them]).not.toContain('undefined');
     const shot = shooter(page, 'act', slug, info.outputDir);
     for (const [side, meX, foeX] of [['left', 500, 700], ['right', 700, 500]] as const) {
       const toward = side === 'left' ? CMD.right : CMD.left;
