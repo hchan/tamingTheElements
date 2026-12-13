@@ -24,7 +24,7 @@ const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)'((?:\.\.\/)+src\/(?:game|ui)\/[^
 
 describe('tests/** stay DOM-free', () => {
   it('imports only allowlisted pure src/game and src/ui modules', () => {
-    const files = execFileSync('git', ['ls-files', 'tests'], { cwd: root, encoding: 'utf8' })
+    const files = execFileSync('git', ['ls-files', 'tests'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
       .split('\n')
       .filter((f) => f.endsWith('.ts') && !SKIP.test(f) && !f.endsWith('no-dom-imports-in-tests.test.ts'));
     const offenders: string[] = [];

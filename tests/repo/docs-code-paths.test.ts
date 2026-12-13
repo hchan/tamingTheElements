@@ -48,7 +48,7 @@ describe('docs code paths', () => {
   });
 
   it('every backtick path in git-tracked tools/**/README*.md exists', () => {
-    const files = execFileSync('git', ['ls-files', 'tools'], { cwd: root, encoding: 'utf8' })
+    const files = execFileSync('git', ['ls-files', 'tools'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
       .split('\n')
       .filter((f) => /(^|\/)README[^/]*\.md$/.test(f) && !f.includes('node_modules'))
       .map((f) => join(root, f))

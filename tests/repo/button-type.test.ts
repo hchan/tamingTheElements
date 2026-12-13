@@ -18,7 +18,7 @@ function scannedFiles(listed: string): string[] {
     .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
 }
 
-const files = scannedFiles(execFileSync('git', ['ls-files', 'src'], { cwd: root, encoding: 'utf8' }));
+const files = scannedFiles(execFileSync('git', ['ls-files', 'src'], { cwd: root, encoding: 'utf8', timeout: 30_000 }));
 
 /** Returns "line N" problems: a button creation whose variable gets no type assignment in the next WINDOW lines. */
 function untypedButtons(src: string): string[] {

@@ -8,7 +8,7 @@ import { repoRoot as root } from './helpers/repo-root';
 // src/game reaches src/ui through the `@ui/...` alias, never a relative `../ui/...` path.
 const RELATIVE_UI = /(?:\bfrom\s+|\bimport\s*\(\s*|\bvi\.mock\(\s*)(['"])(?:\.\.\/)+ui\//;
 
-const files = execFileSync('git', ['ls-files', 'src/game'], { cwd: root, encoding: 'utf8' })
+const files = execFileSync('git', ['ls-files', 'src/game'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
   .split('\n')
   .filter((f) => /\.tsx?$/.test(f));
 
