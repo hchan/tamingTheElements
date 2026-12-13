@@ -105,7 +105,12 @@ export class CtlError extends Error {
 export function parseReply(raw: Raw): Reply {
   const line = raw.stdout.toString('utf8').split('\n').filter((l) => l.startsWith('{')).pop();
   if (!line) throw new CtlError('empty reply from the PC', EXIT.unreachable);
-  const r = JSON.parse(line) as Reply;
+  let r: Reply;
+  try {
+    r = JSON.parse(line) as Reply;
+  } catch {
+    throw new CtlError('malformed reply from the PC', EXIT.unreachable);
+  }
   if (r.proto !== PROTO) throw new CtlError(`server speaks protocol ${String(r.proto)}, client ${String(PROTO)}: run pnpm gpu:setup`, 97);
   return r;
 }
