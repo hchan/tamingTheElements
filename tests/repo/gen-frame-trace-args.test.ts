@@ -14,11 +14,11 @@ describe('gen-frame-trace argv', () => {
     expect(r.status).toBe(2);
     expect(readFileSync(TRACE_PATH).equals(before)).toBe(true);
     expect(statSync(TRACE_PATH).mtimeMs).toBe(mtime);
-  }, 60_000);
+  });
 
   it('--help exits 0 without writing', () => {
     const mtime = statSync(TRACE_PATH).mtimeMs;
     expect(run('--help').status).toBe(0);
     expect(statSync(TRACE_PATH).mtimeMs).toBe(mtime);
-  }, 60_000);
+  });
 });

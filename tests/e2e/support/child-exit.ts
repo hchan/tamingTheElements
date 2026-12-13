@@ -14,8 +14,7 @@ export async function raceChildExit<T>(child: ChildProcess, ready: Promise<T>, w
     if (child.exitCode !== null || child.signalCode !== null) onExit(child.exitCode, child.signalCode);
     else child.once('exit', onExit);
   });
-  // `ready` losing the race must not become an unhandled rejection.
-  exited.catch(() => undefined);
+  // No catch needed: Promise.race below subscribes to `exited` in the same tick, so a losing rejection is never unhandled.
   try {
     return await Promise.race([ready, exited]);
   } finally {

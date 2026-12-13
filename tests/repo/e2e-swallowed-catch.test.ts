@@ -8,7 +8,6 @@ import tseslint from 'typescript-eslint';
  * failure (a hint that never showed, a click that never landed). Per-file counts in fixtures/e2e-swallowed-catch.json may only
  * go down, never up; a file not listed must have 0. Dismiss optional UI with `if (await card.isVisible()) await card.click();`.
  * Remaining entries are intentional:
- *  - hero-facing-end-shots.spec.ts (2): the end-screen stills are optional; the shot is taken either way.
  *  - loading-splash-shot.spec.ts (1): `route.continue()` races page close when the shot ends; nothing to assert.
  *  - parity/helpers.ts (1): the tour splash may already be gone; the tap is best effort.
  *  - support/test.ts (1): best-effort fixture teardown that must not mask the test's own failure.
