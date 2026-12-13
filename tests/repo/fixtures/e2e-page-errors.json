@@ -13,9 +13,5 @@
   "online-p2-action-bar.spec.ts",
   "online-quick.spec.ts",
   "online-result.spec.ts",
-  "perf.spec.ts",
-  "pseudo3d-depth.spec.ts",
-  "signature-fx.spec.ts",
-  "storage-guards.spec.ts",
-  "terrain-chips-water.spec.ts"
+  "perf.spec.ts"
 ]

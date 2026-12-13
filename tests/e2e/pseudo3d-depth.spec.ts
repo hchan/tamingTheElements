@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Depth step on supers (P3D-1, Arcade): the caster drops, dollies in (unboxed rigs only, ADR-0020) and the shadow follows.
@@ -41,6 +42,7 @@ const stepOne = async (page: Page): Promise<void> => {
 };
 
 test('Fiara super: drops, dollies in, then releases', async ({ page }) => {
+  const errors = collectErrors(page);
   await setup(page, '&p1=fiara');
   const before = (await mine(page))?.bodyHeight ?? 0;
   await press(page);
@@ -56,9 +58,11 @@ test('Fiara super: drops, dollies in, then releases', async ({ page }) => {
     if (i % 3 === 0) await shot(page, `super-release-${String(n++).padStart(2, '0')}`);
   }
   await expect.poll(async () => { await stepOne(page); return (await mine(page))?.depth ?? 1; }, { message: 'depth falls to near zero' }).toBeLessThan(0.05);
+  expect(errors).toEqual([]);
 });
 
 test('Curomo (boxed) super: drops but never scales', async ({ page }) => {
+  const errors = collectErrors(page);
   await setup(page, '');
   const before = (await mine(page))?.bodyHeight ?? 0;
   await press(page);
@@ -67,16 +71,19 @@ test('Curomo (boxed) super: drops but never scales', async ({ page }) => {
   expect(peak?.dolly).toBe(1);
   expect(Math.abs((peak?.bodyHeight ?? 0) - before)).toBeLessThanOrEqual(1);
   await shot(page, 'curomo-super-peak');
+  expect(errors).toEqual([]);
 });
 
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
   test('depth stays 0', async ({ page }) => {
+    const errors = collectErrors(page);
     await setup(page, '&p1=fiara');
     await press(page);
     for (let i = 0; i < 8; i++) {
       await stepOne(page);
       expect((await mine(page))?.depth).toBe(0);
     }
+    expect(errors).toEqual([]);
   });
 });
