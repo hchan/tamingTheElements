@@ -7,7 +7,7 @@ import { forkBehind, MAX_FORK_BEHIND, staleForkMessage } from '../../tools/ci/me
 
 const root = resolve('.scratch', 'merge-queue-stale-fork');
 const git = (cwd: string, ...a: string[]): string =>
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8' });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8', timeout: 60_000 });
 
 /** Throwaway repo whose branch `b` forked from main, then main gained `ahead` commits. */
 function repo(name: string, ahead: number): string {

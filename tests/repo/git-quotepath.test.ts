@@ -14,7 +14,7 @@ describe('dirtyPaths with non-ASCII filenames', () => {
   it('returns raw names for tracked-modified and untracked files', () => {
     mkdirSync(base, { recursive: true });
     dir = mkdtempSync(join(base, 'r-'));
-    const g = (...a: string[]): string => execFileSync('git', a, { cwd: dir, encoding: 'utf8' });
+    const g = (...a: string[]): string => execFileSync('git', a, { cwd: dir, encoding: 'utf8', timeout: 60_000 });
     g('init', '-q');
     g('config', 'user.email', 't@t');
     g('config', 'user.name', 't');

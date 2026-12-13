@@ -57,7 +57,7 @@ describe('long-gate-verdict', () => {
       expect(verdict(miss.raw, input)).toMatchObject({ deploy: false, level: 'warning', fail: false });
     });
     const runCli = (env: Record<string, string>) =>
-      spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/long-gate-verdict.ts', '--github-output'], { env: { ...process.env, ...env }, encoding: 'utf8' });
+      spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/long-gate-verdict.ts', '--github-output'], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 120_000 });
 
     it('writes GITHUB_OUTPUT and the summary, exit 0 in shadow mode', () => {
       const out = join(dir, 'out.txt');

@@ -14,7 +14,7 @@ describe('integrate-roster24-fx-art hero lookup', () => {
   });
   it('CLI exits 2 with usage for prototype keys', () => {
     for (const k of PROTO_KEYS) {
-      const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/assets/integrate-roster24-fx-art.ts', k, '--check'], { cwd: repoRoot, encoding: 'utf8' });
+      const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/assets/integrate-roster24-fx-art.ts', k, '--check'], { cwd: repoRoot, encoding: 'utf8', timeout: 120_000 });
       expect(r.status, `${k}: ${r.stderr}`).toBe(2);
       expect(r.stderr).toContain('usage:');
     }

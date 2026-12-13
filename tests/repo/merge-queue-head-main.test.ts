@@ -15,7 +15,7 @@ describe('merge-queue refuses a non-main HEAD', () => {
     const scratch = resolve('.scratch', 'mq-head-main');
     mkdirSync(scratch, { recursive: true });
     const dir = mkdtempSync(resolve(scratch, 'repo-'));
-    const run = (args: string[]) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir, encoding: 'utf8' });
+    const run = (args: string[]) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir, encoding: 'utf8', timeout: 60_000 });
     try {
       run(['init', '-b', 'main']);
       run(['commit', '--allow-empty', '-m', 'base']);
@@ -23,7 +23,7 @@ describe('merge-queue refuses a non-main HEAD', () => {
       run(['commit', '--allow-empty', '-m', 'feat work']);
       run(['checkout', '-b', 'side', 'main']);
       const before = run(['rev-parse', 'HEAD']).stdout;
-      const r = spawnSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/merge-queue.ts'), '--allow-stale', 'feat', 'x'], { cwd: dir, encoding: 'utf8' });
+      const r = spawnSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/merge-queue.ts'), '--allow-stale', 'feat', 'x'], { cwd: dir, encoding: 'utf8', timeout: 120_000 });
       expect(r.status).toBe(EXIT_HEAD_NOT_MAIN);
       expect(r.stderr).toMatch(/not 'main'/);
       expect(run(['rev-parse', 'HEAD']).stdout).toBe(before);

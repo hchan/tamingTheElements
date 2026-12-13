@@ -8,7 +8,7 @@ describe('merge:queue skips a branch already on main', () => {
   it('is true for a merged or no-op branch and false for one with new commits', () => {
     mkdirSync(resolve('.scratch'), { recursive: true });
     const dir = mkdtempSync(join(resolve('.scratch'), 'mq-skip-'));
-    const git = (...a: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: dir, encoding: 'utf8' });
+    const git = (...a: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: dir, encoding: 'utf8', timeout: 60_000 });
     git('init', '-q', '-b', 'main');
     writeFileSync(join(dir, 'a.txt'), '1');
     git('add', '.');
