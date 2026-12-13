@@ -22,11 +22,21 @@ export function claimIdea(ideasDir: string, lockDir: string, slug: string): Clai
     rmSync(join(lockDir, slug), { recursive: true, force: true });
     return { code: 2, msg: `${slug}: not in ideas/brainstorm` };
   }
-  mkdirSync(join(ideasDir, 'in-progress'), { recursive: true });
-  renameSync(src, dst);
-  const text = readFileSync(dst, 'utf8');
-  const next = text.replace(/^status:[ \t]*\S*[ \t]*$/m, 'status: in-progress');
-  if (next !== text) writeFileSync(dst, next);
+  let moved = false;
+  try {
+    mkdirSync(join(ideasDir, 'in-progress'), { recursive: true });
+    renameSync(src, dst);
+    moved = true;
+    const text = readFileSync(dst, 'utf8');
+    const next = text.replace(/^status:[ \t]*\S*[ \t]*$/m, 'status: in-progress');
+    if (next !== text) writeFileSync(dst, next);
+  } catch (e) {
+    let restored = true;
+    if (moved) { try { renameSync(dst, src); } catch { restored = false; } }
+    // Free the slug unless the file could not be put back (then the lock stays so the half-claim is visible).
+    if (restored) rmSync(join(lockDir, slug), { recursive: true, force: true });
+    throw e;
+  }
   return { code: 0, msg: `${slug}: claimed` };
 }
 

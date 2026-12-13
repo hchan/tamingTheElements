@@ -17,6 +17,24 @@ function setup(): { ideas: string; locks: string } {
 }
 
 describe('claimIdea', () => {
+  it('releases the lock when a step after the mkdir throws, so a retry is not stuck on 11', () => {
+    const { ideas, locks } = setup();
+    writeFileSync(join(ideas, 'brainstorm', 'a.md'), 'x');
+    rmSync(join(ideas, 'in-progress'), { recursive: true });
+    writeFileSync(join(ideas, 'in-progress'), 'not a directory');
+    expect(() => claimIdea(ideas, locks, 'a')).toThrow();
+    expect(existsSync(join(locks, 'a'))).toBe(false);
+    rmSync(join(ideas, 'in-progress'));
+    expect(claimIdea(ideas, locks, 'a').code).toBe(0);
+  });
+  it('puts the file back and releases the lock when the read after the rename throws', () => {
+    const { ideas, locks } = setup();
+    mkdirSync(join(ideas, 'brainstorm', 'a.md'));
+    expect(() => claimIdea(ideas, locks, 'a')).toThrow();
+    expect(existsSync(join(locks, 'a'))).toBe(false);
+    expect(existsSync(join(ideas, 'brainstorm', 'a.md'))).toBe(true);
+    expect(existsSync(join(ideas, 'in-progress', 'a.md'))).toBe(false);
+  });
   it('moves a brainstorm idea to in-progress, once', () => {
     const { ideas, locks } = setup();
     writeFileSync(join(ideas, 'brainstorm', 'a.md'), 'x');
