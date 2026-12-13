@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { expectIdrefsResolve } from '@ui/aria-idrefs-testkit';
+import { expectIdrefsResolve } from '../app/aria-idrefs-testkit';
 import { createPauseDialog, pauseHint, PAUSE_GIVE_UP_ID, PAUSE_OVERLAY_ID, type PauseDialog } from './pause-dialog';
 
 let dialog: PauseDialog | undefined;
