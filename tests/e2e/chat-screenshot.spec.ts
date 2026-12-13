@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { type Browser, type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type Sender } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
+import { collectErrors } from './parity/helpers';
 import { type PreviewServer, startPreview } from './support/preview-server';
 
 // CHAT-SCREENSHOT-VERIFY (ideas/done/chat-screenshot-verify.md): a real-game screenshot of the chat dock and the emote row during an
@@ -72,15 +73,17 @@ async function serve(page: Page, name: string, core: RelayCore, sender: RouteSen
   });
 }
 
-async function startMatch(browser: Browser): Promise<{ a: Page; b: Page }> {
+async function startMatch(browser: Browser): Promise<{ a: Page; b: Page; errors: string[][] }> {
   const sender = new RouteSender();
   const ctx: RelayCtx = { now: () => Date.now(), randomInt: (n) => Math.floor(Math.random() * n) };
   const core = new RelayCore(new InMemoryStore(() => ctx.now()), sender, { chat: true });
   const pages: Page[] = [];
+  const errors: string[][] = [];
   for (const name of ['a', 'b']) {
     const context = await browser.newContext();
     opened.push(context);
     const page = await context.newPage();
+    errors.push(collectErrors(page));
     await serve(page, name, core, sender, ctx);
     await page.goto(`${origin}/?matchticks=1500&ff=netbot#online`);
     pages.push(page);
@@ -100,12 +103,12 @@ async function startMatch(browser: Browser): Promise<{ a: Page; b: Page }> {
     await expect(p.locator('#quickMenu')).toBeVisible({ timeout: 30_000 });
     await expect(p.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
   }
-  return { a, b };
+  return { a, b, errors };
 }
 
 test('chat dock and emote row are visible in a live online match (screenshot)', async ({ browser }) => {
   test.setTimeout(300_000);
-  const { a, b } = await startMatch(browser);
+  const { a, b, errors } = await startMatch(browser);
   mkdirSync(SHOT_DIR, { recursive: true });
   await expect(a.locator('#chatDock')).toBeVisible();
   await a.locator('#chatToggle').click();
@@ -126,4 +129,5 @@ test('chat dock and emote row are visible in a live online match (screenshot)', 
   await a.screenshot({ path: `${SHOT_DIR}/match-a-dock-open.png` });
   await b.screenshot({ path: `${SHOT_DIR}/match-b-dock-open.png` });
   await a.locator('#chatDock').screenshot({ path: `${SHOT_DIR}/dock-a-closeup.png` });
+  expect(errors.flat()).toEqual([]);
 });
