@@ -42,7 +42,10 @@ it('ignores copies of a long line inside a code fence', () => {
 });
 
 it('no idea file repeats a non-table line over 60 chars 3 or more times', () => {
-  const bad = mdFiles(root)
+  const files = mdFiles(root);
+  // Guard: an empty scan (moved path) must not pass.
+  expect(files.length).toBeGreaterThan(0);
+  const bad = files
     .map((f) => ({ f, n: repeatedLines(readFileSync(f, 'utf8')).length }))
     .filter((x) => x.n > 0)
     .map((x) => x.f.slice(root.length + 1) + ' (' + String(x.n) + ' repeated lines)');

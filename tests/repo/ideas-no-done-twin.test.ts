@@ -6,6 +6,8 @@ import { expect, it } from 'vitest';
 const dir = resolve(import.meta.dirname, '../../ideas');
 
 it('no ideas/brainstorm file shares its slug with an ideas/done file', () => {
+  // Guard: an empty ideas/done scan (moved path) must not pass.
+  expect(readdirSync(resolve(dir, 'done')).filter((f) => f.endsWith('.md')).length).toBeGreaterThan(0);
   const twins = readdirSync(resolve(dir, 'brainstorm'))
     .filter((f) => f.endsWith('.md') && existsSync(resolve(dir, 'done', f)))
     .sort();
