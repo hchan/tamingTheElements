@@ -7,7 +7,7 @@ import { statusFileName } from '../../tools/ci/mq-status-pure';
 
 const scratch = resolve(import.meta.dirname, '../../.scratch');
 const gitIn = (dir: string, ...a: string[]): void => {
-  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: dir });
+  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { timeout: 60_000, cwd: dir });
 };
 const commitFile = (dir: string, name: string): void => {
   writeFileSync(join(dir, name), name);

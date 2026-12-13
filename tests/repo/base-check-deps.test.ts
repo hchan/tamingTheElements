@@ -12,7 +12,7 @@ describe('base:check without node_modules', () => {
     mkdirSync(dir, { recursive: true });
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
     const cmd = String(pkg.scripts['base:check']).replace('tools/ci/base-check.sh', join(root, 'tools/ci/base-check.sh'));
-    const r = spawnSync('sh', ['-c', cmd], { cwd: dir, encoding: 'utf8' });
+    const r = spawnSync('sh', ['-c', cmd], { cwd: dir, encoding: 'utf8', timeout: 60_000 });
     rmSync(dir, { recursive: true, force: true });
     expect(r.status).not.toBe(0);
     expect(r.stderr).toContain('node_modules missing: run corepack pnpm install --frozen-lockfile');

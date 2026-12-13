@@ -25,7 +25,7 @@ describe('nightly watcher sleep verdict', () => {
 
   describe('cli', () => {
     const run = (...a: string[]) =>
-      spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-watch-sleep-verify.ts', ...a], { encoding: 'utf8' });
+      spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-watch-sleep-verify.ts', ...a], { timeout: 120_000, encoding: 'utf8' });
     it('rejects an unknown flag with exit 2 and usage', () => {
       const r = run('log', '--job-runing');
       expect(r.status).toBe(2);

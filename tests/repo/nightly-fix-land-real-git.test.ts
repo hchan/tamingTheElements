@@ -33,7 +33,7 @@ describe('nightly-fix-land with real git (bare origin, clone, fix worktree, merg
   let envExtra: Record<string, string>;
   let interceptPush: (() => void) | undefined;
   const env = (): Record<string, string> => ({ PATH: process.env.PATH ?? '', HOME: root, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0', ...envExtra });
-  const git = (cwd: string, ...a: string[]): string => execFileSync('git', [...IDENT, ...a], { cwd, env: env(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const git = (cwd: string, ...a: string[]): string => execFileSync('git', [...IDENT, ...a], { timeout: 60_000, cwd, env: env(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const commit = (cwd: string, file: string, text = `${file}\n`): string => {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     writeFileSync(join(cwd, file), text);
@@ -57,7 +57,7 @@ describe('nightly-fix-land with real git (bare origin, clone, fix worktree, merg
       if (cmd === 'gh') return { code: 0, stdout: '', stderr: '' }; // recorded, never run
       if (cmd === 'git' && args[0] === 'push') interceptPush?.();
       try {
-        return { code: 0, stdout: execFileSync(cmd, args, { cwd, env: e, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), stderr: '' };
+        return { code: 0, stdout: execFileSync(cmd, args, { timeout: 120_000, cwd, env: e, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), stderr: '' };
       } catch (err) {
         const x = err as { status?: number; stdout?: string; stderr?: string };
         return { code: x.status ?? 1, stdout: x.stdout ?? '', stderr: x.stderr ?? '' };

@@ -4,7 +4,7 @@ import { parseExitCode } from '../../tools/ci/builder-result';
 import { describe, expect, it } from 'vitest';
 
 describe('builder:result usage hint', () => {
-  const run = (...args: string[]) => spawnSync(resolve('node_modules/.bin/tsx'), ['tools/ci/builder-result.ts', ...args], { encoding: 'utf8' });
+  const run = (...args: string[]) => spawnSync(resolve('node_modules/.bin/tsx'), ['tools/ci/builder-result.ts', ...args], { encoding: 'utf8', timeout: 120_000 });
   it('a missing --exit names the flag and shows an example, exit 2', () => {
     const r = run('--gate', 'gate:fast');
     expect(r.status).toBe(2);

@@ -8,7 +8,7 @@ const script = resolve('tools/ci/mq-add.sh');
 function setup(): { repo: string; queue: string } {
   mkdirSync('.scratch', { recursive: true });
   const repo = mkdtempSync(join(resolve('.scratch'), 'mq-add-'));
-  const git = (...a: string[]) => execFileSync('git', a, { cwd: repo, stdio: 'pipe' });
+  const git = (...a: string[]) => execFileSync('git', a, { timeout: 60_000, cwd: repo, stdio: 'pipe' });
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 't@example.com');
   git('config', 'user.name', 't');
@@ -20,7 +20,7 @@ function setup(): { repo: string; queue: string } {
 }
 
 function run(repo: string, queue: string, ...args: string[]): string {
-  execFileSync('sh', [script, ...args], { cwd: repo, env: { ...process.env, MQ_QUEUE_FILE: queue } });
+  execFileSync('sh', [script, ...args], { timeout: 120_000, cwd: repo, env: { ...process.env, MQ_QUEUE_FILE: queue } });
   return readFileSync(queue, 'utf8');
 }
 

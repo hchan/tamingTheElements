@@ -7,7 +7,7 @@ import { gateRedProblems, pcNoteProblems, guardRemote, runScenario, schedule, se
 
 const g = (cwd: string, ...a: string[]): string => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-  return spawnSync('git', a, { cwd, encoding: 'utf8', env }).stdout.trim();
+  return spawnSync('git', a, { timeout: 60_000, cwd, encoding: 'utf8', env }).stdout.trim();
 };
 
 describe('nightly-sim', () => {

@@ -14,11 +14,11 @@ beforeAll(() => {
   fixture = mkdtempSync(join(SCRATCH, 'builder-result-flags-'));
   const env = { ...process.env, GIT_CEILING_DIRECTORIES: SCRATCH };
   gitInit(fixture, ['-b', 'main'], env);
-  execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'fixture'], { cwd: fixture, env, stdio: 'ignore' });
+  execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'fixture'], { cwd: fixture, env, stdio: 'ignore', timeout: 60_000 });
 });
 afterAll(() => { rmSync(fixture, { recursive: true, force: true }); });
 
-const run = (...args: string[]) => spawnSync(TSX, [CLI, ...args], { encoding: 'utf8', cwd: fixture, env: { ...process.env, GIT_CEILING_DIRECTORIES: SCRATCH } });
+const run = (...args: string[]) => spawnSync(TSX, [CLI, ...args], { encoding: 'utf8', cwd: fixture, timeout: 120_000, env: { ...process.env, GIT_CEILING_DIRECTORIES: SCRATCH } });
 
 describe('builder:result flag validation', () => {
   it('a nonexistent --e2e-result path prints a one-line error and exits 2, no stack trace', () => {
