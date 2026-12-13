@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Arcade tile floors, in game, on every stage (no stage-forcing hook needed): each element's hero calls its own weather
 // (setWeatherCharge + the weather command), which swaps the stage to that element after the telegraph. Shots go to the
@@ -18,7 +19,7 @@ for (const [element, hero, stage] of CASES) {
     await page.getByLabel('Your race').selectOption(hero);
     await page.getByLabel('AI race').selectOption('pax');
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
     const out = process.env.FLOOR_OUT ?? process.env.SHOT_DIR;
     const snap = async (name: string): Promise<void> => {

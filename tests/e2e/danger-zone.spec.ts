@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Melee danger-zone outline (ability-telegraphs, first slice): Ground Shock's 240x240 hit box is outlined at its true size,
 // pulsing when motion is allowed and steady under reduced motion. Page-side code is passed as strings (no DOM lib).
@@ -20,7 +21,7 @@ async function cast(page: Page): Promise<readonly Zone[] | undefined> {
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 700, 360, 0); a.place(foe.id, 1500, 360, 4); })()`);
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(SECONDARY)}, 0])`);

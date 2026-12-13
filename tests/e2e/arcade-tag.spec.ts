@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { START, characters, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { waitFor, waitForArena } from './support/wait';
 
 // Arcade 2v2 tag team view and UI (WP-arcade-tag-view, FUN-DESIGN 2.6 and section 3): the picker's team size and partner
 // (keyboard order, the partner disabled in 1v1), a 2v2 Arcade Versus match with the team HUD (who is in, the bench with
@@ -172,7 +172,7 @@ test('2v2: two rounds won, results with both heroes; 0 listeners after', async (
     expect((box?.y ?? 0) + (box?.height ?? 0), `${sel} bottom`).toBeLessThanOrEqual(height - 12);
   }
   await page.getByRole('link', { name: 'Main Menu' }).click();
-  await page.waitForFunction(`window.location.hash === '#main'`);
+  await waitFor(page, 'return to #main', `window.location.hash === '#main'`);
   await page.evaluate(`window.__TTE__.settled()`);
   await expect(page.locator('#game canvas')).toHaveCount(0);
   await expect(page.locator('#arcadeTag')).toHaveCount(0);
