@@ -205,6 +205,9 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       document.removeEventListener('keydown', onKey);
       backdrop.remove();
       button?.remove();
+      // Torn down while open (Restart or Give up): hand focus back like close() does, not to <body>.
+      if (open && returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
+      returnTo = null;
       open = false;
     },
   };

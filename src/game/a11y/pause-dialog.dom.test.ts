@@ -118,6 +118,36 @@ describe('createPauseDialog (DOM)', () => {
     expect(dialog.isOpen).toBe(false);
   });
 
+  it('destroy while open returns focus to the opener', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    dialog = open();
+    dialog.open();
+    expect(active()).toBe('pauseResume');
+    dialog.destroy();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('destroy while closed leaves focus alone', () => {
+    const other = document.createElement('button');
+    document.body.append(other);
+    dialog = open();
+    other.focus();
+    dialog.destroy();
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('destroy while open does not throw when the opener was removed', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    dialog = open();
+    dialog.open();
+    opener.remove();
+    expect(() => dialog?.destroy()).not.toThrow();
+  });
+
   it('mounts in a custom host', () => {
     const host = document.createElement('div');
     document.body.append(host);
