@@ -100,4 +100,22 @@ describe('pc scripts', () => {
     expect(r.stdout).toContain('instanceIdleTimeout: ok');
     expect(existsSync(join(home, '.local/share/fonts/windows-georgia/georgia.ttf'))).toBe(true);
   });
+
+  it.each(['--help', '-h'])('pc-setup.sh %s prints usage, exits 0 and creates nothing', (flag) => {
+    const home = join(root, 'home');
+    mkdirSync(home, { recursive: true });
+    const r = sh('bash', [SETUP, flag], { HOME: home, TTE_SETUP_SKIP_INSTALL: '1' });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/^usage:/m);
+    expect(existsSync(join(home, 'tte-offload'))).toBe(false);
+  });
+
+  it('pc-setup.sh rejects an unknown argument with usage on stderr, exit 2 and no side effects', () => {
+    const home = join(root, 'home');
+    mkdirSync(home, { recursive: true });
+    const r = sh('bash', [SETUP, '--bogus'], { HOME: home, TTE_SETUP_SKIP_INSTALL: '1' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/^usage:/m);
+    expect(existsSync(join(home, 'tte-offload'))).toBe(false);
+  });
 });
