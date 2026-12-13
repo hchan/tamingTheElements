@@ -8,7 +8,7 @@ let dir = '';
 afterEach(() => { if (dir) rmSync(dir, { recursive: true, force: true }); dir = ''; });
 
 const git = (...a: string[]): string =>
-  execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' });
+  execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', timeout: 60_000 });
 
 /** A real --no-ff merge commit (the tool reads `git log --merges`). */
 function mergeCommit(subject: string): void {
@@ -73,10 +73,10 @@ describe('idea-move-stale --commit', () => {
   const tsx = resolve('node_modules/.bin/tsx');
   const script = resolve('tools/ci/idea-move-stale.ts');
   const run = (cwd: string, ...args: string[]) => {
-    try { return { code: 0, out: execFileSync(tsx, [script, ...args], { cwd, encoding: 'utf8', stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'commit.gpgsign', GIT_CONFIG_VALUE_0: 'false' } }) }; }
+    try { return { code: 0, out: execFileSync(tsx, [script, ...args], { cwd, encoding: 'utf8', stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'commit.gpgsign', GIT_CONFIG_VALUE_0: 'false' }, timeout: 120_000 }) }; }
     catch (e) { const x = e as { status: number; stdout: string; stderr: string }; return { code: x.status, out: x.stdout + x.stderr }; }
   };
-  const count = (cwd: string): number => Number(execFileSync('git', ['-C', cwd, 'rev-list', '--count', 'HEAD'], { encoding: 'utf8' }));
+  const count = (cwd: string): number => Number(execFileSync('git', ['-C', cwd, 'rev-list', '--count', 'HEAD'], { encoding: 'utf8', timeout: 60_000 }));
 
   it('commits the move once in a linked worktree and is a no-op the second time', () => {
     fixture();
@@ -89,7 +89,7 @@ describe('idea-move-stale --commit', () => {
       expect(a.code).toBe(0);
       expect(a.out).toContain('next: corepack pnpm merge:queue mover');
       expect(count(wt)).toBe(before + 1);
-      expect(execFileSync('git', ['-C', wt, 'log', '-1', '--format=%s'], { encoding: 'utf8' }).trim()).toBe('Move merged ideas to done (pool-next-auto-move-merged-ideas)');
+      expect(execFileSync('git', ['-C', wt, 'log', '-1', '--format=%s'], { encoding: 'utf8', timeout: 60_000 }).trim()).toBe('Move merged ideas to done (pool-next-auto-move-merged-ideas)');
       expect(existsSync(join(wt, 'ideas/brainstorm/foo.md'))).toBe(false);
       expect(readFileSync(join(wt, 'ideas/done/foo.md'), 'utf8')).toContain('status: done');
       expect(run(wt, '--commit').code).toBe(0);
