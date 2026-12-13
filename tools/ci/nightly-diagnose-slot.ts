@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { gitCommonDirOrExit } from './git-common-dir';
 import { lockPath, readFixStatus } from './nightly-fix-state';
 import { lockDead, parseLockPid } from './nightly-lock';
 import { osLocalMinutes } from './os-local-clock';
@@ -154,7 +155,7 @@ export function main(): Promise<number> {
   const repo = resolve(import.meta.dirname, '../..');
   const home = homedir();
   const file = notifyFile(process.env, home);
-  const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
+  const common = gitCommonDirOrExit(repo);
   const statusDir = join(common, 'tte-gate');
   const fixLog = logPathFromPlist(readText(join(home, 'Library', 'LaunchAgents', 'dev.tte.nightly-diagnose.plist')), join(home, 'Library', 'Logs', 'dev.tte.nightly-diagnose.log'));
   return runSlotAndPush({
