@@ -171,3 +171,22 @@ describe('flake-ledger main usage', () => {
     expect(existsSync(LEDGER_PATH) ? statSync(LEDGER_PATH).mtimeMs : null).toBe(before);
   });
 });
+
+describe('flake-ledger main torn input', () => {
+  it('a torn summary file returns 2 and leaves the ledger bytes unchanged', () => {
+    const dir = mkdtempSync(join('.scratch', 'torn-'));
+    const bad = join(dir, 'bad.json');
+    writeFileSync(bad, '[{"key":');
+    const before = existsSync(LEDGER_PATH) ? readFileSync(LEDGER_PATH, 'utf8') : null;
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(main(['merge', bad])).toBe(2);
+      expect(String(err.mock.calls[0]?.[0])).toContain(bad);
+      expect(main(['merge', join(dir, 'missing.json')])).toBe(2);
+    } finally {
+      err.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+    expect(existsSync(LEDGER_PATH) ? readFileSync(LEDGER_PATH, 'utf8') : null).toBe(before);
+  });
+});
