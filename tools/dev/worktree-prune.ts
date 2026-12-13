@@ -268,7 +268,14 @@ export function run(opt: PruneOptions, env: PruneEnv): { rows: Row[]; removed: s
 }
 
 function main(): void {
-  const opt = parseArgs(process.argv.slice(2));
+  let opt: ReturnType<typeof parseArgs>;
+  try {
+    opt = parseArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error(`error: ${(err as Error).message}`);
+    console.error('usage: worktree-prune.ts [--apply] [--salvage] [--classes] [--expire-salvage [days]] [--min-age N] [--max N]');
+    process.exit(2);
+  }
   const list = parseWorktreeList(git(['worktree', 'list', '--porcelain'], process.cwd()));
   const repo = list[0]?.path ?? process.cwd();
   run(opt, { repo, home: homedir(), nowMs: Date.now(), log: (s) => { console.log(s); } });
