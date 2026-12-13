@@ -23,6 +23,7 @@ describe('disk-guard tier 3 keeps the nightly worktrees', () => {
       writeFileSync(join(dir, 'free.txt'), '10\n');
       execFileSync('bash', [SCRIPT, 'go'], {
         encoding: 'utf8',
+        timeout: 120_000,
         env: {
           ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
           T1_GB: '50', T2_GB: '0', T3_GB: '50', T4_GB: '0', T5_GB: '0', T6_GB: '0', IDLE_MIN: '0',
