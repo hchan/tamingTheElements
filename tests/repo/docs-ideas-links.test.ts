@@ -54,7 +54,9 @@ describe('docs ideas links', () => {
   it('every ideas/<folder>/<slug>.md reference in docs, README, CLAUDE.md and .claude exists', () => {
     const exists = (p: string): boolean => existsSync(join(root, p));
     const folders = ideaFolders();
-    const dead = trackedMarkdown().flatMap((f) => deadIdeaRefs(f, readFileSync(join(root, f), 'utf8'), exists, folders));
+    const files = trackedMarkdown();
+    expect(files.length, 'trackedMarkdown() is nearly empty, the scan would pass vacuously').toBeGreaterThan(10);
+    const dead = files.flatMap((f) => deadIdeaRefs(f, readFileSync(join(root, f), 'utf8'), exists, folders));
     expect(dead).toEqual([]);
   });
 

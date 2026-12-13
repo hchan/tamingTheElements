@@ -12,6 +12,7 @@ import { repoRoot as root } from './helpers/repo-root';
 describe('build-assets REDRAWN guard', () => {
   it('every REDRAWN url is a manifest url and exists in public/assets', () => {
     const urls = new Set(manifestUrls());
+    expect(REDRAWN.size, 'REDRAWN is empty, the loop below would pass vacuously').toBeGreaterThan(0);
     for (const url of REDRAWN.keys()) {
       expect(urls.has(url), url).toBe(true);
       expect(existsSync(resolve(root, 'public/assets', url)), url).toBe(true);
