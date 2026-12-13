@@ -1,10 +1,11 @@
 import { test } from '@playwright/test';
-import { HEROES, INTRO, KO_TO_ROUND_END, foeOf, ids, open1v1, open2v2, place, raf, setup, shooter, step } from './support/facing-shots';
+import { HEROES, INTRO, KO_TO_ROUND_END, foeOf, ids, open1v1, open2v2, place, raf, settleCamera, setup, shooter, step } from './support/facing-shots';
 
 // Hero facing in the round-end and tag states (idea hero-facing-wrong-direction-1212, slice hero-facing-uncovered-states-1212):
 // victory and KO on the field and on the result card (the approved stills), and the tag-in entrance, for the hero on the left
 // and on the right of its foe. Asserts nothing about pixels; judged by eye (SHOT_DIR=<dir> saves them, else the test output dir).
-const SIDES = [['left', 500, 700], ['right', 700, 500]] as const;
+// Far apart (hero 300 or 900, foe the other side): the centred K.O. banner and the foe's fx then stay off the hero, whose half of the screen is clear.
+const SIDES = [['left', 300, 900], ['right', 900, 300]] as const;
 
 for (const slug of HEROES) {
   const other = foeOf(slug);
@@ -18,6 +19,7 @@ for (const slug of HEROES) {
       const them = await ids(page, 1);
       for (const [i, [side, meX, foeX]] of SIDES.entries()) {
         await setup(page, me, them, meX, foeX);
+        await settleCamera(page);
         await page.evaluate(`window.__TTE__.arena.setHp(${loser === 1 ? them : me}, 0)`);
         await step(page, 26);
         await shot(`${side}-${kind}-a`);
@@ -26,7 +28,8 @@ for (const slug of HEROES) {
         if (i === 0) await step(page, KO_TO_ROUND_END + INTRO);
       }
       await step(page, 200);
-      // The result card: wait for the approved still when this hero has one (heroes without one keep the portrait card).
+      // The result card: wait for the approved still when this hero has one (heroes without one keep the portrait card). The victory
+      // still is the hero's cut-out art in a gold glow, so it looks like the portrait (abyssor's does); it is `.matchEndStill` in the DOM.
       await page.locator('.matchEndMain').waitFor({ timeout: 5_000 }).catch(() => undefined);
       await page.locator('.matchEndStill, .matchEndKoStill').first().waitFor({ timeout: 5_000 }).catch(() => undefined);
       await raf(page);
