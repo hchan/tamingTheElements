@@ -149,7 +149,7 @@ describe('element trap on the hero profile', () => {
         expect(elementTrapInfo(element)?.name).toBe(name);
         return;
       }
-      const id = found as CharacterId;
+      const id = found;
       const p = heroProfile(id);
       expect(p.trap?.name).toBe(name);
       expect(TRAP_NAMES).toContain(name);
