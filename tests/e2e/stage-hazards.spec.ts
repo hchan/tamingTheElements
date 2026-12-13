@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // The stage hazard telegraph (stage-selection-hazards), in game on every element stage: the hero of that element calls its
 // weather to swap the stage, then the sim steps until the hazard warns. A shot of the warning and of the strike goes to the
@@ -22,7 +23,7 @@ async function toWarning(page: Page, hero: string, stage: number): Promise<Marke
   await page.getByLabel('Your race').selectOption(hero);
   await page.getByLabel('AI race').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
   await page.evaluate('window.__TTE__.arena.setWeatherCharge(0, 1000)');
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);

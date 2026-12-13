@@ -511,13 +511,13 @@
   },
   "stage-hazards.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
   "status-fx.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 10
   },
@@ -535,7 +535,7 @@
   },
   "super-impact-shot.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 8
   },
@@ -583,7 +583,7 @@
   },
   "weather-particles.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 8
   }

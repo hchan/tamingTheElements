@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
 import { framesN, waitForArena } from './support/wait';
 
 // Weather particle art pass (view only): each element weather runs its grim textured emitter layers (set SHOT_DIR=<dir>
@@ -19,7 +19,7 @@ const state = async (page: Page): Promise<{ kind: number; emitters: number; tint
 async function demo(page: Page): Promise<void> {
   await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await step(page, INTRO);
 }
 
