@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 import { framesN, waitForArena } from './support/wait';
 
 // Water (rain) stage floor chips (QA r40): the "WATER +HP" chips sit on dark plates under the fighters, read at full alpha when nobody is near,
@@ -25,6 +25,7 @@ const terrain = async (page: Page): Promise<Terrain> => {
 };
 
 test('water stage: chips are solid plates under the fighters, and fade near a fighter', async ({ page }) => {
+  const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Your race').selectOption('curomo');
   await page.getByLabel('AI race').selectOption('fiara');
@@ -98,11 +99,13 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
     for (const c of h.chips) expect(c.alpha <= 0.25 || !h.bodies.some((b) => meets(c, b))).toBe(true);
   }
   await shot(page, 'water-chips-head');
+  expect(errors).toEqual([]);
 });
 
 // QA r74 (CHIP-FADE-1): a chip must be opaque or hidden, never faint. The hint clock starts when the words first show (not under
 // the intro banners), and a chip that flips slot lands opaque. Draws run during the intro, as in live play.
 test('water stage: chips clear of the fighters read at full alpha 140 ticks after they first show', async ({ page }) => {
+  const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#versus`);
   await page.getByLabel('Your race').selectOption('ishimi');
   await page.getByLabel('AI race').selectOption('fiara');
@@ -128,4 +131,5 @@ test('water stage: chips clear of the fighters read at full alpha 140 ticks afte
   const shown = t.chips.filter((c) => c.alpha > 0);
   expect(shown.length).toBeGreaterThan(0);
   for (const c of shown) if (!t.bodies.some((b) => meets(c, b))) expect(c.alpha).toBeGreaterThanOrEqual(0.9 * pa);
+  expect(errors).toEqual([]);
 });

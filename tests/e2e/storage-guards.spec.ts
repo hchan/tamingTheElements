@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fixture, goToHash, seedViaGameMaster } from './parity/helpers';
+import { collectErrors, fixture, goToHash, seedViaGameMaster } from './parity/helpers';
 import { waitFor } from './support/wait';
 
 const CORRUPT_LIVE_RECORD = `new Promise((resolve, reject) => {
@@ -15,6 +15,7 @@ const CORRUPT_LIVE_RECORD = `new Promise((resolve, reject) => {
 })`;
 
 test('a corrupt live save is restored from the newest backup with a visible notice', async ({ page }) => {
+  const errors = collectErrors(page);
   await seedViaGameMaster(page, fixture('v0-ch3'));
   await page.evaluate(CORRUPT_LIVE_RECORD);
   await page.goto('/?seed=7');
@@ -24,11 +25,14 @@ test('a corrupt live save is restored from the newest backup with a visible noti
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
   await page.locator('#storeNotice button').click();
   await expect(page.locator('#storeNotice')).toBeHidden();
+  expect(errors).toEqual([]);
 });
 
 test('saving in one tab warns the other tab', async ({ context }) => {
   const a = await context.newPage();
   const b = await context.newPage();
+  const errorsA = collectErrors(a);
+  const errorsB = collectErrors(b);
   await seedViaGameMaster(a, fixture('v0-ch3'));
   await b.goto('/?seed=7');
   await waitFor(b, 'app ready in second tab b (/?seed=7)', `window.__TTE__ && window.__TTE__.ready`);
@@ -36,4 +40,6 @@ test('saving in one tab warns the other tab', async ({ context }) => {
   await seedViaGameMaster(a, fixture('v0-ch2'));
   await expect(b.locator('#storeNotice')).toContainText('another tab');
   await expect(a.locator('#storeNotice')).toBeHidden();
+  expect(errorsA).toEqual([]);
+  expect(errorsB).toEqual([]);
 });
