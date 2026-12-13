@@ -8,6 +8,7 @@
 //   roster the race is on, as lead or partner), lead-only rate, and a same-team pair table. Deterministic: same args, same output.
 // teams: 2v2 / 3v3 Arcade round robin via runMatch; win rate per race, endReason, tags, stalemates.
 import { parseIntArg } from './cli-int.mts';
+import { parseSnagTrapMode } from './snag-trap-mode.mts';
 import { writeFileSync } from 'node:fs';
 const R = process.cwd() + '/';
 const rm = await import(R + 'tools/sim/run-match.ts');
@@ -28,7 +29,9 @@ const ri = argv.indexOf('--roster');
 const rosterArg = ri >= 0 ? argv.splice(ri, 2)[1] : 'legacy';
 if (rosterArg !== 'legacy' && rosterArg !== 'released' && rosterArg !== 'full') throw new Error(`--roster must be legacy|released|full, got "${String(rosterArg)}"`);
 process.argv = argv;
-const mode = process.argv[2];
+const modeCheck = parseSnagTrapMode(argv.slice(2));
+if (!modeCheck.ok) { console.error(modeCheck.usage); process.exit(2); }
+const mode = modeCheck.mode;
 const RACES: string[] = rosterArg === 'released' ? rm.RELEASED_RACES : rosterArg === 'full' ? rm.FULL_RACES : rm.RACES;
 const inc = (o: any, k: string, v = 1) => { o[k] = (o[k] ?? 0) + v; };
 
