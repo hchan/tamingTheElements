@@ -37,6 +37,11 @@ describe('elementalNote', () => {
 });
 
 describe('slotTip', () => {
+  it('ends a grab ability tip with the grab line, and leaves a non-grab tip plain', () => {
+    const grab = slotTip({ kind: 'ability', cmd: Cmd.secondary, sprite: 'wyrmCoil' });
+    expect(grab.text).toBe(`${HERO_EFFECT.secondary}\nGrab: beats Guard, throws the foe 160 px`);
+    expect(slotTip({ kind: 'ability', cmd: Cmd.secondary, sprite: 'emberBite' }).text).toBe(HERO_EFFECT.secondary);
+  });
   it('names Snag by sprite, and the capture slot', () => {
     expect(slotTip({ kind: 'ability', cmd: Cmd.primary, sprite: SNAG_SPRITE })).toEqual({ title: 'Snag', text: COMMON_EFFECT.snag });
     expect(slotTip({ kind: 'capture', cmd: Cmd.primary })).toEqual({ title: 'Snag', text: COMMON_EFFECT.snag });

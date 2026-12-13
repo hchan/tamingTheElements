@@ -1,7 +1,8 @@
 import { Cmd, RUN_AWAY_DESCRIPTION, RUN_AWAY_NAME, RUN_TOWARDS_DESCRIPTION, RUN_TOWARDS_NAME } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { COMMON_EFFECT, HERO_EFFECT, elementalEffect, elementalTitle } from '../platform/ability-text';
-import { abilityNameOfSprite, trapNameOfElement, trapTextOfElement } from './kit-names';
+import { describeWithGrab } from './grab-tip';
+import { abilityDefOfSprite, abilityNameOfSprite, trapNameOfElement, trapTextOfElement } from './kit-names';
 import { SNAG_SPRITE, type ActionSlot, type SlotKind } from './action-bar-types';
 import { ceilSecs } from './stun-secs';
 
@@ -44,7 +45,11 @@ export function slotTip(s: Pick<ActionSlot, 'kind' | 'cmd' | 'element' | 'trapNa
       if (s.sprite === SNAG_SPRITE) return { title: KIND_TITLE.capture, text: COMMON_EFFECT.snag };
       {
         const own = abilityNameOfSprite(s.sprite ?? '');
-        if (own !== undefined) return { title: own, text: s.cmd === Cmd.primary ? HERO_EFFECT.primary : HERO_EFFECT.secondary };
+        if (own !== undefined) {
+          const text = s.cmd === Cmd.primary ? HERO_EFFECT.primary : HERO_EFFECT.secondary;
+          const def = abilityDefOfSprite(s.sprite ?? '');
+          return { title: own, text: def === undefined ? text : describeWithGrab(text, def) };
+        }
       }
       return { title: abilityTitle(s.cmd), text: s.cmd === Cmd.primary ? HERO_EFFECT.primary : HERO_EFFECT.secondary };
     case 'capture': return { title: KIND_TITLE.capture, text: COMMON_EFFECT.snag };

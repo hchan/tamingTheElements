@@ -49,6 +49,12 @@ export function abilityIdOfSprite(sprite: string): string | undefined {
   return sprite === '' ? undefined : BY_SPRITE.get(sprite);
 }
 
+/** The ability def behind a bar sprite key, or undefined. */
+export function abilityDefOfSprite(sprite: string): (typeof ALL_ABILITIES)[number] | undefined {
+  const id = abilityIdOfSprite(sprite);
+  return id === undefined ? undefined : ALL_ABILITIES.find((d) => d.id === id);
+}
+
 /** Full player-facing ability name for a bar sprite ("Shards of Ice"), or undefined. */
 export function abilityNameOfSprite(sprite: string): string | undefined {
   const id = abilityIdOfSprite(sprite);
