@@ -34,7 +34,7 @@ export function findStaleRefs(file: string, text: string, scripts: Set<string>, 
 }
 
 const trackedPromptFiles = (): string[] =>
-  execFileSync('git', ['ls-files', '--', '.claude/skills', '.claude/agents', '.claude/tick-prompt.md'], { cwd: root, encoding: 'utf8' })
+  execFileSync('git', ['ls-files', '--', '.claude/skills', '.claude/agents', '.claude/tick-prompt.md'], { cwd: root, encoding: 'utf8', timeout: 60_000 })
     .split('\n')
     .filter((f) => f.endsWith('.md') && !f.startsWith('.claude/worktrees/'));
 

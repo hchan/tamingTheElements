@@ -136,7 +136,7 @@ describe('nightly:diagnose', () => {
     const finishedAt = new Date(slotOf(new Date()).getTime() + 30 * 60_000).toISOString();
     writeFileSync(join(gate, 'nightly-fix-status.json'), JSON.stringify({ pushed: false, finishedAt, blockers: ['gate:commit red'] }));
     writeFileSync(join(gate, 'nightly-fix.lock'), `${new Date().toISOString()}\npid ${String(2 ** 22 + 54321)}\n`);
-    const r = spawnSync(process.execPath, ['--import', 'tsx', join(process.cwd(), 'tools/ci/nightly-diagnose.ts')], { cwd: root, env, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, ['--import', 'tsx', join(process.cwd(), 'tools/ci/nightly-diagnose.ts')], { timeout: 120_000, cwd: root, env, encoding: 'utf8' });
     rmSync(root, { recursive: true, force: true });
     expect(r.status).toBe(20);
   });
@@ -242,7 +242,7 @@ describe('nightly:diagnose unreadable status', () => {
 describe('nightly:diagnose CLI main()', () => {
   const root = join(process.cwd(), '.scratch', 'nightly-diagnose-cli');
   const run = (cwd: string, args: string[], env: NodeJS.ProcessEnv = { ...process.env, TTE_LOCAL_OFFSET_MIN: '0' }): { code: number | null; out: string; err: string } => {
-    const r = spawnSync(process.execPath, ['--import', 'tsx', join(process.cwd(), 'tools/ci/nightly-diagnose.ts'), ...args], { cwd, env, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, ['--import', 'tsx', join(process.cwd(), 'tools/ci/nightly-diagnose.ts'), ...args], { timeout: 120_000, cwd, env, encoding: 'utf8' });
     return { code: r.status, out: r.stdout, err: r.stderr };
   };
   const mkRepo = (name: string): string => {
@@ -322,7 +322,7 @@ describe('nightly:diagnose CLI main()', () => {
     const finishedAt = new Date(slotOf(new Date()).getTime() + 30 * 60_000).toISOString();
     const mk = (name: string, ahead: boolean): string => {
       const dir = mkRepo(name);
-      const sh = (...a: string[]): void => void spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, env, encoding: 'utf8' });
+      const sh = (...a: string[]): void => void spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { timeout: 60_000, cwd: dir, env, encoding: 'utf8' });
       sh('commit', '--allow-empty', '-m', 'a');
       sh('update-ref', 'refs/remotes/origin/main', 'main');
       if (ahead) sh('commit', '--allow-empty', '-m', 'b');
@@ -419,7 +419,7 @@ describe('nightly:diagnose CLI main()', () => {
 
 describe('tools/ci/nightly-diagnose.ts argv', () => {
   it('exits 2 with a usage line on an unknown flag', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-diagnose.ts', '--mrak'], { encoding: 'utf8' });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-diagnose.ts', '--mrak'], { timeout: 120_000, encoding: 'utf8' });
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/usage/);
   });

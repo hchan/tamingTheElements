@@ -40,6 +40,7 @@ describe('red-superseded', () => {
     const git = (...a: string[]): string =>
       execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', '-c', 'safe.directory=*', ...a], {
         encoding: 'utf8',
+        timeout: 60_000,
         env: cleanGitEnv(),
       }).trim();
     git('init', '-q');

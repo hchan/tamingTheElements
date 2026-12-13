@@ -12,7 +12,7 @@ const g = (...args: string[]): string =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: root, encoding: 'utf8', env: { ...process.env, GIT_DIR: gitDir, GIT_WORK_TREE: root } },
+    { cwd: root, encoding: 'utf8', env: { ...process.env, GIT_DIR: gitDir, GIT_WORK_TREE: root }, timeout: 60_000 },
   ).trim();
 const commit = (msg: string): void => {
   g('commit', '--allow-empty', '-m', msg);
@@ -24,7 +24,7 @@ let savedWorkTree: string | undefined;
 beforeEach(() => {
   rmSync(root, { recursive: true, force: true });
   mkdirSync(root, { recursive: true });
-  execFileSync('git', ['init', '-q', '-b', 'main', root]);
+  execFileSync('git', ['init', '-q', '-b', 'main', root], { timeout: 60_000 });
   commit('base');
   savedGitDir = process.env['GIT_DIR'];
   savedWorkTree = process.env['GIT_WORK_TREE'];

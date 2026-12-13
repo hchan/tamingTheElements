@@ -49,7 +49,7 @@ const SCOPE = [/^tools\/ci\/[^/]+\.sh$/, /^tools\/gpu-queue\/.*\.sh$/, /^tools\/
 export const ALLOW: Record<string, string> = {};
 
 function trackedScripts(): string[] {
-  const out = execFileSync('git', ['ls-files', '*.sh'], { cwd: ROOT, encoding: 'utf8' });
+  const out = execFileSync('git', ['ls-files', '*.sh'], { timeout: 60_000, cwd: ROOT, encoding: 'utf8' });
   return out.split('\n').filter((f) => f && SCOPE.some((re) => re.test(f)));
 }
 
