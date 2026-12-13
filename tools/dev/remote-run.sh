@@ -28,10 +28,9 @@ set -uo pipefail
 commit="" outdir="" envs=() pre=auto wait=600
 while [ $# -gt 0 ]; do
   case "$1" in
-    -c) commit="$2"; shift 2 ;;
-    -o) outdir="$2"; shift 2 ;;
-    -e) envs+=("$2"); shift 2 ;;
-    -w) wait="${2:-}"; shift 2 ;;
+    -c|-o|-e|-w) [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; }
+      case "$1" in -c) commit="$2" ;; -o) outdir="$2" ;; -e) envs+=("$2") ;; -w) wait="$2" ;; esac
+      shift 2 ;;
     --preflight) pre=1; shift ;;
     --no-preflight) pre=0; shift ;;
     --) shift; break ;;
@@ -51,7 +50,7 @@ wsl=(wsl -d Ubuntu --cd '~' --)
 sshopts=(-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=8)
 
 # Build the job script locally; it is uploaded to the PC and executed there (avoids Windows shell quoting).
-job=$(mktemp "${TMPDIR:-/tmp}/tte-job.XXXXXX")
+job=$(mktemp "$outdir/.tte-job.XXXXXX") || { echo "cannot create job file in $outdir" >&2; exit 2; }
 {
   echo '#!/bin/bash'
   echo 'export NVM_DIR=$HOME/.nvm; . "$NVM_DIR/nvm.sh" >/dev/null'
