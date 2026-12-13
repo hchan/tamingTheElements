@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, characters, collectErrors } from './parity/helpers';
+import { START, characters, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // The round card's DAMAGE / LONGEST COMBO lines must count a real fight (r15 doubted them after a hook-set KO). The player
 // presses the real attack key next to the foe; no life is set by the test. Page-side code is passed as strings.
@@ -12,7 +13,7 @@ test('a real fight fills the round card: damage dealt and hits are above zero', 
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   const [me] = await characters(page, 0);
   const [foe] = await characters(page, 1);
