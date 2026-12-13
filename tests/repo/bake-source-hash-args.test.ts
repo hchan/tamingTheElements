@@ -8,7 +8,7 @@ const script = join(root, 'tools/assets/bake-source-hash.ts');
 const pinPath = join(root, 'tools/assets/bake-source.pin.json');
 const tsx = join(root, 'node_modules/.bin/tsx');
 
-const run = (args: string[]) => spawnSync(tsx, [script, ...args], { cwd: root, encoding: 'utf8' });
+const run = (args: string[]) => spawnSync(tsx, [script, ...args], { cwd: root, encoding: 'utf8', timeout: 60_000 });
 
 describe('bake-source-hash CLI args', () => {
   it.each([[[]], [['--recrod']], [['--record', '--extra']], [['--record', 'x']]])('rejects %j with exit 2 and leaves the pin alone', (args) => {

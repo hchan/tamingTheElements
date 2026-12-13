@@ -11,7 +11,7 @@ const CWD = join(ROOT, '.scratch/hero-finish-preview-args-test');
 function run(args: string[]) {
   rmSync(CWD, { recursive: true, force: true });
   mkdirSync(CWD, { recursive: true });
-  const r = spawnSync(TSX, [TOOL, ...args], { cwd: CWD, encoding: 'utf8' });
+  const r = spawnSync(TSX, [TOOL, ...args], { cwd: CWD, encoding: 'utf8', timeout: 60_000 });
   return { r, left: readdirSync(CWD) };
 }
 
