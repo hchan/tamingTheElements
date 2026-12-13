@@ -1,3 +1,4 @@
+import { loadArenaPan } from './arena-pan-load';
 import { GEMS_REGISTRY_KEY } from '../hud/gem-buff-chip';
 import { mountShakeScroll } from '../fx/camera-shake';
 import { mountGpuLayerProbe } from './gpu-layer-probe';
@@ -237,7 +238,7 @@ export class Arena extends Phaser.Scene {
     this.launch?.arcadeView?.(this, view, () => this.draw.framePos);
     // The `?ff=arenaDemo,arcade` hook has no `arcadeView` (Phaser hands the scene `{}` as launch data): mount the pan camera so it shows the real view.
     if (!this.launch?.arcadeView && arcade) {
-      void import('../fx/arena-pan').then((m) => {
+      loadArenaPan((m) => {
         if (this.view === view) m.mountArenaPan(this, view, () => this.draw.frameAlpha, () => getPrefs().reduceMotion, () => this.draw.framePos);
       });
     }

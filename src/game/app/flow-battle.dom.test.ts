@@ -107,6 +107,22 @@ describe('battle screen', () => {
     expect(m.download).toHaveBeenCalledTimes(1);
   });
 
+  it('a failed replay write leaves a console.warn trace and still ends the match', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig({ record: true });
+    r.replays.add.mockRejectedValue(new Error('idb write failed'));
+    r.screens.loading(null).mount(r.host);
+    await started();
+    const launch = launchOf();
+    if (launch.recorder) vi.spyOn(launch.recorder, 'finish').mockReturnValue(FAKE_REPLAY);
+    launch.onEnd?.(WIN);
+    await flush();
+    expect(r.replays.add).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(r.navigate).toHaveBeenCalledWith('victory');
+  });
+
   it('Watch replay on the results screen opens the viewer on the match just played, once', async () => {
     m.createGame.mockReturnValue(fakeGame());
     const r = await pendingRig({ record: true });

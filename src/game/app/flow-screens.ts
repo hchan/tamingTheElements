@@ -280,7 +280,7 @@ async function startBattle(
         const replay = recorder?.finish();
         if (replay) {
           ctx.state.lastReplay = replay;
-          void ctx.deps.replays.add(replay).catch(() => undefined);
+          void ctx.deps.replays.add(replay).catch((e: unknown) => { console.warn('replay save failed', e); });
         }
         void finish(ctx, pending, setup, end, () => !life.isDisposed());
       },
