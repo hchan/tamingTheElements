@@ -61,7 +61,7 @@ describe('mq-runner stale base', () => {
   it('really detects staleness in a git repo', () => {
     mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
     const d = mkdtempSync(join(process.cwd(), '.scratch', 'mqs-'));
-    const g = (...a: string[]): number | null => spawnSync('git', a, { cwd: d }).status;
+    const g = (...a: string[]): number | null => spawnSync('git', a, { timeout: 60_000, cwd: d }).status;
     g('init', '-q', '-b', 'main');
     g('config', 'user.email', 'a@b.c');
     g('config', 'user.name', 'n');

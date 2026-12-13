@@ -18,7 +18,7 @@ describe('nightly push and open PC gate reds', () => {
   let clone: string;
   let statusDir: string;
   const env = (): Record<string, string> => ({ PATH: process.env.PATH ?? '', HOME: root, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' });
-  const git = (cwd: string, ...a: string[]): string => execFileSync('git', [...IDENT, ...a], { cwd, env: env(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const git = (cwd: string, ...a: string[]): string => execFileSync('git', [...IDENT, ...a], { timeout: 60_000, cwd, env: env(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const commit = (file: string): string => {
     writeFileSync(join(clone, file), `${file}\n`);
     git(clone, 'add', file);
@@ -31,7 +31,7 @@ describe('nightly push and open PC gate reds', () => {
       if (cmd === 'gh') return { code: 0, stdout: '', stderr: '' };
       if (cmd === 'corepack') return { code: 0, stdout: '', stderr: '' };
       try {
-        return { code: 0, stdout: execFileSync(cmd, args, { cwd, env: e, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), stderr: '' };
+        return { code: 0, stdout: execFileSync(cmd, args, { timeout: 120_000, cwd, env: e, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), stderr: '' };
       } catch (err) {
         const x = err as { status?: number; stdout?: string; stderr?: string };
         return { code: x.status ?? 1, stdout: x.stdout ?? '', stderr: x.stderr ?? '' };
