@@ -99,6 +99,13 @@ export function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: reado
   };
 }
 
+/** Strict --team-size: only the exact strings 1 or 2 (default 1 when the flag is absent). */
+export function parseTeamSize(raw: string | undefined): 1 | 2 {
+  if (raw === undefined || raw === '1') return 1;
+  if (raw === '2') return 2;
+  throw new Error(`--team-size: expected 1 or 2, got "${raw}"`);
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   let values: ReturnType<typeof parseArgs<{ options: { seeds: { type: 'string' }; 'team-size': { type: 'string' }; 'ai-level': { type: 'string' }; 'per-race': { type: 'boolean' }; roster: { type: 'string' } } }>>['values'];
   try {
@@ -113,8 +120,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   const races = values.roster === 'released' ? RELEASED_RACES : RACES;
   try {
+    const teamSize = parseTeamSize(values['team-size']);
     const seeds = parseIntFlag('seeds', values.seeds, 2, 1, 10000);
-    console.log(JSON.stringify(measureStunLock(seeds, values['team-size'] === '2' ? 2 : 1, races, parseIntFlag('ai-level', values['ai-level'], 3, 1, 5), values['per-race'] === true)));
+    console.log(JSON.stringify(measureStunLock(seeds, teamSize, races, parseIntFlag('ai-level', values['ai-level'], 3, 1, 5), values['per-race'] === true)));
   } catch (e) {
     console.error((e as Error).message);
     process.exit(2);
