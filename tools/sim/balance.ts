@@ -1,10 +1,11 @@
 // Balance regression gate (`pnpm balance:compare`, `pnpm balance:record`). Node only; see docs/BALANCE.md.
 // Runs the full scripted-vs-scripted tournament, reduces it to a small report and diffs it against the committed baseline.
 // `--ruleset arcade` plays the Arcade tournament (ARCADE_PARAMS) against its own baseline (ARCADE_BASELINE_PATH).
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { writeAtomic } from '../assets/write-atomic';
 import { ARCADE_MAX_TICKS, DEFAULT_MAX_TICKS, FULL_RACES, RACES, RELEASED_RACES, runTournament, type TournamentSummary } from './run-match';
 import { formatStyleDeltas, type StyleSummary, styleGateFindings } from './style-summary';
 
@@ -176,7 +177,7 @@ export function main(argv: readonly string[]): number {
     const current = toReport(runTournament(params, full ? FULL_RACES : arcade ? RELEASED_RACES : RACES, true), params);
     if (values.record === true) {
       mkdirSync(dirname(baselinePath), { recursive: true });
-      writeFileSync(baselinePath, `${JSON.stringify(current, null, 2)}\n`);
+      writeAtomic(baselinePath, `${JSON.stringify(current, null, 2)}\n`);
       console.log(`recorded ${baselinePath} (${String(current.matches)} matches)`);
       return 0;
     }
@@ -197,7 +198,7 @@ export function main(argv: readonly string[]): number {
     }
     if (values.out !== undefined) {
       mkdirSync(dirname(values.out), { recursive: true });
-      writeFileSync(values.out, `${JSON.stringify({ tolerance, failed, paramsMatch, baseline: base, current, deltas: rows }, null, 2)}\n`);
+      writeAtomic(values.out, `${JSON.stringify({ tolerance, failed, paramsMatch, baseline: base, current, deltas: rows }, null, 2)}\n`);
     }
     if (failed) {
       const record = `pnpm balance:record${hard ? ' --ruleset arcade --roster full --ai-level hard' : full ? ' --ruleset arcade --roster full' : tag ? ' --ruleset arcade --team-size 2' : arcade ? ' --ruleset arcade' : ''}`;

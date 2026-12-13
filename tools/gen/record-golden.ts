@@ -1,6 +1,6 @@
 // Regenerates the golden replay fixtures. Run (`pnpm golden:record`) ONLY when a simulation change is intended,
 // review the diff of tests/fixtures/replays/, and say why in the commit message.
-import { writeFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { collectCommands } from '../../src/core/agents/agent';
 import { characterId } from '../../src/core/data/ids';
@@ -11,6 +11,7 @@ import { GOLDEN_SETUP, recordBotMatch } from '../../src/core/replay/record-bots'
 import { createMatch, type MatchSetup } from '../../src/core/sim/match';
 import { step } from '../../src/core/sim/step';
 import { SIM_VERSION } from '../../src/core/version';
+import { type AtomicFs, writeAtomic } from '../assets/write-atomic';
 import { makeAgent } from '../sim/run-match';
 import { arcadeScripts, recordArcadeScript } from './arcade-moves';
 
@@ -89,36 +90,75 @@ function recordScripted(setup: MatchSetup, ticks: number, raceA: string, raceB: 
   return rec.finish(world);
 }
 
-const { values } = parseArgs({ options: { ruleset: { type: 'string' } } });
-if (values.ruleset !== undefined && values.ruleset !== 'classic' && values.ruleset !== 'arcade') {
-  throw new Error('--ruleset must be classic or arcade');
-}
-if (values.ruleset === 'arcade') {
-  assertNoTesterFlags(SETUP_ARCADE.flags);
-  writeFileSync(OUT_ARCADE, serializeReplay(recordScripted(SETUP_ARCADE, TICKS, 'lavax', 'pax')));
-  console.log(`wrote ${OUT_ARCADE.pathname} (${TICKS} ticks)`);
-  assertNoTesterFlags(SETUP_ROSTER24.flags);
-  writeFileSync(OUT_ROSTER24, serializeReplay(recordScripted(SETUP_ROSTER24, 3000, 'kindrel', 'nykra')));
-  console.log(`wrote ${OUT_ROSTER24.pathname} (3000 ticks)`);
-  assertNoTesterFlags(SETUP_ROSTER24_B2.flags);
-  writeFileSync(OUT_ROSTER24_B2, serializeReplay(recordScripted(SETUP_ROSTER24_B2, 3000, 'brazgor', 'glimmaw')));
-  console.log(`wrote ${OUT_ROSTER24_B2.pathname} (3000 ticks)`);
-  assertNoTesterFlags(SETUP_ROSTER24_B3.flags);
-  writeFileSync(OUT_ROSTER24_B3, serializeReplay(recordScripted(SETUP_ROSTER24_B3, 3000, 'ouroth', 'abyssor')));
-  console.log(`wrote ${OUT_ROSTER24_B3.pathname} (3000 ticks)`);
-  // The scripted goldens (hand-authored inputs, see arcade-moves.ts) that reach every Arcade mechanic.
-  for (const script of arcadeScripts()) {
-    assertNoTesterFlags(script.setup.flags);
-    const out = new URL(`../../tests/fixtures/replays/${script.file}.replay.json`, import.meta.url);
-    writeFileSync(out, serializeReplay(recordArcadeScript(script)));
-    console.log(`wrote ${out.pathname} (${String(script.inputs[0].length)} ticks)`);
-  }
-  process.exit(0);
+export interface GoldenOutput {
+  readonly url: URL;
+  readonly text: string;
+  readonly ticks: number;
 }
 
-assertNoTesterFlags(SETUP_2V2.flags);
-assertNoTesterFlags(GOLDEN_SETUP.flags);
-writeFileSync(OUT, serializeReplay(recordBotMatch(GOLDEN_SETUP, TICKS)));
-console.log(`wrote ${OUT.pathname} (${TICKS} ticks)`);
-writeFileSync(OUT_2V2, serializeReplay(recordBotMatch(SETUP_2V2, TICKS)));
-console.log(`wrote ${OUT_2V2.pathname} (${TICKS} ticks)`);
+const USAGE = 'usage: pnpm golden:record [--ruleset classic|arcade] [--help]';
+
+/** Records and serializes every golden of one ruleset in memory; nothing is written here. */
+export function buildOutputs(ruleset: 'classic' | 'arcade'): GoldenOutput[] {
+  const outs: GoldenOutput[] = [];
+  if (ruleset === 'arcade') {
+    const batches: [MatchSetup, URL, number, string, string][] = [
+      [SETUP_ARCADE, OUT_ARCADE, TICKS, 'lavax', 'pax'],
+      [SETUP_ROSTER24, OUT_ROSTER24, 3000, 'kindrel', 'nykra'],
+      [SETUP_ROSTER24_B2, OUT_ROSTER24_B2, 3000, 'brazgor', 'glimmaw'],
+      [SETUP_ROSTER24_B3, OUT_ROSTER24_B3, 3000, 'ouroth', 'abyssor'],
+    ];
+    for (const [setup, url, ticks, a, b] of batches) {
+      assertNoTesterFlags(setup.flags);
+      outs.push({ url, text: serializeReplay(recordScripted(setup, ticks, a, b)), ticks });
+    }
+    // The scripted goldens (hand-authored inputs, see arcade-moves.ts) that reach every Arcade mechanic.
+    for (const script of arcadeScripts()) {
+      assertNoTesterFlags(script.setup.flags);
+      const url = new URL(`../../tests/fixtures/replays/${script.file}.replay.json`, import.meta.url);
+      outs.push({ url, text: serializeReplay(recordArcadeScript(script)), ticks: script.inputs[0].length });
+    }
+    return outs;
+  }
+  assertNoTesterFlags(SETUP_2V2.flags);
+  assertNoTesterFlags(GOLDEN_SETUP.flags);
+  outs.push({ url: OUT, text: serializeReplay(recordBotMatch(GOLDEN_SETUP, TICKS)), ticks: TICKS });
+  outs.push({ url: OUT_2V2, text: serializeReplay(recordBotMatch(SETUP_2V2, TICKS)), ticks: TICKS });
+  return outs;
+}
+
+export interface GoldenDeps {
+  readonly build?: (ruleset: 'classic' | 'arcade') => GoldenOutput[];
+  readonly fs?: AtomicFs;
+}
+
+/** Exit codes: 0 done or --help, 2 bad arguments (nothing written), 1 a record or write failure. */
+export function main(argv: readonly string[], deps: GoldenDeps = {}): number {
+  let ruleset: 'classic' | 'arcade';
+  try {
+    const { values } = parseArgs({ args: [...argv], options: { ruleset: { type: 'string' }, help: { type: 'boolean' } } });
+    if (values.help === true) {
+      console.log(USAGE);
+      return 0;
+    }
+    if (values.ruleset !== undefined && values.ruleset !== 'classic' && values.ruleset !== 'arcade') {
+      throw new Error('--ruleset must be classic or arcade');
+    }
+    ruleset = values.ruleset ?? 'classic';
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    console.error(USAGE);
+    return 2;
+  }
+  // Everything is recorded and serialized first, so a throw while recording touches no fixture.
+  const outs = (deps.build ?? buildOutputs)(ruleset);
+  for (const o of outs) {
+    writeAtomic(fileURLToPath(o.url), o.text, deps.fs);
+    console.log(`wrote ${o.url.pathname} (${String(o.ticks)} ticks)`);
+  }
+  return 0;
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = main(process.argv.slice(2));
+}

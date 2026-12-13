@@ -1,0 +1,65 @@
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { describe, expect, it, vi } from 'vitest';
+import { main } from '../../tools/gen/record-golden';
+import * as nodeFs from 'node:fs';
+import type { AtomicFs } from '../../tools/assets/write-atomic';
+
+function quiet<T>(f: () => T): T {
+  const spies = [vi.spyOn(console, 'log').mockImplementation(() => undefined), vi.spyOn(console, 'error').mockImplementation(() => undefined)];
+  try {
+    return f();
+  } finally {
+    for (const s of spies) s.mockRestore();
+  }
+}
+
+describe('golden:record argv and atomic writes', () => {
+  it('returns 2 on an unknown flag or bad ruleset and writes nothing', () => {
+    const build = vi.fn(() => []);
+    expect(quiet(() => main(['--bogus'], { build }))).toBe(2);
+    expect(quiet(() => main(['--ruleset', 'nope'], { build }))).toBe(2);
+    expect(build).not.toHaveBeenCalled();
+  });
+
+  it('returns 0 on --help without recording', () => {
+    const build = vi.fn(() => []);
+    expect(quiet(() => main(['--help'], { build }))).toBe(0);
+    expect(build).not.toHaveBeenCalled();
+  });
+
+  it('a throwing recorder leaves every fixture byte-identical', () => {
+    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'golden-'));
+    const a = join(dir, 'a.json');
+    writeFileSync(a, 'old-a');
+    const fs: AtomicFs = { ...nodeFs };
+    const writes = vi.spyOn(fs, 'writeFileSync');
+    const build = () => {
+      throw new Error('record failed');
+    };
+    expect(() => quiet(() => main([], { build, fs }))).toThrow('record failed');
+    expect(writes).not.toHaveBeenCalled();
+    expect(readFileSync(a, 'utf8')).toBe('old-a');
+    expect(readdirSync(dir)).toEqual(['a.json']);
+  });
+
+  it('a failing write leaves no temp file and the target intact', () => {
+    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'golden-'));
+    const a = join(dir, 'a.json');
+    writeFileSync(a, 'old-a');
+    const fs: AtomicFs = { ...nodeFs, renameSync: () => { throw new Error('rename failed'); } };
+    const build = () => [{ url: pathToFileURL(a), text: 'new-a', ticks: 1 }];
+    expect(() => quiet(() => main([], { build, fs }))).toThrow('rename failed');
+    expect(readFileSync(a, 'utf8')).toBe('old-a');
+    expect(readdirSync(dir)).toEqual(['a.json']);
+  });
+
+  it('balance.ts and record-golden.ts write only through writeAtomic', () => {
+    for (const f of ['tools/sim/balance.ts', 'tools/gen/record-golden.ts']) {
+      const src = readFileSync(f, 'utf8');
+      expect(src, f).not.toMatch(/\bwriteFileSync\b/);
+      expect(src, f).toMatch(/writeAtomic\(/);
+    }
+  });
+});
