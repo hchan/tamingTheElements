@@ -158,13 +158,35 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         }
         page.append(backLink());
       };
-      void d.store.load().then(
-        (r) => (r.ok ? r.value : null),
-        () => null,
-      ).then((loaded) => {
-        if (node !== page) return;
-        show(loaded, false);
-      });
+      const start = (): void => {
+        page.setAttribute('aria-busy', 'true');
+        void d.store.load().then(
+          (r): { save: SaveV2 | null } | null => (r.ok ? { save: r.value } : null),
+          () => null,
+        ).then((loaded) => {
+          if (node !== page) return;
+          if (loaded !== null) {
+            show(loaded.save, false);
+            return;
+          }
+          // An unreadable save is not an empty one: say so instead of showing a fresh game.
+          page.setAttribute('aria-busy', 'false');
+          const status = el('div', undefined, 'Could not load your progress. Try again.');
+          status.id = 'loadStatus';
+          status.setAttribute('role', 'status');
+          const retry = el('button', undefined, 'Retry');
+          retry.type = 'button';
+          retry.addEventListener('click', () => {
+            status.remove();
+            retry.remove();
+            back.remove();
+            start();
+          });
+          const back = backLink();
+          page.append(status, retry, back);
+        });
+      };
+      start();
     },
     unmount() {
       node?.remove();
