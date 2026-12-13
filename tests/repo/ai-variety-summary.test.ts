@@ -33,7 +33,7 @@ suite('ai-variety-summary', () => {
     expect(describe(t)).toBe('0 matches, stalemates 0, timeouts 0, win spread 0pp, mean 0s; stall involvement none');
   });
 
-  it('loads bare and wrapped tournament JSON and returns undefined for missing or bad files', () => {
+  it('loads bare and wrapped tournament JSON and returns undefined for missing files and throws on bad ones', () => {
     const scratch = resolve(import.meta.dirname, '../../.scratch');
     mkdirSync(scratch, { recursive: true });
     const dir = mkdtempSync(join(scratch, 'ai-var-'));
@@ -42,7 +42,7 @@ suite('ai-variety-summary', () => {
     writeFileSync(join(dir, 'bad.json'), '{nope');
     expect(load(dir, 'bare')).toEqual(fixture);
     expect(load(dir, 'wrapped')).toEqual(fixture);
-    expect(load(dir, 'bad')).toBeUndefined();
+    expect(() => load(dir, 'bad')).toThrow(/unreadable/);
     expect(load(dir, 'absent')).toBeUndefined();
   });
 
@@ -77,7 +77,7 @@ suite('ai-variety-summary', () => {
       const a = withClassic(500);
       const b = withClassic(500);
       writeFileSync(join(b, 'classic-s6.json'), '{nope');
-      expect(classicVerdict(a, b)).toBe(`n/a (classic-s6 missing in ${b})`);
+      expect(classicVerdict(a, b)).toBe(`n/a (classic-s6 unreadable in ${b})`);
     });
 
     it('compares when all four files loaded', () => {
@@ -103,6 +103,22 @@ suite('ai-variety-summary', () => {
       const r = run('--help');
       expect(r.status).toBe(0);
       expect(r.stdout + r.stderr).toContain('usage');
+    });
+
+    it('reports a truncated classic file as unreadable (not missing) and exits 2; an absent one stays missing', () => {
+      const scratch = resolve(import.meta.dirname, '../../.scratch');
+      mkdirSync(scratch, { recursive: true });
+      const bad = mkdtempSync(join(scratch, 'ai-var-corrupt-'));
+      const ok = mkdtempSync(join(scratch, 'ai-var-ok-'));
+      writeFileSync(join(bad, 'classic-s2.json'), '{');
+      const r = run(bad, ok);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain(join(bad, 'classic-s2.json'));
+      expect(r.stdout).toContain('classic-s2 unreadable');
+      expect(r.stdout).not.toContain('classic-s2 missing');
+      const absent = run(ok, mkdtempSync(join(scratch, 'ai-var-ok2-')));
+      expect(absent.status).toBe(0);
+      expect(absent.stdout).toContain('classic-s2 missing');
     });
 
     it('exits 2 when a folder does not exist', () => {
