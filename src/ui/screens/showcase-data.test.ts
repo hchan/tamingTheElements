@@ -50,10 +50,20 @@ describe('pickShowcase', () => {
     expect(seen.size).toBe(25);
   });
   it('points right-facing heroes toward the buttons', () => {
+    let leftSlotRight = 0;
+    let rightSlotRight = 0;
     for (let seed = 0; seed < 200; seed++) {
       const [l, r] = pickShowcase(seed, ['ground', 'ground']);
-      if (l?.hero.facing === 'right') expect(l.flip).toBe(false);
-      if (r?.hero.facing === 'right') expect(r.flip).toBe(true);
+      if (l?.hero.facing === 'right') {
+        leftSlotRight++;
+        expect(l.flip).toBe(false);
+      }
+      if (r?.hero.facing === 'right') {
+        rightSlotRight++;
+        expect(r.flip).toBe(true);
+      }
     }
+    expect(leftSlotRight).toBeGreaterThan(0);
+    expect(rightSlotRight).toBeGreaterThan(0);
   });
 });
