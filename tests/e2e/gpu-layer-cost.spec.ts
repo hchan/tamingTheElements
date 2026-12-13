@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // phaser4-effects step 2: SwiftShader frame cost of a SpriteGPULayer weather layer (5k and 50k quads) over the demo arena.
@@ -24,6 +25,7 @@ const measure = (page: Page): Promise<Stat> =>
 
 test('SpriteGPULayer weather frame cost at 5k and 50k quads', async ({ page }) => {
   test.setTimeout(200_000);
+  const errors = collectErrors(page);
   await page.goto('/?ff=arenaDemo&manual=1&seed=7');
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
@@ -36,4 +38,5 @@ test('SpriteGPULayer weather frame cost at 5k and 50k quads', async ({ page }) =
   }
   console.log(`GPU-LAYER-COST ${JSON.stringify(out)}`);
   expect(base.mean).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
 });

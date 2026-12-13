@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY } from './parity/helpers';
+import { ARENA_READY, collectErrors } from './parity/helpers';
 import { waitFor } from './support/wait';
 
 // Smooth movement through clock holds (smooth-wp2): hit-stop and the super freeze skip movement in the sim, so px/py go
@@ -52,6 +52,7 @@ function heldRun(s: Sample[]): number {
 }
 
 test('a fighter running through a super freeze is drawn monotonic and still while it holds', async ({ page }) => {
+  const errors = collectErrors(page);
   const id = await open(page, 300, 1100);
   await sweep(page, id, 10, [RIGHT, 0]);
   const s = await sweep(page, id, 60, [RIGHT, SUPER]);
@@ -61,9 +62,11 @@ test('a fighter running through a super freeze is drawn monotonic and still whil
   const held = s.filter((f) => f.frozen).slice(FRAMES * 2).map((f) => f.x);
   expect(held.length).toBeGreaterThan(20);
   expect(Math.max(...held) - Math.min(...held)).toBeLessThan(1e-6);
+  expect(errors).toEqual([]);
 });
 
 test('a fighter charging into a hit is drawn monotonic through the hit-stop', async ({ page }) => {
+  const errors = collectErrors(page);
   const id = await open(page, 700, 780);
   const s = await sweep(page, id, 40, [CHARGE, 0]);
   expect(heldRun(s)).toBeGreaterThan(FRAMES);
@@ -71,5 +74,5 @@ test('a fighter charging into a hit is drawn monotonic through the hit-stop', as
   // overlapping fighters apart in the sim, a real step back that the view draws faithfully, not a replayed step.
   expectMonotonic(s.slice(0, s.map((f) => f.frozen).lastIndexOf(true) + 1 + FRAMES));
   const held = s.filter((f) => f.frozen).slice(FRAMES).map((f) => f.x);
-  expect(Math.max(...held) - Math.min(...held)).toBeLessThan(1e-6);
+  expect(Math.max(...held) - Math.min(...held)).toBeLessThan(1e-6);  expect(errors).toEqual([]);
 });
