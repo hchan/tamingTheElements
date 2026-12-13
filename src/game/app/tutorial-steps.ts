@@ -107,7 +107,14 @@ export const initialProgress = (): TutorialProgress => ({ index: 0, firstAbility
 export const isFinished = (p: TutorialProgress): boolean => p.index >= TUTORIAL_STEPS.length;
 export const currentStep = (p: TutorialProgress): TutorialStep | undefined => TUTORIAL_STEPS[p.index];
 
-const next = (p: TutorialProgress, patch: Partial<TutorialProgress> = {}): TutorialProgress => ({ ...p, index: p.index + 1, hits: 0, onPatch: false, ...patch });
+/** A scene change restarts the fight (tutorial.ts), so the patch flag clears then; within one scene the hero keeps standing where it was. */
+const next = (p: TutorialProgress, patch: Partial<TutorialProgress> = {}): TutorialProgress => ({
+  ...p,
+  index: p.index + 1,
+  hits: 0,
+  onPatch: TUTORIAL_STEPS[p.index + 1]?.scene === TUTORIAL_STEPS[p.index]?.scene ? p.onPatch : false,
+  ...patch,
+});
 
 /** The lesson after one more event; events that do not belong to the current lesson leave it as it was. */
 export function advance(p: TutorialProgress, e: TutorialEvent): TutorialProgress {
