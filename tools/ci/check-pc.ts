@@ -6,6 +6,7 @@
  * No Mac fallback: a PC that cannot run it exits 94/95 (not a verdict); a red is exit 1. Never reads or prints a host or key.
  */
 import { changedFiles, parseBase } from './changed-files';
+import { usageExit } from './flag-arg';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newId } from './e2e-route-remote';
@@ -119,10 +120,14 @@ export async function runCheckPc(d: CheckDeps): Promise<number> {
 
 export { changedFiles, parseBase };
 
-async function main(): Promise<number> {
+export const PC_USAGE = 'usage: check:pc [--base <ref>]';
+
+export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
+  const bad = usageExit(argv, PC_USAGE, [], ['--base']);
+  if (bad) return bad;
   const repo = repoRoot();
   if (!remoteConfigured(repo)) { process.stdout.write('check:pc: no PC remote configured (git config tte.remote); use check:builder\n'); return 94; }
-  const base = parseBase(process.argv.slice(2));
+  const base = parseBase(argv);
   const deps: CheckDeps = {
     queue: realQueue(process.env, repo, UNIT_LANE),
     changed: () => changedFiles(base),

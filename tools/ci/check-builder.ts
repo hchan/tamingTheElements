@@ -7,6 +7,7 @@
 import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { changedFiles, parseBase } from './changed-files';
+import { usageExit } from './flag-arg';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
 import { classify } from './risk-paths';
@@ -45,8 +46,11 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
 
 export { parseBase };
 
-async function main(): Promise<number> {
-  const argv = process.argv.slice(2);
+export const BUILDER_USAGE = 'usage: check:builder [--base <ref>] [--pc-only] [--mac] [--force] [--no-cache]';
+
+export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
+  const bad = usageExit(argv, BUILDER_USAGE, ['--pc-only', '--mac', '--force', '--no-cache'], ['--base']);
+  if (bad) return bad;
   const base = parseBase(argv);
   const changed = changedFiles(base);
   const plan = planBuilder(changed);
