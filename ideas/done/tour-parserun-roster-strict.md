@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-13
 priority: low
 ---
@@ -14,3 +14,6 @@ priority: low
 - test: near test line 120, `parseRun(serializeRun({...run, roster:[...ARCADE_RACES, ARCADE_RACES[0]]}))` is undefined, and a roster with `'eternal-void'` is undefined. Confirm both fail before the fix.
 - acceptance: new checks pass, existing v1 and v2 saves still load.
 - sim: no. size: S.
+
+## Result
+Confirmed by test (repeated hero and `eternal-void` roster both loaded before the fix). `parseRun` now requires roster ids in `ARCADE_RACES` and no repeats. Fix: `src/game/app/tour-model.ts`; test: `src/game/app/tour-model.test.ts` ("rejects a roster with a repeated hero or the Void boss").
