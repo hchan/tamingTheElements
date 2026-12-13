@@ -5,9 +5,11 @@
 // The legacy-driven src/game/assets/manifest.generated.json is NOT touched: it is generated from the legacy tree
 // (extract-legacy-manifest.ts, entry counts pinned by tests), and repo-made art (menu/, hud/) is loaded straight from public/.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import * as nodeFs from 'node:fs';
+import { existsSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { repoRoot } from '../../repo-root';
+import { writeAtomic, type AtomicFs } from '../write-atomic';
 
 const SPLASH_SLOTS = ['plate', 'team', 'vs', 'win', 'lose', 'hero', 'help', 'intro', 'online', 'settings', 'credits', 'loading'] as const;
 const SPLASH_ELEMENTS = ['fire', 'water', 'earth', 'air'] as const;
@@ -59,18 +61,56 @@ export function mergeIndex(prev: SplashIndex, jobs: readonly SplashJob[]): Splas
   return sorted;
 }
 
-if (import.meta.main) {
-  const approvalPath = process.argv[2];
-  if (approvalPath === undefined || !existsSync(approvalPath)) throw new Error('usage: integrate.ts <approval.json> [pngDir]; approval.json is required (art-autonomy rule 1)');
-  const pngDir = resolve(process.argv[3] ?? resolve(dirname(approvalPath), 'out'));
-  const jobs = planJobs(JSON.parse(readFileSync(approvalPath, 'utf8')) as unknown, pngDir);
-  const outDir = resolve(root, 'public/assets', OUT_URL_DIR);
-  mkdirSync(outDir, { recursive: true });
+const USAGE = 'usage: integrate.ts <approval.json> [pngDir]; approval.json is required (art-autonomy rule 1)';
+
+export interface IntegrateDeps {
+  fs: AtomicFs & Pick<typeof nodeFs, 'mkdirSync' | 'existsSync' | 'readFileSync'>;
+  /** Converts `src` to a webp at `dst` (default: convert.py). */
+  convert: (job: SplashJob, dst: string) => void;
+  outRoot: string;
+  log: (line: string) => void;
+}
+
+const realDeps = (): IntegrateDeps => ({
+  fs: nodeFs,
+  convert: (j, dst) => {
+    execFileSync('python3', ['-I', resolve(import.meta.dirname, 'convert.py'), j.src, dst, String(j.width), String(j.height), ...(j.options ? [JSON.stringify(j.options)] : [])]);
+  },
+  outRoot: resolve(root, 'public/assets'),
+  log: (l) => { console.log(l); },
+});
+
+/** CLI entry. Returns the exit code: 2 for bad argv (nothing written). Every image is written atomically, splash.json last. */
+export function main(argv: readonly string[], deps: IntegrateDeps = realDeps()): number {
+  const bad = argv.find((a) => a.startsWith('-'));
+  if (bad !== undefined || argv.length < 1 || argv.length > 2) {
+    console.error(`${bad !== undefined ? `unknown option ${bad}\n` : ''}${USAGE}`);
+    return 2;
+  }
+  const [approvalPath = '', pngArg] = argv;
+  if (!deps.fs.existsSync(approvalPath)) {
+    console.error(USAGE);
+    return 2;
+  }
+  const pngDir = resolve(pngArg ?? resolve(dirname(approvalPath), 'out'));
+  const jobs = planJobs(JSON.parse(deps.fs.readFileSync(approvalPath, 'utf8') as string) as unknown, pngDir, deps.fs.existsSync);
+  const outDir = resolve(deps.outRoot, OUT_URL_DIR);
+  deps.fs.mkdirSync(outDir, { recursive: true });
   for (const j of jobs) {
-    execFileSync('python3', ['-I', resolve(import.meta.dirname, 'convert.py'), j.src, resolve(root, 'public/assets', j.url), String(j.width), String(j.height), ...(j.options ? [JSON.stringify(j.options)] : [])]);
-    console.log(`${basename(j.src)} -> ${j.url}`);
+    const dst = resolve(deps.outRoot, j.url);
+    const scratch = `${dst}.convert`;
+    try {
+      deps.convert(j, scratch);
+      writeAtomic(dst, deps.fs.readFileSync(scratch), deps.fs);
+    } finally {
+      deps.fs.rmSync(scratch, { force: true });
+    }
+    deps.log(`${basename(j.src)} -> ${j.url}`);
   }
   const indexPath = resolve(outDir, 'splash.json');
-  const prev = existsSync(indexPath) ? (JSON.parse(readFileSync(indexPath, 'utf8')) as SplashIndex) : {};
-  writeFileSync(indexPath, `${JSON.stringify(mergeIndex(prev, jobs), null, 2)}\n`);
+  const prev = deps.fs.existsSync(indexPath) ? (JSON.parse(deps.fs.readFileSync(indexPath, 'utf8') as string) as SplashIndex) : {};
+  writeAtomic(indexPath, `${JSON.stringify(mergeIndex(prev, jobs), null, 2)}\n`, deps.fs);
+  return 0;
 }
+
+if (import.meta.main) process.exitCode = main(process.argv.slice(2));
