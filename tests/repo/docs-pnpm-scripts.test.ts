@@ -24,6 +24,9 @@ describe('docs pnpm script names', () => {
       ...walkFiles(join(root, '.claude/skills'), '.md'),
       ...toolReadmes,
     ];
+    expect(walkFiles(join(root, 'docs'), '.md').length).toBeGreaterThan(10);
+    expect(walkFiles(join(root, '.claude/rules'), '.md').length).toBeGreaterThan(2);
+    expect(walkFiles(join(root, '.claude/skills'), '.md').length).toBeGreaterThan(2);
     const stale: string[] = [];
     for (const file of files) {
       const text = readFileSync(file, 'utf8');

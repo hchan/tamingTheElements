@@ -9,7 +9,9 @@ import { walkFiles } from './helpers/walk-files';
 describe('docs idea paths', () => {
   it('every backtick ideas/<folder>/<slug>.md path in docs/**/*.md exists', () => {
     const missing: string[] = [];
-    for (const file of walkFiles(join(root, 'docs'), '.md')) {
+    const files = walkFiles(join(root, 'docs'), '.md');
+    expect(files.length).toBeGreaterThan(10);
+    for (const file of files) {
       const text = readFileSync(file, 'utf8');
       for (const m of text.matchAll(/`(ideas\/[a-z-]+\/[A-Za-z0-9._-]+\.md)`/g)) {
         const path = m[1] ?? '';

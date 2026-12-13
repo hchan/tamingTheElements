@@ -9,7 +9,9 @@ import { walkFiles } from './helpers/walk-files';
 describe('e2e idea paths', () => {
   it('every ideas/<folder>/<slug>.md path cited in tests/e2e/**/*.ts exists', () => {
     const missing: string[] = [];
-    for (const file of walkFiles(join(root, 'tests/e2e'), '.ts')) {
+    const files = walkFiles(join(root, 'tests/e2e'), '.ts');
+    expect(files.length).toBeGreaterThan(20);
+    for (const file of files) {
       const text = readFileSync(file, 'utf8');
       for (const m of text.matchAll(/ideas\/(?:brainstorm|done|epics|in-progress)\/[\w.-]+\.md/g)) {
         if (!existsSync(join(root, m[0]))) missing.push(`${file.slice(root.length + 1)}: ${m[0]}`);
