@@ -45,4 +45,11 @@ export function main(root = process.cwd()): number {
   return 0;
 }
 
-if (process.argv[1]?.endsWith('ideas-shipped.ts')) process.exit(main());
+const USAGE = 'usage: corepack pnpm exec tsx tools/ci/ideas-shipped.ts [--help]';
+
+if (process.argv[1]?.endsWith('ideas-shipped.ts')) {
+  const args = process.argv.slice(2);
+  if (args.includes('--help')) { console.log(USAGE); process.exit(0); }
+  if (args.length > 0) { console.error(`ideas-shipped: unknown argument ${args[0]}\n${USAGE}`); process.exit(2); }
+  process.exit(main());
+}
