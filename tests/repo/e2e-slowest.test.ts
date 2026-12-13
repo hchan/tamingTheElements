@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { describe, expect, it } from 'vitest';
-import { parseFrom, parseTop, renderSlowest } from '../../tools/ci/e2e-slowest';
+import { describe, expect, it, vi } from 'vitest';
+import { main, parseFrom, parseTop, renderSlowest } from '../../tools/ci/e2e-slowest';
 import type { Durations } from '../../tools/ci/touched-specs';
 
 const d: Durations = {
@@ -58,6 +58,37 @@ describe('cli', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('e2e-slowest: cannot read .scratch/does-not-exist.json');
     expect(r.stderr).not.toContain('at readFileSync');
+  });
+});
+
+describe('main argv validation', () => {
+  const run = (argv: string[]): { code: number; err: string } => {
+    const errs: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => void errs.push(a.join(' ')));
+    const out = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      return { code: main(argv), err: errs.join('\n') };
+    } finally {
+      spy.mockRestore();
+      out.mockRestore();
+    }
+  };
+  it('rejects an unknown flag with exit 2', () => {
+    const r = run(['--from', 'x', '--tpo', '3']);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain('unknown flag --tpo');
+  });
+  it('rejects a bad --top with exit 2', () => {
+    for (const t of ['abc', '0', '1e1', '-3']) {
+      const r = run(['--from', 'x', `--top=${t}`]);
+      expect(r.code, t).toBe(2);
+      expect(r.err).toContain('--top');
+    }
+    expect(run(['--from', 'x', '--top']).code).toBe(2);
+  });
+  it('prints usage and exits 0 for -h and --help', () => {
+    expect(run(['-h']).code).toBe(0);
+    expect(run(['--help']).code).toBe(0);
   });
 });
 

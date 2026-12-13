@@ -4,7 +4,7 @@
  * Read-only; `e2e:durations` is the one that records the committed numbers.
  */
 import { readFileSync } from 'node:fs';
-import { flagValue, intFlagValue } from './flag-arg';
+import { flagValue, intFlagValue, usageExit } from './flag-arg';
 import { summarize, type PwResults } from './e2e-durations';
 import type { Durations } from './touched-specs';
 
@@ -34,10 +34,22 @@ export function parseFrom(argv: string[]): string | undefined {
   return v ? v : undefined;
 }
 
-function main(argv: string[]): number {
+const USAGE = 'usage: e2e-slowest.ts --from <results.json> [--top N]';
+
+export function main(argv: string[]): number {
+  if (argv.includes('-h') || argv.includes('--help')) {
+    console.log(USAGE);
+    return 0;
+  }
+  const bad = usageExit(argv, USAGE, [], ['--from', '--top']);
+  if (bad !== undefined) return bad;
+  if (argv.some((a) => a === '--top' || a.startsWith('--top=')) && !(intFlagValue(argv, '--top') > 0)) {
+    console.error(`e2e-slowest: --top needs a positive integer\n${USAGE}`);
+    return 2;
+  }
   const from = parseFrom(argv);
   if (!from) {
-    console.error('usage: e2e-slowest.ts --from <results.json> [--top N]');
+    console.error(USAGE);
     return 2;
   }
   let res: PwResults;
