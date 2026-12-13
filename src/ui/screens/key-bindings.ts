@@ -9,6 +9,7 @@ import {
   bindingsToSave,
   clearAlternate,
   codeLabel,
+  getBindings,
   parseBindings,
   resetBindings,
   setBindings,
@@ -266,7 +267,9 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       table.append(body);
 
       const s: Session = {
-        bindings: bindingsFromSave(readLocal()),
+        // With a store the bindings in use (set from the real save at start-up) are the truth; the localStorage
+        // mirror may be stale or empty and a rebind would then wipe the player's other custom keys.
+        bindings: store ? getBindings() : bindingsFromSave(readLocal()),
         capture: null,
         status,
         save: () => {
