@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 afterEach(() => { rmSync(repo, { recursive: true, force: true }); });
 
-const run = (...args: string[]) => spawnSync(TSX, [SCRIPT, ...args], { cwd: repo, encoding: 'utf8' });
+const run = (...args: string[]) => spawnSync(TSX, [SCRIPT, ...args], { cwd: repo, encoding: 'utf8', timeout: 60_000 });
 const logLines = (): Array<Record<string, unknown>> =>
   readFileSync(join(repo, '.git', 'tte-gate', 'pool-log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
 
