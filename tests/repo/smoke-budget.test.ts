@@ -12,6 +12,7 @@ interface ListedSuite { specs?: ListedSpec[]; suites?: ListedSuite[] }
 function listSmoke(): ListedSpec[] {
   const out = execFileSync(`${REPO_ROOT}node_modules/.bin/playwright`, ['test', '--list', '--grep', '@smoke', '--reporter=json'], {
     cwd: REPO_ROOT,
+    timeout: 120_000,
     encoding: 'utf8',
     env: { ...process.env, E2E_PORT: process.env.E2E_PORT ?? '7934' },
     maxBuffer: 16 * 1024 * 1024,

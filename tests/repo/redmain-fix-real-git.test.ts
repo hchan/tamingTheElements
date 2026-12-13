@@ -14,7 +14,7 @@ let O: string;
 let F: string;
 const env = { PATH: process.env['PATH'] ?? '', HOME: process.env['HOME'] ?? '', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
 const git = (cwd: string, ...a: string[]): string => {
-  const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd, env, encoding: 'utf8' });
+  const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { timeout: 60_000, cwd, env, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`git ${a.join(' ')}: ${r.stderr}`);
   return r.stdout.trim();
 };
@@ -25,7 +25,7 @@ const put = (cwd: string, f: string, body: string): void => {
 const deps = (): Parameters<typeof integrateMain>[0] => ({
   env, repo, statusDir: join(root, 'status'), now: () => NOON, out: () => undefined,
   run: (cmd, args, cwd, e) => {
-    const r = spawnSync(cmd, args, { cwd, env: e, encoding: 'utf8' });
+    const r = spawnSync(cmd, args, { timeout: 60_000, cwd, env: e, encoding: 'utf8' });
     return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
   },
 });
@@ -87,7 +87,7 @@ describe('redmain-fix landing against a real repo', () => {
     const r = integrateMain(deps(), M, T, '2026-11-27', NOON.getTime());
     expect(r.how).toBe('refused');
     expect(git(repo, 'rev-parse', 'main')).toBe(O);
-    expect(spawnSync('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: repo, env }).status).not.toBe(0);
+    expect(spawnSync('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { timeout: 60_000, cwd: repo, env }).status).not.toBe(0);
   });
   it('a merge touching tools/ is refused by the allowlist', () => {
     const M = buildM(['tools/ci/known-red.json', '{}\n']);

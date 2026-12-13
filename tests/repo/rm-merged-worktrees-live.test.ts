@@ -23,7 +23,7 @@ describe('rm-merged-worktrees keeps live and young locked worktrees', () => {
     const repo = join(dir, 'tamingTheElements');
     const wt = join(repo, '.claude', 'worktrees');
     const git = (cwd: string, ...a: string[]): string =>
-      execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+      execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { timeout: 60_000, cwd, encoding: 'utf8' });
     try {
       mkdirSync(wt, { recursive: true });
       git(repo, 'init', '-q', '-b', 'main');
@@ -34,7 +34,7 @@ describe('rm-merged-worktrees keeps live and young locked worktrees', () => {
       }
       for (const n of ['agent-live', 'agent-old']) age(join(wt, n));
       const run = (extra: Record<string, string>): string =>
-        execFileSync('sh', [RM, '--apply', repo], { encoding: 'utf8', env: { ...hermetic(process.env), ...extra } });
+        execFileSync('sh', [RM, '--apply', repo], { timeout: 60_000, encoding: 'utf8', env: { ...hermetic(process.env), ...extra } });
       // fake probe: only agent-live has a live process
       run({ DISK_GUARD_LIVE_CMD: 'case "$1" in *agent-live) exit 0;; *) exit 1;; esac' });
       expect(existsSync(join(wt, 'agent-live'))).toBe(true);

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const HOOK = resolve(import.meta.dirname, '../../.claude/hooks/reject-bare-sleep-loops.mjs');
 const run = (command: string): { code: number | null; err: string } => {
-  const r = spawnSync('node', [HOOK], { input: JSON.stringify({ tool_input: { command } }), encoding: 'utf8' });
+  const r = spawnSync('node', [HOOK], { timeout: 60_000, input: JSON.stringify({ tool_input: { command } }), encoding: 'utf8' });
   return { code: r.status, err: r.stderr };
 };
 
@@ -38,7 +38,7 @@ describe('reject-bare-sleep-loops.mjs', () => {
   });
 
   it('fails open on garbage input', () => {
-    const r = spawnSync('node', [HOOK], { input: 'not json', encoding: 'utf8' });
+    const r = spawnSync('node', [HOOK], { timeout: 60_000, input: 'not json', encoding: 'utf8' });
     expect(r.status).toBe(0);
   });
 });
