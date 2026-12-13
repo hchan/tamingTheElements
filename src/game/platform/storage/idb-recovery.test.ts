@@ -3,9 +3,10 @@ import { IDBFactory } from 'fake-indexeddb';
 import { openDB } from 'idb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newEmptyState } from '@core/index';
+import { migrate } from '@core/menu-index';
 import { DB_NAME, createIdbSaveStore, type ChannelLike } from './idb-save-store';
 import { notify, onNotice, resetNotices } from './notices';
-import { createMemoryStorage } from './save-store';
+import { SAVE_KEY, createMemoryStorage } from './save-store';
 
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
@@ -45,6 +46,37 @@ describe('backup recovery', () => {
     const again = await s.load();
     expect(again.ok && again.value.chapter).toBe(3);
     expect(notices).toHaveLength(1);
+  });
+
+  it('mirrors the restored backup into localStorage so menus read it', async () => {
+    const notices: string[] = [];
+    const mirror = createMemoryStorage();
+    const s = createIdbSaveStore(mirror, () => 5, { channel: null, notify: (m) => notices.push(m) });
+    await s.save({ ...newEmptyState(), chapter: 2 });
+    await s.save({ ...newEmptyState(), chapter: 3 });
+    const d = await openDB(DB_NAME);
+    await d.put('saves', { schemaVersion: 2, garrison: 'x' }, 'main');
+    d.close();
+    mirror.setItem(SAVE_KEY, '{not json');
+    const r = await s.load();
+    expect(r.ok && r.value.chapter).toBe(3);
+    expect(notices).toHaveLength(1);
+    const m = migrate(JSON.parse(mirror.getItem(SAVE_KEY) ?? 'null'));
+    expect(m.ok && m.value.chapter).toBe(3);
+  });
+
+  it('still returns the backup when the mirror write throws', async () => {
+    const mirror = createMemoryStorage();
+    const s = createIdbSaveStore(mirror, () => 5, { channel: null, notify: () => undefined });
+    await s.save({ ...newEmptyState(), chapter: 4 });
+    const d = await openDB(DB_NAME);
+    await d.put('saves', { schemaVersion: 2, garrison: 'x' }, 'main');
+    d.close();
+    mirror.setItem = () => {
+      throw new Error('quota');
+    };
+    const r = await s.load();
+    expect(r.ok && r.value.chapter).toBe(4);
   });
 
   it('skips unusable backups and reports the error when none is good', async () => {

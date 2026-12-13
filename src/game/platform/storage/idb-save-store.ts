@@ -63,6 +63,15 @@ export function idbAvailable(): boolean {
 let tabSenderId: string | undefined;
 
 /** One sender id per tab (module-level), so every store in this tab recognises its siblings' saves as its own. */
+/** Best effort: the mirror is a convenience copy for menus; IndexedDB holds the truth. */
+function mirrorSave(mirror: StorageAdapter | undefined, state: SaveV2): void {
+  try {
+    mirror?.setItem(SAVE_KEY, JSON.stringify(state));
+  } catch {
+    // quota or privacy mode: ignore
+  }
+}
+
 function tabId(now: () => number): string {
   tabSenderId ??= typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(now());
   return tabSenderId;
@@ -166,11 +175,7 @@ export function createIdbSaveStore(
     } catch {
       // other tabs just will not be warned
     }
-    try {
-      mirror?.setItem(SAVE_KEY, JSON.stringify(stamped));
-    } catch {
-      // the mirror is best effort; IndexedDB holds the truth
-    }
+    mirrorSave(mirror, stamped);
     return stamped;
   };
 
@@ -189,6 +194,7 @@ export function createIdbSaveStore(
     const backup = await newestGoodBackup();
     if (!backup) return m;
     await d.put('saves', backup, SLOT);
+    mirrorSave(mirror, backup); // menus read the mirror, which is usually corrupt too
     say('Your save could not be read, so the most recent backup was restored. Some recent progress may be missing.');
     return { ok: true, value: backup };
   };
