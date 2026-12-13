@@ -9,6 +9,7 @@ import { CHARACTERS } from '../../src/core/data/characters';
 import { ELEMENTS, elementRelation } from '../../src/core/data/elements';
 import { ABILITY_NAMES, CHARACTER_TEXT } from '../../src/core/data/text-ids';
 import type { AbilityDef } from '../../src/core/data/types';
+import { rejectArgs } from '../assets/bake-rig-args';
 import { repoRoot as root } from '../repo-root';
 
 export const DOC_PATH = resolve(root, 'docs/GAME-DESIGN.md');
@@ -103,6 +104,7 @@ export function applyTables(md: string): string {
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === import.meta.filename) {
+  rejectArgs(process.argv.slice(2), 'tsx tools/gen/gen-design-tables.ts');
   const current = readFileSync(DOC_PATH, 'utf8');
   const next = applyTables(current);
   if (next !== current) writeFileSync(DOC_PATH, next);
