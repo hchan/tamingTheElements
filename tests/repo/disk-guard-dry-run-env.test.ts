@@ -21,8 +21,8 @@ describe('DISK_GUARD_DRY_RUN never prunes', () => {
       const state = (): string => git('worktree', 'list') + git('branch', '--list');
       const before = state();
       const env = { ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_DRY_RUN: '1' };
-      execFileSync('bash', [join(ROOT, 'tools/ci/disk-guard.sh'), 'go'], { env, encoding: 'utf8' });
-      execFileSync('sh', [join(ROOT, 'tools/ci/rm-merged-worktrees.sh'), '--apply', repo], { env, encoding: 'utf8' });
+      execFileSync('bash', [join(ROOT, 'tools/ci/disk-guard.sh'), 'go'], { env, encoding: 'utf8', timeout: 120_000 });
+      execFileSync('sh', [join(ROOT, 'tools/ci/rm-merged-worktrees.sh'), '--apply', repo], { env, encoding: 'utf8', timeout: 120_000 });
       expect(state()).toBe(before);
     } finally {
       rmSync(dir, { recursive: true, force: true });

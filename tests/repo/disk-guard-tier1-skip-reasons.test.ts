@@ -37,6 +37,7 @@ describe('disk-guard tier 1 skip reasons', () => {
       writeFileSync(join(dir, 'free.txt'), '10\n');
       const run = (idleMin: string): string => execFileSync('bash', [SCRIPT, 'dry'], {
         encoding: 'utf8',
+        timeout: 120_000,
         env: {
           ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
           T1_GB: '50', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', T7_GB: '0', IDLE_MIN: idleMin, FLOOR_GB: '0',

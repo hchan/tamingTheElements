@@ -56,7 +56,7 @@ describe('disk guard reclaims finished agents locked by the live coordinator pid
         ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), T1_GB: '999', DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
       };
       writeFileSync(join(dir, 'free.txt'), '10\n');
-      const out = execFileSync('sh', [TICK, 'go'], { encoding: 'utf8', env });
+      const out = execFileSync('sh', [TICK, 'go'], { encoding: 'utf8', env, timeout: 120_000 });
       expect(out).toContain('five largest worktrees:');
       for (const n of ['agent-merged', 'agent-zero']) expect(existsSync(join(wt, n)), n).toBe(false);
       for (const n of ['agent-dirty', 'agent-ahead', 'agent-fresh']) expect(existsSync(join(wt, n)), n).toBe(true);
@@ -65,7 +65,7 @@ describe('disk guard reclaims finished agents locked by the live coordinator pid
       git(repo, 'worktree', 'add', '-q', '-b', 'agent-m2', join(wt, 'agent-m2'), 'main');
       git(repo, 'worktree', 'lock', '--reason', `x (pid ${String(process.pid)})`, join(wt, 'agent-m2'));
       age(join(wt, 'agent-m2'));
-      const rm = execFileSync('sh', [RM, '--apply', repo], { encoding: 'utf8', env: hermetic(process.env) });
+      const rm = execFileSync('sh', [RM, '--apply', repo], { encoding: 'utf8', env: hermetic(process.env), timeout: 120_000 });
       expect(rm).toContain('removed');
       expect(existsSync(join(wt, 'agent-m2'))).toBe(false);
       for (const n of ['agent-dirty', 'agent-ahead', 'agent-fresh']) expect(existsSync(join(wt, n)), n).toBe(true);
