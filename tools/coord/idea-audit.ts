@@ -40,7 +40,12 @@ function branchActivity(slug: string): number | null {
 }
 
 if (process.argv[1]?.endsWith('idea-audit.ts')) {
-  const apply = process.argv.includes('--apply');
+  const usage = 'Usage: idea-audit.ts [--apply] [--help]';
+  const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) { console.log(usage); process.exit(0); }
+  const unknown = args.filter((a) => a.startsWith('-') && a !== '--apply');
+  if (unknown.length) { console.error(`idea-audit: unknown flag ${unknown.join(' ')}\n${usage}`); process.exit(2); }
+  const apply = args.includes('--apply');
   const root = git('rev-parse', '--show-toplevel');
   const dir = join(root, 'ideas', 'in-progress');
   const now = Math.floor(Date.now() / 1000);

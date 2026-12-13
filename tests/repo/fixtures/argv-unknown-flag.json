@@ -9,6 +9,5 @@
   "ci/nightly-diagnose.ts",
   "ci/nightly-install.ts",
   "ci/touched-specs.ts",
-  "coord/idea-audit.ts",
   "relay-conformance/run.ts"
 ]
