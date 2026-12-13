@@ -48,15 +48,29 @@ function main(): number {
 }
 
 function check(base: string, head: string): number {
-  const files = run(['diff', '--name-only', '--diff-filter=M', `${base}...${head}`, '--', 'tests'])
+  const rows = run(['diff', '--name-status', '-M', '--diff-filter=MRDA', `${base}...${head}`, '--', 'tests'])
     .split('\n')
-    .filter((f) => /\.test\.ts$/.test(f));
+    .map((l) => l.split('\t'))
+    .filter((c) => c.length >= 2 && /\.test\.ts$/.test(c[c.length - 1] as string));
+  // Text of files added by this diff: a deleted file's cases may have moved there (split or move).
+  const added = rows
+    .filter((c) => c[0] === 'A')
+    .map((c) => run(['show', `${head}:${c[1]}`]))
+    .join('\n');
   let bad = 0;
-  for (const f of files) {
-    for (const t of droppedCases(run(['show', `${base}:${f}`]), run(['show', `${head}:${f}`]))) {
+  const report = (f: string, lost: string[]): void => {
+    for (const t of lost) {
       bad++;
       console.log(`DROPPED ${f}: ${t}`);
     }
+  };
+  for (const c of rows) {
+    const [status, from, to] = [(c[0] as string)[0], c[1] as string, c[2] as string];
+    if (status === 'A') continue;
+    const old = run(['show', `${base}:${from}`]);
+    if (status === 'M') report(from, droppedCases(old, run(['show', `${head}:${from}`])));
+    else if (status === 'R') report(to, droppedCases(old, `${run(['show', `${head}:${to}`])}\n${added}`));
+    else if (status === 'D') report(from, droppedCases(old, added));
   }
   return bad > 0 ? 1 : 0;
 }
