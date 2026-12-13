@@ -58,9 +58,11 @@ export const ranOnTail = (sha: string | undefined, now: Date = new Date(), reaso
 /** ` (snapshot base <parent7>)` when the tested snapshot's parent sha is known, else empty: a snapshot-of-HEAD mismatch then reads at a glance. */
 const snapBase = (base: string | undefined): string => (base ? ` (snapshot base ${base.slice(0, 7)})` : '');
 
-/** WARN text when the tested sha is not the worktree HEAD (and not the same tree); undefined when they agree or either is unknown. */
+/** WARN text when the tested sha is not the worktree HEAD (and not the same tree); undefined when they agree or the tested sha is unknown; an unknown HEAD with a known tested sha warns (never OK). */
 export function headWarn(ran: string | undefined, head: string | undefined, sameTree = false, base?: string): string | undefined {
-  if (!ran || !head || sameTree || !shaMismatch(head, ran)) return undefined;
+  if (!ran) return undefined;
+  if (!head) return `WARN: e2e tested sha ${ran.slice(0, 7)} but the worktree HEAD is unknown; this run is NOT proof for HEAD`;
+  if (sameTree || !shaMismatch(head, ran)) return undefined;
   return `WARN: e2e tested sha ${ran.slice(0, 7)}${snapBase(base)} but the worktree HEAD is ${head.slice(0, 7)}; this run is NOT proof for HEAD`;
 }
 

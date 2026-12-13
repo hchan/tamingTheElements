@@ -101,7 +101,10 @@ export function runLocal(p: Parsed, env: Env = process.env, reason?: string, mac
       if (rc !== 0 && p.kind !== 'flake') printServerTrouble(logPathFor(env), since, (x) => process.stderr.write(x));
       res(rc);
     });
-    c.on('error', () => res(1));
+    c.on('error', (e) => {
+      process.stderr.write(`e2e local spawn failed: ${redact(e.message)}\n`);
+      res(1);
+    });
   });
 }
 
