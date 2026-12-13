@@ -20,5 +20,5 @@ describe('hazard-dodge-probe unknown flag', () => {
     const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/sim/hazard-dodge-probe.ts', '--bogus'], { encoding: 'utf8' });
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('Usage:');
-  }, 60000);
+  });
 });
