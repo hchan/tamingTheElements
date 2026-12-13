@@ -43,7 +43,7 @@ describe('recentMergeFiles on a fake history', () => {
   it('reads files added or changed by the last merges, newest first', () => {
     mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
     const dir = mkdtempSync(join(process.cwd(), '.scratch', 'mqrecent-'));
-    const g = (...a: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: dir, encoding: 'utf8' });
+    const g = (...a: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: dir, encoding: 'utf8', timeout: 60_000 });
     g('init', '-q', '-b', 'main');
     mkdirSync(join(dir, 'tests/repo'), { recursive: true });
     writeFileSync(join(dir, 'README.md'), 'x');

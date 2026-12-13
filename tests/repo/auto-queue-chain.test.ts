@@ -44,7 +44,7 @@ describe('auto-queue-chain: renderChain', () => {
   const text = renderChain([{ branch: 'wt-idea-b41', subject: "Auto queue merge chain script (idea-b41)" }]);
 
   it('is valid sh', () => {
-    const r = spawnSync('sh', ['-n'], { input: text, encoding: 'utf8' });
+    const r = spawnSync('sh', ['-n'], { input: text, encoding: 'utf8', timeout: 60_000 });
     expect(r.status, r.stderr).toBe(0);
   });
   it('retries only on merge:queue exit 6 and returns any other failure', () => {

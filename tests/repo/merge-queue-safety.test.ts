@@ -60,17 +60,17 @@ describe('merge:queue refuses to land conflict markers', () => {
     mkdirSync(resolve('.scratch'), { recursive: true });
     const dir = mkdtempSync(join(resolve('.scratch'), 'mq-marker8-'));
     writeFileSync(join(dir, 'f.md'), 'x\n<<<<<<<< HEAD:f.md\ny\n');
-    execFileSync('git', ['init', '-q'], { cwd: dir });
-    execFileSync('git', ['add', '.'], { cwd: dir });
-    expect(execFileSync('git', ['grep', '-nE', CONFLICT_MARKER_GREP], { cwd: dir, encoding: 'utf8' })).toContain('<<<<<<<<');
+    execFileSync('git', ['init', '-q'], { cwd: dir, timeout: 60_000 });
+    execFileSync('git', ['add', '.'], { cwd: dir, timeout: 60_000 });
+    expect(execFileSync('git', ['grep', '-nE', CONFLICT_MARKER_GREP], { cwd: dir, encoding: 'utf8', timeout: 60_000 })).toContain('<<<<<<<<');
   });
   it('the git grep pattern matches the diff3 separator', () => {
     mkdirSync(resolve('.scratch'), { recursive: true });
     const dir = mkdtempSync(join(resolve('.scratch'), 'mq-marker-'));
     writeFileSync(join(dir, 'f.md'), 'x\n||||||| abc\ny\n');
-    execFileSync('git', ['init', '-q'], { cwd: dir });
-    execFileSync('git', ['add', '.'], { cwd: dir });
-    expect(execFileSync('git', ['grep', '-nE', CONFLICT_MARKER_GREP], { cwd: dir, encoding: 'utf8' })).toContain('|||||||');
+    execFileSync('git', ['init', '-q'], { cwd: dir, timeout: 60_000 });
+    execFileSync('git', ['add', '.'], { cwd: dir, timeout: 60_000 });
+    expect(execFileSync('git', ['grep', '-nE', CONFLICT_MARKER_GREP], { cwd: dir, encoding: 'utf8', timeout: 60_000 })).toContain('|||||||');
   });
   it('a union of sides that carry diff3 text is flagged so the queue aborts instead of landing', () => {
     const ours = '---\nstatus: idea\n---\n# T\n\n<<<<<<< HEAD\na\n||||||| deadbeef\nb\n=======\nc\n>>>>>>> br\n';
@@ -89,7 +89,7 @@ describe('merge:queue HEAD guard, dirty main and throw abort', () => {
   const mk = (): { dir: string; run: (a: string[]) => string } => {
     mkdirSync(resolve('.scratch'), { recursive: true });
     const dir = mkdtempSync(join(resolve('.scratch'), 'mq-guard-'));
-    const run = (a: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: dir, encoding: 'utf8' }).trim();
+    const run = (a: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: dir, encoding: 'utf8', timeout: 60_000 }).trim();
     run(['init', '-q', '-b', 'main']);
     writeFileSync(join(dir, 'f.txt'), 'base\n');
     run(['add', '.']);

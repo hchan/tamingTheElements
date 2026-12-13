@@ -16,7 +16,7 @@ beforeAll(() => {
   fixture = mkdtempSync(join(SCRATCH, 'builder-result-fixture-'));
   const env = { ...process.env, GIT_CEILING_DIRECTORIES: SCRATCH };
   gitInit(fixture, ['-b', 'main'], env);
-  execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'fixture'], { cwd: fixture, env, stdio: 'ignore' });
+  execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'fixture'], { cwd: fixture, env, stdio: 'ignore', timeout: 60_000 });
 });
 afterAll(() => { rmSync(fixture, { recursive: true, force: true }); });
 
@@ -28,7 +28,7 @@ describe('builder:result with a missing gate log', () => {
     expect(warns[0]).toContain('gate log missing');
     expect(readGateLog(undefined)).toBe('');
   });
-  const run = (...args: string[]) => spawnSync(TSX, [CLI, '--exit', '0', ...args], { encoding: 'utf8', cwd: fixture, env: { ...process.env, GIT_CEILING_DIRECTORIES: SCRATCH } });
+  const run = (...args: string[]) => spawnSync(TSX, [CLI, '--exit', '0', ...args], { encoding: 'utf8', cwd: fixture, timeout: 120_000, env: { ...process.env, GIT_CEILING_DIRECTORIES: SCRATCH } });
   it('--gate skipped: gate log omitted, "none" or missing gives no warning and exit 0', () => {
     for (const extra of [[], ['--gate-log', 'none'], ['--gate-log', '.scratch/nope/missing.log']]) {
       const r = run('--gate', 'skipped', '--reason', 'test', ...extra);
