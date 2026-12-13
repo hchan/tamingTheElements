@@ -35,11 +35,11 @@ describe('pool:check blocked-by dependencies (CLI in a temp repo)', () => {
   mkdirSync(base, { recursive: true });
   const repo = mkdtempSync(join(base, 'repo-'));
   afterAll(() => { rmSync(repo, { recursive: true, force: true }); rmSync(base, { recursive: true, force: true }); });
-  const g = (...a: string[]): void => { const r = spawnSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); };
+  const g = (...a: string[]): void => { const r = spawnSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8', timeout: 60_000 }); if (r.status !== 0) throw new Error(r.stderr); };
   const put = (rel: string, text: string): void => { mkdirSync(join(repo, rel, '..'), { recursive: true }); writeFileSync(join(repo, rel), text); };
   const tsx = join(process.cwd(), 'node_modules/.bin/tsx');
   const script = join(process.cwd(), 'tools/ci/pool-check.ts');
-  const run = (args: string[]) => spawnSync(tsx, [script, ...args], { cwd: repo, encoding: 'utf8', env: { ...process.env, TTE_POOL_BATTERY: '90' } });
+  const run = (args: string[]) => spawnSync(tsx, [script, ...args], { cwd: repo, encoding: 'utf8', timeout: 120_000, env: { ...process.env, TTE_POOL_BATTERY: '90' } });
   const claims = (): string[] => { const d = join(repo, '.git/tte-locks/claims'); return existsSync(d) ? readdirSync(d) : []; };
 
   it('exit 20 and no claim for a dep done only on a branch, 0 for a dep done on main; --next lists accordingly', () => {

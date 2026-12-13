@@ -27,6 +27,7 @@ describe('pool:check exit propagation', () => {
     const r = spawnSync('sh', ['-c', scripts['pool:check'] ?? 'exit 99'], {
       encoding: 'utf8',
       cwd: ROOT,
+      timeout: 60_000,
       env: { PATH: '/usr/bin:/bin' },
     });
     expect(r.stderr).toMatch(/tsx/);
