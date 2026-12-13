@@ -16,8 +16,17 @@ const looks: IdleLook[] = [...Object.values(IDLE_LOOKS), ...Object.values(ELEMEN
 const at = <T>(a: ArrayLike<T>, i: number): T => a[i] as T;
 const ctx = (over: Partial<IdleCtx> = {}): IdleCtx => ({ ...makeCtx(), ...over });
 
+describe('test inputs', () => {
+  it('the look list is not empty, so the per-look loops below check something', () => {
+    expect(looks.length).toBeGreaterThan(0);
+    expect(looks.length).toBeGreaterThanOrEqual(ELS.length - 1);
+  });
+});
+
 describe('tier caps', () => {
   it('part and segment counts respect the tier for every look, box size and time', () => {
+    let partsSeen = 0;
+    let segsSeen = 0;
     for (const tier of ['full', 'phone', 'min'] as IdleTier[]) {
       for (const look of looks) {
         for (const box of [BIG, SMALL]) {
@@ -27,10 +36,14 @@ describe('tier caps', () => {
             expect(n, `${tier} ${look.signature}`).toBeLessThanOrEqual(TIER_CAPS[tier].parts);
             const m = idleLines(look, box, c, LINES, 0);
             expect(m, `${tier} ${look.signature}`).toBeLessThanOrEqual(TIER_CAPS[tier].segs);
+            partsSeen += n;
+            segsSeen += m;
           }
         }
       }
     }
+    expect(partsSeen, 'parts checked').toBeGreaterThan(0);
+    expect(segsSeen, 'segments checked').toBeGreaterThan(0);
   });
   it('small boxes halve the particle counts', () => {
     const look = ELEMENT_IDLE_DEFAULTS.fire;
@@ -63,12 +76,14 @@ describe('tier caps', () => {
 describe('readability', () => {
   const inInner = (x: number, y: number, b: Box): boolean => x >= b.x + 0.15 * b.w && x <= b.x + 0.85 * b.w && y >= b.y + 0.15 * b.h && y <= b.y + 0.85 * b.h;
   it('parts stay in the box expanded by 25 percent and the inner zone alpha sum is capped', () => {
+    let partsSeen = 0;
     for (const look of looks) {
       for (let age = 0; age < 600; age += 7) {
         for (const reduced of [false, true]) {
           const c = ctx({ age, salt: age * 3, reduced, tier: 'full' });
           const n = idleParts(look, BIG, c, PARTS, 0);
           let inner = 0;
+          partsSeen += n;
           for (let i = 0; i < n; i++) {
             const p = at(PARTS, i);
             expect(p.x).toBeGreaterThanOrEqual(BIG.x - BOX_MARGIN * BIG.w - 1e-6);
@@ -82,11 +97,14 @@ describe('readability', () => {
         }
       }
     }
+    expect(partsSeen, 'parts checked').toBeGreaterThan(0);
   });
   it('line segment ends stay in the expanded box', () => {
+    let segsSeen = 0;
     for (const look of looks) {
       for (let age = 0; age < 300; age += 11) {
         const m = idleLines(look, BIG, ctx({ age, strike: age % 5 }), LINES, 0);
+        segsSeen += m;
         for (let i = 0; i < m; i++) {
           const o = i * LINE_STRIDE;
           for (const k of [0, 2]) {
@@ -100,12 +118,16 @@ describe('readability', () => {
         }
       }
     }
+    expect(segsSeen, 'segments checked').toBeGreaterThan(0);
   });
   it('strike bolt alpha is at most 0.55', () => {
+    let segsSeen = 0;
     for (let strike = 0; strike < 6; strike++) {
       const m = idleLines(ELEMENT_IDLE_DEFAULTS.air, BIG, ctx({ age: 20, strike, salt: 5 }), LINES, 0);
+      segsSeen += m;
       for (let i = 0; i < m; i++) expect(at(LINES, i * LINE_STRIDE + 4)).toBeLessThanOrEqual(0.55);
     }
+    expect(segsSeen, 'segments checked').toBeGreaterThan(0);
   });
 });
 
@@ -219,10 +241,13 @@ describe('shape sets', () => {
     }
   });
   it('every emitted part frame belongs to its element shape set', () => {
+    let partsSeen = 0;
     for (const look of looks) {
       const n = idleParts(look, BIG, ctx({ age: 33 }), PARTS, 0);
+      partsSeen += n;
       for (let i = 0; i < n; i++) expect(IDLE_SHAPES[look.element as IdleElement], look.signature).toContain(at(PARTS, i).frame);
     }
+    expect(partsSeen, 'parts checked').toBeGreaterThan(0);
   });
 });
 
@@ -258,14 +283,20 @@ describe('crowd wall (WP-HF1)', () => {
     expect(wallFade(176, 184)).toBeLessThan(1);
   });
   it('draws nothing visible over the crowd for any look', () => {
+    let partsSeen = 0;
+    let segsSeen = 0;
     for (const look of looks) {
       const out = makeParts(MAX_PARTS_TOTAL);
       const n = idleParts(look, HIGH, ctx({ age: 40, wallY: 184 }), out, 0);
+      partsSeen += n;
       for (let i = 0; i < n; i++) if (at(out, i).y < 160) expect(at(out, i).alpha).toBe(0);
       const lines = new Float32Array(160 * LINE_STRIDE);
       const m = idleLines(look, HIGH, ctx({ age: 40, wallY: 184, strike: 1 }), lines, 0);
+      segsSeen += m;
       for (let k = 0; k < m; k++) if (Math.min(at(lines, k * LINE_STRIDE + 1), at(lines, k * LINE_STRIDE + 3)) < 160) expect(at(lines, k * LINE_STRIDE + 4)).toBe(0);
     }
+    expect(partsSeen, 'parts checked').toBeGreaterThan(0);
+    expect(segsSeen, 'segments checked').toBeGreaterThan(0);
   });
   it('leaves a hero on the floor unchanged', () => {
     const FLOOR: Box = { x: 100, y: 260, w: 60, h: 100 };
@@ -274,6 +305,7 @@ describe('crowd wall (WP-HF1)', () => {
       const b = makeParts(MAX_PARTS_TOTAL);
       const na = idleParts(look, FLOOR, ctx({ age: 40 }), a, 0);
       const nb = idleParts(look, FLOOR, ctx({ age: 40, wallY: 184 }), b, 0);
+      expect(na, look.signature).toBeGreaterThan(0);
       expect(nb).toBe(na);
       expect(JSON.stringify(b.slice(0, nb))).toBe(JSON.stringify(a.slice(0, na)));
     }
