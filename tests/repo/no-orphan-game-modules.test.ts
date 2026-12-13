@@ -43,7 +43,6 @@ const ALLOWED: Record<string, string> = {
   'src/game/app/hidden-mmr.ts': 'dark helper, not wired yet',
   'src/game/app/mode-scaling.ts': 'dark helper, not wired yet',
   'src/game/fx/cover-line.ts': 'dark helper, not wired yet',
-  'src/game/hud/cast-lock.ts': 'dark helper, not wired yet',
   'src/game/hud/hit-tier-label.ts': 'dark helper, not wired yet',
   'src/game/hud/input-history.ts': 'dark helper, not wired yet',
   'src/game/hud/stun-bar-geometry.ts': 'dark helper, not wired yet',
