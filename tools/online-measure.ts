@@ -7,6 +7,9 @@ import { parseArgs } from 'node:util';
 import { formatReport, measureMatch, PROFILES, type LinkProfile } from '../src/testing/net/online-measure';
 import { ROLLBACK_WINDOW } from '../src/core/net/limits';
 
+/** Largest accepted --ticks (20 000 s of match at 50 Hz); --ticks 0 is rejected (nothing to measure). */
+export const MAX_TICKS = 1_000_000;
+
 export async function main(argv: readonly string[]): Promise<number> {
   try {
     const { values } = parseArgs({
@@ -36,6 +39,8 @@ export async function main(argv: readonly string[]): Promise<number> {
       const shape = isInt ? /^\d+$/ : /^\d+(\.\d+)?$/;
       if (typeof raw !== 'string' || !shape.test(raw)) throw new Error(`bad --${k}`);
       const v = Number(raw);
+      if (isInt && !Number.isSafeInteger(v)) throw new Error(`bad --${k}`);
+      if (k === 'ticks' && (v < 1 || v > MAX_TICKS)) throw new Error(`bad --${k}`);
       if (!Number.isFinite(v) || (PCT_FLAGS.includes(k) && v > 100) || (k === 'batch-every' && v < 1)) throw new Error(`bad --${k}`);
       return v;
     };
