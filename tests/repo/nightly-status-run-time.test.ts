@@ -14,7 +14,7 @@ describe('nightly status run time', () => {
     expect(st.playwrightMs).toBe(3_900_000);
     expect(st.durationMs).toBe(5_400_000);
     expect(summaryLine(st)).toContain('playwright 1h05m / submit-to-collect 1h30m, ');
-    expect(validateStatus(JSON.parse(JSON.stringify(st)))).toBeDefined();
+    expect(validateStatus(JSON.parse(JSON.stringify(st)))).toEqual(st);
   });
   it('keeps the old summary when the report has no duration', () => {
     const st = finishStatus(pendingStatus(SHA, 'raw-1', '2026-12-09T01:00:00Z'), 0, { passed: 1, failed: [], flaky: [] }, [], '2026-12-09T02:30:00Z', 'pc');
