@@ -159,11 +159,11 @@ describe('portrait rigs (ADR-0020): baked frame QA', () => {
   // the same margin on the PACKED sheets (what the game draws and map-strips.py reads), so a longer tail or wing cannot be cut at the cell edge
   it.each(HEROES)('%s: no packed sheet frame touches its cell edge (2 px)', (hero) => {
     const entry = manifest.sheets.find((s) => s.sprite === hero);
-    const url = entry?.url;
-    if (!entry || !url) return;
+    expect(entry?.url, hero).toBeTruthy();
+    const url = entry?.url as string;
     const sheet = load(resolve(root, 'public/assets', url));
-    const frame = entry.frame ?? manifest.spec.frame;
-    for (const row of entry.rows)
+    const frame = entry?.frame ?? manifest.spec.frame;
+    for (const row of entry?.rows ?? [])
       row.frames.forEach(([fx, fy], i) => {
         let min = frame;
         for (let y = 0; y < frame; y++)
