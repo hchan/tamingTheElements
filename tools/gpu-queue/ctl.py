@@ -169,7 +169,10 @@ def ensure():
     """Idempotent: daemon alive, lanes exist."""
     st = pq_state()
     if st is None:
-        subprocess.run([pueued_bin(), "--config", os.path.join(home(), "pueue.yml"), "-d"], capture_output=True)
+        try:
+            subprocess.run([pueued_bin(), "--config", os.path.join(home(), "pueue.yml"), "-d"], capture_output=True)
+        except OSError as e:
+            raise Exit(97, f"pueued not runnable: {e}")
         for _ in range(20):
             st = pq_state()
             if st is not None:
@@ -223,6 +226,21 @@ def atomic_json(path, obj):
     try:
         with open(tmp, "w") as f:
             json.dump(obj, f)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
+def atomic_text(path, text, mode=0o644):
+    """Write text via a unique tmp name in the same dir (created with `mode`), then os.replace: a crash or full disk
+    leaves the old file intact, and a reader never sees a truncated one."""
+    tmp = f"{path}.{os.getpid()}.{secrets.token_hex(4)}.tmp"
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
         os.replace(tmp, path)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -1299,8 +1317,7 @@ def cmd_init(args):
     os.makedirs(os.path.join(home(), "bin"), exist_ok=True)
     cfg = os.path.join(home(), "pueue.yml")
     if not os.path.exists(cfg):
-        with open(cfg, "w") as f:
-            f.write("shared:\n  pueue_directory: %s\n  use_unix_socket: true\n  unix_socket_path: %s\n"
+        atomic_text(cfg, "shared:\n  pueue_directory: %s\n  use_unix_socket: true\n  unix_socket_path: %s\n"
                     % (os.path.join(home(), "pueue"), os.path.join(home(), "pueue.sock")))
     if read_secret("token") and not args.rotate:
         emit({"initialized": False})
@@ -1308,9 +1325,7 @@ def cmd_init(args):
     out = {}
     for name, key in (("token", "token"), ("admin.token", "admin")):
         out[key] = secrets.token_hex(16)
-        fd = os.open(os.path.join(home(), name), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
-            f.write(out[key])
+        atomic_text(os.path.join(home(), name), out[key], 0o600)
     emit({"initialized": True, **out})
     return 0
 

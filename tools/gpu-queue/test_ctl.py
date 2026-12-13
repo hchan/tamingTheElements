@@ -229,6 +229,42 @@ class Init(Base):
         self.assertEqual(self.call(["status"], f"{o['token']}\n".encode())[0], 77)
 
 
+class InitAtomic(Base):
+    def test_failed_write_keeps_old_tokens(self):
+        before = {n: open(os.path.join(self.home, n)).read() for n in ("token", "admin.token")}
+        real = os.replace
+        calls = []
+
+        def boom(a, b):
+            calls.append(b)
+            if os.path.basename(b) == "admin.token":
+                raise OSError("disk full")
+            real(a, b)
+        with mock.patch.object(ctl.os, "replace", boom), self.assertRaises(OSError):
+            self.call(["init", "--rotate"], b"")
+        self.assertEqual(open(os.path.join(self.home, "admin.token")).read(), before["admin.token"])
+        self.assertEqual([n for n in os.listdir(self.home) if n.endswith(".tmp")], [])
+
+    def test_torn_config_not_left(self):
+        os.remove(os.path.join(self.home, "token"))
+        real = ctl.atomic_text
+
+        def boom(path, text, mode=0o644):
+            if path.endswith("pueue.yml"):
+                raise OSError("disk full")
+            return real(path, text, mode)
+        with mock.patch.object(ctl, "atomic_text", boom), self.assertRaises(OSError):
+            self.call(["init"], b"")
+        self.assertFalse(os.path.exists(os.path.join(self.home, "pueue.yml")))
+
+    def test_missing_pueued_is_exit_97(self):
+        with mock.patch.dict(os.environ, {"TTE_JOBS_PUEUED": "/nonexistent/pueued"}), \
+                mock.patch.object(ctl, "pq_state", lambda: None), mock.patch.object(ctl.subprocess, "run", REAL_RUN):
+            with self.assertRaises(ctl.Exit) as c:
+                ctl.ensure()
+        self.assertEqual(c.exception.code if hasattr(c.exception, "code") else c.exception.args[0], 97)
+
+
 class Submit(Base):
     def test_queues_and_reports_place(self):
         rc, o, _ = self.submit("a")
