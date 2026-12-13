@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { defaultShadowPath, parseShadowRows, type ShadowRow } from './evidence-shadow-report';
+import { defaultShadowPath, parseShadowRows, pathArgsOrExit, type ShadowRow } from './evidence-shadow-report';
 
 export interface NightScan { night: string; refusals: number; pushed: boolean }
 
@@ -71,8 +71,10 @@ export function scanReport(nights: readonly NightScan[], ledger: ReadonlyMap<str
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const log = process.argv[2] ?? join(homedir(), 'Library', 'Logs', 'dev.tte.nightly-e2e-collect.log');
-  const ledgerPath = process.argv[3] ?? defaultShadowPath();
+  const USAGE = 'tsx tools/ci/evidence-shadow-scan.ts [log] [shadow.jsonl]';
+  const [logArg, ledgerArg] = pathArgsOrExit(process.argv.slice(2), 2, USAGE);
+  const log = logArg ?? join(homedir(), 'Library', 'Logs', 'dev.tte.nightly-e2e-collect.log');
+  const ledgerPath = ledgerArg ?? defaultShadowPath();
   const { nights, shadowLines } = existsSync(log) ? scanLogCounted(readFileSync(log, 'utf8')) : { nights: [], shadowLines: 0 };
   const rows = existsSync(ledgerPath) ? parseShadowRows(readFileSync(ledgerPath, 'utf8')) : undefined;
   const ledger = rows === undefined ? new Map<string, number>() : ledgerRefusals(rows);

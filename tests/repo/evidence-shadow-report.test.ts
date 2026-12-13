@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -23,5 +24,16 @@ describe('evidence shadow report', () => {
   });
   it('is pure over rows', () => {
     expect(shadowReport(parseShadowRows(''))).toEqual(['no shadow rows yet']);
+  });
+});
+
+describe('evidence-shadow-report argv', () => {
+  it('exits 2 on an unknown flag', () => {
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/evidence-shadow-report.ts', '--foo'], { encoding: 'utf8' });
+    expect(r.status).toBe(2);
+  });
+  it('exits 2 on a stray extra argument', () => {
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/evidence-shadow-report.ts', 'a', 'b', 'c'], { encoding: 'utf8' });
+    expect(r.status).toBe(2);
   });
 });

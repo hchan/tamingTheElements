@@ -45,6 +45,16 @@ export function defaultShadowPath(): string {
   return join(resolve(r.stdout.trim() === '' ? '.git' : r.stdout.trim()), 'tte-gate', 'evidence-shadow.jsonl');
 }
 
+/** Optional positional paths only: any `-flag` or more than `max` arguments prints usage and exits 2. */
+export function pathArgsOrExit(argv: readonly string[], max: number, usage: string): string[] {
+  if (argv.length > max || argv.some((a) => a.startsWith('-'))) {
+    console.error(`usage: ${usage}`);
+    process.exit(2);
+  }
+  return [...argv];
+}
+
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.stdout.write(`${reportFile(process.argv[2] ?? defaultShadowPath()).join('\n')}\n`);
+  const [path] = pathArgsOrExit(process.argv.slice(2), 1, 'tsx tools/ci/evidence-shadow-report.ts [shadow.jsonl]');
+  process.stdout.write(`${reportFile(path ?? defaultShadowPath()).join('\n')}\n`);
 }

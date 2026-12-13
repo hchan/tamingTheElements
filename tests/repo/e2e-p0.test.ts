@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { BUDGET_SEC, estimateSec, p0Grep, specsOfTiers } from '../../tools/ci/e2e-p0';
 import { loadTiers } from '../../tools/ci/test-tiers';
@@ -29,5 +30,12 @@ describe('tools/ci/e2e-p0.ts', () => {
     expect(sec).toBeGreaterThanOrEqual(525);
     expect(sec).toBeLessThanOrEqual(790);
     expect(sec).toBeLessThan(BUDGET_SEC);
+  });
+});
+
+describe('tools/ci/e2e-p0.ts argv', () => {
+  it('exits 2 on an unknown flag next to --dry-run', () => {
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-p0.ts', '--dry-run', '--foo'], { encoding: 'utf8' });
+    expect(r.status).toBe(2);
   });
 });
