@@ -4,11 +4,25 @@ import { describe, expect, it } from 'vitest';
 
 const DIR = join(__dirname, '..', '..', 'src', 'game', 'hud');
 
+/** Font names are case-insensitive; `\b` keeps identifiers such as `ariaLabel` out. */
+const usesArial = (text: string): boolean => /\barial\b/i.test(text);
+
+const files = readdirSync(DIR).filter((f) => f.endsWith('.ts'));
+
 describe('HUD font', () => {
+  it('detects Arial in any case but not ariaLabel', () => {
+    expect(usesArial("font: '12px arial'")).toBe(true);
+    expect(usesArial('12px ARIAL, sans-serif')).toBe(true);
+    expect(usesArial('12px Arial')).toBe(true);
+    expect(usesArial('btn.ariaLabel = x')).toBe(false);
+  });
+
+  it('scans a meaningful number of HUD sources', () => {
+    expect(files.length).toBeGreaterThan(10);
+  });
+
   it('no HUD source uses the Arial font; text uses HUD_FONT', () => {
-    const offenders = readdirSync(DIR)
-      .filter((f) => f.endsWith('.ts'))
-      .filter((f) => /Arial/.test(readFileSync(join(DIR, f), 'utf8')));
+    const offenders = files.filter((f) => usesArial(readFileSync(join(DIR, f), 'utf8')));
     expect(offenders).toEqual([]);
   });
 });

@@ -57,8 +57,11 @@ function declarations(css: string): Decl[] {
   return out;
 }
 
-const MOTION = new Set(['animation', 'transition', 'animation-name']);
-const isNone = (d: Decl): boolean => /^(?:none|0s)\b/.test(d.value);
+const BASE_MOTION = ['animation', 'transition', 'animation-name', 'transition-duration', 'animation-duration'];
+const MOTION = new Set(BASE_MOTION.flatMap((p) => [p, `-webkit-${p}`]));
+const DURATION = /^(?:-webkit-)?(?:transition|animation)-duration$/;
+/** Durations are "none" when every number is zero; other props when they start with none or 0s. */
+const isNone = (d: Decl): boolean => (DURATION.test(d.prop) ? !/[1-9]/.test(d.value) : /^(?:none|0s)\b/.test(d.value));
 const isMotion = (d: Decl): boolean => MOTION.has(d.prop) && !isNone(d);
 const reduceNone = (d: Decl): boolean =>
   d.media.some((m) => /prefers-reduced-motion:\s*reduce/.test(m)) && MOTION.has(d.prop) && isNone(d);
@@ -70,6 +73,15 @@ describe('CSS reduced motion', () => {
   it('parses declarations', () => {
     const d = declarations('@media (a) { .x { animation: y 1s; } }');
     expect(d).toEqual([{ prop: 'animation', value: 'y 1s', media: ['@media (a)'], selectors: ['.x'] }]);
+  });
+
+  it('flags duration longhands and -webkit- forms outside no-preference blocks', () => {
+    const flagged = (css: string): boolean => declarations(css).some((d) => isMotion(d) && !guarded(d));
+    expect(flagged('.x { transition-duration: 200ms; }')).toBe(true);
+    expect(flagged('.x { -webkit-animation-duration: 1s; }')).toBe(true);
+    expect(flagged('.x { -webkit-transition: opacity 1s; }')).toBe(true);
+    expect(flagged('.x { transition-duration: 0s; }')).toBe(false);
+    expect(flagged('@media (prefers-reduced-motion: no-preference) { .x { transition-duration: 200ms; } }')).toBe(false);
   });
 
   it('the Settings switch disables all animation and transition globally', () => {
