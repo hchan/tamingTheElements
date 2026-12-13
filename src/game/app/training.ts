@@ -13,6 +13,7 @@ import { cycleDrill, DrillTracker } from './training-drills';
 import { assistFrameData, LastCastTracker, teamHyperFrameData, type AssistRules, type TeamHyperRules } from './training-frame-data';
 import { DEFAULT_PICK, type ArcadePick } from './arcade-pick';
 import type { FrameData } from './training-panel-model';
+import { CancelWindowTracker, cancelWindowText } from '../hud/cancel-window';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
 import { showErrorScreen } from '../boot/error-screen';
@@ -98,6 +99,7 @@ function attachViewProbes(
   const casts = new LastCastTracker();
   const foeCasts = new LastCastTracker(1);
   const combos = new ComboTracker();
+  const cancels = new CancelWindowTracker();
   let lastHits = 0;
   void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
     if (!isDisposed()) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
@@ -108,6 +110,8 @@ function attachViewProbes(
     if (fd) panel.setFrameData(fd, 0);
     const foeFd = foeCasts.poll(view);
     if (foeFd) panel.setFrameData(foeFd, 1);
+    const ar = view.arcade();
+    if (ar) panel.setCancel(cancelWindowText(cancels.update(0, ar.gameTick, ar.comboHits[0])));
     const combo = combos.poll(view);
     if (combo) {
       panel.setCombo(combo);
