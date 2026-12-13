@@ -4,12 +4,26 @@ import { createServer } from 'node:net';
 
 const PORT_TRIES = 20;
 
-/** True when nothing listens on `port` at 127.0.0.1 and ::1 (an unavailable ::1 counts as free). */
-export function portFree(port: number): Promise<boolean> {
+/** Minimal server shape the probe needs (a seam for tests). */
+export interface ProbeServer {
+  once(ev: 'error', cb: (e: NodeJS.ErrnoException) => void): unknown;
+  listen(port: number, host: string, cb: () => void): unknown;
+  close(cb: () => void): unknown;
+}
+
+/**
+ * True when nothing listens on `port` at 127.0.0.1 and ::1. Only EADDRINUSE means busy and only a successful listen means free;
+ * an unavailable ::1 (no IPv6) counts as free. Any other listen error (EACCES, ...) rejects; browser-slot main surfaces it (exit 2).
+ */
+export function portFree(port: number, make: () => ProbeServer = createServer): Promise<boolean> {
   const probe = (host: string): Promise<boolean> =>
-    new Promise((res) => {
-      const s = createServer();
-      s.once('error', (e: NodeJS.ErrnoException) => res(e.code !== 'EADDRINUSE'));
+    new Promise((res, rej) => {
+      const s = make();
+      s.once('error', (e) => {
+        if (e.code === 'EADDRINUSE') res(false);
+        else if (host === '::1' && (e.code === 'EADDRNOTAVAIL' || e.code === 'EAFNOSUPPORT')) res(true);
+        else rej(e);
+      });
       s.listen(port, host, () => s.close(() => res(true)));
     });
   return Promise.all([probe('127.0.0.1'), probe('::1')]).then(([a, b]) => a && b);
