@@ -6,7 +6,7 @@ import { groupSlots, wantsGroupedBar } from '../hud/bar-groups';
 import { ActionBarView } from '../hud/action-bar-view';
 import { labelsFromBindings, shortLabels, type KeyLabels } from '../hud/action-bar';
 import { screenBox } from '../hud/screen-box';
-import { firstPad, nthPad } from '../input/gamepad';
+import { createPinnedPad } from '../platform/input/pad-select';
 import { KeyboardAgent } from '../input/keyboard-agent';
 import { P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
@@ -57,7 +57,7 @@ function createPlayerOne(ctx: ArenaInputContext): KeyboardAgent {
   return new KeyboardAgent({
     capturable: () => true,
     bindings: launch.local2 ? playerOneForLocalTwo(getBindings()) : getBindings(),
-    gamepad: () => firstPad(padsOrNull()),
+    gamepad: ((pin) => () => pin(padsOrNull()))(createPinnedPad(0)),
     // Legacy Shift-Q / X / C cheats exist only in tester mode (docs/TESTER-MODE.md).
     cheatsEnabled: launch.tester !== undefined,
     arcade,
@@ -92,7 +92,7 @@ function createSecondPlayer(arcade: boolean): KeyboardAgent {
   return new KeyboardAgent({
     capturable: () => true,
     bindings: P2_BINDINGS,
-    gamepad: () => nthPad(padsOrNull(), 1),
+    gamepad: ((pin) => () => pin(padsOrNull()))(createPinnedPad(1)),
     cheatsEnabled: false,
     arcade,
   });

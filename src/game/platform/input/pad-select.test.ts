@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstPad, nthPad, type PadSnapshot } from './pad-select';
+import { createPinnedPad, firstPad, nthPad, type PadSnapshot } from './pad-select';
 
 const pad = (id: number, connected?: boolean): PadSnapshot & { id: number } => ({
   id,
@@ -65,5 +65,25 @@ describe('nthPad', () => {
 
   it('returns null for a negative n', () => {
     expect(nthPad([pad(1)], -1)).toBeNull();
+  });
+});
+
+describe('createPinnedPad', () => {
+  const ip = (index: number): PadSnapshot => ({ index, axes: [], buttons: [] });
+  it('keeps a side on its Gamepad.index when an earlier pad unplugs', () => {
+    const a = ip(0);
+    const b = ip(1);
+    const side0 = createPinnedPad(0);
+    const side1 = createPinnedPad(1);
+    expect(side0([a, b])).toBe(a);
+    expect(side1([a, b])).toBe(b);
+    expect(side0([null, b])).toBeNull();
+    expect(side1([null, b])).toBe(b);
+    expect(side0([a, b])).toBe(a);
+  });
+  it('falls back to the ordinal pick until assigned, and for pads without an index', () => {
+    const x = pad(5);
+    expect(createPinnedPad(0)([x])).toBe(x);
+    expect(createPinnedPad(0)([null, ip(2)])?.index).toBe(2);
   });
 });
