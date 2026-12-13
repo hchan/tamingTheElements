@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 const f = process.argv[2];
-const j = JSON.parse(readFileSync(f, 'utf8'));
+let j;
+try {
+  if (!f) throw new Error('missing file');
+  j = JSON.parse(readFileSync(f, 'utf8'));
+} catch (e) {
+  console.error('usage: node report.mjs <trapstats.json>');
+  console.error(`cannot read ${f ?? '(no file)'}: ${e.message}`);
+  process.exit(2);
+}
 const pad = (x, n) => String(x).padEnd(n);
 console.log(f, 'matches', j.nMatches);
 console.log(pad('race', 11), pad('win%', 6), pad('placed', 7), pad('/match', 7), pad('used%', 6), pad('kinds', 30), pad('ovl', 4), pad('tmo', 4), pad('dry', 4), pad('dsd', 4), pad('bombH', 6), pad('spkH', 5), pad('trapDmg', 8), pad('dmgShare%', 10), pad('trapKO', 6));

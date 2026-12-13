@@ -12,6 +12,12 @@ const { step } = await import(R + 'src/core/sim/step.ts');
 const { SimEventKind } = await import(R + 'src/core/sim/events.ts');
 const { TRAP_BOMB_DEF, TRAP_SPIKE_DEF } = await import(R + 'src/core/sim/systems/arcade/hit.ts');
 
+// Check the output path before the long run starts: a missing or flag-like path would lose the run.
+const outPath = process.argv[4];
+if (!outPath || outPath.startsWith('-')) {
+  console.error('usage: tsx trapstats.mts <seeds> <aiLevel> <out.json>');
+  process.exit(2);
+}
 const seeds = parseIntArg(process.argv[2], 'seeds', { min: 1, fallback: 8 });
 const aiLevel = parseIntArg(process.argv[3], 'aiLevel', { min: 1, max: 5, fallback: 3 });
 const RACES: string[] = process.env.TRAP_ROSTER === 'full' ? rm.FULL_RACES : rm.RACES;
@@ -94,5 +100,5 @@ for (let i = 0; i < RACES.length; i++) {
     }
   }
 }
-writeFileSync(process.argv[4]!, JSON.stringify({ nMatches, rows, placeTicks }, null, 1));
+writeFileSync(outPath, JSON.stringify({ nMatches, rows, placeTicks }, null, 1));
 console.log('done', nMatches);
