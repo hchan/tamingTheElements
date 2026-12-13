@@ -30,7 +30,7 @@ function make() {
   let nGfx = 0;
   const scene = new Board();
   scene.fightRunner = () => new Promise<BoardFightResult>(() => undefined);
-  Object.assign(scene, { add: { graphics: () => (nGfx++ % 2 === 0 ? gfx : flashGfx), text: addText }, input: { keyboard }, events: { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit }, scale: { width: 800, height: 600 } });
+  Object.assign(scene, { add: { graphics: () => (nGfx++ % 2 === 0 ? gfx : flashGfx), text: addText }, input: { keyboard }, events: { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit }, game: { events: { on: vi.fn(), off: vi.fn() } }, scale: { width: 800, height: 600 } });
   const listeners = (): number => [...handlers.values()].reduce((n, s) => n + s.size, 0);
   const press = (code: string): void => { for (const fn of handlers.get('keydown') ?? []) (fn as (e: { code: string }) => void)({ code }); };
   return { scene, gfx, listeners, emit, press, cardText, addText };
@@ -45,6 +45,54 @@ describe('Board scene', () => {
     scene.shutdown();
     expect(listeners()).toBe(0);
     expect(gfx.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  describe('game destroy', () => {
+    /** Replaces the mock events with a real emitter (like mount() in hud-shutdown.dom.test.ts). */
+    function withEmitter() {
+      const m = make();
+      const subs = new Map<string, Set<(...a: unknown[]) => void>>();
+      const events = {
+        on: (ev: string, fn: (...a: unknown[]) => void) => { if (!subs.has(ev)) subs.set(ev, new Set()); subs.get(ev)?.add(fn); },
+        once: (ev: string, fn: (...a: unknown[]) => void) => {
+          const w = (...a: unknown[]): void => { subs.get(ev)?.delete(w); fn(...a); };
+          events.on(ev, w);
+        },
+        off: (ev: string, fn: (...a: unknown[]) => void) => { subs.get(ev)?.delete(fn); },
+        emit: (ev: string, ...a: unknown[]) => { for (const fn of [...(subs.get(ev) ?? [])]) fn(...a); },
+      };
+      Object.assign(m.scene, { events, game: { events: { on: vi.fn(), off: vi.fn() } } });
+      return m;
+    }
+
+    it('removes the live regions and the test hook on DESTROY (game.destroy never sends SHUTDOWN)', () => {
+      const { scene } = withEmitter();
+      (window as unknown as { __TTE__: object }).__TTE__ = {};
+      scene.create(newBoardRun(1));
+      expect(document.getElementById('liveRegion')).not.toBeNull();
+      expect(window.__TTE__?.board).toBeDefined();
+      (scene.events as unknown as { emit: (e: string) => void }).emit('destroy');
+      expect(document.getElementById('liveRegion')).toBeNull();
+      expect(window.__TTE__?.board).toBeUndefined();
+    });
+
+    it('leaves no duplicate live regions after two create then destroy cycles', () => {
+      for (let i = 0; i < 2; i++) {
+        const { scene } = withEmitter();
+        scene.create(newBoardRun(1));
+        (scene.events as unknown as { emit: (e: string) => void }).emit('destroy');
+      }
+      expect(document.querySelectorAll('#liveRegion').length).toBe(0);
+    });
+
+    it('runs the cleanup once when SHUTDOWN is followed by DESTROY', () => {
+      const { scene, gfx } = withEmitter();
+      scene.create(newBoardRun(1));
+      const ev = scene.events as unknown as { emit: (e: string) => void };
+      ev.emit('shutdown');
+      ev.emit('destroy');
+      expect(gfx.destroy).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('draws the frame items on update', () => {
