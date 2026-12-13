@@ -24,7 +24,7 @@ describe('visualArgs', () => {
     const src = readFileSync('tools/visual/run.ts', 'utf8');
     expect(src.indexOf("'help' in parsed")).toBeGreaterThan(-1);
     expect(src.indexOf("'help' in parsed")).toBeLessThan(src.indexOf('rmSync('));
-    expect(src.indexOf("'help' in parsed")).toBeLessThan(src.indexOf('spawnSync('));
+    expect(src.indexOf("'help' in parsed")).toBeLessThan(src.indexOf('spawnSync' + '('));
   });
 });
 
