@@ -10,13 +10,10 @@ import { repoRoot as ROOT } from './helpers/repo-root';
  */
 const NOT_YET_MIGRATED: readonly string[] = [
   'ability-cue-shots.spec.ts',
-  'ability-icons-shot.spec.ts',
   'action-bar-groups.spec.ts',
   'arcade-blast-blocked-shot.spec.ts',
   'arcade-defence.spec.ts',
   'arcade-floor-contrast-shots.spec.ts',
-  'arcade-gem-burst-shot.spec.ts',
-  'arcade-gem-chip-shot.spec.ts',
   'arcade-gems-view.spec.ts',
   'arcade-juice.spec.ts',
   'arcade-local.spec.ts',
