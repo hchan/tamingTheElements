@@ -417,13 +417,20 @@ export class AppFlow {
       retry.type = 'button';
       retry.id = RETRY_SAVE_ID;
       retry.addEventListener('click', () => {
+        if (retry.disabled) return;
+        retry.disabled = true;
+        retry.setAttribute('aria-busy', 'true');
         void this.persist(unsaved).then((ok) => {
           if (ok) {
             this.unsaved = undefined;
             warn.remove();
             retry.remove();
+            page.querySelector<HTMLElement>('a.menuLink')?.focus();
           } else {
             warn.textContent = `Could not save progress: ${this.saveError}`;
+            retry.disabled = false;
+            retry.removeAttribute('aria-busy');
+            retry.focus();
           }
         });
       });
