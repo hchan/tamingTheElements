@@ -1,6 +1,7 @@
 ---
 status: done
 size: S
+added: 2026-11-29
 ---
 # Pin and record Node on the PC
 

@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-30
 ---
 # main typecheck red: tests/repo/pc-run.test.ts uses StoredStatus.hourly
 

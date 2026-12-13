@@ -1,6 +1,7 @@
 ---
 status: done
 size: S
+added: 2026-11-29
 ---
 # Split mountWeatherView, second slice
 

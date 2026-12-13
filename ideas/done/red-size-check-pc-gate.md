@@ -2,6 +2,7 @@
 status: done
 priority: high
 size: S
+added: 2026-11-29
 ---
 # Red: size:check fails in the PC gate on 985fa4d
 

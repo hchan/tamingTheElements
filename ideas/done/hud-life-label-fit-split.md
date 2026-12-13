@@ -2,6 +2,7 @@
 status: done
 merge: c0e87afd0
 size: S
+added: 2026-11-29
 ---
 # Move life-label fitting out of Hud.ts
 

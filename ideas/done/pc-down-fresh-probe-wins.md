@@ -2,6 +2,7 @@
 status: done
 sim: no
 size: S
+added: 2026-12-01
 ---
 # A newer reachable probe overrides a stale PC-down flag
 

@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-12
 ---
 # Ability graphics defects found by the screenshot pass
 

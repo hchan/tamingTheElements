@@ -1,6 +1,7 @@
 ---
 status: done
 priority: medium
+added: 2026-12-10
 ---
 
 # ff=summons demo hook

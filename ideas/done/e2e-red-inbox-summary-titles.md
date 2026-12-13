@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-02
 ---
 # e2e red inbox: show the failing test title in the summary line
 

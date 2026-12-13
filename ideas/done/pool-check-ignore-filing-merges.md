@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-29
 ---
 # pool:check must not read an idea-filing merge as "done"
 

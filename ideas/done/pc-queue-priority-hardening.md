@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-30
 ---
 # PC queue priority: hardening (review minors)
 

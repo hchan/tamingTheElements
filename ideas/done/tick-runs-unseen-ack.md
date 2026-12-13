@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-30
 ---
 # Coordinator tick runs `unseen --ack`
 

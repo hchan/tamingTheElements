@@ -2,6 +2,7 @@
 status: done
 priority: HIGH
 size: S
+added: 2026-11-29
 ---
 # worktree-cleanup-e-builder-clean-tree
 

@@ -1,6 +1,7 @@
 ---
 status: done
 priority: low
+added: 2026-12-09
 ---
 # close-tornado-combo-ai
 

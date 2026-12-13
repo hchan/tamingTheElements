@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-02
 ---
 # e2e:durations --sync-src adds new specs
 

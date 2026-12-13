@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-01
 ---
 # scene-wipe-arena-test-red
 

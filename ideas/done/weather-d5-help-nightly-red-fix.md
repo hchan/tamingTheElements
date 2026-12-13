@@ -1,6 +1,7 @@
 ---
 status: done
 priority: HIGH
+added: 2026-11-29
 ---
 # Fix the nightly red: weather-d5-help.spec.ts "Help lists the Sky lesson without banned words"
 

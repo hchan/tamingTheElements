@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-10
 ---
 
 # Board scene (dark)

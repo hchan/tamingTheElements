@@ -1,6 +1,7 @@
 ---
 status: done
 priority: medium
+added: 2026-12-09
 ---
 
 # Support balance verification (2v2 drift)

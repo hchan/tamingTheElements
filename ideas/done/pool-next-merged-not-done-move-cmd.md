@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-02
 ---
 # pool:check --next: print a ready-to-run idea:move line for merged-but-unmoved ideas
 

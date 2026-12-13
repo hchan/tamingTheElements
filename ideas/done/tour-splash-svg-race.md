@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-13
 ---
 # World Tour splash: the svg-count assertion can still race
 

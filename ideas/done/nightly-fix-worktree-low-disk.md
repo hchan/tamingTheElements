@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-29
 ---
 # Nightly fix: "could not prepare the fix worktree" on a near-full disk
 

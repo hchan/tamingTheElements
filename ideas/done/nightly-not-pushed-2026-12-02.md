@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-02
 ---
 # Nightly not pushed 2026-12-02: push status named an old green sha, not tonight's red run
 

@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-11-30
 ---
 # gate:fast prints the PC job's log tail on exit 1
 

@@ -2,6 +2,7 @@
 status: done
 merge: 9467aaf04
 size: S
+added: 2026-11-29
 ---
 # Rake, hoof and damage numbers still drawn after 150 ticks in manual stepping
 

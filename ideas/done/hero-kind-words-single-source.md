@@ -3,6 +3,7 @@ status: done
 priority: medium
 sim: no
 size: S
+added: 2026-12-08
 ---
 
 # Hero kind words single source

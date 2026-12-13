@@ -2,6 +2,7 @@
 status: done
 priority: normal
 size: S
+added: 2026-11-29
 ---
 # Cheap bundle guard before merge (no laptop gates)
 

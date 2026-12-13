@@ -1,6 +1,7 @@
 ---
 status: done
 size: S
+added: 2026-11-29
 ---
 # Pacing guard: skip the 5-minute gap when Mac load1 is low
 

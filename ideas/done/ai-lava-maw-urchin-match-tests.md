@@ -1,6 +1,7 @@
 # AI lava/maw/urchin match tests
 
 status: done
+added: 2026-12-10
 WP id: ai-lava-maw-urchin-match-tests
 priority: medium
 
