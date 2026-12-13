@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ELEMENTAL_READY_MS, ReloadChime } from './arcade-cues';
+import { ELEMENTAL_READY_TICKS, ReloadChime } from './arcade-cues';
 
-const ready = (e: number): number => ELEMENTAL_READY_MS[e] ?? 0;
+const ready = (e: number): number => ELEMENTAL_READY_TICKS[e] ?? 0;
 
 describe('ReloadChime', () => {
   it('is not due before it is armed', () => {
@@ -40,8 +40,15 @@ describe('ReloadChime', () => {
     expect(c.due(100 + ready(2))).toBe(true);
   });
 
+  it('is due exactly 1750 ticks after an element 1 cast', () => {
+    const r = new ReloadChime();
+    r.arm(1, 100);
+    expect(r.due(100 + 1749)).toBe(false);
+    expect(r.due(100 + 1750)).toBe(true);
+  });
+
   it('has a cooldown for every element 1-4 and none for 0', () => {
-    expect(ELEMENTAL_READY_MS[0]).toBe(0);
-    for (const ms of [...ELEMENTAL_READY_MS].slice(1)) expect(ms).toBeGreaterThan(0);
+    expect(ELEMENTAL_READY_TICKS[0]).toBe(0);
+    for (const ticks of [...ELEMENTAL_READY_TICKS].slice(1)) expect(ticks).toBeGreaterThan(0);
   });
 });

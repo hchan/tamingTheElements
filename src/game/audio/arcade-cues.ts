@@ -211,20 +211,20 @@ const LOSS_PITCH = 0.75;
 export const READY_TEAM = 0;
 /** Ability ready chime pitch by team: the player's side bright, the opponent's a fourth lower (Archon II: pitch by side). */
 export const READY_PITCH: readonly number[] = [1, 0.75];
-/** Cooldown of each elemental by `elementalCast.element` (1 fire .. 4 air) in ms: `ELEMENTAL_COOLDOWN_TICKS` at 20 ms a tick (a test pins this to the data). */
-export const ELEMENTAL_READY_MS: readonly number[] = [0, 35000, 25000, 35000, 35000];
+/** Cooldown of each elemental by `elementalCast.element` (1 fire .. 4 air) in sim ticks: `ELEMENTAL_COOLDOWN_TICKS` (a test pins this to the data). */
+export const ELEMENTAL_READY_TICKS: readonly number[] = [0, 1750, 1250, 1750, 1750];
 
 /**
- * When the player's elemental recharges, on the audio clock: armed by the cast event, due once the clock passes it, and
+ * When the player's elemental recharges, in sim ticks (the audio clock runs on through pause and hidden tabs): armed by the cast event, due once the tick reaches it, and
  * dropped on the next round (the cooldown resets with the round). View-only; no sim state.
  */
 export class ReloadChime {
   private at = Infinity;
 
-  /** Arms the chime for an elemental cast of `element` at `nowMs` (an unknown element arms nothing). */
-  arm(element: number, nowMs: number): void {
-    const cd = ELEMENTAL_READY_MS[element] ?? 0;
-    this.at = cd > 0 ? nowMs + cd : Infinity;
+  /** Arms the chime for an elemental cast of `element` at sim tick `tick` (an unknown element arms nothing). */
+  arm(element: number, tick: number): void {
+    const cd = ELEMENTAL_READY_TICKS[element] ?? 0;
+    this.at = cd > 0 ? tick + cd : Infinity;
   }
 
   /** Forgets a pending chime (a new round). */
@@ -232,9 +232,9 @@ export class ReloadChime {
     this.at = Infinity;
   }
 
-  /** True once, when `nowMs` has reached the armed time. */
-  due(nowMs: number): boolean {
-    if (nowMs < this.at) return false;
+  /** True once, when sim tick `tick` has reached the armed tick. */
+  due(tick: number): boolean {
+    if (tick < this.at) return false;
     this.at = Infinity;
     return true;
   }

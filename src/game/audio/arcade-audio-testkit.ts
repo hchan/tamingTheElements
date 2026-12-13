@@ -67,7 +67,7 @@ export function fakeCtx() {
 export const ev = (kind: SimEvent['kind'], extra: Record<string, number> = {}, tick = 100, seq = 0): SimEvent => ({ ...extra, tick, sourceId: 1, kind, seq });
 export const SOUNDS = ['damage', 'swap', 'capture', 'evilLaugh', 'whoosh', 'victory', 'death'];
 
-export function setup(opts: { muted?: boolean; unlock?: boolean; sudden?: boolean; life?: number } = {}) {
+export function setup(opts: { muted?: boolean; unlock?: boolean; sudden?: boolean; life?: number; tick?: () => number } = {}) {
   const { ctx, nodes } = fakeCtx();
   const started: unknown[] = [];
   const createBufferSource = ctx.createBufferSource.bind(ctx);
@@ -81,7 +81,7 @@ export function setup(opts: { muted?: boolean; unlock?: boolean; sudden?: boolea
   const audio = new AudioManager({ ctx, buffers: new Map(SOUNDS.map((s) => [s, s])), muted: opts.muted ?? false });
   if (opts.unlock ?? true) void audio.unlock();
   let hidden = false;
-  const dispose = addArcadeLayer(audio, () => hidden, () => opts.sudden === true, () => opts.life ?? 1);
+  const dispose = addArcadeLayer(audio, () => hidden, () => opts.sudden === true, () => opts.life ?? 1, undefined, undefined, undefined, undefined, false, false, false, false, opts.tick);
   return { ctx, nodes, audio, started, dispose, hide: (h: boolean) => { hidden = h; } };
 }
 
