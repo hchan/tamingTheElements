@@ -150,7 +150,9 @@ export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
   };
   const f = git('fetch', 'origin', 'main');
   if (f.code !== 0) return fail('', f.code, 'git fetch failed');
-  const tip = git('rev-parse', 'main').stdout.trim();
+  const tipRes = git('rev-parse', 'main');
+  const tip = tipRes.stdout.trim();
+  if (tipRes.code !== 0 || !SHA_RE.test(tip)) return fail('', tipRes.code, 'git rev-parse main failed');
   const target = chooseTarget(targetInput(d, tip, tier));
   let sha = target.sha;
   if (target.skip) {
@@ -223,7 +225,9 @@ function submitRetryOn(d: Deps, tier?: NightlyTier): number {
   // An unreadable file counts as one retry used (fewer retries is the safe direction), never a silent reset of the cap.
   const st = read.corrupt && prev ? { failedSha: prev.sha, count: 1, lastStartMs: undefined as number | undefined } : read.state;
   const same = st && prev && st.failedSha === prev.sha;
-  const mainSha = d.run('git', ['rev-parse', 'main'], d.repo, d.env).stdout.trim();
+  const mainRes = d.run('git', ['rev-parse', 'main'], d.repo, d.env);
+  const mainSha = mainRes.stdout.trim();
+  if (mainRes.code !== 0 || !SHA_RE.test(mainSha)) { d.out('nightly: git rev-parse main failed; no retry, retry state untouched\n'); return 0; }
   const dec = decidePrecheckRetry({ status: prev, mainSha, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, retriesDone: same ? st.count : 0, ...(same && st.lastStartMs !== undefined ? { lastStartMs: st.lastStartMs } : {}) });
   d.out(`nightly: ${dec.line}\n`);
   if (dec.action !== 'retry' || !prev) return 0;
