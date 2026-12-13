@@ -100,7 +100,7 @@ export class Board extends Phaser.Scene {
     this.events.once('shutdown', teardown);
     this.events.once('destroy', teardown);
     if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-      if (window.__TTE__) window.__TTE__.board = { contest: (attackerWins, attackerHp, defenderHp) => this.testContest(attackerWins, attackerHp, defenderHp), heldText: () => this.heldText?.text ?? '' };
+      if (window.__TTE__) window.__TTE__.board = { contest: (attackerWins, attackerHp, defenderHp) => this.testContest(attackerWins, attackerHp, defenderHp), heldText: () => this.heldText?.text ?? '', cardShown: () => this.cardText !== undefined };
     }
   }
 

@@ -63,8 +63,9 @@ test('board: move a piece into a contest, the result card shows, a key returns t
   mkdirSync('.scratch', { recursive: true });
   await canvas.screenshot({ path: '.scratch/board-split-flash.png' });
 
-  // The fight runs headless; the result line replaces the contest line and the card is drawn.
-  await expect.poll(() => line(page), { timeout: 120_000, message: 'the fight resolves and the result is announced' }).not.toContain('attacks');
+  // The fight runs headless and the card is drawn. A contest that does not end the run announces the same "X attacks Y" line
+  // again (the announcer drops that repeat), so the line cannot tell the fight resolved: wait on the card itself.
+  await waitFor(page, 'the fight resolves and the result card shows', 'window.__TTE__?.board?.cardShown() === true');
   const result = await line(page);
   expect(result).toMatch(/Fiara|Sindarosa/);
   await page.evaluate(raf2);
