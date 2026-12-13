@@ -10,7 +10,7 @@ test('loading heading shows the splash and stays readable', async ({ page }, inf
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route(/arcade-setup|phaser-config/, async (route) => {
     await held;
-    await route.continue().catch(() => undefined);
+    await route.continue();
   });
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: 'Fight!' }).click();
@@ -20,5 +20,6 @@ test('loading heading shows the splash and stays readable', async ({ page }, inf
   await expect.poll(() => heading.getAttribute('style'), { message: 'loading heading carries --splash-bg' }).toContain('loading-');
   await info.attach('loading-screen', { body: await page.screenshot(), contentType: 'image/png' });
   release();
+  await page.unrouteAll({ behavior: 'wait' });
   if (errors.length > 0) throw new Error(errors.join('\n'));
 });
