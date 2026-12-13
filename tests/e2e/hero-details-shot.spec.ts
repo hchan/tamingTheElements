@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 
 // MENU-B look of the hero panel Details disclosure on the Versus picker (desktop width): closed, then open. The PNGs are attached.
 test.use({ viewport: { width: 1280, height: 720 } });
 
 test('Versus hero panel: Details disclosure closed and open (screenshots)', async ({ page }, info) => {
+  const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.locator('.heroTile', { hasText: 'Fiara' }).click();
   const details = page.locator('details.heroDetails').first();
@@ -18,4 +19,5 @@ test('Versus hero panel: Details disclosure closed and open (screenshots)', asyn
   await expect(details).toHaveAttribute('open', '');
   await info.attach('details-open-page', { body: await page.screenshot(), contentType: 'image/png' });
   await info.attach('details-open', { body: await details.screenshot(), contentType: 'image/png' });
+  expect(errors).toEqual([]);
 });
