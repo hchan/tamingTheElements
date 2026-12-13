@@ -194,6 +194,14 @@ describe('ChatChannel mute, filter, reset', () => {
     expect(ch.lines().map((x) => x.text)).toEqual([`oh ${rude}`, `${rude} you`]);
   });
 
+  it('rawLines returns unmasked text while the filter is on', () => {
+    const { ch } = make();
+    const rude = rot13('shpx');
+    ch.receive({ seq: 0, text: `${rude} you` });
+    expect(ch.lines().map((x) => x.text)).toEqual(['**** you']);
+    expect(ch.rawLines().map((x) => x.text)).toEqual([`${rude} you`]);
+  });
+
   it('reset clears log, seen-set, counters, mute and the limit; the filter choice stays', () => {
     const { ch, advance } = make();
     ch.setFilter(false);

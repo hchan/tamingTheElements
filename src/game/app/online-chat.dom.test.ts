@@ -296,6 +296,29 @@ describe('online chat report and prefs', () => {
     expect(parent.textContent).not.toMatch(FORBIDDEN);
   });
 
+  it('report stores the original text of a rude line while the filter is on', () => {
+    const store = memory();
+    remount(store);
+    c.onChat({ seq: 0, text: 'what a shit game' });
+    expect(parent.textContent).toContain('****');
+    q('chatReport').click();
+    const saved = JSON.parse(store.map.get(CHAT_REPORT_KEY) ?? '[]') as { lines: string[] }[];
+    expect(saved[0]?.lines).toEqual(['what a shit game']);
+    expect(parent.textContent).toContain('****');
+  });
+
+  it('report with throwing storage says it could not save, not Reported or Nothing to report', () => {
+    const bad = { getItem: () => null, setItem: () => { throw new Error('full'); } };
+    chat.destroy();
+    c = new FakeClient();
+    chat = mountOnlineChat(parent, () => clock, undefined, { storage: bad });
+    attach();
+    chat.show('playing');
+    c.onChat({ seq: 0, text: 'hello' });
+    q('chatReport').click();
+    expect(q('chatNote').textContent).toBe('Could not save the report');
+  });
+
   it('report button has an accessible name and points at the note', () => {
     remount(memory());
     const b = q('chatReport');
