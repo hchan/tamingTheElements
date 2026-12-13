@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { frames, waitForArena } from './support/wait';
 
 // Long gate (per-hero visual, a few seconds each, not @smoke): the action bar of heroes whose ability slots wear an approved AI icon
 // (Kindrel: Ember Bite; Quarrak: Hurl Rock; Glimmaw: Lure Orb; Vortigal: Talon Rake) behind ?ff=roster24. The bar crops are attached to
@@ -19,7 +19,7 @@ for (const race of ['kindrel', 'quarrak', 'glimmaw', 'vortigal']) {
     // Guard: the action bar must exist (it has slots) before the shot, so a blank page fails.
     const slots = await page.evaluate<unknown[]>(`window.__TTE__.arena.actionBarScreen()`);
     expect(slots.length).toBeGreaterThan(0);
-    await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+    await frames(page);
     await info.attach(`${race}-bar`, { body: await page.screenshot(), contentType: 'image/png' });
     if (errors.length > 0) throw new Error(errors.join('\n'));
   });
