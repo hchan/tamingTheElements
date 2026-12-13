@@ -4,24 +4,17 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-const MODES: Record<string, readonly string[]> = {
-  capture: ['--project=capture', '--project=videos'],
-  pacing: ['--project=pacing'],
-  abilities: ['--project=abilities'],
-  stills: ['--project=stills'],
-  regress: ['--project=regression'],
-  update: ['--project=regression', '--update-snapshots'],
-};
+import { cleansOutput, VISUAL_MODES, visualPlaywrightArgs } from './run-modes';
 
 const mode = process.argv[2] ?? '';
-const projects = MODES[mode];
+const projects = visualPlaywrightArgs(mode);
 if (projects === undefined) {
-  console.error(`usage: tsx tools/visual/run.ts <${Object.keys(MODES).join('|')}>`);
+  console.error(`usage: tsx tools/visual/run.ts <${VISUAL_MODES.join('|')}>`);
   process.exit(2);
 }
 
 const out = join(process.cwd(), 'test-results', 'visual');
-if (mode === 'capture') {
+if (cleansOutput(mode)) {
   rmSync(out, { recursive: true, force: true });
   rmSync(join(process.cwd(), 'test-results', 'visual-run'), { recursive: true, force: true });
 }
