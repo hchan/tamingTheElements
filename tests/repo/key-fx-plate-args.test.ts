@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseKeyArgs } from '../../tools/assets/key-fx-plate';
 
@@ -35,4 +37,20 @@ describe('key-fx-plate parseKeyArgs', () => {
     expect(() => parseKeyArgs(['s.png', 'o.png', 'x', '42'])).toThrow();
     expect(() => parseKeyArgs(['s.png', 'o.png', '80'])).toThrow();
   });
+});
+
+describe('key-fx-plate write failure', () => {
+  it('prints one error line and exits non-zero when the destination cannot be written', () => {
+    const dst = join(process.cwd(), '.scratch', 'key-fx-plate-write-error', 'missing-dir', 'x.png');
+    const r = spawnSync(
+      'corepack',
+      ['pnpm', 'exec', 'tsx', 'tools/assets/key-fx-plate.ts', 'public/assets/img/fx/abyssFlash.png', dst, '16', '16'],
+      { encoding: 'utf8' },
+    );
+    expect(r.status).not.toBe(0);
+    const lines = r.stderr.trim().split('\n');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(`error: cannot write ${dst}: `);
+    expect(r.stderr).not.toContain('    at ');
+  }, 60000);
 });

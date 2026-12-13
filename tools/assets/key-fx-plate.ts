@@ -128,6 +128,11 @@ function main(argv: string[]): void {
     console.error(`${(e as Error).message}\n${USAGE}`);
     process.exit(2);
   }
-  writeFileSync(args.dst, png);
+  try {
+    writeFileSync(args.dst, png);
+  } catch (e) {
+    console.error(`error: cannot write ${args.dst}: ${(e as Error).message}`);
+    process.exit(2);
+  }
 }
 if (process.argv[1]?.endsWith('key-fx-plate.ts')) main(process.argv.slice(2));
