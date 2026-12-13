@@ -4,8 +4,18 @@
 # Writes arcade-{hard,normal,easy}-full.json (full 24-hero roster, --style for Hard), classic-s2.json and classic-s6.json
 # (Classic must not move), 2v2-hard.json (2v2 Hard, legacy roster), and status.log. Read them with `pnpm ai:summary <out dir>`.
 set -u
+usage() { echo "usage: ai-measure.sh <out dir> [hard-seeds=4] [normal-seeds=4] [easy-seeds=2]"; }
+case "${1-}" in
+  -h|--help) usage; exit 0 ;;
+  ""|-*) usage >&2; exit 2 ;;
+esac
+if [ $# -gt 4 ]; then usage >&2; exit 2; fi
+for v in "${2:-4}" "${3:-4}" "${4:-2}"; do
+  case "$v" in ""|*[!0-9]*|0*) usage >&2; exit 2 ;; esac
+done
+case "$1" in /*) O=$1 ;; *) O=$PWD/$1 ;; esac
 cd "$(dirname "$0")/../.." || exit 1
-O=${1:?out dir}; mkdir -p "$O"
+mkdir -p "$O" || exit 1
 H=${2:-4}; N=${3:-4}; E=${4:-2}
 M="corepack pnpm -s sim:match --tournament"
 ( $=M --ruleset arcade --roster full --ai-level 4 --seeds $H --style --json > "$O/arcade-hard-full.json" 2> "$O/arcade-hard-full.err"; echo "hard done $?" >> "$O/status.log" ) &
