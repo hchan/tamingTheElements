@@ -67,9 +67,24 @@ export function formatTable(rows: Row[]): string {
   return [head, ...body].join('\n');
 }
 
+const USAGE = 'usage: bakeoff-table.ts <mac.json> <pc.json>';
+
 function load(path: string): MachineResult {
-  return JSON.parse(readFileSync(path, 'utf8')) as MachineResult;
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as MachineResult;
+  } catch (e) {
+    console.error(`bakeoff-table: cannot read ${path}: ${e instanceof Error ? e.message : String(e)}`);
+    process.exit(2);
+  }
 }
-if (process.argv[1]?.endsWith('bakeoff-table.ts') && process.argv.length >= 4) {
-  console.log(formatTable(buildRows(load(process.argv[2]!), load(process.argv[3]!))));
+if (process.argv[1]?.endsWith('bakeoff-table.ts')) {
+  const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log(USAGE);
+  } else if (args.length < 2) {
+    console.error(USAGE);
+    process.exit(2);
+  } else {
+    console.log(formatTable(buildRows(load(args[0]!), load(args[1]!))));
+  }
 }
