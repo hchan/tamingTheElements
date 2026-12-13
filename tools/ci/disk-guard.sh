@@ -244,6 +244,7 @@ tier1() {
   if tier1_prune; then git -C "$REPO" worktree prune 2>/dev/null; return 0; fi
   kept_done=0
   while read -r p b; do
+    [ -n "$p" ] || continue  # the here-string of an empty list still yields one empty line
     b=${b#refs/heads/}
     protected "$p" && continue
     case "$b" in DETACHED|chain*|*/chain*) continue;; esac

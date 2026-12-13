@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { repoRoot } from '../../tools/repo-root';
+import { hasZsh } from './helpers/has-zsh';
 
 let dir: string;
 let work: string;
@@ -52,7 +53,7 @@ describe('mat.sh', () => {
   });
 });
 
-describe('ai-measure.sh', () => {
+describe.skipIf(!hasZsh)('ai-measure.sh', () => {
   const S = 'tools/sim/ai-measure.sh';
   it('--help prints usage, exit 0, creates nothing', () => {
     const r = run(S, 'zsh', ['--help']);
