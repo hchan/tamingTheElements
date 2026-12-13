@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 
 // World Tour tile names are 16 px (a11y review #3) and no name is clipped. Screenshots go to .scratch/tour-tiles/.
 const SHOT_DIR = process.env.TT_SHOT_DIR ?? '.scratch/tour-tiles';
@@ -32,6 +32,7 @@ for (const [name, width, height] of [
   ['1920x1080', 1920, 1080],
 ] as const) {
   test(`tour tile names are 16 px and not clipped at ${name}`, async ({ page }) => {
+    const errors = collectErrors(page);
     await page.setViewportSize({ width, height });
     await page.goto(`${START}&ff=arcade#tour`);
     await expect(page.locator('#tourPick .heroTile').first()).toBeVisible();
@@ -47,5 +48,6 @@ for (const [name, width, height] of [
       await expect.poll(() => violations(page, '', 0), { message: hash, timeout: 10_000 }).toEqual([]);
     }
     await page.screenshot({ path: `${SHOT_DIR}/page-${name}.png` });
+    expect(errors).toEqual([]);
   });
 }

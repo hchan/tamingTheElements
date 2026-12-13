@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Turn-flip squash (turn-flip-squash): when a hero's mirror state changes its drawn X scale dips to 0.2 and is back to 1 after 90 ms.
@@ -12,6 +13,7 @@ test('turn flip squashes the hero mid-flip and restores it after 90 ms', async (
   // Every step waits two real frames; the spec takes 28 s on a quiet PC but passed the 60 s default in the full nightly run
   // (job 20261212-101447-full-c1ba55 timed out in the settle loop's frame wait, turn-flip-shots-red), so give it the usual slow budget.
   test.setTimeout(240_000);
+  const errors = collectErrors(page);
   await page.goto('/?manual=1&seed=7&hero=fiara&foe=brazgor');
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
@@ -70,4 +72,5 @@ test('turn flip squashes the hero mid-flip and restores it after 90 ms', async (
   const caught = await sample(base * 0.6);
   expect(caught[caught.length - 1] ?? Number.NaN, `widths ${caught.join(',')}`).toBeLessThan(base * 0.6);
   await page.locator('#game canvas').screenshot({ path: `${dir}/turn-flip-narrowest.png` });
+  expect(errors).toEqual([]);
 });
