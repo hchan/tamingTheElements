@@ -331,8 +331,8 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
   primary ability is cast on the entrance tick for free (no cooldown booked, `tagIn.entrance = 1`).
 - **Tag combo:** a tag while the opponent is stunned keeps `comboHits` running (the scaling still applies).
 - **Benched recovery keeps the legacy semantics as its base:** on bench, `restCap = hp + (restCap - hp) / 2` (unchanged
-  `performSwap`), and benched characters heal toward `restCap` and no further. Arcade changes only the rate: 1% max HP
-  every 10 game ticks (5% per second; Classic 0.5% per 50 ticks). The HUD already draws `restCap` as the rest bar; Arcade
+  `performSwap`), and benched characters heal toward `restCap` and no further. Arcade changes only the rate: 0.3% max HP
+  every 10 game ticks (1.5% per second; Classic 0.5% per 50 ticks). The HUD already draws `restCap` as the rest bar; Arcade
   styles it as the "red life" a player can win back by tagging out.
 - If the active character is KO'd, the auto-swap (`deathSystem`) brings the partner in with the entrance attack and
   60 ticks of invulnerability, so nobody loses to the arrival.
@@ -348,7 +348,7 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
   that self-cast; a partner that cannot act (guard held) or is at its active cap enters without it (`tagIn.entrance` 0).
   Events: Classic `swapped`, then `tagIn {from, to, team, entrance}`. The combo counter is per team and the victim of a
   combo is the opponent's active character, so a tag while the opponent is stunned continues the combo (the entrance hit
-  counts and scales). Benched recovery: `REST_HEAL_PM` = 10 pm of max HP every `REST_HEAL_EVERY` = 10 game ticks
+  counts and scales). Benched recovery: `REST_HEAL_PM` = 3 pm of max HP every `REST_HEAL_EVERY` = 10 game ticks
   toward the unchanged rest cap (red life), benched only. A round ends only when every hero of a side is down
   (`survivorsOf` counts the bench); the round reset restores both heroes (HP, rest cap, start spot, the first one
   active) and clears the tag cooldown. Meter is per team and carries over; a super's caster cannot tag (not free), and
