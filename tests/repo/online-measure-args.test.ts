@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { main } from '../../tools/online-measure';
+import { main, MAX_TICKS } from '../../tools/online-measure';
 
 // Bad CLI input must exit 2 before measureMatch runs (no match is simulated here).
 describe('online-measure CLI argument errors', () => {
@@ -9,6 +9,18 @@ describe('online-measure CLI argument errors', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await main(['--profile', 'nope'])).toBe(2);
     expect(err.mock.calls.map((c) => String(c[0])).join('\n')).toContain('ideal, typical, bad');
+  });
+
+  it.each([
+    ['--ticks 99999999999999999999', ['--ticks', '99999999999999999999']],
+    ['--ticks 1e9', ['--ticks', '1e9']],
+    ['--ticks over the maximum', ['--ticks', String(MAX_TICKS + 1)]],
+    ['--ticks 0', ['--ticks', '0']],
+    ['unsafe --seed', ['--ticks', '10', '--seed', '99999999999999999999']],
+  ])('exits 2 with "bad --ticks"/flag name for %s', async (_name, argv) => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await main(argv)).toBe(2);
+    expect(String(err.mock.calls[0]?.[0])).toMatch(/^bad --(ticks|seed)$/);
   });
 
   it.each([
