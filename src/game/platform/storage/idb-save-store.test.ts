@@ -5,6 +5,7 @@ import { openDB } from 'idb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newEmptyState } from '@core/index';
 import { DB_NAME, createIdbSaveStore, idbAvailable, requestPersistence, resetPersistenceRequest } from './idb-save-store';
+import { onNotice, resetNotices } from './notices';
 import { SAVE_KEY, createMemoryStorage } from './save-store';
 
 beforeEach(() => {
@@ -142,5 +143,19 @@ describe('idbAvailable', () => {
       configurable: true,
     });
     expect(idbAvailable()).toBe(false);
+  });
+});
+
+describe('same-tab save warning', () => {
+  it('does not warn about another tab when a second store in this tab saves', async () => {
+    resetNotices();
+    const seen: string[] = [];
+    const off = onNotice((m) => seen.push(m));
+    createIdbSaveStore(undefined, () => 1);
+    const b = createIdbSaveStore(undefined, () => 2);
+    await b.save(newEmptyState());
+    await new Promise<void>((resolve) => { setTimeout(resolve, 20); });
+    off();
+    expect(seen.some((m) => m.includes('another tab'))).toBe(false);
   });
 });
