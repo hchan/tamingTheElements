@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Hero facing while moving (idea hero-facing-wrong-direction-1212): one test per hero, shots of the hero as P1 on the left and on the
@@ -15,6 +16,7 @@ for (const slug of HEROES) {
   const other = slug === 'fiara' ? 'brazgor' : 'fiara';
   test(`facing moves ${slug}`, async ({ page }, info) => {
     test.setTimeout(300_000); // nine screenshots under SwiftShader, well over the 60 s default
+    const errors = collectErrors(page);
     await page.goto(`/?manual=1&seed=7&hero=${slug}&foe=${other}`);
     await page.locator('#game canvas').waitFor();
     await waitForArena(page);
@@ -52,5 +54,6 @@ for (const slug of HEROES) {
     await shot('right-away', RIGHT, 8);
     await put(700, 300, 500);
     await shot('right-up', UP, 8);
+    expect(errors).toEqual([]);
   });
 }
