@@ -1,9 +1,6 @@
 [
   "a11y.spec.ts",
   "battle-failures.spec.ts",
-  "bench-heal-pip-shot.spec.ts",
-  "cast-tint.spec.ts",
-  "chat-screenshot.spec.ts",
   "clash-halo-shot.spec.ts",
   "combo-super-cutin.spec.ts",
   "display-size.spec.ts",

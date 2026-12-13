@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ARENA_READY, START } from './parity/helpers';
+import { ARENA_READY, collectErrors, START } from './parity/helpers';
 
 // CA1: a melee caster must not flash the ice-blue freeze tint during its cast recovery (the sim sets the frozen flag there; legacy
 // freeze(true) skipped the colour change). Shots go to $SHOT_DIR when set.
@@ -7,6 +7,7 @@ const shotDir = process.env['SHOT_DIR'];
 const FROZEN_TINT = 0x88ccff;
 
 test('Curomo Ice Shock: the caster never turns ice-blue while it casts and recovers', async ({ page }) => {
+  const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Your race').selectOption('curomo');
   await page.getByLabel('AI race').selectOption('rokcore');
@@ -34,4 +35,5 @@ test('Curomo Ice Shock: the caster never turns ice-blue while it casts and recov
   await page.keyboard.up('Digit1');
   expect(seen.length).toBe(30);
   expect(seen).not.toContain(FROZEN_TINT);
+  expect(errors).toEqual([]);
 });

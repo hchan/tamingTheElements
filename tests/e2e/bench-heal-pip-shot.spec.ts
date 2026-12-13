@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // bench-heal-ready-pip: a real-game 2v2 shot at 1280x720 of the bench chip with its heal plus (ready). PNG goes to $SHOT_DIR.
@@ -8,6 +8,7 @@ const shotDir = process.env['SHOT_DIR'];
 test.describe('bench heal pip shot', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
   test('2v2 bench chip shows the heal plus', async ({ page }, testInfo) => {
+    const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByLabel('Team').selectOption('2');
     await page.getByLabel('Your race').selectOption('sindarosa');
@@ -37,5 +38,6 @@ test.describe('bench heal pip shot', () => {
     const cooling = await page.screenshot();
     await testInfo.attach('bench-heal-pip-cooling', { body: cooling, contentType: 'image/png' });
     if (shotDir) await page.screenshot({ path: `${shotDir}/bench-heal-pip-cooling.png` });
+    expect(errors).toEqual([]);
   });
 });
