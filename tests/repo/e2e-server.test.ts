@@ -222,7 +222,7 @@ describe('e2e-server supervisor (fake vite)', () => {
         expect(text).toMatch(/stderr says: port in use/);
         expect(text).toMatch(/gave up: 4 fast failures in a row/);
         expect(text).toMatch(/same failure again/);
-        if (spawnSync('lsof', ['-v']).error === undefined) expect(text).toContain(`pid ${String(process.pid)}`);
+        if (spawnSync('lsof', ['-v'], { timeout: 60_000 }).error === undefined) expect(text).toContain(`pid ${String(process.pid)}`);
       } finally {
         holder.close();
       }

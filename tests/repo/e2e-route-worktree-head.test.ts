@@ -11,7 +11,7 @@ describe('router exits 99 when the PC job tested another sha than HEAD', () => {
   let root: string;
   let remote: Remote;
   let saved: NodeJS.ProcessEnv;
-  const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 60_000 }).trim();
   const body = (sha: string): string => `${okNoShaBody}\necho '{"sha":"${sha}"}' > out/meta.json`;
   const run = async (planSha: string, ranSha: string): Promise<{ code: number; err: string }> => {
     const err = sink();

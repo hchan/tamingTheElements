@@ -84,7 +84,7 @@ describe('findBannedE2eText (scanner self-check)', () => {
 });
 
 describe('e2e specs use player words in text assertions', () => {
-  const files = execFileSync('git', ['ls-files', 'tests/e2e'], { cwd: root, encoding: 'utf8' })
+  const files = execFileSync('git', ['ls-files', 'tests/e2e'], { cwd: root, encoding: 'utf8', timeout: 60_000 })
     .split('\n')
     .filter((f) => /\.ts$/.test(f));
 

@@ -11,6 +11,7 @@ const CORRUPT = '{"specs": {"a.spec.ts": {"sec": 1, "tests": 1, "upperBound": tr
 const run = (...extra: string[]) =>
   spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-durations.ts', '--from', results, '--sha', 'abc', ...extra], {
     encoding: 'utf8',
+    timeout: 60_000,
     env: { ...process.env, TTE_DURATIONS_PATH: out },
   });
 

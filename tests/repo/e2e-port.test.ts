@@ -62,7 +62,7 @@ describe('e2eBuildDir', () => {
   });
 
   it('in this checkout it lives inside `git rev-parse --git-dir`', () => {
-    const g = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-dir'], { encoding: 'utf8' }).stdout.trim();
+    const g = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-dir'], { encoding: 'utf8', timeout: 60_000 }).stdout.trim();
     expect(e2eBuildDir(process.cwd())).toBe(join(g, 'tte-e2e-build'));
   });
 });

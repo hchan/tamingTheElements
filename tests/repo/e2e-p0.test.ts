@@ -35,7 +35,7 @@ describe('tools/ci/e2e-p0.ts', () => {
 
 describe('tools/ci/e2e-p0.ts argv', () => {
   it('exits 2 on an unknown flag next to --dry-run', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-p0.ts', '--dry-run', '--foo'], { encoding: 'utf8' });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-p0.ts', '--dry-run', '--foo'], { encoding: 'utf8', timeout: 60_000 });
     expect(r.status).toBe(2);
   });
 });
