@@ -30,6 +30,24 @@ describe('acquireTickLease', () => {
     expect(killed).toEqual([4242]);
     expect(logs.filter((l) => l.includes('killed hung holder'))).toHaveLength(1);
   });
+  it.each([['0', 0], ['1', 1], ['-5', -5], ['1.5', 1.5], ['NaN (JSON null)', null], ['string', '7']])(
+    'never kills for an invalid lease pid %s, logs it, and still reclaims',
+    (_label, pid) => {
+      const dir = scratch();
+      const t = 1_000_000;
+      writeFileSync(
+        join(dir, 'tick.lease'),
+        JSON.stringify({ name: 'tick', pid, token: 'x', heartbeatAt: t - 60 * 60_000, deadlineAt: t - 1000, heartbeatMs: 200_000 }),
+      );
+      const killed: number[] = [];
+      const logs: string[] = [];
+      const got = acquireTickLease(dir, 'tick', { ...base, now: () => t, pidAlive: () => true, log: (l) => logs.push(l) }, (p) => killed.push(p));
+      expect(killed).toEqual([]);
+      expect(logs.some((l) => l.includes('invalid pid'))).toBe(true);
+      // a non-numeric pid reads as an unreadable lease (held through its grace window), so only numeric pids reclaim at once
+      if (typeof pid === 'number') expect(got).not.toBeNull();
+    },
+  );
   it('does not kill or take a fresh live holder', () => {
     const dir = scratch();
     const t = 1_000_000;
