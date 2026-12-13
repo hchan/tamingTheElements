@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Curomo's Ice Shock with real key input (QA r20): the foe in range, the First Blood card gone. Shots go to $SHOT_DIR when set.
@@ -7,6 +7,7 @@ const shotDir = process.env['SHOT_DIR'];
 const frames = (page: import('@playwright/test').Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 
 test('Curomo Ice Shock: held attack key hits a foe in range and the ice spear shows', async ({ page }) => {
+  const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Your race').selectOption('curomo');
   await page.getByLabel('AI race').selectOption('rokcore');
@@ -27,4 +28,5 @@ test('Curomo Ice Shock: held attack key hits a foe in range and the ice spear sh
   await page.keyboard.up('Digit1');
   const after = await page.evaluate<{ id: number; hp: number }[]>(`window.__TTE__.arena.characters()`);
   expect(after.find((c) => c.id === foe?.id)?.hp ?? 0).toBeLessThan(foe?.hp ?? 0);
+  expect(errors).toEqual([]);
 });

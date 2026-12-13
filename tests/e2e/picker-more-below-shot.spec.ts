@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 
 // The "More below" cue (data-more, markMoreBelow in src/ui/dom.ts) must not cover the picker intro line. Shots go to SHOT_DIR (router-fetched) or the test output.
 for (const [width, height] of [[1280, 720], [800, 500]] as const) {
   test(`More below cue vs intro, 2v2 picker and Versus at ${String(width)}x${String(height)}`, async ({ page }, info) => {
+    const errors = collectErrors(page);
     await page.setViewportSize({ width, height });
     await page.goto(`${START}&ff=arcade#arcade`);
     await expect(page.getByRole('button', { name: 'Fight!' })).toBeVisible();
@@ -21,5 +22,6 @@ for (const [width, height] of [[1280, 720], [800, 500]] as const) {
     expect(introBottom, 'picker intro bottom edge').toBeDefined();
     expect(barTop, 'picker action bar top edge').toBeDefined();
     if (introBottom !== undefined && barTop !== undefined) expect(introBottom, `intro bottom ${String(introBottom)} must be at or above bar top ${String(barTop)}`).toBeLessThanOrEqual(barTop);
+    expect(errors).toEqual([]);
   });
 }
