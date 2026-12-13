@@ -124,6 +124,17 @@ describe('parsePadOverrides', () => {
   it('discards a map that puts two actions on one button', () => {
     expect(parsePadOverrides({ primary: 18, secondary: 18 })).toEqual({});
   });
+
+  it('discards a map where two stored rows share a button', () => {
+    expect(parsePadOverrides({ primary: 1, secondary: 1 })).toEqual({});
+  });
+
+  it('keeps other rebinds when a saved override sits on a later-added row default', () => {
+    const r = parsePadOverrides({ pause: 17, primary: 2, weather: 0 });
+    expect(r).toEqual({ primary: 2, weather: 0 });
+    expect(padButtonFor(r, 'benchHeal')).toBe(17);
+    expect(padButtonFor(r, 'pause')).toBe(9);
+  });
 });
 
 describe('storage', () => {
