@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 // calls setAlpha / sets .alpha / tweens alpha on it, or declares setAlpha on a type that has noise members.
 // Escape hatch: a `shader-alpha-ok` comment on the same or the previous line.
 import { repoRoot as root } from './helpers/repo-root';
-const files = execFileSync('git', ['ls-files', 'src'], { cwd: root, encoding: 'utf8' })
+const files = execFileSync('git', ['ls-files', 'src'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
   .split('\n')
   .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
 

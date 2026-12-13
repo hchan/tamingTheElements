@@ -19,7 +19,7 @@ function missingReason(directive: string, rest: string): boolean {
 
 describe('lint suppression comments', () => {
   it('every eslint-disable / @ts-expect-error / @ts-ignore in src and tools states a reason', () => {
-    const files = execFileSync('git', ['ls-files', 'src/**/*.ts', 'tools/**/*.ts'], { cwd: ROOT, encoding: 'utf8' })
+    const files = execFileSync('git', ['ls-files', 'src/**/*.ts', 'tools/**/*.ts'], { cwd: ROOT, encoding: 'utf8', timeout: 30_000 })
       .split('\n')
       .filter((f) => f !== '' && !ALLOW.has(f));
     const bad: string[] = [];

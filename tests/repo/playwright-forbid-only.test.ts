@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const root = new URL('../../', import.meta.url);
-const configs = execFileSync('git', ['ls-files', '*playwright*.config.*'], { cwd: root, encoding: 'utf8' })
+const configs = execFileSync('git', ['ls-files', '*playwright*.config.*'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
   .split('\n')
   .filter(Boolean);
 
