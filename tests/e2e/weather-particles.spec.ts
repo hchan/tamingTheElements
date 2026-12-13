@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { framesN, waitForArena } from './support/wait';
 
 // Weather particle art pass (view only): each element weather runs its grim textured emitter layers (set SHOT_DIR=<dir>
 // to save weather-art-<kind>.png there for a visual check; no screenshot is taken otherwise, so stalled frames cannot time the test out); reduced motion runs none; Eclipse has none.
@@ -9,8 +9,7 @@ import { waitForArena } from './support/wait';
 
 const INTRO = 91;
 const SHOT_DIR = process.env['SHOT_DIR'];
-const frames = (page: Page, n = 2): Promise<unknown> =>
-  page.evaluate(`new Promise((r) => { let n = ${String(n)}; const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
+const frames = (page: Page, n = 2): Promise<unknown> => framesN(page, n);
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)}, [0, 0])`);
 const state = async (page: Page): Promise<{ kind: number; emitters: number; tint: number }> => {
   await frames(page);

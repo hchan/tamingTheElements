@@ -1,14 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { framesN, waitForArena } from './support/wait';
 
 // Day/night sky tint and badge (archon-light-dark-cycle slice A). View only. SHOT_DIR=<dir> saves light-cycle-*.png.
 
 const SHOT_DIR = process.env['SHOT_DIR'];
 type Light = { light?: { phase: string; blend: number }; lightAlpha: number; tick?: number };
-const frames = (page: Page, n = 4): Promise<unknown> =>
-  page.evaluate(`new Promise((r) => { let n = ${String(n)}; const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
+const frames = (page: Page, n = 4): Promise<unknown> => framesN(page, n);
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)}, [0, 0])`);
 const ambient = async (page: Page): Promise<Light> => {
   await frames(page);

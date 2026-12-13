@@ -84,7 +84,6 @@ const NOT_YET_MIGRATED: readonly string[] = [
   'idle-motif.spec.ts',
   'ko-fx-shot.spec.ts',
   'life-readout.spec.ts',
-  'light-cycle.spec.ts',
   'manual-fx-age.spec.ts',
   'nykra-void-rim.spec.ts',
   'own-element-fx.spec.ts',
@@ -119,8 +118,6 @@ const NOT_YET_MIGRATED: readonly string[] = [
   'turn-flip-shots.spec.ts',
   'tutorial.spec.ts',
   'wall-tuck-shots.spec.ts',
-  'weather-d5-badge.spec.ts',
-  'weather-particles.spec.ts',
   'water-props-shot.spec.ts',
   'wipe-pop-shots.spec.ts',
 ];

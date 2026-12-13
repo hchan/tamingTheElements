@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { framesN, waitForArena } from './support/wait';
 
 // Ambient SKY badge in the Hud (weather-d5-badge-wiring). Long gate: visual, about 30 s. SHOT_DIR=<dir> saves weather-d5b-*.png.
 
@@ -9,8 +9,7 @@ const INTRO = 91;
 const SHOT_DIR = process.env['SHOT_DIR'];
 type Ambient = { state: string };
 type Sky = { skyBadge: string; skyAlpha: number };
-const frames = (page: Page, n = 3): Promise<unknown> =>
-  page.evaluate(`new Promise((r) => { let n = ${String(n)}; const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
+const frames = (page: Page, n = 3): Promise<unknown> => framesN(page, n);
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)}, [0, 0])`);
 const sky = async (page: Page): Promise<Sky> => {
   await frames(page);
