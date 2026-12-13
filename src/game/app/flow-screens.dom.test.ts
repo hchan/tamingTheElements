@@ -56,6 +56,16 @@ describe('AppFlow.screens', () => {
     expect(r.host.children).toHaveLength(0);
   });
 
+  it('the character screen reads the store, not the local-storage mirror', async () => {
+    const r = await rig();
+    await r.store.save({ ...r.save, garrison: [{ id: 'hx', experience: 0, characterName: 'Fiara' }] });
+    localStorage.clear();
+    r.screens.character('hx').mount(r.host);
+    await flush();
+    expect(r.host.querySelector('h1')?.textContent).not.toBe('Unknown character');
+    expect(r.host.querySelector('h1')?.textContent).toBe('Fiara');
+  });
+
   it('mounts and unmounts the objectives, settings, key-binding and replay screens', async () => {
     const r = await rig();
     const expected = [

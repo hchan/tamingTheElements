@@ -21,11 +21,12 @@ afterEach(() => {
   current = null;
 });
 
-function mount(s: SaveV2 | null, param: string | null): HTMLElement {
+async function mount(s: SaveV2 | null, param: string | null): Promise<HTMLElement> {
   const host = document.createElement('div');
   document.body.append(host);
-  const screen = characterDetailsScreen({ load: () => s })(param);
+  const screen = characterDetailsScreen({ load: () => Promise.resolve(s) })(param);
   screen.mount(host);
+  await Promise.resolve();
   current = { screen, host };
   return host;
 }
@@ -34,8 +35,8 @@ const lines = (root: Element, sel: string): string[] =>
   [...root.querySelectorAll(sel)].map((e) => e.textContent);
 
 describe('character details screen in the DOM', () => {
-  it('renders name, portrait, stats and relations for the chosen hero', () => {
-    const host = mount(save(1, ['Aqua', 'Fiara']), 'h1');
+  it('renders name, portrait, stats and relations for the chosen hero', async () => {
+    const host = await mount(save(1, ['Aqua', 'Fiara']), 'h1');
     expect(host.querySelector('h1')?.textContent).toBe('Fiara');
     expect(lines(host, '.characterStats div')).toEqual([
       `Level ${String(levelFromXp(20))}`,
@@ -56,9 +57,9 @@ describe('character details screen in the DOM', () => {
     expect(host.querySelector('p.raceDescription')?.textContent).toContain('A cousin of phoenixes');
   });
 
-  it('lists one box per ability with its name heading and stat lines, as plain text', () => {
+  it('lists one box per ability with its name heading and stat lines, as plain text', async () => {
     const s = save(1, ['Fiara']);
-    const host = mount(s, 'h0');
+    const host = await mount(s, 'h0');
     const v = characterDetails({ id: 'h0', characterName: 'Fiara', experience: 10 }, 1);
     const boxes = [...host.querySelectorAll('.characterAbility')];
     expect(boxes.length).toBe(v?.abilities.length);
@@ -71,16 +72,16 @@ describe('character details screen in the DOM', () => {
     expect(host.innerHTML).not.toMatch(/<script/i);
   });
 
-  it('shows the Capture ability only after chapter 1 (the chapter comes from the save)', () => {
-    const count = (chapter: number): number =>
-      mount(save(chapter, ['Fiara']), 'h0').querySelectorAll('.characterAbility').length;
-    const c1 = count(1);
+  it('shows the Capture ability only after chapter 1 (the chapter comes from the save)', async () => {
+    const count = async (chapter: number): Promise<number> =>
+      (await mount(save(chapter, ['Fiara']), 'h0')).querySelectorAll('.characterAbility').length;
+    const c1 = await count(1);
     current?.screen.unmount();
-    const c2 = count(2);
+    const c2 = await count(2);
     expect(c2).toBe(c1 + 1);
   });
 
-  it('says "Unknown character" with a Back link for a missing id, a missing save, no id or an unknown name', () => {
+  it('says "Unknown character" with a Back link for a missing id, a missing save, no id or an unknown name', async () => {
     const cases: [SaveV2 | null, string | null][] = [
       [save(1, ['Fiara']), 'nope'],
       [null, 'h0'],
@@ -88,7 +89,7 @@ describe('character details screen in the DOM', () => {
       [save(1, ['NotAHero']), 'h0'],
     ];
     for (const [s, p] of cases) {
-      const host = mount(s, p);
+      const host = await mount(s, p);
       expect(host.querySelector('h1')?.textContent).toBe('Unknown character');
       expect(host.querySelector('.characterStats')).toBeNull();
       expect(host.querySelector('a.menuLink')?.getAttribute('href')).toBe('#garrison');
@@ -97,10 +98,29 @@ describe('character details screen in the DOM', () => {
     }
   });
 
-  it('keeps the Back link to the garrison on a found hero and removes the page on unmount', () => {
-    const host = mount(save(1, ['Terra']), 'h0');
+  it('keeps the Back link to the garrison on a found hero and removes the page on unmount', async () => {
+    const host = await mount(save(1, ['Terra']), 'h0');
     expect(host.querySelector('a.menuLink')?.getAttribute('href')).toBe('#garrison');
     current?.screen.unmount();
     expect(host.querySelector('.menuPage')).toBeNull();
+  });
+
+  it('draws nothing when the load resolves after unmount', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    let done: (v: SaveV2 | null) => void = () => undefined;
+    const screen = characterDetailsScreen({ load: () => new Promise((r) => { done = r; }) })('h0');
+    screen.mount(host);
+    screen.unmount();
+    done(save(1, ['Aqua']));
+    await Promise.resolve();
+    expect(host.querySelector('h1')).toBeNull();
+    host.remove();
+  });
+
+  it('shows the hero from an async load with an empty local-storage mirror', async () => {
+    localStorage.clear();
+    const host = await mount(save(1, ['Fiara']), 'h0');
+    expect(host.querySelector('h1')?.textContent).toBe('Fiara');
   });
 });
