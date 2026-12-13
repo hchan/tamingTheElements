@@ -9,10 +9,10 @@ import { repoRoot as ROOT } from './helpers/repo-root';
  * (`page.evaluate`, rAF waits) and take one screenshot after the wait.
  */
 
-/** `file:line` keys that may keep a screenshot in a loop, each with a one-line reason. */
-const ALLOW: Record<string, string> = {
-  'tests/e2e/damage-number-shot.spec.ts': 'manual=1 stepping: the sim is frozen between steps, so a slow shot cannot skew the sampling',
-  'tests/e2e/move-backward.spec.ts': 'SHOT_DIR-only documentation shots after the sampling; no assertion depends on them',
+/** Files that may keep a known number of screenshots in a loop (`count` offenders exactly, so a new one fails), each with a one-line reason. */
+const ALLOW: Record<string, { count: number; why: string }> = {
+  'tests/e2e/damage-number-shot.spec.ts': { count: 2, why: 'manual=1 stepping: the sim is frozen between steps, so a slow shot cannot skew the sampling' },
+  'tests/e2e/move-backward.spec.ts': { count: 1, why: 'SHOT_DIR-only documentation shots after the sampling; no assertion depends on them' },
 };
 
 const E2E = join(ROOT, 'tests/e2e');
@@ -104,6 +104,14 @@ function findOffenders(src: string): string[] {
   return out;
 }
 
+/** Offenders of one file: all of them, or for an allowed file only a mismatch with its allowed count. */
+function check(rel: string, src: string, allow: Record<string, { count: number; why: string }>): string[] {
+  const found = findOffenders(src);
+  const entry = allow[rel];
+  if (!entry) return found.map((o) => `${rel}:${o}`);
+  return found.length === entry.count ? [] : [`${rel}: allowed ${String(entry.count)} offender(s), found ${String(found.length)}: ${found.join('; ')}`];
+}
+
 describe('e2e specs keep page.screenshot out of poll loops', () => {
   it('detects the two patterns', () => {
     expect(findOffenders('await expect.poll(async () => { await page.screenshot(); return 1; }).toBe(1);')).toHaveLength(1);
@@ -111,17 +119,28 @@ describe('e2e specs keep page.screenshot out of poll loops', () => {
     expect(findOffenders('for (const s of list) { await page.screenshot(); }')).toHaveLength(0);
   });
 
-  it('has no offending screenshot outside the allow-list', () => {
+  it('counts offenders in an allowed file', () => {
+    const one = 'for (let i=0;i<3;i++) { await page.evaluate(() => __TTE__.arena.stepLive(1)); await page.screenshot(); }';
+    const extra = `${one}\nawait expect.poll(async () => { await page.screenshot(); return 1; }).toBe(1);`;
+    const allow = { 'a.spec.ts': { count: 1, why: 'known one' } };
+    expect(check('a.spec.ts', one, allow)).toEqual([]);
+    expect(check('a.spec.ts', extra, allow)).toHaveLength(1);
+    expect(check('a.spec.ts', 'await page.screenshot();', allow)).toHaveLength(1);
+  });
+
+  it('has no offending screenshot beyond the allow-list', () => {
     const bad: string[] = [];
     for (const f of specs(E2E)) {
       const rel = relative(ROOT, f);
-      if (rel in ALLOW) continue;
-      for (const o of findOffenders(readFileSync(f, 'utf8'))) bad.push(`${rel}:${o}`);
+      bad.push(...check(rel, readFileSync(f, 'utf8'), ALLOW));
     }
     expect(bad).toEqual([]);
   });
 
-  it('gives every allow-list entry a reason', () => {
-    for (const [k, v] of Object.entries(ALLOW)) expect(v.length, k).toBeGreaterThan(5);
+  it('gives every allow-list entry a reason and a positive count', () => {
+    for (const [k, v] of Object.entries(ALLOW)) {
+      expect(v.why.length, k).toBeGreaterThan(5);
+      expect(v.count, k).toBeGreaterThan(0);
+    }
   });
 });
