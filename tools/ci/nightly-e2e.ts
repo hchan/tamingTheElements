@@ -299,6 +299,7 @@ function startWatcher(d: Deps): void {
 export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'error' {
   const pStart = d.now().toISOString();
   precheckRow(d.statusDir, 'start', sha, pStart);
+  let gateCode: number | null = null; // the gate:commit exit, once known; an error after a red gate must still block the submit
   try {
     const o = d.run('git', ['remote', 'get-url', 'origin'], d.repo, d.env);
     const env = noPushEnv(d.env, originUrl(o));
@@ -315,6 +316,7 @@ export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'e
     } finally {
       if (sloDir) rmSync(sloDir, { recursive: true, force: true });
     }
+    gateCode = g.code;
     const s = makePrecheck(sha, g.code === 0, d.now().toISOString(), g);
     mkdirSync(d.statusDir, { recursive: true });
     writePrecheck(d.statusDir, s);
@@ -326,7 +328,8 @@ export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'e
     d.err(`nightly: precheck gate:commit not recorded (${e instanceof Error ? e.message : String(e)})\n`);
     recordEvidence(d.statusDir, { sha, check: 'gate-commit', verdict: 'infra-lost', coverage: 'partial', ranOn: 'mac-nightly', at: d.now().toISOString(), logRef: 'nightly-precheck.json' }, () => treeOf(d, sha));
     precheckRow(d.statusDir, 'end', sha, pStart, { endedAt: d.now().toISOString(), pass: false, reason: 'precheck error' });
-    return 'error';
+    // A known-red gate blocks the submit even when the bookkeeping threw; a thrown gate run (result unknown) keeps its 'error' (nightly-e2e-cli test).
+    return gateCode !== null && gateCode !== 0 ? 'fail' : 'error';
   }
 }
 
