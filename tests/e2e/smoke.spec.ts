@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/test';
 import { waitFor, waitForArena } from './support/wait';
 
 const READY = 'window.__TTE__ && window.__TTE__.ready === true';
