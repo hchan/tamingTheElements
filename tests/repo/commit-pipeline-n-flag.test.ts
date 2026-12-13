@@ -50,11 +50,11 @@ describe('pool-queue-depth --want', () => {
     expect(parseWant([])).toBe(0);
   });
   it('the CLI exits 2 on a bad want and never prints null', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/pool-queue-depth.ts', '--want', 'abc'], { encoding: 'utf8' });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/pool-queue-depth.ts', '--want', 'abc'], { encoding: 'utf8', timeout: 120_000 });
     expect(r.status).toBe(2);
     expect(r.stdout).not.toContain('null');
     expect(r.stderr).toContain('usage');
-    const ok = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/pool-queue-depth.ts', '--want', '3'], { encoding: 'utf8' });
+    const ok = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/pool-queue-depth.ts', '--want', '3'], { encoding: 'utf8', timeout: 120_000 });
     expect(ok.status).toBe(0);
     expect(ok.stdout).not.toContain('null');
   });

@@ -29,11 +29,11 @@ describe('evidence shadow report', () => {
 
 describe('evidence-shadow-report argv', () => {
   it('exits 2 on an unknown flag', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/evidence-shadow-report.ts', '--foo'], { encoding: 'utf8' });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/evidence-shadow-report.ts', '--foo'], { encoding: 'utf8', timeout: 120_000 });
     expect(r.status).toBe(2);
   });
   it('exits 2 on a stray extra argument', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/evidence-shadow-report.ts', 'a', 'b', 'c'], { encoding: 'utf8' });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/evidence-shadow-report.ts', 'a', 'b', 'c'], { encoding: 'utf8', timeout: 120_000 });
     expect(r.status).toBe(2);
   });
 });

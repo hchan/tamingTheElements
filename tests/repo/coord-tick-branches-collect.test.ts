@@ -6,7 +6,7 @@ import { agentBranchLines, collectAgentBranches, type AgentBranch, type GitRunne
 
 /** Runs git; stderr is captured and must stay empty. */
 const g = (cwd: string, ...a: string[]) => {
-  const r = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+  const r = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8', timeout: 60_000 });
   expect(r.stderr, `git ${a.join(' ')}`).toBe('');
   expect(r.status, `git ${a.join(' ')}`).toBe(0);
   return r.stdout.trim();
@@ -87,7 +87,7 @@ describe('collectAgentBranches', () => {
     const { repo, add } = setup();
     add('flaky');
     const real: GitRunner = (args, cwd) => {
-      const r = spawnSync('git', args, { encoding: 'utf8', cwd });
+      const r = spawnSync('git', args, { encoding: 'utf8', cwd, timeout: 60_000 });
       return { ok: r.status === 0, out: r.status === 0 ? r.stdout : '' };
     };
     const failing: GitRunner = (args, cwd) => (args[0] === 'rev-list' || args[0] === 'status' ? { ok: false, out: '' } : real(args, cwd));

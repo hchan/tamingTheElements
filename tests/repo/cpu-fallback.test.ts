@@ -9,7 +9,7 @@ describe('branchChanges (stale base)', () => {
     mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
     const dir = mkdtempSync(join(process.cwd(), '.scratch', 'cpu-fallback-'));
     try {
-      const sh = (...a: string[]): string => execFileSync('git', a, { cwd: dir, encoding: 'utf8' });
+      const sh = (...a: string[]): string => execFileSync('git', a, { cwd: dir, encoding: 'utf8', timeout: 60_000 });
       const put = (f: string, s: string): void => {
         writeFileSync(join(dir, f), s);
       };

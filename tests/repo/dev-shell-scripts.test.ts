@@ -81,6 +81,7 @@ describe('play-local.sh argument validation', () => {
       }
       const r = spawnSync('sh', [script, ...args], {
         encoding: 'utf8',
+        timeout: 60_000,
         env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, NO_OPEN: '1', PLAY_LOCAL_LOG: join(dir, 'log') },
       });
       return { status: r.status, out: r.stdout, err: r.stderr, marker: existsSync(marker) };

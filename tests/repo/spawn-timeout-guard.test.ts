@@ -15,22 +15,9 @@ const SPAWN = /\b(spawnSync|execFileSync|execSync)\(/g;
 
 const LEGACY_OFFENDERS: Record<string, number> = {
   // Measured 2026-12-13: 212 files (names relative to tests/repo), each with this many spawn calls lacking a timeout.
-  'claudetmp-scripts.test.ts': 6,
-  'clean-tree-test.test.ts': 1,
-  'commit-pipeline-n-flag.test.ts': 2,
-  'coord-tick-branches-collect.test.ts': 2,
-  'cpu-fallback.test.ts': 1,
-  'dev-shell-scripts.test.ts': 1,
   'disk-guard-90pct.test.ts': 6,
   'disk-guard-log.test.ts': 6,
   'disk-guard-tick-tiers.test.ts': 4,
-  'dropped-test-cases-cli.test.ts': 1,
-  'dropped-test-cases.test.ts': 2,
-  'evidence-shadow-report.test.ts': 2,
-  'evidence-shadow-scan.test.ts': 2,
-  'frame-hook-shutdown.test.ts': 1,
-  'git-env-isolation.test.ts': 4,
-  'git-quotepath-deploy-clean-tree.test.ts': 1,
 };
 
 /** Returns the source text of each spawn call that has no `timeout` in its argument list. */

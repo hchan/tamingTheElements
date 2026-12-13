@@ -43,7 +43,7 @@ describe('clean worktree', () => {
     const seen = withCleanWorktree(ROOT, (dir) => { tree = dir; return existsSync(join(dir, rel)); });
     expect(seen).toBe(false);
     expect(existsSync(tree)).toBe(false);
-    expect(execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: ROOT, encoding: 'utf8' })).not.toContain(tree);
+    expect(execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 })).not.toContain(tree);
   });
 
   it('contains tracked files of HEAD', () => {

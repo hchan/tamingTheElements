@@ -34,7 +34,7 @@ function lacksCleanup(src: string): boolean {
   return HOOK.test(src) && !CLEANUP.test(src);
 }
 
-const files = scannedFiles(execFileSync('git', ['ls-files', 'src'], { cwd: root, encoding: 'utf8' }));
+const files = scannedFiles(execFileSync('git', ['ls-files', 'src'], { cwd: root, encoding: 'utf8', timeout: 60_000 }));
 
 describe('frame hooks are cleaned up on shutdown', () => {
   it('scans a plausible number of src files', () => {
