@@ -66,7 +66,7 @@ describe('ai-measure.sh', () => {
     (args) => {
       const r = run(S, 'zsh', args);
       expect(r.status).toBe(2);
-      expect(existsSync(join(repoRoot, 'out'))).toBe(false);
+      expect(existsSync(join(work, 'out'))).toBe(false);
       expect(existsSync(join(repoRoot, '-x'))).toBe(false);
       noEffects();
     },
