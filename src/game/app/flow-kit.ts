@@ -101,9 +101,9 @@ export function createRigs(FlowClass: typeof AppFlow): {
     return { flow, store, navigate, replays, host, save, screens: flow.screens() };
   }
 
-  /** The garrison screen's onMatch hook is the only public way to set a pending match; set the private field directly. */
+  /** The garrison screen's onMatch hook is the only public way to set a pending match; set the private state directly. */
   function setPending(r: Rig): void {
-    (r.flow as unknown as { pending: unknown }).pending = { ui: uiFor(r.save), seed: 5 };
+    (r.flow as unknown as { ctx: { state: { pending: unknown } } }).ctx.state.pending = { ui: uiFor(r.save), seed: 5 };
   }
 
   async function pendingRig(flags: Partial<UiFlags> = {}, over: Over = {}): Promise<Rig> {
