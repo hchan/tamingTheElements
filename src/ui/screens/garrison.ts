@@ -15,9 +15,14 @@ import {
 } from './garrison-model';
 import type { MatchMode, MatchSetup, Selection } from './garrison-model';
 
+/** The save could not be read: not the same as an empty roster. */
+export interface LoadFailure {
+  readonly loadFailed: true;
+}
+
 export interface GarrisonDeps {
-  /** Reads the real save (the IndexedDB store, not the local-storage mirror); null when absent or unreadable. */
-  readonly load: () => Promise<SaveV2 | null>;
+  /** Reads the real save (the IndexedDB store, not the local-storage mirror); null when absent, a LoadFailure (or a rejection) when unreadable. */
+  readonly load: () => Promise<SaveV2 | LoadFailure | null>;
   readonly navigate: (route: string) => void;
   readonly alert: (message: string) => void;
   /** Seed for the opponent draw; the platform supplies it (core never reads a clock). */
@@ -34,13 +39,15 @@ export function avatarCss(sprite: string): string {
   return `url("${import.meta.env.BASE_URL}assets/img/map/${encodeURIComponent(sprite)}.png")`;
 }
 
+const FAILED: LoadFailure = { loadFailed: true };
+
 function browserDeps(): GarrisonDeps {
   const store = createSaveStore(() => Date.now());
   return {
     load: () =>
       store.load().then(
-        (r) => (r.ok ? r.value : null),
-        () => null,
+        (r): SaveV2 | LoadFailure | null => (r.ok ? r.value : FAILED),
+        (): LoadFailure => FAILED,
       ),
     navigate: navigateHash,
     alert: (m) => {
@@ -165,17 +172,36 @@ export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
         node = page;
         container.append(page);
         page.append(el('h1', 'heading', 'Garrison'));
-        page.setAttribute('aria-busy', 'true');
-        const loading = el('div', undefined, 'Loading heroes...');
-        loading.setAttribute('role', 'status');
-        page.append(loading);
-        // Drop the result when the screen was unmounted while the save was loading.
-        void d.load().catch(() => null).then((save) => {
-          if (node !== page) return;
-          loading.remove();
-          page.setAttribute('aria-busy', 'false');
-          showSave(d, page, save);
-        });
+        const start = (): void => {
+          page.setAttribute('aria-busy', 'true');
+          const loading = el('div', undefined, 'Loading heroes...');
+          loading.setAttribute('role', 'status');
+          page.append(loading);
+          // Drop the result when the screen was unmounted while the save was loading.
+          void d.load().catch((): LoadFailure => FAILED).then((save) => {
+            if (node !== page) return;
+            loading.remove();
+            page.setAttribute('aria-busy', 'false');
+            if (save !== null && 'loadFailed' in save) {
+              const status = el('div', undefined, 'Could not load your heroes. Try again.');
+              status.id = 'loadStatus';
+              status.setAttribute('role', 'status');
+              const retry = el('button', undefined, 'Retry');
+              retry.type = 'button';
+              retry.addEventListener('click', () => {
+                status.remove();
+                retry.remove();
+                back.remove();
+                start();
+              });
+              const back = backLink();
+              page.append(status, retry, back);
+              return;
+            }
+            showSave(d, page, save);
+          });
+        };
+        start();
       },
       unmount() {
         for (const fx of fxs.splice(0)) fx.dispose();

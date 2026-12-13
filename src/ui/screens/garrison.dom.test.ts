@@ -71,6 +71,32 @@ describe('garrison screen in the DOM', () => {
     }
   });
 
+  it('shows a retryable error, not the empty message, when the save cannot be read', async () => {
+    const failing: Partial<GarrisonDeps>[] = [
+      { load: () => Promise.reject(new Error('idb down')) },
+      { load: () => Promise.resolve({ loadFailed: true as const }) },
+    ];
+    for (const extra of failing) {
+      const h = await mount(null, extra);
+      expect(h.host.querySelector('#loadStatus[role=status]')?.textContent).toContain('Could not load your heroes');
+      expect(h.host.textContent).not.toContain('No heroes yet.');
+      expect(h.host.querySelector('a.menuLink')?.getAttribute('href')).toBe('#main');
+      h.screen.unmount();
+      h.host.remove();
+    }
+  });
+
+  it('Retry loads again and shows the heroes once the save is readable', async () => {
+    let calls = 0;
+    const h = await mount(null, {
+      load: () => (++calls === 1 ? Promise.reject(new Error('x')) : Promise.resolve(save(1, 2))),
+    });
+    h.host.querySelector<HTMLButtonElement>('#loadStatus + button')?.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.host.querySelector('#loadStatus')).toBeNull();
+    expect(row(h, 'h0')).toBeTruthy();
+  });
+
   it('renders each hero as a keyboard-operable toggle button', async () => {
     const h = await mount(save(1, 2));
     const r = row(h, 'h0');
