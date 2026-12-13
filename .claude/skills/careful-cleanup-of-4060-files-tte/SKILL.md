@@ -1,10 +1,10 @@
 ---
-name: careful-cleanup-of-4060-files
-description: Carefully inventory and (only on the owner's later confirmation) remove files on the 4060 GPU PC that THIS session created. Use when the owner types /careful-cleanup-of-4060-files or asks to clean up files on the 4060 or GPU PC. Dry run by default; never touches anything not made by this session.
+name: careful-cleanup-of-4060-files-tte
+description: Carefully inventory and (only on the owner's later confirmation) remove files on the 4060 GPU PC that THIS session created. Use when the owner types /careful-cleanup-of-4060-files-tte or asks to clean up files on the 4060 or GPU PC. Dry run by default; never touches anything not made by this session.
 allowed-tools: Bash(corepack pnpm *), Read
 ---
 
-# careful-cleanup-of-4060-files
+# careful-cleanup-of-4060-files-tte
 
 Owner rule (2026-12-01): remove unused files on the 4060 only for work YOU did, never anything not made by you, and be VERY VERY careful. When in doubt, KEEP.
 
