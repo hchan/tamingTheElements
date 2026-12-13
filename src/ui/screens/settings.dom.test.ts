@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { buildExport } from '../../game/platform/storage/export-import';
 import {
   DIFFICULTY,
   DISPLAY_SCALE,
@@ -165,6 +166,42 @@ describe('settingsScreen (DOM)', () => {
     expect(h.root.querySelector('[role=alert]')?.textContent).toContain('Could not load your save');
     expect(h.root.querySelector('form')).toBeNull();
     expect(h.root.querySelector('a')?.getAttribute('href')).toBe('#main');
+  });
+
+  it('an unreadable save offers Import save next to the alert, and importing restores the form', async () => {
+    const store = fakeStore();
+    store.loadResult = { ok: false, error: { kind: 'corrupt', message: 'bad json' } };
+    const good = newEmptyState();
+    store.importJson = () => Promise.resolve({ ok: true as const, value: good });
+    await h.mountWith(store);
+    const buttons = [...h.root.querySelectorAll('button')].map((b) => b.textContent);
+    expect(buttons).toContain('Import save');
+    expect(buttons).not.toContain('Export save');
+    expect(h.root.querySelector('form')).toBeNull();
+    vi.stubGlobal('confirm', () => true);
+    const input = h.root.querySelector<HTMLInputElement>('input[type=file]');
+    if (!input) throw new Error('no file input');
+    const file = new File([buildExport(good).text], 'save.json', { type: 'application/json' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await flush();
+    vi.unstubAllGlobals();
+    expect(h.root.querySelector('form')).not.toBeNull();
+    expect(h.root.querySelector('.settingsTransfer .settingsStatus')?.textContent).toBe('Save imported.');
+  });
+
+  it('a bad import keeps the error screen and shows the message', async () => {
+    const store = fakeStore();
+    store.loadResult = { ok: false, error: { kind: 'corrupt', message: 'bad json' } };
+    await h.mountWith(store);
+    const input = h.root.querySelector<HTMLInputElement>('input[type=file]');
+    if (!input) throw new Error('no file input');
+    const file = new File(['not json'], 'save.json');
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await flush();
+    expect(h.root.querySelector('form')).toBeNull();
+    expect(h.root.querySelector('.settingsTransfer .settingsStatus')?.textContent).toContain('not valid JSON');
   });
 
   it('unmounting before the load resolves renders nothing and a late submit writes nothing', async () => {

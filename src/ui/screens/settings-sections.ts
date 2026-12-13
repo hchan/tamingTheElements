@@ -32,8 +32,16 @@ function download(file: { filename: string; text: string }): void {
   downloadText(file.filename, file.text);
 }
 
-/** Export save / Import save buttons with a status line for validation errors. */
-export function transferControls(store: SaveStore, onImported: (save: SaveV2) => void, notice = ''): HTMLElement {
+/**
+ * Export save / Import save buttons with a status line for validation errors.
+ * `withExport` false gives an import-only control (the load-error screen, where there is nothing readable to export).
+ */
+export function transferControls(
+  store: SaveStore,
+  onImported: (save: SaveV2) => void,
+  notice = '',
+  withExport = true,
+): HTMLElement {
   const box = el('div', 'settingsTransfer');
   const status = statusEl('div', 'settingsStatus');
   status.textContent = notice;
@@ -89,7 +97,8 @@ export function transferControls(store: SaveStore, onImported: (save: SaveV2) =>
     fileInput.click();
   });
 
-  box.append(exportBtn, importBtn, fileInput, status);
+  if (withExport) box.append(exportBtn);
+  box.append(importBtn, fileInput, status);
   return box;
 }
 
