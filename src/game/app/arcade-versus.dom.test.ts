@@ -425,6 +425,25 @@ describe('arcade versus screen', () => {
     expect(host.querySelector(`#${JOIN_IN_ID}`)).toBeNull();
   });
 
+  it('unmounting on the results screen drops the join-in key listener', async () => {
+    const screen = arcadeVersusScreen(deps());
+    screen.mount(host);
+    submit();
+    await flush();
+    lastOpts().onResult(result());
+    expect(host.textContent).toContain('Press to join in');
+    screen.unmount();
+    const press = (key: string): boolean => {
+      const ev = new KeyboardEvent('keydown', { key, cancelable: true });
+      document.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    // J is the leak's tell. (Escape is not asserted: earlier tests in this file leave their own screens mounted,
+    // and those still preventDefault Escape.)
+    expect(press('j')).toBe(false);
+    expect(host.textContent).not.toContain('Pick your hero');
+  });
+
   it('a stale Phaser import is ignored after unmount', async () => {
     const screen = arcadeVersusScreen(deps());
     screen.mount(host);
