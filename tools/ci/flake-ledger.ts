@@ -63,7 +63,19 @@ export function rollUp(ledger: Ledger): SpecStat[] {
   return [...m.values()];
 }
 
-const USAGE = 'usage: flake-ledger.ts merge <summary.json...>';
+export type LedgerRead = { ok: true; ledger: Ledger } | { ok: false; error: string };
+
+/** Reads the ledger file ({} when absent). A torn or unreadable file is an error result naming the path; callers must never overwrite it. */
+export function readLedger(path: string): LedgerRead {
+  if (!existsSync(path)) return { ok: true, ledger: {} };
+  try {
+    return { ok: true, ledger: JSON.parse(readFileSync(path, 'utf8')) as Ledger };
+  } catch (e) {
+    return { ok: false, error: `flake-ledger: ${path} unreadable (${(e as Error).message})` };
+  }
+}
+
+const USAGE ='usage: flake-ledger.ts merge <summary.json...>';
 
 export function main(argv: readonly string[]): number {
   const [cmd, ...files] = argv;
@@ -75,11 +87,24 @@ export function main(argv: readonly string[]): number {
     process.stderr.write(`${USAGE}\n`);
     return 2;
   }
-  let ledger: Ledger = existsSync(LEDGER_PATH) ? (JSON.parse(readFileSync(LEDGER_PATH, 'utf8')) as Ledger) : {};
+  const read = readLedger(LEDGER_PATH);
+  if (!read.ok) {
+    process.stderr.write(`${read.error}\n`);
+    return 2;
+  }
+  let ledger: Ledger = read.ledger;
   const now = new Date().toISOString();
   const night: SpecStat[] = [];
+  const summaries: SummaryRow[][] = [];
   for (const f of files) {
-    const rows = JSON.parse(readFileSync(f, 'utf8')) as SummaryRow[];
+    try {
+      summaries.push(JSON.parse(readFileSync(f, 'utf8')) as SummaryRow[]);
+    } catch (e) {
+      process.stderr.write(`flake-ledger: ${f} unreadable (${(e as Error).message})\n`);
+      return 2;
+    }
+  }
+  for (const rows of summaries) {
     ledger = mergeSummary(ledger, rows, now);
     night.push(...rollUp(mergeSummary({}, rows, now)));
   }

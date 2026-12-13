@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { parseArgs } from '../../tools/ci/flake-hunt';
+import { describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs, runAndRecord } from '../../tools/ci/flake-hunt';
 
 describe('flake-hunt parseArgs', () => {
   it('rejects unknown arguments', () => {
@@ -20,5 +22,26 @@ describe('flake-hunt parseArgs', () => {
     expect(() => parseArgs(['--budget-min', 'Infinity'])).toThrow(/positive/);
     expect(() => parseArgs(['--budget-min', '0x10'])).toThrow(/positive/);
     expect(() => parseArgs(['--repeat', '1e1'])).toThrow(/positive/);
+  });
+});
+
+describe('flake-hunt runAndRecord torn ledger', () => {
+  it('leaves a torn ledger untouched, names its path, and keeps the run status', () => {
+    const dir = mkdtempSync(join('.scratch', 'torn-hunt-'));
+    const ledgerPath = join(dir, 'ledger.json');
+    writeFileSync(ledgerPath, '{"a.spec.ts: t": {"runs":');
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      const deps = { summaryPath: join(dir, 'none.json'), ledgerPath, now: () => 'n', clock: () => 0 };
+      expect(runAndRecord(['a.spec.ts'], 2, { ...deps, run: () => ({ status: 3 }) })).toBe(3);
+      expect(runAndRecord(['a.spec.ts'], 2, { ...deps, run: () => ({ status: 0 }) })).toBe(2);
+      expect(err.mock.calls.map((c) => String(c[0])).join('')).toContain(ledgerPath);
+      expect(readFileSync(ledgerPath, 'utf8')).toBe('{"a.spec.ts: t": {"runs":');
+    } finally {
+      err.mockRestore();
+      out.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

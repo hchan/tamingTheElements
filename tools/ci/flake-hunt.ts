@@ -4,7 +4,7 @@
 // summary (runs = repeat, passes = repeat on exit 0 else 0) so the PC time is never lost. Refuses CI=1, TTE_E2E_LOCAL and a missing PC remote. --dry-run prints and runs nothing.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { LEDGER_PATH, mergeSummary, rollUp, type Ledger, type SpecStat, type SummaryRow } from './flake-ledger';
+import { LEDGER_PATH, mergeSummary, readLedger, rollUp, type Ledger, type SpecStat, type SummaryRow } from './flake-ledger';
 
 export const DEFAULT_SPEC_MS = 60_000;
 const ROUTER_SUMMARY = '.scratch/pc-flake-summary.json';
@@ -83,17 +83,24 @@ export interface RecordDeps {
 export function runAndRecord(specs: readonly string[], repeat: number, d: RecordDeps): number {
   const t0 = d.clock();
   let status: number | null = null;
+  let ledgerBad = false;
   try {
     status = d.run().status;
   } finally {
     const rows = readSummary(d.summaryPath) ?? fallbackRows(specs, repeat, status, d.clock() - t0);
-    const prev = existsSync(d.ledgerPath) ? (JSON.parse(readFileSync(d.ledgerPath, 'utf8')) as Ledger) : {};
-    const merged = mergeSummary(prev, rows, d.now());
-    const sorted = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : 1)));
-    writeFileSync(d.ledgerPath, `${JSON.stringify(sorted, null, 2)}\n`);
-    process.stdout.write(`flake hunt: ledger written to ${d.ledgerPath} (${String(Object.keys(sorted).length)} entries)\n`);
+    const prev = readLedger(d.ledgerPath);
+    if (prev.ok) {
+      const merged = mergeSummary(prev.ledger, rows, d.now());
+      const sorted = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : 1)));
+      writeFileSync(d.ledgerPath, `${JSON.stringify(sorted, null, 2)}\n`);
+      process.stdout.write(`flake hunt: ledger written to ${d.ledgerPath} (${String(Object.keys(sorted).length)} entries)\n`);
+    } else {
+      ledgerBad = true;
+      process.stderr.write(`${prev.error}\nflake hunt: ledger left untouched, this run's summary rows were not recorded\n`);
+    }
   }
-  return status ?? 1;
+  if (status === null) return 1;
+  return status === 0 && ledgerBad ? 2 : status;
 }
 
 export interface HuntArgs {
@@ -138,8 +145,12 @@ function main(): void {
     .filter((f) => f.endsWith('.spec.ts'))
     .sort()
     .map((f) => `tests/e2e/${f}`);
-  const ledger = existsSync(LEDGER_PATH) ? (JSON.parse(readFileSync(LEDGER_PATH, 'utf8')) as Ledger) : {};
-  const specs = pickSlice(all, ledger, budget, repeat);
+  const read = readLedger(LEDGER_PATH);
+  if (!read.ok) {
+    process.stderr.write(`${read.error}\n`);
+    process.exit(2);
+  }
+  const specs = pickSlice(all, read.ledger, budget, repeat);
   const cmd = command(specs, repeat);
   process.stdout.write(
     `flake hunt: ${String(specs.length)}/${String(all.length)} specs, budget ${String(budget)} min, repeat ${String(repeat)}\n${specs.join('\n')}\n$ ${cmd.join(' ')}\n`,
