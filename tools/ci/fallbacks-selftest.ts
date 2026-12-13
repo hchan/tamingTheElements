@@ -82,8 +82,18 @@ export async function runSelftest(root: string): Promise<Scenario[]> {
 export const verdict = (s: Scenario): string => `${s.id}: ${!s.fired ? 'NOT fired' : s.worked ? 'fired+worked' : 'fired+failed'}, log line ${s.logged ? 'written' : 'MISSING'}, report ${s.reported ? 'counts it' : 'MISSES it'}`;
 export const allGood = (r: readonly Scenario[]): boolean => r.length === FALLBACK_IDS.length && r.every((s) => s.fired && s.worked && s.logged && s.reported);
 
+export const USAGE = 'usage: tsx tools/ci/fallbacks-selftest.ts [output-dir]';
+
+export function parseArgs(argv: readonly string[]): { dir?: string; error?: string } {
+  const rest = argv.filter((a) => a !== '--');
+  if (rest.length > 1 || rest.some((a) => a.startsWith('-'))) return { error: USAGE };
+  return rest[0] === undefined ? {} : { dir: rest[0] };
+}
+
 if (process.argv[1]?.endsWith('fallbacks-selftest.ts')) {
-  const arg = process.argv.slice(2).find((a) => a !== '--');
+  const parsed = parseArgs(process.argv.slice(2));
+  if (parsed.error) { process.stderr.write(`${parsed.error}\n`); process.exit(2); }
+  const arg = parsed.dir;
   const scratch = resolve(repoRoot, '.scratch');
   mkdirSync(scratch, { recursive: true });
   const root = arg ? resolve(arg) : mkdtempSync(join(scratch, 'fallbacks-selftest-'));
