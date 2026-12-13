@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import vm from 'node:vm';
 import { ORACLE_PRIVATE } from '../../src/testing/legacy/oracle';
 import { repoRoot as root } from '../repo-root';
+import { rejectArgs } from './bake-rig-args';
 
 type Frames = [number, number][];
 export interface SpriteEntry {
@@ -167,6 +168,14 @@ export function buildManifest(): LegacyManifest {
 
 export const MANIFEST_PATH = resolve(root, 'src/game/assets/manifest.generated.json');
 
-if (import.meta.main) {
-  writeFileSync(MANIFEST_PATH, `${JSON.stringify(buildManifest(), null, 2)}\n`);
+/** Rejects any argument (--help prints usage, exit 0; anything else exit 2) before building, so a stray flag never overwrites the manifest. */
+export function main(
+  argv: readonly string[],
+  write: (json: string) => void = (json) => writeFileSync(MANIFEST_PATH, json),
+  build: () => LegacyManifest = buildManifest,
+): void {
+  rejectArgs(argv, 'tsx tools/assets/extract-legacy-manifest.ts');
+  write(`${JSON.stringify(build(), null, 2)}\n`);
 }
+
+if (import.meta.main) main(process.argv.slice(2));
