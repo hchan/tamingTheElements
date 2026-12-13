@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { expectIdrefsResolve } from '@ui/aria-idrefs-testkit';
 import { createPauseDialog, pauseHint, PAUSE_GIVE_UP_ID, PAUSE_OVERLAY_ID, type PauseDialog } from './pause-dialog';
 
 let dialog: PauseDialog | undefined;
@@ -181,6 +182,14 @@ describe('createPauseDialog (DOM)', () => {
     expect(status?.textContent).toBe('Press Give up again to confirm.');
     dialog.close();
     expect(status?.textContent).toBe('');
+  });
+
+  it('aria-labelledby and aria-describedby resolve to the title and the hint text', () => {
+    dialog = open();
+    const overlay = document.getElementById(PAUSE_OVERLAY_ID) as HTMLElement;
+    expect(expectIdrefsResolve(overlay)).toEqual(['pauseTitle', 'pauseHint']);
+    expect(overlay.querySelector('#pauseTitle')?.textContent).toBe('Paused');
+    expect(overlay.querySelector('#pauseHint')?.textContent).toBe(pauseHint());
   });
 
   it('has no Give up button without onConcede (tour, tester, Online)', () => {
