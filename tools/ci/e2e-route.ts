@@ -327,7 +327,8 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     if (note.id) lastId = note.id;
     info.badSha = warnHead(d, cwd, note.ran) || !!note.shaMismatch || unknownSha(note, x);
     info.badRanSha = info.badSha ? note.ran : undefined;
-    ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info.badRanSha ? headMismatchTag(note.ran, headOf(cwd), baseOf(d, cwd, note.ran)) : ''}`;
+    // This attempt's job only: a reattach runs the earlier job (lastId); a submit that never happened must not name a previous attempt's job.
+    ranOn = `PC (job ${note.id ?? (step.attach ? lastId : undefined) ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info.badRanSha ? headMismatchTag(note.ran, headOf(cwd), baseOf(d, cwd, note.ran)) : ''}`;
     io.noteExit(x);
     code = x;
     h.last = { where: 'pc', exit: x, ...(note.stage ? { stage: note.stage } : {}) };
