@@ -84,6 +84,13 @@ function num(v: string | undefined, def: number, name: string, min = 0): number 
   return n;
 }
 
+/** `--difficulty` value: a positive plain decimal (no empty, hex, exponent, sign or zero); undefined gives 1. */
+function parseDifficulty(v: string | undefined): number {
+  if (v === undefined) return 1;
+  if (!/^\d+(\.\d+)?$/.test(v) || Number(v) <= 0) throw new Error(`--difficulty must be a positive number, got "${v}"`);
+  return Number(v);
+}
+
 export function parseRuleOptions(
   ruleset: string | undefined,
   teamSize: string | undefined,
@@ -122,12 +129,15 @@ export function main(argv: readonly string[]): number {
         style: { type: 'boolean' },
       },
     });
+    if (values.tournament === true && (values.a !== undefined || values.b !== undefined)) throw new Error('--a/--b cannot be used with --tournament');
+    if (values.tournament !== true && values.style === true) throw new Error('--style needs --tournament');
+    if (values.cc === true && values.ruleset !== 'arcade') throw new Error('--cc needs --ruleset arcade');
     const base = {
       agents: parseAgents(values.agents),
       seeds: num(values.seeds, values.tournament === true ? 2 : 10, 'seeds', 1),
       seed: num(values.seed, 1, 'seed'),
       level: num(values.level, 1, 'level'),
-      difficulty: num(values.difficulty, 1, 'difficulty'),
+      difficulty: parseDifficulty(values.difficulty),
       ...(values['max-ticks'] === undefined ? {} : { maxTicks: num(values['max-ticks'], DEFAULT_MAX_TICKS, 'max-ticks', 1) }),
       stalemateTicks: num(values['stalemate-ticks'], DEFAULT_STALEMATE_TICKS, 'stalemate-ticks', 1),
       ...parseRuleOptions(values.ruleset, values['team-size'], values['ai-level']),
