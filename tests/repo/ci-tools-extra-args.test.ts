@@ -11,6 +11,7 @@ function run(script: string, args: string[]): { code: number | null; err: string
   const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', `tools/ci/${script}`, ...args], {
     cwd: root,
     encoding: 'utf8',
+    timeout: 120_000,
     env: { ...process.env, HOME: home, TTE_GATE_FALLBACK_LOG: join(home, 'fb.jsonl') },
   });
   return { code: r.status, err: r.stderr };

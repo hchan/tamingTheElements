@@ -17,7 +17,7 @@ describe('builders leave a clean worktree', () => {
   it('.gitignore covers root scratch logs and a node_modules symlink', () => {
     let ignored = true;
     try {
-      execFileSync('git', ['check-ignore', '-q', '--no-index', '.scratch-foo.log']);
+      execFileSync('git', ['check-ignore', '-q', '--no-index', '.scratch-foo.log'], { timeout: 60_000 });
     } catch {
       ignored = false;
     }

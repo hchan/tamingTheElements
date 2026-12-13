@@ -26,7 +26,7 @@ describe('bakeoff-table', () => {
 
   describe('cli', () => {
     const run = (...args: string[]) =>
-      spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/bench/bakeoff-table.ts', ...args], { encoding: 'utf8' });
+      spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/bench/bakeoff-table.ts', ...args], { encoding: 'utf8', timeout: 120_000 });
     it('prints usage and exits 2 with no or one argument', () => {
       for (const args of [[], ['only.json']]) {
         const r = run(...args);

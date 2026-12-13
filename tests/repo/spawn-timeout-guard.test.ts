@@ -15,19 +15,6 @@ const SPAWN = /\b(spawnSync|execFileSync|execSync)\(/g;
 
 const LEGACY_OFFENDERS: Record<string, number> = {
   // Measured 2026-12-13: 212 files (names relative to tests/repo), each with this many spawn calls lacking a timeout.
-  'auto-queue-chain-read-candidates.test.ts': 2,
-  'auto-queue-chain.test.ts': 1,
-  'bakeoff-table.test.ts': 1,
-  'base-check-deps.test.ts': 1,
-  'browser-slot.test.ts': 3,
-  'builder-result-exit-usage-hint.test.ts': 1,
-  'builder-result-file.test.ts': 4,
-  'builder-result-flag-validation.test.ts': 2,
-  'builder-result-missing-gate-log.test.ts': 2,
-  'builder-worktree-rule.test.ts': 1,
-  'check-pc-changed-files.test.ts': 1,
-  'ci-tools-extra-args.test.ts': 1,
-  'claude-prompt-script-refs.test.ts': 1,
   'claudetmp-scripts.test.ts': 6,
   'clean-tree-test.test.ts': 1,
   'commit-pipeline-n-flag.test.ts': 2,
