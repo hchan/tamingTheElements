@@ -18,5 +18,5 @@ describe('integrate-roster24-fx-art hero lookup', () => {
       expect(r.status, `${k}: ${r.stderr}`).toBe(2);
       expect(r.stderr).toContain('usage:');
     }
-  }, 60000);
+  });
 });

@@ -17,7 +17,7 @@ describe('bake-source-hash CLI args', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('usage');
     expect(readFileSync(pinPath, 'utf8')).toBe(before);
-  }, 30000);
+  });
 
   it('--help exits 0 and leaves the pin alone', () => {
     const before = readFileSync(pinPath, 'utf8');
@@ -25,5 +25,5 @@ describe('bake-source-hash CLI args', () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('usage');
     expect(readFileSync(pinPath, 'utf8')).toBe(before);
-  }, 30000);
+  });
 });
