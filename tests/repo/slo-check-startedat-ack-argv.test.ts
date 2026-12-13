@@ -17,7 +17,7 @@ beforeEach(() => {
   mkdirSync(scratch, { recursive: true });
   repo = mkdtempSync(join(scratch, 'slo-startedat-'));
   gitInit(repo, ['-b', 'main']);
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo, timeout: 60_000 });
   gateDir = join(repo, '.git', 'tte-gate');
   mkdirSync(join(gateDir, 'rest'), { recursive: true });
   writeFileSync(join(gateDir, 'rest', 'nightly-status.json'), JSON.stringify({ state: 'pass', startedAt: new Date(2026, 10, 29, 10, 5).toISOString() }));

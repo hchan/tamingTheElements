@@ -46,7 +46,7 @@ describe('returnedToBrainstormText', () => {
 });
 
 describe('moveToBrainstorm (apply step)', () => {
-  const run = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8' });
+  const run = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8', timeout: 60_000 });
   const mk = (): string => {
     const root = scratchDir('idea-move-');
     run(root, 'init', '-q');
