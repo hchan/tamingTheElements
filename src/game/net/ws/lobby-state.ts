@@ -51,6 +51,8 @@ export interface LobbyState {
   readonly staleCreates: number;
   /** Code of a ROOM_JOIN awaiting its answer. */
   readonly joining: string | undefined;
+  /** `nowMs` the pending join went out; see LOBBY_JOIN_TIMEOUT_MS. */
+  readonly joiningAtMs: number;
   /** My room's TTL ran out or the relay no longer knows it. */
   readonly expired: boolean;
   readonly match: LobbyMatch | undefined;
@@ -70,8 +72,11 @@ export type LobbyEvent =
 export interface LobbyStep { readonly state: LobbyState; readonly send: readonly Uint8Array[] }
 
 export function initialLobbyState(): LobbyState {
-  return { connected: false, supported: false, mismatch: undefined, rows: [], rowsAtMs: 0, lastHost: undefined, hosted: undefined, opening: false, openingPrivate: false, staleCreates: 0, joining: undefined, expired: false, match: undefined, issue: undefined, nextPollMs: 0 };
+  return { connected: false, supported: false, mismatch: undefined, rows: [], rowsAtMs: 0, lastHost: undefined, hosted: undefined, opening: false, openingPrivate: false, staleCreates: 0, joining: undefined, joiningAtMs: 0, expired: false, match: undefined, issue: undefined, nextPollMs: 0 };
 }
+
+/** How long a ROOM_JOIN may stay unanswered before the client gives up on it. */
+export const LOBBY_JOIN_TIMEOUT_MS = 15_000;
 
 /** Rows to show: everyone's open games except my own. */
 export function openGames(s: LobbyState, nowMs?: number): readonly LobbyRow[] {
@@ -109,7 +114,7 @@ export function lobbyStep(s: LobbyState, e: LobbyEvent, cfg: LobbyConfig): Lobby
       const code = e.code.toUpperCase();
       const f = encodeRoomJoin(code);
       if (!live(s) || s.joining || s.hosted || s.opening || s.match || !f) return { state: s, send: [] };
-      return { state: { ...s, joining: code, issue: undefined }, send: [f] };
+      return { state: { ...s, joining: code, joiningAtMs: e.nowMs, issue: undefined }, send: [f] };
     }
   }
 }
@@ -125,6 +130,8 @@ const live = (s: LobbyState): boolean => s.connected && s.supported;
 function onTick(s: LobbyState, nowMs: number, cfg: LobbyConfig): LobbyStep {
   let st = s;
   if (st.hosted && nowMs >= st.hosted.expiresMs) st = { ...st, hosted: undefined, expired: true };
+  // A join the relay never answered (the frame went to a dead socket) must not block every later join and host.
+  if (st.joining && nowMs - st.joiningAtMs >= LOBBY_JOIN_TIMEOUT_MS) st = { ...st, joining: undefined, issue: 'no-room' };
   if (st.rows.some((r) => staleRow(st, r, nowMs))) st = { ...st, rows: st.rows.filter((r) => !staleRow(st, r, nowMs)) };
   if (!live(st) || st.match || nowMs < st.nextPollMs) return { state: st, send: [] };
   const f = encodeLobbyList(cfg.flags);

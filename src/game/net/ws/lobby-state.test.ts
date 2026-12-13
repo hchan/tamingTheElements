@@ -279,3 +279,19 @@ describe('busy answer to an open', () => {
     expect(s.issue).toBeUndefined();
   });
 });
+
+describe('join on a dead send', () => {
+  it('joining clears within the deadline and a following host sends its frame', () => {
+    const relay = new FakeLobbyRelay({ now: () => 0 });
+    let s: LobbyState = initialLobbyState();
+    s = lobbyStep(s, { t: 'frame', nowMs: 0, bytes: welcome(PROTOCOL_VERSION, relay.caps) }, cfg).state;
+    // The link drops every frame: the reducer's `send` output is never delivered.
+    s = lobbyStep(s, { t: 'join', nowMs: 0, code: 'ABCDEF' }, cfg).state;
+    expect(s.joining).toBe('ABCDEF');
+    s = lobbyStep(s, { t: 'tick', nowMs: 60_000 }, cfg).state;
+    expect(s.joining).toBeUndefined();
+    expect(s.issue).toBe('no-room');
+    const h = lobbyStep(s, { t: 'host', nowMs: 60_000, name: 'duel', element: 1, pingHint: 0 }, cfg);
+    expect(h.send).toHaveLength(1);
+  });
+});
