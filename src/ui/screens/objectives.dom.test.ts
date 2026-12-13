@@ -221,4 +221,45 @@ describe('objectives screen in the DOM', () => {
     });
     expect(h2.querySelector('#playerTitle')).toBeNull();
   });
+
+  describe('load failure', () => {
+    const mountRaw = async (s: FakeStore): Promise<HTMLElement> => {
+      host = document.createElement('div');
+      document.body.append(host);
+      objectivesScreen({ store: s, navigate: () => undefined, captureKey: () => 'C' }).mount(host);
+      await vi.waitFor(() => {
+        expect(host?.querySelector('#loadStatus')).not.toBeNull();
+      });
+      return host;
+    };
+    const failures: [string, (s: FakeStore) => void][] = [
+      ['a rejected load', (s) => { s.load = () => Promise.reject(new Error('idb down')); }],
+      ['an ok:false load', (s) => { s.loadResult = { ok: false, error: { kind: 'storage', message: 'x' } }; }],
+    ];
+    for (const [name, arrange] of failures) {
+      it(`shows an error with Retry and Back for ${name}, not a fresh view`, async () => {
+        const s = store({ ok: true, value: save(2, 0) });
+        arrange(s);
+        const h = await mountRaw(s);
+        expect(h.querySelector('#loadStatus')?.textContent).toBe('Could not load your progress. Try again.');
+        expect(h.querySelector('.objectiveLine')).toBeNull();
+        expect(h.querySelector('#captureNotice')).toBeNull();
+        expect(h.querySelector('#playerTitle')).toBeNull();
+        expect(h.querySelector('button')?.textContent).toBe('Retry');
+        expect(h.querySelector('a.menuLink')).not.toBeNull();
+      });
+    }
+
+    it('Retry loads again and shows the progress once the save is readable', async () => {
+      const s = store({ ok: false, error: { kind: 'storage', message: 'x' } });
+      const h = await mountRaw(s);
+      s.loadResult = { ok: true, value: save(2, 0) };
+      h.querySelector<HTMLButtonElement>('button')?.click();
+      await vi.waitFor(() => {
+        expect(h.querySelector('#captureNotice')).not.toBeNull();
+      });
+      expect(h.querySelector('#loadStatus')).toBeNull();
+      expect(s.loads).toBe(2);
+    });
+  });
 });
