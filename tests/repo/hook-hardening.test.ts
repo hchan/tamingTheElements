@@ -34,7 +34,11 @@ describe('pre-push-local-ci.sh docs-only rule and fail-closed', () => {
     const r = spawnSync('bash', [PUSH], {
       input: JSON.stringify({ cwd, tool_input: { command } }),
       encoding: 'utf8',
-      env: { ...cleanEnv(), PATH: `${bin}:${dirname(process.execPath)}:${process.env.PATH ?? ''}`, CLAUDE_PROJECT_DIR: repo, FAKE_BIN: bin },
+      // The hook's watchdog (`sleep $BUDGET` in a background subshell) can delay its exit by up to the budget when the
+      // post-step `wait` does not see the kill (seen once on the PC, first test: 845 s with the default 840 s budget). A small
+      // budget bounds that to seconds; the stubbed pnpm exits at once, so the budget never fires on a healthy run.
+      timeout: 60_000,
+      env: { ...cleanEnv(), TTE_PUSH_HOOK_BUDGET_SEC: '20', PATH: `${bin}:${dirname(process.execPath)}:${process.env.PATH ?? ''}`, CLAUDE_PROJECT_DIR: repo, FAKE_BIN: bin },
     });
     return { code: r.status, err: r.stderr };
   };
