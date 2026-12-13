@@ -24,7 +24,7 @@ describe('Board scene announcer', () => {
       off: vi.fn((ev: string) => { handlers.delete(ev); }),
     };
     const scene = new Board();
-    Object.assign(scene, { add: { graphics: () => gfx, text: () => text }, input: { keyboard: { on: vi.fn(), off: vi.fn() } }, events, scale: { width: 800, height: 600 } });
+    Object.assign(scene, { add: { graphics: () => gfx, text: () => text }, input: { keyboard: { on: vi.fn(), off: vi.fn() } }, events, game: { events: { on: vi.fn(), off: vi.fn() } }, scale: { width: 800, height: 600 } });
     scene.create(newBoardRun(1));
 
     handlers.get('board-line')?.('Player one to move.');
