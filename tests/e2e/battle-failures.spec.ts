@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   ARENA_READY,
+  collectErrors,
   fixture,
   goToHash,
   killEnemy,
@@ -23,6 +24,7 @@ for (const [flag, title] of [
   ['failGame', 'The battle could not start'],
 ] as const) {
   test(`${flag}: the battle screen shows an error with a way back, no hang and no leaked listeners`, async ({ page }) => {
+    const errors = collectErrors(page);
     await openBattle(page, flag);
     const alert = page.getByRole('alert');
     await expect(alert.getByRole('heading', { name: title })).toBeVisible();
@@ -32,10 +34,12 @@ for (const [flag, title] of [
     await waitForRoute(page, '#main');
     await page.evaluate(`window.__TTE__.settled()`);
     expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(0);
+    expect(errors).toEqual([]);
   });
 }
 
 test('failSave: the result is still shown with a clear message and a retry that works', async ({ page }) => {
+  const errors = collectErrors(page);
   await openBattle(page, 'failSave');
   await waitFor(page, 'arena ready after openBattle(failSave)', ARENA_READY);
   await killEnemy(page);
@@ -47,4 +51,5 @@ test('failSave: the result is still shown with a clear message and a retry that 
   await expect(page.locator('#retrySave')).toHaveCount(0);
   await page.evaluate(`window.__TTE__.settled()`);
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(0);
+  expect(errors).toEqual([]);
 });
