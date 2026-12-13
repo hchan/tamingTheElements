@@ -32,8 +32,12 @@ for (const slug of HEROES) {
       await step(page, 200);
       // The result card: wait for the approved still when this hero has one (heroes without one keep the portrait card). The victory
       // still is the hero's cut-out art in a gold glow, so it looks like the portrait (abyssor's does); it is `.matchEndStill` in the DOM.
-      await page.locator('.matchEndMain').waitFor({ timeout: 5_000 }).catch(() => undefined);
-      await page.locator('.matchEndStill, .matchEndKoStill').first().waitFor({ timeout: 5_000 }).catch(() => undefined);
+      // The card itself is a hard wait: a card that never renders must fail, not be screenshotted as whatever is on screen.
+      await page.locator('.matchEndMain').waitFor({ timeout: 5_000 });
+      // The still stays a soft wait (a hero without one keeps the portrait card), but a timeout is recorded as a test annotation.
+      await page.locator('.matchEndStill, .matchEndKoStill').first().waitFor({ timeout: 5_000 }).catch(() => {
+        info.annotations.push({ type: 'no-still', description: `${slug} ${kind}: no result-card still within 5 s, portrait card shot` });
+      });
       await raf(page);
       await shot(`${kind}-card`, true);
     }
