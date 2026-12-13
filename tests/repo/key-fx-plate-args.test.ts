@@ -52,5 +52,5 @@ describe('key-fx-plate write failure', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain(`error: cannot write ${dst}: `);
     expect(r.stderr).not.toContain('    at ');
-  }, 60000);
+  });
 });
