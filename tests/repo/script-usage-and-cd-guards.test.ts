@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { repoRoot as ROOT } from './helpers/repo-root';
 
 // Idea: script-usage-and-cd-guards.
-const tracked = spawnSync('git', ['ls-files', 'tools/**/*.sh'], { cwd: ROOT, encoding: 'utf8' })
+const tracked = spawnSync('git', ['ls-files', 'tools/**/*.sh'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 })
   .stdout.split('\n')
   .filter(Boolean);
 

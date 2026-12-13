@@ -118,7 +118,7 @@ describe('nightly launchd template', () => {
     expect(text).toContain('<string>tick</string>');
     expect(JOBS).not.toContain(PC_GATE_JOB);
     expect(m).not.toMatch(/\/Users\/|\.ssh|\b\d{1,3}(?:\.\d{1,3}){3}\b|@/);
-    const dry = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { encoding: 'utf8' });
+    const dry = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { timeout: 120_000, encoding: 'utf8' });
     expect(dry.stdout).toContain('dev.tte.pc-gate-tick.plist');
   });
   it('redmain fix tick is a 600 s interval job without an Hour key, installed by default', () => {
@@ -129,7 +129,7 @@ describe('nightly launchd template', () => {
     expect(text).toContain('<string>tools/ci/redmain-fix.ts</string>');
     expect(text).toContain('<string>tick</string>');
     expect(JOBS).not.toContain(REDMAIN_JOB);
-    const dry = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { encoding: 'utf8' });
+    const dry = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { timeout: 120_000, encoding: 'utf8' });
     expect(dry.stdout).toContain('dev.tte.redmain-fix-tick.plist');
   });
   it('push slot 23:00 is a calendar job running push-slot.ts --slot 23, kept out of JOBS, installed by default', () => {
@@ -142,7 +142,7 @@ describe('nightly launchd template', () => {
     expect(text).toMatch(/<string>--slot<\/string>\s*<string>23<\/string>/);
     expect(text).toMatch(/<key>Hour<\/key>\s*<integer>23<\/integer>\s*<key>Minute<\/key>\s*<integer>0<\/integer>/);
     expect(JOBS).not.toContain(job);
-    const dry = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { encoding: 'utf8' });
+    const dry = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { timeout: 120_000, encoding: 'utf8' });
     expect(dry.stdout).toContain('dev.tte.nightly-push-2300.plist');
     expect(dry.stdout).toContain('/Library/Logs/dev.tte.nightly-push-2300.log');
   });
@@ -150,7 +150,7 @@ describe('nightly launchd template', () => {
 
 describe('tools/ci/nightly-install.ts argv', () => {
   it('exits 2 with a usage line on an unknown flag', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run', '--foo'], { encoding: 'utf8' });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run', '--foo'], { timeout: 120_000, encoding: 'utf8' });
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/usage/);
   });

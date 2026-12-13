@@ -5,10 +5,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { bisectRedMain, blameCandidates, firstFailing, type Probe, type Run } from '../../tools/ci/redmain-bisect';
 
 const run: Run = (args, cwd) => {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const r = spawnSync('git', args, { timeout: 60_000, cwd, encoding: 'utf8' });
   return { code: r.status ?? 1, stdout: r.stdout };
 };
-const g = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
+const g = (cwd: string, ...a: string[]): string => execFileSync('git', a, { timeout: 60_000, cwd, encoding: 'utf8' }).trim();
 let dirs: string[] = [];
 afterEach(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); dirs = []; });
 
