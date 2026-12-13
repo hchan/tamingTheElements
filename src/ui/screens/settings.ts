@@ -207,8 +207,11 @@ function submitHandler(
   touchShown: boolean,
   isAlive: () => boolean,
 ): (e: Event) => void {
+  let inFlight = false;
   return (e) => {
     e.preventDefault();
+    if (inFlight) return;
+    inFlight = true;
     const values = readForm(form);
     const touch = touchShown ? readTouchForm(form) : readTouchLayout();
     // Apply onto the freshest stored save (an import or another tab may have changed it) and never
@@ -221,19 +224,21 @@ function submitHandler(
       }
       const next = applySettings(r.value, values);
       const w = await store.save(next);
-      if (!isAlive()) return;
       if (!w.ok) {
-        status.textContent = `Could not save settings. ${describeError(w.error)}`;
+        if (isAlive()) status.textContent = `Could not save settings. ${describeError(w.error)}`;
         return;
       }
+      // The write succeeded, so the global effects apply even if the player already left the screen.
       applyUiScale(next.displaySettings);
       applyA11y(next);
       writeTouchLayout(touch);
       applyTouchLayout(touch);
-      navigateHash('main');
+      if (isAlive()) navigateHash('main');
     }).catch(() => {
       // A rejecting store (not a failed Result) must still tell the user the save did not happen.
       if (isAlive()) status.textContent = 'Could not save settings.';
+    }).finally(() => {
+      inFlight = false;
     });
   };
 }
