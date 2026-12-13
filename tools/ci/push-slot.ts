@@ -15,6 +15,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { gitCommonDirOrExit } from './git-common-dir';
 import { lockPath } from './nightly-fix-state';
 import { lockDead, parseLockPid } from './nightly-lock';
 import { osLocalMinutes } from './os-local-clock';
@@ -176,7 +177,7 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
   const slot = slotArg(argv);
   if (!slot) { process.stderr.write('usage: push-slot.ts --slot 23|02|05\n'); return 2; }
   const repo = resolve(import.meta.dirname, '../..');
-  const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
+  const common = gitCommonDirOrExit(repo);
   const statusDir = join(common, 'tte-gate');
   if (argv.includes('--probe')) return precheckIsTonight(readPrecheckOnly(statusDir), Date.now()) || precheckCorrupt(statusDir) !== undefined ? 0 : 1;
   const push: PushDeps = {

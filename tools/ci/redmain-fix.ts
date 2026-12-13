@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { gitCommonDirOrExit } from './git-common-dir';
 import { loadKnownRed } from './known-red';
 import { lockRootFor } from './merge-queue-pure';
 import { integrateMain, type LandDeps } from './nightly-fix-land';
@@ -50,13 +51,17 @@ export type TickResult = { code: number; state: RedmainState; reason: string };
 const offsetOf = (localMinutes: number | undefined, now: Date): number => (localMinutes === undefined ? 0 : osOffsetMin(localMinutes, now));
 const offNow = (d: RedmainDeps): number => offsetOf(d.localMinutes?.(), d.now());
 const EXIT: Record<RedmainState, number> = { idle: 0, fixing: 0, landed: 0, verified: 0, fixed: 0, flaky: 0, 'needs-human': 10, 'not-run': 11, stopped: 11 };
-const nightlyLockHeld = (dir: string, now: Date, localOffsetMin = 0): boolean => {
+/** Only ENOENT means the lock is free; any other read error (EACCES, EIO, ...) means unknown, treated as held. */
+export const nightlyLockHeld = (
+  dir: string, now: Date, localOffsetMin = 0,
+  io: { stat: (p: string) => { mtimeMs: number }; read: (p: string) => string } = { stat: statSync, read: (p) => readFileSync(p, 'utf8') },
+): boolean => {
   try {
     const path = lockPath(dir);
-    const startedMs = statSync(path).mtimeMs;
-    return !lockDead({ startedMs, nowMs: now.getTime(), pid: parseLockPid(readFileSync(path, 'utf8')), localOffsetMin });
-  } catch {
-    return false;
+    const startedMs = io.stat(path).mtimeMs;
+    return !lockDead({ startedMs, nowMs: now.getTime(), pid: parseLockPid(io.read(path)), localOffsetMin });
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code !== 'ENOENT';
   }
 };
 
@@ -293,7 +298,7 @@ function land(d: RedmainDeps, c: RoundCtx, x: { names: string[]; branch: string;
 
 export function realDeps(): RedmainDeps {
   const repo = repoRoot;
-  const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
+  const common = gitCommonDirOrExit(repo);
   const helper = join(repo, 'tools/ci/group-run.ts');
   const run: RedmainDeps['run'] = (cmd, args, cwd, env, timeoutMs) => {
     const cap = timeoutMs ?? 2 * 3600_000;

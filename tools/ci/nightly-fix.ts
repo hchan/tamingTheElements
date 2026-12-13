@@ -18,6 +18,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { gitCommonDirOrExit } from './git-common-dir';
 import { COLLECT_CORRUPT_STATUS, collect, readStatus, statusPath } from './nightly-e2e';
 import { claudeCheckStep, fixDryRunStep, recordPrecheckBlockers } from './nightly-collect-precheck';
 import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT_MS, statusIsThisNights, type FailureResult } from './nightly-fix-logic';
@@ -208,7 +209,7 @@ export function realDeps(): FixDeps {
       return { code: r.status ?? 1, signal: r.signal ?? undefined, stdout: r.stdout, stderr: r.stderr };
     }
   };
-  const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
+  const common = gitCommonDirOrExit(repo);
   const sleep = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   return { env: process.env, repo, statusDir: join(common, 'tte-gate'), now: () => new Date(), localOffsetMin: () => osOffsetMin(osLocalMinutes(), new Date()), run, sleep, out: (s) => process.stdout.write(s), err: (s) => process.stderr.write(s) };
 }
