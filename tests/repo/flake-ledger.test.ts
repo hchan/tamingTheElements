@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fallbackRows, pickSlice, rank, refusal, runAndRecord } from '../../tools/ci/flake-hunt';
-import { mergeSummary, rollUp, specOf } from '../../tools/ci/flake-ledger';
+import { existsSync, statSync } from 'node:fs';
+import { vi } from 'vitest';
+import { LEDGER_PATH, main, mergeSummary, rollUp, specOf } from '../../tools/ci/flake-ledger';
 
 describe('flake-ledger', () => {
   it('accumulates runs and passes and stamps lastRun', () => {
@@ -147,5 +149,25 @@ describe('flake-hunt auto-record', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('flake-ledger main usage', () => {
+  it('--help returns 0 with usage on stdout; bad usage returns 2 without touching the ledger', () => {
+    const before = existsSync(LEDGER_PATH) ? statSync(LEDGER_PATH).mtimeMs : null;
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(main(['--help'])).toBe(0);
+      expect(main(['-h'])).toBe(0);
+      expect(String(out.mock.calls[0]?.[0])).toContain('usage:');
+      expect(main([])).toBe(2);
+      expect(main(['--bogus'])).toBe(2);
+      expect(String(err.mock.calls[0]?.[0])).toContain('usage:');
+    } finally {
+      out.mockRestore();
+      err.mockRestore();
+    }
+    expect(existsSync(LEDGER_PATH) ? statSync(LEDGER_PATH).mtimeMs : null).toBe(before);
   });
 });

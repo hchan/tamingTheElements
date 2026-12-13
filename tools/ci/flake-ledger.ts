@@ -63,9 +63,18 @@ export function rollUp(ledger: Ledger): SpecStat[] {
   return [...m.values()];
 }
 
-function main(): void {
-  const [cmd, ...files] = process.argv.slice(2);
-  if (cmd !== 'merge' || files.length === 0) throw new Error('usage: flake-ledger.ts merge <summary.json...>');
+const USAGE = 'usage: flake-ledger.ts merge <summary.json...>';
+
+export function main(argv: readonly string[]): number {
+  const [cmd, ...files] = argv;
+  if (cmd === '--help' || cmd === '-h') {
+    process.stdout.write(`${USAGE}\n`);
+    return 0;
+  }
+  if (cmd !== 'merge' || files.length === 0) {
+    process.stderr.write(`${USAGE}\n`);
+    return 2;
+  }
   let ledger: Ledger = existsSync(LEDGER_PATH) ? (JSON.parse(readFileSync(LEDGER_PATH, 'utf8')) as Ledger) : {};
   const now = new Date().toISOString();
   const night: SpecStat[] = [];
@@ -78,6 +87,7 @@ function main(): void {
   writeFileSync(LEDGER_PATH, `${JSON.stringify(sorted, null, 2)}\n`);
   process.stdout.write(`ledger: ${String(Object.keys(sorted).length)} tests\n`);
   for (const f of recordAndFile(rollUp(Object.fromEntries(night.map((s) => [s.spec, { runs: s.runs, passes: s.passes, lastRun: now, p90Ms: s.p90Ms }]))), now)) process.stdout.write(`filed ${f}\n`);
+  return 0;
 }
 
-if (process.argv[1]?.endsWith('flake-ledger.ts')) main();
+if (process.argv[1]?.endsWith('flake-ledger.ts')) process.exit(main(process.argv.slice(2)));
