@@ -242,11 +242,12 @@ export function formatTally(label: string, t: Tally): string[] {
 }
 
 function main(): void {
-  const { values } = parseArgs({ options: { levels: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' } } });
+  let values: Record<string, string | undefined>;
   let levels: [number, number][];
   let seeds: number;
   let seed: number;
   try {
+    values = parseArgs({ options: { levels: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' } } }).values;
     levels = parseLevels(values.levels);
     seeds = parseSeeds(values.seeds);
     seed = parseSeedStart(values.seed);

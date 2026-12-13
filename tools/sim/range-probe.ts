@@ -126,11 +126,12 @@ export function kitTable(): string[] {
 }
 
 function main(): void {
-  const { values } = parseArgs({ options: { seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, out: { type: 'string' } } });
+  let values: Record<string, string | undefined>;
   let seeds: number;
   let seed: number;
   let level: number;
   try {
+    values = parseArgs({ options: { seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, out: { type: 'string' } } }).values;
     seeds = parseIntFlag('seeds', values.seeds, 4, 1, 10000);
     seed = parseIntFlag('seed', values.seed, 1, 0, 0x7fffffff);
     level = parseIntFlag('ai-level', values['ai-level'], 3, 0, 10);
