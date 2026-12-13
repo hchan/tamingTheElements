@@ -78,7 +78,7 @@ test.describe('ability audit shots', () => {
 
   for (const a of ARC) {
     test(a.name, async ({ page }) => {
-      test.skip(!wanted(a.name));
+      test.skip(!wanted(a.name), 'ability not selected via ABILITY_ONLY');
       const errors = collectErrors(page);
       await arcadeVersus(page, a.player, a.enemy);
       if (a.meter === true) await page.evaluate(`window.__TTE__.arena.setMeter(0, 3000)`);
@@ -90,7 +90,7 @@ test.describe('ability audit shots', () => {
 
   // Classic: the training Dummy fights back with Stick (chapter 1), Capture needs chapter 2 or later (presets via the game master).
   test('stick', async ({ page }) => {
-    test.skip(!wanted('stick'));
+    test.skip(!wanted('stick'), 'stick not selected via ABILITY_ONLY');
     // Practice: the hero fights the training Dummy. STICK_SEED picks the arena floor (the fire floor is the hard case for the pale dart).
     await page.goto(`/?manual=1&seed=${process.env['STICK_SEED'] ?? '7'}`);
     await newGameToGarrison(page);
@@ -103,7 +103,7 @@ test.describe('ability audit shots', () => {
   });
 
   test('capture', async ({ page }) => {
-    test.skip(!wanted('capture'));
+    test.skip(!wanted('capture'), 'capture not selected via ABILITY_ONLY');
     await page.goto(`${START}#gameMaster`);
     await page.getByText('Chapter 3', { exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Chapter 3 preset written.');
@@ -115,7 +115,7 @@ test.describe('ability audit shots', () => {
 
   for (const [name, preset] of [['chaos', 'Chapter complete']] as const) {
     test(`${name} (Eternal Void boss, Classic portal)`, async ({ page }) => {
-      test.skip(!wanted('chaos-bolt') && !wanted('chaos-orb'));
+      test.skip(!wanted('chaos-bolt') && !wanted('chaos-orb'), 'chaos abilities not selected via ABILITY_ONLY');
       await page.goto(`${START}#gameMaster`);
       await page.getByText(preset, { exact: true }).click();
       await expect(page.getByRole('status')).toHaveText(`${preset} preset written.`);
