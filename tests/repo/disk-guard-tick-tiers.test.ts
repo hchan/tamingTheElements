@@ -27,7 +27,8 @@ function run(seq: number[], extra: Record<string, string> = {}): { out: string; 
         T1_GB: '50', T2_GB: '50', T3_GB: '40', T4_GB: '25', ...extra,
       },
     });
-    if (r.status !== 0) throw new Error(`disk-guard exited ${String(r.status)}: ${r.stderr}`);
+    // A stalled tier is a real failure and exits 1 (disk-guard-exit-status.test.ts); this case only checks the logging.
+    if (r.status !== 0 && !(r.status === 1 && extra.DISK_GUARD_STALL_TIER)) throw new Error(`disk-guard exited ${String(r.status)}: ${r.stderr}`);
     return { out: r.stdout, log: readFileSync(log, 'utf8'), err: r.stderr };
   } finally {
     rmSync(dir, { recursive: true, force: true });
