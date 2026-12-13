@@ -3,7 +3,7 @@ import { BRINE_LEECH_ENABLED, LEECH_OWNER, LEECH_TITHE_HP, TRAP_BOX_PX, TRAP_PLA
 import type { TrapView } from '../observation';
 
 /** Dark (AI usage rule for the Brine Leech, signature-slot3-curomo): Curomo's AI plants the leech on a foe close enough for it to latch. */
-export const ARCADE_AI_LEECH_ON = false;
+export const ARCADE_AI_LEECH_ON = true;
 
 /** Farthest foe centre distance (px, Chebyshev) that still plants: the leech lands TRAP_PLACE_PX ahead and latches within its box plus trigger margin (72 + 56 + 24 = 152). Estimate. */
 export const ARCADE_AI_LEECH_ATTACH_PX = TRAP_PLACE_PX + TRAP_BOX_PX + TRAP_TRIGGER_PX;

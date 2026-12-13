@@ -54,7 +54,10 @@ function play(seed: number, level: ArcadeAiLevel, styles: readonly [Style, Style
         illegal.push(`tick ${String(i)} side ${String(side)}: ${why}`);
       };
       if ((c & ~mask) !== 0) bad('bits outside the input mask');
-      if ((c & Cmd.up) !== 0 && (c & Cmd.down) !== 0) bad('up and down');
+      // elemental + down with the bench heal ready is the bench heal (its own pool, benchHealIn), not the elemental
+      const benchHeal = (c & Cmd.elemental) !== 0 && (c & Cmd.down) !== 0 && a?.benchHealIn === 0;
+      // up with the heal's down is the AI walking up while it heals (the sim reads up+down as no vertical move): see ideas/brainstorm/ai-bench-heal-clears-up.md
+      if ((c & Cmd.up) !== 0 && (c & Cmd.down) !== 0 && !benchHeal) bad('up and down');
       if ((c & Cmd.left) !== 0 && (c & Cmd.right) !== 0) bad('left and right');
       if (a === undefined) {
         bad('no arcade view');
@@ -63,9 +66,8 @@ function play(seed: number, level: ArcadeAiLevel, styles: readonly [Style, Style
       if ((c & Cmd.dash) !== 0 && a.dashIn !== 0) bad('dash on cooldown');
       if ((c & Cmd.weather) !== 0 && a.weatherIn !== 0) bad('weather on cooldown');
       if ((c & Cmd.trap) !== 0 && (a.trapIn !== 0 || a.trapCount >= TRAP_TEAM_MAX)) bad('trap on cooldown or at the team cap');
-      // elemental + down with the bench heal ready is the bench heal (its own pool, benchHealIn), not the elemental
-      const benchHeal = (c & Cmd.down) !== 0 && a.benchHealIn === 0;
-      if ((c & Cmd.elemental) !== 0 && a.elemIn !== 0 && !benchHeal) bad('elemental not ready');
+      const benchHealReady = (c & Cmd.down) !== 0 && a.benchHealIn === 0;
+      if ((c & Cmd.elemental) !== 0 && a.elemIn !== 0 && !benchHealReady) bad('elemental not ready');
       if ((c & Cmd.cleanse) !== 0 && (a.cleanseIn !== 0 || (a.selfRooted === 0 && !a.selfSlowed))) bad('cleanse not ready or nothing to cleanse');
       if ((c & Cmd.run) !== 0 && (a.runIn !== 0 || a.running === true)) bad('run on cooldown or while running');
       if ((c & Cmd.super) !== 0 && (a.meter < SUPER_COST || a.meter > METER_MAX)) bad('super without a bar');

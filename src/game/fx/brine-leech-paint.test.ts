@@ -68,9 +68,13 @@ describe('Puddle path switch (BRINE_LEECH_ENABLED)', () => {
     else paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, 0x3aa0ff, leech, owner, latched);
     return JSON.stringify([u.calls, g.calls]);
   };
-  it('is off in the shipped data, so the default Puddle look is unchanged', () => {
-    expect(BRINE_LEECH_ENABLED).toBe(false);
-    expect(draw(TrapKind.puddle)).toBe(draw(TrapKind.puddle, false));
+  it('is on in the shipped data, so the default Curomo Puddle is the leech', () => {
+    expect(BRINE_LEECH_ENABLED).toBe(true);
+    const u = recordGfx();
+    const g = recordGfx();
+    paintTrap(u.gfx, g.gfx, TrapKind.puddle, 100, 200, armed, 1, 0x3aa0ff, undefined, LEECH_OWNER);
+    expect(JSON.stringify([u.calls, g.calls])).toBe(draw(TrapKind.puddle, true));
+    expect(draw(TrapKind.puddle)).toBe(draw(TrapKind.puddle, false)); // no owner: any other hero's Puddle is unchanged
   });
   it('flag on draws the leech for the Puddle kind, flag off the Puddle', () => {
     expect(draw(TrapKind.puddle, true)).not.toBe(draw(TrapKind.puddle, false));

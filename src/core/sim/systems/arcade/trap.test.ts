@@ -167,7 +167,7 @@ describe('Trap fuse and triggers', () => {
   });
 
   it.each([
-    ['fiara', TrapKind.fireBomb], ['curomo', TrapKind.puddle], ['treenoc', TrapKind.spike], ['cyclonius', TrapKind.gust],
+    ['fiara', TrapKind.fireBomb], ['nykra', TrapKind.puddle], ['treenoc', TrapKind.spike], ['cyclonius', TrapKind.gust],
   ] as const)('%s trap times out after arming + its life with no foe near', (hero, kind) => {
     const world = duel(hero);
     const hp = world.state.hp[1];
@@ -237,7 +237,7 @@ describe('Trap fuse and triggers', () => {
   });
 
   it('a Puddle slows the foe while it stands in it and TRAP_PUDDLE_LINGER_TICKS after, and stays', () => {
-    const world = duel('curomo');
+    const world = duel('nykra');
     const s = world.state;
     run(world, 1, [Cmd.trap, 0]);
     toArm(world);

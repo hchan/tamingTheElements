@@ -171,7 +171,7 @@ describe('OT3 water douse of burning', () => {
   });
 
   it('a Puddle trap triggered by the burning foe douses it', () => {
-    const w = duel(true, 'curomo', 'pax');
+    const w = duel(true, 'nykra', 'pax');
     step(w, [Cmd.trap, 0]);
     for (let i = 0; i < 35; i++) step(w, IDLE);
     burn(w, 1);
