@@ -266,12 +266,12 @@ describe('pool:check --next finished ideas', () => {
 
 describe('--next hides ideas whose Files already changed on main', () => {
   const idea = (files: string) => `---\nstatus: idea\nadded: 2026-11-29\n---\n# x\n\nFiles: ${files}.\n`;
-  const sh = (args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root, encoding: 'utf8' });
+  const sh = (args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root, encoding: 'utf8', timeout: 60_000 });
   const commit = (file: string, date: string) => {
     mkdirSync(join(root, 'tools'), { recursive: true });
     writeFileSync(join(root, file), `${date}\n`);
     sh(['add', file]);
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', file, '--date', `${date}T12:00:00`], { cwd: root, env: { ...process.env, GIT_COMMITTER_DATE: `${date}T12:00:00` } });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', file, '--date', `${date}T12:00:00`], { cwd: root, env: { ...process.env, GIT_COMMITTER_DATE: `${date}T12:00:00` }, timeout: 60_000 });
   };
 
   it('parses the Files line (backticks or commas)', () => {

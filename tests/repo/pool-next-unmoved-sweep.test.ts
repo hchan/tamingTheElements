@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { classedCandidates, mergedUnmoved } from '../../tools/ci/pool-check';
 
 import { repoRoot as root } from './helpers/repo-root';
-const git = (a: readonly string[]): string => execFileSync('git', [...a], { cwd: root, encoding: 'utf8' });
+const git = (a: readonly string[]): string => execFileSync('git', [...a], { cwd: root, encoding: 'utf8', timeout: 60_000 });
 
 describe('merged-but-unmoved sweep (pool-next-merged-unmoved-sweep)', () => {
   // These ideas had an implementing merge but remaining work: each carries an explicit `- OPEN slice:` bullet, so `--next` stops listing them.
