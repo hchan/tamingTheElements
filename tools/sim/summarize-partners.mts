@@ -2,7 +2,11 @@
 import { parseIntArg } from './cli-int.mts';
 import { readFileSync } from 'node:fs';
 import { pairResidual, wilson } from './pair-stats';
-const d = JSON.parse(readFileSync(process.argv[2]!, 'utf8')), top = parseIntArg(process.argv[3], 'top', { min: 1, fallback: 5 });
+const usage = 'usage: tsx tools/sim/summarize-partners.mts <partners.json> [topPairs]';
+if (process.argv[2] === '--help' || process.argv[2] === '-h') { console.log(usage); process.exit(0); }
+let raw = '';
+try { raw = readFileSync(process.argv[2] ?? '', 'utf8'); } catch { console.error(`${usage}\ncannot read ${process.argv[2] ?? '(no file given)'}`); process.exit(2); }
+const d = JSON.parse(raw), top = parseIntArg(process.argv[3], 'top', { min: 1, fallback: 5 });
 const pct = (w: number, n: number): number => Math.round((1000 * w) / n) / 10;
 const rows = Object.entries<any>(d.rows).map(([r, v]) => ({ r, any: pct(v.anyW, v.any), nAny: v.any, lead: pct(v.leadW, v.lead), nLead: v.lead })).sort((a, b) => b.any - a.any);
 console.log(`${d.size}v${d.size}: matches ${d.tot.n}, KO ${d.tot.ko}, stalemate ${d.tot.stalemate}, timeout ${d.tot.timeout}, draws ${d.tot.draws}, tags/match ${(d.tot.tags / d.tot.n).toFixed(1)}, timeOvers/match ${(d.tot.timeOvers / d.tot.n).toFixed(2)}, p50 ${d.tot.secsP50}s p90 ${d.tot.secsP90}s`);
