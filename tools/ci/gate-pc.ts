@@ -40,9 +40,22 @@ export function wantPc(argv: readonly string[], env: Env, load1: number, cores: 
   return v === '1' || (v === 'auto' && load1 > cores) || (v === undefined && remoteConfigured);
 }
 
-/** True in a linked git worktree (a builder's), false in the main checkout or when git cannot say. */
-export function isLinkedWorktree(repo: string): boolean {
-  const q = (flag: string): string => spawnSync('git', ['rev-parse', '--path-format=absolute', flag], { cwd: repo, encoding: 'utf8' }).stdout.trim();
+/** Result of one git call; the default runner is `spawnSync`, tests inject a failing one. */
+export type GitRunner = (repo: string, args: string[]) => { status: number | null; stdout: string; error?: Error };
+const realGit: GitRunner = (repo, args) => {
+  const r = spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
+  return { status: r.status, stdout: r.stdout ?? '', ...(r.error ? { error: r.error } : {}) };
+};
+/** Trimmed stdout of a git call; throws when git fails to spawn or exits non-zero. */
+function gitOut(run: GitRunner, repo: string, args: string[]): string {
+  const r = run(repo, args);
+  if (r.error || r.status !== 0) throw new Error(`git ${args.join(' ')} failed (${r.error ? r.error.message : `exit ${String(r.status)}`})`);
+  return r.stdout.trim();
+}
+
+/** True in a linked git worktree (a builder's), false in the main checkout. Throws when git fails. */
+export function isLinkedWorktree(repo: string, run: GitRunner = realGit): boolean {
+  const q = (flag: string): string => gitOut(run, repo, ['rev-parse', '--path-format=absolute', flag]);
   const dir = q('--git-dir');
   const common = q('--git-common-dir');
   return dir !== '' && common !== '' && resolve(dir) !== resolve(common);
@@ -170,8 +183,9 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
   }
 }
 
-export function realPcDeps(repo: string, env: Env = process.env): PcDeps {
-  const sha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
+export function realPcDeps(repo: string, env: Env = process.env, run: GitRunner = realGit): PcDeps {
+  const sha = gitOut(run, repo, ['rev-parse', 'HEAD']);
+  if (sha === '') throw new Error('git rev-parse HEAD returned an empty sha');
   return {
     queue: realQueue(env, repo, UNIT_LANE), prepare: realPrepare(repo), sha, dir: join(repo, '.scratch'), newId: () => newId('unit'),
     out: (s) => process.stdout.write(redact(s)),
