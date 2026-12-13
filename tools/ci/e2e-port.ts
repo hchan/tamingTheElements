@@ -71,3 +71,21 @@ export function e2eBuildDir(cwd: string, gitDir: (cwd: string) => string | undef
   const g = gitDir(cwd);
   return g ? join(g, 'tte-e2e-build') : join(resolve(cwd), 'node_modules', '.tte-e2e');
 }
+
+const USAGE = 'usage: tsx tools/ci/e2e-port.ts [--help]\nPrints the default e2e port for this checkout (7000-7899). Library otherwise.';
+
+/** CLI: prints the checkout's default port; any unknown argument prints usage to stderr and exits 2. */
+export function main(args: readonly string[]): number {
+  if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
+    console.log(USAGE);
+    return 0;
+  }
+  if (args.length > 0) {
+    console.error(`unknown argument: ${args[0]}\n${USAGE}`);
+    return 2;
+  }
+  console.log(String(defaultE2ePort(process.cwd())));
+  return 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) process.exitCode = main(process.argv.slice(2));

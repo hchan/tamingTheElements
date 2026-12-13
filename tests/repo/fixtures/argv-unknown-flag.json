@@ -1,5 +1,4 @@
 [
-  "ci/e2e-port.ts",
   "ci/gate-fast.ts",
   "ci/mq-runner.ts",
   "relay-conformance/run.ts"
