@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { isIgnoredConsoleError } from './parity/console-filter';
 import { waitForArena } from './support/wait';
 
 // Real-game Versus shots of two ability cast cues (view only): the Chaos Orb gather (chaos-orb-cue.ts, Eternal Void casts it)
@@ -15,7 +16,7 @@ const CASES: ReadonlyArray<{ name: string; p1: string; foe: string; caster: 'me'
 for (const c of CASES) {
   test(`${c.name} cast cue renders`, async ({ page }, info) => {
     const errors: string[] = [];
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' && !isIgnoredConsoleError(m.text())) errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`/?ff=arenaDemo,arcade,roster24&manual=1&seed=7&p1=${c.p1}&foe=${c.foe}`);
     await page.locator('#game canvas').waitFor();

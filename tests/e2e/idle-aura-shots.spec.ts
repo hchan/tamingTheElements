@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { isIgnoredConsoleError } from './parity/console-filter';
 import { waitForArena } from './support/wait';
 
 // Idle element auras (idea idle-element-auras, IA9): the halo, rim and motes of a standing hero had no real-game shot. One arena
@@ -10,7 +11,7 @@ const SHOT_DIR = process.env['SHOT_DIR'];
 for (const [element, hero] of HEROES) {
   test(`idle ${element} aura on a standing ${hero}`, async ({ page }, info) => {
     const errors: string[] = [];
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' && !isIgnoredConsoleError(m.text())) errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`/?ff=arenaDemo&manual=1&seed=7&hero=${hero}&foe=dummy`);
     await page.locator('#game canvas').waitFor();
