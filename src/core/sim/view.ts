@@ -1,7 +1,8 @@
 import {
   ELEMENTAL_COOLDOWN_TICKS, ELEMENTAL_NAMES, GUARD_MAX, Q4_ONE, RUN_COOLDOWN_TICKS, TAG_COOLDOWN_TICKS, TRAP_COOLDOWN_TICKS, TRAP_TEAM_MAX,
 } from '../data/arcade';
-import { CHIME_OWNER, LEECH_OWNER, TrapKind } from '../data/arcade-traps';
+import { CHIME_OWNER, LAVA_OWNER, LEECH_OWNER, TrapKind } from '../data/arcade-traps';
+import { createTrapMoments, TRAP_MOMENT_STRIDE } from './view-trap-moments';
 import { CHARACTER_HEIGHT } from '../data/chapters';
 import { CHARACTERS } from '../data/characters';
 import type { Element } from '../data/elements';
@@ -157,6 +158,16 @@ export interface RenderArcade {
   readonly trapOwner: string[];
   readonly trapLatched: number[];
   /**
+   * Live moments for the dark trap painters (view only, read from the trap table, nothing feeds the sim; arrays are reused).
+   * `trapPool`: per slot, 1 for a Lavax Fire Bomb in its lava pool stage (armAt < 0), else 0. `trapMoment`: TRAP_MOMENT_STRIDE ints per
+   * slot (TrapMoment code, game ticks of hold left, x, y of the trap's top-left corner): the code is non-zero for TRAP_MOMENT_HOLD ticks
+   * after the moment (vent erupt, maw bite, urchin burst or fire douse, chime ring 2) so a trap that vanished the same tick can be drawn as
+   * a ghost; devil shove and gnarl whip are cadence ticks (the sim only lands them on an overlapping foe). Zero in a flag-off match.
+   * (view-trap-moments.ts)
+   */
+  readonly trapPool: number[];
+  readonly trapMoment: number[];
+  /**
    * The stage hazard (systems/arcade/hazard.ts), HAZARD_VIEW_STRIDE ints: kind (0 none, else 1 fire .. 4 air), x, y, w, h
    * (its box), dir (-1 or 1 for a tide or gust, else 0), game ticks until it strikes (0 once active) and game ticks until
    * it ends. The array is reused: copy what you keep.
@@ -264,6 +275,7 @@ export interface RenderView {
 export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTILE_FALLOFF_ENABLED): RenderView {
   const s = world.state;
   const scratch: RenderCharacter = { id: 0, team: 0, sprite: '', dir: 0, flags: 0, x: 0, y: 0, px: 0, py: 0, w: 0, h: 0, hp: 0, maxHp: 0, restCap: 0, element: 'void' };
+  const trapMoments = createTrapMoments(s);
   const aw: RenderAmbientWeather = { stage: 0, kind: 0, prev: 0, blend: 1000 };
   const pScratch: RenderProjectile = { id: 0, team: 0, sprite: '', dir: 0, x: 0, y: 0, px: 0, py: 0, w: 0, h: 0, alphaPm: 1000, growPx: 0 };
   const eachBox = (kind: number, visit: (p: RenderProjectile) => void): void => {
@@ -290,7 +302,7 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
   const ar: RenderArcade = {
     frozen: false, gameTick: 0, slowHold: false, comboHits: [0, 0], comboDamage: [0, 0], meter: [0, 0], round: 0, phase: 0, timer: 0, sudden: false, roundsWon: [0, 0],
     weather: 0, weatherLeft: 0, weatherCharge: [0, 0], stage: 0, swapLeft: 0, swapTo: 0, patchCount: 0, patches: new Array<number>(PATCH_MAX * 4).fill(0),
-    traps: new Array<number>(TRAP_WORLD_MAX * TRAP_VIEW_STRIDE).fill(0), trapRing: new Array<number>(TRAP_WORLD_MAX).fill(-1), trapOwner: new Array<string>(TRAP_WORLD_MAX).fill(''), trapLatched: new Array<number>(TRAP_WORLD_MAX).fill(0), hazard: new Array<number>(HAZARD_VIEW_STRIDE).fill(0),
+    traps: new Array<number>(TRAP_WORLD_MAX * TRAP_VIEW_STRIDE).fill(0), trapRing: new Array<number>(TRAP_WORLD_MAX).fill(-1), trapOwner: new Array<string>(TRAP_WORLD_MAX).fill(''), trapLatched: new Array<number>(TRAP_WORLD_MAX).fill(0), trapPool: new Array<number>(TRAP_WORLD_MAX).fill(0), trapMoment: new Array<number>(TRAP_WORLD_MAX * TRAP_MOMENT_STRIDE).fill(0), hazard: new Array<number>(HAZARD_VIEW_STRIDE).fill(0),
     stunned: (id) => isStunned(s, id), swapBlock: (team, slot) => swapAllowed(world, team, slot),
     supportReadyIn: (team) => Math.max(0, supportReadyAt(s, team) - now(s)),
     benchHealState: (team) => {
@@ -462,7 +474,9 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
         const ownerId = kind === 0 ? '' : (CHARACTERS[s.defId[trapField(s, i, TrapF.owner)] ?? 0]?.id ?? '');
         ar.trapOwner[i] = ownerId;
         ar.trapLatched[i] = kind === TrapKind.puddle && armAt < 0 && ownerId === LEECH_OWNER ? 1 : 0;
+        ar.trapPool[i] = kind === TrapKind.fireBomb && armAt < 0 && ownerId === LAVA_OWNER ? 1 : 0;
       }
+      trapMoments(ar.gameTick, ar.round * 64 + ar.phase, ar.trapMoment);
       const hk = hazardField(s, HazardF.kind);
       const strikeAt = hazardField(s, HazardF.strikeAt);
       ar.hazard[0] = hk;
