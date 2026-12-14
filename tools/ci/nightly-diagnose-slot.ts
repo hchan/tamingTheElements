@@ -76,6 +76,17 @@ export function stopSummary(s: FixStatus | undefined, fixLog: string, fixExit: n
   return `state ${s.state}; ${bad.length ? `unfixed: ${bad.join(', ')}; ` : ''}${why ? `blockers: ${why}; ` : ''}log ${fixLog}`;
 }
 
+const CLAUDE_BLOCKED_PREFIXES = ['claude blocked by managed settings', 'claude not authenticated'];
+
+/** The first fix blocker saying claude could not start (status text only; the env file is never read), else undefined. */
+export function claudeBlocker(blockers: readonly string[]): string | undefined {
+  return blockers.find((b) => CLAUDE_BLOCKED_PREFIXES.some((p) => b.startsWith(p)));
+}
+
+export function claudeBlockedAlarm(at: string, blocker: string): string {
+  return `${at} nightly RED stage=nightly-fix claude-blocked: ${blocker.replace(/\s+/g, ' ').trim().slice(0, 120)} OWNER DECISION (claude-env)`;
+}
+
 /** Returns the slot's exit code. Exits 20 and 21 start the fix loop; every other diagnose code only logs. */
 export function runSlot(d: SlotDeps): number {
   const code = d.diagnose();
@@ -113,6 +124,8 @@ export function runSlot(d: SlotDeps): number {
   const fresh = fx !== undefined && fx.finishedAt >= startedAt;
   const done = fresh && (fx.pushed || (fx.pushedSha !== undefined && fx.pushedSha !== ''));
   d.mark({ schema: 1, startedAt, finishedAt, diagnoseExit: code, fixExit: rc, resolved: done, state: fresh ? fx.state : 'no-status', blockers: fresh ? fx.blockers : [] });
+  const blocked = fresh ? claudeBlocker(fx.blockers) : undefined;
+  if (blocked !== undefined) d.alarm?.(claudeBlockedAlarm(finishedAt, blocked));
   if (!done) d.notify(`${finishedAt} nightly:diagnose 05:00 FIX LOOP STOPPED, NOT GREEN: ${stopSummary(fresh ? fx : undefined, d.fixLog, rc)}`);
   else d.notify(`${finishedAt} nightly:diagnose 05:00 fix loop GREEN and pushed (${fx.pushedSha ?? fx.sha})`);
   return done ? 0 : stoppedLoopExit(rc);
