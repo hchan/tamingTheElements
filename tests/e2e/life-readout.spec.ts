@@ -44,7 +44,7 @@ test('the hero picker Life equals the Life the HUD starts with', async ({ page }
   await page.getByLabel('AI race').selectOption('pax');
   const panel = page.locator('.heroPanel');
   await expect(panel.locator('.heroName')).toHaveText(/rokcore/i);
-  await expect(panel.locator('.heroStats div', { hasText: 'Life' }).locator('dd')).toHaveText(String(rok));
+  await expect(panel.locator('.heroStats div', { hasText: 'Life' }).locator('dd').first()).toHaveText(String(rok));
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);

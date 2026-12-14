@@ -6,6 +6,9 @@ import { waitForArena } from './support/wait';
 // Screenshots go to HIT_SPARK_OUT when set (else the test output dir). Page-side code is passed as strings (no DOM lib).
 const SUPER = 1 << 13;
 const INTRO = 91;
+// The pair stands above the earth stage's rocks (seed 7 puts one at x 409-529, y 346-506, covering the foe at y 360 and blocking Lavax and
+// Cyclonius shots): y 250 keeps both boxes (80 tall) clear of rocks that start at y 334.
+const PAIR_Y = 250;
 const CASES: ReadonlyArray<readonly [string, string]> = [['fire', 'lavax'], ['water', 'curomo'], ['earth', 'rokcore'], ['air', 'cyclonius']];
 const frames = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
 
@@ -17,8 +20,8 @@ async function open(page: Page, hero: string): Promise<void> {
     const a = window.__TTE__.arena;
     a.step(${String(INTRO)});
     const [me, foe] = a.characters();
-    a.place(me.id, 300, 360, 0);
-    a.place(foe.id, 450, 360, 4);
+    a.place(me.id, 300, ${String(PAIR_Y)}, 0);
+    a.place(foe.id, 450, ${String(PAIR_Y)}, 4);
   })()`);
 }
 /** Mean colour of the saturated pixels that differ between two same-frame screenshots (mark hidden, mark shown) inside the foe's box: the hit mark alone. */
@@ -29,7 +32,7 @@ async function markColour(page: Page, before: Buffer, after: Buffer): Promise<{ 
       const px = async (b64) => { const i = await load(b64); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return { w: i.width, h: i.height, d: x.getImageData(0, 0, i.width, i.height).data }; };
       const a = await px(${JSON.stringify(before.toString('base64'))});
       const b = await px(${JSON.stringify(after.toString('base64'))});
-      const x0 = Math.floor(a.w * 0.33), x1 = Math.floor(a.w * 0.52), y0 = Math.floor(a.h * 0.44), y1 = Math.floor(a.h * 0.66);
+      const x0 = Math.floor(a.w * 0.33), x1 = Math.floor(a.w * 0.52), y0 = Math.floor(a.h * (${String(PAIR_Y)} - 43) / 720), y1 = Math.floor(a.h * (${String(PAIR_Y)} + 115) / 720);
       let r = 0, g = 0, bl = 0, n = 0;
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
         const i = (y * a.w + x) * 4;

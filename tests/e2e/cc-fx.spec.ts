@@ -46,14 +46,23 @@ async function arcade(page: Page, me: string, foe: string, flags = "arcade,cc"):
 const place = (page: Page, mx: number, fx: number): Promise<unknown> =>
   page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, ${String(mx)}, 360, 0); a.place(f.id, ${String(fx)}, 360, 4); })()`);
 
-/** Lays a Puddle where the hero stands (600), arms it, then puts the foe on it. */
+/** Lays a Puddle where the hero stands (600), arms it, then puts the foe on it. Curomo's Puddle is a Brine Leech since SIM_VERSION 165: it crawls
+ *  toward the foe once armed, so the foe is put where the trap is NOW (read from the traps probe), not where it was laid. */
 async function puddle(page: Page): Promise<void> {
   await arcade(page, 'curomo', 'pax');
   await place(page, 600, 1500);
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(TRAP)}, 0])`);
   await page.evaluate(`window.__TTE__.arena.step(90)`);
-  await place(page, 1500, 600);
-  await page.evaluate(`window.__TTE__.arena.step(8)`);
+  // The traps probe reads what the (lazy) trap view drew: poll until a frame has drawn it, then read where the trap is now.
+  const trapX = (): Promise<number> => page.evaluate<number>(`Promise.resolve(window.__TTE__.arena.traps()).then((t) => (t && t[0] ? t[0].x : -1))`);
+  await expect.poll(trapX, { message: 'the armed Puddle is drawn on the field', timeout: 20_000 }).toBeGreaterThan(0);
+  // The leech keeps crawling toward the foe and the trap view lags the sim by a frame: re-seat the foe on it until the mired look shows.
+  for (let i = 0; i < 8; i++) {
+    await place(page, 1500, await trapX());
+    await page.evaluate(`window.__TTE__.arena.step(4)`);
+    const p = await probe(page);
+    if (p.heroes.some((h) => h.kind === 'mired' && h.parts > 0)) break;
+  }
 }
 
 test('a Puddle under the foe gives the mired look', async ({ page }) => {
