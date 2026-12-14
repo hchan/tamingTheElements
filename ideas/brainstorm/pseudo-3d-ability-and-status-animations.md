@@ -3,7 +3,7 @@ status: idea
 added: 2026-11-15
 sim: no
 size: big
-blocked-by: owner design call on whether per-part depth or filter tricks fit the art budget (coordinator decided 2026-12-11 that the rooted/snagged slice goes ahead: the slow tighten pulse, ropePulse in src/game/fx/rope-arcs.ts)
+approved: owner 2026-12-14 ("approve all"); sliced into small briefs
 priority: medium
 ---
 
