@@ -10,6 +10,9 @@ const WORLD = 1920;
 const VIEW = 1280;
 const ZOOM_MIN = 1280 / 1920;
 const MARGIN = 160;
+
+// Under SwiftShader load a settle (30 s poll) plus the two KO polls (30 s each) outrun the 60 s default test timeout.
+test.describe.configure({ timeout: 180_000 });
 const HERO_W = 80;
 const EPS = 0.5;
 
@@ -180,7 +183,7 @@ test('Arcade: the KO punches the camera in past the pan framing, then eases back
   const before = await placeAndSettle(page, 760, 960);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [, foe] = a.characters(); a.setHp(foe.id, 0); a.step(1); })()`);
   // The punch-in is a ~700 ms bell on real frames (slow under SwiftShader), so poll until it clears the pan zoom by a visible margin.
-  await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zooms in past 1.08x', timeout: 15_000 }).toBeGreaterThan(before.camZoom * 1.08);
-  await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zoom returns to the start value', timeout: 15_000 }).toBeCloseTo(before.camZoom, 2);
+  await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zooms in past 1.08x', timeout: 30_000 }).toBeGreaterThan(before.camZoom * 1.08);
+  await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zoom returns to the start value', timeout: 30_000 }).toBeCloseTo(before.camZoom, 2);
   expect(errors).toEqual([]);
 });
