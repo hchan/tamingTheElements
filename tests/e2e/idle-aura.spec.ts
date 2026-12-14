@@ -42,6 +42,8 @@ interface IdleAuraProbe {
   cap: number;
 }
 const INTRO = 91;
+// setup() draws ~100 SwiftShader frames: the aura tests take 54-59 s alone on the PC (60 s default) and the pixel tests over 60 s.
+test.describe.configure({ timeout: 180_000 });
 const SHOT_DIR = process.env['SHOT_DIR'];
 const RACES: readonly [string, string][] = [
   ['sindarosa', 'fire'],
