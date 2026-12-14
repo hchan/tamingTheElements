@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_ABILITIES, CHARACTERS, Cmd, type RenderActionBar } from '@core/index';
-import { abilityNameOfSprite, abilityShortOfSprite, trapNameOfElement, trapShortOfElement, trapTextOfElement, signatureTrapName } from './kit-names';
+import { ALL_ABILITIES, CHARACTERS, Cmd, GNARLROOT_ENABLED, STONE_SHELL_ENABLED, type RenderActionBar } from '@core/index';
+import { abilityNameOfSprite, abilityShortOfSprite, trapNameOfElement, trapShortOfElement, trapTextOfElement, signatureTrapName, REAL_TRAP_FLAGS, NEWER_TRAP_OWNERS } from './kit-names';
 import { abilityNote, buildSlots, slotTip, trapNote, DEFAULT_KEY_LABELS, type ArcadeBar } from './action-bar';
 
 const SPRITES: Record<string, string> = Object.fromEntries(ALL_ABILITIES.map((d) => [d.id, d.sprite]));
@@ -112,5 +112,15 @@ describe('signatureTrapName, remaining five', () => {
       expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'sindarosa' ? 'Ashen Maw' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : h === 'morblass' ? 'Rime Urchin' : undefined);
       expect(signatureTrapName(h, off)).toBeUndefined();
     }
+  });
+});
+
+describe('newer trap flags wired from core', () => {
+  it('REAL_TRAP_FLAGS reads the core flags and each owner resolves to its trap name', () => {
+    expect(REAL_TRAP_FLAGS.shell).toBe(STONE_SHELL_ENABLED);
+    expect(REAL_TRAP_FLAGS.gnarl).toBe(GNARLROOT_ENABLED);
+    const all = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false, chime: true, shell: true, devil: true, flutter: true, gnarl: true };
+    const names = { chime: 'Resonance Chime', shell: 'Stone Shell', devil: 'Dust Devil', flutter: 'Ember Flutter', gnarl: 'Gnarlroot' };
+    for (const [flag, owner] of Object.entries(NEWER_TRAP_OWNERS)) expect(signatureTrapName(owner, all), flag).toBe(names[flag as keyof typeof names]);
   });
 });
