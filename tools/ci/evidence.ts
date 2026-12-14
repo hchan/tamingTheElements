@@ -20,6 +20,10 @@ export interface EvidenceRow {
   logRef: string;
   /** A red e2e-full whose failures are all recorded in known-red.json. Only e2e-full may use it. */
   knownRed?: boolean;
+  /** Only on an `e2e-specs` row: sha of the full run whose red specs this row re-verified at the candidate sha. */
+  reverifyOf?: string;
+  /** Only on an `e2e-specs` row: the specs that were re-run. */
+  specs?: string[];
 }
 
 export interface ReleaseCandidate {
@@ -110,13 +114,30 @@ function problem(rc: ReleaseCandidate, ev: readonly EvidenceRow[], check: 'gate-
   return `${check}: verdict ${row.verdict}`;
 }
 
+/**
+ * Alternative proof for e2e-full: the newest `e2e-specs` re-verify row at the candidate (ok, or red with only known reds) names the sha of the
+ * newest e2e-full row in the ledger (any sha, full or important coverage) and is newer than it, and a PC `gate-commit` ok row exists for the candidate.
+ */
+function reverifyProof(rc: ReleaseCandidate, ev: readonly EvidenceRow[]): boolean {
+  let fullIdx = -1;
+  ev.forEach((r, i) => { if (r.check === 'e2e-full' && (r.coverage === 'full' || r.coverage === 'important')) fullIdx = i; });
+  const full = ev[fullIdx];
+  if (full === undefined) return false;
+  let rvIdx = -1;
+  ev.forEach((r, i) => { if (r.sha === rc.sha && r.tree === rc.tree && r.check === 'e2e-specs' && r.reverifyOf !== undefined) rvIdx = i; });
+  const rv = ev[rvIdx];
+  if (rv === undefined || rvIdx < fullIdx || rv.reverifyOf !== full.sha) return false;
+  if (!(rv.verdict === 'ok' || (rv.verdict === 'red' && rv.knownRed === true))) return false;
+  return ev.some((r) => r.sha === rc.sha && r.tree === rc.tree && r.check === 'gate-commit' && r.verdict === 'ok' && r.ranOn === 'pc');
+}
+
 /** Reasons the evidence is insufficient; empty when both checks count. */
 export function explain(rc: ReleaseCandidate, ev: Evidence): string[] {
   const out: string[] = [];
   if (ev.unreadable !== undefined && ev.unreadable.length > 0) out.push(`evidence ledger unreadable: ${ev.unreadable.join(', ')}`);
   for (const c of ['gate-commit', 'e2e-full'] as const) {
     const p = problem(rc, ev, c);
-    if (p !== undefined) out.push(p);
+    if (p !== undefined && !(c === 'e2e-full' && reverifyProof(rc, ev))) out.push(p);
   }
   return out;
 }
