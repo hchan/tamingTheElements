@@ -79,7 +79,21 @@ export function morningReport(i: MorningInput): string[] {
   if (auth && head !== `NOT PUSHED: ${auth}`) out.push(`PREFLIGHT BLOCKER: ${auth}`);
   out.push(...describeStatus(status, i.nowMs, i.touchedSince, i.fixedBy));
   out.push(...prepReasonLines(fix?.blockers ?? []));
-  const f = describeFix(fix, i.fixedBy);
+  const base = (file: string): string => file.slice(file.lastIndexOf('/') + 1);
+  // FailureResult has no line: fill it in from the unrecorded entry with the same spec basename and title, so done ideas citing `spec.ts:line` match.
+  const withLine: FixedBy | undefined = i.fixedBy && ((t) => {
+    const u = status?.unrecorded.find((x) => base(x.file) === base(t.file) && x.title === t.title);
+    return i.fixedBy?.(t.line === undefined && u?.line !== undefined ? { ...t, line: u.line } : t);
+  });
+  const f = describeFix(fix, withLine);
+  // An unrecorded red with no fix row still needs a Do next line.
+  const missing = fix && status ? status.unrecorded.filter((u) => !fix.results.some((r) => base(r.file) === base(u.file) && r.title === u.title)) : [];
+  if (f.length && missing.length) {
+    const at = f.indexOf('Do next:');
+    const extra = missing.map((t) => { const done = i.fixedBy?.(t); return `  - ${t.title}: ${done ? fixedText(done) : `corepack pnpm e2e -- ${specPath(t.file)}`}`; });
+    if (at < 0) f.push('', 'Do next:', ...extra);
+    else { let end = at + 1; while (f[end]?.startsWith('  - ')) end++; f.splice(end, 0, ...extra); }
+  }
   if (f.length) out.push(...f);
   else if (status?.state === 'red' && status.unrecorded.length) {
     out.push('', ...TABLE_HEAD);
