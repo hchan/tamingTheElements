@@ -11,7 +11,7 @@ describe('push-deadline-tick LaunchAgent', () => {
     expect(v['SCRIPT']).toBe('tools/ci/push-deadline.ts');
   });
   it('--dry-run lists the job', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { encoding: 'utf8' });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { encoding: 'utf8', timeout: 60_000 });
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('dev.tte.push-deadline-tick.plist');
     expect(r.stdout).toContain('<integer>1200</integer>');
