@@ -18,7 +18,12 @@ import { arcadeLifePm, arcadeRaceNumbers } from './arcade-numbers';
 import { CLASSIC_BAR_ARENA, createWorld, DEFAULT_ARENA, type SimWorld } from './world';
 
 /** One team's members in garrison order; the first is the active character, the rest start benched. */
-export type Roster = readonly { readonly character: CharacterId; readonly xp: number }[];
+export type Roster = readonly {
+  readonly character: CharacterId;
+  readonly xp: number;
+  /** Start life in per-mille of max life (default 1000, clamped to 1..1000); max life and the rest cap stay full. */
+  readonly lifePm?: number;
+}[];
 
 export interface MatchSetup {
   /** Recorded for the replay header; the caller checks it against SIM_VERSION. */
@@ -85,7 +90,9 @@ function spawnTeam(world: SimWorld, team: number, roster: Roster, setup: MatchSe
     // Arcade life (FUN-DESIGN 2.13): the race's hpPm of the Classic value, floored. Classic keeps it as it is.
     const lifeBase = setup.flags.rulesetArcade ? Math.floor((stats.maxHealth * arcadeLifePm(arcadeRaceNumbers(def.id)[0], roster.length, def.id)) / 1000) : stats.maxHealth;
     const maxHp = size === SIZE_ONE ? lifeBase : Math.floor((lifeBase * sizeLifePm(size)) / 1000);
-    s.hp[id] = maxHp;
+    const lifePm = member.lifePm === undefined ? 1000 : Math.min(1000, Math.max(0, member.lifePm));
+    // Full start life keeps maxHp as is (it can be fractional); a smaller share floors, at least 1.
+    s.hp[id] = lifePm === 1000 ? maxHp : Math.max(1, Math.floor((maxHp * lifePm) / 1000));
     s.maxHp[id] = maxHp;
     s.restCap[id] = maxHp;
     s.dmgMult[id] = size === SIZE_ONE ? stats.damageMultiplier : (stats.damageMultiplier * sizeDamagePm(size)) / 1000;
