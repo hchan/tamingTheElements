@@ -204,6 +204,16 @@ function pickFromRuns(lines: readonly string[], tonightSha: string, git: History
   if (last) return { kind: 'last-green', sha: last.sha, run: last, ...ruleOnly };
   const carried = carriedOverRed(lines, tonightSha);
   if (carried) return { kind: 'carried', sha: carried.sha, run: carried, ...ruleOnly };
+  if (stale && staleBehind && opts.pcGreen) {
+    // The last green full run is already inside origin/main (nothing to push) and tonight has no usable run: the newest PC gate:commit green is
+    // the superseding target when it fast-forwards origin/main and main contains it (2026-12-12 dry run: c83d951 contained, PC 7f7457d 93 ahead).
+    const pc = opts.pcGreen;
+    const anc = (a: string, b: string): boolean => git.run('git', ['merge-base', '--is-ancestor', a, b], git.repo, git.env).code === 0;
+    if (/^[0-9a-f]{40}$/.test(pc) && pc !== stale.sha && anc('origin/main', pc) && anc(pc, 'main') && !anc(pc, 'origin/main')) {
+      const fresher = { ...stale, sha: pc, reason: `${stale.reason}; stale target ${stale.sha.slice(0, 7)} (already in origin/main) superseded by PC green ${pc.slice(0, 7)}` };
+      return { kind: 'last-green', sha: pc, run: fresher, rule: `push rule: last green ${stale.sha.slice(0, 7)} is already in origin/main; using PC gate:commit green ${pc.slice(0, 7)}\n` };
+    }
+  }
   if (stale) return { kind: 'stale', sha: stale.sha, run: stale, staleBehind, ...ruleOnly };
   return { kind: 'none', sha: '', ...ruleOnly };
 }
