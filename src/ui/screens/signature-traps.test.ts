@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SIGNATURE_TRAP_TEXT } from '@core/menu-index';
+import { GNARL_OWNER, SHELL_OWNER, SIGNATURE_TRAP_TEXT } from '@core/menu-index';
 import { enabledSignatureHeroes, SIGNATURE_TRAP_COUNTERPLAY, signatureTrapVariants } from './signature-traps';
 
 const BANNED = /classic|arcade|ruleset|capture/i;
@@ -8,6 +8,12 @@ const ALL_FLAGS = { tusks: true, leech: true, maw: true, lava: true, slime: true
 describe('signature traps', () => {
   const heroes = enabledSignatureHeroes(ALL_FLAGS);
   const variants = signatureTrapVariants(heroes);
+
+  it('shell and gnarl on name Stone Shell and Gnarlroot from the core owners', () => {
+    const on = { ...ALL_FLAGS, shell: true, gnarl: true };
+    expect(enabledSignatureHeroes(on)).toEqual(expect.arrayContaining([SHELL_OWNER, GNARL_OWNER]));
+    expect(signatureTrapVariants(enabledSignatureHeroes(on)).map((v) => v.name)).toEqual(expect.arrayContaining([SIGNATURE_TRAP_TEXT[SHELL_OWNER]?.name, SIGNATURE_TRAP_TEXT[GNARL_OWNER]?.name]));
+  });
 
   it('every enabled hero has a variant with a non-empty name and effect', () => {
     expect(heroes.length).toBeGreaterThan(0);
