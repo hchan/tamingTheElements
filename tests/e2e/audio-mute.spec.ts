@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { waitFor, waitForArena } from './support/wait';
 import { fixture, seedViaGameMaster, startBattle } from './parity/helpers';
+import { isCollectedConsoleMessage } from './parity/console-filter';
 
 /** Same filter as parity/helpers collectErrors, but each entry keeps its source, text and location. */
 function collectDetailedErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (m) => {
-    if (m.type() !== 'error' && !/has no frame|missing frame/i.test(m.text())) return;
+    if (!isCollectedConsoleMessage(m.type(), m.text())) return;
     const loc = m.location();
     errors.push(`console.${m.type()}: ${m.text()} @ ${loc.url}:${String(loc.lineNumber)}:${String(loc.columnNumber)}`);
   });
