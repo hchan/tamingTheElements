@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-10
 sim: no
 priority: medium
@@ -21,3 +21,5 @@ Scope narrowed 2026-12-12: devil is wired (see signature-slot3-cyclonius); the o
    - `ideas/brainstorm/signature-slot3-echo.md`: one progress line, "Guide now wires all 11 dark trap flags".
 
 - 2026-12-11 progress: the Rokcore (Stone Shell) and Fiara (Ember Flutter) flags are what keep the Guide from ever showing those rows even when on (`enabledSignatureHeroes` in guide-data.ts); this export unblocks them. Blocked until the Gnarlroot painter builder releases src/core/index.ts.
+
+- 2026-12-14 done: `GNARLROOT_ENABLED`, `GNARL_OWNER`, `STONE_SHELL_ENABLED`, `SHELL_OWNER` added to the `src/core/index.ts` export (the other six were already exported); `src/core/index.test.ts` pins them. Slice items 2-3 (kit-names, Guide) are UI wiring outside this export WP, not done here.
