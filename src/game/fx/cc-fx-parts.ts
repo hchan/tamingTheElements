@@ -228,6 +228,19 @@ export function ccReleaseParts(release: CcRelease, b: Box, ageTicks: number, red
     for (let i = 0; i < 2; i++) {
       addPart(out, caps.parts, cx + (i ? 1 : -1) * b.w * (0.15 + hash01(i, salt) * 0.1), feetY - b.h * 0.1 + (reduced ? 0 : u * b.h * 0.1), Math.max(6, b.w * 0.14), 0.7 * (1 - u), 0, 'glob', MUCK_COLOR, false);
     }
+  } else if (release === 'crack') {
+    // Frost shards burst outward from the body. Near ones (s > 0) fall down the screen, grow and draw in front; far ones rise, shrink and draw behind (as addOrbit).
+    const sz = Math.max(6, b.w * 0.18);
+    const cy = b.y + b.h * 0.5;
+    for (let i = 0; i < 6; i++) {
+      const ph = (i + 0.5) / 6 + hash01(i, salt) * 0.04; // stays in the same half: 3 near, 3 far
+      const s = soft(wave(ph));
+      const c = soft(wave(ph + 0.25));
+      const r = reduced ? 0.35 : 0.2 + u * 0.8; // reduced motion: fade where they are
+      const rise = reduced ? 0 : u * b.h * 0.12 * (s > 0 ? 1 : -1);
+      const grow = reduced ? 1 : s > 0 ? 1 + 0.5 * u : 1 - 0.4 * u;
+      addPart(out, caps.parts, cx + c * b.w * 0.6 * r, cy + s * b.h * 0.4 * r + rise, sz * (0.8 + hash01(i + 3, salt) * 0.4) * grow, 0.9 * (1 - u), c * 0.8 + i, 'chip', FROST_COLOR, s > 0, s <= 0);
+    }
   } else if (release === 'unwind' && !reduced) {
     addBand(out, caps.segs, cx, b.y + b.h * (0.35 - 0.2 * u), b.w * (0.55 + 0.5 * u), b.h * 0.07, 0.25 + u, 0, 12, 0.6 * (1 - u), CcLineKind.gyre);
   }

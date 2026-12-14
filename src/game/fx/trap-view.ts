@@ -1,6 +1,6 @@
 import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
-import { SLIME_OWNER, TRAP_BOX_PX, TRAP_VIEW_STRIDE, TrapKind, arcadePlayfield, type RenderView } from '@core/index';
+import { MAW_OWNER, CHIME_OWNER, SLIME_OWNER, TRAP_BOX_PX, TRAP_MOMENT_HOLD, TRAP_MOMENT_STRIDE, TRAP_VIEW_STRIDE, TrapKind, TrapMoment, URCHIN_OWNER, arcadePlayfield, type RenderView } from '@core/index';
 import { clampSpanX } from '../views/hero-scale';
 import { resolutionOf } from '../boot/viewport';
 import { mute } from './grim-fx';
@@ -16,6 +16,17 @@ import { TRAP_COLORS, TRAP_DECAL_HALF_PX, labelX, trapAlpha, trapLabel, trapPhas
  * plus one Text per trap slot, made on first use and reused; one `postupdate` listener, removed with the scene.
  */
 const DEPTH = -0.6;
+
+/** The trap that vanished on its moment (bite, burst, douse, ring 2), drawn for the hold at its last position: trigger pose, or the melt for a douse. */
+function paintGhost(g: Phaser.GameObjects.Graphics, glow: Phaser.GameObjects.Graphics, moment: number, left: number, x: number, y: number, tick: number, reduced: boolean): void {
+  const owner = moment === TrapMoment.bite ? MAW_OWNER : moment === TrapMoment.ring2 ? CHIME_OWNER : URCHIN_OWNER;
+  const kind = moment === TrapMoment.ring2 ? TrapKind.gust : TrapKind.spike;
+  if (moment !== TrapMoment.bite && moment !== TrapMoment.burst && moment !== TrapMoment.douse && moment !== TrapMoment.ring2) return;
+  const phase = trapPhase(0, 0, tick, reduced);
+  const douse = moment === TrapMoment.douse;
+  const urgency = douse && !reduced ? Math.max(0.05, 1 - left / TRAP_MOMENT_HOLD) : phase.urgency;
+  paintTrap(g, glow, kind, x, y, { ...phase, urgency }, 1, TRAP_COLORS[kind] ?? 0xffffff, undefined, owner, !douse);
+}
 const LABEL_PX = 15;
 
 export interface TrapMarker {
@@ -66,7 +77,10 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
     const pf = arcadePlayfield();
     for (let i = 0; i * TRAP_VIEW_STRIDE < ar.traps.length; i++) {
       const [kind = 0, x = 0, y = 0, team = 0, armLeft = 0, lifeLeft = 0] = ar.traps.slice(i * TRAP_VIEW_STRIDE, (i + 1) * TRAP_VIEW_STRIDE);
+      const mo = i * TRAP_MOMENT_STRIDE;
+      const moment = (ar.trapMoment[mo + 1] ?? 0) > 0 ? (ar.trapMoment[mo] ?? 0) : 0;
       if (kind === 0) {
+        if (moment !== 0) paintGhost(g, parts.glow, moment, ar.trapMoment[mo + 1] ?? 0, ar.trapMoment[mo + 2] ?? 0, ar.trapMoment[mo + 3] ?? 0, view.tick, reduced);
         slimeLife[i] = -1;
         slimeBurst[i] = false;
         parts.labels[i]?.setVisible(false);
@@ -84,7 +98,7 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
       slimeLife[i] = slimeNow ? lifeLeft : -1;
       slimeBurst[i] = burst;
       const phase = trapPhase(armLeft, lifeLeft, view.tick, reduced);
-      paintTrap(g, parts.glow, kind, x + tuck, y, burst ? { ...phase, urgency: reduced ? 0 : Math.max(0, Math.min(1, 1 - lifeLeft / 20)) } : phase, alpha, TRAP_COLORS[kind] ?? 0xffffff, undefined, ar.trapOwner[i] ?? '', burst || (ar.trapLatched[i] ?? 0) !== 0);
+      paintTrap(g, parts.glow, kind, x + tuck, y, burst ? { ...phase, urgency: reduced ? 0 : Math.max(0, Math.min(1, 1 - lifeLeft / 20)) } : phase, alpha, TRAP_COLORS[kind] ?? 0xffffff, undefined, ar.trapOwner[i] ?? '', burst || (ar.trapLatched[i] ?? 0) !== 0 || (ar.trapPool[i] ?? 0) !== 0 || moment !== 0, undefined, undefined, undefined, undefined, ar.trapRing[i] ?? -1, undefined, undefined, undefined, undefined, undefined, undefined, moment === TrapMoment.erupt);
       // The trigger range: a dark outline under a thin ash one (element-muted), so it reads on any floor; thin while arming, firmer once armed.
       // (A faint dotted ground ellipse, not a box: dashes on the floor plane, brighter once armed.)
       const col = mute(TRAP_COLORS[kind] ?? 0xffffff, 0.35, 0.8);

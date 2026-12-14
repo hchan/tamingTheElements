@@ -37,6 +37,7 @@ export * from './agents/random-bot';
 export * from './agents/replay-agent';
 export * from './sim/match';
 export * from './sim/view';
+export { TRAP_MOMENT_HOLD, TRAP_MOMENT_STRIDE, TrapMoment } from './sim/view-trap-moments';
 export { StatusId } from './sim/systems/status';
 export {
   ARCADE_SNAG_SLOT, CHARGE_TICKS, ChargeEnd, DASH_TICKS, GUARD_MAX, METER_BAR, METER_BARS, METER_MAX, ROUND_INTRO_TICKS, ROUND_TIMER_TICKS, ROUNDS_TO_WIN, RoundPhase,

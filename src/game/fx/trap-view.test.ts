@@ -33,7 +33,7 @@ function mount(traps: number[]) {
     texts.push(t);
     return t;
   };
-  const arcade = { traps, trapOwner: [], trapLatched: [] } as unknown as RenderArcade;
+  const arcade = { traps, trapOwner: [], trapRing: [], trapLatched: [], trapPool: [], trapMoment: [] } as unknown as RenderArcade;
   const view = { tick: 100, arcade: () => arcade } as unknown as RenderView;
   mountTrapView(arena.scene, view, () => false);
   return { ...arena, texts, frame: () => { arena.events.emit('postupdate', 0, 16); } };

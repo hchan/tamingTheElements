@@ -254,7 +254,7 @@ export { STONE_HUSK_VIEW_ENABLED, GNARLROOT_VIEW_ENABLED, HUSK_OWNER, GNARL_VIEW
 export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust, paintEmberMoth];
 
 /** Draws one trap of `kind` with its top-left at (x, y); false when the kind has no painter. */
-export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false, lava: boolean = LAVA_CRACK_ENABLED, maw: boolean = ASH_MAW_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, ringIn = -1, devil: boolean = DUST_DEVIL_ENABLED, husk: boolean = STONE_HUSK_VIEW_ENABLED, tusks: boolean = GRAVE_TUSKS_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED, gnarl: boolean = GNARLROOT_VIEW_ENABLED, flutter: boolean = EMBER_FLUTTER_ENABLED): boolean {
+export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false, lava: boolean = LAVA_CRACK_ENABLED, maw: boolean = ASH_MAW_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, ringIn = -1, devil: boolean = DUST_DEVIL_ENABLED, husk: boolean = STONE_HUSK_VIEW_ENABLED, tusks: boolean = GRAVE_TUSKS_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED, gnarl: boolean = GNARLROOT_VIEW_ENABLED, flutter: boolean = EMBER_FLUTTER_ENABLED, erupt = false): boolean {
   // Dark flag (EMBER_FLUTTER_ENABLED): only a Fire Bomb planted by FLUTTER_OWNER (Fiara) is the fluttering Ember Moth; any other owner's Fire Bomb stays a Fire Bomb.
   if (flutter && kind === TrapKind.fireBomb && owner === FLUTTER_OWNER) {
     paintEmberMoth(under, glow, x + HALF, y + HALF, phase, alpha, base);
@@ -281,9 +281,9 @@ export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: num
     paintAshMawTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched);
     return true;
   }
-  // Dark flag (LAVA_CRACK_ENABLED): only a Fire Bomb planted by LAVA_OWNER (Lavax) is the Magma Vent; `latched` then means the lava pool stage.
+  // Dark flag (LAVA_CRACK_ENABLED): only a Fire Bomb planted by LAVA_OWNER (Lavax) is the Magma Vent; `latched` then means the lava pool stage and `erupt` the eruption moment (RenderArcade.trapMoment).
   if (lava && kind === TrapKind.fireBomb && owner === LAVA_OWNER) {
-    paintMagmaVentTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched);
+    paintMagmaVentTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched, erupt);
     return true;
   }
   // Dark flag (STONE_HUSK_VIEW_ENABLED): only a Spike planted by SHELL_OWNER (Rokcore) is the Stone Husk; `latched` then means a shot hit it (flinch).
