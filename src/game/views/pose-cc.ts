@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { RenderCharacter } from '@core/index';
 import { TICK_MS, type CcState } from '../fx/cc-fx';
 import { sharedCcTracker } from '../fx/cc-share';
+import { frostRimOn, setFrostRim } from '../fx/frost-rim';
 import { FROZEN_TINT, TINT_MULTIPLY } from './character-view-parts';
 import { applyCcPose, applyCcRelease, ccFamilyOf, ccStyleOf } from './cc-pose';
 import { SLOTS } from './pose-layer-types';
@@ -20,6 +21,7 @@ export class PoseCc {
   apply(p: Pose, img: Phaser.GameObjects.Image, c: RenderCharacter, slot: number, move: number, reduced: boolean): void {
     const st = sharedCcTracker(this.scene)?.state(slot);
     this.pose(p, st, c, move, reduced);
+    setFrostRim(this.scene, img, frostRimOn(st?.kind));
     if (st?.kind === 'iced') {
       this.frost[slot] = 1;
       img.setTint(FROZEN_TINT).setTintMode(TINT_MULTIPLY);
