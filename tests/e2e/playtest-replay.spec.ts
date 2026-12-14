@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { characters, collectErrors, newGameToGarrison, startBattle, waitForRoute } from './parity/helpers';
+import { type Chr, collectErrors, newGameToGarrison, startBattle, waitForRoute } from './parity/helpers';
 import { waitFor } from './support/wait';
 
 const START = '/?manual=1&seed=7&ff=record';
@@ -27,18 +27,19 @@ async function playWithKeys(page: Page): Promise<void> {
   };
   for (let round = 0; round < 400; round++) {
     if ((await page.evaluate<string>(`window.__TTE__.state().route`)) !== '#loading') break;
-    const cs = await characters(page);
+    // The match can end (arena destroyed, route moves on) between the route check and these calls.
+    const cs = await page.evaluate<Chr[]>(`window.__TTE__.arena ? window.__TTE__.arena.characters() : []`);
     const me = cs.find((c) => c.team === 0) as (typeof cs)[number] & { x: number; y: number } | undefined;
     const foe = cs.find((c) => c.team === 1) as typeof me;
     if (!me || !foe) {
-      await page.evaluate(`window.__TTE__.arena.stepLive(5)`);
+      await page.evaluate(`window.__TTE__.arena?.stepLive(5)`);
       continue;
     }
     const keys = ['Space'];
     if (Math.abs(foe.x - me.x) > 20) keys.push(foe.x > me.x ? 'ArrowRight' : 'ArrowLeft');
     if (Math.abs(foe.y - me.y) > 20) keys.push(foe.y > me.y ? 'ArrowDown' : 'ArrowUp');
     await set(keys);
-    await page.evaluate(`window.__TTE__.arena.stepLive(10)`);
+    await page.evaluate(`window.__TTE__.arena?.stepLive(10)`);
   }
   await set([]);
 }
