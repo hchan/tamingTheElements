@@ -4,6 +4,29 @@ import { parseBase, planBuilder } from '../../tools/ci/check-builder';
 
 const all = (): boolean => true;
 
+const GUARD = (g: string[]): string[] => ['exec', 'vitest', 'run', '--project', 'repo', ...g];
+
+describe('check-builder repo guards', () => {
+  it('adds links.test.ts for md and .gitignore changes', () => {
+    expect(planBuilder(['README.md'], all).steps).toContainEqual(GUARD(['tests/repo/links.test.ts']));
+    expect(planBuilder(['.gitignore'], all).steps).toContainEqual(GUARD(['tests/repo/links.test.ts']));
+  });
+  it('adds ideas-no-todo-body.test.ts for ideas files', () => {
+    expect(planBuilder(['ideas/done/x.md'], all).steps).toContainEqual(GUARD(['tests/repo/links.test.ts', 'tests/repo/ideas-no-todo-body.test.ts']));
+    expect(planBuilder(['ideas/x.txt'], all).steps).toContainEqual(GUARD(['tests/repo/ideas-no-todo-body.test.ts']));
+  });
+  it('adds spawn-timeout-guard.test.ts for tests/repo test files', () => {
+    expect(planBuilder(['tests/repo/new.test.ts'], all).steps).toContainEqual(GUARD(['tests/repo/spawn-timeout-guard.test.ts']));
+  });
+  it('adds nothing for unrelated changes and deleted files', () => {
+    expect(planBuilder(['src/game/a.ts', 'tests/unit/a.test.ts'], all).steps.some((s) => s.includes('--project'))).toBe(false);
+    expect(planBuilder(['ideas/done/x.md'], () => false).steps).toEqual([['typecheck']]);
+  });
+  it('keeps the risky verdict unchanged', () => {
+    expect(planBuilder(['src/core/sim.ts', 'README.md'], all).steps).toEqual([['gate:fast']]);
+  });
+});
+
 describe('check-builder planner', () => {
   it('uses vitest related, typecheck and eslint for safe changes, never a full project run', () => {
     const p = planBuilder(['src/game/app/foo.ts', 'src/ui/bar.tsx'], all);
@@ -15,7 +38,7 @@ describe('check-builder planner', () => {
     expect(p.steps.flat()).not.toContain('--project');
   });
   it('skips related and eslint for docs-only changes and drops deleted files', () => {
-    expect(planBuilder(['docs/X.md'], all).steps).toEqual([['typecheck']]);
+    expect(planBuilder(['docs/X.md'], all).steps).toEqual([GUARD(['tests/repo/links.test.ts']), ['typecheck']]);
     expect(planBuilder(['src/gone.ts'], () => false).steps).toEqual([['typecheck']]);
   });
   it('sends risk paths to gate:fast', () => {
