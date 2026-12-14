@@ -4,7 +4,8 @@ import { waitForArena } from './support/wait';
 
 // Earth stage cover (area-blast-view-cue): a Fire Bomb whose blast a rock covers sparks and says "Rock blocks the shot."
 // The earth foe calls the weather (the earth stage; the bomber is not an earth hero), then the bomb goes off with a rock
-// between it and the foe. Shot to the test output dir (SHOT_DIR keeps it elsewhere).
+// between it and the foe. The bomber is Lavax, a fire hero whose trap is still the plain Fire Bomb (Sindarosa plants the Ashen Maw
+// since the go-live, Fiara the Ember Flutter, so neither throws a Fire Bomb any more). Shot to the test output dir (SHOT_DIR keeps it elsewhere).
 const WEATHER = 1 << 14;
 const TRAP = 1 << 6;
 const INTRO = 91;
@@ -14,7 +15,7 @@ test('Arcade earth stage: a rock covering a Fire Bomb blast shows the block spar
   test.slow();
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
-  await page.getByLabel('Your race').selectOption('sindarosa');
+  await page.getByLabel('Your race').selectOption('lavax');
   await page.getByLabel('AI race').selectOption('rokcore');
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
