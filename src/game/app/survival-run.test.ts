@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   SURVIVAL_MAX_LEVEL,
+  survivalAdvance,
+  survivalAiLevel,
   survivalCarryLifePm,
   survivalFoes,
   survivalLevel,
@@ -80,5 +82,30 @@ describe('survivalShareLine', () => {
   });
   it('has no banned word', () => {
     expect(survivalShareLine(3)).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+});
+
+describe('survivalAiLevel', () => {
+  it('maps rounds to ArcadePick levels at the edges', () => {
+    expect(survivalAiLevel(1)).toBe('easy');
+    expect(survivalAiLevel(15)).toBe('easy');
+    expect(survivalAiLevel(16)).toBe('normal');
+    expect(survivalAiLevel(35)).toBe('normal');
+    expect(survivalAiLevel(36)).toBe('hard');
+    expect(survivalAiLevel(99)).toBe('hard');
+  });
+});
+
+describe('survivalAdvance', () => {
+  it('advances on a win', () => {
+    expect(survivalAdvance({ round: 1, wins: 0, over: false }, true)).toEqual({ round: 2, wins: 1, over: false });
+  });
+  it('ends the run on a loss and keeps the wins', () => {
+    expect(survivalAdvance({ round: 4, wins: 3, over: false }, false)).toEqual({ round: 4, wins: 3, over: true });
+  });
+  it('does not change a run that is over', () => {
+    const done = { round: 4, wins: 3, over: true };
+    expect(survivalAdvance(done, true)).toEqual(done);
+    expect(survivalAdvance(done, false)).toEqual(done);
   });
 });

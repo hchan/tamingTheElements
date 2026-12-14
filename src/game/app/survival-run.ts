@@ -54,3 +54,28 @@ export function survivalShareLine(wins: number): string {
   const n = Math.max(0, Math.floor(wins));
   return `Survival: ${String(n)} ${n === 1 ? 'win' : 'wins'}`;
 }
+
+/** AI level names, as the ArcadePick levels. */
+export type SurvivalAiLevel = 'easy' | 'normal' | 'hard';
+
+/** AI level for a 1-based round: survivalLevel 1-3 is easy (rounds 1-15), 4-7 normal (16-35), 8-10 hard (36+). */
+export function survivalAiLevel(round: number): SurvivalAiLevel {
+  const level = survivalLevel(round);
+  if (level <= 3) return 'easy';
+  if (level <= 7) return 'normal';
+  return 'hard';
+}
+
+/** Run progress: the round about to be played, rounds won so far, and whether the run has ended. */
+export interface SurvivalRun {
+  round: number;
+  wins: number;
+  over: boolean;
+}
+
+/** Next run state: a win adds 1 to round and wins, a loss ends the run and keeps the wins. An ended run never changes. */
+export function survivalAdvance(run: SurvivalRun, won: boolean): SurvivalRun {
+  if (run.over) return { ...run };
+  if (won) return { round: run.round + 1, wins: run.wins + 1, over: false };
+  return { round: run.round, wins: run.wins, over: true };
+}
