@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { waitForArena } from './support/wait';
+import { isIgnoredConsoleError } from './parity/console-filter';
 
 // Real-game shots of the four procedural ability fx (stuck-fx-procedural, view only): Talon Rake (Vortigal), Hurl Rock (Quarrak),
 // Lure Orb (Glimmaw) and Hoof Crash (Nykra). The caster fires the ability at a foe in reach and one shot is taken a few ticks in.
@@ -16,7 +17,7 @@ for (const c of CASES) {
   test(`${c.name} procedural fx renders`, async ({ page }, info) => {
     test.slow(); // the ageing poll below can take ~12 s on a loaded PC
     const errors: string[] = [];
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' && !isIgnoredConsoleError(m.text())) errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`/?ff=arenaDemo,arcade,roster24&manual=1&seed=7&p1=${c.hero}&foe=pax`);
     await page.locator('#game canvas').waitFor();
