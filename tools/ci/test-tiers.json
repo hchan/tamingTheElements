@@ -207,6 +207,7 @@
     "hero-facing-action-shots.spec.ts": "P2",
     "hero-facing-end-shots.spec.ts": "P2",
     "hero-facing-move-shots.spec.ts": "P2",
+    "hero-facing-stun-crossup.spec.ts": "P2",
     "fiara-ember-moth-shot.spec.ts": "P2",
     "online-lobby-shots.spec.ts": "P2"
   },
