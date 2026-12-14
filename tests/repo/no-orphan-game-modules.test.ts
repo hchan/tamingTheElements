@@ -40,6 +40,8 @@ for (const f of all) {
 // path -> one-line reason it has no production importer.
 const ALLOWED: Record<string, string> = {
   'src/game/app/daily-best-line.ts': 'dark helper, not wired into a screen yet',
+  'src/game/app/daily-pick.ts': 'dark helper, not wired into a screen yet',
+  'src/ui/screens/daily-result-row.ts': 'dark helper, not wired yet',
   'src/game/app/hidden-mmr.ts': 'dark helper, not wired yet',
   'src/game/app/mode-scaling.ts': 'dark helper, not wired yet',
   'src/game/fx/cover-line.ts': 'dark helper, not wired yet',
