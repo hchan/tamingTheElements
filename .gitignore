@@ -51,6 +51,7 @@ __pycache__/
 .claude/agent-pool.target
 .claude/flake-nightly.on
 .claude/*.on
+.claude/*.off
 
 # Hero art redo scratch (blockin, candidates, refined); only masters and gen.json are committed
 /imgWorkArea/hero-sd/*/blockin*/

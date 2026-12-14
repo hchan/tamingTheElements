@@ -123,7 +123,7 @@ function deadBacktickPaths(file: string, raw: string): string[] {
   const dead: string[] = [];
   for (const m of text.matchAll(pathRe)) {
     const p = m[1] ?? '';
-    if (/^\.claude\/[^/]*\.(?:on|target)$/.test(p) || deadAllowlist.has(`${file} ${p}`)) continue; // .on and .target flags are gitignored
+    if (/^\.claude\/[^/]*\.(?:on|off|target)$/.test(p) || deadAllowlist.has(`${file} ${p}`)) continue; // .on, .off and .target flags are gitignored
     const ok = p.startsWith('ideas/')
       ? ideaExists(p.split('/').pop() ?? '') || existsSync(resolve(root, p))
       : existsSync(resolve(root, p));
