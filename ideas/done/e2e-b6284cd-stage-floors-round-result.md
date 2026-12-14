@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-14
 priority: high
 ---
@@ -13,3 +13,7 @@ files: tests/e2e/arcade-stage-floors.spec.ts, tests/e2e/round-result.spec.ts; sr
 test: pnpm e2e -- those two specs via the PC router, before and after
 acceptance: both green on merged main, or recorded in tools/ci/known-red.json with cause and owner
 sim: no
+
+## Findings (2026-12-14)
+
+Rerun on the PC short lane at HEAD 881a972: arcade-stage-floors (4 stages) and round-result (2 tests), 6 passed, 0 failed. No src or spec change between b6284cd and main touches either spec or the stage/trap data. Failure detail of the full run was not available locally, so the verdict is flake (not reproduced once), not proven. No fix made; nothing recorded in known-red.json. If the red recurs, capture the toEqual diff from the full-run report first.
