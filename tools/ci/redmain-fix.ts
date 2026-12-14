@@ -315,17 +315,31 @@ export function realDeps(): RedmainDeps {
   return { env: process.env, repo, statusDir: join(common, 'tte-gate'), lockRoot: lockRootFor(common), now: () => new Date(), localMinutes: () => osLocalMinutes(), run, out: (s) => process.stdout.write(s) };
 }
 
+export type RedmainArgs = { sub: 'tick' | 'status'; dryRun: boolean } | { error: string };
+
+/** Strict CLI parse: no args = tick; a bare `--` and `--dry-run` are accepted; anything else is a usage error. */
+export function parseRedmainArgs(argv: readonly string[]): RedmainArgs {
+  let sub: 'tick' | 'status' | undefined;
+  let dryRun = false;
+  for (const a of argv) {
+    if (a === '--') continue;
+    if (a === '--dry-run') dryRun = true;
+    else if ((a === 'tick' || a === 'status') && sub === undefined) sub = a;
+    else return { error: 'usage: pnpm redmain:fix [tick|status] [--dry-run]' };
+  }
+  return { sub: sub ?? 'tick', dryRun };
+}
+
 if (process.argv[1]?.endsWith('redmain-fix.ts')) {
-  const args = process.argv.slice(2);
-  const sub = args.find((a) => !a.startsWith('--')) ?? 'tick';
+  const parsed = parseRedmainArgs(process.argv.slice(2));
+  if ('error' in parsed) {
+    process.stderr.write(`${parsed.error}\n`);
+    process.exit(2);
+  }
   const d = realDeps();
-  if (sub === 'status') {
+  if (parsed.sub === 'status') {
     const s = readRedmainStatus(d.statusDir);
     process.stdout.write(`${JSON.stringify(s, null, 2)}\n`);
     process.exit(0);
-  } else if (sub === 'tick') process.exit(runTick(d, { dryRun: args.includes('--dry-run') }).code);
-  else {
-    process.stderr.write('usage: pnpm redmain:fix [tick|status] [--dry-run]\n');
-    process.exit(2);
-  }
+  } else process.exit(runTick(d, { dryRun: parsed.dryRun }).code);
 }
