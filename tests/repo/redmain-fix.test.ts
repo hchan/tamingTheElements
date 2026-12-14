@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runTick, readRedmainStatus, writeRedmainStatus, type RedmainDeps } from '../../tools/ci/redmain-fix';
+import { parseRedmainArgs, runTick, readRedmainStatus, writeRedmainStatus, type RedmainDeps } from '../../tools/ci/redmain-fix';
 import { EMPTY_REDMAIN, type RedmainStatus } from '../../tools/ci/redmain-fix-logic';
 
 const at = (h: number, m = 0): Date => new Date(2026, 10, 27, h, m);
@@ -228,5 +228,17 @@ describe('redmain:fix tick (fake deps)', () => {
     expect(readFileSync(spendFile(), 'utf8')).toBe(spent);
     setStatus({ state: 'verified', branch: 'redmain-fix/x', landAttempts: 3 });
     expect(runTick(deps(), { dryRun: false }).state).toBe('needs-human');
+  });
+});
+
+describe('parseRedmainArgs', () => {
+  it('no args is a tick without dry run', () => { expect(parseRedmainArgs([])).toEqual({ sub: 'tick', dryRun: false }); });
+  it('accepts --dry-run and a bare --', () => {
+    expect(parseRedmainArgs(['tick', '--dry-run'])).toEqual({ sub: 'tick', dryRun: true });
+    expect(parseRedmainArgs(['--', '--dry-run'])).toEqual({ sub: 'tick', dryRun: true });
+  });
+  it('status', () => { expect(parseRedmainArgs(['status'])).toEqual({ sub: 'status', dryRun: false }); });
+  it.each([[['--help']], [['--dryrun']], [['tick', 'x']], [['tick', 'status']]])('rejects %j', (a) => {
+    expect(parseRedmainArgs(a)).toHaveProperty('error');
   });
 });
