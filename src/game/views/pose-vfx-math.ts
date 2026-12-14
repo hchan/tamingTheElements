@@ -88,6 +88,20 @@ export function glowLook(mode: number, t: number, reduced: boolean, out: { scale
   }
 }
 
+/** How far a lunge ghost has shrunk at the end of its life, and how far (px) it has drifted up the screen (up reads as farther away). */
+export const GHOST_END_SCALE = 0.9;
+export const GHOST_RISE_PX = 5;
+
+/**
+ * A lunge afterimage falling back into depth at progress `u` (0..1): `scale` goes 1 to `GHOST_END_SCALE` and `dy` goes 0 to
+ * `-GHOST_RISE_PX` (ease-out, so neither ever increases). Non-finite or out-of-range `u` is clamped.
+ */
+export function ghostRecede(u: number, out: { scale: number; dy: number }): void {
+  const e = easeOut(Number.isFinite(u) ? u : 0);
+  out.scale = 1 - (1 - GHOST_END_SCALE) * e;
+  out.dy = -GHOST_RISE_PX * e;
+}
+
 /** Where VFX hang on a character: the centre of the drawn (visual) box, so a k=2 sprite and a wall tuck are honoured. */
 export function vfxAnchor(left: number, top: number, w: number, h: number, out: { x: number; y: number }): { x: number; y: number } {
   out.x = left + w / 2;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ELEMENTS } from '@core/index';
 import { visualBox } from './hero-scale';
-import { ELEMENT_FX, FX_ELEMENTS, GlowMode, easeOut, vfxAnchor, fade, glowLook, lcg, spread, unit } from './pose-vfx-math';
+import { ELEMENT_FX, FX_ELEMENTS, GlowMode, easeOut, vfxAnchor, fade, ghostRecede, glowLook, lcg, spread, unit } from './pose-vfx-math';
 
 describe('pose-vfx-math', () => {
   it('has a distinct entry per element and indexes them all', () => {
@@ -65,6 +65,37 @@ describe('pose-vfx-math', () => {
     glowLook(GlowMode.charge, 0.7, true, b);
     expect(b.scale).toBe(a.scale);
     expect(b.alpha).toBeLessThan(a.alpha);
+  });
+});
+
+describe('ghostRecede', () => {
+  it('starts at full size with no shift and ends smaller and higher', () => {
+    const o = { scale: 0, dy: 1 };
+    ghostRecede(0, o);
+    expect(o.scale).toBe(1);
+    expect(Math.abs(o.dy)).toBe(0);
+    ghostRecede(1, o);
+    expect(o.scale).toBeCloseTo(0.9, 5);
+    expect(o.dy).toBeLessThan(0);
+  });
+
+  it('never increases and stays finite, even for odd input', () => {
+    const o = { scale: 1, dy: 0 };
+    let ps = 1;
+    let pd = 0;
+    for (let k = 0; k <= 20; k++) {
+      ghostRecede(k / 20, o);
+      expect(o.scale).toBeLessThanOrEqual(ps);
+      expect(o.dy).toBeLessThanOrEqual(pd);
+      ps = o.scale;
+      pd = o.dy;
+    }
+    for (const u of [-3, 7, Number.NaN, Infinity]) {
+      ghostRecede(u, o);
+      expect(Number.isFinite(o.scale) && Number.isFinite(o.dy)).toBe(true);
+      expect(o.scale).toBeGreaterThanOrEqual(0.9);
+      expect(o.scale).toBeLessThanOrEqual(1);
+    }
   });
 });
 
