@@ -23,6 +23,8 @@ import { osOffsetMin } from './pc-gate-logic';
 import { readPcStatus } from './nightly-case-a';
 import { readStatus } from './nightly-e2e';
 import { pickSlot23Sha, type SlotPick } from './push-slot-pick';
+import { pickReverify } from './push-slot-reverify';
+import { defaultEvidencePath, explain as explainEvidence, readEvidence } from './evidence';
 import { readPrecheckChecked, type PrecheckCorrupt, type PrecheckStatus } from './nightly-precheck';
 import { appendPushRun, dispatchPages, describePush, nightVerdict, pushCleanNight, pushLastGreen, pushOutcomeBlocker, pushOutcomeOk, pushReason, pushRoute, pushStatusPath, pushThroughPusher, readPushStatus, type PushDeps, type PushSlot, type PushStatus } from './nightly-push';
 import type { NightVerdict } from './nightly-push-history';
@@ -73,6 +75,8 @@ export interface SlotDeps {
   readNightly: () => NightlyStatus | undefined;
   /** Bounded wait (<= maxMs) for tonight's precheck row; true when it appeared. No bare shell loop: wait-until.sh in the real wiring. */
   waitForPrecheck: (maxMs: number) => boolean;
+  /** Evidence reasons against pushing `sha` (tools/ci/evidence.ts explain); [] means it counts, a red-spec re-verify included. Absent: no re-verify push. */
+  explain?: (sha: string) => readonly string[];
 }
 
 function record(d: PushDeps, slot: PushSlot, verdict: NightVerdict, sha: string, pushed: boolean, blockers: string[], untestedLocal = 0): void {
@@ -113,6 +117,24 @@ function pick23(p: PushDeps): SlotPick {
   });
 }
 
+/**
+ * New-red nightly: push the candidate S anyway when the evidence ledger accepts it (a passed red-spec re-verify, tools/ci/push-slot-reverify.ts).
+ * True when this slot handled the run (pushed, or recorded the failed push: lease-held is recorded, never retried); false leaves today's blocker path.
+ */
+function tryReverify(d: SlotDeps, slot: PushSlot, verdict: NightVerdict, startMs: number): boolean {
+  const p = d.push;
+  const { explain } = d;
+  if (verdict !== 'new-red' || !explain) return false;
+  const git = (...a: string[]): { code: number; stdout: string } => p.run('git', a, p.repo, p.env);
+  const r = pickReverify({ pick: pick23(p), explain, isAncestor: (a, b) => git('merge-base', '--is-ancestor', a, b).code === 0, originSha: 'origin/main' });
+  if (!r.push) return false;
+  const out = pushThroughPusher(p, r.sha, startMs, `push slot ${slot} (reverify)`);
+  if (!pushOutcomeOk(out)) { record(p, slot, verdict, r.sha, false, [pushOutcomeBlocker(out)]); return true; }
+  if (out.kind === 'pushed') dispatchPages(p);
+  record(p, slot, 'green', r.sha, true, []);
+  return true;
+}
+
 /** Slot 23: push tonight's precheck-green sha, else the newest PC green, unless the newest nightly has a new red. Returns 0. */
 function attempt23(d: SlotDeps): number {
   const p = d.push;
@@ -122,6 +144,7 @@ function attempt23(d: SlotDeps): number {
   const fail = (...b: string[]): number => { record(p, '23', verdict, 'sha' in pick ? pick.sha : (readPrecheckOnly(p.statusDir)?.sha ?? st?.sha ?? ''), false, b); return 0; };
   if ('blocker' in pick) return fail(pick.blocker);
   const sha = pick.sha;
+  if (verdict === 'new-red' && tryReverify(d, '23', verdict, deadlineStartMs(p.now().getTime()))) return 0;
   if (verdict === 'new-red') return fail('the newest nightly has a new unrecorded red; not pushing');
   const out = pushThroughPusher(p, sha, deadlineStartMs(p.now().getTime()), `push slot 23 (${pick.source})`);
   if (!pushOutcomeOk(out)) return fail(pushOutcomeBlocker(out));
@@ -156,6 +179,7 @@ export function pushSlot(d: SlotDeps, slot: PushSlot, startMs: number): number {
   if (slot === '23') return attempt23(d);
   const st = d.readNightly();
   if (!st) { record(p, slot, 'not-run', '', false, ['no nightly status to pick a push target from']); return 0; }
+  if (tryReverify(d, slot, nightVerdict(st), deadlineStartMs(p.now().getTime()))) return 0;
   const opts = { wtRel: PUSH_SLOT_WT_REL, slot };
   if (pushRoute({ st, usable: true }) === 'clean') pushCleanNight(p, st, startMs, false, '', opts);
   else pushLastGreen(p, st.sha, startMs, opts);
@@ -195,6 +219,10 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
       return !lockDead({ startedMs: statSync(l).mtimeMs, nowMs: Date.now(), pid: parseLockPid(readFileSync(l, 'utf8')), localOffsetMin: osOffsetMin(osLocalMinutes(), new Date()) });
     },
     readNightly: () => readStatus(statusDir),
+    explain: (sha) => {
+      const tree = push.run('git', ['rev-parse', `${sha}^{tree}`], repo, process.env).stdout.trim();
+      return explainEvidence({ sha, tree }, readEvidence(defaultEvidencePath(common)));
+    },
     waitForPrecheck: (maxMs) => spawnSync('sh', ['tools/ci/wait-until.sh', '--timeout', String(Math.floor(maxMs / 1000)), '--interval', String(PRECHECK_WAIT_INTERVAL_S), '--', 'corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/push-slot.ts', '--slot', slot, '--probe'], { cwd: repo, stdio: 'inherit' }).status === 0,
   };
   return pushSlot(deps, slot, Date.now());
