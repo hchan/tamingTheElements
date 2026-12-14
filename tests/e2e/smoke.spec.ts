@@ -1,5 +1,6 @@
 import { expect, test } from './support/test';
 import { waitFor, waitForArena } from './support/wait';
+import { isCollectedConsoleMessage } from './parity/console-filter';
 
 const READY = 'window.__TTE__ && window.__TTE__.ready === true';
 
@@ -14,7 +15,7 @@ const RENDERER = `(() => {
 test('loads without console errors and shows the menu', { tag: '@smoke' }, async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (m) => {
-    if (m.type() === 'error' || /has no frame|missing frame/i.test(m.text())) errors.push(m.text());
+    if (isCollectedConsoleMessage(m.type(), m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(e.message));
 

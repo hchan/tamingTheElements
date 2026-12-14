@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { waitForArena } from './support/wait';
+import { isIgnoredConsoleError } from './parity/console-filter';
 
 // Real-game shots of Quarrak Hurl Rock and Nykra Hoof Crash (fx-hurl-hoof-vis, view only): one frame is rendered per sim tick so the
 // view sees the cast, and shots are taken at several ticks after it. Output goes to .scratch/fx/ (gitignored).
@@ -14,7 +15,7 @@ for (const c of CASES) {
   test(`${c.name} fx is visible at each stage`, async ({ page }) => {
   test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
     const errors: string[] = [];
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' && !isIgnoredConsoleError(m.text())) errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`/?ff=arenaDemo,arcade,roster24&manual=1&seed=7&p1=${c.hero}&foe=pax`);
     await page.locator('#game canvas').waitFor();

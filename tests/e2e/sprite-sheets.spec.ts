@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { encodePng } from '../../tools/assets/png-lite';
 import { waitForArena } from './support/wait';
+import { isCollectedConsoleMessage } from './parity/console-filter';
 
 // Sprite sheets in the view (FUN-DESIGN 2.16 step 3). The shipped manifest has no atlases, so a real match must load
 // nothing and draw the legacy art. With a test-only manifest (window.__TTE_SHEETS__, read by dev and test builds only) and
@@ -37,7 +38,7 @@ const probe = (page: Page): Promise<SheetProbe | undefined> => page.evaluate<She
 function collect(page: Page): { errors: string[]; sheetRequests: string[] } {
   const errors: string[] = [];
   const sheetRequests: string[] = [];
-  page.on('console', (m) => { if (m.type() === 'error' || /has no frame|missing frame/i.test(m.text())) errors.push(m.text()); });
+  page.on('console', (m) => { if (isCollectedConsoleMessage(m.type(), m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => { if (r.url().includes('/img/sheets/')) sheetRequests.push(r.url()); });
   return { errors, sheetRequests };
