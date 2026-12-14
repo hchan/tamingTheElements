@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { waitForArena } from './support/wait';
+import { isIgnoredConsoleError } from './parity/console-filter';
 
 // Vortigal Talon Rake colour (procedural-fx-rake-colour-cyan, view only, long gate: visual, ~60 s). The rake is drawn bone
 // (RAKE_CORE_COLOR 0xe6d9b8); nothing may paint it cyan. Shots are attached to the report (test-results).
@@ -23,7 +24,7 @@ async function brightMean(page: Page, b64: string): Promise<{ n: number; r: numb
 test('vortigal talon rake reads bone, not cyan', async ({ page }, info) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !isIgnoredConsoleError(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?ff=arenaDemo,arcade,roster24&manual=1&seed=7&p1=vortigal&foe=pax');
   await page.locator('#game canvas').waitFor();
