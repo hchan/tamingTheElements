@@ -139,6 +139,7 @@
     "picker-bar.spec.ts": "P1",
     "playtest-replay.spec.ts": "P1",
     "pseudo3d-depth.spec.ts": "P2",
+    "pseudo3d-hero-effects.spec.ts": "P2",
     "pseudo3d-orbit.spec.ts": "P2",
     "pseudo3d-rope.spec.ts": "P2",
     "vs-montage-steps.spec.ts": "P2",
