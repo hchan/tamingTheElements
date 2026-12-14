@@ -31,6 +31,8 @@ import { dailyResultRow } from '@ui/screens/daily-result-row';
 import { dailyPick, todayUtc } from './daily-pick';
 import { dailyChallenge } from './daily-challenge';
 import { saveDailyResult } from './daily-best-line';
+import { survivalAdvance, survivalAiLevel, survivalFoes, survivalShareLine, type SurvivalRun } from './survival-run';
+import { recordSurvivalWins } from '../platform/survival-best';
 import { canJoinIn, joinedPick, mountJoinIn } from './join-in-screen';
 
 /**
@@ -45,6 +47,8 @@ export interface ArcadeVersusDeps {
   readonly replays: Pick<ReplayStore, 'add'>;
   /** Where the Daily Challenge best result is kept (default: localStorage). */
   readonly dailyStore?: Pick<Storage, 'getItem' | 'setItem'>;
+  /** Where the best Survival streak is kept (default: localStorage). */
+  readonly survivalStore?: Pick<Storage, 'getItem' | 'setItem'>;
 }
 
 const LEVEL_LABELS: Readonly<Record<ArcadePick['level'], string>> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
@@ -118,13 +122,14 @@ function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
 }
 
 /** The picker view, wired to the last pick; `onStart` receives the raw form values. */
-function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void, onDaily: () => void): HTMLElement {
+function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void, onDaily: () => void, onSurvival: (v: Parameters<typeof isCompletePick>[0]) => void): HTMLElement {
   return arcadePickView({
     races: arcadeRacesFor(window.location.search),
     levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
     current: pickCurrent(lastPick),
     onStart,
     onDaily,
+    onSurvival,
     boardOption: boardMenuOption(getUiFlags(window.location.search), 'versus'),
   });
 }
@@ -206,6 +211,8 @@ interface BattleHooks {
   readonly onHost: (host: HTMLElement, matchSeed: number) => void;
   /** Daily Challenge only: the arena seed for the day. Not a join-in seed, so no join-in prompt is mounted. */
   readonly dailySeed?: number;
+  /** Survival round: no join-in prompt (the run is solo against the foe line-up). */
+  readonly survival?: boolean;
 }
 
 /** Create the arena for one battle inside `battle` (host, keys hint, join-in, first-run hint, touch buttons). */
@@ -228,7 +235,7 @@ function buildBattle(
   const game = createGame(host, launch);
   hooks.onGame(game);
   if (pick.local) host.append(keysHint());
-  if (canJoinIn(pick) && seed === undefined && hooks.dailySeed === undefined) hooks.onHost(host, matchSeed);
+  if (canJoinIn(pick) && seed === undefined && hooks.dailySeed === undefined && !hooks.survival) hooks.onHost(host, matchSeed);
   appendBattleExtras(host, game, pick, buttons);
 }
 
@@ -249,6 +256,44 @@ function dailyRun(deps: ArcadeVersusDeps, date: string, pick: ArcadePick): { see
     seed: seedForStage(dailyChallenge(date).seed, pick.stage ?? ''),
     line: (r) => saveDailyResult(date, { won: r.outcome === 'win', timeSec: Math.max(0, (deps.now() - startedMs) / 1000) }, deps.dailyStore),
   };
+}
+
+/** One Survival run: the foe line-up (indices into the races) for the player's hero, fixed by the run seed. */
+interface SurvivalCtx {
+  readonly player: CharacterId;
+  readonly stage: ArcadePick['stage'];
+  readonly races: readonly CharacterId[];
+  readonly foes: readonly number[];
+  readonly run: SurvivalRun;
+}
+const SURVIVAL_LINEUP = 200;
+
+/** Round `ctx.run.round` as a 1v1 against the AI: that round's foe at that round's AI level. */
+function survivalPick(ctx: SurvivalCtx): ArcadePick {
+  const foe = ctx.races[ctx.foes[(ctx.run.round - 1) % ctx.foes.length] as number] as CharacterId;
+  return { player: ctx.player, enemy: foe, level: survivalAiLevel(ctx.run.round), ...(ctx.stage ? { stage: ctx.stage } : {}) };
+}
+
+/** A battle that could not start: drop the half-made game and show the error screen. */
+function battleFailed(battle: HTMLElement, game: GameHandle | undefined, e: unknown): void {
+  if (game) destroyGame(game, undefined);
+  showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
+}
+
+/** Survival run for the picked hero, or undefined when that hero is not on offer. */
+function beginSurvival(deps: ArcadeVersusDeps, picked: ArcadePick): SurvivalCtx | undefined {
+  const races = arcadeRacesFor(window.location.search);
+  if (!races.includes(picked.player)) return undefined;
+  const foes = survivalFoes(deps.flags.seed ?? deps.now() >>> 0, races.map((_, i) => i), races.indexOf(picked.player), SURVIVAL_LINEUP);
+  return { player: picked.player, stage: picked.stage, races, foes, run: { round: 1, wins: 0, over: false } };
+}
+
+/** After a Survival round: the next round on a win, else the finished run's share line (the best streak is stored). */
+function survivalStep(deps: ArcadeVersusDeps, ctx: SurvivalCtx, r: ArcadeResult): { next?: SurvivalCtx; line: string } {
+  const run = survivalAdvance(ctx.run, r.outcome === 'win');
+  if (!run.over) return { next: { ...ctx, run }, line: '' };
+  recordSurvivalWins(run.wins, deps.survivalStore);
+  return { line: survivalShareLine(run.wins) };
 }
 
 /** Escape returns to the menu and Tab wraps inside `getView()`; returns the remover. */
@@ -328,7 +373,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       if (!isCompletePick(v)) return;
       lastPick = parsePick(v);
       if (route === 'board') startBoard(); else startBattle();
-    }, () => { startBattle(undefined, beginDaily(deps)); }));
+    }, () => { startBattle(undefined, beginDaily(deps)); }, (v) => { startBattle(undefined, undefined, beginSurvival(deps, parsePick(v))); }));
     listenEscape();
   };
 
@@ -364,7 +409,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   }
 
   /** `seed` is set only by join-in: the match restarts on the same seed with the human on the AI's side. `daily` is a UTC date for a Daily Challenge. */
-  function startBattle(seed?: number, daily?: string): void {
+  function startBattle(seed?: number, daily?: string, survival?: SurvivalCtx): void {
     const battle = el('div');
     battle.id = 'battle';
     show(battle);
@@ -372,26 +417,27 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     const off = showLoadingOrWebglError(battle, deps, lastPick);
     if (off === false) return;
     offMontage = off;
+    if (survival) lastPick = survivalPick(survival);
     const pick = lastPick;
     const run = daily === undefined ? undefined : dailyRun(deps, daily, pick);
     loadBattleModules()
       .then(({ arcadeLaunch, createGame }) => {
         if (epoch !== mine) return;
         buildBattle(arcadeLaunch, createGame, deps, battle, pick, seed, {
-          onRestart: () => { if (epoch === mine) startBattle(undefined, daily); },
+          onRestart: () => { if (epoch === mine) startBattle(undefined, daily, survival); },
           onResult: (r) => {
-            if (epoch === mine) showResults(r, run?.line(r));
+            const step = epoch === mine && survival ? survivalStep(deps, survival, r) : undefined;
+            if (step?.next) startBattle(undefined, undefined, step.next); else if (epoch === mine) showResults(r, step ? step.line : run?.line(r));
           },
-          onGame: (g) => { game = g; },
-          onHost: (host, matchSeed) => { offJoin = joinIn(host, mine, pick, matchSeed); },
+          onGame: (g) => { game = g; }, onHost: (host, matchSeed) => { offJoin = joinIn(host, mine, pick, matchSeed); },
           ...(run ? { dailySeed: run.seed } : {}),
+          survival: survival !== undefined,
         });
       })
       .catch((e: unknown) => {
         if (epoch !== mine) return;
-        if (game) destroyGame(game, undefined);
+        battleFailed(battle, game, e);
         game = undefined;
-        showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
       });
   }
 

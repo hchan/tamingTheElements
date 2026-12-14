@@ -63,6 +63,8 @@ export interface PickViewOptions {
   readonly boardOption?: BoardToggleSpec | null;
   /** Shows a "Daily Challenge" button that calls this (absent: no button). */
   readonly onDaily?: () => void;
+  /** Shows a "Survival" button that calls this with the form's values (absent: no button). */
+  readonly onSurvival?: (v: PickValues) => void;
 }
 
 /** A labelled select with id `arcade<Name>`; `name` is the `PickValues` key it fills. */
@@ -271,6 +273,7 @@ export const ARCADE_TEAM_HINT_ID = 'arcadeTeamHint';
 export const ARCADE_START_ID = 'arcadeStart';
 export const ARCADE_RANDOM_ID = 'arcadeRandom';
 export const ARCADE_DAILY_ID = 'arcadeDaily';
+export const ARCADE_SURVIVAL_ID = 'arcadeSurvival';
 export const VERSUS_INTRO_LOCAL = 'Two players, same screen. To play on another computer, use Online.';
 export const VERSUS_INTRO_AI = 'Fight the computer. To play on another computer, use Online.';
 
@@ -286,7 +289,7 @@ function pickHints(): { hints: HTMLElement; stageHint: HTMLElement; teamHint: HT
   return { hints, stageHint, teamHint };
 }
 
-function pickActions(start: HTMLButtonElement, onRandom: () => void, onDaily?: () => void): { actions: HTMLElement; random: HTMLButtonElement; fightHint: HTMLElement } {
+function pickActions(start: HTMLButtonElement, onRandom: () => void, onDaily?: () => void, onSurvival?: () => void): { actions: HTMLElement; random: HTMLButtonElement; fightHint: HTMLElement } {
   const fightHint = el('p', 'heroHint');
   fightHint.id = 'arcadeFightHint';
   start.setAttribute('aria-describedby', 'arcadeFightHint');
@@ -304,6 +307,13 @@ function pickActions(start: HTMLButtonElement, onRandom: () => void, onDaily?: (
     daily.id = ARCADE_DAILY_ID;
     daily.addEventListener('click', onDaily);
     actions.append(daily);
+  }
+  if (onSurvival) {
+    const survival = el('button', 'menuButton vsDaily', 'Survival');
+    survival.type = 'button';
+    survival.id = ARCADE_SURVIVAL_ID;
+    survival.addEventListener('click', onSurvival);
+    actions.append(survival);
   }
   actions.append(back);
   return { actions, random, fightHint };
@@ -340,7 +350,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   set.append(legend, ...optionsStrip(o, refreshers), ...(toggle ? [toggle] : []), ...heroSelects(o), roster.node, hints);
   const { actions, random, fightHint } = pickActions(start, () => {
     roster.randomAimed();
-  }, o.onDaily);
+  }, o.onDaily, o.onSurvival && (() => { if (roster.empties() === 0) o.onSurvival?.(Object.fromEntries(new FormData(form)) as unknown as PickValues); }));
   const scroll = el('div', 'pickScroll');
   scroll.append(set, hint);
   // Keyboard shortcut past the long roster: first Tab stop, shown on focus, moves focus to Fight (or Random while Fight waits on empty slots).
