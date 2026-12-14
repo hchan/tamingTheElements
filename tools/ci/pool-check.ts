@@ -23,7 +23,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { parseBatchSlugs, runClaimBatch } from './pool-claim-batch';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { abandonedClaims, coordDir, nightlyLine, parseLive, parseReady, readCoord } from './coord-state';
@@ -47,15 +47,17 @@ import { withLogGrepCache } from './pool-git-cache';
 import { type Git, directCommitDone, isFilingSubject, queuedDoneChecker } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
+import { CLAIM_STALE_MS, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, SHARED_FILES, SIM_CLAIM_MAX_MS, claimAgeText, isSimBrief, lockVerdict, neededKeys, overlapHolders, simNoViolations, filesOverlap, type Brief, type Claim } from './pool-lock-verdict';
+import { readBriefFiles, readClaims, releaseClaims, releaseMergedClaims, releaseStaleClaims, staleProbe, writeClaims } from './pool-claim-store';
+export { CLAIM_STALE_MS, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, SHARED_FILES, SIM_CLAIM_MAX_MS, claimAgeText, isSimBrief, lockVerdict, neededKeys, overlapHolders, simNoViolations, filesOverlap, type Brief, type Claim };
+export { readBriefFiles, readClaims, releaseClaims, releaseMergedClaims, releaseStaleClaims, staleProbe, writeClaims };
 import { EXIT_PACING, heldByWorktree, pacingVerdict, recentOwnClaim } from './pool-pacing';
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
 import { parallelCap, parallelCapLine } from './pool-parallel-cap';
 import { untestedSkipSlugs } from './pool-untested';
-import { hasOwnOpenIdea, orderNextLines, staleIdeasLine, staleFixLine, heldDoneLine, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, isClaudeOnly, inflightLines, simMismatch, splitStaleClaims, type StaleClaimProbe, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
+import { hasOwnOpenIdea, orderNextLines, staleIdeasLine, staleFixLine, heldDoneLine, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, isClaudeOnly, inflightLines, simMismatch, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
-export const EXIT_SHARED_BUSY = 11;
-export const EXIT_SIM_BUSY = 12;
 export const EXIT_NO_IDEA = 13;
 export const EXIT_SIM_BLOCKED = 14;
 /** 15 is taken by `--disk`; 18 by the battery floor (pool-battery.ts; 14 was already EXIT_SIM_BLOCKED). */
@@ -64,167 +66,8 @@ export const EXIT_SIM_NO_LIE = 16;
 export const EXIT_GATED = 17;
 /** `--claim --files` whose globs overlap another live claim's recorded `--files` (names the holder; 20-22 and 24 are taken). */
 export const EXIT_FILES_OVERLAP = 23;
-export const CLAIM_STALE_MS = 6 * 3600_000;
-/** Wall-clock limit for the single sim claim; past it coord:show flags the claim and exit 12 says so. */
-export const SIM_CLAIM_MAX_MS = 2 * 3600_000;
-export const claimAgeText = (ms: number): string => `${String(Math.floor(ms / 3600_000))}h${String(Math.floor(ms / 60_000) % 60).padStart(2, '0')}m`;
 export const POOL_FLAG = '.claude/agent-pool.on';
-/** Files only one builder may edit at a time. */
-export const SHARED_FILES: readonly string[] = [
-  'package.json', 'pnpm-lock.yaml', 'src/core/index.ts', 'docs/REPO-MAP.md', 'docs/TESTING.md', 'ideas/README.md',
-  'tools/ci/offload-routes.json', 'tools/ci/known-red.json', 'src/game/assets/manifest.generated.json',
-];
-const SIM_RE = [/^src\/core\//, /^tests\/fixtures\/(replays|balance)\//, /(golden|baseline)/i, /(^|\/)version\.ts$/];
 
-export interface Claim { slug: string; worktree: string; since: number; key?: string }
-export interface Brief { slug: string; files: string[]; shared: string[]; sim: boolean }
-
-export const isSimBrief = (b: { files: readonly string[]; sim: boolean }): boolean => b.sim || b.files.some((f) => SIM_RE.some((r) => r.test(f.replace(/^\.\//, ''))));
-const claimName = (key: string): string => key.replace(/[^\w.-]/g, '_');
-const claimsDir = (root: string): string => join(root, 'claims');
-
-const warnedCorrupt = new Set<string>();
-/** A corrupt claim file counts as HELD (safe direction): key from the file name when it names a shared file or `sim`, since from the file mtime. */
-function corruptClaim(file: string, mtimeMs: number): Claim & { key: string } {
-  const base = file.replace(/\.json$/, '');
-  const key = [...SHARED_FILES, 'sim'].find((k) => claimName(k) === base) ?? base;
-  return { key, slug: `corrupt:${base}`, worktree: '', since: mtimeMs };
-}
-
-export function readClaims(root: string, now: number): Map<string, Claim> {
-  const out = new Map<string, Claim>();
-  const dir = claimsDir(root);
-  if (!existsSync(dir)) return out;
-  for (const f of readdirSync(dir)) {
-    let c: (Claim & { key: string }) | undefined;
-    try {
-      const parsed = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Partial<Claim>;
-      if (typeof parsed.key === 'string' && typeof parsed.slug === 'string' && Number.isFinite(parsed.since)) c = parsed as Claim & { key: string };
-    } catch { /* corrupt: handled below */ }
-    if (!c) {
-      if (!warnedCorrupt.has(f)) { warnedCorrupt.add(f); console.error(`pool-check: corrupt claim file ${f} in ${dir}; treating it as held`); }
-      c = corruptClaim(f, statSync(join(dir, f)).mtimeMs);
-    }
-    if (now - c.since <= CLAIM_STALE_MS) out.set(c.key, c);
-    else rmSync(join(dir, f), { force: true });
-  }
-  return out;
-}
-
-/** Keys a brief needs: its shared files (explicit plus any SHARED_FILES in `files`) and `sim`. */
-export function neededKeys(b: Brief): string[] {
-  const shared = new Set([...b.shared, ...b.files.filter((f) => SHARED_FILES.includes(f))]);
-  return [...shared, ...(isSimBrief(b) ? ['sim'] : [])];
-}
-
-/** Pure: exit code for the lock rules (0 free, 11 shared busy, 12 sim busy). Own claims never block. */
-export function lockVerdict(b: Brief, claims: ReadonlyMap<string, Claim>, now?: number): { code: number; busy?: string } {
-  let busy: string | undefined;
-  for (const k of neededKeys(b)) {
-    const c = claims.get(k);
-    if (!c || c.slug === b.slug) continue;
-    if (k === 'sim') {
-      const age = now === undefined ? undefined : now - c.since;
-      const tail = age === undefined ? '' : ` for ${claimAgeText(age)}${age > SIM_CLAIM_MAX_MS ? ` (over the ${claimAgeText(SIM_CLAIM_MAX_MS)} limit)` : ''}`;
-      return { code: EXIT_SIM_BUSY, busy: `sim slot held by ${c.slug}${tail}` };
-    }
-    busy ??= `shared file ${k} held by ${c.slug}`;
-  }
-  return busy ? { code: EXIT_SHARED_BUSY, busy } : { code: 0 };
-}
-
-const briefsDir = (root: string): string => join(root, 'briefs');
-const normFile = (f: string): string => f.replace(/^\.\//, '');
-
-const hasGlob = (f: string): boolean => /[*?]/.test(f);
-const globRe = (g: string): RegExp => new RegExp(`^${g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '@@GS@@').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/@@GS@@/g, '(?:.*/)?')}$`);
-const literalPrefix = (g: string): string => g.slice(0, g.search(/[*?]/));
-/** Pure: do two file paths or globs (`*`, `**`, `?`) cover a common path? Glob pairs are compared by literal prefix (conservative). */
-export function filesOverlap(a: string, b: string): boolean {
-  const x = normFile(a);
-  const y = normFile(b);
-  if (x === y) return true;
-  if (!hasGlob(x) && !hasGlob(y)) return false;
-  if (hasGlob(x) && globRe(x).test(y)) return true;
-  if (hasGlob(y) && globRe(y).test(x)) return true;
-  if (hasGlob(x) && hasGlob(y)) { const px = literalPrefix(x); const py = literalPrefix(y); return px.startsWith(py) || py.startsWith(px); }
-  return false;
-}
-
-/** Pure: one line per other live claim whose recorded files/globs overlap `b.files` (exit 23); empty without --files. */
-export function overlapHolders(b: Brief, others: readonly { slug: string; files: readonly string[]; since: number }[], now: number): string[] {
-  const out: string[] = [];
-  for (const o of others) {
-    if (o.slug === b.slug || now - o.since > CLAIM_STALE_MS) continue;
-    const hit = b.files.filter((f) => o.files.some((g) => filesOverlap(f, g)));
-    if (hit.length) out.push(`files overlap with running claim ${o.slug}: ${hit.map(normFile).join(', ')}`);
-  }
-  return out;
-}
-
-/** File lists of the claims written by `writeClaims` (one record per slug, kept apart from the lock keys). */
-export function readBriefFiles(root: string): { slug: string; files: string[]; since: number }[] {
-  const dir = briefsDir(root);
-  if (!existsSync(dir)) return [];
-  const out: { slug: string; files: string[]; since: number }[] = [];
-  for (const f of readdirSync(dir)) {
-    try {
-      const r = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Partial<{ slug: unknown; files: unknown; since: unknown }> | null;
-      if (r && typeof r.slug === 'string' && Array.isArray(r.files) && r.files.every((x) => typeof x === 'string') && typeof r.since === 'number' && Number.isFinite(r.since)) {
-        out.push({ slug: r.slug, files: r.files as string[], since: r.since });
-      }
-    } catch { /* ignore */ }
-  }
-  return out;
-}
-
-export function writeClaims(root: string, b: Brief, worktree: string, now: number): void {
-  mkdirSync(claimsDir(root), { recursive: true });
-  if (b.files.length) {
-    mkdirSync(briefsDir(root), { recursive: true });
-    writeFileSync(join(briefsDir(root), `${claimName(b.slug)}.json`), JSON.stringify({ slug: b.slug, files: b.files, since: now }));
-  }
-  // Every claim records the slug itself (key `slug:<slug>`): it never blocks anyone, but --next and coord:show see the builder.
-  for (const k of [`slug:${b.slug}`, ...neededKeys(b)]) {
-    writeFileSync(join(claimsDir(root), `${claimName(k)}.json`), JSON.stringify({ key: k, slug: b.slug, worktree, since: now }));
-  }
-}
-
-/** Releases every claim held by `slug` (a branch name with a `wt-` prefix matches too). Used by merge:queue. */
-export function releaseClaims(root: string, slug: string): number {
-  const dir = claimsDir(root);
-  let n = 0;
-  rmSync(join(briefsDir(root), `${claimName(slug.replace(/^wt-/, ''))}.json`), { force: true });
-  if (!existsSync(dir)) return n;
-  for (const f of readdirSync(dir)) {
-    try {
-      const c = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Claim;
-      if (c.slug === slug || `wt-${c.slug}` === slug) { rmSync(join(dir, f), { force: true }); n++; }
-    } catch { /* ignore */ }
-  }
-  return n;
-}
-
-/** Drops claims whose slug already merged to main (`isMerged`), so they stop holding shared files or the sim slot. Returns the slugs released. */
-export function releaseMergedClaims(root: string, isMerged: (slug: string) => boolean, now: number = Date.now()): string[] {
-  const out: string[] = [];
-  for (const slug of new Set([...readClaims(root, now).values()].map((c) => c.slug))) {
-    if (isMerged(slug)) { releaseClaims(root, slug); out.push(slug); }
-  }
-  return out;
-}
-
-/** Removes the claims `splitStaleClaims` calls stale (same rules); returns one `released stale claim <slug>: <reason>` line each. */
-export const staleProbe = (common: string, gitRaw: (a: string[]) => string): StaleClaimProbe => ({
-  exists: existsSync,
-  mainCheckout: resolve(common, '..'),
-  mergedIntoMain: (wt) => { try { gitRaw(['-C', wt, 'merge-base', '--is-ancestor', 'HEAD', 'main']); return true; } catch { return false; } },
-});
-
-export function releaseStaleClaims(root: string, probe: StaleClaimProbe, now: number = Date.now()): string[] {
-  const { stale } = splitStaleClaims(readClaims(root, now), probe, now);
-  return stale.map((s) => { releaseClaims(root, s.slug); return `released stale claim ${s.slug}: ${s.reason}`; });
-}
 
 /** True when main has a `Merge ... (<slug>)` commit. */
 export function mergedOnMain(slug: string, gitFn: Git): boolean {
@@ -315,8 +158,6 @@ export function shippedReason(slug: string, text: string, subjects: readonly str
 /** Sim-blocked marker in an idea file: `## Sim-blocked` section or `Sim-blocked:` line whose value starts with yes. */
 export { isSimBlocked };
 
-/** Listed files that make a brief a sim brief; with an explicit `--sim no` they are a contradiction (exit 16). */
-export const simNoViolations = (b: { files: readonly string[] }): string[] => b.files.filter((f) => SIM_RE.some((r) => r.test(f.replace(/^\.\//, ''))));
 
 /**
  * `--claim` by a builder that already finished its idea on its own branch/worktree (idea moved to ideas/done there, no done file on main yet):

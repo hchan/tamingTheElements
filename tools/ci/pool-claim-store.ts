@@ -1,0 +1,101 @@
+/** Claim-file I/O of pool:check (<git common dir>/tte-locks/claims and briefs): read, write, release. Split from pool-check.ts; verdicts live in pool-lock-verdict.ts. */
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { splitStaleClaims, type StaleClaimProbe } from './pool-check-next';
+import { CLAIM_STALE_MS, SHARED_FILES, neededKeys, type Brief, type Claim } from './pool-lock-verdict';
+
+const claimName = (key: string): string => key.replace(/[^\w.-]/g, '_');
+const claimsDir = (root: string): string => join(root, 'claims');
+const briefsDir = (root: string): string => join(root, 'briefs');
+
+const warnedCorrupt = new Set<string>();
+/** A corrupt claim file counts as HELD (safe direction): key from the file name when it names a shared file or `sim`, since from the file mtime. */
+function corruptClaim(file: string, mtimeMs: number): Claim & { key: string } {
+  const base = file.replace(/\.json$/, '');
+  const key = [...SHARED_FILES, 'sim'].find((k) => claimName(k) === base) ?? base;
+  return { key, slug: `corrupt:${base}`, worktree: '', since: mtimeMs };
+}
+
+export function readClaims(root: string, now: number): Map<string, Claim> {
+  const out = new Map<string, Claim>();
+  const dir = claimsDir(root);
+  if (!existsSync(dir)) return out;
+  for (const f of readdirSync(dir)) {
+    let c: (Claim & { key: string }) | undefined;
+    try {
+      const parsed = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Partial<Claim>;
+      if (typeof parsed.key === 'string' && typeof parsed.slug === 'string' && Number.isFinite(parsed.since)) c = parsed as Claim & { key: string };
+    } catch { /* corrupt: handled below */ }
+    if (!c) {
+      if (!warnedCorrupt.has(f)) { warnedCorrupt.add(f); console.error(`pool-check: corrupt claim file ${f} in ${dir}; treating it as held`); }
+      c = corruptClaim(f, statSync(join(dir, f)).mtimeMs);
+    }
+    if (now - c.since <= CLAIM_STALE_MS) out.set(c.key, c);
+    else rmSync(join(dir, f), { force: true });
+  }
+  return out;
+}
+
+/** File lists of the claims written by `writeClaims` (one record per slug, kept apart from the lock keys). */
+export function readBriefFiles(root: string): { slug: string; files: string[]; since: number }[] {
+  const dir = briefsDir(root);
+  if (!existsSync(dir)) return [];
+  const out: { slug: string; files: string[]; since: number }[] = [];
+  for (const f of readdirSync(dir)) {
+    try {
+      const r = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Partial<{ slug: unknown; files: unknown; since: unknown }> | null;
+      if (r && typeof r.slug === 'string' && Array.isArray(r.files) && r.files.every((x) => typeof x === 'string') && typeof r.since === 'number' && Number.isFinite(r.since)) {
+        out.push({ slug: r.slug, files: r.files as string[], since: r.since });
+      }
+    } catch { /* ignore */ }
+  }
+  return out;
+}
+
+export function writeClaims(root: string, b: Brief, worktree: string, now: number): void {
+  mkdirSync(claimsDir(root), { recursive: true });
+  if (b.files.length) {
+    mkdirSync(briefsDir(root), { recursive: true });
+    writeFileSync(join(briefsDir(root), `${claimName(b.slug)}.json`), JSON.stringify({ slug: b.slug, files: b.files, since: now }));
+  }
+  // Every claim records the slug itself (key `slug:<slug>`): it never blocks anyone, but --next and coord:show see the builder.
+  for (const k of [`slug:${b.slug}`, ...neededKeys(b)]) {
+    writeFileSync(join(claimsDir(root), `${claimName(k)}.json`), JSON.stringify({ key: k, slug: b.slug, worktree, since: now }));
+  }
+}
+
+/** Releases every claim held by `slug` (a branch name with a `wt-` prefix matches too). Used by merge:queue. */
+export function releaseClaims(root: string, slug: string): number {
+  const dir = claimsDir(root);
+  let n = 0;
+  rmSync(join(briefsDir(root), `${claimName(slug.replace(/^wt-/, ''))}.json`), { force: true });
+  if (!existsSync(dir)) return n;
+  for (const f of readdirSync(dir)) {
+    try {
+      const c = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Claim;
+      if (c.slug === slug || `wt-${c.slug}` === slug) { rmSync(join(dir, f), { force: true }); n++; }
+    } catch { /* ignore */ }
+  }
+  return n;
+}
+
+/** Drops claims whose slug already merged to main (`isMerged`), so they stop holding shared files or the sim slot. Returns the slugs released. */
+export function releaseMergedClaims(root: string, isMerged: (slug: string) => boolean, now: number = Date.now()): string[] {
+  const out: string[] = [];
+  for (const slug of new Set([...readClaims(root, now).values()].map((c) => c.slug))) {
+    if (isMerged(slug)) { releaseClaims(root, slug); out.push(slug); }
+  }
+  return out;
+}
+
+/** Removes the claims `splitStaleClaims` calls stale (same rules); returns one `released stale claim <slug>: <reason>` line each. */
+export const staleProbe = (common: string, gitRaw: (a: string[]) => string): StaleClaimProbe => ({
+  exists: existsSync,
+  mainCheckout: resolve(common, '..'),
+  mergedIntoMain: (wt) => { try { gitRaw(['-C', wt, 'merge-base', '--is-ancestor', 'HEAD', 'main']); return true; } catch { return false; } },
+});
+
+export function releaseStaleClaims(root: string, probe: StaleClaimProbe, now: number = Date.now()): string[] {
+  const { stale } = splitStaleClaims(readClaims(root, now), probe, now);
+  return stale.map((s) => { releaseClaims(root, s.slug); return `released stale claim ${s.slug}: ${s.reason}`; });
+}
