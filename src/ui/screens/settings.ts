@@ -12,7 +12,7 @@ import { screenBackdrop } from './screen-backdrop';
 import '../styles/screen-backdrop.css';
 import { onlineGuestControls } from './settings-online';
 import { gameSpeedControls } from './settings-speed';
-import { settingsRankRow, settingsTitleRow } from './settings-title';
+import { settingsRankRow, settingsRatingRow, settingsTitleRow } from './settings-title';
 import { ARCADE_PREVIEW } from '../../game/platform/arcade-setting';
 import {
   applyPrefsToSave,
@@ -262,7 +262,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     const lostFocus = page.contains(document.activeElement) && document.activeElement !== heading;
     keepHeadingOnly(page, heading);
     page.append(
-      ...[settingsTitleRow(save.chapter), settingsRankRow(save.ladder)].filter((n) => n !== null),
+      ...[settingsTitleRow(save.chapter), settingsRankRow(save.ladder), settingsRatingRow(save.ladder)].filter((n) => n !== null),
       el('p', 'settingsIntro', 'Sound, controls and display. Press Save to keep your changes.'),
     );
     const form = el('form', 'settingsForm');

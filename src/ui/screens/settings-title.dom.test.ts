@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { newEmptyState } from '@core/menu-index';
 import { settingsScreen } from './settings';
-import { settingsRankRow, settingsTitleRow } from './settings-title';
+import { settingsRankRow, settingsRatingRow, settingsTitleRow } from './settings-title';
+import { nextRatingStep } from './titles';
 import type { Screen } from './screen';
 import { fakeStore, flush } from './settings-kit';
 
@@ -33,6 +34,23 @@ describe('Settings screen title', () => {
     screen.mount(root);
     await flush();
     expect(root.querySelector('#settingsPlayerTitle')?.textContent).toBe('Title: Tide Caller');
+  });
+});
+
+describe('Settings rating detail', () => {
+  it('builds the full line, drops next rank at the top and hides without a season', () => {
+    const row = settingsRatingRow({ season: '2026-S4', rating: 1516, wins: 3, losses: 1 });
+    expect(row?.id).toBe('settingsRatingRow');
+    expect(row?.textContent).toBe('Online rating 1516, 3 wins, 1 loss, season 2026-S4, next rank Tide Caller at 1600');
+    const top = settingsRatingRow({ season: '2026-S4', rating: 1900, wins: 0, losses: 2 })?.textContent;
+    expect(top).toBe('Online rating 1900, 0 wins, 2 losses, season 2026-S4');
+    expect(top).not.toMatch(/classic|arcade|ruleset|capture|next rank/i);
+    expect(settingsRatingRow({ season: '', rating: 1516, wins: 3, losses: 1 })).toBeNull();
+  });
+  it('finds the next rating step', () => {
+    expect(nextRatingStep(1500)).toEqual({ at: 1501, title: 'Spark Tamer' });
+    expect(nextRatingStep(1900)).toBeNull();
+    expect(nextRatingStep(Number.NaN)).toBeNull();
   });
 });
 
