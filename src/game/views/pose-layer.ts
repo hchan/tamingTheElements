@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { SimEventKind, type RenderCharacter, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
+import { SimEventKind, type RenderArcade, type RenderCharacter, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
 import { PoseVfx } from './pose-vfx';
 import { tagEntryOf } from './tag-entry';
 import { CAST_Z, PROJ_CAST_GAP_MS, PROJ_CAST_Z, type ShadowPose } from './pose-depth';
@@ -13,7 +13,7 @@ import { FlashGate } from '../fx/flash-gate';
 import { applyBackGait, applyLocomotion, backGaitOf, locomotionOf } from './locomotion';
 import type { CharacterView } from './character-view';
 import type { ProjectileView } from './projectile-view';
-import { PoseKind, follow, headingOf, resetPose, type Pose } from './pose-math';
+import { POSE_MS, PoseKind, follow, headingOf, resetPose, type Pose } from './pose-math';
 import { SLOTS, PoseClock, type PoseState, type SheetDrawn } from './pose-layer-types';
 import { afterimages, liftShadow, placePose, proceduralIdle, type FinishCtx } from './pose-layer-finish';
 import { GhostPool } from './pose-ghosts';
@@ -24,6 +24,7 @@ import { PoseSlots } from './pose-slots';
 import { PoseMelee } from './pose-melee';
 import { PoseDepthState } from './pose-depth-state';
 import { PoseCc } from './pose-cc';
+import { drawnFacing, nearestFoeX } from './foe-facing';
 import { TurnFlip } from './turn-flip';
 import { HeroShade } from '../fx/hero-shade';
 import { onSceneEnd } from './scene-end';
@@ -196,6 +197,16 @@ export class PoseLayer {
     return sign(dir) || sign(this.s.face[slot] ?? 0) || 1;
   }
 
+  /** The facing to draw: the sim aim, turned toward the foe while the hero cannot act (stun, guard, root, dash pose; foe-facing.ts). */
+  private drawnAim(c: RenderCharacter, i: number, ar: RenderArcade): number {
+    const aim = ar.aim(c.id);
+    const k = this.s.kind[i] ?? 0;
+    const dashing = k === PoseKind.dash && this.clk.animMs - (this.s.kindAt[i] ?? 0) < (POSE_MS[k] ?? 0);
+    const locked = dashing || ar.stunned(c.id) || ar.guarding(c.id) || ar.rooted(c.id);
+    if (!locked) return aim;
+    return drawnFacing(aim, true, c.x, nearestFoeX(c.x, c.team, this.s.have, this.s.team, this.s.simX), this.s.face[i] ?? aim);
+  }
+
   private start(slot: number, kind: number, dir: number, power: number): void {
     this.s.kind[slot] = kind;
     this.s.kindAt[slot] = this.clk.animMs; this.s.kindFxAt[slot] = this.clk.fxMs;
@@ -237,7 +248,7 @@ export class PoseLayer {
     const { dist, ddx, ddy, walking, m } = w;
     const dt = this.clk.dt;
     const ar = this.deps.view.arcade();
-    const face = ar ? ar.aim(c.id) : c.dir;
+    const face = ar ? this.drawnAim(c, i, ar) : c.dir;
     this.s.face[i] = face;
     this.s.spriteOf[i] = c.sprite;
     const backing = ar !== undefined && backingNow(this.fc, c, i, ar, face);
