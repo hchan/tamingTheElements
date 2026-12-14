@@ -26,6 +26,13 @@ const RATING_STEPS: ReadonlyArray<readonly [number, string]> = [
   [1900, 'Elemental Master'],
 ];
 
+/** Next rating title above the given rating; null at the top rank (or for non-finite input). */
+export function nextRatingStep(rating: number): { readonly at: number; readonly title: string } | null {
+  if (!Number.isFinite(rating)) return null;
+  for (const [at, title] of RATING_STEPS) if (rating < at) return { at, title };
+  return null;
+}
+
 /** Tour clears needed for each tour title, lowest first. */
 const CLEAR_STEPS: ReadonlyArray<readonly [number, string]> = [
   [1, 'Tour Finisher'],
