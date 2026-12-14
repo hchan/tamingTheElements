@@ -146,7 +146,20 @@ function recordStages(d: FixDeps, pre: readonly string[]): void {
   }
 }
 
+const USAGE = 'usage: nightly-fix.ts [run|collect-and-fix|report] [--dry-run] [--resume-night]\n';
+
+/** Only the three commands, --dry-run, --resume-night and a bare `--` are accepted; anything else must never reach the fix loop. */
+export function argsValid(argv: readonly string[]): boolean {
+  const args = argv.filter((a) => a !== '--');
+  const cmds = args.filter((a) => !a.startsWith('--'));
+  return cmds.length <= 1 && (cmds.length === 0 || ['run', 'collect-and-fix', 'report'].includes(cmds[0]!)) && args.every((a) => !a.startsWith('--') || a === '--dry-run' || a === '--resume-night');
+}
+
 export function main(argv: readonly string[], d: FixDeps): number {
+  if (!argsValid(argv)) {
+    d.err(USAGE);
+    return 2;
+  }
   const args = argv.filter((a) => a !== '--');
   const dry = args.includes('--dry-run');
   const cmd = args.find((a) => !a.startsWith('--'));
@@ -188,7 +201,7 @@ export function main(argv: readonly string[], d: FixDeps): number {
   }
   if (cmd === 'report') return report(d);
   if (cmd === 'run' || cmd === undefined) return fix(d, dry, args.includes('--resume-night') ? { resumeNight: true } : {});
-  d.err('usage: nightly-fix.ts [run|collect-and-fix|report] [--dry-run]\n');
+  d.err(USAGE);
   return 2;
 }
 
@@ -215,6 +228,10 @@ export function realDeps(): FixDeps {
 }
 
 if (process.argv[1]?.endsWith('nightly-fix.ts')) {
+  if (!argsValid(process.argv.slice(2))) {
+    process.stderr.write(USAGE); // before realDeps, the status dir and the exit guard: nothing is written
+    process.exit(2);
+  }
   const d = realDeps();
   mkdirSync(d.statusDir, { recursive: true });
   const sub = process.argv.slice(2).filter((a) => a !== '--');
