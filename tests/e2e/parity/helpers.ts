@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 import { ARENA_READY, waitFor, waitForArena } from '../support/wait';
+import { isCollectedConsoleMessage } from './console-filter';
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
 export { ARENA_READY };
@@ -38,7 +39,7 @@ export interface Save {
 export function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (m) => {
-    if (m.type() === 'error' || /has no frame|missing frame/i.test(m.text())) errors.push(m.text());
+    if (isCollectedConsoleMessage(m.type(), m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(e.message));
   return errors;
