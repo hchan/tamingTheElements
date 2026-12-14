@@ -260,6 +260,44 @@ describe('ccReleaseParts and ccSuppress', () => {
     expect(ccReleaseParts('glob', BOX, releaseTicks('glob', false) + 1, false, 'full', 1, o)).toBe(0);
     expect(ccReleaseParts('none', BOX, 0, false, 'full', 1, o)).toBe(0);
   });
+  describe('crack shards', () => {
+    const shards = (age: number, reduced: boolean, tier: 'full' | 'phone' | 'min' = 'full') => {
+      const o = makeCcOut();
+      ccReleaseParts('crack', BOX, age, reduced, tier, 3, o);
+      return o;
+    };
+    it('bursts frost chips both in front of and behind the hero', () => {
+      const o = shards(2, false);
+      expect(o.nParts).toBe(6);
+      const ps = o.parts.slice(0, o.nParts);
+      expect(ps.every((p) => p.frame === 'chip')).toBe(true);
+      expect(ps.some((p) => p.front && !p.behind)).toBe(true);
+      expect(ps.some((p) => p.behind && !p.front)).toBe(true);
+    });
+    it('near shards drop and grow, far shards rise and shrink', () => {
+      const a = shards(0, false).parts.slice(0, 6).map((p) => ({ ...p }));
+      const z = shards(releaseTicks('crack', false) - 1, false).parts.slice(0, 6);
+      a.forEach((p, i) => {
+        const q = z[i] as (typeof z)[number];
+        if (p.front) { expect(q.y).toBeGreaterThan(p.y); expect(q.size).toBeGreaterThan(p.size); } else { expect(q.y).toBeLessThan(p.y); expect(q.size).toBeLessThan(p.size); }
+        expect(q.alpha).toBeLessThan(p.alpha);
+      });
+    });
+    it('respects each tier cap and leaves nothing after the release', () => {
+      for (const tier of ['full', 'phone', 'min'] as const) expect(shards(2, false, tier).nParts).toBeLessThanOrEqual(CC_TIER_CAPS[tier].parts);
+      expect(shards(releaseTicks('crack', false), false).nParts).toBe(0);
+    });
+    it('keeps positions still under reduced motion and fades', () => {
+      const a = shards(0, true).parts.slice(0, 6).map((p) => ({ ...p }));
+      const z = shards(releaseTicks('crack', true) - 1, true).parts.slice(0, 6);
+      a.forEach((p, i) => {
+        const q = z[i] as (typeof z)[number];
+        expect(q.x).toBe(p.x);
+        expect(q.y).toBe(p.y);
+        expect(q.alpha).toBeLessThan(p.alpha);
+      });
+    });
+  });
   it('dims or hides the idle auras', () => {
     expect(ccSuppress('none')).toBe(0);
     expect(ccSuppress('reel')).toBe(1);
