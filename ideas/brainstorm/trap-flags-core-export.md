@@ -2,7 +2,6 @@
 status: idea
 added: 2026-12-10
 sim: no
-blocked-by: owner (src/core/index.ts is a frozen shared file)
 priority: medium
 ---
 

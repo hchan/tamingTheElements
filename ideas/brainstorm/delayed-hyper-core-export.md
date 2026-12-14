@@ -3,7 +3,6 @@ status: idea
 added: 2026-12-10
 sim: no
 priority: low
-blocked-by: owner
 ---
 
 # Delayed hyper core export

@@ -3,7 +3,6 @@ status: idea
 added: 2026-12-11
 sim: yes
 size: M
-blocked-by: sim hold (night NOT PUSHED); shared file src/core/sim/view.ts
 priority: medium
 ---
 
