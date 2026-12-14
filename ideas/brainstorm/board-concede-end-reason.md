@@ -3,7 +3,6 @@ status: idea
 added: 2026-12-10
 sim: yes
 priority: low
-blocked-by: owner
 ---
 
 # Board concede end reason
