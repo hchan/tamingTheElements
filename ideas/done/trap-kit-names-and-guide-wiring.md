@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-14
 sim: no
 size: S
@@ -17,3 +17,5 @@ Files: kit-names.ts (src/game), the Guide content module, one test.
 Test: a unit test that fails without the wiring (each newer trap flag resolves to a name).
 
 Acceptance: pnpm gate:fast; no sim change; no SIM_VERSION bump.
+
+- 2026-12-14 done: most wiring already existed through the view mirror (`platform/signature-view-flags`). `kit-names.ts` now reads the core flags and owners (`STONE_SHELL_ENABLED`, `GNARLROOT_ENABLED`, `CHIME_OWNER`, `SHELL_OWNER`, `DEVIL_OWNER`, `FLUTTER_OWNER`, `GNARL_OWNER`) and exports `NEWER_TRAP_OWNERS`; local owner constants removed. The Guide (`ui/screens/signature-traps.ts`) already shows all five names via `SIGNATURE_TRAP_TEXT`; it still uses the mirror for shell and gnarl because `src/core/menu-index.ts` (src/core, out of scope) does not export those yet. Follow-up filed: trap-guide-menu-index-shell-gnarl.
