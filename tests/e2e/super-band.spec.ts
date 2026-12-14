@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { START } from './parity/helpers';
+import { isIgnoredConsoleError } from './parity/console-filter';
 import { waitForArena } from './support/wait';
 
 // SUPER-BAND-1: the super name band picks a row clear of every fighter's swept span and keeps its portrait and title off the
@@ -149,7 +150,7 @@ function check(fx: Fx, p: Place, label: string, opts: { reduced?: boolean }): vo
 async function sequence(page: Page, testInfo: TestInfo, size: string): Promise<void> {
   const errors: string[] = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
+    if (m.type() === 'error' && !isIgnoredConsoleError(m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(e.message));
   await openDesktop(page);
