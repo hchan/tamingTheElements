@@ -109,8 +109,17 @@ export function tick(d: DeadlineDeps): number {
 
 // ---- real wiring ----
 
+const USAGE = 'usage: push-deadline.ts tick';
+
+/** Pure arg check: exactly `tick`, a leading bare `--` dropped. Returns the usage text on anything else. */
+export function deadlineArgsError(argv: readonly string[]): string | undefined {
+  const a = argv[0] === '--' ? argv.slice(1) : argv;
+  return a.length === 1 && a[0] === 'tick' ? undefined : USAGE;
+}
+
 export function main(argv: readonly string[] = process.argv.slice(2)): number {
-  if (argv[0] !== 'tick') { process.stderr.write('usage: push-deadline.ts tick\n'); return 2; }
+  const argErr = deadlineArgsError(argv);
+  if (argErr !== undefined) { process.stderr.write(`${argErr}\n`); return 2; }
   const repo = resolve(import.meta.dirname, '../..');
   const common = gitCommonDirOrExit(repo);
   const statusDir = join(common, 'tte-gate');

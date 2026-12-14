@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decide, alarmDue, type DeadlineInput } from '../../tools/ci/push-deadline-logic';
-import { tick, type DeadlineDeps, type DeadlineState } from '../../tools/ci/push-deadline';
+import { tick, deadlineArgsError, type DeadlineDeps, type DeadlineState } from '../../tools/ci/push-deadline';
 
 const base: DeadlineInput = { originAgeH: 25, mainAhead: true, fixLockLive: false, tickLeaseHeld: false, killSwitch: false, hourLocal: 12, explainS: [], haveCandidate: true };
 const d = (o: Partial<DeadlineInput>) => decide({ ...base, ...o });
@@ -78,5 +78,19 @@ describe('push-deadline tick', () => {
     expect(h.log).toContain('reverify true');
     expect(h.alarms[0]).toContain('push-deadline RED: origin/main 25h old, no pushable evidence: no e2e-full');
     expect(h.log).toContain('release');
+  });
+});
+
+describe('push-deadline deadlineArgsError', () => {
+  it('allows exactly tick, with a leading bare -- dropped', () => {
+    expect(deadlineArgsError(['tick'])).toBeUndefined();
+    expect(deadlineArgsError(['--', 'tick'])).toBeUndefined();
+  });
+  it('refuses extra args, no args and other commands with the usage text', () => {
+    const usage = 'usage: push-deadline.ts tick';
+    expect(deadlineArgsError(['tick', '--dry-run'])).toContain(usage);
+    expect(deadlineArgsError(['tick', '--help'])).toContain(usage);
+    expect(deadlineArgsError([])).toContain(usage);
+    expect(deadlineArgsError(['tock'])).toContain(usage);
   });
 });
