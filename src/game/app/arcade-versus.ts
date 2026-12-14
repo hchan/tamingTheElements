@@ -27,6 +27,10 @@ import { downloadReplay } from './download';
 import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
 import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
+import { dailyResultRow } from '@ui/screens/daily-result-row';
+import { dailyPick, todayUtc } from './daily-pick';
+import { dailyChallenge } from './daily-challenge';
+import { saveDailyResult } from './daily-best-line';
 import { canJoinIn, joinedPick, mountJoinIn } from './join-in-screen';
 
 /**
@@ -39,6 +43,8 @@ export interface ArcadeVersusDeps {
   readonly now: () => number;
   readonly navigate: (route: string) => void;
   readonly replays: Pick<ReplayStore, 'add'>;
+  /** Where the Daily Challenge best result is kept (default: localStorage). */
+  readonly dailyStore?: Pick<Storage, 'getItem' | 'setItem'>;
 }
 
 const LEVEL_LABELS: Readonly<Record<ArcadePick['level'], string>> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
@@ -112,12 +118,13 @@ function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
 }
 
 /** The picker view, wired to the last pick; `onStart` receives the raw form values. */
-function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void): HTMLElement {
+function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void, onDaily: () => void): HTMLElement {
   return arcadePickView({
     races: arcadeRacesFor(window.location.search),
     levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
     current: pickCurrent(lastPick),
     onStart,
+    onDaily,
     boardOption: boardMenuOption(getUiFlags(window.location.search), 'versus'),
   });
 }
@@ -197,6 +204,8 @@ interface BattleHooks {
   readonly onGame: (g: GameHandle) => void;
   /** Mount the join-in prompt (only called when the pick allows it and this is not itself a join-in restart). */
   readonly onHost: (host: HTMLElement, matchSeed: number) => void;
+  /** Daily Challenge only: the arena seed for the day. Not a join-in seed, so no join-in prompt is mounted. */
+  readonly dailySeed?: number;
 }
 
 /** Create the arena for one battle inside `battle` (host, keys hint, join-in, first-run hint, touch buttons). */
@@ -210,7 +219,7 @@ function buildBattle(
   hooks: BattleHooks,
 ): void {
   // Inside the chain so a throwing clock reaches the error screen.
-  const matchSeed = seed ?? (pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0);
+  const matchSeed = seed ?? hooks.dailySeed ?? (pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0);
   const buttons = touchButtons(pick.partner2 ? 3 : pick.partner ? 2 : 1, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
   const launch = battleLaunch(arcadeLaunch, deps, pick, matchSeed, buttons, hooks);
   const host = el('div');
@@ -219,8 +228,27 @@ function buildBattle(
   const game = createGame(host, launch);
   hooks.onGame(game);
   if (pick.local) host.append(keysHint());
-  if (canJoinIn(pick) && seed === undefined) hooks.onHost(host, matchSeed);
+  if (canJoinIn(pick) && seed === undefined && hooks.dailySeed === undefined) hooks.onHost(host, matchSeed);
   appendBattleExtras(host, game, pick, buttons);
+}
+
+/** Copies the share line (rejects when the browser has no clipboard). */
+const copyText = (text: string): Promise<void> => Promise.resolve().then(() => navigator.clipboard.writeText(text));
+
+/** Daily Challenge: sets today's UTC pick as the last pick and returns the date (the match then runs on the day's seed). */
+function beginDaily(deps: ArcadeVersusDeps): string {
+  const date = todayUtc(deps.now());
+  lastPick = dailyPick(date);
+  return date;
+}
+
+/** One Daily Challenge run: the arena seed for the day's stage, and the best line once the result is saved. */
+function dailyRun(deps: ArcadeVersusDeps, date: string, pick: ArcadePick): { seed: number; line: (r: ArcadeResult) => string | undefined } {
+  const startedMs = deps.now();
+  return {
+    seed: seedForStage(dailyChallenge(date).seed, pick.stage ?? ''),
+    line: (r) => saveDailyResult(date, { won: r.outcome === 'win', timeSec: Math.max(0, (deps.now() - startedMs) / 1000) }, deps.dailyStore),
+  };
 }
 
 /** Escape returns to the menu and Tab wraps inside `getView()`; returns the remover. */
@@ -295,15 +323,12 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   };
 
   const showPick = (): void => {
-    show(
-      pickScreenView((v) => {
-        const route = routeForStart(v as { readonly board?: boolean }, deps.flags);
-        if (!isCompletePick(v)) return;
-        lastPick = parsePick(v);
-        if (route === 'board') startBoard();
-        else startBattle();
-      }),
-    );
+    show(pickScreenView((v) => {
+      const route = routeForStart(v as { readonly board?: boolean }, deps.flags);
+      if (!isCompletePick(v)) return;
+      lastPick = parsePick(v);
+      if (route === 'board') startBoard(); else startBattle();
+    }, () => { startBattle(undefined, beginDaily(deps)); }));
     listenEscape();
   };
 
@@ -315,8 +340,9 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       startBattle(matchSeed);
     });
 
-  const showResults = (r: ArcadeResult): void => {
+  const showResults = (r: ArcadeResult, dailyLine?: string): void => {
     show(resultsScreenView(r, () => { startBattle(); }, showPick));
+    if (view && dailyLine !== undefined) view.append(dailyResultRow(dailyLine, copyText));
     if (view) loadResultFx(view, r);
     const word = view?.querySelector<HTMLElement>('.matchEndWord');
     if (word) offMontage = wireMatchEndMontage(word, r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'lose', r.outcome === 'draw' ? undefined : heroesOf(r).winner.id, { flags: deps.flags });
@@ -337,8 +363,8 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     launchBoard(battle, deps.flags.seed ?? deps.now() >>> 0, { forceNoWebgl: deps.flags.forceNoWebgl, current: () => epoch === mine, onGame: (g) => { game = g; } });
   }
 
-  /** `seed` is set only by join-in: the match restarts on the same seed with the human on the AI's side. */
-  function startBattle(seed?: number): void {
+  /** `seed` is set only by join-in: the match restarts on the same seed with the human on the AI's side. `daily` is a UTC date for a Daily Challenge. */
+  function startBattle(seed?: number, daily?: string): void {
     const battle = el('div');
     battle.id = 'battle';
     show(battle);
@@ -347,16 +373,18 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     if (off === false) return;
     offMontage = off;
     const pick = lastPick;
+    const run = daily === undefined ? undefined : dailyRun(deps, daily, pick);
     loadBattleModules()
       .then(({ arcadeLaunch, createGame }) => {
         if (epoch !== mine) return;
         buildBattle(arcadeLaunch, createGame, deps, battle, pick, seed, {
-          onRestart: () => { if (epoch === mine) startBattle(); },
+          onRestart: () => { if (epoch === mine) startBattle(undefined, daily); },
           onResult: (r) => {
-            if (epoch === mine) showResults(r);
+            if (epoch === mine) showResults(r, run?.line(r));
           },
           onGame: (g) => { game = g; },
           onHost: (host, matchSeed) => { offJoin = joinIn(host, mine, pick, matchSeed); },
+          ...(run ? { dailySeed: run.seed } : {}),
         });
       })
       .catch((e: unknown) => {
