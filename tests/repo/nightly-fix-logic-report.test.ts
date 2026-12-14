@@ -121,6 +121,27 @@ describe('morningReport', () => {
   });
 });
 
+describe('morningReport fixed-by line fill', () => {
+  const T = 'does the x thing';
+  const ideas: DoneIdea[] = [{ slug: 'd', sha: 'abc1234', mergedAt: '2026-11-29T04:00:00Z', text: 'red at x.spec.ts:14 closed' }];
+  const run = (results: FailureResult[], unrecorded: NightlyStatus['unrecorded']): string => morningReport({
+    status: night({ unrecorded }), fix: fix({ results }), push: undefined, nowMs: NOW, fixedBy: makeFixedBy(ideas, '2026-11-29T02:00:00Z'),
+  }).join('\n');
+  it('uses the unrecorded line so a spec:line done idea beats the known-red line', () => {
+    const o = run([res('flaky', { file: 'tests/e2e/x.spec.ts', title: T })], [{ file: 'x.spec.ts', line: 14, title: T }]);
+    expect(o).toContain(`  - ${T}: fixed on main by ideas/done/d.md`);
+    expect(o).not.toContain('add to known-red.json');
+  });
+  it('lists an unrecorded red that has no fix row', () => {
+    const o = run([res('flaky', { file: 'tests/e2e/x.spec.ts', title: T })], [{ file: 'x.spec.ts', line: 14, title: T }, { file: 'y.spec.ts', line: 87, title: 'other' }]);
+    expect(o).toContain('  - other: corepack pnpm e2e -- tests/e2e/y.spec.ts');
+  });
+  it('still prints known-red.json for a flaky row no done idea cites', () => {
+    const o = run([res('flaky', { file: 'tests/e2e/z.spec.ts', title: 'zz' })], [{ file: 'z.spec.ts', line: 3, title: 'zz' }]);
+    expect(o).toContain('add to known-red.json');
+  });
+});
+
 describe('morningReport otherErrors', () => {
   it('prints the other errors kept by dedupe in the Do next line', () => {
     const t = { file: 'menu.spec.ts', title: 'opens', line: 4, error: 'first boom', otherErrors: ['second boom'] };
