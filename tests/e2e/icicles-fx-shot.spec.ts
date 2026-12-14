@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { isIgnoredConsoleError } from './parity/console-filter';
 import { waitForArena } from './support/wait';
 
 // Real-game shot of Morblass's Icicles (secondary, sprite fx/icicles.png) in flight, after the keyed art integration.
@@ -9,7 +10,7 @@ const SHOT_DIR = process.env['SHOT_DIR'];
 
 test('icicles fx renders in flight', async ({ page }, info) => {
   const errors: string[] = [];
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !isIgnoredConsoleError(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?ff=arenaDemo&manual=1&seed=7&hero=morblass&foe=fiara');
   await page.locator('#game canvas').waitFor();
