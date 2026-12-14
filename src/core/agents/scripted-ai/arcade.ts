@@ -156,7 +156,8 @@ export class ArcadeTactics {
     // melee heroes stand forever (1v1 Arcade stalemates from tick 0). Release for a tick after a press so the next one is an edge.
     const released = (zoned & Cmd.charge) !== 0 && (a.prevCmd & Cmd.charge) !== 0 ? zoned & ~Cmd.charge : zoned;
     const heal = benchHeal(this.level, view, a, this.benchHealOn);
-    const withElem = heal !== 0 ? released | heal : elemental(this.level, view, a) ? released | Cmd.elemental : released;
+    // The heal's Down never rides with a walk-up bit: up+down together reads as no vertical move (ai-bench-heal-clears-up).
+    const withElem = heal !== 0 ? (released & ~Cmd.up) | heal : elemental(this.level, view, a) ? released | Cmd.elemental : released;
     const full = cleanse(this.level, view, a) ? withElem | Cmd.cleanse : withElem;
     // Crowd control (flag withCrowdControl; a no-op without `selfCc` / `slotCc`): mash out of a daze, quick-rise from a knockdown,
     // and never press an ability whose CC rider the foe is immune to.

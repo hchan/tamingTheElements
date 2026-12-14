@@ -54,10 +54,7 @@ function play(seed: number, level: ArcadeAiLevel, styles: readonly [Style, Style
         illegal.push(`tick ${String(i)} side ${String(side)}: ${why}`);
       };
       if ((c & ~mask) !== 0) bad('bits outside the input mask');
-      // elemental + down with the bench heal ready is the bench heal (its own pool, benchHealIn), not the elemental
-      const benchHeal = (c & Cmd.elemental) !== 0 && (c & Cmd.down) !== 0 && a?.benchHealIn === 0;
-      // up with the heal's down is the AI walking up while it heals (the sim reads up+down as no vertical move): see ideas/brainstorm/ai-bench-heal-clears-up.md
-      if ((c & Cmd.up) !== 0 && (c & Cmd.down) !== 0 && !benchHeal) bad('up and down');
+      if ((c & Cmd.up) !== 0 && (c & Cmd.down) !== 0) bad('up and down');
       if ((c & Cmd.left) !== 0 && (c & Cmd.right) !== 0) bad('left and right');
       if (a === undefined) {
         bad('no arcade view');

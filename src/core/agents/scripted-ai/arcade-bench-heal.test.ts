@@ -37,6 +37,14 @@ describe('the Arcade AI uses the bench heal (support slice B)', () => {
     expect(casts({}, AI_EASY)).toBe(false);
   });
 
+  it('the heal command never carries Up, even when the base command walks up', () => {
+    const t = new ArcadeTactics(AI_NORMAL, ZONER, false, ['none', 'none'], true);
+    const v = view({ benchHealIn: 0, partnerPm: 250 }, 0, fighter(200, 600), fighter(700, 100));
+    const out = t.apply(v, Cmd.up);
+    expect(out & CAST).toBe(CAST);
+    expect(out & Cmd.up).toBe(0);
+  });
+
   it('the hero skip list: a listed hero returns no heal command, an unlisted one still heals, empty by default', () => {
     expect(ARCADE_AI_BENCH_HEAL_SKIP).toEqual([]);
     const v = (hero: string | undefined) => {
