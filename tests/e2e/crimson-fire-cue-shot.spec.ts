@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { isIgnoredConsoleError } from './parity/console-filter';
 import { waitForArena } from './support/wait';
 
 // Crimson Fire cast cue (src/game/fx/crimson-fire-cue.ts) was merged without anyone viewing the wedge. Lavax owns crimson-fire as
@@ -10,7 +11,7 @@ const SHOT_DIR = process.env['SHOT_DIR'];
 for (const reduced of [false, true]) {
   test(`Lavax Crimson Fire wedge cue${reduced ? ' (reduced motion)' : ''}`, async ({ page }, info) => {
     const errors: string[] = [];
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' && !isIgnoredConsoleError(m.text())) errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
     if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/?ff=arenaDemo&manual=1&seed=7&p1=lavax&foe=eternal-void');

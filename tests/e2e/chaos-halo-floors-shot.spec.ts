@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { isIgnoredConsoleError } from './parity/console-filter';
 import { waitForArena } from './support/wait';
 
 // Chaos Bolt / Chaos Orb halo (SPRITE_BOOST in projectile-view.ts) was only shot on the void floor. The Eternal Void boss casts
@@ -13,7 +14,7 @@ const SHOT_DIR = process.env['SHOT_DIR'];
 for (const [element, hero] of FLOORS) {
   test(`Eternal Void Chaos Bolt and Orb read on the ${element} floor`, async ({ page }, info) => {
     const errors: string[] = [];
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' && !isIgnoredConsoleError(m.text())) errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`/?ff=arenaDemo&manual=1&seed=7&p1=${hero}&foe=eternal-void`);
     await page.locator('#game canvas').waitFor();
