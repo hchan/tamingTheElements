@@ -271,7 +271,7 @@ const SURVIVAL_LINEUP = 200;
 /** Round `ctx.run.round` as a 1v1 against the AI: that round's foe at that round's AI level. */
 function survivalPick(ctx: SurvivalCtx): ArcadePick {
   const foe = ctx.races[ctx.foes[(ctx.run.round - 1) % ctx.foes.length] as number] as CharacterId;
-  return { player: ctx.player, enemy: foe, level: survivalAiLevel(ctx.run.round), ...(ctx.stage ? { stage: ctx.stage } : {}) };
+  return { player: ctx.player, enemy: foe, level: survivalAiLevel(ctx.run.round), ...(ctx.stage ? { stage: ctx.stage } : {}), ...(ctx.run.lifePm === undefined ? {} : { lifePm: ctx.run.lifePm }) };
 }
 
 /** A battle that could not start: drop the half-made game and show the error screen. */
@@ -290,7 +290,7 @@ function beginSurvival(deps: ArcadeVersusDeps, picked: ArcadePick): SurvivalCtx 
 
 /** After a Survival round: the next round on a win, else the finished run's share line (the best streak is stored). */
 function survivalStep(deps: ArcadeVersusDeps, ctx: SurvivalCtx, r: ArcadeResult): { next?: SurvivalCtx; line: string } {
-  const run = survivalAdvance(ctx.run, r.outcome === 'win');
+  const run = survivalAdvance(ctx.run, r.outcome === 'win', r.lifePm);
   if (!run.over) return { next: { ...ctx, run }, line: '' };
   recordSurvivalWins(run.wins, deps.survivalStore);
   return { line: survivalShareLine(run.wins) };
@@ -385,8 +385,9 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       startBattle(matchSeed);
     });
 
-  const showResults = (r: ArcadeResult, dailyLine?: string): void => {
-    show(resultsScreenView(r, () => { startBattle(); }, showPick));
+  /** `again` is the Rematch action: a Survival loss starts a new run (round 1), else the same fight. */
+  const showResults = (r: ArcadeResult, dailyLine?: string, again?: () => void): void => {
+    show(resultsScreenView(r, again ?? (() => { startBattle(); }), showPick));
     if (view && dailyLine !== undefined) view.append(dailyResultRow(dailyLine, copyText));
     if (view) loadResultFx(view, r);
     const word = view?.querySelector<HTMLElement>('.matchEndWord');
@@ -427,7 +428,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
           onRestart: () => { if (epoch === mine) startBattle(undefined, daily, survival); },
           onResult: (r) => {
             const step = epoch === mine && survival ? survivalStep(deps, survival, r) : undefined;
-            if (step?.next) startBattle(undefined, undefined, step.next); else if (epoch === mine) showResults(r, step ? step.line : run?.line(r));
+            if (step?.next) startBattle(undefined, undefined, step.next); else if (epoch === mine) showResults(r, step ? step.line : run?.line(r), survival ? () => { startBattle(undefined, undefined, beginSurvival(deps, { ...lastPick, player: survival.player })); } : undefined);
           },
           onGame: (g) => { game = g; }, onHost: (host, matchSeed) => { offJoin = joinIn(host, mine, pick, matchSeed); },
           ...(run ? { dailySeed: run.seed } : {}),
