@@ -25,6 +25,7 @@ import { PoseMelee } from './pose-melee';
 import { PoseDepthState } from './pose-depth-state';
 import { PoseCc } from './pose-cc';
 import { TurnFlip } from './turn-flip';
+import { HeroShade } from '../fx/hero-shade';
 import { onSceneEnd } from './scene-end';
 import { backingNow, sheetFrame, showFrame, type FrameCtx } from './pose-frames';
 import { arcadePose, nearestCasterSlot, trackWalk, type WalkStep } from './pose-layer-steps';
@@ -87,12 +88,14 @@ export class PoseLayer {
     dustAt: (j) => { this.dustAt(j); },
   });
   private readonly turn = new TurnFlip();
+  private readonly shade: HeroShade;
   private readonly walk: WalkStep = { dist: 0, ddx: 0, ddy: 0, walking: false, m: 0 };
   private readonly motion: MotionInput = { fxMs: 0, reduced: false, settleAt: 0, lunging: false, squeezeAt: 0, squeezeDir: 1, strikeAt: -1e9, strikeDir: 1 };
 
   constructor(private readonly deps: PoseLayerDeps) {
     this.vfx = new PoseVfx(deps.scene);
     this.cc = new PoseCc(deps.scene);
+    this.shade = new HeroShade(deps.scene);
     this.book = new SheetBook(deps.scene, deps.sheets ?? createFrameResolver(generatedSheets), deps.sheetBase ?? '');
     this.fc = { s: this.s, clk: this.clk, book: this.book, scene: deps.scene, victoryTeam: -1, victoryAt: 0 };
     this.fin = { s: this.s, clk: this.clk, abil: this.abil, depth: this.depth, vfx: this.vfx, echoGate: this.echoGate, shadowOut: this.shadowOut };
@@ -146,6 +149,7 @@ export class PoseLayer {
           break;
         case SimEventKind.died:
           this.depth.reset(e.sourceId & (SLOTS - 1));
+          this.shade.off(e.sourceId & (SLOTS - 1));
           this.knockOut(e.sourceId, e['team'] ?? -1);
           break;
         case SimEventKind.roundEnded:
@@ -154,7 +158,7 @@ export class PoseLayer {
           break;
         case SimEventKind.roundStarted:
           this.fc.victoryTeam = -1;
-          for (let s = 0; s < SLOTS; s++) this.depth.reset(s);
+          for (let s = 0; s < SLOTS; s++) { this.depth.reset(s); this.shade.off(s); }
           break;
         default:
       }
@@ -208,6 +212,7 @@ export class PoseLayer {
       this.s.moving[i] = 0;
       this.s.back[i] = 0;
       this.depth.hide(i);
+      this.shade.off(i);
       return;
     }
     const img = v.image;
@@ -279,9 +284,11 @@ export class PoseLayer {
       p.sy = 1;
     }
     // Turn-around card flip: X scale dips when the drawn mirror state changes (draw only; the hit box is the sim's).
-    p.sx *= this.turn.scale(i, img.flipX, this.clk.animMs, this.clk.reduced);
+    const flipScale = this.turn.scale(i, img.flipX, this.clk.animMs, this.clk.reduced);
+    p.sx *= flipScale;
     // Depth step (Arcade): a super or cast steps the hero toward the camera, last before place() so it sits on every other pose.
     if (this.clk.arcade) this.depth.step(i, p, bh, boxedRig);
+    this.shade.apply(img, i, this.clk.arcade ? (this.depth.z[i] ?? 0) : 0, flipScale, this.clk.reduced);
     if (placePose(img, bx + bw / 2, by + bh, p)) this.posed++;
     afterimages(this.fin, img, i, c.sprite, look.signature, dist, lungeTrail, (1 - m) * (1 - b), this.deps.view.tick);
     liftShadow(this.fin, i, bh, v);
@@ -317,6 +324,7 @@ export class PoseLayer {
   }
 
   destroy(): void {
+    this.shade.destroy();
     this.ghosts.destroy();
     this.vfx.destroy();
   }
