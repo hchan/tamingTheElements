@@ -45,10 +45,10 @@ export interface ArcadeVersusDeps {
   readonly now: () => number;
   readonly navigate: (route: string) => void;
   readonly replays: Pick<ReplayStore, 'add'>;
-  /** Where the Daily Challenge best result is kept (default: localStorage). */
-  readonly dailyStore?: Pick<Storage, 'getItem' | 'setItem'>;
-  /** Where the best Survival streak is kept (default: localStorage). */
-  readonly survivalStore?: Pick<Storage, 'getItem' | 'setItem'>;
+  /** Where the Daily Challenge best result is kept (default: the browser store). */
+  readonly dailyStore?: Parameters<typeof saveDailyResult>[2];
+  /** Where the best Survival streak is kept (default: the browser store). */
+  readonly survivalStore?: Parameters<typeof recordSurvivalWins>[1];
 }
 
 const LEVEL_LABELS: Readonly<Record<ArcadePick['level'], string>> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
