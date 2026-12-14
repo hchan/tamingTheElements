@@ -1,5 +1,5 @@
 import {
-  ALL_ABILITIES, ASSIST_COOLDOWN_TICKS, ASSIST_ENABLED, ASSIST_TABLE, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
+  ALL_ABILITIES, DELAYED_HYPER_ENABLED, DELAYED_HYPER_WINDOW_TICKS, ASSIST_COOLDOWN_TICKS, ASSIST_ENABLED, ASSIST_TABLE, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
 } from '@core/index';
 import { FRAME_TRACE } from './training-frame-trace.generated';
 import type { FrameData } from './training-panel-model';
@@ -110,11 +110,8 @@ export interface TeamHyperRules {
   readonly enabled: boolean;
   readonly windowTicks: number;
 }
-/**
- * Off by default: `DELAYED_HYPER_*` is not exported through `@core/index` (idea `delayed-hyper-core-export`, blocked on the
- * owner), so the real window cannot be read yet and the row stays hidden until the export lands and this default reads it.
- */
-const REAL_TEAM_HYPER: TeamHyperRules = { enabled: false, windowTicks: 0 };
+/** Reads the real `DELAYED_HYPER_*` data (flag off today, so the row stays hidden until the sim wiring flips it). */
+const REAL_TEAM_HYPER: TeamHyperRules = { enabled: DELAYED_HYPER_ENABLED, windowTicks: DELAYED_HYPER_WINDOW_TICKS };
 
 /**
  * Team hyper (delayed hyper chain, FUN-DESIGN 2.31 rule 6): the data only tables the chain window, so startup is unknown
