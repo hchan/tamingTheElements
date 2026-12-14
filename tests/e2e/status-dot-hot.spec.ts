@@ -13,6 +13,8 @@ interface FxProbe {
 const SHOT_DIR = process.env['SHOT_DIR'];
 const STATUSES = [8, 15, 16, 17, 18, 19, 20];
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+// The hero may also stand on fire terrain, which adds its own Burning (18) entry beside the granted one: compare the distinct ids.
+const ids = (xs: readonly { status: number }[] | undefined): number[] | undefined => (xs ? [...new Set(xs.map((x) => x.status))].sort((a, b) => a - b) : undefined);
 const probe = (page: Page): Promise<FxProbe | undefined> => page.evaluate<FxProbe | undefined>(`window.__TTE__.arena.statusFx()`);
 
 async function start(page: Page): Promise<number> {
@@ -43,10 +45,10 @@ for (const reduced of [false, true]) {
     for (const status of STATUSES) await page.evaluate(`window.__TTE__.arena.grantStatus(${String(id)}, ${String(status)}, 200)`);
     await page.evaluate(`window.__TTE__.arena.step(4)`);
     await frames(page);
-    expect((await probe(page))?.bursts.map((b) => b.status).sort((x, y) => x - y)).toEqual(STATUSES);
+    expect(ids((await probe(page))?.bursts)).toEqual(STATUSES);
     await page.evaluate(`window.__TTE__.arena.step(40)`);
     await frames(page);
-    expect((await probe(page))?.loops.map((l) => l.status).sort((x, y) => x - y)).toEqual(STATUSES);
+    expect(ids((await probe(page))?.loops)).toEqual(STATUSES);
     await shot(page, reduced ? 'loops-reduced' : 'loops');
     expect(errors).toEqual([]);
   });
