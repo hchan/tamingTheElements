@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, CHIME_OWNER, DEVIL_OWNER, DUST_DEVIL_ENABLED, EMBER_FLUTTER_ENABLED, FLUTTER_OWNER, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, RESONANCE_CHIME_ENABLED, RIME_URCHIN_ENABLED, SLIME_OWNER, TRAP_BOX_PX, TUSK_OWNER, TrapKind, URCHIN_OWNER } from '@core/index';
+import { ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, CHIME_OWNER, DEVIL_OWNER, DUST_DEVIL_ENABLED, EMBER_FLUTTER_ENABLED, FLUTTER_OWNER, GNARL_OWNER, GNARLROOT_ENABLED, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, RESONANCE_CHIME_ENABLED, RIME_URCHIN_ENABLED, SHELL_OWNER, SLIME_OWNER, STONE_SHELL_ENABLED, TRAP_BOX_PX, TUSK_OWNER, TrapKind, URCHIN_OWNER } from '@core/index';
 import { paintRimeUrchinTrap } from './rime-urchin-paint';
 import { paintResonanceChimeTrap } from './resonance-chime-paint';
 import { paintDustDevilTrap } from './dust-devil-paint';
@@ -15,7 +15,6 @@ import { TAU } from './tau';
 import type { TrapPhase } from './trap-fx';
 import { MOTH_RIM_COLOR, paintMothWing } from './moth-wing';
 import { trapContrast } from './trap-contrast';
-import { STONE_HUSK_VIEW_ENABLED, GNARLROOT_VIEW_ENABLED, HUSK_OWNER, GNARL_VIEW_OWNER } from '../platform/signature-view-flags';
 
 /**
  * Per-kind trap painters (view only). Every trap is a flat ground decal in the floor's perspective (an ellipse, 0.6 tall): a dark
@@ -247,14 +246,11 @@ function paintEmberMoth(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPh
 
 export type TrapPainter = (under: Gfx, glow: Gfx, cx: number, cy: number, phase: TrapPhase, alpha: number, base: number) => void;
 
-// View-side signature flags live in platform/signature-view-flags (one constant per hero); re-exported for existing importers.
-export { STONE_HUSK_VIEW_ENABLED, GNARLROOT_VIEW_ENABLED, HUSK_OWNER, GNARL_VIEW_OWNER };
-
 /** Painter per `TrapKind` (index 0 unused). */
 export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust, paintEmberMoth];
 
 /** Draws one trap of `kind` with its top-left at (x, y); false when the kind has no painter. */
-export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false, lava: boolean = LAVA_CRACK_ENABLED, maw: boolean = ASH_MAW_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, ringIn = -1, devil: boolean = DUST_DEVIL_ENABLED, husk: boolean = STONE_HUSK_VIEW_ENABLED, tusks: boolean = GRAVE_TUSKS_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED, gnarl: boolean = GNARLROOT_VIEW_ENABLED, flutter: boolean = EMBER_FLUTTER_ENABLED, erupt = false): boolean {
+export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false, lava: boolean = LAVA_CRACK_ENABLED, maw: boolean = ASH_MAW_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, ringIn = -1, devil: boolean = DUST_DEVIL_ENABLED, husk: boolean = STONE_SHELL_ENABLED, tusks: boolean = GRAVE_TUSKS_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED, gnarl: boolean = GNARLROOT_ENABLED, flutter: boolean = EMBER_FLUTTER_ENABLED, erupt = false): boolean {
   // Dark flag (EMBER_FLUTTER_ENABLED): only a Fire Bomb planted by FLUTTER_OWNER (Fiara) is the fluttering Ember Moth; any other owner's Fire Bomb stays a Fire Bomb.
   if (flutter && kind === TrapKind.fireBomb && owner === FLUTTER_OWNER) {
     paintEmberMoth(under, glow, x + HALF, y + HALF, phase, alpha, base);
@@ -286,8 +282,8 @@ export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: num
     paintMagmaVentTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched, erupt);
     return true;
   }
-  // Dark flag (STONE_HUSK_VIEW_ENABLED): only a Spike planted by SHELL_OWNER (Rokcore) is the Stone Husk; `latched` then means a shot hit it (flinch).
-  if (husk && kind === TrapKind.spike && owner === HUSK_OWNER) {
+  // Dark flag (STONE_SHELL_ENABLED): only a Spike planted by SHELL_OWNER (Rokcore) is the Stone Husk; `latched` then means a shot hit it (flinch).
+  if (husk && kind === TrapKind.spike && owner === SHELL_OWNER) {
     paintStoneHuskTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched);
     return true;
   }
@@ -296,8 +292,8 @@ export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: num
     paintGraveTusksTrap(under, glow, x + HALF, y + HALF, phase, alpha, base);
     return true;
   }
-  // Dark flag (GNARLROOT_VIEW_ENABLED): only a Spike planted by GNARL_OWNER (Treenoc) is the Gnarlroot; `latched` then means the lash pose.
-  if (gnarl && kind === TrapKind.spike && owner === GNARL_VIEW_OWNER) {
+  // Dark flag (GNARLROOT_ENABLED): only a Spike planted by GNARL_OWNER (Treenoc) is the Gnarlroot; `latched` then means the lash pose.
+  if (gnarl && kind === TrapKind.spike && owner === GNARL_OWNER) {
     paintGnarlrootTrap(under, glow, x + HALF, y + HALF, phase, alpha, base, latched);
     return true;
   }

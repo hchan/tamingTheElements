@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BLOAT_SLIME_ENABLED, EMBER_FLUTTER_ENABLED, FLUTTER_OWNER, GRAVE_TUSKS_ENABLED, SLIME_OWNER, TRAP_BOX_PX, TUSK_OWNER, TrapKind } from '@core/index';
+import { BLOAT_SLIME_ENABLED, EMBER_FLUTTER_ENABLED, FLUTTER_OWNER, GNARL_OWNER, GNARLROOT_ENABLED, GRAVE_TUSKS_ENABLED, SHELL_OWNER, SLIME_OWNER, STONE_SHELL_ENABLED, TRAP_BOX_PX, TUSK_OWNER, TrapKind } from '@core/index';
 import type Phaser from 'phaser';
 import { paintStoneHuskTrap } from './stone-husk-paint';
 import { paintGraveTusksTrap } from './grave-tusks-paint';
 import { paintBloatSlimeTrap } from './bloat-slime-paint';
 import { paintGnarlrootTrap } from './gnarlroot-paint';
-import { GNARLROOT_VIEW_ENABLED, GNARL_VIEW_OWNER, HUSK_OWNER, SPIKE_RING_SEGMENTS as N, STONE_HUSK_VIEW_ENABLED, MOTH_SCALE, TRAP_DECAL_R, mothWingLobes, TRAP_PAINTERS, paintTrap } from './trap-paint';
+import { SPIKE_RING_SEGMENTS as N, MOTH_SCALE, TRAP_DECAL_R, mothWingLobes, TRAP_PAINTERS, paintTrap } from './trap-paint';
 import type { TrapPhase } from './trap-fx';
 import { MOTH_FILL_ALPHA, MOTH_RIM_ALPHA, MOTH_VEIN_COLOR, MOTH_WING_INNER, MOTH_WING_MID, MOTH_WING_OUTER } from './moth-wing';
 import { recordGfx, type GfxCall } from './record-gfx-testkit';
@@ -258,13 +258,13 @@ describe('signature trap painters hook-up (Stone Husk, Grave Tusks, Bloat Slime,
   const cx = 100 + TRAP_BOX_PX / 2;
   const cy = 200 + TRAP_BOX_PX / 2;
   const cases = [
-    { name: 'Stone Husk', kind: TrapKind.spike, owner: HUSK_OWNER, flag: 'husk' as const, paint: (u: Gfx, g: Gfx): void => { paintStoneHuskTrap(u, g, cx, cy, armed, 1, 0xc04020, false); } },
+    { name: 'Stone Husk', kind: TrapKind.spike, owner: SHELL_OWNER, flag: 'husk' as const, paint: (u: Gfx, g: Gfx): void => { paintStoneHuskTrap(u, g, cx, cy, armed, 1, 0xc04020, false); } },
     { name: 'Grave Tusks', kind: TrapKind.spike, owner: TUSK_OWNER, flag: 'tusks' as const, paint: (u: Gfx, g: Gfx): void => { paintGraveTusksTrap(u, g, cx, cy, armed, 1, 0xc04020); } },
     { name: 'Bloat Slime', kind: TrapKind.puddle, owner: SLIME_OWNER, flag: 'slime' as const, paint: (u: Gfx, g: Gfx): void => { paintBloatSlimeTrap(u, g, cx, cy, armed, 1, 0xc04020); } },
-    { name: 'Gnarlroot', kind: TrapKind.spike, owner: GNARL_VIEW_OWNER, flag: 'gnarl' as const, paint: (u: Gfx, g: Gfx): void => { paintGnarlrootTrap(u, g, cx, cy, armed, 1, 0xc04020, false); } },
+    { name: 'Gnarlroot', kind: TrapKind.spike, owner: GNARL_OWNER, flag: 'gnarl' as const, paint: (u: Gfx, g: Gfx): void => { paintGnarlrootTrap(u, g, cx, cy, armed, 1, 0xc04020, false); } },
   ];
   it('the shipped flags are off except the live Bloat Slime and Grave Tusks, so defaults draw the plain trap (live ones: their painter)', () => {
-    expect([STONE_HUSK_VIEW_ENABLED, GRAVE_TUSKS_ENABLED, BLOAT_SLIME_ENABLED, GNARLROOT_VIEW_ENABLED]).toEqual([false, true, true, false]);
+    expect([STONE_SHELL_ENABLED, GRAVE_TUSKS_ENABLED, BLOAT_SLIME_ENABLED, GNARLROOT_ENABLED]).toEqual([false, true, true, false]);
     for (const c of cases) {
       if (c.flag === 'slime' || c.flag === 'tusks') {
         const us = recordGfx();
