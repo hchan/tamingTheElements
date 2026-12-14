@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-08
 sim: no
 size: M
@@ -21,3 +21,7 @@ Partly shipped: `pool-check-next.ts` (439 lines, see done/split-pool-check-next.
 ## Triage 2026-12-10 (ideas-triage-close-14)
 
 Re-measured: tools/ci/pool-check.ts is 696 lines, unchanged since the closeout above. Frozen file family (pool-check*): this idea stays open until the freeze lifts; no code touched here.
+
+## Done 2026-12-14 (split-pool-check-ts)
+
+pacingVerdict already lived in `pool-pacing.ts`. Split the rest: `tools/ci/pool-lock-verdict.ts` (pure lock verdicts, file overlap, sim-path classification) and `tools/ci/pool-claim-store.ts` (claim-file read, write, release). `pool-check.ts` 721 -> 561 lines and re-exports every moved symbol, so importers and exit codes are unchanged. Seam test: `tests/repo/pool-claim-split.test.ts`.
