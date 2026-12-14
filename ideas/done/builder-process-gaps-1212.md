@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-12
 priority: low
 ---
@@ -19,3 +19,11 @@ Two scout briefs (oracle-restore-plan-test, visual-run-modes-test, 2026-12-12) p
 
 ## 6. A merge-queue refusal shows only as a bare rc=19
 On 2026-12-12 two rows (`builder-process-gaps-1212`, `terrain-fire-burn-flip`) failed with `mq: <branch> rc=19` because the subject named a WP whose idea file was still in `ideas/brainstorm` on the branch. The reason is only in the runner log body, so the bare line looked like a lock or pacing failure and each cost a diagnosis step plus a requeue under a different id. Fix (needs a merge-queue thaw): print the refusal reason in the `mq:` result line, and let `mq-add.sh` warn when the subject's WP id has an open idea file on the branch. Workaround used: requeue with a subject id that is not an idea slug.
+
+## Resolution (builder-process-gaps-1212, 2026-12-14)
+
+1. Done: `repoGuardTests` in tools/ci/check-builder.ts now adds `tests/repo/test-tiers.test.ts` whenever a `tests/e2e/*.spec.ts` changes, so `pnpm check:builder` runs the tier ratchet before merge (merge-queue's cheap check already did via `RATCHET_TESTS_BY_PATH`). Test: tests/repo/check-builder.test.ts "adds test-tiers.test.ts for a new or changed e2e spec"; it fails without the change.
+2. Recorded only: `mq-add.sh` lives in `~/claudetmp`, outside the repo, and its freeze warning already exists; nothing to change here.
+3. Diagnosed above (reused/coalesced server job, not a router bug). The latent `lastId` hazard is already guarded in tools/ci/e2e-route.ts (`ranOn` uses `note.id` first and `lastId` only for an attach). No change.
+4, 6. Need the merge-queue/pool-check thaw's follow-up: filed as ideas/brainstorm/merge-queue-claims-and-refusal-1214.md.
+5. Filed in the same follow-up (scout-check change, not frozen).

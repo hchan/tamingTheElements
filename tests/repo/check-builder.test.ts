@@ -18,6 +18,10 @@ describe('check-builder repo guards', () => {
   it('adds spawn-timeout-guard.test.ts for tests/repo test files', () => {
     expect(planBuilder(['tests/repo/new.test.ts'], all).steps).toContainEqual(GUARD(['tests/repo/spawn-timeout-guard.test.ts']));
   });
+  it('adds test-tiers.test.ts for a new or changed e2e spec (missing tier entry)', () => {
+    const steps = planBuilder(['tests/e2e/brand-new.spec.ts'], all).steps;
+    expect(steps.some((s) => s.includes('tests/repo/test-tiers.test.ts'))).toBe(true);
+  });
   it('adds nothing for unrelated changes and deleted files', () => {
     expect(planBuilder(['src/game/a.ts', 'tests/unit/a.test.ts'], all).steps.some((s) => s.includes('--project'))).toBe(false);
     expect(planBuilder(['ideas/done/x.md'], () => false).steps).toEqual([['typecheck']]);
