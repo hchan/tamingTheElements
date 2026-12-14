@@ -71,11 +71,19 @@ export interface SurvivalRun {
   round: number;
   wins: number;
   over: boolean;
+  /** The winner's life carried into the round about to be played, in permille of max life (1..1000); absent = full. */
+  lifePm?: number;
 }
 
-/** Next run state: a win adds 1 to round and wins, a loss ends the run and keeps the wins. An ended run never changes. */
-export function survivalAdvance(run: SurvivalRun, won: boolean): SurvivalRun {
+/**
+ * Next run state: a win adds 1 to round and wins and carries `lifePm` (clamped 1..1000) into the next round; a loss ends the run
+ * and keeps the wins. An ended run never changes.
+ */
+export function survivalAdvance(run: SurvivalRun, won: boolean, lifePm?: number): SurvivalRun {
   if (run.over) return { ...run };
-  if (won) return { round: run.round + 1, wins: run.wins + 1, over: false };
+  if (won) {
+    const carry = lifePm === undefined ? {} : { lifePm: Math.min(SURVIVAL_LIFE_MAX_PM, Math.max(SURVIVAL_LIFE_MIN_PM, Math.floor(lifePm))) };
+    return { round: run.round + 1, wins: run.wins + 1, over: false, ...carry };
+  }
   return { round: run.round, wins: run.wins, over: true };
 }

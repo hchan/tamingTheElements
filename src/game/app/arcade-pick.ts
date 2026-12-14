@@ -65,6 +65,8 @@ export interface ArcadePick {
   readonly stage?: StageChoice;
   /** Versus handicap; absent = `even`. */
   readonly handicap?: ArcadeHandicap;
+  /** Survival only: the player lead's start life in permille of max life (1..1000); absent = full. */
+  readonly lifePm?: number;
 }
 
 /** The arena elements Versus can pick (the sim draws the stage from the match seed, so a pick only steers the seed). */

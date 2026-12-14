@@ -25,6 +25,7 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { mountAiConcede } from './ai-concede';
 import { PlaytestRecorder } from '../replay/playtest-recorder';
 import type { ArenaLaunch } from '../scenes/launch';
+import { survivalCarryLifePm } from './survival-run';
 import { ARCADE_AI_LEVELS, type ArcadeHandicap, ARCADE_RACES, DEFAULT_PICK, type ArcadePick } from './arcade-pick';
 
 /**
@@ -64,13 +65,15 @@ const HANDICAP_DIFFICULTY: Readonly<Record<ArcadeHandicap, number>> = { even: 1,
 /** Arcade on, `difficulty` 1 unless a Versus handicap is picked (`HANDICAP_DIFFICULTY`), chapter 1 (no Capture), 0 XP; 1, 2 or 3 heroes a side. */
 export function arcadeSetup(pick: ArcadePick, seed: number, cc = false): MatchSetup {
   const hero = (character: CharacterId): { character: CharacterId; xp: number } => ({ character, xp: 0 });
+  const lead = (character: CharacterId): { character: CharacterId; xp: number; lifePm?: number } =>
+    pick.lifePm === undefined || pick.lifePm >= 1000 ? hero(character) : { ...hero(character), lifePm: pick.lifePm };
   return {
     simVersion: SIM_VERSION,
     seed: seed >>> 0,
     flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withOverTime: true, withWeather: true, ...(cc ? { withCrowdControl: true } : {}) },
     chapter: 1,
     difficulty: HANDICAP_DIFFICULTY[pick.handicap ?? 'even'],
-    p1: [pick.player, ...(pick.partner ? [pick.partner] : []), ...(pick.partner && pick.partner2 ? [pick.partner2] : [])].map(hero),
+    p1: [lead(pick.player), ...[...(pick.partner ? [pick.partner] : []), ...(pick.partner && pick.partner2 ? [pick.partner2] : [])].map(hero)],
     p2: [pick.enemy, ...(pick.enemyBench ?? enemyPartners(pick, seed))].map(hero),
   };
 }
@@ -137,6 +140,8 @@ export interface ArcadeResult {
   readonly replay?: ReplayFile;
   /** 2v2 and 3v3: every hero's state at the end, in roster order (team 0 first); absent in 1v1. */
   readonly heroes?: readonly ArcadeHero[];
+  /** 1v1: the player's remaining life in permille of max life (1..1000) when the match ended; Survival carries it on. */
+  readonly lifePm?: number;
 }
 
 export interface ArcadeLaunchOptions {
@@ -166,6 +171,15 @@ export function heroesOf(view: RenderView, setup: MatchSetup): ArcadeHero[] {
     if (race) out.push({ team: c.team, race, pct: ko ? 0 : Math.max(1, Math.ceil((c.hp * 100) / Math.max(1, c.maxHp))) });
   });
   return out;
+}
+
+/** The player lead's remaining life at the end, in permille of max life (undefined without a view). */
+function leadLifePm(view: RenderView | undefined): number | undefined {
+  let pm: number | undefined;
+  view?.forEachCharacter((c) => {
+    if (c.id === 0) pm = survivalCarryLifePm(c.hp, c.maxHp);
+  });
+  return pm;
 }
 
 /** Launch data for the Arena: keyboard (team 0) against the Arcade AI; the recorder keeps the Arcade flag in its header. */
@@ -210,7 +224,8 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
       if (replay) void o.replays.add(replay).catch(() => undefined);
       const outcome: ArcadeOutcome = end.winner === 0 ? 'win' : end.winner === 1 ? 'lose' : 'draw';
       const heroes = pick.partner && view ? heroesOf(view, setup) : undefined;
-      o.onResult({ outcome, pick, ...(end.rounds ? { rounds: end.rounds } : {}), ...(replay ? { replay } : {}), ...(heroes ? { heroes } : {}) });
+      const lifePm = pick.partner ? undefined : leadLifePm(view);
+      o.onResult({ outcome, pick, ...(lifePm === undefined ? {} : { lifePm }), ...(end.rounds ? { rounds: end.rounds } : {}), ...(replay ? { replay } : {}), ...(heroes ? { heroes } : {}) });
     },
   };
 }

@@ -47,7 +47,7 @@ const deps = (): ArcadeVersusDeps => ({
   replays: { add: vi.fn() },
   survivalStore: store,
 });
-const lastLaunch = (): { pick: { player: string; enemy: string; level: string }; opts: ArcadeLaunchOptions } => {
+const lastLaunch = (): { pick: { player: string; enemy: string; level: string; lifePm?: number }; opts: ArcadeLaunchOptions } => {
   const l = h.launches.at(-1);
   if (!l) throw new Error('no launch');
   return l as never;
@@ -83,6 +83,34 @@ describe('Survival on the Versus screen', () => {
     lastLaunch().opts.onResult(result('lose', lastLaunch().pick));
     expect(host.querySelector('#dailyResultRow')?.textContent).toContain('Survival: 1 win');
     expect(survivalBest(store)).toBe(1);
+  });
+
+  it('round 2 starts with the winner\'s carried life, round 1 with full life', async () => {
+    arcadeVersusScreen(deps()).mount(host);
+    host.querySelector<HTMLButtonElement>(`#${ARCADE_SURVIVAL_ID}`)?.click();
+    await flush();
+    const first = lastLaunch();
+    expect(first.pick.lifePm).toBeUndefined();
+    first.opts.onResult({ ...result('win', first.pick), lifePm: 420 });
+    await flush();
+    expect(h.launches).toHaveLength(2);
+    expect(lastLaunch().pick.lifePm).toBe(420);
+  });
+
+  it('a loss Rematch starts a new run at round 1 (easy foe, full life)', async () => {
+    arcadeVersusScreen(deps()).mount(host);
+    host.querySelector<HTMLButtonElement>(`#${ARCADE_SURVIVAL_ID}`)?.click();
+    await flush();
+    const first = lastLaunch();
+    first.opts.onResult({ ...result('win', first.pick), lifePm: 300 });
+    await flush();
+    lastLaunch().opts.onResult(result('lose', lastLaunch().pick));
+    host.querySelector<HTMLButtonElement>('#arcadeRematch, [id*="ematch"]')?.click();
+    await flush();
+    expect(h.launches).toHaveLength(3);
+    expect(lastLaunch().pick.lifePm).toBeUndefined();
+    expect(lastLaunch().pick.enemy).toBe(first.pick.enemy);
+    expect(lastLaunch().pick.level).toBe('easy');
   });
 
   it('a normal Fight! start shows no Survival row', async () => {
