@@ -73,19 +73,19 @@ export interface FixedRef { readonly slug: string; readonly sha: string }
 export type FixedBy = (t: { readonly file: string; readonly title: string; readonly line?: number }) => FixedRef | undefined;
 
 /** Pure: the newest done idea merged after the run (`runAt`, ISO) that cites the red's spec file and either `file:line` or the exact title. */
-export function findDoneIdea(t: { readonly file: string; readonly title: string; readonly line?: number }, ideas: readonly DoneIdea[], runAt: string): FixedRef | undefined {
+export function findDoneIdea(t: { readonly file: string; readonly title: string; readonly line?: number }, ideas: readonly DoneIdea[], runAt: string, bySha = false): FixedRef | undefined {
   const runMs = Date.parse(runAt);
   const base = t.file.slice(t.file.lastIndexOf('/') + 1);
   const hits = ideas.filter((i) => {
     const at = Date.parse(i.mergedAt);
-    if (!Number.isFinite(at) || !Number.isFinite(runMs) || at <= runMs) return false;
+    if (!bySha && (!Number.isFinite(at) || !Number.isFinite(runMs) || at <= runMs)) return false; // bySha: ideas are already the run's sha..main range
     return i.text.includes(base) && ((t.line !== undefined && i.text.includes(`${base}:${String(t.line)}`)) || (t.title.length > 0 && i.text.includes(t.title)));
   });
   hits.sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt));
   return hits[0] ? { slug: hits[0].slug, sha: hits[0].sha } : undefined;
 }
 
-export const makeFixedBy = (ideas: readonly DoneIdea[], runAt: string): FixedBy => (t) => findDoneIdea(t, ideas, runAt);
+export const makeFixedBy = (ideas: readonly DoneIdea[], runAt: string, bySha = false): FixedBy => (t) => findDoneIdea(t, ideas, runAt, bySha);
 
 /** `fixed on main by ideas/done/<slug>.md (commit <sha>), awaiting a green run`. */
 export const fixedText = (f: FixedRef): string => `fixed on main by ideas/done/${f.slug}.md (commit ${f.sha}), awaiting a green run`;
