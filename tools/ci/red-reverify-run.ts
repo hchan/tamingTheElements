@@ -100,7 +100,11 @@ export function reverify(d: RunDeps, opts: { deadline: boolean; dryRun: boolean 
   try {
     d.run('corepack', ['pnpm', 'install', '--frozen-lockfile'], wt, env);
     code = d.run('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc-only', '--', ...specs], wt, env);
-    result = d.readResult(wt);
+    try {
+      result = d.readResult(wt);
+    } catch {
+      result = undefined; // truncated or unreadable result file: treat as no result (not-run row below)
+    }
   } finally {
     d.git(['worktree', 'remove', '--force', wt], d.repo);
   }
@@ -148,7 +152,25 @@ function realDeps(): RunDeps {
   };
 }
 
+export const REVERIFY_USAGE = 'usage: red-reverify-run.ts [--deadline] [--dry-run]';
+
+/** Strict CLI parsing: only --deadline, --dry-run and a bare `--` are accepted. */
+export function parseReverifyArgs(argv: readonly string[]): { ok: true; deadline: boolean; dryRun: boolean } | { ok: false; error: string } {
+  let deadline = false;
+  let dryRun = false;
+  for (const a of argv) {
+    if (a === '--deadline') deadline = true;
+    else if (a === '--dry-run') dryRun = true;
+    else if (a !== '--') return { ok: false, error: REVERIFY_USAGE };
+  }
+  return { ok: true, deadline, dryRun };
+}
+
 if (process.argv[1]?.endsWith('red-reverify-run.ts')) {
-  const a = process.argv.slice(2);
-  process.exit(reverify(realDeps(), { deadline: a.includes('--deadline'), dryRun: a.includes('--dry-run') }));
+  const p = parseReverifyArgs(process.argv.slice(2));
+  if (!p.ok) {
+    process.stderr.write(`${p.error}\n`);
+    process.exit(2);
+  }
+  process.exit(reverify(realDeps(), { deadline: p.deadline, dryRun: p.dryRun }));
 }

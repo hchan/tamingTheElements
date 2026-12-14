@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EvidenceRow } from '../../tools/ci/evidence';
-import { reverify, routerEnv, type ReverifyStatus, type RunDeps } from '../../tools/ci/red-reverify-run';
+import { parseReverifyArgs, reverify, routerEnv, type ReverifyStatus, type RunDeps } from '../../tools/ci/red-reverify-run';
 
 const B = 'b'.repeat(40);
 const S = 's'.repeat(40);
@@ -78,5 +78,20 @@ describe('reverify', () => {
   });
   it('routerEnv strips the three variables only', () => {
     expect(routerEnv({ A: '1', CI: '1', TTE_E2E_LOCAL: '1', TTE_ALLOW_MAC_E2E: '1' })).toEqual({ A: '1' });
+  });
+  it('parseReverifyArgs is strict', () => {
+    const usage = { ok: false, error: 'usage: red-reverify-run.ts [--deadline] [--dry-run]' };
+    expect(parseReverifyArgs(['--dryrun'])).toEqual(usage);
+    expect(parseReverifyArgs(['--help'])).toEqual(usage);
+    expect(parseReverifyArgs(['--deadline', '--dry-run'])).toEqual({ ok: true, deadline: true, dryRun: true });
+    expect(parseReverifyArgs(['--', '--dry-run'])).toEqual({ ok: true, deadline: false, dryRun: true });
+    expect(parseReverifyArgs([])).toEqual({ ok: true, deadline: false, dryRun: false });
+  });
+  it('a throwing readResult is a not-run row, outcome not-run and exit 1', () => {
+    const { d, rows, status } = mk({ readResult: () => { throw new SyntaxError('Unexpected end of JSON input'); } });
+    expect(reverify(d, { deadline: false, dryRun: false })).toBe(1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ verdict: 'not-run' });
+    expect(status.at(-1)?.outcome).toBe('not-run');
   });
 });
