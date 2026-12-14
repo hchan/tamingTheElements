@@ -36,13 +36,14 @@ async function placeAndSettle(page: Page, x1: number, x2: number): Promise<Cam> 
   const half = VIEW / zoom / 2;
   const centerX = Math.min(WORLD - half, Math.max(half, mid));
   // The camera eases on real frames; poll the hook (waitForFunction would treat its promise as truthy at once).
+  // 30 s: on a busy PC (load 12-19) the SwiftShader frame rate drops and the zoom ease overran 10 s (reds 2026-12-14; green in 12 s on an idle PC).
   let seen = '';
   await expect
     .poll(async () => {
       const c = await camera(page);
       seen = `camera ${JSON.stringify(c)} target centerX ${String(centerX)} zoom ${String(zoom)} (x1 ${String(x1)}, x2 ${String(x2)}, w ${String(wMe)}/${String(wFoe)}, h ${String(hMe)}/${String(hFoe)})`;
       return Math.abs(c.centerX - centerX) < 1 && Math.abs(c.zoom - zoom) < 0.004 && Math.abs(c.camZoom - zoom) < 0.004; // tighter than the callers' toBeCloseTo(.., 2) (0.005); 0.01 flaked 1 in 5
-    }, { message: 'camera settles on the framing target', timeout: 10_000 })
+    }, { message: 'camera settles on the framing target', timeout: 30_000 })
     .toBe(true)
     .catch((e: unknown) => {
       throw new Error(`${seen}\n${String(e)}`);
