@@ -7,7 +7,7 @@ import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
 
 // Fixture of 2026-12-12 (measured by `nightly:push --dry-run`): last green full run c83d951 is already contained in origin/main,
 // tonight's full run is red with new reds, the PC gate lastGreenSha is a fresh descendant of origin/main that main contains.
-// Decision pinned: nothing is pushed (no e2e evidence for anything newer), the blocker says a fresh green full run is needed.
+// Decision (owner 2026-12-14): the contained stale green is superseded by the PC gate:commit green (plain fast-forward, never forced).
 const GREEN = 'c83d951'.padEnd(40, '0');
 const TONIGHT = '078f5c6'.padEnd(40, '0');
 const PC = '7f7457d'.padEnd(40, '0');
@@ -23,11 +23,11 @@ const run: HistoryGit['run'] = (_c, args) => {
 };
 
 describe('push decision for the 2026-12-12 state', () => {
-  it('secondChancePick refuses as stale (contained), not the PC green', () => {
+  it('secondChancePick supersedes the contained last green with the PC green', () => {
     const p = secondChancePick([green, red], TONIGHT, { env: {}, repo: '.', run }, { now: NOW, pcGreen: PC });
-    expect(p).toMatchObject({ kind: 'stale', sha: GREEN, staleBehind: true });
+    expect(p).toMatchObject({ kind: 'last-green', sha: PC });
   });
-  it('pushLastGreen records the blocker and runs no git push', () => {
+  it('pushLastGreen pushes the PC green by fast-forward through fakes (no force)', () => {
     const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-today-'));
     try {
       const calls: string[][] = [];
@@ -45,10 +45,11 @@ describe('push decision for the 2026-12-12 state', () => {
       writeFileSync(join(dir, 'nightly-history.jsonl'), `${green}\n${red}\n`);
       writeFileSync(join(dir, 'pc-gate-status.json'), JSON.stringify({ lastGreenSha: PC }));
       pushLastGreen(d, TONIGHT, Date.now());
-      const st = JSON.parse(readFileSync(join(dir, 'nightly-push-status.json'), 'utf8')) as { pushed: boolean; blockers: string[] };
-      expect(st.pushed).toBe(false);
-      expect(st.blockers.join(' ')).toMatch(/no fresh target.*already contained in origin\/main.*fresh green full run/);
-      expect(calls.some((c) => c.includes('push'))).toBe(false);
+      const st = JSON.parse(readFileSync(join(dir, 'nightly-push-status.json'), 'utf8')) as { pushedSha: string; blockers: string[] };
+      expect(st.blockers.join(' ')).not.toMatch(/already contained in origin\/main/);
+      // The fake has no linked nightly worktree, so the run stops before any push; the target is what matters (PC green, not the contained c83d951).
+      expect(st.pushedSha).toBe(PC);
+      expect(calls.some((c) => c.includes('push') || c.includes('--force'))).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
