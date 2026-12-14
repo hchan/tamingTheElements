@@ -56,6 +56,8 @@ const place = (page: Page, ids: { me: number; foe: number }, mx: number, fx: num
   page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(ids.me)}, ${String(mx)}, 360, 0); a.place(${String(ids.foe)}, ${String(fx)}, 360, 4); })()`);
 const depthOf = (page: Page, id: number): Promise<number> =>
   page.evaluate<number>(`window.__TTE__.arena.sheets().then((p) => p?.characters.find((c) => c.id === ${String(id)})?.depth ?? 0)`);
+const shadedOf = (page: Page, id: number): Promise<boolean> =>
+  page.evaluate<boolean>(`window.__TTE__.arena.sheets().then((p) => p?.characters.find((c) => c.id === ${String(id)})?.shaded ?? false)`);
 
 test('a super lights the hero up', async ({ page }) => {
   const errors = collectErrors(page);
@@ -63,6 +65,7 @@ test('a super lights the hero up', async ({ page }) => {
   await place(page, ids, 300, 900);
   await page.evaluate(`window.__TTE__.arena.setMeter(0, 1000)`);
   await step(page, 20);
+  expect(await shadedOf(page, ids.me), 'no shade filter on a hero at rest').toBe(false);
   await shot(page, ids.me, 'p3d-hero-rest');
   await stepFrame(page, `, [${String(SUPER)}, 0]`);
   let peak = 0;
@@ -71,14 +74,17 @@ test('a super lights the hero up', async ({ page }) => {
     peak = await depthOf(page, ids.me);
   }
   expect(peak, 'depth reaches full on the super').toBeGreaterThanOrEqual(0.9);
+  expect(await shadedOf(page, ids.me), 'the shade filter is on while the super lights the hero').toBe(true);
   await shot(page, ids.me, 'p3d-hero-super-bright');
   // Back at rest (depth 0) the shade filter is switched off: this shot is the hero unshaded again, to compare with the first.
-  let z = peak;
-  for (let i = 0; i < 400 && z > 0.01; i++) {
+  // The filter stays on until the brightness is within 1e-4 of 1, a little after the 2 dp depth reads 0: wait for the probe itself.
+  let on = true;
+  for (let i = 0; i < 400 && on; i++) {
     await stepFrame(page);
-    z = await depthOf(page, ids.me);
+    on = await shadedOf(page, ids.me);
   }
   await step(page, 60);
+  expect(await shadedOf(page, ids.me), 'the shade filter is off again at rest').toBe(false);
   await shot(page, ids.me, 'p3d-hero-rest-after');
   expect(errors).toEqual([]);
   await page.evaluate(`window.__TTE__.settled()`);
@@ -96,10 +102,13 @@ test('a mid-turn flip darkens the hero', async ({ page }) => {
   const before = await flipX();
   // The foe steps behind the hero: the hero turns to face it and the card flip dips the X scale for a few ticks.
   await place(page, ids, 700, 300);
+  let shaded = false;
   for (let i = 0; i < 5; i++) {
     await stepFrame(page);
+    shaded ||= await shadedOf(page, ids.me);
     await shot(page, ids.me, `p3d-hero-turn-${String(i).padStart(2, '0')}`);
   }
+  expect(shaded, 'the shade filter was on during the card flip').toBe(true);
   expect(await flipX(), 'the hero turned to face the foe').not.toBe(before);
   expect(errors).toEqual([]);
   await page.evaluate(`window.__TTE__.settled()`);
