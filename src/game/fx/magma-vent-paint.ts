@@ -101,8 +101,8 @@ export function ventStateOf(phase: TrapPhase, pool = false, erupt = false): { st
 }
 
 /** The vent as a `TrapPainter`-shaped function (what the Fire Bomb path calls for a LAVA_OWNER trap when the flag is on). */
-export function paintMagmaVentTrap(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, base: number, pool = false): void {
-  const { state, fade } = ventStateOf(p, pool);
+export function paintMagmaVentTrap(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, base: number, pool = false, erupt = false): void {
+  const { state, fade } = ventStateOf(p, pool, erupt);
   // Reduced motion arrives as the frozen clock (t = VENT_STATIC_T) with no urgency.
   paintMagmaVent(under, glow, cx, cy, p, a, base, state, p.t === VENT_STATIC_T, fade);
 }
