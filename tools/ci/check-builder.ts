@@ -19,6 +19,15 @@ import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
 
+/** Whole-tree guard tests that `vitest related` never selects; each is chosen by the kind of file that changed. */
+export function repoGuardTests(live: readonly string[]): string[] {
+  const out: string[] = [];
+  if (live.some((p) => p.endsWith('.md') || p === '.gitignore')) out.push('tests/repo/links.test.ts');
+  if (live.some((p) => p.startsWith('ideas/'))) out.push('tests/repo/ideas-no-todo-body.test.ts');
+  if (live.some((p) => /^tests\/repo\/[^/]+\.test\.ts$/.test(p))) out.push('tests/repo/spawn-timeout-guard.test.ts');
+  return out;
+}
+
 export interface BuilderPlan {
   risky: boolean;
   reason: string;
@@ -37,6 +46,9 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
   // JSON read at runtime is invisible to `related`: run the repo tests that name it (data-file-tests.ts).
   const dataTests = dataFileTests(live);
   if (dataTests.length) steps.push(['exec', 'vitest', 'run', '--project', 'repo', ...dataTests]);
+  // Whole-tree guards (links, done-idea TODO bodies, spawn timeouts) scan every file, so `related` misses them.
+  const guards = repoGuardTests(live).filter((g) => !dataTests.includes(g));
+  if (guards.length) steps.push(['exec', 'vitest', 'run', '--project', 'repo', ...guards]);
   // `pnpm typecheck`, the command merge:queue runs (pinned by tests/repo/builder-typecheck-matches-merge.test.ts).
   steps.push(['typecheck']);
   const lint = live.filter((p) => LINTABLE.test(p));
