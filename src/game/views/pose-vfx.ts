@@ -3,7 +3,7 @@ import { BLEND_ADD } from '../fx/blend';
 import { ELEMENT_COLORS } from '../fx/element-colors';
 import { impactFade, trailFade } from '../fx/fire-blast-fade';
 import { MOTE_KEY } from './texture-keys';
-import { ELEMENT_FX, FX_ELEMENTS, GlowMode, fade, glowLook, lcg, spread, unit, vfxAnchor } from './pose-vfx-math';
+import { ELEMENT_FX, FX_ELEMENTS, GlowMode, fade, ghostRecede, glowLook, lcg, spread, unit, vfxAnchor } from './pose-vfx-math';
 
 /**
  * Ability VFX of the pose layer (WP-ability-vfx, FUN-DESIGN 3), Arcade only and view only: a per-element charge glow with
@@ -66,6 +66,14 @@ export class PoseVfx {
   private readonly aImgs: (Phaser.GameObjects.Image | undefined)[] = new Array<undefined>(AFTER).fill(undefined);
   private readonly aAge = new Float64Array(AFTER);
   private readonly aOn = new Uint8Array(AFTER);
+  // Start state of each ghost: top-left, scale and drawn size, so frame() can shrink it about its feet (bottom centre).
+  private readonly aX = new Float64Array(AFTER);
+  private readonly aY = new Float64Array(AFTER);
+  private readonly aSx = new Float64Array(AFTER);
+  private readonly aSy = new Float64Array(AFTER);
+  private readonly aW = new Float64Array(AFTER);
+  private readonly aH = new Float64Array(AFTER);
+  private readonly recede = { scale: 1, dy: 0 };
   private aNext = 0;
 
   constructor(private readonly scene: Phaser.Scene) {
@@ -156,6 +164,12 @@ export class PoseVfx {
     this.aImgs[i] ??= this.scene.add.image(0, 0, '__DEFAULT');
     this.aOn[i] = 1;
     this.aAge[i] = 0;
+    this.aX[i] = src.x;
+    this.aY[i] = src.y;
+    this.aSx[i] = src.scaleX;
+    this.aSy[i] = src.scaleY;
+    this.aW[i] = src.displayWidth;
+    this.aH[i] = src.displayHeight;
     this.aImgs[i]?.setTexture(src.texture.key, src.frame.name).setOrigin(0, 0).setFlipX(src.flipX).setScale(src.scaleX, src.scaleY).setRotation(src.rotation)
       .setPosition(src.x, src.y).setTint(ELEMENT_COLORS[FX_ELEMENTS[element] ?? 'void']).setDepth(src.depth - 0.1).setAlpha(AFTER_ALPHA).setVisible(true);
   }
@@ -169,7 +183,14 @@ export class PoseVfx {
       if (age >= AFTER_MS) {
         this.aOn[i] = 0;
         this.aImgs[i]?.setVisible(false);
-      } else this.aImgs[i]?.setAlpha(AFTER_ALPHA * (1 - age / AFTER_MS));
+      } else {
+        ghostRecede(age / AFTER_MS, this.recede);
+        const k = this.recede.scale;
+        // Origin is the top-left, so scaling about the feet moves the corner by the lost half width and full height.
+        this.aImgs[i]?.setScale((this.aSx[i] ?? 1) * k, (this.aSy[i] ?? 1) * k)
+          .setPosition((this.aX[i] ?? 0) + (this.aW[i] ?? 0) * 0.5 * (1 - k), (this.aY[i] ?? 0) + (this.aH[i] ?? 0) * (1 - k) + this.recede.dy)
+          .setAlpha(AFTER_ALPHA * (1 - age / AFTER_MS));
+      }
     }
     for (let i = 0; i < SLOTS; i++) {
       if ((this.gMode[i] ?? 0) !== GlowMode.none) this.glow(i, dt, reduced);
