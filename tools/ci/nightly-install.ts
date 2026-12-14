@@ -65,6 +65,11 @@ export const PC_GATE_TMPL = 'tools/ci/launchd/dev.tte.pc-gate.plist.tmpl';
 export const REDMAIN_JOB: Job = { label: 'dev.tte.redmain-fix-tick', script: 'tools/ci/redmain-fix.ts', subcommand: 'tick', hour: 0, minute: 0 };
 export const REDMAIN_INTERVAL_SEC = 600;
 
+/** Push deadline tick (push-deadline.ts tick, owner 2026-12-14: origin/main must move every 24 h) every 20 min: pre-run re-verify by day, push from evidence or a RED alarm at 20 h. Installed by default; interval job, no Hour key. A no-op while `.claude/push-deadline.off` exists. Reuses the pc-gate plist template; its timeout covers one re-verify run. */
+export const PUSH_DEADLINE_JOB: Job = { label: 'dev.tte.push-deadline-tick', script: 'tools/ci/push-deadline.ts', subcommand: 'tick', hour: 0, minute: 0 };
+export const PUSH_DEADLINE_INTERVAL_SEC = 1200;
+export const PUSH_DEADLINE_TIMEOUT_SEC = 5400;
+
 /** Disk guard (disk-guard-90pct.sh) every 30 min. Installed by default; its own template (REPO and HOME only), so it is rendered apart from the nightly jobs. */
 export const DISK_GUARD_JOB: Job = { label: 'dev.tte.disk-guard', script: 'tools/ci/disk-guard-90pct.sh', subcommand: 'run', hour: 0, minute: 0 };
 export const DISK_GUARD_INTERVAL_SEC = 1800;
@@ -79,11 +84,11 @@ export const METRICS_JOB: Job = { label: 'dev.tte.always5-metrics', script: 'too
 export const METRICS_INTERVAL_SEC = 300;
 export const METRICS_TMPL = 'tools/ci/launchd/dev.tte.always5-metrics.plist.tmpl';
 
-const INTERVALS = new Map<Job, number>([[WATCH_JOB, WATCH_INTERVAL_SEC], [PC_GATE_JOB, PC_GATE_INTERVAL_SEC], [REDMAIN_JOB, REDMAIN_INTERVAL_SEC], [DISK_GUARD_JOB, DISK_GUARD_INTERVAL_SEC], [DETECT_JOB, DETECT_INTERVAL_SEC], [METRICS_JOB, METRICS_INTERVAL_SEC]]);
+const INTERVALS = new Map<Job, number>([[WATCH_JOB, WATCH_INTERVAL_SEC], [PC_GATE_JOB, PC_GATE_INTERVAL_SEC], [REDMAIN_JOB, REDMAIN_INTERVAL_SEC], [PUSH_DEADLINE_JOB, PUSH_DEADLINE_INTERVAL_SEC], [DISK_GUARD_JOB, DISK_GUARD_INTERVAL_SEC], [DETECT_JOB, DETECT_INTERVAL_SEC], [METRICS_JOB, METRICS_INTERVAL_SEC]]);
 const intervalSec = (job: Job): number => INTERVALS.get(job) ?? METRICS_INTERVAL_SEC;
 
 /** tte-run.sh timeout per interval job, in seconds, each below its interval (the wrapper kills a hung run so the next one starts and the beat shows exit 124). Calendar jobs are not wrapped, so they have none. */
-const TIMEOUTS = new Map<Job, number>([[WATCH_JOB, 600], [PC_GATE_JOB, 240], [REDMAIN_JOB, 480], [DISK_GUARD_JOB, 1200], [METRICS_JOB, 240]]);
+const TIMEOUTS = new Map<Job, number>([[WATCH_JOB, 600], [PC_GATE_JOB, 240], [REDMAIN_JOB, 480], [PUSH_DEADLINE_JOB, PUSH_DEADLINE_TIMEOUT_SEC], [DISK_GUARD_JOB, 1200], [METRICS_JOB, 240]]);
 const timeoutSec = (job: Job): number => TIMEOUTS.get(job) ?? METRICS_INTERVAL_SEC - 60;
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -117,7 +122,7 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
 
 /** Every job a plain install (plus the given opt-ins) defines. */
 export function plannedJobs(argv: readonly string[]): Job[] {
-  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, ...PUSH_SLOT_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_RETRY_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, DETECT_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, ...PUSH_SLOT_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_RETRY_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, PUSH_DEADLINE_JOB, DISK_GUARD_JOB, DETECT_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
 }
 
 /** Labels in `launchctl list` output (`PID\tStatus\tLabel`, one header row). */
@@ -127,7 +132,7 @@ export function parseLaunchctlList(out: string): Set<string> {
 
 /** Template text for a job (each job kind has its own template). */
 export function templateFor(job: Job, t: { nightly: string; metrics: string; pcGate: string; disk: string; detect: string; push?: string }): string {
-  return PUSH_SLOT_JOBS.includes(job) && t.push !== undefined ? t.push : job === DETECT_JOB ? t.detect : job === DISK_GUARD_JOB ? t.disk : job === PC_GATE_JOB || job === REDMAIN_JOB ? t.pcGate : job === METRICS_JOB || job === WATCH_JOB ? t.metrics : t.nightly;
+  return PUSH_SLOT_JOBS.includes(job) && t.push !== undefined ? t.push : job === DETECT_JOB ? t.detect : job === DISK_GUARD_JOB ? t.disk : job === PC_GATE_JOB || job === REDMAIN_JOB || job === PUSH_DEADLINE_JOB ? t.pcGate : job === METRICS_JOB || job === WATCH_JOB ? t.metrics : t.nightly;
 }
 
 export const CHECK_RED_EXIT = 3;
