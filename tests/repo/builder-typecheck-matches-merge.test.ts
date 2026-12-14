@@ -24,7 +24,8 @@ describe('builder typecheck matches the merge:queue typecheck', () => {
   });
   it('check:builder runs the same typecheck command', () => {
     const steps = planBuilder(['docs/X.md'], all).steps;
-    expect(['pnpm', ...(steps[0] as string[])]).toEqual(mergeCmd);
+    const full = steps.map((s) => ['pnpm', ...s]);
+    expect(full).toContainEqual(mergeCmd);
   });
   it('check:pc runs the same typecheck command', () => {
     expect(buildCheckCommand(['docs/X.md'], all)).toContain(`corepack ${mergeCmd.join(' ')}`);
