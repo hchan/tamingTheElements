@@ -11,6 +11,7 @@ describe('tracked files carry no merge-conflict markers', () => {
     const files = execFileSync('git', ['ls-files', '*.md', '*.ts', '*.json'], { encoding: 'utf8', timeout: 30_000, maxBuffer: 64 * 1024 * 1024 })
       .split('\n')
       .filter((f) => f !== '' && !ALLOWED.has(f));
+    expect(files.length, 'scan listed no files').toBeGreaterThan(0);
     const bad = files.filter((f) => {
       try {
         return hasConflictMarkers(readFileSync(f, 'utf8'));

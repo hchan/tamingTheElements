@@ -93,12 +93,14 @@ describe('no committed focused or bare-skipped tests', () => {
   it('tracked tests and sources contain none', () => {
     const files = execFileSync('git', ['ls-files', 'tests', 'src'], { encoding: 'utf8', timeout: 30_000 })
       .split('\n').filter((f) => f.endsWith('.ts'));
+    expect(files.length, 'scan listed no files').toBeGreaterThan(0);
     expect(findFocused(files, (f) => readFileSync(f, 'utf8'))).toEqual([]);
   });
 
   it('every tracked test file has an assertion, except the allowlisted placeholder', () => {
     const files = execFileSync('git', ['ls-files', 'tests', 'src'], { encoding: 'utf8', timeout: 30_000 })
       .split('\n').filter((f) => /\.test\.ts$/.test(f));
+    expect(files.length, 'scan listed no files').toBeGreaterThan(0);
     const none = files.filter((f) => !/\b(?:expect|assert|expectTypeOf)\b/.test(readFileSync(f, 'utf8')));
     expect(none.filter((f) => !(f in NO_ASSERT_ALLOWLIST))).toEqual([]);
     expect(none).toContain('tests/oracle/oracle-absent.test.ts');

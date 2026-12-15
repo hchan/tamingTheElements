@@ -11,6 +11,7 @@ const files = execFileSync('git', ['ls-files', 'src/game', 'src/ui'], { cwd: roo
 
 describe('no TODO or FIXME markers in src/game and src/ui', () => {
   it('finds none', () => {
+    expect(files.length, 'scan listed no files').toBeGreaterThan(0);
     const offenders: string[] = [];
     for (const f of files) {
       readFileSync(resolve(root, f), 'utf8')

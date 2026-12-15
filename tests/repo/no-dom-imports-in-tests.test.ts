@@ -27,6 +27,7 @@ describe('tests/** stay DOM-free', () => {
     const files = execFileSync('git', ['ls-files', 'tests'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
       .split('\n')
       .filter((f) => f.endsWith('.ts') && !SKIP.test(f) && !f.endsWith('no-dom-imports-in-tests.test.ts'));
+    expect(files.length, 'scan listed no files').toBeGreaterThan(0);
     const offenders: string[] = [];
     for (const f of files) {
       for (const m of readFileSync(resolve(root, f), 'utf8').matchAll(IMPORT)) {

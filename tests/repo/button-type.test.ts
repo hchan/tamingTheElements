@@ -57,6 +57,7 @@ describe('button type guard', () => {
   });
 
   it('every created button sets its type', () => {
+    expect(files.length, 'scan listed no files').toBeGreaterThan(0);
     const bad = files.flatMap((f) =>
       untypedButtons(readFileSync(resolve(root, f), 'utf8')).map((m) => `${f} ${m}`),
     );
