@@ -1,7 +1,7 @@
 import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { installTabWrap } from '@ui/tab-wrap';
-import { arcadePickView, arcadeResultsView, raceLabel } from '@ui/screens/arcade-versus';
+import { arcadePickView, raceLabel } from '@ui/screens/arcade-versus';
 import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import type { Screen } from '@ui/screens/screen';
 import { screenBackdrop } from '@ui/screens/screen-backdrop';
@@ -22,8 +22,8 @@ import { getCharacter, type CharacterId } from '@core/index';
 import { tester } from '../platform/tester/session';
 import type { ArenaLaunch } from '../scenes/launch';
 import { ARCADE_AI_LEVELS, ARCADE_RACES, DEFAULT_PICK, arcadeRacesFor, VOID_BOSS, flagFallbackWarnings, isCompletePick, parsePick, partner2For, partnerFor, type ArcadePick } from './arcade-pick';
-import type { ArcadeHero, ArcadeResult } from './arcade-setup';
-import { downloadReplay } from './download';
+import type { ArcadeResult } from './arcade-setup';
+import { LEVEL_LABELS, heroesOf, loadResultFx, resultsScreenView } from './arcade-results-view';
 import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
 import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
@@ -51,30 +51,12 @@ export interface ArcadeVersusDeps {
   readonly survivalStore?: Parameters<typeof recordSurvivalWins>[1];
 }
 
-const LEVEL_LABELS: Readonly<Record<ArcadePick['level'], string>> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
-const LOCAL_HEADINGS: Readonly<Record<ArcadeResult['outcome'], string>> = { win: 'Player 1 wins!', lose: 'Player 2 wins!', draw: 'Draw' };
-const OUTCOME_HEADINGS: Readonly<Record<ArcadeResult['outcome'], string>> = { win: 'Victory!', lose: 'Defeat', draw: 'Draw' };
-
 /** The last pick, kept for Rematch and the next visit in this tab (memory only, never stored). */
 let lastPick: ArcadePick = DEFAULT_PICK;
 /** Dev and test builds only: `?foe=eternal-void` is allowed. */
 const DEV_BUILD = import.meta.env.DEV || import.meta.env.MODE === 'test';
 /** `?hero=` / `?foe=` (dev and test builds) start the real Versus fight once per page load, on the hero's own stage. */
 let flagStarted = false;
-
-/** "Sindarosa (fire) 45% left, Pax (earth) knocked out": one team's heroes at the end of a 2v2 or 3v3 match. */
-const team = (heroes: readonly ArcadeHero[], t: number): string =>
-  heroes.filter((h) => h.team === t).map((h) => `${raceLabel(h.race)} ${h.pct ? `${String(h.pct)}% left` : 'knocked out'}`).join(', ');
-
-/**
- * The heroes the match-end beat shows. Against the AI the player's own hero is large on every outcome (the foe sits beside it,
- * smaller; equal on a draw). In a local match the winner is large, so the headline ("Player 2 wins!") matches the portrait.
- */
-const heroesOf = (r: ArcadeResult): { winner: { id: CharacterId; name: string }; opponent: { id: CharacterId; name: string } } => {
-  const mine = { id: r.pick.player, name: raceLabel(r.pick.player) };
-  const theirs = { id: r.pick.enemy, name: raceLabel(r.pick.enemy) };
-  return r.pick.local && r.outcome === 'lose' ? { winner: theirs, opponent: mine } : { winner: mine, opponent: theirs };
-};
 
 /** The picker's current selection, derived from the last pick (partners fall back to defaults). */
 function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['current'] {
@@ -90,37 +72,6 @@ function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['curre
   };
 }
 
-/** The one-line result summary for a local or AI match, solo or team. */
-function resultSummary(r: ArcadeResult): string {
-  return (r.pick.local
-    ? r.heroes
-      ? `P1: ${team(r.heroes, 0)}. P2: ${team(r.heroes, 1)}. `
-      : `Player 1 (${raceLabel(r.pick.player)}) against Player 2 (${raceLabel(r.pick.enemy)}). `
-    : r.heroes
-    ? `Your team: ${team(r.heroes, 0)}. AI (${LEVEL_LABELS[r.pick.level]}): ${team(r.heroes, 1)}. `
-    : `${raceLabel(r.pick.player)} against the AI's ${raceLabel(r.pick.enemy)}, AI ${LEVEL_LABELS[r.pick.level]}.`).trim();
-}
-
-/** Render-only result art (lazy chunks, each gated inside its own module): victory still, KO fallback, KO still, KO collapse. */
-function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
-  // Roster24 victory still for the winner (render only; lazy chunk, gated inside fx/victory-still).
-  if (r.outcome === 'win' || (r.pick.local && r.outcome !== 'draw')) {
-    const hero = heroesOf(r).winner.id;
-    void import('../fx/victory-still').then((m) => { m.showVictoryStill(root, hero, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
-  }
-  // Roster24 heroes with no KO art: the loser's card slumps and greys (render only, gated inside fx/ko-fallback).
-  if (r.outcome === 'win' || r.outcome === 'lose') {
-    const win = r.outcome === 'win';
-    const loser = win ? r.pick.enemy : r.pick.player;
-    const side = !win && !r.pick.local ? 'main' : 'side';
-    void import('../fx/ko-fallback').then((m) => { m.showKoFallback(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test'); }, () => undefined);
-    // KO still for the loser (the 14 approved heroes, see fx/ko-still.ts; lazy chunk, gated inside fx/ko-still).
-    void import('../fx/ko-still').then((m) => { m.showKoStill(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
-    // Procedural flame/dust collapse for Fiara and Cyclonius (render only; lazy chunk, gated inside fx/ko-collapse).
-    void import('../fx/ko-collapse').then((m) => { m.showKoCollapse(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
-  }
-}
-
 /** The picker view, wired to the last pick; `onStart` receives the raw form values. */
 function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void, onDaily: () => void, onSurvival: (v: Parameters<typeof isCompletePick>[0]) => void): HTMLElement {
   return arcadePickView({
@@ -131,22 +82,6 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     onDaily,
     onSurvival,
     boardOption: boardMenuOption(getUiFlags(window.location.search), 'versus'),
-  });
-}
-
-/** The match-end view: headline, summary, hero portraits and the Rematch / Change / Download actions. */
-function resultsScreenView(r: ArcadeResult, onRematch: () => void, onChange: () => void): HTMLElement {
-  const replay = r.replay;
-  return arcadeResultsView({
-    heading: r.pick.local ? LOCAL_HEADINGS[r.outcome] : OUTCOME_HEADINGS[r.outcome],
-    summary: resultSummary(r),
-    ...heroesOf(r),
-    ...(r.pick.local && r.outcome !== 'draw' ? { player: r.outcome === 'win' ? (1 as const) : (2 as const) } : {}),
-    tone: r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'loss',
-    stats: r.rounds ? [`Rounds ${String(r.rounds[0])}-${String(r.rounds[1])}`] : [],
-    onRematch,
-    onChange,
-    ...(replay ? { onDownload: () => downloadReplay(replay) } : {}),
   });
 }
 
@@ -346,14 +281,16 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   let offJoin: (() => void) | undefined;
   let offMontage: (() => void) | undefined;
 
+  /** Stop the montage, key and join-in listeners of the view being left. */
+  const dropListeners = (): void => {
+    offMontage?.(); offMontage = undefined;
+    offKeys?.(); offKeys = undefined;
+    offJoin?.(); offJoin = undefined;
+  };
+
   const show = (next: HTMLElement): void => {
     epoch++;
-    offKeys?.();
-    offKeys = undefined;
-    offJoin?.();
-    offJoin = undefined;
-    offMontage?.();
-    offMontage = undefined;
+    dropListeners();
     // Phaser removes its canvas a frame later; destroyGame drops the old battle node once it has.
     if (game) destroyGame(game, view);
     else view?.remove();
@@ -466,12 +403,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       if (flagMount && !game) flagStarted = false;
       flagMount = false;
       epoch++;
-      offMontage?.();
-      offMontage = undefined;
-      offKeys?.();
-      offKeys = undefined;
-      offJoin?.();
-      offJoin = undefined;
+      dropListeners();
       destroyGame(game, view);
       game = undefined;
       view = undefined;
