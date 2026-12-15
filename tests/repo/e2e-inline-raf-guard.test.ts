@@ -104,7 +104,6 @@ const NOT_YET_MIGRATED: readonly string[] = [
   'super-band.spec.ts',
   'super-impact-shot.spec.ts',
   'tag-bench-cooldown-shot.spec.ts',
-  'tag-busy-line.spec.ts',
   'tag-dmg-number-shot.spec.ts',
   'tag-entry-wall.spec.ts',
   'tag-out-stinger-shot.spec.ts',
