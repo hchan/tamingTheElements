@@ -8,6 +8,7 @@
  *   3. otherwise claim the in-flight lock, so identical requests queue behind this one, and release it after the run.
  * TTE_CPU_SLOTS is untouched. Bypass: `--force` or TTE_GATE_CACHE=0 (gate-cache.ts cacheDisabled).
  */
+import { sleep } from '../sleep';
 import { acquireLock, makeOwner, releaseLock } from './gate-locks';
 import { cacheDisabled, cacheKey, hitLine, lookup, makeCtx, type Ctx, type Hit } from './gate-cache';
 
@@ -76,7 +77,7 @@ export async function dedupeFast(cmd: readonly string[], root: string, env: Reco
     release: () => {
       releaseLock(opts, name);
     },
-    sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
+    sleep,
     now: Date.now,
     log,
     pollMs: pollMsFromEnv(env['TTE_GATE_FAST_POLL_MS']),
