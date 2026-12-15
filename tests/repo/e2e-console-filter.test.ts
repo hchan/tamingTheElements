@@ -7,25 +7,9 @@ const e2eDir = resolve(import.meta.dirname, '../e2e');
 
 // A spec that collects browser console messages must use parity/console-filter, which ignores environment noise such as
 // net::ERR_NETWORK_CHANGED (fx-hurl-hoof-visibility went red on it). Specs that still register a raw collector are listed
-// here (measured 2026-12-14, 15 files, names relative to tests/e2e). The list only shrinks: a listed file that has since been
-// fixed does not fail, and a new offender must import the filter instead of joining the list.
-const ALLOWLIST: ReadonlySet<string> = new Set([
-  'sprite-sheets.spec.ts',
-  'smoke.spec.ts',
-  'chaos-halo-floors-shot.spec.ts',
-  'super-band.spec.ts',
-  'procedural-fx-shots.spec.ts',
-  'element-marks.spec.ts',
-  'fx-hurl-hoof-visibility.spec.ts',
-  'icicles-fx-shot.spec.ts',
-  'audio-mute.spec.ts',
-  'ability-cue-shots.spec.ts',
-  'crimson-fire-cue-shot.spec.ts',
-  'fx-rake-colour.spec.ts',
-  'floor-backgrounds.spec.ts',
-  'fx-map-sprites.spec.ts',
-  'idle-aura-shots.spec.ts',
-]);
+// here (names relative to tests/e2e). Emptied 2026-12-15 (all 15 migrated). A listed file that already imports the filter is a
+// stale entry and fails, so the list can only shrink; a new offender must import the filter instead of joining it.
+const ALLOWLIST: ReadonlySet<string> = new Set<string>([]);
 
 const LISTENER = /\.on\(\s*['"]console['"]/;
 const FILTER_IMPORT = /\bfrom\s+['"][^'"]*parity\/console-filter(?:\.[jt]s)?['"]|\bfrom\s+['"]\.\/console-filter(?:\.[jt]s)?['"]/;
@@ -61,6 +45,16 @@ describe('e2e specs use the console filter', () => {
       .filter((s) => lacksConsoleFilter(s.text) && !ALLOWLIST.has(s.name))
       .map((s) => s.name);
     expect(offenders, 'import isCollectedConsoleMessage from parity/console-filter').toEqual([]);
+  });
+});
+
+describe('allowlist ratchet', () => {
+  it('has no stale entries (an allowlisted spec that already imports the filter)', () => {
+    const stale = specs(e2eDir)
+      .map((f) => ({ name: relative(e2eDir, f), text: readFileSync(f, 'utf8') }))
+      .filter((s) => ALLOWLIST.has(s.name) && !lacksConsoleFilter(s.text))
+      .map((s) => s.name);
+    expect(stale, 'remove these from ALLOWLIST').toEqual([]);
   });
 });
 
