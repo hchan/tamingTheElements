@@ -90,6 +90,22 @@
   #arcadePick .vsStage {
     gap: 0.5em;
   }
+  /* e2e-red-picker-bar-2v2-partner: stacking each Daily/Survival caption under its button (a6246f90c) grew the bar by 33 px and pushed the 2v2 partner slot under it at 1280x720; a shorter button and a one-line caption give the height back. */
+  #menu #arcadePick .vsActions .vsDaily {
+    min-height: 34px;
+    padding-block: 0;
+  }
+  #menu #arcadePick .vsActions {
+    padding-block: 0.3em;
+  }
+  #arcadePick .vsActionGroup {
+    gap: 0;
+  }
+  #arcadePick .vsActionGroup .heroHint {
+    white-space: nowrap;
+    font-size: 0.75em;
+    line-height: 1.1;
+  }
   #arcadePick .heroGrid {
     gap: 4px;
   }
