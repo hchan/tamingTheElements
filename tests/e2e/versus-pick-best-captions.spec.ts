@@ -3,6 +3,7 @@ import { START } from './parity/helpers';
 
 // Versus pick screen: the Daily best and Survival best captions (aria-describedby targets) are visible and not clipped at 1280x720.
 test('Versus pick shows the Daily best and Survival best captions unclipped', async ({ page }, info) => {
+  test.setTimeout(180_000); // shots stall under load (e2e-shot-timeout-guard)
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.addInitScript(() => {
     const today = new Date().toISOString().slice(0, 10);

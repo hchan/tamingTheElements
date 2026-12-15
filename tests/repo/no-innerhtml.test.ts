@@ -26,7 +26,7 @@ describe('src builds DOM with el()/textContent only', () => {
   });
 
   it('no tracked non-test src file uses innerHTML/outerHTML/insertAdjacentHTML/document.write', () => {
-    const files = execFileSync('git', ['ls-files', 'src'], { cwd: ROOT, encoding: 'utf8' })
+    const files = execFileSync('git', ['ls-files', 'src'], { cwd: ROOT, encoding: 'utf8', timeout: 30_000 })
       .split('\n')
       .filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f));
     expect(files.length).toBeGreaterThan(50);
