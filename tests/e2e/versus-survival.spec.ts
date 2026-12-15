@@ -52,6 +52,11 @@ test('Survival: the pick screen button, then the share line after a lost round',
     expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(720);
   }
+  // The share row sits above the action buttons (order, so the check also fails when the viewport happens to be tall enough).
+  const rowBox = await row.boundingBox();
+  const firstActionBox = await page.locator('#arcadeResults .matchEndActions').first().boundingBox();
+  expect(rowBox && firstActionBox, 'share row and action buttons have boxes').toBeTruthy();
+  expect((rowBox?.y ?? 0) + (rowBox?.height ?? 0), 'share row bottom is above the action buttons').toBeLessThanOrEqual((firstActionBox?.y ?? 0) + 1);
   // Every action button (Rematch, Change fighters, Download replay, Copy result) sits fully inside the viewport.
   const buttons = page.locator('#arcadeResults button:visible');
   const n = await buttons.count();
