@@ -42,3 +42,9 @@ Method: cropped the baked atlas rows (`public/assets/img/sheets/*.png`, 240 px f
 - Victory still `public/assets/img/victory/nykra_victory.png`: head on the left, so `VICTORY_LOOKS_LEFT` (mirror on the left-hand winner card) is right. zephra_victory.png likewise looks left: correct.
 - zephra: E rows head and antlers left, west: correct. brazgor: boar snout right, east: correct. abyssor: eye glow and head mass left, tentacles right, west: consistent. umbrel: curled tail left, legs and cap lean right, a 3/4 view; `front` shows no visible error (its victory still is left-looking, which is the separate `VICTORY_LOOKS_LEFT` entry).
 - No mismatch found, so `NATIVE_FACING`, the resolver and `VICTORY_LOOKS_LEFT` are unchanged and no e2e run was made (no source change; the earlier real-game shots above cover nykra on both sides in every state). If the owner still sees nykra wrong, the likely cause is something outside this table (the shot, a specific stage or tag/weather overlay); the situation is still needed.
+
+## 2026-12-14 follow-up: audit gaps re-checked (facing-audit-gaps)
+
+- Re-cropped umbrel, vortigal and wispera with a pngjs montage (all rows, up to 6 frames each, E direction): umbrel tail left, legs and cap lean right, no row flips (declared front, ambiguous 3/4); vortigal beak right in every row and frame (east correct); wispera radially symmetric (front correct).
+- Later frames (last frame of every row, plus all frames of fiara and treenoc idle/walk/cast) for every east or west hero: no row flips relative to idle. No mismatch found.
+- Cut-in images exist for 21 of 24 heroes; cyclonius, echo and fiara have none. Pinned by `src/game/assets/native-facing-files.test.ts`.

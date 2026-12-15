@@ -2,6 +2,7 @@
 import { type Agent, collectCommands } from '../../src/core/agents/agent';
 import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS, assertNoTesterFlags } from '../../src/core/flags';
+import { applySimFlagOverride } from './sim-flag-override';
 import { SIM_VERSION } from '../../src/core/index';
 import { type SimEvent, SimEventKind } from '../../src/core/sim/events';
 import { createMatch, type MatchSetup } from '../../src/core/sim/match';
@@ -60,7 +61,7 @@ function buildSetup(o: MatchOptions, arcade: boolean): { setup: MatchSetup; rost
   const setup: MatchSetup = {
     simVersion: SIM_VERSION,
     seed: o.seed,
-    flags: arcade ? { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withOverTime: true, withWeather: true, ...(o.cc === true ? { withCrowdControl: true } : {}) } : DEFAULT_SIM_FLAGS,
+    flags: applySimFlagOverride(arcade ? { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withOverTime: true, withWeather: true, ...(o.cc === true ? { withCrowdControl: true } : {}) } : DEFAULT_SIM_FLAGS),
     chapter: 1,
     difficulty: arcade ? 1 : o.difficulty, // Arcade ignores difficulty for stats (FUN-DESIGN 2.11)
     p1: o.aIsTeam0 ? rosterA : rosterB,

@@ -149,7 +149,7 @@ export function nextStep(i: {
   }
   if (pc.state !== 'red') return { kind: 'wait-gate', reason: `gate state ${pc.state ?? 'unknown'}` };
   if (rm.redKey !== pc.firstRedSha) return { kind: 'decide', reason: 'new red streak', reset: true };
-  if (rm.state === 'needs-human') return { kind: 'sticky', reason: `needs-human: ${rm.reason}` };
+  if (rm.state === 'needs-human') return { kind: 'sticky', reason: `needs-human: ${rm.reason.replace(/^(needs-human: )+/, '')}` };
   if (landed) {
     return i.landedInTested ? { kind: 'decide', reason: 'still red after the landed fix', failedRound: true } : { kind: 'wait-gate', reason: 'fix landed, waiting for a gate on a sha containing it' };
   }

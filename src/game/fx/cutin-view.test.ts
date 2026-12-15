@@ -38,6 +38,7 @@ interface FakeImage {
   width: number;
   height: number;
   scale: number;
+  flipX: boolean;
   x: number;
   y: number;
 }
@@ -64,12 +65,13 @@ function fakeScene(preloaded: string[] = []) {
     },
     add: {
       image: (_x: number, _y: number, key: string) => {
-        const o: FakeImage = { key, visible: true, alpha: 1, width: 1344, height: 768, scale: 1, x: 0, y: 0 };
+        const o: FakeImage = { key, visible: true, alpha: 1, width: 1344, height: 768, scale: 1, flipX: false, x: 0, y: 0 };
         const self = {
           setDepth: () => self,
           setTexture: (k: string) => { o.key = k; return self; },
           setVisible: (v: boolean) => { o.visible = v; return self; },
           setAlpha: (a: number) => { o.alpha = a; return self; },
+          setFlipX: (f: boolean) => { o.flipX = f; return self; },
           setScale: (s: number) => { o.scale = s; return self; },
           setPosition: (x: number, y: number) => { o.x = x; o.y = y; return self; },
           get width() { return o.width; },
@@ -104,6 +106,20 @@ function setup(preloaded: string[] = []) {
     frame: (delta = 16) => { s.events.emit('update', 0, delta); },
   };
 }
+
+describe('showCutin mirroring', () => {
+  it('nykra (art runs east) faces the foe: plain for a left caster, flipped for a right caster, and the reused image resets', () => {
+    const t = setup([cutinKey('nykra'), cutinKey('curomo')]);
+    t.show('nykra', 100, false, -1);
+    expect(t.s.images[0]?.flipX).toBe(false);
+    t.show('nykra', 100, false, 1);
+    expect(t.s.images[0]?.flipX).toBe(true);
+    t.show('curomo', 100, false, 1); // art runs west, caster on the right: faces left already
+    expect(t.s.images[0]?.flipX).toBe(false);
+    t.show('curomo', 100, false, -1);
+    expect(t.s.images[0]?.flipX).toBe(true);
+  });
+});
 
 describe('showCutin lifecycle', () => {
   it('with the texture present: one image, one update listener, shown at alpha 0 on the first frame', () => {

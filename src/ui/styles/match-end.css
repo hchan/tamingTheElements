@@ -171,8 +171,8 @@
     align-items: flex-start;
   }
   .matchEndFace {
-    width: 96px;
-    height: 96px;
+    width: 72px;
+    height: 72px;
   }
   .matchEndSide .matchEndFace {
     width: 64px;
@@ -327,5 +327,36 @@
   }
   #arcadeResults h1.matchEndWord {
     font-size: clamp(2rem, 7vw, 3rem);
+  }
+}
+
+/* Desktop at 720p: the stacked card ran about 70 px past the fold (Change fighters, Download replay). Smaller portraits and tighter gaps keep every button on screen. */
+@media (min-width: 900px) and (max-height: 800px) {
+  #arcadeResults.matchEnd {
+    padding-top: 12px;
+    gap: 0.25em;
+  }
+  .matchEndFace {
+    width: 72px;
+    height: 72px;
+  }
+  .matchEndSide .matchEndFace {
+    width: 48px;
+    height: 48px;
+  }
+  #arcadeResults h1.matchEndWord {
+    font-size: 2rem;
+  }
+  /* Rematch on its own row, the other three buttons side by side. */
+  .matchEndActions {
+    max-width: 46em;
+  }
+  .matchEndActions .menuButton {
+    flex: 1 1 8em;
+    min-height: 44px;
+  }
+  .matchEndActions .matchEndCta {
+    flex-basis: 100%;
+    min-height: 48px;
   }
 }

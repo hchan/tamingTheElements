@@ -34,6 +34,8 @@ import { confirmHit } from './pose-layer-hit-confirm';
 import { drawnCharacters } from './pose-probe';
 import { CHARGE_MS, DEAD_OR_BENCHED, SUPER_CHARGE_MS } from './pose-layer-consts';
 export type { PoseState, SheetDrawn };
+/** A drawn character in the sheet probe plus whether its hero shade filter is active (HeroShade). */
+type ShadedDrawn = SheetDrawn & { shaded: boolean };
 
 /**
  * The procedural pose layer (WP-arcade-pose-layer, FUN-DESIGN 2.16 step 1), a lazy chunk mounted by the Arena for every
@@ -111,10 +113,10 @@ export class PoseLayer {
     return { animMs: this.clk.animMs, posed: this.posed, ghosts: this.ghosts.live, fx: this.vfx.live };
   }
 
-  sheetProbe(): { loaded: string[]; characters: SheetDrawn[] } {
+  sheetProbe(): { loaded: string[]; characters: ShadedDrawn[] } {
     return {
       loaded: this.book.loaded,
-      characters: drawnCharacters(this.deps.view, this.deps.characters, this.s, this.depth),
+      characters: drawnCharacters(this.deps.view, this.deps.characters, this.s, this.depth).map((d) => ({ ...d, shaded: this.shade.isOn(d.id & (SLOTS - 1)) })),
     };
   }
 
@@ -351,7 +353,7 @@ export class PoseLayer {
 const layers = new WeakMap<Phaser.Scene, PoseLayer>();
 
 /** Test probe: the sheets loaded and, per drawn character, the texture, frame, mirror and rotation shown (undefined before the mount). */
-export function sheetState(scene: Phaser.Scene): { loaded: string[]; characters: SheetDrawn[] } | undefined {
+export function sheetState(scene: Phaser.Scene): { loaded: string[]; characters: ShadedDrawn[] } | undefined {
   const layer = layers.get(scene);
   return layer?.sheetProbe();
 }

@@ -72,6 +72,11 @@ export class HeroShade {
     }
   }
 
+  /** Whether the shade filter of `slot` is currently active (test probe). */
+  isOn(slot: number): boolean {
+    return this.filters.get(slot)?.active === true;
+  }
+
   /** Switches the shade of `slot` off (hidden, reset). */
   off(slot: number): void {
     const f = this.filters.get(slot);
