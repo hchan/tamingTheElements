@@ -101,6 +101,9 @@ describe('redmain-fix-logic', () => {
     expect(k({ pc: { ...pc, state: 'pass' }, rm: rm({ state: 'landed', landedSha: 'f' }) })).toBe('wait-gate');
     expect(nextStep({ enabled: true, now: at(12), pc, rm: rm({ redKey: 'old', state: 'needs-human' }), landedInTested: false }).reset).toBe(true);
     expect(k({ rm: rm({ state: 'needs-human' }) })).toBe('sticky');
+    const reason = (r: string): string => nextStep({ enabled: true, now: at(12), pc, rm: rm({ state: 'needs-human', reason: r }), landedInTested: false }).reason;
+    expect(reason('boom')).toBe('needs-human: boom');
+    expect(reason('needs-human: needs-human: boom')).toBe('needs-human: boom');
     expect(nextStep({ enabled: true, now: at(12), pc, rm: rm({ state: 'landed', landedSha: 'f' }), landedInTested: true }).failedRound).toBe(true);
   });
   it('spendStop and roundVerdict', () => {
