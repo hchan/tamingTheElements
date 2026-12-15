@@ -80,3 +80,22 @@ describe('tourMapView regions', () => {
     expect([...won.querySelectorAll<HTMLElement>('#tourRegions li')].every((r) => r.dataset['status'] === 'cleared')).toBe(true);
   });
 });
+
+describe('tourMapView with nothing to show', () => {
+  it('summarises an empty pin list as zero of zero, without a next stage', () => {
+    expect(mapSummary([])).toBe('World Tour map: 0 of 0 stages cleared.');
+    expect(mapSummary([])).not.toMatch(/next|NaN|undefined/);
+  });
+  it('builds without throwing: no pins, no focus stop, still an accessible picture', () => {
+    const view = tourMapView([], false);
+    expect(view.querySelectorAll('svg g[data-pin]')).toHaveLength(0);
+    expect(view.querySelectorAll(`#${TOUR_PINS_ID} li`)).toHaveLength(0);
+    expect(view.querySelectorAll('[tabindex], [aria-current]')).toHaveLength(0);
+    expect(view.querySelector('svg')?.getAttribute('aria-label')).toBe('World Tour map: 0 of 0 stages cleared.');
+    expect(view.querySelector('svg')?.getAttribute('role')).toBe('img');
+  });
+  it('gives mapLayout of no locations an empty list', () => {
+    expect(mapLayout([], 0, false)).toEqual([]);
+    expect(mapLayout([], 0, true)).toEqual([]);
+  });
+});
