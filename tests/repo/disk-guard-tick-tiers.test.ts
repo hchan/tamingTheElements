@@ -70,7 +70,7 @@ describe('disk-guard tier loop', () => {
       DISK_GUARD_STUB_TIERS: '1', T1_GB: '50', T2_GB: '50', T3_GB: '40', T4_GB: '25',
       DISK_GUARD_STALL_TIER: '1', DISK_GUARD_TIER_SEC: '20',
     };
-    const first = spawn('bash', [SCRIPT, 'go'], { env, stdio: 'ignore' });
+    const first = spawn('bash', [SCRIPT, 'go'], { env, stdio: 'ignore' /* spawn-timeout-ok: killed in finally */ });
     try {
       const lock = join(dir, 'claudetmp', 'disk-guard.lock');
       for (let i = 0; i < 100 && !existsSync(join(lock, 'pid')); i++) await new Promise((r) => setTimeout(r, 100));
@@ -176,7 +176,7 @@ describe('disk-guard tier 1 under the launch floor', () => {
         const old = new Date(Date.now() - 3 * 3600_000);
         for (const f of [join(wt, 'merged'), join(wt, 'merged', 'merged.txt'), join(wt, 'merged', '.git')]) utimesSync(f, old, old);
       }
-      agent = spawn('sleep', ['60'], { cwd: busy, stdio: 'ignore' });
+      agent = spawn('sleep', ['60'], { cwd: busy, stdio: 'ignore' /* spawn-timeout-ok: killed by the test */ });
       writeFileSync(join(dir, 'free.txt'), `${String(free)}\n`);
       execFileSync('bash', [SCRIPT, 'go'], {
         encoding: 'utf8', timeout: 60_000,

@@ -73,7 +73,7 @@ describe('cpu-slot wrapper always settles (never exit 13)', () => {
     expect(acquireLock({ root, maxAgeMs: 3600_000 }, 'cpu-slot-1', makeOwner('held by test', Date.now()))).toBe(true);
     // Run the wrapper under node directly (not the tsx launcher, which puts a parent process in front of it), so SIGTERM reaches the wrapper itself.
     const child = spawn(process.execPath, ['--import', 'tsx', ...wrapperArgs(['node', '-e', 'process.exit(0)'])], {
-      cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'],
+      cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'], timeout: 60_000,
       env: env(root, { TTE_CPU_SLOTS: '1', TTE_CPU_SLOT_POLL_MS: '50', TTE_CPU_SLOT_TIMEOUT_MS: '600000' }),
     });
     let err = '';

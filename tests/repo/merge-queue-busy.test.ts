@@ -33,7 +33,7 @@ describe('mergeLockBusy (merge:queue --busy)', () => {
   });
   it('ignores a process whose arguments merely contain "merge-queue"', () => {
     const o = { root: root() };
-    const p = spawn('sleep', ['30', 'merge-queue']);
+    const p = spawn('sleep', ['30', 'merge-queue'], { timeout: 60_000 });
     try {
       expect(mergeLockBusy(o)).toBe(false);
     } finally {
