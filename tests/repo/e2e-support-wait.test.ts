@@ -74,8 +74,8 @@ describe('e2e support wait helpers', () => {
     const f = fakePage();
     await waitFor(f.page, 'thing', 'window.x');
     expect(f.waitForFunction).toHaveBeenCalledWith('window.x', undefined, undefined);
-    await waitFor(f.page, 'thing', 'window.x', { timeout: 1234 });
-    expect(f.waitForFunction).toHaveBeenLastCalledWith('window.x', undefined, { timeout: 1234 });
+    await waitFor(f.page, 'thing', 'window.x', { timeout: 1234 }); // timeout-floor-ok: option passed to a fake page, not a per-test timeout
+    expect(f.waitForFunction).toHaveBeenLastCalledWith('window.x', undefined, { timeout: 1234 }); // timeout-floor-ok: option forwarded to a fake page
   });
 
   it('waitFor failure names what, predicate, app snapshot and first cause line, keeping the cause', async () => {
