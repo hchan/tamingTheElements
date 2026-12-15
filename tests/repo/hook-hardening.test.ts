@@ -137,4 +137,48 @@ describe('pre-push-local-ci.sh docs-only rule and fail-closed', () => {
     expect(r.err).toContain('fail closed');
     expect(calls()).toEqual([]);
   });
+
+  // 2026-12-14: the 845 s seen on the PC (default budget 840 s plus a few) could not be reproduced (macOS, 30 runs, stubbed pnpm: step exits
+  // at once, step leaves a background grandchild, step outlives the budget). These pin the no-hang behaviour: a step that exits must return
+  // the hook at once even with a long budget, and a step that outlives the budget is killed at the budget, not later.
+  const timed = (repo: string, body: string, budget: string) => {
+    writeFileSync(join(bin, 'pnpm'), `#!/bin/bash\n${body}\n`);
+    chmodSync(join(bin, 'pnpm'), 0o755);
+    const t0 = Date.now();
+    const r = spawnSync('bash', [PUSH], {
+      input: JSON.stringify({ cwd: repo, tool_input: { command: 'git push' } }),
+      encoding: 'utf8',
+      timeout: 60_000,
+      env: { ...cleanEnv(), TTE_PUSH_HOOK_BUDGET_SEC: budget, PATH: `${bin}:${dirname(process.execPath)}:${process.env.PATH ?? ''}`, CLAUDE_PROJECT_DIR: repo, FAKE_BIN: bin },
+    });
+    writeFileSync(join(bin, 'pnpm'), '#!/bin/bash\necho "$*" >> "$FAKE_BIN/calls.log"\nexit 0\n');
+    return { code: r.status, secs: (Date.now() - t0) / 1000, timedOut: r.error !== undefined };
+  };
+
+  it('no hang: a step that exits at once returns at once even with a 300 s budget (watchdog does not delay the exit)', () => {
+    const repo = mkRepo();
+    commit(repo, 'src/y.ts');
+    const r = timed(repo, 'exit 0', '300');
+    expect(r.timedOut).toBe(false);
+    expect(r.code).toBe(0);
+    expect(r.secs).toBeLessThan(15);
+  });
+
+  it('no hang: a step that leaves a background grandchild still returns at once', () => {
+    const repo = mkRepo();
+    commit(repo, 'src/y.ts');
+    const r = timed(repo, 'sleep 40 & exit 0', '300');
+    expect(r.timedOut).toBe(false);
+    expect(r.code).toBe(0);
+    expect(r.secs).toBeLessThan(15);
+  });
+
+  it('a step that outlives the budget is killed at the budget and the hook blocks with rc 2', () => {
+    const repo = mkRepo();
+    commit(repo, 'src/y.ts');
+    const r = timed(repo, 'sleep 40 & wait', '6');
+    expect(r.timedOut).toBe(false);
+    expect(r.code).toBe(2);
+    expect(r.secs).toBeLessThan(20);
+  });
 });
