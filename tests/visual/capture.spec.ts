@@ -81,6 +81,7 @@ for (const vp of VIEWPORTS) {
       await page.goto(START);
       await page.evaluate(`window.location.hash = '#newGame'`);
       await page.waitForFunction(CINEMATIC_READY);
+      // intentional wall-clock waits: these frames sample the cinematic at fixed real-time offsets
       for (const [i, ms] of [800, 3000, 6000].entries()) {
         await page.waitForTimeout(ms);
         await shoot(page, vp, 'cinematic', `cinematic-frame${String(i + 1)}`, `Intro cinematic, about ${String(Math.round(ms / 100) / 10)} s after the previous frame (wall clock)`, false);

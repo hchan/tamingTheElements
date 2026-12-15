@@ -47,7 +47,8 @@ test('real-time battle frame pacing is recorded and not catastrophic', async ({ 
   await page.goto('/?ff=arenaDemo,fps&seed=7'); // no `manual`: the driver runs on the real clock
   await page.locator('#game canvas').waitFor();
   await page.waitForFunction(`window.__TTE__ && window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena`);
-  await page.waitForTimeout(1500); // shader compilation and texture upload are not frame pacing
+  // warm-up (shader compilation, texture upload) is not frame pacing: wait until the sim has run 75 ticks (1.5 s at 50 Hz)
+  await page.waitForFunction(`window.__TTE__.arena.tick >= 75`, undefined, { timeout: 15_000 });
   const raw = await page.evaluate<{ deltas: number[]; durationMs: number; ticks: number }>(PROBE);
   const sorted = raw.deltas.slice().sort((a, b) => a - b);
   const expected = raw.durationMs / TARGET_MS;
