@@ -1857,6 +1857,17 @@ Source: Marvel vs Capcom 2. The benched partner jumps in for one move while the 
 - **Remaining.** Sim wiring, the command bit and mask, the view, AI, go-live and balance. Turning the flag on is a SIM_VERSION
   bump with new goldens.
 
+### 2.31b Variable assist (design; idea `mvc-variable-assist`; plan in `ideas/brainstorm/mvc-assist-sim-chain.md`)
+
+The variant layer on top of the unbuilt 2.31 call. All numbers are ESTIMATES. Arcade 2v2/3v3 only; Classic and 1v1 are unchanged.
+
+- **Variants (D1-D6).** Each hero has 2 or 3: alpha is today's `ASSIST_TABLE` row, unchanged and pinned by a test; beta is the other ability slot; gamma is a projectile fired up (anti-air), only for heroes with a non-anti-air projectile. A data test derives each row's kind from the ability's cast path. Trap rows are relabelled (trap assists are a follow-up).
+- **Choice (D7-D9, D19-D20).** Picked once at team select, not per press: one assist button. Stored as optional `assist?: 0|1|2` per roster member (absent = alpha) in MatchSetup and ReplayHeader, validated. 3v3 calls the first living benched hero. Easy AI uses alpha; Normal and Hard draw once from `seedSfc32(matchSeed, 'assist.pick')` in the match builder. Chip reads "Assist α Projectile", cycled left/right.
+- **Timeline (D10-D12).** The assistant keeps `EntityFlag.benched`; "on screen" is assist state. It spawns 96 px behind the caller, jumps in for 12 game ticks, casts once through the ordinary cast path (cooldown saved and restored), stays `stayTicks`, leaves.
+- **Damage and cost (D13-D17).** Any hit ends the assist at once (a hit before the cast stuffs it), takes x1.5 from its own HP, floors at 1 HP, no stun, combo or juggle; meter goes to the hitter. One team cooldown of 600 ticks, no meter cost. Tag wins a same-tick press and is refused while an assist is on screen; a KO auto-swap ends it first. Rest heal pauses for the assistant.
+- **AI (D18).** Easy never calls; Normal and Hard call on a free, ready tick with a per-kind trigger, as a pure function of the view (no RNG draw).
+- **Go-live (D21, G1-G4).** Gated by a new default-off sim flag `withAssist` (not the data constant); `ASSIST_ENABLED` stays the launcher and UI switch. Command bit 17, `CMD_MAX` widens to 0x3ffff. Online never sets the flag in v1. Go-live is one flag flip, a SIM_VERSION bump and a new golden; every dark slice keeps hashes identical.
+
 ### 2.32 Snapback (data only, dark; idea `mvc-snapback`)
 
 A meter move that forces the opponent to swap to their next Tag hero, breaking momentum or saving a low-life partner. It follows
