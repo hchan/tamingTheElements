@@ -96,7 +96,9 @@ describe('arcadeResultsView (DOM)', () => {
 
 describe('replay download failure status', () => {
   const base = { heading: 'h', summary: 's', onRematch: vi.fn(), onChange: vi.fn() };
-  const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+  const flush = async (): Promise<void> => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  };
   it('announces a rejected download politely and clears it on the next click', async () => {
     let fail = true;
     const page = arcadeResultsView({ ...base, onDownload: () => (fail ? Promise.reject(new Error('x')) : Promise.resolve()) });

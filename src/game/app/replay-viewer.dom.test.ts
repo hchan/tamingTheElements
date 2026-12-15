@@ -65,6 +65,9 @@ const $ = <T extends HTMLElement>(id: string): T => {
   if (!e) throw new Error(id);
   return e;
 };
+// Node reports unhandled rejections after the microtask queue drains, so wait one setImmediate turn (not a timer sleep).
+const nextMacrotask = (): Promise<void> =>
+  new Promise((done) => { (globalThis as unknown as { setImmediate: (f: () => void) => void }).setImmediate(done); });
 async function chooseFile(text: string): Promise<void> {
   const input = $<HTMLInputElement>('replayFile');
   const file = new File([text], 'x.replay.json', { type: 'application/json' });
@@ -302,7 +305,7 @@ describe('replay viewer screen', () => {
     proc.on('unhandledRejection', onRejection);
     try {
       await run();
-      await new Promise((r) => setTimeout(r, 0));
+      await nextMacrotask();
     } finally {
       proc.off('unhandledRejection', onRejection);
     }
@@ -340,7 +343,7 @@ describe('replay viewer screen', () => {
     try {
       mount({ replays: { list: () => Promise.reject(new Error('idb')) } as unknown as ReplayStore });
       await flush();
-      await new Promise((r) => setTimeout(r, 0));
+      await nextMacrotask();
     } finally {
       proc.off('unhandledRejection', onRejection);
     }
