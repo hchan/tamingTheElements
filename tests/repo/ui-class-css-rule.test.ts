@@ -33,6 +33,7 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   tourHudStage: 'selector hook; also addressed by id in tour e2e',
   tsItem: 'team stack list item, selector hook (team-stack dom tests)',
   tsAssist: 'team stack assist chip, selector hook; styled via vsAbility',
+  tsAssistPick: 'team stack assist variant cycle button (dom tests, aria label); sits inside the tsAssist chip and inherits its styling',
   tsPanel: 'tour select panel, selector hook (dom test)',
   tsFoe: 'tour select figure, selector hook; styled via tsMine and heroFace',
   tsTeam: 'tour select team wrapper, selector hook',
