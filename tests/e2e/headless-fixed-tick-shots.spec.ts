@@ -91,6 +91,7 @@ async function landHit(page: Page, cmd = SUPER, gap = 140, hero = 'fiara', foeX 
 }
 
 test('fixed-tick shot of the hit streak fan', async ({ page }, info) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const hit = await landHit(page);
@@ -157,6 +158,7 @@ test('fixed-tick shot of the camera shake, off', async ({ page }, info) => {
 });
 
 test('fixed-tick light hit: streak count, hit-stop and no shake via the probes', async ({ page }, info) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // A closer gap than the super case (the old 140 px light gap was too far), clear of the stage rock that stops a light shot at x 840 to 900 (the demo seed is fixed, the URL seed is ignored), and Cyclonius's Wind Cone, a light hit on the secondary button.

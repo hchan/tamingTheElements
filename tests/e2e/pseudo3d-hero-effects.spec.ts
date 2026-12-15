@@ -59,6 +59,7 @@ const shadedOf = (page: Page, id: number): Promise<boolean> =>
   page.evaluate<boolean>(`window.__TTE__.arena.sheets().then((p) => p?.characters.find((c) => c.id === ${String(id)})?.shaded ?? false)`);
 
 test('a super lights the hero up', async ({ page }) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)
   const errors = collectErrors(page);
   const ids = await arcade(page, 'fiara', 'pax');
   await place(page, ids, 300, 900);
