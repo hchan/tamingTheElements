@@ -85,4 +85,23 @@ describe('main menu in the DOM', () => {
     m.unmount();
     expect(m.host.querySelector('.menuPage')).toBeNull();
   });
+
+  it('logs a warning when the showcase chunk fails to mount and the menu still renders', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const mod = await import('./menu-showcase');
+    const boom = new Error('showcase boom');
+    const spy = vi.spyOn(mod, 'mountShowcase').mockImplementation(() => {
+      throw boom;
+    });
+    try {
+      const { host: h } = mount({ load: () => null, navigate: () => undefined });
+      expect(h.querySelectorAll('li button')).toHaveLength(5);
+      await vi.waitFor(() => {
+        expect(warn).toHaveBeenCalledWith('menu showcase failed to load', boom);
+      });
+    } finally {
+      spy.mockRestore();
+      warn.mockRestore();
+    }
+  });
 });
