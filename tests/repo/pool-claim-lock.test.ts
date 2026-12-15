@@ -13,7 +13,7 @@ describe('claim exclusive lock', () => {
   const script = join(process.cwd(), 'tools/ci/pool-check.ts');
   const scratch = join(process.cwd(), '.scratch/pool-claim-exclusive-lock');
   const spawnClaim = (cwd: string, slug: string): Promise<number> => new Promise((res) => {
-    const c = spawn(tsx, [script, slug, '--claim', '--sim', 'yes', '--force'], { cwd, env: { ...process.env, TTE_POOL_BATTERY: '90', TTE_POOL_RACE_DELAY_MS: '1500' }, stdio: 'ignore' });
+    const c = spawn(tsx, [script, slug, '--claim', '--sim', 'yes', '--force'], { cwd, env: { ...process.env, TTE_POOL_BATTERY: '90', TTE_POOL_RACE_DELAY_MS: '1500' }, stdio: 'ignore', timeout: 60_000 });
     c.on('close', (code) => { res(code ?? -1); });
   });
   it('two concurrent --claim --sim yes runs: exactly one wins (0), the other gets 12', async () => {
