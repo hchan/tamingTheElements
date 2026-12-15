@@ -38,8 +38,7 @@ function fl(n: number): { v: number; bits: string } {
   return { v: n, bits: view.getBigUint64(0).toString(16).padStart(16, '0') };
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment,
-   @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call -- legacy entities are untyped; this suite only observes them. */
 type Obj = Record<string, any>;
 
 const ELEMENTS = ['fire', 'water', 'earth', 'air', 'void'] as const;
