@@ -153,7 +153,9 @@ describe('runPc against the fake ssh', () => {
         const ctl = new AbortController();
         const err = sink();
         const pr = runRouted(P('run', '--full'), ENV, root, { ...deps(okBody, sink(), err), queue: q }, fakeIo([UP]), ctl.signal);
-        await vi.waitFor(() => expect(q.submits).toHaveLength(1));
+        await vi.waitFor(() => {
+          expect(q.submits).toHaveLength(1);
+        });
         ctl.abort();
         expect(await pr).toBe(130);
         expect(q.cancels).toEqual([expect.stringMatching(/^raw-\d{8}-\d{6}-full-/)]);
@@ -166,7 +168,9 @@ describe('runPc against the fake ssh', () => {
         const ctl = new AbortController();
         const err = sink();
         const pr = runRouted(P('run', '--full'), ENV, root, { ...deps(okBody, sink(), err), queue: q }, fakeIo([UP]), ctl.signal);
-        await vi.waitFor(() => expect(q.submits).toHaveLength(1));
+        await vi.waitFor(() => {
+          expect(q.submits).toHaveLength(1);
+        });
         ctl.abort();
         expect(await pr).toBe(130);
         expect(err.text()).toMatch(/--pc-cancel raw-\d{8}-\d{6}-full-/);
