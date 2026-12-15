@@ -60,6 +60,15 @@ export const briefSlug = (branch: string): string => `resolve-${branch.replace(/
 
 const WHY: Record<number, string> = { ...Object.fromEntries(RC_TABLE.filter((e) => e.why).map((e) => [e.code, e.why as string])), [EXIT_STALE_BASE]: `base is more than ${String(MAX_BASE_BEHIND)} commits behind main` };
 
+/** ` why: <reason>` for a refusal rc (so the `mq: <branch> rc=N` result line carries it), '' for rc 0 and codes without a reason. */
+export const refusalSuffix = (rc: number): string => (rc !== 0 && WHY[rc] ? ` why: ${WHY[rc]}` : '');
+
+/** Claim slugs a landed row releases: the branch itself and the subject's trailing `(wp-id)` (the idea slug the builder claimed under). */
+export function claimSlugsFor(branch: string, subject: string): string[] {
+  const wp = /\(([A-Za-z0-9._-]+)\)\s*$/.exec(subject)?.[1];
+  return wp && wp !== branch ? [branch, wp] : [branch];
+}
+
 /**
  * ready.md text to append for a failed merge (rc 4, 5, 7, 8 or 10), or '' when rc needs no brief or the slug is already listed.
  * The second line is a non-row note (parseReady skips it).
