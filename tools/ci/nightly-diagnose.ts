@@ -7,6 +7,7 @@
  * A night is pushed when ANY of its status files (fix or push) says pushed:true or has a pushedSha. Otherwise it is NOT PUSHED when a status
  * has pushed:false and there is something to push (main ahead of origin/main, or untestedLocal > 0), or when there is no status at all, it is
  * past MISSED_PUSH_CHECK_HOUR (05:00 local) and origin/main (reflog) has not moved since the 02:00 slot while main is ahead.
+ * A red collected night (nightly-status.json, unrecorded failures) with no fix/push status or origin/main move at/after it is NOT PUSHED at any hour; its marker carries a signature of the failures, so changed failures re-brief.
  * `--mark` writes the once-per-night marker (tte-gate/nightly-diagnose.json) after the tick launched the builder.
  * Pure core below (no fs, git or clock); the CLI at the bottom is thin. Slots use local wall-clock time (setHours), so a DST change
  * keeps the slot at 02:00 local.
@@ -57,7 +58,20 @@ export interface StatusLite {
   /** PC gate note the push status carries (PushStatus.pcGate); label only. */
   readonly pcGate?: PcGateNote;
 }
+/** The parts of nightly-status.json (the collected e2e result) used here. */
+export interface NightlyLite {
+  readonly state: string;
+  readonly sha: string;
+  readonly finishedAt: string;
+  readonly unrecorded: readonly { readonly file: string; readonly title: string }[];
+}
+/** Signature of a red collected night: sha plus the sorted unrecorded failures. A marker for another signature does not suppress the brief. */
+export const nightlySig = (n: NightlyLite): string => `${n.sha}|${n.unrecorded.map((u) => `${u.file}::${u.title}`).sort().join(';')}`;
 export interface DiagInput {
+  /** nightly-status.json: the newest collected e2e result. A red one with unrecorded failures that no later fix/push status classified and no later push covered is NOT PUSHED (cause: unclassified red night). */
+  readonly nightly?: NightlyLite;
+  /** Signature stored in the marker (see nightlySig), if any. */
+  readonly markerSig?: string;
   readonly now: Date;
   /** OS-minus-Node local shift in minutes (default 0): Node's ICU can disagree with the OS clock that launchd uses. */
   readonly localOffsetMin?: number;
@@ -92,6 +106,8 @@ export interface Diagnosis {
   readonly slug: string;
   readonly cause: string;
   readonly alreadyMarked: boolean;
+  /** nightlySig of the red collected night that caused the verdict ('' for any other cause). */
+  readonly sig: string;
   readonly brief: string;
   /** One PC-gate line ('' when no note is known). */
   readonly pcLine: string;
@@ -163,7 +179,17 @@ export function diagnose(i: DiagInput): Diagnosis {
   let cause = '';
   let note = '';
   const red = [fix, push].flatMap((s) => (s && !s.pushed ? [s] : []));
-  if (pushedTonight || i.lockHeld) {
+  // A collected red e2e night (nightly-status.json) that nothing classified or pushed after it finished is NOT PUSHED, whatever an older push at/after
+  // 02:00 says (origin/main moving earlier tonight pushed an older sha) and at any hour (no 05:00 wait).
+  const nf = i.nightly ? Date.parse(i.nightly.finishedAt) : Number.NaN;
+  const atOrAfter = (iso?: string): boolean => iso !== undefined && Date.parse(iso) >= nf;
+  const unclassifiedRed = !!i.nightly && i.nightly.state === 'red' && i.nightly.unrecorded.length > 0 && !Number.isNaN(nf) && !i.lockHeld && !i.nothingToPush
+    && !atOrAfter(i.fix?.finishedAt) && !atOrAfter(i.push?.finishedAt) && !(i.originMovedAt && i.originMovedAt.getTime() >= nf);
+  const sig = unclassifiedRed && i.nightly ? nightlySig(i.nightly) : '';
+  if (unclassifiedRed && i.nightly) {
+    cause = `red night: nightly e2e on ${i.nightly.sha.slice(0, 7)} finished ${i.nightly.finishedAt} with ${String(i.nightly.unrecorded.length)} unrecorded failed spec(s) and no fix or push status after it`;
+    lines.push(...i.nightly.unrecorded.map((u) => redact(`failing: ${u.file} ${u.title}`)));
+  } else if (pushedTonight || i.lockHeld) {
     cause = '';
   } else if (red.length > 0) {
     // A pushed:false status is judged by its own fields: blockers or untested local commits mean unpushed work.
@@ -195,7 +221,7 @@ export function diagnose(i: DiagInput): Diagnosis {
   }
   const pcLine = describePcGate(push?.pcGate ?? i.pcGate).map((l) => l.trim()).join('\n');
   const needsFix = cause !== '';
-  const alreadyMarked = needsFix && i.marker === night;
+  const alreadyMarked = needsFix && i.marker === night && (sig === '' || i.markerSig === sig);
   const brief = superseded
     ? [
       `Action (no builder): the night of ${night} is NOT PUSHED, but every blocker is a PC gate red already superseded by a green gate; nothing to fix.`,
@@ -213,7 +239,7 @@ export function diagnose(i: DiagInput): Diagnosis {
       'Constraints: never git push or tag; diagnose the cause, fix it in a worktree with a test that fails without the fix; start from the PC-gate line above and the nightly logs; do not re-run gate:commit to reproduce (it runs on the Mac, pc:gate on the PC, and they can disagree).',
     ].join('\n')
     : '';
-  return { needsFix, night, slug, cause, alreadyMarked, brief, pcLine, note };
+  return { needsFix, night, slug, cause, alreadyMarked, sig, brief, pcLine, note };
 }
 
 function readJson<T>(p: string, bad?: { file: string; error: string }[]): T | undefined {
@@ -309,7 +335,15 @@ export function main(argv: readonly string[], git: (args: string[]) => string | 
   const off = offsetFromEnv(process.env, () => osOffsetMin(osLocalMinutes(), new Date()));
   const envMtime = claudeEnvMtime(join(homedir(), '.config', 'tte', 'claude-env'));
   const isAncestor: IsAncestor = (a, b) => git(['merge-base', '--is-ancestor', a, b]) !== undefined;
+  const nrawS = readJson<unknown>(join(dir, 'nightly-status.json'));
+  const nraw = nrawS as { state?: unknown; sha?: unknown; finishedAt?: unknown; unrecorded?: unknown } | undefined;
+  const nightly: NightlyLite | undefined = nraw && typeof nraw.state === 'string' && typeof nraw.sha === 'string' && typeof nraw.finishedAt === 'string' && Array.isArray(nraw.unrecorded)
+    ? { state: nraw.state, sha: nraw.sha, finishedAt: nraw.finishedAt, unrecorded: (nraw.unrecorded as { file?: unknown; title?: unknown }[]).map((u) => ({ file: String(u.file ?? '?'), title: String(u.title ?? '') })) }
+    : undefined;
+  const mk = readJson<{ night?: string; sig?: string }>(markerPath);
   const d = diagnose({
+    ...(nightly ? { nightly } : {}),
+    ...(mk?.sig !== undefined ? { markerSig: mk.sig } : {}),
     now: new Date(),
     localOffsetMin: off,
     gateRows: gateRows(dir),
@@ -322,7 +356,7 @@ export function main(argv: readonly string[], git: (args: string[]) => string | 
     mainAhead: Number(count ?? '0') > 0,
     ...(count !== undefined && Number(count) === 0 ? { nothingToPush: true } : {}),
     lockHeld: lockHeld(lock.mtime, Date.now(), lock.pid, undefined, off),
-    marker: readJson<{ night?: string }>(markerPath)?.night,
+    marker: mk?.night,
     logPath: '~/Library/Logs/dev.tte.nightly-e2e-collect.log',
     ...(envMtime !== undefined ? { claudeEnvMtimeMs: envMtime } : {}),
   });
@@ -332,7 +366,7 @@ export function main(argv: readonly string[], git: (args: string[]) => string | 
   else if (code === 0) process.stdout.write(`nightly:diagnose: night is fine (pushed, nothing to push, or not yet due)\n${d.note ? `NOTE: ${d.note}\n` : ''}`);
   else if (argv.includes('--mark')) {
     mkdirSync(dir, { recursive: true });
-    writeFileSync(markerPath, `${JSON.stringify({ night: d.night, markedAt: new Date().toISOString() })}\n`);
+    writeFileSync(markerPath, `${JSON.stringify({ night: d.night, ...(d.sig ? { sig: d.sig } : {}), markedAt: new Date().toISOString() })}\n`);
     process.stdout.write(`nightly:diagnose: marked ${d.night}\n`);
   } else if (code === EXIT_MARKED) process.stdout.write(`nightly:diagnose: night ${d.night} NOT PUSHED, brief already launched (marker set); check the claim ${d.slug}\n${d.pcLine ? `${d.pcLine}\n` : ''}`);
   else process.stdout.write(`${d.brief}\n\nAfter launching the builder run: pnpm nightly:diagnose --mark\n`);
