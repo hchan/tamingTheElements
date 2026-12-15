@@ -31,7 +31,7 @@ export const DISTURBANCE_SCRIPT: CineScript = {
   ],
   header: { text: 'The Disturbance', fadePerStep: 0.03, stepMs: 150, removeAtAlpha: 0.5 },
   caption: {
-    text: 'And then one day the planet fractured from within.  A disturbance has unfolded throughout the land',
+    text: 'And then one day the planet fractured from within. A disturbance has unfolded throughout the land',
     startAlpha: 0.5,
     fadeInPerStep: 0.1,
     fadeInSteps: 10,

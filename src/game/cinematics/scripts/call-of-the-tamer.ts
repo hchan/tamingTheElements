@@ -35,9 +35,9 @@ export const CALL_OF_THE_TAMER_SCRIPT: CineScript = {
   header: { text: 'Call of the Tamer', fadePerStep: 0.03, stepMs: 150, removeAtAlpha: 0.5 },
   caption: {
     text:
-      'As  Pria cries out for a hero, you have risen to this challenge as the Tamer.' +
-      '  You must wield the power the of elements: fire, earth, water and air, by taming and training Elementals.' +
-      '  And only then...',
+      'As Pria cries out for a hero, you have risen to this challenge as the Tamer.' +
+      ' You must wield the power the of elements: fire, earth, water and air, by taming and training Elementals.' +
+      ' And only then...',
     startAlpha: 0.5,
     fadeInPerStep: 0.1,
     fadeInSteps: 10,

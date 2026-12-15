@@ -37,14 +37,14 @@ export const RESTORING_BALANCE_SCRIPT: CineScript = {
       regrowAtAlpha: 0.75,
       stepMs: 10,
     },
-    voice: '[A Dark Voice: Come Tamer.  Come and face me if you do not value your life...]',
+    voice: '[A Dark Voice: Come Tamer. Come and face me if you do not value your life...]',
   },
   header: { text: 'Restoring Balance', fadePerStep: 0.03, stepMs: 150, removeAtAlpha: 0.5 },
   caption: {
     text:
       'And only then ... will you have the power to journey to the center of Pria and ' +
       'chance to unravel the mystery of this disturbance and ' +
-      'restore the balance.<br/>  The fate of Pria lies in your hands ...',
+      'restore the balance.<br/> The fate of Pria lies in your hands ...',
     startAlpha: 0.5,
     fadeInPerStep: 0.1,
     fadeInSteps: 10,

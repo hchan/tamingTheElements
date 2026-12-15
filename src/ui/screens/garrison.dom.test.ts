@@ -46,7 +46,7 @@ async function mount(s: SaveV2 | null, extra: Partial<GarrisonDeps> = {}): Promi
     ...extra,
   })(null);
   screen.mount(host);
-  await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 50; i++) await Promise.resolve();
   current = { host, screen, alert, navigate, onMatch };
   return current;
 }
@@ -92,7 +92,7 @@ describe('garrison screen in the DOM', () => {
       load: () => (++calls === 1 ? Promise.reject(new Error('x')) : Promise.resolve(save(1, 2))),
     });
     h.host.querySelector<HTMLButtonElement>('#loadStatus + button')?.click();
-    await new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 50; i++) await Promise.resolve();
     expect(h.host.querySelector('#loadStatus')).toBeNull();
     expect(row(h, 'h0')).toBeTruthy();
   });

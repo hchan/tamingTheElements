@@ -5,6 +5,7 @@
  * `gate:commit` on main. Docs/TESTING.md "Fast gate".
  */
 import { registerBgjob } from './e2e-bgjob';
+import { usageExit } from './flag-arg';
 import { changedFiles, parseBase as parseBaseShared } from './changed-files';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -59,6 +60,11 @@ export const PIN_TESTS = [
 /** Child env of gate:fast: vitest workers always capped at max(2, cores/4) (not only under load, so five builders finishing together stay under the load cap); an explicit VITEST_MAX_WORKERS wins. */
 export function fastEnv(env: NodeJS.ProcessEnv = process.env, cores: number = cpus().length): NodeJS.ProcessEnv {
   return env['VITEST_MAX_WORKERS'] ? env : { ...env, VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(cores / 4))) };
+}
+
+/** The flags gate-fast.ts and gate-pc.ts read; anything else is a typo and exits 2 with a usage line (gate-fast-entry.ts checks it too, before any slot wait). */
+export function gateFastArgsExit(argv: readonly string[], script = 'gate-fast.ts'): 2 | undefined {
+  return usageExit(argv, `usage: tsx tools/ci/${script} [--base <ref>] [--force] [--pc | --mac]`, ['--force', '--pc', '--mac'], ['--base']);
 }
 
 export const parseBase = (argv: readonly string[]): string => parseBaseShared(argv, 'HEAD~1');
@@ -198,6 +204,10 @@ async function main(): Promise<number> {
   return bad ? 1 : 0;
 }
 
+if (process.argv[1]?.endsWith('gate-fast.ts')) {
+  const badArgs = gateFastArgsExit(process.argv.slice(2));
+  if (badArgs) process.exit(badArgs);
+}
 if (process.argv[1]?.endsWith('gate-fast.ts')) {
   // A builder waiting on its gate counts as running for the stop hook (stop-agent-pool.sh).
   process.on('exit', registerBgjob(process.cwd(), process.pid, process.env, 'gate'));

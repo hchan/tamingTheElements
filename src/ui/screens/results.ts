@@ -64,8 +64,10 @@ export function resultsView(ctx: ResultsContext): ResultsView {
   if (ctx.objectivesMet) {
     banner =
       ctx.chapter < 4
-        ? `Your objectives have been met for this chapter. Click on Current Objectives under the Main Menu to begin the next chapter${ctx.chapter === 1 ? ' (Snag is unlocked in chapter 2)' : ''}`
-        : 'Congratulations, you have have finished this game.  Thanks for playing!';
+        ? ctx.chapter === 1
+          ? 'Your objectives for this chapter are met. Open Current Objectives to begin chapter 2, where the Snag ability is unlocked!'
+          : 'Your objectives for this chapter are met. Open Current Objectives to begin the next chapter.'
+        : 'Congratulations, you have finished this game. Thanks for playing!';
   }
   return {
     heading: 'Victory!',
