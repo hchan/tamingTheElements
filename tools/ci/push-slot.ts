@@ -145,7 +145,7 @@ function attempt23(d: SlotDeps): number {
   if ('blocker' in pick) return fail(pick.blocker);
   const sha = pick.sha;
   if (verdict === 'new-red' && tryReverify(d, '23', verdict, deadlineStartMs(p.now().getTime()))) return 0;
-  if (verdict === 'new-red') return fail('the newest nightly has a new unrecorded red; not pushing');
+  if (verdict === 'new-red') { record(p, '23', verdict, st?.sha ?? sha, false, ['the newest nightly has a new unrecorded red; not pushing']); return 0; }
   const out = pushThroughPusher(p, sha, deadlineStartMs(p.now().getTime()), `push slot 23 (${pick.source})`);
   if (!pushOutcomeOk(out)) return fail(pushOutcomeBlocker(out));
   // Pages only when origin/main actually moved.
