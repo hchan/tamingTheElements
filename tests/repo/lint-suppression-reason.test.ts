@@ -27,6 +27,7 @@ describe('lint suppression comments', () => {
     const files = execFileSync('git', ['ls-files', 'src/**/*.ts', 'tools/**/*.ts', 'tests/**/*.ts'], { cwd: ROOT, encoding: 'utf8', timeout: 30_000 })
       .split('\n')
       .filter((f) => f !== '' && !ALLOW.has(f));
+    expect(files.length, 'scan listed no files').toBeGreaterThan(0);
     const bad: string[] = [];
     for (const f of files) {
       readFileSync(join(ROOT, f), 'utf8')
