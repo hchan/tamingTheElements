@@ -45,6 +45,13 @@ test('Survival: the pick screen button, then the share line after a lost round',
   await expect(row).toBeVisible();
   await expect(row.locator('.dailyResultLine')).toHaveText('Survival: 1 win');
   await waitFor(page, 'Phaser teardown settled', 'window.__TTE__.settled()');
+  // The share line and Copy result sit fully inside the 1280x720 viewport.
+  for (const target of [row.locator('.dailyResultLine'), row.getByRole('button', { name: 'Copy result' })]) {
+    const box = await target.boundingBox();
+    expect(box, 'share row element has a box').not.toBeNull();
+    expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(720);
+  }
   await page.screenshot({ path: path('survival-share-line') });
   expect(await page.locator('body').innerText(), 'no join-in prompt on the Survival results').not.toContain('Press to join in');
   const text = await page.locator('body').innerText();
