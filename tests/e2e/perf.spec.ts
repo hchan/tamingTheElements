@@ -1,6 +1,7 @@
 // Performance probes (docs/PERFORMANCE.md). The numbers are attached to the report; the asserted bounds are deliberately very
 // generous (SwiftShader is software rendering, CI machines are shared) so these catch only order-of-magnitude regressions.
 import { expect, test } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { bestWindow } from './support/frame-stats';
 import { ARENA_READY, waitFor } from './support/wait';
 
@@ -50,6 +51,7 @@ const FRAME_PROBE = (frames: number, budgetMs: number): string => `new Promise((
 })`;
 
 test('stepped battle frame time under SwiftShader stays within a very generous bound', async ({ page }, testInfo) => {
+  const errors = collectErrors(page);
   await page.goto('/?ff=arenaDemo&manual=1');
   await page.locator('#game canvas').waitFor();
   await waitFor(page, 'demo arena scene is up', ARENA_READY);
@@ -76,9 +78,11 @@ test('stepped battle frame time under SwiftShader stays within a very generous b
   expect(stats.avgMs).toBeLessThan(250);
   expect(stats.frames).toBeGreaterThan(0);
   expect(stats.longFrames).toBeLessThan(stats.frames / 2);
+  expect(errors).toEqual([]);
 });
 
 test('menu loads without Phaser: time to interactive and transferred bytes', async ({ page }, testInfo) => {
+  const errors = collectErrors(page);
   const urls: string[] = [];
   page.on('response', (r) => urls.push(r.url()));
 
@@ -105,12 +109,15 @@ test('menu loads without Phaser: time to interactive and transferred bytes', asy
   expect(timing.transferred).toBeLessThan(3_500_000);
   // Menu visible and interactive well inside a very generous bound for a shared machine.
   expect(timing.tti).toBeLessThan(10_000);
+  expect(errors).toEqual([]);
 });
 
 test('Phaser is downloaded only when play starts', async ({ page }) => {
+  const errors = collectErrors(page);
   const urls: string[] = [];
   page.on('response', (r) => urls.push(r.url()));
   await page.goto('/?ff=play');
   await page.locator('#game canvas').waitFor();
   expect(urls.some((u) => /phaser-[^/]*\.js/.test(u))).toBe(true);
+  expect(errors).toEqual([]);
 });
