@@ -43,6 +43,7 @@ const ALLOWED: Record<string, string> = {
   'src/game/app/mode-scaling.ts': 'dark helper, not wired yet',
   'src/game/fx/cover-line.ts': 'dark helper, not wired yet',
   'src/game/hud/hit-tier-label.ts': 'dark helper, not wired yet',
+  'src/game/hud/magic-orbs.ts': 'dark helper, not wired yet (archon magic M10)',
   'src/game/hud/stun-bar-geometry.ts': 'dark helper, not wired yet',
   'src/game/app/main.ts': 'entry point, loaded by index.html',
   'src/game/a11y/a11y-event-kit.ts': 'test helper (kit/rig), imported only by tests by design',
