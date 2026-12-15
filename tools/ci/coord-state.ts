@@ -26,6 +26,7 @@ import { osLocalMinutes } from './os-local-clock';
 import { overdueText } from './pc-channel-overdue';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 import { parseRedmainStatus } from './redmain-fix-logic';
+import { blockingSleep } from '../sleep';
 
 const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
 type CoordFile = (typeof COORD_FILES)[number];
@@ -173,7 +174,7 @@ export function withCoordLease<T>(dir: string, fn: () => T, waitMs: number = COO
       try { return fn(); } finally { releaseLease(held.lease); }
     }
     if (Date.now() >= end) throw new Error(`coord-state: lease held by another process for over ${String(waitMs)} ms`);
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    blockingSleep(25);
   }
 }
 

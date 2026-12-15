@@ -6,6 +6,7 @@ import { appendRunSafe } from './run-ledger-safe';
 import { acquireLease, releaseLease } from './lease';
 import { macRun, type PcRun } from './pc-run';
 import { readRuns, type RunNote, type RunRow } from './run-ledger';
+import { blockingSleep } from '../sleep';
 
 export const LEDGER_MAX = 500;
 export const LEDGER_FILE = 'pc-runs.jsonl';
@@ -25,7 +26,7 @@ export function withLedgerLease<T>(file: string, fn: () => T, waitMs: number = L
       try { return fn(); } finally { releaseLease(held.lease); }
     }
     if (Date.now() >= end) throw new Error(`pc-run-ledger: lease held by another process for over ${String(waitMs)} ms`);
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    blockingSleep(25);
   }
 }
 
