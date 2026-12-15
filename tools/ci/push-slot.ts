@@ -145,7 +145,13 @@ function attempt23(d: SlotDeps): number {
   if ('blocker' in pick) return fail(pick.blocker);
   const sha = pick.sha;
   if (verdict === 'new-red' && tryReverify(d, '23', verdict, deadlineStartMs(p.now().getTime()))) return 0;
-  if (verdict === 'new-red') { record(p, '23', verdict, st?.sha ?? sha, false, ['the newest nightly has a new unrecorded red; not pushing']); return 0; }
+  if (verdict === 'new-red') {
+    // The red record can be older than tonight's submission: re-read, and say so when a newer run is still pending.
+    const now = d.readNightly();
+    const pending = now?.state === 'pending' && now.sha !== st?.sha ? [`tonight's run at ${now.sha.slice(0, 7)} is pending`] : [];
+    record(p, '23', verdict, st?.sha ?? sha, false, ['the newest nightly has a new unrecorded red; not pushing', ...pending]);
+    return 0;
+  }
   const out = pushThroughPusher(p, sha, deadlineStartMs(p.now().getTime()), `push slot 23 (${pick.source})`);
   if (!pushOutcomeOk(out)) return fail(pushOutcomeBlocker(out));
   // Pages only when origin/main actually moved.
