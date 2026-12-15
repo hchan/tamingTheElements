@@ -7,6 +7,10 @@ import type { SaveStore } from '../../game/platform/storage/save-store';
 import { gameMasterScreen } from './game-master';
 import type { Screen } from './screen';
 
+const flushMicrotasks = async () => {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+};
+
 const SAVE: SaveV2 = {
   schemaVersion: 2,
   savedAt: 1,
@@ -204,7 +208,7 @@ describe('game master screen in the DOM', () => {
       () => Promise.resolve({ ok: false as const, error: { kind: 'storage' as const, message: 'x' } }),
     ]) {
       const m = mount(SAVE, (s) => ({ ...s, exportJson }));
-      await new Promise((r) => setTimeout(r, 0)); // let the first read settle
+      await flushMicrotasks(); // let the first read settle
       m.area.value = 'edited';
       m.button('Reload').click();
       await vi.waitFor(() => {
@@ -244,7 +248,7 @@ describe('game master screen in the DOM', () => {
         expect(m.status.textContent).toBe('Could not read the save.');
       });
       m.button('Apply JSON').click();
-      await new Promise((r) => setTimeout(r, 0));
+      await flushMicrotasks();
       expect(m.status.textContent).toBe('Could not read the save.');
       expect(m.stored()).not.toBeNull();
       // typing is a user edit: blank text after an edit may clear again
@@ -287,7 +291,7 @@ describe('game master editor focus race', () => {
     // Like Playwright fill(): focus, then (after the read lands) insert.
     m.area.dispatchEvent(new Event('focus'));
     (release as (() => void) | null)?.();
-    await new Promise((r) => setTimeout(r, 0));
+    await flushMicrotasks();
     expect(m.area.value).toBe('');
     m.area.value = '{"typed":1}';
     m.area.dispatchEvent(new Event('input'));
