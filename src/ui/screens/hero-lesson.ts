@@ -42,6 +42,7 @@ export function heroLessonBlock(id: CharacterId): HTMLElement | undefined {
     const head = el('p', 'heroLessonName');
     head.append(el('b', undefined, r.name), ` (${promptFor(r.slot, bindings, pad)})`);
     li.append(head, el('p', 'heroLessonLine', r.lesson.line), el('p', 'heroLessonTip', `Try: ${r.lesson.tip}`));
+    if (r.lesson.counter) li.append(el('p', 'heroLessonCounter', `Watch: ${r.lesson.counter}`));
     list.append(li);
   }
   box.append(list, practiseButton(id));

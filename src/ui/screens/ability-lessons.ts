@@ -14,7 +14,7 @@ export interface AbilityLesson {
   readonly line: string;
   /** What to try. */
   readonly tip: string;
-  /** Optional: the one counter to watch for (how a foe answers it). Data only, not shown in the drill yet. */
+  /** Optional: the one counter to watch for (how a foe answers it). Shown as a "Watch:" line in the Learn-this-hero block. */
   readonly counter?: string;
 }
 
