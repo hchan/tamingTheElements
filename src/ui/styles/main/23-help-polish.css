@@ -116,6 +116,11 @@
   border-collapse: collapse;
   margin: 0.4em auto;
 }
+#menu .raceTable th,
+#menu .raceTable td {
+  padding: 0.1em 0.5em;
+  text-align: left;
+}
 /* Backlog shrink round 2 (ui-css-backlog-shrink-2): plain text blocks on Daily result, Guide, Help, Hero panel, Objectives, Results, Settings, Tour. */
 #menu .dailyResultStatus,
 #menu .dailyResultLine,
