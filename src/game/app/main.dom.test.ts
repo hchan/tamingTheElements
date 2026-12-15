@@ -6,25 +6,28 @@ import { createMemoryStorage } from '../platform/storage/save-store';
 
 type Table = Record<string, () => { mount: (c: HTMLElement) => void; unmount: () => void }>;
 
-const m = vi.hoisted(() => ({
-  webgl: true,
-  flags: {} as Record<string, unknown>, // eslint-disable-line @typescript-eslint/no-unnecessary-type-assertion -- the hoisted mock needs the wide record type
-  startRouter: vi.fn(),
-  createGame: vi.fn(),
-  installTestHook: vi.fn(),
-  installTesterUi: vi.fn(),
-  mountBanner: vi.fn(),
-  notify: vi.fn(),
-  setBindings: vi.fn(),
-  applyPrefs: vi.fn(),
-  applyUiScale: vi.fn(),
-  applyA11y: vi.fn(),
-  tester: { enable: vi.fn() },
-  arcade: { mountArcade: vi.fn(), unmountArcade: vi.fn() },
-  online: { mountQuickMatch: vi.fn(), unmountQuickMatch: vi.fn() },
-  tour: { mountTour: vi.fn(), unmountTour: vi.fn() },
-  mq: [] as Array<() => void>,
-}));
+const m = vi.hoisted(() => {
+  const flags: Record<string, unknown> = {};
+  return {
+    webgl: true,
+    flags,
+    startRouter: vi.fn(),
+    createGame: vi.fn(),
+    installTestHook: vi.fn(),
+    installTesterUi: vi.fn(),
+    mountBanner: vi.fn(),
+    notify: vi.fn(),
+    setBindings: vi.fn(),
+    applyPrefs: vi.fn(),
+    applyUiScale: vi.fn(),
+    applyA11y: vi.fn(),
+    tester: { enable: vi.fn() },
+    arcade: { mountArcade: vi.fn(), unmountArcade: vi.fn() },
+    online: { mountQuickMatch: vi.fn(), unmountQuickMatch: vi.fn() },
+    tour: { mountTour: vi.fn(), unmountTour: vi.fn() },
+    mq: [] as Array<() => void>,
+  };
+});
 
 vi.mock('@ui/router', async (orig) => ({ ...(await orig<typeof import('@ui/router')>()), startRouter: m.startRouter }));
 vi.mock('@ui/styles/main.css', () => ({}));
