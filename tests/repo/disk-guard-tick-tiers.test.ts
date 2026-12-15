@@ -80,8 +80,14 @@ describe('disk-guard tier loop', () => {
       expect(out).toContain('already running');
       expect(Date.now() - t0).toBeLessThan(5000);
     } finally {
+      const closed = new Promise<void>((resolve) => {
+        if (first.exitCode !== null || first.signalCode !== null) resolve();
+        else first.once('close', () => { resolve(); });
+      });
       first.kill('SIGTERM');
-      await new Promise((r) => setTimeout(r, 1500));
+      const killer = setTimeout(() => first.kill('SIGKILL'), 15_000);
+      await closed;
+      clearTimeout(killer);
       rmSync(dir, { recursive: true, force: true });
     }
   });
