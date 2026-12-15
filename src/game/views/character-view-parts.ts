@@ -2,6 +2,9 @@ import type Phaser from 'phaser';
 import { StatusId, type RenderView } from '@core/index';
 import manifest from '../assets/manifest.generated.json';
 import { SHADOW_ALPHA_CAP } from './pose-depth';
+import { WisperaStormView, stormPlan } from '../fx/wispera-storm-view';
+import { floorRim } from './floor-rim';
+import { brightFloorNow, floorElementNow } from './floor-state';
 /** Classic draws sprites this much larger than their hitbox, anchored at the feet centre (display only; the box is unchanged). */
 export const CLASSIC_SPRITE_SCALE = 1.4;
 export const FROZEN_TINT = 0x88ccff;
@@ -234,4 +237,147 @@ export function groundShadowAlpha(base: number, floor: string | undefined): numb
 export function groundShadowWidth(floor: string | undefined): number {
   const b = floor === undefined ? undefined : GROUND_SHADOW_BOOST[floor];
   return b ? b.width : 1;
+}
+
+/** The attachment images and per-frame inputs the placement helpers read and write (owned by CharacterView, shared by reference). */
+export interface PlaceParts {
+  readonly scene: Phaser.Scene;
+  readonly image: Phaser.GameObjects.Image;
+  readonly fit: boolean;
+  foe: boolean;
+  spriteName: string;
+  glow?: Phaser.GameObjects.Image;
+  halo?: Phaser.GameObjects.Image;
+  aura?: Phaser.GameObjects.Image;
+  storm?: WisperaStormView;
+  foeRim?: Phaser.GameObjects.Image;
+  foePip?: Phaser.GameObjects.Image;
+  foeFloor?: Phaser.GameObjects.Image;
+  shadow?: Phaser.GameObjects.Image;
+  /** The shadow as `placeShadow` last set it (the depth step offsets from these). */
+  shadowX: number;
+  shadowY: number;
+  shadowW: number;
+  shadowA: number;
+}
+
+/** A soft ellipse of pale light under the feet for `GLOW_SPRITES`, so they read on dark floors. */
+export function placeGlow(p: PlaceParts, sprite: string, x: number, y: number, w: number, h: number): void {
+  const rim = floorRim(sprite, floorElementNow());
+  if ((!GLOW_SPRITES.has(sprite) && !rim) || (brightFloorNow() && BRIGHT_PALE.has(sprite))) {
+    p.glow?.setVisible(false);
+    p.halo?.setVisible(false);
+    return;
+  }
+  if (!p.glow) {
+    const key = glowTexture(p.scene);
+    if (!key) return;
+    p.glow = p.scene.add.image(0, 0, key).setTint(GLOW_TINT).setAlpha(GLOW_ALPHA).setBlendMode(1);
+  }
+  const tint = rim?.tint ?? GLOW_TINT_BY_SPRITE[sprite] ?? GLOW_TINT;
+  const lavax = sprite === 'lavax';
+  const softKey = lavax ? softGlowTexture(p.scene) : undefined;
+  p.glow.setTexture(softKey ?? GLOW_KEY).setTint(tint).setAlpha(rim ? rim.alpha : lavax ? LAVAX_GLOW_ALPHA : GLOW_ALPHA);
+  p.glow.setVisible(true).setDepth(p.image.depth - 0.5);
+  p.glow.setPosition(x + w / 2, y + h * 0.66).setDisplaySize(w * 1.15, h * 0.62);
+  // A pale rim of light around the body (a soft halo just behind the sprite) so a dark or translucent hero keeps its outline on a dark floor.
+  p.halo ??= p.scene.add.image(0, 0, p.glow.texture.key).setTint(GLOW_TINT).setAlpha(HALO_ALPHA).setBlendMode(1);
+  p.halo.setTexture(softKey ?? GLOW_KEY).setTint(tint).setAlpha(rim ? rim.alpha : lavax ? LAVAX_HALO_ALPHA : HALO_ALPHA).setVisible(true).setDepth(p.image.depth - 0.4);
+  p.halo.setPosition(x + w / 2, y + h * 0.5).setDisplaySize(w * (sprite === 'lavax' ? 1.75 : 1.5), h * (sprite === 'lavax' ? 1.5 : 1.35));
+}
+
+export function placeStorm(p: PlaceParts, sprite: string, cx: number, cy: number, r: number, tick: number, reduceMotion: boolean): void {
+  const plan = stormPlan(sprite, cx, cy, r, tick, reduceMotion);
+  if (!plan && !p.storm) return;
+  (p.storm ??= new WisperaStormView(p.scene)).apply(plan, cx, cy, r, p.image.depth - 0.2);
+}
+
+/** A soft dark halo hugging the body (normal blend, above the additive glow) so every hero reads on a bright floor. */
+export function placeAura(p: PlaceParts, x: number, y: number, w: number, h: number, ghost: boolean): void {
+  if (!p.aura) {
+    const key = glowTexture(p.scene);
+    if (!key) return;
+    p.aura = p.scene.add.image(0, 0, key);
+  }
+  p.aura.setTint(p.foe ? FOE_AURA_TINT : AURA_TINT);
+  const pale = brightFloorNow() && BRIGHT_PALE.has(p.spriteName);
+  // Wispera is a small translucent mist: a wider, denser dark pool so it holds a silhouette on the pale ice (QA r22); Echo, a near-white tornado, gets a milder version (QA r129).
+  const wisp = pale && p.spriteName === 'wispera';
+  p.aura
+    .setVisible(true)
+    .setDepth(p.image.depth - 0.3)
+    .setAlpha(pale ? Math.min(1, BRIGHT_AURA_ALPHA * (wisp ? 1.4 : 1.25)) * (ghost ? 0.8 : 1) : ghost ? AURA_ALPHA * 0.5 : AURA_ALPHA * (p.foe ? FOE_AURA_BOOST : 1))
+    .setPosition(x + w / 2, y + h * 0.52)
+    .setDisplaySize(w * (pale ? (wisp ? 1.7 : 1.6) : 1.3), h * (pale ? (wisp ? 1.55 : 1.45) : 1.22));
+}
+
+/** Foe only: a crimson additive rim behind the body and a pip above the head, so a same-hero mirror is readable at a glance. */
+export function placeFoeCue(p: PlaceParts, x: number, y: number, w: number, h: number, ghost: boolean): void {
+  if (!p.foe) {
+    p.foeRim?.setVisible(false);
+    p.foePip?.setVisible(false);
+    p.foeFloor?.setVisible(false);
+    return;
+  }
+  if (!foeCueTextures(p.scene)) return;
+  const k = ghost ? 0.5 : 1;
+  p.foeRim ??= p.scene.add.image(0, 0, FOE_RING_KEY).setTint(FOE_RIM_TINT);
+  p.foeRim
+    .setVisible(true)
+    .setDepth(p.image.depth - 0.35)
+    .setAlpha(FOE_RIM_ALPHA * k)
+    .setPosition(x + w / 2, y + h * 0.52)
+    .setDisplaySize(w * FOE_RIM_SCALE_W, h * FOE_RIM_SCALE_H);
+  p.foePip ??= p.scene.add.image(0, 0, FOE_MARK_KEY).setTint(FOE_PIP_TINT);
+  p.foePip
+    .setVisible(true)
+    .setDepth(p.image.depth + 0.5)
+    .setAlpha(FOE_PIP_ALPHA * k)
+    .setPosition(x + w / 2, y - FOE_PIP_GAP)
+    .setDisplaySize(FOE_PIP_SIZE, FOE_PIP_SIZE);
+  // A flat crimson ring on the floor under the feet: the body-independent mark that still reads when both heroes share a sprite and palette.
+  p.foeFloor ??= p.scene.add.image(0, 0, FOE_RING_KEY).setTint(FOE_FLOOR_TINT);
+  p.foeFloor
+    .setVisible(true)
+    .setDepth(p.image.depth - 0.2)
+    .setAlpha(FOE_FLOOR_ALPHA * k)
+    .setPosition(x + w / 2, y + h - 4)
+    .setDisplaySize(w * FOE_FLOOR_SCALE_W, FOE_FLOOR_H);
+}
+
+/**
+ * A soft dark ellipse on the floor under the feet (fx-scale only; the sim box is unchanged). Sits just under the sprite in
+ * depth so it never covers a hero, and keeps its size while the hero bobs or squashes.
+ */
+export function placeShadow(p: PlaceParts, cx: number, feetY: number, w: number, k: number, ghost: boolean): void {
+  if (!p.fit) return;
+  if (!p.shadow) {
+    const key = glowTexture(p.scene);
+    if (!key) return;
+    p.shadow = p.scene.add.image(0, 0, key);
+  }
+  p.shadow.setTint(p.foe ? FOE_SHADOW_TINT : 0x000000);
+  const floor = brightFloorNow() ? 'air' : floorElementNow();
+  const sw = w * k * 0.95 * (p.foe ? 1.25 : 1) * groundShadowWidth(floor);
+  p.shadowX = cx;
+  p.shadowY = feetY - 2;
+  p.shadowW = sw;
+  p.shadowA = groundShadowAlpha(ghost ? 0.25 : p.foe ? 0.95 : 0.55, floor);
+  p.shadow
+    .setVisible(true)
+    .setDepth(p.image.depth - 0.6)
+    .setAlpha(p.shadowA)
+    .setPosition(p.shadowX, p.shadowY)
+    .setDisplaySize(sw, sw * 0.26);
+}
+
+/**
+ * Depth step (pose-depth.ts): moves the shadow with the dropped feet, grows and darkens it. Applies on top of the base
+ * placement of this frame, so it is idempotent (apply() re-places the shadow every frame).
+ */
+export function shadowPose(p: PlaceParts, dx: number, dy: number, scaleMul: number, alphaMul: number): void {
+  const sh = p.shadow;
+  if (!p.fit || !sh || !sh.visible) return;
+  const sw = p.shadowW * scaleMul;
+  sh.setPosition(p.shadowX + dx, p.shadowY + dy).setDisplaySize(sw, sw * 0.26).setAlpha(Math.min(SHADOW_ALPHA_CAP, p.shadowA * alphaMul));
 }
