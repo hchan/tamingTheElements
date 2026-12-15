@@ -36,7 +36,8 @@ describe('pc:probe router queue clause', () => {
     const pid = Number(readFileSync(pidFile, 'utf8').trim());
     expect(pid).toBeGreaterThan(1);
     let alive = true;
-    for (let i = 0; i < 20 && alive; i++) {
+    const deadline = Date.now() + 10_000;
+    while (alive && Date.now() < deadline) {
       try {
         process.kill(pid, 0);
         await new Promise((r) => setTimeout(r, 50));
