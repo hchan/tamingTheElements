@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { ARCADE_SNAG_SLOT, CHARACTERS, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
 import { findRace, raceRows, raceScreen } from './race';
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
 
 describe('findRace', () => {
   it('finds a race by id and returns undefined for null or an unknown slug', () => {
@@ -71,6 +75,20 @@ describe('raceScreen', () => {
       raceScreen(ch.id).mount(host);
       expect(host.querySelector('.menuPage')?.getAttribute('data-element')).toBe(ch.element);
       expect(host.querySelector('a.menuLink')?.getAttribute('data-element')).toBe(ch.element);
+    }
+  });
+
+  it('focuses the h1 on mount (tabindex -1) and drops focus on unmount, for a real and an unknown race', () => {
+    for (const slug of [CHARACTERS[0]?.id ?? null, 'zzz']) {
+      const host = document.createElement('div');
+      document.body.append(host);
+      const s = raceScreen(slug);
+      s.mount(host);
+      const h1 = host.querySelector('h1');
+      expect(h1?.tabIndex).toBe(-1);
+      expect(document.activeElement).toBe(h1);
+      s.unmount();
+      expect(document.activeElement).toBe(document.body);
     }
   });
 });

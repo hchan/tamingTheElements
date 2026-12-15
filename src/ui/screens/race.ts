@@ -1,6 +1,7 @@
 import { ABILITY_NAMES, ARCADE_SNAG_SLOT, CHARACTERS, CHARACTER_TEXT, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
 import type { CharacterDef } from '@core/menu-index';
 import { backLink, el } from '../dom';
+import { focusHeading } from '../keyboard';
 import type { Screen, ScreenFactory } from './screen';
 
 export function findRace(slug: string | null): CharacterDef | undefined {
@@ -49,6 +50,7 @@ export const raceScreen: ScreenFactory = (param): Screen => {
       if (ch !== undefined) back.dataset['element'] = ch.element;
       node.append(back);
       container.append(node);
+      focusHeading(node);
     },
     unmount() {
       node?.remove();

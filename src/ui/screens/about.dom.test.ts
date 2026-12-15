@@ -31,6 +31,17 @@ describe('aboutScreen', () => {
     expect(container.querySelector('a.contactLink')?.getAttribute('aria-label')).toMatch(/opens in a new tab/);
     expect(container.querySelectorAll('ul.creditsList > li').length).toBeGreaterThan(1);
   });
+  it('focuses the h1 on mount (tabindex -1) and drops focus on unmount', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const screen = aboutScreen();
+    screen.mount(container);
+    const h1 = container.querySelector('h1');
+    expect(h1?.tabIndex).toBe(-1);
+    expect(document.activeElement).toBe(h1);
+    screen.unmount();
+    expect(document.activeElement).toBe(document.body);
+  });
   it('unmount removes everything and is safe to repeat', () => {
     const container = document.createElement('div');
     const screen = aboutScreen();
