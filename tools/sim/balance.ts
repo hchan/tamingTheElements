@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { writeAtomic } from '../assets/write-atomic';
 import { ARCADE_MAX_TICKS, DEFAULT_MAX_TICKS, FULL_RACES, RACES, RELEASED_RACES, runTournament, type TournamentSummary } from './run-match';
-import { SIM_FLAGS_ENV } from './sim-flag-override';
+import { SIM_FLAGS_ENV, simFlagOverrideLabel } from './sim-flag-override';
 import { formatStyleDeltas, type StyleSummary, styleGateFindings } from './style-summary';
 
 /** Parameters of the full tournament recorded in the baseline. Changing them means re-recording the baseline. */
@@ -48,6 +48,19 @@ export const ARCADE_HARD_PARAMS = { ...ARCADE_FULL_PARAMS, aiLevel: 5 } as const
 export type BalanceParams =
   | typeof FULL_PARAMS | typeof ARCADE_PARAMS | (Omit<typeof ARCADE_2V2_PARAMS, 'seeds'> & { readonly seeds: number }) | typeof ARCADE_FULL_PARAMS | typeof ARCADE_HARD_PARAMS;
 
+/** Params as stored in a report: `simFlags` is present only when TTE_SIM_FLAGS forced flags for the run. */
+export type ReportParams = BalanceParams & { readonly simFlags?: string };
+
+/** The balance:compare WARN line for a forced-flag run. */
+export function forcedFlagsWarning(label: string): string {
+  return `WARN: forced sim flags (${SIM_FLAGS_ENV}=${label}); the deltas below are not against the default flags`;
+}
+
+/** The params with the forced flags recorded; the very same object when there is no override (byte-identical reports). */
+export function withForcedFlags<P extends BalanceParams>(params: P, label: string | undefined = simFlagOverrideLabel()): P | (P & { readonly simFlags: string }) {
+  return label === undefined ? params : { ...params, simFlags: label };
+}
+
 /** A race may move by at most this much (absolute, 0.05 = 5 percentage points) before the compare fails. */
 export const DEFAULT_TOLERANCE = 0.05;
 
@@ -61,7 +74,7 @@ export const ARCADE_FULL_BASELINE_PATH = 'tests/fixtures/balance/arcade-full-bas
 export const ARCADE_HARD_BASELINE_PATH = 'tests/fixtures/balance/arcade-hard-baseline.json';
 
 export interface BalanceReport {
-  readonly params: BalanceParams;
+  readonly params: ReportParams;
   readonly matches: number;
   readonly stalemates: number;
   readonly timeouts: number;
@@ -71,7 +84,7 @@ export interface BalanceReport {
   readonly styleSummary?: StyleSummary;
 }
 
-function toReport(t: TournamentSummary, params: BalanceParams = FULL_PARAMS): BalanceReport {
+function toReport(t: TournamentSummary, params: ReportParams = FULL_PARAMS): BalanceReport {
   const winRates = Object.fromEntries(
     [...t.ranking].sort((x, y) => x.race.localeCompare(y.race)).map((r) => [r.race, r.winRate]),
   );
@@ -175,7 +188,7 @@ export function main(argv: readonly string[]): number {
     const baselinePath =
       values.baseline ?? (hard ? ARCADE_HARD_BASELINE_PATH : full ? ARCADE_FULL_BASELINE_PATH : tag ? ARCADE_2V2_BASELINE_PATH : arcade ? ARCADE_BASELINE_PATH : BASELINE_PATH);
     const tolerance = parseTolerance(values.tolerance);
-    const current = toReport(runTournament(params, full ? FULL_RACES : arcade ? RELEASED_RACES : RACES, true), params);
+    const current = toReport(runTournament(params, full ? FULL_RACES : arcade ? RELEASED_RACES : RACES, true), withForcedFlags(params));
     if (values.record === true) {
       if (process.env[SIM_FLAGS_ENV]?.trim()) throw new Error(`balance:record refuses ${SIM_FLAGS_ENV}: a baseline is recorded with the default flags only`);
       mkdirSync(dirname(baselinePath), { recursive: true });
@@ -186,6 +199,8 @@ export function main(argv: readonly string[]): number {
     const base = JSON.parse(readFileSync(baselinePath, 'utf8')) as BalanceReport;
     const rows = compareReports(base, current, tolerance);
     const failed = rows.some((r) => r.exceeds);
+    const forced = simFlagOverrideLabel();
+    if (forced !== undefined) console.log(forcedFlagsWarning(forced));
     const paramsMatch = JSON.stringify(base.params) === JSON.stringify(current.params);
     if (!paramsMatch) {
       console.error(`warning: baseline params differ from current params (keys: ${paramDiffKeys(base.params ?? {}, current.params).join(', ')}); the comparison is not like for like`);
