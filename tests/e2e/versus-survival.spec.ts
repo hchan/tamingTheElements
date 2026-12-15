@@ -46,6 +46,7 @@ test('Survival: the pick screen button, then the share line after a lost round',
   await expect(row.locator('.dailyResultLine')).toHaveText('Survival: 1 win');
   await waitFor(page, 'Phaser teardown settled', 'window.__TTE__.settled()');
   await page.screenshot({ path: path('survival-share-line') });
+  expect(await page.locator('body').innerText(), 'no join-in prompt on the Survival results').not.toContain('Press to join in');
   const text = await page.locator('body').innerText();
   for (const word of ['Classic', 'Arcade', 'ruleset', 'Capture']) expect(text, word).not.toContain(word);
   expect(errors).toEqual([]);
