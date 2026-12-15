@@ -318,16 +318,20 @@ function pickActions(start: HTMLButtonElement, onRandom: () => void, onDaily?: (
     daily.type = 'button';
     daily.id = ARCADE_DAILY_ID;
     daily.addEventListener('click', onDaily);
-    actions.append(daily);
-    if (captions.daily) daily.setAttribute('aria-describedby', caption(actions, 'arcadeDailyBest', captions.daily));
+    const dailyGroup = el('div', 'vsActionGroup');
+    dailyGroup.append(daily);
+    if (captions.daily) daily.setAttribute('aria-describedby', caption(dailyGroup, 'arcadeDailyBest', captions.daily));
+    actions.append(dailyGroup);
   }
   if (onSurvival) {
     const survival = el('button', 'menuButton vsDaily', 'Survival');
     survival.type = 'button';
     survival.id = ARCADE_SURVIVAL_ID;
     survival.addEventListener('click', onSurvival);
-    actions.append(survival);
-    if (captions.survival) survival.setAttribute('aria-describedby', caption(actions, 'arcadeSurvivalBest', captions.survival));
+    const survivalGroup = el('div', 'vsActionGroup');
+    survivalGroup.append(survival);
+    if (captions.survival) survival.setAttribute('aria-describedby', caption(survivalGroup, 'arcadeSurvivalBest', captions.survival));
+    actions.append(survivalGroup);
   }
   actions.append(back);
   return { actions, random, fightHint };
