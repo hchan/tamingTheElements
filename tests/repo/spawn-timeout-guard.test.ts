@@ -14,7 +14,6 @@ const SPAWN = /\b(spawnSync|execFileSync|execSync|spawn|execFile)\(/g;
 
 const ASYNC_OFFENDERS: Record<string, number> = {
   'browser-slot.test.ts': 1,
-  'coord-state-lease.test.ts': 1,
   'cpu-slot-settles.test.ts': 1,
   'disk-guard-tick-tiers.test.ts': 2,
   'e2e-preview-server.test.ts': 3,
@@ -22,7 +21,6 @@ const ASYNC_OFFENDERS: Record<string, number> = {
   'merge-queue-busy.test.ts': 1,
   'pc-gate-fallbacks-real-rerun.test.ts': 1, // a comment mentioning spawn()
   'pool-claim-lock.test.ts': 1,
-  'run-ledger.test.ts': 1,
 };
 
 /** Returns the source text of each spawn call that has no `timeout` in its argument list. */
