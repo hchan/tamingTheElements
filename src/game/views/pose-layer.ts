@@ -74,6 +74,8 @@ export class PoseLayer {
   /** Per-character slot data (entity id masked into SLOTS). */
   private readonly s = new PoseSlots();
   private readonly echoGate = new FlashGate();
+  /** 1 while the slot's charge is live (chargeStarted until chargeEnded, died or a new round): the view has no charge flag, so it is tracked here. */
+  private readonly charging = new Uint8Array(SLOTS);
   private readonly eachChar =(c: RenderCharacter): void => { this.character(c); };
   private readonly eachX = (c: RenderCharacter): void => { this.s.simX[c.id & (SLOTS - 1)] = c.x; };
   private readonly eachProj = (p: RenderProjectile): void => { this.projectiles.update(p); };
@@ -146,11 +148,16 @@ export class PoseLayer {
         case SimEventKind.elementalCast:
           this.depth.castPulse(e.sourceId & (SLOTS - 1), CAST_Z);
           break;
+        case SimEventKind.chargeEnded:
+          this.charging[e.sourceId & (SLOTS - 1)] = 0;
+          break;
         case SimEventKind.chargeStarted:
+          this.charging[e.sourceId & (SLOTS - 1)] = 1;
           this.vfx.charge(e.sourceId & (SLOTS - 1), CHARGE_MS, false);
           this.depth.castPulse(e.sourceId & (SLOTS - 1), CAST_Z);
           break;
         case SimEventKind.died:
+          this.charging[e.sourceId & (SLOTS - 1)] = 0;
           this.depth.reset(e.sourceId & (SLOTS - 1));
           this.shade.off(e.sourceId & (SLOTS - 1));
           this.knockOut(e.sourceId, e['team'] ?? -1);
@@ -161,6 +168,7 @@ export class PoseLayer {
           break;
         case SimEventKind.roundStarted:
           this.fc.victoryTeam = -1;
+          this.charging.fill(0);
           for (let s = 0; s < SLOTS; s++) { this.depth.reset(s); this.shade.off(s); }
           break;
         default:
@@ -199,12 +207,12 @@ export class PoseLayer {
     return sign(dir) || sign(this.s.face[slot] ?? 0) || 1;
   }
 
-  /** The facing to draw: the sim aim, turned toward the foe while the hero cannot act (stun, guard, root, dash pose; foe-facing.ts). */
+  /** The facing to draw: the sim aim, turned toward the foe while the hero cannot act (stun, guard, root, dash pose, charge; foe-facing.ts). */
   private drawnAim(c: RenderCharacter, i: number, ar: RenderArcade): number {
     const aim = ar.aim(c.id);
     const k = this.s.kind[i] ?? 0;
     const dashing = k === PoseKind.dash && this.clk.animMs - (this.s.kindAt[i] ?? 0) < (POSE_MS[k] ?? 0);
-    const locked = dashing || ar.stunned(c.id) || ar.guarding(c.id) || ar.rooted(c.id);
+    const locked = dashing || this.charging[i] === 1 || ar.stunned(c.id) || ar.guarding(c.id) || ar.rooted(c.id);
     if (!locked) return aim;
     return drawnFacing(aim, true, c.x, nearestFoeX(c.x, c.team, this.s.have, this.s.team, this.s.simX), this.s.face[i] ?? aim);
   }
