@@ -12,7 +12,7 @@
 # Exits 0 silently while the cpu-slot queue is at or over its cap (pool-queue-depth.ts --at-cap), or while launch pacing holds (pool-check.ts --pacing exits 19: a --claim would be refused, so the order cannot be obeyed).
 # Every tsx call is time-bound (tl: alarm, shared 7 s deadline) so the hook finishes under its 10 s timeout.
 # Blocks the stop once per turn (stop_hook_active honoured).
-# At 0 builders it appends push-alarm.mjs's line and counts idle turns in $root/tte-idle-<session>; 3 or more adds ESCALATE.
+# At 0 builders it appends push-alarm.mjs's line (once per distinct state, hash in $root/tte-alarm-<session>) and counts idle turns in $root/tte-idle-<session>; 3 or more adds ESCALATE.
 # Opt-in: does nothing unless TTE_AGENT_POOL=1 or the marker file .claude/agent-pool.on exists in the project dir.
 in=$(cat)
 # Every tsx call goes through tl: alarm of at most 5 s, cut so the whole hook ends by $TTE_POOL_HOOK_DEADLINE_S (default 7) s ($SECONDS), under the 10 s hook timeout in
@@ -108,7 +108,7 @@ esac
 # A builder counts until its output shows end_turn/SubagentStop, however quiet it is (waiting in cpu-slot or wait-until, a long gate).
 # Only a crashed agent (no completion line) ages out, after $TTE_POOL_STALE_MIN minutes (default 360). The 15-min stalled-agent report is separate.
 stale="${TTE_POOL_STALE_MIN:-360}"; case "$stale" in ''|*[!0-9]*) stale=360;; esac
-n=0; np=0; livef=""
+n=0; np=0; livef=""; agents=""
 for d in "$root"/*/"$sid"/tasks; do
   [ -d "$d" ] || continue
   # Finished agents keep a fresh mtime for minutes: skip files whose last lines show end_turn or SubagentStop.
@@ -118,6 +118,8 @@ for d in "$root"/*/"$sid"/tasks; do
     # <agent>.meta.json. Only a known non-builder type is skipped; a missing link or meta, malformed meta, no agentType or an
     # unknown type (e.g. general-purpose, wp-implementer) counts as a builder.
     lt=$(readlink "$f" 2>/dev/null); case "$lt" in /*|"") ;; *) lt="$(dirname "$f")/$lt";; esac; mf="${lt%.jsonl}.meta.json"
+    # One agent, one count (idea stop-hook-pool-count-matches-listagents): several output links to the same transcript are one agent.
+    ak="${lt:-$f}"; case "$agents" in *"|$ak|"*) continue;; esac; agents="$agents|$ak|"
     if [ -n "$lt" ] && [ -f "$mf" ]; then
       t=$(sed -n 's/.*"agentType" *: *"\([^"]*\)".*/\1/p' "$mf" 2>/dev/null | head -n 1)
       case "$t" in small-planner|Plan|Explore|art-director|gameplay-balance-analyst|repo-score|parity-verifier|hero-artist|*-reviewer) np=$((np+1)); continue;; esac
@@ -201,7 +203,14 @@ if [ "$n" -lt "$target" ]; then
   {
     echo "Agent pool low (~$n of $target of this session's builders still writing; planners do not count)$pnote. Launch $want builders in ONE message (parallel Agent calls; pool:check --claim each; it waits through exit-19 pacing by default, --no-wait opts out) before ending this turn; one launch is not enough.$dnote Start with pnpm pool:check --next (Sonnet builder, own worktree + E2E_PORT)."
     echo "Nothing launchable means generate work in THIS turn (coordinator-loop.md rule 8): diagnose a failed or NOT PUSHED night and start its fix; file follow-ups from finished builders' reports in one worktree commit; turn the night's Do next lines and unrecorded reds into S briefs; launch. 'Nothing changed', 'waiting' and 'ideas exhausted' do not end a turn."
-    [ "$n" -eq 0 ] && node "$(dirname "$0")/push-alarm.mjs" </dev/null 2>/dev/null
+    if [ "$n" -eq 0 ]; then
+      # Print the NOT PUSHED note once per distinct state: hash the line with its hour counts blanked, remember it per session, repeat only when it changes.
+      al=$(node "$(dirname "$0")/push-alarm.mjs" </dev/null 2>/dev/null)
+      if [ -n "$al" ]; then
+        ah=$(printf '%s' "$al" | sed 's/[0-9][0-9]* h/N h/g' | cksum | cut -d' ' -f1)
+        if [ "$(cat "$root/tte-alarm-$sid" 2>/dev/null)" != "$ah" ]; then printf '%s\n' "$al"; printf '%s\n' "$ah" > "$root/tte-alarm-$sid" 2>/dev/null; fi
+      fi
+    fi
     if [ "$s" -ge 3 ] && [ "$np" -eq 0 ]; then # a running planner/scout is progress: no ESCALATE
       echo "ESCALATE: $s turns in a row at 0 builders. Start one read-only Opus planner now for 10 launchable S briefs (no sim files while NOT PUSHED, no claimed shared file) and launch builders from its list before this turn ends."
       # Record the stuck state in the newest handoff file so SessionStart prints it after a compaction or restart.
