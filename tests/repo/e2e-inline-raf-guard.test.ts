@@ -126,6 +126,11 @@ const INLINE = /new Promise\(\(?r\)?\s*=>\s*requestAnimationFrame\(\(\)\s*=>\s*r
 /** The N-frame variant (`let n = ...; const f = () => (--n <= 0 ? r() : requestAnimationFrame(f))`): use `framesN` from support/wait.ts. */
 const INLINE_N = /--n\s*<=\s*0\s*\?\s*r\(\)\s*:\s*requestAnimationFrame\(f\)/;
 
+/** Detector: true when the source inlines a two-frame or N-frame rAF wait. */
+function inlinesRaf(src: string): boolean {
+  return INLINE.test(src) || INLINE_N.test(src);
+}
+
 function tsFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
@@ -136,10 +141,17 @@ function tsFiles(dir: string): string[] {
 
 const inlined = tsFiles(E2E)
   .map((p) => relative(E2E, p))
-  .filter((rel) => rel !== HELPER && (INLINE.test(readFileSync(join(E2E, rel), 'utf8')) || INLINE_N.test(readFileSync(join(E2E, rel), 'utf8'))))
+  .filter((rel) => rel !== HELPER && inlinesRaf(readFileSync(join(E2E, rel), 'utf8')))
   .sort();
 
 describe('e2e inline rAF guard', () => {
+  it('detector fires on inline two-frame and N-frame waits, not on the helpers', () => {
+    expect(inlinesRaf('await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));')).toBe(true);
+    expect(inlinesRaf('let n = 3; const f = () => (--n <= 0 ? r() : requestAnimationFrame(f));')).toBe(true);
+    expect(inlinesRaf("import { frames } from './support/wait';\nawait frames(page, 2);")).toBe(false);
+    expect(inlinesRaf('await page.waitForTimeout(10);')).toBe(false);
+  });
+
   it('scans a non-empty set of e2e files', () => {
     expect(tsFiles(E2E).length).toBeGreaterThan(50);
     expect(inlined.length).toBeGreaterThan(0);
