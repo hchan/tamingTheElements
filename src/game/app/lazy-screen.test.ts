@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { lazyScreen } from './lazy-screen';
+import { flushMacrotask } from './flow-kit';
 import { onNotice, resetNotices } from '../platform/storage/notices';
 
 describe('lazyScreen', () => {
@@ -22,7 +23,7 @@ describe('lazyScreen', () => {
     s1.unmount();
     const s2 = make(null);
     s2.mount(b);
-    await new Promise((r) => setTimeout(r, 0));
+    await flushMacrotask();
     expect(load).toHaveBeenCalledTimes(1);
     expect(log).toEqual(['mount a', 'unmount', 'mount b']);
   });
@@ -43,7 +44,7 @@ describe('lazyScreen', () => {
     const c = document.createElement('div');
     host.append(c);
     make(null).mount(c);
-    await new Promise((r) => setTimeout(r, 0));
+    await flushMacrotask();
     expect(document.activeElement).toBe(c.querySelector('h1'));
   });
 
@@ -57,7 +58,7 @@ describe('lazyScreen', () => {
     const c = document.createElement('div');
     document.body.append(c);
     make(null).mount(c);
-    await new Promise((r) => setTimeout(r, 0));
+    await flushMacrotask();
     expect(document.activeElement?.id).toBe('mine');
   });
 
@@ -70,7 +71,7 @@ describe('lazyScreen', () => {
     s.mount(document.createElement('div'));
     s.unmount();
     reject(new Error('offline'));
-    await new Promise((r) => setTimeout(r, 0));
+    await flushMacrotask();
     expect(location.hash).toBe('#settings');
   });
 
@@ -81,7 +82,7 @@ describe('lazyScreen', () => {
     location.hash = '#settings';
     make(null).mount(document.createElement('div'));
     reject(new Error('offline'));
-    await new Promise((r) => setTimeout(r, 0));
+    await flushMacrotask();
     expect(location.hash).toBe('#main');
   });
 
@@ -90,10 +91,10 @@ describe('lazyScreen', () => {
     const mount = vi.fn();
     const make = lazyScreen(load, 'X', mount, () => undefined);
     make(null).mount(document.createElement('div'));
-    await new Promise((r) => setTimeout(r, 0));
+    await flushMacrotask();
     expect(mount).not.toHaveBeenCalled();
     make(null).mount(document.createElement('div'));
-    await new Promise((r) => setTimeout(r, 0));
+    await flushMacrotask();
     expect(load).toHaveBeenCalledTimes(2);
     expect(mount).toHaveBeenCalledTimes(1);
   });
@@ -116,14 +117,14 @@ describe('lazyScreen', () => {
     );
     location.hash = '#versus';
     make(null).mount(document.createElement('div'));
-    await new Promise((r) => setTimeout(r, 0));
+    await flushMacrotask();
     expect(location.hash).toBe('#main');
     expect(seen).toEqual(['Versus could not open. Reload the page.']);
     expect(unmount).toHaveBeenCalledTimes(1);
     boom = false;
     const c = document.createElement('div');
     make(null).mount(c);
-    await new Promise((r) => setTimeout(r, 0));
+    await flushMacrotask();
     expect(c.textContent).toBe('ok');
   });
 });
