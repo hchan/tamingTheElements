@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { decodePng, encodePng, type Image } from './png-lite';
 import { repoRoot } from '../repo-root';
+import { rejectArgs } from './bake-rig-args';
 
 export const FRAME = 80;
 
@@ -23,7 +24,10 @@ export function mirrorFrames(img: Image, frame = FRAME): Image {
 }
 
 if (process.argv[1]?.endsWith('mirror-map-strips.ts')) {
-  for (const hero of process.argv.slice(2)) {
+  const heroes = process.argv.slice(2).filter((a) => !a.startsWith('-'));
+  // positional hero names only; any --flag (typo or --help) goes through rejectArgs
+  rejectArgs(process.argv.slice(2).filter((a) => a.startsWith('-')), 'tsx tools/assets/mirror-map-strips.ts <hero>...');
+  for (const hero of heroes) {
     const file = resolve(repoRoot, 'public/assets/img/map', `${hero}.png`);
     writeFileSync(file, encodePng(mirrorFrames(decodePng(readFileSync(file)))));
     console.log(`mirrored ${file}`);
