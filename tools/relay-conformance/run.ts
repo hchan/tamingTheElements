@@ -8,4 +8,5 @@ const code = await runConformanceCli(
   process.env,
   { out: (l) => { process.stdout.write(`${l}\n`); }, err: (l) => { process.stderr.write(`${l}\n`); } },
 );
+if (code === 2) process.stderr.write('usage: pnpm relay:conformance [--json] [--timeout-ms n] [--settle-ms n] [--only g,g] [--strict-text] [--advisory-close] [--no-binary] [--retry-ordering n]\n');
 process.exitCode = code;

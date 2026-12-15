@@ -133,3 +133,13 @@ export function rewriteQueue(io: QueueIo, transform: (currentRaw: string) => str
   }
   return false;
 }
+
+export const MQ_RUNNER_USAGE = 'usage: tsx tools/ci/mq-runner.ts [queue-file]';
+
+/** Error text when argv (after the script) is not at most one queue-file path (a leading `-` is a flag, never a file), else undefined. */
+export function runnerArgsError(argv: readonly string[]): string | undefined {
+  const flag = argv.find((a) => a.startsWith('-'));
+  if (flag !== undefined) return `mq-runner: unknown flag ${flag}\n${MQ_RUNNER_USAGE}`;
+  if (argv.length > 1) return `mq-runner: takes at most one queue file, got ${String(argv.length)} arguments\n${MQ_RUNNER_USAGE}`;
+  return undefined;
+}
