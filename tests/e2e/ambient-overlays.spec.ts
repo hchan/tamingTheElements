@@ -38,7 +38,7 @@ test.describe('ambient overlays', () => {
   test.use({ reducedMotion: 'no-preference' });
   for (const [element, hero, states] of CASES) {
     test(`${element} stage: each ambient state runs its layers`, async ({ page }) => {
-      test.setTimeout(240_000);
+      test.setTimeout(200_000); // measured 40-66 s on the PC (SwiftShader), 3x headroom
       const errors = collectErrors(page);
       await open(page, hero);
       expect(await overlay(page)).toMatchObject({ state: 'clear', emitters: 0 });
@@ -59,7 +59,7 @@ test.describe('ambient overlays', () => {
   }
 
   test('storm lightning flashes once per strike through the gate', async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(120_000); // measured 22 s on the PC (SwiftShader), 5x headroom
     const errors = collectErrors(page);
     await open(page, 'curomo');
     await overlay(page, 'storm');

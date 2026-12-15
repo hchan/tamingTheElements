@@ -19,7 +19,7 @@ for (const [element, hero, stage] of CASES) {
   test.describe(`ambient overlays on the ${element} stage`, () => {
     test.use({ reducedMotion: 'no-preference' });
     test(`${element} stage: every weather overlay draws`, async ({ page }) => {
-      test.setTimeout(600_000);
+      test.setTimeout(300_000); // measured 70-90 s on the PC (SwiftShader), 3x headroom
       const errors = collectErrors(page);
       await page.goto(`/?ff=arenaDemo,arcade&manual=1&seed=7&p1=${hero}`);
       await page.locator('#game canvas').waitFor();
