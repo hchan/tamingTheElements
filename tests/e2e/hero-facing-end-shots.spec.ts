@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { HEROES, INTRO, KO_TO_ROUND_END, foeOf, ids, open1v1, open2v2, place, raf, settleCamera, setup, shooter, step } from './support/facing-shots';
 
 // Hero facing in the round-end and tag states (idea hero-facing-wrong-direction-1212, slice hero-facing-uncovered-states-1212):
@@ -11,6 +12,7 @@ for (const slug of HEROES) {
   const other = foeOf(slug);
   test(`facing victory and KO ${slug}`, async ({ page }, info) => {
     test.setTimeout(420_000);
+    const errors = collectErrors(page);
     const shot = shooter(page, 'end', slug, info.outputDir);
     // Won and lost: the foe (then the hero) is set to 0 hp in rounds 1 and 2, so the match ends 2-0 and the result card shows the still.
     for (const [kind, loser] of [['victory', 1], ['ko', 0]] as const) {
@@ -41,10 +43,12 @@ for (const slug of HEROES) {
       await raf(page);
       await shot(`${kind}-card`, true);
     }
+    expect(errors).toEqual([]);
   });
 
   test(`facing tag-in ${slug}`, async ({ page }, info) => {
     test.setTimeout(420_000);
+    const errors = collectErrors(page);
     const shot = shooter(page, 'tag', slug, info.outputDir);
     for (const [side, meX, foeX] of SIDES) {
       // The hero is the partner: the lead is KO'd and the hero steps in at once.
@@ -62,5 +66,6 @@ for (const slug of HEROES) {
       await step(page, 8);
       await shot(`${side}-tagin-b`);
     }
+    expect(errors).toEqual([]);
   });
 }
