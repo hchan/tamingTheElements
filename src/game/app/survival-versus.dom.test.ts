@@ -83,6 +83,8 @@ describe('Survival on the Versus screen', () => {
     lastLaunch().opts.onResult(result('lose', lastLaunch().pick));
     expect(host.querySelector('#dailyResultRow')?.textContent).toContain('Survival: 1 win');
     expect(survivalBest(store)).toBe(1);
+    expect(host.querySelector('.dailyResultNote')?.textContent).toBe('New best!');
+    expect(host.querySelector('.dailyResultLine')?.textContent).toBe('Survival: 1 win');
   });
 
   it('round 2 starts with the winner\'s carried life, round 1 with full life', async () => {

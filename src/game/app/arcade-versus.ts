@@ -33,7 +33,7 @@ import { dailyPick, todayUtc } from './daily-pick';
 import { survivalBest } from '../platform/survival-best';
 import { dailyChallenge } from './daily-challenge';
 import { saveDailyResult } from './daily-best-line';
-import { survivalAdvance, survivalAiLevel, survivalFoes, survivalShareLine, type SurvivalRun } from './survival-run';
+import { survivalAdvance, survivalAiLevel, survivalBestNote, survivalFoes, survivalShareLine, type SurvivalRun } from './survival-run';
 import { recordSurvivalWins } from '../platform/survival-best';
 import { canJoinIn, joinedPick, mountJoinIn } from './join-in-screen';
 
@@ -231,11 +231,12 @@ function beginSurvival(deps: ArcadeVersusDeps, picked: ArcadePick): SurvivalCtx 
 }
 
 /** After a Survival round: the next round on a win, else the finished run's share line (the best streak is stored). */
-function survivalStep(deps: ArcadeVersusDeps, ctx: SurvivalCtx, r: ArcadeResult): { next?: SurvivalCtx; line: string } {
+function survivalStep(deps: ArcadeVersusDeps, ctx: SurvivalCtx, r: ArcadeResult): { next?: SurvivalCtx; line: string; note?: string } {
   const run = survivalAdvance(ctx.run, r.outcome === 'win', r.lifePm);
   if (!run.over) return { next: { ...ctx, run }, line: '' };
+  const note = survivalBestNote(run.wins, survivalBest(deps.survivalStore));
   recordSurvivalWins(run.wins, deps.survivalStore);
-  return { line: survivalShareLine(run.wins) };
+  return { line: survivalShareLine(run.wins), ...(note === undefined ? {} : { note }) };
 }
 
 /** Escape returns to the menu and Tab wraps inside `getView()`; returns the remover. */
@@ -330,11 +331,11 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     });
 
   /** `again` is the Rematch action: a Survival loss starts a new run (round 1), else the same fight. */
-  const showResults = (r: ArcadeResult, dailyLine?: string, again?: () => void): void => {
+  const showResults = (r: ArcadeResult, dailyLine?: string, again?: () => void, note?: string): void => {
     show(resultsScreenView(r, again ?? (() => { startBattle(); }), showPick));
     if (view && dailyLine !== undefined) {
       // Above the buttons, so the share line and Copy result stay inside a 720p screen.
-      const row = dailyResultRow(dailyLine, copyText);
+      const row = dailyResultRow(dailyLine, copyText, note);
       const actions = view.querySelector('.matchEndActions');
       if (actions) actions.before(row); else view.append(row);
     }
@@ -377,7 +378,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
           onRestart: () => { if (epoch === mine) startBattle(undefined, daily, survival); },
           onResult: (r) => {
             const step = epoch === mine && survival ? survivalStep(deps, survival, r) : undefined;
-            if (step?.next) startBattle(undefined, undefined, step.next); else if (epoch === mine) showResults(r, step ? step.line : run?.line(r), survival ? () => { startBattle(undefined, undefined, beginSurvival(deps, { ...lastPick, player: survival.player })); } : undefined);
+            if (step?.next) startBattle(undefined, undefined, step.next); else if (epoch === mine) showResults(r, step ? step.line : run?.line(r), survival ? () => { startBattle(undefined, undefined, beginSurvival(deps, { ...lastPick, player: survival.player })); } : undefined, step?.note);
           },
           onGame: (g) => { game = g; }, onHost: (host, matchSeed) => { offJoin = joinIn(host, mine, pick, matchSeed); },
           ...(run ? { dailySeed: run.seed } : {}),
