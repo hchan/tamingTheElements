@@ -1,6 +1,7 @@
 import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type RelayEvent, type RelayOptions, type Sender } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
+import { collectErrors } from './parity/helpers';
 import { type PreviewServer, startPreview } from './support/preview-server';
 
 // ONLINE-RESULT-E2E (tests/e2e/online-quick.spec.ts is the setup-handshake sibling): two pages play a short online match to the end
@@ -21,6 +22,8 @@ test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', 
 let server: PreviewServer | undefined;
 let origin = '';
 const opened: BrowserContext[] = [];
+/** Console errors and page exceptions of every page the test opened (parity/helpers collectErrors); asserted empty after each test. */
+const pageErrors: string[][] = [];
 
 
 test.beforeAll(async () => {
@@ -35,7 +38,9 @@ test.afterAll(() => {
 });
 
 test.afterEach(async () => {
+  const errors = pageErrors.splice(0).flat();
   for (const c of opened.splice(0)) await c.close();
+  expect(errors).toEqual([]);
 });
 
 class RouteSender implements Sender {
@@ -99,6 +104,7 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
     const context = await browser.newContext();
     opened.push(context);
     const page = await context.newPage();
+    pageErrors.push(collectErrors(page));
     await serve(page, name, rig);
     await page.goto(`${origin}/?matchticks=${String(opts.ticks ?? MATCH_TICKS)}&ff=netbot#online`);
     pages.push(page);

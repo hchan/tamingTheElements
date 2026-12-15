@@ -1,6 +1,7 @@
 import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type Sender } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
+import { collectErrors } from './parity/helpers';
 import { type PreviewServer, startPreview } from './support/preview-server';
 
 // ONLINE-QM-E2E (ideas/done/online-quick-e2e.md): two pages on the Online quick-match screen of a build whose VITE_ONLINE_URL
@@ -20,6 +21,8 @@ test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', 
 let server: PreviewServer | undefined;
 let origin = '';
 const opened: BrowserContext[] = [];
+/** Console errors and page exceptions of every page the test opened (parity/helpers collectErrors); asserted empty after each test. */
+const pageErrors: string[][] = [];
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);
@@ -33,7 +36,9 @@ test.afterAll(() => {
 });
 
 test.afterEach(async () => {
+  const errors = pageErrors.splice(0).flat();
   for (const c of opened.splice(0)) await c.close();
+  expect(errors).toEqual([]);
 });
 
 /** Frames out of the relay (base64 text, wire v3) go to the page's WebSocket route; closes map to close codes. */
@@ -85,6 +90,7 @@ test('two pages find each other, pick heroes and start the arena', async ({ brow
     const context = await browser.newContext();
     opened.push(context);
     const page = await context.newPage();
+    pageErrors.push(collectErrors(page));
     await serve(page, name, core, sender, ctx);
     await page.goto(`${origin}/#online`);
     pages.push(page);

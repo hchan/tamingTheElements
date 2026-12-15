@@ -2,8 +2,5 @@
   "online-lobby-demo.spec.ts",
   "online-lobby-live.spec.ts",
   "online-lobby-shots.spec.ts",
-  "online-p2-action-bar.spec.ts",
-  "online-quick.spec.ts",
-  "online-result.spec.ts",
   "perf.spec.ts"
 ]
