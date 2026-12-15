@@ -147,6 +147,7 @@
     "replay-input-display.spec.ts": "P1",
     "responsive.spec.ts": "P1",
     "roster24-shot.spec.ts": "P2",
+    "roster-icons-facing-shots.spec.ts": "P2",
     "round-end-panel.spec.ts": "P2",
     "round-gap.spec.ts": "P2",
     "round-result-real-fight.spec.ts": "P1",
