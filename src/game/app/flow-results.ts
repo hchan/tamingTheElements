@@ -1,0 +1,132 @@
+import type { MatchReport, SaveV2 } from '@core/menu-index';
+import { el } from '@ui/dom';
+import type { Screen } from '@ui/screens/screen';
+import { WIN_QUOTE_CLASS } from '@ui/screens/results';
+import { winQuote } from '@ui/screens/win-quotes';
+import { showErrorScreen } from '../boot/error-screen';
+import { describeError } from '../platform/storage/export-import';
+import { replayButtons } from './results-replay';
+import type { FlowCtx } from './flow-screens';
+
+/** DOM id of the "Retry saving" button on the results screen. */
+export const RETRY_SAVE_ID = 'retrySave';
+
+/** Writes to the store; false (never a throw) when it failed. */
+export async function persist(ctx: FlowCtx, save: SaveV2): Promise<boolean> {
+  if (ctx.deps.flags.failSave && !ctx.state.failedOnce) {
+    ctx.state.failedOnce = true;
+    ctx.state.saveError = 'injected save failure';
+    return false;
+  }
+  try {
+    const w = await ctx.deps.store.save(save);
+    if (!w.ok) ctx.state.saveError = describeError(w.error);
+    return w.ok;
+  } catch (e) {
+    ctx.state.saveError = e instanceof Error ? e.message : String(e);
+    return false;
+  }
+}
+
+export function resultsScreen(ctx: FlowCtx): Screen {
+  let node: HTMLElement | undefined;
+  return {
+    mount: (container) => {
+      const r = ctx.state.report;
+      const page = el('div', 'menuPage');
+      node = page;
+      container.append(page);
+      if (!r) {
+        if (ctx.state.saveError) showErrorScreen(page, 'Match result lost', ctx.state.saveError);
+        else ctx.deps.navigate('main');
+        return;
+      }
+      page.append(el('h1', 'heading', r.victory ? 'Victory!' : 'Defeat'));
+      appendStatusBlocks(ctx, page);
+      appendResultBody(ctx, page, r);
+      for (const [label, href] of [
+        ['Current Objectives', '#currentObjectives'],
+        ['Garrison', '#garrison'],
+        ['Main Menu', '#main'],
+      ] as const) {
+        const a = el('a', 'menuLink', label);
+        a.setAttribute('href', href);
+        a.style.display = 'block';
+        page.append(a);
+      }
+    },
+    unmount: () => {
+      node?.remove();
+      node = undefined;
+    },
+  };
+}
+
+/** Tester warning plus the unsaved-progress warning with its retry button. */
+function appendStatusBlocks(ctx: FlowCtx, page: HTMLElement): void {
+  if (ctx.session.enabled) {
+    page.append(
+      el(
+        'p',
+        'testerWarn',
+        ctx.session.options.keepProgress
+          ? 'TESTER MODE: this result was written to your real save.'
+          : 'TESTER MODE: this result was written to the throwaway slot, not your real save.',
+      ),
+    );
+  }
+  const unsaved = ctx.state.unsaved;
+  if (unsaved) {
+    const warn = el('div', 'settingsStatus', `Could not save progress: ${ctx.state.saveError}`);
+    warn.setAttribute('role', 'alert');
+    const retry = el('button', 'menuButton', 'Retry saving');
+    retry.type = 'button';
+    retry.id = RETRY_SAVE_ID;
+    retry.addEventListener('click', () => {
+      if (retry.disabled) return;
+      retry.disabled = true;
+      retry.setAttribute('aria-busy', 'true');
+      void persist(ctx, unsaved).then((ok) => {
+        if (ok) {
+          ctx.state.unsaved = undefined;
+          warn.remove();
+          retry.remove();
+          page.querySelector<HTMLElement>('a.menuLink')?.focus();
+        } else {
+          warn.textContent = `Could not save progress: ${ctx.state.saveError}`;
+          retry.disabled = false;
+          retry.removeAttribute('aria-busy');
+          retry.focus();
+        }
+      });
+    });
+    page.append(warn, retry);
+  }
+}
+
+/** XP, captures, objectives note and completion line. */
+function appendResultBody(ctx: FlowCtx, page: HTMLElement, r: MatchReport): void {
+  if (r.xp) {
+    const lvl = r.xp.leveledUp ? ` Level up! ${String(r.xp.levelBefore)} to ${String(r.xp.levelAfter)}.` : '';
+    page.append(el('p', undefined, `${r.xp.characterName} gained ${String(r.xp.gained)} XP.${lvl}`));
+  }
+  for (const c of r.captured) page.append(el('p', undefined, `Snagged ${c.characterName}!`));
+  if (r.victory && ctx.state.objectivesChapter !== undefined) {
+    const note = el(
+      'p',
+      undefined,
+      ctx.state.objectivesChapter === 1
+        ? 'Your objectives for this chapter are met. Open Current Objectives to begin chapter 2, where the Snag ability is unlocked!'
+        : 'Your objectives for this chapter are met. Open Current Objectives to begin the next chapter.',
+    );
+    note.id = 'objectivesMet';
+    page.append(note);
+  }
+  if (r.victory) {
+    const q = el('p', WIN_QUOTE_CLASS, `“${winQuote(r.xp?.characterName ?? null, r.xp?.after ?? 0, ctx.state.opponentName)}”`);
+    page.append(q);
+  }
+  if (r.gameCompleted) page.append(el('p', undefined, 'You completed the game!'));
+  const replay = ctx.state.lastReplay;
+  if (replay) page.append(...replayButtons(replay, () => { ctx.state.watching.push(replay); ctx.deps.navigate('replay'); }));
+}
