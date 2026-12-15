@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 
 // lobby-panel-screenshot-owed: real-game headless shots of the Online lobby panel (canned `?lobbyDemo=1` rows, no network) with 4 rows
 // (long list) and 1 row (the other rows are removed from the DOM and the long class dropped, as the view does under 3 rows), at 720 and 600 px tall.
@@ -10,6 +11,7 @@ const BANNED = /\b(classic|arcade|ruleset|capture)\b/i;
 
 for (const height of [720, 600]) {
   test(`lobby panel shots at 1280x${String(height)}`, async ({ page }) => {
+    const errors = collectErrors(page);
     await page.setViewportSize({ width: 1280, height });
     await page.goto('/?manual=1&seed=7&lobbyDemo=1#online');
     await expect(page.locator('#lobbyList .onlineLobbyRow')).toHaveCount(4);
@@ -24,5 +26,6 @@ for (const height of [720, 600]) {
     await expect(page.locator('#lobbyList .onlineLobbyRow')).toHaveCount(1);
     await page.screenshot({ path: `${SHOT_DIR}/rows1-${String(height)}.png` });
     await page.locator('#lobby').screenshot({ path: `${SHOT_DIR}/rows1-${String(height)}-panel.png` });
+    expect(errors).toEqual([]);
   });
 }
