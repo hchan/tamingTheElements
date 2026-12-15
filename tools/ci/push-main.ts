@@ -8,6 +8,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { sleep } from '../sleep';
 import { defaultEvidencePath } from './evidence';
 import { pushLeaseDirFor, pushToMain, type PushKind, type PusherDeps } from './pusher';
 
@@ -62,7 +63,7 @@ export function realDeps(): PusherDeps {
   const now = (): number => Date.now();
   return {
     env: process.env, repo, leaseDir: pushLeaseDirFor(common, join(repo, '.git')), run, now,
-    sleep: (ms) => new Promise((r) => setTimeout(r, ms)), hardStopMs: now() + MANUAL_HARD_STOP_MS,
+    sleep, hardStopMs: now() + MANUAL_HARD_STOP_MS,
     bindEvidence: process.env.TTE_BIND_EVIDENCE === '1',
     evidencePath: defaultEvidencePath(common !== '' ? common : join(repo, '.git')),
     out: (s) => process.stdout.write(s),

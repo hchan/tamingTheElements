@@ -13,7 +13,7 @@ import { releaseClaims } from './pool-claim-store';
 import { coordDir, readCoord } from './coord-state';
 import { EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, type QueueIo, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+import { sleep } from '../sleep';
 
 async function main(): Promise<void> {
   const argsError = runnerArgsError(process.argv.slice(2));
