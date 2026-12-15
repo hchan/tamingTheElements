@@ -74,6 +74,10 @@ for (const f of listTs(ROOT)) actual[relative(ROOT, f)] = countSwallowed(readFil
 const allowed = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, number>;
 
 describe('e2e swallowed catch (ratchet)', () => {
+  it('the scan found e2e files', () => {
+    expect(Object.keys(actual).length, 'listTs found no files under tests/e2e').toBeGreaterThan(0);
+  });
+
   it('no file swallows more errors than allowed (use `if (await loc.isVisible()) await loc.click()` for optional UI)', () => {
     const over: string[] = [];
     for (const [file, n] of Object.entries(actual)) {
