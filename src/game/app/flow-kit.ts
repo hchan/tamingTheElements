@@ -20,8 +20,10 @@ export interface FlowMocks {
 }
 
 export const started = (m: FlowMocks): Promise<void> => vi.waitFor(() => { expect(m.createGame).toHaveBeenCalled(); });
+/** One macrotask turn: lets pending promise chains settle (test-only; flow-kit is imported by tests only). */
+export const flushMacrotask = (): Promise<void> => new Promise<void>((r) => setTimeout(r, 0));
 export const flush = async (): Promise<void> => {
-  for (let i = 0; i < 20; i++) await new Promise<void>((r) => setTimeout(r, 0));
+  for (let i = 0; i < 20; i++) await flushMacrotask();
 };
 
 export interface FakeGame {
