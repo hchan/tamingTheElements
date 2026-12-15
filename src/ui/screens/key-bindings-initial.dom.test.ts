@@ -10,7 +10,9 @@ import { fakeStore } from './settings-kit';
 let screen: Screen | undefined;
 let root: HTMLElement;
 const custom = { ...DEFAULT_BINDINGS, capture: ['KeyQ'] };
-const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+const flush = async (): Promise<void> => {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+};
 
 beforeEach(() => {
   localStorage.clear();
