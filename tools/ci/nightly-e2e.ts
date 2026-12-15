@@ -16,7 +16,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { diedBeforeReport } from './e2e-failure-detail';
 import { addNotice } from './red-notices';
 import { fromNightly, fromNightlySkip } from './pc-run';
-import { chooseTarget, TARGET_ENV } from './nightly-target';
+import { chooseTarget, MAX_TARGET_BEHIND_COMMITS, TARGET_ENV } from './nightly-target';
 import { LEDGER_FILE, readLedger, upsert } from './pc-run-ledger';
 import { newestGreen } from './pc-greens';
 import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
@@ -132,7 +132,7 @@ export function routerTail(text: string): string[] {
   return text.split('\n').map((l) => l.trimEnd()).filter(Boolean).slice(-SUBMIT_TAIL_LINES).map((l) => redact(l));
 }
 
-export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
+export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?: boolean } = {}): number {
   const d = tier === 'rest' ? restDeps(d0) : d0; // a rest run never touches the nightly status or starts its watcher
   for (const k of BLOCKING_ENV) {
     if (d.env[k]) {
@@ -154,8 +154,14 @@ export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
   const tipRes = git('rev-parse', 'main');
   const tip = tipRes.stdout.trim();
   if (tipRes.code !== 0 || !SHA_RE.test(tip)) return fail('', tipRes.code, 'git rev-parse main failed');
-  const target = chooseTarget(targetInput(d, tip, tier));
+  const tin = targetInput(d, tip, tier);
+  const target = chooseTarget(tin);
   let sha = target.sha;
+  const behind = target.source === 'last-green' ? tin.commitsBehind : undefined;
+  if (!opts.allowStale && behind !== undefined && behind > MAX_TARGET_BEHIND_COMMITS) {
+    d.out(`nightly: skipped: target ${sha.slice(0, 7)} is ${String(behind)} behind main; wait for the PC gate on main (--allow-stale overrides)\n`);
+    return 0;
+  }
   if (target.skip) {
     const prev = readStatus(d.statusDir);
     d.out(`nightly: skip, ${sha.slice(0, 7)} already tested ${prev?.finishedAt.slice(0, 10) ?? '?'} (${prev?.state ?? '?'})\n`);
@@ -507,12 +513,12 @@ export function status(d: Deps): number {
 export function main(argv: readonly string[], d: Deps): number {
   const args = argv.filter((a) => a !== '--');
   const cmd = args[0];
-  const USAGE = 'usage: nightly-e2e.ts <submit|submit-retry|collect|status> [--tier full|important|rest]\n';
+  const USAGE = 'usage: nightly-e2e.ts <submit|submit-retry|collect|status> [--tier full|important|rest] [--allow-stale]\n';
   // Only --tier (and its value) may follow the command: --dry-run or --help must never fall through to a real submit.
   const rest = args.slice(1);
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i] as string;
-    if (a.startsWith('--tier=')) continue;
+    if (a.startsWith('--tier=') || a === '--allow-stale') continue;
     if (a === '--tier' && i + 1 < rest.length) { i++; continue; }
     d.err(USAGE);
     return 2;
@@ -525,7 +531,7 @@ export function main(argv: readonly string[], d: Deps): number {
   }
   const tier = raw as NightlyTier;
   // The rest tier keeps its own status dir (nightly-rest.ts): it must not overwrite or feed the nightly's status and push decision.
-  if (cmd === 'submit') return submit(tier === 'rest' ? restDeps(d) : d, tier);
+  if (cmd === 'submit') return submit(tier === 'rest' ? restDeps(d) : d, tier, { allowStale: args.includes('--allow-stale') });
   if (cmd === 'submit-retry') return submitRetry(d, ti < 0 ? undefined : tier);
   if (cmd === 'collect') return tier === 'rest' ? collectRest(d) : collect(d);
   if (cmd === 'status') return status(d);
