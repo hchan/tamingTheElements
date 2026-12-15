@@ -28,7 +28,9 @@ import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
 import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
 import { dailyResultRow } from '@ui/screens/daily-result-row';
+import { dailyBestLine } from './daily-best-line';
 import { dailyPick, todayUtc } from './daily-pick';
+import { survivalBest } from '../platform/survival-best';
 import { dailyChallenge } from './daily-challenge';
 import { saveDailyResult } from './daily-best-line';
 import { survivalAdvance, survivalAiLevel, survivalFoes, survivalShareLine, type SurvivalRun } from './survival-run';
@@ -72,6 +74,9 @@ function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['curre
   };
 }
 
+/** "Best: N wins" for the Survival caption; none until there is a streak. */
+const survivalBestCaption = (n: number): string | undefined => (n > 0 ? `Best: ${String(n)} ${n === 1 ? 'win' : 'wins'}` : undefined);
+
 /** The picker view, wired to the last pick; `onStart` receives the raw form values. */
 function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void, onDaily: () => void, onSurvival: (v: Parameters<typeof isCompletePick>[0]) => void): HTMLElement {
   return arcadePickView({
@@ -81,6 +86,8 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     onStart,
     onDaily,
     onSurvival,
+    dailyBest: dailyBestLine(todayUtc(Date.now())),
+    survivalBest: survivalBestCaption(survivalBest()),
     boardOption: boardMenuOption(getUiFlags(window.location.search), 'versus'),
   });
 }
