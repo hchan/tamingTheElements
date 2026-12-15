@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hermetic } from './disk-guard-hermetic';
@@ -70,6 +70,19 @@ describe('disk-guard exit status is honest', () => {
     const r = run(30, { DISK_GUARD_STALL_TIER: '2', DISK_GUARD_TIER_SEC: '1', DISK_GUARD_STUB_TIERS: '1', T2_GB: '40' });
     expect(r.out).toContain('tier 2 stalled');
     expect(r.status).toBe(1);
+  });
+
+  it('a stall kill takes grandchildren too, not only direct children', () => {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    const pidFile = join(mkdtempSync(join(process.cwd(), '.scratch', 'dgpid-')), 'gc.pid');
+    const r = run(30, { DISK_GUARD_STALL_TIER: '2', DISK_GUARD_TIER_SEC: '1', DISK_GUARD_STUB_TIERS: '1', T2_GB: '40', DISK_GUARD_STALL_PIDFILE: pidFile });
+    expect(r.out).toContain('tier 2 stalled');
+    const gc = Number(readFileSync(pidFile, 'utf8').trim());
+    let alive = true;
+    try { process.kill(gc, 0); } catch { alive = false; }
+    if (alive) process.kill(gc, 'SIGKILL');
+    rmSync(join(pidFile, '..'), { recursive: true, force: true });
+    expect(alive).toBe(false);
   });
 
   it('exits non-zero when free space after is still under the floor', () => {

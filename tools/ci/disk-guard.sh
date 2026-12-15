@@ -71,14 +71,19 @@ cleanup() { log_trend; rm -f "$FAILF" "$FAILN"; [ "$have_lock" = 1 ] && rm -rf "
 trap cleanup EXIT
 trap 'exit 143' TERM INT
 TIER_SEC=${DISK_GUARD_TIER_SEC:-300}; RMF=$HOME/claudetmp/disk-guard.removed.$$
+kill_tree() {  # kill_tree <pid>: kill a process and all its descendants (children first found, then the pid); no setsid on macOS
+  local c
+  for c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$c"; done
+  kill "$1" 2>/dev/null; return 0
+}
 run_body() {  # run_body <fn>: run a tier body with the time limit; a stalled one is killed and logged
   local fn=$1 pid t=0
   : > "$RMF" 2>/dev/null
-  if [ "${DISK_GUARD_STALL_TIER:-}" = "$tier_n" ]; then ( sleep 60 ) & else ( "$fn" ) & fi  # stall: test only
+  if [ "${DISK_GUARD_STALL_TIER:-}" = "$tier_n" ]; then ( sh -c 'sleep 60 & [ -n "$DISK_GUARD_STALL_PIDFILE" ] && echo $! > "$DISK_GUARD_STALL_PIDFILE"; wait' ) & else ( "$fn" ) & fi  # stall: test only
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     if [ "$t" -ge "$TIER_SEC" ]; then
-      pkill -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null; note_fail
+      kill_tree "$pid"; note_fail
       echo "tier $tier_n stalled (over ${TIER_SEC}s), moving on"
       trend_append "$(printf '%s tier=%s stalled=%ss' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tier_n" "$TIER_SEC")"
       break
