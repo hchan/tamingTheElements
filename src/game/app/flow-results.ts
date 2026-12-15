@@ -6,7 +6,7 @@ import { winQuote } from '@ui/screens/win-quotes';
 import { showErrorScreen } from '../boot/error-screen';
 import { describeError } from '../platform/storage/export-import';
 import { replayButtons } from './results-replay';
-import type { FlowCtx } from './flow-screens';
+import type { FlowCtx } from './flow-ctx';
 
 /** DOM id of the "Retry saving" button on the results screen. */
 export const RETRY_SAVE_ID = 'retrySave';

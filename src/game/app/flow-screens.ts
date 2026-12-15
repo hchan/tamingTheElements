@@ -4,9 +4,7 @@ import {
   newGame,
   objectivesMet,
   seedSfc32,
-  type MatchReport,
   type MatchSetup as CoreSetup,
-  type ReplayFile,
   type SaveV2,
 } from '@core/menu-index';
 import { el } from '@ui/dom';
@@ -17,70 +15,27 @@ import { gameMasterScreen } from '@ui/screens/game-master';
 import { settingsScreen } from '@ui/screens/settings';
 import { characterDetailsScreen } from '@ui/screens/character-details';
 import { avatarCss, garrisonScreen } from '@ui/screens/garrison';
-import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import type { Screen } from '@ui/screens/screen';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
-import type { UiFlags } from '../platform/flags';
-import type { TesterSession } from '../platform/tester/session';
 import { requestOpenTesterPanel } from '@ui/tester/install';
-import type { ReplayStore } from '../platform/storage/replay-store';
 import { requestPersistence } from '../platform/storage/idb-save-store';
 import { NEW_GAME_SCRIPT } from '../cinematics/chain';
-import type { Result, SaveStore } from '../platform/storage/save-store';
+import type { Result } from '../platform/storage/save-store';
 import { describeError } from '../platform/storage/export-import';
 import type { ArenaLaunch, MatchEnd } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import { replayViewerScreen } from './replay-viewer';
 import { persist, resultsScreen } from './flow-results';
 import { enemyAgent, toCoreSetup, toOutcome } from './flow-helpers';
+import { FlowState, type FlowCtx, type FlowDeps, type Pending } from './flow-ctx';
 
+export { FlowState };
+export type { FlowCtx, FlowDeps };
 export { RETRY_SAVE_ID, resultsScreen } from './flow-results';
 
 /** DOM id of the story-mode cinematic mount node. */
 export const CINEMATIC_ID = 'cinematic';
-
-export interface FlowDeps {
-  readonly store: SaveStore;
-  readonly flags: UiFlags;
-  readonly now: () => number;
-  readonly navigate: (route: string) => void;
-  /** Local replay store; only written to when recording is on. */
-  readonly replays: ReplayStore;
-  /** Tester-mode session; defaults to the app-wide one (off until the cheat code is entered). */
-  readonly tester?: TesterSession;
-}
-
-interface Pending {
-  readonly ui: UiSetup;
-  readonly seed: number;
-}
-
-/** Mutable flow state shared by the screen builders (one per AppFlow). */
-export class FlowState {
-  pending: Pending | undefined;
-  report: MatchReport | undefined;
-  /** Display name of the opponent lead (keys of OPPONENT_QUOTES), for the victory quote. */
-  opponentName: string | undefined;
-  lastReplay: ReplayFile | undefined;
-  /** Filled by the results screen's "Watch replay"; the viewer pops it once on mount. */
-  readonly watching: ReplayFile[] = [];
-  /** A finished match whose save failed; the results screen offers a retry. */
-  unsaved: SaveV2 | undefined;
-  saveError = '';
-  /** Chapter whose objectives the last result met (so the results screen can point at Current Objectives), or undefined. */
-  objectivesChapter: number | undefined;
-  failedOnce = false;
-}
-
-/** What the screen builders need from AppFlow. */
-export interface FlowCtx {
-  readonly deps: FlowDeps;
-  readonly state: FlowState;
-  readonly session: TesterSession;
-  seed(): number;
-  recording(): boolean;
-}
 
 /** The screen table AppFlow registers with the router. */
 export function flowScreens(ctx: FlowCtx): ScreenTable {
