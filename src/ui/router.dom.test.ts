@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { APP_TITLE, ROUTE_NAMES, routeTitle, startRouter, type ScreenTable } from './router';
+import { CHARACTERS } from '@core/menu-index';
+import { aboutScreen } from './screens/about';
+import { raceScreen } from './screens/race';
 import type { Screen, ScreenFactory } from './screens/screen';
 
 function table(events: string[]): ScreenTable {
@@ -84,6 +87,17 @@ describe('startRouter', () => {
     stop = startRouter(container, table(events));
     await goto('#about');
     expect(document.activeElement?.textContent).toBe('about');
+  });
+
+  it('focuses the real About and Race headings (tabindex -1), also for an unknown race', async () => {
+    const real = { ...table([]), about: aboutScreen, race: raceScreen } as ScreenTable;
+    stop = startRouter(container, real);
+    for (const hash of ['#about', `#race_${CHARACTERS[0]?.id ?? 'fiara'}`, '#race_zzz']) {
+      await goto(hash);
+      const h1 = container.querySelector('h1');
+      expect(h1?.tabIndex).toBe(-1);
+      expect(document.activeElement).toBe(h1);
+    }
   });
 
   it('Escape on a sub-screen goes back to the main menu', async () => {
