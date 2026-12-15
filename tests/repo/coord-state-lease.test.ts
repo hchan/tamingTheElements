@@ -43,7 +43,7 @@ describe('writeCoord lease', () => {
     const sp = join(process.cwd(), '.scratch', `coord-writer-${String(process.pid)}.ts`);
     mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
     writeFileSync(sp, `import { writeCoord } from '../tools/ci/coord-state';\nfor (let i = 0; i < 30; i++) writeCoord(${JSON.stringify(d)}, 'queue.md', String(process.argv[2]).repeat(2000));\n`);
-    const run = (c: string): Promise<number | null> => new Promise((res) => { spawn('corepack', ['pnpm', 'exec', 'tsx', sp, c], { cwd: process.cwd(), stdio: 'ignore' }).on('close', res); });
+    const run = (c: string): Promise<number | null> => new Promise((res) => { spawn('corepack', ['pnpm', 'exec', 'tsx', sp, c], { cwd: process.cwd(), stdio: 'ignore', timeout: 60_000 }).on('close', res); });
     const codes = await Promise.all([run('a'), run('b')]);
     rmSync(sp, { force: true });
     expect(codes).toEqual([0, 0]);
