@@ -25,28 +25,29 @@ export function extractElClasses(src: string): string[] {
 const ALLOWLIST: Readonly<Record<string, string>> = {
   padBindings: 'selector hook for the gamepad bindings section (dom and e2e tests, pad-bindings.ts); the section needs no own styling',
   rosterPick: 'selector hook for the roster pick view (e2e keyboard spec, arcade-versus-form tests); styled via vsStage',
+  vsRandom: 'e2e and dom selector hook for the Random button; styled via menuButton',
+  vsDaily: 'selector hook for the Daily and Survival buttons; styled via menuButton',
+  settingsForm: 'selector hook for settings-style forms; layout comes from the sibling class',
+  scFlip: 'showcase flip wrapper, a structural hook for the card animation',
+  scShadow: 'showcase shadow span, a structural hook',
+  tsRegion: 'tour map region list item, selector hook; list styling is inherited',
+  tourHudStage: 'selector hook; also addressed by id in tour e2e',
+  tsItem: 'team stack list item, selector hook (team-stack dom tests)',
+  tsAssist: 'team stack assist chip, selector hook; styled via vsAbility',
+  tsPanel: 'tour select panel, selector hook (dom test)',
+  tsFoe: 'tour select figure, selector hook; styled via tsMine and heroFace',
+  tsTeam: 'tour select team wrapper, selector hook',
+  heroTrap: 'selector hook for the trap ability row (e2e hero-trap-row); styled via heroAbility',
+  vsBenchFace: 'bench face selector hook (tour splash e2e); styled via heroFace',
+  vsBenchName: 'bench name selector hook (tour splash e2e); styled via vsName',
+  resultAvatar: 'selector hook carrying data-character (results dom test)',
 };
 
 /**
  * Scope: about 60 classes in these screens had no rule when the guard was added (measured 2026-12-15), more than a short allowlist can hold,
  * so these files are not scanned yet. Backlog, shrink only: style or drop the classes, then delete the file from this list.
  */
-const UNSCANNED_BACKLOG: readonly string[] = [
-  'arcade-versus.ts',
-  'daily-result-row.ts',
-  'guide.ts',
-  'help.ts',
-  'hero-panel.ts',
-  'menu-showcase.ts',
-  'objectives.ts',
-  'results.ts',
-  'settings-sections.ts',
-  'settings.ts',
-  'team-stack.ts',
-  'tour-map.ts',
-  'tour-select.ts',
-  'tour.ts',
-];
+const UNSCANNED_BACKLOG: readonly string[] = [];
 
 const allScreens = walk(resolve(root, 'src/ui/screens'), '.ts').filter((f) => !/\.test\.ts$/.test(f));
 const screens = allScreens.filter((f) => !UNSCANNED_BACKLOG.includes(f.slice(f.lastIndexOf('/') + 1)));

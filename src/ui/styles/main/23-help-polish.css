@@ -116,3 +116,73 @@
   border-collapse: collapse;
   margin: 0.4em auto;
 }
+/* Backlog shrink round 2 (ui-css-backlog-shrink-2): plain text blocks on Daily result, Guide, Help, Hero panel, Objectives, Results, Settings, Tour. */
+#menu .dailyResultStatus,
+#menu .dailyResultLine,
+#menu .dailyResultNote,
+#menu .guideEffect,
+#menu .helpKeysMoved,
+#menu .helpGamepadNote,
+#menu .objectiveLine,
+#menu .saveStatus,
+#menu .resultCaptured,
+#menu .settingsNote,
+#menu .settingsIntro,
+#menu .tourKeyNote,
+#menu .tsPathToBoss,
+#menu .tsPinName,
+#menu .tsTeamLabel {
+  margin: 0.3em 0;
+  color: var(--color-fg);
+}
+#menu .helpKeysMovedOk {
+  color: #ffe600;
+}
+#menu .helpPracticeLink {
+  color: #ffe600;
+  cursor: pointer;
+}
+#menu .guideVariants,
+#menu .guideWeatherCards,
+#menu .guideGemCards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin: 0.4em 0;
+  padding: 0;
+  list-style: none;
+}
+#menu .guideVariant {
+  text-align: left;
+}
+#menu .guideVariantName,
+#menu .resultCapturedHeading,
+#menu .tourFactValue,
+#menu .tourKey {
+  font-weight: bold;
+  color: #fff;
+}
+#menu .tourKeyRow {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+  margin: 0.2em 0;
+}
+#menu .settingsTransfer {
+  margin: 0.6em 0;
+}
+#menu .heroHead {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+#menu .heroMark,
+#menu .heroAbilityMark {
+  display: inline-block;
+  text-align: center;
+}
+#menu .abilityNoticeIcon {
+  width: 2em;
+  height: 2em;
+  vertical-align: middle;
+}
