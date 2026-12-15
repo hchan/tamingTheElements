@@ -252,6 +252,11 @@
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
+.heroLessonCounter {
+  margin: 0.15em 0 0;
+  font-style: italic;
+  opacity: 0.8;
+}
 .heroLessonList {
   display: flex;
   flex-direction: column;
