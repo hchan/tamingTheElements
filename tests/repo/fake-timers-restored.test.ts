@@ -30,6 +30,7 @@ describe('fake timers are restored', () => {
   it('every tracked test file that fakes timers also restores real ones', () => {
     const files: Record<string, string> = {};
     for (const f of trackedTests()) files[f] = readFileSync(join(ROOT, f), 'utf8');
+    expect(Object.keys(files).length, 'git ls-files listed no test files').toBeGreaterThan(0);
     const bad = missingRestore(files).filter((f) => !ALLOWLIST.includes(f));
     expect(bad, 'add vi.useRealTimers() in afterEach or a finally').toEqual([]);
   });
@@ -37,6 +38,7 @@ describe('fake timers are restored', () => {
   it('the allowlist has no stale entries', () => {
     const files: Record<string, string> = {};
     for (const f of trackedTests()) files[f] = readFileSync(join(ROOT, f), 'utf8');
+    expect(Object.keys(files).length, 'git ls-files listed no test files').toBeGreaterThan(0);
     const bad = missingRestore(files);
     expect(ALLOWLIST.filter((f) => !bad.includes(f))).toEqual([]);
   });

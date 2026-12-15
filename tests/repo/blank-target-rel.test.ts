@@ -21,7 +21,9 @@ function blankWithoutNoopener(text: string): boolean {
 
 describe('target _blank needs rel noopener', () => {
   it('every src file using _blank also sets noopener', () => {
-    const bad = walk(join(ROOT, 'src'))
+    const files = walk(join(ROOT, 'src'));
+    expect(files.length, 'walk of src found no files').toBeGreaterThan(0);
+    const bad = files
       .filter((f) => blankWithoutNoopener(readFileSync(f, 'utf8')))
       .map((f) => relative(ROOT, f));
     expect(bad).toEqual([]);
