@@ -10,7 +10,6 @@ import tseslint from 'typescript-eslint';
  * Remaining entries are intentional:
  *  - loading-splash-shot.spec.ts (1): `route.continue()` races page close when the shot ends; nothing to assert.
  *  - parity/helpers.ts (1): the tour splash may already be gone; the tap is best effort.
- *  - support/test.ts (1): best-effort fixture teardown that must not mask the test's own failure.
  */
 
 type Node = { type: string; [k: string]: unknown };

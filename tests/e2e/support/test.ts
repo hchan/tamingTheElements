@@ -50,7 +50,10 @@ export async function attachFailureCapture(testInfo: TestInfo, logs: readonly Co
     if (page && !page.isClosed()) {
       await testInfo.attach('tte-state.json', { body: await appSnapshot(page, CAPTURE_MS - 500), contentType: 'application/json' });
     }
-  })().catch(() => undefined);
+  })().catch((e: unknown) => {
+    // Capture is best effort and must not mask the test's own failure, but a broken capture is reported on the runner's stderr.
+    console.error(`[failureCapture] attach failed: ${e instanceof Error ? e.message : String(e)}`);
+  });
   const guard = new Promise<void>((resolve) => {
     setTimeout(resolve, CAPTURE_MS).unref();
   });
