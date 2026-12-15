@@ -61,6 +61,30 @@ describe('Board toggle', () => {
     }
   });
 
+  it('wires the label as accessible name, describedby to the sub line, and flips on click', () => {
+    for (const mk of [versus, tour]) {
+      mk(on);
+      const b = box() as HTMLInputElement;
+      const lab = document.querySelector<HTMLLabelElement>('label[for="boardToggle"]');
+      expect(lab?.htmlFor).toBe(b.id);
+      expect(lab?.control).toBe(b);
+      expect(b.labels?.[0]?.textContent).toBe('Board');
+      const descId = b.getAttribute('aria-describedby');
+      expect(descId).toBe('boardToggleSub');
+      const desc = document.getElementById(descId ?? '');
+      expect(desc?.textContent).toMatch(/board/i);
+      expect(desc?.textContent.length).toBeGreaterThan(0);
+      expect(document.getElementById('boardToggleRow')?.contains(desc)).toBe(true);
+      expect(b.tabIndex).toBe(0);
+      expect(b.checked).toBe(false);
+      b.click();
+      expect(b.checked).toBe(true);
+      b.click();
+      expect(b.checked).toBe(false);
+      document.body.replaceChildren();
+    }
+  });
+
   it('carries board in PickValues on Versus', () => {
     const start = vi.fn();
     const page = versus(on, start);
