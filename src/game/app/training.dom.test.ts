@@ -59,9 +59,12 @@ describe('training page when the session chunk fails to load', () => {
     run: () => undefined,
     stop: () => undefined,
   });
+  let setupAttempts = 0;
   const load = async (): Promise<typeof import('./training')> => {
     vi.resetModules();
+    setupAttempts = 0;
     vi.doMock('./training-setup', () => {
+      setupAttempts += 1;
       throw new Error('chunk gone');
     });
     return import('./training');
@@ -87,7 +90,8 @@ describe('training page when the session chunk fails to load', () => {
     const page = createTrainingPage(document, fakeRunner, { list: () => Promise.resolve([]) });
     document.body.append(page.root);
     page.dispose();
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => { expect(setupAttempts).toBeGreaterThan(0); });
+    await new Promise((r) => setTimeout(r, 0)); // one macrotask so the rejection handler runs
     expect(page.root.querySelector('[role="alert"]')).toBeNull();
     expect(page.root.querySelector('h1')?.textContent).toBe('Training');
   });
@@ -116,12 +120,14 @@ describe('training page when the hitbox overlay chunk fails to load', () => {
         return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, reset: () => undefined, start: () => undefined };
       },
     }));
-    vi.doMock('../fx/hitbox-overlay', () => { throw new Error('chunk gone'); });
+    let overlayAttempted = false;
+    vi.doMock('../fx/hitbox-overlay', () => { overlayAttempted = true; throw new Error('chunk gone'); });
     const { createTrainingPage } = await import('./training');
     const page = createTrainingPage(document, fakeRunner, { list: () => Promise.resolve([]) });
     document.body.append(page.root);
     await vi.waitFor(() => { expect(events.on).toHaveBeenCalled(); });
-    await new Promise((r) => setTimeout(r, 30));
+    await vi.waitFor(() => { expect(overlayAttempted).toBe(true); });
+    await new Promise((r) => setTimeout(r, 0)); // one macrotask so any unhandled rejection fires
     expect(rejections).toEqual([]);
     expect(page.root.querySelector('[role="alert"]')).toBeNull();
     page.dispose();
@@ -138,11 +144,13 @@ describe('training page Assist row', () => {
   });
   const open = async (opts: import('./training').TrainingPageOptions): Promise<{ root: HTMLElement; dispose: () => void }> => {
     vi.resetModules();
-    vi.doMock('./training-setup', () => ({ trainingSession: () => session }));
+    let started = false;
+    vi.doMock('./training-setup', () => ({ trainingSession: () => { started = true; return session; } }));
     const { createTrainingPage } = await import('./training');
     const page = createTrainingPage(document, fakeRunner, { list: () => Promise.resolve([]) }, opts);
     document.body.append(page.root);
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => { expect(started).toBe(true); });
+    await new Promise((r) => setTimeout(r, 0));
     return page;
   };
 
