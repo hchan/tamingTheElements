@@ -8,7 +8,7 @@ import { allowDisabledFileLoads, flushMicrotasks, stubIndexFetch } from './splas
 allowDisabledFileLoads();
 
 beforeEach(() => { sessionStorage.clear(); resetSplashIndexCache(); });
-afterEach(() => { document.body.replaceChildren(); vi.unstubAllGlobals(); });
+afterEach(() => { document.body.replaceChildren(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('Help header rotation counter recovery', () => {
   it.each([
@@ -34,5 +34,14 @@ describe('Help header rotation counter recovery', () => {
     await flushMicrotasks(8);
     expect(sessionStorage.getItem(HELP_SPLASH_COUNTER_KEY)).not.toBe(first);
     expect(first).toBe('1');
+  });
+
+  it.each(['getItem', 'setItem'] as const)('still shows a backdrop when sessionStorage.%s throws', async (method) => {
+    stubIndexFetch({});
+    vi.spyOn(sessionStorage, method).mockImplementation(() => { throw new Error('denied'); });
+    const node = document.createElement('header');
+    expect(() => { helpBackdrop(node); }).not.toThrow();
+    await flushMicrotasks(8);
+    expect(node.style.getPropertyValue('--splash-bg')).toContain('arena-');
   });
 });
