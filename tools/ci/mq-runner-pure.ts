@@ -42,16 +42,20 @@ export const mergeQueueArgs = (r: { branch: string; subject: string; fix: boolea
 /** rc 6 (merge lock held), rc 13 (PC gate frozen, non-fix row) and rc 17 (main checkout dirty: global, not the branch's fault) keep the row queued and wait; every other rc drops it. */
 export const keepsRow = (rc: number): boolean => rc === EXIT_MERGE_LOCKED || rc === EXIT_PC_FROZEN || rc === EXIT_DIRTY_MAIN;
 
-/** Drops blank lines and later lines for a branch already queued (first wins). */
+/** Drops blank lines and later lines for a branch already queued (first position wins); the kept row becomes the `--fix` variant when any duplicate is `--fix`. */
 export function dedupeQueue(lines: readonly string[]): string[] {
-  const seen = new Set<string>();
+  const idx = new Map<string, number>();
   const out: string[] = [];
   for (const l of lines) {
     if (!l.trim()) continue;
     const b = queueBranch(l);
-    if (seen.has(b)) continue;
-    seen.add(b);
-    out.push(l);
+    const at = idx.get(b);
+    if (at === undefined) {
+      idx.set(b, out.length);
+      out.push(l);
+    } else if (parseQueueLine(l).fix && !parseQueueLine(out[at] as string).fix) {
+      out[at] = queueLine(b, parseQueueLine(l).subject, true).trimEnd();
+    }
   }
   return out;
 }

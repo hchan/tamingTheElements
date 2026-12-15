@@ -14,6 +14,9 @@ describe('mq-runner dedupe', () => {
   it('keeps the first line per branch and drops blanks', () => {
     expect(dedupeQueue(['a\tone', '', 'b\ttwo', 'a\tone again', 'b\tx'])).toEqual(['a\tone', 'b\ttwo']);
   });
+  it('upgrades the first row to --fix when a later duplicate has --fix', () => {
+    expect(dedupeQueue(['a\tone', 'b\ttwo', 'a\tone again\t--fix'])).toEqual(['a\tone again\t--fix', 'b\ttwo']);
+  });
 });
 
 describe('mq-runner removeRow', () => {
