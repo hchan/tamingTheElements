@@ -22,6 +22,10 @@ test('SF preset: match HUD follows the layout', async ({ page }) => {
   await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(100)`);
   await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+  const slots = await page.evaluate<{ kind: string; label: string }[]>(`window.__TTE__.arena.actionSlots()`);
+  const labelOf = (kind: string): string | undefined => slots.find((s) => s.kind === kind)?.label;
+  expect(labelOf('charge'), 'the Charge box shows the SF preset key H').toBe('H');
+  expect(labelOf('cleanse'), 'the Cleanse box shows the SF preset key ;').toBe(';');
   if (SHOTS) await page.screenshot({ path: join(SHOTS, 'sf-preset-hud.png') });
   expect(errors).toEqual([]);
 });
