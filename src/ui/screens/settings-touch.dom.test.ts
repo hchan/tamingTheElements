@@ -22,6 +22,24 @@ describe('touchGroup / readTouchForm', () => {
     expect(form.querySelector<HTMLInputElement>('input[name=touchHaptics]')?.checked).toBe(false);
   });
 
+  it('puts each radio in one named radiogroup and gives it a label-derived name', () => {
+    const form = formFor({ size: 'auto', side: 'right', haptics: true });
+    const groups = [...form.querySelectorAll('[role=radiogroup]')];
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Button size', 'Button side']);
+    const radios = [...form.querySelectorAll<HTMLInputElement>('input[type=radio]')];
+    expect(radios).toHaveLength(5);
+    for (const radio of radios) {
+      const label = radio.closest('label');
+      expect(label?.textContent.trim()).toBeTruthy();
+      expect(label?.contains(radio)).toBe(true);
+      const owners = groups.filter((g) => g.contains(radio));
+      expect(owners).toHaveLength(1);
+      const expected = radio.name === 'touchSize' ? 'Button size' : 'Button side';
+      expect(owners[0]?.getAttribute('aria-label')).toBe(expected);
+    }
+    expect(groups.map((g) => g.querySelectorAll('input[type=radio]').length)).toEqual([3, 2]);
+  });
+
   it('round-trips a layout through the form', () => {
     const layout = { size: 'large', side: 'left', haptics: true } as const;
     expect(readTouchForm(formFor(layout))).toEqual(layout);
