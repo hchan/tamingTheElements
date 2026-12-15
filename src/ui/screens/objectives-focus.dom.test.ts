@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { newEmptyState, type SaveV2 } from '@core/menu-index';
 import { objectivesScreen } from './objectives';
 import { fakeStore } from './settings-kit';
@@ -21,8 +21,9 @@ it('keeps the focused heading node when the save loads (chapter 3)', async () =>
   h1.tabIndex = -1;
   h1.focus(); // as the router does
   expect(document.activeElement).toBe(h1);
-  await new Promise((r) => setTimeout(r, 0));
+  await vi.waitFor(() => {
+    expect(h1.textContent).toBe('Chapter 3 Objectives');
+  });
   expect(host.querySelector('h1')).toBe(h1);
   expect(document.activeElement).toBe(h1);
-  expect(h1.textContent).toBe('Chapter 3 Objectives');
 });

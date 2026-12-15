@@ -57,7 +57,7 @@ describe('rendered Settings screen sections', () => {
     document.body.append(root);
     screen = settings.settingsScreen(store);
     screen.mount(root);
-    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 5; i++) await Promise.resolve();
     const open = (id: string): boolean | undefined => root.querySelector<HTMLDetailsElement>(`#${id}`)?.open;
     const title = (id: string): string | undefined => root.querySelector(`#${id} > summary`)?.textContent ?? undefined;
     expect(title('settingsAudio')).toBe('Audio');

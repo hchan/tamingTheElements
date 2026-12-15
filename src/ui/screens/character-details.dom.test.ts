@@ -107,14 +107,14 @@ describe('character details screen in the DOM', () => {
     })('h0');
     screen.mount(host);
     current = { screen, host };
-    await new Promise((r) => setTimeout(r, 0));
+    await Promise.resolve();
     expect(host.textContent).toContain('Could not load your heroes. Try again.');
     expect(host.textContent).not.toContain('Unknown character');
     const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Retry');
     expect(retry).toBeDefined();
     expect(host.querySelector('a.menuLink')?.getAttribute('href')).toBe('#garrison');
     retry?.click();
-    await new Promise((r) => setTimeout(r, 0));
+    await Promise.resolve();
     expect(host.querySelector('h1')?.textContent).toBe('Fiara');
     expect(host.textContent).not.toContain('Could not load');
   });
