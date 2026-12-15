@@ -30,6 +30,16 @@ describe('heroLessonBlock', () => {
     expect(rows.length).toBe(lessonsFor(FIARA).filter(Boolean).length);
     for (const r of rows) expect(r.querySelector('.heroLessonTip')?.textContent).toMatch(/^Try: ./);
   });
+  it('shows a Watch line only for lessons that carry a counter', () => {
+    const hero = CHARACTERS.find((c) => lessonsFor(c.id).some((l) => l?.counter))?.id as CharacterId;
+    const withCounter = lessonsFor(hero).filter((l) => l?.counter);
+    expect(withCounter.length).toBeGreaterThan(0);
+    const rows = [...(heroLessonBlock(hero)?.querySelectorAll('.heroLessonRow') ?? [])];
+    const watched = rows.filter((r) => r.querySelector('.heroLessonCounter'));
+    expect(watched.length).toBe(withCounter.length);
+    expect(watched[0]?.querySelector('.heroLessonCounter')?.textContent).toBe(`Watch: ${withCounter[0]?.counter}`);
+    expect(rows.length).toBeGreaterThan(watched.length);
+  });
   it('shows the live key and pad prompt for each ability box, following rebinds', () => {
     const heads = (): string[] => [...(heroLessonBlock(FIARA)?.querySelectorAll('.heroLessonName') ?? [])].map((h) => h.textContent);
     expect(heads()[0]).toContain('(1 / A)');
