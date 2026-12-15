@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newEmptyState, type SaveV2 } from '@core/menu-index';
 import {
   DEFAULT_BINDINGS,
@@ -31,7 +31,9 @@ afterEach(() => {
 });
 
 const status = (): string => root.querySelector('[role="status"]')?.textContent ?? '';
-const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+const flush = async (): Promise<void> => {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+};
 
 describe('keyBindingsScreen (DOM)', () => {
   it('renders one row per rebindable action with two key buttons and descriptive aria-labels', () => {
@@ -304,8 +306,9 @@ describe('key and gamepad capture are exclusive', () => {
   const open = async (): Promise<void> => {
     screen = keyBindingsScreen();
     screen.mount(root);
-    await flush();
-    await flush();
+    await vi.waitFor(() => {
+      expect(document.getElementById('pad-pause')).not.toBeNull();
+    });
   };
   const capturing = (id: string): boolean => btn(id).classList.contains('keyCapturing');
 

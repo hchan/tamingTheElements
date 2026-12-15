@@ -23,8 +23,6 @@ function ALLOW_MAIN(): string[] {
     'src/game/app/replay-viewer.dom.test.ts',
     'src/ui/screens/arcade-versus-results.dom.test.ts',
     'src/ui/screens/character-details.dom.test.ts',
-    'src/ui/screens/key-bindings-initial.dom.test.ts',
-    'src/ui/screens/key-bindings.dom.test.ts',
     'src/ui/screens/objectives-focus.dom.test.ts',
     'src/ui/screens/settings-sections.dom.test.ts',
   ];
