@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runPc, runQueued, runRouted, type Deps } from '../../tools/ci/e2e-route';
 import type { Remote } from '../../tools/ci/pc-remote';
 import { CtlError, type QueueClient } from '../../tools/gpu-queue/client';
@@ -153,7 +153,9 @@ describe('runPc against the fake ssh', () => {
         const ctl = new AbortController();
         const err = sink();
         const pr = runRouted(P('run', '--full'), ENV, root, { ...deps(okBody, sink(), err), queue: q }, fakeIo([UP]), ctl.signal);
-        await new Promise((r) => setTimeout(r, 200));
+        await vi.waitFor(() => {
+          expect(q.submits).toHaveLength(1);
+        });
         ctl.abort();
         expect(await pr).toBe(130);
         expect(q.cancels).toEqual([expect.stringMatching(/^raw-\d{8}-\d{6}-full-/)]);
@@ -166,7 +168,9 @@ describe('runPc against the fake ssh', () => {
         const ctl = new AbortController();
         const err = sink();
         const pr = runRouted(P('run', '--full'), ENV, root, { ...deps(okBody, sink(), err), queue: q }, fakeIo([UP]), ctl.signal);
-        await new Promise((r) => setTimeout(r, 200));
+        await vi.waitFor(() => {
+          expect(q.submits).toHaveLength(1);
+        });
         ctl.abort();
         expect(await pr).toBe(130);
         expect(err.text()).toMatch(/--pc-cancel raw-\d{8}-\d{6}-full-/);
