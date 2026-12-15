@@ -11,11 +11,16 @@ import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
 import { isFrozen, lockRootFor } from './merge-queue-pure';
 import { releaseClaims } from './pool-claim-store';
 import { coordDir, readCoord } from './coord-state';
-import { EXIT_STALE_BASE, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, type QueueIo, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
+import { EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, type QueueIo, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 async function main(): Promise<void> {
+  const argsError = runnerArgsError(process.argv.slice(2));
+  if (argsError) {
+    console.error(argsError);
+    process.exit(2);
+  }
   const q = process.argv[2] ?? join(mqDir(), 'mq.queue');
   if (!existsSync(q)) writeFileSync(q, '');
   const common = resolve(spawnSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).stdout.trim());
