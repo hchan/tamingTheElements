@@ -31,6 +31,7 @@ import type { ArenaLaunch } from './launch';
 import { HUD_SCENE } from './Hud';
 import type { Hud } from './Hud';
 import { setterProbe } from './arena-probe-setters';
+import { mountGpuLayerProbe } from './gpu-layer-probe';
 
 /** What the test probe reads from the Arena: the scene, the sim, and getters for state that is created later (test builds only). */
 export interface ArenaProbeContext {
@@ -278,4 +279,16 @@ export function createArenaProbe(c: ArenaProbeContext): ArenaProbe {
     ...setterProbe(c),
     ...driveProbe(c),
   };
+}
+
+/** Test-build-only: publish the probe on `window.__TTE__` (the env guard lets production builds strip it). */
+export function installArenaProbe(sceneKey: string, c: ArenaProbeContext): void {
+  if (!(import.meta.env.DEV || import.meta.env.MODE === 'test')) return;
+  const hook = window.__TTE__;
+  if (!hook) return;
+  // `&manual=1` starts paused so e2e controls every tick (no real-time ticks before the first step).
+  if (new URLSearchParams(window.location.search).has('manual')) c.driver.pause();
+  hook.scene = sceneKey;
+  hook.gpuLayer = (count) => mountGpuLayerProbe(c.scene, count);
+  hook.arena = createArenaProbe(c);
 }

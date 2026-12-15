@@ -1,7 +1,6 @@
 import { loadArenaPan } from './arena-pan-load';
 import { GEMS_REGISTRY_KEY } from '../hud/gem-buff-chip';
 import { mountShakeScroll } from '../fx/camera-shake';
-import { mountGpuLayerProbe } from './gpu-layer-probe';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
 import { lingerSession } from '../net/linger';
 import { PlayOnce } from '../net/play-once';
@@ -57,7 +56,7 @@ import { DEMO_SETUP, buildMatchEnd, firstBackdropElement, demoMatch, effectsHeld
 import { HUD_SCENE, type HudData } from './Hud';
 import { destroyArenaParts, removeProbeHook } from './arena-teardown';
 import { stepOnline } from './arena-online-step';
-import { createArenaProbe } from './arena-probe';
+import { installArenaProbe } from './arena-probe';
 import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
 import type { StageMusic } from '../audio/stage-music-hook';
@@ -296,17 +295,11 @@ export class Arena extends Phaser.Scene {
     }
   }
 
-  /** Test-build-only hook (statically removed from production builds). */
+  /** Test-build-only hook (statically removed from production builds; see installArenaProbe). */
   private installProbe(world: SimWorld, driver: FixedStepDriver): void {
-    if (!(import.meta.env.DEV || import.meta.env.MODE === 'test')) return;
-    const hook = window.__TTE__;
     const view = this.view;
-    if (!hook || !view) return;
-    // `&manual=1` starts paused so e2e controls every tick (no real-time ticks before the first step).
-    if (new URLSearchParams(window.location.search).has('manual')) driver.pause();
-    hook.scene = ARENA_SCENE;
-    hook.gpuLayer = (count) => mountGpuLayerProbe(this, count);
-    hook.arena = createArenaProbe({
+    if (!view) return;
+    installArenaProbe(ARENA_SCENE, {
       scene: this, world, view, driver,
       launch: () => this.launch,
       session: () => this.session,
