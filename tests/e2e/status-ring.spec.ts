@@ -123,17 +123,18 @@ for (const reduced of [false, true]) {
     // Sprite idle motion with no status, over the same 5 ticks used for the speed ring below.
     await page.evaluate(`window.__TTE__.arena.step(5)`);
     await frames(page);
-    const noise = await pixelDiff(page, none.get(right) ?? Buffer.alloc(0), await shot(page, `none-later-${mode}`, right));
-    // The sprite's own idle animation is not part of the ring, and one 5-tick window can land on a still stretch of it (idle-noise 0 on the PC in reduced motion) while the tide window lands on a frame change. So the reduced-motion bound uses the worst 5-tick window over a short sweep.
-    // Only the reduced-motion bound reads worstNoise, so the normal-motion variant skips the 10-shot sweep (about 2 min on the PC) and keeps the single window.
-    const sweep: Buffer[] = [];
-    for (let k = 0; k < (reduced ? 10 : 0); k++) {
-      await page.evaluate(`window.__TTE__.arena.step(1)`);
-      await frames(page);
-      sweep.push(await shot(page, `none-sweep${String(k)}-${mode}`, right));
-    }
+    let prevIdle = await shot(page, `none-later-${mode}`, right);
+    const noise = await pixelDiff(page, none.get(right) ?? Buffer.alloc(0), prevIdle);
+    // The sprite's own idle animation is not part of the ring, and one 5-tick window can land on a still stretch of it (idle-noise 0 on the PC in reduced motion) while the tide window lands on a frame change. So the reduced-motion bound uses the worst 5-tick window over a short run of consecutive windows.
+    // Only the reduced-motion bound reads worstNoise, so the normal-motion variant keeps the single window. Each extra window is ONE shot (5 ticks after the previous one) instead of the old 1-tick sweep that needed two shots per extra window: the nightly on d8d6dd8 hit the 300 s limit (216 s on a quiet PC run, about 10 s per shot).
     worstNoise = noise;
-    for (let k = 5; k < sweep.length; k++) worstNoise = Math.max(worstNoise, await pixelDiff(page, sweep[k - 5] ?? Buffer.alloc(0), sweep[k] ?? Buffer.alloc(0)));
+    for (let k = 0; k < (reduced ? 5 : 0); k++) {
+      await page.evaluate(`window.__TTE__.arena.step(5)`);
+      await frames(page);
+      const next = await shot(page, `none-win${String(k)}-${mode}`, right);
+      worstNoise = Math.max(worstNoise, await pixelDiff(page, prevIdle, next));
+      prevIdle = next;
+    }
     test.info().annotations.push({ type: 'idle-noise-px', description: `${String(noise)} (worst ${String(worstNoise)})` });
     }
     // One tile per status (a tight crop on the hero) plus a no-ring control.
@@ -154,14 +155,15 @@ for (const reduced of [false, true]) {
         const settled = await shot(page, `${name}-settled-${mode}`, id);
         await page.evaluate(`window.__TTE__.arena.step(5)`);
         await frames(page);
-        const moved = await pixelDiff(page, settled, await shot(page, `${name}-later-${mode}`, id));
+        const later = await shot(page, `${name}-later-${mode}`, id);
+        const moved = await pixelDiff(page, settled, later);
         // One 5-tick window can land on a quiet ripple phase (bimodal: 5.4k vs 21k px), so with motion on take the largest of three consecutive windows.
         // Reduced motion: the sprite's idle frame change can land in one window (16k px seen once), so a held ring is judged by the smallest of three windows; a moving ring would be large in all of them.
         // Cause (diagnosed from the code, not measured): the ring is drawn from view.tick, which only changes on arena.step, so the ring itself is deterministic; the flake is the hero sprite's idle frame landing inside one window (16k px) or none (0 px). Only fixed-tick stepping is used here; five consecutive windows make a "held" verdict need a quiet window with more chances to avoid the sprite frame change.
         let largest = moved;
         let smallest = moved;
         {
-          let prev = await shot(page, `${name}-w1-${mode}`, id);
+          let prev = later; // same tick as the w1 shot it replaces
           for (let w = 2; w <= 5; w++) {
             await page.evaluate(`window.__TTE__.arena.step(5)`);
             await frames(page);
