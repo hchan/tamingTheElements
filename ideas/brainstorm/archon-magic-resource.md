@@ -1,7 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
-sim: yes (new state field, SIM_VERSION bump) | size: big | blocked-by: design approval; CC/spell set
+sim: yes (new state field, SIM_VERSION bump) | size: big | blocked-by: none (design decided 2026-12-14, owner delegated design decisions, see docs/design/archon-magic.md)
 priority: medium
 ---
 
