@@ -393,6 +393,9 @@ describe('Escape and unmount', () => {
   });
 });
 
+const nextTurn = (): Promise<void> => new Promise<void>((r) => {
+  (globalThis as unknown as { setImmediate: (f: () => void) => void }).setImmediate(r);
+});
 const proc = (globalThis as unknown as { process: { on: (e: string, f: (r: unknown) => void) => void; off: (e: string, f: (r: unknown) => void) => void } }).process;
 describe('stage card when the tour-select chunk fails to load', () => {
   const rejections: unknown[] = [];
@@ -422,7 +425,8 @@ describe('stage card when the tour-select chunk fails to load', () => {
     ($('arcadeHero2') as HTMLSelectElement).value = B;
     ($('arcadeHero3') as HTMLSelectElement).value = C;
     document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-    await new Promise((r) => setTimeout(r, 30));
+    await nextTurn();
+    await nextTurn();
     expect(rejections).toEqual([]);
     expect(host.querySelector('#tourStage')).not.toBeNull();
   });

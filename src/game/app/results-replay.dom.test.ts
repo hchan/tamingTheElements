@@ -40,8 +40,9 @@ describe('replayButtons', () => {
     expect(status?.id).toBe('downloadReplayStatus');
     expect(status?.getAttribute('role')).toBe('status');
     d?.click();
-    await new Promise((r) => setTimeout(r, 10));
-    expect(status?.textContent).toBe('Download failed. Try again.');
+    await vi.waitFor(() => {
+      expect(status?.textContent).toBe('Download failed. Try again.');
+    });
     expect(d?.textContent).toBe('Download replay');
     d?.click();
     expect(status?.textContent).toBe('');
