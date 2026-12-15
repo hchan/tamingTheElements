@@ -2,6 +2,8 @@
 
 /** lastGreenSha older than this is not trusted as the night's target. */
 export const LAST_GREEN_MAX_AGE_MS = 6 * 3_600_000;
+/** nightly:submit refuses a last-green target more than this many commits behind main (it cannot prove main); `--allow-stale` overrides. */
+export const MAX_TARGET_BEHIND_COMMITS = 30;
 /** `TTE_NIGHTLY_TARGET=tip` restores the old behaviour: tip of main, Mac precheck, no unchanged-night skip. */
 export const TARGET_ENV = 'TTE_NIGHTLY_TARGET';
 
