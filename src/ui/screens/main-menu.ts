@@ -2,7 +2,7 @@ import { migrate, objectivesMet } from '@core/menu-index';
 import type { SaveV2 } from '@core/menu-index';
 import { el, navigateHash } from '../dom';
 import { installTabWrap } from '../tab-wrap';
-import { activeSaveStorage } from '../../game/platform/tester/session';
+import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
 import { showMenuVersionStamp, versionStamp } from '../version';
 import type { ScreenFactory } from './screen';
@@ -60,13 +60,15 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveV2 | null {
 }
 
 export interface MainMenuDeps {
-  readonly load: () => SaveV2 | null;
+  /** The save for the enable rules; may be async (SaveStore). A rejected or failed load counts as no save. */
+  readonly load: () => SaveV2 | null | Promise<SaveV2 | null>;
   readonly navigate: (route: string) => void;
 }
 
-function browserDeps(): MainMenuDeps {
+export function browserMainMenuDeps(): MainMenuDeps {
+  const store = createSaveStore(() => Date.now());
   return {
-    load: () => loadSave(activeSaveStorage()),
+    load: () => store.load().then((r) => (r.ok ? r.value : null), () => null),
     navigate: navigateHash,
   };
 }
@@ -79,8 +81,10 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
     let removeTabWrap: (() => void) | null = null;
     return {
       mount(container) {
-        const d = deps ?? browserDeps();
-        const state = menuState(d.load());
+        const d = deps ?? browserMainMenuDeps();
+        // First paint uses the no-save state; the entries refresh once the SaveStore answers (the localStorage mirror can be stale).
+        const state = menuState(null);
+        const rows: { btn: HTMLButtonElement; item: MenuItem }[] = [];
         const page = el('div', 'menuPage');
         page.append(el('h1', 'heading', 'Taming the Elements'));
         const list = el('ul', 'mainMenuList');
@@ -91,6 +95,7 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
           // A native button: Tab-focusable, Enter and Space activate, and disabled entries are announced as such.
           const btn = el('button', on ? 'clickable' : 'notClickableYet', item.label);
           btn.type = 'button';
+          rows.push({ btn, item });
           btn.disabled = !on;
           // Every entry carries a plain-words subline: drawn by CSS from data-sub, announced via aria-describedby. The name stays the bare label.
           btn.dataset.sub = item.sub;
@@ -102,11 +107,9 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
           // Online is the one featured (gold) entry; Play keeps first focus; Settings and Help are the quiet two-up row.
           if (item.route === 'online') btn.classList.add('menuFeatured');
           if (item.route === 'settings' || item.route === 'help') li.classList.add('menuMinor');
-          if (on) {
-            btn.addEventListener('click', () => {
-              d.navigate(item.route);
-            });
-          }
+          btn.addEventListener('click', () => {
+            if (!btn.disabled) d.navigate(item.route);
+          });
           li.append(btn, subEl);
           list.append(li);
         }
@@ -125,6 +128,19 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
         removeTabWrap = installTabWrap(() => list, 'button');
         // Decorative hero layer, its own lazy chunk (aria-hidden, no pointer, no focus; WP M1).
         alive = true;
+        void Promise.resolve()
+          .then(() => d.load())
+          .catch((): null => null)
+          .then((save) => {
+            if (!alive) return;
+            const next = menuState(save);
+            for (const { btn, item } of rows) {
+              const on = item.enabled(next);
+              btn.disabled = !on;
+              btn.className = on ? 'clickable' : 'notClickableYet';
+              if (item.route === 'online') btn.classList.add('menuFeatured');
+            }
+          });
         void import('./menu-showcase')
           .then((m) => {
             if (alive) removeShowcase = m.mountShowcase(container);
