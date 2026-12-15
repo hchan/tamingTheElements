@@ -94,6 +94,15 @@ describe('AppFlow.screens', () => {
     const r = await rig({ record: true });
     const s = r.screens.replay(null);
     s.mount(r.host);
+    expect(r.replays.list).toHaveBeenCalledTimes(1);
+    s.unmount();
+  });
+
+  it('without the recording flag the replay screen gets no store', async () => {
+    const r = await rig({ record: false });
+    const s = r.screens.replay(null);
+    s.mount(r.host);
+    expect(r.replays.list).not.toHaveBeenCalled();
     s.unmount();
   });
 });
