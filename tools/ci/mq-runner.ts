@@ -8,9 +8,10 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSy
 import { mqDir } from './mq-dir';
 import { join, resolve } from 'node:path';
 import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
-import { isFrozen } from './merge-queue-pure';
+import { isFrozen, lockRootFor } from './merge-queue-pure';
+import { releaseClaims } from './pool-claim-store';
 import { coordDir, readCoord } from './coord-state';
-import { EXIT_STALE_BASE, RUNNER_LOG, dedupeQueue, dedupeRaw, rewriteQueue, type QueueIo, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
+import { EXIT_STALE_BASE, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, type QueueIo, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -51,9 +52,10 @@ async function main(): Promise<void> {
     }
     const scan = scanMarkers();
     const rc = rcWithMarkers(mergeRc, scan);
-    const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}`;
+    const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}${refusalSuffix(rc)}`;
     console.log(done);
     appendFileSync(join(mqDir(), RUNNER_LOG), `${done}\n`);
+    if (rc === 0) for (const slug of claimSlugsFor(branch, subject)) releaseClaims(lockRootFor(common), slug); // landed: free its pool claims even if isMerged missed it
     const dir = coordDir(common);
     const brief = resolveBrief(branch, subject, rc, readCoord(dir, 'ready.md'), scan.first);
     if (brief) {
