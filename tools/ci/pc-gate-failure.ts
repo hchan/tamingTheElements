@@ -1,13 +1,12 @@
 /** PC gate failure parsing: log and gate-summary analysis behind the status failure detail (split from pc-gate-logic.ts, which re-exports it). Pure, no IO. */
 import { SKIPPED_EXIT, SKIP_BUILD_FAILED } from './gate-pure';
 import { clockStepLines } from './clock-step';
+import { stripAnsi } from './e2e-report';
 
 /** Max lines of failure detail and of raw log tail kept in the status (idea pc-gate-status-failure-detail). */
 export const FAILURE_DETAIL_MAX = 10;
 export const LOG_TAIL_LINES = 40;
 const DETAIL_LINE_MAX = 200;
-// eslint-disable-next-line no-control-regex -- matches the ESC byte of ANSI colour codes
-const ANSI = /\u001b\[[0-9;]*m/g;
 const DETAIL_PATTERNS: readonly RegExp[] = [
   /^\s*\/?[\w@./-]+\.\w+:\d+:\d+\s+(?:error|warning)\b/, // eslint (unix formatter)
   /^\s*\d+:\d+\s+error\s+/, // eslint (stylish, line under a file header)
@@ -18,7 +17,7 @@ const DETAIL_PATTERNS: readonly RegExp[] = [
   /^(?:FAILED|FLAKY)\s+\S+:\d+\s/, // router end-of-run summary (e2e-report.ts renderFailureSummary): spec file:line and title
   /^RUN ENDED WITHOUT A REPORTER SUMMARY/, // the same summary when the run died before the reporter finished
 ];
-const clean = (raw: string): string => raw.replace(ANSI, '').trimEnd();
+const clean = (raw: string): string => stripAnsi(raw).trimEnd();
 
 /**
  * Pure: the first failing lines (lint file:line, tsc errors, vitest FAIL names, playwright failure headings) from a job
@@ -61,7 +60,7 @@ export const CAUSE_NO_VITEST_SUMMARY = 'log ended without a vitest summary';
 
 /** A vitest run started (RUN header or test-file progress) but no `Test Files` summary line followed: the job died or was cut off mid-run. */
 export function logCause(log: string): string | null {
-  const text = log.replace(ANSI, '');
+  const text = stripAnsi(log);
   const started = /^\s*RUN\s+v\d/m.test(text) || /^\s*(?:✓|×|❯)\s+\S+\.test\.ts/m.test(text);
   return started && !/^\s*Test Files\s/m.test(text) ? CAUSE_NO_VITEST_SUMMARY : null;
 }
@@ -116,7 +115,7 @@ export const NEVER_STARTED_STAGE = 'none (never started)';
  */
 export function busyGuardCause(log: string, rc: number): string | null {
   if (rc !== 95) return null;
-  const text = log.replace(ANSI, '');
+  const text = stripAnsi(log);
   const m = /^PC busy: (load \d+, MemAvailable \d+ kB|lock wait timed out)/m.exec(text);
   if (!m) return null;
   const after = /job end rc=95 after (\d+)s/.exec(text);
@@ -149,9 +148,9 @@ export function analyzeFailure(log: string, rc: number, stage: string | null, ra
   const tail = logTail(log, redactFn);
   const info: FailureInfo = { detail, tail, cause: logCause(log), stage, exitCode: rc, rawId };
   info.stageTail = stageOutputTail(log, stage, redactFn);
-  const clock = clockStepLines(log.replace(ANSI, ''));
+  const clock = clockStepLines(stripAnsi(log));
   if (clock.length > 0) info.clock = clock;
-  if (detail.length === 0 && !/^\s*Test Files\s/m.test(log.replace(ANSI, ''))) {
+  if (detail.length === 0 && !/^\s*Test Files\s/m.test(stripAnsi(log))) {
     const sec = summary ? (summary.stages.find((st) => st.name === stage)?.sec ?? summary.stages.reduce((a, st) => a + st.sec, 0)) : null;
     info.noSummary = `log ended without summary after ${tail[tail.length - 1] ?? '(empty log)'}; exit ${String(rc)}, elapsed ${sec === null ? '?' : String(sec)} s`;
   }

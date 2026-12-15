@@ -1,6 +1,7 @@
 // Nightly fix loop, failure extraction, the headless claude call, prompt and per-round triage. Pure move out of nightly-fix-logic.ts (which re-exports it); no git, clock or claude here (the one fs read is the optional claude-env file).
 import { existsSync, readFileSync } from 'node:fs';
 import { redact } from './redact';
+import { stripAnsi } from './e2e-report';
 import type { TestRef } from './nightly-status';
 import { specPath } from './nightly-fix-logic-paths';
 import { ROUND_BUDGET_USD } from './nightly-fix-logic-schedule';
@@ -18,11 +19,9 @@ interface PwNode {
   specs?: { title?: string; file?: string; tests?: { results?: PwRes[] }[] }[];
   suites?: PwNode[];
 }
-// eslint-disable-next-line no-control-regex
-const ANSI = /\u001b\[[0-9;]*m/g;
 /** Error text goes into the prompt and the report: no ANSI, no hosts or home paths (redact), no absolute paths. */
 export function scrub(s: string): string {
-  return redact(s.replace(ANSI, ''))
+  return redact(stripAnsi(s))
     .replace(/(?<![\w.:/~-])\/(?:[\w.@+-]+\/)+[\w.@+-]*/g, '<path>')
     .replace(/(?<![\w])[A-Za-z]:\\(?:[^\\\s]+\\)*[^\\\s]*/g, '<path>');
 }
