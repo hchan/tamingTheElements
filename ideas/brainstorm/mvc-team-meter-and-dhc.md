@@ -1,7 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
-sim: yes (team meter in SimState.teams; SIM_VERSION bump) | size: large | blocked-by: owner design call on METER_BAR and super archetypes
+sim: yes (team meter in SimState.teams; SIM_VERSION bump) | size: large | design decided 2026-12-14, see docs/design/delayed-hyper.md
 priority: medium
 ---
 
