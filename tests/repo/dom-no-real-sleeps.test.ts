@@ -20,8 +20,6 @@ function domTests(dir: string): string[] {
 const ALLOWLIST_MAIN = new Set<string>(ALLOW_MAIN());
 function ALLOW_MAIN(): string[] {
   return [
-    'src/game/app/board-open.dom.test.ts',
-    'src/game/app/board-route-screens.dom.test.ts',
     'src/game/app/main.dom.test.ts',
     'src/game/app/online-route.dom.test.ts',
     'src/game/app/replay-viewer.dom.test.ts',

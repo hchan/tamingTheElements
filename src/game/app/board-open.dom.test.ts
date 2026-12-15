@@ -21,8 +21,7 @@ vi.mock('../boot/phaser-config', () => ({
 import { launchBoard, openBoard } from './board-open';
 
 const settle = async (): Promise<void> => {
-  for (let i = 0; i < 20; i++) await Promise.resolve();
-  await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 50; i++) await Promise.resolve();
 };
 let battle: HTMLElement;
 
