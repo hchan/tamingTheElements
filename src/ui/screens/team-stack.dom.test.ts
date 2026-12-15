@@ -216,6 +216,40 @@ describe('assist chip', () => {
     const chip = s.el.querySelector('.tsAssist');
     expect(chip?.textContent).toBe('Assist: Anti-air');
     s.update(props([{ state: 'mine', hero: pax }]));
-    expect(s.el.querySelector('.tsAssist')).toBeNull();
+    expect(s.el.querySelector<HTMLElement>('.tsAssist')?.hidden ?? true).toBe(true);
+  });
+});
+
+describe('assist variant picker', () => {
+  const hero = { ...pax, assist: 'Assist: Pressure', assistVariants: 2 };
+  const pick = (s: { el: HTMLElement }) => s.el.querySelector<HTMLButtonElement>('.tsAssistPick') as HTMLButtonElement;
+
+  it('is hidden while assists are off (no assist text)', () => {
+    const { s } = make([{ state: 'mine', hero: { ...pax, assistVariants: 2 } }]);
+    expect(s.el.querySelector('.tsAssistPick')).toBeNull();
+  });
+  it('shows the alpha label with an aria label', () => {
+    const { s } = make([{ state: 'mine', hero }]);
+    expect(pick(s).hidden).toBe(false);
+    expect(pick(s).textContent).toContain('Assist Alpha: Pressure');
+    expect(pick(s).getAttribute('aria-label')).toMatch(/Assist Alpha: Pressure.*left or right/);
+    expect(pick(s).textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+  it('cycles with left and right arrows, wrapping', () => {
+    const { s } = make([{ state: 'mine', hero }]);
+    const key = (k: string) => pick(s).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    key('ArrowRight');
+    expect(pick(s).textContent).toContain('Assist Beta:');
+    key('ArrowRight');
+    expect(pick(s).textContent).toContain('Assist Alpha:');
+    key('ArrowLeft');
+    expect(pick(s).textContent).toContain('Assist Beta:');
+    expect(pick(s).getAttribute('aria-label')).toContain('Assist Beta:');
+  });
+  it('cycles on click and keeps the choice across updates', () => {
+    const { s } = make([{ state: 'mine', hero }]);
+    pick(s).click();
+    s.update(props([{ state: 'mine', hero }]));
+    expect(pick(s).textContent).toContain('Assist Beta:');
   });
 });

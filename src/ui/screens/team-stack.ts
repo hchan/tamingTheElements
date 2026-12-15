@@ -1,6 +1,7 @@
 import '../styles/team-stack.css';
 import '../styles/team-reveal.css';
 import { getPrefs } from '../../game/platform/a11y/prefs';
+import { assistVariantText, stepAssistVariant } from './assist-label';
 
 /** One numbered team stack ("1 Starter / 2 Tag / 3 Tag"), rendered from plain props. No pick-model import. */
 
@@ -17,6 +18,8 @@ interface StackHero {
   abilitiesTitle?: string;
   /** Assist type text such as "Assist: Anti-air"; set only while assists are on. */
   assist?: string;
+  /** Number of assist variants (alpha/beta/gamma); the picker chip is shown only with `assist` set and 2 or more. */
+  assistVariants?: number;
 }
 
 type StackRowState = 'mine' | 'suggested' | 'empty';
@@ -83,6 +86,8 @@ interface RowView {
   role: HTMLElement;
   detail: HTMLElement;
   next: HTMLElement;
+  /** Created on first use so an assist-off screen has no button at all. */
+  pick?: HTMLButtonElement;
 }
 
 function buildRow(): RowView {
@@ -126,14 +131,33 @@ function fillDetail(d: HTMLElement, row: StackRow): void {
     }
     d.append(abil);
   }
-  if (hero.assist) d.append(el('span', 'vsAbility tsAssist', hero.assist));
   if (row.state === 'mine') {
     const rm = el('span', 'tsRemove', 'Remove');
     d.append(rm);
   }
 }
 
-function paintRow(v: RowView, row: StackRow, i: number): void {
+/** The assist type line: a variant picker chip with 2 or more variants, else plain text; hidden without `assist` (assists off). */
+function paintAssist(v: RowView, hero: StackHero | undefined, variant: number): void {
+  if (!v.pick) {
+    if (!hero?.assist) return;
+    // A sibling of the row button (a button inside a button is invalid).
+    v.pick = el('button', 'vsAbility tsAssist tsAssistPick');
+    v.pick.type = 'button';
+    v.li.append(v.pick);
+  }
+  const pick = v.pick;
+  const cycles = !!hero?.assist && (hero.assistVariants ?? 0) > 1;
+  const text = hero?.assist ? ((cycles ? assistVariantText(hero.id, variant) : undefined) ?? hero.assist) : undefined;
+  pick.hidden = text === undefined;
+  if (text === undefined) return;
+  pick.textContent = cycles ? `\u25C0 ${text} \u25B6` : text;
+  pick.disabled = !cycles;
+  if (cycles) pick.setAttribute('aria-label', `${text}. Press left or right arrow to change the assist`);
+  else pick.setAttribute('aria-label', text);
+}
+
+function paintRow(v: RowView, row: StackRow, i: number, variant = 0): void {
   const { li, btn } = v;
   li.hidden = row.hidden === true;
   btn.disabled = row.hidden === true;
@@ -153,6 +177,7 @@ function paintRow(v: RowView, row: StackRow, i: number): void {
   v.num.textContent = String(i + 1);
   v.role.textContent = slotRole(i);
   fillDetail(v.detail, row);
+  paintAssist(v, row.hero, variant);
 }
 
 function endReveal(b: HTMLElement): void {
@@ -190,14 +215,35 @@ export function teamStack(initial: TeamStackProps): TeamStack {
 
   const views: RowView[] = [];
   let props = initial;
+  /** Chosen assist variant per hero id on this stack. */
+  const variants = new Map<string, number>();
   /** Last painted lock per row ("" when not locked); the first update only records, so a fresh render never animates. */
   let locked: string[] | null = null;
 
+  const cycleAssist = (i: number, delta: number): void => {
+    const hero = props.rows[i]?.hero;
+    if (!hero || !hero.assist) return;
+    variants.set(hero.id, stepAssistVariant(hero.id, variants.get(hero.id) ?? 0, delta));
+    const v = views[i];
+    if (v) paintAssist(v, hero, variants.get(hero.id) ?? 0);
+  };
   list.addEventListener('click', (e) => {
+    const p = views.findIndex((v) => v.pick?.contains(e.target as Node) === true);
+    if (p >= 0) {
+      if (views[p]?.pick?.disabled === false) cycleAssist(p, 1);
+      return;
+    }
     const i = views.findIndex((v) => v.btn.contains(e.target as Node));
     if (i >= 0 && views[i]?.btn.disabled === false) props.onRowClick(i);
   });
   list.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const p = views.findIndex((v) => v.pick === e.target);
+      if (p < 0) return;
+      e.preventDefault();
+      cycleAssist(p, e.key === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
     if (e.key !== 'Delete' && e.key !== 'Backspace') return;
     if (e.repeat) return;
     const i = views.findIndex((v) => v.btn === e.target);
@@ -220,7 +266,7 @@ export function teamStack(initial: TeamStackProps): TeamStack {
     next.rows.forEach((row, i) => {
       const v = views[i];
       if (!v) return;
-      paintRow(v, row, i);
+      paintRow(v, row, i, variants.get(row.hero?.id ?? '') ?? 0);
       const id = now[i] ?? '';
       if (prev !== null && id !== '' && prev[i] !== id) startReveal(v.btn, row.hero?.element);
       else if (id === '') endReveal(v.btn);
