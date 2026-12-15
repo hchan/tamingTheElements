@@ -9,8 +9,14 @@ import { waitForArena } from './support/wait';
 const INTRO = 91;
 const BUSY_LINE = "Can't tag right now";
 
-/** The busy check runs in the view's per-frame update, so let two frames render after a manual step. */
-const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+/**
+ * Steps `n` live ticks, lets the view's per-frame update arm the busy line, and reads it in the SAME page callback. The line
+ * lives on the scene's wall clock (NOTICE_MS = 1600), so reading it in a later round trip raced a loaded runner: a stalled
+ * frame or a slow protocol hop let it expire (nightly d8d6dd8: received ""). Phaser's loop rAF is registered first, so one
+ * rAF callback of ours runs after that frame's update, with the line freshly shown.
+ */
+const stepThenRead = (page: Page, n: number): Promise<string> =>
+  page.evaluate<string>(`new Promise((r) => { window.__TTE__.arena.stepLive(${String(n)}); requestAnimationFrame(() => r(window.__TTE__.arena.swapNotice())); })`);
 const run = (page: Page, expr: string): Promise<unknown> => page.evaluate(expr);
 const notice = (page: Page): Promise<string> => page.evaluate<string>(`window.__TTE__.arena.swapNotice()`);
 
@@ -36,8 +42,6 @@ test('a Tag pressed in the same tick as a Charge is refused as busy and says so'
   await page.keyboard.up('Digit9');
   await page.keyboard.up('KeyH');
   expect(await notice(page)).toBe(''); // armed, not yet shown: the grace runs in game ticks
-  await run(page, `window.__TTE__.arena.stepLive(8)`);
-  await frames(page);
-  expect(await notice(page)).toBe(BUSY_LINE);
+  expect(await stepThenRead(page, 8)).toBe(BUSY_LINE);
   expect(errors).toEqual([]);
 });
