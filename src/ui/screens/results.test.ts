@@ -42,13 +42,13 @@ describe('resultsView', () => {
   it('omits XP for practice and shows objectives banner', () => {
     const v = resultsView({ report: { ...win, xp: null }, chapter: 2, objectivesMet: true });
     expect(v.xpLines).toEqual([]);
-    expect(v.banner).toContain('Your objectives have been met for this chapter.');
+    expect(v.banner).toBe('Your objectives for this chapter are met. Open Current Objectives to begin the next chapter.');
     expect(v.continueHref).toBe('#main');
   });
 
   it('shows completion text in the last chapter', () => {
     const v = resultsView({ report: win, chapter: 4, objectivesMet: true });
-    expect(v.banner).toBe('Congratulations, you have have finished this game.  Thanks for playing!');
+    expect(v.banner).toBe('Congratulations, you have finished this game. Thanks for playing!');
   });
 
   it('defeat has text and continues to garrison', () => {

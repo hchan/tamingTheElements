@@ -65,7 +65,7 @@ describe('results screens in the DOM', () => {
     expect(h.querySelector(`.${WIN_QUOTE_CLASS}`)?.textContent).toMatch(/^“.+”$/);
     expect(h.querySelector('.resultCaptured')?.textContent).toMatch(/^Aqua Level : \d+$/);
     expect(h.querySelector(`.${RESULT_BANNER_CLASS}`)?.textContent).toContain(
-      'Snag is unlocked in chapter 2',
+      'the Snag ability is unlocked',
     );
     expect(h.querySelector('a.menuLink')?.getAttribute('href')).toBe('#main');
   });
