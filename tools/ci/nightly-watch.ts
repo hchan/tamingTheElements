@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { readStatus, type Deps, type RunResult } from './nightly-e2e';
+import { blockingSleep } from '../sleep';
 
 export const WATCH_RETRY_MS = 60_000;
 /** Give up waiting this long after the run started (the 04:30 retry window of collect-and-fix covers the rest). */
@@ -138,6 +139,6 @@ if (process.argv[1]?.endsWith('nightly-watch.ts')) {
       return (e as NodeJS.ErrnoException).code === 'EPERM';
     }
   };
-  const sleep = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  const sleep = (ms: number): void => blockingSleep(ms);
   process.exit(main(process.argv.slice(2), { env: process.env, repo, statusDir: join(common, 'tte-gate'), now: () => new Date(), run, out: (s) => process.stdout.write(s), err: (s) => process.stderr.write(s), pid: process.pid, alive, sleep }));
 }

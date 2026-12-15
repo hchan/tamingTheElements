@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, wr
 import { join } from 'node:path';
 import { type Lease, acquireLease, releaseLease } from './lease';
 import { type Clock, type Owner, isStale, pidAlive, readOwner, release } from './browser-slot';
+import { blockingSleep } from '../sleep';
 
 export interface GateLockOptions {
   /** Directory holding all lock dirs (callers choose; tests pass a tmp dir). */
@@ -121,7 +122,7 @@ export function makeOwner(cmd: string, now: number = Date.now()): Owner {
   return { pid: process.pid, startedAt: now, cwd: process.cwd(), cmd: cmd.slice(0, 200) };
 }
 
-const nap = (ms: number): void => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+const nap = (ms: number): void => { blockingSleep(ms); };
 
 /** Blocking `acquireLock`: retries with a short jittered nap until taken or `waitMs` has passed. False on timeout. */
 export function acquireLockBlocking(opts: GateLockOptions, name: string, owner: Owner, waitMs: number, rand: () => number = Math.random): boolean {

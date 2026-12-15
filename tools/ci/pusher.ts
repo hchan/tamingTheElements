@@ -12,6 +12,7 @@ import { explainPush, readEvidence } from './evidence';
 import { acquireLease, heartbeat, releaseLease, verifyToken, type Lease } from './lease';
 import { pushArgsFor } from './push-args';
 import { redact } from './redact';
+import { blockingSleep } from '../sleep';
 
 export const PUSH_LEASE = 'push-main';
 export const PUSH_LEASE_TTL_MS = 10 * 60_000;
@@ -110,7 +111,7 @@ export function steppedClock(start: Date): { now: () => Date; sleepSync: (ms: nu
 }
 
 /** Blocks the thread without spinning (no event loop turn: the 02:00 chain is synchronous). */
-export const blockingSleep = (ms: number): void => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+export { blockingSleep };
 
 /** `pushToMain` for synchronous callers: same lease, checks and outcomes; waits with `d.sleepSync` (default `blockingSleep`) instead of `d.sleep`. */
 export function pushToMainSync(d: PusherDeps & { sleepSync?: (ms: number) => void }, sha: string, why: string): PushOutcome {
