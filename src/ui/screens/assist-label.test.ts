@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ASSIST_TABLE } from '@core/index';
-import { assistLabel } from './assist-label';
+import { assistLabel, assistVariantCount, assistVariantText, stepAssistVariant } from './assist-label';
 
 describe('assistLabel', () => {
   it('is hidden with the real rules (assists are dark)', () => {
@@ -22,5 +22,18 @@ describe('assistLabel', () => {
       expect(l, r.hero).toBeTruthy();
       expect(l, r.hero).not.toMatch(/classic|arcade|ruleset|capture/i);
     }
+  });
+});
+
+describe('assist variants', () => {
+  it('names alpha, beta and gamma and wraps', () => {
+    expect(assistVariantText('curomo', 0)).toBe('Assist Alpha: Projectile');
+    expect(assistVariantText('curomo', 1)).toMatch(/^Assist Beta: /);
+    expect(assistVariantText('curomo', 2)).toMatch(/^Assist Gamma: /);
+    expect(assistVariantText('cyclonius', 2)).toBeUndefined();
+    expect(assistVariantCount('curomo')).toBe(3);
+    expect(stepAssistVariant('curomo', 2, 1)).toBe(0);
+    expect(stepAssistVariant('curomo', 0, -1)).toBe(2);
+    expect(stepAssistVariant('nobody', 0, 1)).toBe(0);
   });
 });
