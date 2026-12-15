@@ -22,6 +22,11 @@ describe('check-builder repo guards', () => {
     const steps = planBuilder(['tests/e2e/brand-new.spec.ts'], all).steps;
     expect(steps.some((s) => s.includes('tests/repo/test-tiers.test.ts'))).toBe(true);
   });
+  it('adds touched-specs and e2e-inline-raf-guard tests for an e2e spec change (unmapped or raw-rAF spec reddened main)', () => {
+    const steps = planBuilder(['tests/e2e/brand-new.spec.ts'], all).steps;
+    expect(steps.some((s) => s.includes('tests/repo/touched-specs.test.ts') && s.includes('tests/repo/e2e-inline-raf-guard.test.ts'))).toBe(true);
+    expect(planBuilder(['src/game/a.ts'], all).steps.some((s) => s.includes('tests/repo/touched-specs.test.ts'))).toBe(false);
+  });
   it('adds nothing for unrelated changes and deleted files', () => {
     expect(planBuilder(['src/game/a.ts', 'tests/unit/a.test.ts'], all).steps.some((s) => s.includes('--project'))).toBe(false);
     expect(planBuilder(['ideas/done/x.md'], () => false).steps).toEqual([['typecheck']]);
