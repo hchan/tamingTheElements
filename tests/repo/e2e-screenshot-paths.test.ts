@@ -33,6 +33,6 @@ describe('e2e screenshot paths', () => {
 
   it('no spec writes a literal screenshot path outside .scratch/', () => {
     const offenders = files(ROOT).flatMap((f) => badLiteralPaths(readFileSync(f, 'utf8')).map((p) => `${relative(ROOT, f)}: ${p}`));
-    expect(offenders, 'literal screenshot paths must start with .scratch/').toEqual([]);
+    expect(offenders, 'literal screenshot paths must start with .scratch/ (gitignored). Fix: use the SHOT_DIR export from tests/e2e/support/facing-shots.ts or testInfo.outputPath(...) instead of a path inside a tracked folder').toEqual([]);
   });
 });

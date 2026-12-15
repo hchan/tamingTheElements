@@ -134,7 +134,10 @@ describe('e2e specs keep page.screenshot out of poll loops', () => {
       const rel = relative(ROOT, f);
       bad.push(...check(rel, readFileSync(f, 'utf8'), ALLOW));
     }
-    expect(bad).toEqual([]);
+    expect(
+      bad,
+      'Fix: move the page.screenshot out of the expect.poll callback or game-stepping loop: probe in the page (page.evaluate, rAF waits) and take ONE screenshot after the wait; or, for manual=1 stepping or SHOT_DIR-only shots, add the file to ALLOW in tests/repo/e2e-no-screenshot-in-poll.test.ts with an exact count and a reason',
+    ).toEqual([]);
   });
 
   it('gives every allow-list entry a reason and a positive count', () => {
