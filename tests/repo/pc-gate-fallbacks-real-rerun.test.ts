@@ -16,7 +16,7 @@ function fakeChild(): Fake {
   return Object.assign(new EventEmitter(), { pid: 4242 });
 }
 const head = (h: string): void => { cp.spawnSync.mockReturnValue({ stdout: `${h}\n` }); };
-/** spawn() returns a child that closes with `code` on the next tick. */
+/** a spawned child returns a child that closes with `code` on the next tick. */
 const closesWith = (code: number | null): void => {
   cp.spawn.mockImplementation(() => {
     const c = fakeChild();

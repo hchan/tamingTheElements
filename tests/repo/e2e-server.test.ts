@@ -73,7 +73,7 @@ async function launch(extraEnv: Record<string, string> = {}, extraArgs: string[]
   const p = port ?? (await freePort());
   const log = join(work, 'e2e-server.log');
   const child = spawn(process.execPath, [...TSX_ARGS, 'tools/ci/e2e-server.ts', String(p), '--out-dir', join(work, 'build'), ...extraArgs], {
-    detached: true, // own process group, like Playwright's webServer
+    detached: true, // spawn-timeout-ok: long-lived server killed by the test; own process group, like Playwright's webServer
     stdio: ['pipe', 'ignore', 'ignore'],
     env: {
       ...process.env,

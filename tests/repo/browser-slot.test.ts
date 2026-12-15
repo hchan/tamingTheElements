@@ -220,7 +220,7 @@ describe('browser-slot', () => {
   it('forwards SIGTERM to the child and releases its locks', async () => {
     const child = spawn(process.execPath, [...SLOT_CMD, '--', process.execPath, '-e', 'console.log("up");setInterval(()=>{},1000)'], {
       env: baseEnv({ TTE_BROWSER_SLOTS: '2' }),
-      stdio: ['ignore', 'pipe', 'inherit'],
+      stdio: ['ignore', 'pipe', 'inherit'], // spawn-timeout-ok: long-lived child, killed via spawned[] cleanup
     });
     spawned.push(child);
     await new Promise<void>((res) => child.stdout.on('data', (d: Buffer) => {
