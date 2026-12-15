@@ -86,4 +86,39 @@ describe('daily challenge on the Versus screen', () => {
     lastLaunch().opts.onResult({ outcome: 'win', pick: { player: 'sindarosa', enemy: 'fiara', level: 'normal' } } as ArcadeResult);
     expect(host.querySelector('#dailyResultRow')).toBeNull();
   });
+
+  it('a late result after leaving the daily battle is ignored', async () => {
+    const d = deps();
+    const store = memoryStore();
+    const setItem = vi.spyOn(store, 'setItem');
+    const screen = arcadeVersusScreen({ ...d, dailyStore: store });
+    screen.mount(host);
+    host.querySelector<HTMLButtonElement>(`#${ARCADE_DAILY_ID}`)?.click();
+    await flush();
+    const l = lastLaunch();
+    // The battle itself has no Escape handler here (the picker's was dropped), so a key does nothing before or after unmount.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    screen.unmount();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(d.navigate).not.toHaveBeenCalled();
+    l.opts.onResult({ outcome: 'win', pick: dailyPick('2026-12-14') });
+    expect(setItem).not.toHaveBeenCalled();
+    expect(host.querySelector('#dailyResultRow')).toBeNull();
+  });
+
+  it('Escape on the daily result goes back to the menu, and unmount drops that listener', async () => {
+    const d = deps();
+    const screen = arcadeVersusScreen(d);
+    screen.mount(host);
+    host.querySelector<HTMLButtonElement>(`#${ARCADE_DAILY_ID}`)?.click();
+    await flush();
+    lastLaunch().opts.onResult({ outcome: 'win', pick: dailyPick('2026-12-14') });
+    expect(host.querySelector('#dailyResultRow')).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(d.navigate).toHaveBeenCalledWith('main');
+    vi.mocked(d.navigate).mockClear();
+    screen.unmount();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(d.navigate).not.toHaveBeenCalled();
+  });
 });
