@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readEvidence } from '../../tools/ci/evidence';
 import { collect, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
 import { recordEvidence } from '../../tools/ci/nightly-precheck';
+import { collect as pcCollect } from '../../tools/ci/pc-gate-collect';
+import type { StoredStatus } from '../../tools/ci/pc-gate-store';
 import { tick, type Deps as PcDeps, type GateQueue } from '../../tools/ci/pc-gate';
 import { fakeSha } from './helpers/fake-sha';
 
@@ -126,6 +128,11 @@ describe('pc-gate collect evidence', () => {
     at = new Date(2026, 10, 27, 12, 40);
     main = 'bbb2222';
     await tick(d);
+    expect(readEvidence(join(dir, 'gate', 'evidence.jsonl'))).toEqual([expect.objectContaining({ sha: 'aaa1111', tree: TREE, check: 'gate-commit', verdict: 'not-run', ranOn: 'pc' })]);
+  });
+  it('writes a not-run row when a pending status has no job id', async () => {
+    const s = { state: 'pending', sha: 'aaa1111', rawId: null, jobId: null, failure: null, updatedAt: '2026-11-27T12:00:00.000Z' } as unknown as StoredStatus;
+    await pcCollect(pd(q(0)), s);
     expect(readEvidence(join(dir, 'gate', 'evidence.jsonl'))).toEqual([expect.objectContaining({ sha: 'aaa1111', tree: TREE, check: 'gate-commit', verdict: 'not-run', ranOn: 'pc' })]);
   });
 });
