@@ -92,6 +92,8 @@ export interface FxOptions {
   /** Max life of a character (the super number scales by the share of it a hit takes). */
   readonly maxLifeOf?: (id: number) => number | undefined;
   /** Elemental sound cue for a hit (the attacker's element); view-only, called once per hit. */
+  /** Team of a character (the hyper chain counts per team); defaults to one team. */
+  readonly teamOf?: (id: number) => number;
   readonly sfx?: (kind: 'hit', element: Element) => void;
   readonly rng?: CosmeticRng;
   readonly deduper?: EventDeduper;
@@ -113,6 +115,8 @@ export class EventFx {
   private hitTarget = -1;
   private hitStrength = 0;
   private hitColor = 0;
+  /** Casters of the running hyper chain per team (cleared by an unchained super and by round start). */
+  private readonly chains = new Map<number, number[]>();
   private lastSuperFlash = -1e9;
   /** Tick of the latest spin-ability hit per attacker id (for telling pulse 1 from pulses 2..). */
   private readonly lastSpinHit = new Map<number, number>();
@@ -129,13 +133,24 @@ export class EventFx {
     for (const e of events) {
       const k = e.kind; lessonBridge(e);
       if (k === SimEventKind.apocalypse) { if (this.deduper.firstSeen(e)) this.apocalypse(); continue; }
-      if (k === SimEventKind.superStarted) { this.superId = e['superId'] ?? 0; if (this.deduper.firstSeen(e)) simEventBridge(e); }
+      if (k === SimEventKind.roundStarted) this.chains.clear();
+      if (k === SimEventKind.superStarted) { this.superId = e['superId'] ?? 0; if (this.deduper.firstSeen(e)) { simEventBridge(e); this.hyperChain(e); } }
       if (k === SimEventKind.damage ? this.opts.arcade === true : k !== SimEventKind.hitConfirmed && k !== SimEventKind.hitStop) continue;
       if (!this.deduper.firstSeen(e)) continue;
       if (k === SimEventKind.damage || k === SimEventKind.hitConfirmed) this.opts.sfx?.('hit', this.opts.elementOf?.(e['attacker'] ?? -1) ?? 'void');
       if (k === SimEventKind.damage) this.classicHit(e['target'] ?? -1, e['amount'] ?? 5, e['attacker'] ?? -1);
       else if (k === SimEventKind.hitConfirmed) { simEventBridge(e); this.arcadeHit(e); } else this.hitStop(e);
     }
+  }
+
+  /** HYPER x2 / x3 on a chained super; TEAM HYPER when three different heroes cast in one chain. An unchained super restarts the chain. */
+  private hyperChain(e: SimEvent): void {
+    const caster = e['caster'] ?? e.sourceId;
+    const team = this.opts.teamOf?.(caster) ?? 0;
+    if (e['chained'] !== 1) { this.chains.set(team, [caster]); return; }
+    const chain = [...(this.chains.get(team) ?? []), caster];
+    this.chains.set(team, chain);
+    this.sink.banner?.(new Set(chain).size >= 3 ? 'TEAM HYPER' : `HYPER x${String(chain.length)}`);
   }
 
   /** The Apocalypse (kind 88): one heavy shake and the screen wash; reduced motion drops both (the sound still plays). */
