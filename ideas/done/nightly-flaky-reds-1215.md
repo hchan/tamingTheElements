@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: medium
 sim: no
 added: 2026-12-15
@@ -23,3 +23,7 @@ All 7 were flaky-on-retry in the full run at b6284cd (PC load1 about 15).
 
 - Stress the two recorded specs alone on the PC (`pnpm e2e:flake --repeat 20 --grep ...`) and decide: raise the arena-ready wait on a loaded PC or leave recorded.
 - The five fixed ones were fixed after the run; repeat runs on the PC are the proof (see Verifying a red e2e fix in docs/TESTING.md).
+
+## Result (2026-12-15)
+
+PC short run, repeat-each=3, sha aedaa53 (snapshot of main a5bb159): 93 passed, 0 failed. Per spec: arcade-pan 21, arcade-stage-floors 12, round-result 6, playtest-replay 3, cutin 15, roster24-pick 36. The five fixes are proven; cutin and roster24-pick (including the two recorded reds) passed 3x each, so the load-flaky arena-ready timeouts did not reproduce; known-red records stay until a loaded-PC nightly also passes.
