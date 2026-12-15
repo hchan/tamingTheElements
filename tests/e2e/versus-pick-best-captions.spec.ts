@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
 
 // Versus pick screen: the Daily best and Survival best captions (aria-describedby targets) are visible and not clipped at 1280x720.
 test('Versus pick shows the Daily best and Survival best captions unclipped', async ({ page }, info) => {
   test.setTimeout(180_000); // shots stall under load (e2e-shot-timeout-guard)
+  const errors = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.addInitScript(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -32,6 +33,7 @@ test('Versus pick shows the Daily best and Survival best captions unclipped', as
     );
     expect(clipped, `${id} is not clipped`).toBe(false);
   }
+  if (errors.length > 0) throw new Error(errors.join('\n'));
   await page.screenshot({ path: info.outputPath('versus-pick-captions.png') });
   await page.screenshot({ path: `${process.env.TTE_SCRATCH ?? '.scratch'}/versus-pick-captions.png` });
 });

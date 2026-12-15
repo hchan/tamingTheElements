@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-15
 priority: low
 ---
 # Close shipped repo guard ideas
