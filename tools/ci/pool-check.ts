@@ -56,6 +56,7 @@ export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PA
 import { parallelCap, parallelCapLine } from './pool-parallel-cap';
 import { untestedSkipSlugs } from './pool-untested';
 import { hasOwnOpenIdea, orderNextLines, staleIdeasLine, staleFixLine, heldDoneLine, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, isClaudeOnly, inflightLines, simMismatch, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
+import { blockingSleep } from '../sleep';
 
 export const EXIT_DONE = 10;
 export const EXIT_NO_IDEA = 13;
@@ -539,7 +540,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const sleep = (ms: number): void => {
     for (let left = ms; left > 0; left -= HEARTBEAT_MS) {
       console.error(`launch pacing: waiting, ${String(Math.round(left / 1000))} s left before retrying the claim`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(left, HEARTBEAT_MS));
+      blockingSleep(Math.min(left, HEARTBEAT_MS));
     }
   };
   const v = p.claim && p.wait ? claimWithWait(guarded, sleep, EXIT_PACING, undefined, randomJitterMs) : guarded();
@@ -557,5 +558,5 @@ export function parseRaceDelayMs(raw: string | undefined): number {
 
 if (process.argv[1]?.endsWith('pool-check.ts')) {
   const gap = parseRaceDelayMs(process.env.TTE_POOL_RACE_DELAY_MS); // CLI entry only: the race test widens the read-to-write window
-  process.exit(main(gap > 0 ? { beforeClaimWrite: () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, gap); } } : {}));
+  process.exit(main(gap > 0 ? { beforeClaimWrite: () => { blockingSleep(gap); } } : {}));
 }

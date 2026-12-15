@@ -22,6 +22,7 @@ import { deriveWpId } from './mq-wp-id-pure';
 import { statusFileName, statusText, zeroAheadStatus, type ZeroAheadFacts } from './mq-status-pure';
 import { queueLine, skipLine, upgradeToFix } from './mq-runner-pure';
 import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, rcMeaning, rcReport, waitForResult } from './mq-wait-pure';
+import { blockingSleep } from '../sleep';
 
 export const EXIT_SCRATCH = MQ_ADD_SCRATCH;
 export const EXIT_USAGE = MQ_ADD_USAGE;
@@ -281,8 +282,7 @@ const real: MqDeps = {
     const queue = join(dir, 'mq.queue');
     const logFile = join(dir, RUNNER_LOG);
     const read = (f: string): string => (existsSync(f) ? readFileSync(f, 'utf8') : '');
-    const sleepBuf = new Int32Array(new SharedArrayBuffer(4));
-    const deps = { readLog: () => read(logFile), now: () => Date.now(), sleep: (ms: number) => { Atomics.wait(sleepBuf, 0, 0, ms); } };
+    const deps = { readLog: () => read(logFile), now: () => Date.now(), sleep: blockingSleep };
     const cur = read(queue).split('\n').filter(Boolean);
     const queued = cur.some((l) => l.split('\t')[0] === branch);
     const startLen = read(logFile).length;
