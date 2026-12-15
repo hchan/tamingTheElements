@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { frames, waitForArena } from './support/wait';
 
 // Pseudo-3D hero effects, real-game screenshots (WebGL, headless): the depth shade on a super (brighter) and on a turn flip (darker),
 // the frost shatter shards, and the lunge afterimages. Shots are attached to the run (a PC run returns them) and, with SHOT_DIR,
@@ -14,7 +14,6 @@ const PRIMARY = 16;
 const SECONDARY = 32;
 const SHOT_DIR = process.env['SHOT_DIR'];
 
-const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const step = (page: Page, n: number, cmds = ''): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)}${cmds})`);
 const stepFrame = async (page: Page, cmds = ''): Promise<void> => {
   await step(page, 1, cmds);
