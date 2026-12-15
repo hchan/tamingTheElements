@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_STATUS } from '../../tools/ci/pc-gate-logic';
 import { stalledAlarms } from '../../tools/ci/pc-gate-notify';
 import { emitStalledAlarms, main, statusFile, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
@@ -88,7 +88,7 @@ describe('early gate alarms', () => {
     const never = (): Promise<string | undefined> => new Promise(() => undefined);
     const d = deps(() => at(12, 5), { env: { TTE_GATE_NOTIFY_FILE: file, TTE_TICK_MAX_MS: '20' }, pcDown: never, exit: (c) => { code = c; } });
     void main(['tick'], d);
-    await new Promise((r) => setTimeout(r, 120));
+    await vi.waitFor(() => { expect(code).toBe(124); }, { timeout: 10_000, interval: 10 });
     expect(code).toBe(124);
     expect(lines().filter((l) => l.includes('stage=watchdog'))).toHaveLength(1);
     emitStalledAlarms(d, 20);
