@@ -73,7 +73,9 @@ describe('Versus start routing', () => {
     mountVersus();
     tickBoard(false);
     submit();
-    await vi.waitFor(() => expect(host.querySelector('#battle')).not.toBeNull());
+    await vi.waitFor(() => {
+      expect(host.querySelector('#battle')).not.toBeNull();
+    });
     expect(h.boards).toEqual([]);
   });
 });
