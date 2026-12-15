@@ -6,6 +6,7 @@ import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { settingsScreen } from './settings';
 import type { Screen } from './screen';
 import { flush } from './settings-kit';
+import { transferControls } from './settings-sections';
 
 type ExportResult = ReturnType<SaveStore['exportJson']>;
 
@@ -73,5 +74,17 @@ describe('settings export status (DOM)', () => {
     const status = await clickExport(fakeStore(() => Promise.reject(new Error('disk gone'))));
     expect(status).toBe('Export failed: disk gone');
     expect(download).not.toHaveBeenCalled();
+  });
+});
+
+describe('transfer controls local-only note (DOM)', () => {
+  const store = fakeStore(() => Promise.resolve({ ok: true as const, value: '{}' }));
+  it('tells players what does not travel with Export save, outside the status line', () => {
+    const box = transferControls(store, () => undefined);
+    expect(box.textContent).toContain('stay on this device');
+    expect(box.querySelector('[role=status]')?.textContent).toBe('');
+  });
+  it('the import-only recovery control has no note', () => {
+    expect(transferControls(store, () => undefined, '', false).textContent).not.toContain('stay on this device');
   });
 });
