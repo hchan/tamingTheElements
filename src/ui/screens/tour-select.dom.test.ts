@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { allowDisabledFileLoads } from './splash-backdrop-testkit';
 import { LOC } from './tour-testkit';
 import { enhanceStage, TS_FACE_CLASS, TS_ROSTER_CLASS } from './tour-select';
-import { tourCardView } from './tour';
+import { tourCardView, tourPickView } from './tour';
 import { TOUR_PINS_ID, mapLayout, tourMapView } from './tour-map';
 
 // happy-dom cannot load stylesheets; treat the disabled load as a success so it stays quiet.
@@ -117,5 +117,30 @@ describe('enhanceStage for the Void boss (qa-r28)', () => {
     const face = c.querySelector<HTMLElement>(`.${TS_ROSTER_CLASS} .${TS_FACE_CLASS}`);
     expect(face?.classList.contains('tsVoid')).toBe(true);
     expect(face?.style.backgroundImage).toContain('eternalVoidLarge.png');
+  });
+});
+
+describe('tourPickView with too few heroes to field a team', () => {
+  const pick = (races: CharacterId[]): HTMLElement =>
+    tourPickView({ races, current: ['', '', ''], onStart: () => undefined });
+  const start = (v: HTMLElement): HTMLButtonElement => v.querySelector<HTMLButtonElement>('#tourStart') as HTMLButtonElement;
+  const reason = (v: HTMLElement): string => {
+    const id = start(v).getAttribute('aria-describedby') ?? '';
+    return v.querySelector(`#${id}`)?.textContent ?? '';
+  };
+
+  it('with no heroes unlocked keeps Start disabled and says why', () => {
+    const v = pick([]);
+    expect(start(v).disabled).toBe(true);
+    expect(reason(v)).toBe('Pick 3 heroes');
+    expect(v.querySelector<HTMLElement>('#tourHint')?.hidden).toBe(false);
+  });
+  it('with two heroes unlocked keeps Start disabled and never calls onStart', () => {
+    let started = 0;
+    const v = tourPickView({ races: ['fiara', 'pax'] as CharacterId[], current: ['fiara', 'pax', ''], onStart: () => { started++; } });
+    expect(start(v).disabled).toBe(true);
+    expect(reason(v)).toBe('Pick 1 more hero');
+    v.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(started).toBe(0);
   });
 });
