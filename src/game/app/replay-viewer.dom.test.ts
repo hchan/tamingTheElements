@@ -383,6 +383,37 @@ describe('replay viewer screen', () => {
       expect(writes[0]).not.toContain('#replay');
     });
 
+    it('a rejected clipboard write leaves the link selected in the paste box', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true });
+      mount();
+      await chooseFile(JSON.stringify(replayOf(SIM_VERSION, 77)));
+      $('replayCopyLink').click();
+      await flush();
+      expect($(REPLAY_STATUS_ID).textContent).toBe('Copy the selected replay link.');
+      const paste = $<HTMLTextAreaElement>('replayPaste');
+      expect(paste.value).toContain(`#replay?t=${encodeURIComponent(encodeShareText(JSON.stringify(replayOf(SIM_VERSION, 77))))}`);
+    });
+
+    it('a rejected clipboard write leaves the text in the paste box for Copy text', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true });
+      mount();
+      const json = JSON.stringify(replayOf(SIM_VERSION, 77));
+      await chooseFile(json);
+      $('replayCopyText').click();
+      await flush();
+      expect($(REPLAY_STATUS_ID).textContent).toBe('Copy the selected replay text.');
+      expect($<HTMLTextAreaElement>('replayPaste').value).toBe(encodeShareText(json));
+    });
+
+    it('a serialize failure reports Could not copy', async () => {
+      mount();
+      h.parse = () => ({ ok: true, value: { header: { simVersion: SIM_VERSION, tickCount: 1 }, toJSON: () => { throw new Error('boom'); } } });
+      await chooseFile('{}');
+      $('replayCopyText').click();
+      await flush();
+      expect($(REPLAY_STATUS_ID).textContent).toBe('Could not copy: boom');
+    });
+
     it('a damaged link shows the damaged message and opens nothing', async () => {
       mount({ hash: () => `#replay?t=${encodeURIComponent(`${SHARE_PREFIX}!!!`)}` });
       await flush();
