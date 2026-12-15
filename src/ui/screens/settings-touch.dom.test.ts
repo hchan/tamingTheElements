@@ -30,8 +30,8 @@ describe('touchGroup / readTouchForm', () => {
     expect(radios).toHaveLength(5);
     for (const radio of radios) {
       const label = radio.closest('label');
-      expect(label.textContent.trim()).toBeTruthy();
-      expect(label.contains(radio)).toBe(true);
+      expect(label?.textContent?.trim()).toBeTruthy();
+      expect(label?.contains(radio)).toBe(true);
       const owners = groups.filter((g) => g.contains(radio));
       expect(owners).toHaveLength(1);
       const expected = radio.name === 'touchSize' ? 'Button size' : 'Button side';
