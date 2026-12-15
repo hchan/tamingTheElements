@@ -63,6 +63,25 @@ describe('pick-input keys', () => {
     key('Escape', { repeat: true });
     expect(calls).toEqual(['escape']);
   });
+  it('Escape from a focused button still leaves, but not from a form field or with a modifier', () => {
+    const b = document.body.appendChild(document.createElement('button'));
+    const inp = document.body.appendChild(document.createElement('input'));
+    key('Escape', {}, b);
+    expect(calls).toEqual(['escape']);
+    key('Escape', {}, inp);
+    key('Escape', { ctrlKey: true }, b);
+    key('Escape', { shiftKey: true }, b);
+    expect(calls).toEqual(['escape']);
+    b.remove();
+    inp.remove();
+  });
+  it('Enter is not intercepted, so a focused control keeps its native activation', () => {
+    const b = document.body.appendChild(document.createElement('button'));
+    const e = key('Enter', {}, b);
+    expect(e.defaultPrevented).toBe(false);
+    expect(calls).toEqual([]);
+    b.remove();
+  });
   it('repeat only repeats moves', () => {
     key('KeyW', { repeat: true });
     key('Space', { repeat: true });
