@@ -8,7 +8,7 @@ vi.mock('./guide', () => ({ guideContent: (): Screen => inner }));
 import { guideScreen } from './guide-lazy';
 
 const flush = async (): Promise<void> => {
-  await new Promise<void>((r) => setTimeout(r, 0));
+  for (let i = 0; i < 50; i++) await Promise.resolve();
 };
 
 describe('guideScreen (lazy shell)', () => {
