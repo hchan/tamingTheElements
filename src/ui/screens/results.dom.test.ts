@@ -113,6 +113,45 @@ describe('results screens in the DOM', () => {
     expect(h.querySelector(`.${RESULT_BANNER_CLASS}`)?.getAttribute('role')).toBe('status');
   });
 
+  it('victory with no XP record and nothing snagged (save not applied) shows no XP or snag lines and does not throw', () => {
+    const empty: MatchReport = { winner: 0, victory: true, xp: null, captured: [], gameCompleted: false };
+    setPendingResult({ report: empty, chapter: 1, objectivesMet: false });
+    let h: HTMLElement | null = null;
+    expect(() => {
+      h = mount(victoryScreen());
+    }).not.toThrow();
+    const page = h as unknown as HTMLElement;
+    expect(page.querySelector('h1')?.textContent).toBe('Victory!');
+    expect(page.querySelector('.resultAvatar')).toBeNull();
+    expect(page.querySelector(`.${RESULT_XP_CLASS}`)).toBeNull();
+    expect(page.querySelector('.resultCapturedHeading')).toBeNull();
+    expect(page.querySelector('.resultCaptured')).toBeNull();
+    expect(page.querySelector(`.${RESULT_BANNER_CLASS}`)).toBeNull();
+    expect(page.querySelector(`.${WIN_QUOTE_CLASS}`)?.textContent).toMatch(/^“.+”$/);
+    expect(page.querySelector('a.menuLink')?.textContent).toBe('Continue');
+    expect(page.querySelector('a.menuLink')?.getAttribute('href')).toBe('#garrison');
+  });
+
+  it('zero-XP victory with an empty ladder season shows the zero line and no rank row', () => {
+    const zero: MatchReport = { ...win, captured: [], xp: { ...(win.xp as NonNullable<MatchReport['xp']>), gained: 0, after: 0 } };
+    setPendingResult({ report: zero, chapter: 1, objectivesMet: false, ladder: { season: '', rating: 0 } });
+    const h = mount(victoryScreen());
+    const lines = [...h.querySelectorAll(`.${RESULT_XP_CLASS}`)].map((n) => n.textContent);
+    expect(lines[0]).toContain('XP gained : 0');
+    expect(lines[1]).toBe('Current XP : 0');
+    expect(h.querySelector('.resultCaptured')).toBeNull();
+  });
+
+  it('a lost report on the defeat screen shows the defeat text and only a way back', () => {
+    const lost: MatchReport = { winner: 1, victory: false, xp: null, captured: [], gameCompleted: false };
+    setPendingResult({ report: lost, chapter: 2, objectivesMet: true });
+    const h = mount(defeatScreen());
+    expect(h.querySelector('h1')?.textContent).toBe('You have been defeated...');
+    expect(h.querySelector(`.${RESULT_BANNER_CLASS}`)).toBeNull();
+    expect(h.querySelector('a.menuLink')?.getAttribute('href')).toBe('#garrison');
+    expect(h.textContent).not.toMatch(/Classic|Arcade|ruleset|Capture/);
+  });
+
   it('unmount removes the page', () => {
     const s = victoryScreen();
     const h = mount(s);
