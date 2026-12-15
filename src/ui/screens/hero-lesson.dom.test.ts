@@ -37,7 +37,7 @@ describe('heroLessonBlock', () => {
     const rows = [...(heroLessonBlock(hero)?.querySelectorAll('.heroLessonRow') ?? [])];
     const watched = rows.filter((r) => r.querySelector('.heroLessonCounter'));
     expect(watched.length).toBe(withCounter.length);
-    expect(watched[0]?.querySelector('.heroLessonCounter')?.textContent).toBe(`Watch: ${withCounter[0]?.counter}`);
+    expect(watched[0]?.querySelector('.heroLessonCounter')?.textContent).toBe(`Watch: ${withCounter[0]?.counter ?? ''}`);
     expect(rows.length).toBeGreaterThan(watched.length);
   });
   it('shows the live key and pad prompt for each ability box, following rebinds', () => {

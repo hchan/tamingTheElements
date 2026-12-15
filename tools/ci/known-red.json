@@ -1,21 +1,4 @@
 {
   "schema": 1,
-  "entries": [
-    {
-      "file": "tests/e2e/cutin.spec.ts",
-      "titleIncludes": "lavax is an approved original: its super shows the cut-in without any roster24 flag",
-      "tier": "P2",
-      "firstSeen": "2026-12-14",
-      "idea": "ideas/brainstorm/nightly-flaky-reds-1215.md",
-      "status": "open"
-    },
-    {
-      "file": "tests/e2e/roster24-pick.spec.ts",
-      "titleIncludes": "zephra: picked under Your race boots the arena as the player's hero",
-      "tier": "P2",
-      "firstSeen": "2026-12-14",
-      "idea": "ideas/brainstorm/nightly-flaky-reds-1215.md",
-      "status": "open"
-    }
-  ]
+  "entries": []
 }
