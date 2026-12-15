@@ -71,7 +71,7 @@ interface Room {
 
 const enc = new TextEncoder();
 const bytes = (s: string): number => enc.encode(s).length;
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- the pattern matches control bytes on purpose
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 
 const fail = (error: LobbyErrorName): { ok: false; error: LobbyErrorName; id: number } => ({ ok: false, error, id: LOBBY_ERRORS[error] });

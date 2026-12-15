@@ -6,7 +6,12 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(__dirname, '..', '..');
 
 // Files that cannot take a reason line yet (frozen by the coordinator); remove an entry when its suppression gains a reason.
-const ALLOW = new Set<string>(['tools/ci/nightly-fix-logic-claude.ts']);
+const ALLOW = new Set<string>([
+  'tools/ci/nightly-fix-logic-claude.ts',
+  // Lint fixtures that must stay bare: tests/lint/core-bans.test.ts lints them as inputs.
+  'tests/lint/fixtures/bad.core.ts',
+  'tests/lint/fixtures/bypass-self.core.ts',
+]);
 
 // A suppression comment: eslint-disable[-next-line|-line] or a ts directive, after a comment opener.
 const DIRECTIVE = /(?:\/\/|\/\*)\s*(eslint-disable(?:-next-line|-line)?|@ts-expect-error|@ts-ignore|@ts-nocheck)\b(.*)$/;
@@ -18,8 +23,8 @@ function missingReason(directive: string, rest: string): boolean {
 }
 
 describe('lint suppression comments', () => {
-  it('every eslint-disable / @ts-expect-error / @ts-ignore in src and tools states a reason', () => {
-    const files = execFileSync('git', ['ls-files', 'src/**/*.ts', 'tools/**/*.ts'], { cwd: ROOT, encoding: 'utf8', timeout: 30_000 })
+  it('every eslint-disable / @ts-expect-error / @ts-ignore in src, tools and tests states a reason', () => {
+    const files = execFileSync('git', ['ls-files', 'src/**/*.ts', 'tools/**/*.ts', 'tests/**/*.ts'], { cwd: ROOT, encoding: 'utf8', timeout: 30_000 })
       .split('\n')
       .filter((f) => f !== '' && !ALLOW.has(f));
     const bad: string[] = [];

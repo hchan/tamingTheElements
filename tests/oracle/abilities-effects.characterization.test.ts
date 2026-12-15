@@ -3,10 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { loadLegacy, type LegacyEnv } from '@testing/legacy/load-legacy';
 
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access,
-   @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-assignment,
-   @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return --
-   legacy entities are untyped; this suite only observes them. */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- legacy entities are untyped; this suite only observes them. */
 
 const FIXTURE = resolve(import.meta.dirname, '../fixtures/legacy/abilities-effects.json');
 const UPDATE = process.env['TTE_UPDATE_FIXTURES'] === '1';
