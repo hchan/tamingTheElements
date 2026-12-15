@@ -123,4 +123,39 @@ describe('Survival on the Versus screen', () => {
     expect(host.querySelector('#dailyResultRow')).toBeNull();
     expect(h.launches).toHaveLength(1);
   });
+
+  it('a late result after leaving a Survival round starts no round and keeps no best', async () => {
+    const d = deps();
+    const screen = arcadeVersusScreen(d);
+    screen.mount(host);
+    host.querySelector<HTMLButtonElement>(`#${ARCADE_SURVIVAL_ID}`)?.click();
+    await flush();
+    const first = lastLaunch();
+    // The battle itself has no Escape handler here (the picker's was dropped), so a key does nothing before or after unmount.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    screen.unmount();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(d.navigate).not.toHaveBeenCalled();
+    first.opts.onResult(result('win', first.pick));
+    await flush();
+    expect(h.launches).toHaveLength(1);
+    first.opts.onResult(result('lose', first.pick));
+    expect(survivalBest(store)).toBe(0);
+  });
+
+  it('Escape on the Survival share screen goes back to the menu, and unmount drops that listener', async () => {
+    const d = deps();
+    const screen = arcadeVersusScreen(d);
+    screen.mount(host);
+    host.querySelector<HTMLButtonElement>(`#${ARCADE_SURVIVAL_ID}`)?.click();
+    await flush();
+    lastLaunch().opts.onResult(result('lose', lastLaunch().pick));
+    expect(host.querySelector('#dailyResultRow')).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(d.navigate).toHaveBeenCalledWith('main');
+    vi.mocked(d.navigate).mockClear();
+    screen.unmount();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(d.navigate).not.toHaveBeenCalled();
+  });
 });
