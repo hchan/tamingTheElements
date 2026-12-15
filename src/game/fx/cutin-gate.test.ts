@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROSTER_24_CHARACTERS } from '@core/index';
-import { CUTIN_ALPHA, CUTIN_HEROES, CUTIN_MS, ORIGINAL_CUTIN_HEROES, CUTIN_SLIDE, cutinFlagOn, cutinFrame, cutinKey, cutinUrl, shouldCutin } from './cutin-gate';
+import { CUTIN_ALPHA, CUTIN_HEROES, CUTIN_MS, ORIGINAL_CUTIN_HEROES, CUTIN_SLIDE, cutinFlagOn, cutinFlipX, CUTIN_NATIVE_FACING, cutinFrame, cutinKey, cutinUrl, shouldCutin } from './cutin-gate';
 
 describe('super cut-in gate', () => {
   it('covers exactly the roster24 heroes (tests/repo/cutin-backdrops pins the files)', () => {
@@ -62,5 +62,26 @@ describe('super cut-in gate', () => {
     expect(cutinFrame(0, true, 1, o).dx).toBe(0);
     expect(cutinFrame(CUTIN_MS / 2, false, 1, o)).toEqual({ alpha: CUTIN_ALPHA, dx: 0 });
     expect(cutinFrame(CUTIN_MS, false, 1, o).alpha).toBe(0);
+  });
+});
+
+describe('cutin mirroring toward the foe', () => {
+  it('flips only when the art faces away from the foe (side -1 = caster left, foe right)', () => {
+    expect(cutinFlipX(1, -1)).toBe(false);
+    expect(cutinFlipX(1, 1)).toBe(true);
+    expect(cutinFlipX(-1, -1)).toBe(true);
+    expect(cutinFlipX(-1, 1)).toBe(false);
+    expect(cutinFlipX(0, -1)).toBe(false);
+    expect(cutinFlipX(0, 1)).toBe(false);
+  });
+
+  it('nykra runs east: unflipped on the left, flipped on the right', () => {
+    expect(CUTIN_NATIVE_FACING['nykra']).toBe(1);
+    expect(cutinFlipX(CUTIN_NATIVE_FACING['nykra'] ?? 0, -1)).toBe(false);
+    expect(cutinFlipX(CUTIN_NATIVE_FACING['nykra'] ?? 0, 1)).toBe(true);
+  });
+
+  it('has a facing for every hero with a composite', () => {
+    for (const h of [...CUTIN_HEROES, ...ORIGINAL_CUTIN_HEROES]) expect(CUTIN_NATIVE_FACING[h], h).toBeDefined();
   });
 });
