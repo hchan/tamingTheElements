@@ -1,4 +1,5 @@
 import { backLink, el } from '../dom';
+import { focusHeading } from '../keyboard';
 import { versionStamp } from '../version';
 import { screenBackdrop } from './screen-backdrop';
 import type { Screen } from './screen';
@@ -63,6 +64,7 @@ export function aboutScreen(): Screen {
       node.append(ver);
       node.append(backLink());
       container.append(node);
+      focusHeading(node);
     },
     unmount() {
       node?.remove();
