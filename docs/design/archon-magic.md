@@ -41,7 +41,7 @@ All numbers are estimates until the M10 measurement.
    (Down + 9); Heal = the bench heal (Down + 10); Freeze = water's elemental (replaces its duplicate Cleanse);
    Remove = void's elemental (void has none today); Ember, Gale, Stoneskin stay the fire, air, earth elementals and
    become spells too.
-6. Costs (estimates, one table `MAGIC_SPELLS` in `src/core/data/arcade-magic.ts`): Cleanse 1000, partner Cleanse
+6. Costs (estimates, one table `MAGIC_SPELLS` in src/core/data/arcade-magic.ts (planned)): Cleanse 1000, partner Cleanse
    1000, Heal 1000, Remove 1000, Freeze 2000, Ember/Gale/Stoneskin 2000.
 7. Pacing: with magic on, each spell's cooldown is replaced by its table `lockTicks` (estimates: Cleanse 100, Remove
    100, Freeze 500, Ember/Gale/Stoneskin 750); partner Cleanse and Heal keep the team support pool as today. With
@@ -103,9 +103,9 @@ All numbers are estimates until the M10 measurement.
 
 Can start NOW, before any sim change (no hash change, nothing in the sim reads them):
 
-- M1 data + pure math. New `src/core/data/arcade-magic.ts` (MAGIC_MAX/ORB/REGEN/START, `MagicSpell` enum,
+- M1 data + pure math. New src/core/data/arcade-magic.ts (planned) (MAGIC_MAX/ORB/REGEN/START, `MagicSpell` enum,
   `MAGIC_SPELLS {cost, lockTicks}`, FREEZE_TICKS 40, FREEZE_RANGE_X 480 / Y 160, REMOVE_RANGE 480), new
-  `src/core/sim/systems/arcade/magic-math.ts` (`regenStep`, `canAfford`, `spend`, `ticksToAfford` with integer
+  src/core/sim/systems/arcade/magic-math.ts (planned) (`regenStep`, `canAfford`, `spend`, `ticksToAfford` with integer
   `Math.ceil`, `orbsOf`), test. If the HUD will import constants, one export line in `src/core/index.ts` (SHARED file:
   `pool:check --shared src/core/index.ts`); otherwise the view carries the numbers. sim: no.
 - M6a orb model (pure HUD). New `src/game/hud/magic-orbs.ts` (value -> 3 orb fills, dim flag per spell cost, label
@@ -137,21 +137,21 @@ Sim chain (one sim slot at a time, each after the previous merge; no sim brief w
   on), new `systems/arcade/spell-remove.ts` (scan foe entries in index order, strict `<` Manhattan), a one-entry
   remove helper exported from `systems/arcade/trap.ts` only if no existing one fits (`douseTraps` is box-based,
   `clearTraps` clears all). Tests: nearest foe entry, tie to lowest index, own traps kept, refusal without target.
-- M7 read facades (hash-neutral): new `src/core/sim/magic-read.ts`, `src/core/sim/view.ts`
+- M7 read facades (hash-neutral): new src/core/sim/magic-read.ts (planned), `src/core/sim/view.ts`
   (`RenderArcade.magic: [number, number]`, about 3 lines), `src/core/agents/observation.ts` (fold ticks-to-afford into
   `cleanseIn`, `elemIn` and the support readiness under the flag, about 2 lines). Tests: view values, observation
   unchanged with the flag off. Can run any time after M2b.
 - M7b AI casts: the scripted-AI elemental rule (`git grep -n "elemIn" src/core/agents`, at most 2 files): water casts
   Freeze when the foe is in range and not root-immune, void casts Remove with a foe trap in range. After M5 and M7.
-- M9 golden: new `tools/gen/arcade-magic.ts` (built with `tools/gen/arcade-script.ts`, flags rulesetArcade +
-  withMagic), the new `tests/fixtures/replays/arcade-magic.replay.json`, its cross-browser list entry and an
+- M9 golden: new tools/gen/arcade-magic.ts (planned) (built with `tools/gen/arcade-script.ts`, flags rulesetArcade +
+  withMagic), the new tests/fixtures/replays/arcade-magic.replay.json (planned), its cross-browser list entry and an
   events-fire assertion (spend, short refusal, regen to full, round reset, partner Cleanse, Heal, Freeze, Remove).
   Stated reason: new golden for the magic flag. After M7b.
 
 Presentation and go-live:
 
 - M6b HUD wiring (sim: no): `src/game/hud/action-bar.ts` (dim + "Needs N orbs" note, reuse the refusal line path of
-  `hud/action-bar-view.ts`), new `src/game/hud/magic-orbs-view.ts` (pooled Graphics + Text in the Hud scene, one
+  `hud/action-bar-view.ts`), new src/game/hud/magic-orbs-view.ts (planned) (pooled Graphics + Text in the Hud scene, one
   listener, removed with the scene), its mount line in the existing round-view or Hud mount. After M7 and M6a.
   a11y-ux-reviewer pass.
 - M8 help words (sim: no): `src/ui/screens/guide-data.ts`, `help-controls.ts` (+ dom test): "Spells cost magic orbs.
