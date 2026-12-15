@@ -46,6 +46,18 @@ describe('guide screen (DOM)', () => {
     s.unmount();
   });
 
+  it('focuses the h1 on mount (tabindex -1) and drops focus on unmount', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const s = guideContent();
+    s.mount(root);
+    const h1 = root.querySelector('h1');
+    expect(h1?.tabIndex).toBe(-1);
+    expect(document.activeElement).toBe(h1);
+    s.unmount();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('is linked from Help', () => {
     expect(HELP_LINKS.some((l) => l.route === 'guide' && l.label === 'Guide')).toBe(true);
   });
