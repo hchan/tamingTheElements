@@ -1,6 +1,6 @@
 ---
-status: idea
-added: 2026-12-14
+status: done
+added: 2026-12-15
 sim: no (type and format only; old replays encode byte-identical)
 blocked-by: mvc-assist-var-data
 priority: medium
