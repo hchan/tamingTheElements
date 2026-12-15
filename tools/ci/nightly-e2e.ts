@@ -10,8 +10,7 @@
  * launchd runs submit at 23:00 and collect at 02:00 (tools/ci/nightly-install.ts). Pure logic: nightly-status.ts.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
-import { freemem } from 'node:os';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { diedBeforeReport } from './e2e-failure-detail';
 import { addNotice } from './red-notices';
@@ -23,14 +22,11 @@ import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
 import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
 import { redact } from './redact';
-import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
 import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
 import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
 import { dropSupersededRedBlockers } from './nightly-pc-gate';
 import { loadLedger, pcRows } from './nightly-push-source';
-import { exitToResult } from './exit-result';
-import type { Verdict } from './result';
 import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, precheckReason, readPrecheckChecked, writePrecheck } from './nightly-precheck';
 import { decidePrecheckRetry, readRetryState, readRetryStateChecked, writeRetryState } from './nightly-precheck-retry';
 import { bumpResubmitCount, decideResubmit, isJobLost, isSubmitFailed, pcProbeUp, readResubmitCount } from './nightly-resubmit';
@@ -38,7 +34,10 @@ import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { readDoneIdeas, reverifyLines } from './nightly-done-ideas';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps } from './nightly-rest';
-import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tierOf, NIGHTLY_TIERS, type NightlyTier, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
+import { countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tierOf, NIGHTLY_TIERS, type NightlyTier, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, verdictLine } from './nightly-status';
+
+import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, freeResources, historyPath, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
+export { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, historyPath, readStatus, routerTail, statusPath, statusProblem, tierSpecs };
 
 type Env = Readonly<Record<string, string | undefined>>;
 export interface RunResult {
@@ -69,68 +68,9 @@ export interface Deps {
 export const WT_REL = join('.scratch', 'nightly-wt');
 const BLOCKING_ENV = ['CI', 'TTE_E2E_LOCAL', 'TTE_ALLOW_MAC_E2E'];
 
-export const statusPath = (dir: string): string => join(dir, 'nightly-status.json');
-export const historyPath = (dir: string): string => join(dir, 'nightly-history.jsonl');
-
-export function readStatus(dir: string): NightlyStatus | undefined {
-  try {
-    const st = validateStatus(JSON.parse(readFileSync(statusPath(dir), 'utf8')) as unknown);
-    if (!st) return undefined;
-    let results;
-    try {
-      results = parseResults(JSON.parse(readFileSync(join(dir, 'nightly-results.json'), 'utf8')) as unknown);
-    } catch {
-      results = undefined;
-    }
-    return reconcileStatus(st, results);
-  } catch {
-    return undefined;
-  }
-}
-
-/** Exit code of `collect` when nightly-status.json exists but cannot be parsed or fails validation (distinct from 0 = nothing to collect and 2 = usage; a pending PC run may be lost). */
-export const COLLECT_CORRUPT_STATUS = 5;
-
-/** Why the status file is unusable ('' when it is missing or fine). A missing file is "no status", not corruption. */
-export function statusProblem(dir: string): string {
-  const p = statusPath(dir);
-  if (!existsSync(p)) return '';
-  try {
-    return validateStatus(JSON.parse(readFileSync(p, 'utf8')) as unknown) ? '' : 'not a valid nightly status';
-  } catch (e) {
-    return e instanceof Error ? e.message : String(e);
-  }
-}
-
-function writeStatus(dir: string, s: NightlyStatus): void {
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(statusPath(dir), redact(`${JSON.stringify(s, null, 2)}\n`));
-  const hp = historyPath(dir);
-  const old = existsSync(hp) ? readFileSync(hp, 'utf8').split('\n').filter(Boolean) : [];
-  writeFileSync(hp, `${appendHistory(old, s).join('\n')}\n`);
-}
-
 const router = (repo: string): string => join(repo, 'tools/ci/e2e-route.ts');
 const routerCmd = (d: Deps, wt: string, args: string[], env: Record<string, string>): RunResult =>
   d.run('corepack', ['pnpm', 'exec', 'tsx', router(d.repo), 'run', ...args], wt, { ...d.env, TTE_E2E_VIA_QUEUE: '1', ...env });
-
-function ranOnLine(text: string): string {
-  const lines = text.split('\n').filter((l) => l.startsWith('e2e ran on:'));
-  return (lines[lines.length - 1] ?? '').slice('e2e ran on:'.length).trim();
-}
-
-/** Spec paths of a tier for the router; undefined for the full suite. */
-export function tierSpecs(tier: NightlyTier): string[] | undefined {
-  if (tier === 'full') return undefined;
-  const i = loadInputs();
-  return (tier === 'important' ? importantFiles(i) : restFiles(i)).map((f) => `tests/e2e/${f}`);
-}
-
-export const SUBMIT_TAIL_LINES = 20;
-/** Last SUBMIT_TAIL_LINES non-empty lines of the router's output, each through redact(). */
-export function routerTail(text: string): string[] {
-  return text.split('\n').map((l) => l.trimEnd()).filter(Boolean).slice(-SUBMIT_TAIL_LINES).map((l) => redact(l));
-}
 
 export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?: boolean } = {}): number {
   const d = tier === 'rest' ? restDeps(d0) : d0; // a rest run never touches the nightly status or starts its watcher
@@ -344,30 +284,11 @@ export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'e
   }
 }
 
-/** Evidence verdict of a collected run (shadow): pass/red as stated; a run with no report is infra-lost or not-run by its exit code (exitToResult), never blindly not-run. */
-export function collectVerdict(state: string, exit: number | null): Verdict {
-  if (state === 'pass') return 'ok';
-  if (state === 'red') return 'red';
-  const v = exit === null ? 'not-run' : exitToResult(exit).verdict;
-  return v === 'infra-lost' ? 'infra-lost' : 'not-run';
-}
-
 /** `git rev-parse <sha>^{tree}`; '' on any failure (the evidence writer then skips the row). */
 function treeOf(d: Deps, sha: string): string {
   if (sha === '') return ''; // never build a bare `^{tree}` from an unresolved sha
   const r = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env);
   return r.code === 0 ? r.stdout.trim() : '';
-}
-
-/** Free RAM (MB) and disk (GB) of the repo's volume; the disk field is left out when unreadable. */
-function freeResources(repo: string): { freeRamMb: number; freeDiskGb?: number } {
-  const freeRamMb = freemem() / 1048576;
-  try {
-    const f = statfsSync(repo);
-    return { freeRamMb, freeDiskGb: (f.bavail * f.bsize) / 1073741824 };
-  } catch {
-    return { freeRamMb };
-  }
 }
 
 export function collect(d: Deps): number {
