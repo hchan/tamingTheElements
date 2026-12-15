@@ -31,8 +31,6 @@ const ALLOWLIST_PENDING_BRANCHES = new Set<string>([
   'src/game/app/training.dom.test.ts', // training-dom-no-real-sleeps
   'src/game/app/arcade-setup.dom.test.ts', // dom-tests-no-real-sleeps-2
   'src/game/app/arcade-versus.dom.test.ts',
-  'src/game/fx/super-cut-reject.dom.test.ts',
-  'src/game/fx/idle-aura-view.dom.test.ts',
 ]);
 
 const ALLOWLIST = new Set<string>([...ALLOWLIST_MAIN, ...ALLOWLIST_PENDING_BRANCHES]);
