@@ -11,7 +11,7 @@ vi.mock('./online-lobby-demo', () => m.demo);
 import { lobbyDemoRoute, onlineRoute } from './online-route';
 
 const settle = async (): Promise<void> => {
-  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 50; i++) await Promise.resolve();
 };
 
 describe('online route', () => {

@@ -84,7 +84,9 @@ async function boot(flags: Record<string, unknown> = {}, withRoot = true): Promi
 }
 
 const table = (): Table => m.startRouter.mock.calls[0]?.[1] as Table;
-const tick = (): Promise<void> => new Promise<void>((r) => setTimeout(r, 0));
+const tick = async (): Promise<void> => {
+  for (let i = 0; i < 50; i++) await Promise.resolve();
+};
 
 beforeEach(() => {
   for (const f of Object.values(m)) if (typeof f === 'function' && 'mockReset' in f) (f as ReturnType<typeof vi.fn>).mockReset();
