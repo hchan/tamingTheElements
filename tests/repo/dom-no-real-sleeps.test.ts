@@ -20,9 +20,6 @@ function domTests(dir: string): string[] {
 const ALLOWLIST_MAIN = new Set<string>(ALLOW_MAIN());
 function ALLOW_MAIN(): string[] {
   return [
-    'src/ui/screens/character-details.dom.test.ts',
-    'src/ui/screens/objectives-focus.dom.test.ts',
-    'src/ui/screens/settings-sections.dom.test.ts',
   ];
 }
 
