@@ -9,15 +9,20 @@ const root = resolve(import.meta.dirname, '../..');
 // A tests/repo test that spawns a child process without a `timeout` option blocks its vitest worker for as long as the child
 // hangs (hook-hardening took 845 s on the PC gate and only then reported the 240 s test timeout). Every spawn call must pass
 // `timeout: <ms>` below TEST_TIMEOUT_MS, so a hung child fails fast and names itself. A call whose options are built elsewhere
-// can carry a `spawn-timeout-ok: <why>` comment inside the call. Existing offenders are in LEGACY_OFFENDERS below (file -> number
-// of unbounded calls); do not add to it, add a timeout instead.
-const SPAWN = /\b(spawnSync|execFileSync|execSync)\(/g;
+// can carry a `spawn-timeout-ok: <why>` comment inside the call. Async spawn/execFile calls are covered too (long-lived servers killed in afterEach carry `spawn-timeout-ok`). Sync offenders: none; async offenders are in ASYNC_OFFENDERS (file -> unbounded calls, measured 2026-12-14): do not add to it, add a timeout.
+const SPAWN = /\b(spawnSync|execFileSync|execSync|spawn|execFile)\(/g;
 
-const LEGACY_OFFENDERS: Record<string, number> = {
-  // Measured 2026-12-13: 212 files (names relative to tests/repo), each with this many spawn calls lacking a timeout.
-  'disk-guard-90pct.test.ts': 6,
-  'disk-guard-log.test.ts': 6,
-  'disk-guard-tick-tiers.test.ts': 4,
+const ASYNC_OFFENDERS: Record<string, number> = {
+  'browser-slot.test.ts': 1,
+  'coord-state-lease.test.ts': 1,
+  'cpu-slot-settles.test.ts': 1,
+  'disk-guard-tick-tiers.test.ts': 2,
+  'e2e-preview-server.test.ts': 3,
+  'e2e-server.test.ts': 1,
+  'merge-queue-busy.test.ts': 1,
+  'pc-gate-fallbacks-real-rerun.test.ts': 1, // a comment mentioning spawn()
+  'pool-claim-lock.test.ts': 1,
+  'run-ledger.test.ts': 1,
 };
 
 /** Returns the source text of each spawn call that has no `timeout` in its argument list. */
@@ -51,12 +56,17 @@ describe('spawn timeout guard', () => {
   it('flags a bare spawnSync fixture', () => {
     expect(unboundedSpawns("spawnSync('sh', ['x.sh'], { encoding: 'utf8' });")).toHaveLength(1);
     expect(unboundedSpawns("execFileSync('git', ['status']);")).toHaveLength(1);
+    expect(unboundedSpawns("spawn('sh', ['x']);")).toHaveLength(1);
+    expect(unboundedSpawns("execFile('git', ['status'], cb);")).toHaveLength(1);
+    expect(unboundedSpawns("spawn('sh', ['x'], { timeout: 30_000 });")).toEqual([]);
+    expect(unboundedSpawns("spawn('node', ['srv'], { stdio: 'ignore' /* spawn-timeout-ok: killed in afterEach */ });")).toEqual([]);
+    expect(unboundedSpawns("child.spawnSync('x', { timeout: 1 }); spawn('a', { timeout: 1 });")).toEqual([]);
     expect(unboundedSpawns("spawnSync('sh', ['x.sh'], { timeout: 60_000 });")).toEqual([]);
     expect(unboundedSpawns("execFileSync('git', ['log', String(n)], { cwd, timeout: 30_000 });")).toEqual([]);
     expect(timeoutsAtOrAbove('{ timeout: 300_000 }', TEST_TIMEOUT_MS)).toEqual(['300000']);
   });
 
-  it('no tests/repo spawn call lacks a timeout (beyond the legacy list)', () => {
+  it('no tests/repo spawn call lacks a timeout ', () => {
     const files = execFileSync('git', ['ls-files', 'tests/repo/*.test.ts'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
       .split('\n')
       .filter((f) => f && f !== 'tests/repo/spawn-timeout-guard.test.ts');
@@ -69,7 +79,7 @@ describe('spawn timeout guard', () => {
       if (n > 0) found[f.replace('tests/repo/', '')] = n;
       for (const ms of timeoutsAtOrAbove(text, TEST_TIMEOUT_MS)) high.push(`${f}: timeout ${ms}`);
     }
-    expect(found).toEqual(LEGACY_OFFENDERS);
+    expect(found).toEqual(ASYNC_OFFENDERS);
     expect(high).toEqual([]);
   });
 });
