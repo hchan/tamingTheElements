@@ -299,6 +299,37 @@ describe('keyBindingsScreen (DOM)', () => {
       expect(status().endsWith(NOT_SAVED_NOTE)).toBe(true);
       expect(store.saved).toHaveLength(0);
     });
+
+    describe('no SaveStore, localStorage throws', () => {
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+      it('setItem throwing keeps the bindings for the session and appends the not-saved note', async () => {
+        screen = keyBindingsScreen();
+        screen.mount(root);
+        vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+          throw new Error('quota');
+        });
+        btn('presetFighting').click();
+        await flush();
+        expect(getBindings()).toEqual(SF_PRESET_BINDINGS);
+        expect(status().endsWith(NOT_SAVED_NOTE)).toBe(true);
+      });
+
+      it('getItem and setItem both throwing still ends with the not-saved note', async () => {
+        screen = keyBindingsScreen();
+        screen.mount(root);
+        const boom = (): never => {
+          throw new Error('denied');
+        };
+        vi.spyOn(window.localStorage, 'getItem').mockImplementation(boom);
+        vi.spyOn(window.localStorage, 'setItem').mockImplementation(boom);
+        btn('presetFighting').click();
+        await flush();
+        expect(getBindings()).toEqual(SF_PRESET_BINDINGS);
+        expect(status().endsWith(NOT_SAVED_NOTE)).toBe(true);
+      });
+    });
   });
 });
 
