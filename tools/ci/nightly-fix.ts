@@ -32,6 +32,7 @@ import { pendingBlocker, pushCleanNight, pushLastGreen, pushRoute, readPushStatu
 import { appendStages, collectResult, precheckResult, pushResult, stageLine } from './nightly-stage';
 import { pendingStatus, stillRunningStatus } from './nightly-status';
 import { redact } from './redact';
+import { blockingSleep } from '../sleep';
 
 // Split into nightly-fix-*.ts (pure move); the public names stay importable from here.
 export type { FixDeps, FixOpts, FixRun } from './nightly-fix-types';
@@ -223,7 +224,7 @@ export function realDeps(): FixDeps {
     }
   };
   const common = gitCommonDirOrExit(repo);
-  const sleep = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  const sleep = blockingSleep;
   return { env: process.env, repo, statusDir: join(common, 'tte-gate'), now: () => new Date(), localOffsetMin: () => osOffsetMin(osLocalMinutes(), new Date()), run, sleep, out: (s) => process.stdout.write(s), err: (s) => process.stderr.write(s) };
 }
 
