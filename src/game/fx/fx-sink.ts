@@ -42,5 +42,6 @@ export interface FxSink {
    * units; `reduced` drops its motion (no slide, no punch-in) and keeps the dim, band and name.
    */
   superCut(caster: number, fromTick: number, untilTick: number, reduced: boolean, superId?: number): void;
+  /** Short centre banner text (hyper chain: HYPER x2, HYPER x3, TEAM HYPER); optional, text only so reduced motion keeps it. */
+  banner?(text: string): void;
 }
-
