@@ -53,9 +53,9 @@ describe('Online lobby backdrop', () => {
     expect(sessionStorage.getItem(ONLINE_SPLASH_COUNTER_KEY)).toBe(next);
   });
 
-  it('still shows a backdrop when sessionStorage throws', async () => {
+  it.each(['getItem', 'setItem'] as const)('still shows a backdrop when sessionStorage.%s throws', async (method) => {
     stubIndexFetch({});
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
+    vi.spyOn(sessionStorage, method).mockImplementation(() => { throw new Error('denied'); });
     expect(bg(await visit())).toContain('arena-');
   });
 });
