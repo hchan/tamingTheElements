@@ -6,6 +6,7 @@ import { resolveRoute, routeTitle } from '@ui/router';
 import { heldInput } from './training-input-model';
 import { mountTraining, unmountTraining, type TrainingRunner } from './training';
 import { TRAINING_PANEL_ID } from './training-panel-view';
+import { flushMacrotask } from './flow-kit';
 
 const key = (type: 'keydown' | 'keyup', code: string): void => {
   document.dispatchEvent(new KeyboardEvent(type, { code }));
@@ -91,7 +92,7 @@ describe('training page when the session chunk fails to load', () => {
     document.body.append(page.root);
     page.dispose();
     await vi.waitFor(() => { expect(setupAttempts).toBeGreaterThan(0); });
-    await new Promise((r) => setTimeout(r, 0)); // one macrotask so the rejection handler runs
+    await flushMacrotask(); // one macrotask so the rejection handler runs
     expect(page.root.querySelector('[role="alert"]')).toBeNull();
     expect(page.root.querySelector('h1')?.textContent).toBe('Training');
   });
@@ -127,7 +128,7 @@ describe('training page when the hitbox overlay chunk fails to load', () => {
     document.body.append(page.root);
     await vi.waitFor(() => { expect(events.on).toHaveBeenCalled(); });
     await vi.waitFor(() => { expect(overlayAttempted).toBe(true); });
-    await new Promise((r) => setTimeout(r, 0)); // one macrotask so any unhandled rejection fires
+    await flushMacrotask(); // one macrotask so any unhandled rejection fires
     expect(rejections).toEqual([]);
     expect(page.root.querySelector('[role="alert"]')).toBeNull();
     page.dispose();
@@ -150,7 +151,7 @@ describe('training page Assist row', () => {
     const page = createTrainingPage(document, fakeRunner, { list: () => Promise.resolve([]) }, opts);
     document.body.append(page.root);
     await vi.waitFor(() => { expect(started).toBe(true); });
-    await new Promise((r) => setTimeout(r, 0));
+    await flushMacrotask();
     return page;
   };
 
