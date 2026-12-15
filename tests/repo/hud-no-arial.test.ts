@@ -23,6 +23,6 @@ describe('HUD font', () => {
 
   it('no HUD source uses the Arial font; text uses HUD_FONT', () => {
     const offenders = files.filter((f) => usesArial(readFileSync(join(DIR, f), 'utf8')));
-    expect(offenders).toEqual([]);
+    expect(offenders, 'Fix: replace the literal Arial font with HUD_FONT (import it from ./hud-ctx, src/game/hud/hud-ctx.ts)').toEqual([]);
   });
 });
