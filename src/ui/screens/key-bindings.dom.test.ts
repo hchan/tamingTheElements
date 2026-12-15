@@ -316,6 +316,20 @@ describe('keyBindingsScreen (DOM)', () => {
         expect(status().endsWith(NOT_SAVED_NOTE)).toBe(true);
       });
 
+      it('getItem throwing alone still saves from an empty state, so no not-saved note', async () => {
+        screen = keyBindingsScreen();
+        screen.mount(root);
+        vi.spyOn(window.localStorage, 'getItem').mockImplementation(() => {
+          throw new Error('denied');
+        });
+        const setItem = vi.spyOn(window.localStorage, 'setItem');
+        btn('presetFighting').click();
+        await flush();
+        expect(getBindings()).toEqual(SF_PRESET_BINDINGS);
+        expect(setItem).toHaveBeenCalledWith(STORAGE_KEY, expect.any(String));
+        expect(status().includes(NOT_SAVED_NOTE)).toBe(false);
+      });
+
       it('getItem and setItem both throwing still ends with the not-saved note', async () => {
         screen = keyBindingsScreen();
         screen.mount(root);
