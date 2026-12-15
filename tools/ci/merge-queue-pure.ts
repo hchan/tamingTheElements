@@ -188,6 +188,11 @@ export function invalidJsonFiles(files: readonly { path: string; text: string }[
 /** Repo tests that fail when an idea path cited by a spec or doc no longer exists. */
 export const IDEA_PATH_TESTS = ['tests/repo/e2e-idea-paths.test.ts', 'tests/repo/docs-idea-paths.test.ts'] as const;
 
+export const E2E_SCAN_TESTS = [
+  'tests/repo/touched-specs.test.ts', 'tests/repo/e2e-inline-raf-guard.test.ts', 'tests/repo/e2e-swallowed-catch.test.ts', 'tests/repo/e2e-spec-banned-words.test.ts',
+  'tests/repo/e2e-no-screenshot-in-poll.test.ts', 'tests/repo/e2e-arena-ready-single-def.test.ts', 'tests/repo/e2e-capture-fixture-adopted.test.ts', 'tests/repo/known-red-titles-exist.test.ts',
+] as const;
+
 export const RATCHET_TESTS_BY_PATH: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^tests\/e2e\//, ['tests/repo/e2e-raw-waits.test.ts', 'tests/repo/e2e-screenshot-paths.test.ts', 'tests/repo/test-tiers.test.ts', 'tests/repo/test-file-size.test.ts']],
   [/^src\//, ['tests/repo/file-size.test.ts', 'tests/repo/tte-hook-guard.test.ts']],
@@ -198,6 +203,8 @@ export const RATCHET_TESTS_BY_PATH: readonly (readonly [RegExp, readonly string[
   [/^tests\/e2e\//, [...IDEA_PATH_TESTS, 'tests/repo/ideas-queue.test.ts']],
   [/^tools\/ci\/e2e-durations(\.json|\.ts)$/, ['tests/repo/touched-specs.test.ts']],
   [/^tests\/e2e\/.*\.spec\.ts$/, ['tests/repo/touched-specs.test.ts']],
+  // Every tests/repo guard that scans tests/e2e: a spec-only change broke touched-specs and e2e-inline-raf-guard past the cheap check (red main, 2026-12-14).
+  [/^tests\/e2e\//, E2E_SCAN_TESTS],
   [/^tools\/ci\/owed-reruns(\.json|\.ts)$/, ['tests/repo/owed-reruns.test.ts']],
 ];
 
