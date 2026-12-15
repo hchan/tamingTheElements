@@ -1,6 +1,6 @@
 ---
-status: idea
-added: 2026-12-14
+status: done
+added: 2026-12-15
 sim: no
 priority: medium
 Owner-gated: no
