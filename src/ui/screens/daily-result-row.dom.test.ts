@@ -6,7 +6,9 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const flush = () => new Promise<void>((r) => setTimeout(r, 0));
+const flush = async () => {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+};
 
 describe('dailyResultRow', () => {
   it('renders the line in a row with the expected id and a typed button', () => {

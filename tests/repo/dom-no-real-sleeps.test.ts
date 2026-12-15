@@ -23,8 +23,6 @@ function ALLOW_MAIN(): string[] {
     'src/game/app/replay-viewer.dom.test.ts',
     'src/ui/screens/arcade-versus-results.dom.test.ts',
     'src/ui/screens/character-details.dom.test.ts',
-    'src/ui/screens/daily-result-row.dom.test.ts',
-    'src/ui/screens/game-master.dom.test.ts',
     'src/ui/screens/garrison.dom.test.ts',
     'src/ui/screens/guide-lazy.dom.test.ts',
     'src/ui/screens/key-bindings-initial.dom.test.ts',
