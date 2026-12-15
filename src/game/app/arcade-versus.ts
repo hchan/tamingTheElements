@@ -393,7 +393,8 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     const word = view?.querySelector<HTMLElement>('.matchEndWord');
     if (word) offMontage = wireMatchEndMontage(word, r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'lose', r.outcome === 'draw' ? undefined : heroesOf(r).winner.id, { flags: deps.flags });
     // Join-in from the results: a second player presses J, picks a hero, and the rematch starts with them on the AI's side.
-    if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick);
+    // A Survival run is solo (`again` is set only for it): no join-in prompt.
+    if (view && !again && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick);
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
     view?.querySelector<HTMLElement>(`#${ARCADE_REMATCH_ID}`)?.focus({ preventScroll: true });
     listenEscape(blockActionRepeat);
