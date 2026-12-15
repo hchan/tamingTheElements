@@ -8,7 +8,7 @@ import { PRIA_SCRIPT } from '../../src/game/cinematics/scripts/pria';
 // Oracle-only checks: they read scenes.js from the restored legacy tree (pnpm oracle:restore) and are skipped without it.
 const oracle = oracleAvailable();
 const legacy = oracle
-  ? readFileSync(resolve(ORACLE_PRIVATE, 'src/scenes.js'), 'utf8').replace(/"\s*\+\s*\n\s*"/g, '')
+  ? readFileSync(resolve(ORACLE_PRIVATE, 'src/scenes.js'), 'utf8').replace(/"\s*\+\s*\n\s*"/g, '').replace(/ {2,}/g, ' ')
   : '';
 
 describe('cinematic scripts a', () => {
