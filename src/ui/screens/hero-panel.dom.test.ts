@@ -245,3 +245,74 @@ describe('heroPanel Trap row', () => {
     expect(p.node.querySelector('.heroAbilities .heroTrap b')?.textContent).toBe('Trap: Ember Flutter');
   });
 });
+
+describe('heroPanel Add-to-team button (keyboard)', () => {
+  const addButton = (p: ReturnType<typeof heroPanel>): HTMLButtonElement => {
+    const b = p.node.querySelector<HTMLButtonElement>('button.heroAdd');
+    if (!b) throw new Error('no Add to team button');
+    return b;
+  };
+  const shown = (onAdd?: () => void): ReturnType<typeof heroPanel> => {
+    const p = heroPanel(onAdd);
+    p.show(RACES[0] as CharacterId);
+    document.body.append(p.node);
+    return p;
+  };
+  it('is a type=button, enabled and in the tab order (a real button, no tabindex=-1)', () => {
+    const b = addButton(shown(() => undefined));
+    expect(b.tagName).toBe('BUTTON');
+    expect(b.type).toBe('button');
+    expect(b.disabled).toBe(false);
+    expect(b.tabIndex).toBeGreaterThanOrEqual(0);
+    expect(b.hidden).toBe(false);
+    expect(b.textContent).toBe('Add to team');
+  });
+  it('takes focus', () => {
+    const b = addButton(shown(() => undefined));
+    b.focus();
+    expect(document.activeElement).toBe(b);
+  });
+  it('fires onAdd once per click, and a keyboard activation (Enter or Space is a native click) does the same', () => {
+    const onAdd = vi.fn();
+    const b = addButton(shown(onAdd));
+    b.focus();
+    b.click();
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    b.click(); // what the browser does after Enter on a focused button
+    expect(onAdd).toHaveBeenCalledTimes(2);
+  });
+  it('keeps the same button, and the handler, after show() for another hero and setAction', () => {
+    const onAdd = vi.fn();
+    const p = shown(onAdd);
+    const first = addButton(p);
+    p.show(RACES[1] as CharacterId);
+    p.setAction('Remove from team');
+    const again = addButton(p);
+    expect(again).toBe(first);
+    expect(again.textContent).toBe('Remove from team');
+    again.click();
+    expect(onAdd).toHaveBeenCalledTimes(1);
+  });
+  it('has no button at all when onAdd is omitted, and setAction does not throw', () => {
+    const p = shown();
+    expect(p.node.querySelector('.heroAdd')).toBeNull();
+    expect(() => {
+      p.setAction('Remove from team');
+    }).not.toThrow();
+  });
+  it('never renders an empty Quirks list: a quirk-less hero has none, and any list present has items', () => {
+    const noQuirk = CHARACTERS.filter((c) => ELEMENT_ORDER.includes(c.element) && heroQuirks(c.id).length === 0);
+    expect(noQuirk.length).toBeGreaterThan(0);
+    for (const c of noQuirk) {
+      const p = heroPanel(() => undefined);
+      p.show(c.id);
+      expect(p.node.querySelector('[aria-label="Quirks"]'), c.id).toBeNull();
+    }
+    for (const id of RACES) {
+      const p = heroPanel();
+      p.show(id);
+      for (const ul of p.node.querySelectorAll('.heroQuirks')) expect(ul.children.length, id).toBeGreaterThan(0);
+    }
+  });
+});
