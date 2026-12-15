@@ -38,6 +38,8 @@ test.describe('bench heal pip shot', () => {
     const cooling = await page.screenshot();
     await testInfo.attach('bench-heal-pip-cooling', { body: cooling, contentType: 'image/png' });
     if (shotDir) await page.screenshot({ path: `${shotDir}/bench-heal-pip-cooling.png` });
+    // The ready and cooling states must render differently (pip plus vs cooldown).
+    expect(ready.equals(cooling), 'ready and cooling shots are identical').toBe(false);
     expect(errors).toEqual([]);
   });
 });
