@@ -20,6 +20,7 @@ import { ASLEEP_GAP_MS } from './detect-tick';
 import { foldRuns, readRuns, runsPath } from './run-ledger';
 import { lastCleanRun } from './nightly-push-history';
 import { tierOf } from './nightly-status';
+import { aheadFinding } from './slo-ahead';
 import { applyAcks, drillFinding, evaluate, exitCodeFor, type Ack, type Finding, type SloFacts, type SloTable } from './slo-logic';
 
 export const STATUS_FILE = 'slo-status.json';
@@ -176,6 +177,13 @@ function run(argv: readonly string[], repo: string, now: Date, osMinutes: number
   for (const file of bad) {
     const missing = file === MISSING_HISTORY;
     raw.push({ stage: 'slo-inputs', missed: 1, level: 'warn', cause: `slo-inputs: ${file}${missing ? ' (nightly never recorded)' : ' unreadable'}`, next: missing ? 'run the nightly collect, then rerun pnpm slo:check' : `inspect or remove ${file}, then rerun pnpm slo:check`, acked: false });
+  }
+
+  if (!drill) {
+    try {
+      const f = aheadFinding(Number.parseInt(git(repo, ['rev-list', '--count', 'origin/main..main']), 10));
+      if (f) raw.push(f);
+    } catch { /* no origin/main in this checkout: nothing to compare */ }
   }
 
   const reds = drill ? [] : launchd(repo);

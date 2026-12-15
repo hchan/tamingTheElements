@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { defaultShadowPath, reportFile } from './evidence-shadow-report';
+import { aheadBreachIn } from './slo-ahead';
 import { pcJobLine } from './coord-tick-pcjob';
 import { agentBranchLines, collectAgentBranches, type AgentBranch, type AgentBranchError } from './coord-tick-branches';
 
@@ -66,6 +67,9 @@ export const STEPS = {
   slo: 'corepack pnpm -s slo:check --diagnose-exit',
   next: 'corepack pnpm -s pool:check --next',
   install: 'corepack pnpm -s nightly:install --check',
+  aheadGate: 'corepack pnpm -s pc:gate submit --force',
+  aheadStatus: 'corepack pnpm -s nightly:status',
+  aheadE2e: 'corepack pnpm -s nightly:submit',
 } as const;
 
 export const STEP_TIMEOUT_MS = 600000;
@@ -174,6 +178,17 @@ export function tick(deps: TickDeps): string[] {
   if (slo.timedOut) red('slo:check', slo);
   else if (slo.code !== 0 && sloBad.length === 0) details.push(`ACTION SLO exit ${String(slo.code)}: ${last(slo.out)}`);
   const sloWord = slo.code === 0 ? 'SLO ok' : slo.code === 30 ? `SLO warn ${String(Math.max(sloBad.length, 1))}` : `SLO BREACH ${String(Math.max(sloBad.length, 1))}`;
+  // Rule 11: main 200+ commits ahead of origin/main: start the on-demand PC gate (high priority; a pending job is never doubled) and the full e2e now.
+  if (aheadBreachIn(slo.out)) {
+    const g = r('aheadGate');
+    details.push(`ACTION ahead-200: on-demand pc:gate submit --force exit ${String(g.code)}: ${last(g.out)}`);
+    const st = r('aheadStatus');
+    if (/nightly e2e: pending for/.test(st.out)) details.push('ACTION ahead-200: full e2e already pending, not resubmitted');
+    else {
+      const e = r('aheadE2e');
+      details.push(`ACTION ahead-200: on-demand nightly:submit exit ${String(e.code)}: ${last(e.out)}`);
+    }
+  }
   const overdue = show.out.split('\n').find((l) => /OVERDUE/.test(l));
   if (overdue) details.push(`ACTION ${overdue.trim()}`);
   let jobPart = '';
