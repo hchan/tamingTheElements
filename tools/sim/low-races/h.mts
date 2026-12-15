@@ -27,6 +27,7 @@ const origEl = new Map<any, string>();
 const level = parseIntArg(flag('level'), 'level', { min: 1, max: 5, fallback: 3, fail: usageFail });
 const pA = pol('pA');
 const pB = pol('pB');
+// as any: ARCADE_RACE_NUMBERS is readonly typed; this tool overrides it in place for the run.
 if (fl.includes('flat')) for (const k of Object.keys(ARCADE_RACE_NUMBERS)) (ARCADE_RACE_NUMBERS as any)[k] = [4000, 1000];
 let w = 0, d = 0, ticks = 0, firstA = 0, firstN = 0, dealA = 0, dealB = 0, dashA = 0, dashB = 0, _fhA = 0, _fhB = 0;
 for (let k = 0; k < seeds; k++) {
@@ -35,7 +36,9 @@ for (let k = 0; k < seeds; k++) {
   const world = createMatch({ simVersion: SIM_VERSION, seed: rm.matchSeed(1, k), flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1, p1: aT0 ? ra : rb, p2: aT0 ? rb : ra });
   const s = world.state;
   const agA = new rm.ScriptedAI(A, 'a', B, level, pA), agB = new rm.ScriptedAI(B, 'b', A, level, pB);
+  // as any: CHARACTERS is readonly; the void flag temporarily rewrites element (restored from origEl).
   if (fl.includes('void')) for (const c of CHARACTERS as any[]) if (c.id === A || c.id === B) { origEl.set(c, c.element); c.element = 'void'; }
+  // as any: the harness agent shape is looser than the sim's agent tuple type.
   const agents = (aT0 ? [agA, agB] : [agB, agA]) as any;
   const myTeam = aT0 ? 0 : 1;
   let t = 0, winner = -2, first = false, fight = -1, lastCh = 0, hp = -1;
