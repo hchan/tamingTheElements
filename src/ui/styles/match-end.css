@@ -360,3 +360,22 @@
     min-height: 48px;
   }
 }
+
+/* Share row (Daily / Survival result): line, best-note, Copy result and its status share one wrapping row, so the extra note row no longer pushes Change fighters past 720 px. */
+#arcadeResults .dailyResultRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em 0.8em;
+  max-width: 46em;
+}
+#arcadeResults .dailyResultRow > p {
+  margin: 0;
+}
+#arcadeResults .dailyResultRow .menuButton {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+}
