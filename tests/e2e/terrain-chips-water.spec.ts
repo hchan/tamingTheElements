@@ -25,6 +25,7 @@ const terrain = async (page: Page): Promise<Terrain> => {
 };
 
 test('water stage: chips are solid plates under the fighters, and fade near a fighter', async ({ page }) => {
+  test.setTimeout(180_000); // 36 s per test on the PC alone, shots stall under load (e2e-shot-timeout-guard)
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Your race').selectOption('curomo');
@@ -105,6 +106,7 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
 // QA r74 (CHIP-FADE-1): a chip must be opaque or hidden, never faint. The hint clock starts when the words first show (not under
 // the intro banners), and a chip that flips slot lands opaque. Draws run during the intro, as in live play.
 test('water stage: chips clear of the fighters read at full alpha 140 ticks after they first show', async ({ page }) => {
+  test.setTimeout(180_000); // 36 s per test on the PC alone, shots stall under load (e2e-shot-timeout-guard)
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#versus`);
   await page.getByLabel('Your race').selectOption('ishimi');
