@@ -9,16 +9,8 @@ const root = resolve(import.meta.dirname, '../..');
 // A tests/repo test that spawns a child process without a `timeout` option blocks its vitest worker for as long as the child
 // hangs (hook-hardening took 845 s on the PC gate and only then reported the 240 s test timeout). Every spawn call must pass
 // `timeout: <ms>` below TEST_TIMEOUT_MS, so a hung child fails fast and names itself. A call whose options are built elsewhere
-// can carry a `spawn-timeout-ok: <why>` comment inside the call. Existing offenders are in LEGACY_OFFENDERS below (file -> number
-// of unbounded calls); do not add to it, add a timeout instead.
+// can carry a `spawn-timeout-ok: <why>` comment inside the call. There is no allowlist: add a timeout.
 const SPAWN = /\b(spawnSync|execFileSync|execSync)\(/g;
-
-const LEGACY_OFFENDERS: Record<string, number> = {
-  // Measured 2026-12-13: 212 files (names relative to tests/repo), each with this many spawn calls lacking a timeout.
-  'disk-guard-90pct.test.ts': 6,
-  'disk-guard-log.test.ts': 6,
-  'disk-guard-tick-tiers.test.ts': 4,
-};
 
 /** Returns the source text of each spawn call that has no `timeout` in its argument list. */
 export function unboundedSpawns(text: string): string[] {
@@ -56,7 +48,7 @@ describe('spawn timeout guard', () => {
     expect(timeoutsAtOrAbove('{ timeout: 300_000 }', TEST_TIMEOUT_MS)).toEqual(['300000']);
   });
 
-  it('no tests/repo spawn call lacks a timeout (beyond the legacy list)', () => {
+  it('no tests/repo spawn call lacks a timeout ', () => {
     const files = execFileSync('git', ['ls-files', 'tests/repo/*.test.ts'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
       .split('\n')
       .filter((f) => f && f !== 'tests/repo/spawn-timeout-guard.test.ts');
@@ -69,7 +61,7 @@ describe('spawn timeout guard', () => {
       if (n > 0) found[f.replace('tests/repo/', '')] = n;
       for (const ms of timeoutsAtOrAbove(text, TEST_TIMEOUT_MS)) high.push(`${f}: timeout ${ms}`);
     }
-    expect(found).toEqual(LEGACY_OFFENDERS);
+    expect(found).toEqual({});
     expect(high).toEqual([]);
   });
 });

@@ -9,7 +9,7 @@ const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
 describe('disk-guard trend log line', () => {
   it('formats ISO time, free GB, percent used and worktrees removed', () => {
     const out = execFileSync('bash', [SCRIPT, 'line'], {
-      encoding: 'utf8',
+      encoding: 'utf8', timeout: 60_000,
       env: { ...hermetic(process.env), NOW_ISO: '2026-11-29T01:02:03Z', FREE_GB: '87', USED_PCT: '91', REMOVED: '3' },
     });
     expect(out).toBe('2026-11-29T01:02:03Z free=87G used=91% worktrees_removed=3\n');
@@ -21,7 +21,7 @@ describe('disk-guard trend log line', () => {
     const log = join(dir, 'sub', 'dg.log');
     try {
       // T1_GB=0 keeps the run on the "disk ok" path so nothing is removed.
-      execFileSync('bash', [SCRIPT, 'dry'], { encoding: 'utf8', env: { ...hermetic(process.env), T1_GB: '0', HOME: dir, DISK_GUARD_LOG: log } });
+      execFileSync('bash', [SCRIPT, 'dry'], { encoding: 'utf8', timeout: 60_000, env: { ...hermetic(process.env), T1_GB: '0', HOME: dir, DISK_GUARD_LOG: log } });
       const lines = readFileSync(log, 'utf8').trim().split('\n');
       expect(lines).toHaveLength(1);
       expect(lines[0]).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ free=\d+G used=\d+% worktrees_removed=0$/);
@@ -38,7 +38,7 @@ describe('disk-guard trend log line', () => {
     chmodSync(ro, 0o555);
     const log = join(ro, 'dg.log');
     try {
-      const r = spawnSync('bash', [SCRIPT, 'dry'], { encoding: 'utf8', env: { ...hermetic(process.env), T1_GB: '0', HOME: dir, DISK_GUARD_LOG: log } });
+      const r = spawnSync('bash', [SCRIPT, 'dry'], { encoding: 'utf8', timeout: 60_000, env: { ...hermetic(process.env), T1_GB: '0', HOME: dir, DISK_GUARD_LOG: log } });
       expect(r.status).toBe(0);
       expect(r.stderr.split('\n').filter((l) => l === `disk-guard: trend log not written: ${log}`)).toHaveLength(1);
     } finally {
@@ -54,7 +54,7 @@ describe('disk-guard tick wrapper', () => {
   it('is executable and passes the mode through to disk-guard.sh', () => {
     expect(statSync(TICK).mode & 0o100).toBe(0o100);
     const out = execFileSync('sh', [TICK, 'line'], {
-      encoding: 'utf8',
+      encoding: 'utf8', timeout: 60_000,
       env: { ...hermetic(process.env), NOW_ISO: 'T', FREE_GB: '5', USED_PCT: '9', REMOVED: '0' },
     });
     expect(out).toBe('T free=5G used=9% worktrees_removed=0\n');
@@ -69,7 +69,7 @@ describe('disk-guard tick wrapper', () => {
 
 describe('disk-guard failure reasons', () => {
   const run = (...cmd: string[]) =>
-    execFileSync('bash', [SCRIPT, 'try', ...cmd], { encoding: 'utf8', env: { ...hermetic(process.env), DISK_GUARD_LOG: '/dev/null' } });
+    execFileSync('bash', [SCRIPT, 'try', ...cmd], { encoding: 'utf8', timeout: 60_000, env: { ...hermetic(process.env), DISK_GUARD_LOG: '/dev/null' } });
 
   it('prints the error text and exit code instead of a bare FAILED', () => {
     const out = run('git worktree remove /x', 'sh', '-c', 'echo "fatal: cannot remove a locked working tree" >&2; exit 128');
@@ -99,7 +99,7 @@ describe('coordinator tick points at the in-repo disk guard', () => {
 
 describe('disk-guard locked worktrees', () => {
   const state = (reason: string) =>
-    execFileSync('bash', [SCRIPT, 'lockstate', reason], { encoding: 'utf8', env: { ...hermetic(process.env), DISK_GUARD_LOG: '/dev/null' } }).trim();
+    execFileSync('bash', [SCRIPT, 'lockstate', reason], { encoding: 'utf8', timeout: 60_000, env: { ...hermetic(process.env), DISK_GUARD_LOG: '/dev/null' } }).trim();
 
   it('treats an unlocked worktree as none', () => {
     expect(state('')).toBe('none');

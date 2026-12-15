@@ -21,7 +21,7 @@ function run(seq: number[], extra: Record<string, string> = {}): { out: string; 
   scratchGit(repo)('init', '-q', '-b', 'main');
   try {
     const r = spawnSync('bash', [SCRIPT, 'go'], {
-      encoding: 'utf8',
+      encoding: 'utf8', timeout: 60_000,
       env: {
         ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: log, DISK_GUARD_FREE_SEQ: freeSeq, DISK_GUARD_STUB_TIERS: '1',
         T1_GB: '50', T2_GB: '50', T3_GB: '40', T4_GB: '25', ...extra,
@@ -76,7 +76,7 @@ describe('disk-guard tier loop', () => {
       for (let i = 0; i < 100 && !existsSync(join(lock, 'pid')); i++) await new Promise((r) => setTimeout(r, 100));
       expect(existsSync(lock)).toBe(true);
       const t0 = Date.now();
-      const out = execFileSync('bash', [SCRIPT, 'go'], { encoding: 'utf8', env });
+      const out = execFileSync('bash', [SCRIPT, 'go'], { encoding: 'utf8', timeout: 60_000, env });
       expect(out).toContain('already running');
       expect(Date.now() - t0).toBeLessThan(5000);
     } finally {
@@ -115,7 +115,7 @@ describe('disk-guard tier loop', () => {
       const freeSeq = join(dir, 'free.txt');
       writeFileSync(freeSeq, '10\n');
       execFileSync('bash', [SCRIPT, 'go'], {
-        encoding: 'utf8',
+        encoding: 'utf8', timeout: 60_000,
         env: {
           ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: freeSeq,
           T1_GB: '50', T2_GB: '50', T3_GB: '0', T4_GB: '0', T5_GB: '50', IDLE_MIN: '100000', FINISHED_MIN: '0',
@@ -173,7 +173,7 @@ describe('disk-guard tier 1 under the launch floor', () => {
       agent = spawn('sleep', ['60'], { cwd: busy, stdio: 'ignore' });
       writeFileSync(join(dir, 'free.txt'), `${String(free)}\n`);
       execFileSync('bash', [SCRIPT, 'go'], {
-        encoding: 'utf8',
+        encoding: 'utf8', timeout: 60_000,
         env: {
           ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
           T1_GB: '50', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', IDLE_MIN: '100000',
