@@ -1,6 +1,7 @@
 // Pure report helpers split out of e2e-route-remote.ts: fetch plan, server-trouble lines, run summary.
 import { existsSync, readFileSync, statfsSync } from 'node:fs';
 import { redact } from './redact';
+import { stripAnsi } from './e2e-report';
 
 const GIB = 1073741824;
 /** Free-disk floors for the result fetch: under TRIM traces (*.zip) stay on the PC; under SKIP nothing is fetched. */
@@ -49,8 +50,6 @@ export interface Summary {
   failures: { file: string; line: number; title: string; error: string }[];
 }
 type Json = Record<string, unknown>;
-// eslint-disable-next-line no-control-regex -- matches the ESC byte of ANSI colour codes
-const ANSI = /\u001b\[[0-9;]*m/g;
 /** Summarise a Playwright JSON report. */
 export function summarize(report: unknown): Summary {
   const r = (report ?? {}) as Json;
@@ -62,7 +61,7 @@ export function summarize(report: unknown): Summary {
       const tests = (spec['tests'] as Json[] | undefined) ?? [];
       const results = tests.flatMap((t) => (t['results'] as Json[] | undefined) ?? []);
       const bad = [...results].reverse().find((x) => x['error'] !== undefined) as Json | undefined;
-      const msg = String(((bad?.['error'] ?? {}) as Json)['message'] ?? 'failed').replace(ANSI, '');
+      const msg = stripAnsi(String(((bad?.['error'] ?? {}) as Json)['message'] ?? 'failed'));
       const first = msg.split('\n').find((l) => l.trim() !== '') ?? 'failed';
       out.failures.push({ file: String(spec['file'] ?? '?'), line: Number(spec['line'] ?? 0), title: String(spec['title'] ?? '?'), error: first.trim() });
     }
