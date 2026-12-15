@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 
 // lobby-11: `?lobbyDemo=1#online` shows the open-games panel with canned rows and no network (dev and test builds only).
 // Real-game headless shot goes to .scratch/lobby-11-lobby-demo/. Run: corepack pnpm e2e -- tests/e2e/online-lobby-demo.spec.ts
@@ -7,6 +8,7 @@ import { expect, test } from '@playwright/test';
 const SHOT_DIR = process.env['SHOT_DIR'] ?? '.scratch/lobby-11-lobby-demo';
 
 test('lobbyDemo shows the open-games list with Host and a Join per row', async ({ page }) => {
+  const errors = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?manual=1&seed=7&lobbyDemo=1#online');
   const panel = page.locator('#lobby');
@@ -22,9 +24,11 @@ test('lobbyDemo shows the open-games list with Host and a Join per row', async (
   mkdirSync(SHOT_DIR, { recursive: true });
   await panel.screenshot({ path: `${SHOT_DIR}/lobby-demo.png` });
   await page.screenshot({ path: `${SHOT_DIR}/lobby-demo-page.png` });
+  expect(errors).toEqual([]);
 });
 
 test('lobbyDemo shows the share code only for my own private game', async ({ page }) => {
+  const errors = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?manual=1&seed=7&lobbyDemo=1&lobbyHost=public#online');
   await expect(page.locator('#lobbyCancel')).toBeVisible();
@@ -44,9 +48,12 @@ test('lobbyDemo shows the share code only for my own private game', async ({ pag
   expect(Math.abs(codeLeft - (await textLeft('#lobbyMine')))).toBeLessThanOrEqual(2);
   mkdirSync(SHOT_DIR, { recursive: true });
   await page.locator('#lobby').screenshot({ path: `${SHOT_DIR}/lobby-private-code.png` });
+  expect(errors).toEqual([]);
 });
 
 test('without the flag the Online route does not show the canned list', async ({ page }) => {
+  const errors = collectErrors(page);
   await page.goto('/?manual=1&seed=7#online');
   await expect(page.locator('#lobbyList .onlineLobbyRow')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

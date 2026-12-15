@@ -1,6 +1,7 @@
 import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { FakeLobbyRelay, type FakeLobbyConnection } from '../../src/game/net/ws/fake-lobby-relay';
 import { decodeText, encodeText } from '../../src/game/net/ws/text-codec';
+import { collectErrors } from './parity/helpers';
 import { type PreviewServer, startPreview } from './support/preview-server';
 
 // LOBBY-10B (ideas/done/lobby-10b-live-screenshot-and-join-accept.md): the real build on the Online screen with the live open-games
@@ -77,10 +78,12 @@ test('host on one page, Join from the list on the other: MATCH_START on the list
   const relay = new FakeLobbyRelay({ now: () => Date.now(), matchOnJoin: true });
   const flushers = new Set<() => void>();
   const pages: Page[] = [];
+  const pageErrors: string[][] = [];
   for (const name of ['a', 'b']) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     opened.push(context);
     const page = await context.newPage();
+    pageErrors.push(collectErrors(page));
     await serve(page, name, relay, flushers);
     await page.goto(`${origin}/#online`);
     pages.push(page);
@@ -109,4 +112,5 @@ test('host on one page, Join from the list on the other: MATCH_START on the list
     await expect(p.locator('#lobbyList')).toHaveCount(0);
   }
   await test.info().attach('online-pick-after-join.png', { body: await b.screenshot(), contentType: 'image/png' });
+  expect(pageErrors.flat()).toEqual([]);
 });
