@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-14
 priority: low
 ---
@@ -14,4 +14,4 @@ priority: low
 
 - Done (mq-claims-refusal): runner releases the branch's and the subject wp-id's claims on rc=0; the `mq: <branch> rc=N` line carries ` why: <reason>` (tests/repo/mq-runner-claims-refusal.test.ts).
 - Done earlier: scout:check flags an unrunnable test path (tools/ci/scout-brief-check.ts, RUNS_TESTS_RE).
-- Open: why `isMerged` missed `signature-slot3-morblass` (not investigated).
+- Done: `isMerged` (`mergedOnMain`, tools/ci/pool-check.ts) missed `signature-slot3-morblass` because it matches only a `Merge ...` subject ending in `(slug)`. That slug was an umbrella WP: its commits (scope, cue recipe, pickCues hook) are non-merge, and the work reached main under other Merge subjects (`signature-trap-cues`, `morblass-rime-urchin-painter`, `signature-slot3-morblass-golive-1212`). No Merge subject with the exact slug ever existed, so the miss is correct behaviour and a history quirk, not a bug; counting non-merge commits would falsely release live multi-step claims. Pinned by a regression test in tests/repo/pool-claim-release-on-merge.test.ts. Claims for such slugs are released by the mq-runner rc=0 path or by hand.

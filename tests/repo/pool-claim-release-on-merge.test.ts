@@ -27,3 +27,13 @@ it('mergedOnMain matches only a Merge subject ending in (slug)', () => {
   expect(mergedOnMain('x-y', log('Merge Merge thing (x-y)\nfoo'))).toBe(true);
   expect(mergedOnMain('x-y', log('Add idea x-y (x-y)\nMerge other (x-y-2)'))).toBe(false);
 });
+
+it('an umbrella slug with only non-merge commits is not merged (signature-slot3-morblass landed under sub-slug Merge subjects)', () => {
+  const log = () => [
+    'Merge Rime Urchin go-live, SIM_VERSION 163 (signature-slot3-morblass-golive-1212)',
+    'Hook Rime Urchin and Ash Maw cues into pickCues (signature-slot3-morblass, signature-slot3-sindarosa)',
+    'Stack rime urchin cue module onto grave tusks (signature-slot3-morblass)',
+  ].join('\n');
+  expect(mergedOnMain('signature-slot3-morblass', log)).toBe(false);
+  expect(mergedOnMain('signature-slot3-morblass-golive-1212', log)).toBe(true);
+});
