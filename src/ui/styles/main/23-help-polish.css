@@ -89,3 +89,30 @@
     display: none;
   }
 }
+/* Backlog shrink (ui-css-backlog-shrink): plain text blocks on About, Wiki, Help heroes, Race and match-end screens. */
+#menu .creditsList,
+#menu .wikiList {
+  margin: 0.4em 0;
+  padding-left: 1.2em;
+  text-align: left;
+}
+#menu .wikiLine,
+#menu .raceDescription {
+  margin: 0.3em 0;
+  color: var(--color-fg);
+}
+#menu .contactLink {
+  color: #ffe600;
+}
+#menu .helpHero {
+  margin: 0.3em 0;
+  text-align: left;
+}
+#menu .helpHeroSummary {
+  cursor: pointer;
+  color: #fff;
+}
+#menu .raceTable {
+  border-collapse: collapse;
+  margin: 0.4em auto;
+}

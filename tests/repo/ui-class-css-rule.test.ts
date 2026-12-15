@@ -21,39 +21,31 @@ export function extractElClasses(src: string): string[] {
   return out;
 }
 
-/** Classes that legitimately have no `.class` rule (JS hooks, id or attribute selectors). Shrink only; none today. */
-const ALLOWLIST: Readonly<Record<string, string>> = {};
+/** Classes that legitimately have no `.class` rule (JS hooks, id or attribute selectors). Shrink only. */
+const ALLOWLIST: Readonly<Record<string, string>> = {
+  padBindings: 'selector hook for the gamepad bindings section (dom and e2e tests, pad-bindings.ts); the section needs no own styling',
+  rosterPick: 'selector hook for the roster pick view (e2e keyboard spec, arcade-versus-form tests); styled via vsStage',
+};
 
 /**
  * Scope: about 60 classes in these screens had no rule when the guard was added (measured 2026-12-15), more than a short allowlist can hold,
  * so these files are not scanned yet. Backlog, shrink only: style or drop the classes, then delete the file from this list.
  */
 const UNSCANNED_BACKLOG: readonly string[] = [
-  'about.ts',
-  'arcade-versus-results.ts',
   'arcade-versus.ts',
-  'character-details.ts',
   'daily-result-row.ts',
-  'game-master.ts',
   'guide.ts',
-  'help-moves.ts',
   'help.ts',
   'hero-panel.ts',
   'menu-showcase.ts',
   'objectives.ts',
-  'pad-bindings-section.ts',
-  'race.ts',
   'results.ts',
-  'results-title.ts',
-  'settings-title.ts',
-  'roster-view.ts',
   'settings-sections.ts',
   'settings.ts',
   'team-stack.ts',
   'tour-map.ts',
   'tour-select.ts',
   'tour.ts',
-  'wiki.ts',
 ];
 
 const allScreens = walk(resolve(root, 'src/ui/screens'), '.ts').filter((f) => !/\.test\.ts$/.test(f));
