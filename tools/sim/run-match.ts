@@ -6,6 +6,7 @@
 // Every seed is played with the sides swapped on odd seeds (team 0 carries the difficulty handicap), so side bias cancels.
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { SIM_FLAGS_ENV, simFlagOverrideLabel } from './sim-flag-override';
 import { formatStyleSummary } from './style-summary';
 import { type PairingSummary, type TournamentSummary, runPairing, runTournament } from './run-match-tournament';
 import {
@@ -146,16 +147,19 @@ export function main(argv: readonly string[]): number {
     };
     if (values.roster !== undefined && values.roster !== 'legacy' && values.roster !== 'full' && values.roster !== 'released') throw new Error(`--roster must be legacy|released|full, got "${values.roster}"`);
     const roster = values.roster === 'full' ? FULL_RACES : values.roster === 'released' ? RELEASED_RACES : RACES;
+    const forced = simFlagOverrideLabel();
+    if (forced !== undefined) console.error(`note: forced sim flags (${SIM_FLAGS_ENV}=${forced})`);
+    const withForced = <T extends object>(o: T): T | (T & { simFlags: string }) => (forced === undefined ? o : { ...o, simFlags: forced });
     if (values.tournament === true) {
       const t = runTournament(base, roster, values.style === true);
-      console.log(values.json === true ? JSON.stringify(t, null, 2) : formatTournament(t));
+      console.log(values.json === true ? JSON.stringify(withForced(t), null, 2) : formatTournament(t));
       return 0;
     }
     for (const race of [values.a, values.b]) {
       if (race === undefined || !roster.includes(race)) throw new Error(`--a and --b must each be one of: ${roster.join(', ')}`);
     }
     const { summary } = runPairing({ ...base, races: roster, a: values.a ?? '', b: values.b ?? '' });
-    console.log(values.json === true ? JSON.stringify(summary, null, 2) : formatPairing(summary));
+    console.log(values.json === true ? JSON.stringify(withForced(summary), null, 2) : formatPairing(summary));
     return 0;
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));

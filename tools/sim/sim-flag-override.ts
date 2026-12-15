@@ -28,3 +28,9 @@ export function applySimFlagOverride(flags: SimFlags, raw: string | undefined = 
   const o = parseSimFlagOverride(raw);
   return Object.keys(o).length === 0 ? flags : { ...flags, ...o };
 }
+
+/** The override as a normalized `name=1|0` list (parse order), or undefined when there is none: what reports record and print. */
+export function simFlagOverrideLabel(raw: string | undefined = process.env[SIM_FLAGS_ENV]): string | undefined {
+  const entries = Object.entries(parseSimFlagOverride(raw));
+  return entries.length === 0 ? undefined : entries.map(([k, v]) => `${k}=${v ? '1' : '0'}`).join(',');
+}
