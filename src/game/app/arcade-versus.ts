@@ -30,11 +30,10 @@ import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
 import { dailyResultRow } from '@ui/screens/daily-result-row';
 import { dailyBestLine } from './daily-best-line';
 import { dailyPick, todayUtc } from './daily-pick';
-import { survivalBest } from '../platform/survival-best';
+import { survivalBest, type recordSurvivalWins } from '../platform/survival-best';
 import { dailyChallenge } from './daily-challenge';
 import { saveDailyResult } from './daily-best-line';
-import { survivalAdvance, survivalAiLevel, survivalBestNote, survivalFoes, survivalShareLine, type SurvivalRun } from './survival-run';
-import { recordSurvivalWins } from '../platform/survival-best';
+import { beginSurvival, survivalBestCaption, survivalPick, survivalStep, type SurvivalCtx } from './arcade-survival';
 import { canJoinIn, joinedPick, mountJoinIn } from './join-in-screen';
 
 /**
@@ -73,9 +72,6 @@ function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['curre
     enemyPartner2: partner2For(p.enemy, partnerFor(p.enemy, p.enemyBench?.[0]), p.enemyBench?.[1]),
   };
 }
-
-/** "Best: N wins" for the Survival caption; none until there is a streak. */
-const survivalBestCaption = (n: number): string | undefined => (n > 0 ? `Best: ${String(n)} ${n === 1 ? 'win' : 'wins'}` : undefined);
 
 /** The picker view, wired to the last pick; `onStart` receives the raw form values. */
 function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void, onDaily: () => void, onSurvival: (v: Parameters<typeof isCompletePick>[0]) => void): HTMLElement {
@@ -200,43 +196,10 @@ function dailyRun(deps: ArcadeVersusDeps, date: string, pick: ArcadePick): { see
   };
 }
 
-/** One Survival run: the foe line-up (indices into the races) for the player's hero, fixed by the run seed. */
-interface SurvivalCtx {
-  readonly player: CharacterId;
-  readonly stage: ArcadePick['stage'];
-  readonly races: readonly CharacterId[];
-  readonly foes: readonly number[];
-  readonly run: SurvivalRun;
-}
-const SURVIVAL_LINEUP = 200;
-
-/** Round `ctx.run.round` as a 1v1 against the AI: that round's foe at that round's AI level. */
-function survivalPick(ctx: SurvivalCtx): ArcadePick {
-  const foe = ctx.races[ctx.foes[(ctx.run.round - 1) % ctx.foes.length] as number] as CharacterId;
-  return { player: ctx.player, enemy: foe, level: survivalAiLevel(ctx.run.round), ...(ctx.stage ? { stage: ctx.stage } : {}), ...(ctx.run.lifePm === undefined ? {} : { lifePm: ctx.run.lifePm }) };
-}
-
 /** A battle that could not start: drop the half-made game and show the error screen. */
 function battleFailed(battle: HTMLElement, game: GameHandle | undefined, e: unknown): void {
   if (game) destroyGame(game, undefined);
   showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
-}
-
-/** Survival run for the picked hero, or undefined when that hero is not on offer. */
-function beginSurvival(deps: ArcadeVersusDeps, picked: ArcadePick): SurvivalCtx | undefined {
-  const races = arcadeRacesFor(window.location.search);
-  if (!races.includes(picked.player)) return undefined;
-  const foes = survivalFoes(deps.flags.seed ?? deps.now() >>> 0, races.map((_, i) => i), races.indexOf(picked.player), SURVIVAL_LINEUP);
-  return { player: picked.player, stage: picked.stage, races, foes, run: { round: 1, wins: 0, over: false } };
-}
-
-/** After a Survival round: the next round on a win, else the finished run's share line (the best streak is stored). */
-function survivalStep(deps: ArcadeVersusDeps, ctx: SurvivalCtx, r: ArcadeResult): { next?: SurvivalCtx; line: string; note?: string } {
-  const run = survivalAdvance(ctx.run, r.outcome === 'win', r.lifePm);
-  if (!run.over) return { next: { ...ctx, run }, line: '' };
-  const note = survivalBestNote(run.wins, survivalBest(deps.survivalStore));
-  recordSurvivalWins(run.wins, deps.survivalStore);
-  return { line: survivalShareLine(run.wins), ...(note === undefined ? {} : { note }) };
 }
 
 /** Escape returns to the menu and Tab wraps inside `getView()`; returns the remover. */

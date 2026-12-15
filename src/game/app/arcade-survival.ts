@@ -1,0 +1,50 @@
+import type { CharacterId } from '@core/index';
+import type { UiFlags } from '../platform/flags';
+import { recordSurvivalWins, survivalBest } from '../platform/survival-best';
+import { arcadeRacesFor, type ArcadePick } from './arcade-pick';
+import type { ArcadeResult } from './arcade-setup';
+import { survivalAdvance, survivalAiLevel, survivalBestNote, survivalFoes, survivalShareLine, type SurvivalRun } from './survival-run';
+
+/** What the Survival helpers need from the route's deps (a structural subset of `ArcadeVersusDeps`). */
+export interface SurvivalDeps {
+  readonly flags: Pick<UiFlags, 'seed'>;
+  readonly now: () => number;
+  /** Where the best Survival streak is kept (default: the browser store). */
+  readonly survivalStore?: Parameters<typeof recordSurvivalWins>[1];
+}
+
+/** One Survival run: the foe line-up (indices into the races) for the player's hero, fixed by the run seed. */
+export interface SurvivalCtx {
+  readonly player: CharacterId;
+  readonly stage: ArcadePick['stage'];
+  readonly races: readonly CharacterId[];
+  readonly foes: readonly number[];
+  readonly run: SurvivalRun;
+}
+const SURVIVAL_LINEUP = 200;
+
+/** "Best: N wins" for the Survival caption; none until there is a streak. */
+export const survivalBestCaption = (n: number): string | undefined => (n > 0 ? `Best: ${String(n)} ${n === 1 ? 'win' : 'wins'}` : undefined);
+
+/** Round `ctx.run.round` as a 1v1 against the AI: that round's foe at that round's AI level. */
+export function survivalPick(ctx: SurvivalCtx): ArcadePick {
+  const foe = ctx.races[ctx.foes[(ctx.run.round - 1) % ctx.foes.length] as number] as CharacterId;
+  return { player: ctx.player, enemy: foe, level: survivalAiLevel(ctx.run.round), ...(ctx.stage ? { stage: ctx.stage } : {}), ...(ctx.run.lifePm === undefined ? {} : { lifePm: ctx.run.lifePm }) };
+}
+
+/** Survival run for the picked hero, or undefined when that hero is not on offer. */
+export function beginSurvival(deps: SurvivalDeps, picked: ArcadePick): SurvivalCtx | undefined {
+  const races = arcadeRacesFor(window.location.search);
+  if (!races.includes(picked.player)) return undefined;
+  const foes = survivalFoes(deps.flags.seed ?? deps.now() >>> 0, races.map((_, i) => i), races.indexOf(picked.player), SURVIVAL_LINEUP);
+  return { player: picked.player, stage: picked.stage, races, foes, run: { round: 1, wins: 0, over: false } };
+}
+
+/** After a Survival round: the next round on a win, else the finished run's share line (the best streak is stored). */
+export function survivalStep(deps: SurvivalDeps, ctx: SurvivalCtx, r: ArcadeResult): { next?: SurvivalCtx; line: string; note?: string } {
+  const run = survivalAdvance(ctx.run, r.outcome === 'win', r.lifePm);
+  if (!run.over) return { next: { ...ctx, run }, line: '' };
+  const note = survivalBestNote(run.wins, survivalBest(deps.survivalStore));
+  recordSurvivalWins(run.wins, deps.survivalStore);
+  return { line: survivalShareLine(run.wins), ...(note === undefined ? {} : { note }) };
+}
