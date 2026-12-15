@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: idea
 priority: medium
 added: 2026-12-15
 Sim: no
