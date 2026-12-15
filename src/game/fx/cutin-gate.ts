@@ -51,9 +51,9 @@ export function cutinFrame(ms: number, reduced: boolean, side: -1 | 1, out: { al
  * 0 = front or ambiguous (never flipped). Independent of NATIVE_FACING (the sheets): nykra's sheet looks west, its composite runs east.
  */
 export const CUTIN_NATIVE_FACING: Readonly<Record<string, -1 | 0 | 1>> = {
-  abyssor: 1, brazgor: 1, durrok: 1, glimmaw: 1, hyalia: 1, kindrel: 1, nykra: 1, ouroth: 1, quarrak: 1, zephra: 1,
+  abyssor: 1, brazgor: 1, durrok: 1, glimmaw: 1, hyalia: 1, kindrel: 1, nykra: 1, ouroth: 1, quarrak: 1, umbrel: 1, zephra: 1,
   curomo: -1, sindarosa: -1, vortigal: -1,
-  ishimi: 0, lavax: 0, morblass: 0, pax: 0, rokcore: 0, treenoc: 0, umbrel: 0, wispera: 0,
+  ishimi: 0, lavax: 0, morblass: 0, pax: 0, rokcore: 0, treenoc: 0, wispera: 0,
 };
 
 /** True when the composite must be mirrored so the hero faces the foe: `side` is the caster's side (-1 left, so the foe is right). Front-facing art is never flipped. */
