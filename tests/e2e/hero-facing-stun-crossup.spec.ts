@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { START } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
 import { SHOT_DIR, step } from './support/facing-shots';
 import { mkdirSync } from 'node:fs';
-import { waitForArena } from './support/wait';
+import { frames, waitForArena } from './support/wait';
 
 // Cross-up facing (ideas facing-view-draw-toward-foe, facing-view-crossup-shot-and-charge-flag): a stunned hero keeps its stale sim aim
 // when the foe crosses over, but is drawn looking at the foe. Pax lays a trap, the AI foe is put on it (stunned, so it cannot re-aim),
@@ -20,7 +20,7 @@ const sideOf = (d: Drawn): number => {
 };
 
 async function drawnFoe(page: Page, foeId: number): Promise<Drawn> {
-  await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+  await frames(page);
   const s = await page.evaluate<{ characters: Drawn[] } | undefined>(`window.__TTE__.arena.sheets()`);
   const d = s?.characters.find((c) => c.id === foeId);
   expect(d, 'the foe is drawn').toBeDefined();
@@ -29,6 +29,7 @@ async function drawnFoe(page: Page, foeId: number): Promise<Drawn> {
 
 test('a stunned foe is drawn toward the hero after the hero crosses over', async ({ page }, info) => {
   test.setTimeout(240_000);
+  const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade,cc#arcade`);
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('AI race').selectOption('curomo');
@@ -52,7 +53,7 @@ test('a stunned foe is drawn toward the hero after the hero crosses over', async
   const dir = SHOT_DIR ?? info.outputDir;
   mkdirSync(dir, { recursive: true });
   const shot = async (name: string): Promise<void> => {
-    await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+    await frames(page);
     await page.locator('#game canvas').screenshot({ path: `${dir}/${name}.png` });
   };
   // The hero stands east of the stunned foe, then west of it, a tick after each move so the sim aim has had its chance to change.
@@ -66,5 +67,6 @@ test('a stunned foe is drawn toward the hero after the hero crosses over', async
     sides.push(sideOf(await drawnFoe(page, foeId)));
   }
   expect(sides, 'drawn east with the hero east, then west with the hero west').toEqual([1, -1]);
+  expect(errors).toEqual([]);
   await page.evaluate(`window.__TTE__.settled()`);
 });
