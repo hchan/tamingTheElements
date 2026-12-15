@@ -145,7 +145,9 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
           .then((m) => {
             if (alive) removeShowcase = m.mountShowcase(container);
           })
-          .catch(() => undefined);
+          .catch((err: unknown) => {
+            console.warn('menu showcase failed to load', err);
+          });
       },
       unmount() {
         alive = false;
