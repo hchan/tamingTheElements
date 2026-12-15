@@ -159,14 +159,16 @@ export const OPEN_RED_BLOCKER_RE = /^open PC gate red ([0-9a-f]{7}) /;
  * Other lines pass through. Pure given `isAncestor`; `rows` as for pcGateRedBlockers.
  */
 export function dropSupersededRedBlockers(blockers: readonly string[], rows: readonly PushBlockRow[], isAncestor: IsAncestor): string[] {
+  return blockers.filter((b) => supersedingGreen(b, rows, isAncestor) === undefined);
+}
+
+/** The sha of the first green PC gate row at a descendant of the red named by an "open PC gate red" blocker; undefined when not such a blocker or not superseded. */
+export function supersedingGreen(blocker: string, rows: readonly PushBlockRow[], isAncestor: IsAncestor): string | undefined {
+  const red = OPEN_RED_BLOCKER_RE.exec(blocker)?.[1];
+  if (!red) return undefined;
   const greens = rows.filter(isPcRow).filter((r) => r.kind.startsWith('gate') && r.verdict === 'ok' && r.sha !== '');
-  return blockers.filter((b) => {
-    const m = OPEN_RED_BLOCKER_RE.exec(b);
-    const red = m?.[1];
-    if (!red) return true;
-    const reds = rows.filter((r) => r.sha.startsWith(red));
-    return !reds.some((r) => greens.some((g) => g.sha !== r.sha && isAncestor(r.sha, g.sha)));
-  });
+  const reds = rows.filter((r) => r.sha.startsWith(red));
+  return greens.find((g) => reds.some((r) => g.sha !== r.sha && isAncestor(r.sha, g.sha)))?.sha;
 }
 
 /** The status file's latest sha when its red class is exempt (flaky); empty set otherwise. Never throws. */

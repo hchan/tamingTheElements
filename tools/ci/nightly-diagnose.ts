@@ -19,7 +19,9 @@ import { fileURLToPath } from 'node:url';
 import { LOCK_STALE_MS } from './nightly-fix-logic-schedule';
 import { osOffsetMin, shiftLocal } from './pc-gate-logic';
 import { osLocalMinutes } from './os-local-clock';
-import { describePcGate, pcGateNote, type PcGateNote } from './nightly-pc-gate';
+import { describePcGate, pcGateNote, supersedingGreen, type IsAncestor, type PcGateNote, type PushBlockRow } from './nightly-pc-gate';
+import { LEDGER_FILE, readLedger } from './pc-run-ledger';
+import { loadLedger, pcRows } from './nightly-push-source';
 import { lockDead, parseLockPid } from './nightly-lock';
 import { redact } from './redact';
 
@@ -77,6 +79,9 @@ export interface DiagInput {
   readonly claudeEnvMtimeMs?: number;
   /** PC gate note read from the PC status file; used when the push status carries none. Label only: never changes needsFix. */
   readonly pcGate?: PcGateNote;
+  /** PC gate ledger rows plus an ancestor test: lets an "open PC gate red <sha>" blocker be recognised as superseded by a later green (then the action is a full e2e run, not a builder). */
+  readonly gateRows?: readonly PushBlockRow[];
+  readonly isAncestor?: IsAncestor;
   /** Status files that exist but failed to parse (file name plus parse error); the cause names them instead of saying "no nightly status". */
   readonly unreadable?: readonly { readonly file: string; readonly error: string }[];
 }
@@ -151,6 +156,8 @@ export function diagnose(i: DiagInput): Diagnosis {
   // pushedSha means "reached origin/main" only in the fix status; the push status writes it on every run.
   const pushedTonight = !!fix?.pushed || !!fix?.pushedSha || !!push?.pushed;
   const lines: string[] = [];
+  let superseded: string | undefined;
+  const greenOf = (b: string): string | undefined => (i.gateRows && i.isAncestor ? supersedingGreen(b, i.gateRows, i.isAncestor) : undefined);
   let cause = '';
   let note = '';
   const red = [fix, push].flatMap((s) => (s && !s.pushed ? [s] : []));
@@ -163,10 +170,15 @@ export function diagnose(i: DiagInput): Diagnosis {
       note = `a nightly status for ${night} has pushed:false but main has 0 commits ahead of origin/main, so nothing was missed: ${red.flatMap((s) => (s.blockers ?? []).map((b) => redact(b))).join(' | ')}`;
     } else if (unpushed) {
       cause = `a nightly status for ${night} has pushed:false with blockers or untested local commits`;
+      const all = red.flatMap((s) => s.blockers ?? []);
+      // Only when every blocker is a superseded red is nothing left to fix: the night just needs a full e2e run at or after the green.
+      if (all.length > 0 && all.every((b) => greenOf(b) !== undefined) && red.every((s) => (s.untestedLocal ?? 0) === 0 && (s.results ?? []).every((r) => r.outcome === 'fixed' || r.outcome === 'flaky'))) {
+        superseded = (greenOf(all[0] as string) as string).slice(0, 7);
+      }
       for (const s of red) {
         lines.push(...(s.blockers ?? []).map((b) => (b.startsWith('precheck:')
           ? `blocker: ${redact(b)} (recorded ${s.finishedAt}; recheck now with: pnpm nightly:claude-check)${i.claudeEnvMtimeMs !== undefined && i.claudeEnvMtimeMs > new Date(s.finishedAt).getTime() ? STALE_PRECHECK_NOTE : ''}`
-          : `blocker: ${redact(b)}`)));
+          : `blocker: ${redact(b)}${greenOf(b) ? ` (SUPERSEDED by green ${(greenOf(b) as string).slice(0, 7)})` : ''}`)));
         for (const r of (s.results ?? []).filter((x) => x.outcome !== 'fixed' && x.outcome !== 'flaky')) {
           lines.push(redact(`failing: ${r.file ?? '?'} ${r.title ?? ''} (${r.outcome ?? '?'}): ${r.reason ?? ''}`.trimEnd()));
           lines.push(...(r.errorTail ?? []).slice(-3).map((e) => `    ${redact(e)}`));
@@ -182,7 +194,14 @@ export function diagnose(i: DiagInput): Diagnosis {
   const pcLine = describePcGate(push?.pcGate ?? i.pcGate).map((l) => l.trim()).join('\n');
   const needsFix = cause !== '';
   const alreadyMarked = needsFix && i.marker === night;
-  const brief = needsFix
+  const brief = superseded
+    ? [
+      `Action (no builder): the night of ${night} is NOT PUSHED, but every blocker is a PC gate red already superseded by a green gate; nothing to fix.`,
+      ...lines.slice(0, 24).map((l) => `  ${l}`),
+      `Run nightly:submit on main at/after ${superseded} (full e2e), then let the push slot go.`,
+      ...(pcLine ? [pcLine] : []),
+    ].join('\n')
+    : needsFix
     ? [
       `Brief (S, builder): the night of ${night} is NOT PUSHED. Cause: ${cause}.`,
       ...lines.slice(0, 24).map((l) => `  ${l}`),
@@ -249,6 +268,15 @@ export function offsetFromEnv(env: NodeJS.ProcessEnv, os: () => number): number 
 
 const USAGE = 'tsx tools/ci/nightly-diagnose.ts [--mark]';
 
+/** PC ledger rows (unreadable or missing ledger: none, so nothing is claimed superseded). */
+function gateRows(dir: string): PushBlockRow[] {
+  try {
+    const legacy = readLedger(join(dir, LEDGER_FILE));
+    const led = loadLedger(dir);
+    return [...(led.ok ? pcRows(legacy, led).rows : legacy)];
+  } catch { return []; }
+}
+
 export function main(argv: readonly string[], git: (args: string[]) => string | undefined = gitRun): number {
   if (argv.some((a) => a !== '--mark')) {
     process.stderr.write(`nightly:diagnose: unknown argument: ${argv.find((a) => a !== '--mark') as string}\nusage: ${USAGE}\n`);
@@ -278,10 +306,13 @@ export function main(argv: readonly string[], git: (args: string[]) => string | 
   const head = git(['rev-parse', 'main']) ?? '';
   const off = offsetFromEnv(process.env, () => osOffsetMin(osLocalMinutes(), new Date()));
   const envMtime = claudeEnvMtime(join(homedir(), '.config', 'tte', 'claude-env'));
+  const isAncestor: IsAncestor = (a, b) => git(['merge-base', '--is-ancestor', a, b]) !== undefined;
   const d = diagnose({
     now: new Date(),
     localOffsetMin: off,
-    pcGate: pcGateNote(dir, head, 'unknown', (a, b) => git(['merge-base', '--is-ancestor', a, b]) !== undefined),
+    gateRows: gateRows(dir),
+    isAncestor,
+    pcGate: pcGateNote(dir, head, 'unknown', isAncestor),
     ...(fix ? { fix } : {}),
     ...(push ? { push } : {}),
     ...(moved ? { originMovedAt: moved } : {}),
