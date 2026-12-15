@@ -154,7 +154,9 @@ export function diagnose(i: DiagInput): Diagnosis {
   const fix = tonight(i.fix);
   const push = tonight(i.push);
   // pushedSha means "reached origin/main" only in the fix status; the push status writes it on every run.
-  const pushedTonight = !!fix?.pushed || !!fix?.pushedSha || !!push?.pushed;
+  // A later slot overwrites the status file, so origin/main moving at or after tonight's 02:00 slot also proves the night pushed.
+  const originMovedTonight = !!i.originMovedAt && i.originMovedAt.getTime() >= slotOf(i.now, off).getTime();
+  const pushedTonight = !!fix?.pushed || !!fix?.pushedSha || !!push?.pushed || originMovedTonight;
   const lines: string[] = [];
   let superseded: string | undefined;
   const greenOf = (b: string): string | undefined => (i.gateRows && i.isAncestor ? supersedingGreen(b, i.gateRows, i.isAncestor) : undefined);
