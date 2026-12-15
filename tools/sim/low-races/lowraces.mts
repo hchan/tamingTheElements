@@ -18,6 +18,7 @@ const aiLevel = parseIntArg(process.argv[3], 'aiLevel', { min: 1, max: 5, fallba
 const RACES: string[] = rm.RACES;
 const abilityDefs: any = (await import(R + 'src/core/sim/systems/projectile.ts')).ABILITY_DEFS ?? rm.ABILITY_DEFS;
 const bump = (o: any, k: string, v = 1) => { o[k] = (o[k] ?? 0) + v; };
+// as any below: per-key tally maps, keys are made up as the run goes (hero ids, ability names).
 const mk = () => ({ games: 0, wins: 0, draws: 0, losses: 0, timeout: 0, stalemate: 0, ticks: 0, dealt: {} as any, taken: {} as any, use: {} as any, vs: {} as any,
   firstHit: [] as number[], firstHitOwn: 0, firstHitFoe: 0, rounds: 0, roundWon: 0, timeOvers: 0, roundTicks: 0, hits: 0 });
 const rows: Record<string, any> = Object.fromEntries(RACES.map((r) => [r, mk()]));
@@ -30,6 +31,7 @@ for (let i = 0; i < RACES.length; i++) for (let j = i + 1; j < RACES.length; j++
   const s = world.state;
   const agentA = rm.makeTeamAgent('scripted', [a], b, aIsTeam0 ? 0 : 1, aiLevel);
   const agentB = rm.makeTeamAgent('scripted', [b], a, aIsTeam0 ? 1 : 0, aiLevel);
+  // as any: the harness agent shape is looser than the sim's agent tuple type.
   const agents = (aIsTeam0 ? [agentA, agentB] : [agentB, agentA]) as any;
   const raceOfTeam = aIsTeam0 ? [a, b] : [b, a];
   const raceOfEnt = (id: number) => raceOfTeam[s.team[id] ?? 0]!;
