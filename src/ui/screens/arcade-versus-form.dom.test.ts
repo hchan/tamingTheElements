@@ -260,6 +260,15 @@ describe('Versus pick best captions', () => {
     expect(sel('arcadeDaily').getAttribute('aria-describedby')).toBe('arcadeDailyBest');
     expect(sel('arcadeSurvival').getAttribute('aria-describedby')).toBe('arcadeSurvivalBest');
   });
+  it('keeps each caption in the same group as its own button, directly after it', () => {
+    pick({ dailyBest: 'No result yet today.', survivalBest: 'Best: 3 wins' });
+    for (const [btn, cap] of [['arcadeDaily', 'arcadeDailyBest'], ['arcadeSurvival', 'arcadeSurvivalBest']] as const) {
+      const b = sel(btn);
+      expect(b.nextElementSibling?.id).toBe(cap);
+      expect(b.parentElement?.children.length).toBe(2);
+    }
+    expect(sel('arcadeDaily').parentElement).not.toBe(sel('arcadeSurvival').parentElement);
+  });
   it('renders no caption without the props', () => {
     pick({});
     expect(document.getElementById('arcadeDailyBest')).toBeNull();
