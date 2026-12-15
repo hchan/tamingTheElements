@@ -1,5 +1,6 @@
 import { GARRISON_MAX_SIZE } from '../data/chapters';
 import { CHARACTERS, LEGACY_CHARACTERS } from '../data/characters';
+import { ASSIST_VARIANTS } from '../data/arcade-assist';
 import { decodeFlags, type SimFlags } from '../flags';
 import { CMD_MAX, inputMaskFor } from '../sim/commands';
 import { HASH_INTERVAL, isCheatHeader, REPLAY_END_DETAIL_MAX, type ReplayFile } from './format';
@@ -25,6 +26,10 @@ function checkRoster(name: string, r: unknown, known: ReadonlySet<string>): stri
     if (!isObj(m) || typeof m['character'] !== 'string' || !known.has(m['character'])) return `${name} has an unknown character`;
     const xp = m['xp'];
     if (typeof xp !== 'number' || !Number.isFinite(xp) || xp < 0 || xp > 1_000_000_000) return `${name} has an invalid xp value`;
+    const assist = m['assist'];
+    if (assist !== undefined && !(isInt(assist, 0, 2) && assist < (ASSIST_VARIANTS.get(m['character'])?.length ?? 0))) {
+      return `${name} has an invalid assist variant`;
+    }
   }
   return undefined;
 }

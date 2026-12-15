@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import golden from '../../../tests/fixtures/replays/random-vs-random.replay.json';
-import { parseReplay, serializeReplay, HASH_INTERVAL, type ReplayFile } from './format';
+import { headerFromSetup, setupFromHeader, parseReplay, serializeReplay, HASH_INTERVAL, type ReplayFile } from './format';
 import { playReplay } from './player';
 import { GOLDEN_SETUP, recordBotMatch } from './record-bots';
 import { rleDecode, rleEncode } from './rle';
@@ -18,6 +18,18 @@ describe('rle', () => {
     expect(() => rleDecode([1])).toThrow();
     expect(() => rleDecode([0x20000, 1])).toThrow();
     expect(() => rleDecode([1, 0])).toThrow();
+  });
+});
+
+describe('assist roster field', () => {
+  it('round-trips through the header and leaves old setups byte-identical', () => {
+    const old = headerFromSetup(GOLDEN_SETUP, 10);
+    expect(JSON.stringify(old)).not.toContain('assist');
+    const withAssist = { ...GOLDEN_SETUP, p1: GOLDEN_SETUP.p1.map((m, i) => (i === 0 ? { ...m, assist: 1 as const } : m)) };
+    const h = headerFromSetup(withAssist, 10);
+    expect(h.setup.p1[0]?.assist).toBe(1);
+    expect(setupFromHeader(h).p1[0]?.assist).toBe(1);
+    expect(JSON.stringify(headerFromSetup(setupFromHeader(old), 10))).toBe(JSON.stringify(old));
   });
 });
 

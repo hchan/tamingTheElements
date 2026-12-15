@@ -23,6 +23,8 @@ export type Roster = readonly {
   readonly xp: number;
   /** Start life in per-mille of max life (default 1000, clamped to 1..1000); max life and the rest cap stay full. */
   readonly lifePm?: number;
+  /** Assist variant (0 alpha, 1 beta, 2 gamma), validated against the hero's variant count by the replay validator. Not read by the sim yet. */
+  readonly assist?: 0 | 1 | 2;
 }[];
 
 export interface MatchSetup {

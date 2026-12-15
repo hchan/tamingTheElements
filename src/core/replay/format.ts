@@ -15,8 +15,8 @@ export interface ReplayHeader {
   readonly setup: {
     readonly chapter: number;
     readonly difficulty: number;
-    readonly p1: readonly { readonly character: string; readonly xp: number; readonly lifePm?: number }[];
-    readonly p2: readonly { readonly character: string; readonly xp: number; readonly lifePm?: number }[];
+    readonly p1: readonly { readonly character: string; readonly xp: number; readonly lifePm?: number; readonly assist?: 0 | 1 | 2 }[];
+    readonly p2: readonly { readonly character: string; readonly xp: number; readonly lifePm?: number; readonly assist?: 0 | 1 | 2 }[];
   };
   readonly tickCount: number;
   /** Present (true) only for a match played in tester mode: not reproducible, refused by every verifier. */
@@ -53,7 +53,7 @@ export function isCheatHeader(h: Pick<ReplayHeader, 'flags'> & { readonly cheats
 }
 
 export function headerFromSetup(setup: MatchSetup, tickCount: number, cheats = false): ReplayHeader {
-  const roster = (r: Roster) => r.map((m) => ({ character: m.character, xp: m.xp, ...(m.lifePm === undefined ? {} : { lifePm: m.lifePm }) }));
+  const roster = (r: Roster) => r.map((m) => ({ character: m.character, xp: m.xp, ...(m.lifePm === undefined ? {} : { lifePm: m.lifePm }), ...(m.assist === undefined ? {} : { assist: m.assist }) }));
   return {
     simVersion: setup.simVersion,
     seed: setup.seed,
@@ -66,7 +66,7 @@ export function headerFromSetup(setup: MatchSetup, tickCount: number, cheats = f
 
 export function setupFromHeader(h: ReplayHeader): MatchSetup {
   const roster = (r: ReplayHeader['setup']['p1']): Roster =>
-    r.map((m) => ({ character: m.character as CharacterId, xp: m.xp, ...(m.lifePm === undefined ? {} : { lifePm: m.lifePm }) }));
+    r.map((m) => ({ character: m.character as CharacterId, xp: m.xp, ...(m.lifePm === undefined ? {} : { lifePm: m.lifePm }), ...(m.assist === undefined ? {} : { assist: m.assist }) }));
   return {
     simVersion: h.simVersion,
     seed: h.seed,

@@ -49,6 +49,16 @@ describe('validateReplay', () => {
   });
   const setup = (h: Record<string, unknown>): Record<string, unknown> => h['setup'] as Record<string, unknown>;
 
+  it('checks the optional assist variant against the hero variant count', () => {
+    const withAssist = (character: string, assist: unknown): unknown =>
+      mutate(BASE, (h) => { setup(h)['p1'] = [{ character, xp: 10, assist }]; });
+    expect(validateReplay(withAssist('curomo', 0)).ok).toBe(true);
+    expect(validateReplay(withAssist('curomo', 1)).ok).toBe(true);
+    expect(validateReplay(withAssist('curomo', 3)).ok).toBe(false);
+    expect(validateReplay(withAssist('curomo', 1.5)).ok).toBe(false);
+    expect(validateReplay(withAssist('dummy', 0)).ok).toBe(false);
+  });
+
   it.each([
     ['an unknown character', (h: Record<string, unknown>) => { ((setup(h)['p1'] as Record<string, unknown>[])[0] as Record<string, unknown>)['character'] = 'nope'; }],
     ['a huge tickCount', (h: Record<string, unknown>) => { h['tickCount'] = MAX_REPLAY_TICKS + 1; }],
