@@ -79,10 +79,16 @@ const ALLOWED: Record<string, string> = {
 describe('no src/game or src/ui module is imported only by tests', () => {
   it('has no new test-only module', () => {
     const orphans = candidates.filter((f) => !prodImporters.has(f) && !(f in ALLOWED));
-    expect(orphans).toEqual([]);
+    expect(
+      orphans,
+      'Module in src/game or src/ui is imported only by tests. Fix: import it from a production module (wire it in), or delete it. If it is a deliberate dark helper or test kit, add it to ALLOWED in this test with a reason.',
+    ).toEqual([]);
   });
   it('has no stale allowlist entry', () => {
     const stale = Object.keys(ALLOWED).filter((f) => !set.has(f) || prodImporters.has(f));
-    expect(stale).toEqual([]);
+    expect(
+      stale,
+      'Stale ALLOWED entry: the file is gone or now has a production importer. Fix: remove that path from ALLOWED in this test.',
+    ).toEqual([]);
   });
 });
