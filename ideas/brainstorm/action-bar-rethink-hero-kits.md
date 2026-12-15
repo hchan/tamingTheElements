@@ -49,3 +49,12 @@ Design table with durations and sim hooks: [docs/design/signature-traps.md](../.
 
 ## Progress (Stone Husk and Gnarlroot view flags)
 - 2026-12-12: `STONE_HUSK_VIEW_ENABLED`, `GNARLROOT_VIEW_ENABLED` and their owner ids moved from `fx/trap-paint.ts` to `src/game/platform/signature-view-flags.ts` (leaf module, so src/ui may import it; trap-paint re-exports). `REAL_TRAP_FLAGS` (action bar, announcer) and `REAL_SIGNATURE_FLAGS` / `enabledSignatureHeroes` (Help/Guide) now read it, so one constant per hero controls all four places. Flags stay off; a test pins the mirror to core `STONE_SHELL_ENABLED` / `GNARLROOT_ENABLED` and the owner ids.
+
+## Slices left (2026-12-15, builder scan)
+No small non-sim, non-art slice remains; nothing forced. Open slices:
+- WP2 common-slot model (Guard/Cleanse/Elemental/Weather as common slots): sim yes, art no, size L (src/core, goldens, SIM_VERSION).
+- WP3 12 signature traps/minions (the `signature-slot3-<hero>.md` files, 5 still in brainstorm: cyclonius, echo, lavax, rokcore, treenoc): sim yes, art/audio yes, size M each.
+- Charge and Dash as per-hero abilities with melee use cases and usage check: sim yes, size L, undecided.
+- WP4 balance pass: sim yes (balance:record).
+- Flipping the off-by-default signature view flags (Stone Husk, Gnarlroot, ...): gated on the sim flags, so sim-coupled.
+- Docs nit: docs/design/action-bar-kits.md line 55 still says binding migration is "a follow-up" (done 2026-12-12); a doc-only fix, too small to be a slice.
