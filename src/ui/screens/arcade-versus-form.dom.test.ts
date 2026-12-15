@@ -236,3 +236,34 @@ describe('Versus handicap choice', () => {
     expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ handicap: 'player-up' }));
   });
 });
+
+describe('Versus pick best captions', () => {
+  const pick = (extra: Record<string, unknown>): HTMLElement => {
+    document.body.replaceChildren();
+    const page = arcadePickView({
+      races: ['sindarosa', 'rokcore', 'lavax'] as CharacterId[],
+      levels: [{ value: '2', label: 'Level 2' }],
+      current: { player: 'sindarosa', enemy: 'rokcore', level: '2', size: '1', mode: 'ai' },
+      onStart: () => undefined,
+      onDaily: () => undefined,
+      onSurvival: () => undefined,
+      ...extra,
+    });
+    document.body.append(page);
+    return page;
+  };
+  const text = (id: string): string | undefined => document.getElementById(id)?.textContent ?? undefined;
+  it('shows both captions and links them to their buttons', () => {
+    pick({ dailyBest: 'No result yet today.', survivalBest: 'Best: 3 wins' });
+    expect(text('arcadeDailyBest')).toBe('No result yet today.');
+    expect(text('arcadeSurvivalBest')).toBe('Best: 3 wins');
+    expect(sel('arcadeDaily').getAttribute('aria-describedby')).toBe('arcadeDailyBest');
+    expect(sel('arcadeSurvival').getAttribute('aria-describedby')).toBe('arcadeSurvivalBest');
+  });
+  it('renders no caption without the props', () => {
+    pick({});
+    expect(document.getElementById('arcadeDailyBest')).toBeNull();
+    expect(document.getElementById('arcadeSurvivalBest')).toBeNull();
+    expect(sel('arcadeDaily').hasAttribute('aria-describedby')).toBe(false);
+  });
+});
