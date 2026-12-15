@@ -17,6 +17,12 @@ const red = (h = 2, m = 30): StatusLite => ({ pushed: false, finishedAt: at(h, m
 const ok = (h = 2, m = 30): StatusLite => ({ pushed: true, finishedAt: at(h, m).toISOString() });
 
 describe('nightly:diagnose', () => {
+  it('origin/main moving after the 02:00 slot means the night pushed, even when the 05:00 status overwrote it with pushed:false', () => {
+    const push = red(5, 0);
+    expect(diagnose({ ...base, now: at(13, 30), push }).needsFix).toBe(true);
+    expect(diagnose({ ...base, now: at(13, 30), push, originMovedAt: at(2, 53) }).needsFix).toBe(false);
+  });
+
   it('exit codes: 0 fine, 20 needs fix, 21 marked, --mark 21', () => {
     expect(EXIT_NEEDS_FIX).toBe(20);
     expect(EXIT_MARKED).toBe(21);
@@ -339,7 +345,8 @@ describe('nightly:diagnose CLI main()', () => {
       const dir = mkRepo(name);
       const sh = (...a: string[]): void => void spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { timeout: 60_000, cwd: dir, env, encoding: 'utf8' });
       sh('commit', '--allow-empty', '-m', 'a');
-      sh('update-ref', 'refs/remotes/origin/main', 'main');
+      // Backdated: a fresh reflog entry would read as origin/main moving tonight, which counts as a push.
+      void spawnSync('git', ['update-ref', 'refs/remotes/origin/main', 'main'], { timeout: 60_000, cwd: dir, env: { ...env, GIT_COMMITTER_DATE: '2020-01-01T00:00:00Z' }, encoding: 'utf8' });
       if (ahead) sh('commit', '--allow-empty', '-m', 'b');
       const gate = join(dir, '.git', 'tte-gate');
       mkdirSync(gate, { recursive: true });
