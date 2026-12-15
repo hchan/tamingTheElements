@@ -32,6 +32,8 @@ function download(file: { filename: string; text: string }): void {
   downloadText(file.filename, file.text);
 }
 
+const LOCAL_ONLY_NOTE = 'Gamepad buttons, volume, game speed and best scores stay on this device.';
+
 /**
  * Export save / Import save buttons with a status line for validation errors.
  * `withExport` false gives an import-only control (the load-error screen, where there is nothing readable to export).
@@ -99,6 +101,7 @@ export function transferControls(
 
   if (withExport) box.append(exportBtn);
   box.append(importBtn, fileInput, status);
+  if (withExport) box.append(el('p', 'settingsNote', LOCAL_ONLY_NOTE));
   return box;
 }
 
