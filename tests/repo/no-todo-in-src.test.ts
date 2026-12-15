@@ -20,6 +20,9 @@ describe('no TODO or FIXME markers in src/game and src/ui', () => {
           if (/\b(TODO|FIXME)\b/.test(line)) offenders.push(`${f}:${String(n + 1)}: ${line.trim()}`);
         });
     }
-    expect(offenders).toEqual([]);
+    expect(
+      offenders,
+      'TODO/FIXME left in src/game or src/ui. Fix: do the work now, or delete the marker and file the follow-up as ideas/brainstorm/<slug>.md (see ideas/README.md).',
+    ).toEqual([]);
   });
 });

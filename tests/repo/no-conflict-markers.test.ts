@@ -19,6 +19,9 @@ describe('tracked files carry no merge-conflict markers', () => {
         return false;
       }
     });
-    expect(bad).toEqual([]);
+    expect(
+      bad,
+      'Merge-conflict marker lines found. Fix: open each file, resolve the conflict and delete the <<<<<<<, ======= and >>>>>>> lines. Only if the markers are intentional, add the path with a reason to ALLOWED in this test.',
+    ).toEqual([]);
   });
 });
