@@ -37,7 +37,9 @@ describe('css selectors are referenced', () => {
   });
 
   it('every .class and #id in the stylesheets appears in src/**/*.ts or index.html', () => {
-    const sources = [...tsFiles(join(ROOT, 'src')), join(ROOT, 'index.html')]
+    const files = [...tsFiles(join(ROOT, 'src')), join(ROOT, 'index.html')];
+    expect(files.length, 'scan listed no files').toBeGreaterThan(0);
+    const sources = files
       .map((f) => readFileSync(f, 'utf8'))
       .join('\n');
     const tokens = sourceTokens(sources);

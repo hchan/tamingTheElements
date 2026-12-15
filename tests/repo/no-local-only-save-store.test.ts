@@ -30,6 +30,7 @@ describe('no localStorage-only save store for the real save', () => {
   it('src has no such site', () => {
     const names = execFileSync('git', ['ls-files', 'src'], { cwd: root, encoding: 'utf8', timeout: 30_000 }).split('\n').filter((f) => f.endsWith('.ts'));
     const files = Object.fromEntries(names.map((f) => [f, readFileSync(resolve(root, f), 'utf8')]));
+    expect(names.length, 'scan listed no files').toBeGreaterThan(0);
     expect(localOnlyOffenders(files)).toEqual([]);
   });
 });
