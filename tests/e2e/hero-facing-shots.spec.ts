@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Hero facing re-audit (idea hero-facing-reaudit-after-roster24-art): one real-game idle and attack frame per hero, as P1 (left)
@@ -14,6 +15,7 @@ for (const slug of HEROES) {
   const other = slug === 'fiara' ? 'brazgor' : 'fiara';
   for (const side of ['p1', 'foe'] as const) {
     test(`facing ${slug} as ${side}`, async ({ page }, info) => {
+      const errors = collectErrors(page);
       const [hero, foe] = side === 'p1' ? [slug, other] : [other, slug];
       await page.goto(`/?manual=1&seed=7&hero=${hero}&foe=${foe}`);
       await page.locator('#game canvas').waitFor();
@@ -36,6 +38,7 @@ for (const slug of HEROES) {
       await page.evaluate(`window.__TTE__.arena.step(6, ${cmds})`);
       await raf(page);
       await shot('attack');
+      expect(errors).toEqual([]);
     });
   }
 }

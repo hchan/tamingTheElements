@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { CMD, HEROES, foeOf, ids, open1v1, settleCamera, setup, shooter, step } from './support/facing-shots';
 
 // Hero facing in the action states the idle/attack/walk audits left out (idea hero-facing-wrong-direction-1212, slice
@@ -8,6 +9,7 @@ for (const slug of HEROES) {
   const other = foeOf(slug);
   test(`facing actions ${slug}`, async ({ page }, info) => {
     test.setTimeout(420_000);
+    const errors = collectErrors(page);
     await open1v1(page, slug, other);
     const me = await ids(page, 0);
     const them = await ids(page, 1);
@@ -52,5 +54,6 @@ for (const slug of HEROES) {
       await shot(`${side}-hurt-b`);
       await step(page, 60);
     }
+    expect(errors).toEqual([]);
   });
 }

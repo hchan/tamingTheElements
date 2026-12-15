@@ -1,7 +1,4 @@
 [
-  "hero-facing-action-shots.spec.ts",
-  "hero-facing-end-shots.spec.ts",
-  "hero-facing-shots.spec.ts",
   "online-lobby-demo.spec.ts",
   "online-lobby-live.spec.ts",
   "online-lobby-shots.spec.ts",
