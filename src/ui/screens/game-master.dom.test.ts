@@ -298,3 +298,78 @@ describe('game master editor focus race', () => {
     expect(m.area.value).toBe('{"typed":1}');
   });
 });
+
+describe('game master keyboard and error state', () => {
+  it('tab order is the DOM order: textarea, the seven buttons, Back, with nothing opted out of focus', () => {
+    const m = mount(SAVE);
+    const order = [...m.host.querySelectorAll<HTMLElement>('textarea, button, a[href]')];
+    expect(order.map((n) => n.textContent || n.id)).toEqual([
+      'gameMasterTextArea',
+      'Apply JSON',
+      'Reload',
+      'Clear',
+      'Chapter 2',
+      'Chapter 3',
+      'Chapter 4',
+      'Chapter complete',
+      'Back',
+    ]);
+    for (const n of order) {
+      expect(n.getAttribute('tabindex')).toBeNull();
+      expect((n as HTMLButtonElement).disabled).not.toBe(true);
+    }
+    for (const b of m.host.querySelectorAll('button')) expect(b.type).toBe('button');
+    expect(m.status.getAttribute('role')).toBe('status');
+  });
+
+  it('the textarea takes focus, and Enter or Escape typed in it change neither the text, the status nor the store', async () => {
+    const m = mount(SAVE);
+    await vi.waitFor(() => {
+      expect(m.area.value).not.toBe('');
+    });
+    const text = m.area.value;
+    const before = m.storage.getItem(SAVE_KEY);
+    m.area.focus();
+    expect(document.activeElement).toBe(m.area);
+    for (const key of ['Enter', 'Escape']) {
+      m.area.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      m.area.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+    }
+    await flushMicrotasks();
+    expect(m.area.value).toBe(text);
+    expect(m.status.textContent).toBe('');
+    expect(m.storage.getItem(SAVE_KEY)).toBe(before);
+  });
+
+  it('a button takes focus and a click from it (what Enter or Space fires on a button) applies the text', async () => {
+    const m = mount(null);
+    m.area.value = JSON.stringify({ ...SAVE, chapter: 2 });
+    const apply = m.button('Apply JSON');
+    apply.focus();
+    expect(document.activeElement).toBe(apply);
+    apply.click();
+    await vi.waitFor(() => {
+      expect(m.status.textContent).toBe('Save written.');
+    });
+    expect(m.stored()?.chapter).toBe(2);
+  });
+
+  it('invalid input shows the error, keeps the typed text, and a later valid Apply replaces the error', async () => {
+    const m = mount(SAVE);
+    const before = m.storage.getItem(SAVE_KEY);
+    m.area.value = '{"chapter":';
+    m.button('Apply JSON').click();
+    expect(m.status.textContent).toMatch(/^Invalid JSON: /);
+    expect(m.area.value).toBe('{"chapter":');
+    expect(m.storage.getItem(SAVE_KEY)).toBe(before);
+    await flushMicrotasks();
+    expect(m.status.textContent).toMatch(/^Invalid JSON: /);
+    expect(m.storage.getItem(SAVE_KEY)).toBe(before);
+    m.area.value = JSON.stringify({ ...SAVE, chapter: 2 });
+    m.button('Apply JSON').click();
+    await vi.waitFor(() => {
+      expect(m.status.textContent).toBe('Save written.');
+    });
+    expect(m.stored()?.chapter).toBe(2);
+  });
+});
