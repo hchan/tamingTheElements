@@ -47,6 +47,21 @@ describe('nightly:diagnose', () => {
     expect(diagnose({ ...base, fix: other, claudeEnvMtimeMs: t + 1000 }).brief).not.toContain('stale');
   });
 
+  it('blockers all superseded by a later green gate name the nightly:submit action, not a builder brief', () => {
+    const row = (verdict: string, sha: string): { kind: string; verdict: string; sha: string; runId: string } => ({ kind: 'gate', verdict, sha, runId: `r-${sha}` });
+    const gateRows = [row('red', '81ff417aaaa'), row('red', 'dff52bfbbbb'), row('ok', '3580488cccc')];
+    const isAncestor = (a: string, b: string): boolean => b === '3580488cccc' && a !== b;
+    const fix = { ...red(), blockers: ['open PC gate red 81ff417 (run a) is in the push range', 'open PC gate red dff52bf (run b) is in the push range'] };
+    const d = diagnose({ ...base, fix, gateRows, isAncestor });
+    expect(d.needsFix).toBe(true);
+    expect(d.brief).toContain('Run nightly:submit on main at/after 3580488');
+    expect(d.brief).toContain('SUPERSEDED by green 3580488');
+    expect(d.brief).not.toContain('Brief (S, builder)');
+    const mixed = diagnose({ ...base, fix: { ...fix, blockers: [...fix.blockers, 'gate:commit red'] }, gateRows, isAncestor });
+    expect(mixed.brief).toContain('Brief (S, builder)');
+    expect(diagnose({ ...base, fix }).brief).toContain('Brief (S, builder)');
+  });
+
   it('claudeEnvMtime is undefined for a missing file', () => {
     expect(claudeEnvMtime(join(process.cwd(), '.scratch', 'no-such-claude-env'))).toBeUndefined();
   });
