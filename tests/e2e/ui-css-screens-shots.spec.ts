@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { START, collectErrors, goToHash, waitForReady } from './parity/helpers';
+import { frames } from './support/wait';
 
 // Long gate (visual): the menu screens styled by the ui-css-backlog-shrink rounds get a real-game shot at 1280x720 and a
 // geometry check (text blocks have a box, sit inside the viewport width, the page does not scroll sideways).
@@ -36,7 +37,7 @@ test('menu screens render inside the 1280x720 viewport', async ({ page }, info) 
   await waitForReady(page);
   for (const [hash, name] of SCREENS) {
     await goToHash(page, hash);
-    await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+    await frames(page);
     const heading = page.locator('h1').first();
     await expect(heading, `${name}: heading visible`).toBeVisible();
     const hb = (await heading.boundingBox()) ?? { x: -1, y: -1, width: 0, height: 0 };
