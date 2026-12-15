@@ -262,4 +262,92 @@ describe('objectives screen in the DOM', () => {
       expect(s.loads).toBe(2);
     });
   });
+
+  describe('keyboard and focus', () => {
+    const failedSave = {
+      ok: false,
+      error: { kind: 'storage', message: 'full' },
+    } as unknown as Result<SaveV2>;
+
+    it('the advance and Retry controls are real type=button buttons', async () => {
+      const h = await mount({
+        store: store({ ok: true, value: chapter2Met() }),
+        navigate: vi.fn(),
+        captureKey: () => 'C',
+      });
+      const btn = advance(h);
+      expect(btn?.tagName).toBe('BUTTON');
+      expect(btn?.type).toBe('button');
+      h.remove();
+      const bad = store({ ok: false, error: { kind: 'storage', message: 'x' } });
+      host = document.createElement('div');
+      document.body.append(host);
+      objectivesScreen({ store: bad, navigate: vi.fn(), captureKey: () => 'C' }).mount(host);
+      await vi.waitFor(() => {
+        expect(host?.querySelector('#loadStatus')).not.toBeNull();
+      });
+      const retry = host.querySelector('button');
+      expect(retry?.tagName).toBe('BUTTON');
+      expect(retry?.type).toBe('button');
+    });
+
+    it('the advance button takes focus and activates by click after focus', async () => {
+      const s = store({ ok: true, value: chapter2Met() });
+      const navigate = vi.fn();
+      const h = await mount({ store: s, navigate, captureKey: () => 'C' });
+      const btn = advance(h);
+      if (btn === null) return expect.unreachable('advance button expected');
+      expect(btn.disabled).toBe(false);
+      btn.focus();
+      expect(document.activeElement).toBe(btn);
+      btn.click();
+      await vi.waitFor(() => {
+        expect(navigate).toHaveBeenCalledWith('battleground');
+      });
+      expect(s.saved).toHaveLength(1);
+    });
+
+    it('focus stays on the advance button after a failed save and a second activation retries', async () => {
+      const s = store({ ok: true, value: chapter2Met() }, failedSave);
+      const navigate = vi.fn();
+      const h = await mount({ store: s, navigate, captureKey: () => 'C' });
+      const btn = advance(h);
+      if (btn === null) return expect.unreachable('advance button expected');
+      btn.focus();
+      btn.click();
+      await vi.waitFor(() => {
+        expect(s.saved).toHaveLength(1);
+        expect(btn.disabled).toBe(false);
+      });
+      expect(advance(h)).toBe(btn);
+      btn.focus(); // a disabled control may lose focus; the re-enabled node must take it back
+      expect(document.activeElement).toBe(btn);
+      s.saveResult = null;
+      btn.click();
+      await vi.waitFor(() => {
+        expect(navigate).toHaveBeenCalledWith('battleground');
+      });
+      expect(s.saved).toHaveLength(2);
+    });
+
+    it('Retry after a failed load can be focused and clicked, and the progress view appears', async () => {
+      const s = store({ ok: false, error: { kind: 'storage', message: 'x' } });
+      host = document.createElement('div');
+      document.body.append(host);
+      objectivesScreen({ store: s, navigate: vi.fn(), captureKey: () => 'C' }).mount(host);
+      await vi.waitFor(() => {
+        expect(host?.querySelector('#loadStatus')).not.toBeNull();
+      });
+      const retry = host.querySelector<HTMLButtonElement>('button');
+      if (retry === null) return expect.unreachable('Retry expected');
+      retry.focus();
+      expect(document.activeElement).toBe(retry);
+      s.loadResult = { ok: true, value: save(1, 1) };
+      retry.click();
+      await vi.waitFor(() => {
+        expect(host?.querySelector('.objectiveLine')).not.toBeNull();
+      });
+      expect(s.loads).toBe(2);
+    });
+  });
 });
