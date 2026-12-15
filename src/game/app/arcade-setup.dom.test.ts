@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { characterId } from '@core/index';
+import { flushMacrotask } from './flow-kit';
 
 const proc = (globalThis as unknown as { process: { on: (e: string, f: (r: unknown) => void) => void; off: (e: string, f: (r: unknown) => void) => void } }).process;
 describe('Arcade launch when the arcade-audio chunk fails to load', () => {
@@ -31,7 +32,8 @@ describe('Arcade launch when the arcade-audio chunk fails to load', () => {
     const arena = { audio: {} } as never;
     const view = { arcade: () => undefined } as never;
     launch.arcadeView?.(arena, view, 1 as never);
-    await new Promise((r) => setTimeout(r, 30));
+    await vi.waitFor(() => { expect(onView).toHaveBeenCalledWith(view); });
+    await flushMacrotask();
     expect(onView).toHaveBeenCalledWith(view);
     expect(rejections).toEqual([]);
   });

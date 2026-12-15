@@ -23,17 +23,7 @@ function ALLOW_MAIN(): string[] {
   ];
 }
 
-/**
- * Pending branches. DELETE this set (and its spread below) once each branch is merged:
- * training-dom-no-real-sleeps and dom-tests-no-real-sleeps-2. Pending entries are exempt from the stale check, so the guard is green before or after those merges.
- */
-const ALLOWLIST_PENDING_BRANCHES = new Set<string>([
-  'src/game/app/training.dom.test.ts', // training-dom-no-real-sleeps
-  'src/game/app/arcade-setup.dom.test.ts', // dom-tests-no-real-sleeps-2
-  'src/game/app/arcade-versus.dom.test.ts',
-]);
-
-const ALLOWLIST = new Set<string>([...ALLOWLIST_MAIN, ...ALLOWLIST_PENDING_BRANCHES]);
+const ALLOWLIST = new Set<string>([...ALLOWLIST_MAIN]);
 const files = domTests(join(ROOT, 'src'));
 const sleeps = (f: string): boolean => SLEEP.test(readFileSync(join(ROOT, f), 'utf8'));
 

@@ -66,7 +66,7 @@ import { ARCADE_CHANGE_ID, ARCADE_REMATCH_ID, DOWNLOAD_REPLAY_ID } from '@ui/scr
 import { ARCADE_KEYS_HINT_ID, keysHint } from './arcade-keys-hint';
 import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
 import { arcadeVersusScreen, mountArcade, unmountArcade, type ArcadeVersusDeps } from './arcade-versus';
-import { flush } from './flow-kit';
+import { flush, flushMacrotask } from './flow-kit';
 import { resetSplashIndexCache } from '../platform/splash-art';
 import { flushMicrotasks, stubIndexFetch } from '@ui/screens/splash-backdrop-testkit';
 
@@ -239,7 +239,7 @@ describe('arcade versus screen', () => {
       expect(host.querySelector('#arcadeResults h1')?.textContent).toBe('Defeat');
       (host.querySelector(`#${DOWNLOAD_REPLAY_ID}`) as HTMLElement).click();
       await flush();
-      await new Promise((r) => setTimeout(r, 20));
+      await flushMacrotask();
       expect(seen).toEqual([]);
     } finally {
       proc.off('unhandledRejection', on);
