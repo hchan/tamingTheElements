@@ -388,7 +388,12 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   /** `again` is the Rematch action: a Survival loss starts a new run (round 1), else the same fight. */
   const showResults = (r: ArcadeResult, dailyLine?: string, again?: () => void): void => {
     show(resultsScreenView(r, again ?? (() => { startBattle(); }), showPick));
-    if (view && dailyLine !== undefined) view.append(dailyResultRow(dailyLine, copyText));
+    if (view && dailyLine !== undefined) {
+      // Above the buttons, so the share line and Copy result stay inside a 720p screen.
+      const row = dailyResultRow(dailyLine, copyText);
+      const actions = view.querySelector('.matchEndActions');
+      if (actions) actions.before(row); else view.append(row);
+    }
     if (view) loadResultFx(view, r);
     const word = view?.querySelector<HTMLElement>('.matchEndWord');
     if (word) offMontage = wireMatchEndMontage(word, r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'lose', r.outcome === 'draw' ? undefined : heroesOf(r).winner.id, { flags: deps.flags });
