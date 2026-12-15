@@ -29,6 +29,11 @@ for (const p of PAIRS) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 600, 360, 0); a.place(f.id, 900, 360, 4); })()`);
     await page.evaluate(`window.__TTE__.arena.step(20)`);
     await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+    await expect.poll(async () => page.evaluate<string[]>(`window.__TTE__.arena.sheets().then((s) => s ? s.loaded : [])`), { timeout: 90_000, message: `${p.race} and ${p.foe} sheets load` }).toEqual(expect.arrayContaining([p.race, p.foe]));
+    const xs = await page.evaluate<number[]>(`window.__TTE__.arena.characters().map((c) => c.x)`);
+    expect(xs.length, 'two characters in the arena').toBe(2);
+    const [x0 = 0, x1 = 0] = xs;
+    expect(x1 - x0, 'both placed apart as asked').toBeGreaterThan(200);
     if (SHOT_DIR) {
       mkdirSync(SHOT_DIR, { recursive: true });
       await page.screenshot({ path: `${SHOT_DIR}/${p.race}-vs-${p.foe}.png` });
