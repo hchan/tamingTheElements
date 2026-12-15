@@ -52,6 +52,17 @@ test('Survival: the pick screen button, then the share line after a lost round',
     expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(720);
   }
+  // Every action button (Rematch, Change fighters, Download replay, Copy result) sits fully inside the viewport.
+  const buttons = page.locator('#arcadeResults button:visible');
+  const n = await buttons.count();
+  expect(n, 'results action buttons present').toBeGreaterThanOrEqual(3);
+  for (let i = 0; i < n; i++) {
+    const box = await buttons.nth(i).boundingBox();
+    const label = await buttons.nth(i).innerText();
+    expect(box, `${label} has a box`).not.toBeNull();
+    expect(box?.y ?? -1, `${label} top`).toBeGreaterThanOrEqual(0);
+    expect((box?.y ?? 0) + (box?.height ?? 0), `${label} bottom inside 720`).toBeLessThanOrEqual(720);
+  }
   await page.screenshot({ path: path('survival-share-line') });
   expect(await page.locator('body').innerText(), 'no join-in prompt on the Survival results').not.toContain('Press to join in');
   const text = await page.locator('body').innerText();
