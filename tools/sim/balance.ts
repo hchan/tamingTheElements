@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { writeAtomic } from '../assets/write-atomic';
 import { ARCADE_MAX_TICKS, DEFAULT_MAX_TICKS, FULL_RACES, RACES, RELEASED_RACES, runTournament, type TournamentSummary } from './run-match';
+import { SIM_FLAGS_ENV } from './sim-flag-override';
 import { formatStyleDeltas, type StyleSummary, styleGateFindings } from './style-summary';
 
 /** Parameters of the full tournament recorded in the baseline. Changing them means re-recording the baseline. */
@@ -176,6 +177,7 @@ export function main(argv: readonly string[]): number {
     const tolerance = parseTolerance(values.tolerance);
     const current = toReport(runTournament(params, full ? FULL_RACES : arcade ? RELEASED_RACES : RACES, true), params);
     if (values.record === true) {
+      if (process.env[SIM_FLAGS_ENV]?.trim()) throw new Error(`balance:record refuses ${SIM_FLAGS_ENV}: a baseline is recorded with the default flags only`);
       mkdirSync(dirname(baselinePath), { recursive: true });
       writeAtomic(baselinePath, `${JSON.stringify(current, null, 2)}\n`);
       console.log(`recorded ${baselinePath} (${String(current.matches)} matches)`);
