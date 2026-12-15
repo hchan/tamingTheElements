@@ -10,7 +10,9 @@ import { sceneLive, superCutFx } from './super-cut';
 
 const { superCut, showCutin, shouldCutin } = mocks;
 const scene = {} as Phaser.Scene;
-const flush = async (): Promise<void> => { await new Promise((r) => setTimeout(r, 0)); };
+const flush = async (): Promise<void> => {
+  for (let i = 0; i < 50; i++) await Promise.resolve();
+};
 const run = (view: object | undefined, casterX: number | undefined): void => {
   superCutFx(scene, view, 'zephra', casterX, 10, 60, false, () => 10, () => false, 3);
 };

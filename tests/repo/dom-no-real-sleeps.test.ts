@@ -21,8 +21,6 @@ const ALLOWLIST_MAIN = new Set<string>(ALLOW_MAIN());
 function ALLOW_MAIN(): string[] {
   return [
     'src/game/app/replay-viewer.dom.test.ts',
-    'src/game/fx/super-cut.dom.test.ts',
-    'src/ui/router.dom.test.ts',
     'src/ui/screens/arcade-versus-results.dom.test.ts',
     'src/ui/screens/character-details.dom.test.ts',
     'src/ui/screens/daily-result-row.dom.test.ts',

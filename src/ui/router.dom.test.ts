@@ -105,7 +105,7 @@ describe('startRouter', () => {
     const n = events.length;
     window.location.hash = '#about';
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 50; i++) await Promise.resolve();
     expect(events).toHaveLength(n);
   });
 });
