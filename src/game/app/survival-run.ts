@@ -55,6 +55,14 @@ export function survivalShareLine(wins: number): string {
   return `Survival: ${String(n)} ${n === 1 ? 'win' : 'wins'}`;
 }
 
+/** Note beside the share line: "New best!" above the previous best, "Best: N wins" otherwise; none while there is no best (0 wins and no earlier streak). */
+export function survivalBestNote(wins: number, prevBest: number): string | undefined {
+  const w = Math.max(0, Math.floor(wins));
+  const p = Math.max(0, Math.floor(prevBest));
+  if (w > p) return 'New best!';
+  return p > 0 ? `Best: ${String(p)} ${p === 1 ? 'win' : 'wins'}` : undefined;
+}
+
 /** AI level names, as the ArcadePick levels. */
 export type SurvivalAiLevel = 'easy' | 'normal' | 'hard';
 

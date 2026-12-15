@@ -6,6 +6,7 @@ import {
   survivalCarryLifePm,
   survivalFoes,
   survivalLevel,
+  survivalBestNote,
   survivalShareLine,
 } from './survival-run';
 
@@ -113,5 +114,21 @@ describe('survivalAdvance', () => {
     const done = { round: 4, wins: 3, over: true };
     expect(survivalAdvance(done, true)).toEqual(done);
     expect(survivalAdvance(done, false)).toEqual(done);
+  });
+});
+
+describe('survivalBestNote', () => {
+  it('says New best! above the previous best, also for a first streak', () => {
+    expect(survivalBestNote(3, 2)).toBe('New best!');
+    expect(survivalBestNote(1, 0)).toBe('New best!');
+  });
+  it('shows the standing best on a tie or a lower run', () => {
+    expect(survivalBestNote(2, 2)).toBe('Best: 2 wins');
+    expect(survivalBestNote(1, 4)).toBe('Best: 4 wins');
+    expect(survivalBestNote(0, 1)).toBe('Best: 1 win');
+  });
+  it('is silent for zero wins with no earlier best and uses no mode words', () => {
+    expect(survivalBestNote(0, 0)).toBeUndefined();
+    expect(`${survivalBestNote(5, 1) ?? ''} ${survivalBestNote(1, 5) ?? ''}`).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 });
