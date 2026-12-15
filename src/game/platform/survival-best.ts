@@ -1,4 +1,4 @@
-/** Best Survival win streak: local only (localStorage, synchronous), default 0. Not wired to any menu yet. */
+/** Best Survival win streak: local only (localStorage, synchronous), default 0. Read by the Versus pick-screen caption and the Survival results note. */
 import { safeLocalStorage } from './storage/local-save-store';
 const KEY = 'tte.survivalBest';
 
