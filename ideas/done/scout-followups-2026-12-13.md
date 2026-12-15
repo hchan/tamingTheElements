@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-13
 priority: low
 ---
@@ -16,4 +16,8 @@ Unbuilt follow-ups from the 2026-12-13 tooling scouts. Line numbers are approxim
 4. `tools/gpu-queue/jobs.ts` ~180: the client-side token `writeFileSync` is non-atomic. Fix: write a temp file and rename, as `ctl.py init` now does.
    CLOSED: `saveToken` uses `writeAtomic` at tools/gpu-queue/jobs.ts:190-191 (commit cb20f4b27).
 5. `tools/gen/record-golden.ts`: writes are atomic per file but not all-or-nothing. Fix: stage every temp file first, then rename them all in one pass.
+   CLOSED (2026-12-14): `commitAll` in tools/gen/record-golden.ts:~146-167 stages every `.new`, backs up to `.bak`, renames all, and rolls back on failure.
 6. `tools/ci/cpu-slot-settles.test.ts` ~84: uses a 40 s poll (low confidence it matters). Fix: shorten the poll or use `tools/ci/wait-until.sh` semantics if it proves slow or flaky.
+   CLOSED, not a problem (2026-12-14): tests/repo/cpu-slot-settles.test.ts:~84 is a 40 s deadline polled every 100 ms, so it returns as soon as the line appears.
+
+Item 1 stays with the art session (owner of `tools/assets/roster24-art`); closed here as out of scope for the coordinator, to be refiled by that session if still wanted.

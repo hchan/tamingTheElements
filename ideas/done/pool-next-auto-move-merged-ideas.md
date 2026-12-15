@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-02
 sim: no
 size: S
@@ -26,3 +26,5 @@ tests/repo/pool-next-unmoved-move.test.ts: fixture repo with an implementing mer
 - DONE: wired into tools/ci/coord-tick.ts as `staleMoveLineOf`: when `pool:check --next` reports stale ideas the tick prints `stale-ideas-move: N (run: tsx tools/ci/idea-move-stale.ts in a worktree)` (the tick runs in the main checkout, so it never moves files itself); test in tests/repo/coord-tick.test.ts.
 - DONE (idea-move-stale-enobufs-and-claims): idea-move-stale.ts reads `git log --merges --format=%s` with a 64 MiB maxBuffer (the dry run crashed with `spawnSync git ENOBUFS` on main) and skips ideas with a claim lock, reporting them in `skippedClaimed`; tests in tests/repo/pool-next-unmoved-move.test.ts.
 - DONE (mover commits in a worktree; queueing stays manual until merge-queue thaws): `tsx tools/ci/idea-move-stale.ts --commit` commits the renames in a linked worktree (refused in the main checkout); test in tests/repo/pool-next-unmoved-move.test.ts.
+
+Evidence (2026-12-14): every Progress line above is DONE; tools/ci/idea-move-stale.ts, tests/repo/pool-next-unmoved-move.test.ts and `staleMoveLineOf` in tools/ci/coord-tick.ts exist on main (last touched by 63ce0e5fc, c9fafee2d, ce59c79aa). Nothing open.
