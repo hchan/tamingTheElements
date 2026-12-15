@@ -81,6 +81,12 @@ describe('cutin mirroring toward the foe', () => {
     expect(cutinFlipX(CUTIN_NATIVE_FACING['nykra'] ?? 0, 1)).toBe(true);
   });
 
+  it('umbrel composite looks right (claws forward, tentacles trailing): flipped when cast from the right, so it faces the foe', () => {
+    expect(CUTIN_NATIVE_FACING['umbrel']).toBe(1);
+    expect(cutinFlipX(CUTIN_NATIVE_FACING['umbrel'] ?? 0, -1)).toBe(false);
+    expect(cutinFlipX(CUTIN_NATIVE_FACING['umbrel'] ?? 0, 1)).toBe(true);
+  });
+
   it('has a facing for every hero with a composite', () => {
     for (const h of [...CUTIN_HEROES, ...ORIGINAL_CUTIN_HEROES]) expect(CUTIN_NATIVE_FACING[h], h).toBeDefined();
   });
