@@ -82,4 +82,17 @@ describe('help Move row with an unbound direction', () => {
     expect(move).not.toContain(', ,');
     expect(move).toContain('unbound');
   });
+  it('names the Assist key and the right-stick flick only when assists are on', () => {
+    const rowsOf = (on: boolean, title: string) => controlSections(DEFAULT_BINDINGS, on).find((s) => s.title === title)?.rows ?? [];
+    expect(rowsOf(false, 'Keyboard, Player 1').some((r) => r.action === 'Assist')).toBe(false);
+    expect(rowsOf(false, 'Gamepad').some((r) => r.action === 'Assist')).toBe(false);
+    expect(rowsOf(true, 'Keyboard, Player 1').find((r) => r.action === 'Assist')?.keys).toBe('G');
+    expect(rowsOf(true, 'Gamepad').find((r) => r.action === 'Assist')?.keys).toMatch(/right stick/i);
+    // Default build: assists are dark, so Help shows nothing new.
+    expect(controlSections(DEFAULT_BINDINGS)).toEqual(controlSections(DEFAULT_BINDINGS, false));
+  });
+  it('leaves the Assist key out when a binding claims G', () => {
+    const b = bindSteal(DEFAULT_BINDINGS, 'trap', 0, 'KeyG');
+    expect(controlSections(b, true).find((s) => s.title === 'Keyboard, Player 1')?.rows.some((r) => r.action === 'Assist')).toBe(false);
+  });
 });

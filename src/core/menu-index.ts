@@ -10,6 +10,7 @@ export * from './rng/sfc32';
 export * from './rng/seed';
 export * from './rng/streams';
 export * from './data/chapters';
+export { ASSIST_ENABLED } from './data/arcade-assist';
 export * from './data/settings';
 export * from './rules/objectives';
 export * from './rules/damage';
