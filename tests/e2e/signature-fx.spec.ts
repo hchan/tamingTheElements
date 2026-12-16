@@ -6,9 +6,6 @@ import { waitFor } from './support/wait';
 const shotDir = process.env['SHOT_DIR'];
 const frames = (page: import('@playwright/test').Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 
-// The ?hero= start flaked on a blank page in this worktree (the existing versus-hero-pick spec did too), so retry.
-test.describe.configure({ retries: 3 });
-
 for (const hero of ['fiara', 'cyclonius']) {
   test(`${hero} special hits a foe in range and the hit mark shows`, async ({ page }) => {
     const errors = collectErrors(page);
