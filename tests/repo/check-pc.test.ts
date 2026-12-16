@@ -4,6 +4,7 @@ import { join } from 'node:path';
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildCheckCommand, firstFailure, parseBase, runCheckPc, type CheckDeps } from '../../tools/ci/check-pc';
+import { TEARDOWN_HANG_EXIT } from '../../tools/ci/e2e-result';
 import type { GateQueue } from '../../tools/ci/pc-gate';
 import { renderJob } from '../../tools/ci/pc-job';
 import { scratchDir } from './helpers/scratch-root';
@@ -62,9 +63,10 @@ describe('check:pc', () => {
     const r = mk({ rc: 1, log: 'src/q.ts(3,1): error TS1005: x\n' });
     expect(await runCheckPc(r.d)).toBe(1);
     expect(r.lines.join('')).toContain('FIRST FAILURE: src/q.ts:3');
-    for (const n of [mk({ ready: false }), mk({ rc: 94 }), mk({ rc: 95 })]) {
+    for (const n of [mk({ ready: false }), mk({ rc: 94 }), mk({ rc: 95 }), mk({ rc: TEARDOWN_HANG_EXIT })]) {
       expect(await runCheckPc(n.d)).toBe(94);
       expect(n.lines.join('')).not.toContain('Mac (fallback');
+      expect(n.lines.join('')).not.toContain('-> exit');
     }
   });
   it('parses --base', () => {
