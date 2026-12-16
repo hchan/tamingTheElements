@@ -117,6 +117,7 @@ test('fixed-tick shot of the hit streak fan', async ({ page }, info) => {
 });
 
 test('fixed-tick shot of the hit-stop hold', async ({ page }, info) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-16)
   const hit = await landHit(page);
   const sweep = (): Promise<{ x: number; frozen: boolean }[]> => page.evaluate<{ x: number; frozen: boolean }[]>(`window.__TTE__.arena.sweepDrawn(${String(hit.hero)}, 1, [0, 0], 1)`);
   const tick = await page.evaluate<number>('window.__TTE__.arena.tick');
@@ -137,6 +138,7 @@ test('fixed-tick shot of the hit-stop hold', async ({ page }, info) => {
 
 // Two tests (was one, 36 s of two shots plus a wait on the PC): each lands its own hit and stays well under the 60 s default.
 test('fixed-tick shot of the camera shake, on', async ({ page }, info) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-16)
   await landHit(page);
   expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(true);
   // Shake on: the draw offsets the scroll by a nonzero amount on at least one of the first frames.
@@ -148,6 +150,7 @@ test('fixed-tick shot of the camera shake, on', async ({ page }, info) => {
 });
 
 test('fixed-tick shot of the camera shake, off', async ({ page }, info) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-16)
   await landHit(page);
   expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(true);
   // Shake off: wait the effect out, then the draw is at the framing centre exactly.
