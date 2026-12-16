@@ -37,6 +37,21 @@ function setup() {
   return { repo, add };
 }
 
+describe('collectAgentBranches failing-first marker', () => {
+  it('reads `failing first: MISSING` from builder-result.txt and flags the row', () => {
+    const { repo, add } = setup();
+    const wt = add('nofirst');
+    commit(wt, 'a');
+    mkdirSync(join(wt, '.scratch'));
+    writeFileSync(join(wt, '.scratch', 'builder-result.txt'), 'sha: abc\nfailing first: MISSING\nworktree clean: yes\n');
+    const found = collectAgentBranches(repo);
+    if (!Array.isArray(found)) throw new Error(found.error);
+    const row = found.find((r) => r.branch === 'worktree-agent-nofirst');
+    expect(row).toMatchObject({ hasResult: true, failingFirstMissing: true });
+    expect(agentBranchLines(found).join('\n')).toContain('failing first MISSING');
+  });
+});
+
 describe('collectAgentBranches', () => {
   it('classifies clean, dirty, unreported and reported worktrees', () => {
     const { repo, add } = setup();
