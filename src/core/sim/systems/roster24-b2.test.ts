@@ -40,7 +40,9 @@ describe('lunge (tusk-gore, skitter)', () => {
     const w = duel('durrok', 'pax', 20, 900);
     w.state.dir[0] = 4;
     run(w, 60, Cmd.primary);
-    expect(w.state.x[0] ?? 0).toBeGreaterThanOrEqual(0);
+    const x = w.state.x[0] ?? 0;
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x).toBeLessThanOrEqual(20 + 180 + 16);
   });
 
   it('skitter hops the caster backward without a hit box', () => {

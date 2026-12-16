@@ -53,15 +53,15 @@ describe('self-cast abilities through step() (abilities-effects fixture)', () =>
     expect(s.speed[0]).toBe(6);
   });
 
-  for (const [race, slot, bit, ticks] of [['echo', 0, Cmd.primary, 150], ['sindarosa', 1, Cmd.secondary, 75]] as const) {
+  for (const [race, bit, ticks] of [['echo', Cmd.primary, 150], ['sindarosa', Cmd.secondary, 75]] as const) {
     it(`${race} translucency lasts ${String(ticks * 20)} ms and clears`, () => {
       const w = duel(race);
       const s = w.state;
+      expect((s.flags[0] ?? 0) & EntityFlag.translucent).toBe(0);
       press(w, bit);
       expect((s.flags[0] ?? 0) & EntityFlag.translucent).toBe(EntityFlag.translucent);
       idle(w, ticks);
       expect((s.flags[0] ?? 0) & EntityFlag.translucent).toBe(0);
-      expect(slot).toBeGreaterThanOrEqual(0);
     });
   }
 
