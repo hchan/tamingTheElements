@@ -44,6 +44,8 @@ export interface TeamStackProps {
   /** This stack is the one the next tile click fills. */
   aimed: boolean;
   ready: boolean;
+  /** Form field names for the chosen assist variant per row (e.g. assistLead); a hidden input per name carries it in the form data. */
+  assistFields?: readonly string[];
   onRowClick: (index: number) => void;
   onRowRemove: (index: number) => void;
 }
@@ -219,6 +221,22 @@ export function teamStack(initial: TeamStackProps): TeamStack {
   const variants = new Map<string, number>();
   /** Last painted lock per row ("" when not locked); the first update only records, so a fresh render never animates. */
   let locked: string[] | null = null;
+  const fields = new Map<string, HTMLInputElement>();
+  /** Writes each named row's variant ('0' to '2') to its hidden form input. */
+  const syncFields = (): void => {
+    (props.assistFields ?? []).forEach((name, i) => {
+      let input = fields.get(name);
+      if (!input) {
+        input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        fields.set(name, input);
+        root.append(input);
+      }
+      const hero = props.rows[i]?.hero;
+      input.value = String(hero?.assist ? (variants.get(hero.id) ?? 0) : 0);
+    });
+  };
 
   const cycleAssist = (i: number, delta: number): void => {
     const hero = props.rows[i]?.hero;
@@ -226,6 +244,7 @@ export function teamStack(initial: TeamStackProps): TeamStack {
     variants.set(hero.id, stepAssistVariant(hero.id, variants.get(hero.id) ?? 0, delta));
     const v = views[i];
     if (v) paintAssist(v, hero, variants.get(hero.id) ?? 0);
+    syncFields();
   };
   list.addEventListener('click', (e) => {
     const p = views.findIndex((v) => v.pick?.contains(e.target as Node) === true);
@@ -271,6 +290,7 @@ export function teamStack(initial: TeamStackProps): TeamStack {
       if (prev !== null && id !== '' && prev[i] !== id) startReveal(v.btn, row.hero?.element);
       else if (id === '') endReveal(v.btn);
     });
+    syncFields();
     side.textContent = next.side;
     aimTag.hidden = !next.aimed;
     readyTag.hidden = !next.ready;
