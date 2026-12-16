@@ -3,8 +3,8 @@ import { isArcade, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
 import { ARCADE_E, ArcadeE, cooldownIdx, EntityFlag } from '../../state';
 import type { SimWorld } from '../../world';
-import { castSelf } from '../abilities';
-import { castMelee } from '../melee';
+import { castSelfAs } from '../abilities';
+import { castMeleeAs } from '../melee';
 import { endRun } from './run-move';
 import { fire } from '../projectile';
 
@@ -32,8 +32,8 @@ export function tagEntrance(world: SimWorld, sink: EventSink, team: number, from
   const cd = cooldownIdx(to, 0);
   const ready = s.abil[cd] ?? 0;
   s.abil[cd] = 0;
-  castSelf(world, sink, team, 0, g);
-  castMelee(world, sink, team, 0, g);
+  castSelfAs(world, sink, team, to, 0, g);
+  castMeleeAs(world, sink, team, to, 0, g);
   fire(world, sink, team, to, 0, g);
   const entrance = s.abil[cd] === 0 ? 0 : 1;
   s.abil[cd] = ready;
