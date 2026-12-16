@@ -374,7 +374,7 @@ describe('arcade versus screen', () => {
     setSel('arcadeMode', 'local');
     submit();
     await flush();
-    expect(host.querySelector(`#${ARCADE_KEYS_HINT_ID}`)).not.toBeNull();
+    expect(host.querySelector(`#${ARCADE_KEYS_HINT_ID}`)?.textContent.length).toBeGreaterThan(10);
     lastOpts().onResult(result({ pick: { local: true, player: 'sindarosa', enemy: 'pax', level: 'normal' } as never, outcome: 'lose' }));
     expect(host.querySelector('#arcadeResults h1')?.textContent).toBe('Player 2 wins!');
     expect(host.textContent).toContain('Player 1 (Sindarosa (fire)) against Player 2 (Pax (earth))');

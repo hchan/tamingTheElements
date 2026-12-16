@@ -89,6 +89,8 @@ describe('pick and start', () => {
   it('with no saved run shows the picker and focuses its heading', () => {
     const r = mount();
     expect(r.host.querySelector('#tourPick')).not.toBeNull();
+    expect(heading(r.host)).toBe('World Tour');
+    expect(r.host.querySelector('#tourStart')?.textContent).toBe('Start tour');
     expect(document.activeElement).toBe(r.host.querySelector('h1'));
     expect(saved(r)).toBeUndefined();
   });
@@ -119,6 +121,7 @@ describe('resume', () => {
   it('offers Resume and New tour for a run in progress, describing it', () => {
     const r = mount(mid);
     expect(r.host.querySelector('#tourResume')).not.toBeNull();
+    expect(r.host.querySelector('#tourResumeRun')?.textContent).toBe('Resume');
     expect(r.host.textContent).toMatch(/stage 5 of 9, 2 continues left/);
   });
 
