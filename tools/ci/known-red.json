@@ -1,4 +1,61 @@
 {
   "schema": 1,
-  "entries": []
+  "entries": [
+    {
+      "file": "tests/e2e/arcade-pan.spec.ts",
+      "titleIncludes": "Arcade: far-apart fighters zoom out to the floor and the view stays inside the 1920 world",
+      "tier": "P1",
+      "firstSeen": "2026-12-14",
+      "idea": "ideas/done/arcade-pan-camera-settle-red.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/arcade-pan.spec.ts",
+      "titleIncludes": "Arcade: the KO punches the camera in past the pan framing, then eases back to it",
+      "tier": "P1",
+      "firstSeen": "2026-12-14",
+      "idea": "ideas/done/e2e-arcade-pan-ko-zoom-load-timeout.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/arcade-stage-floors.spec.ts",
+      "titleIncludes": "Arcade water stage draws its tile floor, patches and trap pads",
+      "tier": "P1",
+      "firstSeen": "2026-12-14",
+      "idea": "ideas/done/e2e-b6284cd-stage-floors-round-result.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/cutin.spec.ts",
+      "titleIncludes": "lavax is an approved original: its super shows the cut-in without any roster24 flag",
+      "tier": "P2",
+      "firstSeen": "2026-12-14",
+      "idea": "ideas/done/e2e-b6284cd-arena-ready-timeouts.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/playtest-replay.spec.ts",
+      "titleIncludes": "a recorded scripted playtest downloads and verifies in the replay viewer",
+      "tier": "P1",
+      "firstSeen": "2026-12-14",
+      "idea": "ideas/done/e2e-b6284cd-playtest-replay-steplive.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/roster24-pick.spec.ts",
+      "titleIncludes": "zephra: picked under Your race boots the arena as the player's hero",
+      "tier": "P2",
+      "firstSeen": "2026-12-14",
+      "idea": "ideas/done/e2e-b6284cd-arena-ready-timeouts.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/round-result.spec.ts",
+      "titleIncludes": "winning a round shows YOU WIN with the score and what happened, then goes after about 1.2 s",
+      "tier": "P1",
+      "firstSeen": "2026-12-14",
+      "idea": "ideas/done/e2e-b6284cd-stage-floors-round-result.md",
+      "status": "open"
+    }
+  ]
 }
