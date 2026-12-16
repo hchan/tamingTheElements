@@ -72,7 +72,7 @@ These are not bugs for Classic: most are legacy behaviour that parity requires. 
     `SUDDEN_HP_PM` (10%) of max life, a `SUDDEN_TIMER_TICKS` (30 s) timer, `ArcadeW.sudden = 1`. Its winner takes the
     match; a draw there stands. Players see a "SUDDEN DEATH" banner and a screen-reader line (the view reads
     `RenderArcade.sudden`; `round-announcer.ts`).
-  - **Apocalypse (design note, not built; idea `archon-apocalypse`, flag `withApocalypse`, default off).** A late-round
+  - **Apocalypse (built, live since SIM_VERSION 155; idea `archon-apocalypse`, flag `APOCALYPSE_ENABLED` in `src/core/data/arcade.ts`, true).** A late-round
     draw-breaker that converts a full hyper meter into a screen-clearing attack. Numbers fixed here so the sim slice has a
     spec (constants live in `src/core/data/arcade.ts`, tests import them; all values are design estimates until
     balance runs):
@@ -192,16 +192,16 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
 
 ### 2.3 Hit-stun, knockback and juggle limits (sim)
 
-- On a hit: `stunUntil = gameTick + stun`, with stun by strength light 32, medium 38, heavy 44, super 48 (12, 16, 22, 26 before WP 24, section 2.13), minus
-  `6 * juggle` (`JUGGLE_STUN_STEP`, 2 before SIM_VERSION 104), but never under 6. A stunned character cannot move or cast. `juggle` counts the hits taken while
+- On a hit: `stunUntil = gameTick + stun`, with stun by strength light 12, medium 16, heavy 20, super 26 (SIM_VERSION 117 nerf; 32, 38, 44, 48 from WP 24, section 2.13), minus
+  `4 * juggle` (`JUGGLE_STUN_STEP`, 6 at SIM_VERSION 104, 2 before), but never under 6. A stunned character cannot move or cast. `juggle` counts the hits taken while
   already stunned.
 - Knockback is set in Q4 along the projectile's dir8, or for melee the sign of the attacker-to-victim centre delta:
   light 96 (6 px per tick), medium 144, heavy 224, super 256. Movement (Arcade branch) applies `x += kbVx / 16` and
   decays the speed by 16 (1 px per tick) per game tick toward 0. That gives about 21 px for light, 45 for medium and
   105 for heavy. Arena walls are clamped on both axes (bounds-y fixed). The first wall contact in a combo bounces the
   victim at half speed (a wall splat that extends the combo); later contacts stop it.
-- **Juggle limit.** At `juggle >= 5` the next hit still deals damage but no stun, and gives `recovered` (reason 1) with
-  20 ticks of invulnerability. A hard cap applies too: when `comboStunTotal` exceeds 120 ticks (2.4 s; 150 before SIM_VERSION 104) the stun ends with
+- **Juggle limit.** At `juggle >= 3` (`JUGGLE_LIMIT`) the next hit still deals damage but no stun, and gives `recovered` (reason 1) with
+  20 ticks of invulnerability. A hard cap applies too: when `comboStunTotal` would exceed 60 ticks (1.2 s, `COMBO_STUN_CAP_TICKS`; 120 and 150 earlier, 72 at SIM_VERSION 117-123) the stun ends with
   `recovered` (reason 2). Together they rule out infinites; a property test proves it.
 - Classic freezes inside Arcade: Tornado and Entangling Vines freeze for 60 ticks instead of 150 and count as heavy stun
   (they obey the juggle and stun caps). Ground Shock's self-freeze becomes recovery that a confirmed hit can cancel.

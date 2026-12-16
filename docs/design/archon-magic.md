@@ -8,8 +8,8 @@ All numbers are estimates until the M10 measurement.
 
 ## Facts the design rests on
 
-- SIM_VERSION is 165 (`src/core/version.ts:495`).
-- All 17 command bits are taken (`src/core/sim/commands.ts`: `CMD_MAX = 0x1ffff`); Arcade already names bit 9
+- SIM_VERSION is 166 (`src/core/version.ts:499`).
+- All 17 original command bits are taken, and bit 17 `assist` (dark, `yAssist`) widened the mask (`src/core/sim/commands.ts`: `CMD_MAX = 0x3ffff`); Arcade already names bit 9
   `cleanse` (common slot, every hero) and bit 10 `elemental` (Ember / Cleanse / Gale / Stoneskin). A new spell
   button would widen the command to 18 bits (replay RLE, net codec, `inputMaskFor`, keyboard, pad, touch): avoid.
 - Related ideas: `archon-freeze-heal-remove.md` (freeze rider dark behind `FREEZE_RIDER_ENABLED`, ally heal shipped
