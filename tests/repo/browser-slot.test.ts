@@ -1,13 +1,13 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { getPriority } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   acquireAny,
   headedFlag,
   isStale,
-  main,
   parseCommand,
   pickPort,
   portHolders,
@@ -34,6 +34,23 @@ const clock = (now: number, alive: (p: number) => boolean): Clock => ({ now: () 
 // Directly spawned, the pid we signal is the one that releases, and its exit means the locks are gone.
 const SLOT_CMD = ['--import', 'tsx', 'tools/ci/browser-slot.ts'];
 const baseEnv = (extra: Record<string, string>): NodeJS.ProcessEnv => ({ ...process.env, CI: '', TTE_BROWSER_SLOT_HELD: '', TTE_BROWSER_LOCK_ROOT: root, ...extra });
+
+// Leak guard (ideas/brainstorm/pc-gate-find-leaking-vitest-worker.md): main() run IN the vitest worker called setPriority(0, 19) on the
+// worker itself (it can never be raised again without privilege) and removeAllListeners on SIGINT/SIGTERM/SIGHUP, which drops the
+// pool's own handlers; on the loaded PC the niced worker then missed its teardown timeout ("Timeout terminating forks worker for
+// test files tests/repo/browser-slot.test.ts") and the unit lane waited out its cap. main() is therefore only run in a child.
+const nicenessAtStart = getPriority(0);
+const sigListenersAtStart = (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).map((s) => process.listenerCount(s));
+afterAll(() => {
+  expect(getPriority(0), 'the vitest worker was re-niced by an in-process browser-slot main()').toBe(nicenessAtStart);
+  expect((['SIGINT', 'SIGTERM', 'SIGHUP'] as const).map((s) => process.listenerCount(s))).toEqual(sigListenersAtStart);
+});
+
+/** Runs browser-slot main() in a child process (never in the worker: see the leak guard above). */
+function runMain(args: readonly string[], env: NodeJS.ProcessEnv): number {
+  const r = spawnSync(process.execPath, [...SLOT_CMD, ...args], { timeout: 60_000, env, encoding: 'utf8' });
+  return r.status ?? -1;
+}
 
 const spawned: ChildProcess[] = [];
 afterEach(() => {
@@ -187,17 +204,17 @@ describe('browser-slot', () => {
     expect(got).toBeUndefined();
   });
 
-  it('nested calls skip locking and run the child', async () => {
+  it('nested calls skip locking and run the child', () => {
     const out = join(root, 'out.txt');
-    const code = await main(['--', process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(out)}, 'ran')`], baseEnv({ TTE_BROWSER_SLOT_HELD: '1' }));
+    const code = runMain(['--', process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(out)}, 'ran')`], baseEnv({ TTE_BROWSER_SLOT_HELD: '1' }));
     expect(code).toBe(0);
     expect(readFileSync(out, 'utf8')).toBe('ran');
     expect(existsSync(join(root, 'tte-locks'))).toBe(false);
   });
 
-  it('a normal run exports E2E_PORT and TTE_BROWSER_SLOT_HELD, and releases its locks', async () => {
+  it('a normal run exports E2E_PORT and TTE_BROWSER_SLOT_HELD, and releases its locks', () => {
     const out = join(root, 'port.txt');
-    const code = await main(
+    const code = runMain(
       ['--', process.execPath, '-e', `require('fs').writeFileSync(${JSON.stringify(out)}, process.env.E2E_PORT + ',' + process.env.TTE_BROWSER_SLOT_HELD)`],
       baseEnv({ TTE_BROWSER_SLOTS: '2' }),
     );
@@ -209,12 +226,12 @@ describe('browser-slot', () => {
     expect(existsSync(join(root, 'tte-e2e.lock'))).toBe(false);
   });
 
-  it('propagates the child exit code', async () => {
-    expect(await main(['--', process.execPath, '-e', 'process.exit(7)'], baseEnv({}))).toBe(7);
+  it('propagates the child exit code', () => {
+    expect(runMain(['--', process.execPath, '-e', 'process.exit(7)'], baseEnv({}))).toBe(7);
   });
 
-  it('refuses --headed with exit 2', async () => {
-    expect(await main(['--', 'playwright', 'test', '--headed'], baseEnv({ TTE_ALLOW_HEADED: '' }))).toBe(2);
+  it('refuses --headed with exit 2', () => {
+    expect(runMain(['--', 'playwright', 'test', '--headed'], baseEnv({ TTE_ALLOW_HEADED: '' }))).toBe(2);
   });
 
   it('forwards SIGTERM to the child and releases its locks', async () => {
