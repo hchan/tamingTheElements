@@ -1,5 +1,5 @@
-// Plays a versus or match-end montage plan on a DOM node (idea splash-and-montage-art, S6). Not imported by any screen yet; no art.
-// Each step sets data attributes and a class on the node at its start time; CSS (a later slice) decides how that looks.
+// Plays a versus or match-end montage plan on a DOM node (idea splash-and-montage-art, S6). Wired by `vs-montage-wire.ts`; no art.
+// Each step sets data attributes and a class on the node at its start time; CSS decides how that looks.
 // Reduced motion is already in the plan: it is a single untimed step, which this plays at once.
 import type { MontageStep } from './vs-montage';
 
@@ -7,7 +7,7 @@ import type { MontageStep } from './vs-montage';
 export type Schedule = (fn: () => void, ms: number) => () => void;
 export interface MontageDeps { readonly schedule: Schedule }
 
-/** Real-clock scheduler for the screen that wires this later. */
+/** Real-clock scheduler for the screen that wires it (`vs-montage-wire.ts`). */
 export const timeoutSchedule: Schedule = (fn, ms) => {
   const id = setTimeout(fn, ms);
   return () => { clearTimeout(id); };

@@ -5,7 +5,7 @@ import { ARCADE_RACES } from './arcade-pick';
 import type { TutorialEvent, TutorialProgress, TutorialScene, TutorialSceneKey, TutorialStep } from './tutorial-steps';
 
 /**
- * The per-hero drill as pure data and rule (no Phaser, no DOM; wiring into the tutorial route is a later slice): one step per
+ * The per-hero drill as pure data and rule (no Phaser, no DOM; `tutorial.ts` wires it into the tutorial route): one step per
  * ability box of a hero (from its `lessonsFor` line and tip), then one Super step. `TutorialStep`-shaped so the overlay can draw
  * it as is: box 0 uses id 'attack' and the primary slot, box 1 id 'ability' and the secondary slot (the order `promptFor` uses).
  */

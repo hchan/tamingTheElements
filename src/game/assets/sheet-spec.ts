@@ -1,5 +1,5 @@
 // Sprite sheet spec (FUN-DESIGN section 2.16 step 2). Pure data and functions, no I/O: shared by the packer (tools/assets), the tests and
-// (later) the view. One compact atlas per character: 80x80 frames, only the rows that have art, packed in shelves and wrapped so the
+// the view (`sheet-frames.ts`). One compact atlas per character: 80x80 frames, only the rows that have art, packed in shelves and wrapped so the
 // atlas is never wider or taller than ATLAS_MAX (phone GPUs often cap textures at 4096; 2048 is safe everywhere).
 //
 // Fallback order for a (sprite, action, dir), see `resolveRow`:

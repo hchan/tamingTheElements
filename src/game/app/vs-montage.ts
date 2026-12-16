@@ -1,5 +1,5 @@
-// Versus and match-end montage plans (idea splash-and-montage-art, S6). Pure: no DOM, no Phaser, no art, no wiring.
-// A plan is an ordered list of timed steps; a later slice plays them. Unknown heroes or stages leave their step out.
+// Versus and match-end montage plans (idea splash-and-montage-art, S6). Pure: no DOM, no Phaser, no art, no wiring (`vs-montage-play.ts` plays it, `vs-montage-wire.ts` wires it).
+// A plan is an ordered list of timed steps; `vs-montage-play.ts` plays them. Unknown heroes or stages leave their step out.
 import type { SplashElement, SplashSlot } from '../platform/splash-art';
 
 const ELEMENTS: readonly SplashElement[] = ['fire', 'water', 'earth', 'air'];
