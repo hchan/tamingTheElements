@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors, START } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { frames, waitForArena } from './support/wait';
 
 // idea tag-out-stinger: a real-game 2v2 shot at 1280x720 a few ticks after a tag, while the outgoing hero's ghost slides off.
 // PNG goes to $SHOT_DIR for review.
@@ -19,7 +19,6 @@ test.describe('tag-out stinger shot', () => {
     await page.getByRole('button', { name: /^Fight/ }).click();
     await waitForArena(page, { timeout: 90_000 });
     await page.evaluate(`window.__TTE__.arena.step(110)`);
-    const raf = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
     await page.keyboard.down('Digit9');
     await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
     await page.keyboard.up('Digit9');
@@ -28,7 +27,7 @@ test.describe('tag-out stinger shot', () => {
     for (const tick of [10, 12]) {
       await page.evaluate(`window.__TTE__.arena.step(${String(tick - at)})`);
       at = tick;
-      await page.evaluate(raf);
+      await frames(page);
       const t = await page.evaluate<{ call: string; flashes: number }>(`window.__TTE__.arena.tag()`);
       expect(t).toMatchObject({ call: 'TAG!', flashes: 1 });
       await testInfo.attach(`tag-out-stinger-t${String(tick)}`, { body: await page.screenshot(), contentType: 'image/png' });

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { frames, waitForArena } from './support/wait';
 
 // A super's hit reads big: an oversized gold damage number (sized by the share of the victim's life) and one screen pulse.
 // Manual stepping keeps the sim paused, so shockSeek jumps the effect to a frame and the screenshot catches it.
@@ -14,7 +14,6 @@ interface Shock {
   superNumberSize: number;
 }
 const shock = (page: Page): Promise<Shock | undefined> => page.evaluate<Shock | undefined>(`window.__TTE__.arena.shockFx()`);
-const frames = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
 
 async function superHit(page: Page): Promise<void> {
   await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');

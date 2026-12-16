@@ -1,13 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { frames, waitForArena } from './support/wait';
 
 // Real-game shots of Ishimi's Bloat Slime (slot 3 trap, Arcade, live since SIM_VERSION 158): arming, armed (idle), and burst after a foe touches it.
 // Long gate (no @smoke tag): visual, about 40-60 s on the PC (test.slow).
 
 const INTRO = 91;
 type Laid = readonly { kind: number; x: number; label: string }[] | undefined;
-const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 
 test('trap art: Ishimi Bloat Slime arming, armed, then burst on a foe', async ({ page }, info) => {
   // Measured 2026-12-12 on the PC: the run takes 55 s to over 60 s (stepLive plus four full-canvas shots under SwiftShader), so the default 60 s timeout cut it off on the last shot.
