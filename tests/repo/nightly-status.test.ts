@@ -82,7 +82,7 @@ describe('states', () => {
     for (const c of [89, 93, 94, 95, 96, 97, 130, 2]) {
       expect(stateFromExit(c, true)).toBe('not-run');
       expect(stateFromExit(c, false)).toBe('not-run');
-      expect(exitReason(c).length).toBeGreaterThan(0);
+      expect(exitReason(c)).toMatch(/^(run was not routed to the PC|PC job lost|PC unreachable|PC busy|PC refused the job|PC not set up|cancelled|router exit 2)$/);
     }
   });
   it('finishStatus records red with unrecorded split and never passes without results', () => {

@@ -10,6 +10,7 @@ describe('splash art URLs', () => {
     const index = readJson('img/splash/splash.json') as Record<string, Record<string, string>>;
     const urls = Object.values(index).flatMap((cells) => Object.values(cells));
     expect(urls.length).toBeGreaterThan(0);
+    for (const u of urls) expect(u, 'splash url').toMatch(/^img\/splash\/\S+\.(png|webp|jpg)$/);
     for (const u of urls) expect(existsSync(`${ASSETS}/${u}`), u).toBe(true);
   });
   it('every arena-art index url and every helper fallback exists on disk', () => {

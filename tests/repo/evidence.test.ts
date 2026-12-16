@@ -32,6 +32,7 @@ describe('pushable', () => {
     ['other tree', [row({ tree: 'd'.repeat(40) }), e2e]],
   ])('blocks: %s', (_n, ev) => {
     expect(pushable(rc, ev, true)).toBe(false);
+    expect(explain(rc, ev).every((r) => /^(gate-commit|e2e-full|evidence ledger)/.test(r))).toBe(true);
     expect(explain(rc, ev).length).toBeGreaterThan(0);
   });
   it('allows known-red full e2e-full only', () => {

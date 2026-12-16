@@ -4,7 +4,8 @@ import { NEUTRAL, T1_STEPS, WARN_SEC, isT1Neutral } from '../../tools/ci/gate-pu
 describe('gate-pure constants', () => {
   it('every non-glob NEUTRAL entry is neutral', () => {
     const plain = NEUTRAL.filter((e) => !e.includes('*'));
-    expect(plain.length).toBeGreaterThan(0);
+    expect(plain.length).toBeGreaterThan(1);
+    expect(plain.every((e) => /^[\w./-]+$/.test(e))).toBe(true);
     for (const e of plain) expect(isT1Neutral(e), e).toBe(true);
   });
   it('the glob and directory examples are neutral', () => {
