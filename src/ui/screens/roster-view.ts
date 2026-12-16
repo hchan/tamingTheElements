@@ -36,6 +36,8 @@ export interface RosterOptions {
   readonly rowId?: (name: string) => string;
   /** One team only (the tour): the second stack stays hidden. */
   readonly single?: boolean;
+  /** Form field names for the first team's assist variants, in slot order; the stack adds hidden inputs with these names. */
+  readonly assistFields?: readonly string[];
 }
 
 export interface RosterView {
@@ -114,6 +116,7 @@ function stackProps(c: Ctx, s: SideIx): TeamStackProps {
     rows: stackRows(c, s),
     aimed: c.aim === s,
     ready: c.teams[s].ready,
+    ...(s === 0 && c.o.assistFields ? { assistFields: c.o.assistFields } : {}),
     onRowClick: (i) => {
       rowClick(c, s, i);
     },
