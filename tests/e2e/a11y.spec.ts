@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { compareAxeModerate, type AxeCounts } from './helpers/axe-ratchet';
 import {
   collectErrors,
@@ -15,7 +15,7 @@ import {
   waitForRoute,
 } from './parity/helpers';
 
-const MODERATE: AxeCounts = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'axe-moderate.json'), 'utf8')) as AxeCounts;
+const MODERATE: AxeCounts = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/axe-moderate.json', import.meta.url)), 'utf8')) as AxeCounts;
 
 /** Runs axe over the current page: zero serious or critical violations, and moderate findings may not rise (ratchet). */
 async function audit(page: Page, name: string): Promise<void> {
