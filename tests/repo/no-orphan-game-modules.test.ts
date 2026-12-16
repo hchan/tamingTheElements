@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoRoot as root } from './helpers/repo-root';
@@ -39,12 +39,17 @@ for (const f of all) {
 
 // path -> one-line reason it has no production importer.
 const ALLOWED: Record<string, string> = {
-  'src/game/app/hidden-mmr.ts': 'dark helper, not wired yet',
-  'src/game/app/mode-scaling.ts': 'dark helper, not wired yet',
-  'src/game/fx/cover-line.ts': 'dark helper, not wired yet',
-  'src/game/hud/hit-tier-label.ts': 'dark helper, not wired yet',
-  'src/game/hud/magic-orbs.ts': 'dark helper, not wired yet (archon magic M10)',
-  'src/game/hud/stun-bar-geometry.ts': 'dark helper, not wired yet',
+  'src/game/app/hidden-mmr.ts':
+    'dark helper, not wired yet (parked by ideas/done/wow-matchmaking-hidden-mmr.md)',
+  'src/game/app/mode-scaling.ts':
+    'dark helper, not wired yet (parked by ideas/done/wow-resilience-pvp-scaling.md)',
+  'src/game/fx/cover-line.ts':
+    'dark helper, not wired yet (parked by ideas/done/wow-line-of-sight-and-pillars.md)',
+  'src/game/hud/hit-tier-label.ts':
+    'dark helper, not wired yet (parked by ideas/done/sf-light-medium-heavy.md)',
+  'src/game/hud/magic-orbs.ts': 'dark helper, not wired yet (parked by docs/design/archon-magic.md, archon magic M10)',
+  'src/game/hud/stun-bar-geometry.ts':
+    'dark helper, not wired yet (parked by ideas/done/stun-bar-hud-geometry.md)',
   'src/game/app/main.ts': 'entry point, loaded by index.html',
   'src/game/a11y/a11y-event-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/aria-idrefs-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
@@ -92,6 +97,19 @@ describe('no src/game or src/ui module is imported only by tests', () => {
     expect(
       stale,
       'Stale ALLOWED entry: the file is gone or now has a production importer. Fix: remove that path from ALLOWED in this test.',
+    ).toEqual([]);
+  });
+  it('names an existing ideas/ or docs/ file in every dark-helper reason', () => {
+    const bad = Object.entries(ALLOWED)
+      .filter(([, r]) => r.startsWith('dark helper') && !r.startsWith('deliberate'))
+      .filter(([, r]) => {
+        const paths = r.match(/\b(?:ideas|docs)\/[\w./-]+\.md\b/g) ?? [];
+        return paths.length === 0 || !paths.every((p) => existsSync(`${root}/${p}`));
+      })
+      .map(([f]) => f);
+    expect(
+      bad,
+      'A "dark helper" ALLOWED reason must name the existing ideas/ or docs/ .md file that parked it.',
     ).toEqual([]);
   });
 });
