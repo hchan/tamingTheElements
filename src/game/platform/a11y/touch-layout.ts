@@ -21,12 +21,8 @@ export const DEFAULT_TOUCH_LAYOUT: TouchLayout = { size: 'auto', side: 'right', 
 type MatchMedia = (query: string) => { readonly matches: boolean };
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-function defaultStore(): Store | undefined {
-  return safeLocalStorage();
-}
-
 /** Reads the stored layout; anything unrecognised falls back to the default for that field. */
-export function readTouchLayout(store: Store | undefined = defaultStore()): TouchLayout {
+export function readTouchLayout(store: Store | undefined = safeLocalStorage()): TouchLayout {
   const parsed = readStoredJson(store, TOUCH_LAYOUT_KEY);
   if (parsed === undefined) return DEFAULT_TOUCH_LAYOUT;
   const o = parsed as Record<string, unknown> | null;
@@ -40,7 +36,7 @@ export function readTouchLayout(store: Store | undefined = defaultStore()): Touc
   };
 }
 
-export function writeTouchLayout(layout: TouchLayout, store: Store | undefined = defaultStore()): void {
+export function writeTouchLayout(layout: TouchLayout, store: Store | undefined = safeLocalStorage()): void {
   try {
     store?.setItem(TOUCH_LAYOUT_KEY, JSON.stringify(layout));
   } catch {
