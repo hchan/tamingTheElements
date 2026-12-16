@@ -8,6 +8,7 @@ describe('versionStamp', () => {
 
   it('falls back when not injected', () => {
     expect(versionStamp({})).toBe('vdev (unknown)');
+    expect(versionStamp({ VITE_APP_VERSION: 3, VITE_APP_COMMIT: 7 })).toBe('vdev (unknown)');
   });
 });
 
@@ -16,5 +17,7 @@ describe('showMenuVersionStamp', () => {
     expect(showMenuVersionStamp({ DEV: true, MODE: 'development' })).toBe(true);
     expect(showMenuVersionStamp({ DEV: false, MODE: 'test' })).toBe(true);
     expect(showMenuVersionStamp({ DEV: false, MODE: 'production' })).toBe(false);
+    expect(showMenuVersionStamp({ MODE: 'production' })).toBe(false);
+    expect(showMenuVersionStamp({ DEV: false, MODE: 'staging' })).toBe(false);
   });
 });
