@@ -229,5 +229,5 @@ Classic name, so Classic menus are unchanged.
 
 ## Not done
 
-Moderate and minor axe findings are not gated. There is no text-scaling control beyond the Size setting, and the Phaser canvas has a label (`role="img"`, `src/game/a11y/canvas-label.ts`) but no per-object semantics (the
+Minor axe findings are not gated; moderate ones are a per-screen ratchet (`tests/e2e/fixtures/axe-moderate.json`, a count may not rise). There is no text-scaling control beyond the Size setting, and the Phaser canvas has a label (`role="img"`, `src/game/a11y/canvas-label.ts`) but no per-object semantics (the
 live regions and the HUD text cue stand in for it). (Music and sound effects volume sliders and gamepad button remapping are built: see the Settings screen and its Gamepad controls table.) Hits and combos are not announced in the live region (round events are). A super's start ("Your super: <Name>.") and your full meter ("Super ready.") are.
