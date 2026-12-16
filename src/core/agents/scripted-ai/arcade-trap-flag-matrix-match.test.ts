@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  DEVIL_COOLDOWN_TICKS, DEVIL_LIFE_TICKS, FLUTTER_COOLDOWN_TICKS, FLUTTER_LIFE_TICKS, LEECH_COOLDOWN_TICKS, LEECH_LIFE_TICKS, SLIME_COOLDOWN_TICKS,
+  CHIME_COOLDOWN_TICKS, CHIME_LIFE_TICKS, DEVIL_COOLDOWN_TICKS, DEVIL_LIFE_TICKS, FLUTTER_COOLDOWN_TICKS, FLUTTER_LIFE_TICKS, LEECH_COOLDOWN_TICKS, LEECH_LIFE_TICKS, SLIME_COOLDOWN_TICKS,
   SLIME_LIFE_TICKS, TUSK_COOLDOWN_TICKS, TUSK_LIFE_TICKS,
 } from '../../data/arcade-traps';
 import { characterId } from '../../data/ids';
@@ -19,6 +19,7 @@ import { createObservationView } from '../agent';
 import { ArcadeTactics } from './arcade';
 import { centreDist } from './arcade-ai-trap';
 import { AI_NORMAL, ZONER } from './arcade-ai';
+import * as chime from './arcade-chime';
 import * as devil from './arcade-devil';
 import * as flutter from './arcade-flutter';
 import * as leech from './arcade-leech';
@@ -27,7 +28,7 @@ import { SETUP } from './arcade-test-kit';
 import * as tusks from './arcade-tusks';
 
 /**
- * Flag matrix over a stepped 1v1 match for the five dark slot-3 hero rules. Two flags gate each plant: the sim flag (castTrap's
+ * Flag matrix over a stepped 1v1 match for the six dark slot-3 hero rules. Two flags gate each plant: the sim flag (castTrap's
  * optional trailing argument, the sim-side seam) and the AI flag (the last `<x>PlantWanted` argument). ArcadeTactics has no
  * constructor seam for either (both are module constants read as default arguments), so the rule call it makes is wrapped:
  * `mode` appends (simFlag, aiFlag) to the real rule, and the planting itself is run through castTrap with the sim flag as given.
@@ -45,6 +46,7 @@ const HEROES: Hero[] = [
   { name: 'flutter', hero: 'fiara', foeDx: 200, life: FLUTTER_LIFE_TICKS, cooldown: FLUTTER_COOLDOWN_TICKS, castIdx: 9, mod: flutter, fn: 'flutterPlantWanted' },
   { name: 'tusks', hero: 'pax', foeDx: 110, life: TUSK_LIFE_TICKS, cooldown: TUSK_COOLDOWN_TICKS, castIdx: 0, mod: tusks, fn: 'tusksPlantWanted' },
   { name: 'devil', hero: 'cyclonius', foeDx: 160, life: DEVIL_LIFE_TICKS, cooldown: DEVIL_COOLDOWN_TICKS, castIdx: 8, mod: devil, fn: 'devilPlantWanted' },
+  { name: 'chime', hero: 'echo', foeDx: 110, life: CHIME_LIFE_TICKS, cooldown: CHIME_COOLDOWN_TICKS, castIdx: 6, mod: chime, fn: 'chimePlantWanted' },
 ];
 const TICKS = 100;
 type CastFlags = [boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean];
