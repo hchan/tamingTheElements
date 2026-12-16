@@ -181,6 +181,8 @@ export interface ArcadeLaunchOptions {
   readonly cheats?: boolean;
   /** Crowd control on (`?ff=cc`, dev and test builds; sim flag withCrowdControl). */
   readonly cc?: boolean;
+  /** Sim flag yAssist on (`?ff=assist`, dev and test builds only), so the assist chip draws; ASSIST_ENABLED stays false. */
+  readonly assist?: boolean;
   /** Called once with the battle's render view (the touch buttons read their ready state from it). */
   readonly onView?: (view: RenderView) => void;
   /** Opt-in (vs-AI only): the AI gives up a hopeless deciding round, reported as a win without a replay. */
@@ -222,7 +224,7 @@ function activeLife(v: RenderView): number {
 }
 
 export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOptions): ArenaLaunch {
-  const setup = arcadeSetup(pick, seed, o.cc === true);
+  const setup = arcadeSetup(pick, seed, o.cc === true, o.assist === true ? true : ASSIST_ENABLED);
   const local = pick.local === true;
   const recorder = o.record ? new PlaytestRecorder(setup, o.cheats === true) : undefined;
   let view: RenderView | undefined;
