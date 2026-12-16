@@ -99,13 +99,29 @@ export function parseTrees(raw: string, ids: readonly string[]): Map<string, str
 
 const gitOk = (git: Git, args: string[]): string | undefined => { try { return git(args); } catch { return undefined; } };
 
+/** The idea file on main from ideas/brainstorm, else ideas/in-progress, in one `cat-file --batch` call (latin1; undefined when neither exists or git fails). */
+function openIdeaText(slug: string, git: Git): string | undefined {
+  let raw: string;
+  try { raw = git(['cat-file', '--batch'], `main:ideas/brainstorm/${slug}.md\nmain:ideas/in-progress/${slug}.md\n`, true); } catch { return undefined; }
+  let pos = 0;
+  for (let i = 0; i < 2; i += 1) {
+    const nl = raw.indexOf('\n', pos);
+    if (nl < 0) return undefined;
+    const m = /^[0-9a-f]+ blob (\d+)$/.exec(raw.slice(pos, nl));
+    if (m) return raw.slice(nl + 1, nl + 1 + Number(m[1]));
+    pos = nl + 1; // `<spec> missing`
+  }
+  return undefined;
+}
+
 /**
- * A "done on unmerged branch" hit is false when the idea file on main is still open in ideas/brainstorm and either it lists open work
+ * A "done on unmerged branch" hit is false when the idea file on main is still open in ideas/brainstorm or ideas/in-progress and either it lists open work
  * (ideaHasOpenWork) or the branch is a bulk rename/status sweep (changes only ideas/ and docs/ and touches other ideas' files; a branch adding real work, or one idea's own move, still counts).
  */
 export function branchIsFalseDone(slug: string, branch: string, git: Git): boolean {
   // ONE `show` first: the duplicate and stale checks (about 3 git calls per hit) only matter while the idea is still open on main, so a hit on an idea not in brainstorm costs 1 call.
-  const text = gitOk(git, ['show', `main:ideas/brainstorm/${slug}.md`]);
+  // ONE `cat-file --batch` reads brainstorm and in-progress together (an idea open only in in-progress still gets the checks, at no extra git call).
+  const text = openIdeaText(slug, git);
   if (text === undefined) return false;
   if (branchDuplicatesMain(branch, git) || branchDoneIsStale(slug, branch, git)) return true;
   const isOpen = (d: string): boolean => gitOk(git, ['cat-file', '-e', `main:ideas/brainstorm/${d}.md`]) !== undefined || gitOk(git, ['cat-file', '-e', `main:ideas/in-progress/${d}.md`]) !== undefined;

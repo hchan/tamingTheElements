@@ -7,7 +7,7 @@ const OPEN = '---\nstatus: idea\n---\n# x\n';
 function fake(o: { files: string[]; subjects: string[]; onMain: string[]; open?: boolean }): Git {
   return (args) => {
     const a = args.join(' ');
-    if (a.startsWith('show main:ideas/brainstorm/')) { if (o.open === false) throw new Error('missing'); return OPEN; }
+    if (a.startsWith('cat-file --batch')) return o.open === false ? 'x missing\ny missing\n' : `${'a'.repeat(40)} blob ${String(OPEN.length)}\n${OPEN}\n`;
     if (a.startsWith('cat-file -e')) throw new Error('missing');
     if (a.startsWith('diff --name-only')) return `${o.files.join('\n')}\n`;
     if (a.startsWith('log --format=%s main..')) return `${o.subjects.join('\n')}\n`;
@@ -33,5 +33,20 @@ describe('branchIsFalseDone', () => {
   it('(b) control: one idea move plus real work is still done', () => {
     const git = fake({ files: ['src/x.ts', 'ideas/done/mvc.md'], subjects: ['Work (mvc)'], onMain: [] });
     expect(branchIsFalseDone('mvc', 'b', git)).toBe(false);
+  });
+});
+
+describe('branchIsFalseDone: idea open only in ideas/in-progress on main', () => {
+  const git: Git = (args) => {
+    const a = args.join(' ');
+    if (a.startsWith('cat-file --batch')) return `x missing\n${'a'.repeat(40)} blob ${String(OPEN.length)}\n${OPEN}\n`;
+    if (a.startsWith('cat-file -e')) throw new Error('missing');
+    if (a.startsWith('diff --name-only')) return 'src/x.ts\nideas/done/hero.md\n';
+    if (a.startsWith('log --format=%s main..')) return 'Squarer silhouette (hero)\n';
+    if (a.startsWith('log --format=%s -3000 main')) return 'Squarer silhouette (hero)\n';
+    throw new Error(`unexpected git ${a}`);
+  };
+  it('a branch duplicating main is still false-done', () => {
+    expect(branchIsFalseDone('hero', 'b', git)).toBe(true);
   });
 });
