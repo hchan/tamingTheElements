@@ -4,14 +4,15 @@
  * stage sits until the wall-clock cap. Log text and the seconds since the log last grew in, verdict out; no IO.
  */
 import { stripAnsi } from './e2e-report';
+import { TEARDOWN_HANG_EXIT, VITEST_TEARDOWN_HANG } from './e2e-result';
 
 /** Seconds of log silence after the last reported test file before the stage is called hung. */
 export const HANG_IDLE_SEC = 120;
 /** Fewer reported files than this in the run is never a hang (a slow single file is not a teardown hang). */
 export const HANG_MIN_FILES = 20;
 /** Exit code job.sh gives a stage killed by the watchdog (distinct from 124, the cap). */
-export const HANG_EXIT = 125;
-export const HANG_REASON = 'vitest teardown hang';
+export const HANG_EXIT = TEARDOWN_HANG_EXIT;
+export const HANG_REASON = VITEST_TEARDOWN_HANG;
 
 export type HangVerdict = { hang: false } | { hang: true; reason: string; lastFile: string };
 
