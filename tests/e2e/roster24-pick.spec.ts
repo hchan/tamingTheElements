@@ -10,6 +10,7 @@ import { waitFor } from './support/wait';
 for (const hero of ROSTER_24_CHARACTERS) {
   const slug = String(hero.id);
   test(`${slug}: picked under Your race boots the arena as the player's hero`, async ({ page }) => {
+    test.setTimeout(180_000); // arena-ready timed out at the default 60 s on SwiftShader (e2e-b6284cd-arena-ready-timeouts)
     const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade,roster24#arcade`);
     await page.getByLabel('Your race').selectOption(slug);
