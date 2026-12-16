@@ -283,6 +283,19 @@ describe('chip rows on wide views', () => {
   });
 });
 
+describe('mutation-probe additions (mutation-probe-hud-status-guide-1216)', () => {
+  it('names every weather on its chip: Gale as GALE, Eclipse as ECLIP (void only)', () => {
+    expect(chips({ arcade: { weather: 4, weatherLeft: 100 } }, 'air')[0]?.label).toBe(`${WEATHER_WORD[3] ?? ''} +20%`);
+    expect(chips({ arcade: { weather: 5, weatherLeft: 100 } }, 'void')[0]?.label).toBe('ECLIP +20%');
+  });
+  it('counts the gap in the chips-per-row fit: a span of 3 chips plus 3 gaps fits three per row at scale 1.49', () => {
+    // span 440, chip 143 + gap 4: 3 * 147 = 441 fits only when one gap is added to the span.
+    const four = [1, 2, 3, 4].map((i) => ({ id: i }));
+    const row = collectStatusChips(viewWith({ statuses: four }), 0, 1, 'fire', 0, false, { scale: 1.49, top: CHIP_Y });
+    expect(row.map((c) => c.y)).toEqual([row[0]?.y, row[0]?.y, row[0]?.y, (row[0]?.y ?? 0) + (row[0]?.h ?? 0) + 4]);
+  });
+});
+
 describe('chip fill (qa-r126)', () => {
   it('is opaque enough to read over the crowd band', () => {
     expect(CHIP_FILL_ALPHA).toBeGreaterThanOrEqual(0.85);

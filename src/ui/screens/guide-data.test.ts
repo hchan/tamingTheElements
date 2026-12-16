@@ -1,8 +1,9 @@
 import { BEATS, TRAP_DESCRIPTIONS, TRAP_NAMES, WEATHER_ELEMENTS } from '@core/index';
-import { WEATHER_PM } from '@core/lazy-index';
+import { ELEMENTAL_NAMES, WEATHER_PM } from '@core/lazy-index';
+import { elementalShown } from '../../game/platform/cleanse-info';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, SF_PRESET_BINDINGS, actionKeyLabel } from '../../game/platform/input/bindings';
-import { GEM_GUIDE_INTRO, gemCards, commonAbilities, damageFactor, elementalAbilities, enabledSignatureHeroes, multText, signatureTrapVariants, trapVariants, weatherCards, wheelArrows } from './guide-data';
+import { GEM_GUIDE_INTRO, gemCards, commonAbilities, damageFactor, elementalAbilities, enabledSignatureHeroes, multText, signatureTrapVariants, statusWordCards, trapVariants, weatherCards, wheelArrows } from './guide-data';
 import { COMMON_EFFECT, elementalEffect } from '../../game/platform/ability-text';
 import { ICON_NAMES } from './guide-icons';
 
@@ -55,6 +56,41 @@ describe('guide data', () => {
   it('never uses the banned player-facing words', () => {
     const all = JSON.stringify([commonAbilities(DEFAULT_BINDINGS), elementalAbilities(DEFAULT_BINDINGS), weatherCards()]);
     expect(all).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+});
+
+describe('mutation-probe additions (mutation-probe-hud-status-guide-1216)', () => {
+  it('names an action with no key "unbound"', () => {
+    expect(commonAbilities({ ...DEFAULT_BINDINGS, dash: [] }).find((c) => c.id === 'dash')?.key).toBe('unbound');
+  });
+
+  it('writes the Super cost in bars, the Guard hold and the Weather lockout', () => {
+    const by = (id: string) => commonAbilities(DEFAULT_BINDINGS).find((c) => c.id === id);
+    expect(by('super')?.cooldown).toBe('1 meter bar');
+    expect(by('guard')?.key).toMatch(/ \(hold\)$/);
+    expect(by('weather')?.cooldown).toMatch(/ lockout$/);
+  });
+
+  it('weather cards pin names, extra lines and the counter wording (Eclipse touches nobody else)', () => {
+    const cards = weatherCards();
+    expect(cards.map((c) => c.name)).toEqual(['Sun', 'Rain', 'Sandstorm', 'Gale', 'Eclipse']);
+    expect(cards.map((c) => c.extra)).toEqual(['Burns every Snag rope.', '', 'Shots fly slower.', 'Hits knock fighters farther.', 'Only Void fighters are touched.']);
+    for (const c of cards) {
+      if (c.counter === null) expect(c.counterText).toBe('Nobody else is changed');
+      else expect(c.counterText).toBe(`${c.counter} fighters deal ${multText(1000 / WEATHER_PM)} damage`);
+    }
+    expect(cards.at(-1)?.counter).toBeNull();
+  });
+
+  it('each elemental card reads its own element row of the Arcade tables (fire 1, water 2, earth 3, air 4)', () => {
+    const kinds: Record<string, number> = { fire: 1, water: 2, earth: 3, air: 4 };
+    for (const c of elementalAbilities(DEFAULT_BINDINGS)) expect(c.name, c.element).toBe(elementalShown(ELEMENTAL_NAMES[kinds[c.element] ?? 0] ?? ''));
+  });
+
+  it('status word cards flag holds as hostile and helps as friendly', () => {
+    const by = (w: string) => statusWordCards().find((c) => c.word === w)?.hostile;
+    expect(by('FROZEN')).toBe(true);
+    expect(by('SAFE')).toBe(false);
   });
 });
 
