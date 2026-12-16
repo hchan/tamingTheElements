@@ -15,7 +15,7 @@ describe('stun is rare (SIM_VERSION 117)', () => {
   it('Tornado, Ice Blast and Wyrm Coil are not super hits, so they obey both stun caps', () => {
     for (const slug of REAL_STUNS) {
       const def = ALL_ABILITIES.find((d) => d.id === slug);
-      expect(def, slug).toBeDefined();
+      expect(def?.id, slug).toBe(slug);
       const strength = hitStrengthFor(slug, def?.damage ?? 0, def?.kind === 'melee');
       expect(strength, slug).toBeLessThan(HitStrength.super);
     }

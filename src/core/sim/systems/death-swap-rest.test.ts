@@ -30,7 +30,7 @@ describe('death (detected in the sim, not the HUD: death-in-hud)', () => {
     s.hp[0] = 0;
     const events = step(w, idle);
     expect(events.filter((e) => e.kind === SimEventKind.died).map((e) => e.sourceId)).toEqual([0]);
-    expect((s.flags[0] ?? 0) & EntityFlag.dead).toBeTruthy();
+    expect((s.flags[0] ?? 0) & EntityFlag.dead).toBe(EntityFlag.dead);
     expect(s.dmgMult[0]).toBe(0);
     expect(benched(s.flags[1])).toBe(false);
     expect(s.teams[TeamField.activeSlot]).toBe(1);
@@ -75,7 +75,7 @@ describe('bullets on death', () => {
     expect(flying()).toBe(2);
     s.hp[1] = 0;
     step(w, idle);
-    expect((s.flags[1] ?? 0) & EntityFlag.dead).toBeTruthy();
+    expect((s.flags[1] ?? 0) & EntityFlag.dead).toBe(EntityFlag.dead);
     expect(flying()).toBe(2);
   });
 });

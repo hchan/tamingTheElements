@@ -43,7 +43,7 @@ function cast(slug: string): { started: number[]; ended: number; before: number;
 describe('every hero fires its Super (qa-r24)', () => {
   it('the roster has 24 playable heroes, each with its own super spec', () => {
     expect(HEROES).toHaveLength(24);
-    for (const h of HEROES) expect(RACE_SUPERS[h], h).toBeDefined();
+    for (const h of HEROES) expect(RACE_SUPERS[h]?.name, h).toMatch(/^[A-Z][A-Z0-9 '-]+$/);
   });
 
   it.each(HEROES)('%s: full meter -> super starts with its own id, spends the meter, ends, and hurts the foe', (slug) => {

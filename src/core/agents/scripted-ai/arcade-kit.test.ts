@@ -63,7 +63,7 @@ describe('kit use (SIM_VERSION 81)', () => {
 
   it('reads a centred melee (Abyss Flash) with the explosion reach', () => {
     const def = ALL_ABILITIES.find((d) => d.id === 'abyss-flash');
-    expect(def).toBeDefined();
+    expect(def?.id).toBe('abyss-flash');
     expect(attackAbilityOf(def as AbilityDef).reach).toBe('explosion');
   });
 });

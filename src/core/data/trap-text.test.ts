@@ -26,8 +26,8 @@ describe('trap display text tables', () => {
     expect(new Set(real.map((k) => TRAP_NAMES[k])).size).toBe(real.length);
     expect(new Set(real.map((k) => TRAP_DESCRIPTIONS[k])).size).toBe(real.length);
     for (const k of real) {
-      expect(TRAP_NAMES[k]?.length).toBeGreaterThan(0);
-      expect(TRAP_DESCRIPTIONS[k]?.length).toBeGreaterThan(0);
+      expect(TRAP_NAMES[k]).toMatch(/^[A-Z][A-Za-z ]+$/);
+      expect(TRAP_DESCRIPTIONS[k]).toMatch(/^[A-Z][^.]+\.( [A-Z][^.]+\.)*$/);
     }
   });
 
