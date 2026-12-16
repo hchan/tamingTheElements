@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 
 /** Pale ice blue of the rim, a touch lighter than the frost tint. */
-export const FROST_RIM_COLOR = 0xcdeeff;
+const FROST_RIM_COLOR = 0xcdeeff;
 /** Inner glow strength; the outer glow stays 0 so the shape reads solid, not haloed. */
 export const FROST_RIM_INNER = 1.2;
 

@@ -6,9 +6,9 @@ import type Phaser from 'phaser';
  * than 1 is needed and switched off whenever it is exactly 1, so a hero at rest never pays for a filter pass. Never touches the tint
  * (CharacterView owns it). WebGL only: with another renderer nothing happens.
  */
-export const SHADE_MAX_BOOST = 0.08;
+const SHADE_MAX_BOOST = 0.08;
 /** Brightness lost at the narrowest flip scale (TURN_FLIP_MIN). */
-export const SHADE_MAX_DIM = 0.25;
+const SHADE_MAX_DIM = 0.25;
 const FLIP_MIN = 0.2;
 
 /** Brightness multiplier: 1 at rest, up to 1 + SHADE_MAX_BOOST at depth 1, down to 1 - SHADE_MAX_DIM at flip scale 0.2; exactly 1 when reduced. */

@@ -74,7 +74,7 @@ export function clipRowsFor(clip: ClipSlot, request?: (request: ClipRequest) => 
 }
 
 /** Drill status line and the button that cycles to the next drill; none without a callback. */
-export function drillRowsFor(p: DrillProgress, cycle?: () => void): HTMLElement[] {
+function drillRowsFor(p: DrillProgress, cycle?: () => void): HTMLElement[] {
   if (!cycle) return [];
   const status = el('div', 'trainingCombo', drillText(p));
   status.dataset.row = 'drillStatus';
