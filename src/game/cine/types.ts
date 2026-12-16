@@ -18,7 +18,7 @@ export interface CineSprite {
   readonly step?: CineStep;
 }
 
-export interface CineStep {
+interface CineStep {
   readonly stepMs: number;
   /** Degrees added per step. */
   readonly rotateDeg?: number;

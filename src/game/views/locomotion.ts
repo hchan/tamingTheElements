@@ -89,7 +89,7 @@ export function applyLocomotion(p: Pose, flags: LocomotionFlags, move: number, p
  */
 export type BackStyle = 'none' | 'brace' | 'backflap' | 'drift' | 'arc' | 'recede';
 
-export interface BackGait {
+interface BackGait {
   readonly style: BackStyle;
   /** Lean in degrees: away from the foe for brace and backflap, toward it for drift and recede. */
   readonly lean: number;

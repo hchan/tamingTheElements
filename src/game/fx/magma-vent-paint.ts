@@ -14,7 +14,7 @@ type Gfx = Phaser.GameObjects.Graphics;
 export type VentState = 'cast' | 'idle' | 'trigger' | 'pool' | 'death';
 
 /** Crack joints. */
-export const VENT_JOINTS = 8;
+const VENT_JOINTS = 8;
 /** The frozen clock of the static pose (the same value `trapPhase` uses for reduced motion). */
 export const VENT_STATIC_T = 1.3;
 const FLAT = 0.6;

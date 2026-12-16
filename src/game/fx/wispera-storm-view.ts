@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { WISPERA_STORM, WISPERA_STORM_ENABLED, stormBolts, stormFlash, type Pt, type StormLook } from './wispera-storm';
 
 /** What to draw for one Wispera frame. `null` = draw nothing (storm off, or not Wispera). Pure, so a still frame is testable. */
-export interface StormPlan {
+interface StormPlan {
   readonly bolts: Pt[][];
   /** 0..1 brightness of the bolts this tick. */
   readonly flash: number;

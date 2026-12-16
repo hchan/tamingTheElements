@@ -234,7 +234,7 @@ export interface ArenaProbe {
 }
 
 /** Test control of the running Cinematic scene. */
-export interface CinematicProbe {
+interface CinematicProbe {
   readonly finished: boolean;
   /** Presses the Skip button. */
   skip(): void;

@@ -103,7 +103,7 @@ export function characterDetails(entry: Member, chapter: ChapterNumber): Charact
   };
 }
 
-export interface CharacterDetailsDeps {
+interface CharacterDetailsDeps {
   /** Reads the real save (the IndexedDB store, not the local-storage mirror); null when absent, a LoadFailure (or a rejection) when unreadable. */
   readonly load: () => Promise<SaveV2 | LoadFailure | null>;
 }

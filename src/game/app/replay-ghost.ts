@@ -7,7 +7,7 @@ export type GhostSide = 'p1' | 'p2';
  * Per-tick command source for a ghost opponent: replays one side's recorded commands exactly,
  * then returns NO_COMMAND (idle) once the recording ends.
  */
-export interface GhostSource {
+interface GhostSource {
   readonly length: number;
   commandAt(tick: number): Command;
 }

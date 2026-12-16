@@ -190,7 +190,7 @@ export const RECOIL_TICKS = 10;
 const SQUASH = [0.18, 0.23, 0.29, 0.36] as const;
 const PUSH_PX = [9, 11, 14, 18] as const;
 
-export interface RecoilPose {
+interface RecoilPose {
   /** Horizontal push in px along the attack direction. */
   readonly dx: number;
   /** Width and height scale (feet-anchored): squashed across the blow, stretched up. */

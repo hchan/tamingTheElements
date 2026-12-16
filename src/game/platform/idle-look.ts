@@ -9,7 +9,7 @@ import type { Element } from '@core/index';
  */
 export type IdleElement = Element;
 export type IdleMotifKind = 'none' | 'hover' | 'heave' | 'wingFlex' | 'sway' | 'wobble' | 'pulse';
-export type IdleSignature =
+type IdleSignature =
   | 'none' | 'emberCrown' | 'moltenSeams' | 'smokeBreath' | 'frostBreath' | 'slimeBubbles' | 'icicleDrips'
   | 'rubbleGlow' | 'hoverPebbles' | 'fallingLeaves' | 'baseDust' | 'afterimage' | 'sonarPing' | 'inwardMotes';
 

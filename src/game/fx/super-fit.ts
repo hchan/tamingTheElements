@@ -1,5 +1,5 @@
 /** Pure aspect-fit for the super cut-in portrait: keeps the frame's own aspect inside a square box. */
-export interface FitSize {
+interface FitSize {
   readonly w: number;
   readonly h: number;
 }
