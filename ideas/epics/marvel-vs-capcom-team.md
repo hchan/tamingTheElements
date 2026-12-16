@@ -10,7 +10,7 @@ Assists, tag, team meter, delayed hypers, snapbacks and 3v3 selection.
 Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as one theme, in separate small work packages):
 
 - [mvc-assists-and-tag](../brainstorm/mvc-assists-and-tag.md)
-- [mvc-variable-assist](../brainstorm/mvc-variable-assist.md)
+- [mvc-variable-assist](../done/mvc-variable-assist.md)
 - [mvc-variable-counter](../brainstorm/mvc-variable-counter.md)
 - [mvc-team-meter-and-dhc](../brainstorm/mvc-team-meter-and-dhc.md)
 - [mvc-snapback](../brainstorm/mvc-snapback.md)
@@ -34,7 +34,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### MV-1 Assist, tag and counter core
 
-- Members: [mvc-assists-and-tag](../brainstorm/mvc-assists-and-tag.md), [mvc-variable-assist](../brainstorm/mvc-variable-assist.md), [mvc-variable-counter](../brainstorm/mvc-variable-counter.md), [tag-swap-forced-vs-voluntary](../done/tag-swap-forced-vs-voluntary.md), [mvc-snapback](../brainstorm/mvc-snapback.md)
+- Members: [mvc-assists-and-tag](../brainstorm/mvc-assists-and-tag.md), [mvc-variable-assist](../done/mvc-variable-assist.md), [mvc-variable-counter](../brainstorm/mvc-variable-counter.md), [tag-swap-forced-vs-voluntary](../done/tag-swap-forced-vs-voluntary.md), [mvc-snapback](../brainstorm/mvc-snapback.md)
 - Size: L
 - Shared files: src/core/sim/* (team, tag), src/core/data/*, src/core/index.ts
 - Flags: SIM, PC
