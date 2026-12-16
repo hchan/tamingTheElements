@@ -13,3 +13,18 @@ describe('gate-fast always runs the tree-wide pin tests', () => {
     for (const f of PIN_TESTS) expect(existsSync(f), f).toBe(true);
   });
 });
+
+describe('gate-fast runs the orphan-module guard when src/game or src/ui files change', () => {
+  const guard = 'tests/repo/no-orphan-game-modules.test.ts';
+  const pinArgs = (changed: string[]): string[] => planSteps(changed, 'HEAD~1', []).chain.find((s) => s.name === 'test:pins')?.args ?? [];
+  it('a diff touching src/game or src/ui selects the guard by name', () => {
+    expect(pinArgs(['src/game/x.ts'])).toContain(guard);
+    expect(pinArgs(['src/ui/y.tsx'])).toContain(guard);
+  });
+  it('a core-only or test-only src diff does not', () => {
+    expect(pinArgs(['src/core/z.ts'])).not.toContain(guard);
+  });
+  it('the guard file exists', () => {
+    expect(existsSync(guard)).toBe(true);
+  });
+});
