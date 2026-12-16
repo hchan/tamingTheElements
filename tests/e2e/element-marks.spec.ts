@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { isCollectedConsoleMessage } from './parity/console-filter';
-import { waitForArena } from './support/wait';
+import { frames, waitForArena } from './support/wait';
 
 // Element identity is never colour alone (ideas/done/a11y-colour-blind-element-cues): the HUD draws a white silhouette on a
 // dark chip at each portrait. The shapes themselves are pinned in src/game/hud/element-mark.test.ts; this checks both
@@ -16,7 +16,7 @@ for (const ff of ['arenaDemo', 'arenaDemo,arcade']) {
     await page.locator('#game canvas').waitFor();
     await waitForArena(page);
     await page.evaluate(`window.__TTE__.arena.step(100)`);
-    await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+    await frames(page);
     const shot = await page.locator('#game canvas').screenshot();
     expect(shot.length).toBeGreaterThan(1000);
     const dir = process.env['TTE_SHOTS'];
