@@ -35,6 +35,7 @@ describe('hero drill steps', () => {
       expect(ARCADE_RACES.map(String).includes(scene.hero), hero).toBe(true);
       expect(ARCADE_RACES.map(String).includes(scene.foe), scene.foe).toBe(true);
       expect(scene.stage, hero).toBe(getCharacter(hero).element);
+      expect(steps.length, hero).toBeGreaterThan(0);
       expect(
         steps.every((s) => s.scene === scene.stage),
         hero,

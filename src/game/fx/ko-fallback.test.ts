@@ -21,6 +21,7 @@ describe('ko fallback', () => {
     expect(f.at(-1)?.transform).toContain('rotate(-18deg)');
     expect(f.at(-1)?.filter).toContain('grayscale(1)');
     const r = koFallbackFrames(true);
+    expect(r.length).toBeGreaterThan(1);
     expect(r.every((k) => k.transform === undefined)).toBe(true);
     expect(r.at(-1)?.filter).toContain('grayscale(1)');
   });

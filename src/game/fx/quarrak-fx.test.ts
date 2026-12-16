@@ -24,6 +24,7 @@ describe('quarrak-fx', () => {
     const f = hurlRock(100, 100, 0, 9, false);
     const xs = (f?.rock ?? []).filter((_, i) => i % 2 === 0);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(HURL_ROCK_R);
+    expect(f?.dust).toHaveLength(HURL_TRAIL);
     expect((f?.dust ?? []).every((d) => d.x < (f?.rock[0] ?? 0) + HURL_ROCK_R)).toBe(true);
     expect(Math.min(...(f?.dust ?? []).map((d) => d.r))).toBeGreaterThan(8);
   });

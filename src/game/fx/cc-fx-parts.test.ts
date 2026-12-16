@@ -208,6 +208,7 @@ describe('ccParts', () => {
       const o = makeCcOut();
       ccParts('reel', BOX, 0, 60, true, 'full', 0, o);
       const n = ccParts('stagger', BOX, 0, 60, true, 'full', 0, o);
+      expect(n).toBeGreaterThan(0);
       expect(o.parts.slice(0, n).every((p) => !p.behind)).toBe(true);
     });
   });
