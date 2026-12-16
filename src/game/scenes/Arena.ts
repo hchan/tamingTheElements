@@ -9,7 +9,6 @@ import {
   applyArenaCheat,
   applyTickCheats,
   RandomBot,
-  SimEventKind,
   TeamField,
   capturedRosterIndices,
   LockstepSession,
@@ -52,6 +51,7 @@ import { EntityViewPool } from '../views/entity-view-pool';
 import { ProjectileView } from '../views/projectile-view';
 import type { MotionSmoother } from '../fx/ability-motion-view';
 import { ReplayCursor } from '../replay/cursor';
+import { detectMatchEnd, scheduleMatchEnd } from './arena-match-end';
 import { DEMO_SETUP, buildMatchEnd, firstBackdropElement, demoMatch, effectsHeld, syncArcadeBg } from './arena-logic';
 import { HUD_SCENE, type HudData } from './Hud';
 import { destroyArenaParts, removeProbeHook } from './arena-teardown';
@@ -66,15 +66,12 @@ import { LIVE_TICK, TickPipeline } from './arena-tick-pipeline';
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
-import { playSceneWipe, playStageFadeIn, playStageFadeOut, STAGE_FADE_MS } from './scene-wipe';
+import { playSceneWipe, playStageFadeIn, playStageFadeOut } from './scene-wipe';
 
 export const ARENA_SCENE = 'Arena';
 
 /** Frames between low-health checks. */
 const LOW_HEALTH_POLL_FRAMES = 10;
-
-/** Beat between the final blow and the results route. */
-const END_DELAY_MS = 1200;
 
 /**
  * Thin arena view: the sim steps at a fixed 50 Hz inside `update`, and every render reads the
@@ -361,25 +358,17 @@ export class Arena extends Phaser.Scene {
       events = step(world, final);
     }
     this.pipeline.consume(events, LIVE_TICK);
-    const over = events.find((e) => e.kind === SimEventKind.matchEnded);
-    // Online only: the session's tick limit stops the match without a sim `matchEnded` (a draw, or the session's winner).
-    const timedOut = !over && this.session !== undefined && this.session.status === 'ended';
-    if (!over && !timedOut) return;
+    const outcome = detectMatchEnd(events, this.session);
+    if (!outcome) return;
     this.ended = true;
     this.music?.dispose();
     this.driver?.pause('ended');
     if (this.session) this.cleanups.push(lingerSession(this.session, this.launch?.net?.batchEvery));
     const s = world.state;
-    const end = buildMatchEnd(over, this.session?.winner, s.teams[TeamField.activeSlot] ?? 0, capturedRosterIndices(s, 1));
-    // Wall clock, not `this.time`: Phaser caps a frame's delta at 200 ms, so under a slow (software) renderer the scene
-    // clock runs several times slower than real time and the results could take many seconds to arrive.
-    const t = setTimeout(() => { this.launch?.onEnd?.(end); }, END_DELAY_MS);
-    this.cleanups.push(() => { clearTimeout(t); });
-    if (this.launch?.stageFade) {
-      // World Tour: fade to black so the last STAGE_FADE_MS of the end delay lead into the next card, not a hard cut.
-      const f = setTimeout(() => { playStageFadeOut(this.cameras.main, this.wipeIsReduced()); }, END_DELAY_MS - STAGE_FADE_MS);
-      this.cleanups.push(() => { clearTimeout(f); });
-    }
+    const end = buildMatchEnd(outcome.over, this.session?.winner, s.teams[TeamField.activeSlot] ?? 0, capturedRosterIndices(s, 1));
+    const cam = this.cameras.main;
+    const fadeOut = (): void => { playStageFadeOut(cam, this.wipeIsReduced()); };
+    scheduleMatchEnd({ setTimeout, clearTimeout, onEnd: () => { this.launch?.onEnd?.(end); }, fadeOut, stageFade: !!this.launch?.stageFade, cleanups: this.cleanups });
   }
 
   /** Tester mode only: a one-shot cheat on the running match (a state edit outside `step`; the replay is flagged `cheats`). */
