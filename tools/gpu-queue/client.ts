@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
 import { redact } from '../ci/redact';
+import { callerOf, cancelDirOf, recordCancel } from './cancel-attribution';
 import { retryConnect } from '../ci/ssh-retry';
 import { EXIT, sshArgs, type Remote } from '../ci/pc-remote';
 import { FINAL, POLL_MS_QUEUED, UNKNOWN_STATE_POLLS, finalExit, nextOffset, unknownStateMessage, unknownStreak, graceMsOf, pollMsOf, submitPlan, type RawLane, type RawPriority } from './client-pure';
@@ -145,7 +146,8 @@ export type QueueClient = {
   /** Single-flight per job id: a repeat call joins the one poll loop; it stops once every caller's `signal` has aborted (that caller rejects). */
   waitRaw(rawId: string, signal?: AbortSignal): Promise<number>;
   fetchRaw(rawId: string, dest: string): Promise<void>;
-  cancelRaw(rawId: string): Promise<void>;
+  /** Records one attribution line (caller, reason, job id, time) before cancelling; `reason` says why the caller cancels. */
+  cancelRaw(rawId: string, reason?: string): Promise<void>;
 };
 export type AheadClient = QueueClient & {
   /** Jobs queued before ours in its lane (0 = ours is next, running or finished), from the live `list` place. */
@@ -336,8 +338,10 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
         const l = r['lanes'];
         return l && typeof l === 'object' ? (l as Record<string, { running?: { owner?: unknown }[]; queued?: unknown[] }>) : {};
       }),
-    cancelRaw: (rawId) =>
+    cancelRaw: (rawId, reason) =>
       guarded(async () => {
+        const dir = cancelDirOf(cwd);
+        if (dir) recordCancel(dir, { at: new Date().toISOString(), caller: callerOf(env, process.argv[1], c.owner, process.pid), reason: reason ?? 'unspecified', rawId });
         await ask(c, ['cancel', '--owner', c.owner, rawName(rawId)]);
       }),
   };

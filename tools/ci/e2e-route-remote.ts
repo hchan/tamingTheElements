@@ -347,7 +347,7 @@ async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawI
     });
     if (n <= 0 || signal?.aborted) return;
     if (waited >= (o.maxWaitSec ?? 0)) {
-      await q.cancelRaw(rawId).catch((e: unknown) => d.err.write(`${redact((e as Error).message)}\ncancel failed: pnpm e2e:remote -- --pc-cancel ${rawId}\n`));
+      await q.cancelRaw(rawId, "e2e router: queue busy past wait limit").catch((e: unknown) => d.err.write(`${redact((e as Error).message)}\ncancel failed: pnpm e2e:remote -- --pc-cancel ${rawId}\n`));
       d.err.write(`cancelled queued PC job ${rawId} (${String(n)} ahead after ${String(waited)} s)\n`);
       throw new QueueBusy(rawId, waited);
     }
@@ -393,7 +393,7 @@ async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, 
 
 async function cancelQueued(d: Deps, q: QueueClient, rawId: string): Promise<number> {
   try {
-    await q.cancelRaw(rawId);
+    await q.cancelRaw(rawId, "e2e router aborted (signal)");
     d.err.write(`cancelled PC job ${rawId}\n`);
   } catch (e) {
     d.err.write(`${redact((e as Error).message)}\ncancel failed: pnpm e2e:remote -- --pc-cancel ${rawId}\n`);
@@ -417,7 +417,7 @@ export async function runPc(p: Parsed, env: Env, cwd: string, d: Deps, signal?: 
   else if (p.jobs) for (const j of await pc.jobs(d.remote)) d.out.write(redact(`${j.id}\t${j.state}\t${String(j.rc ?? '')}\n`));
   else if (p.cancel?.startsWith('raw-')) {
     if (!d.queue) throw new UsageError('queue client missing');
-    const ok = await d.queue.cancelRaw(p.cancel).then(() => true, () => false);
+    const ok = await d.queue.cancelRaw(p.cancel, "e2e:remote --pc-cancel").then(() => true, () => false);
     d.out.write(`${ok ? 'cancelled' : 'cancel failed'} ${p.cancel}\n`);
     return ok ? 0 : 1;
   } else if (p.cancel) d.out.write(`${(await pc.cancel(d.remote, p.cancel)) ? 'cancelled' : 'cancel failed'} ${p.cancel}\n`);

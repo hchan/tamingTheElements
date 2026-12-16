@@ -18,6 +18,7 @@ import { writeAtomic, type AtomicFs } from '../assets/write-atomic';
 import { redact, remoteAlias } from '../ci/redact';
 import { EXIT, type Remote } from '../ci/pc-remote';
 import { loadRefSources, referencesOf } from './remove-refs';
+import { callerOf, cancelDirOf, recordCancel } from './cancel-attribution';
 import { POLL_MS_FLOOR } from './client-pure';
 import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, finalExit, ID_RE, nextOffset, UNKNOWN_STATE_POLLS, unknownStateMessage, unknownStreak, ownerId, parseReply, tokenLine, UsageError, userToken, type Ctx, type Env, type Raw, type Reply } from './client';
 
@@ -248,6 +249,8 @@ export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.Wri
     }
     case 'cancel': {
       need(f, 1, 'gpu:cancel <id> [--force]');
+      const dir = cancelDirOf(c.cwd);
+      if (dir) recordCancel(dir, { at: new Date().toISOString(), caller: callerOf(c.env, process.argv[1], c.owner, process.pid), reason: `gpu:cancel${f.force ? ' --force' : ''}`, rawId: needId(f.pos[0]) });
       const r = await ask(c, ['cancel', '--owner', c.owner, ...(f.force ? ['--force'] : []), needId(f.pos[0])], { admin: f.force });
       print(c, f, r, `${String(r['id'])}: ${String(r['state'])}`);
       return 0;
@@ -292,6 +295,8 @@ export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.Wri
       if (sub === 'pause' || sub === 'resume') print(c, f, await ask(c, [sub], { admin: true }), `gpu lane ${sub}d`);
       else if (sub === 'reorder' && f.pos[1] && f.before) print(c, f, await ask(c, ['reorder', needId(f.pos[1]), '--before', needId(f.before)], { admin: true }), 'reordered');
       else if (sub === 'cancel' && f.pos[1]) {
+        const dir = cancelDirOf(c.cwd);
+        if (dir) recordCancel(dir, { at: new Date().toISOString(), caller: callerOf(c.env, process.argv[1], c.owner, process.pid), reason: 'gpu:admin cancel', rawId: needId(f.pos[1]) });
         const r = await ask(c, ['cancel', '--owner', c.owner, '--force', needId(f.pos[1])], { admin: true });
         print(c, f, r, `${String(r['id'])}: ${String(r['state'])}`);
       } else throw new UsageError('usage: gpu:admin pause|resume|reorder <id> --before <id>|cancel <id>');

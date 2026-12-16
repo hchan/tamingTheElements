@@ -9,6 +9,7 @@
  * Submit also starts the detached result watcher (nightly-watch.ts: collect when the PC job ends; 15 min launchd backstop).
  * launchd runs submit at 23:00 and collect at 02:00 (tools/ci/nightly-install.ts). Pure logic: nightly-status.ts.
  */
+import { attributionLine, UNATTRIBUTED } from '../gpu-queue/cancel-attribution';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -35,7 +36,7 @@ import { bumpResubmitCount, decideResubmit, isJobLost, isSubmitFailed, pcProbeUp
 import { readDoneIdeas, reverifyLines } from './nightly-done-ideas';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps } from './nightly-rest';
-import { countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tierOf, NIGHTLY_TIERS, type NightlyTier, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, verdictLine } from './nightly-status';
+import { countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tierOf, NIGHTLY_TIERS, type NightlyTier, type NightlyStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, verdictLine } from './nightly-status';
 
 import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, freeResources, historyPath, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
 export { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, historyPath, readStatus, routerTail, statusPath, statusProblem, tierSpecs };
@@ -68,6 +69,12 @@ export interface Deps {
 
 export const WT_REL = join('.scratch', 'nightly-wt');
 const BLOCKING_ENV = ['CI', 'TTE_E2E_LOCAL', 'TTE_ALLOW_MAC_E2E'];
+
+/** A not-run job that ended cancelled (exit 130) or by SIGTERM (143) names who cancelled it, from tte-gate/cancels.jsonl, or says no tool here did. */
+export function withCancelAttribution(st: NightlyStatus, statusDir: string): NightlyStatus {
+  if (st.state !== 'not-run' || (st.exit !== 130 && st.exit !== 143) || st.rawId === '') return st;
+  return { ...st, reason: `${st.reason}; ${attributionLine(statusDir, st.rawId) ?? UNATTRIBUTED}` };
+}
 
 const router = (repo: string): string => join(repo, 'tools/ci/e2e-route.ts');
 const routerCmd = (d: Deps, wt: string, args: string[], env: Record<string, string>): RunResult =>
@@ -281,7 +288,8 @@ export function collect(d: Deps): number {
   const res = freeResources(d.repo);
   const died = results ? [] : diedBeforeReport({ exit: r.code, logText: `${r.stdout}\n${r.stderr}`, ...res, scrub: redact });
   if (died.length > 0) d.alarm?.(lostAlarm(d.now(), r.code, `no report; free RAM ${String(Math.round(res.freeRamMb))} MB`));
-  const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist, tierOf(prev)), countPreviewExited(logs), results ? undefined : tailLines(r.stderr, redact), died);
+  const finished = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist, tierOf(prev)), countPreviewExited(logs), results ? undefined : tailLines(r.stderr, redact), died);
+  const next = withCancelAttribution(finished, d.statusDir);
   writeStatus(d.statusDir, next);
   if (next.state !== 'pending') {
     const knownRed = next.state === 'red' && next.failed.length > 0 && next.unrecorded.length === 0;
