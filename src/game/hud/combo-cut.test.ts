@@ -17,11 +17,15 @@ describe('comboCutFade', () => {
   it('is 1 with no band', () => {
     expect(comboCutFade(undefined, 200, 240)).toBe(1);
   });
+  it('hides a chip taller than the band that spans it', () => {
+    expect(comboCutFade(band, 150, 330)).toBe(0);
+  });
   it('reads the registry band and honours the text origin', () => {
     const r = { get: (k: string) => (k === CUT_BAND_KEY ? band : undefined) };
     expect(comboCutFadeOf(r, 290, 1, 60)).toBe(0); // origin bottom: box 230..290
     expect(comboCutFadeOf(r, 290, 0, 60)).toBe(1); // origin top: box 290..350
     expect(comboCutFadeOf({ get: () => undefined }, 290, 1, 60)).toBe(1);
+    expect(comboCutFadeOf(r, 150, 0, 100)).toBe(0); // box 150..250 reaches into the band
   });
 });
 
@@ -31,5 +35,6 @@ describe('chipHiddenByCut', () => {
     expect(chipHiddenByCut(r, 190, 20)).toBe(true);
     expect(chipHiddenByCut(r, 100, 20)).toBe(false);
     expect(chipHiddenByCut({ get: () => undefined }, 190, 20)).toBe(false);
+    expect(chipHiddenByCut(r, 150, 100)).toBe(true); // 150..250 spans the band's top edge
   });
 });
