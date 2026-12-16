@@ -42,7 +42,7 @@ describe('AgentRng.load validation', () => {
   it('load(null) resets so save() reports no stream', () => {
     const rng = new AgentRng();
     rng.int({ matchSeed: 1, side: 0 }, 10);
-    expect(rng.save()).not.toBeNull();
+    expect(rng.save()).toMatchObject({ seed: 1, side: 0 });
     rng.load(null);
     expect(rng.save()).toBeNull();
   });
