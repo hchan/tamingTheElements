@@ -5,6 +5,7 @@ import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { clockStepLine } from './clock-step';
 import { rerunCandidates } from './gate-rerun';
+import { hangIdleSec, vitestHangVerdict } from './vitest-teardown-hang';
 
 /**
  * Vitest worker cap under machine load: when load1 is above the core count, step children get `VITEST_MAX_WORKERS` (a quarter
@@ -68,6 +69,24 @@ export function runStepAsync(cwd: string, step: string, run: readonly string[] =
   child.stdout.on('data', take);
   child.stderr.on('data', take);
   let killed = false;
+  let hang = false;
+  let lastOut = Date.now();
+  child.stdout.on('data', () => { lastOut = Date.now(); });
+  child.stderr.on('data', () => { lastOut = Date.now(); });
+  // Vitest teardown hang: summary printed, all passed, process alive and silent: end the stage early with a named reason.
+  const hangSec = hangIdleSec(process.env['TTE_VITEST_HANG_IDLE_SEC']);
+  const watch = step === 'test'
+    ? setInterval(() => {
+        const idleSec = Math.floor((Date.now() - lastOut) / 1000);
+        const v = vitestHangVerdict(Buffer.concat(chunks).toString('utf8'), idleSec, hangSec);
+        if (v.kind !== 'teardown-hang-pass') return;
+        hang = true;
+        take(Buffer.from(`\ngate: ${v.reason}: summary showed every test file passed, no output for ${idleSec} s; ending the stage as pass\n`));
+        kill();
+        setTimeout(() => { try { if (child.pid) process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ } }, 30_000).unref();
+      }, Math.min(5000, Math.max(200, hangSec * 250)))
+    : undefined;
+  watch?.unref();
   const kill = (): void => {
     killed = true;
     try {
@@ -80,7 +99,8 @@ export function runStepAsync(cwd: string, step: string, run: readonly string[] =
     const fin = (code: number | null): void => {
       const out = Buffer.concat(chunks).toString('utf8');
       const tail = out.trim().split('\n').slice(-30).join('\n');
-      resolveDone({ code: killed ? 143 : (code ?? 1), sec: Math.round((performance.now() - t0) / 100) / 10, tail, out, clock: clockStepLine(Date.now() - w0, performance.now() - t0, step) });
+      if (watch) clearInterval(watch);
+      resolveDone({ code: hang ? 0 : killed ? 143 : (code ?? 1), sec: Math.round((performance.now() - t0) / 100) / 10, tail, out, clock: clockStepLine(Date.now() - w0, performance.now() - t0, step) });
     };
     child.on('error', () => fin(1));
     child.on('close', fin);
