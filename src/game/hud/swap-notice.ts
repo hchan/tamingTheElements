@@ -28,6 +28,7 @@ export function swapRefusalLine(bits: number, cooldownTicks: number): string | u
   if ((bits & SwapBlock.wait) !== 0) return "Can't swap: round not started";
   if ((bits & SwapBlock.frozen) !== 0) return "Can't swap: frozen";
   if ((bits & SwapBlock.stun) !== 0) return "Can't swap: stunned";
+  if ((bits & SwapBlock.assisting) !== 0) return "Can't swap: assist running";
   if ((bits & SwapBlock.cooldown) !== 0) return `Swap ready in ${swapSeconds(Math.max(1, cooldownTicks))}`;
   return undefined;
 }

@@ -26,6 +26,12 @@ describe('swapRefusalLine', () => {
     expect(swapRefusalLine(B.busy | B.cooldown, 90)).toBe('Swap ready in 1.8s');
   });
 
+  it('names a running assist call, ahead of the cooldown', () => {
+    expect(swapRefusalLine(B.assisting, 0)).toBe("Can't swap: assist running");
+    expect(swapRefusalLine(B.assisting | B.cooldown, 90)).toBe("Can't swap: assist running");
+    expect(swapRefusalLine(B.assisting | B.frozen, 0)).toBe("Can't swap: frozen");
+  });
+
   it('prefers the harder refusals over the cooldown', () => {
     expect(swapRefusalLine(B.frozen | B.cooldown, 90)).toBe("Can't swap: frozen");
     expect(swapRefusalLine(B.stun | B.cooldown, 90)).toBe("Can't swap: stunned");
