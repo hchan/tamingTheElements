@@ -41,6 +41,7 @@ export function collectErrors(page: Page): string[] {
   page.on('console', (m) => {
     if (isCollectedConsoleMessage(m.type(), m.text())) errors.push(m.text());
   });
+  // Keep the stack (Chromium's starts with the message) so a one-in-N page error can be located.
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   return errors;
 }
