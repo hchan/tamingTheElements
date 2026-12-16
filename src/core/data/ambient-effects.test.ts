@@ -18,6 +18,8 @@ describe('AMBIENT_EFFECTS', () => {
     }
   });
   it('rain trims burning and wind drifts projectiles with the existing constants; clear does nothing', () => {
+    expect(WEATHER_RAIN_BURN_TRIM_EVERY).toBeGreaterThan(0);
+    expect(WEATHER_WIND_DRIFT_EVERY).toBeGreaterThan(0);
     expect(weatherEffectRow(AmbientKind.rain).burnTrimEvery).toBe(WEATHER_RAIN_BURN_TRIM_EVERY);
     expect(weatherEffectRow(AmbientKind.wind).projectileDriftEvery).toBe(WEATHER_WIND_DRIFT_EVERY);
     expect(weatherEffectRow(AmbientKind.clear)).toEqual({ burnTrimEvery: 0, projectileDriftEvery: 0 });

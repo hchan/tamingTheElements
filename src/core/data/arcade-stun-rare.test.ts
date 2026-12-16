@@ -22,6 +22,6 @@ describe('stun is rare (SIM_VERSION 117)', () => {
   });
 
   it('no strength table entry outside the supers stuns longer than a flinch', () => {
-    expect(HIT_STUN_TICKS.slice(0, 3).every((t) => t <= 20)).toBe(true);
+    expect(HIT_STUN_TICKS.slice(0, 3)).toEqual([12, 16, 20]);
   });
 });
