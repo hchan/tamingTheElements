@@ -10,7 +10,7 @@
     { "job": "check:builder", "placement": "pc-first", "fallback": "mac", "note": "PC for risk rows only (builders send no PC unit work, 4060 load plan T1; a non-risk row stays on the Mac); builder vitest related + tsc + eslint burst; PC when a remote is configured and reachable, else Mac under cpu-slot; a red PC result is final (no Mac rerun); policy in tools/ci/check-builder-route.ts" },
     { "job": "check:pc", "placement": "pc", "note": "PC only, no Mac fallback (exit 94 when not run); tsc + eslint of changed files + vitest related as one unit-lane job via the job server; snapshots the working tree; tools/ci/check-pc.ts" },
     { "job": "gate:push", "placement": "pc-first", "fallback": "mac", "note": "T2: T1 on the Mac, then @smoke + touched specs through the router (short lane; Mac fallback only <= 150 tests)" },
-    { "job": "pc-gate", "placement": "pc", "note": "PC only; gate:commit on local main about every 30 min via the cpu-short lane, quiet 22:30-07:00; opt-in .claude/pc-gate.on; no Mac fallback" },
+    { "job": "pc-gate", "placement": "pc", "note": "PC only; gate:commit on local main hourly (only if main changed) via the cpu-short lane, quiet 22:30-07:00; opt-in .claude/pc-gate.on; no Mac fallback" },
     { "job": "gate:long", "placement": "pc", "note": "PC only" },
     { "job": "sdxl-base-1024", "placement": "pc", "note": "gpu-queue.py, submitted via pnpm gpu:submit (gpu lane, see .claude/rules/gpu-pc.md); one GPU job; start below 80 C, abort above 83 C; RAM over 4 GB; bulk 23:00-07:00" },
     { "job": "sd-turbo-20step", "placement": "pc", "note": "gpu-queue.py; same guards as sdxl-base-1024" },
