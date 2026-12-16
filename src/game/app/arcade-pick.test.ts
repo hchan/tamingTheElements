@@ -13,7 +13,7 @@ describe('roster24 gate', () => {
     expect(ARCADE_RACES).toEqual(CHARACTERS.filter((c) => c.element !== 'void' && isReleasedHero(c.id)).map((c) => c.id));
     expect(ARCADE_RACES).toHaveLength(12 + RELEASED_ROSTER24.size);
     expect(arcadeRacesFor('')).toEqual(ARCADE_RACES);
-    expect(arcadeRacesFor('?ff=roster24').length).toBeGreaterThanOrEqual(ARCADE_RACES.length);
+    expect(arcadeRacesFor('?ff=roster24')).toEqual(ARCADE_RACES);
   });
 });
 
