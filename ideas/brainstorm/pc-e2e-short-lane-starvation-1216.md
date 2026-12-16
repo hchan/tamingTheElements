@@ -17,4 +17,11 @@ Acceptance: design note decided (ETA line vs priority); a follow-up build idea i
 
 Built: `e2e owed:` line on abandoned wait or cancel, plus a queue position line per poll (tools/ci/e2e-route-remote.ts). Open: ETA (no duration data from the queue client) and short-lane priority over idle holders; the unbounded short wait (no Mac fallback) still never gives up.
 
+## Design decision 2026-12-16
+
+1. ETA: not built. The queue client has no job-duration data, so an ETA would be a guess; the position line per poll stays.
+2. Priority: not built. Letting the short lane jump idle holders needs server-side queue changes (tools/gpu-queue) and risks starving the full lane.
+3. Built: the short lane without a Mac fallback now waits at most `TTE_E2E_SHORT_BUSY_WAIT_SEC` (default 1200 s), cancels only its own job, prints `e2e busy, owed:` plus the `e2e owed:` line and exits 95. Never the Mac.
+4. Test: tests/repo/e2e-route-queue.test.ts (fake `ahead`; fails on main).
+5. Open follow-up only if 20 min proves too short or too long in practice: tune the default, or add server-side short-lane priority.
 - Triage 2026-12-16 (brainstorm-stale-triage-1216): partly built (6f9fb20f3, on main); ETA and short-lane priority are design decisions that still need a call, so the idea stays open.
