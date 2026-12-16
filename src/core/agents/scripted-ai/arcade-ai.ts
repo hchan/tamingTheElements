@@ -174,7 +174,7 @@ export function elementalSensible(level: ArcadeAiLevel, a: ArcadeView, pm: numbe
 
 /**
  * The common Cleanse (ideas/in-progress/elemental-cleanse.md), Normal and Hard (Easy never): ready and the hero is rooted
- * or slowed. With the over-time flag (the optional OT fields are set) also: burning on 2 or more stacks, or venom while own
+ * or slowed. With the over-time flag (the optional OT fields are set) also: burning on 2 or more stacks, or bleed on 2 or more stacks, or venom or static while own
  * HP (`hpPm`) is under AI_OT_HURT_PM. No draw.
  */
 export const AI_OT_HURT_PM = 600;
@@ -182,7 +182,8 @@ export const AI_OT_BURN_STACKS = 2;
 export function cleanseSensible(level: ArcadeAiLevel, a: ArcadeView, hpPm = 1000): boolean {
   if (level === AI_EASY || a.cleanseIn !== 0) return false;
   if (a.selfRooted > 0 || a.selfSlowed || a.selfCc?.kind === CcKind.silenced) return true;
-  return (a.selfBurn ?? 0) >= AI_OT_BURN_STACKS || (a.selfVenom === true && hpPm < AI_OT_HURT_PM);
+  if ((a.selfBurn ?? 0) >= AI_OT_BURN_STACKS || (a.selfBleed ?? 0) >= AI_OT_BURN_STACKS) return true;
+  return (a.selfVenom === true || a.selfStatic === true) && hpPm < AI_OT_HURT_PM;
 }
 
 /**
