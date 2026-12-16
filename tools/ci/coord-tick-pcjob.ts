@@ -40,7 +40,7 @@ export const STALL_MARGIN_S = 300;
 const TIMEOUT_RE = /timeout of (\d+)ms exceeded/gi;
 const START_RE = /^\s+(\d+)\s+\[[^\]]*\]\s+›\s+(\S[^(]*?)\s*$/;
 
-export interface PcJobStall {
+interface PcJobStall {
   idleS: number;
   stalled: boolean;
   current: string | null;

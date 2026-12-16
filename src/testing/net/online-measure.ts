@@ -53,7 +53,7 @@ export const PROFILES: Readonly<Record<'ideal' | 'typical' | 'bad', LinkProfile>
   bad: { latencyMs: 120, jitterMs: 60, dupPct: 2, reorderPct: 5, lossPct: 0 },
 };
 
-export interface MeasureOptions {
+interface MeasureOptions {
   /** Match length in sim ticks (default 500 = 10 s). */
   readonly ticks?: number;
   readonly profile?: LinkProfile;

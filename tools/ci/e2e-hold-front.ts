@@ -4,7 +4,7 @@
 // Wired into e2e-server.ts by default (opt out with TTE_E2E_HOLD_FRONT=0; holdFrontOn); see ideas/done/e2e-connection-holding-front.md.
 import net from 'node:net';
 
-export interface HoldFrontOptions {
+interface HoldFrontOptions {
   /** Port the front listens on (what Playwright's baseURL points at). */
   listenPort: number;
   /** Port the real preview serves on. */

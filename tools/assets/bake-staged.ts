@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runBake } from './bake-rig';
 
-export interface BakeStagedArgs {
+interface BakeStagedArgs {
   rigsDir: string;
   sheetsDir: string;
   check: boolean;

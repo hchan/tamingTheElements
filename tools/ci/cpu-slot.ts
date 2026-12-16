@@ -251,7 +251,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
 }
 
 /** Real cpu-slot reclaim log: `<root>/cpu-slot-lease.log` (timestamped) plus stderr. */
-export const LEASE_LOG = 'cpu-slot-lease.log';
+const LEASE_LOG = 'cpu-slot-lease.log';
 function reclaimLogger(root: string, line: string): void {
   process.stderr.write(`cpu-slot: ${line}\n`);
   try { appendFileSync(join(root, LEASE_LOG), `${new Date().toISOString()} ${line}\n`); } catch { /* log only */ }

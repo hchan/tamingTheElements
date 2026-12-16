@@ -33,7 +33,7 @@ interface PushLine { sha: string; pushedSha: string; pushed: boolean; finishedAt
 
 export interface NewestGreen { sha: string; ageH: number; behind: number | null; staleForNightly: boolean }
 
-export interface PipelineReport {
+interface PipelineReport {
   rows: PipelineRow[];
   originMain: string;
   originMainAgeH: number | null;

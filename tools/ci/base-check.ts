@@ -31,7 +31,7 @@ export const staleForkWarning = (firstParentBehind: number): string | null =>
 /** A reset is safe only for a clean worktree sitting purely behind main. */
 export const canReset = (v: BaseVerdict, dirty: boolean): boolean => v.kind === 'behind' && !dirty;
 
-export type FixAction = 'reset' | 'rebase' | 'none';
+type FixAction = 'reset' | 'rebase' | 'none';
 
 /** What `--fix` does: reset a clean behind-only tree, rebase a clean diverged tree, never touch a dirty one. */
 export const fixAction = (v: BaseVerdict, dirty: boolean): FixAction =>
