@@ -21,7 +21,7 @@ const FLAT = 0.6;
 /** Crack half-length (px) at full size. */
 const HALF_LEN = 26;
 
-export interface VentPose {
+interface VentPose {
   /** Crack length 0..1 of full. */
   readonly crack: number;
   /** Crack glow 0..1. */

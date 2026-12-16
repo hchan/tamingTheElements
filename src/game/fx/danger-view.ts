@@ -10,7 +10,7 @@ import { bracketLen, dangerAlpha, dashBox } from './danger-zone';
  */
 const DEPTH = 0.9;
 
-export interface DangerBox {
+interface DangerBox {
   readonly id: number;
   readonly x: number;
   readonly y: number;

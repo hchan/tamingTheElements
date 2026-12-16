@@ -31,7 +31,7 @@ export function benchChipCeil(team: 0 | 1, i: number, add: (x: number, y: number
 }
 
 /** Everything the probe entry of one visible combo counter reads (all by reference). */
-export interface ComboProbeSrc {
+interface ComboProbeSrc {
   team: 0 | 1;
   combo: ArcadeHudModel['combos'][0 | 1];
   box: Box;

@@ -22,7 +22,7 @@ const LOOP_ELSEWHERE = new Set([1, 2, 3]);
 /** Freeze, slow and tide read from the feet ring alone (art-director 2026-11-20) when it was drawn this frame (two-ring cap); the probe still lists their loops. */
 const RING_BODY_QUIET = new Set([5, 6, 9]);
 
-export interface StatusFxProbe {
+interface StatusFxProbe {
   /** Loops drawn this frame. */
   readonly loops: readonly { id: number; status: number }[];
   /** Apply bursts live this frame (view ticks since applied). */

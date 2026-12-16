@@ -63,7 +63,7 @@ function isHeroImage(o: Phaser.GameObjects.GameObject): o is Phaser.GameObjects.
   return i.frame !== undefined && typeof i.displayWidth === 'number' && typeof i.displayHeight === 'number' && typeof i.x === 'number' && typeof i.y === 'number';
 }
 
-export type RunnerParts = ReturnType<typeof createParts>;
+type RunnerParts = ReturnType<typeof createParts>;
 
 /** The game objects of one cinematic (all hidden until a cut starts); `text` is the bold serif title style. */
 export function createParts(scene: Phaser.Scene) {

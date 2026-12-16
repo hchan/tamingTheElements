@@ -21,7 +21,7 @@ import type { IdleTier } from './idle-aura';
  * The per-status painters live in cc-view-painters.ts.
  */
 
-export interface CcFxProbe {
+interface CcFxProbe {
   /** One entry per hero with a look on the last frame. */
   readonly heroes: readonly { id: number; kind: CcKindOrNone; release: CcRelease; parts: number; segs: number; age: number; back: number; front: number }[];
   readonly parts: number;

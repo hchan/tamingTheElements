@@ -7,7 +7,7 @@ import type { PoseSlots } from './pose-slots';
 import { HURRICANE_REPEAT_MS, LUNGE_HOLD_MS } from './pose-layer-consts';
 
 /** What a hit confirm asks the layer to do next: start the target's hurt pose. */
-export interface HurtRequest {
+interface HurtRequest {
   readonly slot: number;
   readonly dir: number;
   readonly power: number;

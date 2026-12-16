@@ -27,7 +27,7 @@ export function voidFloorBands(top: number, bottom: number, n = VOID_FLOOR_BANDS
   return out;
 }
 
-export interface VoidRing { readonly rx: number; readonly ry: number; readonly alpha: number }
+interface VoidRing { readonly rx: number; readonly ry: number; readonly alpha: number }
 
 /** Concentric ellipses of the light pool, widest and faintest first. */
 export function voidPoolRings(w: number, n = 5): VoidRing[] {

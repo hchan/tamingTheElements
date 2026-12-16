@@ -49,7 +49,7 @@ export interface RingSeg {
   /** Darker underlay stroke colour (default black, faint). */
   readonly under?: number | undefined;
 }
-export interface RingMote {
+interface RingMote {
   readonly x: number;
   readonly y: number;
   readonly r: number;

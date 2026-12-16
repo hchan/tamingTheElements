@@ -187,7 +187,7 @@ export interface LayerFrame {
 }
 
 /** The floor and stage layers under the patches: tile floor, void floor, crowd/stage art, earth light and the shade over them. */
-export interface TerrainLayers {
+interface TerrainLayers {
   readonly stageArt: StageBackdrop;
   readonly shade: StageShade;
   update: (f: LayerFrame) => void;

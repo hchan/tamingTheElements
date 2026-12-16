@@ -114,7 +114,7 @@ export function frameName(set: FrameSet, i: number): string {
 /** Pale air beings that vanish on the dark floors: they get a soft additive ground glow under the sprite (display only). */
 export const GLOW_SPRITES: ReadonlySet<string> = new Set(['wispera', 'echo', 'lavax', 'hyalia', 'zephra', 'umbrel']);
 /** Lavax is near-black basalt: its light is a warm molten gold, so it reads as lit from within on the fire and earth floors. */
-export const GLOW_TINT_BY_SPRITE: Readonly<Record<string, number>> = { lavax: 0xffa850 };
+const GLOW_TINT_BY_SPRITE: Readonly<Record<string, number>> = { lavax: 0xffa850 };
 export const GLOW_KEY = 'hero-glow';
 const SOFT_GLOW_KEY = 'hero-glow-soft';
 /** Lavax rim alphas: lower than the pale heroes because additive gold piles up on the bright air floor. */
@@ -147,7 +147,7 @@ export const FOE_FLOOR_ALPHA = 1;
 export const FOE_FLOOR_SCALE_W = 1.6;
 export const FOE_FLOOR_H = 34;
 /** On the bright air floor the pale beings (Echo, Wispera) lose their additive light (it washes out) and get a deeper, wider aura instead. */
-export const BRIGHT_AURA_ALPHA = 0.7;
+const BRIGHT_AURA_ALPHA = 0.7;
 export const BRIGHT_PALE: ReadonlySet<string> = new Set(['wispera', 'echo', 'zephra']);
 
 /** The shared soft radial glow texture (64x64, white to transparent); undefined where no canvas is available (Node tests). */

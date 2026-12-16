@@ -14,7 +14,7 @@ export const SKITTER_POP = 'SKITTER';
 /** The ability's `lungePx` (abilities-c.ts); the hop goes backward, away from the way the caster faces. */
 export const SKITTER_HOP_PX = 140;
 
-export interface SkitterFx {
+interface SkitterFx {
   /** Streak segments along the hop path, x0,y0,x1,y1. */
   readonly streaks: readonly { x0: number; y0: number; x1: number; y1: number }[];
   /** Landing puff: soft ring plus dust motes. */

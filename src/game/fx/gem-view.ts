@@ -37,7 +37,7 @@ export function untakenGems(gems: Int32Array | undefined): GemSpot[] {
   return out;
 }
 
-export interface GemViewState {
+interface GemViewState {
   readonly gems: readonly GemSpot[];
   readonly bursts: number;
   /** Giant buff rings drawn on the last frame. */

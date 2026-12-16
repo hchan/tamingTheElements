@@ -130,7 +130,7 @@ const RING_TICKS = 16;
 const TENDRIL_COLOR = 0x5a2f7a;
 const DUST_COLOR = 0xa8957a;
 
-export interface MotionViewProbe {
+interface MotionViewProbe {
   readonly tendrils: number;
   readonly rings: number;
   readonly dust: number;

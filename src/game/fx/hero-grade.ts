@@ -10,7 +10,7 @@ import { getPrefs } from '../platform/a11y/prefs';
  * lifted outline blacks (a soft umber instead of hard black) and a little grain. Alpha is untouched. The painted portrait heroes
  * (PAINTED_HEROES, ADR-0020) are never graded: their art is the painting itself.
  */
-export interface HeroGrade {
+interface HeroGrade {
   /** 0..1 share of the original saturation kept. */
   readonly keep: number;
   /** Darken applied at full brightness (0.16 = 16% off whites; shadows barely move). */
