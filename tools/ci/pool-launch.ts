@@ -32,7 +32,7 @@ export function briefSkeleton(p: Parsed, worktree: string, noLaptopGates = false
       : 'Acceptance: vitest for the new tests, then typecheck, depcruise, eslint of changed files and `pnpm gate:fast` per merge (cadence: docs/OPTIMISTIC-CI.md#cadence). Risk rows (src/core, goldens, baselines, sim data, test config, tools/ci, package.json) need a full `gate:commit` in the worktree first. Move the idea file to ideas/done/ with status: done.',
     `Commit locally (do not push or merge) with trailer: ${TRAILER}`,
     'e2e: run via the router in the foreground (long timeout) or wait in the same turn; never background it and end the turn.',
-    'Last action: write `.scratch/builder-result.txt` with `corepack pnpm exec tsx tools/ci/builder-result.ts --gate <gate:commit|gate:fast|fallback|skipped> --gate-log <gate output> --exit <n> [--e2e <line>] [--followups a,b]`; the coordinator reads it instead of the transcript.',
+    'Last action: write `.scratch/builder-result.txt` with `corepack pnpm exec tsx tools/ci/builder-result.ts --gate <gate:commit|gate:fast|fallback|skipped> --gate-log <gate output> --exit <n> [--e2e <line> | --e2e-result <json>] [--followups a,b] --failing-first <new test id> yes|no|n/a "<reason>"`; the coordinator reads it instead of the transcript.',
     'Report: ONE final report only (branch, sha, results, follow-ups as idea files).',
   ].join('\n');
 }

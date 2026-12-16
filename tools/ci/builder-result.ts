@@ -19,7 +19,6 @@ const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as con
 const STATUS_HASH_KEY = 'status hash';
 /** Seventh line (idea builder-result-failing-first-field): did the new test fail without the change. */
 const FAILING_FIRST_KEY = 'failing first';
-export const FAILING_FIRST_MISSING = 'MISSING (no --failing-first given)';
 export const RESULT_FILE = join('.scratch', 'builder-result.txt');
 
 export const GATE_LABELS = ['gate:commit', 'gate:fast', 'check:builder', 'check:pc', 'fallback', 'skipped'] as const;
@@ -347,7 +346,10 @@ function main(): number {
     console.error(ff.error);
     return 2;
   }
-  if (ff.absent) console.error('warning: no --failing-first <test id> yes|no|n/a "<reason>": the result says MISSING; run the new test with the change reverted and report it');
+  if (ff.absent) {
+    console.error('error: missing --failing-first\nusage: --failing-first <test id> yes|no|n/a "<reason>" (run the new test with the change reverted; n/a "<reason>" is the explicit opt-out)');
+    return 2;
+  }
   const e2eResultPath = arg(argv, 'e2e-result');
   let e2eText = '';
   if (e2eResultPath) {
@@ -374,7 +376,7 @@ function main(): number {
     clean: porcelain.trim() === '',
     strays,
     statusHash: statusHash(porcelain),
-    failingFirst: ff.value ?? FAILING_FIRST_MISSING,
+    failingFirst: ff.value,
   });
   let branchSubjects: string[] = [];
   try { branchSubjects = git(['log', '--format=%s', 'main..HEAD']).split('\n'); } catch { /* no main branch (a scratch repo): nothing to check */ }

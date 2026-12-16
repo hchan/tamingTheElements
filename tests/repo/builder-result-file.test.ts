@@ -41,7 +41,7 @@ describe('builder result file', () => {
   });
   it('the CLI records and prints --reason, and exits 2 for a skip without one', () => {
     const run = (extra: string[]) =>
-      spawnSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/builder-result.ts'), '--gate', 'skipped', '--exit', '0', ...extra], { encoding: 'utf8', timeout: 120_000 });
+      spawnSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/builder-result.ts'), '--gate', 'skipped', '--exit', '0', '--failing-first', 't', 'n/a', 'test', ...extra], { encoding: 'utf8', timeout: 120_000 });
     const ok = run(['--reason', 'gate:fast queued behind slot for 20 min']);
     expect(ok.status).toBe(0);
     expect(ok.stdout).toContain('gate: skipped (gate:fast queued behind slot for 20 min) | exit 0');
@@ -77,7 +77,7 @@ describe('builder result file', () => {
       git('init', '-q');
       git('commit', '-q', '--allow-empty', '-m', 'x');
       mkdirSync(join(root, 'sub', 'deep'), { recursive: true });
-      execFileSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/builder-result.ts'), '--gate', 'skipped', '--reason', 'test', '--exit', '0'], {
+      execFileSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/builder-result.ts'), '--gate', 'skipped', '--reason', 'test', '--exit', '0', '--failing-first', 't', 'n/a', 'test'], {
         cwd: join(root, 'sub', 'deep'),
         timeout: 120_000,
         encoding: 'utf8',
@@ -125,7 +125,7 @@ describe('builder result file', () => {
       git(['commit', '-q', '--allow-empty', '-m', 'x']);
       writeFileSync(join(root, '.git', 'info', 'exclude'), '.scratch/\n'); // as in the real repo, where .scratch is gitignored
       writeFileSync(join(root, 'f.txt'), 'x');
-      execFileSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/builder-result.ts'), '--gate', 'skipped', '--reason', 'test', '--exit', '0'], { cwd: root, encoding: 'utf8', env, timeout: 120_000 });
+      execFileSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/builder-result.ts'), '--gate', 'skipped', '--reason', 'test', '--exit', '0', '--failing-first', 't', 'n/a', 'test'], { cwd: root, encoding: 'utf8', env, timeout: 120_000 });
       const r = parsed(readFileSync(join(root, RESULT_FILE), 'utf8'));
       expect(r['worktree clean']).toBe('no');
       expect(isBuilderResultStale(r, git(['rev-parse', 'HEAD']), git(['status', '--porcelain']))).toBe(false);
