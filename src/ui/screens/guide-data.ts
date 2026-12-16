@@ -282,8 +282,16 @@ export function statusWordCards(): readonly StatusWordCard[] {
     { word: 'FADE', hostile: false, text: 'See-through: attacks and Supers pass through you.' },
     { word: 'SPEED', hostile: false, text: 'A Super boost: you walk faster for a few seconds.' },
     { word: 'ARMOR', hostile: false, text: 'A Super boost: you take 50% less damage for a few seconds.' },
+    { word: 'SNAGGED', hostile: true, text: 'Held in place by a rope, so you cannot walk until it wears off or fire burns it.' },
+    { word: 'NO SNAG', hostile: false, text: 'Rope-proof for a short while after being snagged, so you cannot be roped again yet.' },
+    { word: 'MIRED', hostile: true, text: 'Caught in a trap puddle: you walk slower until it wears off.' },
+    { word: 'GUARD', hostile: false, text: 'You are holding your guard up, which stops a throw from grabbing you.' },
+    { word: 'SAFE', hostile: false, text: 'Briefly untouchable: no damage lands on you until it ends.' },
   ];
 }
 
-/** Chip words left without a Guide card, each with the reason. Empty: every word is either carded here or in the Help lessons. */
-export const STATUS_WORD_SKIP: Readonly<Record<string, string>> = {};
+/** Chip words left without a Guide card, each with the reason. Only STUN and MORE are skipped; every other word is carded here or in the Help lessons. */
+export const STATUS_WORD_SKIP: Readonly<Record<string, string>> = {
+  STUN: 'explained by the Help "Repeat stuns" lesson',
+  MORE: 'the overflow chip ("+N more"), not a status',
+};
