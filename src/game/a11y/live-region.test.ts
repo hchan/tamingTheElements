@@ -89,4 +89,11 @@ describe('createLiveRegion', () => {
     expect(later).toHaveLength(2);
     expect(nodes[0]?.textContent).toBe('polite');
   });
+  it('asks to clear an assertive line after 4 s', () => {
+    const { doc } = fakeDoc();
+    const delays: number[] = [];
+    const r = createLiveRegion(doc, (fn) => { fn(); }, (_fn, ms) => void delays.push(ms));
+    r.speak('Fight!', true);
+    expect(delays).toEqual([4000]);
+  });
 });
