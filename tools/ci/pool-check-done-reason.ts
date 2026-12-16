@@ -41,7 +41,8 @@ export function doneReason(slug: string, probes: readonly string[], git: Git, ex
 export function mergedUnmoved(slug: string, text: string, git: Git): string | undefined {
   if (hasOpenSlice(text)) return undefined;
   return git(['log', '--oneline', `--grep=${slug}`, 'main']).split('\n')
-    .find((l) => /\bMerge /.test(l) && l.trimEnd().endsWith(`(${slug})`) && !isFilingSubject(l) && !/\bMerge (?:File|Add idea|Close) /.test(l));
+    // A plain (non-Merge) commit `... (<slug>)` counts too: a builder or the coordinator shipping the work directly leaves the idea in brainstorm.
+    .find((l) => l.trimEnd().endsWith(`(${slug})`) && !isFilingSubject(l) && !/^[0-9a-f]+\s+(?:Merge )*(?:File|Add idea|Close|Idea:?) /i.test(l));
 }
 
 /**
