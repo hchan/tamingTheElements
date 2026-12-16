@@ -14,6 +14,8 @@ describe('scene wipe', () => {
     expect(wipeDuration(false, 0)).toBe(0);
     expect(wipeDuration(false, Number.NaN)).toBe(0);
     expect(wipeDuration(false)).toBeLessThanOrEqual(250);
+    expect(WIPE_MAX_MS).toBe(250);
+    expect(wipeDuration(false, 250)).toBe(250);
   });
   it('fades in from black otherwise', () => {
     const cam = { fadeIn: vi.fn() };
