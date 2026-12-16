@@ -1,5 +1,8 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { detectVitestHang, HANG_IDLE_SEC } from '../../tools/ci/vitest-hang-detect';
+import { detectVitestHang, HANG_EXIT, HANG_IDLE_SEC, HANG_REASON } from '../../tools/ci/vitest-hang-detect';
+import { TEARDOWN_HANG_EXIT, VITEST_TEARDOWN_HANG } from '../../tools/ci/e2e-result';
 import { renderJob, type JobSpec } from '../../tools/ci/pc-job';
 
 const files = (n: number): string => Array.from({ length: n }, (_, i) => ` ✓ |repo| tests/repo/f${String(i)}.test.ts (3 tests) 12ms`).join('\n');
@@ -42,5 +45,35 @@ describe('pc-job watchdog wiring', () => {
   });
   it('an e2e job has no watchdog', () => {
     expect(renderJob({ ...spec, lane: 'short', kind: undefined, command: ['corepack', 'pnpm', 'e2e'] }).jobSh).not.toContain('vitest-hang-watchdog');
+  });
+});
+
+describe('one definition of exit 125 and its reason', () => {
+  it('HANG_EXIT and HANG_REASON are the e2e-result values, defined once', () => {
+    expect(HANG_EXIT).toBe(TEARDOWN_HANG_EXIT);
+    expect(HANG_REASON).toBe(VITEST_TEARDOWN_HANG);
+    const src = readFileSync('tools/ci/vitest-hang-detect.ts', 'utf8');
+    expect(src).not.toMatch(/=\s*125\b/);
+    expect(src).not.toMatch(/=\s*'vitest teardown hang'/);
+  });
+});
+
+describe('vitest-hang-watchdog CLI', () => {
+  const run = (args: string[], input: string): { status: number | null; out: string } => {
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/vitest-hang-watchdog.ts', ...args], { input, encoding: 'utf8', timeout: 60_000 });
+    return { status: r.status, out: r.stdout };
+  };
+  it('exits 0 and prints the reason for a hung log', () => {
+    const r = run(['--idle', '300'], files(30));
+    expect(r.status).toBe(0);
+    expect(r.out).toContain(HANG_REASON);
+  });
+  it('exits 1 for a log with a Test Files summary', () => {
+    expect(run(['--idle', '300'], files(30) + summary).status).toBe(1);
+  });
+  it('exits 2 on bad args', () => {
+    expect(run([], files(30)).status).toBe(2);
+    expect(run(['--idle', 'x'], files(30)).status).toBe(2);
+    expect(run(['--bogus', '5'], files(30)).status).toBe(2);
   });
 });
