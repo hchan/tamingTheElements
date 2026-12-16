@@ -48,7 +48,7 @@ Design table with durations and sim hooks: [docs/design/signature-traps.md](../.
 - 2026-12-10: `RenderArcade.heroId` feeds `ArcadeBar.hero`, so flagged signature traps (Rime Urchin, Bloat Slime, ...) label the slot-3 Trap box; see [action-bar-hero-kit-labels](../done/action-bar-hero-kit-labels.md).
 
 ## Progress (Stone Husk and Gnarlroot view flags)
-- 2026-12-12: `STONE_HUSK_VIEW_ENABLED`, `GNARLROOT_VIEW_ENABLED` and their owner ids moved from `fx/trap-paint.ts` to `src/game/platform/signature-view-flags.ts` (leaf module, so src/ui may import it; trap-paint re-exports). `REAL_TRAP_FLAGS` (action bar, announcer) and `REAL_SIGNATURE_FLAGS` / `enabledSignatureHeroes` (Help/Guide) now read it, so one constant per hero controls all four places. Flags stay off; a test pins the mirror to core `STONE_SHELL_ENABLED` / `GNARLROOT_ENABLED` and the owner ids.
+- 2026-12-15: the interim `src/game/platform/signature-view-flags.ts` mirror is gone; `STONE_SHELL_ENABLED` / `GNARLROOT_ENABLED` (and owner ids) are core exports read directly by trap-paint, `REAL_TRAP_FLAGS` (action bar, announcer) and `REAL_SIGNATURE_FLAGS` (Help/Guide, src/ui/screens/signature-traps.ts:16). Flags stay off until the sim flip.
 
 ## Slices left (2026-12-15, builder scan)
 No small non-sim, non-art slice remains; nothing forced. Open slices:
@@ -57,7 +57,6 @@ No small non-sim, non-art slice remains; nothing forced. Open slices:
 - Charge and Dash as per-hero abilities with melee use cases and usage check: sim yes, size L, undecided.
 - WP4 balance pass: sim yes (balance:record).
 - Flipping the off-by-default signature view flags (Stone Husk, Gnarlroot, ...): gated on the sim flags, so sim-coupled.
-- Docs nit: docs/design/action-bar-kits.md line 55 still says binding migration is "a follow-up" (done 2026-12-12); a doc-only fix, too small to be a slice.
 
 ## Progress (charge/dash melee use cases)
 - 2026-12-15: docs/design/action-bar-kits.md section 7 holds the per-element Charge/Dash melee use-case table (gap-close, combo extender, dodge into counter, armour or knockback), grounded in today's sim; `tests/repo/action-bar-charge-dash-doc.test.ts` pins the hero rows to `HERO_STYLE` and the numbers to `arcade.ts`. Still open: the usage check (sim data) and any per-hero Charge/Dash abilities (sim).
