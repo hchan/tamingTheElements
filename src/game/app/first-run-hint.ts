@@ -29,11 +29,7 @@ const COMPACT_BELOW = 800;
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-function defaultStore(): Store | undefined {
-  return safeLocalStorage();
-}
-
-export function firstRunSeen(store: Store | undefined = defaultStore()): boolean {
+export function firstRunSeen(store: Store | undefined = safeLocalStorage()): boolean {
   try {
     return store?.getItem(FIRST_RUN_KEY) === '1';
   } catch {
@@ -50,7 +46,7 @@ function markSeen(store: Store | undefined): void {
 }
 
 /** Marks the first-run hint as seen (the Tour shows the controls on its stage card instead of the in-fight card). */
-export function markFirstRunSeen(store: Store | undefined = defaultStore()): void {
+export function markFirstRunSeen(store: Store | undefined = safeLocalStorage()): void {
   markSeen(store);
 }
 
@@ -271,7 +267,7 @@ function watchBusy(busy: () => boolean, ended: () => boolean, fadeNow: () => voi
 
 /** The card, or null when it was already seen. */
 export function firstRunHint(
-  store: Store | undefined = defaultStore(),
+  store: Store | undefined = safeLocalStorage(),
   fadeMs = FIRST_RUN_MS,
   /** Calls its argument once the arena exists (the card must not sit over the loading screen); default: now. */
   whenReady: (go: (busy?: () => boolean) => void, dropped?: () => void) => void = (go) => { go(); },
