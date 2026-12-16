@@ -251,8 +251,8 @@ export function bindingsToSave(bindings: Bindings): Record<string, string[]> | u
 }
 
 /** Marker inside the stored record (not an action): its presence means the keys were written against the current default map. */
-export const BINDINGS_VERSION_KEY = '_v';
-export const BINDINGS_VERSION = '2';
+const BINDINGS_VERSION_KEY = '_v';
+const BINDINGS_VERSION = '2';
 
 /** The default keys before the 2026-12-12 remap (trap 3, weather 4, super 5, guard 6, dash 7, charge 8, Tag 9/0); only actions whose default changed. */
 export const OLD_DEFAULT_BINDINGS: Readonly<Partial<Record<GameAction, readonly string[]>>> = {

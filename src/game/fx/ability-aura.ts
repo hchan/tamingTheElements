@@ -6,8 +6,8 @@ import { clamp01 } from '../views/pose-math';
  * body effect, only a HUD chip. Pure geometry (no Phaser): each buff gets its own SHAPE (plates, chevrons, flames) so it never
  * relies on colour, drawn with a dark outline for contrast. Reduced motion: the same shapes, held still.
  */
-export type AuraShape = 'plates' | 'chevrons' | 'flames';
-export interface AuraKind {
+type AuraShape = 'plates' | 'chevrons' | 'flames';
+interface AuraKind {
   readonly kind: string;
   readonly status: number;
   readonly shape: AuraShape;
@@ -24,7 +24,7 @@ interface AuraPoly {
   readonly pts: readonly number[];
   readonly color: number;
 }
-export interface AuraBox {
+interface AuraBox {
   readonly x: number;
   readonly y: number;
   readonly w: number;

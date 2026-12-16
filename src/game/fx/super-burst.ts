@@ -7,13 +7,13 @@ import { clamp01 } from '../views/pose-math';
  * cue: fire a spiked star, water concentric rings, air a swirl, earth nested squares with flung rocks (void an octagon).
  * Reduced motion: the same shape held still at a mid size, fading out on the same clock.
  */
-export type BurstShape = 'star' | 'rings' | 'swirl' | 'squares' | 'octagon';
+type BurstShape = 'star' | 'rings' | 'swirl' | 'squares' | 'octagon';
 export const BURST_SHAPE: Readonly<Record<Element, BurstShape>> = { fire: 'star', water: 'rings', air: 'swirl', earth: 'squares', void: 'octagon' };
 export const BURST_COLOR: Readonly<Record<Element, number>> = { fire: 0xe0761c, water: 0x3f8fd0, air: 0xb4cfd8, earth: 0xb98450, void: 0x9468c0 };
 export const BURST_TICKS = 60;
 export const BURST_REACH = 260;
 
-export interface BurstPath {
+interface BurstPath {
   /** x,y pairs. */
   readonly pts: readonly number[];
   readonly closed: boolean;

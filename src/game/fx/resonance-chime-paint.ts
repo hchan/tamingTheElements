@@ -16,7 +16,7 @@ type Gfx = Phaser.GameObjects.Graphics;
 export type ChimeState = 'cast' | 'idle' | 'ring1' | 'ring2' | 'death';
 
 /** Bones hanging from the crossbar. */
-export const CHIME_BONES = 5;
+const CHIME_BONES = 5;
 /** The frozen clock of the static pose (the same value `trapPhase` uses for reduced motion). */
 export const CHIME_STATIC_T = 1.3;
 /** Ticks of the gap between the two rings (CHIME_RING_GAP_TICKS in the sim data; a view constant so `src/game` need not import it). */

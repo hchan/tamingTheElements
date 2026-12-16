@@ -20,7 +20,7 @@ export const ASSIST_CHIP_ALPHA = { ready: 1, cooling: 0.6, entering: 1, staying:
 const ASSIST_FONT_PX = 10;
 const ASSIST_Y = 80;
 
-export interface AssistChip {
+interface AssistChip {
   readonly team: number;
   readonly state: AssistState;
   readonly text: string;
