@@ -14,7 +14,7 @@ export const LURE_COLOR = 0x2fa6a0;
 export const LURE_CORE = 0xe6b54a;
 export const LURE_POP = 'LURE';
 
-export interface LureFx {
+interface LureFx {
   /** Stalk polyline, x,y pairs, head to bulb. */
   readonly stalk: readonly number[];
   readonly bulb: { x: number; y: number; r: number };

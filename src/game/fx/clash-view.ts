@@ -18,7 +18,7 @@ export const BURST_POOL = 8;
 /** Per burst: x, y, from (view time), under colour, over colour, cancel, flat. */
 const BS = 7;
 
-export interface ClashPrefs {
+interface ClashPrefs {
   readonly reduceMotion: boolean;
 }
 

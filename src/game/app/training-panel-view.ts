@@ -14,7 +14,7 @@ import { comboText, type ComboReadout } from './training-combo';
 import { drillText, type DrillProgress } from './training-drills';
 import { el } from '@ui/dom';
 
-export interface TrainingPanelHandle {
+interface TrainingPanelHandle {
   readonly root: HTMLElement;
   /** Current options; read by the training scene on change. */
   state(): TrainingPanelState;

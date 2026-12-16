@@ -2,7 +2,7 @@
 // Values are per-mille integers (1000 = unchanged) so tuning one mode never touches the other.
 
 export type ScalingMode = 'worldTour' | 'versus';
-export type ScalingKind = 'damage' | 'heal';
+type ScalingKind = 'damage' | 'heal';
 
 export const SCALING_UNIT = 1000;
 

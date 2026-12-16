@@ -36,7 +36,7 @@ export function echoAlpha(age: number): number {
   return Math.max(0, ECHO_ALPHA * (1 - age / ECHO_LIFE_TICKS));
 }
 
-export interface EchoFighters {
+interface EchoFighters {
   peek(id: number): { readonly image: Phaser.GameObjects.Image } | undefined;
 }
 

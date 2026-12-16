@@ -15,7 +15,7 @@ export const STAGE_NOISE = [
   { alpha: 0.1, speed: 0.08, dark: 0x0b0f14, tint: 0x6d7f8c },
 ] as const;
 
-export interface StageNoise {
+interface StageNoise {
   /** Shows the layer of `stage` (1 to 4; 0 hides it), faded by `alpha`, advanced to `ms`; reduced motion freezes the flow. */
   update(stage: number, alpha: number, ms: number, reduced: boolean): void;
   /** Probe: whether a noise object exists, is visible, its alpha and flow. */

@@ -6,7 +6,7 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
  * (Linear fall, looping). Mounted only from the dev/test `__TTE__.gpuLayer` hook; no production code path.
  * Returns a handle to show/hide or destroy the layer so e2e can compare frame cost with and without it.
  */
-export interface GpuLayerProbe {
+interface GpuLayerProbe {
   readonly count: number;
   setVisible(v: boolean): void;
   destroy(): void;

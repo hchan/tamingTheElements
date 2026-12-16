@@ -39,7 +39,7 @@ export interface Shift {
   dy: number;
 }
 
-export interface MotionSmootherOpts {
+interface MotionSmootherOpts {
   /** Current sim position of an entity (top-left of its box), or undefined when gone. */
   positionOf: (id: number) => { x: number; y: number } | undefined;
   reduced?: () => boolean;

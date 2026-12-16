@@ -243,7 +243,7 @@ export const DIVERT_PITCH = 1.3;
 export const DIVERT_GAIN = 0.5;
 const PROJECTILE_DIVERTED: Kinds['projectileDiverted'] = 89;
 
-export type PlayCue = (name: CueName, pitch: number, gain: number) => void;
+type PlayCue = (name: CueName, pitch: number, gain: number) => void;
 
 /** Calls `play` for each cue of event `e` (none for a silent or Classic event); `sudden` says a round starting is the sudden-death one. */
 export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false, rolling: IsRolling = () => false, leech: boolean = false, heroOf: (id: number) => string | undefined = () => undefined, tusks: boolean = false, urchin: boolean = false, maw: boolean = false): void {

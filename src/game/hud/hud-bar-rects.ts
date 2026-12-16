@@ -12,7 +12,7 @@ export interface HudRect {
 }
 
 /** One side's top bars: the life bar and, in the arcade HUD only, the SUPER meter row (null otherwise). */
-export interface HudBarSide {
+interface HudBarSide {
   readonly life: HudRect;
   readonly super: HudRect | null;
 }

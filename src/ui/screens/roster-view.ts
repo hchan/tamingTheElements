@@ -40,7 +40,7 @@ interface RosterOptions {
   readonly assistFields?: readonly string[];
 }
 
-export interface RosterView {
+interface RosterView {
   readonly node: HTMLElement;
   refresh: () => void;
   /** A hero chosen through its hidden select counts as picked. */

@@ -13,7 +13,7 @@ export function lingerIntervalMs(batchEvery: number = 1): number {
 }
 
 /** The slice of LockstepSession the linger needs. */
-export interface Lingerable {
+interface Lingerable {
   update(localCommand: 0): unknown;
 }
 

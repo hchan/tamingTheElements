@@ -171,7 +171,7 @@ export function chipProbe(
 }
 
 /** What the layers' per-frame update needs. */
-export interface LayerFrame {
+interface LayerFrame {
   scenery: number;
   stage: number;
   voidFight: boolean;

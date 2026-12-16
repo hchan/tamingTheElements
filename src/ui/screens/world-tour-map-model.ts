@@ -4,7 +4,7 @@
  * current stage and whether the tour is won; the last stage is the boss (the Void).
  */
 
-export type StepStatus = 'cleared' | 'current' | 'locked';
+type StepStatus = 'cleared' | 'current' | 'locked';
 /** A region is `partial` when some of its visits are cleared and the rest are still locked. */
 export type RegionStatus = StepStatus | 'partial';
 
