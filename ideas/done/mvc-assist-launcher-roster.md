@@ -1,6 +1,6 @@
 ---
-status: idea
-added: 2026-12-14
+status: done
+added: 2026-12-15
 sim: no
 blocked-by: mvc-assist-var-data, mvc-assist-var-roster-field
 priority: medium

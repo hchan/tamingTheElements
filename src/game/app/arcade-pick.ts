@@ -40,6 +40,9 @@ export type ArcadeAiLevel = (typeof ARCADE_AI_LEVELS)[number];
 const ARCADE_HANDICAPS = ['even', 'player-up', 'enemy-up'] as const;
 export type ArcadeHandicap = (typeof ARCADE_HANDICAPS)[number];
 
+/** An assist variant index: 0 alpha, 1 beta, 2 gamma. */
+export type AssistVariant = 0 | 1 | 2;
+
 export interface ArcadePick {
   readonly player: CharacterId;
   readonly enemy: CharacterId;
@@ -65,6 +68,8 @@ export interface ArcadePick {
   readonly stage?: StageChoice;
   /** Versus handicap; absent = `even`. */
   readonly handicap?: ArcadeHandicap;
+  /** Assist variants the player picked, in team order (lead, partner, partner2); absent = alpha. Read only while `ASSIST_ENABLED` is on (`arcadeSetup`). */
+  readonly assist?: readonly AssistVariant[];
   /** Survival only: the player lead's start life in permille of max life (1..1000); absent = full. */
   readonly lifePm?: number;
 }
@@ -90,7 +95,13 @@ interface PickForm {
   readonly stage?: string;
   /** A handicap, or '' / absent for none. */
   readonly handicap?: string;
+  /** Assist variants for the lead, partner and partner2 ('0' to '2'); the picker chip sends these once assists are on. */
+  readonly assistLead?: string;
+  readonly assistPartner?: string;
+  readonly assistPartner2?: string;
 }
+
+const variantOf = (raw: string | undefined): AssistVariant | undefined => (raw === '1' ? 1 : raw === '2' ? 2 : raw === '0' ? 0 : undefined);
 
 /**
  * Console warnings for `?hero=` / `?foe=` values that are not playable races (a story-only void character or a typo): the picker
@@ -154,9 +165,12 @@ export function parsePick(raw: PickForm): ArcadePick {
   const enemy = race(raw.enemy, DEFAULT_PICK.enemy);
   const stage = STAGE_CHOICES.find((x) => x === raw.stage);
   const handicap = ARCADE_HANDICAPS.find((x) => x === raw.handicap);
+  const picked = [raw.assistLead, raw.assistPartner, raw.assistPartner2].map(variantOf);
+  const assist = picked.some((v) => v !== undefined && v !== 0) ? picked.map((v) => v ?? 0) : undefined;
   return {
     player,
     enemy,
+    ...(assist ? { assist: assist.slice(0, raw.size === '3' ? 3 : raw.size === '2' ? 2 : 1) } : {}),
     ...(stage ? { stage } : {}),
     ...(handicap && handicap !== 'even' ? { handicap } : {}),
     level: ARCADE_AI_LEVELS.find((l) => l === raw.level) ?? DEFAULT_PICK.level,
