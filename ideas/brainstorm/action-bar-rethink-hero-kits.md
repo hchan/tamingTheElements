@@ -47,9 +47,6 @@ Design table with durations and sim hooks: [docs/design/signature-traps.md](../.
 ## Progress (hero id for trap labels)
 - 2026-12-10: `RenderArcade.heroId` feeds `ArcadeBar.hero`, so flagged signature traps (Rime Urchin, Bloat Slime, ...) label the slot-3 Trap box; see [action-bar-hero-kit-labels](../done/action-bar-hero-kit-labels.md).
 
-## Progress (Stone Husk and Gnarlroot view flags)
-- 2026-12-15: the interim `src/game/platform/signature-view-flags.ts` mirror is gone; `STONE_SHELL_ENABLED` / `GNARLROOT_ENABLED` (and owner ids) are core exports read directly by trap-paint, `REAL_TRAP_FLAGS` (action bar, announcer) and `REAL_SIGNATURE_FLAGS` (Help/Guide, src/ui/screens/signature-traps.ts:16). Flags stay off until the sim flip.
-
 ## Slices left (2026-12-15, builder scan)
 No small non-sim, non-art slice remains; nothing forced. Open slices:
 - WP2 common-slot model (Guard/Cleanse/Elemental/Weather as common slots): sim yes, art no, size L (src/core, goldens, SIM_VERSION).
