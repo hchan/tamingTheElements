@@ -215,6 +215,7 @@ describe('hero voice teardown', () => {
     audio.consume([ev(SimEventKind.hitConfirmed, { strength: 1, combo: 1, target: 2 }, 120)]);
     expect(nodes.length).toBeGreaterThan(before);
     dispose();
+    expect(nodes.length).toBeGreaterThan(OUT);
     for (const n of nodes.slice(OUT)) expect(n.outs.size, n.kind).toBe(0);
   });
 });

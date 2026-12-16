@@ -56,6 +56,7 @@ describe('stage music score', () => {
       const whole = stepsFor(e, 0, 5000);
       const parts = [...stepsFor(e, 0, 777), ...stepsFor(e, 777, 3001), ...stepsFor(e, 3001, 5000)];
       expect(parts).toEqual(whole);
+      expect(whole.length).toBeGreaterThan(0);
       for (const n of whole) {
         expect(n.startMs).toBeGreaterThanOrEqual(0);
         expect(n.startMs).toBeLessThan(5000);

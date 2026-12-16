@@ -26,6 +26,8 @@ describe('manifestToLoadList', () => {
     const list = manifestToLoadList('/');
     expect(list.length).toBeGreaterThan(50);
     expect(new Set(list.map((e) => e.key)).size).toBe(list.length);
-    expect(list.filter((e) => e.kind === 'audio').every((e) => e.url.endsWith('.ogg'))).toBe(true);
+    const audio = list.filter((e) => e.kind === 'audio');
+    expect(audio.length).toBeGreaterThan(0);
+    expect(audio.every((e) => e.url.endsWith('.ogg'))).toBe(true);
   });
 });

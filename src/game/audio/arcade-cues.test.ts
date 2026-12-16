@@ -115,7 +115,9 @@ describe('Arcade cue coverage', () => {
   });
 
   it('plays nothing for Classic-only events', () => {
-    for (const n of names.filter((k) => SimEventKind[k] < 40 && k !== 'matchEnded')) expect(cues(ev(SimEventKind[n]))).toEqual([]);
+    const classic = names.filter((k) => SimEventKind[k] < 40 && k !== 'matchEnded');
+    expect(classic.length).toBeGreaterThan(0);
+    for (const n of classic) expect(cues(ev(SimEventKind[n]))).toEqual([]);
   });
 
   it('keeps every layer short, audible and well formed', () => {
