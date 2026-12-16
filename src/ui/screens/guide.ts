@@ -12,6 +12,7 @@ import {
   GEM_GUIDE_INTRO,
   gemCards,
   multText,
+  statusWordCards,
   weatherCards,
   wheelArrows,
   type AbilityCard,
@@ -167,6 +168,19 @@ function weatherSection(): HTMLElement {
   return s;
 }
 
+/** Chip words under a hero's health bar that Help does not explain, hostile ones first. */
+function statusWordSection(): HTMLElement {
+  const s = section('guideStatusHeading', 'Status words', 'Small chips under a health bar name what is on a hero. Burn, Venom, Bleed, Shock and Mend are on the Help page.');
+  const list = el('ul', 'guideCards guideStatusCards');
+  for (const c of statusWordCards()) {
+    const li = el('li', `guideCard guideStatus ${c.hostile ? 'guideStatusHostile' : 'guideStatusHelpful'}`);
+    li.append(el('h3', 'guideCardName', c.word), el('p', 'guideEffect', c.text));
+    list.append(li);
+  }
+  s.append(list);
+  return s;
+}
+
 /** Gems and their power-ups, one card per element (slice G5). Shown only once gems are live (`GEMS_ON`). */
 function gemSection(): HTMLElement {
   const s = section('guideGemsHeading', 'Gems', GEM_GUIDE_INTRO);
@@ -188,7 +202,7 @@ export function guideContent(): Screen {
     mount(container) {
       node = el('div', 'menuPage guidePage');
       node.append(el('h1', 'heading', 'Guide'));
-      node.append(wheelSection(), abilitySection(), weatherSection());
+      node.append(wheelSection(), abilitySection(), weatherSection(), statusWordSection());
       if (GEM_GUIDE_LIVE) node.append(gemSection());
       const back = el('a', 'menuLink guideBack', 'Back');
       back.setAttribute('href', '#help');
