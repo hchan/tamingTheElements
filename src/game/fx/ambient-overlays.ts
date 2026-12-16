@@ -1,6 +1,7 @@
 import { LAYERS, AMBIENT_LAYERS, type WeatherLayer } from './weather-particles';
 import { FlashGate } from './flash-gate';
 import type { AmbientState } from './ambient-weather';
+import { fmix32 } from './int-hash';
 
 /**
  * Pure rules of the ambient sky overlays (weather-d2-overlays-view, design note D2): which particle layers each ambient
@@ -50,10 +51,8 @@ export const FLASH_TICKS = 6;
 export const FLASH_PEAK = 0.3;
 
 function mix(seed: number, n: number): number {
-  let h = (seed ^ Math.imul(n + 1, 0x9e3779b1)) | 0;
-  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
+  const h = (seed ^ Math.imul(n + 1, 0x9e3779b1)) | 0;
+  return fmix32(h);
 }
 
 /** Strike tick inside window `w` for `seed`, or -1 when that window has none (about 2 windows in 3 do). */
