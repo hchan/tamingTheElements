@@ -17,7 +17,7 @@ Remaining: World Tour results screen title, ladder-rank titles, and the tour-cle
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: World Tour results screen title, ladder-rank titles, tour-clear persisted counter.
+- DONE slice (settled by the 2026-12-01 progress below): World Tour results screen title, ladder-rank titles, tour-clear persisted counter.
 
 ## Progress (2026-12-01, ideas-done-sweep-1201)
 
