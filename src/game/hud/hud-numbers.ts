@@ -31,6 +31,7 @@ export class HudNumbers {
   /** Test probe: the visible damage numbers' boxes in Hud px (origin is bottom centre). */
   boxes(): { x: number; y: number; w: number; h: number }[] {
     const out: { x: number; y: number; w: number; h: number }[] = [];
+    if (!this.flags.showNumbers) return out;
     for (const t of this.texts) if (t?.visible && t.alpha > 0) out.push({ x: t.x - t.displayWidth / 2, y: t.y - t.displayHeight, w: t.displayWidth, h: t.displayHeight });
     return out;
   }
@@ -66,6 +67,10 @@ export class HudNumbers {
 
   /** Place this frame's numbers, after the combo counters (`comboTexts`), which they keep clear of. */
   draw(model: ArcadeHudModel, from: HudRect | undefined, frame: HudRect, dim: number, comboTexts: readonly (Phaser.GameObjects.Text | undefined)[]): void {
+    if (!this.flags.showNumbers) {
+      for (const t of this.texts) t?.setVisible(false);
+      return;
+    }
     const reduced = this.flags.reduceMotion;
     const avoid = this.avoid;
     avoid.length = 0;
