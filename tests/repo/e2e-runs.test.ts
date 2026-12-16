@@ -55,7 +55,8 @@ describe('e2e-runs', () => {
     expect(r.runs[0]).toMatchObject({ durationSec: 10800, durationRecorded: false });
     const rows = tableText(r).split('\n');
     expect(rows[2]).toMatch(/ 1:53 /);
-    expect(rows[2]).not.toMatch(/3:00/);
+    // anchor on column spaces: a local start time such as "23:00" (UTC runners) must not match a "3:00" duration
+    expect(rows[2]).not.toMatch(/\s~?3:00\s/);
     expect(rows[1]).toMatch(/ ~3:00 /);
   });
   it('prints the ~ legend only when a shown row uses the fallback duration', () => {
