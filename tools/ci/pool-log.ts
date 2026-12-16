@@ -1,7 +1,7 @@
 /** `pnpm pool:log <slug> --tool-calls N [--files N] [--checks a,b] [--already-done y|n] [--outcome merged|abandoned|dup]` appends one log line. */
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { appendPoolLog, parseLogArgs } from './pool-check-next';
+import { appendPoolLog, parseLogArgs } from './pool-log-store';
 
 const e = parseLogArgs(process.argv.slice(2), Date.now());
 if (!e) {

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
@@ -345,5 +345,12 @@ describe('orderNextLines', () => {
   it('prints candidates, then blocked lines, then summary lines, keeping text', () => {
     const lines = orderNextLines({ candidates: 'candidate a [small]', blocked: ['blocked b: owner', 'blocked-by c: x'], summary: ['parallel cap: 1', 'hidden 0', 'in-flight d: slug-only (w)'], rest: ['untested t.ts [small]'] });
     expect(lines).toEqual(['candidate a [small]', 'blocked b: owner', 'blocked-by c: x', 'parallel cap: 1', 'hidden 0', 'in-flight d: slug-only (w)', 'untested t.ts [small]']);
+  });
+});
+
+describe('pool-check-next.ts size', () => {
+  it('stays at or under 420 lines (log helpers live in pool-log-store.ts)', () => {
+    const n = readFileSync(join(__dirname, '../../tools/ci/pool-check-next.ts'), 'utf8').split('\n').length;
+    expect(n).toBeLessThanOrEqual(420);
   });
 });
