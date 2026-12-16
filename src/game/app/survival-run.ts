@@ -43,7 +43,7 @@ export function survivalLevel(round: number): number {
 }
 
 /** Clamp a life per-mille to SURVIVAL_LIFE_MIN_PM..SURVIVAL_LIFE_MAX_PM; a non-finite value becomes the full SURVIVAL_LIFE_MAX_PM. */
-export function clampLifePm(pm: number): number {
+function clampLifePm(pm: number): number {
   if (!Number.isFinite(pm)) return SURVIVAL_LIFE_MAX_PM;
   return Math.min(SURVIVAL_LIFE_MAX_PM, Math.max(SURVIVAL_LIFE_MIN_PM, Math.floor(pm)));
 }

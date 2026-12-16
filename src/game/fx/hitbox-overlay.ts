@@ -13,7 +13,7 @@ const HURTBOX_COLOURS = [0x40ff60, 0xff4040] as const;
 const HITBOX_COLOUR = 0xffe020;
 const HIDDEN = EntityFlag.benched | EntityFlag.dead;
 
-export interface BoxRect {
+interface BoxRect {
   readonly kind: 'hurt' | 'hit';
   readonly team: number;
   readonly x: number;

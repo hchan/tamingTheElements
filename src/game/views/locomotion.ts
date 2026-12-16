@@ -87,7 +87,7 @@ export function applyLocomotion(p: Pose, flags: LocomotionFlags, move: number, p
  * only. The cue writes only `rot`, `ox`, `oy` and `alpha` (never scale: boxed portrait rigs reset it); positive `rot` leans
  * the top east. Reduced motion keeps the reversed frames (a frame choice) and adds no motion.
  */
-export type BackStyle = 'none' | 'brace' | 'backflap' | 'drift' | 'arc' | 'recede';
+type BackStyle = 'none' | 'brace' | 'backflap' | 'drift' | 'arc' | 'recede';
 
 interface BackGait {
   readonly style: BackStyle;

@@ -91,7 +91,7 @@ export function wyrmCoil(b: Box, dir: number, age: number, reduced: boolean): Co
   return { box: outline(b), bands, sparks, alpha: reduced ? 0.8 : 1 - t * t };
 }
 
-export interface BreathFx {
+interface BreathFx {
   readonly box: readonly number[];
   /** Flame tongues, each a closed tapered x,y polygon from the caster to the far edge of the box. */
   readonly tongues: readonly (readonly number[])[];

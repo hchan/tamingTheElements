@@ -16,7 +16,7 @@ export const SPRAY_COLOR = 0xc8581a;
 export const BITE_POP = 'BITE';
 export const SPRAY_POP = 'SPRAY';
 
-export interface BiteFx {
+interface BiteFx {
   /** Slash arc polyline, x,y pairs (two fangs side by side). */
   readonly arcs: readonly (readonly number[])[];
   /** Sparks thrown off the bite. */

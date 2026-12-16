@@ -15,7 +15,7 @@ type Gfx = Phaser.GameObjects.Graphics;
 export type DevilState = 'cast' | 'idle' | 'trigger' | 'death';
 
 /** Grit bands stacked up the funnel. */
-export const DEVIL_BANDS = 5;
+const DEVIL_BANDS = 5;
 /** The frozen clock of the static pose (the same value `trapPhase` uses for reduced motion). */
 export const DEVIL_STATIC_T = 1.3;
 /** Ground perspective: decals are this much flatter than wide. */
