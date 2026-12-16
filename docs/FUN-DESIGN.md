@@ -277,6 +277,7 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
 
 ### 2.5 Hyper meter and one super per race (sim, view)
 
+- Dark, when `DELAYED_HYPER_ENABLED` (false): the delayed hyper (a bench hero's second super chained within a window after the first) is designed in [design/delayed-hyper.md](design/delayed-hyper.md); nothing below changes while the flag is off.
 - Meter per team, 0..3000 (3 bars of 1000), carried across rounds. Gains: dealing damage `floor(dealt * 800 /
   victimMaxHp)` (so a full life bar dealt is 0.8 bars at any level), taking damage `floor(dealt * 600 / victimMaxHp)`,
   each cast +20, a parry +150, a perfect dodge +100, a clash +50 each. Owner: `arcade/meter.ts`, called from the hit path.
@@ -1829,6 +1830,8 @@ board turns at all (needs a human paper game).
 
 Source: Marvel vs Capcom 2. The benched partner jumps in for one move while the active hero stays in control. Data lives in
 `src/core/data/arcade-assist.ts` (dark: no sim system imports it). All numbers are ESTIMATES until a balance slice measures them.
+
+Dark, when `DELAYED_HYPER_ENABLED` (false): the delayed hyper chained from the bench hero (a hero on screen as an assist cannot chain it, tag rule 6) is specified in [design/delayed-hyper.md](design/delayed-hyper.md).
 
 - **Input.** A new Arcade-only command bit 17 (`assist`). Bits 15 (`charge`) and 16 (`run`) are taken, so the old "bit 15
   reserved for assist" line is gone. Masked off in Classic by `inputMaskFor`. Keyboard: the first free key of F, G, Q, T, C when the binding slice lands (`4` is Tag 2, so it is not used); pad: a right-stick flick (RB is Dash); touch button "Assist". The

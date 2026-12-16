@@ -123,7 +123,7 @@ stunned or block-stunned, not casting a super, in the fight phase, not dashing o
 `health` slot is `arcadeSuper` (`arcade/super.ts`): `Cmd.super` spends a meter bar for a super (a 16-tick freeze, then
 an `effect` entity whose hits go through `applyArcadeHit` as strength 3). Arcade aims 8 ways (`arcade/aim.ts`): movement
 stores the dir8 of the held input in the entity's `aim` slot next to the 4-way `dir` (the reels), and the projectile and
-melee cast sites read `castDir` (the plain `dir` in Classic); the super band keeps the 4-way `dir`. The Arcade input
+melee cast sites read `castDir` (the plain `dir` in Classic); the super band keeps the 4-way `dir`. Dark, when `DELAYED_HYPER_ENABLED` (false, `data/arcade-delayed-hyper.ts`): a delayed hyper branch in `arcadeSuper` is designed in [design/delayed-hyper.md](design/delayed-hyper.md); no sim system reads the flag yet. The Arcade input
 buffer (`arcade/buffer.ts`) records press edges in the `input` slot on every tick, frozen ones included; the cast
 systems and `arcadeSuper` read their command through `bufferedCmd`, which adds a press that is pending (at most 8 game
 ticks old, not used yet) and turns a primary and secondary chord into `Cmd.super` (it returns the raw command in
