@@ -1,5 +1,5 @@
 /**
- * Single run ledger core (not wired into any writer yet): append-only JSONL at `<git common dir>/tte-gate/runs.jsonl`.
+ * Single run ledger core (written via run-ledger-safe, read by pc-greens and nightly-push-source): append-only JSONL at `<git common dir>/tte-gate/runs.jsonl`.
  * One row per event (start | end | note) keyed by runId; `foldRuns` makes one record per run, later rows winning
  * field by field. `gateHistory` / `nightlyHistory` project the folded runs into the shapes of today's
  * pc-gate-history.jsonl and nightly-history.jsonl rows. Mac-only writer (the PC never appends).

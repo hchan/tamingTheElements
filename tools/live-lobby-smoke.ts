@@ -83,7 +83,7 @@ export async function runLobbyPass(rig: LobbyRig, runs: number, links: () => { h
 
 /**
  * Join variant: host opens a room, guest ROOM_JOINs it, both sides get MATCH_START (host slot 0, guest slot 1, same match id).
- * Not wired into the live CLI yet (see the idea's Progress); offline it runs against FakeLobbyRelay with `matchOnJoin`.
+ * Called by the live CLI (tools/live-match.ts); offline it runs against FakeLobbyRelay with `matchOnJoin`.
  */
 export async function runLobbyJoinSmoke(rig: LobbyRig, host: LobbyLink, guest: LobbyLink): Promise<LobbySmokeResult> {
   let frames = 0;
