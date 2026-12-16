@@ -85,7 +85,7 @@ describe('arena floor contrast', () => {
 });
 
 /**
- * Air-floor readability minors (ideas/brainstorm/arena-floor-art-r2-minors.md items 1 and 2). WCAG luminance ratios of flat means, an
+ * Air-floor readability minors (ideas/done/arena-floor-art-r2-minors.md items 1 and 2). WCAG luminance ratios of flat means, an
  * ESTIMATE that ignores tints, shadows and the patchy floor (tools/assets/hero-floor-contrast.ts): a failure asks for a real-game screenshot.
  * Measured 2026-12-07: Echo idle body 2.35 / rim 2.66 on the air floor (floor L 0.175); gale telegraph fill over the mean air floor 1.26.
  */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runMatch } from '../../tools/sim/run-match';
 
-// Diagnosis: ideas/brainstorm/ai-hard-stalemate-findings.md. At aiLevel 5 (Hard) nykra vs vortigal stalls in a clinch: the two
+// Diagnosis: ideas/done/ai-hard-stalemate-findings.md. At aiLevel 5 (Hard) nykra vs vortigal stalls in a clinch: the two
 // boxes touch, Hard's step-apart and the walk-in alternate every tick, and no ATTACK bit is ever sent. Test-only repro, no
 // src/core edit; `it.fails` flips to a plain `it` (expect ko) when the sim fix lands.
 const CASES = [
