@@ -223,3 +223,9 @@ describe('gapLabel', () => {
     expect(gapLabel({ name: 'Curomo' }, true)).toBe('');
   });
 });
+
+describe("ArcadeHudModel.assist", () => {
+  it("starts empty so no assist indicator is drawn", () => {
+    expect(new ArcadeHudModel().assist).toEqual([]);
+  });
+});
