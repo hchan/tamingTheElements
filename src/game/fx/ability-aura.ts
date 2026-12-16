@@ -20,7 +20,7 @@ export const AURAS: readonly AuraKind[] = [
   { kind: 'fireDance', status: StatusId.fireDance, shape: 'flames', color: 0xc8581a },
 ];
 
-export interface AuraPoly {
+interface AuraPoly {
   readonly pts: readonly number[];
   readonly color: number;
 }

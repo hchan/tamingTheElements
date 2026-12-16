@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 
 /** Test-probe read-outs of the hit view effects (view layer only; the layers register a getter per scene, the `__TTE__.arena.hitFx` probe reads them). */
-export interface HitFxReading {
+interface HitFxReading {
   /** Live hit streak pieces (the fan's lines; 0 once it has faded). */
   streaks: number;
   /** Age in ms of the newest live streak (0 when none). */

@@ -30,7 +30,7 @@ export interface WeatherPrefs {
 }
 
 /** Read-out for the test probe. */
-export interface WeatherState {
+interface WeatherState {
   /** The weather drawn (a `Weather` kind, 0 none), its badge text and time-bar fill (px). */
   readonly kind: number;
   readonly label: string;

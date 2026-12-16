@@ -8,7 +8,7 @@ import { padButtonFor, padButtonLabel, type PadOverrides } from '../../game/plat
  * no UI yet. Heroes whose kit carries Snag (ARCADE_SNAG_SLOT) get the Snag lesson on that box instead of the ability's own.
  */
 
-export interface AbilityLesson {
+interface AbilityLesson {
   readonly abilityId: string;
   /** What it does. */
   readonly line: string;

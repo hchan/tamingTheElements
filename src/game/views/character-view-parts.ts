@@ -121,7 +121,7 @@ const SOFT_GLOW_KEY = 'hero-glow-soft';
 export const LAVAX_GLOW_ALPHA = 0.5;
 export const LAVAX_HALO_ALPHA = 0.5;
 export const GLOW_TINT = 0xb4d2ff;
-export const GLOW_ALPHA = 0.65;
+const GLOW_ALPHA = 0.65;
 export const HALO_ALPHA = 0.4;
 /** Normal-blend deep-indigo aura behind every hero: a pale or stony body keeps a dark edge on the bright air floor (display only). */
 export const AURA_TINT = 0x120c28;

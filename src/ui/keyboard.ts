@@ -35,7 +35,7 @@ const isTextEntry = (t: HTMLElement | null): boolean => {
   return t.isContentEditable || (ce !== null && ce !== 'false');
 };
 
-export interface KeyLike {
+interface KeyLike {
   readonly key: string;
   readonly defaultPrevented: boolean;
   readonly targetTag: string;
