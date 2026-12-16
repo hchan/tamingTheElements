@@ -20,4 +20,13 @@ describe('stick flick', () => {
     expect(f.update(STICK_FLICK_DEADZONE, 0)).toBe(false);
     expect(f.update(0.3, -0.3)).toBe(false);
   });
+  it('y alone fires in both directions and exactly at the deadzone does not', () => {
+    const f = createStickFlick();
+    expect(f.update(0, STICK_FLICK_DEADZONE)).toBe(false);
+    expect(f.update(0, -0.9)).toBe(true);
+  });
+  it('the default deadzone is 0.4', () => {
+    expect(createStickFlick().update(0.45, 0)).toBe(true);
+    expect(createStickFlick(0.5).update(0.45, 0)).toBe(false);
+  });
 });

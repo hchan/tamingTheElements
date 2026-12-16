@@ -23,4 +23,12 @@ describe('replay ghost', () => {
     expect(p2.map((_, t) => a.observe(view, t))).toEqual(p2);
     expect(a.observe(view, 50)).toBe(NO_COMMAND);
   });
+
+  it('agent form of p1 replays p1 and ids carry the side', () => {
+    const a = ghostAgent(replay, 'p1');
+    const view = {} as never;
+    expect(p1.map((_, t) => a.observe(view, t))).toEqual(p1);
+    expect(a.id).toBe('ghost-p1');
+    expect(ghostAgent(replay, 'p2').id).toBe('ghost-p2');
+  });
 });
