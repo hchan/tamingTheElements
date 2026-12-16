@@ -6,7 +6,7 @@ import { rejectArgs } from '../assets/bake-rig-args';
 
 export interface OwedRun { slug: string; command: string; spec: string }
 
-const CMD = /corepack pnpm e2e -- (\S+)([^`;\n]*)/g;
+const CMD = /corepack pnpm e2e -- ([^\s`;]+)([^`;\n]*)/g;
 
 /** Owed runs in one idea body: only ideas whose slug or text says "owed" count; one row per distinct command. */
 export function parseOwedRuns(slug: string, body: string): OwedRun[] {

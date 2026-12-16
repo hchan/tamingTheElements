@@ -8,6 +8,12 @@ describe('e2e owed runs collector', () => {
       { slug: 'x', command: 'corepack pnpm e2e -- tests/e2e/a.spec.ts --repeat-each 5', spec: 'tests/e2e/a.spec.ts' },
     ]);
   });
+  it('stops the spec at a closing backtick or semicolon', () => {
+    const body = 'Owed: `corepack pnpm e2e -- tests/e2e/a11y.spec.ts`; copy the e2e ran on line.';
+    expect(parseOwedRuns('x', body)).toEqual([
+      { slug: 'x', command: 'corepack pnpm e2e -- tests/e2e/a11y.spec.ts', spec: 'tests/e2e/a11y.spec.ts' },
+    ]);
+  });
   it('ignores ideas that are not owed', () => {
     expect(parseOwedRuns('plain', '`corepack pnpm e2e -- tests/e2e/a.spec.ts`')).toEqual([]);
   });
