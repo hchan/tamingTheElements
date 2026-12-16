@@ -1,4 +1,5 @@
 import type { Element } from '@core/index';
+import { fmix32 } from './int-hash';
 
 /**
  * Pure schedule of the ambient (stage-driven) sky weather, phase 1 of dynamic-weather-during-match (design note D1). View
@@ -40,10 +41,8 @@ export interface AmbientSample {
 
 /** Integer hash of (seed, segment index, salt): murmur3-style finaliser, uint32 out. */
 function hash(seed: number, index: number, salt: number): number {
-  let h = (seed ^ Math.imul(index + 1, 0x9e3779b1) ^ Math.imul(salt, 0x85ebca6b)) | 0;
-  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
+  const h = (seed ^ Math.imul(index + 1, 0x9e3779b1) ^ Math.imul(salt, 0x85ebca6b)) | 0;
+  return fmix32(h);
 }
 
 const SALT_LEN = 0x41;

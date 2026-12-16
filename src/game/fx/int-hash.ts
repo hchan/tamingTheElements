@@ -9,3 +9,10 @@ export function hashU32(a: number, b: number): number {
 export function hash01(a: number, b: number): number {
   return hashU32(a, b) / 4294967296;
 }
+
+/** Murmur3 32-bit finaliser (avalanche step), uint32 out. Callers mix their own inputs first. */
+export function fmix32(h: number): number {
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}

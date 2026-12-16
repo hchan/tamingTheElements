@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hash01 as grimHash01 } from './grim-fx';
-import { hash01, hashU32 } from './int-hash';
+import { fmix32, hash01, hashU32 } from './int-hash';
 import intHashSrc from './int-hash.ts?raw';
 
 function oldInline(a: number, b: number): number {
@@ -20,6 +20,11 @@ describe('int-hash', () => {
         expect(hash01(a, b)).toBeLessThan(1);
       }
     }
+  });
+  it('fmix32 matches the old ambient finaliser output (uint32)', () => {
+    expect(fmix32(86062605)).toBe(1958590721);
+    expect(fmix32(0)).toBe(0);
+    expect(fmix32(-1)).toBeGreaterThanOrEqual(0);
   });
   it('grim-fx re-exports the same hash01', () => {
     expect(grimHash01).toBe(hash01);
