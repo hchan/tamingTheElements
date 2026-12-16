@@ -84,6 +84,9 @@ describe('validateReplay', () => {
     expect(validateReplay(withInput('rulesetArcade', 0x1ffff)).ok).toBe(true);
     expect(validateReplay(withInput('', 1 << 16)).ok).toBe(false);
     expect(validateReplay(withInput('rulesetArcade', 1 << 17)).ok).toBe(false);
+    expect(validateReplay(withInput('rulesetArcade,yAssist', 0x3ffff)).ok).toBe(true);
+    expect(validateReplay(withInput('yAssist', 1 << 17)).ok).toBe(false);
+    expect(validateReplay(withInput('rulesetArcade,yAssist', 1 << 18)).ok).toBe(false);
     expect(validateReplay(withInput('', 1 << 14)).ok).toBe(false);
     expect(validateReplay(withInput('', 1 << 15)).ok).toBe(false);
   });

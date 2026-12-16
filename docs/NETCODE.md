@@ -4,7 +4,7 @@ Groundwork for player-vs-player. No real network code exists yet: the pure proto
 
 ## Design
 
-**Lockstep now, rollback next.** The sim is a deterministic 50 Hz function of `(state, [cmd0, cmd1])`, and a `Command` is 4 bytes on the wire (17 bits), so only inputs travel, never state.
+**Lockstep now, rollback next.** The sim is a deterministic 50 Hz function of `(state, [cmd0, cmd1])`, and a `Command` is 4 bytes on the wire (18 bits), so only inputs travel, never state.
 
 - `Transport` (`src/core/net/transport.ts`): `send(bytes)` / `receive()`. Contract is an unreliable, unordered datagram pipe (loss, duplication, reordering, delay all allowed).
 - `LockstepSession` (`src/core/net/session.ts`): the host calls `update(localCommand)` once per wall tick.

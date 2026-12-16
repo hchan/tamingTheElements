@@ -1,8 +1,19 @@
-import { BUFFER_TICKS, DOUBLE_TAP_TICKS, SUPER_CHORD_TICKS, SUPER_COST } from '../../../data/arcade';
-import { isArcade, now } from '../../clock';
+import { BUFFER_TICKS, DOUBLE_TAP_TICKS, HitStopCause, SUPER_CHORD_TICKS, SUPER_COST } from '../../../data/arcade';
+import { isArcade, isFrozen, now } from '../../clock';
 import { Cmd, inputMaskFor, type Command } from '../../commands';
 import type { EventSink } from '../../events';
-import { ARCADE_T, ARCADE_TEAM_BASE, ArcadeT, TEAM_COUNT, type SimState } from '../../state';
+import {
+  ARCADE_T,
+  ARCADE_TEAM_BASE,
+  ARCADE_WORLD_BASE,
+  ASSIST_T,
+  ASSIST_TEAM_BASE,
+  ArcadeT,
+  ArcadeW,
+  AssistT,
+  TEAM_COUNT,
+  type SimState,
+} from '../../state';
 import { chargeWeather, meterOf, meterOnCast } from './meter';
 
 /** Presses in `ArcadeT.pressTick` order (FUN-DESIGN 2.12); primary and secondary are also the ability slots 0 and 1. */
@@ -26,6 +37,8 @@ export const CHORD_FLAG = 1 << 15;
 const ATTACK = Cmd.primary | Cmd.secondary;
 /** Bits an Arcade match accepts: `prevCmd` keeps only these, so reserved bits never reach the hash. */
 const ARCADE_MASK = inputMaskFor({ rulesetArcade: true });
+/** Bits an Arcade match with the flag yAssist accepts: ARCADE_MASK plus bit 17 (assist). */
+const ASSIST_MASK = ARCADE_MASK | Cmd.assist;
 
 const teamBase = (team: number): number => ARCADE_TEAM_BASE + team * ARCADE_T;
 
@@ -58,6 +71,7 @@ function recordTeam(s: SimState, team: number, cmd: Command, g: number): void {
   const at = b + ArcadeT.pressTick;
   const rise = cmd & ~(a[b + ArcadeT.prevCmd] ?? 0);
   a[b + ArcadeT.prevCmd] = cmd;
+  if ((rise & Cmd.assist) !== 0) recordAssistPress(s, team, g);
   if (rise === 0) return;
   let used = a[b + ArcadeT.pressUsed] ?? 0;
   PRESS_BITS.forEach((bit, k) => {
@@ -94,13 +108,24 @@ function recordTeam(s: SimState, team: number, cmd: Command, g: number): void {
 }
 
 /**
+ * A rising assist edge (bit 17, only present with the flag yAssist) stores `g + 1` in `AssistT.pressTick` (FUN-DESIGN 2.31):
+ * a press during hit-stop is kept and fires once the clock runs, a press during a super freeze is dropped.
+ */
+function recordAssistPress(s: SimState, team: number, g: number): void {
+  if (isFrozen(s) && s.arcade[ARCADE_WORLD_BASE + ArcadeW.freezeKind] === HitStopCause.super) return;
+  s.assist[ASSIST_TEAM_BASE + team * ASSIST_T + AssistT.pressTick] = g + 1;
+}
+
+/**
  * The `input` slot's edge pass (FUN-DESIGN 2.12): runs every Arcade tick, frozen ones included, so a press made during
  * hit-stop is kept (the game clock stands still, so the freeze does not age it). No-op in Classic.
  */
 export function recordPresses(s: SimState, cmds: readonly [Command, Command]): void {
   if (!isArcade(s)) return;
   const g = now(s);
-  for (let team = 0; team < TEAM_COUNT; team++) recordTeam(s, team, (cmds[team] ?? 0) & ARCADE_MASK, g);
+  // The assist block exists only with the flag yAssist, so without it bit 17 never reaches `prevCmd` or the hash.
+  const mask = s.assist.length > 0 ? ASSIST_MASK : ARCADE_MASK;
+  for (let team = 0; team < TEAM_COUNT; team++) recordTeam(s, team, (cmds[team] ?? 0) & mask, g);
 }
 
 /**

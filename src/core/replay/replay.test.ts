@@ -16,7 +16,8 @@ describe('rle', () => {
 
   it('rejects malformed input', () => {
     expect(() => rleDecode([1])).toThrow();
-    expect(() => rleDecode([0x20000, 1])).toThrow();
+    expect(() => rleDecode([0x40000, 1])).toThrow(); // above CMD_MAX (18 bits)
+    expect(rleDecode([0x20000, 1])).toEqual([0x20000]); // bit 17 (assist) is in range
     expect(() => rleDecode([1, 0])).toThrow();
   });
 });

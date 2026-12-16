@@ -31,7 +31,7 @@ export interface Packet {
   readonly hashes: readonly HashEntry[];
 }
 
-/** Wire size: 1 match, 1 flags, 4 ack, 4 firstTick, 1 nInputs, 4*n inputs (u32: commands are 17 bits), 1 nHashes, 8*m hashes. */
+/** Wire size: 1 match, 1 flags, 4 ack, 4 firstTick, 1 nInputs, 4*n inputs (u32: commands are 18 bits), 1 nHashes, 8*m hashes. */
 export function encodePacket(p: Packet): Uint8Array {
   const n = Math.min(p.inputs.length, MAX_INPUTS_PER_PACKET);
   const m = Math.min(p.hashes.length, MAX_HASHES_PER_PACKET);

@@ -126,7 +126,7 @@ describe('sim properties: determinism', () => {
 
 describe('sim properties: command constants', () => {
   it('Classic command bits do not overlap the reserved mask; Arcade bits are Arcade-only', () => {
-    const { super: superBit, dash, guard, weather, charge, run, ...classic } = Cmd;
+    const { super: superBit, dash, guard, weather, charge, run, assist, ...classic } = Cmd;
     const all = Object.values(classic).reduce<Command>((m, b) => m | b, 0);
     expect(all & CMD_RESERVED_MASK).toBe(0);
     for (const bit of [superBit, dash, guard, weather, charge, run]) {
@@ -134,5 +134,11 @@ describe('sim properties: command constants', () => {
       expect(bit & inputMaskFor({ rulesetArcade: false })).toBe(0);
       expect(bit & inputMaskFor({ rulesetArcade: true })).toBe(bit);
     }
+    // Bit 17 (assist) is outside ARCADE_CMD_BITS: only Arcade with the flag yAssist accepts it.
+    expect(assist & CMD_RESERVED_MASK).toBe(assist);
+    expect(assist & ARCADE_CMD_BITS).toBe(0);
+    expect(assist & inputMaskFor({ rulesetArcade: true })).toBe(0);
+    expect(assist & inputMaskFor({ rulesetArcade: false, yAssist: true })).toBe(0);
+    expect(assist & inputMaskFor({ rulesetArcade: true, yAssist: true })).toBe(assist);
   });
 });

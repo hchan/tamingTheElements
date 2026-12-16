@@ -1721,7 +1721,7 @@ Packages 26 and 27 hang off 6 and 3 and can go anywhere after them. 28 packages 
      it.
   3. Each sim WP bumps the version, so old local playtest replays stop loading (already the policy; the replay store
      keeps 5).
-  4. Command bit reuse: bit 14 is `weather` (WP 29); bit 15 is `charge` (2.17) and bit 16 is `run` (2.29); the assist call (2.31) needs a new bit 17, which widens `CMD_MAX` (a SIM_VERSION bump).
+  4. Command bit reuse: bit 14 is `weather` (WP 29); bit 15 is `charge` (2.17) and bit 16 is `run` (2.29); the assist call (2.31) uses the new bit 17, which widens `CMD_MAX` to 0x3ffff. No SIM_VERSION bump until the go-live (S17b): the bit is masked off unless Arcade runs with the flag yAssist, so no hash moves while it is dark.
   5. Design risk: stun plus freeze abilities could make infinites. The juggle and stun caps and the property test guard
      against it.
   6. The fun gates can be gamed by tuning bots instead of the game. Rule: a WP that changes the AI and the gates must not

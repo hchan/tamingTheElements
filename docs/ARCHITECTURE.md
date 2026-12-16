@@ -191,8 +191,9 @@ Adding or reordering a system changes every hash: bump `SIM_VERSION` and re-reco
 
 ## Commands and agents
 
-A `Command` is a `u16` bitset per player per tick (`src/core/sim/commands.ts`: up, down, left, right, primary, secondary,
-capture, swap1..4; bits 11..15 reserved in Classic, while Arcade opens 11..15 for dash, guard, super, weather and charge; `inputMaskFor(flags)`
+A `Command` is an 18-bit set per player per tick (`src/core/sim/commands.ts`: up, down, left, right, primary, secondary,
+capture, swap1..4; bits 11..17 reserved in Classic, while Arcade opens 11..16 for dash, guard, super, weather, charge and run, and bit 17
+(assist) only with the flag yAssist; `inputMaskFor(flags)`
 gives the accepted bits for the net session and replay validation). An `Agent` (`src/core/agents/agent.ts`) turns a read-only `ObservationView` into a
 `Command`; it must be a pure function of the view plus its own memory and random stream (`AgentRng`, seeded from
 `view.matchSeed` and the side). Neither lives in `SimState`, and `collectCommands` only reads the world: `step` is the only
