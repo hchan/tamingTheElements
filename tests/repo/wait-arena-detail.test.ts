@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arenaTimeoutDetail } from '../e2e/support/wait';
+import { ARENA_WAIT_MS, arenaTimeoutDetail } from '../e2e/support/wait';
 
 describe('arenaTimeoutDetail', () => {
   it('names load and a scene that never became Arena', () => {
@@ -15,5 +15,12 @@ describe('arenaTimeoutDetail', () => {
   });
   it('notes a late ready and tolerates a bad load', () => {
     expect(arenaTimeoutDetail(Number.NaN, { scene: 'Arena', hasArena: true, viewsReady: true })).toBe('load1=?; viewsReady=true (became ready after the timeout)');
+  });
+});
+
+describe('ARENA_WAIT_MS', () => {
+  it('outlasts the 30 s action timeout but fits the 60 s default test timeout', () => {
+    expect(ARENA_WAIT_MS).toBeGreaterThan(30_000);
+    expect(ARENA_WAIT_MS).toBeLessThan(60_000);
   });
 });
