@@ -31,7 +31,7 @@ describe('builder:result with a missing gate log', () => {
   const run = (...args: string[]) => spawnSync(TSX, [CLI, '--exit', '0', ...args], { encoding: 'utf8', cwd: fixture, timeout: 120_000, env: { ...process.env, GIT_CEILING_DIRECTORIES: SCRATCH } });
   it('--gate skipped: gate log omitted, "none" or missing gives no warning and exit 0', () => {
     for (const extra of [[], ['--gate-log', 'none'], ['--gate-log', '.scratch/nope/missing.log']]) {
-      const r = run('--gate', 'skipped', '--reason', 'test', ...extra);
+      const r = run('--gate', 'skipped', '--reason', 'test', '--failing-first', 'gate-log-test', 'n/a', 'gate-log test', ...extra);
       // The fixture repo has no tools/ci/e2e-durations.json, so the srcTests guard prints its documented skip notice; nothing else is allowed.
       expect(r.stderr.trim()).toBe('guard skipped: tools/ci/e2e-durations.json unreadable');
       expect(r.status).toBe(0);
