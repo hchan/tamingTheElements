@@ -13,5 +13,8 @@ describe('canvasFraction', () => {
     expect(canvasFraction(9)).toBe(1);
     expect(canvasFraction(0.1)).toBeCloseTo(0.625);
     expect(canvasFraction(Number.NaN)).toBe(1);
+    expect(canvasFraction(0)).toBe(1);
+    expect(canvasFraction(-1)).toBe(1);
+    expect(canvasFraction(Number.POSITIVE_INFINITY)).toBe(1);
   });
 });
