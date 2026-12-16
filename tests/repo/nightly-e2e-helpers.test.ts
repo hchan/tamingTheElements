@@ -1,3 +1,4 @@
+import { totalmem } from 'node:os';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -129,7 +130,9 @@ describe('freeResources', () => {
   it('reports positive free RAM and disk for the repo', () => {
     const r = freeResources(resolve('.'));
     expect(r.freeRamMb).toBeGreaterThan(0);
+    expect(r.freeRamMb).toBeLessThanOrEqual(totalmem() / 1048576);
     expect(r.freeDiskGb).toBeGreaterThan(0);
+    expect(r.freeDiskGb).toBeLessThan(1e6);
   });
   it('leaves the disk field out for an unreadable path', () => {
     expect(freeResources(join(resolve('.scratch'), 'no-such-dir-xyz')).freeDiskGb).toBeUndefined();

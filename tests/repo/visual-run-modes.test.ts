@@ -43,7 +43,8 @@ describe('package.json visual scripts', () => {
     for (const [name, cmd] of visual) {
       const m = /tools\/visual\/run\.ts (\w+)/.exec(cmd);
       expect(m, name).not.toBeNull();
-      expect(visualPlaywrightArgs(m?.[1] ?? ''), name).toBeDefined();
+      const args = visualPlaywrightArgs(m?.[1] ?? '');
+      expect(Array.isArray(args) && args.length > 0 && args.every((a) => a !== ''), name).toBe(true);
     }
   });
 });

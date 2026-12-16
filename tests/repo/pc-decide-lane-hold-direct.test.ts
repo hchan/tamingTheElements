@@ -42,7 +42,7 @@ describe('shortHold', () => {
   });
   it('stops holding at the cap', () => {
     expect(shortHold(ask(), hot, PC_SHORT_HOLD_MAX_SEC)).toBeUndefined();
-    expect(shortHold(ask(), hot, PC_SHORT_HOLD_MAX_SEC - 1)).toBeDefined();
+    expect(shortHold(ask(), hot, PC_SHORT_HOLD_MAX_SEC - 1)).toMatchObject({ do: 'wait' });
   });
   it('does not hold at the load limit or with unknown load and idle full lane', () => {
     expect(shortHold(ask(), live({ load1: PC_SHORT_MAX_LOAD }), 0)).toBeUndefined();
