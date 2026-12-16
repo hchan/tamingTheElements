@@ -26,7 +26,7 @@ const FLAT = 0.6;
 const BAR_W = 26;
 const BONE_LEN = 16;
 
-export interface ChimePose {
+interface ChimePose {
   /** Chime size 0..1 of full. */
   readonly size: number;
   /** Sway amplitude (radians) of the hanging bones. */

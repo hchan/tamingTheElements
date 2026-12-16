@@ -14,7 +14,7 @@ const BACK_DEPTH = -0.2;
 const FRONT_DEPTH = 6.15;
 const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 
-export interface StatusRingProbe {
+interface StatusRingProbe {
   readonly rings: readonly { id: number; status: number; scale: number }[];
 }
 const states = new WeakMap<Phaser.Scene, () => StatusRingProbe>();

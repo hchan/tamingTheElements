@@ -11,7 +11,7 @@ const CHAT_MODE_LABELS: Readonly<Record<ChatMode, string>> = {
   off: 'Off',
 };
 
-export const CHAT_MODE_HINTS: Readonly<Record<ChatMode, string>> = {
+const CHAT_MODE_HINTS: Readonly<Record<ChatMode, string>> = {
   everyone: 'You will see and send all messages.',
   emotes: 'You will only see and send emotes, not text messages.',
   off: 'Chat is off. You will not see or send messages.',

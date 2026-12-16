@@ -16,7 +16,7 @@ export interface MusicOscillator extends NodeLike {
   stop(when?: number): void;
   onended?: (() => void) | null;
 }
-export interface MusicGain extends NodeLike {
+interface MusicGain extends NodeLike {
   gain: Param;
 }
 

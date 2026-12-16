@@ -35,7 +35,7 @@ export interface Mote { readonly x: number; readonly y: number; readonly r: numb
 const fade = (t: number, reduced: boolean): number => (reduced ? 0.85 : t < 0.12 ? t / 0.12 : 1 - ((t - 0.12) / 0.88) ** 2);
 const side = (dir: number): number => (dir >= 3 && dir <= 5 ? -1 : 1);
 
-export interface BellFx {
+interface BellFx {
   /** Ring centre and the radii of the rolling rings with their own alpha (outer fades first). */
   readonly centre: { x: number; y: number };
   readonly rings: readonly { r: number; a: number }[];

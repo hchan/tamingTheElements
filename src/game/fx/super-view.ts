@@ -36,7 +36,7 @@ export interface SuperCaster {
 }
 
 /** Read-out for the test probe: the frame, the texts shown and the camera zoom over the fit zoom. */
-export type SuperState = SuperFrame & {
+type SuperState = SuperFrame & {
   readonly name: string;
   readonly sub: string;
   readonly camZoom: number;

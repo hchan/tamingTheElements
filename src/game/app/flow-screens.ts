@@ -152,7 +152,7 @@ function cinematicScreen(ctx: FlowCtx, onEnd: (life: { disposed: boolean }, node
 }
 
 /** The battle screen owns the Phaser game: mount creates it, unmount destroys it (exit-to-menu). */
-export function battleScreen(ctx: FlowCtx): Screen {
+function battleScreen(ctx: FlowCtx): Screen {
   let node: HTMLElement | undefined;
   let game: GameHandle | undefined;
   const life = {

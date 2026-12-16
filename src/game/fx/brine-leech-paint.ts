@@ -21,7 +21,7 @@ const FLAT = 0.6;
 /** Body length (px) at full size. */
 const LEN = 34;
 
-export interface LeechPose {
+interface LeechPose {
   /** Spine offsets from the leech's centre (px), tail first, head last; the head leads toward +x. */
   readonly xs: readonly number[];
   readonly ys: readonly number[];

@@ -73,7 +73,7 @@ export interface DefenceSink {
   say(line: Announcement): void;
 }
 
-export interface DefenceOptions {
+interface DefenceOptions {
   readonly reducedMotion: () => boolean;
   /** Team of a fighter (0 is the player), for the live-region wording. */
   readonly teamOf: (id: number) => number;

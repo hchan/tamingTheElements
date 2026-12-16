@@ -30,7 +30,7 @@ export function frameDataFor(sprite: string, cooldownTicks: number): FrameData |
 }
 
 /** A readout with the move's name; `team` is the side that cast it (0 the player, 1 the practice foe). */
-export interface CastFrameData extends FrameData {
+interface CastFrameData extends FrameData {
   readonly label: string;
   readonly team: number;
 }
