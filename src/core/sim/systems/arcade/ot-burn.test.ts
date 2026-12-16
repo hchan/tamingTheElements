@@ -71,9 +71,12 @@ describe('OT1 burn rider', () => {
 });
 
 describe('bleed rider default', () => {
-  it('BLEED_ENABLED is off: rock-pellet leaves nothing even with the flag on', () => {
+  it('BLEED_ENABLED is on (SIM_VERSION 166): rock-pellet bleeds with the flag on and leaves nothing with it off', () => {
     const w = duel(true);
     hit(w, def('rock-pellet'));
-    expect(hasStatus(w.state, VICTIM, StatusId.bleed)).toBe(false);
+    expect(hasStatus(w.state, VICTIM, StatusId.bleed)).toBe(true);
+    const off = duel(false);
+    hit(off, def('rock-pellet'));
+    expect(hasStatus(off.state, VICTIM, StatusId.bleed)).toBe(false);
   });
 });
