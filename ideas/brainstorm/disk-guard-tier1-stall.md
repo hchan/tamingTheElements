@@ -1,4 +1,7 @@
 ---
+status: idea
+added: 2026-12-15
+sim: no
 priority: medium
 size: S
 ---
