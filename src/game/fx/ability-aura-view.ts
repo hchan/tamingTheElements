@@ -23,7 +23,7 @@ import { AURAS, LASH_TICKS, SNAG_ROPE_COLOR, SNAG_SPRITE, auraPolys, POP_TICKS, 
 const DEPTH = 6;
 const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 
-export interface AbilityFxProbe {
+interface AbilityFxProbe {
   readonly auras: readonly { id: number; kind: string; shape: string }[];
   /** Pops with their on-screen top (world `y`/`top`; HUD px `hudTop`, `hudX0`..`hudX1`) and the HUD y they must stay below (`ceil`). */
   readonly pops: readonly { id: number; word: string; x: number; y: number; top: number; hudTop: number; hudX0: number; hudX1: number; ceil: number }[];

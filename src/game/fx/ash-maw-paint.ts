@@ -23,7 +23,7 @@ const HALF_W = 24;
 /** Tooth height (px) at full size. */
 const TOOTH = 14;
 
-export interface MawPose {
+interface MawPose {
   /** Mound size 0..1 of full. */
   readonly mound: number;
   /** Jaw gap 0..1 (1 wide open, 0 shut). */

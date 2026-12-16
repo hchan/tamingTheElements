@@ -30,7 +30,7 @@ export const farFrame = (stage: number): string => `far:${String(stage)}`;
 export const crowdFrame = (stage: number, k: number): string => `crowd:${String(stage)}:${String(k)}`;
 export const flyFrame = (stage: number, k: number): string => `fly:${String(stage)}:${String(k)}`;
 
-export interface FrameRect {
+interface FrameRect {
   readonly name: string;
   readonly x: number;
   readonly y: number;

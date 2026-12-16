@@ -5,7 +5,7 @@ import { swapSeconds } from './swap-notice';
  * refusal event, so the reason comes from `RenderArcade.supportReadyIn` / `benchHealState`, as swap-notice.ts does for swaps.
  * Text, never colour alone.
  */
-export interface BenchHealView {
+interface BenchHealView {
   /** Down was held, so the press is the partner chord. */
   readonly down: boolean;
   readonly hasPartner: boolean;

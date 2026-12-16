@@ -21,7 +21,7 @@ export const DEVIL_STATIC_T = 1.3;
 /** Ground perspective: decals are this much flatter than wide. */
 const FLAT = 0.6;
 
-export interface DevilPose {
+interface DevilPose {
   /** Whirl size 0..1 of full. */
   readonly size: number;
   /** Funnel height factor: low skirt in idle, tall when the shove fires. */

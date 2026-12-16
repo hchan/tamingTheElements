@@ -237,7 +237,7 @@ export function shakeBoost(strength: number): number {
 export const CORE_MS = 130;
 const CORE_RADIUS = [20, 26, 34, 44] as const;
 
-export interface CoreFrame {
+interface CoreFrame {
   /** Radius in logical px. */
   readonly radius: number;
   readonly alpha: number;

@@ -30,7 +30,7 @@ export const IDLE_FRAMES: readonly string[] = Object.values(IDLE_SHAPES).flat().
 export const LineKind = { arc: 1, crack: 2, sheen: 3, sonar: 4 } as const;
 export const LINE_STRIDE = 6; // x1, y1, x2, y2, alpha, kind
 
-export interface TierCaps {
+interface TierCaps {
   readonly parts: number;
   readonly bolts: number;
   readonly segs: number;

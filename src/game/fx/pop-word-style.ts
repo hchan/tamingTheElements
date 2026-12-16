@@ -7,7 +7,7 @@ import { LURE_POP } from './glimmaw-fx';
 import { BELL_POP, PULL_POP } from './hyalia-zephra-abyssor-fx';
 
 /** Look of an arena pop word (pure; the view turns it into a Phaser text). SNAG and unlisted words are pale parchment with a thick dark outline. */
-export interface PopWordStyle { label: string; color: string; stroke: string; strokeThickness: number }
+interface PopWordStyle { label: string; color: string; stroke: string; strokeThickness: number }
 
 export function popWordStyle(word: string): PopWordStyle {
   const heal = word === 'HEAL';
