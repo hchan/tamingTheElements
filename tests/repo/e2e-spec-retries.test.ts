@@ -26,7 +26,7 @@ describe('per-spec e2e retries', () => {
   it('detects retries in describe.configure and test.use on an inline string', () => {
     expect(retriesOffenders({ 'a.spec.ts': 'test.describe.configure({ retries: 3 });' })).toEqual(['a.spec.ts']);
     expect(retriesOffenders({ 'b.spec.ts': 'test.use({ viewport: null, retries: 1 });' })).toEqual(['b.spec.ts']);
-    expect(retriesOffenders({ 'c.spec.ts': 'test.describe.configure({ timeout: 1 }); // a press retries' })).toEqual([]);
+    expect(retriesOffenders({ 'c.spec.ts': 'test.describe.configure({ workers: 1 }); // a press retries' })).toEqual([]);
   });
 
   it('only allowlisted specs set retries, and no allowlist entry is stale', () => {
