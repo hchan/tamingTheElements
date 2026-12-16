@@ -88,11 +88,11 @@ export function probeTtlSec(env: Record<string, string | undefined>): number {
   if (raw === undefined || !/^\d+$/.test(raw)) return DEFAULT_PROBE_TTL_SEC;
   return Math.min(Number(raw), MAX_PROBE_TTL_SEC);
 }
-export const LOAD_BUSY = 10;
-export const MEM_BASE_MB = 2048;
-export const MEM_PER_WORKER_MB = 1536;
-export const DISK_MIN_GB = 10;
-export const FRAMES_STALL_WINDOW_SEC = 600;
+const LOAD_BUSY = 10;
+const MEM_BASE_MB = 2048;
+const MEM_PER_WORKER_MB = 1536;
+const DISK_MIN_GB = 10;
+const FRAMES_STALL_WINDOW_SEC = 600;
 
 const BODY = String.raw`
 BASE=$HOME/tte-offload

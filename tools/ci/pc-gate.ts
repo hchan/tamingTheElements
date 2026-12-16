@@ -73,10 +73,10 @@ export interface Deps {
 
 /** Hard cap for one tick (launchd never starts a new run while a hung one lives: 2026-12-01 15:13-17:10 silence). */
 export const TICK_MAX_MS = 240_000;
-export const WATCHDOG_EXIT_CODE = 124;
+const WATCHDOG_EXIT_CODE = 124;
 
 /** Largest delay Node's setTimeout accepts; above it the timer fires after about 1 ms. */
-export const TIMER_MAX_MS = 2_147_483_647;
+const TIMER_MAX_MS = 2_147_483_647;
 
 /** Lenient parse: plain decimal digits, a positive value within the timer limit, else the default. */
 export function tickMaxMs(env: Env): number {

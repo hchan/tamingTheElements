@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { JOB_ID_RE } from './pc-job';
 
-export const DEFAULT_MAX_BYTES = 600 * 1024 * 1024; // raised 2026-11-23: unpushed art commits made the bundle 231 MB; size is not a concern (owner)
+const DEFAULT_MAX_BYTES = 600 * 1024 * 1024; // raised 2026-11-23: unpushed art commits made the bundle 231 MB; size is not a concern (owner)
 
 export interface PlanOptions {
   /** Ignored paths (relative to cwd) to force-add to the snapshot. */
