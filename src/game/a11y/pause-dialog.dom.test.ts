@@ -152,7 +152,8 @@ describe('createPauseDialog (DOM)', () => {
     const host = document.createElement('div');
     document.body.append(host);
     dialog = open({ host });
-    expect(host.querySelector('#pauseOverlay')).not.toBeNull();
+    expect(host.querySelector('#pauseOverlay')?.parentElement).toBe(host);
+    expect(document.body.querySelectorAll('#pauseOverlay')).toHaveLength(1);
   });
 
   it('Escape asks for a pause when closed (not in a text field), and Restart and the Pause button are wired', () => {

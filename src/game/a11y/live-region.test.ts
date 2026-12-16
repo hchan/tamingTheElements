@@ -70,6 +70,7 @@ describe('createLiveRegion', () => {
     region.speak('late', false);
     region.destroy();
     queued.shift()?.();
+    expect(nodes).toHaveLength(2);
     expect(nodes.every((n) => n.removed)).toBe(true);
     expect(nodes[0]?.textContent).toBe('');
   });

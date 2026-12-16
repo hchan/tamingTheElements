@@ -38,7 +38,9 @@ describe('announcementsFor', () => {
     expect(text(ended(0, TrapReason.timeout))).toBe('Your Gust expired.');
     expect(announcementsFor([ended(1, TrapReason.timeout)])).toEqual([]);
     expect(text(ended(1, TrapReason.doused))).toBe('Enemy Gust doused.');
-    expect(announcementsFor([placed(0, 3), ended(1, TrapReason.doused)]).every((a) => !a.important)).toBe(true);
+    const polite = announcementsFor([placed(0, 3), ended(1, TrapReason.doused)]);
+    expect(polite.map((a) => a.text)).toEqual(['Your Spike placed.', 'Enemy Gust doused.']);
+    expect(polite.every((a) => !a.important)).toBe(true);
   });
   it('trap lines are rate-limited by the Announcer: the same line is not repeated inside the window, a burst keeps at most 3', () => {
     let now = 0;

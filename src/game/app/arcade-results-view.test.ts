@@ -95,7 +95,7 @@ describe('resultsScreenView', () => {
   it('offers Download replay only with a replay, and wires rematch and change', () => {
     expect(view(result('win')).querySelector('#downloadReplay')).toBeNull();
     const withReplay = result('win', {}, { replay: {} as NonNullable<ArcadeResult['replay']> });
-    expect(view(withReplay).querySelector('#downloadReplay')).not.toBeNull();
+    expect(view(withReplay).querySelector('#downloadReplay')?.textContent).toBe('Download replay');
     const rematch = vi.fn();
     const change = vi.fn();
     const page = resultsScreenView(result('win'), rematch, change);
