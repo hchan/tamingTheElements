@@ -88,12 +88,23 @@ export function commitMention(slug: string, known: KnownWork): string | undefine
   return hit ? `named in commit: ${hit}` : undefined;
 }
 
+/** Stale-brief problems: a block whose slug has an ideas/done or ideas/in-progress file, or is named `(<slug>)` or by a merge subject in `known.commitSubjects`/`mergeSubjects`. A block carrying `dropped` is exempt. */
+export function alreadyDoneProblems(text: string, known: KnownWork, inProgress: ReadonlySet<string> = new Set()): string[] {
+  const out: string[] = [];
+  for (const b of parseScoutBriefs(text)) {
+    if (/\bdropped\b/i.test(b.lines.join('\n'))) continue;
+    const why = inProgress.has(b.slug) ? 'already in ideas/in-progress' : knownReason(b.slug, known) ?? commitMention(b.slug, known);
+    if (why) out.push(`STALE ${b.slug}: ${why} (mark pool: ... dropped to keep)`);
+  }
+  return out;
+}
+
 /** Real inputs: ideas/done file names, `git log main --merges` subjects and the last 300 non-merge subjects. */
 export function readKnownWork(): KnownWork {
   const done = new Set<string>();
   try { for (const f of readdirSync('ideas/done')) if (f.endsWith('.md')) done.add(f.slice(0, -3)); } catch { /* no done dir */ }
   const r = spawnSync('git', ['log', 'main', '--merges', '--format=%s'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  const c = spawnSync('git', ['log', 'main', '--no-merges', '-n', '300', '--format=%s'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const c = spawnSync('git', ['log', 'main', '--no-merges', '-n', '3000', '--format=%s'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return { doneSlugs: done, mergeSubjects: r.stdout.split('\n').filter(Boolean), commitSubjects: c.stdout.split('\n').filter(Boolean) };
 }
 
@@ -134,7 +145,11 @@ if (process.argv[1]?.endsWith('scout-brief-check.ts')) {
   let text: string;
   try { text = readFileSync(file, 'utf8'); } catch { console.error(`cannot read ${file}`); process.exit(2); }
   const problems = scoutBriefProblems(text);
-  const classes = classLines(classifySlugs(scoutSlugs(text), spawnPoolVerdict, readKnownWork(), scoutNewSlugs(text)));
-  for (const p of [...problems, ...classes, ...scoutBriefWarnings(text, existsSync)]) console.log(p);
-  process.exit(problems.length || classes.some((l) => l.startsWith('DROP')) ? 1 : 0);
+  const known = readKnownWork();
+  const classes = classLines(classifySlugs(scoutSlugs(text), spawnPoolVerdict, known, scoutNewSlugs(text)));
+  let inProg = new Set<string>();
+  try { inProg = new Set(readdirSync('ideas/in-progress').filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3))); } catch { /* none */ }
+  const stale = alreadyDoneProblems(text, known, inProg);
+  for (const p of [...problems, ...stale, ...classes, ...scoutBriefWarnings(text, existsSync)]) console.log(p);
+  process.exit(problems.length || stale.length || classes.some((l) => l.startsWith('DROP')) ? 1 : 0);
 }
