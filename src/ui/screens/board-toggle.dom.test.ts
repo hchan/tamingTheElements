@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CharacterId } from '@core/index';
 import { arcadePickView, type PickValues } from './arcade-versus';
 import { tourPickView } from './tour';
+import { boardToggleRow, isBoardOn } from './board-toggle';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -120,5 +121,20 @@ describe('Board toggle', () => {
       expect(row?.textContent).not.toMatch(BANNED);
       document.body.replaceChildren();
     }
+  });
+});
+
+describe('isBoardOn', () => {
+  const spec = { id: 'boardOnBox', label: 'Board', sub: 'sub' };
+  it('is undefined without a spec', () => {
+    expect(isBoardOn(document, null)).toBeUndefined();
+    expect(isBoardOn(document, undefined)).toBeUndefined();
+  });
+  it('is false when the element is missing', () => { expect(isBoardOn(document, spec)).toBe(false); });
+  it('reads the checkbox state', () => {
+    document.body.append(boardToggleRow(spec, true));
+    expect(isBoardOn(document, spec)).toBe(true);
+    (document.getElementById(spec.id) as HTMLInputElement).checked = false;
+    expect(isBoardOn(document, spec)).toBe(false);
   });
 });

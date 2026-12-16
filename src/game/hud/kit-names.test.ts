@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_ABILITIES, CHARACTERS, Cmd, GNARLROOT_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, SIGNATURE_TRAP_TEXT, SLIME_OWNER, STONE_SHELL_ENABLED, TUSK_OWNER, URCHIN_OWNER, type RenderActionBar } from '@core/index';
-import { abilityNameOfSprite, abilityShortOfSprite, trapNameOfElement, trapShortOfElement, trapTextOfElement, signatureTrapName, REAL_TRAP_FLAGS, NEWER_TRAP_OWNERS } from './kit-names';
+import { abilityDefOfSprite, abilityNameOfSprite, abilityShortOfSprite, trapNameOfElement, trapShortOfElement, trapTextOfElement, signatureTrapName, REAL_TRAP_FLAGS, NEWER_TRAP_OWNERS } from './kit-names';
 import { abilityNote, buildSlots, slotTip, trapNote, DEFAULT_KEY_LABELS, type ArcadeBar } from './action-bar';
 
 const SPRITES: Record<string, string> = Object.fromEntries(ALL_ABILITIES.map((d) => [d.id, d.sprite]));
@@ -141,3 +141,14 @@ describe('newer trap flags wired from core', () => {
     for (const [flag, owner] of Object.entries(NEWER_TRAP_OWNERS)) expect(signatureTrapName(owner, all), flag).toBe(names[flag as keyof typeof names]);
   });
 });
+
+describe('abilityDefOfSprite', () => {
+  it('is undefined for empty and unknown sprites', () => {
+    expect(abilityDefOfSprite('')).toBeUndefined();
+    expect(abilityDefOfSprite('no-such-sprite')).toBeUndefined();
+  });
+  it('returns the def with the same id for every ability sprite', () => {
+    for (const d of ALL_ABILITIES) expect(abilityDefOfSprite(d.sprite)?.id, d.id).toBe(BY_ID_SPRITE.get(d.sprite));
+  });
+});
+const BY_ID_SPRITE = new Map<string, string>(ALL_ABILITIES.map((d) => [d.sprite, d.id]));
