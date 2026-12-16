@@ -68,7 +68,7 @@ export interface GateQueue {
   /** Job exit code once final, undefined while still queued or running. Throws when the PC is unreachable. */
   poll(rawId: string): Promise<number | undefined>;
   fetch(rawId: string, dest: string): Promise<void>;
-  cancel(rawId: string): Promise<void>;
+  cancel(rawId: string, reason?: string): Promise<void>;
   /** True when the job is still waiting behind others in its lane (not executing). Absent or throwing: unknown, treated as not queued. */
   queued?(rawId: string): Promise<boolean>;
   /** Jobs waiting ahead of the job in its lane (0 = executing or next). Used by `status` to show the live place. */
@@ -92,7 +92,7 @@ export function realQueue(env: Readonly<Record<string, string | undefined>>, rep
     submit: async (id, dir, priority) => abortAfter(q().submitRaw(lane, id, dir, priority, false, { kind: 'gate' }), CALL_TIMEOUT_MS),
     poll: (rawId) => withTimeout(q().waitRaw(rawId), POLL_TIMEOUT_MS),
     fetch: async (rawId, dest) => abortAfter(q().fetchRaw(rawId, dest), CALL_TIMEOUT_MS),
-    cancel: async (rawId) => abortAfter(q().cancelRaw(rawId), CALL_TIMEOUT_MS),
+    cancel: async (rawId, reason) => abortAfter(q().cancelRaw(rawId, reason), CALL_TIMEOUT_MS),
     state: async (rawId) => abortAfter(q().jobState?.(rawId) ?? Promise.reject(new CtlError('job state unsupported', NOT_RUN_UNREACHABLE)), CALL_TIMEOUT_MS),
     queued: async (rawId) => (await abortAfter(q().ahead(rawId), CALL_TIMEOUT_MS)) > 0,
     ahead: async (rawId) => abortAfter(q().ahead(rawId), CALL_TIMEOUT_MS),

@@ -168,12 +168,12 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
         lastDown = now();
         const down = await d.down().catch(() => undefined);
         if (down) {
-          await d.queue.cancel(rawId).catch(() => undefined);
+          await d.queue.cancel(rawId, "gate-pc: PC went down").catch(() => undefined);
           return stop(`${down.line}; job ${rawId} cancelled`);
         }
       }
       if (now() - t0 > PC_WAIT_MS) {
-        await d.queue.cancel(rawId).catch(() => undefined);
+        await d.queue.cancel(rawId, `gate-pc: job over ${String(PC_WAIT_MS / 60_000)} min`).catch(() => undefined);
         return stop(`job over ${String(PC_WAIT_MS / 60_000)} min, cancelled`);
       }
       await sleep(PC_POLL_MS);

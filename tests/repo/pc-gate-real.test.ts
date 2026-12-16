@@ -132,9 +132,9 @@ describe('realQueue', () => {
     h.queueClient.mockReturnValue(c);
     const q = realQueue({}, '/r');
     await q.fetch('raw', '/dest');
-    await q.cancel('raw');
+    await q.cancel('raw', 'why');
     expect(c.fetchRaw).toHaveBeenCalledWith('raw', '/dest');
-    expect(c.cancelRaw).toHaveBeenCalledWith('raw');
+    expect(c.cancelRaw).toHaveBeenCalledWith('raw', 'why');
     c.ahead.mockResolvedValue(0);
     expect(await q.queued?.('raw')).toBe(false);
     c.ahead.mockResolvedValue(2);

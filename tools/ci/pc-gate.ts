@@ -236,7 +236,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         }
         let unreachable = false;
         try {
-          if (s.rawId) await d.queue.cancel(s.rawId);
+          if (s.rawId) await d.queue.cancel(s.rawId, `pc-gate supersede: ${dec.reason}`);
         } catch (e) {
           d.out(`pc-gate: cancel failed (${errText(e)})\n`);
           unreachable = isUnreachableError(errText(e));

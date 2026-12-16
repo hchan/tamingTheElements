@@ -114,7 +114,7 @@ export async function runCheckPc(d: CheckDeps): Promise<number> {
       if (!first) out(redact(log.split('\n').slice(-40).join('\n')));
       return 1;
     }
-    if (now() - t0 > PC_WAIT_MS) { await d.queue.cancel(rawId).catch(() => undefined); out('check:pc: PC job over 60 min, cancelled'); return 94; }
+    if (now() - t0 > PC_WAIT_MS) { await d.queue.cancel(rawId, "check:pc over 60 min").catch(() => undefined); out('check:pc: PC job over 60 min, cancelled'); return 94; }
   }
 }
 
