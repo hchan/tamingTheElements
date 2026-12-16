@@ -35,10 +35,12 @@ export interface MatchEndSchedule {
  * clock runs several times slower than real time and the results could take many seconds to arrive.
  */
 export function scheduleMatchEnd(o: MatchEndSchedule): void {
-  const t = o.setTimeout(o.onEnd, END_DELAY_MS);
-  o.cleanups.push(() => { o.clearTimeout(t); });
+  // Call the timers unbound: the browser's native setTimeout throws "Illegal invocation" when `this` is this options object.
+  const { setTimeout: set, clearTimeout: clear } = o;
+  const t = set(o.onEnd, END_DELAY_MS);
+  o.cleanups.push(() => { clear(t); });
   if (o.stageFade) {
-    const f = o.setTimeout(o.fadeOut, END_DELAY_MS - STAGE_FADE_MS);
-    o.cleanups.push(() => { o.clearTimeout(f); });
+    const f = set(o.fadeOut, END_DELAY_MS - STAGE_FADE_MS);
+    o.cleanups.push(() => { clear(f); });
   }
 }

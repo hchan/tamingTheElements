@@ -76,7 +76,7 @@ export function mountLazyViews(d: LazyViewDeps): void {
     });
     // The stage hazard telegraph (stage-selection-hazards, its own lazy chunk).
     optional(import('../fx/hazard-view'), (m) => {
-      if (d.hudCurrent()) m.mountHazardView(scene, view, reduced);
+      if (d.hudCurrent()) m.mountHazardView(scene, view, reduced, say);
     });
     // The ambient sky overlays (weather-d2-overlays-view, its own lazy chunk); idle until the D1 view or a test sets a state.
     optional(import('../fx/ambient-overlays-view'), (m) => {

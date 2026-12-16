@@ -1,4 +1,5 @@
 import { SERIF_FONT } from './fx-font';
+import type { Announcement } from '../a11y/announcer';
 import type Phaser from 'phaser';
 import { EntityFlag, HAZARD_VIEW_STRIDE, type RenderView } from '@core/index';
 import { chevrons, edgeArrows, edgeChevron, rockChevrons, tideCountdown, vChevrons, type Gfx } from './hazard-marks';
@@ -209,7 +210,7 @@ function drawDust(g: Gfx, glow: Gfx, p: HazardDraw, dust: NonNullable<ReturnType
 }
 
 
-export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean): void {
+export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean, say: (a: Announcement) => void): void {
   let parts: { g: Gfx; glow: Gfx } | undefined;
   let markers: HazardMarker[] = [];
   let chipProbe: HazardMarker['chip'];
@@ -217,17 +218,8 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
   let announcedKind = 0;
   let strikeTick = -1000;
   let wasWarn = false;
-  let live: HTMLElement | undefined;
   const announce = (kind: number): void => {
-    if (typeof document === 'undefined') return;
-    if (!live) {
-      live = document.createElement('div');
-      live.setAttribute('role', 'status');
-      live.setAttribute('data-hazard-live', '');
-      live.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap';
-      document.body.appendChild(live);
-    }
-    live.textContent = hazardAnnouncement(kind);
+    say({ key: `hazard${String(kind)}`, text: hazardAnnouncement(kind), important: false });
   };
 
   let text: Phaser.GameObjects.Text | undefined;
@@ -318,8 +310,6 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     text = undefined;
     avoid(undefined);
     parts = undefined;
-    live?.remove();
-    live = undefined;
   };
   arena.events.on('postupdate', draw);
   arena.events.once('shutdown', off).once('destroy', off);

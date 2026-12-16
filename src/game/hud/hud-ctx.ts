@@ -10,6 +10,8 @@ export interface HudFlags {
   highContrast: boolean;
   /** Reduced motion (accessibility pref): steady glows, no pulses. */
   reduceMotion: boolean;
+  /** Show the floating damage numbers (device-local setting; default on). */
+  showNumbers: boolean;
   /** Last frame's delta in ms. */
   frameMs: number;
   /** Frames drawn since the scene started. */
@@ -21,7 +23,7 @@ export interface HudFlags {
 /** Nominal 60 fps frame length in ms. */
 export const NOMINAL_FRAME_MS = 1000 / 60;
 
-export const newHudFlags = (): HudFlags => ({ highContrast: false, reduceMotion: false, frameMs: NOMINAL_FRAME_MS, frame: 0, arcade: false });
+export const newHudFlags = (): HudFlags => ({ highContrast: false, reduceMotion: false, showNumbers: true, frameMs: NOMINAL_FRAME_MS, frame: 0, arcade: false });
 
 /** The same already-installed engraved serif the action bar, timer and banners use (no new font files). */
 export const HUD_FONT = SERIF_FONT;
