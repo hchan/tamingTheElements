@@ -1,7 +1,7 @@
 /**
  * Gem outlines per element (G4 prep, docs/design/element-gems.md "Readability"). The shape differs per element, not only the
  * colour: fire = triangle, air = arrowhead, earth = square, water = octagon (round stand-in, no trig). Procedural Graphics
- * only; the draw is duck-typed so a test can record it. Not mounted until G1 (the sim gem block) lands.
+ * only; the draw is duck-typed so a test can record it. Drawn by `gem-view.ts`.
  */
 export type GemElement = 'fire' | 'air' | 'earth' | 'water';
 
