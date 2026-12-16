@@ -89,7 +89,7 @@ describe('pre-push-local-ci.sh', () => {
         FAKE_BIN: bin,
         FAKE_RC: '0',
         ...env,
-      }, timeout: 300_000 });
+      }, timeout: 230_000 });
     return { code: r.status, out: r.stdout, err: r.stderr };
   };
 
