@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { SIM_VERSION } from '@core/menu-index';
 import type { ArenaLaunch, PlaybackControls, PlaybackStatus } from '../scenes/launch';
 import type { ReplayStore } from '../platform/storage/replay-store';
+import { byIdAs as $ } from '@ui/typed-byid-testkit';
 
 const h = vi.hoisted(() => ({
   webgl: true,
@@ -59,12 +60,6 @@ function mount(over: Partial<ViewerDeps> = {}): { unmount: () => void } {
   unmounts.push(() => { screen.unmount(); });
   return screen;
 }
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- test helper: the caller names the element type
-const $ = <T extends HTMLElement>(id: string): T => {
-  const e = host.querySelector<T>(`#${id}`);
-  if (!e) throw new Error(id);
-  return e;
-};
 // Node reports unhandled rejections after the microtask queue drains, so wait one setImmediate turn (not a timer sleep).
 const nextMacrotask = (): Promise<void> =>
   new Promise((done) => { (globalThis as unknown as { setImmediate: (f: () => void) => void }).setImmediate(done); });
