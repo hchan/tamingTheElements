@@ -35,7 +35,7 @@ const clock = (now: number, alive: (p: number) => boolean): Clock => ({ now: () 
 const SLOT_CMD = ['--import', 'tsx', 'tools/ci/browser-slot.ts'];
 const baseEnv = (extra: Record<string, string>): NodeJS.ProcessEnv => ({ ...process.env, CI: '', TTE_BROWSER_SLOT_HELD: '', TTE_BROWSER_LOCK_ROOT: root, ...extra });
 
-// Leak guard (ideas/brainstorm/pc-gate-find-leaking-vitest-worker.md): main() run IN the vitest worker called setPriority(0, 19) on the
+// Leak guard (ideas/done/pc-gate-find-leaking-vitest-worker.md): main() run IN the vitest worker called setPriority(0, 19) on the
 // worker itself (it can never be raised again without privilege) and removeAllListeners on SIGINT/SIGTERM/SIGHUP, which drops the
 // pool's own handlers; on the loaded PC the niced worker then missed its teardown timeout ("Timeout terminating forks worker for
 // test files tests/repo/browser-slot.test.ts") and the unit lane waited out its cap. main() is therefore only run in a child.

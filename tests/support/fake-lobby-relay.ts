@@ -1,5 +1,5 @@
 /**
- * In-memory lobby relay double (ideas/in-progress/lobby-02-fake-relay.md). It mirrors the backend lobby design so the client
+ * In-memory lobby relay double (ideas/done/lobby-02-fake-relay.md). It mirrors the backend lobby design so the client
  * lobby slices can be tested without a server: host, join, list, leave, room-scoped frames and chat, expiry on an injected
  * clock. Plain local types on purpose: lobby-01 owns the real protocol file, swap `LOBBY_ERRORS` for its codec constants then.
  * All numbers live in `LOBBY_LIMITS` (they may move when the server spec lands). No network, no wall clock, no hosts.
