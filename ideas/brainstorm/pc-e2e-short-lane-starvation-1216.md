@@ -16,3 +16,5 @@ Acceptance: design note decided (ETA line vs priority); a follow-up build idea i
 ## Status 2026-12-16
 
 Built: `e2e owed:` line on abandoned wait or cancel, plus a queue position line per poll (tools/ci/e2e-route-remote.ts). Open: ETA (no duration data from the queue client) and short-lane priority over idle holders; the unbounded short wait (no Mac fallback) still never gives up.
+
+- Triage 2026-12-16 (brainstorm-stale-triage-1216): partly built (6f9fb20f3, on main); ETA and short-lane priority are design decisions that still need a call, so the idea stays open.
