@@ -60,6 +60,7 @@ describe('Arcade 2v2 tag team (WP-arcade-tag-view)', () => {
     }
     expect(ended).toBe(true);
     expect(tagIns.length).toBeGreaterThan(0);
+    expect(tagIns.every((t) => t === 0 || t === 1)).toBe(true);
     if (tagIns.includes(1)) expect(after).toBeGreaterThan(0);
   });
 

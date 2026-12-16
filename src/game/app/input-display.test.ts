@@ -141,7 +141,9 @@ describe('createInputDisplay', () => {
     d.setInputs([[0, 2, 0x7fff0, 3], [8, 5]]);
     d.update(5);
     expect(d.root.hidden).toBe(false);
-    expect(d.root.querySelectorAll('#inputList1 li').length).toBeGreaterThan(0);
+    const lis = [...d.root.querySelectorAll<HTMLElement>('#inputList1 li')];
+    expect(lis.map((li) => li.dataset['cmd'])).toEqual([String(0x7fff0), '0']);
+    expect(lis[0]?.getAttribute('aria-label')).toContain('3 ticks');
     expect(d.root.innerHTML).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 
