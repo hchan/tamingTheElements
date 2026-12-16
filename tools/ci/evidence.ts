@@ -1,5 +1,5 @@
 /**
- * Append-only evidence ledger (rearch slice 5, shadow mode: not wired into any gate or pusher yet).
+ * Append-only evidence ledger (rearch slice 5; gate-evidence.ts writes it, pusher.ts reads it).
  * JSONL rows at `<git common dir>/tte-gate/evidence.jsonl` (outside the tree, so never committed).
  * `pushable`, `explain` and `explainPush` are pure.
  */

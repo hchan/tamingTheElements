@@ -1,6 +1,6 @@
 /**
  * Pure check for the nightly push: is a red e2e spec unrelated to the diff since the last green commit?
- * Conservative: anything unknown counts as related. Not wired into the push decision yet
+ * Conservative: anything unknown counts as related. Wired into the nightly push decision by nightly-push-history.ts
  * (ideas/done/nightly-push-red-unrelated-wiring.md).
  */
 import { dirname, join, normalize } from 'node:path';

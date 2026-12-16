@@ -3,7 +3,7 @@
  * merges on main, ideas moved into ideas/done, and the current ideas/ folder counts. The progress-of-ideas
  * skill reads this file first so history survives and it stays fast. Read-only except that file.
  * Re-running within the same hour rewrites that hour's line (the hour is still in progress).
- * `pnpm` script is not wired (package.json is a shared file); run `corepack pnpm exec tsx tools/ci/progress-snapshot.ts`.
+ * Run with `corepack pnpm progress:snapshot` (package.json script) or `corepack pnpm exec tsx tools/ci/progress-snapshot.ts`.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';

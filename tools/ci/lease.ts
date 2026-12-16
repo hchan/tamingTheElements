@@ -1,5 +1,5 @@
 /**
- * Shared lease primitive for gate locks (re-architecture slice 2a, not wired into any lock yet).
+ * Shared lease primitive for gate locks (re-architecture slice 2a; used by gate-locks, browser-slot, coord-state and nightly-fix-state).
  * A lease is one JSON file `<dir>/<name>.lease`: {name, pid, token, heartbeatAt, deadlineAt, heartbeatMs}.
  * Acquire is O_EXCL create (atomic: one racer wins); reclaim removes the stale file by atomic rename to a unique
  * name first, so two reclaimers cannot both delete a fresh lease. Heartbeat rewrites via temp file + rename.
