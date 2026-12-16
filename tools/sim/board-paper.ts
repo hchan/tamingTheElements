@@ -96,7 +96,8 @@ function game(gameSeed: number, ai: BoardPaperAi, powerPoints = false): Result {
   res.rounds = st.round;
   res.winner = st.winner;
   if (powerPoints) res.held = [heldPoints(points, st.pieces, 0).length, heldPoints(points, st.pieces, 1).length];
-  res.by = st.endedBy === 'cap' ? 'draw' : st.endedBy;
+  // Paper games never concede; a concession would count as a wipe (the other side wins outright).
+  res.by = st.endedBy === 'cap' ? 'draw' : st.endedBy === 'concede' ? 'wipe' : st.endedBy;
   return res;
 }
 
