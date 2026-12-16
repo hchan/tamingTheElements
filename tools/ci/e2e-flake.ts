@@ -101,9 +101,29 @@ export function summarize(report: PwReport): TestSummary[] {
  */
 /** The JSON object in text that may have list-reporter lines before it (the PC router merges reporters into stdout). */
 export function extractJson(text: string): string {
-  if (text.trimStart().startsWith('{')) return text;
-  const at = text.search(/^\{\s*$/m);
-  return at < 0 ? text : text.slice(at);
+  const lead = text.length - text.trimStart().length;
+  const at = text.charAt(lead) === '{' ? lead : text.search(/^\{\s*$/m);
+  if (at < 0) return text;
+  const tail = text.slice(at);
+  const end = matchingBrace(tail);
+  if (end < 0 || tail.slice(end + 1).trim() === '') return at === lead ? text : tail;
+  return tail.slice(0, end + 1);
+}
+
+/** Index of the brace closing the object that opens at index 0 (depth tracked, strings respected); -1 when unbalanced. */
+function matchingBrace(s: string): number {
+  let depth = 0;
+  let inStr = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) {
+      if (c === '\\') i++;
+      else if (c === '"') inStr = false;
+    } else if (c === '"') inStr = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return i;
+  }
+  return -1;
 }
 
 export function loadReport(read: (f: string) => string, file: string, stdout: string): PwReport {
@@ -160,8 +180,9 @@ export function parseArgs(argv: readonly string[]): FlakeArgs {
 }
 
 /** One-line failure text when Playwright produced no report (e.g. it rejected an unknown option); no stack trace. */
-export function noReportLine(message: string, r: { error?: Error | undefined; status: number | null; signal: string | null }): string {
-  return `e2e-flake: ${message}; playwright exited with status ${String(r.status)}, signal ${String(r.signal)}, spawn error: ${r.error?.message ?? 'none'}`;
+export function noReportLine(message: string, r: { error?: Error | undefined; status: number | null; signal: string | null; stdout?: Buffer | string | null | undefined }): string {
+  const head = JSON.stringify((r.stdout?.toString() ?? '').slice(0, 200));
+  return `e2e-flake: ${message}; playwright exited with status ${String(r.status)}, signal ${String(r.signal)}, spawn error: ${r.error?.message ?? 'none'}; stdout head: ${head}`;
 }
 
 function main(): void {

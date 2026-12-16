@@ -27,6 +27,13 @@ describe('e2e-flake parseArgs', () => {
     expect(line).not.toContain('\n');
     expect(line).not.toMatch(/\bat \S+:\d+/);
   });
+  it('includes the first 200 chars of stdout in the no-report line', () => {
+    const out = `HEAD${'x'.repeat(300)}\nTAIL`;
+    const line = noReportLine('no JSON report produced (x)', { status: 0, signal: null, stdout: out });
+    expect(line).toContain('stdout head: "HEADxxx');
+    expect(line).not.toContain('TAIL');
+    expect(line).not.toContain('\n');
+  });
   it('accepts --repeat=N and keeps it out of pass', () => {
     expect(parseArgs(['--repeat=4', 'a.spec.ts'])).toEqual({ repeat: 4, summaryJson: undefined, pass: ['a.spec.ts'] });
   });

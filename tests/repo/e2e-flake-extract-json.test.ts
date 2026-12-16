@@ -13,6 +13,19 @@ describe('extractJson', () => {
     expect(extractJson(noisy)).toBe(json);
   });
 
+  it('drops trailing non-JSON text after the report', () => {
+    const json = '{\n  "suites": [],\n  "note": "a } and \\" brace {"\n}';
+    expect(extractJson(`${json}\n2 passed (3s)\n{ stray\n`)).toBe(json);
+    expect(() => {
+      JSON.parse(extractJson(`${json}\n2 passed\n`));
+    }).not.toThrow();
+  });
+
+  it('handles noise before and trailing text after together', () => {
+    const json = '{\n  "suites": []\n}';
+    expect(extractJson(`log {x}\n${json}\ndone }\n`)).toBe(json);
+  });
+
   it('returns text unchanged when there is no JSON', () => {
     const text = 'Running 3 tests\n  ok 1 spec\n';
     expect(extractJson(text)).toBe(text);
