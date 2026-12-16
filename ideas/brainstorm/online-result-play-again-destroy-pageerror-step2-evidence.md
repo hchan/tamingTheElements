@@ -13,3 +13,7 @@ Evidence: a 20x run timed out 13/13 (about 2.1 min each) on the PC at sha 7b557f
 Next: rerun with `--repeat-each 3` when the PC is quiet; decide whether the timeouts are load or a regression since the match-end timers fix 144e27d9b (rerun the same spec on main in the same router job).
 Test: `corepack pnpm e2e -- tests/e2e/online-result.spec.ts -g "Play again starts" --repeat-each 3`.
 Acceptance: 3 of 3 pass or a stack is recorded in the parent idea; the load-vs-regression verdict is written down.
+
+## Attempt (2026-12-16, builder)
+
+`pnpm e2e -- tests/e2e/online-result.spec.ts -g "Play again starts" --repeat-each 3` was queued as PC job 20261216-131724-short-e35cd3 (cpu-short, sha d36912d) and stayed queued for over 35 min behind other short-lane jobs (probe: load 10.6, router queue 4 queued). It never started, so there is NO result and no load-vs-regression verdict; the router process was stopped. Step 2 is still owed: rerun when the short lane is quiet (no `e2e ran on:` line exists for this attempt).
