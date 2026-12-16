@@ -27,7 +27,7 @@ corepack pnpm e2e:pages                # build with VITE_BASE=/tamingTheElements
 
 Workflow: `.github/workflows/ci.yml`.
 
-- The workflow runs once a day (cron `30 7 * * *`, 07:30 UTC) and on manual dispatch (`env -u GITHUB_TOKEN gh workflow run CI`). It does NOT run on push or pull request (owner decision 2026-11-17, to save Actions minutes); the local gate is the per-commit check.
+- The workflow runs once a day (cron `0 14 * * *`, 14:00 UTC) and on manual dispatch (`env -u GITHUB_TOKEN gh workflow run CI`). It does NOT run on push or pull request (owner decision 2026-11-17, to save Actions minutes); the local gate is the per-commit check.
 - The run builds `check`, `coverage` and the cross-browser `browser` job; `pages-build` and `deploy` `need` all three, so Pages updates once a day (or on dispatch) with the current `main`, and only if they pass. The Playwright e2e suites (`e2e`, `e2e:pages`) are NOT in Actions any more (the suite outgrew the 15 minute job limit); they are part of the local gate. Pages and the default builds are production builds written to `dist/` and `dist-pages/`; the e2e test build (`--mode test`, contains `window.__TTE__`) goes to a per-checkout `tte-e2e-build` directory inside the git dir and `pnpm size:check` fails if `dist/` ever contains `__TTE__`.
 - Only the `deploy` job has `pages: write` and `id-token: write`; the workflow default is `contents: read`.
 - `deploy` uses concurrency group `pages` with `cancel-in-progress: false`, so a deploy is never cut off.
@@ -43,8 +43,8 @@ One-time setup (the repo owner does this, not the workflow): Settings > Pages > 
 Test and deploy from your machine; no workflow minutes are used by these commands.
 
 ```sh
-corepack pnpm ci:local            # lint, typecheck, depcruise, test, test:legacy, build, size:check, e2e, e2e:pages, test:browser
-corepack pnpm ci:local --fast     # the seven node-only steps, no browsers
+corepack pnpm ci:local            # lint, typecheck, depcruise, test, test:dom, test:legacy, build, size:check, e2e, e2e:pages, test:browser
+corepack pnpm ci:local --fast     # the eight node-only steps, no browsers
 corepack pnpm deploy:pages --dry-run   # build + subpath smoke test, show what would be pushed, no push
 corepack pnpm deploy:pages             # same, then publish to the gh-pages branch of origin
 ```

@@ -51,7 +51,7 @@ v1 plus `ladder` (a ladder record, `newLadderRecord()`) and `tourClears` (0 on m
 `saves` (slot `"main"`), `backups` (autoIncrement, last 5 kept) and `meta`. Schema changes go in the `upgrade`
 switch, one case per old version. A save writes the `backups` record and the `saves` slot in one transaction.
 On first run an existing localStorage save is imported (v0 migrated, raw copy backed up). Every save is also
-mirrored to localStorage for legacy compatibility (removed in WP 105). `requestPersistence()` calls
+mirrored to localStorage as a best-effort convenience copy for menus (IndexedDB holds the truth; `mirrorSave` in `idb-save-store.ts`). `requestPersistence()` calls
 `navigator.storage.persist()` once; the app calls it after the first capture or level-up, not before.
 
 ## `migrate(raw)`
