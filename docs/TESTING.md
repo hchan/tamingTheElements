@@ -268,6 +268,7 @@ Every switch below works only in dev and test builds (`import.meta.env.DEV` or m
 | `?ff=holdSplash` | The tour's versus splash waits for a key or click instead of its timer | `src/game/platform/flags.ts`, `src/game/app/tour.ts` |
 | `?ff=roster24` | Shows the unreleased heroes in the pickers and the new cut-ins | `src/game/app/arcade-pick.ts`, `src/game/fx/cutin-gate.ts` |
 | `?ff=barGroups` | Groups the action bar into HERO, COMMON and TEAM | `src/game/hud/bar-groups.ts` |
+| `?ff=assist` | Arcade Versus plays with the sim assist flag on, so the assist chip draws | `src/game/platform/flags.ts`, `src/game/app/arcade-versus.ts` |
 | `?ff=fps` (alias `showFps`) | Live FPS and frame-time overlay | `src/game/platform/fps-overlay.ts` |
 | `?lobbyDemo=1` | The Online route shows the open-games panel with canned rows, no network | `src/game/platform/flags.ts` |
 | `&lobbyHost=private` | With `lobbyDemo`, shows my own hosted game and its share code (`private` makes it private) | `src/game/app/online-lobby-demo.ts` |
