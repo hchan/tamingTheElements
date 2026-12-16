@@ -18,7 +18,8 @@ describe('claimAgeText', () => {
 
 describe('SHARED_FILES', () => {
   it('is non-empty and has no duplicates', () => {
-    expect(SHARED_FILES.length).toBeGreaterThan(0);
+    expect(SHARED_FILES).toContain('docs/REPO-MAP.md');
+    for (const f of SHARED_FILES) expect(f).toMatch(/^[\w./-]+$/);
     expect(new Set(SHARED_FILES).size).toBe(SHARED_FILES.length);
   });
 });

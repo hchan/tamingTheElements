@@ -23,6 +23,6 @@ describe.each(['timeline', 'trace'])('team-weakness %s args', (script) => {
   it('a good run still succeeds', () => {
     const r = run(script, 'fiara', 'treenoc', '1');
     expect(r.status).toBe(0);
-    expect(r.stdout.length).toBeGreaterThan(0);
+    expect(r.stdout).toMatch(/fiara/i);
   });
 });
