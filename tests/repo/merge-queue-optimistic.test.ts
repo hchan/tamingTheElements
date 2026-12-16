@@ -1,16 +1,20 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { scratchDir } from './helpers/scratch-root';
 import { parseArgs } from '../../tools/ci/merge-queue';
 import { cheapCheckSteps, ratchetTestsFor, flagExists, isFrozen, OPTIMISTIC_FLAG, postMergeMode } from '../../tools/ci/merge-queue-pure';
+
+const dirs: string[] = [];
+const mk = (p: string): string => { const d = scratchDir(p); dirs.push(d); return d; };
+afterEach(() => { dirs.splice(0).forEach((d) => { rmSync(d, { recursive: true, force: true }); }); });
 
 const safe = ['src/ui/menu.ts', 'docs/x.md'];
 const base = { flagOn: true, frozen: false, fix: false, changed: safe };
 
 describe('optimistic merge switch', () => {
   it('flag file absent means full gate (old behaviour), present means optimistic', () => {
-    const d = mkdtempSync(join(tmpdir(), 'tte-opt-'));
+    const d = mk('tte-opt-');
     expect(flagExists(d)).toBe(false);
     expect(postMergeMode({ ...base, flagOn: false }).mode).toBe('full');
     mkdirSync(join(d, '.claude'));
@@ -32,7 +36,7 @@ describe('optimistic merge switch', () => {
     expect(postMergeMode({ ...base, fix: true, frozen: true, changed: ['src/core/sim.ts'] }).mode).toBe('optimistic');
   });
   it('reads the freeze from pc-gate-status.json; missing is not frozen (silent), corrupt fails closed with one stderr line', () => {
-    const d = mkdtempSync(join(tmpdir(), 'tte-frz-'));
+    const d = mk('tte-frz-');
     const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     try {
       expect(isFrozen(d)).toBe(false);

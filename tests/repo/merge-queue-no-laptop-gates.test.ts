@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { scratchDir } from './helpers/scratch-root';
 import { NO_LAPTOP_GATES_FLAG, noLaptopGatesOn, postMergeMode, postMergeSteps } from '../../tools/ci/merge-queue-pure';
 import { parseArgs } from '../../tools/ci/pool-check';
 import { briefSkeleton } from '../../tools/ci/pool-launch';
@@ -10,11 +10,15 @@ const base = { flagOn: true, frozen: false, fix: false, changed: ['src/ui/menu.t
 
 describe('no-laptop-gates switch', () => {
   it('is read from .claude/no-laptop-gates.on', () => {
-    const d = mkdtempSync(join(tmpdir(), 'tte-nlg-'));
+    const d = scratchDir('tte-nlg-');
+    try {
     expect(noLaptopGatesOn(d)).toBe(false);
     mkdirSync(join(d, '.claude'));
     writeFileSync(join(d, NO_LAPTOP_GATES_FLAG), '');
     expect(noLaptopGatesOn(d)).toBe(true);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
   });
   it('switch on skips the check; off keeps the cheap check or gate:fast', () => {
     expect(postMergeMode({ ...base, noLaptopGates: true }).mode).toBe('skip');
