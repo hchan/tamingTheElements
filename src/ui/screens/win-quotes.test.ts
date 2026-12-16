@@ -77,6 +77,7 @@ describe('win quotes', () => {
         const seen = new Set<string>();
         for (let s = 0; s < 60; s++) seen.add(lossQuote(s, 'zz'));
         expect(seen.has('ZZ')).toBe(true);
+        expect([...seen].filter((t) => t !== 'ZZ').length).toBeGreaterThan(0);
         expect([...seen].filter((t) => t !== 'ZZ').every((t) => LOSS_QUOTES.includes(t))).toBe(true);
       } finally {
         delete QUOTE_LOCALES['zz'];

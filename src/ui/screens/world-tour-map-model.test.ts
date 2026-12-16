@@ -33,6 +33,7 @@ describe('worldTourMap', () => {
 
   it('won clears everything and leaves no next stage', () => {
     const m = worldTourMap(LOC, 8, true);
+    expect(m.regions.length).toBeGreaterThan(1);
     expect(m.regions.every((r) => r.status === 'cleared')).toBe(true);
     expect(m.nextStage).toBeNull();
     expect(m.stagesToBoss).toBe(0);

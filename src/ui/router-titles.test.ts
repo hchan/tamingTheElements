@@ -3,6 +3,7 @@ import { APP_TITLE, ROUTE_NAMES, defaultScreens, resolveRoute, routeTitle } from
 
 describe('route titles', () => {
   it('every route has a non-empty title that names the app', () => {
+    expect(ROUTE_NAMES.length).toBeGreaterThan(1);
     for (const name of ROUTE_NAMES) {
       const t = routeTitle(name);
       expect(t.length).toBeGreaterThan(0);
@@ -21,11 +22,13 @@ describe('route titles', () => {
   });
 
   it('titles never show the retired mode words to players', () => {
+    expect(ROUTE_NAMES.length).toBeGreaterThan(1);
     for (const name of ROUTE_NAMES) expect(routeTitle(name)).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 
   it('every route a hash can resolve to has a screen factory', () => {
     const screens = defaultScreens();
+    expect(ROUTE_NAMES.length).toBeGreaterThan(1);
     for (const name of ROUTE_NAMES) expect(typeof screens[name]).toBe('function');
     expect(typeof screens[resolveRoute('#help').name]).toBe('function');
   });
