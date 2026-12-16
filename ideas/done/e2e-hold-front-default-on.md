@@ -8,7 +8,7 @@ added: 2026-12-08
 
 Split from [e2e-connection-holding-front-remaining](e2e-connection-holding-front-remaining.md).
 
-- OPEN slice: make `TTE_E2E_HOLD_FRONT` the default in `tools/ci/e2e-server.ts` and verify on a PC e2e run. Reopen trigger: `preview EXITED` lines recurring in nightly logs.
+- DONE slice: default-on landed in b1ddfcc9b (`holdFrontOn` in tools/ci/e2e-server.ts, opt out with TTE_E2E_HOLD_FRONT=0). Reopen trigger unchanged: `preview EXITED` lines recurring in nightly logs.
   blocked-by: PC e2e run
 
 ## Triage 2026-12-10 (ideas-triage-close-15)
