@@ -492,7 +492,7 @@ export const OT_SPECS: readonly OtSpec[] = [
   { periodTicks: 25, durationTicks: 100, amount: 1, maxStacks: 2, refresh: OtRefresh.stack, heal: false }, // burning (1 dmg per pulse, cap 2 stacks; hot-dot-burning-cap2-flip)
   { periodTicks: 50, durationTicks: 250, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // venom
   { periodTicks: 75, durationTicks: 225, amount: 2, maxStacks: 1, refresh: OtRefresh.extend, heal: true }, // mending (3 pulses; arm C of hot-dot-partner-mending-retune, hot-dot-partner-mending-flip)
-  { periodTicks: 25, durationTicks: 50, amount: 1, maxStacks: 3, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 3 stacks; milder 50-tick duration, hot-dot-bleed-milder-measure-slice)
+  { periodTicks: 25, durationTicks: 50, amount: 1, maxStacks: 2, refresh: OtRefresh.stack, heal: false }, // bleed (capped at 2 stacks, 50-tick duration; M1 arm BB, hot-dot-f1-go-live)
   { periodTicks: 20, durationTicks: 60, amount: 1, maxStacks: 1, refresh: OtRefresh.extend, heal: false }, // static (air shock: refresh, no stack; milder tuning, hot-dot-static-milder-measure-slice)
 ];
 /** Which over-time a landed, unguarded, non-super hit of an ability leaves on its victim (flag withOverTime). */
@@ -511,10 +511,10 @@ export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number 
 ];
 /** Melee mending riders (sustain melee, hot-dot-b2-melee-mending): the OT_RIDERS rows of these abilities only count while MELEE_HOT_ENABLED. */
 export const MELEE_HOT_SLUGS: readonly string[] = ['kelp-lash', 'strangling-branches', 'tentacle-lash'];
-/** Melee mending rider switch (default OFF): false drops the MELEE_HOT_SLUGS rows so goldens and balance stay put. */
-export const MELEE_HOT_ENABLED: boolean = false;
-/** Bleed rider switch (default OFF, like ROLL_ENABLED): false drops every bleed row of OT_RIDERS so goldens and balance stay put. */
-export const BLEED_ENABLED: boolean = false;
+/** Melee mending rider switch (default ON since SIM_VERSION 166, hot-dot-f1-go-live): false drops the MELEE_HOT_SLUGS rows. */
+export const MELEE_HOT_ENABLED: boolean = true;
+/** Bleed rider switch (default ON since SIM_VERSION 166, hot-dot-f1-go-live): false drops every bleed row of OT_RIDERS. */
+export const BLEED_ENABLED: boolean = true;
 /** Static (air shock) rider switch (default OFF, like BLEED_ENABLED): false drops every static row of OT_RIDERS (Zephra's static-mote) so goldens and balance stay put. */
 export const STATIC_ENABLED: boolean = false;
 /**

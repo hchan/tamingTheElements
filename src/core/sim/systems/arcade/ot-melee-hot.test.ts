@@ -29,8 +29,8 @@ const land = (w: SimWorld, slug: string, table: readonly (readonly [number, numb
 };
 
 describe('melee mending riders (dark, MELEE_HOT_ENABLED)', () => {
-  it('the switch is off and the three melee moves are mending rows', () => {
-    expect(MELEE_HOT_ENABLED).toBe(false);
+  it('the switch is on (SIM_VERSION 166) and the three melee moves are mending rows', () => {
+    expect(MELEE_HOT_ENABLED).toBe(true);
     expect(MELEE_HOT_SLUGS).toEqual(['kelp-lash', 'strangling-branches', 'tentacle-lash']);
     for (const slug of MELEE_HOT_SLUGS) expect(OT_RIDERS).toContainEqual({ slug, kind: OtKind.mending });
   });

@@ -18,7 +18,7 @@ describe('minion foundation stays dark (archon-adept-minion-foundation)', () => 
   it('ships off with the version unchanged and no hero rows', () => {
     expect(MINIONS_ENABLED).toBe(false);
     expect(Object.keys(NO_MINIONS)).toHaveLength(0);
-    expect(SIM_VERSION).toBe(165); // 165: Brine Leech go-live (signature-slot3-curomo), not the minion foundation
+    expect(SIM_VERSION).toBe(166); // 166: bleed and melee mending go-live (hot-dot-f1-go-live), not the minion foundation
   });
 
   it('flag off: the arcade-traps golden still verifies', () => {
