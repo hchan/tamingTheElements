@@ -48,3 +48,8 @@ Method: cropped the baked atlas rows (`public/assets/img/sheets/*.png`, 240 px f
 - Re-cropped umbrel, vortigal and wispera with a pngjs montage (all rows, up to 6 frames each, E direction): umbrel tail left, legs and cap lean right, no row flips (declared front, ambiguous 3/4); vortigal beak right in every row and frame (east correct); wispera radially symmetric (front correct).
 - Later frames (last frame of every row, plus all frames of fiara and treenoc idle/walk/cast) for every east or west hero: no row flips relative to idle. No mismatch found.
 - Cut-in images exist for 21 of 24 heroes; cyclonius, echo and fiara have none. Pinned by `tests/repo/native-facing-files.test.ts`.
+
+## Progress 2026-12-16
+
+Shipped: full re-audit of all 24 heroes in every state (idle, attack, walk, super, cast, dash, hurt, KO, victory, tag-in), the nykra pixel audit and the gap re-check; no table change was needed. Merges carrying the slug are audit and spec records, not a fix.
+Open: no wrong-facing hero reproduces; the owner has not confirmed what they still see (hero, side, action, stage or weather). Stays in brainstorm until the owner answers; then fix `NATIVE_FACING`/resolver or close as not reproducible.

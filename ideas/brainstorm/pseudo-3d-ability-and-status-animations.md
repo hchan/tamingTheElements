@@ -27,3 +27,8 @@ Related: [hero-rigs](../done/hero-rigs.md), [move-animation-wings-knees](../done
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
 
 Progress 2026-12-11: Snag rope already had the tilted-ellipse coil, depth split and reduced-motion static pose (P3D-3); added the missing slow tighten pulse (`ropePulse`, triangle wave, static 1 under reduced motion). Per-part depth / filters still need the owner call.
+
+## Progress 2026-12-16
+
+Shipped: squash/stretch and lunge, card flip, stun orbit, Snag rope wraps and the slow tighten pulse (merge subjects carrying this slug are rope e2e and pulse slices).
+Open: per-part depth (limb-layer parallax) and Phaser 4 filter tricks (perspective or displacement) still need the owner design call; the idea stays in brainstorm until then.
