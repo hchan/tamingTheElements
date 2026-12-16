@@ -6,7 +6,7 @@ import { gateRedLine, takeGateReds } from './nightly-fix-gate-reds';
 import { readStatus } from './nightly-e2e';
 import {
   blockingReds, buildPrompt, claudeEnv, preflightArgs, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures, LOCK_STALE_MS,
-  GATE_TIMEOUT_MS, knownRedProposal, mergeSubject, noPushEnv, redsVerdict, RERUN_TIMEOUT_MS, rerunStops, shouldRun, specPath, statusIsThisNights, statusUsable,
+  GATE_TIMEOUT_MS, knownRedProposal, mergeSubject, noPushEnv, redsVerdict, RERUN_TIMEOUT_MS, rerunStops, retryStopReason, shouldRun, specPath, statusIsThisNights, statusUsable,
   type ClassifiedRed, type Failure, type FailureResult, type FixState, type FixStatus, type RetryOutcome,
 } from './nightly-fix-logic';
 import { errTails, FIX_WT, MERGE_WT, pcRetryEnv, readFixStatus, rerunArgs, writeFixStatus } from './nightly-fix-state';
@@ -198,7 +198,7 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   const specs = [...new Set(stillRed.map((f) => specPath(f.file)))];
   const rr = sh(fixWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specs], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now(), off), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: retryJson }));
   let retry: RetryOutcome;
-  if (rerunStops(rr)) retry = { kind: 'stopped', reason: `router exit ${String(rr.code)}${rr.signal ? ` (${rr.signal})` : ''}${rr.timedOut ? ' (timed out)' : ''}: the retry could not run` };
+  if (rerunStops(rr)) retry = { kind: 'stopped', reason: retryStopReason(rr) };
   else {
     try {
       retry = { kind: 'ran', json: JSON.parse(readFileSync(retryJson, 'utf8')) as unknown };
@@ -221,7 +221,7 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   }
   if (classified.some((c) => c.cls === 'unclassified')) {
     for (const c of blockingReds(classified)) if (c.cls === 'real') record(c);
-    return done(false, ['the classification retry could not run; reds treated as real, nothing pushed, no rounds']);
+    return done(false, [`the classification retry could not run (${retry.kind === 'stopped' ? retry.reason : 'unknown'}); reds treated as real, nothing pushed, no rounds`]);
   }
   const todo = byTier(stillRed, (t) => tierOf(t.file, t.title)).filter((f) => classified.some((c) => c.cls === 'real' && c.file === f.file && c.title === f.title));
   return { d, st, json, results, life, stamp, branch, startMs, fixWt, mergeWt, sh, git, done, todo };
