@@ -233,3 +233,9 @@
     animation: none;
   }
 }
+
+/* Status words: a hostile chip word gets a red edge, a helpful one a green edge (the word itself always names it). */
+.guideStatusCards { margin-top: 0.5em; }
+.guideStatus { border-left-width: 4px; }
+.guideStatusHostile { border-left-color: #c0392b; }
+.guideStatusHelpful { border-left-color: #2e8b57; }

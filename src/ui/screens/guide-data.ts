@@ -250,3 +250,40 @@ export function gemCards(): readonly GemCard[] {
 
 /** The lead line of the Guide's gem section: the rule the AI walk and the pickup share. */
 export const GEM_GUIDE_INTRO = `Three gems appear each round. Only a fighter of the stage's element can take one. A gem gives a power-up for ${secs(GEM_BUFF_TICKS)}, and a team never gets the same power-up twice in a match.`;
+
+export interface StatusWordCard {
+  /** The chip word shown under a hero's health bar (STATUS_WORD in game/hud/status-icons). */
+  readonly word: string;
+  readonly text: string;
+  /** True for a status that hurts or holds the hero; false for one that helps. */
+  readonly hostile: boolean;
+}
+
+/**
+ * One plain sentence per chip word the Help page does not already explain (BURN, VENOM, BLEED, SHOCK and MEND live in its
+ * lessons). Each line is backed by src/core: abilities-b/c numbers, debuffs.ts, status.ts and arcade/cc.ts.
+ */
+export function statusWordCards(): readonly StatusWordCard[] {
+  return [
+    { word: 'WOUND', hostile: true, text: 'A deep cut that hurts again and again for a short time. A new wound replaces the old one.' },
+    { word: 'FREEZE', hostile: true, text: 'Frozen in place by a Tornado hit. You cannot walk until it wears off.' },
+    { word: 'SLOW', hostile: true, text: 'Chilled by an Ice Blast: you walk slower until it wears off.' },
+    { word: 'TIDE', hostile: true, text: 'Slowed by a tidal wave or a water gem. You walk slower until it wears off.' },
+    { word: 'DAZED', hostile: true, text: 'Stunned and unable to act. A hit after a moment breaks it.' },
+    { word: 'ICED', hostile: true, text: 'Frozen solid and unable to act. A fire hit thaws it; any other hit shatters it for extra damage.' },
+    { word: 'FROZEN', hostile: true, text: 'Held still. The next hit that lands breaks the freeze and hurts more.' },
+    { word: 'DOWN', hostile: true, text: 'Knocked to the ground and unable to act until you get up.' },
+    { word: 'SILENCED', hostile: true, text: 'No hero abilities, Element, Super or Weather until it wears off.' },
+    { word: 'BLIND', hostile: true, text: 'Your aimed shot flies in a turned direction until it wears off.' },
+    { word: 'ADREN', hostile: false, text: 'Adrenaline: you walk faster and take 25% less damage for a few seconds.' },
+    { word: 'DANCE', hostile: false, text: 'Fire Dance: you walk faster for a few seconds.' },
+    { word: 'STONE', hostile: false, text: 'Rock Armour: you take 75% less damage for a few seconds.' },
+    { word: 'THORNS', hostile: false, text: 'Molten Hide: you take 50% less damage, and a melee attacker is burned for 4.' },
+    { word: 'FADE', hostile: false, text: 'See-through: attacks and Supers pass through you.' },
+    { word: 'SPEED', hostile: false, text: 'A Super boost: you walk faster for a few seconds.' },
+    { word: 'ARMOR', hostile: false, text: 'A Super boost: you take 50% less damage for a few seconds.' },
+  ];
+}
+
+/** Chip words left without a Guide card, each with the reason. Empty: every word is either carded here or in the Help lessons. */
+export const STATUS_WORD_SKIP: Readonly<Record<string, string>> = {};
