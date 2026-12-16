@@ -142,7 +142,11 @@ export function postMergeSteps(mode: PostMergeMode['mode'], changed: readonly st
   if (mode === 'skip') {
     // Metadata-only ratchets (ideas/, docs/ text checks, about 2.5 s) still run: an empty `status:` in ideas/done reached main at e1a7a37 on 2026-12-11 because skip mode ran the typecheck alone.
     const ratchets = ratchetTestsFor(changed.filter((p) => /^(ideas|docs)\//.test(p)));
-    return ratchets.length ? [['pnpm', 'typecheck'], ['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...ratchets]] : [['pnpm', 'typecheck']];
+    // depcruise (about 4 s) only when a src/**/*.test.ts changed: two probe tests merged with layering errors on 2026-12-16.
+    const steps = [['pnpm', 'typecheck']];
+    if (changed.some((p) => /^src\/.*\.test\.ts$/.test(p))) steps.push(['pnpm', 'depcruise']);
+    if (ratchets.length) steps.push(['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...ratchets]);
+    return steps;
   }
   return mode === 'optimistic' ? cheapCheckSteps(changed, exists) : [['pnpm', 'gate:fast']];
 }
