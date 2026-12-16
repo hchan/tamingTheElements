@@ -12,13 +12,13 @@ export interface BoardFightOutcome {
   readonly band: BoardBand;
 }
 
-export interface BoardResultSide {
+interface BoardResultSide {
   readonly hero: string;
   readonly side: 0 | 1;
   readonly hp: number;
 }
 
-export interface BoardResultCard {
+interface BoardResultCard {
   /** Winner of the fight; `null` for a draw at the round limit. */
   readonly winner: BoardResultSide | null;
   readonly loser: BoardResultSide | null;
@@ -65,7 +65,7 @@ export function boardResultCard(event: BoardLineEvent, f: BoardFightOutcome): Bo
   };
 }
 
-export interface BoardCardLayout {
+interface BoardCardLayout {
   /** Panel rectangle in screen pixels, centred in the view. */
   readonly rect: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
   /** Panel fill colour. */

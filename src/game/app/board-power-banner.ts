@@ -4,13 +4,13 @@ import type { Rect } from './board-layout';
 
 /** How long the banner stays up, and how much of that is the fade-out. */
 export const POWER_BANNER_MS = 3000;
-export const POWER_BANNER_FADE_MS = 500;
+const POWER_BANNER_FADE_MS = 500;
 const PEAK_ALPHA = 0.9;
 const STATIC_ALPHA = 0.9;
 /** The banner needs every one of this many power points held by one side. */
-export const POWER_BANNER_POINTS = 6;
+const POWER_BANNER_POINTS = 6;
 
-export interface PowerBannerFrame {
+interface PowerBannerFrame {
   readonly rect: Rect;
   readonly alpha: number;
   readonly text: string;

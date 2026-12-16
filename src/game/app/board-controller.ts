@@ -12,16 +12,16 @@ export type BoardAction =
   | { readonly kind: 'concede' };
 
 /** A power point square (local type, not core's). */
-export interface BoardPoint { readonly x: number; readonly y: number; readonly element: BoardElement }
+interface BoardPoint { readonly x: number; readonly y: number; readonly element: BoardElement }
 
-export interface BoardInput {
+interface BoardInput {
   readonly run: BoardRun;
   readonly cursor: BoardCursor;
   /** Power point squares; when given, a step onto one announces it. */
   readonly points?: readonly BoardPoint[];
 }
 
-export interface BoardInputResult {
+interface BoardInputResult {
   readonly cursor: BoardCursor;
   /** Announcer line for what just happened; undefined when nothing changed. */
   readonly boardLine: string | undefined;

@@ -32,7 +32,7 @@ export interface FrameInput {
   readonly pad?: { readonly pressed: readonly number[]; readonly axes?: readonly [number, number] };
 }
 
-export interface FrameResult {
+interface FrameResult {
   readonly items: DrawItem[];
   /** Power points held per side, e.g. "Power points held: 1 - 0 of 6"; undefined when no points were passed. */
   readonly held?: string;

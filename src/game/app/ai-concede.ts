@@ -31,7 +31,7 @@ export interface ConcedeOptions {
   readonly holdMs?: number;
 }
 
-export interface ConcedeWatch {
+interface ConcedeWatch {
   /** Feed one reading; true once the AI should concede (latched). */
   step(reading: ConcedeReading): boolean;
 }
@@ -58,7 +58,7 @@ export function createConcedeWatch(opts: ConcedeOptions = {}): ConcedeWatch {
 }
 
 /** The slice of a Phaser scene event emitter the mount needs. */
-export interface ConcedeEvents {
+interface ConcedeEvents {
   on(event: 'postupdate', fn: (time: number, delta: number) => void): unknown;
   off(event: 'postupdate', fn: (time: number, delta: number) => void): unknown;
   once(event: 'shutdown' | 'destroy', fn: () => void): unknown;

@@ -8,7 +8,7 @@ const STATIC_ALPHA = 0.5;
 const GAP = 4;
 const DEFENDER_COLOR = 0x101820;
 
-export interface SplitFlashRect {
+interface SplitFlashRect {
   readonly x: number;
   readonly y: number;
   readonly w: number;
@@ -16,7 +16,7 @@ export interface SplitFlashRect {
   readonly color: number;
 }
 
-export interface SplitFlashFrame {
+interface SplitFlashFrame {
   readonly alpha: number;
   /** Attacker half (left) then defender half (right). */
   readonly rects: readonly [SplitFlashRect, SplitFlashRect];
