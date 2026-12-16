@@ -1,7 +1,8 @@
 /**
  * Assist call tuning (dark slice of ideas/brainstorm/mvc-assists-and-tag.md; design in docs/FUN-DESIGN.md 2.31).
- * Data only: nothing in the sim imports this module, `ASSIST_ENABLED` is false and no command bit or event is emitted; the
- * dark `SimState.assist` block (flag yAssist) exists but no tick reads it, so no hash moves and SIM_VERSION is unchanged. All integers, game ticks (50 Hz) and per mille.
+ * Data only: `ASSIST_ENABLED` is false. `arcade/assist.ts` (assistStep, flag yAssist) imports these rows and the call
+ * command bit (17) exists, but everything stays dark unless yAssist is on, so no hash moves and SIM_VERSION is unchanged.
+ * All integers, game ticks (50 Hz) and per mille.
  *
  * ESTIMATE: every number below is a design estimate, not a measurement. Balance and go-live are later slices.
  */
