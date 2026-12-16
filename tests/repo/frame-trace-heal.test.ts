@@ -11,5 +11,10 @@ describe('frame trace heals', () => {
     }
     expect(via.has('hp')).toBe(true);
   });
-  it('a second run is identical', () => { expect(traceTable()).toEqual(traceTable()); });
+  it('a second run is identical and non-trivial', () => {
+    const a = traceTable();
+    expect(Object.keys(a).length).toBeGreaterThan(10);
+    expect(Object.keys(a)).not.toContain('void');
+    expect(traceTable()).toEqual(a);
+  });
 });

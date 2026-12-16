@@ -71,5 +71,8 @@ describe('pc-gate status prints the fresh-submit hint', () => {
     }
   };
   it('differing sha: hint present', async () => { expect(await run(OLD)).toMatch(/start fresh: pnpm pc:gate submit --force|quiet hours until 07:00/); });
-  it('equal sha: no hint', async () => { expect(await run(MAIN)).not.toContain('start fresh'); });
+  it('equal sha: no hint', async () => { const out = await run(MAIN);
+    expect(out).toContain('red');
+    expect(out).not.toContain('start fresh');
+  });
 });

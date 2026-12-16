@@ -57,5 +57,5 @@ describe('headNotMainMessage', () => {
   it('is undefined on main', () => { expect(headNotMainMessage('main')).toBeUndefined(); });
   it('names a branch', () => { expect(headNotMainMessage('feat')).toContain("HEAD is 'feat', not 'main'"); });
   it('says detached for an empty head', () => { expect(headNotMainMessage('')).toContain('HEAD is detached, not'); });
-  it('exports the exit code', () => { expect(typeof EXIT_HEAD_NOT_MAIN).toBe('number'); });
+  it('exports the exit code', () => { expect(EXIT_HEAD_NOT_MAIN).toBe(11); });
 });

@@ -23,7 +23,7 @@ describe('gem power-ups', () => {
     const got: number[] = [];
     for (let i = 0; i < 3; i++) {
       const k = pickKind('earth', used, () => 0);
-      expect(typeof k).toBe('number');
+      expect(k).toBe(i);
       got.push(k as number);
       used |= 1 << (k as number);
     }

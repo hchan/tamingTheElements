@@ -51,6 +51,7 @@ describe('dryPushStatus never reports WOULD PUSH without a clean usable night', 
   };
   const pending = () => pendingStatus(SHA, 'raw-1', T(23, 0).toISOString());
   const notPushed = (r: { status: { pushed: boolean } | undefined }): void => {
+    expect(out.length).toBeGreaterThan(0);
     expect(out).not.toContain('WOULD PUSH');
     expect(r.status?.pushed ?? false).toBe(false);
     expect(calls.filter((c) => c.startsWith('git push'))).toEqual([]);
