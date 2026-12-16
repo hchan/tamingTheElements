@@ -1,8 +1,10 @@
 import { METER_BARS, SimEventKind, StatusId, TrapReason } from '@core/index';
 import { describe, expect, it } from 'vitest';
-import { FORBIDDEN_WORDS_RE } from '../../ui/forbidden-words-testkit';
 import { ev } from './a11y-event-kit';
 import { announcementsFor, LOW_HEALTH, MATCH_START, tagNotReady } from './announcer';
+
+// Mirrors src/ui/forbidden-words-testkit (src/game may not import src/ui: game-layering): CLAUDE.md "Player-facing words".
+const FORBIDDEN_WORDS_RE = /\b(classic|arcade|ruleset|capture)\b/i;
 
 const range = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const kinds = Object.values(SimEventKind);
