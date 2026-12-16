@@ -76,6 +76,6 @@ describe('garrison-model', () => {
   it('chapter 2 is still single select; a selection of unknown ids builds no match', () => {
     expect(toggleSelection({ order: ['a'] }, 'b', 2).order).toEqual(['b']);
     const save = { chapter: 1, garrison: [g('a', 'Fiara')] };
-    expect(buildMatchSetup('battle', save, { order: ['zzz'] }, seedSfc32(1))).toBeNull();
+    expect(buildMatchSetup('battle', save, { order: ['zzz'] }, seedSfc32(1, 'meta'))).toBeNull();
   });
 });
