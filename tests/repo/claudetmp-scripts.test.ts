@@ -42,6 +42,30 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
     expect(readFileSync(join(repo, 'mq.queue'), 'utf8')).toBe('feat\tMerge Add it (wp-1)\n');
   });
 
+  it('mq-add.sh prints one confirmation line with the queue position on success and none on refusal', () => {
+    mkdirSync('.scratch', { recursive: true });
+    const repo = mkdtempSync(join(resolve('.scratch'), 'mq-confirm-'));
+    const git = (...a: string[]) => execFileSync('git', a, { cwd: repo, stdio: 'pipe', timeout: 60_000 });
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.email', 't@example.com');
+    git('config', 'user.name', 't');
+    git('config', 'commit.gpgsign', 'false');
+    git('commit', '-q', '--allow-empty', '-m', 'base');
+    git('branch', 'empty');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-1)');
+    writeFileSync(join(repo, 'mq.queue'), 'older\tMerge older\n');
+    const env = { ...process.env, TTE_MQ_DIR: repo, MQ_QUEUE_FILE: '' };
+    const run = (...a: string[]) => spawnSync('sh', [resolve('tools/ci/mq-add.sh'), ...a], { cwd: repo, env, encoding: 'utf8', timeout: 60_000 });
+    const ok = run('feat', 'Merge Add it (wp-1)', '--fix');
+    expect(ok.status).toBe(0);
+    expect(ok.stdout).toBe('mq-add: queued feat (position 2, row: Merge Add it (wp-1))\n');
+    const bad = run('empty');
+    expect(bad.status).toBe(69);
+    expect(bad.stdout).toBe('');
+    expect(bad.stderr).toContain('mq-add:');
+  });
+
   describe('mq-add.sh --status and --wait', () => {
     const dir = (): string => {
       mkdirSync('.scratch', { recursive: true });
