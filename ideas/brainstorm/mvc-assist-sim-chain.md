@@ -1,7 +1,7 @@
 ---
 status: idea
 added: 2026-12-14
-sim: yes (SIM_VERSION bumps; new flag withAssist; goldens)
+sim: yes (SIM_VERSION bumps; new flag yAssist; goldens)
 blocked-by: not-pushed-night hold (no sim slice while the night is NOT PUSHED); S2 and S4 first
 priority: medium
 Owner-gated: no
@@ -14,9 +14,9 @@ Plan: FUN-DESIGN 2.31b (parent idea `mvc-variable-assist`).
 Serial, single sim slot, each a risk row (`gate:commit` in the worktree first); determinism-reviewer on every `src/core` slice. S7 and S9 are Opus builds.
 
 - S5 cast-as refactor: `castSelfAs`/`castMeleeAs`, goldens byte-identical.
-- S6 `withAssist` flag + `SimState.assist` block + events 90-92; bump, re-record the 6 flag-shift goldens.
+- S6 `yAssist` flag (sorts last, so no flag bit shifts and the Arcade goldens stay identical; no golden re-record here) + `SimState.assist` block + events 90-92; SIM_VERSION bump.
 - S7 bit 17, `assistStep` in the swap slot, `SwapBlock.assisting`. S8 cast at entry, rest pause, round reset. S9 hittable assistant (x1.5, 1 HP floor).
-- S12 AI rules (Easy never). S14 input binding (key 4, pad RB) and launcher sets `withAssist`.
+- S12 AI rules (Easy never). S14 input binding (first free key of F, G, Q, T, C since 4 is Tag 2; pad right-stick flick since RB is Dash) and launcher sets `yAssist`.
 - S15 HUD view (real-game screenshot). S16 balance measure 2v2/3v3 x 64 seeds. S17a `arcade-assist` golden. S17b go-live: `ASSIST_ENABLED` true, 2v2 baseline re-record, PC e2e.
 - Parallel read-only views once S6 lands: S10 `view-assist.ts`, S11 `observation-assist.ts` (REPO-MAP is shared: serialize).
 
