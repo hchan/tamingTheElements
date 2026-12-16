@@ -55,9 +55,11 @@ Run as `pnpm <name>` (or `corepack pnpm <name>`).
 | `test:legacy` | Vitest `legacy` project: integrity of the recorded legacy fixtures (the frozen parity evidence) |
 | `oracle:restore` | Extract the legacy game from git tag `legacy-crafty-1.0` into the gitignored `.oracle/` (opt-in) |
 | `test:oracle` | Vitest `oracle` project: characterization tests that execute the restored legacy sources in `node:vm` (skipped without `.oracle/`) |
-| `test:browser` | Vitest `browser` project: cross-engine determinism check |
-| `e2e` | Playwright end-to-end tests |
-| `e2e:pages` | Playwright smoke test of the build served under the Pages subpath |
+| `test:browser` | Vitest `browser` project: cross-engine determinism check (runs via `tools/ci/browser-slot.ts`) |
+| `e2e` | Playwright end-to-end tests through the router `tools/ci/e2e-route.ts run`: PC only, never falls back to the Mac unless `TTE_ALLOW_MAC_E2E=1` |
+| `e2e:pages` | The router's `pages` step: Playwright smoke test of the build served under the Pages subpath |
+| `gate:fast` | Per-merge check (changed-file lint, typecheck, depcruise, dom, affected tests); see [docs/TESTING.md](docs/TESTING.md) |
+| `gate:commit` | Full local gate before a push (risky changes, hourly PC run); see [docs/TESTING.md](docs/TESTING.md) |
 | `depcruise` | dependency-cruiser layer boundaries for `src/` |
 | `golden:record` | Re-record the golden replay after an intended sim change |
 | `sim:match` | Headless AI-vs-AI matches for balance work |
