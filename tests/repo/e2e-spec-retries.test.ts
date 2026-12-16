@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 // Shrink-only: a stale entry fails too. Removal plan: ideas/brainstorm/e2e-remove-spec-retries.md.
 const E2E = join(__dirname, '..', 'e2e');
 const ALLOWLIST: Record<string, string> = {
-  'hit-feel-capture.spec.ts': 'retries: 3 at line 14; see ideas/brainstorm/e2e-remove-spec-retries.md',
 };
 
 const RETRIES = /test\.(?:describe\.configure|use)\(\s*\{[^}]*\bretries\s*:/;
