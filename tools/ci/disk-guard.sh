@@ -77,15 +77,24 @@ kill_tree() {  # kill_tree <pid>: kill a process and all its descendants (childr
   kill "$1" 2>/dev/null; return 0
 }
 run_body() {  # run_body <fn>: run a tier body with the time limit; a stalled one is killed and logged
-  local fn=$1 pid t=0
+  local fn=$1 pid t=0 lim=$TIER_SEC
+  [ "$fn" = tier1 ] && lim=${DISK_GUARD_TIER1_SEC:-$TIER_SEC}  # tier 1 (worktree:prune rounds) may have its own, longer limit
   : > "$RMF" 2>/dev/null
   if [ "${DISK_GUARD_STALL_TIER:-}" = "$tier_n" ]; then ( sh -c 'sleep 60 & [ -n "$DISK_GUARD_STALL_PIDFILE" ] && echo $! > "$DISK_GUARD_STALL_PIDFILE"; wait' ) & else ( "$fn" ) & fi  # stall: test only
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
-    if [ "$t" -ge "$TIER_SEC" ]; then
-      kill_tree "$pid"; note_fail
-      echo "tier $tier_n stalled (over ${TIER_SEC}s), moving on"
-      trend_append "$(printf '%s tier=%s stalled=%ss' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tier_n" "$TIER_SEC")"
+    if [ "$t" -ge "$lim" ]; then
+      kill_tree "$pid"
+      # Tier 1 works in rounds: a round already finished with removals (RMF has a byte) means the tier made progress and only ran
+      # out of time, so it resumes next pass; that is a budget stop, not a stall. No progress at all stays a stall.
+      if [ "$fn" = tier1 ] && [ -s "$RMF" ]; then
+        echo "tier $tier_n reached its ${lim}s budget after progress, resumes next pass"
+        trend_append "$(printf '%s tier=%s budget=%ss progress=1' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tier_n" "$lim")"
+      else
+        note_fail
+        echo "tier $tier_n stalled (over ${lim}s), moving on"
+        trend_append "$(printf '%s tier=%s stalled=%ss' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tier_n" "$lim")"
+      fi
       break
     fi
     sleep 1; t=$((t+1))
