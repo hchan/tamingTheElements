@@ -108,7 +108,7 @@ describe('objectives screen in the DOM', () => {
     const h = await mount({ store: s, navigate: vi.fn(), captureKey: () => 'Q' });
     advance(h)?.click();
     await vi.waitFor(() => {
-      expect(h.querySelector('#continueToGarrison')).not.toBeNull();
+      expect(h.querySelector('#continueToGarrison')?.getAttribute('href')).toBe('#garrison');
     });
     expect(document.activeElement?.id).toBe('continueToGarrison');
   });

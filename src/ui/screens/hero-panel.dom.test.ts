@@ -17,7 +17,8 @@ afterEach(() => {
 describe('styleBadge', () => {
   it('shows an icon and the word, so the style is never colour alone', () => {
     const b = styleBadge('ranged', true);
-    expect(b.querySelector('svg')).not.toBeNull();
+    expect(b.querySelectorAll('svg.heroStyleIcon')).toHaveLength(1);
+    expect(b.className).toBe('heroStyle heroStyle-ranged');
     expect(b.textContent).toBe('Ranged');
     expect(styleBadge('melee', true).textContent).toBe('Melee');
   });
