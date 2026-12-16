@@ -69,3 +69,16 @@ describe('FIGHT! never redraws over a super burst (qa-r41)', () => {
     expect(drawn).toEqual([true, true, true, false, false, false, false, false, false]);
   });
 });
+
+describe('LaneWait boundaries (mutation-probe-hud-ui-1216)', () => {
+  it('stops holding once the cap is used up (the tick after the cap is free)', () => {
+    const w = new LaneWait();
+    expect([w.hold(true, 1, 3), w.hold(true, 1, 3), w.hold(true, 1, 3), w.hold(true, 1, 3)]).toEqual([true, true, true, false]);
+  });
+  it('a negative dt never gives back waited time', () => {
+    const w = new LaneWait();
+    w.hold(true, -5, 2);
+    w.hold(true, 2, 2);
+    expect(w.hold(true, 1, 2)).toBe(false);
+  });
+});
