@@ -1,3 +1,4 @@
+import { ffSet } from './ff-list';
 /**
  * Dev/test-only live FPS and frame-time readout (`?ff=fps`). Installed from `installTestHook`, so the whole module is dead
  * code in production builds. It reads requestAnimationFrame deltas only; it never touches the sim.
@@ -5,8 +6,8 @@
 export const FPS_WINDOW = 120;
 
 export function wantsFpsOverlay(search: string): boolean {
-  const on = (new URLSearchParams(search).get('ff') ?? '').split(',').map((s) => s.trim());
-  return on.includes('fps') || on.includes('showFps');
+  const on = ffSet(search);
+  return on.has('fps') || on.has('showFps');
 }
 
 export function installFpsOverlay(): () => void {

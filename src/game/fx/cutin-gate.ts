@@ -1,3 +1,4 @@
+import { ffSet } from '../platform/ff-list';
 import { isReleased, characterId } from '@core/index';
 import { clamp01 } from '../views/pose-math';
 
@@ -18,7 +19,7 @@ export const ORIGINAL_CUTIN_HEROES: ReadonlySet<string> = new Set(['lavax', 'sin
 
 /** Dev and test builds only (same gate as `roster24On` in app/arcade-pick.ts, which fx must not import): `?ff=roster24`. Production never reads the URL. */
 export const cutinFlagOn = (search: string, devBuild: boolean): boolean =>
-  devBuild && (new URLSearchParams(search).get('ff') ?? '').split(',').map((f) => f.trim()).includes('roster24');
+  devBuild && ffSet(search).has('roster24');
 
 /** True when `hero` (a sprite name = slug) is in RELEASED_ROSTER24: its composite and victory still show without the flag; unreleased heroes stay flag-gated. */
 export const heroReleased = (hero: string): boolean => isReleased(characterId(hero));

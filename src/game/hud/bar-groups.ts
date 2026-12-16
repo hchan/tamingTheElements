@@ -1,3 +1,4 @@
+import { ffSet } from '../platform/ff-list';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { BAR_Y, LOGICAL_HEIGHT, slotSide, type ActionSlot, type BarGroup, type GroupHeader, type GroupedBar } from './action-bar';
 
@@ -17,7 +18,7 @@ export const HEADER_H = 16;
 /** `?ff=barGroups` (dev and test builds only, like every `ff` flag). */
 export function wantsGroupedBar(search: string, devOrTest: boolean): boolean {
   if (!devOrTest) return false;
-  return (new URLSearchParams(search).get('ff') ?? '').split(',').map((s) => s.trim()).includes('barGroups');
+  return ffSet(search).has('barGroups');
 }
 
 /** Which group a box belongs to. */
