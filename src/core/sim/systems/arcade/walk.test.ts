@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BACKWARD_WALK_PM, DASH_ATTACK_CANCEL_FROM, DASH_COOLDOWN_TICKS, DASH_CURVE_PM, DASH_RECOVERY_TICKS, DASH_SPEED_MULT, DASH_TICKS,
+  BACKWARD_WALK_PM, DASH_ATTACK_CANCEL_FROM, DASH_COOLDOWN_TICKS, DASH_CURVE_PM, DASH_SPEED_MULT, DASH_TICKS,
   WALK_ACCEL_PM, WALK_BRAKE_PM, WALK_TURN_PM,
 } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
@@ -144,8 +144,7 @@ describe('dash into attack cancel', () => {
     step(w, [Cmd.dash | Cmd.right, 0]);
     for (let t = 2; t < DASH_ATTACK_CANCEL_FROM - 1; t++) step(w, [0, 0]);
     step(w, [Cmd.primary, 0]);
-    expect(dashTick(w.state, 0)).toBeGreaterThan(0);
-    expect(DASH_RECOVERY_TICKS).toBeGreaterThan(0);
+    expect(dashTick(w.state, 0)).toBe(DASH_ATTACK_CANCEL_FROM);
   });
 });
 

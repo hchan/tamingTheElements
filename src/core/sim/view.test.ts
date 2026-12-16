@@ -228,7 +228,6 @@ describe('RenderView.ambientWeather (weather-renderview-accessor-slice)', () => 
     step(w, [0, 0]);
     const v = createRenderView(w);
     const a = v.ambientWeather();
-    expect(a).toBeDefined();
     expect(a).toEqual({ stage: w.state.weather[0], kind: w.state.weather[1], prev: w.state.weather[2], blend: w.state.weather[3] });
     expect(v.ambientWeather()).toBe(a);
   });
