@@ -44,3 +44,5 @@ Remaining: slice B go-live (flip FREEZE_RIDER_ENABLED, SIM_VERSION bump, goldens
 - MEASURED 2026-12-10 (ideas/done/freeze-rider-golive-measure.md, measurement): freeze rider on vs cc alone moves only Nykra, +3.9pp 1v1 and +4.8pp 2v2, no hero over 5.0pp, verdict GO; pax and morblass miss 40-60% already without it.
 
 - 2026-12-12: ally heal half of slice C ticked (support-bench-heal done). Open: slice B go-live and "remove", waiting on minion kind 6 go-live.
+
+- Triage 2026-12-16 (brainstorm-stale-triage-1216): still open, not closed. Slices A and ally heal are on main (d68a1e10c, 6b6de63cc); slice B go-live and "remove" need sim work (FREEZE_RIDER flag, SIM_VERSION, goldens) or a summon entity.
