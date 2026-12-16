@@ -47,7 +47,7 @@ describe('addOrbit', () => {
     });
   });
 
-  it('moves with t', () => {
+  it('moves the orbit part when t advances', () => {
     expect(orbit(4, 0).parts[0]?.x).not.toBeCloseTo(orbit(4, 0.1).parts[0]?.x as number, 3);
   });
 

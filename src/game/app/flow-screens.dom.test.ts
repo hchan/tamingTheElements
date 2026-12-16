@@ -72,7 +72,7 @@ describe('AppFlow.screens', () => {
       ['currentObjectives', 'Objectives'],
       ['settings', 'Settings'],
       ['keyBindings', 'Key Bindings'],
-      ['replay', 'Replay Viewer'],
+      ['replay', 'Replay viewer'],
     ] as const;
     const seen = new Set<string>();
     for (const [k, text] of expected) {

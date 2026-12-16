@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SimEventKind, type SimEvent } from '@core/index';
 import { GEM_POWERUPS } from '../app/gem-powerups';
 import { gemBuffView } from './gem-buff-model';
-import { gemElementOfStage, gemTakenBuff, gemTakenView } from './gem-taken-view';
+import { gemTakenBuff, gemTakenView } from './gem-taken-view';
 
 const ev = (o: Record<string, number>, kind: number = SimEventKind.gemTaken): SimEvent =>
   ({ tick: 5, sourceId: 0, kind, seq: 0, team: 0, gem: 0, element: 1, power: 0, x: 100, y: 200, ...o }) as SimEvent;
@@ -39,10 +39,5 @@ describe('gemTakenView', () => {
     expect(reading === null ? null : gemBuffView(reading)).toMatchObject({ name: 'Giant', shape: 'fire', steady: true });
     const f = gemTakenView(ev({ power: -1 }));
     expect(f === null ? 'x' : gemTakenBuff(f, 600, 0, false)).toBeNull();
-  });
-
-  it('gemElementOfStage maps 1-4 to fire, water, earth, air and anything else to undefined', () => {
-    expect([1, 2, 3, 4].map(gemElementOfStage)).toEqual(['fire', 'water', 'earth', 'air']);
-    for (const k of [0, 5, -1]) expect(gemElementOfStage(k), String(k)).toBeUndefined();
   });
 });

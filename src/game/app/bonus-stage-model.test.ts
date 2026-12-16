@@ -14,7 +14,7 @@ describe('bonus stage model', () => {
     expect([3, 6, 9, 12, 15].map(bonusElementFor)).toEqual(['ice', 'earth', 'fire', 'air', 'ice']);
   });
   it('every element has targets', () => {
-    for (const e of BONUS_ELEMENTS) expect(BONUS_TARGETS[e].length).toBeGreaterThan(0);
+    for (const e of BONUS_ELEMENTS) expect(BONUS_TARGETS[e].length, e).toBeGreaterThan(0);
   });
   it('times out in ticks', () => {
     let s = bonusStageStart('fire');
@@ -29,7 +29,7 @@ describe('bonus stage model', () => {
     for (let i = 1; i < bonusTotalTargets('earth'); i++) s = bonusStageSmash(s, 'barrel');
     expect(bonusStageDone(s)).toBe(true);
   });
-  it('tiers', () => {
+  it('maps scores to bronze, silver and gold tiers with a label', () => {
     expect([0, 499, 500, 1000, 1500, 9999].map(bonusTier)).toEqual(['none', 'none', 'bronze', 'silver', 'gold', 'gold']);
     expect(bonusTierLabel('gold')).toBe('Gold');
   });

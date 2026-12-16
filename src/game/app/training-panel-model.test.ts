@@ -22,7 +22,7 @@ describe('training panel model', () => {
   });
 
   it('has a label for every dummy mode', () => {
-    for (const m of DUMMY_MODES) expect(DUMMY_MODE_LABELS[m].length).toBeGreaterThan(0);
+    for (const m of DUMMY_MODES) expect(DUMMY_MODE_LABELS[m].length, m).toBeGreaterThan(0);
   });
 
   it('reset requests a reset and keeps options', () => {

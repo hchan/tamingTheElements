@@ -22,6 +22,6 @@ describe('element colours', () => {
   it('lists the four stage elements once each, in stage order', () => {
     expect([...STAGE_ELEMENTS]).toEqual(['fire', 'water', 'earth', 'air']);
     expect(new Set(STAGE_ELEMENTS).size).toBe(4);
-    for (const e of STAGE_ELEMENTS) expect(ELEMENT_COLORS[e]).toBeDefined();
+    for (const e of STAGE_ELEMENTS) expect(ELEMENT_COLORS[e], e).toBeDefined();
   });
 });

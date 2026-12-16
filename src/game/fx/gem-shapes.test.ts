@@ -10,7 +10,7 @@ describe('gem shapes', () => {
   });
 
   it('is deterministic', () => {
-    for (const e of GEM_ELEMENTS) expect(gemOutline(e, 5, 7, 12)).toEqual(gemOutline(e, 5, 7, 12));
+    for (const e of GEM_ELEMENTS) expect(gemOutline(e, 5, 7, 12), e).toEqual(gemOutline(e, 5, 7, 12));
   });
 
   it('draws a closed path with the outline vertices', () => {
@@ -52,10 +52,10 @@ describe('debris outlines', () => {
 
   it('none equals a gem outline', () => {
     const gems = GEM_ELEMENTS.map((e) => JSON.stringify(gemOutline(e, 3, 4, 10)));
-    for (const d of DEBRIS_SHAPES) expect(gems).not.toContain(JSON.stringify(debrisOutline(d, 3, 4, 10)));
+    for (const d of DEBRIS_SHAPES) expect(gems, d).not.toContain(JSON.stringify(debrisOutline(d, 3, 4, 10)));
   });
 
   it('every element maps to at least one debris shape', () => {
-    for (const e of GEM_ELEMENTS) expect(ELEMENT_DEBRIS[e].length).toBeGreaterThanOrEqual(1);
+    for (const e of GEM_ELEMENTS) expect(ELEMENT_DEBRIS[e].length, e).toBeGreaterThanOrEqual(1);
   });
 });

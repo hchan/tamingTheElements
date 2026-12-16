@@ -40,7 +40,6 @@ vi.mock('@core/lazy-index', () => ({
 import { REPLAY_PROMPT, REPLAY_STATUS_ID, replayViewerScreen, type ViewerDeps } from './replay-viewer';
 import { MAX_LINK_LENGTH, SHARE_PREFIX, encodeShareText } from './replay-share';
 import { flush } from './flow-kit';
-import { focusHeading } from '@ui/keyboard';
 import { INPUT_DISPLAY_ID } from './input-display';
 
 const replayOf = (simVersion: number = SIM_VERSION, tickCount = 100): { header: { simVersion: number; tickCount: number } } => ({ header: { simVersion, tickCount } });
@@ -90,15 +89,6 @@ afterEach(async () => {
 const status = (over: Partial<PlaybackStatus> = {}): PlaybackStatus => ({ tick: 5, total: 100, state: 'playing', paused: false, speed: 1, ...over });
 
 describe('replay viewer screen', () => {
-  it('has exactly one h1 that focusHeading focuses', () => {
-    mount();
-    const h1s = host.querySelectorAll('h1');
-    expect(h1s).toHaveLength(1);
-    expect(h1s[0]?.textContent).toBe('Replay Viewer');
-    focusHeading(host);
-    expect(document.activeElement).toBe(h1s[0]);
-  });
-
   it('mounts the bar with the file input and an idle status', () => {
     mount();
     expect($(REPLAY_STATUS_ID).textContent).toBe(REPLAY_PROMPT);

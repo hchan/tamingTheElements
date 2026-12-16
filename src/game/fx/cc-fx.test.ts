@@ -32,8 +32,8 @@ describe('looks and shapes', () => {
   });
   it('shape names are disjoint from the idle, aura and status sets', () => {
     const taken = new Set<string>([...Object.values(IDLE_SHAPES).flat(), ...IDLE_LINE_SHAPES, ...AURAS.map((a) => a.shape), ...Object.values(STATUS_LOOKS).map((s) => s.label.toLowerCase())]);
-    for (const s of CC_SHAPES) expect(taken.has(s)).toBe(false);
-    for (const s of CC_LINE_SHAPES) expect(CC_SHAPES).toContain(s);
+    for (const s of CC_SHAPES) expect(taken.has(s), s).toBe(false);
+    for (const s of CC_LINE_SHAPES) expect(CC_SHAPES, s).toContain(s);
     expect(CC_FRAMES.length + CC_LINE_SHAPES.length).toBe(CC_SHAPES.length);
   });
   it('every release is a fade of at most 150 ms in reduced motion', () => {

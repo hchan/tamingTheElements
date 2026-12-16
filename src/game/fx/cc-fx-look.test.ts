@@ -16,7 +16,7 @@ describe('cc-fx-look tables', () => {
     expect(Object.keys(BIT).sort()).toEqual([...KINDS].sort());
     const vals = Object.values(BIT);
     expect(new Set(vals).size).toBe(vals.length);
-    for (const v of vals) expect(v > 0 && (v & (v - 1)) === 0).toBe(true);
+    for (const v of vals) expect(v > 0 && (v & (v - 1)) === 0, String(v)).toBe(true);
   });
 
   it('every CC_LOOKS word is 1 to 8 chars, with a valid glyph and colour', () => {
@@ -36,14 +36,14 @@ describe('cc-fx-look tables', () => {
 
   it('line shapes are known shapes and CC_FRAMES excludes them', () => {
     expect(new Set(CC_SHAPES).size).toBe(CC_SHAPES.length);
-    for (const s of CC_LINE_SHAPES) expect(CC_SHAPES).toContain(s);
-    for (const s of CC_FRAMES) expect(CC_LINE_SHAPES).not.toContain(s);
+    for (const s of CC_LINE_SHAPES) expect(CC_SHAPES, s).toContain(s);
+    for (const s of CC_FRAMES) expect(CC_LINE_SHAPES, s).not.toContain(s);
     expect([...CC_FRAMES, ...CC_LINE_SHAPES].sort()).toEqual([...CC_SHAPES].sort());
   });
 
   it('CC_HOLDS covers every kind with a boolean', () => {
     expect(Object.keys(CC_HOLDS).sort()).toEqual([...KINDS].sort());
-    for (const k of KINDS) expect(typeof CC_HOLDS[k]).toBe('boolean');
+    for (const k of KINDS) expect(typeof CC_HOLDS[k], k).toBe('boolean');
   });
 });
 
@@ -56,7 +56,7 @@ describe('releaseTicks', () => {
   });
 
   it('uses RELEASE_MS over TICK_MS normally, whole ticks', () => {
-    for (const r of releases) expect(releaseTicks(r, false)).toBe(RELEASE_MS[r] / TICK_MS);
+    for (const r of releases) expect(releaseTicks(r, false), r).toBe(RELEASE_MS[r] / TICK_MS);
     expect(releaseTicks('snap', false)).toBe(3);
     // slack and burst (250 ms) are half-ticks today; callers must tolerate fractions.
     expect(releaseTicks('slack', false)).toBe(12.5);
@@ -74,6 +74,6 @@ describe('releaseTicks', () => {
   });
 
   it('reduced motion gives the same short fade for every release', () => {
-    for (const r of releases) expect(releaseTicks(r, true)).toBe(REDUCED_RELEASE_MS / TICK_MS);
+    for (const r of releases) expect(releaseTicks(r, true), r).toBe(REDUCED_RELEASE_MS / TICK_MS);
   });
 });
