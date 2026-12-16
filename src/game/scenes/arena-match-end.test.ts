@@ -15,6 +15,21 @@ describe('scheduleMatchEnd', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
+  it('calls the timers unbound, as the browser requires (Illegal invocation otherwise)', () => {
+    const strict = (real: typeof setTimeout) => function (this: unknown, fn: () => void, ms: number) {
+      if (this !== undefined) throw new TypeError('Illegal invocation');
+      return real(fn, ms);
+    };
+    const strictClear = function (this: unknown, h: ReturnType<typeof setTimeout>) {
+      if (this !== undefined) throw new TypeError('Illegal invocation');
+      clearTimeout(h);
+    };
+    const onEnd = vi.fn();
+    const cleanups: (() => void)[] = [];
+    expect(() => { scheduleMatchEnd({ setTimeout: strict(setTimeout), clearTimeout: strictClear, onEnd, fadeOut: vi.fn(), stageFade: true, cleanups }); }).not.toThrow();
+    expect(() => { for (const c of cleanups) c(); }).not.toThrow();
+  });
+
   it('fires onEnd once at 1200 ms, not 1199', () => {
     const { onEnd } = setup(false);
     vi.advanceTimersByTime(1199);
