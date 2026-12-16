@@ -60,6 +60,8 @@ const ALLOWED: Record<string, string> = {
   'src/game/fx/record-gfx-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/fx/terrain-view-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/hud/action-bar-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/hud/assist-slot.ts':
+    'deliberate dark helper: assist action-bar slot model, wired by a later slice once ASSIST_ENABLED goes live',
   'src/game/input/key-input-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/platform/memory-store-kit.ts':
     'test helper (kit/rig), imported only by tests by design',
