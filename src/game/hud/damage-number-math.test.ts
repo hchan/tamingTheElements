@@ -35,6 +35,11 @@ describe('damage-number-math', () => {
     expect(comboAlpha(combo({ hold: 900 }))).toBe(1);
   });
 
+  it('numberAlpha fades from the half-life point and combo scale settles quadratically', () => {
+    expect(numberAlpha(NUMBER_MS / 2 + 1)).toBeLessThan(1);
+    expect(comboScale(combo({ pop: COMBO_POP_MS / 2 }), false)).toBeCloseTo(1 + COMBO_POP_SCALE * 0.75);
+  });
+
   it('numberHeld only holds a fresh number while a call is up', () => {
     expect(numberHeld({ age: 0, held: 0 }, true)).toBe(true);
     expect(numberHeld({ age: 0, held: 400 }, true)).toBe(false);
@@ -52,6 +57,28 @@ describe('damage-number-math', () => {
     const p = clampNumber(-50, 0, 20, 30, FRAME, []);
     expect(p.x).toBe(36);
     expect(p.y).toBe(NUMBER_TOP + 30);
+  });
+
+  it('clampNumber centres a number too wide for the frame and stops it above the action bar', () => {
+    expect(clampNumber(5, 300, 20, 30, { x: 0, y: 0, w: 60, h: 720 }, []).x).toBe(30);
+    expect(clampNumber(600, 900, 20, 30, FRAME, []).y).toBe(720 - 88);
+  });
+
+  it('clampNumber slides up to NUMBER_MAX_SLIDE past a rect, else drops under it; a number at the centre slides left', () => {
+    const rect = { x: 500, y: 250, w: 100, h: 60 };
+    // want 620 is exactly NUMBER_MAX_SLIDE from 500: it slides, y unchanged.
+    expect(clampNumber(500, 300, 20, 30, FRAME, [rect])).toEqual({ x: 620, y: 300 });
+    // dead centre is not "left of centre": slides to the rect's left side.
+    expect(clampNumber(640, 300, 20, 30, FRAME, [{ x: 600, y: 250, w: 80, h: 60 }])).toEqual({ x: 580, y: 300 });
+  });
+
+  it('clearOfPops breaks an equal-distance tie toward the frame centre', () => {
+    const out = { x: 0, y: 0 };
+    // obstacle centred on x = 700 (right of centre 640): tie goes left; centred on 580 (left of centre): tie goes right.
+    clearOfPops(700, 300, 20, 30, FRAME, [{ x: 660, y: 250, w: 80, h: 60 }], 1, out);
+    expect(out).toEqual({ x: 660 - 8 - 20, y: 300 });
+    clearOfPops(580, 300, 20, 30, FRAME, [{ x: 540, y: 250, w: 80, h: 60 }], 1, out);
+    expect(out).toEqual({ x: 620 + 8 + 20, y: 300 });
   });
 
   it('clearOfPops moves a number off an obstacle', () => {

@@ -16,6 +16,9 @@ describe('cut-in number fade', () => {
     expect(cutNumberFade(band, 280, 330)).toBe(1);
     expect(cutNumberFade(band, 400, 440)).toBe(1);
   });
+  it('keeps a faded number faint but visible', () => {
+    expect(CUT_NUMBER_ALPHA).toBe(0.12);
+  });
   it('reads the band from the registry', () => {
     expect(cutNumberFadeOf({ get: () => undefined }, 200, 240)).toBe(1);
     expect(cutNumberFadeOf({ get: (k) => (k === CUT_BAND_KEY ? band : undefined) }, 200, 240)).toBe(CUT_NUMBER_ALPHA);

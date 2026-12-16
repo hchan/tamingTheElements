@@ -39,6 +39,11 @@ describe('meter-math', () => {
     expect(segs[2]?.fill).toBe(0);
   });
 
+  it('marks a segment full only at a whole bar', () => {
+    expect(meterSegments(METER_BAR - 1, 0)[0]?.full).toBe(false);
+    expect(meterSegments(METER_BAR, 0)[0]?.full).toBe(true);
+  });
+
   it('pulses only a full meter, and not with reduced motion', () => {
     const full = { value: METER_BAR * METER_BARS, full: 0 };
     expect(meterFlashAlpha(full, false)).toBe(1);
@@ -64,5 +69,6 @@ describe('meter-math', () => {
     expect(steady).toEqual({ grow: 2, alpha: 0.95 });
     expect(halo.map((h) => h.grow)).toEqual([7, 5, 3]);
     expect(halo[0]?.alpha).toBeCloseTo(0.07);
+    expect(superRimLayers(1).halo.map((h) => h.alpha)).toEqual([0.14, 0.24, 0.38]);
   });
 });
