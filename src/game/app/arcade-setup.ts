@@ -16,6 +16,10 @@ import {
   GRAVE_TUSKS_ENABLED,
   RIME_URCHIN_ENABLED,
   ROLL_ENABLED,
+  ASSIST_ENABLED,
+  assistRowFor,
+  seedSfc32,
+  type Roster,
 } from '@core/index';
 import { ScriptedAI, scriptedProfileFor } from '@core/lazy-index';
 import type { ReplayStore } from '../platform/storage/replay-store';
@@ -26,7 +30,7 @@ import { mountAiConcede } from './ai-concede';
 import { PlaytestRecorder } from '../replay/playtest-recorder';
 import type { ArenaLaunch } from '../scenes/launch';
 import { survivalCarryLifePm } from './survival-run';
-import { ARCADE_AI_LEVELS, type ArcadeHandicap, ARCADE_RACES, DEFAULT_PICK, type ArcadePick } from './arcade-pick';
+import { ARCADE_AI_LEVELS, type ArcadeHandicap, type AssistVariant, ARCADE_RACES, DEFAULT_PICK, type ArcadePick } from './arcade-pick';
 
 /**
  * Arcade Versus (FUN-DESIGN WP 11, 2v2 in WP 20), the Phaser-free match builder: the sim setup, the Arcade AI and the
@@ -62,19 +66,41 @@ export function enemyPartners(pick: ArcadePick, seed: number): CharacterId[] {
  */
 const HANDICAP_DIFFICULTY: Readonly<Record<ArcadeHandicap, number>> = { even: 1, 'player-up': 0.8, 'enemy-up': 1.25 };
 
+/**
+ * The assist variant for each hero of both sides (FUN-DESIGN 2.31b): Player 1 uses the picked variant (alpha when none or
+ * the hero lacks it); the AI side draws from `seedSfc32(seed, 'assist.pick')` among the variants its hero has, except Easy, which is always alpha.
+ */
+export function assistPicks(pick: ArcadePick, seed: number, p1: readonly CharacterId[], p2: readonly CharacterId[]): { p1: AssistVariant[]; p2: AssistVariant[] } {
+  const ok = (hero: string, v: AssistVariant | undefined): AssistVariant => (v !== undefined && assistRowFor(hero, v) ? v : 0);
+  const mine = p1.map((h, i) => ok(h, pick.assist?.[i]));
+  if (pick.local === true) return { p1: mine, p2: p2.map(() => 0) };
+  const rng = seedSfc32(seed, 'assist.pick');
+  const theirs = p2.map((h) => {
+    if (pick.level === 'easy') return 0;
+    const n = [0, 1, 2].filter((v) => assistRowFor(h, v)).length;
+    return n === 0 ? 0 : (rng.nextU32() % n) as AssistVariant;
+  });
+  return { p1: mine, p2: theirs };
+}
+
 /** Arcade on, `difficulty` 1 unless a Versus handicap is picked (`HANDICAP_DIFFICULTY`), chapter 1 (no Capture), 0 XP; 1, 2 or 3 heroes a side. */
-export function arcadeSetup(pick: ArcadePick, seed: number, cc = false): MatchSetup {
+export function arcadeSetup(pick: ArcadePick, seed: number, cc = false, assistOn: boolean = ASSIST_ENABLED): MatchSetup {
   const hero = (character: CharacterId): { character: CharacterId; xp: number } => ({ character, xp: 0 });
   const lead = (character: CharacterId): { character: CharacterId; xp: number; lifePm?: number } =>
     pick.lifePm === undefined || pick.lifePm >= 1000 ? hero(character) : { ...hero(character), lifePm: pick.lifePm };
+  const p1 = [lead(pick.player), ...[...(pick.partner ? [pick.partner] : []), ...(pick.partner && pick.partner2 ? [pick.partner2] : [])].map(hero)];
+  const p2 = [pick.enemy, ...(pick.enemyBench ?? enemyPartners(pick, seed))].map(hero);
+  // Inert while assists are off: no `assist` key is set, so the setup (and its replay header) is byte-identical.
+  const withAssist = (r: Roster, v: readonly AssistVariant[]): Roster => (assistOn ? r.map((m, i) => ({ ...m, assist: v[i] ?? 0 })) : r);
+  const picks = assistOn ? assistPicks(pick, seed, p1.map((m) => m.character), p2.map((m) => m.character)) : { p1: [], p2: [] };
   return {
     simVersion: SIM_VERSION,
     seed: seed >>> 0,
     flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withOverTime: true, withWeather: true, ...(cc ? { withCrowdControl: true } : {}) },
     chapter: 1,
     difficulty: HANDICAP_DIFFICULTY[pick.handicap ?? 'even'],
-    p1: [lead(pick.player), ...[...(pick.partner ? [pick.partner] : []), ...(pick.partner && pick.partner2 ? [pick.partner2] : [])].map(hero)],
-    p2: [pick.enemy, ...(pick.enemyBench ?? enemyPartners(pick, seed))].map(hero),
+    p1: withAssist(p1, picks.p1),
+    p2: withAssist(p2, picks.p2),
   };
 }
 
