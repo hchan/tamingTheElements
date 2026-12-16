@@ -31,6 +31,8 @@ describe('local flag', () => {
       },
     };
     expect(readLocalFlag('k', bad)).toBe(false);
-    expect(() => writeLocalFlag('k', true, bad)).not.toThrow();
+    expect(() => {
+      writeLocalFlag('k', true, bad);
+    }).not.toThrow();
   });
 });
