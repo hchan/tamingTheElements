@@ -31,6 +31,7 @@ describe('survivalFoes', () => {
   });
   it('works with the smallest legal pool and throws below it', () => {
     const foes = survivalFoes(1, [0, 1, 2], 0, 10);
+    expect(foes).toHaveLength(10);
     expect(foes.every((f, i) => f !== 0 && (i === 0 || f !== foes[i - 1]))).toBe(true);
     expect(() => survivalFoes(1, [0, 1], 0, 5)).toThrow();
   });

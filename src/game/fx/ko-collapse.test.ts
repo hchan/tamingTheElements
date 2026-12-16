@@ -52,6 +52,7 @@ describe('ko collapse', () => {
       expect(f.scaleY, h).toBeGreaterThanOrEqual(0.2);
     }
     for (const h of ['lavax', 'morblass', 'rokcore']) expect(KO_COLLAPSE[h]?.shadow, h).toBe(0.3);
+    expect(koParticles({ particle: 'mote', count: 7, color: '#fff', ms: 1000 })).toHaveLength(7);
     expect(koParticles({ particle: 'mote', count: 7, color: '#fff', ms: 1000 }).every((p) => p.size <= 4 && p.dy < 0)).toBe(true);
   });
 

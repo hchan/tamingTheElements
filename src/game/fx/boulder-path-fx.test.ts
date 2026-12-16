@@ -13,12 +13,14 @@ describe('boulderPath', () => {
   it('runs from the caster along the roll lane to where the roll ends, facing right', () => {
     const p = at(100, 200, 0, 0, false);
     expect(p.dashes[0]?.[0]).toBe(100 + PATH_START);
+    expect(p.dashes.length).toBeGreaterThan(0);
     expect(p.dashes.every(([x0, y0, x1, y1]) => y0 === 222 && y1 === 222 && x1 > x0)).toBe(true);
     expect(p.head[0]).toBe(100 + PATH_END);
   });
   it('mirrors for a west-facing caster', () => {
     const p = at(500, 200, 4, 0, false);
     expect(p.head[0]).toBe(500 - PATH_END);
+    expect(p.dashes.length).toBeGreaterThan(0);
     expect(p.dashes.every(([x0, , x1]) => x1 < x0)).toBe(true);
   });
   it('is only alive from the cast until the roll ends', () => {

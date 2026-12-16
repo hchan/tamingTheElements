@@ -47,6 +47,7 @@ describe('chat emote row', () => {
   });
   it('disables the buttons while the chat input is disabled', () => {
     chat.reconnecting();
+    expect(btns().length).toBeGreaterThan(0);
     expect(btns().every((b) => b.disabled)).toBe(true);
     chat.reconnected();
     expect(btns().every((b) => !b.disabled)).toBe(true);
@@ -77,6 +78,7 @@ describe('createChatEmoteRow (standalone)', () => {
   it('setEnabled(false) disables every button, true re-enables', () => {
     const row = createChatEmoteRow(() => undefined);
     const buttons = [...row.root.querySelectorAll('button')];
+    expect(buttons.length).toBeGreaterThan(0);
     row.setEnabled(false);
     expect(buttons.every((b) => b.disabled)).toBe(true);
     row.setEnabled(true);

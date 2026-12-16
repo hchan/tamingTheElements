@@ -29,6 +29,7 @@ describe('ouroth fx', () => {
         const s = scorchBreath(b, dir, age, false);
         for (const band of c?.bands ?? []) expect(inside(band, b)).toBe(true);
         for (const tg of s?.tongues ?? []) expect(inside(tg, b)).toBe(true);
+        expect(s?.embers.length).toBeGreaterThan(0);
         expect(s?.embers.every((e) => e.x >= b.x && e.x <= b.x + b.w)).toBe(true);
       }
     }
