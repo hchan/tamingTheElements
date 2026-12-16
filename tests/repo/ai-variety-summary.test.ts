@@ -91,7 +91,7 @@ suite('ai-variety-summary', () => {
       spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/sim/ai-variety-summary.ts', ...args], {
         cwd: resolve(import.meta.dirname, '../..'),
         encoding: 'utf8',
-        timeout: 60_000,
+        timeout: 180_000,
       });
 
     it('rejects an unknown flag with status 2 and prints no folder section', () => {

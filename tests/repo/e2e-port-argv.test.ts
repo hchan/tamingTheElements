@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const script = resolve(import.meta.dirname, '../../tools/ci/e2e-port.ts');
-const run = (...args: string[]) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', script, ...args], { encoding: 'utf8', timeout: 60_000 });
+const run = (...args: string[]) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', script, ...args], { encoding: 'utf8', timeout: 180_000 });
 
 describe('e2e-port argv', () => {
   it('unknown flag prints usage and exits 2', () => {

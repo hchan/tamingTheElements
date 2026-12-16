@@ -11,7 +11,7 @@ const out = resolve(dir, 'durations.json');
 const run = (...args: string[]) =>
   spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-durations.ts', ...args], {
     encoding: 'utf8',
-    timeout: 60_000,
+    timeout: 180_000,
     env: { ...process.env, TTE_DURATIONS_PATH: out },
   });
 

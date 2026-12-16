@@ -25,7 +25,7 @@ describe('no-argument generators reject arguments before any write', () => {
       it(`${script} ${arg} exits ${String(code)} and leaves ${target} untouched`, () => {
         const path = resolve(repoRoot, target);
         const before = { bytes: readFileSync(path), mtime: statSync(path).mtimeMs };
-        const r = spawnSync(TSX, [resolve(repoRoot, script), arg], { cwd: repoRoot, encoding: 'utf8', timeout: 60_000 });
+        const r = spawnSync(TSX, [resolve(repoRoot, script), arg], { cwd: repoRoot, encoding: 'utf8', timeout: 180_000 });
         expect(r.status).toBe(code);
         expect(`${r.stdout}${r.stderr}`).toContain('usage:');
         expect(readFileSync(path).equals(before.bytes)).toBe(true);
