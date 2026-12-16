@@ -8,7 +8,7 @@ import { applyWindow, emitterConfig, ensureWeatherTextures, softenHaze, weatherT
 
 /**
  * Phaser side of the ambient sky overlays (weather-d2-overlays-view; pure rules in `ambient-overlays.ts`). The Arena mounts
- * it in every Arcade match (a lazy chunk); it idles until something calls `set` (the D1 crossfade view will, from the
+ * it in every Arcade match (a lazy chunk); it idles until something calls `set` (`ambient-weather-view.ts` does, from the
  * ambient schedule; tests do through the `ambientOverlay` probe). Each state runs its layers as Phaser 4 emitters (haze
  * behind the fighters, flecks in front), lightning is a short grey-white wash through the FlashGate, and reduced motion
  * makes neither. Emitters pause with the sim; everything goes with the scene. The textures are the weather art pass's.

@@ -124,7 +124,7 @@ export function gnarlStateOf(phase: TrapPhase, lash = false): { state: GnarlStat
   return { state: 'idle', fade: 1 };
 }
 
-/** The sapling as a `TrapPainter`-shaped function (for the later hook-up). Reduced motion arrives as the frozen clock. */
+/** The sapling as a `TrapPainter`-shaped function (used by `trap-paint.ts`). Reduced motion arrives as the frozen clock. */
 export function paintGnarlrootTrap(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPhase, a: number, base: number, lash = false): void {
   const { state, fade } = gnarlStateOf(p, lash);
   paintGnarlroot(under, glow, cx, cy, p, a, base, state, p.t === GNARL_STATIC_T, fade);
