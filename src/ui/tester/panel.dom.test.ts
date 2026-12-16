@@ -5,6 +5,7 @@ import { SAVE_KEY, createMemoryStorage } from '../../game/platform/storage/save-
 import { createLocalSaveStore } from '../../game/platform/storage/local-save-store';
 import { FULL_CHEAT_OPTIONS, TesterSession, createTesterStore, type ArenaBridge } from '../../game/platform/tester/session';
 import { closeTesterPanel, isTesterPanelOpen, openTesterPanel } from './panel';
+import { byIdAs } from '../typed-byid-testkit';
 
 const SAVE = {
   schemaVersion: 1 as const,
@@ -44,12 +45,7 @@ function rig(confirmAnswer = true): Rig {
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- test helper: the caller names the element type
-const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
-  const e = document.getElementById(id);
-  if (!e) throw new Error(`#${id} missing`);
-  return e as T;
-};
+const $ = byIdAs;
 const status = (): string => $('testerStatus').textContent;
 const key = (k: string, extra: KeyboardEventInit = {}): KeyboardEvent => {
   const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra });
