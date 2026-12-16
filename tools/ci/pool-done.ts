@@ -104,9 +104,10 @@ const gitOk = (git: Git, args: string[]): string | undefined => { try { return g
  * (ideaHasOpenWork) or the branch is a bulk rename/status sweep (changes only ideas/ and docs/ and touches other ideas' files; a branch adding real work, or one idea's own move, still counts).
  */
 export function branchIsFalseDone(slug: string, branch: string, git: Git): boolean {
-  if (branchDuplicatesMain(branch, git) || branchDoneIsStale(slug, branch, git)) return true;
+  // ONE `show` first: the duplicate and stale checks (about 3 git calls per hit) only matter while the idea is still open on main, so a hit on an idea not in brainstorm costs 1 call.
   const text = gitOk(git, ['show', `main:ideas/brainstorm/${slug}.md`]);
   if (text === undefined) return false;
+  if (branchDuplicatesMain(branch, git) || branchDoneIsStale(slug, branch, git)) return true;
   const isOpen = (d: string): boolean => gitOk(git, ['cat-file', '-e', `main:ideas/brainstorm/${d}.md`]) !== undefined || gitOk(git, ['cat-file', '-e', `main:ideas/in-progress/${d}.md`]) !== undefined;
   if (ideaHasOpenWork(text, isOpen)) return true;
   const files = gitOk(git, ['diff', '--name-only', `main...${branch}`]);
