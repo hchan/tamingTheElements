@@ -1,4 +1,4 @@
-import { SimEventKind, StatusId, TrapReason } from '@core/index';
+import { METER_BARS, SimEventKind, StatusId, TrapReason } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import { ev } from './a11y-event-kit';
 import { announcementsFor, tagNotReady } from './announcer';
@@ -57,5 +57,23 @@ describe('burning pulse line', () => {
     expect(pulse(0, StatusId.mending, 1)).toEqual([]);
     expect(pulse(0, StatusId.burning, 1)).toEqual([]);
     expect(pulse(0, StatusId.venom, 0)).toEqual([]);
+  });
+});
+
+describe('super start and ready lines', () => {
+  const teamOf = (id: number): number => (id < 2 ? 0 : 1);
+  it('announces your super and the enemy super by title-cased name', () => {
+    expect(announcementsFor([ev(SimEventKind.superStarted, { caster: 0, superId: 0 })], teamOf).map((a) => [a.key, a.text])).toEqual([['superMine', 'Your super: Elemental Burst.']]);
+    const foe = announcementsFor([ev(SimEventKind.superStarted, { caster: 2, superId: 17 })], teamOf);
+    expect(foe.map((a) => [a.key, a.text])).toEqual([['superFoe', 'Enemy super: Forge Stampede.']]);
+    expect(announcementsFor([ev(SimEventKind.superStarted, { caster: 0, superId: 21 })], teamOf)[0]?.text).toBe("Your super: Wyrm's Coil.");
+  });
+  it('says "Super ready." once for a full meter on team 0 and nothing below full or for the foe', () => {
+    expect(announcementsFor([ev(SimEventKind.meterLevel, { team: 0, bars: METER_BARS })]).map((a) => [a.key, a.text, a.important])).toEqual([['superReady', 'Super ready.', false]]);
+    expect(announcementsFor([ev(SimEventKind.meterLevel, { team: 0, bars: METER_BARS - 1 })])).toEqual([]);
+    expect(announcementsFor([ev(SimEventKind.meterLevel, { team: 1, bars: METER_BARS })])).toEqual([]);
+  });
+  it('keeps hits and combos silent', () => {
+    expect(announcementsFor([ev(SimEventKind.hitConfirmed, { team: 0 }), ev(SimEventKind.comboEnded, { team: 0 })])).toEqual([]);
   });
 });
