@@ -933,6 +933,16 @@ class RawJobs(Base):
         self.assertIn("killed: SIGTERM to run-raw", m["reason"])
         self.assertIn("no cancel requested", m["reason"])
 
+    def test_sigterm_right_after_spawn_still_records_the_reason(self):
+        # The job signals run-raw immediately, inside the spawn-to-bookkeeping window (forced wide by the hook):
+        # the handler must already be installed and its reason must survive the later sid write.
+        self.raw(script='kill -TERM $PPID\nsleep 5\n')
+        with mock.patch.dict(os.environ, {"TTE_JOBS_RAW_SPAWN_DELAY": "0.5"}):
+            self.run_raw()
+        m = self.meta()
+        self.assertIn("killed: SIGTERM to run-raw", m["reason"])
+        self.assertIn("sid", m)
+
     def test_cancelling_while_running_ends_cancelled(self):
         self.raw(script='python3 - <<EOF\nimport json,os\np=os.path.join(os.environ["TTE_JOBS_HOME"],"jobs","raw-j1","meta.json")\nm=json.load(open(p));m["state"]="cancelling";json.dump(m,open(p,"w"))\nEOF\nexit 3\n')
         self.run_raw()

@@ -958,13 +958,8 @@ def cmd_run_raw(args):
     m.update(state="running", attempts=m.get("attempts", 0) + 1, started=time.time())
     write_meta(m)
     env = dict(os.environ, TTE_JOB_LEADER="1")
-    with open(os.path.join(d, "out", "output.log"), "ab") as log:
-        child = subprocess.Popen(["bash", "job.sh"], cwd=d, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                                 start_new_session=True, env=env)
-    sid = child.pid  # session leader: pid == sid
-    m["sid"] = sid
-    write_meta(m)
     kill_at = []
+    sids = []  # filled once job.sh is spawned; a SIGTERM before that is replayed below
 
     def on_term(*_):
         cur = read_meta(mid) or m
@@ -974,11 +969,26 @@ def cmd_run_raw(args):
             cur.update(reason=f"killed: SIGTERM to run-raw after {int(time.time() - m['started'])}s, no cancel requested "
                               f"(pueue kill/stop or WSL restart); free RAM {ram}, floor {RAM_FLOOR_MB} MB")
             write_meta(cur)
-        kill_session(sid, signal.SIGTERM)
+        if sids:
+            kill_session(sids[0], signal.SIGTERM)
         if not kill_at:
             kill_at.append(time.time() + float(os.environ.get("TTE_JOBS_RAW_GRACE", "20")))
 
+    # Installed BEFORE the spawn: a job that signals its parent at once (or pueue killing us right after start)
+    # used to hit the default SIGTERM action and leave no reason in meta.
     signal.signal(signal.SIGTERM, on_term)
+    with open(os.path.join(d, "out", "output.log"), "ab") as log:
+        child = subprocess.Popen(["bash", "job.sh"], cwd=d, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                 start_new_session=True, env=env)
+    sid = child.pid  # session leader: pid == sid
+    sids.append(sid)
+    # test hook: widens the spawn-to-bookkeeping window so the early-SIGTERM ordering is reproducible
+    time.sleep(float(os.environ.get("TTE_JOBS_RAW_SPAWN_DELAY", "0")))
+    m = read_meta(mid) or m  # keep a reason the handler may already have written
+    m["sid"] = sid
+    write_meta(m)
+    if kill_at:  # SIGTERM arrived before the session existed
+        kill_session(sid, signal.SIGTERM)
     while True:
         try:
             # WNOWAIT: job.sh stays a zombie, so its sid cannot be reused while we sweep
