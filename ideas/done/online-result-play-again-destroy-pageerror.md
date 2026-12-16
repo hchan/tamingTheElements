@@ -1,6 +1,6 @@
 ---
 title: online-result Play again page error "Cannot read properties of undefined (reading 'destroy')" (1 of 20)
-status: idea
+status: done
 priority: medium
 added: 2026-12-16
 ---
@@ -33,3 +33,9 @@ The job hit the router wall clock (rc 124 after 2367 s, PC load1 avg 21, max 24)
 Finished: 27 passed first try or on retry, 3 first-attempt failures (2 "Play again starts a second agreed match", 1 "pinned storage notice"), each passed on its retry; none failed outright. No `reading 'destroy'` page error anywhere in the output or test-results.
 The 3 failures were all `locator('#quickMenu').click` timing out at 30 s: element "not stable" then "not visible" (aria-expanded=true panel state), under heavy PC load. Not the destroy error; unclassified load/visibility flake, left unfixed.
 Next: rerun with fewer repeats (e.g. --repeat-each=5 on the Play again test only, `-g "Play again"`) so it fits the job cap.
+
+## Round 3 (verify-fix loop, main 3f2907f3a, 2026-12-16)
+
+`pnpm e2e -- tests/e2e/online-result.spec.ts -g "Play again" --repeat-each=5` via the router (PC, short lane, job raw-20261216-143923-short-a15757): 5 passed, 0 failed, 0 flaky, exit 0 (9.1 min, PC load1 avg 20.9). The `-g` matches only the one test (line 192). No `reading 'destroy'` page error in the output. Across rounds 1-3 (29 + 30 + 5 finished runs) the destroy error never reappeared; the only failures were `#quickMenu` click timeouts under PC load (a separate load flake). Bar met, idea closed.
+
+e2e ran on: PC (queue job raw-20261216-143923-short-a15757, short lane, sha 61e454c = snapshot of HEAD 3f2907f, 2026-12-16T07:16-08:00) -> exit 0
