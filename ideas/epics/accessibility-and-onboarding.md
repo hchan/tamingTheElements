@@ -1,5 +1,6 @@
 ---
 status: epic
+priority: medium
 added: 2026-11-12
 ---
 
