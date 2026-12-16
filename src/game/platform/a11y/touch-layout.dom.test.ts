@@ -62,4 +62,21 @@ describe('touch layout', () => {
     expect(() => { touchHaptic(root, undefined); }).not.toThrow();
     expect(() => { touchHaptic(root, { vibrate: () => { throw new Error('blocked'); } }); }).not.toThrow();
   });
+
+  it('writeTouchLayout swallows a throwing store', () => {
+    const throwing = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
+    expect(() => { writeTouchLayout({ size: 'large', side: 'left', haptics: false }, throwing); }).not.toThrow();
+    expect(localStorage.getItem(TOUCH_LAYOUT_KEY)).toBeNull();
+  });
+
+  it('an explicit undefined store means the default store (parameter default), so read(undefined) is the default when empty', () => {
+    expect(readTouchLayout(undefined)).toEqual(DEFAULT_TOUCH_LAYOUT);
+    writeTouchLayout({ size: 'large', side: 'left', haptics: false }, undefined);
+    expect(readTouchLayout(undefined)).toEqual({ size: 'large', side: 'left', haptics: false });
+  });
 });
