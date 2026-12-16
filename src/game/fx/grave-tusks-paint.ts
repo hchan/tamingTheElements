@@ -4,7 +4,7 @@ import type { TrapPhase } from './trap-fx';
 
 /**
  * Grave Tusks view (Pax slot 3, earth trap; design row in docs/design/signature-traps.md): bone tusks buried in the soil. View only,
- * standalone and not yet hooked into `paintTrap`. Four poses: `cast` (the soil heaves, cracks and a mound grow with `phase.arm`),
+ * standalone, called from `paintTrap` in `trap-paint.ts`. Four poses: `cast` (the soil heaves, cracks and a mound grow with `phase.arm`),
  * `idle` (the tips of the tusks just show, a slow dust shiver, quicker as the end nears), `trigger` (the tusks burst up) and
  * `death` (they crumble to rubble and fade; `fade` 1 to 0). Reduced motion freezes the clock, so every state is one static pose.
  */

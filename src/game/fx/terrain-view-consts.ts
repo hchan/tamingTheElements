@@ -17,7 +17,7 @@ export const FLOOR_DEPTH = -0.7;
 export const FX_DEPTH = 2.5;
 /** Over the HUD (100-102), like the weather badge. */
 export const HUD_DEPTH = 110;
-/** The world width: the Arcade playfield (1280 today; WP 38d widens it). */
+/** The world width: the Arcade playfield (`ARCADE_ARENA_WIDTH`, 1920: 1.5 screens, WP 38d). */
 export const ARENA_W = arcadePlayfield().w;
 export const ARENA_H = 720;
 /** The buff badge sits in the playfield's top-left corner (it starts at y 200), below the HUD block, so it never meets the status chips that wrap under the bar (qa-r114 #5). */

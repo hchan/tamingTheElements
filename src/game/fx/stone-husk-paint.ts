@@ -4,7 +4,7 @@ import type { TrapPhase } from './trap-fx';
 
 /**
  * Stone Husk view (Rokcore slot 3, earth minion; design row in docs/design/signature-traps.md, sim name Stone Shell): a hunched
- * rock-crab that walks in front of Rokcore and blocks shots. View only, standalone (not yet hooked into `paintTrap`). Four poses:
+ * rock-crab that walks in front of Rokcore and blocks shots. View only, standalone (called from `paintTrap` in `trap-paint.ts`). Four poses:
  * `cast` (grit gathers into a shell, `phase.arm` 0 to 1), `idle` (the settled shell, slow breathing sway), `trigger` (a shot
  * hits it: the shell flinches and dust jumps) and `death` (the shell cracks apart and fades; `fade` 1 to 0). Reduced motion
  * freezes the clock, so every state is one static pose.

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount } from './arcade-versus-kit';
 
-// Moved from tests/e2e/menu-team-radio.spec.ts (QA r28): the 2v2 choice is a role=radio inside a radiogroup, never a button.
+// Moved from the since-deleted e2e spec menu-team-radio (QA r28): the 2v2 choice is a role=radio inside a radiogroup, never a button.
 // happy-dom leaves HTMLOptionElement.label empty, so it is defined here as the browser does (the text content).
 Object.defineProperty(HTMLOptionElement.prototype, 'label', {
   configurable: true,
