@@ -23,7 +23,7 @@ export const QUICK_BACK_ID = 'quickBack';
  * DOM of the Online quick-match screen. No logic of its own beyond which controls show in which state (`controlsFor`); the
  * controller (online-quick.ts) owns the words and the network. Every control has a stable id for tests and e2e.
  */
-export interface QuickHandlers {
+interface QuickHandlers {
   readonly find: () => void;
   readonly cancel: () => void;
   readonly ready: () => void;

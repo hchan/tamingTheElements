@@ -6,7 +6,7 @@ import type { UiFlags } from '../platform/flags';
 import { matchEndMontagePlan, vsMontagePlan, type MatchEndTone, type MontageHero } from './vs-montage';
 import { playMontage, timeoutSchedule, type MontageDeps } from './vs-montage-play';
 
-export interface VsMontageWireDeps {
+interface VsMontageWireDeps {
   readonly flags: Pick<UiFlags, 'vsMontage'>;
   readonly stage: string;
   readonly reducedMotion?: () => boolean;

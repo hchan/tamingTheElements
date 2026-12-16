@@ -9,7 +9,7 @@ interface NodeLike {
   connect(dest: unknown): unknown;
   disconnect(): void;
 }
-export interface MusicOscillator extends NodeLike {
+interface MusicOscillator extends NodeLike {
   type: string;
   frequency: Param;
   start(when?: number): void;

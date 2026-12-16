@@ -3,7 +3,7 @@
  * player's override (the command each row sends lives in src/game/input/gamepad.ts, so the menu never pulls in core). Pure apart from the device-local store
  * (`tte.padBindings` in localStorage, like the touch layout: a presentation choice, never the sim-side save).
  */
-export interface PadRow {
+interface PadRow {
   readonly id: string;
   readonly label: string;
   /** Default standard-mapping button index. */

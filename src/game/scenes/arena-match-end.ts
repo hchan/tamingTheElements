@@ -4,7 +4,7 @@ import { STAGE_FADE_MS } from './scene-wipe';
 /** Beat between the final blow and the results route. */
 const END_DELAY_MS = 1200;
 
-export interface MatchEndOutcome {
+interface MatchEndOutcome {
   /** The sim's `matchEnded` event, absent when only the online session's tick limit ended the match. */
   readonly over: SimEvent | undefined;
 }

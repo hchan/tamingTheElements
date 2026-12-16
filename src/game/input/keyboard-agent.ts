@@ -14,7 +14,7 @@ import {
   reduceKey,
 } from './key-map';
 
-export interface KeyboardAgentOptions {
+interface KeyboardAgentOptions {
   /** Whether a capture may be sent this tick (as legacy: capture only when the target is capturable). */
   readonly capturable: (view: ObservationView) => boolean;
   readonly bindings?: Bindings;

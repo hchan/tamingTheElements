@@ -13,7 +13,7 @@ import { EARTH_DUST, MARK_CAP, STILL_POSE, gravityDrop, markAlpha, markRimWidth,
  * earth chips that tumble plus a dust puff, air long parallel slash lines, void violet shards. View-only; one scene update listener
  * that exists only while marks play; paused holds them. Under reduced motion the caller uses `still` (one static mark, no flight).
  */
-export interface StreakLayer {
+interface StreakLayer {
   /** A fan from (x, y) thrown towards `dirX` (-1 left, 1 right) with a slight lift, in `color`, by strength 0..3; `element` shapes and tints it. */
   spawn(x: number, y: number, dirX: number, color: number, strength: number, element?: Element): void;
   /** Reduced motion: one still element mark at (x, y) (no flight, a soft fade), facing `dirX`. */

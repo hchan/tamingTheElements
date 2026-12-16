@@ -81,7 +81,7 @@ export interface CineHeader {
   readonly removeAtAlpha: number;
 }
 
-export interface CineCaption {
+interface CineCaption {
   readonly text: string;
   readonly startAlpha: number;
   readonly fadeInPerStep: number;

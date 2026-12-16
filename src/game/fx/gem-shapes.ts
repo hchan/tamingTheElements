@@ -64,7 +64,7 @@ export function gemGlowAlpha(tick: number, reducedMotion: boolean): number {
   return 0.35 + (tri / 60) * 0.5;
 }
 
-export interface GemGraphicsLike {
+interface GemGraphicsLike {
   fillStyle(color: number, alpha?: number): unknown;
   lineStyle(width: number, color: number, alpha?: number): unknown;
   beginPath(): unknown;
