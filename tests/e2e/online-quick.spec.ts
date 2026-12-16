@@ -1,4 +1,5 @@
-import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
+import { type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test';
+import { captureConsole, expect, test } from './support/test';
 import { RelayCore, type RelayCtx, type Sender } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
 import { collectErrors } from './parity/helpers';
@@ -90,6 +91,7 @@ test('two pages find each other, pick heroes and start the arena', async ({ brow
     const context = await browser.newContext();
     opened.push(context);
     const page = await context.newPage();
+    captureConsole(page, test.info(), name);
     pageErrors.push(collectErrors(page));
     await serve(page, name, core, sender, ctx);
     await page.goto(`${origin}/#online`);

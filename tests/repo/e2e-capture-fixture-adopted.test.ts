@@ -15,3 +15,16 @@ describe('e2e failure-capture fixture adoption', () => {
     expect(src).not.toMatch(/from\s*'@playwright\/test'/);
   });
 });
+
+describe.each(['online-quick', 'online-p2-action-bar'])('%s.spec.ts console capture', (name) => {
+  const src = readFileSync(resolve(ROOT, `tests/e2e/${name}.spec.ts`), 'utf8');
+
+  it('imports test and expect from ./support/test', () => {
+    expect(src).toMatch(/import\s*\{[^}]*\}\s*from\s*'\.\/support\/test'/);
+    expect(src).not.toMatch(/import\s*\{[^}]*\b(test|expect)\b[^}]*\}\s*from\s*'@playwright\/test'/);
+  });
+
+  it('calls captureConsole() right after context.newPage()', () => {
+    expect(src).toMatch(/await context\.newPage\(\);\s*captureConsole\(page, test\.info\(\), name\);/);
+  });
+});
