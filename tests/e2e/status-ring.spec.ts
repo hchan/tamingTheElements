@@ -12,6 +12,8 @@ interface Ring {
   readonly scale: number;
 }
 const INTRO = 91;
+// Reduced motion: the smallest of the five 5-tick tide windows must stay under this (the timer arc drains a little; the sprite idle frame change is a one-window spike, so the minimum of five skips it). The old bound was the worst idle-noise window + 600, and idle noise measured 0 on the PC, so the bound was 600 in practice; the idle sweep (7 shots) is dropped to keep the test short.
+const HOLD_PX = 600;
 const SHOT_DIR = process.env['SHOT_DIR'];
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const rings = (page: Page): Promise<readonly Ring[] | undefined> => page.evaluate<readonly Ring[] | undefined>(`window.__TTE__.arena.statusFx().then((s) => s && s.rings)`);
@@ -105,8 +107,8 @@ for (const reduced of [false, true]) {
     expect(errors).toEqual([]);
   });
 
-  // Same arena set-up, pixel half: the screenshot tiles. Split from the state test (2026-12-02): both halves in one test took 4.6 min on the PC (276 s of a 300 s budget; the nightly hit the limit), about 27 screenshots and 12 pixel diffs. The pixel half alone was still 4.4 min, so it is split again: left (freeze, slow, daze), right (speed, stack) and tide (the idle-noise sweep and five motion windows).
-  for (const side of ['left', 'right', 'tide'] as const) test(`status ring tiles differ from no-status crops, ${side}${reduced ? ' (reduced motion)' : ''}`, async ({ page }) => {
+  // Same arena set-up, pixel half: the screenshot tiles. Split from the state test (2026-12-02): both halves in one test took 4.6 min on the PC (276 s of a 300 s budget; the nightly hit the limit), about 27 screenshots and 12 pixel diffs. The pixel half alone was still 4.4 min, so it is split again: left (freeze, slow, daze), right (speed, stack) and tide. The tide test then still timed out in the nightly at de63fb7 with 14 shots (after the sweep went reduced-only and five windows), so the tide half is split a last time (2026-12-16): 'tide' draws the tile (2 shots) and 'tide-motion' holds the ring still over six windows (6 shots). tests/repo/status-ring-shots.test.ts guards the split.
+  for (const side of ['left', 'right', 'tide', 'tide-motion'] as const) test(`status ring tiles differ from no-status crops, ${side}${reduced ? ' (reduced motion)' : ''}`, async ({ page }) => {
     if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -117,38 +119,21 @@ for (const reduced of [false, true]) {
     await frames(page);
     const none = new Map<number, Buffer>();
     if (side === 'left') none.set(left, await shot(page, `none-${mode}`, left));
-    else none.set(right, await shot(page, `none-right-${mode}`, right));
-    let worstNoise = 0;
-    if (side === 'tide') {
-    // Sprite idle motion with no status, over the same 5 ticks used for the speed ring below.
-    await page.evaluate(`window.__TTE__.arena.step(5)`);
-    await frames(page);
-    let prevIdle = await shot(page, `none-later-${mode}`, right);
-    const noise = await pixelDiff(page, none.get(right) ?? Buffer.alloc(0), prevIdle);
-    // The sprite's own idle animation is not part of the ring, and one 5-tick window can land on a still stretch of it (idle-noise 0 on the PC in reduced motion) while the tide window lands on a frame change. So the reduced-motion bound uses the worst 5-tick window over a short run of consecutive windows.
-    // Only the reduced-motion bound reads worstNoise, so the normal-motion variant keeps the single window. Each extra window is ONE shot (5 ticks after the previous one) instead of the old 1-tick sweep that needed two shots per extra window: the nightly on d8d6dd8 hit the 300 s limit (216 s on a quiet PC run, about 10 s per shot).
-    worstNoise = noise;
-    for (let k = 0; k < (reduced ? 5 : 0); k++) {
-      await page.evaluate(`window.__TTE__.arena.step(5)`);
-      await frames(page);
-      const next = await shot(page, `none-win${String(k)}-${mode}`, right);
-      worstNoise = Math.max(worstNoise, await pixelDiff(page, prevIdle, next));
-      prevIdle = next;
-    }
-    test.info().annotations.push({ type: 'idle-noise-px', description: `${String(noise)} (worst ${String(worstNoise)})` });
-    }
+    else if (side !== 'tide-motion') none.set(right, await shot(page, `none-right-${mode}`, right));
     // One tile per status (a tight crop on the hero) plus a no-ring control.
     const tiles = [[left, 5, 'freeze'], [left, 6, 'slow'], [right, 7, 'speed'], [right, 9, 'tide'], [left, 10, 'daze']] as const;
-    for (const [id, status, name] of tiles.filter(([id, st]) => (side === 'tide' ? st === 9 : st !== 9 && id === (side === 'left' ? left : right)))) {
+    for (const [id, status, name] of tiles.filter(([id, st]) => (side === 'tide' || side === 'tide-motion' ? st === 9 : st !== 9 && id === (side === 'left' ? left : right)))) {
       await grant(page, id, status, 100);
       await frames(page);
       await page.evaluate(`window.__TTE__.arena.step(14)`);
       await frames(page);
       await expect.poll(async () => (await rings(page))?.some((r) => r.id === id && r.status === status), { message: `${name} ring` }).toBe(true);
-      const tile = await shot(page, `${name}-${mode}`, id);
-      // Pixels: the ring changes the crop around the feet compared with the same hero without a status.
-      expect(tile.equals(none.get(id) ?? Buffer.alloc(0)), `${name} crop differs from the no-status crop`).toBe(false);
-      if (status === 9) {
+      if (side !== 'tide-motion') {
+        const tile = await shot(page, `${name}-${mode}`, id);
+        // Pixels: the ring changes the crop around the feet compared with the same hero without a status.
+        expect(tile.equals(none.get(id) ?? Buffer.alloc(0)), `${name} crop differs from the no-status crop`).toBe(false);
+      }
+      if (side === 'tide-motion') {
         // Reduced motion freezes the tide ripples (its body loop is quiet, so only the ring moves); with motion on they expand (the timer arc still drains a little when reduced, so the bound is a few hundred px, not zero). Measured against the same hero's idle motion over the same 5 ticks.
         await page.evaluate(`window.__TTE__.arena.step(20)`);
         await frames(page);
@@ -175,7 +160,7 @@ for (const reduced of [false, true]) {
           }
         }
         test.info().annotations.push({ type: 'tide-motion-px', description: `${String(moved)} (largest ${String(largest)})` });
-        if (reduced) expect(smallest, 'reduced motion: the tide ring holds still').toBeLessThanOrEqual(worstNoise + 600);
+        if (reduced) expect(smallest, 'reduced motion: the tide ring holds still').toBeLessThanOrEqual(HOLD_PX);
         // The tide plate (2026-11-27) is a static painted plate (only the timer arc and the hero idle move), so the old ripple bound (noise + 3000) no longer applies; the plate case just has to keep drawing something that changes.
         else expect(largest, 'tide ring keeps drawing between ticks').toBeGreaterThan(0);
       }
