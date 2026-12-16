@@ -14,6 +14,7 @@ import {
   LockstepSession,
   CatchUp,
   FramePacer,
+  assistView,
   collectCommands,
   createMatch,
   createRenderView,
@@ -400,6 +401,7 @@ export class Arena extends Phaser.Scene {
     const live = !effectsHeld(driver.isPaused, this.fxAges, this.ended);
     const arcade = this.arcadeHud && view.arcade();
     if (arcade) this.arcadeHud?.update(live ? this.game.loop.delta : 0, arcade.comboHits, arcade.comboDamage, arcade.meter, foeChips(view.actionBar(1 - this.localSide()), arcade, 1 - this.localSide()));
+    if (arcade && this.arcadeHud && this.world) this.arcadeHud.assist = assistView(this.world.state);
     // Who each combo's victim is this frame (indexed by the victim's team), so drawCharacter can feed the anchor.
     for (let t = 0; t < 2; t++) {
       const combo = arcade ? this.arcadeHud?.combos[t] : undefined;

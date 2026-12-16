@@ -1,4 +1,4 @@
-import { METER_BARS } from '@core/index';
+import { METER_BARS, type AssistTeamView } from '@core/index';
 import {
   NUMBER_SLOTS, NUMBER_MS, NUMBER_CALL_HOLD_MS, NUMBER_FAN, NUMBER_MERGE_MS, NUMBER_MERGE_PX, NUMBERS_PER_FIGHTER, COMBO_MIN_HITS, COMBO_HOLD_MS, COMBO_POP_MS, COMBO_MILESTONES, type DamageNumber, type ComboShown,
 } from './damage-number-math';
@@ -31,6 +31,8 @@ export class ArcadeHudModel {
   readonly meters: readonly [MeterShown, MeterShown] = [{ value: 0, full: 0 }, { value: 0, full: 0 }];
   /** The foe's ability, Dash cooldowns (view only; foe-tray.ts builds and draws them). */
   foe: readonly { readonly name: string; readonly left: number }[] = [];
+  /** Per-team assist view (assist-indicator.ts draws it); empty while the dark yAssist flag is off. */
+  assist: readonly AssistTeamView[] = [];
   private next = 0;
 
   /** The slot the next number takes, so it is also the oldest live one: walking slots from here goes oldest first. */
