@@ -15,8 +15,8 @@ describe('tools/ci/known-red.json idea links', () => {
   it.each(entries.map((e) => [e.file + ' :: ' + e.titleIncludes, e] as const))('%s', (_n, e) => {
     expect(existsSync(e.idea), `idea file missing: ${e.idea}`).toBe(true);
     expect(e.idea).toMatch(/^ideas\/(brainstorm|in-progress|done)\/[^/]+\.md$/);
-    if (e.idea.startsWith('ideas/done/') && e.status === 'open') {
-      expect(e.note, `open entry points at a done idea: ${e.idea}`).toMatch(/\S/);
+    if (e.status === 'open') {
+      expect(e.idea, `open entry must point at a live idea, not a done one (a done idea reads as a fix)`).not.toMatch(/^ideas\/done\//);
     }
   });
 

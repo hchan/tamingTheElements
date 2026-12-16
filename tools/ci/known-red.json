@@ -6,8 +6,8 @@
       "titleIncludes": "lavax is an approved original: its super shows the cut-in without any roster24 flag",
       "tier": "P2",
       "firstSeen": "2026-12-14",
-      "idea": "ideas/done/e2e-b6284cd-arena-ready-timeouts.md",
-      "note": "arena-ready timeout on b6284cd, still red nightly; idea is done (diagnosis only), entry stays open until a repeat run is green",
+      "idea": "ideas/brainstorm/known-red-cutin-zephra-verify-1216.md",
+      "note": "arena-ready timeout on b6284cd; 180 s timeout merged in 1791bfe02 but not yet verified green on the PC (queued jobs returned no result); stays open until a repeat run is green",
       "status": "open"
     },
     {
@@ -15,8 +15,8 @@
       "titleIncludes": "zephra: picked under Your race boots the arena as the player's hero",
       "tier": "P2",
       "firstSeen": "2026-12-14",
-      "idea": "ideas/done/e2e-b6284cd-arena-ready-timeouts.md",
-      "note": "arena-ready timeout on b6284cd, still red nightly; idea is done (diagnosis only), entry stays open until a repeat run is green",
+      "idea": "ideas/brainstorm/known-red-cutin-zephra-verify-1216.md",
+      "note": "arena-ready timeout on b6284cd; 180 s timeout merged in 1791bfe02 but not yet verified green on the PC (queued jobs returned no result); stays open until a repeat run is green",
       "status": "open"
     }
   ]
