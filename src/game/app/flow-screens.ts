@@ -86,7 +86,7 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
 }
 
 /** Legacy order: the intro chain plays first and the new save is written when it ends or is skipped. */
-export function newGameScreen(ctx: FlowCtx): Screen {
+function newGameScreen(ctx: FlowCtx): Screen {
   return cinematicScreen(ctx, (life, node) => {
     const meta = seedSfc32(ctx.deps.now() >>> 0, 'meta');
     const fail = (message: string): void => {

@@ -37,7 +37,7 @@ export function frostMarkAlpha(age: number): number {
   return t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
 }
 
-export interface FrostLayer {
+interface FrostLayer {
   /** Plays the burst and the marker at (x, y); `footY` is where the victim stands (the marker's centre). */
   burst(x: number, y: number, footY: number): void;
   /** Live bursts (tests). */

@@ -6,7 +6,7 @@ import { TOUR_STAGES, type TourStage } from './tour-model';
  * The final stage is the boss fight and gets a boss card with its own kicker and warning line; the other eight get a plain
  * "Stage n of 9" card. `splashView` (tour-cards.ts) shows it.
  */
-export interface TourTitleCard {
+interface TourTitleCard {
   readonly kicker: string;
   readonly title: string;
   readonly subtitle: string;

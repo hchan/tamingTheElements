@@ -18,7 +18,7 @@ import type { ArenaLaunch } from './launch';
 const CHEAT_KEYS = { cheatQ: 'win', cheatX: 'freezeEnemy', cheatC: 'captureWin' } as const satisfies Record<string, ArenaCheat>;
 
 /** What the local input reads from its scene; getters for things created after the scene. */
-export interface ArenaInputContext {
+interface ArenaInputContext {
   readonly scene: Phaser.Scene;
   readonly launch: ArenaLaunch;
   readonly world: SimWorld;

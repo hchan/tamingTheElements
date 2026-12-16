@@ -18,7 +18,7 @@ export interface AssistSlotInput {
   readonly onScreen: boolean;
 }
 
-export interface AssistSlotView {
+interface AssistSlotView {
   readonly label: 'Assist';
   readonly variant: string;
   readonly state: 'ready' | 'cooling' | 'on';

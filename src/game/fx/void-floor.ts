@@ -14,7 +14,7 @@ const VOID_TOP = 0x120a22;
 const VOID_BOTTOM = 0x05030a;
 const VOID_POOL = 0x6c58a8;
 
-export interface VoidBand { readonly y: number; readonly h: number; readonly color: number }
+interface VoidBand { readonly y: number; readonly h: number; readonly color: number }
 
 /** Horizontal bands from the wall (`top`) to `bottom`, fading from violet-black to near black (depth falls away). Integer pixels, no gaps. */
 export function voidFloorBands(top: number, bottom: number, n = VOID_FLOOR_BANDS): VoidBand[] {

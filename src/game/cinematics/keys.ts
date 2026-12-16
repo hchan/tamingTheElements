@@ -3,7 +3,7 @@ export interface CinematicKey {
   readonly repeat: boolean;
 }
 
-export type CinematicKeyAction = 'skip' | 'advance' | 'none';
+type CinematicKeyAction = 'skip' | 'advance' | 'none';
 
 /**
  * What a key press does in a cinematic: Escape or Enter skips the whole chain (keyboard equivalent of the Skip

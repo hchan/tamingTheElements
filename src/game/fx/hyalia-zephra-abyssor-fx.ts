@@ -89,7 +89,7 @@ export function staticMote(x: number, y: number, dir: number, age: number, reduc
   return { bolt, head: { x: hx, y, r: 4 + (reduced ? 0 : hash01(age, 88)) }, sparks, alpha: fade(t, reduced) };
 }
 
-export interface PullFx {
+interface PullFx {
   /** Tendril polyline (x,y pairs), caster to tip. */
   readonly tendril: readonly number[];
   readonly tip: { x: number; y: number; r: number };

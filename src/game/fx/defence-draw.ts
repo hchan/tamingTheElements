@@ -29,7 +29,7 @@ export const RING_POOL = 8;
 export const DASH_POOL = 2;
 
 /** An entity's centre, half size and top (`pt`), as the locator fills it. */
-export interface Spot { x: number; y: number; size: number; top: number }
+interface Spot { x: number; y: number; size: number; top: number }
 
 /** Finds a live entity's drawn spot this tick: `at` fills `pt`, `teamOf` reads a fighter's team (-1 when gone). */
 export function createLocator(view: RenderView): { pt: Spot; at: (id: number) => boolean; teamOf: (id: number) => number } {

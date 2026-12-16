@@ -34,7 +34,7 @@ export function chatLineIn(b: Uint8Array, chatMatch: number | undefined): ChatIn
   return { seq: f.seq, text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(f.bytes) };
 }
 
-export type Inbound =
+type Inbound =
   | { readonly k: 'lobby'; readonly w: Lobby }
   | { readonly k: 'chat-refused'; readonly e: ChatRefused }
   | { readonly k: 'quiet' }

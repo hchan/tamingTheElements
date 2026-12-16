@@ -14,7 +14,7 @@ import { OWN_COLORS, Shape, fillParts, healTick, ownElementKind, parts, pulseLoo
 const DEPTH = 5.9;
 type Gfx = Phaser.GameObjects.Graphics;
 
-export interface OwnElementProbe {
+interface OwnElementProbe {
   /** The heroes showing an effect on the last frame: entity id, team, element index (1 fire .. 4 air), age in view ticks, pulse live. */
   readonly active: readonly { id: number; team: number; kind: number; age: number; pulse: boolean }[];
   /** Parts painted on the last frame, and whether it was drawn in reduced motion (static glow). */

@@ -3,7 +3,7 @@ import { el } from '../dom';
 import { heroMoveLines, moveNoteText } from './help-hero-moves';
 import { ELEMENT_ORDER, heroProfile, heroesByElement } from './hero-info';
 
-export interface HeroMoves {
+interface HeroMoves {
   readonly id: CharacterId;
   readonly name: string;
   readonly element: string;

@@ -15,7 +15,7 @@ export const QUICK_FAILURE_ID = 'quickFailure';
 /** Id of the status line. */
 export const QUICK_STATUS_ID = 'quickStatus';
 /** Id of the screen root, the panel the match menu icon controls. */
-export const QUICK_PANEL_ID = 'quickPanel';
+const QUICK_PANEL_ID = 'quickPanel';
 /** Id of the back button. */
 export const QUICK_BACK_ID = 'quickBack';
 

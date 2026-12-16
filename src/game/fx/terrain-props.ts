@@ -17,7 +17,7 @@ const ch = (c: number, k: number): number => {
 };
 
 /** The prop kinds, picked by `propKind`. */
-export type PropKind = 'boulder' | 'pillar' | 'crystal';
+type PropKind = 'boulder' | 'pillar' | 'crystal';
 
 /** A tall narrow footprint is a pillar, a squat wide one a boulder, a squarish one alternates boulder and crystal by index. */
 export function propKind(w: number, h: number, i: number): PropKind {
