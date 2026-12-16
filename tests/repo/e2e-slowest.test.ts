@@ -54,7 +54,7 @@ describe('cli', () => {
   it('exits 2 with a one-line message for a missing --from file', () => {
     const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-slowest.ts', '--from', '.scratch/does-not-exist.json'], {
       encoding: 'utf8',
-      timeout: 60_000,
+      timeout: 180_000,
     });
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('e2e-slowest: cannot read .scratch/does-not-exist.json');

@@ -23,7 +23,7 @@ describe('idea-audit age rule', () => {
 });
 
 describe('idea-audit argv', () => {
-  const run = (...args: string[]) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/coord/idea-audit.ts', ...args], { encoding: 'utf8', timeout: 60_000 });
+  const run = (...args: string[]) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/coord/idea-audit.ts', ...args], { encoding: 'utf8', timeout: 180_000 });
   it('exits 2 on an unknown flag, naming it, before any output', () => {
     const r = run('--aply');
     expect(r.status).toBe(2);

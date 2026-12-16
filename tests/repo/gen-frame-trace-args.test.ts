@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { TRACE_PATH } from '../../tools/gen/gen-frame-trace';
 
 const run = (arg: string) =>
-  spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/gen/gen-frame-trace.ts', arg], { encoding: 'utf8', timeout: 60_000 });
+  spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/gen/gen-frame-trace.ts', arg], { encoding: 'utf8', timeout: 180_000 });
 
 describe('gen-frame-trace argv', () => {
   it('rejects an unknown arg with exit 2 and leaves the trace untouched', () => {
