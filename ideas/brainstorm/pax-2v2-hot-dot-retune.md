@@ -17,3 +17,14 @@ Scratch copies of src and tools, `STATIC_ENABLED` edited only in the copies; tou
 1v1 pooled: zephra +3.1 (+3.0 / +3.3), vortigal -0.7, ouroth -0.5, abyssor -0.5, pax -0.5 (-1.1 / 0.0). Stalemates 0 and 0.
 
 Verdict against the plan (no hero over 5 pp, pax at most about 3 pp in every set, stalemates not up): pooled pax drops from M1's +5.4 (static 60, before bleed and mending went live) to +2.6 and no hero passes 5 pp pooled, but pax set 49 is +5.4, so the strict per-set rule is NOT met. NO-GO as measured; no data changed, `STATIC_ENABLED` stays false, no golden or baseline touched. Next: re-run set 49 plus 4 more sets (another 64 seeds) to see whether +5.4 is 16-seed noise (about 3 pp, estimate), or try period 20 to 30 as the second arm.
+
+## Round 2 measurement (pax-static-round2, 2026-12-16): INCOMPLETE, still NO-GO
+
+Scratch copies with only STATIC_ENABLED on; 2v2 arcade full roster, 16 seeds. Only seed set 65 completed for all three arms; set 81 never ran (cpu-slot refused or timed out at Mac load1 above 40; no bypass). One set is far too little to apply the criteria.
+
+| arm | pax pp (set 65) | other movers | stalemates |
+|---|---|---|---|
+| A (duration 40) | +8.7 | zephra +3.3, quarrak -2.2, nykra -1.9, treenoc -1.9 | 0 -> 0 |
+| B (duration 40, period 30) | +5.4 | treenoc -2.2, cyclonius +1.4 | 0 -> 0 |
+
+Read: pax rises in this set under both arms (arm A worse than round 1's pooled +2.6, in line with its seed-49 +5.4 outlier), so the pax effect looks like a seed-set-sensitive pairing effect, not a stable +2.6. Arm B is milder here. Nothing is decided; sets 81, 97, 113 still need a run when load allows. Raw JSON was in the worktree `.scratch/` (not committed).
