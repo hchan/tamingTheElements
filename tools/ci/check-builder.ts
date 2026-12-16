@@ -59,6 +59,8 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
   steps.push(['typecheck']);
   const lint = live.filter((p) => LINTABLE.test(p));
   if (lint.length) steps.push(['exec', 'eslint', '--cache', '--cache-strategy', 'content', '--cache-location', '.scratch/eslintcache', ...lint]);
+  // Two probe-test branches merged with layering errors (src/game test importing src/ui and back) because only typecheck ran (builder-check-depcruise-1216).
+  if (live.some((p) => /^src\/.*\.ts$/.test(p))) steps.push(['depcruise']);
   return { risky: false, reason: verdict.reason, steps };
 }
 

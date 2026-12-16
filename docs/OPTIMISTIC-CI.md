@@ -73,7 +73,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   `<git common dir>/tte-gate/always5-metrics.jsonl`; `report` prints median and p95 load and red minutes. Writes only under `tte-gate/`.
 - **Mac load caps** (`tools/ci/cpu-slot.ts`, `gate-cache.ts`, `check-builder.ts`): heavy checks take one of `TTE_CPU_SLOTS` (default 2, or 3 when the env is unset and load1 < 20) locks
   and wait while load is above the cap (wait timeout exit 75); `pnpm check:builder` is the builder-only targeted check (vitest related,
-  `tsc -b`, eslint of changed files); risky paths get the same cheap check (the nightly `gate:commit` is the full check). `gate:fast` and `check:builder` skip on a stamp for an
+  `tsc -b`, `pnpm depcruise` when a `src/**/*.ts` file changed, eslint of changed files); risky paths get the same cheap check (the nightly `gate:commit` is the full check). `gate:fast` and `check:builder` skip on a stamp for an
   unchanged tree.
 - **PC gate** (`tools/ci/pc-gate.ts`, `pc-gate-logic.ts`, `pnpm pc:gate [tick|status|submit --force]`): `tick` collects a finished job,
   expires a stale one, and submits `gate:commit` on local main when the sha is new (canonical cadence: at most hourly, see the Cadence section; the hourly `gate:fast` lane is retired). It is the unit lane on `cpu-short` via the job

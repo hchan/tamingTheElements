@@ -37,6 +37,15 @@ describe('check-builder repo guards', () => {
 });
 
 describe('check-builder planner', () => {
+  it('adds one depcruise step last when a src .ts file changed, never otherwise', () => {
+    const all = () => true;
+    const src = planBuilder(['src/ui/x.test.ts'], all, () => new Map()).steps;
+    expect(src.filter((s) => s[0] === 'depcruise')).toEqual([['depcruise']]);
+    expect(src.at(-1)).toEqual(['depcruise']);
+    expect(planBuilder(['tests/repo/x.test.ts', 'docs/X.md'], all).steps.some((s) => s[0] === 'depcruise')).toBe(false);
+    expect(planBuilder(['src/ui/gone.ts'], () => false).steps).toEqual([['typecheck']]);
+  });
+
   it('uses vitest related, typecheck and eslint for safe changes, never a full project run', () => {
     const p = planBuilder(['src/game/app/foo.ts', 'src/ui/bar.tsx'], all);
     expect(p.risky).toBe(false);
