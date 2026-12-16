@@ -72,6 +72,7 @@ describe('sheet packer', () => {
     expect(r.errors).toEqual([]);
     expect(r.pngs.size).toBe(0);
     expect(r.manifest.sheets.map((s) => s.sprite)).toEqual(sheetCharacters());
+    expect(r.manifest.sheets.length).toBeGreaterThan(0);
     expect(r.manifest.sheets.every((s) => s.rows.length === 0 && s.url === undefined)).toBe(true);
   });
 

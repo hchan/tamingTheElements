@@ -228,6 +228,7 @@ describe('partnerOffsets (odd roster sizes)', () => {
   it('never lets a hero partner itself or another partner in a 13-hero list', () => {
     for (const size of [2, 3]) {
       const offs = partnerOffsets(13, size);
+      expect(offs).toHaveLength(size - 1);
       expect(offs.every((k) => Number.isInteger(k) && k > 0 && k < 13)).toBe(true);
       for (let i = 0; i < 13; i++) expect(new Set([i, ...offs.map((k) => (i + k) % 13)]).size).toBe(size);
     }

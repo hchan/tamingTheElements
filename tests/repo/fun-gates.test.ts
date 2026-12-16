@@ -9,6 +9,7 @@ describe('nightly fun gates (tools/ci/fun-gates.ts)', () => {
     const gates = [{ metric: 'a', min: 1, max: 2 }, { metric: 'b', min: 0, max: 1 }, { metric: 'c', min: 0, max: 1 }];
     const r = evaluateGates({ a: 2, b: 1.01, c: Number.NaN }, gates);
     expect(r.map((x) => x.ok)).toEqual([true, false, false]);
+    expect(evaluateGates({}, gates)).toHaveLength(gates.length);
     expect(evaluateGates({}, gates).every((x) => !x.ok)).toBe(true);
   });
 

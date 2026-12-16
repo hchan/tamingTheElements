@@ -58,6 +58,7 @@ describe('slo gate slots (replay 2026-12-01)', () => {
   });
   it('slots before 07:00 and after 22:59 are not counted; night does not break the streak', () => {
     const f = facts('2026-12-02T08:05', { verdicts: [{ sha: 'z000', endedMs: ms('2026-11-30T21:40'), verdict: 'pass' }] });
+    expect(gateMisses(f, table.params).length).toBeGreaterThan(0);
     expect(gateMisses(f, table.params).every((m) => !/ (0[0-6]|23):00$/.test(m.label))).toBe(true);
   });
 });

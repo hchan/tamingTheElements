@@ -113,6 +113,7 @@ describe('non-slot move usage', () => {
     measure('arcade', 1, 1, 3, RACES, moves);
     const sum = (f: 'dashes' | 'parries' | 'guards' | 'weather' | 'charges'): number => [...moves.values()].reduce((n, m) => n + m[f], 0);
     expect(sum('dashes')).toBeGreaterThan(0);
+    expect(moves.size).toBeGreaterThan(0);
     expect([...moves.values()].every((m) => m.matches === RACES.length - 1 && m.ticks > 0)).toBe(true);
   });
 });
