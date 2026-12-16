@@ -25,3 +25,11 @@ Next: (1) make collectErrors also record `e.stack` (check specs that assert on e
 - Idea stays in brainstorm (not done).
 
 e2e ran on: PC (queue job raw-20261216-102050-short-2b2192, short lane, sha unknown (no status.json was fetched from the job), 2026-12-16T03:07-08:00) -> exit 124
+
+## Round 2 (verify-fix loop, main 865fb5e26, 2026-12-16)
+
+`pnpm e2e -- tests/e2e/online-result.spec.ts --repeat-each=15` via the router (PC, short lane, job raw-20261216-125329-short-7b114a).
+The job hit the router wall clock (rc 124 after 2367 s, PC load1 avg 21, max 24) with only 30 of 135 runs finished, so the 15/15 bar was NOT reached (not moved to done).
+Finished: 27 passed first try or on retry, 3 first-attempt failures (2 "Play again starts a second agreed match", 1 "pinned storage notice"), each passed on its retry; none failed outright. No `reading 'destroy'` page error anywhere in the output or test-results.
+The 3 failures were all `locator('#quickMenu').click` timing out at 30 s: element "not stable" then "not visible" (aria-expanded=true panel state), under heavy PC load. Not the destroy error; unclassified load/visibility flake, left unfixed.
+Next: rerun with fewer repeats (e.g. --repeat-each=5 on the Play again test only, `-g "Play again"`) so it fits the job cap.
