@@ -32,7 +32,7 @@ export const grimKey = (key: string): string => `${key}${GRIM_SUFFIX}`;
  * Heroes whose art is the painted portrait itself (tools/assets/portrait-rig, ADR-0020): drawn as baked everywhere (sheet, map
  * strip, HUD picture), never graded, since the ink lift would flatten their painted shadows.
  */
-export const PAINTED_HEROES: ReadonlySet<string> = new Set([
+const PAINTED_HEROES: ReadonlySet<string> = new Set([
   'pax',
   'sindarosa',
   'curomo',

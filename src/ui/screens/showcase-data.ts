@@ -60,7 +60,7 @@ export const SHOWCASE_HEROES: readonly ShowcaseHero[] = [
   h('vortigal', 'air', 'large', 0.96, 'right', 'stand', 1.681),
 ];
 
-export interface ShowcasePick {
+interface ShowcasePick {
   readonly hero: ShowcaseHero;
   readonly slot: SlotKind;
   /** Mirror the image (so a right-facing hero looks toward the buttons). */

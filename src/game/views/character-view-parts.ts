@@ -151,7 +151,7 @@ const BRIGHT_AURA_ALPHA = 0.7;
 export const BRIGHT_PALE: ReadonlySet<string> = new Set(['wispera', 'echo', 'zephra']);
 
 /** The shared soft radial glow texture (64x64, white to transparent); undefined where no canvas is available (Node tests). */
-export function glowTexture(scene: Phaser.Scene): string | undefined {
+function glowTexture(scene: Phaser.Scene): string | undefined {
   try {
     if (scene.textures.exists(GLOW_KEY)) return GLOW_KEY;
     const t = scene.textures.createCanvas(GLOW_KEY, 64, 64);

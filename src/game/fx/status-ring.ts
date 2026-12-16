@@ -66,7 +66,7 @@ export interface RingFrame {
   readonly segs: readonly RingSeg[];
   readonly motes: readonly RingMote[];
 }
-export interface RingPalette {
+interface RingPalette {
   readonly base: number;
   readonly rim: number;
   readonly glint: number;

@@ -95,7 +95,7 @@ export class PhaseFade {
   }
 }
 
-export interface AmbientViewState {
+interface AmbientViewState {
   /** The ambient state sampled, its crossfade blend and the cast duck (per mille), the resulting strength 0..1, tint alpha, emitters. */
   readonly state: AmbientState;
   /** The state being crossfaded away from (the badge names it before the blend's midpoint). */

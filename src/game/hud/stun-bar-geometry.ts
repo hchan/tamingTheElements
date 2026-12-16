@@ -38,7 +38,7 @@ export function stunBarGeometry(team: number): StunBarRect {
   };
 }
 
-export type StunBarPattern = 'solid' | 'dashed' | 'pulse';
+type StunBarPattern = 'solid' | 'dashed' | 'pulse';
 
 export interface StunBarPaint {
   /** Fill length in px along the track. */

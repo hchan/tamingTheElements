@@ -1,6 +1,6 @@
 import manifest from './manifest.generated.json';
 
-export type LoadKind = 'image' | 'audio';
+type LoadKind = 'image' | 'audio';
 
 interface LoadEntry {
   readonly kind: LoadKind;

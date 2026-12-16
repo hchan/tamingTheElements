@@ -5,7 +5,7 @@ export type SplashElement = 'fire' | 'water' | 'earth' | 'air';
 /** splash.json shape: slot -> element -> path relative to `assets/` (written only by the art integrate tool). */
 export type SplashIndex = Readonly<Partial<Record<SplashSlot, Readonly<Partial<Record<string, string>>>>>>;
 /** Structural subset of an element, so this leaf needs no DOM lib. */
-export interface BackdropNode { readonly style: { setProperty(name: string, value: string): void }; readonly dataset: Record<string, string | undefined> }
+interface BackdropNode { readonly style: { setProperty(name: string, value: string): void }; readonly dataset: Record<string, string | undefined> }
 export type FetchLike = (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
 const SPLASH_INDEX_PATH = 'assets/img/splash/splash.json';

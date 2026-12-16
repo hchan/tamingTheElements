@@ -7,7 +7,7 @@ import { NOISE } from './white-noise';
  * trap arms and a frosty shatter when it triggers. Pure data in the `Layer` format of `arcade-cues.ts`, fixed
  * descriptors, no randomness. Imports nothing from core at run time (type-only), so the chunk stays free of Vite's preload list.
  */
-export interface UrchinCue {
+interface UrchinCue {
   readonly layers: readonly Layer[];
 }
 
