@@ -26,6 +26,7 @@ describe('verifyFiles', () => {
     const r = verifyFiles(tmp(), [], FROM);
     expect(r.mismatches).toEqual([]);
     expect(r.skips).toHaveLength(3);
+    expect(r.skips.length).toBeGreaterThan(0);
     expect(r.skips.every((s) => s.endsWith('missing, skipped'))).toBe(true);
   });
 

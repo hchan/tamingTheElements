@@ -22,6 +22,7 @@ describe('legacy asset manifest', () => {
     expect(Object.keys(m.mapSprites).length).toBeGreaterThan(0);
     expect(Object.keys(m.backgrounds).length).toBeGreaterThan(0);
     expect(new Set(m.sounds.map((s) => s.id)).size).toBe(m.sounds.length);
+    expect(m.sounds.length).toBeGreaterThan(0);
     expect(m.sounds.every((s) => s.url === `snd/${s.id}.ogg`)).toBe(true);
   });
 

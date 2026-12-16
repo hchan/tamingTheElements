@@ -16,6 +16,7 @@ describe('pool:check --claim-batch', () => {
     const out = runClaimBatch(['a', 'b', 'c', 'd', 'e'], (s) => { claimed.push(s); return ok(); }, () => { pacingCalls++; return ok(); });
     expect(out.code).toBe(0);
     expect(claimed).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(out.results).toHaveLength(5);
     expect(out.results.every((r) => r.code === 0)).toBe(true);
     expect(pacingCalls).toBe(1);
   });

@@ -30,6 +30,7 @@ describe('funBands (synthetic report)', () => {
   const by = (r: FunReport, m: string) => funBands(r).find((b) => b.metric === m);
   it('judges every band inclusive of its limits', () => {
     const bands = funBands(report([]));
+    expect(bands.length).toBeGreaterThan(0);
     expect(bands.every((b) => b.ok)).toBe(true);
     expect(by(report([], {}, summary({ medianRoundSeconds: 25 })), 'round median s')?.ok).toBe(true);
     expect(by(report([], {}, summary({ medianRoundSeconds: 61 })), 'round median s')?.ok).toBe(false);
