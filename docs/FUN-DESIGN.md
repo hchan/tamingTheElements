@@ -1831,7 +1831,7 @@ Source: Marvel vs Capcom 2. The benched partner jumps in for one move while the 
 `src/core/data/arcade-assist.ts` (dark: no sim system imports it). All numbers are ESTIMATES until a balance slice measures them.
 
 - **Input.** A new Arcade-only command bit 17 (`assist`). Bits 15 (`charge`) and 16 (`run`) are taken, so the old "bit 15
-  reserved for assist" line is gone. Masked off in Classic by `inputMaskFor`. Keyboard `4`, pad RB, touch button "Assist". The
+  reserved for assist" line is gone. Masked off in Classic by `inputMaskFor`. Keyboard: the first free key of F, G, Q, T, C when the binding slice lands (`4` is Tag 2, so it is not used); pad: a right-stick flick (RB is Dash); touch button "Assist". The
   press is an edge latched until the next tick, like the tag press (2.6).
 - **What is called.** The first living benched hero of the caller's team (2v2: the partner). It appears at the screen edge
   nearest its team start, casts the ability slot named in its table row once, stays `stayTicks` game ticks and leaves. It is not
@@ -1852,7 +1852,7 @@ Source: Marvel vs Capcom 2. The benched partner jumps in for one move while the 
   tag that ignores `isFree` for block-stun (wired dark in `swapAllowed`/`swapSystem` behind `COUNTER_SWAP_ENABLED`, false). (6) A delayed hyper (`mvc-delayed-hyper`) cannot be called as an assist while it
   runs. All of these need a living benched hero. None is built; they only need these rules to stay true.
 - **AI.** Calls an assist only on a free tick, cooldown ready, opponent within range; no new RNG. Easy never calls.
-- **Training mode** (`mvc-training-mode-assists`) records the assist as an ordinary command bit; the clip model needs no change
+- **Training mode** (`mvc-training-mode-assists`; its real blocker was `delayed-hyper-core-export`, done) records the assist as an ordinary command bit; the clip model needs no change
   beyond showing the cooldown.
 - **Remaining.** Sim wiring, the command bit and mask, the view, AI, go-live and balance. Turning the flag on is a SIM_VERSION
   bump with new goldens.
@@ -1866,7 +1866,7 @@ The variant layer on top of the unbuilt 2.31 call. All numbers are ESTIMATES. Ar
 - **Timeline (D10-D12).** The assistant keeps `EntityFlag.benched`; "on screen" is assist state. It spawns 96 px behind the caller, jumps in for 12 game ticks, casts once through the ordinary cast path (cooldown saved and restored), stays `stayTicks`, leaves.
 - **Damage and cost (D13-D17).** Any hit ends the assist at once (a hit before the cast stuffs it), takes x1.5 from its own HP, floors at 1 HP, no stun, combo or juggle; meter goes to the hitter. One team cooldown of 600 ticks, no meter cost. Tag wins a same-tick press and is refused while an assist is on screen; a KO auto-swap ends it first. Rest heal pauses for the assistant.
 - **AI (D18).** Easy never calls; Normal and Hard call on a free, ready tick with a per-kind trigger, as a pure function of the view (no RNG draw).
-- **Go-live (D21, G1-G4).** Gated by a new default-off sim flag `withAssist` (not the data constant); `ASSIST_ENABLED` stays the launcher and UI switch. Command bit 17, `CMD_MAX` widens to 0x3ffff. Online never sets the flag in v1. Go-live is one flag flip, a SIM_VERSION bump and a new golden; every dark slice keeps hashes identical.
+- **Go-live (D21, G1-G4).** Gated by a new default-off sim flag `yAssist` (not the data constant; it sorts last among the flags, so no existing flag bit moves and the Arcade goldens stay identical); `ASSIST_ENABLED` stays the launcher and UI switch. Command bit 17, `CMD_MAX` widens to 0x3ffff. Online never sets the flag in v1. Go-live is one flag flip, a SIM_VERSION bump and a new golden; every dark slice keeps hashes identical, so the early slices re-record no golden.
 
 ### 2.32 Snapback (data only, dark; idea `mvc-snapback`)
 
