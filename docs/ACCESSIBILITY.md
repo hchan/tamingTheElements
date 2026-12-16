@@ -230,5 +230,4 @@ Classic name, so Classic menus are unchanged.
 
 Moderate and minor axe findings are not gated. There is no text-scaling control beyond the Size setting, and the Phaser canvas itself is not exposed to assistive technology (the
 live regions and the HUD text cue stand in for it). (Music and sound effects volume sliders and gamepad button remapping are built: see the Settings screen and its Gamepad controls table.) The setting that hides Arcade damage numbers (FUN-DESIGN section 3) is
-not built yet; hits, combos and supers are not announced in the live region (round events are) (the super's name and element are on screen,
-and its start has a sound).
+not built yet; hits and combos are not announced in the live region (round events are). A super's start ("Your super: <Name>.") and your full meter ("Super ready.") are.
