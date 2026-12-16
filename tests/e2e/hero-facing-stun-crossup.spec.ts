@@ -61,6 +61,7 @@ test('a stunned foe is drawn toward the hero after the hero crosses over', async
   for (const [name, heroX] of [['right', 1000], ['left', 300]] as const) {
     await place(heroX, 600);
     await step(page, 2);
+    await frames(page); // the CC view reads the tick once per rendered frame
     const heroes = (await cc())?.heroes ?? [];
     expect(heroes.some((h) => h.kind === 'reel' && h.parts > 0), `a stun is live with the hero on the ${name}: ${JSON.stringify(heroes)}`).toBe(true);
     await shot(`stun-crossup-${name}`);
