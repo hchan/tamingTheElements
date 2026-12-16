@@ -50,3 +50,13 @@ describe('cancelWindowText', () => {
     expect(cancelWindowText(CLOSED_WINDOW)).toBe('');
   });
 });
+
+describe('cancel window mutation probes (mutation-probe-hud-ui-1216)', () => {
+  it('a zero-length window has fraction 0, not NaN', () => {
+    const t = new CancelWindowTracker(0);
+    expect(t.update(0, 10, 1)).toEqual({ open: true, left: 0, fraction: 0 });
+  });
+  it('an open window with 0 ticks left still reads "Cancel 0"', () => {
+    expect(cancelWindowText({ open: true, left: 0, fraction: 0 })).toBe('Cancel 0');
+  });
+});

@@ -45,3 +45,15 @@ describe('cooldownLook', () => {
     expect(cooldownLook(1, true, BOX, 0, false).flashAlpha).toBe(0);
   });
 });
+
+describe('cooldownSweep boundaries (mutation-probe-hud-ui-1216)', () => {
+  it('exactly 1/8 is already on the right edge (second segment)', () => {
+    expect(cooldownSweep(0.125, 0, 0, 100)).toHaveLength(12);
+  });
+  it('just under 3/8 and at 0.39 sit on different sides of the corner', () => {
+    expect(cooldownSweep(0.37, 0, 0, 100).slice(4, 6)[0]).toBe(100);
+    const p = cooldownSweep(0.39, 0, 0, 100);
+    expect(p[4]).toBeCloseTo(94, 6);
+    expect(p[5]).toBe(100);
+  });
+});

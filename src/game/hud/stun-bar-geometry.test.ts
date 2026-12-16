@@ -71,3 +71,13 @@ describe('stunBarPaint', () => {
     expect(stunBarPaint(view('warning', 0.8), false)?.color).not.toBe(HC_COLORS.hurt);
   });
 });
+
+describe('stun bar mutation probes (mutation-probe-hud-ui-1216)', () => {
+  it('clamps a fill above 1 to the full track', () => {
+    expect(stunBarPaint(view('building', 2), false)?.width).toBe(stunBarPaint(view('building', 1), false)?.width);
+  });
+  it('the pulse floor is 0.45 and a negative tick wraps like its positive twin', () => {
+    expect(stunPulseAlpha(0)).toBeCloseTo(0.45, 10);
+    expect(stunPulseAlpha(-1)).toBeCloseTo(stunPulseAlpha(STUN_BAR.pulsePeriodTicks - 1), 10);
+  });
+});

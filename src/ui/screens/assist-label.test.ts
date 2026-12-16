@@ -37,3 +37,9 @@ describe('assist variants', () => {
     expect(stepAssistVariant('nobody', 0, 1)).toBe(0);
   });
 });
+
+describe('assistVariantCount (mutation-probe-hud-ui-1216)', () => {
+  it('is 0 for an unknown hero', () => {
+    expect(assistVariantCount('nobody')).toBe(0);
+  });
+});
