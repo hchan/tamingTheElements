@@ -18,14 +18,14 @@ Data: `src/core/data/arcade-delayed-hyper.ts`, flag `DELAYED_HYPER_ENABLED = fal
 
 ## Context (as found 2026-12-14)
 - The shared team meter ALREADY EXISTS: per team, `SimState.arcade[ARCADE_TEAM_BASE + team*stride + ArcadeT.meter]`,
-  METER_BAR = 1000, METER_BARS = 3, METER_MAX = 3000 (src/core/data/arcade.ts:170-177), `meterLevel {team,bars}` event,
+  METER_BAR = 1000, METER_BARS = 3, METER_MAX = 3000 (src/core/data/arcade.ts:177-179), `meterLevel {team,bars}` event,
   gain/spend in src/core/sim/systems/arcade/meter.ts (96 lines). SUPER_COST = METER_BAR (1 bar).
 - So "stacked levels" = bars 1..3 already stack; what is missing is spending 2 or 3 bars (level 2/3 hypers), the delayed hyper
   (chain to the bench partner) and the team hyper.
 - Dark pieces landed 2026-12-10: src/core/data/arcade-delayed-hyper.ts (flag off, cost 1/2/3 bars, window 50 ticks,
   `delayedHyperAllowed`), src/core/sim/systems/arcade/delayed-hyper.ts (`delayedHyperContextOf`, `delayedHyperReady`; caller
   tracks superStartTick, no SimState field; duringAssist hard-coded false). Nothing imports either.
-- SIM_VERSION = 165 (src/core/version.ts:495).
+- SIM_VERSION = 166 (src/core/version.ts:499).
 
 ## Findings (step 2): super system
 - One live super per team: `ArcadeT.superState` = fx entity id + 1 (0 none), src/core/sim/systems/arcade/super.ts (290 lines).
@@ -35,7 +35,7 @@ Data: `src/core/data/arcade-delayed-hyper.ts`, flag `DELAYED_HYPER_ENABLED = fal
 - Archetypes = SUPER_SPECS shapes beam / vortex / quake / tide (src/core/data/arcade-supers.ts, `superOf(characterId)`).
 - A Super press while the team's super runs is ignored by startSuper (superState != 0); the buffered press may still start a
   back-to-back super within BUFFER_TICKS after the first ends.
-- Apocalypse (dark, APOCALYPSE_ENABLED): in a round-end window with a full meter, Super casts the Apocalypse instead.
+- Apocalypse (live, APOCALYPSE_ENABLED true since SIM_VERSION 155): in a round-end window with a full meter, Super casts the Apocalypse instead.
 - Arcade layout: ArcadeE 30 ints/entity, ArcadeT 26 ints/team (ARCADE_T), ArcadeW world; growing ARCADE_T shifts
   ARCADE_WORLD_BASE, so every Arcade hash/golden changes. Classic `arcade` is length 0 (Classic goldens unaffected).
 
