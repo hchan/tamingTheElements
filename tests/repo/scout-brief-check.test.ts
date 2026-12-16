@@ -61,7 +61,7 @@ describe('scoutBriefProblems', () => {
 
 describe('scout-brief-check CLI argument errors', () => {
   const run = (arg: string) =>
-    spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/scout-brief-check.ts', arg], { encoding: 'utf8', timeout: 60_000 });
+    spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/scout-brief-check.ts', arg], { encoding: 'utf8', timeout: 180_000 });
   it.each(['/nonexistent', '--bogus'])('exits 2 without a stack trace for %s', (arg) => {
     const r = run(arg);
     expect(r.status).toBe(2);

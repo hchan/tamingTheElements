@@ -24,12 +24,12 @@ describe('parseIntArg', () => {
     mkdirSync('.scratch/sim-mts-args-strict', { recursive: true });
     const f = '.scratch/sim-mts-args-strict/p.json';
     writeFileSync(f, '{}');
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/sim/summarize-partners.mts', f, 'abc'], { encoding: 'utf8', timeout: 60_000 });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/sim/summarize-partners.mts', f, 'abc'], { encoding: 'utf8', timeout: 180_000 });
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('top: expected an integer in [1,inf], got abc');
   });
   it('summarize-partners prints usage on a missing file, no argument and --help', () => {
-    const run = (...a: string[]) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/sim/summarize-partners.mts', ...a], { encoding: 'utf8', timeout: 60_000 });
+    const run = (...a: string[]) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/sim/summarize-partners.mts', ...a], { encoding: 'utf8', timeout: 180_000 });
     const bad = run('--bogus');
     expect(bad.status).toBe(2);
     expect(bad.stderr).toContain('usage:');

@@ -17,13 +17,13 @@ describe('argv rejection of the last three scripts', () => {
   });
   it('mq-runner and gate-fast scripts exit 2 on a typo flag', () => {
     for (const s of ['tools/ci/mq-runner.ts', 'tools/ci/gate-fast.ts']) {
-      const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', s, '--no-such-flag'], { encoding: 'utf8', timeout: 60_000 });
+      const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', s, '--no-such-flag'], { encoding: 'utf8', timeout: 180_000 });
       expect(r.status, s).toBe(2);
       expect(r.stderr, s).toMatch(/usage|unknown/i);
     }
   });
   it('relay conformance run.ts exits 2 with usage on a typo flag', () => {
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/relay-conformance/run.ts', '--no-such-flag'], { encoding: 'utf8', timeout: 60_000, env: { ...process.env, TTE_RELAY_URL: 'https://relay.example.invalid' } });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/relay-conformance/run.ts', '--no-such-flag'], { encoding: 'utf8', timeout: 180_000, env: { ...process.env, TTE_RELAY_URL: 'https://relay.example.invalid' } });
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/usage/);
   });

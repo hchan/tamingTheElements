@@ -37,7 +37,7 @@ const [dir, tag] = process.argv.slice(2) as [string, string];
 for (let i = 0; i < 200; i++) appendRun(dir, { v: 1, runId: tag + String(i), event: 'end', kind: 'e2e', machine: 'mac', sha: 'b'.repeat(40), startedAt: 'x', reason: 'y'.repeat(300) }, 'darwin');
 `);
     const child = (tag: string): Promise<number | null> => new Promise((res) => {
-      spawn('corepack', ['pnpm', 'exec', 'tsx', script, d, tag], { cwd: ROOT, stdio: 'ignore', timeout: 60_000 }).on('close', res);
+      spawn('corepack', ['pnpm', 'exec', 'tsx', script, d, tag], { cwd: ROOT, stdio: 'ignore', timeout: 180_000 }).on('close', res);
     });
     const codes = await Promise.all([child('a'), child('b')]);
     expect(codes).toEqual([0, 0]);

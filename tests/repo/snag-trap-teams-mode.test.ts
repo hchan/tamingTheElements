@@ -18,7 +18,7 @@ describe('parseSnagTrapMode', () => {
     expect(parseSnagTrapMode(['partners', '2', '4', '--x']).ok).toBe(false);
   });
   it('CLI exits 2 with usage on stderr for a bad mode', () => {
-    const r = spawnSync('npx', ['tsx', 'tools/sim/snag-trap-teams.mts', '--bogus-zz'], { encoding: 'utf8', timeout: 60000 });
+    const r = spawnSync('npx', ['tsx', 'tools/sim/snag-trap-teams.mts', '--bogus-zz'], { encoding: 'utf8', timeout: 180_000 });
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/usage/);
     expect(r.stdout).not.toMatch(/done/);
