@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RoundPhase } from '../../core';
+import { Cmd, RoundPhase } from '../../core';
 import { SwapFeedback } from './swap-feedback';
 import { SWAP_BUSY_LINE, SWAP_BUSY_TICKS } from '../hud/swap-notice';
 
@@ -61,5 +61,100 @@ describe('SwapFeedback busy line', () => {
     fb.clearOnTagIn();
     fb.checkBusySwap(100 + SWAP_BUSY_TICKS + 1);
     expect(fb.current).toBe('');
+  });
+});
+
+interface Opts { frozen?: boolean; side?: 0 | 1; delay?: number; meter?: number[]; heal?: { down: boolean; hasPartner: boolean } }
+
+function makeFull(o: Opts = {}) {
+  const arcade = {
+    frozen: o.frozen ?? false,
+    gameTick: 100,
+    phase: RoundPhase.fight,
+    swapBlock: () => 0,
+    meter: o.meter ?? [0, 0],
+    weatherCharge: [0, 0],
+    benchHealState: () => o.heal,
+    supportReadyIn: () => 0,
+  };
+  const actionBar = vi.fn(() => ({ swapReadyTick: 0, tick: 0 }));
+  const view = { arcade: () => arcade, actionBar };
+  const scene = { add: { text: () => fakeText() }, time: { now: 0 } };
+  const refuse = vi.fn();
+  const say = vi.fn();
+  const fb = new SwapFeedback({
+    scene: scene as never,
+    view: () => view as never,
+    audio: () => ({ audio: { refuse } }),
+    announcer: () => ({ say }) as never,
+    inputDelay: () => o.delay ?? 0,
+    ...(o.side === undefined ? {} : { side: () => o.side as 0 | 1 }),
+  });
+  return { fb, arcade, actionBar, refuse, say };
+}
+
+describe('SwapFeedback pending swap and actions', () => {
+  it('a second hit-stop press does not re-arm the busy line later', () => {
+    const { fb, arcade } = makeFull({ frozen: true });
+    fb.noteSwap(1);
+    arcade.gameTick = 150;
+    fb.noteSwap(1);
+    fb.checkBusySwap(100 + SWAP_BUSY_TICKS + 1);
+    expect(fb.current).toBe(SWAP_BUSY_LINE);
+  });
+
+  it('waits the online input delay on top of the busy grace', () => {
+    const { fb } = makeFull({ delay: 5 });
+    fb.noteSwap(1);
+    fb.checkBusySwap(100 + SWAP_BUSY_TICKS + 1);
+    expect(fb.current).toBe('');
+    fb.checkBusySwap(100 + SWAP_BUSY_TICKS + 6);
+    expect(fb.current).toBe(SWAP_BUSY_LINE);
+  });
+
+  it('the busy line fires once: a later check after it faded does not show it again', () => {
+    const { fb } = makeFull();
+    fb.noteSwap(1);
+    fb.checkBusySwap(100 + SWAP_BUSY_TICKS + 1);
+    expect(fb.current).toBe(SWAP_BUSY_LINE);
+    fb.update(1e9);
+    expect(fb.current).toBe('');
+    fb.checkBusySwap(100 + SWAP_BUSY_TICKS + 2);
+    expect(fb.current).toBe('');
+  });
+
+  it('reads the action bar of the local side, 0 by default', () => {
+    const a = makeFull();
+    a.fb.noteSwap(1);
+    expect(a.actionBar).toHaveBeenCalledWith(0);
+    const b = makeFull({ side: 1 });
+    b.fb.noteSwap(1);
+    expect(b.actionBar).toHaveBeenCalledWith(1);
+  });
+
+  it('a Super press with an empty meter shows, announces and sounds the refusal', () => {
+    const { fb, say, refuse } = makeFull();
+    fb.noteAction(Cmd.super);
+    expect(fb.current).toBe('Super not ready');
+    expect(say).toHaveBeenCalledWith({ key: 'refusal Super not ready', text: 'Super not ready', important: false, transient: true });
+    expect(refuse).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing in a hit-stop, and reads the local side meter', () => {
+    const frozen = makeFull({ frozen: true });
+    frozen.fb.noteAction(Cmd.super);
+    expect(frozen.fb.current).toBe('');
+    const guest = makeFull({ side: 1, meter: [1e9, 0] });
+    guest.fb.noteAction(Cmd.super);
+    expect(guest.fb.current).toBe('Super not ready');
+    const host = makeFull({ meter: [1e9, 0] });
+    host.fb.noteAction(Cmd.super);
+    expect(host.fb.current).toBe('');
+  });
+
+  it('the bench-heal chord only applies to an Elemental press, not a Super one', () => {
+    const { fb } = makeFull({ heal: { down: true, hasPartner: true } });
+    fb.noteAction(Cmd.super);
+    expect(fb.current).toBe('Super not ready');
   });
 });
