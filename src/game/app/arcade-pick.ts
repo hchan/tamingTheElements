@@ -1,3 +1,4 @@
+import { ffSet } from '../platform/ff-list';
 import { CHARACTERS, isLegacyCharacter, isReleased, type CharacterId } from '@core/index';
 
 /**
@@ -11,7 +12,7 @@ export const isReleasedHero = (id: CharacterId): boolean => isLegacyCharacter(id
 
 /** Dev and test builds only: `?ff=roster24` shows the unreleased heroes in the pickers (production never reads the URL). */
 export const roster24On = (search: string): boolean =>
-  (import.meta.env.DEV || import.meta.env.MODE === 'test') && (new URLSearchParams(search).get('ff') ?? '').split(',').map((f) => f.trim()).includes('roster24');
+  (import.meta.env.DEV || import.meta.env.MODE === 'test') && ffSet(search).has('roster24');
 
 /** The races offered by the pickers for a URL query: the released heroes (the void characters are story-only), plus the unreleased ones behind `?ff=roster24`. */
 export const arcadeRacesFor = (search: string): readonly CharacterId[] =>
