@@ -16,8 +16,8 @@ describe('mq-rc code tables are contiguous and ordered', () => {
       expect(exported[c.name], c.name).toBe(c.code);
     }
   });
-  it('RC_TABLE is 0 then 2..19 (1 is deliberately unused), ascending', () => {
-    expect(RC_TABLE.map((e) => e.code)).toEqual([0, ...range(2, 19)]);
+  it('RC_TABLE is 0 then 2..20 (1 is deliberately unused), ascending', () => {
+    expect(RC_TABLE.map((e) => e.code)).toEqual([0, ...range(2, 20)]);
     const exported = rc as unknown as Record<string, unknown>;
     for (const e of RC_TABLE) expect(exported[e.name], e.name).toBe(e.code);
   });
