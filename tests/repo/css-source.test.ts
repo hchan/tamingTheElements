@@ -25,6 +25,6 @@ describe('readCssBundle', () => {
   });
 
   it('reads the real main.css', () => {
-    expect(readMainCss()).toContain('--color-water');
+    expect(readMainCss()).toContain('--color-bg');
   });
 });
