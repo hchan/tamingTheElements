@@ -126,6 +126,7 @@ describe('StageMusicPlayer', () => {
     p.dispose();
     expect(p.liveNodes).toBe(0);
     expect(p.isRunning).toBe(false);
+    expect(recs.length).toBeGreaterThan(0);
     expect(recs.every((r) => r.disconnected)).toBe(true);
     ctx.currentTime = 5;
     p.tick();
@@ -143,6 +144,7 @@ describe('StageMusicPlayer', () => {
     ctx.currentTime = 30.1;
     p.tick();
     const fresh = recs.slice(before);
+    expect(fresh.length).toBeGreaterThan(0);
     expect(fresh.every((r) => r.stop > 30.1)).toBe(true);
     const overlapping = stepsFor('fire', 0, 30100 + LOOKAHEAD_S * 1000).filter(
       (n) => (n.startMs + n.durMs) / 1000 > 30.1 && n.startMs / 1000 < 30.1 + LOOKAHEAD_S,
