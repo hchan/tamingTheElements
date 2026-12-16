@@ -110,7 +110,7 @@ export interface TeamHyperRules {
   readonly enabled: boolean;
   readonly windowTicks: number;
 }
-/** Reads the real `DELAYED_HYPER_*` data (flag off today, so the row stays hidden until the sim wiring flips it). */
+/** The default rules: the real core `DELAYED_HYPER_*` data, so the row follows the core flag (hidden while it is off). */
 const REAL_TEAM_HYPER: TeamHyperRules = { enabled: DELAYED_HYPER_ENABLED, windowTicks: DELAYED_HYPER_WINDOW_TICKS };
 
 /**

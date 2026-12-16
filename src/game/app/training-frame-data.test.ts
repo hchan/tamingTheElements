@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_ABILITIES, ASSIST_COOLDOWN_TICKS, ASSIST_TABLE, CHARACTERS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
+  ALL_ABILITIES, ASSIST_COOLDOWN_TICKS, ASSIST_TABLE, CHARACTERS, DELAYED_HYPER_ENABLED, DELAYED_HYPER_WINDOW_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
 } from '@core/index';
 import { FRAME_TRACE, type TraceRow } from './training-frame-trace.generated';
 import {
@@ -296,9 +296,12 @@ describe('assistFrameData', () => {
 });
 
 describe('teamHyperFrameData', () => {
-  it('is undefined while the feature is off (the default)', () => {
-    expect(teamHyperFrameData()).toBeUndefined();
+  it('is undefined while the feature is off', () => {
     expect(teamHyperFrameData({ enabled: false, windowTicks: 50 })).toBeUndefined();
+  });
+  it('defaults to the core DELAYED_HYPER data (the row follows the core flag)', () => {
+    expect(teamHyperFrameData()).toEqual(teamHyperFrameData({ enabled: DELAYED_HYPER_ENABLED, windowTicks: DELAYED_HYPER_WINDOW_TICKS }));
+    expect(teamHyperFrameData({ enabled: true, windowTicks: DELAYED_HYPER_WINDOW_TICKS })?.active).toBe(DELAYED_HYPER_WINDOW_TICKS);
   });
   it('maps the chain window to active, startup unknown, recovery 0', () => {
     expect(teamHyperFrameData({ enabled: true, windowTicks: 50 })).toEqual({ startup: 0, active: 50, recovery: 0, startupKnown: false });
