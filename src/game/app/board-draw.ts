@@ -5,8 +5,8 @@ import type { BoardLayout, Rect } from './board-layout';
 export const BAND_COLORS: Readonly<Record<BoardBand, number>> = {
   fire: 0xd8501f, water: 0x2f7fc4, air: 0xb9d7e6, earth: 0x7a5a32, void: 0x8a5cc8,
 };
-export const REACH_COLOR = 0x6fd36f;
-export const REACH_CONTEST_COLOR = 0xe04040;
+const REACH_COLOR = 0x6fd36f;
+const REACH_CONTEST_COLOR = 0xe04040;
 export const SIDE_COLORS: readonly [number, number] = [0xf2e6c8, 0x24202c];
 
 export type DrawItem =
@@ -20,7 +20,7 @@ export type DrawItem =
 
 /** A power point mark (local type, not core's): drawn on its cell in its element colour. */
 export interface DrawPoint { readonly x: number; readonly y: number; readonly element: BoardElement }
-export type DrawState = Pick<BoardState, 'pieces'> & { readonly points?: readonly DrawPoint[]; readonly reach?: readonly { readonly x: number; readonly y: number; readonly contest: boolean }[] };
+type DrawState = Pick<BoardState, 'pieces'> & { readonly points?: readonly DrawPoint[]; readonly reach?: readonly { readonly x: number; readonly y: number; readonly contest: boolean }[] };
 
 /** Bands outer to centre, then cells, power point marks, piece labels, target marks, and the cursor mark last so it is never covered. */
 export function boardDrawList(layout: BoardLayout, state: DrawState): DrawItem[] {
@@ -63,7 +63,7 @@ export function heldText(points: readonly DrawPoint[] | undefined, pieces: Board
 }
 
 /** How the scene paints one item (view only): marks sit inset in their cell with an outline so a point or piece never melts into the band colour it shares. */
-export interface ItemStyle { readonly inset: number; readonly round: boolean; readonly outline: number | undefined; readonly alpha: number }
+interface ItemStyle { readonly inset: number; readonly round: boolean; readonly outline: number | undefined; readonly alpha: number }
 export function itemStyle(it: DrawItem): ItemStyle {
   if (it.kind === 'point') return { inset: 0.28, round: false, outline: 0xffffff, alpha: 1 };
   if (it.kind === 'piece') return { inset: 0.16, round: true, outline: it.side === 0 ? 0x24202c : 0xf2e6c8, alpha: 1 };

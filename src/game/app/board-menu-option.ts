@@ -1,6 +1,6 @@
 // Slice F (pure part): the Board toggle shown on the Versus team-select screen and in World Tour.
 // Off unless the `boardMenu` flag is on; the copy never uses the mode words (CLAUDE.md "Player-facing words").
-export type BoardMenuScreen = 'versus' | 'tour';
+type BoardMenuScreen = 'versus' | 'tour';
 
 export interface BoardMenuOption {
   readonly id: 'boardToggle';

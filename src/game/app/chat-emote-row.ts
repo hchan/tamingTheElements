@@ -2,7 +2,7 @@
 import { el } from '@ui/dom';
 import { chatEmoteButtons } from './chat-emote-buttons-model';
 
-export interface ChatEmoteRow {
+interface ChatEmoteRow {
   readonly root: HTMLElement;
   setEnabled(enabled: boolean): void;
 }

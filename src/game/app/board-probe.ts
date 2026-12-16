@@ -2,7 +2,7 @@ import { inBounds, legalMoves, pieceAt, type Move } from '../../core';
 import { fightFor, type BoardRun, type FightRequest } from './board-run';
 
 /** A contest for the test-build hook: the move and the fight it starts. */
-export interface ProbeContest {
+interface ProbeContest {
   readonly move: Move;
   readonly fight: FightRequest;
 }

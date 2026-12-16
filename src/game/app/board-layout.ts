@@ -9,7 +9,7 @@ export interface Rect {
   readonly h: number;
 }
 
-export interface CellLayout {
+interface CellLayout {
   readonly cx: number;
   readonly cy: number;
   readonly band: BoardBand;
@@ -20,7 +20,7 @@ export interface CellLayout {
   readonly target: boolean;
 }
 
-export interface BandLayout {
+interface BandLayout {
   readonly band: BoardBand;
   /** Word label so a band never relies on colour alone. */
   readonly label: string;

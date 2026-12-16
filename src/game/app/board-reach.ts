@@ -1,6 +1,6 @@
 import { legalMoves, pieceAt, type BoardState } from '../../core';
 
-export interface ReachSquare {
+interface ReachSquare {
   readonly x: number;
   readonly y: number;
   /** True when the square holds an opposing piece (a contest). */
