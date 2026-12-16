@@ -6,6 +6,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START, collectErrors, goToHash, newGameToGarrison, startBattle } from '../e2e/parity/helpers';
+import { frames } from '../e2e/support/wait';
 import { CMD } from './support';
 
 const OUT = process.env['ABILITY_OUT'] ?? join(process.cwd(), 'test-results', 'visual', 'abilities');
@@ -14,7 +15,6 @@ const INTRO = 91 + 50;
 /** Ticks after the cast at which a frame is saved. */
 const FRAMES = [1, 5, 10, 30, 60];
 
-const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const step = (page: Page, n: number, a = 0, b = 0): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)}, [${String(a)}, ${String(b)}])`);
 
 async function snap(page: Page, name: string, tick: number): Promise<void> {

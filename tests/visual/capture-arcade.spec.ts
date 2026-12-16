@@ -1,6 +1,7 @@
 // Arcade-ruleset screens of `pnpm visual:capture` (split from capture.spec.ts, move only; see that file for the contract).
 import { expect, test } from '@playwright/test';
 import { ARENA_READY, CMD, START, STEP, VIEWPORTS, characters, collectErrors, fixture, freeze, shoot } from './support';
+import { frames } from '../e2e/support/wait';
 import { ARCADE_INTRO, menuScreen, seed } from './capture-kit';
 
 for (const vp of VIEWPORTS) {
@@ -19,7 +20,7 @@ for (const vp of VIEWPORTS) {
       // ticks. Paused effects hold their frame.
       await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(${String(ARCADE_INTRO)}); const [me, foe] = a.characters(); a.place(me.id, 100, 380, 0); a.place(foe.id, 180, 380, 4); })()`);
       await page.evaluate(`(async () => { const a = window.__TTE__.arena; const foeId = a.characters()[1].id; const hp = () => a.characters().find((c) => c.id === foeId).hp; const start = hp(); for (let i = 0; i < 40 && hp() === start; i++) { a.step(1, [${String(CMD.secondary)}, 0]); await new Promise((r) => requestAnimationFrame(r)); } })()`);
-      await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+      await frames(page);
       await expect.poll(() => page.evaluate<number>(`window.__TTE__.arena.fx().numbers.length`)).toBeGreaterThan(0);
       await shoot(page, vp, 'arena', 'arena-arcade-hitstop', 'Arcade: first hit, during hit-stop (white flash, element sparks, damage number)');
       // Keep firing until the next volley lands (the numbers of the first one stay: paused effects do not age).
@@ -28,12 +29,12 @@ for (const vp of VIEWPORTS) {
       await shoot(page, vp, 'arena', 'arena-arcade-combo', `Arcade: a later volley (combo counter above the foe; greyed smaller numbers are combo-scaled)`);
       // Out of reach, Curomo casts Ice Shock (+20 meter per cast) until its first bar is full and the second fills.
       await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 100, 360, 4); a.place(foe.id, 1100, 360, 4); a.step(2600, [${String(CMD.primary)}, 0]); })()`);
-      await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+      await frames(page);
       await shoot(page, vp, 'arena', 'arena-arcade-meter', 'Arcade: hyper meters under the HUD (full segments solid, the filling one dashed, bar count as a number)');
       // Facing each other, Curomo spends a bar on its super; 10 ticks into the 40-tick freeze the cut-in is in place.
       await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 300, 360, 0); a.place(foe.id, 900, 360, 4); a.step(1, [${String(CMD.super)}, 0]); a.step(10); })()`);
       await expect.poll(() => page.evaluate<string | undefined>(`window.__TTE__.arena.superFx().then((f) => f && f.name)`)).toBe('GLACIER CRASH');
-      await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+      await frames(page);
       await shoot(page, vp, 'arena', 'arena-arcade-super-freeze', 'Arcade: super freeze (arena dimmed, caster lit, element band with portrait, super name and element; camera punched in)');
       expect(errors).toEqual([]);
     });
@@ -43,11 +44,14 @@ for (const vp of VIEWPORTS) {
       await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
       await page.locator('#game canvas').waitFor();
       await page.waitForFunction(ARENA_READY);
-      const frame = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
       // One tick per rendered frame, so the pose layer sees real movement and its animation clock runs (manual mode
       // otherwise holds the sim and the clock between steps). The shots are timing-dependent: not pinned.
-      const run = (n: number, a: number, b: number): Promise<unknown> =>
-        page.evaluate(`(async () => { const a = window.__TTE__.arena; for (let i = 0; i < ${String(n)}; i++) { a.step(1, [${String(a)}, ${String(b)}]); await ${frame}; } })()`);
+      const run = async (n: number, a: number, b: number): Promise<void> => {
+        for (let i = 0; i < n; i++) {
+          await page.evaluate(`window.__TTE__.arena.step(1, [${String(a)}, ${String(b)}])`);
+          await frames(page);
+        }
+      };
       const place = (meX: number, foeX: number, y = 360): string =>
         `(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, ${String(meX)}, ${String(y)}, 0); a.place(foe.id, ${String(foeX)}, ${String(y)}, 4); })()`;
       await page.evaluate(`window.__TTE__.arena.step(${String(ARCADE_INTRO + 50)})`);
@@ -81,12 +85,11 @@ for (const vp of VIEWPORTS) {
       await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
       await page.locator('#game canvas').waitFor();
       await page.waitForFunction(ARENA_READY);
-      const frames = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
       // Pax (the demo's melee hero, team 1) charges Curomo from across the arena, a few ticks in.
       await page.evaluate(`window.__TTE__.arena.step(${String(ARCADE_INTRO + 50)})`);
       await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 300, 360, 0); a.place(foe.id, 1100, 360, 4); })()`);
       await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(1, [0, ${String(CMD.charge)}]); a.step(4); })()`);
-      await page.evaluate(frames);
+      await frames(page);
       await shoot(page, vp, 'arena', 'arena-arcade-charge', 'Arcade charge: CHARGE! over Pax, orange afterimages behind him rushing at Curomo');
       expect(errors).toEqual([]);
     });
@@ -96,7 +99,6 @@ for (const vp of VIEWPORTS) {
       await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
       await page.locator('#game canvas').waitFor();
       await page.waitForFunction(ARENA_READY);
-      const frames = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
       const pops = (): Promise<string[]> => page.evaluate<string[]>(`window.__TTE__.arena.defence().then((d) => d ? d.pops : [])`);
       // Curomo 80 px from Pax; Pax guards past the parry window, then Curomo's Shards of Ice land on the shield.
       const place = (meX: number, foeX: number): string =>
@@ -105,7 +107,7 @@ for (const vp of VIEWPORTS) {
       await page.evaluate(`window.__TTE__.arena.step(${String(ARCADE_INTRO + 50)})`);
       await page.evaluate(place(500, 580));
       await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(12, [0, ${String(CMD.guard)}]); a.step(1, [${String(CMD.secondary)}, ${String(CMD.guard)}]); a.step(3, [0, ${String(CMD.guard)}]); })()`);
-      await page.evaluate(frames);
+      await frames(page);
       await shoot(page, vp, 'arena', 'arena-arcade-guard', "Arcade guard: Pax's shield bubble (white rim) and guard bar (quarter notches) under him, pale blue chip sparks from Curomo's Shards of Ice");
       // A guard press, then Curomo's Ice Shock lands inside the parry window (tried after the cooldown and whiff lock).
       for (let i = 0; i < 4 && !(await pops()).includes('PARRY'); i++) {
@@ -114,16 +116,16 @@ for (const vp of VIEWPORTS) {
         await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(1, [0, ${String(CMD.guard)}]); a.step(1, [${String(CMD.primary)}, 0]); a.step(2); })()`);
       }
       expect(await pops()).toContain('PARRY');
-      await page.evaluate(frames);
+      await frames(page);
       await shoot(page, vp, 'arena', 'arena-arcade-parry', 'Arcade parry: white flash and gold ping ring on Pax, PARRY over him; Curomo stunned by the parried Ice Shock');
       await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(40); a.step(1, [${String(CMD.dash | CMD.up)}, 0]); a.step(5); })()`);
-      await page.evaluate(frames);
+      await frames(page);
       await shoot(page, vp, 'arena', 'arena-arcade-dash', "Arcade dash: three afterimages (alpha 0.5, 0.3, 0.15, in Curomo's element colour) behind Curomo dashing up");
       // Shards of Ice again (10 s cooldown) from across the arena: a ring of bullets, each trailing three fading dots.
       await page.evaluate(`window.__TTE__.arena.step(500)`);
       await page.evaluate(place(300, 1100));
       await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(1, [${String(CMD.secondary)}, 0]); a.step(15); })()`);
-      await page.evaluate(frames);
+      await frames(page);
       await shoot(page, vp, 'arena', 'arena-arcade-trails', 'Arcade projectile trails (VISUAL-QA V10): Shards of Ice flying out in a ring, three fading dots behind each');
       // Pax keeps guarding Ice Shocks (put back in reach after each knockback) until the guard meter runs out.
       const broke = await page.evaluate<boolean>(`(async () => {
@@ -136,7 +138,7 @@ for (const vp of VIEWPORTS) {
         return false;
       })()`);
       expect(broke).toBe(true);
-      await page.evaluate(frames);
+      await frames(page);
       await shoot(page, vp, 'arena', 'arena-arcade-guard-break', 'Arcade guard break: shield shards flying out, an orange ring and GUARD BREAK over Pax, his guard bar empty');
       expect(errors).toEqual([]);
     });
@@ -149,7 +151,7 @@ for (const vp of VIEWPORTS) {
         await page.evaluate(`window.__TTE__.arena.setWeatherCharge(0, 1000); window.__TTE__.arena.setWeatherCharge(1, 1000)`);
         await page.evaluate(cmds);
         await page.evaluate(`window.__TTE__.arena.step(40)`);
-        await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+        await frames(page);
         await shoot(page, vp, 'arena', state, note);
       };
       const badge = 'the HUD badge under the round pips (glyph, word, seconds left, notched time bar)';
@@ -175,12 +177,11 @@ for (const vp of VIEWPORTS) {
 
     test('arcade terrain (the four stages)', async ({ page }) => {
       const errors = collectErrors(page);
-      const frames = (): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
       const stage = async (cmds: string, state: string, note: string, wait = 70): Promise<void> => {
         await page.evaluate(`window.__TTE__.arena.setWeatherCharge(0, 1000); window.__TTE__.arena.setWeatherCharge(1, 1000)`);
         await page.evaluate(cmds);
         await page.evaluate(`window.__TTE__.arena.step(${String(wait)})`);
-        await frames();
+        await frames(page);
         await shoot(page, vp, 'arena', state, note);
       };
       // The demo (Curomo against Pax): Rain turns the stage to water, then the Sandstorm to earth.
@@ -191,7 +192,7 @@ for (const vp of VIEWPORTS) {
       await stage(STEP(1, CMD.weather, 0), 'arcade-terrain-water', 'Arcade stage water (Curomo calls Rain, 70 ticks on): the water backdrop and blue wave-pattern patches labelled WATER +HP, with their glow, droplets and the Rain weather tint');
       await stage(STEP(1, 0, CMD.weather), 'arcade-terrain-earth-telegraph', 'Arcade stage swap telegraph (Pax calls Sandstorm, 15 ticks on): the old water patches half faded, the earth backdrop fading in', 15);
       await page.evaluate(`window.__TTE__.arena.step(60)`);
-      await frames();
+      await frames(page);
       await shoot(page, vp, 'arena', 'arcade-terrain-earth', 'Arcade stage earth (the swap landed): the earth backdrop and raised brick rocks with a shadow and a dark front face, labelled ROCK, with dust');
       // Arcade Versus: Sindarosa (fire) and Cyclonius (air).
       await page.goto(`${START}&ff=arcade#arcade`);
@@ -207,7 +208,7 @@ for (const vp of VIEWPORTS) {
         const a = window.__TTE__.arena;
         a.terrain().then((t) => { window.__rects = t.rects; });
       })()`);
-      await frames();
+      await frames(page);
       await page.evaluate(`(() => {
         const a = window.__TTE__.arena;
         const r = window.__rects;
@@ -215,7 +216,7 @@ for (const vp of VIEWPORTS) {
         a.place(me.id, r[0] + r[2] / 2 - 40, r[1] + r[3] / 2 - 40, 0);
         a.step(2);
       })()`);
-      await frames();
+      await frames(page);
       await shoot(page, vp, 'arena', 'arcade-terrain-fire-badge', 'Arcade fire stage with Sindarosa standing in a fire patch: the HUD buff badge FIRE x2 (flame icon) at the left, under the hyper meter');
       expect(errors).toEqual([]);
     });
@@ -261,7 +262,6 @@ for (const vp of VIEWPORTS) {
 
     test('arcade tag team (2v2)', async ({ page }) => {
       const errors = collectErrors(page);
-      const frame = (): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
       await page.goto(`${START}&ff=arcade#arcade`);
       await page.getByLabel('Team').selectOption('2');
       await page.getByLabel('Your race').selectOption('sindarosa');
@@ -276,14 +276,14 @@ for (const vp of VIEWPORTS) {
       const [lead] = await characters(page, 0);
       await page.evaluate(`window.__TTE__.arena.setHp(${String(lead?.id)}, ${String(Math.round((lead?.maxHp ?? 0) * 0.45))})`);
       await page.evaluate(`window.__TTE__.arena.step(1)`);
-      await frame();
+      await frames(page);
       await shoot(page, vp, 'arena', 'arcade-tag-fight', 'Arcade 2v2: gold frame on the active bar, "IN Sindarosa  BENCH Pax 100%" and TAG READY with a full gold bar under each side, the TAG caption over the swap slot, the touch Tag button above Weather');
       await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(1, [${String(1 << 7)}, 0]); a.step(4); })()`);
-      await frame();
+      await frames(page);
       await shoot(page, vp, 'arena', 'arcade-tag-in', 'Arcade tag-in, 5 ticks on: TAG! on the left, the entrance flash (white core, ring, speed lines from the left) on Pax at Sindarosa\'s spot, "BENCH Sindarosa 46% +28% red" with red dashes on the bench bar, the tag bar empty with TAG 2.9s');
       const [pax] = await characters(page, 0);
       await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setHp(${String(pax?.id)}, 0); a.step(5); })()`);
-      await frame();
+      await frames(page);
       await shoot(page, vp, 'arena', 'arcade-tag-ko-entrance', 'Arcade KO entrance, 5 ticks on: SINDAROSA IN! in gold, the gold double ring on Sindarosa, "BENCH Pax K.O." and NO TAG');
       for (let round = 0; round < 2; round++) {
         for (let k = 0; k < 2; k++) {

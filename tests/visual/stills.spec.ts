@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START, collectErrors } from '../e2e/parity/helpers';
-import { waitFor, waitForArena } from '../e2e/support/wait';
+import { frames, waitFor, waitForArena } from '../e2e/support/wait';
 
 const OUT = process.env['STILLS_OUT'] ?? join(process.cwd(), 'test-results', 'visual', 'stills');
 const SUPER = 1 << 13;
@@ -13,7 +13,6 @@ const ROUND = 90 + 30 + 120 + 60 + 71;
 // Quake supers (umbrel, durrok, quarrak) are rings out to 480 px, so those heroes start close.
 const CLOSE = new Set(['umbrel', 'durrok', 'quarrak']);
 
-const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const ev = (page: Page, code: string): Promise<unknown> => page.evaluate(code);
 
 test.beforeAll(() => { mkdirSync(OUT, { recursive: true }); });
