@@ -105,6 +105,6 @@ describe('docs/PARITY.md', () => {
   it('end delay: arena-match-end.ts keeps the 1200 ms beat (U15 divergence; legacy waits 3000 ms)', () => {
     const arena = readFileSync(resolve(root, 'src/game/scenes/arena-match-end.ts'), 'utf8');
     expect(arena).toMatch(/const END_DELAY_MS = 1200;/);
-    expect(arena).toMatch(/setTimeout\([^\n]*END_DELAY_MS\)/);
+    expect(arena).toMatch(/\bset\(o\.onEnd, END_DELAY_MS\)/);
   });
 });
