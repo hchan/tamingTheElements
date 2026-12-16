@@ -73,6 +73,8 @@ describe('draft', () => {
   it('start position: near rows, empty centre column', () => {
     const s = boardFromDraft(randomDraft(1));
     expect(s.pieces).toHaveLength(16);
+    expect(s.pieces.filter((p) => p.side === 0)).toHaveLength(8);
+    expect(s.pieces.filter((p) => p.side === 1)).toHaveLength(8);
     expect(s.pieces.filter((p) => p.side === 0).every((p) => p.y === 0 && p.x !== 4)).toBe(true);
     expect(s.pieces.filter((p) => p.side === 1).every((p) => p.y === 8 && p.x !== 4)).toBe(true);
     expect(pieceAt(s, 4, 0)).toBeUndefined();

@@ -59,6 +59,7 @@ describe('chapters vs legacy', () => {
 
 describe('settings and constants vs legacy', () => {
   it('matches presets', () => {
+    expect(Object.keys(data.settings.difficultyEnum).length).toBeGreaterThan(0);
     for (const [k, v] of Object.entries(data.settings.difficultyEnum)) {
       expect(DIFFICULTY[k as keyof typeof DIFFICULTY]).toBe(num(v));
     }

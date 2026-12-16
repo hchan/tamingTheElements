@@ -4,6 +4,7 @@ import { abilityId, characterId } from './ids';
 
 describe('elementRelation', () => {
   it('reports adv/dis for each BEATS pair', () => {
+    expect(Object.keys(BEATS)).toHaveLength(4);
     for (const [att, def] of Object.entries(BEATS)) {
       expect(elementRelation(att as (typeof ELEMENTS)[number], def)).toBe('adv');
       expect(elementRelation(def, att as (typeof ELEMENTS)[number])).toBe('dis');
