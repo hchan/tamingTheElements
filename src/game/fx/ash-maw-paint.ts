@@ -14,7 +14,7 @@ type Gfx = Phaser.GameObjects.Graphics;
 export type MawState = 'cast' | 'idle' | 'trigger' | 'death';
 
 /** Teeth per jaw. */
-export const MAW_TEETH = 5;
+const MAW_TEETH = 5;
 /** The frozen clock of the static pose (the same value `trapPhase` uses for reduced motion). */
 export const MAW_STATIC_T = 1.3;
 const FLAT = 0.6;

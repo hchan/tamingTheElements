@@ -44,8 +44,8 @@ export const ELEMENTAL_CAST: Kinds['elementalCast'] = 73;
 export const ELEMENTAL_CUES: readonly CueName[] = ['elemFire', 'elemWater', 'elemEarth', 'elemAir'];
 const GEM_TAKEN: Kinds['gemTaken'] = 87;
 /** Gem cue by `gemTaken.element` (stage kind 1 fire .. 4 air): a pickup, or a fizzle when `power` is -1. */
-export const GEM_PICK_CUES: readonly CueName[] = ['gemPickFire', 'gemPickWater', 'gemPickEarth', 'gemPickAir'];
-export const GEM_FIZZLE_CUES: readonly CueName[] = ['gemFizzFire', 'gemFizzWater', 'gemFizzEarth', 'gemFizzAir'];
+const GEM_PICK_CUES: readonly CueName[] = ['gemPickFire', 'gemPickWater', 'gemPickEarth', 'gemPickAir'];
+const GEM_FIZZLE_CUES: readonly CueName[] = ['gemFizzFire', 'gemFizzWater', 'gemFizzEarth', 'gemFizzAir'];
 const CC_STARTED: Kinds['ccStarted'] = 79;
 const CC_ENDED: Kinds['ccEnded'] = 80;
 /** Cue by `ccStarted.cc` (`CcKind` 1 daze .. 4 silenced); `ccEnded.reason` `CcEnd.shattered` (2) is the one end that sounds. */

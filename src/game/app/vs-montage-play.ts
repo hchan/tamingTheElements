@@ -16,7 +16,7 @@ export const timeoutSchedule: Schedule = (fn, ms) => {
 const DATA_ATTRS = ['data-montage-slot', 'data-montage-element', 'data-montage-side', 'data-montage-hero'] as const;
 
 /** Apply one step: replace the previous step's marks, so the node always shows the current step. */
-export function applyMontageStep(node: HTMLElement, step: MontageStep): void {
+function applyMontageStep(node: HTMLElement, step: MontageStep): void {
   for (const a of DATA_ATTRS) node.removeAttribute(a);
   for (const c of Array.from(node.classList)) if (c.startsWith('montage-step-')) node.classList.remove(c);
   node.classList.add(`montage-step-${step.kind}`);
