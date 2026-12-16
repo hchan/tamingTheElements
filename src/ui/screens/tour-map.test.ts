@@ -19,6 +19,7 @@ describe('mapLayout', () => {
     expect(pins.map((p) => p.state)).toEqual(['cleared', 'cleared', 'cleared', 'current', 'locked', 'locked', 'locked', 'locked', 'locked']);
   });
   it('clears everything once the tour is won', () => {
+    expect(mapLayout(LOC, 8, true)).toHaveLength(9);
     expect(mapLayout(LOC, 8, true).every((p) => p.state === 'cleared')).toBe(true);
   });
   it('states each pin and the progress in words', () => {

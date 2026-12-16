@@ -74,14 +74,17 @@ describe('applyXp', () => {
     { maxXP: number | null; capped: Record<string, { gained: number; experience: number }> }
   >;
   it('caps by chapter exactly like legacy', () => {
+    let checked = 0;
     for (const ch of chapters) {
       const e = addXP[`chapter${String(ch)}`];
       for (const [start, r] of Object.entries(e?.capped ?? {})) {
         const gain = ch === 5 ? 0 : ch === 1 ? 1 : r.experience === Number(start) ? 0 : undefined;
         if (gain === undefined) continue;
+        checked++;
         expect(applyXp(Number(start), gain, ch)).toEqual({ gained: r.gained, xp: r.experience });
       }
     }
+    expect(checked).toBeGreaterThan(5);
   });
   it('replays the legacy single-character sequence', () => {
     for (const ch of [1, 2, 3, 4] as const) {
@@ -122,11 +125,14 @@ describe('xpForWin', () => {
 describe('capturable', () => {
   it('matches legacy isCapturable', () => {
     const t = rules.isCapturable as unknown as Record<string, boolean | number>;
+    let checked = 0;
     for (const [k, v] of Object.entries(t)) {
       if (typeof v !== 'boolean') continue;
+      checked++;
       const [max, hp] = k.split('|').map(Number) as [number, number];
       expect(capturable(hp, max)).toBe(v);
     }
+    expect(checked).toBeGreaterThan(10);
   });
 });
 
