@@ -16,7 +16,7 @@ test('the replay viewer shows both fighters inputs and the display can be toggle
   await expect(page.locator('#inputDisplay')).toBeVisible();
   await expect(page.locator('#inputList1 li').first()).toBeVisible();
   await expect(page.locator('#inputList2 li').first()).toBeVisible();
-  expect(await page.locator('#inputList1 li').count()).toBeGreaterThan(0);
+  await expect(page.locator('#inputList1 li').first()).toBeAttached();
 
   await page.locator('#replayInputs').click();
   await expect(page.locator('#inputDisplay')).toBeHidden();

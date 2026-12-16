@@ -10,7 +10,7 @@ test('Garrison: hover and focus states with a seeded profile (screenshots)', asy
   await goToHash(page, '#garrison');
   await waitForRoute(page, '#garrison');
   const rows = page.locator('#garrisonTable .garrisonRow');
-  expect(await rows.count()).toBeGreaterThan(3);
+  await expect(rows.nth(3)).toBeAttached();
   const shot = async (name: string): Promise<void> => {
     await info.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
     await page.screenshot({ path: `.scratch/garrison-hover-shot/${name}.png` });
