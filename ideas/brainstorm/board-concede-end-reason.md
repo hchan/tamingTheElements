@@ -9,7 +9,7 @@ priority: low
 
 Goal: Concede is recorded as endedBy 'wipe' because src/core has no concede reason; add one. Needs an owner decision (sim change).
 
-Files: src/core match end reasons (frozen index), src/game/board-controller.ts.
+Files: src/core match end reasons (frozen index), src/game/app/board-controller.ts.
 
 Test: A test that a concede records the new reason; goldens re-recorded only with a stated reason.
 
