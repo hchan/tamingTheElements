@@ -73,6 +73,7 @@ describe('runMatch (tools/sim/run-match-sim)', () => {
     expect(r.endReason).toBe('ko');
     expect(r.winner).toBe('a');
     expect(r.damageBySide.a).toBeGreaterThan(0);
+    expect(r.damageBySide.b).toBe(0);
   });
 
   it('the idle side loses when the scripted side is B', () => {

@@ -377,8 +377,8 @@ describe('Tidal Wave variants', () => {
     }
     expect(spawnAt).toHaveLength(6);
     expect(spawnAt.slice(1).map((v, i) => v - (spawnAt[i] ?? 0))).toEqual(Array<number>(5).fill(SUPER_ICICLE_EVERY));
-    // After everything despawns the icicle count is unchanged from the start (0).
+    // After everything despawns no icicle projectile is left alive.
     run(world, 200);
-    for (let k = 0; k < 4; k++) expect(s.abil[(0 * 1) + k]).toBeDefined();
+    expect(Array.from(s.kind).filter((k) => k === EntityKind.projectile)).toHaveLength(0);
   });
 });
