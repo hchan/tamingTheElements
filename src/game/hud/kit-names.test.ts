@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_ABILITIES, CHARACTERS, Cmd, GNARLROOT_ENABLED, STONE_SHELL_ENABLED, type RenderActionBar } from '@core/index';
+import { ALL_ABILITIES, CHARACTERS, Cmd, GNARLROOT_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, SIGNATURE_TRAP_TEXT, SLIME_OWNER, STONE_SHELL_ENABLED, TUSK_OWNER, URCHIN_OWNER, type RenderActionBar } from '@core/index';
 import { abilityNameOfSprite, abilityShortOfSprite, trapNameOfElement, trapShortOfElement, trapTextOfElement, signatureTrapName, REAL_TRAP_FLAGS, NEWER_TRAP_OWNERS } from './kit-names';
 import { abilityNote, buildSlots, slotTip, trapNote, DEFAULT_KEY_LABELS, type ArcadeBar } from './action-bar';
 
@@ -111,6 +111,23 @@ describe('signatureTrapName, remaining five', () => {
     for (const h of heroes) {
       expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'sindarosa' ? 'Ashen Maw' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : h === 'morblass' ? 'Rime Urchin' : undefined);
       expect(signatureTrapName(h, off)).toBeUndefined();
+    }
+  });
+});
+
+describe('signatureTrapName has one source', () => {
+  it('every flagged owner reads its name from SIGNATURE_TRAP_TEXT (no hard-coded copy)', () => {
+    const owners = { tusks: TUSK_OWNER, leech: LEECH_OWNER, maw: MAW_OWNER, lava: LAVA_OWNER, slime: SLIME_OWNER, urchin: URCHIN_OWNER, ...NEWER_TRAP_OWNERS };
+    for (const [flag, owner] of Object.entries(owners)) {
+      const entry = SIGNATURE_TRAP_TEXT[owner] as { name: string };
+      const orig = entry.name;
+      try {
+        entry.name = `Probe ${flag}`;
+        const flags = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false, [flag]: true };
+        expect(signatureTrapName(owner, flags), flag).toBe(`Probe ${flag}`);
+      } finally {
+        entry.name = orig;
+      }
     }
   });
 });
