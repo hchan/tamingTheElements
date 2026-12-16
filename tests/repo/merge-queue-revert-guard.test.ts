@@ -70,6 +70,11 @@ describe('merge:queue silent-revert guard', () => {
     expect(findSilentReverts({ ...base, exempt: never })).toHaveLength(1);
     expect(findSilentReverts({ ...base, branchDeleted: new Set(), exempt: (p) => p.startsWith('ideas/') })).toHaveLength(1);
   });
+  it('flags a file the merge changes that the branch never touched (evil merge)', () => {
+    const input = { resultVsPre: [{ path: 'src/x.ts', status: 'M' }], branchTouched: new Set<string>(), branchDeleted: new Set<string>(), droppedMain: never, exempt: never };
+    expect(findSilentReverts(input)).toEqual(["src/x.ts: changed by the merge, but not in the branch's own diff"]);
+    expect(findSilentReverts({ ...input, branchTouched: new Set(['src/x.ts']) })).toEqual([]);
+  });
   it('has its own rc 20 in the table', () => {
     expect(rcEntry(EXIT_SILENT_REVERT)?.name).toBe('EXIT_SILENT_REVERT');
     expect(EXIT_SILENT_REVERT).toBe(20);
