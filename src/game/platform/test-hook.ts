@@ -242,7 +242,7 @@ export interface CinematicProbe {
   destroyGame(): void;
 }
 
-export interface HookState {
+interface HookState {
   readonly route: string;
   /** The hash whose screen has finished mounting ('' while a switch is in progress); `route` flips earlier, on hashchange. */
   readonly mountedRoute: string;

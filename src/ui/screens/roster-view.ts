@@ -18,7 +18,7 @@ export { heroLife, raceLabel, shortName };
 
 export type SideIx = 0 | 1;
 
-export interface RosterOptions {
+interface RosterOptions {
   readonly races: readonly CharacterId[];
   /** The form's elements by name (the hidden hero selects, `mode`). */
   readonly fields: () => Record<string, HTMLSelectElement>;

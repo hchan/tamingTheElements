@@ -188,7 +188,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
   return { node, show, setAction };
 }
 
-export interface HeroGridOptions {
+interface HeroGridOptions {
   readonly races: readonly CharacterId[];
   /** Builds the tile content (after the face): called once per hero. */
   readonly onTile?: (tile: HTMLButtonElement, id: CharacterId, index: number) => void;

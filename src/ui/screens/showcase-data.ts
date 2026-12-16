@@ -3,7 +3,7 @@
  * nothing from core and is not sim code (the seed only decides a decoration). Sizes follow the owner's brief: dragons largest, Wispera tiny.
  */
 
-export type ShowcaseElement = 'fire' | 'water' | 'earth' | 'air' | 'void';
+type ShowcaseElement = 'fire' | 'water' | 'earth' | 'air' | 'void';
 export type ShowcaseSize = 'dragon' | 'large' | 'medium' | 'small';
 export type SlotKind = 'ground' | 'floater';
 

@@ -9,7 +9,7 @@ import { worldTourMap, type MapRegion, type RegionStatus } from './world-tour-ma
 
 export type PinState = 'cleared' | 'current' | 'locked';
 
-export interface MapPin {
+interface MapPin {
   readonly index: number;
   readonly x: number;
   readonly y: number;

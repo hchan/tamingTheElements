@@ -2,7 +2,7 @@ import manifest from './manifest.generated.json';
 
 export type LoadKind = 'image' | 'audio';
 
-export interface LoadEntry {
+interface LoadEntry {
   readonly kind: LoadKind;
   /** Phaser cache key, namespaced by kind: `sprite:`, `map:`, `bg:`, `snd:`. */
   readonly key: string;

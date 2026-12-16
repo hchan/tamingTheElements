@@ -76,7 +76,7 @@ export function initialLobbyState(): LobbyState {
 }
 
 /** How long a ROOM_JOIN may stay unanswered before the client gives up on it. */
-export const LOBBY_JOIN_TIMEOUT_MS = 15_000;
+const LOBBY_JOIN_TIMEOUT_MS = 15_000;
 
 /** Rows to show: everyone's open games except my own. */
 export function openGames(s: LobbyState, nowMs?: number): readonly LobbyRow[] {

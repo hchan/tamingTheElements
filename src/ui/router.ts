@@ -42,7 +42,7 @@ export const ROUTE_NAMES = [
   'tutorial',
   'training',
 ] as const;
-export type RouteName = (typeof ROUTE_NAMES)[number];
+type RouteName = (typeof ROUTE_NAMES)[number];
 
 export interface ResolvedRoute {
   readonly name: RouteName;

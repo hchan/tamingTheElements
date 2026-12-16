@@ -3,7 +3,7 @@ import type { SoundId } from '../assets/keys';
 
 export type Bus = 'music' | 'sfx' | 'ui';
 
-export interface SoundCue {
+interface SoundCue {
   readonly id: SoundId;
   readonly bus: Bus;
   /** Duck the music bus while this cue plays. */

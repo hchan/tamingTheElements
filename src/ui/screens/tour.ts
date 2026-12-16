@@ -93,7 +93,7 @@ export function tourCardView(o: TourCardOptions): HTMLElement {
   return page;
 }
 
-export interface TourVictoryOptions {
+interface TourVictoryOptions {
   readonly heroes: readonly { readonly id: CharacterId; readonly name: string }[];
   /** Words for the run summary, one paragraph each (stages, continues). */
   readonly lines: readonly string[];

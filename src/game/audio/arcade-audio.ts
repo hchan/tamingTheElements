@@ -33,7 +33,7 @@ interface Source extends AudioNodeLike {
 }
 
 /** The slice of `AudioContext` the synth uses (Phaser's context; a battle without Web Audio has no manager), so tests can fake it. */
-export interface SynthContext {
+interface SynthContext {
   readonly currentTime: number;
   readonly sampleRate: number;
   createGain(): AudioNodeLike & { gain: Param };

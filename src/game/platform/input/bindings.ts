@@ -167,7 +167,7 @@ export function rebind(bindings: Bindings, action: GameAction, codes: readonly s
   return out;
 }
 
-export type BindResult =
+type BindResult =
   | { readonly ok: true; readonly bindings: Bindings }
   | { readonly ok: false; readonly reason: 'reserved' }
   | { readonly ok: false; readonly reason: 'conflict'; readonly with: GameAction };
