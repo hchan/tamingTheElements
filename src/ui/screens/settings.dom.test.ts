@@ -16,6 +16,11 @@ import { RECORD_PLAYTESTS_ID, UNLOCK_GARRISON_ID } from './settings-sections';
 const h = useSettingsHarness();
 
 describe('settingsScreen (DOM)', () => {
+  it('the Key Bindings link text matches the Key Bindings screen heading', async () => {
+    await h.mountWith(fakeStore());
+    expect(h.root.querySelector('#keyBindingsLink')?.textContent).toBe('Key Bindings');
+  });
+
   it('Tab wraps inside the form (Save forward goes to the top, never off the page)', async () => {
     await h.mountWith(fakeStore());
     expectTabWraps(h.root);

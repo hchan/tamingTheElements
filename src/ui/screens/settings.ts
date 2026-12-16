@@ -280,7 +280,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     });
     const touchShown = hasTouchScreen();
     const controls = section('Controls', 'settingsControls');
-    const keys = el('a', 'menuLink', 'Key bindings');
+    const keys = el('a', 'menuLink', 'Key Bindings');
     keys.href = '#keyBindings';
     keys.id = 'keyBindingsLink';
     if (touchShown) controls.append(touchGroup(readTouchLayout()));
