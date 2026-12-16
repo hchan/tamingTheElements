@@ -7,6 +7,7 @@
       "tier": "P2",
       "firstSeen": "2026-12-14",
       "idea": "ideas/done/e2e-b6284cd-arena-ready-timeouts.md",
+      "note": "arena-ready timeout on b6284cd, still red nightly; idea is done (diagnosis only), entry stays open until a repeat run is green",
       "status": "open"
     },
     {
@@ -15,6 +16,7 @@
       "tier": "P2",
       "firstSeen": "2026-12-14",
       "idea": "ideas/done/e2e-b6284cd-arena-ready-timeouts.md",
+      "note": "arena-ready timeout on b6284cd, still red nightly; idea is done (diagnosis only), entry stays open until a repeat run is green",
       "status": "open"
     }
   ]
