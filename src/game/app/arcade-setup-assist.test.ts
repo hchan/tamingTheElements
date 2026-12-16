@@ -11,6 +11,10 @@ describe('arcade setup assist roster field', () => {
     const s = arcadeSetup({ ...base, assist: [1, 1] }, 7);
     for (const m of [...s.p1, ...s.p2]) expect('assist' in m).toBe(false);
   });
+  it('sets the yAssist flag only when assists are on', () => {
+    expect(arcadeSetup(base, 7).flags.yAssist).toBeFalsy();
+    expect(arcadeSetup(base, 7, false, true).flags.yAssist).toBe(true);
+  });
   it('carries the picked variant for Player 1 when on, alpha when absent or missing', () => {
     const s = arcadeSetup({ ...base, assist: [1] }, 7, false, true);
     expect(s.p1.map((m) => m.assist)).toEqual([1, 0]);

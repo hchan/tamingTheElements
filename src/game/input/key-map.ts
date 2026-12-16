@@ -86,6 +86,17 @@ export function commandFromHeld(bindings: Bindings, held: ReadonlySet<string>, c
   return cmd;
 }
 
+/**
+ * The Assist call key (FUN-DESIGN 2.31b): G, the first free key of F, G, Q, T, C (F is fullscreen, Q Guard, T online chat, C Snag; 4 is Tag 2).
+ * Not a rebindable action: it works only while no binding claims it, and only in a match with the yAssist flag (the caller passes `on`).
+ */
+export const ASSIST_KEY = 'KeyG';
+
+/** Cmd.assist while the Assist key is held, `on` (the match has yAssist) and no action is bound to that key; else 0. */
+export function assistFromHeld(bindings: Bindings, held: ReadonlySet<string>, on: boolean): Command {
+  return on && held.has(ASSIST_KEY) && actionForCode(bindings, ASSIST_KEY) === undefined ? Cmd.assist : 0;
+}
+
 export interface KeyInput {
   readonly type: 'down' | 'up' | 'blur';
   readonly code: string;

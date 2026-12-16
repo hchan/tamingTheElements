@@ -1,7 +1,9 @@
 import { Cmd, type Agent, type AgentState, type Command, type ObservationView } from '@core/index';
+import { createStickFlick, type StickFlick } from './stick-flick';
 import { commandFromPad, padConfigFor, pauseEdge, type PadSnapshot } from './gamepad';
 import {
   type Bindings,
+  assistFromHeld,
   commandFromHeld,
   snagCommand,
   DEFAULT_BINDINGS,
@@ -42,6 +44,11 @@ export interface KeyboardAgentOptions {
    * keyboard trap (WCAG 2.1.2). Tab is not a binding (it stays reserved); the rebindable Run key is `run`.
    */
   readonly tabRun?: boolean;
+  /**
+   * Arcade match with the sim flag yAssist (the launcher sets it only while ASSIST_ENABLED): G or a right-stick flick sends Cmd.assist.
+   * Off (the default): neither does anything, so default play is unchanged.
+   */
+  readonly assist?: boolean;
 }
 
 /** True when a Tab keydown aimed at `t` is the Run key: the window, the document, the body or a canvas (never a control or dialog). */
@@ -82,6 +89,9 @@ export class KeyboardAgent implements Agent {
   /** The swap bits sent last, the game clock they were sent on and how many times they were retried. */
   private sent: { bits: Command; clock: number; retries: number } | undefined;
   private readonly cheatsEnabled: boolean;
+  private readonly flick: StickFlick = createStickFlick();
+  /** A right-stick flick seen since the last observation, so a flick shorter than a tick is still sent once. */
+  private flickLatched = false;
 
   constructor(private readonly opts: KeyboardAgentOptions) {
     this.bindings = opts.bindings ?? DEFAULT_BINDINGS;
@@ -124,6 +134,10 @@ export class KeyboardAgent implements Agent {
 
   /** Latches a pad swap button's press edge, so a tap shorter than a frame is still sent on the next tick. */
   private latchPad(): Command {
+    if (this.opts.assist === true) {
+      const p = this.opts.gamepad?.() ?? null;
+      if (p !== null && p.connected !== false && this.flick.update(p.axes[2] ?? 0, p.axes[3] ?? 0)) this.flickLatched = true;
+    }
     const arcade = this.opts.arcade;
     const down = commandFromPad(this.opts.gamepad?.() ?? null, true, padConfigFor(arcade === true)) & this.swapMask();
     this.swapLatched |= down & ~this.padSwapDown;
@@ -165,7 +179,9 @@ export class KeyboardAgent implements Agent {
     }
     this.tapped = new Set();
     const tabRun = arcade && this.opts.tabRun && held.has(TAB) ? Cmd.run : 0;
-    const cmd = ((commandFromHeld(this.bindings, held, capturable, arcade, snagCmd) | pad | this.pressed | tabRun) & ~swapMask) | swaps;
+    const assist = this.opts.assist === true ? assistFromHeld(this.bindings, held, true) | (this.flickLatched ? Cmd.assist : 0) : 0;
+    this.flickLatched = false;
+    const cmd = ((commandFromHeld(this.bindings, held, capturable, arcade, snagCmd) | pad | this.pressed | tabRun) & ~swapMask) | swaps | assist;
     this.pressed = 0;
     if (swaps !== 0 && clock !== undefined) this.sent = { bits: swaps, clock, retries: was && swaps === was.bits ? was.retries + 1 : 0 };
     if (fresh !== 0) this.opts.onSwap?.(fresh);

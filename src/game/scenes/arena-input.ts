@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { benchRows, type ArenaCheat, type RenderView, type SimWorld } from '@core/index';
+import { benchRows, flagsFromBits, World, type ArenaCheat, type RenderView, type SimWorld } from '@core/index';
 import { Announcer, MATCH_START, createLiveRegion } from '../a11y/announcer';
 import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
 import { groupSlots, wantsGroupedBar } from '../hud/bar-groups';
@@ -61,6 +61,8 @@ function createPlayerOne(ctx: ArenaInputContext): KeyboardAgent {
     // Legacy Shift-Q / X / C cheats exist only in tester mode (docs/TESTER-MODE.md).
     cheatsEnabled: launch.tester !== undefined,
     arcade,
+    // Assist (G, right-stick flick) only when the match was built with yAssist (the launcher sets it only while ASSIST_ENABLED).
+    assist: arcade && flagsFromBits(ctx.world.state.world[World.flags] ?? 0).yAssist,
     tabRun: true, // bare Tab on the page or canvas is Run (Player 1 only; docs/ACCESSIBILITY.md)
     // A swap sent on a tick where the game clock stood still (hit-stop, KO slow motion) is sent again on the next one.
     clock: () => view.actionBar(ctx.side ?? 0)?.tick ?? 0,
