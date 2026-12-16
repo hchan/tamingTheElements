@@ -6,4 +6,5 @@ D=$(cd "$(dirname "$0")" && pwd)
 if [ -n "${DISK_GUARD_DF:-}" ]; then DF=$(cat "$DISK_GUARD_DF"); else DF=$(df -k /System/Volumes/Data); fi
 T1_DERIVED=$(printf '%s\n' "$DF" | awk 'NR==2{printf "%d", 0.20*($3+$4)/1048576+1}')
 # Each tier is limited to 40 s (4 tiers fit the 180 s tool timeout); a second concurrent run exits at once (lockfile).
-DISK_GUARD_TIER_SEC=${DISK_GUARD_TIER_SEC:-40} IDLE_MIN=${IDLE_MIN:-30} T1_GB=${T1_GB:-${T1_DERIVED:-120}} exec bash "$D/disk-guard.sh" "${1:-go}"
+# Tier 1 (worktree:prune rounds over big worktrees) gets 90 s; hitting it after a round removed something is a budget stop, not a stall.
+DISK_GUARD_TIER_SEC=${DISK_GUARD_TIER_SEC:-40} DISK_GUARD_TIER1_SEC=${DISK_GUARD_TIER1_SEC:-90} IDLE_MIN=${IDLE_MIN:-30} T1_GB=${T1_GB:-${T1_DERIVED:-120}} exec bash "$D/disk-guard.sh" "${1:-go}"
