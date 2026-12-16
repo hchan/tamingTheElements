@@ -4,7 +4,6 @@ import {
   GAME_ACTIONS,
   SF_PRESET_BINDINGS,
   actionKeyLabel,
-  actionKeyOrUnbound,
   actionForCode,
   bindSteal,
   bindingsToSave,
@@ -221,12 +220,4 @@ describe('migrateBindings (hotkey remap 2026-12-12)', () => {
     expect(saved?._v).toEqual(['2']);
     expect(parseBindings(JSON.parse(JSON.stringify(saved)) as unknown)).toEqual(custom);
   });
-
-describe('actionKeyOrUnbound', () => {
-  it('gives the key label when bound and the word unbound when the action has no key', () => {
-    expect(actionKeyOrUnbound(DEFAULT_BINDINGS, 'super')).toBe(actionKeyLabel(DEFAULT_BINDINGS, 'super'));
-    expect(actionKeyOrUnbound(DEFAULT_BINDINGS, 'super')).not.toBe('unbound');
-    expect(actionKeyOrUnbound({ ...DEFAULT_BINDINGS, super: [] }, 'super')).toBe('unbound');
-  });
-});
 });

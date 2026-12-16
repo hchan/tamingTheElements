@@ -13,7 +13,7 @@ describe('peerAction', () => {
     expect(peerAction(peer('gone'), match, 'ended', -1)).toBe('ignore');
     expect(peerAction(peer('gone'), match, 'playing', 7)).toBe('ignore');
   });
-  it('maps statuses', () => {
+  it('maps disconnected, back and gone peer statuses to away, back and left', () => {
     expect(peerAction(peer('disconnected'), match, 'playing', -1)).toBe('away');
     expect(peerAction(peer('back'), match, 'playing', -1)).toBe('back');
     expect(peerAction(peer('gone'), match, 'playing', -1)).toBe('left');
@@ -22,7 +22,7 @@ describe('peerAction', () => {
 
 describe('reconnectAction', () => {
   const ev = (resumed: boolean) => ({ t: 'reconnected', resumed }) as never;
-  it('decides', () => {
+  it('picks note, rejoin, lost or none from the reconnect state', () => {
     expect(reconnectAction(ev(true), 'playing', true)).toBe('note');
     expect(reconnectAction(ev(false), 'queued', false)).toBe('rejoin');
     expect(reconnectAction(ev(false), 'connecting', false)).toBe('rejoin');

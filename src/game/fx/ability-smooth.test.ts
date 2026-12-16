@@ -199,7 +199,7 @@ describe('columnEnvelope', () => {
 });
 
 describe('bad inputs return finite values', () => {
-  it('every function', () => {
+  it('keeps every easing and pose function finite for bad inputs', () => {
     for (const b of BAD) {
       for (const r of [false, true]) {
         const g = meleeGrowIn(b, r);

@@ -33,7 +33,7 @@ describe('join-in model', () => {
     expect(joinInStep(j, { type: 'cancel' })).toBe(j);
     expect(joinInStep(j, { type: 'fightEnd' })).toBe(JOIN_IN_START);
   });
-  it('prompt words', () => {
+  it('shows no prompt at start, then the join and pick-hero prompts', () => {
     expect(joinInPrompt(JOIN_IN_START)).toBe('');
     expect(joinInPrompt(run([start]))).toBe('Press to join in');
     expect(joinInPrompt(run([start, { type: 'press' }]))).toBe('Pick your hero');

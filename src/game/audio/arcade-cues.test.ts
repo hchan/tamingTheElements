@@ -128,7 +128,7 @@ describe('Arcade cue coverage', () => {
         expect(ms > 0 && delay + ms <= 700, name).toBe(true);
       }
     }
-    for (const s of STINGERS) expect(CUES[s].length).toBeLessThanOrEqual(4);
+    for (const s of STINGERS) expect(CUES[s].length, s).toBeLessThanOrEqual(4);
   });
 });
 
@@ -284,7 +284,7 @@ describe('hit thump', () => {
 
   it('varies the pitch by at most 5% from a fixed cycle (the same event, the same pitch)', () => {
     const pitches = Array.from({ length: 20 }, (_, i) => cues(ev(SimEventKind.hitConfirmed, { strength: 1 }, 100 + i))[0]?.[1] ?? 0);
-    for (const p of pitches) expect(Math.abs(p - 1)).toBeLessThanOrEqual(0.05 + 1e-9);
+    for (const p of pitches) expect(Math.abs(p - 1), String(p)).toBeLessThanOrEqual(0.05 + 1e-9);
     expect(new Set(pitches).size).toBe(PITCH_VARY.length);
     expect(cues(ev(SimEventKind.hitConfirmed, { strength: 1 }, 7, 2))).toEqual(cues(ev(SimEventKind.hitConfirmed, { strength: 1 }, 7, 2)));
   });

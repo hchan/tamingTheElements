@@ -111,7 +111,7 @@ function buildBar(
   view: { showInputs: boolean },
 ): BarParts {
   const bar = el('div', 'replayBar');
-  bar.append(el('h1', 'heading', 'Replay Viewer'));
+  bar.append(el('span', 'heading', 'Replay viewer'));
   const input = el('input');
   input.type = 'file';
   input.id = 'replayFile';

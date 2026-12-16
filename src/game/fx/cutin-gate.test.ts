@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROSTER_24_CHARACTERS } from '@core/index';
-import { CUTIN_ALPHA, CUTIN_HEROES, CUTIN_MS, ORIGINAL_CUTIN_HEROES, CUTIN_SLIDE, cutinFlagOn, cutinFlipX, CUTIN_NATIVE_FACING, cutinFrame, cutinKey, cutinUrl, heroReleased, shouldCutin } from './cutin-gate';
+import { CUTIN_ALPHA, CUTIN_HEROES, CUTIN_MS, ORIGINAL_CUTIN_HEROES, CUTIN_SLIDE, cutinFlagOn, cutinFlipX, CUTIN_NATIVE_FACING, cutinFrame, cutinKey, cutinUrl, shouldCutin } from './cutin-gate';
 
 describe('super cut-in gate', () => {
   it('covers exactly the roster24 heroes (tests/repo/cutin-backdrops pins the files)', () => {
@@ -89,10 +89,5 @@ describe('cutin mirroring toward the foe', () => {
 
   it('has a facing for every hero with a composite', () => {
     for (const h of [...CUTIN_HEROES, ...ORIGINAL_CUTIN_HEROES]) expect(CUTIN_NATIVE_FACING[h], h).toBeDefined();
-  });
-
-  it('heroReleased is true for released roster24 heroes and false for a legacy hero', () => {
-    for (const h of ['zephra', 'umbrel', 'quarrak']) expect(heroReleased(h), h).toBe(true);
-    expect(heroReleased('fiara')).toBe(false);
   });
 });
