@@ -86,7 +86,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   re-freezes it (no verdict, no unfrozen main).
   **Notification queue** (`pc-gate-notify.ts`): each tick appends one line to `$HOME/claudetmp/pc-gate-notify.log` (override `TTE_GATE_NOTIFY_FILE`)
   per state change, deduped on state+sha+stage: `<ISO time> pc-gate RED sha=<sha> stage=<stage> <first failing file:line> log=<path>` (also
-  for not-run exits 93/94/97 and unreachable; one line, no embedded newlines), `pc-gate GREEN sha=<sha>` on recovery, and
+  for not-run exits 93/94/97/125 and unreachable; one line, no embedded newlines), `pc-gate GREEN sha=<sha>` on recovery, and
   a `pc-gate HEARTBEAT ... state=<state>` line every `HEARTBEAT_MIN` (4 h) in every state, so a missing heartbeat means a dead tick; the coordinator watches the file with a Monitor. No host, IP or URL in a line. A launchd template exists (`tools/ci/launchd/dev.tte.pc-gate.plist.tmpl`), `tools/dev/pc-setup.sh` prepares the PC.
 - **Optimistic merge** (`tools/ci/merge-queue.ts`, `merge-queue-pure.ts`, `risk-paths.ts`): see below.
 - **Agent pool** (`.claude/hooks/stop-agent-pool.sh`, `tools/ci/pool-check.ts`, `tools/ci/coord-state.ts`): the Stop hook blocks a turn once

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { UNIT_LANE, PC_WAIT_MS, pcNotRunExit, runOnPc, wantPc, type PcDeps } from '../../tools/ci/gate-pc';
+import { TEARDOWN_HANG_EXIT } from '../../tools/ci/e2e-result';
 import { EXIT_GATE_DIRTY_TREE, dirtyWatched } from '../../tools/ci/gate-dirty-tree';
 import type { GateQueue } from '../../tools/ci/pc-gate';
 import { scratchRoot } from './helpers/scratch-root';
@@ -69,6 +70,13 @@ describe('gate:fast PC offload', () => {
     t.d.now = () => (n++ === 0 ? 0 : PC_WAIT_MS + 1);
     expect(await runOnPc(t.d)).toBe(94);
     expect(t.lines.join('')).not.toContain('gate ran on: Mac');
+  });
+  it('a vitest teardown hang (exit 125) is not-run, not red: job not run, no "-> exit 125"', async () => {
+    const g = mk({ rc: TEARDOWN_HANG_EXIT });
+    expect(await runOnPc(g.d)).toBe(TEARDOWN_HANG_EXIT);
+    const out = g.lines.join('');
+    expect(out).toContain('job not run');
+    expect(out).not.toContain('-> exit 125');
   });
   it('pcNotRunExit keeps 93/94/97 and maps anything else to 94', () => {
     expect([93, 94, 97, undefined, 1].map(pcNotRunExit)).toEqual([93, 94, 97, 94, 94]);

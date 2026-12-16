@@ -1,4 +1,5 @@
 /** Pure decision logic for the PC gate (plan S10; tick every 300 s via launchd, gate:commit at most once per clock hour). No IO, no clock reads: `now` is passed in (local time). */
+import { TEARDOWN_HANG_EXIT } from './e2e-result';
 import { classify } from './risk-paths';
 
 export const STALE_PENDING_MS = 60 * 60_000;
@@ -186,11 +187,11 @@ export function decide(i: DecideInput): Decision {
 export type FinishInput = {
   now: Date;
   sha: string;
-  /** Gate exit code. 93/94/97 (and any other non-0/1) are not-run, never a verdict. */
+  /** Gate exit code. 93/94/97/125 (and any other non-0/1) are not-run, never a verdict. */
   rc: number;
   failed?: readonly string[];
 };
-export const NOT_RUN_RCS: readonly number[] = [93, 94, 97];
+export const NOT_RUN_RCS: readonly number[] = [93, 94, 97, TEARDOWN_HANG_EXIT];
 
 /** Any red verdict freezes at once (first red); a pass lifts it. */
 function freezeFor(s: { state: GateState }): PcGateStatus['freeze'] {
