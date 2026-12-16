@@ -1,4 +1,4 @@
-/** Survival run model. Pure: integer math only, no Date, no Math.random. Not wired to any menu yet. */
+/** Survival run model. Pure: integer math only, no Date, no Math.random. Used by the Arcade survival mode. */
 
 /** Rounds per difficulty level. */
 export const SURVIVAL_ROUNDS_PER_LEVEL = 5;
@@ -42,11 +42,16 @@ export function survivalLevel(round: number): number {
   return Math.min(SURVIVAL_MAX_LEVEL, 1 + Math.floor((r - 1) / SURVIVAL_ROUNDS_PER_LEVEL));
 }
 
+/** Clamp a life per-mille to SURVIVAL_LIFE_MIN_PM..SURVIVAL_LIFE_MAX_PM; a non-finite value becomes the full SURVIVAL_LIFE_MAX_PM. */
+export function clampLifePm(pm: number): number {
+  if (!Number.isFinite(pm)) return SURVIVAL_LIFE_MAX_PM;
+  return Math.min(SURVIVAL_LIFE_MAX_PM, Math.max(SURVIVAL_LIFE_MIN_PM, Math.floor(pm)));
+}
+
 /** Start life in per-mille carried into the next round: hp/maxHp, clamped to 1..1000; 1000 when maxHp is 0 or less. */
 export function survivalCarryLifePm(hp: number, maxHp: number): number {
   if (!(maxHp > 0)) return SURVIVAL_LIFE_MAX_PM;
-  const pm = Math.floor((Math.max(0, hp) * SURVIVAL_LIFE_MAX_PM) / maxHp);
-  return Math.min(SURVIVAL_LIFE_MAX_PM, Math.max(SURVIVAL_LIFE_MIN_PM, pm));
+  return clampLifePm(Math.floor((Math.max(0, hp) * SURVIVAL_LIFE_MAX_PM) / maxHp));
 }
 
 /** Shareable one-line result text for a run that ended after `wins` won rounds. */
@@ -90,7 +95,7 @@ export interface SurvivalRun {
 export function survivalAdvance(run: SurvivalRun, won: boolean, lifePm?: number): SurvivalRun {
   if (run.over) return { ...run };
   if (won) {
-    const carry = lifePm === undefined ? {} : { lifePm: Math.min(SURVIVAL_LIFE_MAX_PM, Math.max(SURVIVAL_LIFE_MIN_PM, Math.floor(lifePm))) };
+    const carry = lifePm === undefined ? {} : { lifePm: clampLifePm(lifePm) };
     return { round: run.round + 1, wins: run.wins + 1, over: false, ...carry };
   }
   return { round: run.round, wins: run.wins, over: true };

@@ -1,4 +1,4 @@
-/** Daily challenge seed helper. Pure: integer math only, no Date, no Math.random. Not wired to any menu yet. */
+/** Daily challenge seed helper. Pure: integer math only, no Date, no Math.random. Used by the Arcade versus daily pick. */
 import { isDailyDate } from '../platform/daily-challenge-record';
 
 export interface DailyChallenge {

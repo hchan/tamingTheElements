@@ -1,4 +1,4 @@
-/** Best Daily Challenge result as a share line. Glue over daily-challenge and the local record; not wired to any menu yet. */
+/** Best Daily Challenge result as a share line. Glue over daily-challenge and the local record; used by the Arcade versus screen. */
 import { dailyBest, recordDailyResult, type DailyResult } from '../platform/daily-challenge-record';
 import { dailyChallenge, dailyShareLine } from './daily-challenge';
 
