@@ -1,4 +1,5 @@
-import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
+import { type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test';
+import { captureConsole, expect, test } from './support/test';
 import { RelayCore, type RelayCtx, type RelayEvent, type RelayOptions, type Sender } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
 import { collectErrors } from './parity/helpers';
@@ -104,6 +105,7 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
     const context = await browser.newContext();
     opened.push(context);
     const page = await context.newPage();
+    captureConsole(page, test.info(), name);
     pageErrors.push(collectErrors(page));
     await serve(page, name, rig);
     await page.goto(`${origin}/?matchticks=${String(opts.ticks ?? MATCH_TICKS)}&ff=netbot#online`);
