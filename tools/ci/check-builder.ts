@@ -12,6 +12,7 @@ import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
 import { classify } from './risk-paths';
 import { dataFileTests } from './data-file-tests';
+import { domAffectedTests, loadUiSources } from './dom-affected-tests';
 import { decidePlacement } from './check-builder-route';
 import { needsCleanTree } from './clean-tree-test';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
@@ -38,13 +39,16 @@ export interface BuilderPlan {
 }
 
 /** Pure planner: changed list -> pnpm argv lists. `exists` filters deleted paths. */
-export function planBuilder(changed: readonly string[], exists: (p: string) => boolean = existsSync): BuilderPlan {
+export function planBuilder(changed: readonly string[], exists: (p: string) => boolean = existsSync, domSources: () => ReadonlyMap<string, string> = loadUiSources): BuilderPlan {
   const verdict = classify(changed);
   if (verdict.risk === 'risky') return { risky: true, reason: verdict.reason, steps: [['gate:fast']] };
   const live = changed.filter((p) => exists(p));
   const steps: string[][] = [];
   const tests = live.filter((p) => TESTABLE.test(p));
   if (tests.length) steps.push(['exec', 'vitest', 'related', '--run', '--passWithNoTests', ...tests]);
+  // A dom test that imports a changed ui/game module but was not edited went red on the PC gate (dom-affected-builder-check-1216).
+  const domTests = live.some((p) => /^src\/(ui|game)\//.test(p)) ? domAffectedTests(live, domSources()).filter((t) => !live.includes(t)) : [];
+  if (domTests.length) steps.push(['exec', 'vitest', 'run', '--project', 'dom', ...domTests]);
   // JSON read at runtime is invisible to `related`: run the repo tests that name it (data-file-tests.ts).
   const dataTests = dataFileTests(live);
   if (dataTests.length) steps.push(['exec', 'vitest', 'run', '--project', 'repo', ...dataTests]);
