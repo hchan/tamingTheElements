@@ -17,6 +17,18 @@ export function directCommitDone(slug: string, git: Git, exists: (p: string) => 
   return hit ? `commit on main (shipped): ${hit}` : undefined;
 }
 
+/**
+ * True when an idea file still lists open work: its LAST `## Progress` note contains `Open:`, or its `blocked-by` front-matter names an
+ * idea that is still open (`isOpenIdea(dep)`: file in ideas/brainstorm or in-progress, i.e. not in ideas/done). Such an idea is never "done" by merge history.
+ */
+export function ideaHasOpenWork(text: string, isOpenIdea: (slug: string) => boolean): boolean {
+  const notes = text.split(/^#{2,3} Progress\b/m);
+  if (notes.length > 1 && /\bOpen:/.test(notes[notes.length - 1]!)) return true;
+  const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
+  const dep = /^blocked-by:\s*(.+)$/m.exec(fm)?.[1] ?? '';
+  return (dep.match(/[a-z0-9][a-z0-9-]*/g) ?? []).some((d) => isOpenIdea(d));
+}
+
 /** A git call needed to build the queued-done index failed: "done on an unmerged branch" is UNKNOWN, which must never read as "not done". */
 export class QueuedDoneUnknown extends Error {
   constructor(cause: unknown) {
@@ -85,6 +97,24 @@ export function parseTrees(raw: string, ids: readonly string[]): Map<string, str
   return res;
 }
 
+const gitOk = (git: Git, args: string[]): string | undefined => { try { return git(args); } catch { return undefined; } };
+
+/**
+ * A "done on unmerged branch" hit is false when the idea file on main is still open in ideas/brainstorm and either it lists open work
+ * (ideaHasOpenWork) or the branch is a bulk rename/status sweep (changes only ideas/ and docs/ and touches other ideas' files; a branch adding real work, or one idea's own move, still counts).
+ */
+export function branchIsFalseDone(slug: string, branch: string, git: Git): boolean {
+  const text = gitOk(git, ['show', `main:ideas/brainstorm/${slug}.md`]);
+  if (text === undefined) return false;
+  const isOpen = (d: string): boolean => gitOk(git, ['cat-file', '-e', `main:ideas/brainstorm/${d}.md`]) !== undefined || gitOk(git, ['cat-file', '-e', `main:ideas/in-progress/${d}.md`]) !== undefined;
+  if (ideaHasOpenWork(text, isOpen)) return true;
+  const files = gitOk(git, ['diff', '--name-only', `main...${branch}`]);
+  if (files === undefined) return false;
+  const all = files.split('\n').filter(Boolean);
+  // Bulk sweep signature: only ideas/docs paths and idea files of OTHER slugs (a builder finishing one idea touches only its own).
+  return all.every((f) => /^(ideas|docs)\//.test(f)) && all.some((f) => f.startsWith('ideas/') && !f.endsWith(`/${slug}.md`));
+}
+
 /**
  * Slug -> first unmerged `worktree-agent-*` branch with a non-merge, non-filing commit whose subject ends `(<slug>)`: a builder that
  * committed the work but did not move the idea to ideas/done (so queuedDoneIndex cannot see it). ONE `git log --source` call.
@@ -119,7 +149,7 @@ export function queuedDoneChecker(own: string, git: Git, warn: (msg: string) => 
     }
     if (unknown && failClosed) return 'done-state UNKNOWN (git failed); refusing to launch';
     const b = idx.get(slug);
-    if (b) return `done on unmerged branch ${b} (awaiting merge)`;
+    if (b && !branchIsFalseDone(slug, b, git)) return `done on unmerged branch ${b} (awaiting merge)`;
     built ??= builtOnBranchIndex(own, git);
     const c = built.get(slug);
     return c ? `built on unmerged branch ${c} (idea not moved)` : undefined;

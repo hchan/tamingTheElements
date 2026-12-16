@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lockDirFor } from './idea-claim';
+import { ideaHasOpenWork } from './pool-done';
 import { loadIdeaFiles, planMove, rewriteDocPaths } from './idea-move';
 
 const git = (root: string, ...a: string[]): string => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', maxBuffer: 64 << 20 });
@@ -42,6 +43,8 @@ export function moveMergedIdeas(root: string, opts: { ref?: string; dryRun?: boo
     const slug = n.slice(0, -3);
     if (!merged.has(slug)) continue;
     if (existsSync(join(ideas, 'done', n))) continue; // duplicate: leave for a human
+    const isOpenIdea = (d: string): boolean => existsSync(join(ideas, 'brainstorm', `${d}.md`)) || existsSync(join(ideas, 'in-progress', `${d}.md`));
+    if (ideaHasOpenWork(readFileSync(join(ideas, 'brainstorm', n), 'utf8'), isOpenIdea)) continue; // Open: note or open blocked-by: merge history is not done
     if (dirty.has(`ideas/brainstorm/${n}`)) { result.skippedDirty.push(slug); continue; }
     if (existsSync(join(claimDir, slug))) { result.skippedClaimed.push(slug); continue; }
     if (opts.dryRun) { result.moved.push(slug); continue; }
