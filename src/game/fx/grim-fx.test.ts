@@ -16,6 +16,7 @@ describe('grim fx helpers', () => {
       expect(hash01(i, 3)).toBeGreaterThanOrEqual(0);
       expect(hash01(i, 3)).toBeLessThan(1);
     }
+    expect(new Set(Array.from({ length: 50 }, (_, i) => hash01(i, 3))).size).toBe(50);
   });
   it('embers drift with age, but hold still (and visible) under reduced motion', () => {
     expect(embers(0, 0, 100, 3, false, 10)).not.toEqual(embers(0, 0, 100, 30, false, 10));

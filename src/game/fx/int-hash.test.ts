@@ -24,7 +24,7 @@ describe('int-hash', () => {
   it('fmix32 matches the old ambient finaliser output (uint32)', () => {
     expect(fmix32(86062605)).toBe(1958590721);
     expect(fmix32(0)).toBe(0);
-    expect(fmix32(-1)).toBeGreaterThanOrEqual(0);
+    expect(fmix32(-1)).toBe(2180083513);
   });
   it('grim-fx re-exports the same hash01', () => {
     expect(grimHash01).toBe(hash01);

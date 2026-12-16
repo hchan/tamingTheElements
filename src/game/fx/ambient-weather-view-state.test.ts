@@ -50,7 +50,7 @@ describe('ambientState (per-scene WeakMap reader)', () => {
     const a = fakeScene();
     const b = fakeScene();
     mountAmbientWeatherView(a.scene, view(), 1, () => false);
-    expect(ambientState(a.scene)).toBeDefined();
+    expect(ambientState(a.scene)?.state).toBe('clear');
     expect(ambientState(b.scene)).toBeUndefined();
     mountAmbientWeatherView(b.scene, view(), 2, () => false);
     a.emit('shutdown');
