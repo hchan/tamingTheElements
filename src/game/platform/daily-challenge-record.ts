@@ -1,4 +1,4 @@
-/** Best Daily Challenge result per UTC date: local only (localStorage, synchronous), default none. Not wired to any menu yet. */
+/** Best Daily Challenge result per UTC date: local only (localStorage, synchronous), default none. Read and written through daily-best-line. */
 import { safeLocalStorage } from './storage/local-save-store';
 const KEY = 'tte.dailyChallengeBest';
 

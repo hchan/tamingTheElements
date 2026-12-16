@@ -104,6 +104,10 @@ describe('survivalAdvance', () => {
     expect(survivalAdvance({ round: 1, wins: 0, over: false }, true, 5000).lifePm).toBe(1000);
     expect(survivalAdvance({ round: 2, wins: 1, over: false, lifePm: 420 }, false)).toEqual({ round: 2, wins: 1, over: true });
   });
+  it('a non-finite carried life becomes full life', () => {
+    expect(survivalAdvance({ round: 1, wins: 0, over: false }, true, NaN).lifePm).toBe(1000);
+    expect(survivalAdvance({ round: 1, wins: 0, over: false }, true, Infinity).lifePm).toBe(1000);
+  });
   it('advances on a win', () => {
     expect(survivalAdvance({ round: 1, wins: 0, over: false }, true)).toEqual({ round: 2, wins: 1, over: false });
   });

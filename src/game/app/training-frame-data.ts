@@ -96,7 +96,7 @@ const REAL_ASSIST: AssistRules = { enabled: ASSIST_ENABLED, cooldownTicks: ASSIS
 /**
  * Assist call (FUN-DESIGN 2.31): the hero's move time inside its stay is not tabled, so startup is unknown (`startupKnown`
  * false), active is the hero's `stayTicks` and recovery is the team cooldown. Undefined while ASSIST_ENABLED is false or
- * for an unknown hero, so the row is hidden. Not wired into the panel yet.
+ * for an unknown hero, so the row is hidden. Called from training.ts for the Training panel.
  */
 export function assistFrameData(hero: string, rules: AssistRules = REAL_ASSIST): FrameData | undefined {
   if (!rules.enabled) return undefined;
