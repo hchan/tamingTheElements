@@ -61,6 +61,13 @@ export interface SimFlags {
    * everywhere else, so no hash changes. Named to sort after "withWeather" ("x" > "w"), so no existing flag bit moves.
    */
   readonly xTrainingHitStun: boolean;
+  /**
+   * Arcade only (ideas/done/assist-flag-state-block.md, slice S6 of mvc-variable-assist): allocates the assist state block
+   * (`SimState.assist`: per-entity variant, per-team cooldown and assist phase). Dark: nothing reads or writes it during a tick yet,
+   * and Classic stays empty even with it on. Off it adds nothing to the hash. Sorts last ("y" > "x"), so no existing flag bit moves
+   * (flagBit 4096).
+   */
+  readonly yAssist: boolean;
 }
 
 export type SimFlagName = keyof SimFlags;
@@ -78,6 +85,7 @@ export const DEFAULT_SIM_FLAGS: SimFlags = {
   withSummons: false,
   withWeather: false,
   xTrainingHitStun: false,
+  yAssist: false,
 };
 
 /** Flags that only tester mode may turn on. */
@@ -148,5 +156,6 @@ export function decodeFlags(encoded: string): SimFlags {
     withSummons: on.has('withSummons'),
     withWeather: on.has('withWeather'),
     xTrainingHitStun: on.has('xTrainingHitStun'),
+    yAssist: on.has('yAssist'),
   };
 }

@@ -11,7 +11,7 @@ import { createStreams, saveStreams } from '../rng/streams';
 import { abilitiesFor, combatantStats } from '../rules/progression';
 import type { Side } from '../rules/progression';
 import { allocEntity } from './alloc';
-import { ABILITY_SLOTS, EntityFlag, EntityKind, TEAM_STRIDE, TeamField, World as W } from './state';
+import { ABILITY_SLOTS, ASSIST_E, AssistE, EntityFlag, EntityKind, TEAM_STRIDE, TeamField, World as W } from './state';
 import { CAPTURE_GRANTED_BIT } from './systems/capture';
 import { startRestTimer } from './systems/rest';
 import { arcadeLifePm, arcadeRaceNumbers } from './arcade-numbers';
@@ -23,7 +23,7 @@ export type Roster = readonly {
   readonly xp: number;
   /** Start life in per-mille of max life (default 1000, clamped to 1..1000); max life and the rest cap stay full. */
   readonly lifePm?: number;
-  /** Assist variant (0 alpha, 1 beta, 2 gamma), validated against the hero's variant count by the replay validator. Not read by the sim yet. */
+  /** Assist variant (0 alpha, 1 beta, 2 gamma), validated against the hero's variant count by the replay validator. Written into the assist block at spawn (flag yAssist, Arcade only); nothing reads it during a tick yet. */
   readonly assist?: 0 | 1 | 2;
 }[];
 
@@ -67,6 +67,8 @@ function spawnTeam(world: SimWorld, team: number, roster: Roster, setup: MatchSe
     const id = allocEntity(s);
     if (id < 0) throw new RangeError('entity capacity exceeded');
     const x = (setup.flags.rulesetArcade ? ARCADE_START_X : CLASSIC_START_X)[team] ?? 0;
+    // Dark assist block (flag yAssist, Arcade only): the variant is written once here; nothing reads it during a tick yet.
+    if (s.assist.length > 0) s.assist[id * ASSIST_E + AssistE.variant] = member.assist ?? 0;
     s.kind[id] = EntityKind.character;
     s.defId[id] = CHARACTERS.indexOf(def);
     s.team[id] = team;
@@ -111,7 +113,7 @@ function spawnTeam(world: SimWorld, team: number, roster: Roster, setup: MatchSe
 /** Builds the tick-0 world for a match: p1 entities first, then p2, ids in roster order. */
 export function createMatch(setup: MatchSetup, gems = GEMS_ON): SimWorld {
   const arcade = setup.flags.rulesetArcade;
-  const world = createWorld(setup.seed, arcade ? arcadePlayfield() : setup.flags.walkAboveActionBar ? CLASSIC_BAR_ARENA : DEFAULT_ARENA, arcade, gems, setup.flags.withWeather);
+  const world = createWorld(setup.seed, arcade ? arcadePlayfield() : setup.flags.walkAboveActionBar ? CLASSIC_BAR_ARENA : DEFAULT_ARENA, arcade, gems, setup.flags.withWeather, setup.flags.yAssist);
   const s = world.state;
   s.world[W.flags] = flagBits(setup.flags) | (setup.chapter > 1 || setup.flags.testerCapture ? CAPTURE_GRANTED_BIT : 0);
   s.rng.set(saveStreams(createStreams(setup.seed)));
