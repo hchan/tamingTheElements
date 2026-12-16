@@ -58,3 +58,6 @@ No small non-sim, non-art slice remains; nothing forced. Open slices:
 - WP4 balance pass: sim yes (balance:record).
 - Flipping the off-by-default signature view flags (Stone Husk, Gnarlroot, ...): gated on the sim flags, so sim-coupled.
 - Docs nit: docs/design/action-bar-kits.md line 55 still says binding migration is "a follow-up" (done 2026-12-12); a doc-only fix, too small to be a slice.
+
+## Progress (charge/dash melee use cases)
+- 2026-12-15: docs/design/action-bar-kits.md section 7 holds the per-element Charge/Dash melee use-case table (gap-close, combo extender, dodge into counter, armour or knockback), grounded in today's sim; `tests/repo/action-bar-charge-dash-doc.test.ts` pins the hero rows to `HERO_STYLE` and the numbers to `arcade.ts`. Still open: the usage check (sim data) and any per-hero Charge/Dash abilities (sim).
