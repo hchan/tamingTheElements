@@ -19,7 +19,7 @@ describe('assistLabel', () => {
   it('maps every table row to a clean label', () => {
     for (const r of ASSIST_TABLE) {
       const l = assistLabel(r.hero, true);
-      expect(l, r.hero).toBeTruthy();
+      expect(l, r.hero).toMatch(/^Assist: \S/);
       expect(l, r.hero).not.toMatch(/classic|arcade|ruleset|capture/i);
     }
   });

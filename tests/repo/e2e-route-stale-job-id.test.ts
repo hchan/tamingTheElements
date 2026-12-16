@@ -37,7 +37,7 @@ describe('e2e ran on: job id of the last PC attempt', () => {
     const d: Deps = makeDeps(remote, failBody(92), sink(), err);
     await runRouted(P('run'), {}, root, d, io);
     const first = /^PC job (\S+) /m.exec(err.text())?.[1];
-    expect(first).toBeDefined();
+    expect(first).toMatch(/^\S+$/);
     expect(io.noted[0]).toBe(92);
     expect(io.noted.length).toBeGreaterThan(1);
     expect(ranOn(err)).toContain('PC (job ?');
@@ -56,7 +56,7 @@ describe('e2e ran on: job id of the last PC attempt', () => {
     expect(await runRouted(P('run'), {}, root, d, io)).toBe(0);
     expect(io.noted).toEqual([255, 0]);
     const id = /^PC job (\S+) /m.exec(err.text())?.[1];
-    expect(id).toBeDefined();
+    expect(id).toMatch(/^\S+$/);
     expect(ranOn(err)).toContain(`PC (job ${id as string},`);
   });
 });

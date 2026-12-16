@@ -111,7 +111,7 @@ describe('character details screen in the DOM', () => {
     expect(host.textContent).toContain('Could not load your heroes. Try again.');
     expect(host.textContent).not.toContain('Unknown character');
     const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Retry');
-    expect(retry).toBeDefined();
+    expect(retry?.textContent).toBe('Retry');
     expect(host.querySelector('a.menuLink')?.getAttribute('href')).toBe('#garrison');
     retry?.click();
     await Promise.resolve();

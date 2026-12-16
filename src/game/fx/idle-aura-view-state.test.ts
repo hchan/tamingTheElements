@@ -74,7 +74,7 @@ describe('idleAuraState (per-scene WeakMap reader)', () => {
     expect(idleAuraState(b.scene)?.reduced).toBe(false);
     a.emit('shutdown');
     expect(idleAuraState(a.scene)).toBeUndefined();
-    expect(idleAuraState(b.scene)).toBeDefined();
+    expect(idleAuraState(b.scene)?.reduced).toBe(false);
   });
 
   it('is cleared on shutdown and on destroy', () => {

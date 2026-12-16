@@ -15,7 +15,7 @@ describe('hyalia / zephra / abyssor cast fx', () => {
   });
   it('each is drawn while live and gone after its ticks', () => {
     const first = bellPulse(0, 0, 0, false);
-    expect(first).toBeDefined();
+    expect(first?.motes).toHaveLength(10);
     expect(first?.rings).toEqual([]);
     expect(first?.motes.length).toBe(10);
     expect(bellPulse(0, 0, 0, true)?.rings.length).toBe(3);
