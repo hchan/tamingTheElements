@@ -52,7 +52,7 @@ Owner: hero slot 3 is literally key 3; Tag moves to the end of the number row; "
 | `-` | common elemental |
 | `=` | Cleanse |
 
-**Implemented 2026-12-12:** these are the `DEFAULT_BINDINGS` in `src/game/platform/input/bindings.ts` (Tag 3, a Classic-only fourth hero, takes Backslash so no two defaults share a key; migration of saved custom bindings is still a follow-up). Letter aliases follow the slot, not the digit. Default bindings migrate once (stored custom bindings are kept; add a version flag and show the change in Help and the first-run card). Implementation work package: `bindings.ts`, `key-map.ts`, `bar-groups.ts` order, touch overlay order, Help and first-run hint key lookups, tests and e2e that press keys by number. Do it after the Cleanse sim lands (it adds the Cleanse slot).
+**Implemented 2026-12-12:** these are the `DEFAULT_BINDINGS` in `src/game/platform/input/bindings.ts` (Tag 3, a Classic-only fourth hero, takes Backslash so no two defaults share a key; saved custom bindings migrate once via `migrateBindings` in `bindings.ts`, commit 660949a82). Letter aliases follow the slot, not the digit. Default bindings migrate once (stored custom bindings are kept; add a version flag and show the change in Help and the first-run card). Implementation work package: `bindings.ts`, `key-map.ts`, `bar-groups.ts` order, touch overlay order, Help and first-run hint key lookups, tests and e2e that press keys by number. Do it after the Cleanse sim lands (it adds the Cleanse slot).
 
 ## 3. Constraints for every trap and minion
 

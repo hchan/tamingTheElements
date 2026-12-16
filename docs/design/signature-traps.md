@@ -1,6 +1,6 @@
 # Signature slot-3 traps and minions (design table)
 
-Status: design; five of twelve are live (Ember Flutter, Bloat Slime, Grave Tusks, Ashen Maw, Rime Urchin), the others dark. Refines section 4 of [action-bar-kits.md](action-bar-kits.md) with a duration column and the sim hook for each, so each
+Status: design; six of twelve are live (Ember Flutter, Bloat Slime, Grave Tusks, Ashen Maw, Rime Urchin, Brine Leech), the others dark. Refines section 4 of [action-bar-kits.md](action-bar-kits.md) with a duration column and the sim hook for each, so each
 of the 12 can be built on the **existing trap system** (`src/core/sim/systems/arcade/trap.ts`: plant 72 px ahead, arm 30 ticks, trigger
 box 56 px plus 24 px, life by kind, team cap 2) with no new entity kind. A minion is a trap entity with a `chase` or `follow` flag, not a
 new world object. Follow-up files: one per hero in [ideas/brainstorm/](../../ideas/brainstorm/) (`signature-slot3-<hero>.md`).
@@ -11,7 +11,7 @@ countdown ring. Ticks are 50 Hz game ticks (500 = 10 s). Numbers are first guess
 
 Live (SIM_VERSION 161, Arcade only): Pax's Grave Tusks (`GRAVE_TUSKS_ENABLED = true` in `src/core/data/arcade-traps.ts`; `TRAP_TUSK_DEF` 0x104 in hit.ts; tests in trap-tusks.test.ts). Pax's Spike does 20 damage, lives 160 ticks, cooldown 700, cap 1; the 70 tick stun is clamped to the 60 tick combo stun cap (`COMBO_STUN_CAP_TICKS`), since a longer plain stun would recover the victim instead. Constants are estimates.
 
-Live (SIM_VERSION 156, Arcade only): Fiara's Ember Moth, named Ember Flutter in the Guide and HUD (`EMBER_FLUTTER_ENABLED = true`, AI rule `ARCADE_AI_FLUTTER_ON = true`; logic in `src/core/sim/systems/arcade/trap-flutter.ts`). Her Fire Bomb chases at 3 px per axis per tick, bursts for 20 in 56 px, a shot pops it for half, a Water shot douses it, casting costs 5 hp (never below 1), cooldown 500. The view still draws it with the Fire Bomb painter.
+Live (SIM_VERSION 156, Arcade only): Fiara's Ember Moth, named Ember Flutter in the Guide and HUD (`EMBER_FLUTTER_ENABLED = true`, AI rule `ARCADE_AI_FLUTTER_ON = true`; logic in `src/core/sim/systems/arcade/trap-flutter.ts`). Her Fire Bomb chases at 3 px per axis per tick, bursts for 20 in 56 px, a shot pops it for half, a Water shot douses it, casting costs 5 hp (never below 1), cooldown 500. The view draws it with `paintEmberMoth` (`src/game/fx/trap-paint.ts`, `TRAP_PAINTERS`; commit 43d9b8ccf).
 
 Live (SIM_VERSION 158, Arcade only): Ishimi's Bloat Slime (`BLOAT_SLIME_ENABLED = true`, AI rule `ARCADE_AI_SLIME_ON = true`; Puddle with cooldown 500, life 250; a touch bursts it, a foe within 112 px is slowed 50% for 120 ticks and the floor stays sticky 60 ticks). The view draws it with the Bloat Slime painter, and the Guide and HUD name it.
 
