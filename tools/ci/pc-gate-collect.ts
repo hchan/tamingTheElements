@@ -74,6 +74,7 @@ export async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   if (!rawId) {
     const nr: StoredStatus = { ...finish(s, { now: d.now(), sha: s.sha ?? '', rc: NOT_RUN_UNREACHABLE }), failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
     recordRun(d, nr, noJobId(nr));
+    recordNotRunEvidence(d, s, noJobId(nr)); // shadow: a pending status with no job id is a not-run verdict too
     return nr;
   }
   let rc: number | undefined;
