@@ -53,7 +53,7 @@ No small non-sim, non-art slice remains; nothing forced. Open slices:
 - WP3 12 signature traps/minions (the `signature-slot3-<hero>.md` files, 5 still in brainstorm: cyclonius, echo, lavax, rokcore, treenoc): sim yes, art/audio yes, size M each.
 - Charge and Dash as per-hero abilities with melee use cases and usage check: sim yes, size L, undecided.
 - WP4 balance pass: sim yes (balance:record).
-- Flipping the off-by-default signature view flags (Stone Husk, Gnarlroot, ...): gated on the sim flags, so sim-coupled.
+- Flipping the off-by-default signature sim flags (Stone Husk, Gnarlroot, ...): sim-coupled; the Help view flags are `REAL_SIGNATURE_FLAGS` (src/ui/screens/signature-traps.ts), which follow the sim flags.
 
 ## Progress (charge/dash melee use cases)
 - 2026-12-15: docs/design/action-bar-kits.md section 7 holds the per-element Charge/Dash melee use-case table (gap-close, combo extender, dodge into counter, armour or knockback), grounded in today's sim; `tests/repo/action-bar-charge-dash-doc.test.ts` pins the hero rows to `HERO_STYLE` and the numbers to `arcade.ts`. Still open: the usage check (sim data) and any per-hero Charge/Dash abilities (sim).
