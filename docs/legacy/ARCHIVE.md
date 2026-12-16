@@ -1,6 +1,6 @@
 # Legacy archive: how to get the old game back
 
-The legacy Crafty.js game (the `war/` directory, about 25 MB and 270 tracked files, mostly vendored libraries and art) was
+The legacy Crafty.js game (the `war/` directory, about 25 MB and 279 tracked files, mostly vendored libraries and art) was
 retired from the working tree on 2026-11-10 with the owner's explicit approval ("get rid of war/"). Nothing was lost:
 
 - Git tag **`legacy-crafty-1.0`** (local and on origin) contains the complete legacy tree.
