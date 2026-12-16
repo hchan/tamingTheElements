@@ -23,7 +23,7 @@ const A = (p: Partial<ArcadeView>): ArcadeView => ({ prevCmd: 0, cleanseIn: 0, s
 describe('over-time observation fields', () => {
   it('are absent with the flag off', () => {
     const off = createObservationView(duel(false), 0).arcade;
-    for (const k of ['selfBurn', 'selfVenom', 'foeBurn', 'foeMending']) expect(k in (off ?? {})).toBe(false);
+    for (const k of ['selfBurn', 'selfVenom', 'selfBleed', 'selfStatic', 'foeBurn', 'foeMending']) expect(k in (off ?? {})).toBe(false);
   });
 
   it('show burning stacks and venom with the flag on', () => {
@@ -37,6 +37,8 @@ describe('over-time observation fields', () => {
     const a = createObservationView(w, 0).arcade;
     expect(a?.selfBurn).toBe(2);
     expect(a?.selfVenom).toBe(true);
+    expect(a?.selfBleed).toBe(0);
+    expect(a?.selfStatic).toBe(false);
     expect(a?.foeBurn).toBe(0);
     expect(createObservationView(w, 1).arcade?.foeBurn).toBe(2);
     expect(p1).toBeGreaterThanOrEqual(0);
@@ -55,6 +57,12 @@ describe('cleanseSensible with over time', () => {
   it('cleanses venom only while hurt', () => {
     expect(cleanseSensible(AI_NORMAL, A({ selfVenom: true }), 900)).toBe(false);
     expect(cleanseSensible(AI_NORMAL, A({ selfVenom: true }), 500)).toBe(true);
+  });
+  it('cleanses 2+ bleed stacks, and static only while hurt', () => {
+    expect(cleanseSensible(AI_HARD, A({ selfBleed: 2 }))).toBe(true);
+    expect(cleanseSensible(AI_HARD, A({ selfBleed: 1 }))).toBe(false);
+    expect(cleanseSensible(AI_NORMAL, A({ selfStatic: true }), 900)).toBe(false);
+    expect(cleanseSensible(AI_NORMAL, A({ selfStatic: true }), 500)).toBe(true);
   });
   it('never on Easy or on cooldown', () => {
     expect(cleanseSensible(AI_EASY, A({ selfBurn: 3 }))).toBe(false);

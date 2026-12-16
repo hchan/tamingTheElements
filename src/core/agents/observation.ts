@@ -177,6 +177,9 @@ export interface ArcadeView {
    */
   readonly selfBurn?: number;
   readonly selfVenom?: boolean;
+  /** Bleed stacks (0: none) and whether static is on this side's fighter (same flag gate as selfBurn). */
+  readonly selfBleed?: number;
+  readonly selfStatic?: boolean;
   readonly foeBurn?: number;
   readonly foeMending?: boolean;
   /** The live stage hazard (systems/arcade/hazard.ts: its warning shading and its strike are on screen), or undefined. */
@@ -255,9 +258,9 @@ export interface ShotView {
 }
 
 /** Burning stacks on `f` (0: none). */
-function burnOf(s: SimState, f: FighterView | undefined): number {
+function burnOf(s: SimState, f: FighterView | undefined, id: number = StatusId.burning): number {
   if (f === undefined) return 0;
-  const slot = statusSlot(s, f.id, StatusId.burning);
+  const slot = statusSlot(s, f.id, id);
   return slot < 0 ? 0 : (s.status[statusBase(f.id, slot) + StatusField.mag] ?? 1);
 }
 
@@ -413,6 +416,8 @@ function arcadeViewOf(
     ...(otOn(s) && {
       selfBurn: burnOf(s, self),
       selfVenom: self !== undefined && statusSlot(s, self.id, StatusId.venom) >= 0,
+      selfBleed: burnOf(s, self, StatusId.bleed),
+      selfStatic: self !== undefined && statusSlot(s, self.id, StatusId.static) >= 0,
       foeBurn: burnOf(s, opp),
       foeMending: opp !== undefined && statusSlot(s, opp.id, StatusId.mending) >= 0,
     }),
