@@ -49,6 +49,7 @@ describe('the Arcade AI Dust Devil plant over a stepped 1v1 match (rule forced o
     expect(on.plants).toBeGreaterThan(0);
     expect(on.firstPlant).toBeGreaterThanOrEqual(0);
     expect(on.firstPlant).toBeLessThan(TICKS);
+    expect(play(true)).toEqual(on); // same match, same plant tick
     expect(play(false).plants).toBe(0);
   });
 });

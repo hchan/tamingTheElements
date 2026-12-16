@@ -33,6 +33,7 @@ describe('stateNumber', () => {
     'throws for a %s field',
     (_name, v) => {
       expect(() => stateNumber({ k: v }, 'k')).toThrow(TypeError);
+      expect(() => stateNumber({ k: v }, 'k')).toThrow("agent state field k is not a number");
     },
   );
 });
