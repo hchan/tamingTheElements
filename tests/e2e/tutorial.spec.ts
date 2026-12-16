@@ -47,7 +47,7 @@ test('practice shows lesson 1 with a ring, walks the lessons and finishes', asyn
   await expect.poll(async () => (await title.innerText()).includes('Lesson 8'), { timeout: 5000, message: 'holding Guard moves the lesson on' }).toBe(true);
   await page.keyboard.up('KeyQ');
   const card = page.locator('#tutorialCard');
-  expect(await card.innerText()).toMatch(/double damage/);
+  await expect(card).toContainText(/double damage/);
   await sim(page, { kind: 'hit', ability: 3 });
   await expect(title).toContainText('Lesson 8');
   await sim(page, { kind: 'patch', stage: 1 });

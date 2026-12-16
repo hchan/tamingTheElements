@@ -96,7 +96,7 @@ test('World Tour: Controls on the stage card once, a team splash, no first-run c
   await page.goto(`${START}&ff=arcade,holdSplash#tour`);
   await page.getByRole('button', { name: 'Start tour' }).click();
   await expect(page.locator('#tourStage [data-fact="controls"]')).toContainText('Controls:');
-  expect(await page.locator('#tourStage [data-fact="controls"] kbd').count()).toBeGreaterThanOrEqual(8);
+  await expect(page.locator('#tourStage [data-fact="controls"] kbd').nth(7)).toBeAttached();
   await page.getByRole('button', { name: 'Fight' }).click();
   await expect(page.locator('#tourSplash .vsBench li')).toHaveCount(4);
   // QA r66: the portraits scale smoothly (the 80 px strips are shown at about 2x and 0.6x).
