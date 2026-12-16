@@ -14,3 +14,5 @@ Failed once in the full nightly (d8d6dd8): expected "Can't tag right now", recei
 - Cause (inferred, unproven): SwapNotice (src/game/hud/swap-notice.ts) hides the line on the scene's wall clock, NOTICE_MS = 1600. The spec stepped, waited two rAFs and then read in a separate protocol round trip, so one stalled frame or slow hop on a loaded full-suite runner (2 h run) outlives the line. swap-feedback.ts itself has no defect (earlier builder, 4c26797).
 - Fix: the spec reads the line in the same page callback as the step plus one rAF (Phaser's loop rAF runs first), so no wall-clock gap sits between show and read.
 
+
+Remaining: rerun tests/e2e/tag-busy-line.spec.ts (repeat-each) on the PC after merge (6f15aca6b).
