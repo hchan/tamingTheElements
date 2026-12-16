@@ -17,4 +17,4 @@ Owner: the three look the wrong way in the World Tour picker (roster icons) and 
 
 ## Fix
 
-`tools/assets/mirror-map-strips.ts` mirrors each 80 px frame in place (run on nykra, zephra). `src/game/assets/strip-facing.test.ts` pins every strip against its Large painting (fails for nykra and zephra before). `CUTIN_NATIVE_FACING.umbrel` 0 to 1 with a test.
+`tools/assets/mirror-map-strips.ts` mirrors each 80 px frame in place (run on nykra, zephra). `tests/repo/strip-facing.test.ts` pins every strip against its Large painting (fails for nykra and zephra before). `CUTIN_NATIVE_FACING.umbrel` 0 to 1 with a test.
