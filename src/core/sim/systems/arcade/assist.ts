@@ -3,14 +3,26 @@ import {
   ASSIST_COOLDOWN_TICKS,
   ASSIST_ENABLED,
   ASSIST_ENTRY_TICKS,
+  ASSIST_OFFSET_PX,
   ASSIST_TABLE,
+  assistRowFor as variantRowFor,
   type AssistRow,
 } from '../../../data/arcade-assist';
+import { CHARACTERS } from '../../../data/characters';
+import { boxOfDef } from '../../../data/size';
+import { DIR8_X, DIR8_Y } from '../../../math/dir8';
 import { inFight, isFrozen, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
-import { ASSIST_E, ASSIST_T, ASSIST_TEAM_BASE, AssistE, AssistPhase, AssistT, EntityFlag, TEAM_COUNT } from '../../state';
+import {
+  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ASSIST_E, ASSIST_T, ASSIST_TEAM_BASE, ArcadeE, ArcadeT, AssistE, AssistPhase, AssistT,
+  EntityFlag, TEAM_COUNT, cooldownIdx,
+} from '../../state';
 import type { SimWorld } from '../../world';
+import { castSelfAs } from '../abilities';
+import { castMeleeAs } from '../melee';
+import { fire } from '../projectile';
 import { tagTargets, teamMembers } from '../swap';
+import { endAssist } from './assist-phase';
 import { isFree } from './stun';
 
 /**
@@ -52,18 +64,67 @@ function assistPending(world: SimWorld, team: number): boolean {
 }
 
 /**
- * Stub phase end until the cast slice (S8): `entering` ends at `phaseUntil`, the phase returns to none and `assistEnded`
- * (reason left) is emitted, so a finished call never blocks tags (`SwapBlock.assisting`).
+ * The assist phase machine for `team` (runs first in `assistStep`). A running phase whose assistant is no longer benched or
+ * is dead (a KO swap brought it in) ends at once (koSwap). `entering` ends at `phaseUntil` with the cast: the row is the
+ * assistant's variant row, or its alpha row when the hero lacks that variant. The cast goes through the usual paths (self,
+ * melee, projectile) with the slot cooldown left as it was (the call's cooldown is the price) and the caller team's
+ * buffered presses untouched; `assistCast` is emitted only when something was cast (a guard-held or refused cast is
+ * silent and the assistant still leaves). The phase becomes `staying` until the call tick + `stayTicks`, then ends (left).
  */
-function endAssistPhase(world: SimWorld, sink: EventSink, team: number): void {
-  const a = world.state.assist;
-  if ((a[teamAt(team, AssistT.phase)] ?? 0) !== AssistPhase.entering) return;
-  if (now(world.state) < (a[teamAt(team, AssistT.phaseUntil)] ?? 0)) return;
+function advanceAssist(world: SimWorld, sink: EventSink, team: number): void {
+  const s = world.state;
+  const a = s.assist;
+  const phase = a[teamAt(team, AssistT.phase)] ?? 0;
+  if (phase === AssistPhase.none) return;
   const assistant = (a[teamAt(team, AssistT.assistant)] ?? 0) - 1;
-  a[teamAt(team, AssistT.phase)] = AssistPhase.none;
-  a[teamAt(team, AssistT.phaseUntil)] = 0;
-  a[teamAt(team, AssistT.assistant)] = 0;
-  sink.emit(assistant, SimEventKind.assistEnded, { team, assistant, reason: AssistEnd.left });
+  if (((s.flags[assistant] ?? 0) & (EntityFlag.benched | EntityFlag.dead)) !== EntityFlag.benched) {
+    endAssist(s, sink, team, AssistEnd.koSwap);
+    return;
+  }
+  const g = now(s);
+  const until = a[teamAt(team, AssistT.phaseUntil)] ?? 0;
+  if (g < until) return;
+  if (phase === AssistPhase.entering) {
+    const variant = a[assistant * ASSIST_E + AssistE.variant] ?? 0;
+    const hero = CHARACTERS[s.defId[assistant] ?? 0]?.id ?? '';
+    const row = variantRowFor(hero, variant) ?? variantRowFor(hero, 0);
+    if (row === undefined) {
+      endAssist(s, sink, team, AssistEnd.left);
+      return;
+    }
+    const used = ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.pressUsed;
+    const usedBefore = s.arcade[used] ?? 0;
+    const cd = cooldownIdx(assistant, row.ability);
+    const ready = s.abil[cd] ?? 0;
+    s.abil[cd] = 0;
+    castSelfAs(world, sink, team, assistant, row.ability, g);
+    castMeleeAs(world, sink, team, assistant, row.ability, g);
+    fire(world, sink, team, assistant, row.ability, g);
+    const cast = s.abil[cd] !== 0;
+    s.abil[cd] = ready;
+    s.arcade[used] = usedBefore;
+    if (cast) sink.emit(assistant, SimEventKind.assistCast, { assistant, variant });
+    a[teamAt(team, AssistT.phase)] = AssistPhase.staying;
+    a[teamAt(team, AssistT.phaseUntil)] = until - ASSIST_ENTRY_TICKS + row.stayTicks;
+    if (g < (a[teamAt(team, AssistT.phaseUntil)] ?? 0)) return;
+  }
+  endAssist(s, sink, team, AssistEnd.left);
+}
+
+/** Puts the assistant ASSIST_OFFSET_PX behind `caller` (opposite its facing), inside the arena, with the caller's facing and aim. */
+function placeAssistant(world: SimWorld, caller: number, assistant: number): void {
+  const s = world.state;
+  const d = (s.dir[caller] ?? 0) & 7;
+  const ar = world.arena;
+  const [w, h] = boxOfDef(s.defId[assistant] ?? 0);
+  const nx = (s.x[caller] ?? 0) - (DIR8_X[d] ?? 0) * ASSIST_OFFSET_PX;
+  const ny = (s.y[caller] ?? 0) - (DIR8_Y[d] ?? 0) * ASSIST_OFFSET_PX;
+  s.x[assistant] = Math.min(Math.max(nx, ar.x), ar.x + ar.w - w);
+  s.y[assistant] = Math.min(Math.max(ny, ar.y), ar.y + ar.h - h);
+  s.px[assistant] = s.x[assistant] ?? 0;
+  s.py[assistant] = s.y[assistant] ?? 0;
+  s.dir[assistant] = s.dir[caller] ?? 0;
+  s.arcade[assistant * ARCADE_E + ArcadeE.aim] = s.arcade[caller * ARCADE_E + ArcadeE.aim] ?? 0;
 }
 
 /**
@@ -72,14 +133,15 @@ function endAssistPhase(world: SimWorld, sink: EventSink, team: number): void {
  * A pending press (BUFFER_TICKS) calls when the round is in its fight phase, no assist phase runs and `assistCallAllowed`
  * holds for `AssistT.readyAt`: the press is used, the cooldown is booked (now + ASSIST_COOLDOWN_TICKS), the first living
  * bench hero becomes the assistant (entering for ASSIST_ENTRY_TICKS) and `assistCalled` is emitted. A refused press books
- * nothing and stays pending until it ages out.
+ * nothing and stays pending until it ages out. The assistant is placed behind the caller (it stays benched); the cast, stay and
+ * leave follow in `advanceAssist`.
  */
 export function assistStep(world: SimWorld, sink: EventSink, tagged: number): void {
   const s = world.state;
   const a = s.assist;
   if (a.length === 0) return;
   for (let team = 0; team < TEAM_COUNT; team++) {
-    endAssistPhase(world, sink, team);
+    advanceAssist(world, sink, team);
     if ((tagged & (1 << team)) !== 0) {
       a[teamAt(team, AssistT.pressTick)] = 0;
       continue;
@@ -97,6 +159,7 @@ export function assistStep(world: SimWorld, sink: EventSink, tagged: number): vo
     a[teamAt(team, AssistT.assistant)] = assistant + 1;
     a[teamAt(team, AssistT.phase)] = AssistPhase.entering;
     a[teamAt(team, AssistT.phaseUntil)] = g + ASSIST_ENTRY_TICKS;
+    placeAssistant(world, active ?? assistant, assistant);
     const variant = a[assistant * ASSIST_E + AssistE.variant] ?? 0;
     sink.emit(assistant, SimEventKind.assistCalled, { team, assistant, variant });
   }
