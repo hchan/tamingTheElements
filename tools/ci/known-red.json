@@ -2,14 +2,6 @@
   "schema": 1,
   "entries": [
     {
-      "file": "tests/e2e/arcade-stage-floors.spec.ts",
-      "titleIncludes": "Arcade water stage draws its tile floor, patches and trap pads",
-      "tier": "P1",
-      "firstSeen": "2026-12-14",
-      "idea": "ideas/done/e2e-b6284cd-stage-floors-round-result.md",
-      "status": "open"
-    },
-    {
       "file": "tests/e2e/cutin.spec.ts",
       "titleIncludes": "lavax is an approved original: its super shows the cut-in without any roster24 flag",
       "tier": "P2",
@@ -23,14 +15,6 @@
       "tier": "P2",
       "firstSeen": "2026-12-14",
       "idea": "ideas/done/e2e-b6284cd-arena-ready-timeouts.md",
-      "status": "open"
-    },
-    {
-      "file": "tests/e2e/round-result.spec.ts",
-      "titleIncludes": "winning a round shows YOU WIN with the score and what happened, then goes after about 1.2 s",
-      "tier": "P1",
-      "firstSeen": "2026-12-14",
-      "idea": "ideas/done/e2e-b6284cd-stage-floors-round-result.md",
       "status": "open"
     }
   ]
