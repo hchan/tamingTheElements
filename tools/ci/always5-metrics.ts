@@ -67,7 +67,7 @@ export function formatReport(r: Report): string {
 }
 
 /** One launch measurement the coordinator appends to launch-load.jsonl: load1 just before a builder launch and 2 min after. */
-export interface LaunchRow {
+interface LaunchRow {
   readonly launchAt: string;
   readonly load1Before: number;
   readonly load1After2min: number;

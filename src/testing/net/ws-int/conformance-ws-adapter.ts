@@ -57,7 +57,7 @@ export interface WsConformanceDeps {
   readonly afterSend?: () => Promise<void>;
 }
 
-export interface WsConformanceOptions {
+interface WsConformanceOptions {
   readonly baseUrl: string;
   readonly timeoutMs: number;
   readonly settleMs: number;

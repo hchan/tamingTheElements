@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { decodePng, encodePng } from './png-lite';
 
-export interface KeyOpts {
+interface KeyOpts {
   crop?: [number, number, number, number];
   lo?: number;
   hi?: number;

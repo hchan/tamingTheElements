@@ -31,7 +31,7 @@ export function repoGuardTests(live: readonly string[]): string[] {
   return out;
 }
 
-export interface BuilderPlan {
+interface BuilderPlan {
   risky: boolean;
   reason: string;
   /** pnpm argument lists, run in order. */

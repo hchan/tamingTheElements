@@ -18,7 +18,7 @@ export interface QuickStep {
 /** Injectable runner: returns the real exit status of a command (a signal counts as 1). */
 export type RunStep = (step: QuickStep) => number;
 
-export interface QuickResult {
+interface QuickResult {
   exits: Record<string, number>;
   summary: string;
   code: number;

@@ -348,7 +348,7 @@ export function dirtyWorktreeNote(statusPorcelain: string): string | undefined {
 /** Local hour after which a PC run collides with the 23:00 nightly full e2e. */
 export const LATE_SUBMIT_HOUR = 23;
 /** Estimated PC minutes for a full or flake lane run (estimate, not measured). */
-export const FULL_LANE_EST_MIN = 60;
+const FULL_LANE_EST_MIN = 60;
 
 /** One-line warning when a full or flake submit at `now` is estimated to run past 23:00 local; the short lane never warns. */
 export function lateSubmitWarning(lane: string, kind: string, now: Date, estMin: number = FULL_LANE_EST_MIN): string | undefined {
