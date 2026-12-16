@@ -14,3 +14,11 @@ files: tools/ci/known-red.json
 test: tests/repo/known-red-ideas-exist.test.ts
 acceptance: both specs green 10x on PC, entries removed with the quoted evidence in the commit
 sim: no
+
+## Findings 2026-12-16 (PC repeat x10)
+
+`e2e ran on: PC (queue job raw-20261216-173023-full-594b02, full lane, sha 672f4bd = snapshot of HEAD b7d838f, 2026-12-16T09:55-08:00) -> exit 1`; 168 passed, 2 failed.
+
+- zephra (roster24-pick) 10/10 green and cutin zephra released 10/10: record removed from tools/ci/known-red.json.
+- cutin lavax: 9/10 green; repeat8 failed with "timed out after the action timeout waiting for arena ready (scene Arena, views ready)" (page.waitForFunction 30000ms, cutin.spec.ts:63). Record stays open.
+- Also seen, not recorded: roster24-pick kindrel failed once (repeat1), same arena-ready 30 s timeout. Both look like first-load/arena-ready flakes under the full lane; next step is to raise or fix the arena-ready wait, not to re-verify.
