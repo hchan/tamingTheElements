@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOARD_SIZE, isLegalMove, legalMoves, newBoard, pieceAt, type BoardState, type Move, type Piece } from '../../core';
-import { DIR_DELTAS, cancel, confirm, dirFromKeys, dirFromPad, moveCursor, newCursor, select, type BoardCursor, type BoardDir } from './board-cursor';
+import { DIR_DELTAS, cancel, confirm, dirFromAxes, dirFromKeys, dirFromPad, moveCursor, newCursor, select, type BoardCursor, type BoardDir } from './board-cursor';
 
 const LAST = BOARD_SIZE - 1;
 const at = (x: number, y: number): BoardCursor => newCursor(x, y);
@@ -122,5 +122,13 @@ describe('determinism and input mapping', () => {
     expect(dirFromPad(0.9, 0.8)).toBe('se');
     expect(dirFromPad(0.2, 0.3)).toBeUndefined();
     expect(dirFromKeys(['ArrowUp', 'ArrowLeft'])).toBe(dirFromPad(-1, -1));
+  });
+});
+
+describe('dirFromAxes', () => {
+  it('is undefined when centred', () => { expect(dirFromAxes(0, 0)).toBeUndefined(); });
+  it('uses the sign only', () => { expect(dirFromAxes(5, -3)).toBe(dirFromAxes(1, -1)); });
+  it('maps every DIR_DELTAS entry to its own key', () => {
+    for (const d of Object.keys(DIR_DELTAS) as BoardDir[]) expect(dirFromAxes(DIR_DELTAS[d][0], DIR_DELTAS[d][1]), d).toBe(d);
   });
 });
