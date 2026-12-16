@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  POSE_MS, PoseKind, clamp01, STRIDE_PX, TAG_IN_MIN_ALPHA, tagInAlpha, applyPose, breathe, easeOutBack, easeOutCubic, follow, headingOf, koFall, leanFor, lerpAngle,
+  MOVE_OUT_TAU_MS, POSE_MS, PoseKind, TELEPORT_PX, clamp01, STRIDE_PX, TAG_IN_MIN_ALPHA, tagInAlpha, applyPose, breathe, easeOutBack, easeOutCubic, follow, headingOf, koFall, leanFor, lerpAngle,
   shortestArc, walkFrame,
 } from './pose-math';
 import { freshPose } from './pose-math-kit';
@@ -221,5 +221,34 @@ describe('poses', () => {
     const w = freshPose();
     breathe(w, 600, 0);
     expect(w.sy).toBe(1);
+  });
+});
+
+describe('pinned constants and pose strengths', () => {
+  it('pins the documented durations and thresholds', () => {
+    expect(POSE_MS).toEqual([0, 220, 300, 200, 320, 900]);
+    expect(TELEPORT_PX).toBe(90);
+    expect(MOVE_OUT_TAU_MS).toBe(140);
+  });
+
+  it('hurt starts with an offset of 4 px scaled by 0.6 + 0.4 * power, away from the hit', () => {
+    const weak = freshPose();
+    applyPose(weak, PoseKind.hurt, 0, 1, 0, false);
+    expect(weak.ox).toBeCloseTo(-2.4, 6);
+    const strong = freshPose();
+    applyPose(strong, PoseKind.hurt, 0, 1, 1, false);
+    expect(strong.ox).toBeCloseTo(-4, 6);
+  });
+
+  it('hurt rotation ramps in over the first eighth of the pose (t * 8, capped at 1)', () => {
+    const p = freshPose();
+    applyPose(p, PoseKind.hurt, ms(PoseKind.hurt) * 0.1, 1, 1, false);
+    expect(p.rot).toBeCloseTo(-14 * (1 - easeOutCubic(0.1)) * 0.8, 6);
+  });
+
+  it('cast twists by 3 degrees at mid pose', () => {
+    const p = freshPose();
+    applyPose(p, PoseKind.cast, ms(PoseKind.cast) / 2, 1, 0, false);
+    expect(p.rot).toBeCloseTo(3, 6);
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_ABILITIES } from '@core/index';
 import { REDUCED_FADE_MS } from './motion';
 import {
+  PROCEDURAL_MELEE,
   SMOOTH_KIND,
   columnEnvelope,
   hurricaneSpin,
@@ -87,6 +88,8 @@ describe('settlePose and lungeStretch', () => {
     const mid = settlePose(0.3);
     expect(mid.sy).toBeLessThan(1);
     expect(mid.sx).toBeGreaterThan(1);
+    expect(mid.sx).toBeCloseTo(1 + 0.1 * Math.sin(Math.PI * 0.3) * 0.7, 6);
+    expect(mid.sy).toBeCloseTo(1 - 0.1 * Math.sin(Math.PI * 0.3) * 0.7, 6);
     expect(settlePose(0.3, true)).toEqual({ sx: 1, sy: 1 });
   });
   it('stretch is bounded, eases to 1 at rest, and trails only above 6 px/tick', () => {
@@ -152,6 +155,7 @@ describe('spin and pulse', () => {
     expect(hurricaneSpin(0, false)).toBe(0);
     expect(hurricaneSpin(100, false)).toBeLessThan(hurricaneSpin(200, false));
     expect(hurricaneSpin(5000, true)).toBe(0);
+    expect(hurricaneSpin(1000, false)).toBeCloseTo(12, 6);
   });
   it('pulse goes 1 -> 1.06 -> 1', () => {
     expect(pulseBump(0)).toBe(1);
@@ -169,6 +173,9 @@ describe('columnEnvelope', () => {
     expect(s.alpha).toBe(0);
     expect(columnEnvelope(1000, LIFE, false)).toEqual({ scaleY: 1, alpha: 1 });
     expect(columnEnvelope(LIFE, LIFE, false).alpha).toBe(0);
+  });
+  it('keeps 70 percent of the height at the very end of the shrink', () => {
+    expect(columnEnvelope(LIFE, LIFE, false).scaleY).toBeCloseTo(0.7, 6);
   });
   it('has no velocity jump in scaleY or alpha (finite difference)', () => {
     let prev: { dy: number; da: number } | undefined;
@@ -216,5 +223,11 @@ describe('bad inputs return finite values', () => {
       expect(Number.isFinite(meleeFadeOut(b))).toBe(true);
       expect(Number.isFinite(pulseBump(b))).toBe(true);
     }
+  });
+});
+
+describe('PROCEDURAL_MELEE', () => {
+  it('lists exactly the two procedurally drawn melee sprites', () => {
+    expect([...PROCEDURAL_MELEE].sort()).toEqual(['hoofCrash', 'talonRake']);
   });
 });

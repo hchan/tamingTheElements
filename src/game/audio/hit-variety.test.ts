@@ -11,6 +11,11 @@ describe('hitRate', () => {
     expect(hitRate(undefined, 0)).toBe(hitRate(0, 0));
   });
 
+  it('pins the base rate and slope to three decimals', () => {
+    expect(hitRate(0, 2)).toBeCloseTo(1.13, 3);
+    expect(hitRate(100, 2)).toBeCloseTo(0.98, 3);
+  });
+
   it('cycles five distinct offsets for equal hits and repeats after a full cycle', () => {
     const rates = [0, 1, 2, 3, 4].map((i) => hitRate(50, i));
     expect(new Set(rates).size).toBe(5);
