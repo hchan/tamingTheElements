@@ -34,7 +34,7 @@ export function enabledSignatureHeroes(flags: SignatureFlags = REAL_SIGNATURE_FL
 
 /**
  * One counterplay sentence per hero, appended to the Guide effect line. Each is backed by sim code or a sim test (trap-leech, trap-maw,
- * trap-lava, trap-slime, trap-chime, applyArcadeHit guard); Dash, Cleanse and water claims the sim does not back are left out.
+ * trap-lava, trap-slime, trap-chime, trap-devil, trap-shell, applyArcadeHit guard); Dash, Cleanse and water claims the sim does not back are left out.
  */
 export const SIGNATURE_TRAP_COUNTERPLAY: Readonly<Record<string, string>> = {
   curomo: 'Dash, Cleanse or any hit breaks the latch; Guard blocks it.',
@@ -44,6 +44,8 @@ export const SIGNATURE_TRAP_COUNTERPLAY: Readonly<Record<string, string>> = {
   pax: 'Guard cuts the hit to chip damage.',
   echo: 'Leave the ring before the second chime or Guard it.',
   morblass: 'Guard stops the stun.',
+  cyclonius: 'A melee hit for 10 breaks it.',
+  rokcore: '40 damage breaks it.',
 };
 
 /**

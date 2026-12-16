@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GNARL_OWNER, SHELL_OWNER, SIGNATURE_TRAP_TEXT } from '@core/menu-index';
+import { DEVIL_OWNER, GNARL_OWNER, SHELL_OWNER, SIGNATURE_TRAP_TEXT } from '@core/menu-index';
 import { enabledSignatureHeroes, SIGNATURE_TRAP_COUNTERPLAY, signatureTrapVariants } from './signature-traps';
 
 const BANNED = /classic|arcade|ruleset|capture/i;
@@ -13,6 +13,15 @@ describe('signature traps', () => {
     const on = { ...ALL_FLAGS, shell: true, gnarl: true };
     expect(enabledSignatureHeroes(on)).toEqual(expect.arrayContaining([SHELL_OWNER, GNARL_OWNER]));
     expect(signatureTrapVariants(enabledSignatureHeroes(on)).map((v) => v.name)).toEqual(expect.arrayContaining([SIGNATURE_TRAP_TEXT[SHELL_OWNER]?.name, SIGNATURE_TRAP_TEXT[GNARL_OWNER]?.name]));
+  });
+
+  it('dust devil and stone shell carry the sim-backed break numbers, gnarlroot has no counterplay line', () => {
+    expect(SIGNATURE_TRAP_COUNTERPLAY[DEVIL_OWNER]).toBe('A melee hit for 10 breaks it.');
+    expect(SIGNATURE_TRAP_COUNTERPLAY[SHELL_OWNER]).toBe('40 damage breaks it.');
+    expect(SIGNATURE_TRAP_COUNTERPLAY[GNARL_OWNER]).toBeUndefined();
+    const on = signatureTrapVariants(enabledSignatureHeroes({ ...ALL_FLAGS, shell: true, gnarl: true }));
+    expect(on.find((v) => v.heroId === DEVIL_OWNER)?.effect).toMatch(/ A melee hit for 10 breaks it\.$/);
+    expect(on.find((v) => v.heroId === SHELL_OWNER)?.effect).toMatch(/ 40 damage breaks it\.$/);
   });
 
   it('every enabled hero has a variant with a non-empty name and effect', () => {
