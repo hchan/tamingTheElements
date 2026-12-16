@@ -6,6 +6,7 @@ import {
   appendChatReport,
   buildChatReport,
   readChatReports,
+  tryAppendChatReport,
   type ChatReportStorage,
 } from './chat-report';
 import { memoryStore } from '../../platform/memory-store-kit';
@@ -52,5 +53,27 @@ describe('chat-report', () => {
     const r = buildChatReport({ matchId: 1, nowMs: 0, reason: 'r', lines: [] });
     expect(appendChatReport(bad, r)).toEqual([r]);
     expect(readChatReports(bad)).toEqual([]);
+  });
+
+  it('tryAppendChatReport returns true and the report is readable', () => {
+    const s = memoryStore();
+    const r = buildChatReport({ matchId: 7, nowMs: 1, reason: 'r', lines: ['a'] });
+    expect(tryAppendChatReport(s, r)).toBe(true);
+    expect(readChatReports(s)).toEqual([r]);
+  });
+
+  it('tryAppendChatReport returns false when setItem throws', () => {
+    const bad: ChatReportStorage = { getItem: () => null, setItem: () => { throw new Error('quota'); } };
+    expect(tryAppendChatReport(bad, buildChatReport({ matchId: 1, nowMs: 0, reason: 'r', lines: [] }))).toBe(false);
+  });
+
+  it('tryAppendChatReport on a full log returns true and drops the oldest', () => {
+    const s = memoryStore();
+    for (let i = 0; i < CHAT_REPORT_MAX_REPORTS; i++) tryAppendChatReport(s, buildChatReport({ matchId: i, nowMs: 0, reason: 'r', lines: [] }));
+    expect(tryAppendChatReport(s, buildChatReport({ matchId: 99, nowMs: 0, reason: 'r', lines: [] }))).toBe(true);
+    const got = readChatReports(s);
+    expect(got).toHaveLength(CHAT_REPORT_MAX_REPORTS);
+    expect(got[0]?.matchId).toBe(1);
+    expect(got[got.length - 1]?.matchId).toBe(99);
   });
 });
