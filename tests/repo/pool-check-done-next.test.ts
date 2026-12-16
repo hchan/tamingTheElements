@@ -34,6 +34,14 @@ describe('pool-check done and next', () => {
     expect(mergedUnmoved('s', '# t', git(''))).toBeUndefined();
   });
 
+  it('mergedUnmoved: a plain (non-Merge) commit ending (<slug>) counts as shipped; filing subjects do not (idea-ships-as-done-guard)', () => {
+    const git = (log: string) => (a: string[]) => (a.includes('--grep=s') ? log : '');
+    expect(mergedUnmoved('s', '# t', git('abc Share one parser (s)\n'))).toMatch(/Share one parser/);
+    expect(mergedUnmoved('s', '# t', git('abc File follow-ups (s)\n'))).toBeUndefined();
+    expect(mergedUnmoved('s', '# t', git('abc Add idea thing (s)\n'))).toBeUndefined();
+    expect(mergedUnmoved('s', '# t', git('abc Share one parser (other)\n'))).toBeUndefined();
+  });
+
   it('mergedUnmoved: an OPEN slice bullet with a letter, no colon, or under a Follow-up slices heading keeps the idea open', () => {
     const git = (a: string[]) => (a.includes('--grep=s') ? 'abc Merge audit (s)\n' : '');
     expect(mergedUnmoved('s', '## Progress\n- OPEN slice B (sim yes, held): x\n', git)).toBeUndefined();
