@@ -33,6 +33,7 @@ describe('settingsScreen (DOM)', () => {
     const back = h.form().querySelector('.settingsBar a.menuLink');
     const save = h.form().querySelector('.settingsBar button[type="submit"]');
     const firstSummary = h.form().querySelector('summary');
+    expect(idx(firstSummary)).toBe(order.findIndex((n) => n.tagName === 'SUMMARY'));
     expect(idx(firstSummary)).toBeGreaterThanOrEqual(0);
     expect(idx(back)).toBeGreaterThan(idx(firstSummary));
     expect(idx(save)).toBe(order.length - 1);
