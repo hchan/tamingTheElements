@@ -34,6 +34,9 @@ export const EXIT_DONE_TWIN = 18;
 /** Refused before any merge: the branch tip still has ideas/brainstorm/<slug>.md while the merge subject's WP id `(<slug>)` names that slug (run `pnpm idea:move <slug> done` on the branch). */
 export const EXIT_IDEA_NOT_MOVED = 19;
 
+/** Refused after the merge commit, before any check (main is reset to the pre-merge sha): the merge deleted or reverted content main already had that the branch's own diff did not (tools/ci/merge-queue-revert-guard.ts). */
+export const EXIT_SILENT_REVERT = 20;
+
 export interface RcEntry { code: number; name: string; meaning: string; why?: string }
 
 /** Single source: `meaning` is the short word for `rcMeaning`; `why` (when set) makes the runner write a resolve brief for ready.md. */
@@ -57,6 +60,7 @@ export const RC_TABLE: readonly RcEntry[] = [
   { code: EXIT_DIRTY_MAIN, name: 'EXIT_DIRTY_MAIN', meaning: 'main checkout dirty (refused)' },
   { code: EXIT_DONE_TWIN, name: 'EXIT_DONE_TWIN', meaning: 'idea file duplicates an ideas/done slug (refused)', why: 'merge refused: the branch adds an idea file whose slug is already in ideas/done (delete the stub)' },
   { code: EXIT_IDEA_NOT_MOVED, name: 'EXIT_IDEA_NOT_MOVED', meaning: 'idea still in brainstorm (refused)', why: 'merge refused: the subject names a WP slug whose idea is still in ideas/brainstorm on the branch (run pnpm idea:move <slug> done)' },
+  { code: EXIT_SILENT_REVERT, name: 'EXIT_SILENT_REVERT', meaning: 'silently reverts main (refused)', why: "merge refused and main reset: the merge would delete or revert content main already had that the branch did not change (merge current main into the branch and keep main's side)" },
 ];
 
 export const rcEntry = (rc: number): RcEntry | undefined => RC_TABLE.find((e) => e.code === rc);

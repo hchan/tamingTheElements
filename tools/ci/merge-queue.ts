@@ -16,7 +16,8 @@ import { RUNNER_LOG, statusReport } from './mq-wait-pure';
 import { alreadyMerged, busyFromLsof, cleanupPlan, dirtyMainMessage, resetRefusal, postMergeSteps, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, ideaNotMovedMessage, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync, mergeLockBusy } from './merge-queue-pure';
 import { addHeld, heldLine, readHeld, retryHeld, writeHeld } from './merge-held-pure';
 import { runRecentTests } from './merge-queue-recent';
-import { EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
+import { silentRevertMessage, silentRevertsInRepo } from './merge-queue-revert-guard';
+import { EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
 import { parseArgs, headNotMainMessage, mergeMessage, TRAILER, type Args } from './merge-queue-args';
 export { parseArgs, headNotMainMessage, mergeMessage, TRAILER, EXIT_HEAD_NOT_MAIN, type Args };
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -356,6 +357,15 @@ function runOnParent(parent: string, step: string[]): { passed: boolean; out: st
 
 async function afterMerge(args: Args, changed: string[], pre: string): Promise<number> {
   const mergeSha = git(['rev-parse', 'HEAD']).trim(); // the merge commit we made; every reset below re-reads HEAD and requires it to equal this
+  if (mergeSha !== pre) {
+    const revMsg = silentRevertMessage(args.branch, silentRevertsInRepo(process.cwd(), pre, args.branch, (f) => ADDITIVE_FILES.includes(f) || f === OWED_LEDGER || f.startsWith('ideas/')));
+    if (revMsg) {
+      console.error(`merge:queue: ${revMsg}`);
+      if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED;
+      console.error(`merge:queue: reset main to ${pre}; ${args.branch} not merged`);
+      return EXIT_SILENT_REVERT;
+    }
+  }
   const markers = spawnSync('git', ['grep', '-nE', CONFLICT_MARKER_GREP], { encoding: 'utf8' });
   if (markers.status === 0) {
     console.error(`merge:queue: conflict markers found:\n${markers.stdout}`);
