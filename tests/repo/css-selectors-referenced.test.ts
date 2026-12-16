@@ -7,7 +7,7 @@ import { extractSelectorNames, sourceTokens } from './css-selectors';
 const ROOT = resolve(import.meta.dirname, '../..');
 
 /** Class names built at runtime as `<prefix>${...}` in src (no literal token exists). */
-const RUNTIME_PREFIXES = ['el-', 'element-', 'preview-', 'chat-', 'testerBench-', 'montage-step-'];
+const RUNTIME_PREFIXES = ['el-', 'element-', 'preview-', 'chat-', 'testerBench-', 'montage-step-', 'scSlot-', 'sc-'];
 
 function tsFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -24,6 +24,10 @@ function cssSelectors(): Set<string> {
     ...readdirSync(dir)
       .filter((f) => f.endsWith('.css') && f !== 'main.css')
       .map((f) => readFileSync(join(dir, f), 'utf8')),
+    // Lazily loaded stylesheets served from public/ (not bundled with main.css).
+    ...['menu-showcase.css', 'tour-select.css'].map((f) =>
+      readFileSync(join(ROOT, 'public/assets/css', f), 'utf8'),
+    ),
   ];
   return css.reduce((all, c) => new Set([...all, ...extractSelectorNames(c)]), new Set<string>());
 }
