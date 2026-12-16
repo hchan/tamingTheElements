@@ -222,6 +222,33 @@ describe('runPc against the fake ssh', () => {
         expect(err.text()).toContain('depth query broke');
       });
 
+      it('an abandoned queue wait prints position lines and one machine-readable e2e owed line', async () => {
+        const q = fakeQueue();
+        q.ahead = () => Promise.resolve(3);
+        const err = sink();
+        const d = { ...deps(okBody, sink(), err), queue: q };
+        await expect(
+          runQueued(P('run', 'a.spec.ts', 'b.spec.ts'), ENV, root, d, {}, undefined, { lane: 'short', maxWaitSec: 60, pollSec: 30, sleep: () => Promise.resolve() }),
+        ).rejects.toThrow(/queue busy/);
+        expect(err.text()).toMatch(/PC queue: 3 job\(s\) ahead of raw-\S+, waited 30 s of 60 s/);
+        const lines = err.text().split('\n').filter((l) => l.startsWith('e2e owed:'));
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatch(/^e2e owed: reason=queue-busy job=raw-\S+ sha=[0-9a-f]{7} ahead=3 waited=60s specs=a\.spec\.ts b\.spec\.ts$/);
+      });
+
+      it('a router cancelled while queued prints the e2e owed line and still exits 130', async () => {
+        const q = fakeQueue();
+        q.waitRaw = () => new Promise<number>(() => undefined);
+        const err = sink();
+        const ctl = new AbortController();
+        const d = { ...deps(okBody, sink(), err), queue: q };
+        const pr = runQueued(P('run', 'a.spec.ts'), ENV, root, d, {}, ctl.signal, {});
+        await vi.waitFor(() => { expect(err.text()).toContain('queued raw-'); });
+        ctl.abort();
+        expect(await pr).toBe(130);
+        expect(err.text()).toMatch(/^e2e owed: reason=cancelled job=raw-\S+ sha=[0-9a-f]{7} ahead=unknown waited=0s specs=a\.spec\.ts$/m);
+      });
+
       it('--headed with the flag is a usage error before any queue call', async () => {
         const q = fakeQueue();
         const { code } = await run(['run', '--full', '--', '--headed'], q);

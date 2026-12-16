@@ -329,12 +329,24 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
     d.out.write(`detached: pnpm e2e:remote -- --pc-attach ${rawId} | --pc-cancel ${rawId}\n`);
     return 0;
   }
-  if (o.maxWaitSec !== undefined && q.ahead) await waitTurn(d, q.ahead.bind(q), rawId, o, signal);
-  return await followQueued(d, q, rawId, id, source.sha, lane, workers, dir, env, note, signal);
+  const owed: Owed = { specs: p.rest.join(' '), sha: source.sha.slice(0, 7), rawId };
+  if (o.maxWaitSec !== undefined && q.ahead) await waitTurn(d, q.ahead.bind(q), rawId, o, signal, owed);
+  return await followQueued(d, q, rawId, id, source.sha, lane, workers, dir, env, note, signal, owed);
 }
 
+/** What an abandoned wait still owes: printed as one machine-readable `e2e owed:` line (stderr). */
+interface Owed {
+  specs: string;
+  sha: string;
+  rawId: string;
+  ahead?: number;
+  waitedSec?: number;
+}
+const owedLine = (o: Owed, reason: string): string =>
+  `e2e owed: reason=${reason} job=${o.rawId} sha=${o.sha} ahead=${o.ahead === undefined ? 'unknown' : String(o.ahead)} waited=${String(o.waitedSec ?? 0)}s specs=${o.specs || 'all'}\n`;
+
 /** Poll until nothing is ahead of our job; past maxWaitSec cancel only our own job and throw QueueBusy. */
-async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawId: string, o: QueuedOpts, signal?: AbortSignal): Promise<void> {
+async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawId: string, o: QueuedOpts, signal?: AbortSignal, owed?: Owed): Promise<void> {
   const q = d.queue as QueueClient;
   const poll = o.pollSec ?? 30;
   const sleep = o.sleep ?? ((s: number) => sharedSleep(s * 1000));
@@ -345,10 +357,16 @@ async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawI
       d.err.write(`queue depth query failed (treated as busy): ${redact(e instanceof Error ? e.message : String(e))}\n`);
       return 1;
     });
+    if (owed) {
+      owed.ahead = n;
+      owed.waitedSec = waited;
+    }
     if (n <= 0 || signal?.aborted) return;
+    d.err.write(`PC queue: ${String(n)} job(s) ahead of ${rawId}, waited ${String(waited)} s of ${String(o.maxWaitSec ?? 0)} s\n`);
     if (waited >= (o.maxWaitSec ?? 0)) {
       await q.cancelRaw(rawId, "e2e router: queue busy past wait limit").catch((e: unknown) => d.err.write(`${redact((e as Error).message)}\ncancel failed: pnpm e2e:remote -- --pc-cancel ${rawId}\n`));
       d.err.write(`cancelled queued PC job ${rawId} (${String(n)} ahead after ${String(waited)} s)\n`);
+      if (owed) d.err.write(owedLine(owed, 'queue-busy'));
       throw new QueueBusy(rawId, waited);
     }
     const step = Math.min(poll, (o.maxWaitSec ?? 0) - waited);
@@ -358,7 +376,7 @@ async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawI
 }
 
 /** Wait for a raw job, fetch its out/ and print the report. An abort cancels the job once and gives 130. */
-async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, sha: string | undefined, lane: LaneName, workers: number, dir: string, env: Env, note: Note, signal?: AbortSignal): Promise<number> {
+async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, sha: string | undefined, lane: LaneName, workers: number, dir: string, env: Env, note: Note, signal?: AbortSignal, owed?: Owed): Promise<number> {
   let code: number;
   try {
     const wait = q.waitRaw(rawId);
@@ -368,7 +386,7 @@ async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, 
         else signal.addEventListener('abort', () => res('abort'), { once: true });
       });
       wait.catch(() => undefined);
-      if ((await Promise.race([wait, aborted])) === 'abort') return await cancelQueued(d, q, rawId);
+      if ((await Promise.race([wait, aborted])) === 'abort') return await cancelQueued(d, q, rawId, owed);
       code = await wait;
     } else code = await wait;
   } catch (e) {
@@ -391,7 +409,8 @@ async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, 
   return code;
 }
 
-async function cancelQueued(d: Deps, q: QueueClient, rawId: string): Promise<number> {
+async function cancelQueued(d: Deps, q: QueueClient, rawId: string, owed?: Owed): Promise<number> {
+  if (owed) d.err.write(owedLine(owed, 'cancelled'));
   try {
     await q.cancelRaw(rawId, "e2e router aborted (signal)");
     d.err.write(`cancelled PC job ${rawId}\n`);
