@@ -24,8 +24,9 @@ describe('leadAbilityNames', () => {
       const c = getCharacter(hero as CharacterId);
       expect(c.abilities.length).toBeGreaterThanOrEqual(2);
       const names = leadAbilityNames(hero);
-      expect(names?.[0].length).toBeGreaterThan(0);
-      expect(names?.[1].length).toBeGreaterThan(0);
+      expect(names?.[0]).toMatch(/^\S.*\S$|^\S$/);
+      expect(names?.[1]).toMatch(/^\S.*\S$|^\S$/);
+      expect(names?.[0]).not.toBe(names?.[1]);
     }
   });
 

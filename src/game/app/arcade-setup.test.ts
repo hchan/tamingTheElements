@@ -67,7 +67,7 @@ describe('Arcade Versus setup', () => {
     });
     // The sim world carries the flag (Arcade state allocated), and Capture is not granted.
     const world = createMatch(s);
-    expect(world.state.arcade.length).toBeGreaterThan(0);
+    expect(world.state.arcade.length).toBeGreaterThan(ARCADE_TEAM_BASE + ARCADE_T + ArcadeT.meter);
   });
 
   it('parses form values, falling back to the default for anything unknown (never a void or made-up race)', () => {

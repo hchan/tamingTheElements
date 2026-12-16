@@ -150,7 +150,7 @@ describe('frameStep', () => {
       expect(m.run.state.endedBy).not.toBeNull();
       expect(m.run.state.winner).toBe(side === 0 ? 1 : 0);
       expect(r.line).toBe(side === 0 ? 'Player one concedes, player two wins.' : 'Player two concedes, player one wins.');
-      expect(r.items.length).toBeGreaterThan(0);
+      expect(r.items.length).toBeGreaterThanOrEqual(m.run.state.pieces.length);
     });
 
     it('pad button 8 ends the run', () => {

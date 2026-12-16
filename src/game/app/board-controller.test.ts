@@ -58,6 +58,8 @@ describe('boardInput', () => {
     const r = boardInput({ run, cursor: newCursor(piece.x, piece.y) }, confirmAction);
     expect(r.cursor.selected).toBe(piece.id);
     expect(r.boardLine).toMatch(/selected, \d+ targets?\.$/);
+    const n = r.cursor.targets.length;
+    expect(r.boardLine).toMatch(new RegExp(`selected, ${String(n)} targets?\\.$`));
     expect(r.cursor.targets.length).toBeGreaterThan(0);
   });
 
