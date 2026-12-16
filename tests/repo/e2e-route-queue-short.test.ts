@@ -97,23 +97,33 @@ describe('queue short lane (TTE_E2E_VIA_QUEUE=short)', () => {
   });
 
   it('--pc and --pc-detach never fall back', async () => {
-    const q = fakeQueue({ ahead: [3] });
-    const { code, io } = await run(['run', '--pc', 'a.spec.ts'], q, { ...ENV, TTE_PC_BUSY_WAIT_SEC: '1' });
+    const q = fakeQueue({ ahead: [3, 3, 0] });
+    const { code, io } = await run(['run', '--pc', 'a.spec.ts'], q, { ...ENV, TTE_PC_BUSY_WAIT_SEC: '1', TTE_E2E_SHORT_BUSY_WAIT_SEC: '600' });
     expect(code).toBe(0);
     expect(q.cancels).toEqual([]);
     expect(io.macRuns).toEqual([]);
-    const q2 = fakeQueue({ ahead: [3] });
-    const r2 = await run(['run', '--pc-detach', 'a.spec.ts'], q2, { ...ENV, TTE_PC_BUSY_WAIT_SEC: '1' });
+    const q2 = fakeQueue({ ahead: [3, 3, 0] });
+    const r2 = await run(['run', '--pc-detach', 'a.spec.ts'], q2, { ...ENV, TTE_PC_BUSY_WAIT_SEC: '1', TTE_E2E_SHORT_BUSY_WAIT_SEC: '600' });
     expect(r2.code).toBe(0);
     expect(q2.cancels).toEqual([]);
     expect(r2.io.macRuns).toEqual([]);
   });
 
   it('policy fail: waits in the queue, no Mac', async () => {
-    const q = fakeQueue({ ahead: [3] });
-    const { io } = await run(['run', 'a.spec.ts'], q, { ...ENV, TTE_E2E_FALLBACK: 'fail', TTE_PC_BUSY_WAIT_SEC: '1' });
+    const q = fakeQueue({ ahead: [3, 3, 0] });
+    const { io } = await run(['run', 'a.spec.ts'], q, { ...ENV, TTE_E2E_FALLBACK: 'fail', TTE_PC_BUSY_WAIT_SEC: '1', TTE_E2E_SHORT_BUSY_WAIT_SEC: '600' });
     expect(q.cancels).toEqual([]);
     expect(io.macRuns).toEqual([]);
+    expect(io.slept.length).toBeGreaterThan(0);
+  });
+
+  it('no Mac fallback: busy past TTE_E2E_SHORT_BUSY_WAIT_SEC cancels our job and exits 95, no Mac', async () => {
+    const q = fakeQueue({ ahead: [3] });
+    const { code, io, err } = await run(['run', 'a.spec.ts'], q, { ...ENV, TTE_E2E_FALLBACK: 'fail', TTE_E2E_SHORT_BUSY_WAIT_SEC: '60' });
+    expect(code).toBe(95);
+    expect(q.cancels).toHaveLength(1);
+    expect(io.macRuns).toEqual([]);
+    expect(err.text()).toMatch(/e2e busy, owed/);
   });
 
   it('missing token maps to exit 97 (PC needs setup); 95 is not produced', async () => {
