@@ -1,3 +1,4 @@
+import { labelCanvas } from '../a11y/canvas-label';
 import Phaser from 'phaser';
 import { Boot } from '../scenes/Boot';
 import { Arena, ARENA_SCENE } from '../scenes/Arena';
@@ -48,6 +49,10 @@ export function createGame(
   const game = new Phaser.Game(createGameConfig(parent));
   const host = typeof parent === 'string' ? document.getElementById(parent) : parent;
   if (host) installPresentation(game, host);
+  labelCanvas(game.canvas);
+  game.events.once('ready', () => {
+    labelCanvas(game.canvas);
+  });
   if (arena !== false || cinematic || board) {
     game.events.once(PRELOAD_READY, () => {
       game.scene.stop('Preload');
