@@ -1,5 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { compareAxeModerate, type AxeCounts } from './helpers/axe-ratchet';
 import {
   collectErrors,
   fixture,
@@ -12,9 +15,18 @@ import {
   waitForRoute,
 } from './parity/helpers';
 
-/** Runs axe over the current page and asserts zero serious or critical violations. */
+const MODERATE: AxeCounts = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'axe-moderate.json'), 'utf8')) as AxeCounts;
+
+/** Runs axe over the current page: zero serious or critical violations, and moderate findings may not rise (ratchet). */
 async function audit(page: Page, name: string): Promise<void> {
   const result = await new AxeBuilder({ page }).analyze();
+  const moderate = result.violations.filter((v) => v.impact === 'moderate');
+  const count = moderate.reduce((n, v) => n + v.nodes.length, 0);
+  const ratchet = compareAxeModerate(MODERATE, name, count);
+  const ids = moderate.map((v) => v.id).join(', ');
+  console.log(`axe-moderate ${JSON.stringify(name)}: ${String(count)} [${ids}]`);
+  await test.info().attach(`axe-moderate ${name}`, { body: `${String(count)}\n${ids}\n${ratchet.hints.join('\n')}`, contentType: 'text/plain' });
+  expect(ratchet.failures, `${name}: ${ids}`).toEqual([]);
   const bad = result.violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${v.id} (${String(v.impact)}): ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`);
