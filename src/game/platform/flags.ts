@@ -11,6 +11,8 @@ export interface UiFlags {
   readonly arcade: boolean;
   /** Arcade matches play with crowd control on (`?ff=cc`, dev and test builds; sim flag withCrowdControl, default off; solo and Versus fights, never Online, where both peers must agree). */
   readonly cc: boolean;
+  /** Arcade Versus plays with the sim flag yAssist on, so the assist chip draws (`?ff=assist`, dev and test builds only; ASSIST_ENABLED stays false; e2e screenshot). */
+  readonly assist: boolean;
   /** The `arenaDemo` Arcade match plants the Ember Moth (`?ff=summons`, dev and test builds; sim flag withSummons, default off; demo only, never Versus, Tour or Online). */
   readonly summons: boolean;
   /** The Versus loading heading plays the vs montage steps (`?ff=vsMontage`, dev and test builds; no art yet). */
@@ -54,6 +56,7 @@ export const DEFAULT_UI_FLAGS: UiFlags = {
   arenaDemo: false,
   arcade: false,
   cc: false,
+  assist: false,
   summons: false,
   vsMontage: false,
   lockstep: false,
@@ -101,6 +104,7 @@ export function parseUiFlags(search: string, env: FlagEnv): UiFlags {
     arenaDemo: on.has('arenaDemo'),
     arcade: on.has('arcade'),
     cc: on.has('cc'),
+    assist: on.has('assist'),
     summons: on.has('summons'),
     vsMontage: on.has('vsMontage'),
     lockstep: on.has('lockstep'),

@@ -18,7 +18,7 @@ const PHASE_STAYING = 2;
 
 export const ASSIST_CHIP_ALPHA = { ready: 1, cooling: 0.6, entering: 1, staying: 1 } as const;
 const ASSIST_FONT_PX = 10;
-const ASSIST_Y = 72;
+const ASSIST_Y = 80;
 
 export interface AssistChip {
   readonly team: number;
