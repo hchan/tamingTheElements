@@ -32,7 +32,7 @@ describe('gemBuffChip', () => {
     expect(gemBuffChip(block(0, 2, 600), 0, 0, 0)).toBeNull();
   });
   it('has a chip word for every power-up', () => {
-    for (const list of Object.values(GEM_POWERUPS)) for (const p of list) expect(GEM_CHIP_WORD[p.id]).toBeDefined();
+    for (const list of Object.values(GEM_POWERUPS)) for (const p of list) expect(GEM_CHIP_WORD[p.id], p.id).toMatch(/^[A-Z]{4,}$/);
   });
 });
 

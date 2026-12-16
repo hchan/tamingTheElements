@@ -24,7 +24,7 @@ describe('trapLabel', () => {
   it('every sim trap kind has a word and a colour (a future kind fails here)', () => {
     for (const kind of Object.values(TrapKind)) {
       if (kind === TrapKind.none) continue;
-      expect(TRAP_WORDS[kind], `word for kind ${String(kind)}`).toBeTruthy();
+      expect(TRAP_WORDS[kind], `word for kind ${String(kind)}`).toMatch(/^[A-Z][a-z]+( [A-Z][a-z]+)?$/);
       expect(TRAP_COLORS[kind], `colour for kind ${String(kind)}`).toBeTypeOf('number');
     }
     expect(TRAP_WORDS.length).toBe(Object.keys(TrapKind).length);

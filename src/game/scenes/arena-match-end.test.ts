@@ -73,7 +73,6 @@ describe('detectMatchEnd', () => {
   });
   it('treats an ended online session without matchEnded as timed out', () => {
     const r = detectMatchEnd([], { status: 'ended' });
-    expect(r).toBeDefined();
-    expect(r?.over).toBeUndefined();
+    expect(r).toEqual({ over: undefined });
   });
 });
