@@ -61,8 +61,8 @@ for (const [element, hero, stage] of CASES) {
     }
     expect(active).toMatchObject({ kind: stage, phase: 'active', label: '' });
     await snap('strike');
-    // The screen-reader twin of the warning (r20): a polite status line names the hazard.
-    await expect(page.locator('[data-hazard-live]')).toHaveText(/ (warning|shift)$/);
+    // The screen-reader twin of the warning (r20): the throttled announcer's polite region names the hazard.
+    await expect(page.locator('#liveRegion')).toHaveText(/ (warning|shift)$/);
     expect(errors).toEqual([]);
   });
 }
