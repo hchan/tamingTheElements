@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors, START } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { frames, waitForArena } from './support/wait';
 
 // Curomo's Ice Shock with real key input (QA r20): the foe in range, the First Blood card gone. Shots go to $SHOT_DIR when set.
 const shotDir = process.env['SHOT_DIR'];
-const frames = (page: import('@playwright/test').Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 
 test('Curomo Ice Shock: held attack key hits a foe in range and the ice spear shows', async ({ page }) => {
   const errors = collectErrors(page);
