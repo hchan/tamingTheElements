@@ -1,6 +1,6 @@
 import { ALL_ABILITIES } from '../../../data/abilities-all';
 import { weatherEffectRow } from '../../../data/ambient-effects';
-import { BLEED_ENABLED, HOT_ENABLED, HOT_PARTNER_ENABLED, STATIC_ENABLED, WEATHER_EFFECTS_ENABLED, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
+import { BLEED_ENABLED, HOT_ENABLED, HOT_PARTNER_ENABLED, MELEE_HOT_ENABLED, MELEE_HOT_SLUGS, STATIC_ENABLED, WEATHER_EFFECTS_ENABLED, HitStrength, OT_DOT_FLOOR_HP, OT_HEAL_INSTANT_PM, OT_RIDERS, OT_SPECS, OT_VENOM_HEAL_PM, OtEnd, OtKind, OtRefresh } from '../../../data/arcade';
 import { flagBit } from '../../../flags';
 import { inFight, isArcade, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
@@ -19,9 +19,9 @@ const OT_BIT = flagBit('withOverTime');
 /** Over-time kind (OtKind) -> status id. */
 const KIND_STATUS = [StatusId.burning, StatusId.venom, StatusId.mending, StatusId.bleed, StatusId.static] as const;
 
-/** OT_RIDERS as [defIdx, kind] pairs; bleed rows only when `bleedOn` (BLEED_ENABLED), static rows only when `staticOn` (STATIC_ENABLED), mending rows only when `hotOn` (HOT_ENABLED); all default off. */
-export function riderTable(bleedOn: boolean, staticOn = false, hotOn = false): readonly (readonly [number, number])[] {
-  return OT_RIDERS.filter((r) => (bleedOn || r.kind !== OtKind.bleed) && (staticOn || r.kind !== OtKind.static) && (hotOn || r.kind !== OtKind.mending)).map((r) => {
+/** OT_RIDERS as [defIdx, kind] pairs; bleed rows only when `bleedOn` (BLEED_ENABLED), static rows only when `staticOn` (STATIC_ENABLED), mending rows only when `hotOn` (HOT_ENABLED), melee mending rows (MELEE_HOT_SLUGS) only when `meleeOn` (MELEE_HOT_ENABLED); all default off. */
+export function riderTable(bleedOn: boolean, staticOn = false, hotOn = false, meleeOn = false): readonly (readonly [number, number])[] {
+  return OT_RIDERS.filter((r) => (bleedOn || r.kind !== OtKind.bleed) && (staticOn || r.kind !== OtKind.static) && (hotOn || r.kind !== OtKind.mending) && (meleeOn || !MELEE_HOT_SLUGS.includes(r.slug))).map((r) => {
     const def = ALL_ABILITIES.findIndex((d) => d.id === r.slug);
     if (def < 0) throw new Error(`OT_RIDERS: unknown ability ${r.slug}`);
     return [def, r.kind] as const;
@@ -35,7 +35,7 @@ export function riderTable(bleedOn: boolean, staticOn = false, hotOn = false): r
 export const PARTNER_MEND_PM = 500;
 
 /** Resolved once. */
-const RIDER_TABLE = riderTable(BLEED_ENABLED, STATIC_ENABLED, HOT_ENABLED);
+const RIDER_TABLE = riderTable(BLEED_ENABLED, STATIC_ENABLED, HOT_ENABLED, MELEE_HOT_ENABLED);
 
 /** True when the match runs Arcade with `withOverTime` set. Reads the hashed world flag bits, never a module variable. */
 export function otOn(s: SimState): boolean {

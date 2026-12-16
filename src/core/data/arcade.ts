@@ -505,7 +505,14 @@ export const OT_RIDERS: readonly { readonly slug: string; readonly kind: number 
   { slug: 'rock-pellet', kind: OtKind.bleed },
   { slug: 'static-mote', kind: OtKind.static },
   { slug: 'steal-health', kind: OtKind.mending },
+  { slug: 'kelp-lash', kind: OtKind.mending }, // dropped unless MELEE_HOT_ENABLED (hot-dot-b2-melee-mending)
+  { slug: 'strangling-branches', kind: OtKind.mending }, // dropped unless MELEE_HOT_ENABLED
+  { slug: 'tentacle-lash', kind: OtKind.mending }, // dropped unless MELEE_HOT_ENABLED
 ];
+/** Melee mending riders (sustain melee, hot-dot-b2-melee-mending): the OT_RIDERS rows of these abilities only count while MELEE_HOT_ENABLED. */
+export const MELEE_HOT_SLUGS: readonly string[] = ['kelp-lash', 'strangling-branches', 'tentacle-lash'];
+/** Melee mending rider switch (default OFF): false drops the MELEE_HOT_SLUGS rows so goldens and balance stay put. */
+export const MELEE_HOT_ENABLED: boolean = false;
 /** Bleed rider switch (default OFF, like ROLL_ENABLED): false drops every bleed row of OT_RIDERS so goldens and balance stay put. */
 export const BLEED_ENABLED: boolean = false;
 /** Static (air shock) rider switch (default OFF, like BLEED_ENABLED): false drops every static row of OT_RIDERS (Zephra's static-mote) so goldens and balance stay put. */
