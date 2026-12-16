@@ -37,3 +37,11 @@ describe('exitToResult', () => {
     for (let c = 1; c <= 255; c++) expect(exitToResult(c).verdict).not.toBe('ok');
   });
 });
+
+describe('exitToResult documented router codes (slice 5b)', () => {
+  it('maps 89/94/95/96 to not-run with ranOn, infra codes to infra-lost, 1 to red', () => {
+    for (const c of [89, 94, 95, 96]) expect(exitToResult(c, 'pc')).toEqual({ verdict: 'not-run', coverage: 'partial', ranOn: 'pc' });
+    for (const c of [3, 92, 93, 124, 255]) expect(exitToResult(c).verdict).toBe('infra-lost');
+    expect(exitToResult(1)).toEqual({ verdict: 'red', coverage: 'full' });
+  });
+});
