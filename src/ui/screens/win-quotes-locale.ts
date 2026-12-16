@@ -5,7 +5,7 @@
  * View data only.
  */
 
-export type QuoteTable = Readonly<Record<string, string>>;
+type QuoteTable = Readonly<Record<string, string>>;
 
 export const DEFAULT_LOCALE = 'en';
 

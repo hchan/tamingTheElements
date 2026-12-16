@@ -4,7 +4,7 @@
  * whose start falls in [fromMs, toMs); the pattern loops forever.
  */
 export type MusicElement = 'fire' | 'water' | 'air' | 'earth' | 'void';
-export type MusicVoice = 'bass' | 'pad';
+type MusicVoice = 'bass' | 'pad';
 
 export interface MusicNote {
   readonly voice: MusicVoice;

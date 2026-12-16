@@ -71,7 +71,7 @@ export const SWAP_MASK: Command = Cmd.swap1 | Cmd.swap2 | Cmd.swap3 | Cmd.swap4;
 /** How many observations a swap press may wait for a tick on which the sim actually runs its swap system (0.5 s). */
 export const SWAP_RETRY_TICKS = 25;
 
-export type KeyEventSource = Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
+type KeyEventSource = Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
 
 export class KeyboardAgent implements Agent {
   readonly id = 'keyboard';

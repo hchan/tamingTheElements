@@ -3,7 +3,7 @@ import { heroProfile } from './hero-info';
 import { lessonsFor } from './ability-lessons';
 
 /** One row of a hero's move list on Help: name, kind word, what it does and what to try (words only). */
-export interface HeroMoveLine {
+interface HeroMoveLine {
   readonly name: string;
   readonly kind: string;
   readonly line: string;

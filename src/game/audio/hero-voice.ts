@@ -6,7 +6,7 @@ import type { SfxKind, Tune } from './element-sfx';
  * its element's voice (`element-sfx` VOICES) bent by this fixed table: a pitch factor, a filter factor (the low-pass
  * on oscillator layers) and an envelope factor (layer length). No audio files; view-only, the sim never reads it.
  */
-export type HeroCue = 'hurt' | 'ko' | 'tagIn';
+type HeroCue = 'hurt' | 'ko' | 'tagIn';
 export type HeroTune = Tune;
 
 /** Table keyed by hero id (every key of `HERO_STYLE`); rows are distinct and within a clamp the synth also applies. */

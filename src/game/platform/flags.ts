@@ -81,7 +81,7 @@ const slugParam = (q: URLSearchParams, key: string): string | null => {
   return v !== null && v.length <= 24 && SLUG.test(v) ? v : null;
 };
 
-export interface FlagEnv {
+interface FlagEnv {
   readonly DEV: boolean;
   readonly MODE: string;
 }

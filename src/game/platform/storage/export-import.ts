@@ -3,7 +3,7 @@ import { isRecord, type SaveStore, type StoreError } from './save-store';
 
 const EXPORT_FORMAT = 'tte-save';
 
-export interface ExportEnvelope {
+interface ExportEnvelope {
   format: typeof EXPORT_FORMAT;
   schemaVersion: number;
   savedAt: number;

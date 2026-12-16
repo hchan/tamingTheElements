@@ -12,7 +12,7 @@ export type PrivateEvent =
   | { readonly t: 'create'; readonly nowMs: number }
   | { readonly t: 'join'; readonly nowMs: number; readonly text: string };
 
-export interface PrivateStep extends LobbyStep {
+interface PrivateStep extends LobbyStep {
   /** The typed text cannot be a room code (nothing was sent). */
   readonly badCode: boolean;
 }

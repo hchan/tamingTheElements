@@ -25,7 +25,7 @@ export interface AbilityView {
   readonly lines: readonly string[];
 }
 
-export interface CharacterDetailsView {
+interface CharacterDetailsView {
   readonly name: string;
   readonly description: string;
   readonly level: number;

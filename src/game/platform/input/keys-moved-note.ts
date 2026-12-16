@@ -9,7 +9,7 @@ export type KeysMovedState = 'pending' | 'no' | 'done';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** The numbered action row, in key order. */
-export const MOVED_ACTIONS: readonly GameAction[] = ['trap', 'weather', 'super', 'guard', 'dash', 'charge', 'slot3', 'slot4'];
+const MOVED_ACTIONS: readonly GameAction[] = ['trap', 'weather', 'super', 'guard', 'dash', 'charge', 'slot3', 'slot4'];
 
 /** The first-run hint's flag (first-run-hint.ts FIRST_RUN_KEY, pinned by a test); read here so the menu entry does not import the sim barrel. */
 export const FIRST_RUN_FLAG = 'tte.firstRunHint';

@@ -20,7 +20,7 @@ export const MAW_PLANT: readonly Layer[] = [[NOISE, 700, 220, 120, 0.22], [0, 13
 /** Bite: a sharp jaw snap, then an ember hiss trailing off. */
 export const MAW_BITE: readonly Layer[] = [[2, 260, 90, 60, 0.45], [NOISE, 3000, 900, 70, 0.3, 10], [NOISE, 4200, 1800, 260, 0.14, 50]];
 
-export type MawEvent = { readonly kind: number; readonly sourceId: number } & Readonly<Record<string, number>>;
+type MawEvent = { readonly kind: number; readonly sourceId: number } & Readonly<Record<string, number>>;
 
 /** The Ash Maw cue of `e`, or undefined. Only Sindarosa's Spike (planted, or bitten by overlap) sounds, and only with `on` (ASH_MAW_ENABLED). */
 export function mawCueOf(e: MawEvent, heroOf: (id: number) => string | undefined, on: boolean): readonly Layer[] | undefined {

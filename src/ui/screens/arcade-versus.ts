@@ -54,7 +54,7 @@ export interface PickValues {
   readonly board?: boolean;
 }
 
-export interface PickViewOptions {
+interface PickViewOptions {
   readonly races: readonly CharacterId[];
   readonly levels: readonly { readonly value: string; readonly label: string }[];
   readonly current: PickValues;

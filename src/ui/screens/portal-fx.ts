@@ -17,7 +17,7 @@ export interface FxCanvas {
   getContext(kind: '2d'): FxContext | null;
 }
 
-export interface FxContext {
+interface FxContext {
   clearRect(x: number, y: number, w: number, h: number): void;
   beginPath(): void;
   arc(x: number, y: number, r: number, a0: number, a1: number): void;

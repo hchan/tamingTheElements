@@ -1,5 +1,5 @@
 /** Tiny channel for user-visible storage notices (recovered save, another tab saved, upgrade blocked). */
-export type NoticeListener = (message: string) => void;
+type NoticeListener = (message: string) => void;
 
 const listeners = new Set<NoticeListener>();
 /** Notices raised before anyone listens are kept so a banner mounted later still shows them. */
