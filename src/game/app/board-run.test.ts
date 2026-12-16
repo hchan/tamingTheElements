@@ -55,7 +55,9 @@ describe('board run (slice C)', () => {
     const corner = edit((o) => {
       o.pieces = [[0, 'quarrak', 0, 1, BOARD_SIZE - 1, BOARD_SIZE - 1]];
     });
-    expect(parseBoardRun(corner)).toBeDefined();
+    const parsed = parseBoardRun(corner);
+    expect(parsed?.state.pieces).toHaveLength(1);
+    expect(parsed?.state.pieces[0]).toMatchObject({ id: 0, x: BOARD_SIZE - 1, y: BOARD_SIZE - 1 });
   });
 
   it('hands a contest to the fight and reads the result back into board health', () => {

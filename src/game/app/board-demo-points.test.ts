@@ -15,7 +15,9 @@ describe('board demo power points', () => {
   });
 
   it('gives the same points for the same seed and different layouts across seeds', () => {
-    expect(enableDemoPowerPoints(newBoardRun(5))).toEqual(enableDemoPowerPoints(newBoardRun(5)));
+    const same = enableDemoPowerPoints(newBoardRun(5));
+    expect(same).toHaveLength(6);
+    expect(same).toEqual(powerPointsFor(5));
     const layouts = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((s) => JSON.stringify(enableDemoPowerPoints(newBoardRun(s)))));
     expect(layouts.size).toBeGreaterThan(1);
   });
