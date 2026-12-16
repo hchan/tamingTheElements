@@ -54,7 +54,7 @@ rune ring, then adds its own accents: Fire Bomb is a flame vent (glowing cracks,
 with ripples and bubbles, Spike a ring of bone tusks heaving up, Gust a counter-turning grit spiral. Phases: arming lights the ring one
 segment at a time while the accents grow (`arm` 0 to 1, drawn dim); armed is the full ring pulsing; the last 40 ticks quicken the
 motion (`urgency`); reduced motion freezes the clock at a fixed pose. The trigger range is a faint dotted ground ellipse, not a box. Headless screenshots: `tests/e2e/trap-art.spec.ts`. The twelve signature things reuse these four
-painters first (Builds on column), then get their own painters when each is implemented.
+painters first (Builds on column), then get their own painters when each is implemented (done so far: `paintEmberMoth` for Ember Flutter, a Brine Leech painter, Bloat Slime).
 
 Sindarosa slot 3 (Ashen Maw) is live (SIM_VERSION 162, Arcade only; `ASH_MAW_ENABLED = true`, `ARCADE_AI_MAW_ON = true`); she plants a Spike variant (18 damage, 60 tick root, burning, cooldown 550, life 160). See ideas/done/signature-slot3-sindarosa-dark.md.
 

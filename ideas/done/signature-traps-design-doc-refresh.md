@@ -1,8 +1,10 @@
 ---
 status: done
-added: 2026-12-15
+added: 2026-12-16
+sim: no
 priority: low
 ---
-# Refresh the signature-traps and action-bar-kits design docs
 
-docs/design/signature-traps.md says five of twelve are live; six are (Brine Leech live since SIM_VERSION 165, `BRINE_LEECH_ENABLED = true` in src/core/data/arcade-traps.ts, commit 534e1bd4d). Ember Flutter now paints with `paintEmberMoth` (src/game/fx/trap-paint.ts, commit 43d9b8ccf). Saved-binding migration is done (`migrateBindings`, commit 660949a82), but action-bar-kits.md still calls it a follow-up. Docs only; section 7 of action-bar-kits.md stays.
+# Refresh signature trap design docs
+
+Verified each claim against code at SIM_VERSION 166. Already current, left alone: signature-traps.md says "six of twelve" and lists Brine Leech live (SIM_VERSION 165); action-bar-kits.md has no live-count sentence (its "five minions" is the planned minion count); Ember Flutter paints with `paintEmberMoth` (stated in signature-traps.md); `migrateBindings` exists in bindings.ts and action-bar-kits.md already says so. Only stale text changed: the "Visuals today" paragraph in signature-traps.md now notes which signature things have their own painters.
