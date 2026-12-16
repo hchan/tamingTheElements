@@ -145,13 +145,8 @@ async function pickAndReady(pages: Page[]): Promise<void> {
     const why = `arena starts at the top of the screen (top ${String(top)}; box ${box}; siblings tag,id,class,top,height,display,position: ${above})`;
     expect(top, why).toBeGreaterThanOrEqual(0);
     expect(top, why).toBeLessThanOrEqual(2);
+    // The menu icon fold is not clicked here: the match is short (MATCH_TICKS) and the icon hides when it ends (tests/repo/e2e-online-result-no-menu-click.test.ts).
     await expect(p.locator('#quickLeave')).toBeHidden();
-    await p.locator('#quickMenu').click();
-    await expect(p.locator('#quickLeave')).toBeVisible();
-    await expect(p.locator('#quickLink')).toBeVisible();
-    await p.locator('#quickMenu').click();
-    await expect(p.locator('#quickLeave')).toBeHidden();
-    await expect(p.locator('#quickBack')).toBeHidden();
   }
 }
 

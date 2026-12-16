@@ -177,7 +177,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
       const on = controlsFor(state);
       for (const id of all) control(id).hidden = !on.includes(id);
       const live = state === 'playing';
-      if (live !== root.classList.contains(ONLINE_LIVE_CLASS)) setPanel(false);
+      if (!live || !root.classList.contains(ONLINE_LIVE_CLASS)) setPanel(false); // stopArena drops the live class before show('ended'), so compare against the state, not only the class
       root.classList.toggle(ONLINE_LIVE_CLASS, live);
       root.classList.toggle('onlineEnded', state === 'ended');
       menu.hidden = !live;

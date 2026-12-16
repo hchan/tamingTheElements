@@ -37,6 +37,19 @@ describe('createQuickView behaviour', () => {
     expect(menu?.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('an open match panel is closed when the match ends (the live class is already gone, as after stopArena)', () => {
+    const v = view();
+    const menu = v.root.querySelector<HTMLButtonElement>('#quickMenu');
+    v.show('playing');
+    menu?.click();
+    expect(menu?.getAttribute('aria-expanded')).toBe('true');
+    v.root.classList.remove('onlineLive');
+    v.show('ended');
+    expect(v.root.classList.contains('panelOpen')).toBe(false);
+    expect(menu?.getAttribute('aria-expanded')).toBe('false');
+    expect(menu?.hidden).toBe(true);
+  });
+
   it('Escape closes the open match panel and refocuses the icon; closed, it is left alone', () => {
     const v = view();
     document.body.append(v.root);
