@@ -2,9 +2,27 @@
 status: done
 added: 2026-12-16
 sim: no
-priority: medium
+priority: low
 ---
-# Mutation probe: tools/sim pure helpers (mutation-probe-tools-gen-1216)
+
+# Mutation probe: tools helpers (mutation-probe-tools-gen-1216)
+
+## This pass
+
+Flipped conditions in lint-targets, gate-fast-log, infra-failure, risk-paths and gate-red (not covered by earlier probe files), ran each sibling test. Survivors got cases in `tests/repo/tools-misc-6-mutation-probes.test.ts`; each then fails against its mutation. Sources reverted with `git checkout --`.
+
+| Module | Mutation | Sibling test | Case added |
+|---|---|---|---|
+| lint-targets | drop `^` anchor of eslint.config / package.json | green | yes |
+| gate-fast-log | other gate with explicit path returns undefined | green | yes |
+| gate-fast-log | trailing-newline collapse `\n*` to `\n?` | green | yes |
+| infra-failure | tail window 40 to 41 lines | green | yes |
+| risk-paths | drop `./` strip, `replays`, workspace, depcruise rules | green | yes |
+| gate-red | default cap 20 to 21; `.mts`/`.cts` extension | green | yes |
+
+## Earlier pass (333c2d9b2)
+
+### Mutation probe: tools/sim pure helpers (mutation-probe-tools-gen-1216)
 
 Probed fun-metrics-helpers, sim-flag-override, ai-duel-summary and pair-stats (tools/gen had no pure helper with a sibling test and no side effects). 8 mutations, each run against its sibling test, then against the new file `tests/repo/tools-pure-mutation-probes.test.ts`.
 
