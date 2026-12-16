@@ -50,6 +50,8 @@ describe('character defs vs legacy data.json', () => {
 
 describe('text ids', () => {
   it('covers every legacy name and description', () => {
+    expect(Object.keys(text.characters).length).toBeGreaterThan(0);
+    expect(Object.keys(text.abilities).length).toBeGreaterThan(0);
     for (const [k, v] of Object.entries(text.characters)) {
       expect(CHARACTER_TEXT.get(characterId(slug(k)))).toEqual({ name: k, description: v });
     }

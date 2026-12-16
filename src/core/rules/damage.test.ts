@@ -12,6 +12,9 @@ const matrix = rules.applyDamageMatrix as unknown as {
 };
 
 describe('computeDamage vs legacy applyDamageMatrix', () => {
+  it('has legacy cases', () => {
+    expect(Object.keys(matrix.results).length).toBeGreaterThan(0);
+  });
   for (const [key, exp] of Object.entries(matrix.results)) {
     it(key, () => {
       const m = /^([\d.e+]+)\|(\w+)<-(\w+)\|dec(\d+)$/.exec(key);
@@ -59,6 +62,9 @@ describe('computeDamage edges', () => {
 });
 
 describe('computeHeal vs legacy heal', () => {
+  it('has legacy cases', () => {
+    expect(Object.keys(rules.heal as object).length).toBeGreaterThan(0);
+  });
   for (const [key, exp] of Object.entries(rules.heal as unknown as Record<string, Num>)) {
     it(key, () => {
       const m = /^mult(.+)\|cur(.+)\|amt(.+)$/.exec(key);

@@ -32,6 +32,9 @@ function parseKey(key: string): ObjectivesSave | null {
 }
 
 describe('objectives vs legacy rules.json', () => {
+  it('has legacy cases', () => {
+    expect(Object.keys(objectives).length).toBeGreaterThan(0);
+  });
   for (const [key, expected] of Object.entries(objectives)) {
     it(key, () => {
       const save = parseKey(key);
@@ -44,6 +47,9 @@ describe('objectives vs legacy rules.json', () => {
 });
 
 describe('advanceChapter', () => {
+  it('has legacy cases', () => {
+    expect(Object.keys(addChapter).length).toBeGreaterThan(0);
+  });
   for (const [key, expected] of Object.entries(addChapter)) {
     it(key, () => {
       const m = /^ch(\d)\|complete(true|false)$/.exec(key);

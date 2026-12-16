@@ -25,6 +25,7 @@ const chapters: ChapterNumber[] = [1, 2, 3, 4, 5];
 
 describe('levelFromXp', () => {
   it('matches legacy getLevel for 0..100', () => {
+    expect(Object.keys(rules.getLevel).length).toBeGreaterThan(0);
     for (const [xp, level] of Object.entries(rules.getLevel as Record<string, number>)) {
       expect(levelFromXp(Number(xp))).toBe(level);
     }
@@ -33,9 +34,11 @@ describe('levelFromXp', () => {
 
 describe('level scaling', () => {
   it('levelMult matches legacy multipliers', () => {
+    expect(Object.keys(scaling.damageMultiplier).length).toBeGreaterThan(0);
     for (const [l, f] of Object.entries(scaling.damageMultiplier)) expect(levelMult(Number(l))).toBe(f.v);
   });
   it('scaledMaxHealth matches legacy getHealth', () => {
+    expect(Object.keys(scaling.health).length).toBeGreaterThan(0);
     for (const [k, v] of Object.entries(scaling.health)) {
       const [h, l] = k.split('@').map(Number) as [number, number];
       expect(scaledMaxHealth(h, l)).toBe(v);
