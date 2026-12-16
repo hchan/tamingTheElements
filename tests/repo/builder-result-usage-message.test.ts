@@ -33,6 +33,6 @@ describe('builder-result usageMessage', () => {
     expect(usage).toContain(`<${GATE_LABELS.join('|')}>`);
     expect(usage).toContain('[--gate-log <path>, required unless skipped]');
     expect(usage).toContain('[--reason <why>, required for skipped]');
-    expect(usage.endsWith('--exit <n> [--e2e <line>] [--followups a,b]')).toBe(true);
+    expect(usage.endsWith('--exit <n> [--e2e <line>] [--followups a,b] --failing-first <test id> yes|no|n/a "<reason>"')).toBe(true);
   });
 });

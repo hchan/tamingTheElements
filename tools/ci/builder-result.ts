@@ -1,7 +1,7 @@
 /**
  * `.scratch/builder-result.txt`: five `key: value` lines a builder writes last, so the coordinator reads the outcome
  * without opening the transcript (idea builder-writes-result-file).
- * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 --reason <why, required with --gate skipped, max 200 chars> [--e2e-result <json> | --e2e "e2e ran on: PC"] [--followups "a,b"]
+ * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 --reason <why, required with --gate skipped, max 200 chars> [--e2e-result <json> | --e2e "e2e ran on: PC"] [--followups "a,b"] --failing-first <test id> yes|no|n/a "<reason>"
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -17,6 +17,9 @@ import { flagValue } from './flag-arg';
 const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
 /** Sixth line, written since builder-result-clean-recheck; older five-line files still parse. */
 const STATUS_HASH_KEY = 'status hash';
+/** Seventh line (idea builder-result-failing-first-field): did the new test fail without the change. */
+const FAILING_FIRST_KEY = 'failing first';
+export const FAILING_FIRST_MISSING = 'MISSING (no --failing-first given)';
 export const RESULT_FILE = join('.scratch', 'builder-result.txt');
 
 export const GATE_LABELS = ['gate:commit', 'gate:fast', 'check:builder', 'check:pc', 'fallback', 'skipped'] as const;
@@ -52,6 +55,27 @@ export interface BuilderResult {
   strays?: string[];
   /** `statusHash(porcelain)` taken when the result was written. */
   statusHash?: string;
+  /** The `failing first` value (see parseFailingFirst); the line is written only when set, after the status hash. */
+  failingFirst?: string;
+}
+
+const FAILING_FIRST_VERDICTS = ['yes', 'no', 'n/a'];
+
+/**
+ * Pure: `--failing-first <test id> yes|no|n/a "<reason>"` (three tokens after the flag; the reason may be left off for `yes`).
+ * `value` is the one-line text `<id>: <verdict>[ (<reason>)]`; `absent` when the flag is not given; `error` for a bad verdict,
+ * a missing test id, or `no`/`n/a` without a reason (the whole point is saying why it was not confirmed).
+ */
+export function parseFailingFirst(argv: readonly string[]): { value?: string; absent?: true; error?: string } {
+  const i = argv.indexOf('--failing-first');
+  if (i < 0) return { absent: true };
+  const [id, verdict, ...rest] = argv.slice(i + 1, i + 4);
+  const reason = rest.join(' ').replace(/\s+/g, ' ').trim();
+  const usage = 'usage: --failing-first <test id> yes|no|n/a "<reason>"';
+  if (!id || id.startsWith('--') || !verdict || !FAILING_FIRST_VERDICTS.includes(verdict)) return { error: `error: bad --failing-first (need a test id and yes|no|n/a)\n${usage}` };
+  if (reason.startsWith('--')) return { error: `error: bad --failing-first reason\n${usage}` };
+  if (verdict !== 'yes' && !reason) return { error: `error: --failing-first ${verdict} needs a reason\n${usage}` };
+  return { value: `${id}: ${verdict}${reason ? ` (${reason})` : ''}` };
 }
 
 /** Pure: short fingerprint of `git status --porcelain` text, so a later tree change shows up even when clean stays "no". */
@@ -68,26 +92,28 @@ export function formatBuilderResult(r: BuilderResult): string {
     `followups: ${r.followups.length ? r.followups.join(', ') : 'none'}`,
     `worktree clean: ${r.clean ? 'yes' : 'no'}${r.strays?.length ? ` | ${r.strays.join(' | ')}` : ''}`,
     ...(r.statusHash ? [`${STATUS_HASH_KEY}: ${r.statusHash}`] : []),
+    ...(r.failingFirst ? [`${FAILING_FIRST_KEY}: ${r.failingFirst}`] : []),
   ];
   return lines.join('\n') + '\n';
 }
 
-export type ParsedBuilderResult = Record<(typeof RESULT_KEYS)[number], string> & { 'status hash'?: string };
+export type ParsedBuilderResult = Record<(typeof RESULT_KEYS)[number], string> & { 'status hash'?: string; 'failing first'?: string };
 
 /** Pure: reads the lines back (five, or six with the status hash); null when the text is not a well-formed result. */
 export function parseBuilderResult(text: string): ParsedBuilderResult | null {
   const lines = text.trimEnd().split('\n');
-  if (lines.length !== RESULT_KEYS.length && lines.length !== RESULT_KEYS.length + 1) return null;
+  if (lines.length < RESULT_KEYS.length || lines.length > RESULT_KEYS.length + 2) return null;
   const out = {} as ParsedBuilderResult;
   for (const [i, k] of RESULT_KEYS.entries()) {
     const l = lines[i] ?? '';
     if (!l.startsWith(`${k}: `)) return null;
     out[k] = l.slice(k.length + 2);
   }
-  if (lines.length > RESULT_KEYS.length) {
-    const h = lines[RESULT_KEYS.length] ?? '';
-    if (!h.startsWith(`${STATUS_HASH_KEY}: `)) return null;
-    out[STATUS_HASH_KEY] = h.slice(STATUS_HASH_KEY.length + 2);
+  const extra = [STATUS_HASH_KEY, FAILING_FIRST_KEY] as const;
+  for (const [j, l] of lines.slice(RESULT_KEYS.length).entries()) {
+    const k = extra[j] as (typeof extra)[number];
+    if (!l.startsWith(`${k}: `)) return null;
+    out[k] = l.slice(k.length + 2);
   }
   return out;
 }
@@ -272,10 +298,10 @@ export function parseExitCode(v: string | undefined): number {
 /** Pure: the usage error; names each missing or invalid required flag and shows a one-line example. */
 export function usageMessage(badGate: boolean, badExit: boolean): string {
   const missing = [badGate ? '--gate (a label, or --reason for skipped)' : '', badExit ? '--exit <n> (integer gate exit code)' : ''].filter(Boolean).join(' and ');
-  return `error: missing or invalid ${missing}\nexample: builder:result --gate gate:fast --exit 3\nusage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>, required unless skipped] [--reason <why>, required for skipped] --exit <n> [--e2e <line>] [--followups a,b]`;
+  return `error: missing or invalid ${missing}\nexample: builder:result --gate gate:fast --exit 3\nusage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>, required unless skipped] [--reason <why>, required for skipped] --exit <n> [--e2e <line>] [--followups a,b] --failing-first <test id> yes|no|n/a "<reason>"`;
 }
 
-const KNOWN_FLAGS = ['gate', 'gate-log', 'reason', 'skip-reason', 'exit', 'e2e', 'e2e-result', 'followups'];
+const KNOWN_FLAGS = ['gate', 'gate-log', 'reason', 'skip-reason', 'exit', 'e2e', 'e2e-result', 'followups', 'failing-first'];
 
 /** Pure: the `--flag` tokens (name before any `=`) that are not in KNOWN_FLAGS. */
 export function unknownFlags(argv: readonly string[]): string[] {
@@ -316,6 +342,12 @@ function main(): number {
     for (const l of stale) console.error(l);
     return 1;
   }
+  const ff = parseFailingFirst(argv);
+  if (ff.error) {
+    console.error(ff.error);
+    return 2;
+  }
+  if (ff.absent) console.error('warning: no --failing-first <test id> yes|no|n/a "<reason>": the result says MISSING; run the new test with the change reverted and report it');
   const e2eResultPath = arg(argv, 'e2e-result');
   let e2eText = '';
   if (e2eResultPath) {
@@ -342,6 +374,7 @@ function main(): number {
     clean: porcelain.trim() === '',
     strays,
     statusHash: statusHash(porcelain),
+    failingFirst: ff.value ?? FAILING_FIRST_MISSING,
   });
   let branchSubjects: string[] = [];
   try { branchSubjects = git(['log', '--format=%s', 'main..HEAD']).split('\n'); } catch { /* no main branch (a scratch repo): nothing to check */ }
