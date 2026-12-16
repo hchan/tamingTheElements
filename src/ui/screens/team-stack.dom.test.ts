@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parsePick } from '../../game/app/arcade-pick';
 import { rowLabel, teamStack } from './team-stack';
 import type { StackRow, TeamStackProps } from './team-stack';
 
@@ -257,7 +256,7 @@ describe('assist variant picker', () => {
 
 describe('assist chip form fields', () => {
   const hero = { ...pax, assist: 'Assist: Pressure', assistVariants: 2 };
-  it('submits the cycled variant under the row field name so parsePick reads it', () => {
+  it('submits the cycled variant under the row field name for the picker form', () => {
     const rows: StackRow[] = [{ state: 'mine', hero }, { state: 'empty' }];
     const { s } = make(rows, { assistFields: ['assistLead', 'assistPartner'] });
     const form = document.createElement('form');
@@ -266,7 +265,6 @@ describe('assist chip form fields', () => {
     expect(data()).toMatchObject({ assistLead: '0', assistPartner: '0' });
     s.el.querySelector<HTMLButtonElement>('.tsAssistPick')?.click();
     expect(data()['assistLead']).toBe('1');
-    const pick = parsePick({ ...data(), size: '2', player: 'pax', enemy: 'pax', level: 'normal' });
-    expect(pick.assist).toEqual([1, 0]);
+    expect(data()['assistPartner']).toBe('0');
   });
 });

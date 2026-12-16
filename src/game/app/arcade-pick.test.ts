@@ -154,3 +154,10 @@ describe('a saved pick holding a hidden roster24 id (roster24 WP-0b)', () => {
     }
   });
 });
+
+describe('parsePick assist fields', () => {
+  it('reads the assist chip form values (assistLead, assistPartner)', () => {
+    const pick = parsePick({ assistLead: '1', assistPartner: '0', size: '2', player: 'pax', enemy: 'pax', level: 'normal' });
+    expect(pick.assist).toEqual([1, 0]);
+  });
+});
