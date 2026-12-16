@@ -21,7 +21,7 @@ import { LEDGER_FILE, readLedger, upsert } from './pc-run-ledger';
 import { newestGreen } from './pc-greens';
 import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
 import { osLocalMinutes } from './os-local-clock';
-import { osOffsetMin } from './pc-gate-logic';
+import { inNightlyWindow, osOffsetMin } from './pc-gate-logic';
 import { redact } from './redact';
 import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
 import { e2eEnd, e2eNotRun, e2eStart } from './nightly-e2e-ledger';
@@ -37,7 +37,6 @@ import { readDoneIdeas, reverifyLines } from './nightly-done-ideas';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps } from './nightly-rest';
 import { countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tierOf, NIGHTLY_TIERS, type NightlyTier, type NightlyStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, verdictLine } from './nightly-status';
-
 import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, freeResources, historyPath, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
 export { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, historyPath, readStatus, routerTail, statusPath, statusProblem, tierSpecs };
 
@@ -106,7 +105,8 @@ export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?
   const target = chooseTarget(tin);
   let sha = target.sha;
   const behind = target.source === 'last-green' ? tin.commitsBehind : undefined;
-  if (!opts.allowStale && behind !== undefined && behind > MAX_TARGET_BEHIND_COMMITS) {
+  const resume = tier === 'full' && inNightlyWindow(d.now(), d.localOffsetMin?.() ?? 0) && readStatus(d.statusDir)?.state === 'not-run'; // PC gate frozen in the window: resubmit on the newest green
+  if (!opts.allowStale && !resume && behind !== undefined && behind > MAX_TARGET_BEHIND_COMMITS) {
     d.out(`nightly: skipped: target ${sha.slice(0, 7)} is ${String(behind)} behind main; wait for the PC gate on main (--allow-stale overrides)\n`);
     return 0;
   }
