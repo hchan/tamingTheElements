@@ -178,6 +178,8 @@ export function policyOf(p: Parsed, env: Env): Policy {
 /** After these PC exits the call is over; no fresh probe is needed. */
 const RETRY_89_SEC = 300;
 const RETRY_89_SLICE_SEC = 30;
+/** Short lane, PC only: seconds to wait for jobs ahead before giving up with exit 95 (TTE_E2E_SHORT_BUSY_WAIT_SEC). */
+const SHORT_BUSY_WAIT_SEC = 1200;
 const FINAL_EXITS = [0, 1, 2, 124, 130];
 
 /**
@@ -247,7 +249,13 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
   // The short lane needs a queue client (the real main builds one by default); without it the direct path runs as before.
   if (viaQueue(env, lane) && (lane === 'full' || d.queue)) {
     const short = lane === 'short';
-    const r = await routeQueued(p, env, cwd, d, signal, short ? 'short' : 'full', short && macFallback ? limits.pcBusyWaitSec : undefined, io.sleep, info);
+    // Short lane without a Mac fallback waits a bounded time too (owner 2026-12-16: 55-75 min waits behind long holders); then 'busy, owed', never the Mac.
+    const bound = short ? (macFallback ? limits.pcBusyWaitSec : num(env['TTE_E2E_SHORT_BUSY_WAIT_SEC'], SHORT_BUSY_WAIT_SEC)) : undefined;
+    const r = await routeQueued(p, env, cwd, d, signal, short ? 'short' : 'full', bound, io.sleep, info);
+    if (r === 'busy' && !macFallback) {
+      d.err.write(`e2e busy, owed: short lane still queued after ${String(bound)} s; the job was cancelled and the run is owed (exit 95, no Mac fallback)\n`);
+      return 95;
+    }
     if (r === 'busy') queueBusy = true;
     else if (r !== 'direct') return r;
   }

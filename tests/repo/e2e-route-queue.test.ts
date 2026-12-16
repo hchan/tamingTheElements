@@ -236,6 +236,17 @@ describe('runPc against the fake ssh', () => {
         expect(lines[0]).toMatch(/^e2e owed: reason=queue-busy job=raw-\S+ sha=[0-9a-f]{7} ahead=3 waited=60s specs=a\.spec\.ts b\.spec\.ts$/);
       });
 
+      it('short lane, PC only, still queued past the bound: exit 95 "busy, owed", job cancelled, no Mac run', async () => {
+        const q = fakeQueue();
+        q.ahead = () => Promise.resolve(4);
+        const { code, io, err } = await run(['run', 'a.spec.ts'], q, { ...ENV, TTE_E2E_VIA_QUEUE: 'short', TTE_E2E_SHORT_BUSY_WAIT_SEC: '60' });
+        expect(code).toBe(95);
+        expect(q.cancels).toHaveLength(1);
+        expect(io.macRuns).toEqual([]);
+        expect(err.text()).toMatch(/e2e busy, owed: short lane still queued after 60 s/);
+        expect(err.text()).toContain('e2e owed: reason=queue-busy');
+      });
+
       it('a router cancelled while queued prints the e2e owed line and still exits 130', async () => {
         const q = fakeQueue();
         q.waitRaw = () => new Promise<number>(() => undefined);
