@@ -67,12 +67,12 @@ export const REDMAIN_INTERVAL_SEC = 600;
 
 /** Push deadline tick (push-deadline.ts tick, owner 2026-12-14: origin/main must move every 24 h) every 20 min: pre-run re-verify by day, push from evidence or a RED alarm at 20 h. Installed by default; interval job, no Hour key. A no-op while `.claude/push-deadline.off` exists. Reuses the pc-gate plist template; its timeout covers one re-verify run. */
 export const PUSH_DEADLINE_JOB: Job = { label: 'dev.tte.push-deadline-tick', script: 'tools/ci/push-deadline.ts', subcommand: 'tick', hour: 0, minute: 0 };
-export const PUSH_DEADLINE_INTERVAL_SEC = 1200;
-export const PUSH_DEADLINE_TIMEOUT_SEC = 5400;
+const PUSH_DEADLINE_INTERVAL_SEC = 1200;
+const PUSH_DEADLINE_TIMEOUT_SEC = 5400;
 
 /** Disk guard (disk-guard-90pct.sh) every 30 min. Installed by default; its own template (REPO and HOME only), so it is rendered apart from the nightly jobs. */
 export const DISK_GUARD_JOB: Job = { label: 'dev.tte.disk-guard', script: 'tools/ci/disk-guard-90pct.sh', subcommand: 'run', hour: 0, minute: 0 };
-export const DISK_GUARD_INTERVAL_SEC = 1800;
+const DISK_GUARD_INTERVAL_SEC = 1800;
 export const DISK_GUARD_TMPL = 'tools/ci/launchd/dev.tte.disk-guard.plist.template';
 
 /** Red detector tick (detect-tick.ts) every 5 min (its own INTERVAL_S; the asleep gap is twice that), run through tte-run.sh so it writes the beat `detect-tick`. Installed by default; its own template (no SUBCOMMAND), interval job, no Hour key. */
@@ -135,7 +135,7 @@ export function templateFor(job: Job, t: { nightly: string; metrics: string; pcG
   return PUSH_SLOT_JOBS.includes(job) && t.push !== undefined ? t.push : job === DETECT_JOB ? t.detect : job === DISK_GUARD_JOB ? t.disk : job === PC_GATE_JOB || job === REDMAIN_JOB || job === PUSH_DEADLINE_JOB ? t.pcGate : job === METRICS_JOB || job === WATCH_JOB ? t.metrics : t.nightly;
 }
 
-export const CHECK_RED_EXIT = 3;
+const CHECK_RED_EXIT = 3;
 
 /** Replaces the `<string>` after `<key>PATH</key>` with a fixed token, so a differing shell PATH is not "stale". */
 export function normalisePlistPath(plist: string): string {

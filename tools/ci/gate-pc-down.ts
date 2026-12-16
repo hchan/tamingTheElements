@@ -11,9 +11,9 @@ import { PROBE_TOTAL_MS, cacheFile, keyOf, probe, readCache, writeCache, type Pr
 import { flagFileFor, flagVerdict, writeFlag } from './pc-flag';
 import type { Remote } from './pc-remote';
 
-export const EXIT_PC_DOWN = 94;
+const EXIT_PC_DOWN = 94;
 export const PC_DOWN_LINE = 'PC down (unreachable): not running; do not fall back to the Mac (owner rule); retry later';
-export const PROBE_TTL_SEC = 60;
+const PROBE_TTL_SEC = 60;
 export const PROBE_TIMEOUT_MS = PROBE_TOTAL_MS; // same 3-try budget as pc:probe (one source of truth)
 
 /** Pure verdict: the exit code to stop with (and its line), or undefined to carry on. */

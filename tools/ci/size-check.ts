@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const DEFAULT_DIST = resolve(here, '../../dist');
+const DEFAULT_DIST = resolve(here, '../../dist');
 
 export interface Measured {
   /** Chunk name without hash, e.g. `index` for `assets/index-BRhiXssy.js`. */
