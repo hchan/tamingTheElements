@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { START } from './parity/helpers';
-import { waitFor } from './support/wait';
+import { frames, waitFor } from './support/wait';
 
 // Power points enabled in `?ff=boardDemo` (ideas/done/archon-power-points.md): the held readout shows. Shot goes to
 // .scratch/board-power-points/ (or $SHOT_DIR).
@@ -15,7 +15,7 @@ test('board demo shows the power points held readout', async ({ page }, info) =>
   await canvas.waitFor();
   await waitFor(page, 'the held readout', "window.__TTE__?.board?.heldText().startsWith('Power points held:') === true");
   expect(await page.evaluate('window.__TTE__.board.heldText()')).toMatch(/^Power points held: \d+ - \d+ of \d+$/);
-  await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+  await frames(page);
   mkdirSync(DIR, { recursive: true });
   const png = await canvas.screenshot({ path: `${DIR}/board-power-points.png` });
   await info.attach('board-power-points', { body: png, contentType: 'image/png' });
