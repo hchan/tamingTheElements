@@ -1,14 +1,14 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { mergeLockLog, MERGE_LEASE_LOG } from '../../tools/ci/nightly-fix-land';
 import { afterEach, describe, expect, it } from 'vitest';
 import { acquireLock, DEFAULT_MAX_AGE_MS, makeOwner } from '../../tools/ci/gate-locks';
+import { scratchDir } from './helpers/scratch-root';
 import { lockedMessage, lockRootFor, MERGE_LOCK, MERGE_LOCK_MAX_AGE_MS, riskLaneLine, withMergeLock } from '../../tools/ci/merge-queue-pure';
 
 const dirs: string[] = [];
 const root = (): string => {
-  const d = mkdtempSync(join(tmpdir(), 'tte-mq-'));
+  const d = scratchDir('tte-mq-');
   dirs.push(d);
   const r = lockRootFor(d);
   mkdirSync(r, { recursive: true });

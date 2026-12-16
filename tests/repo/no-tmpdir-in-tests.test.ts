@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 
 /** Tests must not use os.tmpdir() (repo rule: no /tmp); fixtures go under the gitignored .scratch/. */
-const LEGACY_TMPDIR_USERS = [
-  'merge-queue-no-laptop-gates.test.ts',
-  'merge-queue-optimistic.test.ts',
-  'merge-queue-lock.test.ts',
-];
+const LEGACY_TMPDIR_USERS: string[] = [];
 const SELF = 'no-tmpdir-in-tests.test.ts';
 const SKIP_DIRS = new Set(['node_modules', '.scratch', '.git']);
 const ROOTS = ['src', 'tools', 'tests'];
@@ -53,8 +49,12 @@ describe('tmpdir ban', () => {
     writeFileSync(join(nested, 'x.test.ts'), "import { tmpdir } from 'node:os';\nconst d = tmpdir();\n");
     mkdirSync(join(root, 'tests', 'node_modules'), { recursive: true });
     writeFileSync(join(root, 'tests', 'node_modules', 'y.test.ts'), 'tmpdir();\n');
-    const { scanned, bad } = findTmpdirUsers(root);
-    expect(scanned).toBe(1);
-    expect(bad).toEqual([join('tests', 'a', 'b', 'x.test.ts')]);
+    try {
+      const { scanned, bad } = findTmpdirUsers(root);
+      expect(scanned).toBe(1);
+      expect(bad).toEqual([join('tests', 'a', 'b', 'x.test.ts')]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
