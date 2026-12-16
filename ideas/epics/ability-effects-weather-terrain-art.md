@@ -20,7 +20,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [shards-of-ice-no-hits](../done/shards-of-ice-no-hits.md): Curomo Shards of Ice scores no hits. pnpm ability:usage shows Curomo's slot 1 (shards-of-ice, omni) cast 175 times (2 seeds x 66 pairings) with 0 hitConfirmed events and 3% uptime, while 
 - [buff-debuff-animation](../done/buff-debuff-animation.md) (in progress): Better animation for buffs and debuffs, on the heroes and on the HUD. Owner request (2026-11-13): "I need better animation on the buffs and debuffs on the heroes and on the HUD."
 - [crowd-control-animations](../done/crowd-control-animations.md) (done): Crowd-control animations (dazed, snagged, iced, ...) and matching abilities. Owner idea (2026-11-14): the opponent needs a visible animation when dazed, snagged, iced and so on, and we should create the corresponding abilities.
-- [pseudo-3d-ability-and-status-animations](../brainstorm/pseudo-3d-ability-and-status-animations.md) (in progress): Pseudo-3D animations for abilities, specials and status effects. Owner, 2026-11-15: "maybe we can have SOME 3d ...
+- [pseudo-3d-ability-and-status-animations](../done/pseudo-3d-ability-and-status-animations.md) (in progress): Pseudo-3D animations for abilities, specials and status effects. Owner, 2026-11-15: "maybe we can have SOME 3d ...
 - [glow-aura-y-anchor](../done/glow-aura-y-anchor.md): Glow and aura y anchor. WALL-3a re-centred glow and aura on the drawn body in x only (Q11 decision);
 - [pose-vfx-anchor-k2](../done/pose-vfx-anchor-k2.md): Pose VFX anchors at k=2. Pose-layer effects anchor on sim coordinates, not the k=2 fit box.
 - [floor-tags-1](../done/floor-tags-1.md) (in progress): FLOOR-TAGS-1: floor chips stay whole and off heads. Source: ideas/done/qa-r73-findings.md item 3 (chips such as "WATER +HP" cut off at the view edge or hidden under a drawn head).
@@ -49,7 +49,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AE-2 Status animations and anchors
 
-- Members: [buff-debuff-animation](../done/buff-debuff-animation.md), [crowd-control-animations](../done/crowd-control-animations.md), [pseudo-3d-ability-and-status-animations](../brainstorm/pseudo-3d-ability-and-status-animations.md), [glow-aura-y-anchor](../done/glow-aura-y-anchor.md), [pose-vfx-anchor-k2](../done/pose-vfx-anchor-k2.md)
+- Members: [buff-debuff-animation](../done/buff-debuff-animation.md), [crowd-control-animations](../done/crowd-control-animations.md), [pseudo-3d-ability-and-status-animations](../done/pseudo-3d-ability-and-status-animations.md), [glow-aura-y-anchor](../done/glow-aura-y-anchor.md), [pose-vfx-anchor-k2](../done/pose-vfx-anchor-k2.md)
 - Size: L
 - Shared files: src/game/fx/* (status-fx*, cc-fx*), pose-layer.ts
 - Flags: needs browser/e2e, owner art review
@@ -88,7 +88,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 - [element-gems-powerups](../done/element-gems-powerups.md): Element gems and random power-ups. Owner idea (2026-11-14). Each element stage holds 3 gems, scattered at random on the map.
 - [idle-element-auras](../done/idle-element-auras.md): Idle animation and element auras for every hero. Owner idea (2026-11-14): even when standing still, every elemental should animate, and each hero should have its own animation.
 - Members: [ability-telegraphs](../done/ability-telegraphs.md), [qa-r22-fire-earth-telegraph-still-weak](../done/qa-r22-fire-earth-telegraph-still-weak.md), [shards-of-ice-no-hits](../done/shards-of-ice-no-hits.md), [trap-decal-edge-cut](../done/trap-decal-edge-cut.md)
-- Members: [buff-debuff-animation](../done/buff-debuff-animation.md), [crowd-control-animations](../done/crowd-control-animations.md), [pseudo-3d-ability-and-status-animations](../brainstorm/pseudo-3d-ability-and-status-animations.md), [glow-aura-y-anchor](../done/glow-aura-y-anchor.md), [pose-vfx-anchor-k2](../done/pose-vfx-anchor-k2.md)
+- Members: [buff-debuff-animation](../done/buff-debuff-animation.md), [crowd-control-animations](../done/crowd-control-animations.md), [pseudo-3d-ability-and-status-animations](../done/pseudo-3d-ability-and-status-animations.md), [glow-aura-y-anchor](../done/glow-aura-y-anchor.md), [pose-vfx-anchor-k2](../done/pose-vfx-anchor-k2.md)
 - Members: [floor-tags-1](../done/floor-tags-1.md), [own-element-tile-effects](../done/own-element-tile-effects.md), [grim-arena-environments](../done/grim-arena-environments.md), [tilemap-environments](../done/tilemap-environments.md), [qa-arena-art-and-stage-choice](../done/qa-arena-art-and-stage-choice.md)
 - Members: [weather-particle-art](../done/weather-particle-art.md), [idle-element-auras](../done/idle-element-auras.md), [idle-echo-afterimage](../done/idle-echo-afterimage.md)
 - Members: [dynamic-weather-during-match](../done/dynamic-weather-during-match.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [element-gems-powerups](../done/element-gems-powerups.md)
