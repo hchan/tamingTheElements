@@ -25,8 +25,12 @@ import type { EventSink } from '../events';
  * Cooldowns are booked on the caster per ability slot (primary 0, secondary 1) like the other cast systems.
  */
 export function castSelf(world: SimWorld, sink: EventSink, team: number, slot: number, tick: number): void {
+  castSelfAs(world, sink, team, controlledId(world, team), slot, tick);
+}
+
+/** `castSelf` for an explicit caster (the tag entrance casts as the entering hero, not the controlled one). */
+export function castSelfAs(world: SimWorld, sink: EventSink, team: number, caster: number, slot: number, tick: number): void {
   const s = world.state;
-  const caster = controlledId(world, team);
   if (caster < 0 || !canAct(world, caster) || isSilenced(s, caster)) return;
   const abilityId = slotAbility(s, caster, slot);
   const def = ABILITY_DEFS.find((d) => d.id === abilityId);

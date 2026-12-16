@@ -78,6 +78,7 @@ const ALLOWED: Record<string, string> = {
     'test helper (kit/rig), imported only by tests by design',
   'src/ui/screens/tour-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/ui/tab-wrap-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/ui/typed-byid-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
 };
 
 describe('no src/game or src/ui module is imported only by tests', () => {

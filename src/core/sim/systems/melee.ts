@@ -271,8 +271,12 @@ function updateEffect(world: SimWorld, id: number, tick: number): void {
 }
 
 export function castMelee(world: SimWorld, sink: EventSink, team: number, slot: number, tick: number): void {
+  castMeleeAs(world, sink, team, controlledId(world, team), slot, tick);
+}
+
+/** `castMelee` for an explicit caster (the tag entrance casts as the entering hero, not the controlled one). */
+export function castMeleeAs(world: SimWorld, sink: EventSink, team: number, caster: number, slot: number, tick: number): void {
   const s = world.state;
-  const caster = controlledId(world, team);
   if (caster < 0 || !canAct(world, caster) || isSilenced(s, caster)) return;
   const abilityId = slotAbility(s, caster, slot);
   const defId = abilityId === undefined ? undefined : DEF_INDEX.get(abilityId);

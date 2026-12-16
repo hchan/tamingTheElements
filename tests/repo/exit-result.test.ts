@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { exitToResult, INFRA_LOST_CODES, NOT_RUN_CODES } from '../../tools/ci/exit-result';
+import { exitToResult, TEARDOWN_HANG_CODES, INFRA_LOST_CODES, NOT_RUN_CODES } from '../../tools/ci/exit-result';
+
+import { classify } from '../../tools/ci/e2e-result';
+import { analyzeFailure, failureLines } from '../../tools/ci/pc-gate-failure';
 
 describe('exitToResult', () => {
   it('0 is the only ok, with full coverage', () => {
@@ -12,6 +15,19 @@ describe('exitToResult', () => {
   });
   it.each(INFRA_LOST_CODES)('%i is infra-lost', (c) => {
     expect(exitToResult(c).verdict).toBe('infra-lost');
+  });
+  it('125 is the vitest teardown hang: not-run, never red, never infra-lost, 124 stays infra-lost', () => {
+    expect(TEARDOWN_HANG_CODES).toEqual([125]);
+    expect(exitToResult(125).verdict).toBe('not-run');
+    expect(classify(125).name).toBe('vitest teardown hang');
+    expect(classify(124).name).toBe('hard-timeout');
+    expect(exitToResult(124).verdict).toBe('infra-lost');
+    expect(exitToResult(1).verdict).toBe('red');
+  });
+  it('pc:gate status shows the reason for a 125 job', () => {
+    const f = analyzeFailure('RUN v4\n', 125, 'test', 'raw-9', (s) => s);
+    expect(f.cause).toBe('vitest teardown hang');
+    expect(failureLines(f).join('\n')).toContain('exit 125: vitest teardown hang');
   });
   it.each([1, 7, 42, 137, 254, -1, 1.5, Number.NaN, null, undefined])('unknown %s maps to a failure, never ok', (c) => {
     const r = exitToResult(c);

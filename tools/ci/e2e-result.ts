@@ -2,6 +2,9 @@ import type { Verdict } from './result';
 
 /** Typed e2e router result (pure: no fs, no Date). Codes follow tools/ci/e2e-route.ts and docs/TESTING.md. */
 export const RUN_SHA_MISMATCH = 99;
+/** Exit set by the vitest teardown-hang watchdog (tools/ci/pc-job.ts, vitest-hang-detect.ts HANG_EXIT): its own verdict name, neither a test failure nor infra-lost. */
+export const TEARDOWN_HANG_EXIT = 125;
+export const VITEST_TEARDOWN_HANG = 'vitest teardown hang';
 
 export interface E2eExit {
   name: string;
@@ -27,6 +30,7 @@ export const E2E_EXITS: Readonly<Record<number, E2eExit>> = {
   98: { name: 'line-filter-rejected', verdict: 'usage', builderNext: 'pass the whole spec file and filter with --grep', coordNext: 'none' },
   [RUN_SHA_MISMATCH]: { name: 'run-sha-mismatch', verdict: 'not-run', builderNext: STOP, coordNext: 'the run tested another sha than HEAD; rerun on the right sha' },
   124: { name: 'hard-timeout', verdict: 'infra-lost', builderNext: STOP, coordNext: 'report the timeout; rerun once alone' },
+  [TEARDOWN_HANG_EXIT]: { name: VITEST_TEARDOWN_HANG, verdict: 'not-run', builderNext: STOP, coordNext: 'a vitest worker hung after its tests ended and the watchdog killed it: not a test failure; rerun once, then file the hanging file' },
   130: { name: 'cancelled', verdict: 'not-run', builderNext: STOP, coordNext: 'resubmit if the cancel was not intended' },
   255: { name: 'ssh-gave-up', verdict: 'infra-lost', builderNext: STOP, coordNext: 'run pnpm pc:probe; check the ssh alias' },
 };

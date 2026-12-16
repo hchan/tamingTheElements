@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Size rule for the presentation layers (src/ui, src/game): a non-test .ts file stays within LIMIT physical lines
+// Size rule for the presentation layers (src/ui, src/game) and the CI tooling (tools/ci): a non-test .ts file stays within LIMIT physical lines
 // (wc -l). Files already over it are grandfathered at their size in tools/ci/size-grandfather.json:
 //  - growth fails; raising a cap needs a stated reason in the commit (like a golden re-record);
 //  - a file that dropped to LIMIT or less is stale: remove its entry;
@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { repoRoot as root } from './helpers/repo-root';
 const LIMIT = 500;
 const SLACK = 40;
+const ROOTS = ['src/ui', 'src/game', 'tools/ci'];
 const MAX_LONG_FUNCTION_FILES = 0;
 
 interface Grandfather {
@@ -30,16 +31,17 @@ function lineCount(file: string): number {
   return text === '' ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
 }
 
-const files = execFileSync('git', ['ls-files', 'src/ui', 'src/game'], {
+const files = execFileSync('git', ['ls-files', ...ROOTS], {
   cwd: root,
   encoding: 'utf8', timeout: 30_000,
 })
   .split('\n')
   .filter((f) => f.endsWith('.ts') && !/\.(test|spec)\.ts$/.test(f) && !f.endsWith('.d.ts'));
 
-describe('size rule: src/ui and src/game', () => {
+describe('size rule: src/ui, src/game and tools/ci', () => {
   it('finds the source files', () => {
     expect(files.length).toBeGreaterThan(50);
+    expect(files.some((f) => f.startsWith('tools/ci/'))).toBe(true);
   });
 
   it.each(files)('%s is within its size cap', (f) => {

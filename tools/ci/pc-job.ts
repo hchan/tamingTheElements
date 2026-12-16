@@ -3,10 +3,11 @@
  * the PC and run there by tools/ci/pc-remote.ts; nothing is quoted through Windows (the upload is a tar stream).
  * Only $HOME-relative paths appear: no host, user, address or Mac path is ever rendered.
  * Exit codes written by job.sh: 92 bundle rejected, 93 killed by the memory guard, 95 busy (lock/load/RAM wait
- * timed out), 96 frame preflight, 97 clone missing or disk low, 98 sha unknown, 99 install failed, 124 hard timeout,
+ * timed out), 125 vitest teardown hang (gate jobs), 96 frame preflight, 97 clone missing or disk low, 98 sha unknown, 99 install failed, 124 hard timeout,
  * otherwise the command's own. Files next to job.sh: pgid, status.json, health.csv, output.log, out/.
  */
 import { createHash } from 'node:crypto';
+import { HANG_EXIT, HANG_IDLE_SEC } from './vitest-hang-detect';
 
 /** Header of health.csv (sampled every 30 s by job.sh; cores is nproc, constant per run). */
 export const HEALTH_HEADER = 'ts,load1,memavail_mb,gpu_temp,gpu_util,cores';
@@ -170,6 +171,23 @@ echo "${HEALTH_HEADER}" > "$JOB/health.csv"
 SAMPLER=$!`;
 }
 
+/** Section 5b (gate jobs): the vitest teardown hang watchdog; sets WATCHDOG. Kills the job group early with exit ${HANG_EXIT} instead of waiting out the cap. */
+function hangWatchdogSection(): string {
+  return `# 5b. Hang watchdog (pc-gate-vitest-teardown-hang-watchdog): all test files reported, no output for ${HANG_IDLE_SEC} s, no Test Files summary.
+(
+  while sleep 15; do
+    idle=$(( $(date +%s) - $(stat -c %Y "$OUT/output.log" 2>/dev/null || date +%s) ))
+    [ "$idle" -ge ${HANG_IDLE_SEC} ] || continue
+    if why=$(tail -n 400 "$OUT/output.log" | node_modules/.bin/tsx tools/ci/vitest-hang-watchdog.ts --idle "$idle" 2>/dev/null); then
+      echo "$why (killing the stage early, exit ${HANG_EXIT}; process tree follows)"
+      ps -eo pid,ppid,etimes,args --forest 2>/dev/null | grep -E 'vitest|node' | grep -v grep | head -30
+      touch "$JOB/killed-hang"; kill -TERM -- "-$PGID" 2>/dev/null
+    fi
+  done
+) &
+WATCHDOG=$!`;
+}
+
 /** The start.sh text: detached by default, foreground with "fg". */
 function renderStartSh(id: string): string {
   return `#!/bin/bash
@@ -260,7 +278,7 @@ PGID=$$
 PENDING=$BASE/locks/unit.gate-pending; PENDING_MINE=0
 mkdir -p "$OUT/test-results" "$OUT/fetch" "$BASE/locks"
 echo $$ > "$JOB/pgid"; cp "$JOB/pgid" "$JOB/pid"
-T0=$SECONDS; TQ=0; TS=0; TR=0; SAMPLER=0; HOLDING=0
+T0=$SECONDS; TQ=0; TS=0; TR=0; SAMPLER=0; WATCHDOG=0; HOLDING=0
 # The commit actually checked out in the lane clone (git rev-parse HEAD after the checkout); status.json carries it, or why it is unknown.
 TESTED_SHA=""; SHA_REASON="job ended before the checkout"
 ${gate ? '' : 'export TTE_E2E_LOCAL=1\n'}export TMPDIR=$BASE/${lane.tmp}
@@ -276,7 +294,9 @@ finish() { # rc: record status, stop helpers, kill stray browsers and children
   cp "$JOB/health.csv" "$OUT/health.csv" 2>/dev/null
   trap '' TERM
   [ "$SAMPLER" -gt 0 ] && kill "$SAMPLER" 2>/dev/null
+  [ "$WATCHDOG" -gt 0 ] && kill "$WATCHDOG" 2>/dev/null
   [ -f "$JOB/killed-mem" ] && rc=93
+  [ -f "$JOB/killed-hang" ] && rc=${HANG_EXIT}
   # Invariant: a green job always names the sha it tested; a green with none (the checkout never ran) is red, never an anonymous pass.
   [ "$rc" = 0 ] && [ -z "$TESTED_SHA" ] && { echo "job ended green without a tested sha"; rc=98; }
   case $rc in 0) res=ok ;; 1) res=fail ;; esac
@@ -355,6 +375,8 @@ fi` : ':'}
 ${gate ? LEFTOVER_SLEEP_REAP : ':'}
 
 ${samplerSection(lane)}
+
+${gate ? hangWatchdogSection() : ':'}
 
 # 6. Run.
 status running 0 pending
