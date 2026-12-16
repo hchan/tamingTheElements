@@ -103,17 +103,9 @@ export const NEWER_TRAP_OWNERS = { chime: CHIME_OWNER, shell: SHELL_OWNER, devil
 
 /** Player-facing name of a hero signature slot-3 trap when that hero flag is on, else undefined. */
 export function signatureTrapName(hero: string, flags: SignatureTrapFlags = REAL_TRAP_FLAGS): string | undefined {
-  if (flags.tusks && hero === TUSK_OWNER) return 'Grave Tusks';
-  if (flags.leech && hero === LEECH_OWNER) return 'Brine Leech';
-  if (flags.maw && hero === MAW_OWNER) return 'Ashen Maw';
-  if (flags.lava && hero === LAVA_OWNER) return 'Lava Crack';
-  if (flags.slime && hero === SLIME_OWNER) return 'Bloat Slime';
-  if (flags.urchin && hero === URCHIN_OWNER) return 'Rime Urchin';
+  const on = (flag: boolean | undefined, owner: string): boolean => flag === true && hero === owner;
   const text = (owner: string): string | undefined => SIGNATURE_TRAP_TEXT[owner]?.name;
-  if (flags.chime === true && hero === CHIME_OWNER) return text(hero);
-  if (flags.shell === true && hero === SHELL_OWNER) return text(hero);
-  if (flags.devil === true && hero === DEVIL_OWNER) return text(hero);
-  if (flags.flutter === true && hero === FLUTTER_OWNER) return text(hero);
-  if (flags.gnarl === true && hero === GNARL_OWNER) return text(hero);
+  if (on(flags.tusks, TUSK_OWNER) || on(flags.leech, LEECH_OWNER) || on(flags.maw, MAW_OWNER) || on(flags.lava, LAVA_OWNER) || on(flags.slime, SLIME_OWNER) || on(flags.urchin, URCHIN_OWNER)) return text(hero);
+  if (on(flags.chime, CHIME_OWNER) || on(flags.shell, SHELL_OWNER) || on(flags.devil, DEVIL_OWNER) || on(flags.flutter, FLUTTER_OWNER) || on(flags.gnarl, GNARL_OWNER)) return text(hero);
   return undefined;
 }
