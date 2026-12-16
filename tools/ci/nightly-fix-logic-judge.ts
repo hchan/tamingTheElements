@@ -162,17 +162,27 @@ export function titlePassed(json: unknown, ref: TestRef): boolean {
   for (const s of ((json ?? {}) as { suites?: unknown[] }).suites ?? []) walk(s as Parameters<typeof walk>[0], '');
   return seen && ok;
 }
-/** Why a stopped classification retry could not run: names the cause class, the router exit and a short redacted tail (no host, IP or URL). */
-export function retryStopReason(r: ChildResult & { readonly stderr?: string; readonly stdout?: string }): string {
+export type RetryStopCause = 'auth' | 'sha-mismatch' | 'pc-unreachable' | 'pc-busy' | 'ran-and-timed-out' | 'queued-never-started' | 'router-stopped';
+type StopInput = ChildResult & { readonly stderr?: string; readonly stdout?: string };
+/** Cause class of a stopped classification retry (from router exit, signal, timeout and output). */
+export function retryStopCause(r: StopInput): RetryStopCause {
   const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
-  const tail = redact(out).replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>').split('\n').map((l) => l.trim()).filter(Boolean).slice(-3).join(' | ').slice(-200);
   const started = /\b(running|started|passed|failed)\b/i.test(out);
-  const cause = /\b(auth|publickey|permission denied|401|403)\b/i.test(out) ? 'auth'
+  return /\b(auth|publickey|permission denied|401|403)\b/i.test(out) ? 'auth'
     : r.code === 99 ? 'sha-mismatch'
       : r.code === 94 ? 'pc-unreachable'
         : r.code === 95 ? 'pc-busy'
           : r.timedOut || r.signal ? (started ? 'ran-and-timed-out' : 'queued-never-started')
             : 'router-stopped';
+}
+/** Exactly one bounded re-submit is allowed, only for a retry that never got a PC slot, and only when the full reduced timeout still ends before the deadline. */
+export const shouldResubmitRetry = (r: StopInput, alreadyResubmitted: boolean, timeoutLeftMs: number, reducedMs: number): boolean =>
+  !alreadyResubmitted && retryStopCause(r) === 'queued-never-started' && timeoutLeftMs >= reducedMs;
+/** Why a stopped classification retry could not run: names the cause class, the router exit and a short redacted tail (no host, IP or URL). */
+export function retryStopReason(r: StopInput): string {
+  const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
+  const tail = redact(out).replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>').split('\n').map((l) => l.trim()).filter(Boolean).slice(-3).join(' | ').slice(-200);
+  const cause = retryStopCause(r);
   return `router exit ${String(r.code)}${r.signal ? ` (${r.signal})` : ''}${r.timedOut ? ' (timed out)' : ''}, cause ${cause}: the retry could not run${tail ? `; stderr tail: ${tail}` : ''}`;
 }
 /** After a re-run exit other than green (0) or red (1) the whole loop stops (89/94/95/96 and anything unknown). */

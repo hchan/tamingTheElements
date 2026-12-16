@@ -10,6 +10,8 @@ export const NIGHT_SPEND_CAP_USD = 150;
 export const PER_FAILURE_SPEND_CAP_USD = NIGHT_SPEND_CAP_USD / 3;
 export const ROUND_TIMEOUT_MS = 25 * 60_000;
 export const RERUN_TIMEOUT_MS = 40 * 60_000;
+/** The one re-submit of a classification retry that was queued and never started (nightly-retry-queue-starved-resubmit). */
+export const RESUBMIT_TIMEOUT_MS = 20 * 60_000;
 export const GATE_TIMEOUT_MS = 90 * 60_000;
 /** Absolute cap of one run; the real stop is `deadlineFor` (07:00 for a night run, 22:00 for a manual daytime run). */
 export const MAX_RUN_MS = 6 * 3600_000;

@@ -6,7 +6,7 @@ import { gateRedLine, takeGateReds } from './nightly-fix-gate-reds';
 import { readStatus } from './nightly-e2e';
 import {
   blockingReds, buildPrompt, claudeEnv, preflightArgs, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures, LOCK_STALE_MS,
-  GATE_TIMEOUT_MS, knownRedProposal, mergeSubject, noPushEnv, redsVerdict, RERUN_TIMEOUT_MS, rerunStops, retryStopReason, shouldRun, specPath, statusIsThisNights, statusUsable,
+  GATE_TIMEOUT_MS, knownRedProposal, mergeSubject, noPushEnv, redsVerdict, RERUN_TIMEOUT_MS, RESUBMIT_TIMEOUT_MS, rerunStops, retryStopReason, shouldResubmitRetry, shouldRun, specPath, statusIsThisNights, statusUsable,
   type ClassifiedRed, type Failure, type FailureResult, type FixState, type FixStatus, type RetryOutcome,
 } from './nightly-fix-logic';
 import { errTails, FIX_WT, MERGE_WT, pcRetryEnv, readFixStatus, rerunArgs, writeFixStatus } from './nightly-fix-state';
@@ -196,7 +196,10 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   const retryJson = join(d.statusDir, 'nightly-fix-classify.json');
   rmSync(retryJson, { force: true });
   const specs = [...new Set(stillRed.map((f) => specPath(f.file)))];
-  const rr = sh(fixWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specs], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now(), off), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: retryJson }));
+  const runRetry = (ms: number) => sh(fixWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specs], capTimeout(ms, startMs, d.now(), off), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: retryJson }));
+  let rr = runRetry(RERUN_TIMEOUT_MS);
+  // Queued and never started: one bounded re-submit that still ends before the hard stop.
+  if (rerunStops(rr) && shouldResubmitRetry(rr, false, capTimeout(RESUBMIT_TIMEOUT_MS, startMs, d.now(), off), RESUBMIT_TIMEOUT_MS)) rr = runRetry(RESUBMIT_TIMEOUT_MS);
   let retry: RetryOutcome;
   if (rerunStops(rr)) retry = { kind: 'stopped', reason: retryStopReason(rr) };
   else {

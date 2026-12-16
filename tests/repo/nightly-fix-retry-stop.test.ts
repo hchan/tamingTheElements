@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyReds, retryStopReason } from '../../tools/ci/nightly-fix-logic';
+import { classifyReds, RERUN_TIMEOUT_MS, RESUBMIT_TIMEOUT_MS, retryStopReason, shouldResubmitRetry } from '../../tools/ci/nightly-fix-logic';
 
 const red = [{ file: 'tests/e2e/a.spec.ts', title: 'a' }];
 
@@ -20,5 +20,21 @@ describe('classification retry stop evidence', () => {
     expect(retryStopReason({ code: 99 })).toMatch(/router exit 99, cause sha-mismatch/);
     expect(retryStopReason({ code: 94 })).toContain('cause pc-unreachable');
     expect(retryStopReason({ code: 2, stderr: 'Permission denied (publickey)' })).toContain('cause auth');
+  });
+});
+
+describe('one bounded re-submit of a starved retry', () => {
+  const starved = { code: 1, signal: 'SIGKILL' as const, timedOut: true, stderr: 'queued behind 2 jobs' };
+  it('re-submits a queued-never-started retry once, only with the reduced timeout left', () => {
+    expect(shouldResubmitRetry(starved, false, RESUBMIT_TIMEOUT_MS, RESUBMIT_TIMEOUT_MS)).toBe(true);
+    expect(shouldResubmitRetry(starved, true, RESUBMIT_TIMEOUT_MS, RESUBMIT_TIMEOUT_MS)).toBe(false);
+    expect(shouldResubmitRetry(starved, false, RESUBMIT_TIMEOUT_MS - 1, RESUBMIT_TIMEOUT_MS)).toBe(false);
+  });
+  it('never re-submits other causes', () => {
+    expect(shouldResubmitRetry({ code: 1, timedOut: true, stdout: 'running 3 tests' }, false, 1e9, RESUBMIT_TIMEOUT_MS)).toBe(false);
+    expect(shouldResubmitRetry({ code: 94 }, false, 1e9, RESUBMIT_TIMEOUT_MS)).toBe(false);
+  });
+  it('reduced timeout is shorter than the first retry', () => {
+    expect(RESUBMIT_TIMEOUT_MS).toBeLessThan(RERUN_TIMEOUT_MS);
   });
 });
