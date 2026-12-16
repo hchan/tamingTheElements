@@ -129,9 +129,17 @@ function tsFiles(dir: string): string[] {
   });
 }
 
+const VISUAL = join(ROOT, 'tests/visual');
+
 const inlined = tsFiles(E2E)
   .map((p) => relative(E2E, p))
   .filter((rel) => rel !== HELPER && inlinesRaf(readFileSync(join(E2E, rel), 'utf8')))
+  .sort();
+
+/** tests/visual specs (run by hand) use the shared helper too; no allowlist. */
+const visualInlined = tsFiles(VISUAL)
+  .map((p) => relative(VISUAL, p))
+  .filter((rel) => inlinesRaf(readFileSync(join(VISUAL, rel), 'utf8')))
   .sort();
 
 describe('e2e inline rAF guard', () => {
@@ -149,6 +157,11 @@ describe('e2e inline rAF guard', () => {
 
   it('no e2e file outside the allowlist inlines an rAF wait (use `frames` or `framesN` from support/wait.ts)', () => {
     expect(inlined.filter((f) => !NOT_YET_MIGRATED.includes(f))).toEqual([]);
+  });
+
+  it('no tests/visual file inlines an rAF wait (import `frames` from ../e2e/support/wait)', () => {
+    expect(tsFiles(VISUAL).length).toBeGreaterThan(3);
+    expect(visualInlined).toEqual([]);
   });
 
   it('the allowlist has no stale entries (remove a file once it is migrated)', () => {
