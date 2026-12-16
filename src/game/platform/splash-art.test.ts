@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyBackdrop, loadSplashIndex, resetSplashIndexCache, splashPath, splashUrl, TITLE_PATH, type FetchLike } from './splash-art';
+import { applyBackdrop, loadSplashIndex, resetSplashIndexCache, splashPath, STAGE_ELEMENT_LIST, splashUrl, TITLE_PATH, type FetchLike } from './splash-art';
 
 const fakeNode = () => {
   const props = new Map<string, string>();
@@ -63,5 +63,23 @@ describe('splash-art', () => {
     const v = fakeNode();
     await applyBackdrop(v, 'plate', 'void', '/', f);
     expect(v.dataset['splash']).toBeUndefined();
+  });
+  it('a JSON null body is an empty index, not a crash', async () => {
+    expect(await loadSplashIndex('/', () => Promise.resolve({ ok: true, json: () => Promise.resolve(null) }))).toEqual({});
+    expect(splashPath(await loadSplashIndex('/', okFetch()), 'plate', 'fire')).toBe('img/arena-art/arena-fire.webp');
+  });
+  it('a stale failed fetch does not evict a newer cached index', async () => {
+    let failOld: (e: Error) => void = () => undefined;
+    const old = loadSplashIndex('/', () => new Promise((_, rej) => { failOld = rej; }));
+    resetSplashIndexCache();
+    const f = okFetch();
+    await loadSplashIndex('/', f);
+    failOld(new Error('late'));
+    expect(await old).toEqual({});
+    await loadSplashIndex('/', f);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it('lists the stage elements in fixed UI order', () => {
+    expect(STAGE_ELEMENT_LIST).toEqual(['fire', 'water', 'earth', 'air']);
   });
 });
