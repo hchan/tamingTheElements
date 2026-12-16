@@ -28,3 +28,16 @@ Scratch copies with only STATIC_ENABLED on; 2v2 arcade full roster, 16 seeds. On
 | B (duration 40, period 30) | +5.4 | treenoc -2.2, cyclonius +1.4 | 0 -> 0 |
 
 Read: pax rises in this set under both arms (arm A worse than round 1's pooled +2.6, in line with its seed-49 +5.4 outlier), so the pax effect looks like a seed-set-sensitive pairing effect, not a stable +2.6. Arm B is milder here. Nothing is decided; sets 81, 97, 113 still need a run when load allows. Raw JSON was in the worktree `.scratch/` (not committed).
+
+## Round 2, set 81 (pax-static-round2-rest, 2026-12-16)
+
+Same setup as set 65 (scratch copies of src and tools, only `STATIC_ENABLED` true in the arms; arm A duration 40, arm B duration 40 and period 30; 2v2 arcade full roster, 16 seeds, seed 81; run through cpu-slot). No flag flipped on main, no src/core edit. Raw JSON stayed in the worktree `.scratch/` (not committed). pp = arm minus base win rate.
+
+| arm | pax pp (set 81) | other movers (set 81) | stalemates | pax pooled with set 65 (32 seeds) |
+|---|---|---|---|---|
+| A (duration 40) | +2.2 | zephra +4.5, quarrak -1.9, umbrel -1.6, morblass +1.4 | 0 -> 0 | +5.5 (8.7, 2.2) |
+| B (duration 40, period 30) | -0.8 | zephra +3.5, ishimi -1.6, nykra +1.6, umbrel -1.6 | 0 -> 0 | +2.3 (5.4, -0.8) |
+
+Pooled over sets 65 and 81 (simple mean of two equal 16-seed sets, hand computed; the other set-65 movers are in the section above). Zephra: arm A about +3.9 (3.3 and 4.5); arm B at most about +2.5 (set 65 value was under 1.4, set 81 +3.5).
+
+Verdict against the criteria (no hero over 5 pp pooled, pax at or under about 3 pp, stalemates not up): arm A FAILS (pax pooled about +5.5, over 3 and over 5; per set +8.7 and +2.2). Arm B passes on the pooled numbers (pax +2.3, no hero over 5 pp pooled, stalemates 0 and 0) but its set-65 value of +5.4 is a per-set miss, and 32 seeds is still thin (about 3 pp noise per 16-seed set, estimate). Leaning: arm A is NO-GO; arm B is the only candidate and needs sets 97 and 113 before any flip. Nothing flipped, no SIM bump, no golden or baseline touched.
