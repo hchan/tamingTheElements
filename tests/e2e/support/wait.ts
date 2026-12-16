@@ -90,10 +90,16 @@ async function arenaFacts(page: Page, ms = 2_000): Promise<ArenaFacts> {
   }
 }
 
+/**
+ * Default arena wait: above the 30 s action timeout, which the PC full lane hit about 1 run in 10 (cutin lavax, roster24-pick kindrel,
+ * 2026-12-16: scene build plus hero sheet loads on SwiftShader under load), yet below the 60 s default test timeout so the diagnosis still prints.
+ */
+export const ARENA_WAIT_MS = 55_000;
+
 /** Waits for the paused arena (scene Arena, views ready); a timeout names the host load and which half of viewsReady was false. */
 export async function waitForArena(page: Page, opts: WaitOptions = {}): Promise<void> {
   try {
-    await waitFor(page, 'arena ready (scene Arena, views ready)', ARENA_READY, opts);
+    await waitFor(page, 'arena ready (scene Arena, views ready)', ARENA_READY, { timeout: opts.timeout ?? ARENA_WAIT_MS });
   } catch (cause) {
     const detail = arenaTimeoutDetail(loadavg()[0] ?? Number.NaN, await arenaFacts(page));
     const msg = cause instanceof Error ? cause.message : String(cause);
