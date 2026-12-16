@@ -119,6 +119,7 @@ describe('HudNumbers pops', () => {
       model.update(1, NO_HITS, NO_HITS);
     }
     frame(hud, model);
+    expect(made.some((t) => t.visible)).toBe(true);
     expect(made.every((t) => !t.visible || t.text === '9')).toBe(true);
   });
 

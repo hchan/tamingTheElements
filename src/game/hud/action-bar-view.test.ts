@@ -129,6 +129,7 @@ describe('ActionBarView', () => {
   it('hides an icon whose texture is not loaded; the trap box wears its sheet cell, not a drawn glyph', () => {
     const none = rig({ bar: bar(), haveTexture: false });
     none.v.update();
+    expect(none.images.length).toBeGreaterThan(0);
     expect(none.images.every((i) => !i.visible)).toBe(true);
     const trap = rig({ bar: bar({ trap: { readyTick: 100, cooldownTicks: 500, count: 1, max: 2 } }) });
     trap.v.update();
@@ -174,6 +175,7 @@ describe('ActionBarView', () => {
     expect(keys.slice(0, 3)).toEqual(['1', '2', '9']);
     expect(words.slice(0, 3)).toEqual(['Attack', 'Special', 'Tag']);
     expect(words[3]).toBe('Trap 1/2');
+    expect(r.texts.length).toBeGreaterThanOrEqual(8);
     expect(r.texts.every((t) => !t.text.includes('\n'))).toBe(true);
     expect(r.gfx[1]?.calls).toContain('fillRoundedRect');
   });

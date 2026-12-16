@@ -32,6 +32,7 @@ describe('foe cooldown tray', () => {
     expect(segs.some((s) => s.text.includes('Super'))).toBe(false);
   });
   it('goes white in high contrast', () => {
+    expect(foeSegments([{ name: 'A', left: 0 }], true).length).toBeGreaterThan(0);
     expect(foeSegments([{ name: 'A', left: 0 }], true).every((s) => s.color === '#ffffff')).toBe(true);
   });
 });

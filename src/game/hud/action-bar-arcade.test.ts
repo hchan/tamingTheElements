@@ -16,7 +16,9 @@ describe('Arcade boxes (one consistent bar)', () => {
     }
     const kinds = full.map((s) => s.kind);
     expect(kinds).toEqual(expect.arrayContaining(['charge', 'weather', 'dash', 'guard', 'super', 'trap', 'elemental', 'cleanse']));
-    expect(full.filter((s) => s.kind !== 'ability' && s.kind !== 'capture').every((s) => s.touch !== '' || s.kind === 'swap')).toBe(true);
+    const touchSlots = full.filter((s) => s.kind !== 'ability' && s.kind !== 'capture');
+    expect(touchSlots.length).toBeGreaterThanOrEqual(8);
+    expect(touchSlots.every((s) => s.touch !== '' || s.kind === 'swap')).toBe(true);
     const xs = full.map((s) => s.x);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
     expect(Math.max(...full.map((s) => s.x + s.size))).toBeLessThanOrEqual(1280);
@@ -27,6 +29,7 @@ describe('Arcade boxes (one consistent bar)', () => {
   });
   it('shows no Arcade-only boxes without Arcade read-outs', () => {
     expect(buildSlots(bar()).map((s) => s.kind)).not.toEqual(expect.arrayContaining(['dash']));
+    expect(buildSlots(bar()).length).toBeGreaterThan(0);
     expect(buildSlots(bar()).every((s) => s.touch === '')).toBe(true);
   });
   it('always keeps a dimmed disabled Charge box for a ranged hero, so slots never shift', () => {
@@ -47,6 +50,7 @@ describe('Arcade boxes (one consistent bar)', () => {
     expect(d.find((s) => s.kind === 'charge')?.progress).toBeCloseTo(0.5);
     expect(d.find((s) => s.kind === 'dash')?.note).toBe('Dash 1s');
     expect(d.find((s) => s.kind === 'super')?.note).toMatch(/^Super/);
+    expect(d.length).toBeGreaterThan(5);
     expect(d.every((s) => s.progress >= 0 && s.progress <= 1)).toBe(true);
   });
   it('reads a team off the render view read-outs, idle for no active hero', () => {
