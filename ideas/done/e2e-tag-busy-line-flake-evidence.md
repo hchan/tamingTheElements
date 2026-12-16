@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 added: 2026-12-15
 ---
@@ -16,3 +16,6 @@ Failed once in the full nightly (d8d6dd8): expected "Can't tag right now", recei
 
 
 Remaining: rerun tests/e2e/tag-busy-line.spec.ts (repeat-each) on the PC after merge (6f15aca6b).
+
+## Verification (2026-12-16)
+`pnpm e2e -- tests/e2e/tag-busy-line.spec.ts --repeat-each=5` on main 7bf9ee80e (fix 6f15aca6b included): 5/5 passed on the PC short lane (job raw-20261216-084534-short-c1eafc, snapshot sha ed01ea2). Closed.
