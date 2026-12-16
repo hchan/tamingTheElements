@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   DANGER_FLASH_TICKS, DANGER_STEADY_ALPHA, BRACKET_PX, bracketLen, dangerAlpha, dashBox, dashEdge,
-} from '../game/fx/danger-zone';
-import { SHAFTS, SHAFT_ALPHA, shaftAlpha, shaftX } from '../game/fx/earth-light';
+} from './danger-zone';
+import { SHAFTS, SHAFT_ALPHA, shaftAlpha, shaftX } from './earth-light';
 import {
   coreFrame, lungeOffset, popFrame, popMerges, popNear, popSize, popStaggerY, poseHoldMs, recoilPose, ringFrame, ringReach,
   shakeBoost, streakFrame, superFlashAlpha, superNumberFrame, superNumberSize, tintTowardsWhite, NO_RECOIL, koSplitAmount,
-} from '../game/fx/hit-feel';
-import { ELEMENT_COLORS, STAGE_ELEMENTS } from '../game/fx/element-colors';
+} from './hit-feel';
+import { ELEMENT_COLORS, STAGE_ELEMENTS } from './element-colors';
 
 /** Mutation probes (mutation-probe-ui-hud-3-1216): exact values and boundaries the sibling tests only check by direction. */
 describe('danger zone exact values', () => {
