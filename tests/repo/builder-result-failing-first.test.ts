@@ -1,8 +1,8 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FAILING_FIRST_MISSING, formatBuilderResult, parseBuilderResult, parseFailingFirst } from '../../tools/ci/builder-result';
+import { formatBuilderResult, parseBuilderResult, parseFailingFirst } from '../../tools/ci/builder-result';
 import { gitInit } from './helpers/git-fixture';
 
 const SCRATCH = resolve(__dirname, '../../.scratch');
@@ -33,14 +33,17 @@ describe('builder:result failing-first field', () => {
     expect(parseBuilderResult(t)?.['failing first']).toBe('t: yes');
     expect(parseBuilderResult(formatBuilderResult(base))?.['failing first']).toBeUndefined();
   });
-  it('the CLI writes the field, and flags its absence with MISSING plus a warning', () => {
+  it('the CLI writes the field, and rejects its absence with exit 2 and writes no result', () => {
     const ok = run('--failing-first', 'a.test.ts', 'yes');
     expect(ok.status).toBe(0);
     expect(readFileSync(join(fixture, '.scratch/builder-result.txt'), 'utf8')).toContain('failing first: a.test.ts: yes');
+    rmSync(join(fixture, '.scratch/builder-result.txt'), { force: true });
     const none = run();
-    expect(none.status).toBe(0);
-    expect(none.stderr).toContain('no --failing-first');
-    expect(none.stdout).toContain(`failing first: ${FAILING_FIRST_MISSING}`);
+    expect(none.status).toBe(2);
+    expect(none.stderr).toContain('--failing-first');
+    expect(none.stderr).toContain('usage');
+    expect(existsSync(join(fixture, '.scratch/builder-result.txt'))).toBe(false);
+    expect(run('--failing-first', 'a.test.ts', 'n/a', 'docs only').status).toBe(0);
     expect(run('--failing-first', 'a.test.ts', 'no').status).toBe(2);
   });
 });

@@ -17,6 +17,8 @@ describe('pool-launch', () => {
     expect(t).toContain('Sim: no');
     expect(t).toContain('/w/my-slug');
     expect(t).toContain(TRAILER);
+    expect(t).toContain('--failing-first');
+    expect(t).toContain('--e2e-result');
   });
   it('brief acceptance says gate:fast per merge and names the risk-row rule', () => {
     const p = parseArgs(['my-slug', '--files', 'a.ts', '--sim', 'no']);

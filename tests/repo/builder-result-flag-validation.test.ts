@@ -22,20 +22,20 @@ const run = (...args: string[]) => spawnSync(TSX, [CLI, ...args], { encoding: 'u
 
 describe('builder:result flag validation', () => {
   it('a nonexistent --e2e-result path prints a one-line error and exits 2, no stack trace', () => {
-    const r = run('--gate', 'skipped', '--reason', 'test', '--exit', '0', '--e2e-result', '.scratch/nope/missing.json');
+    const r = run('--gate', 'skipped', '--reason', 'test', '--exit', '0', '--failing-first', 't', 'n/a', 'test', '--e2e-result', '.scratch/nope/missing.json');
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('--e2e-result .scratch/nope/missing.json: cannot read');
     expect(r.stderr).not.toContain('ENOENT');
     expect(r.stderr).not.toContain('    at ');
   });
   it('an unknown --flag exits 2 with usage', () => {
-    const r = run('--gate', 'skipped', '--reason', 'test', '--exit', '0', '--bogus', 'x');
+    const r = run('--gate', 'skipped', '--reason', 'test', '--exit', '0', '--failing-first', 't', 'n/a', 'test', '--bogus', 'x');
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('unknown flag --bogus');
     expect(r.stderr).toContain('usage: tsx tools/ci/builder-result.ts');
   });
   it('every known flag still works', () => {
-    const r = run('--gate', 'skipped', '--reason', 'merge:queue runs gate:fast', '--exit', '0', '--followups', 'none', '--e2e', 'none', '--gate-log', 'none');
+    const r = run('--gate', 'skipped', '--reason', 'merge:queue runs gate:fast', '--exit', '0', '--followups', 'none', '--e2e', 'none', '--gate-log', 'none', '--failing-first', 't', 'n/a', 'test');
     expect(r.status).toBe(0);
   });
 });
