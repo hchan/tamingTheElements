@@ -6,6 +6,7 @@ import { frames, waitForArena } from './support/wait';
 // Shots go to $SHOT_DIR when set (headless only).
 const shotDir = process.env['SHOT_DIR'];
 const PRIMARY = 16;
+const CHARGE = 1 << 15;
 const SECONDARY = 32;
 const INTRO = 91;
 
@@ -14,7 +15,6 @@ test.setTimeout(180_000);
 
 async function setNumbers(page: Page, on: boolean): Promise<void> {
   await page.goto('/');
-  await page.locator('#game canvas').waitFor();
   await goToHash(page, '#settings');
   const box = page.getByLabel('Show damage numbers');
   await box.waitFor();
@@ -34,11 +34,16 @@ async function fightAndProbe(page: Page, name: string): Promise<number> {
     a.place(me.id, 700, 380, 0);
     a.place(foe.id, 780, 380, 4);
   })()`);
+  const hpOfFoe = (): Promise<number> => page.evaluate<number>(`window.__TTE__.arena.characters()[1].hp`);
+  const h0 = await hpOfFoe();
+  // Charge first (its arrival hit connects), then keep attacking with the foe pinned; the Arena feeds the HUD model per rendered frame.
+  for (let i = 0; i < 20 && (await hpOfFoe()) === h0; i++) await page.evaluate(`window.__TTE__.arena.step(1, [${String(CHARGE)}, 0])`);
+  const cycle = [PRIMARY | SECONDARY, PRIMARY | (1 << 10), PRIMARY | (1 << 6)];
   let live = 0;
-  for (let t = 0; t < 900 && live === 0; t += 2) {
-    const cmd = t % 40 < 20 ? PRIMARY : SECONDARY;
-    await page.evaluate(`window.__TTE__.arena.step(2, [${String(cmd)}, 0])`);
-    await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 700, 380, 0); a.place(f.id, 780, 380, 4); })()`);
+  for (let t = 0; t < 240 && live === 0; t++) {
+    await page.evaluate(`window.__TTE__.arena.place(window.__TTE__.arena.characters()[1].id, 780, 380, 4)`);
+    await page.evaluate(`window.__TTE__.arena.step(1, [${String(cycle[t % cycle.length])}, 0])`);
+    await frames(page);
     live = await page.evaluate<number>(`window.__TTE__.arena.fx().numbers.length`);
   }
   expect(live, 'the fight produced a damage number in the HUD model').toBeGreaterThan(0);
