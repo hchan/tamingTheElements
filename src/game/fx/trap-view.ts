@@ -132,7 +132,8 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
     states.delete(arena);
     parts?.g.destroy();
     parts?.glow.destroy();
-    for (const t of parts?.labels ?? []) t.destroy();
+    // labels is sparse (a slot's text is made on first live use, so an empty slot 0 before a live slot 1 leaves a hole): skip holes.
+    parts?.labels.forEach((t) => { t.destroy(); });
     parts = undefined;
   };
   arena.events.on('postupdate', draw);

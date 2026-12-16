@@ -83,4 +83,12 @@ describe('trap view probe', () => {
       expect(m.made.every((o) => o.destroyed)).toBe(true);
     }
   });
+  // online-result-play-again-destroy-pageerror: a live trap in slot 1 with slot 0 empty made labels[1] only, so teardown iterated a hole and threw "reading 'destroy'".
+  it('tears down with no error when a label slot was never made (empty slot before a live trap)', () => {
+    const m = mount([...slot(0, 0, 0, 0, 0, 0), ...slot(TrapKind.spike, 600, 400, 0, 20, 500)]);
+    m.frame();
+    expect(m.texts).toHaveLength(1);
+    expect(() => { m.events.emit('destroy'); }).not.toThrow();
+    expect(m.texts[0]?.destroyed).toBe(true);
+  });
 });
