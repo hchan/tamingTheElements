@@ -85,4 +85,16 @@ describe('calendar-valid daily dates', () => {
     recordDailyResult(D, { won: true, timeSec: -1 }, s);
     expect(s.data.size).toBe(0);
   });
+
+  it('rejects day 00, ignores a stored non-finite time, and does not rewrite an equal result', () => {
+    expect(isDailyDate('2026-01-00')).toBe(false);
+    const s = memStore();
+    s.data.set('tte.dailyChallengeBest', '{"2026-12-10":{"won":true,"timeSec":1e999}}');
+    expect(dailyBest(D, s)).toBeUndefined();
+    recordDailyResult(D, { won: true, timeSec: 80 }, s);
+    let writes = 0;
+    const counting = { getItem: (k: string) => s.getItem(k), setItem: () => { writes += 1; } };
+    recordDailyResult(D, { won: true, timeSec: 80 }, counting);
+    expect(writes).toBe(0);
+  });
 });

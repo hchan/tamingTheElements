@@ -45,6 +45,13 @@ describe('touch layout', () => {
     expect(root.dataset['touchSize']).toBe('large');
   });
 
+  it('asks the any-pointer coarse query', () => {
+    const root = document.createElement('html');
+    const asked: string[] = [];
+    applyTouchLayout({ size: 'auto', side: 'right', haptics: true }, root, (q) => { asked.push(q); return { matches: true }; });
+    expect(asked).toEqual(['(any-pointer: coarse)']);
+  });
+
   it('haptics: vibrates briefly unless switched off, and never throws', () => {
     const root = document.createElement('html');
     const calls: number[] = [];

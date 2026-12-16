@@ -7,6 +7,14 @@ function mem(): { m: Map<string, string>; s: Pick<Storage, 'getItem' | 'setItem'
 }
 
 describe('guestTokenStore', () => {
+  it('pins the 24 h cap and does not touch storage when nothing is stored', () => {
+    expect(MAX_GUEST_TOKEN_MS).toBe(86_400_000);
+    const removed: string[] = [];
+    const st = guestTokenStore({ getItem: () => null, setItem: () => undefined, removeItem: (k) => void removed.push(k) }, () => 0);
+    expect(st.load()).toBeUndefined();
+    expect(removed).toEqual([]);
+  });
+
   it('round-trips a token until it expires', () => {
     const { s } = mem();
     let now = 1000;

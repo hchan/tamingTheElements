@@ -230,3 +230,28 @@ describe('actionKeyOrUnbound', () => {
   });
 });
 });
+
+describe('mutation probe gaps', () => {
+  it('binding the primary key to the alternate slot of a one-key action keeps just that key', () => {
+    const b = { ...DEFAULT_BINDINGS, left: ['KeyA'] };
+    const r = tryBind(b, 'left', 1, 'KeyA');
+    expect(r.ok && r.bindings.left).toEqual(['KeyA']);
+  });
+  it('parseBindings keeps at most two keys per action and drops a repeat inside one list', () => {
+    const p = parseBindings({ _v: ['2'], left: ['KeyA', 'KeyB', 'KeyC'], right: ['KeyD', 'KeyD'] });
+    expect(p.left).toEqual(['KeyA', 'KeyB']);
+    expect(p.right).toEqual(['KeyD']);
+  });
+  it('a custom list that is only a prefix of the default is not the default', () => {
+    expect(DEFAULT_BINDINGS.left.length).toBeGreaterThan(1);
+    const b = { ...DEFAULT_BINDINGS, left: DEFAULT_BINDINGS.left.slice(0, 1) };
+    expect(sameBindings(b, DEFAULT_BINDINGS)).toBe(false);
+    expect(bindingsToSave(b)).toBeDefined();
+  });
+  it('labels Minus as "-" and accepts a 24-char code but not 25', () => {
+    expect(codeLabel('Minus')).toBe('-');
+    const b = { ...DEFAULT_BINDINGS };
+    expect(tryBind(b, 'left', 0, 'K'.repeat(24)).ok).toBe(true);
+    expect(tryBind(b, 'left', 0, 'K'.repeat(25)).ok).toBe(false);
+  });
+});
