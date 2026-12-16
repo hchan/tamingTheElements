@@ -36,3 +36,4 @@ Progress 2026-12-12 (hot-dot-partner-mending-retune): HOT + partner mending flag
 - 2026-12-12 partner mending went live (SIM_VERSION 160; HOT_ENABLED and HOT_PARTNER_ENABLED true, mending period 75 / duration 225, PARTNER_MEND_PM 500; hot-dot-partner-mending-flip). Bleed, static stay dark.
 - B1 done 2026-12-15 (hot-dot-b1-ai-cleanse): AI cleanses bleed (2+ stacks) and static (while hurt); flags still off.
 Progress 2026-12-15: V1 done 2026-12-15 (hot-dot-v1-help-text).
+Progress 2026-12-15: B2 done (hot-dot-b2-melee-mending): MELEE_HOT_ENABLED=false, mending riders on kelp-lash, strangling-branches, tentacle-lash in OT_RIDERS, dropped by riderTable unless the flag is on; no hash change.
