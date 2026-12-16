@@ -1,6 +1,7 @@
 /** PC gate failure parsing: log and gate-summary analysis behind the status failure detail (split from pc-gate-logic.ts, which re-exports it). Pure, no IO. */
 import { SKIPPED_EXIT, SKIP_BUILD_FAILED } from './gate-pure';
 import { clockStepLines } from './clock-step';
+import { TEARDOWN_HANG_EXIT, VITEST_TEARDOWN_HANG } from './e2e-result';
 import { stripAnsi } from './e2e-report';
 
 /** Max lines of failure detail and of raw log tail kept in the status (idea pc-gate-status-failure-detail). */
@@ -176,6 +177,7 @@ export function analyzeFailure(log: string, rc: number, stage: string | null, ra
     info.stageTail = undefined;
     info.died = null;
   }
+  if (rc === TEARDOWN_HANG_EXIT) info.cause = VITEST_TEARDOWN_HANG;
   if (info.cause?.startsWith(CAUSE_DIED_BEFORE_SUMMARY)) {
     const bits = [EXIT_HINT[rc] ?? `exit ${String(rc)}`];
     if (summary && summary.freeRamMb >= 0) bits.push(`free RAM ${String(summary.freeRamMb)} MB`);
