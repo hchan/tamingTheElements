@@ -1,11 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { START } from './parity/helpers';
+import { frames } from './support/wait';
 
 // `?ff=boardDemo` (ideas/done/board-layer-phaser-scene.md): the Board scene mounts, an arrow key moves the cursor and R shows the
 // reach preview. Shot goes to .scratch/board-demo/ (or $SHOT_DIR).
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/board-demo';
-const frames = (page: import('@playwright/test').Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
 
 test('board demo renders the board and the reach preview', async ({ page }, info) => {
   const errors: string[] = [];
