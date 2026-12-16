@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSplashIndexCache } from '../../game/platform/splash-art';
+import { screenSplashCounterKey } from './screen-backdrop';
 import { ONLINE_SPLASH_COUNTER_KEY, onlineBackdrop } from './online-backdrop';
 import { allowDisabledFileLoads, flushMicrotasks, stubIndexFetch } from './splash-backdrop-testkit';
 
@@ -18,6 +19,10 @@ const visit = async (): Promise<HTMLElement> => {
 const bg = (n: HTMLElement): string => n.style.getPropertyValue('--splash-bg');
 
 describe('Online lobby backdrop', () => {
+  it('shares the screenBackdrop counter key', () => {
+    expect(screenSplashCounterKey('online')).toBe(ONLINE_SPLASH_COUNTER_KEY);
+  });
+
   it('rotates the online splashes by the session counter and counts each visit', async () => {
     stubIndexFetch({ online: { fire: 'img/splash/online-fire.webp', air: 'img/splash/online-air.webp' } });
     const a = await visit();

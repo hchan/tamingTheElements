@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSplashIndexCache } from '../../game/platform/splash-art';
 import { helpScreen } from './help';
+import { screenSplashCounterKey } from './screen-backdrop';
 import { HELP_SPLASH_COUNTER_KEY } from './help-backdrop';
 
 import { allowDisabledFileLoads, flushMicrotasks, stubIndexFetch } from './splash-backdrop-testkit';
@@ -21,6 +22,10 @@ beforeEach(() => { sessionStorage.clear(); resetSplashIndexCache(); });
 afterEach(() => { document.body.replaceChildren(); vi.unstubAllGlobals(); });
 
 describe('Help header backdrop', () => {
+  it('shares the screenBackdrop counter key', () => {
+    expect(screenSplashCounterKey('help')).toBe(HELP_SPLASH_COUNTER_KEY);
+  });
+
   it('uses the help splash and rotates by the session counter mod the available keys', async () => {
     stub({ help: { air: 'img/splash/help-air.webp', fire: 'img/splash/help-fire.webp' } });
     const a = head();

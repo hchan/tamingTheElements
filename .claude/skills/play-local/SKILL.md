@@ -24,11 +24,12 @@ Mode default `dev`, port default `5173`; it refuses the reserved e2e ports. Prev
 | `/` | Normal menu, Classic game (Skip is canvas-drawn at about (1150,46); the starting hero is random) |
 | `/?ff=play` | Loads Phaser and stops on the Preload bar (by design: no arena starts; `createGame(..., false)` stays on Preload). Use `?ff=arenaDemo` for a fight |
 | `/?ff=arenaDemo` | Arena demo |
+| `/?ff=arenaDemo,arcade` | Arena demo with the Arcade ruleset (bot demo; dev and test builds) |
 | `/?hero=curomo&foe=rokcore` | Starts a demo fight with the chosen heroes (any character slug; each flag alone swaps one side; implies `arenaDemo`; add `&manual=1` and drive it with `__TTE__.arena.step`) |
 | `/?manual=1` | Manual stepping for debugging |
 | `/?seed=123` | Fixed seed for repeatable runs |
 
-Combine with `&`, e.g. `/?ff=arenaDemo&seed=7`. Tester mode (full garrison and abilities) is in the in-game settings; see docs/TESTER-MODE.md. The Arcade ruleset is opt-in from the menu.
+Combine with `&`, e.g. `/?ff=arenaDemo&seed=7`. Tester mode (full garrison and abilities) is in the in-game settings; see docs/TESTER-MODE.md. The Arcade ruleset is on for everyone (arcade-setting.ts, docs/FUN-DESIGN.md 2.19); `?ff=arenaDemo,arcade` forces it in the demo.
 
 ## Controls and display
 
