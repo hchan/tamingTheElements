@@ -13,6 +13,16 @@ describe('tutorialDone flag', () => {
     setTutorialDone(false, s);
     expect(getTutorialDone(s)).toBe(false);
   });
+  it('treats junk stored values as not done and a later set overwrites', () => {
+    const s = memoryStore();
+    for (const junk of ['true', '{', '', '01']) {
+      s.data.set('tte.tutorialDone', junk);
+      expect(getTutorialDone(s)).toBe(false);
+    }
+    setTutorialDone(true, s);
+    expect(s.data.get('tte.tutorialDone')).toBe('1');
+    expect(getTutorialDone(s)).toBe(true);
+  });
   it('survives missing or throwing storage', () => {
     const boom: Store = {
       getItem: () => {
