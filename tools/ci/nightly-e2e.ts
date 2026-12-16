@@ -20,6 +20,7 @@ import { chooseTarget, MAX_TARGET_BEHIND_COMMITS, TARGET_ENV } from './nightly-t
 import { LEDGER_FILE, readLedger, upsert } from './pc-run-ledger';
 import { newestGreen } from './pc-greens';
 import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
+import { markKnownRed } from './evidence-known-red';
 import { osLocalMinutes } from './os-local-clock';
 import { inNightlyWindow, osOffsetMin } from './pc-gate-logic';
 import { redact } from './redact';
@@ -292,8 +293,7 @@ export function collect(d: Deps): number {
   const next = withCancelAttribution(finished, d.statusDir);
   writeStatus(d.statusDir, next);
   if (next.state !== 'pending') {
-    const knownRed = next.state === 'red' && next.failed.length > 0 && next.unrecorded.length === 0;
-    recordEvidence(d.statusDir, { sha: next.sha, check: 'e2e-full', verdict: collectVerdict(next.state, next.exit), coverage: tierOf(next), ranOn: next.ranOn !== '' ? next.ranOn : 'pc', at: next.finishedAt, logRef: 'nightly-results.json', ...(knownRed ? { knownRed: true } : {}) }, () => treeOf(d, next.sha));
+    for (const row of markKnownRed([{ sha: next.sha, tree: '', check: 'e2e-full', verdict: collectVerdict(next.state, next.exit), coverage: tierOf(next), ranOn: next.ranOn !== '' ? next.ranOn : 'pc', at: next.finishedAt, logRef: 'nightly-results.json' }], loadKnownRed(d.repo), { [next.sha]: next.state === 'red' && next.unrecorded.length === 0 ? next.failed : [] })) recordEvidence(d.statusDir, row, () => treeOf(d, next.sha));
   }
   e2eEnd(d.statusDir, next);
   if (next.state !== 'pending') {
