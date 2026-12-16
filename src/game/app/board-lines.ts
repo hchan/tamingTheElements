@@ -65,6 +65,7 @@ export function boardLine(e: BoardLineEvent): string {
       const side = e.winner === 0 ? 'Player one' : 'Player two';
       if (e.endedBy === 'wipe') return `${side} wins by wiping out the other team.`;
       if (e.endedBy === 'nexus') return `${side} wins by holding the Nexus.`;
+      if (e.endedBy === 'concede') return `${side} wins by concession.`;
       return `${side} wins at the round limit.`;
     }
   }

@@ -138,3 +138,13 @@ describe('boardInput', () => {
     expect(r.boardLine).toContain('Draw');
   });
 });
+
+describe('concede end reason', () => {
+  it('records endedBy concede with the other side winning', () => {
+    const run = newBoardRun(1);
+    const side = run.state.turn;
+    boardInput({ run, cursor: newCursor(0, 0) }, { kind: 'concede' });
+    expect(run.state.endedBy).toBe('concede');
+    expect(run.state.winner).toBe(side === 0 ? 1 : 0);
+  });
+});
