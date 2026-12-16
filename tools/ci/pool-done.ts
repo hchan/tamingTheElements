@@ -104,6 +104,7 @@ const gitOk = (git: Git, args: string[]): string | undefined => { try { return g
  * (ideaHasOpenWork) or the branch is a bulk rename/status sweep (changes only ideas/ and docs/ and touches other ideas' files; a branch adding real work, or one idea's own move, still counts).
  */
 export function branchIsFalseDone(slug: string, branch: string, git: Git): boolean {
+  if (branchDuplicatesMain(branch, git)) return true;
   const text = gitOk(git, ['show', `main:ideas/brainstorm/${slug}.md`]);
   if (text === undefined) return false;
   const isOpen = (d: string): boolean => gitOk(git, ['cat-file', '-e', `main:ideas/brainstorm/${d}.md`]) !== undefined || gitOk(git, ['cat-file', '-e', `main:ideas/in-progress/${d}.md`]) !== undefined;
@@ -112,7 +113,20 @@ export function branchIsFalseDone(slug: string, branch: string, git: Git): boole
   if (files === undefined) return false;
   const all = files.split('\n').filter(Boolean);
   // Bulk sweep signature: only ideas/docs paths and idea files of OTHER slugs (a builder finishing one idea touches only its own).
-  return all.every((f) => /^(ideas|docs)\//.test(f)) && all.some((f) => f.startsWith('ideas/') && !f.endsWith(`/${slug}.md`));
+  const others = all.filter((f) => f.startsWith('ideas/') && !f.endsWith(`/${slug}.md`));
+  if (others.length >= BULK_SWEEP_IDEA_FILES) return true; // a bulk sweep may also touch CHANGELOG, tests or json
+  return all.every((f) => /^(ideas|docs)\//.test(f)) && others.length > 0;
+}
+
+/** A branch touching this many OTHER idea files is a bulk sweep, whatever else it changes. */
+const BULK_SWEEP_IDEA_FILES = 10;
+
+/** (a) Every branch-only commit subject also exists on main: the work already landed under another sha. */
+function branchDuplicatesMain(branch: string, git: Git): boolean {
+  const mine = gitOk(git, ['log', '--format=%s', `main..${branch}`])?.split('\n').filter(Boolean);
+  if (!mine || mine.length === 0) return false;
+  const onMain = new Set(gitOk(git, ['log', '--format=%s', '-3000', 'main'])?.split('\n'));
+  return mine.every((m) => onMain.has(m));
 }
 
 /**
