@@ -17,8 +17,8 @@ export const SUPERSEDE_PENDING_MS = 30 * 60_000;
 export const GATE_MIN_GAP_MS = 30 * 60_000;
 export const RED_FREEZE_REASON = 'red on main';
 /** Ticks run every 300 s via launchd; no tick for 60 min outside the night window counts as stale. */
-export const TICK_STALE_MS = 2 * 30 * 60_000;
-export const NOT_RUN_REPORT_STREAK = 3;
+const TICK_STALE_MS = 2 * 30 * 60_000;
+const NOT_RUN_REPORT_STREAK = 3;
 export const HISTORY_CAP = 200;
 /** PC e2e lane is reserved for the nightly from 22:30 (inclusive) until 07:00 (exclusive), local time. */
 export const WINDOW_START_MIN = 22 * 60 + 30;
@@ -49,9 +49,9 @@ export type PcGateStatus = {
 };
 export type NightlyState = 'pending' | 'idle';
 /** Local hour from which an open red may be re-gated inside the nightly window (nightly e2e idle only). */
-export const REGATE_IN_WINDOW_FROM_H = 1;
+const REGATE_IN_WINDOW_FROM_H = 1;
 /** By day a nightly run pending longer than this (slo.json maxRunH) no longer makes the gate skip: a daytime nightly retry blocks at most one slot (owner 2026-12-01). */
-export const NIGHTLY_MAX_RUN_MS = 3 * 3_600_000;
+const NIGHTLY_MAX_RUN_MS = 3 * 3_600_000;
 /** An overnight nightly still pending after 07:00 blocks the hourly gate for at most this long after 07:00 (owner 2026-12-01: the hourly gate comes first by day). */
 export const NIGHTLY_DAY_GRACE_MS = 60 * 60_000;
 

@@ -28,8 +28,8 @@ const HEX = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const MAIN_REF = 'refs/heads/main';
 const ORIGIN_MAIN_REF = 'refs/remotes/origin/main';
 /** Ceilings for the merge, fetch and push children (also capped by the hard stop). */
-export const MERGE_TIMEOUT_MS = 5 * 60_000;
-export const NET_TIMEOUT_MS = 2 * 60_000;
+const MERGE_TIMEOUT_MS = 5 * 60_000;
+const NET_TIMEOUT_MS = 2 * 60_000;
 
 export interface IntegrateResult {
   /** `ff`/`merge`: main moved to M or a merge of it; `already`: M was in main; `refused`: nothing written (or the merge failed and was undone). */

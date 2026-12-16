@@ -75,7 +75,7 @@ export function printFailureSummary(code: number, env: Readonly<Record<string, s
   return false;
 }
 
-export const DIED_LOG_LINES = 20;
+const DIED_LOG_LINES = 20;
 
 /** Meaning of the exit code of an e2e run that left no Playwright JSON report. */
 export function exitHint(code: number | null): string {

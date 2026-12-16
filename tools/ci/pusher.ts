@@ -18,7 +18,7 @@ export const PUSH_LEASE = 'push-main';
 export const PUSH_LEASE_TTL_MS = 10 * 60_000;
 export const PUSH_LEASE_HEARTBEAT_MS = PUSH_LEASE_TTL_MS / 3;
 export const PUSH_LEASE_WAIT_MS = 12 * 60_000;
-export const PUSH_LEASE_POLL_MS = 5_000;
+const PUSH_LEASE_POLL_MS = 5_000;
 
 type Env = Readonly<Record<string, string | undefined>>;
 export interface PusherDeps {

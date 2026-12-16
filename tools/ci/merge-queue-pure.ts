@@ -235,9 +235,9 @@ export const ratchetUntrackedKeep = (failedCmd: readonly string[], untracked: re
   isRatchetStep(failedCmd) ? untrackedRatchetInputs(untracked).filter((p) => output.includes(p)) : [];
 
 /** Coordinator load cap (coordinator-loop rule 3): the cheap check waits until load1 is under this. */
-export const CHEAP_CHECK_LOAD_CAP = 28;
-export const CHEAP_CHECK_MAX_WAIT_MS = 10 * 60 * 1000;
-export const CHEAP_CHECK_POLL_MS = 15000;
+const CHEAP_CHECK_LOAD_CAP = 28;
+const CHEAP_CHECK_MAX_WAIT_MS = 10 * 60 * 1000;
+const CHEAP_CHECK_POLL_MS = 15000;
 
 export interface LoadWaitDeps {
   readLoad: () => number;
@@ -298,7 +298,7 @@ export function dirtyMainMessage(porcelain: string): string | undefined {
 
 export const tail = (text: string, n = 40): string => text.split('\n').slice(-n).join('\n');
 
-export const SLOW_CHECK_MS = 5 * 60 * 1000;
+const SLOW_CHECK_MS = 5 * 60 * 1000;
 
 const fmtSecs = (s: number): string => (s >= 60 ? `${String(Math.floor(s / 60))}m${String(s % 60).padStart(2, '0')}s` : `${String(s)}s`);
 

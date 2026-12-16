@@ -89,7 +89,7 @@ export function parseSummary(text: string): SummaryInfo | null {
 
 export const CAUSE_DIED_BEFORE_SUMMARY = 'died before summary';
 export const NO_TEST_LINES = 'log has no test lines: the run likely died before vitest printed';
-export const EMPTY_LOG_TAIL_LINES = 20;
+const EMPTY_LOG_TAIL_LINES = 20;
 const EXIT_HINT: Record<number, string> = { 124: 'timeout (hard limit)', 137: 'SIGKILL', 143: 'SIGTERM (cancelled or killed)', 93: 'killed for low memory', 95: 'PC busy', 97: 'PC disk low' };
 
 export type FailureInfo = {

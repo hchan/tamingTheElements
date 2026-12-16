@@ -33,7 +33,7 @@ export function parsePcJobProgress(log: string | null | undefined): PcJobProgres
 
 /** Time before the first test (checkout, install, build, browser launch) that is not stall. */
 export const SETUP_ALLOWANCE_S = 300;
-export const DEFAULT_TEST_TIMEOUT_S = 420;
+const DEFAULT_TEST_TIMEOUT_S = 420;
 export const MIN_STALL_BASE_S = 600;
 export const STALL_MARGIN_S = 300;
 

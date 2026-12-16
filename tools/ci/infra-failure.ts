@@ -2,7 +2,7 @@
  * Pure: recognise infrastructure failures (disk full, tar write error, ssh drop) in the tail of a relayed remote job log, so a
  * builder does not report them as a test red. No exit code is reserved for it; the router prints `infraFailureLine` and keeps its verdict.
  */
-export const INFRA_TAIL_LINES = 40;
+const INFRA_TAIL_LINES = 40;
 
 const SIGNATURES: readonly (readonly [RegExp, string])[] = [
   [/tar: Write error/i, 'tar: Write error'],

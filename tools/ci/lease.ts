@@ -35,7 +35,7 @@ export interface Lease {
 }
 
 /** A holder that misses this many heartbeat intervals is presumed dead. */
-export const STALE_HEARTBEATS = 3;
+const STALE_HEARTBEATS = 3;
 
 /** Pure: reason string when the lease may be taken over, else null. */
 export function isReclaimable(state: LeaseState, now: number, pidAlive: (pid: number) => boolean): string | null {
