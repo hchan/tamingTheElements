@@ -87,6 +87,8 @@ describe('mirror readout (Player 2 in local Versus)', () => {
     expect(last && last.x + last.size).toBeLessThanOrEqual(1280);
     for (let i = 1; i < m.length; i++) expect((m[i]?.x ?? 0) - ((m[i - 1]?.x ?? 0) + MIRROR_SIDE)).toBeGreaterThan(0);
     expect(mirrorSlots([])).toEqual([]);
+    expect(mirrorSlots(slots, 100)).toHaveLength(slots.length);
+    expect(slots.length).toBeGreaterThan(0);
     expect(mirrorSlots(slots, 100).every((s) => s.y === 100)).toBe(true);
   });
 

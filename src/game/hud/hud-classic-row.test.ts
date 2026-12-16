@@ -124,6 +124,7 @@ describe('HudClassicRow regen text', () => {
     for (let r = 0; r < 4; r++) row.drawRegenText(1, r, healing);
     row.hideFrom(0, 2);
     expect(made.slice(0, 4).map((t) => t.visible)).toEqual([true, true, false, false]);
+    expect(made.length).toBeGreaterThan(4);
     expect(made.slice(4).every((t) => t.visible)).toBe(true);
   });
 
@@ -138,6 +139,7 @@ describe('HudClassicRow regen text', () => {
     row.drawRegenText(0, 0, healing);
     row.drawRegenText(1, 3, capped);
     row.destroy();
+    expect(made.length).toBeGreaterThan(0);
     expect(made.every((t) => t.destroyed)).toBe(true);
     row.drawRegenText(0, 0, healing);
     expect(made).toHaveLength(3);

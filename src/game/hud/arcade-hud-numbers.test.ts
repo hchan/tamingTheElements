@@ -31,6 +31,7 @@ describe('damage numbers', () => {
     expect(m.numbers).toHaveLength(NUMBER_SLOTS);
     expect(m.numbers[0]).toMatchObject({ live: true, x: NUMBER_SLOTS * 200, serial: 2 });
     m.update(NUMBER_MS - 1, [0, 0], [0, 0]);
+    expect(m.numbers.length).toBeGreaterThan(0);
     expect(m.numbers.every((n) => n.live)).toBe(true);
     m.update(1, [0, 0], [0, 0]);
     expect(m.numbers.some((n) => n.live)).toBe(false);
