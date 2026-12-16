@@ -9,6 +9,7 @@ describe('savedPrefs', () => {
   it('is empty for a save without the fields', () => {
     expect(savedPrefs(newEmptyState())).toEqual({});
     expect(savedPrefs(null)).toEqual({});
+    expect(savedPrefs(undefined)).toEqual({});
   });
   it('ignores non-boolean values', () => {
     expect(savedPrefs({ reduceMotion: 'yes', highContrast: 1 })).toEqual({});
@@ -44,6 +45,10 @@ describe('applyPrefsToSave', () => {
     expect(out.reduceMotion).toBe(false);
     expect(resolvePrefs(savedPrefs(out), reduced).reduceMotion).toBe(false);
   });
+  it('drops a stale highContrast when the choice now equals the OS', () => {
+    const out = applyPrefsToSave({ ...newEmptyState(), highContrast: true }, calm, calm);
+    expect('highContrast' in out).toBe(false);
+  });
   it('survives migrate (the v1 schema accepts the optional fields)', () => {
     const out = applyPrefsToSave(newEmptyState(), { reduceMotion: true, highContrast: true }, calm);
     const r = migrate(JSON.parse(JSON.stringify(out)) as unknown);
@@ -62,6 +67,9 @@ describe('runtime holder', () => {
   it('readOsPrefs maps media queries', () => {
     const os = readOsPrefs((q) => ({ matches: q.includes('reduced-motion') }));
     expect(os).toEqual({ reduceMotion: true, highContrast: false });
+    const asked: string[] = [];
+    readOsPrefs((q) => { asked.push(q); return { matches: false }; });
+    expect(asked).toEqual(['(prefers-reduced-motion: reduce)', '(prefers-contrast: more)']);
     expect(readOsPrefs(undefined)).toEqual({ reduceMotion: false, highContrast: false });
   });
 });

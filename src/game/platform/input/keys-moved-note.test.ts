@@ -73,3 +73,18 @@ describe('keysMovedText', () => {
     expect(t.length).toBeLessThan(keysMovedText(DEFAULT_BINDINGS).length);
   });
 });
+
+describe('mutation probe gaps', () => {
+  it('only the flag value 1 counts as played before', () => {
+    const s = memStore({ [FIRST_RUN_FLAG]: '0' });
+    decideKeysMovedNote(undefined, s);
+    expect(s.m.get(KEYS_MOVED_KEY)).toBe('no');
+  });
+  it('names slot3 Tag, and skips an unbound action', () => {
+    const b: Bindings = { ...DEFAULT_BINDINGS, trap: [] };
+    const t = keysMovedText(b);
+    expect(t).toContain('Tag 9, Tag 2 0');
+    expect(t).not.toMatch(/, ,|: ,/);
+    expect(t).not.toContain('slot3');
+  });
+});

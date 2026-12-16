@@ -28,6 +28,9 @@ describe('hero lesson done', () => {
     expect(isHeroLessonDone('a', mem('{"a":1}').s)).toBe(false);
     expect(isHeroLessonDone('a', mem('[1,"a",null]').s)).toBe(true);
     expect(isHeroLessonDone('1', mem('[1]').s)).toBe(false);
+    const m = mem('[1,"a",null]');
+    markHeroLessonDone('b', m.s);
+    expect(JSON.parse(m.get() ?? '[]')).toEqual(['a', 'b']);
   });
 
   it('survives a throwing or missing store', () => {

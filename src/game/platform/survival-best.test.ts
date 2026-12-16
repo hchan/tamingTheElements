@@ -22,6 +22,20 @@ describe('survival best streak', () => {
     expect(s.data.size).toBe(0);
     expect(survivalBest(s)).toBe(0);
   });
+  it('a stored fraction or negative reads as 0, an equal value is not rewritten', () => {
+    const s = memoryStore();
+    s.data.set('tte.survivalBest', '1.5');
+    expect(survivalBest(s)).toBe(0);
+    s.data.set('tte.survivalBest', '-2');
+    expect(survivalBest(s)).toBe(0);
+    s.data.set('tte.survivalBest', '"7"');
+    expect(survivalBest(s)).toBe(0);
+    recordSurvivalWins(4, s);
+    let writes = 0;
+    const counting = { getItem: (k: string) => s.getItem(k), setItem: () => { writes += 1; } };
+    recordSurvivalWins(4, counting);
+    expect(writes).toBe(0);
+  });
   it('corrupt JSON gives 0 and can be overwritten', () => {
     const s = memoryStore();
     s.data.set('tte.survivalBest', '{nope');
