@@ -1,3 +1,4 @@
+import { ASSIST_ENABLED } from '@core/menu-index';
 import { getPadOverrides, padButtonFor, padButtonLabel, type PadOverrides } from '../../game/platform/input/pad-bindings';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
@@ -46,6 +47,10 @@ const P1_ROWS: readonly (readonly [string, GameAction])[] = [
   ['Tag', 'slot3'],
   ['Tag 2', 'slot4'],
 ];
+
+/** Assist call (dark, flag yAssist): shown in Help only while `ASSIST_ENABLED` is on. Key G mirrors ASSIST_KEY in src/game/input/key-map.ts. */
+const ASSIST_P1_ROW: ControlRow = { action: 'Assist', keys: 'G', chips: ['G'] };
+const ASSIST_PAD_ROW: ControlRow = { action: 'Assist', keys: 'Flick the right stick' };
 
 const keysOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' or ') || 'unbound';
 
@@ -127,11 +132,13 @@ export const SYSTEM_ROWS: readonly ControlRow[] = [
   { action: 'Back (menus)', keys: 'Escape' },
 ];
 
-export function controlSections(b: Bindings): readonly ControlSection[] {
+export function controlSections(b: Bindings, assistOn: boolean = ASSIST_ENABLED): readonly ControlSection[] {
+  // G is not rebindable and only works while no action is bound to it, so the row is left out when the player took the key.
+  const assistKey = assistOn && !(Object.values(b) as readonly (readonly string[])[]).some((codes) => codes.includes('KeyG'));
   return [
-    { title: 'Keyboard, Player 1', rows: player1Rows(b) },
+    { title: 'Keyboard, Player 1', rows: assistKey ? [...player1Rows(b), ASSIST_P1_ROW] : player1Rows(b) },
     { title: 'Keyboard, Player 2 (two players on one keyboard)', rows: P2_KEYS },
-    { title: 'Gamepad', rows: gamepadRows() },
+    { title: 'Gamepad', rows: assistOn ? [...gamepadRows(), ASSIST_PAD_ROW] : gamepadRows() },
     { title: 'Shortcuts', rows: SYSTEM_ROWS },
   ];
 }
