@@ -104,7 +104,7 @@ const gitOk = (git: Git, args: string[]): string | undefined => { try { return g
  * (ideaHasOpenWork) or the branch is a bulk rename/status sweep (changes only ideas/ and docs/ and touches other ideas' files; a branch adding real work, or one idea's own move, still counts).
  */
 export function branchIsFalseDone(slug: string, branch: string, git: Git): boolean {
-  if (branchDuplicatesMain(branch, git)) return true;
+  if (branchDuplicatesMain(branch, git) || branchDoneIsStale(slug, branch, git)) return true;
   const text = gitOk(git, ['show', `main:ideas/brainstorm/${slug}.md`]);
   if (text === undefined) return false;
   const isOpen = (d: string): boolean => gitOk(git, ['cat-file', '-e', `main:ideas/brainstorm/${d}.md`]) !== undefined || gitOk(git, ['cat-file', '-e', `main:ideas/in-progress/${d}.md`]) !== undefined;
@@ -121,12 +121,26 @@ export function branchIsFalseDone(slug: string, branch: string, git: Git): boole
 /** A branch touching this many OTHER idea files is a bulk sweep, whatever else it changes. */
 const BULK_SWEEP_IDEA_FILES = 10;
 
-/** (a) Every branch-only commit subject also exists on main: the work already landed under another sha. */
-function branchDuplicatesMain(branch: string, git: Git): boolean {
+/**
+ * (a) The work already landed on main under another sha: every branch-only commit either has a patch-id twin on main (`git cherry` marks it `-`)
+ * or its exact subject exists on main (recent window first, then a whole-history `--grep`; the window alone missed a twin 13k commits back).
+ */
+export function branchDuplicatesMain(branch: string, git: Git): boolean {
   const mine = gitOk(git, ['log', '--format=%s', `main..${branch}`])?.split('\n').filter(Boolean);
   if (!mine || mine.length === 0) return false;
+  const cherry = gitOk(git, ['cherry', 'main', branch])?.split('\n').filter(Boolean);
+  if (cherry && cherry.length > 0 && cherry.every((l) => l.startsWith('-'))) return true;
   const onMain = new Set(gitOk(git, ['log', '--format=%s', '-3000', 'main'])?.split('\n'));
-  return mine.every((m) => onMain.has(m));
+  return mine.every((m) => onMain.has(m) || (gitOk(git, ['log', '--format=%s', '--fixed-strings', `--grep=${m}`, 'main'])?.split('\n').includes(m) ?? false));
+}
+
+/** Reopened idea: the branch inherited `ideas/done/<slug>.md` from its merge-base, but main no longer has it (the idea is open on main again), so the branch's done file is stale. */
+export function branchDoneIsStale(slug: string, branch: string, git: Git): boolean {
+  const base = gitOk(git, ['merge-base', 'main', branch])?.trim();
+  if (!base) return false;
+  const inherited = gitOk(git, ['cat-file', '-e', `${base}:ideas/done/${slug}.md`]) !== undefined;
+  const onMain = gitOk(git, ['cat-file', '-e', `main:ideas/done/${slug}.md`]) !== undefined;
+  return inherited && !onMain && gitOk(git, ['cat-file', '-e', `main:ideas/brainstorm/${slug}.md`]) !== undefined;
 }
 
 /**
@@ -166,7 +180,7 @@ export function queuedDoneChecker(own: string, git: Git, warn: (msg: string) => 
     if (b && !branchIsFalseDone(slug, b, git)) return `done on unmerged branch ${b} (awaiting merge)`;
     built ??= builtOnBranchIndex(own, git);
     const c = built.get(slug);
-    return c ? `built on unmerged branch ${c} (idea not moved)` : undefined;
+    return c && !branchDuplicatesMain(c, git) ? `built on unmerged branch ${c} (idea not moved)` : undefined;
   };
 }
 
