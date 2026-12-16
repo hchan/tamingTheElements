@@ -61,6 +61,7 @@ test('zephra is released: picker lists it and the cut-in shows without ?ff=roste
 // Original heroes (cutin-gate ORIGINAL_CUTIN_HEROES): a lavax super requests its cut-in with no flag. Needs public/assets/img/cutin/lavax.png
 // (the installer builder's PNGs); until it merges the request 404s and this case cannot pass.
 test('lavax is an approved original: its super shows the cut-in without any roster24 flag', async ({ page }) => {
+  test.setTimeout(180_000); // arena-ready timed out at the default 60 s on SwiftShader (e2e-b6284cd-arena-ready-timeouts)
   const errors = collectErrors(page);
   const cutinRequests: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/assets/img/cutin/')) cutinRequests.push(r.url()); });
