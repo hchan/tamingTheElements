@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { isIgnoredConsoleError } from './parity/console-filter';
-import { waitForArena } from './support/wait';
+import { frames, waitForArena } from './support/wait';
 
 // Idle element auras (idea idle-element-auras, IA9): the halo, rim and motes of a standing hero had no real-game shot. One arena
 // demo per element hero; shots go to SHOT_DIR when set, else the test output dir. Asserts only that a frame was drawn cleanly.
@@ -17,7 +17,7 @@ for (const [element, hero] of HEROES) {
     await page.locator('#game canvas').waitFor();
     await waitForArena(page);
     await page.evaluate('window.__TTE__.arena.step(120, [0, 0])');
-    await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+    await frames(page);
     const dir = SHOT_DIR ?? info.outputDir;
     mkdirSync(dir, { recursive: true });
     const shot = await page.locator('#game canvas').screenshot({ path: `${dir}/idle-aura-${element}.png` });
