@@ -1,10 +1,4 @@
----
-status: idea
-added: 2026-12-16
-Sim: no
-priority: medium
----
 
-# Record the axe moderate counts
+## Evidence (2026-12-16)
 
-`tests/e2e/fixtures/axe-moderate.json` is `{}` (the PC queue stayed busy over 20 min, job cancelled). Run `corepack pnpm e2e -- tests/e2e/a11y.spec.ts` through the router, copy the `axe-moderate "<screen>": N [rule ids]` console lines into the fixture. Until a screen is recorded the ratchet only prints a hint for it.
+PC run `raw-20261216-135333-short-e93cba` (sha ec8ee60, 5 passed, queue 576 s) recorded 21 screens: all 0 except "new game" 1 and "story mode" 1 (both `page-has-heading-one`). Fixture written from those counts; the spec is unchanged.

@@ -1,1 +1,23 @@
-{}
+{
+  "main menu": 0,
+  "garrison": 0,
+  "settings": 0,
+  "objectives": 0,
+  "wiki": 0,
+  "key bindings": 0,
+  "about": 0,
+  "race details": 0,
+  "defeat": 0,
+  "game master": 0,
+  "character details": 0,
+  "garrison with a selection": 0,
+  "main menu (no save)": 0,
+  "#garrison": 0,
+  "#currentObjectives": 0,
+  "#race_nope": 0,
+  "#character_nope": 0,
+  "victory": 0,
+  "settings (high contrast)": 0,
+  "story mode": 1,
+  "new game": 1
+}
