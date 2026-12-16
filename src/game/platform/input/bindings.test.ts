@@ -246,7 +246,7 @@ describe('mutation probe gaps', () => {
     expect(DEFAULT_BINDINGS.left.length).toBeGreaterThan(1);
     const b = { ...DEFAULT_BINDINGS, left: DEFAULT_BINDINGS.left.slice(0, 1) };
     expect(sameBindings(b, DEFAULT_BINDINGS)).toBe(false);
-    expect(bindingsToSave(b)).toBeDefined();
+    expect(bindingsToSave(b)).toMatchObject({ left: [DEFAULT_BINDINGS.left[0]], _v: ['2'] });
   });
   it('labels Minus as "-" and accepts a 24-char code but not 25', () => {
     expect(codeLabel('Minus')).toBe('-');

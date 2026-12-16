@@ -88,7 +88,7 @@ describe('cutin mirroring toward the foe', () => {
   });
 
   it('has a facing for every hero with a composite', () => {
-    for (const h of [...CUTIN_HEROES, ...ORIGINAL_CUTIN_HEROES]) expect(CUTIN_NATIVE_FACING[h], h).toBeDefined();
+    for (const h of [...CUTIN_HEROES, ...ORIGINAL_CUTIN_HEROES]) expect([-1, 0, 1], h).toContain(CUTIN_NATIVE_FACING[h]);
   });
 
   it('heroReleased is true for released roster24 heroes and false for a legacy hero', () => {
