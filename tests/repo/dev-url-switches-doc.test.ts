@@ -21,7 +21,7 @@ export function collectSwitches(files: ReadonlyMap<string, string>): Map<string,
     }
     for (const m of text.matchAll(/\.includes\('([A-Za-z0-9]+)'\)/g)) {
       // only ff reads: the same statement or the line before mentions the ff parameter or an `on` list
-      const before = text.slice(Math.max(0, (m.index ?? 0) - 220), m.index);
+      const before = text.slice(Math.max(0, m.index - 220), m.index);
       if (/'ff'|\bon\.includes|\bon\b[^;]*split/.test(before) || /on\.includes$/.test(before)) add(m[1] as string, file);
     }
     for (const m of text.matchAll(/URLSearchParams\([^)]*(?:\([^)]*\))?[^)]*\)\.(?:get|has)\('([A-Za-z0-9]+)'\)/g)) add(m[1] as string, file);
