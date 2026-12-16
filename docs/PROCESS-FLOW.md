@@ -121,7 +121,6 @@ The router exit table. Codes come from `E2E_EXITS` in `tools/ci/e2e-result.ts`; 
 | frames stall | `96` | frame counter stopped | stop and report | check PC health, rerun once alone |
 | setup or disk | `97` | missing token, setup or disk | stop and report | `pnpm gpu:setup`, check `tte.remote` |
 | teardown hang | `125` | vitest printed its summary or stalled and the watchdog killed the job | not a test failure: report, rerun when idle | `docs/OPTIMISTIC-CI.md`, idea `pc-gate-vitest-teardown-hang-watchdog` |
-| setup or disk | `97` | missing token, setup or disk | stop and report | `pnpm gpu:setup`, check `tte.remote` |
 | line filter | `98` | `file:line` spec argument | pass the whole file, use `--grep` | none |
 | run-sha mismatch | `99` | run sha differs from HEAD | stop and report | rerun on the right sha |
 | queue cap | `75` | internal Mac retry marker, never reported | none | none |
