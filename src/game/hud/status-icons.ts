@@ -117,7 +117,7 @@ export const STATUS_WORD: Readonly<Record<number, string>> = {
   [StatusId.silenced]: 'SILENCED',
   [StatusId.blinded]: 'BLIND',
   [StatusId.frozen]: 'FROZEN',
-  // Over time (flag withOverTime): burn and venom hurt, mend heals.
+  // Over time (flag withOverTime): burn, venom, bleed and shock hurt, mend heals.
   [StatusId.burning]: 'BURN',
   [StatusId.venom]: 'VENOM',
   [StatusId.bleed]: 'BLEED',
