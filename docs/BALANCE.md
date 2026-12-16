@@ -44,7 +44,7 @@ The Arcade ruleset ([FUN-DESIGN.md](FUN-DESIGN.md) section 2.13, WP-arcade-numbe
   the same 66 pairings x 16 seeds, under `rulesetArcade`, scripted Arcade AI at Normal (`aiLevel` 3) with its personality
   drawn per match, an 18000-tick tooling cap (`ARCADE_MAX_TICKS`: a best of 3 always ends by its round timers, but three
   long rounds outlast 9000) and the same stalemate rule. Baseline: `tests/fixtures/balance/arcade-baseline.json`, compared
-  with the same 5 pp tolerance. The nightly runs it and `pnpm fun:report --ruleset arcade --all --seeds 8` REPORT ONLY
+  with the same 5 pp tolerance. The nightly workflow (manual dispatch only since 2026-11-17; run locally) runs it and `pnpm fun:report --ruleset arcade --all --seeds 8` REPORT ONLY
   (`continue-on-error`) and uploads both reports; the Classic compare still fails the job. `fun:report` prints per-race win
   rates and the WP-arcade-numbers bands (round median 25-60 s, time over at most 15%, stalemates 0, first hit at most 4 s,
   combo median 2-4 and p90 at most 8, every race 35-65% with `--all`) as `ok` or `OUT`, never as a failure.

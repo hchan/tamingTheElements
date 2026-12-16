@@ -10,7 +10,6 @@ const ALLOW: Record<string, string> = {
   'src/game/platform/a11y/prefs.ts': 'the prefs module (reads the OS query once)',
   'src/game/app/main.ts': 'OS media-query change listener feeding the prefs module',
   'src/core/save/v1.ts': 'comment only',
-  'src/ui/screens/portal-fx.ts': 'comment only',
 };
 
 describe('reduce-motion source guard', () => {

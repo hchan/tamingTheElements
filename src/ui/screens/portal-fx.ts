@@ -53,7 +53,7 @@ const START_EVENTS = ['mouseenter', 'focus'] as const;
 const STOP_EVENTS = ['mouseleave', 'blur'] as const;
 const TWO_PI = 6.283185307179586;
 
-/** Effective reduce-motion: the Settings choice if saved, else the OS `prefers-reduced-motion`. */
+/** Effective reduce-motion: the Settings choice if saved, else the OS reduce-motion setting (resolved in prefs.ts). */
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && getPrefs().reduceMotion;
 }
