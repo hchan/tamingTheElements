@@ -9,7 +9,7 @@ Read first: [ARCHITECTURE.md](ARCHITECTURE.md), [DETERMINISM.md](DETERMINISM.md)
 [NETCODE.md](NETCODE.md), [GAME-DESIGN.md](GAME-DESIGN.md), [VISUAL-QA.md](VISUAL-QA.md).
 
 Conventions in this doc: 1 tick = 20 ms (50 Hz). "pm" = per mille (integer, 1000 = x1). Every number is a starting value
-in a data table (`src/core/data/arcade.ts`, planned), tuned by the metrics in section 4, not by feel alone.
+in a data table (`src/core/data/arcade.ts`), tuned by the metrics in section 4, not by feel alone.
 
 ## 1. Diagnosis: why the current game is probably not fun yet
 
@@ -1704,7 +1704,7 @@ Packages 26 and 27 hang off 6 and 3 and can go anywhere after them. 28 packages 
 - **Goldens and baselines.** Classic: `tests/fixtures/replays/*.replay.json` and `tests/fixtures/balance/baseline.json`
   are untouched except the header version. Arcade: new `arcade-*.replay.json` files (1v1 from WP 5, 2v2 from WP 19),
   replayed in all three browsers by `tests/browser/determinism.browser.test.ts`; `tests/fixtures/balance/arcade-baseline.json`
-  came with WP 24 (`balance:record --ruleset arcade`); `tests/fixtures/balance/arcade-baseline.json` (`fun:compare`) is planned for WP 25 and does not exist.
+  came with WP 24 (`balance:record --ruleset arcade`); `tests/fixtures/balance/arcade-baseline.json` exists; only the `fun:compare` script is planned for WP 25 (`package.json` has `fun:report` only).
 - **Determinism details.** Arcade counters are Int32 (meter, stun, Q4 knockback); damage keeps the Classic float
   arithmetic plus a single `* scalePm / 1000`. No transcendentals (the knockback direction comes from `DIR8_X/Y` or
   signs). No new RNG draws in the sim; AI randomness stays in `AgentRng`. Iteration is in id order (clash pairs `i < j`).
