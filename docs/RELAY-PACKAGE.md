@@ -99,7 +99,8 @@ unpublished, so it stays at 0.1.0; the first publish is the baseline.
 
 The command bitset grew to 17 bits (Run, bit 16), so BATCH inputs are `u32` instead of `u16`: packet size `12 + 4n + 8m`, `MAX_BATCH_FRAME`
 305. `PROTOCOL_VERSION` is 2 and the handshake `MAGIC` changed, so an old client or peer is refused cleanly (`version-mismatch`). The conformance
-golden frames use 4-byte inputs. The package version stays 0.1.0 (nothing is published yet).
+golden frames use 4-byte inputs. The package version stays 0.1.0 (nothing is published yet). Bit 17 (assist, flag yAssist) later
+widened the command to 18 bits inside the same u32, so the wire format did not change.
 
 ## Behaviour of the v3 wire round (RELAY-V3)
 

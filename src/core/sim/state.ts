@@ -180,7 +180,7 @@ export const WeatherA = { stage: 0, kind: 1, prev: 2, blend: 3 } as const;
 export const WEATHER_A_LENGTH = 4;
 
 /**
- * Assist block (dark, flag yAssist, Arcade only; nothing reads or writes it during a tick yet). Per entity `ASSIST_E` ints at
+ * Assist block (dark, flag yAssist, Arcade only; the input buffer and `assistStep`, arcade/assist.ts, read and write it). Per entity `ASSIST_E` ints at
  * `id * ASSIST_E`: the assist variant (0 alpha, 1 beta, 2 gamma), written at spawn. Per team `ASSIST_T` ints at
  * `ASSIST_TEAM_BASE + team * ASSIST_T`: `readyAt` (game tick the next call is allowed), `assistant` (entity id + 1, 0 none), `phase`
  * (AssistPhase), `phaseUntil` (game tick the phase ends), `pressTick` (game tick of the call press). Times are ticks from `now(s)`.

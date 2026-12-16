@@ -4,7 +4,11 @@ import { Cmd, hasCmd, type Command } from '../commands';
 import { SimEventKind, type EventSink } from '../events';
 import {
   ARCADE_E,
+  ASSIST_T,
+  ASSIST_TEAM_BASE,
   ArcadeE,
+  AssistPhase,
+  AssistT,
   EntityFlag,
   EntityKind,
   MAX_ENTITIES,
@@ -160,6 +164,8 @@ export const SwapBlock = {
   busy: 32,
   /** `slot` names no living partner (only checked when `slot` >= 0). */
   noTarget: 64,
+  /** An assist call of this team is running (`AssistT.phase` not none; flag yAssist only). */
+  assisting: 128,
 } as const;
 
 /**
@@ -176,6 +182,9 @@ export function swapAllowed(world: SimWorld, team: number, slot = -1, counterSwa
   const fighting = inFight(s);
   if (!fighting) bits |= SwapBlock.wait;
   if (now(s) < (s.teams[team * TEAM_STRIDE + TeamField.swapCooldownUntil] ?? 0)) bits |= SwapBlock.cooldown;
+  if (s.assist.length > 0 && (s.assist[ASSIST_TEAM_BASE + team * ASSIST_T + AssistT.phase] ?? 0) !== AssistPhase.none) {
+    bits |= SwapBlock.assisting;
+  }
   const cur = activeOf(world, team);
   if (cur < 0) return bits | SwapBlock.noActive;
   if (((s.flags[cur] ?? 0) & EntityFlag.frozen) !== 0) bits |= SwapBlock.frozen;
@@ -188,14 +197,18 @@ export function swapAllowed(world: SimWorld, team: number, slot = -1, counterSwa
   return bits;
 }
 
-/** Manual swap: swapN picks the N-th teammate (roster order, excluding the active one; Arcade: `tagTargets`). */
+/**
+ * Manual swap: swapN picks the N-th teammate (roster order, excluding the active one; Arcade: `tagTargets`). Returns the
+ * teams that tagged this tick as a bit mask (bit `team`), which the assist call reads (a same-tick tag wins, arcade/assist.ts).
+ */
 export function swapSystem(
   world: SimWorld,
   cmds: readonly [Command, Command],
   sink: EventSink,
   counterSwap = COUNTER_SWAP_ENABLED,
-): void {
+): number {
   const s = world.state;
+  let tagged = 0;
   for (let team = 0; team < TEAM_COUNT; team++) {
     // Arcade reads bit 10 (swap4) as the elemental ability (Cmd.elemental) and bit 9 (swap3) as Cleanse (Cmd.cleanse); a 3-hero team has no third or fourth swap there.
     const cmd = (cmds[team] ?? 0) & (isArcade(s) ? ~(Cmd.elemental | Cmd.cleanse) : ~0);
@@ -214,7 +227,9 @@ export function swapSystem(
       s.arcade[from * ARCADE_E + ArcadeE.blockUntil] = 0;
     }
     performSwap(world, sink, team, from, target);
+    tagged |= 1 << team;
   }
+  return tagged;
 }
 
 /**

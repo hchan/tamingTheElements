@@ -18,7 +18,7 @@ target design of the in-flight client and relay fix wave; everything else descri
 
 Goals:
 
-- Two players, one match, the same result on both screens. Only inputs travel (a `Command` is 4 bytes on the wire (17 bits) [fact]); state never does.
+- Two players, one match, the same result on both screens. Only inputs travel (a `Command` is 4 bytes on the wire (18 bits) [fact]); state never does.
 - The sim stays pure: the network is an input source, so a lost or late packet costs a stall or a rollback, never a divergence.
 - The transport is replaceable behind one small interface, so any adapter shares the session, codec and handshake.
 - The relay is a transport-agnostic state machine over two seams (`Store`, `Sender`), so any host can run it and the repo never knows which.

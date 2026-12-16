@@ -21,11 +21,20 @@ import { arcadeClashSystem } from './systems/arcade/clash';
 import { arcadeSuperSystem } from './systems/arcade/super';
 import { arcadeRoundSystem } from './systems/arcade/round';
 import { arcadeTrapSystem } from './systems/arcade/trap';
+import { assistStep } from './systems/arcade/assist';
 import { World as W } from './state';
 import { advanceGameClock, clockHeld } from './clock';
 import type { SimWorld } from './world';
 
 type System = (world: SimWorld, cmds: readonly [Command, Command], sink: EventSink) => void;
+
+/**
+ * The `swap` slot: tags, then assist calls (arcade/assist.ts, flag yAssist only), which read the tags of this tick (a same-tick
+ * tag wins). Wired here because arcade/assist.ts imports swap.ts.
+ */
+function swapSlot(world: SimWorld, cmds: readonly [Command, Command], sink: EventSink): void {
+  assistStep(world, sink, swapSystem(world, cmds, sink));
+}
 
 /** Leading SYSTEMS entries that run even while an Arcade freeze or KO slow motion holds the game clock: just `input`. */
 export const UNFROZEN_SYSTEMS = 1;
@@ -36,7 +45,7 @@ export const UNFROZEN_SYSTEMS = 1;
  */
 export const SYSTEMS: readonly (readonly [string, System])[] = [
   ['input', arcadeInputSystem],
-  ['swap', swapSystem],
+  ['swap', swapSlot],
   ['movement', movementSystem],
   ['traps', arcadeTrapSystem],
   ['abilities', abilitiesSystem],

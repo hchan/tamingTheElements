@@ -113,7 +113,7 @@ Details:
 
 - **BATCH layout.** The payload after `type` and `seq` is byte-for-byte `encodePacket`: `match u8, flags u8, ack u32, firstTick u32, nInputs u8,
   4 x n input u32, nHashes u8, 8 x m (tick u32, hash u32)`. **Verified against `src/core/net/packet.ts` 2026-11-17: the size is `12 + 4n + 8m` bytes**
-  with `n <= 64` and `m <= 4`, so at most 300 bytes [fact]; an input is a u32 holding a 17-bit command (0x1ffff max). The relay validates `n`/`m` and the exact length (as `decodePacket` does) but does not
+  with `n <= 64` and `m <= 4`, so at most 300 bytes [fact]; an input is a u32 holding an 18-bit command (0x3ffff max; bit 17 assist added without a wire change). The relay validates `n`/`m` and the exact length (as `decodePacket` does) but does not
   interpret inputs. The batch already redundantly carries every unacked input and the last 4 hashes, so a lost or late BATCH is repaired by the next one.
 - **HASH.** A checkpoint every `HASH_INTERVAL = 50` ticks (1 s) [fact: `format.ts`] and at match end. The hash also travels inside BATCH for the peer; the
   separate HASH frame is for the server only (it compares both players' values per tick and flags the first divergence). It is sent once per checkpoint;

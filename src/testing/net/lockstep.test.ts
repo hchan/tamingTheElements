@@ -277,9 +277,9 @@ describe('timeout, forfeit and hidden-tab policy', () => {
 });
 
 describe('input mask per ruleset', () => {
-  /** Both peers press every bit 0..16 each tick; returns what the shared sim was fed. */
-  const applied = (rulesetArcade: boolean): number => {
-    const setup = { ...SETUP, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade } };
+  /** Both peers press every bit 0..17 each tick; returns what the shared sim was fed. */
+  const applied = (rulesetArcade: boolean, yAssist = false): number => {
+    const setup = { ...SETUP, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade, yAssist } };
     const worlds = [createMatch(setup), createMatch(setup)] as const;
     const net = new FakeNetwork(5, PERFECT_NET);
     const ss = [
@@ -297,6 +297,11 @@ describe('input mask per ruleset', () => {
   it('Classic drops bits 11..15; Arcade keeps dash, guard, super, weather, charge and run (11..16)', () => {
     expect(applied(false)).toBe(0x7ff);
     expect(applied(true)).toBe(0x1ffff);
+  });
+
+  it('Arcade with yAssist also keeps assist (bit 17); yAssist alone does not open it in Classic', () => {
+    expect(applied(true, true)).toBe(0x3ffff);
+    expect(applied(false, true)).toBe(0x7ff);
   });
 });
 

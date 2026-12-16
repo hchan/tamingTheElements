@@ -333,8 +333,10 @@ describe('Arcade snapshot and replay', () => {
 });
 
 describe('inputMaskFor', () => {
-  it('Classic accepts bits 0..10; Arcade adds dash, guard, super, weather, charge and run (11..16)', () => {
+  it('Classic accepts bits 0..10; Arcade adds dash, guard, super, weather, charge and run (11..16), and assist (17) with yAssist', () => {
     expect(inputMaskFor(DEFAULT_SIM_FLAGS)).toBe(0x7ff);
     expect(inputMaskFor(ARCADE.flags)).toBe(0x1ffff);
+    expect(inputMaskFor({ ...ARCADE.flags, yAssist: true })).toBe(0x3ffff);
+    expect(inputMaskFor({ ...DEFAULT_SIM_FLAGS, yAssist: true })).toBe(0x7ff);
   });
 });

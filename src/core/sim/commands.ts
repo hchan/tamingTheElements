@@ -1,8 +1,9 @@
 import type { SimFlags } from '../flags';
 
 /**
- * One player's input for one tick: a 17-bit set. Bits 11..16 are reserved and must be zero in Classic. The Arcade
- * ruleset names bits 11 dash, 12 guard, 13 super, 14 weather, 15 charge and 16 run (see inputMaskFor).
+ * One player's input for one tick: an 18-bit set. Bits 11..17 are reserved and must be zero in Classic. The Arcade
+ * ruleset names bits 11 dash, 12 guard, 13 super, 14 weather, 15 charge and 16 run; bit 17 (assist) is live only in Arcade
+ * with the flag yAssist (see inputMaskFor).
  */
 export type Command = number;
 
@@ -47,19 +48,28 @@ export const Cmd = {
   charge: 1 << 15,
   /** Arcade only (masked off in Classic by inputMaskFor): Run Away (ranged) or Run Towards (melee), FUN-DESIGN 2.29. */
   run: 1 << 16,
+  /**
+   * Arcade with the flag yAssist only (masked off otherwise by inputMaskFor): call an assist (FUN-DESIGN 2.31). Not in
+   * ARCADE_CMD_BITS, so an Arcade match without yAssist never stores it in `prevCmd` and no hash moves.
+   */
+  assist: 1 << 17,
 } as const;
 
-/** Every command bit: 17 bits (0..16). */
-export const CMD_MAX = 0x1ffff;
+/** Every command bit: 18 bits (0..17). */
+export const CMD_MAX = 0x3ffff;
 export const CMD_RESERVED_MASK = CMD_MAX & ~((1 << 11) - 1);
 /** Bits 11 (dash), 12 (guard), 13 (super), 14 (weather), 15 (charge) and 16 (run): reserved in Classic, live in Arcade. */
 export const ARCADE_CMD_BITS = 0b111111 << 11;
 export const NO_COMMAND: Command = 0;
 
-/** Command bits a match with these flags accepts; everything else is masked off (net) or rejected (replay validation). */
-export function inputMaskFor(flags: Pick<SimFlags, 'rulesetArcade'>): number {
+/**
+ * Command bits a match with these flags accepts; everything else is masked off (net) or rejected (replay validation).
+ * Bit 17 (assist) only with both rulesetArcade and yAssist.
+ */
+export function inputMaskFor(flags: Pick<SimFlags, 'rulesetArcade'> & Partial<Pick<SimFlags, 'yAssist'>>): number {
   const classic = CMD_MAX & ~CMD_RESERVED_MASK;
-  return flags.rulesetArcade ? classic | ARCADE_CMD_BITS : classic;
+  if (!flags.rulesetArcade) return classic;
+  return flags.yAssist === true ? classic | ARCADE_CMD_BITS | Cmd.assist : classic | ARCADE_CMD_BITS;
 }
 
 export function hasCmd(c: Command, bit: number): boolean {
