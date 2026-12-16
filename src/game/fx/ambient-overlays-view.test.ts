@@ -158,6 +158,7 @@ describe('ambient overlays view handle', () => {
     expect(emitters).toHaveLength(first.length);
     expect(first.some((e) => e.destroyed)).toBe(false);
     setAmbientOverlay(scene, 'clear');
+    expect(first.length).toBeGreaterThan(0);
     expect(first.every((e) => e.destroyed)).toBe(true);
     expect(ambientOverlayState(scene)?.emitters).toBe(0);
   });
@@ -186,10 +187,12 @@ describe('ambient overlays view handle', () => {
     setAmbientOverlay(scene, 'dust');
     loop.delta = 25;
     events.emit('postupdate');
+    expect(emitters.length).toBeGreaterThan(0);
     expect(emitters.every((e) => e.paused)).toBe(true);
     view.tick = 6;
     events.emit('postupdate');
     expect(emitters.every((e) => !e.paused)).toBe(true);
+    expect(emitters.some((e) => e.paused)).toBe(false);
   });
 
   it('draws a lightning wash on a strike tick and hides it after', () => {

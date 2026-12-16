@@ -77,6 +77,7 @@ describe('tourMapView regions', () => {
   it('shows a finished tour as cleared', () => {
     const won = tourMapView(mapLayout(['fire', 'void'], 2, true), true);
     expect(won.querySelector('.tsPathToBoss')?.textContent).toBe('The Void is beaten. Tour complete.');
+    expect(won.querySelectorAll('#tourRegions li')).toHaveLength(2);
     expect([...won.querySelectorAll<HTMLElement>('#tourRegions li')].every((r) => r.dataset['status'] === 'cleared')).toBe(true);
   });
 });
