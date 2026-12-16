@@ -130,7 +130,7 @@ still that merge; local, unpushed), `merge:queue: reverted; new red: <step>` is 
 Fails there too: the merge stays and the message says pre-existing. If every conflicted path is under `ideas/`, the bodies are unioned
 (one front matter, `status:` matching the folder) and the merge continues; any other conflict still aborts (exit 4).
 
-`pnpm merge:queue [--cleanup] [--fix] [--timeout <sec>] <branch> "<subject>"` always takes the merge lock (a second merge is refused),
+`pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"` always takes the merge lock (a second merge is refused),
 merges `--no-ff`, greps for conflict markers, and never pushes. With `.claude/optimistic-merge.on` the post-merge check is `typecheck`, `depcruise` and eslint
 of the changed files instead of `gate:fast`, for every merge: risky paths, `--fix` and PC-freeze merges included (owner 2026-11-28: gate:fast under load held the merge lock for minutes and starved branches). Without the switch it runs the full `gate:fast`. The PC gate and the nightly `gate:commit` on main are the proof
 for what the cheap check skipped.
