@@ -41,7 +41,7 @@ export function collectErrors(page: Page): string[] {
   page.on('console', (m) => {
     if (isCollectedConsoleMessage(m.type(), m.text())) errors.push(m.text());
   });
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   return errors;
 }
 
