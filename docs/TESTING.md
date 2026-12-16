@@ -240,6 +240,45 @@ save-backed screens show "Loading...") still need their own wait (`loaded()` in 
   a missing remote), then merges the summary into the ledger (`tools/ci/flake-ledger.ts merge <summary.json>`). `--dry-run` prints the
   chosen specs and command and runs nothing.
 
+## Dev and test URL switches
+
+Every switch below works only in dev and test builds (`import.meta.env.DEV` or mode `test`); a production build ignores them. `ff` flags go in one comma list (`?ff=arenaDemo,arcade`); the rest are their own parameters. `tests/repo/dev-url-switches-doc.test.ts` fails when a switch read in `src/game` has no row here.
+
+| Switch | Effect | Read in |
+| --- | --- | --- |
+| `?ff=play` | Enters the Phaser play path | `src/game/platform/flags.ts`, `src/game/app/main.ts` |
+| `?ff=forceNoWebgl` | Pretends WebGL is unavailable, to show the error screen | `src/game/platform/flags.ts`, `src/game/app/main.ts` |
+| `?ff=arenaDemo` | Play path starts a bot vs bot Arena after Preload | `src/game/platform/flags.ts`, `src/game/app/main.ts` |
+| `?ff=arcade` | The `arenaDemo` match runs the Arcade ruleset | `src/game/platform/flags.ts`, `src/game/scenes/Arena.ts` |
+| `?ff=cc` | Arcade matches play with crowd control on (never Online) | `src/game/platform/flags.ts` |
+| `?ff=summons` | The `arenaDemo` Arcade match plants the Ember Moth (demo only) | `src/game/platform/flags.ts`, `src/game/scenes/Arena.ts` |
+| `?ff=vsMontage` | The Versus loading heading plays the vs montage steps | `src/game/platform/flags.ts`, `src/game/app/vs-montage-wire.ts` |
+| `?ff=lockstep` | Online matches use plain lockstep instead of rollback | `src/game/platform/flags.ts` |
+| `?ff=netbot` | An online match's local side is played by the Arcade scripted AI | `src/game/platform/flags.ts`, `src/game/app/online-arena.ts` |
+| `?ff=cinematicDemo` | Play path starts the intro cinematic after Preload | `src/game/platform/flags.ts`, `src/game/app/main.ts` |
+| `?ff=gemBurstPreview` | Draws the gem burst shard outlines per element on a canvas | `src/game/platform/flags.ts`, `src/game/app/main.ts` |
+| `?ff=boardDemo` | Play path starts the Board scene with a fresh run | `src/game/platform/flags.ts`, `src/game/app/main.ts` |
+| `?ff=boardMenu` | Shows the Board toggle in the Versus and World Tour menus | `src/game/platform/flags.ts`, `src/game/app/tour-cards.ts` |
+| `?ff=record` | Records playtests (production uses the Settings checkbox) | `src/game/platform/flags.ts`, `src/game/app/arcade-setup.ts` |
+| `?ff=failLoad` | Injects a save-load failure | `src/game/platform/flags.ts`, `src/game/app/flow-screens.ts` |
+| `?ff=failSetup` | Injects a setup failure | `src/game/platform/flags.ts`, `src/game/app/flow-screens.ts` |
+| `?ff=failGame` | Injects a game-start failure (looks like WebGL unsupported) | `src/game/platform/flags.ts`, `src/game/app/flow-screens.ts` |
+| `?ff=failSave` | Injects one failed results save | `src/game/platform/flags.ts`, `src/game/app/flow-results.ts` |
+| `?ff=holdSplash` | The tour's versus splash waits for a key or click instead of its timer | `src/game/platform/flags.ts`, `src/game/app/tour.ts` |
+| `?ff=roster24` | Shows the unreleased heroes in the pickers and the new cut-ins | `src/game/app/arcade-pick.ts`, `src/game/fx/cutin-gate.ts` |
+| `?ff=barGroups` | Groups the action bar into HERO, COMMON and TEAM | `src/game/hud/bar-groups.ts` |
+| `?ff=fps` (alias `showFps`) | Live FPS and frame-time overlay | `src/game/platform/fps-overlay.ts` |
+| `?lobbyDemo=1` | The Online route shows the open-games panel with canned rows, no network | `src/game/platform/flags.ts` |
+| `&lobbyHost=private` | With `lobbyDemo`, shows my own hosted game and its share code (`private` makes it private) | `src/game/app/online-lobby-demo.ts` |
+| `?cheats=1` | Turns tester mode on at load | `src/game/platform/flags.ts`, `src/game/app/main.ts` |
+| `?hero=<slug>` | Local hero of a real Versus fight (starts it) | `src/game/platform/flags.ts`, `src/game/scenes/Arena.ts` |
+| `?foe=<slug>` | Opposing hero of that fight | `src/game/platform/flags.ts`, `src/game/scenes/Arena.ts` |
+| `?p1=<slug>` | Swaps the demo arena's first hero (`hero` wins when both are set) | `src/game/scenes/Arena.ts` |
+| `?seed=<N>` | Fixed seed for the battle and opponent draw | `src/game/platform/flags.ts`, `src/game/app/tour.ts` |
+| `?manual=1` | The demo arena starts paused so a test steps every tick | `src/game/scenes/arena-probe.ts` |
+| `?netsim=lat:..,jitter:..,loss:..,dup:..,seed:..` | Simulated network conditions for an online match | `src/game/net/netsim.ts`, `src/game/app/online-arena.ts` |
+| `?matchticks=<N>` | Ends an online match as a draw at tick N | `src/game/app/online-arena.ts` |
+
 ## Writing a new ability or character test
 
 Abilities and characters are data in `src/core/data/` (`abilities-a.ts`, `abilities-b.ts`, `characters.ts`). Follow the pattern
