@@ -97,6 +97,9 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   ccEnded: 'a CC running out is silent; only an ice shatter (reason 2) cracks, see pickCues',
   otPulse: 'a DoT pulse and self-mending are silent; only a heal from another hero chimes (bench heal, partner mending), see pickCues',
   otEnded: 'over-time feedback is a later work package (HUD, FX, audio)',
+  assistCalled: 'dark (flag yAssist), nothing emits it yet; assist audio is a later slice',
+  assistCast: 'dark (flag yAssist), nothing emits it yet; assist audio is a later slice',
+  assistEnded: 'dark (flag yAssist), nothing emits it yet; assist audio is a later slice',
 };
 
 /** Hit thump gain by strength (light, medium, heavy, super); a light hit was 0.35 and read as a tap (QA r34). */

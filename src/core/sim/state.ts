@@ -171,14 +171,30 @@ export type SimState = { readonly [K in F64Name]: Float64Array } & {
   readonly gems: Int32Array;
   /** Ambient weather block (WeatherA, systems/arcade/ambient-weather-step.ts); length 0 unless Arcade and withWeather, so it adds nothing to the hash. */
   readonly weather: Int32Array;
+  /** Assist block (AssistE per entity, AssistT per team); length 0 unless Arcade and yAssist, so it adds nothing to the hash. */
+  readonly assist: Int32Array;
 };
 
 /** Ambient weather block fields (all derived each tick from stage, match seed and game tick): stage element sampled, kind, prev kind, blend 0..1000. */
 export const WeatherA = { stage: 0, kind: 1, prev: 2, blend: 3 } as const;
 export const WEATHER_A_LENGTH = 4;
 
+/**
+ * Assist block (dark, flag yAssist, Arcade only; nothing reads or writes it during a tick yet). Per entity `ASSIST_E` ints at
+ * `id * ASSIST_E`: the assist variant (0 alpha, 1 beta, 2 gamma), written at spawn. Per team `ASSIST_T` ints at
+ * `ASSIST_TEAM_BASE + team * ASSIST_T`: `readyAt` (game tick the next call is allowed), `assistant` (entity id + 1, 0 none), `phase`
+ * (AssistPhase), `phaseUntil` (game tick the phase ends), `pressTick` (game tick of the call press). Times are ticks from `now(s)`.
+ */
+export const AssistE = { variant: 0 } as const;
+export const ASSIST_E = 1;
+export const AssistT = { readyAt: 0, assistant: 1, phase: 2, phaseUntil: 3, pressTick: 4 } as const;
+export const ASSIST_T = 5;
+export const AssistPhase = { none: 0, entering: 1, staying: 2 } as const;
+export const ASSIST_TEAM_BASE = MAX_ENTITIES * ASSIST_E;
+export const ASSIST_LENGTH = ASSIST_TEAM_BASE + TEAM_COUNT * ASSIST_T;
+
 /** `arcade` sizes the Arcade block: ARCADE_LENGTH when the Arcade ruleset is on, else 0 (Classic). */
-export function createSimState(matchSeed = 0, arcade = false, gems = false, weather = false): SimState {
+export function createSimState(matchSeed = 0, arcade = false, gems = false, weather = false, assist = false): SimState {
   const s: Record<string, Float64Array | Int32Array | Uint32Array> = {};
   for (const f of F64_FIELDS) s[f] = new Float64Array(MAX_ENTITIES);
   for (const f of I32_FIELDS) s[f] = new Int32Array(MAX_ENTITIES);
@@ -190,6 +206,7 @@ export function createSimState(matchSeed = 0, arcade = false, gems = false, weat
   s['arcade'] = new Int32Array(arcade ? ARCADE_LENGTH : 0);
   s['gems'] = new Int32Array(arcade && gems ? GEMS_LENGTH : 0);
   s['weather'] = new Int32Array(arcade && weather ? WEATHER_A_LENGTH : 0);
+  s['assist'] = new Int32Array(arcade && assist ? ASSIST_LENGTH : 0);
   const state = s as unknown as SimState;
   state.world[World.matchSeed] = matchSeed | 0;
   return state;
@@ -199,7 +216,7 @@ type AnyArray = Float64Array | Int32Array | Uint32Array;
 
 /** Every backing array in a fixed order; snapshot, restore and hashing all follow it. `arcade` is empty in Classic. */
 export function stateArrays(s: SimState): AnyArray[] {
-  return [...F64_FIELDS.map((f) => s[f]), ...I32_FIELDS.map((f) => s[f]), s.teams, s.abil, s.status, s.world, s.rng, s.arcade, s.gems, s.weather];
+  return [...F64_FIELDS.map((f) => s[f]), ...I32_FIELDS.map((f) => s[f]), s.teams, s.abil, s.status, s.world, s.rng, s.arcade, s.gems, s.weather, s.assist];
 }
 
 export type SimSnapshot = AnyArray[];
