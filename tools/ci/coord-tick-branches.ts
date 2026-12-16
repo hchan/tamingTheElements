@@ -22,7 +22,7 @@ export interface AgentBranchError {
   error: string;
 }
 
-export const BRANCH_LIST_MAX = 4;
+const BRANCH_LIST_MAX = 4;
 
 const list = (items: string[]): string =>
   items.length <= BRANCH_LIST_MAX ? items.join(', ') : `${items.slice(0, BRANCH_LIST_MAX).join(', ')}, +${String(items.length - BRANCH_LIST_MAX)} more`;
