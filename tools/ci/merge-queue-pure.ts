@@ -141,7 +141,9 @@ export function cheapCheckSteps(changed: readonly string[], exists: (p: string) 
 export function postMergeSteps(mode: PostMergeMode['mode'], changed: readonly string[], exists: (p: string) => boolean): string[][] {
   if (mode === 'skip') {
     // Metadata-only ratchets (ideas/, docs/ text checks, about 2.5 s) still run: an empty `status:` in ideas/done reached main at e1a7a37 on 2026-12-11 because skip mode ran the typecheck alone.
+    // tests/e2e/ changes run the E2E_SCAN_TESTS guards too (about 2 s): skip mode let a spec comment naming tests/repo reach main red twice on 2026-12-16 (online-result, status-ring).
     const ratchets = ratchetTestsFor(changed.filter((p) => /^(ideas|docs)\//.test(p)));
+    if (changed.some((p) => /^tests\/e2e\//.test(p))) for (const t of E2E_SCAN_TESTS) if (!ratchets.includes(t)) ratchets.push(t);
     // depcruise (about 4 s) only when a src/**/*.test.ts changed: two probe tests merged with layering errors on 2026-12-16.
     const steps = [['pnpm', 'typecheck']];
     if (changed.some((p) => /^src\/.*\.test\.ts$/.test(p))) steps.push(['pnpm', 'depcruise']);
