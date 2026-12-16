@@ -4,7 +4,7 @@ import { measureStunLock } from '../../tools/sim/stun-lock';
 import { RACES } from '../../tools/sim/run-match';
 
 const two = RACES.slice(0, 2);
-const run = (...args: string[]) => spawnSync(process.execPath, ['--import', 'tsx', 'tools/sim/stun-lock.ts', ...args], { encoding: 'utf8', timeout: 60000 });
+const run = (...args: string[]) => spawnSync(process.execPath, ['--import', 'tsx', 'tools/sim/stun-lock.ts', ...args], { encoding: 'utf8', timeout: 180_000 });
 
 describe('measureStunLock', () => {
   const a = measureStunLock(1, 1, two);

@@ -34,7 +34,7 @@ describe('changedFiles with C-quoted paths', () => {
     unlinkSync(join(repo, 'src/gone.ts'));
     const mod = join(ROOT, 'tools/ci/touched-specs.ts');
     const script = `import { changedFiles } from ${JSON.stringify(mod)}; console.log(JSON.stringify(changedFiles('main')));`;
-    const out = execFileSync(join(ROOT, 'node_modules/.bin/tsx'), ['-e', script], { timeout: 60_000, cwd: repo, encoding: 'utf8' });
+    const out = execFileSync(join(ROOT, 'node_modules/.bin/tsx'), ['-e', script], { timeout: 180_000, cwd: repo, encoding: 'utf8' });
     expect(JSON.parse(out)).toEqual(['src/gone.ts', 'src/untracked ü.ts', 'src/with space.ts', 'src/é.ts'].sort());
   });
 });

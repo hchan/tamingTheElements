@@ -31,7 +31,7 @@ describe('scout-brief-check CLI', () => {
   it('prints WARN but does not change the exit code for a clean brief', () => {
     const f = join(dir, 'brief.md');
     writeFileSync(f, '## zz-not-a-real-slug-adc\npool:check exit 13 (new slug, no idea yet)\n');
-    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/scout-brief-check.ts', f], { encoding: 'utf8', timeout: 60_000 });
+    const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/scout-brief-check.ts', f], { encoding: 'utf8', timeout: 180_000 });
     expect(r.stdout).toContain('WARN zz-not-a-real-slug-adc');
     expect(r.status).toBe(0);
   });

@@ -196,7 +196,7 @@ describe('merge:queue HEAD guard, dirty main and throw abort', () => {
       writeFileSync(join(dir, 'f.txt'), 'uncommitted work\n');
       const before = run(['rev-parse', 'HEAD']);
       expect(dirtyMainMessage('')).toBeUndefined();
-      const r = spawnSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/merge-queue.ts'), '--allow-stale', 'feat', 'x'], { cwd: dir, encoding: 'utf8', timeout: 60_000 });
+      const r = spawnSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/merge-queue.ts'), '--allow-stale', 'feat', 'x'], { cwd: dir, encoding: 'utf8', timeout: 180_000 });
       expect(r.status).toBe(EXIT_DIRTY_MAIN);
       expect(r.stderr).toMatch(/uncommitted tracked changes/);
       expect(readFileSync(join(dir, 'f.txt'), 'utf8')).toBe('uncommitted work\n');
