@@ -69,7 +69,8 @@ function assistPending(world: SimWorld, team: number): boolean {
  * assistant's variant row, or its alpha row when the hero lacks that variant. The cast goes through the usual paths (self,
  * melee, projectile) with the slot cooldown left as it was (the call's cooldown is the price) and the caller team's
  * buffered presses untouched; `assistCast` is emitted only when something was cast (a guard-held or refused cast is
- * silent and the assistant still leaves). The phase becomes `staying` until the call tick + `stayTicks`, then ends (left).
+ * silent and the assistant still leaves). An `entering` phase met outside the fight phase (a round-ending KO) ends at once
+ * (roundReset) without casting, even before `phaseUntil`. The phase becomes `staying` until the call tick + `stayTicks`, then ends (left).
  */
 function advanceAssist(world: SimWorld, sink: EventSink, team: number): void {
   const s = world.state;
@@ -79,6 +80,11 @@ function advanceAssist(world: SimWorld, sink: EventSink, team: number): void {
   const assistant = (a[teamAt(team, AssistT.assistant)] ?? 0) - 1;
   if (((s.flags[assistant] ?? 0) & (EntityFlag.benched | EntityFlag.dead)) !== EntityFlag.benched) {
     endAssist(s, sink, team, AssistEnd.koSwap);
+    return;
+  }
+  // A round-ending KO (or time over) landed while it was entering: no cast in the KO or round-end hold.
+  if (phase === AssistPhase.entering && !inFight(s)) {
+    endAssist(s, sink, team, AssistEnd.roundReset);
     return;
   }
   const g = now(s);
