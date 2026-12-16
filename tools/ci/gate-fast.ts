@@ -57,6 +57,11 @@ export const PIN_TESTS = [
   ...IDEAS_TESTS,
 ] as const;
 
+/** Whole-tree guard that a new src/game or src/ui module has a production importer; `--changed` cannot see it (a module imported only by its own test is "unaffected"), so it runs by name whenever the diff touches those dirs (about 2 s). */
+export const MODULE_GUARD_TESTS = ['tests/repo/no-orphan-game-modules.test.ts'] as const;
+export const moduleGuardNeeded = (changed: readonly string[]): boolean =>
+  changed.some((p) => p.startsWith('src/game/') || p.startsWith('src/ui/'));
+
 /** Child env of gate:fast: vitest workers always capped at max(2, cores/4) (not only under load, so five builders finishing together stay under the load cap); an explicit VITEST_MAX_WORKERS wins. */
 export function fastEnv(env: NodeJS.ProcessEnv = process.env, cores: number = cpus().length): NodeJS.ProcessEnv {
   return env['VITEST_MAX_WORKERS'] ? env : { ...env, VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(cores / 4))) };
@@ -94,7 +99,7 @@ export function planSteps(changed: readonly string[], base = 'HEAD~1', lint: str
       { name: 'test:repo', args: ['exec', 'vitest', 'run', '--project', 'repo'] },
     );
   } else {
-    chain.push({ name: 'test:pins', args: ['exec', 'vitest', 'run', '--project', 'repo', ...PIN_TESTS] });
+    chain.push({ name: 'test:pins', args: ['exec', 'vitest', 'run', '--project', 'repo', ...PIN_TESTS, ...(moduleGuardNeeded(changed) ? MODULE_GUARD_TESTS : [])] });
     chain.push({ name: 'test:changed', args: ['exec', 'vitest', 'run', '--project', 'core', '--project', 'repo', '--changed', base, '--passWithNoTests'] });
   }
   return { parallel, chain };
