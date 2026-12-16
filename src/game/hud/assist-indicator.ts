@@ -10,7 +10,7 @@ import { slimBar } from './slim-hud';
  * empty while the flag is off, so nothing is drawn.
  */
 
-export type AssistState = 'ready' | 'cooling' | 'entering' | 'staying';
+type AssistState = 'ready' | 'cooling' | 'entering' | 'staying';
 
 /** `AssistPhase` values (none 0, entering 1, staying 2), mirrored so the HUD does not import sim state. */
 const PHASE_ENTERING = 1;

@@ -57,7 +57,7 @@ export interface ArenaAudio {
   dispose(): void;
 }
 
-export interface ArenaAudioDeps {
+interface ArenaAudioDeps {
   readonly ctx: AudioContextLike | undefined;
   /** Decoded buffer for a manifest sound id, if loaded. */
   readonly buffer: (id: string) => unknown;

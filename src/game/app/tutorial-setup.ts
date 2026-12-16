@@ -23,7 +23,7 @@ export const TUTORIAL_PICK: ArcadePick = tutorialPick('fire');
 /** Command bits the ring can name, so the overlay and the action bar agree on which slot is "attack" and "ability". */
 export const ABILITY_CMD = { primary: Cmd.primary, secondary: Cmd.secondary } as const;
 
-export interface TutorialLaunchOptions extends Pick<ArcadeLaunchOptions, 'onView' | 'onRestart'> {
+interface TutorialLaunchOptions extends Pick<ArcadeLaunchOptions, 'onView' | 'onRestart'> {
   readonly onResult: (r: ArcadeResult) => void;
 }
 

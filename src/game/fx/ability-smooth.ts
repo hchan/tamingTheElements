@@ -98,7 +98,7 @@ const LUNGE_MIN_SY = 0.9; // estimate
 /** Trail is drawn only above this speed in px/tick (estimate). */
 const LUNGE_TRAIL_SPEED = 6;
 
-export interface LungeStretch extends Squash {
+interface LungeStretch extends Squash {
   readonly trail: boolean;
 }
 

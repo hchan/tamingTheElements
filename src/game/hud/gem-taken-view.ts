@@ -11,7 +11,7 @@ import type { GemBuffReading } from './gem-buff-model';
 
 const KIND_ELEMENT: readonly (GemElement | undefined)[] = [undefined, 'fire', 'water', 'earth', 'air'];
 
-export interface GemTakenView {
+interface GemTakenView {
   readonly element: GemElement;
   /** Pickup burst for a granted power-up, fizzle burst and cue when the gem was consumed. */
   readonly burst: BurstKind;

@@ -73,7 +73,7 @@ export const SPARKS_BY_STRENGTH = [6, 10, 16, 24] as const;
 /** Arcade shake by hit strength: a small nudge for light (QA r34), then medium, heavy, super; KO has its own. */
 export const SHAKE_BY_STRENGTH: readonly ([number, number] | null)[] = [[55, 0.0016], [70, 0.0026], [110, 0.0045], [250, 0.008]];
 /** The Apocalypse shake: longer and heavier than the KO shake. */
-export const APOCALYPSE_SHAKE: readonly [number, number] = [500, 0.014];
+const APOCALYPSE_SHAKE: readonly [number, number] = [500, 0.014];
 export const KO_SHAKE: readonly [number, number] = [300, 0.01];
 /** `hitStop.cause` of the super freeze and of the KO stop (src/core/data/arcade.ts HitStopCause). */
 const SUPER_CAUSE = 2;

@@ -25,7 +25,7 @@ const PHYSICS: Readonly<Record<Element, { readonly gravity: number; readonly rea
   void: { gravity: -14, reach: 76 },
 };
 
-export interface DebrisPiece {
+interface DebrisPiece {
   /** Offset from the hit point, px. */
   readonly dx: number;
   readonly dy: number;

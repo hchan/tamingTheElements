@@ -19,7 +19,7 @@ const BURST_MIN_ALPHA = 0.85;
 /** Readable radius, larger than half the sim's 40 px pickup box (data/gems.ts GEM_BOX_PX, not exported from the core index). */
 const GEM_RADIUS = 32;
 
-export interface GemSpot {
+interface GemSpot {
   readonly x: number;
   readonly y: number;
 }

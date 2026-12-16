@@ -3,7 +3,7 @@
 /** Cross-fade length used instead of movement or spins when motion is reduced. */
 export const REDUCED_FADE_MS = 150;
 
-export interface MotionTween {
+interface MotionTween {
   readonly alpha?: number;
   readonly spin?: number;
   readonly x?: number;

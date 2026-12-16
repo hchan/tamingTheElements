@@ -122,7 +122,7 @@ export class RematchFlow {
 }
 
 /** What the wire needs from the socket: send one binary frame (false when the link is down). */
-export interface RematchWireSocket { send(frame: Uint8Array): boolean }
+interface RematchWireSocket { send(frame: Uint8Array): boolean }
 
 /**
  * Binds a RematchFlow to the relay frames (docs/ONLINE-PROTOCOL.md 4c). With the caps bit clear the offer is never sent (the relay

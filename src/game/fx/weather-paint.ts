@@ -193,7 +193,7 @@ export function layoutSkyBadge(
 }
 
 /** The view's draw caches: what the last frame painted (the test probe reads them; a draw repaints only when one changes). */
-export interface WeatherDrawn {
+interface WeatherDrawn {
   badgeTop: number; chipTop: number; kind: number; label: string; fill: number; tint: number; particles: number; scale: number;
   charge: number; chargeText: string; chargeFill: number; ready: number; alpha: number;
 }

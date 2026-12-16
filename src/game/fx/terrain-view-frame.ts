@@ -97,7 +97,7 @@ export function scanEvents(c: EventClocks, events: readonly SimEvent[], viewTick
 }
 
 /** The backdrops' readout (what the test probe reports). */
-export interface BackdropDrawn {
+interface BackdropDrawn {
   backdrop: string;
   nextBackdrop: number;
 }

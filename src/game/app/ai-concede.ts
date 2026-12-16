@@ -25,7 +25,7 @@ export interface ConcedeReading {
   readonly foeHpPct: number;
 }
 
-export interface ConcedeOptions {
+interface ConcedeOptions {
   readonly aiPct?: number;
   readonly foePct?: number;
   readonly holdMs?: number;

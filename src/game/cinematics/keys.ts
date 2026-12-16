@@ -1,4 +1,4 @@
-export interface CinematicKey {
+interface CinematicKey {
   readonly code: string;
   readonly repeat: boolean;
 }
