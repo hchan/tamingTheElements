@@ -41,6 +41,6 @@ describe('isReleased', () => {
   });
 
   it('released heroes all have a style row', () => {
-    for (const id of RELEASED_ROSTER24) expect(heroStyleOf(id), id).toBeDefined();
+    for (const id of RELEASED_ROSTER24) expect(['melee', 'ranged'], id).toContain(heroStyleOf(id));
   });
 });

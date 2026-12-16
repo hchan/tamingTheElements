@@ -9,7 +9,7 @@ describe('AMBIENT_EFFECTS', () => {
     expect(AMBIENT_EFFECTS).toHaveLength(kinds.length);
     for (const k of kinds) {
       const row = AMBIENT_EFFECTS[k];
-      expect(row).toBeDefined();
+      expect(Object.keys(row ?? {})).toHaveLength(2);
       for (const v of [row?.burnTrimEvery, row?.projectileDriftEvery]) {
         expect(Number.isInteger(v)).toBe(true);
         expect(v).toBeGreaterThanOrEqual(0);
