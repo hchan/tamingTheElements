@@ -5,6 +5,8 @@ import type { RenderView } from '@core/index';
 import { coreDisplayWidth, fitScene, viewHeight, viewWidth } from '../boot/viewport';
 import { heroName } from '../hud/tag-fx';
 import { getPrefs } from '../platform/a11y/prefs';
+import { readDamageNumbers } from '../platform/damage-numbers-setting';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { hudFrame, HUD_AVOID_KEY, gapLabel, type HudRect, NUMBER_BANNER_ALPHA, type ArcadeHudModel } from '../hud/arcade-hud';
 import { benchBar, collectSide, activeHeroText, mainBar, sideOffset } from '../hud/bars';
 import { setChipDrop, slimBar } from '../hud/slim-hud';
@@ -238,6 +240,7 @@ export class Hud extends Phaser.Scene {
     const prefs = getPrefs();
     this.flags.highContrast = prefs.highContrast;
     this.flags.reduceMotion = prefs.reduceMotion;
+    this.flags.showNumbers = readDamageNumbers(safeLocalStorage());
   }
 
 

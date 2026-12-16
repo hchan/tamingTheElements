@@ -12,6 +12,7 @@ import { screenBackdrop } from './screen-backdrop';
 import '../styles/screen-backdrop.css';
 import { onlineGuestControls } from './settings-online';
 import { gameSpeedControls } from './settings-speed';
+import { damageNumbersControl } from './settings-damage-numbers';
 import { settingsRankRow, settingsRatingRow, settingsTitleRow } from './settings-title';
 import { ARCADE_PREVIEW } from '../../game/platform/arcade-setting';
 import {
@@ -290,6 +291,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     display.append(
       radioGroup('displaySettings', 'Size', DISPLAY_SCALE, save.displaySettings, DEFAULT_DISPLAY_SCALE),
       gameSpeedControls(),
+      damageNumbersControl(),
       accessibilityGroup(save),
     );
     form.append(status, audio, controls, display, advanced, bar);

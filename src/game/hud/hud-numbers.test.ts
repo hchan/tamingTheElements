@@ -37,7 +37,7 @@ function setup() {
     registry: { get: (k: string) => store.get(k), set: (k: string, v: unknown) => store.set(k, v) },
     scale: { width: 1280, height: 720 },
   } as unknown as Phaser.Scene;
-  const flags = { highContrast: false, reduceMotion: false } as HudFlags;
+  const flags = { highContrast: false, reduceMotion: false, showNumbers: true } as HudFlags;
   return { made, store, hud: new HudNumbers(scene, flags), model: new ArcadeHudModel() };
 }
 
@@ -45,6 +45,22 @@ const frame = (h: HudNumbers, m: ArcadeHudModel): void => {
   h.collectObstacles(undefined, FRAME);
   h.draw(m, undefined, FRAME, 1, []);
 };
+
+describe('HudNumbers setting', () => {
+  it('draws nothing and reports no boxes when damage numbers are off', () => {
+    const { hud, model, made } = setup();
+    model.spawn(600, 300, 7, false, false);
+    frame(hud, model);
+    expect(hud.boxes()).toHaveLength(1);
+    const off = setup();
+    (off.hud as unknown as { flags: HudFlags }).flags.showNumbers = false;
+    off.model.spawn(600, 300, 7, false, false);
+    frame(off.hud, off.model);
+    expect(off.made).toHaveLength(0);
+    expect(off.hud.boxes()).toHaveLength(0);
+    expect(made).toHaveLength(1);
+  });
+});
 
 const overlaps = (p: HudRect, q: HudRect): boolean => p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
 

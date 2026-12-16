@@ -20,7 +20,7 @@ const GEO: BarGeometry = { minX: 10, maxX: 210, y: 20, lineMax: 12, line: 8 };
 const LOW: HudCharacter = { id: 1, sprite: 'x', element: 'fire', hp: 10, maxHp: 100, restCap: 100, dead: false, benched: false };
 
 function paint(flags: Partial<HudFlags>, now: number, op: 'rim' | 'bar'): string[] {
-  const f: HudFlags = { highContrast: false, reduceMotion: false, frameMs: 20, frame: 0, arcade: true, ...flags };
+  const f: HudFlags = { highContrast: false, reduceMotion: false, showNumbers: true, frameMs: 20, frame: 0, arcade: true, ...flags };
   const painter = new HudBarPainter({ time: { now } } as Phaser.Scene, f);
   const { gfx, calls } = recorder();
   if (op === 'rim') painter.drawSuperRim(gfx, GEO);
