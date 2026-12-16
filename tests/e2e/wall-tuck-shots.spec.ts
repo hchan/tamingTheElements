@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { frames, waitForArena } from './support/wait';
 
 // opaque-bbox-tuck: real-game look at a fighter pressed against each wall (boxed frames). The shots are attached to the result
 // (test-results/ of the run); the box edge must sit on the wall (no clip past it, no gap wider than a few px).
@@ -14,7 +14,7 @@ for (const [name, meX, meDir, foeX, foeDir] of [['left', 0, 0, 260, 4], ['right'
     await page.evaluate(`window.__TTE__.arena.step(91)`);
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, ${String(meX)}, 380, ${String(meDir)}); a.place(foe.id, ${String(foeX)}, 380, ${String(foeDir)}); a.setHp(me.id, me.maxHp); })()`);
     await page.evaluate(`window.__TTE__.arena.stepLive(2)`);
-    await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+    await frames(page);
     const me = await page.evaluate<number>(`window.__TTE__.arena.characters()[0].id`);
     const sheets = await page.evaluate<{ characters: WallRow[] } | undefined>(`window.__TTE__.arena.sheets()`);
     const row = sheets?.characters.find((r) => r.id === me);

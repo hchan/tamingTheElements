@@ -69,7 +69,6 @@ const NOT_YET_MIGRATED: readonly string[] = [
   'hud-labels-sf.spec.ts',
   'hud-polish-r77.spec.ts',
   'hud-text-clear.spec.ts',
-  'ice-shock-fx.spec.ts',
   'icicles-fx-shot.spec.ts',
   'idle-aura.spec.ts',
   'idle-motif.spec.ts',
@@ -107,8 +106,6 @@ const NOT_YET_MIGRATED: readonly string[] = [
   'trap-slime-shot.spec.ts',
   'turn-flip-shots.spec.ts',
   'tutorial.spec.ts',
-  'wall-tuck-shots.spec.ts',
-  'water-props-shot.spec.ts',
   'wipe-pop-shots.spec.ts',
 ];
 

@@ -1,11 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors, START } from './parity/helpers';
-import { waitFor, waitForArena } from './support/wait';
+import { frames, waitFor, waitForArena } from './support/wait';
 
 // Water stage terrain props (ice floes, puddles, reeds; view only). Screenshot to $SHOT_DIR when set.
 const shotDir = process.env['SHOT_DIR'];
 const WEATHER = 1 << 14;
-const frames = (page: import('@playwright/test').Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 
 test('water stage shows terrain props', async ({ page }, info) => {
   const errors = collectErrors(page);
