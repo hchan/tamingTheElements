@@ -113,6 +113,7 @@ for (const [element, hero, stage] of CASES) {
   });
 }
 test('veil tuning shots on the arcade air stage', async ({ page }, info) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-16)
   await tuningShots(page, info, 'air', 'echo', 4, VEILS.map((v): Tune => [`veil-${String(v)}`, { border: true, veil: v }]));
 });
 
