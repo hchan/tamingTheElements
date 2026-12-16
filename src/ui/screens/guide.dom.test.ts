@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { guideContent } from './guide';
+import { statusWordCards } from './guide-data';
 import { HELP_LINKS } from './help';
 
 afterEach(() => {
@@ -22,7 +23,7 @@ describe('guide screen (DOM)', () => {
     // Moved from tests/e2e/guide.spec.ts (pyramid slice 2): section heading and the damage multiplier text.
     expect([...root.querySelectorAll('h2')].map((h) => h.textContent)).toContain('Element wheel');
     expect(root.querySelector('g.guideArrow')?.textContent).toContain('x1.25');
-    expect(root.querySelectorAll('.guideStatus')).toHaveLength(17);
+    expect(root.querySelectorAll('.guideStatus')).toHaveLength(statusWordCards().length);
     expect([...root.querySelectorAll('h2')].map((h) => h.textContent)).toContain('Status words');
     expect(root.querySelector('a.guideBack')?.getAttribute('href')).toBe('#help');
     expect(root.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);

@@ -16,9 +16,10 @@ export function collectSwitches(files: ReadonlyMap<string, string>): Map<string,
   const found = new Map<string, string>();
   const add = (name: string, file: string): void => { if (!found.has(name)) found.set(name, file); };
   for (const [file, text] of files) {
-    if (file === 'src/game/platform/flags.ts') {
+    if (file === 'src/game/platform/flags.ts' || /\bffSet\b/.test(text)) {
       for (const m of text.matchAll(/\b(?:on|ff|\w*[fF]lags?\w*|ffSet\([^)]*\))\.has\('([A-Za-z0-9]+)'\)/g)) add(m[1] as string, file);
     }
+    for (const m of text.matchAll(/\bffSet\([^)]*\)\.has\('([A-Za-z0-9]+)'\)/g)) add(m[1] as string, file);
     for (const m of text.matchAll(/\.includes\('([A-Za-z0-9]+)'\)/g)) {
       // only ff reads: the same statement or the line before mentions the ff parameter or an `on` list
       const before = text.slice(Math.max(0, m.index - 220), m.index);
