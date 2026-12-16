@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { describePcGate, FREEZE_STALE_MS, pcGateNote, pcGateView, pcLabel, readPcGateFile, type PcFileStatus } from '../../tools/ci/nightly-pc-gate';
+import { describePcGate, FREEZE_STALE_MS, pcGateNote, pcGateView, pcLabel, readPcGateFile, supersedingGreen, type PcFileStatus } from '../../tools/ci/nightly-pc-gate';
 
 const T = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);
@@ -74,5 +74,25 @@ describe('readPcGateFile / pcGateNote', () => {
   it('a throwing ancestor probe falls back to no-pc-verdict', () => {
     writeFileSync(join(dir, 'pc-gate-status.json'), JSON.stringify({ sha: OLD, state: 'red' }));
     expect(pcGateNote(dir, T, 'green', () => { throw new Error('boom'); }).label).toBe('no-pc-verdict');
+  });
+});
+
+describe('supersedingGreen', () => {
+  const RED = 'c'.repeat(40);
+  const GREEN = 'd'.repeat(40);
+  const blocker = `open PC gate red ${RED.slice(0, 7)} since x`;
+  const row = (sha: string, verdict: string, kind = 'gate'): { kind: string; verdict: string; sha: string; runId: string } => ({ kind, verdict, sha, runId: sha.slice(0, 3) });
+  const desc = (a: string, b: string): boolean => a === RED && b === GREEN;
+  it('a non-red blocker gives undefined', () => {
+    expect(supersedingGreen('something else', [row(RED, 'red'), row(GREEN, 'ok')], desc)).toBeUndefined();
+  });
+  it('a green on the red\'s own sha does not count', () => {
+    expect(supersedingGreen(blocker, [row(RED, 'red'), row(RED, 'ok')], () => true)).toBeUndefined();
+  });
+  it('a green not descended from the red gives undefined', () => {
+    expect(supersedingGreen(blocker, [row(RED, 'red'), row(GREEN, 'ok')], () => false)).toBeUndefined();
+  });
+  it('returns the first descendant green sha', () => {
+    expect(supersedingGreen(blocker, [row(RED, 'red'), row(GREEN, 'ok')], desc)).toBe(GREEN);
   });
 });
