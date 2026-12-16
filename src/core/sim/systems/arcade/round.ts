@@ -16,6 +16,7 @@ import type { SimWorld } from '../../world';
 import { survivorsOf } from '../end';
 import { startRestTimer } from '../rest';
 import { teamMembers } from '../swap';
+import { resetAssists } from './assist-phase';
 import { endLiveCombos } from './combo';
 import { clearGems } from './gems';
 import { clearHazard } from './hazard';
@@ -63,6 +64,7 @@ function resetRound(world: SimWorld, sink: EventSink): void {
   endLiveCombos(world, sink);
   endLiveSupers(world, sink);
   endWeather(s, sink);
+  resetAssists(world, sink);
   clearTraps(s);
   clearHazard(s);
   clearGems(s);

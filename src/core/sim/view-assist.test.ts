@@ -46,6 +46,8 @@ describe('assistView', () => {
     expect(v?.readyIn).toBeGreaterThan(ASSIST_COOLDOWN_TICKS - 3);
     expect(assistView(w.state)[1]?.readyIn).toBe(0);
     for (let i = 0; i < ASSIST_ENTRY_TICKS + 2; i++) step(w, [0, 0]);
+    expect(assistView(w.state)[0]?.phase).toBe(AssistPhase.staying);
+    for (let i = 0; i < 100; i++) step(w, [0, 0]);
     const c = assistView(w.state)[0];
     expect(c?.phase).toBe(AssistPhase.none);
     expect(c?.readyIn).toBeGreaterThan(0);

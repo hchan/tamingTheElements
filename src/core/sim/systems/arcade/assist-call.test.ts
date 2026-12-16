@@ -68,11 +68,14 @@ describe('assist call on command bit 17 (flag yAssist, dark)', () => {
     expect(n).toBe(1);
   });
 
-  it('the stub phase end returns to none with assistEnded (left) after ASSIST_ENTRY_TICKS', () => {
+  it('the phase ends with assistEnded (left) after the row stayTicks (alpha row of pax: 70), not after the entry', () => {
     const w = fight();
     step(w, [Cmd.assist, 0]);
     const ended: SimEvent[] = [];
     for (let i = 0; i < ASSIST_ENTRY_TICKS + 2; i++) ended.push(...step(w, [0, 0]).filter((e) => e.kind === SimEventKind.assistEnded));
+    expect(ended).toEqual([]);
+    expect(field(w, AssistT.phase)).toBe(AssistPhase.staying);
+    for (let i = 0; i < 70; i++) ended.push(...step(w, [0, 0]).filter((e) => e.kind === SimEventKind.assistEnded));
     expect(ended.map((e) => pick(e, ['team', 'assistant', 'reason']))).toEqual([{ team: 0, assistant: 1, reason: AssistEnd.left }]);
     expect(field(w, AssistT.phase)).toBe(AssistPhase.none);
     expect(field(w, AssistT.assistant)).toBe(0);
@@ -81,7 +84,11 @@ describe('assist call on command bit 17 (flag yAssist, dark)', () => {
   it.each<[string, (w: SimWorld) => void, boolean]>([
     ['cooldown', (w) => { w.state.assist[at(0, AssistT.readyAt)] = now(w.state) + 50; }, true],
     ['busy (stunned)', (w) => { w.state.arcade[ArcadeE.stunUntil] = now(w.state) + 50; }, true],
-    ['assist phase running', (w) => { w.state.assist[at(0, AssistT.phase)] = AssistPhase.staying; }, true],
+    ['assist phase running', (w) => {
+      w.state.assist[at(0, AssistT.phase)] = AssistPhase.staying;
+      w.state.assist[at(0, AssistT.assistant)] = 2;
+      w.state.assist[at(0, AssistT.phaseUntil)] = now(w.state) + 50;
+    }, true],
     ['no bench', () => undefined, false],
   ])('a refused press (%s) books nothing', (_n, arrange, bench) => {
     const w = fight(bench);
@@ -116,6 +123,8 @@ describe('assist call on command bit 17 (flag yAssist, dark)', () => {
     expect(swapAllowed(w, 0) & SwapBlock.assisting).toBe(SwapBlock.assisting);
     expect(swapAllowed(w, 1) & SwapBlock.assisting).toBe(0);
     for (let i = 0; i < ASSIST_ENTRY_TICKS + 2; i++) step(w, [0, 0]);
+    expect(swapAllowed(w, 0) & SwapBlock.assisting).toBe(SwapBlock.assisting);
+    for (let i = 0; i < 70; i++) step(w, [0, 0]);
     expect(swapAllowed(w, 0) & SwapBlock.assisting).toBe(0);
   });
 
@@ -174,6 +183,22 @@ describe('assist call on command bit 17 (flag yAssist, dark)', () => {
         step(plain, cmds);
         step(withBit, [cmds[0] | Cmd.assist, cmds[1] | Cmd.assist]);
         expect(hash(withBit.state), `arcade=${String(arcade)} yAssist=${String(assist)} tick ${String(i)}`).toBe(hash(plain.state));
+      }
+    }
+  });
+
+  it('with yAssist off, a two-round Arcade match across the round reset has identical hashes with bit 17 OR-ed in', () => {
+    for (const arcade of [true, false]) {
+      const plain = createMatch(setup(arcade, false));
+      const withBit = createMatch(setup(arcade, false));
+      for (let i = 0; i < 700; i++) {
+        if (i === 100) {
+          plain.state.hp[2] = 0;
+          withBit.state.hp[2] = 0;
+        }
+        step(plain, [0, 0]);
+        step(withBit, [Cmd.assist, Cmd.assist]);
+        expect(hash(withBit.state), `arcade=${String(arcade)} tick ${String(i)}`).toBe(hash(plain.state));
       }
     }
   });

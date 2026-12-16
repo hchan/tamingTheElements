@@ -2,6 +2,7 @@ import { EntityFlag, EntityKind, MAX_ENTITIES, type SimState } from '../state';
 import type { SimWorld } from '../world';
 import { isArcade, now } from '../clock';
 import { REST_HEAL_EVERY, REST_HEAL_PM } from '../../data/arcade';
+import { isAssisting } from './arcade/assist-phase';
 
 export const REST_HEAL_INTERVAL = 50;
 export const REST_HEAL_FRACTION = 0.005;
@@ -33,7 +34,8 @@ export function restSystem(world: SimWorld): void {
     if (s.kind[id] !== EntityKind.character || (f & EntityFlag.alive) === 0 || due === 0 || tick < due) continue;
     startRestTimer(s, id, tick);
     const benched = (f & EntityFlag.benched) !== 0 || (!arcade && s.team[id] === 1);
-    if ((f & EntityFlag.dead) !== 0 || !benched) continue;
+    // An assistant on screen (flag yAssist) does not rest-heal; the timer keeps re-arming.
+    if ((f & EntityFlag.dead) !== 0 || !benched || isAssisting(s, id)) continue;
     const max = s.maxHp[id] ?? 0;
     const next = (s.hp[id] ?? 0) + (arcade ? (max * REST_HEAL_PM) / 1000 : max * REST_HEAL_FRACTION);
     const cap = s.restCap[id] ?? 0;

@@ -24,7 +24,7 @@ export const SimEventKind = {
   apocalypse: 88,
   /** Air patch divert (flag TERRAIN_AIR_DIVERT_ENABLED, live since SIM_VERSION 157): projectileDiverted {x, y} the tick a shot enters an air patch and bends, sourceId: the shot. */
   projectileDiverted: 89,
-  /** Assist (flag yAssist, dark; arcade/assist.ts emits assistCalled and the stub assistEnded, nothing emits assistCast yet): assistCalled {team, assistant, variant}, assistCast {assistant, variant}, assistEnded {team, assistant, reason (an AssistEnd)}. */
+  /** Assist (flag yAssist, dark; arcade/assist.ts emits assistCalled, assistCast (the entry cast, only when something was cast) and assistEnded, the latter also from arcade/assist-phase.ts on a round reset): assistCalled {team, assistant, variant}, assistCast {assistant, variant}, assistEnded {team, assistant, reason (an AssistEnd)}. */
   assistCalled: 90, assistCast: 91, assistEnded: 92,
 } as const;
 export type SimEventKindValue = (typeof SimEventKind)[keyof typeof SimEventKind];
