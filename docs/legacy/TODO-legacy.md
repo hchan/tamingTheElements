@@ -31,7 +31,7 @@ no longer relevant.
 | change color of health as you get weaker | Backlog |
 | standardize buttons | Planned (UI design system) |
 | change color of wispera and his bullet | Backlog |
-| multiplayer | Planned (WebRTC PvP, post-parity) |
+| multiplayer | Done (Online: lockstep over a WebSocket relay, [NETCODE.md](../NETCODE.md)) |
 | too slow - save state and then refresh | Dropped (page-reload battle start is replaced) |
 | controller | Planned (gamepad support) |
 | unlock secret sprites / pax adrenaline sprites | Backlog |

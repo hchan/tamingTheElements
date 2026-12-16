@@ -96,12 +96,12 @@ Real files: input in `src/game/input/keyboard-agent.ts`; agents in `src/core/age
 - `SimState.status`: per-entity status slots (`STATUS_SLOTS` x `STATUS_STRIDE`: id, sourceId, startTick, expireTick,
   magnitude), see `src/core/sim/systems/status.ts`.
 - `SimState.world`: scalars `tick`, `nextId`, `flags` (sim-flag bits plus the capture-granted bit), `matchSeed`.
-- `SimState.rng`: the 7 RNG streams, 4 words each.
+- `SimState.rng`: the 5 sim RNG streams (`STREAM_NAMES`), 4 words each; agent streams are outside it.
 - `SimState.arcade`: the Arcade ruleset block (`ArcadeE`, `ArcadeT`, `ArcadeW` in `state.ts`, layout in
   [FUN-DESIGN.md](FUN-DESIGN.md) section 2.1). **Length 0 in Classic**, so it adds no bytes to the hash or snapshot.
 - `SimState.assist`: the dark assist block (`AssistE` per entity: variant; `AssistT` per team: readyAt, assistant, phase,
-  phaseUntil, pressTick; `state.ts`). **Length 0 unless Arcade and `yAssist`**, so it adds nothing to the hash; nothing
-  reads or writes it during a tick yet.
+  phaseUntil, pressTick; `state.ts`). **Length 0 unless Arcade and `yAssist`**, so it adds nothing to the hash; the input
+  buffer and `assistStep` (`systems/arcade/assist.ts`, `assist-phase.ts`) read and write it.
 - `EntityFlag` bits: alive, translucent, frozen, captured, benched, dead. Free slots are derived from the alive flag, so the
   allocator (`src/core/sim/alloc.ts`, lowest free id first) needs no extra state. `src/core/sim/world.ts` wraps the state with
   the walkable arena: Classic the legacy `DEFAULT_ARENA` (y 100..720), Arcade `arcadePlayfield()` (y 200..640, between the
@@ -113,7 +113,7 @@ order, RNG streams seeded from `seed`.
 ## Tick pipeline
 
 `step(world, cmds)` in `src/core/sim/step.ts` runs the `SYSTEMS` list in this fixed order, then increments `tick` and returns
-the events. `noop` entries are reserved slots that keep the order stable as systems land. Systems read time through
+the events. Every slot holds a real system (Arcade ones return at once in Classic), so the order is stable. Systems read time through
 `now(s)` (`src/core/sim/clock.ts`): `tick` in Classic, the Arcade `gameTick` in Arcade. The freeze gate runs only slot 1
 while an Arcade freeze holds `gameTick` (`isFrozen`, never true in Classic); `tick` always advances. In Arcade, melee
 and projectile hits go through `applyArcadeHit` (`systems/arcade/hit.ts`), which keeps the Classic damage arithmetic
@@ -212,7 +212,7 @@ a pure function of the tick and are never stored in state ([ADR 0009](adr/0009-e
 `moved, blocked, damage, died, swapped, captured, captureFailed, matchEnded` (Classic, kinds 1..30), plus the Arcade-only
 `hitStop` (40), `hitConfirmed` (41), `comboEnded` (42), `meterLevel` (49), `superStarted` (50), `superEnded` (51) and
 `roundStarted` (53), `fight` (54), `ko` (55), `timeOver` (56), `roundEnded` (57), `recovered` (58) and the kinds 43..48, 52 and 59..92
-(guard/parry/dash/clash, `tagIn`, weather, terrain, patches, charge, `snag`, traps, elemental casts, hazards, crowd control, damage over time, runs, gems, the dark Apocalypse, the dark air-patch `projectileDiverted` 89, the dark assist `assistCalled`, `assistCast`, `assistEnded` 90..92 that nothing emits yet; the full table is `src/core/sim/events.ts`)
+(guard/parry/dash/clash, `tagIn`, weather, terrain, patches, charge, `snag`, traps, elemental casts, hazards, crowd control, damage over time, runs, gems, the dark Apocalypse, the dark air-patch `projectileDiverted` 89, the dark assist `assistCalled`, `assistCast`, `assistEnded` 90..92 from `systems/arcade/assist.ts`; the full table is `src/core/sim/events.ts`)
 ([FUN-DESIGN.md](FUN-DESIGN.md) section 2.1). Consumers (`src/game/fx/event-fx.ts`,
 `src/game/audio/audio-manager.ts`) dedupe by this id, so rewinding or re-stepping never doubles an effect. In Arcade,
 `EventFx` drives hit feedback from `hitConfirmed` (flash, sparks by strength, damage number) and the `hitStop` after it
@@ -289,8 +289,8 @@ sequenceDiagram
 - Flags: two kinds. Sim flags (`SimFlags` in `src/core/flags.ts`, all default off) change the simulation, so they are part of
   `MatchSetup`, written into the replay header by `encodeFlags` (sorted names) and mirrored into `world[World.flags]`. UI flags
   (`UiFlags` in `src/game/platform/flags.ts`, `?ff=` in dev/test builds only) never affect the sim and are not recorded;
-  `getUiFlags` tests the build mode statically, so production bundles do not even contain the parser. A production build
-  opts into a preview through a setting instead (Arcade Versus: the `arcadePreview` key of the settings save).
+  `getUiFlags` tests the build mode statically, so production bundles do not even contain the parser. Arcade Versus is no longer behind a flag or
+  setting: it is on by default.
 
 ## Scenes and DOM menus
 
@@ -374,8 +374,7 @@ cues with oscillators and band-passed noise into the `sfx` bus (no audio files; 
 in the pure `arcade-cues.ts`), cut the music for 300 ms on a KO, and come off with the Arena (every synth node
 disconnected, the class `consume` back). The flow has no save store, so it writes no progress,
 XP, capture, objectives or garrison (a repo test and a unit test guard it); the only write is the playtest replay, when
-recording is on. The route is offered when Settings > Arcade Versus (preview) is ticked (the save's `arcadePreview`) or
-with `?ff=arcade` in dev and test builds; otherwise `#arcade` returns to the main menu. Pointer-only Super, Guard,
+recording is on. The route is always offered (the Versus menu entry; the old Settings preview opt-in is gone, README). Pointer-only Super, Guard,
 Dash and Weather buttons over the arena (and Tag in 2v2, the Swap 1 key) hold the bound key of their action for touch
 players.
 
@@ -412,7 +411,7 @@ the imports and put a new rule in its area's partial):
 - **HUD placement.** HUD and action bar draw inside the logical canvas, so they are anchored to the letterboxed game
   area by construction. The `#game` box excludes the device safe-area insets (`viewport-fit=cover`).
 - **Fullscreen** button (`#fullscreenToggle`) and the F key, both user gestures, only where the browser allows it.
-- **Rotate hint** on portrait phones during battle (`#rotateOverlay`): dismissible, and the sim is held while it shows.
+- No rotate hint: `installPresentation` never adds a `#rotateOverlay` (pinned in `presentation.dom.test.ts`).
 - **DOM screens** use `clamp()`-based `em` font sizes, `min()` widths, and 44 px tap targets on `pointer: coarse`.
 - **Display-size setting** still scales `#game` through `--canvas-fraction` and composes with all of the above.
 - **Action bar clicks** map pointer to logical coordinates through the scale manager and camera, then to the same
