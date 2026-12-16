@@ -1,4 +1,4 @@
-import { SimEventKind, StatusId, TrapReason, type SimEvent } from '@core/index';
+import { METER_BARS, SimEventKind, StatusId, SUPER_SPECS, TrapReason, type SimEvent } from '@core/index';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
@@ -95,6 +95,18 @@ export function announcementsFor(
       case SimEventKind.otPulse:
         // `status` is a StatusId (over-time.ts emits the status id). Only a damage pulse of burning on your own fighter; the foe's burn and heal pulses stay silent.
         if (e['status'] === StatusId.burning && e['heal'] === 0 && teamOf(e['id'] ?? -1) === 0) out.push({ key: 'burningMine', text: 'You are burning.', important: false, low: true });
+        break;
+      case SimEventKind.superStarted: {
+        const name = SUPER_SPECS[e['superId'] ?? 0]?.name;
+        if (name === undefined) break;
+        const mine = teamOf(e['caster'] ?? -1) === 0;
+        const title = name.toLowerCase().replace(/(^| )([a-z])/g, (_m, sp: string, c: string) => sp + c.toUpperCase());
+        out.push({ key: mine ? 'superMine' : 'superFoe', text: `${mine ? 'Your' : 'Enemy'} super: ${title}.`, important: false });
+        break;
+      }
+      case SimEventKind.meterLevel:
+        // Only your own full meter; lower levels, the foe's meter, hits and combos stay silent.
+        if ((e['team'] ?? 0) === 0 && e['bars'] === METER_BARS) out.push({ key: 'superReady', text: 'Super ready.', important: false });
         break;
       default:
         break;
