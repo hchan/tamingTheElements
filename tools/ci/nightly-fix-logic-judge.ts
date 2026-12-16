@@ -5,6 +5,7 @@ import type { FailureResult } from './nightly-fix-logic-types';
 import { sameRef, specPath } from './nightly-fix-logic-paths';
 import { STOP_EXITS } from './nightly-fix-logic-schedule';
 import type { ChildResult } from './nightly-fix-logic-types';
+import { redact } from './redact';
 
 export interface FullRunVerdict {
   /** Unrecorded reds that were not red in the nightly before the fix: caused by the fix (collateral), block the push. */
@@ -160,6 +161,19 @@ export function titlePassed(json: unknown, ref: TestRef): boolean {
   };
   for (const s of ((json ?? {}) as { suites?: unknown[] }).suites ?? []) walk(s as Parameters<typeof walk>[0], '');
   return seen && ok;
+}
+/** Why a stopped classification retry could not run: names the cause class, the router exit and a short redacted tail (no host, IP or URL). */
+export function retryStopReason(r: ChildResult & { readonly stderr?: string; readonly stdout?: string }): string {
+  const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
+  const tail = redact(out).replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>').split('\n').map((l) => l.trim()).filter(Boolean).slice(-3).join(' | ').slice(-200);
+  const started = /\b(running|started|passed|failed)\b/i.test(out);
+  const cause = /\b(auth|publickey|permission denied|401|403)\b/i.test(out) ? 'auth'
+    : r.code === 99 ? 'sha-mismatch'
+      : r.code === 94 ? 'pc-unreachable'
+        : r.code === 95 ? 'pc-busy'
+          : r.timedOut || r.signal ? (started ? 'ran-and-timed-out' : 'queued-never-started')
+            : 'router-stopped';
+  return `router exit ${String(r.code)}${r.signal ? ` (${r.signal})` : ''}${r.timedOut ? ' (timed out)' : ''}, cause ${cause}: the retry could not run${tail ? `; stderr tail: ${tail}` : ''}`;
 }
 /** After a re-run exit other than green (0) or red (1) the whole loop stops (89/94/95/96 and anything unknown). */
 export const stopsLoop = (exit: number): boolean => STOP_EXITS.includes(exit) || (exit !== 0 && exit !== 1);
