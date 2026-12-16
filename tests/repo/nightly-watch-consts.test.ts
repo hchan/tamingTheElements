@@ -5,9 +5,10 @@ const MAX_RUN_MS = MAX_RUN_H * 3_600_000;
 
 describe('nightly watcher constants', () => {
   it('are positive', () => {
-    expect(WATCH_RETRY_MS).toBeGreaterThan(0);
-    expect(WATCH_MAX_MS).toBeGreaterThan(0);
-    expect(MAX_RUN_H).toBeGreaterThan(0);
+    for (const v of [WATCH_RETRY_MS, WATCH_MAX_MS, MAX_RUN_H]) {
+      expect(Number.isInteger(v)).toBe(true);
+      expect(v).toBeGreaterThan(0);
+    }
   });
   it('retry is at least one second', () => {
     expect(WATCH_RETRY_MS).toBeGreaterThanOrEqual(1000);

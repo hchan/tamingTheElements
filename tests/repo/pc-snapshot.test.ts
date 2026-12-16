@@ -65,7 +65,8 @@ describe('planSource', () => {
     writeFileSync(join(work, '.claude', 'settings.local.json'), '{"x":1}\n');
     writeFileSync(join(work, 'a.txt'), 'two\n');
     const p = planSource(work, 'j-local2');
-    expect(p.bundle).toBeDefined();
+    expect(typeof p.bundle).toBe('string');
+    expect(existsSync(String(p.bundle))).toBe(true);
     const tree = String(p.tree);
     expect(git(work, 'show', `${tree}:.claude/settings.local.json`)).toBe('{}\n');
     expect(git(work, 'show', `${tree}:a.txt`)).toBe('two\n');
