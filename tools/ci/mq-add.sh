@@ -4,6 +4,8 @@
 #        mq-add.sh --wait <branch> [--timeout SEC]   waits (wait-until.sh) for rc=N; exit 0 if rc=0, 1 if rc!=0, 124 on timeout
 # Appends "<branch><TAB><subject>" to the merge queue ($MQ_QUEUE_FILE, else $TTE_MQ_DIR/mq.queue, default dir ~/claudetmp).
 # Without a subject it uses "Merge <subject of the branch tip commit>".
+# On success prints ONE line, "mq-add: queued <branch> (position N, row: <subject>)"; that line is the proof it queued.
+# A failed append prints a message on stderr and exits 1.
 # Refuses (exit 69, same as the mq-add.ts MQ_ADD_NO_COMMITS code) a branch with no commits ahead of main.
 # --status reads the queue file and the runner log (mq-runner.log in the same dir). A row stays queued until the
 # runner finishes it (the runner drops the row after writing the result line), so there is no separate "running" state.
@@ -55,4 +57,9 @@ if [ -z "$subject" ]; then
   tip=$(git log -1 --format=%s "$branch" --) || exit 1
   subject="Merge $tip"
 fi
-printf '%s\t%s\n' "$branch" "$subject" >> "$queue"
+if ! printf '%s\t%s\n' "$branch" "$subject" >> "$queue"; then
+  echo "mq-add: FAILED to append $branch to $queue; the branch is NOT queued" >&2
+  exit 1
+fi
+pos=$(wc -l < "$queue" | tr -d ' ')
+echo "mq-add: queued $branch (position $pos, row: $subject)"
