@@ -308,7 +308,7 @@ export function parseSeeds(raw: string | undefined): number {
 }
 
 /** Allowed `--roster` values; `legacy` is the default RACES set. */
-export const ROSTERS: readonly string[] = ['legacy', 'released', 'full'];
+const ROSTERS: readonly string[] = ['legacy', 'released', 'full'];
 
 /** Read and parse a `--compare` file up front, so a bad path fails before any measuring. */
 export function loadCompareRows(path: string): UsageRow[] {

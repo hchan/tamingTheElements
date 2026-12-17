@@ -56,8 +56,8 @@ export interface SpreadReport {
   readonly under: readonly string[];
 }
 
-export const OVER_LINE = 65;
-export const UNDER_LINE = 35;
+const OVER_LINE = 65;
+const UNDER_LINE = 35;
 
 const r2 = (x: number): number => Math.round(x * 100) / 100;
 
