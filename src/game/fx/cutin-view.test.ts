@@ -129,7 +129,7 @@ describe('showCutin lifecycle', () => {
     expect(t.s.events.listeners('update')).toBe(1);
     expect(t.s.images[0]).toMatchObject({ key: 'cutin:nykra', visible: true, alpha: 0 });
     // Window covered at the wider-than-screen scale, centred.
-    expect(t.s.images[0]?.x).toBeGreaterThan(0);
+    expect(t.s.images[0]?.x).toBe(672);
   });
 
   it('reuses the runner, image and listener for a second cut-in (no second listener, the texture swaps)', () => {
