@@ -26,4 +26,15 @@ describe('online:measure profile names', () => {
     expect(sentence).not.toBe('');
     for (const k of keys) expect(sentence).toContain(`\`${k}\``);
   });
+  it('the doc usage flags equal the CLI header flags and no stale --rollback 6', () => {
+    const flags = (text: string): string[] => [...new Set(text.match(/--[a-z][a-z-]*/g) ?? [])].sort();
+    const usage = /pnpm online:measure[^`]*?(?=\n```)/.exec(doc)?.[0] ?? '';
+    const header = cli
+      .split('\n')
+      .filter((l) => /^\/\/ +(pnpm online:measure|\[)/.test(l))
+      .join('\n');
+    expect(usage).not.toBe('');
+    expect(flags(usage)).toEqual(flags(header));
+    expect(doc).not.toContain('--rollback 6');
+  });
 });
