@@ -21,6 +21,7 @@ import { git, realPrepare, realQueue, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, SUMM
 import { logFallback, type FallbackEntry } from './fallback-log';
 import { realRerun, type Rerun } from './pc-gate-fallbacks';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
+import { nextSlotSuffix } from './pc-gate-next-slot';
 import { nightlyWindowSkipReason, behindMainNote, RUNNING_CANCEL_MS, mayCancelPending, decide, expireStale, isUnreachableError, markUnreachable, osOffsetMin, type Decision } from './pc-gate-logic';
 import { ledgerVerdicts,readMainLogChecked, type GateMissFacts } from './gate-miss';
 import { osLocalMinutes } from './os-local-clock';
@@ -156,7 +157,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
       const force = o.force === true && dec.action !== 'collect' && dec.action !== 'cancel-stale';
       if (dec.action === 'skip' && !force) {
         const reason = dec.reason === 'nightly window 22:30-07:00' ? nightlyWindowSkipReason(d.now(), tzAbbrev(d.now()), d.localOffsetMin?.() ?? 0) : dec.reason;
-        d.out(`pc-gate: skip (${reason})\n`);
+        d.out(`pc-gate: skip (${reason})${nextSlotSuffix(dec.reason, d.now(), d.localOffsetMin?.() ?? 0)}\n`);
         break;
       }
       if (collectOnly && dec.action !== 'collect' && dec.action !== 'cancel-stale') {
