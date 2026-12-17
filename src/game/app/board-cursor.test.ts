@@ -76,9 +76,8 @@ describe('confirm and cancel', () => {
     const p = s.pieces.find(((q) => q.id === id)) as Piece;
     const sel = select(at(p.x, p.y), s);
     const m = confirm({ ...sel, x: tx, y: ty }, s);
-    expect(m).toBeDefined();
+    expect(m).toMatchObject({ pieceId: id, x: tx, y: ty, targetId: pieceAt(s, tx, ty)?.id });
     expect((m as Move).targetId).not.toBe(-1);
-    expect(m).toMatchObject({ pieceId: id, x: tx, y: ty });
   });
   it('every move confirm returns is legal', () => {
     for (let seed = 1; seed <= 20; seed++) {
@@ -87,7 +86,7 @@ describe('confirm and cancel', () => {
         const sel = select(at(p.x, p.y), s);
         for (const t of sel.targets) {
           const m = confirm({ ...sel, x: t.x, y: t.y }, s);
-          expect(m).toBeDefined();
+          expect(m).toMatchObject({ pieceId: p.id, x: t.x, y: t.y });
           expect(isLegalMove(s, m as Move)).toBe(true);
         }
       }
