@@ -107,4 +107,11 @@ describe('docs/PARITY.md', () => {
     expect(arena).toMatch(/const END_DELAY_MS = 1200;/);
     expect(arena).toMatch(/\bset\(o\.onEnd, END_DELAY_MS\)/);
   });
+
+  it('Open items: every bullet citing `it.fails` in <path> points to a file that still contains it.fails(', () => {
+    const open = doc.slice(doc.indexOf('## Open items'));
+    const cited = [...open.matchAll(/`it\.fails` in `([^`]+)`/g)].map((m) => m[1] as string);
+    const stale = cited.filter((p) => !existsSync(resolve(root, p)) || !FAILS_LINE.test(readFileSync(resolve(root, p), 'utf8')));
+    expect(stale).toEqual([]);
+  });
 });
