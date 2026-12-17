@@ -17,11 +17,10 @@ import { alreadyMerged, busyFromLsof, cleanupPlan, dirtyMainMessage, resetRefusa
 import { addHeld, heldLine, readHeld, retryHeld, writeHeld } from './merge-held-pure';
 import { runRecentTests } from './merge-queue-recent';
 import { ideaShipsNoteInRepo } from './merge-queue-idea-note';
-import { ideaMovesFromNameStatus, repointMovedIdeaLinks } from './merge-queue-idea-links';
-import { loadIdeaFiles } from './idea-move';
+import { repointMovedIdeasInRepo } from './merge-queue-idea-links';
 import { silentRevertMessage, silentRevertsInRepo } from './merge-queue-revert-guard';
 import { EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
-import { resolveSheetsConflict, sheetsConflictPlan } from './merge-queue-sheets-conflict';
+import { autoResolveSheets, sheetsConflictPlan } from './merge-queue-sheets-conflict';
 import { parseArgs, headNotMainMessage, mergeMessage, TRAILER, type Args } from './merge-queue-args';
 export { parseArgs, headNotMainMessage, mergeMessage, TRAILER, EXIT_HEAD_NOT_MAIN, type Args };
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -314,15 +313,8 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
       }
     }
     if (sheetsConflictPlan(files) === 'repack') {
-      const cp = (a: string[]): number => spawnSync('corepack', a, { stdio: 'inherit' }).status ?? 1;
-      if (resolveSheetsConflict({ git: (a) => spawnSync('git', a, { stdio: 'inherit' }).status ?? 1, corepack: cp })) {
-        git(['commit', '--no-edit']);
-        console.log('merge:queue: auto-resolved sheets.generated.json (took theirs, assets:sheets, sprite-sheets test passed)');
-        return afterMerge(args, changed, pre);
-      }
-      spawnSync('git', ['merge', '--abort']);
-      console.error('merge:queue: sheets.generated.json repack or its test failed; merge aborted');
-      return EXIT_CONFLICT;
+      const rc = autoResolveSheets(git);
+      return rc === 0 ? afterMerge(args, changed, pre) : rc;
     }
     const plan = conflictPlan({ files, additive: ADDITIVE_FILES, resolvable: (f) => resolveAdditive(readFileSync(f, 'utf8')) !== undefined });
     if (plan.action === 'ledger') {
@@ -370,23 +362,8 @@ function runOnParent(parent: string, step: string[]): { passed: boolean; out: st
   }
 }
 
-/** Repoints ideas/ links to ideas the branch moved between folders, amending the merge commit (nothing else is touched). */
-function repointMovedIdeas(pre: string): void {
-  const moves = ideaMovesFromNameStatus(git(['diff', '-M', '--name-status', '--diff-filter=R', pre, 'HEAD', '--', 'ideas/']).split('\n').filter(Boolean));
-  if (!moves.length) return;
-  const upd = repointMovedIdeaLinks(loadIdeaFiles('ideas'), moves);
-  const names = Object.keys(upd);
-  if (!names.length) return;
-  for (const k of names) {
-    writeFileSync(`ideas/${k}`, upd[k] as string);
-    git(['add', `ideas/${k}`]);
-  }
-  git(['commit', '--amend', '--no-edit']);
-  console.log(`merge:queue: repointed idea links to moved ideas in ${names.join(', ')}`);
-}
-
 async function afterMerge(args: Args, changed: string[], pre: string): Promise<number> {
-  if (git(['rev-parse', 'HEAD']).trim() !== pre) repointMovedIdeas(pre);
+  repointMovedIdeasInRepo(pre, git);
   const mergeSha = git(['rev-parse', 'HEAD']).trim(); // the merge commit we made; every reset below re-reads HEAD and requires it to equal this
   if (mergeSha !== pre) {
     const revMsg = silentRevertMessage(args.branch, silentRevertsInRepo(process.cwd(), pre, args.branch, (f) => ADDITIVE_FILES.includes(f) || f === OWED_LEDGER || f.startsWith('ideas/')));
