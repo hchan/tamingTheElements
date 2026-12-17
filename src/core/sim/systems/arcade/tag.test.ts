@@ -319,7 +319,7 @@ describe('tag determinism', () => {
     const w = tagDuel();
     step(w, [0, Cmd.swap1]);
     expect(w.state.teams[COOLDOWN]).toBe(0);
-    expect(w.state.teams[TEAM_STRIDE + COOLDOWN]).toBeGreaterThan(0);
+    expect(w.state.teams[TEAM_STRIDE + COOLDOWN]).toBe(150);
     expect(w.state.arcade[ARCADE_TEAM_BASE + ARCADE_T + ArcadeT.meter]).toBe(METER_CAST);
   });
 });
