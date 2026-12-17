@@ -11,7 +11,7 @@ function staleStatus(): string[] {
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
     for (const line of readFileSync(join(dir, f), 'utf8').split('\n')) {
       const m = /\]\(\.\.\/done\/([^)]+)\.md\) \((in progress|open)\)/.exec(line);
-      if (m) bad.push(m[1]);
+      if (m?.[1]) bad.push(m[1]);
     }
   }
   return bad;
