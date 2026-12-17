@@ -85,7 +85,9 @@ describe('audioControls() with blocked storage', () => {
       expect(sliders.length).toBeGreaterThan(0);
       for (const s of sliders) {
         expect((s as HTMLInputElement).value).toBe('100');
+        (s as HTMLInputElement).value = '40';
         expect(() => s.dispatchEvent(new Event('change'))).not.toThrow();
+        expect(s.getAttribute('aria-valuetext')).toBe('40 percent');
       }
     } finally {
       if (desc) Object.defineProperty(window, 'localStorage', desc);
