@@ -28,7 +28,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [qa-r6-dead-band-and-menu-art](../done/qa-r6-dead-band-and-menu-art.md): QA r6: dead band and hard seam on every non-fight screen; menu has no key art. Seen at both 1280x720 and 1920x1080 (menu-*.png, flow-*.png in ~/claudetmp/qa6/).
 - [splash-and-montage-art](../in-progress/splash-and-montage-art.md): Splash and montage art (menu, title, Help, hero select, team select, vs, win/loss). Goal: a set of originals-style (Fiara/Treenoc look, not the scrapped grim redesigns) key-art stills and short montage sequences:
 - [menu-and-graphics-animation-everywhere](../done/menu-and-graphics-animation-everywhere.md) (in progress): More animation everywhere: menus and graphics, with Stable Diffusion art. Owner idea (2026-11-13): EVERYTHING, everywhere needs more animation in menus and graphics;
-- [game-modes-survival-daily-ladder](../done/game-modes-survival-daily-ladder.md): More game modes: survival, daily challenge, ladder. Goal: add Survival (endless run with carried-over health), a Daily Challenge (fixed seed and modifiers per date, shareable result) and a ladder, along
+- [game-modes-survival-daily-ladder](../in-progress/game-modes-survival-daily-ladder.md): More game modes: survival, daily challenge, ladder. Goal: add Survival (endless run with carried-over health), a Daily Challenge (fixed seed and modifiers per date, shareable result) and a ladder, along
 
 ## Filed 2026-11-17 (round-note filing and cross-listing)
 
