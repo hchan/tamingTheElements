@@ -11,6 +11,9 @@ export function ideaTemplate(title: string, date: string): string {
   return `---\nstatus: idea\npriority: low\nadded: ${date}\n---\n\n# ${t}\n\n## Problem\n\nTODO\n\n## Proposed fix\n\nTODO\n\n## Test\n\nTODO\n`;
 }
 
+/** Printed after every scaffold: the stub is not committable until its TODO bodies are filled (tests/repo/ideas-no-todo-body.test.ts rejects them). */
+export const TODO_WARNING = 'warning: the scaffolded idea has TODO bodies in Problem/Proposed fix/Test; fill them in before you commit';
+
 export type ScaffoldResult = { ok: true; path: string } | { ok: false; reason: string };
 
 /** Writes ideas/brainstorm/<slug>.md under `top`. Refuses an invalid slug, an empty title and any existing file (brainstorm, in-progress or done). */

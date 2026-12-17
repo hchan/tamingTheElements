@@ -31,7 +31,7 @@ import { releaseAbandonedLine, releaseVerdicts, worktreeActivity } from './pool-
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_STALE_WORKTREE_BASE, staleBaseVerdict } from './pool-stale-base';
 import { EXIT_DISK_LOW, diskVerdict, freeGb, parseWant } from './pool-disk';
-import { isValidSlug, scaffoldIdea } from './pool-scaffold-idea';
+import { isValidSlug, scaffoldIdea, TODO_WARNING } from './pool-scaffold-idea';
 import { localDate } from './local-date';
 import { claimWithWait, HEARTBEAT_MS, randomJitterMs, WAIT_CAP_MS } from './pool-claim-wait';
 import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, withClaimLock } from './pool-claim-lock';
@@ -45,7 +45,7 @@ import { isOpenParent } from './pool-open-parent';
 import { frozenPath } from './pool-frozen';
 import { EXIT_BLOCKED_BY, blockedByReason, blockedByValue, blockerDeps, progressBlocked, unmergedDeps } from './pool-check-deps';
 import { withLogGrepCache } from './pool-git-cache';
-import { type Git, queuedDoneChecker } from './pool-done';
+import { type Git, queuedDoneChecker, queuedDoneIndex } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
 import { CLAIM_STALE_MS, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, SHARED_FILES, SIM_CLAIM_MAX_MS, claimAgeText, isSimBrief, lockVerdict, neededKeys, overlapHolders, simNoViolations, filesOverlap, type Brief, type Claim } from './pool-lock-verdict';
@@ -310,7 +310,18 @@ function main(seams: PoolCheckSeams = {}): number {
     const readTop = (rel: string): string | undefined => (existsSync(join(top, rel)) ? readFileSync(join(top, rel), 'utf8') : undefined);
     const bsAll = join(top, 'ideas/brainstorm');
     const mainIdeas = mainIdeaLookup(git, existsSync(bsAll) ? readdirSync(bsAll).filter((f) => f.endsWith('.md')).map((f) => readFileSync(join(bsAll, f), 'utf8')) : [], (rel) => readOnMain(rel) !== undefined);
-    const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined);
+    // Done twins (same slug or whole-segment prefix variant) on main or an unmerged branch, not only in this checkout's ideas/done; fail-open on git errors.
+    let doneElsewhere: Set<string> | undefined;
+    const twinElsewhere = (slug: string): boolean => {
+      if (!doneElsewhere) {
+        const set = new Set<string>();
+        try { for (const f of git(['ls-tree', '--name-only', 'main', 'ideas/done/']).split('\n')) if (f.endsWith('.md')) set.add(basename(f, '.md')); } catch { /* no done dir on main */ }
+        try { for (const s of queuedDoneIndex(git(['branch', '--show-current']).trim(), git).keys()) set.add(s); } catch { /* unknown: claim time fails closed */ }
+        doneElsewhere = set;
+      }
+      return hasDoneTwin(slug, doneElsewhere);
+    };
+    const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined || twinElsewhere(slug));
     const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
     const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
     const linkers = ['ideas/done', 'docs/design'].flatMap((d) => (existsSync(join(top, d)) ? readdirSync(join(top, d)).filter((f) => f.endsWith('.md')).map((f) => readFileSync(join(top, d, f), 'utf8')) : []));
@@ -406,6 +417,7 @@ function main(seams: PoolCheckSeams = {}): number {
     const sc = scaffoldIdea(resolve(git(['rev-parse', '--show-toplevel']).trim()), p.brief.slug, p.scaffold, localDate());
     if (!sc.ok) { console.log(JSON.stringify({ slug: p.brief.slug, code: 2, sim: isSimBrief(p.brief), reason: sc.reason })); return 2; }
     console.error(`scaffolded ${sc.path}`);
+    console.error(TODO_WARNING);
   }
   const claimText = p.claim && !p.force ? readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) : undefined;
   const shippedOrGated = p.force || claimText === undefined ? undefined : shippedReason(p.brief.slug, claimText, git(['log', '-400', '--format=%s', 'main']).split('\n'));
