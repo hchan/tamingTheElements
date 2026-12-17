@@ -37,6 +37,7 @@ import { claimWithWait, HEARTBEAT_MS, randomJitterMs, WAIT_CAP_MS } from './pool
 import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, withClaimLock } from './pool-claim-lock';
 export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
+import { writeNextCache } from './pool-next-cache';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
 import { mainIdeaLookup } from './pool-main-ideas';
@@ -301,7 +302,7 @@ function main(seams: PoolCheckSeams = {}): number {
       return readyDoneReason(r.slug, r.probe, git, (p) => existsSync(join(topEarly, p)), readTopEarly)
         || claimDoneReason(r.slug, r.probe, git, existsMain, readMain, undefined, queuedEarly) ? EXIT_DONE : lockVerdict(b, claims).code;
     });
-    if (next) { console.log(next.slug); return 0; }
+    if (next) { writeNextCache(process.env.TTE_LOCK_ROOT || lockRootFor(common), 1, Date.now()); console.log(next.slug); return 0; }
     const top = resolve(git(['rev-parse', '--show-toplevel']).trim());
     let pcSha: string | null = null;
     try { pcSha = (JSON.parse(readFileSync(join(common, 'tte-gate', 'pc-gate-status.json'), 'utf8')) as { lastGreenSha?: string | null }).lastGreenSha ?? null; } catch { /* no record: hold stays */ }
@@ -363,6 +364,7 @@ function main(seams: PoolCheckSeams = {}): number {
       return b && claimDone(i.slug) === q ? [{ slug: i.slug, branch: b }] : [];
     });
     for (const l of orderNextLines({ ...out, stale: staleIdeasLine(staleSlugs), held: heldDoneLine(held) })) console.log(l);
+    writeNextCache(process.env.TTE_LOCK_ROOT || lockRootFor(common), pcPart.shown.filter((c) => !c.notBuilder).length, Date.now());
     return part.shown.some((c) => !c.notBuilder) ? 0 : 1;
   }
   if (process.argv[2] === '--ideas') {
