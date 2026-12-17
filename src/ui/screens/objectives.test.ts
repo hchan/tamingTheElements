@@ -18,7 +18,10 @@ describe('objectivesView', () => {
   it('shows progress without advance when not met', () => {
     const v = objectivesView(base);
     expect(v.title).toBe('Chapter 1 Objectives');
-    expect(v.lines.length).toBeGreaterThan(0);
+    expect(v.lines).toEqual([
+      'Current level of your elemental in your Garrison : 1',
+      'You need to level this elemental 4 level(s) to meet the objectives of this chapter',
+    ]);
     expect(v.canAdvance).toBe(false);
   });
 
