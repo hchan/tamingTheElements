@@ -6,11 +6,17 @@ import { repoRoot as root } from './helpers/repo-root';
 
 // A module under src/game or src/ui that only tests import is dead code that still looks live. This guard fails
 // when such a module appears, and when an allowlisted one gains a production importer (stale entry).
-const all = execFileSync('git', ['ls-files', 'src', 'tests'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
+const all = execFileSync('git', ['ls-files', 'src', 'tests'], {
+  cwd: root,
+  encoding: 'utf8',
+  timeout: 30_000,
+})
   .split('\n')
   .filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.d.ts'));
 const isTest = (f: string): boolean =>
   f.startsWith('tests/') || f.startsWith('src/testing/') || /\.(test|spec)\.tsx?$/.test(f);
+// A test kit/rig/helper that only tests use is not a production importer either (kits may import other kits).
+const isKit = (f: string): boolean => /(?:testkit|test-kit|test-helpers|-kit|-rig)\.tsx?$/.test(f);
 const candidates = all.filter(
   (f) => !isTest(f) && (f.startsWith('src/game/') || f.startsWith('src/ui/')),
 );
@@ -30,7 +36,7 @@ function resolveSpec(from: string, spec: string): string | undefined {
 const SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
 const prodImporters = new Map<string, number>();
 for (const f of all) {
-  if (isTest(f)) continue;
+  if (isTest(f) || isKit(f)) continue;
   for (const m of readFileSync(`${root}/${f}`, 'utf8').matchAll(SPEC)) {
     const target = resolveSpec(f, m[1] ?? '');
     if (target && target !== f) prodImporters.set(target, (prodImporters.get(target) ?? 0) + 1);
@@ -47,13 +53,24 @@ const ALLOWED: Record<string, string> = {
     'dark helper, not wired yet (parked by ideas/done/wow-line-of-sight-and-pillars.md)',
   'src/game/hud/hit-tier-label.ts':
     'dark helper, not wired yet (parked by ideas/done/sf-light-medium-heavy.md)',
-  'src/game/hud/magic-orbs.ts': 'dark helper, not wired yet (parked by docs/design/archon-magic.md, archon magic M10)',
+  'src/game/hud/magic-orbs.ts':
+    'dark helper, not wired yet (parked by docs/design/archon-magic.md, archon magic M10)',
   'src/game/hud/stun-bar-geometry.ts':
     'dark helper, not wired yet (parked by ideas/done/stun-bar-hud-geometry.md)',
   'src/game/app/main.ts': 'entry point, loaded by index.html',
   'src/game/a11y/a11y-event-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/aria-idrefs-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/first-run-hint-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/arcade-versus-test-helpers.ts':
+    'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/replay-viewer-testkit.ts':
+    'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/replay-viewer-mocks-testkit.ts':
+    'test helper (kit/rig), imported only by tests by design',
+  'src/game/fx/cc-view-painters-testkit.ts':
+    'test helper (kit/rig), imported only by tests by design',
+  'src/game/fx/trap-paint-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/net/ws/fake-lobby-relay.ts': 'test fake, imported only by test kits by design',
   'src/game/app/flow-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/lobby-link-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/online-quick-kit.ts': 'test helper (kit/rig), imported only by tests by design',
