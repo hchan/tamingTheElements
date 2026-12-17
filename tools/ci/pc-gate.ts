@@ -21,6 +21,7 @@ import { git, realPrepare, realQueue, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, SUMM
 import { logFallback, type FallbackEntry } from './fallback-log';
 import { realRerun, type Rerun } from './pc-gate-fallbacks';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
+import { nextSlotSuffix } from './pc-gate-next-slot';
 import { behindMainNote, RUNNING_CANCEL_MS, mayCancelPending, decide, expireStale, isUnreachableError, markUnreachable, osOffsetMin, type Decision } from './pc-gate-logic';
 import { ledgerVerdicts,readMainLogChecked, type GateMissFacts } from './gate-miss';
 import { osLocalMinutes } from './os-local-clock';
@@ -152,7 +153,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
       const dec: Decision = decide({ now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, mainSha, status: s, nightly, nightlyStartedAt: nightly === 'pending' ? readNightlyStart(d.dir) : null, optIn: true });
       const force = o.force === true && dec.action !== 'collect' && dec.action !== 'cancel-stale';
       if (dec.action === 'skip' && !force) {
-        d.out(`pc-gate: skip (${dec.reason})\n`);
+        d.out(`pc-gate: skip (${dec.reason})${nextSlotSuffix(dec.reason, d.now(), d.localOffsetMin?.() ?? 0)}\n`);
         break;
       }
       if (collectOnly && dec.action !== 'collect' && dec.action !== 'cancel-stale') {
