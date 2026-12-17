@@ -6,8 +6,9 @@ import { repoRoot as ROOT } from './helpers/repo-root';
 const doc = readFileSync(join(ROOT, 'docs/design/signature-traps.md'), 'utf8');
 const data = readFileSync(join(ROOT, 'src/core/data/arcade-traps.ts'), 'utf8');
 
-/** The signature traps with a flag in arcade-traps.ts: doc name -> flag. */
+/** The twelve signature traps (first twelve table rows) with a flag in arcade-traps.ts: doc name -> flag. */
 const TRAPS: Record<string, string> = {
+  Gnarlroot: 'GNARLROOT_ENABLED',
   'Ember Flutter': 'EMBER_FLUTTER_ENABLED',
   'Bloat Slime': 'BLOAT_SLIME_ENABLED',
   'Grave Tusks': 'GRAVE_TUSKS_ENABLED',
@@ -43,5 +44,19 @@ describe('signature-traps.md status line matches the *_ENABLED flags', () => {
 
   it('names exactly the traps whose flag is true', () => {
     expect([...named].sort()).toEqual([...live].sort());
+  });
+
+  it('names the flagless trap, and every doc trap is flagged or named flagless', () => {
+    const sentence = /Not yet flagged \(no \*_ENABLED flag\): ([^.]*)\./.exec(doc)?.[1] ?? '';
+    const flagless = sentence.split(',').map((x) => x.trim());
+    expect(flagless).toEqual(['Mote Swarm']);
+    const rows = [...doc.matchAll(/^\| \w+ \| \w+ \| ([^|]+?) \| (?:trap|minion) \|/gm)].map((m) => m[1] ?? '');
+    const firstTwelve = rows.slice(0, 12).map((n) => (n === 'Ember Moth' ? 'Ember Flutter' : n));
+    for (const n of firstTwelve) {
+      const alias = n === 'Magma Vent' ? 'Lava Crack' : n === 'Stone Husk' ? 'Stone Shell' : n;
+      expect(alias in TRAPS || flagless.includes(alias), alias).toBe(true);
+    }
+    for (const n of Object.keys(TRAPS)) expect(flagless).not.toContain(n);
+    for (const f of Object.values(TRAPS)) expect(() => flag(f)).not.toThrow();
   });
 });
