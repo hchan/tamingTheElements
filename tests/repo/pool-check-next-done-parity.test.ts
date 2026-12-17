@@ -64,4 +64,32 @@ describe('pool:check --next applies the claim done checks', () => {
     const ctx = { isDone: () => 'unmerged' as const, running: new Set<string>(), simHold: false };
     expect(blockerLines([{ slug: 'q', text: idea('q') }], ctx)).toEqual(['blocked q: done on unmerged branch']);
   });
+
+  it('a prefix-variant idea whose done twin is on an unmerged branch is not a candidate', () => {
+    g('init', '-q', '-b', 'main');
+    put('ideas/brainstorm/fix-the-thing-minus-1.md', idea('fix-the-thing-minus-1'));
+    put('ideas/brainstorm/open.md', idea('open'));
+    g('add', '-A'); g('commit', '-qm', 'init');
+    g('checkout', '-qb', 'builder-1');
+    put('ideas/done/fix-the-thing.md', idea('fix-the-thing'));
+    g('add', '-A'); g('commit', '-qm', 'done (fix-the-thing)');
+    g('checkout', '-q', 'main');
+    const out = next();
+    expect(out).toContain('candidate open');
+    expect(out).not.toContain('candidate fix-the-thing-minus-1');
+  });
+
+  it('a prefix-variant idea whose done twin is on main is hidden from a stale checkout', () => {
+    g('init', '-q', '-b', 'main');
+    put('ideas/brainstorm/fix-the-thing-minus-1.md', idea('fix-the-thing-minus-1'));
+    put('ideas/brainstorm/open.md', idea('open'));
+    g('add', '-A'); g('commit', '-qm', 'init');
+    g('branch', 'stale');
+    put('ideas/done/fix-the-thing.md', idea('fix-the-thing'));
+    g('add', '-A'); g('commit', '-qm', 'done twin');
+    g('checkout', '-q', 'stale');
+    const out = next();
+    expect(out).toContain('candidate open');
+    expect(out).not.toContain('candidate fix-the-thing-minus-1');
+  });
 });

@@ -42,6 +42,17 @@ export function ideasChanged(changed: readonly string[]): boolean {
   return changed.some((p) => p.startsWith('ideas/'));
 }
 
+/** Fast whole-repo ratchet and guard tests (measured 2026-12-17: about 0.2-0.6 s each, about 3 s together). `--changed` cannot trace them, so a gate:commit on the PC failed on two of them that gate:fast skipped; they always run by name (gate-fast-always-run-ratchets). */
+export const RATCHET_TESTS = [
+  'tests/repo/argv-unknown-flag-ratchet.test.ts',
+  'tests/repo/no-tmpdir-in-tests.test.ts',
+  'tests/repo/axe-ratchet.test.ts',
+  'tests/repo/merge-queue-e2e-idea-paths-ratchet.test.ts',
+  'tests/repo/merge-queue-e2e-scan-ratchets.test.ts',
+  'tests/repo/merge-queue-skip-ideas-ratchet.test.ts',
+  'tests/repo/merge-queue-untracked-ratchet.test.ts',
+] as const;
+
 /** Tree-wide pin tests that read the whole tree (REPO-MAP, size budgets, banned words, team-block alias, ideas queue). `--changed` cannot trace them, so a src-only change would skip them; the full repo project takes about 349 s (measured 2026-12-01), so these always run by name (efficiency-2026-11-23 item 3). */
 export const PIN_TESTS = [
   'tests/repo/repo-map.test.ts',
@@ -54,6 +65,7 @@ export const PIN_TESTS = [
   'tests/repo/no-host-literals.test.ts',
   'tests/repo/no-stray-backup-files.test.ts',
   'tests/repo/lint-targets.test.ts',
+  ...RATCHET_TESTS,
   ...IDEAS_TESTS,
 ] as const;
 
