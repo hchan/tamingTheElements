@@ -9,6 +9,7 @@ import { resultBackdrop } from '@ui/screens/select-backdrop';
 import { applyBackdrop } from '../platform/splash-art';
 import { getPrefs } from '../platform/a11y/prefs';
 import { plural } from '../platform/text';
+import { wireMatchEndMontage } from './vs-montage-wire';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { anySnag, firstRunSeen } from './first-run-hint';
 import { tourKeysDesktop } from './tour-controls';
@@ -77,6 +78,12 @@ export function splashView(r: TourRun, stage: TourStage): HTMLElement {
   return view;
 }
 
+/** Plays the match-end montage on the card heading when `?ff=vsMontage` is on (dev/test builds; default off). Decoration only: the timers die with the card. */
+function endMontage(view: HTMLElement, tone: 'win' | 'lose', lead: CharacterId): void {
+  const heading = view.querySelector<HTMLElement>('h1.heading');
+  if (heading) wireMatchEndMontage(heading, tone, lead, { flags: getUiFlags(window.location.search) });
+}
+
 /** Card for a finished (won) tour: heroes, a two-line summary and Play again. */
 export function victoryCard(r: TourRun, onAgain: () => void): HTMLElement {
   const sum = runSummary(r, raceLabel);
@@ -86,6 +93,7 @@ export function victoryCard(r: TourRun, onAgain: () => void): HTMLElement {
     onAgain,
   });
   resultBackdrop(view, 'win', r.hero[0]); // decoration only
+  endMontage(view, 'win', r.hero[0]);
   return view;
 }
 
@@ -98,6 +106,7 @@ export function overCard(r: TourRun, n: string, onAgain: () => void): HTMLElemen
     actions: [{ id: TOUR_AGAIN_ID, label: 'Play again', onClick: onAgain }],
   });
   resultBackdrop(view, 'loss', r.hero[0]); // decoration only
+  endMontage(view, 'lose', r.hero[0]);
   return view;
 }
 
