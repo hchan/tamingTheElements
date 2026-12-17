@@ -4,6 +4,7 @@ import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import { ARCADE_RACES, DEFAULT_PICK } from './arcade-pick';
 import { dailyChallenge } from './daily-challenge';
 import { dailyPick } from './daily-pick';
+import { dailyTwist } from './daily-twist';
 import { saveDailyResult } from './daily-best-line';
 import { beginTourSurvival, challengesCard, dailyFight, ladderFight, leadHero, survivalRoundSeed } from './tour-challenges';
 import { serializeRun, startRun } from './tour-model';
@@ -41,12 +42,20 @@ function mount(saved?: ReturnType<typeof startRun>): { host: HTMLElement; daily:
   return { host, daily };
 }
 
+describe('Challenges card daily twist', () => {
+  it("shows the day's twist label in the Daily line", () => {
+    const card = challengesCard({ lead: A, date: DATE, onDaily: () => undefined, onBack: () => undefined });
+    expect(card.textContent).toContain(dailyTwist(DATE).label);
+  });
+});
+
 describe('dailyFight', () => {
   it("uses the day's pick, stage and seed with the lead hero on the player's side", () => {
     const day = dailyPick(DATE);
     const lead = ARCADE_RACES.find((r) => r !== day.player && r !== day.enemy) ?? A;
     const { pick, seed } = dailyFight(lead, DATE);
-    expect(pick).toEqual({ ...day, player: lead });
+    const { level, handicap } = dailyTwist(DATE);
+    expect(pick).toEqual({ ...day, player: lead, level, handicap });
     expect(seed).toBe(seedForStage(dailyChallenge(DATE).seed, day.stage ?? ''));
   });
 

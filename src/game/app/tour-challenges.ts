@@ -11,6 +11,7 @@ import { SURVIVAL_LINEUP, survivalBestCaption, type SurvivalCtx } from './arcade
 import { survivalFoes } from './survival-run';
 import { CLIMB_RUNGS, climbFoes, climbSeason, climbTier } from './climb-model';
 import { fnv1a } from './daily-challenge';
+import { dailyTwist } from './daily-twist';
 
 /** The Challenges card inside World Tour: the Daily Challenge on the lead hero (pure view; the fight lives in `tour.ts`). */
 
@@ -23,7 +24,8 @@ export const leadHero = (raw: string | undefined): CharacterId | undefined => AR
 export function dailyFight(lead: CharacterId, date: string): { readonly pick: ArcadePick; readonly seed: number } {
   const day = dailyPick(date);
   const enemy = day.enemy === lead ? day.player : day.enemy;
-  const pick: ArcadePick = { ...day, player: lead, enemy };
+  const { level, handicap } = dailyTwist(date);
+  const pick: ArcadePick = { ...day, player: lead, enemy, level, handicap };
   return { pick, seed: seedForStage(dailyChallenge(date).seed, pick.stage ?? '') };
 }
 
@@ -82,7 +84,7 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
     heading: 'Challenges',
     lines: [
       day
-        ? `Daily Challenge: ${raceLabel(day.pick.player)} against ${raceLabel(day.pick.enemy)}. ${best}`.trim()
+        ? `Daily Challenge: ${raceLabel(day.pick.player)} against ${raceLabel(day.pick.enemy)}. ${dailyTwist(o.date).label}. ${best}`.trim()
         : 'Daily Challenge: pick Hero 1 (lead) on the team screen first.',
       `Survival: fight one foe after another; the run ends on your first loss. ${survivalBest}`.trim(),
       ladderLine,
