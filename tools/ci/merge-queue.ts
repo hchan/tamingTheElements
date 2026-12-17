@@ -3,7 +3,7 @@
  * `pnpm merge:queue --retry-held` merges branches held under a PC gate freeze (tools/ci/merge-held-pure.ts; a refused non-fix merge is recorded in <git-common-dir>/tte-gate/merge-held.json, rc 13 unchanged).
  * `pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
  * runs on main, `git merge --no-ff`, auto-resolves only additive conflicts in docs/REPO-MAP.md and src/core/index.ts (both
- * sides appended: keep both), auto-resolves a conflict limited to tools/ci/owed-reruns.json (main's ledger, entries the branch deleted removed again; also in the stale-fork rebase), aborts on any other conflict, greps for conflict markers, JSON.parses changed tools/ci/*.json and tests/fixtures/**\/*.json (invalid: reset main, exit 10, also in no-laptop-gates mode), then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on).
+ * sides appended: keep both), auto-resolves a conflict limited to tools/ci/owed-reruns.json (main's ledger, entries the branch deleted removed again; also in the stale-fork rebase), aborts on any other conflict, greps for conflict markers, JSON.parses changed tools/ci/*.json and tests/fixtures/**\/*.json (invalid: reset main, exit 10, also in no-laptop-gates mode), then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on), then, when the diff touches tests/, docs/, ideas/, tools/ci or src/**\/*.test.ts and that check is green, the whole `tests/repo` project (tools/ci/merge-queue-repo-guard.ts): a test failing now but not on the pre-merge main resets main and exits 21; reds also on the parent are warn-only.
  * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; after a green merge removes the branch worktree by default (tracked edits keep it, untracked files go to .scratch/wt-archive/, `branch -d` only; `--keep-worktree` opts out, `--cleanup` is a no-op alias) and prints one `worktree:` line. Pure helpers are tested by tests/repo/merge-queue.test.ts.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -19,7 +19,8 @@ import { runRecentTests } from './merge-queue-recent';
 import { ideaShipsNoteInRepo } from './merge-queue-idea-note';
 import { repointMovedIdeasInRepo } from './merge-queue-idea-links';
 import { silentRevertMessage, silentRevertsInRepo } from './merge-queue-revert-guard';
-import { EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
+import { repoTestsGuard, repoTestsShouldRun } from './merge-queue-repo-guard';
+import { EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
 import { autoResolveSheets, sheetsConflictPlan } from './merge-queue-sheets-conflict';
 import { parseArgs, headNotMainMessage, mergeMessage, TRAILER, type Args } from './merge-queue-args';
 export { parseArgs, headNotMainMessage, mergeMessage, TRAILER, EXIT_HEAD_NOT_MAIN, type Args };
@@ -419,6 +420,9 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
     console.log(`merge:queue: recent merged tests: ${String(recent.files.length)} files${recent.warn ? ' RED' : ' pass'}`);
     if (recent.warn) console.error(recent.warn);
   }
+  const repoRed = !failedCmd && mergeSha !== pre && repoTestsShouldRun(changed) ? repoTestsGuard(process.cwd(), resolve('.scratch', 'merge-queue-parent'), (s) => runOnParent(pre, s)) : undefined;
+  for (const l of repoRed?.log ?? []) console.error(`merge:queue: ${l}`);
+  if (repoRed?.fresh.length) { if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED; console.error(`merge:queue: reverted; new tests/repo red(s):\n${repoRed.fresh.slice(0, 20).join('\n')}`); return EXIT_NEW_REPO_RED; }
   let note = '';
   if (failedCmd) {
     const head = git(['rev-parse', 'HEAD']).trim();
