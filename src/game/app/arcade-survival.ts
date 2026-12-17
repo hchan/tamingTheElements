@@ -21,7 +21,7 @@ export interface SurvivalCtx {
   readonly foes: readonly number[];
   readonly run: SurvivalRun;
 }
-const SURVIVAL_LINEUP = 200;
+export const SURVIVAL_LINEUP = 200;
 
 /** "Best: N wins" for the Survival caption; none until there is a streak. */
 export const survivalBestCaption = (n: number): string | undefined => (n > 0 ? `Best: ${String(n)} ${n === 1 ? 'win' : 'wins'}` : undefined);

@@ -5,7 +5,7 @@ import { ARCADE_RACES, DEFAULT_PICK } from './arcade-pick';
 import { dailyChallenge } from './daily-challenge';
 import { dailyPick } from './daily-pick';
 import { saveDailyResult } from './daily-best-line';
-import { challengesCard, dailyFight, leadHero } from './tour-challenges';
+import { beginTourSurvival, challengesCard, dailyFight, leadHero, survivalRoundSeed } from './tour-challenges';
 import { serializeRun, startRun } from './tour-model';
 import { TOUR_KEY } from './tour-store';
 import { seedForStage } from './tour-match';
@@ -79,6 +79,43 @@ describe('challengesCard', () => {
     expect(leadHero('')).toBeUndefined();
     expect(leadHero('nope')).toBeUndefined();
     expect(leadHero(A)).toBe(A);
+  });
+});
+
+describe('Survival in the Challenges card', () => {
+  it('has a Survival button next to Daily Challenge, disabled with the same label rule without a lead', () => {
+    const none = challengesCard({ lead: undefined, date: DATE, onDaily: vi.fn(), onBack: vi.fn() });
+    const b = none.querySelector<HTMLButtonElement>('#tourSurvival');
+    expect(b?.disabled).toBe(true);
+    expect(b?.textContent).toContain('needs a lead hero');
+    const onSurvival = vi.fn();
+    const card = challengesCard({ lead: A, date: DATE, survivalBest: 3, onSurvival, onDaily: vi.fn(), onBack: vi.fn() });
+    card.querySelector<HTMLButtonElement>('#tourSurvival')?.click();
+    expect(onSurvival).toHaveBeenCalledTimes(1);
+    expect(card.textContent).toContain('Best: 3 wins');
+  });
+
+  it('shows a Survival result line and note once', () => {
+    const card = challengesCard({ lead: A, date: DATE, result: 'Survival: 2 wins', resultNote: 'New best!', onDaily: vi.fn(), onBack: vi.fn() });
+    expect(card.textContent.split('Survival: 2 wins').length).toBe(2);
+    expect(card.querySelector('.dailyResultNote')?.textContent).toBe('New best!');
+  });
+
+  it('shows the Daily result once, not in the intro line as well', () => {
+    const store = memory();
+    const line = saveDailyResult(DATE, { won: true, timeSec: 41.2 }, store) ?? '';
+    const card = challengesCard({ lead: A, date: DATE, store, result: line, onDaily: vi.fn(), onBack: vi.fn() });
+    expect(card.textContent.split(line).length).toBe(2);
+  });
+});
+
+describe('beginTourSurvival', () => {
+  it('is fixed by the seed, never fights the lead, and round seeds differ', () => {
+    const a = beginTourSurvival(A, 11);
+    expect(a.foes).toEqual(beginTourSurvival(A, 11).foes);
+    expect(a.foes.every((i) => ARCADE_RACES[i] !== A)).toBe(true);
+    expect(a.run).toEqual({ round: 1, wins: 0, over: false });
+    expect(survivalRoundSeed(11, 1)).not.toBe(survivalRoundSeed(11, 2));
   });
 });
 
