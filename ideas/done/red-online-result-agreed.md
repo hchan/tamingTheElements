@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-15
 priority: high
 ---
@@ -20,7 +20,7 @@ Nightly full e2e (sha d2d4b1c) failed `tests/e2e/online-result.spec.ts:166`: ban
 ## Progress
 
 - DONE slice: rerun 3x on main, classify (not reproduced).
-- OPEN slice: stress run `pnpm e2e:flake --repeat 20 --grep "both pages end a short match"` (PC only); if it fails some repeats, consider a larger stall timeout in the rig or a wait on both pages' ready state before ticking. Watch the next nightly.
+- DONE slice (2026-12-17, 20 of 20 passed): stress run `pnpm e2e:flake --repeat 20 --grep "both pages end a short match"` (PC only); if it fails some repeats, consider a larger stall timeout in the rig or a wait on both pages' ready state before ticking. Watch the next nightly.
 
 ## Verification 2026-12-17 (main c15c5c0, PC short lane)
 
