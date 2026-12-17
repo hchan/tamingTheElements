@@ -13,7 +13,7 @@ The State column is the 2026-11-13 state. Rows whose files are named `(removed)`
 | Piece | Where | State |
 |---|---|---|
 | Wire packet, `Transport`, `LockstepSession` (input delay 2 adaptive to 4, redundant acked inputs, stall, hash every 50 ticks, desync stop, timeout/hidden-tab forfeit, match number) | `src/core/net/` | Done, unit and property tested over `FakeNetwork` (`src/testing/net/`) |
-| Rollback (prediction, restore, resim, event de-dup) | `src/core/net/session.ts` `rollbackWindow` | Done, opt-in; Arena turns it on only with `?ff=rollback` (dev/test) |
+| Rollback (prediction, restore, resim, event de-dup) | `src/core/net/session.ts` `rollbackWindow` | Done; the Arena uses it by default (`ROLLBACK_WINDOW` 8, `src/core/net/limits.ts`); `?ff=lockstep` (dev/test) opts out to plain lockstep |
 | Setup handshake (simVersion, flags, seed, rosters, cheats refused) | `src/core/net/handshake.ts`, `control.ts` | Done |
 | `RTCPeerConnection` + negotiated channels (`input` id 0 unordered/unreliable, `control` id 1 reliable) | `src/game/net/peer.ts` (removed), `rtc-channels.ts` (removed) | Done; one Google STUN server; non-trickle (waits for ICE gathering, 4 s cap) |
 | Signalling codes | `peer.ts` `encodeSignal` (removed) | Base64 JSON of the whole SDP: about 1-3 KB, hard to send from a phone, no QR, no link |
@@ -74,7 +74,7 @@ budgets in WP 12). "Core" = touches `src/core`.
 ### WP 01: Two-context proof harness
 
 Goal: an e2e that plays a full online match in two separate browser contexts over loopback WebRTC and proves both pages end with
-the same winner and identical checkpoint hash lists, in lockstep and with `?ff=rollback`.
+the same winner and identical checkpoint hash lists, in rollback (now the default) and in plain lockstep (`?ff=lockstep`).
 
 - `src/core/net/session.ts`: read-only `checkpoints(): readonly [tick, hash][]` (confirmed local checkpoint hashes, bounded like
   the hash history but kept in full for tests up to a cap, for example 4096 entries). No behaviour change; unit test.
