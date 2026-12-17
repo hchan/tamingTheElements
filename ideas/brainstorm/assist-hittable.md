@@ -4,7 +4,6 @@ added: 2026-12-16
 priority: medium
 sim: yes
 size: L
-blocked-by: night pushed / PC gate lastGreen within 30 commits
 ---
 
 # Assist is hittable (S9 of the assist chain, see [mvc-assist-sim-chain](mvc-assist-sim-chain.md))
