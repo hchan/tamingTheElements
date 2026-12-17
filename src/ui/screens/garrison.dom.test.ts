@@ -94,7 +94,10 @@ describe('garrison screen in the DOM', () => {
     h.host.querySelector<HTMLButtonElement>('#loadStatus + button')?.click();
     for (let i = 0; i < 50; i++) await Promise.resolve();
     expect(h.host.querySelector('#loadStatus')).toBeNull();
-    expect(row(h, 'h0')).toBeTruthy();
+    expect(row(h, 'h0').textContent).toContain('Fiara');
+    expect(row(h, 'h1').textContent).toContain('Aqua');
+    expect(row(h, 'h0').getAttribute('aria-pressed')).toBe('false');
+    expect(calls).toBe(2);
   });
 
   it('renders each hero as a keyboard-operable toggle button', async () => {
