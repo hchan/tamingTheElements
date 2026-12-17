@@ -33,6 +33,7 @@ test('World Tour Challenges: a Daily Challenge win shows its share line, and the
   await page.getByLabel('Hero 1 (lead)').selectOption('fiara');
   await page.locator('#tourChallenges').click();
   await expect(page.getByRole('heading', { name: 'Challenges' })).toBeVisible();
+  await expect(page.locator('#tourChallengesCard')).toContainText('Twist: ');
   await page.screenshot({ path: '.scratch/tour-challenges-card.png' });
 
   await page.locator('#tourDaily').click();
