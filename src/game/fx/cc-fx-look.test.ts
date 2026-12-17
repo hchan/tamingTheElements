@@ -20,9 +20,10 @@ describe('cc-fx-look tables', () => {
   });
 
   it('every CC_LOOKS word is 1 to 8 chars, with a valid glyph and colour', () => {
+    const lens: Record<string, number> = {};
     for (const k of KINDS) {
       const l = CC_LOOKS[k];
-      expect(l.word.length, k).toBeGreaterThan(0);
+      lens[k] = l.word.length;
       expect(l.word.length, k).toBeLessThanOrEqual(8);
       expect(l.glyph.length % 2, k).toBe(0);
       expect(l.glyph.length, k).toBeGreaterThanOrEqual(4);
@@ -30,6 +31,7 @@ describe('cc-fx-look tables', () => {
       expect(l.color, k).toBeGreaterThanOrEqual(0);
       expect(l.color, k).toBeLessThanOrEqual(0xffffff);
     }
+    expect(lens).toEqual({ reel: 4, stagger: 7, recoil: 6, drag: 4, gust: 5, snared: 7, mired: 5, locked: 6, flung: 5, iced: 4, silenced: 8, downed: 6, dazed: 5 });
     const words = KINDS.map((k) => CC_LOOKS[k].word);
     expect(new Set(words).size).toBe(words.length);
   });
