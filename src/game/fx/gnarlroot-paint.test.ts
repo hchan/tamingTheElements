@@ -46,7 +46,7 @@ describe('paintGnarlroot', () => {
     }
   });
   it('trigger draws the whip on the glow layer; the others do not', () => {
-    expect(draw('trigger', ph(0.4)).g).toBeGreaterThan(0);
+    expect(draw('trigger', ph(0.4)).g).toBe(6);
     for (const s of ['cast', 'idle', 'death'] as GnarlState[]) expect(draw(s, ph(0.4)).g).toBe(0);
   });
   it('death fades: the picture changes and its alphas shrink with fade', () => {
