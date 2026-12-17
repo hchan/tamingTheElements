@@ -4,22 +4,17 @@ import { focusHeading } from '@ui/keyboard';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import type { Screen } from '@ui/screens/screen';
 import { TOUR_AGAIN_ID, tourStageChip } from '@ui/screens/tour';
-import { requestOpenTesterPanel } from '@ui/tester/install';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags, type UiFlags } from '../platform/flags';
-import { tester } from '../platform/tester/session';
-import type { ArenaLaunch } from '../scenes/launch';
-import type { arcadeLaunch as ArcadeLaunchFn } from './arcade-setup';
 import { destroyGame, type GameHandle } from './game-handle';
 import { routeForStart } from './board-route';
 import { launchBoard } from './board-open';
 import { markFirstRunSeen } from './first-run-hint';
-import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
+import { inVisualOrder, isMeleeRace, touchButtons } from './touch-controls';
 import { getPrefs } from '../platform/a11y/prefs';
-import { openingRush, parseCompleteTeam, tourFight } from './tour-match';
-import { playSfx } from '../audio/sfx';
-import { mountWindupCue } from './tour-windup';
+import { parseCompleteTeam, tourFight } from './tour-match';
+import { launchArena } from './tour-arena';
 import { TOUR_CONTINUES, TOUR_STAGES, advance, gameOver, startRun, useContinue, type TourRun, type TourStage } from './tour-model';
 import { bonusElementFor, bonusStageDue, bonusTier } from './bonus-stage-model';
 import { bonusStageView } from './bonus-stage-view';
@@ -44,39 +39,6 @@ export interface TourDeps {
 
 /** How long the versus splash stays before the match starts. */
 const SPLASH_MS = 1200;
-
-/** The arena launch for a tour fight: Arcade setup, an opening rush on stage 1, tester hooks; never records. */
-function tourLaunch(
-  arcadeLaunch: typeof ArcadeLaunchFn,
-  deps: TourDeps,
-  fight: ReturnType<typeof tourFight>,
-  buttons: ReturnType<typeof touchButtons>,
-  onResult: (win: boolean) => void,
-): ArenaLaunch {
-  const { pick } = fight;
-  const base: ArenaLaunch = arcadeLaunch(pick, fight.seed, {
-    onView: (v) => { watchTouch(buttons, v); },
-    cheats: tester.enabled,
-    cc: deps.flags.cc,
-    record: false,
-    // Never recording, so the store is never written: the Tour keeps only its own run.
-    replays: { add: () => Promise.reject(new Error('The Tour does not record replays')) },
-    onResult: (res) => { onResult(res.outcome === 'win'); },
-  });
-  const faded: ArenaLaunch = { ...base, stageFade: true };
-  const rush = fight.stage.index === 0 && base.enemy ? openingRush(base.enemy) : undefined;
-  const rushed: ArenaLaunch = rush
-    ? {
-        ...faded,
-        enemy: rush,
-        arcadeView: (arena, v, alpha) => {
-          base.arcadeView?.(arena, v, alpha);
-          mountWindupCue(arena, v, alpha, rush.windupLeft, () => getPrefs().reduceMotion, () => { playSfx('cast', 'fire'); });
-        },
-      }
-    : faded;
-  return tester.enabled ? { ...rushed, tester: { session: tester, openPanel: requestOpenTesterPanel } } : rushed;
-}
 
 /** Escape goes back to the menu on every card (the route has no backHash: the battle lives here too), but a select keeps it. In a battle the pause dialog owns Escape, so it does nothing there. */
 function listenEscape(navigate: (route: string) => void, inBattle: () => boolean): () => void {
@@ -294,8 +256,16 @@ class TourController {
     { arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }: Awaited<ReturnType<typeof preloadBattleModules>>,
   ): void {
     const buttons = touchButtons(3, [fight.pick.player, fight.pick.partner, fight.pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
-    const launch = tourLaunch(arcadeLaunch, this.deps, fight, buttons, (win) => {
-      if (this.epoch === mine) this.afterFight(r, win);
+    const launch = launchArena({
+      arcadeLaunch,
+      pick: fight.pick,
+      seed: fight.seed,
+      rush: fight.stage.index === 0,
+      cc: this.deps.flags.cc,
+      buttons,
+      onResult: (res) => {
+        if (this.epoch === mine) this.afterFight(r, res.outcome === 'win');
+      },
     });
     const host = el('div');
     host.id = 'game';
