@@ -34,3 +34,10 @@ Nightly full e2e (sha d2d4b1c) failed `tests/e2e/online-result.spec.ts:166`: ban
 ## Progress (2026-12-17, fix)
 
 - IN PROGRESS: dev-only `?stallticks=N` (online-arena.ts to LockstepSession timeoutTicks); the e2e rig uses 1500 (peer-gone test keeps 250). Production default untouched. Verification: 10 of 10 passed, 0 flaky (e2e ran on: PC, queue job raw-20261217-073734-short-880826, short lane, sha 970700e = snapshot of HEAD 3137b1f) -> exit 0. Watch the next nightly.
+
+## Progress (2026-12-17, verification of fix 3fc319361, DONE)
+
+- Fix on main: rig-only `?stallticks=1500` (dev/test builds only; production default 250 untouched; the peer-gone test keeps 250).
+- Before: 1 of 10 failed on the PC short lane (load1 avg 20.6). After: `e2e:flake --repeat 20 --grep "both pages end a short match"`: 20 passed, 0 failed, 0 flaky (load1 avg 14.7, max 19.29).
+  e2e ran on: PC (queue job raw-20261217-213817-short-0db148, short lane, sha 7df4c66 = snapshot of HEAD cab8320, 2026-12-17T13:54-08:00) -> exit 2 (all 20 tests passed; only the flake JSON report fetch failed, "died before report").
+- Moved to done. Watch the next nightly.
