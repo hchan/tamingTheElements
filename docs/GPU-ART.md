@@ -1,20 +1,15 @@
 # GPU art box (how to reach it)
 
 Image generation (hero-art bake-offs) can run on the owner's Windows PC with an RTX 4060, reached over SSH from the Mac.
-This repo is public, so **no host, IP, user name or key lives here**. Scripts read them from the environment:
+This repo is public, so **no host, IP, user name or key lives here**. The tools find the PC through an SSH alias in your own `~/.ssh/config` (the key stays there too; never commit, print or paste it):
 
-| Variable | Meaning |
-| --- | --- |
-| `TTE_GPU_HOST` | `user@address` of the PC |
-| `TTE_GPU_KEY` | path to the dedicated private key (never commit, print or paste it) |
-
-```sh
-ssh -i "$TTE_GPU_KEY" -o IdentitiesOnly=yes -o BatchMode=yes "$TTE_GPU_HOST" 'hostname'
-```
+- `git config tte.remote <ssh-alias>` (once per clone or worktree), or the `TTE_REMOTE` environment variable, names that alias.
+- `pnpm gpu:setup` does the one-time setup; `pnpm pc:probe` shows whether the PC is up.
+- Reach the PC only through `pnpm gpu:submit|status|list|cancel|log|fetch|wait`; no hand-written `ssh` lines (see `.claude/rules/gpu-pc.md`).
 
 ## Where the real values are
 
-- **Claude sessions:** the owner's Claude memory entry `reference-gpu-pc-4060` (under `~/.claude/projects/<this project>/memory/`) has the host, user, IP and quirks. Read it, then export the two variables above.
+- **Claude sessions:** the owner's Claude memory entry `reference-gpu-pc-4060` (under `~/.claude/projects/<this project>/memory/`) has the host, user, IP and quirks. Read it, then put them in your `~/.ssh/config` alias and set `tte.remote`.
 - **Anyone else:** ask the owner. The key is `~/.ssh/tte_gpu_ed25519` on the owner's Mac.
 - **IP changed?** The PC uses DHCP. Get the details on the PC (below), then update the memory entry. A DHCP reservation on the router stops this.
 
@@ -26,7 +21,7 @@ Open PowerShell on the PC and paste this single line (single line on purpose, se
 "host=$(hostname) user=$(whoami) ip=$((Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -in 'Dhcp','Manual' -and $_.InterfaceAlias -notmatch 'vEthernet|Loopback|PIA|TAP|Tailscale' }).IPAddress -join ',')"
 ```
 
-It prints `host=<PC name> user=<pc\user> ip=<LAN IPv4>`. Use `user@ip` as `TTE_GPU_HOST`; the part of `user` after the backslash is the SSH user name. If two IPs print, pick the one that matches your router's subnet (for example `192.168.x.x`); `ipconfig` shows which adapter is the active Wi-Fi or Ethernet one.
+It prints `host=<PC name> user=<pc\user> ip=<LAN IPv4>`. Use `user@ip` as the `HostName` and `User` of your SSH alias; the part of `user` after the backslash is the SSH user name. If two IPs print, pick the one that matches your router's subnet (for example `192.168.x.x`); `ipconfig` shows which adapter is the active Wi-Fi or Ethernet one.
 
 Other checks, also on the PC:
 
@@ -35,7 +30,7 @@ Other checks, also on the PC:
 - Is the network Private (the rule is Private-only): `Get-NetConnectionProfile`.
 - Is the GPU visible: `nvidia-smi`.
 
-From the Mac, `ping <ip>` then the `ssh ... hostname` line above tells you whether the address is right. If the ping works but SSH times out, it is the firewall rule or the network profile; if SSH is refused, `sshd` is not running.
+From the Mac, `ping <ip>` then `pnpm pc:probe` tells you whether the address is right. If the ping works but SSH times out, it is the firewall rule or the network profile; if SSH is refused, `sshd` is not running.
 
 ## Things worth knowing
 

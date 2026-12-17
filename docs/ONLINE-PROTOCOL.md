@@ -33,7 +33,7 @@ proposes). Estimates must be verified before anything depends on them.
 
 ## 3. Session flow (HTTPS, then WebSocket)
 
-Base URL: **one build-time value**, for example `VITE_ONLINE_URL=https://relay.example.invalid` (same style as `VITE_SIGNAL_URL` [fact]). It is the **HTTP API** base only.
+Base URL: **one build-time value**, for example `VITE_ONLINE_URL=https://relay.example.invalid` (read in `src/game/net/ws/config.ts` [fact]). It is the **HTTP API** base only.
 The HTTP API and the WebSocket API are separate hosts, so the client never derives the WebSocket address: `/ticket` returns it (step 2). Absent value means the online entries are not offered. No other place in the client knows the host.
 
 ```mermaid
