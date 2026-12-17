@@ -111,11 +111,12 @@ test.describe('reduced motion', () => {
       .poll(
         async () => {
           a = await probe(page);
-          return (a?.active.length ?? 0) > 0 && (a?.parts ?? 0) > 0;
+          // On timeout the failure diff shows the last probe values instead of "ready".
+          return (a?.active.length ?? 0) > 0 && (a?.parts ?? 0) > 0 ? 'ready' : snap(a);
         },
-        { message: () => `reduced-motion fx should be spawned and drawn; last ${snap(a)}` },
+        { message: 'reduced-motion fx should be spawned and drawn (active > 0, parts > 0)' },
       )
-      .toBe(true);
+      .toBe('ready');
     expect(a?.reduced, `reduced flag; ${snap(a)}`).toBe(true);
     expect(a?.active, `active count; ${snap(a)}`).toHaveLength(1);
     expect(a?.parts, `parts drawn; ${snap(a)}`).toBeGreaterThan(0);
