@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-12-17
+sim: no
 priority: medium
 ---
 # resubmit-gate prints the failing test names on a test-step red
