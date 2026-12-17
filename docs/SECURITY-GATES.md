@@ -5,7 +5,7 @@
 | CodeQL (`javascript-typescript`, `security-and-quality`) | `codeql.yml` | Report in Security tab | push to main, PRs, weekly. Scans `src`, `tools`, `tests`. Only the analyze job has `security-events: write`. |
 | Secret scan (gitleaks 8.30.1, pinned binary + sha256) | `secrets.yml` | Yes | Full history and working tree, always `--redact`. |
 | Dependency audit (`pnpm audit --prod`, OSV-Scanner on the lockfile) | `osv.yml` | No (`continue-on-error`) | Lockfile PRs, main, nightly. |
-| Coverage floors for `src/core` | `ci.yml` job `coverage` | Yes | `pnpm test:coverage`; report uploaded as artifact `coverage-report`. |
+| Coverage floors for `src/core`, `src/ui` and `src/game` | `ci.yml` job `coverage` | Yes | `pnpm test:coverage`; report uploaded as artifact `coverage-report`. |
 | SBOM (CycloneDX, production deps) | `sbom.yml` | No | Weekly, on release, manual. Artifact `sbom-cyclonedx`. Local: `pnpm sbom`. |
 
 ## Secret scan baseline
@@ -27,9 +27,14 @@ that is reachable gets a fix or pin within 7 days; otherwise note it in the PR. 
 
 ## Coverage policy
 
-Thresholds live in `vitest.config.ts` (`coverage.thresholds`), scoped to `src/core/**`. Floors are the measured value minus
-about 3 points: lines 92 (measured 95.5), statements 91 (94.0), functions 91 (94.9), branches 69 (72.9). Raise them when
-coverage improves; lowering needs a stated reason in the PR.
+Thresholds live in `vitest.config.ts` (`coverage.thresholds`), one floor set per scope. Floors are the measured value minus
+about 3 to 5 points (measured values are in the config comments):
+
+- `src/core/**`: lines 92, functions 91, branches 69, statements 91 (measured 95.5, 94.9, 72.9, 94.0).
+- `src/ui/**`: lines 91, functions 85, branches 75, statements 90 (measured 95.7, 89.3, 80.2, 94.0).
+- `src/game/**`: lines 66, functions 66, branches 61, statements 65 (measured 70.9, 71.1, 66.1, 69.5).
+
+Raise them when coverage improves; lowering needs a stated reason in the PR.
 
 ## Repository settings (owner steps, not done by these workflows)
 
