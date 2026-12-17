@@ -26,7 +26,7 @@ describe('ideas/README.md claims', () => {
 
 describe('CONTRIBUTING.md claims', () => {
   it('the check chain runs the dom Vitest project, which `pnpm test` does not include', () => {
-    const scripts = JSON.parse(read('package.json')).scripts as Record<string, string>;
+    const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts;
     expect(scripts.test).not.toContain('--project dom');
     expect(read('CONTRIBUTING.md')).toContain('vitest run --project dom');
   });
