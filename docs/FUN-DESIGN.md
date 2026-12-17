@@ -58,16 +58,20 @@ These are not bugs for Classic: most are legacy behaviour that parity requires. 
   (`src/core/sim/clock.ts`) reads the world flag bit (hashed state), never a module variable.
 - **State.** One new `SimState.arcade: Int32Array`, **length 0 when the flag is off**. `hash()` and `snapshot()` iterate
   `stateArrays`, so a zero-length array adds no bytes and Classic hashes stay identical. Layout (all Int32):
-  - per entity (`ARCADE_E = 16` ints x 64): `stunUntil, kbVx, kbVy` (Q4: 1/16 px per tick), `juggle, invulnUntil,
+  - per entity (`ARCADE_E` ints x 64, fields `ArcadeE`): `stunUntil, kbVx, kbVy` (Q4: 1/16 px per tick), `juggle, invulnUntil,
     dashUntil, dashReadyAt, blockUntil, parryUntil, parryLockUntil, guardDrain, comboStunTotal, wallBounced, aim,
-    dashDodged, weatherReadyAt` (WP 16 renamed `guardState` and `guardMeter`: `guardDrain` is 1000 minus the guard meter);
-  - per team (`ARCADE_T = 18` ints x 2): `meter, comboHits, comboDamageQ4, comboStart, prevCmd, pressTick x 6
-    (primary, secondary, dash, guard, super, weather), lastDirPress, lastDir, roundsWon, superState, pressUsed,
-    confirmTick, weatherCharge`;
-  - world (`ARCADE_W = 66`): `gameTick, freezeUntil, freezeKind, round, phase, phaseUntil, roundTimer, slowMoUntil,
+    dashDodged, weatherReadyAt, chargeUntil, chargeReadyAt, rootUntil, rootImmuneUntil, trapReadyAt, trapSlowUntil,
+    elemReadyAt, elemUntil, cleanseReadyAt, runUntil, runReadyAt, supportCastUntil, entryBoostUntil, rollMark`
+    (WP 16 renamed `guardState` and `guardMeter`: `guardDrain` is 1000 minus the guard meter);
+  - per team (`ARCADE_T` ints x 2, fields `ArcadeT`): `meter, comboHits, comboDamageQ4, comboStart, prevCmd, pressTick x 11
+    (primary, secondary, dash, guard, super, weather, charge, trap, elemental, cleanse, run), lastDirPress, lastDir,
+    dirRise, roundsWon, superState, pressUsed, confirmTick, weatherCharge, inPatch, supportReadyAt`;
+  - world (`ARCADE_W`, fields `ArcadeW`): `gameTick, freezeUntil, freezeKind, round, phase, phaseUntil, roundTimer, slowMoUntil,
     roundWinner, weather, weatherUntil, weatherTeam`, then the terrain slots (`stage, swapAt, swapTo, terrainGen,
-    patchCount`), `sudden` (1 in the sudden-death round), the patch rectangles (5 x 4) and the trap table (4 x 7).
-    The count is `ARCADE_W` in `src/core/sim/state.ts`; `clock.test.ts` pins the layout.
+    patchCount`), `sudden` (1 in the sudden-death round), the patch rectangles (`PATCH_MAX` x 4), the trap table
+    (`TRAP_WORLD_MAX` x `TRAP_STRIDE`) and the stage hazard slot (`HAZARD_STRIDE` ints from `HAZARD_BASE`, fields `HazardF`).
+    The sizes are the constants in `src/core/sim/state.ts` (`ARCADE_W = HAZARD_BASE + HAZARD_STRIDE`); `clock.test.ts` pins the
+    layout and `tests/repo/fun-design-arcade-sizes.test.ts` fails on a stale `ARCADE_[ETW] = N` in docs/.
   - **Sudden death.** A draw round that leaves both teams on `ROUNDS_TO_WIN` starts one extra round: everyone at
     `SUDDEN_HP_PM` (10%) of max life, a `SUDDEN_TIMER_TICKS` (30 s) timer, `ArcadeW.sudden = 1`. Its winner takes the
     match; a draw there stands. Players see a "SUDDEN DEATH" banner and a screen-reader line (the view reads
