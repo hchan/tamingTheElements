@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { memoryStore } from './memory-store-kit';
 import { recordSurvivalWins, survivalBest } from './survival-best';
 
@@ -44,14 +44,13 @@ describe('survival best streak', () => {
     expect(survivalBest(s)).toBe(1);
   });
   it('a throwing setItem does not throw', () => {
-    const s = {
-      getItem: () => null,
-      setItem: () => {
-        throw new Error('full');
-      },
-    };
+    const setItem = vi.fn(() => {
+      throw new Error('full');
+    });
+    const s = { getItem: () => null, setItem };
     expect(() => {
       recordSurvivalWins(4, s);
     }).not.toThrow();
+    expect(setItem).toHaveBeenCalledOnce();
   });
 });
