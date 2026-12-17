@@ -5,6 +5,9 @@ import {
   CHARGE_COOLDOWN_TICKS, CHARGE_DAMAGE, CHARGE_SPEED_MULT, CHARGE_STUN_TICKS, CHARGE_TICKS, DASH_CANCEL_TICKS,
   DASH_COOLDOWN_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_SPEED_MULT, DASH_TICKS,
 } from '../../src/core/data/arcade';
+import {
+  TRAP_ARM_TICKS, TRAP_COOLDOWN_TICKS, TRAP_LIFE_TICKS, TRAP_MIN_GAP_PX, TRAP_PLACE_PX, TRAP_TEAM_MAX,
+} from '../../src/core/data/arcade-traps';
 import { LEGACY_RACES, getCharacter } from '../../src/core/data/characters';
 import { heroStyleOf } from '../../src/core/data/hero-style';
 
@@ -53,5 +56,23 @@ describe('action-bar-kits Charge and Dash table matches the roster and sim data'
       .toEqual([CHARGE_TICKS, CHARGE_SPEED_MULT, CHARGE_COOLDOWN_TICKS, CHARGE_DAMAGE, CHARGE_STUN_TICKS]);
     expect(n(/Dash: (\d+) ticks, (\d+)x speed, invulnerable ticks (\d+) to (\d+), recovery (\d+), cooldown (\d+), cancel window (\d+)/))
       .toEqual([DASH_TICKS, DASH_SPEED_MULT, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_COOLDOWN_TICKS, DASH_CANCEL_TICKS]);
+  });
+});
+
+describe('action-bar-kits status line and section 1 trap numbers match src/core', () => {
+  it('the status line does not claim "No `src/core` change"', () => {
+    const status = /^Status:.*$/m.exec(DOC)?.[0] ?? '';
+    expect(status).not.toBe('');
+    expect(status).not.toContain('No `src/core` change');
+  });
+
+  it('the Trap line pins the trap constants', () => {
+    const line = (/^- The Trap is one global mechanic[\s\S]*?\)\./m.exec(DOC)?.[0] ?? '').replace(/\s+/g, ' ');
+    const m = /plant (\d+) px ahead, arm (\d+) ticks, life (\d+)-(\d+) ticks, cooldown (\d+) ticks, team cap (\d+), minimum gap (\d+) px/.exec(line);
+    expect(m, 'trap line').not.toBeNull();
+    const lives = TRAP_LIFE_TICKS.slice(1);
+    expect((m ?? []).slice(1).map(Number)).toEqual([
+      TRAP_PLACE_PX, TRAP_ARM_TICKS, Math.min(...lives), Math.max(...lives), TRAP_COOLDOWN_TICKS, TRAP_TEAM_MAX, TRAP_MIN_GAP_PX,
+    ]);
   });
 });
