@@ -2,7 +2,7 @@
 status: idea
 added: 2026-11-28
 sim: yes
-blocked-by: nightly pushed + SIM_VERSION work
+blocked-by: none
 priority: medium
 ---
 
@@ -161,3 +161,5 @@ Measured ([hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)): dark
 ## Progress 2026-12-12 (hard-spread-report-tool)
 
 [hard-spread-report-tool](../done/hard-spread-report-tool.md): `tsx tools/sim/hard-spread.ts [--title T] a.json b.json` reads saved `sim:match --tournament --json` outputs (one per seed set) and prints sd/min/max per set and averaged, the per-hero table and the over (above 65 on every set) / under (below 35) lists in the format of the tables above, so they can be reproduced after the step 2 AI pass. sd is the population sd over heroes. Parent stays open.
+
+- 2026-12-17: blocked-by cleared (owner removed the NOT PUSHED sim hold, 29aef5aaf); stale-night-hold-blockers-1217.
