@@ -89,7 +89,7 @@ const RIM_BY_HERO: Readonly<Record<string, readonly [number, number, number]>> =
   fiara: [255, 236, 200],
 };
 /** Extra body lift (share toward white) for heroes whose body matches their own-element floor, on top of the dark-hero lift. */
-const LIFT_BY_HERO: Readonly<Record<string, number>> = { lavax: 0.05, ishimi: 0.05, kindrel: 0.06, fiara: 0.08 };
+const LIFT_BY_HERO: Readonly<Record<string, number>> = { lavax: 0.05, ishimi: 0.05, kindrel: 0.06, fiara: 0.14 };
 /** Heroes drawn as a faint ghost: their semi-transparent body regains opacity and the ink edge is two pixels deep. */
 const GHOSTS: ReadonlySet<string> = new Set(['wispera', 'nykra']);
 /** Share of the missing opacity a ghost's body regains (more than a dark sprite's lift). */

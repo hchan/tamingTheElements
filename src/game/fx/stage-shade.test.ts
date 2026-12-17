@@ -24,7 +24,7 @@ function fakeScene(): { scene: Phaser.Scene; made: Made[] } {
     const o: Made = { visible: false, alpha: 1 };
     made.push(o);
     const self: Record<string, unknown> = {};
-    for (const k of ['setTint', 'setDepth', 'setOrigin', 'setPosition', 'setDisplaySize']) self[k] = () => self;
+    for (const k of ['setTint', 'setDepth', 'setOrigin', 'setPosition', 'setDisplaySize', 'setBlendMode']) self[k] = () => self;
     self.setVisible = (v: boolean) => ((o.visible = v), self);
     self.setAlpha = (a: number) => ((o.alpha = a), self);
     self.destroy = () => undefined;

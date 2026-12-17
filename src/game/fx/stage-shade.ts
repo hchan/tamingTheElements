@@ -16,8 +16,8 @@ export const SHADE_ALPHA = 0.85;
 const AIR_SHADE_TINT = 0x070a14;
 export const AIR_SHADE_ALPHA = 0.6;
 /** Pale heroes' opposite: a dark body (Wispera's navy mist) is lost on the dark umber pool, so its pool is a lifted cool slate instead (QA r65). */
-const LIT_TINT = 0x6b7fa8;
-export const LIT_SHADE_ALPHA = 0.5;
+const LIT_TINT = 0xd6e4ff;
+export const LIT_SHADE_ALPHA = 1;
 const MAX_SHADES = 8;
 const KEY = 'fire-lane-shade';
 
@@ -73,9 +73,14 @@ export function mountStageShade(scene: Phaser.Scene, w: number, h: number, airDe
       shown = 0;
       pool.forEach((img, i) => {
         if (!on || i >= n) return void img.setVisible(false);
-        const r = shadeRect(boxes[i * 4] ?? 0, boxes[i * 4 + 1] ?? 0, boxes[i * 4 + 2] ?? 0, boxes[i * 4 + 3] ?? 0);
+        const bx = boxes[i * 4] ?? 0;
+        const by = boxes[i * 4 + 1] ?? 0;
+        const bw = boxes[i * 4 + 2] ?? 0;
+        const bh = boxes[i * 4 + 3] ?? 0;
         const pale = !air4 && (lit?.[i] ?? 0) !== 0;
-        img.setTint(pale ? LIT_TINT : air4 ? AIR_SHADE_TINT : SHADE_TINT).setVisible(true).setAlpha((pale ? LIT_SHADE_ALPHA : air4 ? AIR_SHADE_ALPHA : SHADE_ALPHA) * alpha).setPosition(r.cx, r.cy).setDisplaySize(r.w, r.h);
+        // A pale halo hugs the body (its centre, not the cast pool below it), so the dark silhouette parts from the floor all round.
+        const r = pale ? { cx: bx + bw / 2, cy: by - bh * 0.13, w: bw * 1.4, h: bh * 1.4 } : shadeRect(bx, by, bw, bh);
+        img.setBlendMode(pale ? 1 : 0).setTint(pale ? LIT_TINT : air4 ? AIR_SHADE_TINT : SHADE_TINT).setVisible(true).setAlpha((pale ? LIT_SHADE_ALPHA : air4 ? AIR_SHADE_ALPHA : SHADE_ALPHA) * alpha).setPosition(r.cx, r.cy).setDisplaySize(r.w, r.h);
         shown++;
       });
     },
