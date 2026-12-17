@@ -18,3 +18,6 @@ Nightly full e2e (job raw-20261215-232452-full-1e8aff, sha d2d4b1c): `tests/e2e/
 ## Next
 - Fetch the nightly job's results (test-results, output.log, health.csv) and check load at the failing minute.
 - If load-caused, either have the spec pause the relay clock or tolerate the stall, or record it in known-red as load-flaky. Needs a repeat-run baseline under load before any edit.
+
+## Closed (2026-12-17)
+Duplicate of red-online-result-agreed (same spec, same Connection lost text, not reproduced: 8 of 8 green); tracked there.
