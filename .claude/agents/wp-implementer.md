@@ -33,7 +33,7 @@ You implement ONE work package. You never push or tag; the coordinator does that
 
 ## Before your final report
 
-Every background task you started (a `wait-until.sh`, a backgrounded `pnpm e2e` or router wait, a gate) notifies the coordinator again after your report. When you need the result, run it in the FOREGROUND. Otherwise list your background tasks, stop each one you started (never another agent's, never `pkill`), and end with none running. The report says "background tasks left: none".
+Every background task you started (a `wait-until.sh`, a backgrounded `pnpm e2e` or router wait, a gate) notifies the coordinator again after your report. When you need the result, run it in the FOREGROUND. Otherwise list your background tasks, stop each one you started (never another agent's, never `pkill`), and end with none running. The report says "background tasks left: none". Run checks in the foreground with a timeout or through `sh tools/ci/wait-until.sh`. Never end a turn while a background run you started is pending (for example a full `tests/repo` run that was killed): report its result, or say it was killed.
 
 ## SD (standard DO NOT)
 
