@@ -67,14 +67,16 @@ function paintGusts(f: Phaser.GameObjects.Graphics, pool: ReturnType<typeof crea
 }
 
 /** The drawn fighters' padded boxes (16 at most), rebuilt each frame; the chips keep clear of them. Preallocated. */
-function createBodyTracker(): { box: Float64Array; reset: () => void; count: () => number; collect: (c: RenderCharacter) => void; meets: (l: number, t: number, w: number, h: number) => boolean } {
+function createBodyTracker(): { box: Float64Array; lit: Uint8Array; reset: () => void; count: () => number; collect: (c: RenderCharacter) => void; meets: (l: number, t: number, w: number, h: number) => boolean } {
   const BODY_PAD = 8;
   const MAX_BODIES = 16;
   const box = new Float64Array(MAX_BODIES * 4);
+  const lit = new Uint8Array(MAX_BODIES);
   let bodies = 0;
   const scratch: Box = { x: 0, y: 0, w: 0, h: 0 };
   return {
     box,
+    lit,
     reset: (): void => { bodies = 0; },
     count: (): number => bodies,
     collect: (c: RenderCharacter): void => {
@@ -84,6 +86,7 @@ function createBodyTracker(): { box: Float64Array; reset: () => void; count: () 
       box[bodies * 4 + 1] = b.y - BODY_PAD;
       box[bodies * 4 + 2] = b.w + BODY_PAD * 2;
       box[bodies * 4 + 3] = b.h + BODY_PAD * 2;
+      lit[bodies] = c.sprite === 'wispera' ? 1 : 0; // dark mist body: a pale pool, not the umber one (stage-shade.ts)
       bodies++;
     },
     /** True when the chip rect (left, top, w, h) meets any drawn fighter box. */
@@ -295,7 +298,7 @@ export function mountTerrainView(
     const ease = Math.min(Math.max(delta, 0), 50);
     cameraSpan(arena, viewRect);
     refreshChips(view, p, count, chipArrays, chipNear, bodyTrack, viewRect);
-    layers.shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodyTrack.count()); floorLight.update(highContrast ? 0 : scenery, drawn.alpha, bodyBox, bodyTrack.count());
+    layers.shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodyTrack.count(), bodyTrack.lit); floorLight.update(highContrast ? 0 : scenery, drawn.alpha, bodyBox, bodyTrack.count());
     fadeChips({ p, count, stage, hint, ease, bannerUp, cut: cutUp(hud.registry), owner: chipOwnerIdx, alpha: drawn.alpha, near: chipNear, shown: chipShown, fade: chipFade, out: chipAlpha });
     // Particles (motion only) and sparks.
     const f = p.fx.clear();
