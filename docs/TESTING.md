@@ -27,8 +27,8 @@ How to run, place and write tests. Run everything with `corepack pnpm <script>` 
 | `pnpm lint`, `pnpm typecheck`, `pnpm depcruise`, `pnpm build` | ESLint (including the `src/core` determinism bans; `tools/**/*.{ts,mts,mjs,cjs}` is linted too, without type info and with `no-explicit-any`, non-null assertions, `no-console`, `no-useless-assignment`, `no-dynamic-delete` and `no-require-imports` relaxed), `tsc -b`, dependency rules, typecheck plus Vite build |
 
 Pre-merge set (the local gate is the per-commit check; GitHub Actions runs only once a day, see [DEPLOYMENT.md](DEPLOYMENT.md), and runs `test:coverage` (which includes the `dom` project that `pnpm test` skips) and `test:browser` but NOT e2e):
-`pnpm lint && pnpm typecheck && pnpm depcruise && pnpm test && pnpm exec vitest run --project dom && pnpm test:legacy && pnpm build && pnpm e2e`.
-Run `pnpm e2e` (and `pnpm e2e:pages` when the base path or build changed) before pushing (it routes to the GPU PC by default, see "Routing e2e to the PC"); it is no longer a CI job.
+`pnpm lint && pnpm typecheck && pnpm depcruise && pnpm test && pnpm exec vitest run --project dom && pnpm test:legacy && pnpm build`.
+Browser runs are not part of the pre-merge set: the full `pnpm e2e` is the nightly safety net on the GPU PC (see the push rule below), and `pnpm e2e:smoke` or `pnpm e2e:pages` (when the base path or build changed) are optional checks for risky changes (PC only, see "Routing e2e to the PC"); e2e is not a CI job.
 
 `pnpm size:check` (after `build`) enforces the structural bundle checks (menu is Phaser-free and sim-free; there are no byte budgets); see [PERFORMANCE.md](PERFORMANCE.md).
 
@@ -491,7 +491,7 @@ A red 23:00 precheck (`gate:commit`) records its failing test names (vitest FAIL
 - `red`: finished with failures. `failed` lists file and title; `unrecorded` is the subset not covered by `tools/ci/known-red.json`. Those are the ones to act on.
 - `pending`: submitted, not collected. Normal between 23:00 and 02:00 (or until the retries end at 04:30). If it is still pending the next day, collect did not run or could not finish: run `pnpm nightly:collect`.
 - `not-run`: nothing was learned, never read it as pass. `reason` says why: `git fetch failed`, `could not prepare the nightly worktree`, `no job id from the router`, `submit failed`, or the router exit code below.
-- Exit codes recorded in `exit`: 89 not routed to the PC, 93 PC job lost (closed browser or `state lost`; also what an overlapping run can cause), 94 PC unreachable, 95 PC busy, 96 PC refused the job, 97 PC not set up (run `pnpm gpu:setup`), 130 cancelled. Any other code shows as `router exit N`; 0 or 1 without a `results.json` shows `no results.json`.
+- Exit codes recorded in `exit`: 89 not routed to the PC, 93 PC job lost (closed browser or `state lost`; also what an overlapping run can cause), 94 PC unreachable, 95 PC busy, 96 frames stall (the PC frame preflight failed; `nightly:status` prints it as "PC refused the job"), 97 PC not set up (run `pnpm gpu:setup`), 130 cancelled. Any other code shows as `router exit N`; 0 or 1 without a `results.json` shows `no results.json`.
 - **Stale:** a status whose `finishedAt` (or `startedAt`) is over 36 h old prints `STALE` and counts as `not-run`. It means a night was missed (Mac asleep or off, agents not installed, submit never reached the PC). Warning only; nothing blocks a push on it yet.
 - `nightly-e2e.ts` exits 2 (and runs nothing) if `CI`, `TTE_E2E_LOCAL` or `TTE_ALLOW_MAC_E2E` is set in its environment. There is no Mac fallback by design.
 
