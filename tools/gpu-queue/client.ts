@@ -322,6 +322,11 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
         const rows = Array.isArray(r['jobs']) ? (r['jobs'] as Record<string, unknown>[]) : [];
         const row = rows.find((j) => j['id'] === rawName(rawId));
         const place = row?.['state'] === 'queued' ? Number(row['place']) : 0;
+        // `list` does not refresh the follower timestamp the server's reaper checks (ctl.py reap_queued, 15 min); `log` does. The router's
+        // waitTurn (up to 1200 s) only calls ahead, so poll `log` at the end of the file (no data) to stay a live follower. Best effort.
+        if (row?.['state'] === 'queued' && (await capList()).includes('raw-dedupe')) {
+          await ask(c, ['log', rawName(rawId), '--offset', String(2 ** 40), '--owner', c.owner], { noRetry: true }).catch(() => undefined);
+        }
         return Number.isFinite(place) && place > 1 ? place - 1 : 0;
       }),
     jobState: (rawId) =>
