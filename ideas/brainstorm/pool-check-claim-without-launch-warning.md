@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-12-17
+sim: no
 priority: low
 ---
 # pool:check says when a claim has no running builder
