@@ -149,4 +149,4 @@ Chapter 2 unlocks the Capture ability; chapter 4 completes the game.
 Difficulty divides the player's HP, damage and heal (enemies are unaffected): Easy 0.25, Casual 0.66 (default), Normal
 0.85, Hard 1.12, WTF 1.5. Display scale: 1, 1.1, 1.25 (default), 1.4, 1.6. Garrison sort: 1 = XP, Name, Type (default);
 2 = Name, XP, Type; 3 = Type, XP, Name. Swap cooldown 5000 ms (250 ticks); capturable at <=25% HP; bench rest heals 0.5%
-max HP per second; character 80x80.
+max HP per second; base character box 80x80 (`CHARACTER_WIDTH`/`CHARACTER_HEIGHT`; Arcade heroes scale it per hero in `src/core/data/size.ts`); garrison holds at most 10 (`GARRISON_MAX_SIZE`).
