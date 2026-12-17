@@ -31,8 +31,8 @@ describe('offload-routes.json', () => {
   });
   it('keeps the plan routing for GPU and Mac jobs', () => {
     const by = new Map(data.routes.map((r) => [r.job, r]));
-    for (const j of ['sdxl-base-1024', 'sd-turbo-20step']) expect(by.get(j)?.placement).toBe('pc');
-    for (const j of ['sdxl-turbo-4step-512', 'img2img-512', 'visual', 'test:browser', 'golden:record', 'gate:commit']) {
+    for (const j of ['sdxl-base-1024', 'sd-turbo-20step', 'test:browser']) expect(by.get(j)?.placement).toBe('pc');
+    for (const j of ['sdxl-turbo-4step-512', 'img2img-512', 'visual','golden:record', 'gate:commit']) {
       expect(by.get(j)?.placement).toBe('mac');
     }
   });
