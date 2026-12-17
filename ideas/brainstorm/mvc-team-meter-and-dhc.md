@@ -16,3 +16,5 @@ a team hyper where all three heroes act at once; check the chaining against the 
 Progress (2026-12-10): dark data slice for the delayed hyper done (`ideas/done/delayed-hyper-dark-data.md`, `docs/design/delayed-hyper.md`); sim wiring, team hyper and the meter-bar call remain open.
 
 Progress (2026-12-10): dark world-state context and `delayedHyperReady` done (`ideas/done/delayed-hyper-context-dark.md`); the call site, assist state and SIM_VERSION bump remain open.
+
+Progress (2026-12-17 (delayed-hyper-s1-flat-cost-chain-target)): design slice S1 built dark: flat `DELAYED_HYPER_COST` (D2, level dropped), `ticksSinceLinkStart` read from the live super fx `spawnTick` (D4, frozen ticks refused), `chainTarget` (cyclic, D5) and `chainPressReady` (pending press only, not chord, not older than the link, D3) in `src/core/sim/systems/arcade/delayed-hyper.ts`; flag `DELAYED_HYPER_ENABLED` still false, no SIM_VERSION bump, nothing in the pipeline imports it. Remaining: S2 performSwap entrance param, S3 super.ts wiring, S4 AI, S7 flip (bump), S8, S9, S10.
