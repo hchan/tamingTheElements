@@ -1,3 +1,11 @@
+---
+status: in-progress
+added: 2026-12-16
+sim: no
+size: S
+priority: low
+---
+
 # Echo on the Fire floor, and showcase cut-out halo at 2560x1440
 priority: medium
 source: wispera-echo-sprite-matte-halo (Echo and showcase left open); qa-r48 #1
