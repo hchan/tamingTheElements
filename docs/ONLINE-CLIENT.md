@@ -102,8 +102,6 @@ grade, rooms, refused and expired tickets, reconnect with backoff and continuing
 not configured, malformed frames, network errors and a silent server, Steam plumbing, two consecutive matches on one client (rematch and requeue), stale
 PEER_STATUS, the 60 s idle budget after a match, unsolicited RESULT_ACK 2, matchId wrap 255 to 1, busy 0x0005 and a takeover close 1000. `ws-transport.test.ts` covers `startMatch`, the matchId filter and seq 0 for HASH/DESYNC/RESULT.
 
-## Open points for the spec
+## Spec points
 
-- WELCOME carries no matchId, so a resumed connection is recognised by the re-sent MATCH_START; spec section 7 could say that MATCH_START always follows a `resumed = 1` WELCOME.
-- The server's behaviour for HELLO with a `resumeSession` that is unknown (not resumed) is "WELCOME `resumed = 0`" here; section 7 does not say.
-- No lobby frame is in `wire.ts` yet; `decodeLobby` in `online-client.ts` should move there when the shared codec arrives.
+Resolved: both resume rules are in `docs/ONLINE-PROTOCOL.md` section 7, and `decodeLobby` lives in `src/game/net/ws/lobby-codec.ts`.

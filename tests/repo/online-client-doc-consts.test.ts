@@ -33,3 +33,15 @@ describe('docs/ONLINE-CLIENT.md result retry constants', () => {
     });
   }
 });
+
+describe('docs/ONLINE-CLIENT.md spec points', () => {
+  it('has no stale open points and its pointers resolve', () => {
+    expect(doc).not.toContain('Open points for the spec');
+    expect(doc).toContain('docs/ONLINE-PROTOCOL.md');
+    expect(doc).toContain('`decodeLobby` lives in `src/game/net/ws/lobby-codec.ts`');
+    const codec = readFileSync(`${ROOT}src/game/net/ws/lobby-codec.ts`, 'utf8');
+    expect(codec).toContain('export function decodeLobby');
+    const proto = readFileSync(`${ROOT}docs/ONLINE-PROTOCOL.md`, 'utf8');
+    expect(proto).toMatch(/^## 7\. Reconnect/m);
+  });
+});
