@@ -66,3 +66,7 @@ if ! printf '%s\t%s\n' "$branch" "$subject" >> "$queue"; then
 fi
 pos=$(wc -l < "$queue" | tr -d ' ')
 echo "mq-add: queued $branch (position $pos, row: $subject)"
+# Result grep line and requeue warning (tools/ci/mq-add-report.ts); best effort, never fails the add.
+head=$(git rev-parse "$branch" 2>/dev/null)
+[ -n "$head" ] && (cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-report.ts "$branch" "$head" --record 2>/dev/null | grep -v 'queue position')
+exit 0
