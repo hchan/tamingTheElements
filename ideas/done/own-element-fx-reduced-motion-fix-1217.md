@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-17
 priority: high
 size: S
@@ -17,3 +17,5 @@ idle hero still stood on its patch; if it left, the effect ends and `parts` read
 Fix: the e2e re-places the hero before the second probe; the contract is pinned in
 `src/game/fx/own-element-view.test.ts` (identical Graphics calls at any age per element in reduced motion, different when animated;
 the test fails when reduced motion stops freezing `t`).
+
+Result (2026-12-17): fixed on main by 2442b9a64, pinned by src/game/fx/own-element-view.test.ts

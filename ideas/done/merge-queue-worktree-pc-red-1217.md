@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-17
 priority: high
 size: S
@@ -19,3 +19,5 @@ Fix: the test exports identity, config isolation and `user.useConfigOnly=true` t
 - `pnpm exec vitest run tests/repo/merge-queue-worktree.test.ts` passes 13 of 13.
 - With the identity vars blanked in `process.env` (useConfigOnly on) the same 2 tests fail (failing-first, shown 2026-12-17).
 - eslint of the test file exits 0; spawn-timeout-guard, no-tmpdir-in-tests, file-size, tools-ci-headers pass.
+
+Result (2026-12-17): fixed on main by 5bc14f6ef, pinned by tests/repo/merge-queue-worktree.test.ts
