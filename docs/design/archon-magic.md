@@ -8,7 +8,7 @@ All numbers are estimates until the M10 measurement.
 
 ## Facts the design rests on
 
-- SIM_VERSION is 166 (`src/core/version.ts:499`).
+- SIM_VERSION is 166 (`SIM_VERSION` in `src/core/version.ts`).
 - All 17 original command bits are taken, and bit 17 `assist` (dark, `yAssist`) widened the mask (`src/core/sim/commands.ts`: `CMD_MAX = 0x3ffff`); Arcade already names bit 9
   `cleanse` (common slot, every hero) and bit 10 `elemental` (Ember / Cleanse / Gale / Stoneskin). A new spell
   button would widen the command to 18 bits (replay RLE, net codec, `inputMaskFor`, keyboard, pad, touch): avoid.
@@ -22,10 +22,10 @@ All numbers are estimates until the M10 measurement.
   (`elemReadyAt`, buff `ELEMENTAL_TICKS` 250); partner Cleanse and bench Heal (Down chords) on the team support pool
   (`ArcadeT.supportReadyAt`, heal 400). Water's elemental is a second Cleanse; void heroes have no elemental.
 - The hyper meter's only non-super spenders are snapback (`SNAPBACK_COST`, 1 bar) and counter swap (2 bars), both
-  tag-team moves (`systems/arcade/snapback.ts`, `systems/swap.ts:213`).
+  tag-team moves (`systems/arcade/snapback.ts`, `swapSystem` in `systems/swap.ts`).
 - SimFlags today: rulesetArcade, testerCapture, walkAboveActionBar, withCrowdControl, withOverTime, withSummons,
-  withWeather (far under the 16-bit cap). Production Arcade sets them in `src/game/app/arcade-setup.ts:73` and
-  `src/game/scenes/arena-logic.ts:119`; goldens in `tools/gen/record-golden.ts` and `tools/gen/arcade-moves.ts`;
+  withWeather (far under the 16-bit cap). Production Arcade sets them in `arcadeSetup` in `src/game/app/arcade-setup.ts` and
+  `demoMatch` in `src/game/scenes/arena-logic.ts`; goldens in `tools/gen/record-golden.ts` and `tools/gen/arcade-moves.ts`;
   balance in `tools/sim/run-match-sim.ts`.
 - File sizes: `src/core/sim/view.ts` 502 lines, `src/core/agents/observation.ts` 510 (already over 500: add reads
   through a helper, net growth at most 3 lines each). No source line-cap test exists (only CSS, 800).
@@ -71,7 +71,7 @@ All numbers are estimates until the M10 measurement.
 
 - New: ONE Int32 per team, `ArcadeT.magic = 26`, `ARCADE_T` 26 -> 27, indexed
   `s.arcade[ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.magic]` (copy the `idx` helper of
-  `systems/arcade/support.ts:9`). NOT `SimState.teams` (Classic per-team block, `TEAM_STRIDE` 2), NOT `SimState.team`
+  `systems/arcade/support.ts`). NOT `SimState.teams` (Classic per-team block, `TEAM_STRIDE` 2), NOT `SimState.team`
   (per-ENTITY team index), NOT `SimState.abil` (per-character cooldowns of primary/secondary/Capture via
   `cooldownIdx`). `tests/repo/no-team-block-alias.test.ts` must stay green.
 - No new entity field and no `abil` change: spell locks reuse `ArcadeE.cleanseReadyAt` (24) and `elemReadyAt` (22);
@@ -81,7 +81,7 @@ All numbers are estimates until the M10 measurement.
 - `ARCADE_T` + 1 moves `ARCADE_WORLD_BASE` by `TEAM_COUNT`: every world index moves; code uses named constants, but
   `git grep -nE "ARCADE_(T|LENGTH|WORLD_BASE)\b" tests tools` for pinned numbers before landing.
 - Round reset: if `round.ts` fills the team block wholesale, write `MAGIC_START` after the fill (next to
-  `weatherCharge = 0`, `round.ts:83`); check round 1 gets it too (createMatch vs first `roundStarted`).
+  `weatherCharge = 0`, `systems/arcade/round.ts`); check round 1 gets it too (createMatch vs first `roundStarted`).
 - Snapshot, restore, hash, rollback and netcode need no code: the Arcade block is copied and hashed whole.
 
 ## SIM_VERSION, goldens, balance
@@ -130,7 +130,7 @@ Sim chain (one sim slot at a time, each after the previous merge; no sim brief w
   before `startSupport`). Test `magic-spells.test.ts`: spend, refusal keeps the press and the support pool untouched,
   flag-off path identical to today (events and cooldowns).
 - M4 Freeze: `elemental.ts` (water + magic -> `castFreeze`), new `systems/arcade/spell-freeze.ts` (target
-  `controlledId(world, 1 - team)`; write `rootUntil` exactly as `snagHit`, snag.ts:32, and emit the same root event;
+  `controlledId(world, 1 - team)`; write `rootUntil` exactly as `snagHit`, `snagHit` in snag.ts, and emit the same root event;
   do not edit snag.ts), data rows in `arcade-magic.ts`. Tests: 40-tick root, refused into immunity / invulnerable /
   dashing / out of range with nothing spent, Cleanse ends it, no Snag chain, flag off keeps the water Cleanse.
 - M5 Remove: `elemental.ts` (void + magic -> `castRemove`; void cooldown 0 must no longer return early when magic is
@@ -157,7 +157,7 @@ Presentation and go-live:
 - M8 help words (sim: no): `src/ui/screens/guide-data.ts`, `help-controls.ts` (+ dom test): "Spells cost magic orbs.
   Orbs refill slowly during a fight." plus Freeze and Remove lines. Lands with M11 so Help never shows a dark feature.
 - M10 measure (read-only runs, ideas/done note): withMagic on vs off, 1v1 and 2v2 64-seed, per-hero pp; GO bar above.
-- M11 go-live (sim slot, SIM_VERSION 167): `src/game/app/arcade-setup.ts:73`, `src/game/scenes/arena-logic.ts:119`
+- M11 go-live (sim slot, SIM_VERSION 167): `arcadeSetup` in `src/game/app/arcade-setup.ts`, `demoMatch` in `src/game/scenes/arena-logic.ts`
   (and any other `rulesetArcade: true` site in src/game, for example online), `tools/sim/run-match-sim.ts` and
   `tools/gen/record-golden.ts` flag sets, `src/core/version.ts`; one line each, so it is the one slice over 3 files
   (or split launchers / tools and merge back to back). `balance:record`, `golden:record`, e2e of touched specs through
