@@ -2,7 +2,7 @@
 status: idea
 added: 2026-12-14
 sim: yes (SIM_VERSION bumps; new flag yAssist; goldens)
-blocked-by: not-pushed-night hold (no sim slice while the night is NOT PUSHED); S2 and S4 first
+blocked-by: none
 priority: medium
 Owner-gated: no
 ---
@@ -21,3 +21,5 @@ Serial, single sim slot, each a risk row (`gate:commit` in the worktree first); 
 - Parallel read-only views once S6 lands: S10 `view-assist.ts`, S11 `observation-assist.ts` (REPO-MAP is shared: serialize).
 
 acceptance: Classic hashes unchanged throughout (`classic-hash-pins`); each slice adds a test that fails without it.
+
+- 2026-12-17: blocked-by cleared (owner removed the NOT PUSHED sim hold, 29aef5aaf); stale-night-hold-blockers-1217.
