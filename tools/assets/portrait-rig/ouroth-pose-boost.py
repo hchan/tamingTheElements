@@ -55,12 +55,23 @@ def warp(base, lean, sy, sx, amp, phase, bright):
     return np.dstack([np.clip(rgb, 0, 255), alpha]).round().astype(np.uint8)
 
 
+def fit(base, pose, margin=3):
+    """Warp, then shrink the horizontal scale (0.02 steps) until the painting keeps `margin` px to every cell edge (the wide KO slump otherwise reaches the edge)."""
+    lean, sy, sx, amp, phase, bright = pose
+    while True:
+        out = warp(base, lean, sy, sx, amp, phase, bright)
+        ys, xs = np.nonzero(out[..., 3] >= 1)
+        if min(xs.min(), ys.min(), F - 1 - xs.max(), F - 1 - ys.max()) >= margin or sx <= 0.5:
+            return out
+        sx -= 0.02
+
+
 def main():
     for action, poses in POSES.items():
         for d in DIRS:
             base = np.array(Image.open(SRC / "idle" / d / "00.png").convert("RGBA"))
             for n, pose in enumerate(poses):
-                Image.fromarray(warp(base, *pose), "RGBA").save(SRC / action / d / f"{n:02d}.png", optimize=True)
+                Image.fromarray(fit(base, pose), "RGBA").save(SRC / action / d / f"{n:02d}.png", optimize=True)
     print("rewrote", ", ".join(POSES), "frames under", SRC)
 
 

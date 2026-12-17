@@ -30,3 +30,7 @@ Owner says the Ouroth artwork is wrong. This is a list of what is visible in the
 ## Progress (2026-12-17, art director verdict)
 
 PARTIAL APPROVE of c038768c4 (pose boost script: walk, cast, hurt, KO, victory). KO slump clearly visible; walk/cast/hurt changes subtle; no regression, no hard reject. Open (needs regeneration, GPU one job at a time, original-vs-new sheet first per hero-art rule): hollow-ring body, head tone, true S and N views, shadow width, scale. Plan: .scratch/ouroth-plan.md in the builder worktree (ranks 6-10).
+
+## Progress (2026-12-17, margin fix)
+
+Pose boost KO frames 2 and 3 (all five directions) reached the cell edge (margin 0). `ouroth-pose-boost.py` now shrinks the horizontal scale in 0.02 steps until every frame keeps 3 px to the cell edge (`fit()`); only ko 02/03 changed (E: scale 1.26 to about 1.12 equivalent, slump shape and lean kept). post-bake.json hashes, ouroth sheet and sheets.generated.json regenerated; `assets:bake --check` green. Before/after crop of ko/E/02: `imgWorkArea/verdicts/ouroth-art-fix-for-art-server/`. The prep.lock.json failure was an unrelated rokcore portrait re-matte (3e0601cd0): only the rokcore `portrait` input hash was updated; rokcore `parts/body.png` was NOT re-prepped (would change its rig and need a re-bake), so rokcore still needs a prep + bake by its owner.
