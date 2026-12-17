@@ -23,7 +23,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 
 Added so every brainstorm idea sits in an epic. Members stay in their own folder; cross-listed ideas also appear in another epic.
 
-- [game-modes-survival-daily-ladder](../in-progress/game-modes-survival-daily-ladder.md): More game modes: survival, daily challenge, ladder
+- [game-modes-survival-daily-ladder](../done/game-modes-survival-daily-ladder.md): More game modes: survival, daily challenge, ladder
 
 ## Bundles (2026-11-17)
 
@@ -33,7 +33,7 @@ Not bundled: more-heroes-abilities (overlaps the owner-gated roster24 epic, wait
 
 ### GM-1 Tour depth
 
-- Members: [sf-world-map-tour](../done/sf-world-map-tour.md), [sf-bonus-stages](../done/sf-bonus-stages.md), [sf-grand-master-bosses](../done/sf-grand-master-bosses.md), [sf-win-quotes](../done/sf-win-quotes.md), [game-modes-survival-daily-ladder](../in-progress/game-modes-survival-daily-ladder.md)
+- Members: [sf-world-map-tour](../done/sf-world-map-tour.md), [sf-bonus-stages](../done/sf-bonus-stages.md), [sf-grand-master-bosses](../done/sf-grand-master-bosses.md), [sf-win-quotes](../done/sf-win-quotes.md), [game-modes-survival-daily-ladder](../done/game-modes-survival-daily-ladder.md)
 - Size: L
 - Shared files: src/core/rules/*, src/game/scenes/* (Tour), src/core/index.ts, main.css
 - Flags: SIM for bonus stages and bosses (Opus plan), needs browser/e2e, menu stays five entries
@@ -41,4 +41,4 @@ Not bundled: more-heroes-abilities (overlaps the owner-gated roster24 epic, wait
 
 Status: stalled 2026-11-28 (no member idea in in-progress; no recent commits)
 - [sf-win-quotes](../done/sf-win-quotes.md)
-- Members: [sf-world-map-tour](../done/sf-world-map-tour.md), [sf-bonus-stages](../done/sf-bonus-stages.md), [sf-grand-master-bosses](../done/sf-grand-master-bosses.md), [sf-win-quotes](../done/sf-win-quotes.md), [game-modes-survival-daily-ladder](../in-progress/game-modes-survival-daily-ladder.md)
+- Members: [sf-world-map-tour](../done/sf-world-map-tour.md), [sf-bonus-stages](../done/sf-bonus-stages.md), [sf-grand-master-bosses](../done/sf-grand-master-bosses.md), [sf-win-quotes](../done/sf-win-quotes.md), [game-modes-survival-daily-ladder](../done/game-modes-survival-daily-ladder.md)
