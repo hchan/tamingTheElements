@@ -12,7 +12,20 @@ mkdirSync(SCRATCH, { recursive: true });
 const ROOT = mkdtempSync(join(SCRATCH, 'mq-worktree-test-'));
 const MAIN = join(ROOT, 'main');
 const ORIG_CWD = process.cwd();
-const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
+// The helpers spawn git with process.env, so the identity and config isolation must live in process.env too (the PC has no global git identity, the Mac does: pc-red 2026-12-17). useConfigOnly makes a missing identity fail on every host.
+const GIT_TEST_ENV: Record<string, string> = {
+  GIT_AUTHOR_NAME: 't',
+  GIT_AUTHOR_EMAIL: 't@example.invalid',
+  GIT_COMMITTER_NAME: 't',
+  GIT_COMMITTER_EMAIL: 't@example.invalid',
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_CONFIG_COUNT: '1',
+  GIT_CONFIG_KEY_0: 'user.useConfigOnly',
+  GIT_CONFIG_VALUE_0: 'true',
+};
+const SAVED_ENV: Record<string, string | undefined> = Object.fromEntries(Object.keys(GIT_TEST_ENV).map((k) => [k, process.env[k]]));
+const ENV = { ...process.env, ...GIT_TEST_ENV };
 const git = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8', env: ENV, timeout: 30_000 });
 const put = (cwd: string, f: string, text: string): void => {
   mkdirSync(join(cwd, f, '..'), { recursive: true });
@@ -36,6 +49,7 @@ function fork(): { branch: string; path: string } {
 }
 
 beforeAll(() => {
+  Object.assign(process.env, GIT_TEST_ENV);
   mkdirSync(MAIN);
   git(MAIN, 'init', '-q', '-b', 'main');
   put(MAIN, 'a.txt', 'base\n');
@@ -45,6 +59,10 @@ beforeAll(() => {
 });
 afterAll(() => {
   process.chdir(ORIG_CWD);
+  for (const [k, v] of Object.entries(SAVED_ENV)) {
+    if (v === undefined) Reflect.deleteProperty(process.env, k);
+    else process.env[k] = v;
+  }
   rmSync(ROOT, { recursive: true, force: true });
 });
 
