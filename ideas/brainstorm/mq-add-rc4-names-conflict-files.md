@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-12-17
+sim: no
 priority: medium
 ---
 # mq rc=4 conflict row names the conflicting files
