@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { AIR_SHADE_ALPHA, mountStageShade, SHADE_ALPHA, shadeRect } from './stage-shade';
+import { AIR_SHADE_ALPHA, LIT_SHADE_ALPHA, SHADE_ALPHA, mountStageShade, shadeRect } from './stage-shade';
 
 describe('stage-shade helpers', () => {
   it('centres the pool on the body, wider than it, and low enough to read as cast on the floor', () => {
@@ -45,6 +45,13 @@ describe('mountStageShade', () => {
     expect(made[0]?.alpha).toBeCloseTo(SHADE_ALPHA);
     s.update(2, 1, false, boxes, 2);
     expect(s.visible()).toBe(0);
+  });
+  it('gives a flagged dark hero (Wispera) a lifted pale pool on Fire instead of the umber one', () => {
+    const { scene, made } = fakeScene();
+    const s = mountStageShade(scene, 1280, 720, 1);
+    s.update(1, 1, false, boxes, 2, [0, 1]);
+    expect(made[0]?.alpha).toBeCloseTo(SHADE_ALPHA);
+    expect(made[1]?.alpha).toBeCloseTo(LIT_SHADE_ALPHA);
   });
   it('draws a fainter dark contact pool per fighter on the Air stage (Echo on air)', () => {
     const { scene, made } = fakeScene();
