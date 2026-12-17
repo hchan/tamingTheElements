@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-16
 sim: no
 priority: medium
@@ -22,3 +22,8 @@ sim: no
 - zephra (roster24-pick) 10/10 green and cutin zephra released 10/10: record removed from tools/ci/known-red.json.
 - cutin lavax: 9/10 green; repeat8 failed with "timed out after the action timeout waiting for arena ready (scene Arena, views ready)" (page.waitForFunction 30000ms, cutin.spec.ts:63). Record stays open.
 - Also seen, not recorded: roster24-pick kindrel failed once (repeat1), same arena-ready 30 s timeout. Both look like first-load/arena-ready flakes under the full lane; next step is to raise or fix the arena-ready wait, not to re-verify.
+
+## Done 2026-12-17
+
+Last bare 30 s arena waits (roster24-pick:19, victory-still x5) now use waitForArena. PC repeat x10, cutin + roster24-pick: 170 passed, 0 failed.
+`e2e ran on: PC (queue job raw-20261217-090651-full-f81b4b, full lane, sha b526717 = snapshot of HEAD eebb65e, 2026-12-17T02:02-08:00) -> exit 0`. Lavax record removed from tools/ci/known-red.json.
