@@ -55,7 +55,7 @@ describe('ambientState (per-scene WeakMap reader)', () => {
     mountAmbientWeatherView(b.scene, view(), 2, () => false);
     a.emit('shutdown');
     expect(ambientState(a.scene)).toBeUndefined();
-    expect(ambientState(b.scene)).toBeDefined();
+    expect(ambientState(b.scene)).toMatchObject({ state: 'clear', emitters: 7, blend: 1000 });
   });
 
   it('is cleared on shutdown and on destroy', () => {
