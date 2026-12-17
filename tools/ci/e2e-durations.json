@@ -206,7 +206,6 @@
     "versus-desktop-grid.spec.ts": { "sec": 3, "tests": 2, "srcTests": 1 },
     "versus-hero-pick.spec.ts": { "sec": 12, "tests": 4, "srcTests": 4 },
     "versus-stage-pick.spec.ts": { "sec": 34, "tests": 5, "srcTests": 2 },
-    "versus-survival.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "victory-still.spec.ts": { "sec": 186, "tests": 27, "srcTests": 0 },
     "vs-montage-steps.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "wall-tuck-shots.spec.ts": { "sec": 14, "tests": 2, "srcTests": 1 },
