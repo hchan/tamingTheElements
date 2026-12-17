@@ -13,10 +13,10 @@ describe('tag-out stinger pose', () => {
     expect(a.dx).toBeLessThan(0);
     expect(b.dx).toBeLessThan(a.dx);
     expect(b.alpha).toBeLessThan(a.alpha);
-    expect(tagOutPose(5, 100, 1, false).dx).toBeGreaterThan(0);
+    expect(tagOutPose(5, 100, 1, false).dx).toBe(61.25);
   });
   it('ends at TAG_OUT_TICKS', () => {
-    expect(tagOutPose(TAG_OUT_TICKS - 1, 100, 1, false).alpha).toBeGreaterThan(0);
+    expect(tagOutPose(TAG_OUT_TICKS - 1, 100, 1, false).alpha).toBeCloseTo(0.03, 10);
     expect(tagOutPose(TAG_OUT_TICKS, 100, 1, false)).toEqual({ alpha: 0, dx: 0 });
     expect(tagOutPose(-1, 100, 1, false).alpha).toBe(0);
   });
