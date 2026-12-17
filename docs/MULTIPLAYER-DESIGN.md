@@ -587,7 +587,7 @@ flowchart TD
 | 8 | Per-match state across invocations needs a store; check its cost per match | backend adapter owner |
 | 9 | Kill switch scope: let a running match finish (current rule: until the match ends or 60 s) or cut it | product owner |
 | 10 | Origin: the GitHub Pages origin allowed, its base URL baked into the build | release owner |
-| 11 | Wiring: quick match wires the Arena and menu to the online client; check whether HASH, RESULT and DESYNC senders are still called only by the harness | client owner |
+| 11 | ~~Wiring: HASH, RESULT and DESYNC senders called only by the harness~~ done: the quick match screen sends them through `src/game/net/ws/match-report.ts` (`online-quick*.ts`) | client owner |
 | 12 | ~~Retirement of the WebRTC path~~ done: WebRTC is removed, Online is WebSocket only | product owner |
 
 ## 20. Where the code is

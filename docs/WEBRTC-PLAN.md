@@ -6,17 +6,19 @@ Owner request (2026-11-13): real 2-player online play over WebRTC, as its own ef
 work packages (WPs). Protocol background: [NETCODE.md](NETCODE.md); rules every WP keeps: [DETERMINISM.md](DETERMINISM.md).
 Each WP is also an idea file `ideas/brainstorm/webrtc-NN-*.md` (moved to `done/` when merged).
 
-## Audit (what exists on 2026-11-13)
+## Audit (what existed on 2026-11-13)
+
+The State column is the 2026-11-13 state. Rows whose files are named `(removed)` in the Where column were deleted on 2026-11-19; the `src/core/net/` rows are still live.
 
 | Piece | Where | State |
 |---|---|---|
 | Wire packet, `Transport`, `LockstepSession` (input delay 2 adaptive to 4, redundant acked inputs, stall, hash every 50 ticks, desync stop, timeout/hidden-tab forfeit, match number) | `src/core/net/` | Done, unit and property tested over `FakeNetwork` (`src/testing/net/`) |
 | Rollback (prediction, restore, resim, event de-dup) | `src/core/net/session.ts` `rollbackWindow` | Done, opt-in; Arena turns it on only with `?ff=rollback` (dev/test) |
 | Setup handshake (simVersion, flags, seed, rosters, cheats refused) | `src/core/net/handshake.ts`, `control.ts` | Done |
-| `RTCPeerConnection` + negotiated channels (`input` id 0 unordered/unreliable, `control` id 1 reliable) | `src/game/net/peer.ts`, `rtc-channels.ts` | Done; one Google STUN server; non-trickle (waits for ICE gathering, 4 s cap) |
-| Signalling codes | `peer.ts` `encodeSignal` | Base64 JSON of the whole SDP: about 1-3 KB, hard to send from a phone, no QR, no link |
-| `#online` screen (host/join, hero pick swap, handshake, lockstep match, results, Rematch, linger after end) | `src/game/app/online-versus.ts`, `online-pick.ts` | Works on desktop; plain textareas, no Copy/Paste/Share buttons, no touch controls in the match |
-| e2e | `tests/e2e/online-versus.spec.ts` (two pages, ONE context, Google STUN), `webrtc-peer.spec.ts` (one page) | Proves connect and >150 ticks with no desync; does not play a match to its natural end, does not compare hash lists, never two contexts |
+| `RTCPeerConnection` + negotiated channels (`input` id 0 unordered/unreliable, `control` id 1 reliable) | `src/game/net/peer.ts` (removed), `rtc-channels.ts` (removed) | Done; one Google STUN server; non-trickle (waits for ICE gathering, 4 s cap) |
+| Signalling codes | `peer.ts` `encodeSignal` (removed) | Base64 JSON of the whole SDP: about 1-3 KB, hard to send from a phone, no QR, no link |
+| `#online` screen (host/join, hero pick swap, handshake, lockstep match, results, Rematch, linger after end) | `src/game/app/online-versus.ts` (removed), `online-pick.ts` (still used by the quick match screen) | Works on desktop; plain textareas, no Copy/Paste/Share buttons, no touch controls in the match |
+| e2e | `tests/e2e/online-versus.spec.ts` (removed) (two pages, ONE context, Google STUN), `webrtc-peer.spec.ts` (one page) | Proves connect and >150 ticks with no desync; does not play a match to its natural end, does not compare hash lists, never two contexts |
 
 ### Missing for a real peer-to-peer match
 
