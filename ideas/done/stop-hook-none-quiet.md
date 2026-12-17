@@ -1,9 +1,11 @@
 ---
+title: Stop hook quiet when nothing is launchable
+status: done
 priority: high
 sim: no
 size: S
+added: 2026-12-17
 ---
-# stop-hook-none-quiet
 
 The pool Stop hook ordered "launch N builders" on every turn end while `pool:check --next` printed `none` (43 identical blocks on 2026-12-16, each turn costing up to 5 hook messages). The hook cannot run `--next` itself (about 25 s against a 10 s budget).
 
