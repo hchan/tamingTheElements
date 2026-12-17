@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const DOCS = ['docs/ONLINE-CLIENT.md', 'docs/ONLINE-LIVE-LOBBY-RUNBOOK.md'];
 const text = (rel: string): string => readFileSync(`${ROOT}${rel}`, 'utf8');
-const files = execFileSync('git', ['ls-files', 'src', 'tools', 'tests'], { cwd: ROOT, encoding: 'utf8' })
+const files = execFileSync('git', ['ls-files', 'src', 'tools', 'tests'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 })
   .split('\n')
   .filter(Boolean);
 const corpus = files
