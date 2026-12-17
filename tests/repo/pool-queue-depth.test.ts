@@ -55,9 +55,10 @@ describe('cpu-slot queue depth in refill decisions', () => {
     expect(launchCap(5, QUEUE_DEPTH_CAP - 1)).toBe(5);
     expect(launchCap(5, QUEUE_DEPTH_CAP)).toBe(1);
   });
+  // unfinished/isAncestor are injected: the default scans every real worktree (about 30 s) and is irrelevant to the depth line.
   it('coord:show prints depth next to load1', () => {
     const common = tmp();
-    expect(showCoord(common, 1)).toMatch(/== cpu-slot ==\nload1 [\d.]+, cpu-slot queue depth 0 \(cap 4\)/);
+    expect(showCoord(common, 1, undefined, () => '(none)', () => false)).toMatch(/== cpu-slot ==\nload1 [\d.]+, cpu-slot queue depth 0 \(cap 4\)/);
     expect(depthLine(3, 1.25)).toBe('load1 1.3, cpu-slot queue depth 3 (cap 4)');
   });
   /** Runs the hook with every machine-dependent input pinned; slo is the fixture dir for slo-status.json (TTE_SLO_DIR). */

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, lutimesSync, mkdirSync, readdirSync, symlinkSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lutimesSync, mkdirSync, readdirSync, symlinkSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { harvestIdeas, lastReflogEntryMs, queuedBranches, splitStatus } from '../../tools/dev/worktree-classify';
 import { parseSalvageLine, selectExpired } from '../../tools/dev/worktree-salvage-expire';
 import { parseArgs, parseWorktreeList, run, type PruneOptions } from '../../tools/dev/worktree-prune';
@@ -9,7 +9,8 @@ import { parseArgs, parseWorktreeList, run, type PruneOptions } from '../../tool
 const base = join(process.cwd(), '.scratch');
 mkdirSync(base, { recursive: true });
 const root = mkdtempSync(join(base, 'wtprune-'));
-afterAll(() => { rmSync(root, { recursive: true, force: true }); });
+const savedPath = process.env['PATH'];
+afterAll(() => { if (savedPath !== undefined) process.env['PATH'] = savedPath; rmSync(root, { recursive: true, force: true }); });
 
 const g = (cwd: string, ...a: string[]): string =>
   execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
@@ -22,19 +23,32 @@ let repo = '';
 let home = '';
 let lines: string[] = [];
 
+// One template repo (init + commit) is built once; each test gets a copy (no worktrees exist yet, so no absolute paths to fix).
+const template = join(root, 'template');
+beforeAll(() => {
+  // A real `lsof -a -d cwd` over every process costs about 0.6 s per run() on a busy Mac and no fixture here has a process in a worktree;
+  // a shim with the same -Fn output format (this process only) keeps the snapshot parse path and drops the machine-wide scan.
+  const shim = join(root, 'shim');
+  mkdirSync(shim, { recursive: true });
+  writeFileSync(join(shim, 'lsof'), '#!/bin/sh\nprintf \'p%s\\nn%s\\n\' "$PPID" "$PWD"\n', { mode: 0o755 });
+  process.env['PATH'] = `${shim}:${savedPath ?? ''}`;
+  mkdirSync(template, { recursive: true });
+  g(template, 'init', '-q', '-b', 'main');
+  mkdirSync(join(template, 'ideas', 'brainstorm'), { recursive: true });
+  writeFileSync(join(template, 'a.txt'), 'one\n');
+  writeFileSync(join(template, 'ideas', 'brainstorm', 'old.md'), 'old\n');
+  g(template, 'add', '.');
+  g(template, 'commit', '-q', '-m', 'init');
+});
+
 beforeEach(() => {
   n++;
   const dir = join(root, `r${String(n)}`);
   repo = join(dir, 'main');
   home = join(dir, 'home');
-  mkdirSync(repo, { recursive: true });
+  mkdirSync(dir, { recursive: true });
   mkdirSync(join(home, 'claudetmp'), { recursive: true });
-  g(repo, 'init', '-q', '-b', 'main');
-  mkdirSync(join(repo, 'ideas', 'brainstorm'), { recursive: true });
-  writeFileSync(join(repo, 'a.txt'), 'one\n');
-  writeFileSync(join(repo, 'ideas', 'brainstorm', 'old.md'), 'old\n');
-  g(repo, 'add', '.');
-  g(repo, 'commit', '-q', '-m', 'init');
+  cpSync(template, repo, { recursive: true });
   lines = [];
 });
 
