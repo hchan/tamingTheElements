@@ -21,12 +21,16 @@ import { git, realPrepare, realQueue, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, SUMM
 import { logFallback, type FallbackEntry } from './fallback-log';
 import { realRerun, type Rerun } from './pc-gate-fallbacks';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
-import { behindMainNote, RUNNING_CANCEL_MS, mayCancelPending, decide, expireStale, isUnreachableError, markUnreachable, osOffsetMin, type Decision } from './pc-gate-logic';
+import { nextSlotSuffix } from './pc-gate-next-slot';
+import { nightlyWindowSkipReason, behindMainNote, RUNNING_CANCEL_MS, mayCancelPending, decide, expireStale, isUnreachableError, markUnreachable, osOffsetMin, type Decision } from './pc-gate-logic';
 import { ledgerVerdicts,readMainLogChecked, type GateMissFacts } from './gate-miss';
 import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
 import { readNightly, readNightlyStart } from './pc-gate-nightly';
 import { LEDGER_FILE, readLedger } from './pc-run-ledger';
+
+/** Short local zone name (e.g. MST) for the nightly-window resume line; empty when ICU has none. */
+const tzAbbrev = (t: Date): string => new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(t).find((p) => p.type === 'timeZoneName')?.value ?? '';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export { SUMMARY_FETCH, GATE_LOGS_FETCH, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, realPrepare, realQueue, type GateQueue };
@@ -152,7 +156,8 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
       const dec: Decision = decide({ now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, mainSha, status: s, nightly, nightlyStartedAt: nightly === 'pending' ? readNightlyStart(d.dir) : null, optIn: true });
       const force = o.force === true && dec.action !== 'collect' && dec.action !== 'cancel-stale';
       if (dec.action === 'skip' && !force) {
-        d.out(`pc-gate: skip (${dec.reason})\n`);
+        const reason = dec.reason === 'nightly window 22:30-07:00' ? nightlyWindowSkipReason(d.now(), tzAbbrev(d.now()), d.localOffsetMin?.() ?? 0) : dec.reason;
+        d.out(`pc-gate: skip (${reason})${nextSlotSuffix(dec.reason, d.now(), d.localOffsetMin?.() ?? 0)}\n`);
         break;
       }
       if (collectOnly && dec.action !== 'collect' && dec.action !== 'cancel-stale') {

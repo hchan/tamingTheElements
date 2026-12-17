@@ -8,6 +8,7 @@ import { defaultShadowPath, reportFile } from './evidence-shadow-report';
 import { aheadBreachIn } from './slo-ahead';
 import { strayIdeasLine } from './coord-tick-stray';
 import { pcJobLine } from './coord-tick-pcjob';
+import { freezeFirstLine, type FreezeInput } from './coord-tick-freeze';
 import { agentBranchLines, collectAgentBranches, type AgentBranch, type AgentBranchError } from './coord-tick-branches';
 
 export interface StepResult {
@@ -21,6 +22,8 @@ export type MergeCount = number | { unknown: string };
 export type Runner = (cmd: string) => StepResult;
 export interface TickDeps {
   run: Runner;
+  /** Optional: stored pc-gate status plus main sha, for the FREEZE first line. */
+  gateFreeze?: () => { status: FreezeInput | null; mainSha: string | null };
   load1: () => number;
   mergesSinceLastTick: () => MergeCount;
   /** Optional: worktree-agent-* branches for the nothing-to-merge / ready-to-merge lines. */
@@ -213,7 +216,9 @@ export function tick(deps: TickDeps): string[] {
   try { stray = deps.strayIdeas ? strayIdeasLine(deps.strayIdeas()) : null; } catch { /* unreadable status: no warning */ }
   const starved = starvedLine(next.out);
   const agents = deps.agentBranches ? agentBranchLines(deps.agentBranches()) : [];
-  return [...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(staleFixSummaryOf(next.out) ? [staleFixSummaryOf(next.out) as string] : []), ...(staleMoveLineOf(next.out) ? [staleMoveLineOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...(stray ? [stray] : []), ...details];
+  let freeze: string | null = null;
+  try { const f = deps.gateFreeze?.(); freeze = f ? freezeFirstLine(f.status, f.mainSha) : null; } catch { /* unreadable status: no line */ }
+  return [...(freeze ? [freeze] : []), ...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(staleFixSummaryOf(next.out) ? [staleFixSummaryOf(next.out) as string] : []), ...(staleMoveLineOf(next.out) ? [staleMoveLineOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...(stray ? [stray] : []), ...details];
 }
 
 function shell(cmd: string): StepResult {
@@ -247,6 +252,17 @@ function realPcJobStartMs(): number | null {
   }
 }
 
+/** Stored pc-gate status and main sha for the FREEZE line; nulls on any failure. */
+function realGateFreeze(): { status: FreezeInput | null; mainSha: string | null } {
+  try {
+    const common = shell('git rev-parse --path-format=absolute --git-common-dir').out.trim();
+    const status = JSON.parse(readFileSync(`${common}/tte-gate/pc-gate-status.json`, 'utf8')) as FreezeInput;
+    return { status, mainSha: shell('git rev-parse main').out.trim() || null };
+  } catch {
+    return { status: null, mainSha: null };
+  }
+}
+
 /** Porcelain status of ideas/ in the main checkout (parent of the common git dir), not this worktree; empty on any failure. */
 function realStrayIdeas(): string {
   const common = shell('git rev-parse --path-format=absolute --git-common-dir').out.trim();
@@ -265,7 +281,7 @@ function realMerges(): MergeCount {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog, pcJobStartMs: realPcJobStartMs, strayIdeas: realStrayIdeas });
+  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog, pcJobStartMs: realPcJobStartMs, strayIdeas: realStrayIdeas, gateFreeze: realGateFreeze });
   for (const line of lines) console.log(line);
   if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
 }
