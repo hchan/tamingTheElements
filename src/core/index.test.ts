@@ -21,6 +21,6 @@ describe('core public API', () => {
   it('exports the delayed hyper data', () => {
     expect(core.DELAYED_HYPER_ENABLED).toBeTypeOf('boolean');
     expect(core.DELAYED_HYPER_WINDOW_TICKS).toBe(50);
-    expect(core.DELAYED_HYPER_COST_BY_LEVEL).toHaveLength(3);
+    expect(core.DELAYED_HYPER_COST).toBe(1000);
   });
 });
