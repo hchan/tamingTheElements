@@ -1,0 +1,93 @@
+/** Worktree helpers of `merge:queue` (moved out of merge-queue.ts, no behaviour change): stale-fork rebase with ledger/ideas auto-resolve, and post-merge worktree removal. */
+import { spawnSync, execFileSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, basename, resolve } from 'node:path';
+import { busyFromLsof, cleanupPlan, OWED_LEDGER, resolveIdeasRebase, resolveLedgerConflict } from './merge-queue-pure';
+import type { Args } from './merge-queue-args';
+
+const git = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8' });
+
+/** `git rebase <main HEAD>` inside the branch's worktree; auto-resolves ideas/-only conflicts (bodies unioned), aborts and returns false on any other conflict or when the branch has no worktree. */
+export function rebaseInWorktree(branch: string): boolean {
+  const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${branch}`));
+  const path = wt?.match(/^worktree (.+)$/m)?.[1];
+  if (!path) return false;
+  const r = spawnSync('git', ['rebase', git(['rev-parse', 'HEAD']).trim()], { cwd: path, encoding: 'utf8' });
+  if (r.status === 0) return true;
+  const run = (a: string[]) => spawnSync('git', a, { cwd: path, encoding: 'utf8', env: { ...process.env, GIT_EDITOR: 'true' } });
+  for (let i = 0; i < 50; i++) {
+    const un = run(['diff', '--name-only', '--diff-filter=U']).stdout.split('\n').filter(Boolean);
+    if (un.length !== 1 || un[0] !== OWED_LEDGER) break;
+    const t = ledgerResolution((n) => {
+      const o = run(['show', `:${String(n)}:${OWED_LEDGER}`]);
+      return o.status === 0 ? o.stdout : undefined;
+    });
+    if (t === undefined) break;
+    writeFileSync(resolve(path, OWED_LEDGER), t);
+    run(['add', OWED_LEDGER]);
+    if (run(['rebase', '--continue']).status === 0) return true;
+  }
+  const ok = resolveIdeasRebase({
+    unmerged: () => run(['diff', '--name-only', '--diff-filter=U']).stdout.split('\n').filter(Boolean),
+    stage: (n, f) => {
+      const o = run(['show', `:${String(n)}:${f}`]);
+      return o.status === 0 ? o.stdout : undefined;
+    },
+    write: (f, text) => {
+      writeFileSync(resolve(path, f), text);
+      run(['add', f]);
+    },
+    next: () => run(['rebase', '--continue']).status === 0,
+    moved: (side, f) => {
+      const ref = side === 2 ? 'HEAD' : 'REBASE_HEAD';
+      const base = f.slice(f.lastIndexOf('/') + 1);
+      const hit = run(['ls-tree', '-r', '--name-only', ref, '--', 'ideas/']).stdout.split('\n').find((p) => p !== f && p.slice(p.lastIndexOf('/') + 1) === base);
+      if (!hit) return undefined;
+      const o = run(['show', `${ref}:${hit}`]);
+      return o.status === 0 ? { path: hit, text: o.stdout } : undefined;
+    },
+    remove: (f) => void run(['rm', '-f', '--', f]),
+  });
+  if (!ok) run(['rebase', '--abort']);
+  return ok;
+}
+
+/** Resolved ledger text from index stages 1 (base), 2 (main), 3 (branch); undefined when a stage is missing or unparseable. */
+export function ledgerResolution(stage: (n: number) => string | undefined): string | undefined {
+  const [b, o, t] = [stage(1), stage(2), stage(3)];
+  return b === undefined || o === undefined || t === undefined ? undefined : resolveLedgerConflict(b, o, t);
+}
+
+/** True when some process (a builder's gate/vitest) has its cwd inside `path`. Injectable runner for tests; lsof failure means not busy. */
+export function worktreeBusy(path: string, run: () => string = () => spawnSync('lsof', ['-d', 'cwd', '-Fn'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout ?? ''): boolean {
+  return busyFromLsof(run(), path);
+}
+
+/** Removes the merged branch's worktree per cleanupPlan; returns the one outcome line. Never uses -D and never stashes. */
+export function removeBranchWorktree(args: Args, common: string): string {
+  const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${args.branch}`));
+  const path = wt?.match(/^worktree (.+)$/m)?.[1];
+  const statusLines = path ? spawnSync('git', ['status', '--porcelain'], { cwd: path, encoding: 'utf8' }).stdout.split('\n').filter(Boolean) : [];
+  const busy = path ? worktreeBusy(path) : false;
+  const plan = cleanupPlan({ keepWorktree: args.keepWorktree, path, cwd: process.cwd(), statusLines, busy });
+  if (plan.action === 'keep' || !path) return `kept ${path ?? args.branch} (${plan.reason})`;
+  let archived = '';
+  if (plan.archiveUntracked) {
+    const dest = resolve(dirname(common), '.scratch', 'wt-archive', basename(path));
+    const files = spawnSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { cwd: path, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
+    let big = 0;
+    for (const f of files) {
+      if (statSync(resolve(path, f)).size > 5 * 1024 * 1024) big++;
+      else {
+        mkdirSync(dirname(resolve(dest, f)), { recursive: true });
+        copyFileSync(resolve(path, f), resolve(dest, f));
+      }
+    }
+    archived = `; archived ${String(files.length - big)} file(s) to ${dest}${big ? `, ${String(big)} over 5 MB not copied` : ''}`;
+  }
+  spawnSync('git', ['worktree', 'unlock', path]);
+  const rm = spawnSync('git', ['worktree', 'remove', '--force', path], { encoding: 'utf8' });
+  if (rm.status !== 0) return `kept ${path} (git worktree remove failed: ${rm.stderr.trim()})`;
+  const br = spawnSync('git', ['branch', '-d', args.branch], { encoding: 'utf8' });
+  return `removed ${path} (${plan.reason}${archived}); branch ${br.status === 0 ? 'deleted (merged)' : 'kept'}`;
+}
