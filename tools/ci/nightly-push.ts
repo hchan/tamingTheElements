@@ -226,6 +226,7 @@ export function pushThroughPusher(d: PushDeps, sha: string, startMs: number, why
   return pushToMainSync({
     env: d.env, repo: d.repo, leaseDir: join(dir, 'tte-locks'), evidencePath: common.code === 0 && common.stdout.trim() !== '' ? defaultEvidencePath(dir) : join(d.statusDir, 'evidence.jsonl'), run: (cmd, args, cwd, env, t) => d.run(cmd, args, cwd, env, t ?? capTimeout(PUSH_NET_TIMEOUT_MS, startMs, d.now())), now: () => d.now().getTime(), sleep: () => Promise.resolve(),
     sleepSync: d.sleepSync, hardStopMs: Math.min(startMs + MAX_RUN_MS, deadlineFor(new Date(startMs)).getTime()), out: d.out,
+    bindEvidence: d.env.TTE_BIND_EVIDENCE === '1',
   }, sha, why);
 }
 /** pushed and already-on-origin are success; lease-held, blocked and push-failed are not (the status says why). */
