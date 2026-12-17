@@ -11,7 +11,6 @@ const foeName = process.env['FOE'] ?? 'treenoc';
 const AFTER = [0, 1, 2, 4, 8, 16];
 const raf = (page: import('@playwright/test').Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
 
-test.describe.configure({ retries: 3 });
 
 test(`plain hit frame sequence (${hero} vs ${foeName})`, async ({ page }, info) => {
   test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
@@ -82,10 +81,11 @@ test(`plain hit frame sequence (${hero} vs ${foeName})`, async ({ page }, info) 
   }
   expect(Math.abs((last?.me ?? NaN) - (first?.me ?? 0)), 'attacker is not dragged by the hit').toBeLessThanOrEqual(40);
   // The attacker's own forward lunge: over the first LUNGE_TICKS after the hit its drawn x steps toward the foe (at least 4 px at
-  // some tick) and never back the other way. Measured from its drawn x at rest, before the blow (absolute drawn x sits off sim x).
+  // some tick) and never back the other way. Measured from its drawn x at rest, before the blow (absolute drawn x sits off sim x). The hit-tick sample can sit up to about 1.14 px behind rest (sprite frame
+  // offset of the strike pose, measured on the PC in 4 of 10 runs), so the back-step floor is -1.5 px; the 4 px forward bar is unchanged.
   const toward = (first?.foe ?? 0) > (first?.me ?? 0) ? 1 : -1;
   const lunge = drawn.slice(0, LUNGE_TICKS + 1).map((x) => (x - restDrawn) * toward);
-  expect(Math.min(...lunge), 'attacker is never pushed back the other way during its lunge').toBeGreaterThanOrEqual(-1);
+  expect(Math.min(...lunge), 'attacker is never pushed back the other way during its lunge').toBeGreaterThanOrEqual(-1.5);
   expect(Math.max(...lunge), 'attacker lunges toward the foe during the first LUNGE_TICKS').toBeGreaterThanOrEqual(4);
   expect(errors).toEqual([]);
 });

@@ -12,6 +12,7 @@ import { dataFileTests } from './data-file-tests';
 import { isTestFile } from './redmain-fix-logic';
 import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_DONE_TWIN, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN, EXIT_STALE_FORK } from './mq-rc';
 import { isIdeasOnly } from './merge-queue-ideas';
+import { mentionedRepoTestsOnDisk } from './merge-queue-repo-tests';
 export { CONFLICT_MARKER_GREP, doneTwinMessage, hasConflictMarkers, ideaNotMovedMessage, isIdeasOnly, mergeIdeaSides, resolveIdeasRebase, type RebaseIdeasDeps } from './merge-queue-ideas';
 
 export const MERGE_LOCK = 'merge';
@@ -133,6 +134,7 @@ export function cheapCheckSteps(changed: readonly string[], exists: (p: string) 
   const steps = [['pnpm', 'typecheck'], ['pnpm', 'depcruise']];
   if (lint.length) steps.push(['pnpm', 'exec', 'eslint', ...lint]);
   const ratchets = ratchetTestsFor(changed);
+  for (const t of mentionedRepoTestsOnDisk(changed)) if (!ratchets.includes(t)) ratchets.push(t);
   if (ratchets.length) steps.push(['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...ratchets]);
   return steps;
 }

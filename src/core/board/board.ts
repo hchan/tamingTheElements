@@ -9,7 +9,7 @@ import { seedSfc32 } from '../rng/seed';
 export type BoardElement = 'fire' | 'water' | 'air' | 'earth';
 export type BoardBand = BoardElement | 'void';
 export type Side = 0 | 1;
-export type EndedBy = 'wipe' | 'nexus' | 'cap';
+export type EndedBy = 'wipe' | 'nexus' | 'cap' | 'concede';
 
 export interface BoardHero {
   readonly id: string;

@@ -16,3 +16,7 @@ Related, not the same: `ideas/brainstorm/giant-heroes-size-for-speed.md` is UNIF
 
 ## Remaining item (trimmed 2026-12-10)
 Art redo of the near-square heroes to per-hero proportions, owned by the tte-art-gpu-server session (silhouette-mask ControlNet via `tools/assets/roster24-art/make-control.py`; never squash a sprite non-uniformly; side-by-side in chat before redesigning a released hero; art-director approval). After new art lands, check pan camera, HUD portraits and hero-select framing for non-square sprites. Hitbox follow-up is a separate sim idea needing design approval.
+
+## Decision 2026-12-16
+
+Owner delegated: keep as is; art-session-owned and blocked on art-director. Not moved.

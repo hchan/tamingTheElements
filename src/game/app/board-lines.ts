@@ -1,4 +1,5 @@
-import { BOARD_ROSTER, NEXUS_HOLD_TURNS, type BoardBand, type BoardElement, type EndedBy } from '../../core';
+import { NEXUS_HOLD_TURNS, type BoardBand, type BoardElement, type EndedBy } from '../../core';
+import { cap, plural } from '../platform/text';
 
 /** Board events that get a live-region announcer line (docs/design/archon-board.md slice D). */
 export type BoardLineEvent =
@@ -14,21 +15,12 @@ export type BoardLineEvent =
   | { readonly kind: 'concede'; readonly side: 0 | 1 }
   | { readonly kind: 'win'; readonly endedBy: EndedBy; readonly winner: 0 | 1 };
 
-function capital(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
 function heroName(id: string): string {
-  const known = BOARD_ROSTER.find((h) => h.id === id);
-  return capital(known ? known.id : id);
+  return cap(id);
 }
 
 function bandName(band: BoardBand): string {
   return band === 'void' ? 'the Nexus' : `${band} square`;
-}
-
-function plural(n: number, word: string): string {
-  return `${String(n)} ${word}${n === 1 ? '' : 's'}`;
 }
 
 /** One short player-facing sentence for a board event; pure, always ends with a period. */
@@ -36,8 +28,8 @@ export function boardLine(e: BoardLineEvent): string {
   switch (e.kind) {
     case 'cursor':
       return e.hero === undefined
-        ? `${capital(bandName(e.band))}, empty.`
-        : `${capital(bandName(e.band))}, ${heroName(e.hero)}, ${String(e.health ?? 0)} health.`;
+        ? `${cap(bandName(e.band))}, empty.`
+        : `${cap(bandName(e.band))}, ${heroName(e.hero)}, ${String(e.health ?? 0)} health.`;
     case 'selected':
       return `${heroName(e.hero)} selected, ${plural(e.targets, 'target')}.`;
     case 'step':
@@ -65,6 +57,7 @@ export function boardLine(e: BoardLineEvent): string {
       const side = e.winner === 0 ? 'Player one' : 'Player two';
       if (e.endedBy === 'wipe') return `${side} wins by wiping out the other team.`;
       if (e.endedBy === 'nexus') return `${side} wins by holding the Nexus.`;
+      if (e.endedBy === 'concede') return `${side} wins by concession.`;
       return `${side} wins at the round limit.`;
     }
   }

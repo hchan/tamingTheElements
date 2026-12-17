@@ -66,7 +66,7 @@ export function parseBoardRun(text: string | null | undefined): BoardRun | undef
     const winner = o['winner'];
     const endedBy = o['endedBy'];
     if ((turn !== 0 && turn !== 1) || (winner !== -1 && winner !== 0 && winner !== 1)) return undefined;
-    if (endedBy !== null && endedBy !== 'wipe' && endedBy !== 'nexus' && endedBy !== 'cap') return undefined;
+    if (endedBy !== null && endedBy !== 'wipe' && endedBy !== 'nexus' && endedBy !== 'cap' && endedBy !== 'concede') return undefined;
     const hold = o['hold'] as unknown[];
     if (hold.length !== 2 || !int(hold[0]) || !int(hold[1]) || hold[0] < 0 || hold[1] < 0) return undefined;
     const pieces: Piece[] = [];

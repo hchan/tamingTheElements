@@ -197,6 +197,31 @@ describe('assist entry cast and leave', () => {
   });
 });
 
+describe('round end and bench order', () => {
+  it('an assistant still entering when a round-ending KO lands does not cast in the hold', () => {
+    const w = fight({ assistant: 'pax', variant: 2 });
+    const s = w.state;
+    call(w);
+    s.hp[2] = 0;
+    const evs = run(w, ASSIST_ENTRY_TICKS + 60);
+    expect(of(evs, SimEventKind.ko)).not.toHaveLength(0);
+    expect(of(evs, SimEventKind.assistCast)).toEqual([]);
+    expect(of(evs, SimEventKind.assistEnded)).toMatchObject([{ team: 0, assistant: 1, reason: AssistEnd.roundReset }]);
+    expect(field(w, AssistT.phase)).toBe(AssistPhase.none);
+  });
+
+  it('3v3 with the first bench hero dead: the assistant is the second bench slot', () => {
+    const w = fight({ assistant: 'pax', variant: 2, third: 'curomo' });
+    const s = w.state;
+    s.hp[1] = 0;
+    s.flags[1] = (s.flags[1] ?? 0) | EntityFlag.dead;
+    const evs = step(w, [Cmd.assist, 0]);
+    expect(of(evs, SimEventKind.assistCalled)).toMatchObject([{ team: 0, assistant: 2 }]);
+    expect(field(w, AssistT.assistant)).toBe(3);
+    expect(field(w, AssistT.phase)).toBe(AssistPhase.entering);
+  });
+});
+
 describe('rest pause', () => {
   function damaged(third?: string): SimWorld {
     const w = fight({ assistant: 'pax', variant: 2, third });

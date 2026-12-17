@@ -64,9 +64,9 @@ export function boardInput(input: BoardInput, action: BoardAction): BoardInputRe
       const s = run.state;
       if (s.endedBy !== null) return { cursor, boardLine: undefined, ...NONE };
       const side = s.turn;
-      // No core end reason for a concession (src/core is untouched): the other side wins, recorded as 'wipe'; the line says concede.
+      // Own core end reason: the other side wins and the record says concede.
       s.winner = side === 0 ? 1 : 0;
-      s.endedBy = 'wipe';
+      s.endedBy = 'concede';
       return { cursor: cancel(cursor), boardLine: boardLine({ kind: 'concede', side }), ...NONE };
     }
     case 'confirm': {
