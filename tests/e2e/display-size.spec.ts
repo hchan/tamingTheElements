@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
-import { ARENA_READY, waitFor } from './support/wait';
+import { waitFor, waitForArena } from './support/wait';
 
 const CANVAS_WIDTH = `document.querySelector('#game canvas').getBoundingClientRect().width`;
 /** Canvas centre minus the window centre, in CSS px: (0, 0) when the letterbox bands split evenly (VISUAL-QA V1). */
@@ -17,7 +17,7 @@ async function chooseSize(page: import('@playwright/test').Page, label: string):
 async function arenaWidthAndHash(page: import('@playwright/test').Page): Promise<[number, number]> {
   await page.goto('/?ff=arenaDemo&manual=1');
   await page.locator('#game canvas').waitFor();
-  await waitFor(page, 'arena scene is up', ARENA_READY);
+  await waitForArena(page);
   // Every display size centres the canvas in the window, vertically too (no canvas pinned to the top).
   const [dx, dy] = await page.evaluate<[number, number]>(CENTRE_OFFSET);
   expect(Math.abs(dx)).toBeLessThanOrEqual(1);
