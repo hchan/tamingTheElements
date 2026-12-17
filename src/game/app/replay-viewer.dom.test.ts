@@ -1,93 +1,22 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SIM_VERSION } from '@core/menu-index';
-import type { ArenaLaunch, PlaybackControls, PlaybackStatus } from '../scenes/launch';
-import type { ReplayStore } from '../platform/storage/replay-store';
+import type { PlaybackControls } from '../scenes/launch';
 import { byIdAs as $ } from '@ui/typed-byid-testkit';
+import { h, lazyIndexMock, phaserConfigMock, webglMock } from './replay-viewer-mocks-testkit';
 
-const h = vi.hoisted(() => ({
-  webgl: true,
-  created: [] as Array<{ host: HTMLElement; launch: ArenaLaunch; destroyed: boolean }>,
-  validate: undefined as undefined | ((r: unknown) => unknown),
-  parse: undefined as undefined | ((t: string) => unknown),
-}));
+vi.mock('../boot/webgl-check', () => webglMock());
+vi.mock('../boot/phaser-config', () => phaserConfigMock());
+vi.mock('@core/lazy-index', () => lazyIndexMock());
 
-vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => h.webgl }));
-vi.mock('../boot/phaser-config', () => ({
-  createGame: (host: HTMLElement, launch: ArenaLaunch) => {
-    let once: (() => void) | undefined;
-    const g = {
-      host,
-      launch,
-      destroyed: false,
-      destroy() {
-        g.destroyed = true;
-        queueMicrotask(() => once?.());
-      },
-      events: { once: (_e: string, fn: () => void) => void (once = fn) },
-    };
-    h.created.push(g);
-    return g;
-  },
-}));
-vi.mock('@core/lazy-index', () => ({
-  validateReplay: (r: unknown) => (h.validate ? h.validate(r) : { ok: true, value: r }),
-  parseReplayChecked: (t: string) => (h.parse ? h.parse(t) : { ok: true, value: JSON.parse(t) as unknown }),
-  serializeReplay: (r: unknown) => JSON.stringify(r),
-  setupFromHeader: (hd: unknown) => ({ fromHeader: hd }),
-}));
-
-import { REPLAY_PROMPT, REPLAY_STATUS_ID, replayViewerScreen, type ViewerDeps } from './replay-viewer';
-import { MAX_LINK_LENGTH, SHARE_PREFIX, encodeShareText } from './replay-share';
+import { REPLAY_PROMPT, REPLAY_STATUS_ID } from './replay-viewer';
+import { SHARE_PREFIX } from './replay-share';
 import { flush } from './flow-kit';
 import { focusHeading } from '@ui/keyboard';
 import { INPUT_DISPLAY_ID } from './input-display';
+import { chooseFile, host, mount, replayOf, status, useViewerHarness } from './replay-viewer-testkit';
 
-const replayOf = (simVersion: number = SIM_VERSION, tickCount = 100): { header: { simVersion: number; tickCount: number } } => ({ header: { simVersion, tickCount } });
-
-let host: HTMLElement;
-
-// The viewer loads these lazily with dynamic import(). A cold first import is real module resolution and transform work, so
-// under CPU load it outlasts a fixed count of setTimeout(0) turns in flush(). Load them once up front so tests only wait on
-// already-resolved promises.
-beforeAll(async () => {
-  await Promise.all([import('@core/lazy-index'), import('./input-display'), import('../boot/phaser-config')]);
-});
-let unmounts: Array<() => void>;
-
-function mount(over: Partial<ViewerDeps> = {}): { unmount: () => void } {
-  const screen = replayViewerScreen({ replays: undefined, forceNoWebgl: false, ...over });
-  screen.mount(host);
-  unmounts.push(() => { screen.unmount(); });
-  return screen;
-}
-// Node reports unhandled rejections after the microtask queue drains, so wait one setImmediate turn (not a timer sleep).
-const nextMacrotask = (): Promise<void> =>
-  new Promise((done) => { (globalThis as unknown as { setImmediate: (f: () => void) => void }).setImmediate(done); });
-async function chooseFile(text: string): Promise<void> {
-  const input = $<HTMLInputElement>('replayFile');
-  const file = new File([text], 'x.replay.json', { type: 'application/json' });
-  Object.defineProperty(input, 'files', { value: [file], configurable: true });
-  input.dispatchEvent(new Event('change'));
-  await flush();
-}
-
-beforeEach(() => {
-  h.webgl = true;
-  h.created.length = 0;
-  h.validate = undefined;
-  h.parse = undefined;
-  unmounts = [];
-  host = document.createElement('div');
-  document.body.append(host);
-});
-afterEach(async () => {
-  for (const u of unmounts) u();
-  await flush();
-  document.body.replaceChildren();
-});
-
-const status = (over: Partial<PlaybackStatus> = {}): PlaybackStatus => ({ tick: 5, total: 100, state: 'playing', paused: false, speed: 1, ...over });
+useViewerHarness();
 
 describe('replay viewer screen', () => {
   it('has exactly one h1 that focusHeading focuses', () => {
@@ -275,166 +204,5 @@ describe('replay viewer screen', () => {
     await flush();
     expect(h.created[0]?.destroyed).toBe(true);
     expect(host.querySelector('#replayViewer')).toBeNull();
-  });
-
-  it('lists recent playtests and opens one on click', async () => {
-    const list = vi.fn(() => Promise.resolve([{ replay: replayOf(SIM_VERSION, 40) }, { replay: replayOf(SIM_VERSION, 80) }]));
-    mount({ replays: { list } as unknown as ReplayStore });
-    await flush();
-    const buttons = [...host.querySelectorAll('button')].filter((b) => b.textContent.startsWith('#'));
-    expect(buttons.map((b) => b.textContent)).toEqual(['#1 (40 ticks)', '#2 (80 ticks)']);
-    buttons[1]?.click();
-    await flush();
-    expect(h.created).toHaveLength(1);
-    expect((h.created[0]?.launch.playback?.replay.header as { tickCount: number }).tickCount).toBe(80);
-  });
-
-  it('shows no recent list when empty or after unmount', async () => {
-    mount({ replays: { list: () => Promise.resolve([]) } as unknown as ReplayStore });
-    await flush();
-    expect(host.textContent).not.toContain('Recent');
-    host.replaceChildren();
-    let resolve: (v: never[]) => void = () => undefined;
-    const slow = new Promise<never[]>((r) => { resolve = r; });
-    const screen = mount({ replays: { list: () => slow } as unknown as ReplayStore });
-    screen.unmount();
-    resolve([{ replay: replayOf() }] as never[]);
-    await flush();
-    expect(host.textContent).not.toContain('Recent');
-  });
-
-  async function collectRejections(run: () => Promise<void>): Promise<unknown[]> {
-    const seen: unknown[] = [];
-    const onRejection = (reason: unknown): void => { seen.push(reason); };
-    const proc = (globalThis as unknown as { process: { on: (e: string, f: (r: unknown) => void) => void; off: (e: string, f: (r: unknown) => void) => void } }).process;
-    proc.on('unhandledRejection', onRejection);
-    try {
-      await run();
-      await nextMacrotask();
-    } finally {
-      proc.off('unhandledRejection', onRejection);
-    }
-    return seen;
-  }
-
-  it('reports an initial replay that fails to open without an unhandled rejection', async () => {
-    h.validate = () => { throw new Error('boom'); };
-    const seen = await collectRejections(async () => {
-      mount({ initial: () => replayOf() as never });
-      await flush();
-    });
-    expect(seen).toEqual([]);
-    expect(host.querySelector('#replayStatus')?.textContent).toContain('Invalid replay: boom');
-  });
-
-  it('reports a recent replay that fails to open without an unhandled rejection', async () => {
-    h.validate = () => { throw new Error('boom'); };
-    const list = vi.fn(() => Promise.resolve([{ replay: replayOf() }]));
-    const seen = await collectRejections(async () => {
-      mount({ replays: { list } as unknown as ReplayStore });
-      await flush();
-      [...host.querySelectorAll('button')].find((b) => b.textContent.startsWith('#'))?.click();
-      await flush();
-    });
-    expect(seen).toEqual([]);
-    expect(host.querySelector('#replayStatus')?.textContent).toContain('Invalid replay: boom');
-  });
-
-  it('shows no recent list and raises no unhandled rejection when the store list rejects', async () => {
-    const seen: unknown[] = [];
-    const onRejection = (reason: unknown): void => { seen.push(reason); };
-    const proc = (globalThis as unknown as { process: { on: (e: string, f: (r: unknown) => void) => void; off: (e: string, f: (r: unknown) => void) => void } }).process;
-    proc.on('unhandledRejection', onRejection);
-    try {
-      mount({ replays: { list: () => Promise.reject(new Error('idb')) } as unknown as ReplayStore });
-      await flush();
-      await nextMacrotask();
-    } finally {
-      proc.off('unhandledRejection', onRejection);
-    }
-    expect(seen).toEqual([]);
-    expect(host.querySelector('#replayViewer')).not.toBeNull();
-    expect(host.querySelector('input[type="file"]')).not.toBeNull();
-    expect(host.textContent).not.toContain('Recent');
-  });
-
-  describe('share link', () => {
-    const writes: string[] = [];
-    beforeEach(() => {
-      writes.length = 0;
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t: string) => { writes.push(t); return Promise.resolve(); } }, configurable: true });
-    });
-
-    it('Copy replay link copies a #replay?t= link with the encoded text', async () => {
-      mount();
-      $('replayCopyLink').click();
-      expect($(REPLAY_STATUS_ID).textContent).toBe('Open a replay first.');
-      const json = JSON.stringify(replayOf(SIM_VERSION, 77));
-      await chooseFile(json);
-      $('replayCopyLink').click();
-      await flush();
-      expect($(REPLAY_STATUS_ID).textContent).toBe('Replay link copied.');
-      expect(writes[0]).toContain(`#replay?t=${encodeURIComponent(encodeShareText(json))}`);
-    });
-
-    it('over MAX_LINK_LENGTH copies plain text and says so', async () => {
-      mount();
-      const big = { ...replayOf(SIM_VERSION, 77), pad: 'x'.repeat(MAX_LINK_LENGTH) };
-      await chooseFile(JSON.stringify(big));
-      $('replayCopyLink').click();
-      await flush();
-      expect($(REPLAY_STATUS_ID).textContent).toBe('Replay too long for a link; replay text copied.');
-      expect(writes[0]?.startsWith(SHARE_PREFIX)).toBe(true);
-      expect(writes[0]).not.toContain('#replay');
-    });
-
-    it('a rejected clipboard write leaves the link selected in the paste box', async () => {
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true });
-      mount();
-      await chooseFile(JSON.stringify(replayOf(SIM_VERSION, 77)));
-      $('replayCopyLink').click();
-      await flush();
-      expect($(REPLAY_STATUS_ID).textContent).toBe('Copy the selected replay link.');
-      const paste = $<HTMLTextAreaElement>('replayPaste');
-      expect(paste.value).toContain(`#replay?t=${encodeURIComponent(encodeShareText(JSON.stringify(replayOf(SIM_VERSION, 77))))}`);
-    });
-
-    it('a rejected clipboard write leaves the text in the paste box for Copy text', async () => {
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true });
-      mount();
-      const json = JSON.stringify(replayOf(SIM_VERSION, 77));
-      await chooseFile(json);
-      $('replayCopyText').click();
-      await flush();
-      expect($(REPLAY_STATUS_ID).textContent).toBe('Copy the selected replay text.');
-      expect($<HTMLTextAreaElement>('replayPaste').value).toBe(encodeShareText(json));
-    });
-
-    it('a serialize failure reports Could not copy', async () => {
-      mount();
-      h.parse = () => ({ ok: true, value: { header: { simVersion: SIM_VERSION, tickCount: 1 }, toJSON: () => { throw new Error('boom'); } } });
-      await chooseFile('{}');
-      $('replayCopyText').click();
-      await flush();
-      expect($(REPLAY_STATUS_ID).textContent).toBe('Could not copy: boom');
-    });
-
-    it('a damaged link shows the damaged message and opens nothing', async () => {
-      mount({ hash: () => `#replay?t=${encodeURIComponent(`${SHARE_PREFIX}!!!`)}` });
-      await flush();
-      expect($(REPLAY_STATUS_ID).textContent).toBe('Replay text is damaged.');
-      expect(h.created).toHaveLength(0);
-    });
-
-    it('a valid link loads through parseReplayChecked on mount', async () => {
-      const parsed: string[] = [];
-      h.parse = (t) => { parsed.push(t); return { ok: true, value: JSON.parse(t) as unknown }; };
-      const json = JSON.stringify(replayOf(SIM_VERSION, 42));
-      mount({ hash: () => `#replay?t=${encodeURIComponent(encodeShareText(json))}` });
-      await flush();
-      expect(parsed).toEqual([json]);
-      expect(h.created).toHaveLength(1);
-      expect((h.created[0]?.launch.playback?.replay.header as { tickCount: number }).tickCount).toBe(42);
-    });
   });
 });
