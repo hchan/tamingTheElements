@@ -6,6 +6,7 @@
  */
 import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { changedFiles, parseBase } from './changed-files';
 import { usageExit } from './flag-arg';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
@@ -66,6 +67,22 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
 
 export { parseBase };
 
+export const EXIT_PC_BUSY = 95;
+/** Bounded pause before the one busy retry: wait-until.sh with a probe that never succeeds, so it ends at its timeout (124). No bare sleep loop. */
+export const BUSY_RETRY_WAIT_SEC = 60;
+export function realBusyPause(): void {
+  spawnSync('sh', [resolve(repoRoot(), 'tools/ci/wait-until.sh'), '--timeout', String(BUSY_RETRY_WAIT_SEC), '--interval', String(BUSY_RETRY_WAIT_SEC), '--', 'false'], { stdio: 'inherit' });
+}
+
+/** --pc-only: the router exits 95 when the PC is busy; retry once after a bounded pause and report 95 only if the retry is busy too. Never the Mac. */
+export async function runPcRetryOnBusy(run: () => Promise<number | undefined>, pause: () => void = realBusyPause): Promise<number | undefined> {
+  const rc = await run();
+  if (rc !== EXIT_PC_BUSY) return rc;
+  console.log(`check:builder: PC busy (95); retrying once after a bounded ${String(BUSY_RETRY_WAIT_SEC)} s wait`);
+  pause();
+  return run();
+}
+
 export const BUILDER_USAGE = 'usage: check:builder [--base <ref>] [--pc-only] [--mac] [--force] [--no-cache]';
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
@@ -99,7 +116,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   console.log(`check:builder placement: ${where.placement} (${where.reason})`);
   if (where.placement === 'none') return 94;
   if (where.placement === 'pc') {
-    const rc = await runOnPc(realPcDeps(repoRoot()));
+    const rc = pcOnly ? await runPcRetryOnBusy(() => runOnPc(realPcDeps(repoRoot()))) : await runOnPc(realPcDeps(repoRoot()));
     if (rc !== undefined) {
       if (rc === 0 && ctx) record(ctx, 'builder');
       return rc;
