@@ -1,4 +1,5 @@
 import type { SlotKind } from '../hud/action-bar';
+import { actionKeyOrUnbound, DEFAULT_BINDINGS, type Bindings } from '../platform/input/bindings';
 
 /**
  * The how-to-play lessons (lessons 1 to 11: basics, then weather, Cleanse, Guard and the four terrain patches) as data, with the pure rule that moves from one lesson to the next.
@@ -89,9 +90,17 @@ export function patchFirePrompt(burn: boolean): string {
   return burn ? `${base} ${FIRE_BURN_LINE}` : base;
 }
 
-export const TUTORIAL_STEPS: readonly TutorialStep[] = [
+/** Lesson 2 text from the live bindings: the Charge key as bound (Charge is the Melee rush; the tutorial runs the Arcade rules, so it is usable). */
+export function abilityPrompt(b: Bindings): string {
+  return `Use a different attack and land it too. Walk up close to the foe and use Charge (${actionKeyOrUnbound(b, 'charge')}); the ring shows how far it reaches.`;
+}
+
+/** The lessons with their key-bearing text built from `b`. */
+export const tutorialSteps = (b: Bindings): readonly TutorialStep[] => TUTORIAL_STEPS_BASE.map((s) => (s.id === 'ability' ? { ...s, prompt: abilityPrompt(b) } : s));
+
+const TUTORIAL_STEPS_BASE: readonly TutorialStep[] = [
   { id: 'attack', scene: 'fire', title: 'Lesson 1: Attack', prompt: 'Hit the training foe with the highlighted attack: face it and press the key or button.', target: { kind: 'ability', which: 'secondary' } },
-  { id: 'ability', scene: 'fire', title: 'Lesson 2: Abilities', prompt: 'Use a different attack and land it too. Walk up close to the foe and use Melee (H); the ring shows how far it reaches.', target: null, reachRing: { kind: 'melee', radiusPx: MELEE_REACH_PX } },
+  { id: 'ability', scene: 'fire', title: 'Lesson 2: Abilities', prompt: abilityPrompt(DEFAULT_BINDINGS), target: null, reachRing: { kind: 'melee', radiusPx: MELEE_REACH_PX } },
   { id: 'super', scene: 'fire', title: 'Lesson 3: Super', prompt: 'Landing hits fill the Super bar. When the Super slot lights up, press it.', target: { kind: 'super' } },
   { id: 'element', scene: 'fire', title: 'Lesson 4: Elements', prompt: `Your hero is fire and the foe is air. ${ELEMENT_LINE} Land two hits.`, target: null },
   { id: 'weather', scene: 'fire', title: 'Lesson 5: Weather', prompt: 'Casting attacks fills the Weather bar. When the Weather slot lights up, press it: the sky changes for a while and favours one element.', target: { kind: 'weather' } },
@@ -102,6 +111,9 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   { id: 'patchAir', scene: 'air', title: 'Lesson 10: Air patch', prompt: patchAirPrompt(AIR_DIVERT_VIEW_ENABLED), target: null },
   { id: 'patchEarth', scene: 'earth', title: 'Lesson 11: Rock patch', prompt: 'On an earth stage, the rocks block everyone but earth heroes: they stop walkers and shots. Fire an attack into a rock.', target: null },
 ];
+
+/** The lessons under the default keys; the live screen uses `tutorialSteps(getBindings())`. */
+export const TUTORIAL_STEPS: readonly TutorialStep[] = tutorialSteps(DEFAULT_BINDINGS);
 
 export const initialProgress = (): TutorialProgress => ({ index: 0, firstAbility: null, hits: 0, onPatch: false });
 export const isFinished = (p: TutorialProgress): boolean => p.index >= TUTORIAL_STEPS.length;
