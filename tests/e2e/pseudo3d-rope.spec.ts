@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
-import { waitFor } from './support/wait';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Pseudo-3D Snag rope (P3D-3): the wraps round a rooted fighter's feet close in over a few ticks, the far half of each loop drawn
 // behind the body and the near half over it. Reduced motion shows them closed at once. SHOT_DIR=<dir> saves a frame strip
@@ -35,7 +35,7 @@ async function start(page: Page): Promise<void> {
   await page.getByLabel('Your race').selectOption('treenoc');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitFor(page, 'arena ready after start() treenoc vs sindarosa (START flags + ff=arcade#arcade)', ARENA_READY);
+  await waitForArena(page);
   const card = page.getByRole('button', { name: 'Got it' });
   if (await card.isVisible()) await card.click();
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
@@ -103,14 +103,22 @@ test.describe('high contrast', () => {
 // Separate capture (SHOT_DIR only, never in a timed loop): the hit flash and damage number are frame-timed, so after stepping the sim the
 // test lets view effects age on real frames (arena.ageFx) until the flash is gone, with the sim still paused and the root still held.
 // One shot at the pulse high point (loops just closed) and one at the low point (about 58 ticks later, loops squeezed in).
-const FLASH_FRAMES = 150; // rAF frames; SwiftShader renders slowly, and the flash, rings and damage number are frame-timed
+const FLASH_FRAMES = 150; // single rAF frames (was 150 double-rAF, i.e. 300); Phaser caps each frame's delta, so the flash needs this many frames however slow they are
+const frame = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(r))`);
 const settleFx = async (page: Page): Promise<void> => {
   await page.evaluate(`window.__TTE__.arena.ageFx(true)`);
-  for (let i = 0; i < FLASH_FRAMES; i++) await frames(page);
+  for (let i = 0; i < FLASH_FRAMES; i++) await frame(page);
+  // Then wait on the condition: no pop or ring left (slow SwiftShader at load ~20 can need more than the fixed frames).
+  await expect
+    .poll(async () => {
+      const x = await page.evaluate<{ pops: number; rings: number } | undefined>(`window.__TTE__.arena.shockFx()`);
+      return x ? x.pops + x.rings : 0;
+    }, { timeout: 60_000, message: 'view effects aged out' })
+    .toBe(0);
   await page.evaluate(`window.__TTE__.arena.ageFx(false)`);
 };
 test('a Snag rope is still closed at the pulse high and low points', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000); // SwiftShader at PC load ~20 renders ~3 fps; two settleFx passes
   await start(page);
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(SNAG)}, 0])`);
   let d = await defence(page);
