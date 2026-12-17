@@ -53,11 +53,11 @@ Sources: [Slynyrd Pixelblog 1](https://www.slynyrd.com/blog/2018/1/10/pixelblog-
 
 ## Recommendations
 
-1. **Pax (`tools/assets/rig-gen/pax.py`).** Keep the warm `RAMP_STONE` but add a purple-leaning shadow step (e.g. 46,34,46 toward 52,36,66) and
+1. **Pax (`tools/assets/rig-gen/pax.py`).** Keep the warm stone ramp (now `GRANITE`/`BASALT`/`EMBER` in `pax.py`, shaded through `E.ramp`) but add a purple-leaning shadow step (e.g. 46,34,46 toward 52,36,66) and
    push the lightest step to a warmer yellow; the ramp is already near this, so the main gain is silhouette: add 2 to 3 oversized plates (shoulder
    boulders, one larger fist) and a ragged top edge so the shape reads without colour.
-2. **Pax outline.** Make the outline selective: `OUTLINE` on the shadow side, a stone-ramp step-1 colour on the lit side, and keep the 1-px rim
-   (`RIM`) only on the upper-left. Check against the blue Air floor and sandy Earth floor in a screenshot, not just the sheet.
+2. **Pax outline.** Make the outline selective: the darkest ramp colour on the shadow side, a stone-ramp step-1 colour on the lit side, and keep a 1-px rim
+   only on the upper-left. Check against the blue Air floor and sandy Earth floor in a screenshot, not just the sheet.
 3. **Pax detail budget.** Limit to 4 stone bands plus amber accent; reduce mottling noise on large plates (it reads as grey fuzz at game zoom) and
    put the detail into seams, cracks and moss on top faces only.
 4. **Curomo ice-shock effect.** Replace a soft glow blob with angular shards: pale cyan core (about 200,245,255), mid cyan, deep blue-violet outline,
@@ -66,12 +66,12 @@ Sources: [Slynyrd Pixelblog 1](https://www.slynyrd.com/blog/2018/1/10/pixelblog-
 5. **Greyscale tintable effect shapes.** Generate effect sprites in greyscale ramps and tint per element at runtime (the Pixel Art Spells approach)
    so fire, ice, earth, air projectiles share silhouettes; each hero then needs only colour ramps, saving budget. Pair with the Phaser 4 glow
    filter for an additive glow layer instead of baking glow into the sheet.
-6. **Fire heroes.** Teardrop with flickering tail and embers, white-yellow core; add heat-orange rim light on neighbours is optional. Share the
-   ramp function in a common helper so `pax.py`, `treenoc.py` and future rigs use one `ramp()` plus a `hue_shift(ramp, deg)`.
+6. **Fire heroes.** Teardrop with flickering tail and embers, white-yellow core; add heat-orange rim light on neighbours is optional. The shared
+   helper now exists: `tools/assets/rig-gen/palette.py` has `ramp()` and `hue_shift(rgb, deg)` for new rigs (`pax.py` and `treenoc.py` keep their own ramps so their baked output stays byte-identical).
 7. **Air heroes.** Rely on silhouette: swirl rings and trailing streaks with only 3 colours and a bright leading edge; keep floor contrast by using
    a darker blue-grey than the Air floor.
-8. **Shared palette file.** Add one `palette.py` in `tools/assets/rig-gen/` with a per-element 5-step ramp and a master list, and a small script that
-   reports each sprite's lightest/darkest value against each arena floor (an automated contrast check; see `docs/VISUAL-QA.md`).
+8. **Shared palette file.** Done: `tools/assets/rig-gen/palette.py` holds the per-element 5-step ramps (`ELEMENT_RAMPS`), and
+   `tools/assets/rig-gen/contrast-check.py` reports each sprite's lightest/darkest value against each arena floor (see `docs/VISUAL-QA.md`).
 9. **Do not import AI-generated packs** (e.g. the Stable Diffusion golem pack). If real assets are imported, prefer CC0 (Kenney, OGA CC0) and list
    them in the manifest licence notes.
 
