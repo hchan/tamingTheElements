@@ -33,7 +33,7 @@ describe('keysHint', () => {
 
   it('shows by the fallback timer when no banner ever ends, and then drops the listener', () => {
     const p = keysHint(500);
-    vi.advanceTimersByTime(6999);
+    vi.advanceTimersByTime(29999);
     expect(p.style.visibility).toBe('hidden');
     vi.advanceTimersByTime(1);
     expect(p.style.visibility).toBe('');
