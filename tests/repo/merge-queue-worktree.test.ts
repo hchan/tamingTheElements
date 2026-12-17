@@ -13,7 +13,7 @@ const ROOT = mkdtempSync(join(SCRATCH, 'mq-worktree-test-'));
 const MAIN = join(ROOT, 'main');
 const ORIG_CWD = process.cwd();
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
-const git = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8', env: ENV });
+const git = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8', env: ENV, timeout: 30_000 });
 const put = (cwd: string, f: string, text: string): void => {
   mkdirSync(join(cwd, f, '..'), { recursive: true });
   writeFileSync(join(cwd, f), text);
