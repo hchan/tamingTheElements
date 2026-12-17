@@ -8,22 +8,31 @@ import { RACES } from '../../tools/sim/run-match';
 
 const OPTIONS = { ruleset: 'arcade', teamSize: 1, aiLevel: 3, seeds: 2, seed: 1, level: 1, all: false } as const;
 
+// The sim is deterministic, so one lazily computed report per option set serves every test that only reads it; the
+// determinism checks still call funReport a second time.
+const memo = new Map<unknown, ReturnType<typeof funReport>>();
+const once = (o: Parameters<typeof funReport>[0]): ReturnType<typeof funReport> => {
+  let r = memo.get(o);
+  if (!r) memo.set(o, (r = funReport(o)));
+  return r;
+};
+
 describe('fun gate (report only)', () => {
   it('plays the Arcade sample, prints the report and re-runs identically', () => {
-    const first = funReport(OPTIONS);
+    const first = once(OPTIONS);
     console.log(`\n${formatFunReport(first)}`);
     expect(first.overall.matches).toBe(first.pairs.length * OPTIONS.seeds);
     expect(funReport(OPTIONS)).toEqual(first);
   });
 
   it('coverage: the Arcade AI uses supers and lands combos longer than 1 hit (WP-arcade-ai-basic)', () => {
-    const { overall } = funReport(OPTIONS);
+    const { overall } = once(OPTIONS);
     expect(overall.supers).toBeGreaterThan(0);
     expect(overall.maxComboHits).toBeGreaterThan(1);
   });
 
   it('reports per-race win rates and the WP-arcade-numbers bands without judging them (report only)', () => {
-    const report = funReport(OPTIONS);
+    const report = once(OPTIONS);
     const rates = raceWinRates(report);
     expect(Object.keys(rates)).toEqual([...RACES]);
     // Each race plays two pairings of OPTIONS.seeds games; the rates of a round robin average one half.
@@ -41,7 +50,7 @@ describe('Arcade 2v2 fun report (WP-arcade-2v2-tune, report only)', () => {
   const TAG = { ruleset: 'arcade', teamSize: 2, aiLevel: 3, seeds: 1, seed: 1, level: 1, all: false } as const;
 
   it('plays the tag-team sample deterministically, tags, finishes its rounds and uses the 2v2 round band', () => {
-    const report = funReport(TAG);
+    const report = once(TAG);
     console.log(`\n${formatFunReport(report)}`);
     expect(funReport(TAG)).toEqual(report);
     expect(report.overall.matches).toBe(report.pairs.length * TAG.seeds);
