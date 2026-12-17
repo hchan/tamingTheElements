@@ -71,7 +71,7 @@ On the save (applies to the active slot, usually the throwaway one):
 1. Open the site with a chapter-1 save (or press New Game). Enter the code on the main menu (or use Settings > Advanced > Cheats); check the TESTER MODE badge.
 2. Open **Tester options**, click **Add every race to the garrison**, **Close**.
 3. Garrison: pick three different heroes, **Enter Battleground**.
-4. **Capture**: the action bar shows Capture with its key (C by default) and "Capture unlocked!" for 10 seconds. Open the panel
+4. **Snag**: the action bar shows Snag with its key (C by default) and "Snag unlocked! Press C ..." for 10 seconds. Open the panel
    (pause, then Tester options), click **Enemy HP to 25%**, resume, walk up and press C: the enemy leaves the field and, after the
    match, joins your garrison.
 5. **Swap and rest-heal**: turn **God mode** off. Let the enemy hurt your hero (or click **My HP to 25%**), then press 3 (or 4) to swap.
@@ -79,6 +79,6 @@ On the save (applies to the active slot, usually the throwaway one):
    cooldown to fill on the action bar, swap back, and check the hero returns with the recovered health.
 6. **Instant swap**: tick **Instant swap**, swap twice in a row with no wait.
 7. **Normal progression** (turn tester mode off first): play chapter 1 to level 5 (5 wins), open **Current Objectives**, press **Begin
-   next chapter** and look for **Capture unlocked!**. Faster: with tester mode on, **Level to 5**, **Advance chapter**, then check the
+   next chapter** and look for **Snag unlocked!**. Faster: with tester mode on, **Level to 5**, **Advance chapter**, then check the
    same screens.
 8. Finish: check the badge text says your progress was not saved, then **Turn tester mode off** and confirm your real save is as before.
