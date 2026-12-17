@@ -10,7 +10,7 @@ const git = (a: readonly string[]): string => execFileSync('git', [...a], { cwd:
 describe('merged-but-unmoved sweep (pool-next-merged-unmoved-sweep)', () => {
   // These ideas had an implementing merge but remaining work: each carries an explicit `- OPEN slice:` bullet, so `--next` stops listing them.
   it.each(['rearch-evidence-and-single-pusher'])('%s is not flagged merged-but-unmoved', (slug) => {
-    const f = join(root, 'ideas/brainstorm', `${slug}.md`);
+    const f = ['brainstorm', 'in-progress'].map((d) => join(root, 'ideas', d, `${slug}.md`)).find((c) => existsSync(c)) ?? join(root, 'ideas/brainstorm', `${slug}.md`);
     expect(existsSync(f), `${f} must still exist (drop the slug from this list once it moves)`).toBe(true);
     expect(mergedUnmoved(slug, readFileSync(f, 'utf8'), git)).toBeUndefined();
   });
