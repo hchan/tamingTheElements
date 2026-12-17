@@ -1,0 +1,104 @@
+import type { CharacterId } from '@core/index';
+import { raceLabel } from '@ui/screens/arcade-versus';
+import { dailyResultRow } from '@ui/screens/daily-result-row';
+import { tourCardView } from '@ui/screens/tour';
+import { ARCADE_RACES, type ArcadePick } from './arcade-pick';
+import { dailyChallenge } from './daily-challenge';
+import { dailyBestLine } from './daily-best-line';
+import { dailyPick } from './daily-pick';
+import { seedForStage } from './tour-match';
+import { SURVIVAL_LINEUP, survivalBestCaption, type SurvivalCtx } from './arcade-survival';
+import { survivalFoes } from './survival-run';
+import { CLIMB_RUNGS, climbFoes, climbSeason, climbTier } from './climb-model';
+import { fnv1a } from './daily-challenge';
+
+/** The Challenges card inside World Tour: the Daily Challenge on the lead hero (pure view; the fight lives in `tour.ts`). */
+
+type Store = Parameters<typeof dailyBestLine>[1];
+
+/** The lead hero from a picker value or a saved run, undefined when empty or unknown. */
+export const leadHero = (raw: string | undefined): CharacterId | undefined => ARCADE_RACES.find((r) => r === raw);
+
+/** The day's fight: `dailyPick` with the lead hero on the player's side (the foe is swapped to the day's hero when it is the lead), and the day's seed for the stage. */
+export function dailyFight(lead: CharacterId, date: string): { readonly pick: ArcadePick; readonly seed: number } {
+  const day = dailyPick(date);
+  const enemy = day.enemy === lead ? day.player : day.enemy;
+  const pick: ArcadePick = { ...day, player: lead, enemy };
+  return { pick, seed: seedForStage(dailyChallenge(date).seed, pick.stage ?? '') };
+}
+
+/** A Survival run for the lead hero over every hero on offer, the foe chain fixed by `seed`. */
+export function beginTourSurvival(lead: CharacterId, seed: number): SurvivalCtx {
+  const races = ARCADE_RACES;
+  const foes = survivalFoes(seed, races.map((_, i) => i), races.indexOf(lead), SURVIVAL_LINEUP);
+  return { player: lead, stage: undefined, races, foes, run: { round: 1, wins: 0, over: false } };
+}
+
+/** The sim seed of a Survival round: the run seed offset per round, so each fight differs and the run replays the same way. */
+export const survivalRoundSeed = (seed: number, round: number): number => (seed + Math.imul(round, 7919)) >>> 0;
+
+/** The Ladder season of a date ("2026-S4"); falls back to a fixed id for text that is not a date. */
+export const ladderSeason = (date: string): string => climbSeason(date) ?? 'season';
+
+/** The Ladder fight on `rung`: the season's fixed foe for that rung at the rung's tier, and a seed fixed by season and rung (never the lead as foe). */
+export function ladderFight(lead: CharacterId, season: string, rung: number): { readonly pick: ArcadePick; readonly seed: number } {
+  const races = ARCADE_RACES;
+  const foes = climbFoes(season, races.map((_, i) => i), races.indexOf(lead));
+  const r = Math.min(CLIMB_RUNGS, Math.max(1, Math.floor(rung)));
+  const enemy = races[foes[r - 1] as number] as CharacterId;
+  return { pick: { player: lead, enemy, level: climbTier(r) }, seed: survivalRoundSeed(fnv1a(season), r) };
+}
+
+const copyText = (text: string): Promise<void> => Promise.resolve().then(() => navigator.clipboard.writeText(text));
+
+interface ChallengesOptions {
+  readonly lead: CharacterId | undefined;
+  readonly date: string;
+  readonly store?: Store;
+  /** The share line of a just-finished fight, shown as a result row above the buttons. */
+  readonly result?: string;
+  /** Beside the result line (not copied), e.g. "New best!". */
+  readonly resultNote?: string;
+  /** The best Survival streak (0 = none yet). */
+  readonly survivalBest?: number;
+  /** The Ladder rung reached this season (1 = the bottom) and the season id. */
+  readonly ladderRung?: number;
+  readonly season?: string;
+  readonly onSurvival?: () => void;
+  readonly onLadder?: () => void;
+  readonly onDaily: () => void;
+  readonly onBack: () => void;
+}
+
+export function challengesCard(o: ChallengesOptions): HTMLElement {
+  const day = o.lead ? dailyFight(o.lead, o.date) : undefined;
+  const dailyBest = dailyBestLine(o.date, o.store) ?? '';
+  // The just-played result is shown on its own row; do not print it a second time in the intro.
+  const best = dailyBest === o.result ? '' : dailyBest;
+  const survivalBest = survivalBestCaption(o.survivalBest ?? 0) ?? '';
+  const ladderLine = `Ladder${o.season ? ` ${o.season}` : ''}: climb one rung per win, a loss drops you one, never below your tier. Rung ${String(o.ladderRung ?? 1)} of ${String(CLIMB_RUNGS)}.`;
+  const card = tourCardView({
+    id: 'tourChallengesCard',
+    heading: 'Challenges',
+    lines: [
+      day
+        ? `Daily Challenge: ${raceLabel(day.pick.player)} against ${raceLabel(day.pick.enemy)}. ${best}`.trim()
+        : 'Daily Challenge: pick Hero 1 (lead) on the team screen first.',
+      `Survival: fight one foe after another; the run ends on your first loss. ${survivalBest}`.trim(),
+      ladderLine,
+    ],
+    actions: [
+      { id: 'tourDaily', label: day ? 'Daily Challenge' : 'Daily Challenge (needs a lead hero)', disabled: !day, onClick: o.onDaily },
+      { id: 'tourSurvival', label: day ? 'Survival' : 'Survival (needs a lead hero)', disabled: !day, onClick: () => { o.onSurvival?.(); } },
+      { id: 'tourLadder', label: day ? 'Ladder' : 'Ladder (needs a lead hero)', disabled: !day, onClick: () => { o.onLadder?.(); } },
+      { id: 'tourChallengesBack', label: 'Back', onClick: o.onBack },
+    ],
+  });
+  if (o.result !== undefined) {
+    const row = dailyResultRow(o.result, copyText, o.resultNote);
+    const actions = card.lastElementChild;
+    if (actions) actions.before(row);
+    else card.append(row);
+  }
+  return card;
+}

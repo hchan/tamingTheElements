@@ -1,0 +1,513 @@
+{
+  "note": "Files rewritten by a deterministic post-bake script after assets:bake; assets:bake --check accepts each file when its sha256 matches. After any assets:bake re-run the script, then assets:sheets. Update a hash only when the script output changes on purpose.",
+  "files": {
+    "ouroth/cast/E/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "f73cf27af0f030b30efcca0cc330128d1aaa995a3c22c5b12f7b2f70cb1d9368"
+    },
+    "ouroth/cast/E/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "43170e561141621b503d86c947137b9c2a71899a19185cbff88add9f363b098c"
+    },
+    "ouroth/cast/E/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "fc7c3ca2ddfe95784209acd5c7394df17b9bf1f346f8885395ff9af7c486034a"
+    },
+    "ouroth/cast/E/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "b150ccdcb74d14747b565b6643944d670b8f2061f532df7e8922daa51e1883a1"
+    },
+    "ouroth/cast/N/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "2e927ab943c9723cf12627c8ef9227e7c2357ea59a6054cc68a5241b47dfa761"
+    },
+    "ouroth/cast/N/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "e650ec97e2481bff4d43fe8d981fe4e5ebca8356b76bc3f79fe8e7a2a6d33dfb"
+    },
+    "ouroth/cast/N/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "1467134b947972fe47c0899a627e2419f211bda48cdb22f6788e2b2dccdfdbb5"
+    },
+    "ouroth/cast/N/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "761038fd9450c1e3190bbbb2b2660ad5a09f26f198b202410f8cdd983c7c1fb9"
+    },
+    "ouroth/cast/NE/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "376df890eae9682189ab9d71dfd446d3c5ad997a65815516027dc2ace6f9b12d"
+    },
+    "ouroth/cast/NE/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "3791b2d905115778fd5b196701657bf1356d0f959384a8e5bd542be719dc80de"
+    },
+    "ouroth/cast/NE/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "4940219a0c27cb137972fe495b470d4781b3fb87138d05d5f8c9b6d27cb9201b"
+    },
+    "ouroth/cast/NE/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "9a82d1fff5fb243ea181e61cf8cc010871945637926abd66ff9f6f6a25ae9c65"
+    },
+    "ouroth/cast/S/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "6222ab9e579c004569b318f722553a1ec5019f471b03274f249d4675ed7c88f1"
+    },
+    "ouroth/cast/S/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "d123d18b27d7e38ce27a96ba58d2f10ef4a9cef34e89f2e9d2bc7400bdfc80df"
+    },
+    "ouroth/cast/S/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "a6d3be0187a659488e427087f573c91ea39140d279d85280d857afdade0bdda3"
+    },
+    "ouroth/cast/S/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "5a0c62193662fa2a91a883dc67ca600e1417d099f72747610217fc660d61f98f"
+    },
+    "ouroth/cast/SE/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "7444912758ed30f7082278e7223be9e7610c2872b02cea37e792d4cdf57c75b1"
+    },
+    "ouroth/cast/SE/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "221b9e31a595501d76781ff371f7130f89fa9f0e67ab93bba952986d38d9642b"
+    },
+    "ouroth/cast/SE/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "5779bdee5d8cbcfd64101ab5a64b739f6052c897210ce83adb2579ca27b7df76"
+    },
+    "ouroth/cast/SE/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "6d742964e6b0afff90a7b3105464580de3778e20125d4b04c1f333feacdb3ea1"
+    },
+    "ouroth/hurt/E/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "0646e892f66a0d810fca6f39201ca3739910d0c41dba2d00a716b09ee044c815"
+    },
+    "ouroth/hurt/E/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "b58123d16b8e1ddb9336be90ee84e33a5fed260ff3228abca0a2736a15fbade9"
+    },
+    "ouroth/hurt/N/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "503aeb3991e64164af4d3244f5b67ee263449235ddf00e2e4536fefbebdd04c0"
+    },
+    "ouroth/hurt/N/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "8df553a144410489398d73861a99b0f7759222e93f624993c4a2f25455e3fdbe"
+    },
+    "ouroth/hurt/NE/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "cadf35c84f1dafa9f47b3aa241fb1452a0bb8a424e8df272bf9da0f40a0aa8e8"
+    },
+    "ouroth/hurt/NE/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "670f1f45088b529d33ff4cfdffcd9b214f0fd4a9e273e5aa1a34a528f3ba17ac"
+    },
+    "ouroth/hurt/S/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "ce0b953db45f840aee4e07cdf9905dc85abbefb1f0f0debac74d4fffcbc59814"
+    },
+    "ouroth/hurt/S/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "3b38d801a442238cc8182357a98fe19eda48de86a9ca45178f3f7e1f7dedf9c8"
+    },
+    "ouroth/hurt/SE/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "81604cd60eb35abe8730d04cefb604a21b896b2a404ade8521ced6ab23b192cc"
+    },
+    "ouroth/hurt/SE/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "d7375e7b615511357c1675e6396bccd917787f5481a81fc24c8e896710ee5147"
+    },
+    "ouroth/ko/E/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "b11802c4151f4139a60d0f166dbe79e8fba57815fb839b8fb2635a3bc4c3db64"
+    },
+    "ouroth/ko/E/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "46992f1911e935aa2869b258321888b07fc2abea001e43f78c79c753449c4242"
+    },
+    "ouroth/ko/E/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "9858295a3ef98161b573f195541b8ff389454381211cdcfe1fad78f859f02c28"
+    },
+    "ouroth/ko/E/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "a667dd53ae35402035db9456e75e521dbe8226888306593565408e017bc04072"
+    },
+    "ouroth/ko/N/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "71f1f5c06f28be23c915d1ceb2ada2dd33b37282634dc995c62236980fcfe79b"
+    },
+    "ouroth/ko/N/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "c7917be564074fe78c0ed9dbb5d0b0110ab89273391a4dc68947dd273596ebed"
+    },
+    "ouroth/ko/N/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "45ac6c615e0f5edf6dc0cf88a1c21c9d017b3fab6580e02de7d18638b7b826cd"
+    },
+    "ouroth/ko/N/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "13f4fadad0ebcc2c6e12e792cff5d965abf92b4c73d06a915e7b7455ebd473c0"
+    },
+    "ouroth/ko/NE/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "3215b822f2024ade25e1d2ebf35c6b3069d8747670fb58c86f34899920b2e25a"
+    },
+    "ouroth/ko/NE/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "481a68ed091c8db325e8652f5350b82123c7ecf47c038b209f7e4c9f53ce0bfd"
+    },
+    "ouroth/ko/NE/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "a7bd5abd7ac8e7d01eff1c32fa635a87deccce05b12886cfae220eae04ef2110"
+    },
+    "ouroth/ko/NE/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "01730f0dee9788d082bb5ebbedc371420ad11086a3dd56f07cdf41ff645b4b30"
+    },
+    "ouroth/ko/S/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "ec86cb2cb4adad7e803a0f283801c80dcc22ce3a0d6fef8bcdece18c958bdff9"
+    },
+    "ouroth/ko/S/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "3e0cbefbeb31937267582630a2ed12e77690984a8d92c536cd3f9ef61faf2cc3"
+    },
+    "ouroth/ko/S/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "0fa0aa8f29fa6d7c638fe94126ea5ea0c4f010f2426dda1e8fba83451f8776dc"
+    },
+    "ouroth/ko/S/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "63b51c1f94e756c06e4fdaf008bdc62ba93310cab0246f75ebea3f586d2f2e0f"
+    },
+    "ouroth/ko/SE/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "051c23ea778e340c91685ca780da65631c106c99f995e6a9754a0a6440e01a12"
+    },
+    "ouroth/ko/SE/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "e47515bf273a4916495353afb398768f50c2bf0146b6e8d967a1f262756f3dcd"
+    },
+    "ouroth/ko/SE/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "b0296679b253550af44079c6b95d35fc1c756ec4b1293efcdabaab1b512aeb8a"
+    },
+    "ouroth/ko/SE/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "c1700036af5793644188d7c42a1816e8b0821883fabfae8459f54160ada32273"
+    },
+    "ouroth/victory/E/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "91c50846374cfaceaf60a332b10b0c991a8b35a602c1ad4090f9832d2bc0d7ef"
+    },
+    "ouroth/victory/E/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "9af4f668808e80f0d39dcb69642ccc905f78a448bd4a0a585f25a51547755510"
+    },
+    "ouroth/victory/E/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "ef98ef2f844464b5a013c3d8447c6d0a9dc226c93b9fe67e4900f02107ae8b76"
+    },
+    "ouroth/victory/E/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "e3848c1764d9c8016eb9af49a59459f24e19671462d287d18b8b1157fde71133"
+    },
+    "ouroth/victory/N/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "e4effe94c9dd8f5b949f2600a15a6d8d0a107861154e72bc2a34b7ec7b2ee7b9"
+    },
+    "ouroth/victory/N/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "73ad469dd9a2eec1ff31d38dd8df84c7d68dd3b4960b5fb010b89253da5f1474"
+    },
+    "ouroth/victory/N/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "08542cf5a63b768b1d702cbce8b8ed12b7382ccdfbd1e480e75a4ee1f107edc5"
+    },
+    "ouroth/victory/N/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "0a65c8447c709a119b76426749232d83648f1b09b5fb13e74a852f78c74da317"
+    },
+    "ouroth/victory/NE/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "0cea531fbe1aaf39fb24cc013e134e4b0ce1c3ceac0580400608f40d0f34c8f7"
+    },
+    "ouroth/victory/NE/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "aea6f311397e78c36c31d043b7cebfb1950b8a39556690834707e16b924ba6f6"
+    },
+    "ouroth/victory/NE/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "bcba5a73f40296ba2a2d53f9968b16c10b6e5504c05c52f310c15d37178cfbe7"
+    },
+    "ouroth/victory/NE/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "5fb84a26ce3a583b965e1e2147920022ed70f654acc6303ee8dda5d521a8cc8b"
+    },
+    "ouroth/victory/S/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "7a630de13f4e544ca82569fc4c433a6eb5e499e2267aecd43e4ab799e12336ab"
+    },
+    "ouroth/victory/S/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "b758a38d1b5eb01e230e408eee97b191f8ec050d59250f3f5c83b4a618dddbe3"
+    },
+    "ouroth/victory/S/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "e6243fb4ffaf2ed4323e2032dd00bc662f9312ea2eee84e6205ceed2b371fbd1"
+    },
+    "ouroth/victory/S/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "0dbc0a2719359cabcbda179b16194c2aaf74cc77666fc3ad5426f45c3d93ba5f"
+    },
+    "ouroth/victory/SE/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "b18ba4e71389eaa73060efe519d33a9e8d16cc5142d5829813ec78db0f799f47"
+    },
+    "ouroth/victory/SE/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "00285e9dbfdcb41c442b6415109b2b0d94937addedc34899338d0c27101b043e"
+    },
+    "ouroth/victory/SE/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "845cf75008168e925a78276f502f40789ce772b410fab1bfd1a937df1351c60d"
+    },
+    "ouroth/victory/SE/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "08fc96a597e306bb34bd6d7bba068c57f57f90c638c4292ce0bddfee16232f16"
+    },
+    "ouroth/walk/E/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "1e09423480ffb5dc5ac127131f2e7e76cb08466d987ad15738eda8ad1701622b"
+    },
+    "ouroth/walk/E/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "40e4c680a14573f30f523d7281a057455fdb6482316d82ad3d245e4cbf38fbdd"
+    },
+    "ouroth/walk/E/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "6f8bd14c1f89adff8f022eeac1f64a6b59f623ff4c562fa1a86500e2ea15387a"
+    },
+    "ouroth/walk/E/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "a72c74c03985015a17e02d7ec000d8843f93ca06db053afe2531d5bf13918b96"
+    },
+    "ouroth/walk/N/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "a4da20487c0a09597ff0cae04727aa541e7b9d22e311ff795f165e013b798e89"
+    },
+    "ouroth/walk/N/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "2e4c7690770e42d41093788bfa2c62ac4452a20488d3db66a7854dc714684325"
+    },
+    "ouroth/walk/N/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "809ae4708ce9c9bc8ba55eb853b15600188eb96074274b2dfedbfe3fed3afc36"
+    },
+    "ouroth/walk/N/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "4a2369c5445a92cd5152f252726a720ddc69931c8ad877b968b2ebb877b955c5"
+    },
+    "ouroth/walk/NE/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "8f59702081ec2b1924976422bb3cc698f921515cc436c7b3bfdd1daa3b6eb36c"
+    },
+    "ouroth/walk/NE/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "43ec9bb5aa5548440c6a50cbf9b210e969bfb1776f4188822ef8decf114436d8"
+    },
+    "ouroth/walk/NE/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "d099be984ce7e08636147f60abf76caab0119fb6a9ee3f28b7f18ef058f2c548"
+    },
+    "ouroth/walk/NE/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "3279dabd6c536a9f951e57fcef89ec93fe477e10c16846c1e6e8f30dacb7b3ec"
+    },
+    "ouroth/walk/S/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "d3d136ed906cc9e16bea79acc5112fb3e6fc013370ddbe10059ecb93e16c9d50"
+    },
+    "ouroth/walk/S/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "1bca2c0adcdbc659c62ecd887cc4c8c5386c5934e7b76ea650afb131edeb9e6a"
+    },
+    "ouroth/walk/S/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "63a567d681bcd05bc090c9d20cd9011a10dc6e4e5ad938edc78c10071af245a7"
+    },
+    "ouroth/walk/S/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "99c3e6ebc59af07760673a508b97e8c2e8328d49a573f447d4f6e4556d88bbaa"
+    },
+    "ouroth/walk/SE/00.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "37b685700e26b3af24f4685416087ac0a8c781c065fd0ffeb5cfeff7fb4fa4d1"
+    },
+    "ouroth/walk/SE/01.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "85e8da0c37292b0da5aa327dd64d0cd86bc02580ca7f7a8a9a2df0f4a947e3f0"
+    },
+    "ouroth/walk/SE/02.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "36f67b6043f6984e81ef2052c16180661080837d9c1a6108e37d324ee62f036e"
+    },
+    "ouroth/walk/SE/03.png": {
+      "script": "tools/assets/portrait-rig/ouroth-pose-boost.py",
+      "sha256": "17280c38df5be7a09a640a30597dab0119f5a074157622e93dabbcf85b0e864f"
+    },
+    "treenoc/cast/E/00.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "07198973fed904c697b1eab340165ca212bb1108f9a007f1af85ac89ce22ded7"
+    },
+    "treenoc/cast/E/01.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "daedbf92111689d40cdc2f272c31348c5b1819b122032643b48a6f8225954c33"
+    },
+    "treenoc/cast/E/02.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "b6905e99f1a920cfc02e5f71636375851e8a256c79f06979b6830f988a79642e"
+    },
+    "treenoc/cast/E/03.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "08d9c77f476a2bea6109e681f77c8afac3695698b2d3229545c2c7c9dd43c3a9"
+    },
+    "treenoc/cast/NE/00.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "07198973fed904c697b1eab340165ca212bb1108f9a007f1af85ac89ce22ded7"
+    },
+    "treenoc/cast/NE/01.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "daedbf92111689d40cdc2f272c31348c5b1819b122032643b48a6f8225954c33"
+    },
+    "treenoc/cast/NE/02.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "b6905e99f1a920cfc02e5f71636375851e8a256c79f06979b6830f988a79642e"
+    },
+    "treenoc/cast/NE/03.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "08d9c77f476a2bea6109e681f77c8afac3695698b2d3229545c2c7c9dd43c3a9"
+    },
+    "treenoc/cast/SE/00.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "07198973fed904c697b1eab340165ca212bb1108f9a007f1af85ac89ce22ded7"
+    },
+    "treenoc/cast/SE/01.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "daedbf92111689d40cdc2f272c31348c5b1819b122032643b48a6f8225954c33"
+    },
+    "treenoc/cast/SE/02.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "b6905e99f1a920cfc02e5f71636375851e8a256c79f06979b6830f988a79642e"
+    },
+    "treenoc/cast/SE/03.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "08d9c77f476a2bea6109e681f77c8afac3695698b2d3229545c2c7c9dd43c3a9"
+    },
+    "treenoc/idle/E/00.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "14b0d22cbdf8992f74f7f0d7984c7612b24137e6d280a45074b8cd74086ebb44"
+    },
+    "treenoc/idle/E/01.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "af96e9482a75307d30a379359b0ae90bebb35288ced80183b77cb6a2777036bc"
+    },
+    "treenoc/idle/E/02.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "172faae3f184a9f62bcad582e316c4edbf3c92b4609e532f2d1c5f73cfb6e277"
+    },
+    "treenoc/idle/E/03.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "af96e9482a75307d30a379359b0ae90bebb35288ced80183b77cb6a2777036bc"
+    },
+    "treenoc/idle/NE/00.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "14b0d22cbdf8992f74f7f0d7984c7612b24137e6d280a45074b8cd74086ebb44"
+    },
+    "treenoc/idle/NE/01.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "af96e9482a75307d30a379359b0ae90bebb35288ced80183b77cb6a2777036bc"
+    },
+    "treenoc/idle/NE/02.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "172faae3f184a9f62bcad582e316c4edbf3c92b4609e532f2d1c5f73cfb6e277"
+    },
+    "treenoc/idle/NE/03.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "af96e9482a75307d30a379359b0ae90bebb35288ced80183b77cb6a2777036bc"
+    },
+    "treenoc/idle/SE/00.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "14b0d22cbdf8992f74f7f0d7984c7612b24137e6d280a45074b8cd74086ebb44"
+    },
+    "treenoc/idle/SE/01.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "af96e9482a75307d30a379359b0ae90bebb35288ced80183b77cb6a2777036bc"
+    },
+    "treenoc/idle/SE/02.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "172faae3f184a9f62bcad582e316c4edbf3c92b4609e532f2d1c5f73cfb6e277"
+    },
+    "treenoc/idle/SE/03.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "af96e9482a75307d30a379359b0ae90bebb35288ced80183b77cb6a2777036bc"
+    },
+    "treenoc/license.txt": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "57239ee3b0d5fd0aacc02f3b4d2dbbe6d6067e313082b9759cde23acde45368b"
+    },
+    "treenoc/walk/E/00.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "682657a7dec535e905d69c640c074e4c78a63e7ef5f2a1b3a86080ba48e97132"
+    },
+    "treenoc/walk/E/01.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "f63b76602b0966484d7af2c0f7ca588121b74abb1fa4b8e8179411abee167d0f"
+    },
+    "treenoc/walk/E/02.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "06a92a684f61a5329cfc6f192560f86e61939d962a78a633d37870a56309b9bd"
+    },
+    "treenoc/walk/E/03.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "f63b76602b0966484d7af2c0f7ca588121b74abb1fa4b8e8179411abee167d0f"
+    },
+    "treenoc/walk/NE/00.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "682657a7dec535e905d69c640c074e4c78a63e7ef5f2a1b3a86080ba48e97132"
+    },
+    "treenoc/walk/NE/01.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "f63b76602b0966484d7af2c0f7ca588121b74abb1fa4b8e8179411abee167d0f"
+    },
+    "treenoc/walk/NE/02.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "06a92a684f61a5329cfc6f192560f86e61939d962a78a633d37870a56309b9bd"
+    },
+    "treenoc/walk/NE/03.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "f63b76602b0966484d7af2c0f7ca588121b74abb1fa4b8e8179411abee167d0f"
+    },
+    "treenoc/walk/SE/00.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "682657a7dec535e905d69c640c074e4c78a63e7ef5f2a1b3a86080ba48e97132"
+    },
+    "treenoc/walk/SE/01.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "f63b76602b0966484d7af2c0f7ca588121b74abb1fa4b8e8179411abee167d0f"
+    },
+    "treenoc/walk/SE/02.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "06a92a684f61a5329cfc6f192560f86e61939d962a78a633d37870a56309b9bd"
+    },
+    "treenoc/walk/SE/03.png": {
+      "script": "tools/assets/treenoc-shadow-strip.py",
+      "sha256": "f63b76602b0966484d7af2c0f7ca588121b74abb1fa4b8e8179411abee167d0f"
+    }
+  }
+}

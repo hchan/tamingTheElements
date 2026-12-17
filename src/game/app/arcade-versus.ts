@@ -27,13 +27,6 @@ import { LEVEL_LABELS, heroesOf, loadResultFx, resultsScreenView } from './arcad
 import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
 import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
-import { dailyResultRow } from '@ui/screens/daily-result-row';
-import { dailyBestLine } from './daily-best-line';
-import { dailyPick, todayUtc } from './daily-pick';
-import { survivalBest, type recordSurvivalWins } from '../platform/survival-best';
-import { dailyChallenge } from './daily-challenge';
-import { saveDailyResult } from './daily-best-line';
-import { beginSurvival, survivalBestCaption, survivalPick, survivalStep, type SurvivalCtx } from './arcade-survival';
 import { canJoinIn, joinedPick, mountJoinIn } from './join-in-screen';
 
 /**
@@ -46,10 +39,6 @@ export interface ArcadeVersusDeps {
   readonly now: () => number;
   readonly navigate: (route: string) => void;
   readonly replays: Pick<ReplayStore, 'add'>;
-  /** Where the Daily Challenge best result is kept (default: the browser store). */
-  readonly dailyStore?: Parameters<typeof saveDailyResult>[2];
-  /** Where the best Survival streak is kept (default: the browser store). */
-  readonly survivalStore?: Parameters<typeof recordSurvivalWins>[1];
 }
 
 /** The last pick, kept for Rematch and the next visit in this tab (memory only, never stored). */
@@ -74,16 +63,12 @@ function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['curre
 }
 
 /** The picker view, wired to the last pick; `onStart` receives the raw form values. */
-function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void, onDaily: () => void, onSurvival: (v: Parameters<typeof isCompletePick>[0]) => void): HTMLElement {
+function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void): HTMLElement {
   return arcadePickView({
     races: arcadeRacesFor(window.location.search),
     levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
     current: pickCurrent(lastPick),
     onStart,
-    onDaily,
-    onSurvival,
-    dailyBest: dailyBestLine(todayUtc(Date.now())),
-    survivalBest: survivalBestCaption(survivalBest()),
     boardOption: boardMenuOption(getUiFlags(window.location.search), 'versus'),
   });
 }
@@ -148,10 +133,6 @@ interface BattleHooks {
   readonly onGame: (g: GameHandle) => void;
   /** Mount the join-in prompt (only called when the pick allows it and this is not itself a join-in restart). */
   readonly onHost: (host: HTMLElement, matchSeed: number) => void;
-  /** Daily Challenge only: the arena seed for the day. Not a join-in seed, so no join-in prompt is mounted. */
-  readonly dailySeed?: number;
-  /** Survival round: no join-in prompt (the run is solo against the foe line-up). */
-  readonly survival?: boolean;
 }
 
 /** Create the arena for one battle inside `battle` (host, keys hint, join-in, first-run hint, touch buttons). */
@@ -165,7 +146,7 @@ function buildBattle(
   hooks: BattleHooks,
 ): void {
   // Inside the chain so a throwing clock reaches the error screen.
-  const matchSeed = seed ?? hooks.dailySeed ?? (pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0);
+  const matchSeed = seed ?? (pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0);
   const buttons = touchButtons(pick.partner2 ? 3 : pick.partner ? 2 : 1, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
   const launch = battleLaunch(arcadeLaunch, deps, pick, matchSeed, buttons, hooks);
   const host = el('div');
@@ -174,27 +155,8 @@ function buildBattle(
   const game = createGame(host, launch);
   hooks.onGame(game);
   if (pick.local) host.append(keysHint());
-  if (canJoinIn(pick) && seed === undefined && hooks.dailySeed === undefined && !hooks.survival) hooks.onHost(host, matchSeed);
+  if (canJoinIn(pick) && seed === undefined) hooks.onHost(host, matchSeed);
   appendBattleExtras(host, game, pick, buttons);
-}
-
-/** Copies the share line (rejects when the browser has no clipboard). */
-const copyText = (text: string): Promise<void> => Promise.resolve().then(() => navigator.clipboard.writeText(text));
-
-/** Daily Challenge: sets today's UTC pick as the last pick and returns the date (the match then runs on the day's seed). */
-function beginDaily(deps: ArcadeVersusDeps): string {
-  const date = todayUtc(deps.now());
-  lastPick = dailyPick(date);
-  return date;
-}
-
-/** One Daily Challenge run: the arena seed for the day's stage, and the best line once the result is saved. */
-function dailyRun(deps: ArcadeVersusDeps, date: string, pick: ArcadePick): { seed: number; line: (r: ArcadeResult) => string | undefined } {
-  const startedMs = deps.now();
-  return {
-    seed: seedForStage(dailyChallenge(date).seed, pick.stage ?? ''),
-    line: (r) => saveDailyResult(date, { won: r.outcome === 'win', timeSec: Math.max(0, (deps.now() - startedMs) / 1000) }, deps.dailyStore),
-  };
 }
 
 /** A battle that could not start: drop the half-made game and show the error screen. */
@@ -282,7 +244,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       if (!isCompletePick(v)) return;
       lastPick = parsePick(v);
       if (route === 'board') startBoard(); else startBattle();
-    }, () => { startBattle(undefined, beginDaily(deps)); }, (v) => { startBattle(undefined, undefined, beginSurvival(deps, parsePick(v))); }));
+    }));
     listenEscape();
   };
 
@@ -294,20 +256,13 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       startBattle(matchSeed);
     });
 
-  /** `again` is the Rematch action: a Survival loss starts a new run (round 1), else the same fight. */
-  const showResults = (r: ArcadeResult, dailyLine?: string, again?: () => void, note?: string): void => {
-    show(resultsScreenView(r, again ?? (() => { startBattle(); }), showPick));
-    if (view && dailyLine !== undefined) {
-      // Above the buttons, so the share line and Copy result stay inside a 720p screen.
-      const row = dailyResultRow(dailyLine, copyText, note);
-      const actions = view.querySelector('.matchEndActions');
-      if (actions) actions.before(row); else view.append(row);
-    }
+  const showResults = (r: ArcadeResult): void => {
+    show(resultsScreenView(r, () => { startBattle(); }, showPick));
     if (view) loadResultFx(view, r);
     const word = view?.querySelector<HTMLElement>('.matchEndWord');
     if (word) offMontage = wireMatchEndMontage(word, r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'lose', r.outcome === 'draw' ? undefined : heroesOf(r).winner.id, { flags: deps.flags });
-    // Join-in from the results: a second player presses J (not in a solo Survival run: `again` is set only for it), picks a hero, and the rematch starts with them on the AI's side.
-    if (view && !again && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick);
+    // Join-in from the results: a second player presses J, picks a hero, and the rematch starts with them on the AI's side.
+    if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick);
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
     view?.querySelector<HTMLElement>(`#${ARCADE_REMATCH_ID}`)?.focus({ preventScroll: true });
     listenEscape(blockActionRepeat);
@@ -323,8 +278,8 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     launchBoard(battle, deps.flags.seed ?? deps.now() >>> 0, { forceNoWebgl: deps.flags.forceNoWebgl, current: () => epoch === mine, onGame: (g) => { game = g; } });
   }
 
-  /** `seed` is set only by join-in: the match restarts on the same seed with the human on the AI's side. `daily` is a UTC date for a Daily Challenge. */
-  function startBattle(seed?: number, daily?: string, survival?: SurvivalCtx): void {
+  /** `seed` is set only by join-in: the match restarts on the same seed with the human on the AI's side. */
+  function startBattle(seed?: number): void {
     const battle = el('div');
     battle.id = 'battle';
     show(battle);
@@ -332,21 +287,16 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     const off = showLoadingOrWebglError(battle, deps, lastPick);
     if (off === false) return;
     offMontage = off;
-    if (survival) lastPick = survivalPick(survival);
     const pick = lastPick;
-    const run = daily === undefined ? undefined : dailyRun(deps, daily, pick);
     loadBattleModules()
       .then(({ arcadeLaunch, createGame }) => {
         if (epoch !== mine) return;
         buildBattle(arcadeLaunch, createGame, deps, battle, pick, seed, {
-          onRestart: () => { if (epoch === mine) startBattle(undefined, daily, survival); },
+          onRestart: () => { if (epoch === mine) startBattle(); },
           onResult: (r) => {
-            const step = epoch === mine && survival ? survivalStep(deps, survival, r) : undefined;
-            if (step?.next) startBattle(undefined, undefined, step.next); else if (epoch === mine) showResults(r, step ? step.line : run?.line(r), survival ? () => { startBattle(undefined, undefined, beginSurvival(deps, { ...lastPick, player: survival.player })); } : undefined, step?.note);
+            if (epoch === mine) showResults(r);
           },
           onGame: (g) => { game = g; }, onHost: (host, matchSeed) => { offJoin = joinIn(host, mine, pick, matchSeed); },
-          ...(run ? { dailySeed: run.seed } : {}),
-          survival: survival !== undefined,
         });
       })
       .catch((e: unknown) => {

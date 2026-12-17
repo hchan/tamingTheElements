@@ -9,7 +9,7 @@ interface DailyChallenge {
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** FNV-1a 32-bit hash of a string's UTF-16 code units (ASCII here). */
-function fnv1a(text: string): number {
+export function fnv1a(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i) & 0xff;

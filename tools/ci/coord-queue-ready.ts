@@ -28,16 +28,21 @@ export function gateState(text: string | undefined, head: string): GateState {
   } catch { return 'corrupt'; }
 }
 
-export function queueReady(trees: readonly WorktreeInfo[], mergeSubjects: string, queueText: string, io: QueueReadyIo, unreadable: string[] = []): QueueReadyRow[] {
+/** `Merge branch 'main' into <wt>` (or `Merge remote-tracking branch ...main`): a tip that only syncs the worktree with main. */
+export const isMergeFromMain = (subject: string): boolean => /^Merge (remote-tracking )?branch '(origin\/)?main'/.test(subject);
+
+/** `merged` (when given) receives the count of branches skipped because they carry no non-merge commit beyond main (tip already in main, or only `Merge branch 'main'` commits). */
+export function queueReady(trees: readonly WorktreeInfo[], mergeSubjects: string, queueText: string, io: QueueReadyIo, unreadable: string[] = [], merged: { count: number } = { count: 0 }): QueueReadyRow[] {
   const out: QueueReadyRow[] = [];
   for (const t of trees) {
     if (!t.branch.startsWith('worktree-agent-')) continue;
     try {
       if (io.git(t.path, ['status', '--porcelain']).trim() !== '') continue;
-      if (Number(io.git(t.path, ['rev-list', '--count', 'main..HEAD']).trim()) === 0) continue;
+      if (Number(io.git(t.path, ['rev-list', '--no-merges', '--count', 'main..HEAD']).trim()) === 0) { merged.count++; continue; }
       const sha = io.git(t.path, ['rev-parse', 'HEAD']).trim();
       if (queueText.includes(t.branch) || queueText.includes(sha)) continue;
-      const subject = io.git(t.path, ['log', '-1', '--format=%s']).trim();
+      let subject = io.git(t.path, ['log', '-1', '--format=%s']).trim();
+      if (isMergeFromMain(subject)) subject = io.git(t.path, ['log', '-1', '--no-merges', '--format=%s', 'main..HEAD']).trim() || subject;
       const slug = /\(([^()\s]+)\)\s*$/.exec(subject)?.[1] ?? '';
       if (slug && mergeSubjects.includes(`(${slug})`)) continue;
       out.push({ branch: t.branch, sha: sha.slice(0, 9), slug: slug || '-', subject, gate: gateState(io.read(join(t.path, '.scratch', 'gate-result.json')), sha) });
@@ -53,8 +58,10 @@ export function queueReadyText(trees: readonly WorktreeInfo[], io: QueueReadyIo,
   try {
     const subjects = io.git(trees[0]?.path ?? '.', ['log', 'main', '--merges', '-n', '3000', '--format=%s']);
     const unreadable: string[] = [];
-    const text = formatQueueReady(queueReady(trees, subjects, io.read(queuePath) ?? '', io, unreadable));
-    return unreadable.length === 0 ? text : `${text}\nunreadable: ${unreadable.join(', ')}`;
+    const merged = { count: 0 };
+    const text = formatQueueReady(queueReady(trees, subjects, io.read(queuePath) ?? '', io, unreadable, merged));
+    const withMerged = merged.count === 0 ? text : `${text}\n${String(merged.count)} already in main`;
+    return unreadable.length === 0 ? withMerged : `${withMerged}\nunreadable: ${unreadable.join(', ')}`;
   } catch { return '(unavailable)'; }
 }
 

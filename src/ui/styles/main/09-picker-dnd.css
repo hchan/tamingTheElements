@@ -104,17 +104,6 @@
   gap: 0.5em;
   margin-top: 0.75em;
 }
-/* A button and its own caption stay together, so a caption can't be read as the neighbouring button's. */
-#arcadePick .vsActionGroup {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25em;
-}
-#arcadePick .vsActionGroup .heroHint {
-  margin: 0;
-  text-align: center;
-}
 #arcadePick .vsFight {
   min-width: 8em;
   min-height: 48px;

@@ -61,14 +61,6 @@ interface PickViewOptions {
   readonly onStart: (v: PickValues) => void;
   /** The Board toggle to show (null or absent: none; the caller passes it only while the `boardMenu` flag is on). */
   readonly boardOption?: BoardToggleSpec | null;
-  /** Shows a "Daily Challenge" button that calls this (absent: no button). */
-  readonly onDaily?: () => void;
-  /** Shows a "Survival" button that calls this with the form's values (absent: no button). */
-  readonly onSurvival?: (v: PickValues) => void;
-  /** Caption under the Daily Challenge button (absent: none). */
-  readonly dailyBest?: string;
-  /** Caption under the Survival button (absent: none). */
-  readonly survivalBest?: string;
 }
 
 /** A labelled select with id `arcade<Name>`; `name` is the `PickValues` key it fills. */
@@ -276,8 +268,6 @@ export const ARCADE_STAGE_HINT_ID = 'arcadeStageHint';
 export const ARCADE_TEAM_HINT_ID = 'arcadeTeamHint';
 export const ARCADE_START_ID = 'arcadeStart';
 export const ARCADE_RANDOM_ID = 'arcadeRandom';
-export const ARCADE_DAILY_ID = 'arcadeDaily';
-export const ARCADE_SURVIVAL_ID = 'arcadeSurvival';
 export const VERSUS_INTRO_LOCAL = 'Two players, same screen. To play on another computer, use Online.';
 export const VERSUS_INTRO_AI = 'Fight the computer. To play on another computer, use Online.';
 
@@ -293,15 +283,7 @@ function pickHints(): { hints: HTMLElement; stageHint: HTMLElement; teamHint: HT
   return { hints, stageHint, teamHint };
 }
 
-/** Appends a small caption paragraph with the given id and returns the id (for aria-describedby). */
-function caption(parent: HTMLElement, id: string, text: string): string {
-  const p = el('p', 'heroHint', text);
-  p.id = id;
-  parent.append(p);
-  return id;
-}
-
-function pickActions(start: HTMLButtonElement, onRandom: () => void, onDaily?: () => void, onSurvival?: () => void, captions: { readonly daily?: string; readonly survival?: string } = {}): { actions: HTMLElement; random: HTMLButtonElement; fightHint: HTMLElement } {
+function pickActions(start: HTMLButtonElement, onRandom: () => void): { actions: HTMLElement; random: HTMLButtonElement; fightHint: HTMLElement } {
   const fightHint = el('p', 'heroHint');
   fightHint.id = 'arcadeFightHint';
   start.setAttribute('aria-describedby', 'arcadeFightHint');
@@ -313,26 +295,6 @@ function pickActions(start: HTMLButtonElement, onRandom: () => void, onDaily?: (
   back.href = '#main';
   const actions = el('div', 'vsActions');
   actions.append(random, start, fightHint);
-  if (onDaily) {
-    const daily = el('button', 'menuButton vsDaily', 'Daily Challenge');
-    daily.type = 'button';
-    daily.id = ARCADE_DAILY_ID;
-    daily.addEventListener('click', onDaily);
-    const dailyGroup = el('div', 'vsActionGroup');
-    dailyGroup.append(daily);
-    if (captions.daily) daily.setAttribute('aria-describedby', caption(dailyGroup, 'arcadeDailyBest', captions.daily));
-    actions.append(dailyGroup);
-  }
-  if (onSurvival) {
-    const survival = el('button', 'menuButton vsDaily', 'Survival');
-    survival.type = 'button';
-    survival.id = ARCADE_SURVIVAL_ID;
-    survival.addEventListener('click', onSurvival);
-    const survivalGroup = el('div', 'vsActionGroup');
-    survivalGroup.append(survival);
-    if (captions.survival) survival.setAttribute('aria-describedby', caption(survivalGroup, 'arcadeSurvivalBest', captions.survival));
-    actions.append(survivalGroup);
-  }
   actions.append(back);
   return { actions, random, fightHint };
 }
@@ -369,7 +331,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   set.append(legend, ...optionsStrip(o, refreshers), ...(toggle ? [toggle] : []), ...heroSelects(o), roster.node, hints);
   const { actions, random, fightHint } = pickActions(start, () => {
     roster.randomAimed();
-  }, o.onDaily, o.onSurvival && (() => { if (roster.empties() === 0) o.onSurvival?.(Object.fromEntries(new FormData(form)) as unknown as PickValues); }), { daily: o.dailyBest, survival: o.survivalBest });
+  });
   const scroll = el('div', 'pickScroll');
   scroll.append(set, hint);
   // Keyboard shortcut past the long roster: first Tab stop, shown on focus, moves focus to Fight (or Random while Fight waits on empty slots).

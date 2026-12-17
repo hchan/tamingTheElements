@@ -25,6 +25,12 @@ function matchTicksParam(): number | undefined {
   return parseMatchTicks(new URLSearchParams(window.location.search).get('matchticks'));
 }
 
+/** `?stallticks=N` (dev and test builds only): the lockstep stall timeout in session ticks, so a test rig under CPU load is not ended by the default 250 (about 5 s). Production keeps the default. */
+function stallTicksParam(): number | undefined {
+  if (!DEV_HOOKS) return undefined;
+  return parseMatchTicks(new URLSearchParams(window.location.search).get('stallticks'));
+}
+
 type Net = NonNullable<ArenaLaunch['net']>;
 
 export interface OnlineArenaOptions {
@@ -47,6 +53,7 @@ export interface OnlineArena {
 export async function launchOnlineArena(o: OnlineArenaOptions): Promise<OnlineArena> {
   const { setup, side } = o;
   const matchTicks = matchTicksParam();
+  const stallTicks = stallTicksParam();
   const sim = DEV_HOOKS && new URLSearchParams(window.location.search).has('netsim') ? import('../net/netsim') : Promise.resolve(undefined);
   const bot = DEV_HOOKS && getUiFlags(window.location.search).netbot ? import('./arcade-setup').then((m) => m.arcadeBot(setup, side)) : Promise.resolve(undefined);
   const [{ createGame }, agent, netsimMod] = await Promise.all([import('../boot/phaser-config'), bot, sim]);
@@ -71,6 +78,7 @@ export async function launchOnlineArena(o: OnlineArenaOptions): Promise<OnlineAr
       ...(o.inputDelay === undefined ? {} : { inputDelay: o.inputDelay }),
       ...(o.batchEvery === undefined ? {} : { batchEvery: o.batchEvery }),
       ...(matchTicks === undefined ? {} : { tickLimit: matchTicks }),
+      ...(stallTicks === undefined ? {} : { timeoutTicks: stallTicks }),
       input: netsim === undefined || netsimMod === undefined ? o.input : new netsimMod.NetsimTransport(o.input, netsim),
       ...(agent === undefined ? {} : { agent }),
       onStatus: o.onStatus,
