@@ -124,7 +124,7 @@ export function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp
   });
 }
 
-export function resumeCard(saved: TourRun, onResume: () => void, onNew: () => void): HTMLElement {
+export function resumeCard(saved: TourRun, onResume: () => void, onNew: () => void, onChallenges?: () => void): HTMLElement {
   const stage = String(saved.stage + 1);
   return tourCardView({
     id: 'tourResume',
@@ -135,6 +135,7 @@ export function resumeCard(saved: TourRun, onResume: () => void, onNew: () => vo
     actions: [
       { id: 'tourResumeRun', label: 'Resume', onClick: onResume },
       { id: 'tourNew', label: 'New tour', onClick: onNew },
+      ...(onChallenges ? [{ id: 'tourChallenges', label: 'Challenges', onClick: onChallenges }] : []),
     ],
   });
 }
@@ -149,11 +150,12 @@ export function bonusResultCard(final: Parameters<typeof bonusResultLines>[0], t
   });
 }
 
-export function pickCard(onStart: Parameters<typeof tourPickView>[0]['onStart']): HTMLElement {
+export function pickCard(onStart: Parameters<typeof tourPickView>[0]['onStart'], onChallenges?: (lead: string) => void): HTMLElement {
   return tourPickView({
     races: ARCADE_RACES,
     current: [DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player), partner2For(DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player))],
     onStart,
+    ...(onChallenges ? { onChallenges } : {}),
     boardOption: boardMenuOption(getUiFlags(window.location.search), 'tour'),
   });
 }

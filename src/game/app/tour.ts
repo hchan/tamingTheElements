@@ -1,4 +1,5 @@
 import { preloadBattleModules } from './tour-preload';
+import type { CharacterId } from '@core/index';
 import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { raceLabel } from '@ui/screens/arcade-versus';
@@ -22,6 +23,9 @@ import { grantReward } from './bonus-stage-store';
 import { appendEarnedTitle } from './tour-summary';
 import { bonusResultCard, lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, recordTourClear } from './tour-clears';
+import { challengesCard, dailyFight, leadHero } from './tour-challenges';
+import { saveDailyResult } from './daily-best-line';
+import { todayUtc } from './daily-pick';
 import { browserTourStorage, clearRun, loadRun, saveRun, type TourStorage } from './tour-store';
 
 /**
@@ -35,6 +39,10 @@ export interface TourDeps {
   readonly storage: TourStorage | undefined;
   /** A fresh run seed (crypto in the browser). */
   readonly randomSeed: () => number;
+  /** The clock in ms (default `Date.now`); the Daily Challenge's date and elapsed time. */
+  readonly now?: () => number;
+  /** Where the Daily Challenge best is kept (default: the browser store). */
+  readonly dailyStore?: Parameters<typeof saveDailyResult>[2];
 }
 
 /** How long the versus splash stays before the match starts. */
@@ -128,12 +136,57 @@ class TourController {
         const team = parseCompleteTeam(v);
         if (team && routeForStart(v, this.deps.flags) === 'board') this.startBoard();
         else if (team) this.set(startRun(team, this.deps.flags.seed ?? this.deps.randomSeed()));
-      }),
+      }, (lead) => { this.showChallenges(leadHero(lead), () => { this.showPick(); }); }),
     );
   }
 
   private showResume(saved: TourRun): void {
-    this.show(resumeCard(saved, () => { this.set(saved); }, this.again));
+    this.show(resumeCard(saved, () => { this.set(saved); }, this.again, () => { this.showChallenges(saved.hero[0], () => { this.showResume(saved); }); }));
+  }
+
+  /** The Challenges card; `back` returns to the card it was opened from. `result` is the share line of the fight just played. */
+  private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string): void {
+    const date = todayUtc((this.deps.now ?? Date.now)());
+    this.show(challengesCard({ lead, date, store: this.deps.dailyStore, result, onDaily: () => { if (lead) this.startDaily(lead, date, back); }, onBack: back }));
+  }
+
+  /** One Daily Challenge fight on the lead hero: never recorded as a replay; the result saves the day's best and returns to the card. */
+  private startDaily(lead: CharacterId, date: string, back: () => void): void {
+    const battle = el('div');
+    battle.id = 'battle';
+    this.show(battle);
+    const mine = this.epoch;
+    if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
+      showWebglError(battle);
+      return;
+    }
+    battle.append(el('h1', 'heading', 'Loading...'));
+    focusHeading(battle);
+    const { pick, seed } = dailyFight(lead, date);
+    const startedMs = (this.deps.now ?? Date.now)();
+    preloadBattleModules()
+      .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
+        if (this.epoch !== mine) return;
+        const buttons = touchButtons(1, [isMeleeRace(pick.player)]);
+        const launch = launchArena({
+          arcadeLaunch, pick, seed, rush: false, cc: this.deps.flags.cc, buttons,
+          onResult: (res) => {
+            if (this.epoch !== mine) return;
+            const timeSec = Math.max(0, ((this.deps.now ?? Date.now)() - startedMs) / 1000);
+            const line = saveDailyResult(date, { won: res.outcome === 'win', timeSec }, this.deps.dailyStore);
+            this.showChallenges(lead, back, line);
+          },
+        });
+        const host = el('div');
+        host.id = 'game';
+        battle.replaceChildren(host);
+        this.game = createGame(host, launch);
+        host.append(...inVisualOrder(buttons));
+      })
+      .catch((e: unknown) => {
+        if (this.epoch !== mine) return;
+        showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
+      });
   }
 
   private showWon(r: TourRun): void {
