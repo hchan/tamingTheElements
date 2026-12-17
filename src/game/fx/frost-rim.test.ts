@@ -45,8 +45,16 @@ describe('frost rim', () => {
     f.img.enableFilters.mockImplementation(() => {
       throw new Error('x');
     });
-    expect(() => {
-      setFrostRim(f.sc, f.go, true);
-    }).not.toThrow();
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    try {
+      expect(() => {
+        setFrostRim(f.sc, f.go, true);
+      }).not.toThrow();
+      expect(f.img.enableFilters).toHaveBeenCalledOnce();
+      expect(f.addGlow).not.toHaveBeenCalled();
+      expect(debug).toHaveBeenCalledWith('frost rim unavailable', expect.any(Error));
+    } finally {
+      debug.mockRestore();
+    }
   });
 });
