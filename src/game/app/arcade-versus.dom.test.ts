@@ -362,7 +362,7 @@ describe('arcade versus screen', () => {
     vi.useFakeTimers();
     try {
       const p = keysHint(5000);
-      vi.advanceTimersByTime(7000);
+      vi.advanceTimersByTime(30000);
       expect(p.style.visibility).toBe('');
     } finally {
       vi.useRealTimers();

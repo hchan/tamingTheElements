@@ -7,8 +7,8 @@ import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
 export const ARCADE_KEYS_HINT_ID = 'arcadeKeysHint';
 /** How long the battle key hint stays before it fades out (the keys stay on the pause screen and Help). */
 const KEYS_HINT_MS = 8000;
-/** Shows the hint anyway when no FIGHT! banner ever ends (a round that starts mid-way); same as the first-run card's fallback. */
-const KEYS_HINT_FALLBACK_MS = 7000;
+/** Shows the hint anyway when no FIGHT! banner ever ends (a round that starts mid-way). Long on purpose: a slow machine (SwiftShader e2e) can take over 7 s to reach the banner and the fallback must not beat it. */
+const KEYS_HINT_FALLBACK_MS = 30000;
 
 /**
  * Both players' keys as words, along the bottom-left of a local two-player battle, just above the action bar (the bar is 80 of

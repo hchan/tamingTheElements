@@ -31,7 +31,7 @@ function run(rush: boolean, enemy: unknown = { id: 'foe' }) {
     arcadeLaunch, pick: {} as ArcadePick, seed: 7, rush, cc: false,
     buttons: {} as ReturnType<typeof touchButtons>, onResult: vi.fn(),
   });
-  return { launch, opts: opts as NonNullable<LaunchOpts>, arcadeLaunch, arcadeView };
+  return { launch, opts: opts as NonNullable<LaunchOpts> & { replays: NonNullable<NonNullable<LaunchOpts>['replays']> }, arcadeLaunch, arcadeView };
 }
 
 describe('launchArena', () => {
@@ -44,7 +44,7 @@ describe('launchArena', () => {
     const { opts, arcadeLaunch } = run(false);
     expect(arcadeLaunch).toHaveBeenCalledOnce();
     expect(opts.record).toBe(false);
-    await expect(opts.replays!.add({} as never)).rejects.toThrow('The Tour does not record replays');
+    await expect(opts.replays.add({} as never)).rejects.toThrow('The Tour does not record replays');
   });
 
   it('fades the stage and keeps the plain enemy without a rush', () => {

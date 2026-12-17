@@ -152,7 +152,7 @@ swap after its 30-tick telegraph, emits `patchEntered`/`patchLeft` and runs the 
 heroes at rocks (`rockStop`) and applies the air speed, `projectile.ts` removes shots at rocks (`shotBlocked`), `trap.ts` skips a Fire Bomb hit with a rock between blast and foe (`blastCover`, emits `blastBlocked` 86), and
 `applyArcadeHit` applies the fire patch with the capped total (`capDamage`).
 Stage hazards (`arcade/hazard.ts`, end of the `traps` slot; ideas/done/stage-selection-hazards.md): one telegraphed
-hazard per stage, a 1 s warning (`hazardWarn`) then the strike (`hazardStrike`, `hazardHit` per fighter hit): fire a lava
+hazard per stage, a 1 s (earth 2 s) warning (`hazardWarn`) then the strike (`hazardStrike`, `hazardHit` per fighter hit): fire a lava
 lane and earth a rockfall on a fighter (small per-mille damage, never a KO), water a tide and air a gust (a 1 px a tick
 drift, the gust 4 px on dashing or knocked-back fighters). `RenderArcade.hazard` carries it to the lazy `hazard-view` chunk.
 Elemental clash (`arcade/clash.ts`, the `collision` slot): overlapping projectiles of opposing teams clash by their
@@ -163,7 +163,7 @@ Tag team (FUN-DESIGN 2.6): the `swap` slot is the tag in Arcade. A tag needs the
 applies it and `RenderArcade.swapBlock(team, slot)` hands the same bits to the HUD), and books 150 game ticks; `performSwap` puts the partner at the outgoing character's spot and runs the tag entrance
 (`arcade/tag.ts`: 20 ticks of invulnerability, 60 after a KO auto-swap from the `death` slot, and the primary cast at
 once through the usual cast functions with its cooldown restored, so it is free; `tagIn`). The `rest` slot heals benched
-characters 1% of max HP every 10 game ticks up to the rest cap (the red life), and only while benched.
+characters 0.3% of max HP every 10 game ticks up to the rest cap (the red life), and only while benched.
 
 | # | System | Status |
 |---|---|---|
