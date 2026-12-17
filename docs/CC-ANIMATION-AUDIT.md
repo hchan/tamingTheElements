@@ -1,6 +1,6 @@
 # Crowd-control and status animation audit (2026-11-28)
 
-Audit slice of [ideas/done/crowd-control-animations.md](../ideas/done/crowd-control-animations.md). Presentation only; read-only
+Audit slice of [ideas/in-progress/crowd-control-animations.md](../ideas/in-progress/crowd-control-animations.md). Presentation only; read-only
 survey of `src/core/sim/systems/status.ts` (`StatusId`, lines 15-30) against the renderer. Rows 8 and 14-22 were refreshed against main `dbaf62844` (status-dot-view.ts since `d2c0e0c93`, bleed and static since `6c02d1d29`); other line numbers are as of main `70023c385` and may have drifted.
 
 ## What draws a status today

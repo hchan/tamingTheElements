@@ -12,49 +12,8 @@ function hasOpenSlice(text: string): boolean {
 
 const DONE_DIR = join(__dirname, '..', '..', 'ideas', 'done');
 
-/** Offenders present on 2026-12-17. This list may only shrink: never add a file; reword or reopen the idea instead. */
-const KNOWN_OFFENDERS = new Set<string>([
-  'archon-adept-summons.md',
-  'archon-apocalypse.md',
-  'archon-board-ai.md',
-  'archon-light-dark-cycle.md',
-  'archon-terrain-rules.md',
-  'archon-wraith-invisible.md',
-  'arena-floor-art-r2-minors-rest.md',
-  'bench-support-hud-feed.md',
-  'careful-cleanup-of-4060-files.md',
-  'check-pc-live-run-and-brief-switch.md',
-  'crowd-control-animations.md',
-  'dom-project-document-not-defined-flake.md',
-  'dynamic-weather-during-match.md',
-  'e2e-coverage-and-browsers.md',
-  'e2e-full-60s-timeouts-swiftshader-shots.md',
-  'efficiency-2026-11-22.md',
-  'giant-heroes-size-for-speed.md',
-  'idle-element-auras.md',
-  'keyboard-tab-order-flake.md',
-  'lobby-11-lobby-panel-polish.md',
-  'mvc-training-mode-assists.md',
-  'picker-bar-versus-partner-slot-red-1130.md',
-  'procedural-fx-hurl-rock-hoof-crash-visibility.md',
-  'qa-hit-feel-r34-r40.md',
-  'red-online-result-agreed.md',
-  'replays-and-training.md',
-  'sf-stage-backgrounds-crowds.md',
-  'sf-super-cinematics.md',
-  'sf-training-mode.md',
-  'solid-audit-remaining.md',
-  'support-bench-hud.md',
-  't8b-push-ledger-source.md',
-  'terrain-chips-water-raf-starve.md',
-  'test-pyramid-shift-e2e-down.md',
-  'tilemap-environments.md',
-  'training-frame-data-accuracy.md',
-  'turn-flip-shots-owed.md',
-  'weather-particle-art.md',
-  'wraith-shimmer-screenshot.md',
-  'wraith-veiled-echo-shot.md',
-]);
+/** Offenders present on 2026-12-17 (emptied the same day: 37 reopened to in-progress, 3 reworded). This list may only shrink: never add a file; reword or reopen the idea instead. */
+const KNOWN_OFFENDERS = new Set<string>([]);
 
 const offenders = readdirSync(DONE_DIR)
   .filter((f) => f.endsWith('.md'))
