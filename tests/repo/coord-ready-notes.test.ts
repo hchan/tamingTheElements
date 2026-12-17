@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { markMergedNotes, MERGED_MARK } from '../../tools/ci/coord-ready-notes';
 import { coordDir, showCoord } from '../../tools/ci/coord-state';
 
@@ -22,12 +21,17 @@ describe('markMergedNotes', () => {
     expect(markMergedNotes('- requeue branch z', () => true)).toBe('- requeue branch z');
   });
   it('showCoord marks merged notes in the ready.md block only', () => {
-    const common = mkdtempSync(join(tmpdir(), 'ready-notes-'));
-    mkdirSync(coordDir(common), { recursive: true });
-    writeFileSync(join(coordDir(common), 'ready.md'), `${note('wt-a')}\n`);
-    writeFileSync(join(coordDir(common), 'queue.md'), `${note('wt-a')}\n`);
-    const out = showCoord(common, 0, join(common, 'none.json'), () => '', (b) => b === 'wt-a');
-    expect(out.split('== ready.md ==')[1]?.split('== pc runs ==')[0]).toContain(MERGED_MARK);
-    expect(out.split('== queue.md ==')[1]?.split('== live.md ==')[0]).not.toContain(MERGED_MARK);
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    const common = mkdtempSync(join(resolve('.scratch'), 'ready-notes-'));
+    try {
+      mkdirSync(coordDir(common), { recursive: true });
+      writeFileSync(join(coordDir(common), 'ready.md'), `${note('wt-a')}\n`);
+      writeFileSync(join(coordDir(common), 'queue.md'), `${note('wt-a')}\n`);
+      const out = showCoord(common, 0, join(common, 'none.json'), () => '', (b) => b === 'wt-a');
+      expect(out.split('== ready.md ==')[1]?.split('== pc runs ==')[0]).toContain(MERGED_MARK);
+      expect(out.split('== queue.md ==')[1]?.split('== live.md ==')[0]).not.toContain(MERGED_MARK);
+    } finally {
+      rmSync(common, { recursive: true, force: true });
+    }
   });
 });
