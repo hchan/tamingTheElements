@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { gatePlacement, readsPcGate } from '../../tools/ci/nightly-sim';
@@ -58,5 +58,24 @@ describe('readsPcGate', () => {
     expect(r['nightly-diagnose.ts']).toBe(true);
     expect(r['nightly-fix-loop.ts']).toBe(false);
     expect(r['nightly-fix-prep.ts']).toBe(false);
+  });
+});
+
+describe('docs/PROCESS-FLOW.md Known gaps', () => {
+  const doc = readFileSync(join(REPO, 'docs/PROCESS-FLOW.md'), 'utf8');
+  const gaps = doc.slice(doc.indexOf('## Known gaps'));
+  it('lists the stages that read pc:gate exactly as readsPcGate does', () => {
+    const r = readsPcGate(join(REPO, 'tools/ci'));
+    const bullet = gaps.split('\n').find((l) => l.startsWith('- ') && l.includes('readsPcGate')) ?? '';
+    const [reads, not] = bullet.split('Three do not');
+    for (const [file, yes] of Object.entries(r)) {
+      expect({ file, inReads: (reads ?? '').includes(file) }).toEqual({ file, inReads: yes });
+      expect({ file, inNot: (not ?? '').includes(file) }).toEqual({ file, inNot: !yes });
+    }
+  });
+  it('agrees with OPTIMISTIC-CI.md that pc-gate-tick is installed', () => {
+    const oci = readFileSync(join(REPO, 'docs/OPTIMISTIC-CI.md'), 'utf8');
+    expect(oci).toMatch(/`dev\.tte\.pc-gate-tick`[^\n]*is installed/);
+    expect(gaps).not.toMatch(/pc-gate-tick`[^\n]*uninstalled/);
   });
 });
