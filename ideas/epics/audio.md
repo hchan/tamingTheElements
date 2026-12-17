@@ -15,8 +15,8 @@ Sound effects, music and generated sound.
 
 Member ideas, in suggested priority order (work them as separate small work packages):
 
-- [audio-and-music](../done/audio-and-music.md) (in progress): Music and sound layers. Per-stage music, KO music cut, adaptive intensity at low life, ability-specific sounds, volume sliders per bus.
-- [ai-generated-sound](../done/ai-generated-sound.md) (in progress): AI-generated sound effects and music. Today every cue is synthesised in the browser (src/game/audio/element-sfx.ts:
+- [audio-and-music](../done/audio-and-music.md): Music and sound layers. Per-stage music, KO music cut, adaptive intensity at low life, ability-specific sounds, volume sliders per bus.
+- [ai-generated-sound](../done/ai-generated-sound.md): AI-generated sound effects and music. Today every cue is synthesised in the browser (src/game/audio/element-sfx.ts:
 
 ## Bundles (2026-11-17)
 

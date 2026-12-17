@@ -25,7 +25,7 @@ describe('ideas/epics slice status vs idea folder', () => {
     }
   });
 
-  it('ratchet: stale in-progress tags on done ideas never grow (32 remain)', () => {
-    expect(new Set(staleStatus()).size).toBeLessThanOrEqual(32);
+  it('ratchet: stale in-progress tags on done ideas never grow (0 remain)', () => {
+    expect(new Set(staleStatus()).size).toBeLessThanOrEqual(0);
   });
 });
