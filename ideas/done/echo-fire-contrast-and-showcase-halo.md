@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-16
 sim: no
 size: S
@@ -21,3 +21,7 @@ Reproduced (menu-qhd-2560x1440.png, crop showcase-rokcore-2560-crop.png). The sh
 
 ## Progress
 - 2026-12-16: item 2 done for rokcoreLarge.png only (tools/assets/matte-showcase-large.py, source kept as .rokcore.source.png): speckle/fog wisps removed, feathered, defringed; ourothLarge and wisperaLarge checked, clean, untouched. Crops in imgWorkArea/verdicts/echo-fire-contrast-and-showcase-halo/ (showcase-rokcore-before-after-side.png).
+
+## Art director verdict (2026-12-17)
+
+APPROVE rokcoreLarge re-matte (3e0601cd0). Side-by-side at 2560x1440: leg speckle and fog wisps gone, olive edge weaker, subject pixels untouched, no redesign, no regression. Gain is modest (ring luma flat 43.9 to 43.5); beats shipped. Ouroth and Wispera Large left as is (clean). Echo on Fire needs no change (luma 191 vs floor 46). Done.
