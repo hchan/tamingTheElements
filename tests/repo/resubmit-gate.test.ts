@@ -13,14 +13,14 @@ afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 function run(args: string[], cmd?: string) {
   return spawnSync('sh', [SCRIPT, ...args], {
     encoding: 'utf8',
-    timeout: 15000,
+    timeout: 30000,
     env: { ...process.env, ...(cmd ? { TTE_RESUBMIT_CMD: cmd } : {}) },
   });
 }
 
 describe('tools/ci/resubmit-gate.sh', () => {
   it('parses with sh -n', () => {
-    expect(spawnSync('sh', ['-n', SCRIPT]).status).toBe(0);
+    expect(spawnSync('sh', ['-n', SCRIPT], { timeout: 15000 }).status).toBe(0);
   });
 
   it('prints usage and exits 2 without an argument', () => {
@@ -57,5 +57,31 @@ describe('tools/ci/resubmit-gate.sh', () => {
     expect(log.trimEnd().endsWith('rc=0')).toBe(true);
     expect(r.stdout.match(/wait used \d+s/g)).toHaveLength(2);
     expect(existsSync(marker)).toBe(true);
+  });
+});
+
+describe('resubmit-gate.sh gate-result.json', () => {
+  function repoWt(name: string): string {
+    const wt = mkdtempSync(join(scratch, `${name}-`));
+    mkdirSync(join(wt, 'node_modules'));
+    const g = (...a: string[]) => spawnSync('git', a, { cwd: wt, encoding: 'utf8', timeout: 15000 });
+    g('init', '-q');
+    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x');
+    return wt;
+  }
+  const head = (wt: string) => spawnSync('git', ['rev-parse', 'HEAD'], { cwd: wt, encoding: 'utf8', timeout: 15000 }).stdout.trim();
+  const result = (wt: string) => JSON.parse(readFileSync(join(wt, '.scratch/gate-result.json'), 'utf8')) as { exit: number; sha: string };
+
+  it('writes {exit, sha} for a failing gate', () => {
+    const wt = repoWt('c');
+    expect(run([wt], 'exit 3').status).toBe(3);
+    expect(result(wt)).toMatchObject({ exit: 3, sha: head(wt) });
+  });
+
+  it('records the final exit after an rc 75 retry', () => {
+    const wt = repoWt('d');
+    const marker = join(wt, 'seen');
+    expect(run([wt], `if [ -f '${marker}' ]; then exit 0; fi; : > '${marker}'; exit 75`).status).toBe(0);
+    expect(result(wt)).toMatchObject({ exit: 0, sha: head(wt) });
   });
 });
