@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { OPEN_SLICE } from '../../tools/ci/idea-move';
 
 // ideas/README.md and tools/ci/pool-check-next.ts: a bullet `- OPEN slice...` marks an idea as part-done.
 // An idea moved to ideas/done with such a bullet was moved too early (twice on 2026-12-17).
-const OPEN_SLICE = /^\s*[-*]\s*OPEN slice\b/;
 
 function hasOpenSlice(text: string): boolean {
   return text.split('\n').some((l) => OPEN_SLICE.test(l));
