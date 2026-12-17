@@ -57,6 +57,9 @@ if [ -z "$subject" ]; then
   tip=$(git log -1 --format=%s "$branch" --) || exit 1
   subject="Merge $tip"
 fi
+# Hint (not a refusal) when the branch deletes test files and the tip subject lacks split/delete/remove/drop/move: the runner would give rc=9.
+tipsub=$(git log -1 --format=%s "$branch" --)
+git diff --diff-filter=D --name-only "main...$branch" -- 2>/dev/null | grep '\.test\.ts$' | (cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-test-delete-hint.ts "$branch" "$tipsub") || true
 if ! printf '%s\t%s\n' "$branch" "$subject" >> "$queue"; then
   echo "mq-add: FAILED to append $branch to $queue; the branch is NOT queued" >&2
   exit 1
