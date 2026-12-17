@@ -14,6 +14,7 @@ import { damageDecreasePct } from './status';
 import type { EventSink } from '../events';
 import { isArcade, now } from '../clock';
 import { applyArcadeHit } from './arcade/hit';
+import { enemyAssistant, hitAssistant } from './arcade/assist-hit';
 import { bufferedCmd, onArcadeCast } from './arcade/buffer';
 import { checkPerfectDodge } from './arcade/dash';
 import { isSilenced } from './arcade/cc-state';
@@ -250,15 +251,42 @@ function updateMelee(world: SimWorld, sink: EventSink, id: number, tick: number)
   if (isArcade(s)) devilMeleeHit(s, sink, id);
   if (isArcade(s)) minionMeleeHit(s, sink, id);
   const victim = controlledId(world, 1 - (s.team[id] ?? 0));
-  if (victim < 0) return;
-  const box: Aabb = { x: s.x[victim] ?? 0, y: s.y[victim] ?? 0, w: s.w[victim] ?? 0, h: s.h[victim] ?? 0 };
   const mine: Aabb = { x: s.x[id] ?? 0, y: s.y[id] ?? 0, w: s.w[id] ?? 0, h: s.h[id] ?? 0 };
-  if (isInvulnerable(s, victim)) {
-    // Arcade only: a melee swing through an invulnerable dasher is a perfect dodge (dash payoff, SIM_VERSION 50).
-    if (aabbOverlap(mine, box)) checkPerfectDodge(s, sink, id, victim, true);
-    return;
+  if (victim >= 0) {
+    const over = aabbOverlap(mine, { x: s.x[victim] ?? 0, y: s.y[victim] ?? 0, w: s.w[victim] ?? 0, h: s.h[victim] ?? 0 });
+    if (isInvulnerable(s, victim)) {
+      // Arcade only: a melee swing through an invulnerable dasher is a perfect dodge (dash payoff, SIM_VERSION 50).
+      if (over) {
+        checkPerfectDodge(s, sink, id, victim, true);
+        return;
+      }
+    } else if (over) {
+      const mask = s.hitMask[id] ?? 0;
+      meleeHit(world, sink, id, victim);
+      if ((s.hitMask[id] ?? 0) !== mask) return; // the active hero was hit (it is hit first)
+    }
   }
-  if (aabbOverlap(mine, box)) meleeHit(world, sink, id, victim);
+  if (s.assist.length !== 0) meleeAssistHit(world, sink, id, mine, tick);
+}
+
+/**
+ * Assist is hittable (flag yAssist, dark): a swing that did not hit the active hero this tick hits the enemy assistant it
+ * overlaps (`arcade/assist-hit.ts`), once per swing (Hurricane: on its own interval, halving as usual). The attacker is
+ * chosen as `applyHit` does. A Snag does damage only (no root).
+ */
+function meleeAssistHit(world: SimWorld, sink: EventSink, id: number, mine: Aabb, tick: number): void {
+  const s = world.state;
+  const foe = enemyAssistant(s, s.team[id] ?? 0);
+  if (foe < 0 || !aabbOverlap(mine, { x: s.x[foe] ?? 0, y: s.y[foe] ?? 0, w: s.w[foe] ?? 0, h: s.h[foe] ?? 0 })) return;
+  const defId = s.defId[id] ?? 0;
+  const last = s.hitMask[id] ?? 0;
+  const hurricane = defId === HURRICANE;
+  if (last !== 0 && (!hurricane || tick - (last - 1) <= ((ABILITY_DEFS[defId] as AbilityDefB).damageIntervalTicks ?? 0))) return;
+  const caster = s.owner[id] ?? 0;
+  const attacker = controlledId(world, s.team[caster] ?? 0);
+  hitAssistant(s, sink, id, attacker >= 0 ? attacker : caster, foe, s.hp[id] ?? 0, defId);
+  s.hitMask[id] = hurricane ? tick + 1 : HIT;
+  if (hurricane) s.hp[id] = (s.hp[id] ?? 0) / 2;
 }
 
 function updateEffect(world: SimWorld, id: number, tick: number): void {

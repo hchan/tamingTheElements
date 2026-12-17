@@ -30,3 +30,4 @@ Reordering float ops in T1 shifts hashes; benched heroes keep w/h so check expli
 
 ## Progress
 - T1 done 2026-12-16: `arcadeHitAmount` and `isTrapDef` extracted in `arcade/hit.ts`, hash-neutral, `hit-amount.test.ts` added.
+- T2 done 2026-12-17 (dark, flag yAssist): `arcade/assist-hit.ts` (`enemyAssistant`, `hitAssistant`, `shotHitsAssistant`) wired into `projectile.ts` and `melee.ts`; `assist-hit.test.ts`; FUN-DESIGN 2.31b line. Uses the existing `ASSIST_DAMAGE_TAKEN_PM` (the `ASSIST_HIT_TAKEN_PM` name above was never added). SIM_VERSION 166, goldens unchanged. T3 open.

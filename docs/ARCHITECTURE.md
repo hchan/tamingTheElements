@@ -101,7 +101,8 @@ Real files: input in `src/game/input/keyboard-agent.ts`; agents in `src/core/age
   [FUN-DESIGN.md](FUN-DESIGN.md) section 2.1). **Length 0 in Classic**, so it adds no bytes to the hash or snapshot.
 - `SimState.assist`: the dark assist block (`AssistE` per entity: variant; `AssistT` per team: readyAt, assistant, phase,
   phaseUntil, pressTick; `state.ts`). **Length 0 unless Arcade and `yAssist`**, so it adds nothing to the hash; the input
-  buffer and `assistStep` (`systems/arcade/assist.ts`, `assist-phase.ts`) read and write it.
+  buffer and `assistStep` (`systems/arcade/assist.ts`, `assist-phase.ts`) read and write it; `assist-hit.ts` (the assistant
+  as a second hurtbox for enemy melee and shots) reads it and ends the phase.
 - `EntityFlag` bits: alive, translucent, frozen, captured, benched, dead. Free slots are derived from the alive flag, so the
   allocator (`src/core/sim/alloc.ts`, lowest free id first) needs no extra state. `src/core/sim/world.ts` wraps the state with
   the walkable arena: Classic the legacy `DEFAULT_ARENA` (y 100..720), Arcade `arcadePlayfield()` (y 200..640, between the
@@ -212,7 +213,7 @@ a pure function of the tick and are never stored in state ([ADR 0009](adr/0009-e
 `moved, blocked, damage, died, swapped, captured, captureFailed, matchEnded` (Classic, kinds 1..30), plus the Arcade-only
 `hitStop` (40), `hitConfirmed` (41), `comboEnded` (42), `meterLevel` (49), `superStarted` (50), `superEnded` (51) and
 `roundStarted` (53), `fight` (54), `ko` (55), `timeOver` (56), `roundEnded` (57), `recovered` (58) and the kinds 43..48, 52 and 59..92
-(guard/parry/dash/clash, `tagIn`, weather, terrain, patches, charge, `snag`, traps, elemental casts, hazards, crowd control, damage over time, runs, gems, the dark Apocalypse, the dark air-patch `projectileDiverted` 89, the dark assist `assistCalled`, `assistCast`, `assistEnded` 90..92 from `systems/arcade/assist.ts`; the full table is `src/core/sim/events.ts`)
+(guard/parry/dash/clash, `tagIn`, weather, terrain, patches, charge, `snag`, traps, elemental casts, hazards, crowd control, damage over time, runs, gems, the dark Apocalypse, the dark air-patch `projectileDiverted` 89, the dark assist `assistCalled`, `assistCast`, `assistEnded` 90..92 from `systems/arcade/assist.ts` (`assistEnded` also from `assist-phase.ts` and `assist-hit.ts`); the full table is `src/core/sim/events.ts`)
 ([FUN-DESIGN.md](FUN-DESIGN.md) section 2.1). Consumers (`src/game/fx/event-fx.ts`,
 `src/game/audio/audio-manager.ts`) dedupe by this id, so rewinding or re-stepping never doubles an effect. In Arcade,
 `EventFx` drives hit feedback from `hitConfirmed` (flash, sparks by strength, damage number) and the `hitStop` after it
