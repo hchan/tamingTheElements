@@ -124,7 +124,7 @@ describe('weather swap (rule: a cast swaps the stage and patches after a 30 tick
     const ev = run(w, WEATHER_TICKS + 20);
     expect(of(ev, K.weatherEnded)).toHaveLength(1);
     expect(stageOf(w.state)).toBe(FIRE);
-    expect(patches(w).length).toBeGreaterThan(0);
+    expect(patches(w)).toHaveLength(4);
     const kept = patches(w);
     run(w, 100);
     expect(patches(w)).toEqual(kept);
