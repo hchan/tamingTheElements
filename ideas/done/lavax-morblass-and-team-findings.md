@@ -90,4 +90,4 @@ Follow-ups (for an Opus planner, sim data, so not built here):
 
 ## Done (2026-11-29, stale sweep)
 
-Analysis-only idea, closed: the 2026-11-28 findings record that the team-gap WP is obsolete (see [lavax-team-weakness](lavax-team-weakness.md), done) and the 1v1 pairing is accepted as a hard counter. The optional clash-immune follow-up is filed as [lavax-clash-immune-shot](../brainstorm/lavax-clash-immune-shot.md).
+Analysis-only idea, closed: the 2026-11-28 findings record that the team-gap WP is obsolete (see [lavax-team-weakness](lavax-team-weakness.md), done) and the 1v1 pairing is accepted as a hard counter. The optional clash-immune follow-up is filed as [lavax-clash-immune-shot](lavax-clash-immune-shot.md).

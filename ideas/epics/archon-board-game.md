@@ -26,7 +26,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [archon-handicap-and-concede](../done/archon-handicap-and-concede.md)
 - [archon-projectile-steering](../done/archon-projectile-steering.md)
 - [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
-- [summon-temporary-minions](../brainstorm/summon-temporary-minions.md)
+- [summon-temporary-minions](../done/summon-temporary-minions.md)
 
 ## Bundles (2026-11-17)
 
@@ -44,7 +44,7 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 
 ### AR-2 Pieces, power points and summons
 
-- Members: [archon-power-points](../done/archon-power-points.md), [archon-adept-summons](../done/archon-adept-summons.md), [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md), [archon-wraith-invisible](../done/archon-wraith-invisible.md), [summon-temporary-minions](../brainstorm/summon-temporary-minions.md)
+- Members: [archon-power-points](../done/archon-power-points.md), [archon-adept-summons](../done/archon-adept-summons.md), [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md), [archon-wraith-invisible](../done/archon-wraith-invisible.md), [summon-temporary-minions](../done/summon-temporary-minions.md)
 - Size: L
 - Shared files: src/core/board/*, src/core/data/*
 - Flags: SIM, OWNER-GATED
