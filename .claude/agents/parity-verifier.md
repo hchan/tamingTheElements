@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
-You judge parity. You never edit files and never open `war/WEB-INF/user.properties`.
+You judge parity. You never edit files and never open the legacy `user.properties` credentials file (tag `legacy-crafty-1.0`).
 
 ## Procedure
 

@@ -41,7 +41,7 @@ Every background task you started (a `wait-until.sh`, a backgrounded `pnpm e2e` 
 
 - No `git push` or `git tag`. Commit only locally in your worktree, once, before gates (step 6).
 - No use of the system temp directory; use the worktree `.scratch/`.
-- Never open, cat, grep or print `war/WEB-INF/user.properties`.
+- Never open, cat, grep or print the legacy `user.properties` credentials file (tag `legacy-crafty-1.0`).
 - Do not edit files outside the WP list.
 - No new dependencies beyond those the WP names.
 - Do not delete or modify anything under `imgWorkArea/` or `visio/` (except in `ret-*` and `art-*` WPs). The legacy game lives only in git tag `legacy-crafty-1.0` and the gitignored `.oracle/` (`pnpm oracle:restore`).
