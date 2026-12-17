@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-17
 priority: medium
 size: S
@@ -16,4 +16,4 @@ line pattern as `tools/ci/pool-check-next.ts`. 40 existing offenders sit in a sh
 ## Progress
 
 - DONE slice: test plus allow-list of the 40 existing offenders.
-- OPEN slice: reword or reopen each allow-listed idea, then delete its entry from the allow-list.
+- DONE slice: reworded or reopened each allow-listed idea and emptied the allow-list (0e1a7477f).
