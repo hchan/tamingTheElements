@@ -127,7 +127,10 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
 `merge:queue` safety (2026-11-28): when the post-merge check fails, the failing step is re-run on the pre-merge parent (throwaway worktree
 in `.scratch/merge-queue-parent`). Passes there: the merge introduced the red, so it is undone with `git reset --hard <pre>` (only if HEAD is
 still that merge; local, unpushed), `merge:queue: reverted; new red: <step>` is printed with the output tail, and the exit code is **7**.
-Fails there too: the merge stays and the message says pre-existing. If every conflicted path is under `ideas/`, the bodies are unioned
+Fails there too: the merge stays and the message says pre-existing. Repo-test guard (2026-12-17, four cross-test reds landed that day):
+when the cheap check is green and the diff touches `tests/`, `docs/`, `ideas/`, `tools/ci` or `src/**/*.test.ts`, `merge:queue` also runs
+`vitest run --project repo --reporter=json`; on a failure it runs the same project on the pre-merge parent and resets main with exit **21**
+(`EXIT_NEW_REPO_RED`) only for tests that fail after the merge but not on the parent (environmental reds stay warn-only). If every conflicted path is under `ideas/`, the bodies are unioned
 (one front matter, `status:` matching the folder) and the merge continues; any other conflict still aborts (exit 4).
 
 `pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"` always takes the merge lock (a second merge is refused),
