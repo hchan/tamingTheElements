@@ -54,7 +54,8 @@ describe('handshake', () => {
     expect(decodeHello(big)).toBeUndefined();
     for (let i = 0; i < 300; i++) {
       const junk = Uint8Array.from({ length: i % 60 }, (_, k) => (k * 37 + i * 11) & 255);
-      expect(() => decodeHello(junk)).not.toThrow();
+      // junk never carries the magic, so it decodes to exactly undefined (no throw)
+      expect(decodeHello(junk)).toBeUndefined();
     }
   });
 });

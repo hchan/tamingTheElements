@@ -69,7 +69,10 @@ describe('packet wire format', () => {
         x = (Math.imul(x, 1103515245) + 12345) >>> 0;
         buf[j] = x >>> 24;
       }
-      expect(() => decodePacket(buf)).not.toThrow();
+      const p = decodePacket(buf);
+      if (buf.length < 12) expect(p).toBeUndefined();
+      // anything accepted must re-encode to exactly the same bytes
+      if (p) expect(Array.from(encodePacket(p))).toEqual(Array.from(buf));
     }
   });
 });
