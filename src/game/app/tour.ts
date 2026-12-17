@@ -23,8 +23,10 @@ import { grantReward } from './bonus-stage-store';
 import { appendEarnedTitle } from './tour-summary';
 import { bonusResultCard, lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, recordTourClear } from './tour-clears';
-import { challengesCard, dailyFight, leadHero } from './tour-challenges';
+import { beginTourSurvival, challengesCard, dailyFight, leadHero, survivalRoundSeed } from './tour-challenges';
 import { saveDailyResult } from './daily-best-line';
+import { survivalPick, survivalStep, type SurvivalCtx } from './arcade-survival';
+import { survivalBest } from '../platform/survival-best';
 import { todayUtc } from './daily-pick';
 import { browserTourStorage, clearRun, loadRun, saveRun, type TourStorage } from './tour-store';
 
@@ -43,6 +45,8 @@ export interface TourDeps {
   readonly now?: () => number;
   /** Where the Daily Challenge best is kept (default: the browser store). */
   readonly dailyStore?: Parameters<typeof saveDailyResult>[2];
+  /** Where the best Survival streak is kept (default: the browser store). */
+  readonly survivalStore?: Parameters<typeof survivalBest>[0];
 }
 
 /** How long the versus splash stays before the match starts. */
@@ -145,9 +149,57 @@ class TourController {
   }
 
   /** The Challenges card; `back` returns to the card it was opened from. `result` is the share line of the fight just played. */
-  private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string): void {
+  private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string, resultNote?: string): void {
     const date = todayUtc((this.deps.now ?? Date.now)());
-    this.show(challengesCard({ lead, date, store: this.deps.dailyStore, result, onDaily: () => { if (lead) this.startDaily(lead, date, back); }, onBack: back }));
+    this.show(challengesCard({
+      lead, date, store: this.deps.dailyStore, result, resultNote,
+      survivalBest: survivalBest(this.deps.survivalStore),
+      onDaily: () => { if (lead) this.startDaily(lead, date, back); },
+      onSurvival: () => {
+        if (!lead) return;
+        const seed = this.deps.flags.seed ?? (this.deps.now ?? Date.now)() >>> 0;
+        this.startSurvivalRound(lead, back, seed, beginTourSurvival(lead, seed));
+      },
+      onBack: back,
+    }));
+  }
+
+  /** One Survival round on the lead hero: a win starts the next round (life carried), the first loss ends the run and shows the share line and the best. Never recorded as a replay. */
+  private startSurvivalRound(lead: CharacterId, back: () => void, seed: number, ctx: SurvivalCtx): void {
+    const battle = el('div');
+    battle.id = 'battle';
+    this.show(battle);
+    const mine = this.epoch;
+    if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
+      showWebglError(battle);
+      return;
+    }
+    battle.append(el('h1', 'heading', 'Loading...'));
+    focusHeading(battle);
+    const pick = survivalPick(ctx);
+    preloadBattleModules()
+      .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
+        if (this.epoch !== mine) return;
+        const buttons = touchButtons(1, [isMeleeRace(pick.player)]);
+        const launch = launchArena({
+          arcadeLaunch, pick, seed: survivalRoundSeed(seed, ctx.run.round), rush: false, cc: this.deps.flags.cc, buttons,
+          onResult: (res) => {
+            if (this.epoch !== mine) return;
+            const step = survivalStep({ flags: { seed }, now: this.deps.now ?? Date.now, survivalStore: this.deps.survivalStore }, ctx, res);
+            if (step.next) this.startSurvivalRound(lead, back, seed, step.next);
+            else this.showChallenges(lead, back, step.line, step.note);
+          },
+        });
+        const host = el('div');
+        host.id = 'game';
+        battle.replaceChildren(host);
+        this.game = createGame(host, launch);
+        host.append(...inVisualOrder(buttons));
+      })
+      .catch((e: unknown) => {
+        if (this.epoch !== mine) return;
+        showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
+      });
   }
 
   /** One Daily Challenge fight on the lead hero: never recorded as a replay; the result saves the day's best and returns to the card. */
