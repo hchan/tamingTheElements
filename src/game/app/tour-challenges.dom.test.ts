@@ -5,7 +5,7 @@ import { ARCADE_RACES, DEFAULT_PICK } from './arcade-pick';
 import { dailyChallenge } from './daily-challenge';
 import { dailyPick } from './daily-pick';
 import { saveDailyResult } from './daily-best-line';
-import { beginTourSurvival, challengesCard, dailyFight, leadHero, survivalRoundSeed } from './tour-challenges';
+import { beginTourSurvival, challengesCard, dailyFight, ladderFight, leadHero, survivalRoundSeed } from './tour-challenges';
 import { serializeRun, startRun } from './tour-model';
 import { TOUR_KEY } from './tour-store';
 import { seedForStage } from './tour-match';
@@ -116,6 +116,35 @@ describe('beginTourSurvival', () => {
     expect(a.foes.every((i) => ARCADE_RACES[i] !== A)).toBe(true);
     expect(a.run).toEqual({ round: 1, wins: 0, over: false });
     expect(survivalRoundSeed(11, 1)).not.toBe(survivalRoundSeed(11, 2));
+  });
+});
+
+describe('Ladder in the Challenges card', () => {
+  it('has a Ladder button, disabled with the needs-a-lead label without a lead, showing the rung', () => {
+    const none = challengesCard({ lead: undefined, date: DATE, onDaily: vi.fn(), onBack: vi.fn() });
+    const b = none.querySelector<HTMLButtonElement>('#tourLadder');
+    expect(b?.disabled).toBe(true);
+    expect(b?.textContent).toContain('needs a lead hero');
+    const onLadder = vi.fn();
+    const card = challengesCard({ lead: A, date: DATE, season: '2026-S4', ladderRung: 9, onLadder, onDaily: vi.fn(), onBack: vi.fn() });
+    card.querySelector<HTMLButtonElement>('#tourLadder')?.click();
+    expect(onLadder).toHaveBeenCalledTimes(1);
+    expect(card.textContent).toContain('Rung 9 of 20');
+  });
+
+  it('ladderFight is fixed by season and rung, never fights the lead, and the tier sets the level', () => {
+    const f = ladderFight(A, '2026-S4', 3);
+    expect(ladderFight(A, '2026-S4', 3)).toEqual(f);
+    expect(f.pick.enemy).not.toBe(A);
+    expect(f.pick.level).toBe('easy');
+    expect(ladderFight(A, '2026-S4', 10).pick.level).toBe('normal');
+    expect(ladderFight(A, '2026-S4', 18).pick.level).toBe('hard');
+    expect(ladderFight(A, '2026-S4', 4).seed).not.toBe(f.seed);
+  });
+
+  it('shows a Ladder result line once', () => {
+    const card = challengesCard({ lead: A, date: DATE, result: 'Ladder 2026-S4: rung 4 of 20', resultNote: 'Up a rung!', onDaily: vi.fn(), onBack: vi.fn() });
+    expect(card.textContent.split('Ladder 2026-S4: rung 4 of 20').length).toBe(2);
   });
 });
 

@@ -35,6 +35,7 @@
     "tour-windup.spec.ts": "P1",
     "tour-challenges-daily.spec.ts": "P1",
     "tour-challenges-survival.spec.ts": "P1",
+    "tour-challenges-ladder.spec.ts": "P1",
     "tour-map-regions.spec.ts": "P2",
     "picker-1920.spec.ts": "P2",
     "tour-card-portraits.spec.ts": "P2",
