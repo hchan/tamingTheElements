@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-13
 priority: medium
 ---
@@ -57,3 +57,6 @@ No small non-sim, non-art slice remains; nothing forced. Open slices:
 
 ## Progress (charge/dash melee use cases)
 - 2026-12-15: docs/design/action-bar-kits.md section 7 holds the per-element Charge/Dash melee use-case table (gap-close, combo extender, dodge into counter, armour or knockback), grounded in today's sim; `tests/repo/action-bar-charge-dash-doc.test.ts` pins the hero rows to `HERO_STYLE` and the numbers to `arcade.ts`. Still open: the usage check (sim data) and any per-hero Charge/Dash abilities (sim).
+
+## Progress (WP1 consolidated design doc)
+- 2026-12-17: WP1 restated as one sliced build order in [docs/design/action-bar-hero-kits.md](../../docs/design/action-bar-hero-kits.md) (common-slot layout and hotkeys, 12-hero table with live or dark status, slices S1 to S9 with files and sim impact). Docs only; each later slice is briefed from that doc one at a time.

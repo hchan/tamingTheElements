@@ -15,6 +15,11 @@ describe('wp-implementer leaves no background waits', () => {
     expect(text).toMatch(/stop each one you started/);
   });
 
+  it('says to report the result of a pending run, or that it was killed', () => {
+    expect(text).toContain('Never end a turn while a background run you started is pending');
+    expect(text).toContain('report its result, or say it was killed');
+  });
+
   it('requires "background tasks left: none" in the report', () => {
     expect(text).toContain('background tasks left: none');
   });
