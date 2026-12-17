@@ -79,7 +79,7 @@ describe('createSynth', () => {
     const s = createSynth(ctx);
     let played = 0;
     while (s.play('cleanse', 'water', 1)) played++;
-    expect(played).toBeGreaterThan(0);
+    expect(played).toBe(Math.floor(MAX_SFX_VOICES / VOICES.water.cleanse.length));
     expect(s.active()).toBeLessThanOrEqual(MAX_SFX_VOICES);
     state.time = 10;
     expect(s.play('click', 'water', 1)).toBe(true);
@@ -96,7 +96,7 @@ describe('createSynth', () => {
     wrap('createGain'); wrap('createOscillator'); wrap('createBufferSource'); wrap('createBiquadFilter');
     const s = createSynth(ctx, {});
     expect(s.play('hit', 'fire', 1)).toBe(true);
-    expect(s.active()).toBeGreaterThan(0);
+    expect(s.active()).toBe(VOICES.fire.hit.length);
     expect(all.some((n) => n.d === 0)).toBe(true);
     s.dispose();
     expect(all.length).toBeGreaterThan(1);
