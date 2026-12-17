@@ -130,6 +130,6 @@ The router exit table. Codes come from `E2E_EXITS` in `tools/ci/e2e-result.ts`; 
 
 ## Known gaps
 
-- No nightly stage reads `pc:gate` status yet: `readsPcGate` in `tools/ci/nightly-sim.ts` finds no mention in `nightly-push.ts`, `nightly-collect-precheck.ts`, `nightly-diagnose.ts`, `nightly-diagnose-slot.ts`, `nightly-fix.ts`, `nightly-fix-loop.ts` or `nightly-fix-prep.ts`, so a PC freeze does not change the night. A slice for this (B1) is in flight.
+- Four nightly stages read `pc:gate` status (`readsPcGate` in `tools/ci/nightly-sim.ts`): `nightly-push.ts`, `nightly-diagnose.ts`, `nightly-diagnose-slot.ts` and `nightly-fix.ts`. Three do not: `nightly-collect-precheck.ts`, `nightly-fix-loop.ts` and `nightly-fix-prep.ts`, so a PC freeze does not change those.
 - `gate:commit` is placed on the Mac in `tools/ci/offload-routes.json`, while `pc:gate` runs `gate:commit` on the PC (the nightly precheck and push gate run it in `.scratch/nightly-wt` on the Mac). The two can disagree on the same sha. The `unit-gate` row in the same file places the vitest part on the PC first.
-- `dev.tte.pc-gate-tick` is defined in `tools/ci/nightly-install.ts` (`PC_GATE_JOB`, installed by default) but is uninstalled on this machine at the owner's request; the coordinator tick runs the gate, and `pnpm nightly:install` would re-add it. See "Known gaps" in [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md).
+- `dev.tte.pc-gate-tick` (`PC_GATE_JOB` in `tools/ci/nightly-install.ts`, every 300 s) is installed by `pnpm nightly:install` and runs `pc:gate tick`, as [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md) "Known gaps" says.
