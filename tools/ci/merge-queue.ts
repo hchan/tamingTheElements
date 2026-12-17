@@ -17,6 +17,8 @@ import { alreadyMerged, busyFromLsof, cleanupPlan, dirtyMainMessage, resetRefusa
 import { addHeld, heldLine, readHeld, retryHeld, writeHeld } from './merge-held-pure';
 import { runRecentTests } from './merge-queue-recent';
 import { ideaShipsNoteInRepo } from './merge-queue-idea-note';
+import { ideaMovesFromNameStatus, repointMovedIdeaLinks } from './merge-queue-idea-links';
+import { loadIdeaFiles } from './idea-move';
 import { silentRevertMessage, silentRevertsInRepo } from './merge-queue-revert-guard';
 import { EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
 import { parseArgs, headNotMainMessage, mergeMessage, TRAILER, type Args } from './merge-queue-args';
@@ -356,7 +358,23 @@ function runOnParent(parent: string, step: string[]): { passed: boolean; out: st
   }
 }
 
+/** Repoints ideas/ links to ideas the branch moved between folders, amending the merge commit (nothing else is touched). */
+function repointMovedIdeas(pre: string): void {
+  const moves = ideaMovesFromNameStatus(git(['diff', '-M', '--name-status', '--diff-filter=R', pre, 'HEAD', '--', 'ideas/']).split('\n').filter(Boolean));
+  if (!moves.length) return;
+  const upd = repointMovedIdeaLinks(loadIdeaFiles('ideas'), moves);
+  const names = Object.keys(upd);
+  if (!names.length) return;
+  for (const k of names) {
+    writeFileSync(`ideas/${k}`, upd[k] as string);
+    git(['add', `ideas/${k}`]);
+  }
+  git(['commit', '--amend', '--no-edit']);
+  console.log(`merge:queue: repointed idea links to moved ideas in ${names.join(', ')}`);
+}
+
 async function afterMerge(args: Args, changed: string[], pre: string): Promise<number> {
+  if (git(['rev-parse', 'HEAD']).trim() !== pre) repointMovedIdeas(pre);
   const mergeSha = git(['rev-parse', 'HEAD']).trim(); // the merge commit we made; every reset below re-reads HEAD and requires it to equal this
   if (mergeSha !== pre) {
     const revMsg = silentRevertMessage(args.branch, silentRevertsInRepo(process.cwd(), pre, args.branch, (f) => ADDITIVE_FILES.includes(f) || f === OWED_LEDGER || f.startsWith('ideas/')));
