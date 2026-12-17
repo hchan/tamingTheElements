@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors, newGameToGarrison } from './parity/helpers';
-import { ARENA_READY, waitFor } from './support/wait';
+import { waitFor, waitForArena } from './support/wait';
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
 
@@ -28,7 +28,7 @@ test('new game -> garrison -> battle renders the arena, pause works, exit leaves
   await page.locator('#enterPracticeContainer').click();
 
   await page.locator('#game canvas').waitFor();
-  await waitFor(page, 'arena scene is up', ARENA_READY);
+  await waitForArena(page);
   expect(await page.evaluate<string>(`window.__TTE__.state().route`)).toBe('#loading');
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBeGreaterThan(0);
 
