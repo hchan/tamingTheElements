@@ -21,3 +21,12 @@ Nightly full e2e (sha d2d4b1c) failed `tests/e2e/online-result.spec.ts:166`: ban
 
 - DONE slice: rerun 3x on main, classify (not reproduced).
 - OPEN slice: stress run `pnpm e2e:flake --repeat 20 --grep "both pages end a short match"` (PC only); if it fails some repeats, consider a larger stall timeout in the rig or a wait on both pages' ready state before ticking. Watch the next nightly.
+
+## Verification 2026-12-17 (main c15c5c0, PC short lane)
+
+- All of the fix content is already on main (branch worktree-agent-a92e813ff0dbecdfc only adds this idea file; quickmenu-click-flake-1216 fix 761a69786 is on main).
+- Round 1: `--repeat-each 10` whole spec: router exit 124 (timeout, no report), 29 of 30 completed runs passed, 1 failed (target test, 35.8 s).
+- Round 2: `--grep "both pages end a short match" --repeat-each 10`: 9 passed, 1 flaky (failed once with "Connection lost. The match ended with no winner.", passed on retry). PC load1 avg 20.6, max 24.4.
+  VERDICT: PUSH OK: no new repeating P0/P1 red.
+  e2e ran on: PC (queue job raw-20261217-070144-short-37e60c, short lane, sha 6aa5a13 = snapshot of HEAD c15c5c0) -> exit 0
+- Classification: load/timing in the in-process rig (lockstep stall timeout under PC load), not server-side. Flake rate about 1 in 10 under load, so NOT moved to done; the OPEN slice (larger stall timeout in the rig or a wait on both pages' tick progress) remains.
