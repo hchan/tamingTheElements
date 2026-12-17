@@ -1,12 +1,12 @@
 ---
-status: idea
+status: done
 added: 2026-12-16
 priority: medium
 sim: yes
 size: S
 ---
 
-# Assist S8 minors (see [mvc-assist-sim-chain](mvc-assist-sim-chain.md))
+# Assist S8 minors (see [mvc-assist-sim-chain](../brainstorm/mvc-assist-sim-chain.md))
 
 Files: `src/core/sim/systems/arcade/assist.ts`, `assist-cast.test.ts`.
 
