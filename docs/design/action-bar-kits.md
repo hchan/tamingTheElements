@@ -3,7 +3,7 @@
 Status: design plus a view-only prototype. Parts have since landed in `src/core`: the trap-kit life constants
 (`LEECH_LIFE_TICKS`, `TUSK_LIFE_TICKS`, `MAW_LIFE_TICKS` in `data/arcade-traps.ts`) and several dark-flag kit items
 ([dark-flags.md](dark-flags.md)); the rest is still design. Source idea:
-[ideas/brainstorm/action-bar-rethink-hero-kits.md](../../ideas/brainstorm/action-bar-rethink-hero-kits.md). Related ideas:
+[ideas/in-progress/action-bar-rethink-hero-kits.md](../../ideas/in-progress/action-bar-rethink-hero-kits.md). Related ideas:
 [bomb-traps](../../ideas/done/bomb-traps.md), [summon-temporary-minions](../../ideas/done/summon-temporary-minions.md),
 [elemental-cleanse](../../ideas/done/elemental-cleanse.md). Game code names (Arcade ruleset, `Cmd.trap`) never reach players;
 the player-facing word for the third slot is the hero's own thing name below.
