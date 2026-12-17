@@ -1,12 +1,12 @@
 ---
-status: idea
+status: in-progress
 added: 2026-12-16
 priority: medium
 sim: yes
 size: L
 ---
 
-# Assist is hittable (S9 of the assist chain, see [mvc-assist-sim-chain](mvc-assist-sim-chain.md))
+# Assist is hittable (S9 of the assist chain, see [mvc-assist-sim-chain](../brainstorm/mvc-assist-sim-chain.md))
 
 While a team's assist is entering or staying, the assistant is a second hurtbox for the other team's melee and projectiles.
 
@@ -27,3 +27,6 @@ While a team's assist is entering or staying, the assistant is a second hurtbox 
 
 ## Risks
 Reordering float ops in T1 shifts hashes; benched heroes keep w/h so check explicitly; HUD consumers of `damage` see a benched target.
+
+## Progress
+- T1 done 2026-12-16: `arcadeHitAmount` and `isTrapDef` extracted in `arcade/hit.ts`, hash-neutral, `hit-amount.test.ts` added.
