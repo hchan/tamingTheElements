@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-17
-priority: low
+priority: medium
 size: S
 sim: no
 ---
@@ -14,4 +14,4 @@ Replaced weak `toBeDefined`/`toBeTruthy` guards with value assertions in:
 
 Each was shown to fail against a deliberate source mutation, then reverted.
 
-Skipped: src/game/fx/* (shared files, one agent at a time; ambient-weather-view-state line 58, idle-aura-reexport). Remaining guards (wiki, hero-panel, hero-voice, board-run, board-reach, tour-clears) are already followed by value assertions.
+Slice 2: src/game/fx/idle-aura-reexport.test.ts: dropped the `not.toBeUndefined` guard (the `toBe` binding check covers it) and pinned the constants (72/160/6, alpha and margin values, TIER_CAPS.full, PARTS and LINES lengths). Shown to fail with MAX_SEGS_TOTAL 160 -> 161, then reverted. ambient-weather-view-state.test.ts has no weak guards left (already value assertions).

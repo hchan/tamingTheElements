@@ -2,14 +2,19 @@
 
 State, hash and layout-box tests cannot say what the game looks like. This pipeline produces pictures and numbers that a
 human, or an AI agent that can open PNGs, reviews. Config: `playwright.visual.config.ts`; specs: `tests/visual/`; runner:
-`tools/visual/run.ts`; CI: `.github/workflows/visual.yml`.
+`tools/visual/run.ts`; CI: `.github/workflows/visual.yml` (the "Visual QA" workflow: weekly on Monday at 05:23 UTC and on manual
+`workflow_dispatch`, not on push; it runs `visual:capture`, `visual:pacing` and, only when linux baselines exist, `visual:regress`).
+
+`tools/visual/run.ts <mode> [playwright args]` is the runner behind every `visual:*` script: the mode picks the Playwright
+projects, and any extra arguments are forwarded to Playwright. Only `capture` wipes `test-results/visual/` and
+`test-results/visual-run/` before it runs; the other modes keep earlier output.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `pnpm visual:capture` | Chromium (SwiftShader flags), 1 worker, `?manual=1&seed=7` stepped time, animations and cursors disabled. Writes `test-results/visual/<state>-<viewport>.png` for 1280x720 (the 390x844 phone viewport was dropped 2026-11-19), `manifest.json`, and two WebM videos (`battle-bot-vs-bot.webm`, `battle-keyboard-human.webm`, Playwright `video: 'on'`, 1280x720) |
-| `pnpm visual:pacing` | Real-time (not manual) bot-vs-bot battle, 10 s of requestAnimationFrame deltas; writes `test-results/visual/pacing.json` and prints p50/p95/p99, long frames over 50 ms, dropped-frame ratio |
+| `pnpm visual:pacing` | Real-time (not manual) bot-vs-bot battle, 10 s of requestAnimationFrame deltas; writes `test-results/visual/pacing.json` (`note`, `renderer`, `stats`) and logs one `stats` line: frames, avgFps, p50Ms/p95Ms/p99Ms/maxMs, longFramesOver50ms, droppedFrameRatio, simTicksAdvanced |
 | `pnpm visual:regress` | `expect(page).toHaveScreenshot()` for the deterministic subset (DOM screens, stepped arena frames) against committed baselines. Skipped when this platform has no baselines |
 | `pnpm visual:update` | Same specs with `--update-snapshots`: (re)creates baselines for the current platform |
 | `pnpm visual:abilities` | Ability graphics audit shots (`tests/visual/ability-audit.spec.ts`): casts Snag, Charge, Dash, Guard, Weather, supers, Stick, Capture and boss abilities, saves frames at fixed tick offsets to `test-results/visual/abilities/` (`ABILITY_OUT`, `ABILITY_ONLY=name,...`); feeds docs/ABILITY-AUDIT.md |
@@ -52,8 +57,8 @@ round 1's 91-tick intro first (nobody acts before it). The Arcade terrain states
 swap to earth: the water patches half faded, the earth backdrop fading in) and `arcade-terrain-earth` (the demo's Rain, then Sandstorm),
 `arcade-terrain-air`, `arcade-terrain-fire` and `arcade-terrain-fire-badge` (Arcade Versus, Cyclonius's Gale and Sindarosa's Sunshine; the
 badge shot has Sindarosa standing in a fire patch). Each
-has a `-1280x720` file. `manifest.json` lists name, file, screen, a note (the canvas box is in the arena
-notes), size and sha256.
+has a `-1280x720` file. `manifest.json` is `{ version: 1, entries }`, sorted by name, each entry with name, file, viewport, screen, a note (the canvas
+box is in the arena notes), bytes, sha256 and `deterministic` (false for the wall-clock cinematic frames).
 
 ## Visual regression
 
@@ -63,7 +68,7 @@ notes), size and sha256.
   (`#versionStamp`) and fps overlay (`#fpsOverlay`) are masked. Cinematic frames and videos are never compared.
 - The CI comparison runs only when linux baselines exist (the workflow checks the folder).
 - **Regenerating linux baselines:** run the "Visual QA" workflow manually (`workflow_dispatch`) with `update_baselines`
-  ticked. It runs `playwright test --update-snapshots` and uploads `visual-baselines-linux` as an artifact. It never commits
+  ticked. It runs `pnpm visual:update` (the regression project with `--update-snapshots`) and uploads `visual-baselines-linux` as an artifact. It never commits
   or pushes. Download the artifact, open every PNG against the checklist below, copy the files into
   `tests/visual/__baselines__/linux/`, and commit in a reviewed change. Never regenerate just to turn a red run green.
 

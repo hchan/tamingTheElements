@@ -39,7 +39,7 @@ floats. Iterate entities in id order only.
 
 ## Time
 
-Time is the integer `tick`, at 50 Hz, so one tick is 20 ms. The wall clock lives only in the fixed-step driver
+Time is the integer `tick`, at 50 Hz, so one tick is 20 ms (`TICK_MS` in `src/core/data/types.ts`). The wall clock lives only in the fixed-step driver
 (`src/game/loop/fixed-step-driver.ts`), which injects it and calls `step` a whole number of times. Ability tables keep both the
 legacy milliseconds and the tick count (`cooldownTicks`, `durationTicks` in `src/core/data/abilities-a.ts`,
 `abilities-b.ts`); `src/core/data/abilities-b.test.ts` checks the conversion, including that delays that are not a multiple of
