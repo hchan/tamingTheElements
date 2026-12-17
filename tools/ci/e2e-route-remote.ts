@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { basename, join, resolve } from 'node:path';
 import { LANES, summarizeHealth, type JobSpec, type LaneName } from './pc-job';
 import * as pc from './pc-remote';
+import { queueLine, recordQueueStatus } from './pc-queue-status';
 import { PcError, type JobStatus, type Remote } from './pc-remote';
 import { redact } from './redact';
 import { writeNamedShots } from './e2e-shot-names';
@@ -325,6 +326,8 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
   note.id = rawId;
   rmSync(jobDir, { recursive: true, force: true });
   d.err.write(`queued ${rawId} in ${rawLane}\n`);
+  const qs = await recordQueueStatus(cwd, q, rawId, rawLane);
+  if (qs) d.err.write(`${queueLine(qs)}\n`);
   if (p.detach) {
     d.out.write(`detached: pnpm e2e:remote -- --pc-attach ${rawId} | --pc-cancel ${rawId}\n`);
     return 0;
