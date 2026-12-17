@@ -21,6 +21,7 @@ import { ideaMovesFromNameStatus, repointMovedIdeaLinks } from './merge-queue-id
 import { loadIdeaFiles } from './idea-move';
 import { silentRevertMessage, silentRevertsInRepo } from './merge-queue-revert-guard';
 import { EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
+import { resolveSheetsConflict, sheetsConflictPlan } from './merge-queue-sheets-conflict';
 import { parseArgs, headNotMainMessage, mergeMessage, TRAILER, type Args } from './merge-queue-args';
 export { parseArgs, headNotMainMessage, mergeMessage, TRAILER, EXIT_HEAD_NOT_MAIN, type Args };
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -311,6 +312,17 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
         console.log(`merge:queue: auto-resolved ideas-only conflicts (bodies unioned) in ${files.join(', ')}`);
         return afterMerge(args, changed, pre);
       }
+    }
+    if (sheetsConflictPlan(files) === 'repack') {
+      const cp = (a: string[]): number => spawnSync('corepack', a, { stdio: 'inherit' }).status ?? 1;
+      if (resolveSheetsConflict({ git: (a) => spawnSync('git', a, { stdio: 'inherit' }).status ?? 1, corepack: cp })) {
+        git(['commit', '--no-edit']);
+        console.log('merge:queue: auto-resolved sheets.generated.json (took theirs, assets:sheets, sprite-sheets test passed)');
+        return afterMerge(args, changed, pre);
+      }
+      spawnSync('git', ['merge', '--abort']);
+      console.error('merge:queue: sheets.generated.json repack or its test failed; merge aborted');
+      return EXIT_CONFLICT;
     }
     const plan = conflictPlan({ files, additive: ADDITIVE_FILES, resolvable: (f) => resolveAdditive(readFileSync(f, 'utf8')) !== undefined });
     if (plan.action === 'ledger') {
