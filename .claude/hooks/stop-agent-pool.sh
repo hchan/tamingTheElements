@@ -178,6 +178,21 @@ if [ -n "$qh" ] && [ -x "$qh/node_modules/.bin/tsx" ] && (cd "$qh" && tl node_mo
 if [ -n "$qh" ] && [ -x "$qh/node_modules/.bin/tsx" ]; then
   (cd "$qh" && tl node_modules/.bin/tsx tools/ci/pool-check.ts --pacing >/dev/null 2>&1); [ $? -eq 19 ] && exit 0
 fi
+# Nothing launchable (idea stop-hook-none-quiet): pool:check --next (about 25 s, too slow for this hook) writes <lock root>/next-cache.json
+# (tools/ci/pool-next-cache.ts). Fresh (under $TTE_POOL_NEXT_FRESH_MIN, default 20 min) with launchable 0: block once per distinct state
+# (builder count + cache time), then stay silent until a new --next run or a builder change (was 43 identical blocks on 2026-12-16).
+nc="$lroot/next-cache.json"
+if [ -n "$lroot" ] && [ -f "$nc" ]; then
+  nfm="${TTE_POOL_NEXT_FRESH_MIN:-20}"; case "$nfm" in ''|*[!0-9]*) nfm=20;; esac
+  nl=$(sed -n 's/.*"launchable" *: *\([0-9][0-9]*\).*/\1/p' "$nc" | head -n 1)
+  na=$(sed -n 's/.*"at" *: *\([0-9][0-9]*\).*/\1/p' "$nc" | head -n 1)
+  if [ "$nl" = 0 ] && [ -n "$na" ] && [ -z "$(find "$nc" -mmin +"$nfm" 2>/dev/null)" ]; then
+    nkey="$n:$na"; nsf="$root/tte-none-$sid"
+    [ "$(cat "$nsf" 2>/dev/null)" = "$nkey" ] && exit 0
+    printf '%s\n' "$nkey" > "$nsf" 2>/dev/null
+    maxb=1
+  fi
+fi
 if [ "$active" -eq 1 ] && [ "$bn" -ge "$maxb" ]; then exit 0; fi
 if [ "$active" -eq 0 ]; then bn=0; fi
 printf '%s\n' "$((bn+1))" > "$blk" 2>/dev/null
