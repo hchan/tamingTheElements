@@ -23,3 +23,7 @@ The original red likely came from the checkout itself changing under the run (a 
 ## Change
 
 The test now wraps reads to report cwd and path on a read error, and its `expect` messages print the actual registered factory name and the actual `add.*noise` call. The next occurrence shows actual vs expected. If it recurs with a read error, look at what touched `node_modules` (disk-guard, worktree relink) at that time.
+
+## Owed
+
+- Built: the diagnostic change (read-error context, actual vs expected in `expect` messages). Not proven fixed: the flake did not reproduce (30/30 alone, 2/2 full run). Stays in-progress until a full `tests/repo` run on main has gone clean for a few runs, or it recurs and the new messages name the cause.
