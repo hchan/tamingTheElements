@@ -103,14 +103,22 @@ test.describe('high contrast', () => {
 // Separate capture (SHOT_DIR only, never in a timed loop): the hit flash and damage number are frame-timed, so after stepping the sim the
 // test lets view effects age on real frames (arena.ageFx) until the flash is gone, with the sim still paused and the root still held.
 // One shot at the pulse high point (loops just closed) and one at the low point (about 58 ticks later, loops squeezed in).
-const FLASH_FRAMES = 150; // rAF frames; SwiftShader renders slowly, and the flash, rings and damage number are frame-timed
+const FLASH_FRAMES = 150; // single rAF frames (was 150 double-rAF, i.e. 300); Phaser caps each frame's delta, so the flash needs this many frames however slow they are
+const frame = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(r))`);
 const settleFx = async (page: Page): Promise<void> => {
   await page.evaluate(`window.__TTE__.arena.ageFx(true)`);
-  for (let i = 0; i < FLASH_FRAMES; i++) await frames(page);
+  for (let i = 0; i < FLASH_FRAMES; i++) await frame(page);
+  // Then wait on the condition: no pop or ring left (slow SwiftShader at load ~20 can need more than the fixed frames).
+  await expect
+    .poll(async () => {
+      const x = await page.evaluate<{ pops: number; rings: number } | undefined>(`window.__TTE__.arena.shockFx()`);
+      return x ? x.pops + x.rings : 0;
+    }, { timeout: 60_000, message: 'view effects aged out' })
+    .toBe(0);
   await page.evaluate(`window.__TTE__.arena.ageFx(false)`);
 };
 test('a Snag rope is still closed at the pulse high and low points', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000); // SwiftShader at PC load ~20 renders ~3 fps; two settleFx passes
   await start(page);
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(SNAG)}, 0])`);
   let d = await defence(page);
