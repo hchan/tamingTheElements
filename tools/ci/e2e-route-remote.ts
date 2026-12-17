@@ -158,17 +158,20 @@ export interface RemoteOpts {
   note?: Note;
 }
 /** True for a fetch that died on the ssh transport (exit 255), e.g. a dropped connection after the tests passed. */
-const isSsh255 = (e: unknown): boolean => /\(ssh 255\b/.test((e as Error).message) || (e as { code?: unknown }).code === 255;
+const isSsh255 = (e: unknown): boolean => /\(ssh 255\b|PC unreachable \(ssh failed\)/.test((e as Error).message) || (e as { code?: unknown }).code === 255;
+
+/** Queue-path result fetch: the job already ran (hours, for a full run), so a banner timeout on a loaded PC is waited out: 6 retries, 20 s apart (about 2 min). */
+const QUEUE_FETCH_RETRY = { retries: 6, delayMs: 20_000 };
 
 /** Run a result fetch; on ssh 255 retry a few times with a short delay before giving up (other errors throw at once). */
-async function fetchWithRetry(d: Deps, fetch: () => Promise<void>): Promise<void> {
-  const { retries = SSH_RETRIES, delayMs = SSH_RETRY_DELAY_MS, sleep = sharedSleep } = d.fetchRetry ?? {};
+async function fetchWithRetry(d: Deps, fetch: () => Promise<void>, dflt: { retries: number; delayMs: number } = { retries: SSH_RETRIES, delayMs: SSH_RETRY_DELAY_MS }): Promise<void> {
+  const { retries = dflt.retries, delayMs = dflt.delayMs, sleep = sharedSleep } = d.fetchRetry ?? {};
   for (let n = 0; ; n++) {
     try {
       return await fetch();
     } catch (e) {
       if (n >= retries || !isSsh255(e)) throw e;
-      d.err.write(`fetch failed with ssh 255; retry ${n + 1}/${retries}\n`);
+      d.err.write(`fetch failed with ssh 255 or unreachable; retry ${n + 1}/${retries}\n`);
       await sleep(delayMs);
     }
   }
@@ -395,7 +398,7 @@ async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, 
   }
   mkdirSync(dir, { recursive: true });
   try {
-    await fetchWithRetry(d, () => q.fetchRaw(rawId, dir));
+    await fetchWithRetry(d, () => q.fetchRaw(rawId, dir), QUEUE_FETCH_RETRY);
   } catch (e) {
     d.err.write(`${redact((e as Error).message)}\n`);
     if (code === 0) {
