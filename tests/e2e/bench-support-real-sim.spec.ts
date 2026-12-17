@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
-import { ARENA_READY, waitFor } from './support/wait';
+import { waitFor, waitForArena } from './support/wait';
 
 // Real-sim proof of the bench support markers: NO `__TTE__.benchSupport` injection. A 2v2 Arcade match is stepped with the
 // partner chords (Cmd.down held, then Cmd.elemental = heal / Cmd.cleanse = cleanse) and the sim's own events reach the chips
@@ -22,7 +22,7 @@ async function start(page: Page): Promise<void> {
   await page.getByLabel('Your partner (2v2)').selectOption('pax');
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitFor(page, 'the arena', ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await waitFor(page, 'the bench label hook', 'typeof window.__TTE__.benchSupportLabelSlots === "function"');
 }

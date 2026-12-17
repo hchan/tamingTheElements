@@ -51,9 +51,8 @@ export function greenGateLiftsNotPushed(lastGreenSha: string | null | undefined,
   } catch { return false; }
 }
 
-/** Sim hold for `--next`: the explicit owner hold always applies; NOT PUSHED applies unless a green PC gate lifts it. */
-export const simHoldFor = (explicit: boolean, nightly: string, lifted: boolean): boolean =>
-  explicit || (nightly.startsWith('NOT PUSHED') && !lifted);
+/** Sim hold for `--next`: only the explicit owner hold (`.claude/sim-hold.on` or TTE_SIM_HOLD=1) applies. A NOT PUSHED night no longer holds sim briefs (owner, 2026-12-17: "unlock forever"); the other arguments are kept so callers stay unchanged. */
+export const simHoldFor = (explicit: boolean, _nightly: string, _lifted: boolean): boolean => explicit;
 
 /** A done file shares the idea's slug, or one slug is a whole-segment prefix of the other with at least 3 segments (`x-y-z` vs `x-y-z-minus-320`). */
 export function hasDoneTwin(slug: string, done: ReadonlySet<string>): boolean {

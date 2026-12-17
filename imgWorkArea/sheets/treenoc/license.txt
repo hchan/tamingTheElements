@@ -6,3 +6,5 @@ grey background, Lanczos-downscales it, applies the colour grade (olive-brown, g
 and a dark outline with a 1 px light edge, and cuts one rigid arm piece for the cast animation.
 Approval: tools/rig-assist/provenance/treenoc-approval.json (art-director).
 Licence: the owner's own artwork and generated derivative; same terms as the rest of the project art.
+
+Ground shadow removed from the frames by tools/assets/treenoc-shadow-strip.py (deterministic pixel mask; body pixels unchanged).

@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
-import { ARENA_READY, waitFor } from './support/wait';
+import { waitFor, waitForArena } from './support/wait';
 
 // Real-game shot of the bench chips' support markers and number labels (heart = heal, arrow = boost, drop = cleanse), fed through
 // the `__TTE__.benchSupport` test hook in a 2v2 at 1280x720. View only; the sim emits no support events yet.
@@ -19,7 +19,7 @@ test('bench chips show heart, arrow and drop markers with number labels', async 
   await page.getByLabel('Your partner (2v2)').selectOption('pax');
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitFor(page, 'the arena', ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await waitFor(page, 'the bench support hook', 'typeof window.__TTE__.benchSupport === "function"');
   await page.evaluate(

@@ -256,8 +256,8 @@ describe('NOT PUSHED sim hold lifts on a green PC gate newer than origin/main', 
     expect(greenGateLiftsNotPushed(sha, fake({ inMain: false, inOrigin: false, count: 1 }))).toBe(false);
     expect(greenGateLiftsNotPushed(null, fake({ inMain: true, inOrigin: false, count: 1 }))).toBe(false);
   });
-  it('simHoldFor: explicit hold always wins, NOT PUSHED only when not lifted', () => {
-    expect(simHoldFor(false, NP, false)).toBe(true);
+  it('simHoldFor: only the explicit hold holds; a NOT PUSHED night never does (owner 2026-12-17)', () => {
+    expect(simHoldFor(false, NP, false)).toBe(false);
     expect(simHoldFor(false, NP, true)).toBe(false);
     expect(simHoldFor(true, NP, true)).toBe(true);
     expect(simHoldFor(false, 'pushed', false)).toBe(false);

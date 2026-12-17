@@ -1,3 +1,4 @@
+import { plural } from '../../game/platform/text';
 import { el, svgEl } from '../dom';
 import { worldTourMap, type MapRegion, type RegionStatus } from './world-tour-map-model';
 
@@ -116,7 +117,7 @@ function regionsView(pins: readonly MapPin[]): HTMLElement {
     if (r.status === 'current') li.tabIndex = 0;
     list.append(li);
   }
-  const path = el('p', 'tsPathToBoss', won ? 'The Void is beaten. Tour complete.' : m.stagesToBoss === 0 ? 'The boss fight is next.' : `${String(m.stagesToBoss)} stage${m.stagesToBoss === 1 ? '' : 's'} to the boss.`);
+  const path = el('p', 'tsPathToBoss', won ? 'The Void is beaten. Tour complete.' : m.stagesToBoss === 0 ? 'The boss fight is next.' : `${plural(m.stagesToBoss, 'stage')} to the boss.`);
   path.dataset.stagesToBoss = String(m.stagesToBoss);
   box.append(list, path);
   return box;
