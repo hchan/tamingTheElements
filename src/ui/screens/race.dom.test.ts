@@ -32,7 +32,7 @@ describe('raceRows', () => {
   it('a Snag hero has the Snag line and the Snag name in its ability list; others have neither', () => {
     const withSnag = CHARACTERS.filter((c) => ARCADE_SNAG_SLOT[c.id] !== undefined);
     const without = CHARACTERS.filter((c) => ARCADE_SNAG_SLOT[c.id] === undefined);
-    expect(withSnag.length).toBeGreaterThan(0);
+    expect(withSnag.map((c) => c.id)).toEqual(['curomo', 'echo', 'treenoc', 'wispera']);
     for (const c of withSnag) {
       const rows = new Map(raceRows(c));
       expect(rows.get(SNAG_NAME)).toBe(SNAG_DESCRIPTION);
