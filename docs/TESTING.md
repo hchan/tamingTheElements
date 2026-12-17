@@ -280,6 +280,7 @@ Every switch below works only in dev and test builds (`import.meta.env.DEV` or m
 | `?manual=1` | The demo arena starts paused so a test steps every tick | `src/game/scenes/arena-probe.ts` |
 | `?netsim=lat:..,jitter:..,loss:..,dup:..,seed:..` | Simulated network conditions for an online match | `src/game/net/netsim.ts`, `src/game/app/online-arena.ts` |
 | `?matchticks=<N>` | Ends an online match as a draw at tick N | `src/game/app/online-arena.ts` |
+| `?stallticks=<N>` | Online lockstep stall timeout in ticks (the online-result rig passes 1500) | `src/game/app/online-arena.ts`, `src/game/scenes/launch.ts` |
 
 ## Writing a new ability or character test
 
