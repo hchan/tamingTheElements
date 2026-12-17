@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-17
 priority: medium
 size: S
@@ -14,3 +14,7 @@ naming "Charge" and the key as the action bar shows it (`actionKeyOrUnbound`: th
 otherwise). Charge is usable in the tutorial: it launches through `arcadeLaunch`. `reachRing: { kind: 'melee' }` is unchanged.
 
 Tests: `tutorial-steps.test.ts` "Lesson 2 prompt keys" (default text; Charge rebound to J).
+
+## Progress
+
+2026-12-17: verified on main. `abilityPrompt(b)` is live and `tutorialSteps(getBindings())` is used by the tutorial; no "Melee (H)" prompt text remains (only a code comment in tutorial-steps.ts about reach); the test covers default (Charge (8)) and rebound (Charge (J)). No code change needed.
