@@ -7,6 +7,7 @@ import { LANES, summarizeHealth, type JobSpec, type LaneName } from './pc-job';
 import * as pc from './pc-remote';
 import { queueLine, recordQueueStatus } from './pc-queue-status';
 import { PcError, type JobStatus, type Remote } from './pc-remote';
+import { formatQueueWait } from './e2e-queue-eta';
 import { redact } from './redact';
 import { writeNamedShots } from './e2e-shot-names';
 import { dropStaleShots, type SourcePlan } from './pc-snapshot';
@@ -365,7 +366,7 @@ async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawI
       owed.waitedSec = waited;
     }
     if (n <= 0 || signal?.aborted) return;
-    d.err.write(`PC queue: ${String(n)} job(s) ahead of ${rawId}, waited ${String(waited)} s of ${String(o.maxWaitSec ?? 0)} s\n`);
+    d.err.write(`${formatQueueWait(rawId, n, waited, o.maxWaitSec ?? 0)}\n`);
     if (waited >= (o.maxWaitSec ?? 0)) {
       await q.cancelRaw(rawId, "e2e router: queue busy past wait limit").catch((e: unknown) => d.err.write(`${redact((e as Error).message)}\ncancel failed: pnpm e2e:remote -- --pc-cancel ${rawId}\n`));
       d.err.write(`cancelled queued PC job ${rawId} (${String(n)} ahead after ${String(waited)} s)\n`);
