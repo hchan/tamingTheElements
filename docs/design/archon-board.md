@@ -89,7 +89,7 @@ fight reward, not a board piece).
 | D | Board screen: grid, bands, cursor, keyboard and pad, announcer lines | view | `src/game` | Unit for cursor and focus; e2e shot of the board on all four bands | built: [board-scene-slice-d-verified](../../ideas/done/board-scene-slice-d-verified.md) |
 | E | Fight bridge: split flash, stage per band, Nexus Void fight, result card back to the board | view and app | `src/game` | e2e: one full move-to-fight round trip | built: [archon-board-result-card-slice-e](../../ideas/done/archon-board-result-card-slice-e.md) |
 | F | Versus entry and World Tour option (menu toggle, no mode words) | app | `src/game/app` | DOM test pins the allowed words; repo test for banned words | built: [board-menu-toggle-ui](../../ideas/done/board-menu-toggle-ui.md) (menu placement owner-gated) |
-| G | Board AI (the separate idea `archon-board-ai`) | core | board folder | Never-illegal-move property test | built: [archon-board-ai](../../ideas/done/archon-board-ai.md) |
+| G | Board AI (the separate idea `archon-board-ai`) | core | board folder | Never-illegal-move property test | built: [archon-board-ai](../../ideas/in-progress/archon-board-ai.md) |
 | H | Power points (the idea above) | core and view | board folder, `src/game` | Unit plus shot | built: [archon-power-points-model](../../ideas/done/archon-power-points-model.md), [archon-power-points-turn-wire](../../ideas/done/archon-power-points-turn-wire.md) |
 | I | Online turns | netcode | protocol docs first | Own design pass; out of scope here | open |
 

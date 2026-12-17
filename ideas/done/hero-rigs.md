@@ -17,4 +17,4 @@ Rigging refinement is a standing backlog: if the queue ever runs out of work, ke
 
 ## Closed 2026-12-10
 
-Evidence: Fiara, Pax ([pax-look-fix](pax-look-fix.md), done) and Treenoc are rigged; Curomo and the rest moved to the portrait-rig pipeline (24 specs in tools/assets/portrait-rig/spec, see [hero-rig-from-portraits](hero-rig-from-portraits.md)); idle life is [idle-element-auras](idle-element-auras.md) (done). The roster24 art this standing backlog waited on was scrapped and art belongs to the tte-art-gpu-server session, so no code-side item remains.
+Evidence: Fiara, Pax ([pax-look-fix](pax-look-fix.md), done) and Treenoc are rigged; Curomo and the rest moved to the portrait-rig pipeline (24 specs in tools/assets/portrait-rig/spec, see [hero-rig-from-portraits](hero-rig-from-portraits.md)); idle life is [idle-element-auras](../in-progress/idle-element-auras.md) (done). The roster24 art this standing backlog waited on was scrapped and art belongs to the tte-art-gpu-server session, so no code-side item remains.
