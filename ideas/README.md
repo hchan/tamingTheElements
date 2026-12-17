@@ -2,7 +2,7 @@
 
 One markdown file per idea, decision or planned work package, so the queue lives in the repo and not in anyone's memory.
 
-Three folders say where an idea stands:
+Four folders say where an idea stands:
 
 - `epics/`: themed groups (`status: epic`); each lists its member ideas by link, so an agent can take a whole theme. Members stay in their own folder.
 - `brainstorm/`: not started (`status: idea`, or `planned` once the owner approved it).
@@ -17,6 +17,7 @@ Three folders say where an idea stands:
 ---
 status: idea
 added: YYYY-MM-DD
+priority: low
 ---
 ```
 
@@ -24,8 +25,9 @@ Move a file with `git mv` when its stage changes and update `status:` to match. 
 
 ```
 ---
-status: idea | planned | in-progress | done
+status: idea | planned | in-progress | done | epic
 added: YYYY-MM-DD
+priority: high | medium | low
 ---
 ```
 
