@@ -5,7 +5,7 @@ const SURVIVAL_ROUNDS_PER_LEVEL = 5;
 /** Highest level; later rounds stay on it. */
 export const SURVIVAL_MAX_LEVEL = 10;
 /** Start life bounds in per-mille of max life. */
-export const SURVIVAL_LIFE_MIN_PM = 1;
+const SURVIVAL_LIFE_MIN_PM = 1;
 const SURVIVAL_LIFE_MAX_PM = 1000;
 
 /** mulberry32 step: returns the next state and a 32-bit unsigned value. */
