@@ -50,6 +50,6 @@ export const gitHealDeps: HealDeps = {
   restore: (wt, paths) => {
     if (!git(['checkout', 'main', '--', ...paths], wt).ok) return false;
     if (git(['diff', '--cached', '--quiet'], wt).ok) return true; // the merge already brought them back
-    return git(['commit', '-m', 'Restore test files from main (mq rc9 auto-heal)', '-m', 'Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>'], wt).ok;
+    return git(['commit', '-m', 'Restore test files from main (mq rc9 auto-heal)'], wt).ok;
   },
 };
