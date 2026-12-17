@@ -27,6 +27,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { abandonedClaims, coordDir, nightlyLine, parseLive, parseReady, readCoord } from './coord-state';
+import { orphanNote } from './pool-claim-orphan';
 import { releaseAbandonedLine, releaseVerdicts, worktreeActivity } from './pool-release-abandoned';
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_STALE_WORKTREE_BASE, staleBaseVerdict } from './pool-stale-base';
@@ -252,7 +253,8 @@ function main(seams: PoolCheckSeams = {}): number {
     return out.code;
   }
   if (process.argv[2] === '--locks') {
-    console.log(JSON.stringify([...readClaims(lockRootFor(common), Date.now()).values()]));
+    const now = Date.now();
+    console.log(JSON.stringify([...readClaims(lockRootFor(common), now).values()].map((c) => ({ ...c, note: orphanNote(c, now, worktreeActivity) }))));
     return 0;
   }
   if (process.argv[2] === '--release') {
@@ -442,6 +444,9 @@ function main(seams: PoolCheckSeams = {}): number {
   const decideLocked = (): { code: number; busy?: string } => {
     for (const s of releaseMergedClaims(root, (slug) => slug !== p.brief.slug && mergedOnMain(slug, git))) console.error(`released claims of merged slug ${s}`);
     const lock = done ? { code: EXIT_DONE, busy: undefined } : running ? { code: EXIT_GATE_RUNNING, busy: running } : dep !== '' ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${dep} not merged to main` } : noteBlock ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${p.brief.slug}: ${noteBlock}` } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
+    const simClaim = lock.code === EXIT_SIM_BUSY ? readClaims(root, Date.now()).get('sim') : undefined;
+    const orphan = simClaim ? orphanNote(simClaim, Date.now(), worktreeActivity) : undefined;
+    if (orphan && lock.busy) lock.busy = `${lock.busy}: ${orphan}`;
     const held = lock.code === 0 && p.claim && heldByWorktree(p.brief.slug, readClaims(root, Date.now()), process.cwd());
     if (held) return { code: 0, busy: 'already held by you' };
     const overlap = lock.code === 0 && p.claim ? overlapHolders(p.brief, readBriefFiles(root), Date.now()) : [];
