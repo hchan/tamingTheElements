@@ -237,42 +237,18 @@ describe('Versus handicap choice', () => {
   });
 });
 
-describe('Versus pick best captions', () => {
-  const pick = (extra: Record<string, unknown>): HTMLElement => {
+describe('Versus pick has no Daily or Survival entry', () => {
+  it('shows only Random, Fight and Back (Daily and Survival live in World Tour)', () => {
     document.body.replaceChildren();
     const page = arcadePickView({
       races: ['sindarosa', 'rokcore', 'lavax'] as CharacterId[],
       levels: [{ value: '2', label: 'Level 2' }],
       current: { player: 'sindarosa', enemy: 'rokcore', level: '2', size: '1', mode: 'ai' },
       onStart: () => undefined,
-      onDaily: () => undefined,
-      onSurvival: () => undefined,
-      ...extra,
     });
     document.body.append(page);
-    return page;
-  };
-  const text = (id: string): string | undefined => document.getElementById(id)?.textContent ?? undefined;
-  it('shows both captions and links them to their buttons', () => {
-    pick({ dailyBest: 'No result yet today.', survivalBest: 'Best: 3 wins' });
-    expect(text('arcadeDailyBest')).toBe('No result yet today.');
-    expect(text('arcadeSurvivalBest')).toBe('Best: 3 wins');
-    expect(sel('arcadeDaily').getAttribute('aria-describedby')).toBe('arcadeDailyBest');
-    expect(sel('arcadeSurvival').getAttribute('aria-describedby')).toBe('arcadeSurvivalBest');
-  });
-  it('keeps each caption in the same group as its own button, directly after it', () => {
-    pick({ dailyBest: 'No result yet today.', survivalBest: 'Best: 3 wins' });
-    for (const [btn, cap] of [['arcadeDaily', 'arcadeDailyBest'], ['arcadeSurvival', 'arcadeSurvivalBest']] as const) {
-      const b = sel(btn);
-      expect(b.nextElementSibling?.id).toBe(cap);
-      expect(b.parentElement?.children.length).toBe(2);
-    }
-    expect(sel('arcadeDaily').parentElement).not.toBe(sel('arcadeSurvival').parentElement);
-  });
-  it('renders no caption without the props', () => {
-    pick({});
-    expect(document.getElementById('arcadeDailyBest')).toBeNull();
-    expect(document.getElementById('arcadeSurvivalBest')).toBeNull();
-    expect(sel('arcadeDaily').hasAttribute('aria-describedby')).toBe(false);
+    expect(document.getElementById('arcadeDaily')).toBeNull();
+    expect(document.getElementById('arcadeSurvival')).toBeNull();
+    expect(page.textContent).not.toMatch(/daily|survival/i);
   });
 });
