@@ -1,3 +1,4 @@
+/** Next hourly PC-gate submit slot: minutes to the next local clock hour, and the skip-line suffix built from it. */
 import { hourStartMs } from './pc-gate-logic';
 
 const HOUR_SKIP_REASON = 'a gate was already submitted this clock hour';
