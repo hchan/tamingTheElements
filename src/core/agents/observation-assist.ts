@@ -1,3 +1,4 @@
+import { AssistEnd } from '../data/arcade';
 import { assistView, type AssistTeamView } from '../sim/view-assist';
 import type { SimState } from '../sim/state';
 
@@ -16,4 +17,17 @@ export function assistObservation(s: SimState, side: 0 | 1): AssistObservation |
   const opponent = v[side === 0 ? 1 : 0];
   if (own === undefined || opponent === undefined) return undefined;
   return { own, opponent, canCall: own.phase === 0 && own.readyIn === 0 };
+}
+
+/** Name of an `assistEnded` reason (an `AssistEnd` value) for logs and agent traces. */
+export const ASSIST_END_NAMES: Readonly<Record<(typeof AssistEnd)[keyof typeof AssistEnd], string>> = {
+  [AssistEnd.left]: 'left',
+  [AssistEnd.hit]: 'hit',
+  [AssistEnd.koSwap]: 'koSwap',
+  [AssistEnd.roundReset]: 'roundReset',
+};
+
+/** `ASSIST_END_NAMES` lookup; 'unknown' for a value outside the table. */
+export function assistEndName(reason: number): string {
+  return (ASSIST_END_NAMES as Readonly<Record<number, string>>)[reason] ?? 'unknown';
 }

@@ -9,7 +9,8 @@ import { AssistPhase } from '../sim/state';
 import { step } from '../sim/step';
 import { skipIntro } from '../sim/systems/arcade/round-testkit';
 import type { SimWorld } from '../sim/world';
-import { assistObservation } from './observation-assist';
+import { AssistEnd } from '../data/arcade';
+import { assistEndName, assistObservation } from './observation-assist';
 
 function build(assist: boolean): SimWorld {
   const setup: MatchSetup = {
@@ -48,5 +49,13 @@ describe('assistObservation', () => {
     expect(other?.opponent.phase).toBe(AssistPhase.entering);
     expect(other?.own.readyIn).toBe(0);
     expect(other?.canCall).toBe(true);
+  });
+});
+
+describe('assistEndName', () => {
+  it('names every AssistEnd reason, including hit', () => {
+    expect(assistEndName(AssistEnd.hit)).toBe('hit');
+    expect(Object.values(AssistEnd).map(assistEndName)).toEqual(['left', 'hit', 'koSwap', 'roundReset']);
+    expect(assistEndName(99)).toBe('unknown');
   });
 });

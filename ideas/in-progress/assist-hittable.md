@@ -23,7 +23,7 @@ While a team's assist is entering or staying, the assistant is a second hurtbox 
 ## Tasks
 - T1 (S): extract `arcadeHitAmount(...)` from `hit.ts:123-153`, hash-neutral (same float op order; goldens byte-identical). New `hit-amount.test.ts` with plain, super, trap and guarded-chip cases.
 - T2 (M, Opus build, depends on T1): new `arcade/assist-hit.ts` (`enemyAssistant`, `hitAssistant`); edits to `projectile.ts`, `melee.ts`, `events.ts` doc comment; `assist-hit.test.ts` (projectile and melee 1.5x with floor, ends with reason hit, hit while entering = no assistCast, attacker meter up, no stun/combo/knockback, active hero hit first, translucent not hit, KO-swapped not hit twice, flag-off no hits); FUN-DESIGN 2.31b line. SIM_VERSION stays 166. determinism-reviewer pass.
-- T3 (S): view and observation show end reason `hit`.
+- T3 (S): view and observation show end reason `hit` (in progress, see assist-hit-t3-view-end-reason).
 
 ## Risks
 Reordering float ops in T1 shifts hashes; benched heroes keep w/h so check explicitly; HUD consumers of `damage` see a benched target.
@@ -31,3 +31,4 @@ Reordering float ops in T1 shifts hashes; benched heroes keep w/h so check expli
 ## Progress
 - T1 done 2026-12-16: `arcadeHitAmount` and `isTrapDef` extracted in `arcade/hit.ts`, hash-neutral, `hit-amount.test.ts` added.
 - T2 done 2026-12-17 (dark, flag yAssist): `arcade/assist-hit.ts` (`enemyAssistant`, `hitAssistant`, `shotHitsAssistant`) wired into `projectile.ts` and `melee.ts`; `assist-hit.test.ts`; FUN-DESIGN 2.31b line. Uses the existing `ASSIST_DAMAGE_TAKEN_PM` (the `ASSIST_HIT_TAKEN_PM` name above was never added). SIM_VERSION 166, goldens unchanged. T3 open.
+- T3 2026-12-17: in progress; `assistEndName` added, see assist-hit-t3-view-end-reason.

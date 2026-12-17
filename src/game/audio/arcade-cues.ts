@@ -99,7 +99,7 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   otEnded: 'over-time feedback is a later work package (HUD, FX, audio)',
   assistCalled: 'dark (flag yAssist); assistStep emits it when an assist is called; assist audio is a later slice',
   assistCast: 'dark (flag yAssist), nothing emits it yet; assist audio is a later slice',
-  assistEnded: 'dark (flag yAssist); assistStep emits it only as the stub `left` end of an assist; assist audio is a later slice',
+  assistEnded: 'dark (flag yAssist); assistStep emits it for left, koSwap and roundReset, and assist-hit for hit (an enemy struck the assistant; a `damage` cue already plays); assist audio is a later slice',
 };
 
 /** Hit thump gain by strength (light, medium, heavy, super); a light hit was 0.35 and read as a tap (QA r34). */
