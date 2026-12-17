@@ -1,14 +1,4 @@
 {
   "schema": 1,
-  "entries": [
-    {
-      "file": "tests/e2e/cutin.spec.ts",
-      "titleIncludes": "lavax is an approved original: its super shows the cut-in without any roster24 flag",
-      "tier": "P2",
-      "firstSeen": "2026-12-14",
-      "idea": "ideas/brainstorm/known-red-cutin-zephra-verify-1216.md",
-      "note": "arena-ready timeout on b6284cd; 180 s timeout merged in 1791bfe02; PC repeat x10 (raw-20261216-173023-full-594b02) failed 1 of 10 with the same arena-ready 30 s timeout (repeat8), so it stays open",
-      "status": "open"
-    }
-  ]
+  "entries": []
 }
