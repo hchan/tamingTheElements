@@ -119,7 +119,7 @@ describe('RenderArcade.trapMoment and trapPool (view only)', () => {
     put(d, 0, { kind: TrapKind.gust, armAt: -1, endAt: end });
     const codes: number[] = [];
     for (let i = 0; i < DEVIL_SHOVE_TICKS * 2; i++) { next(d, dv); codes.push(dv.arcade()?.trapMoment[0] ?? 0); }
-    expect(codes.filter((c) => c === TrapMoment.shove).length).toBeGreaterThan(0);
+    expect(codes.filter((c) => c === TrapMoment.shove).length).toBe(7);
     const w = duel('treenoc');
     const v = createRenderView(w);
     const arm = g(w);
