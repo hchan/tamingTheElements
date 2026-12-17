@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-12-15
 priority: high
 ---
@@ -30,3 +30,7 @@ Nightly full e2e (sha d2d4b1c) failed `tests/e2e/online-result.spec.ts:166`: ban
   VERDICT: PUSH OK: no new repeating P0/P1 red.
   e2e ran on: PC (queue job raw-20261217-070144-short-37e60c, short lane, sha 6aa5a13 = snapshot of HEAD c15c5c0) -> exit 0
 - Classification: load/timing in the in-process rig (lockstep stall timeout under PC load), not server-side. Flake rate about 1 in 10 under load, so NOT moved to done; the OPEN slice (larger stall timeout in the rig or a wait on both pages' tick progress) remains.
+
+## Progress (2026-12-17, fix)
+
+- IN PROGRESS: dev-only `?stallticks=N` (online-arena.ts to LockstepSession timeoutTicks); the e2e rig uses 1500 (peer-gone test keeps 250). Production default untouched. Verification: 10 of 10 passed, 0 flaky (e2e ran on: PC, queue job raw-20261217-073734-short-880826, short lane, sha 970700e = snapshot of HEAD 3137b1f) -> exit 0. Watch the next nightly.
