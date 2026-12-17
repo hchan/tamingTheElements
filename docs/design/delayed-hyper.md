@@ -5,8 +5,7 @@ super is chained from the partner while the first still runs. Follows Tag rule 6
 
 Data: `src/core/data/arcade-delayed-hyper.ts`, flag `DELAYED_HYPER_ENABLED = false`.
 
-- **Cost.** `DELAYED_HYPER_COST_BY_LEVEL` = 1, 2, 3 bars (`METER_BAR` multiples) for hyper level 1..3, paid from the shared team
-  meter. ESTIMATE.
+- **Cost.** `DELAYED_HYPER_COST` = 1 bar (`SUPER_COST`) per link (D2; S1 landed 2026-12-17, replacing the 1/2/3-bar level table).
 - **Window.** `DELAYED_HYPER_WINDOW_TICKS` = 50 (about 1 s at 50 Hz) after the first super starts. ESTIMATE.
 - **Rule.** Pure `delayedHyperAllowed(ctx)` is true only when a super is active, inside the window, the team has a living bench
   hero, the meter covers the level cost, and the bench hero is not on screen as an assist (rule 6: a delayed hyper cannot be called

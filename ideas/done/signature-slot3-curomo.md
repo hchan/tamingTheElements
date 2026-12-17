@@ -6,7 +6,7 @@ priority: medium
 
 # Curomo slot 3: Brine Leech (minion, water)
 
-Part of [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
+Part of [action-bar-rethink-hero-kits](../in-progress/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
 Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bump, re-recorded goldens and baselines with a stated reason.
 
 - **Behaviour:** A pale eel-leech slides along the floor toward the foe at 70% hero speed and latches on contact for 150 ticks: slow 30%, 1 hp per 10 ticks. Dies on any hit or at 12 hp.

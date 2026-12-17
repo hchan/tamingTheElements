@@ -121,6 +121,9 @@ test.describe('reduced motion', () => {
     expect(a?.active, `active count; ${snap(a)}`).toHaveLength(1);
     expect(a?.parts, `parts drawn; ${snap(a)}`).toBeGreaterThan(0);
     await step(page, 25);
+    // Under a loaded full run the sim can nudge the idle hero off the patch (a stage hazard or knock-back) during the 25 ticks, which ends the
+    // effect and reads as 0 parts. What is pinned is the painter (static at any age: own-element-view.test.ts), so put the hero back first.
+    await placeAt(page, (await page.evaluate<{ rects: number[] } | undefined>(`window.__TTE__.arena.terrain()`))?.rects ?? [], false);
     const b = await probe(page);
     expect(b?.parts, `parts after 25 ticks; before ${snap(a)} after ${snap(b)}`).toBe(a?.parts);
   });

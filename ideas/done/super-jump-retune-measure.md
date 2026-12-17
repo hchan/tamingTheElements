@@ -5,7 +5,7 @@ added: 2026-12-11
 ---
 # Super jump retune measurement (dark)
 
-Goal: measure candidate super jump constants (speed, recovery, cooldown) at Hard with `SUPER_JUMP_ENABLED` and `ARCADE_AI_SUPER_JUMP_ON` forced true locally (both reverted, flags false in the commit), against the flags-off Hard baseline `tests/fixtures/balance/arcade-hard-baseline.json`, using `pnpm balance:compare --ruleset arcade --roster full --ai-level hard`. Pattern: roll-retune-measure. Parent: [mvc-dash-roll-cancel](../brainstorm/mvc-dash-roll-cancel.md). No baseline, golden or SIM_VERSION change (stays 155).
+Goal: measure candidate super jump constants (speed, recovery, cooldown) at Hard with `SUPER_JUMP_ENABLED` and `ARCADE_AI_SUPER_JUMP_ON` forced true locally (both reverted, flags false in the commit), against the flags-off Hard baseline `tests/fixtures/balance/arcade-hard-baseline.json`, using `pnpm balance:compare --ruleset arcade --roster full --ai-level hard`. Pattern: roll-retune-measure. Parent: [mvc-dash-roll-cancel](../in-progress/mvc-dash-roll-cancel.md). No baseline, golden or SIM_VERSION change (stays 155).
 
 Numbers are measurement of one run per set (Hard AI is noisy, so read them as estimates; tolerance 5.0 pp). "Sum" is the sum of absolute deltas over all 24 heroes.
 

@@ -245,7 +245,7 @@ async function startBattle(
     if (life.isDisposed()) return;
     const host = el('div');
     host.id = 'game';
-    mountNode.append(host);
+    mountNode.replaceChildren(host);
     // Phaser can throw (WebGL missing an extension, context creation refused) after detectWebgl passed.
     if (flags.failGame) throw new Error('WebGL unsupported (injected)');
     setGame(createGame(host, launch));
