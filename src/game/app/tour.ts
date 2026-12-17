@@ -23,7 +23,9 @@ import { grantReward } from './bonus-stage-store';
 import { appendEarnedTitle } from './tour-summary';
 import { bonusResultCard, lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, recordTourClear } from './tour-clears';
-import { beginTourSurvival, challengesCard, dailyFight, leadHero, survivalRoundSeed } from './tour-challenges';
+import { beginTourSurvival, challengesCard, dailyFight, ladderFight, ladderSeason, leadHero, survivalRoundSeed } from './tour-challenges';
+import { climbMove, climbShareLine } from './climb-model';
+import { climbRung, recordClimbRung } from '../platform/climb-record';
 import { saveDailyResult } from './daily-best-line';
 import { survivalPick, survivalStep, type SurvivalCtx } from './arcade-survival';
 import { survivalBest } from '../platform/survival-best';
@@ -47,6 +49,8 @@ export interface TourDeps {
   readonly dailyStore?: Parameters<typeof saveDailyResult>[2];
   /** Where the best Survival streak is kept (default: the browser store). */
   readonly survivalStore?: Parameters<typeof survivalBest>[0];
+  /** Where the Ladder rung is kept (default: the browser store). */
+  readonly climbStore?: Parameters<typeof climbRung>[1];
 }
 
 /** How long the versus splash stays before the match starts. */
@@ -151,9 +155,12 @@ class TourController {
   /** The Challenges card; `back` returns to the card it was opened from. `result` is the share line of the fight just played. */
   private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string, resultNote?: string): void {
     const date = todayUtc((this.deps.now ?? Date.now)());
+    const season = ladderSeason(date);
     this.show(challengesCard({
       lead, date, store: this.deps.dailyStore, result, resultNote,
       survivalBest: survivalBest(this.deps.survivalStore),
+      season, ladderRung: climbRung(season, this.deps.climbStore),
+      onLadder: () => { if (lead) this.startLadder(lead, season, back); },
       onDaily: () => { if (lead) this.startDaily(lead, date, back); },
       onSurvival: () => {
         if (!lead) return;
@@ -188,6 +195,46 @@ class TourController {
             const step = survivalStep({ flags: { seed }, now: this.deps.now ?? Date.now, survivalStore: this.deps.survivalStore }, ctx, res);
             if (step.next) this.startSurvivalRound(lead, back, seed, step.next);
             else this.showChallenges(lead, back, step.line, step.note);
+          },
+        });
+        const host = el('div');
+        host.id = 'game';
+        battle.replaceChildren(host);
+        this.game = createGame(host, launch);
+        host.append(...inVisualOrder(buttons));
+      })
+      .catch((e: unknown) => {
+        if (this.epoch !== mine) return;
+        showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
+      });
+  }
+
+  /** One Ladder fight on the lead hero at the stored rung: a win climbs, a loss drops (never below the tier floor); the new rung is stored and the card shows it. Never recorded as a replay. */
+  private startLadder(lead: CharacterId, season: string, back: () => void): void {
+    const battle = el('div');
+    battle.id = 'battle';
+    this.show(battle);
+    const mine = this.epoch;
+    if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
+      showWebglError(battle);
+      return;
+    }
+    battle.append(el('h1', 'heading', 'Loading...'));
+    focusHeading(battle);
+    const rung = climbRung(season, this.deps.climbStore);
+    const { pick, seed } = ladderFight(lead, season, rung);
+    preloadBattleModules()
+      .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
+        if (this.epoch !== mine) return;
+        const buttons = touchButtons(1, [isMeleeRace(pick.player)]);
+        const launch = launchArena({
+          arcadeLaunch, pick, seed: this.deps.flags.seed ?? seed, rush: false, cc: this.deps.flags.cc, buttons,
+          onResult: (res) => {
+            if (this.epoch !== mine) return;
+            const won = res.outcome === 'win';
+            const next = climbMove(rung, won);
+            recordClimbRung(season, next, this.deps.climbStore);
+            this.showChallenges(lead, back, climbShareLine(season, next), won ? (next > rung ? 'Up a rung!' : 'Top of the ladder!') : next < rung ? 'Down a rung.' : 'Held your tier.');
           },
         });
         const host = el('div');

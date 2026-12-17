@@ -382,6 +382,15 @@ export function staleIdeasLine(slugs: readonly string[]): string | undefined {
   return `stale-ideas ${String(slugs.length)}: ${slugs.join(', ')} (merged, run idea:move <slug> done)`;
 }
 
+/**
+ * Merged-but-unmoved ideas that `idea:move` can still move: the brainstorm file is present and no `ideas/done/<slug>.md` exists (planMove throws
+ * "already exists" there, so a hint would fail in a builder worktree). `--next` prints the stale-ideas summary and one fix line from these slugs,
+ * not one hint per slug.
+ */
+export function movableUnmoved(slugs: readonly string[], hasBrainstorm: (slug: string) => boolean, hasDone: (slug: string) => boolean): string[] {
+  return slugs.filter((s) => hasBrainstorm(s) && !hasDone(s));
+}
+
 /** Ready-to-run fix for the merged-but-unmoved ideas: one `idea:move <slug> done` chain; undefined when none. */
 export function staleFixLine(slugs: readonly string[]): string | undefined {
   if (slugs.length === 0) return undefined;

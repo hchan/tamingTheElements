@@ -39,7 +39,7 @@ function rewriteBare(seg: string, oldPath: string, newPath: string, moved: (p: s
 }
 
 /** Rewrite relative links of one file (outside code fences and inline code). `moved` maps an old target path to its new path, or null. */
-function rewriteLinks(text: string, oldPath: string, newPath: string, moved: (p: string) => string | null): string {
+export function rewriteLinks(text: string, oldPath: string, newPath: string, moved: (p: string) => string | null): string {
   let fenced = false;
   return text.split('\n').map((line) => {
     if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return line; }
