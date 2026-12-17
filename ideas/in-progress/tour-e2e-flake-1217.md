@@ -15,4 +15,7 @@ The tour-arena-extract refactor (`src/game/app/tour-arena.ts`) was only proven b
 3. If it flakes: fix the spec only (wait on `__TTE__` state or `settled()`, explicit larger splash timeout, no waitForTimeout); show 6/6 green.
 
 ## Result
-Run 1 (router, 3 specs): exit 95, PC busy (lane lock, load or RAM wait timed out after 1200 s queued behind 2 jobs). No "e2e ran on:" line; no spec ran. Repeat-each 6 not run. Needs a re-run when the PC is free.
+Run 1 (router): exit 95, PC busy; retried after the coordinator's go.
+Run 2 (ladder + survival + tour specs): 7 passed, 0 failed, exit 0. e2e ran on: PC (job raw-20261217-083047-short-1a685c, short lane, snapshot of HEAD f69cfa5).
+Run 3 (tour.spec.ts --repeat-each 6): 30 passed, 0 failed, 7m02s, exit 0. e2e ran on: PC (job raw-20261217-085401-short-cec5bc, short lane, snapshot of HEAD f69cfa5).
+Verdict: no flake in 6 repeats; the line-22 splash timeout did not reproduce. No spec change made. Left in-progress for the coordinator to close.
