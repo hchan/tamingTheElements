@@ -67,7 +67,7 @@ describe('elemental ability effects', () => {
     expect(elementalDamagePm(on.state, 0, 1)).toBe(ELEMENTAL_DAMAGE_PM);
     const boosted = firstHit(on, 0, 60, [Cmd.primary, 0]);
     const plain = firstHit(off, 0, 60, [Cmd.primary, 0]);
-    expect(plain).toBeGreaterThan(0);
+    expect(plain).toBeCloseTo(33.44, 6);
     expect(boosted).toBeCloseTo((plain * ELEMENTAL_DAMAGE_PM) / 1000, 9);
   });
 
@@ -80,7 +80,7 @@ describe('elemental ability effects', () => {
     expect(elementalDamagePm(on.state, 0, 1)).toBe(1000); // an earth attacker gains nothing
     const armoured = firstHit(on, 1, 60, [0, Cmd.primary]);
     const plain = firstHit(off, 1, 60, [0, Cmd.primary]);
-    expect(plain).toBeGreaterThan(0);
+    expect(plain).toBeCloseTo(33.44, 6);
     expect(armoured).toBeCloseTo((plain * ELEMENTAL_ARMOR_PM) / 1000, 9);
   });
 

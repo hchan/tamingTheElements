@@ -186,8 +186,8 @@ describe('super chord (rule: primary and secondary within 3 ticks are a super pr
   it('is two attacks without the meter or while a super runs', () => {
     const world = duel(true, SUPER_COST - 1);
     expect(superTicks(world, [P | S])).toEqual([]);
-    expect(world.state.abil[cooldownIdx(0, 0)]).toBeGreaterThan(0);
-    expect(world.state.abil[cooldownIdx(0, 1)]).toBeGreaterThan(0);
+    expect(world.state.abil[cooldownIdx(0, 0)]).toBe(31);
+    expect(world.state.abil[cooldownIdx(0, 1)]).toBe(301);
     const busy = duel(true, SUPER_COST);
     busy.state.arcade[team0(ArcadeT.superState)] = 40;
     recordPresses(busy.state, [P | S, 0]);
@@ -251,7 +251,7 @@ describe('run layout (FUN-DESIGN 2.29, layout only)', () => {
     expect(ArcadeT.pressTick + PRESS_COUNT).toBeLessThanOrEqual(ArcadeT.lastDirPress);
     expect([ARCADE_E, ARCADE_T, ArcadeE.runReadyAt, ArcadeT.dirRise]).toEqual([30, 26, 26, 18]);
     expect(CHORD_FLAG).toBe(1 << 15);
-    expect(CHORD_FLAG >> PRESS_COUNT).toBeGreaterThan(0);
+    expect(CHORD_FLAG >> PRESS_COUNT).toBe(16);
   });
 
   it('a Run press is recorded and never replayed into the command; a direction edge sets dirRise', () => {
