@@ -2,10 +2,11 @@ import { AssistEnd, METER_DEAL_PM } from '../../../data/arcade';
 import { ASSIST_DAMAGE_TAKEN_PM } from '../../../data/arcade-assist';
 import { aabbOverlap, type Aabb } from '../../../math/aabb';
 import { SimEventKind, type EventSink } from '../../events';
-import { EntityFlag, type SimState } from '../../state';
+import { ASSIST_E, AssistE, EntityFlag, type SimState } from '../../state';
 import { SUPER_BULLET } from '../ability-info';
 import { assistantOf, endAssist } from './assist-phase';
 import { gemPierced } from './gem-earth-air';
+import { shardGrace } from './gem-effects';
 import { arcadeHitAmount } from './hit';
 import { gainMeter, meterForDamage } from './meter';
 import { isInvulnerable } from './stun';
@@ -54,13 +55,27 @@ export function hitAssistant(
 }
 
 /**
+ * Marks projectile `id` as a gem water shard (projectile.ts `gemSplit`). Shards and super icicles both carry SUPER_BULLET
+ * (uncounted); the mark lets `shotHitsAssistant` tell them apart. Written only into the assist block, so a match without
+ * it (Classic, Arcade without yAssist) keeps a byte-identical state and hash.
+ */
+export function markGemShard(s: SimState, id: number): void {
+  if (s.assist.length > 0) s.assist[id * ASSIST_E + AssistE.shard] = 1;
+}
+
+/** True for a projectile marked by `markGemShard` (always false without the assist block). */
+export const isGemShard = (s: SimState, id: number): boolean => (s.assist[id * ASSIST_E + AssistE.shard] ?? 0) === 1;
+
+/**
  * Projectile side (projectile.ts, after the shot missed the active hero): the shot `id` with box `box` hits the enemy
- * assistant it overlaps for its current damage (`hp`) on behalf of its owner. Uncounted bullets (`SUPER_BULLET`: super
- * icicles and gem shards) and a boulder that already pierced never hit it. True when it hit (the caller despawns the shot).
+ * assistant it overlaps for its current damage (`hp`) on behalf of its owner. Super bullets (`SUPER_BULLET`, Hailstorm
+ * icicles) never hit it; gem water shards (SUPER_BULLET too, but marked by `markGemShard`) hit it like ordinary shots once
+ * their split grace is over. A boulder that already pierced never hits it. True when it hit (the caller despawns the shot).
  */
 export function shotHitsAssistant(s: SimState, sink: EventSink, id: number, box: Aabb): boolean {
   const foe = enemyAssistant(s, s.team[id] ?? 0);
-  if (foe < 0 || (s.hitMask[id] ?? 0) === SUPER_BULLET || gemPierced(s, id)) return false;
+  if (foe < 0 || gemPierced(s, id) || shardGrace(s, id)) return false;
+  if ((s.hitMask[id] ?? 0) === SUPER_BULLET && !isGemShard(s, id)) return false;
   if (!aabbOverlap(box, { x: s.x[foe] ?? 0, y: s.y[foe] ?? 0, w: s.w[foe] ?? 0, h: s.h[foe] ?? 0 })) return false;
   hitAssistant(s, sink, id, s.owner[id] ?? 0, foe, s.hp[id] ?? 0, s.defId[id] ?? 0);
   return true;

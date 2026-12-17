@@ -1845,7 +1845,8 @@ Dark, when `DELAYED_HYPER_ENABLED` (false): the delayed hyper chained from the b
   buffers). A guarding hero may call. A tag and an assist on the same tick: the tag wins.
 - **Damage taken by the assistant.** While on screen it takes `ASSIST_DAMAGE_TAKEN_PM` = 1500 per mille (x1.5), from its own
   bench HP, with no stun or knockback (2.31b, built dark); the hit does not feed `comboHits` or start a juggle. Damage floors at 1 HP (the DoT
-  floor rule), so an assist never KOs a hero. Hits on it give the opponent meter at the normal rate.
+  floor rule), so an assist never KOs a hero. Hits on it give the opponent meter at the normal rate. Gem water shards hit it like
+  ordinary shots (after their split grace); super icicles never do.
 - **Tag rules that later ideas depend on.** (1) Tag swaps the active slot and books `TAG_COOLDOWN_TICKS` (150); the entrance
   attack is free. (2) A tag-in hero is invulnerable `TAG_INVULN_TICKS` (20; 60 after a KO). (3) The benched hero heals toward
   `restCap` (red life). (4) A forced swap (`mvc-snapback`) reuses the tag-in path with the entrance attack, books no cooldown on
