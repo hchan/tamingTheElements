@@ -25,7 +25,8 @@ import { behindMainNote, RUNNING_CANCEL_MS, mayCancelPending, decide, expireStal
 import { ledgerVerdicts,readMainLogChecked, type GateMissFacts } from './gate-miss';
 import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
-import { readNightly, readNightlyStart } from './pc-gate-nightly';
+import { resubmitNote } from './pc-gate-resubmit';
+import { readNightly,readNightlyStart } from './pc-gate-nightly';
 import { LEDGER_FILE, readLedger } from './pc-run-ledger';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -153,6 +154,11 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
       const force = o.force === true && dec.action !== 'collect' && dec.action !== 'cancel-stale';
       if (dec.action === 'skip' && !force) {
         d.out(`pc-gate: skip (${dec.reason})\n`);
+        const rn = dec.reason.startsWith('nightly window') ? resubmitNote(d.now(), s.resubmitDueAt, d.localOffsetMin?.() ?? 0) : null;
+        if (rn) {
+          if (rn.line) d.out(rn.line);
+          if (s.resubmitDueAt !== rn.dueAt) writeStored(d.dir, { ...s, resubmitDueAt: rn.dueAt });
+        }
         break;
       }
       if (collectOnly && dec.action !== 'collect' && dec.action !== 'cancel-stale') {

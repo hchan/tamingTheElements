@@ -28,6 +28,8 @@ export type StoredStatus = PcGateStatus & {
   stalledKeys?: string[];
   /** Episode key of the last stale-verdict line written (one line per episode). */
   staleKey?: string | null;
+  /** Epoch ms (07:00 local) a nightly-window skip said the gate resubmits; the "resubmits at" line prints once per value. */
+  resubmitDueAt?: number | null;
   /** Set by readStored when the status file exists but cannot be parsed (never persisted); absent for a missing file (never run). */
   unreadable?: string;
 };
