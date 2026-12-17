@@ -17,7 +17,7 @@ import { damageDecreasePct } from './status';
 import { controlledId } from './movement';
 import { isArcade, now } from '../clock';
 import { applyArcadeHit } from './arcade/hit';
-import { shotHitsAssistant } from './arcade/assist-hit';
+import { markGemShard, shotHitsAssistant } from './arcade/assist-hit';
 import { bufferedCmd, onArcadeCast } from './arcade/buffer';
 import { blindDir, isSilenced } from './arcade/cc-state';
 import { canAct, isInvulnerable } from './arcade/stun';
@@ -165,6 +165,7 @@ function gemSplit(world: SimWorld, bullet: number, x: number, y: number, dir: nu
     const id = spawnBulletId(world, owner, defIdx, def, (dir + 7 + i) & 7);
     if (id < 0) return;
     s.hitMask[id] = SUPER_BULLET;
+    markGemShard(s, id);
     s.expireTick[id] = now(s) + GEM_SHARD_GRACE_TICKS;
     s.w[id] = w;
     s.h[id] = h;

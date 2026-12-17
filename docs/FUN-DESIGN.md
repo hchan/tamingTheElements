@@ -58,16 +58,20 @@ These are not bugs for Classic: most are legacy behaviour that parity requires. 
   (`src/core/sim/clock.ts`) reads the world flag bit (hashed state), never a module variable.
 - **State.** One new `SimState.arcade: Int32Array`, **length 0 when the flag is off**. `hash()` and `snapshot()` iterate
   `stateArrays`, so a zero-length array adds no bytes and Classic hashes stay identical. Layout (all Int32):
-  - per entity (`ARCADE_E = 16` ints x 64): `stunUntil, kbVx, kbVy` (Q4: 1/16 px per tick), `juggle, invulnUntil,
+  - per entity (`ARCADE_E` ints x 64, fields `ArcadeE`): `stunUntil, kbVx, kbVy` (Q4: 1/16 px per tick), `juggle, invulnUntil,
     dashUntil, dashReadyAt, blockUntil, parryUntil, parryLockUntil, guardDrain, comboStunTotal, wallBounced, aim,
-    dashDodged, weatherReadyAt` (WP 16 renamed `guardState` and `guardMeter`: `guardDrain` is 1000 minus the guard meter);
-  - per team (`ARCADE_T = 18` ints x 2): `meter, comboHits, comboDamageQ4, comboStart, prevCmd, pressTick x 6
-    (primary, secondary, dash, guard, super, weather), lastDirPress, lastDir, roundsWon, superState, pressUsed,
-    confirmTick, weatherCharge`;
-  - world (`ARCADE_W = 66`): `gameTick, freezeUntil, freezeKind, round, phase, phaseUntil, roundTimer, slowMoUntil,
+    dashDodged, weatherReadyAt, chargeUntil, chargeReadyAt, rootUntil, rootImmuneUntil, trapReadyAt, trapSlowUntil,
+    elemReadyAt, elemUntil, cleanseReadyAt, runUntil, runReadyAt, supportCastUntil, entryBoostUntil, rollMark`
+    (WP 16 renamed `guardState` and `guardMeter`: `guardDrain` is 1000 minus the guard meter);
+  - per team (`ARCADE_T` ints x 2, fields `ArcadeT`): `meter, comboHits, comboDamageQ4, comboStart, prevCmd, pressTick x 11
+    (primary, secondary, dash, guard, super, weather, charge, trap, elemental, cleanse, run), lastDirPress, lastDir,
+    dirRise, roundsWon, superState, pressUsed, confirmTick, weatherCharge, inPatch, supportReadyAt`;
+  - world (`ARCADE_W`, fields `ArcadeW`): `gameTick, freezeUntil, freezeKind, round, phase, phaseUntil, roundTimer, slowMoUntil,
     roundWinner, weather, weatherUntil, weatherTeam`, then the terrain slots (`stage, swapAt, swapTo, terrainGen,
-    patchCount`), `sudden` (1 in the sudden-death round), the patch rectangles (5 x 4) and the trap table (4 x 7).
-    The count is `ARCADE_W` in `src/core/sim/state.ts`; `clock.test.ts` pins the layout.
+    patchCount`), `sudden` (1 in the sudden-death round), the patch rectangles (`PATCH_MAX` x 4), the trap table
+    (`TRAP_WORLD_MAX` x `TRAP_STRIDE`) and the stage hazard slot (`HAZARD_STRIDE` ints from `HAZARD_BASE`, fields `HazardF`).
+    The sizes are the constants in `src/core/sim/state.ts` (`ARCADE_W = HAZARD_BASE + HAZARD_STRIDE`); `clock.test.ts` pins the
+    layout and `tests/repo/fun-design-arcade-sizes.test.ts` fails on a stale `ARCADE_[ETW] = N` in docs/.
   - **Sudden death.** A draw round that leaves both teams on `ROUNDS_TO_WIN` starts one extra round: everyone at
     `SUDDEN_HP_PM` (10%) of max life, a `SUDDEN_TIMER_TICKS` (30 s) timer, `ArcadeW.sudden = 1`. Its winner takes the
     match; a draw there stands. Players see a "SUDDEN DEATH" banner and a screen-reader line (the view reads
@@ -1593,7 +1597,7 @@ that uses them, and measurable by `fun:report`.
 |---|---|---|---|---|---|
 | 1 | `WP-arcade-flag` (done) | sim | `rulesetArcade` in `flags.ts`; `SimState.arcade` (length 0 when off) in `state.ts` and `createMatch`; `isArcade`, `now(s)` clock helper replacing `W.tick` reads in every system; freeze gate in `step.ts`; `inputMaskFor(flags)` in `commands.ts`, `net/session.ts`, `replay/validate.ts`; `src/core/data/arcade.ts` skeleton | Classic goldens: hashes identical; new `classic-hash-pins` test; flag-bit order test (old names keep their bits); arcade state length 0 when off; snapshot round trip with the flag on | The `now()` refactor touches every system: it must be mechanical, proven by the goldens and the balance baseline (0 delta) |
 | 2 | `WP-arcade-hitstop` (done) | sim | `systems/arcade/hit.ts` (strength, hit-stop, `hitConfirmed`, Arcade `damage`); Arcade branches in `projectile.ts` and `melee.ts`; `arcadeInput` clock | Freeze length per strength; events keep unique ids while frozen; cooldowns do not elapse while frozen; Classic untouched | Melee hits and DoT also need the hit path; Hurricane multi-hit |
-| 3 | `WP-arcade-stun-knockback` (done) | sim | stun, Q4 knockback, wall clamp and bounce (bounds-y fixed in Arcade), juggle and stun caps, `canAct` in the 4 cast sites and movement, Tornado and Vines caps | Distances per strength; wall bounce once; property test: no stun chain over 120 ticks under random commands (`sim.property.test.ts` style) | Freeze abilities feel weak or still abusive; tune in data |
+| 3 | `WP-arcade-stun-knockback` (done) | sim | stun, Q4 knockback, wall clamp and bounce (bounds-y fixed in Arcade), juggle and stun caps, `canAct` in the 4 cast sites and movement, Tornado and Vines caps | Distances per strength; wall bounce once; property test: no stun chain over 120 ticks under random commands (`stun-properties.test.ts`) | Freeze abilities feel weak or still abusive; tune in data |
 | 4 | `WP-arcade-combo` (done) | sim | combo counter, scaling, counter hits, `comboEnded`, `recovered` | Scaling table, reset rules, combo end tick | None big |
 | 5 | `WP-arcade-tooling` (done: report-only gate plus super and combo coverage from WP 10; `--ai-level` picks the AI level since WP 23, `fun:compare` and `--replay` are later) | tools | `run-match --ruleset/--team-size/--ai-level`, `tools/sim/fun-metrics.ts`, `fun:report`, `fun-gate.test.ts` (report-only at first), `record-golden --ruleset arcade`, first Arcade golden `tests/fixtures/replays/arcade-1v1.replay.json` | Reducer unit tests on synthetic events; golden verifies | Gate runtime on CI |
 | 6 | `WP-arcade-juice-hits` (done) | view | `RenderView.arcade()`; `event-fx.ts` strength-scaled sparks, working flash (V6), jitter, shake; damage numbers and combo UI in `src/game/hud/` + `Hud.ts` | Fake-sink tests: feedback coverage 100%, reduced motion drops motion only | V6 cause is not known yet (budget a spike) |
@@ -1845,7 +1849,8 @@ Dark, when `DELAYED_HYPER_ENABLED` (false): the delayed hyper chained from the b
   buffers). A guarding hero may call. A tag and an assist on the same tick: the tag wins.
 - **Damage taken by the assistant.** While on screen it takes `ASSIST_DAMAGE_TAKEN_PM` = 1500 per mille (x1.5), from its own
   bench HP, with no stun or knockback (2.31b, built dark); the hit does not feed `comboHits` or start a juggle. Damage floors at 1 HP (the DoT
-  floor rule), so an assist never KOs a hero. Hits on it give the opponent meter at the normal rate.
+  floor rule), so an assist never KOs a hero. Hits on it give the opponent meter at the normal rate. Gem water shards hit it like
+  ordinary shots (after their split grace); super icicles never do.
 - **Tag rules that later ideas depend on.** (1) Tag swaps the active slot and books `TAG_COOLDOWN_TICKS` (150); the entrance
   attack is free. (2) A tag-in hero is invulnerable `TAG_INVULN_TICKS` (20; 60 after a KO). (3) The benched hero heals toward
   `restCap` (red life). (4) A forced swap (`mvc-snapback`) reuses the tag-in path with the entrance attack, books no cooldown on

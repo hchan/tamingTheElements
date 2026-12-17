@@ -160,9 +160,10 @@ describe('number pool: gold super numbers and rects', () => {
   it('publish without a registry does nothing', () => {
     const { scene } = fakeScene(false);
     const pool = createNumberPool(scene);
-    expect(() => {
-      pool.publish();
-    }).not.toThrow();
+    pool.pop(100, 200, 10, 38);
+    pool.publish();
+    expect(pool.pops).toHaveLength(1);
+    expect(pool.pops[0]?.amount).toBe(10);
   });
 
   it('drop forgets everything and empties the rects; release removes the registry key', () => {

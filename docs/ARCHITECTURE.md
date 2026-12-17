@@ -152,7 +152,7 @@ swap after its 30-tick telegraph, emits `patchEntered`/`patchLeft` and runs the 
 heroes at rocks (`rockStop`) and applies the air speed, `projectile.ts` removes shots at rocks (`shotBlocked`), `trap.ts` skips a Fire Bomb hit with a rock between blast and foe (`blastCover`, emits `blastBlocked` 86), and
 `applyArcadeHit` applies the fire patch with the capped total (`capDamage`).
 Stage hazards (`arcade/hazard.ts`, end of the `traps` slot; ideas/done/stage-selection-hazards.md): one telegraphed
-hazard per stage, a 1 s warning (`hazardWarn`) then the strike (`hazardStrike`, `hazardHit` per fighter hit): fire a lava
+hazard per stage, a 1 s (earth 2 s) warning (`hazardWarn`) then the strike (`hazardStrike`, `hazardHit` per fighter hit): fire a lava
 lane and earth a rockfall on a fighter (small per-mille damage, never a KO), water a tide and air a gust (a 1 px a tick
 drift, the gust 4 px on dashing or knocked-back fighters). `RenderArcade.hazard` carries it to the lazy `hazard-view` chunk.
 Elemental clash (`arcade/clash.ts`, the `collision` slot): overlapping projectiles of opposing teams clash by their
@@ -163,7 +163,7 @@ Tag team (FUN-DESIGN 2.6): the `swap` slot is the tag in Arcade. A tag needs the
 applies it and `RenderArcade.swapBlock(team, slot)` hands the same bits to the HUD), and books 150 game ticks; `performSwap` puts the partner at the outgoing character's spot and runs the tag entrance
 (`arcade/tag.ts`: 20 ticks of invulnerability, 60 after a KO auto-swap from the `death` slot, and the primary cast at
 once through the usual cast functions with its cooldown restored, so it is free; `tagIn`). The `rest` slot heals benched
-characters 1% of max HP every 10 game ticks up to the rest cap (the red life), and only while benched.
+characters 0.3% of max HP every 10 game ticks up to the rest cap (the red life), and only while benched.
 
 | # | System | Status |
 |---|---|---|
@@ -296,7 +296,7 @@ sequenceDiagram
 ## Scenes and DOM menus
 
 Phaser scenes in `src/game/scenes/`: `Boot`, `Preload`, `Arena` (runs the driver and sim, installs the test probe), `Hud`
-(parallel to Arena, reads `RenderView`), `Cinematic` (data-driven by `src/game/cinematics/`). DOM menus (`src/ui/`) own
+(parallel to Arena, reads `RenderView`), `Cinematic` (data-driven by `src/game/cinematics/`), `Board` (the board map and its fights). DOM menus (`src/ui/`) own
 everything outside a match (router, screens); the composition root `src/game/app/` wires them to scenes. Scenes read the sim
 only through the `RenderView` facade in `src/core/sim/view.ts` and never decide gameplay (for example death is a sim system).
 `RenderView.arcade()` (undefined in Classic) adds the Arcade read-outs: hit-stop freeze, live combo hits and damage and the
@@ -353,14 +353,14 @@ and draws in the `Hud` scene the red life (rest cap above the health) as dashes 
 bar, "IN" and "BENCH" lines, and a tag bar and word under each side's bars, and the "TAG!" call; in the Arena the
 entrance flash at the incoming hero's spot from `tagIn` (a KO entrance when the outgoing hero is dead) and a "TAG"
 caption over the swap slot; lines go to the live region (pure rules and the bar geometry, pinned to `bars.ts` by a
-test, in `tag-fx.ts`). One Hud Graphics and seven Texts at most, one Arena Graphics and Text, one `postupdate` listener.
+test, in `tag-fx.ts`). One Hud Graphics and nine Texts at most, one Arena Graphics and Text, one `postupdate` listener.
 
 Arcade Versus (`#arcade`, FUN-DESIGN WP 11) is a separate flow, not part of `AppFlow` (`flow.ts`, the story: garrison,
 battle, results, save). `main.ts` adds the route with a dynamic import, so its code is its own `arcade-versus` chunk and
 the menu entry stays small and Phaser-free. The screen (`src/game/app/arcade-versus.ts`, DOM in
 `src/ui/screens/arcade-versus.ts`, picks in `src/game/app/arcade-pick.ts`) runs picker, battle and results inside the
 one route. With the battle it loads the match builder, its own `arcade-setup` chunk: `arcadeLaunch`
-(`src/game/app/arcade-setup.ts`) builds a 1v1 or 2v2 `MatchSetup` with `rulesetArcade`, `difficulty: 1`, chapter 1 (no
+(`src/game/app/arcade-setup.ts`) builds a 1v1 or 2v2 `MatchSetup` with `rulesetArcade`, `difficulty: 1` unless a Versus handicap is picked, chapter 1 (no
 Capture) and 0 XP (in 2v2 the player's two races, and the AI's race plus a second one drawn from the match seed among
 the races nobody picked), and the core `ScriptedAI` with its Arcade layer as the enemy (Easy drops its super; in 2v2 one
 per hero, the one in play answering, as the tools' team bot). The Arena needs nothing new: the Arcade HUD, juice, super

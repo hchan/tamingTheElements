@@ -1,8 +1,8 @@
 # Online client (WebSocket relay)
 
 The browser side of [ONLINE-PROTOCOL.md](ONLINE-PROTOCOL.md) (the contract; section numbers below refer to it). Code: `src/game/net/ws/config.ts` and
-`online-client.ts`, over the 4a transport (`transport.ts`, `wire.ts`, `control-link.ts`). Status: the Online menu entry uses it as a guest-first quick match **only when `VITE_ONLINE_URL` is set** (see "Screen" below); builds without it keep
-the retired WebRTC screen is gone. Numbers marked **[estimate]** or **[choice]** are not measured.
+`online-client.ts`, over the 4a transport (`transport.ts`, `wire.ts`, `control-link.ts`). Status: the Online menu entry uses it as a guest-first quick match **only when `VITE_ONLINE_URL` is set** (see "Screen" below); builds without it do not offer
+the Online entry (the retired WebRTC screen is gone). Numbers marked **[estimate]** or **[choice]** are not measured.
 
 ## Configuration
 
@@ -91,7 +91,7 @@ The screen is a state machine (`online-quick-model.ts`); every async continuatio
 | busy, failed | Plain-words message | Try again, Back |
 
 Flow: Find connects (guests only), joins the queue, and on MATCH_START (checked: sim version, slot, input delay 0..8, batch 1..8 **[choice]**) both sides swap
-hero picks and run the setup handshake on the control pipe with the server seed, then the arena starts with the announced timing. A dropped socket that was only
+hero picks and run the setup handshake on the control pipe with the server seed, then the arena starts with the announced timing capped for the client: input delay at 3 (`ONLINE_MAX_START_INPUT_DELAY`) and batch every at 2 (`ONLINE_MAX_BATCH_EVERY`), see `checkMatch` in `online-quick-model.ts`. A dropped socket that was only
 queued re-queues after `reconnected` with `resumed = 0`. A resting notice during a match is shown when the match ends. The words Classic, Arcade, ruleset, Capture,
 room and friend never appear. Tests: `online-quick-screen.dom.test.ts`, `online-quick-relay.dom.test.ts`, `online-route.dom.test.ts`, `online-quick-model.test.ts`, `online-quick-setup.test.ts`.
 
@@ -102,8 +102,6 @@ grade, rooms, refused and expired tickets, reconnect with backoff and continuing
 not configured, malformed frames, network errors and a silent server, Steam plumbing, two consecutive matches on one client (rematch and requeue), stale
 PEER_STATUS, the 60 s idle budget after a match, unsolicited RESULT_ACK 2, matchId wrap 255 to 1, busy 0x0005 and a takeover close 1000. `ws-transport.test.ts` covers `startMatch`, the matchId filter and seq 0 for HASH/DESYNC/RESULT.
 
-## Open points for the spec
+## Spec points
 
-- WELCOME carries no matchId, so a resumed connection is recognised by the re-sent MATCH_START; spec section 7 could say that MATCH_START always follows a `resumed = 1` WELCOME.
-- The server's behaviour for HELLO with a `resumeSession` that is unknown (not resumed) is "WELCOME `resumed = 0`" here; section 7 does not say.
-- No lobby frame is in `wire.ts` yet; `decodeLobby` in `online-client.ts` should move there when the shared codec arrives.
+Resolved: both resume rules are in `docs/ONLINE-PROTOCOL.md` section 7, and `decodeLobby` lives in `src/game/net/ws/lobby-codec.ts`.

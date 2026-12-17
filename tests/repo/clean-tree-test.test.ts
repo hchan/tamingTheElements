@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { cleanEnv, needsCleanTree, vitestArgs, withCleanWorktree } from '../../tools/ci/clean-tree-test';
-import { appendRun, type RunRow } from '../../tools/ci/run-ledger';
+import { appendRun, readRuns, type RunRow } from '../../tools/ci/run-ledger';
 
 import { repoRoot as ROOT } from './helpers/repo-root';
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
@@ -65,5 +65,6 @@ describe('run-ledger platform', () => {
   it('appends under TTE_PLATFORM=darwin', () => {
     process.env['TTE_PLATFORM'] = 'darwin';
     expect(() => { appendRun(join(scratch, 'ledger-d'), row); }).not.toThrow();
+    expect(readRuns(join(scratch, 'ledger-d'))).toEqual([row]);
   });
 });

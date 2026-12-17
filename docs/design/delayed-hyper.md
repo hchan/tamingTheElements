@@ -18,14 +18,14 @@ Data: `src/core/data/arcade-delayed-hyper.ts`, flag `DELAYED_HYPER_ENABLED = fal
 
 ## Context (as found 2026-12-14)
 - The shared team meter ALREADY EXISTS: per team, `SimState.arcade[ARCADE_TEAM_BASE + team*stride + ArcadeT.meter]`,
-  METER_BAR = 1000, METER_BARS = 3, METER_MAX = 3000 (src/core/data/arcade.ts:177-179), `meterLevel {team,bars}` event,
+  METER_BAR = 1000, METER_BARS = 3, METER_MAX = 3000 (`src/core/data/arcade.ts`), `meterLevel {team,bars}` event,
   gain/spend in src/core/sim/systems/arcade/meter.ts (96 lines). SUPER_COST = METER_BAR (1 bar).
 - So "stacked levels" = bars 1..3 already stack; what is missing is spending 2 or 3 bars (level 2/3 hypers), the delayed hyper
   (chain to the bench partner) and the team hyper.
 - Dark pieces landed 2026-12-10: src/core/data/arcade-delayed-hyper.ts (flag off, cost 1/2/3 bars, window 50 ticks,
   `delayedHyperAllowed`), src/core/sim/systems/arcade/delayed-hyper.ts (`delayedHyperContextOf`, `delayedHyperReady`; caller
   tracks superStartTick, no SimState field; duringAssist hard-coded false). Nothing imports either.
-- SIM_VERSION = 166 (src/core/version.ts:499).
+- SIM_VERSION = 166 (src/core/version.ts).
 
 ## Findings (step 2): super system
 - One live super per team: `ArcadeT.superState` = fx entity id + 1 (0 none), src/core/sim/systems/arcade/super.ts (290 lines).
@@ -40,7 +40,7 @@ Data: `src/core/data/arcade-delayed-hyper.ts`, flag `DELAYED_HYPER_ENABLED = fal
   ARCADE_WORLD_BASE, so every Arcade hash/golden changes. Classic `arcade` is length 0 (Classic goldens unaffected).
 
 ## Findings (step 3): tag and teams
-- Teams of 3 exist (tag3.test.ts). `performSwap(world,sink,team,from,to)` (src/core/sim/systems/swap.ts:72, 228 lines) benches
+- Teams of 3 exist (tag3.test.ts). `performSwap(world,sink,team,from,to)` (src/core/sim/systems/swap.ts, 243 lines) benches
   `from`, puts `to` at `from`'s spot, writes SimState.teams TeamField.activeSlot + swapCooldownUntil (TAG_COOLDOWN_TICKS), then
   `tagEntrance` (arcade/tag.ts, 41 lines) casts the free primary entrance attack and emits tagIn.
 - `tagTargets` = living teammates in roster order (so after A->B it lists A first: a DHC needs its own cyclic pick).
@@ -86,7 +86,7 @@ startSuper gains `chained` (payload field); endSuper stays private (no delayed-h
 - S5 renderer (sim:no, START NOW): src/game/fx/event-fx.ts (+ its callout module if separate), test. Pure per-team counter: x2/x3/TEAM HYPER, reset on unchained superStarted and round start. Synthetic events.
 - S1 data+context (sim:yes dark): src/core/data/arcade-delayed-hyper.ts (flat DELAYED_HYPER_COST = SUPER_COST, drop level), its .test.ts, src/core/sim/systems/arcade/delayed-hyper.ts (start tick from live fx, chainTarget, chainPressReady, unfrozen), delayed-hyper.test.ts. 4 FILES (2 under 100 lines + their tests; the type change must land with both tests).
 - S2 swap entrance (sim:yes dark): src/core/sim/systems/swap.ts (`performSwap(..., entrance = true)`), arcade/tag.ts (skip casts when false; tagIn entrance 0 hyper 1), arcade/tag.test.ts.
-- S3 wiring (sim:yes dark; needs S1+S2): arcade/super.ts (~290->330), new arcade/super-dhc.test.ts (vi.mock flag getter as apocalypse.test.ts:18), src/core/sim/sim-property-checks.ts (chained superStarted only in a tick with the team's superEnded).
+- S3 wiring (sim:yes dark; needs S1+S2): arcade/super.ts (~290->330), new arcade/super-dhc.test.ts (vi.mock flag getter as apocalypse.test.ts), src/core/sim/sim-property-checks.ts (chained superStarted only in a tick with the team's superEnded).
 - S4 AI (sim:yes dark; needs S3 for the match test): new src/core/agents/scripted-ai/arcade-hyper-chain.ts (knob inside, off), its test, one wire in arcade.ts pipeline (line 154, as counterSwap).
 - S7 flip (sim:yes RISK ROW; night pushed; gate:commit + check:builder --pc-only): data flag true, src/core/version.ts bump, docs/DETERMINISM.md note; goldens re-record (header).
 - S9 help (sim:no; after S7): src/ui/screens/guide-data.ts + its test.
@@ -106,7 +106,7 @@ startSuper gains `chained` (payload field); endSuper stays private (no delayed-h
 - R2 partial chain: every check before the cut (endSuper is irreversible within the tick).
 - R3 freeze: chain during a freeze would stack freezes; unfrozen-only + test.
 - R4 held button: bufferedCmd reports held Super; chain reads `pending` only.
-- R5 renderer same-tick order superEnded, swapped, tagIn, superStarted, hitStop (event-fx.ts:132 deduper/superId); screenshot owed (S10).
+- R5 renderer same-tick order superEnded, swapped, tagIn, superStarted, hitStop (`event-fx.ts` deduper and `superId`); screenshot owed (S10).
 - R6 AI knob on with sim flag off would cause buffered back-to-back supers: gate on both flags.
 - R7 file-size.test.ts: observation.ts already 510 lines (do not grow); super.ts ~330 ok; arcade.ts 435 + 1 line.
 - R8 scheduling: S1-S4, S7, S8 are sim rows (one sim agent; hold while the night is NOT PUSHED); version.ts conflicts with other sim work.

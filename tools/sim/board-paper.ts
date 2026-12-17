@@ -102,7 +102,7 @@ function game(gameSeed: number, ai: BoardPaperAi, powerPoints = false): Result {
 }
 
 const DEFAULT_GAMES = 2000;
-export const BOARD_PAPER_AIS = ['greedy', 'easy', 'normal', 'hard'] as const;
+const BOARD_PAPER_AIS = ['greedy', 'easy', 'normal', 'hard'] as const;
 export type BoardPaperAi = (typeof BOARD_PAPER_AIS)[number];
 const USAGE = `usage: tsx tools/sim/board-paper.ts [games] [--ai greedy|easy|normal|hard] [--power-points]  (default ${DEFAULT_GAMES} games, greedy)`;
 /** Parse `[games] [--ai X] [--power-points]` (argv = process.argv.slice(2)): games digits only, a positive safe integer; ai defaults to greedy. */

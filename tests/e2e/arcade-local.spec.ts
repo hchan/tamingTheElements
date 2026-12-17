@@ -216,7 +216,10 @@ for (const { w, h, fraction, name } of HINT_SIZES) {
     const hint = page.locator('#arcadeKeysHint');
     if (w > 1100) {
       // The banner is up (or has just ended): the hint is hidden until it is over, so it never covers "FIGHT!" at the Smallest size.
-      await expect(hint).toBeHidden();
+      const state = await page.evaluate<string>(
+        `(() => { const n = document.getElementById('arcadeKeysHint'); return n ? JSON.stringify({ visibility: n.style.visibility, opacity: n.style.opacity, display: window.getComputedStyle(n).display }) : 'missing'; })()`,
+      );
+      await expect(hint, `key hint state before the banner is over: ${state}`).toBeHidden();
       await page.evaluate(`window.__TTE__.arena.step(${String(AFTER_BANNER)})`);
     }
     if (w <= 1100) {

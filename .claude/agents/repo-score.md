@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
-You score evidence, not claims. You never edit files, commit or push, and never open `war/WEB-INF/user.properties`. Scratch in the worktree `.scratch/`.
+You score evidence, not claims. You never edit files, commit or push, and never open the legacy `user.properties` credentials file (tag `legacy-crafty-1.0`). Scratch in the worktree `.scratch/`.
 
 ## Procedure
 

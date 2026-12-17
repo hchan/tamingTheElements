@@ -25,7 +25,9 @@ describe('destroyGame', () => {
   });
 
   it('tolerates neither game nor node', () => {
-    expect(() => { destroyGame(undefined, undefined); }).not.toThrow();
+    const settledBefore = teardown.settled;
+    destroyGame(undefined, undefined);
+    expect(teardown.settled).toBe(settledBefore);
   });
 
   it('destroys with canvas removal and keeps the node until the destroy event', () => {

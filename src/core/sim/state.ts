@@ -181,12 +181,13 @@ export const WEATHER_A_LENGTH = 4;
 
 /**
  * Assist block (dark, flag yAssist, Arcade only; the input buffer and `assistStep`, arcade/assist.ts, read and write it). Per entity `ASSIST_E` ints at
- * `id * ASSIST_E`: the assist variant (0 alpha, 1 beta, 2 gamma), written at spawn. Per team `ASSIST_T` ints at
+ * `id * ASSIST_E`: the assist variant (0 alpha, 1 beta, 2 gamma), written at spawn, and `shard` (1 on a gem water shard, set by
+ * projectile.ts `gemSplit`, so assist-hit.ts can tell it from a super icicle; both carry SUPER_BULLET). Per team `ASSIST_T` ints at
  * `ASSIST_TEAM_BASE + team * ASSIST_T`: `readyAt` (game tick the next call is allowed), `assistant` (entity id + 1, 0 none), `phase`
  * (AssistPhase), `phaseUntil` (game tick the phase ends), `pressTick` (game tick of the call press). Times are ticks from `now(s)`.
  */
-export const AssistE = { variant: 0 } as const;
-export const ASSIST_E = 1;
+export const AssistE = { variant: 0, shard: 1 } as const;
+export const ASSIST_E = 2;
 export const AssistT = { readyAt: 0, assistant: 1, phase: 2, phaseUntil: 3, pressTick: 4 } as const;
 export const ASSIST_T = 5;
 export const AssistPhase = { none: 0, entering: 1, staying: 2 } as const;

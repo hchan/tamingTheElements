@@ -98,11 +98,12 @@ describe('fx-6 mutation probes: audio', () => {
   it('whiteNoise fills half a second, within [-1, 1)', () => {
     const d = new Float32Array(100);
     let args: number[] = [];
+    const made = { getChannelData: () => d };
     const buf = whiteNoise({
       sampleRate: 100,
-      createBuffer: (c, l, r) => ((args = [c, l, r]), { getChannelData: () => d }),
+      createBuffer: (c, l, r) => ((args = [c, l, r]), made),
     });
-    expect(buf).toBeDefined();
+    expect(buf).toBe(made);
     expect(args).toEqual([1, 50, 100]);
     expect(WAVES).toHaveLength(NOISE);
   });

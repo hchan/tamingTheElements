@@ -30,7 +30,7 @@ next to the measurements as such: "about 67 billed msgs/s per match" and "90-120
 
 ```
 pnpm online:measure [--ticks 3000] [--batch-every 1] [--profile ideal|typical|bad] [--latency ms] [--jitter ms] [--dup pct] [--reorder pct] [--loss pct]
-                    [--delay 2] [--rollback 6] [--seed 11] [--json]
+                    [--delay 2] [--rollback <contract value>] [--seed 11] [--no-catch-up] [--json]
 ```
 
 Text table by default, the full report as JSON with `--json`. Exit code 0 when the final hashes are equal, 1 when not, 2 on a usage error.

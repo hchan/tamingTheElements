@@ -1,6 +1,6 @@
 # Netcode
 
-Groundwork for player-vs-player. No real network code exists yet: the pure protocol lives in `src/core/net/` and is tested over an in-memory link. Read [DETERMINISM.md](DETERMINISM.md) first; everything here relies on it.
+Groundwork for player-vs-player. The pure protocol lives in `src/core/net/`, is tested over an in-memory link, and online play runs it through the relay (see the e2e item in the checklist). Read [DETERMINISM.md](DETERMINISM.md) first; everything here relies on it.
 
 ## Design
 
@@ -52,7 +52,7 @@ Bookkeeping is bounded: per-tick inputs below `confirmed` (and local inputs belo
 
 - [x] Deterministic sim, no wall clock, seeded RNG, state hash (DETERMINISM.md)
 - [x] Snapshot / restore and snapshot ring
-- [x] Inputs are a 2-byte `Command` per player per tick
+- [x] Inputs are a 4-byte `Command` (u32, 18 bits used) per player per tick
 - [x] `Transport` interface with unreliable, unordered semantics
 - [x] Input delay 2, adaptive to 4
 - [x] Redundant inputs with acks, loss repaired without timers

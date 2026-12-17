@@ -108,6 +108,32 @@ describe('AppFlow.screens', () => {
 });
 
 describe('cinematic screens', () => {
+  it('has exactly one h1 on story, new game, WebGL-error and failGame paths', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await rig();
+    r.screens.storyMode(null).mount(r.host);
+    await flush();
+    expect(r.host.querySelectorAll('h1')).toHaveLength(1);
+    expect(r.host.querySelector('h1')?.textContent).toBe('Story');
+    expect(r.host.querySelector('h1')?.classList.contains('srOnly')).toBe(true);
+    r.host.replaceChildren();
+    r.screens.newGame(null).mount(r.host);
+    await flush();
+    expect(r.host.querySelectorAll('h1')).toHaveLength(1);
+    expect(r.host.querySelector('h1')?.textContent).toBe('New game');
+    r.host.replaceChildren();
+    m.webgl = false;
+    r.screens.storyMode(null).mount(r.host);
+    expect(r.host.querySelectorAll('h1')).toHaveLength(1);
+    r.host.replaceChildren();
+    m.webgl = true;
+    const f = await rig({ failGame: true });
+    f.screens.storyMode(null).mount(f.host);
+    await flush();
+    expect(f.host.querySelectorAll('h1')).toHaveLength(1);
+    expect(f.host.querySelector('h1')?.textContent).toBe('The intro could not start');
+  });
+
   it('shows the WebGL error without WebGL', async () => {
     m.webgl = false;
     const r = await rig();
