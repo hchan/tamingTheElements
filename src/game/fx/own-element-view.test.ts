@@ -44,8 +44,8 @@ function fakeGraphics(made: Fake[]): Fake {
       if (key in target) return target[key as keyof Fake];
       if (key === 'destroy') return () => { o.destroyed = true; };
       if (key === 'clear') return () => { o.calls = []; return proxy; };
-      return () => {
-        if (key !== 'setDepth' && key !== 'setBlendMode') o.calls.push(key);
+      return (...args: unknown[]) => {
+        if (key !== 'setDepth' && key !== 'setBlendMode') o.calls.push(`${key}(${args.join(',')})`);
         return proxy;
       };
     },
@@ -68,9 +68,9 @@ function hero(over: Partial<RenderCharacter> = {}): RenderCharacter {
   return { id: 1, team: 0, element: 'water', x: 120, y: 120, w: 20, h: 30, hp: 50, flags: 0, ...over } as unknown as RenderCharacter;
 }
 
-function mount(opts: { stage?: number; arcade?: boolean; reduceMotion?: boolean } = {}) {
+function mount(opts: { stage?: number; arcade?: boolean; reduceMotion?: boolean; element?: RenderCharacter['element'] } = {}) {
   let tick = 10;
-  const heroes: RenderCharacter[] = [hero()];
+  const heroes: RenderCharacter[] = [hero(opts.element ? { element: opts.element } : {})];
   const arcade = { stage: opts.stage ?? 2, patches: PATCHES, patchCount: 1 } as unknown as RenderArcade;
   const hasArcade = opts.arcade ?? true;
   const prefs = { reduceMotion: opts.reduceMotion ?? false };
@@ -194,6 +194,20 @@ describe('own-element view: reduced motion', () => {
     expect(m.state().active[0]?.pulse).toBe(false);
     expect(m.state().parts).toBeGreaterThan(0);
   });
+
+  for (const [stage, element] of [[1, 'fire'], [2, 'water'], [3, 'earth'], [4, 'air']] as const) {
+    it(`draws the same pixels at any age for stage ${String(stage)} (${element}); animated motion does not`, () => {
+      const paintedAt = (reduceMotion: boolean, tick: number): string => {
+        const m = mount({ stage, element, reduceMotion });
+        m.frame(10);
+        m.frame(tick);
+        return m.arena.made.map((o) => o.calls.join('|')).join('||');
+      };
+      expect(paintedAt(true, 35)).toBe(paintedAt(true, 10));
+      expect(paintedAt(true, 10)).not.toBe('');
+      expect(paintedAt(false, 35)).not.toBe(paintedAt(false, 10));
+    });
+  }
 
   it('picks up a change of the setting on the next frame', () => {
     const m = mount();
