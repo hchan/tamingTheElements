@@ -1,4 +1,5 @@
 import type { BoardBand } from '../../core';
+import { cap } from '../platform/text';
 import { boardLine, type BoardLineEvent } from './board-lines';
 
 /** What the caller reads from the run around `finishFight` (docs/design/archon-board.md slice E). */
@@ -35,12 +36,8 @@ interface BoardResultCard {
   readonly line: string;
 }
 
-function capital(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
 function stageName(band: BoardBand): string {
-  return band === 'void' ? 'Nexus Void' : `${capital(band)} stage`;
+  return band === 'void' ? 'Nexus Void' : `${cap(band)} stage`;
 }
 
 /** Pure model of the result card shown on the board after a fight; no Phaser, no DOM. */
@@ -60,7 +57,7 @@ export function boardResultCard(event: BoardLineEvent, f: BoardFightOutcome): Bo
     band: f.band,
     stage,
     hpLeft: winner?.hp ?? 0,
-    headline: winner ? `${capital(winner.hero)} wins on ${stage}` : `Draw on ${stage}`,
+    headline: winner ? `${cap(winner.hero)} wins on ${stage}` : `Draw on ${stage}`,
     line: boardLine(event),
   };
 }
@@ -82,8 +79,8 @@ export function boardCardLayout(card: BoardResultCard, width: number, height: nu
   const w = Math.min(CARD_W, width);
   const h = Math.min(CARD_H, height);
   const detail = card.winner
-    ? `${capital(card.winner.hero)} has ${String(Math.ceil(card.hpLeft))} health left`
-    : `${capital(card.attacker.hero)} and ${capital(card.defender.hero)} are level`;
+    ? `${cap(card.winner.hero)} has ${String(Math.ceil(card.hpLeft))} health left`
+    : `${cap(card.attacker.hero)} and ${cap(card.defender.hero)} are level`;
   return {
     rect: { x: Math.floor((width - w) / 2), y: Math.floor((height - h) / 2), w, h },
     color: 0x101820,
