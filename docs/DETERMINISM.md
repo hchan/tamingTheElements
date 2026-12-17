@@ -212,7 +212,7 @@ rounded IEEE operation, identical in every engine; there is no integer rounding.
 The tag (`arcade/tag.ts`, called from `performSwap` in the `swap` and `death` slots) only writes hashed state: Int32
 game-tick deadlines (the team's swap cooldown, the incoming character's `invulnUntil`), copies of the outgoing
 character's position, facing and aim, and the entrance cast through the ordinary cast functions, whose cooldown
-deadline is saved in a local and written back (no allocation, no RNG). The Arcade rest heal adds `maxHp * 10 / 1000`
+deadline is saved in a local and written back (no allocation, no RNG). The Arcade rest heal adds `maxHp * REST_HEAL_PM / 1000` (3)
 (Arcade max HP is an integer, so this is one correctly rounded IEEE division) every 10 game ticks and clamps at the
 rest cap, as Classic does with its 0.5%.
 
