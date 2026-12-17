@@ -96,7 +96,7 @@ export const KEY_WORDS: Readonly<Record<string, string>> = {
 
 /** The "Ways to play" section: one short paragraph per menu entry (player-facing words only). */
 export const MODES_COPY: readonly string[] = [
-  'World Tour: pick three heroes and fight nine stages against the computer.',
+  'World Tour: three heroes, nine stages; Challenges adds Daily Challenge, Survival, Ladder.',
   'Versus: one fight your way: heroes, opponent, level and arena.',
   'Online: play a friend on another device. One hosts, the other joins.',
   'Teams: in 2v2 and 3v3 one hero per side fights; Tag swaps in a rested one.',
