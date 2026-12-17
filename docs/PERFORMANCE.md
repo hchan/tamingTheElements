@@ -1,13 +1,14 @@
 # Performance budgets
 
-Four gates keep the game fast. All are deliberately generous where the machine matters (CI is shared, SwiftShader is software
+Six checks keep the game fast. All are deliberately generous where the machine matters (CI is shared, SwiftShader is software
 rendering) and strict where the number is deterministic (bytes). The design target is a sim tick under 0.5 ms so rollback can
 resimulate several ticks in one 16.6 ms frame.
 
 | Gate | Command | Where | Bound | Measured (2026-11) |
 | --- | --- | --- | --- | --- |
 | Bundle size | `pnpm size:check` | `check` job, `ci:local` | none: no byte budgets, sizes are printed for information (owner 2026-11-27) | index 27.8 KB, core 10.9 KB, sim 15.8 KB, phaser 353.3 KB, phaser-config 16.5 KB, css 3.0 KB |
-| Menu is Phaser-free and sim-free | `pnpm size:check` | same | `index.html` and the entry chunk never reference or statically import the `phaser` or `sim` chunk | passes |
+| Menu is Phaser-free and sim-free | `pnpm size:check` | same | `index.html` never references, and the entry chunk never statically imports (transitively), the `phaser` or `sim` chunk | passes |
+| No test hook in production | `pnpm size:check` | same | no `__TTE__` in `index.html` or any `dist/assets` js/html file (a `--mode test` build fails it) | passes |
 | Sim speed | `tests/repo/sim-perf.test.ts` (`pnpm test`) | `check` job | median tick under 0.5 ms; 1000 ticks under 2 s | 0.036 ms/tick, 36 ms per 1000 ticks |
 | Sim allocation | same file | same | no retained growth over 20000 ticks | heap +0.003 MB, ArrayBuffers +0 B |
 | Frame time | `tests/e2e/perf.spec.ts` (`pnpm e2e`) | nightly PC e2e (no Actions job) | average frame under 250 ms, under half the frames over 250 ms (SwiftShader) | avg 17 ms, max 117 ms, 1 long frame |
@@ -17,13 +18,14 @@ resimulate several ticks in one 16.6 ms frame.
 
 - **Bundle size.** `tools/ci/size-check.ts` gzips (level 9) every `dist/` file and keys it by name without the content hash
   (`assets/index-BRhiXssy.js` is `index`). The sizes are printed only; nothing fails on bytes (the budgets quoted in the history notes below are retired). Run it after
-  `pnpm build`; an e2e run writes a `--mode test` build to `dist/` that is slightly larger.
+  `pnpm build`; it warns (does not fail) when `dist/` is older than `src/`, and a second rule, `checkNoTestHook`, fails when
+  `__TTE__` appears in the production output. An e2e run writes a `--mode test` build to `dist/` that is slightly larger.
 - **Phaser stays out of the menu.** The script checks that `index.html` has no reference (script, modulepreload, link) to the
-  `phaser` chunk and that the entry chunk does not statically import it, transitively. Phaser is loaded by a dynamic
+  `phaser` or `sim` chunk (`LAZY_CHUNKS`) and that the entry chunk does not statically import either, transitively. Phaser is loaded by a dynamic
   `import()` of `phaser-config` when play starts. The e2e menu probe confirms it at runtime from the network log and the
   Resource Timing entries.
 - **The sim is its own chunk.** `vite.config.ts` (`build.rolldownOptions.output.codeSplitting.groups`) pins `phaser`, `core` (data,
-  rules, save, rng: shared by the menu and the sim, preloaded by `index.html`) and `sim` (`src/core/sim|agents|replay|net`, the
+  rules, save, rng, math, flags, version, tester save-edits: shared by the menu and the sim, preloaded by `index.html`) and `sim` (`src/core/sim|agents|replay|net`, the
   scripted AI and the playtest recorder). The menu graph imports core through `src/core/menu-index.ts` only and reaches the sim
   through `import('@core/lazy-index')` (random bot at match start, replay validate/format on download and in the viewer);
   `main.ts` fetches that import when the menu is idle. Before (2026-11, WP-sim-chunk): `index` 49.8 KB gzip held all of core and
@@ -31,8 +33,10 @@ resimulate several ticks in one 16.6 ms frame.
   html and css are unchanged), `sim` 15.8 KB lazy, `arcade-versus` 2.8 KB (its scripted AI moved into `sim`). Total gzip went from
   429.7 KB to 431.1 KB (three small extra chunks). New sim code now grows `sim`, not `index`. `size:check` also fails if the entry
   graph statically imports `sim`.
-- **Lazy features stay out of the entry chunk.** Arcade Versus is its own `arcade-versus` chunk (about 2.8 KB gzip, budget
-  2840), imported when `#arcade` opens; the scripted AI it needs is exported from `src/core/lazy-index.ts` (it lives in `sim`).
+- **Lazy features stay out of the entry chunk.** The byte budgets quoted in this bullet and the pose-layer bullet are retired
+  history (no size gate exists, see the table); only the structure still holds. The view chunks pinned in `vite.config.ts` are
+  `defence-view`, `weather-view`, `terrain-view`, `pose-layer`, `clash-view` and `tag-view`. Arcade Versus is its own `arcade-versus` chunk (about 2.8 KB gzip, budget
+  2840), imported when `#arcade` opens; the scripted AI it needs is exported from `src/core/lazy-index.ts` (it lives in `sim`; the same entry also exports the replay helpers, `RandomBot`, `getCharacter` and the Arcade numbers the Guide reads).
   `lazy-index` is imported dynamically, so its namespace keeps every export alive: it names its exports (WP-arcade-ai-personalities
   replaced `export *` from the scripted-ai barrel, `lazy-index` 536 B to 228 B gzip), and the Arcade AI keeps its tables in
   `scripted-ai/arcade-ai.ts`, outside the barrel, so they are inlined (that WP took `sim` from 19178 B to 19699 B of its
@@ -93,9 +97,10 @@ resimulate several ticks in one 16.6 ms frame.
   `ArrayBuffer`, so `step()` never reallocates state. (2) Heap heuristic: force a full GC, run 20000 ticks, force a GC again, and
   require less than 4 MB of retained heap growth and under 1 MB of ArrayBuffer growth. Per-tick garbage (the event sink and event
   objects) is allowed and not measured: it dies young. The gate catches leaks and retained per-tick allocation, not churn.
-- **Frame time.** The e2e probe opens the arena in manual mode, warms up, then for 180 `requestAnimationFrame` callbacks steps
-  the sim one tick per frame and records the frame-to-frame delta, plus Long Tasks if the browser reports them. Average, p95,
-  max, long-frame count and long-task count are attached to the report (`frame-time.json`) and logged.
+- **Frame time.** The e2e probe opens the arena in manual mode, warms up, then measures six independent windows of 120
+  `requestAnimationFrame` callbacks (each capped at 8 s of wall clock), stepping the sim one tick per frame and recording the
+  frame-to-frame delta, plus Long Tasks if the browser reports them. The best window is judged, so one load burst cannot fail
+  the test; a long frame is one over 250 ms. Every window and the best are attached to the report (`frame-time.json`) and logged.
 - **Menu load.** Measured with `performance.now()` when the test hook is ready and the menu is visible, and with
   `transferSize` over Resource Timing plus the navigation entry.
 
