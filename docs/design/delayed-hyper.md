@@ -25,7 +25,7 @@ Data: `src/core/data/arcade-delayed-hyper.ts`, flag `DELAYED_HYPER_ENABLED = fal
 - Dark pieces landed 2026-12-10: src/core/data/arcade-delayed-hyper.ts (flag off, cost 1/2/3 bars, window 50 ticks,
   `delayedHyperAllowed`), src/core/sim/systems/arcade/delayed-hyper.ts (`delayedHyperContextOf`, `delayedHyperReady`; caller
   tracks superStartTick, no SimState field; duringAssist hard-coded false). Nothing imports either.
-- SIM_VERSION = 166 (src/core/version.ts:499).
+- SIM_VERSION = 166 (src/core/version.ts).
 
 ## Findings (step 2): super system
 - One live super per team: `ArcadeT.superState` = fx entity id + 1 (0 none), src/core/sim/systems/arcade/super.ts (290 lines).
