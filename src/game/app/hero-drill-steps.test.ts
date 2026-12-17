@@ -21,21 +21,20 @@ const slugs =
 
 describe('hero drill steps', () => {
   it('has a drill for every released hero, ending on Super, in player words', () => {
-    expect(ARCADE_RACES.length).toBeGreaterThan(0);
+    expect(ARCADE_RACES).toContain('fiara');
     for (const hero of ARCADE_RACES) {
       const steps = heroDrillSteps(hero);
-      expect(steps.length, hero).toBeGreaterThan(1);
+      expect(steps, hero).toHaveLength(3);
       expect(steps.at(-1)?.id, hero).toBe('super');
       for (const s of steps) {
-        expect(s.title.length, hero).toBeGreaterThan(0);
-        expect(s.prompt.length, hero).toBeGreaterThan(0);
+        expect(s.title, hero).toMatch(/^\S.*\S$/);
+        expect(s.prompt, hero).toMatch(/^\S.*\S$/);
         expect(`${s.title} ${s.prompt}`, hero).not.toMatch(BANNED);
       }
       const scene = heroDrillScene(hero);
       expect(ARCADE_RACES.map(String).includes(scene.hero), hero).toBe(true);
       expect(ARCADE_RACES.map(String).includes(scene.foe), scene.foe).toBe(true);
       expect(scene.stage, hero).toBe(getCharacter(hero).element);
-      expect(steps.length, hero).toBeGreaterThan(0);
       expect(
         steps.every((s) => s.scene === scene.stage),
         hero,
@@ -48,7 +47,7 @@ describe('hero drill steps', () => {
       const kit = getCharacter(hero).abilities;
       const snagSlot = ARCADE_SNAG_SLOT[hero];
       const boxSteps = heroDrillSteps(hero).filter((s) => s.id !== 'super');
-      expect(boxSteps.length, hero).toBeGreaterThan(0);
+      expect(boxSteps.map((s) => s.id), hero).toEqual(['attack', 'ability']);
       const allowed = new Set<string>();
       boxSteps.forEach((s, i) => {
         const box = s.id === 'attack' ? 0 : 1;

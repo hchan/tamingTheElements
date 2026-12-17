@@ -60,7 +60,7 @@ describe('launchOnlineArena', () => {
     expect(h.created).toHaveLength(1);
     expect(h.created[0]?.host).toBe(r.holder);
     expect(r.game).toBe(h.created[0]);
-    expect(r.holder.querySelectorAll('button').length).toBeGreaterThan(0);
+    expect(r.holder.querySelectorAll('button').length).toBe(9);
   });
 
   it('omits the optional net fields when undefined', async () => {
