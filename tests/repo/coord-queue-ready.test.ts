@@ -28,6 +28,19 @@ describe('coord-queue-ready', () => {
   it('drops 0-ahead branches', () => {
     expect(queueReady(trees.slice(0, 1), '', '', { ...io, git: (c, a) => (a[0] === 'rev-list' ? '0\n' : io.git(c, a)) })).toEqual([]);
   });
+  it('collapses branches with no non-merge commit beyond main into one line and names main-sync tips by their real subject', () => {
+    const git: QueueReadyIo['git'] = (c, a) => {
+      const n = c.slice(-1);
+      if (a[0] === 'rev-list') return a.includes('--no-merges') ? (n === 'b' ? '0\n' : '1\n') : '2\n';
+      if (a[0] === 'log' && a.includes('--no-merges')) return 'Real work (slug-a)\n';
+      if (a[0] === 'log' && a[1] === '-1') return n === 'a' ? "Merge branch 'main' into worktree-agent-a\n" : 'Do x (slug-x)\n';
+      return io.git(c, a);
+    };
+    const t = queueReadyText(trees.slice(0, 2), { ...io, git: (c, a) => (c === '/w/b' && a[0] === 'status' ? '' : git(c, a)) }, '/missing');
+    expect(t).toContain('worktree-agent-a  sha-a  slug-a  Real work (slug-a)');
+    expect(t).not.toContain('worktree-agent-b');
+    expect(t).toContain('1 already in main');
+  });
   it('gateState', () => {
     expect(gateState(undefined, 'h')).toBe('unknown');
     expect(gateState('{"exit":0,"sha":"h"}', 'h')).toBe('green');

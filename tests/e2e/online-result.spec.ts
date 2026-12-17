@@ -18,6 +18,9 @@ const OUT_DIR = 'node_modules/.tte-e2e-online-result';
 const BUILD_ENV = { ...process.env, VITE_ONLINE_URL: ONLINE_URL };
 const MATCH_TICKS = 300; // 6 s of sim at 50 Hz.
 
+// The rig's lockstep stall timeout (session ticks; production default 250, about 5 s). Two SwiftShader pages on a loaded PC can freeze one side for 5 s and end a healthy match with "Connection lost" (about 1 in 10, red-online-result-agreed). The peer-gone test passes stallTicks: 250 to keep the default.
+const RIG_STALL_TICKS = 1500;
+
 test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } });
 
 let server: PreviewServer | undefined;
@@ -92,7 +95,7 @@ async function serve(page: Page, name: string, rig: Rig): Promise<void> {
 }
 
 /** Two pages, matched, picks done, arenas running (short match, bots on both sides). */
-async function startMatch(browser: import('@playwright/test').Browser, opts: { binary?: boolean; relay?: Partial<RelayOptions>; ticks?: number } = {}): Promise<{ rig: Rig; a: Page; b: Page }> {
+async function startMatch(browser: import('@playwright/test').Browser, opts: { binary?: boolean; relay?: Partial<RelayOptions>; ticks?: number; stallTicks?: number } = {}): Promise<{ rig: Rig; a: Page; b: Page }> {
   const events: RelayEvent[] = [];
   const sender = new RouteSender();
   sender.binary = opts.binary === true;
@@ -107,7 +110,7 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
     const page = await context.newPage();
     pageErrors.push(collectErrors(page));
     await serve(page, name, rig);
-    await page.goto(`${origin}/?matchticks=${String(opts.ticks ?? MATCH_TICKS)}&ff=netbot#online`);
+    await page.goto(`${origin}/?matchticks=${String(opts.ticks ?? MATCH_TICKS)}&stallticks=${String(opts.stallTicks ?? RIG_STALL_TICKS)}&ff=netbot#online`);
     pages.push(page);
   }
   const [a, b] = pages as [Page, Page];
@@ -258,7 +261,7 @@ test('a tab hidden for a few seconds mid-match still ends agreed on both pages',
 // The "Your opponent left" line is only reachable when gone arrives during a live match (a paused match), which this rig does not produce.
 test('Opponent gone after the stall timeout: the remaining page stays ended on the no-winner line', async ({ browser }) => {
   test.setTimeout(240_000);
-  const { rig, a, b } = await startMatch(browser);
+  const { rig, a, b } = await startMatch(browser, { stallTicks: 250 });
   await runTicks(a, 75); // let the match run before the drop
   await a.close();
   // Playwright may not report a page close to the route's onClose; tell the relay the socket closed (a repeat is a no-op, the record is already 'closed').
