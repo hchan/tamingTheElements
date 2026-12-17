@@ -1,6 +1,6 @@
 ---
 title: PC queue reaper cancels router runs that are still waiting
-status: brainstorm
+status: done
 priority: high
 sim: no
 size: S
