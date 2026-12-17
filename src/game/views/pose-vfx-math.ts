@@ -89,7 +89,7 @@ export function glowLook(mode: number, t: number, reduced: boolean, out: { scale
 }
 
 /** How far a lunge ghost has shrunk at the end of its life, and how far (px) it has drifted up the screen (up reads as farther away). */
-export const GHOST_END_SCALE = 0.9;
+const GHOST_END_SCALE = 0.9;
 const GHOST_RISE_PX = 5;
 
 /**
