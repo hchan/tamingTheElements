@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { overlapGates } from '../../tools/ci/gate-overlap';
+import { gitInit } from './helpers/git-fixture';
 
 const DEAD = 2 ** 22 + 12345;
 
@@ -73,7 +73,7 @@ describe('overlapGates details', () => {
   });
   it('falls back to <git-common-dir>/tte-cpu-slots', () => {
     withRoot((dir) => {
-      execFileSync('git', ['init', '-q', dir], { timeout: 30_000 });
+      gitInit(dir);
       const slots = join(dir, '.git', 'tte-cpu-slots');
       mkdirSync(slots);
       lock(slots, 'cpu-slot-1.lock', process.pid);
