@@ -13,7 +13,7 @@ const loadCss = async (): Promise<string> => {
 const rule = (css: string, selector: string): string => {
   const out: string[] = [];
   for (let at = css.indexOf(`\n${selector} {`); at >= 0; at = css.indexOf(`\n${selector} {`, at + 1)) out.push(css.slice(at, css.indexOf('}', at)));
-  expect(out.length, selector).toBeGreaterThan(0);
+  expect(out, selector).not.toHaveLength(0);
   return out.join('\n');
 };
 
