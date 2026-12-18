@@ -93,7 +93,7 @@ describe('training page timers', () => {
   it('dispose clears the input sampler so nothing fires after teardown', () => {
     vi.useFakeTimers();
     const page = mountPage(() => ({ run: () => undefined, stop: () => undefined }));
-    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    expect(vi.getTimerCount()).toBe(1);
     page.dispose();
     expect(vi.getTimerCount()).toBe(0);
   });
