@@ -84,10 +84,21 @@ describe('ability usage verdicts', () => {
 });
 
 // No explicit timeout: vitest.config.ts sets the generous load-proof one (an explicit 120 s here overrode it and failed under load).
+// One shared full round-robin (usage plus move counts) serves both the measurement and the move-usage tests; the
+// determinism re-run below stays a separate plain call, so passing `moves` is also checked not to change the usage.
+let sharedRun: { usage: ReturnType<typeof measure>; moves: ReturnType<typeof emptyMoves> } | undefined;
+const shared = (): NonNullable<typeof sharedRun> => {
+  if (!sharedRun) {
+    const moves = emptyMoves();
+    sharedRun = { usage: measure('arcade', 1, 1, 3, RACES, moves), moves };
+  }
+  return sharedRun;
+};
+
 describe('ability usage measurement', () => {
   it('counts casts and hits from a real Arcade run, deterministically, without touching the sim', () => {
     const run = (): ReturnType<typeof report> => report(measure('arcade', 1, 1, 3));
-    const a = run();
+    const a = report(shared().usage);
     expect(a.rows).toHaveLength(RACES.length * SLOTS);
     // One seed, all pairings: every hero plays one match against each other hero.
     expect(a.rows.every((r) => r.matches === RACES.length - 1)).toBe(true);
@@ -109,8 +120,7 @@ describe('non-slot move usage', () => {
   });
 
   it('counts moves from a real Arcade run', () => {
-    const moves = emptyMoves();
-    measure('arcade', 1, 1, 3, RACES, moves);
+    const { moves } = shared();
     const sum = (f: 'dashes' | 'parries' | 'guards' | 'weather' | 'charges'): number => [...moves.values()].reduce((n, m) => n + m[f], 0);
     expect(sum('dashes')).toBeGreaterThan(0);
     expect(moves.size).toBeGreaterThan(0);
