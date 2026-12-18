@@ -125,7 +125,15 @@ describe('.claude workflow and settings', () => {
   it('full-review.js only dispatches agents that exist', () => {
     const src = readFileSync(wfPath, 'utf8');
     const types = [...src.matchAll(/agentType: '([\w-]+)'/g)].map((m) => m[1] as string);
-    expect(types.length).toBeGreaterThan(0);
+    expect(types).toEqual([
+      'determinism-reviewer',
+      'code-reviewer',
+      'test-reviewer',
+      'gameplay-balance-analyst',
+      'parity-verifier',
+      'asset-pipeline-reviewer',
+      'docs-reviewer',
+    ]);
     for (const t of types) expect(existsSync(resolve(claude, 'agents', `${t}.md`)), t).toBe(true);
   });
 
