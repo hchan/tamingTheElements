@@ -2,7 +2,7 @@
 
 `pnpm online:measure` plays one full match between two `LockstepSession`s over `WebSocketTransport`, through the real `RelayCore` (`InMemoryStore`, `LoopbackSender`) on a
 virtual clock (1 ms steps, a 50 Hz update every 20 ms). Nothing touches a real network, a real clock or a hostname. Code: `src/testing/net/online-measure.ts`, CLI
-`tools/online-measure.ts` (run through `tsx --tsconfig tsconfig.app.json` so the `@core` alias resolves), tests `src/testing/net/online-measure.test.ts` and `batch-every.test.ts`.
+`tools/online-measure.ts` (run through `tsx --tsconfig tsconfig.app.json` so the `@core` alias resolves), tests `src/testing/net/online-measure.test.ts` and `src/testing/net/batch-every.test.ts`.
 
 ## Reading the numbers
 

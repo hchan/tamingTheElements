@@ -23,11 +23,12 @@ All numbers are estimates until the M10 measurement.
   (`ArcadeT.supportReadyAt`, heal 400). Water's elemental is a second Cleanse; void heroes have no elemental.
 - The hyper meter's only non-super spenders are snapback (`SNAPBACK_COST`, 1 bar) and counter swap (2 bars), both
   tag-team moves (`systems/arcade/snapback.ts`, `swapSystem` in `systems/swap.ts`).
-- SimFlags today: rulesetArcade, testerCapture, walkAboveActionBar, withCrowdControl, withOverTime, withSummons,
-  withWeather (far under the 16-bit cap). Production Arcade sets them in `arcadeSetup` in `src/game/app/arcade-setup.ts` and
+- SimFlags today (13, see `DEFAULT_SIM_FLAGS` in `src/core/flags.ts`): experimentalSpawnCurve, experimentalPathing,
+  elementalAdvantage, testerCapture, rulesetArcade, walkAboveActionBar, walkSwapInPlace, withCrowdControl, withOverTime,
+  withSummons, withWeather, xTrainingHitStun, yAssist (far under the 16-bit cap). Production Arcade sets them in `arcadeSetup` in `src/game/app/arcade-setup.ts` and
   `demoMatch` in `src/game/scenes/arena-logic.ts`; goldens in `tools/gen/record-golden.ts` and `tools/gen/arcade-moves.ts`;
   balance in `tools/sim/run-match-sim.ts`.
-- File sizes: `src/core/sim/view.ts` 502 lines, `src/core/agents/observation.ts` 510 (already over 500: add reads
+- File sizes: `src/core/sim/view.ts` 502 lines, `src/core/agents/observation.ts` (over 500 lines: add reads
   through a helper, net growth at most 3 lines each). No source line-cap test exists (only CSS, 800).
 
 ## Decisions (1 to 15)
