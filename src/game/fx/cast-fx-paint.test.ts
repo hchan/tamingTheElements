@@ -33,6 +33,11 @@ const TABLE: [CastFxKind, number, number, string][] = [
   ['lure', 40, 0x2fa6a0, 'fillCircle'],
 ];
 
+/** Per-kind draw-call counts at mid-life (SHAPE_COUNT, REDUCED_CALLS) and at the sampled live age (LIVE_CALLS); measured twice, painter code only. */
+const SHAPE_COUNT: Record<string, number> = { bite: 8, spray: 3, gore: 3, hide: 3, coil: 9, breath: 24, skitter: 21, spore: 32, mend: 2, lure: 22 };
+const REDUCED_CALLS: Record<string, number> = { bite: 44, spray: 54, gore: 44, hide: 46, coil: 50, breath: 114, skitter: 94, spore: 64, mend: 108, lure: 52 };
+const LIVE_CALLS: Record<string, number> = { hurl: 56, roll: 16, hurlhit: 102, rollhit: 116, rollpath: 24, bellp: 52, mote: 40, pull: 56, chaos: 20, crimson: 14 };
+
 describe('paintCastFx', () => {
   for (const [kind, ticks, color, shape] of TABLE) {
     describe(kind, () => {
@@ -42,7 +47,7 @@ describe('paintCastFx', () => {
         const r = paint(kind, Math.floor(ticks / 2), { box });
         expect(r.keep).toBe(true);
         expect(colors([...r.under, ...r.glow])).toContain(color);
-        expect(count([...r.under, ...r.glow], shape)).toBeGreaterThan(0);
+        expect(count([...r.under, ...r.glow], shape)).toBe(SHAPE_COUNT[kind]);
       });
 
       it('stays through its last tick, then is spent and draws nothing', () => {
@@ -55,7 +60,7 @@ describe('paintCastFx', () => {
       it('still draws under reduced motion', () => {
         const r = paint(kind, Math.floor(ticks / 2), { box, reduced: true });
         expect(r.keep).toBe(true);
-        expect(r.under.length + r.glow.length).toBeGreaterThan(0);
+        expect(r.under.length + r.glow.length).toBe(REDUCED_CALLS[kind]);
       });
     });
   }
@@ -94,7 +99,7 @@ describe('paintCastFx', () => {
   it('sprite-path spore draws olive body puffs on the normal layer and a halo on the glow layer', () => {
     const r = paint('spore', 20);
     expect(colors(r.under)).toContain(0x8a8f3c);
-    expect(count(r.glow, 'fillCircle')).toBeGreaterThan(0);
+    expect(count(r.glow, 'fillCircle')).toBe(20);
   });
 
   it('lure paints a teal bulb with a gold core on the glow layer', () => {
@@ -108,7 +113,7 @@ describe('paintCastFx', () => {
     for (const [kind, age] of live) {
       const r = paint(kind, age);
       expect(r.keep, kind).toBe(true);
-      expect(r.under.length + r.glow.length, kind).toBeGreaterThan(0);
+      expect(r.under.length + r.glow.length, kind).toBe(LIVE_CALLS[kind]);
       const late = paint(kind, 1000);
       expect(late.keep, kind).toBe(false);
       expect(late.under.length + late.glow.length, kind).toBe(0);
