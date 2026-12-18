@@ -7,8 +7,8 @@ describe('reachSquares', () => {
   it('gives the side not to move a non-empty reach within its speed, contests on opposing pieces', () => {
     const { state } = newBoardRun(1);
     const enemy = state.pieces.find((p) => p.side !== state.turn);
-    expect(enemy).toBeDefined();
-    if (!enemy) return;
+    if (!enemy) throw new Error('no enemy piece');
+    expect(enemy.side).not.toBe(state.turn);
     const sq = reachSquares(state, enemy.x, enemy.y);
     expect(sq.length).toBeGreaterThan(0);
     const r = reachOf(enemy.hero.speed);
