@@ -32,7 +32,7 @@ describe('streams audit 1218bc', () => {
     const t = createStreams(99);
     loadStreams(t, saved);
     expect(STREAM_NAMES.map((n) => t[n].nextU32())).toEqual(expected);
-    expect(() => loadStreams(t, new Uint32Array(16))).toThrow(RangeError);
-    expect(() => loadStreams(t, new Uint32Array(24))).toThrow(RangeError);
+    expect(() => { loadStreams(t, new Uint32Array(16)); }).toThrow(RangeError);
+    expect(() => { loadStreams(t, new Uint32Array(24)); }).toThrow(RangeError);
   });
 });
