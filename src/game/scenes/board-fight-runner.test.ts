@@ -24,7 +24,7 @@ describe('board fight runner', () => {
     expect(s.seed).toBe(77);
     expect(s.p1.map((m) => m.character)).toEqual([req(77).attackerHero]);
     expect(s.p2.map((m) => m.character)).toEqual([req(77).defenderHero]);
-    expect(BOARD_FIGHT_MAX_TICKS).toBeGreaterThan(0);
+    expect(BOARD_FIGHT_MAX_TICKS).toBe(3000);
   });
 
   it('is deterministic for one request and returns the result with health', async () => {
