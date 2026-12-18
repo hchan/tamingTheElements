@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { showCoord } from '../../tools/ci/coord-state';
-import { atCap, depthLine, launchCap, poolTarget, queueDepth, resolvePoolTarget, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
+import { atCap, depthLine, launchCap, lockRoot, parseWant, poolTarget, queueDepth, resolvePoolTarget, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
 import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
@@ -119,5 +119,43 @@ describe('Stop hook queue-depth spawn', () => {
     const r = spawnSync('perl', ['-e', 'alarm 1; exec @ARGV', 'sleep', '30'], { timeout: 60_000 });
     expect(r.status === 0).toBe(false);
     expect(Date.now() - t0).toBeLessThan(10000);
+  });
+});
+
+describe('pool-queue-depth pure edges', () => {
+  it('resolvePoolTarget accepts 1, rejects zero, negative and decimal, trims whitespace', () => {
+    expect(resolvePoolTarget(2, '1', undefined)).toBe(1);
+    expect(resolvePoolTarget(2, ' 3 ', undefined)).toBe(3);
+    for (const v of ['0', '-3', '1.5']) expect(resolvePoolTarget(2, v, undefined), v).toBe(7);
+    expect(resolvePoolTarget(2, '20', undefined)).toBe(20);
+    expect(resolvePoolTarget(2, '21', undefined)).toBe(20);
+  });
+  it('poolTarget is slots + 5 below the cap and capped exactly at 20 from 15 slots', () => {
+    expect(poolTarget(1)).toBe(6);
+    expect(poolTarget(15)).toBe(20);
+    expect(poolTarget(16)).toBe(20);
+  });
+  it('atCap and launchCap flip exactly at the cap; a small want is never raised', () => {
+    expect(atCap(QUEUE_DEPTH_CAP - 1)).toBe(false);
+    expect(atCap(QUEUE_DEPTH_CAP)).toBe(true);
+    expect(launchCap(5, QUEUE_DEPTH_CAP + 1)).toBe(1);
+    expect(launchCap(0, QUEUE_DEPTH_CAP)).toBe(0);
+    expect(launchCap(5, 0)).toBe(5);
+  });
+  it('depthLine formats the unknown and known lines exactly', () => {
+    expect(depthLine(-1, 3)).toBe('load1 3.0, cpu-slot queue depth UNKNOWN (cap 4)');
+    expect(depthLine(0, 0)).toBe('load1 0.0, cpu-slot queue depth 0 (cap 4)');
+  });
+  it('parseWant: absent is 0, digits parse, anything else is null (both flag forms)', () => {
+    expect(parseWant([])).toBe(0);
+    expect(parseWant(['--want', '5'])).toBe(5);
+    expect(parseWant(['--want=7'])).toBe(7);
+    expect(parseWant(['--want', '0'])).toBe(0);
+    for (const v of ['x', '-1', '1.5', '5x', '']) expect(parseWant(['--want', v]), v).toBeNull();
+    expect(parseWant(['--want'])).toBeNull();
+  });
+  it('lockRoot prefers TTE_CPU_LOCK_ROOT and otherwise ends in tte-cpu-slots', () => {
+    expect(lockRoot({ TTE_CPU_LOCK_ROOT: '/x/y' })).toBe('/x/y');
+    expect(lockRoot({})).toMatch(/[\\/]tte-cpu-slots$/);
   });
 });
