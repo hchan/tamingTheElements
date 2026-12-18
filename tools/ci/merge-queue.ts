@@ -20,7 +20,7 @@ import { ideaShipsNoteInRepo } from './merge-queue-idea-note';
 import { repointMovedIdeasInRepo } from './merge-queue-idea-links';
 import { silentRevertMessage, silentRevertsInRepo } from './merge-queue-revert-guard';
 import { repoTestsGuard, repoTestsShouldRun } from './merge-queue-repo-guard';
-import { writeRepoRed } from './mq-repo-red-note';
+import { conflictEntries, writeConflicts, writeRepoRed } from './mq-repo-red-note';
 import { mqDir } from './mq-dir';
 import { EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
 import { autoResolveSheets, sheetsConflictPlan } from './merge-queue-sheets-conflict';
@@ -286,6 +286,7 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
       }
     }
     if (plan.action !== 'additive') {
+      writeConflicts(mqDir(), conflictEntries(git(['status', '--porcelain'])));
       spawnSync('git', ['merge', '--abort']);
       console.error(`merge:queue: merge aborted; conflicts in: ${files.join(', ') || '(none listed)'}\n${m.stderr}`);
       return plan.action === 'abort' ? plan.rc : EXIT_CONFLICT; // ideas-union or ledger here means not resolvable
