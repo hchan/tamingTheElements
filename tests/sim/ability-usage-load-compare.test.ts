@@ -12,7 +12,8 @@ describe('loadCompareRows', () => {
     try { loadCompareRows(path); } catch (e) { err = e as Error; }
     expect(err?.message).toContain(`--compare file is not readable: ${path} (`);
     expect(err?.message).toContain('ENOENT');
-    expect(err?.cause).toBeInstanceOf(Error);
+    expect((err?.cause as NodeJS.ErrnoException).code).toBe('ENOENT');
+    expect((err?.cause as Error).message).toContain(path);
   });
 
   it('wraps a parse failure as not valid ability-usage JSON', () => {
