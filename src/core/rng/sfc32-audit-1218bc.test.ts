@@ -20,6 +20,7 @@ describe('Sfc32 audit 1218bc', () => {
     expect(new Sfc32([0, 0, 0, 1]).chance(0)).toBe(false);
     expect(new Sfc32([0, 0, 0, 1]).chance(1)).toBe(true);
     expect(new Sfc32([0xffffffff, 0, 0, 0]).chance(0.99)).toBe(false);
+    expect(new Sfc32([0, 0, 0, 1]).chance(1 / 4294967296)).toBe(false);
     expect(new Sfc32([0xffffffff, 0, 0, 0]).pick(['a', 'b', 'c', 'd'])).toBe('d');
     expect(() => new Sfc32([0, 0, 0, 1]).pick([])).toThrow(RangeError);
   });
@@ -32,7 +33,7 @@ describe('Sfc32 audit 1218bc', () => {
     const q = new Sfc32([1, 2, 3, 4]);
     q.loadState(s);
     expect(q.nextU32()).toBe(next);
-    expect(() => q.loadState([1, 2, 3])).toThrow(RangeError);
+    expect(() => { q.loadState([1, 2, 3]); }).toThrow(RangeError);
     expect(() => new Sfc32([1, 2, 3, 4, 5])).toThrow(RangeError);
   });
 });
