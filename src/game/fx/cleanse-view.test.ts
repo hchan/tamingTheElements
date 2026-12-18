@@ -88,7 +88,7 @@ describe('cleanse view probe', () => {
     const st = m.state();
     expect(st?.started).toBe(1);
     expect(st?.active).toEqual([{ id: HERO, element: 'water', age: 1 }]);
-    expect(st?.parts).toBeGreaterThan(0);
+    expect(st?.parts).toBe(1);
   });
 
   it('starts the effect for an element-2 event whose source is not in the view', () => {
@@ -124,7 +124,7 @@ describe('cleanse view probe', () => {
     calm.frame(110);
     expect(full.state()?.reduced).toBe(false);
     expect(calm.state()?.reduced).toBe(true);
-    expect(calm.state()?.parts).toBeGreaterThan(0);
+    expect(calm.state()?.parts).toBe(10);
     expect(calm.state()?.parts).toBeLessThanOrEqual(peak);
   });
 
@@ -132,7 +132,7 @@ describe('cleanse view probe', () => {
     const m = mount();
     m.cast(100);
     m.frame(101);
-    expect(m.arena.events.count).toBeGreaterThan(0);
+    expect(m.arena.events.count).toBe(3);
     m.arena.events.emit('shutdown');
     expect(m.state()).toBeUndefined();
     expect(m.arena.events.count).toBe(0);

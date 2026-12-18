@@ -69,7 +69,7 @@ describe('echo idle afterimage', () => {
     // find the throw tick of period 3 and check the copy right after it
     let hit = -1;
     for (let t = t0; t <= t0 + ECHO_PERIOD_TICKS; t++) if (echoPeriod(1, t) !== echoPeriod(1, t - 1)) { hit = t; break; }
-    expect(hit).toBeGreaterThan(0);
+    expect(hit).toBe(334);
     const r2 = rig();
     const m2 = r2.mount();
     run(r2, m2, 0, hit);
