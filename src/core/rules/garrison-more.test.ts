@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { compareStrings } from '../math/compare';
 import { seedSfc32 } from '../rng/seed';
 import { metaIdSource, sortGarrison } from './garrison';
 import type { GarrisonEntry } from './garrison';
@@ -18,12 +19,12 @@ describe('metaIdSource nibble coverage', () => {
 
   it('variant nibble (index 19) takes all of 8, 9, a, b', () => {
     const seen = new Set(ids.map((s) => s.charAt(19)));
-    expect([...seen].sort()).toEqual(['8', '9', 'a', 'b']);
+    expect([...seen].sort(compareStrings)).toEqual(['8', '9', 'a', 'b']);
   });
   it('ordinary nibbles reach every hex digit including f', () => {
     const seen = new Set<string>();
     for (const s of ids) for (const i of [0, 1, 2, 3, 24, 30, 35]) seen.add(s.charAt(i));
-    expect([...seen].sort().join('')).toBe('0123456789abcdef');
+    expect([...seen].sort(compareStrings).join('')).toBe('0123456789abcdef');
   });
 });
 
