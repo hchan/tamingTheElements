@@ -52,6 +52,9 @@ describe('steer audit', () => {
     const s = bolt(0);
     steerStep(s, 7, def(1, 4), 1, left);
     expect(s.dir[7]).toBe(1);
+    const d = bolt(0);
+    for (let age = 1; age <= 4; age++) steerStep(d, 7, def(1), age, left);
+    expect(d.dir[7]).toBe(2); // default max 2
     const t = bolt(0);
     t.dir[7] = 7;
     steerStep(t, 7, def(1, 1), 1, left);
