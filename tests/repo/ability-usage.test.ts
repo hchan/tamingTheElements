@@ -173,9 +173,7 @@ describe('per-side AI level', () => {
 describe('roster and compare validation', () => {
   it('rejects an unknown --roster naming the flag and accepts the real set', () => {
     expect(() => parseUsageArgs({ roster: 'fulll' })).toThrow('--roster');
-    expect(() => parseUsageArgs({ roster: 'legacy' })).not.toThrow();
-    expect(() => parseUsageArgs({ roster: 'released' })).not.toThrow();
-    expect(() => parseUsageArgs({ roster: 'full' })).not.toThrow();
+    for (const roster of ['legacy', 'released', 'full']) expect(parseUsageArgs({ roster })).toEqual({ seed: 1, aiLevel: 3, ruleset: 'arcade' });
   });
 
   const run = (args: string[]) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/sim/ability-usage.ts', ...args], { encoding: 'utf8', timeout: 120000 });
