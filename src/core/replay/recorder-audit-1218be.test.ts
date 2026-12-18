@@ -10,7 +10,7 @@ import { ReplayRecorder } from './recorder';
 import { rleDecode } from './rle';
 
 /** Distinct per-side, per-tick commands so a swapped or shifted stream cannot match. */
-const cmdsAt = (t: number): readonly [Command, Command] => [(t % 7) as Command, ((t * 3 + 1) % 5) as Command];
+const cmdsAt = (t: number): readonly [Command, Command] => [t % 7, (t * 3 + 1) % 5];
 
 function run(ticks: number): { rec: ReplayRecorder; live: number[]; world: ReturnType<typeof createMatch> } {
   const world = createMatch(GOLDEN_SETUP);
@@ -51,10 +51,10 @@ describe('ReplayRecorder audit', () => {
     const world = createMatch(GOLDEN_SETUP);
     const rec = new ReplayRecorder(GOLDEN_SETUP);
     rec.record(world, cmdsAt(0));
-    expect(() => rec.record(world, cmdsAt(0))).toThrow('recorder out of sync: tick 0, recorded 1');
+    expect(() => { rec.record(world, cmdsAt(0)); }).toThrow('recorder out of sync: tick 0, recorded 1');
     step(world, cmdsAt(0));
     const skip = new ReplayRecorder(GOLDEN_SETUP);
-    expect(() => skip.record(world, cmdsAt(1))).toThrow('recorder out of sync: tick 1, recorded 0');
+    expect(() => { skip.record(world, cmdsAt(1)); }).toThrow('recorder out of sync: tick 1, recorded 0');
     const a = rec.finish(world);
     (a.hashes as number[]).push(123);
     expect(rec.finish(world).hashes).toHaveLength(1);
