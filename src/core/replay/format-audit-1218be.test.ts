@@ -36,7 +36,7 @@ describe('replay format audit', () => {
     expect(setupFromHeader(headerFromSetup(setup, 10))).toEqual(setup);
     const back = setupFromHeader(headerFromSetup(zero, 10));
     expect(back).toEqual(zero);
-    expect(Object.keys(back.p1[0] as object).sort()).toEqual(['assist', 'character', 'lifePm', 'xp']);
+    expect(Object.keys(back.p1[0] as object).sort((a, b) => (a < b ? -1 : 1))).toEqual(['assist', 'character', 'lifePm', 'xp']);
   });
 
   it('isCheatHeader is true for explicit cheats or tester flags only', () => {
