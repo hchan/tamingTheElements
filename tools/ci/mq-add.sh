@@ -7,6 +7,8 @@
 # On success prints ONE line, "mq-add: queued <branch> (position N, row: <subject>)"; that line is the proof it queued.
 # A failed append prints a message on stderr and exits 1.
 # Refuses (exit 69, same as the mq-add.ts MQ_ADD_NO_COMMITS code) a branch with no commits ahead of main.
+# Refuses (exit 74, unique to this check, tools/ci/mq-add-stale-base.ts) a branch whose base is more than MAX_BASE_BEHIND (mq-runner-pure.ts) first-parent
+# commits behind main, naming the branch, the distance, the limit and the fix (git -C <worktree> merge main); no auto-merge.
 # --status reads the queue file and the runner log (mq-runner.log in the same dir). A row stays queued until the
 # runner finishes it (the runner drops the row after writing the result line), so there is no separate "running" state.
 mqdir="${TTE_MQ_DIR:-$HOME/claudetmp}"
@@ -53,6 +55,10 @@ if [ "$ahead" = 0 ]; then
   echo "mq-add: $branch is 0 commits ahead of main (or missing); commit first" >&2
   exit 69
 fi
+repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
+"$repo_root/node_modules/.bin/tsx" "$repo_root/tools/ci/mq-add-stale-base.ts" "$branch"
+src=$?
+[ "$src" = 0 ] || exit "$src"
 if [ -z "$subject" ]; then
   tip=$(git log -1 --format=%s "$branch" --) || exit 1
   subject="Merge $tip"
