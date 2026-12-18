@@ -354,18 +354,45 @@ export function staleForkMessage(branch: string, behind: number, max = MAX_FORK_
   return `${branch} forked ${String(behind)} first-parent commits behind main (limit ${String(max)}); merging could silently revert newer main work. To rebase: git checkout -B ${branch} main and redo, or git rebase main in its worktree; or pass --allow-stale.`;
 }
 
+export type RefreshResult = { ok: true } | { ok: false; conflicts: string[] };
+
+/** Conflicted file names from `git merge-tree --write-tree --name-only` stdout (tree oid line, file names, blank line, messages). */
+export function parseMergeTreeConflicts(stdout: string): string[] {
+  const [, ...rest] = stdout.split('\n');
+  const files: string[] = [];
+  for (const l of rest) {
+    if (l === '') break;
+    if (!files.includes(l)) files.push(l);
+  }
+  return files;
+}
+
 export interface ForkFreshDeps {
   behind: () => number;
   /** Rebases the branch onto main in its own worktree; true on success (a failed rebase must be aborted by the callee). */
   rebase: () => boolean;
+  /** True when the branch is checked out in a worktree (its ref must then not be moved under it). */
+  hasWorktree?: () => boolean;
+  /** Worktree-less refresh: merges main into the branch with merge-tree + commit-tree + atomic update-ref; reports conflicting files. */
+  refresh?: () => RefreshResult;
 }
 export type ForkFresh = { ok: true; rebased: boolean } | { ok: false; message: string };
 
-/** Stale-fork gate with one auto-rebase: a stale branch is rebased once and rechecked; refuses only if the rebase fails or it is still stale. */
+/**
+ * Stale-fork gate with one auto-rebase: a stale branch is rebased once and rechecked; refuses only if the rebase fails or it is still stale.
+ * When the rebase cannot run because the branch has no worktree, a conflict-free main merge refreshes the fork point instead; conflicts are refused and named.
+ */
 export function ensureForkFresh(branch: string, deps: ForkFreshDeps, max = MAX_FORK_BEHIND): ForkFresh {
   const first = staleForkMessage(branch, deps.behind(), max);
   if (!first) return { ok: true, rebased: false };
-  if (!deps.rebase()) return { ok: false, message: `${first} (auto-rebase failed: conflicts or no worktree; rebase by hand)` };
+  if (!deps.rebase()) {
+    if (deps.refresh && deps.hasWorktree && !deps.hasWorktree()) {
+      const r = deps.refresh();
+      if (!r.ok) return { ok: false, message: `${first} (no worktree to rebase in; merging main into it conflicts in: ${r.conflicts.join(', ') || 'unknown files'}; resolve by hand)` };
+    } else {
+      return { ok: false, message: `${first} (auto-rebase failed: conflicts or no worktree; rebase by hand)` };
+    }
+  }
   const again = staleForkMessage(branch, deps.behind(), max);
   return again ? { ok: false, message: again } : { ok: true, rebased: true };
 }
