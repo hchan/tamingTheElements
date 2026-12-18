@@ -13,6 +13,6 @@ describe('computeDamage attacker multiplier', () => {
     expect(d).toBe(((10 * 2 * 1.25) * 50) / 100);
   });
   it('keeps a negative zero (legacy: only strictly negative damage is clamped)', () => {
-    expect(Object.is(computeDamage({ ...base, attackerMult: -1, base: 0 }), -0)).toBe(true);
+    expect(Object.is(computeDamage({ ...base, attackerMult: -1, base: 0, defReductionPct: -5 }), -0)).toBe(true);
   });
 });
