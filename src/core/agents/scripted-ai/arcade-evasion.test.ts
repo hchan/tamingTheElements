@@ -172,7 +172,7 @@ describe('the Arcade AI throws Snag (FUN-DESIGN 2.20, WP-snag)', () => {
     }
     expect(rooted).toBe(1);
     const a = createObservationView(world, 0).arcade;
-    expect(a?.oppRooted).toBeGreaterThan(0);
+    expect(a?.oppRooted).toBe(59);
     expect(a?.oppRootImmune).toBe(0);
     const opp = controlledId(world, 1);
     s.arcade[opp * ARCADE_E + ArcadeE.blockUntil] = now(s) + 5;
