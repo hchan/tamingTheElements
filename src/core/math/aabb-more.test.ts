@@ -29,12 +29,17 @@ describe('aabbOverlap edges on every side', () => {
     expect(aabbOverlap(diag, a)).toBe(true);
   });
 
-  it('contained and identical boxes overlap; zero-size boxes never do', () => {
+  it('contained and identical boxes overlap; zero-size boxes overlap only strictly inside', () => {
     expect(aabbOverlap(a, a)).toBe(true);
     expect(aabbOverlap(a, { x: 15, y: 25, w: 2, h: 2 })).toBe(true);
     expect(aabbOverlap({ x: 15, y: 25, w: 2, h: 2 }, a)).toBe(true);
-    expect(aabbOverlap(a, { x: 20, y: 30, w: 0, h: 5 })).toBe(false);
-    expect(aabbOverlap(a, { x: 20, y: 30, w: 5, h: 0 })).toBe(false);
+    // Strict `<` (golden-pinned): a zero-size box strictly inside still overlaps; on an edge it does not.
+    expect(aabbOverlap(a, { x: 20, y: 30, w: 0, h: 5 })).toBe(true);
+    expect(aabbOverlap(a, { x: 20, y: 30, w: 5, h: 0 })).toBe(true);
+    expect(aabbOverlap(a, { x: 10, y: 30, w: 0, h: 5 })).toBe(false); // left edge
+    expect(aabbOverlap(a, { x: 40, y: 30, w: 0, h: 5 })).toBe(false); // right edge
+    expect(aabbOverlap(a, { x: 20, y: 20, w: 5, h: 0 })).toBe(false); // top edge
+    expect(aabbOverlap(a, { x: 20, y: 60, w: 5, h: 0 })).toBe(false); // bottom edge
   });
 });
 
