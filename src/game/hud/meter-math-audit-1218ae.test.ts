@@ -23,7 +23,7 @@ describe("meter-math audit (game-views-mutation-1218ae)", () => {
     expect(meterBarsOf(METER_BAR * 2 + 5)).toBe(2);
     expect(meterBarsOf(METER_BAR * (METER_BARS + 3))).toBe(METER_BARS);
     expect(meterLabel(METER_BAR)).toBe("1");
-    expect(meterLabel(METER_BAR * (METER_BARS + 3))).toBe(METER_BARS + " MAX");
+    expect(meterLabel(METER_BAR * (METER_BARS + 3))).toBe(String(METER_BARS) + " MAX");
     expect(meterLabel(0)).toBe("0%");
   });
   it("fillPercent floors and clamps at both ends", () => {
@@ -44,7 +44,7 @@ describe("meter-math audit (game-views-mutation-1218ae)", () => {
   it("segments fill partially in order with full flag only at a whole bar", () => {
     const segs = meterSegments(METER_BAR + METER_BAR / 2, 5);
     expect(segs).toHaveLength(METER_BARS);
-    expect(segs.map((s) => s.fill)).toEqual([SEGMENT_W, SEGMENT_W / 2, 0, ...Array(METER_BARS - 3).fill(0)]);
+    expect(segs.map((s) => s.fill)).toEqual([SEGMENT_W, SEGMENT_W / 2, 0, ...new Array<number>(METER_BARS - 3).fill(0)]);
     expect(segs.map((s) => s.full).slice(0, 3)).toEqual([true, false, false]);
     expect(segs[2]?.x).toBe(5 + 2 * (SEGMENT_W + SEGMENT_GAP));
   });
