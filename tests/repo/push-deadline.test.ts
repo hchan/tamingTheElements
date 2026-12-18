@@ -6,6 +6,19 @@ const base: DeadlineInput = { originAgeH: 25, mainAhead: true, fixLockLive: fals
 const d = (o: Partial<DeadlineInput>) => decide({ ...base, ...o });
 
 describe('push-deadline decide', () => {
+  it('the alarm message floors the age and names the missing candidate', () => {
+    expect(d({ originAgeH: 25.9, haveCandidate: false })).toEqual({ action: 'alarm', message: 'push-deadline RED: origin/main 25h old, no pushable evidence: no PC-green candidate on main ahead of origin/main' });
+  });
+  it('under 20 h by day without a candidate does nothing (nothing to re-verify)', () => {
+    expect(d({ originAgeH: 5, haveCandidate: false })).toEqual({ action: 'nothing' });
+  });
+  it('under 20 h by day does not pre-run again once a re-verify ran this tick', () => {
+    expect(d({ originAgeH: 5, explainS: ['x'], reverifyTriedThisTick: true })).toEqual({ action: 'nothing' });
+  });
+  it('the fix lock wins over a held lease, with its own reason', () => {
+    expect(d({ fixLockLive: true, tickLeaseHeld: true })).toEqual({ action: 'skip', reason: 'nightly-fix lock is live: the fix loop holds the night' });
+    expect(d({ tickLeaseHeld: true })).toEqual({ action: 'skip', reason: 'another push-deadline tick holds the lease' });
+  });
   it('kill switch is off, before everything', () => { expect(d({ killSwitch: true, originAgeH: undefined })).toEqual({ action: 'off' }); });
   it('a live fix lock or a held lease skips', () => {
     expect(d({ fixLockLive: true }).action).toBe('skip');
