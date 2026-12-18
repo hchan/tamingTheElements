@@ -10,7 +10,7 @@ const TAG = 'legacy-crafty-1.0';
 const archivePath = resolve(root, 'docs/legacy/ARCHIVE.md');
 const archive = readFileSync(archivePath, 'utf8');
 const home = readFileSync(resolve(root, 'docs/legacy/home.md'), 'utf8');
-const git = (...args: string[]): string => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+const git = (...args: string[]): string => execFileSync('git', args, { cwd: root, encoding: 'utf8', timeout: 30_000 });
 const scripts = (JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> })
   .scripts;
 
