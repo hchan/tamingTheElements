@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AgentRng } from './agent-rng';
 import { RandomBot } from './random-bot';
-import type { ObservationView } from './agent';
+import type { AgentState, ObservationView } from './agent';
 
 const v = (matchSeed: number, side: 0 | 1) => ({ matchSeed, side });
 const draw = (r: AgentRng, view: { matchSeed: number; side: 0 | 1 }, n: number) => Array.from({ length: n }, () => r.int(view, 1000));
@@ -29,7 +29,7 @@ describe('agent-rng audit 1218n', () => {
     expect(st?.side).toBe(1);
     expect(st?.words).toHaveLength(4);
     const b = new AgentRng();
-    b.load(JSON.parse(JSON.stringify(st)));
+    b.load(JSON.parse(JSON.stringify(st)) as AgentState);
     expect(b.save()).toEqual(st);
     expect(draw(b, v(9, 1), 5)).toEqual(draw(a, v(9, 1), 5));
     const c = new AgentRng();
@@ -37,8 +37,12 @@ describe('agent-rng audit 1218n', () => {
     expect(c.save()?.side).toBe(0);
     b.load(null);
     expect(b.save()).toBeNull();
-    expect(() => c.load({ seed: 1, side: 0, words: [1, 'x'] })).toThrow('AgentRng: bad words');
-    expect(() => c.load({ seed: 1, side: 0 })).toThrow('AgentRng: bad words');
+    expect(() => {
+      c.load({ seed: 1, side: 0, words: [1, 'x'] });
+    }).toThrow('AgentRng: bad words');
+    expect(() => {
+      c.load({ seed: 1, side: 0 });
+    }).toThrow('AgentRng: bad words');
   });
   it('RandomBot is sticky, replays and restores', () => {
     const view = { matchSeed: 3, side: 0 } as unknown as ObservationView;
@@ -52,7 +56,7 @@ describe('agent-rng audit 1218n', () => {
     expect(new Set(seq).size).toBeGreaterThan(6);
     expect(bot.id).toBe('rb');
     expect(new RandomBot().id).toBe('random');
-    const st = JSON.parse(JSON.stringify(bot.save()));
+    const st = JSON.parse(JSON.stringify(bot.save())) as AgentState;
     const next = run(bot, 50);
     const r = new RandomBot('rb');
     r.load(st);
