@@ -33,7 +33,7 @@ describe('SECURITY-GATES.md', () => {
     for (const scope of ['src/core', 'src/ui', 'src/game']) {
       const c = new RegExp(`'${scope}/\\*\\*': \\{ lines: (\\d+), functions: (\\d+), branches: (\\d+), statements: (\\d+) \\}`).exec(cfg);
       expect(c, scope).not.toBeNull();
-      const [, l, f, b, s] = c ?? [];
+      const [, l = '', f = '', b = '', s = ''] = c ?? [];
       expect(doc).toContain(`\`${scope}/**\`: lines ${l}, functions ${f}, branches ${b}, statements ${s} (`);
     }
   });
