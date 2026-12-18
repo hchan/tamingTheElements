@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { compareStrings } from "../math/compare";
 import { seedSfc32 } from "../rng/seed";
 import { addCaptured, metaIdSource, sortGarrison } from "./garrison";
 import type { GarrisonEntry } from "./garrison";
@@ -37,7 +38,7 @@ describe("garrison audit (1218w)", () => {
       expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
       variants.add(id.charAt(19));
     }
-    expect([...variants].sort().join("")).toBe("89ab");
+    expect([...variants].sort(compareStrings).join("")).toBe("89ab");
   });
   it("addCaptured keeps other save fields and starts at zero experience", () => {
     const save = { garrison: [] as GarrisonEntry[], garrisonSortOrder: 2 };
@@ -69,6 +70,6 @@ describe("garrison comparators, tie keys (1218w)", () => {
     const src = metaIdSource(seedSfc32(11, "meta"));
     const seen = new Set<string>();
     for (let i = 0; i < 300; i++) for (const ch of src.next().replace(/-/g, "")) seen.add(ch);
-    expect([...seen].sort().join("")).toBe("0123456789abcdef");
+    expect([...seen].sort(compareStrings).join("")).toBe("0123456789abcdef");
   });
 });
