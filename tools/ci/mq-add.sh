@@ -7,7 +7,7 @@
 # On success prints ONE line, "mq-add: queued <branch> (position N, row: <subject>)"; that line is the proof it queued.
 # A failed append prints a message on stderr and exits 1.
 # Refuses (exit 69, same as the mq-add.ts MQ_ADD_NO_COMMITS code) a branch with no commits ahead of main.
-# Refuses (exit 74, unique to this check, tools/ci/mq-add-stale-base.ts) a branch whose base is more than MAX_BASE_BEHIND (mq-runner-pure.ts) first-parent
+# Refuses (exit 74, unique to this check, tools/ci/mq-add-stale-base.ts) a branch whose base is more than MAX_FORK_BEHIND (merge-queue-pure.ts) first-parent
 # commits behind main, naming the branch, the distance, the limit and the fix (git -C <worktree> merge main); no auto-merge.
 # --status reads the queue file and the runner log (mq-runner.log in the same dir). A row stays queued until the
 # runner finishes it (the runner drops the row after writing the result line), so there is no separate "running" state.

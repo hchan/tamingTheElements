@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { MAX_BASE_BEHIND } from '../../tools/ci/mq-runner-pure';
+import { MAX_FORK_BEHIND } from '../../tools/ci/merge-queue-pure';
 
 const script = resolve('tools/ci/mq-add.sh');
 mkdirSync(resolve('.scratch'), { recursive: true });
@@ -26,16 +26,16 @@ describe('mq-add.sh stale-base refusal', () => {
     git('checkout', '-q', '-b', 'stale');
     commit('stale work');
     git('checkout', '-q', 'main');
-    for (let i = 0; i < MAX_BASE_BEHIND + 5; i++) commit(`m${String(i)}`);
-    git('checkout', '-q', '-b', 'fresh');
+    for (let i = 0; i < MAX_FORK_BEHIND + 5; i++) commit(`m${String(i)}`);
+    git('checkout', '-q', '-b', 'fresh', 'main~5');
     commit('fresh work');
     git('checkout', '-q', 'main');
 
     const stale = add('stale');
     expect(stale.rc).toBe(74);
     expect(stale.err).toContain('refused stale');
-    expect(stale.err).toContain(`${String(MAX_BASE_BEHIND + 5)} commits behind main`);
-    expect(stale.err).toContain(`limit ${String(MAX_BASE_BEHIND)}`);
+    expect(stale.err).toContain(`${String(MAX_FORK_BEHIND + 5)} commits behind main`);
+    expect(stale.err).toContain(`limit ${String(MAX_FORK_BEHIND)}`);
     expect(stale.err).toContain('git -C <worktree> merge main');
     expect(() => execFileSync('grep', ['-q', 'stale', queue])).toThrow();
 
