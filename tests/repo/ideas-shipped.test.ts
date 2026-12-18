@@ -26,13 +26,14 @@ describe('ideas:shipped', () => {
     expect(merged.has('foo-wp')).toBe(false);
   });
 
-  it('the mover (which writes) does not trust the trailing (<slug>) of a slice or filing merge', () => {
-    // 2026-12-12: the widened mover would have moved 14 open ideas, e.g. a parent whose slice A merged under its slug
-    // and an idea that was only filed. ideas:shipped (report only) may match them; the mover stays on `Merge <slug> (`.
+  it('the mover (which writes) accepts free text but only the exact id, never a slice id', () => {
+    // 2026-12-17: the merge queue writes `Merge <free text> (<slug>)`, so the mover takes any text before the id; the id
+    // must be exactly `<slug>` or `<slug>-wp`, so a slice id (`<slug>-<slice>`) never moves the parent. Open slices and
+    // `## Owed` ideas are skipped by moveMergedIdeas itself (tests/repo/idea-move-stale-in-progress.test.ts).
     const log = ['Merge Merge heal and freeze presentation fx slice A (archon-freeze-heal-remove)', 'Merge Ember Moth visibility follow-up idea (ember-moth-visibility-wp)', 'Merge done-idea (done-idea-wp)', 'Merge signature-slot3-echo (signature-slot3-echo-dark)', 'Merge wispera-fearful-lightning (wispera-fearful-lightning-render)', 'Merge exact (exact)'];
     const moved = mergedSlugsOfMover(log);
-    expect(moved.has('archon-freeze-heal-remove')).toBe(false);
-    expect(moved.has('ember-moth-visibility')).toBe(false);
+    expect(moved.has('archon-freeze-heal-remove')).toBe(true);
+    expect(moved.has('ember-moth-visibility')).toBe(true);
     expect(moved.has('done-idea')).toBe(true);
     expect(moved.has('exact')).toBe(true);
     expect(moved.has('signature-slot3-echo')).toBe(false);
