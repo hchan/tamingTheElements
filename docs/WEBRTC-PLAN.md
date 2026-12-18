@@ -18,7 +18,7 @@ The State column is the 2026-11-13 state. Rows whose files are named `(removed)`
 | `RTCPeerConnection` + negotiated channels (`input` id 0 unordered/unreliable, `control` id 1 reliable) | `src/game/net/peer.ts` (removed), `rtc-channels.ts` (removed) | Done; one Google STUN server; non-trickle (waits for ICE gathering, 4 s cap) |
 | Signalling codes | `peer.ts` `encodeSignal` (removed) | Base64 JSON of the whole SDP: about 1-3 KB, hard to send from a phone, no QR, no link |
 | `#online` screen (host/join, hero pick swap, handshake, lockstep match, results, Rematch, linger after end) | `src/game/app/online-versus.ts` (removed), `online-pick.ts` (still used by the quick match screen) | Works on desktop; plain textareas, no Copy/Paste/Share buttons, no touch controls in the match |
-| e2e | `tests/e2e/online-versus.spec.ts` (removed) (two pages, ONE context, Google STUN), `webrtc-peer.spec.ts` (one page) | Proves connect and >150 ticks with no desync; does not play a match to its natural end, does not compare hash lists, never two contexts |
+| e2e | `tests/e2e/online-versus.spec.ts` (removed) (two pages, ONE context, Google STUN), `webrtc-peer.spec.ts` (removed) (one page) | Proves connect and >150 ticks with no desync; does not play a match to its natural end, does not compare hash lists, never two contexts |
 
 ### Missing for a real peer-to-peer match
 
