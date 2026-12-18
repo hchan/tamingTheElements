@@ -12,6 +12,8 @@ import { acquireLease, releaseLease } from './lease';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pidAlive, readOwner } from './browser-slot';
 import { parseWorktrees, unfinishedText } from './coord-worktrees';
+import { waitingPcJobsText } from './coord-pc-jobs';
+import { readRuns } from './run-ledger';
 import { markMergedNotes } from './coord-ready-notes';
 import { queueReadyText, realQueueReadyIo } from './coord-queue-ready';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
@@ -351,11 +353,16 @@ function queueReadyBlock(): string {
   try { return queueReadyText(parseWorktrees(git('.', 'worktree', 'list', '--porcelain')), realQueueReadyIo((c, a) => git(c, ...a))); } catch { return '(unavailable)'; }
 }
 
+function waitingPcJobsBlock(common: string): string {
+  try { return waitingPcJobsText(parseWorktrees(git('.', 'worktree', 'list', '--porcelain')), readRuns(join(common, 'tte-gate'))); } catch { return '(unavailable)'; }
+}
+
 if (process.argv[1]?.endsWith('coord-state.ts')) {
   try {
     const common = resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim());
     process.stdout.write(showCoord(common));
     process.stdout.write(`\n== stalled builders ==\n${stalledText()}\n`);
+    process.stdout.write(`\n== waiting pc jobs ==\n${waitingPcJobsBlock(common)}\n`);
     process.stdout.write(`\n== queue-ready ==\n${queueReadyBlock()}\n`);
   } catch { /* never fail a session start */ }
 }
