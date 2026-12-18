@@ -169,7 +169,7 @@ describe('swapAllowed', () => {
     const ar = createRenderView(w).arcade();
     w.state.arcade[ArcadeE.stunUntil] = now(w.state) + 30;
     expect(ar?.swapBlock(0)).toBe(swapAllowed(w, 0));
-    expect(ar?.swapBlock(0)).toBeGreaterThan(0);
+    expect(ar?.swapBlock(0)).toBe(16);
   });
   it('the render view passes the slot through', () => {
     const w = duel();
