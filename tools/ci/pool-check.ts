@@ -57,6 +57,8 @@ import { EXIT_PACING, heldByWorktree, pacingVerdict, recentOwnClaim } from './po
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
 import { parallelCap, parallelCapLine } from './pool-parallel-cap';
 import { untestedSkipSlugs } from './pool-untested';
+import { annotateCandidates, blockerSummary } from './pool-next-overlap';
+import { readQueuedFiles } from './pool-next-queued';
 import { hasOwnOpenIdea, orderNextLines, staleIdeasLine, staleFixLine, movableUnmoved, heldDoneLine, type SimFlag, blockerKind, type BlockerKind, classifyIdea, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, isClaudeOnly, inflightLines, simMismatch, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 import { blockingSleep } from '../sleep';
 import { claimDoneReason, doneReason, mergedOnMain, mergedUnmoved, readyDoneReason, shippedReason, staleLocation } from './pool-check-done-reason';
@@ -377,6 +379,10 @@ function main(seams: PoolCheckSeams = {}): number {
       const b = q ? /unmerged branch (\S+)/.exec(q)?.[1] : undefined;
       return b && claimDone(i.slug) === q ? [{ slug: i.slug, branch: b }] : [];
     });
+    const ov = annotateCandidates(out.candidates, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '', readQueuedFiles(top));
+    out.candidates = ov.text;
+    const bsum = blockerSummary([...out.blocked.map((l) => l.split(/[\s:]/)[0] ?? ''), ...Array<string>(ov.overlaps).fill('overlap')]);
+    if (bsum) out.summary.push(bsum);
     for (const l of orderNextLines({ ...out, stale: staleIdeasLine(staleSlugs), held: heldDoneLine(held) })) console.log(l);
     writeNextCache(process.env.TTE_LOCK_ROOT || lockRootFor(common), pcPart.shown.filter((c) => !c.notBuilder).length, Date.now());
     return part.shown.some((c) => !c.notBuilder) ? 0 : 1;
