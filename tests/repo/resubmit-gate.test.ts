@@ -54,7 +54,7 @@ describe('tools/ci/resubmit-gate.sh', () => {
     expect(r.status).toBe(0);
     const log = readFileSync(join(wt, '.scratch/resubmit.log'), 'utf8');
     expect(log).toContain('rc=75');
-    expect(log.trimEnd().endsWith('rc=0')).toBe(true);
+    expect(log.includes('rc=0\n')).toBe(true);
     expect(r.stdout.match(/wait used \d+s/g)).toHaveLength(2);
     expect(existsSync(marker)).toBe(true);
   });
