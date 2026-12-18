@@ -202,6 +202,9 @@ printf '%s\n' "$s" > "$idle" 2>/dev/null
 if [ "$n" -lt "$target" ]; then
   # Cap the order at pool:check --disk's maxLaunch (disk under the floor means at most 1) and name the measured GB.
   want=$((target-n)); dnote=""
+  # Load cap (coordinator-loop rule 3; idea stop-hook-respects-load-cap): load1 28+ none (the hook exits above at 27), 20-27 one, under 20 the missing count capped at 4.
+  allowed=4; [ "$load" -ge 20 ] && allowed=1
+  if [ "$want" -gt "$allowed" ]; then want=$allowed; dnote=" Load cap: load1 $load allows at most $allowed launch(es) now."; else dnote=" Load cap: load1 $load allows up to $allowed launches."; fi
   hroot="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)"
   if [ -n "$hroot" ] && [ -x "$hroot/node_modules/.bin/tsx" ]; then
     dj=$(cd "$hroot" && tl node_modules/.bin/tsx tools/ci/pool-check.ts --disk --want "$want" 2>/dev/null | head -n 1)
