@@ -83,11 +83,25 @@ export async function runPcRetryOnBusy(run: () => Promise<number | undefined>, p
   return run();
 }
 
+/** One-line refusal when HEAD lacks commits of main (a stale base shows reds main already fixed); undefined when fresh or unknown. */
+export function staleBaseLine(behind: number, allow = false): string | undefined {
+  if (!(behind > 0) || allow) return undefined;
+  return `check:builder: branch is ${String(behind)} commit(s) behind main; run git merge main first (TTE_GATE_ALLOW_STALE=1 to skip).`;
+}
+
+function behindMain(): number {
+  try {
+    return Number(execFileSync('git', ['rev-list', '--count', 'HEAD..main'], { encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim());
+  } catch { return 0; }
+}
+
 export const BUILDER_USAGE = 'usage: check:builder [--base <ref>] [--pc-only] [--mac] [--force] [--no-cache]';
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
   const bad = usageExit(argv, BUILDER_USAGE, ['--pc-only', '--mac', '--force', '--no-cache'], ['--base']);
   if (bad) return bad;
+  const stale = staleBaseLine(behindMain(), process.env['TTE_GATE_ALLOW_STALE'] === '1');
+  if (stale) { console.log(stale); return 9; }
   const base = parseBase(argv);
   const changed = changedFiles(base);
   const plan = planBuilder(changed);
