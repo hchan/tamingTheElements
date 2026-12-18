@@ -1,0 +1,20 @@
+---
+status: in-progress
+added: 2026-12-17
+priority: low
+---
+
+# Speed up the next slow tests/repo files (round 2)
+
+Test files only, assertions unchanged. Each file timed alone with `corepack pnpm exec vitest run <file>`.
+
+| File | Before | After | Cause and fix |
+| --- | --- | --- | --- |
+| tests/repo/pc-job-tested-sha.test.ts | 35.1 s | 2.4 s | The no-status.json job made `ctl.sh follow` wait `TTE_LOST_POLLS` (default 100 x 0.3 s) before declaring the job lost; the test sets `TTE_LOST_POLLS=2` (same lost path). |
+| tests/repo/pool-queue-depth.test.ts | 33.0 s | 2.9 s | `showCoord` default `unfinished`/`isAncestor` scanned every real worktree (about 30 s); the depth-line test injects both (the cpu-slot assertion is unchanged). |
+| tests/repo/worktree-prune.test.ts | 27.2 s | 12.6 s | Each `run()` shelled out to a machine-wide `lsof -a -d cwd` (about 0.6 s); a PATH shim prints the same `-Fn` format for this process only (no fixture relies on a busy cwd). One template repo copied per test instead of init+commit. |
+
+## Remaining candidates
+- disk-guard-tick-tiers (29.8 s), disk-guard-exit-status (26.7 s), disk-guard-prune-tier1 (26.3 s): `tools/ci/disk-guard.sh` `run_body` polls with a real `sleep 1` per tier (about 3 s per case), plus a real `lsof`/`ps` snapshot. A fast-`sleep` PATH shim would skew the stall-limit tests (they count those seconds) and tick-tiers' busy test needs the real `lsof`; the clean fix is a production knob (for example `DISK_GUARD_POLL_SEC`) so tests poll at 0.1 s.
+- nightly-fix-land-real-git: not examined (ran out of budget).
+- worktree-prune.test.ts still spends about 0.4 s per case on git spawns (`worktree add`, `age` via find).
