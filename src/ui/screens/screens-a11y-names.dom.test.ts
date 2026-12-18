@@ -45,7 +45,7 @@ describe('every screen button has an accessible name', () => {
 
   it('settings', async () => {
     await sh.mountWith(fakeStore());
-    await vi.waitFor(() => { expect(sh.form()).toBeTruthy(); });
+    await vi.waitFor(() => { expect((sh.form() as HTMLFormElement | null)?.tagName).toBe('FORM'); });
     expect(unnamed(sh.form())).toEqual([]);
   });
 

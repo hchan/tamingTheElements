@@ -22,9 +22,9 @@ describe('menu showcase', () => {
     const host = document.createElement('div');
     vi.stubGlobal('document', undefined);
     try {
-      expect(() => {
-        mountShowcase(host)();
-      }).not.toThrow();
+      const off = mountShowcase(host);
+      off();
+      expect(host.childNodes.length).toBe(0);
     } finally {
       vi.unstubAllGlobals();
     }

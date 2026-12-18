@@ -301,6 +301,7 @@ describe('heroPanel Add-to-team button (keyboard)', () => {
     expect(() => {
       p.setAction('Remove from team');
     }).not.toThrow();
+    expect(p.node.querySelector('.heroAdd')).toBeNull();
   });
   it('never renders an empty Quirks list: a quirk-less hero has none, and any list present has items', () => {
     const noQuirk = CHARACTERS.filter((c) => ELEMENT_ORDER.includes(c.element) && heroQuirks(c.id).length === 0);
