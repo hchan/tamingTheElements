@@ -37,8 +37,8 @@ describe("AgentRng audit 1218aa", () => {
     expect(r2.save()).toBeNull();
   });
   it("load rejects bad words", () => {
-    expect(() => new AgentRng().load({ seed: 1, side: 0, words: ["x"] } as never)).toThrow(TypeError);
-    expect(() => new AgentRng().load({ seed: 1, side: 0, words: 5 } as never)).toThrow(TypeError);
+    expect(() => { new AgentRng().load({ seed: 1, side: 0, words: ["x"] }); }).toThrow(TypeError);
+    expect(() => { new AgentRng().load({ seed: 1, side: 0, words: 5 }); }).toThrow(TypeError);
   });
   it("a seed change alone, or a side change alone, rebinds the stream", () => {
     const a = new AgentRng();
