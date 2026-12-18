@@ -23,7 +23,7 @@ function order(load: string): string {
       TTE_SLO_DIR: join(work, 'no-slo'), TTE_LOCK_ROOT: join(dir, 'locks'), CLAUDE_PROJECT_DIR: hookRoot, TTE_HANDOFF_DIR: join(work, 'handoff'),
     },
   });
-  return `${r.status}|${r.stderr}`;
+  return `${String(r.status)}|${r.stderr}`;
 }
 
 describe('Stop hook load-allowed launch count', () => {
