@@ -53,7 +53,7 @@ describe('every screen button has an accessible name', () => {
     const host = document.createElement('div');
     document.body.append(host);
     helpScreen().mount(host);
-    await vi.waitFor(() => { expect(host.querySelectorAll('button').length).toBeGreaterThan(0); });
+    await vi.waitFor(() => { expect(host.querySelectorAll('button').length).toBe(12); });
     expect(unnamed(host)).toEqual([]);
   });
 
@@ -61,7 +61,7 @@ describe('every screen button has an accessible name', () => {
     const races = ['sindarosa', 'rokcore', 'lavax'] as CharacterId[];
     const page = tourPickView({ races, current: ['sindarosa', 'rokcore', 'lavax'], onStart: vi.fn() });
     document.body.append(page);
-    await vi.waitFor(() => { expect(page.querySelectorAll('button').length).toBeGreaterThan(0); });
+    await vi.waitFor(() => { expect(page.querySelectorAll('button').length).toBe(10); });
     expect(unnamed(page)).toEqual([]);
   });
 
@@ -116,8 +116,8 @@ describe('every screen button has an accessible name', () => {
         avatarUrl: (k) => `url(${k})`,
       })(null).mount(h);
     });
-    await vi.waitFor(() => { expect(host.querySelectorAll('[role="button"]').length).toBeGreaterThan(0); });
-    expect(host.querySelectorAll('button').length).toBeGreaterThan(0);
+    await vi.waitFor(() => { expect(host.querySelectorAll('[role="button"]').length).toBe(3); });
+    expect(host.querySelectorAll('button').length).toBe(2);
     expect(unnamed(host, INTERACTIVE)).toEqual([]);
   });
 });
