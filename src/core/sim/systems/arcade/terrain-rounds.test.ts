@@ -34,7 +34,7 @@ describe('rounds and tag (rule: patches redrawn each round; the active hero\'s e
     }
     expect(rounds).toEqual([1, 2, 3]);
     const stage = stageOf(w.state);
-    expect(stage).toBeGreaterThan(0);
+    expect(stage).toBe(1);
     expect(w.state.arcade[AW(ArcadeW.terrainGen)]).toBe(3);
     expect(new Set(first.map((r) => r.join())).size).toBe(3);
     for (const r of first) expect(r.length).toBeGreaterThanOrEqual(TERRAIN_COUNT_MIN);
