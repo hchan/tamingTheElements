@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 priority: medium
 ---
@@ -25,3 +25,5 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - Refresh 2026-12-12: verified shipped, dark: painter (painter hooked in `paintTrap` (src/game/fx/trap-paint.ts) with [magma-vent-paint.ts](../../src/game/fx/magma-vent-paint.ts), [lavax-magma-vent-painter](../done/lavax-magma-vent-painter.md)), AI rule ([ai-lava-crack-rule](../done/ai-lava-crack-rule.md), match tests [ai-lava-maw-urchin-match-tests](../done/ai-lava-maw-urchin-match-tests.md)), balance GO ([lavax-lava-crack-2v2-64seed](../done/lavax-lava-crack-2v2-64seed.md)), Guide text in `SIGNATURE_TRAP_TEXT` (src/core/data/text-ids.ts, [signature-trap-guide-text](../done/signature-trap-guide-text.md)), Help via `LAVA_CRACK_ENABLED`. Stale: AI use, painter, help text, ability-usage coverage. Open: flip the flag with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit). The pool-stage view flag is done (`RenderArcade.trapPool`, src/core/sim/view.ts, tested in view-trap-moments.test.ts).
 
 - Remaining (verified 2026-12-15): flip the flag with a SIM_VERSION bump (SIM_VERSION is now 166, src/core/version.ts:499; rechecked 2026-12-16) and re-recorded goldens/baselines (reason stated in the commit); core flag still false (src/core/data/arcade-traps.ts:140 LAVA_CRACK_ENABLED, ARCADE_AI_LAVA_ON = false at arcade-lava.ts:6) is the flag flip, held by the sim hold.
+
+- Done (2026-12-18): Magma Vent live, SIM_VERSION 167, flags `LAVA_CRACK_ENABLED` and `ARCADE_AI_LAVA_ON` true, goldens and baselines re-recorded.
