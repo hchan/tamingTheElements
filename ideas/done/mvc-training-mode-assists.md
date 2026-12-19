@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 sim: no (training UI and replay tooling) | size: medium | blocked-by: mvc-variable-assist
 priority: medium
@@ -17,7 +17,7 @@ Source of the idea: Marvel vs Capcom 2. Training mode records and replays a dumm
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: assist frame data and team hyper readout (blocked-by mvc-variable-assist).
+- Shipped later (see the 2026-12-10 and 2026-12-11 notes): assist frame data and team hyper readout.
 
 ## Progress (2026-12-10, mvc-training-assist-frame-data-slice)
 
@@ -32,3 +32,5 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 - Verified already shipped: clip rows (`clipRowsFor` in `training-panel-view.ts`, real buttons so keyboard-operable) and the `ClipRecorder` wiring (`createClipController` in `training-clip.ts`, hooked in `training.ts`), with unit (`training-clip.test.ts`), dom (`training-panel-view.dom.test.ts`) and e2e (`tests/e2e/training-clip.spec.ts`) cover. No code change needed. Open: team hyper readout.
 ## Progress (2026-12-11, mvc-training-team-hyper-row)
 - Done: `teamHyperFrameData(rules)` in `src/game/app/training-frame-data.ts` (startup n/a, active = chain window, recovery 0; undefined when disabled), `panel.setTeamHyperFrameData` and the `frameDataTeamHyper` row, wired once in `training.ts` (`teamHyperRules` option). The default rules are OFF because `DELAYED_HYPER_*` is not exported through `@core/index` (see `ideas/done/delayed-hyper-core-export.md`), so the row is hidden in the real game. Open: switch the default to the core data once that export lands; then move this idea to done.
+
+Closed 2026-12-19: shipped in 67201957a

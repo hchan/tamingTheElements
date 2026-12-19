@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-17
 priority: high
 size: M
@@ -17,3 +17,5 @@ runs on the pre-merge parent (baseline only when needed); failing tests absent f
 Pure logic (`repoTestsShouldRun`, `failedRepoTests`, `newRepoReds`) is in tools/ci/merge-queue-repo-guard.ts; tests in
 tests/repo/merge-queue-repo-guard.test.ts; documented in docs/OPTIMISTIC-CI.md and the header of tools/ci/merge-queue.ts.
 `~/claudetmp/mq-add.sh` is unchanged.
+
+Closed 2026-12-19: shipped in 370265648
