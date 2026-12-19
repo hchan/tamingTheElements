@@ -82,7 +82,7 @@ Unfinished work merges dark. A flag is a plain constant or config entry, off on 
 
 Writers commit on their branch; the coordinating session runs the check and the merge. Pushing is not done by hand: the nightly push slots do it (see [OPTIMISTIC-CI.md#cadence](OPTIMISTIC-CI.md#cadence)).
 
-GitHub Actions is not the per-commit check: `ci.yml` runs once a day (cron), on manual dispatch, or when a nightly push slot dispatches it after a successful push (`dispatchPages` in `tools/ci/push-slot.ts`). Its pages-build job deploys the last commit the long gate passed, not necessarily the current `main`: `tools/ci/long-gate-verdict.ts` picks the sha and the workflow runs `git checkout --detach "$SHA"` before building (owner, 2026-11-17, to save minutes). The per-merge check is `pnpm gate:fast`; the full browser suite (`pnpm e2e`, no e2e job in Actions) runs nightly on the GPU PC. See [DEPLOYMENT.md](DEPLOYMENT.md).
+GitHub Actions is not the per-commit check: `ci.yml` runs once a day (cron), on manual dispatch, or when a nightly push slot dispatches it after a successful push (`dispatchPages` in `tools/ci/nightly-push.ts`, called from `tools/ci/push-slot.ts`). Its pages-build job deploys the last commit the long gate passed, not necessarily the current `main`: `tools/ci/long-gate-verdict.ts` picks the sha and the workflow runs `git checkout --detach "$SHA"` before building (owner, 2026-11-17, to save minutes). The per-merge check is `pnpm gate:fast`; the full browser suite (`pnpm e2e`, no e2e job in Actions) runs nightly on the GPU PC. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Hotfix and revert
 
