@@ -5,7 +5,7 @@ import { DEFAULT_SIM_FLAGS } from "../flags";
 import { now } from "./clock";
 import { Cmd } from "./commands";
 import { SimEventKind } from "./events";
-import { createMatch } from "./match";
+import { createMatch, type MatchSetup } from "./match";
 import { ARCADE_WORLD_BASE, ArcadeW, World } from "./state";
 import { step } from "./step";
 import { skipIntro } from "./systems/arcade/round-testkit";
@@ -13,7 +13,7 @@ import { skipIntro } from "./systems/arcade/round-testkit";
 const FREEZE_UNTIL = ARCADE_WORLD_BASE + ArcadeW.freezeUntil;
 
 function hurricane(at: number): { hits: [number, number][] } {
-  const duel = {
+  const duel: MatchSetup = {
     simVersion: 3, seed: 0xa1c, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 2, difficulty: 1,
     p1: [{ character: characterId("echo"), xp: 1 }],
     p2: [{ character: characterId("pax"), xp: 1 }],
