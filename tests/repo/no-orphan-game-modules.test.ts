@@ -53,8 +53,6 @@ const ALLOWED: Record<string, string> = {
     'dark helper, not wired yet (parked by ideas/done/wow-line-of-sight-and-pillars.md)',
   'src/game/hud/hit-tier-label.ts':
     'dark helper, not wired yet (parked by ideas/done/sf-light-medium-heavy.md)',
-  'src/game/hud/magic-orbs.ts':
-    'dark helper, not wired yet (parked by docs/design/archon-magic.md, archon magic M10)',
   'src/game/hud/stun-bar-geometry.ts':
     'dark helper, not wired yet (parked by ideas/done/stun-bar-hud-geometry.md)',
   'src/game/app/main.ts': 'entry point, loaded by index.html',
