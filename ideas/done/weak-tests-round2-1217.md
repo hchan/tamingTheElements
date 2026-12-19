@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-17
 priority: low
 size: S
@@ -19,3 +19,5 @@ assertions with value assertions; each was shown to fail against a deliberately 
   the pool fails.
 
 Left alone: `camera-shake.test.ts` and `stage-noise.test.ts` use `not.toThrow()` as a guard followed by value assertions.
+
+Closed 2026-12-19: shipped in 48c7b772f

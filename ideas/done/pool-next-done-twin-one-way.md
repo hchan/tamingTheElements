@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-17
 priority: low
 size: S
@@ -21,3 +21,5 @@ In the `--next` path of `tools/ci/pool-check.ts`, the candidate `skip` predicate
 ## Test
 
 `tests/repo/pool-check-next-done-parity.test.ts`: a prefix-variant idea whose done twin is only on an unmerged branch, and one whose twin is only on main with a stale checkout, are both absent from the candidates. Both fail without the fix.
+
+Closed 2026-12-19: shipped in 33cce8780

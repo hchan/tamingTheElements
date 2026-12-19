@@ -27,3 +27,5 @@ The test now wraps reads to report cwd and path on a read error, and its `expect
 ## Owed
 
 - Built: the diagnostic change (read-error context, actual vs expected in `expect` messages). Not proven fixed: the flake did not reproduce (30/30 alone, 2/2 full run). Stays in-progress until a full `tests/repo` run on main has gone clean for a few runs, or it recurs and the new messages name the cause.
+
+Open 2026-12-19: flake unreproduced; needs a few clean full tests/repo runs on main or a recurrence naming the cause.
