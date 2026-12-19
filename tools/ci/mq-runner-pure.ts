@@ -3,6 +3,7 @@
  * branch are dropped (first wins), and a merge that exits 4 (conflict abort), 5 (conflict markers), 7 (reverted new red) or 10 (invalid JSON), or a stale base (8), yields a
  * "resolve and requeue" row for `ready.md` so the coordinator can refill from it.
  */
+import { MAX_FORK_BEHIND } from './merge-queue-pure';
 import { EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_MERGE_LOCKED, EXIT_PC_FROZEN, EXIT_STALE_FORK, RC_TABLE } from './mq-rc';
 
 export { EXIT_CONFLICT };
@@ -62,7 +63,7 @@ export function dedupeQueue(lines: readonly string[]): string[] {
 
 export const briefSlug = (branch: string): string => `resolve-${branch.replace(/[^A-Za-z0-9._-]/g, '-')}`;
 
-const WHY: Record<number, string> = { ...Object.fromEntries(RC_TABLE.filter((e) => e.why).map((e) => [e.code, e.why as string])), [EXIT_STALE_BASE]: `base is more than ${String(MAX_BASE_BEHIND)} commits behind main` };
+const WHY: Record<number, string> = { ...Object.fromEntries(RC_TABLE.filter((e) => e.why).map((e) => [e.code, e.why as string])), [EXIT_STALE_BASE]: `stale fork: merge:queue refuses a base more than ${String(MAX_FORK_BEHIND)} first-parent commits behind main (the runner pre-check refuses more than ${String(MAX_BASE_BEHIND)})` };
 
 /** ` why: <reason>` for a refusal rc (so the `mq: <branch> rc=N` result line carries it), '' for rc 0 and codes without a reason. */
 export const refusalSuffix = (rc: number): string => (rc !== 0 && WHY[rc] ? ` why: ${WHY[rc]}` : '');
