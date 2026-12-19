@@ -70,10 +70,10 @@ describe('docs/design/archon-magic.md claims', () => {
     }
   });
 
-  it('planned files are marked planned and still do not exist', () => {
-    for (const p of ['tools/gen/arcade-magic.ts']) {
-      expect(magic, p).toContain(`${p} (planned)`);
-      expect(existsSync(join(root, p)), p).toBe(false);
+  it('M9 built the arcade-magic golden and the doc no longer calls it planned', () => {
+    for (const p of ['tools/gen/arcade-magic.ts', 'tests/fixtures/replays/arcade-magic.replay.json']) {
+      expect(existsSync(join(root, p)), p).toBe(true);
+      expect(magic).not.toContain(`${p} (planned)`);
     }
   });
 
