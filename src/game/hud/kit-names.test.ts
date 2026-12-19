@@ -79,8 +79,8 @@ describe('kit names', () => {
 describe('signatureTrapName', () => {
   const heroes = ['pax', 'curomo', 'sindarosa', 'lavax', 'fiara', 'ishimi', 'morblass'];
   const off = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false };
-  it('real flags name only the live Grave Tusks (pax), Brine Leech (curomo), Ashen Maw (sindarosa), Ember Flutter (fiara), Bloat Slime (ishimi) and Rime Urchin (morblass)', () => {
-    for (const h of heroes) expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'curomo' ? 'Brine Leech' : h === 'sindarosa' ? 'Ashen Maw' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : h === 'morblass' ? 'Rime Urchin' : undefined);
+  it('real flags name only the live Grave Tusks (pax), Brine Leech (curomo), Ashen Maw (sindarosa), Lava Crack (lavax), Ember Flutter (fiara), Bloat Slime (ishimi) and Rime Urchin (morblass)', () => {
+    for (const h of heroes) expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'curomo' ? 'Brine Leech' : h === 'sindarosa' ? 'Ashen Maw' : h === 'lavax' ? 'Lava Crack' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : h === 'morblass' ? 'Rime Urchin' : undefined);
   });
   it('an injected flag names only its owner', () => {
     const cases: [keyof typeof off, string, string][] = [
