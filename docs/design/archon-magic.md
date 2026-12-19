@@ -143,8 +143,8 @@ Sim chain (one sim slot at a time, each after the previous merge; no sim brief w
   unchanged with the flag off. Can run any time after M2b.
 - M7b AI casts: the scripted-AI elemental rule (`git grep -n "elemIn" src/core/agents`, at most 2 files): water casts
   Freeze when the foe is in range and not root-immune, void casts Remove with a foe trap in range. After M5 and M7.
-- M9 golden: new tools/gen/arcade-magic.ts (planned) (built with `tools/gen/arcade-script.ts`, flags rulesetArcade +
-  withMagic), the new tests/fixtures/replays/arcade-magic.replay.json (planned), its cross-browser list entry and an
+- M9 golden: new tools/gen/arcade-magic.ts (built with `tools/gen/arcade-script.ts`, flags rulesetArcade +
+  withMagic), the new tests/fixtures/replays/arcade-magic.replay.json (built), its cross-browser list entry and an
   events-fire assertion (spend, short refusal, regen to full, round reset, partner Cleanse, Heal, Freeze, Remove).
   Stated reason: new golden for the magic flag. After M7b.
 

@@ -71,7 +71,7 @@ describe('docs/design/archon-magic.md claims', () => {
   });
 
   it('planned files are marked planned and still do not exist', () => {
-    for (const p of ['src/game/hud/magic-orbs-view.ts', 'tools/gen/arcade-magic.ts']) {
+    for (const p of ['src/game/hud/magic-orbs-view.ts']) {
       expect(magic, p).toContain(`${p} (planned)`);
       expect(existsSync(join(root, p)), p).toBe(false);
     }
