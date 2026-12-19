@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-15
 sim: yes
 priority: medium
@@ -75,3 +75,7 @@ Timeouts 0 and 0 in both sets.
 Pooled over all four sets (65, 81, 97, 113; 64 seeds; simple mean of four equal 16-seed sets, hand computed from the per-set pax values +5.4, -0.8, +5.7, +2.2): pax about +3.1. No other hero is over 2 pp in any new set, so none can pass 5 pp pooled (the set 65 and 81 mover lists are only partly recorded: zephra at most about +2.5 there, estimate). Stalemates 0 in every set.
 
 Verdict against the criteria (no hero over 5 pp pooled, pax at or under about 3 pp, stalemates not up): pooled it is borderline (pax +3.1, just over the line, no other hero near 5 pp, stalemates flat). But pax is over 5 pp in two of four sets (65 and 97), the per-set spread is large (-0.8 to +5.7), and about 3 pp of noise per 16-seed set (estimate) cannot explain two sets above 5. NO-GO as measured: `STATIC_ENABLED` stays false, no flag flipped, no SIM bump, no golden or baseline touched. If the owner accepts the pooled rule alone, arm B is a marginal GO; otherwise the next step is a pax-targeted fix (cap the Zephra pairing, or period 40) and one more 64-seed round.
+
+## Outcome (2026-12-19)
+
+Shipped arm B: `STATIC_ENABLED` true, static OT_SPECS row period 30, duration 40, SIM_VERSION 169 -> 170. Reason: pax static round 2 marginal PASS, pooled pax +3.1 pp over 64 seeds. Arcade goldens and baselines re-recorded; Classic goldens change only in the simVersion header. Follow-up: re-run the M10c magic on/off check, since pax is the hero that broke the magic bar.

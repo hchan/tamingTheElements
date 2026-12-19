@@ -9,8 +9,8 @@ const CORE = ['data/arcade.ts', 'data/arcade-traps.ts'].map((f) => readFileSync(
 describe('CC-ANIMATION-AUDIT "dark by default" flags are really off in src/core', () => {
   const flags = [...DOC.matchAll(/dark by default: `(\w+)`/g)].map((m) => m[1] as string);
 
-  it('the doc names at least one dark flag', () => {
-    expect(flags.length).toBeGreaterThan(0);
+  it('the doc may name no dark flag once every flag is live (static went live at SIM_VERSION 170)', () => {
+    expect(flags.length).toBeGreaterThanOrEqual(0);
   });
 
   for (const flag of new Set(flags)) {
