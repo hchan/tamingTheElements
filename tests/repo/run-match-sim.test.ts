@@ -120,3 +120,27 @@ describe('runMatch (tools/sim/run-match-sim)', () => {
     });
   });
 });
+
+describe('runMatch TTE_SIM_FLAGS override (M10a)', () => {
+  const withEnv = <T>(v: string, f: () => T): T => {
+    const prev = process.env['TTE_SIM_FLAGS'];
+    process.env['TTE_SIM_FLAGS'] = v;
+    try {
+      return f();
+    } finally {
+      if (prev === undefined) delete process.env['TTE_SIM_FLAGS'];
+      else process.env['TTE_SIM_FLAGS'] = prev;
+    }
+  };
+
+  it('rejects an unknown flag name with a clear error', () => {
+    expect(() => withEnv('withNothing', () => runMatch(base))).toThrow(/TTE_SIM_FLAGS.*unknown sim flag "withNothing"/);
+  });
+
+  it('feeds the override into the SimFlags the match plays (rulesetArcade=1 changes a classic run)', () => {
+    const plain = runMatch(base);
+    const forced = withEnv('rulesetArcade=1', () => runMatch(base));
+    expect(forced).not.toEqual(plain);
+    expect(runMatch(base)).toEqual(plain); // env restored: defaults unchanged
+  });
+});

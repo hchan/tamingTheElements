@@ -75,7 +75,7 @@ describe('disk-guard-90pct.sh', () => {
       env: {
         ...hermetic(process.env),
         DISK_GUARD_DF: join(dir, 'df.txt'),
-        DISK_GUARD_REPO: repo,
+        DISK_GUARD_REPO: repo, DISK_GUARD_SYNC: '1',
         DISK_GUARD_STATE: join(dir, 'state'),
         DISK_GUARD_TICK_CMD: `echo tick-ran > '${join(dir, 'tick.txt')}'`,
       },
@@ -103,7 +103,7 @@ describe('disk-guard-90pct.sh', () => {
         const r = spawnSync('sh', [GUARD], {
           encoding: 'utf8', timeout: 60_000,
           env: {
-            ...hermetic(process.env), DISK_GUARD_DF: join(dir, 'df.txt'), DISK_GUARD_REPO: repo, DISK_GUARD_STATE: join(dir, 'state'),
+            ...hermetic(process.env), DISK_GUARD_DF: join(dir, 'df.txt'), DISK_GUARD_REPO: repo, DISK_GUARD_SYNC: '1', DISK_GUARD_STATE: join(dir, 'state'),
             DISK_GUARD_TICK_CMD: `echo tick-ran > '${join(dir, 'tick.txt')}'`,
           },
         });
@@ -138,7 +138,7 @@ describe('disk-guard-90pct.sh', () => {
       return execFileSync('sh', [GUARD], {
         encoding: 'utf8', timeout: 60_000,
         env: {
-          ...hermetic(process.env), DISK_GUARD_DF: join(dir, 'df.txt'), DISK_GUARD_REPO: repo, DISK_GUARD_STATE: state,
+          ...hermetic(process.env), DISK_GUARD_DF: join(dir, 'df.txt'), DISK_GUARD_REPO: repo, DISK_GUARD_SYNC: '1', DISK_GUARD_STATE: state,
           DISK_GUARD_TICK_CMD: `echo tick-ran >> '${join(dir, 'tick.txt')}'`,
         },
       });
@@ -151,6 +151,34 @@ describe('disk-guard-90pct.sh', () => {
       expect(existsSync(wt('agent-m'))).toBe(false);
       expect(go(77)).toBe('');
       expect(go(79)).toBe('');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('disk-guard-90pct.sh detached prune', () => {
+  it('returns before a slow prune ends, prints the log path, and the log gets the prune output', () => {
+    const { dir, repo } = fixture();
+    try {
+      writeFileSync(join(dir, 'df.txt'), df(86));
+      const log = join(dir, 'prune.log');
+      const t0 = Date.now();
+      const out = execFileSync('sh', [GUARD], {
+        encoding: 'utf8', timeout: 60_000,
+        env: {
+          ...hermetic(process.env), DISK_GUARD_DF: join(dir, 'df.txt'), DISK_GUARD_REPO: repo, DISK_GUARD_STATE: join(dir, 'state'),
+          DISK_GUARD_TICK_CMD: 'true', DISK_GUARD_PRUNE_LOG: log,
+          DISK_GUARD_PRUNE_CMD: 'sleep 3; echo pruned-after-sleep',
+        },
+      });
+      expect(Date.now() - t0).toBeLessThan(2500);
+      expect(out).toContain(`log: ${log}`);
+      const deadline = Date.now() + 15_000;
+      while (Date.now() < deadline && !(existsSync(log) && readFileSync(log, 'utf8').includes('pruned-after-sleep'))) {
+        spawnSync('sleep', ['0.2'], { timeout: 5_000 });
+      }
+      expect(readFileSync(log, 'utf8')).toContain('pruned-after-sleep');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
