@@ -20,6 +20,7 @@ import { resetAssists } from './assist-phase';
 import { endLiveCombos } from './combo';
 import { clearGems } from './gems';
 import { clearHazard } from './hazard';
+import { resetMagic } from './magic';
 import { hitStop } from './hit';
 import { endLiveSupers } from './super';
 import { clearTraps } from './trap';
@@ -74,6 +75,7 @@ function resetRound(world: SimWorld, sink: EventSink): void {
   s.status.fill(0);
   s.abil.fill(0);
   s.teams.fill(0);
+  resetMagic(world);
   s.arcade.fill(0, 0, ARCADE_TEAM_BASE);
   const g = now(s);
   for (let team = 0; team < TEAM_COUNT; team++) {
@@ -114,6 +116,7 @@ function resetRound(world: SimWorld, sink: EventSink): void {
 function startRound(world: SimWorld, sink: EventSink, round: number, sudden = false): void {
   const s = world.state;
   if (round > 1) resetRound(world, sink);
+  else resetMagic(world);
   const a = s.arcade;
   a[AW(ArcadeW.sudden)] = sudden ? 1 : 0;
   if (sudden) {
