@@ -21,7 +21,7 @@ import { decidePlacement } from './check-builder-route';
 import { needsCleanTree } from './clean-tree-test';
 import { queueLength, runWithRc124Requeue } from './rc124-requeue';
 import { cacheFile, readCache } from './pc-probe';
-import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
+import { EXIT_PC_NOT_RUN, realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
 import { ensureNodeModules } from './link-node-modules';
 import { ownerId } from '../gpu-queue/client';
 import { runWithResultFile } from './check-builder-result';
@@ -116,6 +116,34 @@ export async function runPcRetryOnBusy(run: () => Promise<number | undefined>, p
   pause();
   return run();
 }
+
+/** True when a not-run PC output says the PC-side `git worktree` creation failed (transient; any other reason is not retried). */
+export function isWorktreeFailure(text: string): boolean {
+  return /git worktree failed/i.test(text);
+}
+
+/** The PC-side git error line (`fatal:` or `error:`) from a not-run output, when present. */
+export function gitErrorLine(text: string): string | undefined {
+  return text.split('\n').map((l) => l.trim()).find((l) => /^(fatal|error):/i.test(l));
+}
+
+export interface PcAttempt { rc: number | undefined; text: string }
+
+/** --pc-only: a not-run (94) caused by "git worktree failed" is retried once after a bounded pause; exit 94 again if it fails twice. Other reasons are not retried. */
+export async function runPcRetryOnWorktreeFail(run: () => Promise<PcAttempt>, pause: () => void = realBusyPause, log: (s: string) => void = (s) => { console.log(s); }): Promise<number | undefined> {
+  const first = await run();
+  if (first.rc !== EXIT_PC_NOT_RUN || !isWorktreeFailure(first.text)) return first.rc;
+  const err = gitErrorLine(first.text);
+  log(`check:builder: PC git worktree failed${err ? ` (${err})` : ''}; retrying once after a bounded ${String(BUSY_RETRY_WAIT_SEC)} s wait`);
+  pause();
+  const second = await run();
+  if (second.rc === EXIT_PC_NOT_RUN) {
+    const err2 = gitErrorLine(second.text);
+    if (err2) log(`check:builder: retry failed too: ${err2}`);
+  }
+  return second.rc;
+}
+
 
 /** PC jobs waiting, from the shared cached probe (no new ssh); undefined when there is no fresh cache entry. */
 export function cachedQueueLength(root: string): number | undefined {
@@ -215,8 +243,15 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   console.log(`check:builder placement: ${where.placement} (${where.reason})`);
   if (where.placement === 'none') return 94;
   if (where.placement === 'pc') {
-    const once = (): Promise<number | undefined> => runOnPc(tracked(pcOnly ? ledgerDeps(realPcDeps(repoRoot()), mqSubject) : realPcDeps(repoRoot())));
-    const rc = pcOnly ? await runPcRetryOnBusy(() => runWithRc124Requeue(once, () => cachedQueueLength(repoRoot()))) : await once();
+    const attempt = async (): Promise<PcAttempt> => {
+      const deps = tracked(pcOnly ? ledgerDeps(realPcDeps(repoRoot()), mqSubject) : realPcDeps(repoRoot()));
+      let text = '';
+      const out = deps.out;
+      deps.out = (s) => { text += s; out(s); };
+      return { rc: await runOnPc(deps), text };
+    };
+    const once = (): Promise<number | undefined> => runWithRc124Requeue(async () => (await runPcRetryOnWorktreeFail(attempt)), () => cachedQueueLength(repoRoot()));
+    const rc = pcOnly ? await runPcRetryOnBusy(once) : (await attempt()).rc;
     if (rc !== undefined) {
       if (rc === 0 && ctx) record(ctx, 'builder');
       if (rc === 0 && mqSubject !== undefined) {
