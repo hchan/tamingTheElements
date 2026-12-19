@@ -73,9 +73,16 @@ describe('docs/design/archon-magic.md claims', () => {
   });
 
   it('planned files are marked planned and still do not exist', () => {
-    for (const p of ['src/core/data/arcade-magic.ts', 'src/core/sim/systems/arcade/magic-math.ts', 'src/core/sim/magic-read.ts', 'src/game/hud/magic-orbs-view.ts', 'tools/gen/arcade-magic.ts']) {
+    for (const p of ['src/core/sim/magic-read.ts', 'src/game/hud/magic-orbs-view.ts', 'tools/gen/arcade-magic.ts']) {
       expect(magic, p).toContain(`${p} (planned)`);
       expect(existsSync(join(root, p)), p).toBe(false);
+    }
+  });
+
+  it('M1 files built by archon-magic-data-math exist and are no longer marked planned', () => {
+    for (const p of ['src/core/data/arcade-magic.ts', 'src/core/sim/systems/arcade/magic-math.ts']) {
+      expect(magic, p).not.toContain(`${p} (planned)`);
+      expect(existsSync(join(root, p)), p).toBe(true);
     }
   });
 

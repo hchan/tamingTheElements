@@ -41,7 +41,7 @@ All numbers are estimates until the M10 measurement.
    (Down + 9); Heal = the bench heal (Down + 10); Freeze = water's elemental (replaces its duplicate Cleanse);
    Remove = void's elemental (void has none today); Ember, Gale, Stoneskin stay the fire, air, earth elementals and
    become spells too.
-6. Costs (estimates, one table `MAGIC_SPELLS` in src/core/data/arcade-magic.ts (planned)): Cleanse 1000, partner Cleanse
+6. Costs (estimates, one table `MAGIC_SPELLS` in src/core/data/arcade-magic.ts): Cleanse 1000, partner Cleanse
    1000, Heal 1000, Remove 1000, Freeze 2000, Ember/Gale/Stoneskin 2000.
 7. Pacing: with magic on, each spell's cooldown is replaced by its table `lockTicks` (estimates: Cleanse 100, Remove
    100, Freeze 500, Ember/Gale/Stoneskin 750); partner Cleanse and Heal keep the team support pool as today. With
@@ -103,9 +103,9 @@ All numbers are estimates until the M10 measurement.
 
 Can start NOW, before any sim change (no hash change, nothing in the sim reads them):
 
-- M1 data + pure math. New src/core/data/arcade-magic.ts (planned) (MAGIC_MAX/ORB/REGEN/START, `MagicSpell` enum,
+- M1 data + pure math. Built: src/core/data/arcade-magic.ts (MAGIC_MAX/ORB/REGEN/START, `MagicSpell` enum,
   `MAGIC_SPELLS {cost, lockTicks}`, FREEZE_TICKS 40, FREEZE_RANGE_X 480 / Y 160, REMOVE_RANGE 480), new
-  src/core/sim/systems/arcade/magic-math.ts (planned) (`regenStep`, `canAfford`, `spend`, `ticksToAfford` with integer
+  src/core/sim/systems/arcade/magic-math.ts (`regenStep`, `canAfford`, `spend`, `ticksToAfford` with integer
   `Math.ceil`, `orbsOf`), test. If the HUD will import constants, one export line in `src/core/index.ts` (SHARED file:
   `pool:check --shared src/core/index.ts`); otherwise the view carries the numbers. sim: no.
 - M6a orb model (pure HUD). New `src/game/hud/magic-orbs.ts` (value -> 3 orb fills, dim flag per spell cost, label
