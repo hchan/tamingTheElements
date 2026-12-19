@@ -41,6 +41,8 @@ export interface TickDeps {
   pcJobStartMs?: () => number | null;
   /** Optional: raw `git status --porcelain -- ideas/` of the main checkout, for the stray-idea-files warning. */
   strayIdeas?: () => string;
+  /** Optional: output of the builder-gate collector (one PASS/FAIL line per newly finished check:builder PC job). */
+  builderGates?: () => string;
   now?: () => number;
 }
 
@@ -219,10 +221,12 @@ export function tick(deps: TickDeps): string[] {
   let stray: string | null = null;
   try { stray = deps.strayIdeas ? strayIdeasLine(deps.strayIdeas()) : null; } catch { /* unreadable status: no warning */ }
   const starved = starvedLine(next.out);
+  const verdicts: string[] = [];
+  try { for (const l of (deps.builderGates?.() ?? '').split('\n')) if (l.trim() !== '') verdicts.push(`BUILDER-GATE ${l.trim()}`); } catch { /* collector failed: no lines */ }
   const agents = deps.agentBranches ? agentBranchLines(deps.agentBranches()) : [];
   let freeze: string | null = null;
   try { const f = deps.gateFreeze?.(); freeze = f ? freezeFirstLine(f.status, f.mainSha) : null; } catch { /* unreadable status: no line */ }
-  return [...(freeze ? [freeze] : []), ...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(staleFixSummaryOf(next.out) ? [staleFixSummaryOf(next.out) as string] : []), ...(staleMoveLineOf(next.out) ? [staleMoveLineOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...(stray ? [stray] : []), ...details];
+  return [...(freeze ? [freeze] : []), ...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(staleFixSummaryOf(next.out) ? [staleFixSummaryOf(next.out) as string] : []), ...(staleMoveLineOf(next.out) ? [staleMoveLineOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...(stray ? [stray] : []), ...verdicts, ...details];
 }
 
 function shell(cmd: string): StepResult {
@@ -285,7 +289,7 @@ function realMerges(): MergeCount {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, topProcesses: topProcessesLine, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog, pcJobStartMs: realPcJobStartMs, strayIdeas: realStrayIdeas, gateFreeze: realGateFreeze });
+  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, topProcesses: topProcessesLine, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog, pcJobStartMs: realPcJobStartMs, strayIdeas: realStrayIdeas, builderGates: () => shell('corepack pnpm exec tsx tools/ci/builder-gate-collect.ts').out, gateFreeze: realGateFreeze });
   for (const line of lines) console.log(line);
   if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
 }
