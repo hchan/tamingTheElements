@@ -15,16 +15,16 @@ describe('no-laptop-gates (skip) mode still runs the ideas/docs metadata ratchet
   it('a docs/REPO-MAP.md change adds the repo-map ratchet', () => {
     expect(vitestStep(postMergeSteps('skip', ['docs/REPO-MAP.md'], all))).toContain('tests/repo/repo-map.test.ts');
   });
-  it('other paths stay typecheck only (no extra laptop load)', () => {
-    expect(postMergeSteps('skip', ['src/a.ts', 'tools/ci/x.ts'], all)).toEqual([['pnpm', 'typecheck']]);
+  it('other paths stay typecheck plus eslint (no extra laptop load)', () => {
+    expect(postMergeSteps('skip', ['src/a.ts', 'tools/ci/x.ts'], all)).toEqual([['pnpm', 'typecheck'], ['pnpm', 'exec', 'eslint', 'src/a.ts', 'tools/ci/x.ts']]);
   });
   it('a tests/e2e change adds the e2e scan guards after the typecheck (spec comments reached main red twice on 2026-12-16)', () => {
     const steps = postMergeSteps('skip', ['src/a.ts', 'tests/e2e/x.spec.ts'], all);
     expect(steps[0]).toEqual(['pnpm', 'typecheck']);
-    expect(steps).toHaveLength(2);
-    expect(steps[1]).toEqual(['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...E2E_SCAN_TESTS]);
+    expect(steps).toHaveLength(3);
+    expect(steps[2]).toEqual(['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...E2E_SCAN_TESTS]);
   });
   it('a changed src test file adds depcruise before any ratchet step', () => {
-    expect(postMergeSteps('skip', ['src/game/a.test.ts'], all)).toEqual([['pnpm', 'typecheck'], ['pnpm', 'depcruise']]);
+    expect(postMergeSteps('skip', ['src/game/a.test.ts'], all)).toEqual([['pnpm', 'typecheck'], ['pnpm', 'depcruise'], ['pnpm', 'exec', 'eslint', 'src/game/a.test.ts']]);
   });
 });
