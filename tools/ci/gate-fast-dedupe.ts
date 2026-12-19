@@ -65,9 +65,9 @@ export function pollMsFromEnv(raw: string | undefined): number {
 }
 
 /** Real wiring for cpu-slot.ts: undefined when the cache is disabled or the base cannot be resolved. */
-export async function dedupeFast(cmd: readonly string[], root: string, env: Record<string, string | undefined>, log: (m: string) => void): Promise<Dedupe | undefined> {
+export async function dedupeFast(cmd: readonly string[], root: string, env: Record<string, string | undefined>, log: (m: string) => void, cwd: string = process.cwd()): Promise<Dedupe | undefined> {
   if (!isFastCmd(cmd) || cacheDisabled(cmd, env)) return undefined;
-  const ctx: Ctx | undefined = makeCtx(process.cwd(), baseOf(cmd));
+  const ctx: Ctx | undefined = makeCtx(cwd, baseOf(cmd));
   if (!ctx) return undefined;
   const name = `fast-run-${cacheKey(ctx.tree, ctx.baseTree, 'fast', ctx.fp)}`;
   const opts = { root, maxAgeMs: INFLIGHT_MAX_AGE_MS, log };

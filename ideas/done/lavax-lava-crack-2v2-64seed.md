@@ -5,7 +5,7 @@ added: 2026-12-12
 ---
 # Lavax Lava Crack 64-seed 2v2 re-check
 
-Goal: re-check the 8-seed GO of [lavax-lava-crack-balance-measure](lavax-lava-crack-balance-measure.md) at 64 seeds in Arcade 2v2, with `LAVA_CRACK_ENABLED = true` and `ARCADE_AI_LAVA_ON = true`. Measurement only: no retune, no baseline re-record, no SIM bump. The flags were flipped only in a throwaway worktree (now removed); this branch has no src change. Parent: ideas/brainstorm/signature-slot3-lavax.md.
+Goal: re-check the 8-seed GO of [lavax-lava-crack-balance-measure](lavax-lava-crack-balance-measure.md) at 64 seeds in Arcade 2v2, with `LAVA_CRACK_ENABLED = true` and `ARCADE_AI_LAVA_ON = true`. Measurement only: no retune, no baseline re-record, no SIM bump. The flags were flipped only in a throwaway worktree (now removed); this branch has no src change. Parent: ideas/done/signature-slot3-lavax.md.
 
 Result (measurement, 2026-12-12, 64 seeds, 2v2, stalemates 0, timeouts 0 in both runs): verdict GO against the 5pp gate.
 - Lavax 48.3% (flags off, 64 seeds) -> 50.3% (flags on, 64 seeds): +2.0pp, the largest move of any hero. Smallest: glimmaw -1.1pp. No hero beyond 5pp. Melee vs ranged 51.4% -> 51.3%.

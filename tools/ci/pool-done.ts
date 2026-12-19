@@ -7,6 +7,13 @@ export const isFilingSubject = (line: string): boolean => /^(?:[0-9a-f]{7,40}\s+
 export type Git = (args: string[], input?: string, binary?: boolean) => string;
 
 /**
+ * stdout cap for pool:check's git calls. 2026-12-18: 930 unmerged branches gave 535 distinct `ideas/done` trees, 83.7 MiB from
+ * `cat-file --batch`, over the old 64 MiB cap, so every claim failed closed with `spawnSync git ENOBUFS` and no builder could launch.
+ * The cap only bounds memory; output is as big as the trees are.
+ */
+export const POOL_GIT_MAX_BUFFER = 512 * 1024 * 1024;
+
+/**
  * A plain (non-Merge) commit `... (<slug>)` on main with no open idea file on main: the fix landed by a direct commit, so the slug is done.
  * (doneReason only counts `Merge` subjects, which let a builder re-claim a slug whose fix commit was already on main.)
  */
