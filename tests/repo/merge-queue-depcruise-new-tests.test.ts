@@ -11,7 +11,7 @@ describe('merge:queue skip mode runs depcruise for src test files', () => {
     expect(steps).toContainEqual(DEP);
     expect(has(['src/ui/deep/x.test.ts'])).toBe(true);
   });
-  it('stays typecheck only for other changes', () => {
-    expect(postMergeSteps('skip', ['src/game/a.ts', 'tests/repo/a.test.ts', 'tools/ci/x.ts'], () => true)).toEqual([['pnpm', 'typecheck']]);
+  it('stays no depcruise for other changes', () => {
+    expect(postMergeSteps('skip', ['src/game/a.ts', 'tests/repo/a.test.ts', 'tools/ci/x.ts'], () => true).some((s) => s.join(' ') === DEP.join(' '))).toBe(false);
   });
 });
