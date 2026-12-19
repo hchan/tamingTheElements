@@ -23,7 +23,7 @@ describe('CleanseClock', () => {
     c.sync(1, 10);
     c.consume([cast(3)], 10);
     c.sync(1, 20);
-    expect(c.leftIn(3, 20)).toBeGreaterThan(0);
+    expect(c.leftIn(3, 20)).toBe(490);
     c.sync(2, 30);
     expect(c.leftIn(3, 30)).toBe(0);
     c.consume([cast(3)], 30);

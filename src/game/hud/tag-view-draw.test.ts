@@ -93,7 +93,7 @@ describe('tag-view-draw', () => {
     expect(half.calls[2]).toEqual(['lineStyle', 1, HUD_EDGE_DIM, 0.9]);
     expect(half.calls[6]).toEqual(['lineStyle', PILL_BAR_H, 0xcfc4a8, 0.6]);
     const lines = half.calls.filter((c) => c[0] === 'lineBetween');
-    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.length).toBe(3);
     for (const l of lines) {
       expect(l[2]).toBe(pill.barY + PILL_BAR_H / 2);
       expect(l[4]).toBe(pill.barY + PILL_BAR_H / 2);

@@ -19,7 +19,12 @@ describe('newSessionStats', () => {
 
 describe('checkOptions', () => {
   it('accepts valid options', () => {
+    // boundary and typical values are accepted
     expect(() => { checkOptions(1, 0, 0, 1); }).not.toThrow();
+    expect(() => { checkOptions(4, 8, 3, 50); }).not.toThrow();
+    // non-integers and negatives are rejected with the exact message
+    expect(() => { checkOptions(1.5, 0, 0, 1); }).toThrow(new RangeError('batchEvery must be an integer >= 1'));
+    expect(() => { checkOptions(1, 0, -1, 1); }).toThrow(new RangeError('inputDelay must be an integer >= 0'));
   });
 
   it('rejects each invalid option with its own message, in order', () => {

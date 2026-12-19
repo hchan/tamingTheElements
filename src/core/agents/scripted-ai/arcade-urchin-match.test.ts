@@ -48,7 +48,7 @@ function play(on: boolean): { plants: number; firstPlant: number; planted: boole
 describe('the Arcade AI Rime Urchin plant over a stepped 1v1 match (rule forced on through the urchinPlantWanted call)', () => {
   it('flags on: Morblass plants within the first half of a close duel; flags off: never', () => {
     const on = play(true);
-    expect(on.plants).toBeGreaterThan(0);
+    expect(on.plants).toBe(1); // exact: one plant per 120-tick run (SETUP seed 11, deterministic)
     expect(on.firstPlant).toBeLessThan(TICKS / 2);
     expect(on.planted).toBe(true);
     const off = play(false);

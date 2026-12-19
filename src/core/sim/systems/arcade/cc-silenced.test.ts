@@ -89,7 +89,7 @@ describe('CB4 silenced: the Ember prime (Smother)', () => {
   it('only a fire Ember primes: an earth elemental casts but never primes', () => {
     const w = duel(true);
     ember(w, VICTIM);
-    expect(w.state.arcade[E(VICTIM, ArcadeE.elemUntil)]).toBeGreaterThan(0);
+    expect(w.state.arcade[E(VICTIM, ArcadeE.elemUntil)]).toBe(250);
     expect(has(w, VICTIM, StatusId.kindled)).toBe(false);
   });
 

@@ -69,7 +69,7 @@ describe('hit-feel exact values', () => {
     expect(recoilPose(1, 2, 1, false).dx).toBe(14);
     expect(recoilPose(2, 1, 1, false).dx).toBe(11);
     expect(recoilPose(6, 3, 1, false).dx).toBeCloseTo(18 * (1 - 0.4 / 0.8) ** 2, 9);
-    expect(recoilPose(9, 0, 1, false).dx).toBeGreaterThan(0);
+    expect(recoilPose(9, 0, 1, false).dx).toBeCloseTo(0.140625, 9);
     expect(recoilPose(10, 3, 1, false)).toBe(NO_RECOIL);
     expect(recoilPose(-1, 3, 1, false)).toBe(NO_RECOIL);
     expect(recoilPose(2, 3, 1, true)).toBe(NO_RECOIL);
@@ -81,7 +81,7 @@ describe('hit-feel exact values', () => {
     expect(lungeOffset(1, 3, -1, false)).toBe(-9);
     expect(lungeOffset(4, 3, 1, false)).toBeCloseTo(9 * (1 - (0.5 - 0.25) / 0.75) ** 2, 9);
     expect(lungeOffset(3, 3, 1, false)).toBeCloseTo(9 * (1 - (0.375 - 0.25) / 0.75) ** 2, 9);
-    expect(lungeOffset(7, 0, 1, false)).toBeGreaterThan(0);
+    expect(lungeOffset(7, 0, 1, false)).toBeCloseTo(0.111111111, 8);
     expect(lungeOffset(8, 3, 1, false)).toBe(0);
     expect(lungeOffset(1, 3, 1, true)).toBe(0);
     expect(lungeOffset(-1, 3, 1, false)).toBe(0);

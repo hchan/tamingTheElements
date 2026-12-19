@@ -35,6 +35,7 @@ describe('shockState / shockSeek readers', () => {
     const { scene } = fakeScene();
     expect(shockState(scene)).toBeUndefined();
     expect(() => { shockSeek(scene, 100); }).not.toThrow();
+    expect(shockState(scene)).toBeUndefined(); // seeking must not conjure a layer
   });
 
   it('shockState reads the layer of a fresh scene as idle, then reflects a write', () => {

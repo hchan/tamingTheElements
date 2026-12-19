@@ -75,7 +75,7 @@ describe('common Cleanse (ideas/in-progress/elemental-cleanse.md)', () => {
     const s = world.state;
     s.arcade[E(1, ArcadeE.rootUntil)] = now(s) + 60;
     step(world, [Cmd.cleanse, 0]);
-    expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBeGreaterThan(0);
+    expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBe(60);
     expect(s.arcade[E(0, ArcadeE.elemReadyAt)]).toBe(0);
   });
 

@@ -64,7 +64,7 @@ describe('runMatch (tools/sim/run-match-sim)', () => {
     expect(r.endReason).toBe('ko');
     expect(r.winner).toBe('a');
     // damageBySide is damage dealt BY that side.
-    expect(r.damageBySide.a).toBeGreaterThan(0);
+    expect(r.damageBySide.a).toBe(110);
     expect(r.damageBySide.b).toBe(0);
   });
 
@@ -72,7 +72,7 @@ describe('runMatch (tools/sim/run-match-sim)', () => {
     const r = runMatch({ ...base, aIsTeam0: false, agentB: 'idle', maxTicks: 3000, stalemateTicks: 3000 });
     expect(r.endReason).toBe('ko');
     expect(r.winner).toBe('a');
-    expect(r.damageBySide.a).toBeGreaterThan(0);
+    expect(r.damageBySide.a).toBe(110);
     expect(r.damageBySide.b).toBe(0);
   });
 
@@ -115,8 +115,32 @@ describe('runMatch (tools/sim/run-match-sim)', () => {
     it('attributes hits to named abilities and totals match per-side damage', () => {
       const r = runMatch({ ...arc, agentB: 'idle', maxTicks: 3000, stalemateTicks: 3000 });
       const total = Object.values(r.damageByAbility).reduce((x, y) => x + y, 0);
-      expect(total).toBeGreaterThan(0);
+      expect(total).toBeCloseTo(1127.679, 3);
       expect(Math.abs(total - (r.damageBySide.a + r.damageBySide.b))).toBeLessThan(0.01);
     });
+  });
+});
+
+describe('runMatch TTE_SIM_FLAGS override (M10a)', () => {
+  const withEnv = <T>(v: string, f: () => T): T => {
+    const prev = process.env['TTE_SIM_FLAGS'];
+    process.env['TTE_SIM_FLAGS'] = v;
+    try {
+      return f();
+    } finally {
+      if (prev === undefined) delete process.env['TTE_SIM_FLAGS'];
+      else process.env['TTE_SIM_FLAGS'] = prev;
+    }
+  };
+
+  it('rejects an unknown flag name with a clear error', () => {
+    expect(() => withEnv('withNothing', () => runMatch(base))).toThrow(/TTE_SIM_FLAGS.*unknown sim flag "withNothing"/);
+  });
+
+  it('feeds the override into the SimFlags the match plays (rulesetArcade=1 changes a classic run)', () => {
+    const plain = runMatch(base);
+    const forced = withEnv('rulesetArcade=1', () => runMatch(base));
+    expect(forced).not.toEqual(plain);
+    expect(runMatch(base)).toEqual(plain); // env restored: defaults unchanged
   });
 });

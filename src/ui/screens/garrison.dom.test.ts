@@ -175,7 +175,7 @@ describe('garrison screen in the DOM', () => {
     const setup = h.onMatch.mock.calls[0]?.[0];
     expect(setup?.mode).toBe('battle');
     expect(setup?.heroes.map((x) => x.id)).toEqual(['h1']);
-    expect(setup?.opponents.length).toBeGreaterThan(0);
+    expect(setup?.opponents.length).toBe(1);
     expect(h.navigate).toHaveBeenCalledWith('loading');
   });
 

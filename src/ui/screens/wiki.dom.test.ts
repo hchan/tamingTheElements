@@ -25,7 +25,7 @@ describe('elementDescription / wikiLines', () => {
     for (const m of parsed) {
       const [, self, strong, weak] = m;
       const other = parsed.find((p) => p[1] === strong);
-      expect(other, `${String(self)} beats ${String(strong)}`).toBeDefined();
+      expect(other?.[1], `${String(self)} beats ${String(strong)}`).toBe(strong);
       expect(other?.[3]).toBe(self);
       expect(strong).not.toBe(weak);
     }

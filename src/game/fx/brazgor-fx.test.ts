@@ -7,7 +7,7 @@ describe('brazgor fx', () => {
     expect(forgeGore(0, 0, 0, GORE_TICKS + 1, false)).toBeUndefined();
   });
   it('forge gore lands on the side the caster faces', () => {
-    expect(forgeGore(0, 0, 0, 5, false)?.impact.x).toBeGreaterThan(0);
+    expect(forgeGore(0, 0, 0, 5, false)?.impact.x).toBe(44);
     expect(forgeGore(0, 0, 4, 5, false)?.impact.x).toBeLessThan(0);
   });
   it('forge gore shock grows and fades', () => {

@@ -130,7 +130,7 @@ describe('hero push-apart (QA r3, SIM_VERSION 126, Arcade only)', () => {
       step(w, [0, 0]);
       expect(s.x[0]).toBeGreaterThanOrEqual(490);
     }
-    expect(width).toBeGreaterThan(0);
+    expect(width).toBe(80);
   });
 
   it('Classic: overlapped fighters stay put', () => {

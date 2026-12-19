@@ -39,7 +39,7 @@ floats. Iterate entities in id order only.
 
 ## Time
 
-Time is the integer `tick`, at 50 Hz, so one tick is 20 ms. The wall clock lives only in the fixed-step driver
+Time is the integer `tick`, at 50 Hz, so one tick is 20 ms (`TICK_MS` in `src/core/data/types.ts`). The wall clock lives only in the fixed-step driver
 (`src/game/loop/fixed-step-driver.ts`), which injects it and calls `step` a whole number of times. Ability tables keep both the
 legacy milliseconds and the tick count (`cooldownTicks`, `durationTicks` in `src/core/data/abilities-a.ts`,
 `abilities-b.ts`); `src/core/data/abilities-b.test.ts` checks the conversion, including that delays that are not a multiple of
@@ -242,6 +242,14 @@ names, at most 16); internal world bits (`CAPTURE_GRANTED_BIT`, `WORLD_ENDED_BIT
 shifts the bits of the names sorted after it, which changes hashes only of matches with those flags on; bump `SIM_VERSION`
 anyway. UI flags (`src/game/platform/flags.ts`) must not influence the sim and are not recorded. Unfinished
 sim work goes behind a default-off sim flag ([ADR 0013](adr/0013-trunk-based-wps-and-flags.md)).
+
+SIM_VERSION 168 (Arcade only; Classic bit-identical): magic slice M2a ([design/archon-magic.md](design/archon-magic.md)) adds the dark
+`withMagic` sim flag and one Int32 per team, `ArcadeT.magic` (`ARCADE_T` 26 -> 27, so `ARCADE_WORLD_BASE` moves by `TEAM_COUNT`).
+`withMagic` sorts between `withCrowdControl` and `withOverTime`, so the world flag bits of `withOverTime`, `withSummons`,
+`withWeather`, `xTrainingHitStun` and `yAssist` move up by one. Nothing reads or writes the field yet; with the flag off it stays 0
+(a property test pins it). The field is part of the hashed, snapshotted Arcade block, so Arcade hashes move; Classic has no
+Arcade block and sets none of the moved flags. Arcade goldens were re-recorded (inputs and events unchanged, only hashes and the
+header moved); Classic goldens change only in the `simVersion` header.
 
 ## Save format
 

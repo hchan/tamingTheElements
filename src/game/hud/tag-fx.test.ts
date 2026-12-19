@@ -119,7 +119,7 @@ describe('tag view rules: geometry and motion', () => {
     expect(b.ring).toBeGreaterThan(a.ring);
     expect(a.slide).toBe(160);
     expect(flashPose(10, 80, false).slide).toBe(0);
-    expect(a.core).toBeGreaterThan(0);
+    expect(a.core).toBe(0.7);
     expect(flashPose(6, 80, false).core).toBe(0);
     expect(flashPose(FLASH_TICKS, 80, false).alpha).toBe(0);
     const r = flashPose(0, 80, true);

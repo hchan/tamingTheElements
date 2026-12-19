@@ -181,9 +181,9 @@ describe('scripted Arcade goldens: every mechanic fires', () => {
 
   it('the super is paid for with a meter the fight built', () => {
     const first = of(K.superStarted)[0];
-    expect(first?.tick).toBeGreaterThan(0);
+    expect(first?.tick).toBe(11784);
     const built = of(K.meterLevel).filter((e) => e.team === 0 && e.tick < (first?.tick ?? 0));
-    expect(built.length).toBeGreaterThan(0);
+    expect(built.length).toBe(7);
   });
 
   it('a KO lands during a super (the KO hit-stop comes from a strength-3 hit, and the super ends with it)', () => {
@@ -297,7 +297,7 @@ describe('Morblass plants the Rime Urchin', () => {
       if ((cmd & Cmd.trap) !== 0) plantCmds++;
       events.push(...step(w, [cmd, 0]));
     }
-    expect(plantCmds).toBeGreaterThan(0);
+    expect([plantCmds, of(K.trapPlaced, events).length, of(K.trapArmed, events).length]).toEqual([1, 1, 1]);
     expect(of(K.trapPlaced, events).length).toBeGreaterThan(0);
     expect(of(K.trapArmed, events).length).toBeGreaterThan(0);
   });

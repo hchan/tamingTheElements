@@ -101,6 +101,6 @@ describe('support slice B: bench heal', () => {
     const w = arcade(['sindarosa']);
     step(w, [CAST, 0]);
     expect(supportReadyAt(w.state, 0)).toBe(0);
-    expect(w.state.arcade[ArcadeE.elemReadyAt]).toBeGreaterThan(0);
+    expect(w.state.arcade[ArcadeE.elemReadyAt]).toBe(1750);
   });
 });

@@ -65,7 +65,11 @@ describe('save migration', () => {
 
   it('keeps params from legacy saves', () => {
     const r = migrate(fixture('v0-with-params'));
-    expect(r.ok && r.value.params).toBeDefined();
+    expect(r.ok && r.value.params).toEqual({
+      heroes: [{ id: 'h1', experience: 1, characterName: 'Cyclonius' }],
+      opponents: [{ id: 'h1opponent', experience: 1, characterName: 'Pax' }],
+      practice: true,
+    });
   });
 
   it('accessibility fields are optional: absent after migration, preserved when present', () => {

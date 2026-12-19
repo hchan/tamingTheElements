@@ -73,7 +73,7 @@ describe('Ember Moth chase and burst (dark, withSummons)', () => {
     expect(trig).toHaveLength(1);
     expect(trig[0]).toMatchObject({ trap: TrapKind.moth, reason: TrapReason.overlap });
     expect(10_000 - (w.state.hp[1] ?? 0)).toBeGreaterThanOrEqual(TRAP_HIT_FLOOR);
-    expect(TRAP_LIFE_TICKS[TrapKind.moth]).toBeGreaterThan(0);
+    expect(TRAP_LIFE_TICKS[TrapKind.moth]).toBe(200);
 
     const w2 = duel(true, 900);
     run(w2, TRAP_ARM_TICKS + 5);
