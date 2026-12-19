@@ -4,11 +4,16 @@
  *   tsx mq-add-guard.ts row <branch>               after the append: prints "row L of D, oldest Xm"
  * A stray commit is one in `main..branch` (merges excluded) that is neither a `wip-marker` nor tagged with the same
  * `(<slug>)` as the branch tip: a worktree cut from a stale base carries other work. `MQ_ADD_ALLOW_STRAY=1` skips the check.
+ *   tsx mq-add-guard.ts checks <branch> <repoDir>  warns on several own commits; refuses (78) files outside the idea's
+ *                                                  `## Files` brief, eslint errors and red touched tests. `MQ_ADD_SKIP_CHECKS=1` skips.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { mqDir } from './mq-dir';
+
+/** Exit code of the own-checks refusal (75 stray, 76 and 77 are cpu-slot codes). */
+export const CHECKS_REFUSED = 78;
 
 export interface Commit { sha: string; subject: string }
 
@@ -55,6 +60,27 @@ export function oldestAdded(queueText: string, added: string, nowSec: number): n
   return oldest;
 }
 
+/** Own commits beyond the first (wip-marker excluded): the builder is told to make ONE commit. */
+export function multiCommitWarning(branch: string, commits: Commit[]): string | undefined {
+  const own = commits.filter((c) => c.subject !== 'wip-marker');
+  if (own.length <= 1) return undefined;
+  return `mq-add: WARNING ${branch} carries ${own.length} commits of its own (expected one); extra commits slip into the queue unreviewed:\n${own.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n')}`;
+}
+
+/** Path-like tokens of an idea's `## Files` section. */
+export function briefPaths(ideaText: string): string[] {
+  const m = /^## Files\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(ideaText);
+  if (!m) return [];
+  return (m[1] ?? '').split(/[\s,;()]+/).map((t) => t.replace(/^`+|`+$|[.:]+$/g, '')).filter((t) => t.includes('/') || /\.\w+$/.test(t));
+}
+
+/** Changed files outside the brief. Always allowed: tests, ideas, .scratch and the append-only shared files. No brief paths means no check. */
+export function outsideBrief(changed: string[], paths: string[]): string[] {
+  if (paths.length === 0) return [];
+  const free = (f: string): boolean => /^(tests\/|ideas\/|\.scratch\/)|\.test\.ts$|^(docs\/REPO-MAP\.md|CHANGELOG\.md|src\/core\/index\.ts)$/.test(f);
+  return changed.filter((f) => !free(f) && !paths.some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`) || f.startsWith(`${p.replace(/\.\w+$/, '')}.`)));
+}
+
 function git(cwd: string, ...a: string[]): string {
   return execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
 }
@@ -68,6 +94,28 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
       const stray = strayCommits(commits);
       if (stray.length > 0) { console.error(strayMessage(branch, stray)); process.exit(75); }
+    } else if (mode === 'checks' && branch && repo) {
+      if (process.env.MQ_ADD_SKIP_CHECKS === '1') process.exit(0);
+      const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
+      const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
+      const warn = multiCommitWarning(branch, commits);
+      if (warn) console.error(warn);
+      const changed = git(repo, 'diff', '--name-only', '--diff-filter=d', `main...${branch}`, '--').split('\n').filter(Boolean);
+      const slug = commits[0] ? slugTag(commits[0].subject) : undefined;
+      const idea = slug ? changed.find((f) => /^ideas\/[^/]+\//.test(f) && f.endsWith(`/${slug}.md`)) : undefined;
+      if (idea) {
+        const text = git(repo, 'show', `${branch}:${idea}`);
+        const bad = outsideBrief(changed, briefPaths(text));
+        if (bad.length > 0) { console.error(`mq-add: REFUSED ${branch}: files outside the brief (${idea}):\n${bad.map((f) => `  ${f}`).join('\n')}\nSet MQ_ADD_SKIP_CHECKS=1 if intended.`); process.exit(CHECKS_REFUSED); }
+      }
+      // eslint and vitest run only in the branch's own worktree (cwd = repo = this checkout).
+      if (git(repo, 'rev-parse', '--show-toplevel').trim() === resolve(process.cwd()) && git(repo, 'rev-parse', '--abbrev-ref', 'HEAD').trim() === branch) {
+        const ts = changed.filter((f) => /\.(ts|tsx)$/.test(f) && existsSync(join(repo, f)));
+        const tests = ts.filter((f) => /\.test\.ts$/.test(f));
+        const run = (cmd: string[]): number => spawnSync('corepack', ['pnpm', '-s', 'exec', ...cmd], { cwd: repo, stdio: 'inherit', timeout: 600_000 }).status ?? 1;
+        if (ts.length > 0 && run(['eslint', ...ts]) !== 0) { console.error(`mq-add: REFUSED ${branch}: eslint failed on changed files`); process.exit(CHECKS_REFUSED); }
+        if (tests.length > 0 && run(['vitest', 'run', ...tests]) !== 0) { console.error(`mq-add: REFUSED ${branch}: touched tests failed`); process.exit(CHECKS_REFUSED); }
+      }
     } else if (mode === 'row' && branch) {
       const dir = mqDir();
       const queueFile = process.env.MQ_QUEUE_FILE || join(dir, 'mq.queue');
