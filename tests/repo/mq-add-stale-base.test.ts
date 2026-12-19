@@ -9,10 +9,10 @@ mkdirSync(resolve('.scratch'), { recursive: true });
 const dir = mkdtempSync(join(resolve('.scratch'), 'mq-stale-'));
 const queue = join(dir, 'mq.queue');
 const repo = join(dir, 'repo');
-const git = (...a: string[]): string => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim();
+const git = (...a: string[]): string => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8', timeout: 60_000 }).trim();
 const commit = (msg: string): void => { git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--allow-empty', '-q', '-m', msg); };
 const add = (branch: string): { rc: number | null; err: string; out: string } => {
-  const r = spawnSync('sh', [script, branch, 's'], { cwd: repo, encoding: 'utf8', env: { ...process.env, MQ_QUEUE_FILE: queue, TTE_MQ_DIR: dir } });
+  const r = spawnSync('sh', [script, branch, 's'], { cwd: repo, encoding: 'utf8', timeout: 60_000, env: { ...process.env, MQ_QUEUE_FILE: queue, TTE_MQ_DIR: dir } });
   return { rc: r.status, err: r.stderr, out: r.stdout };
 };
 
@@ -37,7 +37,7 @@ describe('mq-add.sh stale-base refusal', () => {
     expect(stale.err).toContain(`${String(MAX_FORK_BEHIND + 5)} commits behind main`);
     expect(stale.err).toContain(`limit ${String(MAX_FORK_BEHIND)}`);
     expect(stale.err).toContain('git -C <worktree> merge main');
-    expect(() => execFileSync('grep', ['-q', 'stale', queue])).toThrow();
+    expect(() => execFileSync('grep', ['-q', 'stale', queue], { timeout: 60_000 })).toThrow();
 
     const fresh = add('fresh');
     expect(fresh.rc).toBe(0);

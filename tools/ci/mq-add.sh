@@ -55,10 +55,6 @@ if [ "$ahead" = 0 ]; then
   echo "mq-add: $branch is 0 commits ahead of main (or missing); commit first" >&2
   exit 69
 fi
-repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
-"$repo_root/node_modules/.bin/tsx" "$repo_root/tools/ci/mq-add-stale-base.ts" "$branch"
-src=$?
-[ "$src" = 0 ] || exit "$src"
 # Guard (tools/ci/mq-add-guard.ts): refuses stray base commits. Run via corepack pnpm exec tsx (bare tsx is not on PATH);
 # it must NOT fail open: a missing runner, missing file or crash exits non-zero and nothing is queued.
 repo="$PWD"
@@ -77,6 +73,11 @@ if [ "$grc" != 0 ]; then
   echo "mq-add: guard failed (exit $grc) for $branch; it is NOT queued" >&2
   exit "$grc"
 fi
+# Stale-base check (after the guard so a missing runner still exits 70): rc 74 when the fork point is too far behind main.
+repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
+"$repo_root/node_modules/.bin/tsx" "$repo_root/tools/ci/mq-add-stale-base.ts" "$branch"
+src=$?
+[ "$src" = 0 ] || exit "$src"
 if [ -z "$subject" ]; then
   tip=$(git log -1 --format=%s "$branch" --) || exit 1
   subject="Merge $tip"
